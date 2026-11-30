@@ -2090,7 +2090,7 @@ const _zm='mailto:hello@siteplumb.com?subject=Zoom%20onboarding';
 const _setLinks=()=>Array.from(D.querySelectorAll('#settingsBody a.row')).map(x=>[x.querySelector('.row-title').textContent,x.querySelector('.row-sub').textContent,x.getAttribute('href'),x.getAttribute('target')||'']);
 {const _cv=el('clientview'),_cvOn=_cv.classList.contains('show');_cv.classList.remove('show');
 const _site=['siteplumb.com','How SitePlumb works','https://siteplumb.com','_blank'],_hoSite=['siteplumb.com','How SitePlumb works for homeowners','https://siteplumb.com/homeowners.html','_blank'];
-const _bldRows=[['Free Zoom setup','Your first house, set up with you on a call. Free while early.',_zm,''],['Email SitePlumb','hello@siteplumb.com','mailto:hello@siteplumb.com',''],_site];
+const _bldRows=[['Free Zoom setup','Your first house, set up with you on a call. The call is free.',_zm,''],['Email SitePlumb','hello@siteplumb.com','mailto:hello@siteplumb.com',''],_site];
 const _linksAs=(who,want)=>{$('renderSettings()');const got=_setLinks();t('settings links for '+who, JSON.stringify(got)===JSON.stringify(want)&&el('settingsBody').innerHTML.lastIndexOf('row-sub">'+want[want.length-1][1])<el('settingsBody').innerHTML.indexOf('Privacy &amp; legal'), JSON.stringify(got));};
 _linksAs('crew: site only',[_site]);
 asBuilder();_linksAs('builder: Zoom setup, hello@, site above Privacy',_bldRows);
