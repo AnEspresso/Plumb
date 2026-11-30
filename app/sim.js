@@ -910,6 +910,31 @@ $('invSave(false)');
 const sentInv=JSON.parse($("JSON.stringify(P().invoices[P().invoices.length-1])"));
 t('send assigns number + sent status', sentInv.status==='sent'&&!!sentInv.no, JSON.stringify([sentInv.no,sentInv.status]));
 t('sent invoice needs homeowner OK', $("invNeedsOK(P().invoices[P().invoices.length-1])")===true);
+
+/* 2.535.0: the Invoice total follows the custom line while it is typed, and the sheet owns the swipe */
+$('invCompose()');
+const liveTot=()=>$("document.getElementById('invTotalLive').textContent");
+const typeIn=(id,v)=>{setVal(id,v);$("document.getElementById('"+id+"').dispatchEvent(new Event('input',{bubbles:true}))");};
+t('2.535.0 live total: starts at $0.00 with nothing typed', liveTot()==='$0.00', liveTot());
+typeIn('invExLabel','Live total line');
+$("window.__exEl=document.getElementById('invExAmount');true");
+t('2.535.0 live total: a label alone adds nothing yet', liveTot()==='$0.00', liveTot());
+typeIn('invExAmount','1');
+t('2.535.0 live total: $1 typed in the custom line shows $1.00 before any save', liveTot()==='$1.00', liveTot());
+typeIn('invExAmount','12.5');
+t('2.535.0 live total: it keeps following each keystroke', liveTot()==='$12.50', liveTot());
+setVal('invExKind','credit');$("document.getElementById('invExKind').dispatchEvent(new Event('change',{bubbles:true}))");
+t('2.535.0 live total: switching to Credit flips it', liveTot()==='-$12.50'||liveTot()==='−$12.50', liveTot());
+setVal('invExKind','charge');$("document.getElementById('invExKind').dispatchEvent(new Event('change',{bubbles:true}))");
+t('2.535.0 live total: typing does not redraw the sheet (the box and keyboard stay)', $("document.getElementById('invExAmount')===window.__exEl&&document.getElementById('invExAmount').value==='12.5'"));
+typeIn('invExAmount','1');setVal('invTitle2','Live total check');
+$('invSave(true)');
+t('2.535.0 live total: Save as draft keeps $1.00 (what the sheet showed is what is saved)', Math.abs($("P().invoices[P().invoices.length-1].total")-1)<0.001&&$("P().invoices[P().invoices.length-1].items[0].amount")===1);
+$("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_invDraft=null;invMode='list';renderInvoices();})()");
+{const H=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8');
+ t('2.535.0 scroll: with the invoice sheet open the page behind it stops scrolling', /body:has\(#invScrim\.show\) main\{overflow:hidden;\}/.test(H));
+ t('2.535.0 scroll: the invoice sheet and its body never hand a swipe on', /#invScrim,#invScrim \.sheet,#invScrim \.sheet-body\{overscroll-behavior:contain;\}/.test(H));
+ t('2.535.0 scroll: the invoice body is a scroller (so the swipe has somewhere to go)', /\.sheet-body\{[^}]*overflow-y:auto/.test(H)&&/id="invScrim"[\s\S]{0,400}class="sheet-body"/.test(H));}
 if(pickable.length)
   t('picked selection stamped invoicedIn',
     $("(P().selections.find(x=>String(x.id)===String("+JSON.stringify(pickable[0])+"))||{}).invoicedIn")===sentInv.id);
@@ -3946,7 +3971,8 @@ await (async function(){
   const J=c=>JSON.parse($("JSON.stringify("+c+")"));
   const tick=()=>new Promise(r=>setTimeout(r,20));
   const sel=id=>J("state.projects.find(x=>x.id==='sok1').selections.find(x=>x.id=="+id+")");
-  const go=async id=>{$("__sk.toasts=[];window.__skP=simSignoff("+id+");true");await $("__skP");await tick();};
+  /* 2.535.0: a $0 selection has no confirm, so simSignoff returns before its write finishes. Wait until nothing is busy, so a late write or toast never lands in the next check */
+  const go=async id=>{$("__sk.toasts=[];window.__skP=simSignoff("+id+");true");await $("__skP");for(let i=0;i<250&&$("Object.keys(_clSignBusy).length")>0;i++)await tick();await tick();};
 
   /* 1. approve: one batch, sel part unchanged, selok proof */
   await go(951);
@@ -7102,8 +7128,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.534.0 and Homeowner entry",/^2\.534\.0 - Homeowner entry: join from the text link in fewer steps$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.534.0'&&/CACHE\s*=\s*'plumb-v2\.534\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.535.0 and Monday cleanup",/^2\.535\.0 - Monday cleanup: invoice scroll and live total, plus sim\.js flake fixes$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.535.0'&&/CACHE\s*=\s*'plumb-v2\.535\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -7487,8 +7513,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t('11: version starts 2.534.0 - Homeowner entry with no apostrophe, semicolon or backslash',/^2\.534\.0 - Homeowner entry/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.534.0'&&/CACHE\s*=\s*'plumb-v2\.534\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796200000000);
+t('11: version starts 2.535.0 - Monday cleanup with no apostrophe, semicolon or backslash',/^2\.535\.0 - Monday cleanup/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.535.0'&&/CACHE\s*=\s*'plumb-v2\.535\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -7603,7 +7629,9 @@ await (async function(){
   const st=store(live);const raw=st['plumb.packet.tokA']||'';
   t('offline packet: a live load saves a snapshot under its token with a saved-at time',!!raw&&JSON.parse(raw).tok==='tokA'&&typeof JSON.parse(raw).savedAt==='number');
   t('offline packet: the snapshot keeps the crew words',/Delta 9159/.test(raw)&&/Plumbing/.test(raw)&&/1 Polish Ln/.test(raw));
-  t('offline packet: a planted price or amount never reaches the stored snapshot',!/1,234\.56|123456|9999\.99|55555500|4242|3131|777/.test(raw),raw.slice(0,200));
+  /* 2.535.0: savedAt and the dates are 13-digit times that can hold 777 (or 4242) by chance, so look at everything else */
+  const rawNoTimes=raw.replace(/\d{10,}/g,'T');
+  t('offline packet: a planted price or amount never reaches the stored snapshot',!/1,234\.56|123456|9999\.99|55555500|4242|3131|777/.test(rawNoTimes)&&/"savedAt":T/.test(rawNoTimes),rawNoTimes.slice(0,200));
   t('offline packet: a live load shows no offline note',!live.document.getElementById('gpOffline'));
   const off=await open('tokA',{store:st});
   const oh=off.document.getElementById('body').innerHTML.replace(/<script[\s\S]*?<\/script>/g,'');
