@@ -1227,7 +1227,7 @@
   .ov-editbtn{display:inline-flex;align-items:center;gap:6px;flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:var(--s-2) var(--s-3);font-family:inherit;font-size:var(--t-xs);font-weight:600;letter-spacing:.01em;text-transform:none;cursor:pointer;box-shadow:var(--shadow);transition:transform .12s ease,border-color .15s ease;}
   .ov-editbtn:active{transform:scale(.95);border-color:var(--oak);}
   .ov-editbtn svg{width:14px;height:14px;color:var(--oak-ink);flex:none;}
-  .idle-scroll{max-height:46vh;overflow-y:auto;overscroll-behavior:contain;margin:0 calc((var(--s-1))*-1);padding:0 var(--s-1);}
+  .idle-scroll{max-height:46vh;overflow-y:auto;margin:0 calc((var(--s-1))*-1);padding:0 var(--s-1);}
   .sd-card{border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;}
   .sd-row{display:flex;gap:12px;padding:var(--s-2) var(--s-3);}
   .sd-row+.sd-row{border-top:1px solid var(--line);}
@@ -1309,7 +1309,7 @@
     .login-copy{margin-top:auto;padding:var(--s-6) 0 var(--s-2);}
     /* ── trades calendar: full width, actions + legend in a left column ── */
     #calview{left:0;}
-    #calview .sv-body{padding-left:calc(var(--s-5)*2);padding-right:calc(var(--s-5)*2);}
+    #calview .sv-body,#calTabs{padding-left:calc(var(--s-5)*2);padding-right:calc(var(--s-5)*2);}
     #calview .cal-wrap{display:grid;grid-template-columns:280px minmax(0,1fr);column-gap:36px;align-items:start;max-width:1240px;margin:0 auto;}
     #calview .cal-side{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:4px;position:sticky;top:16px;}
     #calview .cal-main{grid-column:2;grid-row:1;min-width:0;}
@@ -1508,7 +1508,7 @@
   .permit-search{display:block;width:100%;border:1px solid var(--line);background:var(--surface);border-radius:var(--r-sm);padding:var(--s-3) var(--s-4);font-family:inherit;font-size:var(--t-sm);color:var(--ink);outline:none;margin-bottom:var(--s-2);box-sizing:border-box;}
   .pn-link{display:inline-flex;align-items:center;gap:5px;border:none;background:transparent;font-family:inherit;font-size:var(--t-sm);font-weight:600;letter-spacing:-.01em;color:var(--ink);padding:0;cursor:pointer;text-align:left;}
   .pn-link .pn-i{width:14px;height:14px;color:var(--ink-3);flex:0 0 auto;}
-  .jc-feed-box{max-height:230px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:0 calc((var(--s-1))*-1);padding:0 var(--s-1);}
+  .jc-feed-box{max-height:230px;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 calc((var(--s-1))*-1);padding:0 var(--s-1);}
   .pstat{font-size:var(--t-xs);font-weight:700;letter-spacing:.02em;padding:var(--s-1) var(--s-2);border-radius:var(--r);cursor:pointer;border:1px solid transparent;}
   .pstat.Applied{color:var(--ink-2);background:var(--surface-2);border-color:var(--line);}
   .pstat.Approved{color:var(--oak-ink);background:rgba(176,137,90,.12);}
@@ -2054,6 +2054,15 @@ h3,.title-row{font-size:var(--t-lg);font-family:var(--f-sans);font-weight:600;le
 .sheet-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 calc(var(--s-5)*-1);padding:0 var(--s-5);}
 /* 2.538.0: every sheet scroller keeps its swipe to itself and bounces at both ends (SheetLock in the script does the rest). */
 .sheet-body,.pmodal{overscroll-behavior:contain;}
+/* 2.539.0: the pages get the same feel. Calendar / Schedule, crew and homeowner pages, the guest packet and the sign-in page keep their swipe to themselves and bounce at both ends. */
+.sv-body,#guestScrim,.login{overscroll-behavior:contain;}
+/* 2.539.0: Field Notes / New entry is built like every other sheet: grip and title fixed, the middle scrolls, the buttons fixed at the foot. */
+#sheet{overflow:hidden;}
+#sheet .sheet-body{margin:0 calc(var(--s-6)*-1);padding:0 var(--s-6);}
+/* 2.539.0: the Calendar tabs (All houses / the house / Free crews) sit in the fixed head, not in the scrolling page. */
+#calTabs{flex:0 0 auto;padding:0 var(--s-6);}
+#calTabs:empty{display:none;}
+#calTabs .cal-ctrl{max-width:560px;margin:0 auto;padding-left:var(--s-2);padding-right:var(--s-2);box-sizing:border-box;}
 .sheet-foot{margin-top:var(--s-4);padding-top:var(--s-4);border-top:1px solid var(--line-2);}
 @media (min-width:700px){
   .sheet-scrim{align-items:center;}
@@ -2768,6 +2777,7 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
         <div class="who" id="calWho">All houses</div>
       </div>
     </div>
+    <div id="calTabs"></div>
     <div class="sv-body" id="calBody"></div>
     <div class="leave-bar" id="calFoot"><button type="button" class="btn btn-secondary" id="calDoneBtn" onclick="closeCal()"><span>Done</span></button></div>
   </div>
@@ -3835,6 +3845,7 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
   <div class="sheet" id="sheet">
     <div class="grip-hit sheet-handle" onclick="closeSheet()"></div>
     <div class="sheet-head"><h3 id="sheetTitle">New entry</h3></div>
+    <div class="sheet-body" id="sheetBody">
     <div class="sub" id="sheetSub">Photo first — everything else is optional.</div>
     <div id="fnHouseRow" hidden></div>
     <div class="photo-drop" id="drop" onclick="dropPickPhoto()">
@@ -3865,6 +3876,7 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
     <div class="flagrow mt-2" id="sheetShareRow">
       <div class="l"><div class="t">Share with homeowner</div><div class="s">Off by default. Show on the homeowner’s progress view</div></div>
       <div class="toggle" id="shareToggle" onclick="this.classList.toggle('on')"></div>
+    </div>
     </div>
     <div class="action-bar sheet-foot">
       <button class="b1 b-cancel btn btn-secondary" id="sheetCancelBtn" onclick="closeSheet()">Cancel</button>
@@ -4084,15 +4096,15 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.538.0 - Shared sheet scroll lock and bounce';   /* 11/30: one scroll guard for every sheet. */
+const PLUMB_VERSION='2.539.0 - Sheet and page scroll consistency';   /* 11/30: Field Notes, Calendar / Schedule, the house pages and text boxes get the shared scroll guard. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1796700000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.538.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1796800000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.539.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -16766,36 +16778,73 @@ function invChangeHouse(){
   openPick({title:'Invoices \u2014 which house?',
     options:ps.map(p=>({id:p.id,label:p.street||p.name,sub:((p.invoices||[]).length?(p.invoices.length+' invoice'+(p.invoices.length===1?'':'s')):'No invoices yet')+(p.city?' \u00b7 '+p.city:'')})),
     onPick:id=>{Data.setActive(id);try{renderAll();updateHeader();}catch(e){}_invDraft=null;renderInvoices();}});}
-/* 2.538.0: one scroll guard for every sheet. Rule: never cancel a swipe that starts inside something that scrolls, so iPhone Safari does the bounce itself, at the edge too (CSS overscroll-behavior stops it reaching the page). A swipe that starts on something that cannot scroll (dim area, title, foot, a short sheet) is cancelled once, so the page behind never becomes the active scroller and cannot latch. Inputs, pinch, the swipe down to close and the tour are left alone. The page position is saved when the first sheet opens and put back when the last one closes. */
+/* 2.538.0: one scroll guard for every sheet. Rule: never cancel a swipe that starts inside something that scrolls, so iPhone Safari does the bounce itself, at the edge too (CSS overscroll-behavior stops it reaching the page). A swipe that starts on something that cannot scroll (dim area, title, foot, a short sheet) is cancelled once, so the page behind never becomes the active scroller and cannot latch. Pinch, the swipe down to close and the tour are left alone. The page position is saved when the first sheet opens and put back when the last one closes.
+   2.539.0: the same rule now also covers
+   - the Field Notes / New entry sheet (#sheet, which sits outside a dim layer),
+   - the pages with a fixed head and foot: Calendar and Schedule (#calview), the crew and homeowner pages (.subview), and the house pages opened from a house sheet tile (header, main and the House bar while body.on-house-desk),
+   - text boxes: a swipe that starts on a text box is no longer let through blindly (that let iOS hand it to the page behind). It is treated like anything else; only a focused box that is selecting (a highlight is up, the finger was held still first, or the drag runs along the line) is left alone, so the caret, the magnifier and the selection handles still work. */
 const SheetLock=(function(){
-  const SHEETS='.sheet-scrim,.pmodal-scrim';
-  let on=false,top=0,view='';
+  const SHEETS='.sheet-scrim,.pmodal-scrim,#sheet';
+  const PAGES='.subview';
+  const OVERLAYS='.sheet-scrim.show,.pmodal-scrim.show,#sheet.show,#calview.show';
+  const HOLD=350;   /* ms held still before moving: the iPhone press-and-hold for the magnifier */
+  let on=false,pg=false,top=0,view='',st=null;
   function isScroller(el){
     const cs=getComputedStyle(el);
     if(/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight+1)return true;
     if(/(auto|scroll)/.test(cs.overflowX)&&el.scrollWidth>el.clientWidth+1)return true;
     return false;}
+  function onDesk(){return document.body.classList.contains('on-house-desk');}
+  /* the sheet or page the finger is on, or null when the guard has no business there */
+  function rootFor(el){
+    const s=el.closest(SHEETS);
+    if(s)return s.classList.contains('show')?s:null;
+    if(!pg)return null;
+    const v=el.closest(PAGES);
+    if(v)return v.classList.contains('show')?v:null;
+    if(onDesk())return el.closest('header,main,#deskBar');   /* a house page: its header, the page itself and the House bar */
+    return null;}
+  function selecting(e,f){
+    let hi=false;try{hi=f.selectionStart!==f.selectionEnd;}catch(_){}
+    if(hi)return true;                                   /* a highlight is up: the finger may be on a handle */
+    if(!st)return false;
+    if(st.held>=HOLD)return true;                        /* press and hold: the magnifier and caret drag */
+    const t=e.touches&&e.touches[0];if(!t)return false;
+    return Math.abs(t.clientX-st.x)>Math.abs(t.clientY-st.y);}   /* along the line: moving the caret or the highlight */
+  function onStart(e){const t=e.touches&&e.touches[0];st=t?{x:t.clientX,y:t.clientY,at:Date.now(),held:-1}:null;}
+  function onEnd(){st=null;}
   function onMove(e){
+    if(st&&st.held<0)st.held=Date.now()-st.at;
     if(e.defaultPrevented||!e.cancelable)return;
     if(e.touches&&e.touches.length>1)return;
     if(document.getElementById('tourCatch'))return;   /* never over the tour */
     let el=e.target;if(!el||el.nodeType!==1||!el.closest)return;
-    const s=el.closest(SHEETS);if(!s||!s.classList.contains('show'))return;
-    if(el.closest('input,textarea'))return;
+    const s=rootFor(el);if(!s)return;
+    const f=el.closest('input,textarea,select,[contenteditable="true"]');
+    if(f&&f.tagName==='INPUT'&&/^range$/i.test(f.type||''))return;   /* a slider drags itself */
     for(;el&&el!==s.parentNode;el=el.parentNode){if(el.nodeType===1&&isScroller(el))return;}
+    if(f&&f===document.activeElement&&selecting(e,f))return;
     e.preventDefault();}
   function curView(){const v=document.querySelector('main .view.active');return v?v.id:'';}
-  function lock(){if(on)return;on=true;const m=document.querySelector('main');top=m?m.scrollTop:0;view=curView();
-    document.addEventListener('touchmove',onMove,{passive:false});}
+  function listen(want){
+    const has=listen.on===true;if(want===has)return;listen.on=want;
+    const f=want?'addEventListener':'removeEventListener';
+    document[f]('touchstart',onStart,{passive:true});document[f]('touchend',onEnd,{passive:true});document[f]('touchcancel',onEnd,{passive:true});
+    if(want)document.addEventListener('touchmove',onMove,{passive:false});
+    else document.removeEventListener('touchmove',onMove,{passive:false});}
+  function lock(){if(on)return;on=true;const m=document.querySelector('main');top=m?m.scrollTop:0;view=curView();}
   function unlock(){if(!on)return;on=false;
-    document.removeEventListener('touchmove',onMove,{passive:false});
     const m=document.querySelector('main');if(m&&m.scrollTop!==top&&curView()===view){const b=m.style.scrollBehavior;m.style.scrollBehavior='auto';m.scrollTop=top;m.style.scrollBehavior=b;}}
-  function sync(){if(document.querySelector('.sheet-scrim.show,.pmodal-scrim.show'))lock();else unlock();}
+  function sync(){
+    if(document.querySelector(OVERLAYS))lock();else unlock();
+    pg=onDesk()||!!document.querySelector('.subview.show');
+    listen(on||pg);}
   function init(){
-    new MutationObserver(recs=>{for(const r of recs){const t=r.target;if(t.nodeType===1&&t.matches&&t.matches(SHEETS)){sync();return;}}})
+    const WATCH=SHEETS+','+PAGES+',body';
+    new MutationObserver(recs=>{for(const r of recs){const t=r.target;if(t.nodeType===1&&t.matches&&t.matches(WATCH)){sync();return;}}})
       .observe(document.body,{subtree:true,attributes:true,attributeFilter:['class']});
     sync();}
-  return {init,sync,isOn:()=>on,onMove};})();
+  return {init,sync,isOn:()=>on,pageOn:()=>pg,onMove,onStart,onEnd};})();
 try{SheetLock.init();}catch(e){}
 function closeInvoices(){document.getElementById('invScrim').classList.remove('show');try{if(document.getElementById('budgetScrim').classList.contains('show'))renderBudget();}catch(e){}}
 function invCompose(editId){
@@ -19195,7 +19244,8 @@ function renderCal(){
     :(calIsSub()
       ?'<div class="money-actions"><button class="btn btn-primary btn-block" onclick="openBk(null,Date.now())">Block time off</button><button class="btn btn-secondary" onclick="calMore()" aria-label="More calendar actions">More</button></div>'
       :'<div class="money-actions"><button class="btn btn-primary btn-block" onclick="openBk(null,Date.now())">Schedule a crew</button><button class="btn btn-secondary" onclick="calMore()" aria-label="More calendar actions">More</button></div>');
-  el.innerHTML='<div class="cal-wrap"><div class="cal-main">'+chips+moveBanner+banner+wxBanner
+  {const tb=document.getElementById('calTabs');if(tb)tb.innerHTML=chips;}   /* 2.539.0: the tabs stay put while the month scrolls */
+  el.innerHTML='<div class="cal-wrap"><div class="cal-main">'+moveBanner+banner+wxBanner
     +`<div class="cal-nav"><div class="m">${calMonth.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</div><div class="btns"><button onclick="calNav(-1)">\u2039</button><button class="today" onclick="calToday()">Today</button><button onclick="calNav(1)">\u203a</button></div></div>`
     +'<div class="cal-dow"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>'
     +'<div class="cal-grid">'+grid+'</div>'+emptyMonth+'</div><div class="cal-side">'+legend+suggHTML+addBtn+'</div></div>';
@@ -22198,8 +22248,8 @@ async function pinHouseHere(pid){
   toast('Pinned '+(p.street||p.name)+' here');
   try{renderEditSites();}catch(e){}}
 function _fnSheetOrder(noteFirst){
-  const sheet=document.getElementById('sheet');
   const drop=document.getElementById('drop');
+  const sheet=drop&&drop.parentNode;   /* 2.539.0: the rows live in the sheet body */
   const fl=document.getElementById('fieldKindLbl');
   const fc=document.getElementById('fieldKindChips');
   const fh=document.getElementById('fieldKindHint');
@@ -22216,7 +22266,7 @@ function _fnSheetOrder(noteFirst){
     sheet.insertBefore(drop, fl);
   }
 }
-function resetSheet(){pendingPhotoId=null;_fieldNote=false;_fnLocRun=null;_fnLocAt=null;_fnLocAsking=false;_fieldKind='note';_fnDropArmed=true;clearTimeout(window._fnDropReady);document.getElementById('caption').value='';document.getElementById('flag').classList.remove('on');document.getElementById('shareToggle').classList.remove('on');
+function resetSheet(){try{const sb=document.getElementById('sheetBody');if(sb)sb.scrollTop=0;}catch(e){}pendingPhotoId=null;_fieldNote=false;_fnLocRun=null;_fnLocAt=null;_fnLocAsking=false;_fieldKind='note';_fnDropArmed=true;clearTimeout(window._fnDropReady);document.getElementById('caption').value='';document.getElementById('flag').classList.remove('on');document.getElementById('shareToggle').classList.remove('on');
   document.querySelectorAll('.sheet .chip').forEach(c=>{c.classList.remove('on');c.disabled=false;});
   syncAreaExclusivity(document.getElementById('areaChips'));
   const cs=document.getElementById('crewSelect');if(cs)cs.selectedIndex=0;
@@ -22865,20 +22915,26 @@ if('serviceWorker' in navigator){
   });
 }
 
-/* capture sheet: swipe down to dismiss (and keep the gesture from pulling the app) */
+/* capture sheet: swipe down to dismiss.
+   2.539.0: armed only from the grip or the very top of the sheet, the same rule as every other sheet.
+   A pull anywhere else on Field Notes / New entry does nothing (it used to close the sheet), and
+   SheetLock keeps the sheet docked and the page behind still. */
 (function(){
   var sheet=document.getElementById('sheet');if(!sheet)return;
-  var startY=0,curY=0,dragging=false;
+  var startY=0,curY=0,armed=false,dragging=false;
   sheet.addEventListener('touchstart',function(e){
-    if(!sheet.classList.contains('show')){dragging=false;return;}
-    if(sheet.scrollTop>0){dragging=false;return;}
-    startY=curY=e.touches[0].clientY;dragging=true;sheet.style.transition='none';
+    armed=false;dragging=false;
+    if(!sheet.classList.contains('show'))return;
+    var t=e.touches[0];if(!t)return;
+    var grip=sheet.querySelector('.grip-hit');
+    var onGrip=grip&&(function(){var r=grip.getBoundingClientRect();return t.clientY>=r.top-8&&t.clientY<=r.bottom+8;})();
+    if(onGrip||(t.clientY-sheet.getBoundingClientRect().top)<=28){startY=curY=t.clientY;armed=true;}
   },{passive:true});
   sheet.addEventListener('touchmove',function(e){
-    if(!dragging)return;curY=e.touches[0].clientY;var dy=curY-startY;
-    if(dy>0){if(e.cancelable)e.preventDefault();sheet.style.transform='translateY('+dy+'px)';}
+    if(!armed)return;curY=e.touches[0].clientY;var dy=curY-startY;
+    if(dy>6){dragging=true;sheet.style.transition='none';if(e.cancelable)e.preventDefault();sheet.style.transform='translateY('+dy+'px)';}
   },{passive:false});
-  function end(){if(!dragging)return;dragging=false;sheet.style.transition='';var dy=curY-startY;sheet.style.transform='';if(dy>90)closeSheet();}
+  function end(){armed=false;if(!dragging)return;dragging=false;sheet.style.transition='';var dy=curY-startY;sheet.style.transform='';if(dy>90)closeSheet();}
   sheet.addEventListener('touchend',end);sheet.addEventListener('touchcancel',end);
 })();
 </script>
