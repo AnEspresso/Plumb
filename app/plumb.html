@@ -2052,6 +2052,9 @@ h3,.title-row{font-size:var(--t-lg);font-family:var(--f-sans);font-weight:600;le
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);margin-bottom:var(--s-4);}
 .sheet-head h2{flex:1;font-size:var(--t-xl);}
 .sheet-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 calc(var(--s-5)*-1);padding:0 var(--s-5);}
+/* 2.535.0: with the invoice sheet open a swipe moves only the invoice. The page behind (main) stops scrolling, and the sheet never hands its scroll on. */
+body:has(#invScrim.show) main{overflow:hidden;}
+#invScrim,#invScrim .sheet,#invScrim .sheet-body{overscroll-behavior:contain;}
 .sheet-foot{margin-top:var(--s-4);padding-top:var(--s-4);border-top:1px solid var(--line-2);}
 @media (min-width:700px){
   .sheet-scrim{align-items:center;}
@@ -4082,15 +4085,15 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.534.0 - Homeowner entry: join from the text link in fewer steps';   /* 11/28: invite entry. */
+const PLUMB_VERSION='2.535.0 - Monday cleanup: invoice scroll and live total, plus sim.js flake fixes';   /* 11/30: Monday cleanup. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1796300000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.534.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1796400000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.535.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -16787,6 +16790,10 @@ function _invSnapInputs(){const g=i=>(document.getElementById(i)||{value:''}).va
   if(_d)_invDraft.due=_d;
   else if(/^\d{4}-\d{2}-\d{2}$/.test(_invDraft.due))_invDraft.due='';
   _invDraft.exLabel=g('invExLabel');_invDraft.exAmount=g('invExAmount');if(document.getElementById('invExKind'))_invDraft.exCredit=g('invExKind')==='credit';}
+/* 2.535.0: the Invoice total follows the custom line as it is typed (it only moved after a save). Nothing is re-drawn, so the keyboard stays up. */
+function invLiveTotal(){try{if(!_invDraft)return;const g=i=>(document.getElementById(i)||{value:''}).value;
+  _invDraft.exLabel=g('invExLabel');_invDraft.exAmount=g('invExAmount');if(document.getElementById('invExKind'))_invDraft.exCredit=g('invExKind')==='credit';
+  const e=document.getElementById('invTotalLive');if(e)e.textContent=fmtMoney(invTotalOf(invDraftItems()));}catch(x){}}
 function invDraftItems(){
   const p=P();const items=[];
   composeSelections(p).forEach(x=>{if(_invDraft.picks[x.id]){const a=selUnbilledAmt(p,x,_invDraft.editId||null),c=toC(a);items.push({label:(x.item||'(selection)')+' — '+(x.cat||'')+(x.room&&x.room!=='—'&&x.room!=='N/A'?' · '+x.room:''),amount:fromC(c),amountC:c,selId:x.id});}});
@@ -17353,7 +17360,7 @@ function renderInvoices(){
   const p=P();
   if(invMode==='compose'){
     const un=composeSelections(p);
-    const total=invDraftItems().reduce((a,b)=>a+b.amount,0);
+    const total=invTotalOf(invDraftItems());
     const editId=_invDraft.editId,editInv=editId?(p.invoices||[]).find(v=>v.id===editId):null;
     el.innerHTML=(editInv?`<div class="meta">${editInv.no?'Editing '+esc(editInv.no)+' · draft':'Editing draft'}</div>`:'')+`<input id="invTitle2" placeholder="Invoice title (e.g. Selections — June)" value="${esc(_invDraft.title)}">
       <div class="setup-roster-row ai-c">
@@ -17369,8 +17376,8 @@ function renderInvoices(){
       +(function(){const cb=coBillable(p,_invDraft.editId||null);if(!cb.length)return '';const cp=_invDraft.coPicks||{};
         return '<div class="sec"><h2>Approved change orders</h2></div>'+cb.map(r=>'<div class="subrow cur-p" onclick="invToggleCo(\''+esc(r.id)+'\')"><div class="si"><div class="n">'+(cp[r.id]?'\u2611':'\u2610')+' '+esc(CO.label(r.no))+' \u00b7 '+esc(r.title||'')+'</div><div class="d">'+esc(CO.amountText(r.amountC))+'</div></div></div>').join('');})()
       +`<div class="sec"><h2>Custom line</h2></div>
-      <div class="setup-roster-row"><input id="invExLabel" placeholder="e.g. Change order #3" value="${esc(_invDraft.exLabel)}"><input id="invExAmount" placeholder="Amount" inputmode="decimal" data-money value="${esc(_invDraft.exAmount)}" class="u-m31"><select id="invExKind" class="fld-select"><option value="charge">Charge</option><option value="credit"${_invDraft.exCredit?' selected':''}>Credit</option></select></div>
-      <div class="sel-ledger mt-3"><div class="lr"><span>Invoice total</span><b>${fmtMoney(total)}</b></div></div>
+      <div class="setup-roster-row"><input id="invExLabel" placeholder="e.g. Change order #3" value="${esc(_invDraft.exLabel)}" oninput="invLiveTotal()"><input id="invExAmount" placeholder="Amount" inputmode="decimal" data-money value="${esc(_invDraft.exAmount)}" class="u-m31" oninput="invLiveTotal()"><select id="invExKind" class="fld-select" onchange="invLiveTotal()"><option value="charge">Charge</option><option value="credit"${_invDraft.exCredit?' selected':''}>Credit</option></select></div>
+      <div class="sel-ledger mt-3"><div class="lr"><span>Invoice total</span><b id="invTotalLive">${fmtMoney(total)}</b></div></div>
       <button class="b1 b-go w-full mt-1 btn btn-primary" onclick="invSave(false)">Send invoice</button>
       <button class="add-sub-btn mt-2 btn btn-secondary" onclick="invSave(true)">${editInv?'Save draft':'Save as draft'}</button>
       ${editInv?`<button class="add-sub-btn mt-2 c-clay btn btn-secondary" onclick="invDeleteDraft('${editId}')">Delete draft</button>`:''}
