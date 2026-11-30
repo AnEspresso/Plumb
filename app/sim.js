@@ -935,6 +935,18 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
  t('2.535.0 scroll: with the invoice sheet open the page behind it stops scrolling', /body:has\(#invScrim\.show\) main\{overflow:hidden;\}/.test(H));
  t('2.535.0 scroll: the invoice sheet and its body never hand a swipe on', /#invScrim,#invScrim \.sheet,#invScrim \.sheet-body\{overscroll-behavior:contain;\}/.test(H));
  t('2.535.0 scroll: the invoice body is a scroller (so the swipe has somewhere to go)', /\.sheet-body\{[^}]*overflow-y:auto/.test(H)&&/id="invScrim"[\s\S]{0,400}class="sheet-body"/.test(H));}
+/* 2.537.0: the lock that stops a swipe starting on the dim area, title or foot from reaching the page behind */
+{const H=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8');
+ t('2.537.0 scroll lock: a touchmove listener that can cancel (passive false) is added and removed with the sheet', /addEventListener\('touchmove',onMove,\{passive:false,capture:true\}\)/.test(H)&&/removeEventListener\('touchmove',onMove,\{capture:true\}\)/.test(H));
+ t('2.537.0 scroll lock: the saved page position is put back on close', /m\.scrollTop=top/.test(H));
+ $("document.getElementById('invScrim').classList.add('show');InvLock.sync();true");
+ t('2.537.0 scroll lock: on while the invoice sheet is open', $("InvLock.isOn()")===true);
+ const mv=(sel)=>$("(function(){var el=document.querySelector('"+sel+"');var e=new Event('touchmove',{bubbles:true,cancelable:true});e.touches=[{clientX:10,clientY:50}];el.dispatchEvent(e);return e.defaultPrevented;})()");
+ t('2.537.0 scroll lock: a swipe starting on the dim area is cancelled', mv('#invScrim')===true);
+ t('2.537.0 scroll lock: a swipe starting on the foot is cancelled', mv('#invScrim .leave-bar, #invScrim .sheet-foot, #invScrim .row2')===true);
+ t('2.537.0 scroll lock: a swipe in another sheet over this one is left alone', mv('#confirmDelScrim')===false);
+ $("document.getElementById('invScrim').classList.remove('show');InvLock.sync();true");
+ t('2.537.0 scroll lock: off once the sheet closes, and a swipe is no longer cancelled', $("InvLock.isOn()")===false&&mv('#invScrim')===false);}
 if(pickable.length)
   t('picked selection stamped invoicedIn',
     $("(P().selections.find(x=>String(x.id)===String("+JSON.stringify(pickable[0])+"))||{}).invoicedIn")===sentInv.id);
@@ -7128,8 +7140,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.535.0 and Monday cleanup",/^2\.535\.0 - Monday cleanup: invoice scroll and live total, plus sim\.js flake fixes$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.535.0'&&/CACHE\s*=\s*'plumb-v2\.535\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.537.0 and Invoice sheet scroll lock",/^2\.537\.0 - Invoice sheet scroll lock on iPhone Safari$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.537.0'&&/CACHE\s*=\s*'plumb-v2\.537\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -7513,8 +7525,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t('11: version starts 2.535.0 - Monday cleanup with no apostrophe, semicolon or backslash',/^2\.535\.0 - Monday cleanup/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.535.0'&&/CACHE\s*=\s*'plumb-v2\.535\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796300000000);
+t('11: version starts 2.537.0 - Invoice sheet scroll lock with no apostrophe, semicolon or backslash',/^2\.537\.0 - Invoice sheet scroll lock/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.537.0'&&/CACHE\s*=\s*'plumb-v2\.537\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796500000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
