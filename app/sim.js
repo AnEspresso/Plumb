@@ -931,22 +931,53 @@ typeIn('invExAmount','1');setVal('invTitle2','Live total check');
 $('invSave(true)');
 t('2.535.0 live total: Save as draft keeps $1.00 (what the sheet showed is what is saved)', Math.abs($("P().invoices[P().invoices.length-1].total")-1)<0.001&&$("P().invoices[P().invoices.length-1].items[0].amount")===1);
 $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_invDraft=null;invMode='list';renderInvoices();})()");
+/* 2.538.0: one shared scroll guard for every sheet (replaces the invoice-only InvLock of 2.535.0 / 2.537.0). Never cancel a swipe that starts inside something that scrolls (iOS bounces it, at the edge too); cancel a swipe that starts on something that cannot scroll (dim area, title, foot). */
 {const H=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8');
- t('2.535.0 scroll: with the invoice sheet open the page behind it stops scrolling', /body:has\(#invScrim\.show\) main\{overflow:hidden;\}/.test(H));
- t('2.535.0 scroll: the invoice sheet and its body never hand a swipe on', /#invScrim,#invScrim \.sheet,#invScrim \.sheet-body\{overscroll-behavior:contain;\}/.test(H));
- t('2.535.0 scroll: the invoice body is a scroller (so the swipe has somewhere to go)', /\.sheet-body\{[^}]*overflow-y:auto/.test(H)&&/id="invScrim"[\s\S]{0,400}class="sheet-body"/.test(H));}
-/* 2.537.0: the lock that stops a swipe starting on the dim area, title or foot from reaching the page behind */
-{const H=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8');
- t('2.537.0 scroll lock: a touchmove listener that can cancel (passive false) is added and removed with the sheet', /addEventListener\('touchmove',onMove,\{passive:false,capture:true\}\)/.test(H)&&/removeEventListener\('touchmove',onMove,\{capture:true\}\)/.test(H));
- t('2.537.0 scroll lock: the saved page position is put back on close', /m\.scrollTop=top/.test(H));
- $("document.getElementById('invScrim').classList.add('show');InvLock.sync();true");
- t('2.537.0 scroll lock: on while the invoice sheet is open', $("InvLock.isOn()")===true);
- const mv=(sel)=>$("(function(){var el=document.querySelector('"+sel+"');var e=new Event('touchmove',{bubbles:true,cancelable:true});e.touches=[{clientX:10,clientY:50}];el.dispatchEvent(e);return e.defaultPrevented;})()");
- t('2.537.0 scroll lock: a swipe starting on the dim area is cancelled', mv('#invScrim')===true);
- t('2.537.0 scroll lock: a swipe starting on the foot is cancelled', mv('#invScrim .leave-bar, #invScrim .sheet-foot, #invScrim .row2')===true);
- t('2.537.0 scroll lock: a swipe in another sheet over this one is left alone', mv('#confirmDelScrim')===false);
- $("document.getElementById('invScrim').classList.remove('show');InvLock.sync();true");
- t('2.537.0 scroll lock: off once the sheet closes, and a swipe is no longer cancelled', $("InvLock.isOn()")===false&&mv('#invScrim')===false);}
+ t('2.538.0 scroll: no invoice-only lock is left (InvLock and the #invScrim scroll rules are gone)', !/InvLock/.test(H)&&!/body:has\(#invScrim\.show\) main/.test(H)&&!/#invScrim,#invScrim \.sheet,#invScrim \.sheet-body\{overscroll-behavior/.test(H));
+ t('2.538.0 scroll: one shared rule gives every sheet scroller and card overscroll-behavior:contain', /\.sheet-body,\.pmodal\{overscroll-behavior:contain;\}/.test(H));
+ t('2.538.0 scroll: the sheet body is a scroller (so the swipe has somewhere to go)', /\.sheet-body\{[^}]*overflow-y:auto/.test(H)&&/id="invScrim"[\s\S]{0,400}class="sheet-body"/.test(H));
+ t('2.538.0 scroll: a touchmove listener that can cancel (passive false) is added and removed with the sheets', /addEventListener\('touchmove',onMove,\{passive:false\}\)/.test(H)&&/removeEventListener\('touchmove',onMove,\{passive:false\}\)/.test(H));
+ t('2.538.0 scroll: the saved page position is put back when the last sheet closes', /m\.scrollTop=top/.test(H));
+ t('2.538.0 scroll: the guard never looks at scrollTop (no dead edge: a swipe inside a scroller is never cancelled)', !/scrollTop[^;\n]*clientHeight[^;\n]*scrollHeight/.test((H.match(/const SheetLock=[\s\S]*?try\{SheetLock\.init/)||[''])[0].replace(/m\.scrollTop[^\n]*/g,'')));
+ t('2.538.0 scroll: the guard stays out of the tour', /document\.getElementById\('tourCatch'\)\)return;[^\n]*never over the tour/.test(H));
+ t('2.538.0 scroll: resetModalScroll puts the real scroller (.sheet-body) back to the top too', /querySelectorAll\('\.pmodal,\.sheet,\.sheet-body,\.info-body'\)/.test(H));
+ /* a stand-in for a real scroller: jsdom has no layout, so give the element a taller content box */
+ $("window._mkScroll=function(el){el.style.overflowY='auto';Object.defineProperty(el,'scrollHeight',{configurable:true,get:()=>1000});Object.defineProperty(el,'clientHeight',{configurable:true,get:()=>300});};window._mv=function(el){var e=new Event('touchmove',{bubbles:true,cancelable:true});e.touches=[{clientX:10,clientY:50}];el.dispatchEvent(e);return e.defaultPrevented;};window._shut=function(){document.querySelectorAll('.sheet-scrim.show,.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});SheetLock.sync();};true");
+ const SHEETS_TESTED=['settingsScrim','peopleScrim','houseScrim','budgetScrim','invScrim','logPickScrim','bkScrim'];
+ for(const id of SHEETS_TESTED){
+  const r=$("(function(){var s=document.getElementById('"+id+"');if(!s)return null;window._shut();s.classList.add('show');SheetLock.sync();"
+   +"var body=s.querySelector('.sheet-body')||s.querySelector('#houseBody')||s.querySelector('.pmodal');var head=s.querySelector('.sheet-head,h2,h3,h4');var foot=s.querySelector('.sheet-foot,.leave-bar,.action-bar');"
+   +"window._mkScroll(body);var o={on:SheetLock.isOn(),scrim:window._mv(s),title:head?window._mv(head):'none',foot:foot?window._mv(foot):'none'};"
+   +"body.scrollTop=0;o.top=window._mv(body);var k=body.querySelector('p,div,span,button,label,li')||body;o.inner=window._mv(k);"
+   +"var ta=document.createElement('textarea');body.appendChild(ta);o.ta=window._mv(ta);var inp=document.createElement('input');body.appendChild(inp);o.inp=window._mv(inp);ta.remove();inp.remove();"
+   +"body.style.overflowY='';delete body.scrollHeight;delete body.clientHeight;window._shut();o.off=SheetLock.isOn();o.afterClose=window._mv(s);return o;})()");
+  t('2.538.0 scroll ('+id+'): lock turns on with the sheet', r&&r.on===true);
+  t('2.538.0 scroll ('+id+'): a swipe starting on the dim area is cancelled', r&&r.scrim===true);
+  t('2.538.0 scroll ('+id+'): a swipe starting on the title is cancelled (or the sheet has no title row)', r&&(r.title===true||r.title==='none'));
+  t('2.538.0 scroll ('+id+'): a swipe starting on the foot is cancelled (or the sheet has no foot)', r&&(r.foot===true||r.foot==='none'));
+  t('2.538.0 scroll ('+id+'): a swipe starting inside the scroller is not cancelled, so iOS bounces it (top, and inner content)', r&&r.top===false&&r.inner===false);
+  t('2.538.0 scroll ('+id+'): a swipe starting in a text box or textarea is never cancelled', r&&r.ta===false&&r.inp===false);
+  t('2.538.0 scroll ('+id+'): lock is off and swipes are left alone once the sheet closes', r&&r.off===false&&r.afterClose===false);
+ }
+ /* the bounce fix: at the very end of the sheet (scrollTop at max) a swipe inside the scroller is still not cancelled */
+ {const r=$("(function(){window._shut();var s=document.getElementById('invScrim');s.classList.add('show');SheetLock.sync();var b=s.querySelector('.sheet-body');window._mkScroll(b);b.scrollTop=700;var at=window._mv(b);b.scrollTop=0;var t0=window._mv(b);var d=s.querySelector('.sheet-head');window._mv(d);var after=window._mv(b);b.style.overflowY='';delete b.scrollHeight;delete b.clientHeight;window._shut();return {at:at,t0:t0,after:after};})()");
+  t('2.538.0 scroll (bounce): a swipe inside the sheet is not cancelled at the bottom, at the top, or right after a swipe on the title', r.at===false&&r.t0===false&&r.after===false);}
+ /* a sheet with nothing to scroll: its swipe is cancelled, so the page cannot latch */
+ {const r=$("(function(){window._shut();var s=document.getElementById('settingsScrim');s.classList.add('show');SheetLock.sync();var b=s.querySelector('.sheet-body');var o=window._mv(b);window._shut();return o;})()");
+  t('2.538.0 scroll (short sheet): a swipe on a sheet with nothing to scroll is cancelled (no bounce, no page latch)', r===true);}
+ /* a confirm stacked over a sheet */
+ {const r=$("(function(){window._shut();var inv=document.getElementById('invScrim'),c=document.getElementById('confirmDelScrim');inv.classList.add('show');SheetLock.sync();c.classList.add('show');SheetLock.sync();var o={both:SheetLock.isOn(),confirmDim:window._mv(c)};c.classList.remove('show');SheetLock.sync();o.stillOn=SheetLock.isOn();o.invDim=window._mv(inv);window._shut();o.off=SheetLock.isOn();return o;})()");
+  t('2.538.0 scroll (confirm over a sheet): the confirm dim area is cancelled, and the lock stays on until the last sheet closes', r.both===true&&r.confirmDim===true&&r.stillOn===true&&r.invDim===true&&r.off===false);}
+ /* tour: the guard never cancels while the tour catch layer is up */
+ {const r=$("(function(){window._shut();var s=document.getElementById('settingsScrim');s.classList.add('show');SheetLock.sync();var c=document.createElement('div');c.id='tourCatch';document.body.appendChild(c);var o=window._mv(s);c.remove();window._shut();return o;})()");
+  t('2.538.0 scroll (tour): a swipe is left alone while the tour catch layer is up', r===false);}
+ /* pinch: two fingers are never cancelled */
+ {const r=$("(function(){window._shut();var s=document.getElementById('settingsScrim');s.classList.add('show');SheetLock.sync();var e=new Event('touchmove',{bubbles:true,cancelable:true});e.touches=[{clientX:1,clientY:1},{clientX:2,clientY:2}];s.dispatchEvent(e);var pinch=e.defaultPrevented;window._shut();return {pinch:pinch};})()");
+  t('2.538.0 scroll (pinch): a two finger touch is not cancelled by the guard', r.pinch===false);}
+ /* page position: saved when the first sheet opens, put back when the last closes (same page only) */
+ {const r=$("(function(){window._shut();var m=document.querySelector('main');var v=0;Object.defineProperty(m,'scrollTop',{configurable:true,get:()=>v,set:x=>{v=x;}});v=150;var a=document.getElementById('settingsScrim'),b=document.getElementById('peopleScrim');a.classList.add('show');SheetLock.sync();b.classList.add('show');SheetLock.sync();v=40;b.classList.remove('show');SheetLock.sync();var mid=v;a.classList.remove('show');SheetLock.sync();var end=v;delete m.scrollTop;return {mid:mid,end:end};})()");
+  t('2.538.0 scroll (position): the page spot is put back only when the last sheet closes', r.mid===40&&r.end===150);}
+}
 if(pickable.length)
   t('picked selection stamped invoicedIn',
     $("(P().selections.find(x=>String(x.id)===String("+JSON.stringify(pickable[0])+"))||{}).invoicedIn")===sentInv.id);
@@ -5590,6 +5621,8 @@ await (async function(){
   t('M-15: blocked, the credit switch and void payment also stop at the dialog',BL.credit[0]&&BL.credit[1]&&BL.voidp,JSON.stringify(BL));
   t('M-15: every money action (send, record, void, approve, sign, credit switch) starts with the gate; saving a draft does not',BL.src.every(x=>x[1])&&BL.draft,JSON.stringify(BL.src.filter(x=>!x[1])));
   /* ── 4a (2.471.0): change orders, builder side. A stub Firestore that enforces Rules A1's shapes. ── */
+  /* 2.538.0: let any background push still queued from the earlier sheet and invoice checks (650 ms timer) finish before the stub Firestore is installed, so a late push of another house cannot land in this section's write log */
+  await sleep(1500);
   const COSETUP=`(function(){
     var X=window.__co={saved:{db:Sync.db,on:Sync.on,mode:Sync.mode,uid:Sync.uid,dev:Sync.deviceId,sess:state.session,canGate:canGate,fb:window.firebase,pton:PaperTrail.on,ptmin:PaperTrail.minV,line:null}};
     var store={},subs=[],batchN=0,reads=[],writes=[],staleNums=0,DEL='__DEL__',TS='__TS__';X.store=store;X.writes=writes;X.reads=reads;X.subs=subs;
@@ -7140,8 +7173,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.537.0 and Invoice sheet scroll lock",/^2\.537\.0 - Invoice sheet scroll lock on iPhone Safari$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.537.0'&&/CACHE\s*=\s*'plumb-v2\.537\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.538.0 and Shared sheet scroll lock and bounce",/^2\.538\.0 - Shared sheet scroll lock and bounce$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.538.0'&&/CACHE\s*=\s*'plumb-v2\.538\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -7525,8 +7558,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t('11: version starts 2.537.0 - Invoice sheet scroll lock with no apostrophe, semicolon or backslash',/^2\.537\.0 - Invoice sheet scroll lock/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.537.0'&&/CACHE\s*=\s*'plumb-v2\.537\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796500000000);
+t('11: version starts 2.538.0 - Shared sheet scroll lock and bounce with no apostrophe, semicolon or backslash',/^2\.538\.0 - Shared sheet scroll lock and bounce/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.538.0'&&/CACHE\s*=\s*'plumb-v2\.538\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796600000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
