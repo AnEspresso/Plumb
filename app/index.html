@@ -2773,7 +2773,7 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
   <div class="subview" id="calview">
     <div class="sv-head">
       <div>
-        <div class="title-screen" id="calHdrT">Calendar</div>
+        <div class="title-screen" id="calHdrT">Schedule</div>
         <div class="who" id="calWho">All houses</div>
       </div>
     </div>
@@ -4096,15 +4096,15 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.539.0 - Sheet and page scroll consistency';   /* 11/30: Field Notes, Calendar / Schedule, the house pages and text boxes get the shared scroll guard. */
+const PLUMB_VERSION='2.540.0 - Schedule title and House return spot';   /* 11/30: one Schedule title and tab row on both doors; House returns to the exact spot on the house sheet. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1796800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.539.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1796900000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.540.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -7426,7 +7426,7 @@ function closeCompany(){document.getElementById('companyScrim').classList.remove
 function renderCompany(){
   const el=document.getElementById('companyBody');if(!el)return;
   let rows='';
-  if(canGate('schedule'))rows+=SET_GEAR_ROW('Trades Calendar','Crew schedule across every job','closeCompany();calSiteFilter=\'all\';openCal()','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>');
+  if(canGate('schedule'))rows+=SET_GEAR_ROW('Schedule','Every house and crew on one calendar','closeCompany();calSiteFilter=\'all\';openCal()','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>');
   if(canGate('people'))rows+=SET_GEAR_ROW('People','Team, homeowners, and crews','closeCompany();openPeopleMode(\'team\')','<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>');
   rows+=SET_GEAR_ROW('Decisions',((state.pkLog||[]).length?(state.pkLog.length+' recent'):'Dates confirmed and answers sent'),'closeCompany();openPkLog()','<path d="M9 11l2.5 2.5L16 9"/><rect x="3.5" y="4" width="17" height="16" rx="3"/>');
   if(canGate('moneyCo'))rows+=SET_GEAR_ROW('Invoices','Bill homeowners & track payments','closeCompany();invoicesFromSettings()','<path d="M7 3h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2zM9 8h6M9 12h6"/>');
@@ -8800,10 +8800,10 @@ function backToOverview(){
 }
 const _keepScrollY={home:0,house:0,packet:0,site:0};
 const _holdModalScroll=new Set();
-let _houseResumeScroll=false;
+let _houseResumeScroll=false,_houseDoor=null;   /* 2.540.0: the tile (data-door) the user left the house sheet from */
 function scrollEl(which){
   if(which==='home')return document.querySelector('.ov-body');
-  if(which==='house')return document.getElementById('houseBody')||document.querySelector('#houseScrim .pmodal');
+  if(which==='house')return document.querySelector('#houseScrim .sheet-body')||document.querySelector('#houseScrim .pmodal');   /* 2.540.0: the house sheet's real scroller (#houseBody no longer scrolls) */
   if(which==='packet')return document.querySelector('#infoScrim .pmodal');
   if(which==='site')return document.getElementById('main');
   return null;
@@ -8814,7 +8814,13 @@ function applyScroll(which){
   const y=Number(_keepScrollY[which])||0;
   if(which==='house')_holdModalScroll.add('houseScrim');
   if(which==='packet')_holdModalScroll.add('infoScrim');
-  const pin=function(){try{el.scrollTop=y;}catch(e){}};
+  const pin=function(){try{el.scrollTop=y;}catch(e){}
+    /* 2.540.0: the sheet got shorter and the saved spot no longer fits: bring the tile you came from into view */
+    if(which==='house'&&_houseDoor&&y>0&&y>el.scrollHeight-el.clientHeight+1){try{
+      const t=el.querySelector('[data-door="'+_houseDoor+'"]');
+      if(t){const er=el.getBoundingClientRect(),tr=t.getBoundingClientRect();
+        if(tr.top<er.top)el.scrollTop-=(er.top-tr.top);else if(tr.bottom>er.bottom)el.scrollTop+=(tr.bottom-er.bottom);}
+    }catch(e){}}};
   pin();
   requestAnimationFrame(function(){pin();setTimeout(function(){pin();_holdModalScroll.delete('houseScrim');_holdModalScroll.delete('infoScrim');},40);});
 }
@@ -9290,9 +9296,10 @@ function nyOpenHouse(pid){
 let _housePid=null,_houseCalPeek=false,_clientCalPeek=false,_houseResume=null,_houseOpenAll=false,_houseFacts=[],_focusIssueId=null;
 function houseStillOpen(){const el=document.getElementById('houseScrim');return !!(el&&el.classList.contains('show')&&_housePid);}
 function refreshHouse(){if(!houseStillOpen())return;renderHouse();}
-function closeHouse(){const el=document.getElementById('houseScrim');if(el)el.classList.remove('show');_housePid=null;_houseResume=null;_houseResumeScroll=false;_keepScrollY.house=0;try{renderToday();}catch(e){}applyScroll('home');}
-function houseLeave(then){
+function closeHouse(){const el=document.getElementById('houseScrim');if(el)el.classList.remove('show');_housePid=null;_houseResume=null;_houseResumeScroll=false;_houseDoor=null;_keepScrollY.house=0;try{renderToday();}catch(e){}applyScroll('home');}
+function houseLeave(then,door){
   const pid=_housePid;
+  _houseDoor=door||null;
   saveScroll('house');
   _houseResumeScroll=true;
   const el=document.getElementById('houseScrim');if(el)el.classList.remove('show');
@@ -9302,6 +9309,7 @@ function houseLeave(then){
 function houseMaybeResume(){
   const pid=_houseResume;_houseResume=null;
   if(!pid)return;
+  _houseResumeScroll=true;   /* 2.540.0: coming back from a house door, put the sheet at the saved spot */
   nyOpenHouse(pid);
 }
 function toggleHouseOpen(){_houseOpenAll=!_houseOpenAll;renderHouse();}
@@ -9358,7 +9366,7 @@ function labelHouseBack(el, fallback){
   else el.textContent=(fromTheHouse()&&fallback!=='Cancel')?'\u2039 House':lab;
 }
 function logFromHouse(){
-  houseLeave(function(){try{Data.setActive(_housePid);}catch(e){}openFieldNote();});
+  houseLeave(function(){try{Data.setActive(_housePid);}catch(e){}openFieldNote();},'field');
 }
 let _deskView=null;
 function setBackHouse(){
@@ -9397,6 +9405,7 @@ function houseGoDesk(view){
   const map={log:'log',progress:'build',permits:'permits',crews:'subs',photos:'photos',docs:'docs',items:'issues',selections:'selections'};
   const dest=map[view]||view||'log';
   saveScroll('house');
+  _houseDoor=(view==='selections')?'sel':(view||'log');   /* 2.540.0: the tile to bring into view if the saved spot no longer fits */
   _houseResumeScroll=true;
   _houseResume=pid;
   _keepScrollY.site=0;
@@ -9429,11 +9438,11 @@ function houseGoCal(){
     try{Data.setActive(_housePid);}catch(e){}
     calSiteFilter=String(_housePid);
     openCal();
-  });
+  },'cal');
 }
 function houseGoMoney(){
   if(!canGate('moneyJob')){toast('Money is off for this role');return;}
-  houseLeave(function(){try{Data.setActive(_housePid);}catch(e){}openBudget();});
+  houseLeave(function(){try{Data.setActive(_housePid);}catch(e){}openBudget();},'money');
 }
 function openLogPick(){
   if(document.getElementById('tourCatch')||window._tourHoldNext){
@@ -19170,7 +19179,7 @@ function renderCal(){
   if(calMonth===null){const n=new Date();calMonth=new Date(n.getFullYear(),n.getMonth(),1);}
   const who=document.getElementById('calWho');
   const fp=calSiteFilter==='all'?null:state.projects.find(x=>String(x.id)===String(calSiteFilter));
-  try{document.getElementById('calHdrT').textContent=calCrewFilter?calCrewFilter:(calIsSub()?'My schedule':((typeof fromTheHouse==='function'&&fromTheHouse())||calIsClient()?'Schedule':'Calendar'));}catch(e){}
+  try{document.getElementById('calHdrT').textContent=calCrewFilter?calCrewFilter:(calIsSub()?'My schedule':'Schedule');}catch(e){}
   if(who)who.textContent=calCrewFilter?('Every house this crew is on. Overlap is marked')
     :calIsClient()?('Your build \u2014 '+esc((clientProj()||{}).street||(clientProj()||{}).name||''))
     :calIsSub()?('Your schedule \u2014 '+((state.session||{}).name||'')):(fp?(fp.street||fp.name):'All houses');
@@ -19180,7 +19189,7 @@ function renderCal(){
   const todayK=dayKey(Date.now());
   const bs=calVisibleBookings();const av=calVisibleAvail();const cf=conflictIds();
   let chips='';
-  if(!calIsSub()&&!calIsClient()&&!calCrewFilter&&!(typeof fromTheHouse==='function'&&fromTheHouse())){
+  if(!calIsSub()&&!calIsClient()&&!calCrewFilter){   /* 2.540.0: the same tab row from Settings and from a house */
     const fHome=calSiteFilter!=='all'&&fp;
     chips='<div class="cal-ctrl">'
       +'<button class="chip'+(calSiteFilter==='all'?' on':'')+'" onclick="calPick(\'all\')">All houses</button>'
