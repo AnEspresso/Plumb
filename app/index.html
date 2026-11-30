@@ -2052,9 +2052,8 @@ h3,.title-row{font-size:var(--t-lg);font-family:var(--f-sans);font-weight:600;le
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);margin-bottom:var(--s-4);}
 .sheet-head h2{flex:1;font-size:var(--t-xl);}
 .sheet-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 calc(var(--s-5)*-1);padding:0 var(--s-5);}
-/* 2.535.0: with the invoice sheet open a swipe moves only the invoice. The page behind (main) stops scrolling, and the sheet never hands its scroll on. */
-body:has(#invScrim.show) main{overflow:hidden;}
-#invScrim,#invScrim .sheet,#invScrim .sheet-body{overscroll-behavior:contain;}
+/* 2.538.0: every sheet scroller keeps its swipe to itself and bounces at both ends (SheetLock in the script does the rest). */
+.sheet-body,.pmodal{overscroll-behavior:contain;}
 .sheet-foot{margin-top:var(--s-4);padding-top:var(--s-4);border-top:1px solid var(--line-2);}
 @media (min-width:700px){
   .sheet-scrim{align-items:center;}
@@ -4085,15 +4084,15 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.537.0 - Invoice sheet scroll lock on iPhone Safari';   /* 11/30: invoice scroll lock, second fix. */
+const PLUMB_VERSION='2.538.0 - Shared sheet scroll lock and bounce';   /* 11/30: one scroll guard for every sheet. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1796600000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.537.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1796700000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.538.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -13765,7 +13764,7 @@ function resetModalScroll(host){
   try{
     if(host&&_holdModalScroll.has(host.id))return;
     host.scrollTop=0;
-    host.querySelectorAll('.pmodal,.sheet,.info-body').forEach(el=>{el.scrollTop=0;});
+    host.querySelectorAll('.pmodal,.sheet,.sheet-body,.info-body').forEach(el=>{el.scrollTop=0;});
   }catch(e){}
 }
 try{
@@ -16767,40 +16766,37 @@ function invChangeHouse(){
   openPick({title:'Invoices \u2014 which house?',
     options:ps.map(p=>({id:p.id,label:p.street||p.name,sub:((p.invoices||[]).length?(p.invoices.length+' invoice'+(p.invoices.length===1?'':'s')):'No invoices yet')+(p.city?' \u00b7 '+p.city:'')})),
     onPick:id=>{Data.setActive(id);try{renderAll();updateHeader();}catch(e){}_invDraft=null;renderInvoices();}});}
-/* 2.537.0: iPhone Safari lets a swipe that starts on the dim area, the title or the foot of the invoice sheet reach the page behind and then latch there. While the sheet is open, any touchmove that cannot scroll something inside the sheet is cancelled, and the page position is put back on close. */
-const InvLock=(function(){
-  let on=false,sy=0,ly=0,lx=0,top=0;
-  function sc(){return document.getElementById('invScrim');}
-  function canScroll(el,dy,horiz){
+/* 2.538.0: one scroll guard for every sheet. Rule: never cancel a swipe that starts inside something that scrolls, so iPhone Safari does the bounce itself, at the edge too (CSS overscroll-behavior stops it reaching the page). A swipe that starts on something that cannot scroll (dim area, title, foot, a short sheet) is cancelled once, so the page behind never becomes the active scroller and cannot latch. Inputs, pinch, the swipe down to close and the tour are left alone. The page position is saved when the first sheet opens and put back when the last one closes. */
+const SheetLock=(function(){
+  const SHEETS='.sheet-scrim,.pmodal-scrim';
+  let on=false,top=0,view='';
+  function isScroller(el){
     const cs=getComputedStyle(el);
-    if(horiz){if(!/(auto|scroll)/.test(cs.overflowX)||el.scrollWidth<=el.clientWidth+1)return false;return true;}
-    if(!/(auto|scroll)/.test(cs.overflowY)||el.scrollHeight<=el.clientHeight+1)return false;
-    if(dy>0)return el.scrollTop>0;
-    if(dy<0)return el.scrollTop+el.clientHeight<el.scrollHeight-1;
-    return true;}
-  function onStart(e){const t=e.touches&&e.touches[0];if(t){ly=t.clientY;lx=t.clientX;}}
+    if(/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight+1)return true;
+    if(/(auto|scroll)/.test(cs.overflowX)&&el.scrollWidth>el.clientWidth+1)return true;
+    return false;}
   function onMove(e){
-    const s=sc();if(!s||!s.classList.contains('show'))return;
+    if(e.defaultPrevented||!e.cancelable)return;
     if(e.touches&&e.touches.length>1)return;
-    let el=e.target;if(!el||!el.closest||!s.contains(el))return;
-    const t=e.touches&&e.touches[0];if(!t)return;
-    const dy=t.clientY-ly,dx=t.clientX-lx;ly=t.clientY;lx=t.clientX;
-    const horiz=Math.abs(dx)>Math.abs(dy);
-    while(el&&el!==s.parentNode){
-      if(el.nodeType===1&&canScroll(el,dy,horiz))return;
-      el=el.parentNode;}
-    if(e.cancelable)e.preventDefault();}
-  function lock(){if(on)return;on=true;const m=document.querySelector('main');top=m?m.scrollTop:0;
-    document.addEventListener('touchstart',onStart,{passive:true,capture:true});
-    document.addEventListener('touchmove',onMove,{passive:false,capture:true});}
+    if(document.getElementById('tourCatch'))return;   /* never over the tour */
+    let el=e.target;if(!el||el.nodeType!==1||!el.closest)return;
+    const s=el.closest(SHEETS);if(!s||!s.classList.contains('show'))return;
+    if(el.closest('input,textarea'))return;
+    for(;el&&el!==s.parentNode;el=el.parentNode){if(el.nodeType===1&&isScroller(el))return;}
+    e.preventDefault();}
+  function curView(){const v=document.querySelector('main .view.active');return v?v.id:'';}
+  function lock(){if(on)return;on=true;const m=document.querySelector('main');top=m?m.scrollTop:0;view=curView();
+    document.addEventListener('touchmove',onMove,{passive:false});}
   function unlock(){if(!on)return;on=false;
-    document.removeEventListener('touchstart',onStart,{capture:true});
-    document.removeEventListener('touchmove',onMove,{capture:true});
-    const m=document.querySelector('main');if(m&&m.scrollTop!==top){const b=m.style.scrollBehavior;m.style.scrollBehavior='auto';m.scrollTop=top;m.style.scrollBehavior=b;}}
-  function sync(){const s=sc();if(s&&s.classList.contains('show'))lock();else unlock();}
-  function init(){const s=sc();if(!s)return;new MutationObserver(sync).observe(s,{attributes:true,attributeFilter:['class']});sync();}
-  return {init,sync,isOn:()=>on};})();
-try{InvLock.init();}catch(e){}
+    document.removeEventListener('touchmove',onMove,{passive:false});
+    const m=document.querySelector('main');if(m&&m.scrollTop!==top&&curView()===view){const b=m.style.scrollBehavior;m.style.scrollBehavior='auto';m.scrollTop=top;m.style.scrollBehavior=b;}}
+  function sync(){if(document.querySelector('.sheet-scrim.show,.pmodal-scrim.show'))lock();else unlock();}
+  function init(){
+    new MutationObserver(recs=>{for(const r of recs){const t=r.target;if(t.nodeType===1&&t.matches&&t.matches(SHEETS)){sync();return;}}})
+      .observe(document.body,{subtree:true,attributes:true,attributeFilter:['class']});
+    sync();}
+  return {init,sync,isOn:()=>on,onMove};})();
+try{SheetLock.init();}catch(e){}
 function closeInvoices(){document.getElementById('invScrim').classList.remove('show');try{if(document.getElementById('budgetScrim').classList.contains('show'))renderBudget();}catch(e){}}
 function invCompose(editId){
   if(editId){const p=P();const inv=(p.invoices||[]).find(v=>v.id===editId);
