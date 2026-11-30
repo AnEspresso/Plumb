@@ -2090,7 +2090,7 @@ const _zm='mailto:hello@siteplumb.com?subject=Zoom%20onboarding';
 const _setLinks=()=>Array.from(D.querySelectorAll('#settingsBody a.row')).map(x=>[x.querySelector('.row-title').textContent,x.querySelector('.row-sub').textContent,x.getAttribute('href'),x.getAttribute('target')||'']);
 {const _cv=el('clientview'),_cvOn=_cv.classList.contains('show');_cv.classList.remove('show');
 const _site=['siteplumb.com','How SitePlumb works','https://siteplumb.com','_blank'],_hoSite=['siteplumb.com','How SitePlumb works for homeowners','https://siteplumb.com/homeowners.html','_blank'];
-const _bldRows=[['Free Zoom setup','Your first house, set up with you on a call. Free while early.',_zm,''],['Email SitePlumb','hello@siteplumb.com','mailto:hello@siteplumb.com',''],_site];
+const _bldRows=[['Free Zoom setup','Your first house, set up with you on a call. The call is free.',_zm,''],['Email SitePlumb','hello@siteplumb.com','mailto:hello@siteplumb.com',''],_site];
 const _linksAs=(who,want)=>{$('renderSettings()');const got=_setLinks();t('settings links for '+who, JSON.stringify(got)===JSON.stringify(want)&&el('settingsBody').innerHTML.lastIndexOf('row-sub">'+want[want.length-1][1])<el('settingsBody').innerHTML.indexOf('Privacy &amp; legal'), JSON.stringify(got));};
 _linksAs('crew: site only',[_site]);
 asBuilder();_linksAs('builder: Zoom setup, hello@, site above Privacy',_bldRows);
@@ -6930,7 +6930,7 @@ S('2.526.0 getting in and call');
   const TERMS=require('fs').readFileSync(require('path').join(__dirname,'terms.html'),'utf8');
   t('the Terms say SitePlumb, not the old name',!/\bPLUMB (IS|WILL)\b/.test(TERMS)&&(TERMS.match(/SITEPLUMB (IS|WILL)/g)||[]).length===3);
   t('the Terms cover shared links and gate codes',TERMS.indexOf('Shared links and site access.')>=0&&TERMS.indexOf('changing gate and lockbox codes when a job is done')>=0);
-  t('the in-app notice uses the same date as the Terms',TERMS.indexOf('Effective November 25, 2026')>=0&&$("termsAt()")==='2026-11-25');
+  t('the in-app notice uses the same date as the Terms',TERMS.indexOf('Effective November 30, 2026')>=0&&$("termsAt()")==='2026-11-30');
   t('the notice is for live accounts only (none in the example build)',$("termsNoteDue()")===false&&$("termsNoteHTML()")==='');
   t('the three homes carry the notice',SRC.indexOf("let h=termsNoteHTML();")>=0&&SRC.indexOf("h+=termsNoteHTML();")>=0&&SRC.indexOf("On this device</span></div>'+termsNoteHTML()+'")>=0);
   /* sign in */
@@ -7128,8 +7128,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.535.0 and Monday cleanup",/^2\.535\.0 - Monday cleanup: invoice scroll and live total, plus sim\.js flake fixes$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.535.0'&&/CACHE\s*=\s*'plumb-v2\.535\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t('the version says 2.536.0 and Billing copy',/^2\.536\.0 - Billing copy: Terms section 8 Fees and the pricing lines$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.536.0'&&/CACHE\s*=\s*'plumb-v2\.536\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -7513,8 +7513,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t('11: version starts 2.535.0 - Monday cleanup with no apostrophe, semicolon or backslash',/^2\.535\.0 - Monday cleanup/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.535.0'&&/CACHE\s*=\s*'plumb-v2\.535\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796300000000);
+t('11: version starts 2.536.0 - Billing copy with no apostrophe, semicolon or backslash',/^2\.536\.0 - Billing copy/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.536.0'&&/CACHE\s*=\s*'plumb-v2\.536\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
