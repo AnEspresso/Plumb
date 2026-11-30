@@ -978,6 +978,101 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
  {const r=$("(function(){window._shut();var m=document.querySelector('main');var v=0;Object.defineProperty(m,'scrollTop',{configurable:true,get:()=>v,set:x=>{v=x;}});v=150;var a=document.getElementById('settingsScrim'),b=document.getElementById('peopleScrim');a.classList.add('show');SheetLock.sync();b.classList.add('show');SheetLock.sync();v=40;b.classList.remove('show');SheetLock.sync();var mid=v;a.classList.remove('show');SheetLock.sync();var end=v;delete m.scrollTop;return {mid:mid,end:end};})()");
   t('2.538.0 scroll (position): the page spot is put back only when the last sheet closes', r.mid===40&&r.end===150);}
 }
+/* 2.539.0: the same guard for Field Notes / New entry, Calendar and Schedule, the house pages behind each house sheet tile, and swipes that start on a text box. */
+{const H=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8');
+ asBuilder();
+ /* a touch story: start, one move, end. Returns whether the move was cancelled. */
+ $("window._sw=function(el,x0,y0,x1,y1,later){var mk=function(t,x,y){var e=new Event(t,{bubbles:true,cancelable:true});e.touches=t==='touchend'?[]:[{clientX:x,clientY:y}];e.changedTouches=[{clientX:x,clientY:y}];return e};el.dispatchEvent(mk('touchstart',x0,y0));var dn=Date.now;if(later)Date.now=function(){return dn()+later;};var m=mk('touchmove',x1,y1);el.dispatchEvent(m);Date.now=dn;el.dispatchEvent(mk('touchend',x1,y1));return m.defaultPrevented;};window._unScroll=function(b){b.style.overflowY='';delete b.scrollHeight;delete b.clientHeight;};true");
+ /* ── A. pages and nested lists (CSS) ── */
+ t('2.539.0 scroll: the root overscroll rule is unchanged (no html rule: pull to refresh in a Safari tab is not touched)', !/\nhtml\{overscroll-behavior/.test(H));
+ t('2.539.0 scroll: crew, homeowner and calendar pages, the guest packet and sign-in keep their swipe (contain)', /\.sv-body,#guestScrim,\.login\{overscroll-behavior:contain;\}/.test(H));
+ t('2.539.0 scroll: lists inside sheets hand off to the sheet at their end (no contain on .idle-scroll or .jc-feed-box)', /\.idle-scroll\{[^}]*overflow-y:auto/.test(H)&&!/\.idle-scroll\{[^}]*overscroll-behavior/.test(H)&&/\.jc-feed-box\{[^}]*overflow-y:auto/.test(H)&&!/\.jc-feed-box\{[^}]*overscroll-behavior/.test(H));
+ t('2.539.0 scroll: the Choose list is the only scroller in its sheet and keeps contain', /\.ss-list\{[^}]*overscroll-behavior:contain/.test(H));
+ /* ── 1. Field Notes / New entry: fixed title and buttons, a scrolling middle, docked, no dismiss from a pull on the body ── */
+ {const r=$("(function(){window._shut();try{closeSheet();}catch(e){}var o={};var sh=document.getElementById('sheet');"
+   +"o.shape=!!document.querySelector('#sheet > .sheet-head #sheetTitle')&&!!document.querySelector('#sheet > #sheetBody.sheet-body #drop')&&!!document.querySelector('#sheet > #sheetBody #caption')&&!!document.querySelector('#sheet > .sheet-foot #saveBtn')&&!document.querySelector('#sheetBody .sheet-foot');"
+   +"openFieldNote();SheetLock.sync();o.title=document.getElementById('sheetTitle').textContent;o.on=SheetLock.isOn();o.cancel=document.getElementById('sheetCancelBtn').textContent;"
+   +"o.order=!!document.querySelector('#sheetBody > #fieldKindChips')&&!!document.querySelector('#sheetBody > #caption');"
+   +"var b=document.getElementById('sheetBody'),hd=sh.querySelector('.sheet-head'),ft=sh.querySelector('.sheet-foot');"
+   +"o.head=window._sw(hd,100,40,100,240);o.foot=window._sw(ft,100,600,100,300);"
+   +"o.pullDown=window._sw(b,100,400,100,640);o.stillOpen=sh.classList.contains('show')&&document.getElementById('scrim').classList.contains('show');o.tf=sh.style.transform;"
+   +"o.pullUp=window._sw(b,100,600,100,300);o.docked=sh.style.transform==='';"
+   +"window._mkScroll(b);o.midScroll=window._sw(b,100,500,100,300);b.scrollTop=700;o.atBottom=window._sw(b,100,500,100,300);b.scrollTop=0;o.atTop=window._sw(b,100,300,100,500);window._sw(hd,100,40,100,240);o.afterHead=window._sw(b,100,500,100,300);window._unScroll(b);"
+   +"o.gripClose=(function(){window._sw(sh.querySelector('.grip-hit'),100,2,100,200);return !sh.classList.contains('show');})();"
+   +"try{closeSheet();}catch(e){}SheetLock.sync();o.off=SheetLock.isOn();return o;})()");
+  t('2.539.0 Field Notes: the sheet is grip, fixed title, one scrolling body (sheetBody) and a fixed foot', r.shape===true,JSON.stringify(r));
+  t('2.539.0 Field Notes: opens with its own title and the shared lock on', r.title==='Field Notes'&&r.on===true,JSON.stringify(r));
+  t('2.539.0 Field Notes: the note-first order still works inside the body', r.order===true);
+  t('2.539.0 Field Notes: a swipe on the title or the buttons is cancelled (the page behind cannot move)', r.head===true&&r.foot===true,JSON.stringify(r));
+  t('2.539.0 Field Notes: a pull down on the body (nothing to scroll) does not dismiss or move the sheet', r.pullDown===true&&r.stillOpen===true&&r.tf==='',JSON.stringify(r));
+  t('2.539.0 Field Notes: a pull up (nothing to scroll) is cancelled, so the sheet stays docked at the bottom', r.pullUp===true&&r.docked===true,JSON.stringify(r));
+  t('2.539.0 Field Notes: when the body scrolls, a swipe in it is not cancelled (middle, bottom edge, top edge, after a title swipe), so iOS bounces it', r.midScroll===false&&r.atBottom===false&&r.atTop===false&&r.afterHead===false,JSON.stringify(r));
+  t('2.539.0 Field Notes: the grip still closes it with a pull down, the same as every other sheet, and the lock goes off', r.gripClose===true&&r.off===false,JSON.stringify(r));}
+ t('2.539.0 Field Notes: swipe down to close is armed only from the grip or the top 28px (no scrollTop test, no arm on the body)', /capture sheet: swipe down to dismiss[\s\S]{0,700}var grip=sheet\.querySelector\('\.grip-hit'\)[\s\S]{0,300}<=28\)\{startY=curY=t\.clientY;armed=true;\}/.test(H)&&!/if\(sheet\.scrollTop>0\)\{dragging=false;return;\}/.test(H));
+ /* ── 2. Calendar and Schedule: fixed head (and tabs), scrolling month, fixed foot ── */
+ {const r=$("(function(){window._shut();var o={};_houseResume=null;calSiteFilter='all';openCal();SheetLock.sync();var cv=document.getElementById('calview');"
+   +"o.title=document.getElementById('calHdrT').textContent;o.foot=document.getElementById('calDoneBtn').textContent.trim();var tb=document.getElementById('calTabs');o.tabs=tb.textContent;o.tabsInBody=!!document.querySelector('#calBody .cal-ctrl');"
+   +"o.tabsFixed=tb.parentNode===cv&&tb.previousElementSibling&&tb.previousElementSibling.classList.contains('sv-head')&&tb.nextElementSibling&&tb.nextElementSibling.id==='calBody';"
+   +"o.page=SheetLock.pageOn();o.on=SheetLock.isOn();var b=document.getElementById('calBody');"
+   +"o.head=window._sw(cv.querySelector('.sv-head'),100,60,100,300);o.tabSw=window._sw(tb.querySelector('.chip')||tb,100,150,100,400);o.footSw=window._sw(document.getElementById('calFoot'),100,650,100,300);o.btnSw=window._sw(document.getElementById('calDoneBtn'),100,650,100,300);"
+   +"o.short=window._sw(b,100,400,100,200);window._mkScroll(b);o.mid=window._sw(b,100,400,100,200);b.scrollTop=700;o.bottom=window._sw(b,100,400,100,200);b.scrollTop=0;o.top=window._sw(b,100,300,100,500);window._sw(document.getElementById('calFoot'),100,650,100,300);o.afterFoot=window._sw(b,100,400,100,200);window._unScroll(b);"
+   +"var c=document.createElement('div');c.id='tourCatch';document.body.appendChild(c);o.tour=window._sw(cv.querySelector('.sv-head'),100,60,100,300);c.remove();"
+   +"cv.classList.remove('show');SheetLock.sync();o.pageOff=SheetLock.pageOn();o.lockOff=SheetLock.isOn();"
+   /* Schedule: the same view opened from a house tile */
+   +"var pid=String(state.projects[0].id);_houseResume=pid;calSiteFilter=pid;openCal();SheetLock.sync();o.sTitle=document.getElementById('calHdrT').textContent;o.sFoot=document.getElementById('calDoneBtn').textContent.trim();o.sTabs=document.getElementById('calTabs').innerHTML;o.sPrimary=(document.querySelector('#calBody .btn-primary')||{}).textContent;"
+   +"o.sHead=window._sw(cv.querySelector('.sv-head'),100,60,100,300);o.sFootSw=window._sw(document.getElementById('calFoot'),100,650,100,300);"
+   +"cv.classList.remove('show');_houseResume=null;calSiteFilter='all';SheetLock.sync();return o;})()");
+  t('2.539.0 Calendar: title Calendar, the way out says Done, and the tabs All houses / One house / Free crews', r.title==='Calendar'&&r.foot==='Done'&&/All houses/.test(r.tabs)&&/Free crews/.test(r.tabs),JSON.stringify(r).slice(0,300));
+  t('2.539.0 Calendar: the tabs sit in the fixed head (between the title and the scrolling month), not in the month body', r.tabsFixed===true&&r.tabsInBody===false,JSON.stringify(r).slice(0,300));
+  t('2.539.0 Calendar: the page guard and the page spot lock are on while it is open', r.page===true&&r.on===true);
+  t('2.539.0 Calendar: a swipe on the title, the tabs, the bottom bar or Done is cancelled (the bar cannot lift, the page behind cannot move)', r.head===true&&r.tabSw===true&&r.footSw===true&&r.btnSw===true,JSON.stringify(r).slice(0,300));
+  t('2.539.0 Calendar: a short month with nothing to scroll is cancelled; a month that scrolls is not (middle, bottom, top, after a bottom bar swipe)', r.short===true&&r.mid===false&&r.bottom===false&&r.top===false&&r.afterFoot===false,JSON.stringify(r).slice(0,300));
+  t('2.539.0 Calendar: the guard stays out of the tour, and is off once the calendar closes', r.tour===false&&r.pageOff===false&&r.lockOff===false,JSON.stringify(r).slice(0,300));
+  t('2.539.0 Schedule: the same view from a house says Schedule, the way out says House, no tabs, Schedule a crew is still there', r.sTitle==='Schedule'&&r.sFoot==='House'&&r.sTabs===''&&/Schedule a crew/.test(r.sPrimary||''),JSON.stringify(r).slice(0,300));
+  t('2.539.0 Schedule: a swipe on the title or the bottom bar is cancelled', r.sHead===true&&r.sFootSw===true);}
+ /* ── 3. every house sheet tile Peter circled: fixed header, scrolling middle, fixed House bar ── */
+ const viewWas=$("(document.querySelector('main .view.active')||{}).id||''");
+ {const r=JSON.parse($("(function(){window._shut();var out={};var pid=String(state.projects[0].id);var m=document.querySelector('main'),hd=document.querySelector('header'),bar=document.getElementById('deskBar');"
+   +"var doors={cal:'Schedule',sel:'Selections',progress:'Progress',log:'Daily log',photos:'Photos',docs:'Documents',permits:'Permits',crews:'Crews on this house',items:'Open items'};"
+   +"Object.keys(doors).forEach(function(d){var o={};try{nyOpenHouse(pid);var btn=document.querySelector('#houseScrim [data-door=\"'+d+'\"]');o.tile=btn?btn.querySelector('.k').textContent:null;if(!btn){out[d]=o;return;}btn.click();SheetLock.sync();"
+   +"if(d==='cal'){var cv=document.getElementById('calview');o.open=cv.classList.contains('show');o.label=document.getElementById('calDoneBtn').textContent.trim();var B=document.getElementById('calBody');o.head=window._sw(cv.querySelector('.sv-head'),100,60,100,300);o.foot=window._sw(document.getElementById('calFoot'),100,650,100,300);window._mkScroll(B);o.mid=window._sw(B,100,400,100,200);B.scrollTop=700;o.edge=window._sw(B,100,400,100,200);window._unScroll(B);closeCal();}"
+   +"else{o.open=document.body.classList.contains('on-house-desk');o.label=document.getElementById('deskBack').textContent.trim();o.fixed=!m.contains(hd)&&!m.contains(bar)&&!hd.contains(m);"
+   +"o.head=window._sw(hd,100,60,100,300);o.foot=window._sw(bar,100,650,100,300);o.btn=window._sw(document.getElementById('deskBack'),100,650,100,300);o.short=window._sw(m.querySelector('.view.active')||m,100,400,100,200);"
+   +"window._mkScroll(m);o.mid=window._sw(m.querySelector('.view.active')||m,100,400,100,200);m.scrollTop=700;o.edge=window._sw(m,100,400,100,200);m.scrollTop=0;o.top=window._sw(m,100,300,100,500);window._sw(bar,100,650,100,300);o.after=window._sw(m,100,400,100,200);window._unScroll(m);backToHouse();}"
+   +"SheetLock.sync();o.back=document.getElementById('houseScrim').classList.contains('show');o.deskOff=!document.body.classList.contains('on-house-desk');}catch(e){o.err=String(e);}out[d]=o;});"
+   +"document.getElementById('houseScrim').classList.remove('show');_houseResume=null;try{exitHouseDesk();}catch(e){}SheetLock.sync();out._pageOff=SheetLock.pageOn();out._shellHeader=window._sw(document.querySelector('header'),100,60,100,300);return JSON.stringify(out);})()"));
+  const DOORS={cal:'Schedule',sel:'Selections',progress:'Progress',log:'Daily log',photos:'Photos',docs:'Documents',permits:'Permits',crews:'Crews on this house',items:'Open items'};
+  for(const d of Object.keys(DOORS)){const o=r[d]||{};const nm=DOORS[d];
+   t('2.539.0 house page ('+nm+'): the tile is on the house sheet and opens its page, the way out says House', o.tile===nm&&o.open===true&&o.label==='House',JSON.stringify(o));
+   t('2.539.0 house page ('+nm+'): a swipe on the header or the House bar is cancelled (header fixed, bar cannot lift, page behind cannot move)', o.head===true&&o.foot===true&&(d==='cal'||o.btn===true)&&(d==='cal'||o.fixed===true),JSON.stringify(o));
+   t('2.539.0 house page ('+nm+'): a swipe in the middle is left to the page scroller, at the edge too (bounce)', o.mid===false&&o.edge===false&&(d==='cal'||(o.top===false&&o.after===false&&o.short===true)),JSON.stringify(o));
+   t('2.539.0 house page ('+nm+'): House goes back to the house sheet and the house page mode ends', o.back===true&&o.deskOff===true,JSON.stringify(o));}
+  t('2.539.0 house pages: the page guard is off after House, and the builder shell header is left alone again', r._pageOff===false&&r._shellHeader===false,JSON.stringify([r._pageOff,r._shellHeader]));}
+ await new Promise(res=>setTimeout(res,300));   /* the Selections tile re-routes once more after 200 ms */
+ $("(function(v){document.getElementById('houseScrim').classList.remove('show');_houseResume=null;try{exitHouseDesk();}catch(e){}var m={'view-log':'log','view-decisions':'decisions','view-build':'build','view-files':'files'};if(v&&m[v]&&!document.getElementById(v).classList.contains('active'))try{go(m[v]);}catch(e){}SheetLock.sync();})('"+viewWas+"')");
+ /* ── 4. a swipe that starts on a text box in a sheet must not move the page behind; typing and selection still work ── */
+ {const r=$("(function(){window._shut();var o={};var m=document.querySelector('main');var mv=0;Object.defineProperty(m,'scrollTop',{configurable:true,get:()=>mv,set:x=>{mv=x;}});mv=150;"
+   +"openInvoices();invCompose();SheetLock.sync();var s=document.getElementById('invScrim'),b=s.querySelector('.sheet-body');var lab=document.getElementById('invExLabel'),amt=document.getElementById('invExAmount');o.ph=lab.getAttribute('placeholder');"
+   +"document.activeElement&&document.activeElement.blur&&document.activeElement.blur();"
+   +"o.amtCold=window._sw(amt,100,400,100,150);o.labCold=window._sw(lab,100,400,100,650);"
+   +"amt.focus();o.focused=document.activeElement===amt;o.amtFocusVert=window._sw(amt,100,400,100,150);"
+   +"o.amtFocusSide=window._sw(amt,100,400,260,410);o.amtHeld=window._sw(amt,100,400,100,150,600);"
+   +"amt.value='12';try{amt.setSelectionRange(0,2);}catch(e){}o.amtHighlight=window._sw(amt,100,400,100,150);try{amt.setSelectionRange(2,2);}catch(e){}"
+   +"lab.focus();lab.value='Test';lab.dispatchEvent(new Event('input',{bubbles:true}));o.labTyped=lab.value;"
+   +"amt.focus();amt.value='1';amt.dispatchEvent(new Event('input',{bubbles:true}));o.typed=amt.value;o.total=(document.getElementById('invTotalLive')||{}).textContent;"
+   +"window._mkScroll(b);lab.blur();o.inScroller=window._sw(lab,100,400,100,150);window._unScroll(b);"
+   +"var rg=document.createElement('input');rg.type='range';b.appendChild(rg);o.range=window._sw(rg,100,400,300,400);rg.remove();"
+   +"o.main=mv;document.activeElement&&document.activeElement.blur&&document.activeElement.blur();_invDraft=null;closeInvoices();SheetLock.sync();o.restored=mv;delete m.scrollTop;return o;})()");
+  t('2.539.0 text box: the custom line is the real one (e.g. Change order #3) and Amount is there', r.ph==='e.g. Change order #3',JSON.stringify(r));
+  t('2.539.0 text box: a swipe that starts on Amount or the custom line (not typing yet) is cancelled on a sheet with nothing to scroll', r.amtCold===true&&r.labCold===true,JSON.stringify(r));
+  t('2.539.0 text box: a quick up-or-down swipe on a focused box is cancelled too (it is a scroll, not a selection)', r.focused===true&&r.amtFocusVert===true,JSON.stringify(r));
+  t('2.539.0 text box: selection is left alone: a drag along the line, a press and hold, or a drag with text highlighted', r.amtFocusSide===false&&r.amtHeld===false&&r.amtHighlight===false,JSON.stringify(r));
+  t('2.539.0 text box: the box still focuses and types (Amount 1 shows $1.00, the custom line holds Test)', r.typed==='1'&&r.total==='$1.00'&&r.labTyped==='Test',JSON.stringify(r));
+  t('2.539.0 text box: when the sheet scrolls, a swipe from a text box goes to the sheet (not cancelled; contain keeps it off the page)', r.inScroller===false,JSON.stringify(r));
+  t('2.539.0 text box: a slider is never cancelled', r.range===false);
+  t('2.539.0 text box: the page behind (main) never moved, and is where it was after the sheet closes', r.main===150&&r.restored===150,JSON.stringify(r));}
+ t('2.539.0 text box: the guard no longer lets every input and textarea through', !/if\(el\.closest\('input,textarea'\)\)return;/.test((H.match(/const SheetLock=[\s\S]*?try\{SheetLock\.init/)||[''])[0]));
+}
 if(pickable.length)
   t('picked selection stamped invoicedIn',
     $("(P().selections.find(x=>String(x.id)===String("+JSON.stringify(pickable[0])+"))||{}).invoicedIn")===sentInv.id);
@@ -3883,7 +3978,7 @@ S('approve-confirmed');
 await (async function(){
   $(`(function(){
     window.__ap={writes:[],pend:null,toasts:[],o:{uid:Sync.uid,fb:window.firebase,am:appMode,toast:toast,on:Sync.on,mode:Sync.mode,db:Sync.db,dev:Sync.deviceId,sh:Sync._shadow,pulled:Sync._sitesPulled,sess:state.session}};
-    appMode=function(){return 'real';};
+    appMode=function(){return 'real';};clearInterval(_pkTick);_pkTick=null;   /* 2.539.0: the 4 s packet watcher would log a _pkDb error against this stub and push the expected entry out of errors[0] */
     toast=function(m){__ap.toasts.push(m);__ap.o.toast(m);};
     const p=JSON.parse(JSON.stringify(state.projects.find(x=>x.id==='p2')||state.projects[0]));
     p.id='apv1';delete p.sample;p.members={uH:'client'};
@@ -3927,7 +4022,7 @@ await (async function(){
   $("__ap.pend.rej({code:'permission-denied',message:'Missing or insufficient permissions.'})");await $("__apP");await tick();
   t('refused: nothing changes here',rec().approved===true&&!!rec().signed,JSON.stringify(rec()));
   t('refused: the new toast',$("JSON.stringify(__ap.toasts)")===JSON.stringify(['Not approved yet. Ask your builder to check your access.']),$("JSON.stringify(__ap.toasts)"));
-  t('refused: the error is logged as a rules refusal',$("(function(){var a=JSON.parse(localStorage.getItem('plumb.errors')||'[]');return !!a[0]&&a[0].k==='rules'&&a[0].w==='clientSignoff'&&a[0].m.indexOf('permission-denied')>=0;})()"));
+  t('refused: the error is logged as a rules refusal',$("(function(){var a=JSON.parse(localStorage.getItem('plumb.errors')||'[]');return !!a[0]&&a[0].k==='rules'&&a[0].w==='clientSignoff'&&a[0].m.indexOf('permission-denied')>=0;})()"),$("JSON.stringify(JSON.parse(localStorage.getItem('plumb.errors')||'[]').slice(0,3))"));
   t('refused: the card is back to ✓ Approved and tappable',btn()==='✓ Approved',btn());
 
   /* other error */
@@ -3975,7 +4070,7 @@ await (async function(){
   t('wording: Agency\u2019s refused string and Saving… is reused',SRC.indexOf("'Not approved yet. Ask your builder to check your access.':SIGNAL)")>=0&&SRC.indexOf("disabled aria-busy=\"true\">Saving…</button>")>=0);
 
   /* clean up */
-  $(`(function(){const o=__ap.o;toast=o.toast;appMode=o.am;Object.assign(Sync,{on:o.on,mode:o.mode,db:o.db,uid:o.uid,deviceId:o.dev,_shadow:o.sh,_sitesPulled:o.pulled});if(o.fb)window.firebase=o.fb;else delete window.firebase;
+  $(`(function(){const o=__ap.o;toast=o.toast;appMode=o.am;_pkWatch();Object.assign(Sync,{on:o.on,mode:o.mode,db:o.db,uid:o.uid,deviceId:o.dev,_shadow:o.sh,_sitesPulled:o.pulled});if(o.fb)window.firebase=o.fb;else delete window.firebase;
     state.projects=state.projects.filter(x=>x.id!=='apv1');state.session=o.sess;clientTab='home';localStorage.removeItem('plumb.errors');delete window.__ap;delete window.__apP;return true;})()`);
   t('clean up: the test house is gone and sync is restored',$("state.projects.some(x=>x.id==='apv1')")===false);
 })();
@@ -4154,7 +4249,7 @@ S('invoice-approve-confirmed');
 await (async function(){
   $(`(function(){
     window.__iv={writes:[],pend:null,toasts:[],o:{am:appMode,toast:toast,on:Sync.on,mode:Sync.mode,db:Sync.db,dev:Sync.deviceId,sh:Sync._shadow,pulled:Sync._sitesPulled,sess:state.session}};
-    appMode=function(){return 'real';};
+    appMode=function(){return 'real';};clearInterval(_pkTick);_pkTick=null;   /* 2.539.0: the 4 s packet watcher would log a _pkDb error against this stub and push the expected entry out of errors[0] */
     toast=function(m){__iv.toasts.push(m);__iv.o.toast(m);};
     const p=JSON.parse(JSON.stringify(state.projects.find(x=>x.id==='p2')||state.projects[0]));
     p.id='ivl1';delete p.sample;p.members={uH:'client'};
@@ -4256,7 +4351,7 @@ await (async function(){
     SRC.split("'Not approved yet. Ask your builder to check your access.'").length===4&&SRC.indexOf('disabled aria-busy="true">Saving…</button>`')>=0);
 
   /* clean up */
-  $(`(function(){const o=__iv.o;toast=o.toast;appMode=o.am;Object.assign(Sync,{on:o.on,mode:o.mode,db:o.db,deviceId:o.dev,_shadow:o.sh,_sitesPulled:o.pulled});
+  $(`(function(){const o=__iv.o;toast=o.toast;appMode=o.am;_pkWatch();Object.assign(Sync,{on:o.on,mode:o.mode,db:o.db,deviceId:o.dev,_shadow:o.sh,_sitesPulled:o.pulled});
     state.projects=state.projects.filter(x=>x.id!=='ivl1');state.session=o.sess;clientTab='home';try{closeInfo();}catch(e){}localStorage.removeItem('plumb.errors');delete window.__iv;delete window.__ivP;delete window.__ivServer;return true;})()`);
   t('clean up: the test house is gone and sync is restored',$("state.projects.some(x=>x.id==='ivl1')")===false);
 })();
@@ -5686,6 +5781,12 @@ await (async function(){
   const COEND=`(function(){var X=window.__co;Sync.db=X.saved.db;Sync.on=X.saved.on;Sync.mode=X.saved.mode;Sync.uid=X.saved.uid;Sync.deviceId=X.saved.dev;state.session=X.saved.sess;canGate=X.saved.canGate;window.firebase=X.saved.fb;window.fnCall=X.saved.fn;PaperTrail.on=X.saved.pton;PaperTrail.minV=X.saved.ptmin;CO._rows={};CO._unsub={};CO._err={};CO._edit=null;CO._view=null;COH._rows={};COH._unsub={};COH._err={};COH._cons={};COH._open=null;COH._opened={};return true;})()`;
   const COFILL=(title,kind,amt,note,days)=>`CO.newForm();document.getElementById('coTitle').value=${JSON.stringify(title)};CO.setKind('${kind}');document.getElementById('coAmt').value=${JSON.stringify(amt)};document.getElementById('coNote').value=${JSON.stringify(note||'')};document.getElementById('coDays').value=${JSON.stringify(days||'')};true`;
   $2(COSETUP);
+  /* 2.539.0: the change orders below run on the active house. Once the stub makes this phone a live builder, the first save stamps the
+     whole-cent twins on that house's old invoice payments (moneyStampAll) and the normal 650 ms push sends them: an invoice write that has
+     nothing to do with change orders, and whether it landed before the check below was timing luck. Stamp and send that backlog to the stub
+     once, then start the write and read logs empty, so the checks below see only what the change order code writes. */
+  await $2("(moneyStampAll(),Promise.resolve(Sync._pushOne(P()))).catch(function(){})");await sleep(30);
+  $2("clearTimeout(syncTimer);clearTimeout(_stuckTimer);_stuckN=0;_syncAgain=false;try{_syncDirty.clear();}catch(e){}__co.writes.length=0;__co.reads.length=0;true");
   $2("PaperTrail.on=false;CO._edit=null;true");
   const CO0=J(`(function(){var X=window.__co;var o={allowed:CO.allowed()};CO.open();o.subs=X.subs.length;o.writes=X.writes.length;o.reads=X.reads.length;
     var ch=null;var oc=window.openChoice;window.openChoice=function(x){ch=x.items.map(function(i){return i.label;});};moneyMore();window.openChoice=oc;o.menu=ch.indexOf('Change orders')>=0;return o;})()`);
@@ -5753,7 +5854,7 @@ await (async function(){
   $2("PaperTrail.minV=99999;true");const wB=J("__co.writes.length");$2(COFILL('Blocked','change','5'));await $2("CO.save(true)");
   const bl=J("[__co.writes.length,document.getElementById('confirmScrim').classList.contains('show'),document.getElementById('ocTitle').textContent]");$2("ocCancel();PaperTrail.minV=0;true");
   t('4a: an out-of-date phone: Sign and send says Update to continue and writes nothing',bl[0]===wB&&bl[1]&&bl[2]==='Update to continue',JSON.stringify(bl));
-  t('4a: nothing outside sites/<id>/co and sites/<id>/numbers was ever written',J("__co.writes.every(function(w){return /(set|del) sites\\/[^/]+\\/(co|numbers)\\//.test(w);})"));
+  t('4a: nothing outside sites/<id>/co and sites/<id>/numbers was ever written',J("__co.writes.every(function(w){return /(set|del) sites\\/[^/]+\\/(co|numbers)\\//.test(w);})"),JSON.stringify(J("__co.writes.filter(function(w){return !/(set|del) sites\\/[^/]+\\/(co|numbers)\\//.test(w);})")));
   /* ---------- 4b: the homeowner side ---------- */
   $2(`(function(){var X=__co;X.role='client';Sync.uid='uH';Sync.deviceId='devH';state.session={role:'client',name:'Ana Ruiz',auth:{uid:'uH'}};var p=P();p.members=Object.assign({},p.members,{uH:'client'});p.memberInfo=Object.assign({},p.memberInfo,{uH:{name:'Ana Ruiz'}});
     var o=function(d){return {data:d,byUid:'uB',at:'__TS__',appV:'2.471.0'};};
@@ -7173,8 +7274,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.538.0 and Shared sheet scroll lock and bounce",/^2\.538\.0 - Shared sheet scroll lock and bounce$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.538.0'&&/CACHE\s*=\s*'plumb-v2\.538\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.539.0 and Sheet and page scroll consistency",/^2\.539\.0 - Sheet and page scroll consistency$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.539.0'&&/CACHE\s*=\s*'plumb-v2\.539\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -7558,8 +7659,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t('11: version starts 2.538.0 - Shared sheet scroll lock and bounce with no apostrophe, semicolon or backslash',/^2\.538\.0 - Shared sheet scroll lock and bounce/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.538.0'&&/CACHE\s*=\s*'plumb-v2\.538\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796600000000);
+t('11: version starts 2.539.0 - Sheet and page scroll consistency with no apostrophe, semicolon or backslash',/^2\.539\.0 - Sheet and page scroll consistency/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.539.0'&&/CACHE\s*=\s*'plumb-v2\.539\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796700000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
