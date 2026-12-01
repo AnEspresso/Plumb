@@ -3093,6 +3093,39 @@ body.own #subScrim .ss-trigger,body.own #subScrim select{margin:0 0 10px;}
 body.own #subScrim .action-bar > .btn{flex:1 1 0;min-width:0;width:0;justify-content:center;}
 /* the house header (house-name row) has a 1px edge so page content never scrolls under it unseparated */
 body.own.on-house-desk header{background:var(--paper);border-bottom:1px solid var(--line);position:relative;z-index:2;}
+/* ════════ 2.547.0 Style pass, part 2: Settings, Add a house flow, People, Decisions, setup wizard button ════════ */
+/* Add a house flow: every dismiss is the standard 48px, 12px-corner bar button (words unchanged) */
+body.own .flow-dismiss{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:10px 0 0;padding:0 16px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;}
+body.own #startScrim .start-door{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:72px;}
+body.own #startScrim .start-door .t{font-size:var(--t-lg);font-weight:700;}
+body.own #startScrim .start-door .d{font-size:var(--t-md);color:var(--ink-2);}
+/* setup wizard: the two-line "Someone else should answer these?" button has room (48px minimum, 12px padding, centred) */
+body.own #setupScrim .add-sub-btn{min-height:48px;height:auto;padding:12px 16px;line-height:1.3;text-align:center;white-space:normal;border-radius:12px;border-style:solid;border-width:1.5px;border-color:var(--ov-edge);background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;}
+/* People: Team / Homeowners / Crews are the joined black-fill track; section titles are the standard ink serif; Invite is a standard button; text actions are 48px; the portal-calendar rows are live white rows, not faded */
+body.own #peopleScrim .ppl-nav .ppl-dirs.ov-sortpills{display:flex;flex-wrap:nowrap;gap:3px;padding:3px;margin:0 0 12px;width:100%;box-sizing:border-box;background:var(--ov-track);border-radius:12px;}
+body.own #peopleScrim .ppl-dirs .ov-sortpill{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-size:var(--t-sm);font-weight:700;white-space:nowrap;box-shadow:none;}
+body.own #peopleScrim .ppl-dirs .ov-sortpill.on{background:var(--ink);color:#fff;}
+body.own #peopleScrim .ppl-invite{display:flex;align-items:center;justify-content:center;min-height:48px;margin:0 0 14px;padding:0 16px;border:1.5px solid var(--ov-edge);border-radius:12px;background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;letter-spacing:0;}
+body.own #peopleScrim .ppl-invite-h{font-size:var(--t-lg);font-weight:700;color:var(--ink);margin:6px 0 8px;}
+body.own #peopleScrim .sec{min-height:48px;align-items:center;margin:18px 4px 8px;}
+body.own #peopleScrim .sec h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;color:var(--ink);}
+body.own #peopleScrim .subrow{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:14px 16px;min-height:64px;margin:0 0 10px;}
+body.own #peopleScrim .subrow .si .n{font-size:var(--t-lg);font-weight:700;letter-spacing:0;}
+body.own #peopleScrim .subrow .si .d{font-size:var(--t-md);color:var(--ink-2);}
+body.own #peopleScrim .lpay,body.own #peopleScrim .ppl-quiet button,body.own #peopleScrim .ppl-quiet a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 12px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own #peopleScrim .ppl-three .b1{min-height:48px;}
+body.own #peopleScrim .sheet-body > .info-body > p,body.own #peopleScrim .sheet-body p.fs-sm,body.own #peopleScrim .sheet-body p.fs-xs{font-size:var(--t-md);color:var(--ink-2);}
+body.own .day-row.avr{opacity:1;cursor:pointer;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;min-height:64px;padding:14px 16px;margin:0 0 10px;}
+body.own .day-row.avr .n{font-size:var(--t-lg);font-weight:700;}
+body.own .day-row.avr .d{font-size:var(--t-md);color:var(--ink-2);margin-top:3px;}
+body.own .day-row.avr:active{background:var(--surface-2);}
+body.own .sw-toggle{width:52px;height:32px;border-radius:16px;}
+body.own .sw-toggle::after{top:3px;left:3px;width:26px;height:26px;}
+body.own .sw-toggle.on::after{left:23px;}
+body.own .sw-toggle::before{content:"";position:absolute;inset:-9px -4px;}
+/* Decisions: the filter is one joined track on one row (All, Dates, Answer, Decision) */
+body.own #pkLogTabs{flex-wrap:nowrap;}
+body.own #pkLogTabs .ov-sortpill{flex:1 1 auto;min-width:0;padding:0 8px;white-space:nowrap;}
 </style>
 <style id="shellScope">
 /* ════════ 2.547.0 stretch: crew and homeowner shells (body.shell). Same Refined Paper tokens as body.own, their own scope. Visual CSS only. ════════ */
@@ -3872,7 +3905,7 @@ body.shell #clBody .cl-sign{display:inline-flex;align-items:center;justify-conte
 <div class="sheet-body">
 <div class="info-body" id="setupBody"></div>
       
-      <button class="la-link d-block mt-2 mb-0 mx-auto c-ink-3 btn btn-quiet" onclick="finishSetup(true)">Skip setup for now</button>
+      <button class="btn btn-secondary flow-dismiss mt-2" onclick="finishSetup(true)">Skip setup for now</button>
 </div>
 <div class="action-bar sheet-foot">
         <button class="b1 b-cancel btn btn-secondary" id="setupBack" onclick="setupNav(-1)">Back</button>
@@ -7871,7 +7904,7 @@ function renderStart(){
     <button class="start-door" onclick="startPath('book')">
       <div class="sd-ic"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h5"/></svg></div>
       <div><div class="t">I run several houses</div><div class="d">Company name, standing roster, then add the houses. Built for a book, not a single site.</div></div></button>
-    <button class="la-link d-block mt-2 mb-0 mx-auto c-ink-3 btn btn-quiet" onclick="startSkip()">I\u2019ll do this later</button>`;
+    <button class="btn btn-secondary flow-dismiss mt-2" onclick="startSkip()">I\u2019ll do this later</button>`;
 }
 function startSkip(){startDone();closeStart();toast('You can set up a job any time from the + on the home screen');}
 function startPath(kind){
@@ -7906,7 +7939,7 @@ function renderImport(){
       <input id="impSite" placeholder="Job name or street address" autocomplete="off" class="mb-1">
       <label class="imp-check"><input type="checkbox" id="impTeardown"> This is a teardown / rebuild (adds a Demolition stage)</label>
       <button class="b1 b-go w-full mt-2 btn btn-primary" onclick="impCreateSite()">Next: where\u2019s the build?</button>
-      <button class="la-link d-block mt-2 mb-0 mx-auto c-ink-3 btn btn-quiet" onclick="closeStart()">Cancel</button>`;
+      <button class="btn btn-secondary flow-dismiss mt-2" onclick="closeStart()">Cancel</button>`;
     return;
   }
   // Step 2: catch the build up to reality, then offer the import on-ramps.
@@ -8088,7 +8121,7 @@ function renderSettings(){
     rows+=SET_LIST_ROW('Notifications',Notify.permission()==='granted'?'On — issues, deadlines, invoices':'Tap to turn on','closeSettings();openNotifyCenter()');
     rows+=SET_LIST_ROW('Decisions',((state.pkLog||[]).length?(state.pkLog.length+' recent'):'Dates confirmed and answers sent'),'closeSettings();openPkLog()');
     if(walkAllowed()||appMode()==='demo'||onExcursion()){
-      rows+='</div><button type="button" id="replayTourBtn" class="btn btn-secondary btn-block mt-2 mb-3" onclick="replayTour(event)">Replay the tour</button><div class="own-panel">';
+      rows+='<button type="button" id="replayTourBtn" class="row row-tap" onclick="replayTour(event)"><div class="row-main"><div class="row-title">Replay the tour</div></div><span class="row-chev">\u203a</span></button>';   /* 2.547.0 (Style): a ruled row in the same white panel as the rows around it, not a button floating between panels */
     }
     if(walkAllowed()){
       rows+=SET_LIST_ROW('Walkthrough studio','Play one beat. Check the orb and the card.','closeSettings();openTourStudio()');
@@ -8119,7 +8152,7 @@ function renderSettings(){
   rows+='</div><div class="list-danger">';
   rows+='<button type="button" class="btn btn-secondary btn-block" onclick="closeSettings();liveSignOut()">Sign out</button>';
   rows+='</div>';
-  rows+='<div class="set-ver">SitePlumb '+esc(PLUMB_VERSION)+'</div>';
+  rows+='<div class="set-ver">SitePlumb '+esc(String(PLUMB_VERSION).split(' ')[0])+'</div>';   /* 2.547.0: the number only, never the internal subtitle */
   el.innerHTML=rows;}
 
 function openEditSites(){renderEditSites();document.getElementById('esScrim').classList.add('show');}
