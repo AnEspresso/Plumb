@@ -3092,7 +3092,7 @@ body.own #juris .jc-feed-h{margin-top:12px;padding-top:12px;border-top:1px solid
 body.own #subScrim .ss-trigger,body.own #subScrim select{margin:0 0 10px;}
 body.own #subScrim .action-bar > .btn{flex:1 1 0;min-width:0;width:0;justify-content:center;}
 /* the house header (house-name row) has a 1px edge so page content never scrolls under it unseparated */
-body.own.on-house-desk header{background:var(--paper);border-bottom:1px solid var(--line);position:relative;z-index:2;}
+body.own.on-house-desk header{background:var(--paper);border-bottom:1px solid var(--line);}
 /* ════════ 2.547.0 Style pass, part 2: Settings, Add a house flow, People, Decisions, setup wizard button ════════ */
 /* Add a house flow: every dismiss is the standard 48px, 12px-corner bar button (words unchanged) */
 body.own .flow-dismiss{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:10px 0 0;padding:0 16px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;}
@@ -3124,8 +3124,52 @@ body.own .sw-toggle::after{top:3px;left:3px;width:26px;height:26px;}
 body.own .sw-toggle.on::after{left:23px;}
 body.own .sw-toggle::before{content:"";position:absolute;inset:-9px -4px;}
 /* Decisions: the filter is one joined track on one row (All, Dates, Answer, Decision) */
-body.own #pkLogTabs{flex-wrap:nowrap;}
-body.own #pkLogTabs .ov-sortpill{flex:1 1 auto;min-width:0;padding:0 8px;white-space:nowrap;}
+body.own #pkLogTabs .ov-sortpill:first-child:nth-last-child(-n+4),body.own #pkLogTabs .ov-sortpill:first-child:nth-last-child(-n+4) ~ .ov-sortpill{flex:1 1 0;min-width:0;padding:0 8px;white-space:nowrap;}
+/* ════════ 2.547.0 Style pass, part 3: Find a house, Privacy & legal, Homeowner calendars, Selection templates, Idle & Plan ahead, Notifications, Report a problem ════════ */
+/* Find a house (and every searchable picker): serif 24px title, one white panel of ruled rows, the standard Done bar */
+body.own #ssScrim .ss-sheet h4{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;line-height:1.2;margin:var(--s-2) 0 var(--s-3);}
+body.own #ssScrim .ss-sheet{padding-bottom:0;}
+body.own #ssScrim .ss-list{background:#fff;border:1px solid var(--line);border-radius:16px;padding:0;}
+body.own #ssScrim .ss-opt{min-height:56px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:var(--t-lg);font-weight:700;}
+body.own #ssScrim .ss-opt .fs-xs,body.own #ssScrim .ss-opt .d-block{font-size:var(--t-md);font-weight:400;color:var(--ink-2);}
+body.own #ssScrim .ss-opt:last-child{border-bottom:0;}
+body.own #ssScrim .ss-opt .tick{width:20px;height:20px;}
+body.own #ssScrim .ss-fade{display:none;}
+body.own #ssScrim .ss-count{font-size:var(--t-xs);color:var(--ink-2);padding:10px 0 4px;}
+body.own #ssScrim .ss-foot{background:var(--paper);border-top:1px solid var(--line);margin-top:var(--s-2);padding:var(--s-2) 0 calc(var(--s-2) + env(safe-area-inset-bottom));}
+/* Privacy & legal and Homeowner calendars: the rows are white panel rows, not plain on the paper */
+body.own #legalBody .own-panel .set-row{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 16px;min-height:64px;gap:14px;font-size:var(--t-lg);font-weight:700;line-height:1.25;margin:0;width:100%;text-align:left;}
+body.own #legalBody .own-panel .set-row:first-child{border-top:0;}
+body.own #legalBody .own-panel .set-row .sr-d{font-size:var(--t-md);font-weight:400;color:var(--ink-2);margin-top:3px;}
+body.own #legalBody .own-panel .set-row svg{width:22px;height:22px;color:var(--ink-3);}
+body.own #legalBody .own-panel .set-row svg.u-m16{width:20px;height:20px;stroke-width:2.4;}
+body.own #legalBody .own-panel .set-row:active{background:var(--surface-2);}
+body.own #legalBody .own-panel .empty{padding:14px 16px;text-align:left;font-size:var(--t-md);color:var(--ink-2);line-height:1.4;border-top:1px solid var(--line);}
+body.own #legalBody .own-panel .empty:first-child{border-top:0;}
+body.own #hoScrim .la-hint{font-size:var(--t-md);color:var(--ink-2);line-height:1.45;}
+/* Selection templates (and the setup wizard): the Build style cards are white panels; the chosen one has the black outline; section titles are the standard ink serif */
+body.own #peopleScrim .setup-card,body.own #setupScrim .setup-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:64px;}
+body.own #peopleScrim .setup-card.on,body.own #setupScrim .setup-card.on{background:#fff;border:2px solid var(--ink);padding:13px 15px;}
+body.own #peopleScrim .setup-card .n,body.own #setupScrim .setup-card .n{font-size:var(--t-lg);font-weight:700;}
+body.own #peopleScrim .setup-card .d,body.own #setupScrim .setup-card .d{font-size:var(--t-md);color:var(--ink-2);}
+body.own #peopleScrim .setup-card .c-oak{color:var(--oak-ink);}
+body.own #peopleScrim .subrow.on-row{border:2px solid var(--ink);padding:13px 15px;}
+/* Idle & Plan ahead: the list scrolls with the sheet (no inner scroll box that clips rows), rows are one white panel, Plan ahead cards are white panels */
+body.own .idle-scroll{max-height:none;overflow:visible;margin:0;padding:0;}
+body.own #idleBody .sec,body.own #idlePlan .sec{min-height:48px;align-items:center;margin:14px 4px 8px;}
+body.own #idleBody .sec h2,body.own #idlePlan .sec h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;color:var(--ink);}
+body.own .cal-sugg{display:block;width:100%;min-height:64px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:16px;padding:14px 16px;margin:0 0 10px;font-size:var(--t-md);line-height:1.4;color:var(--ink-2);}
+body.own .cal-sugg b{color:var(--oak-ink);}
+body.own .cal-sugg:active{background:var(--surface-2);}
+/* Notifications: the Invoice alerts row uses the standard 20px line chevron (row is 64px, one tap) */
+body.own #infoScrim .subrow{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;min-height:64px;padding:14px 16px;}
+body.own #infoScrim .subrow .si .n{font-size:var(--t-lg);font-weight:700;}
+body.own #infoScrim .subrow .si .d{font-size:var(--t-md);color:var(--ink-2);}
+body.own #infoScrim .subrow .td-chev{margin-left:auto;}
+/* Report a problem: line icons in the two kind chips (the selected one is the filled black pill) */
+body.own .seg-type button{gap:8px;}
+body.own .seg-type button .ic-ln{width:20px;height:20px;}
+body.own .feedback-list .ty .ic-ln,body.own .ty .ic-ln{width:18px;height:18px;vertical-align:-4px;}
 </style>
 <style id="shellScope">
 /* ════════ 2.547.0 stretch: crew and homeowner shells (body.shell). Same Refined Paper tokens as body.own, their own scope. Visual CSS only. ════════ */
@@ -4318,6 +4362,7 @@ body.shell #clBody .cl-sign{display:inline-flex;align-items:center;justify-conte
         <div class="ss-fade"></div>
       </div>
       <div class="ss-count" id="ssCount"></div>
+      <div class="leave-bar ss-foot"><button type="button" class="btn btn-secondary" onclick="closeSearchSelect()"><span>Done</span></button></div>
     </div>
   </div>
 
@@ -4559,8 +4604,8 @@ body.shell #clBody .cl-sign{display:inline-flex;align-items:center;justify-conte
       <div class="sheet-head"><h4>Report a problem or idea</h4></div>
 <div class="sheet-body">
 <div class="seg-type">
-        <button id="fbt-bug" class="on" onclick="setFbType('bug')">🐛 Problem</button>
-        <button id="fbt-feature" onclick="setFbType('feature')">💡 Idea</button>
+        <button id="fbt-bug" class="on" onclick="setFbType('bug')"><svg class="ic-ln" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="8" height="11" rx="4"/><path d="M9.5 6a2.5 2.5 0 0 1 5 0M12 10v9M4 9l4 2M20 9l-4 2M3 14h5M21 14h-5M4 20l4-3M20 20l-4-3"/></svg> Problem</button>
+        <button id="fbt-feature" onclick="setFbType('feature')"><svg class="ic-ln" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg> Idea</button>
       </div>
       <textarea id="fbDesc" rows="3" placeholder="What happened, or what would help?"></textarea>
       <input id="fbName" placeholder="Your name (optional)">
@@ -7514,7 +7559,7 @@ function openLegal(){
   if(_isLiveAccount())rows+=SET_GEAR_ROW('Delete my account','Erase your account and its data — permanent','closeLegal();openDeleteAccount()',I.bin);
   else if(state.session&&state.session.mode==='real'&&(laProfile()||{}).provider==='local')rows+=SET_GEAR_ROW('Erase this device-only account','Removes it from this device — permanent','closeLegal();eraseLocalAccount()',I.bin);
   else rows+='<div class="empty pt-2 px-0 pb-3">Account deletion appears here once you are signed in to a live account.</div>';
-  el.innerHTML=rows;
+  el.innerHTML='<div class="own-panel">'+rows+'</div>';   /* 2.547.0 (Style): the rows are one white panel */
   document.getElementById('legalScrim').classList.add('show');}
 function closeLegal(){document.getElementById('legalScrim').classList.remove('show');}
 function _delWipeLocal(){
@@ -12598,7 +12643,7 @@ function openNotifyCenter(){
   else if(perm==='denied')permRow=notifBlockedHTML(stand);
   else permRow='<button class="b1 b-go w-full btn btn-primary" onclick="Notify.enable().then(()=>openNotifyCenter())">Turn on notifications</button>';
   showInfo('Notifications',permRow
-    +(((state.session||{}).role==='builder'&&canGate('moneyCo'))?`<div class="subrow cur-p mt-3" onclick="closeInfo();openBillingPicker()"><div class="si"><div class="n">Invoice alerts</div><div class="d">${esc(billersSummaryLine())}</div></div><span class="c-ink-3 fs-lg pl-1 u-m19">›</span></div>`:'')
+    +(((state.session||{}).role==='builder'&&canGate('moneyCo'))?`<div class="subrow cur-p mt-3" onclick="closeInfo();openBillingPicker()"><div class="si"><div class="n">Invoice alerts</div><div class="d">${esc(billersSummaryLine())}</div></div><span class="td-chev">›</span></div>`:'')
     +'<div class="sec"><h2>Recent</h2></div>'
     +(noticeRecentHTML())
     +'<p class="mt-2 ml-0 mr-0 mb-0 c-ink-3 fs-xs">On iPhone this has to be the Home Screen app, not Safari. A test dings this phone.</p>');}
@@ -19706,9 +19751,9 @@ function renderIdleSheet(){
   const q=((sb&&sb.value)||'').trim().toLowerCase();
   const idle=idleAll.filter(n=>!q||(n.name+' '+(specLabel(n.trade)||'')).toLowerCase().includes(q));
   let h='<div class="sec"><h2>Open schedules \u2014 '+esc(calMonth.toLocaleDateString(undefined,{month:'long'}))+'</h2></div>';
-  h+=idle.length?idle.map(function(n){
+  h+=idle.length?'<div class="own-panel">'+idle.map(function(n){
       const blocked=av.some(function(a){return a.subName===n.name&&a.end>=mS&&a.start<=mE;});
-      return '<div class="row row-tap" onclick="idleBook(\''+esc(n.name)+'\')"><div class="row-main"><div class="row-title">'+esc(n.name)+'</div><div class="row-sub">'+esc(specLabel(n.trade)||'')+(blocked?' \u00b7 blocked this month':'')+'</div></div><span class="row-aside">Schedule</span><span class="row-chev">\u203a</span></div>';}).join('')
+      return '<div class="row row-tap" onclick="idleBook(\''+esc(n.name)+'\')"><div class="row-main"><div class="row-title">'+esc(n.name)+'</div><div class="row-sub">'+esc(specLabel(n.trade)||'')+(blocked?' \u00b7 blocked this month':'')+'</div></div><span class="row-aside">Schedule</span><span class="row-chev">\u203a</span></div>';}).join('')+'</div>'
     :('<div class="empty py-1 px-0">'+(q?'No idle crews match \u201c'+esc(q)+'\u201d.':'Everyone has work this month.')+'</div>');
   el.innerHTML=h;
   // Plan Ahead lives outside the scroll window so it's always visible
@@ -23432,7 +23477,7 @@ function renderFeedbackList(){
   const list=fbTab==='open'?open:done;
   document.getElementById('fbList').innerHTML=list.map(f=>`
     <div class="fbcard ${f.done?'done':''}">
-      <div class="ty ${f.type}">${f.type==='bug'?'🐛 Problem':'💡 Idea'}</div>
+      <div class="ty ${f.type}">${f.type==='bug'?ICON.bug+' Problem':ICON.bulb+' Idea'}</div>
       <div class="ds">${esc(f.desc)}</div>
       <div class="mt">${f.name?esc(f.name)+' · ':''}${new Date(f.t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div>
       <div class="acts">
