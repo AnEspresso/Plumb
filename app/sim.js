@@ -1007,7 +1007,7 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
   t('2.539.0 Field Notes: a pull down on the body (nothing to scroll) does not dismiss or move the sheet', r.pullDown===true&&r.stillOpen===true&&r.tf==='',JSON.stringify(r));
   t('2.539.0 Field Notes: a pull up (nothing to scroll) is cancelled, so the sheet stays docked at the bottom', r.pullUp===true&&r.docked===true,JSON.stringify(r));
   t('2.539.0 Field Notes: when the body scrolls, a swipe in it is not cancelled (middle, bottom edge, top edge, after a title swipe), so iOS bounces it', r.midScroll===false&&r.atBottom===false&&r.atTop===false&&r.afterHead===false,JSON.stringify(r));
-  t('2.539.0 Field Notes: the grip still closes it with a pull down, the same as every other sheet, and the lock goes off', r.gripClose===true&&r.off===false,JSON.stringify(r));}
+  t('2.539.0 Field Notes: the grip still closes it with a pull down, the same as every other sheet, and the lock goes off', r.gripClose===true&&r.off===false,JSON.stringify(r).slice(150));}
  t('2.539.0 Field Notes: swipe down to close is armed only from the grip or the top 28px (no scrollTop test, no arm on the body)', /capture sheet: swipe down to dismiss[\s\S]{0,700}var grip=sheet\.querySelector\('\.grip-hit'\)[\s\S]{0,300}<=28\)\{startY=curY=t\.clientY;armed=true;\}/.test(H)&&!/if\(sheet\.scrollTop>0\)\{dragging=false;return;\}/.test(H));
  /* ── 2. Calendar and Schedule: fixed head (and tabs), scrolling month, fixed foot ── */
  {const r=$("(function(){window._shut();var o={};_houseResume=null;calSiteFilter='all';openCal();SheetLock.sync();var cv=document.getElementById('calview');"
@@ -1082,7 +1082,7 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
    +"delete sb.scrollTop;delete sb.scrollHeight;delete sb.clientHeight;delete sb.getBoundingClientRect;_houseDoor=null;_keepScrollY.house=0;window._shut();return o;})()");
   t('2.540.0 House spot: a saved spot that still fits is put back exactly (the tile is not used)', r.fits===420,JSON.stringify(r));
   t('2.540.0 House spot: when the saved spot is past the end (the sheet got shorter) the tile you came from is scrolled into view', r.short===800&&r.tileTop===0,JSON.stringify(r));
-  t('2.540.0 House spot: with no tile known the saved spot is simply used (no error)', r.noDoor===1100,JSON.stringify(r));}
+  t('2.540.0 House spot: with no tile known the saved spot is simply used (no error)', r.noDoor===1100,JSON.stringify(r).slice(150));}
  t('2.540.0 House spot: every tile that leaves the house sheet records its tile for the fallback (no new wording, no highlight)', /_houseDoor=\(view==='selections'\)\?'sel':\(view\|\|'log'\)/.test(SRC)&&/openFieldNote\(\);\},'field'\)/.test(SRC)&&/openCal\(\);\s*\},'cal'\)/.test(SRC)&&/openBudget\(\);\},'money'\)/.test(SRC)&&!/flash-door|door-flash/.test(SRC));
  {const r=$("(function(){window._shut();_houseResume=null;calCrewFilter='';var o={};var pid=String(state.projects[0].id);"
    /* from Settings */
@@ -1101,10 +1101,10 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
   t('2.540.0 Schedule from a house tile: the same title Schedule and the same tab row, the house tab is already picked, the way out says House', r.hTitle==='Schedule'&&r.hTabs.length===3&&r.hTabs[0]==='All houses'&&r.hTabs[2]==='Free crews'&&r.hOn.length===1&&r.hOn[0]===r.hStreet&&r.hBack==='House'&&r.hFixed===true,JSON.stringify(r));
   t('2.540.0 Schedule from a house: Free crews is one tap away (it opens Idle and Plan Ahead) and a swipe on the tabs is cancelled', /openIdle\(\)/.test(r.hFree||'')&&r.hSwipe===true,JSON.stringify(r));
   t('2.540.0 Schedule: All houses picked from a house keeps the title, the way out still says House, and House reopens the house sheet', r.aTitle==='Schedule'&&r.aBack==='House'&&r.aOn.length===1&&r.aOn[0]==='All houses'&&r.aHouseOpen===true&&r.aCalClosed===true,JSON.stringify(r));
-  t('2.540.0 the house sheet tile is unchanged: Schedule / This house on the calendar', r.tileK==='Schedule'&&/^This house on the calendar/.test(r.tileM),JSON.stringify(r));}
+  t('2.540.0 the house sheet tile is unchanged: Schedule / This house on the calendar', r.tileK==='Schedule'&&/^This house on the calendar/.test(r.tileM),JSON.stringify(r).slice(150));}
  {const r=$("(function(){window._shut();var o={};calSiteFilter='p2';openCompany();var row=[].slice.call(document.querySelectorAll('#companyScrim .set-row')).filter(function(x){return x.querySelector('.flex-1 > div').textContent==='Schedule';})[0];"
    +"o.found=!!row;o.sub=row?row.querySelector('.sr-d').textContent:'';o.old=/Trades Calendar|Crew schedule across every job/.test(document.getElementById('companyScrim').textContent);window._shut();return o;})()");
-  t('2.540.0 Settings row: Schedule / Every house and crew on one calendar (Trades Calendar is gone)', r.found===true&&r.sub==='Every house and crew on one calendar'&&r.old===false,JSON.stringify(r));}
+  t('2.540.0 Settings row: Schedule / Every house and crew on one calendar (Trades Calendar is gone)', r.found===true&&r.sub==='Every house and crew on one calendar'&&r.old===false,JSON.stringify(r).slice(150));}
  t('2.540.0 the crew page title is still My schedule, and a crew filter still shows the crew name', /calIsSub\(\)\?'My schedule'/.test(SRC)&&/calCrewFilter\?calCrewFilter:/.test(SRC));
 
  /* ── 2.541.0: Schedule house tab and subline (Agency 11/30) ── */
@@ -1121,19 +1121,19 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
   t('2.541.0 Schedule house tab: from Settings with no house picked the middle tab says Pick a house, tapping it opens the house picker, and One house is gone', r.sTabs[1]==='Pick a house'&&/calHouseTab\(\)/.test(r.sMidClick)&&r.sOpened===1&&r.sTabs.indexOf('One house')<0&&r.sTabs[0]==='All houses'&&r.sTabs[2]==='Free crews'&&r.sWho==='All houses',JSON.stringify(r));
   t('2.541.0 Schedule house tab: after a pick the tab and the subline update', r.pTabs[1]==='Beaumont Park'&&r.pWho==='509 Beaumont Park',JSON.stringify(r));
   t('2.541.0 Schedule subline follows the tab: All houses stays All houses, Free crews says Free crews (tab picked while it is open), and it goes back when it closes', r.allWho==='All houses'&&r.freeWho==='Free crews'&&r.freeOn.length===1&&r.freeOn[0]==='Free crews'&&r.afterFree==='All houses'&&r.allTabs[0]==='All houses'&&r.freeTabs[2]==='Free crews',JSON.stringify(r));
-  t('2.541.0 Schedule house tab: a long street keeps the full text in the title and the chip is cut by CSS ellipsis without breaking the row', r.longTitle==='Beaumont Park With A Very Long Boulevard Name 509 Extension'&&/overflow:hidden;text-overflow:ellipsis;white-space:nowrap/.test(SRC.replace(/\s+/g,''))||/\.cal-ctrl \.chip\{[^}]*text-overflow:ellipsis[^}]*white-space:nowrap/.test(SRC),JSON.stringify(r));}
+  t('2.541.0 Schedule house tab: a long street keeps the full text in the title and the chip is cut by CSS ellipsis without breaking the row', r.longTitle==='Beaumont Park With A Very Long Boulevard Name 509 Extension'&&/overflow:hidden;text-overflow:ellipsis;white-space:nowrap/.test(SRC.replace(/\s+/g,''))||/\.cal-ctrl \.chip\{[^}]*text-overflow:ellipsis[^}]*white-space:nowrap/.test(SRC),JSON.stringify(r).slice(150));}
  t('2.541.0 the Schedule tab chip has no One house text; the tour line One house. What still needs you is left alone', !/'One house'\)\+'<\/button>'/.test(SRC)&&/Pick a house'\)\+'<\/button>'/.test(SRC)&&/One house\. What still needs you, then the doors\./.test(SRC)&&/calHouseTab\(\)/.test($("String(renderCal)"))&&/openHomes\(\)/.test($("String(calHouseTab)")));
  /* ── 2.542.0: the Schedule middle tab keeps the house ── */
  {const r=$("(function(){window._shut();_houseResume=null;calCrewFilter='';var o={};var pr=state.projects[0];var pid=String(pr.id);var oldS=pr.street;var st=function(){return [].slice.call(document.querySelectorAll('#calTabs .chip')).map(function(c){return c.textContent;});};var who=function(){return document.getElementById('calWho').textContent;};var mid=function(){return document.querySelectorAll('#calTabs .chip')[1];};var shut=function(){document.getElementById('calview').classList.remove('show');closeCal();SheetLock.sync();};"
-   +"pr.street='509 Beaumont Park';calSiteFilter=pid;openCal();o.h0=st()[1];o.hWho=who();"
+   +"pr.street='509 Beaumont Park';calSiteFilter=pid;_houseResume=pid;openCal();o.h0=st()[1];o.hWho=who();"
    +"calPick('all');o.a1=st()[1];o.aWho=who();var shown=0;var oh=window.openHomes;window.openHomes=function(){shown++;};mid().click();window.openHomes=oh;o.back=who();o.backTab=st()[1];o.shown=shown;"
    +"calPick('all');openIdle();o.f1=st()[1];o.fWho=who();closeIdle();o.fAfter=st()[1];o.fAfterWho=who();"
-   +"shut();"
-   +"calSiteFilter='all';openCal();o.s0=st()[1];o.sWho=who();calPick(pid);o.p1=st()[1];calPick('all');o.p2=st()[1];o.p2Who=who();mid().click();o.p3=who();var d=document.querySelectorAll('#hmScrim,.scrim.show');"
+   +"shut();_houseResume=null;closeHouse();"
+   +"calSiteFilter='all';openCal();o.s0=st()[1];o.sWho=who();calPick(pid);o.p1=st()[1];o.p1Who=who();calPick('all');o.p2=st()[1];o.p2Who=who();calPick(pid);openIdle();o.q1=st()[1];o.qWho=who();closeIdle();calPick('all');o.q2=st()[1];"
    +"shut();calSiteFilter='all';openCal();o.again=st()[1];"
    +"pr.street=oldS;shut();calSiteFilter='all';window._shut();return o;})()");
   t('2.542.0 from a house: middle tab is the street, All houses keeps it, tapping it returns to that house with the full address, Free crews keeps it and closing returns', r.h0==='Beaumont Park'&&r.hWho==='509 Beaumont Park'&&r.a1==='Beaumont Park'&&r.aWho==='All houses'&&r.back==='509 Beaumont Park'&&r.backTab==='Beaumont Park'&&r.shown===0&&r.f1==='Beaumont Park'&&r.fWho==='Free crews'&&r.fAfter==='Beaumont Park'&&r.fAfterWho==='All houses',JSON.stringify(r));
-  t('2.542.0 from Settings: starts Pick a house, a picked house is kept after All houses and the tab returns to it, and a fresh Schedule from Settings starts at Pick a house again', r.s0==='Pick a house'&&r.sWho==='All houses'&&r.p1==='Beaumont Park'&&r.p2==='Beaumont Park'&&r.p2Who==='All houses'&&r.p3==='509 Beaumont Park'&&r.again==='Pick a house',JSON.stringify(r));}
+  t('2.543.0 from Settings: starts Pick a house, a pick shows the street and full address, then All houses and Free crews turn the tab back to Pick a house', r.s0==='Pick a house'&&r.sWho==='All houses'&&r.p1==='Beaumont Park'&&r.p1Who==='509 Beaumont Park'&&r.p2==='Pick a house'&&r.p2Who==='All houses'&&r.q1==='Pick a house'&&r.qWho==='Free crews'&&r.q2==='Pick a house'&&r.again==='Pick a house',JSON.stringify(r));}
  t('2.542.0 the remembered house is separate from calSiteFilter, cleared on close, and the filter logic still reads calSiteFilter', /calTabHouse=null/.test($("String(closeCal)"))&&/calTabHouse/.test($("String(renderCal)"))&&/calSiteFilter==='all'\|\|calCrewFilter/.test(SRC));
  t('2.540.0 scroll guard: InvLock is still gone and SheetLock is still the one guard (covers the calendar page)', !/InvLock/.test(SRC)&&/const SheetLock=/.test(SRC)&&/calview/.test((SRC.match(/const SheetLock=[\s\S]*?try\{SheetLock\.init/)||[''])[0]));
  await new Promise(res=>setTimeout(res,300));   /* the Selections tile re-routes once more after 200 ms */
@@ -1158,7 +1158,7 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
   t('2.539.0 text box: the box still focuses and types (Amount 1 shows $1.00, the custom line holds Test)', r.typed==='1'&&r.total==='$1.00'&&r.labTyped==='Test',JSON.stringify(r));
   t('2.539.0 text box: when the sheet scrolls, a swipe from a text box goes to the sheet (not cancelled; contain keeps it off the page)', r.inScroller===false,JSON.stringify(r));
   t('2.539.0 text box: a slider is never cancelled', r.range===false);
-  t('2.539.0 text box: the page behind (main) never moved, and is where it was after the sheet closes', r.main===150&&r.restored===150,JSON.stringify(r));}
+  t('2.539.0 text box: the page behind (main) never moved, and is where it was after the sheet closes', r.main===150&&r.restored===150,JSON.stringify(r).slice(150));}
  t('2.539.0 text box: the guard no longer lets every input and textarea through', !/if\(el\.closest\('input,textarea'\)\)return;/.test((H.match(/const SheetLock=[\s\S]*?try\{SheetLock\.init/)||[''])[0]));
 }
 if(pickable.length)
@@ -7362,8 +7362,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.542.0 and Schedule tab keeps the house",/^2\.542\.0 - Schedule tab keeps the house$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.542.0'&&/CACHE\s*=\s*'plumb-v2\.542\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.543.0 and Schedule keep-house from a house only",/^2\.543\.0 - Schedule keep-house from a house only$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.543.0'&&/CACHE\s*=\s*'plumb-v2\.543\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -7747,8 +7747,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t('11: version starts 2.542.0 - Schedule tab keeps the house with no apostrophe, semicolon or backslash',/^2\.542\.0 - Schedule tab keeps the house/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.542.0'&&/CACHE\s*=\s*'plumb-v2\.542\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796900000000);
+t('11: version starts 2.543.0 - Schedule keep-house from a house only with no apostrophe, semicolon or backslash',/^2\.543\.0 - Schedule keep-house from a house only/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.543.0'&&/CACHE\s*=\s*'plumb-v2\.543\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796900000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
