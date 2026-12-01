@@ -3248,6 +3248,93 @@ body.shell #svBody .as-c{display:flex;align-items:center;justify-content:center;
 body.shell #clBody .cl-submit,body.shell #clBody .cl-sign{min-height:48px;height:48px;border-radius:12px;font-size:var(--t-md);font-weight:700;}
 body.shell #clBody .cl-sign{display:inline-flex;align-items:center;justify-content:center;padding:0 18px;}
 </style>
+<style id="entryScope">
+/* ════════ 2.549.0 Look-and-feel PR 3: sign-in (#login), Welcome fork, Example intro. Their own scope (not body.own, not body.shell). Same Refined Paper tokens. Visual CSS only. ════════ */
+#login{
+  --paper:#EDE8DD;--surface:#FFFFFF;--surface-2:#F4F0E7;--line:#D3CAB8;--line-2:#D3CAB8;
+  --ink-2:#4A443B;--ink-3:#5C554A;--oak-ink:#6B4F2B;--ov-edge:#B9AE98;--ov-track:#E0D9CA;
+  --t-xs:14px;--t-sm:15px;--t-md:16px;--t-lg:18px;--t-xl:24px;
+  background:#EDE8DD;color:var(--ink);
+}
+html[data-ts="l"] #login{--t-xs:15px;--t-sm:16px;--t-md:17.5px;--t-lg:19.5px;--t-xl:26px;}
+html[data-ts="xl"] #login{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;--t-xl:28px;}
+body.chrome-dark{background:#EDE8DD;}
+@media(min-width:480px){body.chrome-dark{background:var(--stone);}}
+#login .grid-bg{background-image:linear-gradient(rgba(27,25,22,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(27,25,22,.045) 1px,transparent 1px);}
+/* the house drawing: same lines, drawn in ink on paper (the oak and brown strokes keep their own colour) */
+#login .house{stroke:#1B1916;}
+#login .house .stars .star{fill:#6B4F2B;}
+#login .house polygon{fill:#1B1916;}
+#login .house rect[fill="#15130F"]{opacity:.1;}
+#login .wm .n{color:var(--ink);}
+#login .wm .tl{color:var(--oak-ink);}
+#login .hairline{background:var(--line);}
+/* headings and words */
+#login .login-controls .lh{font-family:var(--f-serif,'Source Serif 4',Georgia,serif);font-size:var(--t-xl);font-weight:600;letter-spacing:-.01em;line-height:1.2;color:var(--ink);text-align:center;margin-bottom:var(--s-2);}
+#login #realControls .lh{margin-top:var(--s-5);}
+#login .login-controls .ls{font-size:var(--t-md);color:var(--ink-2);line-height:1.45;text-align:center;margin-bottom:var(--s-4);}
+/* the two quiet doors under the wordmark */
+#login .login-explore{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:var(--s-4) 0 0;padding:0 16px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;font-family:inherit;font-size:var(--t-md);font-weight:700;color:var(--ink);text-decoration:none;text-align:center;line-height:1.2;cursor:pointer;}
+#login a.login-explore{background:transparent;border-color:transparent;color:var(--oak-ink);margin-top:var(--s-1);}
+#login .login-explore:active{background:var(--surface-2);}
+/* fields */
+#login .la-fld{margin-bottom:var(--s-3);}
+#login .la-fld input,#login .la-fld select,#login .login-select,#login #loginSelect__ss{width:100%;box-sizing:border-box;min-height:48px;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;padding:0 14px;color:var(--ink);font-family:inherit;font-size:var(--t-md);}
+#login .la-fld input::placeholder{color:var(--ink-3);}
+#login .la-fld input:focus,#login .la-fld select:focus{outline:2px solid var(--ink);outline-offset:1px;}
+#login .login-select{margin-bottom:var(--s-3);}
+#login #loginSelect__ss{display:flex;align-items:center;margin:0 0 var(--s-3);}
+#login #loginSelect__ss .ss-k{color:var(--ink);}
+#login #loginSelect__ss.placeholder .ss-k{color:var(--ink-3);}
+#login #loginSelect__ss .ss-chev{color:var(--oak-ink);}
+#login .la-hint{font-size:var(--t-xs);color:var(--ink-3);line-height:1.45;}
+#login .la-terms{font-size:var(--t-sm);color:var(--ink-2);}
+#login .la-terms a{color:var(--oak-ink);font-weight:700;}
+#login .la-signed{font-size:var(--t-md);color:var(--ink);}
+#login .la-signed b{color:var(--oak-ink);}
+#login .la-err{font-size:var(--t-sm);color:var(--clay-ink);background:#fff;border:1px solid var(--line);border-left:5px solid var(--clay);border-radius:12px;padding:12px 14px;line-height:1.4;}
+#login .la-err.ok{color:var(--sage-ink);border-left-color:var(--sage);background:#fff;}
+/* buttons: 48px, 12px corners, black fill for the one primary */
+#login .login-enter{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:var(--s-2);padding:0 16px;box-sizing:border-box;border:1.5px solid var(--ink);border-radius:12px;background:var(--ink);color:#fff;font-family:inherit;font-size:var(--t-md);font-weight:700;letter-spacing:0;}
+#login .login-enter:disabled{opacity:.4;}
+#login .la-links{display:flex;justify-content:center;gap:4px;margin-top:var(--s-2);}
+#login .la-links .la-link{flex:1 1 0;min-width:0;}
+#login .la-link{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:0 6px;border:0;background:transparent;color:var(--oak-ink);font-family:inherit;font-size:var(--t-md);font-weight:700;line-height:1.2;cursor:pointer;}
+#login .la-link:active{background:var(--surface-2);border-radius:12px;}
+#login .la-skip{display:flex;margin:var(--s-1) auto 0;color:var(--ink-2);font-weight:600;font-size:var(--t-sm);}
+#login .login-install{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:var(--s-3) 0 0;padding:0 16px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;color:var(--ink);font-family:inherit;font-size:var(--t-md);font-weight:700;}
+#login .login-install svg{width:20px;height:20px;stroke-width:1.8;}
+#login .login-copy{font-size:var(--t-xs);letter-spacing:.02em;color:var(--ink-3);}
+/* Demo / Live and the role pills (hidden today by the one-door splash; kept on the same standard if they come back) */
+#login .mode-seg{display:flex;gap:3px;padding:3px;background:var(--ov-track);border:0;border-radius:12px;}
+#login .mode-seg button{flex:1 1 0;min-height:48px;border-radius:10px;font-size:var(--t-sm);font-weight:700;color:var(--ink-2);letter-spacing:0;}
+#login .mode-seg button.on{background:var(--ink);color:#fff;}
+#login .role-seg{gap:3px;padding:3px;background:var(--ov-track);border-radius:12px;}
+#login .role-seg button{min-height:48px;border:0;background:transparent;border-radius:10px;padding:6px 4px;font-size:var(--t-sm);font-weight:700;color:var(--ink-2);gap:4px;}
+#login .role-seg button .ic{width:20px;height:20px;stroke-width:1.8;}
+#login .role-seg button.on{background:var(--ink);color:#fff;}
+#login .role-seg button.on .ic{color:#fff;}
+/* ── Welcome fork (#startScrim) and setup wizard (#setupScrim): the leftovers after PR 2. The doors, buttons, cards and titles already follow the owner scope they open in. ── */
+#startScrim .sec h2,#setupScrim .sec h2{font-family:var(--f-serif,'Source Serif 4',Georgia,serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;line-height:1.2;color:var(--ink);}
+#startScrim .imp-check{display:flex;align-items:center;gap:12px;min-height:48px;margin:0;font-size:var(--t-md);line-height:1.35;color:var(--ink-2);}
+#startScrim .imp-check input[type="checkbox"]{width:24px;height:24px;min-width:24px;margin:0;accent-color:#1B1916;}
+#startScrim .imp-on{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:64px;}
+#startScrim .imp-on .t{font-size:var(--t-lg);font-weight:700;color:var(--ink);}
+#startScrim .imp-on .d{font-size:var(--t-md);color:var(--ink-2);line-height:1.35;}
+#startScrim .imp-on .ic{width:36px;height:36px;}
+#startScrim .imp-on .ic svg{width:20px;height:20px;}
+#startScrim select,#startScrim input[type="text"],#startScrim input:not([type]){min-height:48px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;font-size:var(--t-md);color:var(--ink);}
+#setupScrim svg{stroke-width:1.8;}
+#setupScrim .setup-roster-row{gap:8px;margin:var(--s-2) 0 var(--s-2);}
+#setupScrim .setup-roster-row input{min-height:48px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;}
+#setupScrim .setup-roster-row .ss-trigger{min-height:48px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;}
+/* ── Example intro (#demoIntroScrim) and exit fork (#exitDemoScrim) ── */
+#demoIntroScrim .btn-primary,#exitDemoScrim .btn-primary{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:auto;min-height:48px;padding:8px 16px;line-height:1.25;text-align:center;}
+#demoIntroScrim .btn-primary span{margin-left:0;font-size:var(--t-xs);letter-spacing:.08em;opacity:.8;}
+#demoIntroScrim .sheet-body p,#exitDemoScrim .sheet-body p{font-size:var(--t-md);line-height:1.45;color:var(--ink-2);margin:0 0 var(--s-4);}
+#demoIntroScrim .btn,#exitDemoScrim .btn{width:100%;margin-top:0;margin-bottom:var(--s-2);}
+#exitDemoScrim .btn-quiet{display:flex;align-items:center;justify-content:center;min-height:48px;margin:var(--s-1) auto 0;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+</style>
 
 </head>
 <body>
@@ -4795,7 +4882,7 @@ body.shell #clBody .cl-sign{display:inline-flex;align-items:center;justify-conte
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.548.0 - Agency copy follow-up';   /* 12/1: Refined Paper on the eight house pages, All houses / Edit houses / Add a house, and the owner icon sweep (reuses the 2.546.0 body.own tokens) */
+const PLUMB_VERSION='2.549.0 - Look-and-feel PR 3';   /* 12/1: Refined Paper on sign-in, the Welcome fork, the Example intro and the guest packet (own scopes, not body.own) */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -4813,8 +4900,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1797700000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.548.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1797800000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.549.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -9485,7 +9572,7 @@ function doLogin(){
 function setOwnScope(on){try{document.body.classList.toggle('own',!!on);if(on)document.body.classList.remove('shell');}catch(e){}}
 /* 2.547.0 stretch: body.shell marks the crew and homeowner pages so they take the Refined Paper look through their own scope (never body.own); the owner book clears it */
 function setShellScope(on){try{document.body.classList.toggle('shell',!!on);}catch(e){}}
-function setChrome(dark){const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',dark?'#15130F':'#F2EEE6');document.body.classList.toggle('chrome-dark',dark);}
+function setChrome(dark){const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',dark?'#EDE8DD':'#F2EEE6');document.body.classList.toggle('chrome-dark',dark);}
 function routeAfterLogin(){document.getElementById('login').classList.add('hide');setChrome(false);
   try{HouseGeo.soon();}catch(e){}
   try{privacyNoteSoon();}catch(e){}
