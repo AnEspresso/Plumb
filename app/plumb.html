@@ -2552,6 +2552,122 @@ button.row,a.row{width:100%;background:transparent;border:0;font:inherit;color:i
 /* 2.492.0: the workbench sits at --z-tour, above --z-toast, so "Copied" was painted behind it.
    While it is open the toast takes --z-tour too; toast() keeps #toast after #devpanel so it paints on top. */
 body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
+/* ════════ 2.544.0 Owner home, Refined Paper (Direction A) ════════
+   Owner book only: every rule hangs off #overview so crew, homeowner, sheets and
+   Settings keep today's look. The type tokens are re-set inside #overview (smallest
+   text 14px) and still step up with Settings > Text size. */
+#overview{
+  --paper:#EDE8DD;--surface:#FFFFFF;--surface-2:#F4F0E7;--line:#D3CAB8;--line-2:#D3CAB8;
+  --ink-2:#4A443B;--ink-3:#5C554A;--oak-ink:#6B4F2B;--ov-edge:#B9AE98;--ov-tint:#F6E4DE;--ov-cream:#D9BF90;--ov-track:#E0D9CA;
+  --t-xs:14px;--t-sm:15px;--t-md:16px;--t-lg:18px;--t-xl:24px;--ov-addr:21px;
+  --ov-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");
+}
+html[data-ts="l"] #overview{--t-xs:15px;--t-sm:16px;--t-md:17.5px;--t-lg:19.5px;--t-xl:26px;--ov-addr:22.5px;}
+html[data-ts="xl"] #overview{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;--t-xl:28px;--ov-addr:24px;}
+/* one chevron icon, drawn from an SVG mask so it follows the text colour */
+#overview .row-chev,#overview .td-chev,#overview .ov-dec::after,#overview #ovToday .sec-act::after{
+  content:"";display:block;flex:none;width:20px;height:20px;background:currentColor;
+  -webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
+#overview .row-chev,#overview .td-chev{font-size:0;line-height:0;color:var(--ink-3);}
+#overview .row-chev{margin-top:1px;}
+/* header: wordmark and two tiles on one row, the two quiet lines under it */
+#overview .ov-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;
+  padding:max(16px,env(safe-area-inset-top)) 20px 12px;border-bottom:1px solid var(--line);}
+#overview .ov-head > div:first-child{display:contents;}
+#overview .ov-head .wm{grid-column:1;grid-row:1;font-size:calc(var(--t-xl) + 1px);}
+#overview .ov-head .wm .dot{width:9px;height:9px;}
+#overview .ov-head .hdr-actions{grid-column:2;grid-row:1;gap:8px;}
+#overview .ov-head .who{grid-column:1/-1;grid-row:2;margin-top:8px;font-size:var(--t-sm);line-height:1.25;color:var(--ink-2);}
+#overview .ov-head .meta{grid-column:1/-1;grid-row:3;margin-top:1px;font-size:var(--t-xs);line-height:1.25;color:var(--ink-3);}
+#overview .hdr-actions .ov-logout{height:56px;min-width:70px;padding:0 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  border:1.5px solid var(--ov-edge);background:#fff;border-radius:12px;font-size:var(--t-xs);font-weight:700;color:var(--ink);line-height:1;}
+#overview .hdr-actions .ov-logout svg{display:block;width:22px;height:22px;margin:0;vertical-align:baseline;}
+#overview .hdr-actions .ov-logout .hb-word{font-size:var(--t-xs);}
+/* body, section titles, text links */
+#overview .ov-body{padding-top:6px;}
+#overview .sec{align-items:center;margin:26px 4px 10px;min-height:48px;}
+#overview .sec h2{font-family:'Source Serif 4',Georgia,serif;font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;}
+#overview .sec .sec-act{display:flex;align-items:center;gap:2px;height:48px;min-height:48px;padding:0 4px 0 12px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+#overview #ovToday .sec-act::after{width:18px;height:18px;}
+#overview .ov-builds-hd{margin-bottom:10px;}
+/* white grouped panels with firm rules */
+#overview .ov-panel{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;}
+#overview .ov-panel .row{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:64px;border-top:1px solid var(--line);border-bottom:0;margin:0;}
+#overview .ov-panel .row:first-child{border-top:0;}
+#overview .ov-panel .row-tap:active{background:var(--surface-2);margin:0;padding:14px 16px;}
+#overview .ov-panel .row-title{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+#overview .ov-panel .row-sub{font-size:var(--t-md);color:var(--ink-2);line-height:1.35;margin-top:3px;}
+#overview .ov-panel .row-aside{font-size:var(--t-lg);font-weight:700;white-space:nowrap;}
+#overview .ov-panel .ny-next-row .row-sub.ny-next-site{color:var(--ink);font-weight:600;}
+#overview .ov-panel .ny-next-row .row-aside{font-size:var(--t-sm);color:var(--clay-ink);}
+#overview .ov-panel .ny-home-row{align-items:flex-start;}
+#overview .ov-panel .td-soon{gap:12px;padding:14px 16px;min-height:64px;}
+#overview .ov-panel .empty{padding:20px 16px;}
+#overview .ov-coming{margin:0;}
+#overview .ny-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;}
+#overview .ny-acts .call-btn{height:48px;min-height:48px;padding:0 20px;border-radius:12px;gap:8px;font-size:var(--t-md);font-weight:700;line-height:1;border:1.5px solid var(--ink);background:#fff;color:var(--ink);}
+#overview .ny-acts .call-btn.go{background:var(--ink);color:#fff;}
+#overview .ny-acts .call-btn svg{width:20px;height:20px;}
+/* Invite your people (real accounts only): same words, a white panel */
+#overview .ov-people{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;margin:26px 0 0;padding:14px 16px;min-height:64px;}
+#overview .ov-people .n{font-size:var(--t-lg);font-weight:700;letter-spacing:0;}
+#overview .ov-people .d{font-size:var(--t-md);color:var(--ink-2);margin-top:3px;}
+/* Find a street + Edit on one row, the three-way sort full width under them */
+#overview .ov-hbar{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;row-gap:10px;align-items:center;margin:0 0 14px;}
+#overview .ov-hbar .ov-houses-tools{display:contents;}
+#overview .ov-hbar .ov-search{grid-column:1;grid-row:1;width:100%;min-width:0;height:52px;margin:0;border:1.5px solid var(--ov-edge);background:#fff;border-radius:12px;padding:0 16px;font-size:calc(var(--t-md) + 1px);font-weight:500;color:var(--ink);}
+#overview .ov-hbar .ov-search::placeholder{color:var(--ink-3);opacity:1;}
+#overview .ov-hbar .ov-editbtn{grid-column:2;grid-row:1;justify-self:end;height:52px;min-height:48px;padding:0 14px;gap:6px;border:1.5px solid var(--ov-edge);background:#fff;border-radius:12px;box-shadow:none;font-size:var(--t-md);font-weight:700;color:var(--ink);}
+#overview .ov-hbar .ov-editbtn svg{width:18px;height:18px;color:var(--ink);}
+#overview .ov-hbar #ovSortRow{grid-column:1/-1;grid-row:2;margin:0;display:block;}
+#overview #ovSortRow .ov-sortpills{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,.8fr);gap:3px;padding:3px;background:var(--ov-track);border-radius:12px;flex-wrap:nowrap;}
+#overview #ovSortRow .ov-sortpill{height:48px;min-height:48px;padding:0 4px;border:0;border-radius:10px;background:transparent;font-size:var(--t-sm);font-weight:700;color:var(--ink-2);white-space:nowrap;text-align:center;}
+#overview #ovSortRow .ov-sortpill.on{background:var(--ink);color:#fff;}
+/* All houses: a dark summary bar */
+#overview .ov-card.allh{display:block;background:var(--ink);color:#fff;border:0;border-radius:16px;box-shadow:none;min-height:72px;padding:14px 16px;margin:0 0 12px;}
+#overview .ov-card.allh .ct{margin:0;align-items:center;}
+#overview .ov-card.allh .st{font-family:inherit;font-size:var(--t-sm);font-weight:600;color:#D9CFBC;letter-spacing:0;}
+#overview .ov-card.allh .nm{font-family:'Source Serif 4',Georgia,serif;font-size:calc(var(--t-xl) - 2px);font-weight:600;color:#fff;margin-top:1px;letter-spacing:-.01em;line-height:1.3;}
+#overview .ov-card.allh .ov-allhot{font-size:var(--t-sm);color:#D9CFBC;margin-top:2px;}
+#overview .ov-card.allh .td-chev{width:22px;height:22px;color:#fff;}
+/* house cards: flatter, count pill on the address line, clay rail, ruled rows */
+#overview .ov-card:not(.allh){padding:0;overflow:hidden;position:relative;border:1px solid var(--line);border-radius:16px;box-shadow:none;margin-bottom:14px;}
+#overview .ov-card.attn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--clay);}
+#overview .ov-card:not(.allh) .ct{align-items:center;gap:10px;margin:0;padding:14px 16px 12px 20px;}
+#overview .ov-card:not(.allh) .st{font-family:'Source Serif 4',Georgia,serif;font-size:var(--ov-addr);font-weight:600;letter-spacing:-.01em;line-height:1.2;text-wrap:auto;}
+#overview .ov-card .ov-hero{display:flex;align-items:baseline;gap:5px;flex:none;min-width:0;text-align:left;white-space:nowrap;padding:5px 12px;border-radius:999px;background:var(--ov-tint);color:var(--clay-ink);}
+#overview .ov-card .ov-hero .hn{font-size:calc(var(--t-lg) + 2px);font-weight:800;line-height:1.1;color:var(--clay-ink);}
+#overview .ov-card .ov-hero .hl{margin:0;font-size:var(--t-sm);font-weight:800;letter-spacing:0;color:var(--clay-ink);line-height:1.2;}
+#overview .ov-card .ov-hero.clean{background:rgba(111,123,88,.14);color:var(--sage-ink);}
+#overview .ov-card .ov-hero.clean .hn,#overview .ov-card .ov-hero.clean .hl{color:var(--sage-ink);}
+#overview .ov-card .ov-decs{margin:0;padding:0;border-top:0;}
+#overview .ov-card .ov-dec{display:grid;grid-template-columns:minmax(0,1fr) 20px;column-gap:12px;align-items:start;min-height:64px;padding:14px 16px 14px 20px;border-top:1px solid var(--line);}
+#overview .ov-card .ov-dec + .ov-dec{border-top:1px solid var(--line);}
+#overview .ov-card .ov-dec > *{grid-column:1;}
+#overview .ov-card .ov-dec::after{grid-column:2;grid-row:1;margin-top:1px;color:var(--ink-3);}
+#overview .ov-card .ov-dec .ov-k{font-size:var(--t-md);font-weight:700;letter-spacing:0;color:var(--ink);line-height:1.25;margin:0;}
+#overview .ov-card .ov-dec .ov-l{font-size:var(--t-md);font-weight:400;color:var(--ink);line-height:1.35;margin-top:2px;}
+#overview .ov-card .ov-dec .ov-w{font-size:var(--t-xs);font-weight:500;color:var(--ink-3);margin-top:3px;}
+#overview .ov-card .ov-dec.more{display:grid;align-items:center;color:var(--oak-ink);font-weight:700;font-size:var(--t-md);}
+#overview .ov-card .ov-dec.more::after{grid-row:1;}
+#overview .ov-more{display:flex;align-items:center;justify-content:flex-start;text-align:left;width:100%;min-height:56px;margin-top:4px;padding:0 16px;background:#fff;border:1px solid var(--line);border-radius:14px;font-size:var(--t-md);font-weight:700;color:var(--ink);}
+#overview .ov-more span{color:var(--oak-ink);margin-left:.3em;}
+/* Field Notes bar: 64px dark bar, line camera, both lines kept */
+#overview .ov-capture{padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--paper);}
+#overview .ov-capture .ov-field{height:auto;min-height:64px;padding:8px 18px;gap:14px;border-radius:14px;background:var(--ink);color:#fff;}
+#overview .ov-capture .ov-field svg.cam{width:30px;height:30px;flex:none;color:var(--ov-cream);}
+#overview .ov-capture .ov-field .fn-l{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+#overview .ov-capture .ov-field .fn-l small{font-size:var(--t-sm);font-weight:400;color:var(--ov-cream);margin-top:1px;}
+#overview .ov-head .ov-field.ov-fhdr svg.cam{width:24px;height:24px;color:var(--ov-cream);}
+body:has(.overview.show) #devDot{bottom:calc(25px + env(safe-area-inset-bottom));}
+@media(max-width:899px){
+  #overview .ov-body{padding-left:16px;padding-right:16px;padding-bottom:24px;}
+}
+@media(min-width:900px){
+  #overview .ov-head{padding-left:var(--s-6);padding-right:var(--s-6);}
+  #overview .ov-card:not(.allh){margin-bottom:0;}
+  #overview .ov-card.allh{margin-bottom:0;}
+}
 </style>
 </head>
 <body>
@@ -2759,8 +2875,10 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
       <div class="ov-list">
       <div id="ovToday" class="ov-today"></div>
       <div class="sec ov-builds-hd"><h2 id="ovBuildsHd">Your houses</h2><button type="button" class="sec-act" onclick="openNewSite()">Add a house</button></div>
+      <div class="ov-hbar">
       <input id="ovSearch" class="ov-search" placeholder="Find a street" oninput="renderOvCards()" style="display:none" autocomplete="off" autocorrect="off">
       <div class="ov-houses-tools"><div class="ov-sortrow" id="ovSortRow"></div><button class="ov-editbtn" onclick="openEditSites()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit</button></div>
+      </div>
       <div id="ovCards"></div>
       <div class="ov-foot-spacer" aria-hidden="true"></div>
       </div>
@@ -4096,15 +4214,15 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.543.0 - Schedule keep-house from a house only';   /* 11/30: one Schedule title and tab row on both doors; House returns to the exact spot on the house sheet. */
+const PLUMB_VERSION='2.544.0 - Owner home Refined Paper';   /* 12/1: Peter chose Direction A for the owner home (panels, tiles, count pills, shorter Field Notes bar); no new copy. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1797200000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.543.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1797300000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.544.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -9922,20 +10040,20 @@ function renderToday(){
   let h=termsNoteHTML();   /* 2.526.0 */
   if(nxt){
     h+='<div class="sec"><h2>Next packet</h2></div>';
-    h+='<div class="row row-tap ny-next-row" onclick="'+nxt.go+'"><div class="row-main"><div class="row-title">'+esc(nxt.tradeLabel)+' \u00b7 '+esc(nxt.site)+'</div><div class="row-sub">'+esc(nxt.detail)+'</div></div><span class="row-aside">'+esc(nxt.label)+'</span><span class="row-chev">\u203a</span></div>';
+    h+='<div class="ov-panel"><div class="row row-tap ny-next-row" onclick="'+nxt.go+'"><div class="row-main"><div class="row-title">'+esc(nxt.tradeLabel)+'</div><div class="row-sub ny-next-site">'+esc(nxt.site)+'</div><div class="row-sub">'+esc(nxt.detail)+'</div></div><span class="row-aside">'+esc(nxt.label)+'</span><span class="row-chev">\u203a</span></div></div>';   /* 2.544.0: the street sits on its own line (the middle dot is gone), same words */
   }
   h+='<div class="sec"><h2>Needs you</h2>'+(needs.length>3?'<button type="button" class="sec-act" onclick="openAllNeeds()">All '+needs.length+'</button>':'')+'</div>';
   if(needs.length){
-    h+=needs.slice(0,3).map(function(n){
+    h+='<div class="ov-panel">'+needs.slice(0,3).map(function(n){
       return '<div class="row row-tap ny-home-row" onclick="'+n.go+'"><div class="row-main"><div class="row-title">'+esc(n.title)+'</div><div class="row-sub">'+esc(n.sub)+'</div>'+(n.acts||'')+'</div><span class="row-chev">\u203a</span></div>';
-    }).join('');
+    }).join('')+'</div>';
   }else{
-    h+='<div class="empty"><b>Nothing needs you</b>Crews are booked, decisions are in.</div>';
+    h+='<div class="ov-panel"><div class="empty"><b>Nothing needs you</b>Crews are booked, decisions are in.</div></div>';
   }
   /* Desktop split (Layout B): Coming up lives under the month (ovCuRender), not here. */
   if(soon.length&&!ovDesk()){
     h+='<div class="sec"><h2>Coming up</h2><button type="button" class="sec-act" onclick="openCal()">Calendar</button></div>';
-    h+='<div class="ov-coming">';
+    h+='<div class="ov-coming ov-panel">';
     soon.forEach(function(s){h+=comingUpRow(s);});
     h+='</div>';
   }
@@ -9960,14 +10078,14 @@ function renderToday(){
   const hb=document.getElementById('ovFieldHdr');
   if(hb){
     if(top&&canGate('field')){
-      if(!hb.innerHTML)hb.innerHTML='<svg class="cam" viewBox="0 0 128 80" aria-hidden="true"><defs><clipPath id="hdrLens"><circle cx="64" cy="52" r="14"/></clipPath></defs><rect x="16" y="20" width="96" height="50" rx="11" fill="#FBF9F4" stroke="#CDB48C" stroke-width="2"/><path d="M52 20V15h24v5" fill="none" stroke="#CDB48C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="64" cy="52" r="16" fill="none" stroke="#CDB48C" stroke-width="1.9"/><circle cx="64" cy="52" r="14" fill="#F2EEE6"/><g clip-path="url(#hdrLens)" fill="none" stroke="#3A342B" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="48" y1="62" x2="80" y2="62" stroke="#B0895A" stroke-width="2.2"/><path d="M52 62V40h24v22"/><polyline points="48,42 64,28 80,42"/><rect x="60" y="50" width="8" height="12"/></g></svg><span class="fn-l">Add a field note</span>';
+      if(!hb.innerHTML)hb.innerHTML='<svg class="cam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.6"/></svg><span class="fn-l">Add a field note</span>';
       hb.className='ov-field ov-fhdr';hb.hidden=false;
     }else{hb.hidden=true;hb.className='ov-fhdr';hb.innerHTML='';}
   }
   const cap=document.getElementById('ovCapture');
   if(cap){
     if(canGate('field')&&!top){
-      cap.innerHTML='<button class="ov-field" onclick="event.stopPropagation();openLogPick()" aria-label="Field Notes"><svg class="cam" viewBox="0 0 128 80" aria-hidden="true"><defs><clipPath id="ovLens"><circle cx="64" cy="52" r="14"/></clipPath></defs><rect x="16" y="20" width="96" height="50" rx="11" fill="#FBF9F4" stroke="#CDB48C" stroke-width="2"/><path d="M52 20V15h24v5" fill="none" stroke="#CDB48C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="64" y="32.5" text-anchor="middle" fill="#B0895A" font-family="Source Serif 4, Georgia, serif" font-size="7.6" font-weight="600" letter-spacing="1.7">FIELD NOTES</text><circle cx="64" cy="52" r="16" fill="none" stroke="#CDB48C" stroke-width="1.9"/><circle cx="64" cy="52" r="14" fill="#F2EEE6"/><g clip-path="url(#ovLens)" fill="none" stroke="#3A342B" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="48" y1="62" x2="80" y2="62" stroke="#B0895A" stroke-width="2.2"/><path d="M52 62V40h24v22"/><polyline points="48,42 64,28 80,42"/><rect x="60" y="50" width="8" height="12"/></g></svg><span class="fn-l">Add a field note<small>Photo, note, or a problem</small></span></button>';
+      cap.innerHTML='<button class="ov-field" onclick="event.stopPropagation();openLogPick()" aria-label="Field Notes"><svg class="cam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.6"/></svg><span class="fn-l">Add a field note<small>Photo, note, or a problem</small></span></button>';
       cap.hidden=false;
     }else{cap.innerHTML='';cap.hidden=true;}
   }
@@ -10021,7 +10139,7 @@ function ovCuRender(projs){
   if(!ovDesk()||!wk||wk.hidden){box.innerHTML='';return;}
   const soon=comingUpItems(projs||liveProjects());
   let h='<div class="sec"><h2>Coming up</h2></div>';
-  if(soon.length)h+='<div class="ov-coming">'+soon.map(comingUpRow).join('')+'</div>';
+  if(soon.length)h+='<div class="ov-coming ov-panel">'+soon.map(comingUpRow).join('')+'</div>';
   else h+='<div class="empty py-2 px-0 ov-cu-empty">Nothing new starts in the next 7 days.</div>';
   box.innerHTML=h;
   ovCuFit();
@@ -10205,7 +10323,7 @@ function renderOvCards(){
   /* 2.490.0: Needs you shows only houses with something waiting; say how many it
      leaves out and offer them all (words: placeholder for Agency). */
   const hid=(_ovSort==='attn'&&!q)?Math.max(0,live.length-list.length)+done.length:0;
-  const more=hid?'<button type="button" class="ov-more add-sub-btn w-full mt-3 btn btn-secondary" onclick="setOvSort(\'az\')">'+esc(ovHiddenLine(hid))+'</button>':'';
+  const more=hid?'<button type="button" class="ov-more add-sub-btn w-full mt-3 btn btn-secondary" onclick="setOvSort(\'az\')">'+esc(ovHiddenLine(hid)).replace(/Show all$/,'<span>Show all</span>')+'</button>':'';
   cards.innerHTML=head+body+fin+empty+more;
   if(_sc)_sc.scrollTop=_keepScroll;
 }
