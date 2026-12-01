@@ -2668,6 +2668,40 @@ body:has(.overview.show) #devDot{bottom:calc(25px + env(safe-area-inset-bottom))
   #overview .ov-card:not(.allh){margin-bottom:0;}
   #overview .ov-card.allh{margin-bottom:0;}
 }
+/* ════════ 2.546.0 Look-and-feel PR 1: owner scope (body.own), Refined Paper tokens on the owner sheets ════════
+   body.own is set while the owner (builder) book is up. Every rule below hangs off it, so crew, homeowner,
+   guest packet and sign-in keep today's look. House sheet, Schedule/Calendar, Money, Settings, Field Notes
+   and Company take the same paper, white panels, 24px serif titles, 48px buttons with 12px corners. */
+body.own{
+  --paper:#EDE8DD;--surface:#FFFFFF;--surface-2:#F4F0E7;--line:#D3CAB8;--line-2:#D3CAB8;
+  --ink-2:#4A443B;--ink-3:#5C554A;--oak-ink:#6B4F2B;--ov-edge:#B9AE98;--ov-tint:#F6E4DE;--ov-cream:#D9BF90;--ov-track:#E0D9CA;
+  --t-xs:14px;--t-sm:15px;--t-md:16px;--t-lg:18px;--t-xl:24px;
+  --ov-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");
+  --own-chev-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E");
+}
+html[data-ts="l"] body.own{--t-xs:15px;--t-sm:16px;--t-md:17.5px;--t-lg:19.5px;--t-xl:26px;}
+html[data-ts="xl"] body.own{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;--t-xl:28px;}
+/* shared: buttons are 48px tall with 12px corners (Peter, 12/1), 1.5px border; primary = black, secondary = white outline */
+body.own .btn{min-height:48px;border-radius:12px;font-size:var(--t-md);font-weight:700;border-width:1.5px;}
+body.own .btn-primary{background:var(--ink);color:#fff;border-color:var(--ink);}
+body.own .btn-secondary{background:#fff;color:var(--ink);border-color:var(--ov-edge);}
+body.own .call-btn{display:inline-flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 20px;border-radius:12px;gap:8px;font-size:var(--t-md);font-weight:700;line-height:1;border:1.5px solid var(--ink);background:#fff;color:var(--ink);}
+body.own .call-btn.go{background:var(--ink);color:#fff;}
+body.own .call-btn svg{width:20px;height:20px;}
+/* shared: one title style, serif 600 at 24px, centred, on every owner sheet and page */
+body.own .sheet-head h4,body.own .sheet-head h3,body.own .sheet-head h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);text-align:center;letter-spacing:-.01em;line-height:1.2;}
+body.own #budgetScrim h4{font-size:var(--t-xl);margin-bottom:0;}
+body.own #calview .title-screen{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;line-height:1.2;text-align:center;color:var(--ink);}
+/* shared: the bottom bar is paper with a 1px rule; its buttons are the 48px buttons above */
+body.own .leave-bar,body.own .action-bar{background:var(--paper);border-top:1px solid var(--line);}
+/* shared: one chevron icon, drawn from an SVG mask so it follows the text colour (the text character is hidden) */
+body.own .row-chev,body.own .td-chev,body.own .bgt-chev{
+  content:"";display:block;flex:none;width:20px;height:20px;font-size:0;line-height:0;color:var(--ink-3);background:currentColor;
+  -webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
+/* shared: one joined pill track, 48px pills, selected = filled black (the home sort control) */
+body.own #calTabs .cal-ctrl,body.own .set-ts .seg,body.own #costGroupSeg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;padding:3px;width:100%;background:var(--ov-track);border:0;border-radius:12px;box-shadow:none;}
+body.own #calTabs .cal-ctrl .chip,body.own .set-ts .seg button,body.own #costGroupSeg button{display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 4px;border:0;border-radius:10px;background:transparent;font-size:var(--t-sm);font-weight:700;line-height:1;color:var(--ink-2);white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis;box-shadow:none;}
+body.own #calTabs .cal-ctrl .chip.on,body.own .set-ts .seg button.on,body.own #costGroupSeg button.on{background:var(--ink);color:#fff;}
 </style>
 </head>
 <body>
@@ -4214,15 +4248,15 @@ body:has(.overview.show) #devDot{bottom:calc(25px + env(safe-area-inset-bottom))
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.545.0 - Home needs-you counts';   /* 12/1: one needs-you list for the All houses hero, Needs you, All N and the house pills; a card with more than two rows shows an Agency-worded overflow row (1 more needs you / N more need you). */
+const PLUMB_VERSION='2.546.0 - Look-and-feel PR 1';   /* 12/1: shared owner-scope Refined Paper tokens (body.own) and the six daily owner screens; Peter decided 12 px button corners */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1797400000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.545.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1797500000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.546.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6908,7 +6942,7 @@ async function liveSignOut(){
   showSplash();
   toast('Signed out');}
 function showSplash(){
-  setChrome(true);
+  setChrome(true);setOwnScope(false);
   _keepScrollY.home=0;_keepScrollY.house=0;_keepScrollY.packet=0;_keepScrollY.site=0;_ovSort='attn';
   try{exitHouseDesk();}catch(e){}
   try{closeHouse();}catch(e){}
@@ -8889,6 +8923,8 @@ function doLogin(){
   logEvent('login',loginRole+' · '+val);
   routeAfterLogin();
 }
+/* 2.546.0: body.own marks the owner (builder) screens; the Refined Paper tokens hang off it so crew, homeowner, guest and sign-in keep today's look */
+function setOwnScope(on){try{document.body.classList.toggle('own',!!on);}catch(e){}}
 function setChrome(dark){const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',dark?'#15130F':'#F2EEE6');document.body.classList.toggle('chrome-dark',dark);}
 function routeAfterLogin(){document.getElementById('login').classList.add('hide');setChrome(false);
   try{HouseGeo.soon();}catch(e){}
@@ -8907,7 +8943,7 @@ function logout(){
   Data.setSession(null);logEvent('logout','');
   showSplash();
 }
-function showOverview(){_ovAnimateTs=Date.now();try{exitHouseDesk();}catch(e){}document.getElementById('overview').classList.add('show');document.getElementById('backBtn').classList.remove('show');
+function showOverview(){setOwnScope(true);_ovAnimateTs=Date.now();try{exitHouseDesk();}catch(e){}document.getElementById('overview').classList.add('show');document.getElementById('backBtn').classList.remove('show');
   try{const r=state.session&&state.session.role;const b=document.getElementById('ovCompanyBtn');if(b)b.style.display=(r==='client'||r==='subs')?'none':'';}catch(e){}
   renderOverview();applyScroll('home');}
 function backToOverview(){
@@ -12691,7 +12727,7 @@ if(typeof document!=='undefined'){document.addEventListener('visibilitychange',f
 
 /* ════════ crew restricted view ════════ */
 let subSel=null;let subTab='todo';
-function showSubView(){subSel=null;subTab='todo';document.getElementById('subview').classList.add('show');try{updateHeader();}catch(e){}renderSubView();}
+function showSubView(){setOwnScope(false);subSel=null;subTab='todo';document.getElementById('subview').classList.add('show');try{updateHeader();}catch(e){}renderSubView();}
 function subProjects(){const u=crewUidLive();if(u)return crewLiveProjects(u);
   const n=state.session?state.session.name:'';return state.projects.filter(p=>p.subs.some(s=>s.name===n));}
 function subTradeFor(p){const n=state.session.name;const u=crewUidLive();const s=u?crewRowOn(p,u,n):p.subs.find(x=>x.name===n);return s?{id:s.specialty,label:specLabel(s.specialty),cleared:s.cleared}:{id:'general',label:'General',cleared:null};}
@@ -12786,7 +12822,7 @@ function clientProj(){const s=state.session;
 function clientRetryHouse(){try{if(typeof Sync!=='undefined'){Sync.disconnect();if(fbConfig())Sync.init();}}catch(e){}renderClient();}
 let clientTab='home';
 let _clientMoneyOpen=false;
-function showClientView(){const s=state.session;if(s&&s.site)Data.setActive(s.site);clientTab='home';_clientMoneyOpen=false;
+function showClientView(){setOwnScope(false);const s=state.session;if(s&&s.site)Data.setActive(s.site);clientTab='home';_clientMoneyOpen=false;
   ['home','progress','specs','docs'].forEach(x=>{const b=document.getElementById('cltab-'+x);if(b)b.classList.toggle('on',x==='home');});
   document.getElementById('clientview').classList.add('show');const b=document.getElementById('clBody');if(b)b.scrollTop=0;renderClient();}
 let _clientFocusSel=null;
