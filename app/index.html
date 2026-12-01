@@ -3031,6 +3031,14 @@ body.own #newSiteScrim .la-link{display:inline-flex;align-items:center;min-heigh
 body.own #newSiteScrim .flagrow{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 16px;min-height:64px;}
 body.own #newSiteScrim .flagrow .t{font-size:var(--t-lg);font-weight:700;}
 body.own #newSiteScrim .flagrow .s{font-size:var(--t-md);color:var(--ink-2);}
+/* the smaller owner sheets: the other segmented controls join the track, fields and pickers are 48px, bare bar buttons take 12px corners, switches get a 48px hit area */
+body.own .bgt-seg,body.own .seg3,body.own .seg-type{display:flex;gap:3px;padding:3px;width:100%;background:var(--ov-track);border:0;border-radius:12px;box-sizing:border-box;}
+body.own .bgt-seg button,body.own .seg3 button,body.own .seg-type button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 6px;border:0;border-radius:10px;background:transparent;box-shadow:none;font-size:var(--t-sm);font-weight:700;line-height:1;color:var(--ink);}
+body.own .bgt-seg button.on,body.own .seg3 button.on,body.own .seg-type button.on{background:var(--ink);color:#fff;border-color:transparent;}
+body.own .sheet-scrim input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),body.own .sheet-scrim select,body.own .sheet-scrim .ss-trigger,body.own .sheet-scrim .fld-select,body.own .sheet-scrim .fld-date,body.own .sheet-scrim .finput{min-height:48px;}
+body.own .action-bar .b1,body.own .leave-bar .b1{min-height:48px;border-radius:12px;border-width:1.5px;font-weight:700;}
+body.own .toggle{position:relative;}
+body.own .toggle::before{content:"";position:absolute;inset:-9px -4px;}
 </style>
 </head>
 <body>
