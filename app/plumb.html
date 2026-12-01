@@ -2699,8 +2699,8 @@ body.own .row-chev,body.own .td-chev,body.own .bgt-chev{
   content:"";display:block;flex:none;width:20px;height:20px;font-size:0;line-height:0;color:var(--ink-3);background:currentColor;
   -webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
 /* shared: one joined pill track, 48px pills, selected = filled black (the home sort control) */
-body.own #calTabs .cal-ctrl,body.own .set-ts .seg,body.own #costGroupSeg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;padding:3px;width:100%;background:var(--ov-track);border:0;border-radius:12px;box-shadow:none;}
-body.own #calTabs .cal-ctrl .chip,body.own .set-ts .seg button,body.own #costGroupSeg button{display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 4px;border:0;border-radius:10px;background:transparent;font-size:var(--t-sm);font-weight:700;line-height:1;color:var(--ink-2);white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis;box-shadow:none;}
+body.own .set-ts .seg,body.own #costGroupSeg{display:flex;gap:3px;padding:3px;width:100%;background:var(--ov-track);border:0;border-radius:12px;box-shadow:none;}
+body.own #calTabs .cal-ctrl .chip,body.own .set-ts .seg button,body.own #costGroupSeg button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 4px;border:0;border-radius:10px;background:transparent;font-size:var(--t-sm);font-weight:700;line-height:1;color:var(--ink-2);white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis;box-shadow:none;}
 body.own #calTabs .cal-ctrl .chip.on,body.own .set-ts .seg button.on,body.own #costGroupSeg button.on{background:var(--ink);color:#fff;}
 /* House sheet: "still need you" and "Still open" are white panels, clay only as the needs-you accent; Answer/Call/OK are the 48px buttons */
 body.own #houseScrim .hs-title-btn{min-height:48px;display:flex;align-items:center;justify-content:center;}
@@ -2726,6 +2726,47 @@ body.own .ny-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;}
 body.own #houseScrim .hs-door{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:72px;}
 body.own #houseScrim .hs-door .k{font-size:var(--t-lg);font-weight:700;letter-spacing:0;}
 body.own #houseScrim .hs-door .m{font-size:var(--t-md);font-weight:400;color:var(--ink-2);}
+/* shared white panel (a list of ruled rows) for owner sheets and pages */
+body.own .own-panel{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0 0 14px;}
+body.own .own-panel .row{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:64px;border-top:1px solid var(--line);border-bottom:0;margin:0;}
+body.own .own-panel .row:first-child{border-top:0;}
+body.own .own-panel .row-tap:active{background:var(--surface-2);}
+body.own .own-panel .row-title{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+body.own .own-panel .row-sub{font-size:var(--t-md);color:var(--ink-2);line-height:1.35;margin-top:3px;}
+body.own .own-panel .row-aside{font-size:var(--t-sm);font-weight:700;white-space:nowrap;}
+body.own .own-panel .row-aside.warn{color:var(--clay-ink);}
+/* Schedule and Calendar: the page title, the joined tabs, 48px month controls, white panels. Weather emoji stay as data. */
+body.own #calview .sv-head{justify-content:center;text-align:center;padding-bottom:var(--s-2);}
+body.own #calview .sv-head .who{font-size:var(--t-sm);font-weight:600;color:var(--ink-2);margin-top:2px;}
+body.own #calTabs{padding-top:var(--s-2);}
+body.own #calTabs .cal-ctrl{display:flex;gap:3px;padding:3px;width:100%;max-width:none;margin:0;box-sizing:border-box;background:var(--ov-track);border:0;border-radius:12px;}
+body.own #calTabs .cal-ctrl .chip{flex:1 1 0;min-width:0;}
+body.own #calTabs .cal-ctrl .chip:nth-child(2):not(:last-child){flex-grow:1.4;}
+@media (max-width:899px){
+  body.own #calview .sv-body,body.own #calTabs{padding-left:16px;padding-right:16px;}
+  body.own .cal-wrap{padding-left:0;padding-right:0;}
+}
+body.own .cal-grid{gap:2px;}
+body.own #calview .sec{min-height:48px;align-items:center;}
+body.own #calview .sec h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;}
+body.own #calview .sec .sec-act{display:flex;align-items:center;height:48px;min-height:48px;padding:0 4px 0 12px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own #calview .pkt-banner{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px 14px 20px;position:relative;overflow:hidden;font-size:var(--t-md);line-height:1.4;color:var(--ink-2);margin-left:0;margin-right:0;}
+body.own #calview .pkt-banner.warn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--clay);}
+body.own #calview .pkt-banner .lpay{height:48px;min-height:48px;font-size:var(--t-md);font-weight:700;}
+body.own .cal-nav{padding:var(--s-1) 0 var(--s-3);}
+body.own .cal-nav{flex-wrap:wrap;row-gap:var(--s-2);}
+body.own .cal-nav .m{flex:1 1 100%;}
+body.own .cal-nav .btns{gap:8px;flex:1 1 100%;}
+body.own .cal-nav .today{flex:1 1 auto;}
+body.own .cal-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-height:48px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);}
+body.own .cal-nav button:not(.today){font-size:0;line-height:0;}
+body.own .cal-nav button:not(.today)::before{content:"";display:block;width:20px;height:20px;background:currentColor;-webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
+body.own .cal-nav button:first-child::before{-webkit-mask-image:var(--own-chev-l);mask-image:var(--own-chev-l);}
+body.own .cal-nav .today{width:auto;padding:0 16px;font-size:var(--t-md);font-weight:700;border-radius:12px;}
+body.own .cal-dow span{font-size:var(--t-xs);}
+body.own .cal-day{background:#fff;border:1px solid var(--line);}
+body.own .cal-day.today{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset;}
+body.own .cal-day.dbl{border-color:var(--clay);background:#fff;}
 </style>
 </head>
 <body>
@@ -19395,7 +19436,7 @@ function renderCal(){
   const conf=calIsClient()?[]:bookingConflicts().filter(calConflictOnScreen).filter(calConflictInMonth);
   const banner=conf.length?(
     '<div class="sec"><h2>Needs attention</h2>'+(conf.length>3?'<button type="button" class="sec-act" onclick="calOpenConflicts()">All '+conf.length+'</button>':'')+'</div>'
-    +conf.slice(0,3).map(calConflictRow).join('')
+    +'<div class="own-panel">'+conf.slice(0,3).map(calConflictRow).join('')+'</div>'
   ):'';
   const risks=calIsClient()?[]:rainRisks();
   const wxBanner=risks.length?`<div class="pkt-banner warn mt-0 ml-1 mr-1 mb-3 c-ink-2 u-m35">\ud83c\udf27 ${risks.map(r=>'<b>'+esc(specLabel(r.b.trade))+'</b> at '+esc(r.b.p.street||r.b.p.name)+' \u2014 rain likely '+fmtDue(r.day)).join(' \u00b7 ')}</div>`:'';
