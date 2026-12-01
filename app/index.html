@@ -2825,7 +2825,430 @@ body.own #sheet .ti,body.own #sheet .sheet-select{background:#fff;border:1.5px s
 body.own #sheet .photo-drop{background:#fff;border:1.5px dashed var(--ov-edge);border-radius:16px;}
 body.own #sheet .photo-drop .t{font-size:var(--t-md);font-weight:600;color:var(--ink-2);}
 body.own #sheet .flagrow{background:#fff;border:1px solid var(--line);border-radius:16px;}
+/* ════════ 2.547.0 Look-and-feel PR 2: the eight house pages, All houses / Edit houses / Add a house, owner icon sweep ════════
+   Same body.own tokens as 2.546.0. White panels on paper, 48px taps, 12px corners, line SVG icons. No new words. */
+/* shared: search fields are white, 1.5px rule, 12px corners, 48px tall */
+body.own .searchbar{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;min-height:48px;padding:0 14px;}
+body.own .searchbar input{font-size:var(--t-md);min-height:48px;}
+body.own .searchbar svg{width:20px;height:20px;stroke-width:1.8;}
+/* Photos: each day is a white panel on the paper, 24px serif date, photo tiles keep their pictures */
+body.own #photoGroups .day-group{background:#fff;border:1px solid var(--line);border-radius:16px;padding:4px 16px 16px;margin:0 0 14px;}
+body.own #photoGroups .day-group .sec{min-height:48px;align-items:center;margin:8px 0 6px;}
+body.own #photoGroups .cell{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+body.own #photoGroups .cell .area{font-size:var(--t-xs);}
+body.own #photoGroups .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
+/* Documents: ruled white panels per trade, the filter is the joined 48px track, the audience tag is a 48px tap */
+body.own #docFilters{display:flex;flex-wrap:wrap;gap:3px;padding:3px;margin:8px 0 14px;background:var(--ov-track);border-radius:12px;}
+body.own #docFilters .chip{flex:1 1 auto;height:48px;min-height:48px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-size:var(--t-sm);font-weight:700;line-height:1;}
+body.own #docFilters .chip.on{background:var(--ink);color:#fff;}
+body.own #docList .sec{min-height:48px;align-items:center;margin:14px 0 8px;}
+body.own #docList .own-panel .row-aside{display:inline-flex;align-items:center;justify-content:flex-end;min-height:48px;min-width:48px;max-width:110px;padding:0 4px;white-space:normal;text-align:right;line-height:1.2;}
+body.own #docList .mail-review{background:#fff;border:1px solid var(--line);border-left:5px solid var(--oak);border-radius:16px;padding:14px 16px;min-height:64px;margin:0 0 14px;font-size:var(--t-md);}
+body.own #docList .mail-review .n{font-size:var(--t-lg);font-weight:700;}
+body.own #docList .mail-review .d{font-size:var(--t-md);color:var(--ink-2);}
+body.own #docList .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
+/* Crews: each trade is a 24px serif title over a white ruled panel; search is the shared 48px field */
+body.own .permit-search{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;min-height:48px;padding:0 16px;font-size:var(--t-md);margin-bottom:12px;}
+body.own #subList .sec{min-height:48px;align-items:center;margin:14px 0 8px;}
+body.own #subList .sec .sec-act{display:flex;align-items:center;min-height:48px;font-size:var(--t-sm);font-weight:700;color:var(--oak-ink);}
+body.own #subList .own-panel .row-aside{white-space:nowrap;font-size:var(--t-sm);font-weight:700;color:var(--ink-2);}
+body.own #subList .own-panel .row-aside.ok{color:var(--sage-ink);}
+body.own #subList .own-panel .row-aside.warn{color:var(--clay-ink);}
+body.own #subList .own-panel .ny-acts{margin-top:10px;}
+body.own #subList .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
+/* shared: every segmented control (Open/Closed, upgrade or credit, change order kind, invoices) is the joined 48px track with a filled black selected pill */
+body.own .seg{display:flex;gap:3px;padding:3px;width:100%;background:var(--ov-track);border:0;border-radius:12px;box-shadow:none;box-sizing:border-box;}
+body.own .seg button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 6px;border:0;border-radius:10px;background:transparent;box-shadow:none;font-size:var(--t-sm);font-weight:700;line-height:1;color:var(--ink);}
+body.own .seg button.on{background:var(--ink);color:#fff;box-shadow:none;}
+/* Items (open items) and the Recent feed: white cards on paper, 48px check circle, quiet tags */
+body.own .item{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:14px 16px;}
+body.own .item .cap{font-size:var(--t-lg);font-weight:700;line-height:1.3;letter-spacing:0;}
+body.own .item .meta{font-size:var(--t-xs);}
+body.own .item .when,body.own .item .status{font-size:var(--t-xs);}
+body.own .tag{font-size:var(--t-xs);font-weight:700;background:var(--ov-track);border:1px solid transparent;color:var(--ink-2);}
+body.own .tag.area,body.own .tag.ho{background:var(--ov-track);border-color:transparent;color:var(--oak-ink);}
+body.own #issueList{margin-top:12px;}
+body.own #issueList .item > button{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;min-height:48px;margin:-6px -8px -6px 0;padding:0;}
+body.own #issueList .item > button svg{width:28px;height:28px;stroke-width:1.8;}
+body.own #issueList .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
+/* Daily log: the summary cards, "Who was here today" and the dated history are white panels with firm rules; Recent is the white item cards above */
+body.own .site-summary .ss-row{min-height:32px;}
+body.own .ss-name{font-size:var(--t-md);font-weight:700;color:var(--ink-2);}
+body.own .ss-pct{font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own .ss-bar{height:8px;border-radius:4px;background:var(--ov-track);}
+body.own .ss-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:72px;}
+body.own .ss-card.hot{border-color:var(--clay);border-width:1.5px;}
+body.own .ss-k{font-size:var(--t-sm);color:var(--ink-2);}
+body.own .daylog{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:14px 16px;min-height:72px;margin:0 0 14px;}
+body.own .daylog .ic{width:44px;height:44px;border-radius:12px;background:var(--ov-track);}
+body.own .daylog .ic svg{width:22px;height:22px;stroke-width:1.8;}
+body.own .daylog .b .t{font-size:var(--t-lg);font-weight:700;letter-spacing:0;}
+body.own .daylog .b .s{font-size:var(--t-md);color:var(--ink-2);}
+body.own .daylog .go svg{width:20px;height:20px;stroke-width:2.4;}
+body.own #logHistory{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0 0 14px;}
+body.own #logHistory:empty{display:none;}
+body.own #logHistory .row{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:64px;border:0;border-top:1px solid var(--line);margin:0;}
+body.own #logHistory .row:first-child{border-top:0;}
+body.own #logHistory .row-title{font-size:var(--t-lg);font-weight:700;}
+body.own #logHistory .row-sub{font-size:var(--t-md);color:var(--ink-2);line-height:1.35;margin-top:3px;}
+body.own #view-log .sec{min-height:48px;align-items:center;margin:14px 0 8px;}
+body.own #view-log .ov-field{min-height:48px;border-radius:12px;}
+/* Permits: the town card and each permit are white panels on paper; names, the status select, remove and the timeline steps are 48px taps */
+body.own #juris .juris-card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:4px 16px;margin:0 0 12px;}
+body.own #juris .jc-head{min-height:64px;padding:8px 0;}
+body.own #juris .jc-city{font-size:var(--t-lg);font-weight:700;}
+body.own #juris .jc-sys{font-size:var(--t-sm);color:var(--oak-ink);font-weight:600;}
+body.own #juris .jc-chev{width:20px;height:20px;stroke-width:2.4;}
+body.own #juris .jc-actions{display:flex;gap:10px;flex-wrap:wrap;padding:6px 0 10px;}
+body.own #juris .jc-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;text-decoration:none;}
+body.own #juris .jc-copy,body.own #juris .jf-apply{min-height:48px;padding:0 16px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;}
+body.own #juris .jc-inbox{background:#fff;border:1px solid var(--line);border-radius:12px;}
+body.own #juris .jc-feed-h{font-family:var(--f-sans);font-size:var(--t-lg);font-weight:700;color:var(--ink);letter-spacing:0;}
+body.own #juris .jc-il,body.own #juris .jf-w,body.own #juris .jf-k{font-size:var(--t-xs);}
+body.own #juris .jf-t{font-size:var(--t-md);}
+body.own #buildPermits .permit-box{background:transparent;border:0;border-radius:0;padding:0;margin:0;}
+body.own #buildPermits .permit-row{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:6px 16px 8px;margin:0 0 12px;}
+body.own #buildPermits .permit-row .pn{min-height:48px;margin:0;font-size:var(--t-lg);}
+body.own #buildPermits .permit-row .pn-link .pn-i{width:20px;height:20px;stroke-width:1.8;}
+body.own #buildPermits .permit-row .prow-ctl{gap:6px;}
+body.own #buildPermits .permit-row .ss-trigger{min-height:48px;height:48px;padding:0 14px;border:1.5px solid var(--ov-edge);border-radius:12px;}
+body.own #buildPermits .permit-row .rm{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;padding:0;border:0;background:transparent;color:var(--ink-3);}
+body.own #buildPermits .permit-row .rm svg{width:22px;height:22px;stroke-width:1.8;}
+body.own .tl.permit-tl{margin-top:0;}
+body.own .tl.permit-tl .tstep{min-height:48px;justify-content:center;}
+body.own .tl.permit-tl .tstep::before{top:23px;}
+body.own .tl.permit-tl .tstep .dot{width:18px;height:18px;}
+body.own .tl.permit-tl .tstep .dot svg{width:10px;height:10px;}
+body.own #buildPermits .permit-neg{font-size:var(--t-sm);}
+body.own #buildPermits .empty{background:#fff;border:1px solid var(--line);border-radius:16px;font-size:var(--t-md);color:var(--ink-2);}
+/* Progress: the trades-calendar row, the overall card and each stage are white panels; Reorder stages, stage headers, inspection pills and the stage buttons are 48px taps with 12px corners */
+body.own .cal-door{min-height:56px;padding:0 16px;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;font-size:var(--t-md);font-weight:700;color:var(--ink);}
+body.own .cal-door svg{width:22px;height:22px;stroke-width:1.8;}
+body.own #buildSchedule .sec{min-height:48px;align-items:center;margin:6px 0 8px;}
+body.own .overall{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;}
+body.own .overall .pct{font-weight:600;}
+body.own .overall .meta{font-size:var(--t-sm);color:var(--ink-2);font-weight:600;}
+body.own .pbar{height:8px;background:var(--ov-track);border:0;border-radius:4px;}
+body.own .pbar > i{border-radius:4px;}
+body.own .reorder-toggle{margin:0 0 10px;}
+body.own .reorder-toggle .ro-link{box-shadow:none;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border:1.5px solid var(--ov-edge);border-radius:12px;background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;}
+body.own .reorder-toggle .ro-link svg{width:20px;height:20px;stroke-width:1.8;}
+body.own .stage{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:6px 16px 16px;margin:0 0 12px;}
+body.own .stage.cur{border:1.5px solid var(--oak);box-shadow:none;}
+body.own .stage .sh{min-height:48px;margin-bottom:2px;}
+body.own .stage .sn{font-family:var(--f-sans);font-size:var(--t-lg);font-weight:700;letter-spacing:0;line-height:1.25;}
+body.own .stage .sn .sn-chev{width:20px;height:20px;stroke-width:2.4;vertical-align:-4px;}
+body.own .st-pill{font-size:var(--t-xs);padding:6px 12px;border-radius:12px;}
+body.own .stage .note{font-size:var(--t-md);color:var(--ink-2);}
+body.own .stage .meta{font-size:var(--t-xs);}
+body.own .stage .mseg{font-size:var(--t-xs);color:var(--ink-2);}
+body.own .stage .insp{min-height:48px;padding:0 16px;border-radius:12px;font-size:var(--t-sm);font-weight:700;}
+body.own .stage .insp-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+body.own .stage .insp-row .insp{margin-top:0;}
+body.own .insp.pending{background:#fff;}
+body.own .stage .sub-actions{gap:10px;margin-top:14px;flex-wrap:wrap;}
+body.own .st-btn{min-height:48px;border-radius:12px;font-size:var(--t-md);font-weight:700;padding:0 16px;}
+body.own .st-ready{background:var(--ink);color:#fff;border:1.5px solid var(--ink);}
+body.own .st-mark{background:#fff;color:var(--ink);border:1.5px solid var(--ov-edge);}
+body.own .st-mark.done{background:#fff;color:var(--sage-ink);border-color:var(--sage);}
+body.own .st-mark.done svg{width:20px;height:20px;stroke-width:1.8;}
+/* row titles on the house pages are the Hanken 18px row title, same as the House sheet */
+body.own.on-house-desk .permit-row .pn{font-family:var(--f-sans);font-weight:700;letter-spacing:0;}
+/* Selections: counters, instructions, ledger and each selection are white panels; the status steps, spec chip, approval chip and remove are 48px taps; line check and chevron icons */
+body.own .ic-ck,body.own .ic-ar,body.own .ic-cv{width:18px;height:18px;flex:none;stroke-width:1.8;}
+body.own .spec-chip,body.own .approve-ro{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 14px;border-radius:12px;font-size:var(--t-sm);font-weight:700;}
+body.own .spec-chip.gen{background:#fff;border-color:var(--ov-edge);}
+body.own .approve-ro.off{background:transparent;}
+body.own .sel-counts{gap:8px;margin:4px 0 12px;}
+body.own .sel-counts .sc,body.own .sel-todo .sc{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;min-height:64px;padding:10px 8px;display:flex;flex-direction:column;justify-content:center;}
+body.own .sel-counts .sc .n{font-weight:600;font-size:var(--t-xl);}
+body.own .sel-counts .sc .l,body.own .sel-todo .sc .l{font-size:var(--t-xs);font-weight:700;color:var(--ink-2);}
+body.own .sel-counts .sc.done{background:#fff;border-color:var(--sage);}
+body.own .sel-todo{gap:8px;margin:0 0 14px;}
+body.own .sel-todo .sc .n{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);color:var(--oak-ink);line-height:1;}
+body.own .sel-intro{font-size:var(--t-md);color:var(--ink-2);margin:0 0 14px;}
+body.own .sel-instr{background:#fff;border:1px solid var(--line);border-left:5px solid var(--oak);border-radius:16px;box-shadow:none;padding:14px 16px;min-height:64px;margin:0 0 14px;}
+body.own .sel-instr .sih{font-family:var(--f-sans);font-size:var(--t-lg);font-weight:700;color:var(--ink);margin-bottom:6px;}
+body.own .sel-instr .sih .ed{font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own .sel-instr .sib{font-size:var(--t-md);color:var(--ink-2);line-height:1.45;}
+body.own .sel-ledger{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:14px 16px;margin:0 0 14px;}
+body.own .sel-ledger .lh{font-family:var(--f-sans);font-size:var(--t-lg);font-weight:700;color:var(--ink);margin-bottom:6px;}
+body.own .sel-ledger .lpay{display:inline-flex;align-items:center;min-height:48px;padding:0 10px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);background:transparent;border:0;border-radius:12px;}
+body.own .sel-ledger .lr{font-size:var(--t-md);padding:6px 0;}
+body.own .sel-ledger .lr b{font-weight:700;}
+body.own .sel-ledger .lr.out b{font-weight:600;}
+body.own .ldr-hint{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-height:48px;margin-top:0;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own #selList .sel-room{font-family:var(--f-serif);font-size:var(--t-xl);font-weight:600;letter-spacing:-.01em;color:var(--ink);margin:18px 0 8px;}
+body.own #selList .sel-row{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:12px 12px 12px 16px;margin:0 0 10px;gap:8px;}
+body.own.on-house-desk .sel-row .it,body.own #selList .sel-row .it{font-family:var(--f-sans);font-size:var(--t-lg);font-weight:700;letter-spacing:0;line-height:1.25;}
+body.own #selList .sel-row .it .price{font-size:var(--t-xs);}
+body.own #selList .sel-row .ct{font-size:var(--t-sm);color:var(--ink-2);}
+body.own #selList .sel-row{flex-wrap:wrap;}
+body.own #selList .sel-row .si{padding:2px 0;flex:1 1 100%;}
+body.own #selList .sel-row .approve-ro{margin-left:0;}
+body.own #selList .sel-row .sel-rm{margin-left:auto;}
+body.own .spec-chip{white-space:nowrap;}
+body.own #selList .sel-row .spec-line{margin-top:4px;}
+body.own #selList .sel-row .sel-rm{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;padding:0;border:0;background:transparent;color:var(--ink-3);}
+body.own #selList .sel-row .sel-rm svg{width:22px;height:22px;stroke-width:1.8;}
+body.own #selList .sel-row .tl .tstep{min-height:56px;justify-content:flex-start;padding-top:12px;box-sizing:border-box;}
+body.own #selList .sel-row .tl .tstep::before{top:21px;}
+body.own #selList .sel-row .tl .tstep .tlbl{font-size:var(--t-xs);}
+body.own #selList .sel-row .tl .tstep .dot{width:18px;height:18px;}
+body.own #selList .sel-row .tl .tstep .dot svg{width:10px;height:10px;}
+body.own .stage .meta .cur-p,body.own .stage .sp.cur-p{display:inline-flex;align-items:center;min-height:48px;}
+body.own #decSelections .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
+body.own .sel-policy{background:#fff;border:1px solid var(--line);border-radius:16px;font-size:var(--t-sm);color:var(--ink-2);text-align:left;padding:14px 16px;line-height:1.45;}
+/* All houses (and the Decisions list on the same sheet): white search, one wrapped joined track of 48px filter pills, each row a white card */
+body.own #pkLogScrim .sheet-body > p{font-size:var(--t-md);color:var(--ink-2);}
+body.own #pkLogScrim .ov-search{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;min-height:48px;padding:0 16px;font-size:var(--t-md);}
+body.own #pkLogTabs{display:flex;flex-wrap:wrap;gap:3px;padding:3px;margin:0 0 14px;background:var(--ov-track);border-radius:12px;}
+body.own #pkLogTabs .ov-sortpill{flex:1 1 auto;display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-size:var(--t-sm);font-weight:700;line-height:1;white-space:nowrap;}
+body.own #pkLogTabs .ov-sortpill.on{background:var(--ink);color:#fff;}
+body.own #pkLogBody .pkt-or,body.own #pkLogBody .pkt-sel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 10px;min-height:64px;}
+body.own #pkLogBody .pkt-or > div:first-child{flex:1;min-width:0;}
+body.own #pkLogBody .pkt-or > div:last-child{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+body.own #pkLogBody .pkt-or:first-of-type{padding-top:14px;border-top:1px solid var(--line);}
+body.own #pkLogBody .pkt-or .k,body.own #pkLogBody .pkt-sel .ps-h b{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+body.own #pkLogBody .pkt-or .m{font-size:var(--t-md);color:var(--ink-2);font-weight:400;}
+body.own #pkLogBody .pkt-or .ps-c,body.own #pkLogBody .pkt-sel .ps-c{font-size:var(--t-xs);color:var(--ink-2);}
+body.own #pkLogBody .pkt-or .ps-c{white-space:normal;max-width:84px;line-height:1.3;}
+body.own #pkLogBody .td-meta{font-size:var(--t-sm);color:var(--ink-2);}
+body.own #pkLogBody .td-quote{font-size:var(--t-md);font-weight:700;}
+body.own #pkLogBody .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
+body.own #pkLogBody .add-sub-btn{margin-top:4px;}
+/* Edit houses: each house is a white panel; Off book, Edit and Delete are 48px, 12px-corner buttons (Delete keeps the clay outline) */
+body.own #esBody .es-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 12px;}
+body.own #esBody .es-card .n{font-size:var(--t-lg);font-weight:700;color:var(--ink);}
+body.own #esBody .es-card .d{font-size:var(--t-sm);color:var(--ink-2);margin-top:3px;}
+body.own #esBody .es-acts{gap:8px;margin-top:12px;}
+body.own #esBody .es-acts .btn{height:48px;min-height:48px;font-size:var(--t-md);}
+body.own #esBody .es-acts .btn-danger{background:#fff;border:1.5px solid var(--clay);color:var(--clay-ink);}
+body.own #esBody .es-pin{min-height:48px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own #esBody .add-sub-btn{margin-top:4px;}
+/* Add a house: white 48px fields with firm rules, More is a 48px text action, the toggle row is a white panel */
+body.own #newSiteScrim .sheet-body > p{font-size:var(--t-md);color:var(--ink-2);}
+body.own #newSiteScrim input{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;min-height:48px;padding:0 16px;color:var(--ink);}
+body.own #newSiteScrim .la-link{display:inline-flex;align-items:center;min-height:48px;padding:0 4px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own #newSiteScrim .flagrow{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 16px;min-height:64px;}
+body.own #newSiteScrim .flagrow .t{font-size:var(--t-lg);font-weight:700;}
+body.own #newSiteScrim .flagrow .s{font-size:var(--t-md);color:var(--ink-2);}
+/* the smaller owner sheets: the other segmented controls join the track, fields and pickers are 48px, bare bar buttons take 12px corners, switches get a 48px hit area */
+body.own .bgt-seg,body.own .seg3,body.own .seg-type{display:flex;gap:3px;padding:3px;width:100%;background:var(--ov-track);border:0;border-radius:12px;box-sizing:border-box;}
+body.own .bgt-seg button,body.own .seg3 button,body.own .seg-type button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 6px;border:0;border-radius:10px;background:transparent;box-shadow:none;font-size:var(--t-sm);font-weight:700;line-height:1;color:var(--ink);}
+body.own .bgt-seg button.on,body.own .seg3 button.on,body.own .seg-type button.on{background:var(--ink);color:#fff;border-color:transparent;}
+body.own .sheet-scrim input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),body.own .sheet-scrim select,body.own .sheet-scrim .ss-trigger,body.own .sheet-scrim .fld-select,body.own .sheet-scrim .fld-date,body.own .sheet-scrim .finput{min-height:48px;}
+body.own .action-bar .b1,body.own .leave-bar .b1{min-height:48px;border-radius:12px;border-width:1.5px;font-weight:700;}
+body.own .toggle{position:relative;}
+body.own .toggle::before{content:"";position:absolute;inset:-9px -4px;}
+/* icon sweep: the text glyphs that stood in for icons (check, arrow, chevron) are line SVG at 1.8 stroke in the text colour; the words stay as they were */
+body.own .ic-ck,body.own .ic-ar,body.own .ic-cv{display:inline-block;vertical-align:-4px;}
+body.own .add-sub-btn .ic-ar,body.own .jc-btn .ic-ar,body.own .lpay .ic-ar,body.own .od .ic-ar,body.own .ready-sub .go .ic-ar,body.own .ready-sub .go .ic-ck{margin-left:6px;}
+body.own .add-sub-btn,body.own .jc-btn,body.own .lpay{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+body.own .add-sub-btn.w-full,body.own .add-sub-btn.flex-1,body.own .jc-btn.w-full{display:flex;}
+body.own .od,body.own .ready-sub .go{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--oak-ink);}
+body.own .ready-sub{min-height:64px;}
+body.own .pick-btn{min-height:48px;border-radius:12px;border-color:var(--ov-edge);background:#fff;}
+body.own .pick-btn .chev{display:block;flex:none;width:20px;height:20px;font-size:0;line-height:0;color:var(--ink-3);background:currentColor;-webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
+body.own .gp-cal-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:0;}
+body.own .gp-cal-nav button svg{width:20px;height:20px;stroke-width:2.4;}
+body.own .gp-cal-ok{width:48px;height:48px;border-radius:12px;background:var(--ink);}
+body.own .ov-wk-nav button:not(.full){display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);padding:0;}
+body.own .ov-wk-nav button:not(.full) svg{width:20px;height:20px;stroke-width:2.4;}
+body.own .ov-hero .hn .ic-ck{width:22px;height:22px;stroke-width:2.2;vertical-align:-3px;}
+body.own .jf-applied{display:inline-flex;align-items:center;gap:4px;font-size:var(--t-sm);font-weight:700;}
+/* ════════ 2.547.0 Style pass (Peter's 2.546.0 screenshots): house stage cards, Add buttons, search fields, Documents ink, Permits panel, Add a crew, house header edge ════════ */
+/* line icons that replace emoji: 18px, follow the text colour */
+body.own .ic-ln{display:inline-block;width:18px;height:18px;flex:none;vertical-align:-3px;stroke-width:1.8;}
+/* House stage cards: meta items sit in a gap row (no leading middle dot on a wrapped line); the window date is a line-icon tap; "House ready" and "Mark complete" are full-width 48px buttons that never wrap to three lines */
+body.own .stage .meta:not(.flex-col){display:flex;flex-wrap:wrap;align-items:center;column-gap:14px;row-gap:0;}
+body.own .stage .mseg:not(:first-child)::before{content:none;margin:0;}
+body.own .stage .mseg.cur-p{display:inline-flex;align-items:center;gap:6px;}
+body.own .stage .meta.flex-col{align-items:stretch;}
+body.own .stage .meta .sp.cur-p{display:block;min-height:48px;box-sizing:border-box;padding:12px 0;line-height:24px;text-align:left;}
+body.own .stage .sub-actions .st-btn{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;white-space:normal;text-align:center;line-height:1.25;padding:10px 16px;}
+/* Add buttons on the house pages (Add document, Add a crew, Add permit, Add selection): one style, black primary, full width, 48px, 12px corners */
+body.own #filesDocs > .add-sub-btn.btn-primary,body.own #decSelections > .add-sub-btn.btn-primary,body.own #buildPermits > .add-sub-btn.btn-primary,body.own #buildSubs > .add-sub-btn.btn-primary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:0 0 12px;border:1.5px solid var(--ink);border-radius:12px;background:var(--ink);color:#fff;font-size:var(--t-md);font-weight:700;}
+body.own #filesDocs > .add-sub-btn.btn-primary svg,body.own #decSelections > .add-sub-btn.btn-primary svg,body.own #buildPermits > .add-sub-btn.btn-primary svg,body.own #buildSubs > .add-sub-btn.btn-primary svg{width:20px;height:20px;stroke-width:1.8;}
+/* Search fields: one style everywhere, plain white, 1.5px rule, 12px corners, 48px, no icon */
+body.own .searchbar,body.own .ss-search,body.own .sheet-scrim .ov-search,body.own .permit-search{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;min-height:48px;padding:0 16px;margin:0 0 12px;box-sizing:border-box;}
+body.own .searchbar svg,body.own .ss-search svg{display:none;}
+body.own .searchbar input,body.own .ss-search input{min-height:46px;font-size:var(--t-md);color:var(--ink);}
+body.own .searchbar input::placeholder,body.own .ss-search input::placeholder,body.own .permit-search::placeholder,body.own .sheet-scrim .ov-search::placeholder{color:var(--ink-3);opacity:1;}
+/* Documents: the visibility label is one ink for every row (the clay "Crews can see this" line under the name still flags crew-visible money files) */
+body.own #docList .own-panel .row-aside,body.own #docList .own-panel .row-aside.warn{color:var(--ink-2);font-weight:700;}
+/* Permits: the town card is one white panel (the inbox is a ruled section inside it, not a second panel); the address wraps; Copy and the actions are the standard 48px secondary buttons */
+body.own #juris .jc-inbox{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0 6px;margin:0;}
+body.own #juris .jc-il{font-size:var(--t-sm);color:var(--ink-2);margin-bottom:8px;}
+body.own #juris .jc-irow{flex-wrap:wrap;align-items:stretch;gap:10px;}
+body.own #juris .jc-irow code{flex:1 1 100%;min-width:0;font-size:var(--t-sm);white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:break-all;line-height:1.4;}
+body.own #juris .jc-irow .jc-copy{flex:1 1 100%;display:flex;align-items:center;justify-content:center;}
+body.own #juris .jc-inbox .jc-btn.w-full{margin-top:10px;}
+body.own #juris .jc-actions .jc-btn{flex:1 1 auto;white-space:nowrap;}
+body.own #juris .jc-actions a.jc-btn{flex-grow:2;}
+body.own #juris .jc-btn svg{display:block;width:18px;height:18px;flex:none;}
+body.own #juris .jc-feed-h{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);}
+/* Add a crew: the Trade picker sits clear of the next field; Done and Save are the same width */
+body.own #subScrim .ss-trigger,body.own #subScrim select{margin:0 0 10px;}
+body.own #subScrim .action-bar > .btn{flex:1 1 0;min-width:0;width:0;justify-content:center;}
+/* the house header (house-name row) has a 1px edge so page content never scrolls under it unseparated */
+body.own.on-house-desk header{background:var(--paper);border-bottom:1px solid var(--line);}
+/* ════════ 2.547.0 Style pass, part 2: Settings, Add a house flow, People, Decisions, setup wizard button ════════ */
+/* Add a house flow: every dismiss is the standard 48px, 12px-corner bar button (words unchanged) */
+body.own .flow-dismiss{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:10px 0 0;padding:0 16px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;}
+body.own #startScrim .start-door{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:72px;}
+body.own #startScrim .start-door .t{font-size:var(--t-lg);font-weight:700;}
+body.own #startScrim .start-door .d{font-size:var(--t-md);color:var(--ink-2);}
+/* setup wizard: the two-line "Someone else should answer these?" button has room (48px minimum, 12px padding, centred) */
+body.own #setupScrim .add-sub-btn{min-height:48px;height:auto;padding:12px 16px;line-height:1.3;text-align:center;white-space:normal;border-radius:12px;border-style:solid;border-width:1.5px;border-color:var(--ov-edge);background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;}
+/* People: Team / Homeowners / Crews are the joined black-fill track; section titles are the standard ink serif; Invite is a standard button; text actions are 48px; the portal-calendar rows are live white rows, not faded */
+body.own #peopleScrim .ppl-nav .ppl-dirs.ov-sortpills{display:flex;flex-wrap:nowrap;gap:3px;padding:3px;margin:0 0 12px;width:100%;box-sizing:border-box;background:var(--ov-track);border-radius:12px;}
+body.own #peopleScrim .ppl-dirs .ov-sortpill{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 8px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-size:var(--t-sm);font-weight:700;white-space:nowrap;box-shadow:none;}
+body.own #peopleScrim .ppl-dirs .ov-sortpill.on{background:var(--ink);color:#fff;}
+body.own #peopleScrim .ppl-invite{display:flex;align-items:center;justify-content:center;min-height:48px;margin:0 0 14px;padding:0 16px;border:1.5px solid var(--ov-edge);border-radius:12px;background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;letter-spacing:0;}
+body.own #peopleScrim .ppl-invite-h{font-size:var(--t-lg);font-weight:700;color:var(--ink);margin:6px 0 8px;}
+body.own #peopleScrim .sec{min-height:48px;align-items:center;margin:18px 4px 8px;}
+body.own #peopleScrim .sec h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;color:var(--ink);}
+body.own #peopleScrim .subrow{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:14px 16px;min-height:64px;margin:0 0 10px;}
+body.own #peopleScrim .subrow .si .n{font-size:var(--t-lg);font-weight:700;letter-spacing:0;}
+body.own #peopleScrim .subrow .si .d{font-size:var(--t-md);color:var(--ink-2);}
+body.own #peopleScrim .lpay,body.own #peopleScrim .ppl-quiet button,body.own #peopleScrim .ppl-quiet a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 12px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own #peopleScrim .ppl-three .b1{min-height:48px;}
+body.own #peopleScrim .sheet-body > .info-body > p,body.own #peopleScrim .sheet-body p.fs-sm,body.own #peopleScrim .sheet-body p.fs-xs{font-size:var(--t-md);color:var(--ink-2);}
+body.own .day-row.avr{opacity:1;cursor:pointer;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;min-height:64px;padding:14px 16px;margin:0 0 10px;}
+body.own .day-row.avr .n{font-size:var(--t-lg);font-weight:700;}
+body.own .day-row.avr .d{font-size:var(--t-md);color:var(--ink-2);margin-top:3px;}
+body.own .day-row.avr:active{background:var(--surface-2);}
+body.own .sw-toggle{width:52px;height:32px;border-radius:16px;}
+body.own .sw-toggle::after{top:3px;left:3px;width:26px;height:26px;}
+body.own .sw-toggle.on::after{left:23px;}
+body.own .sw-toggle::before{content:"";position:absolute;inset:-9px -4px;}
+/* Decisions: the filter is one joined track on one row (All, Dates, Answer, Decision) */
+body.own #pkLogTabs .ov-sortpill:first-child:nth-last-child(-n+4),body.own #pkLogTabs .ov-sortpill:first-child:nth-last-child(-n+4) ~ .ov-sortpill{flex:1 1 0;min-width:0;padding:0 8px;white-space:nowrap;}
+/* ════════ 2.547.0 Style pass, part 3: Find a house, Privacy & legal, Homeowner calendars, Selection templates, Idle & Plan ahead, Notifications, Report a problem ════════ */
+/* Find a house (and every searchable picker): serif 24px title, one white panel of ruled rows, the standard Done bar */
+body.own #ssScrim .ss-sheet h4{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;line-height:1.2;margin:var(--s-2) 0 var(--s-3);}
+body.own #ssScrim .ss-sheet{padding-bottom:0;}
+body.own #ssScrim .ss-list{background:#fff;border:1px solid var(--line);border-radius:16px;padding:0;}
+body.own #ssScrim .ss-opt{min-height:56px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:var(--t-lg);font-weight:700;}
+body.own #ssScrim .ss-opt .fs-xs,body.own #ssScrim .ss-opt .d-block{font-size:var(--t-md);font-weight:400;color:var(--ink-2);}
+body.own #ssScrim .ss-opt:last-child{border-bottom:0;}
+body.own #ssScrim .ss-opt .tick{width:20px;height:20px;}
+body.own #ssScrim .ss-fade{display:none;}
+body.own #ssScrim .ss-count{font-size:var(--t-xs);color:var(--ink-2);padding:10px 0 4px;}
+body.own #ssScrim .ss-foot{background:var(--paper);border-top:1px solid var(--line);margin-top:var(--s-2);padding:var(--s-2) 0 calc(var(--s-2) + env(safe-area-inset-bottom));}
+/* Privacy & legal and Homeowner calendars: the rows are white panel rows, not plain on the paper */
+body.own #legalBody .own-panel .set-row{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 16px;min-height:64px;gap:14px;font-size:var(--t-lg);font-weight:700;line-height:1.25;margin:0;width:100%;text-align:left;}
+body.own #legalBody .own-panel .set-row:first-child{border-top:0;}
+body.own #legalBody .own-panel .set-row .sr-d{font-size:var(--t-md);font-weight:400;color:var(--ink-2);margin-top:3px;}
+body.own #legalBody .own-panel .set-row svg{width:22px;height:22px;color:var(--ink-3);}
+body.own #legalBody .own-panel .set-row svg.u-m16{width:20px;height:20px;stroke-width:2.4;}
+body.own #legalBody .own-panel .set-row:active{background:var(--surface-2);}
+body.own #legalBody .own-panel .empty{padding:14px 16px;text-align:left;font-size:var(--t-md);color:var(--ink-2);line-height:1.4;border-top:1px solid var(--line);}
+body.own #legalBody .own-panel .empty:first-child{border-top:0;}
+body.own #hoScrim .la-hint{font-size:var(--t-md);color:var(--ink-2);line-height:1.45;}
+/* Selection templates (and the setup wizard): the Build style cards are white panels; the chosen one has the black outline; section titles are the standard ink serif */
+body.own #peopleScrim .setup-card,body.own #setupScrim .setup-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:64px;}
+body.own #peopleScrim .setup-card.on,body.own #setupScrim .setup-card.on{background:#fff;border:2px solid var(--ink);padding:13px 15px;}
+body.own #peopleScrim .setup-card .n,body.own #setupScrim .setup-card .n{font-size:var(--t-lg);font-weight:700;}
+body.own #peopleScrim .setup-card .d,body.own #setupScrim .setup-card .d{font-size:var(--t-md);color:var(--ink-2);}
+body.own #peopleScrim .setup-card .c-oak{color:var(--oak-ink);}
+body.own #peopleScrim .subrow.on-row{border:2px solid var(--ink);padding:13px 15px;}
+/* Idle & Plan ahead: the list scrolls with the sheet (no inner scroll box that clips rows), rows are one white panel, Plan ahead cards are white panels */
+body.own .idle-scroll{max-height:none;overflow:visible;margin:0;padding:0;}
+body.own #idleBody .sec,body.own #idlePlan .sec{min-height:48px;align-items:center;margin:14px 4px 8px;}
+body.own #idleBody .sec h2,body.own #idlePlan .sec h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;color:var(--ink);}
+body.own .cal-sugg{display:block;width:100%;min-height:64px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:16px;padding:14px 16px;margin:0 0 10px;font-size:var(--t-md);line-height:1.4;color:var(--ink-2);}
+body.own .cal-sugg b{color:var(--oak-ink);}
+body.own .cal-sugg:active{background:var(--surface-2);}
+/* Notifications: the Invoice alerts row uses the standard 20px line chevron (row is 64px, one tap) */
+body.own #infoScrim .subrow{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;min-height:64px;padding:14px 16px;}
+body.own #infoScrim .subrow .si .n{font-size:var(--t-lg);font-weight:700;}
+body.own #infoScrim .subrow .si .d{font-size:var(--t-md);color:var(--ink-2);}
+body.own #infoScrim .subrow .td-chev{margin-left:auto;}
+/* Report a problem: line icons in the two kind chips (the selected one is the filled black pill) */
+body.own .seg-type button{gap:8px;}
+body.own .seg-type button .ic-ln{width:20px;height:20px;}
+body.own .feedback-list .ty .ic-ln,body.own .ty .ic-ln{width:18px;height:18px;vertical-align:-4px;}
 </style>
+<style id="shellScope">
+/* ════════ 2.547.0 stretch: crew and homeowner shells (body.shell). Same Refined Paper tokens as body.own, their own scope. Visual CSS only. ════════ */
+body.shell{
+  --paper:#EDE8DD;--surface:#FFFFFF;--surface-2:#F4F0E7;--line:#D3CAB8;--line-2:#D3CAB8;
+  --ink-2:#4A443B;--ink-3:#5C554A;--oak-ink:#6B4F2B;--ov-edge:#B9AE98;--ov-tint:#F6E4DE;--ov-cream:#D9BF90;--ov-track:#E0D9CA;
+  --t-xs:14px;--t-sm:15px;--t-md:16px;--t-lg:18px;--t-xl:24px;
+  --ov-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");
+  --own-chev-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E");
+}
+html[data-ts="l"] body.shell{--t-xs:15px;--t-sm:16px;--t-md:17.5px;--t-lg:19.5px;--t-xl:26px;}
+html[data-ts="xl"] body.shell{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;--t-xl:28px;}
+/* shared: buttons are 48px tall with 12px corners (Peter, 12/1), 1.5px border; primary = black, secondary = white outline */
+body.shell .btn{min-height:48px;border-radius:12px;font-size:var(--t-md);font-weight:700;border-width:1.5px;}
+body.shell .btn-primary{background:var(--ink);color:#fff;border-color:var(--ink);}
+body.shell .btn-secondary{background:#fff;color:var(--ink);border-color:var(--ov-edge);}
+body.shell .call-btn{display:inline-flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 20px;border-radius:12px;gap:8px;font-size:var(--t-md);font-weight:700;line-height:1;border:1.5px solid var(--ink);background:#fff;color:var(--ink);}
+body.shell .call-btn.go{background:var(--ink);color:#fff;}
+body.shell .call-btn svg{width:20px;height:20px;}
+/* shared: one title style, serif 600 at 24px, centred, on every owner sheet and page */
+body.shell .sheet-head h4,body.shell .sheet-head h3,body.shell .sheet-head h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);text-align:center;letter-spacing:-.01em;line-height:1.2;}
+body.shell #budgetScrim h4{font-size:var(--t-xl);margin-bottom:0;}
+body.shell #calview .title-screen{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;line-height:1.2;text-align:center;color:var(--ink);}
+/* shared: the bottom bar is paper with a 1px rule; its buttons are the 48px buttons above */
+body.shell .leave-bar,body.shell .action-bar{background:var(--paper);border-top:1px solid var(--line);}
+/* shared: one chevron icon, drawn from an SVG mask so it follows the text colour (the text character is hidden) */
+body.shell .row-chev,body.shell .td-chev,body.shell .bgt-chev{
+  content:"";display:block;flex:none;width:20px;height:20px;font-size:0;line-height:0;color:var(--ink-3);background:currentColor;
+  -webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
+/* shared: one joined pill track, 48px pills, selected = filled black (the home sort control) */
+body.shell .set-ts .seg,body.shell #costGroupSeg{display:flex;gap:3px;padding:3px;width:100%;background:var(--ov-track);border:0;border-radius:12px;box-shadow:none;}
+body.shell #calTabs .cal-ctrl .chip,body.shell .set-ts .seg button,body.shell #costGroupSeg button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 4px;border:0;border-radius:10px;background:transparent;font-size:var(--t-sm);font-weight:700;line-height:1;color:var(--ink-2);white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis;box-shadow:none;}
+body.shell #calTabs .cal-ctrl .chip.on,body.shell .set-ts .seg button.on,body.shell #costGroupSeg button.on{background:var(--ink);color:#fff;}
+/* shared white panel (a list of ruled rows) for owner sheets and pages */
+body.shell .own-panel{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0 0 14px;}
+body.shell .own-panel .row{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:64px;border-top:1px solid var(--line);border-bottom:0;margin:0;}
+body.shell .own-panel .row:first-child{border-top:0;}
+body.shell .own-panel .row-tap:active{background:var(--surface-2);}
+body.shell .own-panel .row-title{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+body.shell .own-panel .row-sub{font-size:var(--t-md);color:var(--ink-2);line-height:1.35;margin-top:3px;}
+body.shell .own-panel .row-aside{font-size:var(--t-sm);font-weight:700;white-space:nowrap;}
+body.shell .own-panel .row-aside.warn{color:var(--clay-ink);}
+/* the House sheet's panels and doors, as they appear on the crew and homeowner pages */
+body.shell #clBody .hs-title-btn,body.shell #svBody .hs-title-btn{min-height:48px;display:flex;align-items:center;justify-content:center;}
+body.shell #clBody .hs-sub,body.shell #svBody .hs-sub{font-size:var(--t-xs);}
+body.shell #clBody .pkt-strip,body.shell #svBody .pkt-strip{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px 14px 20px;margin:0 0 14px;}
+body.shell #clBody .pkt-strip.warn::before,body.shell #svBody .pkt-strip.warn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--clay);}
+body.shell #clBody .pkt-strip .st,body.shell #svBody .pkt-strip .st{font-size:var(--t-lg);font-weight:700;letter-spacing:0;line-height:1.25;}
+body.shell #clBody .pkt-strip .meta,body.shell #svBody .pkt-strip .meta{font-size:var(--t-sm);color:var(--ink-2);margin-top:4px;line-height:1.4;}
+body.shell #clBody .pkt-open,body.shell #svBody .pkt-open{background:#fff;border:1px solid var(--line);border-radius:16px;padding:0;margin:0 0 14px;overflow:hidden;}
+body.shell #clBody .pkt-open .h,body.shell #svBody .pkt-open .h{font-size:var(--t-lg);font-weight:700;color:var(--clay-ink);letter-spacing:0;margin:0;padding:14px 16px 10px;}
+body.shell #clBody .pkt-or,body.shell #svBody .pkt-or{align-items:flex-start;gap:12px;padding:14px 16px;min-height:64px;border-top:1px solid var(--line);}
+body.shell #clBody .pkt-or:first-of-type,body.shell #svBody .pkt-or:first-of-type{border-top:1px solid var(--line);padding-top:14px;}
+body.shell #clBody .pkt-or .k,body.shell #svBody .pkt-or .k{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+body.shell #clBody .pkt-or .m,body.shell #svBody .pkt-or .m{font-size:var(--t-md);color:var(--ink-2);margin-top:3px;line-height:1.35;font-weight:400;}
+body.shell #clBody .pkt-or .td-chev,body.shell #svBody .pkt-or .td-chev{margin-top:2px;}
+body.shell #clBody .pkt-open .td-morebtn,body.shell #svBody .pkt-open .td-morebtn{display:flex;align-items:center;justify-content:flex-start;width:100%;height:48px;min-height:48px;padding:0 16px;border-top:1px solid var(--line);font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.shell #clBody .pkt-ask,body.shell #svBody .pkt-ask{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:64px;margin:0 0 10px;gap:12px;}
+body.shell #clBody .pkt-ask > div:first-child,body.shell #svBody .pkt-ask > div:first-child{flex:1;min-width:0;}
+body.shell #clBody .pkt-ask .k,body.shell #svBody .pkt-ask .k{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+body.shell #clBody .pkt-ask .m,body.shell #svBody .pkt-ask .m{font-size:var(--t-md);color:var(--ink-2);margin-top:3px;line-height:1.35;}
+body.shell #clBody .hs-door,body.shell #svBody .hs-door{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:72px;}
+body.shell #clBody .hs-door .k,body.shell #svBody .hs-door .k{font-size:var(--t-lg);font-weight:700;letter-spacing:0;}
+body.shell #clBody .hs-door .m,body.shell #svBody .hs-door .m{font-size:var(--t-md);font-weight:400;color:var(--ink-2);}
+body.shell .ny-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;}
+body.shell #clBody .hs-door,body.shell #svBody .hs-door{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:72px;}
+body.shell #clBody .hs-door .k,body.shell #svBody .hs-door .k{font-size:var(--t-lg);font-weight:700;letter-spacing:0;}
+body.shell #clBody .hs-door .m,body.shell #svBody .hs-door .m{font-size:var(--t-md);font-weight:400;color:var(--ink-2);}
+body.shell #clBody input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),body.shell #clBody textarea,body.shell #clBody select,body.shell #svBody input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),body.shell #svBody textarea,body.shell #svBody select{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;min-height:48px;padding:0 16px;font-size:var(--t-md);color:var(--ink);box-sizing:border-box;width:100%;}
+body.shell #clBody textarea,body.shell #svBody textarea{padding:12px 16px;}
+body.shell .sec h2,body.shell .sheet-head h4{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;}
+body.shell #clBody .cl-needs{background:#fff;border:1px solid var(--line);border-left:5px solid var(--clay);border-radius:16px;}
+body.shell #clBody .cl-needs > :first-child{font-size:var(--t-lg);font-weight:700;}
+body.shell .sv-back{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 4px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.shell #svBody .as-c{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;padding:0;}
+body.shell #clBody .cl-submit,body.shell #clBody .cl-sign{min-height:48px;height:48px;border-radius:12px;font-size:var(--t-md);font-weight:700;}
+body.shell #clBody .cl-sign{display:inline-flex;align-items:center;justify-content:center;padding:0 18px;}
+</style>
+
 </head>
 <body>
 <div class="device">
@@ -3159,7 +3582,7 @@ body.own #sheet .flagrow{background:#fff;border:1px solid var(--line);border-rad
         <input type="hidden" id="bkStart"><input type="hidden" id="bkEnd">
         <div class="bk-cal" id="bkCal"><div id="bkCalMount"></div>
           <div class="gp-cal-acts"><button type="button" class="gp-cal-reset" onclick="bkCalReset()">Reset</button>
-          <button type="button" class="gp-cal-ok" onclick="bkCalDone()" aria-label="Use these dates">✓</button></div></div>
+          <button type="button" class="gp-cal-ok" onclick="bkCalDone()" aria-label="Use these dates"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button></div></div>
         <input id="bkNote" placeholder="Note for the crew — gate code, scope…" class="fs-sm">
         <div class="bk-alerts" id="bkAlerts"><div id="bkOverlap"></div><div id="bkPacket"></div><div id="bkGuest"></div><div id="bkSendLink"></div></div>
         <button class="btn btn-danger btn-block mt-2 hide" id="bkDelete" onclick="bkDelete()">Remove this booking</button>
@@ -3526,7 +3949,7 @@ body.own #sheet .flagrow{background:#fff;border:1px solid var(--line);border-rad
 <div class="sheet-body">
 <div class="info-body" id="setupBody"></div>
       
-      <button class="la-link d-block mt-2 mb-0 mx-auto c-ink-3 btn btn-quiet" onclick="finishSetup(true)">Skip setup for now</button>
+      <button class="btn btn-secondary flow-dismiss mt-2" onclick="finishSetup(true)">Skip setup for now</button>
 </div>
 <div class="action-bar sheet-foot">
         <button class="b1 b-cancel btn btn-secondary" id="setupBack" onclick="setupNav(-1)">Back</button>
@@ -3939,6 +4362,7 @@ body.own #sheet .flagrow{background:#fff;border:1px solid var(--line);border-rad
         <div class="ss-fade"></div>
       </div>
       <div class="ss-count" id="ssCount"></div>
+      <div class="leave-bar ss-foot"><button type="button" class="btn btn-secondary" onclick="closeSearchSelect()"><span>Done</span></button></div>
     </div>
   </div>
 
@@ -4051,7 +4475,7 @@ body.own #sheet .flagrow{background:#fff;border:1px solid var(--line);border-rad
       <div id="selCount"></div>
       <div id="selInstr"></div>
       <div id="selSummary"></div>
-      <button class="add-sub-btn btn btn-secondary" onclick="openAddSel()">
+      <button class="add-sub-btn btn btn-primary" onclick="openAddSel()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         Add selection
       </button>
@@ -4079,7 +4503,7 @@ body.own #sheet .flagrow{background:#fff;border:1px solid var(--line);border-rad
       </div>
       <div id="buildPermits" class="build-pane" style="display:none">
         <div id="juris"></div>
-        <button class="add-sub-btn mb-2 btn btn-secondary" onclick="addPermit()">
+        <button class="add-sub-btn mb-2 btn btn-primary" onclick="addPermit()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           Add permit
         </button>
@@ -4180,8 +4604,8 @@ body.own #sheet .flagrow{background:#fff;border:1px solid var(--line);border-rad
       <div class="sheet-head"><h4>Report a problem or idea</h4></div>
 <div class="sheet-body">
 <div class="seg-type">
-        <button id="fbt-bug" class="on" onclick="setFbType('bug')">🐛 Problem</button>
-        <button id="fbt-feature" onclick="setFbType('feature')">💡 Idea</button>
+        <button id="fbt-bug" class="on" onclick="setFbType('bug')"><svg class="ic-ln" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="8" height="11" rx="4"/><path d="M9.5 6a2.5 2.5 0 0 1 5 0M12 10v9M4 9l4 2M20 9l-4 2M3 14h5M21 14h-5M4 20l4-3M20 20l-4-3"/></svg> Problem</button>
+        <button id="fbt-feature" onclick="setFbType('feature')"><svg class="ic-ln" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg> Idea</button>
       </div>
       <textarea id="fbDesc" rows="3" placeholder="What happened, or what would help?"></textarea>
       <input id="fbName" placeholder="Your name (optional)">
@@ -4371,15 +4795,26 @@ body.own #sheet .flagrow{background:#fff;border:1px solid var(--line);border-rad
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.546.0 - Look-and-feel PR 1';   /* 12/1: shared owner-scope Refined Paper tokens (body.own) and the six daily owner screens; Peter decided 12 px button corners */
+const PLUMB_VERSION='2.547.0 - Look-and-feel PR 2';   /* 12/1: Refined Paper on the eight house pages, All houses / Edit houses / Add a house, and the owner icon sweep (reuses the 2.546.0 body.own tokens) */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
-const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
+const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
+  /* 2.547.0: the line check and the trailing arrow that replace the text glyphs on owner screens (1.8 stroke, follows the text colour) */
+  check:'<svg class="ic-ck" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  arrow:'<svg class="ic-ar" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  chevL:'<svg class="ic-cv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  /* 2.547.0 (Style): line icons that replace the emoji on owner screens */
+  cal:'<svg class="ic-ln" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>',
+  megaphone:'<svg class="ic-ln" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
+  bug:'<svg class="ic-ln" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="8" height="11" rx="4"/><path d="M9.5 6a2.5 2.5 0 0 1 5 0M12 10v9M4 9l4 2M20 9l-4 2M3 14h5M21 14h-5M4 20l4-3M20 20l-4-3"/></svg>',
+  bulb:'<svg class="ic-ln" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>',
+  out:'<svg class="ic-ar" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>',
+  chev:'<svg class="ic-cv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1797500000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.546.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1797600000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.547.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -5785,6 +6220,7 @@ function renderPhotos(){
     <div class="grid">${cells.map(it=>`<div class="cell" onclick='openLightbox(${it.id})'>${thumbHTML(it)}${upFailHTML(it.photoId)}<div class="area">${esc(areaText(it.area))}</div></div>`).join('')}</div></div>`;}).join('')||`<div class="empty">${q?'No photos match “'+esc(q)+'”.':'No photos yet — snap one from the daily log and it files here by date & area.'}</div>`;
 }
 function renderIssues(){
+  document.querySelectorAll('#decItems .seg button[data-f]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-f')===issueFilter));   /* 2.547.0: the selected pill always follows the filter (the black fill makes it visible) */
   const fil=visibleItems().filter(it=>it.issue&&it.status===issueFilter).sort((a,b)=>b.t-a.t);
   document.getElementById('issueList').innerHTML=fil.map((it,i)=>`
     <div class="item tappable" id="issue-${it.id}" style="animation-delay:${i*55}ms" onclick="openRecord(${it.id})">
@@ -5832,10 +6268,10 @@ function renderDocs(){
       trades.sort(function(a,b){if(!a)return 1;if(!b)return -1;return specLabel(a).localeCompare(specLabel(b));});
       list=trades.map(function(t){
         const rs=rows.filter(function(o){return (o.d.trade||'')===t;});
-        return '<div class="sec"><h2>'+esc(t?specLabel(t):'Shared')+'</h2></div>'+rs.map(docRow).join('');
+        return '<div class="sec"><h2>'+esc(t?specLabel(t):'Shared')+'</h2></div><div class="own-panel">'+rs.map(docRow).join('')+'</div>';
       }).join('');
     }else{
-      list=rows.map(docRow).join('');
+      list='<div class="own-panel">'+rows.map(docRow).join('')+'</div>';
     }
   }
   document.getElementById('docList').innerHTML=reviewBanner+list;
@@ -6171,7 +6607,7 @@ function renderNext(){
     body.innerHTML='<div class="sec"><h2>Work up next</h2></div>'
       +`<div class="sr-d mt-1 ml-0 mr-0 mb-3"><b>${esc(st.name)}</b> \u00b7 ${esc(tradeLabelOf(st))}</div>`
       +`<div class="td-alert warn" onclick="closeNextSite();todayGo('${p.id}','build')"><span class="td-bar"></span><div class="td-tx"><b>Not cleared yet</b> \u2014 ${esc(gate.prev.name)} needs its ${gate.labels.map(esc).join(' & ')} inspection${gate.labels.length>1?'s':''} to pass before this trade starts.</div><span class="td-chev">\u203a</span></div>`
-      +`<button class="add-sub-btn mt-2 btn btn-secondary" onclick="_nextForce=true;renderNext()">Suggest crews anyway \u2192</button>`;
+      +`<button class="add-sub-btn mt-2 btn btn-secondary" onclick="_nextForce=true;renderNext()">Suggest crews anyway ${ICON.arrow}</button>`;
     return;}
   const today=dayStart(Date.now());
   const loadOf=name=>allBookings().filter(b=>b.subName===name&&(b.status||'confirmed')!=='declined'&&b.end>=today).length;
@@ -6202,9 +6638,9 @@ function renderNext(){
       :`${esc(specLabel(c.trade))} \u00b7 ${nextFreeLabel(c.free)}${c.used?' \u00b7 on this house':''}`;
     h+=`<div class="subrow cur-p" onclick="scheduleSuggested('${p.id}',${i})">
       <div class="si"><div class="n">${esc(c.name)}</div><div class="d">${detail}</div></div>
-      <span class="lpay">Schedule \u2192</span></div>`;});
+      <span class="lpay">Schedule ${ICON.arrow}</span></div>`;});
   if(!_nextExpanded&&_nextCands.length>2)
-    h+=`<button class="add-sub-btn mt-2 btn btn-secondary" onclick="_nextExpanded=true;renderNext()">Show ${_nextCands.length-2} more available \u2192</button>`;
+    h+=`<button class="add-sub-btn mt-2 btn btn-secondary" onclick="_nextExpanded=true;renderNext()">Show ${_nextCands.length-2} more available ${ICON.arrow}</button>`;
   body.innerHTML=h;}
 function scheduleSuggested(pid,idx){
   const c=_nextCands[idx];if(!c)return;
@@ -7065,7 +7501,7 @@ async function liveSignOut(){
   showSplash();
   toast('Signed out');}
 function showSplash(){
-  setChrome(true);setOwnScope(false);
+  setChrome(true);setOwnScope(false);setShellScope(false);
   _keepScrollY.home=0;_keepScrollY.house=0;_keepScrollY.packet=0;_keepScrollY.site=0;_ovSort='attn';
   try{exitHouseDesk();}catch(e){}
   try{closeHouse();}catch(e){}
@@ -7123,7 +7559,7 @@ function openLegal(){
   if(_isLiveAccount())rows+=SET_GEAR_ROW('Delete my account','Erase your account and its data — permanent','closeLegal();openDeleteAccount()',I.bin);
   else if(state.session&&state.session.mode==='real'&&(laProfile()||{}).provider==='local')rows+=SET_GEAR_ROW('Erase this device-only account','Removes it from this device — permanent','closeLegal();eraseLocalAccount()',I.bin);
   else rows+='<div class="empty pt-2 px-0 pb-3">Account deletion appears here once you are signed in to a live account.</div>';
-  el.innerHTML=rows;
+  el.innerHTML='<div class="own-panel">'+rows+'</div>';   /* 2.547.0 (Style): the rows are one white panel */
   document.getElementById('legalScrim').classList.add('show');}
 function closeLegal(){document.getElementById('legalScrim').classList.remove('show');}
 function _delWipeLocal(){
@@ -7513,7 +7949,7 @@ function renderStart(){
     <button class="start-door" onclick="startPath('book')">
       <div class="sd-ic"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h5"/></svg></div>
       <div><div class="t">I run several houses</div><div class="d">Company name, standing roster, then add the houses. Built for a book, not a single site.</div></div></button>
-    <button class="la-link d-block mt-2 mb-0 mx-auto c-ink-3 btn btn-quiet" onclick="startSkip()">I\u2019ll do this later</button>`;
+    <button class="btn btn-secondary flow-dismiss mt-2" onclick="startSkip()">I\u2019ll do this later</button>`;
 }
 function startSkip(){startDone();closeStart();toast('You can set up a job any time from the + on the home screen');}
 function startPath(kind){
@@ -7548,7 +7984,7 @@ function renderImport(){
       <input id="impSite" placeholder="Job name or street address" autocomplete="off" class="mb-1">
       <label class="imp-check"><input type="checkbox" id="impTeardown"> This is a teardown / rebuild (adds a Demolition stage)</label>
       <button class="b1 b-go w-full mt-2 btn btn-primary" onclick="impCreateSite()">Next: where\u2019s the build?</button>
-      <button class="la-link d-block mt-2 mb-0 mx-auto c-ink-3 btn btn-quiet" onclick="closeStart()">Cancel</button>`;
+      <button class="btn btn-secondary flow-dismiss mt-2" onclick="closeStart()">Cancel</button>`;
     return;
   }
   // Step 2: catch the build up to reality, then offer the import on-ramps.
@@ -7730,7 +8166,7 @@ function renderSettings(){
     rows+=SET_LIST_ROW('Notifications',Notify.permission()==='granted'?'On — issues, deadlines, invoices':'Tap to turn on','closeSettings();openNotifyCenter()');
     rows+=SET_LIST_ROW('Decisions',((state.pkLog||[]).length?(state.pkLog.length+' recent'):'Dates confirmed and answers sent'),'closeSettings();openPkLog()');
     if(walkAllowed()||appMode()==='demo'||onExcursion()){
-      rows+='</div><button type="button" id="replayTourBtn" class="btn btn-secondary btn-block mt-2 mb-3" onclick="replayTour(event)">Replay the tour</button><div class="own-panel">';
+      rows+='<button type="button" id="replayTourBtn" class="row row-tap" onclick="replayTour(event)"><div class="row-main"><div class="row-title">Replay the tour</div></div><span class="row-chev">\u203a</span></button>';   /* 2.547.0 (Style): a ruled row in the same white panel as the rows around it, not a button floating between panels */
     }
     if(walkAllowed()){
       rows+=SET_LIST_ROW('Walkthrough studio','Play one beat. Check the orb and the card.','closeSettings();openTourStudio()');
@@ -7761,7 +8197,7 @@ function renderSettings(){
   rows+='</div><div class="list-danger">';
   rows+='<button type="button" class="btn btn-secondary btn-block" onclick="closeSettings();liveSignOut()">Sign out</button>';
   rows+='</div>';
-  rows+='<div class="set-ver">SitePlumb '+esc(PLUMB_VERSION)+'</div>';
+  rows+='<div class="set-ver">SitePlumb '+esc(String(PLUMB_VERSION).split(' ')[0])+'</div>';   /* 2.547.0: the number only, never the internal subtitle */
   el.innerHTML=rows;}
 
 function openEditSites(){renderEditSites();document.getElementById('esScrim').classList.add('show');}
@@ -8625,7 +9061,7 @@ function renderPeople(__a,__b){
         if(_prev||_next){
           _pg='<div class="d-flex gap-2 w-full">'
             +(_prev?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat(\''+esc(_prev)+'\')">← '+esc(_prev)+'</button>':'<div class="flex-1"></div>')
-            +(_next?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat(\''+esc(_next)+'\')">'+esc(_next)+' →</button>':'<div class="flex-1"></div>')
+            +(_next?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat(\''+esc(_next)+'\')">'+esc(_next)+' '+ICON.arrow+'</button>':'<div class="flex-1"></div>')
             +'</div>';
         }
         foot.style.display='';foot.innerHTML='<div class="d-flex flex-col gap-2 w-full">'+_pg+'<button class="b1 b-cancel flex-1 m-0 btn btn-secondary" onclick="ctBackToCategories()">← Back to Categories</button></div>';
@@ -9048,7 +9484,9 @@ function doLogin(){
   routeAfterLogin();
 }
 /* 2.546.0: body.own marks the owner (builder) screens; the Refined Paper tokens hang off it so crew, homeowner, guest and sign-in keep today's look */
-function setOwnScope(on){try{document.body.classList.toggle('own',!!on);}catch(e){}}
+function setOwnScope(on){try{document.body.classList.toggle('own',!!on);if(on)document.body.classList.remove('shell');}catch(e){}}
+/* 2.547.0 stretch: body.shell marks the crew and homeowner pages so they take the Refined Paper look through their own scope (never body.own); the owner book clears it */
+function setShellScope(on){try{document.body.classList.toggle('shell',!!on);}catch(e){}}
 function setChrome(dark){const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',dark?'#15130F':'#F2EEE6');document.body.classList.toggle('chrome-dark',dark);}
 function routeAfterLogin(){document.getElementById('login').classList.add('hide');setChrome(false);
   try{HouseGeo.soon();}catch(e){}
@@ -9338,7 +9776,7 @@ function renderIdleSites(){
     return `<div class="day-row avr cur-p" onclick="idleSiteGo('${p.id}')">
       <span class="sw bg-clay"></span>
       <div class="flex-1"><div class="n">${esc(p.street||p.name)}</div><div class="d">${deck?esc(deck.name)+' · ':''}${quiet}</div></div>
-      <span class="od flex-none">Open \u2192</span></div>`;}).join('')
+      <span class="od flex-none">Open ${ICON.arrow}</span></div>`;}).join('')
     :'<div class="empty py-1 px-0">No idle houses \u2014 every house is moving.</div>';}
 function idleSiteGo(pid){closeIdleSites();Data.setActive(pid);openSiteFromOverview(pid);}
 function renderOverview(){
@@ -9653,7 +10091,7 @@ function labelHouseBack(el, fallback){
   const lab=fallback==='Cancel'?'Cancel':(fromTheHouse()?'House':(fallback||'Done'));
   const sp=el.querySelector('span');
   if(sp)sp.textContent=lab;
-  else el.textContent=(fromTheHouse()&&fallback!=='Cancel')?'\u2039 House':lab;
+  else if(fromTheHouse()&&fallback!=='Cancel')el.innerHTML=ICON.chevL+' House';else el.textContent=lab;
 }
 function logFromHouse(){
   houseLeave(function(){try{Data.setActive(_housePid);}catch(e){}openFieldNote();},'field');
@@ -10297,7 +10735,7 @@ function renderOvWeek(){
     const more=dayBs.length>3?'<div class="cal-more">+'+(dayBs.length-3)+'</div>':'';
     grid+='<div class="cal-day'+(out?' out':'')+(k===todayK?' today':'')+'" onclick="openDay('+ts+')"><div class="dn">'+d.getDate()+'</div><div class="cal-bars">'+bars+'</div>'+more+'</div>';
   }
-  el.innerHTML='<div class="ov-wk-nav"><div class="m">'+_ovMonth.toLocaleDateString(undefined,{month:'long'})+'</div><div class="btns"><button type="button" onclick="ovWeekNav(-1)" aria-label="Previous month">\u2039</button><button type="button" class="full" onclick="openCal()">Open calendar</button><button type="button" onclick="ovWeekNav(1)" aria-label="Next month">\u203a</button></div></div>'
+  el.innerHTML='<div class="ov-wk-nav"><div class="m">'+_ovMonth.toLocaleDateString(undefined,{month:'long'})+'</div><div class="btns"><button type="button" onclick="ovWeekNav(-1)" aria-label="Previous month">'+ICON.chevL+'</button><button type="button" class="full" onclick="openCal()">Open calendar</button><button type="button" onclick="ovWeekNav(1)" aria-label="Next month">'+ICON.chev+'</button></div></div>'
     +'<div class="cal-dow"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>'
     +'<div class="cal-grid">'+grid+'</div>'
     +'<div class="ov-cu" id="ovCu"></div>';
@@ -10477,7 +10915,7 @@ function renderOvCards(){
     }
     return `<div class="ov-card ${n?'attn':''}${_ent?' enter':''}"${_ent?` style="animation-delay:${i*60}ms"`:''} onclick="nyOpenHouse('${p.id}')">
       <div class="ct"><div><div class="st">${esc(_ttl)}</div></div>
-        <div class="ov-hero ${n?'attn':'clean'}"><div class="hn">${n||'\u2713'}</div><div class="hl">${n?(n===1?'needs you':'need you'):'all clear'}</div></div></div>
+        <div class="ov-hero ${n?'attn':'clean'}"><div class="hn">${n||ICON.check}</div><div class="hl">${n?(n===1?'needs you':'need you'):'all clear'}</div></div></div>
       ${nyCardBits(p)}
     </div>`;
   };
@@ -12171,7 +12609,7 @@ function noticeRecentHTML(){
   a.forEach((n,i)=>{const _ao=_audOK(n);if((_subView||_clientView)&&_ao===false)return;
     if(_ao===null){if(_subView&&!/^(swS|clr|sdl|doc|bk):/.test(String(n.key||'')))return;if(_clientView&&!_clientOK(n))return;}const gk=notifGroupKey(n.key);if(!groups[gk]){groups[gk]={gk,rep:n,repIdx:i,members:[]};order.push(gk);}groups[gk].members.push({n,i});});
   if((_subView||_clientView)&&!order.length)return '<div class="empty py-2 px-0">Nothing yet — notices land here as they happen.</div>';
-  const chev='<span class="c-ink-3 fs-lg pl-1 u-m19">›</span>';
+  const chev='<span class="c-ink-3 fs-lg pl-1 u-m19">'+ICON.chev+'</span>';
   return order.slice(0,15).map(gk=>{const g=groups[gk];const n=g.rep;const cnt=g.members.length;const routable=notifRoutable(n);
     if(cnt<=1){return `<div class="subrow cur-p"${routable?` onclick="notifGo(${g.repIdx})"`:''}><div class="si"><div class="n">${esc(n.title)}</div><div class="d">${esc(n.body||'')} · ${timeAgo(n.t)}</div></div>${routable?chev:''}</div>`;}
     const exp=!!_noticeExp[gk];
@@ -12205,7 +12643,7 @@ function openNotifyCenter(){
   else if(perm==='denied')permRow=notifBlockedHTML(stand);
   else permRow='<button class="b1 b-go w-full btn btn-primary" onclick="Notify.enable().then(()=>openNotifyCenter())">Turn on notifications</button>';
   showInfo('Notifications',permRow
-    +(((state.session||{}).role==='builder'&&canGate('moneyCo'))?`<div class="subrow cur-p mt-3" onclick="closeInfo();openBillingPicker()"><div class="si"><div class="n">Invoice alerts</div><div class="d">${esc(billersSummaryLine())}</div></div><span class="c-ink-3 fs-lg pl-1 u-m19">›</span></div>`:'')
+    +(((state.session||{}).role==='builder'&&canGate('moneyCo'))?`<div class="subrow cur-p mt-3" onclick="closeInfo();openBillingPicker()"><div class="si"><div class="n">Invoice alerts</div><div class="d">${esc(billersSummaryLine())}</div></div><span class="td-chev">›</span></div>`:'')
     +'<div class="sec"><h2>Recent</h2></div>'
     +(noticeRecentHTML())
     +'<p class="mt-2 ml-0 mr-0 mb-0 c-ink-3 fs-xs">On iPhone this has to be the Home Screen app, not Safari. A test dings this phone.</p>');}
@@ -12851,7 +13289,7 @@ if(typeof document!=='undefined'){document.addEventListener('visibilitychange',f
 
 /* ════════ crew restricted view ════════ */
 let subSel=null;let subTab='todo';
-function showSubView(){setOwnScope(false);subSel=null;subTab='todo';document.getElementById('subview').classList.add('show');try{updateHeader();}catch(e){}renderSubView();}
+function showSubView(){setOwnScope(false);setShellScope(true);subSel=null;subTab='todo';document.getElementById('subview').classList.add('show');try{updateHeader();}catch(e){}renderSubView();}
 function subProjects(){const u=crewUidLive();if(u)return crewLiveProjects(u);
   const n=state.session?state.session.name:'';return state.projects.filter(p=>p.subs.some(s=>s.name===n));}
 function subTradeFor(p){const n=state.session.name;const u=crewUidLive();const s=u?crewRowOn(p,u,n):p.subs.find(x=>x.name===n);return s?{id:s.specialty,label:specLabel(s.specialty),cleared:s.cleared}:{id:'general',label:'General',cleared:null};}
@@ -12946,7 +13384,7 @@ function clientProj(){const s=state.session;
 function clientRetryHouse(){try{if(typeof Sync!=='undefined'){Sync.disconnect();if(fbConfig())Sync.init();}}catch(e){}renderClient();}
 let clientTab='home';
 let _clientMoneyOpen=false;
-function showClientView(){setOwnScope(false);const s=state.session;if(s&&s.site)Data.setActive(s.site);clientTab='home';_clientMoneyOpen=false;
+function showClientView(){setOwnScope(false);setShellScope(true);const s=state.session;if(s&&s.site)Data.setActive(s.site);clientTab='home';_clientMoneyOpen=false;
   ['home','progress','specs','docs'].forEach(x=>{const b=document.getElementById('cltab-'+x);if(b)b.classList.toggle('on',x==='home');});
   document.getElementById('clientview').classList.add('show');const b=document.getElementById('clBody');if(b)b.scrollTop=0;renderClient();}
 let _clientFocusSel=null;
@@ -16566,7 +17004,7 @@ function tradeSpecGaps(p,tradeId){return tradeSelections(p,tradeId).filter(s=>!s
 let _specId=null,_specCustomDraft=[];
 function specChipHTML(s){const st=specStatus(s);let cls,txt;
   if(!st.total){cls='gen';txt='＋ Add spec';}
-  else if(st.complete){cls='ok';txt='✓ Spec ready';}
+  else if(st.complete){cls='ok';txt=ICON.check+' Spec ready';}
   else if(st.homeownerPending.length){cls='ho';txt=st.homeownerPending.length+' for homeowner';}
   else{cls='warn';txt=st.requiredMissing.length+' to confirm';}
   return `<span class="spec-chip ${cls}" onclick="event.stopPropagation();openSpec(${s.id})">${txt}</span>`;}
@@ -16702,7 +17140,7 @@ function renderSelections(){
           ${bs.out<-0.005?`<div class="lr out"><span>Homeowner’s credit</span><b class="cr">${usd(bs.out)}</b></div>`:`<div class="lr out"><span>Still owed</span><b>${usd(bs.out)}</b></div>`}`
         :`<div class="lr out"><span>Balance due</span><b class="${bs.balanceDue>0?'':'cr'}">${usd(bs.balanceDue)}</b></div>`}
       ${orphanNoteHTML(bs)}
-      <div class="ldr-hint">Tap for itemized breakdown ›</div>
+      <div class="ldr-hint">Tap for itemized breakdown ${ICON.chev}</div>
     </div>`;
   } else sum.innerHTML='';
   // every category shows — filled categories first (sheet order), empty ones at the bottom with an Add affordance
@@ -16724,7 +17162,7 @@ function renderSelections(){
           ${m?'<div onclick="event.stopPropagation()">'+FLAGS.slotHTML(P(),'sel',s.id)+'</div>':''}
           <div class="spec-line">${specChipHTML(s)}</div>
         </div>
-        <span class="approve-ro ${s.approved?'on':'off'}" onclick="${s.approved?`openSignoffInfo(${s.id})`:`toast('The homeowner approves this from their own login.')`}" title="${s.approved?'See the homeowner’s approval':'Waiting for the homeowner to approve'}">${s.approved?'✓ Approved':'Waiting'}</span>
+        <span class="approve-ro ${s.approved?'on':'off'}" onclick="${s.approved?`openSignoffInfo(${s.id})`:`toast('The homeowner approves this from their own login.')`}" title="${s.approved?'See the homeowner’s approval':'Waiting for the homeowner to approve'}">${s.approved?ICON.check+' Approved':'Waiting'}</span>
         <button class="sel-rm" onclick="removeSel(${s.id})">${ICON.trash}</button>
       </div>`;}).join('');
   };
@@ -17960,12 +18398,12 @@ function renderBuild(){
       <div class="sh" onclick="openStage(${i})"><span class="sn">${i+1}. ${esc(st.name)}<svg class="sn-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span><span class="st-pill st-${status}">${pillTxt[status]}</span></div>
       <div class="note">${esc(st.note||'')}</div>
       <div class="pbar mt-2"><i style="width:${pct}%"></i></div>
-      <div class="meta"><span class="mseg">${recs.length} record${recs.length===1?'':'s'}</span>${open?`<span class="mseg c-clay">${open} open</span>`:''}<span class="mseg">${esc(tradeLabelOf(st))}</span>${(()=>{const w=stageWindow(P(),st.id);return w?`<span class="mseg c-oak cur-p" onclick="event.stopPropagation();setStageWindow('${P().id}','${st.id}')">📅 ${fmtWin(w)}</span>`:'';})()}</div>
-      ${(()=>{const _trd=tradesOf(st);const _w=stageWindow(P(),st.id);const _bk=(P().bookings||[]).filter(b=>_trd.includes(b.trade)&&(b.status||'confirmed')!=='declined').sort((a,b)=>a.start-b.start);if(!_bk.length)return '';return `<div class="meta mt-1 flex-col ai-fs gap-1">`+_bk.map(b=>{const _out=_w&&!(dayStart(b.start)>=dayStart(_w.start)&&dayStart(b.end)<=dayStart(_w.end));return `<span class="sp cur-p" onclick="event.stopPropagation();openCalOn(${b.start},'${P().id}')"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${tradeColor(b.trade)};vertical-align:1px;margin-right:5px"></span>${esc(b.subName)} \u00b7 ${fmtWin(b)}${_out?` <span class="c-clay">\u26a0 outside window</span>`:''}</span>`;}).join('')+`</div>`;})()}
+      <div class="meta"><span class="mseg">${recs.length} record${recs.length===1?'':'s'}</span>${open?`<span class="mseg c-clay">${open} open</span>`:''}<span class="mseg">${esc(tradeLabelOf(st))}</span>${(()=>{const w=stageWindow(P(),st.id);return w?`<span class="mseg c-oak cur-p" onclick="event.stopPropagation();setStageWindow('${P().id}','${st.id}')">${ICON.cal}<span>${fmtWin(w)}</span></span>`:'';})()}</div>
+      ${(()=>{const _trd=tradesOf(st);const _w=stageWindow(P(),st.id);const _bk=(P().bookings||[]).filter(b=>_trd.includes(b.trade)&&(b.status||'confirmed')!=='declined').sort((a,b)=>a.start-b.start);if(!_bk.length)return '';return `<div class="meta mt-1 flex-col ai-fs gap-1">`+_bk.map(b=>{const _out=_w&&!(dayStart(b.start)>=dayStart(_w.start)&&dayStart(b.end)<=dayStart(_w.end));return `<span class="sp cur-p" onclick="event.stopPropagation();openCalOn(${b.start},'${P().id}')"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${tradeColor(b.trade)};vertical-align:1px;margin-right:5px"></span>${esc(b.subName)}\u00a0\u00b7 ${fmtWin(b)}${_out?` <span class="c-clay">\u26a0 outside window</span>`:''}</span>`;}).join('')+`</div>`;})()}
       ${(STAGE_INSPECTIONS[st.id]||[]).length?`<div class="insp-row">${STAGE_INSPECTIONS[st.id].map(ins=>`<span class="insp ${inspOf(ins.id)}" onclick="openInspInfo('${ins.id}')"><span class="dot"></span>${ins.label} · ${inspOf(ins.id)}</span>`).join('')}</div>`:''}
       ${(()=>{if(!(status==='prog'||status==='next'))return '';if(st.id==='site'||st.id==='demo')return '';const bp=(P().permits||[]).find(x=>x.name==='Building Permit');const ps=bp?bp.status:'Not started';if(ps==='Issued'||ps==='Closed')return '';return `<div class="insp-row"><span class="insp c-clay cur-p u-m32" onclick="event.stopPropagation();go('permits')"><span class="dot bg-clay"></span>\u26a0 Building Permit: ${esc(ps)}</span></div>`;})()}
       <div class="sub-actions">
-        ${showReady?`<button class="st-btn st-ready" onclick="openReady('${st.id}')">📣 House ready${tradesOf(st).length>1?'':' for '+esc(specLabel(st.trade))}</button>`:''}
+        ${showReady?`<button class="st-btn st-ready" onclick="openReady('${st.id}')">${ICON.megaphone}<span>House ready${tradesOf(st).length>1?'':' for '+esc(specLabel(st.trade))}</span></button>`:''}
         <button class="st-btn st-mark${isDone?' done':''}" onclick="${isDone?`toggleStage('${st.id}')`:`openStageReview('${st.id}')`}">${isDone?checkSvg+'Completed':'Mark complete'}</button>
       </div>
     </div>`;
@@ -17995,7 +18433,7 @@ function renderSubs(){
       }
       return '<div class="row row-tap" onclick="openSubDetail(\''+s.id+'\')"><div class="row-main"><div class="row-title">'+esc(s.name)+'</div><div class="row-sub">'+esc(bits.filter(Boolean).join(' \u00b7 '))+'</div>'+(telHref(s.phone)?('<div class="ny-acts">'+callBtnHTML(s.phone,s.name,'Call')+'</div>'):'')+'</div><span class="row-aside'+(s.cleared?' ok':' warn')+'">'+(s.cleared?'Cleared':'Not cleared')+'</span><span class="row-chev">\u203a</span></div>';
     }).join('');
-    return head+rows;
+    return head+'<div class="own-panel">'+rows+'</div>';
   }).join(''):(q?'<div class="empty">No crews match \u201c'+esc(subQuery.trim())+'\u201d.</div>':'<div class="empty">No crews yet. Add your crews so they are ready when a stage comes up.</div>'));
 }
 
@@ -18239,17 +18677,17 @@ function renderJurisdiction(){
       </button>
       ${open?`
       <div class="jc-actions">
-        ${j.portalUrl?`<a class="jc-btn" href="${esc(j.portalUrl)}" target="_blank" rel="noopener">Open portal ↗</a>`:''}
+        ${j.portalUrl?`<a class="jc-btn" href="${esc(j.portalUrl)}" target="_blank" rel="noopener">Open portal ${ICON.out}</a>`:''}
         <button class="jc-btn ghost btn btn-secondary" onclick="editJurisdiction()">Edit</button>
       </div>
       <div class="jc-inbox"><div class="jc-il">Forward the city's permit &amp; inspection emails here:</div>
         <div class="jc-irow"><code>${esc(j.inbox||'')}</code><button class="jc-copy" onclick="copyInbox()">Copy</button></div>
-        <button class="jc-btn ghost mt-2 w-full btn btn-secondary" onclick="openForwardHelp()">How to forward emails →</button></div>
+        <button class="jc-btn ghost mt-2 w-full btn btn-secondary" onclick="openForwardHelp()">How to forward emails ${ICON.arrow}</button></div>
       <div class="jc-feed-h">Incoming updates${pending?` <span class="jc-badge">${pending} new</span>`:''}</div>
       ${(j.feed&&j.feed.length)?`<div class="jc-feed-box">`+j.feed.slice().sort((a,b)=>b.t-a.t).map(f=>`
         <div class="jc-feed ${f.applied?'done':''}">
           <div class="jf-i"><div class="jf-k ${f.kind}">${f.kind==='permit'?'PERMIT':'INSPECTION'}</div><div class="jf-t">${esc(f.text)}</div><div class="jf-w">${timeAgo(f.t)}</div></div>
-          ${f.applied?'<span class="jf-applied">✓ on board</span>':`<button class="jf-apply" onclick="applyFeedItem('${f.id}')">Apply</button>`}
+          ${f.applied?'<span class="jf-applied">'+ICON.check+' on board</span>':`<button class="jf-apply" onclick="applyFeedItem('${f.id}')">Apply</button>`}
         </div>`).join('')+`</div>`:'<div class="jc-empty">No updates yet. Once the city emails a status change, it shows here.</div>'}
       `:''}
     </div>`;
@@ -18980,7 +19418,7 @@ function openReady(stageId){readyStageId=stageId;const st=STAGES.find(s=>s.id===
   document.getElementById('readyList').innerHTML=matches.length?matches.map(s=>`
     <div class="ready-sub" onclick="clearSub('${s.id}')">
       <div class="si"><div class="n">${esc(s.name)}</div><div class="d">${s.phone?esc(s.phone):specLabel(s.specialty)}${s.cleared?' · cleared '+timeAgo(s.cleared):''}</div></div>
-      <span class="go">${s.cleared?'✓ Notified':'Notify →'}</span>
+      <span class="go">${s.cleared?ICON.check+' Notified':'Notify '+ICON.arrow}</span>
     </div>`).join(''):`<div class="empty">No ${tradeLabelOf(st)} crew yet — add one so you can schedule this stage.<br>Add one from the Crews list.</div>`;
   document.getElementById('readyScrim').classList.add('show');}
 function closeReady(){document.getElementById('readyScrim').classList.remove('show');if(navPacketStillOpen()){try{refreshPacket();}catch(e){}}try{houseMaybeResume();}catch(e){}}
@@ -19313,9 +19751,9 @@ function renderIdleSheet(){
   const q=((sb&&sb.value)||'').trim().toLowerCase();
   const idle=idleAll.filter(n=>!q||(n.name+' '+(specLabel(n.trade)||'')).toLowerCase().includes(q));
   let h='<div class="sec"><h2>Open schedules \u2014 '+esc(calMonth.toLocaleDateString(undefined,{month:'long'}))+'</h2></div>';
-  h+=idle.length?idle.map(function(n){
+  h+=idle.length?'<div class="own-panel">'+idle.map(function(n){
       const blocked=av.some(function(a){return a.subName===n.name&&a.end>=mS&&a.start<=mE;});
-      return '<div class="row row-tap" onclick="idleBook(\''+esc(n.name)+'\')"><div class="row-main"><div class="row-title">'+esc(n.name)+'</div><div class="row-sub">'+esc(specLabel(n.trade)||'')+(blocked?' \u00b7 blocked this month':'')+'</div></div><span class="row-aside">Schedule</span><span class="row-chev">\u203a</span></div>';}).join('')
+      return '<div class="row row-tap" onclick="idleBook(\''+esc(n.name)+'\')"><div class="row-main"><div class="row-title">'+esc(n.name)+'</div><div class="row-sub">'+esc(specLabel(n.trade)||'')+(blocked?' \u00b7 blocked this month':'')+'</div></div><span class="row-aside">Schedule</span><span class="row-chev">\u203a</span></div>';}).join('')+'</div>'
     :('<div class="empty py-1 px-0">'+(q?'No idle crews match \u201c'+esc(q)+'\u201d.':'Everyone has work this month.')+'</div>');
   el.innerHTML=h;
   // Plan Ahead lives outside the scroll window so it's always visible
@@ -20008,7 +20446,7 @@ function renderSchedule(){
     return '<div class="sec"><h2>Week of '+wk+'</h2></div>'+weeks[k].map(e=>{
       if(e.due)return `<div class="subrow"><div class="si"><div class="n">Specs due — ${esc(e.due.name)}</div><div class="d">${esc(e.p.street||e.p.name)} · ${esc(specLabel(e.due.specialty))} · ${fmtDue(e.due.specsDue)}</div></div><span class="cleared op-7">Deadline</span></div>`;
       const names=e.subs.map(s=>s.name).join(', ');
-      return `<div class="subrow cur-p" onclick="setStageWindow('${e.p.id}','${e.st.id}')"><div class="si"><div class="n">${esc(e.st.name)}${e.done?' ✓':''}</div><div class="d">${esc(e.p.street||e.p.name)} · ${fmtWin(e.w)}${names?' · '+esc(names):''}</div></div></div>`;
+      return `<div class="subrow cur-p" onclick="setStageWindow('${e.p.id}','${e.st.id}')"><div class="si"><div class="n">${esc(e.st.name)}${e.done?' '+ICON.check:''}</div><div class="d">${esc(e.p.street||e.p.name)} · ${fmtWin(e.w)}${names?' · '+esc(names):''}</div></div></div>`;
     }).join('');}).join('');
   h+='<div class="sec"><h2>Plan more</h2></div>'+schedPlanList();
   el.innerHTML=h;}
@@ -21107,9 +21545,9 @@ function _rangeCalHTML(cursor,sv,ev,pickFn,monthFn){
   const first=new Date(y,m,1);
   const grid0=new Date(y,m,1-first.getDay());
   const today=_gpISO(Date.now());
-  let h='<div class="gp-cal-nav"><button type="button" onclick="'+monthFn+'(-1)" aria-label="Previous month">\u2039</button>'
+  let h='<div class="gp-cal-nav"><button type="button" onclick="'+monthFn+'(-1)" aria-label="Previous month">'+ICON.chevL+'</button>'
     +'<div class="m">'+first.toLocaleDateString(undefined,{month:'long',year:'numeric'})+'</div>'
-    +'<button type="button" onclick="'+monthFn+'(1)" aria-label="Next month">\u203a</button></div>'
+    +'<button type="button" onclick="'+monthFn+'(1)" aria-label="Next month">'+ICON.chev+'</button></div>'
     +'<div class="gp-cal-dow">'+['S','M','T','W','T','F','S'].map(d=>'<span>'+d+'</span>').join('')+'</div><div class="gp-cal-grid">';
   for(let i=0;i<42;i++){
     const d=new Date(grid0.getFullYear(),grid0.getMonth(),grid0.getDate()+i);
@@ -22043,7 +22481,7 @@ function renderDecisions(){
       <div class="ct">${esc(s.cat||'Other')}${s.room?' \u00b7 '+esc(s.room):''}</div></div><span class="approve-ro off">Waiting</span></div>`).join('');
   if(pendingCats.length)h+='<div class="sec"><h2>Selections not yet made</h2></div>'+pendingCats.map(c=>`<div class="sel-empty-row" onclick="openAddSel('${String(c).replace(/'/g,"\\'")}')"><span>${esc(c)}</span><span class="addlink">\uff0b Choose</span></div>`).join('');
   el.innerHTML=h||'<div class="empty">Nothing waiting \u2014 this house\'s caught up.</div>';}
-function filterIssues(f,el){issueFilter=f;document.querySelectorAll('.seg button').forEach(b=>b.classList.remove('on'));el.classList.add('on');renderIssues();}
+function filterIssues(f,el){issueFilter=f;renderIssues();}
 function toggleIssue(id){const it=P().items.find(x=>x.id===id);if(!it)return;const closing=it.status==='open';
   const row=document.getElementById('issue-'+id);
   const apply=()=>{const snap=itemSnap(it);const next=closing?'done':'open';pushItemEdit(it,[closing?'Closed':'Opened'],snap);Data.updateItem(P().id,id,{status:next,t:Date.now(),edits:it.edits});logEvent('issueToggle','#'+id+' → '+next);renderIssues();renderFeed();
@@ -22261,7 +22699,7 @@ const _chevSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 function openInstall(){
   try{const b=document.getElementById('invBar');if(b)b.classList.remove('show');}catch(e){}
   const body=document.getElementById('installBody');if(!body)return;
-  if(isStandalone()){body.innerHTML='<div class="inst-done">✓ You’re all set — SitePlumb is already on this device’s Home Screen.</div>';}
+  if(isStandalone()){body.innerHTML='<div class="inst-done">'+ICON.check+' You’re all set — SitePlumb is already on this device’s Home Screen.</div>';}
   else if(isIOSdevice()){
     const inSafari=isSafariBrowser()&&!isInAppBrowser();
     const v=iosMajor();
@@ -23039,7 +23477,7 @@ function renderFeedbackList(){
   const list=fbTab==='open'?open:done;
   document.getElementById('fbList').innerHTML=list.map(f=>`
     <div class="fbcard ${f.done?'done':''}">
-      <div class="ty ${f.type}">${f.type==='bug'?'🐛 Problem':'💡 Idea'}</div>
+      <div class="ty ${f.type}">${f.type==='bug'?ICON.bug+' Problem':ICON.bulb+' Idea'}</div>
       <div class="ds">${esc(f.desc)}</div>
       <div class="mt">${f.name?esc(f.name)+' · ':''}${new Date(f.t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div>
       <div class="acts">
