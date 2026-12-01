@@ -2893,6 +2893,32 @@ body.own #logHistory .row-title{font-size:var(--t-lg);font-weight:700;}
 body.own #logHistory .row-sub{font-size:var(--t-md);color:var(--ink-2);line-height:1.35;margin-top:3px;}
 body.own #view-log .sec{min-height:48px;align-items:center;margin:14px 0 8px;}
 body.own #view-log .ov-field{min-height:48px;border-radius:12px;}
+/* Permits: the town card and each permit are white panels on paper; names, the status select, remove and the timeline steps are 48px taps */
+body.own #juris .juris-card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:4px 16px;margin:0 0 12px;}
+body.own #juris .jc-head{min-height:64px;padding:8px 0;}
+body.own #juris .jc-city{font-size:var(--t-lg);font-weight:700;}
+body.own #juris .jc-sys{font-size:var(--t-sm);color:var(--oak-ink);font-weight:600;}
+body.own #juris .jc-chev{width:20px;height:20px;stroke-width:2.4;}
+body.own #juris .jc-actions{display:flex;gap:10px;flex-wrap:wrap;padding:6px 0 10px;}
+body.own #juris .jc-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;text-decoration:none;}
+body.own #juris .jc-copy,body.own #juris .jf-apply{min-height:48px;padding:0 16px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;}
+body.own #juris .jc-il,body.own #juris .jf-w,body.own #juris .jf-k{font-size:var(--t-xs);}
+body.own #juris .jf-t{font-size:var(--t-md);}
+body.own #buildPermits .permit-box{background:transparent;border:0;border-radius:0;padding:0;margin:0;}
+body.own #buildPermits .permit-row{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:6px 16px 8px;margin:0 0 12px;}
+body.own #buildPermits .permit-row .pn{min-height:48px;margin:0;font-size:var(--t-lg);}
+body.own #buildPermits .permit-row .pn-link .pn-i{width:20px;height:20px;stroke-width:1.8;}
+body.own #buildPermits .permit-row .prow-ctl{gap:6px;}
+body.own #buildPermits .permit-row .ss-trigger{min-height:48px;height:48px;padding:0 14px;border:1.5px solid var(--ov-edge);border-radius:12px;}
+body.own #buildPermits .permit-row .rm{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;padding:0;border:0;background:transparent;color:var(--ink-3);}
+body.own #buildPermits .permit-row .rm svg{width:22px;height:22px;stroke-width:1.8;}
+body.own .tl.permit-tl{margin-top:0;}
+body.own .tl.permit-tl .tstep{min-height:48px;justify-content:center;}
+body.own .tl.permit-tl .tstep::before{top:23px;}
+body.own .tl.permit-tl .tstep .dot{width:18px;height:18px;}
+body.own .tl.permit-tl .tstep .dot svg{width:10px;height:10px;}
+body.own #buildPermits .permit-neg{font-size:var(--t-sm);}
+body.own #buildPermits .empty{background:#fff;border:1px solid var(--line);border-radius:16px;font-size:var(--t-md);color:var(--ink-2);}
 </style>
 </head>
 <body>
