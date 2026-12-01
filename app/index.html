@@ -2847,6 +2847,15 @@ body.own #docList .mail-review{background:#fff;border:1px solid var(--line);bord
 body.own #docList .mail-review .n{font-size:var(--t-lg);font-weight:700;}
 body.own #docList .mail-review .d{font-size:var(--t-md);color:var(--ink-2);}
 body.own #docList .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
+/* Crews: each trade is a 24px serif title over a white ruled panel; search is the shared 48px field */
+body.own .permit-search{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;min-height:48px;padding:0 16px;font-size:var(--t-md);margin-bottom:12px;}
+body.own #subList .sec{min-height:48px;align-items:center;margin:14px 0 8px;}
+body.own #subList .sec .sec-act{display:flex;align-items:center;min-height:48px;font-size:var(--t-sm);font-weight:700;color:var(--oak-ink);}
+body.own #subList .own-panel .row-aside{white-space:nowrap;font-size:var(--t-sm);font-weight:700;color:var(--ink-2);}
+body.own #subList .own-panel .row-aside.ok{color:var(--sage-ink);}
+body.own #subList .own-panel .row-aside.warn{color:var(--clay-ink);}
+body.own #subList .own-panel .ny-acts{margin-top:10px;}
+body.own #subList .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
 </style>
 </head>
 <body>
@@ -18017,7 +18026,7 @@ function renderSubs(){
       }
       return '<div class="row row-tap" onclick="openSubDetail(\''+s.id+'\')"><div class="row-main"><div class="row-title">'+esc(s.name)+'</div><div class="row-sub">'+esc(bits.filter(Boolean).join(' \u00b7 '))+'</div>'+(telHref(s.phone)?('<div class="ny-acts">'+callBtnHTML(s.phone,s.name,'Call')+'</div>'):'')+'</div><span class="row-aside'+(s.cleared?' ok':' warn')+'">'+(s.cleared?'Cleared':'Not cleared')+'</span><span class="row-chev">\u203a</span></div>';
     }).join('');
-    return head+rows;
+    return head+'<div class="own-panel">'+rows+'</div>';
   }).join(''):(q?'<div class="empty">No crews match \u201c'+esc(subQuery.trim())+'\u201d.</div>':'<div class="empty">No crews yet. Add your crews so they are ready when a stage comes up.</div>'));
 }
 
