@@ -2811,6 +2811,20 @@ body.own #companyBody .own-panel .set-row .sr-d{font-size:var(--t-md);font-weigh
 body.own #companyBody .own-panel .set-row svg{width:22px;height:22px;color:var(--ink-3);}
 body.own #companyBody .own-panel .set-row svg.u-m16{width:20px;height:20px;stroke-width:2.4;}
 body.own #companyBody .own-panel .set-row:active{background:var(--surface-2);}
+/* Field Notes (the entry sheet): 48px kind chips and "i", white inputs and photo box, Cancel + Send bar */
+body.own #sheet .sub{font-size:var(--t-md);color:var(--ink-2);}
+body.own #sheet .field-k{font-size:var(--t-sm);font-weight:700;color:var(--ink-2);display:flex;align-items:center;}
+body.own #sheet .fn-i{width:48px;height:48px;min-width:48px;min-height:48px;margin-left:var(--s-2);border:1.5px solid var(--ov-edge);border-radius:12px;background:#fff;color:var(--ink);font:700 var(--t-md)/1 inherit;}
+body.own #sheet .fn-hint{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:var(--t-md);color:var(--ink-2);}
+body.own #fieldKindChips{gap:6px;}
+body.own #fieldKindChips .chip{height:48px;min-height:48px;border:1.5px solid var(--ov-edge);border-radius:12px;background:#fff;color:var(--ink);font-size:var(--t-sm);font-weight:600;}
+body.own #fieldKindChips .chip.on{background:var(--ink);border-color:var(--ink);color:#fff;}
+html[data-ts="l"] body.own #fieldKindChips,html[data-ts="xl"] body.own #fieldKindChips{flex-wrap:wrap;}
+html[data-ts="l"] body.own #fieldKindChips .chip,html[data-ts="xl"] body.own #fieldKindChips .chip{flex:1 1 28%;}
+body.own #sheet .ti,body.own #sheet .sheet-select{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;color:var(--ink);}
+body.own #sheet .photo-drop{background:#fff;border:1.5px dashed var(--ov-edge);border-radius:16px;}
+body.own #sheet .photo-drop .t{font-size:var(--t-md);font-weight:600;color:var(--ink-2);}
+body.own #sheet .flagrow{background:#fff;border:1px solid var(--line);border-radius:16px;}
 </style>
 </head>
 <body>

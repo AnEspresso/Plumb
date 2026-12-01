@@ -3304,6 +3304,14 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const RC=$("String(renderCompany)");
   t('2.546.0 company: the rows are one white panel with ruled 64px rows, 22px line icons and SVG chevrons, same words', /own-panel/.test(RC)&&/body\.own #companyBody \.own-panel \.set-row\{[^}]*min-height:64px/.test(OB)&&/body\.own #companyBody \.own-panel \.set-row svg\{width:22px;height:22px/.test(OB)&&['Schedule','Every house and crew on one calendar','People','Team, homeowners, and crews','Invoices','Bill homeowners & track payments','Add a house','New build, or bring an existing one in'].every(function(w){return RC.indexOf(w)>=0;}));
 }
+/* 2.546.0 Field Notes */
+{
+  const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
+  const OB=O.split('</style>')[0].replace(/\s+/g,' ');
+  const FN=$("String(openFieldNote)");
+  t('2.546.0 field notes: the kind chips and the i button are 48px taps with 12px corners, a filled black selected chip', /body\.own #sheet \.fn-i\{width:48px;height:48px;min-width:48px;min-height:48px;[^}]*border-radius:12px/.test(OB)&&/body\.own #fieldKindChips \.chip\{height:48px;min-height:48px;[^}]*border-radius:12px/.test(OB)&&/body\.own #fieldKindChips \.chip\.on\{background:var\(--ink\)/.test(OB));
+  t('2.546.0 field notes: inputs, the photo box and flag rows are white with firm rules; Cancel and Send keep their words', /body\.own #sheet \.photo-drop\{background:#fff;/.test(OB)&&/body\.own #sheet \.ti,body\.own #sheet \.sheet-select\{background:#fff;/.test(OB)&&FN.indexOf("'Field Notes'")>=0&&FN.indexOf("'Send'")>=0&&FN.indexOf("'Cancel'")>=0);
+}
 /* ── 2.545.0 Home needs-you counts: ONE list feeds the All houses hero, the Needs you panel and All N, and the per-house pills/rows ── */
 {
   asBuilder();
