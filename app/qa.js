@@ -230,7 +230,7 @@ async function tappable(page,sel){
     const svg=document.querySelector('#ovCapture .ov-field svg.cam');
     if(!svg)return {ok:false,why:'missing'};
     const r=svg.getBoundingClientRect();
-    return {ok:r.width>=80&&r.height>=50,why:'w='+Math.round(r.width)+' h='+Math.round(r.height)};
+    return {ok:r.width>=28&&r.height>=28,why:'w='+Math.round(r.width)+' h='+Math.round(r.height)};   /* 2.544.0: the 82x56 picture became a 30px line camera in a 64px bar */
   });
   t('Field Notes mark is large enough to read',fnMark.ok,fnMark.why);
   await shot(page,'04-overview');
