@@ -2668,6 +2668,163 @@ body:has(.overview.show) #devDot{bottom:calc(25px + env(safe-area-inset-bottom))
   #overview .ov-card:not(.allh){margin-bottom:0;}
   #overview .ov-card.allh{margin-bottom:0;}
 }
+/* ════════ 2.546.0 Look-and-feel PR 1: owner scope (body.own), Refined Paper tokens on the owner sheets ════════
+   body.own is set while the owner (builder) book is up. Every rule below hangs off it, so crew, homeowner,
+   guest packet and sign-in keep today's look. House sheet, Schedule/Calendar, Money, Settings, Field Notes
+   and Company take the same paper, white panels, 24px serif titles, 48px buttons with 12px corners. */
+body.own{
+  --paper:#EDE8DD;--surface:#FFFFFF;--surface-2:#F4F0E7;--line:#D3CAB8;--line-2:#D3CAB8;
+  --ink-2:#4A443B;--ink-3:#5C554A;--oak-ink:#6B4F2B;--ov-edge:#B9AE98;--ov-tint:#F6E4DE;--ov-cream:#D9BF90;--ov-track:#E0D9CA;
+  --t-xs:14px;--t-sm:15px;--t-md:16px;--t-lg:18px;--t-xl:24px;
+  --ov-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");
+  --own-chev-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E");
+}
+html[data-ts="l"] body.own{--t-xs:15px;--t-sm:16px;--t-md:17.5px;--t-lg:19.5px;--t-xl:26px;}
+html[data-ts="xl"] body.own{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;--t-xl:28px;}
+/* shared: buttons are 48px tall with 12px corners (Peter, 12/1), 1.5px border; primary = black, secondary = white outline */
+body.own .btn{min-height:48px;border-radius:12px;font-size:var(--t-md);font-weight:700;border-width:1.5px;}
+body.own .btn-primary{background:var(--ink);color:#fff;border-color:var(--ink);}
+body.own .btn-secondary{background:#fff;color:var(--ink);border-color:var(--ov-edge);}
+body.own .call-btn{display:inline-flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 20px;border-radius:12px;gap:8px;font-size:var(--t-md);font-weight:700;line-height:1;border:1.5px solid var(--ink);background:#fff;color:var(--ink);}
+body.own .call-btn.go{background:var(--ink);color:#fff;}
+body.own .call-btn svg{width:20px;height:20px;}
+/* shared: one title style, serif 600 at 24px, centred, on every owner sheet and page */
+body.own .sheet-head h4,body.own .sheet-head h3,body.own .sheet-head h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);text-align:center;letter-spacing:-.01em;line-height:1.2;}
+body.own #budgetScrim h4{font-size:var(--t-xl);margin-bottom:0;}
+body.own #calview .title-screen{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;line-height:1.2;text-align:center;color:var(--ink);}
+/* shared: the bottom bar is paper with a 1px rule; its buttons are the 48px buttons above */
+body.own .leave-bar,body.own .action-bar{background:var(--paper);border-top:1px solid var(--line);}
+/* shared: one chevron icon, drawn from an SVG mask so it follows the text colour (the text character is hidden) */
+body.own .row-chev,body.own .td-chev,body.own .bgt-chev{
+  content:"";display:block;flex:none;width:20px;height:20px;font-size:0;line-height:0;color:var(--ink-3);background:currentColor;
+  -webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
+/* shared: one joined pill track, 48px pills, selected = filled black (the home sort control) */
+body.own .set-ts .seg,body.own #costGroupSeg{display:flex;gap:3px;padding:3px;width:100%;background:var(--ov-track);border:0;border-radius:12px;box-shadow:none;}
+body.own #calTabs .cal-ctrl .chip,body.own .set-ts .seg button,body.own #costGroupSeg button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 4px;border:0;border-radius:10px;background:transparent;font-size:var(--t-sm);font-weight:700;line-height:1;color:var(--ink-2);white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis;box-shadow:none;}
+body.own #calTabs .cal-ctrl .chip.on,body.own .set-ts .seg button.on,body.own #costGroupSeg button.on{background:var(--ink);color:#fff;}
+/* House sheet: "still need you" and "Still open" are white panels, clay only as the needs-you accent; Answer/Call/OK are the 48px buttons */
+body.own #houseScrim .hs-title-btn{min-height:48px;display:flex;align-items:center;justify-content:center;}
+body.own #houseScrim .hs-sub{font-size:var(--t-xs);}
+body.own #houseScrim .pkt-strip{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px 14px 20px;margin:0 0 14px;}
+body.own #houseScrim .pkt-strip.warn,body.own #houseScrim .pkt-strip.ok{background:#fff;}
+body.own #houseScrim .pkt-strip.warn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--clay);}
+body.own #houseScrim .pkt-strip .st{font-size:var(--t-lg);font-weight:700;letter-spacing:0;line-height:1.25;}
+body.own #houseScrim .pkt-strip .meta{font-size:var(--t-sm);color:var(--ink-2);margin-top:4px;line-height:1.4;}
+body.own #houseScrim .pkt-open{background:#fff;border:1px solid var(--line);border-radius:16px;padding:0;margin:0 0 14px;overflow:hidden;}
+body.own #houseScrim .pkt-open .h{font-size:var(--t-lg);font-weight:700;color:var(--clay-ink);letter-spacing:0;margin:0;padding:14px 16px 10px;}
+body.own #houseScrim .pkt-or{align-items:flex-start;gap:12px;padding:14px 16px;min-height:64px;border-top:1px solid var(--line);}
+body.own #houseScrim .pkt-or:first-of-type{border-top:1px solid var(--line);padding-top:14px;}
+body.own #houseScrim .pkt-or .k{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+body.own #houseScrim .pkt-or .m{font-size:var(--t-md);color:var(--ink-2);margin-top:3px;line-height:1.35;font-weight:400;}
+body.own #houseScrim .pkt-or .td-chev{margin-top:2px;}
+body.own #houseScrim .pkt-open .td-morebtn{display:flex;align-items:center;justify-content:flex-start;width:100%;height:48px;min-height:48px;padding:0 16px;border-top:1px solid var(--line);font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own #houseScrim .pkt-ask{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:64px;margin:0 0 10px;gap:12px;}
+body.own #houseScrim .pkt-ask > div:first-child{flex:1;min-width:0;}
+body.own #houseScrim .pkt-ask .k{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+body.own #houseScrim .pkt-ask .m{font-size:var(--t-md);color:var(--ink-2);margin-top:3px;line-height:1.35;}
+body.own .ny-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;}
+body.own #houseScrim .hs-door{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:72px;}
+body.own #houseScrim .hs-door .k{font-size:var(--t-lg);font-weight:700;letter-spacing:0;}
+body.own #houseScrim .hs-door .m{font-size:var(--t-md);font-weight:400;color:var(--ink-2);}
+/* shared white panel (a list of ruled rows) for owner sheets and pages */
+body.own .own-panel{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0 0 14px;}
+body.own .own-panel .row{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:64px;border-top:1px solid var(--line);border-bottom:0;margin:0;}
+body.own .own-panel .row:first-child{border-top:0;}
+body.own .own-panel .row-tap:active{background:var(--surface-2);}
+body.own .own-panel .row-title{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+body.own .own-panel .row-sub{font-size:var(--t-md);color:var(--ink-2);line-height:1.35;margin-top:3px;}
+body.own .own-panel .row-aside{font-size:var(--t-sm);font-weight:700;white-space:nowrap;}
+body.own .own-panel .row-aside.warn{color:var(--clay-ink);}
+/* Schedule and Calendar: the page title, the joined tabs, 48px month controls, white panels. Weather emoji stay as data. */
+body.own #calview .sv-head{justify-content:center;text-align:center;padding-bottom:var(--s-2);}
+body.own #calview .sv-head .who{font-size:var(--t-sm);font-weight:600;color:var(--ink-2);margin-top:2px;}
+body.own #calTabs{padding-top:var(--s-2);}
+body.own #calTabs .cal-ctrl{display:flex;gap:3px;padding:3px;width:100%;max-width:none;margin:0;box-sizing:border-box;background:var(--ov-track);border:0;border-radius:12px;}
+body.own #calTabs .cal-ctrl .chip{flex:1 1 0;min-width:0;}
+body.own #calTabs .cal-ctrl .chip:nth-child(2):not(:last-child){flex-grow:1.4;}
+@media (max-width:899px){
+  body.own #calview .sv-body,body.own #calTabs{padding-left:16px;padding-right:16px;}
+  body.own .cal-wrap{padding-left:0;padding-right:0;}
+}
+body.own .cal-grid{gap:2px;}
+body.own #calview .sec{min-height:48px;align-items:center;}
+body.own #calview .sec h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;}
+body.own #calview .sec .sec-act{display:flex;align-items:center;height:48px;min-height:48px;padding:0 4px 0 12px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own #calview .pkt-banner{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px 14px 20px;position:relative;overflow:hidden;font-size:var(--t-md);line-height:1.4;color:var(--ink-2);margin-left:0;margin-right:0;}
+body.own #calview .pkt-banner.warn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--clay);}
+body.own #calview .pkt-banner .lpay{height:48px;min-height:48px;font-size:var(--t-md);font-weight:700;}
+body.own .cal-nav{padding:var(--s-1) 0 var(--s-3);}
+body.own .cal-nav{flex-wrap:wrap;row-gap:var(--s-2);}
+body.own .cal-nav .m{flex:1 1 100%;}
+body.own .cal-nav .btns{gap:8px;flex:1 1 100%;}
+body.own .cal-nav .today{flex:1 1 auto;}
+body.own .cal-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-height:48px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);}
+body.own .cal-nav button:not(.today){font-size:0;line-height:0;}
+body.own .cal-nav button:not(.today)::before{content:"";display:block;width:20px;height:20px;background:currentColor;-webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
+body.own .cal-nav button:first-child::before{-webkit-mask-image:var(--own-chev-l);mask-image:var(--own-chev-l);}
+body.own .cal-nav .today{width:auto;padding:0 16px;font-size:var(--t-md);font-weight:700;border-radius:12px;}
+body.own .cal-dow span{font-size:var(--t-xs);}
+body.own .cal-day{background:#fff;border:1px solid var(--line);}
+body.own .cal-day.today{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset;}
+body.own .cal-day.dbl{border-color:var(--clay);background:#fff;}
+/* Money: cream cards become white panels, group labels are 24px serif section titles, Stage/Trade is the joined track */
+body.own #budgetScrim .bgt-tot{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:4px 0 16px;}
+body.own #budgetScrim .bgt-tot .hero{padding:0 0 10px;}
+body.own #budgetScrim .hero-l{font-size:var(--t-lg);font-weight:600;color:var(--ink);margin-top:6px;}
+body.own #budgetScrim .hero-s{font-size:var(--t-sm);color:var(--ink-2);margin-top:8px;line-height:1.4;}
+body.own #budgetScrim .bgt-tot .row{min-height:64px;padding:14px 0 0;border-top:1px solid var(--line);}
+body.own #budgetScrim .bgt-tot .row-title{font-size:var(--t-lg);font-weight:700;}
+body.own #budgetScrim .bgt-tot .row-sub{font-size:var(--t-md);color:var(--ink-2);}
+body.own #budgetScrim .bgt-tot .row-aside{font-size:var(--t-md);font-weight:700;white-space:nowrap;}
+body.own #budgetScrim .money-actions{gap:10px;margin:0 0 14px;}
+body.own #costGroupSeg{margin:0 0 4px;}
+body.own #budgetScrim .bgt-grp{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;color:var(--ink);margin:22px 4px 10px;}
+body.own #budgetScrim .own-panel .row-aside{font-size:var(--t-md);}
+body.own #budgetScrim .own-panel .row.mn-line{align-items:flex-start;}
+body.own #budgetScrim .own-panel .row.mn-line>.row-chev{align-self:center;}
+body.own #budgetScrim .own-panel .bgt-row,body.own #budgetScrim .own-panel .bgt-act{padding:14px 16px;min-height:64px;align-items:center;border:0;border-top:1px solid var(--line);font-size:var(--t-md);}
+body.own #budgetScrim .own-panel .bgt-row:first-child,body.own #budgetScrim .own-panel .bgt-act:first-child{border-top:0;}
+body.own #budgetScrim .own-panel .bgt-l b{font-size:var(--t-lg);font-weight:700;}
+body.own #budgetScrim .own-panel .bgt-l i{font-size:var(--t-sm);color:var(--ink-2);}
+body.own #budgetScrim .own-panel .bgt-act i{font-size:var(--t-sm);color:var(--ink-2);}
+body.own #budgetScrim .set-row{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:64px;margin:0 0 10px;font-size:var(--t-lg);font-weight:700;}
+body.own #budgetScrim .set-row .sr-d{font-size:var(--t-md);font-weight:400;color:var(--ink-2);margin-top:3px;}
+body.own #budgetScrim .set-row svg{width:20px;height:20px;color:var(--ink-3);stroke-width:2.4;}
+/* Settings: sections are white panels under 24px serif titles; Text size is the joined track (Extra large stays on one line) */
+body.own #settingsBody .sec{margin:22px 4px 10px;min-height:48px;align-items:center;}
+body.own #settingsBody > .sec:first-child{margin-top:0;}
+body.own #settingsBody .sec h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;color:var(--ink);}
+body.own #settingsBody .own-panel .empty{padding:14px 16px;text-align:left;font-size:var(--t-md);color:var(--ink-2);line-height:1.4;}
+body.own #settingsBody .own-panel .empty{border-top:1px solid var(--line);}
+body.own #settingsBody .own-panel .empty b{display:inline;font-weight:700;color:var(--ink);font-size:inherit;margin:0;}
+body.own #settingsBody .set-ts .seg button:last-child{flex-grow:1.4;}
+body.own #settingsBody .own-panel .set-ts{padding:14px 16px;border:0;border-top:1px solid var(--line);}
+body.own #settingsBody .own-panel .set-ts:first-child{border-top:0;}
+body.own #settingsBody .set-ts .row-title{font-size:var(--t-lg);font-weight:700;margin-bottom:10px;}
+body.own #settingsBody .set-ts .seg button{font-size:var(--t-sm);}
+body.own #settingsBody .list-danger .btn{width:100%;}
+body.own #settingsBody .set-ver{font-size:var(--t-xs);color:var(--ink-3);}
+/* Company: one white panel of ruled rows, 22px line icons, SVG chevrons */
+body.own #companyBody .own-panel .set-row{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 16px;min-height:64px;gap:14px;font-size:var(--t-lg);font-weight:700;line-height:1.25;margin:0;}
+body.own #companyBody .own-panel .set-row:first-child{border-top:0;}
+body.own #companyBody .own-panel .set-row .sr-d{font-size:var(--t-md);font-weight:400;color:var(--ink-2);margin-top:3px;}
+body.own #companyBody .own-panel .set-row svg{width:22px;height:22px;color:var(--ink-3);}
+body.own #companyBody .own-panel .set-row svg.u-m16{width:20px;height:20px;stroke-width:2.4;}
+body.own #companyBody .own-panel .set-row:active{background:var(--surface-2);}
+/* Field Notes (the entry sheet): 48px kind chips and "i", white inputs and photo box, Cancel + Send bar */
+body.own #sheet .sub{font-size:var(--t-md);color:var(--ink-2);}
+body.own #sheet .field-k{font-size:var(--t-sm);font-weight:700;color:var(--ink-2);display:flex;align-items:center;}
+body.own #sheet .fn-i{width:48px;height:48px;min-width:48px;min-height:48px;margin-left:var(--s-2);border:1.5px solid var(--ov-edge);border-radius:12px;background:#fff;color:var(--ink);font:700 var(--t-md)/1 inherit;}
+body.own #sheet .fn-hint{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:var(--t-md);color:var(--ink-2);}
+body.own #fieldKindChips{gap:6px;}
+body.own #fieldKindChips .chip{height:48px;min-height:48px;border:1.5px solid var(--ov-edge);border-radius:12px;background:#fff;color:var(--ink);font-size:var(--t-sm);font-weight:600;}
+body.own #fieldKindChips .chip.on{background:var(--ink);border-color:var(--ink);color:#fff;}
+html[data-ts="l"] body.own #fieldKindChips,html[data-ts="xl"] body.own #fieldKindChips{flex-wrap:wrap;}
+html[data-ts="l"] body.own #fieldKindChips .chip,html[data-ts="xl"] body.own #fieldKindChips .chip{flex:1 1 28%;}
+body.own #sheet .ti,body.own #sheet .sheet-select{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;color:var(--ink);}
+body.own #sheet .photo-drop{background:#fff;border:1.5px dashed var(--ov-edge);border-radius:16px;}
+body.own #sheet .photo-drop .t{font-size:var(--t-md);font-weight:600;color:var(--ink-2);}
+body.own #sheet .flagrow{background:#fff;border:1px solid var(--line);border-radius:16px;}
 </style>
 </head>
 <body>
@@ -4214,15 +4371,15 @@ body:has(.overview.show) #devDot{bottom:calc(25px + env(safe-area-inset-bottom))
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.545.0 - Home needs-you counts';   /* 12/1: one needs-you list for the All houses hero, Needs you, All N and the house pills; a card with more than two rows shows an Agency-worded overflow row (1 more needs you / N more need you). */
+const PLUMB_VERSION='2.546.0 - Look-and-feel PR 1';   /* 12/1: shared owner-scope Refined Paper tokens (body.own) and the six daily owner screens; Peter decided 12 px button corners */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1797400000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.545.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1797500000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.546.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6908,7 +7065,7 @@ async function liveSignOut(){
   showSplash();
   toast('Signed out');}
 function showSplash(){
-  setChrome(true);
+  setChrome(true);setOwnScope(false);
   _keepScrollY.home=0;_keepScrollY.house=0;_keepScrollY.packet=0;_keepScrollY.site=0;_ovSort='attn';
   try{exitHouseDesk();}catch(e){}
   try{closeHouse();}catch(e){}
@@ -7549,7 +7706,7 @@ function renderCompany(){
   rows+=SET_GEAR_ROW('Decisions',((state.pkLog||[]).length?(state.pkLog.length+' recent'):'Dates confirmed and answers sent'),'closeCompany();openPkLog()','<path d="M9 11l2.5 2.5L16 9"/><rect x="3.5" y="4" width="17" height="16" rx="3"/>');
   if(canGate('moneyCo'))rows+=SET_GEAR_ROW('Invoices','Bill homeowners & track payments','closeCompany();invoicesFromSettings()','<path d="M7 3h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2zM9 8h6M9 12h6"/>');
   if(canGate('jobs'))rows+=SET_GEAR_ROW('Add a house','New build, or bring an existing one in','closeCompany();openStart()','<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>');
-  el.innerHTML=rows||'<div class="empty">Nothing here for this role.</div>';}
+  el.innerHTML=rows?('<div class="own-panel">'+rows+'</div>'):'<div class="empty">Nothing here for this role.</div>';}
 function renderSettings(){
   const el=document.getElementById('settingsBody');if(!el)return;
   const sess=state.session||{};const role=sess.role||'';
@@ -7557,7 +7714,7 @@ function renderSettings(){
   const onClient=!!(document.getElementById('clientview')&&document.getElementById('clientview').classList.contains('show'));
   let rows='';
   if(role==='builder'&&hat!=='client'&&hat!=='sub'&&!onClient){
-    rows+='<div class="sec"><h2>Company</h2></div>';
+    rows+='<div class="sec"><h2>Company</h2></div><div class="own-panel">';
     rows+=SET_LIST_ROW(canGate('moneyCo')?'People, calendar, and invoices':'People and calendar','Also where you start a new job','closeSettings();openCompany()');
     if(appMode()==='real'){
       if(isOrgOwner()){
@@ -7568,12 +7725,12 @@ function renderSettings(){
     }else{
       rows+='<div class="empty pt-2 px-0 pb-3">Homeowner portals and templates manage your real company — switch to <b>Live</b> to use them.</div>';
     }
-    rows+='<div class="sec"><h2>This device</h2></div>';
+    rows+='</div><div class="sec"><h2>This device</h2></div><div class="own-panel">';
     rows+=TEXT_SIZE_ROW();
     rows+=SET_LIST_ROW('Notifications',Notify.permission()==='granted'?'On — issues, deadlines, invoices':'Tap to turn on','closeSettings();openNotifyCenter()');
     rows+=SET_LIST_ROW('Decisions',((state.pkLog||[]).length?(state.pkLog.length+' recent'):'Dates confirmed and answers sent'),'closeSettings();openPkLog()');
     if(walkAllowed()||appMode()==='demo'||onExcursion()){
-      rows+='<button type="button" id="replayTourBtn" class="btn btn-secondary btn-block mt-2 mb-3" onclick="replayTour(event)">Replay the tour</button>';
+      rows+='</div><button type="button" id="replayTourBtn" class="btn btn-secondary btn-block mt-2 mb-3" onclick="replayTour(event)">Replay the tour</button><div class="own-panel">';
     }
     if(walkAllowed()){
       rows+=SET_LIST_ROW('Walkthrough studio','Play one beat. Check the orb and the card.','closeSettings();openTourStudio()');
@@ -7581,13 +7738,14 @@ function renderSettings(){
     }
     rows+=SET_LIST_ROW('Example build','Explore the demo anytime','closeSettings();enterDemo()');
     if(devAllowed())rows+=SET_LIST_ROW('Workbench','Storage, sync & diagnostics','closeSettings();openDev()');
+    rows+='</div>';
   }else{
     rows+=TEXT_SIZE_ROW();
     rows+=SET_LIST_ROW('Notifications',Notify.permission()==='granted'?'On':'Tap to turn on','closeSettings();openNotifyCenter()');
     if(role==='subs')rows+=SET_LIST_ROW('My schedule','Your bookings & blocked time','closeSettings();openCal()');
     if(walkAllowed())rows+=SET_LIST_ROW('How SitePlumb works','Take the guided tour','closeSettings();startTour(\''+(role==='client'?'client':'sub')+'\')');
   }
-  rows+='<div class="sec"><h2>Account</h2></div>';
+  rows+='<div class="sec"><h2>Account</h2></div><div class="own-panel">';
   const _fbn=(state.feedback||[]).filter(f=>!f.done).length;
   if(_isLiveAccount())rows+=SET_LIST_ROW('I have an invite code','Join a house or a team with a code','closeSettings();openJoinCode()');
   rows+=SET_LIST_ROW('Report a problem or idea',_fbn?(_fbn+' open '+(_fbn===1?'item':'items')):'Share a bug or suggestion with the team','closeSettings();openFeedback()');
@@ -7600,7 +7758,7 @@ function renderSettings(){
     +'<p class="ppl-quiet ta-c mb-3" id="hoRefLine">Builders: <a href="https://siteplumb.com/?ref=homeowner" target="_blank" rel="noopener" class="c-oak">see how SitePlumb works</a></p>';   /* 2.526.0 */
   else rows+=SET_LINK_ROW('siteplumb.com','How SitePlumb works','https://siteplumb.com',1);
   rows+=SET_LIST_ROW('Privacy & legal','Policies, your data & account deletion','closeSettings();openLegal()');
-  rows+='<div class="list-danger">';
+  rows+='</div><div class="list-danger">';
   rows+='<button type="button" class="btn btn-secondary btn-block" onclick="closeSettings();liveSignOut()">Sign out</button>';
   rows+='</div>';
   rows+='<div class="set-ver">SitePlumb '+esc(PLUMB_VERSION)+'</div>';
@@ -8889,6 +9047,8 @@ function doLogin(){
   logEvent('login',loginRole+' · '+val);
   routeAfterLogin();
 }
+/* 2.546.0: body.own marks the owner (builder) screens; the Refined Paper tokens hang off it so crew, homeowner, guest and sign-in keep today's look */
+function setOwnScope(on){try{document.body.classList.toggle('own',!!on);}catch(e){}}
 function setChrome(dark){const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',dark?'#15130F':'#F2EEE6');document.body.classList.toggle('chrome-dark',dark);}
 function routeAfterLogin(){document.getElementById('login').classList.add('hide');setChrome(false);
   try{HouseGeo.soon();}catch(e){}
@@ -8907,7 +9067,7 @@ function logout(){
   Data.setSession(null);logEvent('logout','');
   showSplash();
 }
-function showOverview(){_ovAnimateTs=Date.now();try{exitHouseDesk();}catch(e){}document.getElementById('overview').classList.add('show');document.getElementById('backBtn').classList.remove('show');
+function showOverview(){setOwnScope(true);_ovAnimateTs=Date.now();try{exitHouseDesk();}catch(e){}document.getElementById('overview').classList.add('show');document.getElementById('backBtn').classList.remove('show');
   try{const r=state.session&&state.session.role;const b=document.getElementById('ovCompanyBtn');if(b)b.style.display=(r==='client'||r==='subs')?'none':'';}catch(e){}
   renderOverview();applyScroll('home');}
 function backToOverview(){
@@ -12691,7 +12851,7 @@ if(typeof document!=='undefined'){document.addEventListener('visibilitychange',f
 
 /* ════════ crew restricted view ════════ */
 let subSel=null;let subTab='todo';
-function showSubView(){subSel=null;subTab='todo';document.getElementById('subview').classList.add('show');try{updateHeader();}catch(e){}renderSubView();}
+function showSubView(){setOwnScope(false);subSel=null;subTab='todo';document.getElementById('subview').classList.add('show');try{updateHeader();}catch(e){}renderSubView();}
 function subProjects(){const u=crewUidLive();if(u)return crewLiveProjects(u);
   const n=state.session?state.session.name:'';return state.projects.filter(p=>p.subs.some(s=>s.name===n));}
 function subTradeFor(p){const n=state.session.name;const u=crewUidLive();const s=u?crewRowOn(p,u,n):p.subs.find(x=>x.name===n);return s?{id:s.specialty,label:specLabel(s.specialty),cleared:s.cleared}:{id:'general',label:'General',cleared:null};}
@@ -12786,7 +12946,7 @@ function clientProj(){const s=state.session;
 function clientRetryHouse(){try{if(typeof Sync!=='undefined'){Sync.disconnect();if(fbConfig())Sync.init();}}catch(e){}renderClient();}
 let clientTab='home';
 let _clientMoneyOpen=false;
-function showClientView(){const s=state.session;if(s&&s.site)Data.setActive(s.site);clientTab='home';_clientMoneyOpen=false;
+function showClientView(){setOwnScope(false);const s=state.session;if(s&&s.site)Data.setActive(s.site);clientTab='home';_clientMoneyOpen=false;
   ['home','progress','specs','docs'].forEach(x=>{const b=document.getElementById('cltab-'+x);if(b)b.classList.toggle('on',x==='home');});
   document.getElementById('clientview').classList.add('show');const b=document.getElementById('clBody');if(b)b.scrollTop=0;renderClient();}
 let _clientFocusSel=null;
@@ -13376,14 +13536,17 @@ function renderBudget(){
   groups.forEach(g=>{
     const gl=g.key===''?lines.filter(l=>!known[tagOf(l)]):lines.filter(l=>tagOf(l)===g.key);
     if(!gl.length)return;
-    h+=`<div class="bgt-grp">${esc(g.label)}</div>`;
+    h+=`<div class="bgt-grp">${esc(g.label)}</div><div class="own-panel">`;
     gl.forEach(l=>{const r=costLineRollup(p,l.id);
       h+=moneyLineRowHTML(l,r);});
+    h+='</div>';
   });
   const un=costActuals(p).filter(a=>!lines.some(l=>l.id===a.lineId));
   if(un.length){
     h+=`<div class="bgt-grp c-clay">Not assigned to a line</div>`;
+    h+='<div class="own-panel">';
     un.forEach(a=>{h+=`<div class="bgt-act" onclick="openCostActual('${esc(String(a.id))}')"><span>${esc(a.payee||'Cost')}${qbBadge(a)}</span><i>${a.kind==='spent'?'paid':'contract'} ${fmtMoney(a.amount)}</i></div>`;});
+    h+='</div>';
   }
   document.getElementById('budgetBody').innerHTML=h+moneyBillHTML(p);
   try{labelHouseBack(document.getElementById('budgetDoneBtn'),'Done');}catch(e){}
@@ -13398,7 +13561,7 @@ function moneyBillHTML(p){
   if(drawsOn(p))
     h+='<button class="set-row mt-1 ml-0 mr-0 mb-1" onclick="openDraws()"><div class="flex-1"><div>Draw schedule</div><div class="sr-d">'+esc(drawSummaryLine(p))+'</div></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="u-m16"><path d="M9 6l6 6-6 6"/></svg></button>';
   if(invs.length&&!moneyHidden('inv')){
-    h+='<div class="bgt-grp">Invoices</div>';
+    h+='<div class="bgt-grp">Invoices</div><div class="own-panel">';
     invs.forEach(function(inv){
       const st=invState(inv);
       h+='<div class="bgt-row" onclick="moneyOpenInvoice(\''+String(inv.id).replace(/'/g,'')+'\')">'
@@ -13407,22 +13570,25 @@ function moneyBillHTML(p){
         +(st==='draft'?' \u00b7 draft':st==='overdue'?' \u00b7 past due':'')+'</i></div>'
         +'<div class="bgt-chip'+(st==='overdue'?' over':'')+'">'+(stLbl[st]||st)+'</div></div>';
     });
+    h+='</div>';
   }
   if(pmts.length){
-    h+='<div class="bgt-grp">Payments received</div>';
+    h+='<div class="bgt-grp">Payments received</div><div class="own-panel">';
     pmts.forEach(function(x){
       h+='<div class="bgt-act" onclick="moneyNewPayment()"><span>'+esc(x.label||'Payment')+'</span><i>'+fmtMoney(x.amount)+(x.date?' \u00b7 '+esc(fmtLogDate(x.date)):'')+'</i></div>';
     });
+    h+='</div>';
   }
   const invPays=[];
   (p.invoices||[]).filter(function(v){return v&&v.status!=='void';}).forEach(function(v){
     (v.payments||[]).filter(payLive).forEach(function(pm){invPays.push({label:(pm.note||'Payment')+' \u00b7 '+(v.no||v.title||''),amount:Number(pm.amount)||0,date:pm.date});});
   });
   if(invPays.length){
-    h+='<div class="bgt-grp">On invoices</div>';
+    h+='<div class="bgt-grp">On invoices</div><div class="own-panel">';
     invPays.forEach(function(x){
       h+='<div class="bgt-act op-85"><span>'+esc(x.label)+'</span><i>'+fmtMoney(x.amount)+(x.date?' \u00b7 '+esc(fmtLogDate(x.date)):'')+'</i></div>';
     });
+    h+='</div>';
   }
   return h;
 }
@@ -19335,7 +19501,7 @@ function renderCal(){
   const conf=calIsClient()?[]:bookingConflicts().filter(calConflictOnScreen).filter(calConflictInMonth);
   const banner=conf.length?(
     '<div class="sec"><h2>Needs attention</h2>'+(conf.length>3?'<button type="button" class="sec-act" onclick="calOpenConflicts()">All '+conf.length+'</button>':'')+'</div>'
-    +conf.slice(0,3).map(calConflictRow).join('')
+    +'<div class="own-panel">'+conf.slice(0,3).map(calConflictRow).join('')+'</div>'
   ):'';
   const risks=calIsClient()?[]:rainRisks();
   const wxBanner=risks.length?`<div class="pkt-banner warn mt-0 ml-1 mr-1 mb-3 c-ink-2 u-m35">\ud83c\udf27 ${risks.map(r=>'<b>'+esc(specLabel(r.b.trade))+'</b> at '+esc(r.b.p.street||r.b.p.name)+' \u2014 rain likely '+fmtDue(r.day)).join(' \u00b7 ')}</div>`:'';

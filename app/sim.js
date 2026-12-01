@@ -3233,7 +3233,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
 /* ── 2.544.0 Owner home, Refined Paper (Direction A): markup and CSS present, same words, owner book only ── */
 {
   const A=SRC.split('2.544.0 Owner home, Refined Paper (Direction A)')[1]||'';
-  const AB=A.split('</style>')[0].replace(/\s+/g,' ');
+  const AB=A.split('2.546.0 Look-and-feel PR 1')[0].split('</style>')[0].replace(/\s+/g,' ');
   const toks=n=>{const m=AB.match(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\{([^}]*)\\}'));return m?m[1]:'';};
   t('2.544.0 home: Next packet, Needs you and Coming up are white panels in the list', $("(function(){var n=document.querySelectorAll('#ovToday .ov-panel');return n.length>=3&&!!document.querySelector('#ovToday .ov-panel .ny-next-row')&&!!document.querySelector('#ovToday .ov-panel .ny-home-row')&&!!document.querySelector('#ovToday .ov-panel.ov-coming .td-soon');})()")===true);
   t('2.544.0 home: Next packet title is the trade, the street sits on the next line with no middle dot, same words', $("(function(){var r=document.querySelector('#ovToday .ny-next-row');if(!r)return false;var t=r.querySelector('.row-title').textContent,s=r.querySelector('.ny-next-site').textContent;return t.indexOf('\\u00b7')<0&&s.length>0&&/Details needed|Approval needed|Needs sign-off|Homeowner decision|Verify this work|Crew to confirm/.test(r.textContent);})()")===true);
@@ -3248,9 +3248,70 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.544.0 home: Field Notes bar keeps both lines, uses one line-style camera and is a 64px bar', $("(function(){var el=document.querySelector('#ovCapture .ov-field');if(!el)return false;var x=el.textContent;var sv=el.querySelector('svg.cam');return x.indexOf('Add a field note')>=0&&x.indexOf('Photo, note, or a problem')>=0&&!!sv&&sv.getAttribute('viewBox')==='0 0 24 24'&&sv.getAttribute('stroke')==='currentColor'&&!sv.querySelector('text,defs,rect');})()")===true&&/\.ov-capture \.ov-field\{[^}]*min-height:64px/.test(AB)&&/\.ov-capture \.ov-field svg\.cam\{width:30px;height:30px/.test(AB));
   t('2.544.0 home: Answer, Call and OK the new dates keep their words and taps', $("String(nyActs)").indexOf('OK the new dates')>=0&&$("String(nyActs)").indexOf('>Answer</button>')>=0&&$("String(nyActs)").indexOf("'Call'")>=0&&$("String(nyActs)").indexOf('nyOkDates')>=0);
   t('2.544.0 home: Invite your people keeps its words and tap and is styled as a white panel', $("String(renderToday)").indexOf('Invite your people')>=0&&$("String(renderToday)").indexOf('openPeople()')>=0&&/#overview \.ov-people\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(AB));
-  t('2.544.0 home: every new rule is scoped to #overview so crew, homeowner and sheets keep today\'s look', (function(){const raw=A.split('</style>')[0].split('\n');let bad=[];raw.forEach(function(l){if(!l.trim()||/^\s/.test(l)||/^[}*\/]/.test(l))return;if(/^(#overview|html\[data-ts="(l|xl)"\] #overview|body:has\(\.overview\.show\) #devDot|@media)/.test(l))return;bad.push(l.slice(0,60));});return bad.length===0;})());
+  t('2.544.0 home: every new rule is scoped to #overview so crew, homeowner and sheets keep today\'s look', (function(){const raw=A.split('2.546.0 Look-and-feel PR 1')[0].split('</style>')[0].split('\n');let bad=[];raw.forEach(function(l){if(!l.trim()||/^\s/.test(l)||/^[}*\/]/.test(l))return;if(/^(#overview|html\[data-ts="(l|xl)"\] #overview|body:has\(\.overview\.show\) #devDot|@media)/.test(l))return;bad.push(l.slice(0,60));});return bad.length===0;})());
 }
 
+/* ── 2.546.0 Look-and-feel PR 1: owner scope (body.own) ── */
+{
+  const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
+  const OB=O.split('</style>')[0].replace(/\s+/g,' ');
+  t('2.546.0 owner scope: every new rule is scoped to body.own (or the data-ts steps of it), so crew, homeowner, guest and sign-in keep today\'s look', (function(){const raw=O.split('</style>')[0].split('\n');let bad=[];raw.forEach(function(l){if(!l.trim()||/^\s/.test(l)||/^[}*\/]/.test(l))return;if(/^(body\.own|html\[data-ts="(l|xl)"\] body\.own|@media)/.test(l))return;bad.push(l.slice(0,60));});return bad.length===0&&raw.length>5;})());
+  t('2.546.0 owner scope: the tokens are the home tokens (paper, white panel, rule, ink, 14/15/16/18/24) and step up with Text size', /body\.own\{[^}]*--paper:#EDE8DD;--surface:#FFFFFF;[^}]*--line:#D3CAB8;[^}]*--ink-2:#4A443B;--ink-3:#5C554A;--oak-ink:#6B4F2B;[^}]*--t-xs:14px;--t-sm:15px;--t-md:16px;--t-lg:18px;--t-xl:24px/.test(OB)&&/html\[data-ts="l"\] body\.own\{--t-xs:15px/.test(OB)&&/html\[data-ts="xl"\] body\.own\{--t-xs:16px/.test(OB));
+  t('2.546.0 owner scope: tokens are not on :root (the root keeps the old paper and 12px text for crew and homeowner)', /--paper:#F2EEE6;/.test(SRC.split('</style>')[0].split('body.own{')[0])&&!/:root\{[^}]*--t-xl:24px/.test(SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[0]));
+  t('2.546.0 owner scope: body.own is set by the owner book and cleared by crew, homeowner and sign-out', /function setOwnScope\(on\)\{try\{document\.body\.classList\.toggle\('own',!!on\)/.test(SRC)&&/function showOverview\(\)\{setOwnScope\(true\)/.test(SRC)&&/function showSubView\(\)\{setOwnScope\(false\)/.test(SRC)&&/function showClientView\(\)\{setOwnScope\(false\)/.test(SRC)&&/function showSplash\(\)\{\s*setChrome\(true\);setOwnScope\(false\)/.test(SRC));
+  t('2.546.0 owner scope: the shared buttons are 48px tall with 12px corners and a 1.5px border', /body\.own \.btn\{[^}]*min-height:48px[^}]*border-radius:12px/.test(OB)&&/body\.own \.call-btn\{[^}]*height:48px;min-height:48px[^}]*border-radius:12px;[^}]*border:1\.5px solid/.test(OB));
+  t('2.546.0 owner scope: sheet titles are Source Serif 4 600 at the 24px token, one alignment', /body\.own \.sheet-head h4,body\.own \.sheet-head h3,body\.own \.sheet-head h2\{[^}]*font-family:var\(--f-serif\);font-weight:600;font-size:var\(--t-xl\);text-align:center/.test(OB)&&/body\.own #budgetScrim h4\{font-size:var\(--t-xl\)/.test(OB)&&/body\.own #calview \.title-screen\{[^}]*font-family:var\(--f-serif\);font-weight:600;font-size:var\(--t-xl\)/.test(OB));
+}
+/* 2.546.0 House sheet */
+{
+  const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
+  const OB=O.split('</style>')[0].replace(/\s+/g,' ');
+  t('2.546.0 house sheet: "still need you" and "Still open" are white panels with a 1px rule and 16px corners (clay is only the accent)', /body\.own #houseScrim \.pkt-strip\{[^}]*background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #houseScrim \.pkt-open\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #houseScrim \.pkt-strip\.warn::before\{[^}]*background:var\(--clay\)/.test(OB));
+  t('2.546.0 house sheet: Answer, Call and OK the new dates are 48px with 12px corners (the shared call button), the title row is a 48px tap', /body\.own #houseScrim \.hs-title-btn\{min-height:48px/.test(OB)&&/body\.own \.ny-acts\{display:flex;flex-wrap:wrap;gap:10px/.test(OB)&&$("String(nyActs)").indexOf('OK the new dates')>=0);
+  t('2.546.0 house sheet: the open count, Still open, Build brief and the Done button keep their words', SRC.indexOf("' still '+(n===1?'needs':'need')+' you'")>=0&&SRC.indexOf('<div class="h">Still open</div>')>=0&&SRC.indexOf('<div class="k">Build brief</div>')>=0&&/id="houseDoneBtn" onclick="closeHouse\(\)"><span>Done<\/span>/.test(SRC));
+}
+/* 2.546.0 Schedule and Calendar */
+{
+  const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
+  const OB=O.split('</style>')[0].replace(/\s+/g,' ');
+  t('2.546.0 schedule: the three house tabs are one joined track with 48px pills and a filled black selected pill', /body\.own #calTabs \.cal-ctrl\{display:flex;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);border:0;border-radius:12px/.test(OB)&&/body\.own #calTabs \.cal-ctrl \.chip,[^{]*\{[^}]*height:48px;min-height:48px[^}]*border:0;border-radius:10px;background:transparent/.test(OB)&&/body\.own #calTabs \.cal-ctrl \.chip\.on,[^{]*\{background:var\(--ink\);color:#fff/.test(OB)&&/<button class="chip'\+\(calSiteFilter==='all'&&!freeOn\?' on':''\)\+'" onclick="calPick\(\\'all\\'\)">All houses<\/button>/.test(SRC)&&SRC.indexOf(">Free crews</button>")>=0&&SRC.indexOf("'Pick a house'")>=0);
+  t('2.546.0 schedule: the title is Schedule, serif 600 at the 24px token, centred; the way out keeps its words', /id="calHdrT">Schedule<\/div>/.test(SRC)&&/body\.own #calview \.sv-head\{justify-content:center;text-align:center/.test(OB)&&SRC.indexOf("'House'")>=0&&/id="calDoneBtn" onclick="closeCal\(\)"><span>Done<\/span>/.test(SRC));
+  t('2.546.0 schedule: month arrows and Today are 48px taps with 12px corners and an SVG chevron, not the text arrows', /body\.own \.cal-nav button\{[^}]*width:48px;height:48px;min-height:48px;border-radius:12px;border:1\.5px solid var\(--ov-edge\)/.test(OB)&&/body\.own \.cal-nav button:not\(\.today\)::before\{content:"";[^}]*mask:var\(--ov-chev\)/.test(OB)&&/body\.own \.cal-nav button:first-child::before\{[^}]*var\(--own-chev-l\)/.test(OB)&&/class="today" onclick="calToday\(\)">Today<\/button>/.test(SRC));
+  t('2.546.0 schedule: Needs attention rows sit in a white panel; weather alerts are a white panel with a clay accent; day cells are 48px wide on a phone', /own-panel[^`]*calConflictRow/.test(SRC.replace(/\n/g,' '))&&/body\.own \.own-panel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #calview \.pkt-banner\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/@media \(max-width:899px\)\{ body\.own #calview \.sv-body,body\.own #calTabs\{padding-left:16px;padding-right:16px;\} body\.own \.cal-wrap\{padding-left:0;padding-right:0;\}/.test(OB)&&/body\.own \.cal-grid\{gap:2px;\}/.test(OB));
+}
+/* 2.546.0 Money */
+{
+  const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
+  const OB=O.split('</style>')[0].replace(/\s+/g,' ');
+  t('2.546.0 money: the title is the 24px serif token (not 27px) and the summary card is a white panel with a 16px radius', /body\.own #budgetScrim h4\{font-size:var\(--t-xl\);margin-bottom:0;\}/.test(OB)&&/body\.own #budgetScrim \.bgt-tot\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB));
+  t('2.546.0 money: every stage / trade group of budget lines sits in a white panel under a 24px serif group title', /<div class="bgt-grp">\$\{esc\(g\.label\)\}<\/div><div class="own-panel">/.test(SRC)&&/body\.own #budgetScrim \.bgt-grp\{font-family:var\(--f-serif\);font-weight:600;font-size:var\(--t-xl\)/.test(OB));
+  t('2.546.0 money: Stage / Trade is the joined 48px track with a filled black selected pill, same words', /body\.own \.set-ts \.seg,body\.own #costGroupSeg\{display:flex;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);border:0;border-radius:12px/.test(OB)&&/id="costGroupSeg"><button class="\$\{_costGroup==='stage'\?'on':''\}" onclick="setCostGroup\('stage'\)">Stage<\/button><button class="\$\{_costGroup==='trade'\?'on':''\}" onclick="setCostGroup\('trade'\)">Trade<\/button>/.test(SRC));
+  t('2.546.0 money: Log a cost, More and Done keep their words and still call the same functions (no money logic touched)', /onclick="openCostActual\(\)">Log a cost<\/button>/.test(SRC)&&/onclick="moneyMore\(\)" aria-label="More money actions">More<\/button>/.test(SRC)&&/id="budgetDoneBtn" onclick="closeBudget\(\)"><span>Done<\/span>/.test(SRC));
+}
+/* 2.546.0 Settings */
+{
+  const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
+  const OB=O.split('</style>')[0].replace(/\s+/g,' ');
+  const RS=$("String(renderSettings)");
+  t('2.546.0 settings: Company, This device and Account are 24px serif titles over white panels', /<h2>Company<\/h2><\/div><div class="own-panel">/.test(RS)&&/<h2>This device<\/h2><\/div><div class="own-panel">/.test(RS)&&/<h2>Account<\/h2><\/div><div class="own-panel">/.test(RS)&&/body\.own #settingsBody \.sec h2\{font-family:var\(--f-serif\);font-weight:600;font-size:var\(--t-xl\)/.test(OB));
+  t('2.546.0 settings: Text size is the joined 48px track, Extra large keeps its words and gets the widest pill so it stays on one line', $("String(TEXT_SIZE_ROW)").indexOf("['xl','Extra large']")>=0&&$("String(TEXT_SIZE_ROW)").indexOf("['n','Normal']")>=0&&$("String(TEXT_SIZE_ROW)").indexOf("['l','Large']")>=0&&/body\.own \.set-ts \.seg button,[^{]*\{[^}]*flex:1 1 0;min-width:0;[^}]*height:48px;min-height:48px/.test(OB)&&/body\.own #settingsBody \.set-ts \.seg button:last-child\{flex-grow:1\.4;\}/.test(OB)&&/white-space:nowrap/.test(OB));
+  t('2.546.0 settings: Done, Sign out and the row words are unchanged', /onclick="closeSettings\(\)"><span>Done<\/span>/.test(SRC)&&RS.indexOf('Sign out')>=0&&RS.indexOf('People, calendar, and invoices')>=0&&RS.indexOf("'Notifications'")>=0&&RS.indexOf("'Decisions'")>=0&&RS.indexOf('Replay the tour')>=0);
+}
+/* 2.546.0 Company */
+{
+  const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
+  const OB=O.split('</style>')[0].replace(/\s+/g,' ');
+  const RC=$("String(renderCompany)");
+  t('2.546.0 company: the rows are one white panel with ruled 64px rows, 22px line icons and SVG chevrons, same words', /own-panel/.test(RC)&&/body\.own #companyBody \.own-panel \.set-row\{[^}]*min-height:64px/.test(OB)&&/body\.own #companyBody \.own-panel \.set-row svg\{width:22px;height:22px/.test(OB)&&['Schedule','Every house and crew on one calendar','People','Team, homeowners, and crews','Invoices','Bill homeowners & track payments','Add a house','New build, or bring an existing one in'].every(function(w){return RC.indexOf(w)>=0;}));
+}
+/* 2.546.0 Field Notes */
+{
+  const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
+  const OB=O.split('</style>')[0].replace(/\s+/g,' ');
+  const FN=$("String(openFieldNote)");
+  t('2.546.0 field notes: the kind chips and the i button are 48px taps with 12px corners, a filled black selected chip', /body\.own #sheet \.fn-i\{width:48px;height:48px;min-width:48px;min-height:48px;[^}]*border-radius:12px/.test(OB)&&/body\.own #fieldKindChips \.chip\{height:48px;min-height:48px;[^}]*border-radius:12px/.test(OB)&&/body\.own #fieldKindChips \.chip\.on\{background:var\(--ink\)/.test(OB));
+  t('2.546.0 field notes: inputs, the photo box and flag rows are white with firm rules; Cancel and Send keep their words', /body\.own #sheet \.photo-drop\{background:#fff;/.test(OB)&&/body\.own #sheet \.ti,body\.own #sheet \.sheet-select\{background:#fff;/.test(OB)&&FN.indexOf("'Field Notes'")>=0&&FN.indexOf("'Send'")>=0&&FN.indexOf("'Cancel'")>=0);
+}
 /* ── 2.545.0 Home needs-you counts: ONE list feeds the All houses hero, the Needs you panel and All N, and the per-house pills/rows ── */
 {
   asBuilder();
@@ -7427,8 +7488,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.545.0 and Home needs-you counts",/^2\.545\.0 - Home needs-you counts$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.545.0'&&/CACHE\s*=\s*'plumb-v2\.545\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.546.0 and Look-and-feel PR 1",/^2\.546\.0 - Look-and-feel PR 1$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.546.0'&&/CACHE\s*=\s*'plumb-v2\.546\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -7812,8 +7873,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t('11: version starts 2.545.0 - Home needs-you counts with no apostrophe, semicolon or backslash',/^2\.545\.0 - Home needs-you counts/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.545.0'&&/CACHE\s*=\s*'plumb-v2\.545\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1797300000000);
+t('11: version starts 2.546.0 - Look-and-feel PR 1 with no apostrophe, semicolon or backslash',/^2\.546\.0 - Look-and-feel PR 1/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.546.0'&&/CACHE\s*=\s*'plumb-v2\.546\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1797400000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
