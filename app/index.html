@@ -3057,6 +3057,42 @@ body.own .ov-wk-nav button:not(.full){display:flex;align-items:center;justify-co
 body.own .ov-wk-nav button:not(.full) svg{width:20px;height:20px;stroke-width:2.4;}
 body.own .ov-hero .hn .ic-ck{width:22px;height:22px;stroke-width:2.2;vertical-align:-3px;}
 body.own .jf-applied{display:inline-flex;align-items:center;gap:4px;font-size:var(--t-sm);font-weight:700;}
+/* ════════ 2.547.0 Style pass (Peter's 2.546.0 screenshots): house stage cards, Add buttons, search fields, Documents ink, Permits panel, Add a crew, house header edge ════════ */
+/* line icons that replace emoji: 18px, follow the text colour */
+body.own .ic-ln{display:inline-block;width:18px;height:18px;flex:none;vertical-align:-3px;stroke-width:1.8;}
+/* House stage cards: meta items sit in a gap row (no leading middle dot on a wrapped line); the window date is a line-icon tap; "House ready" and "Mark complete" are full-width 48px buttons that never wrap to three lines */
+body.own .stage .meta:not(.flex-col){display:flex;flex-wrap:wrap;align-items:center;column-gap:14px;row-gap:0;}
+body.own .stage .mseg:not(:first-child)::before{content:none;margin:0;}
+body.own .stage .mseg.cur-p{display:inline-flex;align-items:center;gap:6px;}
+body.own .stage .meta.flex-col{align-items:stretch;}
+body.own .stage .meta .sp.cur-p{display:block;min-height:48px;box-sizing:border-box;padding:12px 0;line-height:24px;text-align:left;}
+body.own .stage .sub-actions .st-btn{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;white-space:normal;text-align:center;line-height:1.25;padding:10px 16px;}
+/* Add buttons on the house pages (Add document, Add a crew, Add permit, Add selection): one style, black primary, full width, 48px, 12px corners */
+body.own #filesDocs > .add-sub-btn.btn-primary,body.own #decSelections > .add-sub-btn.btn-primary,body.own #buildPermits > .add-sub-btn.btn-primary,body.own #buildSubs > .add-sub-btn.btn-primary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:0 0 12px;border:1.5px solid var(--ink);border-radius:12px;background:var(--ink);color:#fff;font-size:var(--t-md);font-weight:700;}
+body.own #filesDocs > .add-sub-btn.btn-primary svg,body.own #decSelections > .add-sub-btn.btn-primary svg,body.own #buildPermits > .add-sub-btn.btn-primary svg,body.own #buildSubs > .add-sub-btn.btn-primary svg{width:20px;height:20px;stroke-width:1.8;}
+/* Search fields: one style everywhere, plain white, 1.5px rule, 12px corners, 48px, no icon */
+body.own .searchbar,body.own .ss-search,body.own .sheet-scrim .ov-search,body.own .permit-search{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;min-height:48px;padding:0 16px;margin:0 0 12px;box-sizing:border-box;}
+body.own .searchbar svg,body.own .ss-search svg{display:none;}
+body.own .searchbar input,body.own .ss-search input{min-height:46px;font-size:var(--t-md);color:var(--ink);}
+body.own .searchbar input::placeholder,body.own .ss-search input::placeholder,body.own .permit-search::placeholder,body.own .sheet-scrim .ov-search::placeholder{color:var(--ink-3);opacity:1;}
+/* Documents: the visibility label is one ink for every row (the clay "Crews can see this" line under the name still flags crew-visible money files) */
+body.own #docList .own-panel .row-aside,body.own #docList .own-panel .row-aside.warn{color:var(--ink-2);font-weight:700;}
+/* Permits: the town card is one white panel (the inbox is a ruled section inside it, not a second panel); the address wraps; Copy and the actions are the standard 48px secondary buttons */
+body.own #juris .jc-inbox{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0 6px;margin:0;}
+body.own #juris .jc-il{font-size:var(--t-sm);color:var(--ink-2);margin-bottom:8px;}
+body.own #juris .jc-irow{flex-wrap:wrap;align-items:stretch;gap:10px;}
+body.own #juris .jc-irow code{flex:1 1 100%;min-width:0;font-size:var(--t-sm);white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:break-all;line-height:1.4;}
+body.own #juris .jc-irow .jc-copy{flex:1 1 100%;display:flex;align-items:center;justify-content:center;}
+body.own #juris .jc-inbox .jc-btn.w-full{margin-top:10px;}
+body.own #juris .jc-actions .jc-btn{flex:1 1 auto;white-space:nowrap;}
+body.own #juris .jc-actions a.jc-btn{flex-grow:2;}
+body.own #juris .jc-btn svg{display:block;width:18px;height:18px;flex:none;}
+body.own #juris .jc-feed-h{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);}
+/* Add a crew: the Trade picker sits clear of the next field; Done and Save are the same width */
+body.own #subScrim .ss-trigger,body.own #subScrim select{margin:0 0 10px;}
+body.own #subScrim .action-bar > .btn{flex:1 1 0;min-width:0;width:0;justify-content:center;}
+/* the house header (house-name row) has a 1px edge so page content never scrolls under it unseparated */
+body.own.on-house-desk header{background:var(--paper);border-bottom:1px solid var(--line);position:relative;z-index:2;}
 </style>
 <style id="shellScope">
 /* ════════ 2.547.0 stretch: crew and homeowner shells (body.shell). Same Refined Paper tokens as body.own, their own scope. Visual CSS only. ════════ */
@@ -4361,7 +4397,7 @@ body.shell #clBody .cl-sign{display:inline-flex;align-items:center;justify-conte
       <div id="selCount"></div>
       <div id="selInstr"></div>
       <div id="selSummary"></div>
-      <button class="add-sub-btn btn btn-secondary" onclick="openAddSel()">
+      <button class="add-sub-btn btn btn-primary" onclick="openAddSel()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         Add selection
       </button>
@@ -4389,7 +4425,7 @@ body.shell #clBody .cl-sign{display:inline-flex;align-items:center;justify-conte
       </div>
       <div id="buildPermits" class="build-pane" style="display:none">
         <div id="juris"></div>
-        <button class="add-sub-btn mb-2 btn btn-secondary" onclick="addPermit()">
+        <button class="add-sub-btn mb-2 btn btn-primary" onclick="addPermit()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           Add permit
         </button>
@@ -4689,6 +4725,11 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
   check:'<svg class="ic-ck" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
   arrow:'<svg class="ic-ar" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   chevL:'<svg class="ic-cv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  /* 2.547.0 (Style): line icons that replace the emoji on owner screens */
+  cal:'<svg class="ic-ln" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>',
+  megaphone:'<svg class="ic-ln" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
+  bug:'<svg class="ic-ln" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="8" height="11" rx="4"/><path d="M9.5 6a2.5 2.5 0 0 1 5 0M12 10v9M4 9l4 2M20 9l-4 2M3 14h5M21 14h-5M4 20l4-3M20 20l-4-3"/></svg>',
+  bulb:'<svg class="ic-ln" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>',
   out:'<svg class="ic-ar" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>',
   chev:'<svg class="ic-cv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
@@ -18279,12 +18320,12 @@ function renderBuild(){
       <div class="sh" onclick="openStage(${i})"><span class="sn">${i+1}. ${esc(st.name)}<svg class="sn-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span><span class="st-pill st-${status}">${pillTxt[status]}</span></div>
       <div class="note">${esc(st.note||'')}</div>
       <div class="pbar mt-2"><i style="width:${pct}%"></i></div>
-      <div class="meta"><span class="mseg">${recs.length} record${recs.length===1?'':'s'}</span>${open?`<span class="mseg c-clay">${open} open</span>`:''}<span class="mseg">${esc(tradeLabelOf(st))}</span>${(()=>{const w=stageWindow(P(),st.id);return w?`<span class="mseg c-oak cur-p" onclick="event.stopPropagation();setStageWindow('${P().id}','${st.id}')">📅 ${fmtWin(w)}</span>`:'';})()}</div>
-      ${(()=>{const _trd=tradesOf(st);const _w=stageWindow(P(),st.id);const _bk=(P().bookings||[]).filter(b=>_trd.includes(b.trade)&&(b.status||'confirmed')!=='declined').sort((a,b)=>a.start-b.start);if(!_bk.length)return '';return `<div class="meta mt-1 flex-col ai-fs gap-1">`+_bk.map(b=>{const _out=_w&&!(dayStart(b.start)>=dayStart(_w.start)&&dayStart(b.end)<=dayStart(_w.end));return `<span class="sp cur-p" onclick="event.stopPropagation();openCalOn(${b.start},'${P().id}')"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${tradeColor(b.trade)};vertical-align:1px;margin-right:5px"></span>${esc(b.subName)} \u00b7 ${fmtWin(b)}${_out?` <span class="c-clay">\u26a0 outside window</span>`:''}</span>`;}).join('')+`</div>`;})()}
+      <div class="meta"><span class="mseg">${recs.length} record${recs.length===1?'':'s'}</span>${open?`<span class="mseg c-clay">${open} open</span>`:''}<span class="mseg">${esc(tradeLabelOf(st))}</span>${(()=>{const w=stageWindow(P(),st.id);return w?`<span class="mseg c-oak cur-p" onclick="event.stopPropagation();setStageWindow('${P().id}','${st.id}')">${ICON.cal}<span>${fmtWin(w)}</span></span>`:'';})()}</div>
+      ${(()=>{const _trd=tradesOf(st);const _w=stageWindow(P(),st.id);const _bk=(P().bookings||[]).filter(b=>_trd.includes(b.trade)&&(b.status||'confirmed')!=='declined').sort((a,b)=>a.start-b.start);if(!_bk.length)return '';return `<div class="meta mt-1 flex-col ai-fs gap-1">`+_bk.map(b=>{const _out=_w&&!(dayStart(b.start)>=dayStart(_w.start)&&dayStart(b.end)<=dayStart(_w.end));return `<span class="sp cur-p" onclick="event.stopPropagation();openCalOn(${b.start},'${P().id}')"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${tradeColor(b.trade)};vertical-align:1px;margin-right:5px"></span>${esc(b.subName)}\u00a0\u00b7 ${fmtWin(b)}${_out?` <span class="c-clay">\u26a0 outside window</span>`:''}</span>`;}).join('')+`</div>`;})()}
       ${(STAGE_INSPECTIONS[st.id]||[]).length?`<div class="insp-row">${STAGE_INSPECTIONS[st.id].map(ins=>`<span class="insp ${inspOf(ins.id)}" onclick="openInspInfo('${ins.id}')"><span class="dot"></span>${ins.label} · ${inspOf(ins.id)}</span>`).join('')}</div>`:''}
       ${(()=>{if(!(status==='prog'||status==='next'))return '';if(st.id==='site'||st.id==='demo')return '';const bp=(P().permits||[]).find(x=>x.name==='Building Permit');const ps=bp?bp.status:'Not started';if(ps==='Issued'||ps==='Closed')return '';return `<div class="insp-row"><span class="insp c-clay cur-p u-m32" onclick="event.stopPropagation();go('permits')"><span class="dot bg-clay"></span>\u26a0 Building Permit: ${esc(ps)}</span></div>`;})()}
       <div class="sub-actions">
-        ${showReady?`<button class="st-btn st-ready" onclick="openReady('${st.id}')">📣 House ready${tradesOf(st).length>1?'':' for '+esc(specLabel(st.trade))}</button>`:''}
+        ${showReady?`<button class="st-btn st-ready" onclick="openReady('${st.id}')">${ICON.megaphone}<span>House ready${tradesOf(st).length>1?'':' for '+esc(specLabel(st.trade))}</span></button>`:''}
         <button class="st-btn st-mark${isDone?' done':''}" onclick="${isDone?`toggleStage('${st.id}')`:`openStageReview('${st.id}')`}">${isDone?checkSvg+'Completed':'Mark complete'}</button>
       </div>
     </div>`;
