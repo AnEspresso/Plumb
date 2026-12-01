@@ -2790,6 +2790,20 @@ body.own #budgetScrim .own-panel .bgt-act i{font-size:var(--t-sm);color:var(--in
 body.own #budgetScrim .set-row{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:64px;margin:0 0 10px;font-size:var(--t-lg);font-weight:700;}
 body.own #budgetScrim .set-row .sr-d{font-size:var(--t-md);font-weight:400;color:var(--ink-2);margin-top:3px;}
 body.own #budgetScrim .set-row svg{width:20px;height:20px;color:var(--ink-3);stroke-width:2.4;}
+/* Settings: sections are white panels under 24px serif titles; Text size is the joined track (Extra large stays on one line) */
+body.own #settingsBody .sec{margin:22px 4px 10px;min-height:48px;align-items:center;}
+body.own #settingsBody > .sec:first-child{margin-top:0;}
+body.own #settingsBody .sec h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;color:var(--ink);}
+body.own #settingsBody .own-panel .empty{padding:14px 16px;text-align:left;font-size:var(--t-md);color:var(--ink-2);line-height:1.4;}
+body.own #settingsBody .own-panel .empty{border-top:1px solid var(--line);}
+body.own #settingsBody .own-panel .empty b{display:inline;font-weight:700;color:var(--ink);font-size:inherit;margin:0;}
+body.own #settingsBody .set-ts .seg button:last-child{flex-grow:1.4;}
+body.own #settingsBody .own-panel .set-ts{padding:14px 16px;border:0;border-top:1px solid var(--line);}
+body.own #settingsBody .own-panel .set-ts:first-child{border-top:0;}
+body.own #settingsBody .set-ts .row-title{font-size:var(--t-lg);font-weight:700;margin-bottom:10px;}
+body.own #settingsBody .set-ts .seg button{font-size:var(--t-sm);}
+body.own #settingsBody .list-danger .btn{width:100%;}
+body.own #settingsBody .set-ver{font-size:var(--t-xs);color:var(--ink-3);}
 </style>
 </head>
 <body>
@@ -7679,7 +7693,7 @@ function renderSettings(){
   const onClient=!!(document.getElementById('clientview')&&document.getElementById('clientview').classList.contains('show'));
   let rows='';
   if(role==='builder'&&hat!=='client'&&hat!=='sub'&&!onClient){
-    rows+='<div class="sec"><h2>Company</h2></div>';
+    rows+='<div class="sec"><h2>Company</h2></div><div class="own-panel">';
     rows+=SET_LIST_ROW(canGate('moneyCo')?'People, calendar, and invoices':'People and calendar','Also where you start a new job','closeSettings();openCompany()');
     if(appMode()==='real'){
       if(isOrgOwner()){
@@ -7690,12 +7704,12 @@ function renderSettings(){
     }else{
       rows+='<div class="empty pt-2 px-0 pb-3">Homeowner portals and templates manage your real company — switch to <b>Live</b> to use them.</div>';
     }
-    rows+='<div class="sec"><h2>This device</h2></div>';
+    rows+='</div><div class="sec"><h2>This device</h2></div><div class="own-panel">';
     rows+=TEXT_SIZE_ROW();
     rows+=SET_LIST_ROW('Notifications',Notify.permission()==='granted'?'On — issues, deadlines, invoices':'Tap to turn on','closeSettings();openNotifyCenter()');
     rows+=SET_LIST_ROW('Decisions',((state.pkLog||[]).length?(state.pkLog.length+' recent'):'Dates confirmed and answers sent'),'closeSettings();openPkLog()');
     if(walkAllowed()||appMode()==='demo'||onExcursion()){
-      rows+='<button type="button" id="replayTourBtn" class="btn btn-secondary btn-block mt-2 mb-3" onclick="replayTour(event)">Replay the tour</button>';
+      rows+='</div><button type="button" id="replayTourBtn" class="btn btn-secondary btn-block mt-2 mb-3" onclick="replayTour(event)">Replay the tour</button><div class="own-panel">';
     }
     if(walkAllowed()){
       rows+=SET_LIST_ROW('Walkthrough studio','Play one beat. Check the orb and the card.','closeSettings();openTourStudio()');
@@ -7703,13 +7717,14 @@ function renderSettings(){
     }
     rows+=SET_LIST_ROW('Example build','Explore the demo anytime','closeSettings();enterDemo()');
     if(devAllowed())rows+=SET_LIST_ROW('Workbench','Storage, sync & diagnostics','closeSettings();openDev()');
+    rows+='</div>';
   }else{
     rows+=TEXT_SIZE_ROW();
     rows+=SET_LIST_ROW('Notifications',Notify.permission()==='granted'?'On':'Tap to turn on','closeSettings();openNotifyCenter()');
     if(role==='subs')rows+=SET_LIST_ROW('My schedule','Your bookings & blocked time','closeSettings();openCal()');
     if(walkAllowed())rows+=SET_LIST_ROW('How SitePlumb works','Take the guided tour','closeSettings();startTour(\''+(role==='client'?'client':'sub')+'\')');
   }
-  rows+='<div class="sec"><h2>Account</h2></div>';
+  rows+='<div class="sec"><h2>Account</h2></div><div class="own-panel">';
   const _fbn=(state.feedback||[]).filter(f=>!f.done).length;
   if(_isLiveAccount())rows+=SET_LIST_ROW('I have an invite code','Join a house or a team with a code','closeSettings();openJoinCode()');
   rows+=SET_LIST_ROW('Report a problem or idea',_fbn?(_fbn+' open '+(_fbn===1?'item':'items')):'Share a bug or suggestion with the team','closeSettings();openFeedback()');
@@ -7722,7 +7737,7 @@ function renderSettings(){
     +'<p class="ppl-quiet ta-c mb-3" id="hoRefLine">Builders: <a href="https://siteplumb.com/?ref=homeowner" target="_blank" rel="noopener" class="c-oak">see how SitePlumb works</a></p>';   /* 2.526.0 */
   else rows+=SET_LINK_ROW('siteplumb.com','How SitePlumb works','https://siteplumb.com',1);
   rows+=SET_LIST_ROW('Privacy & legal','Policies, your data & account deletion','closeSettings();openLegal()');
-  rows+='<div class="list-danger">';
+  rows+='</div><div class="list-danger">';
   rows+='<button type="button" class="btn btn-secondary btn-block" onclick="closeSettings();liveSignOut()">Sign out</button>';
   rows+='</div>';
   rows+='<div class="set-ver">SitePlumb '+esc(PLUMB_VERSION)+'</div>';

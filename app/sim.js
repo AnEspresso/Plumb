@@ -3288,6 +3288,15 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.546.0 money: Stage / Trade is the joined 48px track with a filled black selected pill, same words', /body\.own \.set-ts \.seg,body\.own #costGroupSeg\{display:flex;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);border:0;border-radius:12px/.test(OB)&&/id="costGroupSeg"><button class="\$\{_costGroup==='stage'\?'on':''\}" onclick="setCostGroup\('stage'\)">Stage<\/button><button class="\$\{_costGroup==='trade'\?'on':''\}" onclick="setCostGroup\('trade'\)">Trade<\/button>/.test(SRC));
   t('2.546.0 money: Log a cost, More and Done keep their words and still call the same functions (no money logic touched)', /onclick="openCostActual\(\)">Log a cost<\/button><button class="btn btn-secondary" onclick="moneyMore\(\)" aria-label="More money actions">More<\/button>/.test(SRC)&&/id="budgetDoneBtn" onclick="closeBudget\(\)"><span>Done<\/span>/.test(SRC));
 }
+/* 2.546.0 Settings */
+{
+  const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
+  const OB=O.split('</style>')[0].replace(/\s+/g,' ');
+  const RS=$("String(renderSettings)");
+  t('2.546.0 settings: Company, This device and Account are 24px serif titles over white panels', /<h2>Company<\/h2><\/div><div class="own-panel">/.test(RS)&&/<h2>This device<\/h2><\/div><div class="own-panel">/.test(RS)&&/<h2>Account<\/h2><\/div><div class="own-panel">/.test(RS)&&/body\.own #settingsBody \.sec h2\{font-family:var\(--f-serif\);font-weight:600;font-size:var\(--t-xl\)/.test(OB));
+  t('2.546.0 settings: Text size is the joined 48px track, Extra large keeps its words and gets the widest pill so it stays on one line', $("String(TEXT_SIZE_ROW)").indexOf("['xl','Extra large']")>=0&&$("String(TEXT_SIZE_ROW)").indexOf("['n','Normal']")>=0&&$("String(TEXT_SIZE_ROW)").indexOf("['l','Large']")>=0&&/body\.own \.set-ts \.seg button,[^{]*\{[^}]*flex:1 1 0;min-width:0;[^}]*height:48px;min-height:48px/.test(OB)&&/body\.own #settingsBody \.set-ts \.seg button:last-child\{flex-grow:1\.4;\}/.test(OB)&&/white-space:nowrap/.test(OB));
+  t('2.546.0 settings: Done, Sign out and the row words are unchanged', /onclick="closeSettings\(\)"><span>Done<\/span>/.test(SRC)&&RS.indexOf('Sign out')>=0&&RS.indexOf('People, calendar, and invoices')>=0&&RS.indexOf("'Notifications'")>=0&&RS.indexOf("'Decisions'")>=0&&RS.indexOf('Replay the tour')>=0);
+}
 /* ── 2.545.0 Home needs-you counts: ONE list feeds the All houses hero, the Needs you panel and All N, and the per-house pills/rows ── */
 {
   asBuilder();
