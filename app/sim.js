@@ -1106,6 +1106,23 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
    +"o.found=!!row;o.sub=row?row.querySelector('.sr-d').textContent:'';o.old=/Trades Calendar|Crew schedule across every job/.test(document.getElementById('companyScrim').textContent);window._shut();return o;})()");
   t('2.540.0 Settings row: Schedule / Every house and crew on one calendar (Trades Calendar is gone)', r.found===true&&r.sub==='Every house and crew on one calendar'&&r.old===false,JSON.stringify(r));}
  t('2.540.0 the crew page title is still My schedule, and a crew filter still shows the crew name', /calIsSub\(\)\?'My schedule'/.test(SRC)&&/calCrewFilter\?calCrewFilter:/.test(SRC));
+
+ /* ── 2.541.0: Schedule house tab and subline (Agency 11/30) ── */
+ {const r=$("(function(){window._shut();_houseResume=null;calCrewFilter='';var o={};var pr=state.projects[0];var pid=String(pr.id);var oldS=pr.street,oldN=pr.name;var st=function(){return [].slice.call(document.querySelectorAll('#calTabs .chip')).map(function(c){return c.textContent;});};var who=function(){return document.getElementById('calWho').textContent;};"
+   +"pr.street='509 Beaumont Park';calSiteFilter=pid;openCal();SheetLock.sync();o.hTabs=st();o.hWho=who();o.hMid=document.querySelectorAll('#calTabs .chip')[1];o.hMidOn=o.hMid.classList.contains('on');"
+   +"calPick('all');o.allWho=who();o.allTabs=st();"
+   +"openIdle();o.freeWho=who();o.freeOn=[].slice.call(document.querySelectorAll('#calTabs .chip.on')).map(function(c){return c.textContent;});o.freeTabs=st();closeIdle();o.afterFree=who();"
+   +"document.getElementById('calview').classList.remove('show');SheetLock.sync();"
+   +"calSiteFilter='all';openCal();SheetLock.sync();o.sTabs=st();var mid=document.querySelectorAll('#calTabs .chip')[1];o.sMidClick=mid.getAttribute('onclick');o.sWho=who();var shown=0;var oh=window.openHomes;window.openHomes=function(){shown++;};mid.click();window.openHomes=oh;o.sOpened=shown;"
+   +"calPick(pid);o.pTabs=st();o.pWho=who();"
+   +"pr.street='Beaumont Park With A Very Long Boulevard Name 509 Extension';renderCal();var lc=document.querySelectorAll('#calTabs .chip')[1];o.longTxt=lc.textContent;o.longTitle=lc.getAttribute('title');"
+   +"pr.street=oldS;pr.name=oldN;document.getElementById('calview').classList.remove('show');SheetLock.sync();calSiteFilter='all';window._shut();return o;})()");
+  t('2.541.0 Schedule house tab: from a house the middle tab is the street only (no house number) and the subline is the full address', r.hTabs[1]==='Beaumont Park'&&r.hWho==='509 Beaumont Park'&&r.hMidOn===true&&r.hTabs[0]==='All houses'&&r.hTabs[2]==='Free crews',JSON.stringify(r));
+  t('2.541.0 Schedule house tab: from Settings with no house picked the middle tab says Pick a house, tapping it opens the house picker, and One house is gone', r.sTabs[1]==='Pick a house'&&/openHomes\(\)/.test(r.sMidClick)&&r.sOpened===1&&r.sTabs.indexOf('One house')<0&&r.sTabs[0]==='All houses'&&r.sTabs[2]==='Free crews'&&r.sWho==='All houses',JSON.stringify(r));
+  t('2.541.0 Schedule house tab: after a pick the tab and the subline update', r.pTabs[1]==='Beaumont Park'&&r.pWho==='509 Beaumont Park',JSON.stringify(r));
+  t('2.541.0 Schedule subline follows the tab: All houses stays All houses, Free crews says Free crews (tab picked while it is open), and it goes back when it closes', r.allWho==='All houses'&&r.freeWho==='Free crews'&&r.freeOn.length===1&&r.freeOn[0]==='Free crews'&&r.afterFree==='All houses'&&r.allTabs[0]==='All houses'&&r.freeTabs[2]==='Free crews',JSON.stringify(r));
+  t('2.541.0 Schedule house tab: a long street keeps the full text in the title and the chip is cut by CSS ellipsis without breaking the row', r.longTitle==='Beaumont Park With A Very Long Boulevard Name 509 Extension'&&/overflow:hidden;text-overflow:ellipsis;white-space:nowrap/.test(SRC.replace(/\s+/g,''))||/\.cal-ctrl \.chip\{[^}]*text-overflow:ellipsis[^}]*white-space:nowrap/.test(SRC),JSON.stringify(r));}
+ t('2.541.0 the Schedule tab chip has no One house text; the tour line One house. What still needs you is left alone', !/'One house'\)\+'<\/button>'/.test(SRC)&&/Pick a house'\)\+'<\/button>'/.test(SRC)&&/One house\. What still needs you, then the doors\./.test(SRC)&&/openHomes\(\)/.test($("String(renderCal)")));
  t('2.540.0 scroll guard: InvLock is still gone and SheetLock is still the one guard (covers the calendar page)', !/InvLock/.test(SRC)&&/const SheetLock=/.test(SRC)&&/calview/.test((SRC.match(/const SheetLock=[\s\S]*?try\{SheetLock\.init/)||[''])[0]));
  await new Promise(res=>setTimeout(res,300));   /* the Selections tile re-routes once more after 200 ms */
  $("(function(v){document.getElementById('houseScrim').classList.remove('show');_houseResume=null;try{exitHouseDesk();}catch(e){}var m={'view-log':'log','view-decisions':'decisions','view-build':'build','view-files':'files'};if(v&&m[v]&&!document.getElementById(v).classList.contains('active'))try{go(m[v]);}catch(e){}SheetLock.sync();})('"+viewWas+"')");
@@ -3349,7 +3366,7 @@ t('calendar More is a choice sheet', $("String(calMore)").indexOf('openChoice')>
 t('calendar primary is Schedule a crew', $("String(renderCal)").indexOf('Schedule a crew')>=0&&$("String(renderCal)").indexOf('calMore()')>=0);
 t('calendar keeps the month grid', $("String(renderCal)").indexOf('cal-grid')>=0);
 t('calendar title is Schedule (2.540.0: the one title, Agency 11/30)', $("String(renderCal)").indexOf("'Calendar'")<0&&SRC.indexOf('id="calHdrT">Schedule')>=0&&SRC.indexOf('id="calHdrT">Calendar')<0&&$("String(renderCal)").indexOf('Trades Calendar')<0);
-t('calendar chips say One house and Free crews', $("String(renderCal)").indexOf('One house')>=0&&$("String(renderCal)").indexOf('Free crews')>=0&&$("String(renderCal)").indexOf('Idle / plan')<0&&$("String(renderCal)").indexOf('>Homes<')<0);
+t('calendar chips say Pick a house (2.541.0, was One house) and Free crews', $("String(renderCal)").indexOf('Pick a house')>=0&&$("String(renderCal)").indexOf('One house')<0&&$("String(renderCal)").indexOf('Free crews')>=0&&$("String(renderCal)").indexOf('Idle / plan')<0&&$("String(renderCal)").indexOf('>Homes<')<0);
 t('calendar chips are system chips', $("String(renderCal)").indexOf('class="chip')>=0&&$("String(renderCal)").indexOf('cal-chip')<0);
 t('calendar twelve actions stay', ['calPick','openHomes','openIdle','openCalCrew','calMoveCancel','calMoveTo','openDay','calCrews','openBk','calMore','calNav','calToday'].every(function(n){return SRC.indexOf(n)>=0;}));
 t('calendar tour still finds the grid', SRC.indexOf('#calview .pkt-banner, #calview .cal-grid')>=0&&SRC.indexOf('id="calDoneBtn"')>=0);
@@ -7333,8 +7350,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.540.0 and Schedule title and House return spot",/^2\.540\.0 - Schedule title and House return spot$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.540.0'&&/CACHE\s*=\s*'plumb-v2\.540\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.541.0 and Schedule house tab and subline",/^2\.541\.0 - Schedule house tab and subline$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.541.0'&&/CACHE\s*=\s*'plumb-v2\.541\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -7718,8 +7735,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t('11: version starts 2.540.0 - Schedule title and House return spot with no apostrophe, semicolon or backslash',/^2\.540\.0 - Schedule title and House return spot/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.540.0'&&/CACHE\s*=\s*'plumb-v2\.540\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796800000000);
+t('11: version starts 2.541.0 - Schedule house tab and subline with no apostrophe, semicolon or backslash',/^2\.541\.0 - Schedule house tab and subline/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.541.0'&&/CACHE\s*=\s*'plumb-v2\.541\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796900000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
