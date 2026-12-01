@@ -2952,6 +2952,51 @@ body.own .st-mark.done{background:#fff;color:var(--sage-ink);border-color:var(--
 body.own .st-mark.done svg{width:20px;height:20px;stroke-width:1.8;}
 /* row titles on the house pages are the Hanken 18px row title, same as the House sheet */
 body.own.on-house-desk .permit-row .pn{font-family:var(--f-sans);font-weight:700;letter-spacing:0;}
+/* Selections: counters, instructions, ledger and each selection are white panels; the status steps, spec chip, approval chip and remove are 48px taps; line check and chevron icons */
+body.own .ic-ck,body.own .ic-ar,body.own .ic-cv{width:18px;height:18px;flex:none;stroke-width:1.8;}
+body.own .spec-chip,body.own .approve-ro{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 14px;border-radius:12px;font-size:var(--t-sm);font-weight:700;}
+body.own .spec-chip.gen{background:#fff;border-color:var(--ov-edge);}
+body.own .approve-ro.off{background:transparent;}
+body.own .sel-counts{gap:8px;margin:4px 0 12px;}
+body.own .sel-counts .sc,body.own .sel-todo .sc{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;min-height:64px;padding:10px 8px;display:flex;flex-direction:column;justify-content:center;}
+body.own .sel-counts .sc .n{font-weight:600;font-size:var(--t-xl);}
+body.own .sel-counts .sc .l,body.own .sel-todo .sc .l{font-size:var(--t-xs);font-weight:700;color:var(--ink-2);}
+body.own .sel-counts .sc.done{background:#fff;border-color:var(--sage);}
+body.own .sel-todo{gap:8px;margin:0 0 14px;}
+body.own .sel-todo .sc .n{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);color:var(--oak-ink);line-height:1;}
+body.own .sel-intro{font-size:var(--t-md);color:var(--ink-2);margin:0 0 14px;}
+body.own .sel-instr{background:#fff;border:1px solid var(--line);border-left:5px solid var(--oak);border-radius:16px;box-shadow:none;padding:14px 16px;min-height:64px;margin:0 0 14px;}
+body.own .sel-instr .sih{font-family:var(--f-sans);font-size:var(--t-lg);font-weight:700;color:var(--ink);margin-bottom:6px;}
+body.own .sel-instr .sih .ed{font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own .sel-instr .sib{font-size:var(--t-md);color:var(--ink-2);line-height:1.45;}
+body.own .sel-ledger{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:14px 16px;margin:0 0 14px;}
+body.own .sel-ledger .lh{font-family:var(--f-sans);font-size:var(--t-lg);font-weight:700;color:var(--ink);margin-bottom:6px;}
+body.own .sel-ledger .lpay{display:inline-flex;align-items:center;min-height:48px;padding:0 10px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);background:transparent;border:0;border-radius:12px;}
+body.own .sel-ledger .lr{font-size:var(--t-md);padding:6px 0;}
+body.own .sel-ledger .lr b{font-weight:700;}
+body.own .sel-ledger .lr.out b{font-weight:600;}
+body.own .ldr-hint{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-height:48px;margin-top:0;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own #selList .sel-room{font-family:var(--f-serif);font-size:var(--t-xl);font-weight:600;letter-spacing:-.01em;color:var(--ink);margin:18px 0 8px;}
+body.own #selList .sel-row{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:12px 12px 12px 16px;margin:0 0 10px;gap:8px;}
+body.own.on-house-desk .sel-row .it,body.own #selList .sel-row .it{font-family:var(--f-sans);font-size:var(--t-lg);font-weight:700;letter-spacing:0;line-height:1.25;}
+body.own #selList .sel-row .it .price{font-size:var(--t-xs);}
+body.own #selList .sel-row .ct{font-size:var(--t-sm);color:var(--ink-2);}
+body.own #selList .sel-row{flex-wrap:wrap;}
+body.own #selList .sel-row .si{padding:2px 0;flex:1 1 100%;}
+body.own #selList .sel-row .approve-ro{margin-left:0;}
+body.own #selList .sel-row .sel-rm{margin-left:auto;}
+body.own .spec-chip{white-space:nowrap;}
+body.own #selList .sel-row .spec-line{margin-top:4px;}
+body.own #selList .sel-row .sel-rm{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;padding:0;border:0;background:transparent;color:var(--ink-3);}
+body.own #selList .sel-row .sel-rm svg{width:22px;height:22px;stroke-width:1.8;}
+body.own #selList .sel-row .tl .tstep{min-height:56px;justify-content:flex-start;padding-top:12px;box-sizing:border-box;}
+body.own #selList .sel-row .tl .tstep::before{top:21px;}
+body.own #selList .sel-row .tl .tstep .tlbl{font-size:var(--t-xs);}
+body.own #selList .sel-row .tl .tstep .dot{width:18px;height:18px;}
+body.own #selList .sel-row .tl .tstep .dot svg{width:10px;height:10px;}
+body.own .stage .meta .cur-p,body.own .stage .sp.cur-p{display:inline-flex;align-items:center;min-height:48px;}
+body.own #decSelections .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
+body.own .sel-policy{background:#fff;border:1px solid var(--line);border-radius:16px;font-size:var(--t-sm);color:var(--ink-2);text-align:left;padding:14px 16px;line-height:1.45;}
 </style>
 </head>
 <body>
@@ -4501,7 +4546,11 @@ body.own.on-house-desk .permit-row .pn{font-family:var(--f-sans);font-weight:700
 const PLUMB_VERSION='2.547.0 - Look-and-feel PR 2';   /* 12/1: Refined Paper on the eight house pages, All houses / Edit houses / Add a house, and the owner icon sweep (reuses the 2.546.0 body.own tokens) */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
-const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
+const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
+  /* 2.547.0: the line check and the trailing arrow that replace the text glyphs on owner screens (1.8 stroke, follows the text colour) */
+  check:'<svg class="ic-ck" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  arrow:'<svg class="ic-ar" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  chev:'<svg class="ic-cv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
@@ -16694,7 +16743,7 @@ function tradeSpecGaps(p,tradeId){return tradeSelections(p,tradeId).filter(s=>!s
 let _specId=null,_specCustomDraft=[];
 function specChipHTML(s){const st=specStatus(s);let cls,txt;
   if(!st.total){cls='gen';txt='＋ Add spec';}
-  else if(st.complete){cls='ok';txt='✓ Spec ready';}
+  else if(st.complete){cls='ok';txt=ICON.check+' Spec ready';}
   else if(st.homeownerPending.length){cls='ho';txt=st.homeownerPending.length+' for homeowner';}
   else{cls='warn';txt=st.requiredMissing.length+' to confirm';}
   return `<span class="spec-chip ${cls}" onclick="event.stopPropagation();openSpec(${s.id})">${txt}</span>`;}
@@ -16830,7 +16879,7 @@ function renderSelections(){
           ${bs.out<-0.005?`<div class="lr out"><span>Homeowner’s credit</span><b class="cr">${usd(bs.out)}</b></div>`:`<div class="lr out"><span>Still owed</span><b>${usd(bs.out)}</b></div>`}`
         :`<div class="lr out"><span>Balance due</span><b class="${bs.balanceDue>0?'':'cr'}">${usd(bs.balanceDue)}</b></div>`}
       ${orphanNoteHTML(bs)}
-      <div class="ldr-hint">Tap for itemized breakdown ›</div>
+      <div class="ldr-hint">Tap for itemized breakdown ${ICON.chev}</div>
     </div>`;
   } else sum.innerHTML='';
   // every category shows — filled categories first (sheet order), empty ones at the bottom with an Add affordance
@@ -16852,7 +16901,7 @@ function renderSelections(){
           ${m?'<div onclick="event.stopPropagation()">'+FLAGS.slotHTML(P(),'sel',s.id)+'</div>':''}
           <div class="spec-line">${specChipHTML(s)}</div>
         </div>
-        <span class="approve-ro ${s.approved?'on':'off'}" onclick="${s.approved?`openSignoffInfo(${s.id})`:`toast('The homeowner approves this from their own login.')`}" title="${s.approved?'See the homeowner’s approval':'Waiting for the homeowner to approve'}">${s.approved?'✓ Approved':'Waiting'}</span>
+        <span class="approve-ro ${s.approved?'on':'off'}" onclick="${s.approved?`openSignoffInfo(${s.id})`:`toast('The homeowner approves this from their own login.')`}" title="${s.approved?'See the homeowner’s approval':'Waiting for the homeowner to approve'}">${s.approved?ICON.check+' Approved':'Waiting'}</span>
         <button class="sel-rm" onclick="removeSel(${s.id})">${ICON.trash}</button>
       </div>`;}).join('');
   };
