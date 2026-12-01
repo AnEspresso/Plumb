@@ -2902,6 +2902,8 @@ body.own #juris .jc-chev{width:20px;height:20px;stroke-width:2.4;}
 body.own #juris .jc-actions{display:flex;gap:10px;flex-wrap:wrap;padding:6px 0 10px;}
 body.own #juris .jc-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;text-decoration:none;}
 body.own #juris .jc-copy,body.own #juris .jf-apply{min-height:48px;padding:0 16px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;}
+body.own #juris .jc-inbox{background:#fff;border:1px solid var(--line);border-radius:12px;}
+body.own #juris .jc-feed-h{font-family:var(--f-sans);font-size:var(--t-lg);font-weight:700;color:var(--ink);letter-spacing:0;}
 body.own #juris .jc-il,body.own #juris .jf-w,body.own #juris .jf-k{font-size:var(--t-xs);}
 body.own #juris .jf-t{font-size:var(--t-md);}
 body.own #buildPermits .permit-box{background:transparent;border:0;border-radius:0;padding:0;margin:0;}
@@ -3039,6 +3041,22 @@ body.own .sheet-scrim input:not([type=checkbox]):not([type=radio]):not([type=fil
 body.own .action-bar .b1,body.own .leave-bar .b1{min-height:48px;border-radius:12px;border-width:1.5px;font-weight:700;}
 body.own .toggle{position:relative;}
 body.own .toggle::before{content:"";position:absolute;inset:-9px -4px;}
+/* icon sweep: the text glyphs that stood in for icons (check, arrow, chevron) are line SVG at 1.8 stroke in the text colour; the words stay as they were */
+body.own .ic-ck,body.own .ic-ar,body.own .ic-cv{display:inline-block;vertical-align:-4px;}
+body.own .add-sub-btn .ic-ar,body.own .jc-btn .ic-ar,body.own .lpay .ic-ar,body.own .od .ic-ar,body.own .ready-sub .go .ic-ar,body.own .ready-sub .go .ic-ck{margin-left:6px;}
+body.own .add-sub-btn,body.own .jc-btn,body.own .lpay{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+body.own .add-sub-btn.w-full,body.own .add-sub-btn.flex-1,body.own .jc-btn.w-full{display:flex;}
+body.own .od,body.own .ready-sub .go{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--oak-ink);}
+body.own .ready-sub{min-height:64px;}
+body.own .pick-btn{min-height:48px;border-radius:12px;border-color:var(--ov-edge);background:#fff;}
+body.own .pick-btn .chev{display:block;flex:none;width:20px;height:20px;font-size:0;line-height:0;color:var(--ink-3);background:currentColor;-webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
+body.own .gp-cal-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:0;}
+body.own .gp-cal-nav button svg{width:20px;height:20px;stroke-width:2.4;}
+body.own .gp-cal-ok{width:48px;height:48px;border-radius:12px;background:var(--ink);}
+body.own .ov-wk-nav button:not(.full){display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);padding:0;}
+body.own .ov-wk-nav button:not(.full) svg{width:20px;height:20px;stroke-width:2.4;}
+body.own .ov-hero .hn .ic-ck{width:22px;height:22px;stroke-width:2.2;vertical-align:-3px;}
+body.own .jf-applied{display:inline-flex;align-items:center;gap:4px;font-size:var(--t-sm);font-weight:700;}
 </style>
 </head>
 <body>
@@ -3373,7 +3391,7 @@ body.own .toggle::before{content:"";position:absolute;inset:-9px -4px;}
         <input type="hidden" id="bkStart"><input type="hidden" id="bkEnd">
         <div class="bk-cal" id="bkCal"><div id="bkCalMount"></div>
           <div class="gp-cal-acts"><button type="button" class="gp-cal-reset" onclick="bkCalReset()">Reset</button>
-          <button type="button" class="gp-cal-ok" onclick="bkCalDone()" aria-label="Use these dates">✓</button></div></div>
+          <button type="button" class="gp-cal-ok" onclick="bkCalDone()" aria-label="Use these dates"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button></div></div>
         <input id="bkNote" placeholder="Note for the crew — gate code, scope…" class="fs-sm">
         <div class="bk-alerts" id="bkAlerts"><div id="bkOverlap"></div><div id="bkPacket"></div><div id="bkGuest"></div><div id="bkSendLink"></div></div>
         <button class="btn btn-danger btn-block mt-2 hide" id="bkDelete" onclick="bkDelete()">Remove this booking</button>
@@ -4592,6 +4610,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
   /* 2.547.0: the line check and the trailing arrow that replace the text glyphs on owner screens (1.8 stroke, follows the text colour) */
   check:'<svg class="ic-ck" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
   arrow:'<svg class="ic-ar" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  chevL:'<svg class="ic-cv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  out:'<svg class="ic-ar" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>',
   chev:'<svg class="ic-cv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
@@ -6390,7 +6410,7 @@ function renderNext(){
     body.innerHTML='<div class="sec"><h2>Work up next</h2></div>'
       +`<div class="sr-d mt-1 ml-0 mr-0 mb-3"><b>${esc(st.name)}</b> \u00b7 ${esc(tradeLabelOf(st))}</div>`
       +`<div class="td-alert warn" onclick="closeNextSite();todayGo('${p.id}','build')"><span class="td-bar"></span><div class="td-tx"><b>Not cleared yet</b> \u2014 ${esc(gate.prev.name)} needs its ${gate.labels.map(esc).join(' & ')} inspection${gate.labels.length>1?'s':''} to pass before this trade starts.</div><span class="td-chev">\u203a</span></div>`
-      +`<button class="add-sub-btn mt-2 btn btn-secondary" onclick="_nextForce=true;renderNext()">Suggest crews anyway \u2192</button>`;
+      +`<button class="add-sub-btn mt-2 btn btn-secondary" onclick="_nextForce=true;renderNext()">Suggest crews anyway ${ICON.arrow}</button>`;
     return;}
   const today=dayStart(Date.now());
   const loadOf=name=>allBookings().filter(b=>b.subName===name&&(b.status||'confirmed')!=='declined'&&b.end>=today).length;
@@ -6421,9 +6441,9 @@ function renderNext(){
       :`${esc(specLabel(c.trade))} \u00b7 ${nextFreeLabel(c.free)}${c.used?' \u00b7 on this house':''}`;
     h+=`<div class="subrow cur-p" onclick="scheduleSuggested('${p.id}',${i})">
       <div class="si"><div class="n">${esc(c.name)}</div><div class="d">${detail}</div></div>
-      <span class="lpay">Schedule \u2192</span></div>`;});
+      <span class="lpay">Schedule ${ICON.arrow}</span></div>`;});
   if(!_nextExpanded&&_nextCands.length>2)
-    h+=`<button class="add-sub-btn mt-2 btn btn-secondary" onclick="_nextExpanded=true;renderNext()">Show ${_nextCands.length-2} more available \u2192</button>`;
+    h+=`<button class="add-sub-btn mt-2 btn btn-secondary" onclick="_nextExpanded=true;renderNext()">Show ${_nextCands.length-2} more available ${ICON.arrow}</button>`;
   body.innerHTML=h;}
 function scheduleSuggested(pid,idx){
   const c=_nextCands[idx];if(!c)return;
@@ -8844,7 +8864,7 @@ function renderPeople(__a,__b){
         if(_prev||_next){
           _pg='<div class="d-flex gap-2 w-full">'
             +(_prev?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat(\''+esc(_prev)+'\')">← '+esc(_prev)+'</button>':'<div class="flex-1"></div>')
-            +(_next?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat(\''+esc(_next)+'\')">'+esc(_next)+' →</button>':'<div class="flex-1"></div>')
+            +(_next?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat(\''+esc(_next)+'\')">'+esc(_next)+' '+ICON.arrow+'</button>':'<div class="flex-1"></div>')
             +'</div>';
         }
         foot.style.display='';foot.innerHTML='<div class="d-flex flex-col gap-2 w-full">'+_pg+'<button class="b1 b-cancel flex-1 m-0 btn btn-secondary" onclick="ctBackToCategories()">← Back to Categories</button></div>';
@@ -9557,7 +9577,7 @@ function renderIdleSites(){
     return `<div class="day-row avr cur-p" onclick="idleSiteGo('${p.id}')">
       <span class="sw bg-clay"></span>
       <div class="flex-1"><div class="n">${esc(p.street||p.name)}</div><div class="d">${deck?esc(deck.name)+' · ':''}${quiet}</div></div>
-      <span class="od flex-none">Open \u2192</span></div>`;}).join('')
+      <span class="od flex-none">Open ${ICON.arrow}</span></div>`;}).join('')
     :'<div class="empty py-1 px-0">No idle houses \u2014 every house is moving.</div>';}
 function idleSiteGo(pid){closeIdleSites();Data.setActive(pid);openSiteFromOverview(pid);}
 function renderOverview(){
@@ -9872,7 +9892,7 @@ function labelHouseBack(el, fallback){
   const lab=fallback==='Cancel'?'Cancel':(fromTheHouse()?'House':(fallback||'Done'));
   const sp=el.querySelector('span');
   if(sp)sp.textContent=lab;
-  else el.textContent=(fromTheHouse()&&fallback!=='Cancel')?'\u2039 House':lab;
+  else if(fromTheHouse()&&fallback!=='Cancel')el.innerHTML=ICON.chevL+' House';else el.textContent=lab;
 }
 function logFromHouse(){
   houseLeave(function(){try{Data.setActive(_housePid);}catch(e){}openFieldNote();},'field');
@@ -10516,7 +10536,7 @@ function renderOvWeek(){
     const more=dayBs.length>3?'<div class="cal-more">+'+(dayBs.length-3)+'</div>':'';
     grid+='<div class="cal-day'+(out?' out':'')+(k===todayK?' today':'')+'" onclick="openDay('+ts+')"><div class="dn">'+d.getDate()+'</div><div class="cal-bars">'+bars+'</div>'+more+'</div>';
   }
-  el.innerHTML='<div class="ov-wk-nav"><div class="m">'+_ovMonth.toLocaleDateString(undefined,{month:'long'})+'</div><div class="btns"><button type="button" onclick="ovWeekNav(-1)" aria-label="Previous month">\u2039</button><button type="button" class="full" onclick="openCal()">Open calendar</button><button type="button" onclick="ovWeekNav(1)" aria-label="Next month">\u203a</button></div></div>'
+  el.innerHTML='<div class="ov-wk-nav"><div class="m">'+_ovMonth.toLocaleDateString(undefined,{month:'long'})+'</div><div class="btns"><button type="button" onclick="ovWeekNav(-1)" aria-label="Previous month">'+ICON.chevL+'</button><button type="button" class="full" onclick="openCal()">Open calendar</button><button type="button" onclick="ovWeekNav(1)" aria-label="Next month">'+ICON.chev+'</button></div></div>'
     +'<div class="cal-dow"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>'
     +'<div class="cal-grid">'+grid+'</div>'
     +'<div class="ov-cu" id="ovCu"></div>';
@@ -10696,7 +10716,7 @@ function renderOvCards(){
     }
     return `<div class="ov-card ${n?'attn':''}${_ent?' enter':''}"${_ent?` style="animation-delay:${i*60}ms"`:''} onclick="nyOpenHouse('${p.id}')">
       <div class="ct"><div><div class="st">${esc(_ttl)}</div></div>
-        <div class="ov-hero ${n?'attn':'clean'}"><div class="hn">${n||'\u2713'}</div><div class="hl">${n?(n===1?'needs you':'need you'):'all clear'}</div></div></div>
+        <div class="ov-hero ${n?'attn':'clean'}"><div class="hn">${n||ICON.check}</div><div class="hl">${n?(n===1?'needs you':'need you'):'all clear'}</div></div></div>
       ${nyCardBits(p)}
     </div>`;
   };
@@ -12390,7 +12410,7 @@ function noticeRecentHTML(){
   a.forEach((n,i)=>{const _ao=_audOK(n);if((_subView||_clientView)&&_ao===false)return;
     if(_ao===null){if(_subView&&!/^(swS|clr|sdl|doc|bk):/.test(String(n.key||'')))return;if(_clientView&&!_clientOK(n))return;}const gk=notifGroupKey(n.key);if(!groups[gk]){groups[gk]={gk,rep:n,repIdx:i,members:[]};order.push(gk);}groups[gk].members.push({n,i});});
   if((_subView||_clientView)&&!order.length)return '<div class="empty py-2 px-0">Nothing yet — notices land here as they happen.</div>';
-  const chev='<span class="c-ink-3 fs-lg pl-1 u-m19">›</span>';
+  const chev='<span class="c-ink-3 fs-lg pl-1 u-m19">'+ICON.chev+'</span>';
   return order.slice(0,15).map(gk=>{const g=groups[gk];const n=g.rep;const cnt=g.members.length;const routable=notifRoutable(n);
     if(cnt<=1){return `<div class="subrow cur-p"${routable?` onclick="notifGo(${g.repIdx})"`:''}><div class="si"><div class="n">${esc(n.title)}</div><div class="d">${esc(n.body||'')} · ${timeAgo(n.t)}</div></div>${routable?chev:''}</div>`;}
     const exp=!!_noticeExp[gk];
@@ -18458,17 +18478,17 @@ function renderJurisdiction(){
       </button>
       ${open?`
       <div class="jc-actions">
-        ${j.portalUrl?`<a class="jc-btn" href="${esc(j.portalUrl)}" target="_blank" rel="noopener">Open portal ↗</a>`:''}
+        ${j.portalUrl?`<a class="jc-btn" href="${esc(j.portalUrl)}" target="_blank" rel="noopener">Open portal ${ICON.out}</a>`:''}
         <button class="jc-btn ghost btn btn-secondary" onclick="editJurisdiction()">Edit</button>
       </div>
       <div class="jc-inbox"><div class="jc-il">Forward the city's permit &amp; inspection emails here:</div>
         <div class="jc-irow"><code>${esc(j.inbox||'')}</code><button class="jc-copy" onclick="copyInbox()">Copy</button></div>
-        <button class="jc-btn ghost mt-2 w-full btn btn-secondary" onclick="openForwardHelp()">How to forward emails →</button></div>
+        <button class="jc-btn ghost mt-2 w-full btn btn-secondary" onclick="openForwardHelp()">How to forward emails ${ICON.arrow}</button></div>
       <div class="jc-feed-h">Incoming updates${pending?` <span class="jc-badge">${pending} new</span>`:''}</div>
       ${(j.feed&&j.feed.length)?`<div class="jc-feed-box">`+j.feed.slice().sort((a,b)=>b.t-a.t).map(f=>`
         <div class="jc-feed ${f.applied?'done':''}">
           <div class="jf-i"><div class="jf-k ${f.kind}">${f.kind==='permit'?'PERMIT':'INSPECTION'}</div><div class="jf-t">${esc(f.text)}</div><div class="jf-w">${timeAgo(f.t)}</div></div>
-          ${f.applied?'<span class="jf-applied">✓ on board</span>':`<button class="jf-apply" onclick="applyFeedItem('${f.id}')">Apply</button>`}
+          ${f.applied?'<span class="jf-applied">'+ICON.check+' on board</span>':`<button class="jf-apply" onclick="applyFeedItem('${f.id}')">Apply</button>`}
         </div>`).join('')+`</div>`:'<div class="jc-empty">No updates yet. Once the city emails a status change, it shows here.</div>'}
       `:''}
     </div>`;
@@ -19199,7 +19219,7 @@ function openReady(stageId){readyStageId=stageId;const st=STAGES.find(s=>s.id===
   document.getElementById('readyList').innerHTML=matches.length?matches.map(s=>`
     <div class="ready-sub" onclick="clearSub('${s.id}')">
       <div class="si"><div class="n">${esc(s.name)}</div><div class="d">${s.phone?esc(s.phone):specLabel(s.specialty)}${s.cleared?' · cleared '+timeAgo(s.cleared):''}</div></div>
-      <span class="go">${s.cleared?'✓ Notified':'Notify →'}</span>
+      <span class="go">${s.cleared?ICON.check+' Notified':'Notify '+ICON.arrow}</span>
     </div>`).join(''):`<div class="empty">No ${tradeLabelOf(st)} crew yet — add one so you can schedule this stage.<br>Add one from the Crews list.</div>`;
   document.getElementById('readyScrim').classList.add('show');}
 function closeReady(){document.getElementById('readyScrim').classList.remove('show');if(navPacketStillOpen()){try{refreshPacket();}catch(e){}}try{houseMaybeResume();}catch(e){}}
@@ -20227,7 +20247,7 @@ function renderSchedule(){
     return '<div class="sec"><h2>Week of '+wk+'</h2></div>'+weeks[k].map(e=>{
       if(e.due)return `<div class="subrow"><div class="si"><div class="n">Specs due — ${esc(e.due.name)}</div><div class="d">${esc(e.p.street||e.p.name)} · ${esc(specLabel(e.due.specialty))} · ${fmtDue(e.due.specsDue)}</div></div><span class="cleared op-7">Deadline</span></div>`;
       const names=e.subs.map(s=>s.name).join(', ');
-      return `<div class="subrow cur-p" onclick="setStageWindow('${e.p.id}','${e.st.id}')"><div class="si"><div class="n">${esc(e.st.name)}${e.done?' ✓':''}</div><div class="d">${esc(e.p.street||e.p.name)} · ${fmtWin(e.w)}${names?' · '+esc(names):''}</div></div></div>`;
+      return `<div class="subrow cur-p" onclick="setStageWindow('${e.p.id}','${e.st.id}')"><div class="si"><div class="n">${esc(e.st.name)}${e.done?' '+ICON.check:''}</div><div class="d">${esc(e.p.street||e.p.name)} · ${fmtWin(e.w)}${names?' · '+esc(names):''}</div></div></div>`;
     }).join('');}).join('');
   h+='<div class="sec"><h2>Plan more</h2></div>'+schedPlanList();
   el.innerHTML=h;}
@@ -21326,9 +21346,9 @@ function _rangeCalHTML(cursor,sv,ev,pickFn,monthFn){
   const first=new Date(y,m,1);
   const grid0=new Date(y,m,1-first.getDay());
   const today=_gpISO(Date.now());
-  let h='<div class="gp-cal-nav"><button type="button" onclick="'+monthFn+'(-1)" aria-label="Previous month">\u2039</button>'
+  let h='<div class="gp-cal-nav"><button type="button" onclick="'+monthFn+'(-1)" aria-label="Previous month">'+ICON.chevL+'</button>'
     +'<div class="m">'+first.toLocaleDateString(undefined,{month:'long',year:'numeric'})+'</div>'
-    +'<button type="button" onclick="'+monthFn+'(1)" aria-label="Next month">\u203a</button></div>'
+    +'<button type="button" onclick="'+monthFn+'(1)" aria-label="Next month">'+ICON.chev+'</button></div>'
     +'<div class="gp-cal-dow">'+['S','M','T','W','T','F','S'].map(d=>'<span>'+d+'</span>').join('')+'</div><div class="gp-cal-grid">';
   for(let i=0;i<42;i++){
     const d=new Date(grid0.getFullYear(),grid0.getMonth(),grid0.getDate()+i);
@@ -22480,7 +22500,7 @@ const _chevSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 function openInstall(){
   try{const b=document.getElementById('invBar');if(b)b.classList.remove('show');}catch(e){}
   const body=document.getElementById('installBody');if(!body)return;
-  if(isStandalone()){body.innerHTML='<div class="inst-done">✓ You’re all set — SitePlumb is already on this device’s Home Screen.</div>';}
+  if(isStandalone()){body.innerHTML='<div class="inst-done">'+ICON.check+' You’re all set — SitePlumb is already on this device’s Home Screen.</div>';}
   else if(isIOSdevice()){
     const inSafari=isSafariBrowser()&&!isInAppBrowser();
     const v=iosMajor();
