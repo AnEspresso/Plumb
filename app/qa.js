@@ -274,7 +274,7 @@ async function tappable(page,sel){
   t('edit crew is on screen',edit.shown,JSON.stringify(edit));
   t('edit crew has one primary',edit.prim.length===1,JSON.stringify(edit.prim));
   t('edit crew primary is Save',edit.prim[0]==='Save',JSON.stringify(edit.prim));
-  t('edit crew dropped Cancel',!edit.cancel,JSON.stringify(edit));
+  t('edit crew has Cancel next to Save (2.548.0 Agency copy)',edit.cancel,JSON.stringify(edit));
   await page.evaluate(()=>{try{closeAddSub();openIdle();}catch(e){}});
   await new Promise(r=>setTimeout(r,200));
   const idle=await page.evaluate(()=>{
