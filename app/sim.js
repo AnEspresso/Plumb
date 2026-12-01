@@ -1112,17 +1112,29 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
    +"pr.street='509 Beaumont Park';calSiteFilter=pid;openCal();SheetLock.sync();o.hTabs=st();o.hWho=who();o.hMid=document.querySelectorAll('#calTabs .chip')[1];o.hMidOn=o.hMid.classList.contains('on');"
    +"calPick('all');o.allWho=who();o.allTabs=st();"
    +"openIdle();o.freeWho=who();o.freeOn=[].slice.call(document.querySelectorAll('#calTabs .chip.on')).map(function(c){return c.textContent;});o.freeTabs=st();closeIdle();o.afterFree=who();"
-   +"document.getElementById('calview').classList.remove('show');SheetLock.sync();"
+   +"document.getElementById('calview').classList.remove('show');closeCal();SheetLock.sync();"
    +"calSiteFilter='all';openCal();SheetLock.sync();o.sTabs=st();var mid=document.querySelectorAll('#calTabs .chip')[1];o.sMidClick=mid.getAttribute('onclick');o.sWho=who();var shown=0;var oh=window.openHomes;window.openHomes=function(){shown++;};mid.click();window.openHomes=oh;o.sOpened=shown;"
    +"calPick(pid);o.pTabs=st();o.pWho=who();"
    +"pr.street='Beaumont Park With A Very Long Boulevard Name 509 Extension';renderCal();var lc=document.querySelectorAll('#calTabs .chip')[1];o.longTxt=lc.textContent;o.longTitle=lc.getAttribute('title');"
    +"pr.street=oldS;pr.name=oldN;document.getElementById('calview').classList.remove('show');SheetLock.sync();calSiteFilter='all';window._shut();return o;})()");
   t('2.541.0 Schedule house tab: from a house the middle tab is the street only (no house number) and the subline is the full address', r.hTabs[1]==='Beaumont Park'&&r.hWho==='509 Beaumont Park'&&r.hMidOn===true&&r.hTabs[0]==='All houses'&&r.hTabs[2]==='Free crews',JSON.stringify(r));
-  t('2.541.0 Schedule house tab: from Settings with no house picked the middle tab says Pick a house, tapping it opens the house picker, and One house is gone', r.sTabs[1]==='Pick a house'&&/openHomes\(\)/.test(r.sMidClick)&&r.sOpened===1&&r.sTabs.indexOf('One house')<0&&r.sTabs[0]==='All houses'&&r.sTabs[2]==='Free crews'&&r.sWho==='All houses',JSON.stringify(r));
+  t('2.541.0 Schedule house tab: from Settings with no house picked the middle tab says Pick a house, tapping it opens the house picker, and One house is gone', r.sTabs[1]==='Pick a house'&&/calHouseTab\(\)/.test(r.sMidClick)&&r.sOpened===1&&r.sTabs.indexOf('One house')<0&&r.sTabs[0]==='All houses'&&r.sTabs[2]==='Free crews'&&r.sWho==='All houses',JSON.stringify(r));
   t('2.541.0 Schedule house tab: after a pick the tab and the subline update', r.pTabs[1]==='Beaumont Park'&&r.pWho==='509 Beaumont Park',JSON.stringify(r));
   t('2.541.0 Schedule subline follows the tab: All houses stays All houses, Free crews says Free crews (tab picked while it is open), and it goes back when it closes', r.allWho==='All houses'&&r.freeWho==='Free crews'&&r.freeOn.length===1&&r.freeOn[0]==='Free crews'&&r.afterFree==='All houses'&&r.allTabs[0]==='All houses'&&r.freeTabs[2]==='Free crews',JSON.stringify(r));
   t('2.541.0 Schedule house tab: a long street keeps the full text in the title and the chip is cut by CSS ellipsis without breaking the row', r.longTitle==='Beaumont Park With A Very Long Boulevard Name 509 Extension'&&/overflow:hidden;text-overflow:ellipsis;white-space:nowrap/.test(SRC.replace(/\s+/g,''))||/\.cal-ctrl \.chip\{[^}]*text-overflow:ellipsis[^}]*white-space:nowrap/.test(SRC),JSON.stringify(r));}
- t('2.541.0 the Schedule tab chip has no One house text; the tour line One house. What still needs you is left alone', !/'One house'\)\+'<\/button>'/.test(SRC)&&/Pick a house'\)\+'<\/button>'/.test(SRC)&&/One house\. What still needs you, then the doors\./.test(SRC)&&/openHomes\(\)/.test($("String(renderCal)")));
+ t('2.541.0 the Schedule tab chip has no One house text; the tour line One house. What still needs you is left alone', !/'One house'\)\+'<\/button>'/.test(SRC)&&/Pick a house'\)\+'<\/button>'/.test(SRC)&&/One house\. What still needs you, then the doors\./.test(SRC)&&/calHouseTab\(\)/.test($("String(renderCal)"))&&/openHomes\(\)/.test($("String(calHouseTab)")));
+ /* ── 2.542.0: the Schedule middle tab keeps the house ── */
+ {const r=$("(function(){window._shut();_houseResume=null;calCrewFilter='';var o={};var pr=state.projects[0];var pid=String(pr.id);var oldS=pr.street;var st=function(){return [].slice.call(document.querySelectorAll('#calTabs .chip')).map(function(c){return c.textContent;});};var who=function(){return document.getElementById('calWho').textContent;};var mid=function(){return document.querySelectorAll('#calTabs .chip')[1];};var shut=function(){document.getElementById('calview').classList.remove('show');closeCal();SheetLock.sync();};"
+   +"pr.street='509 Beaumont Park';calSiteFilter=pid;openCal();o.h0=st()[1];o.hWho=who();"
+   +"calPick('all');o.a1=st()[1];o.aWho=who();var shown=0;var oh=window.openHomes;window.openHomes=function(){shown++;};mid().click();window.openHomes=oh;o.back=who();o.backTab=st()[1];o.shown=shown;"
+   +"calPick('all');openIdle();o.f1=st()[1];o.fWho=who();closeIdle();o.fAfter=st()[1];o.fAfterWho=who();"
+   +"shut();"
+   +"calSiteFilter='all';openCal();o.s0=st()[1];o.sWho=who();calPick(pid);o.p1=st()[1];calPick('all');o.p2=st()[1];o.p2Who=who();mid().click();o.p3=who();var d=document.querySelectorAll('#hmScrim,.scrim.show');"
+   +"shut();calSiteFilter='all';openCal();o.again=st()[1];"
+   +"pr.street=oldS;shut();calSiteFilter='all';window._shut();return o;})()");
+  t('2.542.0 from a house: middle tab is the street, All houses keeps it, tapping it returns to that house with the full address, Free crews keeps it and closing returns', r.h0==='Beaumont Park'&&r.hWho==='509 Beaumont Park'&&r.a1==='Beaumont Park'&&r.aWho==='All houses'&&r.back==='509 Beaumont Park'&&r.backTab==='Beaumont Park'&&r.shown===0&&r.f1==='Beaumont Park'&&r.fWho==='Free crews'&&r.fAfter==='Beaumont Park'&&r.fAfterWho==='All houses',JSON.stringify(r));
+  t('2.542.0 from Settings: starts Pick a house, a picked house is kept after All houses and the tab returns to it, and a fresh Schedule from Settings starts at Pick a house again', r.s0==='Pick a house'&&r.sWho==='All houses'&&r.p1==='Beaumont Park'&&r.p2==='Beaumont Park'&&r.p2Who==='All houses'&&r.p3==='509 Beaumont Park'&&r.again==='Pick a house',JSON.stringify(r));}
+ t('2.542.0 the remembered house is separate from calSiteFilter, cleared on close, and the filter logic still reads calSiteFilter', /calTabHouse=null/.test($("String(closeCal)"))&&/calTabHouse/.test($("String(renderCal)"))&&/calSiteFilter==='all'\|\|calCrewFilter/.test(SRC));
  t('2.540.0 scroll guard: InvLock is still gone and SheetLock is still the one guard (covers the calendar page)', !/InvLock/.test(SRC)&&/const SheetLock=/.test(SRC)&&/calview/.test((SRC.match(/const SheetLock=[\s\S]*?try\{SheetLock\.init/)||[''])[0]));
  await new Promise(res=>setTimeout(res,300));   /* the Selections tile re-routes once more after 200 ms */
  $("(function(v){document.getElementById('houseScrim').classList.remove('show');_houseResume=null;try{exitHouseDesk();}catch(e){}var m={'view-log':'log','view-decisions':'decisions','view-build':'build','view-files':'files'};if(v&&m[v]&&!document.getElementById(v).classList.contains('active'))try{go(m[v]);}catch(e){}SheetLock.sync();})('"+viewWas+"')");
@@ -7350,8 +7362,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.541.0 and Schedule house tab and subline",/^2\.541\.0 - Schedule house tab and subline$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.541.0'&&/CACHE\s*=\s*'plumb-v2\.541\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.542.0 and Schedule tab keeps the house",/^2\.542\.0 - Schedule tab keeps the house$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.542.0'&&/CACHE\s*=\s*'plumb-v2\.542\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -7735,8 +7747,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t('11: version starts 2.541.0 - Schedule house tab and subline with no apostrophe, semicolon or backslash',/^2\.541\.0 - Schedule house tab and subline/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.541.0'&&/CACHE\s*=\s*'plumb-v2\.541\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796900000000);
+t('11: version starts 2.542.0 - Schedule tab keeps the house with no apostrophe, semicolon or backslash',/^2\.542\.0 - Schedule tab keeps the house/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.542.0'&&/CACHE\s*=\s*'plumb-v2\.542\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1796900000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

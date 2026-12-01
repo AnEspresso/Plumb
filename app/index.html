@@ -4096,15 +4096,15 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.541.0 - Schedule house tab and subline';   /* 11/30: one Schedule title and tab row on both doors; House returns to the exact spot on the house sheet. */
+const PLUMB_VERSION='2.542.0 - Schedule tab keeps the house';   /* 11/30: one Schedule title and tab row on both doors; House returns to the exact spot on the house sheet. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1797000000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.541.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1797100000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.542.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -18937,7 +18937,7 @@ function rainRisks(){
     }});
   return out.slice(0,3);}
 /* ── calendar engine ── */
-let calMonth=null,calSiteFilter='all',calDay=null,_bkEdit=null,calCrewFilter='',_bkCalPeek=false;
+let calMonth=null,calSiteFilter='all',calDay=null,_bkEdit=null,calCrewFilter='',_bkCalPeek=false,calTabHouse=null;
 function bkStatus(b){return b.status||'confirmed';}
 /* In the day sheet, nudge the builder to give a scheduled sub live access so
    they get the booking buzz and can confirm. Shows the code if already invited,
@@ -19139,7 +19139,7 @@ function openPacketFor(pid,trade){
 }
 function openCalOn(ts,siteId){try{const d=new Date(Number(ts));calMonth=new Date(d.getFullYear(),d.getMonth(),1);}catch(e){}calSiteFilter=(siteId===undefined||siteId===null||siteId==='')?'all':String(siteId);openCal();}
 function closeCal(){
-  calCrewFilter='';
+  calCrewFilter='';calTabHouse=null;
   document.getElementById('calview').classList.remove('show');
   try{renderToday();}catch(e){}
   try{renderOvCards();}catch(e){}
@@ -19151,6 +19151,7 @@ function closeCal(){
 function calNav(d){calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+d,1);renderCal();}
 function calToday(){const n=new Date();calMonth=new Date(n.getFullYear(),n.getMonth(),1);renderCal();}
 function calPick(siteId){calSiteFilter=siteId;renderCal();}
+function calHouseTab(){if(calSiteFilter!=='all'||!calTabHouse){openHomes();return;}calPick(String(calTabHouse));}   /* 2.542.0: the middle tab goes back to the remembered house */
 function calMore(){
   const items=[];
   if(!calIsClient())items.push({label:'Add to calendar app',fn:function(){calExport();}});
@@ -19181,6 +19182,8 @@ function renderCal(){
   if(calMonth===null){const n=new Date();calMonth=new Date(n.getFullYear(),n.getMonth(),1);}
   const who=document.getElementById('calWho');
   const fp=calSiteFilter==='all'?null:state.projects.find(x=>String(x.id)===String(calSiteFilter));
+  if(fp)calTabHouse=String(fp.id);   /* 2.542.0: remember the house independently of the All houses filter */
+  const tp=fp||(calTabHouse?state.projects.find(x=>String(x.id)===String(calTabHouse)):null);
   try{document.getElementById('calHdrT').textContent=calCrewFilter?calCrewFilter:(calIsSub()?'My schedule':'Schedule');}catch(e){}
   if(who)who.textContent=calCrewFilter?('Every house this crew is on. Overlap is marked')
     :calIsClient()?('Your build \u2014 '+esc((clientProj()||{}).street||(clientProj()||{}).name||''))
@@ -19195,7 +19198,7 @@ function renderCal(){
     const fHome=calSiteFilter!=='all'&&fp,freeOn=calFreeOn();
     chips='<div class="cal-ctrl">'
       +'<button class="chip'+(calSiteFilter==='all'&&!freeOn?' on':'')+'" onclick="calPick(\'all\')">All houses</button>'
-      +'<button class="chip'+(fHome&&!freeOn?' on':'')+'" onclick="openHomes()"'+(fHome?' title="'+esc(fp.street||fp.name)+'"':'')+'>'+(fHome?esc(String(fp.street||fp.name||'').replace(/^\d+[A-Za-z]?\s+/,'')):'Pick a house')+'</button>'   /* 2.525.0: the street without its number fits the chip */
+      +'<button class="chip'+(fHome&&!freeOn?' on':'')+'" onclick="calHouseTab()"'+(tp?' title="'+esc(tp.street||tp.name)+'"':'')+'>'+(tp?esc(String(tp.street||tp.name||'').replace(/^\d+[A-Za-z]?\s+/,'')):'Pick a house')+'</button>'   /* 2.525.0: the street without its number fits the chip */
       +'<button class="chip'+(freeOn?' on':'')+'" onclick="openIdle()">Free crews</button>'
       +'</div>';
   }
