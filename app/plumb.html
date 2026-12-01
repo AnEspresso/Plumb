@@ -2997,6 +2997,40 @@ body.own #selList .sel-row .tl .tstep .dot svg{width:10px;height:10px;}
 body.own .stage .meta .cur-p,body.own .stage .sp.cur-p{display:inline-flex;align-items:center;min-height:48px;}
 body.own #decSelections .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
 body.own .sel-policy{background:#fff;border:1px solid var(--line);border-radius:16px;font-size:var(--t-sm);color:var(--ink-2);text-align:left;padding:14px 16px;line-height:1.45;}
+/* All houses (and the Decisions list on the same sheet): white search, one wrapped joined track of 48px filter pills, each row a white card */
+body.own #pkLogScrim .sheet-body > p{font-size:var(--t-md);color:var(--ink-2);}
+body.own #pkLogScrim .ov-search{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;min-height:48px;padding:0 16px;font-size:var(--t-md);}
+body.own #pkLogTabs{display:flex;flex-wrap:wrap;gap:3px;padding:3px;margin:0 0 14px;background:var(--ov-track);border-radius:12px;}
+body.own #pkLogTabs .ov-sortpill{flex:1 1 auto;display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-size:var(--t-sm);font-weight:700;line-height:1;white-space:nowrap;}
+body.own #pkLogTabs .ov-sortpill.on{background:var(--ink);color:#fff;}
+body.own #pkLogBody .pkt-or,body.own #pkLogBody .pkt-sel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 10px;min-height:64px;}
+body.own #pkLogBody .pkt-or > div:first-child{flex:1;min-width:0;}
+body.own #pkLogBody .pkt-or > div:last-child{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+body.own #pkLogBody .pkt-or:first-of-type{padding-top:14px;border-top:1px solid var(--line);}
+body.own #pkLogBody .pkt-or .k,body.own #pkLogBody .pkt-sel .ps-h b{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+body.own #pkLogBody .pkt-or .m{font-size:var(--t-md);color:var(--ink-2);font-weight:400;}
+body.own #pkLogBody .pkt-or .ps-c,body.own #pkLogBody .pkt-sel .ps-c{font-size:var(--t-xs);color:var(--ink-2);}
+body.own #pkLogBody .pkt-or .ps-c{white-space:normal;max-width:84px;line-height:1.3;}
+body.own #pkLogBody .td-meta{font-size:var(--t-sm);color:var(--ink-2);}
+body.own #pkLogBody .td-quote{font-size:var(--t-md);font-weight:700;}
+body.own #pkLogBody .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
+body.own #pkLogBody .add-sub-btn{margin-top:4px;}
+/* Edit houses: each house is a white panel; Off book, Edit and Delete are 48px, 12px-corner buttons (Delete keeps the clay outline) */
+body.own #esBody .es-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 12px;}
+body.own #esBody .es-card .n{font-size:var(--t-lg);font-weight:700;color:var(--ink);}
+body.own #esBody .es-card .d{font-size:var(--t-sm);color:var(--ink-2);margin-top:3px;}
+body.own #esBody .es-acts{gap:8px;margin-top:12px;}
+body.own #esBody .es-acts .btn{height:48px;min-height:48px;font-size:var(--t-md);}
+body.own #esBody .es-acts .btn-danger{background:#fff;border:1.5px solid var(--clay);color:var(--clay-ink);}
+body.own #esBody .es-pin{min-height:48px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own #esBody .add-sub-btn{margin-top:4px;}
+/* Add a house: white 48px fields with firm rules, More is a 48px text action, the toggle row is a white panel */
+body.own #newSiteScrim .sheet-body > p{font-size:var(--t-md);color:var(--ink-2);}
+body.own #newSiteScrim input{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;min-height:48px;padding:0 16px;color:var(--ink);}
+body.own #newSiteScrim .la-link{display:inline-flex;align-items:center;min-height:48px;padding:0 4px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own #newSiteScrim .flagrow{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 16px;min-height:64px;}
+body.own #newSiteScrim .flagrow .t{font-size:var(--t-lg);font-weight:700;}
+body.own #newSiteScrim .flagrow .s{font-size:var(--t-md);color:var(--ink-2);}
 </style>
 </head>
 <body>
