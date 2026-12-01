@@ -3149,7 +3149,7 @@ S('money hero + home');
 t('openChoice is a reusable sheet', $("typeof openChoice")==='function'&&$("typeof closeChoice")==='function'&&SRC.indexOf('id="choiceScrim"')>=0);
 t('needs you and coming up are extracted once', $("typeof needsYouItems")==='function'&&$("typeof comingUpItems")==='function'&&SRC.split('function needsYouItems').length===2&&SRC.split('function comingUpItems').length===2);
 t('renderToday calls both collectors', $("String(renderToday)").indexOf('needsYouItems')>=0&&$("String(renderToday)").indexOf('comingUpItems')>=0);
-t('needsYouItems does not duplicate collectors', $("String(needsYouItems)").indexOf('_nyIssues')>=0&&$("String(needsYouItems)").indexOf('_nyOnDeck')<0&&$("String(needsYouItems)").indexOf('_pkChangeOpen')<0);
+t('needsYouItems does not duplicate collectors (2.545.0: it reads nyBook, which is built from _nyIssues)', ($("String(needsYouItems)").indexOf('_nyIssues')>=0||($("String(needsYouItems)").indexOf('nyBook(')>=0&&$("String(nyBook)").indexOf('_nySplit(')>=0&&$("String(_nySplit)").indexOf('_nyIssues(')>=0))&&$("String(needsYouItems)").indexOf('_nyOnDeck')<0&&$("String(needsYouItems)").indexOf('_pkChangeOpen')<0);
 t('Needs You skips closed field issues', $("String(_nyIssues)").indexOf("status==='done'")>=0&&$("String(_nyIssues)").indexOf("status==='closed'")>=0);
 t('Money More opens the choice sheet', $("String(moneyMore)").indexOf('openChoice')>=0&&$("String(moneyMore)").indexOf('Add a budget line')>=0&&$("String(moneyMore)").indexOf('Send an invoice')>=0&&$("String(moneyMore)").indexOf('Record a payment')>=0&&$("String(moneyMore)").indexOf('Cost report')>=0&&$("String(moneyMore)").indexOf('Download costs for your accountant')>=0);
 t('Money leftovers are not on the list', $("String(renderBudget)").indexOf('openJobCost')<0&&$("String(renderBudget)").indexOf('exportCosts')<0&&$("String(renderBudget)").indexOf('openBudgetCopy')<0);
@@ -3249,6 +3249,50 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.544.0 home: Answer, Call and OK the new dates keep their words and taps', $("String(nyActs)").indexOf('OK the new dates')>=0&&$("String(nyActs)").indexOf('>Answer</button>')>=0&&$("String(nyActs)").indexOf("'Call'")>=0&&$("String(nyActs)").indexOf('nyOkDates')>=0);
   t('2.544.0 home: Invite your people keeps its words and tap and is styled as a white panel', $("String(renderToday)").indexOf('Invite your people')>=0&&$("String(renderToday)").indexOf('openPeople()')>=0&&/#overview \.ov-people\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(AB));
   t('2.544.0 home: every new rule is scoped to #overview so crew, homeowner and sheets keep today\'s look', (function(){const raw=A.split('</style>')[0].split('\n');let bad=[];raw.forEach(function(l){if(!l.trim()||/^\s/.test(l)||/^[}*\/]/.test(l))return;if(/^(#overview|html\[data-ts="(l|xl)"\] #overview|body:has\(\.overview\.show\) #devDot|@media)/.test(l))return;bad.push(l.slice(0,60));});return bad.length===0;})());
+}
+
+/* ── 2.545.0 Home needs-you counts: ONE list feeds the All houses hero, the Needs you panel and All N, and the per-house pills/rows ── */
+{
+  asBuilder();
+  $("_ovSort='attn'");
+  const N=JSON.parse($(`JSON.stringify((function(){
+    var live=liveProjects();var by=_nyByHouse(live);var pills=live.map(function(p){return nyForHouse(p).length;});
+    var sum=0;pills.forEach(function(x){sum+=x;});
+    var pv=allNyPreview();var needs=needsYouItems(live);var book=nyBook(live);
+    renderToday();renderOvCards();
+    var bar=document.querySelector('#ovCards .ov-card.allh .nm').textContent;
+    var allBtn=document.querySelector('#ovToday .sec-act');var allTxt=(allBtn&&/^All \\d+$/.test(allBtn.textContent))?allBtn.textContent:'';
+    var cards=[].map.call(document.querySelectorAll('#ovCards .ov-card:not(.allh)'),function(c){
+      var h=c.querySelector('.ov-hero .hn');var pill=h?parseInt(h.textContent,10)||0:0;
+      var rows=c.querySelectorAll('.ov-decs .ov-dec:not(.more)').length;var mo=c.querySelector('.ov-decs .ov-dec.more');
+      var m=mo?(/^\\[\\+(\\d+) more\\]$/.exec(mo.textContent)||[0,-1])[1]:0;
+      return {pill:pill,rows:rows,more:Number(m),moreTxt:mo?mo.textContent:'',st:c.querySelector('.st').textContent};});
+    return {sum:sum,cross:by.cross.length,heroN:pv.n,heroLine:pv.line,bar:bar,needs:needs.length,book:book.length,allTxt:allTxt,cards:cards,
+      urgentFree:book.filter(function(x){return (x.pri||0)<=1;}).length};
+  })())`));
+  t('2.545.0 counts: the hero count, the Needs you list, All N and the sum of the house pills plus the cross-house items are one number',N.heroN===N.needs&&N.needs===N.book&&N.book===N.sum+N.cross&&(N.allTxt===''||N.allTxt==='All '+N.needs),JSON.stringify([N.heroN,N.needs,N.book,N.sum,N.cross,N.allTxt]));
+  t('2.545.0 counts: the hero line reads N need you now for the whole list (never Nothing urgent while Needs you has items)',N.bar===N.needs+(N.needs===1?' needs you now':' need you now')&&N.bar.indexOf('Nothing urgent')<0,N.bar);
+  t('2.545.0 counts: every house card shows its pill number as rows, or two rows plus [+N more] that adds up',N.cards.length>0&&N.cards.every(function(c){return c.pill===c.rows+c.more;}),JSON.stringify(N.cards.filter(function(c){return c.pill!==c.rows+c.more;})));
+  t('2.545.0 counts: a house with more than two items lists two rows and a [+N more] placeholder row',N.cards.some(function(c){return c.pill>2&&c.rows===2&&c.more===c.pill-2&&/^\[\+\d+ more\]$/.test(c.moreTxt);}),JSON.stringify(N.cards.map(function(c){return [c.pill,c.rows,c.more];})));
+  t('2.545.0 counts: the [+N more] row opens the house with the same tap as the card',$("(function(){_ovSort='attn';renderOvCards();var m=document.querySelector('#ovCards .ov-dec.more');return !!m&&/nyOpenHouse\\(/.test(m.getAttribute('onclick')||'');})()")===true);
+  t('2.545.0 counts: the On deck rows are no longer cut to three book-wide (the cause of All N and the pills disagreeing)',$("(function(){var live=liveProjects();var a=_nyIssues(live).filter(function(x){return x.kind==='On deck, not booked';}).length;var b=0;live.forEach(function(p){b+=_nyIssues([p]).filter(function(x){return x.kind==='On deck, not booked';}).length;});return a===b&&a===_nyOnDeck(live).length;})()")===true&&$("String(_nyIssues)").indexOf('.slice(0,3)')<0);
+  t('2.545.0 counts: the hero, the Needs you panel, the inbox and the pills all read nyBook / nyForHouse (no urgent-only filter in the hero)',$("String(allNyPreview)").indexOf('nyBook(')>=0&&$("String(allNyPreview)").indexOf('<=1')<0&&$("String(needsYouItems)").indexOf('nyBook(')>=0&&$("String(inbRaw)").indexOf('nyBook(')>=0&&$("String(_nyByHouse)").indexOf('_nySplit(')>=0);
+  /* a house that has only On deck rows (Peter's real-account pattern): the hero must not say Nothing urgent */
+  const F=JSON.parse($(`JSON.stringify((function(){
+    var keepL=liveProjects,keepB=bookingConflicts;
+    try{
+      bookingConflicts=function(){return [];};
+      var live=keepL();var m=live.find(function(p){return /92 Maple/.test(p.street||'');});
+      var cl=[0,1,2].map(function(i){var c=JSON.parse(JSON.stringify(m));c.id='fx'+i;c.street=(100+i)+' Fixture St';return c;});
+      liveProjects=function(){return cl;};
+      var pv=allNyPreview();var needs=needsYouItems(cl);var book=nyBook(cl);var kinds=book.map(function(x){return x.kind;});
+      return {heroN:pv.n,heroLine:pv.line,hot:pv.hot,needs:needs.length,kinds:kinds,sum:cl.reduce(function(a,p){return a+nyForHouse(p).length;},0),
+        smart:(function(){_inbMode='ny';_inbTab='smart';_inbPid=null;var r=inbFiltered().length;_inbTab='all';return r;})()};
+    }finally{liveProjects=keepL;bookingConflicts=keepB;}
+  })())`));
+  t('2.545.0 counts: only On deck rows, not booked: the hero says N need you now and names the top row, not Nothing urgent',F.kinds.length>=3&&F.kinds.every(function(k){return k==='On deck, not booked';})&&F.heroLine===F.heroN+' need you now'&&F.heroN===F.needs&&F.needs===F.sum&&/^On deck, not booked \u00b7 /.test(F.hot),JSON.stringify(F));
+  t('2.545.0 counts: the Needs you inbox smart tab is not empty when only On deck rows exist',F.smart>0,JSON.stringify(F.smart));
+  t('2.545.0 counts: no new finished copy: the only new string is the [+N more] placeholder',$("String(nyCardBits)").indexOf("[+'+(issues.length-2)+' more]")>=0);
 }
 t('calendar House back is bottom row', SRC.indexOf('id="calFoot"')>=0&&SRC.indexOf('id="calDoneBtn" onclick="closeCal()"')>=0&&SRC.split('id="calview"')[1].split('id="calBody"')[0].indexOf('id="calDoneBtn"')<0);
 t('progress House sits on a paper bar', SRC.indexOf('id="deskBar"')>=0&&SRC.indexOf('id="deskBack"')>=0&&SRC.indexOf('body.on-house-desk #deskBar')>=0);
@@ -7036,7 +7080,7 @@ S('2.525.0 live-walk fixes');
   asBuilder();
   const cnt=JSON.parse($("JSON.stringify(liveProjects().map(function(p){var m=_nyByHouse().map[String(p.id)];return [(m?m.n:0),nyForHouse(p).length];}))"));
   t('every house card counts the same list its rows and briefing use',cnt.every(function(x){return x[0]===x[1];}),JSON.stringify(cnt));
-  t('the book-wide list still keeps only three On deck rows',$("_nyIssues(liveProjects()).filter(function(x){return x.kind==='On deck, not booked';}).length")<=3);
+  t('the book-wide list keeps every On deck row (2.545.0: the three-row cap is gone so the hero, All N and the pills agree)',$("_nyIssues(liveProjects()).filter(function(x){return x.kind==='On deck, not booked';}).length")===$("_nyOnDeck(liveProjects()).length"));
   t('an On deck row is not signed You',$("nyWhoSince({kind:'On deck, not booked',ts:Date.now()-3600000})")===''&&$("nyWhoSince({kind:'Question',ts:Date.now()})").indexOf('Crew')===0);
   const nb=$("(function(){var p=JSON.parse(JSON.stringify(P()));p.costs=[];p.selections=[];p.invoices=[];p.payments=[];return moneyTotHTML(p);})()");
   t('a house with no budget says No budget yet, not On budget',nb.indexOf('No budget yet')>=0&&nb.indexOf('On budget')<0&&nb.indexOf('hero-n none')>=0,nb.slice(0,200));
@@ -7383,8 +7427,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.544.0 and Owner home Refined Paper",/^2\.544\.0 - Owner home Refined Paper$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.544.0'&&/CACHE\s*=\s*'plumb-v2\.544\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.545.0 and Home needs-you counts",/^2\.545\.0 - Home needs-you counts$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.545.0'&&/CACHE\s*=\s*'plumb-v2\.545\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -7768,8 +7812,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t('11: version starts 2.544.0 - Owner home Refined Paper with no apostrophe, semicolon or backslash',/^2\.544\.0 - Owner home Refined Paper/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.544.0'&&/CACHE\s*=\s*'plumb-v2\.544\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1797200000000);
+t('11: version starts 2.545.0 - Home needs-you counts with no apostrophe, semicolon or backslash',/^2\.545\.0 - Home needs-you counts/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.545.0'&&/CACHE\s*=\s*'plumb-v2\.545\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1797300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

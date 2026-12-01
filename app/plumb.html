@@ -4214,15 +4214,15 @@ body:has(.overview.show) #devDot{bottom:calc(25px + env(safe-area-inset-bottom))
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.544.0 - Owner home Refined Paper';   /* 12/1: Peter chose Direction A for the owner home (panels, tiles, count pills, shorter Field Notes bar); no new copy. */
+const PLUMB_VERSION='2.545.0 - Home needs-you counts';   /* 12/1: one needs-you list for the All houses hero, Needs you, All N and the house pills; a card with more than two rows shows a [+N more] placeholder row. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1797300000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.544.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1797400000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.545.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -9208,19 +9208,31 @@ function tdTradeOf(p,b){return b.trade||((p.subs||[]).find(s=>s.name===b.subName
 /* 2.525.0: each house is counted from its own list (nyForHouse), the same list its card rows and its briefing use.
    The book-wide list keeps only the first three "On deck, not booked" rows, so a house past those three read
    "all clear" while its card listed on-deck rows and its briefing said "3 still need you". */
-function _nyByHouse(projs){
+function _nySplit(projs){
   const ps=projs||liveProjects();
-  const map={};const cross=[];
+  const cross=[];const houses=[];
   _nyIssues(ps).forEach(function(it){if(it.cross||it.pid==null||it.pid==='')cross.push(it);});
-  const issues=[];ps.forEach(function(p){nyForHouse(p).forEach(function(it){issues.push(it);});});
-  issues.forEach(function(it){
+  ps.forEach(function(p){nyForHouse(p).forEach(function(it){houses.push(it);});});
+  return {houses:houses,cross:cross};
+}
+/* 2.545.0: ONE "needs you" list. Every house's own rows (nyForHouse) plus the true cross-house items
+   (Double-booked). The All houses hero, the Needs you panel and its All N, the Needs you inbox and the
+   per-house pills all read this list, so they cannot disagree. */
+function nyBook(projs){
+  const sp=_nySplit(projs);
+  return nySorted(sp.houses.concat(sp.cross));
+}
+function _nyByHouse(projs){
+  const sp=_nySplit(projs);
+  const map={};
+  sp.houses.forEach(function(it){
     const k=String(it.pid);
     if(!map[k])map[k]={pid:it.pid,site:it.site,lvl:it.lvl,pri:it.pri,ts:it.ts,line:it.line,n:0};
     const c=map[k];c.n++;
     if(it.pri<c.pri||(it.pri===c.pri&&(it.ts||0)>(c.ts||0))){c.pri=it.pri;c.ts=it.ts;c.line=it.line;}
     if(it.lvl==='warn')c.lvl='warn';
   });
-  return {map:map,cross:cross};
+  return {map:map,cross:sp.cross};
 }
 let _nyQKey='';
 function nyOpenQ(pid,bid,qi){
@@ -9361,7 +9373,7 @@ function _nyIssues(projs){
         go:`nyOpenHomeowner('${p.id}',${it.id})`});
     });
   });
-  _nyOnDeck(projs).slice(0,3).forEach(function(o){
+  _nyOnDeck(projs).forEach(function(o){   /* 2.545.0: no book-wide cap of three; the cap made All N, the hero and the per-house pills disagree */
     issues.push({kind:'On deck, not booked',pid:o.pid,site:o.site,trade:o.trade,pri:3,lvl:'msg',ts:today,
       line:'On deck \u00b7 '+(specLabel(o.trade)||o.stage)+' not booked',
       go:`nyBookSub('${o.pid}','${String(o.sub).replace(/'/g,'')}')`});
@@ -9962,7 +9974,7 @@ function comingUpItems(projs,n){
   return soon;
 }
 function needsYouItems(projs){
-  return nySorted(_nyIssues(projs||[])).map(function(it){
+  return nyBook(projs||[]).map(function(it){
     return {title:it.kind,sub:[it.site,it.line].filter(Boolean).join(' \u00b7 '),go:it.go||'',pri:it.pri,ts:it.ts,pid:it.pid,acts:nyActs(it,'home')};
   });
 }
@@ -10215,16 +10227,16 @@ function nyCardBits(p){
   }
   let h='<div class="ov-decs">';
   issues.slice(0,2).forEach(function(it){h+='<div class="ov-dec"><div class="ov-k">'+esc(it.kind)+'</div><div class="ov-l">'+esc(it.line)+'</div><div class="ov-w">'+esc(nyWhoSince(it))+'</div></div>';});
+  /* 2.545.0: the pill counts every item; say so when the card lists fewer. [+N more] is a placeholder for Agency to word; a tap opens the house (same as the card). */
+  if(issues.length>2)h+='<div class="ov-dec more" onclick="nyOpenHouse(\''+String(p.id).replace(/'/g,'')+'\')">[+'+(issues.length-2)+' more]</div>';
   return h+'</div>';
 }
 function allNyPreview(){
-  const issues=nySorted(_nyIssues(liveProjects()));
+  const issues=nyBook(liveProjects());   /* 2.545.0: the same list Needs you and the per-house pills use, no urgent-only filter */
   if(!issues.length)return {n:0,line:'All clear',hot:''};
-  const urgent=issues.filter(function(x){return (x.pri||0)<=1;});
-  const top=(urgent[0]||issues[0]);
+  const top=issues[0];
   const hot=[top.kind,top.site].filter(Boolean).join(' \u00b7 ');
-  if(!urgent.length)return {n:issues.length,line:'Nothing urgent',hot:hot};
-  return {n:urgent.length,line:urgent.length+(urgent.length===1?' needs you now':' need you now'),hot:hot};
+  return {n:issues.length,line:issues.length+(issues.length===1?' needs you now':' need you now'),hot:hot};
 }
 function allPkPreview(){
   const rows=pkRowsFor('');
@@ -21536,7 +21548,7 @@ function inbTabs(){
 }
 function inbRaw(){
   if(_inbMode==='pk')return pkRowsFor(_inbPid||'');
-  const all=_nyIssues(liveProjects());
+  const all=nyBook(liveProjects());
   if(!_inbPid)return all;
   return all.filter(function(r){return String(r.pid||'')===String(_inbPid);});
 }
@@ -21557,7 +21569,7 @@ function inbFiltered(){
   if(_inbMode==='ny'&&_inbTab==='smart'&&!q){
     const n=rows.length;
     const urgent=rows.filter(function(r){return (r.pri||0)<=1;});
-    rows=urgent.slice(0,6);
+    rows=(urgent.length?urgent:rows).slice(0,6);   /* 2.545.0: with nothing urgent (only On deck rows) show the first rows, not an empty Nothing urgent, so the hero and its inbox agree */
     window._inbAllN=n;
     window._inbSmartCapped=n>rows.length;
   }else{
