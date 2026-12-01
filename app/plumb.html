@@ -2767,6 +2767,29 @@ body.own .cal-dow span{font-size:var(--t-xs);}
 body.own .cal-day{background:#fff;border:1px solid var(--line);}
 body.own .cal-day.today{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset;}
 body.own .cal-day.dbl{border-color:var(--clay);background:#fff;}
+/* Money: cream cards become white panels, group labels are 24px serif section titles, Stage/Trade is the joined track */
+body.own #budgetScrim .bgt-tot{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:4px 0 16px;}
+body.own #budgetScrim .bgt-tot .hero{padding:0 0 10px;}
+body.own #budgetScrim .hero-l{font-size:var(--t-lg);font-weight:600;color:var(--ink);margin-top:6px;}
+body.own #budgetScrim .hero-s{font-size:var(--t-sm);color:var(--ink-2);margin-top:8px;line-height:1.4;}
+body.own #budgetScrim .bgt-tot .row{min-height:64px;padding:14px 0 0;border-top:1px solid var(--line);}
+body.own #budgetScrim .bgt-tot .row-title{font-size:var(--t-lg);font-weight:700;}
+body.own #budgetScrim .bgt-tot .row-sub{font-size:var(--t-md);color:var(--ink-2);}
+body.own #budgetScrim .bgt-tot .row-aside{font-size:var(--t-md);font-weight:700;white-space:nowrap;}
+body.own #budgetScrim .money-actions{gap:10px;margin:0 0 14px;}
+body.own #costGroupSeg{margin:0 0 4px;}
+body.own #budgetScrim .bgt-grp{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;color:var(--ink);margin:22px 4px 10px;}
+body.own #budgetScrim .own-panel .row-aside{font-size:var(--t-md);}
+body.own #budgetScrim .own-panel .row.mn-line{align-items:flex-start;}
+body.own #budgetScrim .own-panel .row.mn-line>.row-chev{align-self:center;}
+body.own #budgetScrim .own-panel .bgt-row,body.own #budgetScrim .own-panel .bgt-act{padding:14px 16px;min-height:64px;align-items:center;border:0;border-top:1px solid var(--line);font-size:var(--t-md);}
+body.own #budgetScrim .own-panel .bgt-row:first-child,body.own #budgetScrim .own-panel .bgt-act:first-child{border-top:0;}
+body.own #budgetScrim .own-panel .bgt-l b{font-size:var(--t-lg);font-weight:700;}
+body.own #budgetScrim .own-panel .bgt-l i{font-size:var(--t-sm);color:var(--ink-2);}
+body.own #budgetScrim .own-panel .bgt-act i{font-size:var(--t-sm);color:var(--ink-2);}
+body.own #budgetScrim .set-row{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:64px;margin:0 0 10px;font-size:var(--t-lg);font-weight:700;}
+body.own #budgetScrim .set-row .sr-d{font-size:var(--t-md);font-weight:400;color:var(--ink-2);margin-top:3px;}
+body.own #budgetScrim .set-row svg{width:20px;height:20px;color:var(--ink-3);stroke-width:2.4;}
 </style>
 </head>
 <body>
@@ -13477,14 +13500,17 @@ function renderBudget(){
   groups.forEach(g=>{
     const gl=g.key===''?lines.filter(l=>!known[tagOf(l)]):lines.filter(l=>tagOf(l)===g.key);
     if(!gl.length)return;
-    h+=`<div class="bgt-grp">${esc(g.label)}</div>`;
+    h+=`<div class="bgt-grp">${esc(g.label)}</div><div class="own-panel">`;
     gl.forEach(l=>{const r=costLineRollup(p,l.id);
       h+=moneyLineRowHTML(l,r);});
+    h+='</div>';
   });
   const un=costActuals(p).filter(a=>!lines.some(l=>l.id===a.lineId));
   if(un.length){
     h+=`<div class="bgt-grp c-clay">Not assigned to a line</div>`;
+    h+='<div class="own-panel">';
     un.forEach(a=>{h+=`<div class="bgt-act" onclick="openCostActual('${esc(String(a.id))}')"><span>${esc(a.payee||'Cost')}${qbBadge(a)}</span><i>${a.kind==='spent'?'paid':'contract'} ${fmtMoney(a.amount)}</i></div>`;});
+    h+='</div>';
   }
   document.getElementById('budgetBody').innerHTML=h+moneyBillHTML(p);
   try{labelHouseBack(document.getElementById('budgetDoneBtn'),'Done');}catch(e){}
@@ -13499,7 +13525,7 @@ function moneyBillHTML(p){
   if(drawsOn(p))
     h+='<button class="set-row mt-1 ml-0 mr-0 mb-1" onclick="openDraws()"><div class="flex-1"><div>Draw schedule</div><div class="sr-d">'+esc(drawSummaryLine(p))+'</div></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="u-m16"><path d="M9 6l6 6-6 6"/></svg></button>';
   if(invs.length&&!moneyHidden('inv')){
-    h+='<div class="bgt-grp">Invoices</div>';
+    h+='<div class="bgt-grp">Invoices</div><div class="own-panel">';
     invs.forEach(function(inv){
       const st=invState(inv);
       h+='<div class="bgt-row" onclick="moneyOpenInvoice(\''+String(inv.id).replace(/'/g,'')+'\')">'
@@ -13508,22 +13534,25 @@ function moneyBillHTML(p){
         +(st==='draft'?' \u00b7 draft':st==='overdue'?' \u00b7 past due':'')+'</i></div>'
         +'<div class="bgt-chip'+(st==='overdue'?' over':'')+'">'+(stLbl[st]||st)+'</div></div>';
     });
+    h+='</div>';
   }
   if(pmts.length){
-    h+='<div class="bgt-grp">Payments received</div>';
+    h+='<div class="bgt-grp">Payments received</div><div class="own-panel">';
     pmts.forEach(function(x){
       h+='<div class="bgt-act" onclick="moneyNewPayment()"><span>'+esc(x.label||'Payment')+'</span><i>'+fmtMoney(x.amount)+(x.date?' \u00b7 '+esc(fmtLogDate(x.date)):'')+'</i></div>';
     });
+    h+='</div>';
   }
   const invPays=[];
   (p.invoices||[]).filter(function(v){return v&&v.status!=='void';}).forEach(function(v){
     (v.payments||[]).filter(payLive).forEach(function(pm){invPays.push({label:(pm.note||'Payment')+' \u00b7 '+(v.no||v.title||''),amount:Number(pm.amount)||0,date:pm.date});});
   });
   if(invPays.length){
-    h+='<div class="bgt-grp">On invoices</div>';
+    h+='<div class="bgt-grp">On invoices</div><div class="own-panel">';
     invPays.forEach(function(x){
       h+='<div class="bgt-act op-85"><span>'+esc(x.label)+'</span><i>'+fmtMoney(x.amount)+(x.date?' \u00b7 '+esc(fmtLogDate(x.date)):'')+'</i></div>';
     });
+    h+='</div>';
   }
   return h;
 }

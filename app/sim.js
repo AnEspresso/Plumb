@@ -3279,6 +3279,15 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.546.0 schedule: month arrows and Today are 48px taps with 12px corners and an SVG chevron, not the text arrows', /body\.own \.cal-nav button\{[^}]*width:48px;height:48px;min-height:48px;border-radius:12px;border:1\.5px solid var\(--ov-edge\)/.test(OB)&&/body\.own \.cal-nav button:not\(\.today\)::before\{content:"";[^}]*mask:var\(--ov-chev\)/.test(OB)&&/body\.own \.cal-nav button:first-child::before\{[^}]*var\(--own-chev-l\)/.test(OB)&&/class="today" onclick="calToday\(\)">Today<\/button>/.test(SRC));
   t('2.546.0 schedule: Needs attention rows sit in a white panel; weather alerts are a white panel with a clay accent; day cells are 48px wide on a phone', /own-panel[^`]*calConflictRow/.test(SRC.replace(/\n/g,' '))&&/body\.own \.own-panel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #calview \.pkt-banner\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/@media \(max-width:899px\)\{ body\.own #calview \.sv-body,body\.own #calTabs\{padding-left:16px;padding-right:16px;\} body\.own \.cal-wrap\{padding-left:0;padding-right:0;\}/.test(OB)&&/body\.own \.cal-grid\{gap:2px;\}/.test(OB));
 }
+/* 2.546.0 Money */
+{
+  const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
+  const OB=O.split('</style>')[0].replace(/\s+/g,' ');
+  t('2.546.0 money: the title is the 24px serif token (not 27px) and the summary card is a white panel with a 16px radius', /body\.own #budgetScrim h4\{font-size:var\(--t-xl\);margin-bottom:0;\}/.test(OB)&&/body\.own #budgetScrim \.bgt-tot\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB));
+  t('2.546.0 money: every stage / trade group of budget lines sits in a white panel under a 24px serif group title', /<div class="bgt-grp">\$\{esc\(g\.label\)\}<\/div><div class="own-panel">/.test(SRC)&&/body\.own #budgetScrim \.bgt-grp\{font-family:var\(--f-serif\);font-weight:600;font-size:var\(--t-xl\)/.test(OB));
+  t('2.546.0 money: Stage / Trade is the joined 48px track with a filled black selected pill, same words', /body\.own \.set-ts \.seg,body\.own #costGroupSeg\{display:flex;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);border:0;border-radius:12px/.test(OB)&&/id="costGroupSeg"><button class="\$\{_costGroup==='stage'\?'on':''\}" onclick="setCostGroup\('stage'\)">Stage<\/button><button class="\$\{_costGroup==='trade'\?'on':''\}" onclick="setCostGroup\('trade'\)">Trade<\/button>/.test(SRC));
+  t('2.546.0 money: Log a cost, More and Done keep their words and still call the same functions (no money logic touched)', /onclick="openCostActual\(\)">Log a cost<\/button><button class="btn btn-secondary" onclick="moneyMore\(\)" aria-label="More money actions">More<\/button>/.test(SRC)&&/id="budgetDoneBtn" onclick="closeBudget\(\)"><span>Done<\/span>/.test(SRC));
+}
 /* ── 2.545.0 Home needs-you counts: ONE list feeds the All houses hero, the Needs you panel and All N, and the per-house pills/rows ── */
 {
   asBuilder();
