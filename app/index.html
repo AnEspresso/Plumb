@@ -2804,6 +2804,13 @@ body.own #settingsBody .set-ts .row-title{font-size:var(--t-lg);font-weight:700;
 body.own #settingsBody .set-ts .seg button{font-size:var(--t-sm);}
 body.own #settingsBody .list-danger .btn{width:100%;}
 body.own #settingsBody .set-ver{font-size:var(--t-xs);color:var(--ink-3);}
+/* Company: one white panel of ruled rows, 22px line icons, SVG chevrons */
+body.own #companyBody .own-panel .set-row{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 16px;min-height:64px;gap:14px;font-size:var(--t-lg);font-weight:700;line-height:1.25;margin:0;}
+body.own #companyBody .own-panel .set-row:first-child{border-top:0;}
+body.own #companyBody .own-panel .set-row .sr-d{font-size:var(--t-md);font-weight:400;color:var(--ink-2);margin-top:3px;}
+body.own #companyBody .own-panel .set-row svg{width:22px;height:22px;color:var(--ink-3);}
+body.own #companyBody .own-panel .set-row svg.u-m16{width:20px;height:20px;stroke-width:2.4;}
+body.own #companyBody .own-panel .set-row:active{background:var(--surface-2);}
 </style>
 </head>
 <body>
@@ -7685,7 +7692,7 @@ function renderCompany(){
   rows+=SET_GEAR_ROW('Decisions',((state.pkLog||[]).length?(state.pkLog.length+' recent'):'Dates confirmed and answers sent'),'closeCompany();openPkLog()','<path d="M9 11l2.5 2.5L16 9"/><rect x="3.5" y="4" width="17" height="16" rx="3"/>');
   if(canGate('moneyCo'))rows+=SET_GEAR_ROW('Invoices','Bill homeowners & track payments','closeCompany();invoicesFromSettings()','<path d="M7 3h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2zM9 8h6M9 12h6"/>');
   if(canGate('jobs'))rows+=SET_GEAR_ROW('Add a house','New build, or bring an existing one in','closeCompany();openStart()','<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>');
-  el.innerHTML=rows||'<div class="empty">Nothing here for this role.</div>';}
+  el.innerHTML=rows?('<div class="own-panel">'+rows+'</div>'):'<div class="empty">Nothing here for this role.</div>';}
 function renderSettings(){
   const el=document.getElementById('settingsBody');if(!el)return;
   const sess=state.session||{};const role=sess.role||'';

@@ -3297,6 +3297,13 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.546.0 settings: Text size is the joined 48px track, Extra large keeps its words and gets the widest pill so it stays on one line', $("String(TEXT_SIZE_ROW)").indexOf("['xl','Extra large']")>=0&&$("String(TEXT_SIZE_ROW)").indexOf("['n','Normal']")>=0&&$("String(TEXT_SIZE_ROW)").indexOf("['l','Large']")>=0&&/body\.own \.set-ts \.seg button,[^{]*\{[^}]*flex:1 1 0;min-width:0;[^}]*height:48px;min-height:48px/.test(OB)&&/body\.own #settingsBody \.set-ts \.seg button:last-child\{flex-grow:1\.4;\}/.test(OB)&&/white-space:nowrap/.test(OB));
   t('2.546.0 settings: Done, Sign out and the row words are unchanged', /onclick="closeSettings\(\)"><span>Done<\/span>/.test(SRC)&&RS.indexOf('Sign out')>=0&&RS.indexOf('People, calendar, and invoices')>=0&&RS.indexOf("'Notifications'")>=0&&RS.indexOf("'Decisions'")>=0&&RS.indexOf('Replay the tour')>=0);
 }
+/* 2.546.0 Company */
+{
+  const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
+  const OB=O.split('</style>')[0].replace(/\s+/g,' ');
+  const RC=$("String(renderCompany)");
+  t('2.546.0 company: the rows are one white panel with ruled 64px rows, 22px line icons and SVG chevrons, same words', /own-panel/.test(RC)&&/body\.own #companyBody \.own-panel \.set-row\{[^}]*min-height:64px/.test(OB)&&/body\.own #companyBody \.own-panel \.set-row svg\{width:22px;height:22px/.test(OB)&&['Schedule','Every house and crew on one calendar','People','Team, homeowners, and crews','Invoices','Bill homeowners & track payments','Add a house','New build, or bring an existing one in'].every(function(w){return RC.indexOf(w)>=0;}));
+}
 /* ── 2.545.0 Home needs-you counts: ONE list feeds the All houses hero, the Needs you panel and All N, and the per-house pills/rows ── */
 {
   asBuilder();
