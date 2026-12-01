@@ -3335,6 +3335,44 @@ body.chrome-dark{background:#EDE8DD;}
 #demoIntroScrim .btn,#exitDemoScrim .btn{width:100%;margin-top:0;margin-bottom:var(--s-2);}
 #exitDemoScrim .btn-quiet{display:flex;align-items:center;justify-content:center;min-height:48px;margin:var(--s-1) auto 0;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
 </style>
+<style id="gateScope">
+/* ════════ 2.550.0 Install gate (#installGate): Refined Paper, its own scope (not body.own, not body.shell, not #login). Visual CSS only: when it shows and what its buttons do are unchanged. ════════ */
+#installGate{
+  --paper:#EDE8DD;--surface:#FFFFFF;--surface-2:#F4F0E7;--line:#D3CAB8;--line-2:#D3CAB8;
+  --ink-2:#4A443B;--ink-3:#5C554A;--oak-ink:#6B4F2B;--ov-edge:#B9AE98;--ov-track:#E0D9CA;
+  --t-xs:14px;--t-sm:15px;--t-md:16px;--t-lg:18px;--t-xl:24px;
+  background:#EDE8DD;color:var(--ink);justify-content:safe center;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+}
+html[data-ts="l"] #installGate{--t-xs:15px;--t-sm:16px;--t-md:17.5px;--t-lg:19.5px;--t-xl:26px;}
+html[data-ts="xl"] #installGate{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;--t-xl:28px;}
+/* the wordmark: same Fraunces as sign-in, recoloured to ink for paper */
+#installGate .wm{font-family:var(--f-mark,'Fraunces',Georgia,serif);font-size:var(--t-hero);font-weight:500;letter-spacing:-.01em;line-height:1.1;color:var(--ink);}
+#installGate .tagline{padding-left:0;margin-top:var(--s-1);font-size:var(--t-sm);color:var(--oak-ink);text-align:center;}
+#installGate .ig-lead{max-width:340px;margin:var(--s-6) 0 var(--s-4);font-size:var(--t-md);line-height:1.5;color:var(--ink-2);}
+/* steps: one white panel, ruled rows, at least 64px */
+#installGate .ig-steps{width:100%;max-width:340px;margin-top:0;gap:0;align-items:stretch;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;text-align:left;}
+#installGate .ig-step{display:flex;align-items:center;gap:0;min-height:64px;padding:14px 16px;border-top:1px solid var(--line);font-size:var(--t-md);line-height:1.35;color:var(--ink);text-align:left;}
+#installGate .ig-steps>.ig-step:first-child{border-top:0;}
+#installGate .ig-step b{font-weight:700;color:var(--ink);}
+#installGate .ig-step>b:first-child{width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-size:var(--t-xs);margin-right:var(--s-3);}
+#installGate .ig-t{flex:1;min-width:0;display:block;}
+#installGate .ig-t b,#installGate .ig-t svg{margin-left:0;margin-right:0;}
+#installGate #igStepDots .ig-t b{margin-left:4px;margin-right:4px;}
+#installGate #igStepShare .ig-t svg{margin:0 4px;}
+#installGate #igGeneric .ig-t b{display:inline-block;padding:3px var(--s-3);border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--oak-ink);font-size:var(--t-sm);margin-left:var(--s-1);white-space:nowrap;}
+#installGate .ig-step svg{stroke-width:1.8;width:18px;height:18px;color:var(--ink);vertical-align:-3px;}
+#installGate .ig-hint{max-width:none;margin:0;padding:12px 16px;border-top:1px solid var(--line);background:var(--surface-2);font-size:var(--t-xs);line-height:1.45;color:var(--ink-3);text-align:left;}
+/* the in-app browser block: a one-line panel, then the button, then the hint under it */
+#installGate #igInApp{background:transparent;border:0;border-radius:0;overflow:visible;gap:var(--s-3);}
+#installGate #igInApp .ig-step{background:#fff;border:1px solid var(--line);border-radius:16px;}
+#installGate #igInApp .ig-hint{background:transparent;border:0;padding:0 4px;text-align:center;}
+/* buttons: 48px, 12px corners, black fill; the skip link is the text button */
+#installGate .ig-install{display:flex;align-items:center;justify-content:center;width:100%;max-width:340px;min-height:48px;margin:var(--s-4) 0 0;padding:0 16px;box-sizing:border-box;background:var(--ink);color:#fff;border:1.5px solid var(--ink);border-radius:12px;font-family:inherit;font-size:var(--t-md);font-weight:700;line-height:1.2;cursor:pointer;}
+#installGate #igInApp .ig-install{margin:0;max-width:none;}
+#installGate .ig-install:active{transform:scale(.98);}
+#installGate .ig-skip{display:flex;align-items:center;justify-content:center;min-height:48px;margin:var(--s-4) 0 0;padding:0 16px;background:transparent;border:0;border-radius:12px;font-family:inherit;font-size:var(--t-md);font-weight:700;line-height:1.2;color:var(--oak-ink);}
+#installGate .ig-skip:active{background:var(--surface-2);}
+</style>
 
 </head>
 <body>
@@ -4188,15 +4226,15 @@ body.chrome-dark{background:#EDE8DD;}
     <div class="tagline mt-1">true to the build</div>
     <div class="ig-lead" id="igLead"></div>
     <div class="ig-steps hide" id="igIos">
-      <div class="ig-step" id="igStepShare"><b>1</b>Tap the <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="va-n2 mt-0 mb-0 ml-1 mr-1"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg><b>Share</b><span class="ml-1">button in the toolbar</span></div>
-      <div class="ig-step hide" id="igStepDots"><b>1</b>Tap<b class="mt-0 mb-0 ml-1 mr-1">⋯</b>by the address bar, then<b class="ml-1">Share</b></div>
-      <div class="ig-step"><b>2</b>Choose <b class="mt-0 mb-0 ml-1 mr-1">Add to Home Screen</b></div>
-      <div class="ig-step"><b>3</b>Open <b class="mt-0 mb-0 ml-1 mr-1">SitePlumb</b> from your home screen</div>
+      <div class="ig-step" id="igStepShare"><b>1</b><span class="ig-t">Tap the <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="va-n2 mt-0 mb-0 ml-1 mr-1"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg><b>Share</b><span class="ml-1">button in the toolbar</span></span></div>
+      <div class="ig-step hide" id="igStepDots"><b>1</b><span class="ig-t">Tap<b class="mt-0 mb-0 ml-1 mr-1">⋯</b>by the address bar, then<b class="ml-1">Share</b></span></div>
+      <div class="ig-step"><b>2</b><span class="ig-t">Choose <b class="mt-0 mb-0 ml-1 mr-1">Add to Home Screen</b></span></div>
+      <div class="ig-step"><b>3</b><span class="ig-t">Open <b class="mt-0 mb-0 ml-1 mr-1">SitePlumb</b> from your home screen</span></div>
       <div class="ig-hint">Can’t find Share? It may be behind the ⋯ button — Safari’s layout moves it.</div>
     </div>
     <button class="ig-install hide" id="igAndroidBtn" onclick="igInstall()">Install SitePlumb</button>
     <div class="ig-steps hide" id="igGeneric">
-      <div class="ig-step">Open your browser menu and choose <b class="ml-1">Install app</b></div>
+      <div class="ig-step"><span class="ig-t">Open your browser menu and choose <b class="ml-1">Install app</b></span></div>
     </div>
     <div class="ig-steps hide" id="igInApp">
       <div class="ig-step">This in-app browser can’t install apps.</div>
