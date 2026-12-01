@@ -3314,6 +3314,26 @@ body.chrome-dark{background:#EDE8DD;}
 #login .role-seg button .ic{width:20px;height:20px;stroke-width:1.8;}
 #login .role-seg button.on{background:var(--ink);color:#fff;}
 #login .role-seg button.on .ic{color:#fff;}
+/* ── Welcome fork (#startScrim) and setup wizard (#setupScrim): the leftovers after PR 2. The doors, buttons, cards and titles already follow the owner scope they open in. ── */
+#startScrim .sec h2,#setupScrim .sec h2{font-family:var(--f-serif,'Source Serif 4',Georgia,serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;line-height:1.2;color:var(--ink);}
+#startScrim .imp-check{display:flex;align-items:center;gap:12px;min-height:48px;margin:0;font-size:var(--t-md);line-height:1.35;color:var(--ink-2);}
+#startScrim .imp-check input[type="checkbox"]{width:24px;height:24px;min-width:24px;margin:0;accent-color:#1B1916;}
+#startScrim .imp-on{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:64px;}
+#startScrim .imp-on .t{font-size:var(--t-lg);font-weight:700;color:var(--ink);}
+#startScrim .imp-on .d{font-size:var(--t-md);color:var(--ink-2);line-height:1.35;}
+#startScrim .imp-on .ic{width:36px;height:36px;}
+#startScrim .imp-on .ic svg{width:20px;height:20px;}
+#startScrim select,#startScrim input[type="text"],#startScrim input:not([type]){min-height:48px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;font-size:var(--t-md);color:var(--ink);}
+#setupScrim svg{stroke-width:1.8;}
+#setupScrim .setup-roster-row{gap:8px;margin:var(--s-2) 0 var(--s-2);}
+#setupScrim .setup-roster-row input{min-height:48px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;}
+#setupScrim .setup-roster-row .ss-trigger{min-height:48px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;}
+/* ── Example intro (#demoIntroScrim) and exit fork (#exitDemoScrim) ── */
+#demoIntroScrim .btn-primary,#exitDemoScrim .btn-primary{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:auto;min-height:48px;padding:8px 16px;line-height:1.25;text-align:center;}
+#demoIntroScrim .btn-primary span{margin-left:0;font-size:var(--t-xs);letter-spacing:.08em;opacity:.8;}
+#demoIntroScrim .sheet-body p,#exitDemoScrim .sheet-body p{font-size:var(--t-md);line-height:1.45;color:var(--ink-2);margin:0 0 var(--s-4);}
+#demoIntroScrim .btn,#exitDemoScrim .btn{width:100%;margin-top:0;margin-bottom:var(--s-2);}
+#exitDemoScrim .btn-quiet{display:flex;align-items:center;justify-content:center;min-height:48px;margin:var(--s-1) auto 0;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
 </style>
 
 </head>
