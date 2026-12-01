@@ -3058,6 +3058,84 @@ body.own .ov-wk-nav button:not(.full) svg{width:20px;height:20px;stroke-width:2.
 body.own .ov-hero .hn .ic-ck{width:22px;height:22px;stroke-width:2.2;vertical-align:-3px;}
 body.own .jf-applied{display:inline-flex;align-items:center;gap:4px;font-size:var(--t-sm);font-weight:700;}
 </style>
+<style id="shellScope">
+/* ════════ 2.547.0 stretch: crew and homeowner shells (body.shell). Same Refined Paper tokens as body.own, their own scope. Visual CSS only. ════════ */
+body.shell{
+  --paper:#EDE8DD;--surface:#FFFFFF;--surface-2:#F4F0E7;--line:#D3CAB8;--line-2:#D3CAB8;
+  --ink-2:#4A443B;--ink-3:#5C554A;--oak-ink:#6B4F2B;--ov-edge:#B9AE98;--ov-tint:#F6E4DE;--ov-cream:#D9BF90;--ov-track:#E0D9CA;
+  --t-xs:14px;--t-sm:15px;--t-md:16px;--t-lg:18px;--t-xl:24px;
+  --ov-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");
+  --own-chev-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E");
+}
+html[data-ts="l"] body.shell{--t-xs:15px;--t-sm:16px;--t-md:17.5px;--t-lg:19.5px;--t-xl:26px;}
+html[data-ts="xl"] body.shell{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;--t-xl:28px;}
+/* shared: buttons are 48px tall with 12px corners (Peter, 12/1), 1.5px border; primary = black, secondary = white outline */
+body.shell .btn{min-height:48px;border-radius:12px;font-size:var(--t-md);font-weight:700;border-width:1.5px;}
+body.shell .btn-primary{background:var(--ink);color:#fff;border-color:var(--ink);}
+body.shell .btn-secondary{background:#fff;color:var(--ink);border-color:var(--ov-edge);}
+body.shell .call-btn{display:inline-flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 20px;border-radius:12px;gap:8px;font-size:var(--t-md);font-weight:700;line-height:1;border:1.5px solid var(--ink);background:#fff;color:var(--ink);}
+body.shell .call-btn.go{background:var(--ink);color:#fff;}
+body.shell .call-btn svg{width:20px;height:20px;}
+/* shared: one title style, serif 600 at 24px, centred, on every owner sheet and page */
+body.shell .sheet-head h4,body.shell .sheet-head h3,body.shell .sheet-head h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);text-align:center;letter-spacing:-.01em;line-height:1.2;}
+body.shell #budgetScrim h4{font-size:var(--t-xl);margin-bottom:0;}
+body.shell #calview .title-screen{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;line-height:1.2;text-align:center;color:var(--ink);}
+/* shared: the bottom bar is paper with a 1px rule; its buttons are the 48px buttons above */
+body.shell .leave-bar,body.shell .action-bar{background:var(--paper);border-top:1px solid var(--line);}
+/* shared: one chevron icon, drawn from an SVG mask so it follows the text colour (the text character is hidden) */
+body.shell .row-chev,body.shell .td-chev,body.shell .bgt-chev{
+  content:"";display:block;flex:none;width:20px;height:20px;font-size:0;line-height:0;color:var(--ink-3);background:currentColor;
+  -webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
+/* shared: one joined pill track, 48px pills, selected = filled black (the home sort control) */
+body.shell .set-ts .seg,body.shell #costGroupSeg{display:flex;gap:3px;padding:3px;width:100%;background:var(--ov-track);border:0;border-radius:12px;box-shadow:none;}
+body.shell #calTabs .cal-ctrl .chip,body.shell .set-ts .seg button,body.shell #costGroupSeg button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 4px;border:0;border-radius:10px;background:transparent;font-size:var(--t-sm);font-weight:700;line-height:1;color:var(--ink-2);white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis;box-shadow:none;}
+body.shell #calTabs .cal-ctrl .chip.on,body.shell .set-ts .seg button.on,body.shell #costGroupSeg button.on{background:var(--ink);color:#fff;}
+/* shared white panel (a list of ruled rows) for owner sheets and pages */
+body.shell .own-panel{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0 0 14px;}
+body.shell .own-panel .row{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:64px;border-top:1px solid var(--line);border-bottom:0;margin:0;}
+body.shell .own-panel .row:first-child{border-top:0;}
+body.shell .own-panel .row-tap:active{background:var(--surface-2);}
+body.shell .own-panel .row-title{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+body.shell .own-panel .row-sub{font-size:var(--t-md);color:var(--ink-2);line-height:1.35;margin-top:3px;}
+body.shell .own-panel .row-aside{font-size:var(--t-sm);font-weight:700;white-space:nowrap;}
+body.shell .own-panel .row-aside.warn{color:var(--clay-ink);}
+/* the House sheet's panels and doors, as they appear on the crew and homeowner pages */
+body.shell #clBody .hs-title-btn,body.shell #svBody .hs-title-btn{min-height:48px;display:flex;align-items:center;justify-content:center;}
+body.shell #clBody .hs-sub,body.shell #svBody .hs-sub{font-size:var(--t-xs);}
+body.shell #clBody .pkt-strip,body.shell #svBody .pkt-strip{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px 14px 20px;margin:0 0 14px;}
+body.shell #clBody .pkt-strip.warn::before,body.shell #svBody .pkt-strip.warn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--clay);}
+body.shell #clBody .pkt-strip .st,body.shell #svBody .pkt-strip .st{font-size:var(--t-lg);font-weight:700;letter-spacing:0;line-height:1.25;}
+body.shell #clBody .pkt-strip .meta,body.shell #svBody .pkt-strip .meta{font-size:var(--t-sm);color:var(--ink-2);margin-top:4px;line-height:1.4;}
+body.shell #clBody .pkt-open,body.shell #svBody .pkt-open{background:#fff;border:1px solid var(--line);border-radius:16px;padding:0;margin:0 0 14px;overflow:hidden;}
+body.shell #clBody .pkt-open .h,body.shell #svBody .pkt-open .h{font-size:var(--t-lg);font-weight:700;color:var(--clay-ink);letter-spacing:0;margin:0;padding:14px 16px 10px;}
+body.shell #clBody .pkt-or,body.shell #svBody .pkt-or{align-items:flex-start;gap:12px;padding:14px 16px;min-height:64px;border-top:1px solid var(--line);}
+body.shell #clBody .pkt-or:first-of-type,body.shell #svBody .pkt-or:first-of-type{border-top:1px solid var(--line);padding-top:14px;}
+body.shell #clBody .pkt-or .k,body.shell #svBody .pkt-or .k{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+body.shell #clBody .pkt-or .m,body.shell #svBody .pkt-or .m{font-size:var(--t-md);color:var(--ink-2);margin-top:3px;line-height:1.35;font-weight:400;}
+body.shell #clBody .pkt-or .td-chev,body.shell #svBody .pkt-or .td-chev{margin-top:2px;}
+body.shell #clBody .pkt-open .td-morebtn,body.shell #svBody .pkt-open .td-morebtn{display:flex;align-items:center;justify-content:flex-start;width:100%;height:48px;min-height:48px;padding:0 16px;border-top:1px solid var(--line);font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.shell #clBody .pkt-ask,body.shell #svBody .pkt-ask{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:64px;margin:0 0 10px;gap:12px;}
+body.shell #clBody .pkt-ask > div:first-child,body.shell #svBody .pkt-ask > div:first-child{flex:1;min-width:0;}
+body.shell #clBody .pkt-ask .k,body.shell #svBody .pkt-ask .k{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
+body.shell #clBody .pkt-ask .m,body.shell #svBody .pkt-ask .m{font-size:var(--t-md);color:var(--ink-2);margin-top:3px;line-height:1.35;}
+body.shell #clBody .hs-door,body.shell #svBody .hs-door{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:72px;}
+body.shell #clBody .hs-door .k,body.shell #svBody .hs-door .k{font-size:var(--t-lg);font-weight:700;letter-spacing:0;}
+body.shell #clBody .hs-door .m,body.shell #svBody .hs-door .m{font-size:var(--t-md);font-weight:400;color:var(--ink-2);}
+body.shell .ny-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;}
+body.shell #clBody .hs-door,body.shell #svBody .hs-door{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:72px;}
+body.shell #clBody .hs-door .k,body.shell #svBody .hs-door .k{font-size:var(--t-lg);font-weight:700;letter-spacing:0;}
+body.shell #clBody .hs-door .m,body.shell #svBody .hs-door .m{font-size:var(--t-md);font-weight:400;color:var(--ink-2);}
+body.shell #clBody input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),body.shell #clBody textarea,body.shell #clBody select,body.shell #svBody input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),body.shell #svBody textarea,body.shell #svBody select{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;min-height:48px;padding:0 16px;font-size:var(--t-md);color:var(--ink);box-sizing:border-box;width:100%;}
+body.shell #clBody textarea,body.shell #svBody textarea{padding:12px 16px;}
+body.shell .sec h2,body.shell .sheet-head h4{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;}
+body.shell #clBody .cl-needs{background:#fff;border:1px solid var(--line);border-left:5px solid var(--clay);border-radius:16px;}
+body.shell #clBody .cl-needs > :first-child{font-size:var(--t-lg);font-weight:700;}
+body.shell .sv-back{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 4px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.shell #svBody .as-c{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;padding:0;}
+body.shell #clBody .cl-submit,body.shell #clBody .cl-sign{min-height:48px;height:48px;border-radius:12px;font-size:var(--t-md);font-weight:700;}
+body.shell #clBody .cl-sign{display:inline-flex;align-items:center;justify-content:center;padding:0 18px;}
+</style>
+
 </head>
 <body>
 <div class="device">
@@ -7304,7 +7382,7 @@ async function liveSignOut(){
   showSplash();
   toast('Signed out');}
 function showSplash(){
-  setChrome(true);setOwnScope(false);
+  setChrome(true);setOwnScope(false);setShellScope(false);
   _keepScrollY.home=0;_keepScrollY.house=0;_keepScrollY.packet=0;_keepScrollY.site=0;_ovSort='attn';
   try{exitHouseDesk();}catch(e){}
   try{closeHouse();}catch(e){}
@@ -9287,7 +9365,9 @@ function doLogin(){
   routeAfterLogin();
 }
 /* 2.546.0: body.own marks the owner (builder) screens; the Refined Paper tokens hang off it so crew, homeowner, guest and sign-in keep today's look */
-function setOwnScope(on){try{document.body.classList.toggle('own',!!on);}catch(e){}}
+function setOwnScope(on){try{document.body.classList.toggle('own',!!on);if(on)document.body.classList.remove('shell');}catch(e){}}
+/* 2.547.0 stretch: body.shell marks the crew and homeowner pages so they take the Refined Paper look through their own scope (never body.own); the owner book clears it */
+function setShellScope(on){try{document.body.classList.toggle('shell',!!on);}catch(e){}}
 function setChrome(dark){const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',dark?'#15130F':'#F2EEE6');document.body.classList.toggle('chrome-dark',dark);}
 function routeAfterLogin(){document.getElementById('login').classList.add('hide');setChrome(false);
   try{HouseGeo.soon();}catch(e){}
@@ -13090,7 +13170,7 @@ if(typeof document!=='undefined'){document.addEventListener('visibilitychange',f
 
 /* ════════ crew restricted view ════════ */
 let subSel=null;let subTab='todo';
-function showSubView(){setOwnScope(false);subSel=null;subTab='todo';document.getElementById('subview').classList.add('show');try{updateHeader();}catch(e){}renderSubView();}
+function showSubView(){setOwnScope(false);setShellScope(true);subSel=null;subTab='todo';document.getElementById('subview').classList.add('show');try{updateHeader();}catch(e){}renderSubView();}
 function subProjects(){const u=crewUidLive();if(u)return crewLiveProjects(u);
   const n=state.session?state.session.name:'';return state.projects.filter(p=>p.subs.some(s=>s.name===n));}
 function subTradeFor(p){const n=state.session.name;const u=crewUidLive();const s=u?crewRowOn(p,u,n):p.subs.find(x=>x.name===n);return s?{id:s.specialty,label:specLabel(s.specialty),cleared:s.cleared}:{id:'general',label:'General',cleared:null};}
@@ -13185,7 +13265,7 @@ function clientProj(){const s=state.session;
 function clientRetryHouse(){try{if(typeof Sync!=='undefined'){Sync.disconnect();if(fbConfig())Sync.init();}}catch(e){}renderClient();}
 let clientTab='home';
 let _clientMoneyOpen=false;
-function showClientView(){setOwnScope(false);const s=state.session;if(s&&s.site)Data.setActive(s.site);clientTab='home';_clientMoneyOpen=false;
+function showClientView(){setOwnScope(false);setShellScope(true);const s=state.session;if(s&&s.site)Data.setActive(s.site);clientTab='home';_clientMoneyOpen=false;
   ['home','progress','specs','docs'].forEach(x=>{const b=document.getElementById('cltab-'+x);if(b)b.classList.toggle('on',x==='home');});
   document.getElementById('clientview').classList.add('show');const b=document.getElementById('clBody');if(b)b.scrollTop=0;renderClient();}
 let _clientFocusSel=null;
