@@ -4096,15 +4096,15 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.540.0 - Schedule title and House return spot';   /* 11/30: one Schedule title and tab row on both doors; House returns to the exact spot on the house sheet. */
+const PLUMB_VERSION='2.541.0 - Schedule house tab and subline';   /* 11/30: one Schedule title and tab row on both doors; House returns to the exact spot on the house sheet. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1796900000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.540.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1797000000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.541.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -19002,8 +19002,10 @@ function openHomes(){
   openPick({title:'Find a house',options:(state.projects||[]).map(p=>({id:p.id,label:p.street||p.name,sub:(p.name||'')+(p.city?' \u00b7 '+p.city:'')})),
     onPick:id=>calPick(id)});}
 /* homes picker now rides openPick (one sheet) */
-function openIdle(){const s=document.getElementById('idleSearch');if(s)s.value='';renderIdleSheet();document.getElementById('idleScrim').classList.add('show');}
-function closeIdle(){document.getElementById('idleScrim').classList.remove('show');}
+function calFreeOn(){const c=document.getElementById('calview'),i=document.getElementById('idleScrim');return !!(c&&i&&c.classList.contains('show')&&i.classList.contains('show')&&!calIsSub()&&!calIsClient()&&!calCrewFilter);}   /* 2.541.0: Free crews is open over the Schedule, so the subline and tab follow it */
+function calFreeSync(){try{if(document.getElementById('calview').classList.contains('show'))renderCal();}catch(e){}}
+function openIdle(){const s=document.getElementById('idleSearch');if(s)s.value='';renderIdleSheet();document.getElementById('idleScrim').classList.add('show');calFreeSync();}
+function closeIdle(){document.getElementById('idleScrim').classList.remove('show');calFreeSync();}
 function renderIdleSheet(){
   const el=document.getElementById('idleBody');if(!el)return;
   if(calMonth===null){const n=new Date();calMonth=new Date(n.getFullYear(),n.getMonth(),1);}
@@ -19182,7 +19184,7 @@ function renderCal(){
   try{document.getElementById('calHdrT').textContent=calCrewFilter?calCrewFilter:(calIsSub()?'My schedule':'Schedule');}catch(e){}
   if(who)who.textContent=calCrewFilter?('Every house this crew is on. Overlap is marked')
     :calIsClient()?('Your build \u2014 '+esc((clientProj()||{}).street||(clientProj()||{}).name||''))
-    :calIsSub()?('Your schedule \u2014 '+((state.session||{}).name||'')):(fp?(fp.street||fp.name):'All houses');
+    :calIsSub()?('Your schedule \u2014 '+((state.session||{}).name||'')):(calFreeOn()?'Free crews':(fp?(fp.street||fp.name):'All houses'));   /* 2.541.0: the subline follows the active tab */
   const y=calMonth.getFullYear(),m=calMonth.getMonth();
   const first=new Date(y,m,1);const startDow=(first.getDay()+6)%7;
   const gridStart=new Date(y,m,1-startDow).getTime();
@@ -19190,11 +19192,11 @@ function renderCal(){
   const bs=calVisibleBookings();const av=calVisibleAvail();const cf=conflictIds();
   let chips='';
   if(!calIsSub()&&!calIsClient()&&!calCrewFilter){   /* 2.540.0: the same tab row from Settings and from a house */
-    const fHome=calSiteFilter!=='all'&&fp;
+    const fHome=calSiteFilter!=='all'&&fp,freeOn=calFreeOn();
     chips='<div class="cal-ctrl">'
-      +'<button class="chip'+(calSiteFilter==='all'?' on':'')+'" onclick="calPick(\'all\')">All houses</button>'
-      +'<button class="chip'+(fHome?' on':'')+'" onclick="openHomes()"'+(fHome?' title="'+esc(fp.street||fp.name)+'"':'')+'>'+(fHome?esc(String(fp.street||fp.name||'').replace(/^\d+[A-Za-z]?\s+/,'')):'One house')+'</button>'   /* 2.525.0: the street without its number fits the chip */
-      +'<button class="chip" onclick="openIdle()">Free crews</button>'
+      +'<button class="chip'+(calSiteFilter==='all'&&!freeOn?' on':'')+'" onclick="calPick(\'all\')">All houses</button>'
+      +'<button class="chip'+(fHome&&!freeOn?' on':'')+'" onclick="openHomes()"'+(fHome?' title="'+esc(fp.street||fp.name)+'"':'')+'>'+(fHome?esc(String(fp.street||fp.name||'').replace(/^\d+[A-Za-z]?\s+/,'')):'Pick a house')+'</button>'   /* 2.525.0: the street without its number fits the chip */
+      +'<button class="chip'+(freeOn?' on':'')+'" onclick="openIdle()">Free crews</button>'
       +'</div>';
   }
   const conf=calIsClient()?[]:bookingConflicts().filter(calConflictOnScreen).filter(calConflictInMonth);
