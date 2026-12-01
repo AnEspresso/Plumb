@@ -2919,6 +2919,39 @@ body.own .tl.permit-tl .tstep .dot{width:18px;height:18px;}
 body.own .tl.permit-tl .tstep .dot svg{width:10px;height:10px;}
 body.own #buildPermits .permit-neg{font-size:var(--t-sm);}
 body.own #buildPermits .empty{background:#fff;border:1px solid var(--line);border-radius:16px;font-size:var(--t-md);color:var(--ink-2);}
+/* Progress: the trades-calendar row, the overall card and each stage are white panels; Reorder stages, stage headers, inspection pills and the stage buttons are 48px taps with 12px corners */
+body.own .cal-door{min-height:56px;padding:0 16px;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;font-size:var(--t-md);font-weight:700;color:var(--ink);}
+body.own .cal-door svg{width:22px;height:22px;stroke-width:1.8;}
+body.own #buildSchedule .sec{min-height:48px;align-items:center;margin:6px 0 8px;}
+body.own .overall{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;}
+body.own .overall .pct{font-weight:600;}
+body.own .overall .meta{font-size:var(--t-sm);color:var(--ink-2);font-weight:600;}
+body.own .pbar{height:8px;background:var(--ov-track);border:0;border-radius:4px;}
+body.own .pbar > i{border-radius:4px;}
+body.own .reorder-toggle{margin:0 0 10px;}
+body.own .reorder-toggle .ro-link{box-shadow:none;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border:1.5px solid var(--ov-edge);border-radius:12px;background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;}
+body.own .reorder-toggle .ro-link svg{width:20px;height:20px;stroke-width:1.8;}
+body.own .stage{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:6px 16px 16px;margin:0 0 12px;}
+body.own .stage.cur{border:1.5px solid var(--oak);box-shadow:none;}
+body.own .stage .sh{min-height:48px;margin-bottom:2px;}
+body.own .stage .sn{font-family:var(--f-sans);font-size:var(--t-lg);font-weight:700;letter-spacing:0;line-height:1.25;}
+body.own .stage .sn .sn-chev{width:20px;height:20px;stroke-width:2.4;vertical-align:-4px;}
+body.own .st-pill{font-size:var(--t-xs);padding:6px 12px;border-radius:12px;}
+body.own .stage .note{font-size:var(--t-md);color:var(--ink-2);}
+body.own .stage .meta{font-size:var(--t-xs);}
+body.own .stage .mseg{font-size:var(--t-xs);color:var(--ink-2);}
+body.own .stage .insp{min-height:48px;padding:0 16px;border-radius:12px;font-size:var(--t-sm);font-weight:700;}
+body.own .stage .insp-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+body.own .stage .insp-row .insp{margin-top:0;}
+body.own .insp.pending{background:#fff;}
+body.own .stage .sub-actions{gap:10px;margin-top:14px;flex-wrap:wrap;}
+body.own .st-btn{min-height:48px;border-radius:12px;font-size:var(--t-md);font-weight:700;padding:0 16px;}
+body.own .st-ready{background:var(--ink);color:#fff;border:1.5px solid var(--ink);}
+body.own .st-mark{background:#fff;color:var(--ink);border:1.5px solid var(--ov-edge);}
+body.own .st-mark.done{background:#fff;color:var(--sage-ink);border-color:var(--sage);}
+body.own .st-mark.done svg{width:20px;height:20px;stroke-width:1.8;}
+/* row titles on the house pages are the Hanken 18px row title, same as the House sheet */
+body.own.on-house-desk .permit-row .pn{font-family:var(--f-sans);font-weight:700;letter-spacing:0;}
 </style>
 </head>
 <body>
