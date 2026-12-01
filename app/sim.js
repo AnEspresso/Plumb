@@ -3265,16 +3265,16 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
     var cards=[].map.call(document.querySelectorAll('#ovCards .ov-card:not(.allh)'),function(c){
       var h=c.querySelector('.ov-hero .hn');var pill=h?parseInt(h.textContent,10)||0:0;
       var rows=c.querySelectorAll('.ov-decs .ov-dec:not(.more)').length;var mo=c.querySelector('.ov-decs .ov-dec.more');
-      var m=mo?(/^\\[\\+(\\d+) more\\]$/.exec(mo.textContent)||[0,-1])[1]:0;
+      var m=mo?(/^(\\d+) more needs? you$/.exec(mo.textContent)||[0,-1])[1]:0;
       return {pill:pill,rows:rows,more:Number(m),moreTxt:mo?mo.textContent:'',st:c.querySelector('.st').textContent};});
     return {sum:sum,cross:by.cross.length,heroN:pv.n,heroLine:pv.line,bar:bar,needs:needs.length,book:book.length,allTxt:allTxt,cards:cards,
       urgentFree:book.filter(function(x){return (x.pri||0)<=1;}).length};
   })())`));
   t('2.545.0 counts: the hero count, the Needs you list, All N and the sum of the house pills plus the cross-house items are one number',N.heroN===N.needs&&N.needs===N.book&&N.book===N.sum+N.cross&&(N.allTxt===''||N.allTxt==='All '+N.needs),JSON.stringify([N.heroN,N.needs,N.book,N.sum,N.cross,N.allTxt]));
   t('2.545.0 counts: the hero line reads N need you now for the whole list (never Nothing urgent while Needs you has items)',N.bar===N.needs+(N.needs===1?' needs you now':' need you now')&&N.bar.indexOf('Nothing urgent')<0,N.bar);
-  t('2.545.0 counts: every house card shows its pill number as rows, or two rows plus [+N more] that adds up',N.cards.length>0&&N.cards.every(function(c){return c.pill===c.rows+c.more;}),JSON.stringify(N.cards.filter(function(c){return c.pill!==c.rows+c.more;})));
-  t('2.545.0 counts: a house with more than two items lists two rows and a [+N more] placeholder row',N.cards.some(function(c){return c.pill>2&&c.rows===2&&c.more===c.pill-2&&/^\[\+\d+ more\]$/.test(c.moreTxt);}),JSON.stringify(N.cards.map(function(c){return [c.pill,c.rows,c.more];})));
-  t('2.545.0 counts: the [+N more] row opens the house with the same tap as the card',$("(function(){_ovSort='attn';renderOvCards();var m=document.querySelector('#ovCards .ov-dec.more');return !!m&&/nyOpenHouse\\(/.test(m.getAttribute('onclick')||'');})()")===true);
+  t('2.545.0 counts: every house card shows its pill number as rows, or two rows plus an overflow row that adds up',N.cards.length>0&&N.cards.every(function(c){return c.pill===c.rows+c.more;}),JSON.stringify(N.cards.filter(function(c){return c.pill!==c.rows+c.more;})));
+  t('2.545.0 counts: a house with more than two items lists two rows and the overflow text',N.cards.some(function(c){return c.pill>2&&c.rows===2&&c.more===c.pill-2&&c.moreTxt===(c.pill-2===1?'1 more needs you':(c.pill-2)+' more need you');}),JSON.stringify(N.cards.map(function(c){return [c.pill,c.rows,c.more];})));
+  t('2.545.0 counts: the overflow row opens the house with the same tap as the card',$("(function(){_ovSort='attn';renderOvCards();var m=document.querySelector('#ovCards .ov-dec.more');return !!m&&/nyOpenHouse\\(/.test(m.getAttribute('onclick')||'');})()")===true);
   t('2.545.0 counts: the On deck rows are no longer cut to three book-wide (the cause of All N and the pills disagreeing)',$("(function(){var live=liveProjects();var a=_nyIssues(live).filter(function(x){return x.kind==='On deck, not booked';}).length;var b=0;live.forEach(function(p){b+=_nyIssues([p]).filter(function(x){return x.kind==='On deck, not booked';}).length;});return a===b&&a===_nyOnDeck(live).length;})()")===true&&$("String(_nyIssues)").indexOf('.slice(0,3)')<0);
   t('2.545.0 counts: the hero, the Needs you panel, the inbox and the pills all read nyBook / nyForHouse (no urgent-only filter in the hero)',$("String(allNyPreview)").indexOf('nyBook(')>=0&&$("String(allNyPreview)").indexOf('<=1')<0&&$("String(needsYouItems)").indexOf('nyBook(')>=0&&$("String(inbRaw)").indexOf('nyBook(')>=0&&$("String(_nyByHouse)").indexOf('_nySplit(')>=0);
   /* a house that has only On deck rows (Peter's real-account pattern): the hero must not say Nothing urgent */
@@ -3292,7 +3292,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   })())`));
   t('2.545.0 counts: only On deck rows, not booked: the hero says N need you now and names the top row, not Nothing urgent',F.kinds.length>=3&&F.kinds.every(function(k){return k==='On deck, not booked';})&&F.heroLine===F.heroN+' need you now'&&F.heroN===F.needs&&F.needs===F.sum&&/^On deck, not booked \u00b7 /.test(F.hot),JSON.stringify(F));
   t('2.545.0 counts: the Needs you inbox smart tab is not empty when only On deck rows exist',F.smart>0,JSON.stringify(F.smart));
-  t('2.545.0 counts: no new finished copy: the only new string is the [+N more] placeholder',$("String(nyCardBits)").indexOf("[+'+(issues.length-2)+' more]")>=0);
+  t('2.545.0 counts: the overflow row uses Agency words, no plus sign',(function(s){return /1 more needs you/.test(s)&&/\)\+' more need you'/.test(s)&&s.indexOf('[+')<0;})($("String(nyCardBits)")));
 }
 t('calendar House back is bottom row', SRC.indexOf('id="calFoot"')>=0&&SRC.indexOf('id="calDoneBtn" onclick="closeCal()"')>=0&&SRC.split('id="calview"')[1].split('id="calBody"')[0].indexOf('id="calDoneBtn"')<0);
 t('progress House sits on a paper bar', SRC.indexOf('id="deskBar"')>=0&&SRC.indexOf('id="deskBack"')>=0&&SRC.indexOf('body.on-house-desk #deskBar')>=0);

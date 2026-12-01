@@ -4214,7 +4214,7 @@ body:has(.overview.show) #devDot{bottom:calc(25px + env(safe-area-inset-bottom))
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.545.0 - Home needs-you counts';   /* 12/1: one needs-you list for the All houses hero, Needs you, All N and the house pills; a card with more than two rows shows a [+N more] placeholder row. */
+const PLUMB_VERSION='2.545.0 - Home needs-you counts';   /* 12/1: one needs-you list for the All houses hero, Needs you, All N and the house pills; a card with more than two rows shows an Agency-worded overflow row (1 more needs you / N more need you). */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
@@ -10227,8 +10227,8 @@ function nyCardBits(p){
   }
   let h='<div class="ov-decs">';
   issues.slice(0,2).forEach(function(it){h+='<div class="ov-dec"><div class="ov-k">'+esc(it.kind)+'</div><div class="ov-l">'+esc(it.line)+'</div><div class="ov-w">'+esc(nyWhoSince(it))+'</div></div>';});
-  /* 2.545.0: the pill counts every item; say so when the card lists fewer. [+N more] is a placeholder for Agency to word; a tap opens the house (same as the card). */
-  if(issues.length>2)h+='<div class="ov-dec more" onclick="nyOpenHouse(\''+String(p.id).replace(/'/g,'')+'\')">[+'+(issues.length-2)+' more]</div>';
+  /* 2.545.0: the pill counts every item; say so when the card lists fewer. the overflow row uses Agency's words; a tap opens the house (same as the card). */
+  if(issues.length>2)h+='<div class="ov-dec more" onclick="nyOpenHouse(\''+String(p.id).replace(/'/g,'')+'\')">'+(issues.length-2===1?'1 more needs you':(issues.length-2)+' more need you')+'</div>';
   return h+'</div>';
 }
 function allNyPreview(){
