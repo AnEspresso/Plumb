@@ -2825,6 +2825,18 @@ body.own #sheet .ti,body.own #sheet .sheet-select{background:#fff;border:1.5px s
 body.own #sheet .photo-drop{background:#fff;border:1.5px dashed var(--ov-edge);border-radius:16px;}
 body.own #sheet .photo-drop .t{font-size:var(--t-md);font-weight:600;color:var(--ink-2);}
 body.own #sheet .flagrow{background:#fff;border:1px solid var(--line);border-radius:16px;}
+/* ════════ 2.547.0 Look-and-feel PR 2: the eight house pages, All houses / Edit houses / Add a house, owner icon sweep ════════
+   Same body.own tokens as 2.546.0. White panels on paper, 48px taps, 12px corners, line SVG icons. No new words. */
+/* shared: search fields are white, 1.5px rule, 12px corners, 48px tall */
+body.own .searchbar{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;min-height:48px;padding:0 14px;}
+body.own .searchbar input{font-size:var(--t-md);min-height:48px;}
+body.own .searchbar svg{width:20px;height:20px;stroke-width:1.8;}
+/* Photos: each day is a white panel on the paper, 24px serif date, photo tiles keep their pictures */
+body.own #photoGroups .day-group{background:#fff;border:1px solid var(--line);border-radius:16px;padding:4px 16px 16px;margin:0 0 14px;}
+body.own #photoGroups .day-group .sec{min-height:48px;align-items:center;margin:8px 0 6px;}
+body.own #photoGroups .cell{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+body.own #photoGroups .cell .area{font-size:var(--t-xs);}
+body.own #photoGroups .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
 </style>
 </head>
 <body>
