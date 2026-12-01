@@ -3262,6 +3262,14 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.546.0 owner scope: the shared buttons are 48px tall with 12px corners and a 1.5px border', /body\.own \.btn\{[^}]*min-height:48px[^}]*border-radius:12px/.test(OB)&&/body\.own \.call-btn\{[^}]*height:48px;min-height:48px[^}]*border-radius:12px;[^}]*border:1\.5px solid/.test(OB));
   t('2.546.0 owner scope: sheet titles are Source Serif 4 600 at the 24px token, one alignment', /body\.own \.sheet-head h4,body\.own \.sheet-head h3,body\.own \.sheet-head h2\{[^}]*font-family:var\(--f-serif\);font-weight:600;font-size:var\(--t-xl\);text-align:center/.test(OB)&&/body\.own #budgetScrim h4\{font-size:var\(--t-xl\)/.test(OB)&&/body\.own #calview \.title-screen\{[^}]*font-family:var\(--f-serif\);font-weight:600;font-size:var\(--t-xl\)/.test(OB));
 }
+/* 2.546.0 House sheet */
+{
+  const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
+  const OB=O.split('</style>')[0].replace(/\s+/g,' ');
+  t('2.546.0 house sheet: "still need you" and "Still open" are white panels with a 1px rule and 16px corners (clay is only the accent)', /body\.own #houseScrim \.pkt-strip\{[^}]*background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #houseScrim \.pkt-open\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #houseScrim \.pkt-strip\.warn::before\{[^}]*background:var\(--clay\)/.test(OB));
+  t('2.546.0 house sheet: Answer, Call and OK the new dates are 48px with 12px corners (the shared call button), the title row is a 48px tap', /body\.own #houseScrim \.hs-title-btn\{min-height:48px/.test(OB)&&/body\.own \.ny-acts\{display:flex;flex-wrap:wrap;gap:10px/.test(OB)&&$("String(nyActs)").indexOf('OK the new dates')>=0);
+  t('2.546.0 house sheet: the open count, Still open, Build brief and the Done button keep their words', SRC.indexOf("' still '+(n===1?'needs':'need')+' you'")>=0&&SRC.indexOf('<div class="h">Still open</div>')>=0&&SRC.indexOf('<div class="k">Build brief</div>')>=0&&/id="houseDoneBtn" onclick="closeHouse\(\)"><span>Done<\/span>/.test(SRC));
+}
 /* ── 2.545.0 Home needs-you counts: ONE list feeds the All houses hero, the Needs you panel and All N, and the per-house pills/rows ── */
 {
   asBuilder();
