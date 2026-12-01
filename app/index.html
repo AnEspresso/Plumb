@@ -4371,15 +4371,15 @@ body.own #sheet .flagrow{background:#fff;border:1px solid var(--line);border-rad
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.546.0 - Look-and-feel PR 1';   /* 12/1: shared owner-scope Refined Paper tokens (body.own) and the six daily owner screens; Peter decided 12 px button corners */
+const PLUMB_VERSION='2.547.0 - Look-and-feel PR 2';   /* 12/1: Refined Paper on the eight house pages, All houses / Edit houses / Add a house, and the owner icon sweep (reuses the 2.546.0 body.own tokens) */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>'};
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1797500000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.546.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1797600000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.547.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
