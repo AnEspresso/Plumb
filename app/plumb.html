@@ -3166,6 +3166,84 @@ body.own #infoScrim .subrow{background:#fff;border:1px solid var(--line);border-
 body.own #infoScrim .subrow .si .n{font-size:var(--t-lg);font-weight:700;}
 body.own #infoScrim .subrow .si .d{font-size:var(--t-md);color:var(--ink-2);}
 body.own #infoScrim .subrow .td-chev{margin-left:auto;}
+/* 2.551.0 Install packet (infoScrim filled by packetHTML): header and rows in white panels, 24px serif section titles, 48px Add / In packet, the standard Got it bar. Hung off .pkt-body so other info sheets do not move. */
+body.own #infoScrim .pkt-body .sec{min-height:48px;align-items:center;margin:22px 4px 8px;}
+body.own #infoScrim .pkt-body .sec:first-child{margin-top:0;}
+body.own #infoScrim .pkt-body .sec h2{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;line-height:1.2;color:var(--ink);}
+body.own #infoScrim .pkt-top{position:relative;padding:14px 16px 14px 20px;}
+body.own #infoScrim .pkt-top:has(.pkt-strip.warn)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--clay);}
+body.own #infoScrim .pkt-top .pk-site{font-size:var(--t-lg);font-weight:700;color:var(--ink);}
+body.own #infoScrim .pkt-top .pk-trade{font-size:var(--t-sm);color:var(--ink-2);margin-top:2px;}
+body.own #infoScrim .pkt-top .pkt-head{margin:0 0 12px;}
+body.own #infoScrim .pkt-top .pkt-strip{margin:0;padding:0;background:transparent;}
+body.own #infoScrim .pkt-top .pkt-strip .st{font-size:var(--t-lg);font-weight:700;letter-spacing:0;line-height:1.25;}
+body.own #infoScrim .pkt-top .pkt-strip .meta{font-size:var(--t-sm);color:var(--ink-2);margin-top:4px;line-height:1.45;}
+body.own #infoScrim .pkt-body .money-actions{gap:10px;margin:0 0 8px;}
+body.own #infoScrim .pkt-body .money-actions .btn-secondary{min-width:96px;justify-content:center;}
+body.own #infoScrim .pkt-body .pkt-foot{font-size:var(--t-xs);color:var(--ink-2);line-height:1.5;margin-left:4px;margin-right:4px;}
+body.own #infoScrim .pkt-panel .row-main{min-width:0;}
+body.own #infoScrim .pkt-panel .row-chev{margin-left:2px;}
+body.own #infoScrim .pkt-panel .row-aside[onclick]{display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-size:var(--t-sm);font-weight:700;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+body.own #infoScrim .pkt-panel .row-aside.ok[onclick]{color:var(--sage-ink);border-color:var(--sage-ink);}
+body.own #infoScrim .pkt-panel .row-aside[onclick]:active{background:var(--surface-2);}
+body.own #infoScrim .pkt-panel .row-aside.ok:not([onclick]){color:var(--sage-ink);}
+body.own #infoScrim .pkt-notes{padding:0;}
+body.own #infoScrim .pkt-notes .pkt-foot{margin:0;padding:14px 16px;border-top:1px solid var(--line);font-size:var(--t-sm);color:var(--ink-2);line-height:1.5;}
+body.own #infoScrim .pkt-notes .pkt-foot:first-child{border-top:0;}
+body.own #infoScrim .pkt-notes .pkt-foot b{color:var(--ink);}
+body.own #infoScrim .pkt-body .pkt-banner{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px 14px 20px;margin:0 0 14px;font-size:var(--t-md);line-height:1.4;color:var(--ink-2);}
+body.own #infoScrim .pkt-body .pkt-banner b{color:var(--ink);}
+body.own #infoScrim .pkt-body .pkt-banner.warn::before,body.own #infoScrim .pkt-body .pkt-banner.ok::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--clay);}
+body.own #infoScrim .pkt-body .pkt-banner.ok::before{background:var(--sage-ink);}
+body.own #infoScrim .pkt-body .pkt-changes{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 14px;}
+body.own #infoScrim .pkt-body .pkt-changes > b{font-size:var(--t-md);}
+body.own #infoScrim .pkt-body .pkt-change{font-size:var(--t-md);}
+body.own #infoScrim .pkt-body .btn-block{min-height:48px;}
+/* 2.551.0 missed sheets (owner book only): cream boxes become white, small controls reach 48px, flat lists sit in white panels */
+body.own #infoBody .code-box,body.own #infoBody .bg-surface-2,body.own .ii-doc,body.own .so-sig,body.own .jc-inbox,body.own #infoBody .copy-chip{background:#fff;border:1px solid var(--line);}
+body.own #infoBody .code-box,body.own #infoBody .bg-surface-2.r-sm,body.own #infoBody .copy-chip{border-radius:12px;}
+body.own .ii-doc,body.own .so-sig{border-radius:16px;}
+body.own .ii-doc{min-height:64px;padding:14px 16px;}
+body.own .ii-doc .iin{font-size:var(--t-lg);font-weight:700;}
+body.own .ii-doc .iim,body.own .ii-doc .ii-open{font-size:var(--t-sm);}
+body.own .ii-doc .iim{color:var(--ink-2);}
+body.own #infoBody .copy-chip{min-height:48px;}
+body.own #infoBody .copy-chip .cc-tag{border-color:var(--line);color:var(--oak-ink);}
+body.own #infoBody .copy-chip:active{background:var(--surface-2);color:var(--ink);}
+body.own #infoBody .copy-chip:active .cc-tag{color:var(--oak-ink);border-color:var(--line);}
+body.own #ledgerBody,body.own #jcBody{background:#fff;border:1px solid var(--line);border-radius:16px;margin:0 0 14px;}
+body.own #ledgerBody{padding:2px 16px 12px;}
+body.own #ledgerBody .ld-sec{font-family:var(--f-serif);font-size:var(--t-lg);font-weight:600;color:var(--ink);margin:16px 0 4px;}
+body.own #ledgerBody .ld-li{padding:12px 0;min-height:48px;}
+body.own #ledgerBody .ld-li .ld-n{font-size:var(--t-md);font-weight:700;}
+body.own #ledgerBody .ld-li .ld-m,body.own #ledgerBody .ld-empty{font-size:var(--t-sm);color:var(--ink-2);}
+body.own #ledgerBody .ld-li b,body.own #ledgerBody .ld-sub,body.own #ledgerBody .ld-tot{font-size:var(--t-md);}
+body.own #ledgerBody .ld-tot.big{font-size:var(--t-lg);}
+body.own #jcBody{overflow:hidden;}
+body.own #jcBody .jc-row{padding:14px 16px;border:0;border-top:1px solid var(--line);}
+body.own #jcBody .jc-row:first-child{border-top:0;}
+body.own #jcBody .jc-row.jc-total{border-top:2px solid var(--line);margin-top:0;}
+body.own #jcBody .jc-name b{font-size:var(--t-lg);font-weight:700;}
+body.own #jcBody .jc-name i,body.own #jcBody .jc-nums span{font-size:var(--t-sm);color:var(--ink-2);}
+body.own #jcBody .jc-nums{font-size:var(--t-md);}
+body.own #jcBody .empty{padding:14px 16px;}
+body.own #dayBody .btn-quiet{display:flex;align-items:center;min-height:48px;padding:0;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
+body.own #dayBody .own-panel{margin-top:0;}
+body.own .sd-card{background:#fff;border-radius:16px;}
+body.own .sd-row{padding:14px 16px;min-height:48px;align-items:center;}
+body.own .sd-l{padding-top:0;font-size:var(--t-sm);color:var(--ink-2);}
+body.own .sd-v{font-size:var(--t-md);}
+body.own .sd-v a{display:inline-flex;align-items:center;min-height:48px;}
+body.own .sd-notes{background:#fff;border-radius:16px;padding:14px 16px;font-size:var(--t-md);}
+body.own #pktLogScrim .pkt-pin{width:48px;height:48px;border-radius:12px;background:#fff;}
+body.own #pktLogScrim .pkt-pin.on{background:var(--ink);border-color:var(--ink);color:#fff;}
+body.own #schedScrim .subrow .rm{min-width:48px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;}
+body.own #schedScrim .pkt-banner{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px 14px 20px;font-size:var(--t-md);line-height:1.4;color:var(--ink-2);}
+body.own #schedScrim .pkt-banner.warn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--clay);}
+body.own #recScrim .chip.more{min-width:48px;}
+body.own .rec-photo:not(.has-img){background:#fff;border:1.5px solid var(--line);border-radius:12px;min-height:48px;color:var(--ink);font-size:var(--t-md);font-weight:700;}
+body.own .rec-photo-add{display:flex;align-items:center;min-height:48px;font-size:var(--t-md);font-weight:700;}
+body.own #peopleScrim .btn .ic-cv,body.own #peopleScrim .btn .ic-ar{width:18px;height:18px;vertical-align:-4px;}
 /* Report a problem: line icons in the two kind chips (the selected one is the filled black pill) */
 body.own .seg-type button{gap:8px;}
 body.own .seg-type button .ic-ln{width:20px;height:20px;}
@@ -5007,7 +5085,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.550.0 - Install gate and guest preview';   /* 12/1: Refined Paper on the Add to Home Screen gate and the in-app guest packet preview (own scopes, not body.own) */
+const PLUMB_VERSION='2.551.0 - Install packet and missed sheets';   /* 12/1: Refined Paper on the Install packet sheet and the missed-sheet sweep (owner scope) */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5025,8 +5103,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1797900000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.550.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1798000000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.551.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -9271,11 +9349,11 @@ function renderPeople(__a,__b){
         let _pg='';
         if(_prev||_next){
           _pg='<div class="d-flex gap-2 w-full">'
-            +(_prev?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat(\''+esc(_prev)+'\')">← '+esc(_prev)+'</button>':'<div class="flex-1"></div>')
+            +(_prev?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat(\''+esc(_prev)+'\')">'+ICON.chevL+' '+esc(_prev)+'</button>':'<div class="flex-1"></div>')
             +(_next?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat(\''+esc(_next)+'\')">'+esc(_next)+' '+ICON.arrow+'</button>':'<div class="flex-1"></div>')
             +'</div>';
         }
-        foot.style.display='';foot.innerHTML='<div class="d-flex flex-col gap-2 w-full">'+_pg+'<button class="b1 b-cancel flex-1 m-0 btn btn-secondary" onclick="ctBackToCategories()">← Back to Categories</button></div>';
+        foot.style.display='';foot.innerHTML='<div class="d-flex flex-col gap-2 w-full">'+_pg+'<button class="b1 b-cancel flex-1 m-0 btn btn-secondary" onclick="ctBackToCategories()">'+ICON.chevL+' Back to Categories</button></div>';
       } else if(peopleMode==='templates'&&_ctEditing){
         foot.style.display='none';   // the in-body "Done" is the single done here
       } else if(peopleMode==='teaminvite'){
@@ -20283,7 +20361,7 @@ function renderDay(){
   }else{
     h+='<button class="btn btn-primary btn-block mt-3" onclick="openBk(null,'+calDay+')">Block this day</button>';
   }
-  el.innerHTML=h;}
+  el.innerHTML=ownRowPanels(h);}
 function bkConfirm(pid,id){const p=state.projects.find(x=>String(x.id)===String(pid));if(!p)return;bkSetStatus(p,id,'confirmed');toast('Confirmed \u2014 your builder can see it');}
 function bkDecline(pid,id){const p=state.projects.find(x=>String(x.id)===String(pid));if(!p)return;
   openConfirm({title:'Can’t make this booking?',okLabel:'Tell the builder',
@@ -21098,7 +21176,7 @@ function packetHTML(p,tradeId,subId){
       if(asideGo)a='<span class="row-aside'+ac+'" onclick="event.stopPropagation();'+asideGo+'">'+esc(aside)+'</span>';
       else a='<span class="row-aside'+ac+'">'+esc(aside)+'</span>';
     }
-    return '<div class="row'+tap+'"'+onclick+'><div class="row-main"><div class="row-title">'+esc(title)+'</div>'+(sub?('<div class="row-sub">'+esc(sub)+'</div>'):'')+'</div>'+a+(go?'<span class="row-chev">\u203a</span>':'')+'</div>';
+    return '<div class="row'+tap+'"'+onclick+'><div class="row-main"><div class="row-title">'+esc(title)+'</div>'+(sub?('<div class="row-sub">'+esc(sub)+'</div>'):'')+'</div>'+a+(go?'<span class="row-chev" aria-hidden="true"></span>':'')+'</div>';
   };
   let h='';
   h+='<div class="pkt-head"><div class="pk-site">'+esc(p.street||p.name)+(p.city?(' \u00b7 '+esc(p.city)):'')+'</div>'+(isClient?'':'<div class="pk-trade">'+esc(tl)+' install packet</div>')+'</div>';
@@ -21249,7 +21327,39 @@ function packetHTML(p,tradeId,subId){
     else if(inv)h+='<div class="pkt-foot mt-2">Invite code <b>'+esc(inv.code)+'</b> \u2014 waiting for them to join.</div>';
     if(!bk)h+='<div class="pkt-foot mt-2">No dates yet. When you tap Text this link, you pick a start date first. '+esc(sb.name)+' can confirm it or suggest another.</div>';
   }
-  return h;}
+  return pktPanels(h);}
+/* 2.551.0: on the owner book the packet reads like the house sheet: the header, each run of rows and the notes sit in white panels.
+   Markup grouping only (same words, same handlers); crew and homeowner views get the string untouched. */
+function pktPanels(h){
+  try{
+    if(!document.body||!document.body.classList.contains('own'))return h;
+    const d=document.createElement('div');d.innerHTML=h;
+    const out=document.createElement('div');
+    let cur=null,kind='';
+    const put=function(k,cls,el){if(!cur||kind!==k){cur=document.createElement('div');cur.className='own-panel pkt-panel'+cls;kind=k;out.appendChild(cur);}cur.appendChild(el);};
+    [].slice.call(d.children).forEach(function(el){
+      const cl=el.classList;
+      if(cl.contains('row'))put('row','',el);
+      else if(cl.contains('pkt-head')||cl.contains('pkt-strip'))put('top',' pkt-top',el);
+      else if(cl.contains('pkt-foot')&&!cl.contains('mb-2')&&!cl.contains('mt-1'))put('note',' pkt-notes',el);
+      else{cur=null;kind='';out.appendChild(el);}
+    });
+    return '<div class="pkt-body">'+out.innerHTML+'</div>';
+  }catch(e){return h;}
+}
+/* 2.551.0: owner sheets with a flat run of .row markup: each run of rows sits in one white panel (markup grouping only, same words and handlers). Crew and homeowner views get the string untouched. */
+function ownRowPanels(h){
+  try{
+    if(!document.body||!document.body.classList.contains('own'))return h;
+    const d=document.createElement('div');d.innerHTML=h;
+    const out=document.createElement('div');let cur=null;
+    [].slice.call(d.children).forEach(function(el){
+      if(el.classList.contains('row')){if(!cur){cur=document.createElement('div');cur.className='own-panel';out.appendChild(cur);}cur.appendChild(el);}
+      else{cur=null;out.appendChild(el);}
+    });
+    return out.innerHTML;
+  }catch(e){return h;}
+}
 function openPacket(subId){const sb=P().subs.find(x=>x.id===subId);if(!sb)return;
   logEvent('packetViewed',sb.name+' ('+specLabel(sb.specialty)+')');
   _pktCtx={pid:P().id,trade:sb.specialty,subId:sb.id,subName:sb.name};
