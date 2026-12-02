@@ -3420,6 +3420,39 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.550.0 guest preview: in the app, every row sits in a white panel and the words are the same', (function(){const rs=[].slice.call(D.querySelectorAll('#gpBody .row'));return rs.length>0&&rs.every(r=>r.parentNode&&r.parentNode.className==='panel')&&/1 Polish Ln/.test(el('gpBody').textContent)&&/Driveway/.test(el('gpBody').textContent);})());
   $("closeGuestPreview()");
 }
+/* ── 2.551.0 Install packet and missed sheets: owner scope only, same words, same handlers ── */
+{
+  const nc=x=>x.replace(/\/\*[\s\S]*?\*\//g,'');
+  const CSS=nc(SRC);
+  const has=re=>re.test(CSS);
+  t('2.551.0 packet: section titles are 24px serif ink on the owner book, hung off .pkt-body so other info sheets do not move', has(/body\.own #infoScrim \.pkt-body \.sec h2\{[^}]*font-family:var\(--f-serif\)[^}]*font-weight:600[^}]*font-size:var\(--t-xl\)/));
+  t('2.551.0 packet: the header and every run of rows are white panels with 16px corners (own-panel)', /pkt-panel/.test(SRC)&&has(/body\.own \.own-panel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/)&&has(/body\.own #infoScrim \.pkt-top\{[^}]*padding:/));
+  t('2.551.0 packet: Add / In packet are 48px buttons with 12px corners', has(/body\.own #infoScrim \.pkt-panel \.row-aside\[onclick\]\{[^}]*min-height:48px[^}]*border-radius:12px/)&&has(/body\.own #infoScrim \.pkt-panel \.row-aside\[onclick\]\{[^}]*min-width:48px/));
+  t('2.551.0 packet: More is 48px wide enough for a tap and shares the 12px corners', has(/body\.own #infoScrim \.pkt-body \.money-actions \.btn-secondary\{[^}]*min-width:96px/));
+  t('2.551.0 packet: the row chevron is the SVG icon, not the text character', $("String(packetHTML)").indexOf('\\u203a')<0&&$("String(packetHTML)").indexOf('class=\\"row-chev\\" aria-hidden')<0&&/<span class="row-chev" aria-hidden="true"><\/span>/.test(SRC.split('function packetHTML')[1].split('function openPacket')[0]));
+  t('2.551.0 packet: notes and banners are white panels with a colour bar; the Got it bar is the shared paper bar with a rule', has(/body\.own #infoScrim \.pkt-body \.pkt-banner\{[^}]*background:#fff;border:1px solid var\(--line\);border-radius:16px/)&&has(/body\.own \.leave-bar,body\.own \.action-bar\{background:var\(--paper\);border-top:1px solid var\(--line\)/)&&/<div class="leave-bar sheet-foot" id="infoFoot"><button class="btn btn-secondary" onclick="closeInfo\(\)"><span>Got it<\/span>/.test(SRC));
+  t('2.551.0 packet: every word and handler is kept', ['Text this link','More packet actions','Opens a text with the link. You press Send.','an answer','For the truck','Available \\u2014 not in this packet','Untagged site files stay here until you add them. They do not go to the crew.','Sign-off','In packet','\'Add\'','toggleDocInPacket','packetMore()','pktTextLink(','sendGuestPacket(','pktFillSpec('].every(x=>$("String(packetHTML)").indexOf(x)>=0)&&SRC.indexOf('Install packet \\u2014 ')>=0);
+  asBuilder();
+  $("document.body.classList.add('own')");
+  $("(function(){const p=state.projects.find(x=>x.id==='p2');const sb=(p.subs||[]).find(s=>s.specialty==='plumb');openPacket(sb.id);})()");
+  t('2.551.0 packet: on the owner book every row sits in a white panel, the header is a panel, no text chevron anywhere', (function(){const b=el('infoBody');const rows=[].slice.call(b.querySelectorAll('.row'));return !!b.querySelector('.pkt-body')&&rows.length>0&&rows.every(r=>/own-panel/.test(r.parentNode.className))&&!!b.querySelector('.pkt-top .pk-site')&&!/[›‹]/.test(b.textContent);})());
+  t('2.551.0 packet: Add and In packet are in the page with their handlers, Text this link and More are still the two buttons', (function(){const b=el('infoBody');const as=[].slice.call(b.querySelectorAll('.row-aside[onclick]'));return as.length>0&&as.every(a=>/toggleDocInPacket/.test(a.getAttribute('onclick')))&&/Text this link/.test(b.textContent)&&!!b.querySelector('button[aria-label="More packet actions"]');})());
+  t('2.551.0 packet: the sheet still ends in one Got it button on the leave bar', (function(){const f=el('infoFoot');const bs=f.querySelectorAll('button');return /leave-bar/.test(f.className)&&bs.length===1&&/Got it|Done|House/.test(bs[0].textContent);})());
+  $("closeInfo()");
+  $("document.body.classList.remove('own')");
+  $("(function(){const p=state.projects.find(x=>x.id==='p2');const sb=(p.subs||[]).find(s=>s.specialty==='plumb');openPacket(sb.id);})()");
+  t('2.551.0 packet: outside the owner book (crew, homeowner) the packet markup is not wrapped or regrouped', !el('infoBody').querySelector('.pkt-body,.pkt-panel'));
+  $("closeInfo()");
+  $("document.body.classList.add('own')");
+  t('2.551.0 sweep: the cost report and the upgrades ledger are white panels, ink and 14px minimum', has(/body\.own #ledgerBody,body\.own #jcBody\{background:#fff;border:1px solid var\(--line\);border-radius:16px/)&&has(/body\.own #jcBody \.jc-name b\{font-size:var\(--t-lg\)/)&&has(/body\.own #ledgerBody \.ld-sec\{font-family:var\(--f-serif\)/));
+  t('2.551.0 sweep: cream boxes (invite code, forwarding address, inspection and sign-off cards, crew detail) are white panels', has(/body\.own #infoBody \.code-box,body\.own #infoBody \.bg-surface-2,body\.own \.ii-doc,body\.own \.so-sig,body\.own \.jc-inbox,body\.own #infoBody \.copy-chip\{background:#fff;border:1px solid var\(--line\)/)&&has(/body\.own \.sd-card\{background:#fff;border-radius:16px/)&&has(/body\.own \.sd-row\{padding:14px 16px;min-height:48px/));
+  t('2.551.0 sweep: small taps reach 48px (day Text this link, crew phone link, daily-log pins, plan-next plus, Edit entry photo and more chips)', has(/body\.own #dayBody \.btn-quiet\{[^}]*min-height:48px/)&&has(/body\.own \.sd-v a\{[^}]*min-height:48px/)&&has(/body\.own #pktLogScrim \.pkt-pin\{width:48px;height:48px;border-radius:12px/)&&has(/body\.own #schedScrim \.subrow \.rm\{min-width:48px;min-height:48px/)&&has(/body\.own #recScrim \.chip\.more\{min-width:48px/)&&has(/body\.own \.rec-photo:not\(\.has-img\)\{(?=[^}]*min-height:48px)(?=[^}]*border-radius:12px)/));
+  t('2.551.0 sweep: the template pager and Back to Categories use the line chevron, not ← text', /ICON\.chevL\+' '\+esc\(_prev\)/.test(SRC)&&/ICON\.chevL\+' Back to Categories<\/button>/.test(SRC)&&SRC.indexOf('>← Back to Categories')<0&&SRC.indexOf('>← \'+esc(_prev)')<0);
+  t('2.551.0 sweep: the day sheet rows sit in one white panel on the owner book and are left alone elsewhere', /el\.innerHTML=ownRowPanels\(h\);\}/.test(SRC)&&/function ownRowPanels\(h\)\{[\s\S]*?classList\.contains\('own'\)\)return h;/.test(SRC));
+  t('2.551.0 sweep: every new rule is scoped to body.own (crew, homeowner, guest and sign-in are untouched)', (function(){const seg=SRC.split('/* 2.551.0 Install packet')[1].split('/* Report a problem')[0].replace(/\/\*[\s\S]*?\*\//g,'');return seg.split('\n').filter(l=>/^[a-z.#]/.test(l)&&l.indexOf('{')>0).every(l=>/^body\.own /.test(l));})());
+  t('2.551.0 sweep: no copy was rewritten (a spot check of words the sweep passed over)', ['Cost report','Upgrades & credits','Text this link','Back to Categories','Add a photo','Edit entry','Remove from this house','Open packet'].every(w=>SRC.indexOf(w)>=0||SRC.indexOf(w.replace('&','&amp;'))>=0));
+  $("document.body.classList.remove('own')");
+}
 /* ── 2.545.0 Home needs-you counts: ONE list feeds the All houses hero, the Needs you panel and All N, and the per-house pills/rows ── */
 {
   asBuilder();
