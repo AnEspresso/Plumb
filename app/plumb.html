@@ -2871,26 +2871,30 @@ body.own #issueList{margin-top:12px;}
 body.own #issueList .item > button{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;min-height:48px;margin:-6px -8px -6px 0;padding:0;}
 body.own #issueList .item > button svg{width:28px;height:28px;stroke-width:1.8;}
 body.own #issueList .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
-/* Daily log: the summary cards, "Who was here today" and the dated history are white panels with firm rules; Recent is the white item cards above */
-body.own .site-summary .ss-row{min-height:32px;}
-body.own .ss-name{font-size:var(--t-md);font-weight:700;color:var(--ink-2);}
-body.own .ss-pct{font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
-body.own .ss-bar{height:8px;border-radius:4px;background:var(--ov-track);}
-body.own .ss-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:72px;}
-body.own .ss-card.hot{border-color:var(--clay);border-width:1.5px;}
-body.own .ss-k{font-size:var(--t-sm);color:var(--ink-2);}
-body.own .daylog{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:14px 16px;min-height:72px;margin:0 0 14px;}
-body.own .daylog .ic{width:44px;height:44px;border-radius:12px;background:var(--ov-track);}
-body.own .daylog .ic svg{width:22px;height:22px;stroke-width:1.8;}
-body.own .daylog .b .t{font-size:var(--t-lg);font-weight:700;letter-spacing:0;}
-body.own .daylog .b .s{font-size:var(--t-md);color:var(--ink-2);}
-body.own .daylog .go svg{width:20px;height:20px;stroke-width:2.4;}
-body.own #logHistory{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0 0 14px;}
-body.own #logHistory:empty{display:none;}
-body.own #logHistory .row{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:64px;border:0;border-top:1px solid var(--line);margin:0;}
-body.own #logHistory .row:first-child{border-top:0;}
-body.own #logHistory .row-title{font-size:var(--t-lg);font-weight:700;}
-body.own #logHistory .row-sub{font-size:var(--t-md);color:var(--ink-2);line-height:1.35;margin-top:3px;}
+/* Daily log board (2.552.0, Direction B): Today first, then Recent, as white panels with firm rules. The homeowner Updates page wears the same board (see body.shell copy in the shell block). */
+body.own .lgb{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0 0 14px;}
+body.own .lgb .lgb-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:14px 16px;border:0;border-top:1px solid var(--line);border-radius:0;margin:0;background:transparent;box-shadow:none;text-align:left;font-family:inherit;color:var(--ink);cursor:default;-webkit-tap-highlight-color:transparent;}
+body.own .lgb button.lgb-row{cursor:pointer;}
+body.own .lgb button.lgb-row:active{background:var(--surface-2);}
+body.own .lgb .lgb-row:first-child{border-top:0;}
+body.own .lgb .lgb-day,body.own .lgb .lgb-recent{align-items:flex-start;}
+body.own .lgb .lgb-note{align-items:flex-start;gap:13px;}
+body.own .lgb .main{flex:1;min-width:0;}
+body.own .lgb .dh{font-size:var(--t-lg);font-weight:700;line-height:1.25;letter-spacing:0;}
+body.own .lgb .dsub{font-size:var(--t-md);color:var(--ink-2);line-height:1.4;margin-top:3px;font-weight:400;}
+body.own .lgb .dsub.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+body.own .lgb .mark{margin-top:8px;display:flex;}
+body.own .lgb .lgb-go{flex:none;width:20px;height:20px;color:var(--ink-3);align-self:center;}
+body.own .lgb .lgb-day .lgb-go,body.own .lgb .lgb-recent .lgb-go{align-self:flex-start;margin-top:2px;}
+body.own .lgb .lgb-go svg{width:20px;height:20px;display:block;}
+body.own .lgb .lgb-note .body{flex:1;min-width:0;display:flex;flex-direction:column;}
+body.own .lgb .lgb-note .cap{font-size:var(--t-lg);font-weight:700;line-height:1.3;letter-spacing:0;}
+body.own .lgb .lgb-note .meta{margin-top:8px;padding-top:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;}
+body.own .lgb .thumb.sm{width:48px;height:48px;}
+body.own .lgb .tag{font-size:var(--t-xs);font-weight:700;background:var(--ov-track);border:1px solid transparent;color:var(--ink-2);padding:4px 10px;border-radius:16px;line-height:1.2;}
+body.own .lgb .tag.area,body.own .lgb .tag.ho{color:var(--oak-ink);}
+body.own .lgb .tag.share{background:#fff;border-color:var(--ov-edge);padding:3px 9px;color:var(--ink-2);}
+body.own .lgb .when,body.own .lgb .status{font-size:var(--t-xs);}
 body.own #view-log .sec{min-height:48px;align-items:center;margin:14px 0 8px;}
 body.own #view-log .ov-field{min-height:48px;border-radius:12px;}
 /* Permits: the town card and each permit are white panels on paper; names, the status select, remove and the timeline steps are 48px taps */
@@ -3325,6 +3329,30 @@ body.shell .sv-back{display:inline-flex;align-items:center;gap:6px;min-height:48
 body.shell #svBody .as-c{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;padding:0;}
 body.shell #clBody .cl-submit,body.shell #clBody .cl-sign{min-height:48px;height:48px;border-radius:12px;font-size:var(--t-md);font-weight:700;}
 body.shell #clBody .cl-sign{display:inline-flex;align-items:center;justify-content:center;padding:0 18px;}
+/* 2.552.0 Daily log board: the homeowner Updates page wears the builder's board (same rules as body.own .lgb above) */
+body.shell .lgb{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0 0 14px;}
+body.shell .lgb .lgb-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:14px 16px;border:0;border-top:1px solid var(--line);border-radius:0;margin:0;background:transparent;box-shadow:none;text-align:left;font-family:inherit;color:var(--ink);cursor:default;-webkit-tap-highlight-color:transparent;}
+body.shell .lgb button.lgb-row{cursor:pointer;}
+body.shell .lgb button.lgb-row:active{background:var(--surface-2);}
+body.shell .lgb .lgb-row:first-child{border-top:0;}
+body.shell .lgb .lgb-day,body.shell .lgb .lgb-recent{align-items:flex-start;}
+body.shell .lgb .lgb-note{align-items:flex-start;gap:13px;}
+body.shell .lgb .main{flex:1;min-width:0;}
+body.shell .lgb .dh{font-size:var(--t-lg);font-weight:700;line-height:1.25;letter-spacing:0;}
+body.shell .lgb .dsub{font-size:var(--t-md);color:var(--ink-2);line-height:1.4;margin-top:3px;font-weight:400;}
+body.shell .lgb .dsub.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+body.shell .lgb .mark{margin-top:8px;display:flex;}
+body.shell .lgb .lgb-go{flex:none;width:20px;height:20px;color:var(--ink-3);align-self:center;}
+body.shell .lgb .lgb-day .lgb-go,body.shell .lgb .lgb-recent .lgb-go{align-self:flex-start;margin-top:2px;}
+body.shell .lgb .lgb-go svg{width:20px;height:20px;display:block;}
+body.shell .lgb .lgb-note .body{flex:1;min-width:0;display:flex;flex-direction:column;}
+body.shell .lgb .lgb-note .cap{font-size:var(--t-lg);font-weight:700;line-height:1.3;letter-spacing:0;}
+body.shell .lgb .lgb-note .meta{margin-top:8px;padding-top:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;}
+body.shell .lgb .thumb.sm{width:48px;height:48px;}
+body.shell .lgb .tag{font-size:var(--t-xs);font-weight:700;background:var(--ov-track);border:1px solid transparent;color:var(--ink-2);padding:4px 10px;border-radius:16px;line-height:1.2;}
+body.shell .lgb .tag.area,body.shell .lgb .tag.ho{color:var(--oak-ink);}
+body.shell .lgb .tag.share{background:#fff;border-color:var(--ov-edge);padding:3px 9px;color:var(--ink-2);}
+body.shell .lgb .when,body.shell .lgb .status{font-size:var(--t-xs);}
 </style>
 <style id="entryScope">
 /* ════════ 2.549.0 Look-and-feel PR 3: sign-in (#login), Welcome fork, Example intro. Their own scope (not body.own, not body.shell). Same Refined Paper tokens. Visual CSS only. ════════ */
@@ -4717,16 +4745,8 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
   <main id="main">
     <section class="view active" id="view-log">
-      <div id="siteSummary" class="site-summary"></div>
       <button class="ov-field site-field" onclick="openFieldNote()" aria-label="Field Notes"><svg class="cam" viewBox="0 0 128 80" aria-hidden="true"><defs><clipPath id="siteLens"><circle cx="64" cy="52" r="14"/></clipPath></defs><rect x="16" y="20" width="96" height="50" rx="11" fill="#FBF9F4" stroke="#B0895A" stroke-width="1.7"/><path d="M52 20V15h24v5" fill="none" stroke="#B0895A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><text x="64" y="32.5" text-anchor="middle" fill="#B0895A" font-family="Source Serif 4, Georgia, serif" font-size="7.6" font-weight="600" letter-spacing="1.7">FIELD NOTES</text><circle cx="64" cy="52" r="16" fill="none" stroke="#1B1916" stroke-width="1.55"/><circle cx="64" cy="52" r="14" fill="#F2EEE6"/><g clip-path="url(#siteLens)" fill="none" stroke="#1B1916" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><line x1="48" y1="62" x2="80" y2="62" stroke="#B0895A" stroke-width="1.8"/><path d="M52 62V40h24v22"/><polyline points="48,42 64,28 80,42"/><rect x="60" y="50" width="8" height="12"/></g></svg><span class="fn-l">Add a field note<small>Photo, note, or a problem</small></span></button>
-      <div class="daylog" onclick="openSheet(true)">
-        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h10"/></svg></div>
-        <div class="b"><div class="t" id="logTitle">Who was here today</div><div class="s" id="logSub">Crews on site and what got done</div></div>
-        <div class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></div>
-      </div>
-      <div id="logHistory"></div>
-      <div class="sec"><h2>Recent</h2></div>
-      <div class="feed" id="feed"></div>
+      <div id="logBoard"></div>
       <div class="copyright" id="copyright">© 2026 SitePlumb</div>
     </section>
 
@@ -5085,7 +5105,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.551.0 - Install packet and missed sheets';   /* 12/1: Refined Paper on the Install packet sheet and the missed-sheet sweep (owner scope) */
+const PLUMB_VERSION='2.552.0 - Daily log board';   /* 12/2: Daily log Direction B, Today first and Field Notes stays */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5103,8 +5123,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1798000000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.551.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1798100000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.552.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6490,15 +6510,7 @@ function navRestorePacket(){
 function navPacketStillOpen(){const el=document.getElementById('infoScrim');return !!(el&&el.classList.contains('show')&&_pktCtx);}
 
 /* ════════ render ════════ */
-function renderFeed(){
-  document.getElementById('feed').innerHTML=[...visibleItems()].sort((a,b)=>b.t-a.t).map((it,i)=>`
-    <div class="item tappable" style="animation-delay:${i*55}ms" onclick="openRecord(${it.id})">
-      <div class="thumb">${thumbHTML(it)}</div>
-      <div class="body"><div class="cap">${esc(it.cap)}</div>
-        <div class="meta"><span class="tag area">${esc(areaText(it.area))}</span>${it.client?'<span class="tag ho">Homeowner</span>':''}${(it.crew&&it.crew!==it.area)?`<span class="tag">${esc(it.crew)}</span>`:''}${it.issue?`<span class="status ${it.status}"><span class="d"></span>${it.status==='open'?'Open':'Closed'}</span>`:''}<span class="when">${timeAgo(it.t)}</span></div>
-      </div>
-    </div>`).join('')||`<div class="empty">No entries yet. Tap Who was here today to start the record.</div>`;
-}
+function renderFeed(){renderLogBoard();}   /* 2.552.0: the old Recent list is the board now */
 function renderPhotos(){
   const wrap=document.getElementById('photoGroups');if(!wrap)return;
   const byDay={};
@@ -6824,47 +6836,63 @@ function todayStr(){const x=new Date();const p=v=>String(v).padStart(2,'0');retu
 function dateStrFrom(t){const x=new Date(t);const p=v=>String(v).padStart(2,'0');return x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate());}
 function fmtLogDate(d){if(d===todayStr())return 'Today';if(d===dateStrFrom(Date.now()-864e5))return 'Yesterday';
   const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});}
-function renderDayLog(){
-  const logs=(P().logs||[]).slice().sort((a,b)=>a.date<b.date?1:-1);
-  const today=logs.find(l=>l.date===todayStr());
-  /* The button stays a button. It used to wear today's text as its subtitle,
-     which made the way IN look like the record itself - the record is the list
-     below, where today reads as Today alongside every other day. */
-  document.getElementById('logTitle').textContent='Who was here today';
-  document.getElementById('logSub').textContent='Crews on site and what got done';
-  const wrap=document.getElementById('logHistory');if(!wrap)return;
-  wrap.innerHTML=logs.length?logs.map(l=>`<div class="row row-tap" onclick="openSheet(true,'${l.date}')">
-    <div class="row-main"><div class="row-title">${fmtLogDate(l.date)}</div><div class="row-sub">${esc(l.text)}</div></div>
-    <span class="row-chev">\u203a</span></div>`).join(''):'';
+/* ── 2.552.0 The board (Direction B): Today first, then Recent. One builder page, one homeowner page, same shape.
+   Reads what is already stored: day entries (p.logs: date, text, share) and field notes (p.items: t, cap, share, photoId). ── */
+const LG_CHEV='<span class="lgb-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>';
+function logBoardDays(p,sharedOnly){
+  const days={};
+  const day=d=>days[d]||(days[d]={date:d,log:null,notes:[]});
+  (p.logs||[]).filter(l=>l&&l.date&&(!sharedOnly||l.share)).forEach(l=>{day(l.date).log=l;});
+  (p.items||[]).filter(it=>it&&(!it.sample||state.showSamples)&&(!sharedOnly||it.share)).sort((a,b)=>(b.t||0)-(a.t||0)).forEach(it=>{day(dateStrFrom(it.t||0)).notes.push(it);});
+  return days;
 }
-function renderAll(){if(!P()){try{updateHeader();}catch(e){}return;}renderSiteSummary();renderFeed();renderDayLog();renderPhotos();renderIssues();renderDocs();renderBuild();renderSelections();}
-function renderSiteSummary(){
-  const el=document.getElementById('siteSummary');if(!el)return;
-  const p=P();if(!p){el.innerHTML='';return;}
-  // current stage + overall %
-  const SS=stagesFor(p);const onDeck=onDeckOf(p);const pct=overallPct(p);
-  const stageName=onDeck?onDeck.name:(pct>=100?'Complete':'Not started');
-  // what the job is waiting on (mirror the Decisions \u2018Waiting on\u2019 pane)
-  const items=ovItems(p).filter(it=>it.issue&&it.status==='open').length;
-  const sels=(p.selections||[]);const SI=st=>{const i=SEL_STATUS.indexOf(st);return i<0?0:i;};
-  const awaiting=sels.filter(s=>SI(s.status)>=1&&!s.approved).length;
-  const extra=[...new Set(sels.map(s=>s.cat||'Other'))].filter(c=>!SEL_CATS.includes(c));
-  const pendingCats=[...SEL_CATS,...extra].filter(c=>!sels.some(s=>(s.cat||'Other')===c)).length;
-  const waiting=items+awaiting+pendingCats;
-  // next crew day \u2014 soonest non-declined booking ending today or later
-  const today=dayStart(Date.now());
-  const next=(p.bookings||[]).filter(b=>(b.status||'confirmed')!=='declined'&&b.end>=today).sort((a,b)=>a.start-b.start)[0];
-  const dfmt=ts=>new Date(ts).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
-  const nextLine=next?`${esc(next.subName||next.trade||'Crew')} \u00b7 ${next.start<=today?'today':dfmt(next.start)}`:'No crew scheduled';
-  el.innerHTML=`
-    <div class="ss-stage"><div class="ss-row"><span class="ss-name">${esc(stageName)}</span><span class="ss-pct">${pct}%</span></div>
-      <div class="ss-bar"><span style="width:${pct}%"></span></div></div>
-    <div class="ss-cards">
-      <button class="ss-card${waiting?' hot':''}" onclick="go('decisions')">
-        <div class="ss-num">${waiting}</div><div class="ss-k">${waiting?(waiting===1?'decision open':'decisions open'):'all clear'}</div></button>
-      <button class="ss-card" onclick="openNextSite()">
-        <div class="ss-next">${nextLine}</div><div class="ss-k">next on site</div></button>
-    </div>`;}
+function logBoardNote(it,client){
+  const open=client?(it.photoId?`openLightbox(${it.id})`:''):`openRecord(${it.id})`;
+  const meta=`<span class="tag area">${esc(areaText(it.area))}</span>`
+    +(client?'':(it.client?'<span class="tag ho">Homeowner</span>':'')+((it.crew&&it.crew!==it.area)?`<span class="tag">${esc(it.crew)}</span>`:'')+(it.issue?`<span class="status ${it.status}"><span class="d"></span>${it.status==='open'?'Open':'Closed'}</span>`:'')+(it.share?'<span class="tag share">Shared</span>':''))
+    +`<span class="when">${timeAgo(it.t)}</span>`;
+  return `<${open?'button type="button"':'div'} class="lgb-row lgb-note"${open?` onclick="${open}"`:''}><div class="thumb">${thumbHTML(it)}</div><div class="body"><div class="cap">${esc(it.cap)}</div><div class="meta">${meta}</div></div></${open?'button':'div'}>`;
+}
+function logBoardHTML(p,client){
+  const days=logBoardDays(p,client);const td=todayStr();
+  const keys=Object.keys(days).sort().reverse();
+  let h='';
+  /* Today: the write-up, its share mark, then today's notes and photos (newest first), then one next-on-site row for the builder */
+  const t=days[td]||{log:null,notes:[]};
+  let next='';
+  if(!client&&(state.session||{}).role==='builder'){
+    const today=dayStart(Date.now());
+    const nx=(p.bookings||[]).filter(b=>(b.status||'confirmed')!=='declined'&&b.end>=today).sort((a,b)=>a.start-b.start)[0];
+    const dfmt=ts=>new Date(ts).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+    const nextLine=nx?`${esc(nx.subName||nx.trade||'Crew')} · ${nx.start<=today?'today':dfmt(nx.start)}`:'No crew scheduled';
+    next=`<button type="button" class="lgb-row lgb-next" id="logNext" onclick="openNextSite()"><div class="main"><div class="dh">${nextLine}</div><div class="dsub">next on site</div></div>${LG_CHEV}</button>`;
+  }
+  let head='';
+  if(t.log){
+    head=`<${client?'div':'button type="button"'} class="lgb-row lgb-day"${client?'':` onclick="openSheet(true,'${t.log.date}')"`}><div class="main"><div class="dh">Today</div><div class="dsub">${esc(t.log.text)}</div>`
+      +(!client&&t.log.share?'<div class="mark"><span class="tag share">Shared with homeowner</span></div>':'')+`</div>${client?'':LG_CHEV}</${client?'div':'button'}>`;
+  }else if(!client){
+    head=`<button type="button" class="lgb-row lgb-day" onclick="openSheet(true)"><div class="main"><div class="dh">Who was here today</div><div class="dsub">Crews on site and what got done</div></div>${LG_CHEV}</button>`;
+  }
+  const todayBody=head+t.notes.map(it=>logBoardNote(it,client)).join('')+next;
+  if(todayBody)h+=`<div class="lgb" id="logToday">${todayBody}</div>`;
+  /* Recent: earlier days, newest first. A day shows its write-up, or its first note when there is none, and one thumbnail when it has a note. */
+  const rows=keys.filter(d=>d!==td).map(d=>{
+    const dd=days[d],n=dd.notes[0];
+    const txt=dd.log?dd.log.text:(n?n.cap:'');
+    const open=client?((n&&n.photoId)?`openLightbox(${n.id})`:''):(dd.log?`openSheet(true,'${dd.log.date}')`:(n?`openRecord(${n.id})`:''));
+    const thumb=n?`<div class="thumb sm">${thumbHTML(n)}</div>`:'';
+    return `<${open?'button type="button"':'div'} class="lgb-row lgb-recent"${open?` onclick="${open}"`:''}><div class="main"><div class="dh">${fmtLogDate(d)}</div><div class="dsub clamp">${esc(txt)}</div></div>${thumb}${open?LG_CHEV:''}</${open?'button':'div'}>`;
+  }).join('');
+  if(rows)h+=`<div class="sec"><h2>Recent</h2></div><div class="lgb" id="logRecent">${rows}</div>`;
+  return h;
+}
+function renderLogBoard(){
+  const el=document.getElementById('logBoard');if(!el||!P())return;
+  el.innerHTML=logBoardHTML(P(),false);
+}
+function renderDayLog(){renderLogBoard();}
+function renderAll(){if(!P()){try{updateHeader();}catch(e){}return;}renderLogBoard();renderPhotos();renderIssues();renderDocs();renderBuild();renderSelections();}
 let _nextExpanded=false,_nextCands=[],_nextPid=null,_nextSort='soonest',_nextForce=false;
 function openNextSite(pid){_nextExpanded=false;_nextForce=false;_nextPid=(pid!=null?pid:(P()&&P().id));renderNext();document.getElementById('nextScrim').classList.add('show');}
 function setNextSort(s){_nextSort=s;_nextExpanded=false;renderNext();}
@@ -8650,8 +8678,8 @@ teamLegacy:[
  {sel:'#ovToday',title:'Today',body:'SitePlumb watches every job and tells you what needs you \u2014 a crew arriving before specs are signed, a crew double-booked, a house gone quiet.'},
  {sel:'#ovCompanyBtn',title:'Company',body:'One button for everything company-wide: your trades calendar, invoices, crew roster, team, and adding a job.'},
  {sel:'#ovCards .ov-card',title:'Your jobs',body:'Each house shows its open count, progress, and what\u2019s on deck. We\u2019ll step into one now.',nav:()=>{try{showOverview();}catch(e){}}},
- {sel:'#siteSummary',title:'The site at a glance',body:'A job opens calm: current stage and %, what it\u2019s waiting on, and who\u2019s next on site.',nav:()=>{try{const sp=state.projects||[];const pick=sp.find(p=>!p.sample)||sp[0];if(pick)openSiteFromOverview(pick.id);}catch(e){}}},
- {sel:'#siteSummary .ss-card:last-child',title:'Next on site',body:'The smart one: it suggests the best crews free across all your jobs for the work that\u2019s due \u2014 by who can start first, who has room, or who knows the house.'},
+ {sel:'#logToday',title:'The site at a glance',body:'A job opens calm: current stage and %, what it\u2019s waiting on, and who\u2019s next on site.',nav:()=>{try{const sp=state.projects||[];const pick=sp.find(p=>!p.sample)||sp[0];if(pick)openSiteFromOverview(pick.id);}catch(e){}}},
+ {sel:'#logNext',title:'Next on site',body:'The smart one: it suggests the best crews free across all your jobs for the work that\u2019s due \u2014 by who can start first, who has room, or who knows the house.'},
  {sel:'nav .tabs .tab[data-v="decisions"]',tap:true,title:'Needs you',body:'Everything the job is waiting on \u2014 open issues and selections in one list. Tap it to look.'},
  {sel:'nav .tabs .tab[data-v="build"]',tap:true,title:'Build',body:'Your schedule, permits and crews \u2014 the whole build in one place. Tap Build.'},
  {sel:'nav .tabs .tab[data-v="files"]',tap:true,title:'Files',body:'Photos and documents together, filed by date and trade. Tap Files.'},
@@ -8667,7 +8695,7 @@ teamLegacy:[
 ],grand:[
  {title:'Welcome to SitePlumb',body:'Group texts, lost photos, and \u2018did anyone tell the plumber?\u2019 Building runs on scattered information. SitePlumb gathers it into one living record \u2014 the daily story, the schedule, your crews, your homeowner, the money. Let\u2019s walk one example home.',
   acts:[{do:()=>demoRole('builder')}]},
- {sel:'#siteSummary',title:'The site at a glance',body:'Every job opens calm: the stage you\u2019re in, the percent complete, what\u2019s waiting on you, and who\u2019s next on site. The answer to \u2018how\u2019s it going?\u2019 \u2014 before anyone has to ask.',
+ {sel:'#logToday',title:'The site at a glance',body:'Every job opens calm: the stage you\u2019re in, the percent complete, what\u2019s waiting on you, and who\u2019s next on site. The answer to \u2018how\u2019s it going?\u2019 \u2014 before anyone has to ask.',
   acts:[{do:()=>demoRole('builder')},{tap:'#ovCards .ov-card[onclick*="p2"]',do:()=>{openSiteFromOverview('p2');go('log');}}]},
  {sel:'.site-field',bubSide:'tb',title:'Field Notes',body:'This is how you log a photo \u2014 same camera as home. Tap Leak, Damage, Punch, or Note. File it to a trade later. The day still takes one line below.',
   acts:[{do:()=>tourGoto('log')}],
@@ -10636,6 +10664,7 @@ function houseHTML(p){
   }
   if(isBuilder){h+=accessRowHTML(p);h+=hoRowHTML(p);}   /* 2.526.0: after what still needs you */
   h+='<div class="hs-band" data-band="job">On this house</div><div class="hs-doors">';
+  if(!isClient&&canGate('site'))h+='<button class="hs-door wide" data-door="log" onclick="houseGoDesk(\'log\')"><div class="k">Daily log</div><div class="m">Who was here</div></button>';   /* 2.552.0: the board, wide, first */
   if(!isClient&&canGate('field'))h+='<button class="hs-door" data-door="field" onclick="logFromHouse()"><div class="k">Field Notes</div><div class="m">A note, or a photo</div></button>';
   if(canGate('schedule')||isClient)h+='<button class="hs-door" data-door="cal" onclick="houseGoCal()"><div class="k">Schedule</div><div class="m">'+(isClient?'Crews on this house':'This house on the calendar'+coDaysNote(p))+'</div></button>';
   if(canGate('selections')||isClient)h+='<button class="hs-door" data-door="sel" onclick="houseGoDesk(\'selections\')"><div class="k">Selections</div><div class="m">'+(isClient?'Your finishes':'Finishes for this house')+'</div></button>';
@@ -10644,7 +10673,6 @@ function houseHTML(p){
   if(!isClient&&canGate('site')){
     h+='<div class="hs-band" data-band="rest">The rest of this house</div><div class="hs-doors">';
     h+='<button class="hs-door" data-door="progress" onclick="houseGoDesk(\'progress\')"><div class="k">Progress</div><div class="m">Stages and inspections</div></button>';
-    h+='<button class="hs-door" data-door="log" onclick="houseGoDesk(\'log\')"><div class="k">Daily log</div><div class="m">Who was here</div></button>';
     h+='<button class="hs-door" data-door="photos" onclick="houseGoDesk(\'photos\')"><div class="k">Photos</div><div class="m">The roll</div></button>';
     h+='<button class="hs-door" data-door="docs" onclick="houseGoDesk(\'docs\')"><div class="k">Documents</div><div class="m">Drawings and PDFs</div></button>';
     h+='<button class="hs-door" data-door="permits" onclick="houseGoDesk(\'permits\')"><div class="k">Permits</div><div class="m">This town</div></button>';
@@ -16702,11 +16730,11 @@ function renderClient(){
       });
     }
     h+='<div class="hs-band">On this house</div><div class="hs-doors">';
+    h+='<button class="hs-door wide" onclick="clientGo(\'progress\')"><div class="k">Updates</div><div class="m">Photos and notes your builder shares</div></button>';   /* 2.552.0: the board, wide, first */
     h+='<button class="hs-door" onclick="openClientCal()"><div class="k">Schedule</div><div class="m">Crews on this house</div></button>';
     h+='<button class="hs-door" onclick="'+(decisionCount===1&&(decisions[0]||openQs[0])?('clientGo(\'specs\','+(decisions[0]||openQs[0]).id+')'):'clientGo(\'specs\')')+'"><div class="k">Selections</div><div class="m">Your finishes</div></button>';
     h+='</div>';
     h+='<div class="hs-band">The rest of this house</div><div class="hs-doors">';
-    h+='<button class="hs-door" onclick="clientGo(\'progress\')"><div class="k">Updates</div><div class="m">Photos and notes your builder shares</div></button>';
     h+='<button class="hs-door" onclick="clientGo(\'docs\')"><div class="k">Documents</div><div class="m">Drawings and PDFs</div></button>';
     h+='<button class="hs-door" onclick="openClientMoney()"><div class="k">Upgrades &amp; payments</div><div class="m">'+esc(clientStillToPayLine(led.out))+'</div></button>';
     h+='</div>';
@@ -16715,15 +16743,8 @@ function renderClient(){
   }
 
   else if(T==='progress'){
-    const logT=d=>{const a=(d||'').split('-').map(Number);return a.length===3?new Date(a[0],a[1]-1,a[2]).getTime():0;};
-    const sharedRecs=(p.items||[]).filter(it=>(!it.sample||state.showSamples)&&it.share).map(it=>({t:it.t||0,kind:'rec',it}));
-    const sharedLogs=(p.logs||[]).filter(l=>l.share).map(l=>({t:l.t||logT(l.date),kind:'log',l}));
-    const updates=[...sharedRecs,...sharedLogs].sort((a,b)=>b.t-a.t);
     h+=`<div class="sec"><h2>Updates</h2></div>`;
-    h+=updates.length?'<div class="feed">'+updates.map(u=>{
-      if(u.kind==='rec'){const it=u.it;return `<div class="item${it.photoId?' tappable':''}"${it.photoId?` onclick="openLightbox(${it.id})"`:''}><div class="thumb">${thumbHTML(it)}</div><div class="body"><div class="cap">${esc(it.cap)}</div><div class="meta"><span class="tag area">${esc(areaText(it.area))}</span><span class="when">${timeAgo(it.t)}</span></div></div></div>`;}
-      const l=u.l;return `<div class="item"><div class="thumb d-flex ai-c jc-c bg-surface-2"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16l-3-2-3 2-3-2-2 1.5z"/><path d="M9 8h6M9 12h4"/></svg></div><div class="body"><div class="cap">${esc(l.text)}</div><div class="meta"><span class="tag area">House update</span><span class="dotsep"></span><span class="when">${fmtLogDate(l.date)}</span></div></div></div>`;
-    }).join('')+'</div>':`<div class="empty">No updates shared yet. Your builder will post progress here.</div>`;
+    h+=logBoardHTML(p,true)||`<div class="empty">No updates shared yet. Your builder will post progress here.</div>`;   /* 2.552.0: the same board as the builder's, shared items only */
   }
 
   else if(T==='specs'){
@@ -22776,7 +22797,7 @@ function go(v,el){
   if(tab==='build'){renderBuild();buildSeg(seg||'schedule');}
   else if(tab==='decisions')decSeg(seg||'waiting');
   else if(tab==='files')filesSeg(seg||'photos');
-  else if(tab==='log'){try{renderSiteSummary();renderDayLog();renderFeed();}catch(e){}}}
+  else if(tab==='log'){try{renderLogBoard();}catch(e){}}}
 function buildSeg(seg,el){
   document.querySelectorAll('#view-build .seg-top button').forEach(b=>b.classList.toggle('on',b.getAttribute('data-b')===seg));
   const show=(id,on)=>{const e=document.getElementById(id);if(e)e.style.display=on?'':'none';};
@@ -23369,7 +23390,7 @@ async function save(){
     if(!text&&!pendingPhotoId){closeSheet();return;}
     const rec={id:Data.nextItemId(),cap:text||kind.n,area:kind.n,crew:'',issue:!!kind.issue,status:kind.issue?'open':undefined,photoId:pendingPhotoId,sw:'dove',t:Date.now(),day:0,share:false,fieldKind:kind.id};
     Data.addItem(rec);logEvent('fieldNote','#'+rec.id+' · '+kind.n);
-    try{renderFeed();}catch(e){}try{renderSiteSummary();}catch(e){}try{renderToday();renderOvCards();}catch(e){}
+    try{renderFeed();}catch(e){}try{renderToday();renderOvCards();}catch(e){}
     closeSheet();toast(kind.issue?(kind.n+' logged — needs you'):(kind.n+' sent'));
     if((state.session||{}).role==='builder')setTimeout(function(){try{openFileTo(rec.id);}catch(e){}},380);
     return;
@@ -23377,7 +23398,7 @@ async function save(){
   if(!cap&&!pendingPhotoId){closeSheet();return;}
   const rec={id:Data.nextItemId(),cap:cap||'(no note)',area,crew,issue:isIssue,status:isIssue?'open':undefined,photoId:pendingPhotoId,sw:'dove',t:Date.now(),day:0,share};
   Data.addItem(rec);logEvent('recordSave','#'+rec.id+(isIssue?' [issue]':'')+(share?' [shared]':'')+' · '+area);
-  renderFeed();try{renderSiteSummary();}catch(e){}closeSheet();toast(isIssue?'Open item logged':(share?'Added · shared with homeowner':'Added to the record'));
+  renderFeed();closeSheet();toast(isIssue?'Open item logged':(share?'Added · shared with homeowner':'Added to the record'));
   if(state.session&&state.session.role==='subs')renderSubView();}
 
 /* ════════ lightbox ════════ */
