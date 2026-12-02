@@ -3089,17 +3089,83 @@ $("closeSheet()");
 S('daily log reads as a record');
 $("P().logs=[{date:todayStr(),text:'This is Today'},{date:'2026-07-20',text:'Older day'}]");
 $("renderDayLog()");
-t('the button stays a button, not a readout',
-  $("document.getElementById('logTitle').textContent")==='Who was here today'
-  &&$("document.getElementById('logSub').textContent")==='Crews on site and what got done');
-t('today appears in the list with every other day',
-  $("document.getElementById('logHistory').textContent").indexOf('This is Today')>=0
-  &&$("document.getElementById('logHistory').textContent").indexOf('Older day')>=0);
-t('and it reads as Today', $("document.getElementById('logHistory').textContent").indexOf('Today')>=0);
+t('the first panel is Today and carries today\u2019s write-up',
+  $("document.getElementById('logToday').textContent").indexOf('This is Today')>=0
+  &&$("document.getElementById('logToday').textContent").indexOf('Older day')<0);
+t('the earlier day is in Recent, not in Today',
+  $("document.getElementById('logRecent').textContent").indexOf('Older day')>=0
+  &&$("document.getElementById('logRecent').textContent").indexOf('This is Today')<0);
+t('and it reads as Today', $("document.getElementById('logToday').querySelector('.dh').textContent")==='Today');
 $("P().logs=[]");$("renderDayLog()");
-t('with nothing logged the button invites one',
-  $("document.getElementById('logTitle').textContent")==='Who was here today'&&SRC.indexOf('No entries yet. Tap Who was here today to start the record.')>=0);
+t('with nothing logged the Today panel invites one',
+  $("document.getElementById('logToday').querySelector('.dh').textContent")==='Who was here today'
+  &&$("document.getElementById('logToday').querySelector('.dsub').textContent")==='Crews on site and what got done');
 asBuilder();
+
+S('2.552.0 daily log board (Direction B)');
+{
+  /* seed one house: a shared and a team-only day entry today, notes today and earlier, a note-only day, a write-up-only day, a booking */
+  asBuilder();
+  $("state.activeId='p2'");
+  $("window.__lgSave=JSON.stringify({i:P().items,l:P().logs,b:P().bookings,s:state.showSamples})");
+  $(`(function(){const p=P();const D=864e5,n=Date.now();state.showSamples=true;
+    p.logs=[{date:todayStr(),text:'LG-TODAY-WRITEUP',share:true},{date:dateStrFrom(n-3*D),text:'LG-WRITEUP-ONLY-DAY'},{date:dateStrFrom(n-5*D),text:'LG-BOTH-DAY'}];
+    p.items=[{id:91001,t:n-3600e3,cap:'LG-NOTE-TODAY-SHARED',area:'Exterior',share:true},{id:91002,t:n-7200e3,cap:'LG-NOTE-TODAY-TEAM',area:'HVAC'},
+      {id:91003,t:n-5*D,cap:'LG-NOTE-ON-BOTH-DAY',area:'HVAC',share:true},{id:91004,t:n-7*D,cap:'LG-NOTE-ONLY-DAY',area:'Exterior'},{id:91005,t:n-9*D,cap:'LG-OLDEST-NOTE',area:'Exterior',share:true}];
+    p.bookings=[{id:'lgb1',subName:'Clearwater Plumbing',trade:'plumbing',start:dayStart(n),end:dayStart(n)+D,status:'confirmed'}];
+    renderDayLog();return true;})()`);
+  const V=$("document.getElementById('view-log').innerHTML"), TD=$("document.getElementById('logToday').innerHTML"),
+        RC=$("document.getElementById('logRecent').innerHTML"), TT=$("document.getElementById('logToday').textContent"),
+        RT=$("document.getElementById('logRecent').textContent");
+  t('Direction B: the log has no stage name or % bar, no decisions card and no next-on-site card',
+    V.indexOf('siteSummary')<0&&V.indexOf('ss-stage')<0&&V.indexOf('ss-bar')<0&&V.indexOf('ss-card')<0&&V.indexOf('decisions open')<0&&V.indexOf('decision open')<0&&V.indexOf("go('decisions')")<0&&V.indexOf('all clear')<0);
+  t('Direction B: the log has no add button of its own; the house-desk rule that hides the camera is still there',
+    V.indexOf('openFieldNote')===V.lastIndexOf('openFieldNote')&&$("!!document.querySelector('#view-log .site-field')")===true&&$("document.documentElement.innerHTML").indexOf('on-house-desk #view-log .site-field')>=0);
+  t('Direction B: Today is one white panel with the write-up (opens the day entry), its share mark, and today’s notes in time order',
+    /class="lgb" id="logToday"/.test($("document.getElementById('view-log').innerHTML"))&&TD.indexOf("openSheet(true,'"+$("todayStr()")+"')")>=0&&TT.indexOf('LG-TODAY-WRITEUP')>=0&&TT.indexOf('Shared with homeowner')>=0
+    &&TT.indexOf('LG-NOTE-TODAY-SHARED')>=0&&TT.indexOf('LG-NOTE-TODAY-TEAM')>=0&&TT.indexOf('LG-NOTE-TODAY-SHARED')<TT.indexOf('LG-NOTE-TODAY-TEAM')&&TT.indexOf('LG-TODAY-WRITEUP')<TT.indexOf('LG-NOTE-TODAY-SHARED'));
+  t('Direction B: a shared note says Shared; nothing on the board says Team only; no thread, reply or @mention',
+    /<span class="tag share">Shared<\/span>/.test(TD)&&TT.indexOf('Team only')<0&&RT.indexOf('Team only')<0&&V.indexOf('Reply')<0&&V.indexOf('@')<0);
+  t('Direction B: the builder gets one slim next-on-site row after the notes, with the existing words and handler',
+    /id="logNext" onclick="openNextSite\(\)"/.test(TD)&&TT.indexOf('Clearwater Plumbing · today')>=0&&TT.indexOf('next on site')>TT.indexOf('LG-NOTE-TODAY-TEAM')&&(TD.match(/id="logNext"/g)||[]).length===1);
+  t('Direction B: Recent holds earlier days only, newest first; today is not in it',
+    RT.indexOf('LG-TODAY-WRITEUP')<0&&RT.indexOf('LG-NOTE-TODAY')<0&&RT.indexOf('LG-WRITEUP-ONLY-DAY')>=0&&RT.indexOf('LG-WRITEUP-ONLY-DAY')<RT.indexOf('LG-BOTH-DAY')&&RT.indexOf('LG-BOTH-DAY')<RT.indexOf('LG-NOTE-ONLY-DAY')&&RT.indexOf('LG-NOTE-ONLY-DAY')<RT.indexOf('LG-OLDEST-NOTE'));
+  t('Direction B: a Recent day shows its write-up, or its first note when there is none; a thumbnail only when the day has a note',
+    RT.indexOf('LG-NOTE-ON-BOTH-DAY')<0&&RT.indexOf('LG-NOTE-ONLY-DAY')>=0&&$("(function(){const r=[...document.querySelectorAll('#logRecent .lgb-recent')];const f=k=>r.find(x=>x.textContent.indexOf(k)>=0);return !f('LG-WRITEUP-ONLY-DAY').querySelector('.thumb')&&!!f('LG-BOTH-DAY').querySelector('.thumb')&&!!f('LG-NOTE-ONLY-DAY').querySelector('.thumb')&&r.length===4;})()")===true);
+  t('Direction B: tapping a Recent day opens that day’s entry, or the note when the day has only a note',
+    RC.indexOf("openSheet(true,'"+$("dateStrFrom(Date.now()-3*864e5)")+"')")>=0&&RC.indexOf('openRecord(91004)')>=0&&RC.indexOf('openRecord(91005)')>=0);
+  t('Direction B: the Today write-up opens the existing day entry and the next-on-site row opens the existing sheet',
+    $("(function(){document.querySelector('#logToday .lgb-day').click();const a=document.getElementById('sheet').classList.contains('show')&&sheetIsLog===true;closeSheet();document.querySelector('#logNext').click();const b=document.getElementById('nextScrim').classList.contains('show');closeNextSite();return a&&b;})()")===true);
+  t('Direction B: with no write-up today, Today still invites one in the existing words',
+    $("(function(){P().logs=P().logs.filter(l=>l.date!==todayStr());renderDayLog();const x=document.querySelector('#logToday .lgb-day');return x.querySelector('.dh').textContent==='Who was here today'&&x.querySelector('.dsub').textContent==='Crews on site and what got done';})()")===true);
+  /* homeowner: same board, shared items only, no next-on-site, no money */
+  $("(function(){P().logs.unshift({date:todayStr(),text:'LG-TODAY-WRITEUP',share:true});P().logs.push({date:dateStrFrom(Date.now()-9*864e5),text:'LG-TEAM-ONLY-DAY'});return true;})()");
+  const HP=clientHTML('p2','progress');
+  t('Direction B: the homeowner Updates page is the same board with shared items only',
+    HP.indexOf('class="lgb"')>=0&&HP.indexOf('LG-TODAY-WRITEUP')>=0&&HP.indexOf('LG-NOTE-TODAY-SHARED')>=0&&HP.indexOf('LG-NOTE-ON-BOTH-DAY')>=0&&HP.indexOf('id="logRecent"')>=0
+    &&HP.indexOf('LG-NOTE-TODAY-TEAM')<0&&HP.indexOf('LG-NOTE-ONLY-DAY')<0&&HP.indexOf('LG-WRITEUP-ONLY-DAY')<0&&HP.indexOf('LG-TEAM-ONLY-DAY')<0);
+  t('Direction B: the homeowner board has no next-on-site row, no money, no share marks or Team only',
+    HP.indexOf('logNext')<0&&HP.indexOf('next on site')<0&&HP.indexOf('Clearwater')<0&&!/\$\d/.test(HP)&&HP.indexOf('Upgrades')<0&&HP.indexOf('Team only')<0&&HP.indexOf('Shared with homeowner')<0&&HP.indexOf('openNextSite')<0);
+  const HH=clientHTML('p2','home'), hi=HH.indexOf('On this house'), hr=HH.indexOf('The rest of this house');
+  t('Direction B: homeowner House page has Updates as the wide door on top of On this house, with its sub-line; Schedule and Selections stay; Documents and Upgrades stay in the rest',
+    hi>=0&&hr>hi&&/hs-door wide" onclick="clientGo\('progress'\)"><div class="k">Updates<\/div><div class="m">Photos and notes your builder shares/.test(HH)&&HH.indexOf('Updates')>hi&&HH.indexOf('Updates')<HH.indexOf('Schedule')&&HH.indexOf('Updates')<hr
+    &&HH.indexOf('>Schedule<')>hi&&HH.indexOf('>Schedule<')<hr&&HH.indexOf('>Selections<')>hi&&HH.indexOf('>Selections<')<hr&&HH.indexOf('>Documents<')>hr&&HH.indexOf('Upgrades &amp; payments')>hr&&HH.slice(hr).indexOf('>Updates<')<0);
+  /* builder House page: Daily log wide on top, Field Notes directly under it, Daily log gone from the rest, the other doors stay */
+  asBuilder();$("state.activeId='p2'");
+  const BH=$("houseHTML(state.projects.find(x=>x.id==='p2'))"), b1=BH.indexOf('On this house'), b2=BH.indexOf('The rest of this house');
+  const at=k=>BH.indexOf('data-door="'+k+'"');
+  t('Direction B: builder House page has Daily log as a wide door on top of On this house, sub-line Who was here, Field Notes directly under it',
+    b1>=0&&b2>b1&&/<button class="hs-door wide" data-door="log" onclick="houseGoDesk\('log'\)"><div class="k">Daily log<\/div><div class="m">Who was here<\/div>/.test(BH)&&at('log')>b1&&at('log')<at('field')&&at('field')<at('cal')&&at('field')<b2&&at('log')<b2);
+  t('Direction B: Field Notes is still the one-tap composer door with its words',
+    /data-door="field" onclick="logFromHouse\(\)"><div class="k">Field Notes<\/div><div class="m">A note, or a photo<\/div>/.test(BH));
+  t('Direction B: Schedule, Selections and Money follow in On this house; Daily log is not in The rest of this house',
+    at('cal')>at('field')&&at('sel')>at('cal')&&at('money')>at('sel')&&at('money')<b2&&BH.slice(b2).indexOf('data-door="log"')<0&&BH.slice(b2).indexOf('>Daily log<')<0);
+  t('Direction B: Progress, Photos, Documents, Permits, Crews on this house and Open items stay in The rest of this house',
+    ['progress','photos','docs','permits','crews','items'].every(k=>at(k)>b2)&&BH.indexOf('Crews on this house')>b2&&BH.indexOf('Open items')>b2);
+  t('Direction B: the old Needs you page and the Selections pane are still there',
+    $("!!document.getElementById('view-decisions')&&!!document.getElementById('decSelections')")===true);
+  $("(function(){const o=JSON.parse(window.__lgSave);P().items=o.i;P().logs=o.l;P().bookings=o.b;state.showSamples=o.s;renderAll();return true;})()");
+}
 
 S('renamed tags keep old records whole');
 // Records hold the old strings. They are translated on the way OUT, so an entry
@@ -3333,7 +3399,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.547.0 crews: each trade is a white ruled panel under a 24px serif title; Call keeps its words and handler', /return head\+'<div class="own-panel">'\+rows\+'<\/div>'/.test(SRC)&&/callBtnHTML\(s\.phone,s\.name,'Call'\)/.test(SRC)&&SRC.indexOf('Add a crew')>=0&&/body\.own \.permit-search\{background:#fff;border:1\.5px solid var\(--ov-edge\);border-radius:12px;min-height:48px/.test(OB));
   t('2.547.0 items: Open / Closed is the joined 48px track, the check circle is a 48px tap, cards are white 16px panels, words unchanged', /body\.own \.seg\{display:flex;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);border:0;border-radius:12px/.test(OB)&&/body\.own \.seg button\{[^}]*height:48px;min-height:48px/.test(OB)&&/body\.own #issueList \.item > button\{[^}]*width:48px;height:48px/.test(OB)&&/body\.own \.item\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&SRC.indexOf('Mark done')>=0&&SRC.indexOf(">Closed</button>")>=0);
   t('2.547.0 items: the selected Open / Closed pill follows the filter', /#decItems \.seg button\[data-f\]'\)\.forEach\(b=>b\.classList\.toggle\('on',b\.getAttribute\('data-f'\)===issueFilter\)\)/.test(SRC));
-  t('2.547.0 daily log: the history, Who was here today and the summary cards are white panels with firm rules', /body\.own #logHistory\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own \.daylog\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own \.ss-card\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&SRC.indexOf('Who was here today')>=0);
+  t('2.547.0 daily log (kept in 2.552.0): the log is white panels with firm rules, Who was here today is still the prompt', /body\.own \.lgb\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.shell \.lgb\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(SRC)&&SRC.indexOf('Who was here today')>=0);
   t('2.547.0 permits: names, the status select, remove and the timeline steps are 48px taps; the town card and each permit are white panels', /body\.own #buildPermits \.permit-row \.pn\{min-height:48px/.test(OB)&&/body\.own #buildPermits \.permit-row \.ss-trigger\{min-height:48px;height:48px/.test(OB)&&/body\.own #buildPermits \.permit-row \.rm\{[^}]*width:48px;height:48px/.test(OB)&&/body\.own \.tl\.permit-tl \.tstep\{min-height:48px/.test(OB)&&/body\.own #juris \.juris-card\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&SRC.indexOf('onclick="removePermit(${idx})"')>=0&&SRC.indexOf('Add permit')>=0);
   t('2.547.0 progress: Reorder stages, the trades calendar row, stage headers, inspection pills and the stage buttons are 48px taps with 12px corners', /body\.own \.reorder-toggle \.ro-link\{[^}]*min-height:48px;[^}]*border-radius:12px/.test(OB)&&/body\.own \.cal-door\{min-height:56px/.test(OB)&&/body\.own \.stage \.sh\{min-height:48px/.test(OB)&&/body\.own \.stage \.insp\{min-height:48px/.test(OB)&&/body\.own \.st-btn\{min-height:48px;border-radius:12px/.test(OB)&&SRC.indexOf('Reorder stages')>=0&&SRC.indexOf('Trades calendar for this house')>=0);
   t('2.547.0 selections: counters, instructions, the ledger and each selection are white panels; steps, spec chip, approval chip and remove are 48px taps', /body\.own \.sel-counts \.sc,body\.own \.sel-todo \.sc\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own \.sel-ledger\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #selList \.sel-row \.sel-rm\{[^}]*width:48px;height:48px/.test(OB)&&/body\.own \.spec-chip,body\.own \.approve-ro\{[^}]*min-height:48px/.test(OB)&&/body\.own #selList \.sel-row \.tl \.tstep\{min-height:56px/.test(OB)&&SRC.indexOf('Tap for itemized breakdown')>=0&&SRC.indexOf(' Spec ready')>=0&&SRC.indexOf(' Approved')>=0);
