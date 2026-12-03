@@ -18239,13 +18239,13 @@ async function invShare(projId,invId){
 }
 /* In-app print preview. We never window.open() — in a standalone iOS PWA that
    replaces the app with a page that has no way back (force-quit only). Instead
-   we lay the invoice over the app at z-index 130 and isolate it for printing
+   we lay the invoice over the app, above every sheet (just under toasts), and isolate it for printing
    with a body.printing print stylesheet, so Done always returns to SitePlumb. */
 function _pvEnsureStyle(){
   if(document.getElementById('pvStyle'))return;
   const s=document.createElement('style');s.id='pvStyle';
   s.textContent=`
-  #invPrintView{position:fixed;inset:0;z-index:var(--z-sheet-2);background:var(--bg,#f3efe7);overflow:auto;-webkit-overflow-scrolling:touch;color:#1a1a1a}
+  #invPrintView{position:fixed;inset:0;z-index:calc(var(--z-toast) - 1);background:var(--bg,#f3efe7);overflow:auto;-webkit-overflow-scrolling:touch;color:#1a1a1a}
   #invPrintView .pv-bar{position:sticky;top:0;display:flex;gap:8px;padding:12px;background:var(--bg,#f3efe7);border-bottom:1px solid rgba(0,0,0,.08)}
   #invPrintView .pv-bar button{flex:1;padding:13px 14px;font-size:15px;font-weight:600;border-radius:12px;border:0;cursor:pointer}
   #invPrintView .pv-done{background:#1a1a1a;color:#fff}
