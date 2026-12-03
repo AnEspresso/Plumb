@@ -6476,6 +6476,7 @@ await (async function(){
   const D1=J("(function(){var v=document.getElementById('invPrintView');return v?v.querySelector('.pv-doc').textContent:'';})()");
   t('4d-2: Print opens the invoice print view with number, title, amount, days, status and sentence',D1.indexOf('CO-052')>=0&&D1.indexOf('Deck stairs')>=0&&D1.indexOf('+$2,500.00')>=0&&D1.indexOf('Days added3')>=0&&D1.indexOf('Approved by Ana Ruiz')>=0&&D1.indexOf('Two treads')>=0,D1);
   t('4d-2: the print view has Done and Print / Save as PDF, and Done closes it',J("document.querySelector('#invPrintView .pv-print').textContent")==='Print / Save as PDF'&&($2("closePrintPreview();true"),J("!document.getElementById('invPrintView')")));
+  t('2.553.0: the print preview stacks above every sheet (just under toasts), not at --z-sheet-2 where an open invoice sheet lifts over it',(function(){const h=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8');const m=h.match(/#invPrintView\{position:fixed;inset:0;z-index:([^;]+);/);return !!m&&m[1]==='calc(var(--z-toast) - 1)'&&/--z-toast:300/.test(h)&&/--z-sheet-2:210/.test(h);})());
   $2("CO.print('p_s');true");
   const D2=J("document.getElementById('invPrintView').textContent");$2("closePrintPreview();true");
   t('4d-2: a paper-signed change order prints "Signed on paper"',D2.indexOf('Signed on paper')>=0&&D2.indexOf('Days added')<0,D2);
@@ -7695,8 +7696,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.552.0 and Daily log board",/^2\.552\.0 - Daily log board$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.552.0'&&/CACHE\s*=\s*'plumb-v2\.552\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.553.0 and Invoice print fix",/^2\.553\.0 - Invoice print fix$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.553.0'&&/CACHE\s*=\s*'plumb-v2\.553\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8080,8 +8081,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.552.0 - Daily log board with no apostrophe, semicolon or backslash",/^2\.552\.0 - Daily log board/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.552.0'&&/CACHE\s*=\s*'plumb-v2\.552\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798000000000);
+t("11: version starts 2.553.0 - Invoice print fix with no apostrophe, semicolon or backslash",/^2\.553\.0 - Invoice print fix/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.553.0'&&/CACHE\s*=\s*'plumb-v2\.553\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798100000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

@@ -5105,7 +5105,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.552.0 - Daily log board';   /* 12/2: Daily log Direction B, Today first and Field Notes stays */
+const PLUMB_VERSION='2.553.0 - Invoice print fix';   /* 12/3: invoice print preview sits above an open invoice sheet */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5123,8 +5123,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1798100000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.552.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1798200000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.553.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -18239,13 +18239,13 @@ async function invShare(projId,invId){
 }
 /* In-app print preview. We never window.open() — in a standalone iOS PWA that
    replaces the app with a page that has no way back (force-quit only). Instead
-   we lay the invoice over the app at z-index 130 and isolate it for printing
+   we lay the invoice over the app, above every sheet (just under toasts), and isolate it for printing
    with a body.printing print stylesheet, so Done always returns to SitePlumb. */
 function _pvEnsureStyle(){
   if(document.getElementById('pvStyle'))return;
   const s=document.createElement('style');s.id='pvStyle';
   s.textContent=`
-  #invPrintView{position:fixed;inset:0;z-index:var(--z-sheet-2);background:var(--bg,#f3efe7);overflow:auto;-webkit-overflow-scrolling:touch;color:#1a1a1a}
+  #invPrintView{position:fixed;inset:0;z-index:calc(var(--z-toast) - 1);background:var(--bg,#f3efe7);overflow:auto;-webkit-overflow-scrolling:touch;color:#1a1a1a}
   #invPrintView .pv-bar{position:sticky;top:0;display:flex;gap:8px;padding:12px;background:var(--bg,#f3efe7);border-bottom:1px solid rgba(0,0,0,.08)}
   #invPrintView .pv-bar button{flex:1;padding:13px 14px;font-size:15px;font-weight:600;border-radius:12px;border:0;cursor:pointer}
   #invPrintView .pv-done{background:#1a1a1a;color:#fff}
