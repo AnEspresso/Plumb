@@ -6476,6 +6476,7 @@ await (async function(){
   const D1=J("(function(){var v=document.getElementById('invPrintView');return v?v.querySelector('.pv-doc').textContent:'';})()");
   t('4d-2: Print opens the invoice print view with number, title, amount, days, status and sentence',D1.indexOf('CO-052')>=0&&D1.indexOf('Deck stairs')>=0&&D1.indexOf('+$2,500.00')>=0&&D1.indexOf('Days added3')>=0&&D1.indexOf('Approved by Ana Ruiz')>=0&&D1.indexOf('Two treads')>=0,D1);
   t('4d-2: the print view has Done and Print / Save as PDF, and Done closes it',J("document.querySelector('#invPrintView .pv-print').textContent")==='Print / Save as PDF'&&($2("closePrintPreview();true"),J("!document.getElementById('invPrintView')")));
+  t('2.553.0: the print preview stacks above every sheet (just under toasts), not at --z-sheet-2 where an open invoice sheet lifts over it',(function(){const h=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8');const m=h.match(/#invPrintView\{position:fixed;inset:0;z-index:([^;]+);/);return !!m&&m[1]==='calc(var(--z-toast) - 1)'&&/--z-toast:300/.test(h)&&/--z-sheet-2:210/.test(h);})());
   $2("CO.print('p_s');true");
   const D2=J("document.getElementById('invPrintView').textContent");$2("closePrintPreview();true");
   t('4d-2: a paper-signed change order prints "Signed on paper"',D2.indexOf('Signed on paper')>=0&&D2.indexOf('Days added')<0,D2);
