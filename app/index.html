@@ -1917,15 +1917,20 @@ body.on-tour .tour-card{display:block;}
 .heard .chips{display:flex;flex-wrap:wrap;gap:var(--s-2);}
 .permit-row .permit-tl .tstep.cur .tlbl{display:none;}
 /* 2.554.0 House navigation: the street button at the top of every house sheet (and the Schedule) goes to the house home */
-.hs-homebar{display:flex;justify-content:flex-start;margin:0 0 var(--s-2);flex:none;}
-.hs-homebar[hidden]{display:none;}
-.hs-home{display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:100%;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-family:var(--f-sans);font-size:var(--t-sm);font-weight:600;line-height:1.1;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-.hs-home span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
-.hs-home svg{flex:none;}
-#calview>.hs-homebar{padding:var(--s-3) var(--s-5) 0;margin:0;}
-#deskBack{display:inline-flex;align-items:center;gap:8px;}
-#deskBack span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
-#deskBack svg{flex:none;}
+/* 2.555.0: ONE split footer button in a house: Back on the left, the house icon and street on the right.
+   Same height, radius and border as the wide Back/Done button; one tone, a thin divider between the halves. */
+.hs-split{display:flex;align-items:stretch;flex:none;box-sizing:border-box;width:min(92vw,360px);max-width:100%;min-height:var(--tap);border:1.5px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden;}
+body .hs-split > .btn.hs-back,body .hs-split > .hs-home{flex:1 1 0;min-width:0;width:auto;min-height:calc(var(--tap) - 3px);border:0;border-radius:0;background:transparent;color:var(--ink);box-shadow:none;transform:none;font-family:var(--f-sans);font-size:var(--t-md);font-weight:600;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+body .hs-split > .btn.hs-back{flex:2 1 0;padding:0 var(--s-2);min-width:0 !important;width:auto !important;}   /* beats #budgetDoneBtn / .leave-bar only-child min-width */
+body .hs-split > .hs-home{flex:3 1 0;display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);padding:0 var(--s-2);border-left:1px solid var(--line);}
+body .hs-split > .btn.hs-back:active,body .hs-split > .hs-home:active{background:var(--line-2);transform:none;}
+.hs-split span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%;}
+.hs-split svg{flex:none;}
+.action-bar:has(> .hs-split){flex-wrap:wrap;justify-content:center;}
+.action-bar > .hs-split{flex:1 1 100%;width:100%;max-width:100%;}
+body.own .hs-split,body.shell .hs-split{background:#fff;border-color:var(--ov-edge);border-radius:12px;}
+body.own .hs-split > .btn.hs-back,body.own .hs-split > .hs-home,body.shell .hs-split > .btn.hs-back,body.shell .hs-split > .hs-home{font-weight:700;}
+body.own .hs-split > .hs-home,body.shell .hs-split > .hs-home{border-left-color:var(--ov-edge);}
 /* 2.554.0 one tap per card: the extra actions sit under (or beside) the card, never inside it */
 .item-line{display:flex;align-items:center;gap:6px;margin-bottom:var(--s-3);}
 .item-line>.item{flex:1;min-width:0;margin-bottom:0;}
@@ -2170,7 +2175,7 @@ button.row,a.row{width:100%;background:transparent;border:0;font:inherit;color:i
 #calBody .money-actions{margin-top:var(--s-4);}
 #calBody .money-actions #calDoneBtn{min-width:88px;}
 .leave-bar{display:flex;align-items:center;justify-content:center;flex:none;margin-top:var(--s-2);padding:var(--s-2) 0 calc(var(--s-2) + env(safe-area-inset-bottom));border-top:1px solid var(--line);}
-.leave-bar > .btn:only-child,#deskBack,#budgetDoneBtn{min-width:220px;width:min(72vw,280px);justify-content:center;}
+.leave-bar > .btn:only-child,#budgetDoneBtn{min-width:220px;width:min(72vw,280px);justify-content:center;}
 .action-bar{display:flex;align-items:stretch;gap:var(--s-3);margin-top:var(--s-2);padding:var(--s-2) 0 calc(var(--s-2) + env(safe-area-inset-bottom));border-top:1px solid var(--line);}
 .action-bar .btn-primary{flex:1;justify-content:center;}
 .action-bar .btn-secondary{min-width:88px;justify-content:center;}
@@ -5137,7 +5142,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.554.0 - House navigation';   /* 12/4: Back goes one level, the street button goes to the house home, one tap per card, Edit booking scrolls to Remove */
+const PLUMB_VERSION='2.555.0 - Split back button';   /* 12/4: one wide split footer button in a house: Back | house icon + street (no number unless two houses share the street) */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5155,8 +5160,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1798300000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.554.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1798400000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.555.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -10412,36 +10417,51 @@ function houseLayerOpen(){
 function houseHomePid(){return _houseResume||_housePid||null;}
 /* inside a house: its home sheet is open, or a door off it is (a sheet, the Schedule, a house page) */
 function houseNavCtx(){try{return (state.session||{}).role==='builder'&&!!houseHomePid()&&(houseStillOpen()||!!_houseResume||onHouseDesk());}catch(e){return false;}}
-const HOUSE_SUFFIX={court:'Ct',street:'St',drive:'Dr',road:'Rd',avenue:'Ave',lane:'Ln',boulevard:'Blvd',circle:'Cir',place:'Pl',terrace:'Ter',trail:'Trl',parkway:'Pkwy',highway:'Hwy',north:'N',south:'S',east:'E',west:'W'};
-/* the street as the home button says it: "5120 Linden Ridge Ct"; a long one uses the short street words */
+/* 2.555.0: the street as the split footer button says it, WITHOUT the house number ("Beaumont Park").
+   If another of the builder's houses is on the same street the number stays ("5120 Linden Ridge Ct") so the two can be told apart. */
+function houseStreetBare(p){return String((p&&(p.street||p.name))||'').trim().replace(/^\d+[A-Za-z]?\s+/,'');}
 function houseStreetShort(p){
-  let s=String((p&&(p.street||p.name))||'').trim();if(!s)return 'This house';
-  if(s.length>22)s=s.replace(/\b(court|street|drive|road|avenue|lane|boulevard|circle|place|terrace|trail|parkway|highway|north|south|east|west)\b\.?/gi,function(w){return HOUSE_SUFFIX[w.replace('.','').toLowerCase()]||w;});
-  return s;
+  const s=String((p&&(p.street||p.name))||'').trim();if(!s)return 'This house';
+  const bare=houseStreetBare(p);if(!bare)return s;
+  const key=bare.toLowerCase();
+  const twin=(state.projects||[]).some(function(x){return x&&x!==p&&String(x.id)!==String(p.id)&&houseStreetBare(x).toLowerCase()===key;});
+  return twin?s:bare;
 }
-function houseHomeLabel(){const pid=houseHomePid();const p=(state.projects||[]).find(function(x){return String(x.id)===String(pid);});return houseStreetShort(p);}
+function houseHomeProject(){const pid=houseHomePid();return (state.projects||[]).find(function(x){return String(x.id)===String(pid);});}
+function houseHomeLabel(){return houseStreetShort(houseHomeProject());}
+function houseHomeFull(){const p=houseHomeProject();return String((p&&(p.street||p.name))||'This house');}
 const HOUSE_HOME_ICON='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9h14v-9"/></svg>';
-/* The street button (top of the sheet) and Back (the sheet's own way out) on one house sheet or the Schedule.
-   Outside a house both go back to how they were. */
+/* The split footer button on one house sheet or the Schedule: the sheet's own Back (one level up) on the left,
+   the street (the house home) on the right. Outside a house the footer goes back to the single Done button. */
+function houseSplitOn(btn,sp){
+  let w=btn.parentNode;
+  if(!w||!w.classList.contains('hs-split')){
+    w=document.createElement('div');w.className='hs-split';
+    btn.parentNode.insertBefore(w,btn);w.appendChild(btn);
+    const h=document.createElement('button');h.type='button';h.className='hs-home';h.setAttribute('onclick','houseHome()');
+    h.innerHTML=HOUSE_HOME_ICON+'<span></span>';w.appendChild(h);
+  }
+  btn.classList.add('hs-back');
+  const h=w.querySelector(':scope > .hs-home');
+  if(h){h.querySelector('span').textContent=houseHomeLabel();h.title=houseHomeFull();}
+}
+function houseSplitOff(btn){
+  const w=btn.parentNode;btn.classList.remove('hs-back');
+  if(w&&w.classList&&w.classList.contains('hs-split')){w.parentNode.insertBefore(btn,w);w.remove();}
+}
 function houseNavPaint(root){
   if(!root||HOUSE_NAV_SKIP[root.id])return;
   const inHouse=houseNavCtx()&&root.id!=='sheet';   /* the Field Notes composer keeps Cancel only: a note or photo is never dropped by a stray tap */
   try{
-    const card=root.id==='calview'?root:(root.matches('.sheet,.pmodal')?root:root.querySelector('.pmodal,.sheet'));
-    if(card){
-      let bar=card.querySelector(':scope > .hs-homebar');
+    root.querySelectorAll('.sheet-foot .btn-secondary, .sheet-foot .b-cancel, #calFoot .btn-secondary').forEach(function(btn){
+      const sp=btn.querySelector('span')||btn;let t=String(sp.textContent||'').trim();
       if(inHouse){
-        if(!bar){bar=document.createElement('div');bar.className='hs-homebar';
-          bar.innerHTML='<button type="button" class="hs-home" onclick="houseHome()">'+HOUSE_HOME_ICON+'<span></span></button>';
-          const anchor=card.querySelector(':scope > .sheet-head, :scope > .sv-head'),grip=card.querySelector(':scope > .sheet-handle');
-          if(anchor)card.insertBefore(bar,anchor);else if(grip)grip.after(bar);else card.insertBefore(bar,card.firstChild);}
-        bar.querySelector('span').textContent=houseHomeLabel();bar.hidden=false;
-      }else if(bar)bar.hidden=true;
-    }
-    root.querySelectorAll('.sheet-foot .btn-secondary, .sheet-foot .b-cancel').forEach(function(btn){
-      const sp=btn.querySelector('span')||btn;const t=String(sp.textContent||'').trim();
-      if(inHouse){if(t==='Done'||t==='House'){if(!btn.dataset.navLbl)btn.dataset.navLbl=t;sp.textContent='Back';}}
-      else if(btn.dataset.navLbl){if(t==='Back')sp.textContent=btn.dataset.navLbl;delete btn.dataset.navLbl;}
+        if(t==='Done'||t==='House'){if(!btn.dataset.navLbl)btn.dataset.navLbl=t;sp.textContent='Back';t='Back';}
+        if(t==='Back')houseSplitOn(btn,sp);else houseSplitOff(btn);
+      }else{
+        houseSplitOff(btn);
+        if(btn.dataset.navLbl){if(t==='Back')sp.textContent=btn.dataset.navLbl;delete btn.dataset.navLbl;}
+      }
     });
   }catch(e){}
 }
@@ -10467,7 +10487,7 @@ function houseHome(){
   _houseResumeScroll=String(_housePid)===String(pid);
   nyOpenHouse(pid);
 }
-/* Watch the sheets: paint the street button and Back as each one opens. */
+/* Watch the sheets: paint the split footer button as each one opens. */
 (function houseNavWatch(){
   if(typeof MutationObserver==='undefined'||typeof document==='undefined')return;
   const SEL='.sheet-scrim,.pmodal-scrim,#sheet,#calview';
@@ -10539,7 +10559,7 @@ function setBackHouse(){
   b.setAttribute('aria-label','Back');
   const sp=b.querySelector('span');if(sp)sp.textContent='Back';   /* 2.554.0: a house page is one level up from the house home */
   b.classList.add('show');
-  try{const db=document.getElementById('deskBack');if(db){db.innerHTML=HOUSE_HOME_ICON+'<span></span>';db.querySelector('span').textContent=houseHomeLabel();}}catch(e){}   /* the street button: this house's home */
+  try{const db=document.getElementById('deskBack');if(db){db.querySelector('span').textContent=houseHomeLabel();db.title=houseHomeFull();}}catch(e){}   /* 2.555.0: the street half of the split footer button: this house's home */
   const brand=document.getElementById('brand');
   if(brand)brand.onclick=function(){if(document.getElementById('backBtn').classList.contains('show'))backToHouse();};
 }
@@ -24174,6 +24194,6 @@ if('serviceWorker' in navigator){
   sheet.addEventListener('touchend',end);sheet.addEventListener('touchcancel',end);
 })();
 </script>
-<div id="deskBar"><button class="btn btn-secondary" id="deskBack" onclick="backToHouse()">House</button></div>
+<div id="deskBar"><div class="hs-split"><button type="button" class="btn btn-secondary hs-back" id="deskBackL" onclick="backToHouse()"><span>Back</span></button><button type="button" class="hs-home" id="deskBack" onclick="backToHouse()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9h14v-9"/></svg><span>House</span></button></div></div>
 </body>
 </html>

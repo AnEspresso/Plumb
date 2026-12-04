@@ -3407,7 +3407,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.547.0 all houses / edit houses / add a house: joined 48px filter track, white row cards, 48px 12px buttons, white 48px fields, same words', /body\.own #pkLogTabs\{display:flex;flex-wrap:wrap;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);border-radius:12px/.test(OB)&&/body\.own #pkLogBody \.pkt-or,body\.own #pkLogBody \.pkt-sel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #esBody \.es-card\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #esBody \.es-acts \.btn\{height:48px;min-height:48px/.test(OB)&&/body\.own #newSiteScrim input\{background:#fff;border:1\.5px solid var\(--ov-edge\);border-radius:12px;min-height:48px/.test(OB)&&SRC.indexOf('<h4>Edit houses</h4>')>=0&&SRC.indexOf('Add a house</h4>')>=0&&SRC.indexOf("ttl.textContent=p?(p.street||p.name||'This house'):'All houses'")>=0);
   t('2.547.0 icon sweep: the line check, arrow and chevron icons exist (1.8 stroke, current colour) and replace the text glyphs on owner buttons and rows', /check:'<svg class="ic-ck"[^']*stroke="currentColor" stroke-width="1\.8"/.test(SRC)&&/arrow:'<svg class="ic-ar"[^']*stroke-width="1\.8"/.test(SRC)&&/chev:'<svg class="ic-cv"[^']*stroke-width="1\.8"/.test(SRC)&&SRC.indexOf('Suggest crews anyway ${ICON.arrow}')>=0&&SRC.indexOf('Open portal ${ICON.out}')>=0&&SRC.indexOf('How to forward emails ${ICON.arrow}')>=0&&SRC.indexOf("'Notify '+ICON.arrow")>=0&&SRC.indexOf('Notify →')<0&&SRC.indexOf('Suggest crews anyway \\u2192')<0);
   t('2.547.0 other owner sheets: the other segmented controls join the track, bare bar buttons take 12px corners, fields are 48px', /body\.own \.bgt-seg,body\.own \.seg3,body\.own \.seg-type\{display:flex;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);[^}]*border-radius:12px/.test(OB)&&/body\.own \.action-bar \.b1,body\.own \.leave-bar \.b1\{min-height:48px;border-radius:12px/.test(OB)&&/body\.own \.sheet-scrim input:not\(\[type=checkbox\]\)[^{]*\{min-height:48px;\}/.test(OB));
-  t('2.547.0 no new customer wording: Done and House keep their words on the house pages', /id="deskBack" onclick="backToHouse\(\)">House<\/button>/.test(SRC)&&/<button class="btn btn-secondary" onclick="closeEditSites\(\)"><span>Done<\/span>/.test(SRC)&&/<button class="btn btn-secondary" onclick="closePkLog\(\)"><span>Done<\/span>/.test(SRC));
+  t('2.547.0 no new customer wording: Done and House keep their words on the house pages', /id="deskBack" onclick="backToHouse\(\)"><svg[^>]*>.*?<\/svg><span>House<\/span><\/button>/.test(SRC)&&/<button class="btn btn-secondary" onclick="closeEditSites\(\)"><span>Done<\/span>/.test(SRC)&&/<button class="btn btn-secondary" onclick="closePkLog\(\)"><span>Done<\/span>/.test(SRC));
 }
 /* ── 2.547.0 Style pass (Peter's 2.546.0 screenshots): visual only, no new words ── */
 {
@@ -3729,7 +3729,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    +"window._navP=p;window._navB=p.bookings.find(function(b){return (p.subs||[]).some(function(s){return s.name===b.subName;});})||p.bookings[0];o.street=houseStreetShort(p);window._sh=function(id){return document.getElementById(id).classList.contains('show');};"
    +"nyOpenHouse(String(p.id));document.querySelector('#houseScrim [data-door=\"cal\"]').click();",
    "var o=window._nav,p=window._navP,b=window._navB,shown=window._sh;"
-   +"o.l1={cal:shown('calview'),house:shown('houseScrim'),back:document.getElementById('calDoneBtn').textContent.trim(),bar:((document.querySelector('#calview>.hs-homebar:not([hidden])')||{}).textContent||'').trim()};"
+   +"o.l1={cal:shown('calview'),house:shown('houseScrim'),back:document.getElementById('calDoneBtn').textContent.trim(),bar:((document.querySelector('#calFoot .hs-split > .hs-home')||{}).textContent||'').trim(),split:!!document.querySelector('#calFoot .hs-split > #calDoneBtn')};"
    +"openDay(dayStart(b.start));",
    "var o=window._nav,p=window._navP,b=window._navB,shown=window._sh;"
    +"var card=[].slice.call(document.querySelectorAll('#dayBody .row-tap')).filter(function(r){return /openBk\\(/.test(r.getAttribute('onclick')||'');})[0];"
@@ -3737,18 +3737,18 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    +"card.click();",
    "var o=window._nav,p=window._navP,b=window._navB,shown=window._sh;"
    +"o.l3={bk:shown('bkScrim'),day:shown('dayScrim'),cal:shown('calview'),house:shown('houseScrim'),title:document.getElementById('bkTitle').textContent,"
-   +"back:(document.querySelector('#bkScrim .sheet-foot .btn-secondary span')||{}).textContent,bar:((document.querySelector('#bkScrim .hs-homebar:not([hidden])')||{}).textContent||'').trim(),"
+   +"back:(document.querySelector('#bkScrim .sheet-foot .btn-secondary span')||{}).textContent,bar:((document.querySelector('#bkScrim .sheet-foot .hs-split > .hs-home')||{}).textContent||'').trim(),"
    +"delHidden:document.getElementById('bkDelete').classList.contains('hide')||getComputedStyle(document.getElementById('bkDelete')).display==='none',"
    +"delInBody:!!document.getElementById('bkDelete').closest('#bkScrim .sheet-body'),bodyScroll:getComputedStyle(document.querySelector('#bkScrim .sheet-body')).overflowY};"
-   +"document.querySelector('#bkScrim .sheet-foot .btn-secondary').click();"
+   +"document.querySelector('#bkScrim .sheet-foot .hs-split > .btn-secondary').click();"
    +"o.afterBack1={bk:shown('bkScrim'),day:shown('dayScrim'),cal:shown('calview'),house:shown('houseScrim'),resume:String(_houseResume),dayBack:(document.querySelector('#dayScrim .sheet-foot .btn-secondary span')||{}).textContent};"
-   +"document.querySelector('#dayScrim .sheet-foot .btn-secondary').click();"
+   +"document.querySelector('#dayScrim .sheet-foot .hs-split > .btn-secondary').click();"
    +"o.afterBack2={day:shown('dayScrim'),cal:shown('calview'),house:shown('houseScrim')};"
    +"document.getElementById('calDoneBtn').click();"
    +"o.afterBack3={cal:shown('calview'),house:shown('houseScrim')};"
    +"document.querySelector('#houseScrim [data-door=\"cal\"]').click();openDay(dayStart(b.start));openBk(String(p.id)+'|'+b.id);",
    "var o=window._nav,p=window._navP,b=window._navB,shown=window._sh;"
-   +"var hb=document.querySelector('#bkScrim .hs-homebar:not([hidden]) .hs-home');o.homeBtn=hb?hb.textContent.trim():'';if(hb)hb.click();"
+   +"var hb=document.querySelector('#bkScrim .sheet-foot .hs-split > .hs-home');o.homeBtn=hb?hb.textContent.trim():'';if(hb)hb.click();"
    +"o.afterHome={bk:shown('bkScrim'),day:shown('dayScrim'),cal:shown('calview'),house:shown('houseScrim'),resume:_houseResume,pid:String(_housePid)===String(p.id)};"
    +"document.querySelector('#houseScrim [data-door=\"crews\"]').click();o.desk={on:onHouseDesk(),deskBack:document.getElementById('deskBack').textContent.trim()};"
    +"var sid=(p.subs||[])[0].id;window._navSid=sid;openSubDetail(sid);",
@@ -3759,11 +3759,11 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    +"closeInfo();o.pkBack={info:shown('infoScrim'),sub:shown('subDetailScrim'),desk:onHouseDesk(),house:shown('houseScrim')};"
    +"openPacket(window._navSid);",
    "var o=window._nav,p=window._navP,b=window._navB,shown=window._sh;"
-   +"var hb2=document.querySelector('#infoScrim .hs-homebar:not([hidden]) .hs-home');o.homeBtn2=hb2?hb2.textContent.trim():'';if(hb2)hb2.click();"
+   +"var hb2=document.querySelector('#infoScrim .sheet-foot .hs-split > .hs-home');o.homeBtn2=hb2?hb2.textContent.trim():'';if(hb2)hb2.click();"
    +"o.afterHome2={info:shown('infoScrim'),sub:shown('subDetailScrim'),desk:onHouseDesk(),house:shown('houseScrim')};"
    +"closeHouse();openDay(dayStart(b.start));",
    "var o=window._nav,p=window._navP;"
-   +"o.outside={bar:!!document.querySelector('#dayScrim .hs-homebar:not([hidden])'),back:(document.querySelector('#dayScrim .sheet-foot .btn-secondary span')||{}).textContent};closeDay();"
+   +"o.outside={bar:!!document.querySelector('#dayScrim .hs-split'),back:(document.querySelector('#dayScrim .sheet-foot .btn-secondary span')||{}).textContent};closeDay();"
    +"var w=document.createElement('div');w.innerHTML=houseHTML(p);"
    +"o.house={rows:w.querySelectorAll('.pkt-or').length,nested:[].slice.call(w.querySelectorAll('.pkt-or,.pkt-ask')).filter(function(r){return r.querySelectorAll('[onclick],a,button').length>0;}).length};"
   ];
@@ -3773,21 +3773,46 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
   $("window._shut&&window._shut();try{exitHouseDesk();}catch(e){}document.getElementById('calview').classList.remove('show');_houseResume=null;true");
   const J=x=>JSON.stringify(x);
   t('2.554.0 nav: no error walking the house stack',!NAV.err,NAV.err);
-  t('2.554.0 nav: Schedule from the house is one level up, its way out says Back and the street button is at the top',NAV.l1.cal&&!NAV.l1.house&&NAV.l1.back==='Back'&&NAV.l1.bar===NAV.street,J(NAV.l1));
+  t('2.554.0 nav: Schedule from the house is one level up, its way out says Back and the street half of the split footer button sits beside it',NAV.l1.cal&&!NAV.l1.house&&NAV.l1.back==='Back'&&NAV.l1.split&&NAV.l1.bar===NAV.street,J(NAV.l1));
   t('2.554.0 card: the day sheet booking card has one tap (Edit booking) and nothing tappable inside it',NAV.card.found&&NAV.card.inner===0&&NAV.l3.bk&&/Edit booking|Date change|Waiting|declined|blocked|Double/.test(NAV.l3.title),J(NAV.card)+J(NAV.l3));
-  t('2.554.0 nav: three deep (Schedule, day, Edit booking), Edit booking says Back and carries the street button',NAV.l3.bk&&NAV.l3.day&&NAV.l3.cal&&!NAV.l3.house&&NAV.l3.back==='Back'&&NAV.l3.bar===NAV.street,J(NAV.l3));
+  t('2.554.0 nav: three deep (Schedule, day, Edit booking), Edit booking says Back and carries the split footer button',NAV.l3.bk&&NAV.l3.day&&NAV.l3.cal&&!NAV.l3.house&&NAV.l3.back==='Back'&&NAV.l3.bar===NAV.street,J(NAV.l3));
   t('2.554.0 nav: Back on Edit booking goes up exactly one (the day sheet), not to the house home',!NAV.afterBack1.bk&&NAV.afterBack1.day&&NAV.afterBack1.cal&&!NAV.afterBack1.house&&NAV.afterBack1.resume!=='null'&&NAV.afterBack1.dayBack==='Back',J(NAV.afterBack1));
   t('2.554.0 nav: Back on the day sheet goes to the Schedule, Back on the Schedule goes to the house home',!NAV.afterBack2.day&&NAV.afterBack2.cal&&!NAV.afterBack2.house&&!NAV.afterBack3.cal&&NAV.afterBack3.house,J(NAV.afterBack2)+J(NAV.afterBack3));
-  t('2.554.0 home: the street button on Edit booking (three deep) closes every sheet and opens this house home',NAV.homeBtn===NAV.street&&!NAV.afterHome.bk&&!NAV.afterHome.day&&!NAV.afterHome.cal&&NAV.afterHome.house&&NAV.afterHome.resume===null&&NAV.afterHome.pid,J(NAV.afterHome));
-  t('2.554.0 home: a house page shows the street button at the bottom (its way back is the house home)',NAV.desk.on&&NAV.desk.deskBack===NAV.street,J(NAV.desk));
+  t('2.554.0 home: the street half on Edit booking (three deep) closes every sheet and opens this house home',NAV.homeBtn===NAV.street&&!NAV.afterHome.bk&&!NAV.afterHome.day&&!NAV.afterHome.cal&&NAV.afterHome.house&&NAV.afterHome.resume===null&&NAV.afterHome.pid,J(NAV.afterHome));
+  t('2.554.0 home: a house page shows the split footer button at the bottom (its way back is the house home)',NAV.desk.on&&NAV.desk.deskBack===NAV.street,J(NAV.desk));
   t('2.554.0 nav: Open packet stacks over the crew, Back returns to the crew (not the page, not the house)',NAV.pk.info&&NAV.pk.sub&&NAV.pk.back==='Back'&&!NAV.pkBack.info&&NAV.pkBack.sub&&NAV.pkBack.desk&&!NAV.pkBack.house,J(NAV.pk)+J(NAV.pkBack));
-  t('2.554.0 home: the street button from the packet over the crew on a house page goes to the house home',NAV.homeBtn2===NAV.street&&!NAV.afterHome2.info&&!NAV.afterHome2.sub&&!NAV.afterHome2.desk&&NAV.afterHome2.house,J(NAV.afterHome2));
-  t('2.554.0 nav: outside a house the day sheet has no street button and still says Done',NAV.outside.bar===false&&NAV.outside.back==='Done',J(NAV.outside));
+  t('2.554.0 home: the street half from the packet over the crew on a house page goes to the house home',NAV.homeBtn2===NAV.street&&!NAV.afterHome2.info&&!NAV.afterHome2.sub&&!NAV.afterHome2.desk&&NAV.afterHome2.house,J(NAV.afterHome2));
+  t('2.554.0 nav: outside a house the day sheet has no split button and still says Done',NAV.outside.bar===false&&NAV.outside.back==='Done',J(NAV.outside));
   t('2.554.0 bug: Remove this booking shows when editing (the hide class is cleared), sits in the scrolling sheet body',NAV.l3.delHidden===false&&NAV.l3.delInBody&&/auto|scroll/.test(NAV.l3.bodyScroll),J(NAV.l3));
   t('2.554.0 bug: sheets are sized to the visible screen (dvh), so the body scrolls on iPhone Safari and with Extra large text',/@supports \(height:1dvh\)\{\s*\.pmodal\{max-height:88dvh;\}\s*\.sheet\{max-height:92dvh;\}\s*#houseScrim \.pmodal\{max-height:88dvh;\}/.test(SRC)&&SRC.indexOf('del.style.display=\'\';del.classList.remove(\'hide\')')>=0);
   t('2.554.0 card: house Still open and Homeowner cards hold no buttons or links (Answer, OK the new dates and Call sit under them)',NAV.house.nested===0,J(NAV.house));
   t('2.554.0 card: the day sheet invite line only reads; Share code and Invite are buttons in Edit booking',$("String(bkInviteLine)").indexOf('onclick')<0&&$("String(bkRenderInvite)").indexOf('shareInvite')>=0&&$("String(bkRenderInvite)").indexOf('Invite to SitePlumb')>=0&&SRC.indexOf('<div id="bkInvite"></div>')>=0);
   t('2.554.0 card: Crews, Documents, Open items and the Selections ledger keep the extra action outside the card',$("String(renderIssues)").indexOf('class=\"item-line\"')>=0&&$("String(renderIssues)").indexOf('stopPropagation')<0&&SRC.indexOf('<div class="sel-ledger-acts"><button class="lpay btn btn-quiet" onclick="openInvoices()">Invoices</button>')>=0&&SRC.indexOf('event.stopPropagation();openDocAudMenu(')<0&&SRC.indexOf('closeSubDetail();openPacket(')<0);
+  /* ════ 2.555.0 Split back button (Peter 12/4): Back | house icon + street, no number unless two houses share the street ════ */
+  {
+   const SPL=JSON.parse($("(function(){var o={};var keep=state.projects;try{"
+    +"var mk=function(id,st){return {id:id,street:st,name:st,items:[],bookings:[],selections:[],logs:[],payments:[],subs:[],docs:[],permits:[],inspections:{},stageDone:{}};};"
+    +"var a=mk('sp1','509 Beaumont Park'),b=mk('sp2','5120 Linden Ridge Ct'),c=mk('sp3','88 Linden Ridge Ct'),d=mk('sp4','Lakeview');"
+    +"state.projects=[a,b,c,d];"
+    +"o.uniq=houseStreetShort(a);o.twinA=houseStreetShort(b);o.twinB=houseStreetShort(c);o.noNum=houseStreetShort(d);"
+    +"state.projects=[a,b];o.alone=houseStreetShort(b);"
+    +"state.projects=[a,b,c,d];state.session=Object.assign({},state.session||{},{role:'builder'});"
+    +"window._shut&&window._shut();_houseResume='sp2';"
+    +"var sc=document.getElementById('dayScrim');sc.classList.add('show');houseNavPaint(sc);"
+    +"var sp=sc.querySelector('.sheet-foot .hs-split');o.split=!!sp;o.left=sp?sp.querySelector('.btn span').textContent.trim():'';o.right=sp?sp.querySelector('.hs-home').textContent.trim():'';o.icon=sp?!!sp.querySelector('.hs-home svg'):false;o.two=sp?sp.children.length:0;o.title=sp?sp.querySelector('.hs-home').title:'';"
+    +"_houseResume='sp1';houseNavPaint(sc);o.rightA=sc.querySelector('.hs-split .hs-home').textContent.trim();"
+    +"_houseResume=null;sc.classList.remove('show');houseNavPaint(sc);o.after=!!sc.querySelector('.hs-split');o.doneBack=(sc.querySelector('.sheet-foot .btn-secondary span')||{}).textContent;"
+    +"}catch(e){o.err=String(e&&e.stack||e).slice(0,300);}state.projects=keep;_houseResume=null;return JSON.stringify(o);})()"));
+   t('2.555.0 split: no error building the split footer button',!SPL.err,J(SPL));
+   t('2.555.0 split: a unique street shows the street only, no house number (Beaumont Park, Lakeview)',SPL.uniq==='Beaumont Park'&&SPL.noNum==='Lakeview'&&SPL.alone==='Linden Ridge Ct',J(SPL));
+   t('2.555.0 split: when two houses share a street the number is shown on both so they can be told apart',SPL.twinA==='5120 Linden Ridge Ct'&&SPL.twinB==='88 Linden Ridge Ct',J(SPL));
+   t('2.555.0 split: one button of two halves, Back on the left, house icon and street on the right, full address in the title',SPL.split&&SPL.two===2&&SPL.left==='Back'&&SPL.right==='5120 Linden Ridge Ct'&&SPL.icon&&SPL.title==='5120 Linden Ridge Ct'&&SPL.rightA==='Beaumont Park',J(SPL));
+   t('2.555.0 split: outside a house the split is gone and the footer is the single Done button again; the top street pill is gone',SPL.after===false&&SPL.doneBack==='Done'&&SRC.indexOf('hs-homebar')<0,J(SPL));
+   const SB=SRC.replace(/\s+/g,' ');
+   t('2.555.0 split: same height, radius and border as the wide footer button, one tone, thin divider, 44px tap',/\.hs-split\{[^}]*min-height:var\(--tap\)[^}]*border:1\.5px solid var\(--line\);border-radius:var\(--r\)/.test(SB)&&/\.hs-split > \.hs-home\{[^}]*border-left:1px solid var\(--line\)/.test(SB)&&/\.hs-split > \.btn\.hs-back,body \.hs-split > \.hs-home\{[^}]*background:transparent/.test(SB)&&/body\.own \.hs-split,body\.shell \.hs-split\{[^}]*border-radius:12px/.test(SB)&&/--tap:\s*4[4-9]px|--tap:\s*[5-9]\d+px/.test(SB),'css');
+   t('2.555.0 split: long names cut with an ellipsis and never wrap (nowrap, ellipsis, min-width 0, halves cannot grow) at every text size',/\.hs-split span\{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0/.test(SB)&&/\.hs-split > \.btn\.hs-back,body \.hs-split > \.hs-home\{flex:1 1 0;min-width:0/.test(SB),'css');
+   t('2.555.0 split: the Field Notes composer keeps Cancel only (no split), a house page has the split at the bottom',SRC.indexOf("root.id!=='sheet'")>=0&&SRC.indexOf('id="deskBackL"')>=0&&SRC.indexOf('id="deskBar"><div class="hs-split">')>=0);
+  }
 }
 $('closeBk()');
 $("_houseResume=null");
@@ -7766,8 +7791,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.554.0 and House navigation",/^2\.554\.0 - House navigation$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.554.0'&&/CACHE\s*=\s*'plumb-v2\.554\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.555.0 and Split back button",/^2\.555\.0 - Split back button$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.555.0'&&/CACHE\s*=\s*'plumb-v2\.555\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8151,8 +8176,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.554.0 - House navigation with no apostrophe, semicolon or backslash",/^2\.554\.0 - House navigation/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.554.0'&&/CACHE\s*=\s*'plumb-v2\.554\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798200000000);
+t("11: version starts 2.555.0 - Split back button with no apostrophe, semicolon or backslash",/^2\.555\.0 - Split back button/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.555.0'&&/CACHE\s*=\s*'plumb-v2\.555\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
