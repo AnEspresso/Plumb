@@ -1916,6 +1916,23 @@ body.on-tour .tour-card{display:block;}
 .heard .q{font-size:var(--t-sm);font-weight:650;color:var(--ink);margin-bottom:var(--s-2);}
 .heard .chips{display:flex;flex-wrap:wrap;gap:var(--s-2);}
 .permit-row .permit-tl .tstep.cur .tlbl{display:none;}
+/* 2.554.0 House navigation: the street button at the top of every house sheet (and the Schedule) goes to the house home */
+.hs-homebar{display:flex;justify-content:flex-start;margin:0 0 var(--s-2);flex:none;}
+.hs-homebar[hidden]{display:none;}
+.hs-home{display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:100%;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-family:var(--f-sans);font-size:var(--t-sm);font-weight:600;line-height:1.1;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.hs-home span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+.hs-home svg{flex:none;}
+#calview>.hs-homebar{padding:var(--s-3) var(--s-5) 0;margin:0;}
+#deskBack{display:inline-flex;align-items:center;gap:8px;}
+#deskBack span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+#deskBack svg{flex:none;}
+/* 2.554.0 one tap per card: the extra actions sit under (or beside) the card, never inside it */
+.item-line{display:flex;align-items:center;gap:6px;margin-bottom:var(--s-3);}
+.item-line>.item{flex:1;min-width:0;margin-bottom:0;}
+.item-line>.item-toggle{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;padding:0;}
+.hs-acts{margin:0 0 var(--s-3);}
+.row-acts{margin:0;padding:0 var(--s-4) var(--s-3);}
+.sel-ledger-acts{display:flex;justify-content:flex-end;gap:var(--s-1);margin:0 0 var(--s-1);}
 </style>
   <!-- Backend sync. Packet links load the SDK immediately so the first read is attested. Everyone else keeps defer. -->
   <script>
@@ -2067,6 +2084,16 @@ h3,.title-row{font-size:var(--t-lg);font-family:var(--f-sans);font-weight:600;le
 @media (min-width:700px){
   .sheet-scrim{align-items:center;}
   .sheet{border-radius:var(--r-lg);max-height:88vh;}
+}
+/* 2.554.0: a sheet never runs taller than the screen you can see (iPhone Safari toolbars, Text size Extra large),
+   so its middle scrolls and the last button in it can be reached */
+@supports (height:1dvh){
+  .pmodal{max-height:88dvh;}
+  .sheet{max-height:92dvh;}
+  #houseScrim .pmodal{max-height:88dvh;}
+  .pmodal-tall{max-height:84dvh;}
+  .pmodal.fullscreen{max-height:100%;}
+  @media (min-width:700px){.sheet{max-height:88dvh;}}
 }
 
 /* ── 6. Segmented control and chips ───────────────────────────────── */
@@ -2870,6 +2897,11 @@ body.own .tag.area,body.own .tag.ho{background:var(--ov-track);border-color:tran
 body.own #issueList{margin-top:12px;}
 body.own #issueList .item > button{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;min-height:48px;margin:-6px -8px -6px 0;padding:0;}
 body.own #issueList .item > button svg{width:28px;height:28px;stroke-width:1.8;}
+body.own #issueList .item-line{margin-bottom:10px;}
+body.own #issueList .item-line > .item-toggle{width:48px;height:48px;min-width:48px;min-height:48px;margin:0;padding:0;}
+body.own #issueList .item-line > .item-toggle svg{width:28px;height:28px;stroke-width:1.8;}
+body.own #houseScrim .pkt-open .hs-acts{padding:0 16px 14px;margin:0;}
+body.own #houseScrim .hs-acts-solo{margin:-2px 0 12px;}
 body.own #issueList .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
 /* Daily log board (2.552.0, Direction B): Today first, then Recent, as white panels with firm rules. The homeowner Updates page wears the same board (see body.shell copy in the shell block). */
 body.own .lgb{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0 0 14px;}
@@ -3902,7 +3934,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
           <div class="gp-cal-acts"><button type="button" class="gp-cal-reset" onclick="bkCalReset()">Reset</button>
           <button type="button" class="gp-cal-ok" onclick="bkCalDone()" aria-label="Use these dates"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button></div></div>
         <input id="bkNote" placeholder="Note for the crew — gate code, scope…" class="fs-sm">
-        <div class="bk-alerts" id="bkAlerts"><div id="bkOverlap"></div><div id="bkPacket"></div><div id="bkGuest"></div><div id="bkSendLink"></div></div>
+        <div class="bk-alerts" id="bkAlerts"><div id="bkOverlap"></div><div id="bkPacket"></div><div id="bkGuest"></div><div id="bkSendLink"></div><div id="bkInvite"></div></div>
         <button class="btn btn-danger btn-block mt-2 hide" id="bkDelete" onclick="bkDelete()">Remove this booking</button>
       </div>
 </div>
@@ -5105,7 +5137,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.553.0 - Invoice print fix';   /* 12/3: invoice print preview sits above an open invoice sheet */
+const PLUMB_VERSION='2.554.0 - House navigation';   /* 12/4: Back goes one level, the street button goes to the house home, one tap per card, Edit booking scrolls to Remove */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5123,8 +5155,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1798200000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.553.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1798300000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.554.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6486,7 +6518,7 @@ function showInfo(title,bodyHTML,own,footLabel){
     if(foot&&!own){
       const fromH=typeof fromTheHouse==='function'&&fromTheHouse()&&!onHouseDesk();   // 2.516.0: on a desk page (Documents...) the sheet closes back to that page
       const hasGo=!!document.querySelector('#infoBody .b-go');
-      const label=footLabel||(fromH?'House':(hasGo?'Done':'Got it'));
+      const label=footLabel||((fromH||(typeof houseNavCtx==='function'&&houseNavCtx()))?'Back':(hasGo?'Done':'Got it'));   // 2.554.0: in a house the way out is Back, one level up
       foot.innerHTML='<button class="btn btn-secondary" onclick="closeInfo()"><span>'+label+'</span></button>';
     }
   }catch(e){}
@@ -6525,12 +6557,12 @@ function renderIssues(){
   document.querySelectorAll('#decItems .seg button[data-f]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-f')===issueFilter));   /* 2.547.0: the selected pill always follows the filter (the black fill makes it visible) */
   const fil=visibleItems().filter(it=>it.issue&&it.status===issueFilter).sort((a,b)=>b.t-a.t);
   document.getElementById('issueList').innerHTML=fil.map((it,i)=>`
-    <div class="item tappable" id="issue-${it.id}" style="animation-delay:${i*55}ms" onclick="openRecord(${it.id})">
+    <div class="item-line"><div class="item tappable" id="issue-${it.id}" style="animation-delay:${i*55}ms" onclick="openRecord(${it.id})">
       <div class="thumb">${thumbHTML(it)}</div>
       <div class="body"><div class="cap">${esc(upFirst(it.cap))}</div>
         <div class="meta"><span class="tag area">${esc(areaText(it.area))}</span>${it.client?'<span class="tag ho">Homeowner</span>':''}${(it.crew&&it.crew!==it.area)?`<span class="tag">${esc(it.crew)}</span>`:''}<span class="when">${timeAgo(it.t)}</span></div>
-      </div>
-      <button onclick='event.stopPropagation();toggleIssue(${it.id})' title="${issueFilter==='open'?'Mark done':'Reopen'}" style="align-self:center;border:none;background:transparent;cursor:pointer;color:${issueFilter==='open'?'var(--sage)':'var(--ink-3)'}">
+      </div></div>
+      <button class="item-toggle" onclick='toggleIssue(${it.id})' title="${issueFilter==='open'?'Mark done':'Reopen'}" style="align-self:center;border:none;background:transparent;cursor:pointer;color:${issueFilter==='open'?'var(--sage)':'var(--ink-3)'}">
         <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12l2.5 2.5L16 9"/></svg>
       </button>
     </div>`).join('')||`<div class="empty">${issueFilter==='open'?"Nothing open. Site's clean.":'No closed items yet.'}</div>`;
@@ -6559,7 +6591,9 @@ function renderDocs(){
     const mixed=rows.some(function(x){return docAudClient(x.d);})&&rows.some(function(x){return !docAudClient(x.d);});
     const crewMoney=docAudSub(d)&&docLooksMoney(d.n);   /* 2.524.0: a contract or lien waiver the crews can open */
     const warn=(mixed&&docAudClient(d))||crewMoney;
-    return '<div class="row row-tap" onclick="openDoc('+i+')"><div class="row-main"><div class="row-title">'+esc(d.n)+'</div><div class="row-sub">'+esc(sub)+upFail+(crewMoney?' \u00b7 <span class="c-clay">Crews can see this</span>':'')+'</div></div><span class="row-aside'+(warn?' warn':'')+'" onclick="event.stopPropagation();openDocAudMenu('+i+')" title="Tap to change who can see this">'+esc(DOC_AUD_LABEL[docAud(d)]||'')+'</span><span class="row-chev">\u203a</span></div>';
+    /* 2.554.0: one tap per card; who can see it is its own button under the row */
+    return '<div class="row row-tap" onclick="openDoc('+i+')"><div class="row-main"><div class="row-title">'+esc(d.n)+'</div><div class="row-sub">'+esc(sub)+upFail+(crewMoney?' \u00b7 <span class="c-clay">Crews can see this</span>':'')+'</div></div><span class="row-chev">\u203a</span></div>'
+      +'<div class="ny-acts row-acts"><button type="button" class="call-btn doc-aud'+(warn?' warn':'')+'" onclick="openDocAudMenu('+i+')" title="Tap to change who can see this">'+esc(DOC_AUD_LABEL[docAud(d)]||'')+'</button></div>';
   }
   let list='';
   if(!rows.length){
@@ -6962,7 +6996,7 @@ function renderNext(){
   body.innerHTML=h;}
 function scheduleSuggested(pid,idx){
   const c=_nextCands[idx];if(!c)return;
-  closeNextSite();
+  /* 2.554.0: Schedule a crew opens over Up next, so Back comes back to the list (closeBk refreshes it) */
   calSiteFilter=pid;
   openBk(null,c.free);
   const siteSel=document.getElementById('bkSite'),subSel=document.getElementById('bkSub');
@@ -10351,11 +10385,97 @@ function houseLeave(then,door){
   if(typeof then==='function')then();
 }
 function houseMaybeResume(){
+  if(_houseHoming)return;
+  if(_houseResume&&houseLayerOpen())return;   /* 2.554.0: a sheet of this house is still open under the one that closed: Back stops there */
   const pid=_houseResume;_houseResume=null;
   if(!pid)return;
   _houseResumeScroll=true;   /* 2.540.0: coming back from a house door, put the sheet at the saved spot */
   nyOpenHouse(pid);
 }
+/* ── 2.554.0 House navigation (Peter 12/4). In a house, Back goes up exactly one screen or sheet, never
+   straight to the house home; the street button at the top of every house sheet goes to the house home
+   from anywhere in the stack. houseMaybeResume (above) only brings the house back once nothing of the
+   house stack is left on screen, so a child sheet closing over the Schedule, Money or a packet shows the
+   sheet under it, not the house home. Builder only: the homeowner and crews have their own pages. ── */
+const HOUSE_NAV_SKIP={houseScrim:1,confirmScrim:1,confirmDelScrim:1};
+let _houseHoming=false;
+function houseLayerShown(el){try{const cs=getComputedStyle(el);return cs.display!=='none'&&cs.visibility!=='hidden';}catch(e){return true;}}
+/* anything of the house stack still on screen above the house home: a sheet, the Schedule, the composer, a house page */
+function houseLayerOpen(){
+  try{
+    if(onHouseDesk())return true;
+    const cv=document.getElementById('calview');if(cv&&cv.classList.contains('show'))return true;
+    const sh=document.getElementById('sheet');if(sh&&sh.classList.contains('show'))return true;
+    return [...document.querySelectorAll('.pmodal-scrim.show,.sheet-scrim.show')].some(function(el){return !HOUSE_NAV_SKIP[el.id]&&houseLayerShown(el);});
+  }catch(e){return false;}
+}
+function houseHomePid(){return _houseResume||_housePid||null;}
+/* inside a house: its home sheet is open, or a door off it is (a sheet, the Schedule, a house page) */
+function houseNavCtx(){try{return (state.session||{}).role==='builder'&&!!houseHomePid()&&(houseStillOpen()||!!_houseResume||onHouseDesk());}catch(e){return false;}}
+const HOUSE_SUFFIX={court:'Ct',street:'St',drive:'Dr',road:'Rd',avenue:'Ave',lane:'Ln',boulevard:'Blvd',circle:'Cir',place:'Pl',terrace:'Ter',trail:'Trl',parkway:'Pkwy',highway:'Hwy',north:'N',south:'S',east:'E',west:'W'};
+/* the street as the home button says it: "5120 Linden Ridge Ct"; a long one uses the short street words */
+function houseStreetShort(p){
+  let s=String((p&&(p.street||p.name))||'').trim();if(!s)return 'This house';
+  if(s.length>22)s=s.replace(/\b(court|street|drive|road|avenue|lane|boulevard|circle|place|terrace|trail|parkway|highway|north|south|east|west)\b\.?/gi,function(w){return HOUSE_SUFFIX[w.replace('.','').toLowerCase()]||w;});
+  return s;
+}
+function houseHomeLabel(){const pid=houseHomePid();const p=(state.projects||[]).find(function(x){return String(x.id)===String(pid);});return houseStreetShort(p);}
+const HOUSE_HOME_ICON='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9h14v-9"/></svg>';
+/* The street button (top of the sheet) and Back (the sheet's own way out) on one house sheet or the Schedule.
+   Outside a house both go back to how they were. */
+function houseNavPaint(root){
+  if(!root||HOUSE_NAV_SKIP[root.id])return;
+  const inHouse=houseNavCtx()&&root.id!=='sheet';   /* the Field Notes composer keeps Cancel only: a note or photo is never dropped by a stray tap */
+  try{
+    const card=root.id==='calview'?root:(root.matches('.sheet,.pmodal')?root:root.querySelector('.pmodal,.sheet'));
+    if(card){
+      let bar=card.querySelector(':scope > .hs-homebar');
+      if(inHouse){
+        if(!bar){bar=document.createElement('div');bar.className='hs-homebar';
+          bar.innerHTML='<button type="button" class="hs-home" onclick="houseHome()">'+HOUSE_HOME_ICON+'<span></span></button>';
+          const anchor=card.querySelector(':scope > .sheet-head, :scope > .sv-head'),grip=card.querySelector(':scope > .sheet-handle');
+          if(anchor)card.insertBefore(bar,anchor);else if(grip)grip.after(bar);else card.insertBefore(bar,card.firstChild);}
+        bar.querySelector('span').textContent=houseHomeLabel();bar.hidden=false;
+      }else if(bar)bar.hidden=true;
+    }
+    root.querySelectorAll('.sheet-foot .btn-secondary, .sheet-foot .b-cancel').forEach(function(btn){
+      const sp=btn.querySelector('span')||btn;const t=String(sp.textContent||'').trim();
+      if(inHouse){if(t==='Done'||t==='House'){if(!btn.dataset.navLbl)btn.dataset.navLbl=t;sp.textContent='Back';}}
+      else if(btn.dataset.navLbl){if(t==='Back')sp.textContent=btn.dataset.navLbl;delete btn.dataset.navLbl;}
+    });
+  }catch(e){}
+}
+/* The street button: every sheet above the house home closes (top first, the way Back would), a house page
+   closes, and the house home opens. Nothing is saved or deleted on the way. */
+function houseHome(){
+  const pid=houseHomePid();if(!pid)return;
+  const z=function(el){const v=parseInt(getComputedStyle(el).zIndex,10);return isNaN(v)?0:v;};
+  _houseHoming=true;
+  try{
+    navClear();_bkBack=null;_inbBack=null;_bkCalPeek=false;_houseCalPeek=false;_clientCalPeek=false;
+    try{_askBack=null;_nyAskRestore=null;}catch(e){}
+    const open=[...document.querySelectorAll('.pmodal-scrim.show,.sheet-scrim.show')].filter(function(el){return !HOUSE_NAV_SKIP[el.id];});
+    open.sort(function(a,b){return z(b)-z(a);});
+    open.forEach(function(el){try{dismissScrim(el);}catch(e){}el.classList.remove('show');});
+    const sh=document.getElementById('sheet');if(sh&&sh.classList.contains('show')){try{closeSheet();}catch(e){}}
+    const cv=document.getElementById('calview');if(cv&&cv.classList.contains('show')){try{closeCal();}catch(e){}cv.classList.remove('show');}
+    document.querySelectorAll('.pmodal-scrim.show,.sheet-scrim.show').forEach(function(el){if(!HOUSE_NAV_SKIP[el.id])el.classList.remove('show');});
+    navClear();_bkBack=null;_inbBack=null;
+  }finally{_houseHoming=false;}
+  if(onHouseDesk()){exitHouseDesk();try{document.getElementById('overview').classList.add('show');document.getElementById('backBtn').classList.remove('show');}catch(e){}}
+  _houseResume=null;
+  _houseResumeScroll=String(_housePid)===String(pid);
+  nyOpenHouse(pid);
+}
+/* Watch the sheets: paint the street button and Back as each one opens. */
+(function houseNavWatch(){
+  if(typeof MutationObserver==='undefined'||typeof document==='undefined')return;
+  const SEL='.sheet-scrim,.pmodal-scrim,#sheet,#calview';
+  try{new MutationObserver(function(recs){for(const r of recs){const el=r.target;if(!el||el.nodeType!==1||!el.matches(SEL))continue;
+      const on=el.classList.contains('show'),was=/(^|\s)show(\s|$)/.test(r.oldValue||'');
+      if(on&&!was)houseNavPaint(el);}})
+    .observe(document.body,{subtree:true,attributes:true,attributeFilter:['class'],attributeOldValue:true});}catch(e){}
+})();
 function toggleHouseOpen(){_houseOpenAll=!_houseOpenAll;renderHouse();}
 function houseGoFact(i){
   const it=_houseFacts[i];if(!it||!it.go)return;
@@ -10404,10 +10524,10 @@ function houseMoneyLine(p){
 function fromTheHouse(){return !!(_houseResume||(typeof houseStillOpen==='function'&&houseStillOpen()));}
 function labelHouseBack(el, fallback){
   if(!el)return;
-  const lab=fallback==='Cancel'?'Cancel':(fromTheHouse()?'House':(fallback||'Done'));
+  const lab=fallback==='Cancel'?'Cancel':(fromTheHouse()?'Back':(fallback||'Done'));   /* 2.554.0: Back, one level up (the street button goes home) */
   const sp=el.querySelector('span');
   if(sp)sp.textContent=lab;
-  else if(fromTheHouse()&&fallback!=='Cancel')el.innerHTML=ICON.chevL+' House';else el.textContent=lab;
+  else if(fromTheHouse()&&fallback!=='Cancel')el.innerHTML=ICON.chevL+' Back';else el.textContent=lab;
 }
 function logFromHouse(){
   houseLeave(function(){try{Data.setActive(_housePid);}catch(e){}openFieldNote();},'field');
@@ -10416,9 +10536,10 @@ let _deskView=null;
 function setBackHouse(){
   const b=document.getElementById('backBtn');if(!b)return;
   b.onclick=backToHouse;
-  b.setAttribute('aria-label','This house');
-  const sp=b.querySelector('span');if(sp)sp.textContent='House';
+  b.setAttribute('aria-label','Back');
+  const sp=b.querySelector('span');if(sp)sp.textContent='Back';   /* 2.554.0: a house page is one level up from the house home */
   b.classList.add('show');
+  try{const db=document.getElementById('deskBack');if(db){db.innerHTML=HOUSE_HOME_ICON+'<span></span>';db.querySelector('span').textContent=houseHomeLabel();}}catch(e){}   /* the street button: this house's home */
   const brand=document.getElementById('brand');
   if(brand)brand.onclick=function(){if(document.getElementById('backBtn').classList.contains('show'))backToHouse();};
 }
@@ -10654,7 +10775,8 @@ function houseHTML(p){
     h+='<div class="pkt-open"><div class="h">Still open</div>';
     shown.forEach(function(it,i){
       const who=it.trade?specLabel(it.trade):'';
-      h+='<div class="pkt-or" onclick="houseGoFact('+i+')"><div><div class="k">'+esc(it.line)+'</div>'+(who?('<div class="m">'+esc(who)+'</div>'):'')+nyActs(it,'house')+'</div><span class="td-chev">\u203a</span></div>';
+      h+='<div class="pkt-or" onclick="houseGoFact('+i+')"><div><div class="k">'+esc(it.line)+'</div>'+(who?('<div class="m">'+esc(who)+'</div>'):'')+'</div><span class="td-chev">\u203a</span></div>';
+      h+=nyActs(it,'house').replace('class="ny-acts"','class="ny-acts hs-acts"');   /* 2.554.0: one tap per card; Answer, OK the new dates and Call are their own buttons under it */
     });
     if(issues.length>cap)h+='<button class="td-morebtn" onclick="event.stopPropagation();toggleHouseOpen()">'+(_houseOpenAll?'Show less':('Show all '+issues.length))+'</button>';
     h+='</div>';
@@ -10784,7 +10906,8 @@ function hoTrack(p,SS,cur){const raw=hoTrackRaw(p,SS,cur);if(raw.done)return raw
 function hoRowHTML(p){if(!p)return '';
   const ph=(p.siteTeam||{}).hoPhone||'';
   const sub=[ph?fmtPhone(ph):'No phone yet',hoSched(p).show?'Sees schedule status':'Schedule status hidden'].join(' \u00b7 ');
-  return '<div class="pkt-ask" id="hsHomeowner" onclick="openHoCard(\''+String(p.id)+'\')"><div><div class="k">Homeowner</div><div class="m">'+esc(sub)+'</div></div>'+callBtnHTML(ph,'the homeowner','Call')+'<span class="td-chev">\u203a</span></div>';}
+  const call=callBtnHTML(ph,'the homeowner','Call');   /* 2.554.0: one tap per card; Call is its own button under it */
+  return '<div class="pkt-ask" id="hsHomeowner" onclick="openHoCard(\''+String(p.id)+'\')"><div><div class="k">Homeowner</div><div class="m">'+esc(sub)+'</div></div><span class="td-chev">\u203a</span></div>'+(call?('<div class="ny-acts hs-acts hs-acts-solo">'+call+'</div>'):'');}
 let _hoPid=null;
 function openHoCard(pid){
   const p=(state.projects||[]).find(function(x){return String(x.id)===String(pid);});if(!p)return;
@@ -17434,8 +17557,9 @@ function renderSelections(){
   if(sels.length&&!moneyHidden('inv')&&!moneyHidden('selm')){   // F-2: never a $0 ledger on a phone without the money
     const bs=billingSummary(P());const ups=bs.ups,crs=bs.crs,net=bs.net;const loose=bs.paid-bs.invPaid;
     const usd=n=>fmtMoney(Math.abs(n));
-    sum.innerHTML=`<div class="sel-ledger tappable" onclick="openLedger()">
-      <div class="lh"><span>Upgrades &amp; credits</span><span class="d-flex gap-1"><button class="lpay btn btn-quiet" onclick="event.stopPropagation();openInvoices()">Invoices</button><button class="lpay btn btn-quiet" onclick="event.stopPropagation();openBilling('payments')">Payments</button></span></div>
+    /* 2.554.0: one tap per card; Invoices and Payments are their own buttons above the ledger, the card opens the breakdown */
+    sum.innerHTML=`<div class="sel-ledger-acts"><button class="lpay btn btn-quiet" onclick="openInvoices()">Invoices</button><button class="lpay btn btn-quiet" onclick="openBilling('payments')">Payments</button></div><div class="sel-ledger tappable" onclick="openLedger()">
+      <div class="lh"><span>Upgrades &amp; credits</span></div>
       <div class="lr"><span>Upgrades &amp; overages</span><b class="up">+${usd(ups)}</b></div>
       ${crs?`<div class="lr"><span>Credits</span><b class="cr">−${usd(crs)}</b></div>`:''}
       <div class="lr net"><span>Upgrades minus credits</span><b class="${net<0?'cr':''}">${net<0?'−':''}${usd(net)}</b></div>
@@ -18740,7 +18864,8 @@ function renderSubs(){
         if(inv&&inv.status==='joined')bits.push('In SitePlumb');
         else if(inv)bits.push('Invited');
       }
-      return '<div class="row row-tap" onclick="openSubDetail(\''+s.id+'\')"><div class="row-main"><div class="row-title">'+esc(s.name)+'</div><div class="row-sub">'+esc(bits.filter(Boolean).join(' \u00b7 '))+'</div>'+(telHref(s.phone)?('<div class="ny-acts">'+callBtnHTML(s.phone,s.name,'Call')+'</div>'):'')+'</div><span class="row-aside'+(s.cleared?' ok':' warn')+'">'+(s.cleared?'Cleared':'Not cleared')+'</span><span class="row-chev">\u203a</span></div>';
+      /* 2.554.0: one tap per card; Call is its own button under the row */
+      return '<div class="row row-tap" onclick="openSubDetail(\''+s.id+'\')"><div class="row-main"><div class="row-title">'+esc(s.name)+'</div><div class="row-sub">'+esc(bits.filter(Boolean).join(' \u00b7 '))+'</div></div><span class="row-aside'+(s.cleared?' ok':' warn')+'">'+(s.cleared?'Cleared':'Not cleared')+'</span><span class="row-chev">\u203a</span></div>'+(telHref(s.phone)?('<div class="ny-acts row-acts">'+callBtnHTML(s.phone,s.name,'Call')+'</div>'):'');
     }).join('');
     return head+'<div class="own-panel">'+rows+'</div>';
   }).join(''):(q?'<div class="empty">No crews match \u201c'+esc(subQuery.trim())+'\u201d.</div>':'<div class="empty">No crews yet. Add your crews so they are ready when a stage comes up.</div>'));
@@ -19704,7 +19829,7 @@ function openSubDetail(id){const p=P();const s=p&&(p.subs||[]).find(x=>x.id===id
     +(access?row('Live access',access):'')
     +`</div>`;
   if(s.notes)h+=`<div class="meta mt-3">Notes</div><div class="sd-notes">${esc(s.notes)}</div>`;
-  h+='<div class="money-actions"><button class="btn btn-primary btn-block" onclick="closeSubDetail();openPacket(\''+s.id+'\')">Open packet</button><button class="btn btn-secondary" id="sdEditBtn" onclick="editSubFromDetail()">Edit</button></div>';
+  h+='<div class="money-actions"><button class="btn btn-primary btn-block" onclick="openPacket(\''+s.id+'\')">Open packet</button><button class="btn btn-secondary" id="sdEditBtn" onclick="editSubFromDetail()">Edit</button></div>';
   if(appMode()==='real'&&!inv)h+=`<button class="add-sub-btn mt-3 btn btn-secondary" onclick="closeSubDetail();createInvite('sub','${s.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6"/></svg>Invite ${esc(s.name)} to SitePlumb…</button>`;
     h+=`<button class="btn btn-danger btn-block mt-2" onclick="closeSubDetail();removeSub('${s.id}')">Remove from this house</button>`;
   document.getElementById('sdBody').innerHTML=h;
@@ -19991,8 +20116,20 @@ function bkInviteLine(b){
   const sub=(p.subs||[]).find(s=>s.name===b.subName);if(!sub)return '';
   const inv=(p.invites||[]).find(i=>i.role==='sub'&&inviteMatchesSub(i,sub)&&i.status!=='revoked');
   if(inv&&inv.status==='joined')return '';
-  if(inv)return '<div class="row-sub" onclick="event.stopPropagation();shareInvite(\''+esc(inv.code)+'\')">Not joined yet \u00b7 code '+esc(inv.code)+' \u2014 tap to share</div>';
-  return '<div class="row-sub" onclick="event.stopPropagation();bkInviteSub(\''+p.id+'\',\''+sub.id+'\')">Not in SitePlumb \u2014 tap to invite</div>';}
+  /* 2.554.0: one tap per card. The line only reads; Share code and Invite are buttons in Edit booking (bkRenderInvite). */
+  if(inv)return '<div class="row-sub">Not joined yet \u00b7 code '+esc(inv.code)+'</div>';
+  return '<div class="row-sub">Not in SitePlumb</div>';}
+/* Edit booking: the crew's code to share, or the invite, as its own button (moved off the day sheet card). */
+function bkRenderInvite(p,b){
+  const el=document.getElementById('bkInvite');if(!el)return;
+  el.innerHTML='';
+  if(!p||!b||calIsSub()||appMode()!=='real')return;
+  const sub=(p.subs||[]).find(s=>s.name===b.subName);if(!sub)return;
+  const inv=(p.invites||[]).find(i=>i.role==='sub'&&inviteMatchesSub(i,sub)&&i.status!=='revoked');
+  if(inv&&inv.status==='joined')return;
+  if(inv)el.innerHTML='<button type="button" class="add-sub-btn btn btn-secondary" id="bkShareCode" onclick="shareInvite(\''+esc(inv.code)+'\')">Share code '+esc(inv.code)+'</button>';
+  else el.innerHTML='<button type="button" class="add-sub-btn btn btn-secondary" id="bkInviteBtn" onclick="bkInviteSub(\''+String(p.id)+'\',\''+String(sub.id)+'\')">Invite to SitePlumb</button>';
+}
 function bkInviteSub(pid,subId){if(String(P().id)!==String(pid))Data.setActive(pid);createInvite('sub',subId);}
 const BK_STATUS={pending:{label:'Awaiting reply',cls:'pd'},confirmed:{label:'Confirmed',cls:''},declined:{label:'Can\u2019t make it',cls:'dc'},modified:{label:'New dates proposed',cls:'md'}};
 function bkSetStatus(p,id,st){const b=(p.bookings||[]).find(x=>x.id===id);if(!b)return;b.status=st;persist();
@@ -20346,8 +20483,7 @@ function renderDay(){
     if(cf[b.id])extra+=_alsoOnDay(b,calDay);
     if(b.note)extra+='<div class="row-sub">'+esc(b.note)+'</div>';
     if(!calIsSub())extra+=bkInviteLine(b);
-    let acts='';
-    if(!calIsSub())acts='<button class="btn-quiet" onclick="event.stopPropagation();sendGuestPacket(\''+b.p.id+'\',\''+b.id+'\')">Text this link</button>';
+    let acts='';   /* 2.554.0: the builder's card has one tap, Edit booking; the packet link is a button in there */
     if(calIsSub()&&b.subName===(state.session||{}).name&&st!=='confirmed'){
       acts+='<div class="row2 mt-2"><button class="btn-quiet" onclick="event.stopPropagation();bkConfirm(\''+b.p.id+'\',\''+b.id+'\')">Confirm</button><button class="btn-quiet" onclick="event.stopPropagation();bkSubModify(\''+b.p.id+'\',\''+b.id+'\')">Change dates</button><button class="btn-quiet c-clay" onclick="event.stopPropagation();bkDecline(\''+b.p.id+'\',\''+b.id+'\')">Can\u2019t make it</button></div>';
     }
@@ -20417,6 +20553,7 @@ function bkLeadOrder(){
   if(_bkLead){a.appendChild(g);a.appendChild(pk);}
   else {a.appendChild(pk);a.appendChild(g);}
   if(s)a.appendChild(s);
+  const iv=document.getElementById('bkInvite');if(iv)a.appendChild(iv);
 }
 function openBk(ref,defTs){
   if(_inbBack)_bkBack=_inbBack,_inbBack=null;
@@ -20438,7 +20575,7 @@ function openBk(ref,defTs){
     document.getElementById('bkStart').value=_gpISO(b.start);
     document.getElementById('bkEnd').value=_gpISO(b.end||b.start);
     document.getElementById('bkNote').value=b.note||'';
-    del.style.display='';
+    del.style.display='';del.classList.remove('hide');   /* 2.554.0: the hide class kept Remove this booking off screen since 2.372.0 */
   }else{
     title.textContent=calIsSub()?'Block time off':'Schedule a crew';
     siteSel.disabled=false;subSel.disabled=false;
@@ -20451,7 +20588,7 @@ function openBk(ref,defTs){
     bkFillSubs(siteSel.value);
     const d=_gpISO(defTs||Date.now());
     document.getElementById('bkStart').value=d;document.getElementById('bkEnd').value=d;
-    const _bn=document.getElementById('bkNote');_bn.value='';_bn.placeholder=calIsSub()?'Note for your builder (optional)\u2026':'Note for the crew \u2014 gate code, scope\u2026';del.style.display='none';
+    const _bn=document.getElementById('bkNote');_bn.value='';_bn.placeholder=calIsSub()?'Note for your builder (optional)\u2026':'Note for the crew \u2014 gate code, scope\u2026';del.style.display='none';del.classList.add('hide');
   }
   document.getElementById('bkSiteLbl').textContent=calIsSub()?'Saved under this house':'House';
   subSel.style.display='none';   // native select is the hidden source of truth; bkSubBtn is the visible picker
@@ -20517,8 +20654,7 @@ function bkOpenPacket(){
   const p=state.projects.find(x=>String(x.id)===String(pid));if(!p){toast('Pick a house');return;}
   const subName=(document.getElementById('bkSub')||{}).value||'';
   const sb=(p.subs||[]).find(s=>s.name===subName&&s.specialty===trade)||(p.subs||[]).find(s=>s.specialty===trade);
-  try{closeBk();}catch(e){}
-  try{closeDay();}catch(e){}
+  /* 2.554.0: the packet opens over Edit booking, so Back comes back here (it used to close the booking and the day) */
   try{Data.setActive(pid);}catch(e){}
   if(sb)openPacket(sb.id);
   else showInfo('Install packet \u2014 '+(specLabel(trade)||'crew'),packetHTML(p,trade));
@@ -20580,7 +20716,8 @@ function closeBk(){document.getElementById('bkScrim').classList.remove('show');_
   if(inbBackGo(_bkBack)){_bkBack=null;return;}
   _bkBack=null;
   try{houseMaybeResume();}catch(e){}
-  try{if(document.getElementById('dayScrim').classList.contains('show'))renderDay();}catch(e){}}
+  try{if(document.getElementById('dayScrim').classList.contains('show'))renderDay();}catch(e){}
+  try{if(document.getElementById('nextScrim').classList.contains('show'))renderNext();}catch(e){}}
 function bkSyncRangeLabel(){const el=document.getElementById('bkRangeLabel');if(!el)return;el.textContent=_rangeLabel((document.getElementById('bkStart')||{}).value||'',(document.getElementById('bkEnd')||{}).value||'');}
 function _bkCalHide(){const cal=document.getElementById('bkCal');if(cal)cal.style.display='none';bkSyncRangeLabel();}
 function bkCalToggle(){
@@ -22144,13 +22281,14 @@ function bkRenderSendLink(p,b){
 }
 function bkRenderGuestRow(p,b){
   const el=document.getElementById('bkGuest');if(!el)return;
-  if(!b){el.innerHTML='';try{bkRenderSendLink(null,null);}catch(e){}return;}
+  if(!b){el.innerHTML='';try{bkRenderSendLink(null,null);}catch(e){}try{bkRenderInvite(null,null);}catch(e){}return;}
   let h=_bkBriefHTML(p,b);
   if(b.pkToken||b.pkResp||(b.pkQOpen||0)>0||(b.pkQs||[]).length){
     h+='<div class="gp-sub mt-2" id="bkGuestStatus">'+_bkGuestStatusHTML(p,b,null)+'</div>';
   }
   el.innerHTML=h;
   try{bkRenderSendLink(p,b);}catch(e){}
+  try{bkRenderInvite(p,b);}catch(e){}
   if(b.pkToken&&appMode()==='real'&&_pkDb()){
     try{_pkDb().collection('packets').doc(String(b.pkToken)).get().then(d=>{
       const st=document.getElementById('bkGuestStatus');if(!st)return;
