@@ -5142,7 +5142,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.556.0 - House tile order';   /* 12/4: one wide split footer button in a house: Back | house icon + street (no number unless two houses share the street) */
+const PLUMB_VERSION='2.557.0 - Access fix';   /* 12/4: a payment the server already has is never resent whole: a void goes up void-only, anything else takes the server copy (no more Not saved at every open); a packet check no longer saves the booking */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5160,8 +5160,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1798400000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.556.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1798500000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.557.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -12072,6 +12072,39 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
   /* #3 (2.510.0): saves the server refused, by house and record. Each one keeps "Not saved" on the pill until it is
      saved, changed back, or its house is gone; it is resent only once it changes (or once after a reconnect). */
   _refused:{},
+  /* 2.557.0: a payment is add-only on the server (rules: pmtUpdateOk). Once it is there, the one change the rules take is
+     voiding it, once, with a reason, and the write may not change updatedByUid. Before, any other difference went up as a
+     whole-record write and was refused: a second void from this phone over another phone's void, a cents twin, or any
+     resend from a second builder account. The phone's unsent change beats an unchanged server copy at every pull, and the
+     refusal mark lives only until the app closes, so the same payment was sent, refused and toasted "Not saved" at every
+     app open, for good (Peter's 509 Beaumont Park 'QA 12/3' payment, 2.553.0-2.556.0).
+     Now a payment the server does not have yet still goes up whole (a create). One it has: a void it lacks goes up as a
+     void-only write, and anything else (a later void, another field, a payment missing here) takes the server's copy back.
+     A payment is never deleted and nothing is written in that case. Returns false only for a create. */
+  async _pmtPush(p,id,sh,op){
+    const col=sh.colls.pmts||(sh.colls.pmts={});
+    if(op.kind==='set'&&col[op.id]===undefined)return false;
+    const ref=this.db.collection('sites').doc(id).collection('pmts').doc(op.id);
+    const d=await ref.get();                                            // no signal and no saved copy: throws, tried again next push
+    const sv=(d&&d.exists)?((d.data()||{}).data||null):null;
+    if(!sv){delete col[op.id];return op.kind==='del';}                  // not on the server: nothing to delete; a set goes up as a create
+    const loc=op.kind==='set'?op.data:null;
+    if(loc&&loc.voidedAt&&!sv.voidedAt){
+      const v={voidedAt:loc.voidedAt,voidReason:loc.voidReason,voidedBy:loc.voidedBy};
+      await ref.set(Object.assign({data:fbClean(v),updatedAt:Date.now(),updatedBy:this.deviceId},this._stamp()),{merge:true});   // a refusal here is a real one: Not saved, as before
+      this._pmtTake(p,sh,op.id,Object.assign({},sv,fbClean(v)));return true;}
+    this._pmtTake(p,sh,op.id,sv);return true;},
+  /* the server's copy of one payment becomes this phone's copy and its sync base; a real difference is written to the activity log */
+  _pmtTake(p,sh,pid,sv){
+    const arr=Array.isArray(p.payments)?p.payments:(p.payments=[]);
+    const i=arr.findIndex(r=>r&&String(r.id)===String(pid));
+    const rec=JSON.parse(JSON.stringify(sv)),loc=i>=0?arr[i]:null;
+    const diff=loc?Object.keys(Object.assign({},loc,rec)).filter(k=>JSON.stringify(loc[k])!==JSON.stringify(rec[k])):['missing here'];
+    if(i>=0)arr[i]=rec;else arr.push(rec);
+    (sh.colls.pmts||(sh.colls.pmts={}))[pid]=_syncHash(JSON.stringify(rec));
+    try{persistLocalOnly();}catch(e){}
+    if(diff.length){try{logEvent('paymentServerCopy',String(rec.label||'Payment')+' ('+pid+') kept as saved; this phone differed in '+diff.join(', '));}catch(e){}
+      try{rerenderCurrent();}catch(e){}}},
   _refKey(id,op){return String(id)+'|'+op.kind+'|'+(op.sub||'')+'|'+(op.id!=null?String(op.id):'');},
   _refHash(op){return op.kind==='del'?'del':_syncHash(JSON.stringify(op.data===undefined?null:op.data));},
   _isRefusal(e){const c=String((e&&e.code)||'');
@@ -12122,7 +12155,8 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
       const rk=this._refKey(id,op),rh=this._refHash(op);
       if(this._refused[rk]&&this._refused[rk].h===rh&&!this._refused[rk].retry)continue;   // set aside: refused as it is now
       try{
-      if(op.kind==='meta'){
+      if(op.sub==='pmts'&&await this._pmtPush(p,id,sh,op)){}   // 2.557.0: a payment the server already has (see _pmtPush)
+      else if(op.kind==='meta'){
         const local=Object.assign({},(op.data&&op.data.members)||{});
         const prevMem=Object.assign({},sh.mem||{});
         const cloud=(this._cloudMembers&&this._cloudMembers[id])||{};
@@ -22412,7 +22446,7 @@ function _pkStamp(p,b,g){
       }catch(e){}
       updateBooking(p,b.id,{pkResp:r?{status:r.status,start:r.start||null,end:r.end||null,note:r.note||'',t:r.t||0}:null,pkQOpen:qOpen,pkQs:qs,pkStamp:Date.now()});try{renderOvCards();}catch(e){}
     }
-    else if(!b.pkStamp||Date.now()-b.pkStamp>6e5)updateBooking(p,b.id,{pkStamp:Date.now()});
+    else _pkSeen[String(b.id)]=Date.now();   /* 2.557.0: nothing changed: remember the look on this phone only. It used to write pkStamp into the booking at every app open (a booking save per packet, and a bookingEdited line each time) */
     const tw=(g&&g.work)||null;
     if(tw&&(tw.ack||tw.installed)&&b.trade){
       const houseFp=tradeSpecFingerprint(p,b.trade);
@@ -22558,11 +22592,13 @@ function pkOfferTellThem(){
 }
 /* Background sweep: a handful of stale packet-carrying bookings get refreshed
    whenever the overview renders, so replies surface within a visit. */
+var _pkSeen={};   /* 2.557.0: booking id -> when this phone last read its packet and found nothing new (never synced) */
 function _pkNeedsRefresh(b,now){
   if(!b||!b.pkToken)return false;
   now=now||Date.now();
   const waiting=!b.pkResp||b.pkResp.status==='change'||(b.pkQOpen||0)>0;
-  const age=b.pkStamp?(now-b.pkStamp):1e15;
+  const seen=Math.max(Number(b.pkStamp)||0,Number(_pkSeen[String(b.id)])||0);   /* 2.557.0: a look this session counts too */
+  const age=seen?(now-seen):1e15;
   return waiting?age>=2000:age>=8000;
 }
 let _pkSweepAt=0,_pkTick=null,_pkSubs={};

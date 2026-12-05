@@ -3109,9 +3109,9 @@ S('2.552.0 daily log board (Direction B)');
   asBuilder();
   $("state.activeId='p2'");
   $("window.__lgSave=JSON.stringify({i:P().items,l:P().logs,b:P().bookings,s:state.showSamples})");
-  $(`(function(){const p=P();const D=864e5,n=Date.now();state.showSamples=true;
+  $(`(function(){const p=P();const D=864e5,n=Date.now(),s0=dayStart(n),el=n-s0;state.showSamples=true;
     p.logs=[{date:todayStr(),text:'LG-TODAY-WRITEUP',share:true},{date:dateStrFrom(n-3*D),text:'LG-WRITEUP-ONLY-DAY'},{date:dateStrFrom(n-5*D),text:'LG-BOTH-DAY'}];
-    p.items=[{id:91001,t:n-3600e3,cap:'LG-NOTE-TODAY-SHARED',area:'Exterior',share:true},{id:91002,t:n-7200e3,cap:'LG-NOTE-TODAY-TEAM',area:'HVAC'},
+    p.items=[{id:91001,t:s0+Math.floor(el*2/3),cap:'LG-NOTE-TODAY-SHARED',area:'Exterior',share:true},{id:91002,t:s0+Math.floor(el/3),cap:'LG-NOTE-TODAY-TEAM',area:'HVAC'},
       {id:91003,t:n-5*D,cap:'LG-NOTE-ON-BOTH-DAY',area:'HVAC',share:true},{id:91004,t:n-7*D,cap:'LG-NOTE-ONLY-DAY',area:'Exterior'},{id:91005,t:n-9*D,cap:'LG-OLDEST-NOTE',area:'Exterior',share:true}];
     p.bookings=[{id:'lgb1',subName:'Clearwater Plumbing',trade:'plumbing',start:dayStart(n),end:dayStart(n)+D,status:'confirmed'}];
     renderDayLog();return true;})()`);
@@ -6032,6 +6032,96 @@ await (async function(){
     t('2.511.0 #4: a credit appended here after the server\'s lines is kept, with its total',MG.adj.items.length===2&&MG.adj.total===8);
     t('2.511.0 #4: number and title are the server\'s',MG.title.no==='INV-1'&&MG.title.title==='y');
   }
+  /* ════ 2.557.0 · Access fix: a payment the server already has is never resent whole ════
+     Peter's phone said "Not saved. You don't have access to change this." at every app open (2.553.0-2.556.0): a set on
+     pmts, refused by pmtUpdateOk, resent at every open. __pmtRule is that rule clause: no updatedByUid change, and the only
+     data change is a first void with a reason (scripts proof: emulator replay in the 2.557.0 RESULTS). */
+  {
+    const RF_SAVE="(function(){window.__rfMode=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');return true;})()";
+    const RF_REST="(function(){if(window.__rfMode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',window.__rfMode);__F.refuse=null;return true;})()";
+    const TON="window._simToasts=[];window._simOT=window.toast;window.toast=function(m){window._simToasts.push(m);};true";
+    const TOFF="(function(){var r=JSON.stringify(window._simToasts);window.toast=window._simOT;return r;})()";
+    const push=async()=>{const r=await $2("Sync._pushOne(state.projects.find(function(x){return x.id==='pdel';})).then(function(){return 'ok';},function(e){return 'threw '+(e&&e.code);})");await settle();return r;};
+    const pw=id=>J(`__F.writes.filter(function(w){return w.path==='pdel/pmts/${id}';})`);
+    const loc=id=>J(`(state.projects.find(function(x){return x.id==='pdel';}).payments||[]).find(function(x){return String(x.id)==='${id}';})||null`);
+    const srv=id=>J(`((__F.srv.pdel.colls.pmts||{})['${id}']||{}).data||null`);
+    const errs=()=>J("JSON.parse(localStorage.getItem('plumb.errors')||'[]').filter(function(x){return /set pmts|del pmts/.test(x.m);}).length");
+    const pmtOps=()=>J("diffSiteOps(Sync._shadow.pdel,state.projects.find(function(x){return x.id==='pdel';})).filter(function(o){return o.sub==='pmts';}).map(function(o){return o.kind+' '+o.id;})");
+    $2(RF_SAVE);
+    $2(`(function(){
+      window.__pmtRule=function(path,d){var m=/^pdel[/]pmts[/](.+)$/.exec(path);if(!m)return null;var o=(__F.srv.pdel.colls.pmts||{})[m[1]];if(!o)return null;
+        if('updatedByUid' in d&&d.updatedByUid!==o.updatedByUid)return 'permission-denied';
+        var od=o.data||{},nd=Object.assign({},od,d.data||{});var ch=Object.keys(Object.assign({},od,nd)).filter(function(k){return JSON.stringify(od[k])!==JSON.stringify(nd[k]);});
+        if(!ch.length)return null;var V=['voidedAt','voidReason','voidedBy'];
+        if(ch.every(function(k){return V.indexOf(k)>=0;})&&od.voidedAt==null&&typeof nd.voidReason==='string'&&nd.voidReason.length)return null;
+        return 'permission-denied';};
+      window.__pmtSeed=function(id,data,byUid){var c=__F.srv.pdel.colls.pmts||(__F.srv.pdel.colls.pmts={});c[id]={data:JSON.parse(JSON.stringify(data)),updatedAt:1,updatedBy:'devQA',updatedByUid:byUid,byUid:byUid,appV:'2.552.0'};
+        var p=state.projects.find(function(x){return x.id==='pdel';});p.payments=(p.payments||[]).filter(function(x){return String(x.id)!==id;});var rec=JSON.parse(JSON.stringify(data));p.payments.push(rec);
+        var sh=Sync._shadow.pdel;(sh.colls.pmts||(sh.colls.pmts={}))[id]=_syncHash(JSON.stringify(rec));return true;};
+      __F.refuse=function(path,d){return __pmtRule(path,d);};localStorage.removeItem('plumb.errors');return true;})()`);
+    t('2.557.0 setup: this builder writes payments on the house, and the rule copy refuses what the published rule refuses',
+      J("syncWrites(state.projects.find(function(x){return x.id==='pdel';}),'pmts')")===true
+      &&J("(function(){__pmtSeed('pmR',{id:'pmR',label:'r',amount:1,date:'2026-12-03'},'uQA');return [__pmtRule('pdel/pmts/pmR',{data:{voidedAt:1,voidReason:'x'},updatedByUid:'uB'}),__pmtRule('pdel/pmts/pmR',{data:{voidedAt:1,voidReason:'x'}}),__pmtRule('pdel/pmts/pmR',{data:{amountC:100}})].join();})()")==='permission-denied,,permission-denied');
+    $2("(function(){delete __F.srv.pdel.colls.pmts.pmR;var p=state.projects.find(function(x){return x.id==='pdel';});p.payments=p.payments.filter(function(x){return x.id!=='pmR';});delete Sync._shadow.pdel.colls.pmts.pmR;return true;})()");
+    /* 1 · the stuck one: the server holds the QA browser's void; this phone holds its own, later void of the same payment */
+    const QA={id:'pmmx7tgvse',label:'QA 12/3',amount:1,date:'2026-12-03',voidedAt:1764786000000,voidReason:'QA 12/3 test payment, entered by mistake',voidedBy:'Northwood QA Builds'};
+    $2(`(function(){__pmtSeed('pmmx7tgvse',${JSON.stringify(QA)},'uB');var x=state.projects.find(function(x){return x.id==='pdel';}).payments.find(function(x){return x.id==='pmmx7tgvse';});
+      x.voidedAt=1764810000000;x.voidReason='test';x.voidedBy='Peter';__F.writes=[];return true;})()`);
+    t('2.557.0 setup: the phone has the stuck change queued (set pmts/pmmx7tgvse), and the old whole-record write is refused by the rule',
+      JSON.stringify(pmtOps())==='["set pmmx7tgvse"]'&&J(`__pmtRule('pdel/pmts/pmmx7tgvse',{data:state.projects.find(function(x){return x.id==='pdel';}).payments.find(function(x){return x.id==='pmmx7tgvse';}),updatedByUid:'uB'})`)==='permission-denied');
+    $2(TON);let r=await push();let ts=JSON.parse($2(TOFF));
+    t('2.557.0: app open with the stuck payment: no Not saved toast',ts.indexOf(J('NOT_SAVED_TOAST'))<0&&r==='ok',r+' '+JSON.stringify(ts));
+    t('2.557.0: ... no refused write and no "Save refused (set pmts)" in the error log',pw('pmmx7tgvse').length===0&&errs()===0&&J("Sync.refusedCount()")===0,JSON.stringify(pw('pmmx7tgvse')));
+    t('2.557.0: ... the phone now holds the server\'s copy (the QA browser\'s void), amount and reason intact',JSON.stringify(loc('pmmx7tgvse'))===JSON.stringify(srv('pmmx7tgvse'))&&loc('pmmx7tgvse').amount===1&&loc('pmmx7tgvse').voidReason===QA.voidReason,JSON.stringify(loc('pmmx7tgvse')));
+    t('2.557.0: ... nothing is queued any more, and the activity log says what was different',pmtOps().length===0&&J("state.eventLog.some(function(e){return e.type==='paymentServerCopy'&&/pmmx7tgvse/.test(e.detail)&&/voidedAt/.test(e.detail);})"));
+    $2(TON);r=await push();ts=JSON.parse($2(TOFF));
+    t('2.557.0: ... the next open sends nothing and says nothing',pw('pmmx7tgvse').length===0&&ts.length===0,JSON.stringify(ts));
+    /* 2 · a payment another builder account recorded: a first void from this account goes up void-only and lands */
+    const OT={id:'pmOther',label:'Deposit',amount:2500,date:'2026-11-20'};
+    $2(`(function(){__pmtSeed('pmOther',${JSON.stringify(OT)},'uOwner2');var x=state.projects.find(function(x){return x.id==='pdel';}).payments.find(function(x){return x.id==='pmOther';});
+      x.voidedAt=1764900000000;x.voidReason='Bounced check';x.voidedBy='You';__F.writes=[];return true;})()`);
+    t('2.557.0 setup: before, this first void by a second account was refused (updatedByUid changes)',J(`__pmtRule('pdel/pmts/pmOther',{data:${JSON.stringify(Object.assign({},OT,{voidedAt:1764900000000,voidReason:'Bounced check',voidedBy:'You'}))},updatedByUid:'uB'})`)==='permission-denied');
+    $2(TON);r=await push();ts=JSON.parse($2(TOFF));
+    const vw=pw('pmOther');
+    t('2.557.0: a void of another account\'s payment goes up as one void-only write that leaves updatedByUid alone, and lands',
+      vw.length===1&&!vw[0].refused&&!('updatedByUid' in vw[0].data)&&Object.keys(vw[0].data.data).sort().join()==='voidReason,voidedAt,voidedBy'&&vw[0].merge&&vw[0].data.byUid==='uB',JSON.stringify(vw));
+    t('2.557.0: ... the server payment is voided with the reason, its amount untouched, no toast',srv('pmOther').voidReason==='Bounced check'&&srv('pmOther').amount===2500&&srv('pmOther').label==='Deposit'&&ts.length===0,JSON.stringify(srv('pmOther'))+JSON.stringify(ts));
+    t('2.557.0: ... and nothing is left queued',pmtOps().length===0,JSON.stringify(pmtOps()));
+    /* 3 · a payment missing on this phone is never deleted: it comes back from the server */
+    $2("(function(){var p=state.projects.find(function(x){return x.id==='pdel';});p.payments=p.payments.filter(function(x){return x.id!=='pmOther';});__F.writes=[];return true;})()");
+    t('2.557.0 setup: a payment missing here queues a delete',JSON.stringify(pmtOps())==='["del pmOther"]');
+    $2(TON);r=await push();ts=JSON.parse($2(TOFF));
+    t('2.557.0: a payment missing here is never deleted; the server copy comes back to the phone, no toast',J("__F.writes.filter(function(w){return w.kind==='del'&&/pmts/.test(w.path);}).length")===0&&!!srv('pmOther')&&JSON.stringify(loc('pmOther'))===JSON.stringify(srv('pmOther'))&&ts.length===0&&pmtOps().length===0,JSON.stringify(loc('pmOther')));
+    /* 4 · a new payment still goes up whole (a create), and one recorded then voided before it ever went up too */
+    $2("(function(){var p=state.projects.find(function(x){return x.id==='pdel';});p.payments.push({id:'pmNew',label:'Draw 2',amount:12000,date:'2026-12-04'});p.payments.push({id:'pmNewV',label:'Typo',amount:5,date:'2026-12-04',voidedAt:2,voidReason:'typo',voidedBy:'You'});__F.writes=[];return true;})()");
+    $2(TON);r=await push();ts=JSON.parse($2(TOFF));
+    t('2.557.0: a new payment goes up whole, as before',srv('pmNew')&&srv('pmNew').amount===12000&&pw('pmNew').length===1&&ts.length===0);
+    t('2.557.0: a payment recorded and voided before it ever went up goes up whole, voided',srv('pmNewV')&&srv('pmNewV').amount===5&&srv('pmNewV').voidReason==='typo');
+    /* 5 · a void the server really refuses (the payment is not voided there) still says Not saved: never silently undone */
+    $2(`(function(){__pmtSeed('pmHard',{id:'pmHard',label:'Final',amount:300,date:'2026-12-01'},'uB');var x=state.projects.find(function(x){return x.id==='pdel';}).payments.find(function(x){return x.id==='pmHard';});x.voidedAt=3;x.voidReason='wrong house';x.voidedBy='You';
+      __F.refuse=function(path,d){return path==='pdel/pmts/pmHard'?'permission-denied':__pmtRule(path,d);};localStorage.removeItem('plumb.errors');__F.writes=[];return true;})()`);
+    $2(TON);r=await push();ts=JSON.parse($2(TOFF));
+    t('2.557.0: a real refusal of a first void is still shown (Not saved once) and the phone keeps its void',ts.filter(m=>m===J('NOT_SAVED_TOAST')).length===1&&loc('pmHard').voidReason==='wrong house'&&!srv('pmHard').voidedAt&&J("Sync.refusedCount('pdel')")===1,JSON.stringify(ts));
+    $2("(function(){__F.refuse=null;Sync._refused={};var c=__F.srv.pdel.colls.pmts;['pmHard','pmNew','pmNewV','pmOther','pmmx7tgvse'].forEach(function(k){delete c[k];delete Sync._shadow.pdel.colls.pmts[k];});var p=state.projects.find(function(x){return x.id==='pdel';});p.payments=[];return true;})()");
+    t('2.557.0: payments are never sent as a delete (the code has no pmts delete path left)',$2("String(Sync._pmtPush)").indexOf('.delete(')<0);
+    $2(RF_REST);
+  }
+  /* ════ 2.557.0 · a packet check that finds nothing new does not save the booking ════ */
+  {
+    const pk=J(`(function(){var p=state.projects.find(function(x){return x.id==='pdel';})||state.projects[0];p.bookings=p.bookings||[];
+      var b={id:'bkPK1',subName:'Timberline Framing',trade:'framing',start:Date.now(),end:Date.now(),status:'confirmed',pkToken:'tokPK1',pkResp:{status:'confirmed',start:null,end:null,note:'',t:5},pkQOpen:0,pkQs:[],pkStamp:Date.now()-3600000};
+      p.bookings.push(b);var before=JSON.stringify(b);var n0=(state.eventLog||[]).filter(function(e){return e.type==='bookingEdited';}).length;
+      var ops0=diffSiteOps(Sync._shadow[String(p.id)]||{meta:'',colls:{}},p).filter(function(o){return o.sub==='bk'&&o.id==='bkPK1';}).length;
+      var sh=Sync._shadow[String(p.id)]||(Sync._shadow[String(p.id)]={meta:'',colls:{}});(sh.colls.bk||(sh.colls.bk={})).bkPK1=_syncHash(JSON.stringify(b));
+      _pkStamp(p,b,{resp:{status:'confirmed',t:5},q:[]});
+      var r={same:JSON.stringify(b)===before,ev:(state.eventLog||[]).filter(function(e){return e.type==='bookingEdited';}).length-n0,
+        ops:diffSiteOps(sh,p).filter(function(o){return o.sub==='bk'&&o.id==='bkPK1';}).length,fresh:_pkNeedsRefresh(b)===false};
+      _pkStamp(p,b,{resp:{status:'change',start:1,end:2,note:'later',t:9},q:[]});r.changed=b.pkResp.status==='change'&&(state.eventLog||[]).filter(function(e){return e.type==='bookingEdited';}).length-n0===1;
+      p.bookings=p.bookings.filter(function(x){return x.id!=='bkPK1';});delete sh.colls.bk.bkPK1;return r;})()`);
+    t('2.557.0: a packet check with nothing new leaves the booking as it was (no save, no bookingEdited line)',pk.same&&pk.ev===0&&pk.ops===0,JSON.stringify(pk));
+    t('2.557.0: ... and still counts as a fresh look (no re-read for a while)',pk.fresh,JSON.stringify(pk));
+    t('2.557.0: a crew reply still updates the booking (and logs it)',pk.changed,JSON.stringify(pk));
+  }
   $2("state.activeId='pdel';true");
   /* parser table, on the real parseMoney */
   const PT=J(`(function(){var o={};['2k','-500','$2,000.50','','$','1,2,3','12.345','2,000','2.000,50','500-600','1849.5','abc','5.','0'].forEach(function(x){var r=parseMoney(x,{});o[x]=r.ok?r.cents:('x:'+r.why);});o['0+']=parseMoney('0',{positive:true}).ok;return o;})()`);
@@ -7791,8 +7881,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.556.0 and House tile order",/^2\.556\.0 - House tile order$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.556.0'&&/CACHE\s*=\s*'plumb-v2\.556\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.557.0 and Access fix",/^2\.557\.0 - Access fix$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.557.0'&&/CACHE\s*=\s*'plumb-v2\.557\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8176,8 +8266,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.556.0 - House tile order with no apostrophe, semicolon or backslash",/^2\.556\.0 - House tile order/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.556.0'&&/CACHE\s*=\s*'plumb-v2\.556\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.557.0 - Access fix with no apostrophe, semicolon or backslash",/^2\.557\.0 - Access fix/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.557.0'&&/CACHE\s*=\s*'plumb-v2\.557\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
