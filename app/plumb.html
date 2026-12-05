@@ -1572,6 +1572,9 @@
   .stage .insp-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:var(--s-2);}
   .stage .insp-row .insp{margin-top:0;}
   .stage .insp .dot{width:7px;height:7px;border-radius:50%;}
+  .stage .insp.insp2{flex-direction:column;align-items:flex-start;gap:1px;line-height:1.25;text-align:left;}   /* 2.558.0: name over status, in every role */
+  .stage .insp2 .insp-s{display:inline-flex;align-items:center;gap:6px;}
+  .stage .sn .nw{white-space:nowrap;}
   .insp.pending{color:var(--ink-2);background:var(--surface-2);}.insp.pending .dot{background:var(--ink-3);}
   .insp.scheduled{color:var(--oak-ink);background:rgba(176,137,90,.1);border-color:rgba(176,137,90,.3);}.insp.scheduled .dot{background:var(--oak);}
   .insp.passed{color:var(--sage-ink);background:rgba(111,123,88,.12);border-color:rgba(111,123,88,.3);}.insp.passed .dot{background:var(--sage);}
@@ -1721,13 +1724,19 @@
   .sel-filter-banner button{flex:none;border:none;background:var(--ink);color:var(--paper);border-radius:var(--r-sm);padding:var(--s-2) var(--s-3);font-family:inherit;font-size:var(--t-xs);font-weight:600;cursor:pointer;}
   /* per-selection status timeline (Pending → Installed) */
   .tl{display:flex;align-items:flex-start;gap:0;margin-top:var(--s-2);}
-  .tl .tstep{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;position:relative;}
+  .tl .tstep{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;}
   .tl .tstep .dot{width:14px;height:14px;border-radius:50%;background:var(--paper);border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;position:relative;}
   .tl .tstep .dot svg{width:8px;height:8px;stroke:var(--white);}
   .tl .tstep .tlbl{display:none;font-size:var(--t-xs);font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--ink-3);text-align:center;line-height:1.15;max-width:100%;}
   .tl .tstep.cur .tlbl{display:block;color:var(--oak-ink);}
   .tl .tstep.done.cur .tlbl{color:var(--sage-ink);}
-  .tl .tstep::before{content:"";position:absolute;top:6px;left:-50%;width:100%;height:2px;background:var(--line);}
+  .tl .tstep::before{content:"";align-self:flex-start;width:100%;height:2px;margin-left:-50%;margin-top:calc(var(--tl-dot,14px)/2 - 1px);margin-bottom:calc(-5px - var(--tl-dot,14px)/2);background:var(--line);}
+  /* 2.558.0: the joining line sits BEHIND every circle. Each line is the ::before of the NEXT step and runs from the previous circle's centre to this one's.
+     It used to be position:absolute inside a position:relative step, so lines and circles were all "positioned" and painted in page order: step 3's
+     line painted after (over) step 2's circle and cut through its check. position:relative on the circle alone (2.397.0) only beat its OWN step's line.
+     Now the line is plain in-flow content (no position, so no z-index needed): the browser paints all in-flow content first and every positioned
+     circle after it, whatever the page order. The line sits half a step to the left (margin-left:-50%), level with the circle's centre
+     (--tl-dot is the circle size), and its margins net to zero so the circle does not move. */
   .tl .tstep:first-child::before{display:none;}
   .tl .tstep.done .dot{background:var(--sage);border-color:var(--sage);}
   .tl .tstep.done::before{background:var(--sage);}
@@ -2957,7 +2966,7 @@ body.own #buildPermits .permit-row .rm{display:flex;align-items:center;justify-c
 body.own #buildPermits .permit-row .rm svg{width:22px;height:22px;stroke-width:1.8;}
 body.own .tl.permit-tl{margin-top:0;}
 body.own .tl.permit-tl .tstep{min-height:48px;justify-content:center;}
-body.own .tl.permit-tl .tstep::before{top:23px;}
+body.own .tl.permit-tl{--tl-dot:18px;}
 body.own .tl.permit-tl .tstep .dot{width:18px;height:18px;}
 body.own .tl.permit-tl .tstep .dot svg{width:10px;height:10px;}
 body.own #buildPermits .permit-neg{font-size:var(--t-sm);}
@@ -3033,7 +3042,7 @@ body.own #selList .sel-row .spec-line{margin-top:4px;}
 body.own #selList .sel-row .sel-rm{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;padding:0;border:0;background:transparent;color:var(--ink-3);}
 body.own #selList .sel-row .sel-rm svg{width:22px;height:22px;stroke-width:1.8;}
 body.own #selList .sel-row .tl .tstep{min-height:56px;justify-content:flex-start;padding-top:12px;box-sizing:border-box;}
-body.own #selList .sel-row .tl .tstep::before{top:21px;}
+body.own #selList .sel-row .tl{--tl-dot:18px;}
 body.own #selList .sel-row .tl .tstep .tlbl{font-size:var(--t-xs);}
 body.own #selList .sel-row .tl .tstep .dot{width:18px;height:18px;}
 body.own #selList .sel-row .tl .tstep .dot svg{width:10px;height:10px;}
@@ -3289,6 +3298,29 @@ body.own #peopleScrim .btn .ic-cv,body.own #peopleScrim .btn .ic-ar{width:18px;h
 body.own .seg-type button{gap:8px;}
 body.own .seg-type button .ic-ln{width:20px;height:20px;}
 body.own .feedback-list .ty .ic-ln,body.own .ty .ic-ln{width:18px;height:18px;vertical-align:-4px;}
+/* ════════ 2.558.0 Progress: one even rhythm in the house stage cards ════════
+   Title row 48px, the note right under it, the bar, the plain records / trade line, then the stage window and each booked crew as one
+   outlined box of 44px rows split by hairlines (no gaps between them), so the crew lines read as one tight group.
+   Inspections are compact two-line chips (name over status) that sit side by side when they fit. 12px before the buttons.
+   Every tap stays 44px or more. */
+body.own .stage .sh{margin-bottom:0;}
+body.own .stage .note{margin-top:0;line-height:1.4;}
+body.own .stage > .pbar{margin-top:10px;}
+body.own .stage .meta:not(.flex-col){min-height:0;margin-top:10px;row-gap:0;}
+body.own .stage .meta.flex-col{margin-top:10px;gap:0;}
+body.own .stage .meta.st-sched{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;}
+body.own .stage .meta.st-sched > .cur-p{display:flex;align-items:center;flex-wrap:wrap;column-gap:6px;min-height:44px;padding:10px 12px;box-sizing:border-box;line-height:24px;font-size:var(--t-xs);text-align:left;}
+body.own .stage .meta.st-sched > .cur-p + .cur-p{border-top:1px solid var(--line-2);}
+body.own .stage .st-sched .st-win{gap:8px;}
+body.own .stage .meta.st-sched > .sp.cur-p{display:grid;grid-template-columns:auto 1fr;align-items:baseline;}
+body.own .stage .st-sched .sp > span[style]{margin-right:10px;}
+body.own .stage .meta .sp .c-clay{white-space:nowrap;}
+body.own .stage .insp-row{gap:8px;margin-top:8px;}
+body.own .stage .insp-row .insp.insp2{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:4px 14px;line-height:1.2;text-align:left;}
+body.own .stage .insp2 .insp-k{font-size:var(--t-sm);font-weight:700;color:var(--ink);}
+body.own .stage .insp2 .insp-s{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-xs);font-weight:600;}
+body.own .stage .insp-row .insp:not(.insp2){min-height:44px;}
+body.own .stage .sub-actions{gap:8px;margin-top:12px;}
 </style>
 <style id="shellScope">
 /* ════════ 2.547.0 stretch: crew and homeowner shells (body.shell). Same Refined Paper tokens as body.own, their own scope. Visual CSS only. ════════ */
@@ -5142,7 +5174,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.557.0 - Access fix';   /* 12/4: a payment the server already has is never resent whole: a void goes up void-only, anything else takes the server copy (no more Not saved at every open); a packet check no longer saves the booking */
+const PLUMB_VERSION='2.558.0 - Progress and permit polish';   /* 12/4: Progress stage cards on one even rhythm (window + crews in one ruled box, two-line inspection chips side by side when they fit); the permit tracker line sits behind its circles */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5160,8 +5192,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1798500000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.557.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1798600000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.558.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -18882,12 +18914,12 @@ function renderBuild(){
     const showReady=(status==='prog'||status==='next');
     const checkSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
     return `<div class="stage ${status==='prog'?'cur':''}">
-      <div class="sh" onclick="openStage(${i})"><span class="sn">${i+1}. ${esc(st.name)}<svg class="sn-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span><span class="st-pill st-${status}">${pillTxt[status]}</span></div>
+      <div class="sh" onclick="openStage(${i})"><span class="sn">${i+1}. ${(()=>{/* 2.558.0: the chevron never wraps onto a line by itself */const _w=String(st.name||'').split(' ');const _l=_w.pop();return (_w.length?esc(_w.join(' '))+' ':'')+'<span class="nw">'+esc(_l);})()}<svg class="sn-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></span><span class="st-pill st-${status}">${pillTxt[status]}</span></div>
       <div class="note">${esc(st.note||'')}</div>
       <div class="pbar mt-2"><i style="width:${pct}%"></i></div>
-      <div class="meta"><span class="mseg">${recs.length} record${recs.length===1?'':'s'}</span>${open?`<span class="mseg c-clay">${open} open</span>`:''}<span class="mseg">${esc(tradeLabelOf(st))}</span>${(()=>{const w=stageWindow(P(),st.id);return w?`<span class="mseg c-oak cur-p" onclick="event.stopPropagation();setStageWindow('${P().id}','${st.id}')">${ICON.cal}<span>${fmtWin(w)}</span></span>`:'';})()}</div>
-      ${(()=>{const _trd=tradesOf(st);const _w=stageWindow(P(),st.id);const _bk=(P().bookings||[]).filter(b=>_trd.includes(b.trade)&&(b.status||'confirmed')!=='declined').sort((a,b)=>a.start-b.start);if(!_bk.length)return '';return `<div class="meta mt-1 flex-col ai-fs gap-1">`+_bk.map(b=>{const _out=_w&&!(dayStart(b.start)>=dayStart(_w.start)&&dayStart(b.end)<=dayStart(_w.end));return `<span class="sp cur-p" onclick="event.stopPropagation();openCalOn(${b.start},'${P().id}')"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${tradeColor(b.trade)};vertical-align:1px;margin-right:5px"></span>${esc(b.subName)}\u00a0\u00b7 ${fmtWin(b)}${_out?` <span class="c-clay">\u26a0 outside window</span>`:''}</span>`;}).join('')+`</div>`;})()}
-      ${(STAGE_INSPECTIONS[st.id]||[]).length?`<div class="insp-row">${STAGE_INSPECTIONS[st.id].map(ins=>`<span class="insp ${inspOf(ins.id)}" onclick="openInspInfo('${ins.id}')"><span class="dot"></span>${ins.label} · ${inspOf(ins.id)}</span>`).join('')}</div>`:''}
+      <div class="meta"><span class="mseg">${recs.length} record${recs.length===1?'':'s'}</span>${open?`<span class="mseg c-clay">${open} open</span>`:''}<span class="mseg">${esc(tradeLabelOf(st))}</span></div>
+      ${(()=>{/* 2.558.0: the stage window and the crews booked in it are one group of even 44px rows */const _trd=tradesOf(st);const _w=stageWindow(P(),st.id);const _bk=(P().bookings||[]).filter(b=>_trd.includes(b.trade)&&(b.status||'confirmed')!=='declined').sort((a,b)=>a.start-b.start);if(!_bk.length&&!_w)return '';return `<div class="meta mt-1 flex-col ai-fs gap-1 st-sched">`+(_w?`<span class="mseg c-oak cur-p st-win" onclick="event.stopPropagation();setStageWindow('${P().id}','${st.id}')">${ICON.cal}<span>${fmtWin(_w)}</span></span>`:'')+_bk.map(b=>{const _out=_w&&!(dayStart(b.start)>=dayStart(_w.start)&&dayStart(b.end)<=dayStart(_w.end));return `<span class="sp cur-p" onclick="event.stopPropagation();openCalOn(${b.start},'${P().id}')"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${tradeColor(b.trade)};vertical-align:1px;margin-right:5px"></span><span class="st-ct">${esc(b.subName)}\u00a0\u00b7 ${fmtWin(b)}${_out?` <span class="c-clay">\u26a0 outside window</span>`:''}</span></span>`;}).join('')+`</div>`;})()}
+      ${(STAGE_INSPECTIONS[st.id]||[]).length?`<div class="insp-row">${STAGE_INSPECTIONS[st.id].map(ins=>`<span class="insp insp2 ${inspOf(ins.id)}" role="button" aria-label="${ins.label}: ${inspOf(ins.id)}" onclick="openInspInfo('${ins.id}')"><span class="insp-k">${ins.label}</span><span class="insp-s"><span class="dot"></span>${inspOf(ins.id).charAt(0).toUpperCase()+inspOf(ins.id).slice(1)}</span></span>`).join('')}</div>`:''}
       ${(()=>{if(!(status==='prog'||status==='next'))return '';if(st.id==='site'||st.id==='demo')return '';const bp=(P().permits||[]).find(x=>x.name==='Building Permit');const ps=bp?bp.status:'Not started';if(ps==='Issued'||ps==='Closed')return '';return `<div class="insp-row"><span class="insp c-clay cur-p u-m32" onclick="event.stopPropagation();go('permits')"><span class="dot bg-clay"></span>\u26a0 Building Permit: ${esc(ps)}</span></div>`;})()}
       <div class="sub-actions">
         ${showReady?`<button class="st-btn st-ready" onclick="openReady('${st.id}')">${ICON.megaphone}<span>House ready${tradesOf(st).length>1?'':' for '+esc(specLabel(st.trade))}</span></button>`:''}
