@@ -674,7 +674,7 @@ async function tappable(page,sel){
     /* [label, setup run in the page, root the user expects on top] */
     ['overview (builder)',"demoRole('builder');showOverview();",'#overview'],
     ['house sheet',"demoRole('builder');showOverview();nyOpenHouse('p2');",'#houseScrim'],
-    ['house > switch street menu (sheet over sheet)',"demoRole('builder');showOverview();nyOpenHouse('p2');houseSwitchStreet();",'#siteMenu'],
+    ['house > switch house sheet (sheet over sheet)',"demoRole('builder');showOverview();nyOpenHouse('p2');openSwitcher();",'#switchScrim'],
     ['house > field note (sheet over sheet)',"demoRole('builder');showOverview();nyOpenHouse('p2');openFieldNote();",'#sheet'],
     ['house desk: crews',"demoRole('builder');showOverview();nyOpenHouse('p2');houseGoDesk('crews');",'body'],
     ['house desk: docs',"demoRole('builder');showOverview();nyOpenHouse('p2');houseGoDesk('docs');",'body'],
@@ -692,7 +692,7 @@ async function tappable(page,sel){
     ['crew view',"demoRole('builder');state.activeId='p2';demoRole('subs');",'#subview'],
     ['homeowner view',"demoRole('builder');state.activeId='p9';demoRole('client');",'#clientview']
   ];
-  const RESET="try{[...document.querySelectorAll('.sheet-scrim.show,.pmodal-scrim.show,#sheet.show,#siteMenu.show,#siteMenuScrim.show')].forEach(el=>el.classList.remove('show'));}catch(e){}"
+  const RESET="try{[...document.querySelectorAll('.sheet-scrim.show,.pmodal-scrim.show,#sheet.show')].forEach(el=>el.classList.remove('show'));}catch(e){}"
     +"try{closeCal();}catch(e){}try{exitHouseDesk();}catch(e){}try{closeHouse();}catch(e){}try{demoRole('builder');showOverview();}catch(e){}window.scrollTo(0,0);";
   let crawled=0;const covered=[];
   for(const [label,setup,root] of CRAWL){
@@ -706,7 +706,7 @@ async function tappable(page,sel){
       document.querySelectorAll('.toast.show').forEach(el=>el.classList.remove('show'));
       const root=rootSel==='body'?document.body:document.querySelector(rootSel);
       if(!root)return {n:0,bad:['root '+rootSel+' missing']};
-      const SHEETS='.sheet-scrim,.pmodal-scrim,#sheet,#siteMenu,#siteMenuScrim';
+      const SHEETS='.sheet-scrim,.pmodal-scrim,#sheet';
       const name=el=>(el.id?('#'+el.id):'')+(typeof el.className==='string'&&el.className?('.'+el.className.trim().split(/\s+/).join('.')):'')||el.tagName.toLowerCase();
       const words=el=>((el.innerText||el.getAttribute('aria-label')||el.title||'').replace(/\s+/g,' ').trim()).slice(0,40);
       const W=innerWidth,H=innerHeight;
