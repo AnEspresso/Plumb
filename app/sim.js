@@ -190,7 +190,7 @@ $("__g.gets=0;__g.attached=[];Sync.db=__mkdb(2);Sync._subSite('gateA');true");
 t('no listeners attach synchronously', $("__g.attached.length")===0);
 await new Promise(r=>setTimeout(r,250));
 t('gate retried through the ladder', $("__g.gets")===3);
-t('all twelve colls attach once doc lands', $("__g.attached.join()")==='items,bk,sel,logs,pmts,mail,costs,draws,inv,selm,docs,invs');
+t('all twelve colls attach once doc lands (2.561.0: then the homeowner copy, read by a live builder for its sync base only)', $("__g.attached.join()")==='items,bk,sel,logs,pmts,mail,costs,draws,inv,selm,docs,invs,bkho');
 t('site marked listening after attach', $("!!Sync._listening['gateA']")===true);
 // (2) doc never lands: give up quietly, _listening cleared so a later docChange re-gates
 $("__g.gets=0;__g.attached=[];Sync.db=__mkdb(99);Sync._subSite('gateB');true");
@@ -201,20 +201,20 @@ t('give-up clears _listening (re-gate possible)', $("!Sync._listening['gateB']")
 // (3) offline: unavailable attaches immediately on cache
 $("__g.gets=0;__g.attached=[];Sync.db={collection:()=>({doc:()=>({get:()=>{__g.gets++;return Promise.reject({code:'unavailable'});},collection:sub=>({onSnapshot:(o,h,e)=>{if(typeof o==='function'){e=h;h=o;}__g.attached.push(sub);__g.errCbs[sub]=e;return ()=>{};}})})})};Sync._subSite('gateC');true");
 await new Promise(r=>setTimeout(r,80));
-t('offline attaches without retry ladder', $("__g.gets")===1&&$("__g.attached.length")===12);
+t('offline attaches without retry ladder (2.561.0: 12 + the homeowner copy)', $("__g.gets")===1&&$("__g.attached.length")===13);
 // (4) demo mode: gate is a no-op passthrough
 $("__g.gets=0;__g.attached=[];Sync.mode='demo';Sync.db=__mkdb(99);Sync._subSite('gateD');true");
 await new Promise(r=>setTimeout(r,60));
-t('demo attaches without any server get', $("__g.attached.length")===12&&$("__g.gets")===0);
+t('demo attaches without any server get (2.561.0: demo does not read the homeowner copy, it never syncs)', $("__g.attached.length")===12&&$("__g.gets")===0);
 $("Sync.mode='live';true");
 // (5) belt: first-generation denial is forgiven silently and re-attaches once
 $("localStorage.removeItem('plumb.errors');__g.gets=99;__g.attached=[];Sync.db=__mkdb(0);Sync._subSite('gateE');true");
 await new Promise(r=>setTimeout(r,80));
-t('gateE attached gen-1', $("__g.attached.length")===12);
+t('gateE attached gen-1 (2.561.0: 12 + the homeowner copy)', $("__g.attached.length")===13);
 $("__g.attached=[];__g.errCbs['items']({code:'permission-denied'});true");
 t('gen-1 denial logs no rules alarm', $("devErrors().length")===0);
 await new Promise(r=>setTimeout(r,200));
-t('belt re-attached a second generation', $("__g.attached.length")===12);
+t('belt re-attached a second generation (2.561.0: 12 + the homeowner copy)', $("__g.attached.length")===13);
 t('re-arm consumed', $("Sync._reArmed['gateE']")===true);
 // (6) second-generation denial raises the real alarm
 $("__g.errCbs['items']({code:'permission-denied'});true");
@@ -5539,7 +5539,8 @@ await (async function(){
   const srvB1=J('__F.srv');
   await phone('uB',B,'devB1');
   const mw=W();const sm=srvMoney();
-  /* a fresh builder phone does not read the schedule copy, so it writes it once more: the same rows, nothing new */
+  /* a fresh builder phone does not read the schedule copy, so it writes it once more: the same rows, nothing new
+     (2.561.0: it reads the copy for its sync base now, so it sends none the server holds; see the 2.561.0 section) */
   const sameCopy=x=>{const m=/^([^/]+)\/bkho\/([^/]+)$/.exec(x.path);const was=m&&(((srvB1[m[1]]||{}).colls||{}).bkho||{})[m[2]];return !!was&&JSON.stringify(was.data)===JSON.stringify(x.data&&x.data.data);};
   t('2.527.0 the next builder phone finds the tags already there: no note or log rewrites; the schedule copy it sends is the same',!mw.some(x=>/\/(items|logs)\//.test(x.path))&&mw.filter(x=>/\/bkho\//.test(x.path)).every(sameCopy),JSON.stringify(mw.filter(x=>/\/(items|logs)\//.test(x.path)||(/\/bkho\//.test(x.path)&&!sameCopy(x))).slice(0,1)).slice(0,300));
   /* merge of 2.510.0-2.512.0: the same push that moves documents and invite codes off the house doc saves sent invoices through
@@ -5718,7 +5719,7 @@ await (async function(){
       Sync._shadow=JSON.parse(snap.shadow);
       if(listen){Sync.subscribe();return true;}
       Sync._sitesPulled=true;Sync._onServer={};Sync._pulled={};
-      state.projects.forEach(function(p){Sync._onServer[String(p.id)]=true;var g=Sync._pulled[String(p.id)]={};syncCollsFor(siteRoleFor(p)).forEach(function(c){g[c.sub]=true;});});return true;};
+      state.projects.forEach(function(p){Sync._onServer[String(p.id)]=true;var g=Sync._pulled[String(p.id)]={};(typeof syncListensFor==='function'?syncListensFor(p):syncCollsFor(siteRoleFor(p))).forEach(function(c){g[c.sub]=true;});});return true;};   /* 2.561.0: all it listens to (a builder: the homeowner copy too) */
     __F.srv={};var p=JSON.parse(JSON.stringify(__demo[1]));p.id='t10';p.name='Ten Oak';
     p.schedule={framing:{start:'2026-11-02',end:'2026-11-06'},drywall:{start:'2026-11-16',end:'2026-11-20'}};
     p.stageDone={foundation:true};p.packetSignoff={plumbing:{by:'You',at:1}};
@@ -7574,6 +7575,86 @@ await (async function(){
       const g=await syncQuiet(`__F.phone('uB',${JSON.stringify(B)},'devLoopQ${conv||'0'}');setSync('synced');true`);
       t('2.560.0 sync-quiet guard: a whole house seeded the old way ('+n+' payments), conversion '+(conv?'ON':'OFF')+': quiet within 10s, nothing repeats',quietOk(g),JSON.stringify({c:g.counts,s:g.lastSaving,e:g.emptyAt,q:g.queued.slice(0,3),p:g.pill}));
     }
+    /* ════ 2.561.0 · a project manager's phone re-saved the homeowner's schedule copy of every booking on every house ════
+       Seen in 2.560.0's work: without its fresh-phone reset, the first PM phone in 6 · migration wrote 26 bkho records, one per
+       booking on all eleven houses, each exactly what the server already held. Cause: 2.527.0 made a builder write the copy
+       (bkho) but never read it, so its sync base had no fingerprint for any copy. diffSiteOps compared each booking's copy with
+       nothing, every house with a booking counted as unsent (Saving...), and the stuck guard's push wrote every copy again:
+       on a phone's first open, after an account switch, and on every builder phone each time another phone changed a booking.
+       The real shape (read from plumb-467a0 on 12/5, 509 Beaumont Park and 288 Calderwood Ln): members = owner builder,
+       project manager builder (memberInfo rpRole 'pm'), homeowner, crew. bk = {by, note, pkSent, pkStamp, pkToken, t, id,
+       subName, trade, start, end, status}; bkho = only id, subName, trade, start, end, status, the same values and types
+       (strings, integer dates), in the server's own field order. Every write is counted. */
+    S('2.561.0 PM phone homeowner-bookings re-save');
+    const BKI={uB:{name:'You',rpRole:'owner'},uP:{name:'Pat',rpRole:'pm'},uS:{name:'Timberline Framing'}};
+    const bkW=()=>J("__F.writes.filter(function(w){return /[/](bk|bkho)[/]/.test(w.path);}).map(function(w){return w.kind+' '+w.path+(w.refused?' refused':'');})");
+    /* the server's copy of a booking, its fields in another order than the app builds them (the server keeps its own order) */
+    const SRVHO="function(b){var r=bkHoRow(b),o={};Object.keys(r).reverse().forEach(function(k){o[k]=r[k];});return o;}";
+    const seedBk=(ids,copies)=>$2(`(function(){__F.srv={};var ho=${SRVHO};var hs=__demo.filter(function(p){return (p.bookings||[]).length;}).slice(0,${ids.length});
+      ${JSON.stringify(ids)}.forEach(function(id,i){var p=JSON.parse(JSON.stringify(hs[i]));p.id=id;
+        p.bookings=p.bookings.map(function(b,j){return Object.assign({by:'You',note:'',pkSent:1796300000000+j,pkStamp:1796300000500+j,pkToken:'tok'+id+j,t:1796200000000+j},b);});
+        __F.seedOld(p,${JSON.stringify(MEM)},${JSON.stringify(BKI)});
+        if(${copies?'true':'false'}){var c=__F.srv[id].colls.bkho={};p.bookings.forEach(function(b){c[String(b.id)]={data:ho(b),updatedAt:1796383196151,updatedBy:'dev_owner1',updatedByUid:'uB'};});}});
+      return hs.map(function(h){return h.bookings.length;});})()`);
+    /* the owner's phone migrates the houses first (money, tags), then the server holds a copy of every booking, written by it */
+    const nbk=seedBk(['pk1','pk2','pk3'],false);
+    await syncQuiet(`__F.phone('uB',${JSON.stringify(B)},'devBkOwn1');setSync('synced');true`);
+    $2(`(function(){var ho=${SRVHO};['pk1','pk2','pk3'].forEach(function(id){var c=__F.srv[id].colls.bkho={};
+      Object.keys(__F.srv[id].colls.bk||{}).forEach(function(k){c[k]={data:ho(__F.srv[id].colls.bk[k].data),updatedAt:1796383196151,updatedBy:'dev_owner1',updatedByUid:'uB'};});});return true;})()`);
+    const shape=J(`(function(){var s=__F.srv.pk1,b=s.colls.bk,h=s.colls.bkho,k=Object.keys(b)[0];return {bk:['by','note','pkSent','pkStamp','pkToken','t'].concat(BKHO_KEYS).every(function(x){return x in b[k].data;}),ho:Object.keys(h[k].data).join(),hoWant:Object.keys(bkHoRow(b[k].data)).reverse().join(),six:Object.keys(h[k].data).length===6,
+      same:JSON.stringify(bkHoRow(b[k].data))===JSON.stringify(bkHoRow(h[k].data)),order:JSON.stringify(h[k].data)!==JSON.stringify(bkHoRow(b[k].data)),
+      pm:(s.doc.members||{}).uP+'/'+(((s.doc.meta||{}).memberInfo||{}).uP||{}).rpRole,n:['pk1','pk2','pk3'].map(function(x){return Object.keys(__F.srv[x].colls.bkho).length;})};})()`);
+    t('2.561.0 setup: the real shape: bk carries the crew details, bkho only the six calendar keys with the same values in the server\'s own order, the PM is a builder with rpRole pm',
+      shape.bk&&shape.six&&shape.ho===shape.hoWant&&shape.same&&shape.order&&shape.pm==='builder/pm'&&JSON.stringify(shape.n)===JSON.stringify(nbk),JSON.stringify([shape,nbk]));
+    /* 1 · a fresh PM phone opens (a new phone, a reinstall or an account switch): the server already holds every copy */
+    const k1=await syncQuiet(`__F.phone('uP',${JSON.stringify(PM)},'devPmBk1');setSync('synced');true`);
+    const w1=bkW();
+    t('2.561.0: a PM phone opening three houses whose bookings the server already copied writes no booking and no homeowner copy in a minute ('+nbk.reduce((a,b)=>a+b,0)+' bookings)',
+      w1.length===0,w1.length+' writes: '+w1.slice(0,4).join(' ; '));
+    t('2.561.0 sync-quiet guard: ... "Saving..." gone within 10s, Saved · live, the save queue empty, nothing repeats',quietOk(k1),JSON.stringify({c:k1.counts,s:k1.lastSaving,e:k1.emptyAt,q:k1.queued.slice(0,4),p:k1.pill}));
+    const pmBk=J(`(function(){var o={};['pk1','pk2','pk3'].forEach(function(id){var p=state.projects.find(function(x){return x.id===id;});o[id]=(p&&p.bookings||[]).map(function(b){return !!b.pkToken&&'note' in b;});});return o;})()`);
+    t('2.561.0: ... the PM phone still holds the full bookings (crew link and note), never the homeowner\'s copy in their place',
+      ['pk1','pk2','pk3'].every((id,i)=>pmBk[id].length===nbk[i]&&pmBk[id].every(Boolean)),JSON.stringify(pmBk));
+    const k2=await syncQuiet("persist();markAllDirty();queueSync();true");   // what an app open from the background does (syncOnResume)
+    t('2.561.0: ... the next open pushes every house and still writes no booking or copy, and stays quiet',bkW().length===0&&quietOk(k2),JSON.stringify({w:bkW().slice(0,3),s:k2.lastSaving,q:k2.queued.slice(0,3)}));
+    /* 2 · the owner's phone moves a booking while the PM phone is open: it writes the booking and its copy (as a 2.527.0+ phone does) */
+    const mv=J(`(function(){var s=__F.srv.pk2,k=Object.keys(s.colls.bk)[0],b=JSON.parse(JSON.stringify(s.colls.bk[k].data));b.start+=86400000;b.end+=86400000;
+      var r=__F.db.collection('sites').doc('pk2');r.collection('bk').doc(k).set({data:b,updatedAt:Date.now(),updatedBy:'dev_owner1',updatedByUid:'uB'},{merge:true});
+      r.collection('bkho').doc(k).set({data:(${SRVHO})(b),updatedAt:Date.now(),updatedBy:'dev_owner1',updatedByUid:'uB'},{merge:true});__F.writes=[];return {k:k,start:b.start};})()`);
+    const k3=await syncQuiet("true");
+    const pmMv=J(`((state.projects.find(function(x){return x.id==='pk2';})||{}).bookings||[]).find(function(b){return String(b.id)===${JSON.stringify(mv.k)};})||null`);
+    t('2.561.0: the owner\'s phone moves a booking: the PM phone takes the new dates and writes nothing back (not the booking, not its copy), and stays quiet',
+      pmMv&&pmMv.start===mv.start&&bkW().length===0&&quietOk(k3),JSON.stringify({w:bkW(),start:pmMv&&pmMv.start,want:mv.start,s:k3.lastSaving,q:k3.queued}));
+    /* 3 · a crew moves its booking (bk only: a crew never writes the copy): the copy is now stale, so a builder phone sends it, once */
+    const cm=J(`(function(){var s=__F.srv.pk3,k=Object.keys(s.colls.bk)[0],b=JSON.parse(JSON.stringify(s.colls.bk[k].data));b.start+=172800000;b.end+=172800000;b.status='change';
+      __F.db.collection('sites').doc('pk3').collection('bk').doc(k).set({data:b,updatedAt:Date.now(),updatedBy:'dev_crew1',updatedByUid:'uS'},{merge:true});__F.writes=[];return {k:k,ho:bkHoRow(b)};})()`);
+    const k4=await syncQuiet("true");
+    const srvCm=J(`((__F.srv.pk3.colls.bkho||{})[${JSON.stringify(cm.k)}]||{}).data||null`);
+    t('2.561.0: a crew moves its booking: the PM phone sends the homeowner\'s copy once with the new dates, then nothing more, and stays quiet',
+      JSON.stringify(bkW())===JSON.stringify(['set pk3/bkho/'+cm.k])&&srvCm&&J('bkHoRow('+JSON.stringify(srvCm)+')')&&JSON.stringify(J('bkHoRow('+JSON.stringify(srvCm)+')'))===JSON.stringify(cm.ho)&&quietOk(k4),JSON.stringify({w:bkW(),srv:srvCm,want:cm.ho,s:k4.lastSaving,q:k4.queued}));
+    /* 4 · the PM deletes a booking the owner's phone made: its homeowner copy goes too (before, this phone had no fingerprint for
+       the copy, so the copy stayed on the homeowner's calendar) */
+    const dl=J(`(function(){var p=state.projects.find(function(x){return x.id==='pk1';});var b=p.bookings[0];p.bookings=p.bookings.slice(1);__F.writes=[];state.activeId='pk1';return String(b.id);})()`);
+    const k5=await syncQuiet("persist();true");
+    t('2.561.0: the PM deletes a booking the owner made: the booking and its homeowner copy are deleted once each, nothing else, and it stays quiet',
+      JSON.stringify(bkW().slice().sort())===JSON.stringify(['del pk1/bk/'+dl,'del pk1/bkho/'+dl])&&J(`!(__F.srv.pk1.colls.bkho||{})[${JSON.stringify(dl)}]`)&&quietOk(k5),JSON.stringify({w:bkW(),s:k5.lastSaving,q:k5.queued}));
+    /* 5 · houses whose bookings the server holds no copy of (28 live houses on 12/5, saved before 2.527.0): the first builder phone
+       writes each copy once; the next fresh phone finds them and writes nothing */
+    const nbk2=seedBk(['pk4','pk5'],false);
+    await syncQuiet(`__F.phone('uB',${JSON.stringify(B)},'devBkOwn2');setSync('synced');true`);
+    $2("['pk4','pk5'].forEach(function(id){delete __F.srv[id].colls.bkho;});true");
+    const k6=await syncQuiet(`__F.phone('uP',${JSON.stringify(PM)},'devPmBk2');setSync('synced');true`);
+    const w6=bkW();const want6=J("[].concat.apply([],['pk4','pk5'].map(function(id){return Object.keys(__F.srv[id].colls.bk).map(function(k){return 'set '+id+'/bkho/'+k;});}))");
+    const ho6=J("['pk4','pk5'].every(function(id){var b=__F.srv[id].colls.bk,h=__F.srv[id].colls.bkho||{};return Object.keys(b).every(function(k){return h[k]&&JSON.stringify(h[k].data)===JSON.stringify(bkHoRow(b[k].data));});})");
+    t('2.561.0: houses with no copy on the server: a PM phone writes each missing copy exactly once ('+nbk2.reduce((a,b)=>a+b,0)+' bookings), right, and settles',
+      JSON.stringify(w6.slice().sort())===JSON.stringify(want6.slice().sort())&&ho6===true&&quietOk(k6),JSON.stringify({w:w6.length,want:want6.length,ho:ho6,s:k6.lastSaving,q:k6.queued.slice(0,3)}));
+    const k7=await syncQuiet(`__F.phone('uP',${JSON.stringify(PM)},'devPmBk3');setSync('synced');true`);
+    const k8=await syncQuiet("persist();markAllDirty();queueSync();true");
+    t('2.561.0: ... the next fresh PM phone finds those copies and writes nothing, on load and on the next open',bkW().length===0&&quietOk(k7)&&quietOk(k8),JSON.stringify({w:bkW().slice(0,3),s:[k7.lastSaving,k8.lastSaving],q:k8.queued.slice(0,3)}));
+    /* 6 · the owner's phone is the same */
+    const k9=await syncQuiet(`__F.phone('uB',${JSON.stringify(B)},'devBkOwn3');setSync('synced');true`);
+    t('2.561.0: a fresh owner phone on the same houses writes no booking or copy either, and stays quiet',bkW().length===0&&quietOk(k9),JSON.stringify({w:bkW().slice(0,3),s:k9.lastSaving,q:k9.queued.slice(0,3)}));
+    S('2.560.0 payment server copy loop');
     t('2.560.0: no app timer threw on the virtual clock',!J('window.__vErr||null'),JSON.stringify(J('window.__vErr||null')));
     $2("(function(){window.setTimeout=__V.ST;window.clearTimeout=__V.CT;Date.now=__V.DN;__F.refuse=null;localStorage.removeItem('plumb.moneyConvReal');if(window.__f2mode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',window.__f2mode);return true;})()");
     S('f2-money-off-crew');
@@ -7976,8 +8057,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.560.0 and Payment sync fix",/^2\.560\.0 - Payment sync fix$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.560.0'&&/CACHE\s*=\s*'plumb-v2\.560\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.561.0 and Bookings sync fix",/^2\.561\.0 - Bookings sync fix$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.561.0'&&/CACHE\s*=\s*'plumb-v2\.561\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8015,7 +8096,7 @@ $(`(function(){
     state.session={role:'builder',name:'Mike',auth:{uid:'uBS'}};state.storeUid='uBS';
     state.projects=ids.map(__bs.mk);state.activeId=ids[0];
     Object.assign(Sync,{mode:'live',uid:'uBS',authKind:'account',deviceId:'devBS',on:true,_listening:{},_collGen:{},_notifReady:{},_shadow:{},_refused:{},_held:{},_pushing:{},_pushAgain:{},unsub:[],_sitesPulled:true,_onServer:{},_pulled:{}});
-    ids.forEach(function(id){Sync._onServer[id]=1;Sync._pulled[id]={};syncCollsFor(siteRoleFor(P())).forEach(function(c){Sync._pulled[id][c.sub]=true;});});
+    ids.forEach(function(id){Sync._onServer[id]=1;Sync._pulled[id]={};(typeof syncListensFor==='function'?syncListensFor(P()):syncCollsFor(siteRoleFor(P()))).forEach(function(c){Sync._pulled[id][c.sub]=true;});});   /* 2.561.0: all it listens to */
     window.__bsOn=true;__bs.w=[];__bs.fail=null;
     await Sync.pushAll();const n=__bs.w.length;__bs.w=[];return n;};
   __bs.fire=function(id,sub,list){const h=__bs.h[id+'/'+sub];
@@ -8361,8 +8442,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.560.0 - Payment sync fix with no apostrophe, semicolon or backslash",/^2\.560\.0 - Payment sync fix/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.560.0'&&/CACHE\s*=\s*'plumb-v2\.560\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.561.0 - Bookings sync fix with no apostrophe, semicolon or backslash",/^2\.561\.0 - Bookings sync fix/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.561.0'&&/CACHE\s*=\s*'plumb-v2\.561\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
