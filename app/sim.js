@@ -3109,9 +3109,9 @@ S('2.552.0 daily log board (Direction B)');
   asBuilder();
   $("state.activeId='p2'");
   $("window.__lgSave=JSON.stringify({i:P().items,l:P().logs,b:P().bookings,s:state.showSamples})");
-  $(`(function(){const p=P();const D=864e5,n=Date.now();state.showSamples=true;
+  $(`(function(){const p=P();const D=864e5,n=Date.now(),s0=dayStart(n),el=n-s0;state.showSamples=true;
     p.logs=[{date:todayStr(),text:'LG-TODAY-WRITEUP',share:true},{date:dateStrFrom(n-3*D),text:'LG-WRITEUP-ONLY-DAY'},{date:dateStrFrom(n-5*D),text:'LG-BOTH-DAY'}];
-    p.items=[{id:91001,t:n-3600e3,cap:'LG-NOTE-TODAY-SHARED',area:'Exterior',share:true},{id:91002,t:n-7200e3,cap:'LG-NOTE-TODAY-TEAM',area:'HVAC'},
+    p.items=[{id:91001,t:s0+Math.floor(el*2/3),cap:'LG-NOTE-TODAY-SHARED',area:'Exterior',share:true},{id:91002,t:s0+Math.floor(el/3),cap:'LG-NOTE-TODAY-TEAM',area:'HVAC'},
       {id:91003,t:n-5*D,cap:'LG-NOTE-ON-BOTH-DAY',area:'HVAC',share:true},{id:91004,t:n-7*D,cap:'LG-NOTE-ONLY-DAY',area:'Exterior'},{id:91005,t:n-9*D,cap:'LG-OLDEST-NOTE',area:'Exterior',share:true}];
     p.bookings=[{id:'lgb1',subName:'Clearwater Plumbing',trade:'plumbing',start:dayStart(n),end:dayStart(n)+D,status:'confirmed'}];
     renderDayLog();return true;})()`);
