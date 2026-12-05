@@ -5491,7 +5491,7 @@ await (async function(){
     F.phone=function(uid,sess,dev){if(F.devWrote(dev))throw new Error('F.phone: device '+dev+' already wrote to this server; a fresh phone needs a new device id');
       F.L.forEach(function(l){l.dead=true;});F.L=[];F.writes=[];F.uid=uid;
       try{(Sync.unsub||[]).forEach(function(u){try{u&&u();}catch(e){}});}catch(e){}
-      state.projects=[];state.session=sess;
+      state.projects=[];state.session=sess;try{_syncDirty.clear();}catch(e){}   /* 2.560.0: a fresh phone has no houses waiting to sync (the stamp now marks the houses it changes) */
       Object.assign(Sync,{db:F.db,mode:'live',uid:uid,authKind:'account',deviceId:dev,on:true,_listening:{},_collGen:{},_reArmed:{},_notifReady:{},unsub:[],_held:{},_gateDelays:[0],_shadow:{},_selNoteMs:0});
       localStorage.removeItem(Sync._baseKey());Sync._loadBase();Sync._shadow=Sync._shadow||{};Sync.subscribe();return true;};
     /* the old way (2.462.0): invoices in meta, money on sel, no inv/selm */
@@ -7484,6 +7484,101 @@ await (async function(){
   t('2.527.0 the builder reads the crew\'s note, and its tags already match (no rewrite)',pv6.crew&&pv6.w.length===0,JSON.stringify(pv6));
   $2("__F.applyWhere=false;__F.wheres=[];true");
 
+  /* ════ 2.560.0 · payment server copy loop: "Saving..." stuck, paymentServerCopy every ~9.5s (second miss on this payment) ════
+     2.559.0, Peter's iPhone, money conversion ON: the server holds 509 Beaumont Park's voided $1 'QA 12/3' payment with no amountC
+     (read from plumb-467a0 on 12/5, data = {amount:1 (int), date, id, label, voidReason, voidedAt (int), voidedBy}). The phone
+     took the server copy (_pmtTake), logged it, logEvent persisted, persist ran moneyStampAll, the stamp put amountC:100 back,
+     the payment differed from its base again, and the stuck guard (whose count each persist reset) tried again 8s later, forever.
+     Everything below runs on a virtual clock (setTimeout and Date.now), so a minute of the app's own timers takes no real time.
+     syncQuiet is the general guard: after a load, no event type more than 3 times in a minute, "Saving..." gone within 10s,
+     and every house's save queue empty. */
+  {
+    S('2.560.0 payment server copy loop');
+    const drain=async()=>{for(let i=0;i<4;i++)await new Promise(r=>setImmediate(r));};
+    $2(`(function(){var V=window.__V={now:Date.now(),q:[],n:1,ST:window.setTimeout,CT:window.clearTimeout,DN:Date.now};
+      window.setTimeout=function(f,ms){var id='v'+(V.n++);V.q.push({id:id,at:V.now+Math.max(0,Number(ms)||0),f:f,args:[].slice.call(arguments,2)});return id;};
+      window.clearTimeout=function(id){if(typeof id==='string'&&id.charAt(0)==='v'){V.q=V.q.filter(function(x){return x.id!==id;});return;}return V.CT.call(window,id);};
+      Date.now=function(){return V.now;};
+      V.next=function(lim){V.q.sort(function(a,b){return a.at-b.at||(+a.id.slice(1))-(+b.id.slice(1));});var x=V.q[0];if(!x||x.at>lim)return false;V.q.shift();V.now=Math.max(V.now,x.at);
+        try{if(typeof x.f==='function')x.f.apply(null,x.args);}catch(e){(window.__vErr=window.__vErr||[]).push(String(e&&e.message));}return true;};
+      return true;})()`);
+    const vrun=async ms=>{const lim=J('__V.now')+ms;for(let k=0;k<50000;k++){await drain();if(!$2(`__V.next(${lim})`))break;}await drain();$2(`__V.now=Math.max(__V.now,${lim});true`);};
+    const pill=()=>$2("((document.getElementById('ovSync')||{}).textContent||(document.querySelector('.syncpill')||{}).textContent||'')");
+    const queued=()=>J("[].concat.apply([],state.projects.filter(function(p){return !p.sample;}).map(function(p){return diffSiteOps(Sync._shadow[String(p.id)]||{meta:'',colls:{}},p).map(function(o){return p.id+' '+o.kind+' '+(o.sub||'meta')+'/'+(o.id||'');});}))");
+    /* the guard: run openJs (a load), then a virtual minute sampled every second. At 2s one ordinary save (persist(), what any
+       edit or the app's own boot does) runs, so a record that re-dirties itself on save shows up here as a loop. */
+    const syncQuiet=async openJs=>{$2("window.__qT0=__V.now;window._simToasts=[];window._simOT=window._simOT||window.toast;window.toast=function(m){window._simToasts.push(m);};true");
+      $2(openJs);let lastSaving=-1,emptyAt=null;
+      for(let s=1;s<=60;s++){await vrun(1000);if(s===2)$2('persist();true');if(pill()==='Saving…')lastSaving=s;const q=queued();if(q.length)emptyAt=null;else if(emptyAt==null)emptyAt=s;}
+      const r=J(`(function(){var o={},ps=[];(state.eventLog||[]).forEach(function(e){if(e.t<__qT0)return;o[e.type]=(o[e.type]||0)+1;if(e.type==='paymentServerCopy')ps.push(e.detail);});
+        var mx=0,mt='';Object.keys(o).forEach(function(k){if(o[k]>mx){mx=o[k];mt=k;}});return {counts:o,max:mx,maxType:mt,psc:ps,toasts:window._simToasts.slice()};})()`);
+      $2("window.toast=window._simOT;true");
+      return Object.assign(r,{lastSaving,emptyAt,pill:pill(),queued:queued()});};
+    const quietOk=g=>g.max<=3&&g.lastSaving<=10&&g.emptyAt!=null&&g.emptyAt<=10&&g.queued.length===0&&g.pill==='Saved · live';
+    const REAL={amount:1,date:'2026-12-03',id:'pmmx7tgvse',label:'QA 12/3',voidReason:'QA 12/3 test payment, entered by mistake',voidedAt:1796318198222,voidedBy:'Peter Gottschalk'};
+    const RULE=sid=>`__F.refuse=function(path,d){var m=/^${sid}[/]pmts[/](.+)$/.exec(path);if(!m)return null;var o=(__F.srv['${sid}'].colls.pmts||{})[m[1]];if(!o)return null;
+      if('updatedByUid' in d&&d.updatedByUid!==o.updatedByUid)return 'permission-denied';
+      var od=o.data||{},nd=Object.assign({},od,d.data||{});var ch=Object.keys(Object.assign({},od,nd)).filter(function(k){return JSON.stringify(od[k])!==JSON.stringify(nd[k]);});
+      if(!ch.length)return null;if(ch.every(function(k){return ['voidedAt','voidReason','voidedBy'].indexOf(k)>=0;})&&od.voidedAt==null&&typeof nd.voidReason==='string'&&nd.voidReason.length)return null;return 'permission-denied';};true`;
+    const H509=`state.projects.find(function(x){return x.id==='p509';})`;
+    const locQA=()=>J(`((${H509}||{}).payments||[]).find(function(x){return x.id==='pmmx7tgvse';})||null`);
+    const srvQA=()=>J("((__F.srv.p509.colls.pmts||{}).pmmx7tgvse||{}).data||null");
+    const pmtW=()=>J("__F.writes.filter(function(w){return /[/]pmts[/]/.test(w.path);}).map(function(w){return w.path+(w.refused?' refused':'');})");
+    const sorted=o=>o&&JSON.stringify(Object.keys(o).sort().reduce((a,k)=>(a[k]=o[k],a),{}));
+    $2("window.__f2mode=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');localStorage.setItem('plumb.moneyConvReal','1');__F.refuse=null;__F.undefCheck=true;true");
+    /* 509 Beaumont Park on the server, migrated, with the QA payment exactly as it is in plumb-467a0 */
+    $2(`(function(){__F.srv={};var p=JSON.parse(JSON.stringify(__demo[1]));p.id='p509';p.street='509 Beaumont Park';p.payments=[];__F.seedOld(p,${JSON.stringify(MEM)},{});
+      __F.srv.p509.colls.pmts={pmmx7tgvse:{data:${JSON.stringify(REAL)},updatedAt:1796318198875,updatedBy:'dev_b6fx9ru5',updatedByUid:'uB',byUid:'uB',appV:'2.552.0',tappedAt:1796318198875}};return true;})()`);
+    $2(RULE('p509'));
+    t('2.560.0 setup: the server copy has the real shape (whole-dollar int amount, no amountC), and the published rule refuses adding amountC to it',
+      sorted(srvQA())===sorted(REAL)&&!('amountC' in srvQA())&&$2(`__F.refuse('p509/pmts/pmmx7tgvse',{data:Object.assign({},${JSON.stringify(REAL)},{amountC:100})})`)==='permission-denied');
+    /* 1 · a builder phone with conversion ON opens this house for the first time (a migration load): it settles */
+    const g1=await syncQuiet(`__F.phone('uB',${JSON.stringify(B)},'devLoop1');setSync('synced');true`);   // setSync('synced'): what Sync.init does right after subscribe
+    t('2.560.0 sync-quiet guard: a builder phone loads 509 Beaumont Park with money conversion ON: no event type more than 3 times in a minute',g1.max<=3,JSON.stringify(g1.counts));
+    t('2.560.0 sync-quiet guard: ... "Saving..." is gone within 10s of the load and the pill says Saved · live',g1.lastSaving<=10&&g1.pill==='Saved · live',g1.lastSaving+'s '+g1.pill);
+    t('2.560.0 sync-quiet guard: ... the save queue is empty within 10s and stays empty',g1.emptyAt!=null&&g1.emptyAt<=10&&g1.queued.length===0,g1.emptyAt+' '+JSON.stringify(g1.queued.slice(0,4)));
+    t('2.560.0: ... the phone holds the payment exactly as the server does (no amountC added), and never writes it',sorted(locQA())===sorted(REAL)&&pmtW().length===0,JSON.stringify(locQA())+' '+JSON.stringify(pmtW()));
+    /* 2 · Peter's phone as it is on 2.559.0: its copy has amountC:100 (a number), the server has none, its sync base is the server's copy */
+    $2(`(function(){var x=${H509}.payments.find(function(x){return x.id==='pmmx7tgvse';});x.amountC=100;persistLocalOnly();__F.writes=[];return true;})()`);
+    const q0=queued();
+    t('2.560.0 setup: Peter\'s phone state: the one difference is amountC (phone 100, number; server missing), so the payment is queued',
+      JSON.stringify(q0)==='["p509 set pmts/pmmx7tgvse"]'&&locQA().amountC===100&&typeof locQA().amountC==='number'&&srvQA().amountC===undefined,JSON.stringify(q0));
+    const g2=await syncQuiet("persist();markAllDirty();queueSync();true");
+    t('2.560.0: app open with the stuck payment: paymentServerCopy is logged at most once, and names amountC',g2.psc.length<=1&&g2.psc.every(d=>/QA 12\/3 \(pmmx7tgvse\) kept as saved; this phone differed in amountC$/.test(d)),g2.psc.length+' '+JSON.stringify(g2.psc.slice(0,2)));
+    t('2.560.0: ... the save queue is empty within 10s and stays empty',g2.emptyAt!=null&&g2.emptyAt<=10&&g2.queued.length===0,g2.emptyAt+' '+JSON.stringify(g2.queued));
+    t('2.560.0 sync-quiet guard: ... no event type more than 3 times in a minute, "Saving..." gone within 10s, Saved · live',quietOk(g2),JSON.stringify({c:g2.counts,s:g2.lastSaving,p:g2.pill}));
+    t('2.560.0: ... the phone copy matches the server exactly (amountC gone), nothing written, no Not saved',sorted(locQA())===sorted(REAL)&&pmtW().length===0&&g2.toasts.indexOf(J('NOT_SAVED_TOAST'))<0&&sorted(srvQA())===sorted(REAL),JSON.stringify(locQA()));
+    const g3=await syncQuiet("persist();markAllDirty();queueSync();true");
+    t('2.560.0: ... the next open logs no paymentServerCopy at all and stays quiet',g3.psc.length===0&&quietOk(g3),JSON.stringify({c:g3.counts,s:g3.lastSaving,q:g3.queued}));
+    /* 3 · a payment this phone records with conversion ON still goes up with its cents twin (a create), and settles */
+    const g4=await syncQuiet(`(function(){${H509}.payments.push({id:'pmLoopNew',label:'Draw 2',amount:120,date:'2026-12-05'});__F.writes=[];state.activeId='p509';persist();return true;})()`);
+    const nw=J("((__F.srv.p509.colls.pmts||{}).pmLoopNew||{}).data||null");
+    t('2.560.0: a new payment goes up once with amountC (whole cents), and the house settles',nw&&nw.amountC===12000&&nw.amount===120&&pmtW().length===1&&quietOk(g4)&&g4.psc.length===0,JSON.stringify([nw,pmtW(),g4.counts,g4.lastSaving]));
+    /* 3b · the same on an invoice: a sent invoice the server holds, its payment rows with no amountC (the real shape: 509 Beaumont
+       Park inv_1p73443 'paid', 1 payment without amountC, scan of 12/5). The rules keep every row there exactly (pmKept), the merge
+       takes the server's rows back, so a twin stamped here never went up and the invoice sat queued ("Saving..."). */
+    const invL=()=>J(`((${H509}||{}).invoices||[]).find(function(v){return v.id==='inv_p2_1';})||null`);
+    const invS=()=>J("((__F.srv.p509.colls.inv||{}).inv_p2_1||{}).data||null");
+    t('2.560.0: a sent invoice whose payments the server holds without amountC: the phone leaves those rows as the server has them, and it is not queued',
+      invS()&&invS().status==='sent'&&invS().payments.length===2&&invS().payments.every(x=>!('amountC' in x))&&JSON.stringify(invL().payments)===JSON.stringify(invS().payments)&&!queued().some(q=>/ inv\//.test(q)),
+      JSON.stringify([invL()&&invL().payments,invS()&&invS().payments,queued()]));
+    const g5=await syncQuiet("__F.writes=[];invAddPayment('p509','inv_p2_1',true);true");
+    const iv=invS();const nr=iv&&iv.payments[2];
+    t('2.560.0: ... a payment recorded on it goes up as a new row with its cents twin, the old rows untouched, and the house settles',
+      iv&&iv.payments.length===3&&nr&&nr.amountC===180000&&nr.amount===1800&&iv.payments.slice(0,2).every(x=>!('amountC' in x))&&quietOk(g5),
+      JSON.stringify([iv&&iv.payments,g5.counts,g5.lastSaving,g5.queued]));
+    /* 4 · the same guard on a whole house the old way (sel money, meta invoices, costs, payments), conversion ON and OFF */
+    for(const conv of ['1',null]){
+      $2(`(function(){__F.srv={};var p=JSON.parse(JSON.stringify(__demo[2]));p.id='pq'+${JSON.stringify(conv||'0')};__F.seedOld(p,${JSON.stringify(MEM)},{});${conv?"localStorage.setItem('plumb.moneyConvReal','1')":"localStorage.removeItem('plumb.moneyConvReal')"};__F.refuse=null;return true;})()`);
+      const n=J("(__F.srv['pq"+(conv||'0')+"'].colls.pmts?Object.keys(__F.srv['pq"+(conv||'0')+"'].colls.pmts).length:0)");
+      const g=await syncQuiet(`__F.phone('uB',${JSON.stringify(B)},'devLoopQ${conv||'0'}');setSync('synced');true`);
+      t('2.560.0 sync-quiet guard: a whole house seeded the old way ('+n+' payments), conversion '+(conv?'ON':'OFF')+': quiet within 10s, nothing repeats',quietOk(g),JSON.stringify({c:g.counts,s:g.lastSaving,e:g.emptyAt,q:g.queued.slice(0,3),p:g.pill}));
+    }
+    t('2.560.0: no app timer threw on the virtual clock',!J('window.__vErr||null'),JSON.stringify(J('window.__vErr||null')));
+    $2("(function(){window.setTimeout=__V.ST;window.clearTimeout=__V.CT;Date.now=__V.DN;__F.refuse=null;localStorage.removeItem('plumb.moneyConvReal');if(window.__f2mode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',window.__f2mode);return true;})()");
+    S('f2-money-off-crew');
+  }
+
   t('no uncaught errors in the F-2 boot',w2.__thrown.length===0,w2.__thrown[0]);
   try{w2.close();}catch(e){}
 })();
@@ -7881,8 +7976,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.559.0 and House switcher",/^2\.559\.0 - House switcher$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.559.0'&&/CACHE\s*=\s*'plumb-v2\.559\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.560.0 and Payment sync fix",/^2\.560\.0 - Payment sync fix$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.560.0'&&/CACHE\s*=\s*'plumb-v2\.560\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8266,8 +8361,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.559.0 - House switcher with no apostrophe, semicolon or backslash",/^2\.559\.0 - House switcher/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.559.0'&&/CACHE\s*=\s*'plumb-v2\.559\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.560.0 - Payment sync fix with no apostrophe, semicolon or backslash",/^2\.560\.0 - Payment sync fix/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.560.0'&&/CACHE\s*=\s*'plumb-v2\.560\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
