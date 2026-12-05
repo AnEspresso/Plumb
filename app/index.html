@@ -5177,7 +5177,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.559.0 - House switcher';   /* 12/5: tap the house name to switch houses, on every house screen; the old header dropdown is gone */
+const PLUMB_VERSION='2.560.0 - Payment sync fix';   /* 12/5: with money conversion on, a payment the server already holds is left exactly as the server has it (no cents twin), so taking the server copy no longer re-queues it: Saving... clears and paymentServerCopy is logged once, not every 9.5s */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5195,8 +5195,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1798600000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.559.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1798700000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.560.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -18014,13 +18014,13 @@ try{_moneyConv=JSON.parse(localStorage.getItem('plumb.moneyConv')||'[]')||[];}ca
 function _mcField(o,k,where,rep){
   if(!o||typeof o!=='object')return;
   const v=o[k];
-  if(v==null||v===''){if((k+'C') in o)delete o[k+'C'];return;}
+  if(v==null||v===''){if((k+'C') in o){delete o[k+'C'];_mcN++;}return;}
   const n=Number(v);if(!isFinite(n))return;
   const c=toC(n),d=fromC(c);
   if(Math.abs(n*100-Math.round(n*100))>1e-6)rep.push({where,field:k,from:v,to:d});   // a real rounding, not float noise
-  if(d!==n)o[k]=d;
-  if(o[k+'C']!==c)o[k+'C']=c;}
-var _mcPreview=false;
+  if(d!==n){o[k]=d;_mcN++;}
+  if(o[k+'C']!==c){o[k+'C']=c;_mcN++;}}
+var _mcPreview=false,_mcN=0;   /* _mcN: how many amounts the stamp has changed (2.560.0: a house it changes is marked to sync) */
 function _moneyConvRealOn(){try{return localStorage.getItem('plumb.moneyConvReal')==='1';}catch(e){return false;}}
 function moneyConvToggleReal(){try{const on=!_moneyConvRealOn();if(on)localStorage.setItem('plumb.moneyConvReal','1');else localStorage.removeItem('plumb.moneyConvReal');toast(on?'Conversion is on for real houses':'Conversion is off for real houses');renderMoneyConv();}catch(e){}}
 /* Read-only: runs the conversion on copies of every house and lists what would change. Nothing is saved. */
@@ -18033,22 +18033,40 @@ function moneyStampWho(p){
   if(!_moneyConvRealOn()&&!_mcPreview)return {sel:false,inv:false,pay:false,cost:false};
   if(_mcPreview)return {sel:true,inv:true,pay:true,cost:true};
   return {sel:syncHas(p,'selm')&&siteRoleFor(p)==='builder',inv:syncWrites(p,'inv'),pay:syncWrites(p,'pmts'),cost:syncWrites(p,'costs')};}
+/* 2.560.0: for one house, a test "the server already holds this record of sub (pmts, inv)": its sync base has it. Real houses only. */
+function heldOnServer(p,sub){let c=null;
+  try{if(p&&!p.sample&&appMode()==='real'&&typeof Sync!=='undefined'&&Sync._shadow){const sh=Sync._shadow[String(p.id)];c=(sh&&sh.colls&&sh.colls[sub])||null;}}catch(e){c=null;}
+  return id=>!!c&&c[String(id)]!==undefined;}
 function moneyStampProject(p,rep){
   const w=moneyStampWho(p);const hs=p.street||p.name||String(p.id);
   if(w.sel)(p.selections||[]).forEach(s=>{if(!s)return;const at=hs+' · selection '+(s.item||s.id);['price','allowance','cost'].forEach(k=>_mcField(s,k,at,rep));});
+  /* 2.560.0: the same holds for the lines and payments of a sent (or paid, or void) invoice the server already holds: the rules
+     keep every line and payment there exactly as it is (invItemsOk, pmKept), and the merge takes the server's rows back, so a
+     twin stamped here never went up and the invoice stayed queued. Those rows are left as they are; a line or payment added
+     on this phone gets its twin when it is recorded (invAddAdjustment, invAddPayment). Totals are stamped as before. */
+  const heldInv=w.inv?heldOnServer(p,'inv'):null;
   if(w.inv)(p.invoices||[]).forEach(v=>{if(!v)return;const at=hs+' · '+(v.no||'draft invoice '+v.id);
-    (v.items||[]).forEach(it=>_mcField(it,'amount',at+' line '+(it.label||''),rep));
-    (v.payments||[]).forEach(pm=>_mcField(pm,'amount',at+' payment',rep));
+    if(!(invNeedsMerge(v)&&heldInv(v.id))){
+      (v.items||[]).forEach(it=>_mcField(it,'amount',at+' line '+(it.label||''),rep));
+      (v.payments||[]).forEach(pm=>_mcField(pm,'amount',at+' payment',rep));}
     if(Array.isArray(v.items)&&v.items.length){const tc=sumC(v.items.map(i=>i.amount));
       if(v.total!=null&&Math.abs(Number(v.total)*100-tc)>1e-6)rep.push({where:at,field:'total',from:v.total,to:fromC(tc)});
-      v.total=fromC(tc);v.totalC=tc;}
+      if(v.total!==fromC(tc)||v.totalC!==tc)_mcN++;v.total=fromC(tc);v.totalC=tc;}
     else _mcField(v,'total',at,rep);});
-  if(w.pay)(p.payments||[]).forEach(x=>{if(x)_mcField(x,'amount',hs+' · payment '+(x.label||x.id),rep);});
+  /* 2.560.0: a payment the server already holds is add-only there (rules pmtUpdateOk), so its cents twin can never go up.
+     Stamping it anyway put amountC back on the phone's copy after every take of the server copy (_pmtTake logs, logEvent
+     persists, persist stamps), so the payment was queued again, "Saving..." never cleared, and paymentServerCopy was
+     logged every ~9.5s for good (Peter's 509 Beaumont Park 'QA 12/3', 2.559.0). Such a payment is left exactly as the
+     server has it; a payment this phone records gets its twin as before and goes up with it. */
+  if(w.pay){const held=heldOnServer(p,'pmts');(p.payments||[]).forEach(x=>{if(x&&!held(x.id))_mcField(x,'amount',hs+' · payment '+(x.label||x.id),rep);});}
   if(w.cost)(p.costs||[]).forEach(r=>{if(!r)return;const at=hs+' · cost '+(r.label||r.payee||r.id);
     if(r.rt==='line'){_mcField(r,'budget',at,rep);_mcField(r,'expect',at,rep);(r.revs||[]).forEach(x=>{_mcField(x,'from',at+' revision',rep);_mcField(x,'to',at+' revision',rep);});}
     else{_mcField(r,'amount',at,rep);(r.adds||[]).forEach(x=>_mcField(x,'amount',at+' addition',rep));}});}
 function moneyStampAll(){
-  _moneyConv=_moneyConv||[];const rep=[];(state.projects||[]).forEach(p=>{try{moneyStampProject(p,rep);}catch(e){trapError('caught',e&&e.message,'moneyStamp');}});
+  /* 2.560.0: a house the stamp changes is marked to sync, so it goes up with this save. Before, only the open house did, and the
+     others sat as unsent ("Saving...") until the stuck guard's retry 8s later (about 11s after a load on a phone with conversion on). */
+  _moneyConv=_moneyConv||[];const rep=[];(state.projects||[]).forEach(p=>{const n0=_mcN;try{moneyStampProject(p,rep);}catch(e){trapError('caught',e&&e.message,'moneyStamp');}
+    if(_mcN!==n0&&p&&!p.sample){try{_syncDirty.add(String(p.id));}catch(e){}}});
   if(rep.length){const at=Date.now();rep.forEach(r=>{r.t=at;_moneyConv.push(r);});
     if(_moneyConv.length>500)_moneyConv=_moneyConv.slice(-500);
     try{localStorage.setItem('plumb.moneyConv',JSON.stringify(_moneyConv));}catch(e){}}
@@ -18399,7 +18417,7 @@ function invAddAdjustment(projId,invId,sign){
   const _r=moneyRead('invAdjAmt',{positive:true});if(!_r)return;
   const amt=fromC(_r.cents)*(sign<0?-1:1);
   inv.items=inv.items||[];
-  inv.items.push({label:label||(sign<0?'Credit':'Additional charge'),amount:amt,adj:true});
+  {const ln={label:label||(sign<0?'Credit':'Additional charge'),amount:amt,adj:true};if(moneyStampWho(p).inv)ln.amountC=toC(amt);inv.items.push(ln);}   // 2.560.0: the twin goes on as the line is added
   inv.total=invTotalOf(inv.items);
   persist();logEvent(sign<0?'invoiceCredit':'invoiceCharge',inv.no+' · '+fmtMoney(amt));
   toast(sign<0?'Credit added':'Charge added');
@@ -18511,7 +18529,7 @@ function invAddPayment(projId,invId,full){
   if(!amt||amt<=0){toast('Enter a payment amount');return;}
   if(amt>bal+0.005)amt=bal; // never over-pay the balance
   const note=full?'':((document.getElementById('invPayNote')||{}).value||'').trim();
-  inv.payments=inv.payments||[];inv.payments.push({id:'pm_'+Math.random().toString(36).slice(2,8),amount:amt,date:todayStr(),note});
+  inv.payments=inv.payments||[];{const pm={id:'pm_'+Math.random().toString(36).slice(2,8),amount:amt,date:todayStr(),note};if(moneyStampWho(p).inv)pm.amountC=toC(amt);inv.payments.push(pm);}   // 2.560.0: the twin goes on as it is recorded
   if(invBalance(inv)<=0.005){inv.status='paid';inv.paidAt=Date.now();}
   persist();logEvent('invoicePayment',inv.no+' · '+fmtMoney(amt));
   toast(invBalance(inv)<=0.005?inv.no+' paid in full':'Payment recorded — '+fmtMoney(invBalance(inv))+' left');
