@@ -68,7 +68,7 @@
     .device{height:92dvh;border-radius:var(--r-lg);box-shadow:0 40px 120px rgba(27,25,22,.22),0 0 0 1px rgba(27,25,22,.06);border:9px solid var(--night);}
   }
 
-  header{padding:max(var(--s-4),env(safe-area-inset-top)) var(--s-6) var(--s-4);display:flex;align-items:flex-start;
+  header{padding:max(var(--s-3),env(safe-area-inset-top)) var(--s-6) var(--s-2);display:flex;align-items:flex-start;
     justify-content:space-between;background:linear-gradient(var(--paper),var(--paper) 70%, transparent);
     position:relative;flex:0 0 auto;}
   .brand{display:flex;flex-direction:column;gap:2px;cursor:pointer;}
@@ -81,10 +81,6 @@
   .wordmark .dot{width:7px;height:7px;border-radius:50%;background:var(--oak);box-shadow:0 0 0 4px rgba(176,137,90,.14);}
   .tagline{font-family:'Source Serif 4',Georgia,serif;font-style:italic;font-weight:400;font-size:var(--t-sm);
     color:var(--oak-ink);padding-left:var(--s-4);margin-top:var(--s-1);}
-  .ctx{text-align:right;}
-  .ctx .site{font-size:var(--t-xs);color:var(--ink-3);font-weight:600;}
-  .ctx .wx{font-size:var(--t-sm);color:var(--ink);font-weight:600;margin-top:var(--s-1);}
-  .ctx .wx span{display:block;font-size:var(--t-xs);color:var(--ink-2);font-weight:500;}
 
   main{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:var(--s-1) 0 calc(var(--s-6)*5);scroll-behavior:smooth;}
   main::-webkit-scrollbar{width:0;}
@@ -394,27 +390,60 @@
   .dev-note{font-size:var(--t-xs);color:var(--ink-5);text-align:center;margin-top:var(--s-6);line-height:1.5;}
   .hidden{display:none!important;}
 
-  /* site switcher + dropdown */
-  .site-switch{border:none;background:transparent;cursor:pointer;font-family:inherit;text-align:right;padding:var(--s-1) 0 var(--s-1) var(--s-2);display:flex;flex-direction:column;align-items:flex-end;gap:2px;max-width:200px;}
-  .site-switch:active{opacity:.6;}
-  /* Inside a house (back button showing) the address is the title: the
-     wordmark and tagline step aside, the switcher takes the row, and a long
-     street ellipsizes instead of running off the screen. Same at every width. */
-  header .site-switch{min-width:0;flex:0 1 auto;}header .ss-row{min-width:0;max-width:100%;}header .site-switch .wx{max-width:100%;overflow:hidden;text-overflow:ellipsis;}
+  /* 2.559.0 House switcher "Tap the name": the house name is the control, everywhere. A quiet soft disc with a chevron sits beside it;
+     the whole title area (about 60px tall) is the tap target. Town and weather share one line. Tokens only, so Larger / Extra large text scales it. */
+  .hn-btn{appearance:none;-webkit-appearance:none;border:0;background:transparent;cursor:pointer;font-family:inherit;color:var(--ink);
+    display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;min-height:60px;justify-content:center;padding:0;max-width:100%;min-width:0;-webkit-tap-highlight-color:transparent;}
+  .hn-btn:active{opacity:.6;}
+  .hn-btn.hn-still{cursor:default;}
+  .hn-btn.hn-still:active{opacity:1;}
+  .hn-row{display:flex;align-items:center;gap:10px;max-width:100%;min-width:0;}
+  .hn-name{font-family:var(--f-serif);font-weight:600;font-size:var(--t-xl);line-height:1.2;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .hn-disc{flex:none;width:30px;height:30px;border-radius:50%;background:rgba(27,25,22,.09);color:var(--ink-2);display:inline-flex;align-items:center;justify-content:center;}
+  .hn-disc svg{width:15px;height:15px;display:block;}
+  .hn-sub{font-size:var(--t-sm);color:var(--ink-3);font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+  .hn-sub:empty{display:none;}
+  #siteCity:not(:empty)+#siteWx:not(:empty)::before{content:" · ";white-space:pre;}
+  header .hn-btn{flex:1 1 auto;width:100%;}
   header:has(> #backBtn.show) .brand{display:none;}
   header:has(> #backBtn.show){justify-content:flex-start;gap:var(--s-2);align-items:center;}
-  header:has(> #backBtn.show) .site-switch{flex:1 1 auto;min-width:0;max-width:none;align-items:flex-start;text-align:left;padding-left:0;}
-  header:has(> #backBtn.show) .ss-row{max-width:100%;min-width:0;}
-  header:has(> #backBtn.show) .ss-row .site{font-family:var(--f-serif);font-size:var(--t-xl);font-weight:600;max-width:none;min-width:0;}
-  header:has(> #backBtn.show) .site-switch .wx{max-width:100%;overflow:hidden;text-overflow:ellipsis;}
   header:has(> #backBtn.show) .back-btn{flex:0 0 auto;margin-top:0;}
-  .ss-row{display:flex;align-items:center;gap:5px;}
-  .ss-row .site{font-size:var(--t-sm);color:var(--ink);letter-spacing:.01em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;}
-  .ss-row .chev{width:14px;height:14px;color:var(--ink-3);flex:0 0 auto;transition:transform .3s;}
-  .site-switch.open .chev{transform:rotate(180deg);}
-  .site-switch .wx{font-size:var(--t-xs);color:var(--ink-3);font-weight:500;white-space:nowrap;}
-  .sitemenu-scrim{position:absolute;inset:0;z-index:var(--z-sheet);background:rgba(20,18,14,.18);opacity:0;pointer-events:none;transition:opacity .25s;}
-  .sitemenu-scrim.show{opacity:1;pointer-events:auto;}
+  body:has(#overview.show) #siteBtn{display:none;}   /* the main page has no house, so no control */
+  /* on a sheet (Money, Field Notes, the house home): the sheet keeps its own centred title; the same control sits right under it */
+  .hn-sheet{display:flex;justify-content:center;margin:calc(var(--s-2)*-1) 0 var(--s-1);}
+  .hn-sheet .hn-btn{min-height:52px;align-items:center;width:auto;}
+  .hn-sheet .hn-name{font-size:var(--t-lg);}
+  .hn-sheet .hn-disc{width:28px;height:28px;}
+  .hn-sheet .hn-disc svg{width:14px;height:14px;}
+  .hn-sheet[hidden]{display:none;}
+  /* the house home: its own title is the control (name, then the soft disc) */
+  #houseTitle .hn-row{justify-content:center;}
+  /* the one-time tip: quiet, short, once */
+  .sw-tip{position:absolute;left:var(--s-6);width:max-content;max-width:calc(100% - var(--s-6)*2);top:calc(100% - var(--s-1));z-index:var(--z-nav);display:flex;align-items:center;gap:var(--s-2);
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);box-shadow:var(--shadow-lift);padding:var(--s-1) var(--s-1) var(--s-1) var(--s-3);
+    font-size:var(--t-sm);color:var(--ink-2);line-height:1.35;opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .25s,transform .25s;}
+  .sw-tip.show{opacity:1;transform:none;pointer-events:auto;}
+  .sw-tip span{flex:1;min-width:0;}
+  .sw-tip button{flex:none;min-height:44px;padding:0 var(--s-3);border:0;background:transparent;font-family:inherit;font-size:var(--t-sm);font-weight:700;color:var(--oak-ink);cursor:pointer;}
+  /* the picker: the app's own sheet shell. Rows 66px+, the street wraps instead of cutting off, so Extra large text works. */
+  .sw-sheet{max-height:92vh;}
+  .sw-stay{text-align:center;font-size:var(--t-sm);color:var(--ink-2);margin:calc(var(--s-2)*-1) 0 var(--s-4);line-height:1.35;}
+  .sw-stay b{color:var(--ink);font-weight:700;}
+  .sw-search{position:relative;margin:0 0 var(--s-3);flex:none;}
+  .sw-search[hidden]{display:none;}
+  .sw-search svg{position:absolute;left:var(--s-4);top:50%;width:19px;height:19px;margin-top:-9.5px;color:var(--ink-3);pointer-events:none;}
+  #swSearch{width:100%;box-sizing:border-box;padding-left:46px;}   /* the id beats the app's sheet-field rule; the field itself keeps the app's look */
+  .sw-list{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;}
+  .sw-row{display:flex;align-items:center;gap:var(--s-3);width:100%;min-height:66px;padding:var(--s-2) var(--s-4);border:0;border-top:1px solid var(--line-2,var(--line));background:transparent;text-align:left;font-family:inherit;color:var(--ink);cursor:pointer;}
+  .sw-row:first-child{border-top:0;}
+  .sw-row:active,.sw-row.on{background:var(--surface-2);}
+  .sw-i{flex:1;min-width:0;}
+  .sw-st{font-size:var(--t-lg);font-weight:700;letter-spacing:-.01em;line-height:1.25;}
+  .sw-nm{font-size:var(--t-sm);color:var(--ink-3);margin-top:2px;}
+  .sw-open{color:var(--clay-ink);font-weight:600;}
+  .sw-check{flex:none;width:30px;height:30px;border-radius:50%;background:var(--sage);color:#fff;display:inline-flex;align-items:center;justify-content:center;}
+  .sw-check svg{width:16px;height:16px;}
+  .sw-none{padding:var(--s-6) var(--s-4);text-align:center;color:var(--ink-3);font-size:var(--t-sm);}
   /* Invite handoff bar (v2.182.0). Deliberately NOT an "open in app" button:
      iOS gives a web page no way to launch an installed PWA and no way to learn
      one exists. So this instructs, and carries the code so nothing is retyped. */
@@ -431,28 +460,6 @@
   .invbar .ib-b.pri{background:var(--oak);border-color:var(--oak);color:var(--white);}
   .invbar .ib-x{position:absolute;top:max(8px,env(safe-area-inset-top));right:8px;width:30px;height:30px;
     border:0;background:transparent;color:var(--ink-3);font-size:var(--t-lg);line-height:1;border-radius:50%;}
-  .sitemenu{position:absolute;z-index:var(--z-sheet);top:max(78px,calc(env(safe-area-inset-top) + 60px));left:14px;right:14px;
-    background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-lift);
-    overflow:hidden;transform-origin:top right;transform:scaleY(.4) translateY(-12px);opacity:0;pointer-events:none;
-    transition:transform .28s cubic-bezier(.2,.9,.3,1),opacity .2s;max-height:62%;display:flex;flex-direction:column;}
-  .sitemenu.show{transform:none;opacity:1;pointer-events:auto;}
-  .sm-search{display:flex;align-items:center;gap:9px;padding:var(--s-3) var(--s-4);border-bottom:1px solid var(--line);flex:0 0 auto;}
-  .sm-search svg{width:16px;height:16px;color:var(--ink-3);flex:0 0 auto;}
-  .sm-search input{border:none;background:transparent;font-family:inherit;font-size:var(--t-md);width:100%;color:var(--ink);outline:none;}
-  .sm-list{overflow-y:auto;flex:1 1 auto;padding:var(--s-1);}
-  .site-opt{width:100%;border:none;background:transparent;cursor:pointer;font-family:inherit;text-align:left;
-    display:flex;align-items:center;gap:11px;padding:var(--s-3) var(--s-3);border-radius:var(--r-sm);transition:background .15s;}
-  .site-opt:active{background:var(--surface-2);}
-  .site-opt.on{background:var(--surface-2);}
-  .so-i{flex:1;min-width:0;}
-  .so-st{font-size:var(--t-sm);font-weight:700;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .so-nm{font-size:var(--t-xs);color:var(--ink-3);margin-top:var(--s-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .so-meta{display:flex;align-items:center;gap:8px;flex:0 0 auto;}
-  .so-open{font-size:var(--t-xs);font-weight:700;color:var(--clay-ink);background:rgba(176,96,74,.1);border-radius:var(--r);padding:var(--s-1) var(--s-2);}
-  .so-check{width:18px;height:18px;color:var(--oak-ink);}
-  .sm-new{flex:0 0 auto;border:none;border-top:1px solid var(--line);background:transparent;cursor:pointer;font-family:inherit;
-    color:var(--oak-ink);font-size:var(--t-sm);font-weight:600;padding:var(--s-4);display:flex;align-items:center;justify-content:center;gap:8px;}
-  .sm-new:active{background:var(--surface-2);}.sm-new svg{width:17px;height:17px;}
 
   /* ───── guest packet page: one screen a sub opens from a text. No login, no
      chrome, one decision. Reuses the pkt-* spec styles inside. ───── */
@@ -616,7 +623,6 @@
   .setup-roster-row select{flex:1;margin:0;}
   .su-roster input{min-width:0;}
   .su-roster .ss-trigger{flex:1;min-width:0;}
-  .sm-settings{border-top:1px solid var(--line);opacity:.92;}
   .set-row{display:flex;align-items:center;gap:11px;width:100%;background:transparent;border:none;border-bottom:1px solid var(--line);padding:var(--s-3) var(--s-1);font-family:inherit;font-size:var(--t-sm);font-weight:600;color:var(--ink);cursor:pointer;text-align:left;}
   .set-row svg{width:17px;height:17px;flex:none;color:var(--ink-3);}
   .set-row .sr-d{font-size:var(--t-xs);color:var(--ink-3);font-weight:500;margin-top:var(--s-1);}
@@ -1270,7 +1276,6 @@
     #subCards{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
     #subCards .ov-card{margin-bottom:0;}
     .grid{grid-template-columns:repeat(5,1fr);}
-    .sitemenu{left:auto;right:22px;width:360px;}
     /* ── sign-in as a full landing ── */
     .login-inner{max-width:560px;padding-top:0;}
     .login-hero{min-height:52vh;}
@@ -1292,7 +1297,7 @@
     .overall.bgt-tap:hover{box-shadow:0 10px 30px rgba(27,25,22,.10);border-color:var(--ink-3);}
     .bgt-row:hover,.bgt-act:hover{background:var(--surface-2);}
     .bgt-edit:hover,.bgt-cnt:hover{background:var(--surface-2);border-color:var(--ink-3);}
-    .ss-card:hover,.site-switch:hover{background:var(--surface-2);}
+    .ss-card:hover{background:var(--surface-2);}
     .bgt-cardgrid{grid-template-columns:repeat(4,1fr);}
     .jc-nums{grid-template-columns:repeat(5,1fr);}
     /* ── overview is site-agnostic: the site tabs rail hides there ── */
@@ -2067,7 +2072,7 @@ h3,.title-row{font-size:var(--t-lg);font-family:var(--f-sans);font-weight:600;le
 
 /* ── 5. Sheet — ONE bottom sheet for every modal in the app ───────────
    64 overlay ids end in Scrim. 61 use this shell. guestScrim and
-   legalDocScrim stay full-screen. siteMenuScrim stays a header menu.
+   legalDocScrim stay full-screen.
    Same handle, same title row, same padding, same Done placement.     */
 .sheet-scrim{position:fixed;inset:0;z-index:var(--z-sheet);background:rgba(27,25,22,.38);
   display:none;align-items:flex-end;justify-content:center;
@@ -2583,7 +2588,6 @@ button.row,a.row{width:100%;background:transparent;border:0;font:inherit;color:i
 /* z-index token force on overlays (old position rules remain) */
 .pmodal-scrim{z-index:var(--z-sheet);}
 .pmodal-scrim.sheet-2,.ss-scrim{z-index:var(--z-sheet-2);}
-.sitemenu-scrim,.sitemenu{z-index:var(--z-sheet);}
 .scrim,.sheet{z-index:var(--z-sheet);}
 .login,.overview,.subview{z-index:var(--z-nav);}
 #calview{z-index:var(--z-sheet);}
@@ -4041,29 +4045,26 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
       <div class="wordmark"><span class="dot"></span>SitePlumb</div>
       <div class="tagline">true to the build</div>
     </div>
-    <button class="ctx site-switch" id="siteBtn" onclick="toggleSiteMenu()">
-      <div class="ss-row"><span class="site" id="siteName">Calderwood Ln</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>
-      <div class="wx"><span id="siteCity"></span><span id="siteWx"></span></div>
+    <button class="hn-btn" id="siteBtn" type="button" onclick="openSwitcher()" aria-haspopup="dialog">
+      <span class="hn-row"><span class="hn-name" id="siteName">Calderwood Ln</span><span class="hn-disc" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></span>
+      <span class="hn-sub wx"><span id="siteCity"></span><span id="siteWx"></span></span>
     </button>
+    <div class="sw-tip" id="swTip" role="status" aria-live="polite"><span>Tap the house name to switch houses</span><button type="button" onclick="swTipHide()">Got it</button></div>
   </header>
   <span class="syncpill hdr-sync" id="hdrSync"><span class="sd"></span>On this device</span>
 
-  <!-- site switcher dropdown -->
-  <div class="sitemenu-scrim" id="siteMenuScrim" onclick="closeSiteMenu()"></div>
-  <div class="sitemenu" id="siteMenu">
-    <div class="sm-search">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
-      <input id="siteSearch" placeholder="Search by street…" oninput="renderSiteMenu()" autocomplete="off">
+  <!-- 2.559.0 house switcher: a bottom sheet over whatever is open -->
+  <div class="pmodal-scrim sheet-scrim sheet-2" id="switchScrim" onclick="if(event.target===this)closeSwitcher()">
+    <div class="pmodal sheet sw-sheet" role="dialog" aria-modal="true" aria-label="Switch house"><div class="mgrip sheet-handle" onclick="closeSwitcher()"></div>
+      <div class="sheet-head"><h4>Switch house</h4></div>
+      <div class="sw-stay" id="swStay"></div>
+      <div class="sw-search" id="swSearchWrap" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+        <input id="swSearch" placeholder="Search by street…" oninput="renderSwitcher()" autocomplete="off" aria-label="Search by street">
+      </div>
+      <div class="sheet-body"><div class="sw-list" id="swList"></div></div>
+      <div class="leave-bar sheet-foot"><div class="hs-split"><button type="button" class="btn btn-secondary hs-back" onclick="closeSwitcher()"><span>Cancel</span></button><button type="button" class="hs-home" onclick="swAllHouses()"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" viewBox="0 0 24 24" width="16"><path d="M3 11.5 12 4l9 7.5"></path><path d="M5 10v9h14v-9"></path></svg><span>All houses</span></button></div></div>
     </div>
-    <div class="sm-list" id="siteMenuList"></div>
-    <button class="sm-new" onclick="openNewSite()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-      Add a house
-    </button>
-    <button class="sm-new sm-settings" onclick="closeSiteMenu();openSettings()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      Settings
-    </button>
   </div>
 
   <!-- new site modal -->
@@ -4356,6 +4357,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
   <div class="pmodal-scrim sheet-scrim" id="budgetScrim">
     <div class="pmodal sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div>
       <div class="sheet-head"><h4>Money</h4></div>
+<div class="hn-sheet" id="budgetHouse" hidden></div>
 <div class="sheet-body">
 <div class="info-body" id="budgetBody"></div>
 </div>
@@ -4584,7 +4586,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
   <div class="pmodal-scrim u-m8 sheet-scrim" id="houseScrim">
     <div class="pmodal sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div>
-      <div class="sheet-head"><h4 id="houseTitle" class="hs-title-btn" onclick="houseSwitchStreet()">This job</h4></div>
+      <div class="sheet-head"><h4 id="houseTitle" class="hs-title-btn" onclick="openSwitcher()">This job</h4></div>
 <div class="sheet-body">
 <div id="houseSub" class="hs-sub"></div>
       <div class="info-body" id="houseBody"></div>
@@ -4923,6 +4925,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
   <div class="sheet" id="sheet">
     <div class="grip-hit sheet-handle" onclick="closeSheet()"></div>
     <div class="sheet-head"><h3 id="sheetTitle">New entry</h3></div>
+    <div class="hn-sheet" id="sheetHouse" hidden></div>
     <div class="sheet-body" id="sheetBody">
     <div class="sub" id="sheetSub">Photo first — everything else is optional.</div>
     <div id="fnHouseRow" hidden></div>
@@ -5174,7 +5177,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.558.0 - Progress and permit polish';   /* 12/4: Progress stage cards on one even rhythm (window + crews in one ruled box, two-line inspection chips side by side when they fit); the permit tracker line sits behind its circles */
+const PLUMB_VERSION='2.559.0 - House switcher';   /* 12/5: tap the house name to switch houses, on every house screen; the old header dropdown is gone */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5193,7 +5196,7 @@ const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
 const APP_VERSION=1798600000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.558.0';     /* keep in sync with sw.js CACHE on each deploy */
+const SW_CACHE_EXPECTED='plumb-v2.559.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6528,7 +6531,7 @@ function toast(msg){const t=document.getElementById('toast');toastOverDev(t);t.c
    open, and always below toasts and confirm dialogs (--z-toast). No sheet needs a
    hand-assigned z-index any more; that was the recurring "broken button". ── */
 (function sheetStack(){
-  const SEL='.sheet-scrim,.pmodal-scrim,#sheet,#siteMenuScrim,#siteMenu',SKIP={confirmScrim:1,confirmDelScrim:1};
+  const SEL='.sheet-scrim,.pmodal-scrim,#sheet',SKIP={confirmScrim:1,confirmDelScrim:1};
   const isSheet=el=>el&&el.nodeType===1&&!SKIP[el.id]&&el.matches(SEL);
   const zOf=el=>{const v=parseInt(getComputedStyle(el).zIndex,10);return isNaN(v)?0:v;};
   function lift(el){
@@ -7049,36 +7052,159 @@ function scheduleSuggested(pid,idx){
 function updateHeader(){const p=P();document.getElementById('siteName').textContent=p?(p.street||p.name):'SitePlumb';document.getElementById('siteCity').textContent=(p&&p.city)||'';try{refreshWx();}catch(e){}toggleDevDot();}
 function refreshWx(){const p=P();const el=document.getElementById('siteWx');if(!el)return;const city=((p&&p.city)||'').trim();const st=((p&&p.state)||'').trim();if(!city){el.textContent='';return;}try{Weather.ensure(city,st);}catch(e){}wxPaint(city,st);}
 function wxPaint(city,st){const el=document.getElementById('siteWx');if(!el)return;const c=Weather.cur&&Weather.cur[Weather.key(city,st)];el.textContent=(c&&typeof c.t==='number')?(c.t+'\u00b0 '+Weather.label(c.code)):'';}
-function toggleSiteMenu(){const open=document.getElementById('siteMenu').classList.contains('show');open?closeSiteMenu():openSiteMenu();}
-function openSiteMenu(){document.getElementById('siteSearch').value='';renderSiteMenu();
-  document.getElementById('siteMenuScrim').classList.add('show');document.getElementById('siteMenu').classList.add('show');
-  document.getElementById('siteBtn').classList.add('open');setTimeout(()=>document.getElementById('siteSearch').focus(),120);}
-function closeSiteMenu(){document.getElementById('siteMenuScrim').classList.remove('show');document.getElementById('siteMenu').classList.remove('show');document.getElementById('siteBtn').classList.remove('open');
-  try{document.getElementById('siteMenuScrim').style.zIndex='';document.getElementById('siteMenu').style.zIndex='';}catch(e){}}
-function renderSiteMenu(){
-  const q=(document.getElementById('siteSearch').value||'').toLowerCase();
-  const list=state.projects.filter(p=>(p.street||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q));
-  document.getElementById('siteMenuList').innerHTML=
-    (q?'':`<button class="site-opt" onclick="closeSiteMenu();backToOverview();"><div class="so-i"><div class="so-st">↩ All houses</div><div class="so-nm">Portfolio overview</div></div></button>`)+
-    list.map(p=>{
-    const open=p.items.filter(i=>i.issue&&i.status==='open').length;
-    return `<button class="site-opt ${p.id===state.activeId?'on':''}" onclick="setActiveProject('${p.id}')">
-      <div class="so-i"><div class="so-st">${esc(p.street||p.name)}</div><div class="so-nm">${esc(p.name)}${p.city?' · '+esc(p.city):''}</div></div>
-      <div class="so-meta">${open?`<span class="so-open">${open} open</span>`:''}${p.id===state.activeId?'<svg class="so-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4.5 4.5L19 7"/></svg>':''}</div>
-    </button>`;
-  }).join('')||`<div class="empty py-6 px-4">No houses match “${esc(q)}”</div>`;
+/* ════════ 2.559.0 House switcher: tap the name ════════
+   The house name (a soft disc beside it) is the switcher on every house screen: a house page's header, the house home's title,
+   and the Money and Field Notes sheets. One bottom sheet, "Switch house", says where you stay. Picking a house lands on the
+   SAME section of that house; a house that lacks the section (Money off, a crew role) lands on its home with one plain line. */
+const SW_SEARCH_AT=8;                                  /* search only appears when there are more houses than this */
+const SW_TIP_KEY='plumb.tip.switchHouse';
+const SW_CHEV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+const SW_DESK={log:'Daily log',items:'Open items',crews:'Crews on this house',progress:'Progress',permits:'Permits',docs:'Documents',photos:'Photos',selections:'Selections'};
+let _sw=null;
+function swCanSwitch(){try{return (visibleProjects()||[]).length>1;}catch(e){return false;}}
+function swStreetOf(p){return (p&&(p.street||p.name))||'House';}
+function swNameHTML(name,can){return '<span class="hn-row"><span class="hn-name">'+esc(name)+'</span>'+(can?'<span class="hn-disc" aria-hidden="true">'+SW_CHEV+'</span>':'')+'</span>';}
+/* the control inside a sheet (Money, Field Notes): the same name + disc, centred under the sheet's own title */
+function swControlHTML(p){const can=swCanSwitch();const n=swStreetOf(p);
+  return '<button type="button" class="hn-btn'+(can?'':' hn-still')+'" onclick="openSwitcher()" aria-haspopup="dialog" aria-label="'+esc(n)+(can?'. Switch house.':'')+'">'+swNameHTML(n,can)+'</button>';}
+function swPaintSheets(){
+  const p=P();if(!p)return;
+  const tour=!!(document.getElementById('tourCatch')||window._tourHoldNext);
+  [['budgetHouse',true],['sheetHouse',!!_fieldNote&&!tour]].forEach(function(x){
+    const el=document.getElementById(x[0]);if(!el)return;
+    if(!x[1]){el.hidden=true;el.innerHTML='';return;}
+    el.innerHTML=swControlHTML(p);el.hidden=false;});
 }
-function setActiveProject(id){if(id===state.activeId){closeSiteMenu();return;}Data.setActive(id);updateHeader();closeSiteMenu();
+function swPaintHeader(){
+  const b=document.getElementById('siteBtn');if(!b)return;const can=swCanSwitch();
+  b.classList.toggle('hn-still',!can);const d=b.querySelector('.hn-disc');if(d)d.style.display=can?'':'none';
+  b.setAttribute('aria-label',swStreetOf(P())+(can?'. Switch house.':''));
+  const t=document.getElementById('houseTitle');
+  if(t&&t.firstElementChild&&t.firstElementChild.classList.contains('hn-row'))t.innerHTML=swNameHTML(t.textContent,can);
+}
+function updateHeader(){const p=P();document.getElementById('siteName').textContent=p?(p.street||p.name):'SitePlumb';document.getElementById('siteCity').textContent=(p&&p.city)||'';try{refreshWx();}catch(e){}toggleDevDot();try{swPaintHeader();swPaintSheets();}catch(e){}}
+function refreshWx(){const p=P();const el=document.getElementById('siteWx');if(!el)return;const city=((p&&p.city)||'').trim();const st=((p&&p.state)||'').trim();if(!city){el.textContent='';return;}try{Weather.ensure(city,st);}catch(e){}wxPaint(city,st);}
+function wxPaint(city,st){const el=document.getElementById('siteWx');if(!el)return;const c=Weather.cur&&Weather.cur[Weather.key(city,st)];el.textContent=(c&&typeof c.t==='number')?(c.t+'\u00b0 '+Weather.label(c.code)):'';}
+/* where the person is, so the switch can keep them there */
+function swWhere(){
+  const on=function(id){const e=document.getElementById(id);return !!(e&&e.classList.contains('show'));};
+  if(on('budgetScrim'))return {key:'money',label:'Money'};
+  if(on('sheet')&&_fieldNote)return {key:'field',label:'Field Notes'};
+  if(onHouseDesk()&&_deskView&&SW_DESK[_deskView])return {key:'desk',view:_deskView,label:SW_DESK[_deskView]};
+  return {key:'home',label:'the house home'};
+}
+/* can this person open that section on the house that is active right now? */
+function swHasSection(w){
+  try{
+    if(w.key==='money')return !moneyBlindBuilder();
+    if(w.key==='field')return canGate('field');
+    if(w.key==='desk')return w.view==='selections'?(canGate('selections')||((state.session||{}).role==='client')):((state.session||{}).role==='client'?false:canGate('site'));
+  }catch(e){}
+  return true;
+}
+function swWhy(w){
+  if(w.key==='money')return 'Money is off for this house';
+  if(w.key==='field')return 'Field Notes is off for this house';
+  return w.label+' is off for this house';
+}
+function openSwitcher(){
+  if(!swCanSwitch())return;
+  const w=swWhere();_sw={where:w};
+  swTipHide(true);
+  document.getElementById('swStay').innerHTML='You\u2019ll stay on <b>'+esc(w.label)+'</b>';
+  const many=(visibleProjects()||[]).length>SW_SEARCH_AT;
+  document.getElementById('swSearchWrap').hidden=!many;document.getElementById('swSearch').value='';
+  renderSwitcher();
+  document.getElementById('switchScrim').classList.add('show');
+}
+function closeSwitcher(){document.getElementById('switchScrim').classList.remove('show');_sw=null;}
+function renderSwitcher(){
+  const q=(document.getElementById('swSearch').value||'').trim().toLowerCase();
+  const cur=String((P()||{}).id);
+  const list=(visibleProjects()||[]).filter(function(p){return !q||(p.street||'').toLowerCase().includes(q)||(p.name||'').toLowerCase().includes(q)||(p.city||'').toLowerCase().includes(q);});
+  document.getElementById('swList').innerHTML=list.map(function(p){
+    const open=(p.items||[]).filter(function(i){return i.issue&&i.status==='open';}).length;
+    const on=String(p.id)===cur;
+    return '<button type="button" class="sw-row'+(on?' on':'')+'" onclick="swPick(\''+String(p.id).replace(/'/g,"\\'")+'\')"'+(on?' aria-current="true"':'')+'><div class="sw-i"><div class="sw-st">'+esc(swStreetOf(p))+'</div>'
+      +'<div class="sw-nm">'+esc(p.city||p.name||'')+(open?(p.city||p.name?' \u00b7 ':'')+'<span class="sw-open">'+open+' open</span>':'')+'</div></div>'
+      +(on?'<span class="sw-check" aria-label="This house"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4.5 4.5L19 7"/></svg></span>':'')+'</button>';
+  }).join('')||'<div class="sw-none">No houses match \u201c'+esc(q)+'\u201d</div>';
+}
+/* a Money form with words in it that were not saved (the quick-add row on the wide table, or a form sheet still open) */
+function swMoneyDirty(){
+  try{
+    const shown=function(e){const sc=e.closest('.pmodal-scrim,.sheet-scrim');return !sc||sc.classList.contains('show');};   /* an input in a closed sheet may hold old words: only what is on screen counts */
+    const filled=function(sel){return [...document.querySelectorAll(sel)].some(function(e){return String(e.value||'').trim()!==''&&shown(e);});};
+    return filled('#bgtQaName,#bgtQaBudget,#caAddAmt,#caAddNote,#dwTitle,#dwAmt,#dwNote')||filled('#costLineScrim.show input.finput,#costActualScrim.show input.finput');
+  }catch(e){return false;}
+}
+function swPick(id){
+  const w=(_sw&&_sw.where)||swWhere();id=String(id);
+  if(id===String((P()||{}).id)){closeSwitcher();return;}
+  if(w.key==='money'&&swMoneyDirty()){
+    openConfirm({title:'Switch house?',body:'This form has changes that are not saved. Keep them and stay here, or discard them and switch.',okLabel:'Discard',cancelLabel:'Keep',danger:true,
+      onConfirm:function(){swGo(id,w);}});
+    return;
+  }
+  swGo(id,w);
+}
+function swGo(id,w){
+  closeSwitcher();
+  const was=String((P()||{}).id);
+  try{Data.setActive(id);}catch(e){return;}
+  const p=P();if(!p){try{Data.setActive(was);}catch(e){}return;}
+  try{updateHeader();}catch(e){}
   issueFilter='open';document.querySelectorAll('.seg button').forEach((b,i)=>b.classList.toggle('on',i===0));
-  const desk=_deskView;
-  if(document.body.classList.contains('on-house-desk')&&desk){
-    _housePid=String(id);_houseResume=String(id);
-    houseGoDesk(desk);toast('Switched to '+(P().street||P().name));return;
+  const name=swStreetOf(p);
+  /* a stack that came from a house stays with the house the person picked: Back and the street button follow it */
+  if(_houseResume||_housePid){_housePid=String(id);if(_houseResume)_houseResume=String(id);}
+  if(!swHasSection(w)){swLandHome(id,swWhy(w));return;}
+  if(w.key==='money'){
+    try{renderAll();}catch(e){}try{renderBudget();}catch(e){}swPaintSheets();toast('Switched to '+name);
+  }else if(w.key==='field'){
+    _fnLocRun=null;_fnLocAt=null;                       /* the person chose: a late location answer must not move the note */
+    try{renderAll();}catch(e){}
+    if(pendingPhotoId){try{CloudFiles.rehome('photos',pendingPhotoId,id);}catch(e){}}   /* a photo already picked belongs to the house the note is saved to; the words and photo travel */
+    try{fnHouseRowSync();}catch(e){}swPaintSheets();toast('Switched to '+name);
+  }else if(w.key==='desk'){
+    _housePid=String(id);_houseResume=String(id);houseGoDesk(w.view);toast('Switched to '+name);
+  }else{
+    if(houseStillOpen()||_houseResume){nyOpenHouse(id);}else{try{renderAll();}catch(e){}}
+    toast('Switched to '+name);
   }
-  if(houseStillOpen()||_houseResume){
-    nyOpenHouse(id);toast('Switched to '+(P().street||P().name));return;
-  }
-  renderAll();logEvent('siteSwitch',P().street);toast('Switched to '+(P().street||P().name));}
+  try{logEvent('siteSwitch',name);}catch(e){}
+}
+/* the target house lacks the section: its home, with one plain line saying why */
+function swLandHome(id,why){
+  _housePid=String(id);_houseResume=String(id);
+  try{houseHome();}catch(e){try{nyOpenHouse(id);}catch(e2){}}
+  toast(why);
+}
+/* All houses: out of the house, to the main page, from wherever you are */
+function swAllHouses(){
+  closeSwitcher();
+  _houseHoming=true;
+  try{
+    document.querySelectorAll('.pmodal-scrim.show,.sheet-scrim.show').forEach(function(el){if(HOUSE_NAV_SKIP[el.id])return;try{dismissScrim(el);}catch(e){}el.classList.remove('show');});
+    const sh=document.getElementById('sheet');if(sh&&sh.classList.contains('show')){try{closeSheet();}catch(e){}}
+  }finally{_houseHoming=false;}
+  try{navClear();}catch(e){}
+  _houseResume=null;
+  try{exitHouseDesk();}catch(e){}
+  try{closeHouse();}catch(e){}
+  showOverview();
+}
+/* The one-time tip. Shown the first time a house page opens, once, ever (this phone). Quiet: it fades by itself. */
+function swTipSeen(){try{return localStorage.getItem(SW_TIP_KEY)==='1';}catch(e){return true;}}
+function swTipMaybe(){
+  if(swTipSeen()||!swCanSwitch())return;
+  setTimeout(function(){
+    const t=document.getElementById('swTip');if(!t||swTipSeen()||!onHouseDesk()||document.querySelector('.pmodal-scrim.show,.sheet-scrim.show'))return;
+    try{localStorage.setItem(SW_TIP_KEY,'1');}catch(e){return;}   /* once, ever: marked the moment it is shown */
+    t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('show');},9000);
+  },700);
+}
+function swTipHide(learned){const t=document.getElementById('swTip');if(!t)return;clearTimeout(t._t);t.classList.remove('show');if(learned){try{localStorage.setItem(SW_TIP_KEY,'1');}catch(e){}}}
 /* Reusable type-DELETE confirm. confirmDelete({title, body, onConfirm}) replaces
    the OS confirm() for destructive actions — the user must type DELETE to arm the
    button. Non-destructive yes/no prompts keep the native confirm. */
@@ -7129,7 +7255,7 @@ function openNewSite(){if(!canGate('jobs')){toast('Adding a house is off for thi
   const cl=document.getElementById('nsCityList');if(cl)cl.innerHTML=cities.map(c=>`<option value="${esc(c)}">`).join('');
   const sl=document.getElementById('nsStreetList');if(sl)sl.innerHTML=streets.map(s=>`<option value="${esc(s)}">`).join('');
   const td=document.getElementById('nsTeardown');if(td)td.classList.remove('on');
-  closeSiteMenu();document.getElementById('newSiteScrim').classList.add('show');}
+  document.getElementById('newSiteScrim').classList.add('show');}
 function closeNewSite(){document.getElementById('newSiteScrim').classList.remove('show');}
 function saveNewSite(){const name=document.getElementById('nsName').value.trim(),street=document.getElementById('nsStreet').value.trim(),city=document.getElementById('nsCity').value.trim(),st=(document.getElementById('nsState')||{value:''}).value.trim().toUpperCase();
   const teardown=!!document.querySelector('#nsTeardown.on');
@@ -10434,7 +10560,7 @@ function houseMaybeResume(){
    from anywhere in the stack. houseMaybeResume (above) only brings the house back once nothing of the
    house stack is left on screen, so a child sheet closing over the Schedule, Money or a packet shows the
    sheet under it, not the house home. Builder only: the homeowner and crews have their own pages. ── */
-const HOUSE_NAV_SKIP={houseScrim:1,confirmScrim:1,confirmDelScrim:1};
+const HOUSE_NAV_SKIP={houseScrim:1,confirmScrim:1,confirmDelScrim:1,switchScrim:1};   /* 2.559.0: the house switcher keeps its own Cancel | All houses foot */
 let _houseHoming=false;
 function houseLayerShown(el){try{const cs=getComputedStyle(el);return cs.display!=='none'&&cs.visibility!=='hidden';}catch(e){return true;}}
 /* anything of the house stack still on screen above the house home: a sheet, the Schedule, the composer, a house page */
@@ -10627,6 +10753,7 @@ function houseGoDesk(view){
   _houseResume=pid;
   _keepScrollY.site=0;
   _deskView=view||'log';
+  try{swTipMaybe();}catch(e){}
   try{openSiteFromOverview(pid);}catch(e){try{nyOpenHouse(pid);}catch(e2){}return;}
   const hs=document.getElementById('houseScrim');if(hs)hs.classList.remove('show');
   document.body.classList.add('on-house-desk');
@@ -10641,14 +10768,6 @@ function houseGoDesk(view){
 function houseGoSite(view){
   if(view==='selections')houseGoDesk('selections');
   else houseGoDesk(view==='log'?'log':view);
-}
-function houseSwitchStreet(){
-  try{
-    const sc=document.getElementById('siteMenuScrim'),m=document.getElementById('siteMenu');
-    if(sc)sc.style.zIndex='';    /* the sheet stacking rule lifts the menu over the house sheet */
-    if(m)m.style.zIndex='';
-  }catch(e){}
-  openSiteMenu();
 }
 function houseGoCal(){
   houseLeave(function(){
@@ -10785,7 +10904,7 @@ function renderHouse(){
   const p=(state.projects||[]).find(function(x){return String(x.id)===String(_housePid);});
   const ttl=document.getElementById('houseTitle');const sub=document.getElementById('houseSub');const body=document.getElementById('houseBody');
   if(!p||!body)return;
-  if(ttl){ttl.textContent=p.street||p.name||'This house';}
+  if(ttl){ttl.innerHTML=swNameHTML(p.street||p.name||'This house',swCanSwitch());ttl.setAttribute('aria-label',(p.street||p.name||'This house')+(swCanSwitch()?'. Switch house.':''));}
   if(sub){
     let line=p.city||'';
     try{const wx=(document.getElementById('siteWx')||{}).textContent||'';if(wx&&line)line+=' · '+wx;else if(wx)line=wx;}catch(e){}
@@ -14362,7 +14481,7 @@ function budgetCardHTML(p){
 
 /* A builder without Money (moneyJob) never pulls costs, so every budget number would read $0 — hide it, don't fake it. */
 function moneyBlindBuilder(){const s=state.session||{};return s.role==='builder'&&!canGate('moneyJob');}
-function openBudget(){if(moneyBlindBuilder()){toast('Money is off for this role');return;}renderBudget();document.getElementById('budgetScrim').classList.add('show');}
+function openBudget(){if(moneyBlindBuilder()){toast('Money is off for this role');return;}renderBudget();swPaintSheets();document.getElementById('budgetScrim').classList.add('show');}
 function closeBudget(){document.getElementById('budgetScrim').classList.remove('show');try{renderBuild();}catch(e){}try{houseMaybeResume();}catch(e){}}
 function moneyTotHTML(p){
   const cs=costSummary(p);const bill=billingSummary(p);
@@ -15055,7 +15174,7 @@ try{
         resetModalScroll(el);
     });
   });
-  document.querySelectorAll('.pmodal-scrim,.scrim,.ss-scrim,.sitemenu-scrim').forEach(el=>{
+  document.querySelectorAll('.pmodal-scrim,.scrim,.ss-scrim').forEach(el=>{
     _msObs.observe(el,{attributes:true,attributeFilter:['class']});
   });
 }catch(e){}
@@ -23365,7 +23484,7 @@ function openFieldNote(){
   openSheet(false);
   const p=P()||{};
   document.getElementById('sheetTitle').textContent='Field Notes';
-  document.getElementById('sheetSub').textContent='A label and a few words. Photo if you have one'+(p.street?(' \u2014 '+(p.street||p.name)):'')+'.';
+  document.getElementById('sheetSub').textContent='A label and a few words. Photo if you have one.';   /* 2.559.0: the house is the control under the title now, not a tail on this line */
   document.getElementById('saveBtn').textContent='Send';
   ['sheetAssignLbl','crewSelect','crewSelect__ss','sheetShareRow','flag'].forEach(function(id){
     const el=id==='flag'?document.getElementById('flag')&&document.getElementById('flag').closest('.flagrow'):document.getElementById(id);
@@ -23384,9 +23503,10 @@ function openFieldNote(){
   _fnSheetOrder(true);
   _fnArmDrop();
   try{fnHouseRowSync();}catch(e){}
+  try{swPaintSheets();}catch(e){}
   try{labelHouseBack(document.getElementById('sheetCancelBtn'),'Cancel');}catch(e){}
 }
-function openSheet(asLog,logDate){try{const _hr=document.getElementById('fnHouseRow');if(_hr){_hr.hidden=true;_hr.innerHTML='';}}catch(e){}sheetIsLog=!!asLog;editingLogDate=asLog?(logDate||todayStr()):null;
+function openSheet(asLog,logDate){try{const _hr=document.getElementById('fnHouseRow');if(_hr){_hr.hidden=true;_hr.innerHTML='';}const _sh0=document.getElementById('sheetHouse');if(_sh0){_sh0.hidden=true;_sh0.innerHTML='';}}catch(e){}sheetIsLog=!!asLog;editingLogDate=asLog?(logDate||todayStr()):null;
   if(asLog)_fieldNote=false;
   try{_fnSheetOrder(false);}catch(e){}
   if(!asLog&&!_fieldNote)_fieldNote=false;
@@ -23444,21 +23564,12 @@ function _fnArmDrop(){
   },480);
 }
 function fnHouseRowSync(){
+  /* 2.559.0: the house is the control under the sheet title now. This row only carries the location question. */
   const row=document.getElementById('fnHouseRow');if(!row)return;
-  const many=housesAZ().length>1;
   const tour=!!(document.getElementById('tourCatch')||window._tourHoldNext);
-  if(!_fieldNote||!many||tour||fromTheHouse()){row.hidden=true;row.innerHTML='';return;}
-  const at=_fnLocAt&&P()&&String(_fnLocAt)===String(P().id);
-  row.innerHTML=houseSwitchHTML(P(),'fnChangeHouse',at?'At this house \u00b7 Change house':'')
-    +(_fnLocAsking?'<div class="fn-loc-ask"><div class="fn-loc-q">Open Field Notes on the house you\u2019re at? Uses your location.</div><div class="fn-loc-acts"><button type="button" class="btn btn-secondary" onclick="fnLocAnswer(false)">Not now</button><button type="button" class="btn btn-primary" onclick="fnLocAnswer(true)">Use location</button></div></div>':'');
-  row.hidden=false;
-  const sub=document.getElementById('sheetSub');if(sub)sub.textContent='A label and a few words. Photo if you have one.';}
-function fnChangeHouse(){
-  _fnLocRun=null;_fnLocAt=null;   /* the person chose: a late location answer must not move the note */
-  pickHouseThen('Field Notes \u2014 which house?',function(id){
-    /* A photo already picked belongs to the house the note is saved to. */
-    if(pendingPhotoId){try{CloudFiles.rehome('photos',pendingPhotoId,id);}catch(e){}}
-    fnHouseRowSync();});}
+  if(!_fieldNote||housesAZ().length<2||tour||fromTheHouse()||!_fnLocAsking){row.hidden=true;row.innerHTML='';return;}
+  row.innerHTML='<div class="fn-loc-ask"><div class="fn-loc-q">Open Field Notes on the house you\u2019re at? Uses your location.</div><div class="fn-loc-acts"><button type="button" class="btn btn-secondary" onclick="fnLocAnswer(false)">Not now</button><button type="button" class="btn btn-primary" onclick="fnLocAnswer(true)">Use location</button></div></div>';
+  row.hidden=false;}
 /* ── Field Notes opens on the house you're standing at ──
    Each house gets a map position once (Google geocoding on the app's key, or
    "Pin this house here" on the lot). The phone's own location is compared on

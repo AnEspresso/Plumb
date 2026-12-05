@@ -3701,7 +3701,7 @@ t('start sheet says Add a house', $("String(renderStart)").indexOf("Add a house"
 t('scrim census is pinned', (function(){
   const ids=[];
   SRC.replace(/id="([^"]*Scrim)"/g,function(_,id){if(ids.indexOf(id)<0)ids.push(id);});
-  const leave=['legalDocScrim','guestScrim','siteMenuScrim'];
+  const leave=['legalDocScrim','guestScrim'];
   return ids.length===67&&leave.every(function(id){return ids.indexOf(id)>=0;});
 })());
 t('chips center their label', SRC.indexOf('justify-content:center')>=0&&SRC.indexOf('#fieldKindChips .chip')>=0);
@@ -7881,8 +7881,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.558.0 and Progress and permit polish",/^2\.558\.0 - Progress and permit polish$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.558.0'&&/CACHE\s*=\s*'plumb-v2\.558\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.559.0 and House switcher",/^2\.559\.0 - House switcher$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.559.0'&&/CACHE\s*=\s*'plumb-v2\.559\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8266,8 +8266,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.558.0 - Progress and permit polish with no apostrophe, semicolon or backslash",/^2\.558\.0 - Progress and permit polish/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.558.0'&&/CACHE\s*=\s*'plumb-v2\.558\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.559.0 - House switcher with no apostrophe, semicolon or backslash",/^2\.559\.0 - House switcher/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.559.0'&&/CACHE\s*=\s*'plumb-v2\.559\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -8280,6 +8280,106 @@ $(`(function(){var s=window.__hxSave;closePrintPreview();state.projects=s.projec
 }
 
 /* ════ 2.533.0 · POLISH: selection id never reused, offline crew packet, contract total, ordered check ════ */
+S('2.559.0 house switcher');
+{
+  asBuilder();
+  const closeAll=()=>$("(function(){document.querySelectorAll('.pmodal-scrim.show,.sheet-scrim.show').forEach(function(e){e.classList.remove('show');});var s=document.getElementById('sheet');if(s)s.classList.remove('show');try{exitHouseDesk();}catch(e){}_housePid=null;_houseResume=null;document.getElementById('overview').classList.remove('show');return true;})()");
+  /* three houses at least, then more than 8 for the search rule */
+  const ids=$("state.projects.map(function(p){return String(p.id)})");
+  t('switcher: the sim has at least two houses to switch between',ids.length>=2,ids.length);
+  const A=ids[0],B=ids[1];
+  const nameOf=id=>$("(function(){var p=state.projects.find(function(x){return String(x.id)==='"+id+"';});return p.street||p.name;})()");
+  const cur=()=>$("String((P()||{}).id)");
+  /* the old header dropdown is gone */
+  t('switcher: the old #siteMenu dropdown and its functions are gone',!/siteMenu|toggleSiteMenu|renderSiteMenu|houseSwitchStreet|class="sitemenu/.test(SRC.replace(/\/\*[\s\S]*?\*\//g,'')));
+  /* labels, verified in the code */
+  t('switcher: the sheet says Switch house, You’ll stay on, Cancel and All houses',/<h4>Switch house<\/h4>/.test(SRC)&&/You\\u2019ll stay on <b>/.test(SRC)&&/id="switchScrim"[\s\S]*?<span>Cancel<\/span>[\s\S]*?<span>All houses<\/span>/.test(SRC));
+  t('switcher: the tip says Tap the house name to switch houses, with Got it',/<span>Tap the house name to switch houses<\/span><button type="button" onclick="swTipHide\(\)">Got it<\/button>/.test(SRC));
+  /* the same section on the next house, from each desk page */
+  for(const view of ['permits','progress','docs','photos','log','items','crews','selections']){
+    closeAll();$("nyOpenHouse('"+A+"')");$("houseGoDesk('"+view+"')");
+    const where=$("swWhere().label");
+    $("openSwitcher()");const stay=el('swStay').textContent;
+    $("swPick('"+B+"')");
+    t('switcher: '+view+' on house A lands on '+view+' on house B',cur()===B&&$("_deskView")===view&&$("onHouseDesk()")===true&&$("_housePid")===B,cur()+' '+$("_deskView"));
+    t('switcher: '+view+' says You’ll stay on '+where,stay==='You’ll stay on '+where&&where.length>2,stay);
+    t('switcher: '+view+' header names the new house',el('siteName').textContent===nameOf(B));
+    $("swPick('"+A+"')");
+  }
+  /* the house home keeps the house home */
+  closeAll();$("nyOpenHouse('"+A+"')");$("openSwitcher()");
+  t('switcher: on the house home it says You’ll stay on the house home',el('swStay').textContent==='You’ll stay on the house home',el('swStay').textContent);
+  $("swPick('"+B+"')");
+  t('switcher: the house home switches to the other house home',cur()===B&&$("houseStillOpen()")===true&&$("_housePid")===B&&el('houseTitle').textContent===nameOf(B));
+  /* Money */
+  closeAll();$("nyOpenHouse('"+A+"')");$("Data.setActive('"+A+"')");$("openBudget()");
+  t('switcher: Money shows the house name control under its title',/hn-btn/.test(el('budgetHouse').innerHTML)&&el('budgetHouse').hidden===false&&el('budgetHouse').textContent.indexOf(nameOf(A))>=0&&el('budgetScrim').classList.contains('show'));
+  $("openSwitcher()");
+  t('switcher: Money says You’ll stay on Money',el('swStay').textContent==='You’ll stay on Money',el('swStay').textContent);
+  $("swPick('"+B+"')");
+  t('switcher: Money on house A stays Money on house B',cur()===B&&el('budgetScrim').classList.contains('show')&&el('budgetHouse').textContent.indexOf(nameOf(B))>=0);
+  /* an unsaved Money form asks Keep or Discard */
+  el('budgetBody').insertAdjacentHTML('beforeend','<input id="bgtQaName" value="Gutters">');
+  $("openSwitcher()");$("swPick('"+A+"')");
+  t('switcher: an unsaved Money form asks first (Keep / Discard) and nothing moves yet',el('confirmScrim').classList.contains('show')&&el('ocCancel').textContent==='Keep'&&el('ocGo').textContent==='Discard'&&cur()===B,el('ocCancel').textContent+'/'+el('ocGo').textContent);
+  $("ocCancel()");
+  t('switcher: Keep leaves the person on Money, same house, form still filled',cur()===B&&el('bgtQaName').value==='Gutters'&&el('budgetScrim').classList.contains('show'));
+  $("openSwitcher()");$("swPick('"+A+"')");$("ocConfirm()");
+  t('switcher: Discard switches the house and stays on Money',cur()===A&&el('budgetScrim').classList.contains('show')&&!el('bgtQaName'));
+  /* a house without Money lands on its home with one plain line */
+  $("window.__mbb=moneyBlindBuilder;moneyBlindBuilder=function(){return String((P()||{}).id)==='"+B+"';}");
+  $("openSwitcher()");$("swPick('"+B+"')");
+  t('switcher: a house with Money off lands on that house’s home',cur()===B&&!el('budgetScrim').classList.contains('show')&&$("houseStillOpen()")===true&&$("_housePid")===B);
+  t('switcher: and says why in one plain line',el('toast').textContent==='Money is off for this house',el('toast').textContent);
+  $("moneyBlindBuilder=window.__mbb");
+  /* Field Notes: the draft travels */
+  closeAll();$("nyOpenHouse('"+A+"')");$("Data.setActive('"+A+"')");$("openFieldNote()");
+  t('switcher: Field Notes shows the house name control under its title, and no street tail on the line',el('sheetHouse').hidden===false&&el('sheetHouse').textContent.indexOf(nameOf(A))>=0&&el('sheetSub').textContent==='A label and a few words. Photo if you have one.',el('sheetSub').textContent);
+  el('caption').value='Cracked footing at the NE corner';$("pickFieldKind('damage')");
+  $("openSwitcher()");
+  t('switcher: Field Notes says You’ll stay on Field Notes',el('swStay').textContent==='You’ll stay on Field Notes',el('swStay').textContent);
+  $("swPick('"+B+"')");
+  t('switcher: the Field Notes draft travels to the other house, same sheet, same words and label',cur()===B&&el('sheet').classList.contains('show')&&el('caption').value==='Cracked footing at the NE corner'&&$("_fieldKind")==='damage'&&el('sheetHouse').textContent.indexOf(nameOf(B))>=0);
+  /* All houses goes to the main page from anywhere */
+  $("openSwitcher()");$("swAllHouses()");
+  t('switcher: All houses closes the sheets and shows the main page',el('overview').classList.contains('show')&&!el('sheet').classList.contains('show')&&!el('switchScrim').classList.contains('show')&&$("houseStillOpen()")===false);
+  /* the control: on every non-main screen, absent on the main page */
+  closeAll();$("nyOpenHouse('"+A+"')");
+  t('switcher: the house home title carries the name and the soft disc',/hn-disc/.test(el('houseTitle').innerHTML)&&el('houseTitle').getAttribute('onclick')==='openSwitcher()');
+  for(const view of ['permits','progress','docs','photos','log','items','crews','selections']){
+    closeAll();$("nyOpenHouse('"+A+"')");$("houseGoDesk('"+view+"')");
+    const b=el('siteBtn');
+    t('switcher: '+view+' has the control (name, disc, town · weather line, opens the switcher) and the main page is not covering it',!!b&&b.closest('header')&&b.getAttribute('onclick')==='openSwitcher()'&&!!b.querySelector('.hn-disc')&&b.querySelector('.hn-name').textContent===nameOf(A)&&!!b.querySelector('#siteCity')&&!el('overview').classList.contains('show'));
+  }
+  closeAll();$("showOverview()");
+  t('switcher: the main page has no control (the rule hides #siteBtn under #overview.show)',el('overview').classList.contains('show')&&/body:has\(#overview\.show\) #siteBtn\{display:none;\}/.test(SRC));
+  /* town and weather on one line */
+  t('switcher: town and weather share one line, with a dot between them',/#siteCity:not\(:empty\)\+#siteWx:not\(:empty\)::before\{content:" · "/.test(SRC)&&/<span class="hn-sub wx"><span id="siteCity"><\/span><span id="siteWx"><\/span><\/span>/.test(SRC));
+  /* search only on long lists (more than 8 houses) */
+  closeAll();$("nyOpenHouse('"+A+"')");
+  $("(function(){window.__swAll=state.projects;state.projects=state.projects.slice(0,8);return state.projects.length;})()");
+  $("openSwitcher()");
+  t('switcher: no search with 8 houses or fewer',$("visibleProjects().length")<=8&&el('swSearchWrap').hidden===true,$("visibleProjects().length"));
+  $("closeSwitcher()");
+  $("(function(){var base=state.projects[0];var c=JSON.parse(JSON.stringify(base));c.id='swmany';c.street='999 Many St';state.projects.push(c);})()");
+  $("openSwitcher()");
+  t('switcher: search appears with more than 8 houses, and filters by street',$("state.projects.length")>8&&el('swSearchWrap').hidden===false&&(function(){el('swSearch').value='999 many';$("renderSwitcher()");return el('swList').querySelectorAll('.sw-row').length===1;})());
+  t('switcher: the current house has the sage check, rows say Town · N open',(function(){el('swSearch').value='';$("renderSwitcher()");return el('swList').querySelectorAll('.sw-check').length===1&&/·/.test(el('swList').textContent)&&/ open/.test(el('swList').textContent);})());
+  $("closeSwitcher()");
+  $("(function(){state.projects=window.__swAll;})()");
+  /* the one-time tip */
+  const tipKey=$("SW_TIP_KEY");
+  $("localStorage.removeItem('"+tipKey+"')");closeAll();$("nyOpenHouse('"+A+"')");$("houseGoDesk('permits')");
+  await new Promise(r=>setTimeout(r,950));
+  t('switcher: the tip shows the first time a house page opens, and is remembered',el('swTip').classList.contains('show')&&$("localStorage.getItem('"+tipKey+"')")==='1');
+  $("swTipHide()");
+  t('switcher: dismissing the tip hides it',!el('swTip').classList.contains('show'));
+  closeAll();$("nyOpenHouse('"+A+"')");$("houseGoDesk('progress')");
+  await new Promise(r=>setTimeout(r,950));
+  t('switcher: the tip never shows again',!el('swTip').classList.contains('show'));
+  closeAll();$("showOverview()");
+}
+
 S('polish-2.533.0');
 await (async function(){
   $(`(function(){window.__pl={sess:state.session,ac:state.activeId};
