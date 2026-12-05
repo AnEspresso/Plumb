@@ -3810,8 +3810,6 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    t('2.562.0 Free crews: typing narrows the list and a miss says so; clearing the box brings every crew back',FC.typed===1&&FC.none===0&&FC.noneMsg===true&&FC.cleared===8,JSON.stringify({t:FC.typed,n:FC.none,m:FC.noneMsg,c:FC.cleared}));
    t('2.562.0 Free crews: with six or fewer free crews the box stays hidden',FC.six.hide===true&&FC.six.shown===false,JSON.stringify(FC.six));
    const hideIds=[];SRC.replace(/<[a-z0-9]+\b[^>]*>/gi,function(tag){const m=/\bid="([^"]+)"/.exec(tag),c=/\bclass="([^"]*)"/.exec(tag);if(m&&c&&/(^|\s)hide(\s|$)/.test(c[1]))hideIds.push(m[1]);return tag;});
-   /* found in 2.562.0, not changed (Peter decides): the Find a house search (hoSearch, shows over 10 houses) and the Errors badge (errBadge, a developer panel) have the same hole */
-   const KNOWN_SAME_HOLE=['hoSearch','errBadge'];
    const holes=[];hideIds.forEach(function(id){
      const q=id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
      const spots=[];let m;
@@ -3821,8 +3819,54 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
        const stop=seg.search(new RegExp("\\bfunction\\s+\\w+\\s*\\(|(?:const|let|var)\\s+"+V+"\\s*="));if(stop>=0)seg=seg.slice(0,stop);   /* this function only, and only until the name is bound again */
        if(new RegExp("\\b"+V+"\\.classList\\.(?:remove|toggle)\\(").test(seg))continue;   /* it clears or toggles the class too: the right way */
        const as=new RegExp("\\b"+V+"\\.style\\.display\\s*=(?!=)([^;}\\n]*)","g");let k;while((k=as.exec(seg)))spots.push(k[1]);}
-     if(spots.some(function(rhs){return /(^|[?:(\s=])''/.test(rhs);})&&KNOWN_SAME_HOLE.indexOf(id)<0)holes.push(id);});
-   t('2.562.0 lever: nothing that starts hidden by the hide class is shown by style.display=\'\' (an empty inline style cannot beat the class; use classList)',hideIds.length>10&&holes.length===0,'holes: '+holes.join(',')+' of '+hideIds.length);
+     /* 2.563.0: no allowlist, no excused ids. An empty inline value ('' or "") only removes the inline style, so the class wins and the element stays hidden; a real value like 'block' or 'flex' does beat the class and is fine. */
+     if(spots.some(function(rhs){return /(^|[?:(\s=])(''|"")/.test(rhs);}))holes.push(id);});
+   t('2.562.0 lever (2.563.0: no exceptions): nothing that starts hidden by the hide class is shown by style.display=\'\' (an empty inline style cannot beat the class; use classList)',hideIds.length>10&&holes.length===0,'holes: '+holes.join(',')+' of '+hideIds.length);
+   /* ════ 2.563.0 the two leftovers #177 found (Homeowner calendars search, Errors badge) and Plan ahead following the Search idle crews box ════ */
+   const H3=JSON.parse($("(function(){var o={};var keepP=state.projects,keepSess=state.session;try{"
+    +"state.session=Object.assign({},state.session||{},{role:'builder'});window._shut&&window._shut();"
+    +"var base=keepP[0];var cl=function(n){var a=[];for(var i=0;i<n;i++){var c=JSON.parse(JSON.stringify(base));c.id='hz'+i;c.street=(i===3?'77 Birchwood Ct':(100+i)+' Sample Rd');c.name=c.street;c.city='Testville';c.hoCal=false;a.push(c);}return a;};"
+    +"var box=function(){var s=document.getElementById('hoSearch');return {hide:s.classList.contains('hide'),shown:getComputedStyle(s).display!=='none'};};"
+    +"var rows=function(){return document.querySelectorAll('#hoBody .day-row').length;};"
+    +"state.projects=cl(11);openHoAccess();o.hoMany=box();o.hoManyRows=rows();"
+    +"var hs=document.getElementById('hoSearch');hs.value='birchwood';renderHoAccess();o.hoTyped=rows();"
+    +"hs.value='nomatchhere';renderHoAccess();o.hoNone=rows();hs.value='';renderHoAccess();o.hoCleared=rows();closeHoAccess();"
+    +"state.projects=cl(10);openHoAccess();o.hoTen=box();closeHoAccess();"
+    +"state.projects=cl(11);openHoAccess();closeHoAccess();state.projects=cl(5);openHoAccess();o.hoFew=box();closeHoAccess();"
+    +"state.projects=keepP;"
+    /* Errors badge */
+    +"var bg=document.getElementById('errBadge');var bb=function(){return {hide:bg.classList.contains('hide'),shown:getComputedStyle(bg).display!=='none',text:bg.textContent};};"
+    +"var keepE=localStorage.getItem('plumb.errors');"
+    +"localStorage.removeItem('plumb.errors');renderDevErrors();o.errZero=bb();"
+    +"localStorage.setItem('plumb.errors',JSON.stringify([{t:Date.now(),k:'x',m:'one',v:'t',mode:'demo'},{t:Date.now()-5,k:'x',m:'two',v:'t',mode:'demo'}]));renderDevErrors();o.errTwo=bb();"
+    +"localStorage.removeItem('plumb.errors');renderDevErrors();o.errBack0=bb();"
+    +"trapError('test','badge sim','sim');o.errTrap=bb();"
+    +"if(keepE===null)localStorage.removeItem('plumb.errors');else localStorage.setItem('plumb.errors',keepE);renderDevErrors();"
+    /* Plan ahead follows the search box */
+    +"var q=JSON.parse(JSON.stringify(base));q.bookings=[];q.stageDone={};"
+    +"q.subs=[['Ironhill Excavating','excav'],['Cornerstone Concrete','concrete'],['Aaa Free One','plumb'],['Aaa Free Two','plumb'],['Aaa Free Three','plumb'],['Aaa Free Four','plumb'],['Aaa Free Five','plumb']].map(function(a,i){return {id:'pa'+i,name:a[0],specialty:a[1]};});"
+    +"state.projects=[q];openIdle();var ps=document.getElementById('idleSearch');"
+    +"var cards=function(){return [].map.call(document.querySelectorAll('#idlePlan .cal-sugg'),function(b){return b.textContent;});};"
+    +"var plan=function(){return document.getElementById('idlePlan').textContent;};"
+    +"o.paBox=!ps.classList.contains('hide');o.paAll=cards().length;o.paAllIdle=document.querySelectorAll('#idleBody .row-tap').length;"
+    +"ps.value='Ir';renderIdleSheet();o.paIr=cards();o.paIrIdle=document.querySelectorAll('#idleBody .row-tap').length;"
+    +"ps.value='nomatchhere';renderIdleSheet();o.paNone=cards().length;o.paNoneText=plan();o.paNoneIdleMsg=document.getElementById('idleBody').textContent.indexOf('No idle crews match')>=0;"
+    +"ps.value=(specLabel('concrete')||'concrete').toLowerCase();renderIdleSheet();o.paTrade=cards();o.paTradeLabel=specLabel('concrete');"
+    +"ps.value='';renderIdleSheet();o.paClear=cards().length;o.paClearIdle=document.querySelectorAll('#idleBody .row-tap').length;closeIdle();"
+    +"}catch(e){o.err=String(e&&e.message||e);}"
+    +"state.projects=keepP;state.session=keepSess;return JSON.stringify(o);})()"));
+   t('2.563.0 no error playing the three sheets',!H3.err,H3.err);
+   t('2.563.0 Homeowner calendars: with more than 10 houses Type an address or name is on screen (no hide class, not display:none) and lists every house',H3.hoMany.shown===true&&H3.hoMany.hide===false&&H3.hoManyRows===12,JSON.stringify(H3.hoMany)+' rows '+H3.hoManyRows);
+   t('2.563.0 Homeowner calendars: typing narrows the list (All houses row stays), a miss leaves only that row, clearing brings every house back',H3.hoTyped===2&&H3.hoNone===1&&H3.hoCleared===12,JSON.stringify({t:H3.hoTyped,n:H3.hoNone,c:H3.hoCleared}));
+   t('2.563.0 Homeowner calendars: with 10 or fewer houses the box stays hidden, even after a longer list was open before',H3.hoTen.hide===true&&H3.hoTen.shown===false&&H3.hoFew.hide===true&&H3.hoFew.shown===false,JSON.stringify({ten:H3.hoTen,few:H3.hoFew}));
+   t('2.563.0 Errors badge: with errors it is on screen and carries the count (opening the panel and a new error both set it)',H3.errTwo.shown===true&&H3.errTwo.hide===false&&H3.errTwo.text==='2'&&H3.errTrap.shown===true&&H3.errTrap.text==='1',JSON.stringify({two:H3.errTwo,trap:H3.errTrap}));
+   t('2.563.0 Errors badge: with zero errors it stays hidden and holds no 0',H3.errZero.shown===false&&H3.errZero.hide===true&&H3.errZero.text===''&&H3.errBack0.shown===false&&H3.errBack0.hide===true&&H3.errBack0.text==='',JSON.stringify({zero:H3.errZero,back:H3.errBack0}));
+   t('2.563.0 Plan ahead: the box is showing with more than six free crews and every Plan ahead card is there before typing',H3.paBox===true&&H3.paAll===2&&H3.paAllIdle===7,JSON.stringify({box:H3.paBox,cards:H3.paAll,idle:H3.paAllIdle}));
+   t('2.563.0 Plan ahead: typing Ir leaves only the Ironhill card (and only Ironhill under Open schedules)',H3.paIr.length===1&&/Ironhill Excavating/.test(H3.paIr[0])&&H3.paIrIdle===1,JSON.stringify({c:H3.paIr,i:H3.paIrIdle}));
+   t('2.563.0 Plan ahead: a miss hides the Plan ahead section; Open schedules says No idle crews match',H3.paNone===0&&H3.paNoneText===''&&H3.paNoneIdleMsg===true,JSON.stringify({n:H3.paNone,t:H3.paNoneText,m:H3.paNoneIdleMsg}));
+   t('2.563.0 Plan ahead: the box also filters by trade, as Open schedules does',H3.paTrade.length===1&&/Cornerstone Concrete/.test(H3.paTrade[0]),JSON.stringify({c:H3.paTrade,l:H3.paTradeLabel}));
+   t('2.563.0 Plan ahead: clearing the box brings back every card and every free crew',H3.paClear===2&&H3.paClearIdle===7,JSON.stringify({c:H3.paClear,i:H3.paClearIdle}));
+   t('2.563.0 the Find a house picker on the Schedule (ssSearch) never carried the hide class, so its style.display switch works and was left alone',!/class="[^"]*\bhide\b[^"]*"[^>]*id="ssSearch"|id="ssSearch"[^>]*class="[^"]*\bhide\b/.test(SRC)&&/<div class="ss-search">/.test(SRC)&&!/\.ss-search\s*\{[^}]*display:none/.test(SRC)&&/\.ss-search\{display:flex/.test(SRC));
   }
   /* ════ 2.555.0 Split back button (Peter 12/4): Back | house icon + street, no number unless two houses share the street ════ */
   {
@@ -8093,8 +8137,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.562.0 and Free crews search",/^2\.562\.0 - Free crews search$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.562.0'&&/CACHE\s*=\s*'plumb-v2\.562\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.563.0 and Hidden search boxes",/^2\.563\.0 - Hidden search boxes$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.563.0'&&/CACHE\s*=\s*'plumb-v2\.563\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8478,8 +8522,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.562.0 - Free crews search with no apostrophe, semicolon or backslash",/^2\.562\.0 - Free crews search/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.562.0'&&/CACHE\s*=\s*'plumb-v2\.562\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.563.0 - Hidden search boxes with no apostrophe, semicolon or backslash",/^2\.563\.0 - Hidden search boxes/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.563.0'&&/CACHE\s*=\s*'plumb-v2\.563\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
