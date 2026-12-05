@@ -5177,7 +5177,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.560.0 - Payment sync fix';   /* 12/5: with money conversion on, a payment the server already holds is left exactly as the server has it (no cents twin), so taking the server copy no longer re-queues it: Saving... clears and paymentServerCopy is logged once, not every 9.5s */
+const PLUMB_VERSION='2.561.0 - Bookings sync fix';   /* 12/5: a builder phone (owner or project manager) reads the homeowner's schedule copy for its sync base only, so it no longer re-saves the copy of every booking on every house (first open, and each time another phone changed a booking); Saving... clears without the 8s retry */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5195,8 +5195,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1798700000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.560.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.561.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -12509,6 +12509,28 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
   _selNote(sid,key,old,fire){const k=sid+':'+key;
     if(!this._selNp[k])this._selNp[k]={old:old};clearTimeout(this._selNp[k].t);
     this._selNp[k].t=setTimeout(()=>{const x=this._selNp[k];delete this._selNp[k];try{fire(x&&x.old);}catch(e){}},this._selNoteMs==null?400:this._selNoteMs);},
+  /* 2.561.0: a builder's sync base for the homeowner's schedule copy (bkho) is what the server holds. Each record is
+     fingerprinted the way diffSiteOps fingerprints the copy this phone would send (bkHoRow: fixed key order, empty values left
+     out), because the server lists a record's fields in its own order (read from plumb-467a0 on 12/5). A copy the server
+     lacks, or holds differently, still goes up once; a copy left after its booking was deleted is deleted. The bookings on
+     this phone are never touched: they come from bk. */
+  _mirrorBase(sid,c,snap){
+    const sh=this._shadow[sid]||(this._shadow[sid]={meta:'',colls:{}});sh.colls=sh.colls||{};const prev=sh.colls[c.sub]||(sh.colls[c.sub]={});
+    snap.docChanges().forEach(ch=>{const k=ch.doc.id;const d=(ch.type==='removed')?null:(ch.doc.data()||{});
+      if(!d||d.data==null||typeof d.data!=='object'){delete prev[k];return;}
+      prev[k]=_syncHash(JSON.stringify(bkHoRow(d.data)));});
+    const got=this._pulled[sid]||(this._pulled[sid]={});
+    if(!(snap.metadata&&snap.metadata.fromCache)&&!got[c.sub]){
+      const seen={};(snap.docs||[]).forEach(x=>{seen[x.id]=true;});
+      Object.keys(prev).forEach(k=>{if(!seen[k])delete prev[k];});   /* the server's first answer is the whole truth: a copy it lacks is unsent */
+      got[c.sub]=true;
+      /* a house whose copies the server lacks (saved before 2.527.0) is sent now, not after the stuck guard's 8s retry */
+      const p=state.projects.find(x=>String(x.id)===sid);if(p&&this._mirrorDue(p,sid)){try{_syncDirty.add(sid);queueSync();}catch(e){}}}
+    this._saveBase();this._flushHeld();},
+  /* 2.561.0: true when this builder phone has a homeowner copy to send on this house (one the server lacks or holds differently) */
+  _mirrorDue(p,sid){try{if(!p||siteRoleFor(p)!=='builder')return false;const sh=this._shadow[String(sid)]||{};
+    return SYNC_COLLS.some(c=>{if(!c.mirror)return false;const pv=(sh.colls&&sh.colls[c.sub])||{};const cur={};c.rows(p).forEach(r=>{cur[c.key(r)]=_syncHash(JSON.stringify(r));});
+      return Object.keys(cur).some(k=>pv[k]!==cur[k])||Object.keys(pv).some(k=>!(k in cur));});}catch(e){return false;}},
   /* The selm listener: money joins the selection with the same id. A money doc
      whose selection is not here is held (never shown) until the selection comes. */
   _selmSnap(p,sid,snap){
@@ -12617,7 +12639,8 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
       return !(b&&(b.meta||Object.keys(b.mk||{}).length));}  // new on this phone = push; synced before = removed or deleted, hold
     const p=state.projects.find(x=>String(x.id)===String(id));
     const got=this._pulled[id]||{};
-    return syncCollsFor(siteRoleFor(p)).every(c=>got[c.sub]);},
+    /* 2.561.0: a live builder also waits for the schedule copy's first answer (its sync base), so it never resends copies the server has */
+    return syncListensFor(p).every(c=>got[c.sub]);},
   _flushHeld(){Object.keys(this._held).forEach(id=>{if(!this._canPush(id))return;const h=this._held[id];delete this._held[id];
     const p=state.projects.find(x=>String(x.id)===String(id))||(h&&h.deleted?h:null);   // a house deleted while held still sends its tombstone
     if(p)Promise.resolve(this._pushOne(p)).catch(e=>{trapError('caught',e&&e.message,'Sync._flushHeld');});});},
@@ -12772,8 +12795,8 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
     /* M-5: a builder with no money access keeps no payments, even a copy saved by an older version */
     if(p0&&siteRoleFor(p0)==='builder'&&!syncHas(p0,'pmts')&&(p0.payments||[]).length){p0.payments=[];persistLocalOnly();}
     this._drawsStrip(p0);
-    syncCollsFor(siteRoleFor(p0)).forEach(c=>{
-      if(c.mirror&&siteRoleFor(p0)!=='client')return;               /* 2.527.0: a builder writes the homeowner's schedule copy, never reads it */
+    const role0=siteRoleFor(p0);   /* 2.561.0: a live builder also listens to the homeowner copy, for its sync base only (syncListensFor) */
+    syncListensFor(p0).forEach(c=>{
       let q=this.db.collection('sites').doc(sid).collection(c.sub);
       try{
         if(siteRoleFor(p0)==='sub'&&c.sub==='bk'){
@@ -12791,6 +12814,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
       const u=q.onSnapshot({includeMetadataChanges:true},snap=>{
         const p=state.projects.find(x=>String(x.id)===sid);if(!p)return;
         if(c.joined){this._selmSnap(p,sid,snap);return;}
+        if(c.mirror&&role0!=='client'){this._mirrorBase(sid,c,snap);return;}   /* 2.561.0: the base only, never the bookings */
         if(c.sub==='draws'&&this._drawsDenied)delete this._drawsDenied[sid];              // F-2: selection money joins the selections
         if(!Array.isArray(p[c.f]))p[c.f]=[];
         const sh=this._shadow[sid]||(this._shadow[sid]={meta:'',colls:{}});sh.colls=sh.colls||{};const prev=sh.colls[c.sub]||(sh.colls[c.sub]={});
@@ -12859,11 +12883,18 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
           if(c.sub==='docs'||c.sub==='invs'){try{if(this._legacyLists(p,sid,null))changed=true;}catch(e){}}
         }
         if(changed){persistLocalOnly();rerenderCurrent();try{scheduleBackfill();}catch(e){}}
+        /* 2.561.0: another phone changed a booking and the homeowner's copy no longer matches (a crew's reply moves dates and status, and a
+           crew never writes the copy): the house goes up with the next save, not after the stuck guard. A builder that wrote the copy
+           itself sends it right after the booking, so by then this phone's base has it and nothing is sent. */
+        if(changed&&c.sub==='bk'&&role0==='builder'&&(this._pulled[sid]||{}).bkho&&this._mirrorDue(p,sid)){try{_syncDirty.add(sid);}catch(e){}}
         this._saveBase();this._flushHeld();
       },err=>{
         /* 2.529.0: until the rules for payment stages are published the server refuses this list. That is not an error to show:
            no re-arm, no cloud banner. Stages just cannot be saved yet (drawsBlocked) and say so in plain words. */
         if(c.sub==='draws'){(this._drawsDenied||(this._drawsDenied={}))[sid]=true;(this._pulled[sid]||(this._pulled[sid]={}))[c.sub]=true;this._flushHeld();return;}
+        /* 2.561.0: the builder's read of the schedule copy only fills its sync base. If it is refused, the phone writes the copy
+           as it did before 2.561.0: no re-arm, no alarm, and it never holds the house's saves. */
+        if(c.mirror&&role0!=='client'){(this._pulled[sid]||(this._pulled[sid]={}))[c.sub]=true;this._flushHeld();return;}
         if(err&&err.code==='permission-denied'&&gen===1){    // first-generation denial: forgive once, re-attach silently
           if(!this._reArmed[sid]){this._reArmed[sid]=true;
             console.warn('[SitePlumb] site records denied on first attach - re-arming',sid);
@@ -13602,7 +13633,7 @@ function crewBkName(p){
 function syncCollsFor(role){
   if(role==='sub')return SYNC_COLLS.filter(c=>c.sub!=='draws'&&c.sub!=='pmts'&&c.sub!=='mail'&&c.sub!=='costs'&&c.sub!=='inv'&&c.sub!=='selm'&&c.sub!=='invs'&&c.sub!=='bkho');
   if(role==='client')return SYNC_COLLS.filter(c=>c.sub!=='draws'&&c.sub!=='mail'&&c.sub!=='costs'&&c.sub!=='invs'&&c.sub!=='bk');   /* 2.527.0: the schedule copy, never the bookings */
-  let cols=SYNC_COLLS.filter(c=>!c.mirror);   /* 2.527.0: a builder writes the homeowner's schedule copy but never reads it (so its first answer is not awaited) */
+  let cols=SYNC_COLLS.filter(c=>!c.mirror);   /* 2.527.0: a builder writes the homeowner's schedule copy and never holds it as bookings (2.561.0: a live builder reads it for its sync base only, see _mirrorBase and _canPush) */
   /* F-2: a builder without Money does not read costs or selection money; one
      without Invoices does not read invoices (Claude lock Q3). */
   try{if(role==='builder'&&(state.session||{}).role==='builder'&&typeof canGate==='function'){
@@ -13613,6 +13644,11 @@ function syncCollsFor(role){
   return cols;
 }
 function syncHas(p,sub){return syncCollsFor(siteRoleFor(p)).some(c=>c.sub===sub);}
+/* 2.561.0: every record list this phone listens to on a house, so the push gate (_canPush) waits for exactly what _attachColls
+   attaches: what it reads (syncCollsFor), and for a live builder the homeowner's schedule copy too, read for its sync base only
+   (_mirrorBase). Before, a builder never read that copy, so its base had nothing for it and it sent every copy again. */
+function syncListensFor(p){const role=siteRoleFor(p);const cols=syncCollsFor(role);
+  return (role==='builder'&&typeof Sync!=='undefined'&&(Sync.mode||'demo')==='live')?cols.concat(SYNC_COLLS.filter(c=>c.mirror)):cols;}
 /* Only a builder with the money gate writes inv and selm (rules: moneyOk()).
    The homeowner reads both and writes neither; that phone never tries. */
 function syncWrites(p,sub){return siteRoleFor(p)==='builder'&&syncHas(p,sub);}
