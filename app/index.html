@@ -5177,7 +5177,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.561.0 - Bookings sync fix';   /* 12/5: a builder phone (owner or project manager) reads the homeowner's schedule copy for its sync base only, so it no longer re-saves the copy of every booking on every house (first open, and each time another phone changed a booking); Saving... clears without the 8s retry */
+const PLUMB_VERSION='2.562.0 - Free crews search';   /* 12/5: the Free crews search box (Search idle crews) shows when more than six crews are free, it never did; 2.561.0: a builder phone (owner or project manager) reads the homeowner's schedule copy for its sync base only, so it no longer re-saves the copy of every booking on every house (first open, and each time another phone changed a booking); Saving... clears without the 8s retry */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5196,7 +5196,7 @@ const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
 const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.561.0';     /* keep in sync with sw.js CACHE on each deploy */
+const SW_CACHE_EXPECTED='plumb-v2.562.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -20452,7 +20452,7 @@ function renderIdleSheet(){
   const mS=new Date(y,m,1).getTime(),mE=new Date(y,m+1,0).getTime();
   const bs=allBookings();const av=allAvail();
   const idleAll=rosterNames().filter(n=>!bs.some(b=>b.subName===n.name&&b.end>=mS&&b.start<=mE));
-  const sb=document.getElementById('idleSearch');if(sb)sb.style.display=idleAll.length>6?'':'none';
+  const sb=document.getElementById('idleSearch');if(sb){sb.classList.toggle('hide',!(idleAll.length>6));sb.style.display='';}   /* 2.562.0: the markup's hide class kept the box off screen and style.display='' can't beat it, so the class is the one switch */
   const q=((sb&&sb.value)||'').trim().toLowerCase();
   const idle=idleAll.filter(n=>!q||(n.name+' '+(specLabel(n.trade)||'')).toLowerCase().includes(q));
   let h='<div class="sec"><h2>Open schedules \u2014 '+esc(calMonth.toLocaleDateString(undefined,{month:'long'}))+'</h2></div>';

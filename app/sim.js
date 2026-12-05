@@ -3788,6 +3788,42 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
   t('2.554.0 card: house Still open and Homeowner cards hold no buttons or links (Answer, OK the new dates and Call sit under them)',NAV.house.nested===0,J(NAV.house));
   t('2.554.0 card: the day sheet invite line only reads; Share code and Invite are buttons in Edit booking',$("String(bkInviteLine)").indexOf('onclick')<0&&$("String(bkRenderInvite)").indexOf('shareInvite')>=0&&$("String(bkRenderInvite)").indexOf('Invite to SitePlumb')>=0&&SRC.indexOf('<div id="bkInvite"></div>')>=0);
   t('2.554.0 card: Crews, Documents, Open items and the Selections ledger keep the extra action outside the card',$("String(renderIssues)").indexOf('class=\"item-line\"')>=0&&$("String(renderIssues)").indexOf('stopPropagation')<0&&SRC.indexOf('<div class="sel-ledger-acts"><button class="lpay btn btn-quiet" onclick="openInvoices()">Invoices</button>')>=0&&SRC.indexOf('event.stopPropagation();openDocAudMenu(')<0&&SRC.indexOf('closeSubDetail();openPacket(')<0);
+  /* ════ 2.562.0 Free crews search box (Peter 12/5): it carried the hide class and the code only set style.display='', so it never showed ════
+     Guard 1 plays it: more than six free crews → the box is on screen (no hide class, not display:none), typing narrows the list, clearing brings it back, six or fewer → hidden.
+     Guard 2 is the lever: no element that starts hidden by the hide class may be shown by style.display='' (an empty inline value cannot beat a class). */
+  {
+   const FC=JSON.parse($("(function(){var o={};var p=state.projects[0],keep=p.subs;try{"
+    +"state.session=Object.assign({},state.session||{},{role:'builder'});window._shut&&window._shut();"
+    +"var mk=function(n){var a=[];for(var i=0;i<n;i++)a.push({id:'fcz'+i,name:'Zeta Free Crew '+i,specialty:'plumbing'});return a;};"
+    +"var box=function(){var s=document.getElementById('idleSearch');return {hide:s.classList.contains('hide'),shown:getComputedStyle(s).display!=='none',inline:s.style.display};};"
+    +"var rows=function(){return document.querySelectorAll('#idleBody .row-tap').length;};"
+    +"p.subs=[];state.projects.forEach(function(x){if(x!==p)x._fcKeep=x.subs,x.subs=[];});"
+    +"p.subs=mk(8);openIdle();o.many=box();o.manyRows=rows();"
+    +"var s=document.getElementById('idleSearch');s.value='Free Crew 3';renderIdleSheet();o.typed=rows();o.typedBox=box();"
+    +"s.value='nomatchhere';renderIdleSheet();o.none=rows();o.noneMsg=document.getElementById('idleBody').textContent.indexOf('No idle crews match')>=0;"
+    +"s.value='';renderIdleSheet();o.cleared=rows();"
+    +"p.subs=mk(6);openIdle();o.six=box();"
+    +"closeIdle();}catch(e){o.err=String(e&&e.message||e);}"
+    +"p.subs=keep;state.projects.forEach(function(x){if(x._fcKeep){x.subs=x._fcKeep;delete x._fcKeep;}});return JSON.stringify(o);})()"));
+   t('2.562.0 Free crews: no error playing the sheet',!FC.err,FC.err);
+   t('2.562.0 Free crews: with more than six free crews the Search idle crews box is on screen (no hide class, not display:none)',FC.many.shown===true&&FC.many.hide===false&&FC.manyRows===8,JSON.stringify(FC.many)+' rows '+FC.manyRows);
+   t('2.562.0 Free crews: typing narrows the list and a miss says so; clearing the box brings every crew back',FC.typed===1&&FC.none===0&&FC.noneMsg===true&&FC.cleared===8,JSON.stringify({t:FC.typed,n:FC.none,m:FC.noneMsg,c:FC.cleared}));
+   t('2.562.0 Free crews: with six or fewer free crews the box stays hidden',FC.six.hide===true&&FC.six.shown===false,JSON.stringify(FC.six));
+   const hideIds=[];SRC.replace(/<[a-z0-9]+\b[^>]*>/gi,function(tag){const m=/\bid="([^"]+)"/.exec(tag),c=/\bclass="([^"]*)"/.exec(tag);if(m&&c&&/(^|\s)hide(\s|$)/.test(c[1]))hideIds.push(m[1]);return tag;});
+   /* found in 2.562.0, not changed (Peter decides): the Find a house search (hoSearch, shows over 10 houses) and the Errors badge (errBadge, a developer panel) have the same hole */
+   const KNOWN_SAME_HOLE=['hoSearch','errBadge'];
+   const holes=[];hideIds.forEach(function(id){
+     const q=id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+     const spots=[];let m;
+     const direct=new RegExp("getElementById\\('"+q+"'\\)\\.style\\.display\\s*=(?!=)([^;}\\n]*)","g");while((m=direct.exec(SRC)))spots.push(m[1]);
+     const bind=new RegExp("(?:const|let|var)\\s+(\\w+)\\s*=\\s*(?:document\\.)?getElementById\\('"+q+"'\\)","g");
+     while((m=bind.exec(SRC))){let seg=SRC.slice(m.index+m[0].length,m.index+m[0].length+900);const V=m[1];
+       const stop=seg.search(new RegExp("\\bfunction\\s+\\w+\\s*\\(|(?:const|let|var)\\s+"+V+"\\s*="));if(stop>=0)seg=seg.slice(0,stop);   /* this function only, and only until the name is bound again */
+       if(new RegExp("\\b"+V+"\\.classList\\.(?:remove|toggle)\\(").test(seg))continue;   /* it clears or toggles the class too: the right way */
+       const as=new RegExp("\\b"+V+"\\.style\\.display\\s*=(?!=)([^;}\\n]*)","g");let k;while((k=as.exec(seg)))spots.push(k[1]);}
+     if(spots.some(function(rhs){return /(^|[?:(\s=])''/.test(rhs);})&&KNOWN_SAME_HOLE.indexOf(id)<0)holes.push(id);});
+   t('2.562.0 lever: nothing that starts hidden by the hide class is shown by style.display=\'\' (an empty inline style cannot beat the class; use classList)',hideIds.length>10&&holes.length===0,'holes: '+holes.join(',')+' of '+hideIds.length);
+  }
   /* ════ 2.555.0 Split back button (Peter 12/4): Back | house icon + street, no number unless two houses share the street ════ */
   {
    const SPL=JSON.parse($("(function(){var o={};var keep=state.projects;try{"
@@ -8057,8 +8093,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.561.0 and Bookings sync fix",/^2\.561\.0 - Bookings sync fix$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.561.0'&&/CACHE\s*=\s*'plumb-v2\.561\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.562.0 and Free crews search",/^2\.562\.0 - Free crews search$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.562.0'&&/CACHE\s*=\s*'plumb-v2\.562\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8442,8 +8478,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.561.0 - Bookings sync fix with no apostrophe, semicolon or backslash",/^2\.561\.0 - Bookings sync fix/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.561.0'&&/CACHE\s*=\s*'plumb-v2\.561\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.562.0 - Free crews search with no apostrophe, semicolon or backslash",/^2\.562\.0 - Free crews search/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.562.0'&&/CACHE\s*=\s*'plumb-v2\.562\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
