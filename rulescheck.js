@@ -1172,6 +1172,24 @@ async function main() {
   await INV('A1 app 3c-5: homeowner lists change orders of an archived house with the status filter', getDocs(query(collection(db.client, 'sites/liveArch/co'), where('data.status', 'in', ['sent', 'approved', 'declined', 'withdrawn']))), true);
   await INV('A1 app 3c-5: crew DENIED listing invoices of an archived house', ARCH(db.sub, 'inv'), false);
   await INV('A1 app 3c-5: crew DENIED listing history of an archived house', ARCH(db.sub, 'hist'), false);
+  /* Break-it run 1 (privacy by role, 2026-12-06): what the rules let a crew or homeowner read today that the app never
+     shows them. Each is a product decision for Peter (RESULTS-BREAKIT-RUN1-PRIVACY.md); a fix flips its line here, on purpose. */
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const sdb = ctx.firestore();
+    await setDoc(doc(sdb, 'sites/liveBk1'), { mode: 'live', street: 'Break-it Ln',
+      members: { [U.builder]: 'builder', [U.sub]: 'sub', [U.client]: 'client' }, memberUids: [U.builder, U.sub, U.client],
+      meta: { contractC: 45000000, memberInfo: { [U.client]: { name: 'Ana Ruiz', email: 'ana@example.com' }, [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb', email: 'crew@example.com' } } } });
+    await setDoc(doc(sdb, 'sites/liveBk1/hist/hd1'), { kind: 'draft_deleted', ref: 'inv_d1', refType: 'inv', note: 'Kitchen overage', at: 1790000000000 });
+  });
+  const bk1House = (d) => getDoc(doc(d, 'sites/liveBk1')).then((s) => {
+    const m = (s.data() || {}).meta || {};
+    if (m.contractC !== 45000000) throw new Error('contract total not on the house doc');
+    if (!(m.memberInfo && m.memberInfo[U.client] && m.memberInfo[U.client].email)) throw new Error('homeowner email not on the house doc');
+    return s;
+  });
+  await GAP('BREAK-IT 1: a crew reads the house doc, and with it meta.contractC (the contract total) and the homeowner\'s email in meta.memberInfo', bk1House(db.sub), true);
+  await GAP('BREAK-IT 1: a homeowner reads the house doc, and with it every crew\'s email in meta.memberInfo', bk1House(db.client), true);
+  await GAP('BREAK-IT 1: a homeowner reads a draft_deleted history line (the title of a draft invoice never sent to them)', getDoc(doc(db.client, 'sites/liveBk1/hist/hd1')), true);
   await INV_A1('A1 hist: any client write is DENIED (builder)', setDoc(doc(db.builder, 'sites/liveA/hist/h9'), { kind: 'sent', at: SRV() }));
   await INV_A1('A1 hist: any client write is DENIED (homeowner)', setDoc(doc(db.client, 'sites/liveA/hist/h9'), { kind: 'approved', at: SRV() }));
   await INV_A1('A1 hist: a builder cannot edit a line', setDoc(H(db.builder), { kind: 'void', at: SRV() }));
