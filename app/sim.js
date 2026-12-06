@@ -8227,8 +8227,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.567.0 and One-tap Selections cards",/^2\.567\.0 - One-tap Selections cards$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.567.0'&&/CACHE\s*=\s*'plumb-v2\.567\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.568.0 and Choosers on white panels",/^2\.568\.0 - Choosers on white panels$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.568.0'&&/CACHE\s*=\s*'plumb-v2\.568\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8686,10 +8686,52 @@ try{
   $("state.session="+_sess+";state.activeId="+JSON.stringify(_aid)+";renderSelections()");
 }catch(e){t('2.567.0 one-tap: the sheet actions exist and run ('+String(e&&e.message).slice(0,80)+')',false);}
 
+S('2.568.0 shared chooser');
+// ── 2.568.0 guard: every chooser built through openChoice is ONE white panel of ruled rows with the SVG chevron.
+// It fails if the rows go back onto the bare sheet (no .own-panel), if the text chevron comes back, or if a second writer fills #choiceBody.
+try{
+  asBuilder();$("state.activeId='p1'");
+  const chk=(who)=>{
+    const b=D.getElementById('choiceBody');
+    const rowsN=[...b.querySelectorAll('[data-choice]')];
+    const kids=[...b.children];
+    const panel=b.querySelector(':scope > .own-panel');
+    t('2.568.0 chooser ('+who+'): the rows sit in ONE white panel (own-panel), nothing else loose in the body',rowsN.length>0&&kids.length===1&&!!panel&&rowsN.every(r=>r.parentElement===panel),kids.length+' kids, '+rowsN.length+' rows');
+    t('2.568.0 chooser ('+who+'): every row has the SVG chevron span and no text chevron',rowsN.every(r=>{const c=r.querySelector('.row-chev');return c&&c.getAttribute('aria-hidden')==='true'&&c.textContent==='';})&&!/›|&rsaquo;|›/.test(b.innerHTML),b.innerHTML.slice(0,120));
+    t('2.568.0 chooser ('+who+'): a sub line uses the standard row-sub, not the old small grey text',![...b.querySelectorAll('.row-main > div:not(.row-title)')].some(x=>!x.classList.contains('row-sub'))&&!b.querySelector('.fs-xs'));
+  };
+  // real callers
+  $('openBudget()');$('moneyMore()');chk('Money More');
+  t('2.568.0 chooser: Money More is still titled Money with its rows and Done',el('choiceTitle').textContent==='Money'&&el('choiceBody').textContent.indexOf('Add a budget line')>=0&&el('choiceBody').textContent.indexOf('Download costs for your accountant')>=0&&D.querySelector('#choiceScrim .leave-bar button').textContent.trim()==='Done');
+  // tapping a row still runs its action and closes the sheet (behaviour unchanged)
+  $("window.__chHit=0;openChoice({title:'x',items:[{label:'a',fn:function(){window.__chHit++;}}]})");
+  D.querySelector('#choiceBody [data-choice]').click();
+  t('2.568.0 chooser: tapping a row still closes the sheet and runs its action',$("window.__chHit")===1&&!el('choiceScrim').classList.contains('show'));
+  $('closeChoice()');$('closeBudget()');
+  $('openCal()');$('calMore()');chk('Calendar More');
+  t('2.568.0 chooser: Calendar More is still titled Calendar',el('choiceTitle').textContent==='Calendar'&&el('choiceBody').textContent.indexOf('Add to calendar app')>=0);
+  $('closeChoice()');$('closeCal()');
+  // any other chooser: a made-up one with and without a sub line
+  $("openChoice({title:'Probe',items:[{label:'One'},{label:'Two',sub:'A second line.'}]})");chk('any new chooser');
+  t('2.568.0 chooser: the sub line text is kept word for word',el('choiceBody').textContent.indexOf('A second line.')>=0);
+  $('closeChoice()');
+  // an empty chooser has no empty panel
+  $("openChoice({title:'Probe',items:[]})");
+  t('2.568.0 chooser: an empty list shows Nothing here with no empty panel',!el('choiceBody').querySelector('.own-panel')&&/Nothing here\./.test(el('choiceBody').textContent));
+  $('closeChoice()');
+  // shared path, by source: openChoice is the only writer of #choiceBody, and it builds the panel
+  const ocSrc=$("String(openChoice)");
+  t('2.568.0 chooser: openChoice builds the own-panel and the SVG chevron span',/class="own-panel"/.test(ocSrc)&&/class="row-chev" aria-hidden="true"/.test(ocSrc)&&!/rsaquo|\\u203a|›/.test(ocSrc));
+  t('2.568.0 chooser: no other code writes into #choiceBody',(SRC.match(/getElementById\('choiceBody'\)/g)||[]).length===1&&(SRC.match(/id="choiceBody"/g)||[]).length===1);
+  // the panel look exists for both owner scopes the sheet is used in
+  const CSSALL=(SRC.match(/<style[\s\S]*?<\/style>/g)||[]).join('\n');
+  t('2.568.0 chooser: the white panel (white, 1px rule, 16px corners) and its 64px ruled rows exist for the owner book and the shell',/body\.own \.own-panel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(CSSALL)&&/body\.shell \.own-panel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(CSSALL)&&/body\.own \.own-panel \.row\{[^}]*min-height:64px/.test(CSSALL));
+}catch(e){t('2.568.0 chooser: the shared chooser checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.567.0 - One-tap Selections cards with no apostrophe, semicolon or backslash",/^2\.567\.0 - One-tap Selections cards/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.567.0'&&/CACHE\s*=\s*'plumb-v2\.567\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.568.0 - Choosers on white panels with no apostrophe, semicolon or backslash",/^2\.568\.0 - Choosers on white panels/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.568.0'&&/CACHE\s*=\s*'plumb-v2\.568\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
