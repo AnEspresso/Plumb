@@ -3376,7 +3376,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
   const OB=O.split('</style>')[0].replace(/\s+/g,' ');
   const FN=$("String(openFieldNote)");
-  t('2.546.0 field notes: the kind chips and the i button are 48px taps with 12px corners, a filled black selected chip', /body\.own #sheet \.fn-i\{width:48px;height:48px;min-width:48px;min-height:48px;[^}]*border-radius:12px/.test(OB)&&/body\.own #fieldKindChips \.chip\{height:48px;min-height:48px;[^}]*border-radius:12px/.test(OB)&&/body\.own #fieldKindChips \.chip\.on\{background:var\(--ink\)/.test(OB));
+  t('2.546.0 field notes: the kind chips are 48px taps with 12px corners, a filled black selected chip (2.569.0: the i is now a line icon with a 48px hit area, checked in its own section)', /body\.own #fieldKindChips \.chip\{height:48px;min-height:48px;[^}]*border-radius:12px/.test(OB)&&/body\.own #fieldKindChips \.chip\.on\{background:var\(--ink\)/.test(OB));
   t('2.546.0 field notes: inputs, the photo box and flag rows are white with firm rules; Cancel and Send keep their words', /body\.own #sheet \.photo-drop\{background:#fff;/.test(OB)&&/body\.own #sheet \.ti,body\.own #sheet \.sheet-select\{background:#fff;/.test(OB)&&FN.indexOf("'Field Notes'")>=0&&FN.indexOf("'Send'")>=0&&FN.indexOf("'Cancel'")>=0);
 }
 /* ── 2.548.0 Agency copy follow-up (word for word) ── */
@@ -8227,8 +8227,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.568.0 and Choosers on white panels",/^2\.568\.0 - Choosers on white panels$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.568.0'&&/CACHE\s*=\s*'plumb-v2\.568\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.569.0 and Field Notes info icon",/^2\.569\.0 - Field Notes info icon$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.569.0'&&/CACHE\s*=\s*'plumb-v2\.569\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8728,10 +8728,40 @@ try{
   t('2.568.0 chooser: the white panel (white, 1px rule, 16px corners) and its 64px ruled rows exist for the owner book and the shell',/body\.own \.own-panel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(CSSALL)&&/body\.shell \.own-panel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(CSSALL)&&/body\.own \.own-panel \.row\{[^}]*min-height:64px/.test(CSSALL));
 }catch(e){t('2.568.0 chooser: the shared chooser checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
 
+S('2.569.0 Field Notes info icon');
+// ── 2.569.0 guard: in the Field Notes composer (shared by the builder, crew and homeowner) the i is a small LINE icon that sits with
+// the "What is it?" label, not a tile (no fill, no border, no round ring), and the kind chips use the shared chips gap (no tighter override).
+// It fails if the i goes back to a text letter, gets a white/outlined tile again, shrinks under a 48px tap, or the chip row gets its own tight gap.
+try{
+  const cssRules=(sel)=>{const out=[];const re=/([^{}@]+)\{([^{}]*)\}/g;let m;while((m=re.exec(SRC))){const sels=m[1].replace(/\/\*[\s\S]*?\*\//g,'').split(',').map(x=>x.trim().replace(/\s+/g,' '));if(sels.indexOf(sel)>=0)out.push(m[2]);}return out;};
+  const btn=D.querySelector('#fieldKindLbl .fn-i');
+  t('2.569.0 Field Notes i: it is still a button inside the What is it? label row, with its words and tap handler',!!btn&&btn.tagName==='BUTTON'&&btn.parentElement.id==='fieldKindLbl'&&/^\s*What is it\?\s*$/.test(btn.parentElement.textContent)&&btn.getAttribute('aria-label')==='What these labels mean'&&/toggleFieldHint\(event\)/.test(btn.getAttribute('onclick')||''));
+  const svg=btn&&btn.querySelector('svg');
+  t('2.569.0 Field Notes i: drawn as a line SVG (1.8 stroke, round caps and joins, currentColor, no fill), no letter i standing in for the icon',!!svg&&svg.getAttribute('stroke')==='currentColor'&&svg.getAttribute('stroke-width')==='1.8'&&svg.getAttribute('stroke-linecap')==='round'&&svg.getAttribute('stroke-linejoin')==='round'&&svg.getAttribute('fill')==='none'&&svg.getAttribute('aria-hidden')==='true'&&btn.textContent.trim()==='');
+  const base=cssRules('.fn-i').join(' ');
+  t('2.569.0 Field Notes i: the button is a 48px hit area (the standard tap), shared by every role',/width:48px/.test(base)&&/height:48px/.test(base)&&/min-width:48px/.test(base)&&/min-height:48px/.test(base));
+  t('2.569.0 Field Notes i: no tile (no fill, no border, no round ring) in the shared rule',/background:none/.test(base)&&/border:0/.test(base)&&!/border-radius:50%/.test(base)&&!/background:var\(--surface\)/.test(base)&&!/background:#fff/.test(base)&&!/border:1(\.5)?px/.test(base));
+  const own=cssRules('body.own #sheet .fn-i').join(' ');
+  t('2.569.0 Field Notes i: the owner scope adds no white fill, outline or radius back on the i',!/background/.test(own)&&!/border/.test(own)&&!/#fff/i.test(own));
+  t('2.569.0 Field Notes i: the icon is a small 22px line drawing inside that hit area',/\.fn-i svg\{[^}]*width:22px;height:22px/.test(SRC));
+  t('2.569.0 Field Notes i: the old 28px round white tile is gone from the source',!/\.fn-i\{[^}]*width:28px/.test(SRC)&&!/\.fn-i\{[^}]*font:700/.test(SRC));
+  const chipsRules=cssRules('.chips').join(' ');
+  t('2.569.0 Field Notes chips: the shared chips gap is 8px',/gap:8px/.test(chipsRules));
+  const kindRules=['#fieldKindChips','body.own #fieldKindChips','body.shell #fieldKindChips'].map(cssRules).flat().join(' ');
+  t('2.569.0 Field Notes chips: the kind row has no gap of its own (no 5px or 6px override), so the shared gap applies to every role',!/(^|[;\s])(column-)?gap:/.test(kindRules)&&!/(^|[;\s])row-gap:/.test(kindRules));
+  t('2.569.0 Field Notes chips: phones under 390px wrap so a word never spills out of its chip; 390px and up keep one even row',/#fieldKindChips\{flex-wrap:wrap;\}/.test(SRC)&&/@media \(min-width:390px\)\{\s*#fieldKindChips\{flex-wrap:nowrap;\}/.test(SRC));
+  t('2.569.0 Field Notes: the label row lines the label and the icon up together with no extra bottom gap',cssRules('#fieldKindLbl').some(r=>/display:flex/.test(r)&&/align-items:center/.test(r)&&/margin-bottom:0/.test(r)));
+  // behavior unchanged: the five labels, and the i still opens/closes the same hint
+  t('2.569.0 Field Notes: the five chip names are unchanged',/FIELD_KINDS=\[\s*\{id:'note',n:'Note'[^\]]*\{id:'leak',n:'Leak'[^\]]*\{id:'damage',n:'Damage'[^\]]*\{id:'decision',n:'Decision'[^\]]*\{id:'punch',n:'Punch'/.test(SRC));
+  const hint=D.getElementById('fieldKindHint');hint.hidden=true;
+  $("toggleFieldHint({stopPropagation:function(){}})");const o1=hint.hidden;$("toggleFieldHint({stopPropagation:function(){}})");const o2=hint.hidden;
+  t('2.569.0 Field Notes: the i still opens and closes the same hint, with its five lines',o1===false&&o2===true&&hint.querySelectorAll('div b').length===5&&/Note[\s\S]*Leak[\s\S]*Damage[\s\S]*Decision[\s\S]*Punch/.test(hint.textContent));
+}catch(e){t('2.569.0 Field Notes info icon: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.568.0 - Choosers on white panels with no apostrophe, semicolon or backslash",/^2\.568\.0 - Choosers on white panels/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.568.0'&&/CACHE\s*=\s*'plumb-v2\.568\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.569.0 - Field Notes info icon with no apostrophe, semicolon or backslash",/^2\.569\.0 - Field Notes info icon/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.569.0'&&/CACHE\s*=\s*'plumb-v2\.569\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
