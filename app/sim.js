@@ -5350,7 +5350,7 @@ S('money-words');
   t('a late invoice is Past due: chip and notice',$("invStatusChip('overdue')").indexOf('>Past due<')>=0&&SRC.indexOf("'Invoice past due · '+site")>=0&&SRC.indexOf('Invoice overdue')<0);
   /* every swap: new words in, old words out */
   const IN=["'Paid\\u00a0'","' of\\u00a0'","'\\u00a0· owed\\u00a0'","'Under\\u00a0budget\\u00a0· '",'>Contracted</button>',"'Contracted','Paid'",'<span>Contracted</span>','<th class="n u-m25">Contracted</th>',"' contracted &middot; '","'Contract with'",'<i>contract ${fmtMoney(s)} · paid','— contract ${fmtMoney(contractSigned(c))}','paid over the contract</b>',"' from this contract. The original amount stays.'",'Budget, contracted, paid, and projected for the whole build on one sheet. Only your team sees it.',"<span>contracted</span>","'Payment':'Contract',",
-    "'The homeowner approves this from their own login.'",'See the homeowner\u2019s approval','Waiting for the homeowner to approve',"ICON.check+' Approved':'Waiting'",'The homeowner approves each item from their own login.','<span>Approved</span><b>${date}</b>','<div class="so-k">Homeowner</div>','Approved from the homeowner\u2019s own login.',"' \\u00b7 approved'",
+    "The homeowner approves this from their own login.</div>",'See the homeowner\u2019s approval','Waiting for the homeowner to approve','<div class="approve-ro off">Waiting</div>','Approved</button>',/*2.567.0: the Approved / Waiting chip moved from the card into the opened sheet*/'The homeowner approves each item from their own login.','<span>Approved</span><b>${date}</b>','<div class="so-k">Homeowner</div>','Approved from the homeowner\u2019s own login.',"' \\u00b7 approved'",
     '<h4>Upgrades &amp; credits</h4>','<span>Upgrades &amp; credits</span>','<div class="ld-sec">Upgrades &amp; overages</div>','No upgrades yet.','Total upgrades &amp; overages','<span>Upgrades &amp; overages</span>','<span>Upgrades minus credits</span>','No invoices yet. Bill the homeowner for upgrades and changes here.','its amount from upgrades &amp; credits.','Money the homeowner paid you. Add deposits and draws here. Payments on an invoice are entered on that invoice.','<div class="k">Upgrades &amp; payments</div>','<h2>Upgrades &amp; payments</h2>',
     '<span>Still owed</span>','<span>Invoiced</span></div>',"' paid on invoices</span></div>'",'<span>Paid outside invoices</span>','paid outside invoices.</div>','Deposits and draws that aren\u2019t on an invoice go here. Payments on an invoice are entered on that invoice and show here too.','Every payment so far came in on an invoice.',"overdue:'Past due',paid",'invoice & past-due alerts','Approval and past-due alerts for',
     'Projected final cost (optional)',"'<i>you set '",' · your cost <b>',"' loss'","'Delete this payment?'","'Payment deleted'",'It comes off this house\u2019s budget right away.','This cost is already in QuickBooks. Deleting it here won\u2019t remove it there, so delete it in QuickBooks too.','A credit lowers what the homeowner owes. A charge adds to it. The homeowner gets a notice that the invoice changed.',"n:'Money',d:'Budget, costs, and what the homeowner owes'",'Money is off for this role','Tap to add homeowner notes, allowances, or build-wide instructions.',"' credit':' still to pay'"];
@@ -7204,7 +7204,7 @@ await (async function(){
   /* ---------- 2.483.0: G6 words, Something's wrong on selection prices (server parts in functions/*.test.js) ---------- */
   t('G6: the history line for a deleted draft reads Draft deleted',J("HIST.what({kind:'draft_deleted'})")==='Draft deleted');
   t('2.483.0: the homeowner gets Something\u2019s wrong under a selection price (or allowance line)',SRC.indexOf("${(m||al)?FLAGS.slotHTML(p,'sel',s.id):''}")>=0);
-  t('2.483.0: the builder gets it under a priced selection, without opening the edit sheet',SRC.indexOf(`\${m?'<div onclick="event.stopPropagation()">'+FLAGS.slotHTML(P(),'sel',s.id)+'</div>':''}`)>=0);
+  t('2.483.0 / 2.567.0: the builder gets Something\u2019s wrong under a priced selection, now inside the opened sheet (never on the card face)',SRC.indexOf("(m?FLAGS.slotHTML(P(),'sel',s.id):'')")>=0&&!/FLAGS\.slotHTML/.test((SRC.split('function renderSelections(){')[1]||'').split('let editingSelId')[0]));
   t('2.483.0: a flag on a selection uses the sel target the rules and server accept',J("(function(){var h=FLAGS.innerHTML(P(),'sel','77');return h.indexOf(\"FLAGS.raise(\")>=0&&h.indexOf(\"'sel','77'\")>=0;})()")===true);
   /* ---------- 2.482.0: tell the other side (G1-G3) ---------- */
   const NDIFF=(pv,nx)=>J("JSON.stringify(Notify.diffs("+JSON.stringify(pv)+","+JSON.stringify(nx)+",'12 Elm'))");
@@ -8227,8 +8227,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.566.0 and Permit line behind circles",/^2\.566\.0 - Permit line behind circles$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.566.0'&&/CACHE\s*=\s*'plumb-v2\.566\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.567.0 and One-tap Selections cards",/^2\.567\.0 - One-tap Selections cards$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.567.0'&&/CACHE\s*=\s*'plumb-v2\.567\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8610,10 +8610,86 @@ t('10: privacy: photos and files need an email',priv.indexOf('For a full archive
 t('10: the builder deletion bullet names it',/If you are a builder<\/b>[^<]*[^]*?Before you delete, tap Download this house on each house you want to keep\. That download has no photo or document files; email support@siteplumb\.com first if you need those\./.test(priv));
 t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexOf('additional rights')>=0&&priv.indexOf('within the time the applicable law requires')>=0&&priv.indexOf('mailto:support@siteplumb.com')>=0);
 
+S('2.567.0 one-tap Selections');
+// ── 2.567.0 guard: a Selections card is ONE tap; the actions live in the opened sheet ──
+try{
+  const asB=()=>{$("state.session={role:'builder',name:'You'}");$("state.activeId='p1'");};
+  const _snap=$("JSON.stringify(P().selections)"),_sess=$("JSON.stringify(state.session)"),_aid=$("state.activeId");
+  $("window.__fl={a:FLAGS.allowed,t:FLAGS.attach}");
+  asB();$("_selFilter=null;P().selections.push({id:99901,room:'Exterior',cat:'Siding',item:'Guard siding',status:'selected',approved:true,note:'',price:1200})");$('renderSelections()');
+  const INTER='[onclick],button,a,input,select,textarea,[tabindex],[role="button"],[contenteditable]';
+  const rows=[...D.querySelectorAll('#selList .sel-row[data-sel]')];
+  t('2.567.0 one-tap: the builder list has selection cards',rows.length>0,rows.length);
+  const counts=rows.map(r=>[r].concat([...r.querySelectorAll(INTER)]).filter(e=>e.matches(INTER)).length);
+  t('2.567.0 one-tap: every card face has exactly one tap target (the card itself)',rows.length>0&&counts.every(n=>n===1)&&rows.every(r=>r.matches(INTER)&&/openEditSel\(/.test(r.getAttribute('onclick')||'')),counts.join(','));
+  const faceHTML=rows.map(r=>r.outerHTML).join('');
+  t('2.567.0 one-tap: the card face has no stepper tap, spec chip, approval chip, flag or trash',!/setSelStatus|stopPropagation|openSpec|openSignoffInfo|removeSel|sel-rm|approve-ro|spec-chip|flag-slot|Something/.test(faceHTML)&&rows.every(r=>r.querySelectorAll('.tl .tstep').length>0&&![...r.querySelectorAll('.tstep')].some(e=>e.hasAttribute('onclick'))));
+  const rsSrc=(SRC.split('function renderSelections(){')[1]||'').split('let editingSelId')[0];
+  t('2.567.0 one-tap: renderSelections no longer builds a tap-to-set timeline, a spec chip, a flag slot or a trash button',rsSrc.length>500&&!/selTimeline\(s\)|specChipHTML|FLAGS\.slotHTML|removeSel|sel-rm|setSelStatus|stopPropagation/.test(rsSrc));
+  t('2.567.0 one-tap: the intro line matches (no timeline tap)',/Tap a selection to open it\./.test(el('selInstr').innerHTML)&&!/tap a step on the timeline/i.test(el('selInstr').innerHTML));
+  // activating the card opens the sheet with the actions
+  const row=D.querySelector('#selList .sel-row[data-sel="99901"]'),sid=99901;
+  const sel0=$("P().selections.find(function(x){return x.id==="+sid+"})");
+  row.click();
+  let _why='';if(!el('selScrim').classList.contains('show')){try{$("openEditSel("+sid+")");_why='direct open ok; onclick='+row.getAttribute('onclick');}catch(e){_why='openEditSel threw: '+String(e&&e.message);}}
+  t('2.567.0 one-tap: tapping the card opens the Edit selection sheet',el('selScrim').classList.contains('show')&&el('selModalTitle').textContent==='Edit selection'&&el('selSaveBtn').textContent==='Save',_why+' title='+el('selModalTitle').textContent+' sid='+sid);
+  const acts=el('selActions'),tlb=el('selTimelineBox');
+  t('2.567.0 one-tap: the sheet has the status timeline, five steps, each setting the status',tlb.style.display!=='none'&&tlb.querySelectorAll('.tstep').length===5&&[...tlb.querySelectorAll('.tstep')].every(e=>/setSelStatus\(/.test(e.getAttribute('onclick')||'')));
+  t('2.567.0 one-tap: the sheet has the spec chip',acts.style.display!=='none'&&!!acts.querySelector('.spec-chip[onclick*="openSpec("]'));
+  t('2.567.0 one-tap: the sheet shows the homeowner approval (Approved or Waiting)',/Approved|Waiting/.test(acts.textContent)&&/Homeowner approval/.test(acts.textContent));
+  const del=acts.querySelector('button[onclick*="removeSel("]');
+  t('2.567.0 one-tap: the sheet has a Delete selection button',!!del&&/Delete selection/.test(del.textContent));
+  // delete still asks first and needs DELETE
+  const before=$("P().selections.length");
+  del.click();
+  t('2.567.0 one-tap: Delete selection? asks first, Delete stays off until DELETE is typed, nothing is removed yet',el('confirmDelScrim').classList.contains('show')&&el('cdTitle').textContent==='Delete selection?'&&el('cdGo').disabled===true&&$("P().selections.length")===before);
+  $("cdCancel()");
+  // spec chip and approval inside the sheet
+  acts.querySelector('.spec-chip').click();
+  t('2.567.0 one-tap: the spec chip in the sheet opens the install spec sheet',el('specScrim').classList.contains('show'));
+  $("closeSpec()");
+  // a status tap in the sheet writes the same as before and keeps the status picker in step
+  const tgt=sel0.status==='ordered'?'delivered':'selected';
+  const stepEls=[...tlb.querySelectorAll('.tstep')];const idx=$("SEL_STATUS").indexOf(tgt);
+  stepEls[idx].click();
+  t('2.567.0 one-tap: a timeline tap in the sheet sets the status (and the picker follows, so Save cannot undo it)',$("P().selections.find(function(x){return x.id==="+sid+"}).status")===tgt&&el('selStatus').value===tgt);
+  // Something's wrong lives in the sheet, never on the card
+  $("FLAGS.allowed=function(){return true;};FLAGS.attach=function(){};");
+  const priced=$("(function(){var s=P().selections.find(function(x){return x.id===99901;});return s?s.id:null;})()");
+  if(priced!=null){
+    $("renderSelections()");
+    t('2.567.0 one-tap: with flags on, the card face still has no Something\'s wrong',!/Something/.test(D.querySelector('#selList .sel-row[data-sel="'+priced+'"]').outerHTML));
+    $("openEditSel("+priced+")");
+    t('2.567.0 one-tap: with flags on, Something\'s wrong is inside the opened sheet',/Something.s wrong/.test(el('selActions').textContent));
+  } else t('2.567.0 one-tap: a priced selection exists to check the flag',false);
+  $("FLAGS.allowed=__fl.a;FLAGS.attach=__fl.t;");
+  $("closeAddSel()");
+  // Add has no card yet: no actions
+  $("openAddSel('Siding')");
+  t('2.567.0 one-tap: Add selection shows the Status picker and no actions',el('selActions').style.display==='none'&&el('selStatusPick').style.display!=='none'&&el('selTimelineBox').style.display==='none');
+  $("closeAddSel()");
+  // delete confirmed from the sheet removes it and closes the sheet
+  $("openEditSel("+sid+")");$("removeSel("+sid+")");$("cdConfirm()");
+  t('2.567.0 one-tap: confirming Delete removes the selection and closes the sheet',$("P().selections.some(function(x){return x.id==="+sid+"})")===false&&!el('selScrim').classList.contains('show'));
+  // homeowner card is unchanged: the same Approve power, no new one
+  const _hasP2=$("!!state.projects.find(function(x){return x.id==='p2'})");
+  const _snap2=_hasP2?$("JSON.stringify(state.projects.find(function(x){return x.id==='p2'}).selections)"):'[]';
+  if(_hasP2)$("state.projects.find(function(x){return x.id==='p2'}).selections.push({id:99902,room:'Exterior',cat:'Siding',item:'Guard siding',status:'selected',approved:false,note:'',price:1200})");
+  $("state.session={role:'client',site:'p2'}");$("clientTab='specs'");$('renderClient()');
+  const hrow=D.getElementById('clsel-99902');
+  t('2.567.0 one-tap: the homeowner card has no step, spec or delete taps and at most its one Approve button (no new powers, none removed)',!_hasP2||(!!hrow&&!hrow.querySelector('.tstep[onclick],.sel-rm,.spec-chip,.approve-ro')&&hrow.querySelectorAll('[onclick],button,a,input,select,textarea').length<=1&&(!hrow.querySelector('.cl-sign')||hrow.querySelector('.cl-sign').matches('button'))),hrow?hrow.outerHTML.slice(0,300):'no homeowner card (house p2 present: '+_hasP2+')');
+  const _hoSrc=((SRC.split('h+=`<div class="sec"><h2>Your selections</h2></div>`;')[1]||'').split('Upgrades &amp; payments')[0]);
+  t('2.567.0 one-tap: the homeowner card source keeps the read-only stepper and its Approve button, and adds no tap-to-set stepper, spec chip or delete',_hoSrc.length>300&&/selTimelineRO\(s\)/.test(_hoSrc)&&/clientSignoff\(/.test(_hoSrc)&&!/selTimeline\(s\)|setSelStatus|specChipHTML|removeSel|sel-rm/.test(_hoSrc));
+  $("closeAddSel()");
+  if(_hasP2)$("(function(){var q=state.projects.find(function(x){return x.id==='p2'}).selections;q.length=0;JSON.parse("+JSON.stringify(_snap2)+").forEach(function(x){q.push(x)});})()");
+  $("P().selections.length=0;JSON.parse("+JSON.stringify(_snap)+").forEach(function(x){P().selections.push(x)})");
+  $("state.session="+_sess+";state.activeId="+JSON.stringify(_aid)+";renderSelections()");
+}catch(e){t('2.567.0 one-tap: the sheet actions exist and run ('+String(e&&e.message).slice(0,80)+')',false);}
+
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.566.0 - Permit line behind circles with no apostrophe, semicolon or backslash",/^2\.566\.0 - Permit line behind circles/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.566.0'&&/CACHE\s*=\s*'plumb-v2\.566\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.567.0 - One-tap Selections cards with no apostrophe, semicolon or backslash",/^2\.567\.0 - One-tap Selections cards/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.567.0'&&/CACHE\s*=\s*'plumb-v2\.567\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

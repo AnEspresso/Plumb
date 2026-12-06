@@ -338,7 +338,12 @@
   .rec-photo-add{display:block;margin:var(--s-2) 0 var(--s-1);background:none;border:none;color:var(--oak-ink);font:inherit;font-size:var(--t-sm);font-weight:650;cursor:pointer;padding:0;}
   .chip.more{min-width:44px;letter-spacing:.16em;font-weight:800;}
   .item.closing{opacity:0;transform:translateX(40px);transition:opacity .3s,transform .3s;}
-  .sel-row .si{cursor:pointer;}
+  .sel-row[data-sel],.sel-row .si{cursor:pointer;}
+  .sel-row[data-sel]:focus-visible{outline:2px solid var(--oak);outline-offset:2px;}
+  #selActions .approve-ro{display:inline-flex;border:0;font-family:inherit;min-height:var(--tap);}
+  #selTimelineBox{margin-bottom:var(--s-3);}
+  #selActions .sel-del svg{width:18px;height:18px;flex:0 0 auto;}
+  #selActions .sel-del{display:flex;align-items:center;justify-content:center;gap:var(--s-2);width:100%;margin-top:var(--s-5);}
   .stage .sh{cursor:pointer;}
   .stage .sh .sn-chev{width:15px;height:15px;color:var(--ink-3);margin-left:var(--s-2);vertical-align:-2px;}
   .info-body{font-size:var(--t-sm);color:var(--ink-2);line-height:1.6;text-align:left;}
@@ -4258,11 +4263,13 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
       </div>
       </div>
       <div class="fld-label">Status</div>
-      <select id="selStatus" class="fld-select"></select>
+      <div id="selStatusPick"><select id="selStatus" class="fld-select"></select></div>
+      <div id="selTimelineBox" style="display:none"></div>
       <div class="fld-label">Note (optional)</div>
       <input id="selNote" placeholder="e.g. confirm finish before ordering" oninput="selNoteHint()">
       <div class="fld-hint">The homeowner sees this note.</div>
       <div id="selNoteWarn" class="fld-hint hide c-clay">⚠ This reads like a cost note, and the homeowner will see it. Keep costs in Money.</div>
+      <div id="selActions" style="display:none"></div>
 </div>
 <div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" onclick="closeAddSel()">Cancel</button><button class="b1 b-go btn btn-primary" id="selSaveBtn" onclick="saveSel()">Add</button></div></div>
   </div>
@@ -5208,7 +5215,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.566.0 - Permit line behind circles';   /* 12/6: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
+const PLUMB_VERSION='2.567.0 - One-tap Selections cards';   /* 12/6: 2.567.0: each Selections card is one tap that opens the selection; status, spec, approval, Something's wrong and delete live in the opened sheet. Earlier: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5227,7 +5234,7 @@ const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
 const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.566.0';     /* keep in sync with sw.js CACHE on each deploy */
+const SW_CACHE_EXPECTED='plumb-v2.567.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -17713,7 +17720,7 @@ function specChipHTML(s){const st=specStatus(s);let cls,txt;
   else if(st.complete){cls='ok';txt=ICON.check+' Spec ready';}
   else if(st.homeownerPending.length){cls='ho';txt=st.homeownerPending.length+' for homeowner';}
   else{cls='warn';txt=st.requiredMissing.length+' to confirm';}
-  return `<span class="spec-chip ${cls}" onclick="event.stopPropagation();openSpec(${s.id})">${txt}</span>`;}
+  return `<span class="spec-chip ${cls}" onclick="openSpec(${s.id})">${txt}</span>`;}
 function specReadoutHTML(s){const st=specStatus(s);if(!st.total)return '';
   const filled=st.fields.filter(x=>String(x.value).trim());const miss=st.requiredMissing;
   if(!filled.length&&!miss.length)return '';
@@ -17730,7 +17737,7 @@ function openSpec(id){
   _specCustomDraft=(s.specCustom||[]).map(c=>({label:c.label||'',who:c.who||'builder',required:!!c.required,value:c.value||''}));
   document.getElementById('specSub').textContent=(s.item||'(unspecified)')+' · '+(s.cat||'');
   renderSpecEditor(s);document.getElementById('specScrim').classList.add('show');}
-function closeSpec(){document.getElementById('specScrim').classList.remove('show');_specId=null;_specCustomDraft=[];
+function closeSpec(){document.getElementById('specScrim').classList.remove('show');_specId=null;_specCustomDraft=[];try{selActionsDraw();}catch(e){}
   if(navPacketStillOpen()){try{refreshPacket();}catch(e){}}
   try{houseMaybeResume();}catch(e){}}
 function renderSpecEditor(s){
@@ -17771,13 +17778,14 @@ function saveSpec(){const s=(P().selections||[]).find(x=>x.id===_specId);if(!s){
 function openSpecBlock(sub,gaps){closeReady();if(sub){openPacket(sub.id);return;}}
 const SEL_NEXT={pending:'selected',selected:'ordered',ordered:'delivered',delivered:'installed',installed:'pending'};
 function selMoney(n){if(n==null||n==='')return '';n=Number(n);if(isNaN(n))return '';if(n===0)return 'Included';return (n<0?'−':'+')+fmtMoney(Math.abs(n));}
+/* 2.567.0: the tap-to-set timeline now lives only in the opened selection sheet (selActionsDraw); the card face uses selTimelineRO. */
 function selTimeline(s){
   const cur=SEL_STATUS.indexOf(s.status);const lastI=SEL_STATUS.length-1;
   return `<div class="tl">`+SEL_STATUS.map((st,i)=>{
     const completed=cur>=0&&(i<cur||(i===cur&&cur===lastI));
     const cls=cur<0?'':(completed?'done':'')+(i===cur?' cur':'');
     const chk=completed?'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 6"/></svg>':'';
-    return `<div class="tstep ${cls}" onclick="event.stopPropagation();setSelStatus(${s.id},'${st}')">${`<div class="dot">${chk}</div>`}<div class="tlbl">${SEL_LABEL[st]}</div></div>`;
+    return `<div class="tstep ${cls}" onclick="setSelStatus(${s.id},'${st}')">${`<div class="dot">${chk}</div>`}<div class="tlbl">${SEL_LABEL[st]}</div></div>`;
   }).join('')+`</div>`;
 }
 const SEL_ORDER_ASK='This selection has not been approved by the homeowner yet. Mark it ordered anyway?';
@@ -17786,7 +17794,7 @@ function setSelStatus(id,st,_ok){const s=P().selections.find(x=>x.id===id);if(!s
   if(st==='installed'&&!selCanInstall(s)){
     toast(!s.approved?'The homeowner hasn\u2019t approved this yet, so it can\u2019t be marked Installed.':'The crew hasn\u2019t confirmed these instructions yet, so it can\u2019t be marked Installed.');return;}
   if(st==='ordered'&&s.status!=='ordered'&&!s.approved&&!_ok){selOrderAsk(()=>setSelStatus(id,st,true));return;}
-  Data.updateSelection(id,{status:st});logEvent('selectionStatus',(s.item||'')+' → '+st);renderSelections();toast((s.item||'Selection')+': '+SEL_LABEL[st]);}
+  Data.updateSelection(id,{status:st});logEvent('selectionStatus',(s.item||'')+' → '+st);if(editingSelId===id){try{fillSelStatus(st);}catch(e){}}renderSelections();toast((s.item||'Selection')+': '+SEL_LABEL[st]);}
 function selTimelineRO(s){
   const cur=SEL_STATUS.indexOf(s.status);const lastI=SEL_STATUS.length-1;
   return `<div class="tl mt-2">`+SEL_STATUS.map((st,i)=>{
@@ -17823,7 +17831,7 @@ function renderSelections(){
   // special instructions
   const ins=document.getElementById('selInstr');
   const note=(P().selNotes||'').trim();
-  ins.innerHTML=`<div class="sel-intro mb-3">Tap a selection to edit it · tap a step on the timeline to set its status. The homeowner approves each item from their own login.</div><div class="sel-instr ${note?'':'empty'}" onclick="openSelNotes()">
+  ins.innerHTML=`<div class="sel-intro mb-3">Tap a selection to open it. The homeowner approves each item from their own login.</div><div class="sel-instr ${note?'':'empty'}" onclick="openSelNotes()">
     <div class="sih"><span>Special instructions</span><span class="ed">Edit</span></div>
     <div class="sib">${note?esc(note):'Tap to add homeowner notes, allowances, or build-wide instructions.'}</div></div>`;
   // upcharge ledger (overages / credits / net / payments / outstanding)
@@ -17861,16 +17869,14 @@ function renderSelections(){
     if(!inCat.length)return '';
     return `<div class="sel-room">${esc(cat)}</div>`+inCat.map(s=>{
       const m=selMoney(s.price);const cls=Number(s.price)>0?'up':Number(s.price)<0?'cr':'std';
-      return `<div class="sel-row" data-sel="${s.id}">
-        <div class="si" onclick="openEditSel(${s.id})">
+      /* 2.567.0: the whole card is one tap that opens the selection. The face is a read-only summary (name, price, room, the step line);
+         status, spec, approval, Something's wrong and delete all live in the opened sheet (selActionsHTML). */
+      return `<div class="sel-row" data-sel="${s.id}" role="button" tabindex="0" onclick="openEditSel(${s.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openEditSel(${s.id});}">
+        <div class="si">
           <div class="it">${esc(s.item||'(unspecified)')}${m?`<span class="price ${cls}">${m}</span>`:''}</div>
           <div class="ct">${esc(s.room||'—')}${s.note?' · '+esc(s.note):''}</div>
-          ${selTimeline(s)}
-          ${m?'<div onclick="event.stopPropagation()">'+FLAGS.slotHTML(P(),'sel',s.id)+'</div>':''}
-          <div class="spec-line">${specChipHTML(s)}</div>
+          ${selTimelineRO(s)}
         </div>
-        <span class="approve-ro ${s.approved?'on':'off'}" onclick="${s.approved?`openSignoffInfo(${s.id})`:`toast('The homeowner approves this from their own login.')`}" title="${s.approved?'See the homeowner’s approval':'Waiting for the homeowner to approve'}">${s.approved?ICON.check+' Approved':'Waiting'}</span>
-        <button class="sel-rm" onclick="removeSel(${s.id})">${ICON.trash}</button>
       </div>`;}).join('');
   };
   const emptyRow=cat=>`<div class="sel-room">${esc(cat)}</div><div class="sel-empty-row" onclick="openAddSel('${cat.replace(/'/g,"\\'")}')"><span>No selection yet</span><span class="addlink">＋ Add</span></div>`;
@@ -17881,8 +17887,29 @@ function renderSelections(){
   // while filtering, collapse the instructions + ledger so the filtered list sits directly under the counters and the change is visible
   const _ins=document.getElementById('selInstr');if(_ins)_ins.style.display=_selFilter?'none':'';
   const _sum=document.getElementById('selSummary');if(_sum)_sum.style.display=_selFilter?'none':'';
+  try{selActionsDraw();}catch(e){}
 }
 let editingSelId=null;
+/* 2.567.0: the actions that used to sit on the card now live in the opened selection (edit only; Add has no card yet).
+   Same functions, same confirms, same writes as before: setSelStatus, openSpec, openSignoffInfo, FLAGS, removeSel (Delete selection? / type DELETE). */
+function selActionsHTML(s){
+  const m=selMoney(s.price);
+  const appr=s.approved
+    ?`<button type="button" class="approve-ro on" onclick="openSignoffInfo(${s.id})" title="See the homeowner’s approval">${ICON.check} Approved</button>`
+    :`<div class="approve-ro off">Waiting</div><div class="fld-hint">The homeowner approves this from their own login.</div>`;
+  return `<div class="fld-label">Install spec</div><div class="spec-line">${specChipHTML(s)}</div>`
+    +`<div class="fld-label">Homeowner approval</div>${appr}`
+    +(m?FLAGS.slotHTML(P(),'sel',s.id):'')
+    +`<button type="button" class="btn btn-danger sel-del" onclick="removeSel(${s.id})">${ICON.trash} Delete selection</button>`;}
+function selActionsDraw(){
+  const a=document.getElementById('selActions'),tb=document.getElementById('selTimelineBox'),pick=document.getElementById('selStatusPick');
+  if(!a||!tb||!pick)return;
+  const open=document.getElementById('selScrim').classList.contains('show');
+  const s=(editingSelId!=null)?(P().selections||[]).find(x=>x.id===editingSelId):null;
+  if(open&&editingSelId!=null&&!s){closeAddSel();return;}   /* the selection is gone (deleted here or on another phone) */
+  a.innerHTML=s?selActionsHTML(s):'';a.style.display=s?'':'none';
+  tb.innerHTML=s?selTimeline(s):'';tb.style.display=s?'':'none';
+  pick.style.display=s?'none':'';}
 function fillSelStatus(cur){document.getElementById('selStatus').innerHTML=SEL_STATUS.map(s=>`<option value="${s}" ${s===cur?'selected':''}>${SEL_LABEL[s]}</option>`).join('');}
 const CAT_ROOMS={
   'Siding':['Siding','Gutters','Deck / Porch','Whole House'],
@@ -17980,7 +18007,7 @@ function selAllowRefresh(){
 function selMoneyBoxShow(){const b=document.getElementById('selMoneyBox');if(b)b.style.display=moneyHidden('selm')?'none':'';}
 function openAddSel(presetCat){editingSelId=null;selMoneyBoxShow();document.getElementById('selModalTitle').textContent='Add selection';document.getElementById('selSaveBtn').textContent='Add';
   document.getElementById('selItem').value='';document.getElementById('selNote').value='';try{selNoteHint();}catch(e){}document.getElementById('selPrice').value='';setSelPriceKind(false);fillSelAllow(null);
-  document.getElementById('selCat').innerHTML=SEL_CATS.map(c=>`<option ${c===presetCat?'selected':''}>${c}</option>`).join('');fillSelStatus('selected');fillSelRoom('');
+  document.getElementById('selCat').innerHTML=SEL_CATS.map(c=>`<option ${c===presetCat?'selected':''}>${c}</option>`).join('');fillSelStatus('selected');fillSelRoom('');selActionsDraw();
   document.getElementById('selScrim').classList.add('show');}
 function openEditSel(id){const s=P().selections.find(x=>x.id===id);if(!s)return;editingSelId=id;selMoneyBoxShow();
   document.getElementById('selModalTitle').textContent='Edit selection';document.getElementById('selSaveBtn').textContent='Save';
@@ -17990,7 +18017,7 @@ function openEditSel(id){const s=P().selections.find(x=>x.id===id);if(!s)return;
   document.getElementById('selPrice').value=(s.price==null?'':fmtPlain(Math.abs(s.price)));setSelPriceKind(Number(s.price)<0);fillSelAllow(s);
   document.getElementById('selNote').value=s.note||'';try{selNoteHint();}catch(e){}
   fillSelStatus(s.status||'selected');
-  document.getElementById('selScrim').classList.add('show');}
+  document.getElementById('selScrim').classList.add('show');selActionsDraw();}
 function closeAddSel(){document.getElementById('selScrim').classList.remove('show');editingSelId=null;}
 /* 2.525.0: the selection note rides to the homeowner and crew phones (live walk: "overage logged in job costs" on the homeowner's Selections). */
 function selNoteHint(){const v=((document.getElementById('selNote')||{}).value)||'';const w=document.getElementById('selNoteWarn');
@@ -18049,7 +18076,7 @@ function saveSel(){const room=selRoomValue(),cat=document.getElementById('selCat
 function removeSel(id){const s=P().selections.find(x=>x.id===id);if(!s)return;
   const m=selMoney(s.price);
   confirmDelete({title:'Delete selection?',body:'\u201c'+esc(s.item||'')+'\u201d'+(m&&m!=='Included'?' ('+esc(m)+')':'')+'<br><br>Removes it from the spec sheet and its amount from upgrades &amp; credits. This can\u2019t be undone.',onConfirm:()=>{
-  Data.removeSelection(id);renderSelections();toast('Selection deleted');}});}
+  Data.removeSelection(id);closeAddSel();renderSelections();toast('Selection deleted');}});}
 function openSelNotes(){document.getElementById('selNotesText').value=P().selNotes||'';document.getElementById('selNotesScrim').classList.add('show');}
 function closeSelNotes(){document.getElementById('selNotesScrim').classList.remove('show');}
 function saveSelNotes(){Data.setSelNotes(document.getElementById('selNotesText').value.trim());logEvent('selNotes','updated');closeSelNotes();renderSelections();toast('Instructions saved');}
