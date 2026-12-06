@@ -46,6 +46,9 @@
     mix-blend-mode:multiply;}
 
   body.chrome-dark{background:var(--night);}
+  /* 2.570.0: an opaque Refined Paper strip fixed behind the status bar / Dynamic Island. Nothing can scroll or paint under the clock.
+     Zero height off iPhone (no inset). Below every sheet, scrim, lightbox and the tour, above all page content. */
+  #topInset{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#EDE8DD;pointer-events:none;z-index:var(--z-inset);}
 
   /* iOS caret/zoom fix: any focusable text field must be >=16px or Safari
      zooms on focus, which hijacks the cursor-drag (page pans instead of the
@@ -184,7 +187,7 @@
   .tab span{font-size:var(--t-sm);font-weight:600;white-space:nowrap;}
   .tab.on{color:var(--ink);}.tab.on svg{stroke-width:2.1;}
 
-  .scrim{position:absolute;inset:0;background:rgba(20,18,14,.34);backdrop-filter:blur(3px);opacity:0;
+  .scrim{position:absolute;inset:0;background:rgba(20,18,14,.45);opacity:0;
     pointer-events:none;transition:opacity .3s;z-index:var(--z-nav);}
   .scrim.show{opacity:1;pointer-events:auto;}
   #sheet{position:absolute;left:0;right:0;bottom:0;z-index:var(--z-sheet);background:var(--paper);border-radius:var(--r-lg) var(--r-lg) 0 0;
@@ -360,8 +363,8 @@
   .devpanel.show{display:flex;animation:rise .35s;}
   /* owner-only floating Workbench launcher — above sheets so census can run on People, etc. */
   #devDot{position:fixed;left:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:var(--z-sheet);width:34px;height:34px;border-radius:50%;
-    border:1px solid rgba(233,227,215,.25);background:rgba(21,19,15,.82);color:var(--mist);font-size:var(--t-sm);line-height:1;
-    display:none;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.22);cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
+    border:1px solid rgba(233,227,215,.25);background:#15130F;color:var(--mist);font-size:var(--t-sm);line-height:1;
+    display:none;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.22);cursor:pointer;}
   #devDot.show{display:flex;}
   body:has([id$="Scrim"].show) #devDot{display:none!important;}
   .dev-head{padding:max(var(--s-4),env(safe-area-inset-top)) var(--s-6) var(--s-4);display:flex;align-items:center;justify-content:space-between;
@@ -870,7 +873,7 @@
   .ss-trigger.placeholder .ss-k{color:var(--ink-3);}
   .ss-trigger .ss-k{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:var(--t-md);font-weight:500;letter-spacing:normal;}
   .ss-trigger .ss-chev{width:18px;height:18px;color:var(--ink-3);flex:none;}
-  .ss-scrim{position:absolute;inset:0;z-index:var(--z-sheet-2);background:rgba(20,18,14,.55);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .25s ease;display:flex;align-items:flex-end;justify-content:center;}
+  .ss-scrim{position:absolute;inset:0;z-index:var(--z-sheet-2);background:rgba(20,18,14,.6);opacity:0;pointer-events:none;transition:opacity .25s ease;display:flex;align-items:flex-end;justify-content:center;}
   .ss-scrim.show{opacity:1;pointer-events:auto;}
   .ss-sheet{width:100%;max-width:430px;background:var(--paper);border-radius:var(--r-lg) var(--r-lg) 0 0;padding:var(--s-2) var(--s-5) var(--s-6);transform:translateY(100%);transition:transform .32s cubic-bezier(.32,.72,0,1);display:flex;flex-direction:column;max-height:82%;box-shadow:0 -12px 44px rgba(20,18,14,.22);}
   .ss-scrim.show .ss-sheet{transform:translateY(0);}
@@ -1382,7 +1385,7 @@
   #promptScrim,#webPickScrim{z-index:var(--z-sheet-2) !important;}
   #specScrim,#docScrim,#recScrim,#pktLogScrim,#readyScrim,#bkScrim,#dayScrim,#idleScrim,#invScrim,#payScrim{z-index:var(--z-sheet-2);}
   #confirmDelScrim,#confirmScrim{z-index:var(--z-toast);}   /* confirm always sits above the sheet that asked for it */
-.pmodal-scrim{position:absolute;inset:0;z-index:var(--z-sheet);background:rgba(20,18,14,.55);backdrop-filter:blur(6px);
+.pmodal-scrim{position:absolute;inset:0;z-index:var(--z-sheet);background:rgba(20,18,14,.6);
     display:none;align-items:center;justify-content:center;padding:var(--s-6);}
   .pmodal-scrim.show{display:flex;}
   .pmodal{background:var(--paper);border-radius:var(--r-lg);padding:var(--s-4) var(--s-6) var(--s-5);width:100%;max-width:330px;
@@ -2034,7 +2037,7 @@ body.own .hs-split > .hs-home,body.shell .hs-split > .hs-home{border-left-color:
   --shadow-lift:0 2px 6px rgba(27,25,22,.06),0 18px 48px rgba(27,25,22,.10);
 
   /* Layers — five, named. No other z-index may exist. */
-  --z-nav:100; --z-sheet:200; --z-sheet-2:210; --z-toast:300; --z-tour:400;
+  --z-inset:90; --z-nav:100; --z-sheet:200; --z-sheet-2:210; --z-toast:300; --z-tour:400;
 }
 
 /* ── Base ─────────────────────────────────────────────────────────── */
@@ -2096,9 +2099,8 @@ h3,.title-row{font-size:var(--t-lg);font-family:var(--f-sans);font-weight:600;le
    64 overlay ids end in Scrim. 61 use this shell. guestScrim and
    legalDocScrim stay full-screen.
    Same handle, same title row, same padding, same Done placement.     */
-.sheet-scrim{position:fixed;inset:0;z-index:var(--z-sheet);background:rgba(27,25,22,.38);
-  display:none;align-items:flex-end;justify-content:center;
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
+.sheet-scrim{position:fixed;inset:0;z-index:var(--z-sheet);background:rgba(27,25,22,.5);   /* 2.570.0: dim only, never blur: the wording behind a sheet stays sharp */
+  display:none;align-items:flex-end;justify-content:center;}
 .sheet-scrim.show{display:flex;}
 .sheet-scrim.sheet-2{z-index:var(--z-sheet-2);}           /* a sheet over a sheet */
 .sheet{width:100%;max-width:560px;max-height:92vh;display:flex;flex-direction:column;
@@ -3687,6 +3689,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 </head>
 <body>
+<div id="topInset" aria-hidden="true"></div>
 <div class="device">
 
   <!-- ───── LOGIN / SPLASH ───── -->
@@ -5224,7 +5227,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.569.0 - Field Notes info icon';   /* 12/6: 2.569.0: the Field Notes composer's i is a small line icon that sits with the What is it? label (48px hit area, no white tile) and the kind chips use the shared 8px chips gap, for the builder, crew and homeowner. Earlier: 2.568.0: the shared openChoice sheet (Money More, Calendar More, Needs attention, Download this house, Documents audience, Packet More) puts its rows in one white panel with the SVG chevron. Earlier: 2.567.0: each Selections card is one tap that opens the selection; status, spec, approval, Something's wrong and delete live in the opened sheet. Earlier: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
+const PLUMB_VERSION='2.570.0 - No blur and nothing under the clock';   /* 12/6: 2.569.0: the Field Notes composer's i is a small line icon that sits with the What is it? label (48px hit area, no white tile) and the kind chips use the shared 8px chips gap, for the builder, crew and homeowner. Earlier: 2.568.0: the shared openChoice sheet (Money More, Calendar More, Needs attention, Download this house, Documents audience, Packet More) puts its rows in one white panel with the SVG chevron. Earlier: 2.567.0: each Selections card is one tap that opens the selection; status, spec, approval, Something's wrong and delete live in the opened sheet. Earlier: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5243,7 +5246,7 @@ const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
 const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.569.0';     /* keep in sync with sw.js CACHE on each deploy */
+const SW_CACHE_EXPECTED='plumb-v2.570.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */

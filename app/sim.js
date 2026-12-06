@@ -107,7 +107,7 @@ t('CSS z-index is only named tokens', (function(){
   }
   const css=blocks.join('\n');
   const vals=[...css.matchAll(/z-index:\s*([^;}]+)/g)].map(m=>m[1].trim().replace(/\s*!important/,'').trim());
-  return vals.length>0 && vals.every(v=>/^var\(--z-(nav|sheet|sheet-2|toast|tour)\)$/.test(v));
+  return vals.length>0 && vals.every(v=>/^var\(--z-(inset|nav|sheet|sheet-2|toast|tour)\)$/.test(v));
 })());
 t('pmodal-scrim also has sheet-scrim', /class="[^"]*\bpmodal-scrim\b[^"]*\bsheet-scrim\b/.test(SRC));
 t('sheet-head Done is on overlays', SRC.indexOf('class="sheet-head"')>=0 && SRC.split('class="sheet-head"').length>50);
@@ -8227,8 +8227,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.569.0 and Field Notes info icon",/^2\.569\.0 - Field Notes info icon$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.569.0'&&/CACHE\s*=\s*'plumb-v2\.569\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.570.0 and No blur and nothing under the clock",/^2\.570\.0 - No blur and nothing under the clock$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.570.0'&&/CACHE\s*=\s*'plumb-v2\.570\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8760,8 +8760,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.569.0 - Field Notes info icon with no apostrophe, semicolon or backslash",/^2\.569\.0 - Field Notes info icon/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.569.0'&&/CACHE\s*=\s*'plumb-v2\.569\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.570.0 - No blur and nothing under the clock with no apostrophe, semicolon or backslash",/^2\.570\.0 - No blur and nothing under the clock/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.570.0'&&/CACHE\s*=\s*'plumb-v2\.570\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -8774,6 +8774,31 @@ $(`(function(){var s=window.__hxSave;closePrintPreview();state.projects=s.projec
 }
 
 /* ════ 2.533.0 · POLISH: selection id never reused, offline crew packet, contract total, ordered check ════ */
+S('2.570.0 no blur, nothing under the clock');
+// ── 2.570.0 guard (CSS source): Peter does not want any wording or UI blurred, anywhere. The only blur in the app was backdrop-filter on the
+// sheet scrims (and the Workbench gear), which blurred the page wording that shows above and behind every open sheet. Sheets now dim only.
+// And an opaque Refined Paper strip is fixed behind the status bar, so nothing can ever scroll or paint under the clock.
+try{
+  const stripC=x=>x.replace(/\/\*[\s\S]*?\*\//g,'');
+  const CSSALL=stripC(SRC.split('<style').slice(1).map(x=>x.split('</style>')[0]).join('\n'));
+  t('2.570.0 no blur: there is no backdrop-filter anywhere in the app CSS (allow-list: none)',!/backdrop-filter\s*:/i.test(CSSALL),(CSSALL.match(/[^{};]*backdrop-filter\s*:[^;}]*/ig)||[]).join(' | ').slice(0,140));
+  const fb=(CSSALL.match(/[^{}]*\{[^{}]*(?<![-\w])filter\s*:\s*[^;}]*blur\([^{}]*\}/ig)||[]).map(x=>x.trim().split('{')[0].trim());
+  t('2.570.0 no blur: the only filter:blur left is the tour orb glow (decoration on the orb itself, never over text)',fb.length===2&&fb.every(x=>/^#tourOrb$|^@keyframes orbTap|^\d+%$|^0%|^32%|^100%/.test(x)||/orbTap/.test(x)||x==='#tourOrb'),fb.join(' | ').slice(0,140));
+  ['.scrim','.sheet-scrim','.ss-scrim','.pmodal-scrim'].forEach(sel=>{
+    const rs=[];const re=/([^{}@]+)\{([^{}]*)\}/g;let m;while((m=re.exec(CSSALL))){const sels=m[1].split(',').map(x=>x.trim());if(sels.indexOf(sel)>=0)rs.push(m[2]);}
+    t('2.570.0 sheet dim: '+sel+' still dims the page (a rgba background) and has no blur',rs.some(r=>/background:\s*rgba\(\d+,\s*\d+,\s*\d+,\s*\.[4-6]\d*\)/.test(r))&&!rs.some(r=>/blur/.test(r)),rs.join(' | ').slice(0,100));
+  });
+  t('2.570.0 the Workbench gear is a solid dark dot (opaque fill, no blur)',/#devDot\{[^}]*background:#15130F/.test(CSSALL)&&!/#devDot\{[^}]*blur/.test(CSSALL));
+  const strip=(CSSALL.match(/#topInset\{([^}]*)\}/)||[,''])[1];
+  t('2.570.0 top strip: #topInset is fixed to the top edge, full width, as tall as the status bar inset',/position:fixed/.test(strip)&&/top:0/.test(strip)&&/left:0/.test(strip)&&/right:0/.test(strip)&&/height:env\(safe-area-inset-top\)/.test(strip),strip);
+  t('2.570.0 top strip: opaque Refined Paper, takes no taps',/background:#EDE8DD\s*(;|$)/.test(strip)&&/pointer-events:none/.test(strip),strip);
+  const zs=(strip.match(/z-index:var\(--z-inset\)/)||[]).length===1,zi=+((CSSALL.match(/--z-inset:\s*(\d+)/)||[,0])[1]),zn=+((CSSALL.match(/--z-nav:\s*(\d+)/)||[,0])[1]),zsh=+((CSSALL.match(/--z-sheet:\s*(\d+)/)||[,0])[1]);
+  t('2.570.0 top strip: it sits above page content but below the nav scrim, every sheet, the lightbox and the tour',zs&&zi>0&&zi<zn&&zn<zsh,[zi,zn,zsh].join(','));
+  t('2.570.0 top strip: the element is in the page right after <body>, hidden from screen readers',/<body>\s*<div id="topInset" aria-hidden="true"><\/div>/.test(SRC));
+  t('2.570.0 top strip: header padding still uses the safe-area inset itself (no double padding was added to the headers)',/header\{padding:max\(var\(--s-3\),env\(safe-area-inset-top\)\)/.test(SRC));
+  t('2.570.0 earlier guards stay: 2.568.0 openChoice white panel, the qa.js clipped-text check, and the 2.569.0 Field Notes i guard',/function openChoice/.test(SRC)&&/text clipped inside an ancestor/.test(fs.readFileSync(path.join(__dirname,'qa.js'),'utf8'))&&/\.fn-i svg\{[^}]*width:22px/.test(SRC));
+}catch(e){t('2.570.0 no blur, nothing under the clock: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+
 S('2.559.0 house switcher');
 {
   asBuilder();
