@@ -1046,8 +1046,11 @@
   #logPickScrim h4{color:var(--ink);letter-spacing:.06em;margin:0 0 var(--s-2);font-size:var(--t-xl);}
   #logPickScrim .fn-tag{text-align:center;font-family:'Source Serif 4',Georgia,serif;font-style:italic;font-weight:400;font-size:var(--t-sm);line-height:1.35;color:var(--oak-ink);margin:0 0 var(--s-4);}
   #logPickScrim .fn-ask{font-size:var(--t-sm);font-weight:650;color:var(--ink);letter-spacing:.01em;margin:0 0 var(--s-2);text-align:left;}
-  .fn-i{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin-left:var(--s-2);border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink-3);font:700 12px/1 inherit;vertical-align:middle;cursor:pointer;padding:0;}
-  .fn-i:active{transform:scale(.94);}
+  /* 2.569.0: the i is a small line icon that sits with the label (no tile, no ring). The button is a 48px hit area; only the 22px icon shows. */
+  .fn-i{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;min-height:48px;margin:0 0 0 -8px;border:0;border-radius:12px;background:none;color:var(--ink-3);vertical-align:middle;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;}
+  .fn-i svg{width:22px;height:22px;display:block;flex:none;}
+  .fn-i:active{color:var(--ink);}
+  #fieldKindLbl{display:flex;align-items:center;margin-bottom:0;}
   .fn-hint{margin:0 0 var(--s-4);padding:var(--s-2) var(--s-3);border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--line);font-size:var(--t-sm);line-height:1.45;color:var(--ink-2);}
   .fn-hint[hidden]{display:none;}
   .fn-hint b{color:var(--ink);font-weight:700;margin-right:var(--s-2);}
@@ -1061,8 +1064,15 @@
     .chip{min-height:var(--tap);padding:0 var(--s-4);}
     #fieldKindChips .chip{padding:0 var(--s-1);}
   }
-  #fieldKindChips{flex-wrap:nowrap;gap:5px;}
-  #fieldKindChips .chip{flex:1 1 0;min-width:0;padding:0 var(--s-1);font-size:var(--t-sm);text-align:center;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;line-height:1;}
+  /* 2.569.0: even spacing. Gap is the shared .chips gap (8px). Phones narrower than 390px wrap 3 + 2 so a word never spills out of its chip; 390px and up keep one even row. */
+  #fieldKindChips{flex-wrap:wrap;}
+  #fieldKindChips .chip{flex:1 1 28%;min-width:0;padding:0 var(--s-1);font-size:var(--t-sm);text-align:center;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;line-height:1;}
+  @media (min-width:390px){
+    #fieldKindChips{flex-wrap:nowrap;}
+    #fieldKindChips .chip{flex:1 1 0;padding:0;}
+  }
+  html[data-ts="l"] #fieldKindChips,html[data-ts="xl"] #fieldKindChips{flex-wrap:wrap;}
+  html[data-ts="l"] #fieldKindChips .chip,html[data-ts="xl"] #fieldKindChips .chip{flex:1 1 28%;}
   .ppl-gate{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;width:100%;padding:var(--s-3) 0;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;}
   .ppl-gate .si{flex:1;min-width:0;}
   .ppl-gate .n{font-weight:650;font-size:var(--t-md);}
@@ -2897,9 +2907,8 @@ body.own #companyBody .own-panel .set-row:active{background:var(--surface-2);}
 /* Field Notes (the entry sheet): 48px kind chips and "i", white inputs and photo box, Cancel + Send bar */
 body.own #sheet .sub{font-size:var(--t-md);color:var(--ink-2);}
 body.own #sheet .field-k{font-size:var(--t-sm);font-weight:700;color:var(--ink-2);display:flex;align-items:center;}
-body.own #sheet .fn-i{width:48px;height:48px;min-width:48px;min-height:48px;margin-left:var(--s-2);border:1.5px solid var(--ov-edge);border-radius:12px;background:#fff;color:var(--ink);font:700 var(--t-md)/1 inherit;}
+body.own #sheet .fn-i{color:var(--ink-2);}
 body.own #sheet .fn-hint{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:var(--t-md);color:var(--ink-2);}
-body.own #fieldKindChips{gap:6px;}
 body.own #fieldKindChips .chip{height:48px;min-height:48px;border:1.5px solid var(--ov-edge);border-radius:12px;background:#fff;color:var(--ink);font-size:var(--t-sm);font-weight:600;}
 body.own #fieldKindChips .chip.on{background:var(--ink);border-color:var(--ink);color:#fff;}
 html[data-ts="l"] body.own #fieldKindChips,html[data-ts="xl"] body.own #fieldKindChips{flex-wrap:wrap;}
@@ -4974,7 +4983,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
       </div>
       <input type="file" id="file" accept="image/*" hidden onchange="onPhoto(event)">
     </div>
-    <div class="field-k" id="fieldKindLbl" style="display:none">What is it? <button type="button" class="fn-i" onclick="toggleFieldHint(event)" aria-label="What these labels mean">i</button></div>
+    <div class="field-k" id="fieldKindLbl" style="display:none">What is it? <button type="button" class="fn-i" onclick="toggleFieldHint(event)" aria-label="What these labels mean"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><path d="M12 7.8v.01"/></svg></button></div>
     <div class="chips" id="fieldKindChips" style="display:none"></div>
     <div class="fn-hint" id="fieldKindHint" hidden>
       <div><b>Note</b> House record. Not an open item.</div>
@@ -5215,7 +5224,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.568.0 - Choosers on white panels';   /* 12/6: 2.568.0: the shared openChoice sheet (Money More, Calendar More, Needs attention, Download this house, Documents audience, Packet More) puts its rows in one white panel with the SVG chevron. Earlier: 2.567.0: each Selections card is one tap that opens the selection; status, spec, approval, Something's wrong and delete live in the opened sheet. Earlier: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
+const PLUMB_VERSION='2.569.0 - Field Notes info icon';   /* 12/6: 2.569.0: the Field Notes composer's i is a small line icon that sits with the What is it? label (48px hit area, no white tile) and the kind chips use the shared 8px chips gap, for the builder, crew and homeowner. Earlier: 2.568.0: the shared openChoice sheet (Money More, Calendar More, Needs attention, Download this house, Documents audience, Packet More) puts its rows in one white panel with the SVG chevron. Earlier: 2.567.0: each Selections card is one tap that opens the selection; status, spec, approval, Something's wrong and delete live in the opened sheet. Earlier: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5234,7 +5243,7 @@ const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
 const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.568.0';     /* keep in sync with sw.js CACHE on each deploy */
+const SW_CACHE_EXPECTED='plumb-v2.569.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
