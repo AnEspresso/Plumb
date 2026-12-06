@@ -5215,7 +5215,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.567.0 - One-tap Selections cards';   /* 12/6: 2.567.0: each Selections card is one tap that opens the selection; status, spec, approval, Something's wrong and delete live in the opened sheet. Earlier: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
+const PLUMB_VERSION='2.568.0 - Choosers on white panels';   /* 12/6: 2.568.0: the shared openChoice sheet (Money More, Calendar More, Needs attention, Download this house, Documents audience, Packet More) puts its rows in one white panel with the SVG chevron. Earlier: 2.567.0: each Selections card is one tap that opens the selection; status, spec, approval, Something's wrong and delete live in the opened sheet. Earlier: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5234,7 +5234,7 @@ const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
 const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.567.0';     /* keep in sync with sw.js CACHE on each deploy */
+const SW_CACHE_EXPECTED='plumb-v2.568.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -14662,9 +14662,10 @@ function openChoice(o){
   _choiceItems=o.items||[];
   const ttl=document.getElementById('choiceTitle');if(ttl)ttl.textContent=o.title||'Choose';
   const body=document.getElementById('choiceBody');if(!body)return;
-  body.innerHTML=_choiceItems.map(function(it,i){
-    return '<div class="row row-tap" data-choice="'+i+'"><div class="row-main"><div class="row-title">'+esc(it.label||'')+'</div>'+(it.sub?'<div class="fs-xs c-ink-3">'+esc(it.sub)+'</div>':'')+'</div><span class="row-chev">&rsaquo;</span></div>';
-  }).join('')||'<div class="empty">Nothing here.</div>';
+  /* 2.568.0 (Style): every chooser is one white panel of ruled rows (own-panel) with the SVG chevron, fixed once here for all callers */
+  body.innerHTML=_choiceItems.length?('<div class="own-panel">'+_choiceItems.map(function(it,i){
+    return '<div class="row row-tap" data-choice="'+i+'"><div class="row-main"><div class="row-title">'+esc(it.label||'')+'</div>'+(it.sub?'<div class="row-sub">'+esc(it.sub)+'</div>':'')+'</div><span class="row-chev" aria-hidden="true"></span></div>';
+  }).join('')+'</div>'):'<div class="empty">Nothing here.</div>';
   body.querySelectorAll('[data-choice]').forEach(function(el){
     el.onclick=function(){
       const i=+el.getAttribute('data-choice');
