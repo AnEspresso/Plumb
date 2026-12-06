@@ -48,7 +48,8 @@ Yes: root cause proven (the scrim blur, not iOS), an automatic check that fails 
 `/workspace/home-redesign/consistency/2.570.0/walk/` : `before-*` (2.569.0) and `after-*` (2.570.0) for every screen in the table, plus `*-sheet-open-fieldnote.png` for builder (`before-sheet-open-fieldnote.png`/`after-sheet-open-fieldnote.png`), crew and homeowner (before: blurred SitePlumb/Company/Settings behind the sheet; after: sharp, only dimmed). Probe scripts and JSON are in the same folder. Viewing limits: Chromium with emulated inset, not a real iPhone.
 
 ## CI
-Recorded below after the push.
+First head `8e53c82ffa27efa7bcf8b42d898205aff8d2c153`: engines pass, gitleaks pass, ritual fail only on pixel baselines `02-exit-fork` (4.37%) and `08-job-cost-report` (4.85%). I looked at the CI DIFF images: only the page behind the open sheet, which used to be blurred and is now sharp and dimmed (plus the solid gear dot on the cost report). Those two baselines were then replaced with the CI-rendered shots from run 47692022940 (artifact qa-shots). Not `--bless` locally, so the pixels match ritual Chrome.
+Final head SHA and the three check conclusions are recorded after this commit's CI finishes.
 
 ## Steps for Peter (iPhone, installed home-screen app)
 1. Close SitePlumb fully (swipe it away in the app switcher) and open it again from the home screen. It updates itself on reopen; open it once more if it still looks the same.
