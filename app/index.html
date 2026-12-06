@@ -2115,6 +2115,27 @@ h3,.title-row{font-size:var(--t-lg);font-family:var(--f-sans);font-weight:600;le
   @media (min-width:700px){.sheet{max-height:88dvh;}}
 }
 
+/* 2.564.0: ONE rule for every sheet with a text box. iPhone Safari (and Chrome on Android) keep the page the same size when the keyboard
+   opens and only shrink the visual viewport, so a sheet pinned to the bottom of the page ends up under the keyboard. The script (kbSync)
+   measures the keyboard and sets --kb-inset (its height) and --kb-vvh (the height you can still see) on <html>, and adds kb-open;
+   nothing here applies without kb-open, so with no keyboard every sheet looks and sits exactly as before.
+   The sheet lifts by --kb-inset so its bottom (and the Back / Done footer) rests on the keyboard, and its height is capped to what is
+   visible, so its middle scrolls. kb-anim is on only while it moves: the lift and the close share one curve. Phones only. */
+@media (max-width:699px){
+  html.kb-anim .pmodal-scrim.sheet-scrim{transition:padding-bottom var(--kb-dur) var(--kb-ease);}
+  html.kb-anim .sheet-scrim>*{transition:margin-bottom var(--kb-dur) var(--kb-ease),max-height var(--kb-dur) var(--kb-ease),padding-bottom var(--kb-dur) var(--kb-ease);}
+  html.kb-anim .sheet-scrim>.ss-sheet{transition:transform .32s cubic-bezier(.32,.72,0,1),margin-bottom var(--kb-dur) var(--kb-ease),max-height var(--kb-dur) var(--kb-ease);}
+  html.kb-open .pmodal-scrim.sheet-scrim{padding-bottom:0;}
+  html.kb-open .sheet-scrim>*{margin-bottom:var(--kb-inset);max-height:calc(var(--kb-vvh) - max(var(--s-4),env(safe-area-inset-top))) !important;}
+  html.kb-open .sheet-scrim>.pmodal,html.kb-open .sheet-scrim>.sheet{padding-bottom:var(--s-4);}
+}
+/* the Field Notes sheet (#sheet) is not inside a scrim: it is pinned to the bottom of the phone-size page, so it lifts by bottom */
+@media (max-width:479px){
+  html.kb-anim #sheet{transition:transform .42s cubic-bezier(.2,.8,.2,1),visibility 0s,bottom var(--kb-dur) var(--kb-ease),max-height var(--kb-dur) var(--kb-ease),padding-bottom var(--kb-dur) var(--kb-ease);}
+  html.kb-open #sheet{bottom:var(--kb-inset);max-height:calc(var(--kb-vvh) - max(var(--s-4),env(safe-area-inset-top)));padding-bottom:var(--s-4);}
+}
+:root{--kb-dur:.28s;--kb-ease:cubic-bezier(.2,.8,.2,1);}
+
 /* ── 6. Segmented control and chips ───────────────────────────────── */
 .seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px;}
 .seg button{min-height:var(--tap);padding:0 var(--s-4);border:0;border-radius:999px;background:none;
@@ -5177,7 +5198,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.563.0 - Hidden search boxes';   /* 12/5: 2.563.0: Homeowner calendars search and the Errors badge show (same hide class hole), Plan ahead follows the Search idle crews box; the Free crews search box (Search idle crews) shows when more than six crews are free, it never did; 2.561.0: a builder phone (owner or project manager) reads the homeowner's schedule copy for its sync base only, so it no longer re-saves the copy of every booking on every house (first open, and each time another phone changed a booking); Saving... clears without the 8s retry */
+const PLUMB_VERSION='2.564.0 - Sheets sit on the keyboard';   /* 12/6: 2.564.0: every sheet with a text box now sits on top of the keyboard on a phone (its bottom edge and the Back / Done footer rest right on the keyboard, its middle scrolls, the lift and the close ease together), one shared rule instead of the answer sheet's own; 12/5: 2.563.0: Homeowner calendars search and the Errors badge show (same hide class hole), Plan ahead follows the Search idle crews box; the Free crews search box (Search idle crews) shows when more than six crews are free, it never did; 2.561.0: a builder phone (owner or project manager) reads the homeowner's schedule copy for its sync base only, so it no longer re-saves the copy of every booking on every house (first open, and each time another phone changed a booking); Saving... clears without the 8s retry */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5196,7 +5217,7 @@ const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
 const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.563.0';     /* keep in sync with sw.js CACHE on each deploy */
+const SW_CACHE_EXPECTED='plumb-v2.564.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -23026,8 +23047,7 @@ function nyOpenHomeowner(pid,rid){
   document.getElementById('nyAskQ').textContent=it.cap?('\u201c'+it.cap+'\u201d'):'The homeowner wrote you.';
   const ta=document.getElementById('nyAskText');ta.value=it.reply||'';ta.placeholder='Your answer. The homeowner sees this';
   document.getElementById('nyAskScrim').classList.add('show');
-  nyAskKb();
-  setTimeout(function(){try{ta.focus();nyAskKb();}catch(e){}},80);
+  setTimeout(function(){try{ta.focus();}catch(e){}},80);
 }
 function nyHoSend(){
   if(!_nyHo)return;
@@ -23058,34 +23078,67 @@ function nyOpenAsk(pid,bid,qi){
   document.getElementById('nyAskText').value=q.a||'';
   const go=document.getElementById('nyAskGo');if(go)go.textContent=q.a?'Update':'Send';
   document.getElementById('nyAskScrim').classList.add('show');
-  nyAskKb();
-  if(!q.a)setTimeout(function(){try{document.getElementById('nyAskText').focus();nyAskKb();}catch(e){}},80);
+  if(!q.a)setTimeout(function(){try{document.getElementById('nyAskText').focus();}catch(e){}},80);
 }
-function nyAskKb(){
-  const el=document.getElementById('nyAskScrim');if(!el)return;
-  const sheet=el.querySelector('.sheet');
-  if(!el.classList.contains('show')){
-    el.style.paddingBottom='';
-    if(sheet)sheet.style.maxHeight='';
-    return;
+/* 2.564.0: ONE keyboard rule for every sheet (it replaces the answer-sheet-only lift that used to live here).
+   The keyboard shrinks the visual viewport but not the page, so kbSync reads the gap (page height minus what is visible) and publishes it
+   as --kb-inset / --kb-vvh on <html> with the kb-open class; the .sheet-scrim rules in the style block lift every sheet by it. It only
+   counts as a keyboard when a text box has focus, the gap is real (not a Safari toolbar), and the page is not pinch-zoomed.
+   kb-anim stays on while things move so the open and the close both ease. */
+let _kbOn=false,_kbAnimT=0,_kbRevT=0;
+function kbTextFocused(){
+  const a=document.activeElement;if(!a||a===document.body)return false;
+  const n=a.tagName;if(n==='TEXTAREA')return true;
+  if(n==='INPUT')return !/^(checkbox|radio|button|submit|reset|file|range|color|image|hidden)$/i.test(a.type||'text');
+  return !!a.isContentEditable;
+}
+function kbReveal(el){
+  /* a focused box that the lift left outside its sheet's scroller is brought into view inside that scroller only (never the page) */
+  try{
+    if(!el||!el.closest||!el.closest('.sheet-scrim,#sheet'))return;
+    let sc=el.parentElement;
+    while(sc&&!(sc.classList.contains('sheet-scrim')||sc.id==='sheet')){
+      const oy=getComputedStyle(sc).overflowY;
+      if((oy==='auto'||oy==='scroll')&&sc.scrollHeight>sc.clientHeight+1)break;
+      sc=sc.parentElement;
+    }
+    if(!sc||sc.classList.contains('sheet-scrim')||sc.id==='sheet')return;
+    const r=el.getBoundingClientRect(),c=sc.getBoundingClientRect(),m=12;
+    if(r.top<c.top+m)sc.scrollTop-=Math.round(c.top+m-r.top);
+    else if(r.bottom>c.bottom-m)sc.scrollTop+=Math.round(r.bottom-(c.bottom-m));
+  }catch(e){}
+}
+function kbSync(){
+  const vv=window.visualViewport;if(!vv)return;
+  const root=document.documentElement;
+  const kb=Math.round(window.innerHeight-vv.height-vv.offsetTop);
+  const zoomed=vv.scale&&Math.abs(vv.scale-1)>0.01;
+  const on=kb>=100&&!zoomed&&(_kbOn||kbTextFocused());
+  if(on===_kbOn&&(!on||root.style.getPropertyValue('--kb-inset')===kb+'px'))return;
+  _kbOn=on;
+  root.classList.add('kb-anim');clearTimeout(_kbAnimT);_kbAnimT=setTimeout(function(){root.classList.remove('kb-anim');},450);
+  if(on){
+    root.style.setProperty('--kb-inset',kb+'px');root.style.setProperty('--kb-vvh',Math.round(vv.height)+'px');root.classList.add('kb-open');
+    clearTimeout(_kbRevT);_kbRevT=setTimeout(function(){kbReveal(document.activeElement);},330);
+  }else{
+    root.style.removeProperty('--kb-inset');root.style.removeProperty('--kb-vvh');root.classList.remove('kb-open');
   }
-  const vv=window.visualViewport;
-  if(!vv)return;
-  const kb=Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop));
-  el.style.paddingBottom=kb?kb+'px':'';
-  if(sheet)sheet.style.maxHeight=Math.round(vv.height*0.92)+'px';
 }
 try{
   if(window.visualViewport){
-    visualViewport.addEventListener('resize',nyAskKb);
-    visualViewport.addEventListener('scroll',nyAskKb);
+    visualViewport.addEventListener('resize',kbSync);
+    visualViewport.addEventListener('scroll',kbSync);
+    document.addEventListener('focusin',function(e){
+      kbSync();
+      if(_kbOn){clearTimeout(_kbRevT);_kbRevT=setTimeout(function(){kbReveal(e.target);},330);}   /* a second box tapped with the keyboard already up */
+    });
   }
 }catch(e){}
 function nyAskClose(){
   _nyAsk=null;_nyHo=null;
   const restore=_nyAskRestore;_nyAskRestore=null;
   const back=_askBack;_askBack=null;
-  const el=document.getElementById('nyAskScrim');if(el)el.classList.remove('show');nyAskKb();
+  const el=document.getElementById('nyAskScrim');if(el)el.classList.remove('show');
   if(restore==='openItems'){try{openOpenItems();}catch(e){}}
   else if(inbBackGo(back)){}
   else {try{houseMaybeResume();}catch(e){}}

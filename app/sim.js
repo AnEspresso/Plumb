@@ -1773,7 +1773,7 @@ t('inspection date on the packet is short', (function(){
   const c=JSON.parse($("JSON.stringify((packetSnapshot(state.projects[0],{trade:'excav',subName:'Ironhill Excavating',start:Date.now(),end:Date.now()+86400000,note:'',id:'x'})).ctx)"));
   return typeof c.insp==='string'&&!/\d{4}-\d{2}-\d{2}/.test(c.insp);
 })());
-t('answer sheet lifts for the keyboard', SRC.indexOf('function nyAskKb')>=0&&SRC.indexOf('visualViewport')>=0);
+t('answer sheet lifts for the keyboard (2.564.0: through the one shared kbSync rule, not its own code)', SRC.indexOf('function kbSync')>=0&&SRC.indexOf('visualViewport')>=0&&SRC.indexOf('nyAskKb')<0);
 t('answer sheet stays after send', $("String(nyAskSend)").indexOf('nyAskClose()')<0&&$("String(nySendAnswer)").indexOf('nyOpenAsk')>=0);
 t('install packet lists questions', $("String(packetHTML)").indexOf('Questions')>=0&&$("String(packetHTML)").indexOf('nyOpenAsk')>=0);
 t('decisions reopen an answer', $("String(inbDraw)").indexOf('nyOpenAsk')>=0&&$("String(nySendAnswer)").indexOf('bid:b.id')>=0);
@@ -3868,6 +3868,67 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    t('2.563.0 Plan ahead: clearing the box brings back every card and every free crew',H3.paClear===2&&H3.paClearIdle===7,JSON.stringify({c:H3.paClear,i:H3.paClearIdle}));
    t('2.563.0 the Find a house picker on the Schedule (ssSearch) never carried the hide class, so its style.display switch works and was left alone',!/class="[^"]*\bhide\b[^"]*"[^>]*id="ssSearch"|id="ssSearch"[^>]*class="[^"]*\bhide\b/.test(SRC)&&/<div class="ss-search">/.test(SRC)&&!/\.ss-search\s*\{[^}]*display:none/.test(SRC)&&/\.ss-search\{display:flex/.test(SRC));
   }
+  /* ════ 2.564.0 sheets sit on the keyboard (Peter 12/6): ONE shared rule lifts every sheet with a text box above the keyboard ════
+     jsdom has no layout, so this guards the shared path in two halves: BEHAVIOR (a mocked visualViewport shrink, with a text box focused in an open
+     sheet, publishes --kb-inset = page height - visible height - offsetTop and the kb-open class; no keyboard / no focus / toolbar / zoom publish nothing)
+     and SOURCE (the one CSS rule that makes every .sheet-scrim child's bottom edge rest on --kb-inset and caps its height to --kb-vvh, and every sheet is
+     built so that rule reaches it). The real pixel check (sheet bottom == visual viewport bottom) is the Chrome walk in RESULTS-2.564.0.md. */
+  /* KB-SECTION-START */
+  {
+   S('2.564.0 sheets sit on the keyboard');
+   const KBW=await new Promise(res=>{
+    const dom=new JSDOM(SRC,{runScripts:'dangerously',url:'https://sim.test/',pretendToBeVisual:true,
+      beforeParse(w){
+        w.indexedDB={open:()=>({})};
+        w.matchMedia=q=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
+        w.navigator.serviceWorker={register:()=>Promise.resolve({}),getRegistration:()=>Promise.resolve(null),addEventListener(){}};
+        w.scrollTo=()=>{};
+        const et=new w.EventTarget();
+        const vv={kb:0,top:0,scale:1,get height(){return w.innerHeight-this.kb-this.top;},get width(){return w.innerWidth;},get offsetTop(){return this.top;},offsetLeft:0,
+          addEventListener(...a){et.addEventListener(...a);},removeEventListener(...a){et.removeEventListener(...a);}};
+        Object.defineProperty(w,'visualViewport',{get:()=>vv,configurable:true});
+        w.__kbSet=function(kb,top,scale){vv.kb=kb;vv.top=top||0;vv.scale=scale||1;et.dispatchEvent(new w.Event('resize'));};
+      }});
+    setTimeout(()=>res(dom.window),700);
+   });
+   const kd=KBW.document,root=kd.documentElement,ih=KBW.innerHeight;
+   const st=()=>({inset:root.style.getPropertyValue('--kb-inset'),vvh:root.style.getPropertyValue('--kb-vvh'),open:root.classList.contains('kb-open')});
+   const sc=kd.getElementById('idleScrim'),box=kd.createElement('input');   /* a fresh text box in an open sheet (the real search boxes start hidden, and jsdom will not focus a hidden one) */
+   box.type='text';sc.querySelector('.sheet-body').appendChild(box);sc.classList.add('show');
+   const K0=st();                                   /* no keyboard: nothing published */
+   box.focus();KBW.__kbSet(336,0);const K1=st();    /* keyboard up, a text box focused in an open sheet */
+   KBW.__kbSet(336+100,100);                         /* iOS panned the visual viewport 100px: same keyboard, offsetTop 100 */
+   const K2=st();
+   KBW.__kbSet(0,0);const K3=st();                  /* keyboard closed */
+   kd.activeElement.blur();KBW.__kbSet(336,0);const K4=st();   /* same shrink, no text box focused */
+   KBW.__kbSet(0,0);
+   box.focus();KBW.__kbSet(60,0);const K5=st();     /* a Safari toolbar sized shrink, text box focused */
+   KBW.__kbSet(0,0);
+   box.focus();KBW.__kbSet(336,0,2);const K6=st();  /* pinch-zoomed */
+   KBW.__kbSet(0,0,1);
+   const cb=kd.createElement('input');cb.type='checkbox';sc.appendChild(cb);cb.focus();KBW.__kbSet(336,0);const K7=st();KBW.__kbSet(0,0);cb.remove();   /* a checkbox is not a keyboard */
+   t('no keyboard: nothing is published (no kb-open, no --kb-inset, no --kb-vvh): sheets sit exactly as before',K0.open===false&&K0.inset===''&&K0.vvh==='',JSON.stringify(K0));
+   t('keyboard up with a text box focused in a sheet: --kb-inset is the keyboard height, --kb-vvh the visible height, kb-open is on',K1.open&&K1.inset==='336px'&&K1.vvh===(ih-336)+'px',JSON.stringify(K1)+' h'+ih);
+   t('iOS panned the visual viewport (offsetTop 100): the inset is still the gap under the visible area, so the sheet bottom lands on the visual viewport bottom',K2.open&&K2.inset==='436px'&&K2.vvh===(ih-436-100)+'px',JSON.stringify(K2));
+   t('keyboard closed: the vars and the class are removed again',K3.open===false&&K3.inset===''&&K3.vvh==='',JSON.stringify(K3));
+   t('a keyboard-sized shrink with no text box focused is ignored',K4.open===false&&K4.inset==='',JSON.stringify(K4));
+   t('a toolbar-sized shrink (60px) is ignored',K5.open===false&&K5.inset==='',JSON.stringify(K5));
+   t('a pinch-zoomed page is ignored',K6.open===false&&K6.inset==='',JSON.stringify(K6));
+   t('a checkbox focused is not a keyboard',K7.open===false&&K7.inset==='',JSON.stringify(K7));
+   /* the shared CSS: ONE rule for every sheet, nothing per modal */
+   const cssAll=[...kd.querySelectorAll('style')].map(x=>x.textContent).join('\n');
+   const kbRule=/html\.kb-open \.sheet-scrim>\*\{[^}]*margin-bottom:var\(--kb-inset\)[^}]*max-height:calc\(var\(--kb-vvh\)/.exec(cssAll);
+   t('shared rule: html.kb-open .sheet-scrim>* rests the sheet on --kb-inset (margin-bottom) and caps its height to --kb-vvh',!!kbRule);
+   t('shared rule: the scrim gap under the sheet goes to 0 while the keyboard is open (so the bottom edge is right on the keyboard)',/html\.kb-open \.pmodal-scrim\.sheet-scrim\{padding-bottom:0;\}/.test(cssAll));
+   t('shared rule: the lift and the close move on one curve (kb-anim transitions share --kb-dur / --kb-ease), phones only',/@media \(max-width:699px\)\{[^@]*html\.kb-anim \.sheet-scrim>\*\{transition:margin-bottom var\(--kb-dur\) var\(--kb-ease\),max-height var\(--kb-dur\) var\(--kb-ease\)/.test(cssAll));
+   t('shared rule: Field Notes (#sheet, not inside a scrim) lifts by bottom: var(--kb-inset)',/html\.kb-open #sheet\{bottom:var\(--kb-inset\);max-height:calc\(var\(--kb-vvh\)/.test(cssAll));
+   const bad=[...kd.querySelectorAll('.sheet-scrim')].filter(s=>![...s.children].length?s.id!=='scrim':![...s.children].every(c=>c.classList.contains('pmodal')||c.classList.contains('ss-sheet')||c.classList.contains('sheet'))).map(s=>s.id);
+   t('every .sheet-scrim holds a .pmodal / .sheet / .ss-sheet as its direct child, so the shared rule reaches it (a future sheet built another way fails here)',bad.length===0,bad.join(','));
+   const nScrims=kd.querySelectorAll('.sheet-scrim').length;
+   t('there are many sheets under the one rule (not just one)',nScrims>=50,nScrims);
+   t('no sheet carries its own keyboard code: the answer-sheet-only lift (nyAskKb, inline paddingBottom for the keyboard) is gone and visualViewport has one listener pair',SRC.indexOf('nyAskKb')<0&&(SRC.match(/visualViewport\.addEventListener\(/g)||[]).length===2&&SRC.indexOf('function kbSync')>=0);
+  }
+  /* KB-SECTION-END */
   /* ════ 2.555.0 Split back button (Peter 12/4): Back | house icon + street, no number unless two houses share the street ════ */
   {
    const SPL=JSON.parse($("(function(){var o={};var keep=state.projects;try{"
@@ -8137,8 +8198,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.563.0 and Hidden search boxes",/^2\.563\.0 - Hidden search boxes$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.563.0'&&/CACHE\s*=\s*'plumb-v2\.563\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.564.0 and Sheets sit on the keyboard",/^2\.564\.0 - Sheets sit on the keyboard$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.564.0'&&/CACHE\s*=\s*'plumb-v2\.564\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8522,8 +8583,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.563.0 - Hidden search boxes with no apostrophe, semicolon or backslash",/^2\.563\.0 - Hidden search boxes/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.563.0'&&/CACHE\s*=\s*'plumb-v2\.563\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.564.0 - Sheets sit on the keyboard with no apostrophe, semicolon or backslash",/^2\.564\.0 - Sheets sit on the keyboard/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.564.0'&&/CACHE\s*=\s*'plumb-v2\.564\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
