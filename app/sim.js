@@ -3927,6 +3927,22 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    const nScrims=kd.querySelectorAll('.sheet-scrim').length;
    t('there are many sheets under the one rule (not just one)',nScrims>=50,nScrims);
    t('no sheet carries its own keyboard code: the answer-sheet-only lift (nyAskKb, inline paddingBottom for the keyboard) is gone and visualViewport has one listener pair',SRC.indexOf('nyAskKb')<0&&(SRC.match(/visualViewport\.addEventListener\(/g)||[]).length===2&&SRC.indexOf('function kbSync')>=0);
+   /* 2.565.0: the Homeowner calendars intro folds while its search box has the keyboard up (one opt-in: data-kb-fold) */
+   const hs=kd.getElementById('hoScrim'),hsb=kd.getElementById('hoSearch'),fold=()=>hs.classList.contains('kb-folded');
+   hsb.classList.remove('hide');hs.classList.add('show');
+   const F0=fold();hsb.focus();KBW.__kbSet(336,0);const F1=fold();
+   hsb.blur();await new Promise(r=>setTimeout(r,20));const F2=fold();
+   hsb.focus();KBW.__kbSet(0,0);const F3=fold();
+   hsb.focus();KBW.__kbSet(336,0);const F4=fold();KBW.__kbSet(0,0);hsb.blur();
+   box.focus();KBW.__kbSet(336,0);const F5=sc.classList.contains('kb-folded');KBW.__kbSet(0,0);box.blur();
+   t('2.565.0 Homeowner calendars intro opts in (data-kb-fold) and keeps its words',!!kd.querySelector('#hoScrim [data-kb-fold] .la-hint')&&/^Give homeowners a read-only calendar of their own build/.test(kd.querySelector('#hoScrim [data-kb-fold] .la-hint').textContent));
+   t('2.565.0 no keyboard: the intro is not folded',F0===false,F0);
+   t('2.565.0 search box focused with the keyboard up: the intro folds',F1===true,F1);
+   t('2.565.0 box loses focus: the intro comes back',F2===false,F2);
+   t('2.565.0 keyboard closes: the intro comes back',F3===false&&F4===true,JSON.stringify({F3,F4}));
+   t('2.565.0 a sheet whose intro is not opted in never folds',F5===false,F5);
+   t('2.565.0 only Homeowner calendars opts in',kd.querySelectorAll('[data-kb-fold]').length===1);
+   t('2.565.0 the fold rides the same --kb-dur / --kb-ease as the lift',/\.sheet-scrim \[data-kb-fold\]\{[^}]*transition:grid-template-rows var\(--kb-dur\) var\(--kb-ease\)/.test(cssAll)&&/html\.kb-open \.sheet-scrim\.kb-folded \[data-kb-fold\]\{grid-template-rows:0fr/.test(cssAll));
   }
   /* KB-SECTION-END */
   /* ════ 2.555.0 Split back button (Peter 12/4): Back | house icon + street, no number unless two houses share the street ════ */
@@ -8198,8 +8214,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.564.0 and Sheets sit on the keyboard",/^2\.564\.0 - Sheets sit on the keyboard$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.564.0'&&/CACHE\s*=\s*'plumb-v2\.564\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.565.0 and Intro folds while typing",/^2\.565\.0 - Intro folds while typing$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.565.0'&&/CACHE\s*=\s*'plumb-v2\.565\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8583,8 +8599,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.564.0 - Sheets sit on the keyboard with no apostrophe, semicolon or backslash",/^2\.564\.0 - Sheets sit on the keyboard/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.564.0'&&/CACHE\s*=\s*'plumb-v2\.564\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.565.0 - Intro folds while typing with no apostrophe, semicolon or backslash",/^2\.565\.0 - Intro folds while typing/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.565.0'&&/CACHE\s*=\s*'plumb-v2\.565\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

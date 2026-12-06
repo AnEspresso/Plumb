@@ -2128,6 +2128,11 @@ h3,.title-row{font-size:var(--t-lg);font-family:var(--f-sans);font-weight:600;le
   html.kb-open .pmodal-scrim.sheet-scrim{padding-bottom:0;}
   html.kb-open .sheet-scrim>*{margin-bottom:var(--kb-inset);max-height:calc(var(--kb-vvh) - max(var(--s-4),env(safe-area-inset-top))) !important;}
   html.kb-open .sheet-scrim>.pmodal,html.kb-open .sheet-scrim>.sheet{padding-bottom:var(--s-4);}
+  /* 2.565.0: a sheet's intro can opt in with data-kb-fold (on a .kb-fold wrapper around the intro). While a text box in that same sheet has the
+     keyboard up, kbSync puts kb-folded on the scrim and the intro folds to nothing on the same curve as the lift, giving the room to the list. */
+  .sheet-scrim [data-kb-fold]{display:grid;grid-template-rows:1fr;transition:grid-template-rows var(--kb-dur) var(--kb-ease),opacity var(--kb-dur) var(--kb-ease);}
+  .sheet-scrim [data-kb-fold]>.kb-fold-in{min-height:0;overflow:hidden;}
+  html.kb-open .sheet-scrim.kb-folded [data-kb-fold]{grid-template-rows:0fr;opacity:0;}
 }
 /* the Field Notes sheet (#sheet) is not inside a scrim: it is pinned to the bottom of the phone-size page, so it lifts by bottom */
 @media (max-width:479px){
@@ -3896,7 +3901,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
     <div class="pmodal sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div>
       <div class="sheet-head"><h4>Homeowner calendars</h4></div>
 <div class="sheet-body">
-<div class="la-hint mt-0 ml-0 mr-0 mb-2 ta-l">Give homeowners a read-only calendar of their own build. Their house only — never your other jobs. Crews show by trade, not by name ("Flooring crew at the house Tue–Thu"), and your notes to crews stay private. Homeowners who can see the week ahead call and text far less.</div>
+<div class="kb-fold" data-kb-fold><div class="kb-fold-in"><div class="la-hint mt-0 ml-0 mr-0 mb-2 ta-l">Give homeowners a read-only calendar of their own build. Their house only — never your other jobs. Crews show by trade, not by name ("Flooring crew at the house Tue–Thu"), and your notes to crews stay private. Homeowners who can see the week ahead call and text far less.</div></div></div>
       <input id="hoSearch" placeholder="Type an address or name…" autocapitalize="off" autocomplete="off" oninput="renderHoAccess()" class="mb-2 hide">
       <div class="pick-list" id="hoBody"></div>
 </div>
@@ -5198,7 +5203,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.564.0 - Sheets sit on the keyboard';   /* 12/6: 2.564.0: every sheet with a text box now sits on top of the keyboard on a phone (its bottom edge and the Back / Done footer rest right on the keyboard, its middle scrolls, the lift and the close ease together), one shared rule instead of the answer sheet's own; 12/5: 2.563.0: Homeowner calendars search and the Errors badge show (same hide class hole), Plan ahead follows the Search idle crews box; the Free crews search box (Search idle crews) shows when more than six crews are free, it never did; 2.561.0: a builder phone (owner or project manager) reads the homeowner's schedule copy for its sync base only, so it no longer re-saves the copy of every booking on every house (first open, and each time another phone changed a booking); Saving... clears without the 8s retry */
+const PLUMB_VERSION='2.565.0 - Intro folds while typing';   /* 12/6: 2.565.0: the Homeowner calendars intro folds away smoothly while the search box has the keyboard up and comes back after, one shared opt-in (data-kb-fold); 2.564.0: every sheet with a text box now sits on top of the keyboard on a phone (its bottom edge and the Back / Done footer rest right on the keyboard, its middle scrolls, the lift and the close ease together), one shared rule instead of the answer sheet's own; 12/5: 2.563.0: Homeowner calendars search and the Errors badge show (same hide class hole), Plan ahead follows the Search idle crews box; the Free crews search box (Search idle crews) shows when more than six crews are free, it never did; 2.561.0: a builder phone (owner or project manager) reads the homeowner's schedule copy for its sync base only, so it no longer re-saves the copy of every booking on every house (first open, and each time another phone changed a booking); Saving... clears without the 8s retry */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5217,7 +5222,7 @@ const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
 const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.564.0';     /* keep in sync with sw.js CACHE on each deploy */
+const SW_CACHE_EXPECTED='plumb-v2.565.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -23108,7 +23113,14 @@ function kbReveal(el){
     else if(r.bottom>c.bottom-m)sc.scrollTop+=Math.round(r.bottom-(c.bottom-m));
   }catch(e){}
 }
-function kbSync(){
+/* 2.565.0: fold the intro (data-kb-fold) of the sheet whose text box has the keyboard up; nothing else folds */
+function kbFoldSync(){
+  const a=document.activeElement,sc=(_kbOn&&kbTextFocused()&&a.closest)?a.closest('.sheet-scrim'):null;
+  document.querySelectorAll('.sheet-scrim.kb-folded').forEach(function(x){if(x!==sc)x.classList.remove('kb-folded');});
+  if(sc&&sc.querySelector('[data-kb-fold]'))sc.classList.add('kb-folded');
+}
+function kbSync(){kbSync0();kbFoldSync();}
+function kbSync0(){
   const vv=window.visualViewport;if(!vv)return;
   const root=document.documentElement;
   const kb=Math.round(window.innerHeight-vv.height-vv.offsetTop);
@@ -23128,6 +23140,7 @@ try{
   if(window.visualViewport){
     visualViewport.addEventListener('resize',kbSync);
     visualViewport.addEventListener('scroll',kbSync);
+    document.addEventListener('focusout',function(){setTimeout(kbFoldSync,0);});
     document.addEventListener('focusin',function(e){
       kbSync();
       if(_kbOn){clearTimeout(_kbRevT);_kbRevT=setTimeout(function(){kbReveal(e.target);},330);}   /* a second box tapped with the keyboard already up */
