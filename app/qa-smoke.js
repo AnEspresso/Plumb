@@ -13,6 +13,7 @@ const {webkit,firefox}=require('playwright');
 const http=require('http');
 const fs=require('fs');
 const path=require('path');
+const {stepLineCheck}=require('./qa-stepline.js');
 
 const PORT=8131;
 const failures=[],passes=[];
@@ -78,10 +79,26 @@ async function lane(name,browserType){
   await browser.close();
 }
 
+/* 2.566.0: the Permits / Selections step line must paint BEHIND every circle (pixels + hit-test, as built and with
+   every step on its own layer). The Safari engine is where Peter sees it; 2x pixels like a phone. See qa-stepline.js. */
+async function stepLineLane(name,browserType){
+  const browser=await browserType.launch();
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
+  page.on('pageerror',e=>failures.push(name+' \u00b7 step line pageerror: '+String(e).slice(0,160)));
+  await page.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});
+  await page.waitForTimeout(2000);
+  await page.evaluate("demoIntroExplore()");
+  const r=await stepLineCheck(page);
+  r.results.forEach(x=>t(name,x.name,x.ok,x.detail));
+  await browser.close();
+}
+
 (async()=>{
   const srv=await serve();
   await lane('WEBKIT',webkit);
   await lane('FIREFOX',firefox);
+  await stepLineLane('WEBKIT',webkit);
+  await stepLineLane('FIREFOX',firefox);
   srv.close();
   const v=fs.readFileSync(path.join(__dirname,'index.html'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
   console.log('qa-smoke [index.html '+v+']: '+(passes.length+failures.length)+' checks across WebKit + Firefox');
