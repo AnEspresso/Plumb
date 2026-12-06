@@ -8227,8 +8227,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.572.0 and titles stay clear of the iPhone status-bar edge",/^2\.572\.0 - Keep titles clear of the iPhone status-bar edge$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.572.0'&&/CACHE\s*=\s*'plumb-v2\.572\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.573.0 and signing out stops the notices for that account on this phone",/^2\.573\.0 - Signing out stops the notices for that account on this phone$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.573.0'&&/CACHE\s*=\s*'plumb-v2\.573\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8760,8 +8760,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.572.0 - Keep titles clear of the iPhone status-bar edge with no apostrophe, semicolon or backslash",/^2\.572\.0 - Keep titles clear of the iPhone status-bar edge/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.572.0'&&/CACHE\s*=\s*'plumb-v2\.572\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.573.0 - Signing out stops the notices for that account on this phone with no apostrophe, semicolon or backslash",/^2\.573\.0 - Signing out stops the notices for that account on this phone/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.573.0'&&/CACHE\s*=\s*'plumb-v2\.573\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -9080,6 +9080,78 @@ await (async function(){
   const big=await open('tokD',{fixture:mk({note:'x'.repeat(250000)})});
   t('offline packet: a huge packet is not stored',!store(big)['plumb.packet.tokD']);
   t('offline packet: p.html stays small and the service worker keeps the shell',fs.statSync(path.join(__dirname,'p.html')).size<50000&&/'p\.html'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+})();
+
+S('break-it run 1: privacy by role (2.573.0)');
+/* Break-it run 1 (2026-12-06). Two checks that fail if the leak comes back:
+   1. A phone's push token leaves the account that signs out (or that another account replaces), so the phone stops
+      getting that account's house and money notices. Before 2.573.0 the token stayed on users/{uid}.fcm for good.
+   2. The house doc (sites/{id}, which every member reads: crews and the homeowner too) carries no money and no private
+      contact. Any money key at any depth fails, except the ones listed in KNOWN_FOR_PETER (a data-shape change waiting on
+      Peter, RESULTS-BREAKIT-RUN1-PRIVACY.md); moving one off the house doc fails this too, so the list stays true.
+   The door-by-door crawl (every door a crew or homeowner can reach) is breakit.js, its own CI step. */
+await (async function(){
+  const J=c=>JSON.parse($("JSON.stringify("+c+")"));
+  const sesSnap=$("JSON.stringify(state.session)"),actSnap=$("JSON.stringify(state.activeId)");
+  /* 1 · push token */
+  $(`window.__bkFb={calls:[],hang:false,oFb:window.firebase};(function(){var F=function(){return {collection:function(c){return {doc:function(d){return {update:function(fp,v){__bkFb.calls.push({c:c,d:d,fp:fp&&fp.segs,v:v});return __bkFb.hang?new Promise(function(){}):Promise.resolve();}};}};}};};
+    F.FieldPath=function(){this.segs=[].slice.call(arguments);};F.FieldValue={delete:function(){return '__DEL__';}};
+    window.firebase={apps:[1],firestore:F,auth:function(){return {currentUser:{uid:'uA',isAnonymous:false},signOut:function(){__bkFb.calls.push({signOut:true});return Promise.resolve();}};}};})();true`);
+  $("state.session={role:'builder',name:'You',mode:'real',auth:{uid:'uA'}};Notify._tok='tokA_0123456789abcdefghijklmnop';localStorage.setItem('plumb.fcm.tok','tokA_0123456789abcdefghijklmnop');true");
+  $("window.__bkOut=false;liveSignOut().then(function(){__bkOut=true;},function(){__bkOut=true;})");
+  await new Promise(res=>{const t0=Date.now();(function tick(){if(w.__bkOut||Date.now()-t0>4000)res();else setTimeout(tick,20);})();});
+  const c1=J('__bkFb.calls');
+  t('push token: signing out takes this phone\'s token off the account (users/uA, field fcm.<token>, deleted)',c1.length>=1&&c1[0].c==='users'&&c1[0].d==='uA'&&JSON.stringify(c1[0].fp)===JSON.stringify(['fcm','tokA_0123456789abcdefghijklmnop'])&&c1[0].v==='__DEL__',JSON.stringify(c1).slice(0,140));
+  t('push token: it comes off before Firebase signs the account out (the write needs that account)',c1.findIndex(x=>x.signOut)>0,JSON.stringify(c1).slice(0,140));
+  t('push token: the phone forgets it (Notify._tok and plumb.fcm.tok), so a second sign-out writes nothing',$("Notify._tok")===''&&$("localStorage.getItem('plumb.fcm.tok')")===null&&await $("Notify.forgetToken('uA')")===false);
+  /* a bad signal never holds sign-out: no signal = no wait; a write the server never answers = 1.5 s at most */
+  $("__bkFb.calls=[];__bkFb.hang=true;Notify._tok='tokB_0123456789abcdefghijklmnop';true");
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>false});
+  let t0=Date.now();await $("Notify.forgetToken('uB')");const offMs=Date.now()-t0;
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>true});
+  $("Notify._tok='tokC_0123456789abcdefghijklmnop';true");
+  t0=Date.now();await $("Notify.forgetToken('uC')");const hangMs=Date.now()-t0;
+  t('push token: with no signal sign-out does not wait (the write waits on the phone)',offMs<300&&J('__bkFb.calls').some(x=>x.d==='uB'),offMs+'ms');
+  t('push token: a write the server never answers holds sign-out 1.5 s at most',hangMs>=1400&&hangMs<2500&&J('__bkFb.calls').some(x=>x.d==='uC'),hangMs+'ms');
+  $("window.firebase=__bkFb.oFb;delete window.__bkFb;true");
+  t('push token: signing in over another account forgets that account first, before its listeners close',(function(){const f=$("String(liveAuthSubmit)");const a=f.indexOf('Notify.forgetToken('),b=f.indexOf('Sync.disconnect()');return a>0&&b>a;})());
+  t('push token: captureToken keeps the token on the phone so a later sign-out can find it',/this\._tok=tok;[^\n]*localStorage\.setItem\('plumb\.fcm\.tok',tok\)/.test(SRC));
+  /* 2 · the house doc every member reads */
+  const KNOWN_FOR_PETER=['contractC'];   /* the contract total (2.529.0) rides the house doc: a crew's phone receives it. Peter decides where it moves. */
+  const MONEYK=/^(price|priceC|allowance|allowanceC|cost|costC|costLineId|invoicedIn|amount|amountC|total|totalC|contractC|balance|balanceC|paid|paidC|budget|budgetC|margin|markup|invoices|payments|draws|costs|mailReview|hoPhone|gate)$/;
+  const H=J(`(function(){state.session={role:'builder',name:'You',auth:{uid:'uB'}};var out={houses:0,keys:{},dollars:[],top:{}};
+    state.projects.forEach(function(p0){var p=JSON.parse(JSON.stringify(p0));delete p.sample;p.members={uB:'builder'};
+      /* every money and private field a builder can set on a house, set */
+      p.contractC=45000000;p.allowanceCredit=false;p.billers=['You'];
+      p.draws=[{id:'d1',order:1,title:'Deposit',amountC:1000000,status:'open'}];p.payments=[{id:'pm1',amount:100,label:'Deposit'}];
+      p.costs=[{id:'c1',amount:500,label:'Lumber'}];p.invoices=[{id:'i1',no:'',status:'draft',total:900,items:[{label:'x',amount:900}],payments:[]}];
+      p.siteAccess={gate:'4417',phone:'555-0100'};p.siteTeam={hoPhone:'555-0199'};
+      var m=(diffSiteOps({meta:'',colls:{}},p).filter(function(o){return o.kind==='meta';})[0]||{}).data||{};out.houses++;
+      Object.keys(m).forEach(function(k){out.top[k]=1;});
+      (function walk(o,path,d){if(!o||typeof o!=='object'||d>6)return;Object.keys(o).forEach(function(k){var v=o[k];var nm=Array.isArray(o)?null:k;
+        if(nm&&${MONEYK}.test(nm))out.keys[(path?path+'.':'')+nm]=1;
+        if(typeof v==='string'&&/\\$\\s?\\d/.test(v))out.dollars.push(p.id+' '+(path?path+'.':'')+k+': '+v.slice(0,60));
+        walk(v,(path?path+'.':'')+(nm||'[]'),d+1);});})(m,'',0);});
+    return out;})()`);
+  const found=Object.keys(H.keys).sort();
+  t('house doc: every example house checked with every money and private field set ('+H.houses+' houses)',H.houses>=10);
+  t('house doc: carries no money and no private contact key at any depth, except the known ones waiting on Peter ('+KNOWN_FOR_PETER.join(', ')+')',found.every(k=>KNOWN_FOR_PETER.indexOf(k)>=0),found.join(', '));
+  t('house doc: each known one is still there (when it moves off the house doc, take it out of KNOWN_FOR_PETER)',KNOWN_FOR_PETER.every(k=>found.indexOf(k)>=0),found.join(', '));
+  t('house doc: no dollar figure in any text on it',H.dollars.length===0,H.dollars.slice(0,2).join(' | '));
+  t('house doc: invoices, payments, payment stages, costs and mail never ride it',['invoices','payments','draws','costs','mailReview'].every(k=>!H.top[k]));
+  t('house doc: the gate code and the homeowner phone never ride it (2.526.0)',!H.top.siteAccess&&!H.top.siteTeam);
+  /* 3 · the builder's money and office sheets refuse a crew or homeowner session (no door leads there; breakit.js proves that) */
+  const GUARDED=['openBudget()','openJobCost()','openLedger()','openLedgerDetail()','openBilling()',"openBilling('payments')",'openPayments()','openMailReview()','openBudgetCopy()',"openCostLine((P().costs||[])[0]&&P().costs[0].id)",'openCostActual()'];
+  const shown=()=>$("[].slice.call(document.querySelectorAll('.show')).filter(function(e){return !/^(subview|clientview|overview|scrim|sheet)$/.test(e.id);}).map(function(e){return e.id||e.className;}).join(',')");
+  const closeShown=()=>$("[].slice.call(document.querySelectorAll('.show')).forEach(function(e){if(!/^(subview|clientview|overview)$/.test(e.id))e.classList.remove('show');});true");
+  for(const [who,set] of [['crew',"state.session={role:'subs',name:'Clearwater Plumbing'};state.activeId='p2';"],['homeowner',"state.session={role:'client',site:'p2'};state.activeId='p2';"]]){
+    const opened=[];for(const g of GUARDED){closeShown();$(set+'true');try{$(g);}catch(e){}const sh=shown();if(sh)opened.push(g+' → '+sh);}
+    closeShown();
+    t('guard: none of the builder\'s '+GUARDED.length+' money and office sheets opens in a '+who+' session',opened.length===0,opened.join(' | '));
+  }
+  closeShown();$("state.session={role:'builder',name:'You'};state.activeId='p2';openBudget();true");
+  t('guard: the builder still opens Money',/budgetScrim/.test(shown()),shown());closeShown();
+  $("state.session="+sesSnap+";state.activeId="+actSnap+";true");
 })();
 
 /* ════ REPORT ════ */

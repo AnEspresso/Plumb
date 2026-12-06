@@ -5235,7 +5235,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.572.0 - Keep titles clear of the iPhone status-bar edge';   /* 12/6: 2.572.0: in the installed iPhone app every page title and header button starts one shared depth (--top-soft, 48px) below the status bar so none sits in the soft fade iOS draws there; no blur added. Earlier: 2.571.0: 12/6: 2.571.0: QB_ENV on the server is the one switch between the QuickBooks sandbox and live (it also picks the key pair); the Workbench QuickBooks line and the Money More row say Sandbox (test company) or Live; the not-connected toast says Settings → Workbench. Earlier: 2.570.0: no backdrop-filter blur anywhere and an opaque strip behind the status bar. Earlier: 2.569.0: the Field Notes composer's i is a small line icon that sits with the What is it? label (48px hit area, no white tile) and the kind chips use the shared 8px chips gap, for the builder, crew and homeowner. Earlier: 2.568.0: the shared openChoice sheet (Money More, Calendar More, Needs attention, Download this house, Documents audience, Packet More) puts its rows in one white panel with the SVG chevron. Earlier: 2.567.0: each Selections card is one tap that opens the selection; status, spec, approval, Something's wrong and delete live in the opened sheet. Earlier: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
+const PLUMB_VERSION='2.573.0 - Signing out stops the notices for that account on this phone';   /* 12/6: 2.573.0 (break-it run 1, privacy by role): a phone's push token leaves the account that signs out (or that another account replaces), so the phone stops getting that account's house and money notices (Notify.forgetToken). breakit.js taps every door a crew or homeowner can reach on the Example build. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5253,8 +5253,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.572.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1798900000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.573.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6781,7 +6781,7 @@ async function docFileGone(p,d){
    p.mailReview[] with status 'review'. The builder files each item (PDF →
    document, image → photo log entry) or discards it. Member-sent mail is
    auto-filed by the function and never lands here. */
-function openMailReview(){renderMailReview();document.getElementById('mailReviewScrim').classList.add('show');}
+function openMailReview(){if(crewOrHomeSession())return;renderMailReview();document.getElementById('mailReviewScrim').classList.add('show');}
 function closeMailReview(){document.getElementById('mailReviewScrim').classList.remove('show');}
 function renderMailReview(){
   const el=document.getElementById('mailReviewBody');if(!el)return;
@@ -7764,6 +7764,8 @@ async function liveAuthSubmit(){
   try{
     if(laFirebaseReady()){
       /* 2.523.0 (#129): close the last account's listens before the token changes; laEnter connects again under this account. */
+      /* 2.573.0: an account still signed in on this phone stops getting notices here first (Notify.forgetToken) */
+      try{const cu=firebase.apps.length&&firebase.auth().currentUser;if(cu&&!cu.isAnonymous)await Notify.forgetToken(cu.uid);}catch(e){}
       try{if(typeof Sync!=='undefined'&&Sync.on){Sync.disconnect();paused=true;}}catch(e){}
       if(!firebase.apps.length)firebase.initializeApp(fbConfig());emuWire();
       let cred;
@@ -8053,6 +8055,8 @@ async function pwResetResend(){
   catch(err){_prError((err&&err.code)==='auth/too-many-requests'?'Too many attempts \u2014 wait a few minutes, then try again.':authPlain(err,'Couldn\u2019t send a new link. Try again in a minute.'));}
   finally{btn.disabled=false;}}
 async function liveSignOut(){
+  /* 2.573.0: this phone stops getting the signed-out account's notices (Notify.forgetToken) */
+  try{const u=(state.session&&state.session.auth&&state.session.auth.uid)||(typeof Sync!=='undefined'&&Sync.uid)||'';await Notify.forgetToken(u);}catch(e){}
   try{
     if(laFirebaseReady()&&firebase.apps.length){
       await Promise.race([
@@ -13224,11 +13228,25 @@ const Notify={
       if(!reg)return '';
       const tok=await firebase.messaging().getToken({vapidKey:this.vapid(),serviceWorkerRegistration:reg});
       if(!tok)return '';
-      this._tok=tok;this.listenForeground();
+      this._tok=tok;this.listenForeground();try{localStorage.setItem('plumb.fcm.tok',tok);}catch(e){}
       const uid=(state.session&&state.session.auth&&state.session.auth.uid)||Sync.uid;
       if(uid){try{await Sync.db.collection('users').doc(uid).set({fcm:{[tok]:Date.now()}},{merge:true});}catch(e){}}
       return tok;
     }catch(e){console.warn('[SitePlumb] fcm token',e);return '';}},
+  /* 2.573.0 (privacy, break-it run 1): this phone's push token belongs to the account signed in on it. Signing out, or
+     signing in as someone else, takes it off that account's record (users/{uid}.fcm), so the phone stops getting that
+     account's house and money notices; the next account's connect adds it to theirs (captureToken). The token itself is
+     kept, so no new push subscription is needed. Never waits more than 1.5 s, and not at all with no signal (the write
+     waits on the phone and goes when that account is next online). */
+  async forgetToken(uid){
+    let tok=this._tok||'';try{if(!tok)tok=localStorage.getItem('plumb.fcm.tok')||'';}catch(e){}
+    this._tok='';try{localStorage.removeItem('plumb.fcm.tok');}catch(e){}
+    uid=String(uid||'');if(!uid||!tok)return false;
+    try{if(typeof firebase==='undefined'||!firebase.firestore||!firebase.apps||!firebase.apps.length)return false;
+      const F=firebase.firestore;
+      const w=F().collection('users').doc(uid).update(new F.FieldPath('fcm',tok),F.FieldValue.delete()).catch(function(){});
+      if(!(typeof navigator!=='undefined'&&navigator.onLine===false))await Promise.race([w,new Promise(function(r){setTimeout(r,1500);})]);
+      return true;}catch(e){return false;}},
   listenForeground(){
     if(this._fg)return;this._fg=true;
     try{
@@ -14440,7 +14458,7 @@ function towardLabel(p,a){
   return c?(' toward '+(c.payee||'contract')):'';
 }
 /* ── Cost report: the whole build's money on one sheet. Builder-only. ── */
-function openJobCost(){renderJobCost();document.getElementById('jcScrim').classList.add('show');}
+function openJobCost(){if(crewOrHomeSession())return;renderJobCost();document.getElementById('jcScrim').classList.add('show');}
 function closeJobCost(){document.getElementById('jcScrim').classList.remove('show');}
 function renderJobCost(){
   const p=P();const cs=costSummary(p);const lines=costLines(p);
@@ -14501,7 +14519,7 @@ function budgetSources(){
   return state.projects.filter(x=>String(x.id)!==String(state.activeId)&&costLines(x).length>0)
     .map(x=>({id:x.id,street:x.street||'Site',n:costLines(x).length,budget:costLines(x).reduce((t,l)=>t+(Number(l.budget)||0),0)}));
 }
-function openBudgetCopy(){
+function openBudgetCopy(){if(crewOrHomeSession())return;
   const srcs=budgetSources();
   const body=document.getElementById('bcBody');
   body.innerHTML=srcs.length?srcs.map(s=>`<div class="bgt-row" onclick="cloneBudgetFrom('${esc(String(s.id))}')">
@@ -14577,7 +14595,11 @@ function budgetCardHTML(p){
 
 /* A builder without Money (moneyJob) never pulls costs, so every budget number would read $0 — hide it, don't fake it. */
 function moneyBlindBuilder(){const s=state.session||{};return s.role==='builder'&&!canGate('moneyJob');}
-function openBudget(){if(moneyBlindBuilder()){toast('Money is off for this role');return;}renderBudget();swPaintSheets();document.getElementById('budgetScrim').classList.add('show');}
+/* 2.573.0 (break-it run 1): the builder's money and office sheets never open in a crew or homeowner session. No crew or
+   homeowner screen has a door to them (breakit.js taps every door to prove it); this keeps a stray call, or a door added
+   later, from painting the builder's money there. The sim calls each one as crew and as homeowner. */
+function crewOrHomeSession(){const r=(state.session||{}).role;return r==='subs'||r==='client';}
+function openBudget(){if(crewOrHomeSession())return;if(moneyBlindBuilder()){toast('Money is off for this role');return;}renderBudget();swPaintSheets();document.getElementById('budgetScrim').classList.add('show');}
 function closeBudget(){document.getElementById('budgetScrim').classList.remove('show');try{renderBuild();}catch(e){}try{houseMaybeResume();}catch(e){}}
 function moneyTotHTML(p){
   const cs=costSummary(p);const bill=billingSummary(p);
@@ -14916,7 +14938,7 @@ function _costSel(elId,list,val,none){
   const el=document.getElementById(elId);
   el.innerHTML=`<option value="">${none}</option>`+list.map(o=>`<option value="${esc(String(o.id))}"${String(val||'')===String(o.id)?' selected':''}>${esc(String(o.label||o.name||''))}</option>`).join('');
 }
-function openCostLine(id){
+function openCostLine(id){if(crewOrHomeSession())return;
   _clEditId=id||null;const p=P();const l=id?costLines(p).find(x=>String(x.id)===String(id)):null;
   document.getElementById('clHead').textContent=l?'Edit budget line':'New budget line';
   document.getElementById('clLabel').value=l?(l.label||''):'';
@@ -15122,7 +15144,7 @@ function caAddDel(ix){
     body:'Removes '+fmtMoney(x.amount)+' from this contract. The original amount stays.',
     onConfirm:()=>{adds.splice(ix,1);Data.updateCost(_caEditId,{adds});caAddRender();renderBudget();try{renderBuild();}catch(e){}toast('Change removed');}});
 }
-function openCostActual(id,presetLineId){
+function openCostActual(id,presetLineId){if(crewOrHomeSession())return;
   _caEditId=id||null;const p=P();const a=id?(p.costs||[]).find(x=>String(x.id)===String(id)&&x.rt==='actual'):null;
   document.getElementById('caHead').textContent=a?(a.kind==='spent'?'Edit payment':'Edit contract'):'Log a cost';
   document.getElementById('caAmount').value=a?(a.amount||''):'';
@@ -17387,9 +17409,9 @@ function ledgerDetailHTML(p){
     :`<div class="ld-tot big"><span>Still owed</span><b>${usd(out)}</b></div>`;
   return h;
 }
-function openLedgerDetail(){document.getElementById('ledgerBody').innerHTML=ledgerDetailHTML(P());document.getElementById('ledgerScrim').classList.add('show');}
-function openLedger(){invMode='ledger';renderInvoices();document.getElementById('invScrim').classList.add('show');}
-function openBilling(tab){invMode=(tab==='ledger'?'ledger':tab==='payments'?'payments':'list');renderInvoices();document.getElementById('invScrim').classList.add('show');}
+function openLedgerDetail(){if(crewOrHomeSession())return;document.getElementById('ledgerBody').innerHTML=ledgerDetailHTML(P());document.getElementById('ledgerScrim').classList.add('show');}
+function openLedger(){if(crewOrHomeSession())return;invMode='ledger';renderInvoices();document.getElementById('invScrim').classList.add('show');}
+function openBilling(tab){if(crewOrHomeSession())return;invMode=(tab==='ledger'?'ledger':tab==='payments'?'payments':'list');renderInvoices();document.getElementById('invScrim').classList.add('show');}
 function invSeg(tab){invMode=(tab==='ledger'?'ledger':tab==='payments'?'payments':'list');renderInvoices();}
 function addBillingPayment(){
   const label=((document.getElementById('bpLabel')||{}).value||'').trim();
@@ -19021,7 +19043,7 @@ function renderInvoices(){
     return `<div class="subrow" style="cursor:pointer${st==='void'?';opacity:.6':''}" onclick="${st==='draft'?`invCompose('${inv.id}')`:`openInvoiceDetail('${p.id}','${inv.id}','builder')`}"><div class="si"><div class="n">${invNoText(inv)?esc(invNoText(inv))+' · ':''}${esc(inv.title)}</div><div class="d">${inv.items.length} line${inv.items.length===1?'':'s'} · ${fmtMoney(inv.total)}${st==='partial'?' · '+fmtMoney(bal)+' left':''}${st==='draft'?' · not sent yet':st==='overdue'?' · <b class="c-clay">past due '+esc(invDueText(inv.due))+'</b>':(inv.due&&st!=='paid'&&st!=='void'?' · due '+esc(inv.due):'')}</div></div>${invStatusChip(st)}</div>`;}).join('')
     :'<div class="empty py-2 px-0">No invoices yet. Bill the homeowner for upgrades and changes here.</div>')
     +`<button class="add-sub-btn mt-2 btn btn-secondary" onclick="invCompose()">New invoice…</button>`;}
-function openPayments(){renderPaymentsList();document.getElementById('payLabel').value='';document.getElementById('payAmount').value='';document.getElementById('payDate').value=todayStr();document.getElementById('payScrim').classList.add('show');}
+function openPayments(){if(crewOrHomeSession())return;renderPaymentsList();document.getElementById('payLabel').value='';document.getElementById('payAmount').value='';document.getElementById('payDate').value=todayStr();document.getElementById('payScrim').classList.add('show');}
 function closePayments(){document.getElementById('payScrim').classList.remove('show');try{if(document.getElementById('budgetScrim').classList.contains('show'))renderBudget();}catch(e){}}
 function paymentsListHTML(p){const pmts=(p.payments||[]);const loose=fromC(sumC(pmts.filter(payLive).map(x=>Number(x.amount)||0)));
   const invPays=[];(p.invoices||[]).filter(v=>v&&v.status!=='void').forEach(v=>(v.payments||[]).forEach(pm=>invPays.push({label:(pm.note||'Payment')+'\u2002\u00b7\u2002'+(v.no||''),date:pm.date,amount:Number(pm.amount)||0,v:!!pm.voidedAt,why:pm.voidReason||''})));

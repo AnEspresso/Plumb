@@ -2,6 +2,8 @@ name: SitePlumb QA
 # Runs the full QA suite on every push that touches the app.
 # Jobs:
 #   ritual  - the proven suite: syntax, parity, scans, subfilter, sim (jsdom),
+#             breakit.js (jsdom: every door a crew or homeowner can reach, two
+#             taps deep, shows no money / builder-only line / other house),
 #             qa.js (real Chrome: hit-tests, fonts, pixel baselines*).
 #   engines - Playwright smoke in real WebKit (the Safari engine) and Firefox.
 #             Blocking: engines went green on run 3, so failures now gate.
@@ -51,6 +53,9 @@ jobs:
           npm init -y >/dev/null
           npm i --no-audit --no-fund jsdom >/dev/null
           node sim.js
+
+      - name: Break-it (privacy by role, every door a crew or homeowner can reach)
+        run: node breakit.js
 
       - name: QA (real Chrome)
         run: |
