@@ -71,7 +71,7 @@
     .device{height:92dvh;border-radius:var(--r-lg);box-shadow:0 40px 120px rgba(27,25,22,.22),0 0 0 1px rgba(27,25,22,.06);border:9px solid var(--night);}
   }
 
-  header{padding:max(var(--s-3),env(safe-area-inset-top)) var(--s-6) var(--s-2);display:flex;align-items:flex-start;
+  header{padding:max(var(--s-3),var(--top-edge)) var(--s-6) var(--s-2);display:flex;align-items:flex-start;
     justify-content:space-between;background:linear-gradient(var(--paper),var(--paper) 70%, transparent);
     position:relative;flex:0 0 auto;}
   .brand{display:flex;flex-direction:column;gap:2px;cursor:pointer;}
@@ -192,7 +192,7 @@
   .scrim.show{opacity:1;pointer-events:auto;}
   #sheet{position:absolute;left:0;right:0;bottom:0;z-index:var(--z-sheet);background:var(--paper);border-radius:var(--r-lg) var(--r-lg) 0 0;
     padding:var(--s-2) var(--s-6) max(var(--s-6),env(safe-area-inset-bottom));transform:translateY(105%);visibility:hidden;
-    transition:transform .42s cubic-bezier(.2,.8,.2,1), visibility 0s linear .42s;box-shadow:0 -20px 60px rgba(27,25,22,.18);max-height:90%;overflow-y:auto;}
+    transition:transform .42s cubic-bezier(.2,.8,.2,1), visibility 0s linear .42s;box-shadow:0 -20px 60px rgba(27,25,22,.18);max-height:min(90%,calc(100% - var(--top-edge)));overflow-y:auto;}
   #sheet.show{transform:none;visibility:visible;transition:transform .42s cubic-bezier(.2,.8,.2,1), visibility 0s;}
   .grip{width:38px;height:5px;border-radius:var(--r-sm);background:var(--line);margin:var(--s-1) auto var(--s-4);}
   .sheet h3{font-family:'Source Serif 4',Georgia,serif;font-weight:500;font-size:var(--t-xl);letter-spacing:-.01em;margin-bottom:var(--s-1);text-wrap:balance;}
@@ -306,7 +306,7 @@
   .lightbox.textonly .cap{position:static;font-family:'Source Serif 4',Georgia,serif;font-size:var(--t-xl);font-weight:600;
     line-height:1.45;max-width:84%;text-shadow:none;}
   .lightbox.textonly .meta{position:static;font-size:var(--t-sm);margin-top:var(--s-3);text-shadow:none;}
-  .lightbox .x{position:absolute;top:max(16px,env(safe-area-inset-top));right:18px;width:38px;height:38px;border-radius:50%;
+  .lightbox .x{position:absolute;top:max(16px,var(--top-edge));right:18px;width:38px;height:38px;border-radius:50%;
     background:rgba(242,238,230,.14);border:none;color:var(--white);cursor:pointer;display:grid;place-items:center;}
   .lightbox .x svg{width:18px;height:18px;}
 
@@ -367,7 +367,7 @@
     display:none;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.22);cursor:pointer;}
   #devDot.show{display:flex;}
   body:has([id$="Scrim"].show) #devDot{display:none!important;}
-  .dev-head{padding:max(var(--s-4),env(safe-area-inset-top)) var(--s-6) var(--s-4);display:flex;align-items:center;justify-content:space-between;
+  .dev-head{padding:max(var(--s-4),var(--top-edge)) var(--s-6) var(--s-4);display:flex;align-items:center;justify-content:space-between;
     border-bottom:1px solid rgba(255,255,255,.08);}
   .dev-head .t{font-family:'Source Serif 4',Georgia,serif;font-size:var(--t-xl);font-weight:500;display:flex;align-items:center;gap:9px;}
   .dev-head .t .b{font-size:var(--t-xs);font-weight:700;color:var(--night);background:var(--oak);padding:var(--s-1) var(--s-2);border-radius:var(--r-sm);}
@@ -457,7 +457,7 @@
      one exists. So this instructs, and carries the code so nothing is retyped. */
   .invbar{position:fixed;top:0;left:0;right:0;z-index:var(--z-toast);transform:translateY(-102%);visibility:hidden;   /* 2.517.0: off-screen is out of page text too */
     transition:transform .28s cubic-bezier(.22,.9,.3,1),visibility 0s linear .28s;
-    padding:max(var(--s-2),env(safe-area-inset-top)) var(--s-3) var(--s-3);background:var(--surface);
+    padding:max(var(--s-2),var(--top-edge)) var(--s-3) var(--s-3);background:var(--surface);
     border-bottom:1px solid var(--line);box-shadow:var(--shadow-lift);}
   .invbar.show{transform:translateY(0);visibility:visible;transition:transform .28s cubic-bezier(.22,.9,.3,1),visibility 0s;}
   .invbar .ib-t{font-size:var(--t-sm);font-weight:600;color:var(--ink);margin:0 var(--s-7) var(--s-1) var(--s-1);}
@@ -466,14 +466,14 @@
   .invbar .ib-b{flex:1;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
     border-radius:var(--r-sm);padding:var(--s-2) var(--s-2);font:inherit;font-size:var(--t-xs);font-weight:600;}
   .invbar .ib-b.pri{background:var(--oak);border-color:var(--oak);color:var(--white);}
-  .invbar .ib-x{position:absolute;top:max(8px,env(safe-area-inset-top));right:8px;width:30px;height:30px;
+  .invbar .ib-x{position:absolute;top:max(8px,var(--top-edge));right:8px;width:30px;height:30px;
     border:0;background:transparent;color:var(--ink-3);font-size:var(--t-lg);line-height:1;border-radius:50%;}
 
   /* ───── guest packet page: one screen a sub opens from a text. No login, no
      chrome, one decision. Reuses the pkt-* spec styles inside. ───── */
   #guestScrim{position:fixed;inset:0;z-index:var(--z-toast);background:var(--paper);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;}
   #guestScrim.show{display:block;}
-  .gp-wrap{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + var(--s-6)) var(--s-5) calc(env(safe-area-inset-bottom) + var(--s-7));}
+  .gp-wrap{max-width:520px;margin:0 auto;padding:calc(var(--top-edge) + var(--s-6)) var(--s-5) calc(env(safe-area-inset-bottom) + var(--s-7));}
   #guestScrim.on-preview .gp-wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom));}
   .gp-brand{display:flex;align-items:center;gap:var(--s-2);font-family:var(--f-mark);font-weight:500;font-size:var(--t-lg);color:var(--ink);margin-bottom:var(--s-4);}
   .gp-brand .dot{width:7px;height:7px;border-radius:50%;background:var(--oak);box-shadow:0 0 0 4px rgba(176,137,90,.14);}
@@ -540,7 +540,7 @@
   #legalDocScrim{position:fixed;inset:0;z-index:var(--z-toast);background:var(--paper);display:none;flex-direction:column;}   /* above the 210 example-build banner, or its Done button hides behind it */
   #legalDocScrim.show{display:flex;}
   #legalDocScrim .ld-bar{display:flex;align-items:center;justify-content:flex-end;gap:10px;
-    padding:calc(env(safe-area-inset-top) + var(--s-2)) var(--s-4) var(--s-2);border-bottom:1px solid var(--line);background:var(--surface);}
+    padding:calc(var(--top-edge) + var(--s-2)) var(--s-4) var(--s-2);border-bottom:1px solid var(--line);background:var(--surface);}
   #legalDocScrim iframe{flex:1;border:0;width:100%;background:var(--paper);}
   /* ───── login / splash ───── */
   .login{position:absolute;inset:0;z-index:var(--z-sheet);background:var(--night);display:flex;flex-direction:column;overflow-y:auto;}
@@ -549,7 +549,7 @@
     background-image:linear-gradient(rgba(176,137,90,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(176,137,90,.06) 1px,transparent 1px);
     background-size:30px 30px;mask-image:radial-gradient(125% 75% at 50% 24%,var(--black),transparent 78%);-webkit-mask-image:radial-gradient(125% 75% at 50% 24%,var(--black),transparent 78%);}
   .login-inner{position:relative;min-height:100%;width:100%;max-width:430px;margin:0 auto;display:flex;flex-direction:column;align-items:center;
-    padding:max(var(--s-7),calc(env(safe-area-inset-top) + var(--s-6))) var(--s-6) max(var(--s-7),env(safe-area-inset-bottom));gap:0;}
+    padding:max(var(--s-7),calc(var(--top-edge) + var(--s-6))) var(--s-6) max(var(--s-7),env(safe-area-inset-bottom));gap:0;}
   .login .house{width:min(76vw,290px);height:auto;margin-top:var(--s-2);}
   .login .house [class~="ln"]{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .55s cubic-bezier(.45,0,.25,1) forwards;}
   .login .house .guide{stroke-dasharray:3 4;opacity:0;animation:guideIn .5s ease forwards;}
@@ -956,7 +956,7 @@
   /* ───── portfolio overview ───── */
   .overview{position:absolute;inset:0;background:var(--paper);display:none;flex-direction:column;overflow:hidden;}
   .overview.show{display:flex;}
-  .ov-head{padding:max(var(--s-5),env(safe-area-inset-top)) var(--s-6) var(--s-4);display:flex;align-items:flex-start;justify-content:space-between;flex:0 0 auto;}
+  .ov-head{padding:max(var(--s-5),var(--top-edge)) var(--s-6) var(--s-4);display:flex;align-items:flex-start;justify-content:space-between;flex:0 0 auto;}
   .ov-head .wm{font-family:'Fraunces',Georgia,serif;font-size:var(--t-xl);font-weight:500;display:flex;align-items:center;gap:9px;letter-spacing:-.01em;}
   .ov-head .wm .dot{width:7px;height:7px;border-radius:50%;background:var(--oak);box-shadow:0 0 0 4px rgba(176,137,90,.14);}
   .ov-head .who{font-size:var(--t-sm);color:var(--ink-3);margin-top:var(--s-1);font-weight:500;}
@@ -1220,13 +1220,13 @@
   .usage-row .ur-when{margin-left:auto;color:var(--dust-3);font-size:var(--t-xs);font-weight:600;}
   .usage-row .ur-ev{margin-top:var(--s-1);color:var(--dust-2);font-size:var(--t-xs);line-height:1.55;}
   @keyframes pulse{50%{opacity:.35;}}
-  .hdr-sync{position:absolute;top:max(20px,env(safe-area-inset-top));right:18px;}
+  .hdr-sync{position:absolute;top:max(20px,var(--top-edge));right:18px;}
 
   /* ───── crew view ───── */
   .subview{position:absolute;inset:0;background:var(--paper);display:none;flex-direction:column;overflow:hidden;}
   #calview{z-index:var(--z-sheet);}   /* the calendar opens above sub/client site views */
   .subview.show{display:flex;}
-  .sv-head{padding:max(var(--s-5),env(safe-area-inset-top)) var(--s-6) var(--s-4);display:flex;align-items:flex-start;justify-content:space-between;flex:0 0 auto;}
+  .sv-head{padding:max(var(--s-5),var(--top-edge)) var(--s-6) var(--s-4);display:flex;align-items:flex-start;justify-content:space-between;flex:0 0 auto;}
   .sv-head .wm{font-family:'Fraunces',Georgia,serif;font-size:var(--t-xl);font-weight:500;display:flex;align-items:center;gap:9px;}
   .sv-head .wm .dot{width:7px;height:7px;border-radius:50%;background:var(--oak);box-shadow:0 0 0 4px rgba(176,137,90,.14);}
   .sv-head .who{font-size:var(--t-xs);color:var(--ink-3);margin-top:var(--s-1);font-weight:600;}
@@ -1386,7 +1386,7 @@
   #specScrim,#docScrim,#recScrim,#pktLogScrim,#readyScrim,#bkScrim,#dayScrim,#idleScrim,#invScrim,#payScrim{z-index:var(--z-sheet-2);}
   #confirmDelScrim,#confirmScrim{z-index:var(--z-toast);}   /* confirm always sits above the sheet that asked for it */
 .pmodal-scrim{position:absolute;inset:0;z-index:var(--z-sheet);background:rgba(20,18,14,.6);
-    display:none;align-items:center;justify-content:center;padding:var(--s-6);}
+    display:none;align-items:center;justify-content:center;padding:max(var(--s-6),var(--top-edge)) var(--s-6) var(--s-6);}
   .pmodal-scrim.show{display:flex;}
   .pmodal{background:var(--paper);border-radius:var(--r-lg);padding:var(--s-4) var(--s-6) var(--s-5);width:100%;max-width:330px;
     box-shadow:0 24px 70px rgba(27,25,22,.35);animation:rise .3s;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;}
@@ -2036,9 +2036,16 @@ body.own .hs-split > .hs-home,body.shell .hs-split > .hs-home{border-left-color:
   --shadow:0 1px 2px rgba(27,25,22,.04),0 8px 24px rgba(27,25,22,.05);
   --shadow-lift:0 2px 6px rgba(27,25,22,.06),0 18px 48px rgba(27,25,22,.10);
 
+  /* 2.572.0 — clear of the iPhone status-bar edge. In the installed app iOS 26 draws its own soft fade over the first ~48pt of page below the
+     status bar (the "scroll pocket"; Peter's 2.570.0 shots show it from the 62pt inset down to ~110pt). CSS cannot switch it off, so no title or
+     header button may start inside it. --top-soft is that depth (installed app only); --top-edge = status-bar inset + --top-soft.
+     Every top-of-screen padding uses var(--top-edge); never env(safe-area-inset-top) alone. */
+  --top-soft:0px; --top-edge:calc(env(safe-area-inset-top) + var(--top-soft)); --sheet-room:calc(100dvh - var(--top-edge) - var(--s-6));   /* the tallest a sheet may be: its top edge never enters the soft edge */
   /* Layers — five, named. No other z-index may exist. */
   --z-inset:90; --z-nav:100; --z-sheet:200; --z-sheet-2:210; --z-toast:300; --z-tour:400;
 }
+
+@media (display-mode: standalone){:root{--top-soft:48px;}}
 
 /* ── Base ─────────────────────────────────────────────────────────── */
 html{-webkit-text-size-adjust:100%;}
@@ -2131,10 +2138,11 @@ h3,.title-row{font-size:var(--t-lg);font-family:var(--f-sans);font-weight:600;le
 /* 2.554.0: a sheet never runs taller than the screen you can see (iPhone Safari toolbars, Text size Extra large),
    so its middle scrolls and the last button in it can be reached */
 @supports (height:1dvh){
-  .pmodal{max-height:88dvh;}
-  .sheet{max-height:92dvh;}
-  #houseScrim .pmodal{max-height:88dvh;}
-  .pmodal-tall{max-height:84dvh;}
+  .pmodal{max-height:min(88dvh,var(--sheet-room));}
+  .sheet{max-height:min(92dvh,var(--sheet-room));}
+  .sw-sheet{max-height:min(92dvh,var(--sheet-room));}
+  #houseScrim .pmodal{max-height:min(88dvh,var(--sheet-room));}
+  .pmodal-tall{max-height:min(84dvh,var(--sheet-room));}
   .pmodal.fullscreen{max-height:100%;}
   @media (min-width:700px){.sheet{max-height:88dvh;}}
 }
@@ -2667,7 +2675,7 @@ html[data-ts="xl"] #overview{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;--t
 #overview .row-chev{margin-top:1px;}
 /* header: wordmark and two tiles on one row, the two quiet lines under it */
 #overview .ov-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;
-  padding:max(16px,env(safe-area-inset-top)) 20px 12px;border-bottom:1px solid var(--line);}
+  padding:max(16px,var(--top-edge)) 20px 12px;border-bottom:1px solid var(--line);}
 #overview .ov-head > div:first-child{display:contents;}
 #overview .ov-head .wm{grid-column:1;grid-row:1;font-size:calc(var(--t-xl) + 1px);}
 #overview .ov-head .wm .dot{width:9px;height:9px;}
@@ -5227,7 +5235,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.571.0 - QuickBooks sandbox or live is one setting';   /* 12/6: 2.571.0: QB_ENV on the server is the one switch between the QuickBooks sandbox and live (it also picks the key pair); the Workbench QuickBooks line and the Money More row say Sandbox (test company) or Live; the not-connected toast says Settings → Workbench. Earlier: 2.570.0: no backdrop-filter blur anywhere and an opaque strip behind the status bar. Earlier: 2.569.0: the Field Notes composer's i is a small line icon that sits with the What is it? label (48px hit area, no white tile) and the kind chips use the shared 8px chips gap, for the builder, crew and homeowner. Earlier: 2.568.0: the shared openChoice sheet (Money More, Calendar More, Needs attention, Download this house, Documents audience, Packet More) puts its rows in one white panel with the SVG chevron. Earlier: 2.567.0: each Selections card is one tap that opens the selection; status, spec, approval, Something's wrong and delete live in the opened sheet. Earlier: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
+const PLUMB_VERSION='2.572.0 - Keep titles clear of the iPhone status-bar edge';   /* 12/6: 2.572.0: in the installed iPhone app every page title and header button starts one shared depth (--top-soft, 48px) below the status bar so none sits in the soft fade iOS draws there; no blur added. Earlier: 2.571.0: 12/6: 2.571.0: QB_ENV on the server is the one switch between the QuickBooks sandbox and live (it also picks the key pair); the Workbench QuickBooks line and the Money More row say Sandbox (test company) or Live; the not-connected toast says Settings → Workbench. Earlier: 2.570.0: no backdrop-filter blur anywhere and an opaque strip behind the status bar. Earlier: 2.569.0: the Field Notes composer's i is a small line icon that sits with the What is it? label (48px hit area, no white tile) and the kind chips use the shared 8px chips gap, for the builder, crew and homeowner. Earlier: 2.568.0: the shared openChoice sheet (Money More, Calendar More, Needs attention, Download this house, Documents audience, Packet More) puts its rows in one white panel with the SVG chevron. Earlier: 2.567.0: each Selections card is one tap that opens the selection; status, spec, approval, Something's wrong and delete live in the opened sheet. Earlier: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5246,7 +5254,7 @@ const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
 const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.571.0';     /* keep in sync with sw.js CACHE on each deploy */
+const SW_CACHE_EXPECTED='plumb-v2.572.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
