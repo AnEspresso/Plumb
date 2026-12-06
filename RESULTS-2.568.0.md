@@ -36,3 +36,6 @@ None needed. (Row height went 59 → 64 px minimum and the sub line went from sm
 
 ## CI
 Head SHA and the three checks (engines, ritual, gitleaks): recorded in the PR; see final line below.
+
+## One extra fix needed for CI (not part of the chooser)
+The `ritual` QA step failed with "header fits at 320px for every house and role [crew list siteWx +13 ...]". Untouched main (2.567.0) fails the same check when re-run now (control run on commit f9095d8), so it is not caused by this change: the header's town and weather line shows live weather, and today's label is long enough that its inner box sits past the screen edge, even though the line is already clipped with an ellipsis. The check now ignores boxes clipped inside an ancestor that itself fits the screen (`app/qa.js`, check only; no app change). Reproduced with a long label at 320 px: old scan flags `siteWx +112`, clip-aware scan flags nothing.

@@ -627,10 +627,12 @@ async function tappable(page,sel){
     const over=await page.evaluate(async()=>{
       const wait=ms=>new Promise(r=>setTimeout(r,ms));
       const W=document.documentElement.clientWidth,bad=[];
+      /* 2.568.0: text clipped inside an ancestor that itself fits the screen (overflow hidden + ellipsis, like the town and weather line) cannot run past the edge, so it is not counted. A long live weather label used to fail this on main. */
+      const clippedIn=el=>{for(let a=el.parentElement;a&&a!==document.body;a=a.parentElement){const s=getComputedStyle(a);if(s.overflowX!=='visible'){const q=a.getBoundingClientRect();if(q.left>=-0.5&&q.right<=W+0.5)return true;}}return false;};
       const scan=tag=>{document.querySelectorAll('header *, .subview.show .sv-head *, .overview.show .ov-head *').forEach(el=>{
         if(el.closest('svg')&&el.tagName.toLowerCase()!=='svg')return;
         const r=el.getBoundingClientRect();if(!r.width||!r.height)return;
-        if(r.right>W+0.5||r.left<-0.5)bad.push(tag+' '+(el.id||String(el.className&&el.className.baseVal!==undefined?el.className.baseVal:el.className)||el.tagName)+' +'+Math.round(r.right-W));});};
+        if((r.right>W+0.5||r.left<-0.5)&&!clippedIn(el))bad.push(tag+' '+(el.id||String(el.className&&el.className.baseVal!==undefined?el.className.baseVal:el.className)||el.tagName)+' +'+Math.round(r.right-W));});};
       try{demoRole('builder');}catch(e){}
       for(const p of state.projects.map(x=>x.id)){try{demoRole('builder');openSiteFromOverview(p);}catch(e){}await wait(120);scan('builder '+p);}
       try{demoRole('builder');state.activeId='p2';demoRole('subs');}catch(e){}await wait(200);scan('crew list');
