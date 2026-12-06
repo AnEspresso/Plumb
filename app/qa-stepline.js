@@ -34,7 +34,13 @@ async function stableShot(page,clip){
 }
 
 /* measure one tracker (the n-th visible .tl): screenshot as is and with the line off, then judge in the page */
+/* a tracker that moves between the two shots (a late re-render or scroll) is measured again, up to 4 times; only then does it fail */
 async function checkTrack(page,n,label){
+  let r=null;
+  for(let i=0;i<4;i++){r=await checkTrackOnce(page,n,label);if(!r||!r.moved)return r;await wait(400);}
+  return r;
+}
+async function checkTrackOnce(page,n,label){
   const box=await page.evaluate(({n})=>{
     const t=[...document.querySelectorAll('.tl')].filter(e=>e.offsetParent)[n];if(!t)return null;
     t.scrollIntoView({block:'center',behavior:'instant'});
