@@ -90,6 +90,13 @@ jobs:
       - name: Functions tests (every functions/*.test.js, as the deploy runs them)
         run: node functions/runtests.js
 
+      # 2.571.0 (PM-44): the QuickBooks server check against a mock Intuit + the Firestore emulator (token exchange,
+      # rotating refresh, export, skip already-exported, not-connected, account delete). It used to run by hand only.
+      - name: QuickBooks server check (fncheck.js, mock Intuit)
+        run: |
+          (cd functions && npm ci --no-audit --no-fund)
+          npm run fncheck
+
       - name: Live-rules check (compare logic, and nothing in it can publish)
         run: npm run liverules
 

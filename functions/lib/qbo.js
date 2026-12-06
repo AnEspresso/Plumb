@@ -1,23 +1,44 @@
 /* Plumb ↔ QuickBooks Online core.
    Every URL comes from env so tests can point at a mock server.
-   Intuit refresh tokens ROTATE on every use — persist the new pair every time. */
+   Intuit refresh tokens ROTATE on every use — persist the new pair every time.
+   PM-44 (2.571.0): QB_ENV is the ONE switch between Intuit's sandbox and production, and this file is the only reader
+   (functions/qbEnv.test.js locks that). Exactly 'production' is live; anything else, unset included, is sandbox, so a
+   typo can never send a real company's tokens to the sandbox host or the other way round. The same switch picks the key
+   pair: INTUIT_CLIENT_ID/SECRET are the development (sandbox) keys, INTUIT_PROD_CLIENT_ID/SECRET the production keys.
+   Going live is then: add the production pair once, set QB_ENV=production, redeploy. */
 'use strict';
 
+const qbEnv = () => (process.env.QB_ENV === 'production' ? 'production' : 'sandbox');
 const TOKEN_URL = () => process.env.QB_TOKEN_URL || 'https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer';
+const REVOKE_URL = () => process.env.QB_REVOKE_URL || 'https://developer.api.intuit.com/v2/oauth2/tokens/revoke';
 const API_BASE  = () => process.env.QB_API_BASE  ||
-  (process.env.QB_ENV === 'production'
+  (qbEnv() === 'production'
     ? 'https://quickbooks.api.intuit.com'
     : 'https://sandbox-quickbooks.api.intuit.com');
 const AUTH_URL  = () => process.env.QB_AUTH_URL || 'https://appcenter.intuit.com/connect/oauth2';
 const MINOR = '75';
 
+/* No fallback between pairs: production without production keys is "not ready", never the development keys. */
+function clientId() { return (qbEnv() === 'production' ? process.env.INTUIT_PROD_CLIENT_ID : process.env.INTUIT_CLIENT_ID) || ''; }
+function clientSecret() { return (qbEnv() === 'production' ? process.env.INTUIT_PROD_CLIENT_SECRET : process.env.INTUIT_CLIENT_SECRET) || ''; }
+function keysSet() { return !!(clientId() && clientSecret()); }
+
 function basicAuth() {
-  return 'Basic ' + Buffer.from(process.env.INTUIT_CLIENT_ID + ':' + process.env.INTUIT_CLIENT_SECRET).toString('base64');
+  return 'Basic ' + Buffer.from(clientId() + ':' + clientSecret()).toString('base64');
+}
+
+/* A stored connection belongs to the mode it was made in (docs from before 2.571.0 have no env; they were all sandbox).
+   Tokens and realm from the other mode are never used: the app shows Connect QuickBooks again. */
+const connEnv = (d) => ((d && d.env) === 'production' ? 'production' : 'sandbox');
+function statusFor(d) {
+  const env = qbEnv();
+  if (!d || !d.refreshToken || connEnv(d) !== env) return { connected: false, env };
+  return { connected: true, company: d.company || '', realmId: d.realmId, env, connectedAt: d.connectedAt };
 }
 
 function authorizeUrl(redirectUri, state) {
   const q = new URLSearchParams({
-    client_id: process.env.INTUIT_CLIENT_ID,
+    client_id: clientId(),
     scope: 'com.intuit.quickbooks.accounting',
     redirect_uri: redirectUri,
     response_type: 'code',
@@ -52,7 +73,7 @@ async function freshTokens(db, uid) {
   const snap = await ref.get();
   if (!snap.exists) return null;
   let t = snap.data();
-  if (!t.refreshToken) return null;
+  if (!t.refreshToken || connEnv(t) !== qbEnv()) return null;
   const slack = 120 * 1000; // refresh 2 min early
   if (!t.accessToken || !t.expiresAt || Date.now() > t.expiresAt - slack) {
     const j = await refreshTokens(t.refreshToken);
@@ -144,5 +165,28 @@ async function companyName(t) {
   } catch (e) { return ''; }
 }
 
+/* Disconnect: revoke at Intuit (best effort, 5 s), then delete the stored tokens either way. A connection from the
+   other mode is only deleted: its token belongs to the other key pair. */
+async function disconnect(db, uid) {
+  const ref = db.collection('qb').doc(uid);
+  const snap = await ref.get();
+  const d = snap.exists ? (snap.data() || {}) : null;
+  let revoked = false;
+  if (d && d.refreshToken && connEnv(d) === qbEnv() && keysSet()) {
+    try {
+      const r = await fetch(REVOKE_URL(), {
+        method: 'POST',
+        headers: { Authorization: basicAuth(), 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ token: d.refreshToken }),
+        signal: AbortSignal.timeout(5000),
+      });
+      revoked = !!(r && r.ok);
+    } catch (e) { revoked = false; }
+  }
+  if (d) await ref.delete();
+  return { ok: true, revoked };
+}
+
 module.exports = { authorizeUrl, exchangeCode, refreshTokens, freshTokens, qbFetch, query,
-  ensureVendor, ensureCustomer, ensureAccount, createPurchase, companyName, API_BASE };
+  ensureVendor, ensureCustomer, ensureAccount, createPurchase, companyName, API_BASE,
+  qbEnv, keysSet, statusFor, disconnect };

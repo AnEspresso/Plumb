@@ -24,11 +24,15 @@ jobs:
       - name: Functions tests (a failing test stops the deploy)
         run: cd functions && npm test
 
+      # QuickBooks (PM-44, 2.571.0): QB_ENV is the one switch. Unset = sandbox (development keys); exactly
+      # 'production' = live (production keys). Both key pairs are always written, so going live changes only QB_ENV.
       - name: Write runtime .env from repo secrets
         run: |
           cat > functions/.env << EOF
           INTUIT_CLIENT_ID=${{ secrets.INTUIT_CLIENT_ID }}
           INTUIT_CLIENT_SECRET=${{ secrets.INTUIT_CLIENT_SECRET }}
+          INTUIT_PROD_CLIENT_ID=${{ secrets.INTUIT_PROD_CLIENT_ID }}
+          INTUIT_PROD_CLIENT_SECRET=${{ secrets.INTUIT_PROD_CLIENT_SECRET }}
           QB_ENV=${{ secrets.QB_ENV || 'sandbox' }}
           OWNER_UIDS=${{ secrets.OWNER_UIDS }}
           RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}
