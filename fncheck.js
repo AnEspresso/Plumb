@@ -3,6 +3,9 @@
    Covers: token exchange + rotating refresh, vendor/customer/account dedupe,
    purchase payloads, export idempotency + write-back, membership gate, telemetry owner gate. */
 'use strict';
+/* 2.571.0: Cloud Functions run in UTC, and toISODate reads the local day; pin it so the check passes on any laptop
+   (it failed 'purchase carries amount/date/vendor/customer' in America/Detroit). */
+process.env.TZ = 'UTC';
 const http = require('http');
 const assert = require('assert');
 process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';

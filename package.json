@@ -15,7 +15,8 @@
     "deleteaccount": "node functions/deleteAccount.test.js",
     "moneyguard": "node scripts/moneyGuard.test.mjs",
     "pushtest": "node functions/push.test.js",
-    "fixmemberrow": "node scripts/fixMemberRow.test.mjs"
+    "fixmemberrow": "node scripts/fixMemberRow.test.mjs",
+    "fncheck": "firebase emulators:exec --only firestore --project demo-plumb-rules \"node fncheck.js\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "5.0.2",

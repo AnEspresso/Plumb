@@ -5227,7 +5227,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.570.0 - No blur and nothing under the clock';   /* 12/6: 2.569.0: the Field Notes composer's i is a small line icon that sits with the What is it? label (48px hit area, no white tile) and the kind chips use the shared 8px chips gap, for the builder, crew and homeowner. Earlier: 2.568.0: the shared openChoice sheet (Money More, Calendar More, Needs attention, Download this house, Documents audience, Packet More) puts its rows in one white panel with the SVG chevron. Earlier: 2.567.0: each Selections card is one tap that opens the selection; status, spec, approval, Something's wrong and delete live in the opened sheet. Earlier: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
+const PLUMB_VERSION='2.571.0 - QuickBooks sandbox or live is one setting';   /* 12/6: 2.571.0: QB_ENV on the server is the one switch between the QuickBooks sandbox and live (it also picks the key pair); the Workbench QuickBooks line and the Money More row say Sandbox (test company) or Live; the not-connected toast says Settings → Workbench. Earlier: 2.570.0: no backdrop-filter blur anywhere and an opaque strip behind the status bar. Earlier: 2.569.0: the Field Notes composer's i is a small line icon that sits with the What is it? label (48px hit area, no white tile) and the kind chips use the shared 8px chips gap, for the builder, crew and homeowner. Earlier: 2.568.0: the shared openChoice sheet (Money More, Calendar More, Needs attention, Download this house, Documents audience, Packet More) puts its rows in one white panel with the SVG chevron. Earlier: 2.567.0: each Selections card is one tap that opens the selection; status, spec, approval, Something's wrong and delete live in the opened sheet. Earlier: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5246,7 +5246,7 @@ const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
 const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.570.0';     /* keep in sync with sw.js CACHE on each deploy */
+const SW_CACHE_EXPECTED='plumb-v2.571.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -14641,7 +14641,7 @@ function moneyMore(){
   try{if(HIST.allowed(p))items.push({label:'History',sub:'Every money step on this house.',fn:function(){HIST.open(p);}});}catch(e){}
   try{if(CO.allowed())items.splice(3,0,{label:'Change orders',sub:'Send the homeowner a change or a credit to sign.',fn:function(){CO.open();}});}catch(e){}
   try{if(costLines(p).length)items.push({label:'Cost report',fn:openJobCost});}catch(e){}
-  try{if(qbEligible()&&_qbState&&_qbState.connected)items.push({label:'Send new costs to QuickBooks',fn:qbExportNow});}catch(e){}
+  try{if(qbEligible()&&_qbState&&_qbState.connected)items.push({label:'Send new costs to QuickBooks',sub:qbSendSub(_qbState),fn:qbExportNow});}catch(e){}   /* 2.571.0: the sub says sandbox (test company) or the live company */
   try{if(budgetSources().length)items.push({label:'Copy budget lines from another house',fn:openBudgetCopy});}catch(e){}
   items.push({label:'Download costs for your accountant',fn:exportCosts});
   openChoice({title:'Money',items:items});
@@ -15325,10 +15325,12 @@ function qbRenderLine(){
   const el=document.getElementById('qbLine');if(!el)return;
   if(!qbEligible()){el.innerHTML='<span class="dev-dim">Sign in live with cloud sync to connect QuickBooks.</span>';return;}
   if(_qbState&&_qbState.connected){
-    el.innerHTML='<b class="c-sage">Connected</b> · '+esc(_qbState.company||_qbState.realmId||'')+' · '+esc(_qbState.env||'')+
+    el.innerHTML='<b class="c-sage">Connected</b> · '+esc(_qbState.company||_qbState.realmId||'')+' · <span class="nw">'+esc(qbEnvWord(_qbState.env))+'</span>'+
       ' <button class="la-link ml-2 btn btn-quiet" onclick="qbDisconnect()">Disconnect</button>';
   } else {
-    el.innerHTML='<button class="b1 b-go py-2 px-4 btn btn-primary" onclick="qbConnect()">Connect QuickBooks</button>';
+    /* 2.571.0 (PM-44): before connecting, say which kind of company the server will connect (QB_ENV on the server) */
+    el.innerHTML='<button class="b1 b-go py-2 px-4 btn btn-primary" onclick="qbConnect()">Connect QuickBooks</button>'+
+      (_qbState&&_qbState.env?'<div class="mt-2">'+esc(qbEnvWord(_qbState.env))+'</div>':'');
   }
 }
 function pushRenderLine(){
@@ -15360,7 +15362,7 @@ async function qbExportNow(){
   try{
     toast('Sending costs to QuickBooks…');
     const r=await fnCall('qbExportCosts',{siteId:String(state.activeId)});
-    if(!r.ok){toast(r.reason==='not-connected'?'Connect QuickBooks first (gear → Dev)':r.reason==='no-money-access'?QB_NO_MONEY:'Export refused: '+r.reason);return;}
+    if(!r.ok){if(r.reason==='not-connected'){_qbState=null;qbRefreshStatus();}toast(r.reason==='not-connected'?QB_NOT_CONNECTED:r.reason==='no-money-access'?QB_NO_MONEY:'Export refused: '+r.reason);return;}
     let msg=r.created+' sent'+(r.skipped?' · '+r.skipped+' already in QuickBooks':'')+(r.busy?' · '+r.busy+' '+QB_BUSY:'');
     if(r.failures&&r.failures.length)msg+=' · '+r.failures.length+' failed';
     toast(msg);try{renderBudget();}catch(e){}
@@ -23532,6 +23534,14 @@ const UPLOAD_RETRYING='Trying the upload again';   /* #11 toast */
 const DOC_TYPE_NO='We can\'t add that kind of file. Use a PDF, photo, Word, or Excel file.';   /* #11 */
 const QB_NO_MONEY='Only builders with money access can send costs to QuickBooks.';   /* #13 */
 const QB_BUSY='already sending';   /* #13 toast piece: "· 2 already sending" */
+/* 2.571.0 (PM-44): the QuickBooks line lives in the Workbench, opened from Settings → Workbench (the floating gear is labelled Workbench too). The old toast pointed people at a "Dev" name that is only a small badge inside the panel. */
+const QB_NOT_CONNECTED='Connect QuickBooks first (Settings → Workbench)';
+const QB_ENV_SANDBOX='Sandbox (test company)';
+const QB_ENV_LIVE='Live';
+const QB_SANDBOX_SUB='Goes to the QuickBooks test company (sandbox), not your real books.';
+/* QB_ENV on the server is the one switch: exactly 'production' is live, anything else is the sandbox. */
+function qbEnvWord(env){return env==='production'?QB_ENV_LIVE:QB_ENV_SANDBOX;}
+function qbSendSub(q){q=q||{};return q.env==='production'?(q.company?'To '+q.company+'.':''):QB_SANDBOX_SUB;}
 /* ── SitePlumb server (Cloud Functions): callable-lite protocol ── */
 const FN_BASE=emuOn()?'http://127.0.0.1:5001/'+(((typeof fbConfig==='function'&&fbConfig())||{}).projectId||'plumb-467a0')+'/us-central1/':'https://us-central1-plumb-467a0.cloudfunctions.net/';
 const FN_ASKED={deleteAccount:1,qbConnect:1,qbDisconnect:1,qbExportCosts:1,notifyTest:1,coRecheck:1};

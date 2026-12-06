@@ -48,6 +48,8 @@ const body = req => (req.body && req.body.data) || {};
 exports.qbConnect = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   const user = await requireUser(req, res); if (!user) return;
+  /* PM-44: say which keys are missing instead of sending Intuit an empty client id */
+  if (!qbo.keysSet()) { res.status(503).json({ error: 'QuickBooks ' + qbo.qbEnv() + ' keys are not set on the server' }); return; }
   const state = crypto.randomBytes(20).toString('hex');
   await db.collection('qbStates').doc(state).set({ uid: user.uid, ts: Date.now() });
   res.json({ result: { url: qbo.authorizeUrl(callbackUrl(), state) } });
@@ -71,7 +73,7 @@ exports.qbCallback = onRequest(async (req, res) => {
       refreshToken: j.refresh_token,
       expiresAt: Date.now() + (j.expires_in || 3600) * 1000,
       connectedAt: Date.now(),
-      env: process.env.QB_ENV || 'sandbox',
+      env: qbo.qbEnv(),
     };
     t.company = await qbo.companyName(t);
     await db.collection('qb').doc(uid).set(t);
@@ -90,16 +92,15 @@ exports.qbStatus = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   const user = await requireUser(req, res); if (!user) return;
   const snap = await db.collection('qb').doc(user.uid).get();
-  if (!snap.exists || !snap.data().refreshToken) { res.json({ result: { connected: false } }); return; }
-  const d = snap.data();
-  res.json({ result: { connected: true, company: d.company || '', realmId: d.realmId, env: d.env || 'sandbox', connectedAt: d.connectedAt } });
+  /* PM-44: env is always the server's mode; a connection made in the other mode reads as not connected */
+  res.json({ result: qbo.statusFor(snap.exists ? snap.data() : null) });
 });
 
 exports.qbDisconnect = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   const user = await requireUser(req, res); if (!user) return;
-  await db.collection('qb').doc(user.uid).delete();
-  res.json({ result: { ok: true } });
+  /* PM-44: revoke at Intuit, then delete the stored tokens (deleted even if Intuit is unreachable) */
+  res.json({ result: await qbo.disconnect(db, user.uid) });
 });
 
 exports.qbExportCosts = onRequest(async (req, res) => {
