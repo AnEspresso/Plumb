@@ -5235,7 +5235,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.573.0 - Signing out stops the notices for that account on this phone';   /* 12/6: 2.573.0 (break-it run 1, privacy by role): a phone's push token leaves the account that signs out (or that another account replaces), so the phone stops getting that account's house and money notices (Notify.forgetToken). breakit.js taps every door a crew or homeowner can reach on the Example build. */
+const PLUMB_VERSION='2.574.0 - Money buttons answer once and exports keep whole cents';   /* 12/6: 2.574.0 (break-it run 2, money): Sign and send a change order and Add payment on an invoice answer once (a double tap made a second change order, or paid the rest of the balance); every CSV amount is whole cents (csvMoney); an overpayment and a void with payments say what happens; Add credit or charge and the Billing payment wait for an update like the rest; at most 20 payments on an invoice, as the rules hold. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5253,8 +5253,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1798900000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.573.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799000000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.574.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6966,7 +6966,7 @@ async function saveDoc(){
 }
 function todayStr(){const x=new Date();const p=v=>String(v).padStart(2,'0');return x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate());}
 function dateStrFrom(t){const x=new Date(t);const p=v=>String(v).padStart(2,'0');return x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate());}
-function fmtLogDate(d){if(d===todayStr())return 'Today';if(d===dateStrFrom(Date.now()-864e5))return 'Yesterday';
+function fmtLogDate(d){if(d===todayStr())return 'Today';if(d===(function(){const y=new Date();y.setDate(y.getDate()-1);return dateStrFrom(y.getTime());})())return 'Yesterday';   /* 2.574.0: the calendar day before, not 24 hours back (wrong for an hour after the spring clock change) */
   const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});}
 /* ── 2.552.0 The board (Direction B): Today first, then Recent. One builder page, one homeowner page, same shape.
    Reads what is already stored: day entries (p.logs: date, text, share) and field notes (p.items: t, cap, share, photoId). ── */
@@ -11816,7 +11816,10 @@ const CO={_rows:{},_unsub:{},_err:{},_edit:null,_view:null,
   async nextNo(sid){let max=0;this.list(sid).forEach(r=>{if(r.no>max)max=r.no;});
     try{const s=await this.nums(sid).get();s.docs.forEach(d=>{const m=/^co-(\d+)$/.exec(d.id);if(m&&+m[1]>max)max=+m[1];});}catch(e){}
     return max+1;},
-  async save(send){
+  /* 2.574.0 (break-it run 2): one save at a time. Sign and send waits on the server; a second tap while it waits made a
+     second change order with the next number (CO-003 and CO-004 for the same work), and Save draft made a second draft. */
+  async save(send){if(this._saving)return;this._saving=true;try{return await this._save(send);}finally{this._saving=false;}},
+  async _save(send){
     if(moneyUpdateGate())return;
     const p=P();if(!p||!this.allowed())return;const sid=String(p.id);this.snap();const e=this._edit;if(!e)return;
     if(!this.online()){toast('Needs a connection \u2014 try again with a bar of signal');return;}
@@ -14384,6 +14387,10 @@ function costSummary(p){
 }
 
 /* ── Accountant export: one flat CSV of every logged cost with its line context. ── */
+/* 2.574.0 (break-it run 2): every amount in every CSV goes through here: whole cents, two decimals, a plain minus.
+   Raw sums left the app as 656600.2999999999 and 0.30000000000000004; the money CSV rounded 1.005 down to 1.00
+   while the app shows $1.01. */
+function csvMoney(n){const c=toC(n);const a=Math.abs(c);return (c<0?'-':'')+Math.floor(a/100)+'.'+String(a%100).padStart(2,'0');}
 function _csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function costsCsv(p){
   const lines=costLines(p);const byId={};lines.forEach(l=>{byId[l.id]=l;});
@@ -14394,7 +14401,7 @@ function costsCsv(p){
     const ds=d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
     const c=a.toward?(p.costs||[]).find(x=>String(x.id)===String(a.toward)):null;
     const amt=a.kind==='spent'?(Number(a.amount)||0):contractSigned(a);
-    rows.push([ds,a.payee||'',a.kind==='spent'?'Payment':'Contract',amt,
+    rows.push([ds,a.payee||'',a.kind==='spent'?'Payment':'Contract',csvMoney(amt),
       l?(l.label||''):'(not assigned)',l&&l.trade?specLabel(l.trade):'',l&&l.stage?stageName(l.stage):'',
       c?(c.payee||'contract'):'',a.qbId?(a.qbEdited?'edited after export':'exported'):'',a.note||'']);
   });
@@ -14502,10 +14509,10 @@ function jobCostCsv(p){
       const ds=d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
       return ds+' '+fmtMoney(x.from)+' to '+fmtMoney(x.to)+(x.note?' ('+x.note+')':'');}).join('; ');
     const notes=[r.paidOver?'paid over the contract':'',r.expect>0?'projection set by builder':''].filter(Boolean).join('; ');
-    rows.push([l.label||'',l.trade?specLabel(l.trade):'',l.stage?stageName(l.stage):'',orig,r.budget,revTxt,r.committed,r.spent,r.projected,
-      Math.round((r.projected-r.budget)*100)/100,notes]);});
+    rows.push([l.label||'',l.trade?specLabel(l.trade):'',l.stage?stageName(l.stage):'',csvMoney(orig),csvMoney(r.budget),revTxt,csvMoney(r.committed),csvMoney(r.spent),csvMoney(r.projected),
+      csvMoney(r.projected-r.budget),notes]);});
   const cs=costSummary(p);
-  rows.push(['TOTAL','','','',cs.budget,'',cs.committed,cs.spent,cs.projected,Math.round((cs.projected-cs.budget)*100)/100,'']);
+  rows.push(['TOTAL','','','',csvMoney(cs.budget),'',csvMoney(cs.committed),csvMoney(cs.spent),csvMoney(cs.projected),csvMoney(cs.projected-cs.budget),'']);
   return rows.map(r=>r.map(_csvCell).join(',')).join('\r\n');
 }
 function downloadJobCost(){
@@ -15147,7 +15154,7 @@ function caAddDel(ix){
 function openCostActual(id,presetLineId){if(crewOrHomeSession())return;
   _caEditId=id||null;const p=P();const a=id?(p.costs||[]).find(x=>String(x.id)===String(id)&&x.rt==='actual'):null;
   document.getElementById('caHead').textContent=a?(a.kind==='spent'?'Edit payment':'Edit contract'):'Log a cost';
-  document.getElementById('caAmount').value=a?(a.amount||''):'';
+  document.getElementById('caAmount').value=a&&a.amount?fmtPlain(a.amount):'';   /* 2.574.0: the amount as typed, never 1254.9199999999998 (Save refused it) */
   _caDateSet(a?a.t:0);
   const _sel=document.getElementById('caPayeeSel');const _known=a&&a.payee&&payeeNamesAZ(p).includes(a.payee);
   _fillPayeeSel(_sel,_known?a.payee:'');
@@ -15178,7 +15185,8 @@ function saveCostActual(){
     if(_caEditId)Data.updateCost(_caEditId,patch);
     else Data.addCostActual(Object.assign({id:'ca'+Date.now().toString(36)+Math.floor(Math.random()*1e4)},patch));
     closeCostActual();renderBudget();try{renderBuild();}catch(e){}toast(_caEditId?'Cost updated':'Cost logged');};
-  if(a&&a.qbId&&(Number(a.amount)!==amount||String(a.payee||'')!==payee||a.t!==patch.t)){
+  /* 2.574.0: compared in whole cents (an old 1254.9199999999998 saved as 1254.92 is not an edit), and a payment turned into a contract is an edit */
+  if(a&&a.qbId&&(toC(a.amount)!==toC(amount)||String(a.payee||'')!==payee||a.t!==patch.t||(a.kind||'')!==patch.kind)){
     patch.qbEdited=Date.now();
     openConfirm({title:'Already in QuickBooks',okLabel:'Save here anyway',
       body:'This cost was exported. SitePlumb can’t change the QuickBooks copy — saving here means the two won’t match until you fix it in QuickBooks. It will stay flagged until then.',
@@ -17414,6 +17422,7 @@ function openLedger(){if(crewOrHomeSession())return;invMode='ledger';renderInvoi
 function openBilling(tab){if(crewOrHomeSession())return;invMode=(tab==='ledger'?'ledger':tab==='payments'?'payments':'list');renderInvoices();document.getElementById('invScrim').classList.add('show');}
 function invSeg(tab){invMode=(tab==='ledger'?'ledger':tab==='payments'?'payments':'list');renderInvoices();}
 function addBillingPayment(){
+  if(moneyUpdateGate())return;   /* 2.574.0: the same gate as Record a payment (addPayment) */
   const label=((document.getElementById('bpLabel')||{}).value||'').trim();
   const _r=moneyRead('bpAmount',{positive:true});if(!_r)return;const amt=fromC(_r.cents);
   Data.addPayment({id:'pm'+Date.now().toString(36),label:label||'Payment',amount:amt,date:(document.getElementById('bpDate')||{}).value||todayStr()});
@@ -18552,6 +18561,7 @@ function openInvoiceDetail(projId,invId,viewer){
   const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv)return;
   showInfo('Invoice',invDetailHTML(p,inv,viewer));}
 function invAddAdjustment(projId,invId,sign){
+  if(moneyUpdateGate())return;   /* 2.574.0: like every other change to a sent invoice */
   const p=state.projects.find(x=>String(x.id)===String(projId));if(!p)return;
   const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv||inv.status==='void')return;
   const label=((document.getElementById('invAdjLabel')||{}).value||'').trim();
@@ -18661,19 +18671,33 @@ function invMergeServer(loc,srv){
       else if(out.status==='paid'){out.status='sent';if('paidAt' in out)out.paidAt=null;}}
     if(out.status==='sent'&&(out.approvedAt!=null||srv.status==='approved'))out.status='approved';}
   return out;}
+/* 2.574.0 (break-it run 2): a money button answers once. After a payment the invoice opens again with the rest of the
+   balance in the box and the same buttons in the same place, so a double tap on Add payment recorded the typed amount and
+   then the whole balance. A second tap on the same button for the same invoice within 1 s is ignored. Only a record that
+   was made counts: a tap that was refused (no amount) leaves the next tap free, and Paid in full right after Add payment
+   is a different button, so it goes through. */
+const _moneyTapAt={};
+function moneyTapBusy(key){return Date.now()-(_moneyTapAt[key]||0)<1000;}
+function moneyTapDone(key){_moneyTapAt[key]=Date.now();}
+const INV_MAX_PAYMENTS=20;   /* the rules keep at most 20 payments on one invoice (invPaymentsOk) */
 function invAddPayment(projId,invId,full){
   if(moneyUpdateGate())return;
   const p=state.projects.find(x=>String(x.id)===String(projId));if(!p)return;
   const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv||inv.status==='void')return;
+  const tapKey='invPay:'+p.id+':'+invId+':'+(full?'full':'part');if(moneyTapBusy(tapKey))return;
+  if((inv.payments||[]).length>=INV_MAX_PAYMENTS){toast('This invoice already has '+INV_MAX_PAYMENTS+' payments, the most one invoice holds. Record this one with Record a payment under More.');return;}
   const bal=invBalance(inv);
   let amt=bal;if(!full){const _r=moneyRead('invPayAmt',{positive:true});if(!_r)return;amt=fromC(_r.cents);}
   if(!amt||amt<=0){toast('Enter a payment amount');return;}
-  if(amt>bal+0.005)amt=bal; // never over-pay the balance
+  const typed=amt;
+  if(amt>bal+0.005)amt=bal; // never over-pay the balance (2.574.0: and say so, below)
   const note=full?'':((document.getElementById('invPayNote')||{}).value||'').trim();
   inv.payments=inv.payments||[];{const pm={id:'pm_'+Math.random().toString(36).slice(2,8),amount:amt,date:todayStr(),note};if(moneyStampWho(p).inv)pm.amountC=toC(amt);inv.payments.push(pm);}   // 2.560.0: the twin goes on as it is recorded
   if(invBalance(inv)<=0.005){inv.status='paid';inv.paidAt=Date.now();}
+  moneyTapDone(tapKey);
   persist();logEvent('invoicePayment',inv.no+' · '+fmtMoney(amt));
-  toast(invBalance(inv)<=0.005?inv.no+' paid in full':'Payment recorded — '+fmtMoney(invBalance(inv))+' left');
+  toast(toC(typed)>toC(amt)?'Recorded '+fmtMoney(amt)+', the balance due. The other '+fmtMoney(fromC(toC(typed)-toC(amt)))+' was not recorded.'
+    :invBalance(inv)<=0.005?inv.no+' paid in full':'Payment recorded — '+fmtMoney(invBalance(inv))+' left');
   try{closeInfo();}catch(e){}renderInvoices();
   openInvoiceDetail(projId,invId,'builder'); // reopen so the builder sees the updated balance
 }
@@ -18694,8 +18718,11 @@ function invVoid(projId,invId){
   if(moneyUpdateGate())return;
   const p=state.projects.find(x=>String(x.id)===String(projId));if(!p)return;
   const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv||inv.status==='void')return;
+  /* 2.574.0 (break-it run 2): payments on a void invoice stop counting as received (sitePaidTotal). Say so before the void. */
+  const _paid=invPaidAmt(inv);
   openPrompt({title:'Void '+inv.no+'?',okLabel:'Void invoice',placeholder:'Why is it void?',
-    body:'This cancels the invoice and frees its selections to be billed again. The record is kept, marked Void, with your reason.',
+    body:'This cancels the invoice and frees its selections to be billed again. The record is kept, marked Void, with your reason.'
+      +(_paid>0.005?' '+fmtMoney(_paid)+' was paid on this invoice. Once it is void, that money no longer counts as received. To keep it, add a credit instead of voiding.':''),
     onOk:why=>{why=String(why||'').trim();if(!why){toast('Add a reason first.');return;}
       inv.status='void';inv.voidedAt=Date.now();inv.voidReason=why;
       // release the selections this invoice billed so they become unbilled again
@@ -18939,7 +18966,7 @@ function houseExportPrint(pid,who){
   return true;
 }
 function houseMoneyCsv(p){
-  const n2=v=>(Number(v)||0).toFixed(2);const rows=[['Date','Kind','Number','Title','Amount','Paid','Balance','Status','Note']];
+  const n2=csvMoney;const rows=[['Date','Kind','Number','Title','Amount','Paid','Balance','Status','Note']];
   (p.invoices||[]).filter(v=>v).forEach(v=>{const st=invState(v);
     rows.push([_hxIso(v.t),'Invoice',v.no||'Draft',v.title||'',n2(v.total),n2(invPaidAmt(v)),n2(invBalance(v)),_HX_INV_WORD[st]||st,v.due?'Due '+v.due:'']);
     (v.payments||[]).filter(payLive).forEach(pm=>{rows.push([_hxIso(pm.date||pm.t),'Payment',v.no||'Draft',v.title||'',n2(pm.amount),'','','Received',pm.note||pm.label||'']);});});

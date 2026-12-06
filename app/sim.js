@@ -7247,6 +7247,21 @@ await (async function(){
     }finally{Sync.db=savedDb;}})()`);
   t('2.495.0: Sync._pushOne heals a pre-2.495 sent invoice whose server items lacked amountC on permission-denied',
     A2HEAL&&A2HEAL.tries===2&&A2HEAL.firstHas===true&&A2HEAL.secondHas===false&&A2HEAL.adjHas===-1000,JSON.stringify(A2HEAL));
+  /* break-it run 2 (2.574.0): a double tap on Sign and send (or Save draft) while the first one waits on the server. Before 2.574.0
+     both ran: the second got the next number, so the homeowner was asked to sign CO-00N and CO-00N+1 for the same work. */
+  {const _secKeep=section;S('break-it run 2: money (2.574.0)');
+    const coIds=()=>J(`Object.keys(__co.store).filter(function(k){return k.indexOf(__co.pre+'co/')===0;})`);
+    const numIds=()=>J(`Object.keys(__co.store).filter(function(k){return k.indexOf(__co.pre+'numbers/co-')===0;})`);
+    const co0=coIds().length,n0=numIds().length;
+    $2(COFILL('Double tap window','change','2,400'));await $2("Promise.all([CO.save(true),CO.save(true)])");await sleep(30);
+    t('double tap: Sign and send twice while the first waits makes ONE change order and ONE number claim',coIds().length-co0===1&&numIds().length-n0===1,(coIds().length-co0)+' cos, '+(numIds().length-n0)+' numbers');
+    const d0=J(`Object.keys(__co.store).filter(function(k){return k.indexOf(__co.pre+'co/')===0&&__co.store[k].data.status==='draft';}).length`);
+    $2(COFILL('Double tap draft','change','15'));await $2("Promise.all([CO.save(false),CO.save(false)])");await sleep(30);
+    const d1=J(`Object.keys(__co.store).filter(function(k){return k.indexOf(__co.pre+'co/')===0&&__co.store[k].data.status==='draft';}).length`);
+    t('double tap: Save draft twice makes ONE draft',d1-d0===1,(d1-d0)+' drafts');
+    t('double tap: the lock frees after a save, so the next change order still sends',J("CO._saving")!==true);
+    $2("CO._edit=null;true");
+    S(_secKeep);}
   $2(COEND);
 
   /* 2.508.0: a stored org the builder can't write falls back to a house org they can; denied pushes are not retried */
@@ -8227,8 +8242,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.573.0 and signing out stops the notices for that account on this phone",/^2\.573\.0 - Signing out stops the notices for that account on this phone$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.573.0'&&/CACHE\s*=\s*'plumb-v2\.573\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.574.0 and money buttons answer once and exports keep whole cents",/^2\.574\.0 - Money buttons answer once and exports keep whole cents$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.574.0'&&/CACHE\s*=\s*'plumb-v2\.574\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8760,8 +8775,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.573.0 - Signing out stops the notices for that account on this phone with no apostrophe, semicolon or backslash",/^2\.573\.0 - Signing out stops the notices for that account on this phone/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.573.0'&&/CACHE\s*=\s*'plumb-v2\.573\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.574.0 - Money buttons answer once and exports keep whole cents with no apostrophe, semicolon or backslash",/^2\.574\.0 - Money buttons answer once and exports keep whole cents/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.574.0'&&/CACHE\s*=\s*'plumb-v2\.574\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -9152,6 +9167,172 @@ await (async function(){
   closeShown();$("state.session={role:'builder',name:'You'};state.activeId='p2';openBudget();true");
   t('guard: the builder still opens Money',/budgetScrim/.test(shown()),shown());closeShown();
   $("state.session="+sesSnap+";state.activeId="+actSnap+";true");
+})();
+
+S('break-it run 2: money (2.574.0)');
+/* Break-it run 2 (2026-12-06), money edge cases. Every check here fails on the bug it names (RESULTS-BREAKIT-RUN2-MONEY.md).
+   Levers, not one-offs:
+   - every money box in the app (data-money or moneyRead) must be in the double-tap table below, so a new money form is
+     double-tapped the day it ships;
+   - every function that builds a CSV goes through csvMoney (whole cents);
+   - every function that records or voids homeowner money checks moneyUpdateGate first;
+   - a seeded run of payments, voids, credits and charges keeps Paid the same on every surface.
+   GAP checks pin today's behavior on items waiting for Peter; a fix flips them on purpose. */
+await (async function(){
+  const J=c=>JSON.parse($("JSON.stringify("+c+")"));
+  const sesSnap=$("JSON.stringify(state.session)"),actSnap=$("JSON.stringify(state.activeId)");
+  $("state.session={role:'builder',name:'You'};state.activeId='p2';true");
+  const projSnap=$("JSON.stringify(P())");
+  const restore=()=>$("(function(){var i=state.projects.findIndex(function(x){return String(x.id)==='p2';});state.projects[i]="+projSnap+";state.activeId='p2';Object.keys(_moneyTapAt).forEach(function(k){delete _moneyTapAt[k];});return true;})()");
+  $("window.__rt=[];window.__rtO=window.toast;window.toast=function(m){window.__rt.push(String(m));};true");
+  const toasts=()=>J("__rt.splice(0)");
+  /* 1 · odd amounts, on the real parser */
+  const PT=J(`(function(){var o={};['0.01','.5','0','007','$ 1,234.56',' 1234.5 ','\\t5\\n','1,234,567.89','999999999.99','1000000000','-5','\\u22125','(500)','1e5','USD 5','5 USD','\\u20ac5','\\u00a35','$$5','5$','1\\u00a0000','1 234,56','1.234,56','1,23','12,34.5','1.999','2.','1,000.','\\uff11\\uff12','\\u0663','0.1+0.2','=SUM(A1)','12/5','5k'].forEach(function(x){var r=parseMoney(x,{});o[x]=r.ok?r.cents:('x:'+r.why);});o.zeroPos=parseMoney('0',{positive:true}).why;o.zeroCentsPos=parseMoney('0.00',{positive:true}).why;return o;})()`);
+  const WANT={'0.01':1,'.5':50,'0':0,'007':700,'$ 1,234.56':123456,' 1234.5 ':123450,'\t5\n':500,'1,234,567.89':123456789,'999999999.99':99999999999,'1000000000':'x:big','-5':'x:minus','\u22125':'x:minus','(500)':'x:letters','1e5':'x:letters','USD 5':'x:letters','5 USD':'x:letters','\u20ac5':'x:letters','\u00a35':'x:letters','$$5':'x:shape','5$':'x:shape','1\u00a0000':'x:shape','1 234,56':'x:shape','1.234,56':'x:shape','1,23':'x:shape','12,34.5':'x:shape','1.999':'x:cents','2.':'x:shape','1,000.':'x:shape','\uff11\uff12':'x:letters','\u0663':'x:letters','0.1+0.2':'x:letters','=SUM(A1)':'x:letters','12/5':'x:letters','5k':'x:letters'};
+  const bad=Object.keys(WANT).filter(k=>PT[k]!==WANT[k]).map(k=>JSON.stringify(k)+' gave '+PT[k]);
+  t('odd amounts: cents, zero, leading zeros, symbols, spaces, commas, huge, minus, locale and pasted text read exactly or are refused with a reason',bad.length===0,bad.join(' | '));
+  t('odd amounts: $0 and $0.00 are refused where an amount must be more than zero',PT.zeroPos==='zero'&&PT.zeroCentsPos==='zero',PT.zeroPos+' '+PT.zeroCentsPos);
+  const FM=J(`[fmtMoney(0.1+0.2),fmtMoney(-0.004),fmtMoney(-1e-9),fmtMoney(999999999.99),fmtMoney(100.1+200.2),toC(0.1+0.2),toC(1.005),fmtPlain(0.1+0.2),fmtPlain(1254.9199999999998)]`);
+  t('formatter: 0.1+0.2 is $0.30, float noise never shows, no "−$0.00", a billion still groups',JSON.stringify(FM)===JSON.stringify(['$0.30','$0.00','$0.00','$999,999,999.99','$300.30',30,101,'0.3','1254.92']),JSON.stringify(FM));
+  /* 2 · double taps. A real double tap fires the second tap on whatever is under the finger after the first one ran:
+     the same button, redrawn, when the screen comes back. One record per form, always. */
+  $(`window.__m2={vis:function(b){var sc=b.closest('[id$="Scrim"]');return !sc||sc.classList.contains('show');},
+    btn:function(root,label){var r=document.querySelector(root);if(!r)return null;return [].find.call(r.querySelectorAll('button'),function(b){return b.textContent.trim()===label&&__m2.vis(b);})||null;},
+    twice:function(root,label){var b=__m2.btn(root,label);if(!b)return false;b.click();var b2=__m2.btn(root,label);if(b2)b2.click();return true;},
+    set:function(id,v){document.getElementById(id).value=v;},
+    n:function(){var p=P();return {pay:(p.payments||[]).length,cost:(p.costs||[]).length,sel:(p.selections||[]).length,draws:(p.draws||[]).length,inv:(p.invoices||[]).length,ipay:((p.invoices||[]).find(function(v){return v.no==='INV-001';})||{payments:[]}).payments.length,iitems:((p.invoices||[]).find(function(v){return v.no==='INV-001';})||{items:[]}).items.length};}};true`);
+  const DT=[
+    {ids:['invPayAmt'],name:'invoice: Add payment (part of the balance)',go:"var v=P().invoices.find(function(x){return x.no==='INV-001';});openInvoiceDetail(P().id,v.id,'builder');__m2.set('invPayAmt','500');__m2.twice('#infoBody','Add payment')",k:'ipay'},
+    {ids:[],name:'invoice: Paid in full',go:"var v=P().invoices.find(function(x){return x.no==='INV-001';});openInvoiceDetail(P().id,v.id,'builder');__m2.twice('#infoBody','Paid in full')",k:'ipay'},
+    {ids:['invAdjAmt'],name:'invoice: Add credit',go:"var v=P().invoices.find(function(x){return x.no==='INV-001';});openInvoiceDetail(P().id,v.id,'builder');__m2.set('invAdjAmt','25');__m2.twice('#infoBody','Add credit')",k:'iitems'},
+    {ids:['payAmount'],name:'Payments: Add payment',go:"openPayments();__m2.set('payLabel','Deposit');__m2.set('payAmount','100');var r=__m2.twice('#payScrim','Add payment');closePayments();r",k:'pay'},
+    {ids:['bpAmount'],name:'Billing payments tab: Add payment',go:"openBilling('payments');__m2.set('bpAmount','100');var r=__m2.twice('#invScrim','Add payment');closeInvoices();r",k:'pay'},
+    {ids:['caAmount'],name:'Log a cost: Save',go:"openCostActual(null,costLines(P())[0].id);__m2.set('caAmount','250');__m2.twice('#costActualScrim','Save')",k:'cost'},
+    {ids:['clBudget','clExpect'],name:'Add a budget line: Save',go:"openCostLine();__m2.set('clLabel','Break-it line');__m2.set('clBudget','1000');__m2.set('clExpect','');__m2.twice('#costLineScrim','Save')",k:'cost'},
+    {ids:['bgtQaBudget'],name:'desktop budget quick add: Add',go:"Object.defineProperty(window,'innerWidth',{value:1200,configurable:true});openBudget();__m2.set('bgtQaName','Break-it quick');__m2.set('bgtQaBudget','700');var r=__m2.twice('#budgetScrim','Add');Object.defineProperty(window,'innerWidth',{value:390,configurable:true});closeBudget();r",k:'cost'},
+    {ids:['selPrice','selAllow','selCost'],name:'new selection: Add',go:"openAddSel();__m2.set('selItem','Break-it faucet');__m2.set('selPrice','450');var r=__m2.twice('#selScrim','Add');closeAddSel();r",k:'sel'},
+    {ids:['dwAmt'],name:'payment stage: Add stage',go:"openDraws();drawNew();__m2.set('dwTitle','Break-it stage');__m2.set('dwAmt','5000');__m2.twice('#infoBody','Add stage')",k:'draws'},
+    {ids:['invExAmount'],name:'new invoice: Send invoice',go:"moneyNewInvoice();__m2.set('invExLabel','Break-it extra');__m2.set('invExAmount','100');var r=__m2.twice('#invScrim','Send invoice');closeInvoices();r",k:'inv'}];
+  const ADDS={ids:['caAddAmt'],name:'contract: Add to contract'};const CONTRACT={ids:['dwContract'],name:'Save contract total'};
+  const CO_DT=['coAmt'];   /* Sign and send / Save draft: the change-order section above (it needs the live stub) */
+  for(const d of DT){restore();$("closeInfo();true");const a=J("__m2.n()");let ran=false;try{ran=$(d.go);}catch(e){ran='threw '+e.message;}const b=J("__m2.n()");
+    t('double tap: '+d.name+' records once',ran===true&&b[d.k]-a[d.k]===1,'ran '+ran+', '+(b[d.k]-a[d.k])+' records');}
+  restore();$("closeInfo();true");
+  {const r=J(`(function(){var p=P();var c=(p.costs||[]).find(function(x){return x.rt==='actual'&&x.kind!=='spent'&&x.lineId;});var a0=(c.adds||[]).length;openCostActual(c.id);__m2.set('caAddAmt','300');var ran=__m2.twice('#costActualScrim','+ Add to contract (kept in history)');closeCostActual();return {ran:ran,n:((p.costs.find(function(x){return x.id===c.id;}).adds)||[]).length-a0};})()`);
+    t('double tap: '+ADDS.name+' records once',r.ran&&r.n===1,JSON.stringify(r));}
+  restore();
+  {const r=J(`(function(){var p=P();delete p.contractC;var e0=(state.eventLog||[]).filter(function(e){return e.type==='drawContract';}).length;openDraws();__m2.set('dwContract','450000');var ran=__m2.twice('#infoBody','Save contract total');closeInfo();return {ran:ran,c:p.contractC,n:(state.eventLog||[]).filter(function(e){return e.type==='drawContract';}).length-e0};})()`);
+    t('double tap: '+CONTRACT.name+' saves once',r.ran&&r.c===45000000&&r.n===1,JSON.stringify(r));}
+  restore();
+  /* the lever: every money box in the app is double-tapped above */
+  {const ids=new Set();let m;const re1=/<input[^>]*\bdata-money\b[^>]*>/g;while((m=re1.exec(SRC))){const i=/\bid="(\w+)"/.exec(m[0]);if(i)ids.add(i[1]);}
+    const re2=/moneyRead\('(\w+)'/g;while((m=re2.exec(SRC)))ids.add(m[1]);
+    const covered=new Set([].concat(...DT.map(d=>d.ids),ADDS.ids,CONTRACT.ids,CO_DT));
+    const miss=[...ids].filter(i=>!covered.has(i));
+    t('lever: every money box in the app ('+ids.size+') is in the double-tap table',ids.size>=15&&miss.length===0,'add a double-tap row for: '+miss.join(', '));}
+  toasts();
+  /* 3 · overpayment, the 20-payment limit, void with payments */
+  {const r=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});var bal=invBalance(v),n0=v.payments.length;openInvoiceDetail(p.id,v.id,'builder');__m2.set('invPayAmt','9,000');invAddPayment(p.id,v.id);return {bal:bal,rec:v.payments.slice(n0).map(function(x){return x.amount;}),st:v.status};})()`);
+    const ts=toasts();
+    t('overpayment: $9,000 on a $1,800 balance records the balance (as before) and says the other $7,200 was not recorded',r.rec.length===1&&r.rec[0]===r.bal&&r.st==='paid'&&ts.some(x=>x==='Recorded $1,800.00, the balance due. The other $7,200.00 was not recorded.'),JSON.stringify([r,ts]));}
+  restore();
+  {const r=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});while(v.payments.length<20)v.payments.push({id:'pz'+v.payments.length,amount:0.01,amountC:1,date:'2026-12-01',voidedAt:1,voidReason:'test'});openInvoiceDetail(p.id,v.id,'builder');__m2.set('invPayAmt','5');invAddPayment(p.id,v.id);return v.payments.length;})()`);
+    const ts=toasts();
+    t('20 payments: the 21st is refused on the phone, as the rules refuse it (invPaymentsOk), and says where to record it',r===20&&ts.some(x=>/already has 20 payments/.test(x)&&/Record a payment/.test(x)),r+' '+JSON.stringify(ts));}
+  restore();
+  {const r=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});invVoid(p.id,v.id);var b=document.getElementById('promptBody').textContent;document.getElementById('promptScrim').classList.remove('show');
+      var v2=JSON.parse(JSON.stringify(v));v2.id='inv_bk2';v2.no='INV-077';v2.payments=[];p.invoices.push(v2);invVoid(p.id,'inv_bk2');var b2=document.getElementById('promptBody').textContent;document.getElementById('promptScrim').classList.remove('show');return [b,b2,invPaidAmt(v)];})()`);
+    t('void with payments: the prompt says how much was paid and that it stops counting, and points to a credit',r[0].indexOf(J("fmtMoney("+r[2]+")")+' was paid on this invoice. Once it is void, that money no longer counts as received. To keep it, add a credit instead of voiding.')>0&&r[2]>0,r[0]);
+    t('void with no payments: the prompt is as before',r[1]==='This cancels the invoice and frees its selections to be billed again. The record is kept, marked Void, with your reason.',r[1]);}
+  restore();
+  /* GAP for Peter (R1): payments on a void invoice stop counting anywhere (Paid, Total received, the house record). A fix flips these. */
+  {const r=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});var before=billingSummary(p).paid;invVoid(p.id,v.id);document.getElementById('promptInput').value='Wrong amounts';confirmPrompt();
+      var after=billingSummary(p).paid;var rows=houseExportParts(p,'builder').sections.find(function(s){return s.key==='invoices';}).rows.filter(function(x){return /^Payment/.test(x.a);}).length;return {before:before,after:after,rows:rows,status:v.status};})()`);
+    t('GAP for Peter (R1): voiding a part-paid invoice takes its payments off Paid and the house record (today: $3,000 to $0)',r.status==='void'&&r.before===3000&&r.after===0&&r.rows===0,JSON.stringify(r));}
+  restore();
+  {const r=J(`(function(){var loc={id:'i9',no:'INV-009',status:'sent',items:[{label:'x',amount:100}],total:100,payments:[{id:'a',amount:40}]};var srv=JSON.parse(JSON.stringify(loc));srv.status='void';srv.voidedAt=5;srv.voidReason='dup';srv.payments=[];var m=invMergeServer(loc,srv);return {st:m.status,pays:m.payments.length};})()`);
+    t('GAP for Peter (R1, two phones): a payment recorded on one phone while another voids the invoice lands on the void invoice',r.st==='void'&&r.pays===1,JSON.stringify(r));}
+  /* GAP for Peter (R2): a credit larger than the balance makes a negative invoice that shows as Partial */
+  {const r=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});openInvoiceDetail(p.id,v.id,'builder');__m2.set('invAdjAmt','9000');invAddAdjustment(p.id,v.id,-1);return {total:v.total,st:invState(v)};})()`);
+    t('GAP for Peter (R2): a $9,000 credit on a $4,800 invoice is taken (total -$4,200, shown as Partial)',r.total===-4200&&r.st==='partial',JSON.stringify(r));}
+  restore();toasts();
+  /* 4 · exports: whole cents in every CSV */
+  {const r=J(`(function(){var p=P();var now=Date.now();
+      p.costs=p.costs.concat([{id:'zl1',rt:'line',label:'Zed one',budget:100.1},{id:'zl2',rt:'line',label:'Zed two',budget:200.2},
+        {id:'zc1',rt:'actual',lineId:'zl1',kind:'committed',amount:0.1,adds:[{t:now,amount:0.2}],payee:'Acme',t:now},
+        {id:'zc2',rt:'actual',lineId:'zl2',kind:'spent',amount:0.7,payee:'Acme',t:now},{id:'zc3',rt:'actual',lineId:'zl2',kind:'spent',amount:0.1,payee:'Acme',t:now}]);
+      var v=p.invoices.find(function(x){return x.no==='INV-001';});v.payments.push({id:'pmz',amount:1.005,date:'2026-12-01'});
+      var cs=costSummary(p);return {jc:jobCostCsv(p),cc:costsCsv(p),hm:houseMoneyCsv(p),budgetC:costLines(p).reduce(function(a,l){return a+toC(l.budget);},0),fmt:fmtMoney(1.005)};})()`);
+    const cells=s=>s.split('\r\n').slice(1).map(l=>l.split(','));
+    const noisy=[].concat(...[r.jc,r.cc,r.hm].map(s=>s.match(/\d+\.\d{3,}/g)||[]));
+    t('CSV: no amount carries float noise (was 656600.2999999999, 0.30000000000000004)',noisy.length===0,noisy.join(' '));
+    const jt=cells(r.jc).find(c=>c[0]==='TOTAL');const amtCols=[4,6,7,8,9];
+    t('CSV: the cost report amounts are dollars and two decimals, and TOTAL budget is the exact cent sum',!!jt&&amtCols.every(i=>/^-?\d+\.\d{2}$/.test(jt[i]))&&jt[4]===(Math.floor(r.budgetC/100)+'.'+String(r.budgetC%100).padStart(2,'0')),jt&&jt.join(','));
+    t('CSV: the accountant cost amounts are dollars and two decimals; a contract with an addition is 0.30',cells(r.cc).every(c=>/^-?\d+\.\d{2}$/.test(c[3]))&&r.cc.indexOf(',Contract,0.30,')>0,r.cc.split('\r\n').slice(-3).join(' | '));
+    t('CSV: the money spreadsheet agrees with the app to the cent (1.005 is $1.01 in both)',r.fmt==='$1.01'&&/,Payment,INV-001,[^\r\n]*,1\.01,/.test(r.hm),r.hm.split('\r\n').filter(l=>/,Payment,INV-001/.test(l)).join(' | '));
+    const csvFns=(SRC.match(/function\s+(\w+Csv)\s*\(/g)||[]).map(s=>s.replace(/function\s+|\s*\(/g,''));
+    const off=csvFns.filter(f=>{const src=String($('String('+f+')'));return /toFixed\(|\.toLocaleString\(/.test(src)||(/rows\.push/.test(src)&&src.indexOf('csvMoney')<0);});
+    t('lever: every CSV builder ('+csvFns.join(', ')+') writes amounts through csvMoney, never toFixed',csvFns.length>=3&&off.length===0,off.join(', '));}
+  restore();
+  /* 5 · a cost already in QuickBooks */
+  {const r=J(`(function(){var p=P();var l=costLines(p)[0];p.costs.push({id:'zq1',rt:'actual',lineId:l.id,kind:'spent',amount:1254.9199999999998,payee:'Acme',t:new Date(2026,11,1,12).getTime(),qbId:'PU-9'});
+      var asked=[];var oc=window.openConfirm;window.openConfirm=function(x){asked.push(x.title);};
+      openCostActual('zq1');var box=document.getElementById('caAmount').value;saveCostActual();var a1=(p.costs.find(function(x){return x.id==='zq1';})||{});
+      openCostActual('zq1');setCaKind('committed');saveCostActual();window.openConfirm=oc;closeCostActual();
+      return {box:box,amt:a1.amount,flag:a1.qbEdited||null,asked:asked};})()`);
+    const ts=toasts();
+    t('QuickBooks cost: an old amount opens as 1254.92 (was 1254.9199999999998, and Save refused it)',r.box==='1254.92'&&r.amt===1254.92,JSON.stringify(r)+' '+JSON.stringify(ts));
+    t('QuickBooks cost: saving it unchanged is not an edit (no "Already in QuickBooks" ask, no flag)',r.flag===null&&r.asked.length===1,JSON.stringify(r));
+    t('QuickBooks cost: turning an exported payment into a contract asks first (QuickBooks keeps the payment)',r.asked[0]==='Already in QuickBooks',JSON.stringify(r.asked));}
+  restore();
+  {const r=J(`(function(){openCostActual(null,costLines(P())[0].id);var t=_caDateGet(0);closeCostActual();var d=new Date(t);return [d.getHours(),d.getMinutes()];})()`);
+    t('QuickBooks date: a new cost is stamped at noon on its day, so the server (UTC) sends the same day as the phone in every US time zone',r[0]===12&&r[1]===0,JSON.stringify(r));}
+  /* 6 · the update gate: every function that records or voids homeowner money asks for an update first, like the rest */
+  {const fns=[];const re=/\bfunction\s+(\w+)\s*\(/g;let m;while((m=re.exec(SRC))){const name=m[1];let i=SRC.indexOf('{',m.index),dep=0,j=i;for(;j<SRC.length;j++){const ch=SRC[j];if(ch==='{')dep++;else if(ch==='}'){dep--;if(!dep)break;}}
+      const body=SRC.slice(i,j);if(/Data\.addPayment\(|Data\.voidPayment\(|\.payments\.push\(|inv\.items\.push\(|inv\.status='void'|pm\.voidedAt=Date\.now\(\)/.test(body))fns.push([name,body.indexOf('moneyUpdateGate()')>=0]);}
+    const missing=fns.filter(f=>!f[1]).map(f=>f[0]);
+    t('lever: every function that records or voids homeowner money checks moneyUpdateGate ('+fns.map(f=>f[0]).join(', ')+')',fns.length>=6&&missing.length===0,'missing: '+missing.join(', '));}
+  /* 7 · dates: Yesterday is the calendar day before (the hour after the spring clock change, 24 hours back is two days back) */
+  {const r=J(`(function(){var RD=Date;var FIX=new RD(2026,2,9,0,30).getTime();var F=function(){var a=[].slice.call(arguments);return a.length?new (Function.prototype.bind.apply(RD,[null].concat(a)))():new RD(FIX);};F.now=function(){return FIX;};F.UTC=RD.UTC;F.parse=RD.parse;F.prototype=RD.prototype;
+      window.Date=F;var o;try{o=[fmtLogDate('2026-03-08'),fmtLogDate('2026-03-07'),fmtLogDate('2026-03-09')];}finally{window.Date=RD;}return o;})()`);
+    t('dates: just after midnight on the day after the spring clock change, Mar 8 is Yesterday and Mar 7 is not (TZ '+(process.env.TZ||'local')+')',r[0]==='Yesterday'&&r[1]!=='Yesterday'&&r[2]==='Today',JSON.stringify(r));}
+  /* 8 · the server's money history (pure functions, no deploy): GAP for Peter (R3) */
+  {const pt=require(path.join(__dirname,'..','functions','lib','paperTrail.js'));
+    const base={id:'i1',no:'INV-001',items:[{amount:1000,amountC:100000}],total:1000,totalC:100000};
+    const S2=(d,by)=>({data:Object.assign({},base,d),byUid:by});
+    const paid=S2({status:'paid',approvedAt:5,payments:[{id:'p1',amount:1000,amountC:100000}]},'uB');
+    const back=S2({status:'approved',approvedAt:5,payments:[{id:'p1',amount:1000,amountC:100000,voidedAt:9,voidReason:'bounced'}]},'uB');
+    const L=pt.linesFor('inv',paid,back).map(l=>[l.kind,l.by]);
+    t('GAP for Peter (R3): voiding the payment on a paid invoice the homeowner approved writes a second "Approved" line, by the builder',JSON.stringify(L)===JSON.stringify([['approved','uB'],['payment_voided','uB']]),JSON.stringify(L));
+    const once=pt.linesFor('inv',S2({status:'sent',payments:[]},'uB'),S2({status:'approved',approvedAt:5,payments:[]},'uH')).map(l=>l.kind);
+    t('server history: the homeowner\'s first OK is one Approved line',JSON.stringify(once)==='["approved"]',JSON.stringify(once));
+    const cr=pt.linesFor('inv',S2({status:'sent',payments:[]},'uB'),S2({status:'sent',items:base.items.concat([{label:'c',amount:-0.3,amountC:-30,adj:true}]),total:999.7,totalC:99970,payments:[]},'uB'));
+    t('server history: a 30-cent credit is one line of -30 cents with the new total',cr.length===1&&cr[0].kind==='credit_added'&&cr[0].amountC===-30&&cr[0].totalC===99970,JSON.stringify(cr));
+    t('server cents: 0.1+0.2 and 1254.9199999999998 read as whole cents',pt.dollarsToCents(0.1+0.2)===30&&pt.dollarsToCents(1254.9199999999998)===125492);}
+  /* 9 · Paid is the same on every surface, through a seeded run of payments, voids, credits and charges */
+  {const r=J(`(function(){var p=P();var seed=20261206;var rnd=function(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};var bad=[];var oc=window.openPrompt;
+      var inv=function(){return (p.invoices||[]).filter(function(v){return v.status!=='void'&&v.status!=='draft';});};
+      for(var i=0;i<160;i++){var k=Math.floor(rnd()*6);var v=inv()[Math.floor(rnd()*inv().length)];
+        try{
+          if(k===0&&v&&invBalance(v)>0.005){Object.keys(_moneyTapAt).forEach(function(k){delete _moneyTapAt[k];});openInvoiceDetail(p.id,v.id,'builder');document.getElementById('invPayAmt').value=fmtPlain(fromC(1+Math.floor(rnd()*toC(invBalance(v)))));invAddPayment(p.id,v.id);}
+          else if(k===1&&v){var live=(v.payments||[]).map(function(x,ix){return [x,ix];}).filter(function(z){return !z[0].voidedAt;});if(live.length){var z=live[Math.floor(rnd()*live.length)];window.openPrompt=function(o){o.onOk('seeded void');};invVoidPayment(p.id,v.id,z[1]);window.openPrompt=oc;}}
+          else if(k===2&&v){openInvoiceDetail(p.id,v.id,'builder');document.getElementById('invAdjAmt').value=fmtPlain(fromC(1+Math.floor(rnd()*5000)));invAddAdjustment(p.id,v.id,rnd()<0.5?-1:1);}
+          else if(k===3){openPayments();document.getElementById('payAmount').value=fmtPlain(fromC(1+Math.floor(rnd()*99999)));addPayment();closePayments();}
+          else if(k===4){var lp=(p.payments||[]).filter(function(x){return !x.voidedAt;});if(lp.length){window.openPrompt=function(o){o.onOk('seeded void');};voidPayment(lp[Math.floor(rnd()*lp.length)].id);window.openPrompt=oc;}}
+          else if(k===5&&v&&invBalance(v)>0.005){Object.keys(_moneyTapAt).forEach(function(k){delete _moneyTapAt[k];});openInvoiceDetail(p.id,v.id,'builder');invAddPayment(p.id,v.id,true);}
+        }catch(e){bad.push(i+' threw '+e.message);window.openPrompt=oc;}
+        var want=0;(p.payments||[]).forEach(function(x){if(!x.voidedAt)want+=toC(x.amount);});(p.invoices||[]).forEach(function(x){if(x.status==='void')return;(x.payments||[]).forEach(function(y){if(!y.voidedAt)want+=toC(y.amount);});});
+        var bs=billingSummary(p);var got=toC(bs.paid);
+        var pl=(paymentsListHTML(p).match(/Total received<\\/span><b>([^<]*)/)||[])[1];
+        var hx=(houseExportParts(p,'builder').sections.find(function(s){return s.key==='invoices';}).rows.find(function(x){return x.a==='Paid';})||{}).b;
+        (p.invoices||[]).forEach(function(x){var st=invState(x);if(x.status!=='void'&&x.status!=='draft'){var t2=toC(x.total),pd=toC(invPaidAmt(x));if(t2>0&&pd>=t2&&st!=='paid')bad.push(i+' '+x.no+' covered but '+st);if(invBalance(x)<0)bad.push(i+' negative balance');}});
+        if(got!==want||pl!==fmtMoney(fromC(want))||hx!==fmtMoney(fromC(want)))bad.push(i+' op'+k+': paid '+got+' want '+want+' list '+pl+' export '+hx);
+        if(bad.length>3)break;}
+      try{closeInfo();}catch(e){}return {bad:bad,n:i};})()`);
+    t('totals: 160 seeded payments, voids, credits and charges keep Paid exact to the cent on Money, Payments and the house record, and every covered invoice reads Paid',r.bad.length===0,r.bad.slice(0,3).join(' | '));}
+  restore();toasts();
+  $("window.toast=window.__rtO;delete window.__rt;delete window.__rtO;delete window.__m2;state.session="+sesSnap+";state.activeId="+actSnap+";true");
+  try{$("closeInfo();closeInvoices();closePayments();true");}catch(e){}
 })();
 
 /* ════ REPORT ════ */
