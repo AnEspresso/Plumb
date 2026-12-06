@@ -33,7 +33,7 @@ Chrome with iPhone emulation (UA, touch, 390x844 @2x). WebKit is not installed h
 - (c) Idle & Plan Ahead: typing "Ligh" (a Plan ahead crew) leaves Lighthouse Electric under both Open schedules (9 → 1) and Plan ahead (4 → 1); "zzzz" hides Plan ahead and shows No idle crews match; clearing restores 9 and 4. Local mode: "Iron" the same.
 
 ## CI
-See the PR (filled in after push). Known flake: qa.js "header fits at 320px" can fail on the live weather label; re-run before chasing.
+PR #178: engines pass, gitleaks pass, ritual pass (5m11s), verify-live skipped. Known flake: qa.js "header fits at 320px" can fail on the live weather label; re-run before chasing.
 
 ## Phone success check for Peter (labels verified in code)
 1. Settings shows **2.563.0**.
