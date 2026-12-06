@@ -1729,22 +1729,29 @@
   .sel-filter-banner button{flex:none;border:none;background:var(--ink);color:var(--paper);border-radius:var(--r-sm);padding:var(--s-2) var(--s-3);font-family:inherit;font-size:var(--t-xs);font-weight:600;cursor:pointer;}
   /* per-selection status timeline (Pending → Installed) */
   .tl{display:flex;align-items:flex-start;gap:0;margin-top:var(--s-2);}
-  .tl .tstep{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;}
-  .tl .tstep .dot{width:14px;height:14px;border-radius:50%;background:var(--paper);border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;position:relative;}
+  /* 2.566.0: the joining line is each step's OWN background, so it can never paint over a circle.
+     Before (2.397.0, 2.558.0) the line between circle n and n+1 was the ::before of step n+1, pulled half a step left across step n's box.
+     Whether circle n covered it depended on paint order: 2.558.0 relied on "in-flow content paints before positioned circles", which holds
+     only while no step is positioned or its own layer. Give a step position:relative (as 2.397.0 did), a tap transform, opacity or will-change
+     and step n+1, line included, paints after circle n again: the line cuts through the check or the gold circle.
+     Now each step paints the part of each joining line that lies inside its own box (left half: its left edge to its centre; right half: its
+     centre to its right edge). A box's background always paints beneath its own children in every engine, whatever layers the step or circle
+     make, and no step reaches into a neighbour's box. The circle's top is --tl-pad and its size --tl-dot, so the line height and the circle
+     centre come from the same two numbers. Sage halves: a done step's left half, and a right half when the NEXT step is done.
+     qa-smoke.js (engines, WebKit + Firefox) samples the pixels inside every circle, as built and with every step forced onto its own layer. */
+  .tl .tstep{flex:1;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:4px;cursor:pointer;padding-top:var(--tl-pad,0px);
+    --tl-l:transparent;--tl-r:transparent;background:linear-gradient(to right,var(--tl-l) 50%,var(--tl-r) 50%) 0 calc(var(--tl-pad,0px) + var(--tl-dot,14px)/2 - 1px)/100% 2px no-repeat;}
+  .tl .tstep .dot{flex:none;width:var(--tl-dot,14px);height:var(--tl-dot,14px);border-radius:50%;background:var(--paper);border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;}
   .tl .tstep .dot svg{width:8px;height:8px;stroke:var(--white);}
   .tl .tstep .tlbl{display:none;font-size:var(--t-xs);font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--ink-3);text-align:center;line-height:1.15;max-width:100%;}
   .tl .tstep.cur .tlbl{display:block;color:var(--oak-ink);}
   .tl .tstep.done.cur .tlbl{color:var(--sage-ink);}
-  .tl .tstep::before{content:"";align-self:flex-start;width:100%;height:2px;margin-left:-50%;margin-top:calc(var(--tl-dot,14px)/2 - 1px);margin-bottom:calc(-5px - var(--tl-dot,14px)/2);background:var(--line);}
-  /* 2.558.0: the joining line sits BEHIND every circle. Each line is the ::before of the NEXT step and runs from the previous circle's centre to this one's.
-     It used to be position:absolute inside a position:relative step, so lines and circles were all "positioned" and painted in page order: step 3's
-     line painted after (over) step 2's circle and cut through its check. position:relative on the circle alone (2.397.0) only beat its OWN step's line.
-     Now the line is plain in-flow content (no position, so no z-index needed): the browser paints all in-flow content first and every positioned
-     circle after it, whatever the page order. The line sits half a step to the left (margin-left:-50%), level with the circle's centre
-     (--tl-dot is the circle size), and its margins net to zero so the circle does not move. */
-  .tl .tstep:first-child::before{display:none;}
+  .tl .tstep+.tstep{margin-left:-1px;}   /* neighbours overlap by 1px at their shared edge (far from any circle, same colour), so no hairline gap opens where two step layers snap */
+  .tl .tstep:not(:first-child){--tl-l:var(--line);}
+  .tl .tstep:not(:last-child){--tl-r:var(--line);}
+  .tl .tstep.done:not(:first-child){--tl-l:var(--sage);}
+  .tl .tstep:has(+ .tstep.done){--tl-r:var(--sage);}
   .tl .tstep.done .dot{background:var(--sage);border-color:var(--sage);}
-  .tl .tstep.done::before{background:var(--sage);}
   .tl .tstep.cur .dot{background:var(--oak);border-color:var(--oak);}
   .tl .tstep.done.cur .dot{background:var(--sage);border-color:var(--sage);}
   .sel-empty-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px dashed var(--line);border-radius:var(--r-sm);padding:var(--s-3) var(--s-4);margin-bottom:var(--s-3);cursor:pointer;color:var(--ink-3);font-size:var(--t-sm);}
@@ -2995,9 +3002,8 @@ body.own #buildPermits .permit-row .ss-trigger{min-height:48px;height:48px;paddi
 body.own #buildPermits .permit-row .rm{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;padding:0;border:0;background:transparent;color:var(--ink-3);}
 body.own #buildPermits .permit-row .rm svg{width:22px;height:22px;stroke-width:1.8;}
 body.own .tl.permit-tl{margin-top:0;}
-body.own .tl.permit-tl .tstep{min-height:48px;justify-content:center;}
-body.own .tl.permit-tl{--tl-dot:18px;}
-body.own .tl.permit-tl .tstep .dot{width:18px;height:18px;}
+body.own .tl.permit-tl .tstep{min-height:48px;}
+body.own .tl.permit-tl{--tl-dot:18px;--tl-pad:15px;}
 body.own .tl.permit-tl .tstep .dot svg{width:10px;height:10px;}
 body.own #buildPermits .permit-neg{font-size:var(--t-sm);}
 body.own #buildPermits .empty{background:#fff;border:1px solid var(--line);border-radius:16px;font-size:var(--t-md);color:var(--ink-2);}
@@ -3071,10 +3077,9 @@ body.own .spec-chip{white-space:nowrap;}
 body.own #selList .sel-row .spec-line{margin-top:4px;}
 body.own #selList .sel-row .sel-rm{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;padding:0;border:0;background:transparent;color:var(--ink-3);}
 body.own #selList .sel-row .sel-rm svg{width:22px;height:22px;stroke-width:1.8;}
-body.own #selList .sel-row .tl .tstep{min-height:56px;justify-content:flex-start;padding-top:12px;box-sizing:border-box;}
-body.own #selList .sel-row .tl{--tl-dot:18px;}
+body.own #selList .sel-row .tl .tstep{min-height:56px;}
+body.own #selList .sel-row .tl{--tl-dot:18px;--tl-pad:12px;}
 body.own #selList .sel-row .tl .tstep .tlbl{font-size:var(--t-xs);}
-body.own #selList .sel-row .tl .tstep .dot{width:18px;height:18px;}
 body.own #selList .sel-row .tl .tstep .dot svg{width:10px;height:10px;}
 body.own .stage .meta .cur-p,body.own .stage .sp.cur-p{display:inline-flex;align-items:center;min-height:48px;}
 body.own #decSelections .empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:var(--t-md);color:var(--ink-2);}
@@ -5203,7 +5208,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.565.0 - Intro folds while typing';   /* 12/6: 2.565.0: the Homeowner calendars intro folds away smoothly while the search box has the keyboard up and comes back after, one shared opt-in (data-kb-fold); 2.564.0: every sheet with a text box now sits on top of the keyboard on a phone (its bottom edge and the Back / Done footer rest right on the keyboard, its middle scrolls, the lift and the close ease together), one shared rule instead of the answer sheet's own; 12/5: 2.563.0: Homeowner calendars search and the Errors badge show (same hide class hole), Plan ahead follows the Search idle crews box; the Free crews search box (Search idle crews) shows when more than six crews are free, it never did; 2.561.0: a builder phone (owner or project manager) reads the homeowner's schedule copy for its sync base only, so it no longer re-saves the copy of every booking on every house (first open, and each time another phone changed a booking); Saving... clears without the 8s retry */
+const PLUMB_VERSION='2.566.0 - Permit line behind circles';   /* 12/6: 2.566.0: the Permits (and Selections) step line is each step's own background, so it always sits behind the circles, whatever layers a step makes. qa-smoke checks the pixels in WebKit + Firefox. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5222,7 +5227,7 @@ const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
 const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.565.0';     /* keep in sync with sw.js CACHE on each deploy */
+const SW_CACHE_EXPECTED='plumb-v2.566.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */

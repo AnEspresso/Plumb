@@ -3573,7 +3573,20 @@ t('browse sheets have no header Done', SRC.split('<body')[1].split('<script')[0]
 t('settings uses the leave bar', SRC.split('id="settingsScrim"')[1].split('id="studioScrim"')[0].indexOf('leave-bar')>=0);
 t('action sheets share the bar', SRC.indexOf('.action-bar{')>=0&&SRC.split('id="bkScrim"')[1].split('id="subview"')[0].indexOf('id="bkSave"')>=0&&SRC.split('id="bkScrim"')[1].split('id="subview"')[0].indexOf('action-bar')>=0);
 t('timeline labels only the current step', SRC.indexOf('.tl .tstep .tlbl{display:none')>=0&&SRC.indexOf('.tl .tstep.cur .tlbl{display:block')>=0);
-t('timeline rail sits behind the dots', SRC.indexOf('.tl .tstep .dot{')>=0&&SRC.split('.tl .tstep .dot{')[1].slice(0,280).indexOf('position:relative')>=0&&SRC.split('.tl .tstep::before{')[1].slice(0,160).indexOf('left:-50%')>=0&&SRC.split('.tl .tstep::before{')[1].slice(0,160).indexOf('width:100%')>=0);
+/* 2.566.0: this used to read only the CSS text ('position:relative' on the circle), so it passed through 2.397.0 and 2.558.0 while the line was
+   still drawn over the circles. The line is now each step's own background (it cannot paint over its own circle, and no step reaches into a
+   neighbour's box). This source check only keeps that shape; the PROOF is qa-stepline.js, run by qa-smoke.js in real WebKit and Firefox
+   (pixels and hit-tests inside every circle, as built and with every step on its own layer). */
+t('2.566.0 timeline: the line is each step\'s own background, nothing drawn by a pseudo-element, and the circle size and top drive both', (function(){
+  const css=[...SRC.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m=>m[1]).join('\n');
+  const step=(css.split('.tl .tstep{')[1]||'').split('}')[0];
+  const dot=(css.split('.tl .tstep .dot{')[1]||'').split('}')[0];
+  return /background:linear-gradient\(to right,var\(--tl-l\) 50%,var\(--tl-r\) 50%\)[^;]*calc\(var\(--tl-pad,0px\) \+ var\(--tl-dot,14px\)\/2 - 1px\)\/100% 2px no-repeat/.test(step)
+    &&/padding-top:var\(--tl-pad,0px\)/.test(step)&&/width:var\(--tl-dot,14px\);height:var\(--tl-dot,14px\)/.test(dot)
+    &&!/\.tl[^{}]*::(before|after)\{/.test(css)&&!/\.tl[^{}]*\.tstep\{[^}]*justify-content:center/.test(css)
+    &&css.indexOf('.tl .tstep:has(+ .tstep.done){--tl-r:var(--sage);}')>=0&&css.indexOf('.tl .tstep.done:not(:first-child){--tl-l:var(--sage);}')>=0
+    &&fs.readFileSync(path.join(__dirname,'qa-smoke.js'),'utf8').indexOf("stepLineLane('WEBKIT',webkit)")>=0
+    &&fs.existsSync(path.join(__dirname,'qa-stepline.js'));})());
 t('finished rail keeps a current label', SRC.split('function selTimeline(s)')[1].slice(0,520).indexOf("completed?'done':'')+(i===cur?' cur':'')")>=0);
 t('house desk titles match the house sheet', SRC.indexOf('body.on-house-desk .stage .sn')>=0&&SRC.indexOf('body.on-house-desk .permit-row .pn')>=0&&SRC.indexOf('body.on-house-desk .sel-row .it')>=0);
 
@@ -8214,8 +8227,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.565.0 and Intro folds while typing",/^2\.565\.0 - Intro folds while typing$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.565.0'&&/CACHE\s*=\s*'plumb-v2\.565\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.566.0 and Permit line behind circles",/^2\.566\.0 - Permit line behind circles$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.566.0'&&/CACHE\s*=\s*'plumb-v2\.566\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8599,8 +8612,8 @@ t('10: the rest of the paragraph stays',priv.indexOf('Michigan')>=0&&priv.indexO
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.565.0 - Intro folds while typing with no apostrophe, semicolon or backslash",/^2\.565\.0 - Intro folds while typing/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.565.0'&&/CACHE\s*=\s*'plumb-v2\.565\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.566.0 - Permit line behind circles with no apostrophe, semicolon or backslash",/^2\.566\.0 - Permit line behind circles/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.566.0'&&/CACHE\s*=\s*'plumb-v2\.566\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
