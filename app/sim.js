@@ -3797,7 +3797,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
   t('2.554.0 home: the street half from the packet over the crew on a house page goes to the house home',NAV.homeBtn2===NAV.street&&!NAV.afterHome2.info&&!NAV.afterHome2.sub&&!NAV.afterHome2.desk&&NAV.afterHome2.house,J(NAV.afterHome2));
   t('2.554.0 nav: outside a house the day sheet has no split button and still says Done',NAV.outside.bar===false&&NAV.outside.back==='Done',J(NAV.outside));
   t('2.554.0 bug: Remove this booking shows when editing (the hide class is cleared), sits in the scrolling sheet body',NAV.l3.delHidden===false&&NAV.l3.delInBody&&/auto|scroll/.test(NAV.l3.bodyScroll),J(NAV.l3));
-  t('2.554.0 bug: sheets are sized to the visible screen (dvh), so the body scrolls on iPhone Safari and with Extra large text',/@supports \(height:1dvh\)\{\s*\.pmodal\{max-height:88dvh;\}\s*\.sheet\{max-height:92dvh;\}\s*#houseScrim \.pmodal\{max-height:88dvh;\}/.test(SRC)&&SRC.indexOf('del.style.display=\'\';del.classList.remove(\'hide\')')>=0);
+  t('2.554.0 bug: sheets are sized to the visible screen (dvh; since 2.572.0 also capped below the status-bar edge), so the body scrolls on iPhone Safari and with Extra large text',/@supports \(height:1dvh\)\{\s*\.pmodal\{max-height:min\(88dvh,var\(--sheet-room\)\);\}\s*\.sheet\{max-height:min\(92dvh,var\(--sheet-room\)\);\}\s*\.sw-sheet\{max-height:min\(92dvh,var\(--sheet-room\)\);\}\s*#houseScrim \.pmodal\{max-height:min\(88dvh,var\(--sheet-room\)\);\}/.test(SRC)&&SRC.indexOf('del.style.display=\'\';del.classList.remove(\'hide\')')>=0);
   t('2.554.0 card: house Still open and Homeowner cards hold no buttons or links (Answer, OK the new dates and Call sit under them)',NAV.house.nested===0,J(NAV.house));
   t('2.554.0 card: the day sheet invite line only reads; Share code and Invite are buttons in Edit booking',$("String(bkInviteLine)").indexOf('onclick')<0&&$("String(bkRenderInvite)").indexOf('shareInvite')>=0&&$("String(bkRenderInvite)").indexOf('Invite to SitePlumb')>=0&&SRC.indexOf('<div id="bkInvite"></div>')>=0);
   t('2.554.0 card: Crews, Documents, Open items and the Selections ledger keep the extra action outside the card',$("String(renderIssues)").indexOf('class=\"item-line\"')>=0&&$("String(renderIssues)").indexOf('stopPropagation')<0&&SRC.indexOf('<div class="sel-ledger-acts"><button class="lpay btn btn-quiet" onclick="openInvoices()">Invoices</button>')>=0&&SRC.indexOf('event.stopPropagation();openDocAudMenu(')<0&&SRC.indexOf('closeSubDetail();openPacket(')<0);
@@ -8227,8 +8227,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.571.0 and QuickBooks sandbox or live is one setting",/^2\.571\.0 - QuickBooks sandbox or live is one setting$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.571.0'&&/CACHE\s*=\s*'plumb-v2\.571\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.572.0 and titles stay clear of the iPhone status-bar edge",/^2\.572\.0 - Keep titles clear of the iPhone status-bar edge$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.572.0'&&/CACHE\s*=\s*'plumb-v2\.572\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8760,8 +8760,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.571.0 - QuickBooks sandbox or live is one setting with no apostrophe, semicolon or backslash",/^2\.571\.0 - QuickBooks sandbox or live is one setting/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.571.0'&&/CACHE\s*=\s*'plumb-v2\.571\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.572.0 - Keep titles clear of the iPhone status-bar edge with no apostrophe, semicolon or backslash",/^2\.572\.0 - Keep titles clear of the iPhone status-bar edge/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.572.0'&&/CACHE\s*=\s*'plumb-v2\.572\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -8795,7 +8795,7 @@ try{
   const zs=(strip.match(/z-index:var\(--z-inset\)/)||[]).length===1,zi=+((CSSALL.match(/--z-inset:\s*(\d+)/)||[,0])[1]),zn=+((CSSALL.match(/--z-nav:\s*(\d+)/)||[,0])[1]),zsh=+((CSSALL.match(/--z-sheet:\s*(\d+)/)||[,0])[1]);
   t('2.570.0 top strip: it sits above page content but below the nav scrim, every sheet, the lightbox and the tour',zs&&zi>0&&zi<zn&&zn<zsh,[zi,zn,zsh].join(','));
   t('2.570.0 top strip: the element is in the page right after <body>, hidden from screen readers',/<body>\s*<div id="topInset" aria-hidden="true"><\/div>/.test(SRC));
-  t('2.570.0 top strip: header padding still uses the safe-area inset itself (no double padding was added to the headers)',/header\{padding:max\(var\(--s-3\),env\(safe-area-inset-top\)\)/.test(SRC));
+  t('2.570.0 top strip: header padding still builds on the safe-area inset (since 2.572.0 through var(--top-edge), which is inset + the soft-edge depth)',/header\{padding:max\(var\(--s-3\),var\(--top-edge\)\)/.test(SRC)&&/--top-edge:calc\(env\(safe-area-inset-top\)\s*\+\s*var\(--top-soft\)\)/.test(SRC));
   t('2.570.0 earlier guards stay: 2.568.0 openChoice white panel, the qa.js clipped-text check, and the 2.569.0 Field Notes i guard',/function openChoice/.test(SRC)&&/text clipped inside an ancestor/.test(fs.readFileSync(path.join(__dirname,'qa.js'),'utf8'))&&/\.fn-i svg\{[^}]*width:22px/.test(SRC));
 }catch(e){t('2.570.0 no blur, nothing under the clock: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
 
@@ -8824,6 +8824,36 @@ try{
   t("2.571.0 app and server agree on the one word: the server is live only when QB_ENV === 'production'",/process\.env\.QB_ENV === 'production' \? 'production' : 'sandbox'/.test(QBO)&&/function qbEnvWord\(env\)\{return env==='production'\?/.test(SRC));
   t('2.571.0 earlier guards stay: 2.568.0 openChoice, the qa.js clipped-text check, the 2.569.0 Field Notes i, and 2.570.0 no backdrop-filter + #topInset',/function openChoice/.test(SRC)&&/text clipped inside an ancestor/.test(fs.readFileSync(path.join(__dirname,'qa.js'),'utf8'))&&/S\('2\.569\.0/.test(fs.readFileSync(__filename,'utf8'))&&!/backdrop-filter\s*:/i.test(CODE.split('<style').slice(1).map(x=>x.split('</style>')[0]).join('\n'))&&/<div id="topInset" aria-hidden="true"><\/div>/.test(SRC));
 }catch(e){t('2.571.0 QuickBooks one setting: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+
+S('2.572.0 titles clear of the iPhone status-bar edge');
+// ── 2.572.0 (PM-48): in the installed iPhone app iOS 26 draws its own soft fade (the "scroll pocket") under the status bar, from the inset
+// (62pt on Peter's phone) down to ~110pt. CSS cannot turn it off, and the app never blurred (2.570.0). So the lever is clearance: one token,
+// --top-soft, added to the status-bar inset as --top-edge, and every top-of-screen padding/offset uses --top-edge (installed app only).
+try{
+  const stripC=x=>x.replace(/\/\*[\s\S]*?\*\//g,'');
+  const CSSALL=stripC(SRC.split('<style').slice(1).map(x=>x.split('</style>')[0]).join('\n'));
+  const soft=(CSSALL.match(/@media\s*\(display-mode:\s*standalone\)\s*\{\s*:root\s*\{[^}]*--top-soft:\s*(\d+)px/)||[,0])[1];
+  t('2.572.0 clearance: the installed app sets --top-soft to at least 44px (iOS soft edge is ~48pt deep) and other screens keep 0',+soft>=44&&+soft<=64&&/--top-soft:\s*0px/.test(CSSALL),soft);
+  t('2.572.0 clearance: --top-edge is the status-bar inset plus --top-soft, defined once',/--top-edge:calc\(env\(safe-area-inset-top\)\s*\+\s*var\(--top-soft\)\)/.test(CSSALL)&&(CSSALL.match(/--top-edge\s*:/g)||[]).length===1);
+  // every use of the bare inset must be one of the allowed few: the --top-edge token, the #topInset strip itself, the keyboard max-heights
+  const bare=(CSSALL.match(/[^{};]*env\(safe-area-inset-top\)[^;}]*/g)||[]).map(x=>x.trim()).filter(x=>!/^--top-edge\s*:/.test(x)&&!/^height:env\(safe-area-inset-top\)$/.test(x)&&!/max-height:calc\(var\(--kb-vvh\)/.test(x));
+  t('2.572.0 clearance: no header, title or control padding uses the bare safe-area inset any more (only --top-edge, #topInset and the keyboard max-heights)',bare.length===0,bare.join(' | ').slice(0,140));
+  [['header','header\\{padding:max\\(var\\(--s-3\\),var\\(--top-edge\\)\\)'],['the builder home header (#overview .ov-head)','#overview \\.ov-head\\s*\\{[^}]*padding:max\\(16px,var\\(--top-edge\\)\\)'],
+   ['.ov-head (house and page headers)','\\.ov-head\\{padding:max\\(var\\(--s-5\\),var\\(--top-edge\\)\\)'],['.sv-head (crew and homeowner headers)','\\.sv-head\\{padding:max\\(var\\(--s-5\\),var\\(--top-edge\\)\\)'],
+   ['.hdr-sync','\\.hdr-sync\\{[^}]*top:max\\(20px,var\\(--top-edge\\)\\)'],['.dev-head','\\.dev-head\\{padding:max\\(var\\(--s-4\\),var\\(--top-edge\\)\\)'],
+   ['.invbar','\\.invbar\\{[^}]*padding:max\\(var\\(--s-2\\),var\\(--top-edge\\)\\)'],['.ib-x','\\.invbar \\.ib-x\\{[^}]*top:max\\(8px,var\\(--top-edge\\)\\)'],['.lightbox .x','\\.lightbox \\.x\\{[^}]*top:max\\(16px,var\\(--top-edge\\)\\)'],
+   ['.gp-wrap (guest page)','\\.gp-wrap\\{[^}]*calc\\(var\\(--top-edge\\)\\s*\\+\\s*var\\(--s-6\\)\\)'],['#legalDocScrim .ld-bar','\\.ld-bar\\{[^}]*calc\\(var\\(--top-edge\\)\\s*\\+\\s*var\\(--s-2\\)\\)'],
+   ['.login-inner','\\.login-inner\\{[^}]*calc\\(var\\(--top-edge\\)\\s*\\+\\s*var\\(--s-6\\)\\)']].forEach(([n,re])=>t('2.572.0 clearance: '+n+' starts below var(--top-edge)',new RegExp(re).test(CSSALL)));
+  // sheets: their top edge (rounded corners, grab handle, title) must stay out of the soft edge too
+  t('2.572.0 clearance: --sheet-room is the screen minus --top-edge minus the bottom gap, and every sheet/dialog max-height is capped by it',/--sheet-room:calc\(100dvh\s*-\s*var\(--top-edge\)\s*-\s*var\(--s-6\)\)/.test(CSSALL)&&['\\.pmodal','\\.sheet','\\.sw-sheet','#houseScrim \\.pmodal','\\.pmodal-tall'].every(s=>new RegExp(s+'\\{max-height:min\\(\\d+dvh,var\\(--sheet-room\\)\\)').test(CSSALL)));
+  t('2.572.0 clearance: dialog scrims start their padding at var(--top-edge) and the old bottom sheet (#sheet) is capped by it',/\.pmodal-scrim\{[^}]*padding:max\(var\(--s-6\),var\(--top-edge\)\)\s+var\(--s-6\)\s+var\(--s-6\)/.test(CSSALL)&&/#sheet\{[^}]*max-height:min\(90%,calc\(100%\s*-\s*var\(--top-edge\)\)\)/.test(CSSALL));
+  // 2.570.0 still holds: no blur anywhere, the status-bar strip is opaque paper
+  t('2.572.0 still no blur: no backdrop-filter and no -webkit-backdrop-filter anywhere in the app CSS',!/backdrop-filter\s*:/i.test(CSSALL),(CSSALL.match(/[^{};]*backdrop-filter\s*:[^;}]*/ig)||[]).join(' | ').slice(0,140));
+  const strip=(CSSALL.match(/#topInset\{([^}]*)\}/)||[,''])[1];
+  t('2.572.0 #topInset (2.570.0) is still fixed, full width, as tall as the inset, opaque Refined Paper #EDE8DD, no taps',/position:fixed/.test(strip)&&/top:0/.test(strip)&&/left:0/.test(strip)&&/right:0/.test(strip)&&/height:env\(safe-area-inset-top\)/.test(strip)&&/background:#EDE8DD\s*(;|$)/.test(strip)&&/pointer-events:none/.test(strip),strip);
+  t('2.572.0 the meta is unchanged: viewport-fit=cover (bottom inset still works) and the default status bar',/viewport-fit=cover/.test(SRC)&&/apple-mobile-web-app-status-bar-style" content="default"/.test(SRC));
+  t('2.572.0 earlier guards stay: 2.568.0 openChoice, the qa.js clipped-text check, the 2.569.0 Field Notes i',/function openChoice/.test(SRC)&&/text clipped inside an ancestor/.test(fs.readFileSync(path.join(__dirname,'qa.js'),'utf8'))&&/\.fn-i svg\{[^}]*width:22px/.test(SRC));
+}catch(e){t('2.572.0 titles clear of the status-bar edge: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
 
 S('2.559.0 house switcher');
 {
