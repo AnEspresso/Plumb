@@ -5177,7 +5177,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.562.0 - Free crews search';   /* 12/5: the Free crews search box (Search idle crews) shows when more than six crews are free, it never did; 2.561.0: a builder phone (owner or project manager) reads the homeowner's schedule copy for its sync base only, so it no longer re-saves the copy of every booking on every house (first open, and each time another phone changed a booking); Saving... clears without the 8s retry */
+const PLUMB_VERSION='2.563.0 - Hidden search boxes';   /* 12/5: 2.563.0: Homeowner calendars search and the Errors badge show (same hide class hole), Plan ahead follows the Search idle crews box; the Free crews search box (Search idle crews) shows when more than six crews are free, it never did; 2.561.0: a builder phone (owner or project manager) reads the homeowner's schedule copy for its sync base only, so it no longer re-saves the copy of every booking on every house (first open, and each time another phone changed a booking); Saving... clears without the 8s retry */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5196,7 +5196,7 @@ const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
 const APP_VERSION=1798800000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.562.0';     /* keep in sync with sw.js CACHE on each deploy */
+const SW_CACHE_EXPECTED='plumb-v2.563.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -8733,7 +8733,7 @@ function renderEditSites(){
 }
 function openHoAccess(){
   const se=document.getElementById('hoSearch');se.value='';
-  se.style.display=(state.projects||[]).length>10?'':'none';
+  se.classList.toggle('hide',!((state.projects||[]).length>10));   /* 2.563.0: the markup's hide class is the one switch; style.display='' cannot beat it */
   renderHoAccess();document.getElementById('hoScrim').classList.add('show');}
 function closeHoAccess(){document.getElementById('hoScrim').classList.remove('show');}
 function renderHoAccess(){
@@ -13745,7 +13745,7 @@ function trapError(kind,msg,where){try{
   a.unshift({u:errUid(),t:Date.now(),k:kind,m:String(msg).slice(0,300),w:String(where||'').slice(0,120),v:(typeof PLUMB_VERSION!=='undefined'?PLUMB_VERSION.split(' ')[0]:'?'),mode:appMode()});
   a=pruneErrors(a);
   localStorage.setItem('plumb.errors',JSON.stringify(a));
-  const b=document.getElementById('errBadge');if(b){b.textContent=a.filter(x=>errMine(x)).length;b.style.display='';}
+  setErrBadge(a.filter(x=>errMine(x)).length);
   _forwardError(kind,msg,where);
 }catch(e){}}
 /* Real-user errors report home. Until now a trapped error lived only in the
@@ -13766,6 +13766,8 @@ if(typeof window!=='undefined'){
   window.addEventListener('error',e=>trapError('error',(e.error&&e.error.message)||e.message,(e.filename||'')+':'+(e.lineno||'')));
   window.addEventListener('unhandledrejection',e=>trapError('promise',(e.reason&&e.reason.message)||e.reason,''));
 }
+/* 2.563.0: the clay count beside Errors on this device. The markup starts it hidden with the hide class, so the class is the one switch: on when there is at least one error, off at zero (no visible "0"). */
+function setErrBadge(n){const b=document.getElementById('errBadge');if(!b)return;b.textContent=n>0?String(n):'';b.classList.toggle('hide',!(n>0));}
 function devErrors(){try{const me=errUid();return pruneErrors(JSON.parse(localStorage.getItem('plumb.errors')||'[]')).filter(x=>errMine(x,me));}catch(e){return [];}}
 function devCopyBugReport(){
   const errs=devErrors();const ev=(state.eventLog||[]).slice(-30).reverse();
@@ -13898,7 +13900,7 @@ function errRowHTML(x){return `<div class="subrow"><div class="si"><div class="n
 /* 2.491.0: "+N more" is a button that shows the rest in place (it was plain text). */
 function renderDevErrors(){
   const el=document.getElementById('errList');if(!el)return;
-  const a=devErrors();
+  const a=devErrors();setErrBadge(a.length);
   el.innerHTML=a.length?a.slice(0,window._errAll?a.length:8).map(errRowHTML).join('')+((!window._errAll&&a.length>8)?'<button type="button" class="err-more lpay w-full btn btn-quiet" onclick="devErrorsAll()">+'+(a.length-8)+' more in the report</button>':'')
     :'<div class="empty py-1 px-0">No errors recorded. When a button misbehaves, it lands here automatically.</div>';}
 function devErrorsAll(){window._errAll=true;renderDevErrors();}
@@ -20464,8 +20466,9 @@ function renderIdleSheet(){
   // Plan Ahead lives outside the scroll window so it's always visible
   const plan=document.getElementById('idlePlan');
   const sugg=calSuggestions();
-  if(plan)plan.innerHTML=sugg.length?'<div class="sec"><h2>Plan ahead</h2></div>'
-    +sugg.map(o=>`<button class="cal-sugg" onclick="closeIdle();calSuggGo('${o.pid}','${esc(o.sub)}')">${esc(o.stage)} is next at ${esc(o.site)} \u2014 book <b>${esc(o.sub)}</b>?</button>`).join(''):'';}
+  const planHits=sugg.filter(o=>!q||(o.sub+' '+(specLabel(o.trade)||'')).toLowerCase().includes(q));   /* 2.563.0: the search box narrows Plan ahead by crew name and trade, the same way it narrows Open schedules */
+  if(plan)plan.innerHTML=planHits.length?'<div class="sec"><h2>Plan ahead</h2></div>'
+    +planHits.map(o=>`<button class="cal-sugg" onclick="closeIdle();calSuggGo('${o.pid}','${esc(o.sub)}')">${esc(o.stage)} is next at ${esc(o.site)} \u2014 book <b>${esc(o.sub)}</b>?</button>`).join(''):'';}
 function calCrews(name){
   openPrompt({title:'How many crews does '+name+' run?',body:'With 2 crews, two sites the same day is fine — a third flags a conflict.',placeholder:'Number of crews',inputmode:'numeric',value:String(crewsOf(name)),okLabel:'Save',onOk:(v)=>{if(v===''||v==null)return;setCrewsOrg(name,v);renderCal();toast(name+': '+crewsOf(name)+' crew'+(crewsOf(name)===1?'':'s'));}});
 }
