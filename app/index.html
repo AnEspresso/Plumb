@@ -5156,7 +5156,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
       <button class="dev-btn" onclick="devDisconnectSync()"><span><span>Disconnect · go local</span><span class="d">Stops sync &amp; clears saved config on this device</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64A9 9 0 1 1 5.64 6.64M12 2v10"/></svg></span></button>
 
       <div class="dev-sec">Live usage</div>
-      <button class="dev-btn" onclick="devRefreshUsage()"><span><span>Refresh usage</span><span class="d">Who's active, their role, last seen &amp; recent actions</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></span></button>
+      <button class="dev-btn" onclick="devRefreshUsage()"><span><span>Refresh usage</span><span class="d">Who's active, their role and app version, last seen &amp; recent actions</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></span></button>
       <button class="dev-btn" onclick="devClearTelemetry()"><span><span>Clear telemetry</span><span class="d">Wipes all device usage history from the cloud &amp; this device's log</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></span></button>
       <div id="usageList" class="usage-list">Connect sync, then refresh to see device activity.</div>
 
@@ -5235,7 +5235,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.574.0 - Money buttons answer once and exports keep whole cents';   /* 12/6: 2.574.0 (break-it run 2, money): Sign and send a change order and Add payment on an invoice answer once (a double tap made a second change order, or paid the rest of the balance); every CSV amount is whole cents (csvMoney); an overpayment and a void with payments say what happens; Add credit or charge and the Billing payment wait for an update like the rest; at most 20 payments on an invoice, as the rules hold. */
+const PLUMB_VERSION='2.575.0 - Crew and homeowner notes are signed by account';   /* 12/7: 2.575.0 (break-it run 3, the two high items): a crew's or homeowner's new note or daily log carries byUid (their sign-in) and their stamped name (ownRecStamp, with Sync._ownStamp as the backstop); the rules (published later by Peter) match those notes by uid, not name, and let no phone add a crew or homeowner to a house. Workbench usage shows each device's app version. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5253,8 +5253,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1799000000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.574.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799100000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.575.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6397,12 +6397,12 @@ const Data = {
   setActive(id){ state.activeId=id; this.commit(); },
   addProject(p){ state.projects.push(p); this.commit(); return p; },
   /* items (records + flagged issues) */
-  addItem(it){ if(it&&!it.by)it.by=noteByName(P()); const p=P(); p.items.unshift(it); this.commit(); return it; },
+  addItem(it){ if(it&&!it.by)it.by=noteByName(P()); const p=P(); ownRecStamp(p,it); p.items.unshift(it); this.commit(); return it; },   /* 2.575.0: a crew's or homeowner's note carries their uid (byUid) */
   updateItem(projId,id,patch){ const p=this.project(projId)||P(); const it=p.items.find(i=>i.id===id); if(it&&!noteMine(p,it)){toast(NOTE_EDIT_OWN_ONLY);return it;} if(it){Object.assign(it,patch);} this.commit(); return it; },
   removeItem(projId,id){ const p=this.project(projId)||P(); try{dropLocalPhotos(p.items.find(i=>i.id===id));}catch(e){} p.items=p.items.filter(i=>i.id!==id); this.commit(); },
   nextItemId(){ const p=P(); return p.nextId++; },
   /* daily log (one entry per date) */
-  saveLog(date,text,share){ const p=P(); p.logs=p.logs||[]; const ex=p.logs.find(l=>l.date===date); if(ex){ex.text=text;ex.t=Date.now();if(share!==undefined)ex.share=share;} else {p.logs.unshift({date,t:Date.now(),text,share:!!share});} this.commit(); },
+  saveLog(date,text,share){ const p=P(); p.logs=p.logs||[]; const ex=p.logs.find(l=>l.date===date); if(ex){ex.text=text;ex.t=Date.now();if(share!==undefined)ex.share=share;} else {p.logs.unshift(ownRecStamp(p,{date,t:Date.now(),text,share:!!share}));} this.commit(); },   /* 2.575.0: a crew's new daily log is signed (by, byUid) */
   /* selections */
   addSelection(sel){ P().selections.push(sel); this.commit(); try{if(sel&&sel.cat)invalidatePacketSignaturesForCat(P(),sel.cat);}catch(e){} return sel; },
   updateSelection(id,patch,pid){ const p=pid!=null?this.project(pid):P(); if(!p)return null; const s=(p.selections||[]).find(x=>x.id===id); if(s)Object.assign(s,patch); this.commit(); return s; },
@@ -8322,7 +8322,7 @@ function laSaveTeamInvites(a){try{localStorage.setItem('plumb.teamInvites',JSON.
 function teamRoster(){const r={};(state.projects||[]).forEach(p=>{Object.keys(p.members||{}).forEach(uid=>{
   if(p.members[uid]==='builder')r[uid]=(p.memberInfo&&p.memberInfo[uid])||r[uid]||{};});});return r;}
 function ensureTeam(p){const r=teamRoster();let ch=false;p.members=p.members||{};p.memberInfo=p.memberInfo||{};
-  Object.keys(r).forEach(uid=>{if(p.members[uid]!=='builder'){p.members[uid]='builder';p.memberInfo[uid]=r[uid]||{};ch=true;}});return ch;}
+  Object.keys(r).forEach(uid=>{if(!p.members[uid]){p.members[uid]='builder';p.memberInfo[uid]=r[uid]||{};ch=true;}});return ch;}   /* 2.575.0 (S1): adds a teammate where they are not on the house; never turns a crew or homeowner into a builder (the server's claim never does either) */
 /* #3 (2.510.0) placeholder words, for Agency: removing a teammate. */
 const TEAM_REMOVE_OWNER_ONLY='Only the owner can remove teammates.';
 const TEAM_REMOVE_REFUSED='Not removed. Only the owner can remove teammates.';
@@ -9907,7 +9907,7 @@ function approveClaim(code,uid,c){
     let ch=false;
     (state.projects||[]).forEach(p=>{
       p.members=p.members||{};p.memberInfo=p.memberInfo||{};
-      if(p.members[uid]!=='builder'){p.members[uid]='builder';
+      if(!p.members[uid]){p.members[uid]='builder';   /* 2.575.0 (S1): never over a crew or homeowner role (the server keeps it too) */
         p.memberInfo[uid]={name:c.name||'',rpRole:tinv.rpRole||c.rpRole||'',email:c.email||'',gates:tinv.gates||c.gates||null};ch=true;}
       if(ensureMembership(p))ch=true;     // legacy sites: make sure I'm stamped too before pushing a members map
       if(ensureTeam(p))ch=true;});        // ...and the rest of the roster
@@ -12321,6 +12321,15 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
     try{persistLocalOnly();}catch(e){}
     if(diff.length){try{logEvent('paymentServerCopy',String(rec.label||'Payment')+' ('+pid+') kept as saved; this phone differed in '+diff.join(', '));}catch(e){}
       try{rerenderCurrent();}catch(e){}}},
+  /* 2.575.0 (break-it run 3, S3): the backstop under ownRecStamp. A note or daily log signed with this crew's or
+     homeowner's name that the server does not have yet (not in this phone's sync base) and has no byUid gets it here,
+     whatever code made it. A record the server already has is never stamped: that would claim an older note by its name,
+     the hole this closes. An unsigned record is left as it is (it could be a stale copy of someone else's). */
+  _ownStamp(p,sh){if(!ownRecUid(p))return;let ch=false;
+    SYNC_COLLS.forEach(c=>{if(!c.see||!Array.isArray(p[c.f]))return;const on=(sh.colls&&sh.colls[c.sub])||{};
+      p[c.f].forEach(r=>{if(!r||typeof r!=='object'||r.byUid)return;let k;try{k=c.key(r);}catch(e){return;}if(on[k]!==undefined)return;
+        ownRecStamp(p,r,true);if(r.byUid)ch=true;});});
+    if(ch){try{persistLocalOnly();}catch(e){}}},
   _refKey(id,op){return String(id)+'|'+op.kind+'|'+(op.sub||'')+'|'+(op.id!=null?String(op.id):'');},
   _refHash(op){return op.kind==='del'?'del':_syncHash(JSON.stringify(op.data===undefined?null:op.data));},
   _isRefusal(e){const c=String((e&&e.code)||'');
@@ -12353,6 +12362,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
     if(this._pushing[id]){this._pushAgain[id]=p;return;}
     this._pushing[id]=true;try{
     const sh=this._shadow[id]||(this._shadow[id]={meta:'',colls:{}});
+    this._ownStamp(p,sh);   /* 2.575.0: before the diff, so a crew's or homeowner's new note or log goes up with byUid */
     const ops=diffSiteOps(sh,p);if(!ops.length){this._refusedKeep(id,[]);await this._f2Tidy(p,id,sh);return;}
     /* F-1 (R2 is live): the rules refuse a house write that leaves a non-empty
        meta.invoices. On a house still holding legacy invoices, a builder who
@@ -12378,6 +12388,11 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
         const cloud=(this._cloudMembers&&this._cloudMembers[id])||{};
         const mem=Object.assign({},cloud,local);
         Object.keys(prevMem).forEach(function(u){if(!Object.prototype.hasOwnProperty.call(local,u))delete mem[u];});
+        /* 2.575.0 (break-it run 3, S1): a phone never adds a crew or homeowner to a house and never changes anyone's role in
+           place; the server stamps both when an invite code is redeemed (onInviteClaim). So this write keeps the server's role
+           for everyone the server has, and adds only builders (teammates). The rules, once published, refuse anything else, and
+           a refused house write would hold every other house change too. */
+        Object.keys(mem).forEach(function(u){if(Object.prototype.hasOwnProperty.call(cloud,u)){if(mem[u]!==cloud[u])mem[u]=cloud[u];}else if(mem[u]!=='builder')delete mem[u];});
         // v7 rules require the creator to be stamped as builder on a live site.
         // A freshly created/imported site stamps members in a later pass, so the
         // FIRST write could otherwise go up empty and be rejected. Stamp the
@@ -12396,6 +12411,11 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
         /* #3 (2.510.0): a merge never deletes a map key, so a person removed here stayed in members (and meta.members,
            meta.memberInfo) on the server, keeping their record access. Removed people are deleted explicitly. */
         let memOut=mem;const gone=Object.keys(prevMem).filter(u=>!Object.prototype.hasOwnProperty.call(local,u)&&!mem[u]);const mdel=fbDelete();
+        /* 2.575.0 (S1): the rules take people leaving and teammates joining in separate writes (they cannot tell what an added
+           entry is when entries also left), so the leaving goes first, on its own */
+        if(gone.length&&mdel!==undefined&&Object.keys(cloud).length&&Object.keys(mem).some(u=>!Object.prototype.hasOwnProperty.call(cloud,u))){const rm={};gone.forEach(u=>{rm[u]=mdel;});
+          await this.db.collection('sites').doc(id).set({members:rm,memberUids:Object.keys(cloud).filter(u=>gone.indexOf(u)<0),meta:{members:rm,memberInfo:rm},
+            updatedAt:Date.now(),updatedBy:this.deviceId,updatedByUid:myUid},{merge:true});}
         if(gone.length&&mdel!==undefined){memOut=Object.assign({},mem);const mm=Object.assign({},(metaOut&&metaOut.members)||{}),mi=Object.assign({},(metaOut&&metaOut.memberInfo)||{});
           gone.forEach(u=>{memOut[u]=mdel;mm[u]=mdel;mi[u]=mdel;});metaOut=Object.assign({},metaOut,{members:mm,memberInfo:mi});}
         /* #10: only the fields (and map entries) that changed here; members ride along (with 2.510.0's explicit deletes) */
@@ -12846,14 +12866,14 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
     const nid=Math.max(Number(p.nextId)||1,Math.max.apply(null,ids)+1);p.nextId=nid+1;
     const who=(typeof noteByName==='function')?noteByName(p):'';
     if(c.sub==='items'){const n=JSON.parse(JSON.stringify(loc));n.id=nid;n.t=Date.now();n.edits=[];
-      n.by=loc.by||who;
+      n.by=loc.by||who;delete n.byUid;ownRecStamp(p,n);   /* 2.575.0: the copy is a new note; it is this phone's (crew, homeowner) or the builders' */
       n.cap='Your version: '+String(loc.cap||'');
       /* a deleted note takes its photo file with it: a copy sharing the original's photo leaves it off and says so */
       if(n.photoId&&srv&&srv.photoId===n.photoId){n.photoId=null;delete n.photoUrl;delete n.fileUrl;n.cap+=' (the photo stays on the original note)';}
       conf.add.push(n);conf.note=true;return;}
     const bits=[String(loc.item||'').trim(),loc.status?('status '+loc.status):'',loc.note?('note: '+loc.note):''].filter(Boolean).join(' · ');
     conf.add.push({id:nid,cap:'Your version: '+String(loc.room||'Selection')+(loc.cat?' · '+loc.cat:'')+' · '+bits,area:'Whole House',crew:'',issue:false,
-      sw:'dove',t:Date.now(),day:0,share:false,by:who});conf.sel=true;},
+      sw:'dove',t:Date.now(),day:0,share:false,by:who});ownRecStamp(p,conf.add[conf.add.length-1]);conf.sel=true;},
   _attachColls(sid){
     const gen=this._collGen[sid]=(this._collGen[sid]||0)+1;
     const p0=state.projects.find(x=>String(x.id)===sid);
@@ -21469,7 +21489,17 @@ function noteByName(p){const s=state.session||{};
   return s.name||'';}
 function noteMine(p,it){const s=state.session||{};
   if(s.role!=='client'||appMode()!=='real')return true;
+  if(it&&it.byUid){const u=ownRecUid(p);return !!u&&String(it.byUid)===u;}   /* 2.575.0: a note with byUid is matched by uid */
   return !!it&&!!it.by&&it.by===noteByName(p);}
+/* 2.575.0 (break-it run 3, S3 and S4): a crew's or homeowner's note or daily log is theirs by uid, not by name (a name is
+   what they typed when they joined; a homeowner who typed the builder's name matched the builder's notes). Every new one
+   carries byUid = the signed-in uid and the name the server stamped for them; the rules refuse one without, once
+   published. Builders' records are unchanged. Every writer calls this: Data.addItem, Data.saveLog, Sync._keepBoth, and
+   Sync._ownStamp catches any new record that missed it before it goes up. */
+function ownRecUid(p){try{const r=siteRoleFor(p);if(r!=='sub'&&r!=='client')return '';
+  return String((state.session&&state.session.auth&&state.session.auth.uid)||(typeof Sync!=='undefined'&&Sync.uid)||'');}catch(e){return '';}}
+function ownRecStamp(p,r,signedOnly){if(!r||typeof r!=='object')return r;const u=ownRecUid(p);if(!u)return r;
+  const me=noteByName(p);if(!r.by&&me&&!signedOnly)r.by=me;if(!r.byUid&&me&&r.by===me)r.byUid=u;return r;}
 /* 2.516.0 (Option B, Peter 11/23): the audience chip opens a menu of the four audiences. Nothing changes until one
    is picked, and widening to the homeowner or Everyone asks first: Cancel leaves the record and the file where they are. */
 /* Agency 11/23, word for word. */
@@ -24290,7 +24320,7 @@ async function devRefreshUsage(){const box=document.getElementById('usageList');
   if(!rows.length){box.textContent='No devices have checked in yet.';return;}
   box.innerHTML=rows.map(r=>{const ago=r.lastActive?timeAgo(r.lastActive):'—';const me=r.id===Sync.deviceId?' · this device':'';
     const ev=(r.events||[]).slice(0,5).map(e=>esc(e.name)+(e.detail?' · '+esc(e.detail):'')).join('<br>')||'no actions yet';
-    return '<div class="usage-row"><div class="ur-top"><b>'+esc(r.role||'—')+'</b>'+(r.name?' · '+esc(r.name):'')+me+'<span class="ur-when">'+ago+'</span></div><div class="ur-ev">'+ev+'</div></div>';}).join('');}
+    return '<div class="usage-row"><div class="ur-top"><b>'+esc(r.role||'—')+'</b>'+(r.name?' · '+esc(r.name):'')+(r.v?' · '+esc(r.v):'')+me+'<span class="ur-when">'+ago+'</span></div><div class="ur-ev">'+ev+'</div></div>';}).join('');}
 function closeDev(){document.getElementById('devpanel').classList.remove('show');}
 async function refreshDev(){
   document.getElementById('st-items').textContent=((P()||{}).items||[]).length;   /* 2.495.0: an erased account has no house */
