@@ -29,9 +29,9 @@ const { initializeTestEnvironment, assertSucceeds, assertFails } =
   require('@firebase/rules-unit-testing');
 const {
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collection,
-  query, where, onSnapshot, writeBatch, serverTimestamp,
+  query, where, onSnapshot, writeBatch, serverTimestamp, arrayUnion,
 } = require('firebase/firestore');
-const { ref, uploadBytes, getBytes, deleteObject } = require('firebase/storage');
+const { ref, uploadBytes, getBytes, deleteObject, listAll } = require('firebase/storage');
 
 /* Profiles: default = PRODUCTION ruleset (firestore.rules, the published hardened
    set); RULES_PROFILE=next = firestore-next.rules, where a rules change is staged
@@ -1994,6 +1994,115 @@ async function main() {
     await INV('2.527.0 ... and the crew reads it now', getDoc(doc(db.sub, 'sites/liveP/items/pTeam')), true);
     await INV('2.527.0 builder takes the homeowner back off', setDoc(doc(db.builder, 'sites/liveP/items/pTeam'), rowD({ id: 'pTeam', cap: 'note pTeam', by: 'You', see: [CW] })), true);
     await INV('2.527.0 ... and the homeowner can no longer read it', getDoc(doc(db.client, 'sites/liveP/items/pTeam')), false);
+  }
+
+  /* ══════════ Break-it run 3 (security rules and server code, 2026-12-07) ══════════
+     RESULTS-BREAKIT-RUN3-SECURITY.md. One kind of hole, several places: the rules trust a fact that a phone (not the
+     server) can write for someone else. The person on a house and their role (S1), the name a note is matched by (S3,
+     S4), the house that proves who owns the company (S2), the creator of an old crew link (S5), the sentence a homeowner
+     signed (S6). Each line below asserts what the rules allow TODAY. Each is a decision for Peter; a rules or server fix
+     flips its line here on purpose (then move it to INV with the opposite expectation). */
+  {
+    const B3T = 1791400000000;
+    const A3 = (uid) => ({ byUid: uid, at: serverTimestamp(), appV: '2.574.0', tappedAt: B3T });
+    const must = (cond, msg) => { if (!cond) throw new Error(msg); };
+    /* S3: the homeowner's name as the server stamps it when they typed the builder's name at sign-up (claim.name). */
+    const B3NAMED = applyClaimToSite({ members: { [U.builder]: 'builder' }, meta: {} },
+      { code: 'BK3HO', role: 'client', siteId: 'liveBk3N', createdBy: U.builder }, U.client, { name: 'Dean Walsh', email: 'ana@example.com' });
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      await setDoc(doc(sdb, 'sites/liveBk3N'), Object.assign({ mode: 'live', street: 'Name St' }, B3NAMED));
+      /* item ids are sequential on the phone (p.nextId++): 7 is a guess anyone can make */
+      await setDoc(doc(sdb, 'sites/liveBk3N/items/7'), { data: { id: 7, cap: 'Team only: cabinet margin is thin', by: 'Dean Walsh', see: [] }, updatedAt: 1, updatedBy: 'devB' });
+      await setDoc(doc(sdb, 'sites/liveBk3N/items/8'), { data: { id: 8, cap: 'Cabinets arrive Monday', by: 'Dean Walsh', see: ['ho'] }, updatedAt: 1, updatedBy: 'devB' });
+      await setDoc(doc(sdb, 'sites/liveBk3Own'), { mode: 'live', street: 'Own St', members: { [U.stranger]: 'builder' }, memberUids: [U.stranger] });
+      await setDoc(doc(sdb, 'orgs/orgBk3'), { members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, prefs: { a: 1 } });   /* from before owners */
+      await setDoc(doc(sdb, 'packets/bk3Legacy'), { expires: Date.now() + 864e5, siteId: 'liveA', sub: 'Old crew', site: 'Live A', signed: true });   /* no createdBy */
+      await setDoc(doc(sdb, 'packets/bk3Link'), { expires: Date.now() + 864e5, siteId: 'liveA', sub: 'Clearwater Plumbing', createdBy: U.builder, resp: null });
+      await setDoc(doc(sdb, 'sites/liveBk3M'), { mode: 'live', street: 'Money St', members: { [U.builder]: 'builder', [U.sub]: 'sub', [U.client]: 'client' }, memberUids: [U.builder, U.sub, U.client],
+        meta: { memberInfo: { [U.client]: { name: 'Ana Ruiz' }, [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' } } } });
+      await setDoc(doc(sdb, 'sites/liveBk3M/consent/' + U.client), { byUid: U.client, at: 1, agreed: true, textV: 'v1' });
+      await setDoc(doc(sdb, 'sites/liveBk3M/co/c1'), { data: { id: 'c1', title: 'Add a window', amountC: 500000, kind: 'change', status: 'sent', rev: 1, no: 1,
+        sentBy: U.builder, sentAt: 1, sentName: 'Dean Walsh', sentRole: 'builder', verifiedRev: 1, verifiedTotal: 500000 }, updatedAt: 1, updatedBy: 'devB', byUid: U.builder, at: 1, appV: '2.470.0' });
+    });
+
+    /* S1. Who is on a house, and as what, is written by any phone that owns (or creates) the house; nothing ties it to an
+       invite the person redeemed. The app trusts it: a builder named as crew on any house is switched to the crew view
+       (applyLiveRole, crew wins) and sees only that house; a homeowner named on a stranger's house reads its invoices. */
+    await GAP('BREAK-IT 3 (S1): any account creates a house that names someone else as crew (no invite, no server claim), and it lands in that person\'s memberships',
+      setDoc(doc(db.stranger, 'sites/liveBk3Fake'), { mode: 'live', street: 'Fake', members: { [U.stranger]: 'builder', [U.builder]: 'sub' }, memberUids: [U.stranger, U.builder] })
+        .then(() => getDocs(query(collection(db.builder, 'sites'), where('memberUids', 'array-contains', U.builder))))
+        .then((s) => must(s.docs.some((d) => d.id === 'liveBk3Fake'), 'not in the memberships query')), true);
+    await GAP('BREAK-IT 3 (S1): the owner of a house adds someone as homeowner by a plain update, and that person reads the house',
+      updateDoc(doc(db.stranger, 'sites/liveBk3Own'), { ['members.' + U.client]: 'client', memberUids: arrayUnion(U.client) })
+        .then(() => getDoc(doc(db.client, 'sites/liveBk3Own'))), true);
+    {
+      const b = writeBatch(db.stranger);
+      b.set(doc(db.stranger, 'sites/liveBk3Own/numbers/inv-1'), { kind: 'inv', no: 1, byUid: U.stranger, at: serverTimestamp(), appV: '2.574.0' });
+      b.set(doc(db.stranger, 'sites/liveBk3Own/inv/i1'), Object.assign({ data: { id: 'i1', no: 'INV-001', title: 'Deposit due', items: [{ label: 'Deposit', amount: 5000 }], total: 5000, status: 'sent', payments: [] }, updatedAt: 1, updatedBy: 'devX' }, A3(U.stranger)));
+      await GAP('BREAK-IT 3 (S1): ... then sends them a $5,000 invoice that shows in their invoice list',
+        b.commit().then(() => getDocs(query(collection(db.client, 'sites/liveBk3Own/inv'), where('data.status', 'in', ['sent', 'approved', 'paid', 'void']))))
+          .then((s) => must(s.size === 1, 'invoice not listed')), true);
+    }
+    await GAP('BREAK-IT 3 (S1): the owner adds a uid to memberUids alone (no role), and that person reads the house',
+      updateDoc(doc(db.stranger, 'sites/liveBk3Own'), { memberUids: arrayUnion(U.otherBuilder) }).then(() => getDoc(doc(db.otherBuilder, 'sites/liveBk3Own'))), true);
+    await GAP('BREAK-IT 3 (S1, how a uid leaks): anyone holding a crew link reads the builder\'s uid on it (createdBy), signed out',
+      getDoc(doc(db.unauth, 'packets/bk3Link')).then((s) => must((s.data() || {}).createdBy === U.builder, 'no createdBy')), true);
+
+    /* S2. An owner-less company record (from before 2.528.0) is claimed by "the owner of one of its houses". Any account can
+       create a house naming any company, and the creator of a house is its owner, so a teammate proves nothing. */
+    await GAP('BREAK-IT 3 (S2): a teammate creates a house naming the company, claims the owner-less company record with it, then drops the real owner',
+      setDoc(doc(db.builder2, 'sites/liveBk3Self'), { mode: 'live', street: 'Self St', members: { [U.builder2]: 'builder' }, memberUids: [U.builder2], meta: { org: 'orgBk3' } })
+        .then(() => updateDoc(doc(db.builder2, 'orgs/orgBk3'), { owner: U.builder2, ownerSite: 'liveBk3Self' }))
+        .then(() => updateDoc(doc(db.builder2, 'orgs/orgBk3'), { members: { [U.builder2]: 'builder' } })), true);
+
+    /* S3 + S4. Notes are matched to their writer by name (data.by == the stamped name), and the name is what the person
+       typed: the server stamps claim.name for a homeowner (claimStamp: claim.name first for everyone but crews). */
+    await GAP('BREAK-IT 3 (S3): the server stamps the name a homeowner typed at sign-up, even when it is their builder\'s name',
+      Promise.resolve().then(() => must(B3NAMED.meta.memberInfo[U.client].name === 'Dean Walsh', 'name not stamped as typed')), true);
+    await INV('BREAK-IT 3 (S3) baseline: that homeowner cannot read the builder\'s team-only note', getDoc(doc(db.client, 'sites/liveBk3N/items/7')), false);
+    await GAP('BREAK-IT 3 (S3): ... but adds their own tag to it (it carries the same name) and then reads it',
+      setDoc(doc(db.client, 'sites/liveBk3N/items/7'), { data: { id: 7, cap: 'Team only: cabinet margin is thin', by: 'Dean Walsh', see: ['ho'] }, updatedAt: 2, updatedBy: 'devH' }, { merge: true })
+        .then(() => getDoc(doc(db.client, 'sites/liveBk3N/items/7'))), true);
+    await GAP('BREAK-IT 3 (S3): ... and rewrites the builder\'s words on a note the builder shared with them',
+      setDoc(doc(db.client, 'sites/liveBk3N/items/8'), { data: { id: 8, cap: 'Builder: cabinets are free of charge', by: 'Dean Walsh', see: ['ho'] }, updatedAt: 2, updatedBy: 'devH' }, { merge: true }), true);
+    await GAP('BREAK-IT 3 (S4): a crew adds a note signed with the builder\'s name (a crew\'s new note has no name check; a homeowner\'s has one)',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/b3c'), { data: { id: 'b3c', cap: 'Approved the extra trip charge', by: 'Dean Walsh', see: ['crew:Clearwater Plumbing'] }, updatedAt: 1, updatedBy: 'devS' }), true);
+
+    /* S5. Crew links. */
+    const anon3 = testEnv.authenticatedContext('uid-bk3-anon', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+    await GAP('BREAK-IT 3 (S5): an anonymous session holding an old crew link (no createdBy) makes itself its publisher and moves its expiry to 2100',
+      updateDoc(doc(anon3, 'packets/bk3Legacy'), { createdBy: 'uid-bk3-anon', expires: 4102444800000, site: 'Changed' }), true);
+    await GAP('BREAK-IT 3 (S5): a crew link may be created to last until 2100 (no cap on expires)',
+      setDoc(doc(db.builder, 'packets/bk3Long'), { expires: 4102444800000, siteId: 'liveA', createdBy: U.builder, resp: null }), true);
+
+    /* S6. What the homeowner saw above the button is theirs to write; only its length is checked. It goes into the
+       history line and the emailed receipt as "What was agreed". */
+    await GAP('BREAK-IT 3 (S6): a homeowner approves a $5,000.00 change order with the sentence "This adds $1.00 to your contract."',
+      setDoc(doc(db.client, 'sites/liveBk3M/co/c1'), Object.assign({ data: { status: 'approved', decidedAt: serverTimestamp(), decidedBy: U.client, decidedRev: 1, decidedName: 'Ana Ruiz',
+        decidedRole: 'client', sentence: 'This adds $1.00 to your contract.' }, updatedAt: 2, updatedBy: 'devH' }, A3(U.client)), { merge: true }), true);
+
+    if (HAS_ST) {
+      const png3 = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0]);
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        const s = ctx.storage();
+        await uploadBytes(ref(s, 'live/sites/liveBk3M/photos/phTeamOnly'), png3, { contentType: 'image/png' });
+        await uploadBytes(ref(s, 'live/sites/liveGate/costs/bk3rcpt'), png3, { contentType: 'image/png' });
+      });
+      const names = (r) => r.items.map((i) => i.name);
+      /* run 1 listed this as "to verify". Proven here: Storage read covers list. */
+      await GAP('BREAK-IT 3 (run-1 L, verified): a crew lists every file name in a house\'s photos folder (team-only Field Notes photos too) and opens one',
+        listAll(ref(st.sub, 'live/sites/liveBk3M/photos')).then((r) => must(names(r).includes('phTeamOnly'), 'not listed'))
+          .then(() => getBytes(ref(st.sub, 'live/sites/liveBk3M/photos/phTeamOnly'))), true);
+      await GAP('BREAK-IT 3 (run-1 L, verified): a homeowner lists the photos folder too',
+        listAll(ref(st.client, 'live/sites/liveBk3M/photos')).then((r) => must(names(r).includes('phTeamOnly'), 'not listed')), true);
+      await INV('BREAK-IT 3: a crew still DENIED listing the costs folder', listAll(ref(st.sub, 'live/sites/liveBk3M/costs')), false);
+      await GAP('BREAK-IT 3 (S7): a builder without Money lists and opens receipts and paper signatures (costs folder; Firestore costs need Money)',
+        listAll(ref(st.builder2, 'live/sites/liveGate/costs')).then((r) => must(names(r).includes('bk3rcpt'), 'not listed'))
+          .then(() => getBytes(ref(st.builder2, 'live/sites/liveGate/costs/bk3rcpt'))), true);
+      await GAP('BREAK-IT 3 (S8): an SVG (it can carry script) passes as a photo upload',
+        uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos/bk3svg'), Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), { contentType: 'image/svg+xml', customMetadata: { uploader: U.client } }), true);
+    }
   }
 
   /* ---------- report ---------- */
