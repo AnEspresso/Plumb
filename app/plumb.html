@@ -5235,7 +5235,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.575.0 - Crew and homeowner notes are signed by account';   /* 12/7: 2.575.0 (break-it run 3, the two high items): a crew's or homeowner's new note or daily log carries byUid (their sign-in) and their stamped name (ownRecStamp, with Sync._ownStamp as the backstop); the rules (published later by Peter) match those notes by uid, not name, and let no phone add a crew or homeowner to a house. Workbench usage shows each device's app version. */
+const PLUMB_VERSION='2.576.0 - Notes and payments made with no signal sync later, once';   /* 12/7: 2.576.0 (break-it run 4, offline and a bad signal): one note numberer (noteNewId), so a crew's or homeowner's note never tries the house record and never takes a builder's number (and phones that already did heal); a sent invoice changed with no signal is merged at the pull, not replaced; Void payment finds the payment by id; a full phone still sends the change; an update never reloads over typed words; a photo queued by one account waits for it. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5253,8 +5253,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1799100000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.575.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799200000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.576.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6377,6 +6377,9 @@ function persist(){try{if(state.session)state.session.role=normRole(state.sessio
     try{_lastPersist=raw;_lastPersistKey=k;}catch(e2){trapError('caught',e2&&e2.message,'persist');}
     var demo=false;try{demo=appMode()!=='real';}catch(e3){}
     if(!demo)toast('Could not save. This phone is out of space. The house list is too big for this device.');
+    /* 2.576.0 (break-it run 4): the phone could not keep the change, so the server is the only place it can be kept. Before,
+       a full phone also skipped the cloud save, so the change was only in memory and lost when the app closed. */
+    try{if(typeof queueSync==='function')queueSync();}catch(e4){}
   }try{pkPublishSoon();}catch(e){trapError('caught',e&&e.message,'persist.pkPublishSoon');}}
 
 /* ════════════════════════════════════════════════════════════════════
@@ -6400,7 +6403,7 @@ const Data = {
   addItem(it){ if(it&&!it.by)it.by=noteByName(P()); const p=P(); ownRecStamp(p,it); p.items.unshift(it); this.commit(); return it; },   /* 2.575.0: a crew's or homeowner's note carries their uid (byUid) */
   updateItem(projId,id,patch){ const p=this.project(projId)||P(); const it=p.items.find(i=>i.id===id); if(it&&!noteMine(p,it)){toast(NOTE_EDIT_OWN_ONLY);return it;} if(it){Object.assign(it,patch);} this.commit(); return it; },
   removeItem(projId,id){ const p=this.project(projId)||P(); try{dropLocalPhotos(p.items.find(i=>i.id===id));}catch(e){} p.items=p.items.filter(i=>i.id!==id); this.commit(); },
-  nextItemId(){ const p=P(); return p.nextId++; },
+  nextItemId(){ return noteNewId(P()); },   /* 2.576.0: one numberer (noteNewId) */
   /* daily log (one entry per date) */
   saveLog(date,text,share){ const p=P(); p.logs=p.logs||[]; const ex=p.logs.find(l=>l.date===date); if(ex){ex.text=text;ex.t=Date.now();if(share!==undefined)ex.share=share;} else {p.logs.unshift(ownRecStamp(p,{date,t:Date.now(),text,share:!!share}));} this.commit(); },   /* 2.575.0: a crew's new daily log is signed (by, byUid) */
   /* selections */
@@ -6796,7 +6799,7 @@ function renderMailReview(){
 function mailReviewAccept(id){
   const p=P();const m=p&&(p.mailReview||[]).find(x=>String(x.id)===String(id));if(!m)return;
   if(m.kind==='image'){
-    Data.addItem({id:p.nextId++,cap:m.subject||'Forwarded photo',area:'Whole House',crew:'',issue:false,status:'',photoId:m.fileId||null,fileUrl:m.fileUrl||null,t:m.t||Date.now()});
+    Data.addItem({id:noteNewId(p),cap:m.subject||'Forwarded photo',area:'Whole House',crew:'',issue:false,status:'',photoId:m.fileId||null,fileUrl:m.fileUrl||null,t:m.t||Date.now()});
   }else{
     p.docs=p.docs||[];p.docs.push({n:m.subject||m.name||'Forwarded document',m:m.from?('From '+m.from):'Forwarded',k:'pdf',trade:'',aud:'team',fileId:m.fileId||null,fileUrl:m.fileUrl||null});
   }
@@ -12330,6 +12333,33 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
       p[c.f].forEach(r=>{if(!r||typeof r!=='object'||r.byUid)return;let k;try{k=c.key(r);}catch(e){return;}if(on[k]!==undefined)return;
         ownRecStamp(p,r,true);if(r.byUid)ch=true;});});
     if(ch){try{persistLocalOnly();}catch(e){}}},
+  /* 2.576.0 (break-it run 4): two notes on this phone with one number (a builder's note numbered like a crew's or
+     homeowner's before 2.576.0, see noteNewId). Only one of them could ever be sent. The one the server has (this phone's
+     sync base) keeps the number; with none known, the oldest keeps it. Each other one takes a new number and goes up as
+     its own note. Nothing is dropped and nothing on the server changes. */
+  _noteDupFix(p,sh){const arr=Array.isArray(p&&p.items)?p.items:null;if(!arr||arr.length<2)return 0;
+    const on=(sh&&sh.colls&&sh.colls.items)||{};const g={};let n=0;
+    arr.forEach(r=>{if(r&&r.id!=null){const k=String(r.id);(g[k]||(g[k]=[])).push(r);}});
+    let role='builder',me='';try{role=siteRoleFor(p)||'builder';if(role!=='builder')me=noteByName(p);}catch(e){}
+    Object.keys(g).forEach(k=>{const L=g[k];if(L.length<2)return;
+      const srv=on[k]!==undefined?L.find(r=>{try{return _syncHash(JSON.stringify(r))===on[k]||_syncHash(JSON.stringify(seeRow(p,'items',r,role,me)))===on[k];}catch(e){return false;}}):null;
+      const keep=srv||L.slice().sort((a,b)=>(Number(a.t)||0)-(Number(b.t)||0))[0];
+      const same=JSON.stringify(keep);
+      L.forEach(r=>{if(r===keep)return;if(JSON.stringify(r)===same){const i=arr.indexOf(r);if(i>=0)arr.splice(i,1);n++;return;}   /* a second copy of the same note: one is enough */
+        r.id=noteNewId(p);n++;});});
+    if(n){try{persistLocalOnly();}catch(e){}try{logEvent('noteRenumbered',n+' note(s) on '+String(p.id)+' shared a number with another note; each now has its own');}catch(e){}}
+    return n;},
+  /* 2.576.0: a crew's or homeowner's own new note with a builder-range number (made before 2.576.0) that the server refused:
+     that number is a note they cannot see. It takes a number from their own range once and goes up again. A note the
+     server already has from this phone (in the sync base) is never renumbered. */
+  _noteRenum(p,sh,op){try{
+    if(!op||op.kind!=='set'||op.sub!=='items'||!noteOwnRange(p))return false;
+    if(Number(op.id)>=OWN_NOTE_ID_MIN||((sh.colls&&sh.colls.items)||{})[op.id]!==undefined)return false;
+    const u=ownRecUid(p);const r=(p.items||[]).find(x=>x&&String(x.id)===String(op.id));
+    if(!u||!r||String(r.byUid||'')!==u)return false;
+    r.id=noteNewId(p);try{persistLocalOnly();}catch(e){}
+    try{logEvent('noteRenumbered','own note '+String(op.id)+' refused (the number is taken); now '+String(r.id));}catch(e){}
+    return true;}catch(e){return false;}},
   _refKey(id,op){return String(id)+'|'+op.kind+'|'+(op.sub||'')+'|'+(op.id!=null?String(op.id):'');},
   _refHash(op){return op.kind==='del'?'del':_syncHash(JSON.stringify(op.data===undefined?null:op.data));},
   _isRefusal(e){const c=String((e&&e.code)||'');
@@ -12363,6 +12393,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
     this._pushing[id]=true;try{
     const sh=this._shadow[id]||(this._shadow[id]={meta:'',colls:{}});
     this._ownStamp(p,sh);   /* 2.575.0: before the diff, so a crew's or homeowner's new note or log goes up with byUid */
+    this._noteDupFix(p,sh);   /* 2.576.0: two notes with one number: each goes up as its own */
     const ops=diffSiteOps(sh,p);if(!ops.length){this._refusedKeep(id,[]);await this._f2Tidy(p,id,sh);return;}
     /* F-1 (R2 is live): the rules refuse a house write that leaves a non-empty
        meta.invoices. On a house still holding legacy invoices, a builder who
@@ -12376,7 +12407,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
        changes), and the house's other saves still go. Before, the first refusal threw out of this loop, so every later
        save on the house stopped, silently, for good. A save that fails for any other reason is tried again next push. */
     this._refusedKeep(id,ops);
-    let soft=null,fresh=0;
+    let soft=null,fresh=0,renum=false;
     for(const op of ops){
       const rk=this._refKey(id,op),rh=this._refHash(op);
       if(this._refused[rk]&&this._refused[rk].h===rh&&!this._refused[rk].retry)continue;   // set aside: refused as it is now
@@ -12465,6 +12496,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
       if(this._refused[rk]){delete this._refused[rk];this._refusedShow();}
       }catch(e){
         if(!this._isRefusal(e)){soft=soft||e;continue;}
+        if(this._noteRenum(p,sh,op)){renum=true;continue;}   /* 2.576.0: its number was taken; it goes up again under its own */
         const was=this._refused[rk];
         this._refused[rk]={sid:id,kind:op.kind,sub:op.sub||'',id:op.id!=null?String(op.id):'',h:rh,code:String((e&&e.code)||'refused'),at:Date.now()};
         if(!was||was.h!==rh)fresh++;
@@ -12472,6 +12504,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
       }
     }
     if(fresh){this._refusedShow();try{toast(NOT_SAVED_TOAST);}catch(e){}}
+    if(renum)this._pushAgain[id]=p;
     await this._f2Tidy(p,id,sh);
     this._saveBase();
     if(soft)throw soft;
@@ -12779,6 +12812,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
             state.projects.push(p);}
           else if(d.meta){const _nv=Notify.snap(p);const base=sh.mk||{};
             Object.keys(meta).forEach(k=>{if(SYNC_COLLS.some(c=>c.f===k))return;
+              if(k==='nextId'&&noteOwnRange(p)){p[k]=meta[k];return;}   /* 2.576.0: the builders' house counter; a crew's or homeowner's phone never keeps its own */
               /* server field unchanged since this phone last synced, but edited here: keep the phone's edit (pushed after the pull) */
               const bk=base[k];if(bk!==undefined&&_mhSame(meta[k],bk)&&!_mhSame(p[k],bk)){kept=true;return;}
               /* #10: both sides changed one of the entry maps: keep this phone's unsent entries, take the server's for the rest */
@@ -12862,8 +12896,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
       let text;if(a.trim()&&b.indexOf(a)>=0)text=b;                                       // this phone's holds the server's: keep the longer
       else{const who=(typeof noteByName==='function'&&noteByName(p))||'This phone';text=a+(a?'\n\n':'')+who+': '+b;conf.log=true;}
       conf.logRec=Object.assign({},srv,{text:text,t:Date.now()});return;}
-    const ids=(p.items||[]).concat(conf.add).map(r=>Number(r&&r.id)||0);ids.push(Number(srv&&srv.id)||0);
-    const nid=Math.max(Number(p.nextId)||1,Math.max.apply(null,ids)+1);p.nextId=nid+1;
+    const nid=noteNewId(p,conf.add.concat([srv]));   /* 2.576.0: the one numberer; a crew's or homeowner's copy never moves the house counter */
     const who=(typeof noteByName==='function')?noteByName(p):'';
     if(c.sub==='items'){const n=JSON.parse(JSON.stringify(loc));n.id=nid;n.t=Date.now();n.edits=[];
       n.by=loc.by||who;delete n.byUid;ownRecStamp(p,n);   /* 2.575.0: the copy is a new note; it is this phone's (crew, homeowner) or the builders' */
@@ -12939,6 +12972,13 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
               let _lh=null;try{const _ro=siteRoleFor(p)||'builder';_lh=_syncHash(JSON.stringify(c.see?seeRow(p,c.sub,_l,_ro,_ro!=='builder'?noteByName(p):''):view(_l)));}catch(e){}
               if(_lh!==null&&_lh!==rh&&(prev[key]===undefined||_lh!==prev[key]))this._keepBoth(p,c,rec,_l,conf);
               if(c.sub==='logs'&&conf.logRec){nr=conf.logRec;conf.logRec=null;}}
+            /* 2.576.0 (break-it run 4): a sent invoice this phone changed and has not sent yet (a payment or a void made with no
+               signal) is merged with the server's copy (invMergeServer, the merge its push uses: the server's payments first,
+               this phone's added, a void carried over), never replaced by it. Before, when another phone had changed the
+               invoice meanwhile (a payment from the office, the homeowner's OK), the pull ran first and replaced it, so the
+               payment recorded here was gone before the push could merge it. The merged copy goes up with the next push. */
+            if(c.sub==='inv'&&idx>=0&&syncWrites(p,'inv')&&invNeedsMerge(rec)&&invNeedsMerge(p[c.f][idx])){   /* only a phone that sends invoices; any other takes the server's */const _li=p[c.f][idx];const _lih=_syncHash(JSON.stringify(_li));
+              if(_lih!==rh&&(prev[key]===undefined||_lih!==prev[key]))nr=invMergeServer(_li,rec);}
             if(idx>=0){const _o=p[c.f][idx];p[c.f][idx]=nr;if(c.sub==='sel'&&this._notifReady[sid+c.sub]){this._selNote(sid,key,_o,old=>{const cur=(p.selections||[]).find(x=>c.key(x)===key);if(cur&&old)Notify.selChanged(p,old,cur);});}}else{p[c.f].push(nr);if(c.sub==='items'&&this._notifReady[sid+c.sub]){try{Notify.newItem(p,rec);}catch(e){}}}prev[key]=rh;changed=true;
             /* F-2 migration (correction 2): money still on this sel record moves to
                selm and is deleted from sel on this builder's next push. */
@@ -13050,9 +13090,10 @@ const CloudFiles={
     if(!this._live()||this._sample(siteId)){this._drain();return;}
     const q=this._drain();
     const i=q.findIndex(x=>x.id===id);
-    if(i<0)q.push(Object.assign({kind,siteId:String(siteId),id,mode:'live',tries:0},from?{from:from}:{}));
+    const by=this._me();   /* 2.576.0: whose file this is; it uploads only while that account is signed in (_others) */
+    if(i<0)q.push(Object.assign({kind,siteId:String(siteId),id,mode:'live',tries:0},by?{uid:by}:{},from?{from:from}:{}));
     else if(q[i].kind!==kind&&!q[i].done&&!q[i].url){q[i].kind=kind;}                 // not up yet: it goes straight to the new folder
-    else if(q[i].kind!==kind){q[i]=Object.assign({kind,siteId:String(siteId),id,mode:'live',tries:0},from?{from:from}:{});}
+    else if(q[i].kind!==kind){q[i]=Object.assign({kind,siteId:String(siteId),id,mode:'live',tries:0},by?{uid:by}:{},from?{from:from}:{});}
     this._save(q);this.flush();
   },
   /* Doc delete: a deleted document's file that has not gone up yet never does. True when one was waiting. */
@@ -13079,6 +13120,11 @@ const CloudFiles={
     const q=this._drain().filter(e=>e.id!==id);this._save(q);
     this.queue(kind,siteId,id);
   },
+  /* 2.576.0 (break-it run 4): the upload list is one per phone, not per account. A file queued by an account that signed
+     out before it went up waits for that account: another account signed in on this phone never uploads it (under its own
+     name, into a house that is not its own, using up its tries). A file queued before 2.576.0 has no owner and goes as before. */
+  _me(){try{return String((typeof Sync!=='undefined'&&Sync.uid)||(state.session&&state.session.auth&&state.session.auth.uid)||'');}catch(e){return '';}},
+  _others(e){const me=this._me();return !!(e&&e.uid&&me&&String(e.uid)!==me);},
   _flushing:false,
   async flush(){
     if(this._flushing)return;
@@ -13088,7 +13134,7 @@ const CloudFiles={
     try{
       const keep=[];
       for(const e of q){
-        if(e.failed){keep.push(e);continue;}                      // stopped: waits for a retry tap
+        if(e.failed||this._others(e)){keep.push(e);continue;}    // stopped: waits for a retry tap; 2.576.0: or another account's, waits for it
         try{
           if(!e.done&&!e.url){
             if(!this.ready())throw new Error('not-connected');
@@ -13111,7 +13157,7 @@ const CloudFiles={
           keep.push(e);}
       }
       const kept=keep.filter(e=>this._keep(e));this._save(kept);
-      const live=kept.filter(e=>!e.failed);
+      const live=kept.filter(e=>!e.failed&&!this._others(e));
       if(live.length&&this.ready()){const n=Math.max(0,...live.map(e=>Number(e.tries)||0));
         clearTimeout(this._retryT);this._retryT=setTimeout(()=>{this.flush();},5000*Math.pow(2,Math.min(n,4)));}   // 5 s, 10 s, 20 s, 40 s, 80 s
       if(newlyFailed){try{rerenderCurrent();}catch(e){}}
@@ -13790,7 +13836,12 @@ function metaDelta(sh,m){
     out[k]=v;});
   return out;
 }
-function metaOf(p){const m=JSON.parse(JSON.stringify(p));SYNC_COLLS.forEach(c=>{delete m[c.f];});siteRecList().forEach(R=>{delete m[R.f];});return m;}   /* 2.526.0: the gate code and the homeowner phone never ride the house doc */
+function metaOf(p){const m=JSON.parse(JSON.stringify(p));SYNC_COLLS.forEach(c=>{delete m[c.f];});siteRecList().forEach(R=>{delete m[R.f];});
+  /* 2.576.0 (break-it run 4): the house counter is the builders' (the rules refuse it from a crew or homeowner). Their phone
+     never sends it, so a phone that moved it before 2.576.0 stops trying to save the house record; the pull still takes the
+     server's. */
+  try{if(noteOwnRange(p))delete m.nextId;}catch(e){}
+  return m;}   /* 2.526.0: the gate code and the homeowner phone never ride the house doc */
 /* Short fingerprint of a record's JSON. The shadow keeps these instead of full
    copies so it can be saved on the phone without doubling the house list. */
 function _syncHash(str){str=String(str==null?'':str);let a=0x811c9dc5,b=5381;
@@ -15552,7 +15603,7 @@ function tourDemoPhoto(){try{const p=state.projects.find(x=>String(x.id)==='p2')
   p.items=p.items||[];
   const _ex=p.items.findIndex(i=>i&&i.tour==='photo');
   if(_ex>-1){const it=p.items.splice(_ex,1)[0];it.t=Date.now();it.day=0;p.items.unshift(it);}
-  else{p.items.unshift({id:(p.nextId=(p.nextId||100)+1),cap:'Waste lines strapped — second-floor bath',area:'Primary Bath',crew:'Plumbing',issue:false,share:true,sw:'dark',t:Date.now(),day:0,tour:'photo'});}
+  else{p.items.unshift({id:noteNewId(p),cap:'Waste lines strapped — second-floor bath',area:'Primary Bath',crew:'Plumbing',issue:false,share:true,sw:'dark',t:Date.now(),day:0,tour:'photo'});}
   try{persist();}catch(e){}
   try{renderAll();go('log');}catch(e){}
 }catch(e){}}
@@ -18540,7 +18591,7 @@ function invDetailHTML(p,inv,viewer){
   // payment history
   if((inv.payments||[]).length){
     const canEditPm=viewer==='builder'&&st!=='void';
-    h+=`<div class="sec"><h2>Payments</h2></div>`+inv.payments.map((pm,idx)=>`<div class="sro d-flex jc-sb gap-3 ai-b"><span class="k c-ink-3">${esc(pm.date||'')}${pm.note?' · '+esc(pm.note):''}${pm.voidedAt?' · Voided'+(pm.voidReason?': '+esc(pm.voidReason):''):''}</span><span class="v ws-nw fw-6${pm.voidedAt?' td-lt c-ink-3':''}">${fmtMoney(pm.amount)}${canEditPm&&!pm.voidedAt?` <button onclick="invVoidPayment('${p.id}','${inv.id}',${idx})" class="ml-2 fs-xs c-clay bd-0 p-0 cur-p td-u u-m28">Void payment</button>`:''}</span></div>`).join('');
+    h+=`<div class="sec"><h2>Payments</h2></div>`+inv.payments.map((pm,idx)=>`<div class="sro d-flex jc-sb gap-3 ai-b"><span class="k c-ink-3">${esc(pm.date||'')}${pm.note?' · '+esc(pm.note):''}${pm.voidedAt?' · Voided'+(pm.voidReason?': '+esc(pm.voidReason):''):''}</span><span class="v ws-nw fw-6${pm.voidedAt?' td-lt c-ink-3':''}">${fmtMoney(pm.amount)}${canEditPm&&!pm.voidedAt?` <button onclick="invVoidPayment('${p.id}','${inv.id}','${esc(invPayKey(inv,pm))}')" class="ml-2 fs-xs c-clay bd-0 p-0 cur-p td-u u-m28">Void payment</button>`:''}</span></div>`).join('');
   }
   // share / export — available to the builder for any non-void invoice
   if(viewer==='builder'&&st!=='void'){
@@ -18671,12 +18722,16 @@ function invMergeServer(loc,srv){
   const cl=x=>JSON.parse(JSON.stringify(x));const out=cl(loc);
   const sp=Array.isArray(srv.payments)?srv.payments:[],lp=Array.isArray(loc.payments)?loc.payments:[];
   const mine={};lp.forEach(x=>{if(x&&x.id!=null)mine[String(x.id)]=x;});
-  const seen={};
-  const pays=sp.map(x=>{const k=(x&&x.id!=null)?String(x.id):null;if(k)seen[k]=1;const l=k?mine[k]:null;
+  /* 2.576.0: a payment with no id (before 2.387.0) is matched by what it holds and which of the same it is (invPayKey), so a
+     void of it carries over. Before, the voided copy no longer equalled the server's and was added as a second payment. */
+  const lessKey=L=>{const n={};return L.map(x=>{if(!invPayNoId(x))return null;const f=invPayPrint(x);n[f]=(n[f]||0);return f+':'+(n[f]++);});};
+  const lk=lessKey(lp),sk=lessKey(sp),mineLess={};lp.forEach((x,i)=>{if(lk[i])mineLess[lk[i]]=x;});
+  const seen={},seenLess={};
+  const pays=sp.map((x,i)=>{const k=(x&&x.id!=null)?String(x.id):null;if(k)seen[k]=1;if(sk[i])seenLess[sk[i]]=1;const l=k?mine[k]:(sk[i]?mineLess[sk[i]]:null);
     if(l&&x&&!x.voidedAt&&l.voidedAt&&l.voidReason)return Object.assign(cl(x),{voidedAt:l.voidedAt,voidReason:l.voidReason,voidedBy:l.voidedBy||''});
     return cl(x);});
-  lp.forEach(x=>{if(!x)return;const k=x.id!=null?String(x.id):null;if(k&&seen[k])return;
-    if(!k&&sp.some(y=>JSON.stringify(y)===JSON.stringify(x)))return;pays.push(cl(x));});
+  lp.forEach((x,i)=>{if(!x)return;const k=x.id!=null?String(x.id):null;if(k&&seen[k])return;
+    if(!k&&lk[i]&&seenLess[lk[i]])return;pays.push(cl(x));});
   out.payments=pays;
   ['no','num','title','lines'].forEach(k=>{if(k in srv)out[k]=cl(srv[k]);else delete out[k];});
   const si=Array.isArray(srv.items)?srv.items:[],li=Array.isArray(loc.items)?loc.items:[];
@@ -18721,13 +18776,33 @@ function invAddPayment(projId,invId,full){
   try{closeInfo();}catch(e){}renderInvoices();
   openInvoiceDetail(projId,invId,'builder'); // reopen so the builder sees the updated balance
 }
-function invVoidPayment(projId,invId,idx){
+/* 2.576.0 (break-it run 4): a payment on an invoice is found by its id, never by its place in the list. Before, Void payment
+   remembered the position and the objects on screen when the box opened. A sync that replaced the invoice while the box was
+   open (another phone's payment, the merge on reconnect) left the void on a copy no longer on the phone, so it was lost
+   while the toast said voided; a reorder could put a different payment at that position. Every payment recorded since
+   2.387.0 has an id. An older one without one is found by what it holds (amount, cents, date, note) and which of the
+   same it is; nothing is stamped on it, so its stored shape (the rules keep payments as they are) does not change. */
+function invPayPrint(pm){const o={};['amount','amountC','date','note'].forEach(k=>{if(pm&&pm[k]!=null)o[k]=pm[k];});return _syncHash(JSON.stringify(o));}
+function invPayNoId(x){return !!x&&(x.id==null||x.id==='');}
+function invPayKey(inv,pm){if(!pm)return '';if(!invPayNoId(pm))return 'id:'+String(pm.id);
+  const fp=invPayPrint(pm);let n=0;for(const x of ((inv&&inv.payments)||[])){if(x===pm)break;if(invPayNoId(x)&&invPayPrint(x)===fp)n++;}return 'fp:'+fp+':'+n;}
+function invPayFind(inv,key){const L=(inv&&inv.payments)||[];key=String(key||'');
+  if(key.indexOf('id:')===0){const id=key.slice(3);return L.find(x=>x&&!invPayNoId(x)&&String(x.id)===id)||null;}
+  const m=/^fp:(.+):(\d+)$/.exec(key);if(!m)return null;
+  return L.filter(x=>invPayNoId(x)&&invPayPrint(x)===m[1])[+m[2]]||null;}
+function invVoidPayment(projId,invId,key){
   if(moneyUpdateGate())return;
-  const p=state.projects.find(x=>String(x.id)===String(projId));if(!p)return;
-  const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv||inv.status==='void')return;
-  const pm=(inv.payments||[])[idx];if(!pm||pm.voidedAt)return;
+  const now=()=>{const p=state.projects.find(x=>String(x.id)===String(projId));const inv=p&&(p.invoices||[]).find(x=>x.id===invId);return {p:p,inv:inv};};
+  const {p,inv}=now();if(!p||!inv||inv.status==='void')return;
+  if(typeof key==='number'){const at=(inv.payments||[])[key];if(!at)return;key=invPayKey(inv,at);}   /* an older caller's position, read once, here */
+  const pm=invPayFind(inv,key);if(!pm||pm.voidedAt)return;
   openPrompt({title:'Void payment',body:fmtMoney(pm.amount)+(pm.date?' recorded '+pm.date:'')+'. It stays on the invoice, crossed out, and stops counting. If the invoice was paid, it reopens.',placeholder:'Why is it void?',okLabel:'Void payment',
-    onOk:why=>{if(!why){toast('Add a reason first.');invVoidPayment(projId,invId,idx);return;}
+    onOk:why=>{if(!why){toast('Add a reason first.');invVoidPayment(projId,invId,key);return;}
+      if(moneyUpdateGate())return;
+      /* the invoice and the payment as they are now: a sync may have replaced or reordered them while the box was open */
+      const {inv}=now();const pm=inv&&inv.status!=='void'?invPayFind(inv,key):null;
+      if(!pm){toast('This payment is no longer open to void. Nothing was changed.');try{closeInfo();}catch(e){}renderInvoices();return;}
+      if(pm.voidedAt){toast('This payment was already voided on another phone. Nothing was changed.');try{closeInfo();}catch(e){}renderInvoices();openInvoiceDetail(projId,invId,'builder');return;}
       pm.voidedAt=Date.now();pm.voidReason=why;pm.voidedBy=(state.session&&state.session.name)||'';
       if(invBalance(inv)>0.005&&inv.status==='paid'){inv.status=inv.approvedAt?'approved':'sent';inv.paidAt=null;}
       persist();logEvent('invoicePaymentVoided',inv.no+' \u00b7 '+fmtMoney(pm.amount)+' \u00b7 '+why);
@@ -21500,6 +21575,28 @@ function ownRecUid(p){try{const r=siteRoleFor(p);if(r!=='sub'&&r!=='client')retu
   return String((state.session&&state.session.auth&&state.session.auth.uid)||(typeof Sync!=='undefined'&&Sync.uid)||'');}catch(e){return '';}}
 function ownRecStamp(p,r,signedOnly){if(!r||typeof r!=='object')return r;const u=ownRecUid(p);if(!u)return r;
   const me=noteByName(p);if(!r.by&&me&&!signedOnly)r.by=me;if(!r.byUid&&me&&r.by===me)r.byUid=u;return r;}
+/* 2.576.0 (break-it run 4, bad signal): one place hands out a new note's number, noteNewId. Before, every phone added one
+   to the house counter (nextId) on its own copy of the house record, and only a builder's phone may save it (rules:
+   crewHouseOk, clientHouseOk). So a crew's or homeowner's note moved a counter the server never got:
+   - their phone tried to save the house record after every note, was refused, and the pill sat on "Not saved";
+   - the builder's next note took the same number as that note, and the builder's phone, holding two notes with one
+     number, sent only one: the builder's note never reached the server;
+   - a homeowner's next note could take the number of a crew note the homeowner cannot see, and was refused as an edit of it.
+   Now a builder's note takes the house counter, moved past every note this phone holds. A crew's or homeowner's note
+   takes a number from its own range: the time in ms x 1000 plus three digits from the signed-in uid, never below
+   OWN_NOTE_ID_MIN and past their own. It never touches the house record and cannot be a builder's number; two accounts
+   clash only with the same millisecond and the same three digits. Nothing about a note they cannot see is read or
+   learned. Older notes keep their numbers. */
+const OWN_NOTE_ID_MIN=1e15;
+function noteIdSalt(u){let h=0;u=String(u||'');for(let i=0;i<u.length;i++)h=(Math.imul(h,31)+u.charCodeAt(i))>>>0;return h%1000;}
+function noteOwnRange(p){const r=siteRoleFor(p);return r==='sub'||r==='client';}
+function noteNewId(p,more){
+  const ids=(((p&&p.items)||[]).concat(more||[])).map(r=>Number(r&&r.id)||0);let mx=0;
+  if(noteOwnRange(p)){ids.forEach(n=>{if(n>=OWN_NOTE_ID_MIN&&n>mx)mx=n;});
+    let u='';try{u=ownRecUid(p)||((state.session&&state.session.auth&&state.session.auth.uid)||'');}catch(e){}
+    return Math.max(OWN_NOTE_ID_MIN,Date.now()*1000+noteIdSalt(u),mx+1);}
+  ids.forEach(n=>{if(n<OWN_NOTE_ID_MIN&&n>mx)mx=n;});
+  const id=Math.max(Number(p&&p.nextId)||100,mx+1);if(p)p.nextId=id+1;return id;}
 /* 2.516.0 (Option B, Peter 11/23): the audience chip opens a menu of the four audiences. Nothing changes until one
    is picked, and widening to the homeowner or Everyone asks first: Cancel leaves the record and the file where they are. */
 /* Agency 11/23, word for word. */
@@ -22762,7 +22859,7 @@ function bkShareQ(pid,bid,qi){
     openPrompt({title:'Share with the homeowner',body:'You approve the wording \u2014 edit before it posts to their portal. If this changes price, log a change order in the budget as usual.',
       value:text,okLabel:'Post to homeowner',onOk:function(v){
         if(!v)return;
-        Data.addItem({id:p.nextId++,cap:v.slice(0,240),area:'Decisions',crew:'',issue:true,status:'open',share:true,t:Date.now()});
+        Data.addItem({id:noteNewId(p),cap:v.slice(0,240),area:'Decisions',crew:'',issue:true,status:'open',share:true,t:Date.now()});
         Data.commit();logEvent('subQuestionShared',(b.subName||'')+' \u2192 homeowner');
         toast('Posted to the homeowner\u2019s portal \u2014 their answer comes back to you');}});
   };
@@ -24562,8 +24659,21 @@ if('serviceWorker' in navigator){
       return;
     }
     try{if(typeof tourTapePush==='function')tourTapePush('sw-reload','controllerchange');}catch(e){}
-    reloading = true; location.reload();
+    /* 2.576.0 (break-it run 4): an update waits while words are typed in an open sheet or box (a note, a log, a void reason),
+       then reloads once it is closed. Before, it reloaded at once: on a bad signal the update lands seconds after the app
+       opens, often while a note is being typed, and the words were lost. What was saved is never at risk (it is saved
+       before the reload); only what was being typed. */
+    reloading = true;
+    (function swGo(){ try{ if(swTypingOpen()){ setTimeout(swGo, 2000); return; } }catch(e){} location.reload(); })();
   });
+  /* the last box the person typed in (an input event: a box the app filled in itself does not count), while its sheet or
+     box is still open and it still holds words */
+  var swTyped = null;
+  document.addEventListener('input', function(e){ var t = e.target; if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) swTyped = t; }, true);
+  function swTypingOpen(){
+    var t = swTyped; if (!t || !t.isConnected || String(t.value || '').trim() === '') return false;
+    var box = t.closest('#sheet, [id$="Scrim"]'); return !!(box && box.classList.contains('show'));
+  }
   /* Drag & drop intake — the sheet's capture zone and the start photo card accept files. */
   try{
     window.addEventListener('load',function(){
