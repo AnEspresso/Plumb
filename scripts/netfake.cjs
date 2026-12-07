@@ -1,0 +1,98 @@
+/* scripts/netfake.cjs (2.576.0) — a fake Firestore for break-it run 4 (offline and flaky network). Evaluated inside the app's window.
+   It applies set / merge / deleteField like the server, runs listeners (with the where filters the app asks for), and
+   models the network: F.net=false holds every write (pending, like the real SDK offline) until F.online(); F.lostAck=n
+   applies the next n writes on the server but rejects them 'unavailable' (the ack never came back); F.dup=n delivers the
+   next n writes twice. F.rules ('old' | 'new') models the note and house rules for crews and homeowners (firestore.rules
+   before and after 2.575.0), and the positional payment rule (pmKept) for sent invoices. */
+module.exports = `(function(){
+  var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;}}}};
+  var F=window.__F={srv:{},writes:[],L:[],uid:null,net:true,held:[],lostAck:0,dup:0,rules:'new',refusals:[]};
+  var cl=function(x){return x===undefined?undefined:JSON.parse(JSON.stringify(x));};
+  var isObj=function(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&x!==DEL;};
+  var strip=function(o){var r={};Object.keys(o).forEach(function(k){if(o[k]===DEL)return;r[k]=isObj(o[k])?strip(o[k]):cl(o[k]);});return r;};
+  var merge=function(t,d){Object.keys(d).forEach(function(k){if(d[k]===DEL){delete t[k];return;}if(isObj(d[k])&&isObj(t[k]))merge(t[k],d[k]);else t[k]=isObj(d[k])?strip(d[k]):cl(d[k]);});return t;};
+  F.site=function(sid){return F.srv[sid]||(F.srv[sid]={doc:null,colls:{}});};
+  var snap=function(ch,docs){return {metadata:{fromCache:false},docs:docs,size:docs.length,empty:!docs.length,docChanges:function(){return ch;}};};
+  var ds=function(id,d){return {id:id,exists:d!=null,data:function(){return cl(d);},metadata:{hasPendingWrites:false}};};
+  var mine=function(d){return !!d&&(d.memberUids||[]).indexOf(F.uid)>=0;};
+  var siteDocs=function(){return Object.keys(F.srv).filter(function(s){return mine(F.srv[s].doc);}).map(function(s){return ds(s,F.srv[s].doc);});};
+  var collDocs=function(sid,sub){var c=F.site(sid).colls[sub]||{};return Object.keys(c).map(function(id){return ds(id,c[id]);});};
+  var fval=function(d,f){var v=d;String(f).split('.').forEach(function(k){v=(v&&typeof v==='object')?v[k]:undefined;});return v;};
+  var fok=function(flt,d){if(!flt)return true;if(!d)return false;var v=fval(d,flt[0]);return flt[1]==='in'?flt[2].indexOf(v)>=0:flt[1]==='array-contains'?(Array.isArray(v)&&v.indexOf(flt[2])>=0):v===flt[2];};
+  var fdocs=function(l,dd){return l.flt?dd.filter(function(x){return fok(l.flt,x.data());}):dd;};
+  var fire=function(path,type,id,d){F.L.forEach(function(l){if(l.dead||l.path!==path)return;if(path==='sites'&&!mine(d)&&type!=='removed')return;
+    var ty=(type!=='removed'&&!fok(l.flt,d))?'removed':type;
+    var go=function(){if(!l.dead)l.h(snap([{type:ty,doc:ds(id,ty==='removed'?null:d)}],path==='sites'?siteDocs():fdocs(l,collDocs(l.sid,l.sub))));};
+    if(!F.net){F.waitNet.push(go);return;}setTimeout(go,0);});};   /* with no signal the change waits, and arrives when it returns */
+  var listen=function(path,sid,sub,o,h,flt){if(typeof o==='function')h=o;var l={path:path,sid:sid,sub:sub,h:h,flt:flt||null};F.L.push(l);
+    var first=function(){if(l.dead)return;if(!F.net){F.waitNet.push(first);return;}var dd=path==='sites'?siteDocs():fdocs(l,collDocs(sid,sub));l.h(snap(dd.map(function(d){return {type:'added',doc:d};}),dd));};
+    setTimeout(first,0);return function(){l.dead=true;};};
+  F.waitNet=[];
+  /* ---- the rules this run cares about ---- */
+  var role=function(sid){var d=F.site(sid).doc;return d&&d.members?d.members[F.uid]:null;};
+  var nameOf=function(sid){var d=F.site(sid).doc;return ((((d||{}).meta||{}).memberInfo||{})[F.uid]||{}).name||'';};
+  var CLIENT_META=['buildBrief','packetSignoff','packetSpecAt','packetStale','packetPrevSpec','t','updatedAt','members','memberInfo'],CREW_META=['packetWork','t','updatedAt','members','memberInfo'];
+  F.rulesCheck=function(sid,sub,id,before,after){var r=role(sid);if(!r)return 'permission-denied';
+    if(!sub){if(r==='builder')return null;var okK=r==='client'?CLIENT_META:CREW_META;var bm=(before&&before.meta)||{},am=(after&&after.meta)||{};
+      var ch=Object.keys(Object.assign({},bm,am)).filter(function(k){return JSON.stringify(bm[k])!==JSON.stringify(am[k]);});
+      var bad=ch.filter(function(k){return okK.indexOf(k)<0;});return bad.length?('permission-denied'):null;}
+    if(sub==='items'||sub==='logs'){if(r==='builder')return null;
+      var n=(after&&after.data)||{},o=before?(before.data||{}):null;var nm=nameOf(sid);
+      if(!o){if(r==='client'&&sub!=='items')return 'permission-denied';
+        if(F.rules==='new')return (n.byUid===F.uid&&n.by===nm&&nm)?null:'permission-denied';
+        return (r==='client'?(n.by===nm&&nm):true)?null:'permission-denied';}
+      if(F.rules==='new'){var own=o.byUid===F.uid&&n.byUid===F.uid&&n.by===o.by;
+        var old=!('byUid' in o)&&!('byUid' in n)&&before.updatedByUid===F.uid&&o.by===nm&&nm&&n.by===o.by;return (own||old)?null:'permission-denied';}
+      return (o.by===nm&&nm&&n.by===o.by)?null:'permission-denied';}
+    if(sub==='inv'&&before&&before.data&&before.data.status&&before.data.status!=='draft'){
+      var np=(after.data||{}).payments||[],op=before.data.payments||[];if(np.length<op.length||np.length>20)return 'permission-denied';
+      for(var i=0;i<op.length;i++){if(JSON.stringify(np[i])===JSON.stringify(op[i]))continue;
+        var a=Object.assign({},np[i]),b=Object.assign({},op[i]);['voidedAt','voidReason','voidedBy'].forEach(function(k){delete a[k];delete b[k];});
+        if(op[i].voidedAt!=null||np[i].voidedAt==null||!np[i].voidReason||JSON.stringify(a)!==JSON.stringify(b))return 'permission-denied';}}
+    return null;};
+  /* ---- one write, through the network ---- */
+  var apply=function(path,sid,sub,id,d,o,res,rej){
+    var cur=sub?((F.site(sid).colls[sub]||{})[id]||null):F.site(sid).doc;
+    var nd=(o&&o.merge&&cur)?merge(cl(cur),d):strip(d);
+    var rf=(F.refuse&&F.refuse(path,d))||(F.rulesOn===false?null:F.rulesCheck(sid,sub,id,cur,nd));
+    var w={kind:'set',path:path,data:strip(d),merge:!!(o&&o.merge),uid:F.uid};F.writes.push(w);
+    if(rf){w.refused=true;F.refusals.push(path);return rej({code:rf,message:'refused by the fake'});}
+    var t=cur?'modified':'added';
+    if(sub){var c=F.site(sid).colls[sub]||(F.site(sid).colls[sub]={});c[id]=nd;fire(sid+'/'+sub,t,id,nd);}else{F.site(sid).doc=nd;fire('sites',t,sid,nd);}
+    if(F.dup>0){F.dup--;w.dup=true;F.writes.push({kind:'set',path:path,data:strip(d),merge:!!(o&&o.merge),uid:F.uid,dupOf:true});
+      var cur2=sub?F.site(sid).colls[sub][id]:F.site(sid).doc;var nd2=(o&&o.merge)?merge(cl(cur2),d):strip(d);if(sub)F.site(sid).colls[sub][id]=nd2;else F.site(sid).doc=nd2;}
+    if(F.lostAck>0){F.lostAck--;w.lostAck=true;return rej({code:'unavailable',message:'ack lost'});}
+    res();};
+  var send=function(path,sid,sub,id,d,o){return new Promise(function(res,rej){var go=function(){apply(path,sid,sub,id,d,o,res,rej);};if(!F.net){F.held.push(go);return;}go();});};
+  /* signal back: what the server changed meanwhile arrives first (the listeners), then the writes this phone queued */
+  F.online=function(){F.net=true;var wn=F.waitNet;F.waitNet=[];wn.forEach(function(g){g();});var h=F.held;F.held=[];h.forEach(function(g){g();});};
+  /* another phone's write, straight to the server (no rules): the listeners hear it now, or when the signal returns */
+  F.put=function(sid,sub,id,doc){var c=F.site(sid).colls[sub]||(F.site(sid).colls[sub]={});var t=c[id]?'modified':'added';c[id]=cl(doc);fire(sid+'/'+sub,t,id,c[id]);};
+  F.offline=function(){F.net=false;};
+  var docRef=function(sid,sub,id){var path=sub?sid+'/'+sub+'/'+id:'sites/'+sid;return {id:id||sid,_p:path,
+    get:function(){if(!F.net)return Promise.reject({code:'unavailable'});var v=sub?(F.site(sid).colls[sub]||{})[id]:F.site(sid).doc;return Promise.resolve(ds(id||sid,v||null));},
+    set:function(d,o){return send(path,sid,sub,id,d,o);},
+    update:function(d){return send(path,sid,sub,id,d,{merge:true});},
+    delete:function(){return new Promise(function(res){var go=function(){F.writes.push({kind:'del',path:path,uid:F.uid});var c=F.site(sid).colls[sub]||{};var had=!!c[id];delete c[id];if(had)fire(sid+'/'+sub,'removed',id,null);res();};if(!F.net){F.held.push(go);return;}go();});},
+    collection:function(s2){return collRef(sid,s2);}};};
+  var collRef=function(sid,sub){var C={where:function(f,op,v){var C2=Object.assign({},C);C2.where=function(){return C2;};C2.onSnapshot=function(o,h){return listen(sid+'/'+sub,sid,sub,o,h,[f,op,v]);};return C2;},
+    onSnapshot:function(o,h){return listen(sid+'/'+sub,sid,sub,o,h);},doc:function(id){return docRef(sid,sub,String(id));}};return C;};
+  F.db={runTransaction:function(fn){var ps=[];var tx={get:function(r){return r.get();},set:function(r,d,o){ps.push(function(){return r.set(d,o);});return tx;}};
+      return Promise.resolve(fn(tx)).then(function(v){return ps.reduce(function(a,f){return a.then(f);},Promise.resolve()).then(function(){return v;});});},
+    batch:function(){var ops=[];var b={set:function(r,d,o){ops.push(function(){return r.set(d,o);});return b;},update:function(r,d){ops.push(function(){return r.update(d);});return b;},delete:function(r){ops.push(function(){return r.delete();});return b;},commit:function(){return ops.reduce(function(a,f){return a.then(f);},Promise.resolve());}};return b;},
+    collection:function(n){return {where:function(){return {onSnapshot:function(o,h){return listen('sites',null,null,o,h);}};},doc:function(sid){return docRef(String(sid));}};},
+    terminate:function(){return Promise.resolve();},clearPersistence:function(){return Promise.resolve();}};
+  /* a phone: its own device id, its own houses and sync base (kept across F.phone calls, like a real phone that is closed and opened) */
+  F.phones={};
+  F.stop=function(){F.L.forEach(function(l){l.dead=true;});F.L=[];F.waitNet=[];try{(Sync.unsub||[]).forEach(function(u){try{u&&u();}catch(e){}});}catch(e){}Sync.unsub=[];};
+  F.park=function(){if(!F.cur)return;var k=F.cur;try{clearTimeout(Sync._baseT);}catch(e){}
+    var out={};(state.projects||[]).forEach(function(p){var id=String(p.id);if(Sync._shadow[id])out[id]=Sync._shadow[id];});
+    F.phones[k]={state:JSON.stringify(state),base:JSON.stringify(out)};F.stop();F.cur=null;};
+  F.phone=function(key,uid,sess){F.park();F.cur=key;F.uid=uid;F.writes=[];F.refusals=[];
+    var saved=F.phones[key];
+    if(saved){state=JSON.parse(saved.state);}else{state.projects=[];state.activeId=null;}
+    state.session=sess;try{_syncDirty.clear();}catch(e){}
+    Object.assign(Sync,{db:F.db,mode:'live',uid:uid,authKind:'account',deviceId:'dev_'+key,on:true,_listening:{},_collGen:{},_reArmed:{},_notifReady:{},unsub:[],_held:{},_gateDelays:[0],_shadow:{},_selNoteMs:0,_refused:{},_pushing:{},_pushAgain:{}});
+    Sync._shadow={};if(saved){var b=JSON.parse(saved.base);Object.keys(b).forEach(function(id){Sync._shadow[id]=b[id];});}
+    Sync.subscribe();return true;};
+  return true;})()`;

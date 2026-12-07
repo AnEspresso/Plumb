@@ -8242,8 +8242,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.575.0 and crew and homeowner notes are signed by account",/^2\.575\.0 - Crew and homeowner notes are signed by account$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.575.0'&&/CACHE\s*=\s*'plumb-v2\.575\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.576.0 and notes and payments made with no signal sync later, once",/^2\.576\.0 - Notes and payments made with no signal sync later, once$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.576.0'&&/CACHE\s*=\s*'plumb-v2\.576\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8775,8 +8775,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.575.0 - Crew and homeowner notes are signed by account with no apostrophe, semicolon or backslash",/^2\.575\.0 - Crew and homeowner notes are signed by account/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.575.0'&&/CACHE\s*=\s*'plumb-v2\.575\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.576.0 - Notes and payments made with no signal sync later, once with no apostrophe, semicolon or backslash",/^2\.576\.0 - Notes and payments made with no signal sync later, once/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.576.0'&&/CACHE\s*=\s*'plumb-v2\.576\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -9449,6 +9449,263 @@ await (async function(){
       var r=state.projects.map(function(p){ensureTeam(p);return p.members.uT||null;});return r;}finally{state.projects=keep;}})()`);
   t('S1: ensureTeam adds a teammate where they are not on the house and leaves a crew role alone',JSON.stringify(et)==='["builder","sub","builder"]',JSON.stringify(et));
   $(`(function(){state.projects=state.projects.filter(function(x){return x.id!=='bk3';});Sync.uid=${uidSnap};state.session=${sesSnap};state.activeId=${actSnap};try{closeSheet();}catch(e){}try{closeConcern();closeIdea();}catch(e){}return true;})()`);
+})();
+
+S('break-it run 4: offline and a bad signal (2.576.0)');
+await (async function(){
+  /* Break-it run 4 (2026-12-07): core jobsite work made on a bad signal must sync later without being lost, doubled or
+     overwritten (RESULTS-BREAKIT-RUN4-OFFLINE.md). A fresh app on a fake Firestore with a network (scripts/netfake.cjs):
+     writes held offline and sent on reconnect, an ack that never comes back (the write landed), the same write delivered
+     twice, phones closed and reopened with their own houses and sync base, and the note, house and payment rules for
+     crews and homeowners (before 2.575.0 = 'old', live today; after = 'new'). Levers, not one-offs:
+     - every way a phone makes a note goes through one numberer (noteNewId): a source scan fails on any other p.nextId++;
+     - every crew and homeowner note maker is run and must leave nothing for the house record (no refused house write);
+     - a payment is voided by key, never by position: the box is opened, the invoice replaced and reordered under it. */
+  const w4=await boot();const $4=c=>w4.$eval(c);const J=c=>JSON.parse($4('JSON.stringify('+c+')'));
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const OWNMIN=1e15;   /* the crew and homeowner note range (OWN_NOTE_ID_MIN); a literal, so the checks also run on an app from before it */
+  w4.localStorage.setItem('plumb.mode','real');
+  $4(require(path.join(__dirname,'../scripts/netfake.cjs')));
+  Object.defineProperty(w4.navigator,'onLine',{configurable:true,get:()=>!!w4.__F.net});
+  $4("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
+  const settle=async()=>{let last='',same=0;for(let i=0;i<400&&same<8;i++){await sleep(50);const n=$4("__F.writes.length+':'+Object.keys(Sync._pushing).length+':'+Object.keys(Sync._pushAgain).length+':'+Object.keys(Sync._held).length+':'+__F.held.length+':'+_syncBusy+':'+state.projects.length");if(n===last)same++;else{same=0;last=n;}}};
+  const SID='h4';
+  const BU={role:'builder',name:'You',auth:{uid:'uB'}},B2={role:'builder',name:'Pat',auth:{uid:'uB2'}};
+  const CR={role:'subs',name:'Clearwater Plumbing',auth:{uid:'uS'},member:{role:'sub',siteId:SID,name:'Clearwater Plumbing',trade:'plumb',subId:'s1'}};
+  const CR2={role:'subs',name:'Clearwater Plumbing',auth:{uid:'uS2'},member:{role:'sub',siteId:SID,name:'Clearwater Plumbing',trade:'plumb',subId:'s1'}};
+  const HO={role:'client',site:SID,name:'Ana Ruiz',auth:{uid:'uH'}};
+  const seed=rules=>$4(`(function(){var F=__F;F.srv={};F.phones={};F.cur=null;F.rules='${rules}';F.net=true;F.held=[];F.lostAck=0;F.dup=0;F.refuse=null;
+    var mem={uB:'builder',uB2:'builder',uS:'sub',uS2:'sub',uH:'client'};
+    F.site('${SID}').doc={mode:'live',id:'${SID}',meta:{id:'${SID}',name:'12 Offline Ln',street:'12 Offline Ln',nextId:10,t:1,phase:'framing',subs:[{id:'s1',name:'Clearwater Plumbing',specialty:'plumb'}],stageDone:{},members:mem,
+      memberInfo:{uS:{name:'Clearwater Plumbing',trade:'plumb',subId:'s1'},uS2:{name:'Clearwater Plumbing',trade:'plumb',subId:'s1'},uH:{name:'Ana Ruiz'},uB2:{name:'Pat'}}},members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+    var it=F.site('${SID}').colls.items={};var all=['ho','crew:Clearwater Plumbing'];
+    [1,2,3].forEach(function(i){it[i]={data:{id:i,cap:'old note '+i,area:'Whole House',crew:'',issue:false,t:i,day:0,by:'You',share:true,see:all},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};});
+    it[4]={data:{id:4,cap:'old crew note',area:'Whole House',crew:'',issue:false,t:4,day:0,by:'Clearwater Plumbing',see:['crew:Clearwater Plumbing']},updatedAt:1,updatedBy:'dev_old',updatedByUid:'uS'};
+    it[5]={data:{id:5,cap:'old homeowner note',area:'Whole House',crew:'',issue:false,t:5,day:0,by:'Ana Ruiz',client:true,see:['ho']},updatedAt:1,updatedBy:'dev_old',updatedByUid:'uH'};
+    it[6]={data:{id:6,cap:'builders only',area:'Whole House',crew:'',issue:false,t:6,day:0,by:'You',see:[]},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+    F.site('${SID}').colls.logs={};return true;})()`);
+  const phone=async(k,uid,s)=>{$4(`__F.phone(${JSON.stringify(k)},${JSON.stringify(uid)},${JSON.stringify(s)});__toasts.length=0;true`);await settle();$4(`state.activeId='${SID}';true`);};
+  const P4=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const push=async()=>{try{await w4.$eval(`Sync._pushOne(${P4})`);}catch(e){}await settle();};
+  const entry=async cap=>{$4(`state.activeId='${SID}';resetSheet();openSheet(false);_fieldNote=false;document.getElementById('caption').value=${JSON.stringify(cap)};save();true`);await sleep(750);await settle();};
+  const srvItem=cap=>J(`(function(){var c=__F.site('${SID}').colls.items||{};return Object.keys(c).filter(function(k){return c[k].data&&c[k].data.cap===${JSON.stringify(cap)};}).map(function(k){return {k:k,d:c[k].data};});})()`);
+  const srvItems=()=>J(`__F.site('${SID}').colls.items||{}`);
+  const houseRefused=()=>J(`__F.writes.filter(function(x){return x.refused&&x.path==='sites/${SID}';}).length`);
+  const refusedNow=()=>$4('Sync.refusedCount()');
+  const pill=()=>$4("(function(){var e=document.querySelector('.syncpill');return e?e.textContent:'';})()");
+
+  /* ── 1 · note numbers, under the live rules (old) and the published ones (new) ── */
+  for(const R of ['old','new']){
+    seed(R);
+    await phone('crewA','uS',CR);
+    await entry('crew '+R+': rough-in done');
+    const c1=srvItem('crew '+R+': rough-in done');
+    t(R+' rules · crew New entry: on the server once, with a number from its own range',c1.length===1&&Number(c1[0].k)>=OWNMIN,JSON.stringify(c1));
+    t(R+' rules · crew New entry: the phone never tries the house record (issue 1: no refused house write, no "Not saved")',houseRefused()===0&&refusedNow()===0&&__toastsNo($4)&&!/Not saved/.test(pill()),JSON.stringify(J('__F.writes'))+' '+pill());
+    await phone('builderA','uB',BU);
+    await entry('builder '+R+': framing inspection booked');
+    const b1=srvItem('builder '+R+': framing inspection booked');
+    t(R+' rules · builder\'s next note after a crew note: its own number and on the server (it took the crew\'s number and never went up before)',b1.length===1&&Number(b1[0].k)<OWNMIN&&srvItem('crew '+R+': rough-in done').length===1,JSON.stringify(b1)+' '+JSON.stringify(Object.keys(srvItems())));
+    await phone('homeA','uH',HO);
+    $4(`openConcern();document.getElementById('cNote').value='homeowner ${R}: scratch on the door';concernPhotoId=null;submitConcern();true`);await sleep(750);await settle();
+    const h1=srvItem('homeowner '+R+': scratch on the door');
+    t(R+' rules · homeowner concern after notes it cannot see: accepted, its own number, nothing refused (issue 2)',h1.length===1&&Number(h1[0].k)>=OWNMIN&&J('__F.refusals').length===0&&refusedNow()===0,JSON.stringify(J('__F.refusals'))+' '+JSON.stringify(h1));
+    /* older notes load and edit as before */
+    const seen=J(`${P4}.items.map(function(i){return String(i.id);})`);
+    t(R+' rules · homeowner phone: the older notes shared with them load (1, 2, 3, 5), the crew\'s and builders-only do not',['1','2','3','5'].every(k=>seen.indexOf(k)>=0)&&seen.indexOf('4')<0&&seen.indexOf('6')<0,JSON.stringify(seen));
+    $4(`Data.updateItem('${SID}',5,{cap:'old homeowner note, edited'});true`);await sleep(750);await settle();
+    t(R+' rules · homeowner edits their own older note: accepted',(srvItems()['5']||{}).data&&srvItems()['5'].data.cap==='old homeowner note, edited'&&J('__F.refusals').length===0,JSON.stringify(J('__F.refusals')));
+    await phone('crewA','uS',CR);
+    $4(`Data.updateItem('${SID}',4,{cap:'old crew note, edited'});true`);await sleep(750);await settle();
+    t(R+' rules · crew edits its own older note: accepted, no house write',(srvItems()['4']||{}).data&&srvItems()['4'].data.cap==='old crew note, edited'&&J('__F.refusals').length===0,JSON.stringify(J('__F.writes')));
+    await phone('builderA','uB',BU);
+    $4(`Data.updateItem('${SID}',2,{cap:'old note 2, edited by the builder'});true`);await sleep(750);await settle();
+    const all=srvItems();
+    t(R+' rules · builder edits an older note; every note is on the server exactly once (7 old + 3 new)',all['2'].data.cap==='old note 2, edited by the builder'&&Object.keys(all).length===9,JSON.stringify(Object.keys(all)));
+  }
+  /* issue 2 exactly: a crew note, then the homeowner's next note, with no builder phone in between */
+  for(const R of ['old','new']){
+    seed(R);
+    await phone('crewB','uS',CR);await entry('crew '+R+' alone: valve set');
+    await phone('homeB','uH',HO);
+    $4(`openIdea();document.getElementById('iNote').value='homeowner ${R} alone: cedar ceiling';ideaPhotoId=null;submitIdea();true`);await sleep(750);await settle();
+    const hi=srvItem('Idea: homeowner '+R+' alone: cedar ceiling'),ci=srvItem('crew '+R+' alone: valve set');
+    t(R+' rules · issue 2: crew note then homeowner idea, no builder between: both on the server, under different numbers, nothing refused',hi.length===1&&ci.length===1&&hi[0].k!==ci[0].k&&J('__F.refusals').length===0,JSON.stringify(J('__F.refusals'))+' '+JSON.stringify([hi,ci].map(a=>a.map(x=>x.k))));
+  }
+  /* ── 2 · phones already in the field (numbered before 2.576.0) heal on their next push ── */
+  seed('new');
+  $4(`(function(){var c=__F.site('${SID}').colls.items;c[20]={data:{id:20,cap:'crew note numbered 20',area:'Whole House',crew:'',issue:false,t:20,day:0,by:'Clearwater Plumbing',byUid:'uS',see:['crew:Clearwater Plumbing']},updatedAt:2,updatedBy:'dev_old',updatedByUid:'uS'};
+    c[21]={data:{id:21,cap:'crew note numbered 21',area:'Whole House',crew:'',issue:false,t:21,day:0,by:'Clearwater Plumbing',byUid:'uS',see:['crew:Clearwater Plumbing']},updatedAt:2,updatedBy:'dev_old',updatedByUid:'uS'};return true;})()`);
+  await phone('builderF','uB',BU);
+  $4(`(function(){var p=${P4};p.items.unshift({id:20,cap:'builder note stuck under 20',area:'Whole House',crew:'',issue:false,sw:'dove',t:Date.now(),day:0,share:false,by:'You'});p.nextId=21;persistLocalOnly();return true;})()`);
+  await push();
+  const st=srvItem('builder note stuck under 20'),cr20=srvItems()['20'];
+  t('field repair · a builder phone holding its note under a crew note\'s number: the note goes up under a new number, the crew\'s is untouched',st.length===1&&Number(st[0].k)>21&&Number(st[0].k)<OWNMIN&&cr20&&cr20.data.cap==='crew note numbered 20',JSON.stringify(st)+' '+JSON.stringify(cr20&&cr20.data.cap));
+  t('field repair · ...and the builder phone holds each note once, each under its own number',J(`(function(){var ids=${P4}.items.map(function(i){return String(i.id);});return ids.length===new Set(ids).size;})()`));
+  await phone('homeF','uH',HO);
+  $4(`(function(){var p=${P4};p.items.unshift({id:21,cap:'homeowner note refused under 21',area:'Whole House',crew:'',issue:true,status:'open',sw:'clay',t:Date.now(),day:0,client:true,by:'Ana Ruiz',byUid:'uH'});persistLocalOnly();return true;})()`);
+  await push();await settle();
+  const hs=srvItem('homeowner note refused under 21');
+  t('field repair · a homeowner\'s unsent note numbered like a crew note they cannot see: refused once, then up under their own number; nothing left "Not saved"',hs.length===1&&Number(hs[0].k)>=OWNMIN&&srvItems()['21'].data.cap==='crew note numbered 21'&&refusedNow()===0,JSON.stringify(hs)+' refused '+refusedNow());
+  await phone('crewF','uS',CR);
+  $4(`(function(){var p=${P4};p.nextId=57;persistLocalOnly();return true;})()`);
+  await entry('crew note on a phone whose counter moved before 2.576.0');
+  t('field repair · a crew phone whose counter moved before 2.576.0 sends no house write',houseRefused()===0&&J(`__F.writes.filter(function(x){return x.path==='sites/${SID}';}).length`)===0&&srvItem('crew note on a phone whose counter moved before 2.576.0').length===1,JSON.stringify(J('__F.writes').map(x=>x.path)));
+  /* ── 3 · levers ── */
+  const lev=J(`(function(){var out={own:[],builder:[]};var p=${P4};var keepS=state.session;
+    var run=function(sess,fn){state.session=sess;state.activeId='${SID}';var sh=Sync._shadow['${SID}'];var before=p.items.map(function(i){return i.id;});
+      var nb=p.nextId;fn();var made=p.items.filter(function(i){return before.indexOf(i.id)<0;});var meta=diffSiteOps(sh,p).some(function(o){return o.kind==='meta';});
+      return {ids:made.map(function(i){return i.id;}),meta:meta,nb:nb,na:p.nextId};};
+    var mk=[['New entry',function(){resetSheet();openSheet(false);_fieldNote=false;document.getElementById('caption').value='lever entry';save();}],
+      ['Field Notes',function(){resetSheet();openSheet(false);_fieldNote=true;_fieldKind=FIELD_KINDS[0].id;document.getElementById('caption').value='lever field note';save();}],
+      ['keep-both copy',function(){var c={add:[]};Sync._keepBoth(p,{sub:'items'},{id:3,cap:'srv'},{id:3,cap:'mine',by:noteByName(p)},c);c.add.forEach(function(n){p.items.unshift(n);});}],
+      ['Data.nextItemId',function(){p.items.unshift({id:Data.nextItemId(),cap:'direct',t:1});}]];
+    mk.forEach(function(m){out.own.push([m[0]].concat([run(${JSON.stringify(CR)},m[1])]));});
+    out.own.push(['concern',run(${JSON.stringify(HO)},function(){openConcern();document.getElementById('cNote').value='lever concern';concernPhotoId=null;submitConcern();})]);
+    out.own.push(['idea',run(${JSON.stringify(HO)},function(){openIdea();document.getElementById('iNote').value='lever idea';ideaPhotoId=null;submitIdea();})]);
+    out.own.push(['homeowner keep-both',run(${JSON.stringify(HO)},function(){var c={add:[]};Sync._keepBoth(p,{sub:'items'},{id:5,cap:'srv'},{id:5,cap:'mine',by:'Ana Ruiz'},c);c.add.forEach(function(n){p.items.unshift(n);});})]);
+    mk.forEach(function(m){out.builder.push([m[0]].concat([run(${JSON.stringify(BU)},m[1])]));});
+    state.session=keepS;try{closeSheet();closeConcern();closeIdea();}catch(e){}return out;})()`);
+  const own=lev.own.filter(x=>x[1].ids.length&&x[1].ids.every(i=>i>=OWNMIN)&&!x[1].meta);
+  t('lever: every crew and homeowner note maker numbers from their own range and leaves nothing for the house record ('+lev.own.map(x=>x[0]).join(', ')+')',own.length===lev.own.length,JSON.stringify(lev.own.filter(x=>own.indexOf(x)<0)));
+  const smallMax=J(`Math.max.apply(null,${P4}.items.map(function(i){return Number(i.id);}).filter(function(n){return n<${OWNMIN};}))`);
+  const bOk=lev.builder.filter(x=>x[1].ids.length&&x[1].ids.every(i=>i<OWNMIN)&&x[1].na>Math.max.apply(null,x[1].ids));
+  t('lever: every builder note maker takes the house counter past every note it holds, never from the crew range',bOk.length===lev.builder.length&&smallMax<OWNMIN,JSON.stringify(lev.builder.filter(x=>bOk.indexOf(x)<0)));
+  const src=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
+  const bumps=src.split('\n').map((l,i)=>[i+1,l]).filter(([,l])=>/nextId\s*\+\+|\.nextId\s*=[^=]|nextId=\(/.test(l)&&!/^\s*(\/\*|\*|\/\/)/.test(l));
+  const okB=bumps.filter(([,l])=>/if\(!p\.nextId\)p\.nextId=100|if\(s\.nextId\)p0\.nextId=s\.nextId|if\(p\)p\.nextId=id\+1;return id;\}/.test(l));
+  t('lever: nothing moves a note counter but noteNewId (and the load defaults): no p.nextId++ anywhere',bumps.length===okB.length&&okB.length===3,bumps.filter(b=>okB.indexOf(b)<0).map(b=>b[0]+': '+b[1].trim().slice(0,90)).join(' | '));
+  /* ── 4 · a note made with no signal, a lost ack, a write delivered twice, an app closed mid-save ── */
+  seed('new');
+  await phone('builderO','uB',BU);
+  $4('__F.offline();true');
+  await entry('offline: footing poured');
+  const pOff=pill();
+  t('offline: the note stays on the phone and the pill says so (Offline · saved here)',/Offline/.test(pOff)&&srvItem('offline: footing poured').length===0,pOff);
+  $4("__F.online();window.dispatchEvent(new Event('online'));true");await sleep(900);await settle();
+  t('back online: the note reaches the server once, and the pill says Saved · live',srvItem('offline: footing poured').length===1&&/Saved/.test(pill()),pill()+' '+JSON.stringify(srvItem('offline: footing poured').map(x=>x.k)));
+  const nBefore=Object.keys(srvItems()).length;
+  $4('__F.lostAck=1;__F.dup=1;true');
+  await entry('flaky: the server got it, the phone never heard');
+  $4('__F.park();true');                                   /* the app is closed before the phone learns it was saved */
+  await phone('builderO','uB',BU);await push();
+  const fl=srvItem('flaky: the server got it, the phone never heard');
+  t('lost ack + the same write delivered twice + the app closed mid-save: reopened, the note is on the server once and on the phone once (no "Your version" copy)',fl.length===1&&Object.keys(srvItems()).length===nBefore+1&&J(`${P4}.items.filter(function(i){return /flaky: the server got it/.test(i.cap);}).length`)===1,JSON.stringify(fl.map(x=>x.k))+' '+J(`${P4}.items.map(function(i){return i.cap;})`).join(' | '));
+  $4('__F.offline();true');
+  await entry('closed before any signal');
+  $4('__F.held=[];__F.park();__F.net=true;true');           /* the app is killed while the write waits; the phone keeps the note */
+  await phone('builderO','uB',BU);await push();
+  t('closed while the write waited for signal: reopened with signal, the note goes up once',srvItem('closed before any signal').length===1);
+  /* two phones change the same note and the same day's log with no signal: both stay (keep-both, 2.530.0) */
+  await phone('builderP','uB2',B2);
+  $4('__F.offline();true');
+  $4(`Data.updateItem('${SID}',3,{cap:'old note 3, Pat\\'s edit'});state.activeId='${SID}';Data.saveLog('2031-03-04','Pat: drywall delivered');true`);await sleep(300);
+  $4('__F.park();__F.net=true;true');
+  await phone('builderO','uB',BU);
+  $4(`Data.updateItem('${SID}',3,{cap:'old note 3, Dean\\'s edit'});state.activeId='${SID}';Data.saveLog('2031-03-04','Dean: inspector came');true`);await sleep(900);await settle();await push();
+  await phone('builderP','uB2',B2);await push();await sleep(300);await push();
+  const caps=Object.values(srvItems()).map(x=>x.data.cap),lg=(J(`__F.site('${SID}').colls.logs`)['d20310304']||{}).data||{};
+  t('two phones edit one note offline: both versions are on the server (the second as Your version)',caps.indexOf("old note 3, Dean's edit")>=0&&caps.some(c=>/^Your version: old note 3, Pat's edit/.test(c)),JSON.stringify(caps.filter(c=>/note 3/.test(c))));
+  t('two phones write one day\'s log offline: both texts are kept',/Dean: inspector came/.test(lg.text||'')&&/Pat: drywall delivered/.test(lg.text||''),lg.text);
+  /* a full phone: the change still goes to the server */
+  await phone('builderO','uB',BU);
+  $4(`window.__si=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(String(k).indexOf('plumb.state.')===0){var e=new Error('QuotaExceededError');e.name='QuotaExceededError';throw e;}return window.__si.call(this,k,v);};true`);
+  await entry('phone full: rebar inspection passed');await sleep(900);await settle();
+  $4('Storage.prototype.setItem=window.__si;true');
+  t('a full phone (storage refuses the save): it says so and the note still reaches the server',srvItem('phone full: rebar inspection passed').length===1&&J('__toasts').some(x=>/out of space/.test(x)),J('__toasts').join(' | '));
+
+  /* ── 5 · money: void by payment id; offline payments; double taps; the update gate ── */
+  const invSeed=(pays)=>$4(`(function(){var c=__F.site('${SID}').colls;c.inv=c.inv||{};c.inv.vI={data:{id:'vI',no:'INV-004',title:'Upgrades',status:'sent',items:[{label:'Upgrade',amount:2000,amountC:200000}],total:2000,totalC:200000,payments:${JSON.stringify(pays)},t:1},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};return true;})()`);
+  const srvPays=()=>J(`((__F.site('${SID}').colls.inv||{}).vI||{data:{}}).data.payments||[]`);
+  const locPays=()=>J(`((${P4}.invoices||[]).find(function(v){return v.id==='vI';})||{}).payments||[]`);
+  const voidBtn=amt=>$4(`(function(){openInvoiceDetail('${SID}','vI','builder');var b=[].filter.call(document.querySelectorAll('button'),function(x){return /invVoidPayment/.test(x.getAttribute('onclick')||'')&&x.parentNode&&x.parentNode.textContent.indexOf('${amt}')>=0;})[0];if(!b)return false;b.click();return document.getElementById('promptScrim').classList.contains('show');})()`);
+  seed('new');invSeed([{id:'pmA',amount:500,amountC:50000,date:'2026-11-02',note:'deposit'}]);
+  await phone('builderM','uB',BU);
+  $4('__F.offline();true');
+  $4(`(function(){Object.keys(_moneyTapAt).forEach(function(k){delete _moneyTapAt[k];});openInvoiceDetail('${SID}','vI','builder');document.getElementById('invPayAmt').value='300';invAddPayment('${SID}','vI');invAddPayment('${SID}','vI');return true;})()`);
+  t('offline double tap on Add payment: one payment of $300 (the run-2 lock holds with no signal)',locPays().length===2&&locPays()[1].amount===300,JSON.stringify(locPays()));
+  /* another phone records $700 meanwhile; this phone opens Void on its own $300 while still offline */
+  $4(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.inv.vI));d.data.payments.push({id:'pmB',amount:700,amountC:70000,date:'2026-11-03',note:'from the office'});d.updatedBy='dev_office';d.updatedByUid='uB2';__F.put('${SID}','inv','vI',d);return true;})()`);
+  const opened=voidBtn('$300.00');
+  t('void prompt opens on the $300 payment',opened===true&&/\$300\.00/.test($4("document.getElementById('promptBody').textContent")),$4("document.getElementById('promptBody').textContent"));
+  /* the signal comes back while the box is open: the push merges with the server and the invoice is replaced (now $500, $700, $300) */
+  $4("__F.online();window.dispatchEvent(new Event('online'));true");await sleep(900);await settle();
+  t('while the box was open the invoice was replaced by the merge, payments in the server\'s order',JSON.stringify(locPays().map(x=>x.amount))==='[500,700,300]',JSON.stringify(locPays().map(x=>x.amount)));
+  $4('__F.dup=1;true');
+  $4("document.getElementById('promptInput').value='Wrong amount';confirmPrompt();true");await sleep(900);await settle();await push();
+  const lp=locPays(),sp=srvPays();
+  t('A · void by id: the $300 payment the box showed is voided, on the phone and on the server',(lp.find(x=>x.amount===300)||{}).voidReason==='Wrong amount'&&(sp.find(x=>x.amount===300)||{}).voidReason==='Wrong amount',JSON.stringify(lp)+' || '+JSON.stringify(sp));
+  t('A · ...and only it: $500 and the other phone\'s $700 are not voided, nothing was added (the write went twice)',sp.length===3&&sp.filter(x=>x.voidedAt).length===1&&lp.filter(x=>x.voidedAt).length===1,JSON.stringify(sp));
+  /* voided on another phone while this box was open */
+  const opened2=voidBtn('$500.00');
+  $4(`(function(){var d=__F.site('${SID}').colls.inv.vI;d.data.payments[0]=Object.assign({},d.data.payments[0],{voidedAt:5,voidReason:'Bounced (office)',voidedBy:'Pat'});d.updatedBy='dev_office';d.updatedByUid='uB2';
+    __F.L.forEach(function(l){if(l.path==='${SID}/inv'&&!l.dead)l.h({metadata:{fromCache:false},docs:[],docChanges:function(){return [{type:'modified',doc:{id:'vI',exists:true,data:function(){return JSON.parse(JSON.stringify(d));},metadata:{}}}];}});});return true;})()`);
+  await sleep(300);
+  $4("__toasts.length=0;document.getElementById('promptInput').value='Mine';confirmPrompt();true");await sleep(900);await settle();await push();
+  const sp2=srvPays();
+  t('A · voided on another phone while the box was open: nothing more is written, the other phone\'s reason stays, and the phone says so',opened2===true&&sp2[0].voidReason==='Bounced (office)'&&sp2.filter(x=>x.voidedAt).length===2&&J('__toasts').some(x=>/already voided/.test(x)),JSON.stringify(sp2)+' '+J('__toasts').join('|'));
+  /* the update gate is asked again when the void is confirmed */
+  const opened3=voidBtn('$700.00');
+  $4("window.__pt=[PaperTrail.on,PaperTrail.minV];PaperTrail.on=true;PaperTrail.minV=999999;document.getElementById('promptInput').value='Gate';confirmPrompt();PaperTrail.on=__pt[0];PaperTrail.minV=__pt[1];try{document.getElementById('confirmScrim').classList.remove('show');}catch(e){}true");await sleep(900);await settle();
+  t('A · the update gate is honored at the moment of the void (an update arriving while the box is open stops it)',opened3===true&&!(locPays().find(x=>x.amount===700)||{}).voidedAt,JSON.stringify(locPays()));
+  /* with signal: another phone's payment arrives while the box is open and the invoice object is replaced under it */
+  const opened5=voidBtn('$700.00');
+  $4(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.inv.vI));d.data.payments.push({id:'pmD',amount:50,amountC:5000,date:'2026-11-05',note:'from the office'});d.updatedBy='dev_office';d.updatedByUid='uB2';__F.put('${SID}','inv','vI',d);return true;})()`);
+  await sleep(300);await settle();
+  $4("document.getElementById('promptInput').value='Returned';confirmPrompt();true");await sleep(900);await settle();await push();
+  const sp5=srvPays(),lp5=locPays();
+  t('A · the invoice is replaced under the open box (another phone\'s payment arrives): the void still lands on the $700, on the phone and the server',opened5===true&&(lp5.find(x=>x.amount===700)||{}).voidReason==='Returned'&&(sp5.find(x=>x.amount===700)||{}).voidReason==='Returned'&&sp5.length===4&&!(sp5.find(x=>x.amount===50)||{}).voidedAt,JSON.stringify(lp5)+' || '+JSON.stringify(sp5));
+  /* an older payment with no id */
+  seed('new');invSeed([{amount:400,date:'2026-10-01',note:'check 1001'},{amount:400,date:'2026-10-01',note:'check 1001'}]);
+  await phone('builderL','uB',BU);
+  const opened4=voidBtn('$400.00');
+  $4("document.getElementById('promptInput').value='Duplicate entry';confirmPrompt();true");await sleep(900);await settle();await push();
+  const sp3=srvPays();
+  t('A · an older payment with no id voids through the merge: still two payments on the server, exactly one voided, no copy added',opened4===true&&sp3.length===2&&sp3.filter(x=>x.voidedAt).length===1&&sp3.every(x=>x.id==null),JSON.stringify(sp3));
+  /* two builder phones each record a payment with no signal; both reach the server, once each */
+  seed('new');invSeed([]);
+  await phone('builderQ','uB',BU);$4('__F.offline();true');
+  $4(`(function(){Object.keys(_moneyTapAt).forEach(function(k){delete _moneyTapAt[k];});openInvoiceDetail('${SID}','vI','builder');document.getElementById('invPayAmt').value='150';invAddPayment('${SID}','vI');return true;})()`);
+  $4('__F.park();__F.net=true;true');
+  await phone('builderR','uB2',Object.assign({},B2,{gates:{moneyCo:true,moneyJob:true}}));$4('__F.offline();true');
+  $4(`(function(){Object.keys(_moneyTapAt).forEach(function(k){delete _moneyTapAt[k];});openInvoiceDetail('${SID}','vI','builder');document.getElementById('invPayAmt').value='250';invAddPayment('${SID}','vI');return true;})()`);
+  $4("__F.dup=1;__F.online();window.dispatchEvent(new Event('online'));true");await sleep(900);await settle();
+  await phone('builderQ','uB',BU);await push();
+  const sp4=srvPays().map(x=>x.amount).sort((a,b)=>a-b);
+  t('offline money: two phones each record a payment with no signal; both are on the server once ($150 and $250), never doubled',JSON.stringify(sp4)==='[150,250]',JSON.stringify(srvPays()));
+
+  /* ── 6 · sign-out with unsent work: a photo queued by one account never uploads under another ── */
+  const up=J(`(function(){var puts=[];var keep={st:window.firebase.storage,ig:idbGet,uid:Sync.uid,q:localStorage.getItem(CloudFiles.KEY)};
+    window.firebase.storage=function(){return {ref:function(p){return {put:function(){puts.push(p+' as '+Sync.uid);return Promise.resolve();},delete:function(){return Promise.resolve();}};}};};
+    idbGet=function(){return Promise.resolve({type:'image/jpeg'});};localStorage.setItem(CloudFiles.KEY,'[]');
+    Sync.uid='uA1';CloudFiles.queue('photos','${SID}','phA1');return {puts:puts,keep:keep};})()`);
+  await sleep(400);
+  const up2=J(`(function(){window.__up=[];var st=window.firebase.storage;window.firebase.storage=function(){return {ref:function(p){return {put:function(){__up.push(p+' as '+Sync.uid);return Promise.resolve();},delete:function(){return Promise.resolve();}};}};};
+    localStorage.setItem(CloudFiles.KEY,JSON.stringify([{kind:'photos',siteId:'${SID}',id:'phA2',mode:'live',tries:0,uid:'uA1'}]));Sync.uid='uB9';return true;})()`);
+  await $4("CloudFiles.flush().then(function(){return true;})");
+  const upB=J('__up.slice()');
+  $4("Sync.uid='uA1';true");await $4("CloudFiles.flush().then(function(){return true;})");
+  const upA=J('__up.slice()');
+  t('sign-out with an unsent photo: the next account signed in on the phone never uploads it; it goes when its own account is back',upB.length===0&&upA.length===1&&/phA2 as uA1/.test(upA[0])&&J(`(JSON.parse(localStorage.getItem(CloudFiles.KEY)||'[]')).every(function(e){return e.uid||!e.id;})`),JSON.stringify({upB,upA}));
+  $4(`(function(){localStorage.setItem(CloudFiles.KEY,'[]');Sync.uid='uB';return true;})()`);
+
+  /* ── 7 · an app update never reloads over words being typed ── */
+  const sw=J(`(function(){var o={};try{state.session=${JSON.stringify(BU)};state.activeId='${SID}';resetSheet();openSheet(false);document.getElementById('caption').value='';o.empty=swTypingOpen();
+    var cap=document.getElementById('caption');cap.value='half a sentence about the';cap.dispatchEvent(new Event('input',{bubbles:true}));o.typed=swTypingOpen();closeSheet();o.closed=swTypingOpen();
+    openPrompt({title:'Void payment',placeholder:'Why is it void?',onOk:function(){}});var pi=document.getElementById('promptInput');pi.value='Bounc';pi.dispatchEvent(new Event('input',{bubbles:true}));o.prompt=swTypingOpen();closePrompt();}catch(e){o.err=String(e&&e.message);}return o;})()`);
+  t('update: waits while words are typed in the open sheet or a box, reloads once nothing is being typed',sw.typed===true&&sw.prompt===true&&sw.empty===false&&sw.closed===false,JSON.stringify(sw));
+  t('update: the reload after a new version goes through that wait (swGo), never straight to location.reload',/reloading = true;\s*\(function swGo\(\)\{ try\{ if\(swTypingOpen\(\)\)/.test(src)&&!/reloading = true; location\.reload\(\)/.test(src),'controllerchange handler');
+  /* ── 8 · GAP for Peter (B1): a booking changed on two phones is last-write-wins today (no keep-both for bookings) ── */
+  seed('new');
+  $4(`(function(){__F.site('${SID}').colls.bk={b1:{data:{id:'b1',subName:'Clearwater Plumbing',trade:'plumb',start:'2031-05-01',end:'2031-05-02',status:'requested'},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};return true;})()`);
+  await phone('builderK','uB',BU);
+  $4('__F.offline();true');
+  $4(`(function(){var b=${P4}.bookings.find(function(x){return x.id==='b1';});b.start='2031-05-08';b.end='2031-05-09';persist();return true;})()`);
+  $4(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.bk.b1));d.data.status='confirmed';d.data.note='See you the 1st';d.updatedBy='dev_crew';d.updatedByUid='uS';__F.put('${SID}','bk','b1',d);return true;})()`);
+  $4("__toasts.length=0;__F.online();window.dispatchEvent(new Event('online'));true");await sleep(900);await settle();await push();
+  const bkL=J(`${P4}.bookings.find(function(x){return x.id==='b1';})`),bkS=(J(`__F.site('${SID}').colls.bk`).b1||{}).data||{};
+  t('GAP for Peter (B1): a booking’s new dates set with no signal are dropped, without a word, when the crew confirmed the same booking meanwhile (server copy wins)',bkL.start==='2031-05-01'&&bkS.start==='2031-05-01'&&bkS.status==='confirmed'&&!J('__toasts').some(x=>/booking/i.test(x)),JSON.stringify({bkL,bkS,toasts:J('__toasts')}));
+  function __toastsNo($){return !J('__toasts').some(x=>/Not saved/.test(x));}
 })();
 
 /* ════ REPORT ════ */

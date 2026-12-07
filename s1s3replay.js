@@ -36,6 +36,7 @@ const APP = process.env.APP_INDEX || path.join(__dirname, 'app/index.html');
 const SRC = fs.readFileSync(APP, 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
 const APPV = String((SRC.match(/PLUMB_VERSION='([^' ]*)/) || [])[1] || '?');
 const OLDAPP = !/function ownRecStamp\(/.test(SRC);   /* an app from before 2.575.0 */
+const NUM4 = /function noteNewId\(/.test(SRC);         /* 2.576.0: one note numberer; a crew or homeowner phone never writes the house record for a note */
 const OUT = process.env.S1S3_PROOF_DIR || path.join(__dirname, 's1s3-proof');
 fs.mkdirSync(OUT, { recursive: true });
 const LOG = [];
@@ -203,7 +204,8 @@ const BU = { role: 'builder', name: 'Dean Walsh', owner: true, mode: 'real', aut
   const cNew = w.find(e => /\/items\//.test(e.path) && e.op === 'set');
   const cId = cNew ? cNew.path.split('/').pop() : null;
   const cSrv = cId ? await server(env, 'items', cId) : null;
-  check('crew New entry: the house-doc write (nextId) is refused for a crew, as on main with the live rules (reported, not changed here)', w.some(e => e.path === 'sites/' + SITE && e.ok === false), desc(w));
+  if (NUM4) check('crew New entry: no house-doc write at all (2.576.0: the note numbers from the crew range, nextId is the builders\')', !w.some(e => e.path === 'sites/' + SITE), desc(w));
+  else check('crew New entry: the house-doc write (nextId) is refused for a crew, as on main with the live rules (fixed in 2.576.0)', w.some(e => e.path === 'sites/' + SITE && e.ok === false), desc(w));
   if (denyNew) {
     const still = JSON.parse(cr.$(`JSON.stringify((${P_}.items||[]).filter(function(i){return String(i.id)==='${cId}';}).map(function(i){return i.cap;}))`));
     const pill = cr.$("(function(){var e=document.querySelector('.syncpill');return e?e.textContent:String(syncStatus);})()");
