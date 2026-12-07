@@ -29,6 +29,24 @@ service cloud.firestore {
       function metaChanged() {
         return request.resource.data.meta.diff(resource.data.meta).affectedKeys();
       }
+      /* 2.575.0 (break-it run 3, S1): a phone may add people to a house only as builders (teammates). A crew or a
+         homeowner joins only through an invite code the server stamps (onInviteClaim, Admin SDK, which these rules do
+         not see); no phone names anyone crew or homeowner, and nobody's role is changed in place. Removing anyone stays
+         as it was. A uid joins memberUids only with a members entry. */
+      function membersAddOnlyBuilders() {
+        let nm = request.resource.data.get('members', {});
+        let om = resource.data.get('members', {});
+        let d = nm.diff(om);
+        return d.changedKeys().size() == 0
+          && (d.addedKeys().size() == 0
+              || (d.removedKeys().size() == 0
+                  && nm.values().removeAll(['builder']).size() == om.values().removeAll(['builder']).size()));
+      }
+      function memberUidsOk() {
+        return request.resource.data.get('memberUids', []).toSet()
+          .difference(resource.data.get('memberUids', []).toSet())
+          .hasOnly(request.resource.data.get('members', {}).keys());
+      }
       function rootMetaOnly() {
         return request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['meta', 'updatedAt', 'updatedBy', 'updatedByUid', 'data']);
@@ -197,12 +215,15 @@ service cloud.firestore {
         && request.resource.data.mode == 'live'
         && request.resource.data.members[uid()] == 'builder'
         && uid() in request.resource.data.memberUids
+        && request.resource.data.members.values().hasOnly(['builder'])                               /* 2.575.0 (S1) */
+        && request.resource.data.memberUids.toSet().hasOnly(request.resource.data.members.keys())
         && newListEmpty('docs') && newListEmpty('invites');
 
       allow update: if signedIn() && isLive()
         && request.resource.data.mode == 'live'
         && invoicesCleared()
         && legacyListsOk()
+        && membersAddOnlyBuilders() && memberUidsOk()   /* 2.575.0 (S1) */
         && (
           isOwner()
           || builderHouseOk()
@@ -583,18 +604,41 @@ service cloud.firestore {
             && recNew().diff(rec()).affectedKeys().hasOnly(['status', 'start', 'end', 'note']);
         }
         /* #15 (batch 3): a homeowner adds a note as themselves (by = the name
-           the server stamped on this house for them) and edits only their own,
-           the same match a crew's edits already use (crewItemOk). */
-        function clientItemNewOk() {
-          return recordColl == 'items'
+           the server stamped on this house for them) and edits only their own.
+           2.575.0 (break-it run 3, S3 and S4): a note or daily log is a crew's or a homeowner's by uid, never by name
+           alone. A name is what the person typed when they joined, so a homeowner who typed the builder's name matched
+           the builder's notes. Every new one carries data.byUid == their uid (2.575.0 phones stamp it) and the name the
+           server stamped for them (a crew's new note had no name check: S4). They edit only a record whose byUid is
+           theirs, and keep its by and byUid. */
+        function ownNewOk() {
+          return recNew().get('byUid', '') == uid()
             && recNew().get('by', '') == sInfo().get('name', '')
             && recNew().get('by', '') != '';
         }
-        function crewItemOk() {
-          return recordColl in ['items', 'logs']
+        function clientItemNewOk() {
+          return recordColl == 'items' && ownNewOk();
+        }
+        /* A record from before 2.575.0 has no byUid. The builders edit it as always. A crew or homeowner still edits
+           their own older one when the name matches AND the last writer of the record was this same account
+           (updatedByUid: every app version since 2.488.0 writes it on each save, and only a write these rules allow can
+           change it). A builder's note was last written by the builder, so a homeowner whose name matches the
+           builder's no longer gets in. Such a record never gains a byUid this way. */
+        function oldOwnOk() {
+          return !rec().keys().hasAny(['byUid'])
+            && !recNew().keys().hasAny(['byUid'])
+            && resource.data.get('updatedByUid', '') == uid()
             && rec().get('by', '') == sInfo().get('name', '')
             && rec().get('by', '') != ''
             && recNew().get('by', '') == rec().get('by', '');
+        }
+        function crewItemOk() {
+          return recordColl in ['items', 'logs']
+            && (
+              (rec().get('byUid', '') == uid()
+                && recNew().get('byUid', '') == uid()
+                && recNew().get('by', '') == rec().get('by', ''))
+              || oldOwnOk()
+            );
         }
         /* 2.527.0 (privacy): notes and daily logs carry data.see, the list of who
            besides the builders may read them: 'ho' for the homeowner, 'crew:' + the
@@ -692,7 +736,7 @@ service cloud.firestore {
         allow create: if signedIn() && sScoped() && !newColl()
           && selNoMoney()
           && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invCreateOk() && drawShapeOk())
-              || (sRole() == 'sub' && recordColl in ['items','logs'] && seeNewOk())
+              || (sRole() == 'sub' && recordColl in ['items','logs'] && ownNewOk() && seeNewOk())   /* 2.575.0 (S3, S4) */
               || (sRole() == 'client' && clientItemNewOk() && seeNewOk()));
 
         allow update: if signedIn() && sScoped() && !newColl()

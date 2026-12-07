@@ -29,9 +29,9 @@ const { initializeTestEnvironment, assertSucceeds, assertFails } =
   require('@firebase/rules-unit-testing');
 const {
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collection,
-  query, where, onSnapshot, writeBatch, serverTimestamp,
+  query, where, onSnapshot, writeBatch, serverTimestamp, arrayUnion,
 } = require('firebase/firestore');
-const { ref, uploadBytes, getBytes, deleteObject } = require('firebase/storage');
+const { ref, uploadBytes, getBytes, deleteObject, listAll } = require('firebase/storage');
 
 /* Profiles: default = PRODUCTION ruleset (firestore.rules, the published hardened
    set); RULES_PROFILE=next = firestore-next.rules, where a rules change is staged
@@ -354,8 +354,9 @@ async function seed() {
     await setDoc(doc(db, 'sites/liveD/inv/invDraft'), { data: { id: 'invDraft', status: 'draft', total: 100 }, updatedAt: 1, updatedBy: 'seed' });
     await setDoc(doc(db, 'sites/liveD/inv/invSent'), { data: { id: 'invSent', no: 'INV-1', status: 'sent', total: 100 }, updatedAt: 1, updatedBy: 'seed' });
     await setDoc(doc(db, 'sites/liveD/inv/invPaid'), { data: { id: 'invPaid', no: 'INV-2', status: 'paid', total: 100 }, updatedAt: 1, updatedBy: 'seed' });
-    for (const [id, by] of [['iHome', 'Ana Ruiz'], ['iCrew', 'Clearwater Plumbing'], ['iBuilder', 'You']])
-      await setDoc(doc(db, `sites/liveD/items/${id}`), { data: { id, cap: 'note', by }, updatedAt: 1, updatedBy: 'seed' });
+    /* 2.575.0: notes from before byUid, each last saved by its writer's phone (every app since 2.488.0 writes updatedByUid) */
+    for (const [id, by, who] of [['iHome', 'Ana Ruiz', U.client], ['iCrew', 'Clearwater Plumbing', U.sub], ['iBuilder', 'You', U.builder]])
+      await setDoc(doc(db, `sites/liveD/items/${id}`), { data: { id, cap: 'note', by }, updatedAt: 1, updatedBy: 'seed', updatedByUid: who });
     // 2.527.0 (privacy): liveP, notes and daily logs tagged with who may read them (data.see),
     // a full booking (with the crew's packet link and a note) and the homeowner's copy of it (bkho)
     await setDoc(doc(db, 'sites/liveP'), { mode: 'live', street: 'Live P',
@@ -367,6 +368,7 @@ async function seed() {
       ['pBoth', [CW, 'ho']], ['pCrewOwn', [CW], 'Clearwater Plumbing'], ['pCrewOwn2', [CW, 'ho'], 'Clearwater Plumbing'], ['pHomeOwn', ['ho'], 'Ana Ruiz']]) {
       const data = { id, cap: 'note ' + id, by: by || 'You' };
       if (see) data.see = see;
+      if (by) data.byUid = by === 'Ana Ruiz' ? U.client : U.sub;   /* 2.575.0: a crew's or homeowner's note carries their uid */
       await setDoc(doc(db, `sites/liveP/items/${id}`), { data, updatedAt: 1, updatedBy: 'seed' });
     }
     for (const [id, see] of [['dShared', ['ho']], ['dCrew', [CW]], ['dTeam', []]])
@@ -466,8 +468,10 @@ async function main() {
 
   await INV('records: builder writes pmts', setDoc(doc(db.builder, 'sites/liveA/pmts/p2'), Object.assign({ amt: 1 }, A2S(U.builder))), true);
   await INV('records: builder writes mail status', setDoc(doc(db.builder, 'sites/liveA/mail/m2'), { status: 'filed' }), true);
-  await INV('records: sub writes items', setDoc(doc(db.sub, 'sites/liveA/items/i2'), { crew: 'Plumbing' }), true);
-  await INV('records: sub writes logs', setDoc(doc(db.sub, 'sites/liveA/logs/l2'), { note: 'day' }), true);
+  /* 2.575.0 (break-it run 3, S3/S4): a crew's new note or log carries its uid (data.byUid) and its stamped name. liveA
+     stamps no name for the crew, so an unsigned write is refused; the signed ones are on liveD and liveP. */
+  await INV('records: 2.575.0 sub DENIED an unsigned items record (was allowed before)', setDoc(doc(db.sub, 'sites/liveA/items/i2'), { crew: 'Plumbing' }), false);
+  await INV('records: 2.575.0 sub DENIED an unsigned logs record (was allowed before)', setDoc(doc(db.sub, 'sites/liveA/logs/l2'), { note: 'day' }), false);
   await INV('records: sub DENIED write sel', setDoc(doc(db.sub, 'sites/liveA/sel/s2'), { item: 'x' }), false);
   await INV('records: sub DENIED write pmts', setDoc(doc(db.sub, 'sites/liveA/pmts/p3'), { amt: 9 }), false);
   await INV('records: sub DENIED write mail', setDoc(doc(db.sub, 'sites/liveA/mail/m3'), { status: 'x' }), false);
@@ -1748,7 +1752,9 @@ async function main() {
   await INV('#6 inv: homeowner unfiltered invoice listener DENIED [gap today]', getDocs(collection(db.client, 'sites/liveD/inv')), false);
   await INV('#6 inv: homeowner listener that asks for drafts DENIED [gap today]', invQ(db.client, ['draft', 'sent']), false);
   /* #15: a homeowner's own notes */
-  await INV('#15 items: homeowner adds a note as themselves', setDoc(doc(db.client, 'sites/liveD/items/iNew'), rowD({ id: 'iNew', cap: 'Scratch on door', by: 'Ana Ruiz' })), true);
+  await INV('#15 items: 2.575.0 homeowner DENIED a note as themselves with no byUid (a 2.574.0 phone, once these rules are published)', setDoc(doc(db.client, 'sites/liveD/items/iNew'), rowD({ id: 'iNew', cap: 'Scratch on door', by: 'Ana Ruiz' })), false);
+  await INV('#15 items: 2.575.0 homeowner DENIED a note carrying someone else\'s byUid', setDoc(doc(db.client, 'sites/liveD/items/iNew'), rowD({ id: 'iNew', cap: 'Scratch on door', by: 'Ana Ruiz', byUid: U.builder })), false);
+  await INV('#15 items: homeowner adds a note as themselves', setDoc(doc(db.client, 'sites/liveD/items/iNew'), rowD({ id: 'iNew', cap: 'Scratch on door', by: 'Ana Ruiz', byUid: U.client })), true);
   await INV('#15 items: homeowner edits their own note', setDoc(doc(db.client, 'sites/liveD/items/iHome'), rowD({ id: 'iHome', cap: 'edited', by: 'Ana Ruiz' })), true);
   await INV('#15 items: homeowner DENIED a note with no name [gap today]', setDoc(doc(db.client, 'sites/liveD/items/iAnon'), rowD({ id: 'iAnon', cap: 'x' })), false);
   await INV('#15 items: homeowner DENIED a note signed as the crew [gap today]', setDoc(doc(db.client, 'sites/liveD/items/iFake'), rowD({ id: 'iFake', cap: 'x', by: 'Clearwater Plumbing' })), false);
@@ -1978,22 +1984,206 @@ async function main() {
     await INV('2.527.0 homeowner DENIED deleting the schedule copy', deleteDoc(doc(db.client, 'sites/liveP/bkho/b1')), false);
     await INV('2.527.0 builder deletes a schedule copy', deleteDoc(doc(db.builder, 'sites/liveP/bkho/b2')), true);
     /* tags: a crew or homeowner adds only its own, to its own record, and never takes one away */
-    await INV('2.527.0 crew adds a note tagged for itself', setDoc(doc(db.sub, 'sites/liveP/items/pN1'), rowD({ id: 'pN1', cap: 'x', by: 'Clearwater Plumbing', see: [CW] })), true);
-    await INV('2.527.0 crew adds a daily log tagged for itself', setDoc(doc(db.sub, 'sites/liveP/logs/dN1'), rowD({ date: 'dN1', text: 'x', by: 'Clearwater Plumbing', see: [CW] })), true);
-    await INV('2.527.0 crew DENIED a note it tags for the homeowner', setDoc(doc(db.sub, 'sites/liveP/items/pN2'), rowD({ id: 'pN2', cap: 'x', by: 'Clearwater Plumbing', see: [CW, 'ho'] })), false);
-    await INV('2.527.0 crew DENIED a note it tags for another crew', setDoc(doc(db.sub, 'sites/liveP/items/pN3'), rowD({ id: 'pN3', cap: 'x', by: 'Clearwater Plumbing', see: ['crew:Brightpath Electric'] })), false);
-    await INV('2.527.0 crew edits its own note, tags kept', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), rowD({ id: 'pCrewOwn', cap: 'edited', by: 'Clearwater Plumbing', see: [CW] })), true);
-    await INV('2.527.0 crew DENIED adding the homeowner tag to its own note', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), rowD({ id: 'pCrewOwn', cap: 'edited', by: 'Clearwater Plumbing', see: [CW, 'ho'] })), false);
-    await INV('2.527.0 crew DENIED taking a tag the builder set off its own note', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn2'), rowD({ id: 'pCrewOwn2', cap: 'edited', by: 'Clearwater Plumbing', see: [CW] })), false);
-    await INV('2.527.0 crew edits that note keeping the builder\'s tag', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn2'), rowD({ id: 'pCrewOwn2', cap: 'edited', by: 'Clearwater Plumbing', see: [CW, 'ho'] })), true);
-    await INV('2.527.0 homeowner adds a note tagged for themselves', setDoc(doc(db.client, 'sites/liveP/items/pN4'), rowD({ id: 'pN4', cap: 'x', by: 'Ana Ruiz', see: ['ho'] })), true);
-    await INV('2.527.0 homeowner DENIED a note they tag for the crew', setDoc(doc(db.client, 'sites/liveP/items/pN5'), rowD({ id: 'pN5', cap: 'x', by: 'Ana Ruiz', see: ['ho', CW] })), false);
-    await INV('2.527.0 homeowner edits their own note, tags kept', setDoc(doc(db.client, 'sites/liveP/items/pHomeOwn'), rowD({ id: 'pHomeOwn', cap: 'edited', by: 'Ana Ruiz', see: ['ho'] })), true);
-    await INV('2.527.0 homeowner DENIED adding a crew tag to their own note', setDoc(doc(db.client, 'sites/liveP/items/pHomeOwn'), rowD({ id: 'pHomeOwn', cap: 'edited', by: 'Ana Ruiz', see: ['ho', CW] })), false);
+    await INV('2.527.0 crew adds a note tagged for itself', setDoc(doc(db.sub, 'sites/liveP/items/pN1'), rowD({ id: 'pN1', cap: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW] })), true);
+    await INV('2.527.0 crew adds a daily log tagged for itself', setDoc(doc(db.sub, 'sites/liveP/logs/dN1'), rowD({ date: 'dN1', text: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW] })), true);
+    await INV('2.527.0 crew DENIED a note it tags for the homeowner', setDoc(doc(db.sub, 'sites/liveP/items/pN2'), rowD({ id: 'pN2', cap: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW, 'ho'] })), false);
+    await INV('2.527.0 crew DENIED a note it tags for another crew', setDoc(doc(db.sub, 'sites/liveP/items/pN3'), rowD({ id: 'pN3', cap: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: ['crew:Brightpath Electric'] })), false);
+    await INV('2.527.0 crew edits its own note, tags kept', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), rowD({ id: 'pCrewOwn', cap: 'edited', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW] })), true);
+    await INV('2.527.0 crew DENIED adding the homeowner tag to its own note', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), rowD({ id: 'pCrewOwn', cap: 'edited', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW, 'ho'] })), false);
+    await INV('2.527.0 crew DENIED taking a tag the builder set off its own note', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn2'), rowD({ id: 'pCrewOwn2', cap: 'edited', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW] })), false);
+    await INV('2.527.0 crew edits that note keeping the builder\'s tag', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn2'), rowD({ id: 'pCrewOwn2', cap: 'edited', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW, 'ho'] })), true);
+    await INV('2.527.0 homeowner adds a note tagged for themselves', setDoc(doc(db.client, 'sites/liveP/items/pN4'), rowD({ id: 'pN4', cap: 'x', by: 'Ana Ruiz', byUid: U.client, see: ['ho'] })), true);
+    await INV('2.527.0 homeowner DENIED a note they tag for the crew', setDoc(doc(db.client, 'sites/liveP/items/pN5'), rowD({ id: 'pN5', cap: 'x', by: 'Ana Ruiz', byUid: U.client, see: ['ho', CW] })), false);
+    await INV('2.527.0 homeowner edits their own note, tags kept', setDoc(doc(db.client, 'sites/liveP/items/pHomeOwn'), rowD({ id: 'pHomeOwn', cap: 'edited', by: 'Ana Ruiz', byUid: U.client, see: ['ho'] })), true);
+    await INV('2.527.0 homeowner DENIED adding a crew tag to their own note', setDoc(doc(db.client, 'sites/liveP/items/pHomeOwn'), rowD({ id: 'pHomeOwn', cap: 'edited', by: 'Ana Ruiz', byUid: U.client, see: ['ho', CW] })), false);
     await INV('2.527.0 builder shares a note with the homeowner and a crew', setDoc(doc(db.builder, 'sites/liveP/items/pTeam'), rowD({ id: 'pTeam', cap: 'note pTeam', by: 'You', see: ['ho', CW] })), true);
     await INV('2.527.0 ... and the crew reads it now', getDoc(doc(db.sub, 'sites/liveP/items/pTeam')), true);
     await INV('2.527.0 builder takes the homeowner back off', setDoc(doc(db.builder, 'sites/liveP/items/pTeam'), rowD({ id: 'pTeam', cap: 'note pTeam', by: 'You', see: [CW] })), true);
     await INV('2.527.0 ... and the homeowner can no longer read it', getDoc(doc(db.client, 'sites/liveP/items/pTeam')), false);
+  }
+
+  /* ══════════ Break-it run 3 (security rules and server code, 2026-12-07) ══════════
+     RESULTS-BREAKIT-RUN3-SECURITY.md. One kind of hole, several places: the rules trust a fact that a phone (not the
+     server) can write for someone else. The person on a house and their role (S1), the name a note is matched by (S3,
+     S4), the house that proves who owns the company (S2), the creator of an old crew link (S5), the sentence a homeowner
+     signed (S6). Each line below asserts what the rules allow TODAY. Each is a decision for Peter; a rules or server fix
+     flips its line here on purpose (then move it to INV with the opposite expectation).
+     2.575.0 (security-high): S1, S3 (the two rules lines) and S4 are fixed and are INV ... DENIED now. S1's uid-leak line,
+     S3's name-stamp line, S2, S5, S6, S7, S8 and the photos-listing lines stay pinned as they were. */
+  {
+    const B3T = 1791400000000;
+    const A3 = (uid) => ({ byUid: uid, at: serverTimestamp(), appV: '2.574.0', tappedAt: B3T });
+    const must = (cond, msg) => { if (!cond) throw new Error(msg); };
+    /* S3: the homeowner's name as the server stamps it when they typed the builder's name at sign-up (claim.name). */
+    const B3NAMED = applyClaimToSite({ members: { [U.builder]: 'builder' }, meta: {} },
+      { code: 'BK3HO', role: 'client', siteId: 'liveBk3N', createdBy: U.builder }, U.client, { name: 'Dean Walsh', email: 'ana@example.com' });
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      await setDoc(doc(sdb, 'sites/liveBk3N'), Object.assign({ mode: 'live', street: 'Name St' }, B3NAMED));
+      /* item ids are sequential on the phone (p.nextId++): 7 is a guess anyone can make */
+      /* as the builder's phone saves them (updatedByUid since 2.488.0; builders' notes carry no byUid) */
+      await setDoc(doc(sdb, 'sites/liveBk3N/items/7'), { data: { id: 7, cap: 'Team only: cabinet margin is thin', by: 'Dean Walsh', see: [] }, updatedAt: 1, updatedBy: 'devB', updatedByUid: U.builder });
+      await setDoc(doc(sdb, 'sites/liveBk3N/items/8'), { data: { id: 8, cap: 'Cabinets arrive Monday', by: 'Dean Walsh', see: ['ho'] }, updatedAt: 1, updatedBy: 'devB', updatedByUid: U.builder });
+      await setDoc(doc(sdb, 'sites/liveBk3Own'), { mode: 'live', street: 'Own St', members: { [U.stranger]: 'builder' }, memberUids: [U.stranger] });
+      await setDoc(doc(sdb, 'orgs/orgBk3'), { members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, prefs: { a: 1 } });   /* from before owners */
+      await setDoc(doc(sdb, 'packets/bk3Legacy'), { expires: Date.now() + 864e5, siteId: 'liveA', sub: 'Old crew', site: 'Live A', signed: true });   /* no createdBy */
+      await setDoc(doc(sdb, 'packets/bk3Link'), { expires: Date.now() + 864e5, siteId: 'liveA', sub: 'Clearwater Plumbing', createdBy: U.builder, resp: null });
+      await setDoc(doc(sdb, 'sites/liveBk3M'), { mode: 'live', street: 'Money St', members: { [U.builder]: 'builder', [U.sub]: 'sub', [U.client]: 'client' }, memberUids: [U.builder, U.sub, U.client],
+        meta: { memberInfo: { [U.client]: { name: 'Ana Ruiz' }, [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' } } } });
+      await setDoc(doc(sdb, 'sites/liveBk3M/consent/' + U.client), { byUid: U.client, at: 1, agreed: true, textV: 'v1' });
+      await setDoc(doc(sdb, 'sites/liveBk3M/co/c1'), { data: { id: 'c1', title: 'Add a window', amountC: 500000, kind: 'change', status: 'sent', rev: 1, no: 1,
+        sentBy: U.builder, sentAt: 1, sentName: 'Dean Walsh', sentRole: 'builder', verifiedRev: 1, verifiedTotal: 500000 }, updatedAt: 1, updatedBy: 'devB', byUid: U.builder, at: 1, appV: '2.470.0' });
+    });
+
+    /* S1. Who is on a house, and as what, is written by any phone that owns (or creates) the house; nothing ties it to an
+       invite the person redeemed. The app trusts it: a builder named as crew on any house is switched to the crew view
+       (applyLiveRole, crew wins) and sees only that house; a homeowner named on a stranger's house reads its invoices. */
+    await INV('BREAK-IT 3 (S1) 2.575.0: any account DENIED creating a house that names someone else as crew (no invite, no server claim)',
+      setDoc(doc(db.stranger, 'sites/liveBk3Fake'), { mode: 'live', street: 'Fake', members: { [U.stranger]: 'builder', [U.builder]: 'sub' }, memberUids: [U.stranger, U.builder] })
+        .then(() => getDocs(query(collection(db.builder, 'sites'), where('memberUids', 'array-contains', U.builder))))
+        .then((s) => must(s.docs.some((d) => d.id === 'liveBk3Fake'), 'not in the memberships query')), false);
+    await INV('BREAK-IT 3 (S1) 2.575.0: the owner of a house DENIED adding someone as homeowner by a plain update (they join by invite only)',
+      updateDoc(doc(db.stranger, 'sites/liveBk3Own'), { ['members.' + U.client]: 'client', memberUids: arrayUnion(U.client) })
+        .then(() => getDoc(doc(db.client, 'sites/liveBk3Own'))), false);
+    {
+      const b = writeBatch(db.stranger);
+      b.set(doc(db.stranger, 'sites/liveBk3Own/numbers/inv-1'), { kind: 'inv', no: 1, byUid: U.stranger, at: serverTimestamp(), appV: '2.574.0' });
+      b.set(doc(db.stranger, 'sites/liveBk3Own/inv/i1'), Object.assign({ data: { id: 'i1', no: 'INV-001', title: 'Deposit due', items: [{ label: 'Deposit', amount: 5000 }], total: 5000, status: 'sent', payments: [] }, updatedAt: 1, updatedBy: 'devX' }, A3(U.stranger)));
+      await INV('BREAK-IT 3 (S1) 2.575.0: ... so a $5,000 invoice on that house DENIED to their invoice list',
+        b.commit().then(() => getDocs(query(collection(db.client, 'sites/liveBk3Own/inv'), where('data.status', 'in', ['sent', 'approved', 'paid', 'void']))))
+          .then((s) => must(s.size === 1, 'invoice not listed')), false);
+    }
+    await INV('BREAK-IT 3 (S1) 2.575.0: the owner DENIED adding a uid to memberUids alone (no role)',
+      updateDoc(doc(db.stranger, 'sites/liveBk3Own'), { memberUids: arrayUnion(U.otherBuilder) }).then(() => getDoc(doc(db.otherBuilder, 'sites/liveBk3Own'))), false);
+    /* what the app does with members stays allowed: a teammate (builder) added (ensureTeam, Sync), anyone removed
+       (removeTeamMember, removeHomeownerMember); a role is never changed in place */
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'sites/liveBk3Mem'), { mode: 'live', street: 'Members St',
+        members: { [U.builder]: 'builder', [U.sub]: 'sub', [U.client]: 'client' }, memberUids: [U.builder, U.sub, U.client],
+        meta: { memberInfo: { [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' }, [U.client]: { name: 'Ana Ruiz' } } } });
+    });
+    await INV('BREAK-IT 3 (S1) 2.575.0: the owner still adds a teammate (builder) with a merge write, as Sync and ensureTeam do',
+      setDoc(doc(db.builder, 'sites/liveBk3Mem'), { members: { [U.builder2]: 'builder' }, memberUids: [U.builder, U.sub, U.client, U.builder2], updatedAt: 2 }, { merge: true }), true);
+    await INV('BREAK-IT 3 (S1) 2.575.0: the owner DENIED turning a crew into a homeowner in place',
+      updateDoc(doc(db.builder, 'sites/liveBk3Mem'), { ['members.' + U.sub]: 'client' }), false);
+    await INV('BREAK-IT 3 (S1) 2.575.0: the owner DENIED turning a teammate into a crew in place',
+      updateDoc(doc(db.builder, 'sites/liveBk3Mem'), { ['members.' + U.builder2]: 'sub' }), false);
+    await INV('BREAK-IT 3 (S1) 2.575.0: the owner DENIED turning a homeowner into a builder in place',
+      updateDoc(doc(db.builder, 'sites/liveBk3Mem'), { ['members.' + U.client]: 'builder' }), false);
+    await INV('BREAK-IT 3 (S1) 2.575.0: the owner DENIED removing one person and adding a crew in the same write',
+      updateDoc(doc(db.builder, 'sites/liveBk3Mem'), { ['members.' + U.builder2]: deleteField(), ['members.' + U.otherBuilder]: 'sub', memberUids: [U.builder, U.sub, U.client, U.otherBuilder] }), false);
+    await INV('BREAK-IT 3 (S1) 2.575.0: the owner still removes the crew (members and memberUids)',
+      updateDoc(doc(db.builder, 'sites/liveBk3Mem'), { ['members.' + U.sub]: deleteField(), memberUids: [U.builder, U.client, U.builder2] }), true);
+    await INV('BREAK-IT 3 (S1) 2.575.0: the owner still removes the homeowner',
+      updateDoc(doc(db.builder, 'sites/liveBk3Mem'), { ['members.' + U.client]: deleteField(), memberUids: [U.builder, U.builder2] }), true);
+    await INV('BREAK-IT 3 (S1) 2.575.0: the owner DENIED adding the crew back by hand (a fresh invite does it)',
+      updateDoc(doc(db.builder, 'sites/liveBk3Mem'), { ['members.' + U.sub]: 'sub', memberUids: [U.builder, U.builder2, U.sub] }), false);
+    await INV('BREAK-IT 3 (S1) 2.575.0: a builder still creates a house naming only builders (themselves and a teammate)',
+      setDoc(doc(db.builder, 'sites/liveBk3New'), { mode: 'live', street: 'New St', members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, memberUids: [U.builder, U.builder2] }), true);
+    await INV('BREAK-IT 3 (S1) 2.575.0: a builder DENIED creating a house with a uid in memberUids and no role',
+      setDoc(doc(db.builder, 'sites/liveBk3New2'), { mode: 'live', street: 'New St', members: { [U.builder]: 'builder' }, memberUids: [U.builder, U.client] }), false);
+    await GAP('BREAK-IT 3 (S1, how a uid leaks): anyone holding a crew link reads the builder\'s uid on it (createdBy), signed out',
+      getDoc(doc(db.unauth, 'packets/bk3Link')).then((s) => must((s.data() || {}).createdBy === U.builder, 'no createdBy')), true);
+
+    /* S2. An owner-less company record (from before 2.528.0) is claimed by "the owner of one of its houses". Any account can
+       create a house naming any company, and the creator of a house is its owner, so a teammate proves nothing. */
+    await GAP('BREAK-IT 3 (S2): a teammate creates a house naming the company, claims the owner-less company record with it, then drops the real owner',
+      setDoc(doc(db.builder2, 'sites/liveBk3Self'), { mode: 'live', street: 'Self St', members: { [U.builder2]: 'builder' }, memberUids: [U.builder2], meta: { org: 'orgBk3' } })
+        .then(() => updateDoc(doc(db.builder2, 'orgs/orgBk3'), { owner: U.builder2, ownerSite: 'liveBk3Self' }))
+        .then(() => updateDoc(doc(db.builder2, 'orgs/orgBk3'), { members: { [U.builder2]: 'builder' } })), true);
+
+    /* S3 + S4. Notes are matched to their writer by name (data.by == the stamped name), and the name is what the person
+       typed: the server stamps claim.name for a homeowner (claimStamp: claim.name first for everyone but crews). */
+    await GAP('BREAK-IT 3 (S3): the server stamps the name a homeowner typed at sign-up, even when it is their builder\'s name',
+      Promise.resolve().then(() => must(B3NAMED.meta.memberInfo[U.client].name === 'Dean Walsh', 'name not stamped as typed')), true);
+    await INV('BREAK-IT 3 (S3) baseline: that homeowner cannot read the builder\'s team-only note', getDoc(doc(db.client, 'sites/liveBk3N/items/7')), false);
+    await INV('BREAK-IT 3 (S3) 2.575.0: ... and is DENIED adding their own tag to it (the name matches; the note is not theirs by uid)',
+      setDoc(doc(db.client, 'sites/liveBk3N/items/7'), { data: { id: 7, cap: 'Team only: cabinet margin is thin', by: 'Dean Walsh', see: ['ho'] }, updatedAt: 2, updatedBy: 'devH' }, { merge: true })
+        .then(() => getDoc(doc(db.client, 'sites/liveBk3N/items/7'))), false);
+    await INV('BREAK-IT 3 (S3) 2.575.0: ... DENIED claiming it by writing their own byUid onto it',
+      setDoc(doc(db.client, 'sites/liveBk3N/items/7'), { data: { id: 7, cap: 'Team only: cabinet margin is thin', by: 'Dean Walsh', byUid: U.client, see: ['ho'] }, updatedAt: 2, updatedBy: 'devH', updatedByUid: U.client }, { merge: true }), false);
+    await INV('BREAK-IT 3 (S3) 2.575.0: ... and DENIED rewriting the builder\'s words on a note the builder shared with them',
+      setDoc(doc(db.client, 'sites/liveBk3N/items/8'), { data: { id: 8, cap: 'Builder: cabinets are free of charge', by: 'Dean Walsh', see: ['ho'] }, updatedAt: 2, updatedBy: 'devH' }, { merge: true }), false);
+    await INV('BREAK-IT 3 (S4) 2.575.0: a crew DENIED adding a note signed with the builder\'s name, even with its own byUid',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/b3c'), { data: { id: 'b3c', cap: 'Approved the extra trip charge', by: 'Dean Walsh', byUid: U.sub, see: ['crew:Clearwater Plumbing'] }, updatedAt: 1, updatedBy: 'devS' }), false);
+    await INV('BREAK-IT 3 (S4) 2.575.0: a crew DENIED a note with no byUid (a 2.574.0 phone, once these rules are published)',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/b3d'), { data: { id: 'b3d', cap: 'Rough-in done', by: 'Clearwater Plumbing', see: ['crew:Clearwater Plumbing'] }, updatedAt: 1, updatedBy: 'devS' }), false);
+    await INV('BREAK-IT 3 (S4) 2.575.0: a crew DENIED a note carrying the builder\'s uid as byUid',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/b3d'), { data: { id: 'b3d', cap: 'Rough-in done', by: 'Clearwater Plumbing', byUid: U.builder, see: ['crew:Clearwater Plumbing'] }, updatedAt: 1, updatedBy: 'devS' }), false);
+    await INV('BREAK-IT 3 (S4) 2.575.0: a crew adds a note signed with its own name and uid',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/b3d'), { data: { id: 'b3d', cap: 'Rough-in done', by: 'Clearwater Plumbing', byUid: U.sub, see: ['crew:Clearwater Plumbing'] }, updatedAt: 1, updatedBy: 'devS', updatedByUid: U.sub }), true);
+    await INV('BREAK-IT 3 (S3) 2.575.0: ... edits it with a merge write that leaves byUid as it is (the app\'s shape)',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/b3d'), { data: { cap: 'Rough-in done, inspected' }, updatedAt: 2, updatedBy: 'devS', updatedByUid: U.sub }, { merge: true }), true);
+    await INV('BREAK-IT 3 (S3) 2.575.0: ... DENIED handing it to someone else (byUid changed)',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/b3d'), { data: { byUid: U.builder } }, { merge: true }), false);
+    await INV('BREAK-IT 3 (S3) 2.575.0: ... DENIED renaming it (by changed)',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/b3d'), { data: { by: 'Dean Walsh' } }, { merge: true }), false);
+    await INV('BREAK-IT 3 (S3) 2.575.0: the homeowner DENIED editing the crew\'s note even if their name matched (byUid is the crew\'s)',
+      setDoc(doc(db.client, 'sites/liveBk3M/items/b3d'), { data: { cap: 'changed' } }, { merge: true }), false);
+    await INV('BREAK-IT 3 (S3) 2.575.0: the builder still edits the crew\'s note, and its byUid stays (merge)',
+      setDoc(doc(db.builder, 'sites/liveBk3M/items/b3d'), { data: { cap: 'Rough-in done (builder)', see: ['crew:Clearwater Plumbing', 'ho'] }, updatedAt: 3, updatedBy: 'devB', updatedByUid: U.builder }, { merge: true })
+        .then(() => getDoc(doc(db.builder, 'sites/liveBk3M/items/b3d'))).then((s) => must(((s.data() || {}).data || {}).byUid === U.sub, 'byUid lost')), true);
+    await INV('BREAK-IT 3 (S3) 2.575.0: ... and the crew still edits it after the builder saved it last (byUid, not the last writer)',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/b3d'), { data: { cap: 'Rough-in done, final' }, updatedAt: 4, updatedBy: 'devS', updatedByUid: U.sub }, { merge: true }), true);
+    /* older notes (no byUid): the trade-off. Still the writer's while they saved it last; a builder's later save hands it
+       to the builders only. Never claimable by stamping a byUid on it. */
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      await setDoc(doc(sdb, 'sites/liveBk3M/items/old1'), { data: { id: 'old1', cap: 'Old crew note', by: 'Clearwater Plumbing', see: ['crew:Clearwater Plumbing'] }, updatedAt: 1, updatedBy: 'devS', updatedByUid: U.sub });
+      await setDoc(doc(sdb, 'sites/liveBk3M/items/old2'), { data: { id: 'old2', cap: 'Old crew note the builder tagged', by: 'Clearwater Plumbing', see: ['crew:Clearwater Plumbing', 'ho'] }, updatedAt: 2, updatedBy: 'devB', updatedByUid: U.builder });
+      await setDoc(doc(sdb, 'sites/liveBk3M/items/old3'), { data: { id: 'old3', cap: 'Note from before 2.488.0', by: 'Clearwater Plumbing', see: ['crew:Clearwater Plumbing'] }, updatedAt: 1, updatedBy: 'devS' });
+    });
+    await INV('BREAK-IT 3 (S3) 2.575.0: a crew still edits its own older note (no byUid) that it saved last',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/old1'), { data: { cap: 'Old crew note, edited' }, updatedAt: 2, updatedBy: 'devS', updatedByUid: U.sub }, { merge: true }), true);
+    await INV('BREAK-IT 3 (S3) 2.575.0: a crew DENIED stamping its byUid onto an older note (no claiming by name)',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/old1'), { data: { byUid: U.sub }, updatedByUid: U.sub }, { merge: true }), false);
+    await INV('BREAK-IT 3 (S3) 2.575.0 trade-off: a crew DENIED editing its own older note that a builder saved last (builders only now)',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/old2'), { data: { cap: 'edited' }, updatedAt: 3, updatedBy: 'devS', updatedByUid: U.sub }, { merge: true }), false);
+    await INV('BREAK-IT 3 (S3) 2.575.0 trade-off: a crew DENIED editing an older note saved before 2.488.0 (no updatedByUid; builders only)',
+      setDoc(doc(db.sub, 'sites/liveBk3M/items/old3'), { data: { cap: 'edited' }, updatedAt: 3, updatedBy: 'devS', updatedByUid: U.sub }, { merge: true }), false);
+    await INV('BREAK-IT 3 (S3) 2.575.0: the builder still edits every older note',
+      setDoc(doc(db.builder, 'sites/liveBk3M/items/old3'), { data: { cap: 'edited by the builder' }, updatedAt: 3, updatedBy: 'devB', updatedByUid: U.builder }, { merge: true }), true);
+    await INV('BREAK-IT 3 (S3) 2.575.0: a homeowner adds a note signed with their name and uid',
+      setDoc(doc(db.client, 'sites/liveBk3M/items/h3a'), { data: { id: 'h3a', cap: 'Paint chip on the stair', by: 'Ana Ruiz', byUid: U.client, see: ['ho'], client: true }, updatedAt: 1, updatedBy: 'devH', updatedByUid: U.client }), true);
+    await INV('BREAK-IT 3 (S3) 2.575.0: the homeowner DENIED a daily log (homeowners write notes only, as before)',
+      setDoc(doc(db.client, 'sites/liveBk3M/logs/d2026'), { data: { date: '2026-12-07', text: 'x', by: 'Ana Ruiz', byUid: U.client, see: ['ho'] }, updatedAt: 1, updatedBy: 'devH' }), false);
+    await INV('BREAK-IT 3 (S3) 2.575.0: a crew adds a daily log signed with its own name and uid',
+      setDoc(doc(db.sub, 'sites/liveBk3M/logs/d2026c'), { data: { date: '2026-12-07', text: 'Rough-in', by: 'Clearwater Plumbing', byUid: U.sub, see: ['crew:Clearwater Plumbing'] }, updatedAt: 1, updatedBy: 'devS', updatedByUid: U.sub }), true);
+
+    /* S5. Crew links. */
+    const anon3 = testEnv.authenticatedContext('uid-bk3-anon', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+    await GAP('BREAK-IT 3 (S5): an anonymous session holding an old crew link (no createdBy) makes itself its publisher and moves its expiry to 2100',
+      updateDoc(doc(anon3, 'packets/bk3Legacy'), { createdBy: 'uid-bk3-anon', expires: 4102444800000, site: 'Changed' }), true);
+    await GAP('BREAK-IT 3 (S5): a crew link may be created to last until 2100 (no cap on expires)',
+      setDoc(doc(db.builder, 'packets/bk3Long'), { expires: 4102444800000, siteId: 'liveA', createdBy: U.builder, resp: null }), true);
+
+    /* S6. What the homeowner saw above the button is theirs to write; only its length is checked. It goes into the
+       history line and the emailed receipt as "What was agreed". */
+    await GAP('BREAK-IT 3 (S6): a homeowner approves a $5,000.00 change order with the sentence "This adds $1.00 to your contract."',
+      setDoc(doc(db.client, 'sites/liveBk3M/co/c1'), Object.assign({ data: { status: 'approved', decidedAt: serverTimestamp(), decidedBy: U.client, decidedRev: 1, decidedName: 'Ana Ruiz',
+        decidedRole: 'client', sentence: 'This adds $1.00 to your contract.' }, updatedAt: 2, updatedBy: 'devH' }, A3(U.client)), { merge: true }), true);
+
+    if (HAS_ST) {
+      const png3 = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0]);
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        const s = ctx.storage();
+        await uploadBytes(ref(s, 'live/sites/liveBk3M/photos/phTeamOnly'), png3, { contentType: 'image/png' });
+        await uploadBytes(ref(s, 'live/sites/liveGate/costs/bk3rcpt'), png3, { contentType: 'image/png' });
+      });
+      const names = (r) => r.items.map((i) => i.name);
+      /* run 1 listed this as "to verify". Proven here: Storage read covers list. */
+      await GAP('BREAK-IT 3 (run-1 L, verified): a crew lists every file name in a house\'s photos folder (team-only Field Notes photos too) and opens one',
+        listAll(ref(st.sub, 'live/sites/liveBk3M/photos')).then((r) => must(names(r).includes('phTeamOnly'), 'not listed'))
+          .then(() => getBytes(ref(st.sub, 'live/sites/liveBk3M/photos/phTeamOnly'))), true);
+      await GAP('BREAK-IT 3 (run-1 L, verified): a homeowner lists the photos folder too',
+        listAll(ref(st.client, 'live/sites/liveBk3M/photos')).then((r) => must(names(r).includes('phTeamOnly'), 'not listed')), true);
+      await INV('BREAK-IT 3: a crew still DENIED listing the costs folder', listAll(ref(st.sub, 'live/sites/liveBk3M/costs')), false);
+      await GAP('BREAK-IT 3 (S7): a builder without Money lists and opens receipts and paper signatures (costs folder; Firestore costs need Money)',
+        listAll(ref(st.builder2, 'live/sites/liveGate/costs')).then((r) => must(names(r).includes('bk3rcpt'), 'not listed'))
+          .then(() => getBytes(ref(st.builder2, 'live/sites/liveGate/costs/bk3rcpt'))), true);
+      await GAP('BREAK-IT 3 (S8): an SVG (it can carry script) passes as a photo upload',
+        uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos/bk3svg'), Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), { contentType: 'image/svg+xml', customMetadata: { uploader: U.client } }), true);
+    }
   }
 
   /* ---------- report ---------- */

@@ -8242,8 +8242,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.574.0 and money buttons answer once and exports keep whole cents",/^2\.574\.0 - Money buttons answer once and exports keep whole cents$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.574.0'&&/CACHE\s*=\s*'plumb-v2\.574\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.575.0 and crew and homeowner notes are signed by account",/^2\.575\.0 - Crew and homeowner notes are signed by account$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.575.0'&&/CACHE\s*=\s*'plumb-v2\.575\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8775,8 +8775,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.574.0 - Money buttons answer once and exports keep whole cents with no apostrophe, semicolon or backslash",/^2\.574\.0 - Money buttons answer once and exports keep whole cents/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.574.0'&&/CACHE\s*=\s*'plumb-v2\.574\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.575.0 - Crew and homeowner notes are signed by account with no apostrophe, semicolon or backslash",/^2\.575\.0 - Crew and homeowner notes are signed by account/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.575.0'&&/CACHE\s*=\s*'plumb-v2\.575\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -9333,6 +9333,122 @@ await (async function(){
   restore();toasts();
   $("window.toast=window.__rtO;delete window.__rt;delete window.__rtO;delete window.__m2;state.session="+sesSnap+";state.activeId="+actSnap+";true");
   try{$("closeInfo();closeInvoices();closePayments();true");}catch(e){}
+})();
+
+S('break-it run 3: who is on a house, and notes signed by account (2.575.0)');
+/* Break-it run 3 (2026-12-07), S3 and S4 (RESULTS-BREAKIT-RUN3-SECURITY.md, RESULTS-2.575.0-SECURITY-HIGH.md). A crew's or
+   homeowner's note or daily log is theirs by uid (data.byUid), not by name: the rules, once Peter publishes them, refuse a
+   new one without it and match edits by it. Levers, not one-offs:
+   - every way a crew or homeowner phone makes a note or log is run below (New entry, Field Notes, the daily log, an idea, a
+     concern, both keep-both copies) and each must carry byUid and the stamped name; a new writer that skips ownRecStamp is
+     still caught by Sync._ownStamp, the push-time backstop, which is checked too;
+   - the backstop never stamps a record the server already has (that would claim an older note by its name: the hole);
+   - every new crew or homeowner record in the push diff carries byUid;
+   - builders' notes are unchanged (no byUid). */
+await (async function(){
+  const J=c=>JSON.parse($("JSON.stringify("+c+")"));
+  const sesSnap=$("JSON.stringify(state.session)"),actSnap=$("JSON.stringify(state.activeId)"),uidSnap=$("JSON.stringify(Sync.uid||null)");
+  $(`(function(){var p=JSON.parse(JSON.stringify(state.projects.find(function(x){return x.id==='p2';})));p.id='bk3';delete p.sample;
+     p.members={uB:'builder',uS:'sub',uH:'client'};p.memberInfo=Object.assign({},p.memberInfo||{},{uS:{name:'Timberline Framing',trade:'framing'},uH:{name:'Ana Ruiz'}});
+     state.projects.push(p);state.activeId='bk3';Sync.uid=null;return true;})()`);
+  const CREW="{role:'subs',name:'Timberline Framing',auth:{uid:'uS'}}",HOME="{role:'client',site:'bk3',auth:{uid:'uH'}}",BUILD="{role:'builder',name:'You',auth:{uid:'uB'}}";
+  const as=s=>$("state.session="+s+";state.activeId='bk3';true");
+  const P3="state.projects.find(function(x){return x.id==='bk3';})";
+  const newest=()=>J(P3+".items[0]");
+  const logOf=d=>J("("+P3+".logs||[]).find(function(l){return l.date==='"+d+"';})||null");
+  const own=(r,uid,name)=>!!r&&r.byUid===uid&&r.by===name;
+  /* crew: New entry, Field Notes, the daily log */
+  as(CREW);
+  $("resetSheet();openSheet(false);_fieldNote=false;document.getElementById('caption').value='Bk3 crew entry';save();true");
+  const cE=newest();t('crew New entry: the note carries byUid and the stamped name',own(cE,'uS','Timberline Framing')&&cE.cap==='Bk3 crew entry',JSON.stringify(cE));
+  $("resetSheet();openSheet(false);_fieldNote=true;_fieldKind=FIELD_KINDS[0].id;document.getElementById('caption').value='Bk3 crew field note';save();true");
+  const cF=newest();t('crew Field Notes: the note carries byUid and the stamped name',own(cF,'uS','Timberline Framing')&&cF.cap==='Bk3 crew field note',JSON.stringify(cF));
+  $("resetSheet();openSheet(true,'2031-01-02');document.getElementById('caption').value='Bk3 crew log';save();true");
+  const cL=logOf('2031-01-02');t('crew daily log: a new log carries byUid and the stamped name',own(cL,'uS','Timberline Framing'),JSON.stringify(cL));
+  /* keep-both copies (an offline edit the server also changed): the copy is a new note */
+  const kb=J(`(function(){var p=${P3};var conf={add:[]};
+      Sync._keepBoth(p,{sub:'items'},{id:4242,cap:'server',by:'Timberline Framing',byUid:'uS'},{id:4242,cap:'mine',by:'Timberline Framing',byUid:'uS'},conf);
+      Sync._keepBoth(p,{sub:'sel'},{id:77,item:'Server faucet'},{id:77,room:'Kitchen',cat:'Plumbing Fixtures',item:'My faucet'},conf);return conf.add;})()`);
+  t('crew keep-both: the "Your version" note and the selection copy carry byUid',kb.length===2&&kb.every(r=>own(r,'uS','Timberline Framing')),JSON.stringify(kb));
+  /* homeowner: a concern and an idea */
+  as(HOME);
+  $("openConcern();document.getElementById('cNote').value='Bk3 scratch on the door';concernPhotoId=null;submitConcern();true");
+  const hC=newest();t('homeowner concern: the note carries byUid and the stamped name',own(hC,'uH','Ana Ruiz')&&/Bk3 scratch/.test(hC.cap),JSON.stringify(hC));
+  $("openIdea();document.getElementById('iNote').value='Bk3 cedar ceiling';ideaPhotoId=null;submitIdea();true");
+  const hI=newest();t('homeowner idea: the note carries byUid and the stamped name',own(hI,'uH','Ana Ruiz')&&/Bk3 cedar/.test(hI.cap),JSON.stringify(hI));
+  const hk=J(`(function(){var conf={add:[]};Sync._keepBoth(${P3},{sub:'items'},{id:4343,cap:'server',by:'Dean Walsh'},{id:4343,cap:'mine',by:'Ana Ruiz'},conf);return conf.add[0]||null;})()`);
+  t('homeowner keep-both: the copy carries byUid',own(hk,'uH','Ana Ruiz'),JSON.stringify(hk));
+  /* builders unchanged; a builder's keep-both copy of a crew note does not hand it to the crew */
+  as(BUILD);
+  $("resetSheet();openSheet(false);_fieldNote=false;document.getElementById('caption').value='Bk3 builder entry';save();true");
+  const bE=newest();t('builder New entry: unchanged, no byUid',!!bE&&bE.cap==='Bk3 builder entry'&&!('byUid' in bE),JSON.stringify(bE));
+  $("resetSheet();openSheet(true,'2031-01-03');document.getElementById('caption').value='Bk3 builder log';save();true");
+  const bL=logOf('2031-01-03');t('builder daily log: unchanged, no byUid and no name',!!bL&&!('byUid' in bL)&&!('by' in bL),JSON.stringify(bL));
+  const bk=J(`(function(){var conf={add:[]};Sync._keepBoth(${P3},{sub:'items'},{id:4444,cap:'server',by:'Timberline Framing',byUid:'uS'},{id:4444,cap:'mine',by:'Timberline Framing',byUid:'uS'},conf);return conf.add[0]||null;})()`);
+  t('builder keep-both copy of a crew note: no byUid (the copy is the builders\', not the crew\'s)',!!bk&&!('byUid' in bk),JSON.stringify(bk));
+  /* the backstop: a record made without the helper is stamped before it goes up; one the server has is never stamped */
+  as(CREW);
+  const bs=J(`(function(){var p=${P3};var mine={};mine['items|'+${JSON.stringify(String(cE.id))}]=1;mine['items|'+${JSON.stringify(String(cF.id))}]=1;mine['logs|d20310102']=1;
+      var sh={meta:'',colls:{items:{},logs:{}}};SYNC_COLLS.filter(function(c){return c.see;}).forEach(function(c){(p[c.f]||[]).forEach(function(r){var k=c.key(r);if(!mine[c.sub+'|'+k])sh.colls[c.sub][k]=_syncHash(JSON.stringify(r));});});
+      p.items.unshift({id:9990,cap:'on the server, from before',by:'Timberline Framing',t:1});sh.colls.items['9990']='h';
+      p.items.unshift({id:9992,cap:'by the builder, on the server',by:'Timberline Framing',t:3});sh.colls.items['9992']='h';
+      p.items.unshift({id:9991,cap:'signed, made without the helper',by:'Timberline Framing',t:2});
+      p.items.unshift({id:9993,cap:'unsigned, not on the server (a stale copy?)',t:5});
+      p.logs=p.logs||[];p.logs.unshift({date:'2031-01-04',t:4,text:'signed log, made without the helper',by:'Timberline Framing'});
+      Sync._ownStamp(p,sh);
+      var f=function(id){return p.items.find(function(x){return x.id===id;});};
+      var newOps=diffSiteOps(sh,p).filter(function(o){return o.kind==='set'&&(o.sub==='items'||o.sub==='logs')&&!(sh.colls[o.sub]||{})[o.id]&&o.data&&o.data.by==='Timberline Framing';});
+      return {raw:f(9991),old:f(9990),old2:f(9992),un:f(9993),log:p.logs.find(function(l){return l.date==='2031-01-04';}),
+        newOps:newOps.map(function(o){return o.sub+'/'+o.id;}),unsigned:newOps.filter(function(o){return o.data.byUid!=='uS';}).map(function(o){return o.sub+'/'+o.id;})};})()`);
+  t('backstop: a crew note signed by name but made without the helper gets byUid before it goes up (Sync._ownStamp)',own(bs.raw,'uS','Timberline Framing'),JSON.stringify(bs.raw));
+  t('backstop: a crew daily log made the same way gets byUid too',own(bs.log,'uS','Timberline Framing'),JSON.stringify(bs.log));
+  t('backstop: a note the server already has is never stamped (no claiming an older note by its name)',!('byUid' in bs.old)&&!('byUid' in bs.old2),JSON.stringify([bs.old,bs.old2]));
+  t('backstop: an unsigned record is left alone (never signed with the crew\'s name)',!!bs.un&&!('byUid' in bs.un)&&!('by' in bs.un),JSON.stringify(bs.un));
+  t('lever: every new crew note and log in the push diff carries byUid ('+bs.newOps.join(', ')+')',bs.newOps.length===5&&bs.unsigned.length===0,'unsigned: '+bs.unsigned.join(', '));
+  /* noteMine: a note with byUid is matched by uid (a homeowner whose name matches is not its writer) */
+  const nm=J(`(function(){var am=window.appMode;appMode=function(){return 'real';};var o;try{state.session=${HOME};var p=${P3};
+      o=[noteMine(p,{by:'Ana Ruiz',byUid:'uH'}),noteMine(p,{by:'Ana Ruiz',byUid:'uB'}),noteMine(p,{by:'Ana Ruiz'}),noteMine(p,{by:'Dean Walsh'})];}finally{appMode=am;}return o;})()`);
+  t('homeowner edit gate: own by uid yes; same name but another uid no; an older note by name as before',JSON.stringify(nm)==='[true,false,true,false]',JSON.stringify(nm));
+  /* Workbench usage shows each device's app version (Peter publishes the 2.575.0 rules once phones are on 2.575.0) */
+  const us=await (async()=>{$(`window.__lu=Sync.loadUsage;window.__rd=Sync.ready;Sync.ready=function(){return true;};Sync.loadUsage=function(){return Promise.resolve([{id:'d1',role:'sub',name:'Timberline Framing',v:'2.574.0',lastActive:Date.now()},{id:'d2',role:'client',name:'Ana Ruiz',v:'2.575.0',lastActive:Date.now()}]);};
+      if(!document.getElementById('usageList')){var d=document.createElement('div');d.id='usageList';document.body.appendChild(d);}window.__ur=devRefreshUsage();true`);
+    await new Promise(r=>setTimeout(r,30));const h=$("document.getElementById('usageList').textContent");$("Sync.loadUsage=window.__lu;Sync.ready=window.__rd;true");return h;})();
+  t('Workbench usage: each device row shows its app version',/Timberline Framing · 2\.574\.0/.test(us)&&/Ana Ruiz · 2\.575\.0/.test(us),us);
+  /* S1: the house write (the only phone write of members) never adds a crew or homeowner and never changes a role the
+     server holds; people leaving and a teammate joining go up as two writes (the rules cannot tell what an added entry is
+     when entries also left). Run on the real Sync._pushOne with a recording database. */
+  const s1run=async(cloud,shMem,local)=>{
+    $(`(function(){var K=window.__s1={W:[],keep:{db:Sync.db,ready:Sync.ready,can:Sync._canPush,mode:Sync.mode,kind:Sync.authKind,dev:Sync.deviceId,uid:Sync.uid,fb:window.firebase,cm:Sync._cloudMembers['s1h'],sh:Sync._shadow['s1h']}};
+      var DEL={__s1del:1};window.firebase=Object.assign({},window.firebase||{},{firestore:{FieldValue:{delete:function(){return DEL;},serverTimestamp:function(){return {__ts:1};}}}});
+      var show=function(d){return JSON.parse(JSON.stringify(d,function(k,v){return (v&&typeof v==='object'&&(v.__s1del||(v.constructor&&/FieldValue/.test(v.constructor.name))))?'<del>':v;}));};
+      var rec=function(path){return {set:function(d,o){K.W.push({path:path,d:show(d)});return Promise.resolve();},update:function(d){K.W.push({path:path,d:show(d)});return Promise.resolve();},delete:function(){return Promise.resolve();},
+        get:function(){return Promise.resolve({exists:false,data:function(){return null;}});},collection:function(n){return {doc:function(i){return rec(path+'/'+n+'/'+i);},where:function(){return this;},get:function(){return Promise.resolve({docs:[],forEach:function(){}});}};}};};
+      Sync.db={collection:function(n){return {doc:function(i){return rec(n+'/'+i);}};},runTransaction:function(f){return f({get:function(r){return r.get();},set:function(r,d){return r.set(d);}});}};
+      Sync.ready=function(){return true;};Sync._canPush=function(){return true;};Sync.mode='live';Sync.authKind='account';Sync.deviceId='devS1';Sync.uid='uB';
+      Sync._cloudMembers['s1h']=${JSON.stringify(cloud)};Sync._shadow['s1h']={meta:'',colls:{},mem:${JSON.stringify(shMem)}};
+      window.__s1p={id:'s1h',street:'S1 St',name:'S1 St',items:[],logs:[],bookings:[],selections:[],payments:[],docs:[],invites:[],subs:[],members:${JSON.stringify(local)},memberInfo:{}};
+      state.session=${BUILD};return true;})()`);
+    await $("Sync._pushOne(window.__s1p).then(function(){return true;},function(e){window.__s1.err=String(e&&e.message);return true;})");
+    const out=J("{W:__s1.W.filter(function(w){return w.path==='sites/s1h';}).map(function(w){return {members:w.d.members,memberUids:w.d.memberUids};}),err:__s1.err||null}");
+    $(`(function(){var k=__s1.keep;Sync.db=k.db;Sync.ready=k.ready;Sync._canPush=k.can;Sync.mode=k.mode;Sync.authKind=k.kind;Sync.deviceId=k.dev;Sync.uid=k.uid;window.firebase=k.fb;
+      if(k.cm===undefined)delete Sync._cloudMembers['s1h'];else Sync._cloudMembers['s1h']=k.cm;if(k.sh===undefined)delete Sync._shadow['s1h'];else Sync._shadow['s1h']=k.sh;delete window.__s1;delete window.__s1p;return true;})()`);
+    return out;};
+  const SRV={uB:'builder',uS:'sub',uH:'client'};
+  const a1=await s1run(SRV,SRV,{uB:'builder',uS:'builder',uH:'client',uX:'sub',uY:'client',uT:'builder'});
+  const m1=(a1.W[0]||{}).members||{};
+  t('S1: the house write keeps the server\'s role (a crew on this house stays crew, not builder)',a1.W.length===1&&m1.uS==='sub'&&m1.uH==='client',JSON.stringify(a1));
+  t('S1: the house write never adds a crew or homeowner the server did not stamp',!('uX' in m1)&&!('uY' in m1)&&(a1.W[0].memberUids||[]).indexOf('uX')<0&&(a1.W[0].memberUids||[]).indexOf('uY')<0,JSON.stringify(a1));
+  t('S1: a teammate (builder) is still added',m1.uT==='builder'&&(a1.W[0].memberUids||[]).indexOf('uT')>=0,JSON.stringify(a1));
+  const a2=await s1run(SRV,SRV,{uB:'builder',uH:'client',uT:'builder'});
+  t('S1: the crew leaving and a teammate joining go up as two writes, the leaving first and on its own',a2.W.length===2&&a2.W[0].members&&a2.W[0].members.uS==='<del>'&&Object.keys(a2.W[0].members).length===1
+    &&JSON.stringify(a2.W[0].memberUids)==='["uB","uH"]'&&a2.W[1].members.uT==='builder'&&a2.W[1].members.uS==='<del>',JSON.stringify(a2));
+  const a3=await s1run(SRV,SRV,{uB:'builder',uS:'sub'});
+  t('S1: the homeowner leaving alone is one write, as before',a3.W.length===1&&a3.W[0].members.uH==='<del>'&&JSON.stringify(a3.W[0].memberUids)==='["uB","uS"]',JSON.stringify(a3));
+  /* the teammate roster never turns a crew or homeowner into a builder (ensureTeam), the same as the server's claim */
+  const et=J(`(function(){var keep=state.projects;try{state.projects=[{id:'e1',members:{uB:'builder',uT:'builder'},memberInfo:{uT:{name:'Pat'}}},{id:'e2',members:{uB:'builder',uT:'sub'},memberInfo:{}},{id:'e3',members:{uB:'builder'},memberInfo:{}}];
+      var r=state.projects.map(function(p){ensureTeam(p);return p.members.uT||null;});return r;}finally{state.projects=keep;}})()`);
+  t('S1: ensureTeam adds a teammate where they are not on the house and leaves a crew role alone',JSON.stringify(et)==='["builder","sub","builder"]',JSON.stringify(et));
+  $(`(function(){state.projects=state.projects.filter(function(x){return x.id!=='bk3';});Sync.uid=${uidSnap};state.session=${sesSnap};state.activeId=${actSnap};try{closeSheet();}catch(e){}try{closeConcern();closeIdea();}catch(e){}return true;})()`);
 })();
 
 /* ════ REPORT ════ */
