@@ -14,6 +14,7 @@ const http=require('http');
 const fs=require('fs');
 const path=require('path');
 const {stepLineCheck}=require('./qa-stepline.js');
+const {tapSizeCheck}=require('./qa-tapsize.js');
 
 const PORT=8131;
 const failures=[],passes=[];
@@ -93,12 +94,27 @@ async function stepLineLane(name,browserType){
   await browser.close();
 }
 
+/* 2.577.0: a small control still answers a thumb (the Example bar, selection status dots, Void payment). See qa-tapsize.js. */
+async function tapSizeLane(name,browserType){
+  const browser=await browserType.launch();
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
+  page.on('pageerror',e=>failures.push(name+' \u00b7 tap size pageerror: '+String(e).slice(0,160)));
+  await page.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});
+  await page.waitForTimeout(2000);
+  await page.evaluate("demoIntroExplore()");
+  const r=await tapSizeCheck(page);
+  r.results.forEach(x=>t(name,x.name,x.ok,x.detail));
+  await browser.close();
+}
+
 (async()=>{
   const srv=await serve();
   await lane('WEBKIT',webkit);
   await lane('FIREFOX',firefox);
   await stepLineLane('WEBKIT',webkit);
   await stepLineLane('FIREFOX',firefox);
+  await tapSizeLane('WEBKIT',webkit);
+  await tapSizeLane('FIREFOX',firefox);
   srv.close();
   const v=fs.readFileSync(path.join(__dirname,'index.html'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
   console.log('qa-smoke [index.html '+v+']: '+(passes.length+failures.length)+' checks across WebKit + Firefox');
