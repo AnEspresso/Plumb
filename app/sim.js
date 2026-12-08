@@ -2317,7 +2317,7 @@ const _zm='mailto:hello@siteplumb.com?subject=Zoom%20onboarding';
 const _setLinks=()=>Array.from(D.querySelectorAll('#settingsBody a.row')).map(x=>[x.querySelector('.row-title').textContent,x.querySelector('.row-sub').textContent,x.getAttribute('href'),x.getAttribute('target')||'']);
 {const _cv=el('clientview'),_cvOn=_cv.classList.contains('show');_cv.classList.remove('show');
 const _site=['siteplumb.com','How SitePlumb works','https://siteplumb.com','_blank'],_hoSite=['siteplumb.com','How SitePlumb works for homeowners','https://siteplumb.com/homeowners.html','_blank'];
-const _bldRows=[['Free Zoom setup','Your first house, set up with you on a call. Free while early.',_zm,''],['Email SitePlumb','hello@siteplumb.com','mailto:hello@siteplumb.com',''],_site];
+const _bldRows=[['Free Zoom setup','Your first house, set up with you on a call. The call is free.',_zm,''],['Email SitePlumb','hello@siteplumb.com','mailto:hello@siteplumb.com',''],_site];
 const _linksAs=(who,want)=>{$('renderSettings()');const got=_setLinks();t('settings links for '+who, JSON.stringify(got)===JSON.stringify(want)&&el('settingsBody').innerHTML.lastIndexOf('row-sub">'+want[want.length-1][1])<el('settingsBody').innerHTML.indexOf('Privacy &amp; legal'), JSON.stringify(got));};
 _linksAs('crew: site only',[_site]);
 asBuilder();_linksAs('builder: Zoom setup, hello@, site above Privacy',_bldRows);
@@ -2326,7 +2326,7 @@ $("state.session={role:'builder',name:'You',member:{role:'client'}}");_linksAs('
 $("state.session={role:'builder',name:'You',member:{role:'sub'}}");_linksAs('builder account wearing the crew hat',[_site]);
 asSub('Ray Delgado');if(_cvOn)_cv.classList.add('show');}
 t('sign-in offers the free Zoom setup under Just looking', (function(){const e=D.querySelector('.login-explore + a.login-explore');return !!(e&&e.previousElementSibling.textContent==='Just looking? Open the example build'&&e.textContent==='New to SitePlumb? Get a free Zoom setup.'&&e.getAttribute('href')===_zm);})());
-t('demo bar ends with Like it? Free Zoom setup', (function(){const e=el('excBanner').lastElementChild;return !!(e&&e.tagName==='A'&&e.textContent==='Like it? Free Zoom setup'&&e.getAttribute('href')===_zm);})());
+t('demo bar ends with Like it? Book a free Zoom setup', (function(){const e=el('excBanner').lastElementChild;return !!(e&&e.tagName==='A'&&e.textContent==='Like it? Book a free Zoom setup'&&e.getAttribute('href')===_zm);})());
 asBuilder();
 // demo / no-live-account: hub offers policies but no server deletion
 $('openLegal()');
@@ -5328,7 +5328,7 @@ S('money-words');
   t('house Money tile and briefing strip both use the short line',hd.door===hd.line&&hd.line.indexOf('Paid\u00a0')===0&&hd.strip.indexOf(hd.line)>=0&&hd.strip.indexOf('Upgrades & credits')<0,JSON.stringify(hd));
   /* On budget only when exactly on */
   const bl=JSON.parse($("JSON.stringify([700,1000,1300].map(function(spent){var p=JSON.parse(JSON.stringify(P()));p.selections=[];p.invoices=[];p.payments=[];p.costs=[{rt:'line',id:'L',label:'x',budget:1000},{rt:'actual',id:'A',lineId:'L',kind:'spent',amount:spent}];return houseMoneyLine(p);}))"));
-  t('budget line: Under budget · {x} left when under; On budget only when exact; {x} over budget when gone over (Agency 10/5)',bl[0]==='Under\u00a0budget\u00a0· $300.00\u00a0left'&&bl[1]==='On budget'&&bl[2]==='$300.00\u00a0over\u00a0budget',JSON.stringify(bl));
+  t('budget line (2.579.0: the Money hero\u2019s reading): On budget when projected = budget, even with money left; {x} over budget when gone over (Agency 10/5)',bl[0]==='On budget'&&bl[1]==='On budget'&&bl[2]==='$300.00\u00a0over\u00a0budget',JSON.stringify(bl));
   /* homeowner credit balance (PM) */
   t('homeowner line: below $0.00 reads as a credit, a positive amount',$("clientStillToPayLine(-250)")==='$250.00 credit'&&$("clientStillToPayLine(300)")==='$300.00 still to pay'&&$("clientStillToPayLine(0)")==='$0.00 still to pay');
   const out0=$("billingSummary(P()).out");
@@ -5426,7 +5426,7 @@ S('budget-left');
   /* under, contracted greater than paid: 1000 budget, 600 contract, 200 paid on it */
   const u=L([line(1000),{rt:'actual',id:'C',lineId:'L',kind:'contract',amount:600,payee:'Sub'},{rt:'actual',id:'P',lineId:'L',kind:'spent',amount:200,toward:'C',payee:'Sub'}]);
   t('under, contracted > paid: left is budget minus contracted',u.left===400&&!u.over&&u.rem===400&&u.ro===false,JSON.stringify(u));
-  t('under, contracted > paid: phone row, desktop cell, card and house line all say $400.00',u.aside==='$400.00 left'&&u.cell==='$400.00'&&u.sub==='$600.00 used of $1,000.00'&&txt(u.card).indexOf('$400.00 Remaining')>=0&&u.house==='Under\u00a0budget\u00a0· $400.00\u00a0left',JSON.stringify([u.aside,u.cell,u.sub,u.house]));
+  t('under, contracted > paid: phone row, desktop cell and card say $400.00; the house line follows the Money hero (2.579.0), On budget',u.aside==='$400.00 left'&&u.cell==='$400.00'&&u.sub==='$600.00 used of $1,000.00'&&txt(u.card).indexOf('$400.00 Remaining')>=0&&u.house==='On budget',JSON.stringify([u.aside,u.cell,u.sub,u.house]));
   /* paid greater than contracted: 400 contract, 700 paid not tied to it */
   const sp=L([line(1000),{rt:'actual',id:'C',lineId:'L',kind:'contract',amount:400,payee:'Sub'},{rt:'actual',id:'P',lineId:'L',kind:'spent',amount:700,payee:'Supplier'}]);
   t('paid > contracted: left is budget minus paid',sp.left===300&&sp.exposure===700&&sp.aside==='$300.00 left'&&sp.cell==='$300.00'&&sp.sub==='$700.00 used of $1,000.00',JSON.stringify(sp));
@@ -8242,8 +8242,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.578.0 and money paid always counts and two phones keep both dates",/^2\.578\.0 - Money paid always counts and two phones keep both dates$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.578.0'&&/CACHE\s*=\s*'plumb-v2\.578\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.579.0 and plainer words for builders, crews and homeowners, and one budget line",/^2\.579\.0 - Plainer words for builders, crews and homeowners, and one budget line$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.579.0'&&/CACHE\s*=\s*'plumb-v2\.579\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8589,7 +8589,7 @@ $("closeChoice()");
 $("document.querySelectorAll('#choiceBody [data-choice]').length");
 
 // 8. the quiet footer
-const FOOT='Builders: see how SitePlumb works at siteplumb.com';
+const FOOT='Builders: see how SitePlumb works';
 for(const who of ['builder','client']){
   hxOpen(who);
   const foots=hxJ("[].map.call(document.querySelectorAll('#invPrintView .pv-foot'),function(x){return x.textContent;})");
@@ -8784,8 +8784,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.578.0 - Money paid always counts and two phones keep both dates with no apostrophe, semicolon or backslash",/^2\.578\.0 - Money paid always counts and two phones keep both dates/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.578.0'&&/CACHE\s*=\s*'plumb-v2\.578\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.579.0 - Plainer words for builders, crews and homeowners, and one budget line with no apostrophe, semicolon or backslash",/^2\.579\.0 - Plainer words for builders, crews and homeowners, and one budget line/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.579.0'&&/CACHE\s*=\s*'plumb-v2\.579\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -9885,6 +9885,131 @@ await (async function(){
   t('note numbers · two new notes, made at different times, that two phones numbered alike: kept as an ordinary note, no prefix, no toast',JSON.stringify(nn.diff)==='["mine"]'&&nn.renum&&!nn.note,JSON.stringify(nn));
   t('note numbers · the same time, or a note this phone had before (a real edit on two phones): the 2.530.0 keep-both, Your version + toast',JSON.stringify(nn.same)==='["Your version: mine"]'&&nn.note2&&JSON.stringify(nn.edit)==='["Your version: mine"]'&&nn.note3,JSON.stringify(nn));
   $("window.toast=window.__rAO;state.session="+sesSnap+";state.activeId="+actSnap+";true");
+})();
+
+/* ════ copy and polish (2.579.0) ════ */
+S('copy and polish (2.579.0)');
+await (async function(){
+  /* Agency 12/7 batch, word for word (AGENCY-COPY-12-07.md rows 1 to 14), and the run 5 choices. Every probe catches its own
+     error, so an older app fails a check instead of stopping the sim. Agency typed straight apostrophes; the app prints the curly
+     one (the run 5 rule: no straight apostrophe on screen), so the comparison folds the two and nothing else. */
+  const J=c=>JSON.parse($("JSON.stringify((function(){try{return "+c+";}catch(e){return {err:String(e&&e.message)};}})())"));
+  const fold=x=>String(x).replace(/’/g,"'");
+  const PH=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
+  const sesSnap=$("JSON.stringify(state.session)"),actSnap=$("JSON.stringify(state.activeId)");
+  $("window.__cpT=[];window.__cpO=window.toast;window.toast=function(m){window.__cpT.push(String(m));};true");
+  const toasts=()=>J("__cpT.splice(0)");
+  const one=()=>{const a=toasts();return a.length?a[a.length-1]:'';};
+  const settingsAs=sess=>J(`(function(){state.session=${JSON.stringify(sess)};renderSettings();var body=document.getElementById('settingsBody');
+    return {rows:[].map.call(body.querySelectorAll('a.row'),function(a){return [a.querySelector('.row-title').textContent,(a.querySelector('.row-sub')||{}).textContent||''];}),text:body.textContent,ref:(document.getElementById('hoRefLine')||{}).textContent||null};})()`);
+
+  /* row 1 · the offer: builders only, free call, no "Free while early" anywhere in the app */
+  const sB=settingsAs({role:'builder',name:'You'}),sC=settingsAs({role:'subs',name:'Ray Delgado'}),sH=settingsAs({role:'client',site:'p3'});
+  const sBH=settingsAs({role:'builder',name:'You',member:{role:'client'}}),sBC=settingsAs({role:'builder',name:'You',member:{role:'sub'}});
+  t('Agency 1 · Settings (builder): title "Free Zoom setup", subline "Your first house, set up with you on a call. The call is free."',JSON.stringify(sB.rows.filter(r=>/Zoom/.test(r[0])))===JSON.stringify([['Free Zoom setup','Your first house, set up with you on a call. The call is free.']]),JSON.stringify(sB.rows));
+  t('Agency 1 · the offer is hidden from a signed-in crew, a homeowner, and a builder account wearing either hat',[sC,sH,sBH,sBC].every(x=>!/Zoom|The call is free|Free while early/.test(x.text)),JSON.stringify([sC.text.slice(0,80),sH.text.slice(0,80)]));
+  t('Agency 1 · the Example bar reads "Like it? Book a free Zoom setup"',J("document.getElementById('excBanner').lastElementChild.textContent")==='Like it? Book a free Zoom setup'&&/>Like it\? Book a free Zoom setup<\/a>/.test(SRC));
+  t('Agency 1 · "Free while early" is gone from the app (plumb.html, the crew packet page)',!/Free while early/i.test(SRC)&&!/Free while early/i.test(PH));
+
+  /* row 2 · the report toast */
+  $("document.getElementById('fbDesc').value='sim report';try{submitFeedback();}catch(e){}");
+  const fbT=one();$("(function(){var f=(state.feedback||[]).find(function(x){return x.desc==='sim report';});if(f)Data.removeFeedback(f.id);return true;})()");
+  t('Agency 2 · sending a report says "Thanks. Your report reached SitePlumb."',fbT==='Thanks. Your report reached SitePlumb.'&&!/sent to the dev list/.test(SRC),fbT);
+
+  /* row 3 · the cloud refused: two versions by role */
+  const R3B="Saved on this phone, but it didn't reach SitePlumb. Try again. If it keeps happening, email support@siteplumb.com.",R3C="Saved on this phone, but it didn't reach SitePlumb. Try again. If it keeps happening, tell your builder.";
+  const r3=J(`(function(){var o={};[['b',{role:'builder',name:'You'}],['c',{role:'subs',name:'Ray Delgado'}],['h',{role:'client',site:'p3'}]].forEach(function(x){state.session=x[1];Sync._permToasted=false;window.__cpT=[];try{Sync._permFail('sim',{code:'permission-denied'});}catch(e){}
+    o[x[0]]=window.__cpT.slice();o[x[0]+'Text']=syncRefusedText();});return o;})()`);
+  t('Agency 3 · a builder is told to email support@siteplumb.com (word for word)',fold(r3.bText)===R3B&&r3.b&&r3.b.map(fold).indexOf(R3B)>=0,JSON.stringify(r3));
+  t('Agency 3 · a crew and a homeowner are told to tell their builder (word for word)',fold(r3.cText)===R3C&&fold(r3.hText)===R3C&&r3.c.map(fold).indexOf(R3C)>=0&&r3.h.map(fold).indexOf(R3C)>=0,JSON.stringify(r3));
+  t('Agency 3 · "blocked by security rules" is gone',!/blocked by security rules/.test(SRC));
+
+  /* rows 4 and 5 · invites: not connected (a real account with no connection) and the Example */
+  const R4="This phone isn't connected to SitePlumb yet. Check your connection and try again.",R5="Invites work in your own houses, not the Example.",R5S="Invite codes work in your own houses, not the Example.";
+  const inv=J(`(function(){var o={};var am=appMode;var s=state.session;state.session={role:'builder',name:'You'};
+    window.__cpT=[];appMode=function(){return 'real';};try{createInvite('client');}catch(e){}o.noConn=window.__cpT.slice();
+    window.__cpT=[];appMode=function(){return 'demo';};try{createInvite('client');}catch(e){}o.demo=window.__cpT.slice();
+    window.__cpT=[];try{_teamInv={rpRole:'pm',gates:{}};mintTeamInvite();}catch(e){}o.demoTeam=window.__cpT.slice();
+    window.__cpT=[];appMode=function(){return 'real';};try{_teamInv={rpRole:'pm',gates:{}};mintTeamInvite();}catch(e){}o.noConnTeam=window.__cpT.slice();
+    window.__cpT=[];try{peopleDemoInvite();}catch(e){}o.sheet=window.__cpT.slice();
+    appMode=am;state.session=s;try{_teamInv=null;}catch(e){}return o;})()`);
+  t('Agency 4 · not connected (the invite for a crew or homeowner, and for a team member): the sentence, word for word',(inv.noConn||[]).map(fold).indexOf(R4)>=0&&(inv.noConnTeam||[]).map(fold).indexOf(R4)>=0,JSON.stringify(inv));
+  t('Agency 4 · "(workbench)" is gone from every builder toast',!/Connect sync first \(workbench\)/.test(SRC)&&(SRC.match(/This phone isn\\u2019t connected to SitePlumb yet\. Check your connection and try again\./g)||[]).length===2);
+  t('Agency 5 · the Example says "Invites work in your own houses, not the Example." (and the Example’s own sheet the second sentence)',(inv.demo||[]).indexOf(R5)>=0&&(inv.demoTeam||[]).indexOf(R5)>=0&&(inv.sheet||[]).indexOf(R5S)>=0,JSON.stringify(inv));
+  t('Agency 5 · all four invite doors carry the one sentence; "Invites work in Live mode" and "your own builds" are gone',(SRC.match(/toast\('Invites work in your own houses, not the Example\.'\)/g)||[]).length===4&&!/Invites work in Live mode/.test(SRC)&&!/your own builds/.test(SRC));
+
+  /* row 6 · the Cleared to start note */
+  t('Agency 6 · the Cleared to start note ends "For now, this only shows on your screen. It doesn’t alert their phone yet."',SRC.indexOf('<b>Cleared to start</b> on the board with a timestamp. For now, this only shows on your screen. It doesn’t alert their phone yet.</div>')>=0&&!/Until devices are synced/.test(SRC)&&!/local marker/.test(SRC));
+
+  /* row 7 · job becomes house, in the places Agency listed */
+  const imp=J(`(function(){var o={};var s=state.session,a=state.activeId,n=state.projects.length;state.session={role:'builder',name:'You'};openImport();o.title=document.getElementById('startTitle').textContent;
+    window.__cpT=[];document.getElementById('impSite').value='';impCreateSite();o.empty=window.__cpT.slice();
+    window.__cpT=[];document.getElementById('impSite').value='9 Sim Copy Ln';impCreateSite();o.made=window.__cpT.slice();
+    var made=state.projects.filter(function(p){return p.street==='9 Sim Copy Ln';});made.forEach(function(p){state.projects.splice(state.projects.indexOf(p),1);});
+    try{closeStart();}catch(e){}state.session=s;state.activeId=a;o.cleaned=state.projects.length===n;return o;})()`);
+  t('Agency 7 · Bring in a house, Name the house first, House added',imp.title==='Bring in a house'&&(imp.empty||[]).indexOf('Name the house first')>=0&&(imp.made||[]).indexOf('House added')>=0&&imp.cleaned===true,JSON.stringify(imp));
+  t('Agency 7 · the Settings row says "Also where you start a new house"; the old job strings are gone',/People, calendar, and invoicesAlso where you start a new house/.test(sB.text)&&!/Bring in a job|Name the job first|Job created|Also where you start a new job/.test(SRC),sB.text.slice(0,120));
+
+  /* row 8 · the crew tour: text and recorded audio must agree, and the audio cannot be re-recorded in this batch */
+  t('Agency 8 · NOT changed: the crew tour still says "This is your contractor view" because its recorded audio does (change both together, then update this line)',/title:'Welcome',body:'This is your contractor view \\u2014 only your part of each job/.test(SRC)&&fs.existsSync(path.join(__dirname,'tour-audio','cues.json')));
+
+  /* row 9 · Buyer becomes homeowner where Agency listed it */
+  t('Agency 9 · the Example’s signed spec sheets read "Signed by homeowner"; no seed signs as Buyer',!/by:'Buyer'/.test(SRC)&&/'Signed by '\+so\.homeowner\.by/.test(SRC)&&J("state.projects.filter(function(p){var s=p.packetSignoff||{};return Object.keys(s).some(function(k){return s[k].homeowner&&s[k].homeowner.by==='homeowner';});}).length")>=5);
+  t('Agency 9 · HELD FOR HOMEOWNER and "Homeowners choose within your lines"; HELD FOR BUYER and "Buyers choose" are gone',J("state.projects.some(function(p){return (p.selections||[]).some(function(s){return /^HELD FOR HOMEOWNER - /.test(s.item||'');});})")===true&&/Homeowners choose within your lines\./.test(SRC)&&!/HELD FOR BUYER|Buyers choose within/.test(SRC));
+
+  /* row 10 · the footer date is the same on every phone: no locale, no ICU table */
+  const dayJs=ms=>"monDYText("+ms+")";
+  const D1=new Date(2026,11,14,12,0,0).getTime(),D2=new Date(2027,0,3,12,0,0).getTime(),D3=new Date(2026,6,9,12,0,0).getTime();
+  const loc=J(`(function(){var o={};var keep=[Date.prototype.toLocaleDateString,Date.prototype.toLocaleString,Date.prototype.toLocaleTimeString];
+    Date.prototype.toLocaleDateString=Date.prototype.toLocaleString=Date.prototype.toLocaleTimeString=function(){return '14.12.2026 (this phone\\u2019s locale)';};
+    try{o.a=monDYText(${D1});o.b=monDYText(${D2});o.c=monDYText(${D3});o.bad=monDYText(NaN);
+      window.__packetFixture={v:1,t:Date.now(),expires:${D1},site:'1 Polish Ln',builder:'B',sub:'S',tradeLabel:'Plumbing',start:Date.now(),end:Date.now()+864e5,signed:true,specs:[],docs:[],q:[],ctx:{}};
+      state.session={role:'builder',name:'You'};openGuestPreview(window.__packetFixture);var f=document.querySelector('#gpBody .gp-foot');o.foot=f?f.textContent:'';o.link=f&&f.querySelector('a')?f.querySelector('a').textContent:'';closeGuestPreview();}
+    finally{Date.prototype.toLocaleDateString=keep[0];Date.prototype.toLocaleString=keep[1];Date.prototype.toLocaleTimeString=keep[2];}return o;})()`);
+  t('Agency 10 · the footer date is "Mon D, YYYY": Dec 14, 2026 / Jan 3, 2027 / Jul 9, 2026, with the year, whatever the phone’s locale says',loc.a==='Dec 14, 2026'&&loc.b==='Jan 3, 2027'&&loc.c==='Jul 9, 2026'&&loc.bad==='',JSON.stringify(loc));
+  t('Agency 10 · the packet preview footer reads "Sent with SitePlumb · this link expires Dec 14, 2026" even when toLocaleDateString says something else',/^Sent with SitePlumb · this link expires Dec 14, 2026/.test(loc.foot||''),JSON.stringify(loc.foot));
+  const fmtP=(()=>{try{const m=/function monDYText\(ms\)\{[^\n]*\}/.exec(PH);return m?new Function(m[0]+';return monDYText;')():null;}catch(e){return null;}})();
+  t('Agency 10 · app/p.html (the crew’s real page) has the same formatter and its footer uses it',!!fmtP&&fmtP(D1)==='Dec 14, 2026'&&fmtP(D2)==='Jan 3, 2027'&&/this link expires '\+monDYText\(g\.expires\|\|Date\.now\(\)\)/.test(PH)&&!/this link expires '\+new Date/.test(PH)&&!/this link expires '\+new Date/.test(SRC));
+
+  /* row 11 · one sentence for both */
+  $("state.session={role:'client',site:'p3'};document.getElementById('iNote').value='';ideaPhotoId=null;try{submitIdea();}catch(e){}");const t11a=one();
+  $("document.getElementById('cNote').value='';concernPhotoId=null;try{submitConcern();}catch(e){}");const t11b=one();
+  t('Agency 11 · Share an idea and Raise a concern both say "Add a note or a photo"',t11a==='Add a note or a photo'&&t11b==='Add a note or a photo'&&!/Add a photo or a note/.test(SRC),JSON.stringify([t11a,t11b]));
+
+  /* row 12 · the one quiet line: exactly "Builders: see how SitePlumb works" on the crew packet, homeowner portal and closeout PDF */
+  const ONE='Builders: see how SitePlumb works';
+  t('Agency 12 · the crew packet (p.html and the in-app preview) carries exactly "Builders: see how SitePlumb works"',loc.link===ONE&&/rel="noopener">Builders: see how SitePlumb works<\/a>/.test(PH)&&/rel="noopener">Builders: see how SitePlumb works<\/a>/.test(SRC),JSON.stringify(loc.link));
+  t('Agency 12 · the homeowner portal line and the closeout PDF footer say exactly the same words',sH.ref===ONE&&$("HOUSE_EXPORT_FOOT")===ONE&&!/see how SitePlumb works at siteplumb\.com/.test(SRC),JSON.stringify([sH.ref,$("HOUSE_EXPORT_FOOT")]));
+
+  /* row 13 · the Example's own text */
+  t('Agency 13 · the Example says "walkthrough with homeowner" (twice) and "Crown molding"; "walkthrough with client" and "moulding" are gone',(SRC.match(/walkthrough with homeowner\./g)||[]).length===2&&(SRC.match(/Crown molding/g)||[]).length===2&&!/walkthrough with client|moulding/i.test(SRC));
+
+  /* row 14 · shipped in 2.578.0: the same words, checked again here so a later edit cannot drift */
+  const so=J("SIGN_OUT_UNSENT");
+  t('Agency 14 · the sign-out box: "Sign out?", the "may be lost" body (the other body is not true when someone else signs in next), Stay signed in, Sign out anyway',so.title==='Sign out?'&&fold(so.body)==="Some changes on this phone haven't reached SitePlumb yet. If you sign out now, they may be lost."&&so.stay==='Stay signed in'&&so.go==='Sign out anyway',JSON.stringify(so));
+
+  /* run 5 · the house page's budget line IS the Money sheet's reading (display only) */
+  const pk=J(`(function(){var out=[];var s=state.session;[{role:'builder',name:'You'},{role:'builder',name:'Pat',member:true,rpRole:'pm',gates:{moneyJob:true,moneyCo:false}}].forEach(function(se){state.session=se;
+      state.projects.forEach(function(p0){var p=JSON.parse(JSON.stringify(p0));p.invoices=[];p.selections=[];p.payments=[];
+        var line=houseMoneyLine(p).replace(/\\u00a0/g,' ');var hero=moneyTotHTML(p).replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim();var cs=costSummary(p);
+        var hOn=/^On budget/.test(hero),hNone=/^No budget yet/.test(hero),hOver=/Over budget, projected/.test(hero),hUnder=/Under budget, projected/.test(hero);
+        var hAmt=(hero.match(/\\$[\\d,]+(?:\\.\\d\\d)?/)||[''])[0],lAmt=(line.match(/\\$[\\d,]+(?:\\.\\d\\d)?/)||[''])[0];
+        var ok=hNone?!/^Under|^On budget|over budget$/.test(line):hOn?line==='On budget':hUnder?(/^Under budget/.test(line)&&hAmt===lAmt):hOver?(/over budget$/.test(line)&&!/^Under|^On/.test(line)):false;
+        out.push({id:String(p0.id),who:se.name,line:line,hero:hero.slice(0,48),ok:ok});});});state.session=s;return out;})()`);
+  t('run 5 · on every house, for the owner and a PM, the house page’s budget line agrees with the Money sheet’s hero (On budget, No budget yet, the amount under, or over)',Array.isArray(pk)&&pk.length>=20&&pk.every(x=>x.ok)&&pk.filter(x=>/^On budget/.test(x.hero)).length>=6,JSON.stringify((pk||[]).filter(x=>!x.ok).slice(0,3)));
+  const fs47=J(`(function(){var p=state.projects.find(function(x){return /47205 Fieldstone/.test(x.street||'');});if(!p)return null;state.session={role:'builder',name:'You'};
+      var q=JSON.parse(JSON.stringify(p));q.invoices=[];q.selections=[];q.payments=[];return {line:houseMoneyLine(q).replace(/\\u00a0/g,' '),hero:moneyTotHTML(q).replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim().slice(0,60)};})()`);
+  t('run 5 · 47205 Fieldstone Dr: the house page and the Money sheet both say On budget (it was "Under budget · $232,100.00 left" against "On budget")',!!fs47&&fs47.line==='On budget'&&/^On budget/.test(fs47.hero),JSON.stringify(fs47));
+  t('run 5 · display only: houseBudgetLine reads the stored budget and projected, writes nothing, and the Money hero is unchanged',!/persist\(|Data\.|state\./.test($("String(houseBudgetLine)"))&&/Over budget, projected/.test(SRC)&&/Under budget, projected/.test(SRC)&&/Projected to land exactly on budget/.test(SRC));
+
+  /* run 5 · the builder house header and the toast (layout; qa-copy.js measures them in WebKit and Firefox in CI) */
+  t('run 5 · the house header wraps a long street to two lines, the status is the compact line, the toast is max-content wide; qa-copy.js measures all three',
+    /header \.hn-name\{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;/.test(SRC)&&/#hdrSync\{align-self:flex-start;/.test(SRC)&&/#hdrSync:not\(\.lost\):not\(\.refused\)\{background:none;/.test(SRC)&&/z-index:var\(--z-toast\);width:max-content;max-width:min\(92vw,420px\)/.test(SRC)
+    &&/copyPolishCheck/.test(fs.readFileSync(path.join(__dirname,'qa-smoke.js'),'utf8'))&&fs.existsSync(path.join(__dirname,'qa-copy.js')));
+  /* the calendar legend stays as it is (Peter 12/7, recommended option): its rows keep the 20px/27px layout; nothing in this PR touches it */
+  t('run 5 · the calendar crew legend keeps its 2.578.0 layout (Peter 12/7: leave it; change it with the calendar redesign, then update this line)',SRC.indexOf('.cal-legend{display:flex;flex-wrap:wrap;gap:7px 12px;padding:var(--s-4) var(--s-1) var(--s-1);}')>=0&&SRC.indexOf('.cal-legend .li{display:flex;align-items:center;gap:6px;font-size:var(--t-xs);color:var(--ink-2);}')>=0);
+
+  $("window.toast=window.__cpO;state.session="+sesSnap+";state.activeId="+actSnap+";true");
 })();
 
 /* ════ REPORT ════ */

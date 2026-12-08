@@ -413,6 +413,8 @@
   .hn-sub:empty{display:none;}
   #siteCity:not(:empty)+#siteWx:not(:empty)::before{content:" · ";white-space:pre;}
   header .hn-btn{flex:1 1 auto;width:100%;}
+  /* 2.579.0 (run 5, builder house header): a long street wraps to a second line (two at most) instead of being cut to "5120 Linden Ri…" */
+  header .hn-name{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-overflow:clip;}
   header:has(> #backBtn.show) .brand{display:none;}
   header:has(> #backBtn.show){justify-content:flex-start;gap:var(--s-2);align-items:center;}
   header:has(> #backBtn.show) .back-btn{flex:0 0 auto;margin-top:0;}
@@ -1221,6 +1223,10 @@
   .usage-row .ur-ev{margin-top:var(--s-1);color:var(--dust-2);font-size:var(--t-xs);line-height:1.55;}
   @keyframes pulse{50%{opacity:.35;}}
   .hdr-sync{position:absolute;top:max(20px,var(--top-edge));right:18px;}
+  /* 2.579.0 (run 5): on the house page the status is the book's compact line, small and muted at the page's left edge, not a capsule stretched across the phone.
+     The two states a person can tap (Sign in again, Not saved) keep their capsule so they stay easy to see and hit. */
+  #hdrSync{align-self:flex-start;margin:0 var(--s-6) var(--s-2);}
+  #hdrSync:not(.lost):not(.refused){background:none;border-color:transparent;padding:0;font-weight:500;line-height:1.25;}
 
   /* ───── crew view ───── */
   .subview{position:absolute;inset:0;background:var(--paper);display:none;flex-direction:column;overflow:hidden;}
@@ -2207,7 +2213,7 @@ h3,.title-row{font-size:var(--t-lg);font-family:var(--f-sans);font-weight:600;le
 .empty{padding:var(--s-7) var(--s-4);text-align:center;color:var(--ink-3);font-size:var(--t-md);line-height:1.5;}
 .empty b{display:block;color:var(--ink);font-size:var(--t-lg);margin-bottom:var(--s-2);}
 .toast{position:fixed;left:50%;bottom:calc(var(--s-6) + env(safe-area-inset-bottom));transform:translateX(-50%);
-  z-index:var(--z-toast);max-width:min(92vw,420px);padding:var(--s-3) var(--s-5);
+  z-index:var(--z-toast);width:max-content;max-width:min(92vw,420px);padding:var(--s-3) var(--s-5);   /* 2.579.0: width:max-content, or a fixed box at left:50% is only half the phone wide and a long sentence stacks five lines high */
   background:var(--ink);color:var(--surface);border-radius:var(--r);font-size:var(--t-md);box-shadow:var(--shadow-lift);}
 
 /* ── Migration rule: any old tile-grid container that now hosts a .hero
@@ -4541,7 +4547,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
       <button class="exc-reset hit44" onclick="resetDemo()">Start over</button>
       <button class="exc-exit hit44" onclick="exitDemo()">Exit</button>
     </span>
-    <a class="exc-link" href="mailto:hello@siteplumb.com?subject=Zoom%20onboarding">Like it? Free Zoom setup</a>
+    <a class="exc-link" href="mailto:hello@siteplumb.com?subject=Zoom%20onboarding">Like it? Book a free Zoom setup</a>
   </div>
 
   <div id="tourOrb"></div>
@@ -5100,7 +5106,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 <div class="sheet-body">
 <div class="sub fs-sm c-ink-2 mt-1 ml-0 mr-0 mb-3 ta-c" id="readySub"></div>
       <div id="readyList"></div>
-      <div class="modal-note">Marks the crew <b>Cleared to start</b> on the board with a timestamp. Until devices are synced, this is a local marker — it doesn’t ping their phone yet.</div>
+      <div class="modal-note">Marks the crew <b>Cleared to start</b> on the board with a timestamp. For now, this only shows on your screen. It doesn’t alert their phone yet.</div>
 </div>
 <div class="leave-bar sheet-foot"><button class="btn btn-secondary" onclick="closeReady()"><span>Done</span></button></div></div>
   </div>
@@ -5239,7 +5245,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.578.0 - Money paid always counts and two phones keep both dates';   /* 12/7: 2.578.0 (break-it fixes, run A): a live payment on a void invoice still counts as received and lists as "on void INV-001"; an invoice with live payments is not voided; a payment this phone made on an invoice another phone voided is kept as a loose payment; a credit is at most what is still due; a booking or stage window changed on two phones keeps both (this phone's dates go to a builders-only Field Note); two builder phones that numbered two new notes alike keep both as ordinary notes; sign-out asks first while changes have not reached SitePlumb. */
+const PLUMB_VERSION='2.579.0 - Plainer words for builders, crews and homeowners, and one budget line';   /* 12/7: 2.579.0 (Agency copy batch 12/7, rows 1 to 14, word for word; run 5 choices: the house page budget line is the Money sheet’s reading, the builder house header wraps the street). 2.578.0 (break-it fixes, run A): a live payment on a void invoice still counts as received and lists as "on void INV-001"; an invoice with live payments is not voided; a payment this phone made on an invoice another phone voided is kept as a loose payment; a credit is at most what is still due; a booking or stage window changed on two phones keeps both (this phone's dates go to a builders-only Field Note); two builder phones that numbered two new notes alike keep both as ordinary notes; sign-out asks first while changes have not reached SitePlumb. */
 /* previous: 2.576.0 - Notes and payments made with no signal sync later, once. */   /* 12/7: 2.576.0 (break-it run 4, offline and a bad signal): one note numberer (noteNewId), so a crew's or homeowner's note never tries the house record and never takes a builder's number (and phones that already did heal); a sent invoice changed with no signal is merged at the pull, not replaced; Void payment finds the payment by id; a full phone still sends the change; an update never reloads over typed words; a photo queued by one account waits for it. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
@@ -5258,8 +5264,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1799372800000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.578.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799380000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.579.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -5411,7 +5417,7 @@ function sampleState(){
         logs:[
           {date:ds(0),t:Date.now()-3e6,text:'Excavation crew at the house. Topsoil stripped, footings staked. Clear, 61°. Soils engineer scheduled for NE corner.'},
           {date:ds(1),t:Date.now()-D,text:'Silt fence and tree protection installed, lot staked to plan. Light rain AM, cleared by noon.'},
-          {date:ds(2),t:Date.now()-2*D,text:'Pre-construction walkthrough with client. Confirmed setbacks, driveway location, and lockbox.'}
+          {date:ds(2),t:Date.now()-2*D,text:'Pre-construction walkthrough with homeowner. Confirmed setbacks, driveway location, and lockbox.'}
         ],
         docs:[
           {aud:'homeowner',n:'Construction Contract.pdf',m:'Signed · May 9',k:'pdf'},
@@ -5442,7 +5448,7 @@ function sampleState(){
           {id:9,room:'Exterior',cat:'Flatwork / Concrete',item:'Driveway — broom-finish concrete',status:'selected',approved:true,price:0,spec:{}},
           {id:10,room:'Exterior',cat:'Site Work',item:'Site grading + silt fence per plan',status:'installed',approved:true,price:0,spec:{}}
         ],
-        packetSignoff:{excav:{builder:{by:'Builder',at:Date.now()-3*D},homeowner:{by:'Buyer',at:Date.now()-3*D}}},
+        packetSignoff:{excav:{builder:{by:'Builder',at:Date.now()-3*D},homeowner:{by:'homeowner',at:Date.now()-3*D}}},
         payments:[],
         invoices:[{id:'inv_p1_1',no:'INV-001',title:'Exterior selections',due:ds(-10),items:[{label:'Fiber-cement siding upgrade — Exterior',amount:1200,selId:2}],total:1200,status:'sent',t:Date.now()-6*D,sentBy:'You',payments:[{id:'ip1',amount:600,date:ds(12),note:'Upgrade deposit'}]}],
         selNotes:'Homeowner to confirm cabinet color before framing. Standard lighting and plumbing-fixture allowances apply.',
@@ -5508,13 +5514,13 @@ function sampleState(){
           {id:5,room:'Primary Bath',cat:'Tile',item:'Marble hex',status:'ordered',approved:true,price:600,invoicedIn:'inv_p2_1',spec:{pattern:'Hex, straight set',grout:'Warm gray'}},
           {id:6,room:'Whole House',cat:'Plumbing Fixtures',item:'Brushed brass / matte black',status:'ordered',approved:true,price:850,invoicedIn:'inv_p2_1',note:'Rough-in dimensions being confirmed on site',spec:{finish:'Brushed brass / matte black',height:'Standard'}},
           {id:7,room:'Whole House',cat:'Lighting & Electrical',item:'Fixture schedule',status:'selected',approved:false,note:'Waiting for the homeowner to approve the dining pendant and switch placement',spec:{locations:'Per lighting plan rev B'},price:0},
-          {id:8,room:'Main Floor',cat:'Trim & Millwork',item:'Crown moulding — main floor',status:'ordered',approved:true,price:1500,invoicedIn:'inv_p2_1',spec:{profile:'3-piece crown',finish:'Painted to match trim'}},
+          {id:8,room:'Main Floor',cat:'Trim & Millwork',item:'Crown molding — main floor',status:'ordered',approved:true,price:1500,invoicedIn:'inv_p2_1',spec:{profile:'3-piece crown',finish:'Painted to match trim'}},
           {id:9,room:'Bedrooms',cat:'Flooring',item:'Carpet in bedrooms (credit vs. hardwood)',status:'selected',approved:true,price:-700,spec:{direction:'N/A (carpet)'}},
           {id:10,room:'Great Room',cat:'Mechanical (HVAC / Fireplace)',item:'Direct-vent linear fireplace',status:'selected',approved:false,price:2200,note:'Thermostat locations + fireplace framing TBD before HVAC rough',spec:{surround:'Drywall flush, no mantel',zoning:'2-zone'}}
         ],
-        packetSignoff:{windows:{builder:{by:'Builder',at:Date.now()-25*D},homeowner:{by:'Buyer',at:Date.now()-24*D}},cabinets:{builder:{by:'Builder',at:Date.now()-9*D},homeowner:{by:'Buyer',at:Date.now()-8*D}},counter:{builder:{by:'Builder',at:Date.now()-7*D},homeowner:{by:'Buyer',at:Date.now()-7*D}},appliance:{builder:{by:'Builder',at:Date.now()-7*D},homeowner:{by:'Buyer',at:Date.now()-6*D}},floor:{builder:{by:'Builder',at:Date.now()-10*D},homeowner:{by:'Buyer',at:Date.now()-10*D}}},
+        packetSignoff:{windows:{builder:{by:'Builder',at:Date.now()-25*D},homeowner:{by:'homeowner',at:Date.now()-24*D}},cabinets:{builder:{by:'Builder',at:Date.now()-9*D},homeowner:{by:'homeowner',at:Date.now()-8*D}},counter:{builder:{by:'Builder',at:Date.now()-7*D},homeowner:{by:'homeowner',at:Date.now()-7*D}},appliance:{builder:{by:'Builder',at:Date.now()-7*D},homeowner:{by:'homeowner',at:Date.now()-6*D}},floor:{builder:{by:'Builder',at:Date.now()-10*D},homeowner:{by:'homeowner',at:Date.now()-10*D}}},
         inspMeta:{site:{date:ds(38),docName:'Footing inspection card'},foundation:{date:ds(28),docName:'Foundation inspection report'},roughin:{date:ds(-3)},rough_elec:{date:ds(-5)}},
-        invoices:[{id:'inv_p2_1',no:'INV-001',title:'Selections — kitchen & baths',due:ds(-6),items:[{label:'Quartz countertops upgrade',amount:1850,selId:3},{label:'Marble hex tile — primary bath',amount:600,selId:5},{label:'Plumbing fixtures — brass/black',amount:850,selId:6},{label:'Crown moulding — main floor',amount:1500,selId:8}],total:4800,status:'sent',t:Date.now()-9*D,sentBy:'You',payments:[{id:'ip1',amount:1000,date:ds(45),note:'Upgrade deposit'},{id:'ip2',amount:2000,date:ds(8),note:'Partial payment'}]}],
+        invoices:[{id:'inv_p2_1',no:'INV-001',title:'Selections — kitchen & baths',due:ds(-6),items:[{label:'Quartz countertops upgrade',amount:1850,selId:3},{label:'Marble hex tile — primary bath',amount:600,selId:5},{label:'Plumbing fixtures — brass/black',amount:850,selId:6},{label:'Crown molding — main floor',amount:1500,selId:8}],total:4800,status:'sent',t:Date.now()-9*D,sentBy:'You',payments:[{id:'ip1',amount:1000,date:ds(45),note:'Upgrade deposit'},{id:'ip2',amount:2000,date:ds(8),note:'Partial payment'}]}],
         payments:[],
         selNotes:'All-electric mechanicals. Crown at main floor only. Lighting allowance standard — homeowner sign-off pending on dining pendant.',
         siteAccess:{gate:'4417',parking:'Street only. Keep the drive clear for the oak.',power:'Temp pole at the drive. Hose bib on the north side.',dumpster:'Dumpster at the curb. Porta-john by the garage.',contact:'Mike Torres, super',phone:'(248) 555-0142',note:'Lockbox on the side door.'},
@@ -5552,7 +5558,7 @@ function sampleState(){
           {id:7,cap:'Light fixtures hung, electrical trim-out complete',area:'Whole House',crew:'Electrical',issue:false,sw:'dark',t:Date.now()-7*D,day:103,sample:true,share:true}
         ],
         logs:[
-          {date:ds(0),t:Date.now()-7e6,text:'Punch walkthrough with client. Trim touch-ups and cabinet adjustment logged. Final cleaning Friday, final inspection requested. Clear, 70°.'},
+          {date:ds(0),t:Date.now()-7e6,text:'Punch walkthrough with homeowner. Trim touch-ups and cabinet adjustment logged. Final cleaning Friday, final inspection requested. Clear, 70°.'},
           {date:ds(3),t:Date.now()-3*D,text:'Landscaping regrade at NW downspout complete. Positive drainage confirmed.'},
           {date:ds(5),t:Date.now()-5*D,text:'Interior paint finished, trim final coat. Fixtures and hardware installed.'},
           {date:ds(9),t:Date.now()-9*D,text:'White oak flooring finished throughout main level. Protection down for remaining trades.',share:true}
@@ -5593,7 +5599,7 @@ function sampleState(){
           {id:10,room:'Exterior',cat:'Landscaping / Hardscape',item:'Final grade + sod + foundation plantings',status:'selected',approved:true,price:0,spec:{}}
         ],
         selNotes:'Finishes complete; punch items in progress before final inspection. Exterior colors approved. Stamped patio.',
-        packetSignoff:{cabinets:{builder:{by:'Builder',at:Date.now()-30*D},homeowner:{by:'Buyer',at:Date.now()-29*D}},counter:{builder:{by:'Builder',at:Date.now()-28*D},homeowner:{by:'Buyer',at:Date.now()-28*D}},appliance:{builder:{by:'Builder',at:Date.now()-20*D},homeowner:{by:'Buyer',at:Date.now()-19*D}},floor:{builder:{by:'Builder',at:Date.now()-15*D},homeowner:{by:'Buyer',at:Date.now()-14*D}},elec:{builder:{by:'Builder',at:Date.now()-8*D},homeowner:{by:'Buyer',at:Date.now()-7*D}},paint:{builder:{by:'Builder',at:Date.now()-6*D},homeowner:{by:'Buyer',at:Date.now()-5*D}}},
+        packetSignoff:{cabinets:{builder:{by:'Builder',at:Date.now()-30*D},homeowner:{by:'homeowner',at:Date.now()-29*D}},counter:{builder:{by:'Builder',at:Date.now()-28*D},homeowner:{by:'homeowner',at:Date.now()-28*D}},appliance:{builder:{by:'Builder',at:Date.now()-20*D},homeowner:{by:'homeowner',at:Date.now()-19*D}},floor:{builder:{by:'Builder',at:Date.now()-15*D},homeowner:{by:'homeowner',at:Date.now()-14*D}},elec:{builder:{by:'Builder',at:Date.now()-8*D},homeowner:{by:'homeowner',at:Date.now()-7*D}},paint:{builder:{by:'Builder',at:Date.now()-6*D},homeowner:{by:'homeowner',at:Date.now()-5*D}}},
         invoices:[{id:'inv_p3_1',no:'INV-001',title:'Selections — finals',due:ds(25),items:[{label:'Marble hex premium — primary bath',amount:600,selId:6},{label:'French doors — study',amount:1200,selId:8},{label:'Insulated garage door + openers',amount:1400,selId:9}],total:3200,status:'paid',paidAt:Date.now()-18*D,t:Date.now()-30*D,sentBy:'You',payments:[{id:'ip1',amount:3200,date:ds(18),note:'Paid in full'}]},{id:'inv_p3_2',no:'INV-002',title:'Final draw — substantial completion',due:ds(-7),items:[{label:'Final construction draw',amount:2500}],total:2500,status:'sent',t:Date.now()-3*D,sentBy:'You',payments:[]}],
         payments:[],
         jurisdiction:{city:'Birmingham, MI',system:'BS&A Online',portalUrl:'https://bsaonline.com',inbox:'741-whitaker-ave@inbox.plumb.app',feed:[
@@ -5757,7 +5763,7 @@ function sampleState(){
           {id:11,room:'Garage',cat:'Garage Doors',item:'Carriage-style insulated',status:'selected',approved:true,price:0,spec:{}}
         ],
         selNotes:'Windows and fireplace ordered - both long-lead. Cabinet stain sample is the next hard deadline: due before drywall so the floor finisher can match.',
-        packetSignoff:{windows:{builder:{by:'Builder',at:Date.now()-8*D},homeowner:{by:'Buyer',at:Date.now()-7*D}}},
+        packetSignoff:{windows:{builder:{by:'Builder',at:Date.now()-8*D},homeowner:{by:'homeowner',at:Date.now()-7*D}}},
         payments:[],
         invoices:[{id:'inv_p6_1',no:'INV-001',title:'Selections - windows and fireplace',due:ds(-8),items:[{label:'Window upgrade - black-clad',amount:2100,selId:1},{label:'Fireplace + stone surround',amount:1800,selId:5}],total:3900,status:'sent',t:Date.now()-7*D,sentBy:'You',payments:[{id:'ip1',amount:1500,date:ds(4),note:'Deposit'}]}],
         jurisdiction:{city:'Rochester Hills, MI',system:'AccessMyGov',portalUrl:'https://www.accessmygov.com',inbox:'3117-juniper-ln@inbox.plumb.app',feed:[
@@ -5818,7 +5824,7 @@ function sampleState(){
           {id:10,room:'Bath',cat:'Trim & Millwork',item:'Mirrors + bath accessories',status:'pending',approved:false,price:0,spec:{}}
         ],
         selNotes:'Everything ordered except paint colors and bath accessories. Paint is the critical path - homeowner sign-off due Friday or drywall finish waits.',
-        packetSignoff:{cabinets:{builder:{by:'Builder',at:Date.now()-16*D},homeowner:{by:'Buyer',at:Date.now()-15*D}},floor:{builder:{by:'Builder',at:Date.now()-12*D},homeowner:{by:'Buyer',at:Date.now()-12*D}}},
+        packetSignoff:{cabinets:{builder:{by:'Builder',at:Date.now()-16*D},homeowner:{by:'homeowner',at:Date.now()-15*D}},floor:{builder:{by:'Builder',at:Date.now()-12*D},homeowner:{by:'homeowner',at:Date.now()-12*D}}},
         payments:[],
         invoices:[{id:'inv_p7_1',no:'INV-001',title:'Selections - kitchen and bath upgrades',due:ds(20),items:[{label:'Naval island upgrade',amount:850,selId:3},{label:'Penny round bath floor',amount:400,selId:5},{label:'Matte black plumbing package',amount:1500,selId:8}],total:2750,status:'paid',paidAt:Date.now()-11*D,t:Date.now()-19*D,sentBy:'You',payments:[{id:'ip1',amount:2750,date:ds(11),note:'Paid in full'}]}],
         jurisdiction:{city:'Berkley, MI',system:'BS&A Online',portalUrl:'https://bsaonline.com',inbox:'2209-elmhurst-ave@inbox.plumb.app',feed:[
@@ -5885,7 +5891,7 @@ function sampleState(){
           {id:12,room:'Exterior',cat:'Landscaping / Hardscape',item:'Bluestone walk + foundation plantings',status:'selected',approved:true,price:0,spec:{}}
         ],
         selNotes:'One decision left: primary closet built-ins, three-week shop lead, needed this week. Everything else approved and moving.',
-        packetSignoff:{cabinets:{builder:{by:'Builder',at:Date.now()-40*D},homeowner:{by:'Buyer',at:Date.now()-39*D}},counter:{builder:{by:'Builder',at:Date.now()-30*D},homeowner:{by:'Buyer',at:Date.now()-30*D}},appliance:{builder:{by:'Builder',at:Date.now()-28*D},homeowner:{by:'Buyer',at:Date.now()-27*D}},floor:{builder:{by:'Builder',at:Date.now()-20*D},homeowner:{by:'Buyer',at:Date.now()-19*D}},paint:{builder:{by:'Builder',at:Date.now()-14*D},homeowner:{by:'Buyer',at:Date.now()-13*D}}},
+        packetSignoff:{cabinets:{builder:{by:'Builder',at:Date.now()-40*D},homeowner:{by:'homeowner',at:Date.now()-39*D}},counter:{builder:{by:'Builder',at:Date.now()-30*D},homeowner:{by:'homeowner',at:Date.now()-30*D}},appliance:{builder:{by:'Builder',at:Date.now()-28*D},homeowner:{by:'homeowner',at:Date.now()-27*D}},floor:{builder:{by:'Builder',at:Date.now()-20*D},homeowner:{by:'homeowner',at:Date.now()-19*D}},paint:{builder:{by:'Builder',at:Date.now()-14*D},homeowner:{by:'homeowner',at:Date.now()-13*D}}},
         payments:[],
         invoices:[
           {id:'inv_p8_1',no:'INV-001',title:'Selections - kitchen and bath',due:ds(30),items:[{label:'Range + custom hood upgrade',amount:1250,selId:3},{label:'Marble herringbone premium',amount:1900,selId:4}],total:3150,status:'paid',paidAt:Date.now()-22*D,t:Date.now()-35*D,sentBy:'You',payments:[{id:'ip1',amount:3150,date:ds(22),note:'Paid in full'}]},
@@ -5948,7 +5954,7 @@ function sampleState(){
           {id:10,room:'Exterior',cat:'Landscaping / Hardscape',item:'Sod + irrigation + paver walk',status:'installed',approved:true,price:1100,invoicedIn:'inv_p9_1',spec:{}}
         ],
         selNotes:'Complete record - every selection installed and archived with its spec. This is what a closed job looks like.',
-        packetSignoff:{cabinets:{builder:{by:'Builder',at:Date.now()-120*D},homeowner:{by:'Buyer',at:Date.now()-119*D}},floor:{builder:{by:'Builder',at:Date.now()-100*D},homeowner:{by:'Buyer',at:Date.now()-99*D}},paint:{builder:{by:'Builder',at:Date.now()-80*D},homeowner:{by:'Buyer',at:Date.now()-79*D}}},
+        packetSignoff:{cabinets:{builder:{by:'Builder',at:Date.now()-120*D},homeowner:{by:'homeowner',at:Date.now()-119*D}},floor:{builder:{by:'Builder',at:Date.now()-100*D},homeowner:{by:'homeowner',at:Date.now()-99*D}},paint:{builder:{by:'Builder',at:Date.now()-80*D},homeowner:{by:'homeowner',at:Date.now()-79*D}}},
         payments:[],
         invoices:[
           {id:'inv_p9_1',no:'INV-003',title:'Selections - final upgrades',due:ds(60),items:[{label:'Window upgrade',amount:1400,selId:5},{label:'Tile upgrades - baths',amount:700,selId:6},{label:'Landscape + paver walk',amount:1100,selId:10}],total:3200,status:'paid',paidAt:Date.now()-45*D,t:Date.now()-70*D,sentBy:'You',payments:[{id:'ip1',amount:3200,date:ds(45),note:'Paid in full'}]},
@@ -6001,8 +6007,8 @@ function sampleState(){
           {id:3,room:'Exterior',cat:'Roofing',item:'Architectural shingle, Charcoal',status:'installed',approved:true,price:0,spec:{}},
           {id:4,room:'Whole House',cat:'Windows',item:'Black-clad single-hung',status:'installed',approved:true,price:0,spec:{operation:'Single-hung',hardware:'Matte black'}},
           {id:5,room:'Kitchen',cat:'Cabinets',item:'Shaker overlay, White - spec package',status:'ordered',approved:true,price:0,spec:{finish:'White, painted',hardware:'Matte black'}},
-          {id:6,room:'Kitchen',cat:'Countertops',item:'HELD FOR BUYER - quartz allowance',status:'pending',approved:false,note:'Held open so a buyer can personalize - decision window closes at drywall',price:0,spec:{}},
-          {id:7,room:'Whole House',cat:'Flooring',item:'HELD FOR BUYER - flooring allowance',status:'pending',approved:false,note:'Held open so a buyer can personalize - decision window closes at drywall',price:0,spec:{}},
+          {id:6,room:'Kitchen',cat:'Countertops',item:'HELD FOR HOMEOWNER - quartz allowance',status:'pending',approved:false,note:'Held open so a buyer can personalize - decision window closes at drywall',price:0,spec:{}},
+          {id:7,room:'Whole House',cat:'Flooring',item:'HELD FOR HOMEOWNER - flooring allowance',status:'pending',approved:false,note:'Held open so a buyer can personalize - decision window closes at drywall',price:0,spec:{}},
           {id:8,room:'Whole House',cat:'Plumbing Fixtures',item:'Matte black spec package',status:'selected',approved:true,price:0,spec:{finish:'Matte black'}},
           {id:9,room:'Whole House',cat:'Lighting & Electrical',item:'Spec fixture package',status:'selected',approved:true,price:0,spec:{locations:'Per plan'}}
         ],
@@ -7570,9 +7576,9 @@ function teamInviteAnchor(){try{const uid=Sync.uid||'';
   const p=(state.projects||[]).find(x=>on[String(x.id)]&&ownsHouse(x,uid));return p?String(p.id):'';}catch(e){return '';}}
 async function mintTeamInvite(){
   const d=_teamInv;if(!d)return;
-  if(appMode()!=='real'){toast('Invites work in Live mode');return;}
+  if(appMode()!=='real'){toast('Invites work in your own houses, not the Example.');return;}
   if(accountGone('invite'))return;
-  if(!Sync.ready()){toast('Connect sync first (workbench)');return;}
+  if(!Sync.ready()){toast('This phone isn\u2019t connected to SitePlumb yet. Check your connection and try again.');return;}
   /* #1 (2.509.0): the rules take a team code only from the owner of the house it
      names (siteId is the proof of ownership; the claim still reaches every house
      the owner owns). */
@@ -8412,7 +8418,7 @@ function openSetupReview(){
 let setupStep=0,setupDraft=null;
 const SETUP_LEVELS=[
   {id:'production',n:'Production',d:'Set plans, limited options. SitePlumb keeps selections short and pre-answers most install specs.'},
-  {id:'semi',n:'Semi-custom',d:'Buyers choose within your lines. The balanced default — selections and spec sheets per trade.'},
+  {id:'semi',n:'Semi-custom',d:'Homeowners choose within your lines. The balanced default — selections and spec sheets per trade.'},
   {id:'custom',n:'Full custom',d:'Anything goes. Every selection open, full spec sheets, homeowner decisions tracked closely.'}];
 function openSetup(){
   setupDraft=Object.assign({company:'',customLevel:'semi',subRoster:[]},orgPrefs());
@@ -8576,7 +8582,7 @@ function openImportFor(siteId){
   renderImport();document.getElementById('startScrim').classList.add('show');}
 function renderImport(){
   const el=document.getElementById('startBody');if(!el)return;
-  document.getElementById('startTitle').textContent='Bring in a job';
+  document.getElementById('startTitle').textContent='Bring in a house';
   const p=impSite();const site=p?(p.street||p.name):null;
   if(!p){
     el.innerHTML=`
@@ -8588,7 +8594,7 @@ function renderImport(){
     return;
   }
   // Step 2: catch the build up to reality, then offer the import on-ramps.
-  document.getElementById('startTitle').textContent=_importEdit?('Edit \u2014 '+site):'Bring in a job';
+  document.getElementById('startTitle').textContent=_importEdit?('Edit \u2014 '+site):'Bring in a house';
   const SS=stagesFor(p);const curId=(SS[curIdxOf(p)]||{}).id||'__done';
   const subCount=(p.subs||[]).length;const photoCount=(p.items||[]).filter(it=>it.photoId||it.fileUrl).length;
   const doneBtn=_importEdit
@@ -8612,11 +8618,11 @@ function renderImport(){
 function impDoneEdit(){_importSiteId=null;_importEdit=false;closeStart();try{showOverview();}catch(e){}toast('Updated');}
 function impCreateSite(){
   const v=(document.getElementById('impSite')||{value:''}).value.trim();
-  if(!v){toast('Name the job first');return;}
+  if(!v){toast('Name the house first');return;}
   const teardown=!!(document.getElementById('impTeardown')||{}).checked;
   const id='p'+Date.now().toString(36);
   Data.addProject({id,name:v,street:v,city:'',state:'',teardown,inboxToken:genInboxToken(),items:[],logs:[],docs:[],subs:[],stageDone:{},permits:[],inspections:{},selections:[],selNotes:'',payments:[],members:{},memberInfo:{},invites:[],jurisdiction:{city:'',state:'',system:'',portalUrl:'',inbox:slug(v||id)+'@inbox.plumb.app',feed:[]},nextId:100});
-  _importSiteId=id;Data.setActive(id);logEvent('siteImported',v);renderImport();renderAll();toast('Job created');
+  _importSiteId=id;Data.setActive(id);logEvent('siteImported',v);renderImport();renderAll();toast('House added');
 }
 /* Catch the build up: mark every stage before the chosen one complete, so the
    Build tab opens at the real current stage instead of stage one. */
@@ -8751,7 +8757,7 @@ function renderSettings(){
   let rows='';
   if(role==='builder'&&hat!=='client'&&hat!=='sub'&&!onClient){
     rows+='<div class="sec"><h2>Company</h2></div><div class="own-panel">';
-    rows+=SET_LIST_ROW(canGate('moneyCo')?'People, calendar, and invoices':'People and calendar','Also where you start a new job','closeSettings();openCompany()');
+    rows+=SET_LIST_ROW(canGate('moneyCo')?'People, calendar, and invoices':'People and calendar','Also where you start a new house','closeSettings();openCompany()');
     if(appMode()==='real'){
       if(isOrgOwner()){
         rows+=SET_LIST_ROW('Selection templates','Build style & install spec sheets','closeSettings();openPeopleMode(\'templates\')');
@@ -8787,7 +8793,7 @@ function renderSettings(){
   rows+=SET_LIST_ROW('Report a problem or idea',_fbn?(_fbn+' open '+(_fbn===1?'item':'items')):'Share a bug or suggestion with the team','closeSettings();openFeedback()');
   try{if(_evNeeded())rows+=SET_LIST_ROW('Confirm your email','Unconfirmed - this is what makes Forgot password work','closeSettings();evOpenFromSettings()');}catch(e){}
   if(role==='builder'&&hat!=='client'&&hat!=='sub'&&!onClient){
-    rows+=SET_LINK_ROW('Free Zoom setup','Your first house, set up with you on a call. Free while early.','mailto:hello@siteplumb.com?subject=Zoom%20onboarding');
+    rows+=SET_LINK_ROW('Free Zoom setup','Your first house, set up with you on a call. The call is free.','mailto:hello@siteplumb.com?subject=Zoom%20onboarding');
     rows+=SET_LINK_ROW('Email SitePlumb','hello@siteplumb.com','mailto:hello@siteplumb.com');
     rows+=SET_LINK_ROW('siteplumb.com','How SitePlumb works','https://siteplumb.com',1);
   }else if(role==='client'||hat==='client'||onClient)rows+=SET_LINK_ROW('siteplumb.com','How SitePlumb works for homeowners','https://siteplumb.com/homeowners.html',1)
@@ -9616,11 +9622,11 @@ function openInvitesHTML(skip){
 /* The example build shows a sample company instead of a dead end: the same
    Team / Homeowners / Crews tabs, filled from the demo houses. Nothing here
    makes a real code; the Invite buttons explain that and point to setting up. */
-function peopleDemoInvite(){toast('Invite codes work in your own builds, not the example. Tap Set up to start yours.');}
+function peopleDemoInvite(){toast('Invite codes work in your own houses, not the Example.');}
 function peopleDemoHTML(){
   const mode=(peopleMode==='homeowner'||peopleMode==='subs')?peopleMode:(peopleMode==='invite'||!peopleMode?'invite':'team');
   let h=peoplePills()
-    +'<div class="subrow"><div class="si"><div class="n">Example company</div><div class="d">These are sample people. In your own builds you invite real ones with a code.</div></div>'
+    +'<div class="subrow"><div class="si"><div class="n">Example company</div><div class="d">These are sample people. In your own houses you invite real ones with a code.</div></div>'
     +'<button class="lpay flex-none py-2 px-3 btn btn-quiet" onclick="closePeople();exitDemo()">Set up</button></div>';
   if(mode==='invite'){
     h+='<div class="ppl-invite-h">Invite</div><p class="mt-0 ml-0 mr-0 mb-3 c-ink-3 fs-sm">Who is this code for?</p><div class="ppl-three">'
@@ -9888,9 +9894,9 @@ function cloudCloseInvite(code){
     Sync.db.collection('invites').doc(String(code)).set({revoked:true,revokedAt:Date.now()},{merge:true}).catch(function(){});
     dropInvitePreview(code);}catch(e){}}
 async function createInvite(role,subId,opts){opts=opts||{};
-  if(appMode()!=='real'){toast('Invites work in Live mode');return;}
+  if(appMode()!=='real'){toast('Invites work in your own houses, not the Example.');return;}
   if(accountGone('invite'))return;
-  if(!Sync.ready()){toast('Connect sync first (workbench)');return;}
+  if(!Sync.ready()){toast('This phone isn\u2019t connected to SitePlumb yet. Check your connection and try again.');return;}
   if(role==='team'){
     if(opts.confirmed){
       _teamInv={rpRole:opts.rpRole||'pm',gates:opts.gates||Object.assign({},roleMacro(opts.rpRole||'pm')),setup:!!opts.setup,kind:'invite'};
@@ -10176,7 +10182,7 @@ function subsOnSite(){
    walks site → sub, skipping subs who already have a live invite, then hands off
    to the same createInvite('sub') used on the sub row. */
 function inviteHomeownerFlow(){
-  if(appMode()!=='real'){toast('Invites work in Live mode');return;}
+  if(appMode()!=='real'){toast('Invites work in your own houses, not the Example.');return;}
   const ps=state.projects||[];
   if(!ps.length){toast('Add a house first');return;}
   const open=ps.filter(p=>!(p.invites||[]).some(i=>i.role==='client'&&i.status!=='revoked'));
@@ -10186,7 +10192,7 @@ function inviteHomeownerFlow(){
     options:list.map(p=>({id:p.id,label:p.street||p.name,sub:p.city||''})),
     onPick:id=>inviteHomeownerFor(id)});}
 function inviteSubFlow(){
-  if(appMode()!=='real'){toast('Invites work in Live mode');return;}
+  if(appMode()!=='real'){toast('Invites work in your own houses, not the Example.');return;}
   const ps=state.projects||[];
   if(!ps.length){toast('Create a house and add crews first');return;}
   const pickSub=p=>{
@@ -10764,8 +10770,13 @@ function houseBudgetLine(cs){
   const lf=budgetLeft(cs);const po=(Number(cs&&cs.projected)||0)-(Number(cs&&cs.budget)||0);
   if(lf<-0.005)return fmtMoney(-lf)+'\u00a0over\u00a0budget';
   if(po>0.005)return 'Projected '+fmtMoney(po)+'\u00a0over\u00a0budget';   // the one break: after Projected (the Money tile is half the width)
-  if(lf<=0.005)return 'On budget';
-  return 'Under\u00a0budget\u00a0· '+fmtMoney(lf)+'\u00a0left';
+  /* 2.579.0 (run 5, peek vs Money): from here the reading is the Money sheet's hero, projected against budget (moneyTotHTML:
+     "On budget" when they are even, else the amount under, projected), so the house page and the Money sheet cannot disagree.
+     It used to say "Under budget · {budget minus contracted} left" while the hero said "On budget" on the same house.
+     Display only: no stored number and no money math moves. */
+  const under=(Number(cs&&cs.budget)||0)-(Number(cs&&cs.projected)||0);
+  if(under<=0.005)return 'On budget';
+  return 'Under\u00a0budget\u00a0· '+fmtMoney(under)+'\u00a0left';
 }
 function houseMoneyLine(p){
   try{
@@ -12197,6 +12208,12 @@ const COH={_rows:{},_unsub:{},_err:{},_cons:{},_open:null,_busy:{},_opened:{},_s
     try{await this.col(sid).doc(id).set(Object.assign({data:data},CO.outer()),{merge:true});toast(CO.label(r.no)+' declined');}
     catch(e){this.fail(sid,id,r.rev,e);}}
 };
+/* 2.579.0 (Agency 12/7, row 3): what a person is told when the cloud refuses a read. Two words by role, word for word:
+   a builder is pointed to support, a crew or homeowner to their builder. The sim reads this and the toast that calls it. */
+function syncRefusedText(){
+  const r=(state.session||{}).role;
+  return 'Saved on this phone, but it didn\u2019t reach SitePlumb. Try again. If it keeps happening, '+(r==='builder'?'email support@siteplumb.com.':'tell your builder.');
+}
 const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_shadow:{},_listening:{},_cloudMembers:{},_sitesPulled:false,_onServer:{},_serverList:{},_pulled:{},_held:{},_selm:{},_legInv:{},_legAdded:{},_legL:{},_legLAdded:{},_legRaw:{},_selNp:{},_pushing:{},_pushAgain:{},
   _devId(){let d=null;try{d=localStorage.getItem('plumb.deviceId');}catch(e){}if(!d){d='dev_'+Math.random().toString(36).slice(2,10);try{localStorage.setItem('plumb.deviceId',d);}catch(e){}}return d;},
   ready(){return this.on&&!!this.db;},
@@ -12791,7 +12808,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
   _permFail(where,err){try{console.warn('snap err',where,err);
     if(err&&err.code==='permission-denied'){
       let who='no-auth';try{const cu=firebase.auth().currentUser;if(cu)who=(cu.isAnonymous?'anon ':'account ')+cu.uid.slice(0,8);}catch(_){}let ses='none';try{const su=state.session&&state.session.auth&&state.session.auth.uid;if(su)ses=su.slice(0,8);}catch(_){}trapError('rules','Cloud read blocked ('+where+') · token ['+who+'] · bound ['+((this.uid)?this.uid.slice(0,8):'none')+'] · session ['+ses+']','Sync');
-      if(!this._permToasted){this._permToasted=true;try{toast('Cloud sync is blocked by security rules');}catch(e){}}
+      if(!this._permToasted){this._permToasted=true;try{toast(syncRefusedText());}catch(e){}}
     }}catch(e){}},
   subscribe(){if(!this.ready())return;Object.keys(this._refused||{}).forEach(k=>{this._refused[k].retry=true;});this.unsub.forEach(u=>{try{u&&u();}catch(e){}});this.unsub=[];this._listening={};this._collGen={};this._reArmed={};this._selm={};this._legInv={};this._legAdded={};this._legL={};this._legLAdded={};this._legRaw={};this._pushing={};this._pushAgain={};
     this._sitesPulled=false;this._onServer={};this._serverList={};this._pulled={};this._held=this._held||{};
@@ -17574,7 +17591,7 @@ async function onConcernPhoto(e){const f=e.target.files[0];if(!f)return;toast('S
   try{const id=await processPhoto(f);concernPhotoId=id;document.getElementById('cDrop').innerHTML=`<img src="${photoURLs[id]}" alt="" class="w-full r-sm d-block">`;}
   catch(err){toast('Could not read that photo');}}
 function submitConcern(){const note=document.getElementById('cNote').value.trim();
-  if(!note&&!concernPhotoId){toast('Add a photo or a note');return;}
+  if(!note&&!concernPhotoId){toast('Add a note or a photo');return;}
   const p=clientProj();
   const rec={id:Data.nextItemId(),cap:note||'(homeowner flagged a photo)',area:'Whole House',crew:'',issue:true,status:'open',photoId:concernPhotoId,sw:'clay',t:Date.now(),day:0,client:true};
   Data.addItem(rec);logEvent('clientConcern','#'+rec.id);
@@ -19004,7 +19021,7 @@ function closePrintPreview(){
    a homeowner, or a phone that is not the builder on this house, always gets the homeowner subset, whatever
    the caller asked for. Plain data in, no HTML, so the page and the tests read the same rows.
    Cost lines, budget lines and margins are never read here. */
-const HOUSE_EXPORT_FOOT='Builders: see how SitePlumb works at siteplumb.com';
+const HOUSE_EXPORT_FOOT='Builders: see how SitePlumb works';
 function houseExportAllowed(p){
   try{const s=state.session||{};if(!p)return false;
     if(s.role==='client'){const c=clientProj();return !!c&&String(c.id)===String(p.id);}
@@ -21476,6 +21493,11 @@ function schedPlanList(){
 function invDueText(due){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(due||''));if(!m)return String(due||'');
   const d=new Date(+m[1],+m[2]-1,+m[3]);const o={month:'short',day:'numeric'};if(d.getFullYear()!==new Date().getFullYear())o.year='numeric';
   return d.toLocaleDateString('en-US',o);}
+/* 2.579.0 (Agency 12/7, row 10): the day a packet link stops working, always "Dec 14, 2026" (month name, day, year) on
+   every phone. Built from the date's own parts and a fixed month list, so no phone locale or ICU table can change it
+   (toLocaleDateString follows the phone and read 12/14/2026 or 14.12.2026). app/p.html carries the same function. */
+function monDYText(ms){const d=new Date(ms);if(!isFinite(d.getTime()))return '';
+  return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+d.getDate()+', '+d.getFullYear();}
 function fmtDue(ts){const d=new Date(ts);return d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});}
 function dueState(ts){if(!ts)return null;const days=Math.ceil((ts-Date.now())/86400000);
   return {ts,days,overdue:days<0,label:days<0?((-days)+' day'+(days===-1?'':'s')+' late'):days===0?'Due today':('Due in '+days+' day'+(days===1?'':'s'))};}
@@ -22587,7 +22609,7 @@ function _gpRender(){
     +'<option value="device"'+(cp==='device'?' selected':'')+'>This device\u2019s calendar</option>'
     +'<option value="google"'+(cp==='google'?' selected':'')+'>Google Calendar</option></select></div>'
     +'<div class="sub">Saved on this phone.</div></div>';
-  h+='<div class="gp-foot">Sent with SitePlumb \u00b7 this link expires '+new Date(g.expires||Date.now()).toLocaleDateString()
+  h+='<div class="gp-foot">Sent with SitePlumb \u00b7 this link expires '+monDYText(g.expires||Date.now())
     +'<br><a href="https://siteplumb.com/?ref=packet" target="_blank" rel="noopener">Builders: see how SitePlumb works</a> \u00b7 <a href="https://siteplumb.com/app/terms.html" target="_blank" rel="noopener">Terms</a></div>';
   if(preview&&_gpPendingSend)h+='<div class="action-bar"><button class="btn btn-secondary" onclick="closeGuestPreview()">Done</button><button class="btn btn-primary" onclick="gpApproveSend()">Text this link</button></div>';
   else if(preview)h+='<div class="leave-bar"><button class="btn btn-secondary" onclick="closeGuestPreview()">Done</button></div>';
@@ -24595,7 +24617,7 @@ function submitFeedback(){
   const desc=document.getElementById('fbDesc').value.trim();if(!desc){toast('Add a short description');return;}
   if(!state.feedback)state.feedback=[];
   Data.addFeedback({id:'fb'+Date.now().toString(36),type:fbType,desc,name:document.getElementById('fbName').value.trim(),t:Date.now(),done:false});
-  logEvent('feedbackNew',fbType+' · '+desc.slice(0,30));updateFabBadge();closeFeedback();toast('Thanks — sent to the dev list');
+  logEvent('feedbackNew',fbType+' · '+desc.slice(0,30));updateFabBadge();closeFeedback();toast('Thanks. Your report reached SitePlumb.');
 }
 function updateFabBadge(){const b=document.getElementById('fab-badge');if(!b)return;const n=(state.feedback||[]).filter(f=>!f.done).length;b.textContent=n;b.classList.toggle('hidden',n===0);}
 function switchFbTab(t){fbTab=t;document.getElementById('dtab-open').classList.toggle('on',t==='open');document.getElementById('dtab-done').classList.toggle('on',t==='done');renderFeedbackList();}
