@@ -1843,6 +1843,10 @@
   border-radius:999px;padding:var(--s-1) var(--s-3);font-family:inherit;font-size:var(--t-xs);font-weight:700;cursor:pointer;white-space:nowrap;flex:none;}
 .exc-reset{background:none;}
 .exc-actions{display:flex;gap:6px;flex:none;}
+.hit44{position:relative;}   /* 2.577.0: an invisible tap area, so a small control still answers a thumb. Sized per control with --ht/--hb/--hl/--hr; checked in a real browser by qa-tapsize.js */
+.hit44::after{content:"";position:absolute;top:var(--ht,-12px);bottom:var(--hb,-12px);left:var(--hl,-6px);right:var(--hr,-6px);}
+.exc-roles button.hit44,.exc-exit.hit44,.exc-reset.hit44{--ht:-13px;--hb:-7px;--hl:0px;--hr:0px;}
+.tl .tstep .dot.hit44{--ht:-17px;--hb:-17px;--hl:-17px;--hr:-17px;}   /* on the circle itself, so the step line check (a tap inside a circle lands on that circle) still holds */
 .exc-link{color:var(--cream);font-size:var(--t-xs);font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;flex:none;}
 body.on-excursion .exc-banner{display:flex;}
 body.on-excursion .device{margin-top:calc(var(--s-8) + var(--s-1));height:calc(100dvh - 52px);}
@@ -3818,7 +3822,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
         </div>
         <div id="demoControls">
         <div class="lh">Sign in</div>
-        <div class="ls">Choose how you're joining the site today.</div>
+        <div class="ls">Choose how you’re joining the site today.</div>
         <div class="role-seg">
           <button id="role-builder" class="on" onclick="setRole('builder')">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9h14v-9"/></svg>
@@ -3840,7 +3844,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
         <a class="login-explore mt-2 mb-5" href="mailto:hello@siteplumb.com?subject=Zoom%20onboarding">New to SitePlumb? Get a free Zoom setup.</a>
         <div id="realControls" style="display:none">
           <div class="lh">Your company</div>
-          <div class="ls" id="laSub">Sign in to your private workspace. With sync connected this is a real account; otherwise it's stored on this device.</div>
+          <div class="ls" id="laSub">Sign in to your private workspace. With sync connected this is a real account; otherwise it’s stored on this device.</div>
           <div id="laSignedIn" style="display:none">
             <div class="la-signed" id="laSignedTxt"></div>
             <button class="login-enter btn btn-primary" onclick="liveResume()">Enter workspace</button>
@@ -4089,7 +4093,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
         </div>
         <input type="file" id="cFile" accept="image/*" hidden onchange="onConcernPhoto(event)">
       </div>
-      <textarea id="cNote" rows="3" placeholder="What's the concern? e.g. paint scuff on the stair wall" class="w-full bg-surface r-sm py-3 px-3 fs-sm c-ink u-m1"></textarea>
+      <textarea id="cNote" rows="3" placeholder="What’s the concern? e.g. paint scuff on the stair wall" class="w-full bg-surface r-sm py-3 px-3 fs-sm c-ink u-m1"></textarea>
 </div>
 <div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" onclick="closeConcern()">Cancel</button><button class="b1 b-go btn btn-primary" onclick="submitConcern()">Send to builder</button></div></div>
   </div>
@@ -4383,7 +4387,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
     <div class="pmodal sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div>
       <div class="sheet-head"><h4>Forwarded mail to review</h4></div>
 <div class="sheet-body">
-<p class="fs-sm c-ink-3 mt-0 ml-1 mr-1 mb-3">From senders not on this house's team. File the ones you want; discard the rest.</p>
+<p class="fs-sm c-ink-3 mt-0 ml-1 mr-1 mb-3">From senders not on this house’s team. File the ones you want; discard the rest.</p>
       <div class="info-body" id="mailReviewBody"></div>
 </div>
 <div class="leave-bar sheet-foot"><button class="btn btn-secondary" onclick="closeMailReview()"><span>Done</span></button></div></div>
@@ -4531,11 +4535,11 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
   <div class="exc-banner" id="excBanner">
     <span class="exc-k">Example build</span>
     <span class="exc-roles">
-      <button data-r="builder" onclick="demoRole('builder')">Builder</button><button data-r="client" onclick="demoRole('client')">Homeowner</button><button data-r="subs" onclick="demoRole('subs')">Crew</button>
+      <button class="hit44" data-r="builder" onclick="demoRole('builder')">Builder</button><button class="hit44" data-r="client" onclick="demoRole('client')">Homeowner</button><button class="hit44" data-r="subs" onclick="demoRole('subs')">Crew</button>
     </span>
     <span class="exc-actions">
-      <button class="exc-reset" onclick="resetDemo()">Start over</button>
-      <button class="exc-exit" onclick="exitDemo()">Exit</button>
+      <button class="exc-reset hit44" onclick="resetDemo()">Start over</button>
+      <button class="exc-exit hit44" onclick="exitDemo()">Exit</button>
     </span>
     <a class="exc-link" href="mailto:hello@siteplumb.com?subject=Zoom%20onboarding">Like it? Free Zoom setup</a>
   </div>
@@ -4719,7 +4723,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
     <div class="pmodal sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div>
       <div class="sheet-head"><h4>Permit jurisdiction</h4></div>
 <div class="sheet-body">
-<div class="sub fs-xs c-ink-2 mt-1 ml-0 mr-0 mb-3 ta-c">Where this house's permits live, so SitePlumb can deep-link and parse status emails.</div>
+<div class="sub fs-xs c-ink-2 mt-1 ml-0 mr-0 mb-3 ta-c">Where this house’s permits live, so SitePlumb can deep-link and parse status emails.</div>
       <div class="fld-label">City</div>
       <input id="jCity" placeholder="e.g. Troy, MI">
       <div class="fld-label">Permit system</div>
@@ -4758,7 +4762,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
       <input id="docName" placeholder="Name this document…" style="display:none" oninput="docAudHint()">
       <div class="fld-label mt-2">For trade</div>
       <select id="docTrade" class="fld-select"></select>
-      <div class="fld-hint">Routes this document to that trade's on-site view. Leave on “All trades” for shared paperwork like the contract or permit.</div>
+      <div class="fld-hint">Routes this document to that trade’s on-site view. Leave on “All trades” for shared paperwork like the contract or permit.</div>
       <div class="fld-label mt-2">Who can see it</div>
       <select id="docAud" class="fld-select" onchange="docAudHint()">
         <option value="team" selected>Team only</option>
@@ -4837,7 +4841,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
       </div>
       <input type="file" id="iFile" accept="image/*" class="hide" onchange="onIdeaPhoto(event)">
       <div class="fld-label">Explanation</div>
-      <textarea id="iNote" placeholder="Describe your idea, the look you're after, or the quote you got…"></textarea>
+      <textarea id="iNote" placeholder="Describe your idea, the look you’re after, or the quote you got…"></textarea>
 </div>
 <div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" onclick="closeIdea()">Cancel</button><button class="b1 b-go btn btn-primary" onclick="submitIdea()">Send to builder</button></div></div>
   </div>
@@ -4857,7 +4861,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 <div class="sheet-body">
 <div class="sr-sub" id="srSub"></div>
       <div id="srBody"></div>
-      <div class="sr-note">SitePlumb won't block you — this is your sign-off that the stage is done. Use the checklist above to confirm inspections, open items and approvals are handled first.</div>
+      <div class="sr-note">SitePlumb won’t block you — this is your sign-off that the stage is done. Use the checklist above to confirm inspections, open items and approvals are handled first.</div>
 </div>
 <div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" onclick="closeStageReview()">Cancel</button><button class="b1 b-go btn btn-primary" onclick="confirmStageComplete()">Mark complete</button></div></div>
   </div>
@@ -4919,7 +4923,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
         Add selection
       </button>
       <div id="selList"></div>
-      <div class="sel-policy">All changes are recorded here. Field changes can't be approved on site — if it's not on this sheet, it doesn't get done.</div>
+      <div class="sel-policy">All changes are recorded here. Field changes can’t be approved on site — if it’s not on this sheet, it doesn’t get done.</div>
       </div>
     </section>
 
@@ -5096,7 +5100,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 <div class="sheet-body">
 <div class="sub fs-sm c-ink-2 mt-1 ml-0 mr-0 mb-3 ta-c" id="readySub"></div>
       <div id="readyList"></div>
-      <div class="modal-note">Marks the crew <b>Cleared to start</b> on the board with a timestamp. Until devices are synced, this is a local marker — it doesn't ping their phone yet.</div>
+      <div class="modal-note">Marks the crew <b>Cleared to start</b> on the board with a timestamp. Until devices are synced, this is a local marker — it doesn’t ping their phone yet.</div>
 </div>
 <div class="leave-bar sheet-foot"><button class="btn btn-secondary" onclick="closeReady()"><span>Done</span></button></div></div>
   </div>
@@ -5156,8 +5160,8 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
       <button class="dev-btn" onclick="devDisconnectSync()"><span><span>Disconnect · go local</span><span class="d">Stops sync &amp; clears saved config on this device</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64A9 9 0 1 1 5.64 6.64M12 2v10"/></svg></span></button>
 
       <div class="dev-sec">Live usage</div>
-      <button class="dev-btn" onclick="devRefreshUsage()"><span><span>Refresh usage</span><span class="d">Who's active, their role and app version, last seen &amp; recent actions</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></span></button>
-      <button class="dev-btn" onclick="devClearTelemetry()"><span><span>Clear telemetry</span><span class="d">Wipes all device usage history from the cloud &amp; this device's log</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></span></button>
+      <button class="dev-btn" onclick="devRefreshUsage()"><span><span>Refresh usage</span><span class="d">Who’s active, their role and app version, last seen &amp; recent actions</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></span></button>
+      <button class="dev-btn" onclick="devClearTelemetry()"><span><span>Clear telemetry</span><span class="d">Wipes all device usage history from the cloud &amp; this device’s log</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></span></button>
       <div id="usageList" class="usage-list">Connect sync, then refresh to see device activity.</div>
 
       <div class="dev-sec">Feedback · bugs &amp; ideas</div>
@@ -5197,7 +5201,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
       <button class="dev-btn" onclick="var e=document.getElementById('importFile');e&amp;&amp;e.click()"><span><span>Import data</span><span class="d">Restore from a JSON export</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V8M8 12l4-4 4 4M5 5h14"/></svg></span></button>
       <input type="file" id="importFile" accept="application/json,.json" hidden onchange="devImport(event)">
       <button class="dev-btn" onclick="devAddTest()"><span><span>Add test record</span><span class="d">Generate one dummy entry</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
-      <button class="dev-btn" onclick="devSimulateEmail()"><span><span>Simulate incoming permit email</span><span class="d">Append a parsed status update to the active site's feed</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span></button>
+      <button class="dev-btn" onclick="devSimulateEmail()"><span><span>Simulate incoming permit email</span><span class="d">Append a parsed status update to the active site’s feed</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span></button>
       <button class="dev-btn" onclick="devReseed()"><span><span>Reload demo content</span><span class="d">Restore the sample builds</span></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 2.3 5.6M4 18v-4h4"/></svg></span></button>
 
       <div class="dev-sec">Display</div>
@@ -5235,7 +5239,8 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.576.0 - Notes and payments made with no signal sync later, once';   /* 12/7: 2.576.0 (break-it run 4, offline and a bad signal): one note numberer (noteNewId), so a crew's or homeowner's note never tries the house record and never takes a builder's number (and phones that already did heal); a sent invoice changed with no signal is merged at the pull, not replaced; Void payment finds the payment by id; a full phone still sends the change; an update never reloads over typed words; a photo queued by one account waits for it. */
+const PLUMB_VERSION='2.577.0 - Dates read as dates and small buttons are easier to tap';   /* 12/7: 2.577.0 (break-it run 5, the customer-facing sweep): a due or payment date prints as a day (Oct 18), never 2026-10-18; the Example's masonry crew and fireplace lines name a trade the app knows; straight apostrophes in on-screen words are the curly ones; the Example bar, the calendar crew rows, the selection status steps and Void payment answer a thumb (an invisible 44px tap area). */
+/* previous: 2.576.0 - Notes and payments made with no signal sync later, once. */   /* 12/7: 2.576.0 (break-it run 4, offline and a bad signal): one note numberer (noteNewId), so a crew's or homeowner's note never tries the house record and never takes a builder's number (and phones that already did heal); a sent invoice changed with no signal is merged at the pull, not replaced; Void payment finds the payment by id; a full phone still sends the change; an update never reloads over typed words; a photo queued by one account waits for it. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5253,8 +5258,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1799200000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.576.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799286400000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.577.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -5983,7 +5988,7 @@ function sampleState(){
           {id:'p10b',name:'Bedrock Concrete',specialty:'concrete',phone:'',cleared:Date.now()-75*D},
           {id:'p10c',name:'Timberline Framing',specialty:'framing',phone:'',cleared:Date.now()-45*D},
           {id:'p10d',name:'Summit Roofing',specialty:'roofing',phone:'',cleared:Date.now()-12*D},
-          {id:'p10e',name:'Old World Masonry',specialty:'mason',phone:'',cleared:Date.now()-8*D},
+          {id:'p10e',name:'Old World Masonry',specialty:'concrete',phone:'',cleared:Date.now()-8*D},
           {id:'p10f',name:'Evenline Exteriors',specialty:'siding',phone:'',cleared:Date.now()-4*D,specsDue:day(3)}
         ],
         stageDone:{site:true,foundation:true,framing:true,roughin:true},
@@ -6009,7 +6014,7 @@ function sampleState(){
           {id:'f1',t:Date.now()-20*D,kind:'inspection',ref:'roughin',status:'passed',text:'Rough inspections passed',applied:true}
         ]},
         bookings:[
-          {id:'bk_p10a',subName:'Old World Masonry',trade:'mason',start:day(-4),end:day(4),note:'Brick veneer - north and rear',status:'confirmed',t:Date.now()-6*D,by:''},
+          {id:'bk_p10a',subName:'Old World Masonry',trade:'concrete',start:day(-4),end:day(4),note:'Brick veneer - north and rear',status:'confirmed',t:Date.now()-6*D,by:''},
           {id:'bk_p10b',subName:'Evenline Exteriors',trade:'siding',start:day(-1),end:day(6),note:'Board and batten - rear and sides',status:'confirmed',t:Date.now()-3*D,by:''}
         ],
         schedule:{cladding:{start:day(-6),end:day(7)},insulation:{start:day(9),end:day(13)}},
@@ -6113,9 +6118,9 @@ function sampleState(){
       {id:'g14',rt:'line',label:'Cabinets & countertops',trade:'cabinets',stage:'interior',budget:54000},
       {id:'g15',rt:'line',label:'Flooring & tile',trade:'floor',stage:'interior',budget:43000},
       {id:'g16',rt:'line',label:'Appliances',trade:'general',stage:'interior',budget:21000},
-      {id:'g17',rt:'line',label:'Fireplace',trade:'mason',stage:'interior',budget:7000},
+      {id:'g17',rt:'line',label:'Fireplace',trade:'fireplace',stage:'interior',budget:7000},
       {id:'g18',rt:'line',label:'Driveway & walks',trade:'concrete',stage:'exterior',budget:27500},
-      {id:'g19',rt:'line',label:'Deck & porch',trade:'carp',stage:'exterior',budget:13000},
+      {id:'g19',rt:'line',label:'Deck & porch',trade:'finish',stage:'exterior',budget:13000},
       {id:'g20',rt:'line',label:'Landscaping',trade:'landscape',stage:'exterior',budget:26000},
       {id:'ga1',rt:'actual',lineId:'g1',kind:'spent',amount:66200,payee:'City of Birmingham',note:'All permits & fees',t:Date.now()-230*D,qbId:'PU-902'},
       {id:'ga2',rt:'actual',lineId:'g2',kind:'spent',amount:37100,payee:'Ironhill Excavating',note:'Paid in full',t:Date.now()-210*D,qbId:'PU-905'},
@@ -6245,7 +6250,7 @@ function sampleState(){
       {id:'j14',rt:'line',label:'Cabinets & countertops',trade:'cabinets',stage:'interior',budget:96000},
       {id:'j15',rt:'line',label:'Flooring & tile',trade:'floor',stage:'interior',budget:41000},
       {id:'j16',rt:'line',label:'Appliances',trade:'general',stage:'interior',budget:28000},
-      {id:'j17',rt:'line',label:'Fireplace & built-ins',trade:'mason',stage:'interior',budget:14000},
+      {id:'j17',rt:'line',label:'Fireplace & built-ins',trade:'fireplace',stage:'interior',budget:14000},
       {id:'j18',rt:'line',label:'Driveway & landscaping',trade:'landscape',stage:'exterior',budget:52000},
       {id:'ja1',rt:'actual',lineId:'j1',kind:'spent',amount:61800,payee:'City of Grosse Pointe',note:'All permits + fees',t:Date.now()-190*D,qbId:'PU-1502'},
       {id:'ja2',rt:'actual',lineId:'j2',kind:'spent',amount:34900,payee:'Ironhill Excavating',note:'Paid in full',t:Date.now()-175*D,qbId:'PU-1505'},
@@ -6666,7 +6671,7 @@ function renderIssues(){
       <button class="item-toggle" onclick='toggleIssue(${it.id})' title="${issueFilter==='open'?'Mark done':'Reopen'}" style="align-self:center;border:none;background:transparent;cursor:pointer;color:${issueFilter==='open'?'var(--sage)':'var(--ink-3)'}">
         <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12l2.5 2.5L16 9"/></svg>
       </button>
-    </div>`).join('')||`<div class="empty">${issueFilter==='open'?"Nothing open. Site's clean.":'No closed items yet.'}</div>`;
+    </div>`).join('')||`<div class="empty">${issueFilter==='open'?"Nothing open. Site’s clean.":'No closed items yet.'}</div>`;
 }
 let docTradeFilter='';
 function setDocFilter(t){docTradeFilter=t;renderDocs();}
@@ -7905,11 +7910,11 @@ async function _evSend(user){
   catch(e){logEvent('verifySendFailed',String((e&&e.code)||'').slice(0,40));return false;}}
 function _evAfterSignup(email){
   _evShow('Confirm your email',
-    'We sent a link to <b>'+esc(email)+'</b>. Tap it to confirm - check spam if it is slow.<br><br>Confirming is what makes <b>Forgot password</b> work.');}
+    'We sent a link to <b>'+esc(email)+'</b>. Tap it to confirm \u2014 check spam if it is slow.<br><br>Confirming is what makes <b>Forgot password</b> work.');}
 function evOpenFromSettings(){
   const p=_evProfile()||{};
   _evShow('Confirm your email',
-    'Your address <b>'+esc(p.email||'')+'</b> is not confirmed yet. Confirming is what makes <b>Forgot password</b> work - without it a typo in that address cannot be recovered from.<br><br>Already tapped the link? Resend re-checks before it sends.');
+    'Your address <b>'+esc(p.email||'')+'</b> is not confirmed yet. Confirming is what makes <b>Forgot password</b> work \u2014 without it a typo in that address cannot be recovered from.<br><br>Already tapped the link? Resend re-checks before it sends.');
   try{_evRecheck();}catch(e){}}
 async function evResend(){
   const btn=document.getElementById('evResend');btn.disabled=true;const old=btn.textContent;btn.textContent='...';
@@ -7919,7 +7924,7 @@ async function evResend(){
     await u.reload();
     if(u.emailVerified){_evMark(true);evClose();toast('Email already confirmed');return;}
     _evLastSend=0;                                   // an explicit tap overrides the quiet cooldown
-    if(await _evSend(u)){_evErr('');evClose();toast('New link sent - check your email and spam');logEvent('verifyResent','');}
+    if(await _evSend(u)){_evErr('');evClose();toast('New link sent \u2014 check your email and spam');logEvent('verifyResent','');}
     else _evErr('Too many requests just now - wait a minute, then try again.');
   }catch(e){_evErr(((e&&e.code)==='auth/too-many-requests')?'Too many requests - wait a few minutes.':'Could not send right now.');}
   finally{btn.disabled=false;btn.textContent=old;}}
@@ -7931,7 +7936,7 @@ async function _evRecheck(){
   try{const u=await laFirebaseUser(2500);
     if(!u||u.isAnonymous)return false;
     await u.reload();
-    if(u.emailVerified){_evMark(true);logEvent('verifyConfirmed','reload');toast('Email confirmed - thank you');return true;}
+    if(u.emailVerified){_evMark(true);logEvent('verifyConfirmed','reload');toast('Email confirmed \u2014 thank you');return true;}
   }catch(e){}
   return false;}
 /* The in-app half: mode=verifyEmail once the console template Action URL points here. */
@@ -14258,7 +14263,7 @@ function clientCostsHTML(p){
   let invoices='';
   if(invs.length){
     invoices='<div class="sec"><h2>Invoices</h2></div>';
-    invoices+=invs.map(function(inv){const st=invState(inv);return '<div class="subrow cur-p" onclick="openInvoiceDetail(\''+p.id+'\',\''+inv.id+'\',\'client\')"><div class="si"><div class="n">'+esc(inv.no)+' \u00b7 '+esc(inv.title)+'</div><div class="d">'+fmtMoney(inv.total)+((st==='partial'||st==='overdue')?' \u00b7 '+fmtMoney(invBalance(inv))+' left':'')+(inv.due&&st!=='paid'?(st==='overdue'?' \u00b7 <b style="color:var(--clay-ink)">past due '+esc(invDueText(inv.due))+'</b>':' \u00b7 due '+esc(inv.due)):'')+(st==='sent'?' \u00b7 <b style="color:var(--clay-ink)">needs your OK</b>':'')+'</div></div>'+invStatusChip(st)+'</div>';}).join('');
+    invoices+=invs.map(function(inv){const st=invState(inv);return '<div class="subrow cur-p" onclick="openInvoiceDetail(\''+p.id+'\',\''+inv.id+'\',\'client\')"><div class="si"><div class="n">'+esc(inv.no)+' \u00b7 '+esc(inv.title)+'</div><div class="d">'+fmtMoney(inv.total)+((st==='partial'||st==='overdue')?' \u00b7 '+fmtMoney(invBalance(inv))+' left':'')+(inv.due&&st!=='paid'?(st==='overdue'?' \u00b7 <b style="color:var(--clay-ink)">past due '+esc(invDueText(inv.due))+'</b>':' \u00b7 due '+esc(invDueText(inv.due))):'')+(st==='sent'?' \u00b7 <b style="color:var(--clay-ink)">needs your OK</b>':'')+'</div></div>'+invStatusChip(st)+'</div>';}).join('');
   }
   try{invoices+=COH.cardHTML(p);}catch(e){}
   try{invoices+=PAST.rowHTML();}catch(e){}
@@ -17910,7 +17915,7 @@ function selTimeline(s){
     const completed=cur>=0&&(i<cur||(i===cur&&cur===lastI));
     const cls=cur<0?'':(completed?'done':'')+(i===cur?' cur':'');
     const chk=completed?'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 6"/></svg>':'';
-    return `<div class="tstep ${cls}" onclick="setSelStatus(${s.id},'${st}')">${`<div class="dot">${chk}</div>`}<div class="tlbl">${SEL_LABEL[st]}</div></div>`;
+    return `<div class="tstep ${cls}" onclick="setSelStatus(${s.id},'${st}')">${`<div class="dot hit44">${chk}</div>`}<div class="tlbl">${SEL_LABEL[st]}</div></div>`;
   }).join('')+`</div>`;
 }
 const SEL_ORDER_ASK='This selection has not been approved by the homeowner yet. Mark it ordered anyway?';
@@ -18576,7 +18581,7 @@ function invOkText(inv){if(!inv||inv.approvedTotal==null)return '';const a=Numbe
 function invStatusChip(st){const lbl={draft:'Draft',sent:'Sent',approved:'Approved',partial:'Partial',overdue:'Past due',paid:'Paid',void:'Void'}[st]||st;return `<span class="inv-chip ${st}">${lbl}</span>`;}
 function invDetailHTML(p,inv,viewer){
   const st=invState(inv);const paid=invPaidAmt(inv);const bal=invBalance(inv);
-  let h=`<div class="pkt-head"><div class="pk-site">${esc(invNoText(inv))} · ${esc(inv.title)}</div><div class="pk-trade">${esc(p.street||p.name)}${inv.due?' · due '+esc(inv.due):''} · sent ${timeAgo(inv.t)}${inv.sentBy?' by '+(viewer==='client'?'your builder':esc(inv.sentBy)):''}</div></div>`;
+  let h=`<div class="pkt-head"><div class="pk-site">${esc(invNoText(inv))} · ${esc(inv.title)}</div><div class="pk-trade">${esc(p.street||p.name)}${inv.due?' · due '+esc(invDueText(inv.due)):''} · sent ${timeAgo(inv.t)}${inv.sentBy?' by '+(viewer==='client'?'your builder':esc(inv.sentBy)):''}</div></div>`;
   if(st==='void')h+=`<div class="inv-void-why mt-2 mb-2 c-ink-2 fs-sm"><b>Void</b>${inv.voidReason?' \u00b7 '+esc(inv.voidReason):''}${inv.voidedAt?' \u00b7 '+esc(new Date(inv.voidedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'})):''}</div>`;   /* 2.482.0 G2: both sides see why */
   const canAdj=false;   /* 2.481.0 (A2 M-3): a credit or charge is appended, never removed; a mistake is a new credit or a void */
   h+='<div class="spec-ro">'+inv.items.map((it,idx)=>it.adj
@@ -18591,7 +18596,7 @@ function invDetailHTML(p,inv,viewer){
   // payment history
   if((inv.payments||[]).length){
     const canEditPm=viewer==='builder'&&st!=='void';
-    h+=`<div class="sec"><h2>Payments</h2></div>`+inv.payments.map((pm,idx)=>`<div class="sro d-flex jc-sb gap-3 ai-b"><span class="k c-ink-3">${esc(pm.date||'')}${pm.note?' · '+esc(pm.note):''}${pm.voidedAt?' · Voided'+(pm.voidReason?': '+esc(pm.voidReason):''):''}</span><span class="v ws-nw fw-6${pm.voidedAt?' td-lt c-ink-3':''}">${fmtMoney(pm.amount)}${canEditPm&&!pm.voidedAt?` <button onclick="invVoidPayment('${p.id}','${inv.id}','${esc(invPayKey(inv,pm))}')" class="ml-2 fs-xs c-clay bd-0 p-0 cur-p td-u u-m28">Void payment</button>`:''}</span></div>`).join('');
+    h+=`<div class="sec"><h2>Payments</h2></div>`+inv.payments.map((pm,idx)=>`<div class="sro d-flex jc-sb gap-3 ai-b"><span class="k c-ink-3">${esc(invDueText(pm.date||''))}${pm.note?' · '+esc(pm.note):''}${pm.voidedAt?' · Voided'+(pm.voidReason?': '+esc(pm.voidReason):''):''}</span><span class="v ws-nw fw-6${pm.voidedAt?' td-lt c-ink-3':''}">${fmtMoney(pm.amount)}${canEditPm&&!pm.voidedAt?` <button onclick="invVoidPayment('${p.id}','${inv.id}','${esc(invPayKey(inv,pm))}')" class="hit44 ml-2 fs-xs c-clay bd-0 p-0 cur-p td-u u-m28">Void payment</button>`:''}</span></div>`).join('');
   }
   // share / export — available to the builder for any non-void invoice
   if(viewer==='builder'&&st!=='void'){
@@ -18603,7 +18608,7 @@ function invDetailHTML(p,inv,viewer){
   if(viewer==='client'&&invNeedsOK(inv))
     h+=(_invOkBusy[p.id+':'+inv.id]?`<button class="b1 b-go w-full mt-3 btn btn-primary inv-ok" disabled aria-busy="true">Saving…</button>`
       :`<button class="b1 b-go w-full mt-3 btn btn-primary inv-ok" onclick="invApprove('${p.id}','${inv.id}')">Approve ${esc(fmtMoney(inv.total))}</button>`)+`
-      <p class="mt-2 ml-0 mr-0 mb-0 c-ink-3 fs-xs">Approving tells your builder that ${esc(invNoText(inv)||'this invoice')} for ${esc(fmtMoney(inv.total))}${inv.due?', due '+esc(inv.due):''} looks right. Your builder sees that you approved this amount. Payment itself happens however you two normally settle up.</p>`;
+      <p class="mt-2 ml-0 mr-0 mb-0 c-ink-3 fs-xs">Approving tells your builder that ${esc(invNoText(inv)||'this invoice')} for ${esc(fmtMoney(inv.total))}${inv.due?', due '+esc(invDueText(inv.due)):''} looks right. Your builder sees that you approved this amount. Payment itself happens however you two normally settle up.</p>`;
   // builder: record payment (partial or full) while a balance remains
   if(viewer==='builder'&&st!=='void'&&bal>0){
     h+=`<div class="sec"><h2>Record a payment</h2></div>
@@ -18796,7 +18801,7 @@ function invVoidPayment(projId,invId,key){
   const {p,inv}=now();if(!p||!inv||inv.status==='void')return;
   if(typeof key==='number'){const at=(inv.payments||[])[key];if(!at)return;key=invPayKey(inv,at);}   /* an older caller's position, read once, here */
   const pm=invPayFind(inv,key);if(!pm||pm.voidedAt)return;
-  openPrompt({title:'Void payment',body:fmtMoney(pm.amount)+(pm.date?' recorded '+pm.date:'')+'. It stays on the invoice, crossed out, and stops counting. If the invoice was paid, it reopens.',placeholder:'Why is it void?',okLabel:'Void payment',
+  openPrompt({title:'Void payment',body:fmtMoney(pm.amount)+(pm.date?' recorded '+invDueText(pm.date):'')+'. It stays on the invoice, crossed out, and stops counting. If the invoice was paid, it reopens.',placeholder:'Why is it void?',okLabel:'Void payment',
     onOk:why=>{if(!why){toast('Add a reason first.');invVoidPayment(projId,invId,key);return;}
       if(moneyUpdateGate())return;
       /* the invoice and the payment as they are now: a sync may have replaced or reordered them while the box was open */
@@ -18903,7 +18908,7 @@ function invPrint(projId,invId){
     </div>
     <div class="pv-doc">
       <h1>${esc(invNoText(inv))} — ${esc(inv.title)}</h1>
-      <div class="pv-sub">${esc(p.street||p.name)}${inv.due?' · Due '+esc(inv.due):''}${inv.sentBy?' · From '+esc(inv.sentBy):''}</div>
+      <div class="pv-sub">${esc(p.street||p.name)}${inv.due?' · Due '+esc(invDueText(inv.due)):''}${inv.sentBy?' · From '+esc(inv.sentBy):''}</div>
       <table>${rows}${totals}</table>
       ${st==='void'?'<div class="pv-void">VOID</div>':''}
     </div>`;
@@ -18997,7 +19002,7 @@ function houseExportParts(p,who){
     const invs=(p.invoices||[]).filter(v=>v&&(bld||(invState(v)!=='void'&&invState(v)!=='draft')));
     const hidden=invs.filter(v=>{const s=invState(v);return s==='draft'||s==='void';});
     invs.filter(v=>hidden.indexOf(v)<0).forEach(v=>{const st=invState(v),paid=invPaidAmt(v);
-      sx.rows.push({a:invNoText(v)+' · '+(v.title||''),b:fmtMoney(v.total),sub:[_HX_INV_WORD[st]||st,paid>0?'Paid '+fmtMoney(paid):'',paid>0?'Balance '+fmtMoney(invBalance(v)):'',v.due?'Due '+v.due:''].filter(Boolean).join(' · ')});
+      sx.rows.push({a:invNoText(v)+' · '+(v.title||''),b:fmtMoney(v.total),sub:[_HX_INV_WORD[st]||st,paid>0?'Paid '+fmtMoney(paid):'',paid>0?'Balance '+fmtMoney(invBalance(v)):'',v.due?'Due '+(_hxDay(v.due)||v.due):''].filter(Boolean).join(' · ')});
       (v.payments||[]).filter(payLive).forEach(pm=>{sx.rows.push({a:'Payment · '+(_hxDay(pm.date||pm.t)||'no date'),b:fmtMoney(pm.amount),sub:pm.note||pm.label||'',ind:true});});});
     hidden.forEach(v=>{sx.rows.push({a:(v.no||'Draft')+' · '+(v.title||''),b:invState(v)==='void'?'Void':'Draft'});});
     const loose=(p.payments||[]).filter(payLive);
@@ -19162,7 +19167,7 @@ function renderInvoices(){
   const _bset=billersOf(p);const _bsub=_bset.length?(_bset.length<=2?_bset.join(', '):_bset.length+' teammates')+' get alerts':'Whole team gets alerts';
   const ownerRow=`<div class="subrow cur-p mb-2" onclick="invMode='owner';renderInvoices()"><div class="si"><div class="n">Invoice alerts</div><div class="d">${esc(_bsub)}</div></div><span class="ed">Change</span></div>`;
   el.innerHTML=(_invAnyHouse?houseSwitchHTML(p,'invChangeHouse'):'')+seg+summary+ownerRow+(list.length?list.map(inv=>{const st=invState(inv);const bal=invBalance(inv);
-    return `<div class="subrow" style="cursor:pointer${st==='void'?';opacity:.6':''}" onclick="${st==='draft'?`invCompose('${inv.id}')`:`openInvoiceDetail('${p.id}','${inv.id}','builder')`}"><div class="si"><div class="n">${invNoText(inv)?esc(invNoText(inv))+' · ':''}${esc(inv.title)}</div><div class="d">${inv.items.length} line${inv.items.length===1?'':'s'} · ${fmtMoney(inv.total)}${st==='partial'?' · '+fmtMoney(bal)+' left':''}${st==='draft'?' · not sent yet':st==='overdue'?' · <b class="c-clay">past due '+esc(invDueText(inv.due))+'</b>':(inv.due&&st!=='paid'&&st!=='void'?' · due '+esc(inv.due):'')}</div></div>${invStatusChip(st)}</div>`;}).join('')
+    return `<div class="subrow" style="cursor:pointer${st==='void'?';opacity:.6':''}" onclick="${st==='draft'?`invCompose('${inv.id}')`:`openInvoiceDetail('${p.id}','${inv.id}','builder')`}"><div class="si"><div class="n">${invNoText(inv)?esc(invNoText(inv))+' · ':''}${esc(inv.title)}</div><div class="d">${inv.items.length} line${inv.items.length===1?'':'s'} · ${fmtMoney(inv.total)}${st==='partial'?' · '+fmtMoney(bal)+' left':''}${st==='draft'?' · not sent yet':st==='overdue'?' · <b class="c-clay">past due '+esc(invDueText(inv.due))+'</b>':(inv.due&&st!=='paid'&&st!=='void'?' · due '+esc(invDueText(inv.due)):'')}</div></div>${invStatusChip(st)}</div>`;}).join('')
     :'<div class="empty py-2 px-0">No invoices yet. Bill the homeowner for upgrades and changes here.</div>')
     +`<button class="add-sub-btn mt-2 btn btn-secondary" onclick="invCompose()">New invoice…</button>`;}
 function openPayments(){if(crewOrHomeSession())return;renderPaymentsList();document.getElementById('payLabel').value='';document.getElementById('payAmount').value='';document.getElementById('payDate').value=todayStr();document.getElementById('payScrim').classList.add('show');}
@@ -19217,7 +19222,7 @@ function openForwardHelp(){const j=P().jurisdiction||{};const addr=esc(j.inbox||
   const addrW=addr.replace(/([@.])/g,'$1<wbr>');
   const chip=`<button type="button" class="copy-chip" onclick="copyInbox()">${addrW}<span class="cc-tag">Copy</span></button>`;
   showInfo('How to forward permit emails',`
-    <p class="mt-0 ml-0 mr-0 mb-2">Whenever the city emails a permit or inspection update, send a copy to this house's inbox and SitePlumb posts it under <b>Incoming updates</b>:</p>
+    <p class="mt-0 ml-0 mr-0 mb-2">Whenever the city emails a permit or inspection update, send a copy to this house’s inbox and SitePlumb posts it under <b>Incoming updates</b>:</p>
     <p class="mt-0 ml-0 mr-0 mb-3">${chip}</p>
     <div class="fld-label mt-1">Step-by-step for your email provider</div>
     <select class="fld-select" id="mailProvSel" data-ss-title="Your email provider" onchange="if(this.value){window.open(this.value,'_blank','noopener');this.selectedIndex=0;}">
@@ -19232,12 +19237,12 @@ function openForwardHelp(){const j=P().jurisdiction||{};const addr=esc(j.inbox||
     <b>One-time setup (recommended)</b>
     <ol>
       <li>Open your email and create a <b>filter / rule</b> for messages from the city or permit system (e.g. BS&amp;A, AccessMyGov).</li>
-      <li>Set the rule's action to <b>forward</b> matching messages to ${chip}</li>
+      <li>Set the rule’s action to <b>forward</b> matching messages to ${chip}</li>
       <li>Save. New permit and inspection emails now flow in automatically.</li>
     </ol>
     <b class="d-block mt-1">Or forward one at a time</b>
     <ol>
-      <li>Open the city's email.</li>
+      <li>Open the city’s email.</li>
       <li>Tap <b>Forward</b>.</li>
       <li>Send it to ${chip}</li>
     </ol>
@@ -19372,7 +19377,7 @@ function openInspInfo(inspId){
     doc+
     `<div class="ii-edit"><div class="fld-k">Edit status</div>`+
     `<select id="inspEditSel" class="fld-select">${['pending','scheduled','passed'].map(s=>`<option value="${s}" ${s===status?'selected':''}>${INSP_STATUS_LABEL[s]}</option>`).join('')}</select>`+
-    `<div class="ii-note">Status normally syncs from the city's forwarded inspection emails. Change it by hand only if you need to.</div></div>`;
+    `<div class="ii-note">Status normally syncs from the city’s forwarded inspection emails. Change it by hand only if you need to.</div></div>`;
   enhanceSelect('inspEditSel');
   document.getElementById('inspScrim').dataset.insp=inspId;
   document.getElementById('inspScrim').classList.add('show');
@@ -19412,7 +19417,7 @@ function openStageReview(id){
   if(insps.length){const unp=insps.filter(ins=>inspOf(ins.id)!=='passed');
     rows+=srRow(unp.length?'warn':'ok','Inspections',insps.map(ins=>ins.label+': '+(INSP_STATUS_LABEL[inspOf(ins.id)]||inspOf(ins.id))).join('  ·  '));
   }else rows+=srRow('ok','Inspections','No inspection gates this stage.');
-  rows+=srRow(openItems.length?'warn':'ok','Open items',openItems.length?(openItems.length+' open item'+(openItems.length===1?'':'s')+" still flagged in this stage's areas."):(closedItems.length?('All '+closedItems.length+' flagged item'+(closedItems.length===1?'':'s')+' closed.'):'No open items in this stage.'));
+  rows+=srRow(openItems.length?'warn':'ok','Open items',openItems.length?(openItems.length+' open item'+(openItems.length===1?'':'s')+" still flagged in this stage’s areas."):(closedItems.length?('All '+closedItems.length+' flagged item'+(closedItems.length===1?'':'s')+' closed.'):'No open items in this stage.'));
   rows+=srRow('info','Daily log & records',recs.length+' record'+(recs.length===1?'':'s')+' logged to '+st.areas.join(', ')+'.');
   const stageDocs=docs.filter(d=>d.trade&&trades.includes(d.trade));
   const genDocs=docs.filter(d=>!d.trade);
@@ -19600,7 +19605,7 @@ function renderJurisdiction(){
         ${j.portalUrl?`<a class="jc-btn" href="${esc(j.portalUrl)}" target="_blank" rel="noopener">Open portal ${ICON.out}</a>`:''}
         <button class="jc-btn ghost btn btn-secondary" onclick="editJurisdiction()">Edit</button>
       </div>
-      <div class="jc-inbox"><div class="jc-il">Forward the city's permit &amp; inspection emails here:</div>
+      <div class="jc-inbox"><div class="jc-il">Forward the city’s permit &amp; inspection emails here:</div>
         <div class="jc-irow"><code>${esc(j.inbox||'')}</code><button class="jc-copy" onclick="copyInbox()">Copy</button></div>
         <button class="jc-btn ghost mt-2 w-full btn btn-secondary" onclick="openForwardHelp()">How to forward emails ${ICON.arrow}</button></div>
       <div class="jc-feed-h">Incoming updates${pending?` <span class="jc-badge">${pending} new</span>`:''}</div>

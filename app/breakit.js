@@ -25,6 +25,8 @@ const SKIP=/liveSignOut|logout\(|signOut|openDeleteAccount|deleteAccount|resetDe
 /* a crew never sees a figure or an invoice number */
 const CREW_MONEY=/\$\s?\d|\bINV-\d/;
 /* lines only the builder's own screens carry */
+/* 2.577.0 (break-it run 5): nobody reads a date as 2026-10-18; a day prints as Oct 18 (invDueText). A tag or a code is not a date. */
+const RAW_DATE=/\b20\d\d-[01]\d-[0-3]\d\b/;
 const HO_BUILDER_ONLY=/\b(Builder copy|Team only|Payment stages?|Job cost|Budget|budget|margin|Margin)\b/;
 
 function boot(){
@@ -81,6 +83,7 @@ function boot(){
     const seen=new Set();
     const look=where=>{const v=$('__bk.vis()');
       const hit=(what,re)=>{const m=re.exec(v);if(m)leaks.push({kind,who,where,what,text:v.slice(Math.max(0,m.index-70),m.index+50)});};
+      hit('a raw date (2026-10-18) where a day should read Oct 18',RAW_DATE);
       if(kind==='crew')hit('money on a crew screen',CREW_MONEY);else hit('a builder-only line on a homeowner screen',HO_BUILDER_ONLY);
       others.forEach(s=>{const i=v.indexOf(s);if(i>=0)leaks.push({kind,who,where,what:'another house ('+s+')',text:v.slice(Math.max(0,i-70),i+50)});});};
     async function walk(root,trail,depth){
@@ -114,6 +117,6 @@ function boot(){
     uniq.slice(0,40).forEach(l=>console.log('  x '+l.kind+' '+l.who+' · '+l.what+' · at '+l.where+'\n      "…'+l.text+'…"'));
     process.exit(1);
   }
-  console.log('PASS: no crew screen shows money, no homeowner screen shows a builder-only line, nobody sees a house they are not on.');
+  console.log('PASS: no screen prints a raw date, no crew screen shows money, no homeowner screen shows a builder-only line, nobody sees a house they are not on.');
   process.exit(0);
 })().catch(e=>{console.log('FAIL: harness error — '+e.message+'\n'+String(e.stack).split('\n').slice(0,4).join('\n'));process.exit(1);});

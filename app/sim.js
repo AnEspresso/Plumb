@@ -4960,7 +4960,7 @@ await (async function(){
   const tick=()=>new Promise(r=>setTimeout(r,20));
   open('inv_a2');
   t('live house: the invoice offers Approve with its total (2.528.0)',btn()==='Approve $120.00',btn());
-  t('2.528.0: the note under it names the invoice, the amount and the due date',$("(function(){var b=document.querySelector('#infoBody .inv-ok');var n=b&&b.nextElementSibling;return n?n.textContent:'';})()").indexOf('INV-002 for $120.00, due 2026-10-18 looks right')>=0,$("(function(){var b=document.querySelector('#infoBody .inv-ok');var n=b&&b.nextElementSibling;return n?n.textContent:'';})()"));
+  t('2.528.0: the note under it names the invoice, the amount and the due date',$("(function(){var b=document.querySelector('#infoBody .inv-ok');var n=b&&b.nextElementSibling;return n?n.textContent:'';})()").indexOf('INV-002 for $120.00, due '+$("invDueText('2026-10-18')")+' looks right')>=0,$("(function(){var b=document.querySelector('#infoBody .inv-ok');var n=b&&b.nextElementSibling;return n?n.textContent:'';})()"));
 
   /* accepted */
   $("window.__ivP=invApprove('ivl1','inv_a2');true");await tick();
@@ -8242,8 +8242,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.576.0 and notes and payments made with no signal sync later, once",/^2\.576\.0 - Notes and payments made with no signal sync later, once$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.576.0'&&/CACHE\s*=\s*'plumb-v2\.576\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.577.0 and dates read as dates and small buttons are easier to tap",/^2\.577\.0 - Dates read as dates and small buttons are easier to tap$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.577.0'&&/CACHE\s*=\s*'plumb-v2\.577\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8508,7 +8508,7 @@ t('1: the title is the house address',$("document.querySelector('#invPrintView h
 t('1: stages read Done and In progress and Not started',/Site prep|Site/.test(B)&&B.indexOf('Done')>=0&&B.indexOf('In progress')>=0&&B.indexOf('Not started')>=0);
 t('1: selections: approval who and price show',B.indexOf('Approved by Ana Ruiz')>=0&&B.indexOf('Quartz')>=0&&B.indexOf('Not approved yet')>=0&&B.indexOf('$1,200')>=0);
 t('1: change orders: approved and waiting, with the status line',B.indexOf('CO-001')>=0&&B.indexOf('CO-002')>=0&&B.indexOf('Waiting on the homeowner')>=0&&B.indexOf('Adds 2 days')>=0);
-t('1: invoices: sent invoice with paid, balance, due and its payment',B.indexOf('INV-001')>=0&&B.indexOf('Paid $2,000')>=0&&B.indexOf('Balance $3,000')>=0&&B.indexOf('Due 2026-12-01')>=0&&B.indexOf('Check 101')>=0);
+t('1: invoices: sent invoice with paid, balance, due and its payment',B.indexOf('INV-001')>=0&&B.indexOf('Paid $2,000')>=0&&B.indexOf('Balance $3,000')>=0&&B.indexOf('Due Dec 1, 2026')>=0&&B.indexOf('Check 101')>=0);
 t('1: draft and void are listed by number with the word',/INV-002[^]*Draft/.test(B)&&/INV-003[^]*Void/.test(B));
 t('1: the payment outside invoices shows',B.indexOf('Payment outside invoices')>=0&&B.indexOf('$300')>=0);
 t('1: house totals match billingSummary',(function(){const bs=hxJ("(function(){var b=billingSummary(state.projects[0]);return {billed:fmtMoney(b.billed),paid:fmtMoney(b.paid),due:fmtMoney(b.balanceDue)};})()");return B.indexOf('Invoiced'+bs.billed)>=0&&B.indexOf('Paid'+bs.paid)>=0&&B.indexOf('Balance due on invoices'+bs.due)>=0;})());
@@ -8775,8 +8775,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.576.0 - Notes and payments made with no signal sync later, once with no apostrophe, semicolon or backslash",/^2\.576\.0 - Notes and payments made with no signal sync later, once/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.576.0'&&/CACHE\s*=\s*'plumb-v2\.576\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.577.0 - Dates read as dates and small buttons are easier to tap with no apostrophe, semicolon or backslash",/^2\.577\.0 - Dates read as dates and small buttons are easier to tap/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.577.0'&&/CACHE\s*=\s*'plumb-v2\.577\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -9707,6 +9707,33 @@ await (async function(){
   t('GAP for Peter (B1): a booking’s new dates set with no signal are dropped, without a word, when the crew confirmed the same booking meanwhile (server copy wins)',bkL.start==='2031-05-01'&&bkS.start==='2031-05-01'&&bkS.status==='confirmed'&&!J('__toasts').some(x=>/booking/i.test(x)),JSON.stringify({bkL,bkS,toasts:J('__toasts')}));
   function __toastsNo($){return !J('__toasts').some(x=>/Not saved/.test(x));}
 })();
+
+
+/* ════ break-it run 5: the customer-facing sweep (2.577.0) ════ */
+S('break-it run 5: the customer-facing sweep (2.577.0)');
+{
+  const J=c=>JSON.parse($("JSON.stringify("+c+")"));
+  /* 1 · a due date or a payment date prints as a day (Oct 18), never 2026-10-18. app/breakit.js crawls every crew and homeowner screen for the same. */
+  t('run 5 · no screen prints a raw invoice due date or payment date (invDueText does it)',
+    !/due '\+esc\(inv\.due\)/.test(SRC)&&!/Due '\+esc\(inv\.due\)/.test(SRC)&&!/\$\{esc\(pm\.date\|\|''\)\}/.test(SRC)&&!/recorded '\+pm\.date/.test(SRC)&&!/'Due '\+v\.due:''\]\.filter/.test(SRC));
+  t('run 5 · invDueText: a day reads Oct 18, another year says the year, a word it cannot read is left as it is',
+    $("invDueText('2026-10-18')")==='Oct 18'&&/2025/.test($("invDueText('2025-10-18')"))&&$("invDueText('on receipt')")==='on receipt'&&$("invDueText('')")==='');
+  /* 2 · every trade on the Example is one the app has a name for (the crew's own screen read "mason" for a trade it could not name) */
+  const badTrades=J("(function(){var ids=SPECIALTIES.map(function(s){return s.id;});var bad=[];state.projects.forEach(function(p){(p.subs||[]).forEach(function(c){if(c.specialty&&ids.indexOf(c.specialty)<0)bad.push(p.id+' crew '+c.name+': '+c.specialty);});(p.bookings||[]).forEach(function(b){if(b.trade&&ids.indexOf(b.trade)<0)bad.push(p.id+' booking '+b.id+': '+b.trade);});(p.budget&&p.budget.lines||p.budgetLines||[]).forEach(function(l){if(l.trade&&ids.indexOf(l.trade)<0)bad.push(p.id+' line '+l.label+': '+l.trade);});});return bad;})()");
+  t('run 5 · every crew, booking and budget-line trade on the Example is a trade the app can name',badTrades.length===0,JSON.stringify(badTrades));
+  t('run 5 · the Example seed has no trade key the app cannot name (source scan of specialty:/trade:)',(function(){const ids=new Set(J("SPECIALTIES.map(function(s){return s.id;})"));const seedAt=SRC.indexOf('function sampleState');const seed=SRC.slice(seedAt,seedAt+160000);const bad=[];(seed.match(/(?:specialty|trade):'[a-z]+'/g)||[]).forEach(x=>{const k=x.split("'")[1];if(!ids.has(k)&&!/^(?:all|none)$/.test(k))bad.push(k);});return bad.length===0;})());
+  /* 3 · on-screen words use the curly apostrophe like the rest of the app (a straight one in "you're" / "can't" looks like a different font) */
+  let inBlock=false;const straight=[];SRC.split('\n').forEach((l,i)=>{const tl=l.trim();const was=inBlock;if(l.includes('/*')&&!l.includes('*/'))inBlock=true;else if(l.includes('*/')&&inBlock)inBlock=false;if(was||inBlock||/^(\/\/|\/\*|\*)/.test(tl))return;
+    const vis=[];(l.match(/>[^<>{}]*[A-Za-z]'(?:s|t|re|ll|ve|d|m)\b[^<>{}]*</g)||[]).forEach(x=>vis.push(x));
+    (l.match(/placeholder="[^"]*[A-Za-z]'(?:s|t|re|ll|ve|d|m)\b[^"]*"/g)||[]).forEach(x=>vis.push(x));
+    (l.match(/"[^"\n<>]*[A-Za-z]'(?:s|t|re|ll|ve|d|m)\b[^"\n<>]*"/g)||[]).forEach(x=>{if(/ /.test(x)&&!/[=;(){}]|\bfunction\b/.test(x))vis.push(x);});
+    vis.forEach(x=>{if(!/Workbench|dev-|fcm|firebase/i.test(x))straight.push((i+1)+': '+x.slice(0,70));});});
+  t('run 5 · on-screen words keep the curly apostrophe (no straight one in a visible sentence)',straight.length===0,straight.slice(0,4).join(' | '));
+  /* 4 · the controls found under 44px carry an invisible tap area (qa-tapsize.js measures it in a real browser) */
+  t('run 5 · the tap-area rule exists, and the Example bar, the selection status dots and Void payment use it',
+    /\.hit44::after\{content:"";position:absolute;top:var\(--ht,-12px\)/.test(SRC)&&(SRC.match(/class="hit44" data-r=/g)||[]).length===3&&/class="exc-reset hit44"/.test(SRC)&&/class="exc-exit hit44"/.test(SRC)&&/<div class="dot hit44">\$\{chk\}<\/div>/.test(SRC)&&/class="hit44 ml-2 fs-xs c-clay[^"]*">Void payment/.test(SRC));
+  t('run 5 · the sign-in messages use the dash the rest of the app uses, not a hyphen between words',!/Tap it to confirm - check|work - without it|New link sent - check|Email confirmed - thank/.test(SRC));
+}
 
 /* ════ REPORT ════ */
 console.log('sim [index.html '+String($('PLUMB_VERSION')).split(' ')[0]+']: '+passes.length+' checks across boot/scheduling/stage/selections/billing/docs/notify/isolation/fuzz');
