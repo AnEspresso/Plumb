@@ -9731,7 +9731,7 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
   t('run 5 · on-screen words keep the curly apostrophe (no straight one in a visible sentence)',straight.length===0,straight.slice(0,4).join(' | '));
   /* 4 · the controls found under 44px carry an invisible tap area (qa-tapsize.js measures it in a real browser) */
   t('run 5 · the tap-area rule exists, and the Example bar, the selection status dots and Void payment use it',
-    /\.hit44::after\{content:"";position:absolute;top:var\(--ht,-12px\)/.test(SRC)&&(SRC.match(/class="hit44" data-r=/g)||[]).length===3&&/class="exc-reset hit44"/.test(SRC)&&/class="exc-exit hit44"/.test(SRC)&&/<div class="dot hit44">\$\{chk\}<\/div>/.test(SRC)&&/class="hit44 ml-2 fs-xs c-clay[^"]*">Void payment/.test(SRC));
+    /\.hit44::after\{content:"";position:absolute;top:var\(--ht,-14px\)/.test(SRC)&&(SRC.match(/class="hit44" data-r=/g)||[]).length===3&&/class="exc-reset hit44"/.test(SRC)&&/class="exc-exit hit44"/.test(SRC)&&/<div class="dot hit44">\$\{chk\}<\/div>/.test(SRC)&&/class="hit44 ml-2 fs-xs c-clay[^"]*">Void payment/.test(SRC));
   t('run 5 · the sign-in messages use the dash the rest of the app uses, not a hyphen between words',!/Tap it to confirm - check|work - without it|New link sent - check|Email confirmed - thank/.test(SRC));
 }
 
