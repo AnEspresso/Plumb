@@ -8242,8 +8242,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.577.0 and dates read as dates and small buttons are easier to tap",/^2\.577\.0 - Dates read as dates and small buttons are easier to tap$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.577.0'&&/CACHE\s*=\s*'plumb-v2\.577\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.578.0 and money paid always counts and two phones keep both dates",/^2\.578\.0 - Money paid always counts and two phones keep both dates$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.578.0'&&/CACHE\s*=\s*'plumb-v2\.578\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8412,8 +8412,17 @@ t('...and the kept note goes up',$("__bs.w.some(function(x){return /^items\\/\\d
 await conf('bsC');
 $("P().items.push({id:100,cap:'note from phone one',area:'Garage',crew:'',issue:false,sw:'dove',t:7,day:0,share:false,by:'Mike'});P().nextId=101;true");
 $(TON);$(srvNote(100,'note from phone two',{area:'Deck'}));ts=JSON.parse($(TOFF));
-t('the same number on two phones: both notes are kept',caps().indexOf('100:note from phone two')>=0&&caps().some(c=>/^\d+:Your version: note from phone one$/.test(c))&&!caps().some(c=>/^100:Your version/.test(c)),JSON.stringify(caps()));
-t('the same number on two phones: the toast shows',ts.length===1&&/Someone else changed this note too/.test(ts[0]),JSON.stringify(ts));
+/* 2.578.0 (break-it run 4, Peter's option): two NEW notes numbered alike, made at different times, are two notes: this phone's
+   stays as an ordinary note under a new number, with no "Your version" prefix and no toast (before: "Your version" + toast) */
+t('the same number on two phones: both notes are kept, this phone\'s as an ordinary note under a new number',caps().indexOf('100:note from phone two')>=0&&caps().some(c=>/^(\d+):note from phone one$/.test(c)&&!/^100:/.test(c))&&!caps().some(c=>/Your version/.test(c)),JSON.stringify(caps()));
+t('the same number on two phones: no "Someone else changed this note too" toast',ts.length===0,JSON.stringify(ts));
+await $("Sync._pushOne(P())");
+t('the same number on two phones: this phone\'s note goes up under its new number',$("__bs.w.some(function(x){return /^items\\/\\d+ note from phone one$/.test(x)&&!/^items\\/100 /.test(x);})"),$("__bs.w.join()"));
+// the same number, made at the same time: still the 2.530.0 keep-both (a real conflict cannot be told apart)
+await conf('bsC');
+$("P().items.push({id:100,cap:'one note, phone one words',area:'Garage',crew:'',issue:false,sw:'dove',t:9,day:0,share:false,by:'Mike'});P().nextId=101;true");
+$(TON);$(srvNote(100,'one note, phone two words'));ts=JSON.parse($(TOFF));
+t('the same number and the same time on two phones: the 2.530.0 keep-both (Your version + toast)',caps().some(c=>/^\d+:Your version: one note, phone one words$/.test(c))&&ts.length===1&&/Someone else changed this note too/.test(ts[0]),JSON.stringify(caps())+JSON.stringify(ts));
 // a kept copy never shares a photo file with the note it came from
 await conf('bsC');
 $("P().items[0].cap='mine with a photo';P().items[0].photoId='phSHARED';true");$(TON);$(srvNote(1,'theirs with a photo',{photoId:'phSHARED'}));ts=JSON.parse($(TOFF));
@@ -8775,8 +8784,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.577.0 - Dates read as dates and small buttons are easier to tap with no apostrophe, semicolon or backslash",/^2\.577\.0 - Dates read as dates and small buttons are easier to tap/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.577.0'&&/CACHE\s*=\s*'plumb-v2\.577\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.578.0 - Money paid always counts and two phones keep both dates with no apostrophe, semicolon or backslash",/^2\.578\.0 - Money paid always counts and two phones keep both dates/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.578.0'&&/CACHE\s*=\s*'plumb-v2\.578\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -9242,19 +9251,24 @@ await (async function(){
   restore();
   {const r=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});invVoid(p.id,v.id);var b=document.getElementById('promptBody').textContent;document.getElementById('promptScrim').classList.remove('show');
       var v2=JSON.parse(JSON.stringify(v));v2.id='inv_bk2';v2.no='INV-077';v2.payments=[];p.invoices.push(v2);invVoid(p.id,'inv_bk2');var b2=document.getElementById('promptBody').textContent;document.getElementById('promptScrim').classList.remove('show');return [b,b2,invPaidAmt(v)];})()`);
-    t('void with payments: the prompt says how much was paid and that it stops counting, and points to a credit',r[0].indexOf(J("fmtMoney("+r[2]+")")+' was paid on this invoice. Once it is void, that money no longer counts as received. To keep it, add a credit instead of voiding.')>0&&r[2]>0,r[0]);
+    /* 2.578.0 (R1, Peter's option): the box no longer opens on an invoice with live payments (see FIXED (R1) below); the box that does open says nothing about payments */
+    t('void with payments: no box opens (refused first), and no box ever speaks of payments that stop counting',r[0].indexOf('no longer counts as received')<0&&r[2]>0,r[0]);
     t('void with no payments: the prompt is as before',r[1]==='This cancels the invoice and frees its selections to be billed again. The record is kept, marked Void, with your reason.',r[1]);}
   restore();
-  /* GAP for Peter (R1): payments on a void invoice stop counting anywhere (Paid, Total received, the house record). A fix flips these. */
-  {const r=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});var before=billingSummary(p).paid;invVoid(p.id,v.id);document.getElementById('promptInput').value='Wrong amounts';confirmPrompt();
-      var after=billingSummary(p).paid;var rows=houseExportParts(p,'builder').sections.find(function(s){return s.key==='invoices';}).rows.filter(function(x){return /^Payment/.test(x.a);}).length;return {before:before,after:after,rows:rows,status:v.status};})()`);
-    t('GAP for Peter (R1): voiding a part-paid invoice takes its payments off Paid and the house record (today: $3,000 to $0)',r.status==='void'&&r.before===3000&&r.after===0&&r.rows===0,JSON.stringify(r));}
+  /* FIXED (R1, 2.578.0, Peter took the recommended option; was a GAP pinned in 2.574.0): Void is refused while the invoice has live
+     payments ("Void its payments first, or add a credit"), so Paid and the house record keep the $3,000 */
+  {const r=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});var before=billingSummary(p).paid;document.getElementById('promptScrim').classList.remove('show');invVoid(p.id,v.id);var box=document.getElementById('promptScrim').classList.contains('show');
+      var after=billingSummary(p).paid;var rows=houseExportParts(p,'builder').sections.find(function(s){return s.key==='invoices';}).rows.filter(function(x){return /^Payment/.test(x.a);}).length;return {before:before,after:after,rows:rows,status:v.status,box:box};})()`);
+    const ts=toasts();
+    t('FIXED (R1): Void on a part-paid invoice is refused with "Void its payments first, or add a credit"; Paid stays $3,000 and the house record keeps its payments',r.status!=='void'&&!r.box&&r.before===3000&&r.after===3000&&r.rows===2&&ts.indexOf('Void its payments first, or add a credit')>=0,JSON.stringify([r,ts]));}
   restore();
-  {const r=J(`(function(){var loc={id:'i9',no:'INV-009',status:'sent',items:[{label:'x',amount:100}],total:100,payments:[{id:'a',amount:40}]};var srv=JSON.parse(JSON.stringify(loc));srv.status='void';srv.voidedAt=5;srv.voidReason='dup';srv.payments=[];var m=invMergeServer(loc,srv);return {st:m.status,pays:m.payments.length};})()`);
-    t('GAP for Peter (R1, two phones): a payment recorded on one phone while another voids the invoice lands on the void invoice',r.st==='void'&&r.pays===1,JSON.stringify(r));}
-  /* GAP for Peter (R2): a credit larger than the balance makes a negative invoice that shows as Partial */
-  {const r=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});openInvoiceDetail(p.id,v.id,'builder');__m2.set('invAdjAmt','9000');invAddAdjustment(p.id,v.id,-1);return {total:v.total,st:invState(v)};})()`);
-    t('GAP for Peter (R2): a $9,000 credit on a $4,800 invoice is taken (total -$4,200, shown as Partial)',r.total===-4200&&r.st==='partial',JSON.stringify(r));}
+  {const r=J(`(function(){var loc={id:'i9',no:'INV-009',status:'sent',items:[{label:'x',amount:100}],total:100,payments:[{id:'a',amount:40,date:'2026-12-01',note:'check 12'}]};var srv=JSON.parse(JSON.stringify(loc));srv.status='void';srv.voidedAt=5;srv.voidReason='dup';srv.payments=[];var st=[];var m=invMergeServer(loc,srv,st);
+      var p={id:'pX',payments:[]};var K=typeof invKeepLoose==='function'?invKeepLoose:function(){return -1;};var n1=K(p,srv,st);var n2=K(p,srv,JSON.parse(JSON.stringify(st)));return {st:m.status,pays:m.payments.length,strays:st.length,n1:n1,n2:n2,loose:p.payments};})()`);
+    t('FIXED (R1, two phones): a payment this phone recorded on an invoice the server voided stays off the void invoice and is kept once as a loose payment ("check 12 · INV-009", $40)',r.st==='void'&&r.pays===0&&r.strays===1&&r.n1===1&&r.n2===0&&r.loose.length===1&&r.loose[0].amount===40&&r.loose[0].label==='check 12 \u00b7 INV-009'&&r.loose[0].date==='2026-12-01'&&!r.loose[0].voidedAt,JSON.stringify(r));}
+  /* FIXED (R2, 2.578.0, Peter took the recommended option; was a GAP): a credit is at most what is still due */
+  {const r=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});var bal=invBalance(v);openInvoiceDetail(p.id,v.id,'builder');__m2.set('invAdjAmt','9000');invAddAdjustment(p.id,v.id,-1);return {total:v.total,st:invState(v),bal:bal,due:fmtMoney(bal)};})()`);
+    const ts=toasts();
+    t('FIXED (R2): a $9,000 credit on a $4,800 invoice is refused with "A credit can be at most $X, what is still due. Put the rest on the next invoice."',r.total===4800&&r.st==='partial'&&ts.indexOf('A credit can be at most '+r.due+', what is still due. Put the rest on the next invoice.')>=0,JSON.stringify([r,ts]));}
   restore();toasts();
   /* 4 · exports: whole cents in every CSV */
   {const r=J(`(function(){var p=P();var now=Date.now();
@@ -9290,7 +9304,12 @@ await (async function(){
   /* 6 · the update gate: every function that records or voids homeowner money asks for an update first, like the rest */
   {const fns=[];const re=/\bfunction\s+(\w+)\s*\(/g;let m;while((m=re.exec(SRC))){const name=m[1];let i=SRC.indexOf('{',m.index),dep=0,j=i;for(;j<SRC.length;j++){const ch=SRC[j];if(ch==='{')dep++;else if(ch==='}'){dep--;if(!dep)break;}}
       const body=SRC.slice(i,j);if(/Data\.addPayment\(|Data\.voidPayment\(|\.payments\.push\(|inv\.items\.push\(|inv\.status='void'|pm\.voidedAt=Date\.now\(\)/.test(body))fns.push([name,body.indexOf('moneyUpdateGate()')>=0]);}
-    const missing=fns.filter(f=>!f[1]).map(f=>f[0]);
+    /* 2.578.0: invKeepLoose re-files, from sync, a payment this phone already recorded (the gate ran at that tap); a box from a
+       listener would be wrong. It is the one exemption, and only while nothing but Sync code calls it (never a button). */
+    const SYNC_ONLY={invKeepLoose:1};
+    const callers=(SRC.match(/[^\n]*invKeepLoose\([^\n]*/g)||[]).filter(l=>!/function invKeepLoose\(/.test(l));
+    t('lever exemption: invKeepLoose is called only from the two invoice merges in Sync (push and pull), never from a button',callers.length===2&&callers.every(l=>/(?:strays|_st)\.length&&invKeepLoose\(p,(?:out|rec),(?:strays|_st)\)/.test(l))&&!/onclick="[^"]*invKeepLoose/.test(SRC),callers.join(' | ').slice(0,300));
+    const missing=fns.filter(f=>!f[1]&&!SYNC_ONLY[f[0]]).map(f=>f[0]);
     t('lever: every function that records or voids homeowner money checks moneyUpdateGate ('+fns.map(f=>f[0]).join(', ')+')',fns.length>=6&&missing.length===0,'missing: '+missing.join(', '));}
   /* 7 · dates: Yesterday is the calendar day before (the hour after the spring clock change, 24 hours back is two days back) */
   {const r=J(`(function(){var RD=Date;var FIX=new RD(2026,2,9,0,30).getTime();var F=function(){var a=[].slice.call(arguments);return a.length?new (Function.prototype.bind.apply(RD,[null].concat(a)))():new RD(FIX);};F.now=function(){return FIX;};F.UTC=RD.UTC;F.parse=RD.parse;F.prototype=RD.prototype;
@@ -9704,7 +9723,50 @@ await (async function(){
   $4(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.bk.b1));d.data.status='confirmed';d.data.note='See you the 1st';d.updatedBy='dev_crew';d.updatedByUid='uS';__F.put('${SID}','bk','b1',d);return true;})()`);
   $4("__toasts.length=0;__F.online();window.dispatchEvent(new Event('online'));true");await sleep(900);await settle();await push();
   const bkL=J(`${P4}.bookings.find(function(x){return x.id==='b1';})`),bkS=(J(`__F.site('${SID}').colls.bk`).b1||{}).data||{};
-  t('GAP for Peter (B1): a booking’s new dates set with no signal are dropped, without a word, when the crew confirmed the same booking meanwhile (server copy wins)',bkL.start==='2031-05-01'&&bkS.start==='2031-05-01'&&bkS.status==='confirmed'&&!J('__toasts').some(x=>/booking/i.test(x)),JSON.stringify({bkL,bkS,toasts:J('__toasts')}));
+  /* FIXED (B1, 2.578.0; was a GAP pinned in 2.576.0): the server's copy still wins, and this phone's dates are kept as a builders-only Field Note */
+  const bkNote=srvItem('Your version: Clearwater Plumbing May 8, 2031 to May 9, 2031 \u00b7 requested');
+  t('FIXED (B1): a booking’s new dates set with no signal, while the crew confirmed it: the server copy stays, the phone’s dates are saved as a builders-only Field Note, with the toast',bkL.start==='2031-05-01'&&bkS.start==='2031-05-01'&&bkS.status==='confirmed'
+      &&J(`${P4}.items.filter(function(i){return /^Your version: Clearwater Plumbing May 8, 2031 to May 9, 2031/.test(i.cap);}).length`)===1
+      &&bkNote.length===1&&JSON.stringify(bkNote[0].d.see)==='[]'&&!bkNote[0].d.share
+      &&J('__toasts').filter(x=>x==='Someone else changed this booking too. Your dates are saved in Field Notes.').length===1,JSON.stringify({bkL,bkS,bkNote,toasts:J('__toasts')}));
+  t('B1: nothing was refused and the booking itself went back to the server’s copy (no write over the crew’s confirm)',J('__F.refusals').length===0&&!J('__F.writes').some(w=>/\/bk\/b1$/.test(w.path)&&!w.refused&&w.data&&w.data.data&&w.data.data.start==='2031-05-08'),JSON.stringify(J('__F.writes').map(w=>w.path)));
+  /* only dates count: another phone changing the same booking while this phone changed nothing of it adds no note */
+  seed('new');
+  $4(`(function(){__F.site('${SID}').colls.bk={b2:{data:{id:'b2',subName:'Clearwater Plumbing',trade:'plumb',start:'2031-07-01',end:'2031-07-02',status:'requested'},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};return true;})()`);
+  await phone('builderK2','uB',BU);
+  $4(`(function(){__toasts.length=0;var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.bk.b2));d.data.status='confirmed';d.updatedBy='dev_crew';d.updatedByUid='uS';__F.put('${SID}','bk','b2',d);return true;})()`);await sleep(300);await settle();
+  t('B1: a booking only the other phone changed is replaced quietly (no note, no toast)',J(`${P4}.items.filter(function(i){return /^Your version/.test(i.cap);}).length`)===0&&J('__toasts').length===0&&J(`${P4}.bookings.find(function(x){return x.id==='b2';}).status`)==='confirmed',JSON.stringify(J('__toasts')));
+  /* B1 for stage dates: a stage window both builder phones changed (the house record's per-entry merge) */
+  seed('new');
+  $4(`(function(){__F.site('${SID}').doc.meta.schedule={framing:{start:'2031-06-01',end:'2031-06-10'},drywall:{start:'2031-08-01',end:'2031-08-05'}};return true;})()`);
+  await phone('builderS','uB',BU);
+  $4('__F.offline();true');
+  $4(`(function(){var p=${P4};p.schedule.framing={start:'2031-06-03',end:'2031-06-12'};persist();return true;})()`);
+  $4('__F.park();__F.net=true;true');
+  await phone('builderT','uB2',Object.assign({},B2,{gates:{moneyCo:true,moneyJob:true}}));
+  $4(`(function(){var p=${P4};p.schedule.framing={start:'2031-06-05',end:'2031-06-15'};p.schedule.drywall={start:'2031-08-02',end:'2031-08-06'};persist();return true;})()`);await sleep(900);await settle();await push();
+  const sched2=J(`(__F.site('${SID}').doc.meta||{}).schedule||{}`);
+  await phone('builderS','uB',BU);await sleep(300);await settle();await push();
+  const schL=J(`${P4}.schedule`),schS=J(`(__F.site('${SID}').doc.meta||{}).schedule||{}`);
+  const stNote=srvItem('Your version: Framing & Dry-In Jun 3, 2031 to Jun 12, 2031');
+  t('B1 stage dates: a stage window both builder phones changed keeps the server’s dates, and this phone’s are saved as a builders-only Field Note that reaches the server',sched2.framing&&sched2.framing.start==='2031-06-05'
+      &&schL.framing.start==='2031-06-05'&&schS.framing.start==='2031-06-05'&&schL.drywall.start==='2031-08-02'&&stNote.length===1&&JSON.stringify(stNote[0].d.see)==='[]',JSON.stringify({sched2,schL,schS,stNote}));
+  t('B1 stage dates: no booking toast for a stage window (its own sentence is listed as copy needed)',!J('__toasts').some(x=>/booking/.test(x)),JSON.stringify(J('__toasts')));
+  /* R1 on the network: this phone records a payment with no signal while another builder phone voids the invoice (it saw no
+     payment, so its Void was allowed). Reconnected, the payment stays off the void invoice and is kept as a loose payment. */
+  seed('new');invSeed([]);
+  await phone('builderV','uB',BU);$4('__F.offline();true');
+  $4(`(function(){Object.keys(_moneyTapAt).forEach(function(k){delete _moneyTapAt[k];});openInvoiceDetail('${SID}','vI','builder');document.getElementById('invPayAmt').value='300';document.getElementById('invPayNote').value='check 2210';invAddPayment('${SID}','vI');return true;})()`);
+  $4('__F.park();__F.net=true;true');
+  await phone('builderW','uB2',Object.assign({},B2,{gates:{moneyCo:true,moneyJob:true}}));
+  $4(`(function(){try{closeInfo();}catch(e){}invVoid('${SID}','vI');document.getElementById('promptInput').value='Billed to the wrong house';confirmPrompt();return true;})()`);await sleep(900);await settle();await push();
+  const vS0=J(`(__F.site('${SID}').colls.inv||{}).vI.data`);
+  await phone('builderV','uB',BU);await sleep(300);await settle();await push();await sleep(300);await settle();
+  const vS=J(`(__F.site('${SID}').colls.inv||{}).vI.data`),pmS=J(`__F.site('${SID}').colls.pmts||{}`);
+  const looseS=Object.keys(pmS).map(k=>pmS[k].data).filter(x=>x&&x.amount===300);
+  const vL=J(`(function(){var p=${P4};var v=(p.invoices||[]).find(function(x){return x.id==='vI';})||{};return {st:v.status,pays:(v.payments||[]).length,paid:billingSummary(p).paid,list:paymentsListHTML(p)};})()`);
+  t('R1 two phones (network): the other phone’s void stands; this phone’s $300 stays off the void invoice and reaches the server once as a loose payment, "check 2210 · INV-004"',vS0.status==='void'&&vS.status==='void'&&(vS.payments||[]).length===0
+      &&looseS.length===1&&looseS[0].label==='check 2210 \u00b7 INV-004'&&vL.st==='void'&&vL.pays===0&&vL.paid===300&&vL.list.indexOf('check 2210 \u00b7 INV-004')>=0&&J('__F.refusals').length===0,JSON.stringify({vS0,vS,pmS,vL:Object.assign({},vL,{list:''}),ref:J('__F.refusals')}));
   function __toastsNo($){return !J('__toasts').some(x=>/Not saved/.test(x));}
 })();
 
@@ -9734,6 +9796,96 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
     /\.hit44::after\{content:"";position:absolute;top:var\(--ht,-14px\)/.test(SRC)&&(SRC.match(/class="hit44" data-r=/g)||[]).length===3&&/class="exc-reset hit44"/.test(SRC)&&/class="exc-exit hit44"/.test(SRC)&&/<div class="dot hit44">\$\{chk\}<\/div>/.test(SRC)&&/class="hit44 ml-2 fs-xs c-clay[^"]*">Void payment/.test(SRC));
   t('run 5 · the sign-in messages use the dash the rest of the app uses, not a hyphen between words',!/Tap it to confirm - check|work - without it|New link sent - check|Email confirmed - thank/.test(SRC));
 }
+
+/* ════ break-it fixes, run A (2.578.0) ════ */
+S('break-it fixes A (2.578.0)');
+await (async function(){
+  /* Peter 12/7: take the recommended option on every choice (RESULTS-2.578.0-BREAKIT-FIXES.md). Each check fails on 2.577.0.
+     Written so an older app fails the check instead of stopping the sim (every probe catches its own error). */
+  const J=c=>JSON.parse($("JSON.stringify((function(){try{return "+c+";}catch(e){return {err:String(e&&e.message)};}})())"));
+  const sesSnap=$("JSON.stringify(state.session)"),actSnap=$("JSON.stringify(state.activeId)");
+  $("state.session={role:'builder',name:'You'};state.activeId='p2';true");
+  const projSnap=$("JSON.stringify(P())");
+  const restore=()=>$("(function(){var i=state.projects.findIndex(function(x){return String(x.id)==='p2';});state.projects[i]="+projSnap+";state.activeId='p2';try{Object.keys(_moneyTapAt).forEach(function(k){delete _moneyTapAt[k];});}catch(e){}return true;})()");
+  $("window.__rA=[];window.__rAO=window.toast;window.toast=function(m){window.__rA.push(String(m));};true");
+  const toasts=()=>J("__rA.splice(0)");
+  /* R1 · money on a void invoice still counts (an invoice voided before 2.578.0, or by the other phone in a race) */
+  const r1=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});var b0=billingSummary(p),o0=clientLedger(p).out;
+    v.status='void';v.voidedAt=Date.now();v.voidReason='old void';var b1=billingSummary(p),o1=clientLedger(p).out;var list=paymentsListHTML(p);
+    var rows=houseExportParts(p,'builder').sections.find(function(s){return s.key==='invoices';}).rows,hrows=houseExportParts(p,'homeowner').sections.find(function(s){return s.key==='invoices';}).rows;
+    var div=document.createElement('div');div.innerHTML=list;var tot=(div.querySelector('.pay-total b')||{}).textContent||'';
+    var ld='';try{ld=ledgerDetailHTML(p);}catch(e){}
+    return {paid0:b0.paid,paid1:b1.paid,out0:o0,out1:o1,onVoid:(list.match(/on void INV-001/g)||[]).length,tot:tot,fm:fmtMoney(b1.paid),
+      rows:rows.filter(function(x){return /^Payment/.test(x.a)&&/on void INV-001/.test(x.sub||'');}).length,hrows:hrows.filter(function(x){return /^Payment/.test(x.a)&&/on void INV-001/.test(x.sub||'');}).length,
+      recPaid:(rows.find(function(x){return x.a==='Paid';})||{}).b,ldLoose:/paid outside invoices/.test(ld),ldOnVoid:/on void INV-001/.test(ld)};})()`);
+  t('R1 · a live payment on a void invoice still counts as received: Paid and the homeowner’s owed do not move ($3,000 stays)',r1.paid0===3000&&r1.paid1===3000&&Math.abs(r1.out1-r1.out0)<0.005,JSON.stringify(r1));
+  t('R1 · the Payments list names it "on void INV-001", and Total received matches Paid',r1.onVoid>=1&&r1.tot===r1.fm,JSON.stringify(r1));
+  t('R1 · the house record lists it (builder and homeowner copies), and its Paid line matches',r1.rows===2&&r1.hrows===2&&r1.recPaid===r1.fm,JSON.stringify(r1));
+  t('R1 · the ledger lists it "on void INV-001" and does not call it money paid outside invoices',r1.ldOnVoid&&!r1.ldLoose,JSON.stringify(r1));
+  restore();toasts();
+  /* R1 · Void is refused while the invoice has live payments; after its payments are voided, Void works */
+  const r1b=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});document.getElementById('promptScrim').classList.remove('show');invVoid(p.id,v.id);var box1=document.getElementById('promptScrim').classList.contains('show');
+    var st1=v.status;(v.payments||[]).forEach(function(pm){if(!pm.voidedAt){pm.voidedAt=1;pm.voidReason='test';}});invVoid(p.id,v.id);var box2=document.getElementById('promptScrim').classList.contains('show');
+    document.getElementById('promptInput').value='Wrong house';confirmPrompt();return {box1:box1,st1:st1,box2:box2,st2:v.status};})()`);
+  const ts1=toasts();
+  t('R1 · Void on an invoice with live payments: refused, "Void its payments first, or add a credit", no box',!r1b.box1&&r1b.st1!=='void'&&ts1[0]==='Void its payments first, or add a credit',JSON.stringify([r1b,ts1]));
+  t('R1 · once its payments are voided, Void opens its box and voids as before',r1b.box2===true&&r1b.st2==='void',JSON.stringify(r1b));
+  restore();toasts();
+  /* R1 · a payment arriving while the Void box is open (another phone, by sync) stops the void at OK */
+  const r1c=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});(v.payments||[]).forEach(function(pm){if(!pm.voidedAt){pm.voidedAt=1;pm.voidReason='test';}});
+    invVoid(p.id,v.id);var box=document.getElementById('promptScrim').classList.contains('show');
+    var v2=JSON.parse(JSON.stringify(v));v2.payments.push({id:'pmLate',amount:100,amountC:10000,date:'2026-12-07'});p.invoices[p.invoices.indexOf(v)]=v2;
+    document.getElementById('promptInput').value='Wrong house';confirmPrompt();var cur=p.invoices.find(function(x){return x.id===v.id;});return {box:box,st:cur.status};})()`);
+  const ts2=toasts();
+  t('R1 · a payment that arrives by sync while the Void box is open: Void is refused at OK, on the invoice as it is then',r1c.box===true&&r1c.st!=='void'&&ts2.indexOf('Void its payments first, or add a credit')>=0,JSON.stringify([r1c,ts2]));
+  restore();toasts();
+  /* R2 · a credit up to what is due is taken; one cent more is refused with the run report's words */
+  const r2=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});var due=invBalance(v);openInvoiceDetail(p.id,v.id,'builder');
+    document.getElementById('invAdjAmt').value=fmtPlain(due+0.01);invAddAdjustment(p.id,v.id,-1);var t1=v.total;
+    try{Object.keys(_moneyTapAt).forEach(function(k){delete _moneyTapAt[k];});}catch(e){}openInvoiceDetail(p.id,v.id,'builder');document.getElementById('invAdjAmt').value=fmtPlain(due);invAddAdjustment(p.id,v.id,-1);
+    return {due:due,dueT:fmtMoney(due),t1:t1,t2:v.total,st:invState(v),bal:invBalance(v)};})()`);
+  const ts3=toasts();
+  t('R2 · a credit one cent over what is due is refused: "A credit can be at most $1,800.00, what is still due. Put the rest on the next invoice."',r2.due===1800&&r2.t1===4800&&ts3[0]==='A credit can be at most $1,800.00, what is still due. Put the rest on the next invoice.',JSON.stringify([r2,ts3]));
+  t('R2 · a credit of exactly what is due is taken, and the invoice reads Paid with nothing left',r2.t2===3000&&r2.bal===0&&r2.st==='paid'&&ts3.indexOf('Credit added')>=0,JSON.stringify([r2,ts3]));
+  restore();toasts();
+  /* R2 · a charge is not capped, and a credit on a paid invoice is refused ($0.00 due) */
+  const r2b=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});openInvoiceDetail(p.id,v.id,'builder');document.getElementById('invAdjAmt').value='9000';invAddAdjustment(p.id,v.id,1);return {t:v.total};})()`);
+  t('R2 · a charge is never capped by it ($9,000 charge on a $4,800 invoice is added)',r2b.t===13800,JSON.stringify(r2b));
+  restore();toasts();
+  /* Sign-out confirm (Agency 12/7 row 14, word for word; the second body) */
+  const so=J(`(function(){var o={};var U=Sync.unsentHouses,L=window.liveSignOut;var spy=[];
+    try{Sync.unsentHouses=function(){return ['hX'];};document.getElementById('confirmScrim').classList.remove('show');
+      L();o.open=document.getElementById('confirmScrim').classList.contains('show');o.title=document.getElementById('ocTitle').textContent;o.body=document.getElementById('ocBody').textContent;
+      var go=document.getElementById('ocGo'),cn=document.getElementById('ocCancel');o.primary=go.textContent;o.primaryCls=/btn-primary/.test(go.className);o.second=cn.textContent;
+      window.liveSignOut=function(x){spy.push(x===true?'sure':'ask');return Promise.resolve();};
+      ocCancel();o.afterOutside=spy.slice();o.closedOutside=!document.getElementById('confirmScrim').classList.contains('show');
+      L();go.click();o.afterStay=spy.slice();
+      L();cn.click();o.afterAnyway=spy.slice();
+      Sync.unsentHouses=function(){return [];};o.noAsk=typeof signOutUnsent==='function'?signOutUnsent():'missing';
+    }catch(e){o.err=String(e&&e.message);}finally{Sync.unsentHouses=U;window.liveSignOut=L;document.getElementById('confirmScrim').classList.remove('show');}return o;})()`);
+  t('sign-out · with unsent changes it asks first: "Sign out?" and Agency’s second body, word for word',so.open===true&&so.title==='Sign out?'&&so.body==='Some changes on this phone haven’t reached SitePlumb yet. If you sign out now, they may be lost.',JSON.stringify(so));
+  t('sign-out · the buttons: "Stay signed in" (primary) and "Sign out anyway"',so.primary==='Stay signed in'&&so.primaryCls&&so.second==='Sign out anyway',JSON.stringify(so));
+  t('sign-out · Stay signed in, or a tap outside the box, keeps you signed in; Sign out anyway signs out',JSON.stringify(so.afterOutside)==='[]'&&so.closedOutside&&JSON.stringify(so.afterStay)==='[]'&&JSON.stringify(so.afterAnyway)==='["sure"]',JSON.stringify(so));
+  t('sign-out · with nothing unsent it does not ask',so.noAsk===false,JSON.stringify(so));
+  /* lever: the body is the second one only while it is the true one. "They'll be sent the next time you sign in" would be
+     false because the store is per account and another account's sign-in clears the offline cache. If either changes,
+     this fails and the body has to be decided again. */
+  t('sign-out · lever: the body stays "may be lost" only while unsent work is per account (storeKey) and another account clears the offline cache (_cacheGuard)',
+    /function storeKey\(\)\{return appMode\(\)==='real'\?\('plumb\.state\.real\.'\+_realOwner\(\)/.test(SRC)&&/async _cacheGuard\(\)\{[\s\S]{0,600}clearPersistence\(\)/.test(SRC)&&/const SIGN_OUT_UNSENT=\{title:'Sign out\?',body:'Some changes on this phone haven\\u2019t reached SitePlumb yet\. If you sign out now, they may be lost\.'/.test(SRC));
+  /* openConfirm: a tap outside never runs the secondary action, for every caller (onSecondary) */
+  t('openConfirm · the secondary button runs onSecondary; a tap outside (ocCancel) never does',/function ocSecondary\(\)/.test(SRC)&&/id="ocCancel" onclick="ocSecondary\(\)"/.test(SRC)&&/confirmScrim:'ocCancel'/.test(SRC));
+  /* B1 lever: every record kind a phone listens to and also writes, where two phones can both change one record, is in the
+     keep-both list (logs, items, sel, bk) or is merged on its own (inv by invMergeServer, pmts by _pmtPush) */
+  t('B1 · lever: the record listener keeps both for logs, notes, selections and bookings (dates)',/c\.sub==='logs'\|\|c\.sub==='items'\|\|c\.sub==='sel'\|\|\(c\.sub==='bk'&&role0==='builder'&&bkDatesDiffer\(/.test(SRC)&&/if\(conf\.bk\)toast\('Someone else changed this booking too\. Your dates are saved in Field Notes\.'\)/.test(SRC));
+  /* note numbering: _keepBoth knows when this phone never had the server's note */
+  const nn=J(`(function(){var p={id:'nn',items:[],nextId:50,subs:[]};var conf={add:[]};var o={};
+    Sync._keepBoth(p,{sub:'items'},{id:9,cap:'theirs',t:100},{id:9,cap:'mine',t:200},conf,true);o.diff=conf.add.map(function(n){return n.cap;});o.renum=!!conf.renum;o.note=!!conf.note;
+    conf={add:[]};Sync._keepBoth(p,{sub:'items'},{id:9,cap:'theirs',t:100},{id:9,cap:'mine',t:100},conf,true);o.same=conf.add.map(function(n){return n.cap;});o.note2=!!conf.note;
+    conf={add:[]};Sync._keepBoth(p,{sub:'items'},{id:9,cap:'theirs',t:100},{id:9,cap:'mine',t:200},conf,false);o.edit=conf.add.map(function(n){return n.cap;});o.note3=!!conf.note;return o;})()`);
+  t('note numbers · two new notes, made at different times, that two phones numbered alike: kept as an ordinary note, no prefix, no toast',JSON.stringify(nn.diff)==='["mine"]'&&nn.renum&&!nn.note,JSON.stringify(nn));
+  t('note numbers · the same time, or a note this phone had before (a real edit on two phones): the 2.530.0 keep-both, Your version + toast',JSON.stringify(nn.same)==='["Your version: mine"]'&&nn.note2&&JSON.stringify(nn.edit)==='["Your version: mine"]'&&nn.note3,JSON.stringify(nn));
+  $("window.toast=window.__rAO;state.session="+sesSnap+";state.activeId="+actSnap+";true");
+})();
 
 /* ════ REPORT ════ */
 console.log('sim [index.html '+String($('PLUMB_VERSION')).split(' ')[0]+']: '+passes.length+' checks across boot/scheduling/stage/selections/billing/docs/notify/isolation/fuzz');

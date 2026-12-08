@@ -4144,7 +4144,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 <div class="sheet-body">
 <p id="ocBody" class="fs-sm lh-15 c-ink-2 mt-0 ml-1 mr-1 mb-4"></p>
 </div>
-<div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" id="ocCancel" onclick="ocCancel()">Cancel</button><button class="b1 b-go btn btn-primary" id="ocGo" onclick="ocConfirm()">Confirm</button></div></div>
+<div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" id="ocCancel" onclick="ocSecondary()">Cancel</button><button class="b1 b-go btn btn-primary" id="ocGo" onclick="ocConfirm()">Confirm</button></div></div>
   </div>
 
   <div class="pmodal-scrim u-m3 sheet-scrim sheet-2" id="nyAskScrim">
@@ -5239,7 +5239,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.577.0 - Dates read as dates and small buttons are easier to tap';   /* 12/7: 2.577.0 (break-it run 5, the customer-facing sweep): a due or payment date prints as a day (Oct 18), never 2026-10-18; the Example's masonry crew and fireplace lines name a trade the app knows; straight apostrophes in on-screen words are the curly ones; the Example bar, the calendar crew rows, the selection status steps and Void payment answer a thumb (an invisible 44px tap area). */
+const PLUMB_VERSION='2.578.0 - Money paid always counts and two phones keep both dates';   /* 12/7: 2.578.0 (break-it fixes, run A): a live payment on a void invoice still counts as received and lists as "on void INV-001"; an invoice with live payments is not voided; a payment this phone made on an invoice another phone voided is kept as a loose payment; a credit is at most what is still due; a booking or stage window changed on two phones keeps both (this phone's dates go to a builders-only Field Note); two builder phones that numbered two new notes alike keep both as ordinary notes; sign-out asks first while changes have not reached SitePlumb. */
 /* previous: 2.576.0 - Notes and payments made with no signal sync later, once. */   /* 12/7: 2.576.0 (break-it run 4, offline and a bad signal): one note numberer (noteNewId), so a crew's or homeowner's note never tries the house record and never takes a builder's number (and phones that already did heal); a sent invoice changed with no signal is merged at the pull, not replaced; Void payment finds the payment by id; a full phone still sends the change; an update never reloads over typed words; a photo queued by one account waits for it. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
@@ -5258,8 +5258,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1799286400000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.577.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799372800000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.578.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -7293,17 +7293,20 @@ function cdConfirm(){const f=_cdAction;_cdAction=null;
    opts: {title, body, okLabel, cancelLabel, danger, onConfirm, onCancel}.
    danger:true paints the action button clay. Async by design: the "proceed"
    work lives in onConfirm; onCancel runs on Cancel / backdrop / grip. */
-let _ocAction=null,_ocCancel=null;
+let _ocAction=null,_ocCancel=null,_ocSecondary=null;
+/* 2.578.0: onSecondary runs only from a tap on the secondary button, never from a tap outside the box or the grip (those
+   cancel). For a box whose secondary button is the action (Sign out anyway). */
 function openConfirm(o){
-  o=o||{};_ocAction=o.onConfirm||null;_ocCancel=o.onCancel||null;
+  o=o||{};_ocAction=o.onConfirm||null;_ocCancel=o.onCancel||null;_ocSecondary=o.onSecondary||null;
   document.getElementById('ocTitle').textContent=o.title||'Confirm';
   document.getElementById('ocBody').innerHTML=o.body||'';
   document.getElementById('ocCancel').textContent=o.cancelLabel||'Cancel';
   const go=document.getElementById('ocGo');go.textContent=o.okLabel||'Confirm';go.className='b1 btn '+(o.danger?'b-clay btn-danger':'b-go btn-primary');
   document.getElementById('confirmScrim').classList.add('show');
 }
-function ocCancel(){const f=_ocCancel;_ocAction=null;_ocCancel=null;document.getElementById('confirmScrim').classList.remove('show');if(typeof f==='function')try{f();}catch(e){console.warn('openConfirm cancel failed',e);}}
-function ocConfirm(){const f=_ocAction;_ocAction=null;_ocCancel=null;document.getElementById('confirmScrim').classList.remove('show');if(typeof f==='function')try{f();}catch(e){console.warn('openConfirm action failed',e);}}
+function ocCancel(){const f=_ocCancel;_ocAction=null;_ocCancel=null;_ocSecondary=null;document.getElementById('confirmScrim').classList.remove('show');if(typeof f==='function')try{f();}catch(e){console.warn('openConfirm cancel failed',e);}}
+function ocSecondary(){const f=_ocSecondary;if(typeof f!=='function'){ocCancel();return;}_ocAction=null;_ocCancel=null;_ocSecondary=null;document.getElementById('confirmScrim').classList.remove('show');try{f();}catch(e){console.warn('openConfirm secondary failed',e);}}
+function ocConfirm(){const f=_ocAction;_ocAction=null;_ocCancel=null;_ocSecondary=null;document.getElementById('confirmScrim').classList.remove('show');if(typeof f==='function')try{f();}catch(e){console.warn('openConfirm action failed',e);}}
 const US_STATES=['AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC'];
 function openNewSite(){if(!canGate('jobs')){toast('Adding a house is off for this role');return;}document.getElementById('nsName').value='';document.getElementById('nsStreet').value='';document.getElementById('nsCity').value='';
   const st=document.getElementById('nsState');if(st)st.value='';
@@ -8062,7 +8065,19 @@ async function pwResetResend(){
     pwResetClose();toast('New link sent \u2014 check your email (and spam)');logEvent('pwResetRequested',email.replace(/^(.).*(@.*)$/,'$1\u2026$2'));}
   catch(err){_prError((err&&err.code)==='auth/too-many-requests'?'Too many attempts \u2014 wait a few minutes, then try again.':authPlain(err,'Couldn\u2019t send a new link. Try again in a minute.'));}
   finally{btn.disabled=false;}}
-async function liveSignOut(){
+/* 2.578.0 (break-it run 4; Agency 12/7 row 14, word for word): sign-out asks first while changes on this phone have not
+   reached SitePlumb. Which body is true: the unsent changes stay in this account's own store and sync base on the phone
+   (storeKey, Sync._baseKey) and go up only when this same account signs in here again. When a different account signs in
+   next, Sync._cacheGuard clears Firestore's offline cache (clearPersistence), which drops writes still queued in it, and
+   that account never sends the first one's changes. So "They'll be sent the next time you sign in on this phone" is not
+   true in every case, and Agency's second body is used. Stay signed in is the primary button; tapping outside the box or
+   the grip also stays signed in (openConfirm's onCancel is never the sign-out). */
+const SIGN_OUT_UNSENT={title:'Sign out?',body:'Some changes on this phone haven\u2019t reached SitePlumb yet. If you sign out now, they may be lost.',stay:'Stay signed in',go:'Sign out anyway'};
+function signOutUnsent(){try{return typeof Sync!=='undefined'&&Sync.unsentHouses().length>0;}catch(e){return false;}}
+async function liveSignOut(sure){
+  if(sure!==true&&signOutUnsent()){
+    openConfirm({title:SIGN_OUT_UNSENT.title,body:esc(SIGN_OUT_UNSENT.body),okLabel:SIGN_OUT_UNSENT.stay,cancelLabel:SIGN_OUT_UNSENT.go,onSecondary:function(){liveSignOut(true);}});
+    return;}
   /* 2.573.0: this phone stops getting the signed-out account's notices (Notify.forgetToken) */
   try{const u=(state.session&&state.session.auth&&state.session.auth.uid)||(typeof Sync!=='undefined'&&Sync.uid)||'';await Notify.forgetToken(u);}catch(e){}
   try{
@@ -12284,12 +12299,14 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
      transaction. This phone's invoice becomes the merged one, so the payments another phone recorded show here too. */
   async _invMergeWrite(p,ref,loc){
     const rec=d=>Object.assign({data:fbClean(d),updatedAt:Date.now(),updatedBy:this.deviceId,updatedByUid:this._me()},this._stamp());
-    let out=loc;
+    let out=loc,strays=[];
     if(typeof this.db.runTransaction==='function'){
-      out=await this.db.runTransaction(async tx=>{const snap=await tx.get(ref);
+      out=await this.db.runTransaction(async tx=>{const snap=await tx.get(ref);strays=[];   /* a retried transaction starts again */
         const srv=(snap&&snap.exists)?((snap.data()||{}).data||null):null;
-        const m=invMergeServer(loc,srv);tx.set(ref,rec(m));return m;});
+        const m=invMergeServer(loc,srv,strays);tx.set(ref,rec(m));return m;});
     }else await ref.set(rec(loc));
+    /* 2.578.0 (R1): the server had voided it; this phone's new payments go up as loose payments right after this push */
+    if(strays.length&&invKeepLoose(p,out,strays)){try{persistLocalOnly();}catch(e){}this._pushAgain[String(p.id)]=p;}
     if(JSON.stringify(out)!==JSON.stringify(loc)){const i=(p.invoices||[]).findIndex(v=>v&&String(v.id)===String(loc.id));
       if(i>=0){p.invoices[i]=JSON.parse(JSON.stringify(out));try{persistLocalOnly();}catch(e){}try{renderInvoices();}catch(e){}}}
     return out;},
@@ -12815,7 +12832,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
             /* a brand-new site doc may still carry legacy meta.bookings - keep them */
             if(Array.isArray(meta.bookings)&&!p.bookings.length)p.bookings=meta.bookings.slice();
             state.projects.push(p);}
-          else if(d.meta){const _nv=Notify.snap(p);const base=sh.mk||{};
+          else if(d.meta){const _nv=Notify.snap(p);const base=sh.mk||{};const stageKept=[];
             Object.keys(meta).forEach(k=>{if(SYNC_COLLS.some(c=>c.f===k))return;
               if(k==='nextId'&&noteOwnRange(p)){p[k]=meta[k];return;}   /* 2.576.0: the builders' house counter; a crew's or homeowner's phone never keeps its own */
               /* server field unchanged since this phone last synced, but edited here: keep the phone's edit (pushed after the pull) */
@@ -12824,8 +12841,14 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
               const b2=(sh.mk2||{})[k];
               if(b2&&bk!==undefined&&META_SUBKEYS.includes(k)&&_isMap(meta[k])&&_isMap(p[k])&&!_mhSame(p[k],bk)){
                 const mine={};Object.keys(p[k]).forEach(x=>{if(!_mhSame(p[k][x],b2[x])&&_mhSame(meta[k][x],b2[x]))mine[x]=p[k][x];});
+                /* 2.578.0 (break-it run 4, B1): a stage window both phones changed: the server's dates stay, and this builder
+                   phone's dates are saved as a builders-only Field Note, the way a booking's are */
+                if(k==='schedule'&&siteRoleFor(p)==='builder')Object.keys(p[k]).forEach(x=>{const l=p[k][x],sv=meta[k][x];
+                  if(l&&!_mhSame(l,b2[x])&&!_mhSame(sv,b2[x])&&(!sv||bkDatesDiffer(l,sv)))stageKept.push(schedKeepNote(p,x,l,stageKept));});
                 p[k]=Object.assign({},meta[k],mine);if(Object.keys(mine).length)kept=true;return;}
-              p[k]=meta[k];});try{Notify.scanMeta(_nv,p);}catch(e){}}
+              p[k]=meta[k];});try{Notify.scanMeta(_nv,p);}catch(e){}
+            /* no toast yet: the booking sentence says "booking", and a stage window is not one (copy needed, see the 2.578.0 report) */
+            if(stageKept.length){p.items=Array.isArray(p.items)?p.items:[];stageKept.forEach(n=>{p.items.unshift(n);});this._held[id]=p;}}
           else {const _nv=Notify.snap(p);Object.assign(p,meta);try{Notify.scanMeta(_nv,p);}catch(e){}}  // legacy whole-blob fallback
           sh.mk={};Object.keys(meta).forEach(k=>{sh.mk[k]=_mh(meta[k]);});sh.mk2=metaSubHashes(meta);
           sh.mem=Object.assign({},(meta&&meta.members)||{},d.members||{});
@@ -12895,7 +12918,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
     return false;},
   /* 2.530.0: a server copy is replacing a record this phone changed and has not sent. Nothing is dropped:
      a daily log keeps both texts (server first); a note or selection of this phone's is saved as a new Field Note. */
-  _keepBoth(p,c,srv,loc,conf){
+  _keepBoth(p,c,srv,loc,conf,never){
     if(c.sub==='logs'){const a=String((srv&&srv.text)||''),b=String((loc&&loc.text)||'');
       if(!b.trim()||a.trim()===b.trim()||a.indexOf(b)>=0)return;                         // same, or the server's already holds it
       let text;if(a.trim()&&b.indexOf(a)>=0)text=b;                                       // this phone's holds the server's: keep the longer
@@ -12903,6 +12926,17 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
       conf.logRec=Object.assign({},srv,{text:text,t:Date.now()});return;}
     const nid=noteNewId(p,conf.add.concat([srv]));   /* 2.576.0: the one numberer; a crew's or homeowner's copy never moves the house counter */
     const who=(typeof noteByName==='function')?noteByName(p):'';
+    /* 2.578.0 (break-it run 4; Peter took the recommended option): two phones that each numbered a NEW note alike with no
+       signal. This phone never had the server's note under that number (never), and the two were made at different times
+       (t differs): they are two notes, not one note changed twice. This phone's note stays as it is, under a new number: no
+       "Your version" prefix and no toast. A real edit of the same note on two phones keeps the 2.530.0 keep-both below. */
+    if(c.sub==='items'&&never&&loc&&srv&&loc.t!==srv.t&&!(loc.photoId&&loc.photoId===srv.photoId)){
+      const n=JSON.parse(JSON.stringify(loc));n.id=nid;if(!n.byUid)ownRecStamp(p,n);conf.add.push(n);conf.renum=true;return;}
+    /* 2.578.0 (break-it run 4, B1): a booking whose dates this phone changed and had not sent, and another phone changed the
+       same booking: the server's copy stays, and this phone's dates are saved as a builders-only Field Note (as selections). */
+    if(c.sub==='bk'){const d=x=>x?invDueText(x):'';
+      conf.add.push(ownRecStamp(p,{id:nid,cap:'Your version: '+String(loc.subName||'Booking')+' '+d(loc.start)+(loc.end&&loc.end!==loc.start?' to '+d(loc.end):'')+(loc.status?' \u00b7 '+loc.status:''),
+        area:'Whole House',crew:'',issue:false,sw:'dove',t:Date.now(),day:0,share:false,by:who}));conf.bk=true;return;}
     if(c.sub==='items'){const n=JSON.parse(JSON.stringify(loc));n.id=nid;n.t=Date.now();n.edits=[];
       n.by=loc.by||who;delete n.byUid;ownRecStamp(p,n);   /* 2.575.0: the copy is a new note; it is this phone's (crew, homeowner) or the builders' */
       n.cap='Your version: '+String(loc.cap||'');
@@ -12944,7 +12978,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
         const isSel=c.sub==='sel';const view=r=>isSel?selNoMoney(r):r;   // F-2: a selection syncs (and compares) without its money
         const _nv=((c.sub==='inv'||c.sub==='pmts'||c.sub==='docs')&&this._notifReady[sid+c.sub])?Notify.snap(p):null;   /* 2.482.0 G3: pmts too; 2.512.0: documents (the crew's new-document notice) */
         let changed=false;
-        const conf={log:false,note:false,sel:false,add:[]};   /* 2.530.0: records this phone and another phone both changed */
+        const conf={log:false,note:false,sel:false,bk:false,renum:false,add:[]};   /* 2.530.0: records this phone and another phone both changed */
         /* F-2: a phone that does not read selm keeps no selection money, even a copy saved before 2.463.0 */
         if(isSel&&!syncHas(p,'selm')){p[c.f]=p[c.f].map(r=>{if(!selHasMoney(r))return r;changed=true;return selNoMoney(r);});}
         snap.docChanges().forEach(ch=>{const d=ch.doc.data()||{};const key=ch.doc.id;
@@ -12971,11 +13005,11 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
               return;}
             let nr=isSel?this._selJoin(p,sid,rec,idx>=0?p[c.f][idx]:null):rec;
             /* 2.530.0: the server copy is about to replace a record this phone has unsent changes on, and they differ: keep both */
-            if(idx>=0&&(c.sub==='logs'||c.sub==='items'||c.sub==='sel')){const _l=p[c.f][idx];
+            if(idx>=0&&(c.sub==='logs'||c.sub==='items'||c.sub==='sel'||(c.sub==='bk'&&role0==='builder'&&bkDatesDiffer(p[c.f][idx],rec)))){const _l=p[c.f][idx];
               /* compare the form this phone would send (a note or log carries its see tags), and only call it a conflict when
                  this phone has a change of its own that was never sent (not just an older copy of what the server had) */
               let _lh=null;try{const _ro=siteRoleFor(p)||'builder';_lh=_syncHash(JSON.stringify(c.see?seeRow(p,c.sub,_l,_ro,_ro!=='builder'?noteByName(p):''):view(_l)));}catch(e){}
-              if(_lh!==null&&_lh!==rh&&(prev[key]===undefined||_lh!==prev[key]))this._keepBoth(p,c,rec,_l,conf);
+              if(_lh!==null&&_lh!==rh&&(prev[key]===undefined||_lh!==prev[key]))this._keepBoth(p,c,rec,_l,conf,prev[key]===undefined);
               if(c.sub==='logs'&&conf.logRec){nr=conf.logRec;conf.logRec=null;}}
             /* 2.576.0 (break-it run 4): a sent invoice this phone changed and has not sent yet (a payment or a void made with no
                signal) is merged with the server's copy (invMergeServer, the merge its push uses: the server's payments first,
@@ -12983,15 +13017,17 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
                invoice meanwhile (a payment from the office, the homeowner's OK), the pull ran first and replaced it, so the
                payment recorded here was gone before the push could merge it. The merged copy goes up with the next push. */
             if(c.sub==='inv'&&idx>=0&&syncWrites(p,'inv')&&invNeedsMerge(rec)&&invNeedsMerge(p[c.f][idx])){   /* only a phone that sends invoices; any other takes the server's */const _li=p[c.f][idx];const _lih=_syncHash(JSON.stringify(_li));
-              if(_lih!==rh&&(prev[key]===undefined||_lih!==prev[key]))nr=invMergeServer(_li,rec);}
+              if(_lih!==rh&&(prev[key]===undefined||_lih!==prev[key])){const _st=[];nr=invMergeServer(_li,rec,_st);
+                if(_st.length&&invKeepLoose(p,rec,_st))this._held[sid]=p;}}   /* 2.578.0 (R1): voided on the server: kept as loose payments, sent with the flush below */
             if(idx>=0){const _o=p[c.f][idx];p[c.f][idx]=nr;if(c.sub==='sel'&&this._notifReady[sid+c.sub]){this._selNote(sid,key,_o,old=>{const cur=(p.selections||[]).find(x=>c.key(x)===key);if(cur&&old)Notify.selChanged(p,old,cur);});}}else{p[c.f].push(nr);if(c.sub==='items'&&this._notifReady[sid+c.sub]){try{Notify.newItem(p,rec);}catch(e){}}}prev[key]=rh;changed=true;
             /* F-2 migration (correction 2): money still on this sel record moves to
                selm and is deleted from sel on this builder's next push. */
             if(isSel&&selMoneyKeyed(rec)&&syncWrites(p,'selm')){prev[key]='f2-move';this._held[sid]=p;}}});
-        if(conf.add.length){conf.add.forEach(n=>{p.items.unshift(n);});changed=true;}
+        if(conf.add.length){conf.add.forEach(n=>{p.items.unshift(n);});changed=true;if(conf.bk||conf.renum)this._held[sid]=p;}   /* 2.578.0: sent with the flush below */
         if(conf.log)toast('Two phones wrote this day’s log. Both are kept.');
         if(conf.note)toast('Someone else changed this note too. Your version is saved in Field Notes.');
         if(conf.sel)toast('Someone else changed this selection too. Your version is saved in Field Notes.');
+        if(conf.bk)toast('Someone else changed this booking too. Your dates are saved in Field Notes.');
         if(c.sub==='inv'&&changed){invOrder(p);if(_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}}
         if((c.sub==='pmts'||c.sub==='docs')&&changed&&_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}
         this._notifReady[sid+c.sub]=true;                               // first snapshot is history, not news
@@ -13633,6 +13669,11 @@ const Org={
 function stripForSync(p){try{const c=JSON.parse(JSON.stringify(p));return c;}catch(e){return p;}}
 /* ── Granular sync: split a project into a low-churn meta doc + per-record collections.
    Concurrent edits to different records write to different docs → no overwrite. ── */
+/* 2.578.0 (B1): the dates of a booking (or a stage window) differ between two copies */
+function schedKeepNote(p,stageId,l,more){const st=stagesFor(p).find(s=>s.id===stageId);const d=x=>x?invDueText(x):'';const who=(typeof noteByName==='function')?noteByName(p):'';
+  return ownRecStamp(p,{id:noteNewId(p,more),cap:'Your version: '+String((st&&st.name)||'Stage')+' '+d(l.start)+(l.end&&l.end!==l.start?' to '+d(l.end):''),
+    area:'Whole House',crew:'',issue:false,sw:'dove',t:Date.now(),day:0,share:false,by:who});}
+function bkDatesDiffer(a,b){return !!a&&!!b&&(String(a.start||'')!==String(b.start||'')||String(a.end||'')!==String(b.end||''));}
 const SYNC_COLLS=[
   {f:'items',sub:'items',key:r=>String(r.id),rows:p=>seeRows(p,'items'),see:true},   /* 2.527.0: data.see says who may read it */
   {f:'bookings',sub:'bk',key:r=>String(r.id)},
@@ -14370,7 +14411,11 @@ function coLedgerHTML(bs,usd){if(!bs.coOn||!(bs.coN||bs.coWaiting))return '';
   return '<div class="lr"><span>Change orders</span><b class="'+(bs.co<0?'cr':'up')+'">'+(bs.co<0?'\u2212':'+')+usd(bs.co)+'</b></div>'
     +(bs.coWaiting?'<div class="lr"><span class="meta">'+bs.coWaiting+' waiting on the homeowner</span><b></b></div>':'');}
 function siteCharges(p){let ups=0,crs=0,waiting=0;(p.selections||[]).forEach(s=>{const c=chargeState(selCharge(s,p));waiting+=c.waiting;const n=c.counted;if(n>0)ups+=n;else if(n<0)crs+=n;});const ex=_siteExtraCharges(p);return {ups:ups+ex.ups,crs:crs+ex.crs,waiting};}
-function sitePaidTotal(p){const loose=fromC(sumC((p.payments||[]).filter(payLive).map(x=>Number(x.amount)||0)));const inv=(p.invoices||[]).filter(v=>v&&v.status!=='void').reduce((a,v)=>a+invPaidAmt(v),0);return loose+inv;}
+/* 2.578.0 (break-it run 2, R1): a homeowner's money never disappears. A live payment on an invoice that was voided still
+   counts as received (Paid, Total received, the homeowner's owed, the house record), and lists as "on void INV-001". */
+function sitePaidTotal(p){const loose=fromC(sumC((p.payments||[]).filter(payLive).map(x=>Number(x.amount)||0)));const inv=(p.invoices||[]).filter(v=>!!v).reduce((a,v)=>a+invPaidAmt(v),0);return loose+inv;}
+function voidInvPaid(p){return fromC(sumC((p&&p.invoices||[]).filter(v=>v&&v.status==='void').map(v=>toC(invPaidAmt(v)))));}
+function invPayOn(v){return (v&&v.status==='void'?'on void ':'')+((v&&(v.no||v.title))||'');}
 function clientLedger(p){const c=siteCharges(p);const net=c.ups+c.crs;const paid=sitePaidTotal(p);const coB=_coBilled(p);const base=(p.invoices||[]).filter(v=>v&&v.status!=='void'&&v.status!=='draft').reduce((a,v)=>a+(Number(v.total)||0),0)-coB;
   const contract=(net-base<-0.005&&_orphanBilled(p)>0)?Math.max(net,base):net;return {ups:c.ups,crs:c.crs,net,paid,out:contract+coB-paid};}   /* 2.487.0: the same orphan-invoice rule as billingSummary (no change-order attach here) */
 /* 2.487.0: live invoice lines that bill a selection no longer on this house. */
@@ -14405,7 +14450,7 @@ function billingSummary(p){
   const coB=_coBilled(p);   /* 4c-2: invoiced change-order lines are owed, but are not "not yet invoiced" upgrades. Zero when no line has a coId. */
   /* 2.487.0: invoices that bill selections no longer on the house are not a credit: no negative not-yet-invoiced, and the contract is the larger figure. */
   const base=billed-coB;const orphan=net-base<-0.005&&_orphanBilled(p)>0;const contract=orphan?Math.max(net,base):net;
-  return {ups:c.ups,crs:c.crs,net,contract,orphan,billed,unbilled:orphan?0:net-base,invPaid,paid,balanceDue:Math.max(0,billed-invPaid),out:contract+coB-paid,coBilled:coB,waiting:c.waiting,coOn:co.on,co:fromC(co.c),coN:co.n,coWaiting:co.waiting};
+  return {ups:c.ups,crs:c.crs,net,contract,orphan,billed,unbilled:orphan?0:net-base,invPaid,voidPaid:voidInvPaid(p),paid,balanceDue:Math.max(0,billed-invPaid),out:contract+coB-paid,coBilled:coB,waiting:c.waiting,coOn:co.on,co:fromC(co.c),coN:co.n,coWaiting:co.waiting};
 }
 
 /* ── Job costing rollups (builder-private; separate ledger from homeowner billing).
@@ -14864,8 +14909,8 @@ function moneyBillHTML(p){
     h+='</div>';
   }
   const invPays=[];
-  (p.invoices||[]).filter(function(v){return v&&v.status!=='void';}).forEach(function(v){
-    (v.payments||[]).filter(payLive).forEach(function(pm){invPays.push({label:(pm.note||'Payment')+' \u00b7 '+(v.no||v.title||''),amount:Number(pm.amount)||0,date:pm.date});});
+  (p.invoices||[]).filter(function(v){return !!v;}).forEach(function(v){   /* 2.578.0 (R1): a void invoice's live payments too */
+    (v.payments||[]).filter(payLive).forEach(function(pm){invPays.push({label:(pm.note||'Payment')+' \u00b7 '+invPayOn(v),amount:Number(pm.amount)||0,date:pm.date});});
   });
   if(invPays.length){
     h+='<div class="bgt-grp">On invoices</div><div class="own-panel">';
@@ -17463,14 +17508,14 @@ function closeSignoff(){SELOK._signId=null;document.getElementById('signScrim').
 function ledgerDetailHTML(p){
   const sels=(p.selections||[]);const usd=n=>fmtMoney(Math.abs(Number(n)||0));
   const led=clientLedger(p);const ups=led.ups,crs=led.crs,net=led.net,paid=led.paid,out=led.out;
-  const bs=billingSummary(p);const loose=bs.paid-bs.invPaid;
+  const bs=billingSummary(p);const loose=bs.paid-bs.invPaid-bs.voidPaid;   /* 2.578.0 (R1): money on a void invoice is not "outside invoices" */
   const invs=(p.invoices||[]).filter(v=>v&&v.status!=='void');
   const overRows=[],credRows=[];
   sels.forEach(s=>{const n=chargeState(selCharge(s,p)).counted;if(!n)return;const m=(s.cat||'')+(s.room&&s.room!=='\u2014'&&s.room!=='N/A'?' \u00b7 '+s.room:'')+(s.approved?' \u00b7 approved':'');if(n>0)overRows.push({n:s.item||'(unspecified)',m,amt:n});else if(n<0)credRows.push({n:s.item||'(unspecified)',m,amt:n});});
   invs.forEach(v=>(v.items||[]).forEach(it=>{if(it.selId)return;const n=Number(it.amount)||0;if(n>0)overRows.push({n:it.label||'Invoice charge',m:esc(v.no||'Invoice'),amt:n});else if(n<0)credRows.push({n:it.label||'Invoice credit',m:esc(v.no||'Invoice'),amt:n});}));
   const payRows=[];
   (p.payments||[]).forEach(x=>payRows.push({n:x.label||'Payment',m:(x.date?fmtLogDate(x.date):'')+(x.voidedAt?' \u00b7 Voided'+(x.voidReason?': '+x.voidReason:''):''),amt:Number(x.amount)||0,v:!!x.voidedAt}));
-  invs.forEach(v=>(v.payments||[]).forEach(pm=>payRows.push({n:(pm.note||'Payment')+' \u00b7 '+(v.no||''),m:(pm.date?fmtLogDate(pm.date):'')+(pm.voidedAt?' \u00b7 Voided'+(pm.voidReason?': '+pm.voidReason:''):''),amt:Number(pm.amount)||0,v:!!pm.voidedAt})));
+  (p.invoices||[]).filter(v=>v&&(v.status!=='void'||(v.payments||[]).some(payLive))).forEach(v=>(v.payments||[]).forEach(pm=>payRows.push({n:(pm.note||'Payment')+' \u00b7 '+invPayOn(v),m:(pm.date?fmtLogDate(pm.date):'')+(pm.voidedAt?' \u00b7 Voided'+(pm.voidReason?': '+pm.voidReason:''):''),amt:Number(pm.amount)||0,v:!!pm.voidedAt})));
   const liRow=r=>`<div class="ld-li"><div class="ld-d"><div class="ld-n">${esc(r.n)}</div><div class="ld-m">${esc(r.m||'')}</div></div><b class="${r.amt<0?'cr':'up'}">${r.amt<0?'\u2212':'+'}${usd(r.amt)}</b></div>`;
   let h='';
   h+=`<div class="ld-sec">Upgrades &amp; overages</div>`;
@@ -18642,6 +18687,9 @@ function invAddAdjustment(projId,invId,sign){
   const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv||inv.status==='void')return;
   const label=((document.getElementById('invAdjLabel')||{}).value||'').trim();
   const _r=moneyRead('invAdjAmt',{positive:true});if(!_r)return;
+  /* 2.578.0 (break-it run 2, R2; Peter took the recommended option): a credit is at most what is still due. A larger one made a
+     negative invoice that read Partial, and a credit after full payment hid an overpayment. */
+  if(sign<0&&_r.cents>toC(invBalance(inv))){toast('A credit can be at most '+fmtMoney(invBalance(inv))+', what is still due. Put the rest on the next invoice.');return;}
   const amt=fromC(_r.cents)*(sign<0?-1:1);
   inv.items=inv.items||[];
   {const ln={label:label||(sign<0?'Credit':'Additional charge'),amount:amt,adj:true};if(moneyStampWho(p).inv)ln.amountC=toC(amt);inv.items.push(ln);}   // 2.560.0: the twin goes on as the line is added
@@ -18722,7 +18770,11 @@ async function invApprove(projId,invId){
    the server's; this phone's credit or charge lines count only when they follow the server's lines. The homeowner's OK
    (approvedAt) and a void on the server win. Status follows the merged payments. */
 function invNeedsMerge(d){return !!d&&!!d.status&&d.status!=='draft';}
-function invMergeServer(loc,srv){
+/* 2.578.0 (break-it run 2, R1): when the server's copy is void, the payments only this phone has (recorded here while another
+   phone voided the invoice) do not go on the void invoice. They are handed back in strays (when given) and the caller keeps
+   each one as a loose payment (invKeepLoose), so the money still counts and stays off an invoice the homeowner was told they
+   don't owe. The server's own payments stay exactly as they are (the rules keep payments as they are). */
+function invMergeServer(loc,srv,strays){
   if(!loc||!srv||!invNeedsMerge(srv))return loc;
   const cl=x=>JSON.parse(JSON.stringify(x));const out=cl(loc);
   const sp=Array.isArray(srv.payments)?srv.payments:[],lp=Array.isArray(loc.payments)?loc.payments:[];
@@ -18736,7 +18788,9 @@ function invMergeServer(loc,srv){
     if(l&&x&&!x.voidedAt&&l.voidedAt&&l.voidReason)return Object.assign(cl(x),{voidedAt:l.voidedAt,voidReason:l.voidReason,voidedBy:l.voidedBy||''});
     return cl(x);});
   lp.forEach((x,i)=>{if(!x)return;const k=x.id!=null?String(x.id):null;if(k&&seen[k])return;
-    if(!k&&lk[i]&&seenLess[lk[i]])return;pays.push(cl(x));});
+    if(!k&&lk[i]&&seenLess[lk[i]])return;
+    if(srv.status==='void'&&Array.isArray(strays)){strays.push(cl(x));return;}   /* only a caller that keeps them (invKeepLoose) takes them off */
+    pays.push(cl(x));});
   out.payments=pays;
   ['no','num','title','lines'].forEach(k=>{if(k in srv)out[k]=cl(srv[k]);else delete out[k];});
   const si=Array.isArray(srv.items)?srv.items:[],li=Array.isArray(loc.items)?loc.items:[];
@@ -18751,6 +18805,19 @@ function invMergeServer(loc,srv){
       else if(out.status==='paid'){out.status='sent';if('paidAt' in out)out.paidAt=null;}}
     if(out.status==='sent'&&(out.approvedAt!=null||srv.status==='approved'))out.status='approved';}
   return out;}
+/* 2.578.0 (R1): each payment invMergeServer handed back becomes a loose payment on the house (pmts, the same record Record a
+   payment writes), labelled the way the Payments list names a payment on an invoice. Its id comes from the invoice payment's,
+   so a second merge never adds it twice. Returns how many were added. */
+function invKeepLoose(p,inv,strays){let n=0;if(!p||!Array.isArray(strays)||!strays.length)return 0;
+  p.payments=Array.isArray(p.payments)?p.payments:[];
+  strays.forEach(x=>{if(!x)return;const id='pmv_'+String(inv&&inv.id||'inv').replace(/[^\w-]/g,'')+'_'+String(x.id!=null&&x.id!==''?x.id:invPayPrint(x)).replace(/[^\w-]/g,'');
+    if(p.payments.some(r=>r&&String(r.id)===id))return;
+    const r={id:id,label:(x.note||'Payment')+' \u00b7 '+((inv&&inv.no)||''),amount:Number(x.amount)||0,date:x.date||todayStr()};
+    if(x.amountC!=null)r.amountC=x.amountC;
+    if(x.voidedAt){r.voidedAt=x.voidedAt;r.voidReason=x.voidReason||'';r.voidedBy=x.voidedBy||'';}
+    p.payments.push(r);n++;
+    try{logEvent('paymentKeptLoose',((inv&&inv.no)||'')+' was voided on another phone; '+fmtMoney(r.amount)+' kept as a payment outside invoices');}catch(e){}});
+  return n;}
 /* 2.574.0 (break-it run 2): a money button answers once. After a payment the invoice opens again with the rest of the
    balance in the box and the same buttons in the same place, so a double tap on Add payment recorded the typed amount and
    then the whole balance. A second tap on the same button for the same invoice within 1 s is ignored. Only a record that
@@ -18814,16 +18881,22 @@ function invVoidPayment(projId,invId,key){
       toast('Payment voided \u2014 '+fmtMoney(invBalance(inv))+' left');
       try{closeInfo();}catch(e){}renderInvoices();openInvoiceDetail(projId,invId,'builder');}});
 }
+const INV_VOID_PAID='Void its payments first, or add a credit';   /* break-it run 2, R1 (the run report's words, approved) */
 function invVoid(projId,invId){
   if(moneyUpdateGate())return;
   const p=state.projects.find(x=>String(x.id)===String(projId));if(!p)return;
   const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv||inv.status==='void')return;
-  /* 2.574.0 (break-it run 2): payments on a void invoice stop counting as received (sitePaidTotal). Say so before the void. */
-  const _paid=invPaidAmt(inv);
+  /* 2.578.0 (break-it run 2, R1; Peter took the recommended option): an invoice with live payments is never voided. Its payments
+     are voided first (each with a reason, on the paper trail), or a credit keeps the money where it is. Before, the void left
+     them stranded: no longer received anywhere, and the selections freed to be billed again. Asked again at OK, on the
+     invoice as it is then: a sync may have brought another phone's payment while the box was open. */
+  if(invPaidAmt(inv)>0.005){toast(INV_VOID_PAID);return;}
   openPrompt({title:'Void '+inv.no+'?',okLabel:'Void invoice',placeholder:'Why is it void?',
-    body:'This cancels the invoice and frees its selections to be billed again. The record is kept, marked Void, with your reason.'
-      +(_paid>0.005?' '+fmtMoney(_paid)+' was paid on this invoice. Once it is void, that money no longer counts as received. To keep it, add a credit instead of voiding.':''),
+    body:'This cancels the invoice and frees its selections to be billed again. The record is kept, marked Void, with your reason.',
     onOk:why=>{why=String(why||'').trim();if(!why){toast('Add a reason first.');return;}
+      if(moneyUpdateGate())return;
+      const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv||inv.status==='void'){try{closeInfo();}catch(e){}renderInvoices();return;}
+      if(invPaidAmt(inv)>0.005){toast(INV_VOID_PAID);try{closeInfo();}catch(e){}renderInvoices();openInvoiceDetail(projId,invId,'builder');return;}
       inv.status='void';inv.voidedAt=Date.now();inv.voidReason=why;
       // release the selections this invoice billed so they become unbilled again
       selReleaseInv(p,inv.id);drawReleaseInv(p,inv.id,inv.no+' voided');
@@ -19005,6 +19078,8 @@ function houseExportParts(p,who){
       sx.rows.push({a:invNoText(v)+' · '+(v.title||''),b:fmtMoney(v.total),sub:[_HX_INV_WORD[st]||st,paid>0?'Paid '+fmtMoney(paid):'',paid>0?'Balance '+fmtMoney(invBalance(v)):'',v.due?'Due '+(_hxDay(v.due)||v.due):''].filter(Boolean).join(' · ')});
       (v.payments||[]).filter(payLive).forEach(pm=>{sx.rows.push({a:'Payment · '+(_hxDay(pm.date||pm.t)||'no date'),b:fmtMoney(pm.amount),sub:pm.note||pm.label||'',ind:true});});});
     hidden.forEach(v=>{sx.rows.push({a:(v.no||'Draft')+' · '+(v.title||''),b:invState(v)==='void'?'Void':'Draft'});});
+    /* 2.578.0 (R1): a live payment on a void invoice still counts in Paid, so it is listed in both copies of the record */
+    (p.invoices||[]).filter(v=>v&&invState(v)==='void').forEach(v=>(v.payments||[]).filter(payLive).forEach(pm=>{sx.rows.push({a:'Payment · '+(_hxDay(pm.date||pm.t)||'no date'),b:fmtMoney(pm.amount),sub:[invPayOn(v),pm.note||pm.label||''].filter(Boolean).join(' · '),ind:bld});}));
     const loose=(p.payments||[]).filter(payLive);
     loose.forEach(pm=>{sx.rows.push({a:'Payment outside invoices · '+(_hxDay(pm.date||pm.t)||'no date'),b:fmtMoney(pm.amount),sub:pm.label||pm.note||''});});
     try{const bs=billingSummary(p);sx.rows.push({a:'Invoiced',b:fmtMoney(bs.billed),tot:true},{a:'Paid',b:fmtMoney(bs.paid)},{a:'Balance due on invoices',b:fmtMoney(bs.balanceDue)});}catch(e){}
@@ -19173,7 +19248,7 @@ function renderInvoices(){
 function openPayments(){if(crewOrHomeSession())return;renderPaymentsList();document.getElementById('payLabel').value='';document.getElementById('payAmount').value='';document.getElementById('payDate').value=todayStr();document.getElementById('payScrim').classList.add('show');}
 function closePayments(){document.getElementById('payScrim').classList.remove('show');try{if(document.getElementById('budgetScrim').classList.contains('show'))renderBudget();}catch(e){}}
 function paymentsListHTML(p){const pmts=(p.payments||[]);const loose=fromC(sumC(pmts.filter(payLive).map(x=>Number(x.amount)||0)));
-  const invPays=[];(p.invoices||[]).filter(v=>v&&v.status!=='void').forEach(v=>(v.payments||[]).forEach(pm=>invPays.push({label:(pm.note||'Payment')+'\u2002\u00b7\u2002'+(v.no||''),date:pm.date,amount:Number(pm.amount)||0,v:!!pm.voidedAt,why:pm.voidReason||''})));
+  const invPays=[];(p.invoices||[]).filter(v=>v&&(v.status!=='void'||(v.payments||[]).some(payLive))).forEach(v=>(v.payments||[]).forEach(pm=>invPays.push({label:(pm.note||'Payment')+'\u2002\u00b7\u2002'+invPayOn(v),date:pm.date,amount:Number(pm.amount)||0,v:!!pm.voidedAt,why:pm.voidReason||''})));
   const invPaid=fromC(sumC(invPays.filter(x=>!x.v).map(x=>x.amount)));
   const total=loose+invPaid;                          // === sitePaidTotal(p): the one shared "received" figure
   const looseHTML=pmts.length?pmts.map(x=>`<div class="pay-row${x.voidedAt?' pay-void':''}"><div class="pi"><div class="pl">${esc(x.label||'Payment')}</div><div class="pd">${x.date?fmtLogDate(x.date):''}${x.voidedAt?' \u00b7 Voided'+(x.voidReason?': '+esc(x.voidReason):''):''}</div></div><div class="pa">${fmtMoney(x.amount)}</div>${x.voidedAt?'':`<button class="pay-rm" onclick="voidPayment('${x.id}')">Void payment</button>`}</div>${HIST.slotHTML(p,x.id,'pmt')}${FLAGS.slotHTML(p,'pmt',x.id)}`).join('')
