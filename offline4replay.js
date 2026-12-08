@@ -35,6 +35,7 @@ const APP = process.env.APP_INDEX || path.join(__dirname, 'app/index.html');
 const SRC = fs.readFileSync(APP, 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
 const APPV = String((SRC.match(/PLUMB_VERSION='([^' ]*)/) || [])[1] || '?');
 const OLDAPP = !/function noteNewId\(/.test(SRC);   /* an app from before 2.576.0 */
+const OLD578 = !/function invKeepLoose\(/.test(SRC);   /* an app from before 2.578.0: the 2.578.0 section expects its bugs */
 const OUT = process.env.OFF4_PROOF_DIR || path.join(__dirname, 'offline4-proof');
 fs.mkdirSync(OUT, { recursive: true });
 const LOG = [];
@@ -76,6 +77,10 @@ async function seed(env) {
       updatedAt: T0, updatedBy: 'dev-seed', updatedByUid: U.builder, byUid: U.builder, at: firebase.firestore.Timestamp.fromMillis(T0), appV: '2.574.0' });
     await inv('vI', [{ id: 'pmA', amount: 500, amountC: 50000, date: '2026-11-02', note: 'deposit' }]);
     await inv('vL', [{ amount: 400, date: '2026-10-01', note: 'check 1001' }, { amount: 400, date: '2026-10-01', note: 'check 1001' }]);
+    /* 2.578.0: an invoice with no payments yet (the void race), and a booking (B1) */
+    await S.collection('inv').doc('vR').set({ data: { id: 'vR', no: 'INV-006', title: 'Allowance overage', status: 'sent', items: [{ label: 'Tile overage', amount: 900, amountC: 90000 }], total: 900, totalC: 90000, payments: [], t: T0 },
+      updatedAt: T0, updatedBy: 'dev-seed', updatedByUid: U.builder, byUid: U.builder, at: firebase.firestore.Timestamp.fromMillis(T0), appV: '2.574.0' });
+    await S.collection('bk').doc('b1').set({ data: { id: 'b1', subName: 'Clearwater Plumbing', trade: 'plumb', start: '2031-05-01', end: '2031-05-02', status: 'requested' }, updatedAt: T0, updatedBy: 'dev-seed', updatedByUid: U.builder });
   });
 }
 async function server(env, sub, id) {
@@ -280,6 +285,58 @@ const ENTRY = cap => `state.activeId='${SITE}';resetSheet();openSheet(false);_fi
   if (OLDAPP) check('BUG on 2.575.0: voiding a payment with no id adds a voided copy (3 payments) and the $400 still counts', opened2 && sl.length === 3, { sl, w: desc(bu.W.slice(n2)) });
   else check('A: a payment with no id voids through the merge: still 2 payments, 1 voided, no id stamped, accepted', opened2 && sl.length === 2 && sl.filter(x => x.voidedAt).length === 1 && sl.every(x => x.id == null) && bu.W.slice(n2).every(e => e.ok), { sl, w: desc(bu.W.slice(n2)) });
   check('builder: nothing left "Not saved"', bu.$('Sync.refusedCount()') === 0, JSON.parse(bu.$('JSON.stringify(Sync._refused)')));
+
+  /* ================= 2.578.0 (break-it fixes A): the same real SDK and rules ================= */
+  if (!OLDAPP) {
+    /* R1: this phone records $250 with no signal; the teammate (who saw no payment) voids the invoice meanwhile */
+    await bu.off();
+    bu.$(`(function(){try{closePrompt();closeInfo();}catch(e){}Object.keys(_moneyTapAt).forEach(function(k){delete _moneyTapAt[k];});openInvoiceDetail('${SITE}','vR','builder');document.getElementById('invPayAmt').value='250';document.getElementById('invPayNote').value='check 3300';invAddPayment('${SITE}','vR');})();true`);
+    await sleep(600);
+    const m2 = await phone(env, { who: 'teammate', uid: U.mate, deviceId: 'dev-mate2', session: MATE });
+    w = await act(m2, `(function(){invVoid('${SITE}','vR');document.getElementById('promptInput').value='Billed to the wrong house';confirmPrompt();})()`);
+    check('2.578.0 R1: the teammate\'s Void (no payment seen) is accepted', w.some(e => /\/inv\/vR$/.test(e.path) && e.ok) && w.every(e => e.ok) && (await server(env, 'inv', 'vR')).data.status === 'void', desc(w));
+    m2.close();
+    const r0 = bu.W.length;
+    await bu.on(); await sleep(1500); await quiet(bu); try { await bu.w.$eval('Sync.pushAll()'); } catch (e) {} await quiet(bu);
+    const vR = (await server(env, 'inv', 'vR')).data, pm = await serverAll(env, 'pmts');
+    const loose = Object.keys(pm).map(k => pm[k].data).filter(x => x && x.amount === 250);
+    const rw = bu.W.slice(r0);
+    if (OLD578) check('BUG on 2.577.0 (R1, two phones): signal back, the $250 lands on the void invoice (accepted by the rules), and it stops counting as received', vR.status === 'void' && (vR.payments || []).some(x => x.amount === 250) && loose.length === 0 && JSON.parse(bu.$(`JSON.stringify(billingSummary(${P_}).paid)`)) < 250 + 3000, { vR: vR.payments, pm, w: desc(rw) });
+    else check('2.578.0 R1: signal back, the void stands, the $250 stays off the void invoice and goes up once as a loose payment "check 3300 · INV-006"; every write accepted (pmts create, inv merge)',
+      vR.status === 'void' && (vR.payments || []).length === 0 && loose.length === 1 && loose[0].label === 'check 3300 \u00b7 INV-006' && rw.length > 0 && rw.every(e => e.ok) && rw.some(e => /\/pmts\//.test(e.path) && e.ok) && bu.$('Sync.refusedCount()') === 0, { vR: vR.payments, pm, w: desc(rw) });
+    /* B1: this phone moves a booking's dates with no signal; the teammate confirms the same booking meanwhile */
+    await bu.off();
+    bu.$(`(function(){var b=${P_}.bookings.find(function(x){return x.id==='b1';});b.start='2031-05-08';b.end='2031-05-09';persist();})();true`);
+    await sleep(600);
+    const m3 = await phone(env, { who: 'teammate', uid: U.mate, deviceId: 'dev-mate3', session: MATE });
+    w = await act(m3, `(function(){var b=${P_}.bookings.find(function(x){return x.id==='b1';});b.status='confirmed';persist();})()`);
+    check('2.578.0 B1: the teammate\'s change to the booking is accepted', w.some(e => /\/bk\/b1$/.test(e.path) && e.ok) && w.every(e => e.ok), desc(w));
+    m3.close();
+    const b0 = bu.W.length; bu.$('__toasts.length=0;true');
+    await bu.on(); await sleep(1500); await quiet(bu); try { await bu.w.$eval('Sync.pushAll()'); } catch (e) {} await quiet(bu);
+    const bS = (await server(env, 'bk', 'b1')).data; all = await serverAll(env, 'items');
+    const bN = Object.keys(all).filter(k => /^Your version: Clearwater Plumbing May 8, 2031 to May 9, 2031/.test(all[k].data.cap || ''));
+    const bw = bu.W.slice(b0), bt = JSON.parse(bu.$('JSON.stringify(__toasts)'));
+    if (OLD578) check('BUG on 2.577.0 (B1): the phone\'s new booking dates are dropped without a word (server copy wins, no note)', bS.start === '2031-05-01' && bS.status === 'confirmed' && bN.length === 0 && !bt.some(x => /booking/.test(x)), { bS, bt, w: desc(bw) });
+    else check('2.578.0 B1: the server\'s booking stays (confirmed, May 1), the phone\'s dates are a builders-only Field Note on the server (accepted), with the toast',
+      bS.start === '2031-05-01' && bS.status === 'confirmed' && bN.length === 1 && JSON.stringify(all[bN[0]].data.see) === '[]' && bw.every(e => e.ok) && bt.indexOf('Someone else changed this booking too. Your dates are saved in Field Notes.') >= 0, { bS, bN, bt, w: desc(bw) });
+    /* note numbers: two builder phones each make a NEW note numbered 500 (this one with no signal) */
+    await bu.off();
+    bu.$(`(function(){${P_}.nextId=500;})();` + ENTRY('Window delivery is Tuesday') + ';true');
+    await sleep(800);
+    const m4 = await phone(env, { who: 'teammate', uid: U.mate, deviceId: 'dev-mate4', session: MATE });
+    w = await act(m4, `(function(){${P_}.nextId=500;})();` + ENTRY('Dumpster swap Friday'));
+    check('2.578.0 notes: the teammate\'s new note 500 is accepted', w.some(e => /\/items\/500$/.test(e.path) && e.ok) && w.every(e => e.ok), desc(w));
+    m4.close();
+    const nn0 = bu.W.length; bu.$('__toasts.length=0;true');
+    await bu.on(); await sleep(1500); await quiet(bu); try { await bu.w.$eval('Sync.pushAll()'); } catch (e) {} await quiet(bu);
+    all = await serverAll(env, 'items'); const nt = JSON.parse(bu.$('JSON.stringify(__toasts)'));
+    const mine = Object.keys(all).filter(k => all[k].data.cap === 'Window delivery is Tuesday'), pre = Object.keys(all).filter(k => /^Your version: Window delivery is Tuesday/.test(all[k].data.cap || ''));
+    if (OLD578) check('BUG on 2.577.0 (notes): this phone\'s different note goes up as "Your version: …" with "Someone else changed this note too."', pre.length === 1 && nt.some(x => /Someone else changed this note too/.test(x)), { mine, pre, nt });
+    else check('2.578.0 notes: both notes on the server, this phone\'s as an ordinary note under a new builder number, no "Your version", no toast; accepted',
+      all['500'] && all['500'].data.cap === 'Dumpster swap Friday' && mine.length === 1 && mine[0] !== '500' && Number(mine[0]) < OWNMIN && pre.length === 0 && !nt.some(x => /changed this note too/.test(x)) && bu.W.slice(nn0).every(e => e.ok), { mine, pre, nt, w: desc(bu.W.slice(nn0)) });
+    check('builder: nothing left "Not saved" after the 2.578.0 cases', bu.$('Sync.refusedCount()') === 0, JSON.parse(bu.$('JSON.stringify(Sync._refused)')));
+  }
   bu.close();
 
   fs.writeFileSync(path.join(OUT, 'log.txt'), LOG.join('\n') + '\n');
