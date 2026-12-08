@@ -217,6 +217,8 @@ function apply(g){
 function flushPending(){if(!_pending)return;var g=_pending;_pending=null;apply(g);}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&"+"amp;","<":"&"+"lt;",">":"&"+"gt;",'"':"&"+"quot;","'":"&#39;"}[c];});}
 function toast(m){var t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove("show");},2200);}
+/* 2.579.0 (Agency 12/7, row 10): "Dec 14, 2026" on every phone, from the date's own parts (same as monDYText in plumb.html). */
+function monDYText(ms){var d=new Date(ms);if(!isFinite(d.getTime()))return "";return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]+" "+d.getDate()+", "+d.getFullYear();}
 function iso(ts){var d=new Date(Number(ts)),p=function(v){return String(v).padStart(2,"0");};return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
 function fmtWin(w){if(!w)return "";var o={month:"short",day:"numeric"};var a=new Date(w.start).toLocaleDateString(undefined,o);var b=new Date(w.end!=null?w.end:w.start).toLocaleDateString(undefined,o);return a===b?a:a+" \u2013 "+b;}
 function rangeLabel(sv,ev){if(!sv)return "Choose dates";var a=new Date(sv+"T12:00:00"),b=new Date((ev||sv)+"T12:00:00");var f=function(d){return d.toLocaleDateString(undefined,{month:"short",day:"numeric"});};return sv===(ev||sv)?f(a):f(a)+" \u2013 "+f(b);}
@@ -391,7 +393,7 @@ function paint(){
     +'<option value="device"'+(cp==="device"?" selected":"")+">This device\u2019s calendar</option>"
     +'<option value="google"'+(cp==="google"?" selected":"")+">Google Calendar</option></select></div>"
     +'<div class="sub">Saved on this phone.</div></div>';
-  h+='<div class="foot">Sent with SitePlumb \u00b7 this link expires '+new Date(g.expires||Date.now()).toLocaleDateString()
+  h+='<div class="foot">Sent with SitePlumb \u00b7 this link expires '+monDYText(g.expires||Date.now())
     +'<br><a href="https://siteplumb.com/?ref=packet" target="_blank" rel="noopener">Builders: see how SitePlumb works</a> \u00b7 <a href="https://siteplumb.com/app/terms.html" target="_blank" rel="noopener">Terms</a></div>';
   body.innerHTML=h;
   gpPanels(body);
