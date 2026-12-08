@@ -3,14 +3,18 @@
    models the network: F.net=false holds every write (pending, like the real SDK offline) until F.online(); F.lostAck=n
    applies the next n writes on the server but rejects them 'unavailable' (the ack never came back); F.dup=n delivers the
    next n writes twice. F.rules ('old' | 'new') models the note and house rules for crews and homeowners (firestore.rules
-   before and after 2.575.0), and the positional payment rule (pmKept) for sent invoices. */
+   before and after 2.575.0), and the positional payment rule (pmKept) for sent invoices. 2.580.0: an empty map in a merge
+   write replaces the field (as the emulator does), and a homeowner may not change the builder's sign-off (clientSignoffOk). */
 module.exports = `(function(){
   var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;}}}};
   var F=window.__F={srv:{},writes:[],L:[],uid:null,net:true,held:[],lostAck:0,dup:0,rules:'new',refusals:[]};
   var cl=function(x){return x===undefined?undefined:JSON.parse(JSON.stringify(x));};
   var isObj=function(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&x!==DEL;};
   var strip=function(o){var r={};Object.keys(o).forEach(function(k){if(o[k]===DEL)return;r[k]=isObj(o[k])?strip(o[k]):cl(o[k]);});return r;};
-  var merge=function(t,d){Object.keys(d).forEach(function(k){if(d[k]===DEL){delete t[k];return;}if(isObj(d[k])&&isObj(t[k]))merge(t[k],d[k]);else t[k]=isObj(d[k])?strip(d[k]):cl(d[k]);});return t;};
+  /* 2.580.0: as on the real server (Firestore emulator): an EMPTY map in a merge write replaces the field with {} */
+  var merge=function(t,d){Object.keys(d).forEach(function(k){if(d[k]===DEL){delete t[k];return;}if(isObj(d[k])&&isObj(t[k])&&Object.keys(d[k]).length)merge(t[k],d[k]);else t[k]=isObj(d[k])?strip(d[k]):cl(d[k]);});return t;};
+  /* 2.580.0: the field deletes a write carries, as dotted paths (the write itself, not the result) */
+  var delPaths=function(d,pre){var out=[];Object.keys(d||{}).forEach(function(k){if(d[k]===DEL)out.push(pre+k);else if(isObj(d[k]))out=out.concat(delPaths(d[k],pre+k+'.'));});return out;};
   F.site=function(sid){return F.srv[sid]||(F.srv[sid]={doc:null,colls:{}});};
   var snap=function(ch,docs){return {metadata:{fromCache:false},docs:docs,size:docs.length,empty:!docs.length,docChanges:function(){return ch;}};};
   var ds=function(id,d){return {id:id,exists:d!=null,data:function(){return cl(d);},metadata:{hasPendingWrites:false}};};
@@ -35,7 +39,10 @@ module.exports = `(function(){
   F.rulesCheck=function(sid,sub,id,before,after){var r=role(sid);if(!r)return 'permission-denied';
     if(!sub){if(r==='builder')return null;var okK=r==='client'?CLIENT_META:CREW_META;var bm=(before&&before.meta)||{},am=(after&&after.meta)||{};
       var ch=Object.keys(Object.assign({},bm,am)).filter(function(k){return JSON.stringify(bm[k])!==JSON.stringify(am[k]);});
-      var bad=ch.filter(function(k){return okK.indexOf(k)<0;});return bad.length?('permission-denied'):null;}
+      var bad=ch.filter(function(k){return okK.indexOf(k)<0;});
+      /* 2.580.0: clientSignoffOk: a homeowner never changes the builder's own sign-off on a trade */
+      if(!bad.length&&r==='client'){var bs=bm.packetSignoff||{},as=am.packetSignoff||{};Object.keys(Object.assign({},bs,as)).forEach(function(t){if(JSON.stringify((bs[t]||{}).builder||{})!==JSON.stringify((as[t]||{}).builder||{}))bad.push('packetSignoff.'+t+'.builder');});}
+      return bad.length?('permission-denied'):null;}
     if(sub==='items'||sub==='logs'){if(r==='builder')return null;
       var n=(after&&after.data)||{},o=before?(before.data||{}):null;var nm=nameOf(sid);
       if(!o){if(r==='client'&&sub!=='items')return 'permission-denied';
@@ -55,7 +62,7 @@ module.exports = `(function(){
     var cur=sub?((F.site(sid).colls[sub]||{})[id]||null):F.site(sid).doc;
     var nd=(o&&o.merge&&cur)?merge(cl(cur),d):strip(d);
     var rf=(F.refuse&&F.refuse(path,d))||(F.rulesOn===false?null:F.rulesCheck(sid,sub,id,cur,nd));
-    var w={kind:'set',path:path,data:strip(d),merge:!!(o&&o.merge),uid:F.uid};F.writes.push(w);
+    var w={kind:'set',path:path,data:strip(d),dels:delPaths(d,''),merge:!!(o&&o.merge),uid:F.uid};F.writes.push(w);
     if(rf){w.refused=true;F.refusals.push(path);return rej({code:rf,message:'refused by the fake'});}
     var t=cur?'modified':'added';
     if(sub){var c=F.site(sid).colls[sub]||(F.site(sid).colls[sub]={});c[id]=nd;fire(sid+'/'+sub,t,id,nd);}else{F.site(sid).doc=nd;fire('sites',t,sid,nd);}
