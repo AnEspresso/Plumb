@@ -1,0 +1,36 @@
+name: Strip member emails (one-time repair)
+# 2.581.0 (Peter 12/9, Priority 1): every crew and homeowner can read a house
+# record, and it carried every member's email (meta.memberInfo.<uid>.email).
+# The app no longer writes it. This removes the copies already there, on every
+# house. Nothing else changes. Dry run unless you type WRITE. Safe to run again.
+# Run it only after 2.581.0 is live (and its Functions are deployed).
+on:
+  workflow_dispatch:
+    inputs:
+      write:
+        description: 'Type WRITE to change live data. Anything else is a dry run.'
+        required: false
+        default: 'dry run'
+
+jobs:
+  strip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+
+      - name: Self-check (made-up houses, no database)
+        run: node scripts/strip-member-emails.mjs --self-test
+
+      - name: Install firebase-admin
+        run: npm install --no-save --no-audit --no-fund firebase-admin@12
+
+      - name: Auth with the Firebase service account
+        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_PLUMB }}' > "$RUNNER_TEMP/sa.json"
+
+      - name: Strip
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+          STRIP_CONFIRM: ${{ github.event.inputs.write == 'WRITE' && '1' || '0' }}
+        run: node scripts/strip-member-emails.mjs

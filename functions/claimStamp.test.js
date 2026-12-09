@@ -14,6 +14,16 @@ assert.strictEqual(client.members.ho1, 'client');
 assert.ok(client.memberUids.indexOf('ho1') >= 0);
 assert.strictEqual(client.members.b1, 'builder');
 assert.strictEqual(client.meta.invites[0].status, 'joined');
+/* 2.581.0: the stamp writes no email on the house record, for the joiner or anyone already on it */
+assert.ok(!('email' in client.meta.memberInfo.ho1), 'the claim stamp writes no email for the person joining');
+{
+  const withOld = applyClaimToSite(
+    { members: { b1: 'builder', c1: 'sub' }, meta: { memberInfo: { c1: { name: 'Crew', trade: 'tile', email: 'crew@example.com' } }, invites: [{ code: 'AE', role: 'client', status: 'open' }] } },
+    { code: 'AE', role: 'client', siteId: 'p1' }, 'ho2', { name: 'Ana', email: 'ana@example.com' });
+  assert.ok(Object.keys(withOld.meta.memberInfo).every((u) => !('email' in (withOld.meta.memberInfo[u] || {}))), 'no email for anyone in the stamp');
+  assert.strictEqual(withOld.meta.memberInfo.c1.name, 'Crew', 'everything else on an entry stays');
+  assert.ok(!/email/.test(JSON.stringify(withOld)), 'no email anywhere in what the stamp writes');
+}
 
 const noDowngrade = applyClaimToSite(
   { members: { b1: 'builder' }, meta: {} },

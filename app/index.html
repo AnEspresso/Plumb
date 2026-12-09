@@ -5245,8 +5245,8 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.580.0 - A cleared house field clears on every phone, and each function is defined once';   /* 12/8: 2.580.0 pass 2 (Peter 12/8, 4:03 PM: a house field cleared on one phone while another changed it with no signal keeps one value and saves the losing side as the B1 builders-only Field Note; a builder phone that sees a homeowner's spec change takes back its own sign-off and the crew acknowledgment; pull before push again after any loss of signal). 2.580.0 (Peter 12/8: the three dead duplicate definitions removed and dupdefs.js fails on any new one; ONE path for a cleared house field, houseGonePaths: a key the server had and this phone no longer holds goes up as a field delete in the same house write, only what the role's rules allow; the pull drops a field another phone cleared). 2.579.0 (Agency copy batch 12/7, rows 1 to 14, word for word; run 5 choices: the house page budget line is the Money sheet’s reading, the builder house header wraps the street). 2.578.0 (break-it fixes, run A): a live payment on a void invoice still counts as received and lists as "on void INV-001"; an invoice with live payments is not voided; a payment this phone made on an invoice another phone voided is kept as a loose payment; a credit is at most what is still due; a booking or stage window changed on two phones keeps both (this phone's dates go to a builders-only Field Note); two builder phones that numbered two new notes alike keep both as ordinary notes; sign-out asks first while changes have not reached SitePlumb. */
-/* previous: 2.576.0 - Notes and payments made with no signal sync later, once. */   /* 12/7: 2.576.0 (break-it run 4, offline and a bad signal): one note numberer (noteNewId), so a crew's or homeowner's note never tries the house record and never takes a builder's number (and phones that already did heal); a sent invoice changed with no signal is merged at the pull, not replaced; Void payment finds the payment by id; a full phone still sends the change; an update never reloads over typed words; a photo queued by one account waits for it. */
+const PLUMB_VERSION='2.581.0 - Crew contacts and builder-only house details stay off crew and homeowner phones';   /* 12/9: 2.581.0 (Peter 12/9, Priority 1, the house-record privacy cleanup, app PR): each crew's contact details and notes, crew time off, the inbound email token, invoice alerts and the permit jurisdiction move to one builders-only record (sites/{id}/docs/site-private), and no member's email is kept on the house record. RESULTS-SITE-PRIVATE-APP.md */
+/* previous: 2.580.0 - A cleared house field clears on every phone, and each function is defined once. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5264,8 +5264,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1799466400000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.580.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799553600000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.581.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6495,7 +6495,7 @@ function load(){
      sync, so nothing else would ever remove them from this phone. */
   if(appMode()==='real')stripSampleHouses();
   if(state.projects.length && !state.projects.find(p=>p.id===state.activeId)) state.activeId=state.projects[0].id;
-  state.projects.forEach(p=>{p.items=p.items||[];p.docs=(p.docs||[]).filter(d=>!(d&&siteRecOf(d.id)));p.subs=p.subs||[];p.stageDone=p.stageDone||{};p.permits=p.permits||[];p.inspections=p.inspections||{};p.selections=p.selections||[];p.selNotes=p.selNotes||'';p.payments=p.payments||[];if(!p.inboxToken)p.inboxToken=genInboxToken();p.jurisdiction=p.jurisdiction||{city:'',system:'',portalUrl:'',inbox:slug(p.street||p.id)+'@inbox.plumb.app',feed:[]};if(!p.jurisdiction.feed)p.jurisdiction.feed=[];
+  state.projects.forEach(p=>{p.items=p.items||[];p.docs=(p.docs||[]).filter(d=>!(d&&siteRecOf(d.id)));p.subs=p.subs||[];p.stageDone=p.stageDone||{};p.permits=p.permits||[];p.inspections=p.inspections||{};p.selections=p.selections||[];p.selNotes=p.selNotes||'';p.payments=p.payments||[];if(appMode()==='real'&&siteRoleFor(p)!=='builder')sitePrivDrop(p);else{if(!p.inboxToken)p.inboxToken=genInboxToken();p.jurisdiction=p.jurisdiction||{city:'',system:'',portalUrl:'',inbox:slug(p.street||p.id)+'@inbox.plumb.app',feed:[]};if(!p.jurisdiction.feed)p.jurisdiction.feed=[];}   /* 2.581.0: a crew or homeowner phone never makes or keeps the builders' details */
     p.logs=(p.logs||[]).map(l=>l.date?l:{date:dateStrFrom(l.t||(Date.now()-(l.day||0)*864e5)),t:l.t||(Date.now()-(l.day||0)*864e5),text:l.text||''});
     if(!p.nextId)p.nextId=100;normalizePermits(p);normalizeInspections(p);
     if(!p.buyers)p.buyers=buyersFor(p);
@@ -8241,14 +8241,16 @@ function liveRoleFromSites(){
   const uid=((state.session&&state.session.auth&&state.session.auth.uid)||(typeof Sync!=='undefined'&&Sync.uid))||'';
   if(!uid)return null;
   let sub=null,client=null;
+  /* 2.581.0: this person's own email comes from their sign-in (Firebase Auth), never from the house record */
+  const myEmail=String(((state.session&&state.session.auth)||{}).email||'');
   (state.projects||[]).forEach(function(p){
     const r=memberRoleOf(p,uid)||((p.memberUids||[]).indexOf(uid)>=0&&(state.session&&state.session.member&&state.session.member.role))||'';
     const info=(p.memberInfo&&p.memberInfo[uid])||{};
     /* 2.520 crew home: the crew name is the house's roster row (memberInfo subId, then name), never what this phone saved */
     if(r==='sub'&&!sub&&crewServerOk(p)){const row=crewRowOn(p,uid,'');
-      sub={role:'sub',siteId:String(p.id),name:(row&&row.name)||info.name||'',trade:info.trade||(row&&row.specialty)||'',email:info.email||''};
+      sub={role:'sub',siteId:String(p.id),name:(row&&row.name)||info.name||'',trade:info.trade||(row&&row.specialty)||'',email:myEmail};
       if(row&&row.id!=null)sub.subId=String(row.id);}
-    if(r==='client'&&!client)client={role:'client',siteId:String(p.id),name:info.name||'',email:info.email||''};
+    if(r==='client'&&!client)client={role:'client',siteId:String(p.id),name:info.name||'',email:myEmail};
   });
   if(sub)return sub;
   if(client)return client;
@@ -8317,7 +8319,7 @@ function backfillJoinedInvites(p){
     const role=inv.role==='client'?'client':(inv.role==='sub'?'sub':null);if(!role)return;
     if(p.members[inv.uid]!==role){
       p.members[inv.uid]=role;
-      p.memberInfo[inv.uid]=Object.assign({},p.memberInfo[inv.uid]||{},{name:inv.name||'',trade:inv.trade||'',email:inv.email||''});
+      p.memberInfo[inv.uid]=Object.assign({},p.memberInfo[inv.uid]||{},{name:inv.name||'',trade:inv.trade||''});delete p.memberInfo[inv.uid].email;   /* 2.581.0: no member's email on the house record */
       ch=true;}
   });
   return ch;}
@@ -9934,7 +9936,7 @@ function approveClaim(code,uid,c){
     (state.projects||[]).forEach(p=>{
       p.members=p.members||{};p.memberInfo=p.memberInfo||{};
       if(!p.members[uid]){p.members[uid]='builder';   /* 2.575.0 (S1): never over a crew or homeowner role (the server keeps it too) */
-        p.memberInfo[uid]={name:c.name||'',rpRole:tinv.rpRole||c.rpRole||'',email:c.email||'',gates:tinv.gates||c.gates||null};ch=true;}
+        p.memberInfo[uid]={name:c.name||'',rpRole:tinv.rpRole||c.rpRole||'',gates:tinv.gates||c.gates||null};ch=true;}   /* 2.581.0: no email (a member's own email comes from their sign-in) */
       if(ensureMembership(p))ch=true;     // legacy sites: make sure I'm stamped too before pushing a members map
       if(ensureTeam(p))ch=true;});        // ...and the rest of the roster
     tinv.status='joined';tinv.uid=uid;tinv.name=c.name||'';laSaveTeamInvites(ti);
@@ -9950,7 +9952,7 @@ function approveClaim(code,uid,c){
       /* A crew is booked under the roster name - same order as the server stamp,
          or this phone wins the last-writer race and undoes it. */
       const jn=role==='sub'?(inv.name||c.name||''):(c.name||inv.name||'');
-      p.memberInfo[uid]={name:jn,trade:inv.trade||'',email:c.email||''};
+      p.memberInfo[uid]={name:jn,trade:inv.trade||''};   /* 2.581.0: no email on the house record (the server stamp writes none either) */
       if(role==='sub'&&inv.subId)p.memberInfo[uid].subId=String(inv.subId);   // 2.514.0: the roster slot, same as the server stamp
       inv.status='joined';inv.uid=uid;
       try{_syncDirty.add(String(p.id));}catch(e){}
@@ -12438,7 +12440,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
        house write went first, was refused, and the house never migrated. */
     const legPend=syncWrites(p,'inv')&&(this._legInv[id]||[]).length>0;
     if(legPend){const mi=ops.findIndex(o=>o.kind==='meta');
-      if(mi>=0){const mo=ops.splice(mi,1)[0];let at=0;ops.forEach((o,i)=>{if(o.sub==='inv')at=i+1;});ops.splice(at,0,mo);}}
+      if(mi>=0){const mo=ops.splice(mi,1)[0];let at=0;ops.forEach((o,i)=>{if(o.sub==='inv'||(o.sub==='docs'&&o.kind==='set'&&o.id===sitePrivKeys().id))at=i+1;});ops.splice(at,0,mo);}}   /* 2.581.0: after site-private too */
     /* #3 (2.510.0): each save stands on its own. A save the server refuses is set aside (marked, not resent until it
        changes), and the house's other saves still go. Before, the first refusal threw out of this loop, so every later
        save on the house stopped, silently, for good. A save that fails for any other reason is tried again next push. */
@@ -12491,13 +12493,26 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
         /* 2.580.0: a house field cleared here leaves the server too (houseGonePaths, the one path) */
         const hGone=delta?houseGonePaths(houseBaseTree(sh),op.data,p):[];const hDel=hGone.length?fbDelete():undefined;
         if(hDel!==undefined)metaOut=houseWithDeletes(metaOut,hGone,hDel);
+        /* 2.581.0: the move. The builders' details the house record still carries (sh.mkp) leave it only once their
+           site-private record is confirmed: this phone's base holds exactly the record it is about to rely on (op.privH),
+           written earlier in this push or before. Then this write deletes the old top-level fields and sends each crew's
+           public row. If not (that write failed, or is refused), the old copy stays: nothing is deleted and the crew list
+           is held back, and the next push tries again. Ops go one at a time, so a network error on the record never leads
+           to a delete. */
+        const legK=siteRoleFor(p)==='builder'?Object.keys(sh.mkp||{}):[];let privMoved=false,privHeld=false;
+        if(legK.length){const ok=op.privH!==undefined&&((sh.colls&&sh.colls.docs)||{})[sitePrivKeys().id]===op.privH;
+          metaOut=Object.assign({},metaOut);
+          if(ok&&mdel!==undefined){legK.forEach(k=>{if(k==='subs')metaOut.subs=(op.data&&op.data.subs)||[];else metaOut[k]=mdel;});privMoved=true;}
+          else{if('subs' in metaOut)delete metaOut.subs;privHeld=true;}}
         const payload={meta:metaOut,id:p.id,mode:this.mode||'demo',updatedAt:Date.now(),updatedBy:this.deviceId,
           updatedByUid:myUid,
           members:memOut,memberUids:Object.keys(mem)};                       // top-level copies: rules + scoped queries read these
         const del=fbDelete();if(del!==undefined)payload.data=del;            // retire legacy whole-blob field
         await this.db.collection('sites').doc(id).set(payload,{merge:true});
-        sh.meta=_mh(op.data);sh.mem=Object.assign({},mem);
+        sh.meta=_mh(op.data);sh.mem=Object.assign({},mem);const mk0=sh.mk||{};
         sh.mk={};Object.keys(op.data||{}).forEach(k=>{sh.mk[k]=_mh(op.data[k]);});sh.mk2=metaSubHashes(op.data);sh.mkt=houseKeyTree(op.data);
+        if(privMoved)sh.mkp={};   /* 2.581.0: the house record no longer carries them */
+        if(privHeld){sh.meta='';if(mk0.subs!==undefined)sh.mk.subs=mk0.subs;else delete sh.mk.subs;}   /* not moved: the server's crew list is as it was */
         if(legClear){this._legInv[id]=[];sh.mk.invoices=_syncHash('[]');}
       } else if(op.kind==='set'){
         const ref=this.db.collection('sites').doc(id).collection(op.sub).doc(op.id);
@@ -12523,8 +12538,11 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
              the five money keys; selm already holds them (diffSiteOps order). */
           if(op.sub==='sel'&&syncWrites(p,'selm')){const del=fbDelete();if(del!==undefined){data=Object.assign({},data);SEL_MONEY_KEYS.forEach(k=>{data[k]=del;});}}
           /* 2.526.0: a cleared gate code (or any cleared line) leaves the server too; a merge alone would keep it */
-          if(op.sub==='docs'){const R=siteRecOf(op.id);const del=R?fbDelete():undefined;if(R&&del!==undefined){data=Object.assign({},data);R.keys.forEach(k=>{if(!(k in data))data[k]=del;});}}
-          await ref.set(Object.assign({data:data,updatedAt:Date.now(),updatedBy:this.deviceId,updatedByUid:this._me()},(op.sub==='pmts'||op.sub==='costs'||op.sub==='co')?this._stamp():{}),{merge:true});
+          const whole=op.sub==='docs'&&!!(siteRecOf(op.id)||{}).priv;   /* 2.581.0: site-private is replaced whole, so a cleared field leaves the server */
+          if(op.sub==='docs'&&!whole){const R=siteRecOf(op.id);const del=R?fbDelete():undefined;if(R&&del!==undefined){data=Object.assign({},data);R.keys.forEach(k=>{if(!(k in data))data[k]=del;});}}
+          if(whole)await ref.set({data:data,updatedAt:Date.now(),updatedBy:this.deviceId,updatedByUid:this._me()});
+          else await ref.set(Object.assign({data:data,updatedAt:Date.now(),updatedBy:this.deviceId,updatedByUid:this._me()},(op.sub==='pmts'||op.sub==='costs'||op.sub==='co')?this._stamp():{}),{merge:true});
+          if(whole)sh.pp=sitePrivParts(op.data);
         }
         (sh.colls[op.sub]||(sh.colls[op.sub]={}))[op.id]=_syncHash(JSON.stringify(op.data));
       } else if(op.kind==='del'){
@@ -12596,6 +12614,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
   /* 2.526.0: one Getting in / homeowner-card record from the docs listener. Compared in one key order on both sides
      (siteRecRow), so a pull of this phone's own write is never news; an edit made here and not sent yet wins. */
   _siteRecSnap(p,sid,prev,ch,d,R){
+    if(R.priv)return this._sitePrivSnap(p,sid,prev,ch,d);
     if(ch.type==='removed'){delete prev[R.id];if(p[R.f]){delete p[R.f];return true;}return false;}
     const rec=d.data;if(rec==null)return false;
     const sv=siteRecRow({[R.f]:rec},R);const rh=_syncHash(JSON.stringify(sv));
@@ -12604,6 +12623,37 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
     prev[R.id]=rh;
     if(mh===rh)return false;
     if(sv)p[R.f]=siteRecTake(rec,R);else delete p[R.f];
+    return true;},
+  /* 2.581.0: the builders-only record (site-private) onto this builder phone's own fields (sitePrivApply). A crew or
+     homeowner never receives it (the rules, and their docs listener asks only for its audiences); if one ever did, it keeps
+     nothing. The server's copy wins, except: unchanged on the server since this phone's base and edited here, the edit here
+     goes up; changed on both, each part (a top-level field, one crew's entry) this phone changed and the server did not is
+     kept and sent (the base keeps a fingerprint per part, sh.pp), so two builder phones editing different details lose nothing. */
+  /* 2.581.0: a builder phone and the old copies of its details on the house record (until one builder phone has moved them,
+     or when a phone still on an older version writes them there again). An old copy is taken only where it is new to this
+     phone: no base for it, or changed on the server since this phone's base (sh.mkp; a base from before 2.581.0 holds them
+     in sh.mk). Unchanged since the base, this phone's own copy stays (from site-private, or an edit not sent yet).
+     Returns whether the crew list's old private fields are new in that way (subsFromHouse takes them then). */
+  _sitePrivOld(p,meta,sh){const K=sitePrivKeys();const ob=_isMap(sh.mkp)?sh.mkp:(sh.mk||{});
+    K.top.forEach(k=>{if(meta[k]===undefined)return;if(ob[k]!==undefined&&_mhSame(meta[k],ob[k]))return;p[k]=JSON.parse(JSON.stringify(meta[k]));});
+    return ob.subs===undefined||!_mhSame(meta.subs,ob.subs);},
+  _sitePrivSnap(p,sid,prev,ch,d){const ID=sitePrivKeys().id;
+    if(siteRoleFor(p)!=='builder'){return sitePrivDrop(p);}
+    if(ch.type==='removed'){delete prev[ID];return false;}   /* the fields stay here; this phone's next push writes the record again */
+    const rec=d.data;if(rec==null)return false;
+    const sh=this._shadow[sid]||(this._shadow[sid]={meta:'',colls:{}});
+    const sv=sitePrivTake(rec);const rh=_syncHash(JSON.stringify(sv));
+    const mine=sitePrivRow(p);const mh=_syncHash(JSON.stringify(mine));const base=prev[ID];
+    if(base!==undefined&&rh===base&&mh!==base)return false;
+    prev[ID]=rh;const bp=sh.pp;sh.pp=sitePrivParts(sv);
+    if(mh===rh)return false;
+    let out=sv,kept=false;
+    if(base!==undefined&&mh!==base&&bp&&bp.t&&bp.c){const lp=sitePrivParts(mine),sp=sh.pp;out=JSON.parse(JSON.stringify(sv));
+      Object.keys(Object.assign({},lp.t,sp.t,bp.t)).forEach(k=>{if(lp.t[k]!==bp.t[k]&&sp.t[k]===bp.t[k]){if(mine[k]===undefined)delete out[k];else out[k]=mine[k];kept=true;}});
+      Object.keys(Object.assign({},lp.c,sp.c,bp.c)).forEach(x=>{if(lp.c[x]!==bp.c[x]&&sp.c[x]===bp.c[x]){if(mine.crew[x]===undefined)delete out.crew[x];else out.crew[x]=mine.crew[x];kept=true;}});
+      out=sitePrivCanon(out);}
+    sitePrivApply(p,out);
+    if(kept)this._held[sid]=p;
     return true;},
   docGone(id,key){const sid=String(id);const sh=this._shadow[sid]||(this._shadow[sid]={meta:'',colls:{}});
     const g=sh.gone||(sh.gone={});(g.docs||(g.docs={}))[String(key)]=Date.now();this._saveBase();},
@@ -12856,10 +12906,15 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
             if(Array.isArray(meta.bookings)&&!p.bookings.length)p.bookings=meta.bookings.slice();
             state.projects.push(p);}
           else if(d.meta){const _nv=Notify.snap(p);const base=sh.mk||{};const stageKept=[];const _pk0=packetSeen(p);
-            Object.keys(meta).forEach(k=>{if(SYNC_COLLS.some(c=>c.f===k))return;
+            /* 2.581.0: the house record as this phone may hold it (housePublic: no builders' details, each crew's public row,
+               no member's email), compared with what this phone would send (metaOf), so a builder's private fields never look
+               like an unsent edit. A builder phone takes the old copies the house record still carries only where they are
+               new to it (_sitePrivOld); otherwise its own (from site-private) stay. */
+            const rawSubs=meta.subs,pm=housePublic(meta),mo=metaOf(p),bld=siteRoleFor(p)==='builder';const takeOld=bld?this._sitePrivOld(p,meta,sh):false;
+            Object.keys(pm).forEach(k=>{if(SYNC_COLLS.some(c=>c.f===k))return;const meta=pm;
               if(k==='nextId'&&noteOwnRange(p)){p[k]=meta[k];return;}   /* 2.576.0: the builders' house counter; a crew's or homeowner's phone never keeps its own */
               /* server field unchanged since this phone last synced, but edited here: keep the phone's edit (pushed after the pull) */
-              const bk=base[k];if(bk!==undefined&&_mhSame(meta[k],bk)&&!_mhSame(p[k],bk)){kept=true;return;}
+              const bk=base[k];if(bk!==undefined&&_mhSame(meta[k],bk)&&!_mhSame(metaKeyOurs(p,k)?mo[k]:p[k],bk)){kept=true;return;}   /* 2.581.0: what this phone would send (metaOf); a field it never sends (an old copy of a docs record) as it holds it */
               /* #10: both sides changed one of the entry maps: keep this phone's unsent entries, take the server's for the rest */
               const b2=(sh.mk2||{})[k];
               /* 2.578.0 (B1) and 2.580.0 pass 2: what this builder phone had and loses to the server's copy (a stage window
@@ -12871,9 +12926,10 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
                 /* 2.580.0: an entry this phone cleared and has not sent yet stays cleared (the server's copy is the one it cleared) */
                 const clr=Object.keys(b2).filter(x=>!Object.prototype.hasOwnProperty.call(p[k],x)&&meta[k][x]!==undefined&&_mhSame(meta[k][x],b2[x]));
                 p[k]=Object.assign({},meta[k],mine);clr.forEach(x=>{delete p[k][x];});if(Object.keys(mine).length||clr.length)kept=true;return;}
+              if(k==='subs'){p.subs=subsFromHouse(p,rawSubs,bld,takeOld);return;}   /* 2.581.0: a builder keeps each crew's private fields by crew id */
               p[k]=meta[k];});
             /* 2.580.0: a field another phone cleared leaves this phone too; pass 2: this phone's change to it is kept as a note */
-            houseClearedOnServer(p,meta,base,sh.mk2,stageKept);
+            houseClearedOnServer(p,pm,base,sh.mk2,stageKept);
             /* 2.580.0 pass 2 (Peter 12/8): the homeowner changed specs on a packet this builder signed: sign again */
             const resign=packetResignOnPull(p,_pk0);if(resign)kept=true;
             try{Notify.scanMeta(_nv,p);}catch(e){}
@@ -12882,7 +12938,15 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
             if(stageKept.length){p.items=Array.isArray(p.items)?p.items:[];stageKept.forEach(n=>{p.items.unshift(n);});this._held[id]=p;}
             if(resign)this._held[id]=p;}
           else {const _nv=Notify.snap(p);Object.assign(p,meta);try{Notify.scanMeta(_nv,p);}catch(e){}}  // legacy whole-blob fallback
-          sh.mk={};Object.keys(meta).forEach(k=>{sh.mk[k]=_mh(meta[k]);});sh.mk2=metaSubHashes(meta);sh.mkt=houseKeyTree(meta);
+          /* 2.581.0: after any house-record pull a crew or homeowner phone holds none of the builders' details (even before a
+             builder phone has moved them), and no phone keeps a member's email. The sync base is the house record as a phone
+             may hold it (housePublic); sh.mkp lists the builders' details the server's copy still carries, and a builder
+             phone holding any is held so its next push moves them (Sync._pushOne). */
+          if(siteRoleFor(p)!=='builder')sitePrivDrop(p);
+          if(_isMap(p.memberInfo))p.memberInfo=housePublic({memberInfo:p.memberInfo}).memberInfo;
+          const pub=housePublic(meta);
+          sh.mk={};Object.keys(pub).forEach(k=>{sh.mk[k]=_mh(pub[k]);});sh.mk2=metaSubHashes(pub);sh.mkt=houseKeyTree(pub);
+          sh.mkp=sitePrivLegacy(meta);if(siteRoleFor(p)==='builder'&&Object.keys(sh.mkp).length)this._held[id]=p;
           sh.mem=Object.assign({},(meta&&meta.members)||{},d.members||{});
           sh.meta=kept?'':_mh(metaOf(p));changed=true;
         }
@@ -13069,7 +13133,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
              instead of uploading it again. */
           const seen={};(snap.docs||[]).forEach(x=>{seen[x.id]=true;});
           Object.keys(prev).forEach(k=>{if(seen[k])return;
-            if(c.sub==='docs'){const R=siteRecOf(k);if(R){if(p[R.f]){delete p[R.f];changed=true;}delete prev[k];return;}}   /* 2.526.0: removed on another phone */
+            if(c.sub==='docs'){const R=siteRecOf(k);if(R){if(!R.priv&&p[R.f]){delete p[R.f];changed=true;}delete prev[k];return;}}   /* 2.526.0: removed on another phone (2.581.0: site-private's fields stay; the next push writes it again) */
             const idx=p[c.f].findIndex(r=>c.key(r)===k);if(idx>=0){p[c.f].splice(idx,1);changed=true;}
             delete prev[k];});
           got[c.sub]=true;
@@ -13789,10 +13853,85 @@ const LEGACY_LISTS=[
    member reads, never carries them (metaOf). Declared as functions so load() can use them before this line runs. */
 function siteRecList(){return siteRecList._l||(siteRecList._l=[
   {id:'site-access',f:'siteAccess',aud:'subs',n:'Site access',keys:['gate','gateInLinks','parking','power','dumpster','contact','phone','note']},
-  {id:'site-team',f:'siteTeam',aud:'team',n:'Homeowner contact',keys:['hoPhone']}]);}
+  {id:'site-team',f:'siteTeam',aud:'team',n:'Homeowner contact',keys:['hoPhone']},
+  {id:'site-private',aud:'team',n:'Builder only details',keys:[],priv:true}]);}   /* 2.581.0: structured, see sitePrivKeys */
 function siteRecOf(id){const k=String(id==null?'':id);return siteRecList().find(function(R){return R.id===k;})||null;}
 function siteRecTake(rec,R){const o={};R.keys.forEach(function(k){const x=rec&&rec[k];if(x===true)o[k]=true;else if(typeof x==='string'&&x.trim())o[k]=x.trim().slice(0,400);});return o;}
-function siteRecRow(p,R){const v=siteRecTake((p&&p[R.f])||null,R);if(!Object.keys(v).length)return null;return Object.assign({id:R.id,kind:'house',aud:R.aud,n:R.n},v);}
+function siteRecRow(p,R){if(R.priv)return siteRoleFor(p)==='builder'?sitePrivRow(p):null;
+  const v=siteRecTake((p&&p[R.f])||null,R);if(!Object.keys(v).length)return null;return Object.assign({id:R.id,kind:'house',aud:R.aud,n:R.n},v);}
+/* ── 2.581.0 (Peter 12/9, Priority 1): the builders' details leave the house record ──
+   Every crew and homeowner on a house reads its house record (sites/{id} meta). Each crew's contact details and the
+   builder's notes on them, crew time off, the house's inbound email token, who gets invoice alerts and the permit
+   jurisdiction are the builders' only. They now ride ONE builders-only record, sites/{id}/docs/site-private (audience
+   team: the rules let only a builder read it, docAudOk), the way 2.526.0 moved the gate code. It is written whole (set,
+   never merged), so a field cleared here leaves the server. On a builder phone they stay on the same local fields
+   (p.subs[i].phone ..., p.avail, p.inboxToken, p.billers, p.jurisdiction), so no screen changes. The house record keeps
+   each crew's public row only: id, name, specialty, cleared, and the specs deadline crews and homeowners are shown
+   (specsDue, specsDueBy). Any other key on a crew row is private by default (sitePrivate never leaks a new key).
+   A crew or homeowner phone never holds any of it (sitePrivDrop after every house-record pull, and in load()).
+   Declared as functions (not const) so load() can use them before this line runs. */
+function sitePrivKeys(){return sitePrivKeys._k||(sitePrivKeys._k={id:'site-private',
+  pub:['id','name','specialty','cleared','specsDue','specsDueBy'],
+  priv:['phone','email','contact','address','website','license','notes'],   /* the crew-row fields the app writes today (saveSub) */
+  top:['avail','inboxToken','billers','jurisdiction'],
+  local:['privCrewHeld']});}   /* a crew's private entry whose public row has not reached this phone yet (sitePrivApply) */
+function subPublic(s){const o={};if(!s||typeof s!=='object')return o;sitePrivKeys().pub.forEach(function(k){if(s[k]!==undefined)o[k]=s[k];});return o;}
+function subPrivate(s){const o={};if(!s||typeof s!=='object')return o;const pub=sitePrivKeys().pub;
+  Object.keys(s).forEach(function(k){const v=s[k];if(pub.indexOf(k)<0&&v!==undefined&&v!==null&&v!=='')o[k]=v;});return o;}
+function sitePrivCanon(v){return v===undefined?undefined:JSON.parse(_stable(v));}   /* keys in one order, so two copies compare as text */
+/* one record from what a builder phone holds, or from the server's copy: the same shape and key order both ways */
+function sitePrivTake(rec){const K=sitePrivKeys();const o={id:K.id,kind:'house',aud:'team',n:'Builder only details',crew:{}};
+  const c=(rec&&_isMap(rec.crew))?rec.crew:{};
+  Object.keys(c).forEach(function(id){const v=subPrivate(c[id]);if(Object.keys(v).length)o.crew[id]=v;});
+  K.top.forEach(function(k){if(rec&&rec[k]!==undefined)o[k]=rec[k];});
+  return sitePrivCanon(o);}
+function sitePrivRow(p){if(!p)return null;const crew={};const held=_isMap(p.privCrewHeld)?p.privCrewHeld:{};
+  Object.keys(held).forEach(function(id){crew[id]=held[id];});
+  (Array.isArray(p.subs)?p.subs:[]).forEach(function(s){if(!s||s.id==null)return;const id=String(s.id);const v=subPrivate(s);
+    if(Object.keys(v).length)crew[id]=v;else delete crew[id];});
+  const r={crew:crew};sitePrivKeys().top.forEach(function(k){if(p[k]!==undefined)r[k]=p[k];});
+  return sitePrivTake(r);}
+/* a fingerprint per part of the record (each top-level field, each crew's entry): the sync base for a part-by-part merge */
+function sitePrivParts(row){const o={t:{},c:{}};if(!row)return o;
+  sitePrivKeys().top.forEach(function(k){if(row[k]!==undefined)o.t[k]=_mh(row[k]);});
+  Object.keys(row.crew||{}).forEach(function(id){o.c[id]=_mh(row.crew[id]);});return o;}
+/* the server's record onto this builder phone's fields: each crew's private fields go back on its row (by crew id) */
+function sitePrivApply(p,sv){const K=sitePrivKeys();
+  K.top.forEach(function(k){if(sv[k]!==undefined)p[k]=JSON.parse(JSON.stringify(sv[k]));else delete p[k];});
+  const crew=sv.crew||{};const seen={};
+  if(Array.isArray(p.subs))p.subs=p.subs.map(function(s){if(!s||typeof s!=='object'||s.id==null)return s;const id=String(s.id);seen[id]=1;
+    const e=crew[id]||{};const n=Object.assign({},s);Object.keys(subPrivate(s)).forEach(function(k){if(!(k in e))delete n[k];});
+    return Object.assign(n,JSON.parse(JSON.stringify(e)));});
+  const held={};Object.keys(crew).forEach(function(id){if(!seen[id])held[id]=JSON.parse(JSON.stringify(crew[id]));});
+  if(Object.keys(held).length)p.privCrewHeld=held;else delete p[K.local[0]];}
+/* a crew or homeowner phone: none of it, ever (the house record still carries it until a builder phone has moved it) */
+function sitePrivDrop(p){if(!p||typeof p!=='object')return false;const K=sitePrivKeys();let ch=false;
+  K.top.concat(K.local).forEach(function(k){if(k in p){delete p[k];ch=true;}});
+  if(Array.isArray(p.subs))p.subs=p.subs.map(function(s){if(!s||typeof s!=='object')return s;if(!Object.keys(subPrivate(s)).length)return s;ch=true;return subPublic(s);});
+  return ch;}
+/* the house record as a phone may hold it and send it: no builders' details, each crew's public row, and no member's
+   email (a member's own email comes from their sign-in; 2.581.0 stops writing it, strip-member-emails.yml removes it) */
+function housePublic(m){const K=sitePrivKeys();const o=Object.assign({},m||{});K.top.concat(K.local).forEach(function(k){delete o[k];});
+  if(Array.isArray(o.subs))o.subs=o.subs.map(function(s){return (s&&typeof s==='object')?subPublic(s):s;});
+  if(_isMap(o.memberInfo)){const mi={};Object.keys(o.memberInfo).forEach(function(u){const x=o.memberInfo[u];
+    if(_isMap(x)&&'email' in x){const y=Object.assign({},x);delete y.email;mi[u]=y;}else mi[u]=x;});o.memberInfo=mi;}
+  return o;}
+/* which builders' details the server's house record still carries (a builder phone moves them: Sync._pushOne) */
+function sitePrivLegacy(meta){const K=sitePrivKeys();const out={};if(!meta)return out;
+  K.top.forEach(function(k){if(meta[k]!==undefined)out[k]=_mh(meta[k]);});
+  if(Array.isArray(meta.subs)&&meta.subs.some(function(s){return Object.keys(subPrivate(s)).length>0;}))out.subs=_mh(meta.subs);
+  return out;}
+/* the house record's crew list onto this phone. A builder keeps each crew's private fields by crew id (or takes the old
+   copy the house record still carries, takeOld); a crew or homeowner phone keeps the public row only */
+function subsFromHouse(p,srv,builder,takeOld){const loc={};(Array.isArray(p.subs)?p.subs:[]).forEach(function(s){if(s&&s.id!=null)loc[String(s.id)]=s;});
+  const held=_isMap(p.privCrewHeld)?Object.assign({},p.privCrewHeld):{};
+  const out=(Array.isArray(srv)?srv:[]).map(function(s){if(!s||typeof s!=='object')return s;const pub=subPublic(s);if(!builder)return pub;
+    const id=s.id!=null?String(s.id):null;const old=subPrivate(s);
+    const priv=(takeOld&&Object.keys(old).length)?old:(id&&loc[id]?subPrivate(loc[id]):((id&&held[id])||{}));
+    if(id)delete held[id];
+    return Object.assign({},pub,JSON.parse(JSON.stringify(priv)));});
+  if(builder){if(Object.keys(held).length)p.privCrewHeld=held;else delete p[sitePrivKeys().local[0]];}
+  return out;}
 function siteRecRows(p){return siteRecList().map(function(R){return siteRecRow(p,R);}).filter(Boolean);}
 /* ── 2.527.0 privacy: who may read a note or a day's log ──
    Every items and logs record carries data.see, a list of who besides the builder's team may read it: 'ho' for the
@@ -13956,12 +14095,13 @@ function metaDelta(sh,m){
   return out;
 }
 function metaOf(p){const m=JSON.parse(JSON.stringify(p));Object.keys(m).forEach(k=>{if(!metaKeyOurs(p,k))delete m[k];});
-  return m;}   /* 2.526.0: the gate code and the homeowner phone never ride the house doc */
+  return housePublic(m);}   /* 2.526.0: the gate code and the homeowner phone never ride the house doc; 2.581.0: nor the builders' details (sitePrivKeys) */
 /* The house fields this phone sends in the house doc's meta (metaOf) and so may also clear there (houseGonePaths).
    Records (notes, invoices, documents ...) are their own documents; Getting in and the homeowner card are docs records
    (2.526.0). 2.576.0 (break-it run 4): the house counter is the builders' (the rules refuse it from a crew or homeowner);
    their phone never sends it, and the pull still takes the server's. */
 function metaKeyOurs(p,k){if(SYNC_COLLS.some(c=>c.f===k)||siteRecList().some(R=>R.f===k))return false;
+  {const K=sitePrivKeys();if(K.top.indexOf(k)>=0||K.local.indexOf(k)>=0)return false;}   /* 2.581.0: the site-private record's */
   if(k==='nextId'){try{if(noteOwnRange(p))return false;}catch(e){}}
   return true;}
 /* ── 2.580.0: ONE path for a cleared house field ──
@@ -14016,7 +14156,11 @@ function _syncHash(str){str=String(str==null?'':str);let a=0x811c9dc5,b=5381;
   for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);a^=ch;a=Math.imul(a,16777619);b=(Math.imul(b,33)+ch)|0;}
   return str.length.toString(36)+'.'+(a>>>0).toString(36)+'.'+(b>>>0).toString(36);}
 function diffSiteOps(sh,p){const ops=[];
-  const m=metaOf(p);if(!_mhSame(m,sh.meta))ops.push({kind:'meta',data:m});
+  /* 2.581.0: a builder phone whose sync base says the house record still carries the builders' details (sh.mkp) has a house
+     write to make (the move, Sync._pushOne) even when nothing else changed; privH is the site-private record it must see
+     confirmed first */
+  const priv=siteRoleFor(p)==='builder';const legacy=priv&&Object.keys(sh.mkp||{}).length>0;
+  const m=metaOf(p);if(!_mhSame(m,sh.meta)||legacy)ops.push(Object.assign({kind:'meta',data:m},priv?{privH:_syncHash(JSON.stringify(sitePrivRow(p)))}:{}));
   for(const c of SYNC_COLLS){
     if((c.sub==='inv'||c.sub==='selm'||c.sub==='pmts'||c.sub==='docs'||c.sub==='invs'||c.sub==='draws')&&!syncWrites(p,c.sub))continue;   // F-2: only a money-gated builder writes money records; 2.512.0: only a builder writes documents and invite codes
     if(c.mirror&&siteRoleFor(p)!=='builder')continue;                 /* 2.527.0: only a builder writes the homeowner's schedule copy */
@@ -14030,7 +14174,9 @@ function diffSiteOps(sh,p){const ops=[];
      drops it (a sel write deletes the money keys); a new selection lands before
      its money; money is deleted before its selection. No selm without a sel. */
   const onSrv=(sh.colls&&sh.colls.sel)||{};
-  const rank=o=>o.kind==='meta'?0:o.sub==='selm'?(o.kind==='del'?3:(o.id in onSrv?1:2.5)):(o.sub==='sel'&&o.kind==='del')?4:2;
+  /* 2.581.0: while the house record still carries the builders' details, their new record goes before the house write (it
+     needs the house to exist, so a house new on this phone writes the house first, and has nothing old to move) */
+  const rank=o=>(legacy&&o.sub==='docs'&&o.id===sitePrivKeys().id&&o.kind==='set')?-1:o.kind==='meta'?0:o.sub==='selm'?(o.kind==='del'?3:(o.id in onSrv?1:2.5)):(o.sub==='sel'&&o.kind==='del')?4:2;
   return ops.map((o,i)=>[o,i]).sort((a,b)=>(rank(a[0])-rank(b[0]))||(a[1]-b[1])).map(x=>x[0]);}
 function fbDelete(){try{return firebase.firestore.FieldValue.delete();}catch(e){return undefined;}}
 /* Firestore refuses any undefined value ("Unsupported field value: undefined") before it sends anything, and that throw
