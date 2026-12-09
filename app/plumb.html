@@ -5245,7 +5245,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.580.0 - A cleared house field clears on every phone, and each function is defined once';   /* 12/8: 2.580.0 (Peter 12/8: the three dead duplicate definitions removed and dupdefs.js fails on any new one; ONE path for a cleared house field, houseGonePaths: a key the server had and this phone no longer holds goes up as a field delete in the same house write, only what the role's rules allow; the pull drops a field another phone cleared). 2.579.0 (Agency copy batch 12/7, rows 1 to 14, word for word; run 5 choices: the house page budget line is the Money sheet’s reading, the builder house header wraps the street). 2.578.0 (break-it fixes, run A): a live payment on a void invoice still counts as received and lists as "on void INV-001"; an invoice with live payments is not voided; a payment this phone made on an invoice another phone voided is kept as a loose payment; a credit is at most what is still due; a booking or stage window changed on two phones keeps both (this phone's dates go to a builders-only Field Note); two builder phones that numbered two new notes alike keep both as ordinary notes; sign-out asks first while changes have not reached SitePlumb. */
+const PLUMB_VERSION='2.580.0 - A cleared house field clears on every phone, and each function is defined once';   /* 12/8: 2.580.0 pass 2 (Peter 12/8, 4:03 PM: a house field cleared on one phone while another changed it with no signal keeps one value and saves the losing side as the B1 builders-only Field Note; a builder phone that sees a homeowner's spec change takes back its own sign-off and the crew acknowledgment; pull before push again after any loss of signal). 2.580.0 (Peter 12/8: the three dead duplicate definitions removed and dupdefs.js fails on any new one; ONE path for a cleared house field, houseGonePaths: a key the server had and this phone no longer holds goes up as a field delete in the same house write, only what the role's rules allow; the pull drops a field another phone cleared). 2.579.0 (Agency copy batch 12/7, rows 1 to 14, word for word; run 5 choices: the house page budget line is the Money sheet’s reading, the builder house header wraps the street). 2.578.0 (break-it fixes, run A): a live payment on a void invoice still counts as received and lists as "on void INV-001"; an invoice with live payments is not voided; a payment this phone made on an invoice another phone voided is kept as a loose payment; a credit is at most what is still due; a booking or stage window changed on two phones keeps both (this phone's dates go to a builders-only Field Note); two builder phones that numbered two new notes alike keep both as ordinary notes; sign-out asks first while changes have not reached SitePlumb. */
 /* previous: 2.576.0 - Notes and payments made with no signal sync later, once. */   /* 12/7: 2.576.0 (break-it run 4, offline and a bad signal): one note numberer (noteNewId), so a crew's or homeowner's note never tries the house record and never takes a builder's number (and phones that already did heal); a sent invoice changed with no signal is merged at the pull, not replaced; Void payment finds the payment by id; a full phone still sends the change; an update never reloads over typed words; a photo queued by one account waits for it. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
@@ -12424,7 +12424,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
     const id=String(p.id);
     /* Pull before push: a phone that was closed must not write its old copy
        of a house until it has read what the other phones changed meanwhile. */
-    if(!this._canPush(id)){this._held[id]=p;return;}
+    if(!this._canPush(id)||this._behind()){this._held[id]=p;return;}
     if(this._pushing[id]){this._pushAgain[id]=p;return;}
     this._pushing[id]=true;try{
     const sh=this._shadow[id]||(this._shadow[id]={meta:'',colls:{}});
@@ -12798,7 +12798,13 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
     const got=this._pulled[id]||{};
     /* 2.561.0: a live builder also waits for the schedule copy's first answer (its sync base), so it never resends copies the server has */
     return syncListensFor(p).every(c=>got[c.sub]);},
-  _flushHeld(){Object.keys(this._held).forEach(id=>{if(!this._canPush(id))return;const h=this._held[id];delete this._held[id];
+  /* 2.580.0 pass 2: pull before push, again after every loss of signal. Firestore says its house list is from the phone's
+     cache only (fromCache) once it has lost the server; from then until the server answers again, no house is written. With
+     a slow tower the app's push (650 ms after "online") used to reach the server BEFORE the pull, so a change made with no
+     signal silently overwrote what another phone did meanwhile (last-write-wins), and no keep-both note could be made.
+     Held houses still count as unsent (unsentHouses), and go when the server answers (the sites listener flushes). */
+  _behind(){return !!this._stale&&(this.mode||'demo')==='live';},
+  _flushHeld(){if(this._behind())return;Object.keys(this._held).forEach(id=>{if(!this._canPush(id))return;const h=this._held[id];delete this._held[id];
     const p=state.projects.find(x=>String(x.id)===String(id))||(h&&h.deleted?h:null);   // a house deleted while held still sends its tombstone
     if(p)Promise.resolve(this._pushOne(p)).catch(e=>{trapError('caught',e&&e.message,'Sync._flushHeld');});});},
   /* Rules-not-filters: an unscoped listen on the whole collection is denied
@@ -12811,7 +12817,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
       if(!this._permToasted){this._permToasted=true;try{toast(syncRefusedText());}catch(e){}}
     }}catch(e){}},
   subscribe(){if(!this.ready())return;Object.keys(this._refused||{}).forEach(k=>{this._refused[k].retry=true;});this.unsub.forEach(u=>{try{u&&u();}catch(e){}});this.unsub=[];this._listening={};this._collGen={};this._reArmed={};this._selm={};this._legInv={};this._legAdded={};this._legL={};this._legLAdded={};this._legRaw={};this._pushing={};this._pushAgain={};
-    this._sitesPulled=false;this._onServer={};this._serverList={};this._pulled={};this._held=this._held||{};
+    this._sitesPulled=false;this._stale=false;this._onServer={};this._serverList={};this._pulled={};this._held=this._held||{};
     try{this._storeOwnerCheck();}catch(e){}
     const handler=snap=>{let changed=false;
       try{if(typeof syncStatus!=='undefined'&&syncStatus==='offline')setSync('synced');}catch(e){}
@@ -12849,27 +12855,32 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
             /* a brand-new site doc may still carry legacy meta.bookings - keep them */
             if(Array.isArray(meta.bookings)&&!p.bookings.length)p.bookings=meta.bookings.slice();
             state.projects.push(p);}
-          else if(d.meta){const _nv=Notify.snap(p);const base=sh.mk||{};const stageKept=[];
+          else if(d.meta){const _nv=Notify.snap(p);const base=sh.mk||{};const stageKept=[];const _pk0=packetSeen(p);
             Object.keys(meta).forEach(k=>{if(SYNC_COLLS.some(c=>c.f===k))return;
               if(k==='nextId'&&noteOwnRange(p)){p[k]=meta[k];return;}   /* 2.576.0: the builders' house counter; a crew's or homeowner's phone never keeps its own */
               /* server field unchanged since this phone last synced, but edited here: keep the phone's edit (pushed after the pull) */
               const bk=base[k];if(bk!==undefined&&_mhSame(meta[k],bk)&&!_mhSame(p[k],bk)){kept=true;return;}
               /* #10: both sides changed one of the entry maps: keep this phone's unsent entries, take the server's for the rest */
               const b2=(sh.mk2||{})[k];
+              /* 2.578.0 (B1) and 2.580.0 pass 2: what this builder phone had and loses to the server's copy (a stage window
+                 both phones moved, a field or window it cleared that another phone changed) is kept as a builders-only
+                 Field Note (houseKeepNotes, the one B1 note) */
+              stageKept.push(...houseKeepNotes(p,k,p[k],meta[k],bk,b2,stageKept));
               if(b2&&bk!==undefined&&META_SUBKEYS.includes(k)&&_isMap(meta[k])&&_isMap(p[k])&&!_mhSame(p[k],bk)){
                 const mine={};Object.keys(p[k]).forEach(x=>{if(!_mhSame(p[k][x],b2[x])&&_mhSame(meta[k][x],b2[x]))mine[x]=p[k][x];});
-                /* 2.578.0 (break-it run 4, B1): a stage window both phones changed: the server's dates stay, and this builder
-                   phone's dates are saved as a builders-only Field Note, the way a booking's are */
-                if(k==='schedule'&&siteRoleFor(p)==='builder')Object.keys(p[k]).forEach(x=>{const l=p[k][x],sv=meta[k][x];
-                  if(l&&!_mhSame(l,b2[x])&&!_mhSame(sv,b2[x])&&(!sv||bkDatesDiffer(l,sv)))stageKept.push(schedKeepNote(p,x,l,stageKept));});
                 /* 2.580.0: an entry this phone cleared and has not sent yet stays cleared (the server's copy is the one it cleared) */
                 const clr=Object.keys(b2).filter(x=>!Object.prototype.hasOwnProperty.call(p[k],x)&&meta[k][x]!==undefined&&_mhSame(meta[k][x],b2[x]));
                 p[k]=Object.assign({},meta[k],mine);clr.forEach(x=>{delete p[k][x];});if(Object.keys(mine).length||clr.length)kept=true;return;}
               p[k]=meta[k];});
-            houseClearedOnServer(p,meta,base);   /* 2.580.0: a field another phone cleared leaves this phone too */
+            /* 2.580.0: a field another phone cleared leaves this phone too; pass 2: this phone's change to it is kept as a note */
+            houseClearedOnServer(p,meta,base,sh.mk2,stageKept);
+            /* 2.580.0 pass 2 (Peter 12/8): the homeowner changed specs on a packet this builder signed: sign again */
+            const resign=packetResignOnPull(p,_pk0);if(resign)kept=true;
             try{Notify.scanMeta(_nv,p);}catch(e){}
-            /* no toast yet: the booking sentence says "booking", and a stage window is not one (copy needed, see the 2.578.0 report) */
-            if(stageKept.length){p.items=Array.isArray(p.items)?p.items:[];stageKept.forEach(n=>{p.items.unshift(n);});this._held[id]=p;}}
+            /* no toast yet: the booking sentence says "booking", and a stage window or house field is not one (copy needed,
+               see the 2.578.0 and 2.580.0 reports) */
+            if(stageKept.length){p.items=Array.isArray(p.items)?p.items:[];stageKept.forEach(n=>{p.items.unshift(n);});this._held[id]=p;}
+            if(resign)this._held[id]=p;}
           else {const _nv=Notify.snap(p);Object.assign(p,meta);try{Notify.scanMeta(_nv,p);}catch(e){}}  // legacy whole-blob fallback
           sh.mk={};Object.keys(meta).forEach(k=>{sh.mk[k]=_mh(meta[k]);});sh.mk2=metaSubHashes(meta);sh.mkt=houseKeyTree(meta);
           sh.mem=Object.assign({},(meta&&meta.members)||{},d.members||{});
@@ -12885,7 +12896,8 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
          sent (crew list, crew name). The first answer always redraws, even when nothing in it changed. _serverList is
          exactly what this answer holds; a live crew drops every local house outside it (_crewPrune). */
       const fromServer=!(snap.metadata&&snap.metadata.fromCache);let first=false;
-      if(fromServer){first=!this._sitesPulled;const list={};
+      if(!fromServer&&this._sitesPulled)this._stale=true;   /* 2.580.0 pass 2: the server was lost; pull first when it is back (_behind) */
+      if(fromServer){first=!this._sitesPulled;this._stale=false;const list={};
         (snap.docs||[]).forEach(x=>{this._onServer[x.id]=true;list[x.id]=true;});
         this._serverList=list;this._sitesPulled=true;this._liveRetryN=0;
         if(this._crewPrune())changed=true;}
@@ -12956,8 +12968,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
     /* 2.578.0 (break-it run 4, B1): a booking whose dates this phone changed and had not sent, and another phone changed the
        same booking: the server's copy stays, and this phone's dates are saved as a builders-only Field Note (as selections). */
     if(c.sub==='bk'){const d=x=>x?invDueText(x):'';
-      conf.add.push(ownRecStamp(p,{id:nid,cap:'Your version: '+String(loc.subName||'Booking')+' '+d(loc.start)+(loc.end&&loc.end!==loc.start?' to '+d(loc.end):'')+(loc.status?' \u00b7 '+loc.status:''),
-        area:'Whole House',crew:'',issue:false,sw:'dove',t:Date.now(),day:0,share:false,by:who}));conf.bk=true;return;}
+      conf.add.push(keepNote(p,String(loc.subName||'Booking')+' '+d(loc.start)+(loc.end&&loc.end!==loc.start?' to '+d(loc.end):'')+(loc.status?' \u00b7 '+loc.status:''),conf.add.concat([srv])));conf.bk=true;return;}
     if(c.sub==='items'){const n=JSON.parse(JSON.stringify(loc));n.id=nid;n.t=Date.now();n.edits=[];
       n.by=loc.by||who;delete n.byUid;ownRecStamp(p,n);   /* 2.575.0: the copy is a new note; it is this phone's (crew, homeowner) or the builders' */
       n.cap='Your version: '+String(loc.cap||'');
@@ -12965,8 +12976,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
       if(n.photoId&&srv&&srv.photoId===n.photoId){n.photoId=null;delete n.photoUrl;delete n.fileUrl;n.cap+=' (the photo stays on the original note)';}
       conf.add.push(n);conf.note=true;return;}
     const bits=[String(loc.item||'').trim(),loc.status?('status '+loc.status):'',loc.note?('note: '+loc.note):''].filter(Boolean).join(' · ');
-    conf.add.push({id:nid,cap:'Your version: '+String(loc.room||'Selection')+(loc.cat?' · '+loc.cat:'')+' · '+bits,area:'Whole House',crew:'',issue:false,
-      sw:'dove',t:Date.now(),day:0,share:false,by:who});ownRecStamp(p,conf.add[conf.add.length-1]);conf.sel=true;},
+    conf.add.push(keepNote(p,String(loc.room||'Selection')+(loc.cat?' · '+loc.cat:'')+' · '+bits,conf.add.concat([srv])));conf.sel=true;},
   _attachColls(sid){
     const gen=this._collGen[sid]=(this._collGen[sid]||0)+1;
     const p0=state.projects.find(x=>String(x.id)===sid);
@@ -13691,9 +13701,51 @@ function stripForSync(p){try{const c=JSON.parse(JSON.stringify(p));return c;}cat
 /* ── Granular sync: split a project into a low-churn meta doc + per-record collections.
    Concurrent edits to different records write to different docs → no overwrite. ── */
 /* 2.578.0 (B1): the dates of a booking (or a stage window) differ between two copies */
-function schedKeepNote(p,stageId,l,more){const st=stagesFor(p).find(s=>s.id===stageId);const d=x=>x?invDueText(x):'';const who=(typeof noteByName==='function')?noteByName(p):'';
-  return ownRecStamp(p,{id:noteNewId(p,more),cap:'Your version: '+String((st&&st.name)||'Stage')+' '+d(l.start)+(l.end&&l.end!==l.start?' to '+d(l.end):''),
-    area:'Whole House',crew:'',issue:false,sw:'dove',t:Date.now(),day:0,share:false,by:who});}
+/* The ONE keep-both Field Note (B1, 2.578.0): what this phone had, kept when another phone's copy wins. Builders only
+   (share:false, so see:[] on the server); signed with this phone's login the way every note is (noteByName, ownRecStamp)
+   and timed when the phone found the collision (t, day). Bookings, selections, stage windows and house fields (2.580.0
+   pass 2) all come here; a copy of a whole note (_keepBoth's items) keeps that note's own shape. */
+function keepNote(p,cap,more){const who=(typeof noteByName==='function')?noteByName(p):'';
+  return ownRecStamp(p,{id:noteNewId(p,more),cap:'Your version: '+cap,area:'Whole House',crew:'',issue:false,sw:'dove',t:Date.now(),day:0,share:false,by:who});}
+/* a stage window's dates are times (setStageWindow: ms); 2.578.0 printed them raw ("1938412800000"). dayKey gives the day. */
+function schedKeepCap(p,stageId,l){const st=stagesFor(p).find(s=>s.id===stageId);const d=x=>x?invDueText(typeof x==='number'?dayKey(x):x):'';
+  return String((st&&st.name)||'Stage')+' '+d(l.start)+(l.end&&l.end!==l.start?' to '+d(l.end):'');}
+/* 2.580.0 pass 2 (Peter 12/8, 4:03 PM): a house field one phone CLEARED while another phone CHANGED it with no signal. The
+   server's copy stays, so the house shows one value; the losing side, this phone's (its edit, or its clear), is kept as the
+   B1 note above. The words are the app's own: "Your version: " + the activity-log line the same edit writes (contract
+   total), the stage names in order (stage order) or its toast (a cleared order or window). Agency owns new words (report,
+   "Copy needed"). Every house field the app removes (the sim's table of removed fields) is either here or in HOUSE_KEEP_NOT. */
+const HOUSE_KEEP={
+  contractC:{cap:(p,x,v)=>v===undefined?'House contract total cleared':'House contract total '+fmtMoney(fromC(v))},   /* drawContract's log lines */
+  stageOrder:{cap:(p,x,v)=>v===undefined?'Standard order restored':(Array.isArray(v)?v:[]).map(id=>{const st=STAGES.find(s=>s.id===id);return st?st.name:'';}).filter(Boolean).join(', ')},
+  /* a stage window: entry by entry; both phones moving the dates is B1 (2.578.0), so both-changed counts here too */
+  schedule:{entry:true,both:(a,s)=>bkDatesDiffer(a,s),cap:(p,x,v)=>v===undefined?String((stagesFor(p).find(s=>s.id===x)||{}).name||'Stage')+' \u00b7 Window cleared':schedKeepCap(p,x,v)}};
+const HOUSE_KEEP_NOT={
+  billingOwner:'retired (billers replaced it): no phone sets it any more, only Reset clears it, so nothing can collide',
+  packetSignoff:'a record of who signed, not a value: the builder signs again (maker-checker, packetResignOnPull)',
+  packetWork:'the crew acknowledgment, cleared with a sign-off; the crew acknowledges again',
+  packetPrevSpec:'the specs before a change, kept only until both sign again',
+  geoMiss:'an internal marker (the address was not found)',
+  schedule:'(see HOUSE_KEEP)',stageOrder:'(see HOUSE_KEEP)',contractC:'(see HOUSE_KEEP)',
+  docs:'legacy list (_f2Tidy)',invoices:'legacy list (_f2Tidy)',invites:'legacy list (_f2Tidy)',
+  members:'its own path (2.510.0)',memberInfo:'its own path (2.510.0)',siteAccess:'a docs record (2.526.0)',siteTeam:'a docs record (2.526.0)'};
+/* the notes for field k when this phone's copy (l) loses to the server's (sv); bk / b2 are the sync base's fingerprints of
+   the field / its entries. Only on a builder phone (the fields are the builders'). Nothing is noted when only one side
+   changed, or both agree. A top-level field: only a clear against a change (both changing it stays the server's, as
+   before: a choice for Peter). */
+function houseKeepNotes(p,k,l,sv,bk,b2,more){const out=[];const K=HOUSE_KEEP[k];
+  if(!K||siteRoleFor(p)!=='builder')return out;
+  const same=(a,b)=>_mh(a)===_mh(b);
+  const add=(x,v)=>{out.push(keepNote(p,K.cap(p,x,v),(more||[]).concat(out)));};
+  if(bk===undefined||_mhSame(l,bk)||_mhSame(sv,bk)||same(l,sv))return out;   /* this phone never had it, or only one side changed it */
+  if(!K.entry){if(l!==undefined&&sv!==undefined)return out;add(null,l);return out;}
+  if(!b2)return out;   /* a base from before entry fingerprints: nothing to compare entries against */
+  const L=_isMap(l)?l:{},S=_isMap(sv)?sv:{},B=b2;
+  Object.keys(Object.assign({},L,S,B)).forEach(x=>{const a=L[x],s=S[x],b=B[x];
+    if(_mhSame(a,b)||_mhSame(s,b)||same(a,s))return;
+    if(a!==undefined&&s!==undefined&&!(K.both&&K.both(a,s)))return;
+    add(x,a);});
+  return out;}
 function bkDatesDiffer(a,b){return !!a&&!!b&&(String(a.start||'')!==String(b.start||'')||String(a.end||'')!==String(b.end||''));}
 const SYNC_COLLS=[
   {f:'items',sub:'items',key:r=>String(r.id),rows:p=>seeRows(p,'items'),see:true},   /* 2.527.0: data.see says who may read it */
@@ -13952,9 +14004,11 @@ function houseWithDeletes(meta,paths,del){let root=Object.assign({},meta||{});
   return root;}
 /* the pull: a field the server had at the last sync and has no longer was cleared on another phone; it goes here too
    (the server wins a field both phones changed, as for every house field) */
-function houseClearedOnServer(p,meta,base){const gone=[];
+function houseClearedOnServer(p,meta,base,b2,kept){const gone=[];
   Object.keys(base||{}).forEach(k=>{if(base[k]===undefined||Object.prototype.hasOwnProperty.call(meta,k)||!Object.prototype.hasOwnProperty.call(p,k))return;
-    if(HOUSE_DEL_NEVER.includes(k)||!metaKeyOurs(p,k))return;delete p[k];gone.push(k);});
+    if(HOUSE_DEL_NEVER.includes(k)||!metaKeyOurs(p,k))return;
+    if(kept)kept.push(...houseKeepNotes(p,k,p[k],undefined,base[k],(b2||{})[k],kept));   /* pass 2: this phone had changed it: kept as a note */
+    delete p[k];gone.push(k);});
   return gone;}
 /* Short fingerprint of a record's JSON. The shadow keeps these instead of full
    copies so it can be saved on the phone without doubling the house list. */
@@ -21592,6 +21646,33 @@ function setPacketSignoff(p,tradeId,who,on){
     if(!packetSignedBoth(p,tradeId)&&p.packetWork&&houseDelOk(p,['packetWork',tradeId]))delete p.packetWork[tradeId];}   /* 2.580.0: not from a homeowner's phone (their rules refuse it) */
   persist();try{Sync.pushAll();}catch(e){trapError('caught',e&&e.message,'Sync.pushAll');}
   try{pkPublishSoon();}catch(e){}}
+/* 2.580.0 pass 2 (Peter 12/8, 4:03 PM, "Builder re-signs after spec changes"; maker-checker). A homeowner who answers specs
+   on a signed packet takes back only their own sign-off (their rules keep the builder's) and marks it changed (packetStale).
+   The builder's phone that SEES that change at its pull, with its own sign-off from before it, takes back the builder's
+   sign-off and the crew's acknowledgment, so the builder signs the new specs again. The phone compares what it held just
+   before the pull (packetSeen) with what the pull brought: the specs changed (packetSpecAt), the packet is marked changed,
+   and the builder's sign-off is the same one it had (so it is older than the change). Once per change: the cleared
+   sign-off is not there to clear again, and a sign-off made after the change differs from the one held before it, so
+   no phone ever undoes a new one (no loop between phones). Builder phones only; the delete goes up through the one clear
+   path (houseGonePaths, houseDelOk). Homeowner and crew phones never do it (their rules refuse it). */
+function packetSeen(p){if(!p||siteRoleFor(p)!=='builder')return null;const so={};
+  Object.keys(p.packetSignoff||{}).forEach(t=>{const b=(p.packetSignoff[t]||{}).builder;if(b)so[t]=JSON.stringify(b);});
+  return {spec:JSON.parse(JSON.stringify(p.packetSpecAt||{})),so:so};}
+function packetResignOnPull(p,seen){if(!seen||!p||siteRoleFor(p)!=='builder')return false;const done=[];
+  Object.keys(p.packetStale||{}).forEach(t=>{if(p.packetStale[t]!==true)return;
+    const b=((p.packetSignoff||{})[t]||{}).builder;if(!b||!b.at||seen.so[t]!==JSON.stringify(b))return;
+    const was=seen.spec[t],now=(p.packetSpecAt||{})[t];if(!was||!now||tradeSpecFpEqual(was,now))return;
+    if(!houseDelOk(p,['packetSignoff',t,'builder']))return;
+    /* copies first: after a pull p's maps are the snapshot's own objects, which the sync base is fingerprinted from next */
+    p.packetSignoff=Object.assign({},p.packetSignoff);p.packetSignoff[t]=Object.assign({},p.packetSignoff[t]);delete p.packetSignoff[t].builder;
+    if(p.packetWork&&houseDelOk(p,['packetWork',t])){p.packetWork=Object.assign({},p.packetWork);delete p.packetWork[t];}
+    done.push(t);});
+  if(!done.length)return false;
+  done.forEach(t=>{try{logEvent('packetResign',String(p.street||p.name||'')+' \u00b7 '+specLabel(t));}catch(e){}});
+  try{persistLocalOnly();}catch(e){}
+  try{toast('Specs changed \u2014 packet is not signed');}catch(e){}   /* the sentence a spec change already shows */
+  try{pkPublishSoon();}catch(e){}
+  return true;}
 function packetWork(p,tradeId){
   const w=((p.packetWork||{})[tradeId])||{};
   if(!(w.ack||w.installed||w.verified))return {};

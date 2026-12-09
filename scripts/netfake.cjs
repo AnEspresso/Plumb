@@ -4,7 +4,10 @@
    applies the next n writes on the server but rejects them 'unavailable' (the ack never came back); F.dup=n delivers the
    next n writes twice. F.rules ('old' | 'new') models the note and house rules for crews and homeowners (firestore.rules
    before and after 2.575.0), and the positional payment rule (pmKept) for sent invoices. 2.580.0: an empty map in a merge
-   write replaces the field (as the emulator does), and a homeowner may not change the builder's sign-off (clientSignoffOk). */
+   write replaces the field (as the emulator does), and a homeowner may not change the builder's sign-off (clientSignoffOk).
+   2.580.0 pass 2: F.offline / F.online tell the house-list listeners "from cache" / "from the server" as the SDK does;
+   F.online({writesFirst:true}) is a slow tower (queued writes land before the pull); F.os overrides what the phone's
+   navigator.onLine says (the phone shows signal before Firestore gets through); F.putDoc is another phone's house write. */
 module.exports = `(function(){
   var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;}}}};
   var F=window.__F={srv:{},writes:[],L:[],uid:null,net:true,held:[],lostAck:0,dup:0,rules:'new',refusals:[]};
@@ -16,7 +19,7 @@ module.exports = `(function(){
   /* 2.580.0: the field deletes a write carries, as dotted paths (the write itself, not the result) */
   var delPaths=function(d,pre){var out=[];Object.keys(d||{}).forEach(function(k){if(d[k]===DEL)out.push(pre+k);else if(isObj(d[k]))out=out.concat(delPaths(d[k],pre+k+'.'));});return out;};
   F.site=function(sid){return F.srv[sid]||(F.srv[sid]={doc:null,colls:{}});};
-  var snap=function(ch,docs){return {metadata:{fromCache:false},docs:docs,size:docs.length,empty:!docs.length,docChanges:function(){return ch;}};};
+  var snap=function(ch,docs,cache){return {metadata:{fromCache:!!cache},docs:docs,size:docs.length,empty:!docs.length,docChanges:function(){return ch;}};};
   var ds=function(id,d){return {id:id,exists:d!=null,data:function(){return cl(d);},metadata:{hasPendingWrites:false}};};
   var mine=function(d){return !!d&&(d.memberUids||[]).indexOf(F.uid)>=0;};
   var siteDocs=function(){return Object.keys(F.srv).filter(function(s){return mine(F.srv[s].doc);}).map(function(s){return ds(s,F.srv[s].doc);});};
@@ -27,7 +30,9 @@ module.exports = `(function(){
   var fire=function(path,type,id,d){F.L.forEach(function(l){if(l.dead||l.path!==path)return;if(path==='sites'&&!mine(d)&&type!=='removed')return;
     var ty=(type!=='removed'&&!fok(l.flt,d))?'removed':type;
     var go=function(){if(!l.dead)l.h(snap([{type:ty,doc:ds(id,ty==='removed'?null:d)}],path==='sites'?siteDocs():fdocs(l,collDocs(l.sid,l.sub))));};
-    if(!F.net){F.waitNet.push(go);return;}setTimeout(go,0);});};   /* with no signal the change waits, and arrives when it returns */
+    /* with no signal the change waits, and arrives when it returns; a house doc arrives as the server has it THEN (the SDK
+       never hands a listener an older copy after a newer write, 2.580.0 pass 2) */
+    if(!F.net){F.waitNet.push(path==='sites'?function(){d=F.site(id).doc;go();}:go);return;}setTimeout(go,0);});};
   var listen=function(path,sid,sub,o,h,flt){if(typeof o==='function')h=o;var l={path:path,sid:sid,sub:sub,h:h,flt:flt||null};F.L.push(l);
     var first=function(){if(l.dead)return;if(!F.net){F.waitNet.push(first);return;}var dd=path==='sites'?siteDocs():fdocs(l,collDocs(sid,sub));l.h(snap(dd.map(function(d){return {type:'added',doc:d};}),dd));};
     setTimeout(first,0);return function(){l.dead=true;};};
@@ -72,10 +77,18 @@ module.exports = `(function(){
     res();};
   var send=function(path,sid,sub,id,d,o){return new Promise(function(res,rej){var go=function(){apply(path,sid,sub,id,d,o,res,rej);};if(!F.net){F.held.push(go);return;}go();});};
   /* signal back: what the server changed meanwhile arrives first (the listeners), then the writes this phone queued */
-  F.online=function(){F.net=true;var wn=F.waitNet;F.waitNet=[];wn.forEach(function(g){g();});var h=F.held;F.held=[];h.forEach(function(g){g();});};
+  /* 2.580.0 pass 2: like the SDK, a house-list listener hears "from cache only" when the server is lost, and "from the server"
+     again when it is back (a metadata change, even if nothing on the server changed) */
+  var meta=function(cache){F.L.forEach(function(l){if(l.dead||l.path!=='sites')return;l.h(snap([],siteDocs(),cache));});};
+  F.online=function(o){F.net=true;F.os=undefined;var wn=F.waitNet;F.waitNet=[];var h=F.held;F.held=[];
+    /* writesFirst: a slow tower; the writes the SDK queued reach the server before the listeners catch up (the real race) */
+    if(o&&o.writesFirst){h.forEach(function(g){g();});wn.forEach(function(g){g();});}else{wn.forEach(function(g){g();});h.forEach(function(g){g();});}
+    meta(false);};
+  /* another phone's write to a house doc, straight to the server (no rules) */
+  F.putDoc=function(sid,doc){var had=!!F.site(sid).doc;F.site(sid).doc=cl(doc);fire('sites',had?'modified':'added',sid,F.site(sid).doc);};
   /* another phone's write, straight to the server (no rules): the listeners hear it now, or when the signal returns */
   F.put=function(sid,sub,id,doc){var c=F.site(sid).colls[sub]||(F.site(sid).colls[sub]={});var t=c[id]?'modified':'added';c[id]=cl(doc);fire(sid+'/'+sub,t,id,c[id]);};
-  F.offline=function(){F.net=false;};
+  F.offline=function(){F.net=false;meta(true);};
   var docRef=function(sid,sub,id){var path=sub?sid+'/'+sub+'/'+id:'sites/'+sid;return {id:id||sid,_p:path,
     get:function(){if(!F.net)return Promise.reject({code:'unavailable'});var v=sub?(F.site(sid).colls[sub]||{})[id]:F.site(sid).doc;return Promise.resolve(ds(id||sid,v||null));},
     set:function(d,o){return send(path,sid,sub,id,d,o);},

@@ -50,7 +50,7 @@ function stamped() {
   return site;
 }
 const ST = stamped();
-async function seed(env) {
+async function seed(env, extra) {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async ctx => {
     const db = ctx.firestore();
@@ -62,7 +62,7 @@ async function seed(env) {
       schedule: { framing: { start: TS, end: TS + 4 * DAY }, roughin: { start: TS + 7 * DAY, end: TS + 11 * DAY } }, stageOrder: ['site', 'foundation', 'roughin', 'framing'],
       packetSignoff: { plumb: { builder: { by: 'Dean Walsh', at: T0 + 5 }, homeowner: { by: 'Ana Ruiz', at: T0 + 6 } } }, packetSpecAt: { plumb: '{"sels":[],"docs":[]}' },
       packetWork: { plumb: { fp: '{"sels":[],"docs":[]}', ack: { at: T0 + 7 } } }, packetPrevSpec: { plumb: '{"sels":[],"docs":[]}' },
-      members: ST.members, memberInfo: info },
+      members: ST.members, memberInfo: info, ...(extra || {}) },
       id: SITE, mode: 'live', updatedAt: T0, updatedBy: 'dev-seed', updatedByUid: U.builder, members: ST.members, memberUids: ST.memberUids });
   });
 }
@@ -141,7 +141,9 @@ async function phone(env, opt) {
   const ph = { w, $, W, db, close: () => { try { $("Sync.disconnect();true"); } catch (e) {} try { w.close(); } catch (e) {} },
     /* airplane mode: the phone's onLine and the SDK's network both off; back on fires the app's 'online' handler */
     off: async () => { w.__net = false; await db.disableNetwork(); },
-    on: async () => { await db.enableNetwork(); w.__net = true; w.dispatchEvent(new w.Event('online')); } };
+    on: async () => { await db.enableNetwork(); w.__net = true; w.dispatchEvent(new w.Event('online')); },
+    /* the phone says online first and the SDK gets through later (a slow tower): the app's push timer runs before the pull */
+    onSlow: async ms => { w.__net = true; w.dispatchEvent(new w.Event('online')); await sleep(ms); await db.enableNetwork(); } };
   await quiet(ph, opt.sites || [SITE]);
   if (opt.session.role === 'builder') { $(`state.activeId=${JSON.stringify(SITE)};true`); }
   return ph;
@@ -263,6 +265,113 @@ const CLEAR_CONTRACT = "openDraws();document.getElementById('dwContract').value=
   s = await server(env);
   check('crew phone: fields gone on the phone are never sent as deletes; nothing refused; the server keeps them', delsOf(w).length === 0 && w.every(e => e.ok !== false) && s.meta.contractC === 45000000 && !!s.meta.stageOrder, { dels: delsOf(w), w: desc(w) });
   cr.close();
+
+  /* ================= 2.580.0 pass 2 (Peter 12/8, 4:03 PM): nothing is lost when a clear meets a change made with no signal =================
+     The house shows ONE value (the server's); the losing side, the phone that was offline (its edit, or its clear), is kept
+     as the B1 builders-only Field Note: "Your version: ..." with share:false, so see:[] on the server, signed with that
+     account's name (by) and written under its uid, at the time the phone found it (t). Crew and homeowner never read it.
+     These checks have no "expect the bug" form: they FAIL on db2ebf3 (2.580.0 before pass 2). */
+  const itemsOn = async () => { let out = []; await env.withSecurityRulesDisabled(async ctx => { const q = await ctx.firestore().collection('sites').doc(SITE).collection('items').get(); out = q.docs.map(d => Object.assign({ _id: d.id }, d.data())); }); return out; };
+  const noteOf = (list, cap) => list.filter(d => ((d.data || d).cap) === cap);
+  const readAs = async (uid, id) => { try { await env.authenticatedContext(uid).firestore().collection('sites').doc(SITE).collection('items').doc(id).get(); return 'read'; } catch (e) { return String(e && e.code); } };
+  const SET_CONTRACT = v => `openDraws();document.getElementById('dwContract').value='${v}';drawContractSave()`;
+  const collide = async (offlineCode, otherCode, label, slow) => {
+    await seed(env);
+    const other = await phone(env, { who: 'teammate', uid: U.mate, deviceId: 'dev-mate-' + label, session: MATE });
+    const me = await phone(env, { who: 'owner', uid: U.builder, deviceId: 'dev-owner-' + label, session: BU });
+    await me.off();
+    const n0 = me.W.length;
+    me.$(`state.activeId='${SITE}';` + offlineCode + ';true'); await sleep(1200);
+    const ow = await act(other, `state.activeId='${SITE}';` + otherCode);
+    if (slow) await me.onSlow(slow); else await me.on();
+    await sleep(1500); await quiet(me); try { await me.w.$eval('Sync.pushAll()'); } catch (e) {} await quiet(me);
+    /* a re-sync and a retry: a second push and a fresh listen change nothing */
+    try { await me.w.$eval('Sync.pushAll()'); } catch (e) {} await quiet(me);
+    return { me, other, ow, wo: me.W.slice(n0) };
+  };
+  const oneNote = async (r, cap, label) => {
+    const items = await itemsOn(); const srv = noteOf(items, cap);
+    const local = J(r.me, `${P_}.items.filter(function(i){return i.cap===${JSON.stringify(cap)};}).map(function(i){return {by:i.by,share:i.share,t:i.t,id:i.id};})`);
+    const n = srv[0] || {}; const d = n.data || {};
+    check(label + ': the losing side is ONE builders-only Field Note "' + cap + '" on the server (see:[], share:false), signed by the offline phone\'s account (by Dean Walsh, written by its uid) with its time; once on the phone, once on the server',
+      srv.length === 1 && Array.isArray(d.see) && d.see.length === 0 && d.share === false && d.by === 'Dean Walsh' && n.updatedByUid === U.builder && typeof d.t === 'number' && d.t > T0 && local.length === 1,
+      { srv: srv.map(x => ({ id: x._id, see: (x.data || {}).see, by: (x.data || {}).by, share: (x.data || {}).share, t: (x.data || {}).t, upd: x.updatedByUid })), local });
+    const itemW = r.wo.filter(e => /\/items\//.test(e.path) && e.ok && e.data && e.data.data && e.data.data.cap === cap);
+    check(label + ': the note went up in one accepted write (a retry or re-sync did not double it); nothing refused', itemW.length === 1 && r.wo.every(e => e.ok !== false) && r.me.$('Sync.refusedCount()') === 0, desc(r.wo));
+    await quiet(r.other);
+    const mateSees = J(r.other, `${P_}.items.filter(function(i){return i.cap===${JSON.stringify(cap)};}).length`);
+    const hoRead = await readAs(U.home, n._id), crRead = await readAs(U.crew, n._id);
+    check(label + ': the teammate (builder) sees the note; the homeowner and the crew cannot read it (rules: ' + hoRead + ', ' + crRead + ')', mateSees === 1 && hoRead === 'permission-denied' && crRead === 'permission-denied', { mateSees, hoRead, crRead });
+  };
+  {
+    /* (a) the teammate CLEARS the contract total while this phone, with no signal, CHANGES it to $500,000 */
+    const r = await collide(SET_CONTRACT('500000'), CLEAR_CONTRACT, 'a');
+    const s = await server(env); const c = J(r.me, `[('contractC' in ${P_}),drawContractC(${P_})]`); const mc = J(r.other, `'contractC' in ${P_}`);
+    check('pass 2 (a) clear on the server vs an offline edit: the house shows one value, the server\'s (no contract total) on the server, this phone and the teammate\'s', !('contractC' in s.meta) && c[0] === false && c[1] === 0 && mc === false, { srv: s.meta.contractC, c, mc, w: desc(r.wo) });
+    await oneNote(r, 'Your version: House contract total $500,000.00', 'pass 2 (a)');
+    r.me.close(); r.other.close();
+  }
+  {
+    /* (b) this phone, with no signal, CLEARS the contract total while the teammate CHANGES it to $470,000 */
+    const r = await collide(CLEAR_CONTRACT, SET_CONTRACT('470000'), 'b');
+    const s = await server(env); const c = J(r.me, `${P_}.contractC`); const mc = J(r.other, `${P_}.contractC`);
+    check('pass 2 (b) an offline clear vs a change on the server: the house shows one value, the teammate\'s $470,000, on the server, this phone and the teammate\'s', s.meta.contractC === 47000000 && c === 47000000 && mc === 47000000, { srv: s.meta.contractC, c, mc, w: desc(r.wo) });
+    await oneNote(r, 'Your version: House contract total cleared', 'pass 2 (b)');
+    r.me.close(); r.other.close();
+  }
+  {
+    /* (c) a stage window: this phone, with no signal, CLEARS Framing while the teammate MOVES it */
+    const r = await collide(`setStageWindow('${SITE}','framing');document.getElementById('promptInput').value='';confirmPrompt()`,
+      `(function(){var p=${P_};p.schedule.framing={start:${TS + 2 * DAY},end:${TS + 6 * DAY}};persist();})()`, 'c');
+    const s = await server(env); const c = J(r.me, `(${P_}.schedule||{}).framing||null`);
+    check('pass 2 (c) an offline stage-window clear vs a move on the server: one window shows, the teammate\'s, on the server and this phone', s.meta.schedule.framing && s.meta.schedule.framing.start === TS + 2 * DAY && c && c.start === TS + 2 * DAY, { srv: s.meta.schedule, c });
+    await oneNote(r, 'Your version: Framing & Dry-In · Window cleared', 'pass 2 (c)');
+    r.me.close(); r.other.close();
+  }
+
+  for (const [lab, offC, othC, cap, shows] of [
+    ['(d) slow reconnect, clear on the server vs an offline edit', SET_CONTRACT('500000'), CLEAR_CONTRACT, 'Your version: House contract total $500,000.00', s => !('contractC' in s.meta)],
+    ['(e) slow reconnect, an offline clear vs a change on the server', CLEAR_CONTRACT, SET_CONTRACT('470000'), 'Your version: House contract total cleared', s => s.meta.contractC === 47000000]]) {
+    /* the phone reports signal 3 s before Firestore gets through: the app's push (650 ms after "online") must still wait for the pull */
+    const r = await collide(offC, othC, lab[1], 3000);
+    const s = await server(env); const c = J(r.me, `${P_}.contractC===undefined?null:${P_}.contractC`);
+    check('pass 2 ' + lab + ': the server keeps the value it had, and this phone shows it', shows(s) && (c === (s.meta.contractC === undefined ? null : s.meta.contractC)), { srv: s.meta.contractC, c, w: desc(r.wo) });
+    await oneNote(r, cap, 'pass 2 ' + lab);
+    r.me.close(); r.other.close();
+  }
+
+  /* ================= 2.580.0 pass 2, Peter's choice #1: the builder signs again after a homeowner's spec change ================= */
+  const FP_OLD = JSON.stringify({ sels: [{ id: 'sel-faucet', req: [{ k: 'Finish', v: '' }] }], docs: [] });
+  await seed(env, { packetSpecAt: { plumb: FP_OLD } });
+  const rb = await phone(env, { who: 'owner', uid: U.builder, deviceId: 'dev-owner-rs', session: BU });
+  const rm = await phone(env, { who: 'teammate', uid: U.mate, deviceId: 'dev-mate-rs', session: MATE });
+  const rc = await phone(env, { who: 'crew', uid: U.crew, deviceId: 'dev-crew-rs', session: CR });
+  const rh = await phone(env, { who: 'homeowner', uid: U.home, deviceId: 'dev-ho-rs', session: HO });
+  const nb0 = rb.W.length, nm0 = rm.W.length, nc0 = rc.W.length;
+  /* the homeowner answers specs on the signed plumbing packet (the specs now differ from the ones both signed) */
+  const hw = await act(rh, `state.activeId='${SITE}';invalidatePacketSignaturesForTrade(${P_},'plumb')`);
+  await quiet(rb); await quiet(rm); await quiet(rc); await sleep(1500); await quiet(rb); await quiet(rm);
+  s = await server(env);
+  const ok1 = houseW(hw).length > 0 && houseW(hw).every(e => e.ok) && (s.meta.packetStale || {}).plumb === true && s.meta.packetSpecAt.plumb !== FP_OLD;
+  check('re-sign: the homeowner\'s spec answer is accepted (their sign-off goes, the packet is marked changed, the specs moved)', ok1, { w: desc(hw), st: s.meta.packetStale, at: s.meta.packetSpecAt });
+  const bw = rb.W.slice(nb0).concat(rm.W.slice(nm0));
+  check('re-sign: the builder\'s phones take back the builder\'s sign-off and the crew acknowledgment (field deletes, accepted); the packet stays marked changed',
+    !((s.meta.packetSignoff || {}).plumb || {}).builder && !((s.meta.packetWork || {}).plumb) && (s.meta.packetStale || {}).plumb === true && delsOf(bw).includes('meta.packetSignoff.plumb.builder') && bw.every(e => e.ok !== false),
+    { so: s.meta.packetSignoff, pw: s.meta.packetWork, dels: delsOf(bw), w: desc(bw), d: process.env.P2DEBUG ? bw.map(e => e.data && e.data.meta && { so: e.data.meta.packetSignoff, pw: e.data.meta.packetWork, keys: Object.keys(e.data.meta) }) : undefined });
+  const tb = J(rb, `__toasts.slice()`);
+  check('re-sign: the builder\'s phone says so with the sentence a spec change already shows ("Specs changed — packet is not signed") and logs it', tb.includes('Specs changed — packet is not signed') && J(rb, `(state.eventLog||[]).some(function(e){return e.type==='packetResign';})`) === true, tb);
+  const cw = rc.W.slice(nc0);
+  check('re-sign: the crew phone and the homeowner phone never take back the builder\'s sign-off (no such delete from them, nothing refused)', !delsOf(cw).length && !delsOf(hw).includes('meta.packetSignoff.plumb.builder') && cw.every(e => e.ok !== false), { crew: delsOf(cw), ho: delsOf(hw) });
+  /* the builder signs the new specs; no phone undoes it (once per change, no loop between phones) */
+  const sgw = await act(rb, `state.activeId='${SITE}';setPacketSignoff(${P_},'plumb','builder',true)`);
+  const at1 = ((((await server(env)).meta.packetSignoff || {}).plumb || {}).builder || {}).at;
+  const nm1 = rm.W.length, nb1 = rb.W.length;
+  await quiet(rm); try { await rm.w.$eval('Sync.pushAll()'); } catch (e) {} await quiet(rm); await sleep(2000); await quiet(rb); await quiet(rm);
+  s = await server(env);
+  const later = rm.W.slice(nm1).concat(rb.W.slice(nb1));
+  check('re-sign: the builder signs the new specs and it stays: the second builder phone and later pulls never take it back (once per change, no loop)',
+    typeof at1 === 'number' && ((s.meta.packetSignoff.plumb || {}).builder || {}).at === at1 && !delsOf(later).length && houseW(sgw).every(e => e.ok), { at1, so: s.meta.packetSignoff, later: desc(later) });
+  rb.close(); rm.close(); rc.close(); rh.close();
 
   fs.writeFileSync(path.join(OUT, 'log.txt'), LOG.join('\n') + '\n');
   const bad = results.filter(r => !r.ok);
