@@ -115,8 +115,14 @@ function applyClaimToSite(site, invite, uid, claim) {
     : (claim.name || invite.name || prev.name);
   info[uid] = Object.assign({}, prev, {
     name: String(name || '').slice(0, 80),
-    email: String(claim.email || prev.email || '').slice(0, 120),
     trade: String(invite.trade || prev.trade || ''),
+  });
+  /* 2.581.0 (Peter 12/9, Priority 1): no member's email on the house record. Every crew and homeowner reads the house
+     record, and the app does not need it there: a member's own email comes from their sign-in (Firebase Auth). The stamp
+     writes none, for this person or anyone else on the house. An email already on the server stays until the one-time
+     strip (.github/workflows/strip-member-emails.yml): a merge never deletes a key. */
+  Object.keys(info).forEach(function (u) {
+    if (info[u] && typeof info[u] === 'object' && 'email' in info[u]) { info[u] = Object.assign({}, info[u]); delete info[u].email; }
   });
   if (role === 'sub' && invite.subId) info[uid].subId = String(invite.subId);
   /* An owner may hand out a role and money gates; nobody else may. */
