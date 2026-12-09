@@ -3,16 +3,23 @@
    models the network: F.net=false holds every write (pending, like the real SDK offline) until F.online(); F.lostAck=n
    applies the next n writes on the server but rejects them 'unavailable' (the ack never came back); F.dup=n delivers the
    next n writes twice. F.rules ('old' | 'new') models the note and house rules for crews and homeowners (firestore.rules
-   before and after 2.575.0), and the positional payment rule (pmKept) for sent invoices. */
+   before and after 2.575.0), and the positional payment rule (pmKept) for sent invoices. 2.580.0: an empty map in a merge
+   write replaces the field (as the emulator does), and a homeowner may not change the builder's sign-off (clientSignoffOk).
+   2.580.0 pass 2: F.offline / F.online tell the house-list listeners "from cache" / "from the server" as the SDK does;
+   F.online({writesFirst:true}) is a slow tower (queued writes land before the pull); F.os overrides what the phone's
+   navigator.onLine says (the phone shows signal before Firestore gets through); F.putDoc is another phone's house write. */
 module.exports = `(function(){
   var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;}}}};
   var F=window.__F={srv:{},writes:[],L:[],uid:null,net:true,held:[],lostAck:0,dup:0,rules:'new',refusals:[]};
   var cl=function(x){return x===undefined?undefined:JSON.parse(JSON.stringify(x));};
   var isObj=function(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&x!==DEL;};
   var strip=function(o){var r={};Object.keys(o).forEach(function(k){if(o[k]===DEL)return;r[k]=isObj(o[k])?strip(o[k]):cl(o[k]);});return r;};
-  var merge=function(t,d){Object.keys(d).forEach(function(k){if(d[k]===DEL){delete t[k];return;}if(isObj(d[k])&&isObj(t[k]))merge(t[k],d[k]);else t[k]=isObj(d[k])?strip(d[k]):cl(d[k]);});return t;};
+  /* 2.580.0: as on the real server (Firestore emulator): an EMPTY map in a merge write replaces the field with {} */
+  var merge=function(t,d){Object.keys(d).forEach(function(k){if(d[k]===DEL){delete t[k];return;}if(isObj(d[k])&&isObj(t[k])&&Object.keys(d[k]).length)merge(t[k],d[k]);else t[k]=isObj(d[k])?strip(d[k]):cl(d[k]);});return t;};
+  /* 2.580.0: the field deletes a write carries, as dotted paths (the write itself, not the result) */
+  var delPaths=function(d,pre){var out=[];Object.keys(d||{}).forEach(function(k){if(d[k]===DEL)out.push(pre+k);else if(isObj(d[k]))out=out.concat(delPaths(d[k],pre+k+'.'));});return out;};
   F.site=function(sid){return F.srv[sid]||(F.srv[sid]={doc:null,colls:{}});};
-  var snap=function(ch,docs){return {metadata:{fromCache:false},docs:docs,size:docs.length,empty:!docs.length,docChanges:function(){return ch;}};};
+  var snap=function(ch,docs,cache){return {metadata:{fromCache:!!cache},docs:docs,size:docs.length,empty:!docs.length,docChanges:function(){return ch;}};};
   var ds=function(id,d){return {id:id,exists:d!=null,data:function(){return cl(d);},metadata:{hasPendingWrites:false}};};
   var mine=function(d){return !!d&&(d.memberUids||[]).indexOf(F.uid)>=0;};
   var siteDocs=function(){return Object.keys(F.srv).filter(function(s){return mine(F.srv[s].doc);}).map(function(s){return ds(s,F.srv[s].doc);});};
@@ -23,7 +30,9 @@ module.exports = `(function(){
   var fire=function(path,type,id,d){F.L.forEach(function(l){if(l.dead||l.path!==path)return;if(path==='sites'&&!mine(d)&&type!=='removed')return;
     var ty=(type!=='removed'&&!fok(l.flt,d))?'removed':type;
     var go=function(){if(!l.dead)l.h(snap([{type:ty,doc:ds(id,ty==='removed'?null:d)}],path==='sites'?siteDocs():fdocs(l,collDocs(l.sid,l.sub))));};
-    if(!F.net){F.waitNet.push(go);return;}setTimeout(go,0);});};   /* with no signal the change waits, and arrives when it returns */
+    /* with no signal the change waits, and arrives when it returns; a house doc arrives as the server has it THEN (the SDK
+       never hands a listener an older copy after a newer write, 2.580.0 pass 2) */
+    if(!F.net){F.waitNet.push(path==='sites'?function(){d=F.site(id).doc;go();}:go);return;}setTimeout(go,0);});};
   var listen=function(path,sid,sub,o,h,flt){if(typeof o==='function')h=o;var l={path:path,sid:sid,sub:sub,h:h,flt:flt||null};F.L.push(l);
     var first=function(){if(l.dead)return;if(!F.net){F.waitNet.push(first);return;}var dd=path==='sites'?siteDocs():fdocs(l,collDocs(sid,sub));l.h(snap(dd.map(function(d){return {type:'added',doc:d};}),dd));};
     setTimeout(first,0);return function(){l.dead=true;};};
@@ -35,7 +44,10 @@ module.exports = `(function(){
   F.rulesCheck=function(sid,sub,id,before,after){var r=role(sid);if(!r)return 'permission-denied';
     if(!sub){if(r==='builder')return null;var okK=r==='client'?CLIENT_META:CREW_META;var bm=(before&&before.meta)||{},am=(after&&after.meta)||{};
       var ch=Object.keys(Object.assign({},bm,am)).filter(function(k){return JSON.stringify(bm[k])!==JSON.stringify(am[k]);});
-      var bad=ch.filter(function(k){return okK.indexOf(k)<0;});return bad.length?('permission-denied'):null;}
+      var bad=ch.filter(function(k){return okK.indexOf(k)<0;});
+      /* 2.580.0: clientSignoffOk: a homeowner never changes the builder's own sign-off on a trade */
+      if(!bad.length&&r==='client'){var bs=bm.packetSignoff||{},as=am.packetSignoff||{};Object.keys(Object.assign({},bs,as)).forEach(function(t){if(JSON.stringify((bs[t]||{}).builder||{})!==JSON.stringify((as[t]||{}).builder||{}))bad.push('packetSignoff.'+t+'.builder');});}
+      return bad.length?('permission-denied'):null;}
     if(sub==='items'||sub==='logs'){if(r==='builder')return null;
       var n=(after&&after.data)||{},o=before?(before.data||{}):null;var nm=nameOf(sid);
       if(!o){if(r==='client'&&sub!=='items')return 'permission-denied';
@@ -55,7 +67,7 @@ module.exports = `(function(){
     var cur=sub?((F.site(sid).colls[sub]||{})[id]||null):F.site(sid).doc;
     var nd=(o&&o.merge&&cur)?merge(cl(cur),d):strip(d);
     var rf=(F.refuse&&F.refuse(path,d))||(F.rulesOn===false?null:F.rulesCheck(sid,sub,id,cur,nd));
-    var w={kind:'set',path:path,data:strip(d),merge:!!(o&&o.merge),uid:F.uid};F.writes.push(w);
+    var w={kind:'set',path:path,data:strip(d),dels:delPaths(d,''),merge:!!(o&&o.merge),uid:F.uid};F.writes.push(w);
     if(rf){w.refused=true;F.refusals.push(path);return rej({code:rf,message:'refused by the fake'});}
     var t=cur?'modified':'added';
     if(sub){var c=F.site(sid).colls[sub]||(F.site(sid).colls[sub]={});c[id]=nd;fire(sid+'/'+sub,t,id,nd);}else{F.site(sid).doc=nd;fire('sites',t,sid,nd);}
@@ -65,10 +77,18 @@ module.exports = `(function(){
     res();};
   var send=function(path,sid,sub,id,d,o){return new Promise(function(res,rej){var go=function(){apply(path,sid,sub,id,d,o,res,rej);};if(!F.net){F.held.push(go);return;}go();});};
   /* signal back: what the server changed meanwhile arrives first (the listeners), then the writes this phone queued */
-  F.online=function(){F.net=true;var wn=F.waitNet;F.waitNet=[];wn.forEach(function(g){g();});var h=F.held;F.held=[];h.forEach(function(g){g();});};
+  /* 2.580.0 pass 2: like the SDK, a house-list listener hears "from cache only" when the server is lost, and "from the server"
+     again when it is back (a metadata change, even if nothing on the server changed) */
+  var meta=function(cache){F.L.forEach(function(l){if(l.dead||l.path!=='sites')return;l.h(snap([],siteDocs(),cache));});};
+  F.online=function(o){F.net=true;F.os=undefined;var wn=F.waitNet;F.waitNet=[];var h=F.held;F.held=[];
+    /* writesFirst: a slow tower; the writes the SDK queued reach the server before the listeners catch up (the real race) */
+    if(o&&o.writesFirst){h.forEach(function(g){g();});wn.forEach(function(g){g();});}else{wn.forEach(function(g){g();});h.forEach(function(g){g();});}
+    meta(false);};
+  /* another phone's write to a house doc, straight to the server (no rules) */
+  F.putDoc=function(sid,doc){var had=!!F.site(sid).doc;F.site(sid).doc=cl(doc);fire('sites',had?'modified':'added',sid,F.site(sid).doc);};
   /* another phone's write, straight to the server (no rules): the listeners hear it now, or when the signal returns */
   F.put=function(sid,sub,id,doc){var c=F.site(sid).colls[sub]||(F.site(sid).colls[sub]={});var t=c[id]?'modified':'added';c[id]=cl(doc);fire(sid+'/'+sub,t,id,c[id]);};
-  F.offline=function(){F.net=false;};
+  F.offline=function(){F.net=false;meta(true);};
   var docRef=function(sid,sub,id){var path=sub?sid+'/'+sub+'/'+id:'sites/'+sid;return {id:id||sid,_p:path,
     get:function(){if(!F.net)return Promise.reject({code:'unavailable'});var v=sub?(F.site(sid).colls[sub]||{})[id]:F.site(sid).doc;return Promise.resolve(ds(id||sid,v||null));},
     set:function(d,o){return send(path,sid,sub,id,d,o);},

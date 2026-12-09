@@ -8242,8 +8242,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.579.0 and plainer words for builders, crews and homeowners, and one budget line",/^2\.579\.0 - Plainer words for builders, crews and homeowners, and one budget line$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.579.0'&&/CACHE\s*=\s*'plumb-v2\.579\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.580.0 and a cleared house field clears on every phone, and each function is defined once",/^2\.580\.0 - A cleared house field clears on every phone, and each function is defined once$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.580.0'&&/CACHE\s*=\s*'plumb-v2\.580\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8784,8 +8784,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.579.0 - Plainer words for builders, crews and homeowners, and one budget line with no apostrophe, semicolon or backslash",/^2\.579\.0 - Plainer words for builders, crews and homeowners, and one budget line/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.579.0'&&/CACHE\s*=\s*'plumb-v2\.579\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1798300000000);
+t("11: version starts 2.580.0 - A cleared house field clears on every phone, and each function is defined once with no apostrophe, semicolon or backslash",/^2\.580\.0 - A cleared house field clears on every phone, and each function is defined once/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.580.0'&&/CACHE\s*=\s*'plumb-v2\.580\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799380000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -10010,6 +10010,351 @@ await (async function(){
   t('run 5 · the calendar crew legend keeps its 2.578.0 layout (Peter 12/7: leave it; change it with the calendar redesign, then update this line)',SRC.indexOf('.cal-legend{display:flex;flex-wrap:wrap;gap:7px 12px;padding:var(--s-4) var(--s-1) var(--s-1);}')>=0&&SRC.indexOf('.cal-legend .li{display:flex;align-items:center;gap:6px;font-size:var(--t-xs);color:var(--ink-2);}')>=0);
 
   $("window.toast=window.__cpO;state.session="+sesSnap+";state.activeId="+actSnap+";true");
+})();
+
+/* ════ dedupe and clear (2.580.0) ════ */
+S('dedupe and clear (2.580.0)');
+await (async function(){
+  /* Peter 12/8: (1) one name, one top-level definition (2.579.0 had updateHeader, refreshWx and wxPaint twice; the last copy
+     is the live one); (2) a house field cleared on the phone reaches the server (a merge never removes a key) and every other
+     phone. RESULTS-2.580.0-DEDUPE-AND-CLEAR.md. Every probe catches its own error, so an older app fails checks, not the sim. */
+  let D=null;try{D=require(path.join(__dirname,'dupdefs.js'));}catch(e){}
+  t('dupdefs.js is here (the one-definition check; it also runs on its own: node dupdefs.js)',!!D);
+  for(const f of ['index.html','plumb.html']){
+    let r=null;try{r=D.scan(fs.readFileSync(path.join(__dirname,f),'utf8'));}catch(e){r={err:String(e&&e.message)};}
+    const rep=r&&!r.err?D.report(f,r):String(r&&r.err);
+    t('dupdefs · '+f+': no top-level name is declared twice (function, class, const, let or var, in any mix, across the page’s scripts)',!!r&&!r.err&&r.dups.length===0,rep);
+    t('dupdefs · '+f+': the tokenizer and V8 (every script compiled as one strict block) agree, and V8 compiled it',!!r&&!r.err&&!r.disagree.length&&!r.v8.error,rep);
+    t('dupdefs · '+f+': no NEW top-level function that nothing names (the 27 from 2.579.0 are listed for Peter and only warn; a new one fails)',!!r&&!r.err&&r.newUnused.length===0&&r.unused.length<=27,rep);
+  }
+  /* the check bites on each kind, and leaves expressions, methods and nested functions alone */
+  const dupCase=(html,name)=>{try{const r=D.scan(html);return r.dups.some(a=>a[0].name===name)&&!r.disagree.length;}catch(e){return false;}};
+  t('dupdefs bites: a function declared twice',dupCase('<script>function a(){return 1}\nfunction a(){return 2}\na();</script>','a'));
+  t('dupdefs bites: the same function in two scripts',dupCase('<script>function b(){}</script><p>x</p><script>function b(){} b();</script>','b'));
+  t('dupdefs bites: a function and a var',dupCase('<script>function c(){}\nvar c=1; c;</script>','c'));
+  t('dupdefs bites: a let in one script, a var in the next',dupCase('<script>let d=1;</script><script>var d=2; d;</script>','d'));
+  t('dupdefs bites: var twice (the one V8 allows; the tokenizer flags it)',dupCase('<script>var e=1;\nvar e=2; e;</script>','e'));
+  t('dupdefs bites: a const from a destructure and a function',dupCase('<script>const {f, g:h}=x; function h(){} f; h;</script>','h'));
+  t('dupdefs bites: a class and a function',dupCase('<script>class K{}\nfunction K(){} new K();</script>','K'));
+  let cl=null;try{cl=D.scan('<script>var o={a:function a(){},b(){return /[}{]/g;}}; (function a(){})(); function outer(){function inner(){} return inner;} outer(); const re=/[}{]/g, s=`x${"{"}y${`z${1}`}`; var q=re, u=s; o; q; u;</script>');}catch(e){}
+  t('dupdefs: function expressions, methods, nested functions, a regex holding braces and nested templates are not duplicates',!!cl&&cl.dups.length===0&&!cl.disagree.length&&!cl.v8.error&&cl.decls.map(d=>d.name).sort().join()==='o,outer,q,re,s,u',cl&&JSON.stringify(cl.decls.map(d=>d.name)));
+  let un=null;try{un=D.scan('<script>function used(){} function dead(){} used();</script><button onclick="clicked()">x</button><script>function clicked(){}</script>');}catch(e){}
+  t('dupdefs: a new top-level function nothing names fails; one named only by markup (onclick) does not',!!un&&un.unused.map(d=>d.name).join()==='dead'&&un.newUnused.map(d=>d.name).join()==='dead',un&&JSON.stringify(un.unused.map(d=>d.name)));
+  const once=n=>(SRC.match(new RegExp('\\nfunction '+n+'\\(','g'))||[]).length;
+  t('updateHeader, refreshWx and wxPaint are declared once each, and the live updateHeader repaints the house switcher (swPaintHeader, swPaintSheets)',
+    once('updateHeader')===1&&once('refreshWx')===1&&once('wxPaint')===1&&/swPaintHeader\(\);swPaintSheets\(\)/.test($('String(updateHeader)')),[once('updateHeader'),once('refreshWx'),once('wxPaint')].join());
+
+  /* ── 2 · a cleared house field, on a fake Firestore with a network (scripts/netfake.cjs: deletes are recorded per write) ── */
+  const w5=await boot();const $5=c=>w5.$eval(c);
+  const J=c=>JSON.parse($5("JSON.stringify((function(){try{return "+c+";}catch(e){return {err:String(e&&e.message)};}})())"));
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  w5.localStorage.setItem('plumb.mode','real');
+  $5(require(path.join(__dirname,'../scripts/netfake.cjs')));
+  Object.defineProperty(w5.navigator,'onLine',{configurable:true,get:()=>!!w5.__F.net});
+  $5("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
+  const settle=async()=>{let last='',same=0;for(let i=0;i<400&&same<8;i++){await sleep(50);const n=$5("__F.writes.length+':'+Object.keys(Sync._pushing).length+':'+Object.keys(Sync._pushAgain).length+':'+Object.keys(Sync._held).length+':'+__F.held.length+':'+_syncBusy+':'+state.projects.length");if(n===last)same++;else{same=0;last=n;}}};
+  const SID='h5';const P5=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const TS=Date.parse('2031-06-02T08:00:00'),DAY=864e5;
+  const BU={role:'builder',name:'Dean Walsh',owner:true,auth:{uid:'uB'}},B2={role:'builder',name:'Pat',auth:{uid:'uB2'},gates:{moneyCo:true,moneyJob:true}};
+  const CR={role:'subs',name:'Clearwater Plumbing',auth:{uid:'uS'},member:{role:'sub',siteId:SID,name:'Clearwater Plumbing',trade:'plumb',subId:'s1'}};
+  const HO={role:'client',site:SID,name:'Ana Ruiz',auth:{uid:'uH'}};
+  const seed=rules=>$5(`(function(){var F=__F;F.srv={};F.phones={};F.cur=null;F.rules='${rules}';F.net=true;F.held=[];F.lostAck=0;F.dup=0;F.refuse=null;
+    var mem={uB:'builder',uB2:'builder',uS:'sub',uH:'client'};
+    F.site('${SID}').doc={mode:'live',id:'${SID}',meta:{id:'${SID}',name:'88 Clear Ct',street:'88 Clear Ct',nextId:10,t:1,phase:'framing',subs:[{id:'s1',name:'Clearwater Plumbing',specialty:'plumb'}],
+      stageDone:{site:true,foundation:true},contractC:45000000,billingOwner:'Pat',
+      schedule:{framing:{start:${TS},end:${TS+4*DAY}},roughin:{start:${TS+7*DAY},end:${TS+11*DAY}}},stageOrder:['site','foundation','roughin','framing'],
+      packetSignoff:{plumb:{builder:{by:'Dean Walsh',at:5},homeowner:{by:'Ana Ruiz',at:6}}},packetSpecAt:{plumb:'fp1'},packetWork:{plumb:{fp:'fp1',ack:{at:7}}},packetPrevSpec:{plumb:'fp0'},
+      geoMiss:'88 Clear Ct',inspMeta:{footing:{date:'2031-05-01',note:'passed'}},members:mem,
+      memberInfo:{uS:{name:'Clearwater Plumbing',trade:'plumb',subId:'s1'},uH:{name:'Ana Ruiz'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}}}},
+      members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+    F.site('${SID}').colls.items={};F.site('${SID}').colls.logs={};return true;})()`);
+  const phone=async(k,uid,s)=>{$5(`__F.phone(${JSON.stringify(k)},${JSON.stringify(uid)},${JSON.stringify(s)});__toasts.length=0;true`);await settle();$5(`state.activeId='${SID}';true`);};
+  const push=async()=>{try{await w5.$eval(`Sync._pushOne(${P5})`);}catch(e){}await settle();};
+  const srvMeta=()=>J(`(__F.site('${SID}').doc||{}).meta||{}`);
+  const houseW=()=>J(`__F.writes.filter(function(x){return x.path==='sites/${SID}'&&!x.dupOf;})`);
+  const delsSent=()=>houseW().filter(x=>!x.refused).reduce((a,x)=>a.concat((x.dels||[]).filter(d=>/^meta\./.test(d))),[]);   /* house fields (the legacy data blob's delete aside) */
+  const refused=()=>J(`__F.refusals.length`)+J('Sync.refusedCount()');
+  const lastLog=type=>J(`(state.eventLog||[]).filter(function(e){return e.type==='${type}';}).slice(-1)[0]||null`);
+  const notSaved=()=>J('__toasts').some(x=>/Not saved/.test(x));
+
+  seed('new');
+  await phone('pat','uB2',B2);   /* the second phone holds every field before anything is cleared */
+  const b2had=J(`(function(){var p=${P5};return !!p&&p.contractC===45000000&&p.billingOwner==='Pat'&&!!p.schedule.framing&&!!p.stageOrder;})()`);
+  await phone('dean','uB',BU);
+  /* contract total: Money > Draw schedule > House contract (optional), emptied, Save contract total */
+  $5(`(function(){openDraws();document.getElementById('dwContract').value='';drawContractSave();return true;})()`);await sleep(700);await settle();
+  let m=srvMeta();
+  t('contract total cleared: the house write carries a field delete for meta.contractC (the write itself, not only the phone)',delsSent().indexOf('meta.contractC')>=0,JSON.stringify(houseW().map(x=>x.dels)));
+  t('contract total cleared: the server house record no longer has contractC; nothing refused',!('contractC' in m)&&refused()===0,JSON.stringify(m.contractC));
+  t('contract total cleared: logged like setting it (drawContract "House contract total cleared") and the toast is the existing "Contract total cleared"',JSON.stringify(lastLog('drawContract'))===JSON.stringify(Object.assign({},lastLog('drawContract')||{},{type:'drawContract',detail:'House contract total cleared'}))&&J('__toasts').indexOf('Contract total cleared')>=0,JSON.stringify(lastLog('drawContract')));
+  /* billing owner: Money > Invoices > Who gets invoice alerts? > Reset to whole team */
+  $5(`(function(){__toasts.length=0;clearBillers();return true;})()`);await sleep(700);await settle();m=srvMeta();
+  t('billing owner cleared: the write deletes meta.billingOwner, the server keeps billers: [] (the whole team), logged',delsSent().indexOf('meta.billingOwner')>=0&&!('billingOwner' in m)&&Array.isArray(m.billers)&&m.billers.length===0&&!!lastLog('billers'),JSON.stringify([m.billingOwner,m.billers,lastLog('billers')]));
+  /* a stage window: Planned start, left empty (OK) */
+  $5(`(function(){__toasts.length=0;setStageWindow('${SID}','framing');document.getElementById('promptInput').value='';confirmPrompt();return true;})()`);await sleep(700);await settle();m=srvMeta();
+  t('stage window cleared: the write deletes meta.schedule.framing only; Rough-Ins keeps its window on the server',delsSent().indexOf('meta.schedule.framing')>=0&&!!m.schedule&&!m.schedule.framing&&!!m.schedule.roughin&&m.schedule.roughin.start===TS+7*DAY,JSON.stringify(m.schedule));
+  t('stage window cleared: logged like planning one (stageUnscheduled "88 Clear Ct · Framing & Dry-In"), the toast is the existing "Window cleared"',!!lastLog('stageUnscheduled')&&lastLog('stageUnscheduled').detail==='88 Clear Ct · Framing & Dry-In'&&J('__toasts').indexOf('Window cleared')>=0,JSON.stringify([lastLog('stageUnscheduled'),J('__toasts')]));
+  /* stage order: Standard order restored */
+  $5(`(function(){resetStageOrder();return true;})()`);await sleep(700);await settle();m=srvMeta();
+  t('stage order reset: the write deletes meta.stageOrder and the server has the standard order',delsSent().indexOf('meta.stageOrder')>=0&&!('stageOrder' in m),JSON.stringify(m.stageOrder));
+  /* the builder takes back their sign-off on the plumbing packet: the crew's acknowledgment goes with it */
+  $5(`(function(){setPacketSignoff(${P5},'plumb','builder',false);return true;})()`);await sleep(700);await settle();m=srvMeta();
+  t('packet sign-off taken back: the server loses packetSignoff.plumb.builder and packetWork.plumb; the homeowner’s sign-off stays',!!m.packetSignoff&&m.packetSignoff.plumb&&!m.packetSignoff.plumb.builder&&!!m.packetSignoff.plumb.homeowner&&!!m.packetWork&&!m.packetWork.plumb&&refused()===0,JSON.stringify([m.packetSignoff,m.packetWork]));
+  t('the builder phone and the server now agree on every house field (metaOf = the server’s meta, members aside)',(function(){const a=J(`(function(){var o=metaOf(${P5});delete o.members;delete o.memberInfo;return o;})()`),b=Object.assign({},srvMeta());delete b.members;delete b.memberInfo;return JSON.stringify(stab(a))===JSON.stringify(stab(b));})(),'');
+  /* the second phone pulls the cleared state, and pushes nothing that brings any of it back */
+  await phone('pat','uB2',B2);await push();
+  const pat=J(`(function(){var p=${P5};return {had:'contractC' in p,draw:drawContractC(p),bo:'billingOwner' in p,billers:billersOf(p),fr:!!(p.schedule||{}).framing,ri:!!(p.schedule||{}).roughin,so:'stageOrder' in p,sb:!!((p.packetSignoff||{}).plumb||{}).builder,pw:!!(p.packetWork||{}).plumb};})()`);
+  m=srvMeta();
+  t('second phone: before, it held the contract total, billing owner, framing window and stage order',b2had);
+  t('second phone: after the pull the contract total, billing owner, framing window, stage order, builder sign-off and crew acknowledgment are gone there too; Rough-Ins stays',
+    pat&&!pat.err&&!pat.had&&pat.draw===0&&!pat.bo&&Array.isArray(pat.billers)&&pat.billers.length===0&&!pat.fr&&pat.ri&&!pat.so&&!pat.sb&&!pat.pw,JSON.stringify(pat));
+  t('second phone: its next save brings none of it back to the server',!('contractC' in m)&&!('billingOwner' in m)&&!(m.schedule||{}).framing&&!('stageOrder' in m)&&!((m.packetSignoff||{}).plumb||{}).builder,JSON.stringify(m).slice(0,200));
+  /* the pull alone: a field cleared on the server (by another phone) leaves a phone that never cleared anything */
+  seed('new');await phone('pat2','uB2',B2);
+  $5(`(function(){__F.park();var d=__F.site('${SID}').doc;delete d.meta.contractC;delete d.meta.schedule.framing;delete d.meta.geoMiss;return true;})()`);
+  await phone('pat2','uB2',B2);
+  const pul=J(`(function(){var p=${P5};return ['contractC' in p,!!(p.schedule||{}).framing,'geoMiss' in p,!!(p.schedule||{}).roughin];})()`);
+  t('pull: fields another phone cleared on the server (contract total, a stage window, a marker) leave this phone; the rest stays',JSON.stringify(pul)==='[false,false,false,true]',JSON.stringify(pul));
+  /* a field cleared here and not sent yet stays cleared when a pull brings other changes to the same map */
+  seed('new');await phone('deanX','uB',BU);
+  $5('__F.offline();true');
+  $5(`(function(){var p=${P5};delete p.schedule.framing;persist();return true;})()`);await sleep(300);
+  $5(`(function(){__F.park();__F.net=true;__F.held=[];__F.site('${SID}').doc.meta.schedule.roughin={start:${TS+8*DAY},end:${TS+12*DAY}};return true;})()`);
+  await phone('deanX','uB',BU);await push();
+  const sx=J(`[${P5}.schedule,(__F.site('${SID}').doc.meta||{}).schedule]`);
+  t('both changed the stage windows: this phone’s cleared Framing stays cleared (here and on the server), the other phone’s new Rough-Ins dates are kept',sx&&!sx.err&&!sx[0].framing&&!sx[1].framing&&sx[0].roughin.start===TS+8*DAY&&sx[1].roughin.start===TS+8*DAY,JSON.stringify(sx));
+
+  /* ── offline: the clear waits in the outbox and goes once ── */
+  seed('new');await phone('deanO','uB',BU);
+  $5('__F.writes=[];__F.offline();true');
+  $5(`(function(){openDraws();document.getElementById('dwContract').value='';drawContractSave();return true;})()`);await sleep(900);await settle();
+  const heldNow=J(`Sync.unsentHouses().indexOf('${SID}')>=0`),srvStill=srvMeta().contractC;
+  $5('__F.online();true');await sleep(300);await settle();
+  try{await w5.$eval('Sync.pushAll()');}catch(e){}await settle();
+  const onceW=houseW().filter(x=>(x.dels||[]).indexOf('meta.contractC')>=0);
+  t('offline: the clear waits in the outbox (the house is unsent; nothing reaches the server)',heldNow===true&&srvStill===45000000,JSON.stringify([heldNow,srvStill]));
+  t('offline: signal back, the delete is sent once and the server loses the contract total',onceW.length===1&&!('contractC' in srvMeta())&&refused()===0,JSON.stringify(houseW().map(x=>x.dels)));
+  /* delivered twice / the ack lost: the same delete again changes nothing */
+  seed('new');await phone('deanD','uB',BU);
+  $5('__F.writes=[];__F.dup=1;__F.lostAck=1;true');
+  $5(`(function(){openDraws();document.getElementById('dwContract').value='';drawContractSave();return true;})()`);await sleep(900);await settle();
+  try{await w5.$eval('Sync.pushAll()');}catch(e){}await settle();
+  m=srvMeta();
+  t('a delete delivered twice, or whose ack never came back: the server has no contract total, the rest of the house is untouched, nothing refused',!('contractC' in m)&&m.billingOwner==='Pat'&&!!m.schedule.framing&&refused()===0,JSON.stringify([m.contractC,m.billingOwner]));
+
+  /* ── roles: a homeowner clears only their own part; a crew never sends a delete (old = live rules, new = main's) ── */
+  for(const R of ['old','new']){
+    seed(R);await phone('ana'+R,'uH',HO);
+    $5(`(function(){__toasts.length=0;__F.writes=[];setPacketSignoff(${P5},'plumb','homeowner',false);return true;})()`);await sleep(900);await settle();
+    m=srvMeta();
+    t(R+' rules · homeowner takes back their packet sign-off: accepted, the server loses packetSignoff.plumb.homeowner, keeps the builder’s and the crew’s acknowledgment',
+      refused()===0&&!notSaved()&&!!m.packetSignoff.plumb.builder&&!m.packetSignoff.plumb.homeowner&&!!(m.packetWork||{}).plumb,JSON.stringify([J('__F.refusals'),m.packetSignoff,m.packetWork]));
+    t(R+' rules · homeowner: the phone never sends a delete its rules refuse (only packetSignoff.plumb.homeowner went)',JSON.stringify(delsSent())==='["meta.packetSignoff.plumb.homeowner"]',JSON.stringify(delsSent()));
+    /* the homeowner answers specs on the signed plumbing packet: only their own sign-off goes, the packet is marked changed */
+    seed(R);await phone('anaS'+R,'uH',HO);
+    $5(`(function(){__toasts.length=0;__F.writes=[];var p=${P5};p.packetSpecAt.plumb=JSON.stringify({sels:[{id:'sel-faucet',req:[{k:'Finish',v:''}]}],docs:[]});invalidatePacketSignaturesForTrade(p,'plumb');persist();return true;})()`);await sleep(900);await settle();
+    m=srvMeta();
+    t(R+' rules · homeowner answers specs on a signed packet: accepted (it was refused: the phone wiped the builder’s sign-off and the crew’s acknowledgment); their sign-off goes, the builder’s stays, the packet is marked changed',
+      refused()===0&&!notSaved()&&!!m.packetSignoff.plumb.builder&&!m.packetSignoff.plumb.homeowner&&!!(m.packetWork||{}).plumb&&(m.packetStale||{}).plumb===true,JSON.stringify([J('__F.refusals'),m.packetSignoff,m.packetStale,m.packetWork]));
+    const hg=J(`(function(){var p=${P5};delete p.contractC;delete p.schedule;p.packetSignoff.plumb={};return houseGonePaths(houseBaseTree(Sync._shadow['${SID}']),metaOf(p),p).map(function(x){return x.join('.');});})()`);
+    t(R+' rules · homeowner: a field outside clientHouseOk (contract total, stage windows) or the builder’s sign-off is never offered for a delete',Array.isArray(hg)&&hg.every(x=>/^packetSignoff\.plumb\.homeowner$/.test(x)),JSON.stringify(hg));
+    seed(R);await phone('crew'+R,'uS',CR);
+    $5(`(function(){__F.writes=[];var p=${P5};delete p.contractC;delete p.stageOrder;delete p.schedule.framing;persist();return true;})()`);await sleep(700);await settle();await push();
+    t(R+' rules · crew: a field gone on a crew phone is never sent as a delete (crewHouseOk takes only its own packetWork, whole); nothing refused',delsSent().length===0&&refused()===0&&srvMeta().contractC===45000000,JSON.stringify(delsSent()));
+  }
+
+  /* ── the lever: ANY house field, at any depth, taken off on a builder phone leaves the server (one path, no per-field patch) ── */
+  seed('new');await phone('deanL','uB',BU);
+  const paths=[['contractC'],['billingOwner'],['geoMiss'],['stageOrder'],['schedule','roughin'],['stageDone','site'],['packetSignoff','plumb','homeowner'],['packetWork','plumb','ack'],['packetPrevSpec','plumb'],['packetSpecAt','plumb'],['inspMeta','footing','note']];
+  const miss=[];
+  for(const pa of paths){
+    $5(`(function(){var o=${P5};var k=${JSON.stringify(pa)};for(var i=0;i<k.length-1;i++)o=o[k[i]];delete o[k[k.length-1]];persist();return true;})()`);await sleep(500);await settle();await push();
+    const v=J(`(function(){var o=(__F.site('${SID}').doc||{}).meta;var k=${JSON.stringify(pa)};for(var i=0;i<k.length;i++){if(!o||typeof o!=='object'||!(k[i] in o))return 'gone';o=o[k[i]];}return 'still there';})()`);
+    if(v!=='gone')miss.push(pa.join('.'));
+  }
+  t('lever: every house field path taken off a builder phone (top level, a map entry, inside an entry) is gone from the server',miss.length===0&&refused()===0,miss.join(', '));
+  t('lever: the members path is still its own (members and memberInfo are never sent as a field delete by the clear path)',J(`(function(){var p=${P5};var t={members:{uX:1},memberInfo:{uX:1},deleted:1,mode:1};return houseGonePaths(t,{},p).length;})()`)===0);
+
+  /* ── source levers ── */
+  const fbDel=(SRC.match(/fbDelete\(\)/g)||[]).length,fvDel=(SRC.match(/FieldValue\.delete\(\)/g)||[]).length;
+  t('source: field deletes are written only by the known paths (the house clear path, members leaving, the legacy blob and lists, selection money keys, the Getting in record, change orders, the push token); a new per-field delete fails here',
+    fbDel===7&&fvDel===3&&/const hGone=delta\?houseGonePaths\(/.test(SRC),'fbDelete() x'+fbDel+', FieldValue.delete() x'+fvDel);
+  const blanks=(SRC.match(/\bp\.[A-Za-z_$][\w$]*(?:\[[^\]=]+\])*\s*=\s*(?:''|""|null|undefined)\s*[;,)}]/g)||[]);
+  t('source: no house field is "cleared" by writing an empty string, null or undefined (only p.doneAt=null, the 2.516.0 explicit off for Finished)',JSON.stringify(blanks)==='["p.doneAt=null;"]',JSON.stringify(blanks));
+  const dels=[...new Set((SRC.match(/delete p\.[A-Za-z_$][\w$]*/g)||[]).map(x=>x.slice(9)))].sort();
+  const KNOWN=['billingOwner','contractC','docs','geoMiss','invites','invoices','memberInfo','members','packetPrevSpec','packetSignoff','packetWork','schedule','siteAccess','siteTeam','stageOrder'];
+  t('source: every house field the app removes (delete p.x) is in the 2.580.0 table (report), so a new one is decided, not missed',JSON.stringify(dels)===JSON.stringify(KNOWN),JSON.stringify(dels));
+  /* the role lists mirror the rules the phone writes under (old = live and new are the same here) */
+  for(const rf of ['firestore.rules','firestore-next.rules']){
+    const RS=fs.readFileSync(path.join(__dirname,'..',rf),'utf8');
+    const cm=(/function clientHouseOk\(\)[\s\S]*?metaChanged\(\)\.hasOnly\(\[([^\]]*)\]\)/.exec(RS)||[])[1]||'';
+    const cl2=cm.split(',').map(x=>x.trim().replace(/'/g,'')).filter(x=>x&&x!=='t'&&x!=='updatedAt').sort();
+    const bm=(/function builderHouseOk\(\)[\s\S]*?!metaChanged\(\)\.hasAny\(\[([^\]]*)\]\)/.exec(RS)||[])[1]||'';
+    const bl=bm.split(',').map(x=>x.trim().replace(/'/g,'')).filter(Boolean);
+    const HC=J('HOUSE_DEL_CLIENT'),HN=J('HOUSE_DEL_NEVER');
+    t(rf+': the homeowner’s clear list is clientHouseOk’s meta list (less t and updatedAt), and nothing builderHouseOk refuses is ever cleared',Array.isArray(HC)&&JSON.stringify(HC.slice().sort())===JSON.stringify(cl2)&&bl.length>0&&Array.isArray(HN)&&bl.every(k=>HN.indexOf(k)>=0),JSON.stringify([HC,cl2,bl,HN]));
+    t(rf+': a crew sends no delete because crewHouseOk takes only packetWork, whole (workShapeOk needs fp and ack)',/function crewHouseOk\(\)[\s\S]*?metaChanged\(\)\.hasOnly\(\['packetWork','t','updatedAt'\]\)/.test(RS)&&/newW\.keys\(\)\.hasAll\(\['ack'\]\)/.test(RS));
+  }
+  try{$5('__F.stop();true');}catch(e){}
+  function stab(v){if(Array.isArray(v))return v.map(stab);if(v&&typeof v==='object'){const o={};Object.keys(v).sort().forEach(k=>{o[k]=stab(v[k]);});return o;}return v;}
+})();
+
+/* ════ house keep-both and re-sign (2.580.0 pass 2) ════ */
+S('house keep-both and re-sign (2.580.0 pass 2)');
+await (async function(){
+  /* Peter 12/8, 4:03 PM, on #196. (1) A house field one phone cleared while another changed it with no signal: the house shows
+     one value (the server's) and the losing side is the B1 builders-only Field Note, with who and when. (2) A builder's phone
+     that sees a homeowner's spec change on a packet the builder signed takes back the builder's sign-off and the crew's
+     acknowledgment (maker-checker). Also: pull before push after every loss of signal (a slow tower let the offline write
+     win). Every probe catches its own error, so db2ebf3 fails checks, not the sim. RESULTS-2.580.0-DEDUPE-AND-CLEAR.md, Pass 2. */
+  const w6=await boot();const $6=c=>w6.$eval(c);
+  const J=c=>{try{return JSON.parse($6("JSON.stringify((function(){try{return "+c+";}catch(e){return {err:String(e&&e.message)};}})())"));}catch(e){return {err:String(e&&e.message)};}};
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  w6.localStorage.setItem('plumb.mode','real');
+  $6(require(path.join(__dirname,'../scripts/netfake.cjs')));
+  /* the phone's own signal (navigator.onLine) is the network's, unless F.os says the phone shows signal before Firestore gets through */
+  Object.defineProperty(w6.navigator,'onLine',{configurable:true,get:()=>w6.__F.os!==undefined?!!w6.__F.os:!!w6.__F.net});
+  $6("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
+  const settle=async()=>{let last='',same=0;for(let i=0;i<400&&same<8;i++){await sleep(50);let n='';try{n=$6("__F.writes.length+':'+Object.keys(Sync._pushing).length+':'+Object.keys(Sync._pushAgain).length+':'+Object.keys(Sync._held).length+':'+__F.held.length+':'+_syncBusy+':'+state.projects.length");}catch(e){n='x';}if(n===last)same++;else{same=0;last=n;}}};
+  const SID='h6';const P6=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const TS=Date.parse('2031-06-02T08:00:00'),DAY=864e5;
+  const FP_OLD=JSON.stringify({sels:[{id:'sel-faucet',req:[{k:'Finish',v:''}]}],docs:[]});
+  const BU={role:'builder',name:'Dean Walsh',owner:true,auth:{uid:'uB'}},B2={role:'builder',name:'Pat',auth:{uid:'uB2'},gates:{moneyCo:true,moneyJob:true}};
+  const CR={role:'subs',name:'Clearwater Plumbing',auth:{uid:'uS'},member:{role:'sub',siteId:SID,name:'Clearwater Plumbing',trade:'plumb',subId:'s1'}};
+  const HO={role:'client',site:SID,name:'Ana Ruiz',auth:{uid:'uH'}};
+  const seed=(rules,specAt)=>$6(`(function(){var F=__F;F.srv={};F.phones={};F.cur=null;F.rules='${rules}';F.net=true;F.os=undefined;F.held=[];F.waitNet=[];F.lostAck=0;F.dup=0;F.refuse=null;
+    var mem={uB:'builder',uB2:'builder',uS:'sub',uH:'client'};
+    F.site('${SID}').doc={mode:'live',id:'${SID}',meta:{id:'${SID}',name:'12 Keep Ln',street:'12 Keep Ln',nextId:10,t:1,phase:'framing',subs:[{id:'s1',name:'Clearwater Plumbing',specialty:'plumb'}],
+      stageDone:{site:true,foundation:true},contractC:45000000,
+      schedule:{framing:{start:${TS},end:${TS+4*DAY}},roughin:{start:${TS+7*DAY},end:${TS+11*DAY}}},stageOrder:['site','foundation','roughin','framing'],
+      packetSignoff:{plumb:{builder:{by:'Dean Walsh',at:5},homeowner:{by:'Ana Ruiz',at:6}}},packetSpecAt:{plumb:${JSON.stringify(specAt||FP_OLD)}},packetWork:{plumb:{fp:${JSON.stringify(specAt||FP_OLD)},ack:{at:7}}},
+      members:mem,memberInfo:{uS:{name:'Clearwater Plumbing',trade:'plumb',subId:'s1'},uH:{name:'Ana Ruiz'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}}}},
+      members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+    F.site('${SID}').colls.items={};F.site('${SID}').colls.logs={};return true;})()`);
+  const phone=async(k,uid,s)=>{$6(`__F.phone(${JSON.stringify(k)},${JSON.stringify(uid)},${JSON.stringify(s)});__toasts.length=0;true`);await settle();$6(`state.activeId='${SID}';true`);};
+  const push=async()=>{try{await w6.$eval(`Sync._pushOne(${P6})`);}catch(e){}await settle();};
+  const srvMeta=()=>J(`(__F.site('${SID}').doc||{}).meta||{}`);
+  const houseW=()=>J(`__F.writes.filter(function(x){return x.path==='sites/${SID}'&&!x.dupOf;})`)||[];
+  const delsSent=()=>(Array.isArray(houseW())?houseW():[]).filter(x=>!x.refused).reduce((a,x)=>a.concat((x.dels||[]).filter(d=>/^meta\./.test(d))),[]);
+  const refused=()=>J(`__F.refusals.length`)+J('Sync.refusedCount()');
+  const srvNotes=cap=>J(`(function(){var c=__F.site('${SID}').colls.items||{};return Object.keys(c).filter(function(k){return c[k].data&&c[k].data.cap===${JSON.stringify(cap)};}).map(function(k){return {k:k,d:c[k].data,u:c[k].updatedByUid};});})()`)||[];
+  const localNotes=cap=>J(`${P6}.items.filter(function(i){return i.cap===${JSON.stringify(cap)};}).map(function(i){return {by:i.by,share:i.share,t:i.t};})`);
+  const UI_SET=v=>`(function(){openDraws();document.getElementById('dwContract').value='${v}';drawContractSave();return true;})()`;
+  const UI_CLEAR=UI_SET('');
+  const UI_WIN_CLEAR=`(function(){setStageWindow('${SID}','framing');document.getElementById('promptInput').value='';confirmPrompt();return true;})()`;
+  const okNote=(label,cap,t0)=>{const s=srvNotes(cap),l=localNotes(cap);const n=(Array.isArray(s)&&s[0])||{d:{}};
+    t(label+': the losing side is ONE builders-only Field Note "'+cap+'" (on the server: see:[], share:false), signed with the offline phone’s login (by Dean Walsh, written by uB) and its time',
+      Array.isArray(s)&&s.length===1&&Array.isArray(n.d.see)&&n.d.see.length===0&&n.d.share===false&&n.d.by==='Dean Walsh'&&n.u==='uB'&&typeof n.d.t==='number'&&n.d.t>=t0&&Array.isArray(l)&&l.length===1,JSON.stringify({s,l}));};
+
+  /* ── 1 · the B1 note is the one note (source levers) ── */
+  const yv=(SRC.match(/'Your version: '/g)||[]).length;
+  t('lever: "Your version: " is written in two places only: keepNote (bookings, selections, stage windows, house fields) and the copy of a whole note',yv===2&&/function keepNote\(p,cap,more\)\{[^\n]*\n\s*return ownRecStamp\(p,\{id:noteNewId\(p,more\),cap:'Your version: '\+cap,area:'Whole House',crew:'',issue:false,sw:'dove',t:Date\.now\(\),day:0,share:false,by:who\}\);\}/.test(SRC)&&/n\.cap='Your version: '\+String\(loc\.cap\|\|''\)/.test(SRC),'x'+yv);
+  t('lever: no other code builds the keep-both note by hand (its shape, Whole House, dove, share:false, appears only in keepNote)',(SRC.match(/area:'Whole House',crew:'',issue:false,sw:'dove',t:Date\.now\(\),day:0,share:false/g)||[]).length===1);
+  const dels=[...new Set((SRC.match(/delete p\.[A-Za-z_$][\w$]*/g)||[]).map(x=>x.slice(9)))].sort();
+  const kk=J('Object.keys(HOUSE_KEEP).concat(Object.keys(HOUSE_KEEP_NOT))');
+  t('lever: every house field the app removes (delete p.x) is decided: kept as a note when it collides (HOUSE_KEEP) or not, with the reason (HOUSE_KEEP_NOT)',Array.isArray(kk)&&dels.every(d=>kk.indexOf(d)>=0)&&J('Object.keys(HOUSE_KEEP).sort().join()')==='contractC,schedule,stageOrder',JSON.stringify({dels,kk}));
+  /* raw dates were run 5's mistake class and came back in 2.578.0's stage-window note (a window's dates are times in ms) */
+  const caps=J(`(function(){var p={id:'x',street:'1 A St',subs:[],schedule:{}};var o=[];var tm=Date.parse('2031-06-05T08:00:00'),te=Date.parse('2031-06-07T17:00:00');
+    o.push(HOUSE_KEEP.schedule.cap(p,'framing',{start:tm,end:te}));o.push(HOUSE_KEEP.schedule.cap(p,'framing',{start:'2031-06-05',end:'2031-06-07'}));o.push(HOUSE_KEEP.schedule.cap(p,'framing',undefined));
+    o.push(HOUSE_KEEP.contractC.cap(p,null,45000000));o.push(HOUSE_KEEP.contractC.cap(p,null,undefined));o.push(HOUSE_KEEP.stageOrder.cap(p,null,['site','foundation']));o.push(HOUSE_KEEP.stageOrder.cap(p,null,undefined));
+    var conf={add:[]};Sync._keepBoth(p,{sub:'bk'},{id:1,start:'2031-05-01'},{id:1,subName:'Clearwater Plumbing',start:'2031-05-08',end:'2031-05-09',status:'requested'},conf);o.push(conf.add[0].cap.replace(/^Your version: /,''));return o;})()`);
+  t('lever: no keep-both note prints a raw time or ISO date (a stage window in ms and as a day; contract; stage order; a booking)',Array.isArray(caps)&&caps.length===8&&caps.every(c=>!/\b\d{10,}\b/.test(c)&&!/\b20\d\d-[01]\d-[0-3]\d\b/.test(c))
+    &&caps[0]==='Framing & Dry-In Jun 5, 2031 to Jun 7, 2031'&&caps[1]===caps[0]&&caps[2]==='Framing & Dry-In \u00b7 Window cleared'&&caps[3]==='House contract total $450,000.00'&&caps[4]==='House contract total cleared'&&caps[6]==='Standard order restored',JSON.stringify(caps));
+  t('lever: pull before push after a loss of signal (the house listener’s "from cache" holds every house write until the server answers)',/if\(!this\._canPush\(id\)\|\|this\._behind\(\)\)\{this\._held\[id\]=p;return;\}/.test(SRC)&&/if\(!fromServer&&this\._sitesPulled\)this\._stale=true;/.test(SRC)&&/_flushHeld\(\)\{if\(this\._behind\(\)\)return;/.test(SRC));
+
+  /* ── 2 · a clear meets a change made with no signal (phone closed and reopened with signal; the netfake outbox) ── */
+  const cases=[
+    ['(a) the other phone CLEARED the contract total; this phone had CHANGED it to $500,000 with no signal',UI_SET('500000'),UI_CLEAR,'Your version: House contract total $500,000.00',m=>!('contractC' in m),'[false,0]'],
+    ['(b) this phone CLEARED the contract total with no signal; the other phone CHANGED it to $470,000',UI_CLEAR,UI_SET('470000'),'Your version: House contract total cleared',m=>m.contractC===47000000,'[true,47000000]'],
+    ['(c) this phone CLEARED the Framing window with no signal; the other phone MOVED it',UI_WIN_CLEAR,`(function(){var p=${P6};p.schedule.framing={start:${TS+2*DAY},end:${TS+6*DAY}};persist();return true;})()`,'Your version: Framing & Dry-In · Window cleared',m=>!!m.schedule&&!!m.schedule.framing&&m.schedule.framing.start===TS+2*DAY,null],
+    ['(d) the other phone CLEARED the Framing window; this phone had MOVED it with no signal (B1, 2.578.0)',`(function(){var p=${P6};p.schedule.framing={start:${TS+3*DAY},end:${TS+5*DAY}};persist();return true;})()`,UI_WIN_CLEAR,'Your version: Framing & Dry-In Jun 5, 2031 to Jun 7, 2031',m=>!!m.schedule&&!m.schedule.framing&&!!m.schedule.roughin,null],
+    ['(e) the other phone RESTORED the standard stage order; this phone had MOVED a stage with no signal',`(function(){var p=${P6};p.stageOrder=['site','foundation','framing','roughin'];persist();return true;})()`,`(function(){resetStageOrder();return true;})()`,null,m=>!('stageOrder' in m),null]];
+  for(const [label,mine,theirs,cap,shows,disp] of cases){
+    seed('new');const t0=Date.now();
+    await phone('dean','uB',BU);$6('__F.offline();true');
+    $6(mine);await sleep(700);await settle();
+    const held=J(`Sync.unsentHouses().indexOf('${SID}')>=0`);
+    $6('__F.park();__F.net=true;__F.held=[];true');
+    await phone('pat','uB2',B2);$6(theirs);await sleep(700);await settle();await push();
+    await phone('dean','uB',BU);await push();
+    const m=srvMeta();
+    const c=J(`[('contractC' in ${P6}),drawContractC(${P6})]`);
+    t('pass 2 '+label+': the change waited in the outbox, and the house shows ONE value, the server’s (here and on the server)',held===true&&shows(m)&&(disp===null||JSON.stringify(c)===disp)&&refused()===0,JSON.stringify({held,c,m:{c:m.contractC,f:(m.schedule||{}).framing,so:m.stageOrder}}));
+    const capE=cap||('Your version: '+J(`(function(){return ['site','foundation','framing','roughin'].map(function(id){return STAGES.find(function(s){return s.id===id;}).name;}).join(', ');})()`));
+    okNote('pass 2 '+label,capE,t0);
+    /* a re-sync and a retry: the phone opened again, every house pushed again, the same write delivered twice */
+    $6('__F.dup=1;true');await phone('dean','uB',BU);await push();try{await w6.$eval('Sync.pushAll()');}catch(e){}await settle();
+    t('pass 2 '+label+': opened again, pushed again and a write delivered twice: still ONE note, here and on the server',(srvNotes(capE)||[]).length===1&&(localNotes(capE)||[]).length===1);
+    await phone('pat','uB2',B2);
+    t('pass 2 '+label+': the other builder phone gets the note; nothing it saves brings the losing value back',(localNotes(capE)||[]).length===1&&shows(srvMeta()));
+    await phone('ana','uH',HO);
+    t('pass 2 '+label+': the homeowner’s phone never gets the note (see:[])',J(`(${P6}.items||[]).filter(function(i){return /^Your version/.test(i.cap);}).length`)===0);
+  }
+
+  /* ── 3 · the same, with signal back on a slow tower: the phone shows signal first, Firestore gets through later ── */
+  for(const [label,mine,srvChange,cap,shows] of [
+    ['(f) slow tower: the other phone CLEARED the contract total; this phone had CHANGED it',UI_SET('500000'),m=>{delete m.contractC;},'Your version: House contract total $500,000.00',m=>!('contractC' in m)],
+    ['(g) slow tower: this phone CLEARED the contract total; the other phone CHANGED it',UI_CLEAR,m=>{m.contractC=47000000;},'Your version: House contract total cleared',m=>m.contractC===47000000]]){
+    seed('new');const t0=Date.now();
+    await phone('deanT','uB',BU);$6('__F.offline();true');
+    $6(mine);await sleep(700);await settle();
+    const d=J(`__F.site('${SID}').doc`);srvChange(d.meta);d.updatedByUid='uB2';$6(`__F.putDoc('${SID}',${JSON.stringify(d)});true`);
+    /* the phone shows signal: "online" fires and the app tries to send at once; Firestore is still not through */
+    $6("__F.os=true;window.dispatchEvent(new Event('online'));true");await sleep(1200);
+    $6('__F.online({writesFirst:true});true');await sleep(600);await settle();await push();
+    t('pass 2 '+label+': the app waited for the pull (no write left before it), the house shows the server’s value, and nothing was refused',shows(srvMeta())&&refused()===0,JSON.stringify({m:srvMeta().contractC,w:houseW().length}));
+    okNote('pass 2 '+label,cap,t0);
+  }
+  /* the outbox still counts a held house (the sign-out warning and the pill rely on it) */
+  seed('new');await phone('deanU','uB',BU);$6('__F.offline();true');$6(UI_SET('510000'));await sleep(700);await settle();
+  t('pass 2: while the phone has no signal (or the server has not answered yet) the held house still counts as unsent',J(`Sync._behind()===true&&Sync.unsentHouses().indexOf('${SID}')>=0`)===true);
+  $6('__F.online();true');await sleep(300);await settle();try{await w6.$eval('Sync.pushAll()');}catch(e){}await settle();
+  t('pass 2: when the server answers, the held house goes once and nothing is left unsent',srvMeta().contractC===51000000&&J(`Sync._behind()===false&&Sync.unsentHouses().length===0`)===true,JSON.stringify(srvMeta().contractC));
+  /* not every collision is a note: edit against edit on the same field is still the server's (a choice for Peter) */
+  const ee=J(`(function(){var p=${P6};var sh=Sync._shadow['${SID}'];return houseKeepNotes(p,'contractC',1,2,_mh(3),null,[]).length;})()`);
+  t('pass 2: both phones CHANGING the contract total (no clear) keeps the server’s value with no note, as before (choice for Peter)',ee===0,JSON.stringify(ee));
+
+  /* ── 4 · the builder signs again after a homeowner's spec change (Peter's choice #1, confirmed 12/8) ── */
+  for(const R of ['old','new']){
+    seed(R);
+    await phone('deanR','uB',BU);await phone('patR','uB2',B2);await phone('crewR','uS',CR);
+    /* the homeowner answers specs on the signed plumbing packet: the specs now differ from the ones both signed */
+    await phone('anaR','uH',HO);
+    $6(`(function(){__F.writes=[];invalidatePacketSignaturesForTrade(${P6},'plumb');return true;})()`);await sleep(700);await settle();
+    let m=srvMeta();
+    t(R+' rules · re-sign: the homeowner’s spec answer is accepted; the builder’s sign-off is still on the server, the packet is marked changed',refused()===0&&!!((m.packetSignoff||{}).plumb||{}).builder&&(m.packetStale||{}).plumb===true&&m.packetSpecAt.plumb!==FP_OLD,JSON.stringify([m.packetSignoff,m.packetStale]));
+    await phone('crewR','uS',CR);await push();
+    t(R+' rules · re-sign: the crew phone pulls the change and takes nothing back (no delete, nothing refused)',delsSent().length===0&&refused()===0&&!!((srvMeta().packetSignoff||{}).plumb||{}).builder);
+    await phone('anaR','uH',HO);await push();
+    t(R+' rules · re-sign: the homeowner phone never takes back the builder’s sign-off',delsSent().indexOf('meta.packetSignoff.plumb.builder')<0&&!!((srvMeta().packetSignoff||{}).plumb||{}).builder);
+    await phone('deanR','uB',BU);await push();
+    m=srvMeta();const dd=delsSent();
+    t(R+' rules · re-sign: the builder’s phone that sees it takes back the builder’s sign-off and the crew’s acknowledgment through the one clear path (field deletes), accepted; the packet stays marked changed',
+      dd.indexOf('meta.packetSignoff.plumb.builder')>=0&&dd.indexOf('meta.packetWork.plumb')>=0&&!((m.packetSignoff||{}).plumb||{}).builder&&!(m.packetWork||{}).plumb&&(m.packetStale||{}).plumb===true&&refused()===0,JSON.stringify({dd,so:m.packetSignoff,pw:m.packetWork}));
+    t(R+' rules · re-sign: with the sentence a spec change already shows, and a log line',J('__toasts').indexOf('Specs changed — packet is not signed')>=0&&!!J(`(state.eventLog||[]).filter(function(e){return e.type==='packetResign';}).slice(-1)[0]`),JSON.stringify(J('__toasts')));
+    /* the second builder phone saw the old sign-off before; it pulls the cleared one and does nothing more */
+    await phone('patR','uB2',B2);await push();
+    t(R+' rules · re-sign: the second builder phone pulls it and sends nothing more',delsSent().length===0&&!J(`!!((${P6}.packetSignoff||{}).plumb||{}).builder`));
+    /* the builder signs the new specs: no phone takes it back (once per change; no loop between phones) */
+    await phone('deanR','uB',BU);$6(`(function(){setPacketSignoff(${P6},'plumb','builder',true);return true;})()`);await sleep(700);await settle();await push();
+    const at1=(((srvMeta().packetSignoff||{}).plumb||{}).builder||{}).at;
+    await phone('patR','uB2',B2);await push();await phone('crewR','uS',CR);await push();await phone('anaR','uH',HO);await push();await phone('deanR','uB',BU);await push();await phone('patR','uB2',B2);await push();
+    t(R+' rules · re-sign: the builder signs the new specs and it stays through every phone’s next pull and save (no loop)',typeof at1==='number'&&at1>7&&(((srvMeta().packetSignoff||{}).plumb||{}).builder||{}).at===at1&&delsSent().length===0,JSON.stringify([at1,srvMeta().packetSignoff]));
+  }
+  /* whichever builder phone pulls first clears; the other finds nothing to do (one delete in all) */
+  seed('new');await phone('deanQ','uB',BU);await phone('patQ','uB2',B2);
+  await phone('anaQ','uH',HO);$6(`(function(){invalidatePacketSignaturesForTrade(${P6},'plumb');return true;})()`);await sleep(700);await settle();
+  $6('__F.allW=[];true');
+  await phone('patQ','uB2',B2);await push();const d1=delsSent();
+  await phone('deanQ','uB',BU);await push();const d2=delsSent();
+  t('re-sign: two builder phones: the first to pull takes the sign-off back, the second sends nothing',d1.indexOf('meta.packetSignoff.plumb.builder')>=0&&d2.length===0&&!((srvMeta().packetSignoff||{}).plumb||{}).builder,JSON.stringify([d1,d2]));
+  /* not a spec change: nothing is taken back (a pull where the specs did not move, or the sign-off is newer than the change) */
+  const neg=J(`(function(){var p=${P6};var o=[];p.packetStale={plumb:true};p.packetSignoff={plumb:{builder:{by:'Dean Walsh',at:50}}};p.packetSpecAt={plumb:'{"sels":[],"docs":[]}'};
+    o.push(packetResignOnPull(p,packetSeen(p)));
+    var seen=packetSeen(p);p.packetSpecAt={plumb:${JSON.stringify(FP_OLD)}};p.packetSignoff={plumb:{builder:{by:'Dean Walsh',at:60}}};o.push(packetResignOnPull(p,seen));
+    o.push(!!p.packetSignoff.plumb.builder);return o;})()`);
+  t('re-sign: no spec change in the pull, or a sign-off made after the change: nothing is taken back',JSON.stringify(neg)==='[false,false,true]',JSON.stringify(neg));
+  try{$6('__F.stop();true');}catch(e){}
 })();
 
 /* ════ REPORT ════ */
