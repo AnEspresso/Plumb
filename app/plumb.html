@@ -5245,8 +5245,8 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.581.0 - Crew contacts and builder-only house details stay off crew and homeowner phones';   /* 12/9: 2.581.0 (Peter 12/9, Priority 1, the house-record privacy cleanup, app PR): each crew's contact details and notes, crew time off, the inbound email token, invoice alerts and the permit jurisdiction move to one builders-only record (sites/{id}/docs/site-private), and no member's email is kept on the house record. RESULTS-SITE-PRIVATE-APP.md */
-/* previous: 2.580.0 - A cleared house field clears on every phone, and each function is defined once. */
+const PLUMB_VERSION='2.582.0 - Crew time off reaches the builder calendar and the server keeps builder-only details off the house record';   /* 12/9: 2.582.0 (Peter 12/9, Priority 1, the rules PR): firestore.rules refuses the builders-only details back on the house record (time off, inbox token, invoice alerts, jurisdiction, crew contacts, member emails), and a crew's own time off gets its own record (crewoff) that its builders read. RESULTS-SITE-PRIVATE-RULES.md */
+/* previous: 2.581.0 - Crew contacts and builder-only house details stay off crew and homeowner phones. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5264,8 +5264,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1799553600000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.581.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799640000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.582.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -13057,6 +13057,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
         }
         /* #5 / #6 (2.512.0): ask for exactly what the rules let this role read */
         if(c.sub==='docs'&&siteRoleFor(p0)==='sub')q=q.where('data.aud','in',['subs','all']);
+        if(c.sub==='crewoff'&&siteRoleFor(p0)==='sub')q=q.where('data.byUid','==',String((state.session&&state.session.auth&&state.session.auth.uid)||this.uid||''));   /* 2.582.0: its own time off */
         if(c.sub==='docs'&&siteRoleFor(p0)==='client')q=q.where('data.aud','in',['homeowner','all']);
         if(c.sub==='inv'&&siteRoleFor(p0)==='client')q=q.where('data.status','in',INV_SEEN);
         /* 2.527.0: notes and logs, only the ones this phone may read */
@@ -13071,7 +13072,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
         if(!Array.isArray(p[c.f]))p[c.f]=[];
         const sh=this._shadow[sid]||(this._shadow[sid]={meta:'',colls:{}});sh.colls=sh.colls||{};const prev=sh.colls[c.sub]||(sh.colls[c.sub]={});
         const isSel=c.sub==='sel';const view=r=>isSel?selNoMoney(r):r;   // F-2: a selection syncs (and compares) without its money
-        const _nv=((c.sub==='inv'||c.sub==='pmts'||c.sub==='docs')&&this._notifReady[sid+c.sub])?Notify.snap(p):null;   /* 2.482.0 G3: pmts too; 2.512.0: documents (the crew's new-document notice) */
+        const _nv=((c.sub==='inv'||c.sub==='pmts'||c.sub==='docs'||c.sub==='crewoff')&&this._notifReady[sid+c.sub])?Notify.snap(p):null;   /* 2.582.0: crew time off (the builder's time-off notice) */   /* 2.482.0 G3: pmts too; 2.512.0: documents (the crew's new-document notice) */
         let changed=false;
         const conf={log:false,note:false,sel:false,bk:false,renum:false,add:[]};   /* 2.530.0: records this phone and another phone both changed */
         /* F-2: a phone that does not read selm keeps no selection money, even a copy saved before 2.463.0 */
@@ -13124,7 +13125,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
         if(conf.sel)toast('Someone else changed this selection too. Your version is saved in Field Notes.');
         if(conf.bk)toast('Someone else changed this booking too. Your dates are saved in Field Notes.');
         if(c.sub==='inv'&&changed){invOrder(p);if(_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}}
-        if((c.sub==='pmts'||c.sub==='docs')&&changed&&_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}
+        if((c.sub==='pmts'||c.sub==='docs'||c.sub==='crewoff')&&changed&&_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}
         this._notifReady[sid+c.sub]=true;                               // first snapshot is history, not news
         const got=this._pulled[sid]||(this._pulled[sid]={});
         if(!(snap.metadata&&snap.metadata.fromCache)&&!got[c.sub]){
@@ -13342,7 +13343,7 @@ const Notify={
     if(aud.indexOf('trade:')===0){if(sx.role!=='subs')return false;
       const sb=(p.subs||[]).find(x=>x.name===sx.name);return !!sb&&sb.specialty===aud.slice(6);}
     return false;},
-  snap(p){try{return JSON.parse(JSON.stringify({invoices:p.invoices||[],payments:(p.payments||[]).map(x=>({id:x.id,amount:x.amount,label:x.label||'',voidedAt:x.voidedAt||null,voidReason:x.voidReason||''})),subs:(p.subs||[]).map(x=>({id:x.id,name:x.name,specialty:x.specialty,cleared:x.cleared,specsDue:x.specsDue})),docs:(p.docs||[]).map(d=>({n:d.n,trade:d.trade||''})),bookings:(p.bookings||[]).map(b=>({id:b.id,subName:b.subName,start:b.start,end:b.end,note:b.note||'',status:b.status||''})),avail:(p.avail||[]).map(a=>({id:a.id,subName:a.subName,start:a.start,end:a.end}))}));}catch(e){return null;}},
+  snap(p){try{return JSON.parse(JSON.stringify({invoices:p.invoices||[],payments:(p.payments||[]).map(x=>({id:x.id,amount:x.amount,label:x.label||'',voidedAt:x.voidedAt||null,voidReason:x.voidReason||''})),subs:(p.subs||[]).map(x=>({id:x.id,name:x.name,specialty:x.specialty,cleared:x.cleared,specsDue:x.specsDue})),docs:(p.docs||[]).map(d=>({n:d.n,trade:d.trade||''})),bookings:(p.bookings||[]).map(b=>({id:b.id,subName:b.subName,start:b.start,end:b.end,note:b.note||'',status:b.status||''})),avail:(p.avail||[]).concat(p.crewOff||[]).map(a=>({id:a.id,subName:a.subName,start:a.start,end:a.end}))}));}catch(e){return null;}},
   /* pure: diff a site's meta before/after a remote merge → notice list */
   diffs(prev,next,site){
     const out=[];if(!prev||!next)return out;
@@ -13818,6 +13819,11 @@ const SYNC_COLLS=[
      shows (crew, trade, dates, status); the homeowner reads that copy and never the booking itself, which carries the
      crew's questions, notes and the private link to the crew's packet. */
   {f:'bookings',sub:'bkho',key:r=>String(r.id),rows:p=>((p&&p.bookings)||[]).filter(b=>b&&b.id!=null).map(bkHoRow),mirror:true},
+  /* 2.582.0 (Peter 12/9): crew time off. A crew blocks its own time from its Calendar: one record per entry,
+     sites/{id}/crewoff/{id} (rules: only the crew it belongs to writes it, by data.byUid; the builders and that crew read
+     it; never a homeowner or another crew). A builder phone reads every one and its calendar shows them with the
+     builders' own time-off list (allAvail). Never on the house record (a sync list is never in metaOf). */
+  {f:'crewOff',sub:'crewoff',key:r=>String(r.id),rows:p=>((p&&p.crewOff)||[]).filter(a=>a&&a.id!=null)},
   {f:'selections',sub:'sel',key:r=>String(r.id),rows:p=>((p&&p.selections)||[]).map(selNoMoney)},   // F-2: sel goes up without its money
   {f:'logs',sub:'logs',key:r=>'d'+String(r.date||r.t||'').replace(/[^\w]/g,''),rows:p=>seeRows(p,'logs'),see:true},
   {f:'payments',sub:'pmts',key:r=>String(r.id)},
@@ -14035,7 +14041,7 @@ function crewBkName(p){
 }
 function syncCollsFor(role){
   if(role==='sub')return SYNC_COLLS.filter(c=>c.sub!=='draws'&&c.sub!=='pmts'&&c.sub!=='mail'&&c.sub!=='costs'&&c.sub!=='inv'&&c.sub!=='selm'&&c.sub!=='invs'&&c.sub!=='bkho');
-  if(role==='client')return SYNC_COLLS.filter(c=>c.sub!=='draws'&&c.sub!=='mail'&&c.sub!=='costs'&&c.sub!=='invs'&&c.sub!=='bk');   /* 2.527.0: the schedule copy, never the bookings */
+  if(role==='client')return SYNC_COLLS.filter(c=>c.sub!=='draws'&&c.sub!=='mail'&&c.sub!=='costs'&&c.sub!=='invs'&&c.sub!=='bk'&&c.sub!=='crewoff');   /* 2.527.0: the schedule copy, never the bookings; 2.582.0: never crew time off */
   let cols=SYNC_COLLS.filter(c=>!c.mirror);   /* 2.527.0: a builder writes the homeowner's schedule copy and never holds it as bookings (2.561.0: a live builder reads it for its sync base only, see _mirrorBase and _canPush) */
   /* F-2: a builder without Money does not read costs or selection money; one
      without Invoices does not read invoices (Claude lock Q3). */
@@ -14165,6 +14171,7 @@ function diffSiteOps(sh,p){const ops=[];
     if((c.sub==='inv'||c.sub==='selm'||c.sub==='pmts'||c.sub==='docs'||c.sub==='invs'||c.sub==='draws')&&!syncWrites(p,c.sub))continue;   // F-2: only a money-gated builder writes money records; 2.512.0: only a builder writes documents and invite codes
     if(c.mirror&&siteRoleFor(p)!=='builder')continue;                 /* 2.527.0: only a builder writes the homeowner's schedule copy */
     if(c.sub==='bk'&&siteRoleFor(p)==='client')continue;              /* 2.527.0: the homeowner holds the copy, never writes a booking */
+    if(c.sub==='crewoff'&&siteRoleFor(p)!=='sub')continue;            /* 2.582.0: a builder reads crew time off and never writes it */
     const arr=c.rows?c.rows(p):(Array.isArray(p[c.f])?p[c.f]:[]);const cur={};arr.forEach(r=>{cur[c.key(r)]=r;});
     const prev=(sh.colls&&sh.colls[c.sub])||{};
     for(const k in cur){const rs=_syncHash(JSON.stringify(cur[k]));if(prev[k]!==rs)ops.push({kind:'set',sub:c.sub,id:k,data:cur[k]});}
@@ -20723,16 +20730,23 @@ function updateBooking(p,id,patch){const b=(p.bookings||[]).find(x=>x.id===id);i
   persist();logEvent('bookingEdited',b.subName);return b;}
 function deleteBooking(p,id){const i=(p.bookings||[]).findIndex(x=>x.id===id);if(i<0)return;
   const b=p.bookings.splice(i,1)[0];persist();logEvent('bookingRemoved',b.subName);try{renderToday();}catch(e){}}
+/* 2.582.0: a crew's own time off goes to p.crewOff (its own record, sites/{id}/crewoff), never the builders' list p.avail
+   (builders only, in site-private): named as the server stamped this crew on the house (the rule checks it) and carrying
+   its uid. A builder phone shows both lists (allAvail). */
 function addAvail(p,o){
-  p.avail=p.avail||[];
-  const a={id:'av_'+Math.random().toString(36).slice(2,9),subName:o.subName,trade:o.trade||'',
-    start:dayStart(o.start),end:dayStart(o.end!=null?o.end:o.start),note:(o.note||'').trim(),t:Date.now()};
+  const crew=siteRoleFor(p)==='sub';
+  const a={id:'av_'+Math.random().toString(36).slice(2,9),subName:crew?(crewBkName(p)||o.subName):o.subName,trade:String(o.trade||'').slice(0,40),
+    start:dayStart(o.start),end:dayStart(o.end!=null?o.end:o.start),note:(o.note||'').trim().slice(0,1000),t:Date.now()};
   if(a.end<a.start){const x=a.start;a.start=a.end;a.end=x;}
-  p.avail.push(a);persist();logEvent('availAdded',a.subName);return a;}
-function deleteAvail(p,id){const i=(p.avail||[]).findIndex(x=>x.id===id);if(i<0)return;p.avail.splice(i,1);persist();}
+  if(crew){a.byUid=availMeUid();p.crewOff=p.crewOff||[];p.crewOff.push(a);}else{p.avail=p.avail||[];p.avail.push(a);}
+  persist();logEvent('availAdded',a.subName);return a;}
+function deleteAvail(p,id){for(const k of ['avail','crewOff']){const i=(p[k]||[]).findIndex(x=>x.id===id);if(i>=0){p[k].splice(i,1);persist();return;}}}
+function availMeUid(){try{const s=state.session||{};return String((s.auth&&s.auth.uid)||(typeof Sync!=='undefined'&&Sync.uid)||'');}catch(e){return '';}}
+/* this crew's own entry: by name, or (its own record) by uid */
+function availMine(a){if(!calIsSub()||!a)return false;if(a.subName===(state.session||{}).name)return true;const u=availMeUid();return !!(u&&a.byUid&&a.byUid===u);}
 /* aggregate across every visible site */
 function allBookings(){const out=[];(state.projects||[]).forEach(p=>(p.bookings||[]).forEach(b=>out.push({...b,p})));return out;}
-function allAvail(){const seen={};const out=[];(state.projects||[]).forEach(p=>(p.avail||[]).forEach(a=>{if(seen[a.id])return;seen[a.id]=1;out.push({...a,p});}));return out;}
+function allAvail(){const seen={};const out=[];(state.projects||[]).forEach(p=>(p.avail||[]).concat(p.crewOff||[]).forEach(a=>{if(!a||seen[a.id])return;seen[a.id]=1;out.push({...a,p});}));return out;}   /* 2.582.0: and crew time off */
 function rosterNames(){const set={};(state.projects||[]).forEach(p=>(p.subs||[]).forEach(sb=>{if(sb.name)set[sb.name]={name:sb.name,trade:sb.specialty};}));
   ((orgPrefs()||{}).subRoster||[]).forEach(r=>{if(r.name&&!set[r.name])set[r.name]={name:r.name,trade:r.trade};});
   return Object.values(set);}
@@ -21074,7 +21088,7 @@ function idleBook(name){
   if(pid){document.getElementById('bkSite').value=String(pid);bkFillSubs(pid);}
   const sb=document.getElementById('bkSub');if(sb)sb.value=name;
   bkSyncBtns();bkRenderPacket();}
-function calMine(b){return !calIsSub()||b.subName===(state.session||{}).name;}
+function calMine(b){return !calIsSub()||b.subName===(state.session||{}).name||(!!b.byUid&&availMine(b));}
 function calConflictOnScreen(c){
   if(!c)return false;
   if(calCrewFilter&&c.name!==calCrewFilter)return false;
@@ -21334,7 +21348,7 @@ function renderDay(){
     return '<div class="row'+tap+'"'+oc+'><div class="row-main"><div class="row-title">'+esc(b.subName)+(cf[b.id]?' \u26a0':'')+'</div><div class="row-sub">'+esc(b.p.street||b.p.name)+' \u00b7 '+esc(specLabel(b.trade)||'')+' \u00b7 '+esc(fmtWin(b))+'</div>'+extra+acts+'</div><span class="row-aside'+(asideCls?' '+asideCls:'')+'">'+esc(BK_STATUS[st].label)+'</span>'+(calIsSub()?'':'<span class="row-chev">\u203a</span>')+'</div>';
   }).join('');
   h+=av.map(function(a){
-    return '<div class="row"><div class="row-main"><div class="row-title">'+esc(a.subName)+' \u2014 unavailable</div><div class="row-sub">'+esc(fmtWin(a))+(a.note?(' \u00b7 '+esc(a.note)):'')+'</div></div>'+(calIsSub()&&a.subName===(state.session||{}).name?'<button class="btn-quiet" onclick="event.stopPropagation();delAvail(\''+a.p.id+'\',\''+a.id+'\')">Remove</button>':'')+'</div>';
+    return '<div class="row"><div class="row-main"><div class="row-title">'+esc(a.subName)+' \u2014 unavailable</div><div class="row-sub">'+esc(fmtWin(a))+(a.note?(' \u00b7 '+esc(a.note)):'')+'</div></div>'+(availMine(a)?'<button class="btn-quiet" onclick="event.stopPropagation();delAvail(\''+a.p.id+'\',\''+a.id+'\')">Remove</button>':'')+'</div>';
   }).join('');
   if(!bs.length&&!av.length)h+='<div class="empty py-2 px-0">Nothing scheduled this day.</div>';
   if(calIsClient()){ /* read-only: no add, no idle roster */ }

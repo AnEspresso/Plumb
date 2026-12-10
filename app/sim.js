@@ -115,10 +115,10 @@ t('five z tokens are declared', SRC.indexOf('--z-nav:100')>=0&&SRC.indexOf('--z-
 
 /* ════ 1b · ROLE-AWARE SYNC SCOPING (functions live in app; Sync stays inert here) ════ */
 S('sync-scope');
-t('builder gets all twelve colls (2.512.0: docs and invs; 2.529.0: draws)', $("syncCollsFor('builder').map(c=>c.sub).join()") === 'items,bk,sel,logs,pmts,mail,costs,draws,inv,selm,docs,invs');
-t('sub skips pmts+mail+costs+inv+selm+invs, reads docs', $("syncCollsFor('sub').map(c=>c.sub).join()") === 'items,bk,sel,logs,docs');
+t('builder gets all thirteen colls (2.512.0: docs and invs; 2.529.0: draws; 2.582.0: crew time off)', $("syncCollsFor('builder').map(c=>c.sub).join()") === 'items,bk,crewoff,sel,logs,pmts,mail,costs,draws,inv,selm,docs,invs');
+t('sub skips pmts+mail+costs+inv+selm+invs, reads docs (2.582.0: and its own time off)', $("syncCollsFor('sub').map(c=>c.sub).join()") === 'items,bk,crewoff,sel,logs,docs');
 t('client skips mail+costs+invs, keeps inv+selm+docs; 2.527.0: reads the schedule copy (bkho), never the bookings', $("syncCollsFor('client').map(c=>c.sub).join()") === 'items,bkho,sel,logs,pmts,inv,selm,docs');
-t('unknown role defaults to all', $("syncCollsFor(null).map(c=>c.sub).join()") === 'items,bk,sel,logs,pmts,mail,costs,draws,inv,selm,docs,invs');
+t('unknown role defaults to all', $("syncCollsFor(null).map(c=>c.sub).join()") === 'items,bk,crewoff,sel,logs,pmts,mail,costs,draws,inv,selm,docs,invs');
 /* v2.211: bookings must merge per record, never ride the whole-site meta blob.
    The old behavior let a second device silently wipe bookings it had not seen. */
 t('bookings are a synced record collection', $("SYNC_COLLS.some(c=>c.f==='bookings'&&c.sub==='bk')")===true);
@@ -190,7 +190,7 @@ $("__g.gets=0;__g.attached=[];Sync.db=__mkdb(2);Sync._subSite('gateA');true");
 t('no listeners attach synchronously', $("__g.attached.length")===0);
 await new Promise(r=>setTimeout(r,250));
 t('gate retried through the ladder', $("__g.gets")===3);
-t('all twelve colls attach once doc lands (2.561.0: then the homeowner copy, read by a live builder for its sync base only)', $("__g.attached.join()")==='items,bk,sel,logs,pmts,mail,costs,draws,inv,selm,docs,invs,bkho');
+t('all thirteen colls attach once doc lands (2.561.0: then the homeowner copy, read by a live builder for its sync base only; 2.582.0: crew time off)', $("__g.attached.join()")==='items,bk,crewoff,sel,logs,pmts,mail,costs,draws,inv,selm,docs,invs,bkho');
 t('site marked listening after attach', $("!!Sync._listening['gateA']")===true);
 // (2) doc never lands: give up quietly, _listening cleared so a later docChange re-gates
 $("__g.gets=0;__g.attached=[];Sync.db=__mkdb(99);Sync._subSite('gateB');true");
@@ -201,20 +201,20 @@ t('give-up clears _listening (re-gate possible)', $("!Sync._listening['gateB']")
 // (3) offline: unavailable attaches immediately on cache
 $("__g.gets=0;__g.attached=[];Sync.db={collection:()=>({doc:()=>({get:()=>{__g.gets++;return Promise.reject({code:'unavailable'});},collection:sub=>({onSnapshot:(o,h,e)=>{if(typeof o==='function'){e=h;h=o;}__g.attached.push(sub);__g.errCbs[sub]=e;return ()=>{};}})})})};Sync._subSite('gateC');true");
 await new Promise(r=>setTimeout(r,80));
-t('offline attaches without retry ladder (2.561.0: 12 + the homeowner copy)', $("__g.gets")===1&&$("__g.attached.length")===13);
+t('offline attaches without retry ladder (2.561.0: 12 + the homeowner copy; 2.582.0: 13 + it)', $("__g.gets")===1&&$("__g.attached.length")===14);
 // (4) demo mode: gate is a no-op passthrough
 $("__g.gets=0;__g.attached=[];Sync.mode='demo';Sync.db=__mkdb(99);Sync._subSite('gateD');true");
 await new Promise(r=>setTimeout(r,60));
-t('demo attaches without any server get (2.561.0: demo does not read the homeowner copy, it never syncs)', $("__g.attached.length")===12&&$("__g.gets")===0);
+t('demo attaches without any server get (2.561.0: demo does not read the homeowner copy, it never syncs; 2.582.0: 13)', $("__g.attached.length")===13&&$("__g.gets")===0);
 $("Sync.mode='live';true");
 // (5) belt: first-generation denial is forgiven silently and re-attaches once
 $("localStorage.removeItem('plumb.errors');__g.gets=99;__g.attached=[];Sync.db=__mkdb(0);Sync._subSite('gateE');true");
 await new Promise(r=>setTimeout(r,80));
-t('gateE attached gen-1 (2.561.0: 12 + the homeowner copy)', $("__g.attached.length")===13);
+t('gateE attached gen-1 (2.561.0: 12 + the homeowner copy; 2.582.0: 13 + it)', $("__g.attached.length")===14);
 $("__g.attached=[];__g.errCbs['items']({code:'permission-denied'});true");
 t('gen-1 denial logs no rules alarm', $("devErrors().length")===0);
 await new Promise(r=>setTimeout(r,200));
-t('belt re-attached a second generation (2.561.0: 12 + the homeowner copy)', $("__g.attached.length")===13);
+t('belt re-attached a second generation (2.561.0: 12 + the homeowner copy; 2.582.0: 13 + it)', $("__g.attached.length")===14);
 t('re-arm consumed', $("Sync._reArmed['gateE']")===true);
 // (6) second-generation denial raises the real alarm
 $("__g.errCbs['items']({code:'permission-denied'});true");
@@ -5602,9 +5602,9 @@ await (async function(){
         metaInv:ops.some(function(o){return o.kind==='meta'&&'invoices' in o.data;}),selMoney:ops.some(function(o){return o.sub==='sel'&&SEL_MONEY_KEYS.some(function(k){return k in o.data;});}),colls:syncCollsFor(siteRoleFor(p)).map(function(c){return c.sub;}).join()};});
     state.session={role:'builder',name:'You'};return out;})()`);
   t('homeowner phone: never an inv or selm write, no invoices in meta, no money on sel',who.client.inv===0&&who.client.selm===0&&!who.client.metaInv&&!who.client.selMoney,JSON.stringify(who.client));
-  t('crew phone: does not listen to inv or selm and writes neither',who.crew.colls==='items,bk,sel,logs,docs'&&who.crew.inv+who.crew.selm===0&&!who.crew.metaInv&&!who.crew.selMoney,JSON.stringify(who.crew));
-  t('builder without Money (super): no costs, inv, selm or mail (2.484.0); writes none',who.super.colls==='items,bk,sel,logs,docs'&&who.super.inv+who.super.selm===0&&!who.super.selMoney,JSON.stringify(who.super));
-  t('Money-only builder (PM): selm yes, inv no (Claude lock Q3)',who.pm.colls==='items,bk,sel,logs,pmts,mail,costs,draws,selm,docs,invs'&&who.pm.inv===0&&who.pm.selm>0,JSON.stringify(who.pm));
+  t('crew phone: does not listen to inv or selm and writes neither',who.crew.colls==='items,bk,crewoff,sel,logs,docs'&&who.crew.inv+who.crew.selm===0&&!who.crew.metaInv&&!who.crew.selMoney,JSON.stringify(who.crew));
+  t('builder without Money (super): no costs, inv, selm or mail (2.484.0); writes none',who.super.colls==='items,bk,crewoff,sel,logs,docs'&&who.super.inv+who.super.selm===0&&!who.super.selMoney,JSON.stringify(who.super));
+  t('Money-only builder (PM): selm yes, inv no (Claude lock Q3)',who.pm.colls==='items,bk,crewoff,sel,logs,pmts,mail,costs,draws,selm,docs,invs'&&who.pm.inv===0&&who.pm.selm>0,JSON.stringify(who.pm));
 
   /* 5 · a fake Firestore that applies set/merge/deleteField like the server */
   $2(`(function(){
@@ -7228,7 +7228,7 @@ await (async function(){
   t('G3: a payment voided on an invoice tells the homeowner, with the reason',g3.length===1&&g3[0].title.indexOf('Payment no longer counted')===0&&g3[0].body.indexOf('Check bounced')>=0&&g3[0].body.indexOf('INV-007')>=0,JSON.stringify(g3));
   const g3b=JSON.parse(NDIFF({payments:[{id:'pz',amount:2000,label:'Deposit'}]},{payments:[{id:'pz',amount:2000,label:'Deposit',voidedAt:6,voidReason:'Entered twice'}]}));
   t('G3: a payment voided on the payments list tells the homeowner',g3b.length===1&&g3b[0].aud==='client'&&g3b[0].body.indexOf('Entered twice')>=0&&g3b[0].body.indexOf('Deposit')>=0,JSON.stringify(g3b));
-  t('G3: the notice snapshot carries payments and the pmts listener scans it',J("Array.isArray(Notify.snap({payments:[{id:'a',amount:1}]}).payments)")===true&&SRC.indexOf("if((c.sub==='pmts'||c.sub==='docs')&&changed&&_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}")>=0);
+  t('G3: the notice snapshot carries payments and the pmts listener scans it',J("Array.isArray(Notify.snap({payments:[{id:'a',amount:1}]}).payments)")===true&&SRC.indexOf("if((c.sub==='pmts'||c.sub==='docs'||c.sub==='crewoff')&&changed&&_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}")>=0);   /* 2.582.0: and crew time off */
   /* ---------- step 5: ready for Rules A2 (2.481.0); app side only, rules cases live in rulescheck.js ---------- */
   t('A2: the sync stamp carries the server time (M-7)',J("(function(){try{var s=Sync._stamp();return ('at' in s)&&typeof s.appV==='string'&&s.appV.split('.').length===3;}catch(e){return 'err '+e.message;}})()")===true);
   t('A2: every live money builder claims an invoice number, switch or not',SRC.indexOf("allowed(p){try{return !!(p&&typeof Sync")>=0&&SRC.indexOf("allowed(p){try{return !!(PaperTrail.on&&p")<0);
@@ -8247,8 +8247,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.581.0 and crew contacts and builder-only house details stay off crew and homeowner phones",/^2\.581\.0 - Crew contacts and builder-only house details stay off crew and homeowner phones$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.581.0'&&/CACHE\s*=\s*'plumb-v2\.581\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.582.0 and crew time off reaches the builder calendar and the server keeps builder-only details off the house record",/^2\.582\.0 - Crew time off reaches the builder calendar and the server keeps builder-only details off the house record$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.582.0'&&/CACHE\s*=\s*'plumb-v2\.582\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8789,8 +8789,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.581.0 - Crew contacts and builder-only house details stay off crew and homeowner phones with no apostrophe, semicolon or backslash",/^2\.581\.0 - Crew contacts and builder-only house details stay off crew and homeowner phones/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.581.0'&&/CACHE\s*=\s*'plumb-v2\.581\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799466400000);
+t("11: version starts 2.582.0 - Crew time off reaches the builder calendar and the server keeps builder-only details off the house record with no apostrophe, semicolon or backslash",/^2\.582\.0 - Crew time off reaches the builder calendar and the server keeps builder-only details off the house record/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.582.0'&&/CACHE\s*=\s*'plumb-v2\.582\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799553600000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -10545,6 +10545,116 @@ await (async function(){
     t('step 8: strip-member-emails.yml runs only by hand, is a dry run unless WRITE is typed, self-checks first, and the script loads the money guard and never prints an email',
       /^on:\n  workflow_dispatch:/m.test(Y)&&!/\n  (push|pull_request|schedule):/.test(Y)&&/STRIP_CONFIRM: \$\{\{ github\.event\.inputs\.write == 'WRITE' && '1' \|\| '0' \}\}/.test(Y)&&/--self-test/.test(Y)&&/installMoneyGuard\(firestoreModule\)/.test(SC)&&/process\.env\.STRIP_CONFIRM === '1'/.test(SC));}
   try{$7('__F.stop();true');}catch(e){}
+})();
+
+S('crew time off (2.582.0)');
+await (async function(){
+  /* Peter 12/9 (PR #197 review): a crew blocks its own time from its Calendar and its builders see it on theirs ("Time blocked,
+     your builder sees it on the calendar"). 2.582.0: the entry is its own record, sites/{id}/crewoff/{id}, written only by that crew
+     (rules, rulescheck (4)); builders read every one; a homeowner and other crews never do. Before, the crew's entry went to the
+     house record's time-off list, which the rules refused from a crew, so it never reached the builder. RESULTS-SITE-PRIVATE-RULES.md.
+     The netfake models the crewoff write rule: F.rules 'new' is this PR, 'old' the published rules (a crew writes only notes and logs).
+     Every probe catches its own error, so 2.581.0 fails checks here, not the sim. */
+  const w8=await boot();const $8=c=>w8.$eval(c);
+  const J=c=>{try{return JSON.parse($8("JSON.stringify((function(){try{return "+c+";}catch(e){return {err:String(e&&e.message)};}})())"));}catch(e){return {err:String(e&&e.message)};}};
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  w8.localStorage.setItem('plumb.mode','real');
+  $8(require(path.join(__dirname,'../scripts/netfake.cjs')));
+  Object.defineProperty(w8.navigator,'onLine',{configurable:true,get:()=>!!w8.__F.net});
+  $8("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
+  /* the crewoff write rule (firestore.rules 2.582.0, offWriteOk / offMine), on top of the fake's own */
+  $8(`(function(){var F=__F;var orig=F.rulesCheck;F.rulesCheck=function(sid,sub,id,before,after){if(sub!=='crewoff')return orig.apply(this,arguments);
+    var d=F.site(sid).doc||{};var r=(d.members||{})[F.uid];if(F.rules!=='new')return r==='builder'?null:'permission-denied';
+    if(r!=='sub')return 'permission-denied';var nm=(((d.meta||{}).memberInfo||{})[F.uid]||{}).name||'';var n=(after&&after.data)||{};
+    if(before&&((before.data||{}).byUid!==F.uid))return 'permission-denied';
+    var outer=Object.keys(after||{}).every(function(k){return ['data','updatedAt','updatedBy','updatedByUid'].indexOf(k)>=0;});
+    var inner=Object.keys(n).every(function(k){return ['id','subName','trade','start','end','note','t','byUid'].indexOf(k)>=0;});
+    return (outer&&inner&&n.id===id&&n.byUid===F.uid&&nm&&n.subName===nm&&typeof n.start==='number'&&typeof n.end==='number'&&typeof n.note==='string'&&n.note.length<=1000)?null:'permission-denied';};return true;})()`);
+  const settle=async()=>{let last='',same=0;for(let i=0;i<400&&same<8;i++){await sleep(50);let n='';try{n=$8("__F.writes.length+':'+Object.keys(Sync._pushing).length+':'+Object.keys(Sync._pushAgain).length+':'+Object.keys(Sync._held).length+':'+__F.held.length+':'+_syncBusy+':'+state.projects.length");}catch(e){n='x';}if(n===last)same++;else{same=0;last=n;}}};
+  const SID='h8';const P8=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const BU={role:'builder',name:'Dean Walsh',owner:true,auth:{uid:'uB'}};
+  const CR={role:'subs',name:'Clearwater Plumbing',auth:{uid:'uS'},member:{role:'sub',siteId:SID,name:'Clearwater Plumbing',trade:'plumb',subId:'s1'}};
+  const CR2={role:'subs',name:'Brightpath Electric',auth:{uid:'uS2'},member:{role:'sub',siteId:SID,name:'Brightpath Electric',trade:'elec',subId:'s2'}};
+  const HO={role:'client',site:SID,name:'Ana Ruiz',auth:{uid:'uH'}};
+  const NOTE='Larch job ran long, back Thursday';
+  const seed=(rules)=>$8(`(function(){var F=__F;F.srv={};F.phones={};F.cur=null;F.rules='${rules}';F.net=true;F.held=[];F.lostAck=0;F.dup=0;F.refuse=null;
+    var mem={uB:'builder',uS:'sub',uS2:'sub',uH:'client'};
+    F.site('${SID}').doc={mode:'live',id:'${SID}',meta:{id:'${SID}',name:'8 Birch Ct',street:'8 Birch Ct',nextId:10,t:1,phase:'framing',stageDone:{site:true},
+      subs:[{id:'s1',name:'Clearwater Plumbing',specialty:'plumb',cleared:null},{id:'s2',name:'Brightpath Electric',specialty:'elec',cleared:null}],members:mem,
+      memberInfo:{uB:{name:'Dean Walsh',rpRole:'owner'},uS:{name:'Clearwater Plumbing',trade:'plumb',subId:'s1'},uS2:{name:'Brightpath Electric',trade:'elec',subId:'s2'},uH:{name:'Ana Ruiz'}}},
+      members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+    F.site('${SID}').colls.items={};F.site('${SID}').colls.logs={};return true;})()`);
+  const phone=async(k,uid,s)=>{$8(`__F.phone(${JSON.stringify(k)},${JSON.stringify(uid)},${JSON.stringify(s)});__toasts.length=0;true`);await settle();$8(`state.activeId='${SID}';true`);};
+  const push=async()=>{try{await w8.$eval(`Sync._pushOne(${P8})`);}catch(e){}await settle();};
+  const offSrv=()=>J(`(function(){var c=(__F.site('${SID}').colls||{}).crewoff||{};return Object.keys(c).map(function(k){return Object.assign({_id:k},c[k]);});})()`);
+  const meta=()=>J(`(__F.site('${SID}').doc||{}).meta||{}`);
+  /* the crew's Calendar: Block time, the dates, a note, Save (bkSave) */
+  const blockTime=(d1,d2)=>J(`(function(){openBk(null);var g=function(i){return document.getElementById(i);};g('bkSite').innerHTML='<option value="${SID}">8 Birch Ct</option>';g('bkSite').value='${SID}';
+    g('bkStart').value='${d1}';g('bkEnd').value='${d2}';g('bkNote').value=${JSON.stringify(NOTE)};try{bkSave();}catch(e){return {err:'bkSave: '+String(e&&e.message)};}return {toasts:__toasts.slice()};})()`);
+  const onCal=()=>J(`(function(){var a=(typeof calVisibleAvail==='function'?calVisibleAvail():allAvail()).filter(function(x){return x.p&&String(x.p.id)==='${SID}';});return a.map(function(x){return {id:x.id,subName:x.subName,note:x.note,start:x.start};});})()`);
+  const listeners=()=>J(`__F.L.filter(function(l){return !l.dead&&l.sub==='crewoff';}).map(function(l){return l.flt||null;})`);
+  const DAY1=Date.parse('2031-06-10T12:00:00');
+
+  /* ── a crew blocks time (rules published) ── */
+  seed('new');
+  await phone('crewA','uS',CR);
+  const bt=blockTime('2031-06-10','2031-06-11');await sleep(300);await settle();await push();
+  let os=offSrv(),m=meta();
+  t('the crew’s Block time (Calendar, Save) shows its usual words and nothing about a refusal',!!bt&&!bt.err&&(bt.toasts||[]).some(x=>/^Time blocked/.test(x))&&!J('__toasts').some(x=>/^Not saved/.test(x)),JSON.stringify([bt,J('__toasts')]));
+  t('it is written as the crew’s own time-off record (sites/{id}/crewoff/{id}): its uid, the name the server stamped for it, the dates and the note; nothing else',
+    os.length===1&&os[0].data&&os[0].data.byUid==='uS'&&os[0].data.subName==='Clearwater Plumbing'&&os[0].data.id===os[0]._id&&os[0].data.note===NOTE&&os[0].data.start===DAY1-12*36e5&&
+    Object.keys(os[0].data).every(k=>['id','subName','trade','start','end','note','t','byUid'].includes(k)),JSON.stringify(os));
+  t('the house record carries no time off (every crew and homeowner reads it)',!('avail' in m)&&!JSON.stringify(m).includes(NOTE),JSON.stringify(Object.keys(m)));
+  t('the crew still sees its own time off on its calendar',onCal().some(a=>a.note===NOTE),JSON.stringify(onCal()));
+  t('the crew phone listens to its own time off only (data.byUid == its uid, what the rules let it read)',JSON.stringify(listeners())===JSON.stringify([['data.byUid','==','uS']]),JSON.stringify(listeners()));
+  const offId=(os[0]||{})._id||'';
+
+  /* ── the builder's calendar shows it ── */
+  await phone('dean','uB',BU);
+  t('the builder phone gets it: the crew’s time off is on the builder calendar (calVisibleAvail), with its note',onCal().some(a=>a.id===offId&&a.subName==='Clearwater Plumbing'&&a.note===NOTE),JSON.stringify(onCal()));
+  t('scheduling sees it: the crew is not offered as free on a blocked day (idleSubs)',J(`(function(){return idleSubs(${DAY1}).map(function(n){return n.name;});})()`).indexOf('Clearwater Plumbing')<0,JSON.stringify(J(`idleSubs(${DAY1}).map(function(n){return n.name;})`)));
+  t('the builder phone listens to every crew’s time off and writes none (it never sends a crew’s record)',JSON.stringify(listeners())==='[null]'&&!J('__F.writes').some(w=>/\/crewoff\//.test(w.path)),JSON.stringify([listeners(),J('__F.writes').map(w=>w.path)]));
+  t('... and does not copy it into the builders-only record or the house record',!JSON.stringify(J(`((__F.site('${SID}').colls||{}).docs||{})`)).includes(NOTE)&&!JSON.stringify(meta()).includes(NOTE));
+  /* the crew blocks more time while the builder phone is open: the builder gets the time-off notice it already had */
+  $8(`__F.put('${SID}','crewoff','av_live',{data:{id:'av_live',subName:'Clearwater Plumbing',trade:'plumb',start:${DAY1+7*864e5},end:${DAY1+7*864e5},note:'',t:2,byUid:'uS'},updatedAt:2,updatedBy:'dev_crewA',updatedByUid:'uS'});true`);await sleep(200);await settle();
+  t('crew time off added while the builder phone is open: on its calendar at once, and the builder gets the “blocked time off” notice',onCal().some(a=>a.id==='av_live')&&J('Notify.list().map(function(n){return n.key;})').indexOf('av:av_live')>=0,JSON.stringify([onCal().map(a=>a.id),J('Notify.list().map(function(n){return n.key;})')]));
+
+  /* ── nobody else ── */
+  await phone('anaA','uH',HO);
+  t('the homeowner phone never asks for crew time off and holds none (its calendar shows no time off)',listeners().length===0&&J(`((${P8}||{}).crewOff||[]).length`)===0&&onCal().length===0&&!J('JSON.stringify(state)').includes(NOTE),JSON.stringify([listeners(),onCal()]));
+  await phone('crewB','uS2',CR2);
+  t('another crew’s phone asks for its own time off only and never gets the first crew’s',JSON.stringify(listeners())===JSON.stringify([['data.byUid','==','uS2']])&&!J('JSON.stringify(state)').includes(NOTE),JSON.stringify(listeners()));
+
+  /* ── the crew takes it back ── */
+  await phone('crewA','uS',CR);
+  J(`(function(){delAvail('${SID}','${offId}');return true;})()`);await sleep(300);await settle();await push();
+  t('the crew removes its time off (Remove): the record leaves the server',!offSrv().some(x=>x._id===offId),JSON.stringify(offSrv().map(x=>x._id)));
+  await phone('dean','uB',BU);
+  t('... and leaves the builder calendar',!onCal().some(a=>a.id===offId),JSON.stringify(onCal()));
+
+  /* ── before Peter publishes the rules: the server refuses the crew's write, handled like every refused save ── */
+  seed('old');
+  await phone('crewO','uS',CR);
+  blockTime('2031-06-10','2031-06-10');await sleep(300);await settle();await push();
+  t('rules not published yet: the crew’s write is refused, set aside and shown with the usual “Not saved” words (no new wording), its entry stays on its own phone, and nothing reaches the house record',
+    offSrv().length===0&&J('__toasts').some(x=>/^Not saved/.test(x))&&J('Object.keys(Sync._refused).some(function(k){return Sync._refused[k].sub==="crewoff";})')===true&&onCal().length===1&&!('avail' in meta()),JSON.stringify([offSrv(),J('__toasts'),onCal().length]));
+
+  /* ── levers: the rules the app relies on ── */
+  for(const rf of ['firestore.rules','firestore-next.rules']){const RS=fs.readFileSync(path.join(__dirname,'..',rf),'utf8');
+    t(rf+': crew time off is a strict collection with its own lines (newColl, read by builders or its own crew, written only by that crew), and the house record refuses the builders’ details on create and on every update',
+      /function newColl\(\)[^\n]*'crewoff'/.test(RS)&&/allow read: if recordColl == 'crewoff' && signedIn\(\) && sScoped\(\) && \(sRole\(\) == 'builder' \|\| offMine\(\)\);/.test(RS)&&
+      /n\.get\('byUid', ''\) == uid\(\)/.test(RS)&&/n\.get\('subName', ''\) == sInfo\(\)\.get\('name', ''\)/.test(RS)&&
+      /&& housePrivOk\(request\.resource\.data, \{\}\);/.test(RS)&&/&& housePrivOk\(request\.resource\.data, resource\.data\)/.test(RS)&&
+      /rowKeys\(s\)\.hasOnly\(\['id', 'name', 'specialty', 'cleared', 'specsDue', 'specsDueBy'\]\)/.test(RS));}
+  t('rules and app agree on the public crew row: the rules’ list is the app’s sitePrivKeys().pub',
+    JSON.stringify(J('typeof sitePrivKeys==="function"?sitePrivKeys().pub:null'))===JSON.stringify(['id','name','specialty','cleared','specsDue','specsDueBy'])&&
+    fs.readFileSync(path.join(__dirname,'../firestore.rules'),'utf8').includes("hasOnly(['id', 'name', 'specialty', 'cleared', 'specsDue', 'specsDueBy'])"));
+  t('rules and app agree on the builders’ four fields: the rules’ list is the app’s sitePrivKeys().top',
+    JSON.stringify(J('typeof sitePrivKeys==="function"?sitePrivKeys().top:null'))===JSON.stringify(['avail','inboxToken','billers','jurisdiction'])&&
+    fs.readFileSync(path.join(__dirname,'../firestore.rules'),'utf8').includes("['avail', 'inboxToken', 'billers', 'jurisdiction'].toSet()"));
+  t('a crew time-off entry carries only the keys the rule takes (addAvail on a crew phone)',(()=>{const r=J(`(function(){var p={id:'x',subs:[],memberInfo:{}};var s=state.session;state.session={role:'subs',name:'C',auth:{uid:'u9'}};var a;try{a=addAvail(p,{subName:'C',trade:'plumb',start:1,end:2,note:'n'});}finally{state.session=s;}return {a:a,avail:p.avail||null};})()`);
+    return !!r&&!r.err&&r.avail===null&&Object.keys(r.a).every(k=>['id','subName','trade','start','end','note','t','byUid'].includes(k))&&r.a.byUid==='u9';})());
+  try{$8('__F.stop();true');}catch(e){}
 })();
 
 /* ════ REPORT ════ */
