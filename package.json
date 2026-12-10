@@ -20,7 +20,11 @@
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "5.0.2",
+    "@stryker-mutator/core": "10.1.1",
+    "@types/node": "26.6.5",
     "firebase": "12.19.0",
-    "firebase-tools": "15.31.0"
+    "firebase-tools": "15.31.0",
+    "jsdom": "31.1.0",
+    "typescript": "5.9.3"
   }
 }
