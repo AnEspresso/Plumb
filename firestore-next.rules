@@ -200,6 +200,331 @@ service cloud.firestore {
         let n = request.resource.data.get('meta', {});
         return !n.keys().hasAny([k]) || (n.get(k, null) is list && n.get(k, []).size() == 0);
       }
+      /* 2.582.0 (Peter 12/9, Priority 1, the rules PR): every crew and homeowner on a house reads its house record.
+         2.581.0 moved each crew's contact details and notes, crew time off (avail), the inbound email token, invoice
+         alerts (billers) and the permit jurisdiction to the builders-only record sites/{id}/docs/site-private (aud
+         team, docAudOk), and stopped writing member emails. These refuse any write that puts them back. They sit on
+         the write itself, not in builderHouseOk: the owner has no meta allowlist.
+         - The four fields: a write may keep an old value exactly as it is, or remove it. It never adds or changes one.
+         - A changed crew list carries each crew's public row only: id, name, specialty, cleared, and the specs
+           deadline crews and homeowners are shown (specsDue, specsDueBy; Peter 12/9). At most 60 rows. An unchanged
+           old list is fine.
+         - No new email on anyone in memberInfo (meta, and the old top-level copy). An old one may stay as it is (until
+           strip-member-emails.yml removes it) or go. At most 60 people when memberInfo changes. Measured in the emulator:
+           60 crew rows on a teammate's save; 60 people with no email; before the strip, 14 people when 9 still carry
+           an old email (22 when one does), past which the save runs out of the expression budget. So run the strip
+           before these rules are published: then every house is the cheap case. */
+      function privTopKeptOk(n, o) {
+        return n.diff(o).affectedKeys().intersection(['avail', 'inboxToken', 'billers', 'jurisdiction'].toSet())
+          .intersection(n.keys().toSet()).size() == 0;
+      }
+      /* rowKeys(v): every key of the maps in a list of up to 60 (crew rows, or the people in memberInfo), as one list.
+         Rules have no loops, and each row checked on its own costs about ten expressions: 60 rows ran past Firestore's
+         1,000-expression limit on a teammate's save (measured in the emulator). So the keys are gathered ten rows at a
+         time and tested once. A block past the end of the list is one compare; the last partial block reads the last
+         ten rows (some twice, which changes nothing). */
+      function rowKeys0(v) {
+        return v.size() <= 0 ? [] : (v.size() >= 10
+          ? v[0].keys()
+            .concat(v[1].keys())
+            .concat(v[2].keys())
+            .concat(v[3].keys())
+            .concat(v[4].keys())
+            .concat(v[5].keys())
+            .concat(v[6].keys())
+            .concat(v[7].keys())
+            .concat(v[8].keys())
+            .concat(v[9].keys())
+          : (v.size() > 0 ? v[0].keys() : [])
+            .concat((v.size() > 1 ? v[1].keys() : []))
+            .concat((v.size() > 2 ? v[2].keys() : []))
+            .concat((v.size() > 3 ? v[3].keys() : []))
+            .concat((v.size() > 4 ? v[4].keys() : []))
+            .concat((v.size() > 5 ? v[5].keys() : []))
+            .concat((v.size() > 6 ? v[6].keys() : []))
+            .concat((v.size() > 7 ? v[7].keys() : []))
+            .concat((v.size() > 8 ? v[8].keys() : []))
+            .concat((v.size() > 9 ? v[9].keys() : [])));
+      }
+      function rowKeys1(v) {
+        return v.size() <= 10 ? [] : (v.size() >= 20
+          ? v[10].keys()
+            .concat(v[11].keys())
+            .concat(v[12].keys())
+            .concat(v[13].keys())
+            .concat(v[14].keys())
+            .concat(v[15].keys())
+            .concat(v[16].keys())
+            .concat(v[17].keys())
+            .concat(v[18].keys())
+            .concat(v[19].keys())
+          : v[v.size() - 10].keys()
+            .concat(v[v.size() - 9].keys())
+            .concat(v[v.size() - 8].keys())
+            .concat(v[v.size() - 7].keys())
+            .concat(v[v.size() - 6].keys())
+            .concat(v[v.size() - 5].keys())
+            .concat(v[v.size() - 4].keys())
+            .concat(v[v.size() - 3].keys())
+            .concat(v[v.size() - 2].keys())
+            .concat(v[v.size() - 1].keys()));
+      }
+      function rowKeys2(v) {
+        return v.size() <= 20 ? [] : (v.size() >= 30
+          ? v[20].keys()
+            .concat(v[21].keys())
+            .concat(v[22].keys())
+            .concat(v[23].keys())
+            .concat(v[24].keys())
+            .concat(v[25].keys())
+            .concat(v[26].keys())
+            .concat(v[27].keys())
+            .concat(v[28].keys())
+            .concat(v[29].keys())
+          : v[v.size() - 10].keys()
+            .concat(v[v.size() - 9].keys())
+            .concat(v[v.size() - 8].keys())
+            .concat(v[v.size() - 7].keys())
+            .concat(v[v.size() - 6].keys())
+            .concat(v[v.size() - 5].keys())
+            .concat(v[v.size() - 4].keys())
+            .concat(v[v.size() - 3].keys())
+            .concat(v[v.size() - 2].keys())
+            .concat(v[v.size() - 1].keys()));
+      }
+      function rowKeys3(v) {
+        return v.size() <= 30 ? [] : (v.size() >= 40
+          ? v[30].keys()
+            .concat(v[31].keys())
+            .concat(v[32].keys())
+            .concat(v[33].keys())
+            .concat(v[34].keys())
+            .concat(v[35].keys())
+            .concat(v[36].keys())
+            .concat(v[37].keys())
+            .concat(v[38].keys())
+            .concat(v[39].keys())
+          : v[v.size() - 10].keys()
+            .concat(v[v.size() - 9].keys())
+            .concat(v[v.size() - 8].keys())
+            .concat(v[v.size() - 7].keys())
+            .concat(v[v.size() - 6].keys())
+            .concat(v[v.size() - 5].keys())
+            .concat(v[v.size() - 4].keys())
+            .concat(v[v.size() - 3].keys())
+            .concat(v[v.size() - 2].keys())
+            .concat(v[v.size() - 1].keys()));
+      }
+      function rowKeys4(v) {
+        return v.size() <= 40 ? [] : (v.size() >= 50
+          ? v[40].keys()
+            .concat(v[41].keys())
+            .concat(v[42].keys())
+            .concat(v[43].keys())
+            .concat(v[44].keys())
+            .concat(v[45].keys())
+            .concat(v[46].keys())
+            .concat(v[47].keys())
+            .concat(v[48].keys())
+            .concat(v[49].keys())
+          : v[v.size() - 10].keys()
+            .concat(v[v.size() - 9].keys())
+            .concat(v[v.size() - 8].keys())
+            .concat(v[v.size() - 7].keys())
+            .concat(v[v.size() - 6].keys())
+            .concat(v[v.size() - 5].keys())
+            .concat(v[v.size() - 4].keys())
+            .concat(v[v.size() - 3].keys())
+            .concat(v[v.size() - 2].keys())
+            .concat(v[v.size() - 1].keys()));
+      }
+      function rowKeys5(v) {
+        return v.size() <= 50 ? [] : (v.size() >= 60
+          ? v[50].keys()
+            .concat(v[51].keys())
+            .concat(v[52].keys())
+            .concat(v[53].keys())
+            .concat(v[54].keys())
+            .concat(v[55].keys())
+            .concat(v[56].keys())
+            .concat(v[57].keys())
+            .concat(v[58].keys())
+            .concat(v[59].keys())
+          : v[v.size() - 10].keys()
+            .concat(v[v.size() - 9].keys())
+            .concat(v[v.size() - 8].keys())
+            .concat(v[v.size() - 7].keys())
+            .concat(v[v.size() - 6].keys())
+            .concat(v[v.size() - 5].keys())
+            .concat(v[v.size() - 4].keys())
+            .concat(v[v.size() - 3].keys())
+            .concat(v[v.size() - 2].keys())
+            .concat(v[v.size() - 1].keys()));
+      }
+      function rowKeys(v) {
+        return rowKeys0(v).concat(rowKeys1(v)).concat(rowKeys2(v)).concat(rowKeys3(v)).concat(rowKeys4(v)).concat(rowKeys5(v));
+      }
+      /* Only on a house whose memberInfo still carries an old email (until strip-member-emails.yml has run): each
+         person's email must be the one already there. Exact, person by person, ten at a time. */
+      function mailsKept0(nm, om, ks) {
+        return ks.size() <= 0 || (ks.size() >= 10
+          ? ((!('email' in nm[ks[0]]) || nm[ks[0]].email == om.get(ks[0], {}).get('email', null))
+            && (!('email' in nm[ks[1]]) || nm[ks[1]].email == om.get(ks[1], {}).get('email', null))
+            && (!('email' in nm[ks[2]]) || nm[ks[2]].email == om.get(ks[2], {}).get('email', null))
+            && (!('email' in nm[ks[3]]) || nm[ks[3]].email == om.get(ks[3], {}).get('email', null))
+            && (!('email' in nm[ks[4]]) || nm[ks[4]].email == om.get(ks[4], {}).get('email', null))
+            && (!('email' in nm[ks[5]]) || nm[ks[5]].email == om.get(ks[5], {}).get('email', null))
+            && (!('email' in nm[ks[6]]) || nm[ks[6]].email == om.get(ks[6], {}).get('email', null))
+            && (!('email' in nm[ks[7]]) || nm[ks[7]].email == om.get(ks[7], {}).get('email', null))
+            && (!('email' in nm[ks[8]]) || nm[ks[8]].email == om.get(ks[8], {}).get('email', null))
+            && (!('email' in nm[ks[9]]) || nm[ks[9]].email == om.get(ks[9], {}).get('email', null)))
+          : ((ks.size() <= 0 || (!('email' in nm[ks[0]]) || nm[ks[0]].email == om.get(ks[0], {}).get('email', null)))
+            && (ks.size() <= 1 || (!('email' in nm[ks[1]]) || nm[ks[1]].email == om.get(ks[1], {}).get('email', null)))
+            && (ks.size() <= 2 || (!('email' in nm[ks[2]]) || nm[ks[2]].email == om.get(ks[2], {}).get('email', null)))
+            && (ks.size() <= 3 || (!('email' in nm[ks[3]]) || nm[ks[3]].email == om.get(ks[3], {}).get('email', null)))
+            && (ks.size() <= 4 || (!('email' in nm[ks[4]]) || nm[ks[4]].email == om.get(ks[4], {}).get('email', null)))
+            && (ks.size() <= 5 || (!('email' in nm[ks[5]]) || nm[ks[5]].email == om.get(ks[5], {}).get('email', null)))
+            && (ks.size() <= 6 || (!('email' in nm[ks[6]]) || nm[ks[6]].email == om.get(ks[6], {}).get('email', null)))
+            && (ks.size() <= 7 || (!('email' in nm[ks[7]]) || nm[ks[7]].email == om.get(ks[7], {}).get('email', null)))
+            && (ks.size() <= 8 || (!('email' in nm[ks[8]]) || nm[ks[8]].email == om.get(ks[8], {}).get('email', null)))
+            && (ks.size() <= 9 || (!('email' in nm[ks[9]]) || nm[ks[9]].email == om.get(ks[9], {}).get('email', null)))));
+      }
+      function mailsKept1(nm, om, ks) {
+        return ks.size() <= 10 || (ks.size() >= 20
+          ? ((!('email' in nm[ks[10]]) || nm[ks[10]].email == om.get(ks[10], {}).get('email', null))
+            && (!('email' in nm[ks[11]]) || nm[ks[11]].email == om.get(ks[11], {}).get('email', null))
+            && (!('email' in nm[ks[12]]) || nm[ks[12]].email == om.get(ks[12], {}).get('email', null))
+            && (!('email' in nm[ks[13]]) || nm[ks[13]].email == om.get(ks[13], {}).get('email', null))
+            && (!('email' in nm[ks[14]]) || nm[ks[14]].email == om.get(ks[14], {}).get('email', null))
+            && (!('email' in nm[ks[15]]) || nm[ks[15]].email == om.get(ks[15], {}).get('email', null))
+            && (!('email' in nm[ks[16]]) || nm[ks[16]].email == om.get(ks[16], {}).get('email', null))
+            && (!('email' in nm[ks[17]]) || nm[ks[17]].email == om.get(ks[17], {}).get('email', null))
+            && (!('email' in nm[ks[18]]) || nm[ks[18]].email == om.get(ks[18], {}).get('email', null))
+            && (!('email' in nm[ks[19]]) || nm[ks[19]].email == om.get(ks[19], {}).get('email', null)))
+          : ((ks.size() <= 10 || (!('email' in nm[ks[10]]) || nm[ks[10]].email == om.get(ks[10], {}).get('email', null)))
+            && (ks.size() <= 11 || (!('email' in nm[ks[11]]) || nm[ks[11]].email == om.get(ks[11], {}).get('email', null)))
+            && (ks.size() <= 12 || (!('email' in nm[ks[12]]) || nm[ks[12]].email == om.get(ks[12], {}).get('email', null)))
+            && (ks.size() <= 13 || (!('email' in nm[ks[13]]) || nm[ks[13]].email == om.get(ks[13], {}).get('email', null)))
+            && (ks.size() <= 14 || (!('email' in nm[ks[14]]) || nm[ks[14]].email == om.get(ks[14], {}).get('email', null)))
+            && (ks.size() <= 15 || (!('email' in nm[ks[15]]) || nm[ks[15]].email == om.get(ks[15], {}).get('email', null)))
+            && (ks.size() <= 16 || (!('email' in nm[ks[16]]) || nm[ks[16]].email == om.get(ks[16], {}).get('email', null)))
+            && (ks.size() <= 17 || (!('email' in nm[ks[17]]) || nm[ks[17]].email == om.get(ks[17], {}).get('email', null)))
+            && (ks.size() <= 18 || (!('email' in nm[ks[18]]) || nm[ks[18]].email == om.get(ks[18], {}).get('email', null)))
+            && (ks.size() <= 19 || (!('email' in nm[ks[19]]) || nm[ks[19]].email == om.get(ks[19], {}).get('email', null)))));
+      }
+      function mailsKept2(nm, om, ks) {
+        return ks.size() <= 20 || (ks.size() >= 30
+          ? ((!('email' in nm[ks[20]]) || nm[ks[20]].email == om.get(ks[20], {}).get('email', null))
+            && (!('email' in nm[ks[21]]) || nm[ks[21]].email == om.get(ks[21], {}).get('email', null))
+            && (!('email' in nm[ks[22]]) || nm[ks[22]].email == om.get(ks[22], {}).get('email', null))
+            && (!('email' in nm[ks[23]]) || nm[ks[23]].email == om.get(ks[23], {}).get('email', null))
+            && (!('email' in nm[ks[24]]) || nm[ks[24]].email == om.get(ks[24], {}).get('email', null))
+            && (!('email' in nm[ks[25]]) || nm[ks[25]].email == om.get(ks[25], {}).get('email', null))
+            && (!('email' in nm[ks[26]]) || nm[ks[26]].email == om.get(ks[26], {}).get('email', null))
+            && (!('email' in nm[ks[27]]) || nm[ks[27]].email == om.get(ks[27], {}).get('email', null))
+            && (!('email' in nm[ks[28]]) || nm[ks[28]].email == om.get(ks[28], {}).get('email', null))
+            && (!('email' in nm[ks[29]]) || nm[ks[29]].email == om.get(ks[29], {}).get('email', null)))
+          : ((ks.size() <= 20 || (!('email' in nm[ks[20]]) || nm[ks[20]].email == om.get(ks[20], {}).get('email', null)))
+            && (ks.size() <= 21 || (!('email' in nm[ks[21]]) || nm[ks[21]].email == om.get(ks[21], {}).get('email', null)))
+            && (ks.size() <= 22 || (!('email' in nm[ks[22]]) || nm[ks[22]].email == om.get(ks[22], {}).get('email', null)))
+            && (ks.size() <= 23 || (!('email' in nm[ks[23]]) || nm[ks[23]].email == om.get(ks[23], {}).get('email', null)))
+            && (ks.size() <= 24 || (!('email' in nm[ks[24]]) || nm[ks[24]].email == om.get(ks[24], {}).get('email', null)))
+            && (ks.size() <= 25 || (!('email' in nm[ks[25]]) || nm[ks[25]].email == om.get(ks[25], {}).get('email', null)))
+            && (ks.size() <= 26 || (!('email' in nm[ks[26]]) || nm[ks[26]].email == om.get(ks[26], {}).get('email', null)))
+            && (ks.size() <= 27 || (!('email' in nm[ks[27]]) || nm[ks[27]].email == om.get(ks[27], {}).get('email', null)))
+            && (ks.size() <= 28 || (!('email' in nm[ks[28]]) || nm[ks[28]].email == om.get(ks[28], {}).get('email', null)))
+            && (ks.size() <= 29 || (!('email' in nm[ks[29]]) || nm[ks[29]].email == om.get(ks[29], {}).get('email', null)))));
+      }
+      function mailsKept3(nm, om, ks) {
+        return ks.size() <= 30 || (ks.size() >= 40
+          ? ((!('email' in nm[ks[30]]) || nm[ks[30]].email == om.get(ks[30], {}).get('email', null))
+            && (!('email' in nm[ks[31]]) || nm[ks[31]].email == om.get(ks[31], {}).get('email', null))
+            && (!('email' in nm[ks[32]]) || nm[ks[32]].email == om.get(ks[32], {}).get('email', null))
+            && (!('email' in nm[ks[33]]) || nm[ks[33]].email == om.get(ks[33], {}).get('email', null))
+            && (!('email' in nm[ks[34]]) || nm[ks[34]].email == om.get(ks[34], {}).get('email', null))
+            && (!('email' in nm[ks[35]]) || nm[ks[35]].email == om.get(ks[35], {}).get('email', null))
+            && (!('email' in nm[ks[36]]) || nm[ks[36]].email == om.get(ks[36], {}).get('email', null))
+            && (!('email' in nm[ks[37]]) || nm[ks[37]].email == om.get(ks[37], {}).get('email', null))
+            && (!('email' in nm[ks[38]]) || nm[ks[38]].email == om.get(ks[38], {}).get('email', null))
+            && (!('email' in nm[ks[39]]) || nm[ks[39]].email == om.get(ks[39], {}).get('email', null)))
+          : ((ks.size() <= 30 || (!('email' in nm[ks[30]]) || nm[ks[30]].email == om.get(ks[30], {}).get('email', null)))
+            && (ks.size() <= 31 || (!('email' in nm[ks[31]]) || nm[ks[31]].email == om.get(ks[31], {}).get('email', null)))
+            && (ks.size() <= 32 || (!('email' in nm[ks[32]]) || nm[ks[32]].email == om.get(ks[32], {}).get('email', null)))
+            && (ks.size() <= 33 || (!('email' in nm[ks[33]]) || nm[ks[33]].email == om.get(ks[33], {}).get('email', null)))
+            && (ks.size() <= 34 || (!('email' in nm[ks[34]]) || nm[ks[34]].email == om.get(ks[34], {}).get('email', null)))
+            && (ks.size() <= 35 || (!('email' in nm[ks[35]]) || nm[ks[35]].email == om.get(ks[35], {}).get('email', null)))
+            && (ks.size() <= 36 || (!('email' in nm[ks[36]]) || nm[ks[36]].email == om.get(ks[36], {}).get('email', null)))
+            && (ks.size() <= 37 || (!('email' in nm[ks[37]]) || nm[ks[37]].email == om.get(ks[37], {}).get('email', null)))
+            && (ks.size() <= 38 || (!('email' in nm[ks[38]]) || nm[ks[38]].email == om.get(ks[38], {}).get('email', null)))
+            && (ks.size() <= 39 || (!('email' in nm[ks[39]]) || nm[ks[39]].email == om.get(ks[39], {}).get('email', null)))));
+      }
+      function mailsKept4(nm, om, ks) {
+        return ks.size() <= 40 || (ks.size() >= 50
+          ? ((!('email' in nm[ks[40]]) || nm[ks[40]].email == om.get(ks[40], {}).get('email', null))
+            && (!('email' in nm[ks[41]]) || nm[ks[41]].email == om.get(ks[41], {}).get('email', null))
+            && (!('email' in nm[ks[42]]) || nm[ks[42]].email == om.get(ks[42], {}).get('email', null))
+            && (!('email' in nm[ks[43]]) || nm[ks[43]].email == om.get(ks[43], {}).get('email', null))
+            && (!('email' in nm[ks[44]]) || nm[ks[44]].email == om.get(ks[44], {}).get('email', null))
+            && (!('email' in nm[ks[45]]) || nm[ks[45]].email == om.get(ks[45], {}).get('email', null))
+            && (!('email' in nm[ks[46]]) || nm[ks[46]].email == om.get(ks[46], {}).get('email', null))
+            && (!('email' in nm[ks[47]]) || nm[ks[47]].email == om.get(ks[47], {}).get('email', null))
+            && (!('email' in nm[ks[48]]) || nm[ks[48]].email == om.get(ks[48], {}).get('email', null))
+            && (!('email' in nm[ks[49]]) || nm[ks[49]].email == om.get(ks[49], {}).get('email', null)))
+          : ((ks.size() <= 40 || (!('email' in nm[ks[40]]) || nm[ks[40]].email == om.get(ks[40], {}).get('email', null)))
+            && (ks.size() <= 41 || (!('email' in nm[ks[41]]) || nm[ks[41]].email == om.get(ks[41], {}).get('email', null)))
+            && (ks.size() <= 42 || (!('email' in nm[ks[42]]) || nm[ks[42]].email == om.get(ks[42], {}).get('email', null)))
+            && (ks.size() <= 43 || (!('email' in nm[ks[43]]) || nm[ks[43]].email == om.get(ks[43], {}).get('email', null)))
+            && (ks.size() <= 44 || (!('email' in nm[ks[44]]) || nm[ks[44]].email == om.get(ks[44], {}).get('email', null)))
+            && (ks.size() <= 45 || (!('email' in nm[ks[45]]) || nm[ks[45]].email == om.get(ks[45], {}).get('email', null)))
+            && (ks.size() <= 46 || (!('email' in nm[ks[46]]) || nm[ks[46]].email == om.get(ks[46], {}).get('email', null)))
+            && (ks.size() <= 47 || (!('email' in nm[ks[47]]) || nm[ks[47]].email == om.get(ks[47], {}).get('email', null)))
+            && (ks.size() <= 48 || (!('email' in nm[ks[48]]) || nm[ks[48]].email == om.get(ks[48], {}).get('email', null)))
+            && (ks.size() <= 49 || (!('email' in nm[ks[49]]) || nm[ks[49]].email == om.get(ks[49], {}).get('email', null)))));
+      }
+      function mailsKept5(nm, om, ks) {
+        return ks.size() <= 50 || (ks.size() >= 60
+          ? ((!('email' in nm[ks[50]]) || nm[ks[50]].email == om.get(ks[50], {}).get('email', null))
+            && (!('email' in nm[ks[51]]) || nm[ks[51]].email == om.get(ks[51], {}).get('email', null))
+            && (!('email' in nm[ks[52]]) || nm[ks[52]].email == om.get(ks[52], {}).get('email', null))
+            && (!('email' in nm[ks[53]]) || nm[ks[53]].email == om.get(ks[53], {}).get('email', null))
+            && (!('email' in nm[ks[54]]) || nm[ks[54]].email == om.get(ks[54], {}).get('email', null))
+            && (!('email' in nm[ks[55]]) || nm[ks[55]].email == om.get(ks[55], {}).get('email', null))
+            && (!('email' in nm[ks[56]]) || nm[ks[56]].email == om.get(ks[56], {}).get('email', null))
+            && (!('email' in nm[ks[57]]) || nm[ks[57]].email == om.get(ks[57], {}).get('email', null))
+            && (!('email' in nm[ks[58]]) || nm[ks[58]].email == om.get(ks[58], {}).get('email', null))
+            && (!('email' in nm[ks[59]]) || nm[ks[59]].email == om.get(ks[59], {}).get('email', null)))
+          : ((ks.size() <= 50 || (!('email' in nm[ks[50]]) || nm[ks[50]].email == om.get(ks[50], {}).get('email', null)))
+            && (ks.size() <= 51 || (!('email' in nm[ks[51]]) || nm[ks[51]].email == om.get(ks[51], {}).get('email', null)))
+            && (ks.size() <= 52 || (!('email' in nm[ks[52]]) || nm[ks[52]].email == om.get(ks[52], {}).get('email', null)))
+            && (ks.size() <= 53 || (!('email' in nm[ks[53]]) || nm[ks[53]].email == om.get(ks[53], {}).get('email', null)))
+            && (ks.size() <= 54 || (!('email' in nm[ks[54]]) || nm[ks[54]].email == om.get(ks[54], {}).get('email', null)))
+            && (ks.size() <= 55 || (!('email' in nm[ks[55]]) || nm[ks[55]].email == om.get(ks[55], {}).get('email', null)))
+            && (ks.size() <= 56 || (!('email' in nm[ks[56]]) || nm[ks[56]].email == om.get(ks[56], {}).get('email', null)))
+            && (ks.size() <= 57 || (!('email' in nm[ks[57]]) || nm[ks[57]].email == om.get(ks[57], {}).get('email', null)))
+            && (ks.size() <= 58 || (!('email' in nm[ks[58]]) || nm[ks[58]].email == om.get(ks[58], {}).get('email', null)))
+            && (ks.size() <= 59 || (!('email' in nm[ks[59]]) || nm[ks[59]].email == om.get(ks[59], {}).get('email', null)))));
+      }
+      function subsPublicOk(n, o) {
+        let s = n.get('subs', []);
+        return !n.keys().hasAny(['subs'])
+          || s == o.get('subs', null)
+          || (s is list && s.size() <= 60 && rowKeys(s).hasOnly(['id', 'name', 'specialty', 'cleared', 'specsDue', 'specsDueBy']));
+      }
+      function noNewEmailOk(nm, om) {
+        return nm == om
+          || !(nm is map)
+          || (nm.size() <= 60
+              && (!('email' in rowKeys(nm.values()))
+                  || (om is map && mailsKept0(nm, om, nm.keys()) && mailsKept1(nm, om, nm.keys()) && mailsKept2(nm, om, nm.keys())
+                      && mailsKept3(nm, om, nm.keys()) && mailsKept4(nm, om, nm.keys()) && mailsKept5(nm, om, nm.keys()))));
+      }
+      function housePrivOk(nd, od) {
+        let n = nd.get('meta', {});
+        let o = od.get('meta', {});
+        return privTopKeptOk(n, o) && subsPublicOk(n, o)
+          && noNewEmailOk(n.get('memberInfo', {}), o.get('memberInfo', {}))
+          && noNewEmailOk(nd.get('memberInfo', {}), od.get('memberInfo', {}));
+      }
 
       /* P2-4 (Release D): a house that is not live is closed. The example
          build keeps its practice houses on the phone (nothing in demo syncs),
@@ -217,13 +542,15 @@ service cloud.firestore {
         && uid() in request.resource.data.memberUids
         && request.resource.data.members.values().hasOnly(['builder'])                               /* 2.575.0 (S1) */
         && request.resource.data.memberUids.toSet().hasOnly(request.resource.data.members.keys())
-        && newListEmpty('docs') && newListEmpty('invites');
+        && newListEmpty('docs') && newListEmpty('invites')
+        && housePrivOk(request.resource.data, {});                                                   /* 2.582.0 */
 
       allow update: if signedIn() && isLive()
         && request.resource.data.mode == 'live'
         && invoicesCleared()
         && legacyListsOk()
         && membersAddOnlyBuilders() && memberUidsOk()   /* 2.575.0 (S1) */
+        && housePrivOk(request.resource.data, resource.data)   /* 2.582.0: every role, the owner too */
         && (
           isOwner()
           || builderHouseOk()
@@ -263,7 +590,7 @@ service cloud.firestore {
            Every client write to them carries byUid == uid() and at == request.time
            (a server timestamp) and an appV string (M-7; the minimum-version check
            is A2/M-15). co money is whole cents (amountC), never dollars. */
-        function newColl() { return recordColl in ['co', 'hist', 'consent', 'flags', 'numbers', 'coDays', 'docs', 'invs', 'bkho', 'selok']; }
+        function newColl() { return recordColl in ['co', 'hist', 'consent', 'flags', 'numbers', 'coDays', 'docs', 'invs', 'bkho', 'selok', 'crewoff']; }
         function stampOk() {
           let r = request.resource.data;
           return r.byUid == uid() && r.at == request.time && r.appV is string && r.appV.size() > 0 && verOk();
@@ -670,6 +997,24 @@ service cloud.firestore {
             && request.resource.data.keys().hasOnly(['data', 'updatedAt', 'updatedBy', 'updatedByUid'])
             && recNew().keys().hasOnly(['id', 'subName', 'trade', 'start', 'end', 'status']);
         }
+        /* 2.582.0 (Peter 12/9/2026): crew time off. A crew blocks its own time from its Calendar; its builders see it on
+           theirs. crewoff/{id} is one entry, written only by the crew it belongs to: data.byUid is their uid, subName the
+           name the server stamped for them on this house, and the id is the record's. That crew reads it back (its
+           listener asks for data.byUid == its uid) and the builders read every one. A homeowner never does, nor another
+           crew. A builder never writes one. */
+        function offMine() { return sRole() == 'sub' && rec().get('byUid', '') == uid(); }
+        function offWriteOk() {
+          let n = recNew();
+          return recordColl == 'crewoff' && sRole() == 'sub'
+            && request.resource.data.keys().hasOnly(['data', 'updatedAt', 'updatedBy', 'updatedByUid'])
+            && n.keys().hasOnly(['id', 'subName', 'trade', 'start', 'end', 'note', 't', 'byUid'])
+            && n.get('id', '') == recordId
+            && n.get('byUid', '') == uid()
+            && n.get('subName', '') == sInfo().get('name', '') && n.get('subName', '') != ''
+            && n.get('start', null) is number && n.get('end', null) is number
+            && n.get('trade', '') is string && n.get('trade', '').size() <= 40
+            && n.get('note', '') is string && n.get('note', '').size() <= 1000;
+        }
         /* F-2 R2: money keys never live on sel (even at $0). They live on
            selm. Create and update of a sel record refuse any of the five. */
         function selNoMoney() {
@@ -780,6 +1125,14 @@ service cloud.firestore {
         allow delete: if signedIn() && sScoped() && ((recordColl == 'co' && coDeleteOk()) || (recordColl == 'coDays' && moneyOk())
           || (recordColl == 'docs' && sRole() == 'builder') || (recordColl == 'invs' && moneyOk())
           || (recordColl == 'bkho' && sRole() == 'builder'));
+
+        /* 2.582.0: crew time off, on its own lines. Each allow line has its own 1,000-expression budget; added to the A1
+           lines above, these pushed a refused homeowner invoice write over that limit (rulescheck R2 clientInvOk). The
+           collection test comes first: on any other record it ends each line at once. */
+        allow read: if recordColl == 'crewoff' && signedIn() && sScoped() && (sRole() == 'builder' || offMine());
+        allow create: if recordColl == 'crewoff' && signedIn() && sScoped() && offWriteOk();
+        allow update: if recordColl == 'crewoff' && signedIn() && sScoped() && offWriteOk() && offMine();   /* only its own, and it stays its own */
+        allow delete: if recordColl == 'crewoff' && signedIn() && sScoped() && offMine();   /* the crew takes it back */
       }
     }
 

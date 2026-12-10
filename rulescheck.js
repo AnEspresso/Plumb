@@ -52,6 +52,7 @@ const U = {
   builder:  'uid-builder-owner',
   builder2: 'uid-builder-second',
   sub:      'uid-sub-invited',
+  sub2:     'uid-sub-second',    // 2.582.0: a second crew on the same house (crew time off is each crew's own)
   client:   'uid-client-invited',
   stranger: 'uid-authed-stranger',
   otherBuilder: 'uid-other-builder', // owns liveB (cross-site isolation)
@@ -195,6 +196,16 @@ const INV_LOGIC = (n, p) => expect('INVARIANT', n, p.then(
     if (!/(^|[:,]\s*)false for 'update'/.test(m)) throw new Error(/maximum of 1000 expressions/.test(m) ? 'denied only by the 1,000-expression limit' : 'no rule pass ended in false: ' + m.slice(0, 160));
   }), true);
 
+/* 2.582.0: a refused house create, proven the same way (a pass ends in a plain false for 'create'). The emulator also
+   runs the update line on the missing doc, and that pass can hit the limit; it is not the proof. */
+const INV_LOGIC_CREATE = (n, p) => expect('INVARIANT', n, p.then(
+  () => { throw new Error('write was allowed'); },
+  (e) => {
+    const m = String(e && e.message);
+    if (!/PERMISSION_DENIED|permission/i.test(m) && (e && e.code) !== 'permission-denied') throw new Error('not a permission denial: ' + m.slice(0, 160));
+    if (!/(^|[:,]\s*)false for 'create'/.test(m)) throw new Error('no rule pass ended in false: ' + m.slice(0, 160));
+  }), true);
+
 /* Rules A1 denials. The emulator evaluates a denied record write on several passes; one errors or hits the
    1,000-expression limit while walking every branch. Proof of a denial by the A1 rule itself is a pass that ends in a
    plain "false for '<method>' @ L<n>" on one of the A1 allow lines (found in the rules file), not the limit. */
@@ -212,6 +223,20 @@ const INV_A1 = (n, p) => expect('INVARIANT', n, p.then(
     const m = String(e && e.message);
     if (!/PERMISSION_DENIED|permission/i.test(m) && (e && e.code) !== 'permission-denied') throw new Error('not a permission denial: ' + m.slice(0, 160));
     if (!A1_RE.test(m)) throw new Error('no clean A1 rule pass ended in false: ' + m.slice(0, 200));
+  }), true);
+/* 2.582.0: crew time off has its own allow lines (crewoff). A denial is proven by a pass ending in a plain false on one
+   of them (found in the rules file), not by the limit. */
+const OFF_RE = (() => {
+  const L = fs.readFileSync(FS_RULES, 'utf8').split('\n');
+  const ln = (m) => L.findIndex(x => x.trim().startsWith(`allow ${m}: if recordColl == 'crewoff'`)) + 1;
+  return new RegExp(`false for '(create|update|delete)' @ L(${ln('create')}|${ln('update')}|${ln('delete')})\\b`);
+})();
+const INV_OFF = (n, p) => expect('INVARIANT', n, p.then(
+  () => { throw new Error('write was allowed'); },
+  (e) => {
+    const m = String(e && e.message);
+    if (!/PERMISSION_DENIED|permission/i.test(m) && (e && e.code) !== 'permission-denied') throw new Error('not a permission denial: ' + m.slice(0, 160));
+    if (!OFF_RE.test(m)) throw new Error('no crewoff rule pass ended in false: ' + m.slice(0, 200));
   }), true);
 /* ---------- fixtures (written with rules disabled) ---------- */
 async function seed() {
@@ -2184,6 +2209,159 @@ async function main() {
       await GAP('BREAK-IT 3 (S8): an SVG (it can carry script) passes as a photo upload',
         uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos/bk3svg'), Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), { contentType: 'image/svg+xml', customMetadata: { uploader: U.client } }), true);
     }
+  }
+
+  /* ══════════ 2.582.0: the house record carries no builders-only detail, and crew time off is each crew's own ══════════
+     Peter 12/9, Priority 1, the rules PR (RESULTS-SITE-PRIVATE-RULES.md). 2.581.0 moved each crew's contact details and
+     notes, crew time off (avail), the inbound email token (inboxToken), invoice alerts (billers) and the permit
+     jurisdiction to the builders-only record docs/site-private, and stopped writing member emails. These lines prove the
+     server refuses putting them back, for the owner, a teammate (builder, not the owner), a crew and the homeowner.
+     Peter decided 12/9: the specs deadline (specsDue, specsDueBy) stays on the house record; crews write their own time
+     off (crewoff), builders read it, homeowners and other crews never do. Every house denial is checked by rule logic
+     (INV_LOGIC), never the 1,000-expression limit; record denials by the A1 allow lines (INV_A1). */
+  {
+    const PUBROW = (i, over) => Object.assign({ id: 's' + i, name: 'Crew ' + i, specialty: 'plumb', cleared: null }, over || {});
+    const MI2 = { [U.builder]: { name: 'Dean Walsh', rpRole: 'owner' }, [U.builder2]: { name: 'Pat PM', rpRole: 'pm' },
+      [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' }, [U.sub2]: { name: 'Brightpath Electric', trade: 'elec' }, [U.client]: { name: 'Ana Ruiz' } };
+    const MEM2 = { [U.builder]: 'builder', [U.builder2]: 'builder', [U.sub]: 'sub', [U.sub2]: 'sub', [U.client]: 'client' };
+    const house = (id, meta) => ({ mode: 'live', id, street: id, members: MEM2, memberUids: Object.keys(MEM2), meta, updatedAt: 1 });
+    const LEG = { avail: [{ id: 'av1', subName: 'Clearwater Plumbing', start: 1, end: 2, note: 'Larch job ran late' }], inboxToken: 'tok123abc',
+      billers: ['Pat PM'], jurisdiction: { city: 'Troy, MI', portalUrl: 'https://bsaonline.example' } };
+    const LEGSUBS = [PUBROW(1, { phone: '(248) 555-0101', email: 'office@clearwater.example', notes: 'Slow to call back' }), PUBROW(2)];
+    const MIOLD = Object.assign({}, MI2, { [U.client]: { name: 'Ana Ruiz', email: 'ana@example.com' } });
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      /* a house as 2.581.0 leaves it (moved), and two houses still carrying the old copies (not moved yet) */
+      await setDoc(doc(sdb, 'sites/livePriv'), house('livePriv', { phase: 'framing', subs: [PUBROW(1), PUBROW(2)], memberInfo: MI2, t: 1 }));
+      for (const id of ['livePrivOld', 'livePrivOld2'])
+        await setDoc(doc(sdb, 'sites/' + id), house(id, Object.assign({ phase: 'framing', subs: LEGSUBS, memberInfo: MIOLD, t: 1 }, LEG)));
+      await setDoc(doc(sdb, 'sites/livePrivTop'), Object.assign(house('livePrivTop', { phase: 'framing', memberInfo: MI2, t: 1 }),
+        { memberInfo: { [U.client]: { name: 'Ana Ruiz', email: 'ana@example.com' } } }));
+    });
+    const W = (d, id, meta, root) => setDoc(doc(d, 'sites/' + id), Object.assign({ meta: Object.assign({ t: 2 }, meta), updatedAt: 2, updatedBy: 'devX' }, root || {}), { merge: true });
+    const who4 = [['owner', db.builder], ['teammate', db.builder2], ['crew', db.sub], ['homeowner', db.client]];
+    /* each person's own value, so every write below is a real change even where an earlier one got through (old rules) */
+    const mine = (k, w) => ({ avail: [Object.assign({}, LEG.avail[0], { note: 'by ' + w })], inboxToken: 'tok-' + w, billers: [w], jurisdiction: { city: w } })[k];
+
+    /* (1) the four fields: never added or changed; an unchanged old value or a delete is fine */
+    for (const [w, d] of who4) for (const k of ['avail', 'inboxToken', 'billers', 'jurisdiction'])
+      await INV_LOGIC(`2.582.0 (1) ${w} DENIED adding meta.${k} to the house record (moved house)`, W(d, 'livePriv', { [k]: mine(k, w) }));
+    for (const [w, d] of who4.slice(0, 2)) for (const k of ['avail', 'inboxToken', 'billers', 'jurisdiction'])
+      await INV_LOGIC(`2.582.0 (1) ${w} DENIED changing the old meta.${k} still on a house record`, W(d, 'livePrivOld', { [k]: k === 'inboxToken' ? 'tokNEW' : (k === 'jurisdiction' ? { city: 'Novi, MI' } : [LEG[k][0], LEG[k][0]]) }));
+    await INV_LOGIC('2.582.0 (1) owner DENIED an empty time-off list on a moved house (adding is adding)', W(db.builder, 'livePriv', { avail: [] }));
+    await INV('2.582.0 (1) teammate still saves the house (phase) with the old four fields left exactly as they are', W(db.builder2, 'livePrivOld', { phase: 'roughin' }), true);
+    await INV('2.582.0 (1) owner still saves a moved house (phase)', W(db.builder, 'livePriv', { phase: 'roughin' }), true);
+    await INV('2.582.0 (1) owner deletes all four old fields (the 2.581.0 move write)', W(db.builder, 'livePrivOld',
+      { avail: deleteField(), inboxToken: deleteField(), billers: deleteField(), jurisdiction: deleteField(), subs: [PUBROW(1), PUBROW(2)] }), true);
+    await INV('2.582.0 (1) teammate deletes them too (the move from a teammate phone)', W(db.builder2, 'livePrivOld2',
+      { avail: deleteField(), inboxToken: deleteField(), billers: deleteField(), jurisdiction: deleteField() }), true);
+    await INV_LOGIC('2.582.0 (1) ... and once gone, the owner DENIED putting time off back', W(db.builder, 'livePrivOld', { avail: LEG.avail }));
+
+    /* (2) the crew list on the house record: public rows only (the specs deadline is public) */
+    for (const [w, d] of who4.slice(0, 2)) for (const k of ['phone', 'email', 'contact', 'address', 'website', 'license', 'notes', 'zNewKey'])
+      await INV_LOGIC(`2.582.0 (2) ${w} DENIED a crew row carrying ${k}`, W(d, 'livePriv', { subs: [PUBROW(1), PUBROW(2, { [k]: 'x' })] }));
+    for (const [w, d] of who4.slice(2))
+      await INV_LOGIC(`2.582.0 (2) ${w} DENIED a crew row carrying phone (already held: not in its allowlist)`, W(d, 'livePriv', { subs: [PUBROW(1, { phone: '1' }), PUBROW(2)] }));
+    await INV('2.582.0 (2) owner sets a specs deadline on a crew row (specsDue, specsDueBy stay public: Peter 12/9)',
+      W(db.builder, 'livePriv', { subs: [PUBROW(1, { specsDue: 1791300000000, specsDueBy: 'Dean Walsh' }), PUBROW(2)] }), true);
+    await INV('2.582.0 (2) teammate clears a crew (cleared) and keeps the specs deadline', W(db.builder2, 'livePriv',
+      { subs: [PUBROW(1, { cleared: 1791300000000, specsDue: 1791300000000, specsDueBy: 'Dean Walsh' }), PUBROW(2)] }), true);
+    const rows = (n) => Array.from({ length: n }, (_, i) => PUBROW(i));
+    await INV('2.582.0 (2) owner saves 60 public crew rows', W(db.builder, 'livePriv', { subs: rows(60) }), true);
+    await INV_LOGIC('2.582.0 (2) owner DENIED 61 crew rows (rules check 60)', W(db.builder, 'livePriv', { subs: rows(61) }));
+    await INV_LOGIC('2.582.0 (2) owner DENIED a phone on the 60th row (the last one checked)', W(db.builder, 'livePriv', { subs: rows(59).concat([PUBROW(59, { phone: '1' })]) }));
+    await INV_LOGIC('2.582.0 (2) teammate DENIED a phone on the 11th row (the second block of ten)', W(db.builder2, 'livePriv', { subs: rows(10).concat([PUBROW(10, { phone: '1' })]) }));
+    await INV('2.582.0 (2) owner saves 2 public rows again', W(db.builder, 'livePriv', { subs: [PUBROW(1), PUBROW(2)] }), true);
+    await INV('2.582.0 (2) an old crew list (private keys, not moved yet) left as it is: the teammate still saves the house',
+      W(db.builder2, 'livePrivOld2', { phase: 'drywall' }).then(() => testEnv.withSecurityRulesDisabled(async (ctx) => {
+        const s = await getDoc(doc(ctx.firestore(), 'sites/livePrivOld2'));
+        if (!(s.data().meta.subs[0].phone)) throw new Error('fixture: old crew list gone'); })), true);
+
+    /* (3) no new email in memberInfo (only the owner may change memberInfo at all) */
+    await INV_LOGIC('2.582.0 (3) owner DENIED writing an email onto a crew in memberInfo',
+      W(db.builder, 'livePriv', { memberInfo: { [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb', email: 'mike@example.com' } } }));
+    await INV_LOGIC('2.582.0 (3) owner DENIED adding a teammate entry that carries an email',
+      W(db.builder, 'livePriv', { memberInfo: { 'uid-new-pm': { name: 'New PM', rpRole: 'pm', email: 'pm@example.com' } } }));
+    await INV_LOGIC('2.582.0 (3) owner DENIED changing an old email still on the house record',
+      W(db.builder, 'livePrivOld', { memberInfo: { [U.client]: { email: 'other@example.com' } } }));
+    await INV_LOGIC('2.582.0 (3) owner DENIED an email in the old top-level memberInfo',
+      W(db.builder, 'livePriv', {}, { memberInfo: { [U.sub]: { name: 'Clearwater Plumbing', email: 'mike@example.com' } } }));
+    await INV_LOGIC('2.582.0 (3) owner DENIED changing the old top-level email', W(db.builder, 'livePrivTop', {}, { memberInfo: { [U.client]: { email: 'x@example.com' } } }));
+    for (const [w, d] of who4.slice(1))
+      await INV_LOGIC(`2.582.0 (3) ${w} DENIED writing an email in memberInfo (already held: memberInfo is the owner's)`,
+        W(d, 'livePriv', { memberInfo: { [U.client]: { name: 'Ana Ruiz', email: 'ana@example.com' } } }));
+    await INV('2.582.0 (3) owner still stamps a member without an email (approveClaim shape)', W(db.builder, 'livePriv',
+      { memberInfo: { [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' }, 'uid-new-pm': { name: 'New PM', rpRole: 'pm', gates: null } } }), true);
+    await INV('2.582.0 (3) owner renames the homeowner, the old email left as it is (until the strip)',
+      W(db.builder, 'livePrivOld', { memberInfo: { [U.client]: { name: 'Ana R. Ruiz' } } }), true);
+    await INV('2.582.0 (3) owner removes an old email (what strip-member-emails does)',
+      W(db.builder, 'livePrivOld', { memberInfo: { [U.client]: { email: deleteField() } } }), true);
+    await INV('2.582.0 (3) owner removes the old top-level email', W(db.builder, 'livePrivTop', {}, { memberInfo: { [U.client]: { email: deleteField() } } }), true);
+
+    /* capacity: the checks fit Firestore's 1,000-expression budget (measured in the emulator on this house shape, owner
+       stamped rpRole owner): 60 crew rows for the owner or a teammate; memberInfo of 60 people with no email; one save
+       changing both lists: 60 rows with 15 people, 50 with 25, 40 with 35, 30 with 45. Before strip-member-emails.yml
+       has run it is lower: 14 people when 9 still carry an old email, 22 when one does. Pinned here with margin. */
+    const PUBK = (i) => PUBROW(i, { specsDue: 1791300000000, specsDueBy: 'Dean Walsh' });
+    const people = (n, mail) => { const o = {}; for (let i = 0; i < n; i++) o['uid-cap-' + i] = Object.assign({ name: 'Person ' + i, trade: 'plumb' }, i < mail ? { email: 'p' + i + '@example.com' } : {}); return o; };
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      await setDoc(doc(sdb, 'sites/livePrivCap'), house('livePrivCap', { phase: 'framing', subs: [PUBROW(1)], memberInfo: Object.assign(people(20, 0), MI2), t: 1 }));
+      await setDoc(doc(sdb, 'sites/livePrivLeg'), house('livePrivLeg', { phase: 'framing', memberInfo: Object.assign(people(6, 6), MI2), t: 1 }));
+    });
+    await INV('2.582.0 capacity: the owner changes 40 crew rows and memberInfo (25 people) in one save', W(db.builder, 'livePrivCap',
+      { subs: Array.from({ length: 40 }, (_, i) => PUBK(i)), memberInfo: { 'uid-cap-1': { name: 'Renamed 1', trade: 'plumb' } } }), true);
+    await INV('2.582.0 capacity: a teammate saves 60 crew rows with the specs deadline (the most the rules take)', W(db.builder2, 'livePrivCap', { subs: Array.from({ length: 60 }, (_, i) => PUBK(i)) }), true);
+    await INV('2.582.0 capacity: the owner changes memberInfo on a house of 60 people, no email', W(db.builder, 'livePrivCap',
+      { memberInfo: Object.assign(people(55, 0), { 'uid-cap-0': { name: 'Renamed', trade: 'plumb' } }) }), true);
+    await INV_LOGIC('2.582.0 capacity: ... and DENIED 61 people when memberInfo changes', W(db.builder, 'livePrivCap', { memberInfo: { 'uid-cap-60': { name: 'One more' } } }));
+    await INV('2.582.0 capacity: before the strip, a house of 11 where 6 people still carry an old email: the owner renames one, all emails kept',
+      W(db.builder, 'livePrivLeg', { memberInfo: { 'uid-cap-0': { name: 'Renamed' } } }), true);
+    await INV_LOGIC('2.582.0 capacity: ... and that house DENIED a changed email on the 6th person', W(db.builder, 'livePrivLeg', { memberInfo: { 'uid-cap-5': { email: 'new@example.com' } } }));
+
+    /* a new house: none of it from the start */
+    const newH = (id, meta) => setDoc(doc(db.builder, 'sites/' + id), { mode: 'live', id, street: id, members: { [U.builder]: 'builder' }, memberUids: [U.builder],
+      meta: Object.assign({ id, street: id, subs: [PUBROW(1, { specsDue: 1, specsDueBy: 'Dean Walsh' })] }, meta), updatedAt: 1 });
+    await INV('2.582.0 a builder creates a house with public crew rows (specs deadline too)', newH('livePrivN1', {}), true);
+    await INV_LOGIC_CREATE('2.582.0 a builder DENIED creating a house carrying crew time off', newH('livePrivN2', { avail: LEG.avail }));
+    await INV_LOGIC_CREATE('2.582.0 a builder DENIED creating a house carrying the inbox token', newH('livePrivN3', { inboxToken: 'tok' }));
+    await INV_LOGIC_CREATE('2.582.0 a builder DENIED creating a house whose crew row carries a phone', newH('livePrivN4', { subs: [PUBROW(1, { phone: '1' })] }));
+    await INV_LOGIC_CREATE('2.582.0 a builder DENIED creating a house with an email in memberInfo', newH('livePrivN5', { memberInfo: { [U.builder]: { name: 'Dean', email: 'd@example.com' } } }));
+
+    /* (4) crew time off: sites/{id}/crewoff/{id}, the crew's own */
+    const T0 = Date.parse('2031-06-02T12:00:00');
+    const off = (id, over) => ({ data: Object.assign({ id, subName: 'Clearwater Plumbing', trade: 'plumb', start: T0, end: T0 + 864e5, note: 'Larch job ran late', t: 1, byUid: U.sub }, over || {}),
+      updatedAt: 1, updatedBy: 'dev_crew', updatedByUid: U.sub });
+    const OFF = 'sites/livePriv/crewoff/';
+    await INV('2.582.0 (4) crew writes its own time off (the app shape)', setDoc(doc(db.sub, OFF + 'av_c1'), off('av_c1')), true);
+    await INV('2.582.0 (4) crew reads it back', getDoc(doc(db.sub, OFF + 'av_c1')), true);
+    await INV('2.582.0 (4) crew listens to its own (data.byUid == its uid, the app listener)',
+      getDocs(query(collection(db.sub, 'sites/livePriv/crewoff'), where('data.byUid', '==', U.sub))).then((r) => { if (r.size !== 1) throw new Error('saw ' + r.size); }), true);
+    await INV('2.582.0 (4) owner reads it', getDoc(doc(db.builder, OFF + 'av_c1')), true);
+    await INV('2.582.0 (4) teammate (builder without Money) reads every crew time off (the calendar listener)',
+      getDocs(collection(db.builder2, 'sites/livePriv/crewoff')).then((r) => { if (r.size !== 1) throw new Error('saw ' + r.size); }), true);
+    await INV('2.582.0 (4) homeowner DENIED reading it', getDoc(doc(db.client, OFF + 'av_c1')), false);
+    await INV('2.582.0 (4) homeowner DENIED listing crew time off', getDocs(collection(db.client, 'sites/livePriv/crewoff')), false);
+    await INV('2.582.0 (4) another crew on the house DENIED reading it', getDoc(doc(db.sub2, OFF + 'av_c1')), false);
+    await INV('2.582.0 (4) another crew DENIED listing crew time off', getDocs(collection(db.sub2, 'sites/livePriv/crewoff')), false);
+    await INV('2.582.0 (4) a stranger DENIED reading it', getDoc(doc(db.stranger, OFF + 'av_c1')), false);
+    await INV_OFF('2.582.0 (4) another crew DENIED writing time off in the first crew\'s name and uid', setDoc(doc(db.sub2, OFF + 'av_x1'), off('av_x1')));
+    await INV_OFF('2.582.0 (4) another crew DENIED its own uid with the first crew\'s name', setDoc(doc(db.sub2, OFF + 'av_x2'), off('av_x2', { byUid: U.sub2 })));
+    await INV('2.582.0 (4) another crew writes its own (its stamped name and uid)', setDoc(doc(db.sub2, OFF + 'av_e1'),
+      Object.assign(off('av_e1', { subName: 'Brightpath Electric', trade: 'elec', byUid: U.sub2 }), { updatedByUid: U.sub2 })), true);
+    await INV_OFF('2.582.0 (4) another crew DENIED changing the first crew\'s entry', setDoc(doc(db.sub2, OFF + 'av_c1'), off('av_c1', { byUid: U.sub2, subName: 'Brightpath Electric' })));
+    await INV_OFF('2.582.0 (4) another crew DENIED deleting it', deleteDoc(doc(db.sub2, OFF + 'av_c1')));
+    await INV_OFF('2.582.0 (4) crew DENIED an entry carrying someone else\'s uid', setDoc(doc(db.sub, OFF + 'av_c2'), off('av_c2', { byUid: U.builder })));
+    await INV_OFF('2.582.0 (4) crew DENIED an entry under another name', setDoc(doc(db.sub, OFF + 'av_c3'), off('av_c3', { subName: 'Dean Walsh' })));
+    await INV_OFF('2.582.0 (4) crew DENIED an entry with another key (phone)', setDoc(doc(db.sub, OFF + 'av_c4'), off('av_c4', { phone: '(248) 555-0101' })));
+    await INV_OFF('2.582.0 (4) crew DENIED an entry whose id is not the record\'s', setDoc(doc(db.sub, OFF + 'av_c5'), off('av_c9')));
+    await INV_OFF('2.582.0 (4) crew DENIED handing its entry to another crew (byUid changed)', setDoc(doc(db.sub, OFF + 'av_c1'), off('av_c1', { byUid: U.sub2 })));
+    await INV_OFF('2.582.0 (4) owner DENIED writing a crew\'s time off', setDoc(doc(db.builder, OFF + 'av_b1'), off('av_b1')));
+    await INV_OFF('2.582.0 (4) owner DENIED changing a crew\'s time off', setDoc(doc(db.builder, OFF + 'av_c1'), off('av_c1', { note: 'changed' })));
+    await INV_OFF('2.582.0 (4) teammate DENIED deleting a crew\'s time off', deleteDoc(doc(db.builder2, OFF + 'av_c1')));
+    await INV_OFF('2.582.0 (4) homeowner DENIED writing crew time off', setDoc(doc(db.client, OFF + 'av_h1'), off('av_h1', { byUid: U.client, subName: 'Ana Ruiz' })));
+    await INV('2.582.0 (4) crew moves its own dates', setDoc(doc(db.sub, OFF + 'av_c1'), off('av_c1', { start: T0 + 864e5, end: T0 + 2 * 864e5 })), true);
+    await INV('2.582.0 (4) crew takes its own time off back (delete)', deleteDoc(doc(db.sub, OFF + 'av_c1')), true);
   }
 
   /* ---------- report ---------- */
