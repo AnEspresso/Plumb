@@ -93,12 +93,15 @@ async function run(opts) {
   opts = opts || {};
   const file = opts.file || process.env.MONEY_APP || path.join(__dirname, 'plumb.html');
   const out = { pass: [], fail: [], known: [], fixed: [] };
+  const BAIL = !opts.t && process.env.MONEY_BAIL === '1';
   const say = opts.log || (() => {});
   let step = '';
   const ck = (name, cond, detail) => {
     const label = step + ' · ' + name;
     if (cond) out.pass.push(label); else out.fail.push(label + (detail !== undefined ? '  [' + String(detail).slice(0, 300) + ']' : ''));
     if (opts.t) opts.t(label, !!cond, detail);
+    /* MONEY_BAIL=1 (Stryker): one failed check already catches the planted bug, so stop there */
+    if (!cond && BAIL) { const e = new Error('bail'); e.bail = true; throw e; }
   };
   /* a known money bug: cond is the RIGHT behavior. Failing today is expected; passing means it was fixed. */
   const known = (name, cond, detail, note) => {
@@ -206,8 +209,9 @@ async function run(opts) {
   /* the sync timer waits 400 ms after a save; push now instead (the same push the timer makes), then let the timer find nothing */
   const flush = async () => { await settle(); try { await w.$eval(`Sync._pushOne(${P})`); } catch (e) { /* a refusal shows in the checks */ } await settle(); };
   const toServer = async () => { await flush(); await server(); };
-  const guard = async (name, fn) => { step = name; try { await fn(); } catch (e) { ck('ran without an error', false, (e && e.stack) || e); } };
+  const guard = async (name, fn) => { step = name; try { await fn(); } catch (e) { if (e && e.bail) throw e; ck('ran without an error', false, (e && e.stack) || e); } };
 
+  try {
   /* ======================================================================================================== */
   await guard('setup', async () => {
     await phone('dean', 'uB', DEAN);
@@ -586,6 +590,7 @@ async function run(opts) {
     ck('no receipt went to anyone but the homeowner and the two builders with money', emails.every(m => ['ana@home.test', 'dean@builder.test', 'pat@builder.test'].includes(m.to)), JSON.stringify(Array.from(new Set(emails.map(m => m.to)))));
   });
 
+  } catch (e) { if (!(e && e.bail)) throw e; }
   try { w.close(); } catch (e) { /* closed */ }
   return out;
 }

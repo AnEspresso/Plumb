@@ -10657,6 +10657,18 @@ await (async function(){
   try{$8('__F.stop();true');}catch(e){}
 })();
 
+S('money flows (behavior)');
+await (async function(){
+  /* Peter 12/9/2026: every transaction 100% right, with a paper trail. app/moneyflows.js plays every flow that touches a
+     transaction (create, edit, sign-off, a cleared field after sync, export) on this page, on the fake Firestore with a
+     network, and runs each server write through the real paper-trail and receipt functions. It asserts what a person or
+     the paper trail sees. Known money bugs are KNOWN checks: expected to fail, listed, and they fail here once fixed so the
+     check is promoted on purpose. It also runs alone (node app/moneyflows.js) and per planted bug under Stryker. */
+  let MF=null;try{MF=require(path.join(__dirname,'moneyflows.js'));}catch(e){t('app/moneyflows.js loads',false,e&&e.message);}
+  if(MF){const r=await MF.run({file:path.join(__dirname,'index.html'),t:t});
+    t('money flows: ran to the end with no failed check ('+r.pass.length+' checks, '+r.known.length+' known money bugs)',r.fail.length===0&&r.fixed.length===0,r.fail.concat(r.fixed).slice(0,2).join(' | '));}
+})();
+
 /* ════ REPORT ════ */
 console.log('sim [index.html '+String($('PLUMB_VERSION')).split(' ')[0]+']: '+passes.length+' checks across boot/scheduling/stage/selections/billing/docs/notify/isolation/fuzz');
 if(failures.length){
