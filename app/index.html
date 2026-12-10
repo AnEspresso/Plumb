@@ -14672,10 +14672,12 @@ function selReapproval(s,next,p){
   return {reset,kept:!reset,was:was.amount};
 }
 function repriceAllowances(p){(p&&p.selections||[]).forEach(s=>{if(selIsAllowance(s)&&!s.invoicedIn&&!s.approved)s.price=selAllowanceAmount(s,p);});}
+/** @param {House} p @returns {{ups: number, crs: number}} */
 function _siteExtraCharges(p){let ups=0,crs=0;(p.invoices||[]).forEach(v=>{if(v&&(v.status==='void'||v.status==='draft'))return;((v&&v.items)||[]).forEach(it=>{if(it.selId||it.coId)return;const n=Number(it.amount)||0;if(n>0)ups+=n;else if(n<0)crs+=n;});});return {ups,crs};}   /* C-4: a line billing a change order (coId) is counted on the Change orders line, never in Upgrades & credits */
 /* C-4 (2.473.0): change orders are their own ledger line. Approved ones count once, here only;
    sent ones are "waiting on the homeowner" and count nowhere. Off (all zero, nothing read) unless the
    paper-trail switch is on and this phone may see change orders (builder with money, or the homeowner). */
+/** @param {House} p @returns {{on: boolean, c: number, n: number, waiting: number}} */
 function coLedger(p){const z={on:false,c:0,n:0,waiting:0};
   try{if(!p)return z;const cl=(state.session||{}).role==='client';
     if(cl?!COH.allowed(p):!(CO.allowed()&&String(P().id)===String(p.id)))return z;
@@ -14685,20 +14687,26 @@ function coLedger(p){const z={on:false,c:0,n:0,waiting:0};
 function coLedgerHTML(bs,usd){if(!bs.coOn||!(bs.coN||bs.coWaiting))return '';
   return '<div class="lr"><span>Change orders</span><b class="'+(bs.co<0?'cr':'up')+'">'+(bs.co<0?'\u2212':'+')+usd(bs.co)+'</b></div>'
     +(bs.coWaiting?'<div class="lr"><span class="meta">'+bs.coWaiting+' waiting on the homeowner</span><b></b></div>':'');}
+/** @param {House} p @returns {{ups: number, crs: number, waiting: number}} */
 function siteCharges(p){let ups=0,crs=0,waiting=0;(p.selections||[]).forEach(s=>{const c=chargeState(selCharge(s,p));waiting+=c.waiting;const n=c.counted;if(n>0)ups+=n;else if(n<0)crs+=n;});const ex=_siteExtraCharges(p);return {ups:ups+ex.ups,crs:crs+ex.crs,waiting};}
 /* 2.578.0 (break-it run 2, R1): a homeowner's money never disappears. A live payment on an invoice that was voided still
    counts as received (Paid, Total received, the homeowner's owed, the house record), and lists as "on void INV-001". */
+/** @param {House} p @returns {number} */
 function sitePaidTotal(p){const loose=fromC(sumC((p.payments||[]).filter(payLive).map(x=>Number(x.amount)||0)));const inv=(p.invoices||[]).filter(v=>!!v).reduce((a,v)=>a+invPaidAmt(v),0);return loose+inv;}
+/** @param {House} p @returns {number} */
 function voidInvPaid(p){return fromC(sumC((p&&p.invoices||[]).filter(v=>v&&v.status==='void').map(v=>toC(invPaidAmt(v)))));}
 function invPayOn(v){return (v&&v.status==='void'?'on void ':'')+((v&&(v.no||v.title))||'');}
+/** @param {House} p @returns {{ups: number, crs: number, net: number, paid: number, out: number}} */
 function clientLedger(p){const c=siteCharges(p);const net=c.ups+c.crs;const paid=sitePaidTotal(p);const coB=_coBilled(p);const base=(p.invoices||[]).filter(v=>v&&v.status!=='void'&&v.status!=='draft').reduce((a,v)=>a+(Number(v.total)||0),0)-coB;
   const contract=(net-base<-0.005&&_orphanBilled(p)>0)?Math.max(net,base):net;return {ups:c.ups,crs:c.crs,net,paid,out:contract+coB-paid};}   /* 2.487.0: the same orphan-invoice rule as billingSummary (no change-order attach here) */
 /* 2.487.0: live invoice lines that bill a selection no longer on this house. */
+/** @param {House} p @returns {number} */
 function _orphanBilled(p){const have={};(p.selections||[]).forEach(s=>{if(s&&s.id!=null)have[String(s.id)]=1;});let n=0;
   (p.invoices||[]).forEach(v=>{if(!v||v.status==='void'||v.status==='draft')return;(v.items||[]).forEach(it=>{if(it&&it.selId!=null&&it.selId!==''&&!have[String(it.selId)])n++;});});return n;}
 const ORPHAN_INV_NOTE='Some invoices bill for items that were taken off this house.';   /* Agency's final words (10/22) */
 function orphanNoteHTML(bs,cls){return bs&&bs.orphan?'<div class="'+(cls||'lr')+' inv-orphan"><span>'+esc(ORPHAN_INV_NOTE)+'</span></div>':'';}
 /* 4c-2: the sum of invoice lines that bill a change order (coId) on live (sent, not void or draft) invoices, exact in cents. */
+/** @param {House} p @returns {number} */
 function _coBilled(p){return fromC(sumC([].concat.apply([],(p.invoices||[]).filter(v=>v&&v.status!=='void'&&v.status!=='draft').map(v=>(v.items||[]).filter(it=>it&&it.coId).map(it=>Number(it.amount)||0)))));}
 /* 4c-2: approved change orders a builder can put on an invoice: each once, at its exact amount (credits negative).
    A change order already on another non-void invoice (draft included) is not offered again. Off with the switch. */
@@ -14714,6 +14722,7 @@ function invToggleCo(id){_invDraft.coPicks=_invDraft.coPicks||{};_invDraft.coPic
      Paid                            — everything received (loose payments + every non-void invoice payment)
      Balance due                     — unpaid balance on issued invoices (Invoiced − paid-on-invoices)
      Outstanding                     — total still owed for upgrades (Net − Paid) ── */
+/** @param {House} p */
 function billingSummary(p){
   const c=siteCharges(p);
   const net=c.ups+c.crs;
@@ -14741,17 +14750,22 @@ function billingSummary(p){
    the phone rows, the Money card and the house money line. Projected final
    cost is a forecast (it assumes the whole budget gets spent unless the
    builder sets one), so it stays on Projected, Tracking and vs budget. */
+/** @param {{budget?: unknown, exposure?: unknown}|null|undefined} r @returns {number} */
 function budgetLeft(r){return (Number(r&&r.budget)||0)-(Number(r&&r.exposure)||0);}
+/** @param {{budget?: unknown, exposure?: unknown}} r @returns {boolean} */
 function budgetOver(r){return budgetLeft(r)<-0.005;}
 function costLines(p){return (p.costs||[]).filter(r=>r.rt==='line');}
 function costActuals(p,lineId){return (p.costs||[]).filter(r=>r.rt==='actual'&&(lineId===undefined||r.lineId===lineId));}
 function costContracts(p,lineId){return costActuals(p,lineId).filter(a=>a.kind!=='spent');}
+/** @param {Cost} c @returns {number} */
 function contractSigned(c){let n=Number(c.amount)||0;(c.adds||[]).forEach(x=>{n+=Number(x.amount)||0;});return n;}
+/** @param {House} p @param {string|number} cid @returns {number} */
 function contractPaid(p,cid){let n=0;(p.costs||[]).forEach(a=>{if(a.rt==='actual'&&a.kind==='spent'&&String(a.toward||'')===String(cid))n+=Number(a.amount)||0;});return n;}
 /* Spoken-for per line: every contract counts at max(signed, paid-against-it);
    payments not tied to a contract soak into the line's unpaid contract capacity
    first, and only the overflow adds on top. With nothing linked this reduces to
    the historic max(signed,paid) exactly - no stored numbers move on upgrade. */
+/** @param {House} p @param {string} lineId @returns {LineMoney} */
 function costLineRollup(p,lineId){
   const line=costLines(p).find(l=>l.id===lineId)||{};
   const cons=costContracts(p,lineId);
@@ -14771,6 +14785,7 @@ function costLineRollup(p,lineId){
   return {budget,committed,spent,exposure,projected,expect,overpaid,overflow,paidOver,
     remaining:budgetLeft({budget,exposure}),over:budgetOver({budget,exposure})};
 }
+/** @param {House} p */
 function costSummary(p){
   const lines=costLines(p);const ids={};lines.forEach(l=>{ids[l.id]=1;});
   let budget=0,committed=0,spent=0,exposure=0,overLines=0;
@@ -14786,6 +14801,7 @@ function costSummary(p){
 /* 2.574.0 (break-it run 2): every amount in every CSV goes through here: whole cents, two decimals, a plain minus.
    Raw sums left the app as 656600.2999999999 and 0.30000000000000004; the money CSV rounded 1.005 down to 1.00
    while the app shows $1.01. */
+/** @param {unknown} n dollars @returns {string} */
 function csvMoney(n){const c=toC(n);const a=Math.abs(c);return (c<0?'-':'')+Math.floor(a/100)+'.'+String(a%100).padStart(2,'0');}
 function _csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function costsCsv(p){
@@ -15208,6 +15224,7 @@ function drawsOn(p){try{return !!p&&(state.session||{}).role==='builder'&&canGat
 function drawList(p){return ((p&&p.draws)||[]).filter(d=>d&&d.id!=null).slice().sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0));}
 function drawAmtC(d){const c=Number(d&&d.amountC);return Number.isInteger(c)&&c>0?c:0;}
 function drawTotalC(p){let c=0;drawList(p).forEach(d=>{c+=drawAmtC(d);});return c;}
+/** @param {House|null|undefined} p @returns {number} whole cents, 0 when there is none */
 function drawContractC(p){const c=p&&p.contractC;return Number.isInteger(c)&&c>0?c:0;}
 function drawInvOf(p,d){return d&&d.invoiceId?((p.invoices||[]).find(v=>v&&v.id===d.invoiceId)||null):null;}
 /* billed = linked to an invoice that is not void (an invoice this phone has not loaded yet still counts) */
@@ -18545,13 +18562,19 @@ function saveSelNotes(){Data.setSelNotes(document.getElementById('selNotesText')
    cents twins, so it can never read 200050 cents as $200,050. The twins carry
    no authority yet: where a twin and its dollars disagree (an older phone
    edited the dollars), the dollars win and the twin is rewritten. */
+/** @param {any} d dollars, as a number or text @returns {number} whole cents, half up */
 function toC(d){d=Number(d);if(!isFinite(d))return 0;const c=Math.floor(Math.abs(d)*100+0.5+1e-7);return d<0?-c:c;}   // half up to the cent
+/** @param {unknown} c whole cents @returns {number} dollars */
 function fromC(c){return Math.round(Number(c)||0)/100;}
+/** @param {unknown} d @returns {number} */
 function r2(d){return fromC(toC(d));}
 /* An invoice total: its lines in whole cents, added exactly. The one place a total is made. */
+/** @param {InvItem[]|null|undefined} items @returns {number} */
 function invTotalOf(items){return fromC(sumC((items||[]).map(b=>b&&b.amount)));}
+/** @param {Dollars[]} list @returns {number} whole cents */
 function sumC(list){let c=0;(list||[]).forEach(x=>{c+=toC(x);});return c;}   // cents, exact
 /* The only way an amount is shown: "$1,849.50", "−$400.00". */
+/** @param {unknown} n dollars @returns {string} */
 function fmtMoney(n){const c=toC(n);const a=Math.abs(c),w=Math.floor(a/100),f=a%100;
   return (c<0?'−$':'$')+String(w).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+(f<10?'0':'')+f;}
 /* M-1 cents twins and the one-time conversion. Runs on every save (persist) and
@@ -18627,10 +18650,12 @@ function moneyConvText(){
 function renderMoneyConv(){const el=document.getElementById('moneyConvOut');if(el)el.textContent=(_moneyConvRealOn()?'Conversion is ON for real houses.\n':'Conversion is OFF for real houses (old amounts stay as they are).\n')+moneyConvText();const b=document.getElementById('moneyConvToggle');if(b)b.textContent=_moneyConvRealOn()?'Turn conversion off':'Turn conversion on';}
 function devCopyMoneyConv(){try{navigator.clipboard.writeText(moneyConvText()).then(()=>toast('Copied'),()=>toast('Could not copy'));}catch(e){toast('Could not copy');}}
 /* An amount for an input box: no symbol, no grouping, only the decimals it needs. */
+/** @param {unknown} n dollars @returns {string} */
 function fmtPlain(n){const c=toC(n);const a=Math.abs(c),w=Math.floor(a/100),f=a%100;return (c<0?'-':'')+w+(f?('.'+(f<10?'0'+f:String(f))).replace(/0$/,''):'');}
 /* What a person typed -> {ok, cents, text} or {ok:false, why}. No typed minus,
    no letters, no ranges, at most two decimals. A blank is {ok:false, blank:true}. */
 const MONEY_WHY={blank:'Enter an amount',minus:'No minus sign. Pick credit instead.',range:'Enter one amount',letters:'Numbers only',shape:'Numbers only, like 2,000.50',cents:'Two decimals at most',zero:'Enter more than $0.00',big:'That is too large'};
+/** @param {unknown} raw @param {{positive?: boolean}} [o] @returns {MoneyRead} */
 function parseMoney(raw,o){o=o||{};let s=String(raw==null?'':raw).trim();
   if(s==='')return {ok:false,blank:true,why:'blank'};
   if(/[-−–—]/.test(s))return {ok:false,why:/^[-−–—]\s*\$?\s*[\d.,]+$/.test(s)?'minus':'range'};
@@ -18695,11 +18720,15 @@ function nextInvNo(p){let max=0;(p.invoices||[]).forEach(v=>{const m=/INV-(\d+)/
 /* Partial-payment + lifecycle helpers. An invoice carries a payments[] array;
    its effective state is derived from how much of the total is covered. */
 /* M-5: a voided payment stays on the record (crossed out) and never counts. */
+/** @param {Payment|null|undefined} x @returns {boolean} */
 function payLive(x){return !!x&&!x.voidedAt;}
+/** @param {Invoice} inv @returns {number} */
 function invPaidAmt(inv){return fromC(sumC((inv.payments||[]).filter(payLive).map(p=>Number(p.amount)||0)));}
+/** @param {Invoice} inv @returns {number} */
 function invBalance(inv){return Math.max(0,(Number(inv.total)||0)-invPaidAmt(inv));}
 function invDueTs(due){if(!due)return null;const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(due).trim());return m?new Date(+m[1],+m[2]-1,+m[3]).getTime():null;}
 function invOverdue(inv){if(!inv||inv.status==='void'||inv.status==='draft')return false;const tot=Number(inv.total)||0,paid=invPaidAmt(inv);if(tot>0&&paid>=tot-0.005)return false;const d=invDueTs(inv.due);return d!=null&&d<dayStart(Date.now());}
+/** @param {Invoice} inv @returns {string} */
 function invState(inv){
   if(inv.status==='void')return 'void';
   if(inv.status==='draft')return 'draft';
@@ -19050,11 +19079,13 @@ async function invApprove(projId,invId){
    unchanged, except a void this phone made; this phone's new payments (by id) go on the end. Number, title and lines are
    the server's; this phone's credit or charge lines count only when they follow the server's lines. The homeowner's OK
    (approvedAt) and a void on the server win. Status follows the merged payments. */
+/** @param {Invoice|null|undefined} d @returns {boolean} */
 function invNeedsMerge(d){return !!d&&!!d.status&&d.status!=='draft';}
 /* 2.578.0 (break-it run 2, R1): when the server's copy is void, the payments only this phone has (recorded here while another
    phone voided the invoice) do not go on the void invoice. They are handed back in strays (when given) and the caller keeps
    each one as a loose payment (invKeepLoose), so the money still counts and stays off an invoice the homeowner was told they
    don't owe. The server's own payments stay exactly as they are (the rules keep payments as they are). */
+/** @param {Invoice} loc @param {Invoice} srv @param {Payment[]} [strays] @returns {Invoice} */
 function invMergeServer(loc,srv,strays){
   if(!loc||!srv||!invNeedsMerge(srv))return loc;
   const cl=x=>JSON.parse(JSON.stringify(x));const out=cl(loc);

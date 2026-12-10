@@ -1,0 +1,91 @@
+name: Money checks
+# Peter 12/9/2026: SitePlumb transactions have to be 100% right with a paper trail, so deterministic checks catch money
+# mistakes instead of judgment. Three jobs:
+#   flows    - BLOCKING. Every flow that touches a transaction, played on the real app (app/moneyflows.js: create, edit,
+#              sign-off, a cleared field after sync, export), each server write run through the real paper-trail and
+#              receipt functions; then the paper-trail stories (functions/moneyTrail.test.js) and every functions test.
+#              Known money bugs are KNOWN checks: listed in the log, not failing; one that starts passing fails the job.
+#   types    - BLOCKING. tsc --noEmit on the money code (money-checks/types.cjs): functions/lib/paperTrail.js and
+#              receipts.js (strict), and the app's ledger functions out of app/plumb.html.
+#   mutation - REPORT ONLY (a low score does not fail it). Stryker plants one bug at a time in the paper trail
+#              (functions/lib/paperTrail.js) and in the app's ledger (money-checks/ledger.cjs lists the functions), and
+#              runs the tests above. The score and every planted bug that survived are printed in the log and in the
+#              job summary; the JSON reports are an artifact. It fails only if Stryker itself cannot run.
+# Nothing here deploys, publishes or reads production data. It uses no secrets.
+
+on:
+  push:
+    branches-ignore: ['claude/wip-**']
+    paths:
+      - 'app/plumb.html'
+      - 'app/index.html'
+      - 'app/moneyflows.js'
+      - 'scripts/netfake.cjs'
+      - 'functions/lib/**'
+      - 'functions/*.test.js'
+      - 'functions/runtests.js'
+      - 'money-checks/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/money.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24', cache: 'npm' }
+      - name: Install (exactly what package-lock.json pins)
+        run: npm ci --no-audit --no-fund
+      - name: Money flows on the real app (create, edit, sign-off, cleared after sync, export, paper trail)
+        run: node app/moneyflows.js
+      - name: Paper-trail stories (history lines, receipts, whole cents)
+        run: node functions/moneyTrail.test.js
+      - name: Every functions test, as the deploy runs them
+        run: node functions/runtests.js
+
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24', cache: 'npm' }
+      - name: Install (exactly what package-lock.json pins)
+        run: npm ci --no-audit --no-fund
+      - name: tsc --noEmit on the money code
+        run: node money-checks/types.cjs
+
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MONEY_REPORTS: /tmp/money-mutation
+      MONEY_MUTATION_CONCURRENCY: '4'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24', cache: 'npm' }
+      - name: Install (exactly what package-lock.json pins)
+        run: npm ci --no-audit --no-fund
+      - name: Mutation test, server paper trail (functions/lib/paperTrail.js)
+        run: npx stryker run money-checks/stryker.paper.mjs
+      - name: Mutation test, app ledger (app/plumb.html, the functions in money-checks/ledger.cjs)
+        run: npx stryker run money-checks/stryker.ledger.mjs
+      - name: Score and surviving planted bugs (report only)
+        if: always()
+        run: node money-checks/mutation-report.cjs "$MONEY_REPORTS/paper.json" "$MONEY_REPORTS/ledger.json"
+      - name: Upload the mutation reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: money-mutation
+          path: |
+            /tmp/money-mutation/*.json
+          retention-days: 14

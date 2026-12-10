@@ -16,11 +16,19 @@
     "moneyguard": "node scripts/moneyGuard.test.mjs",
     "pushtest": "node functions/push.test.js",
     "fixmemberrow": "node scripts/fixMemberRow.test.mjs",
-    "fncheck": "firebase emulators:exec --only firestore --project demo-plumb-rules \"node fncheck.js\""
+    "fncheck": "firebase emulators:exec --only firestore --project demo-plumb-rules \"node fncheck.js\"",
+    "moneyflows": "node app/moneyflows.js",
+    "moneytrail": "node functions/moneyTrail.test.js",
+    "money:types": "node money-checks/types.cjs",
+    "money:mutation": "stryker run money-checks/stryker.paper.mjs && stryker run money-checks/stryker.ledger.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "5.0.2",
+    "@stryker-mutator/core": "10.1.1",
+    "@types/node": "26.6.5",
     "firebase": "12.19.0",
-    "firebase-tools": "15.31.0"
+    "firebase-tools": "15.31.0",
+    "jsdom": "31.1.0",
+    "typescript": "5.9.3"
   }
 }

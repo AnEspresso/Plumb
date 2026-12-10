@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /* Step 3b-1 (M-10 receipts, M-12 archive): when the server writes a money-history line, it
      1. writes a snapshot (JSON + PDF) to the locked archive bucket (create-only, never overwrites),
@@ -7,20 +8,36 @@
    Plain node, everything outside (db, bucket, email provider, auth) is injected so it is tested without a network. */
 const crypto = require('crypto');
 const { fmtCents } = require('./paperTrail');
+/* Types (money tests run, 12/10/2026): comments only, read by money-checks/types.cjs (tsc --noEmit, strict). */
+/** A money-history line as stored (sites/{id}/hist, read back from Firestore): the paper trail's line (paperTrail.js HistLine)
+ *  plus who (byName), the server time (at) and the receipt marks. Read back, so its numbers are checked where they are used.
+ * @typedef {{ kind: string, ref?: string, refType: string, by?: string|null, byName?: string, amountC?: any, no?: any, rev?: any, via?: string,
+ *   sentence?: string, signedName?: string, note?: string, payRef?: string, at?: any, seq?: number, src?: string, fp?: string, [k: string]: any }} Line */
+/** What the receipt writer is given (everything outside is injected, so tests run without a network).
+ * @typedef {{ db: any, bucket: any, bucketName?: string, from?: string, ts?: () => any, attempt?: (siteId: string, lineId: string) => Promise<number>,
+ *   claim: (siteId: string, lineId: string, uid: string) => Promise<boolean>, release: (siteId: string, lineId: string, uid: string) => Promise<void>,
+ *   emailOf: (uid: string) => Promise<string|null|undefined>, sendEmail: (m: Email) => Promise<any>,
+ *   notify?: (siteId: string, line: Line) => Promise<any>, photo?: (siteId: string, id: string) => Promise<{ buf: Buffer, ext?: string }|null> }} Deps */
+/** @typedef {{ from?: string, to: string, subject: string, text: string, attachments: { filename: string, content: string }[] }} Email */
+/** @typedef {{ site: string, house: string, lineId: string, at: string, line: Line, record: any }} Snapshot */
 
+/** @type {(buf: Buffer|string) => string} */
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
 /* ---- a small deterministic PDF (one page, Helvetica, no dates, no random ids): same record, same bytes ---- */
+/** @param {unknown} s @returns {string} */
 function pdfText(s) {
   return String(s == null ? '' : s)
     .replace(/[\u2212\u2013\u2014]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"')
     .replace(/[^\x20-\x7e]/g, '?').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 }
+/** @param {string} line @param {number} n @returns {string[]} */
 function wrap(line, n) {
-  const out = []; let cur = '';
+  /** @type {string[]} */ const out = []; let cur = '';
   String(line).split(/\s+/).forEach(w => { if ((cur + ' ' + w).trim().length > n) { if (cur) out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); });
   if (cur) out.push(cur); return out.length ? out : [''];
 }
+/** @param {string} title @param {string[]} lines @returns {Buffer} */
 function buildPdf(title, lines) {
   const rows = []; rows.push({ t: title, s: 16 }); rows.push({ t: '', s: 11 });
   lines.forEach(l => wrap(l, 88).forEach(x => rows.push({ t: x, s: 11 })));
@@ -34,7 +51,9 @@ function buildPdf(title, lines) {
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 4 0 R >> >> >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     '<< /Length ' + Buffer.byteLength(stream, 'latin1') + ' >>\nstream\n' + stream + '\nendstream'];
-  let out = '%PDF-1.4\n'; const offs = [];
+  let out = '%PDF-1.4\n';
+  /** @type {number[]} */
+  const offs = [];
   objs.forEach((o, i) => { offs.push(Buffer.byteLength(out, 'latin1')); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
   const xref = Buffer.byteLength(out, 'latin1');
   out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
@@ -43,15 +62,20 @@ function buildPdf(title, lines) {
 }
 
 /* ---- what was agreed, in words ---- */
+/** @type {Record<string, string>} */
 const KIND_WORDS = { sent: 'sent', changed: 'updated', approved: 'approved', declined: 'declined', withdrawn: 'withdrawn',
   paid: 'marked paid', voided: 'voided', payment: 'recorded a payment on', payment_voided: 'voided a payment on' };
 const RECEIPT_KINDS = Object.keys(KIND_WORDS);
+/** @type {Record<string, string>} */
 const THING = { co: 'change order', inv: 'invoice', pmt: 'payment' };
+/** @param {number} ms */
 function utc(ms) { return new Date(ms).toISOString().replace('T', ' ').slice(0, 19) + ' UTC'; }
+/** @param {Line} line @returns {string} */
 function whatOf(line) {
   const noun = THING[line.refType] || 'item';
   return noun + (line.no ? ' ' + line.no : '');
 }
+/** The receipt's first sentence. @param {Line} line @param {string} house @param {string|undefined} who @returns {string} */
 function describe(line, house, who) {
   const amt = Number.isInteger(line.amountC) ? ' for ' + fmtCents(line.amountC) : '';
   const nm = who || 'Someone';
@@ -59,16 +83,23 @@ function describe(line, house, who) {
   return nm + ' ' + (KIND_WORDS[line.kind] || line.kind) + ' ' + whatOf(line) + amt + ' on ' + house + via + '.';
 }
 /* The snapshot is exactly the line, the record it points to, and the sentence shown: nothing else. */
+/** @param {string} siteId @param {string} house @param {string} lineId @param {Line} line @param {number} atMs @param {any} record @returns {Snapshot} */
 function snapshotOf(siteId, house, lineId, line, atMs, record) {
+  /** @type {any} the line's fields, copied one by one */
   const pick = {}; ['kind', 'ref', 'refType', 'rev', 'amountC', 'no', 'via', 'sentence', 'signedName', 'by', 'byName', 'note', 'payRef'].forEach(k => { if (line[k] !== undefined) pick[k] = line[k]; });
   return { site: siteId, house, lineId, at: utc(atMs), line: pick, record: record === undefined ? null : record };
 }
+/** @param {any} v @returns {any} */
 function canon(v) {
   if (Array.isArray(v)) return v.map(canon);
-  if (v && typeof v === 'object') { const o = {}; Object.keys(v).sort().forEach(k => { o[k] = canon(v[k]); }); return o; }
+  if (v && typeof v === 'object') {
+    /** @type {{[k: string]: any}} */
+    const o = {}; Object.keys(v).sort().forEach(k => { o[k] = canon(v[k]); }); return o; }
   return v;
 }
+/** @type {(v: any) => string} */
 const canonJson = (v) => JSON.stringify(canon(v), null, 2);
+/** @param {Snapshot} snap @returns {Buffer} */
 function pdfFor(snap) {
   const l = snap.line;
   const rows = [
@@ -89,8 +120,10 @@ function pdfFor(snap) {
 }
 
 /* ---- who gets a receipt: the homeowner(s) and the builders who can see money (mirrors the rules' moneyOk) ---- */
+/** Who gets a receipt (uids). @param {any} site the house document @param {string|null|undefined} actorUid @returns {string[]} */
 function partiesOf(site, actorUid) {
   const members = (site && site.members) || {}; const info = ((site && site.meta) || {}).memberInfo || {};
+  /** @type {string[]} */
   const out = [];
   Object.keys(members).forEach(u => {
     const r = String(typeof members[u] === 'string' ? members[u] : (members[u] && members[u].role) || '').toLowerCase();
@@ -105,6 +138,7 @@ function partiesOf(site, actorUid) {
   return out;
 }
 
+/** @param {Line} line @param {string} house @param {string|undefined} who @param {string} fp @returns {string} */
 function emailBody(line, house, who, fp) {
   return describe(line, house, who) + '\n\n' + (line.sentence ? 'What was agreed: ' + line.sentence + '\n\n' : '') +
     'The attached PDF is the copy that was archived. Its fingerprint (SHA-256) is:\n' + fp +
@@ -113,6 +147,7 @@ function emailBody(line, house, who, fp) {
 
 /* Same switch idea as the history writer, with a second key for receipts. */
 const _c = { at: 0, v: { on: false, receipts: false } };
+/** @param {any} db @param {number} [now] @returns {Promise<{ on: boolean, receipts: boolean }>} */
 async function flags(db, now) {
   const t = now == null ? Date.now() : now;
   if (t - _c.at < 30000) return _c.v;
@@ -127,15 +162,18 @@ const PHOTO_MAX = 8 * 1024 * 1024;   /* Resend allows 40 MB per email; keep the 
    rcStatus 'sent' | 'held' | 'superseded' | 'failed', rcTries (counted by deps.attempt), rcError, rcFail.<uid> for a refused address. */
 const MAX_TRIES = 8;
 /* A provider answer that a retry cannot fix: 4xx except timeout and rate limit (a refused or invalid address, a bad request). */
+/** @param {any} e @returns {boolean} */
 function permanent(e) {
   if (e && e.permanent === true) return true;
   const st = e && Number(e.status);
   return Number.isInteger(st) && st >= 400 && st < 500 && st !== 408 && st !== 429;
 }
+/** @param {Deps} deps @param {string} siteId @param {string} lineId @param {{[k: string]: any}} fields */
 async function mark(deps, siteId, lineId, fields) {
   try { await deps.db.collection('sites').doc(siteId).collection('hist').doc(lineId).update(fields); } catch (e) { /* the mark is best effort; the outcome is returned too */ }
 }
 /* deps: { db, bucket, bucketName, sendEmail, emailOf, ts, notify, from, attempt } */
+/** @param {Deps} deps @param {{ params: { siteId: string, lineId: string }, data?: any, time?: string }} event */
 async function handle(deps, event) {
   const f = await flags(deps.db);
   if (!(f.on && f.receipts)) return { skipped: 'off' };
@@ -164,6 +202,7 @@ async function handle(deps, event) {
     return { failed: String((e && e.message) || e).slice(0, 200), tries };
   }
 }
+/** @param {Deps} deps @param {string} siteId @param {string} lineId @param {Line} line @param {{ time?: string }} event */
 async function run(deps, siteId, lineId, line, event) {
   const siteSnap = await deps.db.collection('sites').doc(siteId).get();
   const site = (siteSnap && siteSnap.data && siteSnap.data()) || {};
@@ -185,7 +224,7 @@ async function run(deps, siteId, lineId, line, event) {
       if (d.verifiedRev !== line.rev || d.verifiedTotal !== line.amountC) {
         const held = await deps.db.collection('sites').doc(siteId).collection('hist').doc(lineId.replace(/_\d+$/, '') + '_check').get();
         if (held && held.exists) { await mark(deps, siteId, lineId, { rcStatus: 'held' }); return { skipped: 'held: needs a check' }; }
-        const err = new Error('change order not verified yet'); err.retry = true; throw err;   // retry:true re-runs it in a moment
+        /** @type {Error & { retry?: boolean }} */ const err = new Error('change order not verified yet'); err.retry = true; throw err;   // retry:true re-runs it in a moment
       }
     }
   } else if (line.refType === 'inv' || line.refType === 'pmt') {
@@ -234,12 +273,15 @@ async function run(deps, siteId, lineId, line, event) {
 }
 
 /* the real provider: Resend (one HTTPS call, API key in the Functions environment) */
+/** @param {string} apiKey @param {typeof fetch} [fetchFn] @returns {(m: Email) => Promise<any>} */
 function resendSender(apiKey, fetchFn) {
-  return async function sendEmail(m) {
+  return async function sendEmail(/** @type {Email} */ m) {
     const r = await (fetchFn || fetch)('https://api.resend.com/emails', { method: 'POST',
       headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: m.from, to: [m.to], subject: m.subject, text: m.text, attachments: m.attachments }) });
-    if (!r.ok) { const e = new Error('email provider refused: ' + r.status); e.status = r.status; throw e; }
+    if (!r.ok) {
+      /** @type {Error & { status?: number }} */
+      const e = new Error('email provider refused: ' + r.status); e.status = r.status; throw e; }
     return r.json ? r.json() : {};
   };
 }

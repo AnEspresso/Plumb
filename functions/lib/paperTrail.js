@@ -1,10 +1,30 @@
+// @ts-check
 'use strict';
 /* Step 3a (2.470.0): the money history writer and the server's own money check.
    DORMANT: every entry point exits at once unless settings/paperTrail has enabled == true
    (written only by the server/console; clients cannot write settings, Rules A1).
    Pure functions first (tested in plain node), then one handler that takes the db. */
 
+/* Types (money tests run, 12/10/2026): comments only, read by money-checks/types.cjs (tsc --noEmit, strict). */
+/** A record a client writes (inv, co or pmts), inside its envelope's data. Amounts are dollars (a number, or a string from
+ *  an older phone) with an optional whole-cents twin under the same key plus "C" (amount and amountC, total and totalC).
+ * @typedef {{ id?: string|number, no?: any, num?: string, status?: string, rev?: any, kind?: string, amount?: number|string, amountC?: any,
+ *   total?: number|string, totalC?: any, items?: Item[], payments?: Payment[], sentence?: string, voidReason?: string, voidedAt?: any,
+ *   approvedVia?: string, decidedRev?: any, decidedName?: string, decidedBy?: string, sentBy?: string, declineNote?: string,
+ *   verifiedRev?: any, verifiedTotal?: any, title?: string, [k: string]: any }} MoneyDoc */
+/** @typedef {{ label?: string, amount?: number|string, amountC?: number, adj?: boolean, [k: string]: any }} Item */
+/** @typedef {{ id?: string|number, amount?: number|string, amountC?: number, voidedAt?: any, voidReason?: string, [k: string]: any }} Payment */
+/** The stored document: the record in data, who wrote it in byUid.
+ * @typedef {{ data?: MoneyDoc, byUid?: string, [k: string]: any }} Envelope */
+/** One line of the money history (sites/{id}/hist), before the server adds byName, at, seq and src. amountC is whole cents.
+ * @typedef {{ kind: string, ref: string, refType: string, by: string|null, amountC?: number, no?: any, rev?: number, via?: string,
+ *   sentence?: string, signedName?: string, note?: string, totalC?: number, payRef?: string, flagId?: string, flagRef?: string }} HistLine */
+/** A Firestore trigger event (onDocumentWritten / onDocumentCreated) as the handlers read it.
+ * @typedef {{ id: string, time?: string, params: { siteId: string, docId: string, [k: string]: string }, data?: any }} TriggerEvent */
+/** The server clock (FieldValue.serverTimestamp in production, a fake in tests). @typedef {() => any} Clock */
+
 /* ---- whole cents, written independently of the app (string arithmetic, half up, no float epsilon) ---- */
+/** @param {unknown} v dollars, as a number or text @returns {number} whole cents, half up; NaN when it is not an amount */
 function dollarsToCents(v) {
   if (typeof v === 'number' && !isFinite(v)) return NaN;
   let s = String(v == null ? '' : v).trim();
@@ -17,28 +37,33 @@ function dollarsToCents(v) {
   return neg ? -c : c;
 }
 /* A record's cents: the integer twin when present and whole, else the dollars. */
+/** @param {{[k: string]: any}|null|undefined} rec @param {string} key @returns {number} */
 function centsOf(rec, key) {
   const t = rec && rec[key + 'C'];
   if (Number.isInteger(t)) return t;
   return dollarsToCents(rec && rec[key]);
 }
+/** @param {number} c whole cents @returns {string} */
 function fmtCents(c) {
   const neg = c < 0; const a = Math.abs(c);
   const d = String(Math.floor(a / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return (neg ? '\u2212' : '') + '$' + d + '.' + String(a % 100).padStart(2, '0');
 }
 /* The sentence the homeowner will see above the button (M-8). */
+/** @param {string} kind @param {number} cents @returns {string} */
 function sentenceFor(kind, cents) {
   if (kind === 'co') return cents < 0 ? 'This credits ' + fmtCents(-cents) + '.' : 'This adds ' + fmtCents(cents) + ' to your contract.';
   return 'This invoice is ' + fmtCents(cents) + '.';
 }
 
 /* ---- M-14: recalculate on the server, from the line items, in whole cents ---- */
+/** @param {MoneyDoc|null|undefined} inv @returns {number} */
 function invoiceTotalCents(inv) {
   let sum = 0;
   for (const it of (inv && inv.items) || []) { const c = centsOf(it || {}, 'amount'); if (isNaN(c)) return NaN; sum += c; }
   return sum;
 }
+/** @param {MoneyDoc|null|undefined} inv @returns {{ ok: boolean, calc: number, stored: number, sentence: string }} */
 function verifyInvoice(inv) {
   const calc = invoiceTotalCents(inv);
   const stored = centsOf(inv || {}, 'total');
@@ -46,7 +71,9 @@ function verifyInvoice(inv) {
 }
 /* A change order's amount is a single signed integer; the server checks it is whole cents, signed to match its kind,
    and writes the sentence the homeowner will be asked to sign. */
+/** @param {MoneyDoc|null|undefined} d @returns {{ ok: boolean, calc: any, stored: any, sentence: string }} */
 function verifyCo(d) {
+  /** @type {any} the client's amount, unchecked until the lines below */
   const c = d && d.amountC;
   const whole = Number.isInteger(c) && c !== 0;
   const kindOk = d && ((d.kind === 'change' && c > 0) || (d.kind === 'credit' && c < 0));
@@ -56,13 +83,18 @@ function verifyCo(d) {
 
 /* ---- history lines: what happened, from the before and after of one write ---- */
 const SENT_STATES = ['sent', 'approved', 'declined', 'withdrawn'];
+/** @param {string} coll @param {MoneyDoc} d @returns {number} */
 function amountOf(coll, d) { return coll === 'co' ? (Number.isInteger(d.amountC) ? d.amountC : NaN) : centsOf(d, 'total'); }
+/** @param {string} coll inv, co or pmts @param {Envelope|null|undefined} before @param {Envelope|null|undefined} after @returns {HistLine[]} */
 function linesFor(coll, before, after) {
+  /** @type {HistLine[]} */
   const out = [];
+  /** @type {any} the record before the write (MoneyDoc), or null when there was none */
   const b = before && before.data ? before.data : null;
   const a = after && after.data ? after.data : null;
   if (!a) return out;                                    // a delete writes no line (the archive step, 3b, handles those)
   const outer = after || {};
+  /** @type {(kind: string, extra?: Partial<HistLine>) => HistLine} */
   const base = (kind, extra) => Object.assign({ kind, ref: String(a.id != null ? a.id : ''), refType: coll, by: outer.byUid || a.decidedBy || a.sentBy || null }, extra || {});
   if (coll === 'co') {
     const bs = b ? b.status : null, as = a.status;
@@ -91,8 +123,11 @@ function linesFor(coll, before, after) {
     /* #4 (2.511.0): payments are matched by id, not position. A stale whole-record write could put a new payment
        where an old one was (same position, different id) and the history wrote nothing for it. An entry with no id
        (older records) falls back to its position. */
+    /** @type {Payment[]} */
     const bp = (b && b.payments) || [], ap = a.payments || [];
+    /** @type {(p: Payment|null|undefined, i: number) => string} */
     const payKey = (p, i) => (p && p.id != null ? 'id:' + String(p.id) : 'ix:' + i);
+    /** @type {Record<string, Payment>} */
     const byKey = {};
     bp.forEach((p, i) => { byKey[payKey(p, i)] = p; });
     ap.forEach((p, i) => {
@@ -111,13 +146,16 @@ function linesFor(coll, before, after) {
 }
 
 /* ---- M-18 (2.479.0): a flag or a resolve becomes one history line. Flags are raw docs (no data envelope), create-only. ---- */
+/** @param {{[k: string]: any}|null|undefined} f a flag document (kind, targetType, targetId, note, byUid, ref) @param {string} flagId @returns {HistLine|null} */
 function flagLine(f, flagId) {
   if (!f || (f.kind !== 'flag' && f.kind !== 'resolve')) return null;
   if (!['inv', 'co', 'sel', 'pmt'].includes(f.targetType) || !f.targetId) return null;
+  /** @type {HistLine} */
   const ln = { kind: f.kind === 'flag' ? 'flagged' : 'flag_resolved', ref: String(f.targetId), refType: f.targetType, flagId: String(flagId), note: String(f.note || '').slice(0, 500), by: f.byUid || null };
   if (f.kind === 'resolve') ln.flagRef = String(f.ref || '');
   return ln;
 }
+/** @param {any} db Firestore (Admin) @param {Clock} ts @param {TriggerEvent} event */
 async function handleFlag(db, ts, event) {
   if (!(await enabled(db))) return { skipped: 'off' };
   const before = event.data && event.data.before && event.data.before.exists;
@@ -133,6 +171,7 @@ async function handleFlag(db, ts, event) {
   return { lines: 1 };
 }
 
+/** @param {string} coll @param {Envelope|null|undefined} before @param {string} docId @returns {HistLine|null} */
 function draftDeletedLine(coll, before, docId) {
   const b = before && before.data;
   if (coll !== 'inv' || !b || (b.status || 'draft') !== 'draft') return null;
@@ -141,6 +180,7 @@ function draftDeletedLine(coll, before, docId) {
 
 /* ---- the switch: off unless settings/paperTrail.enabled === true; cached 30 s ---- */
 const _cache = { at: 0, on: false };
+/** @param {any} db @param {number} [now] @returns {Promise<boolean>} */
 async function enabled(db, now) {
   const t = now == null ? Date.now() : now;
   if (t - _cache.at < 30000) return _cache.on;
@@ -158,6 +198,7 @@ function _resetCache() { _cache.at = 0; _cache.on = false; }
    unless the app's change orders are on (they sit behind the same switch in the app), and without it a sent change
    order can never be approved (Rules A1 clientCoOk needs the stamp). Change-order history lines still wait for the switch. */
 const ALWAYS = ['inv', 'pmts'];
+/** @param {any} db Firestore (Admin) @param {Clock} ts @param {string} coll @param {TriggerEvent} event */
 async function handle(db, ts, coll, event) {
   const on = ALWAYS.includes(coll) || (await enabled(db));
   if (!on && coll !== 'co') return { skipped: 'off' };
@@ -172,6 +213,7 @@ async function handle(db, ts, coll, event) {
     await db.collection('sites').doc(siteId).collection('hist').doc(String(event.id) + '_0').set(Object.assign(ln, { byName: '', at: ts(), seq: 0, src: coll + '/' + event.params.docId }));
     return { lines: 1, verified: null };
   }
+  /** @type {{ lines: number, verified: boolean|null }} */
   const res = { lines: 0, verified: null };
   const lines = on ? linesFor(coll, before, after) : [];
   if (lines.length) {
@@ -180,6 +222,7 @@ async function handle(db, ts, coll, event) {
     const batch = db.batch();
     lines.forEach((ln, i) => {
       const nm = ln.by && info[ln.by] && info[ln.by].name ? String(info[ln.by].name) : '';
+      /** @type {{[k: string]: any}} */
       const row = Object.assign({}, ln, { byName: nm, at: ts(), seq: i, src: coll + '/' + event.params.docId });
       Object.keys(row).forEach(k => { if (row[k] === undefined) delete row[k]; });
       batch.set(db.collection('sites').doc(siteId).collection('hist').doc(String(event.id) + '_' + i), row);   // same event, same id: a retry cannot double a line
@@ -199,9 +242,11 @@ async function handle(db, ts, coll, event) {
 /* #8 (2.513.0): the check reads the change order as it is NOW, in a transaction, and stamps only that revision.
    Idempotent: a retried or late event for an older revision re-checks the current one and writes nothing when the
    stamp already matches, so it can never put an old revision's stamp over a newer one. */
+/** @param {any} db @param {string} siteId @param {string} docId
+ * @returns {Promise<{ status: string|null, id?: any, rev?: any, ok: boolean, wrote: boolean }>} */
 async function checkCo(db, siteId, docId) {
   const ref = db.collection('sites').doc(siteId).collection('co').doc(String(docId));
-  return db.runTransaction(async (tx) => {
+  return db.runTransaction(async (/** @type {any} */ tx) => {
     const snap = await tx.get(ref);
     const d = snap && snap.exists ? ((snap.data() || {}).data || null) : null;
     if (!d) return { status: null, ok: false, wrote: false };
@@ -216,6 +261,8 @@ async function checkCo(db, siteId, docId) {
 
 /* #8 (2.513.0): the builder's "re-check" for a change order that is stuck waiting on the check (sent before the
    trigger ran, or a trigger that gave up). Only a builder who passes the rules' moneyOk on that live house. */
+/** @param {any} db @param {Clock} ts @param {string|null|undefined} uid @param {string} siteId @param {string} coId
+ * @param {(site: any) => string[]} moneyUids the builders who may see money on this house (the rules' moneyOk) */
 async function recheckCo(db, ts, uid, siteId, coId, moneyUids) {
   if (!uid || !siteId || !coId) return { ok: false, reason: 'bad-request' };
   const ss = await db.collection('sites').doc(String(siteId)).get();
