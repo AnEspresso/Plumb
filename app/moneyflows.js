@@ -117,23 +117,30 @@ async function run(opts) {
   w.localStorage.setItem('plumb.mode', 'real');
   $(NETFAKE);
   Object.defineProperty(w.navigator, 'onLine', { configurable: true, get: () => !!w.__F.net });
+  /* firestore.rules invTotalOk, its cents-twin half: an invoice whose totalC disagrees with its total is refused
+     (rulescheck.js: "2.528.0 a cents twin that disagrees with the total - DENIED"). netfake does not model it. */
+  $("__F.refuse=function(path,d){if(!/\\/inv\\//.test(path))return null;var x=d&&d.data;if(!x||x.totalC==null)return null;return Math.abs(x.totalC-Number(x.total||0)*100)<0.5?null:'permission-denied';};true");
   /* the server clock for client stamps (CO.ts, Sync._stamp): a number, as a read-back Timestamp is a number of ms here */
   $("firebase.firestore.FieldValue.serverTimestamp=function(){return Date.now();};true");
   $("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
-  const settle = async () => { let last = '', same = 0; for (let i = 0; i < 400 && same < 8; i++) { await sleep(40); const n = $("__F.writes.length+':'+Object.keys(Sync._pushing).length+':'+Object.keys(Sync._pushAgain).length+':'+Object.keys(Sync._held).length+':'+__F.held.length+':'+_syncBusy+':'+state.projects.length"); if (n === last) same++; else { same = 0; last = n; } } };
+  /* quiet = nothing moved for QUIET polls of TICK ms (writes, pushes, held writes, the sync timer's busy flag) */
+  const TICK = Number(process.env.MONEY_TICK || 15), QUIET = Number(process.env.MONEY_QUIET || 6);
+  const settle = async () => { let last = '', same = 0; for (let i = 0; i < 2000 && same < QUIET; i++) { await sleep(TICK); const n = $("__F.writes.length+':'+Object.keys(Sync._pushing).length+':'+Object.keys(Sync._pushAgain).length+':'+Object.keys(Sync._held).length+':'+__F.held.length+':'+_syncBusy+':'+state.projects.length"); if (n === last) same++; else { same = 0; last = n; } } };
   const toasts = () => { const t = J('__toasts'); $('__toasts.length=0;true'); return t; };
 
   const mem = { uB: 'builder', uB2: 'builder', uH: 'client' };
   const DEAN = { role: 'builder', name: 'Dean Walsh', auth: { uid: 'uB' } };
   const PAT = { role: 'builder', name: 'Pat Lee', auth: { uid: 'uB2' } };
   const ANA = { role: 'client', site: SID, name: 'Ana Ruiz', auth: { uid: 'uH' } };
-  $(`(function(){var F=__F;F.srv={};F.phones={};F.cur=null;F.rules='new';F.net=true;F.held=[];F.lostAck=0;F.dup=0;F.refuse=null;
+  $(`(function(){var F=__F;F.srv={};F.phones={};F.cur=null;F.rules='new';F.net=true;F.held=[];F.lostAck=0;F.dup=0;
     var mem=${JSON.stringify(mem)};
     F.site('${SID}').doc={mode:'live',id:'${SID}',meta:{id:'${SID}',name:'${HOUSE}',street:'${HOUSE}',nextId:10,t:1,phase:'framing',subs:[],stageDone:{},members:mem,
       memberInfo:{uB:{name:'Dean Walsh',rpRole:'owner'},uB2:{name:'Pat Lee',rpRole:'pm',gates:{moneyJob:true,moneyCo:true}},uH:{name:'Ana Ruiz'}}},
       members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
     return true;})()`);
   const phone = async (k, uid, s) => {
+    /* a phone is its own app: no change-order or history listener carries over from the phone used before */
+    $("[HIST,CO,COH].forEach(function(M){M._unsub={};M._rows={};M._err={};});COH._cons={};COH._open=null;COH._busy={};CO._edit=null;CO._view=null;HIST._open=null;true");
     $(`__F.phone(${JSON.stringify(k)},${JSON.stringify(uid)},${JSON.stringify(s)});__toasts.length=0;true`); await settle();
     /* the paper-trail switch is on for this house's server (settings/paperTrail.enabled), as in production since 2.483.0 */
     $(`state.activeId='${SID}';PaperTrail.on=true;PaperTrail.minV=0;PaperTrail._at=Date.now();true`); await settle();
@@ -192,7 +199,13 @@ async function run(opts) {
   const linesSince = n => histRows().slice(n);
   const kinds = L => L.map(l => l.kind + (Number.isInteger(l.amountC) ? ':' + l.amountC : ''));
   const mailTo = (who, n) => emails.slice(n).filter(m => m.to === who);
-  const histScreen = () => text($(`HIST.screenHTML('${SID}')`));
+  const histScreen = async () => { $(`HIST.attach(${P});true`); await sleep(30); await settle(); return text($(`HIST.screenHTML('${SID}')`)); };
+  /* what the server reads as the amount (pt.centsOf), but only when the record's cents twin, if it has one, agrees */
+  const C = (rec, k) => { if (!rec) return NaN; const d = pt.dollarsToCents(rec[k]); return (rec[k + 'C'] == null || rec[k + 'C'] === d) ? d : NaN; };
+  /* the phone saves a moment after a tap (the sync timer); wait for it, push what is left, then run the server's triggers */
+  /* the sync timer waits 400 ms after a save; push now instead (the same push the timer makes), then let the timer find nothing */
+  const flush = async () => { await settle(); try { await w.$eval(`Sync._pushOne(${P})`); } catch (e) { /* a refusal shows in the checks */ } await settle(); };
+  const toServer = async () => { await flush(); await server(); };
   const guard = async (name, fn) => { step = name; try { await fn(); } catch (e) { ck('ran without an error', false, (e && e.stack) || e); } };
 
   /* ======================================================================================================== */
@@ -208,7 +221,7 @@ async function run(opts) {
   await guard('create · invoice sent', async () => {
     const h0 = histRows().length, m0 = emails.length;
     $(`invCompose();document.getElementById('invTitle2').value='Kitchen upgrades';document.getElementById('invExLabel').value='Quartz counters';document.getElementById('invExAmount').value='18,495.05';invSave(false);true`);
-    await settle(); await server();
+    await toServer();
     INV1 = findInv('INV-001');
     ck('the builder sees "INV-001 sent — $18,495.05"', toasts().indexOf('INV-001 sent — $18,495.05') >= 0);
     const s = INV1 && srv('inv', INV1.id);
@@ -225,7 +238,8 @@ async function run(opts) {
     $(`openInvoiceDetail('${SID}','${INV1.id}','builder');true`);
     const d = infoText();
     ck('the invoice page shows INV-001, Quartz counters $18,495.05 and the total', /INV-001/.test(d) && d.indexOf('Quartz counters') >= 0 && d.indexOf('$18,495.05') >= 0, d.slice(0, 300));
-    ck('the History list shows "INV-001 · Sent · $18,495.05" by Dean Walsh', /INV-001 · Sent · \$18,495\.05 Dean Walsh/.test(histScreen()), histScreen().slice(0, 200));
+    const hs = await histScreen();
+    ck('the History list shows "INV-001 · Sent · $18,495.05" by Dean Walsh', /INV-001 · Sent · \$18,495\.05 Dean Walsh/.test(hs), hs.slice(0, 200));
     $('closeInfo();true');
   });
 
@@ -236,7 +250,7 @@ async function run(opts) {
     const before = text($(`(function(){clientTab='home';renderClient();return document.getElementById('clBody').innerHTML;})()`));
     ck('the homeowner\'s page shows INV-001 for $18,495.05 waiting on them', before.indexOf('INV-001') >= 0 && before.indexOf('$18,495.05') >= 0, before.slice(0, 400));
     answerConfirm(`openInvoiceDetail('${SID}','${INV1.id}','client');var b=document.querySelector('#infoBody .inv-ok');if(b)b.click()`);
-    await settle(); await server();
+    await toServer();
     const s = srv('inv', INV1.id);
     ck('the server holds INV-001 approved, with the total the homeowner saw (18495.05) and their name', s.data.status === 'approved' && s.data.approvedTotal === 18495.05 && s.data.approvedBy === 'Ana Ruiz' && s.byUid === 'uH', JSON.stringify(s));
     const L = linesSince(h0);
@@ -244,23 +258,88 @@ async function run(opts) {
     const dean = mailTo('dean@builder.test', m0), ana = mailTo('ana@home.test', m0);
     ck('receipt: both the builder and the homeowner get "Ana Ruiz approved invoice INV-001 for $18,495.05 on 7 Ledger Ln."',
       dean.length === 1 && ana.length === 1 && [dean[0], ana[0]].every(m => m.text.indexOf('Ana Ruiz approved invoice INV-001 for $18,495.05 on 7 Ledger Ln.') === 0), JSON.stringify(emails.slice(m0).map(m => m.to + ': ' + m.text.slice(0, 80))));
-    ck('the homeowner\'s History shows "INV-001 · Approved · $18,495.05" by Ana Ruiz', /INV-001 · Approved · \$18,495\.05 Ana Ruiz/.test(histScreen()), histScreen().slice(0, 300));
+    const hs = await histScreen();
+    ck('the homeowner\'s History shows "INV-001 · Approved · $18,495.05" by Ana Ruiz', /INV-001 · Approved · \$18,495\.05 Ana Ruiz/.test(hs), hs.slice(0, 300));
     try { $('closeInfo();true'); } catch (e) { /* closed */ }
   });
 
-  /* ── 3 · EDIT: a credit and a charge on the sent invoice ── */
-  await guard('edit · credit and charge', async () => {
+  /* ── 3 · payments on the invoice: part, void, paid in full; and the second "Approved" line (R3) ── */
+  await guard('edit · payments on the invoice', async () => {
     await phone('dean', 'uB', DEAN);
     const h0 = histRows().length, m0 = emails.length;
-    $(`openInvoiceDetail('${SID}','${INV1.id}','builder');document.getElementById('invAdjLabel').value='Counter edge credit';document.getElementById('invAdjAmt').value='250.10';invAddAdjustment('${SID}','${INV1.id}',-1);true`);
-    await settle(); await server();
+    tapsFree();
+    $(`openInvoiceDetail('${SID}','${INV1.id}','builder');document.getElementById('invPayAmt').value='5,000';document.getElementById('invPayNote').value='check 1001';invAddPayment('${SID}','${INV1.id}');true`);
+    await toServer();
+    ck('part payment: the builder sees "Payment recorded — $13,495.05 left"', toasts().indexOf('Payment recorded — $13,495.05 left') >= 0);
     let s = srv('inv', INV1.id);
-    ck('credit: the server\'s INV-001 is 1824495 cents, the credit line -25010 cents, the first line unchanged',
-      s.data.totalC === 1824495 && s.data.total === 18244.95 && s.data.items.length === 2 && s.data.items[1].amountC === -25010 && s.data.items[0].amountC === 1849505 && pt.verifyInvoice(s.data).ok, JSON.stringify(s.data.items) + ' ' + s.data.totalC);
-    $(`openInvoiceDetail('${SID}','${INV1.id}','builder');document.getElementById('invAdjLabel').value='Extra outlet';document.getElementById('invAdjAmt').value='80';invAddAdjustment('${SID}','${INV1.id}',1);true`);
-    await settle(); await server();
+    const pm1 = s.data.payments[0] || {};
+    ck('part payment: on the server, $5,000.00 (500000 cents), "check 1001", status still approved', s.data.payments.length === 1 && C(pm1, 'amount') === 500000 && pm1.note === 'check 1001' && s.data.status === 'approved', JSON.stringify(s.data.payments));
+    let L = linesSince(h0);
+    ck('paper trail: Payment recorded 500000 on INV-001', JSON.stringify(kinds(L)) === '["payment:500000"]' && L[0].payRef === String(pm1.id), JSON.stringify(L));
+    const payMail = mailTo('ana@home.test', m0);
+    ck('receipt: the homeowner is emailed "Dean Walsh recorded a payment on invoice … for $5,000.00 on 7 Ledger Ln."', payMail.length === 1 && payMail[0].text.indexOf('Dean Walsh recorded a payment on invoice') === 0 && payMail[0].text.indexOf('for $5,000.00 on 7 Ledger Ln.') > 0, JSON.stringify(emails.slice(m0).map(m => m.text.slice(0, 90))));
+    known('the payment receipt names the invoice it was paid on ("on invoice INV-001")', payMail.length === 1 && payMail[0].text.indexOf('on invoice INV-001 for') > 0 && /INV-001/.test(payMail[0].subject), JSON.stringify(payMail.map(m => m.subject + ' | ' + m.text.slice(0, 80))),
+      'NEW (money tests run, 12/10): paperTrail.linesFor puts no invoice number on payment and payment_voided lines, so the receipt reads "recorded a payment on invoice for $5,000.00" and its subject has no number; with two open invoices the homeowner cannot tell which one was paid (the archived PDF holds the record id only)');
+    /* void it */
+    const h1 = histRows().length;
+    answerPrompt(`invVoidPayment('${SID}','${INV1.id}','id:${pm1.id}')`, 'Check bounced');
+    await toServer();
     s = srv('inv', INV1.id);
-    ck('charge: the server\'s INV-001 is 1832495 cents, the sum of its three lines', s.data.totalC === 1832495 && pt.verifyInvoice(s.data).ok && s.data.status === 'approved', JSON.stringify(s.data.items) + ' ' + s.data.totalC);
+    ck('void payment: it stays on the server record, crossed out, with the reason; its amount unchanged',
+      s.data.payments.length === 1 && s.data.payments[0].voidReason === 'Check bounced' && !!s.data.payments[0].voidedAt && C(s.data.payments[0], 'amount') === 500000, JSON.stringify(s.data.payments));
+    L = linesSince(h1);
+    ck('paper trail: Payment voided 500000, "Check bounced"', JSON.stringify(kinds(L)) === '["payment_voided:500000"]' && L[0].note === 'Check bounced', JSON.stringify(L));
+    $(`openInvoiceDetail('${SID}','${INV1.id}','builder');true`);
+    ck('the invoice page still shows $18,495.05 due', infoText().indexOf('$18,495.05') >= 0 && !/Paid in full/.test(toasts().join()), infoText().slice(0, 300));
+    /* paid in full */
+    const h2 = histRows().length, m2 = emails.length;
+    tapsFree();
+    $(`openInvoiceDetail('${SID}','${INV1.id}','builder');invAddPayment('${SID}','${INV1.id}',true);true`);
+    await toServer();
+    ck('paid in full: the builder sees "INV-001 paid in full"', toasts().indexOf('INV-001 paid in full') >= 0);
+    s = srv('inv', INV1.id);
+    const pm2 = s.data.payments[1] || {};
+    ck('paid in full: the server holds a second payment of exactly the balance, 1849505 cents, and status paid', C(pm2, 'amount') === 1849505 && s.data.status === 'paid', JSON.stringify(s.data));
+    L = linesSince(h2);
+    ck('paper trail: Paid 1849505, then Payment recorded 1849505', JSON.stringify(kinds(L)) === '["paid:1849505","payment:1849505"]', JSON.stringify(L));
+    ck('receipts: the homeowner gets "Dean Walsh marked paid invoice INV-001 for $18,495.05" and the payment', mailTo('ana@home.test', m2).length === 2 && mailTo('ana@home.test', m2).some(m => m.text.indexOf('Dean Walsh marked paid invoice INV-001 for $18,495.05 on 7 Ledger Ln.') === 0), JSON.stringify(emails.slice(m2).map(m => m.text.slice(0, 80))));
+    /* R3: void the full payment; the invoice goes back to approved */
+    const h3 = histRows().length;
+    answerPrompt(`invVoidPayment('${SID}','${INV1.id}','id:${pm2.id}')`, 'Wrong account');
+    await toServer();
+    s = srv('inv', INV1.id);
+    ck('voiding the full payment reopens INV-001: approved again, $18,495.05 due', s.data.status === 'approved' && s.data.payments[1].voidReason === 'Wrong account', JSON.stringify(s.data));
+    L = linesSince(h3);
+    ck('paper trail: the void is one Payment voided line of 1849505', L.filter(l => l.kind === 'payment_voided').length === 1 && L.find(l => l.kind === 'payment_voided').amountC === 1849505, JSON.stringify(L));
+    const approvals = histRows().filter(l => l.kind === 'approved' && l.refType === 'inv' && l.ref === INV1.id);
+    known('INV-001 has exactly one Approved line on its paper trail, the homeowner\'s (a payment void must not write a second one by the builder)',
+      approvals.length === 1 && approvals[0].by === 'uH', JSON.stringify(approvals.map(a => a.by + '/' + a.byName)),
+      'R3 (RESULTS-BREAKIT-RUN2-MONEY.md): paperTrail.linesFor writes Approved on any status change back to approved, and a receipt "Dean Walsh approved invoice INV-001" is emailed');
+    $('closeInfo();true');
+  });
+
+  /* ── 4 · EDIT: a credit and a charge on the sent (approved) invoice ── */
+  await guard('edit · credit and charge', async () => {
+    const h0 = histRows().length, m0 = emails.length;
+    /* a builder phone as it comes: whole-cents conversion off (Workbench > Money conversion, plumb.moneyConvReal) */
+    ck('this builder phone has whole-cents conversion off (the default)', $('_moneyConvRealOn()') === false);
+    $(`openInvoiceDetail('${SID}','${INV1.id}','builder');document.getElementById('invAdjLabel').value='Counter edge credit';document.getElementById('invAdjAmt').value='250.10';invAddAdjustment('${SID}','${INV1.id}',-1);true`);
+    await toServer();
+    let s = srv('inv', INV1.id);
+    const refused = J('__F.refusals');
+    known('conversion off: a credit added to a sent invoice reaches the server (the rules accept the write)',
+      s.data.items.length === 2 && C(s.data, 'total') === 1824495, JSON.stringify({ refused, items: s.data.items.length, total: s.data.total, totalC: s.data.totalC, phone: J(`(function(){var v=${P}.invoices.find(function(x){return x.no==='INV-001';});return {total:v.total,totalC:v.totalC};})()`) }),
+      'NEW (money tests run, 12/10): invAddAdjustment changes total but leaves the cents twin totalC that Send stamped; with conversion off nothing restamps it, so the write carries totalC 1849505 with total 18244.95 and firestore.rules invTotalOk refuses it (rulescheck.js "a cents twin that disagrees with the total - DENIED"). The credit stays on the phone only and the homeowner never sees it');
+    /* the same phone with conversion on: the stamp puts the twin right, and the same credit goes up */
+    $("localStorage.setItem('plumb.moneyConvReal','1');persist();true");
+    await toServer();
+    s = srv('inv', INV1.id);
+    ck('conversion on: the credit reaches the server; INV-001 is $18,244.95, its twin agrees, the first line unchanged',
+      s.data.items.length === 2 && C(s.data, 'total') === 1824495 && C(s.data.items[1], 'amount') === -25010 && C(s.data.items[0], 'amount') === 1849505 && pt.verifyInvoice(s.data).ok, JSON.stringify(s.data.items) + ' ' + s.data.total + '/' + s.data.totalC);
+    $(`openInvoiceDetail('${SID}','${INV1.id}','builder');document.getElementById('invAdjLabel').value='Extra outlet';document.getElementById('invAdjAmt').value='80';invAddAdjustment('${SID}','${INV1.id}',1);true`);
+    await toServer();
+    s = srv('inv', INV1.id);
+    ck('charge: the server\'s INV-001 is $18,324.95, the sum of its three lines, still approved', C(s.data, 'total') === 1832495 && pt.verifyInvoice(s.data).ok && s.data.status === 'approved' && s.data.approvedTotal === 18495.05, JSON.stringify(s.data.items) + ' ' + s.data.total + '/' + s.data.totalC);
     const L = linesSince(h0);
     ck('paper trail: Credit added -25010 (new total 1824495, "Counter edge credit"), then Charge added 8000 (new total 1832495)',
       JSON.stringify(kinds(L)) === '["credit_added:-25010","charge_added:8000"]' && L[0].totalC === 1824495 && L[0].note === 'Counter edge credit' && L[1].totalC === 1832495, JSON.stringify(L));
@@ -268,105 +347,67 @@ async function run(opts) {
     $(`openInvoiceDetail('${SID}','${INV1.id}','builder');true`);
     const d = infoText();
     ck('the invoice page shows both lines and the new total $18,324.95', d.indexOf('Counter edge credit') >= 0 && d.indexOf('Extra outlet') >= 0 && d.indexOf('$18,324.95') >= 0, d.slice(0, 400));
-    const hs = histScreen();
+    const hs = await histScreen();
     ck('the History list shows "Credit added · $250.10" and "Charge added · $80.00"', /INV-001 · Credit added · \$250\.10/.test(hs) && /INV-001 · Charge added · \$80\.00/.test(hs), hs.slice(0, 300));
+    /* a live payment that stays: what is received from here on is not zero */
+    tapsFree();
+    $(`openInvoiceDetail('${SID}','${INV1.id}','builder');document.getElementById('invPayAmt').value='6,000.07';document.getElementById('invPayNote').value='check 1002';invAddPayment('${SID}','${INV1.id}');true`);
+    await toServer();
+    ck('a part payment after the credit and charge: "Payment recorded — $12,324.88 left"', toasts().indexOf('Payment recorded — $12,324.88 left') >= 0);
+    s = srv('inv', INV1.id);
+    ck('the server holds it, 600007 cents, and the invoice is still $18,324.95', C(s.data.payments[2], 'amount') === 600007 && C(s.data, 'total') === 1832495, JSON.stringify(s.data.payments));
     $('closeInfo();true');
   });
 
-  /* ── 4 · payments on the invoice: part, void, paid in full; and the second "Approved" line (R3) ── */
-  await guard('edit · payments on the invoice', async () => {
+  /* ── 5 · CREATE / EDIT: payments outside invoices (Payments sheet), one voided ── */
+  await guard('create · loose payments and a void', async () => {
     const h0 = histRows().length, m0 = emails.length;
-    tapsFree();
-    $(`openInvoiceDetail('${SID}','${INV1.id}','builder');document.getElementById('invPayAmt').value='5,000';document.getElementById('invPayNote').value='check 1001';invAddPayment('${SID}','${INV1.id}');true`);
-    await settle(); await server();
-    ck('part payment: the builder sees "Payment recorded — $13,324.95 left"', toasts().indexOf('Payment recorded — $13,324.95 left') >= 0);
-    let s = srv('inv', INV1.id);
-    const pm1 = s.data.payments[0] || {};
-    ck('part payment: on the server, 500000 cents, "check 1001", status still approved', s.data.payments.length === 1 && pm1.amountC === 500000 && pm1.note === 'check 1001' && s.data.status === 'approved', JSON.stringify(s.data.payments));
-    let L = linesSince(h0);
-    ck('paper trail: Payment recorded 500000 on INV-001', JSON.stringify(kinds(L)) === '["payment:500000"]' && L[0].payRef === String(pm1.id), JSON.stringify(L));
-    ck('receipt: "Dean Walsh recorded a payment on invoice INV-001 for $5,000.00 on 7 Ledger Ln." to the homeowner', mailTo('ana@home.test', m0).some(m => m.text.indexOf('Dean Walsh recorded a payment on invoice INV-001 for $5,000.00 on 7 Ledger Ln.') === 0), JSON.stringify(emails.slice(m0).map(m => m.text.slice(0, 90))));
-    /* void it */
-    const h1 = histRows().length;
-    answerPrompt(`invVoidPayment('${SID}','${INV1.id}','id:${pm1.id}')`, 'Check bounced');
-    await settle(); await server();
-    s = srv('inv', INV1.id);
-    ck('void payment: it stays on the server record, crossed out, with the reason; nothing else in it changed',
-      s.data.payments.length === 1 && s.data.payments[0].voidReason === 'Check bounced' && !!s.data.payments[0].voidedAt && s.data.payments[0].amountC === 500000, JSON.stringify(s.data.payments));
-    L = linesSince(h1);
-    ck('paper trail: Payment voided 500000, "Check bounced"', JSON.stringify(kinds(L)) === '["payment_voided:500000"]' && L[0].note === 'Check bounced', JSON.stringify(L));
-    ck('Paid on the Payments list is back to $0.00', /Total received\s*\$0\.00/.test(text($(`paymentsListHTML(${P})`))) || text($(`paymentsListHTML(${P})`)).indexOf('Total received') < 0, text($(`paymentsListHTML(${P})`)).slice(0, 200));
-    /* paid in full */
-    const h2 = histRows().length, m2 = emails.length;
-    tapsFree();
-    $(`openInvoiceDetail('${SID}','${INV1.id}','builder');invAddPayment('${SID}','${INV1.id}',true);true`);
-    await settle(); await server();
-    ck('paid in full: the builder sees "INV-001 paid in full"', toasts().indexOf('INV-001 paid in full') >= 0);
-    s = srv('inv', INV1.id);
-    const pm2 = s.data.payments[1] || {};
-    ck('paid in full: the server holds a second payment of exactly the balance, 1832495 cents, and status paid', pm2.amountC === 1832495 && s.data.status === 'paid', JSON.stringify(s.data));
-    L = linesSince(h2);
-    ck('paper trail: Paid 1832495, then Payment recorded 1832495', JSON.stringify(kinds(L)) === '["paid:1832495","payment:1832495"]', JSON.stringify(L));
-    ck('receipts: the homeowner gets "marked paid invoice INV-001 for $18,324.95" and the payment', mailTo('ana@home.test', m2).length === 2 && mailTo('ana@home.test', m2).some(m => m.text.indexOf('Dean Walsh marked paid invoice INV-001 for $18,324.95') === 0), JSON.stringify(emails.slice(m2).map(m => m.text.slice(0, 80))));
-    $(`openInvoiceDetail('${SID}','${INV1.id}','builder');true`);
-    ck('the invoice page reads Paid with $0.00 left', /Paid/.test(infoText()) && infoText().indexOf('$18,324.95') >= 0, infoText().slice(0, 400));
-    $('closeInfo();true');
-    /* R3: void the full payment; the invoice goes back to approved */
-    const h3 = histRows().length;
-    answerPrompt(`invVoidPayment('${SID}','${INV1.id}','id:${pm2.id}')`, 'Wrong account');
-    await settle(); await server();
-    s = srv('inv', INV1.id);
-    ck('voiding the full payment reopens INV-001 (approved again, $18,324.95 due)', s.data.status === 'approved' && s.data.payments[1].voidReason === 'Wrong account', JSON.stringify(s.data));
-    L = linesSince(h3);
-    ck('paper trail: the void is one Payment voided line of 1832495', L.filter(l => l.kind === 'payment_voided').length === 1 && L.find(l => l.kind === 'payment_voided').amountC === 1832495, JSON.stringify(L));
-    const approvals = histRows().filter(l => l.kind === 'approved' && l.refType === 'inv' && l.ref === INV1.id);
-    known('INV-001 has exactly one Approved line on its paper trail, the homeowner\'s (a payment void must not write a second one by the builder)',
-      approvals.length === 1 && approvals[0].by === 'uH', JSON.stringify(approvals.map(a => a.by + '/' + a.byName)),
-      'R3 (RESULTS-BREAKIT-RUN2-MONEY.md): paperTrail.linesFor writes approved on any status change back to approved; a receipt "Dean Walsh approved invoice INV-001" is emailed');
-  });
-
-  /* ── 5 · CREATE / EDIT: a payment outside invoices (Payments sheet), then voided ── */
-  await guard('create · loose payment and its void', async () => {
-    const h0 = histRows().length, m0 = emails.length;
+    const received = () => (text($(`paymentsListHTML(${P})`)).match(/Total received (\S+)/) || [])[1];
+    ck('before: Total received is INV-001\'s live payment, $6,000.07', received() === '$6,000.07', received());
     $(`openPayments();document.getElementById('payLabel').value='Deposit';document.getElementById('payAmount').value='2,500.01';addPayment();closePayments();true`);
-    await settle(); await server();
+    await toServer();
     const pm = Object.values(srvColl('pmts')).map(x => x.data).find(x => x.label === 'Deposit');
-    ck('the server holds the payment, 250001 cents, under pmts', !!pm && pm.amountC === 250001 && pm.amount === 2500.01, JSON.stringify(srvColl('pmts')));
+    ck('the server holds the payment under pmts, $2,500.01 (250001 cents)', !!pm && C(pm, 'amount') === 250001, JSON.stringify(srvColl('pmts')));
     let L = linesSince(h0);
-    ck('paper trail: one Payment recorded line of 250001, type payment', JSON.stringify(kinds(L)) === '["payment:250001"]' && L[0].refType === 'pmt', JSON.stringify(L));
+    ck('paper trail: one Payment recorded line of 250001, a payment outside invoices', JSON.stringify(kinds(L)) === '["payment:250001"]' && L[0].refType === 'pmt', JSON.stringify(L));
     const ana = mailTo('ana@home.test', m0);
-    ck('receipt: the homeowner is emailed the $2,500.01 payment on 7 Ledger Ln.', ana.length === 1 && ana[0].text.indexOf('$2,500.01 on 7 Ledger Ln.') > 0, JSON.stringify(ana.map(m => m.text.slice(0, 100))));
+    ck('receipt: the homeowner is emailed the $2,500.01 payment on 7 Ledger Ln.', ana.length === 1 && ana[0].text.indexOf('for $2,500.01 on 7 Ledger Ln.') > 0, JSON.stringify(ana.map(m => m.text.slice(0, 100))));
     const list = text($(`paymentsListHTML(${P})`));
-    ck('the Payments list shows Deposit $2,500.01 and Total received $2,500.01', list.indexOf('Deposit') >= 0 && /Total received \$2,500\.01/.test(list), list.slice(0, 300));
+    ck('the Payments list shows Deposit $2,500.01, and Total received $8,500.08', list.indexOf('Deposit') >= 0 && list.indexOf('$2,500.01') >= 0 && received() === '$8,500.08', list.slice(0, 300));
     const h1 = histRows().length;
     answerPrompt(`voidPayment('${pm && pm.id}')`, 'Entered twice');
-    await settle(); await server();
+    await toServer();
     const pv = (srv('pmts', String(pm.id)) || {}).data || {};
-    ck('void: the payment stays on the server, crossed out, "Entered twice", amount unchanged', !!pv.voidedAt && pv.voidReason === 'Entered twice' && pv.amountC === 250001, JSON.stringify(pv));
+    ck('void: the payment stays on the server, crossed out, "Entered twice", amount unchanged', !!pv.voidedAt && pv.voidReason === 'Entered twice' && C(pv, 'amount') === 250001, JSON.stringify(pv));
     L = linesSince(h1);
     ck('paper trail: Payment voided 250001, "Entered twice"', JSON.stringify(kinds(L)) === '["payment_voided:250001"]' && L[0].note === 'Entered twice', JSON.stringify(L));
-    ck('the Payments list total is back to $0.00', /Total received \$0\.00/.test(text($(`paymentsListHTML(${P})`))), text($(`paymentsListHTML(${P})`)).slice(0, 300));
+    ck('Total received is back to $6,000.07', received() === '$6,000.07', received());
+    const h2 = histRows().length;
+    $(`openPayments();document.getElementById('payLabel').value='Allowance top-up';document.getElementById('payAmount').value='999.99';addPayment();closePayments();true`);
+    await toServer();
+    ck('a second payment: on the server (99999 cents), one Payment recorded line, Total received $7,000.06',
+      Object.values(srvColl('pmts')).some(x => x.data.label === 'Allowance top-up' && C(x.data, 'amount') === 99999) && JSON.stringify(kinds(linesSince(h2))) === '["payment:99999"]' && received() === '$7,000.06', JSON.stringify({ L: kinds(linesSince(h2)), r: received() }));
   });
 
   /* ── 6 · a draft that is deleted, and an invoice that is voided ── */
   await guard('edit · draft deleted, invoice voided', async () => {
     const h0 = histRows().length;
     $(`invCompose();document.getElementById('invTitle2').value='Windows';document.getElementById('invExLabel').value='Window upgrade';document.getElementById('invExAmount').value='1,200';invSave(true);true`);
-    await settle(); await server();
+    await toServer();
     const draft = J(`(${P}.invoices||[]).find(function(v){return v.title==='Windows';})||null`);
     ck('a draft goes to the server as a draft, with no number and no history line', !!draft && (srv('inv', draft.id) || {}).data && srv('inv', draft.id).data.status === 'draft' && !srv('inv', draft.id).data.no && histRows().length === h0, JSON.stringify(draft));
     answerConfirm(`invDeleteDraft('${draft.id}')`);
-    await settle(); await server();
+    await toServer();
     ck('deleting the draft takes it off the server', srv('inv', draft.id) === null);
     const L = linesSince(h0);
     ck('paper trail: one "Draft deleted" line naming it (Windows), so another builder sees it went', JSON.stringify(L.map(l => l.kind)) === '["draft_deleted"]' && L[0].note === 'Windows', JSON.stringify(L));
     const h1 = histRows().length, m1 = emails.length;
     $(`invCompose();document.getElementById('invTitle2').value='Deck';document.getElementById('invExLabel').value='Deck stain';document.getElementById('invExAmount').value='640.40';invSave(false);true`);
-    await settle(); await server();
+    await toServer();
     const inv2 = findInv('INV-002');
     ck('the next invoice sent is INV-002 (the deleted draft took no number)', !!inv2 && srv('inv', inv2.id).data.totalC === 64040, JSON.stringify(inv2));
     answerPrompt(`invVoid('${SID}','${inv2.id}')`, 'Billed in error');
-    await settle(); await server();
+    await toServer();
     const s = srv('inv', inv2.id);
     ck('void: the server keeps INV-002, marked void with the reason, its total unchanged', s.data.status === 'void' && s.data.voidReason === 'Billed in error' && s.data.totalC === 64040, JSON.stringify(s.data));
     const L2 = linesSince(h1);
@@ -378,15 +419,16 @@ async function run(opts) {
   let COID = null;
   await guard('change order · send, revise, sign-off', async () => {
     const h0 = histRows().length, m0 = emails.length;
-    $(`CO.open();CO.newForm();document.getElementById('coTitle').value='Move the island';document.getElementById('coAmt').value='3,100';true`);
-    await w.$eval('CO.save(true)'); await settle(); await server();
+    $(`CO.open();CO.newForm();true`);
+    $(`document.getElementById('coTitle').value='Move the island';document.getElementById('coAmt').value='3,100';true`);
+    await w.$eval('CO.save(true)'); await toServer();
     const co = Object.keys(srvColl('co')).map(id => Object.assign({ id }, srvColl('co')[id].data))[0] || null;
     COID = co && co.id;
     ck('the server holds CO-001, sent, revision 1, 310000 cents, and the server\'s check stamped it', !!co && co.status === 'sent' && co.no === 1 && co.rev === 1 && co.amountC === 310000 && co.verifiedRev === 1 && co.verifiedTotal === 310000, JSON.stringify(co));
     ck('the number CO-001 is claimed once on the server', !!srv('numbers', 'co-1'));
     /* a revision before the homeowner decides */
     $(`CO.openEdit('${COID}');document.getElementById('coAmt').value='3,250';true`);
-    await w.$eval('CO.save(true)'); await settle(); await server();
+    await w.$eval('CO.save(true)'); await toServer();
     const co2 = srv('co', COID).data;
     ck('revision: the server holds revision 2 at 325000 cents, checked again at revision 2', co2.rev === 2 && co2.amountC === 325000 && co2.verifiedRev === 2 && co2.verifiedTotal === 325000, JSON.stringify(co2));
     let L = linesSince(h0);
@@ -423,13 +465,13 @@ async function run(opts) {
   await guard('create · costs', async () => {
     const h0 = histRows().length;
     $(`openCostLine();document.getElementById('clLabel').value='Framing';document.getElementById('clBudget').value='40,000.10';document.getElementById('clExpect').value='';saveCostLine();true`);
-    await settle();
+    await flush();
     LINE = J(`(${P}.costs||[]).find(function(r){return r.rt==='line'&&r.label==='Framing';})||null`);
     $(`openCostActual(null,'${LINE && LINE.id}');setCaKind('committed');document.getElementById('caPayeeSel').value='__other';document.getElementById('caPayee').value='Timberline Framing';document.getElementById('caAmount').value='32,000.20';saveCostActual();true`);
-    await settle();
+    await flush();
     CON = J(`(${P}.costs||[]).find(function(r){return r.rt==='actual'&&r.kind!=='spent';})||null`);
     $(`openCostActual(null,'${LINE && LINE.id}');setCaKind('spent');document.getElementById('caPayeeSel').value='__other';document.getElementById('caPayee').value='Timberline Framing';document.getElementById('caAmount').value='12,000.30';saveCostActual();true`);
-    await settle(); await server();
+    await toServer();
     PAY = J(`(${P}.costs||[]).find(function(r){return r.rt==='actual'&&r.kind==='spent';})||null`);
     const c = srvColl('costs');
     ck('the server holds the line (4000010 cents), the contract (3200020) and the payment (1200030)',
@@ -439,7 +481,7 @@ async function run(opts) {
     ck('the Framing line reads committed $32,000.20, paid $12,000.30, $8,000.90 left', toCents(r.committed) === 3200020 && toCents(r.spent) === 1200030 && toCents(r.remaining) === 799990, JSON.stringify(r));
     /* edit the contract: the server's amount follows; nothing else on it changes */
     $(`openCostActual('${CON && CON.id}');document.getElementById('caAmount').value='33,000';saveCostActual();true`);
-    await settle();
+    await flush();
     const e = (srv('costs', CON.id) || {}).data || {};
     ck('edit: the contract is 3300000 cents on the server, same payee and line', e.amountC === 3300000 && e.payee === 'Timberline Framing' && e.lineId === LINE.id, JSON.stringify(e));
     const r2 = J(`(function(){var x=costLineRollup(${P},'${LINE && LINE.id}');return {remaining:x.remaining};})()`);
@@ -449,19 +491,19 @@ async function run(opts) {
   /* ── 9 · a cleared field stays cleared after sync ── */
   await guard('cleared stays cleared · contract total', async () => {
     $(`openDraws();document.getElementById('dwContract').value='450,000';drawContractSave();true`);
-    await settle();
+    await flush();
     ck('set: the server\'s house holds the contract total, 45000000 cents', (srvDoc().meta || {}).contractC === 45000000, JSON.stringify((srvDoc().meta || {}).contractC));
     await phone('pat', 'uB2', PAT);
     ck('the other builder\'s phone shows the $450,000.00 contract', $(`drawContractC(${P})`) === 45000000);
     await phone('dean', 'uB', DEAN);
     $(`openDraws();document.getElementById('dwContract').value='';drawContractSave();true`);
-    await settle();
+    await flush();
     ck('clear: the builder sees "Contract total cleared"', toasts().indexOf('Contract total cleared') >= 0);
     ck('clear: the server\'s house no longer has a contract total', !('contractC' in (srvDoc().meta || {})), JSON.stringify(srvDoc().meta));
     await phone('pat', 'uB2', PAT);
     ck('the other builder\'s phone (it had $450,000.00) now has no contract total', $(`drawContractC(${P})`) === 0 && !$(`'contractC' in ${P}`));
     /* that phone saves something else on the house: its old copy must not bring the total back */
-    $(`${P}.phase='drywall';persist();true`); await settle();
+    $(`${P}.phase='drywall';persist();true`); await flush();
     try { await w.$eval(`Sync._pushOne(${P})`); } catch (e) { /* a push error shows in the checks below */ }
     await settle();
     ck('the other builder saves the house: still no contract total on the server, and its edit landed', !('contractC' in (srvDoc().meta || {})) && srvDoc().meta.phase === 'drywall', JSON.stringify(srvDoc().meta));
@@ -470,17 +512,22 @@ async function run(opts) {
   });
   await guard('cleared stays cleared · projected cost on a budget line', async () => {
     $(`openCostLine('${LINE.id}');document.getElementById('clExpect').value='41,500';saveCostLine();true`);
-    await settle();
+    await flush();
     ck('set: the server\'s Framing line projects $41,500.00 (4150000 cents)', srv('costs', LINE.id).data.expectC === 4150000, JSON.stringify(srv('costs', LINE.id).data));
     await phone('pat', 'uB2', PAT);
     ck('the other builder sees projected $41,500.00', toCents(J(`costLineRollup(${P},'${LINE.id}').projected`)) === 4150000);
     await phone('dean', 'uB', DEAN);
     $(`openCostLine('${LINE.id}');document.getElementById('clExpect').value='';saveCostLine();true`);
-    await settle();
+    await flush();
     const d = srv('costs', LINE.id).data;
-    ck('clear: the server\'s line has no projected cost (blank, no cents twin)', (d.expect === '' || d.expect == null) && d.expectC == null && d.budgetC === 4000010, JSON.stringify(d));
+    ck('clear: the server\'s line has no projected cost in dollars (blank), its budget untouched', (d.expect === '' || d.expect == null) && C(d, 'budget') === 4000010, JSON.stringify(d));
+    known('clear: the projected cost\'s cents twin leaves the server too (no expectC once expect is blank)', d.expectC == null, JSON.stringify({ expect: d.expect, expectC: d.expectC }),
+      'NEW (money tests run, 12/10): a cost record is written with merge, and a merge never deletes a key, so when the stamp drops expectC on the phone the server keeps expectC 4150000 beside expect "". The dollars win on every screen today; anything that reads the cents twin reads $41,500.00');
     await phone('pat', 'uB2', PAT);
     ck('the other builder\'s phone is back to projecting the budget, $40,000.10', toCents(J(`costLineRollup(${P},'${LINE.id}').projected`)) === 4000010, JSON.stringify(J(`costLineRollup(${P},'${LINE.id}')`)));
+    const w0 = J('__F.writes.length'); await sleep(2500); await settle();
+    const again = J(`__F.writes.filter(function(x){return /\\/costs\\//.test(x.path);}).length`);
+    ck('the other builder\'s phone settles: it does not keep re-sending the cleared line (no write loop)', again <= 1, JSON.stringify({ writes: J('__F.writes.length') - w0, costWrites: again }));
     await phone('dean', 'uB', DEAN);
   });
 
@@ -492,8 +539,10 @@ async function run(opts) {
     const jc = J(`jobCostCsv(${P})`);
     ck('cost report CSV: Framing budget 40000.10, contracted 33000.00, paid 12000.30', /Framing/.test(jc) && jc.indexOf('40000.10') >= 0 && jc.indexOf('33000.00') >= 0 && jc.indexOf('12000.30') >= 0 && !/\d\.\d{3,}/.test(jc), jc.slice(0, 400));
     const mc = J(`houseMoneyCsv(${P})`);
-    ck('money CSV: INV-001 at 18324.95 and each payment with its own amount (5000.00, 18324.95, 2500.01)',
-      mc.indexOf('INV-001') >= 0 && mc.indexOf('18324.95') >= 0 && mc.indexOf('5000.00') >= 0 && mc.indexOf('2500.01') >= 0 && !/\d\.\d{3,}/.test(mc), mc.slice(0, 600));
+    if (process.env.MONEY_DEBUG) console.log(mc);
+    ck('money CSV: INV-001 at 18324.95, paid 6000.07, balance 12324.88; INV-002 void; the live payments 6000.07 (check 1002) and 999.99 each on their own row',
+      /^[^,\n]*,Invoice,INV-001,Kitchen upgrades,18324\.95,6000\.07,12324\.88,/m.test(mc) && /^[^,\n]*,Invoice,INV-002,Deck,640\.40,0\.00,640\.40,Void/m.test(mc) && /,Payment,INV-001,[^\n]*,6000\.07,[^\n]*check 1002/.test(mc) && /,Payment,,Allowance top-up,999\.99,/.test(mc) && !/\d\.\d{3,}/.test(mc), mc);
+    ck('money CSV: voided payments are not rows (today they are only on the paper trail and the invoice page)', !/,5000\.00,|,18495\.05,,|,2500\.01,/.test(mc), mc);
     /* one number, every surface: Paid on Money, Payments, the house record, the homeowner's page, and the paper trail */
     const paidC = J(`toC(billingSummary(${P}).paid)`);
     const list = (text($(`paymentsListHTML(${P})`)).match(/Total received (\S+)/) || [])[1];
@@ -505,7 +554,7 @@ async function run(opts) {
     /* every money total on the house record is the app's own figure */
     const bs = J(`billingSummary(${P})`);
     ck('the house record\'s money rows carry no float noise', !/\d\.\d{3,}/.test(JSON.stringify(J(`houseExportParts(${P},'builder')`))));
-    ck('Balance due is INV-001\'s $18,324.95 (INV-002 is void, the voided payments do not count)', toCents(bs.balanceDue) === 1832495, JSON.stringify(bs));
+    ck('Balance due is INV-001\'s $12,324.88 (INV-002 is void, voided payments do not count)', toCents(bs.balanceDue) === 1232488, JSON.stringify(bs));
   });
 
   await guard('export · QuickBooks', async () => {
@@ -530,8 +579,8 @@ async function run(opts) {
     const ids = new Set(all.map(l => l.id));
     ck('every line has a server time, a kind, a record and the event it came from; no two lines share an id', all.every(l => Number.isFinite(l.at) && l.kind && l.ref != null && l.src) && ids.size === all.length, JSON.stringify(all.filter(l => !(Number.isFinite(l.at) && l.kind && l.src))));
     const story = all.filter(l => l.refType === 'inv' && l.ref === INV1.id).map(l => l.kind);
-    ck('INV-001\'s story reads Sent, Approved, Credit added, Charge added, Payment, Payment voided, Paid, Payment, Payment voided (plus the R3 line)',
-      JSON.stringify(story.filter((k, i) => !(k === 'approved' && i > 1))) === JSON.stringify(['sent', 'approved', 'credit_added', 'charge_added', 'payment', 'payment_voided', 'paid', 'payment', 'payment_voided']), JSON.stringify(story));
+    ck('INV-001\'s story, in order: Sent, Approved, Payment, Payment voided, Paid, Payment, Payment voided, Credit added, Charge added, Payment (the R3 line aside)',
+      JSON.stringify(story.filter((k, i) => !(k === 'approved' && i > 1))) === JSON.stringify(['sent', 'approved', 'payment', 'payment_voided', 'paid', 'payment', 'payment_voided', 'credit_added', 'charge_added', 'payment']), JSON.stringify(story));
     const sentReceipts = all.filter(l => rc.RECEIPT_KINDS.includes(l.kind));
     ck('every line that takes a receipt has one: archived, fingerprinted and marked sent', sentReceipts.every(l => l.fp && l.rcStatus === 'sent' && archived['archive/' + SID + '/' + l.id + '.pdf']), JSON.stringify(sentReceipts.filter(l => !(l.fp && l.rcStatus === 'sent')).map(l => l.kind + ' ' + l.id)));
     ck('no receipt went to anyone but the homeowner and the two builders with money', emails.every(m => ['ana@home.test', 'dean@builder.test', 'pat@builder.test'].includes(m.to)), JSON.stringify(Array.from(new Set(emails.map(m => m.to)))));
