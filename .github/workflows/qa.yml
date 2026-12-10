@@ -5,7 +5,10 @@ name: SitePlumb QA
 #             breakit.js (jsdom: every door a crew or homeowner can reach, two
 #             taps deep, shows no money / builder-only line / other house),
 #             qa.js (real Chrome: hit-tests, fonts, pixel baselines*).
-#   engines - Playwright smoke in real WebKit (the Safari engine) and Firefox.
+#   engines - Playwright smoke in real WebKit (the Safari engine) and Firefox,
+#             plus the iPhone layout check (qa-iphone.js: every main screen and
+#             sheet of builder, crew and homeowner on a notched 390x844 iPhone in
+#             WebKit; scroll, sheets, status bar, home indicator).
 #             Blocking: engines went green on run 3, so failures now gate.
 # * Pixel baselines: the runner has no qa-baseline/ directory, so qa.js
 #   auto-blesses on each run there - pixel regression stays a local-ritual
@@ -86,7 +89,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
-      - name: Playwright WebKit + Firefox smoke
+      - name: Playwright WebKit + Firefox smoke, and the iPhone layout check
         env:
           HOME: /root   # Firefox refuses to start as root with a HOME it does not own
         run: |

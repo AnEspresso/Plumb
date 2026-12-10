@@ -16,6 +16,7 @@ const path=require('path');
 const {stepLineCheck}=require('./qa-stepline.js');
 const {tapSizeCheck}=require('./qa-tapsize.js');
 const {copyPolishCheck}=require('./qa-copy.js');
+const {iphoneLayoutCheck,iphonePage}=require('./qa-iphone.js');
 
 const PORT=8131;
 const failures=[],passes=[];
@@ -121,19 +122,35 @@ async function copyPolishLane(name,browserType){
   await browser.close();
 }
 
+/* The iPhone layout check: every main screen and sheet of builder, crew and homeowner, as the installed app on a notched 390x844 iPhone,
+   in WebKit only (isMobile is not a Firefox option). Scroll, sheets, status bar and home indicator. See qa-iphone.js. */
+async function iphoneLane(name,browserType){
+  const browser=await browserType.launch();
+  const page=await iphonePage(browser,PORT);
+  page.on('pageerror',e=>failures.push(name+' \u00b7 iPhone layout pageerror: '+String(e).slice(0,160)));
+  const r=await iphoneLayoutCheck(page);
+  r.results.forEach(x=>t(name,x.name,x.ok,x.detail));
+  await browser.close();
+}
+
+/* QA_ONLY=webkit,iphone limits the lanes (a box with no Firefox, or a quick local look); CI runs them all. */
+const only=(process.env.QA_ONLY||'').split(',').filter(Boolean);
+const want=k=>!only.length||only.indexOf(k)>=0;
+
 (async()=>{
   const srv=await serve();
-  await lane('WEBKIT',webkit);
-  await lane('FIREFOX',firefox);
-  await stepLineLane('WEBKIT',webkit);
-  await stepLineLane('FIREFOX',firefox);
-  await tapSizeLane('WEBKIT',webkit);
-  await tapSizeLane('FIREFOX',firefox);
-  await copyPolishLane('WEBKIT',webkit);
-  await copyPolishLane('FIREFOX',firefox);
+  if(want('webkit'))await lane('WEBKIT',webkit);
+  if(want('firefox'))await lane('FIREFOX',firefox);
+  if(want('webkit'))await stepLineLane('WEBKIT',webkit);
+  if(want('firefox'))await stepLineLane('FIREFOX',firefox);
+  if(want('webkit'))await tapSizeLane('WEBKIT',webkit);
+  if(want('firefox'))await tapSizeLane('FIREFOX',firefox);
+  if(want('webkit'))await copyPolishLane('WEBKIT',webkit);
+  if(want('firefox'))await copyPolishLane('FIREFOX',firefox);
+  if(want('iphone'))await iphoneLane('WEBKIT',webkit);
   srv.close();
   const v=fs.readFileSync(path.join(__dirname,'index.html'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
-  console.log('qa-smoke [index.html '+v+']: '+(passes.length+failures.length)+' checks across WebKit + Firefox');
+  console.log('qa-smoke [index.html '+v+']: '+(passes.length+failures.length)+' checks across WebKit + Firefox (incl. the iPhone layout check)');
   if(failures.length){console.log('FAIL ('+failures.length+'):');failures.forEach(f=>console.log('  x '+f));process.exit(1);}
   console.log('PASS: core demo flows hold in the Safari engine and Firefox.');
   process.exit(0);
