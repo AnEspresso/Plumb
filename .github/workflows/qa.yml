@@ -16,6 +16,7 @@ name: SitePlumb QA
 
 on:
   push:
+    branches-ignore: ['claude/wip-**']
     paths:
       - 'app/**'
       - '.github/workflows/qa.yml'
@@ -75,16 +76,28 @@ jobs:
 
   engines:
     runs-on: ubuntu-latest
+    # Browsers + their OS libraries come baked into Playwright's own image, so
+    # this job never runs apt. `playwright install --with-deps` on the bare
+    # runner failed on main (run 48558610198) when a worker came up with no
+    # Ubuntu archive in its apt sources: exit 100, "Unable to locate package".
+    # ONE pin: the npm playwright version below is read from this image tag,
+    # so bumping Playwright is a one-line change here and the two cannot drift.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-resolute
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
       - name: Playwright WebKit + Firefox smoke, and the iPhone layout check
+        env:
+          HOME: /root   # Firefox refuses to start as root with a HOME it does not own
         run: |
+          PW=$(grep -oP 'mcr\.microsoft\.com/playwright:v\K[0-9.]+' ../.github/workflows/qa.yml)
+          test -n "$PW" || { echo "could not read the Playwright image pin"; exit 1; }
           npm init -y >/dev/null
-          npm i --no-audit --no-fund playwright >/dev/null
-          npx playwright install --with-deps webkit firefox
+          npm i --no-audit --no-fund "playwright@$PW" >/dev/null
+          echo "playwright $(npx playwright --version) in image v$PW"
           node qa-smoke.js
 
   verify-live:
