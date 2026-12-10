@@ -43,22 +43,34 @@ async function checkTrack(page,n,label){
 async function checkTrackOnce(page,n,label){
   const box=await page.evaluate(({n})=>{
     const t=[...document.querySelectorAll('.tl')].filter(e=>e.offsetParent)[n];if(!t)return null;
-    t.scrollIntoView({block:'center',behavior:'instant'});
+    /* bring it to the middle of its own scroller(s) (main, #clBody), the way a thumb does. Not scrollIntoView: that also
+       drags the overflow:hidden .device shell (the parked sheet below it leaves the shell room to scroll), and the app
+       pins the shell back to 0 from a scroll listener on its next frame. Headless WebKit can hold that frame past the
+       settle wait, so the tracker dropped 11px between the shots and failed main on 2.582.0 (and PR #188). */
+    for(let p=t.parentElement;p;p=p.parentElement){
+      const se=p===document.scrollingElement,oy=getComputedStyle(p).overflowY;
+      if(!(se||oy==='auto'||oy==='scroll')||p.scrollHeight<=p.clientHeight)continue;
+      const r=t.getBoundingClientRect(),top=se?0:p.getBoundingClientRect().top+p.clientTop,h=se?innerHeight:p.clientHeight;
+      p.scrollTop+=Math.round((r.top+r.height/2)-(top+h/2));
+    }
     const r=t.getBoundingClientRect();return {x:Math.floor(r.left),y:Math.floor(r.top),width:Math.ceil(r.width)+1,height:Math.ceil(r.height)+1,scrollY:window.scrollY};
   },{n});
   if(!box)return null;
-  /* wait until the tracker stops moving (scroll restore, the view's rise animation), then shoot exactly there */
-  const rectOf=()=>page.evaluate(({n})=>{const t=[...document.querySelectorAll('.tl')].filter(e=>e.offsetParent)[n];const r=t.getBoundingClientRect();return [r.left,r.top,r.width,r.height].join(',');},{n});
+  /* wait until the tracker stops moving (scroll restore, the view's rise animation), then shoot exactly there.
+     The position carries every frame's scroll offset too, so a frame that scrolls (even back to where it was) counts as a move. */
+  const rectOf=()=>page.evaluate(({n})=>{const t=[...document.querySelectorAll('.tl')].filter(e=>e.offsetParent)[n];const r=t.getBoundingClientRect();
+    const sc=[];for(let p=t.parentElement;p;p=p.parentElement)if(p.scrollTop||p.scrollLeft)sc.push((p.id||p.className||p.tagName)+':'+p.scrollLeft+'/'+p.scrollTop);
+    return [r.left,r.top,r.width,r.height].join(',')+' scroll '+sc.join(' ');},{n});
   let last=await rectOf();
   for(let i=0;i<30;i++){await wait(120);const now=await rectOf();if(now===last)break;last=now;}
-  const [L,T,W,H]=last.split(',').map(Number);
+  const [L,T,W,H]=last.split(' ')[0].split(',').map(Number);
   const clip={x:Math.floor(L),y:Math.floor(T),width:Math.ceil(W)+1,height:Math.ceil(H)+1};
   const on=await stableShot(page,clip);
   await setStyle(page,'__qaLineOff',LINE_OFF);await wait(80);
   const off=await stableShot(page,clip);
   await setStyle(page,'__qaLineOff','');await wait(40);
-  const moved=(await rectOf())!==last;
-  if(moved)return {label,moved:true,circles:[],lines:[],kinds:{done:0,cur:0,up:0}};
+  const after=await rectOf();
+  if(after!==last)return {label,moved:last+' -> '+after,circles:[],lines:[],kinds:{done:0,cur:0,up:0}};
   return page.evaluate(async({n,clip,on,off,label})=>{
     const load=async s=>{const im=new Image();im.src='data:image/png;base64,'+s;await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);return {w:c.width,h:c.height,d:g.getImageData(0,0,c.width,c.height).data};};
     const A=await load(on),B=await load(off);const k=A.w/clip.width;
@@ -140,7 +152,7 @@ async function stepLineCheck(page,opts){
   const kinds={done:0,cur:0,up:0};all.forEach(r=>{for(const q in kinds)kinds[q]+=r.kinds[q];});
   add('step line: trackers found with done, current and upcoming circles',all.length>=10&&kinds.done>0&&kinds.cur>0&&kinds.up>0,JSON.stringify({trackers:all.length,kinds}));
   for(const r of all){
-    if(r.moved){add(r.label+': tracker held still while it was measured',false,'it moved between the shots');continue;}
+    if(r.moved){add(r.label+': tracker held still while it was measured',false,'it moved between the shots: '+r.moved);continue;}
     const badPx=r.circles.filter(c=>c.changed>2||c.seen<20);
     add(r.label+': no line pixels inside any circle',badPx.length===0,badPx.map(c=>'circle '+(c.i+1)+' '+c.kind+': '+c.changed+' of '+c.seen+' px changed by the line').join('; '));
     const badHit=r.circles.filter(c=>c.miss>0);
