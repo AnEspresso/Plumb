@@ -56,6 +56,16 @@ assert.deepStrictEqual(pt.linesFor('inv', inv(), inv({ status: 'sent' })).map(x 
 assert.deepStrictEqual(pt.linesFor('inv', inv({ status: 'paid' }), inv({ status: 'sent' })), [], 'a paid invoice reopened by a void is not sent again');
 assert.deepStrictEqual(pt.linesFor('inv', inv({ status: 'sent' }), inv({ status: 'approved' })).map(x => x.kind), ['approved']);
 assert.deepStrictEqual(pt.linesFor('inv', inv({ status: 'approved' }), inv({ status: 'paid' })).map(x => x.kind), ['paid']);
+/* R3: the homeowner approves, the builder records it paid, then voids that payment; the invoice goes back to approved,
+   which is not a second approval (approvedAt is set once and the rules keep it) */
+{
+  const p1 = { id: 'p1', amountC: 100000, amount: 1000 };
+  const steps = [inv({ status: 'sent' }), Object.assign(inv({ status: 'approved', approvedAt: 5 }), { byUid: 'uH' }), inv({ status: 'paid', approvedAt: 5, payments: [p1] }),
+    inv({ status: 'approved', approvedAt: 5, payments: [Object.assign({}, p1, { voidedAt: 9, voidReason: 'bounced' })] })];
+  const all = steps.slice(1).reduce((acc, s, i) => acc.concat(pt.linesFor('inv', steps[i], s)), []);
+  assert.deepStrictEqual(all.filter(x => x.kind === 'approved').map(x => x.by), ['uH'], 'R3: approve, record paid, void the payment: exactly one Approved line, the homeowner\'s');
+  assert.deepStrictEqual(pt.linesFor('inv', steps[2], steps[3]).map(x => x.kind), ['payment_voided'], 'R3: the void back to approved is one Payment voided line, no Approved line');
+}
 assert.deepStrictEqual(pt.linesFor('inv', inv({ status: 'sent' }), inv({ status: 'void', voidReason: 'wrong job' })).map(x => x.kind), ['voided']);
 l = pt.linesFor('inv', inv({ status: 'sent' }), inv({ status: 'sent', payments: [{ id: 'p1', amountC: 25000, amount: 250 }] }));
 assert.deepStrictEqual(l.map(x => x.kind), ['payment']); assert.strictEqual(l[0].amountC, 25000);
