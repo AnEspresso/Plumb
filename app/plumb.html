@@ -5245,8 +5245,8 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.582.0 - Crew time off reaches the builder calendar and the server keeps builder-only details off the house record';   /* 12/9: 2.582.0 (Peter 12/9, Priority 1, the rules PR): firestore.rules refuses the builders-only details back on the house record (time off, inbox token, invoice alerts, jurisdiction, crew contacts, member emails), and a crew's own time off gets its own record (crewoff) that its builders read. RESULTS-SITE-PRIVATE-RULES.md */
-/* previous: 2.581.0 - Crew contacts and builder-only house details stay off crew and homeowner phones. */
+const PLUMB_VERSION='2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off';   /* 12/11: 2.583.0 (money tests K1, RESULTS-MONEY-TESTS.md): Add credit and Add charge on a sent invoice moved the total but not its cents twin totalC, so with whole-cents conversion off (the default) the rules (invTotalOk) refused the write and the credit or charge stayed on the builder phone only. invSetTotal is now the one place a saved invoice total changes, and the twin moves with it. app/moneyflows.js checks it for a credit and a charge, and after every step that no write was refused and every amount on the server agrees with its cents twin. */
+/* previous: 2.582.0 - Crew time off reaches the builder calendar and the server keeps builder-only details off the house record. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5264,8 +5264,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1799640000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.582.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799726400000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.583.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -18571,6 +18571,13 @@ function r2(d){return fromC(toC(d));}
 /* An invoice total: its lines in whole cents, added exactly. The one place a total is made. */
 /** @param {InvItem[]|null|undefined} items @returns {number} */
 function invTotalOf(items){return fromC(sumC((items||[]).map(b=>b&&b.amount)));}
+/* K1 (2.583.0): the one place a saved invoice's total changes (a credit, a charge, a removed line, a draft edited). The cents
+   twin moves with it whenever the invoice has one (Send always stamps totalC) or this phone stamps twins. Before, the total
+   changed and the twin kept what Send stamped, so with conversion off the rules (invTotalOk) refused the write and a credit
+   or charge on a sent invoice stayed on the builder's phone only. */
+/** @param {House} p @param {Invoice} inv */
+function invSetTotal(p,inv){const tc=sumC((inv.items||[]).map(b=>b&&b.amount));inv.total=fromC(tc);
+  if(inv.totalC!=null||moneyStampWho(p).inv)inv.totalC=tc;}
 /** @param {Dollars[]} list @returns {number} whole cents */
 function sumC(list){let c=0;(list||[]).forEach(x=>{c+=toC(x);});return c;}   // cents, exact
 /* The only way an amount is shown: "$1,849.50", "−$400.00". */
@@ -18879,7 +18886,7 @@ function invSave(asDraft){
     if(!inv){toast('Draft not found');invMode='list';renderInvoices();return;}
     selReleaseInv(p,editId);
     (p.draws||[]).forEach(d=>{if(d&&d.invoiceId===editId)_drawWas[d.id]=true;});drawReleaseInv(p,editId);
-    inv.title=_invDraft.title.trim()||'Selections invoice';inv.due=_invDraft.due.trim()||'';inv.items=items;inv.total=total;
+    inv.title=_invDraft.title.trim()||'Selections invoice';inv.due=_invDraft.due.trim()||'';inv.items=items;invSetTotal(p,inv);
   }else{
     inv={id:'inv_'+Math.random().toString(36).slice(2,9),no:'',title:_invDraft.title.trim()||'Selections invoice',
       due:_invDraft.due.trim()||'',items,total,status:'draft',t:Date.now(),sentBy:sess.name||'',payments:[]};
@@ -19003,7 +19010,7 @@ function invAddAdjustment(projId,invId,sign){
   const amt=fromC(_r.cents)*(sign<0?-1:1);
   inv.items=inv.items||[];
   {const ln={label:label||(sign<0?'Credit':'Additional charge'),amount:amt,adj:true};if(moneyStampWho(p).inv)ln.amountC=toC(amt);inv.items.push(ln);}   // 2.560.0: the twin goes on as the line is added
-  inv.total=invTotalOf(inv.items);
+  invSetTotal(p,inv);
   persist();logEvent(sign<0?'invoiceCredit':'invoiceCharge',inv.no+' · '+fmtMoney(amt));
   toast(sign<0?'Credit added':'Charge added');
   try{renderInvoices();}catch(e){}try{renderSelections();}catch(e){}try{if(document.getElementById('clientview').classList.contains('show'))renderClient();}catch(e){}
@@ -19013,7 +19020,7 @@ function invDelAdjustment(projId,invId,idx){
   const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv)return;
   const it=(inv.items||[])[idx];if(!it||!it.adj)return;
   confirmDelete({title:'Remove this adjustment?',body:esc(it.label)+' · '+fmtMoney(it.amount)+'<br><br>The invoice total and balance will recalculate.',onConfirm:()=>{
-    inv.items.splice(idx,1);inv.total=invTotalOf(inv.items);
+    inv.items.splice(idx,1);invSetTotal(p,inv);
     persist();try{renderInvoices();}catch(e){}try{renderSelections();}catch(e){}try{if(document.getElementById('clientview').classList.contains('show'))renderClient();}catch(e){}
     showInfo('Invoice',invDetailHTML(p,inv,'builder'));toast('Adjustment removed');}});}
 /* A live house says an invoice is approved only after the server takes it
