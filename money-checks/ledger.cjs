@@ -16,7 +16,7 @@ const PAGE = path.join(__dirname, '..', 'app', 'plumb.html');
 
 const LEDGER = [
   /* whole cents, parse and print (M-1) */
-  'toC', 'fromC', 'r2', 'sumC', 'invTotalOf', 'fmtMoney', 'fmtPlain', 'parseMoney', 'csvMoney',
+  'toC', 'fromC', 'r2', 'sumC', 'invTotalOf', 'invSetTotal', 'fmtMoney', 'fmtPlain', 'parseMoney', 'csvMoney',
   /* one invoice: what is paid, what is left, what state it is in */
   'payLive', 'invPaidAmt', 'invBalance', 'invState', 'invNeedsMerge', 'invMergeServer',
   /* the house's money: received, owed, billed (every money screen reads these) */

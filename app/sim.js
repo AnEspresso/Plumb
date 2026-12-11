@@ -9275,6 +9275,24 @@ await (async function(){
     const ts=toasts();
     t('FIXED (R2): a $9,000 credit on a $4,800 invoice is refused with "A credit can be at most $X, what is still due. Put the rest on the next invoice."',r.total===4800&&r.st==='partial'&&ts.indexOf('A credit can be at most '+r.due+', what is still due. Put the rest on the next invoice.')>=0,JSON.stringify([r,ts]));}
   restore();toasts();
+  /* FIXED (K1, 2.583.0, RESULTS-MONEY-TESTS.md): a saved invoice's total and its cents twin move together wherever the total
+     changes (invSetTotal). Add credit and Add charge are checked end to end in app/moneyflows.js; here the other two places:
+     removing an adjustment (no button today, canAdj is false, and the rules keep every line) and editing a draft that has a
+     twin. On a real house with whole-cents conversion off (a demo house stamps every twin on save, which would hide it). */
+  {const r=J(`(function(){var oa=window.appMode,p=P(),was=p.sample,out={};window.appMode=function(){return 'real';};delete p.sample;
+      var cv=localStorage.getItem('plumb.moneyConvReal');localStorage.removeItem('plumb.moneyConvReal');
+      try{out.off=moneyStampWho(p).inv===false;
+        var v={id:'inv_k1d',no:'INV-091',title:'K1 remove',status:'sent',t:1,sentBy:'You',payments:[],items:[{label:'Tile',amount:1000.1,amountC:100010},{label:'Credit',amount:-0.35,adj:true}],total:999.75,totalC:99975};
+        p.invoices.push(v);invDelAdjustment(p.id,v.id,1);if(_cdAction){var f=_cdAction;_cdAction=null;f();}
+        out.del={n:v.items.length,total:v.total,totalC:v.totalC};
+        var d={id:'inv_k1e',no:'',title:'K1 draft',status:'draft',t:1,sentBy:'You',payments:[],items:[{label:'Extra work',amount:100,amountC:10000}],total:100,totalC:10000};
+        p.invoices.push(d);invCompose(d.id);document.getElementById('invExAmount').value='250.50';invSave(true);
+        out.draft={total:d.total,totalC:d.totalC,st:d.status};
+      }finally{window.appMode=oa;if(was!==undefined)p.sample=was;if(cv!=null)localStorage.setItem('plumb.moneyConvReal',cv);try{closeInfo();closeInvoices();}catch(e){}}
+      return out;})()`);
+    t('FIXED (K1): conversion off, removing an adjustment moves the cents twin with the total ($1,000.10, 100010)',r.off===true&&r.del.n===1&&r.del.total===1000.1&&r.del.totalC===100010,JSON.stringify(r));
+    t('FIXED (K1): conversion off, editing a draft that has a cents twin moves the twin with the total ($250.50, 25050)',r.off===true&&r.draft.total===250.5&&r.draft.totalC===25050&&r.draft.st==='draft',JSON.stringify(r));}
+  restore();toasts();
   /* 4 · exports: whole cents in every CSV */
   {const r=J(`(function(){var p=P();var now=Date.now();
       p.costs=p.costs.concat([{id:'zl1',rt:'line',label:'Zed one',budget:100.1},{id:'zl2',rt:'line',label:'Zed two',budget:200.2},

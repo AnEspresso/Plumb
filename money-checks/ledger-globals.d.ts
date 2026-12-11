@@ -23,6 +23,7 @@ declare function P(): House;
 declare function selCharge(s: Selection, p?: House): unknown;
 declare function chargeState(c: unknown): { waiting: number; counted: number };
 declare function invOverdue(inv: Invoice): boolean;
+declare function moneyStampWho(p: House): { sel: boolean; inv: boolean; pay: boolean; cost: boolean };   // which records this phone stamps cents twins on
 declare function invPayNoId(x: Payment | null | undefined): boolean;
 declare function invPayPrint(pm: Payment): string;
 declare function costLines(p: House): any[];   // budget lines (rt 'line'); read loosely: a missing line reads as {}
