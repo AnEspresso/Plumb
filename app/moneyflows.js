@@ -123,6 +123,8 @@ async function run(opts) {
   Object.defineProperty(w.navigator, 'onLine', { configurable: true, get: () => !!w.__F.net });
   /* firestore.rules invTotalOk, its cents-twin half: an invoice whose totalC disagrees with its total is refused
      (rulescheck.js: "2.528.0 a cents twin that disagrees with the total - DENIED"). netfake does not model it. */
+  /* every write the fake server refuses, across phones (F.phone starts a new refusals list per phone) */
+  $("(function(){var all=__F.allRefusals=[];var cur;var wrap=function(a){var p=a.push;a.push=function(){for(var i=0;i<arguments.length;i++)all.push(arguments[i]);return p.apply(a,arguments);};return a;};cur=wrap(__F.refusals||[]);Object.defineProperty(__F,'refusals',{configurable:true,get:function(){return cur;},set:function(v){cur=wrap(v||[]);}});return true;})()");
   $("__F.refuse=function(path,d){if(!/\\/inv\\//.test(path))return null;var x=d&&d.data;if(!x||x.totalC==null)return null;return Math.abs(x.totalC-Number(x.total||0)*100)<0.5?null:'permission-denied';};true");
   /* the server clock for client stamps (CO.ts, Sync._stamp): a number, as a read-back Timestamp is a number of ms here */
   $("firebase.firestore.FieldValue.serverTimestamp=function(){return Date.now();};true");
@@ -215,7 +217,36 @@ async function run(opts) {
   /* the sync timer waits 400 ms after a save; push now instead (the same push the timer makes), then let the timer find nothing */
   const flush = async () => { await settle(); try { await w.$eval(`Sync._pushOne(${P})`); } catch (e) { /* a refusal shows in the checks */ } await settle(); };
   const toServer = async () => { await flush(); await server(); };
-  const guard = async (name, fn) => { step = name; if (process.env.MONEY_DEBUG) console.log('step: ' + name + ' ' + new Date().toISOString().slice(11, 19)); try { await fn(); } catch (e) { if (e && e.bail) throw e; ck('ran without an error', false, (e && e.stack) || e); } };
+  /* Every amount on the server, wherever a record carries both an amount and its cents twin (total/totalC, amount/amountC,
+     price/priceC, budget/budgetC, expect/expectC ...), and the amount is not blank: the two are the same number of cents.
+     A blank amount beside a twin is K2's shape, checked on its own (KNOWN). */
+  const twinMismatches = () => {
+    const bad = []; let pairs = 0;
+    const walk = (o, at) => {
+      if (Array.isArray(o)) { o.forEach((x, i) => walk(x, at + '[' + i + ']')); return; }
+      if (!o || typeof o !== 'object') return;
+      Object.keys(o).forEach(k => {
+        const v = o[k], t = o[k + 'C'];
+        if (t !== undefined && t !== null && v !== undefined && v !== null && v !== '' && typeof v !== 'object') { pairs++; if (toCents(v) !== t) bad.push(at + '.' + k + ' ' + JSON.stringify(v) + ' / ' + k + 'C ' + JSON.stringify(t)); }
+        walk(v, at + '.' + k);
+      });
+    };
+    const site = J(`__F.site('${SID}')`);
+    walk(site.doc, 'house');
+    Object.keys(site.colls || {}).forEach(c => Object.keys(site.colls[c] || {}).forEach(id => walk(site.colls[c][id], c + '/' + id)));
+    return { bad, pairs };
+  };
+  const guard = async (name, fn) => { step = name; if (process.env.MONEY_DEBUG) console.log('step: ' + name + ' ' + new Date().toISOString().slice(11, 19));
+    const r0 = J('__F.allRefusals.length');
+    try { await fn(); } catch (e) { if (e && e.bail) throw e; ck('ran without an error', false, (e && e.stack) || e); }
+    /* K1's lesson, after every step: money that looks saved on the phone reached the server (the server refused no write),
+       and every amount there agrees with its cents twin. K1 broke both (a credit's total moved, its twin did not, and the
+       rules refused the write); 2.495.0 and 2.560.0 were the same family. A refusal a future step means to provoke is
+       checked in that step, and this check gets a named exception there, never a blanket one. */
+    const refused = J('__F.allRefusals').slice(r0), tw = twinMismatches();
+    ck('after this step the server refused no write (nothing is left on the phone only)', refused.length === 0, JSON.stringify(refused));
+    ck('after this step every amount on the server agrees with its cents twin (' + (tw.pairs ? 'all ' : '') + tw.pairs + ' pairs)', tw.bad.length === 0, JSON.stringify(tw.bad));
+  };
 
   try {
   /* ======================================================================================================== */
@@ -353,23 +384,31 @@ async function run(opts) {
     const h0 = histRows().length, m0 = emails.length;
     /* a builder phone as it comes: whole-cents conversion off (Workbench > Money conversion, plumb.moneyConvReal) */
     ck('this builder phone has whole-cents conversion off (the default)', $('_moneyConvRealOn()') === false);
+    /* K1 (fixed): a credit or charge on a sent invoice moves the cents twin with the total, so the rules' invTotalOk takes the
+       write with conversion off too. Before, totalC kept the 1849505 Send stamped, the write was refused twice, and the credit
+       stayed on this phone only (RESULTS-MONEY-TESTS.md, K1). */
+    const refusedSince = n => J('__F.refusals').slice(n);
+    const phoneInv = () => J(`(function(){var v=${P}.invoices.find(function(x){return x.no==='INV-001';});return {total:v.total,totalC:v.totalC};})()`);
+    let r0 = J('__F.refusals.length');
     $(`openInvoiceDetail('${SID}','${INV1.id}','builder');document.getElementById('invAdjLabel').value='Counter edge credit';document.getElementById('invAdjAmt').value='250.10';invAddAdjustment('${SID}','${INV1.id}',-1);true`);
     await toServer();
     let s = srv('inv', INV1.id);
-    const refused = J('__F.refusals');
-    known('conversion off: a credit added to a sent invoice reaches the server (the rules accept the write)',
-      s.data.items.length === 2 && C(s.data, 'total') === 1824495, JSON.stringify({ refused, items: s.data.items.length, total: s.data.total, totalC: s.data.totalC, phone: J(`(function(){var v=${P}.invoices.find(function(x){return x.no==='INV-001';});return {total:v.total,totalC:v.totalC};})()`) }),
-      'NEW (money tests run, 12/10): invAddAdjustment changes total but leaves the cents twin totalC that Send stamped; with conversion off nothing restamps it, so the write carries totalC 1849505 with total 18244.95 and firestore.rules invTotalOk refuses it (rulescheck.js "a cents twin that disagrees with the total - DENIED"). The credit stays on the phone only and the homeowner never sees it');
-    /* the same phone with conversion on: the stamp puts the twin right, and the same credit goes up */
-    $("localStorage.setItem('plumb.moneyConvReal','1');persist();true");
-    await toServer();
-    s = srv('inv', INV1.id);
-    ck('conversion on: the credit reaches the server; INV-001 is $18,244.95, its twin agrees, the first line unchanged',
-      s.data.items.length === 2 && C(s.data, 'total') === 1824495 && C(s.data.items[1], 'amount') === -25010 && C(s.data.items[0], 'amount') === 1849505 && pt.verifyInvoice(s.data).ok, JSON.stringify(s.data.items) + ' ' + s.data.total + '/' + s.data.totalC);
+    ck('conversion off: the credit reaches the server; INV-001 is $18,244.95 and its cents twin agrees (1824495), no write refused',
+      s.data.items.length === 2 && C(s.data, 'total') === 1824495 && s.data.totalC === 1824495 && C(s.data.items[1], 'amount') === -25010 && C(s.data.items[0], 'amount') === 1849505 && pt.verifyInvoice(s.data).ok && refusedSince(r0).length === 0,
+      JSON.stringify({ refused: refusedSince(r0), items: s.data.items.length, total: s.data.total, totalC: s.data.totalC, phone: phoneInv() }));
+    r0 = J('__F.refusals.length');
     $(`openInvoiceDetail('${SID}','${INV1.id}','builder');document.getElementById('invAdjLabel').value='Extra outlet';document.getElementById('invAdjAmt').value='80';invAddAdjustment('${SID}','${INV1.id}',1);true`);
     await toServer();
     s = srv('inv', INV1.id);
-    ck('charge: the server\'s INV-001 is $18,324.95, the sum of its three lines, still approved', C(s.data, 'total') === 1832495 && pt.verifyInvoice(s.data).ok && s.data.status === 'approved' && s.data.approvedTotal === 18495.05, JSON.stringify(s.data.items) + ' ' + s.data.total + '/' + s.data.totalC);
+    ck('conversion off: the charge reaches the server; INV-001 is $18,324.95, the sum of its three lines, twin 1832495, still approved, no write refused',
+      s.data.items.length === 3 && C(s.data, 'total') === 1832495 && s.data.totalC === 1832495 && C(s.data.items[2], 'amount') === 8000 && pt.verifyInvoice(s.data).ok && s.data.status === 'approved' && s.data.approvedTotal === 18495.05 && refusedSince(r0).length === 0,
+      JSON.stringify({ refused: refusedSince(r0), items: s.data.items, total: s.data.total, totalC: s.data.totalC, phone: phoneInv() }));
+    /* the same phone then turns conversion on (Workbench > Money conversion): the stamp finds nothing left to put right */
+    r0 = J('__F.refusals.length');
+    const before = JSON.stringify(srv('inv', INV1.id).data);
+    $("localStorage.setItem('plumb.moneyConvReal','1');persist();true");
+    await toServer();
+    ck('conversion on afterwards: INV-001 on the server is unchanged and no write is refused', JSON.stringify(srv('inv', INV1.id).data) === before && refusedSince(r0).length === 0, JSON.stringify(refusedSince(r0)));
     const L = linesSince(h0);
     ck('paper trail: Credit added -25010 (new total 1824495, "Counter edge credit"), then Charge added 8000 (new total 1832495)',
       JSON.stringify(kinds(L)) === '["credit_added:-25010","charge_added:8000"]' && L[0].totalC === 1824495 && L[0].note === 'Counter edge credit' && L[1].totalC === 1832495, JSON.stringify(L));

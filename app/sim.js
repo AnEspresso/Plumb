@@ -8247,8 +8247,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.582.0 and crew time off reaches the builder calendar and the server keeps builder-only details off the house record",/^2\.582\.0 - Crew time off reaches the builder calendar and the server keeps builder-only details off the house record$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.582.0'&&/CACHE\s*=\s*'plumb-v2\.582\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.583.0 and a credit or charge on a sent invoice reaches the server with whole cents conversion off",/^2\.583\.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.583.0'&&/CACHE\s*=\s*'plumb-v2\.583\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8789,8 +8789,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.582.0 - Crew time off reaches the builder calendar and the server keeps builder-only details off the house record with no apostrophe, semicolon or backslash",/^2\.582\.0 - Crew time off reaches the builder calendar and the server keeps builder-only details off the house record/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.582.0'&&/CACHE\s*=\s*'plumb-v2\.582\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799553600000);
+t("11: version starts 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off with no apostrophe, semicolon or backslash",/^2\.583\.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.583.0'&&/CACHE\s*=\s*'plumb-v2\.583\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799640000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -9274,6 +9274,24 @@ await (async function(){
   {const r=J(`(function(){var p=P();var v=p.invoices.find(function(x){return x.no==='INV-001';});var bal=invBalance(v);openInvoiceDetail(p.id,v.id,'builder');__m2.set('invAdjAmt','9000');invAddAdjustment(p.id,v.id,-1);return {total:v.total,st:invState(v),bal:bal,due:fmtMoney(bal)};})()`);
     const ts=toasts();
     t('FIXED (R2): a $9,000 credit on a $4,800 invoice is refused with "A credit can be at most $X, what is still due. Put the rest on the next invoice."',r.total===4800&&r.st==='partial'&&ts.indexOf('A credit can be at most '+r.due+', what is still due. Put the rest on the next invoice.')>=0,JSON.stringify([r,ts]));}
+  restore();toasts();
+  /* FIXED (K1, 2.583.0, RESULTS-MONEY-TESTS.md): a saved invoice's total and its cents twin move together wherever the total
+     changes (invSetTotal). Add credit and Add charge are checked end to end in app/moneyflows.js; here the other two places:
+     removing an adjustment (no button today, canAdj is false, and the rules keep every line) and editing a draft that has a
+     twin. On a real house with whole-cents conversion off (a demo house stamps every twin on save, which would hide it). */
+  {const r=J(`(function(){var oa=window.appMode,p=P(),was=p.sample,out={};window.appMode=function(){return 'real';};delete p.sample;
+      var cv=localStorage.getItem('plumb.moneyConvReal');localStorage.removeItem('plumb.moneyConvReal');
+      try{out.off=moneyStampWho(p).inv===false;
+        var v={id:'inv_k1d',no:'INV-091',title:'K1 remove',status:'sent',t:1,sentBy:'You',payments:[],items:[{label:'Tile',amount:1000.1,amountC:100010},{label:'Credit',amount:-0.35,adj:true}],total:999.75,totalC:99975};
+        p.invoices.push(v);invDelAdjustment(p.id,v.id,1);if(_cdAction){var f=_cdAction;_cdAction=null;f();}
+        out.del={n:v.items.length,total:v.total,totalC:v.totalC};
+        var d={id:'inv_k1e',no:'',title:'K1 draft',status:'draft',t:1,sentBy:'You',payments:[],items:[{label:'Extra work',amount:100,amountC:10000}],total:100,totalC:10000};
+        p.invoices.push(d);invCompose(d.id);document.getElementById('invExAmount').value='250.50';invSave(true);
+        out.draft={total:d.total,totalC:d.totalC,st:d.status};
+      }finally{window.appMode=oa;if(was!==undefined)p.sample=was;if(cv!=null)localStorage.setItem('plumb.moneyConvReal',cv);try{closeInfo();closeInvoices();}catch(e){}}
+      return out;})()`);
+    t('FIXED (K1): conversion off, removing an adjustment moves the cents twin with the total ($1,000.10, 100010)',r.off===true&&r.del.n===1&&r.del.total===1000.1&&r.del.totalC===100010,JSON.stringify(r));
+    t('FIXED (K1): conversion off, editing a draft that has a cents twin moves the twin with the total ($250.50, 25050)',r.off===true&&r.draft.total===250.5&&r.draft.totalC===25050&&r.draft.st==='draft',JSON.stringify(r));}
   restore();toasts();
   /* 4 · exports: whole cents in every CSV */
   {const r=J(`(function(){var p=P();var now=Date.now();
