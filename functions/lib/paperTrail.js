@@ -110,7 +110,9 @@ function linesFor(coll, before, after) {
     const bs = b ? b.status : null, as = a.status;
     const tot = centsOf(a, 'total');
     if (as === 'sent' && bs !== 'sent' && !SENT_STATES.concat(['paid', 'overdue', 'partial', 'void']).includes(bs)) out.push(base('sent', { amountC: tot, no: a.no || a.num }));
-    if (as === 'approved' && bs !== 'approved') out.push(base('approved', { amountC: tot, no: a.no || a.num, sentence: a.sentence || '' }));
+    /* R3: only the first approval is a line. A payment void on a paid invoice puts it back to approved; approvedAt was
+       set by that first OK and the rules (invApprovalKept) never change or clear it. */
+    if (as === 'approved' && bs !== 'approved' && !(b && b.approvedAt != null)) out.push(base('approved', { amountC: tot, no: a.no || a.num, sentence: a.sentence || '' }));
     if (as === 'paid' && bs !== 'paid') out.push(base('paid', { amountC: tot, no: a.no || a.num }));
     if (as === 'void' && bs !== 'void') out.push(base('voided', { amountC: tot, no: a.no || a.num, note: a.voidReason || '' }));
     /* 2.482.0 (G1): a credit or charge appended to a sent invoice is its own line, with the new total */
