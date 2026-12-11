@@ -9338,14 +9338,15 @@ await (async function(){
   {const r=J(`(function(){var RD=Date;var FIX=new RD(2026,2,9,0,30).getTime();var F=function(){var a=[].slice.call(arguments);return a.length?new (Function.prototype.bind.apply(RD,[null].concat(a)))():new RD(FIX);};F.now=function(){return FIX;};F.UTC=RD.UTC;F.parse=RD.parse;F.prototype=RD.prototype;
       window.Date=F;var o;try{o=[fmtLogDate('2026-03-08'),fmtLogDate('2026-03-07'),fmtLogDate('2026-03-09')];}finally{window.Date=RD;}return o;})()`);
     t('dates: just after midnight on the day after the spring clock change, Mar 8 is Yesterday and Mar 7 is not (TZ '+(process.env.TZ||'local')+')',r[0]==='Yesterday'&&r[1]!=='Yesterday'&&r[2]==='Today',JSON.stringify(r));}
-  /* 8 · the server's money history (pure functions, no deploy): GAP for Peter (R3) */
+  /* 8 · the server's money history (pure functions, no deploy). FIXED (R3, RESULTS-BREAKIT-RUN2-MONEY.md): voiding the payment on a
+     paid invoice puts it back to approved, and the server no longer writes that as a second "Approved" line by the builder */
   {const pt=require(path.join(__dirname,'..','functions','lib','paperTrail.js'));
     const base={id:'i1',no:'INV-001',items:[{amount:1000,amountC:100000}],total:1000,totalC:100000};
     const S2=(d,by)=>({data:Object.assign({},base,d),byUid:by});
     const paid=S2({status:'paid',approvedAt:5,payments:[{id:'p1',amount:1000,amountC:100000}]},'uB');
     const back=S2({status:'approved',approvedAt:5,payments:[{id:'p1',amount:1000,amountC:100000,voidedAt:9,voidReason:'bounced'}]},'uB');
     const L=pt.linesFor('inv',paid,back).map(l=>[l.kind,l.by]);
-    t('GAP for Peter (R3): voiding the payment on a paid invoice the homeowner approved writes a second "Approved" line, by the builder',JSON.stringify(L)===JSON.stringify([['approved','uB'],['payment_voided','uB']]),JSON.stringify(L));
+    t('R3 (fixed): voiding the payment on a paid invoice the homeowner approved writes one Payment voided line and no second "Approved" line',JSON.stringify(L)===JSON.stringify([['payment_voided','uB']]),JSON.stringify(L));
     const once=pt.linesFor('inv',S2({status:'sent',payments:[]},'uB'),S2({status:'approved',approvedAt:5,payments:[]},'uH')).map(l=>l.kind);
     t('server history: the homeowner\'s first OK is one Approved line',JSON.stringify(once)==='["approved"]',JSON.stringify(once));
     const cr=pt.linesFor('inv',S2({status:'sent',payments:[]},'uB'),S2({status:'sent',items:base.items.concat([{label:'c',amount:-0.3,amountC:-30,adj:true}]),total:999.7,totalC:99970,payments:[]},'uB'));

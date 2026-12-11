@@ -407,8 +407,9 @@ const to = (H, who) => H.emails.filter(m => m.to === who).map(m => m.text.split(
     await H.write('inv', 'i1', Object.assign({}, base, { status: 'paid', approvedAt: 5, payments: [{ id: 'p1', amountC: 100000, amount: 1000 }] }), 'uB');
     await H.write('inv', 'i1', Object.assign({}, base, { status: 'approved', approvedAt: 5, payments: [{ id: 'p1', amountC: 100000, amount: 1000, voidedAt: 9, voidReason: 'bounced' }] }), 'uB');
     const ok = H.hist().filter(l => l.kind === 'approved');
-    KNOWN('R3: an invoice the homeowner approved has one Approved line, theirs, after a payment on it is voided', ok.length === 1 && ok[0].by === 'uH',
-      'paperTrail.linesFor writes approved on any change back to approved; today a second line by the builder, and a receipt "Dean Walsh approved invoice INV-001"');
+    assert.deepStrictEqual(ok.map(l => l.by + '/' + l.byName), ['uH/Ana Ruiz'], 'R3: an invoice the homeowner approved has one Approved line, theirs, after a payment on it is voided');
+    assert.deepStrictEqual(H.emails.filter(m => /approved invoice INV-001/.test(m.text)).map(m => m.to + ': ' + m.text.split(' approved')[0]).sort(), ['ana@h.test: Ana Ruiz', 'dean@b.test: Ana Ruiz', 'pat@b.test: Ana Ruiz'],
+      'R3: the approval receipt goes out once, naming the homeowner; the void sends no "Dean Walsh approved invoice INV-001"');
     const payMail = H.emails.filter(m => m.to === 'ana@h.test' && /recorded a payment/.test(m.text));
     KNOWN('a payment receipt names its invoice ("on invoice INV-001")', payMail.length === 1 && payMail[0].text.indexOf('on invoice INV-001 for $1,000.00') > 0,
       'payment and payment_voided lines carry no invoice number, so the receipt reads "recorded a payment on invoice for $1,000.00"');
