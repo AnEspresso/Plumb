@@ -373,9 +373,11 @@ async function run(opts) {
     L = linesSince(h3);
     ck('paper trail: the void is one Payment voided line of 1849505', L.filter(l => l.kind === 'payment_voided').length === 1 && L.find(l => l.kind === 'payment_voided').amountC === 1849505, JSON.stringify(L));
     const approvals = histRows().filter(l => l.kind === 'approved' && l.refType === 'inv' && l.ref === INV1.id);
-    known('INV-001 has exactly one Approved line on its paper trail, the homeowner\'s (a payment void must not write a second one by the builder)',
-      approvals.length === 1 && approvals[0].by === 'uH', JSON.stringify(approvals.map(a => a.by + '/' + a.byName)),
-      'R3 (RESULTS-BREAKIT-RUN2-MONEY.md): paperTrail.linesFor writes Approved on any status change back to approved, and a receipt "Dean Walsh approved invoice INV-001" is emailed');
+    /* R3 (fixed): the void puts INV-001 back to approved, which is not a new approval; before, the server wrote a second
+       Approved line by the builder and emailed "Dean Walsh approved invoice INV-001" (RESULTS-BREAKIT-RUN2-MONEY.md) */
+    ck('INV-001 has exactly one Approved line on its paper trail, the homeowner\'s (a payment void writes no second one by the builder)',
+      approvals.length === 1 && approvals[0].by === 'uH', JSON.stringify(approvals.map(a => a.by + '/' + a.byName)));
+    ck('R3: the void emails nobody "Dean Walsh approved invoice INV-001"', !emails.some(m => /Dean Walsh approved invoice/.test(m.text)), JSON.stringify(emails.filter(m => /approved invoice/.test(m.text)).map(m => m.to + ': ' + m.text.slice(0, 60))));
     $('closeInfo();true');
   });
 
@@ -663,8 +665,8 @@ async function run(opts) {
     const ids = new Set(all.map(l => l.id));
     ck('every line has a server time, a kind, a record and the event it came from; no two lines share an id', all.every(l => Number.isFinite(l.at) && l.kind && l.ref != null && l.src) && ids.size === all.length, JSON.stringify(all.filter(l => !(Number.isFinite(l.at) && l.kind && l.src))));
     const story = all.filter(l => l.refType === 'inv' && l.ref === INV1.id).map(l => l.kind);
-    ck('INV-001\'s story, in order: Sent, Approved, Payment, Payment voided, Paid, Payment, Payment voided, Credit added, Charge added, Payment (the R3 line aside)',
-      JSON.stringify(story.filter((k, i) => !(k === 'approved' && i > 1))) === JSON.stringify(['sent', 'approved', 'payment', 'payment_voided', 'paid', 'payment', 'payment_voided', 'credit_added', 'charge_added', 'payment']), JSON.stringify(story));
+    ck('INV-001\'s story, in order: Sent, Approved, Payment, Payment voided, Paid, Payment, Payment voided, Credit added, Charge added, Payment',
+      JSON.stringify(story) === JSON.stringify(['sent', 'approved', 'payment', 'payment_voided', 'paid', 'payment', 'payment_voided', 'credit_added', 'charge_added', 'payment']), JSON.stringify(story));
     const sentReceipts = all.filter(l => rc.RECEIPT_KINDS.includes(l.kind));
     ck('every line that takes a receipt has one: archived, fingerprinted and marked sent', sentReceipts.every(l => l.fp && l.rcStatus === 'sent' && archived['archive/' + SID + '/' + l.id + '.pdf']), JSON.stringify(sentReceipts.filter(l => !(l.fp && l.rcStatus === 'sent')).map(l => l.kind + ' ' + l.id)));
     ck('no receipt went to anyone but the homeowner and the two builders with money', emails.every(m => ['ana@home.test', 'dean@builder.test', 'pat@builder.test'].includes(m.to)), JSON.stringify(Array.from(new Set(emails.map(m => m.to)))));
