@@ -49,7 +49,9 @@ jobs:
         with: { node-version: '22' }
 
       - name: Auth with the Firebase service account
-        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_PLUMB }}' > "$RUNNER_TEMP/sa.json"
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PLUMB }}
+        run: printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
 
       - name: Retire old document tokens
         env:

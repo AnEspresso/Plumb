@@ -13,8 +13,12 @@ on:
         required: true
         default: client
 
+permissions:
+  contents: read
+
 jobs:
   heal:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +26,9 @@ jobs:
         with: { node-version: '22' }
 
       - name: Auth with the Firebase service account
-        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_PLUMB }}' > "$RUNNER_TEMP/sa.json"
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PLUMB }}
+        run: printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
 
       - name: Heal
         env:
