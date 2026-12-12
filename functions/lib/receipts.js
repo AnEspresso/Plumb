@@ -84,9 +84,10 @@ function whatOf(line) {
                                   SitePlumb receipt: {amount} payment voided on invoice {no}, {street}
      payment not on an invoice:   {name} recorded a {amount} payment at {street}.
                                   SitePlumb receipt: {amount} payment, {street}
-   An invoice line with no number (no sent invoice lacks one) uses the third form rather than "on invoice " with a blank.
-   A void of a payment not on an invoice has no agreed words yet and keeps the older sentence (null here). */
-/** @param {Line} line @param {string} house @param {string|undefined} who @returns {{ text: string, subject: string }|null} */
+     void not on an invoice:      {name} voided a {amount} payment at {street}.          (Agency approved 12/12/2026)
+                                  SitePlumb receipt: {amount} payment voided, {street}
+   An invoice line with no number (no sent invoice lacks one) uses the not-on-an-invoice forms rather than "on invoice " with a blank. */
+/** @param {Line} line @param {string} house @param {string|undefined} who @returns {{ text: string, subject: string }|null} null for any kind but a payment or its void */
 function paymentWords(line, house, who) {
   if (line.kind !== 'payment' && line.kind !== 'payment_voided') return null;
   const nm = who || 'Someone';
@@ -95,7 +96,7 @@ function paymentWords(line, house, who) {
   if (no && line.kind === 'payment') return { text: nm + ' recorded a ' + amt + 'payment on invoice ' + no + ' at ' + house + '.', subject: 'SitePlumb receipt: ' + amt + 'payment on invoice ' + no + ', ' + house };
   if (no) return { text: nm + ' voided a ' + amt + 'payment on invoice ' + no + ' at ' + house + '.', subject: 'SitePlumb receipt: ' + amt + 'payment voided on invoice ' + no + ', ' + house };
   if (line.kind === 'payment') return { text: nm + ' recorded a ' + amt + 'payment at ' + house + '.', subject: 'SitePlumb receipt: ' + amt + 'payment, ' + house };
-  return null;
+  return { text: nm + ' voided a ' + amt + 'payment at ' + house + '.', subject: 'SitePlumb receipt: ' + amt + 'payment voided, ' + house };
 }
 /** The receipt's first sentence. @param {Line} line @param {string} house @param {string|undefined} who @returns {string} */
 function describe(line, house, who) {
