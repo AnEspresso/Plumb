@@ -134,8 +134,9 @@ function linesFor(coll, before, after) {
     bp.forEach((p, i) => { byKey[payKey(p, i)] = p; });
     ap.forEach((p, i) => {
       const o = byKey[payKey(p, i)];
-      if (!o && !(p && p.voidedAt)) out.push(base('payment', { refType: 'inv', payRef: String(p && p.id != null ? p.id : i), amountC: centsOf(p || {}, 'amount') }));
-      if (p && p.voidedAt && !(o && o.voidedAt)) out.push(base('payment_voided', { payRef: String(p.id != null ? p.id : i), amountC: centsOf(p, 'amount'), note: p.voidReason || '' }));
+      /* K3 (12/12/2026): a payment line names its invoice (no), like every other invoice line, so its receipt can say which one */
+      if (!o && !(p && p.voidedAt)) out.push(base('payment', { refType: 'inv', payRef: String(p && p.id != null ? p.id : i), amountC: centsOf(p || {}, 'amount'), no: a.no || a.num }));
+      if (p && p.voidedAt && !(o && o.voidedAt)) out.push(base('payment_voided', { payRef: String(p.id != null ? p.id : i), amountC: centsOf(p, 'amount'), no: a.no || a.num, note: p.voidReason || '' }));
     });
     return out;
   }

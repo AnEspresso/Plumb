@@ -75,12 +75,42 @@ function whatOf(line) {
   const noun = THING[line.refType] || 'item';
   return noun + (line.no ? ' ' + line.no : '');
 }
+/* K3 (12/12/2026): a payment receipt says which invoice the payment was on, in Agency's final words. It is a word-order
+   change, not a verb swap: the amount comes before "payment" and the house follows "at", so the old order with the number
+   added ("recorded a payment on invoice INV-1042 for $5,000.00 on 7 Ledger Ln.") is never written.
+     payment on an invoice:       {name} recorded a {amount} payment on invoice {no} at {street}.
+                                  SitePlumb receipt: {amount} payment on invoice {no}, {street}
+     payment void on an invoice:  {name} voided a {amount} payment on invoice {no} at {street}.
+                                  SitePlumb receipt: {amount} payment voided on invoice {no}, {street}
+     payment not on an invoice:   {name} recorded a {amount} payment at {street}.
+                                  SitePlumb receipt: {amount} payment, {street}
+   An invoice line with no number (no sent invoice lacks one) uses the third form rather than "on invoice " with a blank.
+   A void of a payment not on an invoice has no agreed words yet and keeps the older sentence (null here). */
+/** @param {Line} line @param {string} house @param {string|undefined} who @returns {{ text: string, subject: string }|null} */
+function paymentWords(line, house, who) {
+  if (line.kind !== 'payment' && line.kind !== 'payment_voided') return null;
+  const nm = who || 'Someone';
+  const amt = Number.isInteger(line.amountC) ? fmtCents(line.amountC) + ' ' : '';
+  const no = line.refType === 'inv' && line.no != null && String(line.no).trim() !== '' ? String(line.no) : '';
+  if (no && line.kind === 'payment') return { text: nm + ' recorded a ' + amt + 'payment on invoice ' + no + ' at ' + house + '.', subject: 'SitePlumb receipt: ' + amt + 'payment on invoice ' + no + ', ' + house };
+  if (no) return { text: nm + ' voided a ' + amt + 'payment on invoice ' + no + ' at ' + house + '.', subject: 'SitePlumb receipt: ' + amt + 'payment voided on invoice ' + no + ', ' + house };
+  if (line.kind === 'payment') return { text: nm + ' recorded a ' + amt + 'payment at ' + house + '.', subject: 'SitePlumb receipt: ' + amt + 'payment, ' + house };
+  return null;
+}
 /** The receipt's first sentence. @param {Line} line @param {string} house @param {string|undefined} who @returns {string} */
 function describe(line, house, who) {
+  const pw = paymentWords(line, house, who);
+  if (pw) return pw.text;
   const amt = Number.isInteger(line.amountC) ? ' for ' + fmtCents(line.amountC) : '';
   const nm = who || 'Someone';
   const via = line.via === 'paper' ? ' (signed on paper)' : '';
   return nm + ' ' + (KIND_WORDS[line.kind] || line.kind) + ' ' + whatOf(line) + amt + ' on ' + house + via + '.';
+}
+/** The receipt email's subject. @param {Line} line @param {string} house @returns {string} */
+function subjectOf(line, house) {
+  const pw = paymentWords(line, house, line.byName);
+  if (pw) return pw.subject;
+  return 'SitePlumb receipt: ' + (KIND_WORDS[line.kind] || line.kind) + ' ' + whatOf(line) + (Number.isInteger(line.amountC) ? ' ' + fmtCents(line.amountC) : '');
 }
 /* The snapshot is exactly the line, the record it points to, and the sentence shown: nothing else. */
 /** @param {string} siteId @param {string} house @param {string} lineId @param {Line} line @param {number} atMs @param {any} record @returns {Snapshot} */
@@ -259,7 +289,7 @@ async function run(deps, siteId, lineId, line, event) {
     const to = await deps.emailOf(uid);
     if (!to) { await deps.release(siteId, lineId, uid); continue; }
     try {
-      await deps.sendEmail({ from: deps.from, to, subject: 'SitePlumb receipt: ' + (KIND_WORDS[line.kind] || line.kind) + ' ' + whatOf(line) + (Number.isInteger(line.amountC) ? ' ' + fmtCents(line.amountC) : ''),
+      await deps.sendEmail({ from: deps.from, to, subject: subjectOf(line, house),
         text: emailBody(line, house, line.byName, fp), attachments: atts });
       sent.push(uid);
     } catch (e) {
@@ -286,4 +316,4 @@ function resendSender(apiKey, fetchFn) {
   };
 }
 
-module.exports = { MAX_TRIES, permanent, PHOTO_MAX, sha256, buildPdf, pdfFor, snapshotOf, canonJson, describe, partiesOf, emailBody, flags, handle, resendSender, _reset, RECEIPT_KINDS };
+module.exports = { MAX_TRIES, permanent, PHOTO_MAX, sha256, buildPdf, pdfFor, snapshotOf, canonJson, describe, subjectOf, partiesOf, emailBody, flags, handle, resendSender, _reset, RECEIPT_KINDS };

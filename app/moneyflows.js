@@ -341,13 +341,19 @@ async function run(opts) {
     let L = linesSince(h0);
     ck('paper trail: Payment recorded 500000 on INV-001', JSON.stringify(kinds(L)) === '["payment:500000"]' && L[0].payRef === String(pm1.id), JSON.stringify(L));
     const payMail = mailTo('ana@home.test', m0);
-    ck('receipt: the homeowner is emailed "Dean Walsh recorded a payment on invoice … for $5,000.00 on 7 Ledger Ln."', payMail.length === 1 && payMail[0].text.indexOf('Dean Walsh recorded a payment on invoice') === 0 && payMail[0].text.indexOf('for $5,000.00 on 7 Ledger Ln.') > 0, JSON.stringify(emails.slice(m0).map(m => m.text.slice(0, 90))));
-    known('the payment receipt names the invoice it was paid on ("on invoice INV-001")', payMail.length === 1 && payMail[0].text.indexOf('on invoice INV-001 for') > 0 && /INV-001/.test(payMail[0].subject), JSON.stringify(payMail.map(m => m.subject + ' | ' + m.text.slice(0, 80))),
-      'NEW (money tests run, 12/10): paperTrail.linesFor puts no invoice number on payment and payment_voided lines, so the receipt reads "recorded a payment on invoice for $5,000.00" and its subject has no number; with two open invoices the homeowner cannot tell which one was paid (the archived PDF holds the record id only)');
+    /* K3 (fixed, was a KNOWN check): the receipt names the invoice, in Agency's final words, sentence and subject */
+    ck('receipt: the homeowner is emailed "Dean Walsh recorded a $5,000.00 payment on invoice INV-001 at 7 Ledger Ln.", subject "SitePlumb receipt: $5,000.00 payment on invoice INV-001, 7 Ledger Ln"',
+      payMail.length === 1 && payMail[0].text.indexOf('Dean Walsh recorded a $5,000.00 payment on invoice INV-001 at 7 Ledger Ln.') === 0 && payMail[0].subject === 'SitePlumb receipt: $5,000.00 payment on invoice INV-001, 7 Ledger Ln',
+      JSON.stringify(payMail.map(m => m.subject + ' | ' + m.text.slice(0, 90))));
     /* void it */
     const h1 = histRows().length;
+    const mv = emails.length;
     answerPrompt(`invVoidPayment('${SID}','${INV1.id}','id:${pm1.id}')`, 'Check bounced');
     await toServer();
+    const voidMail = mailTo('ana@home.test', mv);
+    ck('receipt (K3): the void reads "Dean Walsh voided a $5,000.00 payment on invoice INV-001 at 7 Ledger Ln.", subject "SitePlumb receipt: $5,000.00 payment voided on invoice INV-001, 7 Ledger Ln"',
+      voidMail.length === 1 && voidMail[0].text.indexOf('Dean Walsh voided a $5,000.00 payment on invoice INV-001 at 7 Ledger Ln.') === 0 && voidMail[0].subject === 'SitePlumb receipt: $5,000.00 payment voided on invoice INV-001, 7 Ledger Ln',
+      JSON.stringify(voidMail.map(m => m.subject + ' | ' + m.text.slice(0, 90))));
     s = srv('inv', INV1.id);
     ck('void payment: it stays on the server record, crossed out, with the reason; its amount unchanged',
       s.data.payments.length === 1 && s.data.payments[0].voidReason === 'Check bounced' && !!s.data.payments[0].voidedAt && C(s.data.payments[0], 'amount') === 500000, JSON.stringify(s.data.payments));
@@ -445,7 +451,10 @@ async function run(opts) {
     let L = linesSince(h0);
     ck('paper trail: one Payment recorded line of 250001, a payment outside invoices', JSON.stringify(kinds(L)) === '["payment:250001"]' && L[0].refType === 'pmt', JSON.stringify(L));
     const ana = mailTo('ana@home.test', m0);
-    ck('receipt: the homeowner is emailed the $2,500.01 payment on 7 Ledger Ln.', ana.length === 1 && ana[0].text.indexOf('for $2,500.01 on 7 Ledger Ln.') > 0, JSON.stringify(ana.map(m => m.text.slice(0, 100))));
+    /* K3: a payment not on an invoice, in Agency's final words (was "... recorded a payment on payment for $2,500.01 on 7 Ledger Ln.") */
+    ck('receipt: the homeowner is emailed "Dean Walsh recorded a $2,500.01 payment at 7 Ledger Ln.", subject "SitePlumb receipt: $2,500.01 payment, 7 Ledger Ln"',
+      ana.length === 1 && ana[0].text.indexOf('Dean Walsh recorded a $2,500.01 payment at 7 Ledger Ln.') === 0 && ana[0].subject === 'SitePlumb receipt: $2,500.01 payment, 7 Ledger Ln',
+      JSON.stringify(ana.map(m => m.subject + ' | ' + m.text.slice(0, 100))));
     const list = text($(`paymentsListHTML(${P})`));
     ck('the Payments list shows Deposit $2,500.01, and Total received $8,500.08', list.indexOf('Deposit') >= 0 && list.indexOf('$2,500.01') >= 0 && received() === '$8,500.08', list.slice(0, 300));
     const h1 = histRows().length;
