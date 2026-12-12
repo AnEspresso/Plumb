@@ -599,6 +599,28 @@ async function run(opts) {
        the phone the server kept expectC 4150000 beside expect "" (RESULTS-MONEY-TESTS.md, K2). The cost write now deletes the
        twin of a blank amount, the same way a docs record deletes a cleared line. */
     ck('clear: the projected cost\'s cents twin leaves the server too (no expectC once expect is blank)', !('expectC' in d), JSON.stringify({ expect: d.expect, expectC: d.expectC }));
+    /* K2 with whole-cents conversion off (the default on a real house): the twin another phone stamped moves with the amount,
+       and leaves with a cleared one, on the phone and on the server. Before, the edit kept the old twin (no stamp runs), the
+       merge kept it on the server, and anything that reads the twin read the old projection. */
+    const conv0 = $('_moneyConvRealOn()');
+    const lineOnPhone = () => J(`(function(){var r=(${P}.costs||[]).find(function(x){return x.id==='${LINE.id}';});return {expect:r.expect,expectC:r.expectC,has:'expectC' in r};})()`);
+    $("localStorage.setItem('plumb.moneyConvReal','1');true");
+    $(`openCostLine('${LINE.id}');document.getElementById('clExpect').value='41,500';saveCostLine();true`);
+    await flush();
+    ck('conversion on: the projected cost is back, $41,500.00 with its twin 4150000 on the server', srv('costs', LINE.id).data.expectC === 4150000, JSON.stringify(srv('costs', LINE.id).data));
+    $("localStorage.removeItem('plumb.moneyConvReal');true");
+    ck('this builder phone now has whole-cents conversion off', $('_moneyConvRealOn()') === false);
+    $(`openCostLine('${LINE.id}');document.getElementById('clExpect').value='42,000';saveCostLine();true`);
+    await flush();
+    let dk = srv('costs', LINE.id).data;
+    ck('conversion off: a new projected cost moves its cents twin with it, $42,000.00 and 4200000, on the phone and the server',
+      C(dk, 'expect') === 4200000 && dk.expectC === 4200000 && lineOnPhone().expectC === 4200000, JSON.stringify({ server: dk, phone: lineOnPhone() }));
+    $(`openCostLine('${LINE.id}');document.getElementById('clExpect').value='';saveCostLine();true`);
+    await flush();
+    dk = srv('costs', LINE.id).data;
+    ck('conversion off: clear: no projected cost and no cents twin, on the phone and the server, its budget untouched',
+      (dk.expect === '' || dk.expect == null) && !('expectC' in dk) && lineOnPhone().has === false && C(dk, 'budget') === 4000010, JSON.stringify({ server: dk, phone: lineOnPhone() }));
+    if (conv0) $("localStorage.setItem('plumb.moneyConvReal','1');true"); else $("localStorage.removeItem('plumb.moneyConvReal');true");
     await phone('pat', 'uB2', PAT);
     ck('the other builder\'s phone is back to projecting the budget, $40,000.10', toCents(J(`costLineRollup(${P},'${LINE.id}').projected`)) === 4000010, JSON.stringify(J(`costLineRollup(${P},'${LINE.id}')`)));
     const w0 = J('__F.writes.length'); await sleep(2500); await settle();
