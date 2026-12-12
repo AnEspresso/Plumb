@@ -12,8 +12,12 @@ on:
         required: false
         default: 'dry run'
 
+permissions:
+  contents: read
+
 jobs:
   strip:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +31,9 @@ jobs:
         run: npm install --no-save --no-audit --no-fund firebase-admin@12
 
       - name: Auth with the Firebase service account
-        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_PLUMB }}' > "$RUNNER_TEMP/sa.json"
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PLUMB }}
+        run: printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
 
       - name: Strip
         env:
