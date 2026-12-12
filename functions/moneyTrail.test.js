@@ -264,8 +264,10 @@ const to = (H, who) => H.emails.filter(m => m.to === who).map(m => m.text.split(
     assert.deepStrictEqual(pt.linesFor('inv', I({ status: 'draft', items: [] }), I({ status: 'draft' })), []);
     assert.deepStrictEqual(pt.linesFor('inv', null, I({ items: I().data.items.concat([{ amountC: 5, amount: 0.05, adj: true }]) })).map(l => l.kind), ['sent']);
     /* payments on an invoice: the line names the payment; a payment recorded already void is only a void line */
-    assert.deepStrictEqual(pt.linesFor('inv', I(), I({ payments: [{ id: 'pA', amountC: 2500, amount: 25 }] })), [{ kind: 'payment', ref: 'i7', refType: 'inv', by: 'uB', payRef: 'pA', amountC: 2500 }]);
-    assert.deepStrictEqual(pt.linesFor('inv', I({ payments: [{ id: 'pA', amountC: 2500 }] }), I({ payments: [{ id: 'pA', amountC: 2500, voidedAt: 4, voidReason: 'Returned' }] })), [{ kind: 'payment_voided', ref: 'i7', refType: 'inv', by: 'uB', payRef: 'pA', amountC: 2500, note: 'Returned' }]);
+    /* K3: a payment line on an invoice carries the invoice number, like every other invoice line */
+    assert.deepStrictEqual(pt.linesFor('inv', I(), I({ payments: [{ id: 'pA', amountC: 2500, amount: 25 }] })), [{ kind: 'payment', ref: 'i7', refType: 'inv', by: 'uB', payRef: 'pA', amountC: 2500, no: 'INV-012' }]);
+    assert.deepStrictEqual(pt.linesFor('inv', I({ payments: [{ id: 'pA', amountC: 2500 }] }), I({ payments: [{ id: 'pA', amountC: 2500, voidedAt: 4, voidReason: 'Returned' }] })), [{ kind: 'payment_voided', ref: 'i7', refType: 'inv', by: 'uB', payRef: 'pA', amountC: 2500, no: 'INV-012', note: 'Returned' }]);
+    assert.deepStrictEqual([pt.linesFor('inv', N(), N({ payments: [{ id: 'pA', amountC: 2500 }] }))[0].no, pt.linesFor('inv', N({ payments: [{ id: 'pA', amountC: 2500 }] }), N({ payments: [{ id: 'pA', amountC: 2500, voidedAt: 4 }] }))[0].no], ['INV-002', 'INV-002'], 'K3: an older record numbered in "num" too');
     assert.deepStrictEqual(pt.linesFor('inv', I(), I({ payments: [{ id: 'pB', amountC: 99, voidedAt: 4 }] })).map(l => l.kind + ':' + l.payRef + ':' + l.note), ['payment_voided:pB:'], 'a payment that arrives already void: one void line, never a payment line');
     assert.deepStrictEqual(pt.linesFor('inv', I(), I({ payments: [{ amountC: 77 }] })).map(l => l.payRef), ['0'], 'an older payment with no id is named by its place');
     assert.deepStrictEqual(pt.linesFor('inv', I({ payments: [{ amountC: 77 }] }), I({ payments: [{ amountC: 77, voidedAt: 1, voidReason: 'r' }] })).map(l => l.kind + ':' + l.payRef), ['payment_voided:0']);
@@ -410,9 +412,51 @@ const to = (H, who) => H.emails.filter(m => m.to === who).map(m => m.text.split(
     assert.deepStrictEqual(ok.map(l => l.by + '/' + l.byName), ['uH/Ana Ruiz'], 'R3: an invoice the homeowner approved has one Approved line, theirs, after a payment on it is voided');
     assert.deepStrictEqual(H.emails.filter(m => /approved invoice INV-001/.test(m.text)).map(m => m.to + ': ' + m.text.split(' approved')[0]).sort(), ['ana@h.test: Ana Ruiz', 'dean@b.test: Ana Ruiz', 'pat@b.test: Ana Ruiz'],
       'R3: the approval receipt goes out once, naming the homeowner; the void sends no "Dean Walsh approved invoice INV-001"');
-    const payMail = H.emails.filter(m => m.to === 'ana@h.test' && /recorded a payment/.test(m.text));
-    KNOWN('a payment receipt names its invoice ("on invoice INV-001")', payMail.length === 1 && payMail[0].text.indexOf('on invoice INV-001 for $1,000.00') > 0,
-      'payment and payment_voided lines carry no invoice number, so the receipt reads "recorded a payment on invoice for $1,000.00"');
+    /* K3 (fixed): was a KNOWN check ("recorded a payment on invoice for $1,000.00", no number in the subject) */
+    const payMail = H.emails.filter(m => m.to === 'ana@h.test' && /a \$1,000\.00 payment/.test(m.text));
+    assert.deepStrictEqual(payMail.map(m => m.text.split('\n')[0]), ['Dean Walsh recorded a $1,000.00 payment on invoice INV-001 at 12 Oak St.', 'Dean Walsh voided a $1,000.00 payment on invoice INV-001 at 12 Oak St.'],
+      'K3: a payment receipt and its void name the invoice: ' + JSON.stringify(payMail.map(m => m.text.split('\n')[0])));
+  }
+  /* ── 17 · K3: a payment receipt says which invoice it was on, in Agency's final words (sentence, subject, PDF) ── */
+  {
+    const H = house();
+    const inv = { id: 'i1', no: 'INV-1042', status: 'sent', totalC: 750000, total: 7500, items: [{ amountC: 750000, amount: 7500 }], payments: [] };
+    await H.write('inv', 'i1', inv, 'uB');
+    /* every receipt for one line, to every party: [subject, first line]; one shape, or the test says what differed */
+    const mails = (m0) => Array.from(new Set(H.emails.slice(m0).map(m => JSON.stringify([m.subject, m.text.split('\n')[0]])))).map(x => JSON.parse(x));
+    const sentMail = mails(0);
+    assert.deepStrictEqual(sentMail, [['SitePlumb receipt: sent invoice INV-1042 $7,500.00', 'Dean Walsh sent invoice INV-1042 for $7,500.00 on 12 Oak St.']], 'the other receipts keep their words: ' + JSON.stringify(sentMail));
+    /* 1 · a payment on an invoice */
+    let m0 = H.emails.length;
+    await H.write('inv', 'i1', Object.assign({}, inv, { payments: [{ id: 'p1', amountC: 500000, amount: 5000 }] }), 'uB');
+    const pay = mails(m0);
+    assert.deepStrictEqual(pay, [['SitePlumb receipt: $5,000.00 payment on invoice INV-1042, 12 Oak St', 'Dean Walsh recorded a $5,000.00 payment on invoice INV-1042 at 12 Oak St.']], 'K3 payment: ' + JSON.stringify(pay));
+    assert.strictEqual(H.emails.slice(m0).length, 3, 'one payment receipt each to the homeowner and the two money builders');
+    const payLine = H.hist().filter(l => l.kind === 'payment')[0];
+    assert.deepStrictEqual([payLine.no, payLine.refType, payLine.payRef, payLine.amountC], ['INV-1042', 'inv', 'p1', 500000], 'K3: the history line carries the invoice number');
+    assert.ok(H.archived['archive/s1/' + payLine.id + '.pdf'].toString('latin1').indexOf('Dean Walsh recorded a $5,000.00 payment on invoice INV-1042 at 12 Oak St.') > 0, 'K3: the archived PDF says it too');
+    /* 2 · that payment voided */
+    m0 = H.emails.length;
+    await H.write('inv', 'i1', Object.assign({}, inv, { payments: [{ id: 'p1', amountC: 500000, amount: 5000, voidedAt: 7, voidReason: 'Check bounced' }] }), 'uB');
+    const vd = mails(m0);
+    assert.deepStrictEqual(vd, [['SitePlumb receipt: $5,000.00 payment voided on invoice INV-1042, 12 Oak St', 'Dean Walsh voided a $5,000.00 payment on invoice INV-1042 at 12 Oak St.']], 'K3 payment void: ' + JSON.stringify(vd));
+    assert.strictEqual(H.hist().filter(l => l.kind === 'payment_voided')[0].no, 'INV-1042', 'K3: the void line carries the invoice number');
+    /* 3 · a payment not tied to an invoice */
+    m0 = H.emails.length;
+    await H.write('pmts', 'm1', { id: 'm1', amountC: 125000, amount: 1250 }, 'uP');
+    const solo = mails(m0);
+    assert.deepStrictEqual(solo, [['SitePlumb receipt: $1,250.00 payment, 12 Oak St', 'Pat Lee recorded a $1,250.00 payment at 12 Oak St.']], 'K3 payment not on an invoice: ' + JSON.stringify(solo));
+    assert.ok(H.hist().filter(l => l.kind === 'payment' && l.refType === 'pmt').every(l => l.no === undefined), 'a payment outside an invoice has no invoice number');
+    /* the edges, by the receipt writer directly */
+    const P = (o) => Object.assign({ kind: 'payment', refType: 'inv', no: 'INV-1042', amountC: 500000 }, o);
+    assert.deepStrictEqual([rc.describe(P({ no: undefined }), '7 Ledger Ln', 'Dean Walsh'), rc.subjectOf(P({ no: '' }), '7 Ledger Ln')],
+      ['Dean Walsh recorded a $5,000.00 payment at 7 Ledger Ln.', 'SitePlumb receipt: $5,000.00 payment, 7 Ledger Ln'], 'an invoice payment with no number never reads "on invoice " with a blank');
+    assert.deepStrictEqual([rc.describe(P({ amountC: 'x' }), '7 Ledger Ln', undefined), rc.subjectOf(P({ amountC: null }), '7 Ledger Ln')],
+      ['Someone recorded a payment on invoice INV-1042 at 7 Ledger Ln.', 'SitePlumb receipt: payment on invoice INV-1042, 7 Ledger Ln'], 'an amount that is not whole cents is left out, not printed as NaN');
+    assert.strictEqual(rc.describe(P({ kind: 'payment_voided', refType: 'pmt', no: undefined, amountC: 4200 }), '12 Oak St', 'Pat Lee'), 'Pat Lee voided a payment on payment for $42.00 on 12 Oak St.',
+      'a void of a payment outside invoices has no agreed words yet and keeps the older sentence');
+    /* never the old word order, with or without the number */
+    assert.ok(H.emails.every(m => !/recorded a payment on|voided a payment on|payment on invoice for|on invoice\s*(for|at|,|$)/.test(m.subject + ' ' + m.text)), 'K3: no receipt reads "recorded a payment on invoice ..." or names an invoice with no number');
   }
   /* ── 11 · the receipt PDF is the record: same line, same bytes, same fingerprint ── */
   {
