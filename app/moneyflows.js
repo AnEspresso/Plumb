@@ -219,7 +219,9 @@ async function run(opts) {
   const toServer = async () => { await flush(); await server(); };
   /* Every amount on the server, wherever a record carries both an amount and its cents twin (total/totalC, amount/amountC,
      price/priceC, budget/budgetC, expect/expectC ...), and the amount is not blank: the two are the same number of cents.
-     A blank amount beside a twin is K2's shape, checked on its own (KNOWN). */
+     K2's lesson: a blank amount ("" or null) beside a twin is a mismatch too, on any record, since anything that reads the
+     twin reads money that was cleared. A record that keeps money in cents only (a change order's amountC, no amount key)
+     is not a pair and is not checked here. */
   const twinMismatches = () => {
     const bad = []; let pairs = 0;
     const walk = (o, at) => {
@@ -227,7 +229,8 @@ async function run(opts) {
       if (!o || typeof o !== 'object') return;
       Object.keys(o).forEach(k => {
         const v = o[k], t = o[k + 'C'];
-        if (t !== undefined && t !== null && v !== undefined && v !== null && v !== '' && typeof v !== 'object') { pairs++; if (toCents(v) !== t) bad.push(at + '.' + k + ' ' + JSON.stringify(v) + ' / ' + k + 'C ' + JSON.stringify(t)); }
+        if (t !== undefined && t !== null && v !== undefined && typeof v !== 'object') { pairs++; if (v === '' || toCents(v) !== t) bad.push(at + '.' + k + ' ' + JSON.stringify(v) + ' / ' + k + 'C ' + JSON.stringify(t)); }
+        else if (t !== undefined && t !== null && v === null) { pairs++; bad.push(at + '.' + k + ' null / ' + k + 'C ' + JSON.stringify(t)); }
         walk(v, at + '.' + k);
       });
     };
@@ -592,8 +595,32 @@ async function run(opts) {
     await flush();
     const d = srv('costs', LINE.id).data;
     ck('clear: the server\'s line has no projected cost in dollars (blank), its budget untouched', (d.expect === '' || d.expect == null) && C(d, 'budget') === 4000010, JSON.stringify(d));
-    known('clear: the projected cost\'s cents twin leaves the server too (no expectC once expect is blank)', d.expectC == null, JSON.stringify({ expect: d.expect, expectC: d.expectC }),
-      'NEW (money tests run, 12/10): a cost record is written with merge, and a merge never deletes a key, so when the stamp drops expectC on the phone the server keeps expectC 4150000 beside expect "". The dollars win on every screen today; anything that reads the cents twin reads $41,500.00');
+    /* K2 (fixed): a cost record is written with merge, and a merge never deletes a key, so when the stamp dropped expectC on
+       the phone the server kept expectC 4150000 beside expect "" (RESULTS-MONEY-TESTS.md, K2). The cost write now deletes the
+       twin of a blank amount, the same way a docs record deletes a cleared line. */
+    ck('clear: the projected cost\'s cents twin leaves the server too (no expectC once expect is blank)', !('expectC' in d), JSON.stringify({ expect: d.expect, expectC: d.expectC }));
+    /* K2 with whole-cents conversion off (the default on a real house): the twin another phone stamped moves with the amount,
+       and leaves with a cleared one, on the phone and on the server. Before, the edit kept the old twin (no stamp runs), the
+       merge kept it on the server, and anything that reads the twin read the old projection. */
+    const conv0 = $('_moneyConvRealOn()');
+    const lineOnPhone = () => J(`(function(){var r=(${P}.costs||[]).find(function(x){return x.id==='${LINE.id}';});return {expect:r.expect,expectC:r.expectC,has:'expectC' in r};})()`);
+    $("localStorage.setItem('plumb.moneyConvReal','1');true");
+    $(`openCostLine('${LINE.id}');document.getElementById('clExpect').value='41,500';saveCostLine();true`);
+    await flush();
+    ck('conversion on: the projected cost is back, $41,500.00 with its twin 4150000 on the server', srv('costs', LINE.id).data.expectC === 4150000, JSON.stringify(srv('costs', LINE.id).data));
+    $("localStorage.removeItem('plumb.moneyConvReal');true");
+    ck('this builder phone now has whole-cents conversion off', $('_moneyConvRealOn()') === false);
+    $(`openCostLine('${LINE.id}');document.getElementById('clExpect').value='42,000';saveCostLine();true`);
+    await flush();
+    let dk = srv('costs', LINE.id).data;
+    ck('conversion off: a new projected cost moves its cents twin with it, $42,000.00 and 4200000, on the phone and the server',
+      C(dk, 'expect') === 4200000 && dk.expectC === 4200000 && lineOnPhone().expectC === 4200000, JSON.stringify({ server: dk, phone: lineOnPhone() }));
+    $(`openCostLine('${LINE.id}');document.getElementById('clExpect').value='';saveCostLine();true`);
+    await flush();
+    dk = srv('costs', LINE.id).data;
+    ck('conversion off: clear: no projected cost and no cents twin, on the phone and the server, its budget untouched',
+      (dk.expect === '' || dk.expect == null) && !('expectC' in dk) && lineOnPhone().has === false && C(dk, 'budget') === 4000010, JSON.stringify({ server: dk, phone: lineOnPhone() }));
+    if (conv0) $("localStorage.setItem('plumb.moneyConvReal','1');true"); else $("localStorage.removeItem('plumb.moneyConvReal');true");
     await phone('pat', 'uB2', PAT);
     ck('the other builder\'s phone is back to projecting the budget, $40,000.10', toCents(J(`costLineRollup(${P},'${LINE.id}').projected`)) === 4000010, JSON.stringify(J(`costLineRollup(${P},'${LINE.id}')`)));
     const w0 = J('__F.writes.length'); await sleep(2500); await settle();

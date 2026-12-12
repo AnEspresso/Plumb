@@ -5245,8 +5245,8 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off';   /* 12/11: 2.583.0 (money tests K1, RESULTS-MONEY-TESTS.md): Add credit and Add charge on a sent invoice moved the total but not its cents twin totalC, so with whole-cents conversion off (the default) the rules (invTotalOk) refused the write and the credit or charge stayed on the builder phone only. invSetTotal is now the one place a saved invoice total changes, and the twin moves with it. app/moneyflows.js checks it for a credit and a charge, and after every step that no write was refused and every amount on the server agrees with its cents twin. */
-/* previous: 2.582.0 - Crew time off reaches the builder calendar and the server keeps builder-only details off the house record. */
+const PLUMB_VERSION='2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server';   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
+/* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
 const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>',
@@ -5264,8 +5264,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1799726400000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.583.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799812800000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.584.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6428,7 +6428,7 @@ const Data = {
      {id,rt:'actual',lineId,kind:'committed'|'spent',amount,payee,note,photoId,t} */
   addCostLine(line){ const p=P(); p.costs=p.costs||[]; line.rt='line'; p.costs.push(line); this.commit(); return line; },
   addCostActual(a){ const p=P(); p.costs=p.costs||[]; a.rt='actual'; p.costs.push(a); this.commit(); return a; },
-  updateCost(id,patch){ const p=P(); const r=(p.costs||[]).find(x=>x.id===id); if(r)Object.assign(r,patch); this.commit(); return r; },
+  updateCost(id,patch){ const p=P(); const r=(p.costs||[]).find(x=>x.id===id); if(r){Object.assign(r,patch);costSetTwins(p,r,patch);} this.commit(); return r; },   // K2: the twins move with the amounts
   removeCost(id){ const p=P(); const r=(p.costs||[]).find(x=>x.id===id);
     const gone=x=>x.id===id||!!(r&&r.rt==='line'&&x.rt==='actual'&&x.lineId===id);
     try{(p.costs||[]).filter(gone).forEach(dropLocalPhotos);}catch(e){}
@@ -12539,6 +12539,11 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
           if(op.sub==='sel'&&syncWrites(p,'selm')){const del=fbDelete();if(del!==undefined){data=Object.assign({},data);SEL_MONEY_KEYS.forEach(k=>{data[k]=del;});}}
           /* 2.526.0: a cleared gate code (or any cleared line) leaves the server too; a merge alone would keep it */
           const whole=op.sub==='docs'&&!!(siteRecOf(op.id)||{}).priv;   /* 2.581.0: site-private is replaced whole, so a cleared field leaves the server */
+          /* K2 (2.584.0): a cost record is merged, and a merge never deletes a key, so a cleared projected cost kept its cents twin
+             on the server (expect "" beside expectC 4150000). The stamp drops the twin of a blank amount on the phone; here it
+             leaves the server too. Only a blank amount's twin: a twin this phone simply does not hold is left as it is. */
+          if(op.sub==='costs'){const del=fbDelete();if(del!==undefined){const gone=costTwinOf(data).filter(k=>(data[k]==null||data[k]==='')&&!((k+'C') in data));
+            if(gone.length){data=Object.assign({},data);gone.forEach(k=>{data[k+'C']=del;});}}}
           if(op.sub==='docs'&&!whole){const R=siteRecOf(op.id);const del=R?fbDelete():undefined;if(R&&del!==undefined){data=Object.assign({},data);R.keys.forEach(k=>{if(!(k in data))data[k]=del;});}}
           if(whole)await ref.set({data:data,updatedAt:Date.now(),updatedBy:this.deviceId,updatedByUid:this._me()});
           else await ref.set(Object.assign({data:data,updatedAt:Date.now(),updatedBy:this.deviceId,updatedByUid:this._me()},(op.sub==='pmts'||op.sub==='costs'||op.sub==='co')?this._stamp():{}),{merge:true});
@@ -14003,6 +14008,17 @@ function bkHoRow(b){const o={};BKHO_KEYS.forEach(function(k){if(b&&b[k]!=null&&b
 /* #6 (2.512.0): what a homeowner may see of invoices: never a draft (the rules ask the same) */
 const INV_SEEN=['sent','approved','paid','void'];
 const SEL_MONEY_KEYS=['price','allowance','cost','costLineId','invoicedIn','priceC','allowanceC','costC'];   // M-1: the cents twins are money too
+/* K2 (2.584.0): the amounts a cost record can carry a cents twin for, as moneyStampProject stamps them: a budget line's budget
+   and projected cost, any other cost's amount. Revisions and additions are arrays, which a merge replaces whole. */
+function costTwinOf(r){return r&&r.rt==='line'?['budget','expect']:['amount'];}
+/* K2 (2.584.0): the one place a saved cost's amount changes (Data.updateCost). Each amount the patch sets takes its cents twin
+   with it, as K1's invSetTotal does for an invoice: a blank amount drops its twin; any other moves it whenever the record has
+   one or this phone stamps twins. Before, with whole-cents conversion off (the default), a cleared or edited amount kept the
+   twin another phone had stamped, and the merge write kept it on the server. */
+function costSetTwins(p,r,patch){const stamp=moneyStampWho(p).cost;
+  costTwinOf(r).forEach(k=>{if(!(k in patch))return;const v=r[k];
+    if(v==null||v===''){delete r[k+'C'];return;}
+    if(r[k+'C']!=null||stamp)r[k+'C']=toC(v);});}
 function selHasMoney(s){return !!s&&SEL_MONEY_KEYS.some(k=>s[k]!=null&&s[k]!=='');}
 /* Any money key at all, even an empty one (an unpriced selection has price:null): the sel record still has to lose it. */
 function selMoneyKeyed(s){return !!s&&SEL_MONEY_KEYS.some(k=>k in s);}
