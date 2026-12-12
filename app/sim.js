@@ -10202,8 +10202,9 @@ await (async function(){
 
   /* ── source levers ── */
   const fbDel=(SRC.match(/fbDelete\(\)/g)||[]).length,fvDel=(SRC.match(/FieldValue\.delete\(\)/g)||[]).length;
-  t('source: field deletes are written only by the known paths (the house clear path, members leaving, the legacy blob and lists, selection money keys, the Getting in record, change orders, the push token); a new per-field delete fails here',
-    fbDel===7&&fvDel===3&&/const hGone=delta\?houseGonePaths\(/.test(SRC),'fbDelete() x'+fbDel+', FieldValue.delete() x'+fvDel);
+  /* 2.584.0 (K2): the eighth fbDelete() is the cents twin of a blank cost amount (a costs merge write), on purpose */
+  t('source: field deletes are written only by the known paths (the house clear path, members leaving, the legacy blob and lists, selection money keys, the Getting in record, change orders, the push token, a blank cost amount\'s cents twin); a new per-field delete fails here',
+    fbDel===8&&fvDel===3&&/const hGone=delta\?houseGonePaths\(/.test(SRC),'fbDelete() x'+fbDel+', FieldValue.delete() x'+fvDel);
   const blanks=(SRC.match(/\bp\.[A-Za-z_$][\w$]*(?:\[[^\]=]+\])*\s*=\s*(?:''|""|null|undefined)\s*[;,)}]/g)||[]);
   t('source: no house field is "cleared" by writing an empty string, null or undefined (only p.doneAt=null, the 2.516.0 explicit off for Finished)',JSON.stringify(blanks)==='["p.doneAt=null;"]',JSON.stringify(blanks));
   const dels=[...new Set((SRC.match(/delete p\.[A-Za-z_$][\w$]*/g)||[]).map(x=>x.slice(9)))].sort();
