@@ -11,7 +11,7 @@ on:
       walk:
         description: Which walk to run
         type: choice
-        options: [book-walk, whole-book, ink-the-book, all]
+        options: [book-walk, whole-book, ink-the-book, rules-time-off-walk, all]
         default: book-walk
 
 permissions:
