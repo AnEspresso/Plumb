@@ -451,7 +451,10 @@ async function run(opts) {
     let L = linesSince(h0);
     ck('paper trail: one Payment recorded line of 250001, a payment outside invoices', JSON.stringify(kinds(L)) === '["payment:250001"]' && L[0].refType === 'pmt', JSON.stringify(L));
     const ana = mailTo('ana@home.test', m0);
-    ck('receipt: the homeowner is emailed the $2,500.01 payment on 7 Ledger Ln.', ana.length === 1 && ana[0].text.indexOf('for $2,500.01 on 7 Ledger Ln.') > 0, JSON.stringify(ana.map(m => m.text.slice(0, 100))));
+    /* K3: a payment not on an invoice, in Agency's final words (was "... recorded a payment on payment for $2,500.01 on 7 Ledger Ln.") */
+    ck('receipt: the homeowner is emailed "Dean Walsh recorded a $2,500.01 payment at 7 Ledger Ln.", subject "SitePlumb receipt: $2,500.01 payment, 7 Ledger Ln"',
+      ana.length === 1 && ana[0].text.indexOf('Dean Walsh recorded a $2,500.01 payment at 7 Ledger Ln.') === 0 && ana[0].subject === 'SitePlumb receipt: $2,500.01 payment, 7 Ledger Ln',
+      JSON.stringify(ana.map(m => m.subject + ' | ' + m.text.slice(0, 100))));
     const list = text($(`paymentsListHTML(${P})`));
     ck('the Payments list shows Deposit $2,500.01, and Total received $8,500.08', list.indexOf('Deposit') >= 0 && list.indexOf('$2,500.01') >= 0 && received() === '$8,500.08', list.slice(0, 300));
     const h1 = histRows().length;
