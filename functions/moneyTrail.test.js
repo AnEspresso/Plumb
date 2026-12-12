@@ -447,14 +447,22 @@ const to = (H, who) => H.emails.filter(m => m.to === who).map(m => m.text.split(
     const solo = mails(m0);
     assert.deepStrictEqual(solo, [['SitePlumb receipt: $1,250.00 payment, 12 Oak St', 'Pat Lee recorded a $1,250.00 payment at 12 Oak St.']], 'K3 payment not on an invoice: ' + JSON.stringify(solo));
     assert.ok(H.hist().filter(l => l.kind === 'payment' && l.refType === 'pmt').every(l => l.no === undefined), 'a payment outside an invoice has no invoice number');
+    /* 4 · that payment voided (Agency approved this form 12/12/2026) */
+    m0 = H.emails.length;
+    await H.write('pmts', 'm1', { id: 'm1', amountC: 125000, amount: 1250, voidedAt: 9, voidReason: 'Entered twice' }, 'uP');
+    const soloVoid = mails(m0);
+    assert.deepStrictEqual(soloVoid, [['SitePlumb receipt: $1,250.00 payment voided, 12 Oak St', 'Pat Lee voided a $1,250.00 payment at 12 Oak St.']], 'payment void not on an invoice: ' + JSON.stringify(soloVoid));
     /* the edges, by the receipt writer directly */
     const P = (o) => Object.assign({ kind: 'payment', refType: 'inv', no: 'INV-1042', amountC: 500000 }, o);
     assert.deepStrictEqual([rc.describe(P({ no: undefined }), '7 Ledger Ln', 'Dean Walsh'), rc.subjectOf(P({ no: '' }), '7 Ledger Ln')],
       ['Dean Walsh recorded a $5,000.00 payment at 7 Ledger Ln.', 'SitePlumb receipt: $5,000.00 payment, 7 Ledger Ln'], 'an invoice payment with no number never reads "on invoice " with a blank');
     assert.deepStrictEqual([rc.describe(P({ amountC: 'x' }), '7 Ledger Ln', undefined), rc.subjectOf(P({ amountC: null }), '7 Ledger Ln')],
       ['Someone recorded a payment on invoice INV-1042 at 7 Ledger Ln.', 'SitePlumb receipt: payment on invoice INV-1042, 7 Ledger Ln'], 'an amount that is not whole cents is left out, not printed as NaN');
-    assert.strictEqual(rc.describe(P({ kind: 'payment_voided', refType: 'pmt', no: undefined, amountC: 4200 }), '12 Oak St', 'Pat Lee'), 'Pat Lee voided a payment on payment for $42.00 on 12 Oak St.',
-      'a void of a payment outside invoices has no agreed words yet and keeps the older sentence');
+    /* Agency approved (12/12/2026) the fourth form: a void of a payment not on an invoice */
+    assert.deepStrictEqual([rc.describe(P({ kind: 'payment_voided', refType: 'pmt', no: undefined, amountC: 4200 }), '12 Oak St', 'Pat Lee'), rc.subjectOf(P({ kind: 'payment_voided', refType: 'pmt', no: undefined, amountC: 4200 }), '12 Oak St')],
+      ['Pat Lee voided a $42.00 payment at 12 Oak St.', 'SitePlumb receipt: $42.00 payment voided, 12 Oak St'], 'a void of a payment outside invoices, in Agency\'s words');
+    assert.deepStrictEqual([rc.describe(P({ kind: 'payment_voided', no: '' }), '7 Ledger Ln', 'Dean Walsh'), rc.subjectOf(P({ kind: 'payment_voided', no: undefined }), '7 Ledger Ln')],
+      ['Dean Walsh voided a $5,000.00 payment at 7 Ledger Ln.', 'SitePlumb receipt: $5,000.00 payment voided, 7 Ledger Ln'], 'an invoice payment void with no number never reads "on invoice " with a blank');
     /* never the old word order, with or without the number */
     assert.ok(H.emails.every(m => !/recorded a payment on|voided a payment on|payment on invoice for|on invoice\s*(for|at|,|$)/.test(m.subject + ' ' + m.text)), 'K3: no receipt reads "recorded a payment on invoice ..." or names an invoice with no number');
   }

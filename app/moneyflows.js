@@ -458,8 +458,13 @@ async function run(opts) {
     const list = text($(`paymentsListHTML(${P})`));
     ck('the Payments list shows Deposit $2,500.01, and Total received $8,500.08', list.indexOf('Deposit') >= 0 && list.indexOf('$2,500.01') >= 0 && received() === '$8,500.08', list.slice(0, 300));
     const h1 = histRows().length;
+    const mlv = emails.length;
     answerPrompt(`voidPayment('${pm && pm.id}')`, 'Entered twice');
     await toServer();
+    const anaVoid = mailTo('ana@home.test', mlv);
+    ck('receipt: the void reads "Dean Walsh voided a $2,500.01 payment at 7 Ledger Ln.", subject "SitePlumb receipt: $2,500.01 payment voided, 7 Ledger Ln"',
+      anaVoid.length === 1 && anaVoid[0].text.indexOf('Dean Walsh voided a $2,500.01 payment at 7 Ledger Ln.') === 0 && anaVoid[0].subject === 'SitePlumb receipt: $2,500.01 payment voided, 7 Ledger Ln',
+      JSON.stringify(anaVoid.map(m => m.subject + ' | ' + m.text.slice(0, 100))));
     const pv = (srv('pmts', String(pm.id)) || {}).data || {};
     ck('void: the payment stays on the server, crossed out, "Entered twice", amount unchanged', !!pv.voidedAt && pv.voidReason === 'Entered twice' && C(pv, 'amount') === 250001, JSON.stringify(pv));
     L = linesSince(h1);
