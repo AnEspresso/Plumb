@@ -16,6 +16,7 @@
     "moneyguard": "node scripts/moneyGuard.test.mjs",
     "pushtest": "node functions/push.test.js",
     "fixmemberrow": "node scripts/fixMemberRow.test.mjs",
+    "workflowguard": "node scripts/workflowGuard.test.js",
     "fncheck": "firebase emulators:exec --only firestore --project demo-plumb-rules \"node fncheck.js\"",
     "moneyflows": "node app/moneyflows.js",
     "moneytrail": "node functions/moneyTrail.test.js",

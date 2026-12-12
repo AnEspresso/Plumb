@@ -1,0 +1,22 @@
+name: Workflow guard
+# Break-it run 3, F1: a workflow that holds a live key (or deploys) must run only
+# on main, so "Run workflow" on an unreviewed branch can never deploy server code
+# or write live data. scripts/workflowGuard.test.js fails while any workflow can.
+# It reads the workflow files as text. It uses no secrets and runs nothing live.
+on:
+  push:
+    branches-ignore: ['claude/wip-**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Secrets and deploys run only on main
+        run: node scripts/workflowGuard.test.js
