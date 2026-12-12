@@ -348,6 +348,11 @@ async function seed() {
       meta: { org: 'orgL', memberInfo: { [U.builder2]: { name: 'Pat PM', rpRole: 'pm' } } } });
     await setDoc(doc(db, 'sites/liveOrgX'), { mode: 'live', street: 'Other org house',
       members: { [U.builder]: 'builder' }, memberUids: [U.builder], meta: { org: 'orgOther' } });
+    /* Break-it 3 (S2): a record from before owners with ONE member (as 3 of the 5 live owner-less records are, Firestore
+       read Dec 12 2026): its only member claims it, naming one of its houses. */
+    await setDoc(doc(db, 'orgs/orgS'), { id: 'orgS', members: { [U.builder]: 'builder' }, prefs: { a: 1 }, teamInvites: [] });
+    await setDoc(doc(db, 'sites/liveOrgS'), { mode: 'live', street: 'Solo org house',
+      members: { [U.builder]: 'builder' }, memberUids: [U.builder], meta: { org: 'orgS' } });
     await setDoc(doc(db, 'users/' + U.builder), { name: 'Owner', email: 'o@x.com' });
     await setDoc(doc(db, 'telemetry/deviceOfBuilder'), { owner: U.builder, hb: 1 });
     await setDoc(doc(db, 'telemetry/deviceOfBuilder/events/e1'), { ev: 'open' });
@@ -1670,8 +1675,15 @@ async function main() {
   await INV('orgs claim: DENIED naming a house of another company', updateDoc(doc(db.builder, 'orgs/orgL'), { owner: U.builder, ownerSite: 'liveOrgX' }), false);
   await INV('orgs claim: DENIED naming no house', updateDoc(doc(db.builder, 'orgs/orgL'), { owner: U.builder }), false);
   await INV('orgs claim: DENIED in someone else\'s name', updateDoc(doc(db.builder, 'orgs/orgL'), { owner: U.builder2, ownerSite: 'liveOrgH' }), false);
-  await INV('orgs claim: the owner of one of its houses claims it, naming that house', setDoc(doc(db.builder, 'orgs/orgL'), { id: 'orgL', owner: U.builder, ownerSite: 'liveOrgH', members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, prefs: { a: 1 }, teamInvites: [{ code: 'T2', status: 'open' }] }), true);
-  await INV('orgs claim: ... and then the teammate can no longer drop them', updateDoc(doc(db.builder2, 'orgs/orgL'), { members: { [U.builder2]: 'builder' } }), false);
+  /* Break-it 3 (S2): a record with a second member is claimed by nobody from a phone. "Owner of one of its houses" proves
+     nothing there (any account creates a house naming any company, and the creator counts as its owner), so the real
+     owner of a shared record from before owners is set once by hand, not claimed. */
+  await INV('BREAK-IT 3 (S2) orgs claim: DENIED to the owner of one of its houses while another builder is on the record (only a sole member claims)', setDoc(doc(db.builder, 'orgs/orgL'), { id: 'orgL', owner: U.builder, ownerSite: 'liveOrgH', members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, prefs: { a: 1 }, teamInvites: [{ code: 'T2', status: 'open' }] }), false);
+  await INV('orgs claim: ... and the teammate still cannot drop anyone from the owner-less record', updateDoc(doc(db.builder2, 'orgs/orgL'), { members: { [U.builder2]: 'builder' } }), false);
+  await INV('BREAK-IT 3 (S2) orgs claim: DENIED to the sole member naming no house', updateDoc(doc(db.builder, 'orgs/orgS'), { owner: U.builder }), false);
+  await INV('BREAK-IT 3 (S2) orgs claim: the sole member of a record with no owner claims it, naming one of its houses', setDoc(doc(db.builder, 'orgs/orgS'), { id: 'orgS', owner: U.builder, ownerSite: 'liveOrgS', members: { [U.builder]: 'builder' }, prefs: { a: 1 }, teamInvites: [] }), true);
+  await INV('orgs claim: ... and then, as the owner, adds a teammate', updateDoc(doc(db.builder, 'orgs/orgS'), { members: { [U.builder]: 'builder', [U.builder2]: 'builder' } }), true);
+  await INV('orgs claim: ... who cannot drop the owner', updateDoc(doc(db.builder2, 'orgs/orgS'), { members: { [U.builder2]: 'builder' } }), false);
 
   /* ══════════ 2.528.0: a sent invoice keeps its total and due date ══════════ */
   await INV('A2 setup: a fresh sent invoice inv_t28 (claim inv-28)', invSendBatch(db.builder, 'inv_t28', 28), true);
@@ -2034,7 +2046,8 @@ async function main() {
      signed (S6). Each line below asserts what the rules allow TODAY. Each is a decision for Peter; a rules or server fix
      flips its line here on purpose (then move it to INV with the opposite expectation).
      2.575.0 (security-high): S1, S3 (the two rules lines) and S4 are fixed and are INV ... DENIED now. S1's uid-leak line,
-     S3's name-stamp line, S2, S5, S6, S7, S8 and the photos-listing lines stay pinned as they were. */
+     S3's name-stamp line, S5, S6, S7, S8 and the photos-listing lines stay pinned as they were.
+     S2 PR: S2 is fixed (only the sole member of an owner-less company record claims it) and is INV ... DENIED now. */
   {
     const B3T = 1791400000000;
     const A3 = (uid) => ({ byUid: uid, at: serverTimestamp(), appV: '2.574.0', tappedAt: B3T });
@@ -2110,12 +2123,13 @@ async function main() {
     await GAP('BREAK-IT 3 (S1, how a uid leaks): anyone holding a crew link reads the builder\'s uid on it (createdBy), signed out',
       getDoc(doc(db.unauth, 'packets/bk3Link')).then((s) => must((s.data() || {}).createdBy === U.builder, 'no createdBy')), true);
 
-    /* S2. An owner-less company record (from before 2.528.0) is claimed by "the owner of one of its houses". Any account can
-       create a house naming any company, and the creator of a house is its owner, so a teammate proves nothing. */
-    await GAP('BREAK-IT 3 (S2): a teammate creates a house naming the company, claims the owner-less company record with it, then drops the real owner',
+    /* S2. An owner-less company record (from before 2.528.0) was claimed by "the owner of one of its houses". Any account can
+       create a house naming any company, and the creator of a house is its owner, so a teammate proved nothing. Fixed
+       (S2 PR): only the record's sole member claims it. */
+    await INV('BREAK-IT 3 (S2) fixed: a teammate who creates a house naming the company is DENIED claiming the owner-less company record with it (and so cannot drop the real owner)',
       setDoc(doc(db.builder2, 'sites/liveBk3Self'), { mode: 'live', street: 'Self St', members: { [U.builder2]: 'builder' }, memberUids: [U.builder2], meta: { org: 'orgBk3' } })
         .then(() => updateDoc(doc(db.builder2, 'orgs/orgBk3'), { owner: U.builder2, ownerSite: 'liveBk3Self' }))
-        .then(() => updateDoc(doc(db.builder2, 'orgs/orgBk3'), { members: { [U.builder2]: 'builder' } })), true);
+        .then(() => updateDoc(doc(db.builder2, 'orgs/orgBk3'), { members: { [U.builder2]: 'builder' } })), false);
 
     /* S3 + S4. Notes are matched to their writer by name (data.by == the stamped name), and the name is what the person
        typed: the server stamps claim.name for a homeowner (claimStamp: claim.name first for everyone but crews). */

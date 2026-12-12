@@ -1265,7 +1265,10 @@ service cloud.firestore {
          A teammate (another builder member) changes only the setup and the team invite list: never the members, the
          owner or who may open the workbench (prefs.devGrants), and a setup change it makes waits for the owner's
          review (prefs._prov.approved false). A record made before owners were recorded is claimed once by the owner
-         of one of its houses (made it, or stamped as the owner there), naming that house in ownerSite. */
+         of one of its houses (made it, or stamped as the owner there), naming that house in ownerSite.
+         Break-it 3 (S2): only while the claimer is the record's ONLY member. Any account can create a house naming any
+         company, and a house's creator counts as its owner, so on a shared record the house proves nothing: a teammate
+         would claim it and drop the real owner. A shared record from before owners gets its owner set once by hand. */
       function oNew() { return request.resource.data; }
       function oOld() { return resource.data; }
       function ownerOfOrgHouse(sid) {
@@ -1292,6 +1295,7 @@ service cloud.firestore {
         && (
           (oOld().get('owner', '') == uid() && oNew().get('owner', '') == uid())
           || (oOld().get('owner', '') == '' && oNew().get('owner', '') == uid()
+              && oOld().members.keys().hasOnly([uid()])
               && oNew().get('ownerSite', '') is string && oNew().get('ownerSite', '') != ''
               && ownerOfOrgHouse(oNew().get('ownerSite', '')))
           || teammateOk()
