@@ -415,9 +415,9 @@ exports.paperTrailReceipt = onDocumentCreated({ document: 'sites/{siteId}/hist/{
    in 'live' mode stamp bill = { org, open } on it. settings/billing { mode: 'off' | 'count' | 'live' }; missing = off.
    event.authId is the signed-in account that created the house. Retried on failure; billingHouses/{id} keeps a retry
    from counting twice. */
-const { onDocumentCreatedWithAuthData } = require('firebase-functions/v2/firestore');
+const { onDocumentCreatedWithAuthContext } = require('firebase-functions/v2/firestore');
 const billing = require('./lib/billing');
-exports.billingHouseStarted = onDocumentCreatedWithAuthData({ document: 'sites/{siteId}', retry: true }, async (event) => {
+exports.billingHouseStarted = onDocumentCreatedWithAuthContext({ document: 'sites/{siteId}', retry: true }, async (event) => {
   const siteId = event.params.siteId;
   try {
     return await billing.onHouseCreated(db, siteId, event.data ? event.data.data() : null, { authId: event.authId || null });
