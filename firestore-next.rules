@@ -1096,23 +1096,16 @@ service cloud.firestore {
               : recordColl in ['items', 'logs'] ? seeOk()                                                  /* 2.527.0: only what is shared with them */
               : sMember());
 
-        /* Billing PR 1: the create and update lines are split by role, as crew time off was (2.582.0). Each allow line
-           has its own 1,000-expression budget, and the open-house check pushed the one big line over it (rulescheck R2
-           clientInvOk). Lines are OR'd, so who may write what is exactly as before. */
         allow create: if signedIn() && sScoped() && sOpen() && !newColl()
           && selNoMoney()
-          && sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invCreateOk() && drawShapeOk();
-        allow create: if signedIn() && sScoped() && sOpen() && !newColl()
-          && selNoMoney()
-          && ((sRole() == 'sub' && recordColl in ['items','logs'] && ownNewOk() && seeNewOk())   /* 2.575.0 (S3, S4) */
+          && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invCreateOk() && drawShapeOk())
+              || (sRole() == 'sub' && recordColl in ['items','logs'] && ownNewOk() && seeNewOk())   /* 2.575.0 (S3, S4) */
               || (sRole() == 'client' && clientItemNewOk() && seeNewOk()));
 
         allow update: if signedIn() && sScoped() && sOpen() && !newColl()
           && selNoMoney()
-          && sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invUpdateOk() && pmtUpdateOk() && drawShapeOk() && drawLockOk();
-        allow update: if signedIn() && sScoped() && sOpen() && !newColl()
-          && selNoMoney()
-          && ((sRole() == 'sub' && crewItemOk() && seeKeptOk())
+          && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invUpdateOk() && pmtUpdateOk() && drawShapeOk() && drawLockOk())
+              || (sRole() == 'sub' && crewItemOk() && seeKeptOk())
               || (sRole() == 'sub' && crewBkRespOk())
               || (sRole() == 'client' && recordColl == 'items' && crewItemOk() && seeKeptOk())   /* #15: own notes only; 2.527.0: tags kept */
               || (sRole() == 'client' && clientSelOk())
@@ -1124,7 +1117,10 @@ service cloud.firestore {
           && (recordColl != 'draws' || rec().get('status', 'open') != 'billed')   /* 2.529.0: a billed stage is never deleted */
           && (recordColl != 'inv' || rec().get('status', 'draft') == 'draft');   /* A2 M-3: only a never-sent draft */
 
-        /* Rules A1: the five new collections, each its own strict rule. */
+        /* Rules A1: the five new collections, each its own strict rule.
+           Billing PR 1: each write line opens with the list of collections its branches cover (every branch already
+           tests its own collection), so on any other record the line ends at once. Without it, the open-house check
+           pushed a refused homeowner invoice write over the 1,000-expression limit (rulescheck R2 clientInvOk). */
         allow read: if signedIn() && sScoped() && (
           (recordColl == 'co' && coReadOk())
           || (recordColl in ['hist', 'flags'] && (moneyOk() || sRole() == 'client'))
@@ -1135,7 +1131,8 @@ service cloud.firestore {
           || (recordColl == 'invs' && moneyOk())
           || (recordColl == 'bkho' && sRole() in ['builder', 'client'])
           || (recordColl == 'selok' && (moneyOk() || sRole() == 'client')));   /* 2.532.0: never a crew, never a builder without money */
-        allow create: if signedIn() && sScoped() && sOpen() && (
+        allow create: if recordColl in ['docs', 'bkho', 'invs', 'coDays', 'co', 'consent', 'flags', 'numbers', 'selok']
+          && signedIn() && sScoped() && sOpen() && (
           docWriteOk()
           || bkhoWriteOk()
           || (recordColl == 'invs' && moneyOk())
@@ -1145,9 +1142,11 @@ service cloud.firestore {
           || (recordColl == 'flags' && flagCreateOk())
           || (recordColl == 'numbers' && numberCreateOk())
           || selokCreateOk());   /* 2.532.0: the homeowner only; there is no update and no delete line for selok, so it is append-only */
-        allow update: if signedIn() && sScoped() && sOpen() && (docWriteOk() || bkhoWriteOk() || (recordColl == 'invs' && moneyOk())
+        allow update: if recordColl in ['docs', 'bkho', 'invs', 'coDays', 'co']
+          && signedIn() && sScoped() && sOpen() && (docWriteOk() || bkhoWriteOk() || (recordColl == 'invs' && moneyOk())
           || coDaysWriteOk() || coBuilderUpdOk() || clientCoOk());
-        allow delete: if signedIn() && sScoped() && sOpen() && ((recordColl == 'co' && coDeleteOk()) || (recordColl == 'coDays' && moneyOk())
+        allow delete: if recordColl in ['docs', 'bkho', 'invs', 'coDays', 'co']
+          && signedIn() && sScoped() && sOpen() && ((recordColl == 'co' && coDeleteOk()) || (recordColl == 'coDays' && moneyOk())
           || (recordColl == 'docs' && sRole() == 'builder') || (recordColl == 'invs' && moneyOk())
           || (recordColl == 'bkho' && sRole() == 'builder'));
 
