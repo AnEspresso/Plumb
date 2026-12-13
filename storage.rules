@@ -3,9 +3,10 @@ service firebase.storage {
   match /b/{bucket}/o {
 
     function signedIn() { return request.auth != null; }
+    /* Break-it 3 (S8): a photo or receipt is a type a phone takes (the app's own list), never SVG, which can carry script. */
     function okUpload() {
       return request.resource.size < 25 * 1024 * 1024
-             && request.resource.contentType.matches('image/.*|application/pdf');
+             && request.resource.contentType.matches('image/(jpeg|png|gif|webp|heic|heif)|application/pdf');
     }
 
     // Closed: the example build keeps practice photos on the phone (2.430+).
