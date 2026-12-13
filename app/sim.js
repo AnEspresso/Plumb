@@ -2620,8 +2620,6 @@ t('the two lines with a blank fill it in', $("BILL_WORDS.phone.body2('(248) 555-
 t('the wrong-flag line is Agency’s, with the address as a mail link',
   $("BILL_WORDS.flag.wrongPre+BILL_WORDS.flag.address+BILL_WORDS.flag.wrongPost")==='Think we got this wrong? Email support@siteplumb.com and tell us.');
 t('the three sheets are in the shell', ['phScrim','phTitle','phBody','phNum','phCode','phErr','phCaptcha','ceScrim','ceTitle','ceBody','ceErr','flScrim','flTitle','flBody'].every(i=>!!el(i)));
-const flHtml=el('flBody')?el('flBody').innerHTML:'';
-t('the flag note links the support address', /href="mailto:support@siteplumb\.com"/.test(flHtml)&&flHtml.indexOf('Think we got this wrong?')>=0, flHtml.slice(0,200));
 
 // phone numbers: a US number however it is typed; anything else must start with +
 t('a US number however it is typed', $("phNorm('(248) 555-0100')")==='+12485550100'&&$("phNorm('248.555.0100')")==='+12485550100'&&$("phNorm('1 248 555 0100')")==='+12485550100');
@@ -2679,6 +2677,8 @@ $("Sync._bill={hF:{org:'o2',open:true,flagUntil:Date.now()+5*864e5},hOld:{org:'o
 $("window.__simSR=siteRoleFor;siteRoleFor=function(p){return p&&p.__r||'builder';};localStorage.removeItem('plumb.flagSeen')");
 t('a builder opening a flagged house sees the note', $("billFlagNote({id:'hF'})")===true&&$("document.getElementById('flScrim').classList.contains('show')")===true
   &&el('flTitle').textContent===BW.flag.title&&el('flBody').textContent.indexOf(BW.flag.body)===0);
+const flHtml=el('flBody')?el('flBody').innerHTML:'';
+t('the flag note links the support address', /href="mailto:support@siteplumb\.com"/.test(flHtml)&&el('flBody').textContent.indexOf('Think we got this wrong? Email support@siteplumb.com and tell us.')>=0, flHtml.slice(0,200));
 $("flOk()");
 t('Got it closes it', $("document.getElementById('flScrim').classList.contains('show')")===false);
 t('and it stays closed for that flag', $("billFlagNote({id:'hF'})")===false);
@@ -3812,8 +3812,8 @@ t('start sheet says Add a house', $("String(renderStart)").indexOf("Add a house"
 t('scrim census is pinned', (function(){
   const ids=[];
   SRC.replace(/id="([^"]*Scrim)"/g,function(_,id){if(ids.indexOf(id)<0)ids.push(id);});
-  const leave=['legalDocScrim','guestScrim'];
-  return ids.length===67&&leave.every(function(id){return ids.indexOf(id)>=0;});
+  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim */
+  return ids.length===70&&leave.every(function(id){return ids.indexOf(id)>=0;});
 })());
 t('chips center their label', SRC.indexOf('justify-content:center')>=0&&SRC.indexOf('#fieldKindChips .chip')>=0);
 t('pickers say house not site', SRC.indexOf("title:'Which house?'")>=0&&SRC.indexOf("title:'Which site?'")<0);
