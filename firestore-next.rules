@@ -533,6 +533,17 @@ service cloud.firestore {
          The memberships query (memberUids array-contains me, the shape every
          app version listens with) cannot prove mode, so list stays scoped to
          the person's own memberships; the app drops non-live docs it gets. */
+      /* Billing PR 1 (Dec 13 2026): the server decides which houses are open. It writes bill = { org, open } on the
+         house (Admin SDK, past these rules); a phone never adds, changes or removes it. A house whose bill says open
+         false is read-only for its builders and crews: no house save here, no record write, no new code, no upload.
+         The homeowner keeps the writes their own rules allow (approvals, replies, sign-off, photos). Reads never stop. A house with no bill (every house before billing goes live) is open, exactly as before. */
+      function billKept() {
+        return request.resource.data.get('bill', null) == resource.data.get('bill', null);
+      }
+      function houseOpen() {   /* Peter, Dec 13: the homeowner keeps their own writes (sign-off) on a read-only house */
+        return resource.data.get('members', {}).get(uid(), '') == 'client'
+               || resource.data.get('bill', {}).get('open', true) != false;
+      }
       allow get: if signedIn() && isLive() && isMember();
       allow list: if signedIn() && isMember();
 
@@ -543,10 +554,12 @@ service cloud.firestore {
         && request.resource.data.members.values().hasOnly(['builder'])                               /* 2.575.0 (S1) */
         && request.resource.data.memberUids.toSet().hasOnly(request.resource.data.members.keys())
         && newListEmpty('docs') && newListEmpty('invites')
+        && !request.resource.data.keys().hasAny(['bill'])                                             /* Billing PR 1 */
         && housePrivOk(request.resource.data, {});                                                   /* 2.582.0 */
 
       allow update: if signedIn() && isLive()
         && request.resource.data.mode == 'live'
+        && billKept() && houseOpen()   /* Billing PR 1: the server's own; every role, the owner too */
         && invoicesCleared()
         && legacyListsOk()
         && membersAddOnlyBuilders() && memberUidsOk()   /* 2.575.0 (S1) */
@@ -564,6 +577,9 @@ service cloud.firestore {
         function sMem()  { return site().members; }
         function sRole() { return sMem()[uid()]; }
         function sScoped(){ return site().mode == 'live'; }
+        /* Billing PR 1: writes only. Peter, Dec 13: the homeowner still approves and replies on a read-only house
+           (only the writes their own lines below already allow); builders and crews stay locked. */
+        function sOpen()  { return sRole() == 'client' || site().get('bill', {}).get('open', true) != false; }
         function rec() { return resource.data.get('data', {}); }
         function recNew() { return request.resource.data.get('data', {}); }
         function sInfo() {
@@ -1083,13 +1099,13 @@ service cloud.firestore {
               : recordColl in ['items', 'logs'] ? seeOk()                                                  /* 2.527.0: only what is shared with them */
               : sMember());
 
-        allow create: if signedIn() && sScoped() && !newColl()
+        allow create: if signedIn() && sScoped() && sOpen() && !newColl()
           && selNoMoney()
           && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invCreateOk() && drawShapeOk())
               || (sRole() == 'sub' && recordColl in ['items','logs'] && ownNewOk() && seeNewOk())   /* 2.575.0 (S3, S4) */
               || (sRole() == 'client' && clientItemNewOk() && seeNewOk()));
 
-        allow update: if signedIn() && sScoped() && !newColl()
+        allow update: if signedIn() && sScoped() && sOpen() && !newColl()
           && selNoMoney()
           && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invUpdateOk() && pmtUpdateOk() && drawShapeOk() && drawLockOk())
               || (sRole() == 'sub' && crewItemOk() && seeKeptOk())
@@ -1098,13 +1114,16 @@ service cloud.firestore {
               || (sRole() == 'client' && clientSelOk())
               || (sRole() == 'client' && clientInvOk()));
 
-        allow delete: if signedIn() && sScoped() && !newColl()
+        allow delete: if signedIn() && sScoped() && sOpen() && !newColl()
           && sRole() == 'builder' && (!moneyColl() || moneyOk())
           && recordColl != 'pmts'                                              /* A2 M-5: never deleted */
           && (recordColl != 'draws' || rec().get('status', 'open') != 'billed')   /* 2.529.0: a billed stage is never deleted */
           && (recordColl != 'inv' || rec().get('status', 'draft') == 'draft');   /* A2 M-3: only a never-sent draft */
 
-        /* Rules A1: the five new collections, each its own strict rule. */
+        /* Rules A1: the five new collections, each its own strict rule.
+           Billing PR 1: each write line opens with the list of collections its branches cover (every branch already
+           tests its own collection), so on any other record the line ends at once. Without it, the open-house check
+           pushed a refused homeowner invoice write over the 1,000-expression limit (rulescheck R2 clientInvOk). */
         allow read: if signedIn() && sScoped() && (
           (recordColl == 'co' && coReadOk())
           || (recordColl in ['hist', 'flags'] && (moneyOk() || sRole() == 'client'))
@@ -1115,7 +1134,8 @@ service cloud.firestore {
           || (recordColl == 'invs' && moneyOk())
           || (recordColl == 'bkho' && sRole() in ['builder', 'client'])
           || (recordColl == 'selok' && (moneyOk() || sRole() == 'client')));   /* 2.532.0: never a crew, never a builder without money */
-        allow create: if signedIn() && sScoped() && (
+        allow create: if recordColl in ['docs', 'bkho', 'invs', 'coDays', 'co', 'consent', 'flags', 'numbers', 'selok']
+          && signedIn() && sScoped() && sOpen() && (
           docWriteOk()
           || bkhoWriteOk()
           || (recordColl == 'invs' && moneyOk())
@@ -1125,9 +1145,11 @@ service cloud.firestore {
           || (recordColl == 'flags' && flagCreateOk())
           || (recordColl == 'numbers' && numberCreateOk())
           || selokCreateOk());   /* 2.532.0: the homeowner only; there is no update and no delete line for selok, so it is append-only */
-        allow update: if signedIn() && sScoped() && (docWriteOk() || bkhoWriteOk() || (recordColl == 'invs' && moneyOk())
+        allow update: if recordColl in ['docs', 'bkho', 'invs', 'coDays', 'co']
+          && signedIn() && sScoped() && sOpen() && (docWriteOk() || bkhoWriteOk() || (recordColl == 'invs' && moneyOk())
           || coDaysWriteOk() || coBuilderUpdOk() || clientCoOk());
-        allow delete: if signedIn() && sScoped() && ((recordColl == 'co' && coDeleteOk()) || (recordColl == 'coDays' && moneyOk())
+        allow delete: if recordColl in ['docs', 'bkho', 'invs', 'coDays', 'co']
+          && signedIn() && sScoped() && sOpen() && ((recordColl == 'co' && coDeleteOk()) || (recordColl == 'coDays' && moneyOk())
           || (recordColl == 'docs' && sRole() == 'builder') || (recordColl == 'invs' && moneyOk())
           || (recordColl == 'bkho' && sRole() == 'builder'));
 
@@ -1135,9 +1157,9 @@ service cloud.firestore {
            lines above, these pushed a refused homeowner invoice write over that limit (rulescheck R2 clientInvOk). The
            collection test comes first: on any other record it ends each line at once. */
         allow read: if recordColl == 'crewoff' && signedIn() && sScoped() && (sRole() == 'builder' || offMine());
-        allow create: if recordColl == 'crewoff' && signedIn() && sScoped() && offWriteOk();
-        allow update: if recordColl == 'crewoff' && signedIn() && sScoped() && offWriteOk() && offMine();   /* only its own, and it stays its own */
-        allow delete: if recordColl == 'crewoff' && signedIn() && sScoped() && offMine();   /* the crew takes it back */
+        allow create: if recordColl == 'crewoff' && signedIn() && sScoped() && sOpen() && offWriteOk();
+        allow update: if recordColl == 'crewoff' && signedIn() && sScoped() && sOpen() && offWriteOk() && offMine();   /* only its own, and it stays its own */
+        allow delete: if recordColl == 'crewoff' && signedIn() && sScoped() && sOpen() && offMine();   /* the crew takes it back */
       }
     }
 
@@ -1192,6 +1214,7 @@ service cloud.firestore {
           && r.get('siteId', '') is string
           && r.get('siteId', '').matches('^[A-Za-z0-9_-]{1,80}$')
           && exists(/databases/$(database)/documents/sites/$(r.siteId))
+          && inviteSite().get('bill', {}).get('open', true) != false   /* Billing PR 1: no code for a read-only house */
           && (
             inviterOwner()
             || (r.role != 'team' && inviterMoney() && !r.keys().hasAny(['rpRole', 'gates']))
@@ -1256,6 +1279,22 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if false;
       allow write: if false;
+    }
+
+    /* Billing PR 1 (Dec 13 2026): the company's billing state. The server writes all three (Admin SDK). The company's
+       builders read billing/{orgId} (trial end, status, which houses are open) so the app can show it; Stripe's ids
+       (billingPrivate) and the webhook's done-list (stripeEvents) are never read or written from a phone. */
+    match /billing/{orgId} {
+      allow get: if signedIn()
+        && get(/databases/$(database)/documents/orgs/$(orgId)).data.get('members', {}).get(uid(), '') == 'builder';
+      allow list: if false;
+      allow write: if false;
+    }
+    match /billingPrivate/{orgId} {
+      allow read, write: if false;
+    }
+    match /stripeEvents/{eventId} {
+      allow read, write: if false;
     }
 
     match /orgs/{orgId} {

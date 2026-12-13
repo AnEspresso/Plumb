@@ -25,6 +25,10 @@ service firebase.storage {
         return firestore.get(/databases/(default)/documents/sites/$(siteId)).data;
       }
       function role() { return site().members[request.auth.uid]; }
+      /* Billing PR 1 (Dec 13 2026): a house whose bill says open false is read-only for its builders and crews: no upload,
+         overwrite or delete. The homeowner can still add a photo with a reply (photos are all a homeowner can upload).
+         Downloads never stop. A house with no bill is open, as before. */
+      function houseOpen() { return role() == 'client' || site().get('bill', {}).get('open', true) != false; }
       /* Break-it 3 (S7): receipts and paper signatures (costs) follow Firestore costs: a builder with Money
          (firestore.rules moneyOk): no roster entry, the owner, or the moneyJob or moneyCo gate. */
       function moneyOk() {
@@ -90,10 +94,10 @@ service firebase.storage {
       allow read:   if isMember() && readOk();
       /* An upload over an existing file is checked as a create too: only a new
          path, or the uploader's own file. */
-      allow create: if isMember() && writeKindOk() && (okUpload() || officeDocOk()) && stampIsMe()
+      allow create: if isMember() && houseOpen() && writeKindOk() && (okUpload() || officeDocOk()) && stampIsMe()
                     && (resource == null || uploaderIsMe());
-      allow update: if isMember() && writeKindOk() && stampIsMe() && uploaderIsMe();
-      allow delete: if isMember() && uploaderIsMe();
+      allow update: if isMember() && houseOpen() && writeKindOk() && stampIsMe() && uploaderIsMe();
+      allow delete: if isMember() && houseOpen() && uploaderIsMe();
     }
 
     match /{allPaths=**} {
