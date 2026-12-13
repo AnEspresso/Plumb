@@ -2047,7 +2047,9 @@ async function main() {
      flips its line here on purpose (then move it to INV with the opposite expectation).
      2.575.0 (security-high): S1, S3 (the two rules lines) and S4 are fixed and are INV ... DENIED now. S1's uid-leak line,
      S3's name-stamp line, S5, S6, S7, S8 and the photos-listing lines stay pinned as they were.
-     S2 PR: S2 is fixed (only the sole member of an owner-less company record claims it) and is INV ... DENIED now. */
+     S2 PR: S2 is fixed (only the sole member of an owner-less company record claims it) and is INV ... DENIED now.
+     S6 PR: S6 is fixed (the signed sentence must be the one the server stamped, verifiedSentence) and is INV ... DENIED now;
+     a residual GAP pins change orders stamped before the server stamped sentences. */
   {
     const B3T = 1791400000000;
     const A3 = (uid) => ({ byUid: uid, at: serverTimestamp(), appV: '2.574.0', tappedAt: B3T });
@@ -2070,7 +2072,13 @@ async function main() {
         meta: { memberInfo: { [U.client]: { name: 'Ana Ruiz' }, [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' } } } });
       await setDoc(doc(sdb, 'sites/liveBk3M/consent/' + U.client), { byUid: U.client, at: 1, agreed: true, textV: 'v1' });
       await setDoc(doc(sdb, 'sites/liveBk3M/co/c1'), { data: { id: 'c1', title: 'Add a window', amountC: 500000, kind: 'change', status: 'sent', rev: 1, no: 1,
-        sentBy: U.builder, sentAt: 1, sentName: 'Dean Walsh', sentRole: 'builder', verifiedRev: 1, verifiedTotal: 500000 }, updatedAt: 1, updatedBy: 'devB', byUid: U.builder, at: 1, appV: '2.470.0' });
+        sentBy: U.builder, sentAt: 1, sentName: 'Dean Walsh', sentRole: 'builder', verifiedRev: 1, verifiedTotal: 500000,
+        verifiedSentence: 'This adds $5,000.00 to your contract.' }, updatedAt: 1, updatedBy: 'devB', byUid: U.builder, at: 1, appV: '2.470.0' });   /* S6: as the server stamps it */
+      await setDoc(doc(sdb, 'sites/liveBk3M/co/c2'), { data: { id: 'c2', title: 'Move the door', amountC: 250000, kind: 'change', status: 'sent', rev: 1, no: 2,
+        sentBy: U.builder, sentAt: 1, sentName: 'Dean Walsh', sentRole: 'builder', verifiedRev: 1, verifiedTotal: 250000,
+        verifiedSentence: 'This adds $2,500.00 to your contract.' }, updatedAt: 1, updatedBy: 'devB', byUid: U.builder, at: 1, appV: '2.470.0' });
+      await setDoc(doc(sdb, 'sites/liveBk3M/co/c3'), { data: { id: 'c3', title: 'Extra outlet', amountC: 30000, kind: 'change', status: 'sent', rev: 1, no: 3,
+        sentBy: U.builder, sentAt: 1, sentName: 'Dean Walsh', sentRole: 'builder', verifiedRev: 1, verifiedTotal: 30000 }, updatedAt: 1, updatedBy: 'devB', byUid: U.builder, at: 1, appV: '2.470.0' });   /* stamped before S6 */
     });
 
     /* S1. Who is on a house, and as what, is written by any phone that owns (or creates) the house; nothing ties it to an
@@ -2198,9 +2206,26 @@ async function main() {
 
     /* S6. What the homeowner saw above the button is theirs to write; only its length is checked. It goes into the
        history line and the emailed receipt as "What was agreed". */
-    await GAP('BREAK-IT 3 (S6): a homeowner approves a $5,000.00 change order with the sentence "This adds $1.00 to your contract."',
-      setDoc(doc(db.client, 'sites/liveBk3M/co/c1'), Object.assign({ data: { status: 'approved', decidedAt: serverTimestamp(), decidedBy: U.client, decidedRev: 1, decidedName: 'Ana Ruiz',
-        decidedRole: 'client', sentence: 'This adds $1.00 to your contract.' }, updatedAt: 2, updatedBy: 'devH' }, A3(U.client)), { merge: true }), true);
+    /* S6 fixed: the server stamps the sentence it computed (verifiedSentence, functions/lib/paperTrail.js checkCo) beside
+       verifiedRev and verifiedTotal, and the signed sentence must be that one. */
+    const hoOk = (id, sentence) => setDoc(doc(db.client, 'sites/liveBk3M/co/' + id), Object.assign({ data: { status: 'approved', decidedAt: serverTimestamp(), decidedBy: U.client, decidedRev: 1, decidedName: 'Ana Ruiz',
+      decidedRole: 'client', sentence }, updatedAt: 2, updatedBy: 'devH' }, A3(U.client)), { merge: true });
+    const paper = (id, extra) => setDoc(doc(db.builder, 'sites/liveBk3M/co/' + id), Object.assign({ data: Object.assign({ status: 'approved', approvedVia: 'paper', paperPhotoId: 'copaper_' + id,
+      decidedBy: U.builder, decidedAt: serverTimestamp(), decidedRev: 1 }, extra || {}), updatedAt: 2, updatedBy: 'devB' }, A3(U.builder)), { merge: true });
+    await INV('BREAK-IT 3 (S6) fixed: a homeowner DENIED approving a $5,000.00 change order with the sentence "This adds $1.00 to your contract."',
+      hoOk('c1', 'This adds $1.00 to your contract.'), false);
+    await INV('BREAK-IT 3 (S6) fixed: ... DENIED with any other words in place of the server\'s sentence',
+      hoOk('c1', 'Approved.'), false);
+    await INV('BREAK-IT 3 (S6): the homeowner approves it with the server\'s sentence ("This adds $5,000.00 to your contract.")',
+      hoOk('c1', 'This adds $5,000.00 to your contract.'), true);
+    await INV('BREAK-IT 3 (S6) fixed: a builder DENIED recording a paper signature with a sentence that is not the server\'s',
+      paper('c2', { sentence: 'This adds $1.00 to your contract.' }), false);
+    await INV('BREAK-IT 3 (S6) fixed: a builder DENIED rewriting the server\'s sentence on a sent change order',
+      setDoc(doc(db.builder, 'sites/liveBk3M/co/c2'), Object.assign({ data: { verifiedSentence: 'This adds $1.00 to your contract.' }, updatedAt: 2, updatedBy: 'devB' }, A3(U.builder)), { merge: true }), false);
+    await INV('BREAK-IT 3 (S6): a builder records the paper signature with the server\'s sentence',
+      paper('c2', { sentence: 'This adds $2,500.00 to your contract.' }), true);
+    await GAP('BREAK-IT 3 (S6, residual): a change order stamped before the server stamped sentences (no verifiedSentence) still takes any sentence until it is checked again (an edit or Re-check stamps it)',
+      hoOk('c3', 'This adds $1.00 to your contract.'), true);
 
     if (HAS_ST) {
       const png3 = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0]);
