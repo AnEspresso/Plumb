@@ -2700,6 +2700,8 @@ S('billing 3 plan screens');
 const B3={
   plan:{row:'Your plan',free:'Your first house is free. A second house needs a plan.',
     startedFree:'Free for now. We email you 30 days before any change.',
+    freeTitle:'Free for now',
+    startedBody:'You started with SitePlumb while it was free, so you won’t be charged unless you choose to subscribe. We email you at least 30 days before anything changes.',
     compNoDate:'The pilot is free. We email you 30 days before any charge. You are never charged automatically.',
     failing:'Payment failed. Tap to fix your card.',ended:'Plan ended. Your first house stays free. Tap to subscribe.',
     subscribe:'Subscribe',card:'Card and invoices',cancel:'To cancel, email support@siteplumb.com',cancelSubject:'Cancel my SitePlumb plan'},
@@ -2715,8 +2717,16 @@ const B3={
     owner:'Your plan ended. You can read it and download it. You can’t add or change anything until you subscribe.',
     subscribe:'Subscribe',download:'Download this house',
     refused:'Not saved. This house is read-only. Your change is still on this phone.',
-    invite:'You can’t invite anyone to a read-only house.'},
-  lapse:{title:'Your plan ended',body:'Your first house stays free. Your other houses are read-only. Nothing is deleted.',button:'Subscribe'}};
+    invite:'You can’t invite anyone to a read-only house.',
+    crewNoName:'You can read it. Changes are on hold. Check with your builder.',
+    homeNoName:'You can read it, download it, and still approve or reply. Some changes are on hold. Check with your builder.'},
+  lapse:{title:'Your plan ended',body:'Your first house stays free. Your other houses are read-only. Nothing is deleted.',button:'Subscribe'},
+  /* Agency, Dec 13 (the three missing lines): when Stripe won't open */
+  stripe:{checkoutTitle:'The payment page didn’t open',
+    checkoutBody:'No charge was made. Check your connection and try again. If it keeps happening, email support@siteplumb.com.',
+    cardTitle:'Your card page didn’t open',
+    cardBody:'Nothing changed on your plan. Check your connection and try again. If it keeps happening, email support@siteplumb.com.',
+    tryAgain:'Try again',close:'Close',subject:'Payment page won’t open'}};
 const b3Bad=Object.keys(B3).map(g=>Object.keys(B3[g]).filter(k=>{try{return w.$eval('BILL_WORDS.'+g+'.'+k)!==B3[g][k];}catch(e){return true;}}).map(k=>g+'.'+k).join(',')).filter(Boolean).join(' ');
 t('every Agency line for the plan screens is in the app word for word', !b3Bad, b3Bad);
 t('the lines with blanks fill them in',
@@ -2736,7 +2746,7 @@ t('the lines with blanks fill them in',
   &&$("BILL_WORDS.ro.home('Pat Owner')")==='You can read it, download it, and still approve or reply. Some changes are on hold. Check with Pat Owner.');
 t('no money, price or plan words go to crews or homeowners',
   !/\$|plan|price|subscri/i.test($("BILL_WORDS.ro.crew('X')+BILL_WORDS.ro.home('X')")));
-t('the three new sheets are in the shell', ['bpScrim','bpTitle','bpBody','bsScrim','bsBody','bhScrim','bhTitle','bhBody'].every(i=>!!el(i)));
+t('the four new sheets are in the shell', ['bpScrim','bpTitle','bpBody','bsScrim','bsBody','bhScrim','bhTitle','bhBody','bfScrim','bfTitle','bfBody','bfFoot'].every(i=>!!el(i)));
 
 // the plan state, from the company's billing record
 const NOW3=Date.parse('2027-03-01T12:00:00Z'),D3=864e5;
@@ -2746,7 +2756,8 @@ t('each company state names its line',
   &&st3({state:'comp'})==='compNoDate'&&st3({state:'comp',compUntil:NOW3+D3})==='comp'
   &&st3({state:'subscribed'})==='subscribed'&&st3({state:'subscribed',cancelAt:NOW3+D3})==='cancelled'
   &&st3({state:'founding'})==='founding'&&st3({state:'pastDue'})==='failing'&&st3({state:'ended'})==='ended'
-  &&st3({state:'comp',compUntil:NOW3-D3})==='ended',
+  &&st3({state:'comp',compUntil:NOW3-D3})==='ended'
+  &&st3({state:'startedWhileFree',noticeEnds:NOW3+30*D3})==='startedFreeDated',
   [st3({state:'comp',compUntil:NOW3-D3}),st3({state:'subscribed',cancelAt:NOW3+D3})].join(','));
 
 // everything stays hidden until the switch is live
@@ -2785,6 +2796,42 @@ t('subscribed: card and invoices, and the cancel email', el('bpBody').textConten
   &&/mailto:support@siteplumb\.com\?subject=Cancel%20my%20SitePlumb%20plan&(amp;)?body=Company%3A%20Hilltop%20Homes/.test(bpH), bpH.slice(0,300));
 t('there is no cancel button, only the email (Agency conflict 12)', !/<button[^>]*>[^<]*[Cc]ancel/.test(bpH));
 $("closeBillPlan()");
+
+// started while free, no notice date yet: Free for now, no rows, no Subscribe (Agency, Dec 13)
+$("BillCo.d={state:'startedWhileFree'}");
+t('started while free: the row says free for now', $("billPlanRowHTML()").indexOf(B3.plan.startedFree)>=0);
+$("openBillPlan()");
+t('started while free: Free for now, the 30-day promise, and no Subscribe', el('bpTitle').textContent===B3.plan.freeTitle
+  &&el('bpBody').textContent.indexOf(B3.plan.startedBody)>=0&&el('bpBody').textContent.indexOf(B3.plan.subscribe)<0
+  &&el('bpBody').textContent.indexOf(B3.plan.card)<0, el('bpTitle').textContent+' | '+el('bpBody').textContent.slice(0,200));
+$("closeBillPlan();BillCo.d={state:'startedWhileFree',noticeEnds:Date.parse('2027-04-01T12:00:00Z')}");
+t('started while free with a notice date: no row until Agency writes it', $("billPlanRowHTML()")==='');
+$("closeBillPlan()");
+
+// Stripe won't open: checkout or the card page (Agency, Dec 13)
+$("window.__s3st=[];fnCall=function(n){__s3st.push(n);return Promise.reject(new Error('offline'));}");
+$("billCheckout()");
+await new Promise(r=>setTimeout(r,30));
+const bfB=el('bfBody')?el('bfBody').innerHTML:'';
+t('checkout fails: the payment page didn’t open', $("document.getElementById('bfScrim').classList.contains('show')")===true
+  &&el('bfTitle').textContent===B3.stripe.checkoutTitle&&el('bfBody').textContent===B3.stripe.checkoutBody, el('bfTitle').textContent+' | '+el('bfBody').textContent);
+t('support is a mail link with Agency’s subject', /href="mailto:support@siteplumb\.com\?subject=Payment%20page%20won%E2%80%99t%20open"[^>]*>support@siteplumb\.com<\/a>\./.test(bfB), bfB);
+t('Try again and Close', el('bfFoot').textContent.indexOf(B3.stripe.tryAgain)>=0&&el('bfFoot').textContent.indexOf(B3.stripe.close)>=0);
+$("billStripeRetry()");
+await new Promise(r=>setTimeout(r,30));
+t('Try again asks Stripe again', $("__s3st.join()")==='billingCheckout,billingCheckout'&&$("document.getElementById('bfScrim').classList.contains('show')")===true);
+$("billStripeClose()");
+t('Close closes it', $("document.getElementById('bfScrim').classList.contains('show')")===false);
+$("fnCall=function(n){__s3st.push(n);return Promise.resolve({url:'https://evil.example/pay'});}");
+$("billPortal()");
+await new Promise(r=>setTimeout(r,30));
+t('card page fails (or a wrong address comes back): your card page didn’t open', $("document.getElementById('bfScrim').classList.contains('show')")===true
+  &&el('bfTitle').textContent===B3.stripe.cardTitle&&el('bfBody').textContent===B3.stripe.cardBody);
+$("__s3st=[];billStripeRetry()");
+await new Promise(r=>setTimeout(r,30));
+t('Try again on the card page asks for the card page', $("__s3st.join()")==='billingPortal');
+$("billStripeClose()");
+t('the Stripe sheet closes like the others', $("MODAL_CLOSERS.bfScrim")==='billStripeClose');
 
 // the Subscribe screen
 $("BillCo.d={state:'free'};openBillSub()");
@@ -2861,6 +2908,12 @@ $("window.__s3BN=billBuilderName;billBuilderName=function(){return 'Pat Owner';}
 const roC=$("billHouseBannerHTML({id:'hR',__r:'sub'})"),roH=$("billHouseBannerHTML({id:'hR',__r:'client'})");
 t('crew: check with the builder, no download promised', roC.indexOf('You can read it. Changes are on hold. Check with Pat Owner.')>=0&&roC.indexOf(B3.ro.download)<0&&!/\$|subscri/i.test(roC));
 t('homeowner: can still approve or reply', roH.indexOf('still approve or reply')>=0&&!/\$|subscri/i.test(roH));
+$("billBuilderName=function(){return '';}");
+const roC0=$("billHouseBannerHTML({id:'hR',__r:'sub'})"),roH0=$("billHouseBannerHTML({id:'hR',__r:'client'})");
+t('no builder name: crew is told to check with your builder', roC0.indexOf(B3.ro.title)>=0&&roC0.indexOf(B3.ro.crewNoName)>=0);
+t('no builder name: homeowner is told to check with your builder', roH0.indexOf(B3.ro.title)>=0&&roH0.indexOf(B3.ro.homeNoName)>=0);
+t('still no money, price or plan words for them', !/\$|plan|price|subscri/i.test(B3.ro.crewNoName+B3.ro.homeNoName));
+$("billBuilderName=function(){return 'Pat Owner';}");
 t('all three house views show it', $("houseHTML.toString().indexOf('billHouseBannerHTML(')")>=0&&$("renderClient.toString().indexOf('billHouseBannerHTML(')")>=0&&$("renderSubView.toString().indexOf('billHouseBannerHTML(')")>=0);
 
 // invites and refused saves on a read-only house
@@ -2873,7 +2926,7 @@ t('a homeowner’s refused save keeps the old line (their approvals still go thr
 t('the sync uses it', SRC.indexOf('billRefusedWord(')>=0);
 
 // cleanup
-$("BillCo.load=__s3BL;appMode=__s3AM;BillGate.s=__s3BS;BillCo.d=__s3CO;isOrgOwner=__s3OW;Sync._bill=__s3SB;siteRoleFor=__s3SR;fnCall=__s3FN;orgPrefs=__s3OP;Org.id=__s3OI;billOwnerName=__s3ON;billBuilderName=__s3BN;localStorage.removeItem('plumb.billSeen');closeBillPlan();closeBillSub();billSecondNotNow()");
+$("BillCo.load=__s3BL;appMode=__s3AM;BillGate.s=__s3BS;BillCo.d=__s3CO;isOrgOwner=__s3OW;Sync._bill=__s3SB;siteRoleFor=__s3SR;fnCall=__s3FN;orgPrefs=__s3OP;Org.id=__s3OI;billOwnerName=__s3ON;billBuilderName=__s3BN;localStorage.removeItem('plumb.billSeen');closeBillPlan();closeBillSub();billSecondNotNow();billStripeClose()");
 asBuilder();
 
 S('delete-contract wording');
@@ -3995,8 +4048,8 @@ t('start sheet says Add a house', $("String(renderStart)").indexOf("Add a house"
 t('scrim census is pinned', (function(){
   const ids=[];
   SRC.replace(/id="([^"]*Scrim)"/g,function(_,id){if(ids.indexOf(id)<0)ids.push(id);});
-  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +3, bpScrim, bsScrim, bhScrim */
-  return ids.length===73&&leave.every(function(id){return ids.indexOf(id)>=0;});
+  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim */
+  return ids.length===74&&leave.every(function(id){return ids.indexOf(id)>=0;});
 })());
 t('chips center their label', SRC.indexOf('justify-content:center')>=0&&SRC.indexOf('#fieldKindChips .chip')>=0);
 t('pickers say house not site', SRC.indexOf("title:'Which house?'")>=0&&SRC.indexOf("title:'Which site?'")<0);
