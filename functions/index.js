@@ -420,8 +420,23 @@ const billing = require('./lib/billing');
 exports.billingHouseStarted = onDocumentCreatedWithAuthContext({ document: 'sites/{siteId}', retry: true }, async (event) => {
   const siteId = event.params.siteId;
   try {
-    return await billing.onHouseCreated(db, siteId, event.data ? event.data.data() : null, { authId: event.authId || null });
+    return await billing.onHouseCreated(db, siteId, event.data ? event.data.data() : null, { authId: event.authId || null, identityOf: billingIdentity });
   } catch (e) { logError('billingHouseStarted', e, { siteId }); throw e; }
+});
+
+/* PR 2b: the creator's sign-in email and phone, read on the server only. They are kept as one-way hashes, never as text. */
+async function billingIdentity(uid) {
+  const u = await admin.auth().getUser(uid);
+  return { email: u.email || null, emailVerified: !!u.emailVerified, phone: u.phoneNumber || null };
+}
+
+/* PR 2b (dormant with settings/billing.mode off): a homeowner joining a house is checked against other companies' free houses.
+   No retry: a missed check only misses a review flag, and flag ids are fixed so a rerun adds nothing. */
+exports.billingMembersChanged = onDocumentUpdated('sites/{siteId}', async (event) => {
+  const siteId = event.params.siteId;
+  try {
+    return await billing.onMembersChanged(db, siteId, event.data.before.data() || null, event.data.after.data() || null, {});
+  } catch (e) { logError('billingMembersChanged', e, { siteId }); }
 });
 
 /* Step 3b-2 (dormant, same flags): M-11 deleteSite is a client tombstone; the first tombstone of a house with sent money

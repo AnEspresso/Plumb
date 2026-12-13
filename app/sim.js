@@ -2595,6 +2595,104 @@ t('sending is throttled so the quota is not burned', $("_evSend.toString().index
 $("['plumb.liveAuth','plumb.mode'].forEach(k=>localStorage.removeItem(k))");
 asBuilder();
 
+/* ════ 14p · BILLING PR 2b SCREENS (Agency 12/13, word for word; all hidden while settings/billing is off) ════ */
+S('billing 2b screens');
+const BW={
+  phone:{head1:'Add your phone number',
+    body1:'Your first house is free. We check your number so it stays free and fair: one free house per builder. We won’t call you, text you ads, or share your number.',
+    label1:'Mobile number',send:'Text me a code',head2:'Enter your code',label2:'Code',confirm:'Confirm',resend:'Text me a new code',resent:'New code sent.',
+    change:'Use a different number',badNumber:'That doesn’t look like a mobile number. Check it and try again.',
+    wrongCode:'That code didn’t match. Check the text and try again.',expired:'That code expired. Tap Text me a new code.',
+    tooMany:'Too many tries. Wait a few minutes, then try again.',
+    used:'This number already has a free house with SitePlumb. Sign in to that account, or pick a plan to start this house.',
+    sendFailed:'We couldn’t send the text. Check your connection and try again.'},
+  email:{head:'Confirm your email first',confirmed:'I confirmed it',resend:'Send the link again',resent:'Link sent. Check your inbox and spam folder.',
+    change:'Wrong email? Change it',notYet:'We don’t see it yet. Tap the link in the email, then try again.',
+    already:'Your email is confirmed. You’re all set to send invites.'},
+  flag:{title:'We’re taking a look at this house',
+    body:'This house shares a street address, browser, or homeowner with a house on another SitePlumb account. That can happen for good reasons. Nothing changes for 14 days, so keep building. After that, it may need a plan.',
+    ok:'Got it'}};
+const bwOk=['phone','email','flag'].every(g=>Object.keys(BW[g]).every(k=>{try{return w.$eval('BILL_WORDS.'+g+'.'+k)===BW[g][k];}catch(e){return false;}}));
+t('every Agency line is in the app word for word', bwOk,
+  ['phone','email','flag'].map(g=>Object.keys(BW[g]).filter(k=>{try{return w.$eval('BILL_WORDS.'+g+'.'+k)!==BW[g][k];}catch(e){return true;}}).map(k=>g+'.'+k).join(',')).join(' '));
+t('the two lines with a blank fill it in', $("BILL_WORDS.phone.body2('(248) 555-0100')")==='We texted a 6-digit code to (248) 555-0100.'
+  &&$("BILL_WORDS.email.body('pat@x.test')")==='Before you invite anyone, tap the link we sent to pat@x.test. Then your crew and homeowner know the invite really came from you.');
+t('the wrong-flag line is Agency’s, with the address as a mail link',
+  $("BILL_WORDS.flag.wrongPre+BILL_WORDS.flag.address+BILL_WORDS.flag.wrongPost")==='Think we got this wrong? Email support@siteplumb.com and tell us.');
+t('the three sheets are in the shell', ['phScrim','phTitle','phBody','phNum','phCode','phErr','phCaptcha','ceScrim','ceTitle','ceBody','ceErr','flScrim','flTitle','flBody'].every(i=>!!el(i)));
+
+// phone numbers: a US number however it is typed; anything else must start with +
+t('a US number however it is typed', $("phNorm('(248) 555-0100')")==='+12485550100'&&$("phNorm('248.555.0100')")==='+12485550100'&&$("phNorm('1 248 555 0100')")==='+12485550100');
+t('a number with a country code keeps it', $("phNorm('+44 20 7946 0958')")==='+442079460958');
+t('too short is not a number', $("phNorm('555-0100')")===null&&$("phNorm('')")===null&&$("phNorm('call me')")===null);
+t('the code is shown back the way people write it', $("phPretty('+12485550100')")==='(248) 555-0100'&&$("phPretty('+442079460958')")==='+442079460958');
+t('each sign-in error gets Agency’s line', $("phErrWord('auth/invalid-phone-number')")===BW.phone.badNumber
+  &&$("phErrWord('auth/invalid-verification-code')")===BW.phone.wrongCode&&$("phErrWord('auth/code-expired')")===BW.phone.expired
+  &&$("phErrWord('auth/too-many-requests')")===BW.phone.tooMany&&$("phErrWord('auth/credential-already-in-use')")===BW.phone.used
+  &&$("phErrWord('auth/network-request-failed')")===BW.phone.sendFailed&&$("phErrWord('auth/something-new')")===BW.phone.sendFailed);
+
+// the phone step: only with the switch on, only for a signed-in builder with no number and no house yet
+$("window.__simAM=appMode;window.__simBU=_billUser;window.__simBS=BillGate.s;window.__simCont=0;window.__simGo=function(){window.__simCont++;}");
+$("appMode=function(){return 'demo';};BillGate.s={mode:'live',requirePhone:true};_billUser=function(){return {uid:'uPh',phoneNumber:null};}");
+t('the Example never asks for a phone', $("billPhoneGate(__simGo)")===false);
+$("appMode=function(){return 'real';};BillGate.s={mode:'live'}");
+t('switch off: no phone step', $("billPhoneGate(__simGo)")===false);
+$("BillGate.s={mode:'count',requirePhone:true}");
+t('count mode is a silent dry run: no phone step', $("billPhoneGate(__simGo)")===false);
+$("BillGate.s={mode:'live',requirePhone:true};_billUser=function(){return {uid:'uPh',phoneNumber:'+12485550100'};}");
+t('a number already on the account: no phone step', $("billPhoneGate(__simGo)")===false);
+$("_billUser=function(){return null;}");
+t('signed out: no phone step', $("billPhoneGate(__simGo)")===false);
+$("_billUser=function(){return {uid:'uPh',phoneNumber:null};};window.__simHH=_billHasHouse;_billHasHouse=function(){return true;}");
+t('a builder who already has a house is past the free one: no phone step', $("billPhoneGate(__simGo)")===false);
+$("_billHasHouse=function(){return false;}");
+t('switch on, no number, no house yet: the phone step opens instead', $("billPhoneGate(__simGo)")===true&&$("document.getElementById('phScrim').classList.contains('show')")===true&&$("__simCont")===0);
+t('step 1 is Agency’s', el('phTitle').textContent===BW.phone.head1&&el('phBody').textContent===BW.phone.body1);
+$("document.getElementById('phNum').value='555';phSend()");
+t('a bad number says so and sends nothing', el('phErr').textContent===BW.phone.badNumber&&$("_phStepN")===1);
+$("phStep(2,'+12485550100')");
+t('step 2 names the number', el('phTitle').textContent===BW.phone.head2&&el('phBody').textContent==='We texted a 6-digit code to (248) 555-0100.');
+$("phClose()");
+t('closing it starts no house', $("document.getElementById('phScrim').classList.contains('show')")===false&&$("__simCont")===0);
+
+// confirm your email before inviting, on a free house the server stamped
+$("window.__simSB=Sync._bill;Sync._bill={hE:{org:'o1',open:true,needEmail:true},hN:{org:'o1',open:true}}");
+$("_billUser=function(){return {uid:'uE',email:'pat@x.test',emailVerified:false};}");
+t('a house without the stamp invites as before', $("billEmailGate('hN',__simGo)")===false);
+t('a confirmed email invites as before', ($("_billUser=function(){return {uid:'uE',email:'pat@x.test',emailVerified:true};}"),$("billEmailGate('hE',__simGo)"))===false);
+$("_billUser=function(){return {uid:'uE',email:'pat@x.test',emailVerified:false};};window.__simES=_evSend;_evSend=function(){return Promise.resolve(true);}");
+t('stamped house, email not confirmed: the confirm sheet opens instead of the invite', $("billEmailGate('hE',__simGo)")===true
+  &&$("document.getElementById('ceScrim').classList.contains('show')")===true&&$("__simCont")===0);
+t('it is Agency’s and names the address', el('ceTitle').textContent===BW.email.head&&el('ceBody').textContent==='Before you invite anyone, tap the link we sent to pat@x.test. Then your crew and homeowner know the invite really came from you.');
+$("ceClose()");
+t('the Example never asks', ($("appMode=function(){return 'demo';}"),$("billEmailGate('hE',__simGo)"))===false);
+$("appMode=function(){return 'real';}");
+t('both invite doors check first', $("createInvite.toString().indexOf('billEmailGate(')")>=0&&$("mintTeamInvite.toString().indexOf('billEmailGate(')")>=0);
+t('house creation checks for the phone first', $("openNewSite.toString().indexOf('billPhoneGate(')")>=0);
+t('the sync keeps the server’s bill beside the house, never inside it', SRC.indexOf('this._bill[id]=d.bill||null')>=0);
+t('confirming an email refreshes the sign-in so the rules see it', $("_evMark.toString().indexOf('getIdToken(true)')")>=0);
+
+// the 14-day note: builders only, once per flag, nothing about the match
+$("Sync._bill={hF:{org:'o2',open:true,flagUntil:Date.now()+5*864e5},hOld:{org:'o2',open:true,flagUntil:Date.now()-864e5}}");
+$("window.__simSR=siteRoleFor;siteRoleFor=function(p){return p&&p.__r||'builder';};localStorage.removeItem('plumb.flagSeen')");
+t('a builder opening a flagged house sees the note', $("billFlagNote({id:'hF'})")===true&&$("document.getElementById('flScrim').classList.contains('show')")===true
+  &&el('flTitle').textContent===BW.flag.title&&el('flBody').textContent.indexOf(BW.flag.body)===0);
+const flHtml=el('flBody')?el('flBody').innerHTML:'';
+t('the flag note links the support address', /href="mailto:support@siteplumb\.com"/.test(flHtml)&&el('flBody').textContent.indexOf('Think we got this wrong? Email support@siteplumb.com and tell us.')>=0, flHtml.slice(0,200));
+$("flOk()");
+t('Got it closes it', $("document.getElementById('flScrim').classList.contains('show')")===false);
+t('and it stays closed for that flag', $("billFlagNote({id:'hF'})")===false);
+t('a crew never sees it', ($("localStorage.removeItem('plumb.flagSeen')"),$("billFlagNote({id:'hF',__r:'sub'})"))===false);
+t('a homeowner never sees it', $("billFlagNote({id:'hF',__r:'client'})")===false);
+t('after the 14 days the note is gone (what comes next is PR 3)', $("billFlagNote({id:'hOld'})")===false);
+t('an unflagged house shows nothing', $("billFlagNote({id:'hN'})")===false);
+t('the note never names the other company or what matched', !/o1|org:|street address:|device|dev_/.test(el('flBody').textContent.replace(BW.flag.body,'')));
+t('opening a house checks for the note', $("openSiteFromOverview.toString().indexOf('billFlagNote(')")>=0);
+
+// cleanup
+$("appMode=__simAM;_billUser=__simBU;BillGate.s=__simBS;_billHasHouse=__simHH;Sync._bill=__simSB;_evSend=__simES;siteRoleFor=__simSR;localStorage.removeItem('plumb.flagSeen');phClose();ceClose();flOk()");
+asBuilder();
+
 S('delete-contract wording');
 $("state.activeId='p1'");
 $("window.__evCosts=JSON.stringify(P().costs||[])");
@@ -3714,8 +3812,8 @@ t('start sheet says Add a house', $("String(renderStart)").indexOf("Add a house"
 t('scrim census is pinned', (function(){
   const ids=[];
   SRC.replace(/id="([^"]*Scrim)"/g,function(_,id){if(ids.indexOf(id)<0)ids.push(id);});
-  const leave=['legalDocScrim','guestScrim'];
-  return ids.length===67&&leave.every(function(id){return ids.indexOf(id)>=0;});
+  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim */
+  return ids.length===70&&leave.every(function(id){return ids.indexOf(id)>=0;});
 })());
 t('chips center their label', SRC.indexOf('justify-content:center')>=0&&SRC.indexOf('#fieldKindChips .chip')>=0);
 t('pickers say house not site', SRC.indexOf("title:'Which house?'")>=0&&SRC.indexOf("title:'Which site?'")<0);
@@ -8247,8 +8345,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.585.0 and Block time off offers every house a crew can open",/^2\.585\.0 - Block time off offers every house a crew can open$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.585.0'&&/CACHE\s*=\s*'plumb-v2\.585\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.586.0 and Billing screens for extra accounts, off until switched on",/^2\.586\.0 - Billing screens for extra accounts, off until switched on$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.586.0'&&/CACHE\s*=\s*'plumb-v2\.586\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8789,8 +8887,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.585.0 - Block time off offers every house a crew can open with no apostrophe, semicolon or backslash",/^2\.585\.0 - Block time off offers every house a crew can open/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.585.0'&&/CACHE\s*=\s*'plumb-v2\.585\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799812800000);
+t("11: version starts 2.586.0 - Billing screens for extra accounts, off until switched on with no apostrophe, semicolon or backslash",/^2\.586\.0 - Billing screens for extra accounts, off until switched on/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.586.0'&&/CACHE\s*=\s*'plumb-v2\.586\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799899200000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

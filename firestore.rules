@@ -1215,6 +1215,7 @@ service cloud.firestore {
           && r.get('siteId', '').matches('^[A-Za-z0-9_-]{1,80}$')
           && exists(/databases/$(database)/documents/sites/$(r.siteId))
           && inviteSite().get('bill', {}).get('open', true) != false   /* Billing PR 1: no code for a read-only house */
+          && (inviteSite().get('bill', {}).get('needEmail', false) != true || request.auth.token.get('email_verified', false) == true)   /* PR 2b: a free house's invites need a confirmed email */
           && (
             inviterOwner()
             || (r.role != 'team' && inviterMoney() && !r.keys().hasAny(['rpRole', 'gates']))

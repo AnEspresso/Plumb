@@ -2487,6 +2487,7 @@ async function main() {
       await setDoc(doc(sdb, 'sites/billNone'), bhouse('billNone'));
       await setDoc(doc(sdb, 'sites/billOpen'), bhouse('billOpen', { org: 'orgBill', open: true }));
       await setDoc(doc(sdb, 'sites/billLocked'), bhouse('billLocked', { org: 'orgBill', open: false }));
+      await setDoc(doc(sdb, 'sites/billNeedEmail'), bhouse('billNeedEmail', { org: 'orgBill', open: true, needEmail: true }));   /* Billing PR 2b */
       /* twin houses (open and read-only) with the homeowner's approval records, shaped as the older suites seed them */
       for (const [h, open] of [['billOpenM', true], ['billLockM', false]]) {
         await setDoc(doc(sdb, `sites/${h}`), bhouse(h, { org: 'orgBill', open }));
@@ -2585,6 +2586,13 @@ async function main() {
     const bcode = (code, siteId) => ({ code, role: 'sub', siteId, subId: 's1', name: 'Clearwater Plumbing', trade: 'plumb', mode: 'live', createdBy: U.builder, t: 1 });
     await INV('billing (4) owner makes a crew code for an open house', setDoc(doc(db.builder, 'invites/BILLOK1'), bcode('BILLOK1', 'billOpen')), true);
     await INV('billing (4) owner DENIED a crew code for a read-only house', setDoc(doc(db.builder, 'invites/BILLNO1'), bcode('BILLNO1', 'billLocked')), false);
+    /* Billing PR 2b (Dec 13): a free house that the server marked needEmail takes invite codes only from a confirmed email. */
+    const vBuilder = testEnv.authenticatedContext(U.builder, { email: 'owner@example.com', email_verified: true }).firestore();
+    const uvBuilder = testEnv.authenticatedContext(U.builder, { email: 'owner@example.com', email_verified: false }).firestore();
+    await INV_RULE('billing (4b) owner with an unconfirmed email DENIED a crew code for a free house that needs one', setDoc(doc(uvBuilder, 'invites/BILLEM1'), bcode('BILLEM1', 'billNeedEmail')));
+    await INV_RULE('billing (4b) owner with no email claim DENIED a crew code for a free house that needs one', setDoc(doc(db.builder, 'invites/BILLEM2'), bcode('BILLEM2', 'billNeedEmail')));
+    await INV('billing (4b) owner with a confirmed email makes a crew code for a free house that needs one', setDoc(doc(vBuilder, 'invites/BILLEM3'), bcode('BILLEM3', 'billNeedEmail')), true);
+    await INV('billing (4b) owner with an unconfirmed email still makes a crew code for an ordinary open house', setDoc(doc(uvBuilder, 'invites/BILLEM4'), bcode('BILLEM4', 'billOpen')), true);
 
     /* (5) billing/{orgId}: the company's builders read it; nobody writes it from a phone. The private and webhook
        collections are never read or written from a phone. */
