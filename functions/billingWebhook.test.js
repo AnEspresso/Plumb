@@ -1,0 +1,204 @@
+'use strict';
+/* Billing PR 5 (Peter, Dec 13 2026: "Start webhook PR"): Stripe's notices set the company's plan state.
+   Stripe is faked here: no key, no network. The endpoint checks Stripe's signature with STRIPE_WEBHOOK_SECRET
+   (a repo secret, main-only deploy); with no secret it answers 503 and changes nothing.
+   Each notice is handled once (stripeEvents/{id}); the subscription is re-read from Stripe, so notices that
+   arrive out of order still leave the latest state. */
+const assert = require('assert');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const W = require('./lib/stripeWebhook');
+
+function mem(seed) {
+  const docs = new Map(Object.entries(seed || {})); const log = [];
+  const snap = (p) => ({ id: p.split('/').pop(), exists: docs.has(p), data: () => (docs.has(p) ? JSON.parse(JSON.stringify(docs.get(p))) : undefined) });
+  const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p),
+    set: async (v, o) => { docs.set(p, o && o.merge ? Object.assign({}, docs.get(p) || {}, JSON.parse(JSON.stringify(v))) : JSON.parse(JSON.stringify(v))); log.push(['set', p]); } });
+  return { docs, log, doc: (p) => ref(p) };
+}
+function fakeStripe(subs, opt) {
+  const calls = [];
+  return { calls, ready: !(opt && opt.ready === false), mode: 'test',
+    get: async (p) => { calls.push(p); const id = p.replace(/^subscriptions\//, ''); if (!subs[id]) { const e = new Error('stripe 404'); e.status = 404; throw e; } return JSON.parse(JSON.stringify(subs[id])); },
+    post: async () => { throw new Error('no posts from the webhook'); }, del: async () => { throw new Error('no deletes from the webhook'); } };
+}
+const NOW = Date.parse('2027-03-01T12:00:00Z'), S = 1000, D = 864e5;
+const T = (ms) => Math.floor(ms / S);
+const sub = (o) => Object.assign({ id: 'sub_1', object: 'subscription', customer: 'cus_1', status: 'active', metadata: { org: 'o1' },
+  current_period_end: T(NOW + 30 * D), cancel_at: null, cancel_at_period_end: false,
+  items: { data: [{ price: { id: 'price_std' }, current_period_end: T(NOW + 30 * D) }] } }, o || {});
+const base = (extra) => Object.assign({ 'orgs/o1': { owner: 'uOwner' }, 'billing/o1': { state: 'free', housesStarted: 2, firstHouse: 'h1' },
+  'billingPrivate/o1': { customerId: 'cus_1' } }, extra || {});
+let n = 0;
+const ev = (type, obj, o) => Object.assign({ id: 'evt_' + (++n), type, created: T(NOW), livemode: false, data: { object: obj } }, o || {});
+const opt = { now: NOW };
+
+(async () => {
+  /* ---------- the signature ---------- */
+  const secret = 'whsec_x';
+  const raw = Buffer.from(JSON.stringify({ id: 'evt_sig', type: 'invoice.paid', data: { object: {} } }));
+  const sign = (t, body, s) => crypto.createHmac('sha256', s || secret).update(t + '.' + body.toString('utf8')).digest('hex');
+  const t0 = T(NOW);
+  assert.strictEqual(W.verify(raw, 't=' + t0 + ',v1=' + sign(t0, raw), secret, t0).id, 'evt_sig', 'a good signature gives the notice');
+  assert.strictEqual(W.verify(raw, 't=' + t0 + ',v1=deadbeef,v1=' + sign(t0, raw), secret, t0).id, 'evt_sig', 'any one matching v1 is enough (Stripe sends two while a secret rolls)');
+  assert.strictEqual(W.verify(raw, 't=' + t0 + ',v1=' + sign(t0, raw, 'whsec_other'), secret, t0), null, 'a wrong secret is refused');
+  assert.strictEqual(W.verify(Buffer.from(raw.toString().replace('invoice.paid', 'invoice.paix')), 't=' + t0 + ',v1=' + sign(t0, raw), secret, t0), null, 'a changed body is refused');
+  assert.strictEqual(W.verify(raw, 't=' + (t0 - 301) + ',v1=' + sign(t0 - 301, raw), secret, t0), null, 'older than 5 minutes is refused (replay)');
+  assert.strictEqual(W.verify(raw, 't=' + (t0 + 301) + ',v1=' + sign(t0 + 301, raw), secret, t0), null, 'from the future is refused');
+  assert.strictEqual(W.verify(raw, '', secret, t0), null, 'no header is refused');
+  assert.strictEqual(W.verify(raw, 't=' + t0 + ',v0=' + sign(t0, raw), secret, t0), null, 'only v1 counts');
+  assert.strictEqual(W.verify(raw, 't=' + t0 + ',v1=' + sign(t0, raw), '', t0), null, 'no secret: nothing is trusted');
+  assert.strictEqual(W.verify(undefined, 't=' + t0 + ',v1=' + sign(t0, raw), secret, t0), null, 'no body is refused');
+  assert.strictEqual(W.verify(Buffer.from('not json'), 't=' + t0 + ',v1=' + sign(t0, Buffer.from('not json')), secret, t0), null, 'a signed body that isn\'t JSON is refused');
+
+  /* ---------- paying: checkout finished, plan starts ---------- */
+  {
+    const db = mem(base()); const st = fakeStripe({ sub_1: sub() });
+    const r = await W.handle(db, st, ev('checkout.session.completed', { object: 'checkout.session', mode: 'subscription', customer: 'cus_1', subscription: 'sub_1', client_reference_id: 'o1', metadata: { org: 'o1' } }), opt);
+    assert.deepStrictEqual([r.org, r.state], ['o1', 'subscribed'], 'checkout done: the company is subscribed');
+    const b = db.docs.get('billing/o1');
+    assert.strictEqual(b.state, 'subscribed');
+    assert.strictEqual(b.paidThrough, NOW + 30 * D - ((NOW + 30 * D) % S), 'paid through the end of the period, in ms');
+    assert.strictEqual(b.cancelAt, null, 'not cancelled');
+    assert.strictEqual(b.housesStarted, 2, 'the house count is left alone');
+    assert.strictEqual(db.docs.get('billingPrivate/o1').subscriptionId, 'sub_1', 'the plan id is kept server-only');
+    assert.ok(!b.subscriptionId && !b.customerId, 'never in the record the app reads');
+    assert.deepStrictEqual(st.calls, ['subscriptions/sub_1'], 'the plan is read fresh from Stripe');
+    assert.ok(db.docs.get('stripeEvents/' + 'evt_' + n), 'the notice is recorded');
+  }
+  {
+    const db = mem(base()); const st = fakeStripe({ sub_1: sub() });
+    const e = ev('customer.subscription.created', sub());
+    await W.handle(db, st, e, opt);
+    db.docs.set('billing/o1', Object.assign(db.docs.get('billing/o1'), { state: 'pastDue' }));
+    const again = await W.handle(db, st, e, opt);
+    assert.strictEqual(again.skipped, 'duplicate', 'the same notice twice is handled once');
+    assert.strictEqual(db.docs.get('billing/o1').state, 'pastDue', 'and changes nothing the second time');
+  }
+  {
+    const db = mem(base({ 'billing/o1': { state: 'free', foundingStripePrice: 'price_found', foundingPrice: '$79', foundingEnds: NOW + 300 * D } }));
+    const s = sub({ items: { data: [{ price: { id: 'price_found' } }] } });
+    await W.handle(db, fakeStripe({ sub_1: s }), ev('customer.subscription.created', s), opt);
+    assert.strictEqual(db.docs.get('billing/o1').state, 'founding', 'the founding price makes it a founding plan');
+    assert.strictEqual(db.docs.get('billing/o1').foundingPrice, '$79', 'the shown founding price is left alone');
+  }
+  {
+    const db = mem(base()); const s = sub({ current_period_end: undefined });
+    await W.handle(db, fakeStripe({ sub_1: s }), ev('customer.subscription.created', s), opt);
+    assert.strictEqual(db.docs.get('billing/o1').paidThrough, (T(NOW + 30 * D)) * S, 'newer Stripe versions put the period end on the item');
+  }
+
+  /* ---------- the card fails, then works again ---------- */
+  {
+    const db = mem(base({ 'billing/o1': { state: 'subscribed' }, 'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_1' } }));
+    const st = fakeStripe({ sub_1: sub({ status: 'past_due' }) });
+    const r = await W.handle(db, st, ev('invoice.payment_failed', { object: 'invoice', customer: 'cus_1', subscription: 'sub_1' }), opt);
+    assert.strictEqual(r.state, 'pastDue', 'a failed payment: payment failing (houses stay open while Stripe retries)');
+    assert.strictEqual(db.docs.get('billing/o1').state, 'pastDue');
+    st.calls.length = 0;
+    const st2 = fakeStripe({ sub_1: sub() });
+    await W.handle(db, st2, ev('invoice.paid', { object: 'invoice', customer: 'cus_1', parent: { subscription_details: { subscription: 'sub_1' } } }), opt);
+    assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed', 'paid again: back to subscribed (newer invoice shape)');
+  }
+
+  /* ---------- cancel at period end, then ended ---------- */
+  {
+    const db = mem(base({ 'billing/o1': { state: 'subscribed' }, 'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_1' } }));
+    const s = sub({ cancel_at_period_end: true });
+    await W.handle(db, fakeStripe({ sub_1: s }), ev('customer.subscription.updated', s), opt);
+    const b = db.docs.get('billing/o1');
+    assert.strictEqual(b.state, 'subscribed', 'cancelled but still paid for: still open');
+    assert.strictEqual(b.cancelAt, b.paidThrough, 'ends at the end of what was paid');
+    const s2 = sub({ cancel_at: T(NOW + 9 * D), cancel_at_period_end: false });
+    await W.handle(db, fakeStripe({ sub_1: s2 }), ev('customer.subscription.updated', s2), opt);
+    assert.strictEqual(db.docs.get('billing/o1').cancelAt, T(NOW + 9 * D) * S, 'a set cancel date');
+    const s3 = sub();
+    await W.handle(db, fakeStripe({ sub_1: s3 }), ev('customer.subscription.updated', s3), opt);
+    assert.strictEqual(db.docs.get('billing/o1').cancelAt, null, 'un-cancelled: the date goes away');
+    const s4 = sub({ status: 'canceled' });
+    const r = await W.handle(db, fakeStripe({ sub_1: s4 }), ev('customer.subscription.deleted', s4), opt);
+    assert.strictEqual(r.state, 'ended', 'the plan ended');
+    assert.strictEqual(db.docs.get('billing/o1').state, 'ended', 'all but the first house go read-only (houseOpen)');
+    assert.strictEqual(db.docs.get('billing/o1').endedAt, NOW);
+  }
+  for (const [status, want] of [['unpaid', 'ended'], ['paused', 'ended'], ['trialing', 'subscribed']]) {
+    const db = mem(base({ 'billing/o1': { state: 'subscribed' }, 'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_1' } }));
+    const s = sub({ status });
+    await W.handle(db, fakeStripe({ sub_1: s }), ev('customer.subscription.updated', s), opt);
+    assert.strictEqual(db.docs.get('billing/o1').state, want, status + ' -> ' + want);
+  }
+  for (const status of ['incomplete', 'incomplete_expired']) {
+    const db = mem(base()); const s = sub({ status });
+    const r = await W.handle(db, fakeStripe({ sub_1: s }), ev('customer.subscription.updated', s), opt);
+    assert.strictEqual(db.docs.get('billing/o1').state, 'free', status + ': first payment never went through, nothing changes');
+    assert.strictEqual(r.skipped, 'not-paid');
+  }
+
+  /* ---------- out of order and stale ---------- */
+  {
+    const db = mem(base({ 'billing/o1': { state: 'subscribed' }, 'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_1' } }));
+    const old = sub({ status: 'past_due' });
+    await W.handle(db, fakeStripe({ sub_1: sub() }), ev('customer.subscription.updated', old), opt);
+    assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed', 'a late "past due" notice: Stripe now says active, so active wins');
+  }
+  {
+    const db = mem(base({ 'billing/o1': { state: 'subscribed' }, 'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_2' } }));
+    const s = sub({ id: 'sub_1', status: 'canceled' });
+    const r = await W.handle(db, fakeStripe({ sub_1: s }), ev('customer.subscription.deleted', s), opt);
+    assert.strictEqual(r.skipped, 'not-current', 'an old plan ending doesn\'t end the current one');
+    assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed');
+  }
+
+  /* ---------- notices that don't belong ---------- */
+  {
+    const db = mem(base({ 'billingPrivate/o1': { customerId: 'cus_other' } }));
+    const s = sub();
+    const r = await W.handle(db, fakeStripe({ sub_1: s }), ev('customer.subscription.created', s), opt);
+    assert.strictEqual(r.skipped, 'customer-mismatch', 'a plan naming a company that isn\'t its customer is refused');
+    assert.strictEqual(db.docs.get('billing/o1').state, 'free');
+  }
+  {
+    const db = mem(base()); const s = sub({ metadata: {} });
+    const r = await W.handle(db, fakeStripe({ sub_1: s }), ev('customer.subscription.created', s), opt);
+    assert.strictEqual(r.skipped, 'no-company', 'a plan with no company is left alone');
+  }
+  {
+    const db = mem(base()); const s = sub({ metadata: { org: 'o1/../x' } });
+    const r = await W.handle(db, fakeStripe({ sub_1: s }), ev('customer.subscription.created', s), opt);
+    assert.strictEqual(r.skipped, 'no-company', 'a company id that isn\'t an id is refused');
+  }
+  {
+    const db = mem(base());
+    const r = await W.handle(db, fakeStripe({}), ev('customer.created', { object: 'customer', id: 'cus_1' }), opt);
+    assert.strictEqual(r.skipped, 'ignored-type', 'other notices are ignored');
+    const r2 = await W.handle(db, fakeStripe({}), ev('checkout.session.completed', { object: 'checkout.session', mode: 'payment', customer: 'cus_1' }), opt);
+    assert.strictEqual(r2.skipped, 'not-subscription', 'a one-off payment isn\'t a plan');
+    const r3 = await W.handle(db, fakeStripe({}), ev('invoice.paid', { object: 'invoice', customer: 'cus_1' }), opt);
+    assert.strictEqual(r3.skipped, 'no-subscription', 'an invoice with no plan');
+    assert.strictEqual(db.docs.get('billing/o1').state, 'free');
+  }
+  {
+    const db = mem(base()); const s = sub();
+    const r = await W.handle(db, fakeStripe({ sub_1: s }, { ready: false }), ev('customer.subscription.created', s), opt);
+    assert.strictEqual(r.state, 'subscribed', 'with no API key, a plan notice still uses the plan it carries');
+    await assert.rejects(W.handle(mem(base()), fakeStripe({}, { ready: false }), ev('invoice.paid', { object: 'invoice', customer: 'cus_1', subscription: 'sub_1' }), opt),
+      /stripe-not-set/, 'an invoice notice with no key to read the plan fails, so Stripe sends it again');
+  }
+  {
+    const db = mem(base());
+    await assert.rejects(W.handle(db, fakeStripe({}), ev('invoice.paid', { object: 'invoice', customer: 'cus_1', subscription: 'sub_gone' }), opt), /404/, 'a Stripe failure throws (Stripe retries)');
+    assert.strictEqual([...db.docs.keys()].filter((k) => k.indexOf('stripeEvents/') === 0).length, 0, 'and isn\'t recorded, so the retry is handled');
+  }
+
+  /* ---------- wiring ---------- */
+  {
+    const idx = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+    assert.ok(/exports\.billingStripeWebhook\s*=\s*onRequest/.test(idx), 'index.js serves billingStripeWebhook');
+    assert.ok(/STRIPE_WEBHOOK_SECRET/.test(idx) && /rawBody/.test(idx), 'it checks the signature on the raw body');
+    const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'deploy-functions.yml'), 'utf8');
+    assert.ok(/^\s*STRIPE_WEBHOOK_SECRET=\$\{\{ secrets\.STRIPE_WEBHOOK_SECRET \}\}\s*$/m.test(wf), 'the deploy writes the webhook secret from a repo secret');
+  }
+
+  console.log('billingWebhook: all checks passed (signature, paying, failing, cancel, out of order, foreign notices, wiring)');
+})().catch((e) => { console.error('billingWebhook: FAIL ' + (e && e.stack || e)); process.exit(1); });
