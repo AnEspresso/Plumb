@@ -169,6 +169,35 @@ async function onHouseCreated(db, siteId, site, opt) {
   });
 }
 
+/* PR 3 (Dec 13): before the app starts a house it asks whether that house would be open, so the second-house sheet's
+   "Not now" can leave the house unadded. The same reads and the same reasons as onHouseCreated, with no house yet
+   (so no street or browser flags, which never close a house anyway). Writes nothing. */
+async function nextHouse(db, uid, orgId, opt) {
+  const o = opt || {};
+  if (!uid) return { error: 'no-user' };
+  const now = o.now || Date.now();
+  const st = o.settings || await readSettings(db);
+  if (st.mode !== 'live') return { mode: st.mode, open: true, free: null, state: null };
+  const orgSnap = orgId ? await db.doc('orgs/' + String(orgId)).get() : null;
+  const target = resolveOrg({ meta: { org: orgId || null } }, uid, orgSnap && orgSnap.exists ? orgSnap.data() : null);
+  const userSnap = await db.doc('billingUsers/' + uid).get();
+  const user = userSnap.exists ? userSnap.data() : null;
+  const bSnap = target.kind === 'org' ? await db.doc('billing/' + target.id).get() : null;
+  const b = bSnap && bSnap.exists ? bSnap.data() : null;
+  const who = await identity(o, uid);
+  const email = who && normEmail(who.email);
+  const phone = who && who.phone ? String(who.phone).replace(/[^\d+]/g, '') : null;
+  const ek = email ? await db.doc('billingKeys/' + keyOf('email', email)).get() : null;
+  const pk = phone ? await db.doc('billingKeys/' + keyOf('phone', phone)).get() : null;
+  const used = (k) => !!(k && k.exists && (k.data() || {}).firstHouse);
+  const free = !((target.kind === 'org' && b && b.housesStarted > 0) || (user && user.firstHouse) || used(ek) || used(pk)
+    || (st.requirePhone && !phone));
+  const NEW = '\u0000next';   /* an id no house has, so only "free" or the plan can open it */
+  const rec = target.kind === 'org' ? Object.assign({ state: 'free' }, b || {}) : Object.assign({ state: 'free' }, user || {});
+  if (free) rec.firstHouse = NEW;
+  return { mode: 'live', open: houseOpen(rec, NEW, now), free, state: rec.state };
+}
+
 /* D: a homeowner joining a house. The same homeowner on another company's free house is flagged for Peter. */
 async function onMembersChanged(db, siteId, before, after, opt) {
   const o = opt || {};
@@ -206,4 +235,4 @@ async function onMembersChanged(db, siteId, before, after, opt) {
   });
 }
 
-module.exports = { MODES, GRACE_MS, readSettings, readMode, normEmail, normStreet, keyOf, creatorOf, resolveOrg, houseOpen, onHouseCreated, onMembersChanged };
+module.exports = { MODES, GRACE_MS, readSettings, readMode, normEmail, normStreet, keyOf, creatorOf, resolveOrg, houseOpen, nextHouse, onHouseCreated, onMembersChanged };

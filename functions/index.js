@@ -430,6 +430,17 @@ async function billingIdentity(uid) {
   return { email: u.email || null, emailVerified: !!u.emailVerified, phone: u.phoneNumber || null };
 }
 
+/* PR 3 (dormant until settings/billing.mode is 'live'): the app asks before it starts a house whether that house would
+   be open, so the second-house sheet shows first and "Not now" adds nothing. Reads only. */
+exports.billingNextHouse = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  const user = await requireUser(req, res); if (!user) return;
+  try {
+    const org = String(body(req).orgId || '').slice(0, 128) || null;
+    res.json({ result: await billing.nextHouse(db, user.uid, org, { identityOf: billingIdentity }) });
+  } catch (e) { logError('billingNextHouse', e); res.status(500).json({ error: String(e.message || e).slice(0, 300) }); }
+});
+
 /* PR 2b (dormant with settings/billing.mode off): a homeowner joining a house is checked against other companies' free houses.
    No retry: a missed check only misses a review flag, and flag ids are fixed so a rerun adds nothing. */
 exports.billingMembersChanged = onDocumentUpdated('sites/{siteId}', async (event) => {
