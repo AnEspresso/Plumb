@@ -180,7 +180,7 @@ const GAP = (n, p, pass) => expect('GAP', n, p, pass);
    every homeowner write that way, the good ones included). */
 const INV_RULE = (n, p) => expect('INVARIANT', n, p.then(
   () => { throw new Error('write was allowed'); },
-  (e) => { if (/maximum of 1000 expressions/.test(String(e && e.message))) throw new Error('denied only by the 1,000-expression limit'); }), true);
+  (e) => { const m = String(e && e.message); if (/maximum of 1000 expressions/.test(m)) throw new Error('denied only by the 1,000-expression limit: ' + m.replace(/\s+/g, ' ').slice(0, 700)); }), true);
 /* Same proof for house-doc updates. The emulator evaluates an update twice
    and reports both: one pass errors at signedIn() (it cannot read the
    sign-in) and then walks every branch without short-circuiting; on any
