@@ -753,6 +753,7 @@ service cloud.firestore {
           return recordColl == 'co' && moneyOk() && stampOk() && outerOk()
             && n.get('verifiedRev', null) == o.get('verifiedRev', null)
             && n.get('verifiedTotal', null) == o.get('verifiedTotal', null)
+            && n.get('verifiedSentence', null) == o.get('verifiedSentence', null)   /* Break-it 3 (S6): the server's alone */
             && (
               (o.status == 'draft' && ((n.status == 'draft' && coDraftKeys(n) && coBodyOk(n)) || coSendOk(n)))
               || (o.status == 'sent' && n.status == 'sent'
@@ -766,7 +767,8 @@ service cloud.firestore {
                   && ch.hasOnly(['status', 'approvedVia', 'paperPhotoId', 'decidedBy', 'decidedAt', 'decidedRev', 'sentence'])
                   && n.get('approvedVia', '') == 'paper' && n.get('paperPhotoId', null) is string && n.paperPhotoId.size() > 0
                   && n.get('decidedBy', '') == uid() && n.get('decidedAt', null) == request.time && n.get('decidedRev', -1) == o.rev
-                  && (!ch.hasAny(['sentence']) || (n.sentence is string && n.sentence.size() <= 300)))
+                  && (!ch.hasAny(['sentence']) || (n.sentence is string && n.sentence.size() <= 300))
+                  && (!ch.hasAny(['sentence']) || o.get('verifiedSentence', null) == null || n.sentence == o.verifiedSentence))   /* S6 */
               || (o.status == 'approved' && n.status == 'approved' && ch.hasOnly(['invoicedIn']))
             );
         }
@@ -787,7 +789,10 @@ service cloud.firestore {
             && (!ch.hasAny(['declineNote']) || (n.declineNote is string && n.declineNote.size() <= 500))
             && (n.status == 'declined'
                 || (ch.hasAny(['sentence']) && n.sentence.size() > 0
-                    && o.get('verifiedRev', -1) == o.rev && o.get('verifiedTotal', null) == o.amountC))
+                    && o.get('verifiedRev', -1) == o.rev && o.get('verifiedTotal', null) == o.amountC
+                    /* Break-it 3 (S6): the signed sentence is the one the server stamped. A change order stamped before the
+                       server stamped sentences has none yet; it gains one on its next check (an edit or Re-check). */
+                    && (o.get('verifiedSentence', null) == null || n.sentence == o.verifiedSentence)))
             && exists(/databases/$(database)/documents/sites/$(siteId)/consent/$(uid()));
         }
         function coReadOk() {

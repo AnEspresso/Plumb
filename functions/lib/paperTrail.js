@@ -11,7 +11,7 @@
  * @typedef {{ id?: string|number, no?: any, num?: string, status?: string, rev?: any, kind?: string, amount?: number|string, amountC?: any,
  *   total?: number|string, totalC?: any, items?: Item[], payments?: Payment[], sentence?: string, voidReason?: string, voidedAt?: any,
  *   approvedVia?: string, decidedRev?: any, decidedName?: string, decidedBy?: string, sentBy?: string, declineNote?: string,
- *   verifiedRev?: any, verifiedTotal?: any, title?: string, [k: string]: any }} MoneyDoc */
+ *   verifiedRev?: any, verifiedTotal?: any, verifiedSentence?: any, title?: string, [k: string]: any }} MoneyDoc */
 /** @typedef {{ label?: string, amount?: number|string, amountC?: number, adj?: boolean, [k: string]: any }} Item */
 /** @typedef {{ id?: string|number, amount?: number|string, amountC?: number, voidedAt?: any, voidReason?: string, [k: string]: any }} Payment */
 /** The stored document: the record in data, who wrote it in byUid.
@@ -256,8 +256,9 @@ async function checkCo(db, siteId, docId) {
     const out = { status: d.status || null, id: d.id, rev: d.rev, ok: false, wrote: false };
     if (d.status !== 'sent') return out;
     const v = verifyCo(d); out.ok = v.ok;
-    if (v.ok && (d.verifiedRev !== d.rev || d.verifiedTotal !== d.amountC)) { tx.update(ref, { 'data.verifiedRev': d.rev, 'data.verifiedTotal': d.amountC }); out.wrote = true; }
-    else if (!v.ok && (d.verifiedRev != null || d.verifiedTotal != null)) { tx.update(ref, { 'data.verifiedRev': null, 'data.verifiedTotal': null }); out.wrote = true; }
+    /* Break-it 3 (S6): the stamp carries the sentence the server computed; the rules take only that sentence as signed. */
+    if (v.ok && (d.verifiedRev !== d.rev || d.verifiedTotal !== d.amountC || d.verifiedSentence !== v.sentence)) { tx.update(ref, { 'data.verifiedRev': d.rev, 'data.verifiedTotal': d.amountC, 'data.verifiedSentence': v.sentence }); out.wrote = true; }
+    else if (!v.ok && (d.verifiedRev != null || d.verifiedTotal != null || d.verifiedSentence != null)) { tx.update(ref, { 'data.verifiedRev': null, 'data.verifiedTotal': null, 'data.verifiedSentence': null }); out.wrote = true; }
     return out;
   });
 }

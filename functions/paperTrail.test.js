@@ -129,12 +129,24 @@ const SITE = { meta: { memberInfo: { uB: { name: 'Dean Walsh' } } } };
   r = await H(db, 'co', ev(null, co(), 'evA'));
   const setW = db.writes.filter(w => w[0] === 'set'), upW = db.writes.filter(w => w[0] === 'update');
   assert.strictEqual(setW.length, 1); assert.strictEqual(setW[0][1], 'sites/s1/hist/evA_0'); assert.strictEqual(setW[0][2].kind, 'sent'); assert.strictEqual(setW[0][2].byName, 'Dean Walsh'); assert.strictEqual(setW[0][2].at, 'SERVER_TS');
-  assert.strictEqual(upW.length, 1); assert.deepStrictEqual(upW[0][2], { 'data.verifiedRev': 1, 'data.verifiedTotal': 185000 }, 'server writes the verification');
+  assert.strictEqual(upW.length, 1); assert.deepStrictEqual(upW[0][2], { 'data.verifiedRev': 1, 'data.verifiedTotal': 185000, 'data.verifiedSentence': 'This adds $1,850.00 to your contract.' }, 'server writes the verification, and the sentence it computed (break-it 3, S6)');
   assert.strictEqual(upW[0][1], 'sites/s1/co/c1');
   /* the verification write re-fires the trigger: no line, no second update */
   db = fakeDb({ enabled: true }, SITE); pt._resetCache();
-  r = await H(db, 'co', ev(co(), co({ verifiedRev: 1, verifiedTotal: 185000 }), 'evB'));
+  r = await H(db, 'co', ev(co(), co({ verifiedRev: 1, verifiedTotal: 185000, verifiedSentence: 'This adds $1,850.00 to your contract.' }), 'evB'));
   assert.strictEqual(db.writes.length, 0, 'verification echo writes nothing');
+  /* S6: a stamp from before the sentence was stamped is stamped again, once, with the sentence */
+  db = fakeDb({ enabled: true }, SITE); pt._resetCache();
+  await H(db, 'co', ev(co(), co({ verifiedRev: 1, verifiedTotal: 185000 }), 'evB2'));
+  assert.deepStrictEqual(db.writes.filter(w => w[0] === 'update').map(w => w[2]), [{ 'data.verifiedRev': 1, 'data.verifiedTotal': 185000, 'data.verifiedSentence': 'This adds $1,850.00 to your contract.' }], 'S6: an older stamp gains the sentence');
+  /* S6: a wrong sentence stamped by anyone is put right */
+  db = fakeDb({ enabled: true }, SITE); pt._resetCache();
+  await H(db, 'co', ev(co(), co({ verifiedRev: 1, verifiedTotal: 185000, verifiedSentence: 'This adds $1.00 to your contract.' }), 'evB3'));
+  assert.deepStrictEqual(db.writes.filter(w => w[0] === 'update').map(w => w[2]), [{ 'data.verifiedRev': 1, 'data.verifiedTotal': 185000, 'data.verifiedSentence': 'This adds $1,850.00 to your contract.' }], 'S6: a wrong sentence is replaced');
+  /* S6: a credit's sentence */
+  db = fakeDb({ enabled: true }, SITE); pt._resetCache();
+  await H(db, 'co', ev(null, co({ kind: 'credit', amountC: -40000 }), 'evB4'));
+  assert.deepStrictEqual(db.writes.filter(w => w[0] === 'update').map(w => w[2]), [{ 'data.verifiedRev': 1, 'data.verifiedTotal': -40000, 'data.verifiedSentence': 'This credits $400.00.' }], 'S6: a credit stamps its own sentence');
   /* a bad amount is flagged, not verified */
   db = fakeDb({ enabled: true }, SITE); pt._resetCache();
   await H(db, 'co', ev(null, co({ amountC: -5 }), 'evC'));
@@ -143,7 +155,11 @@ const SITE = { meta: { memberInfo: { uB: { name: 'Dean Walsh' } } } };
   /* an edit that invalidates a stale verification clears it */
   db = fakeDb({ enabled: true }, SITE); pt._resetCache();
   await H(db, 'co', ev(co({ verifiedRev: 1 }), co({ rev: 2, amountC: 5, kind: 'change', verifiedRev: 1, verifiedTotal: 185000 }), 'evD'));
-  assert.ok(db.writes.some(w => w[0] === 'update' && w[2]['data.verifiedRev'] === 2 && w[2]['data.verifiedTotal'] === 5), 'a revision is re-verified at its own rev');
+  assert.ok(db.writes.some(w => w[0] === 'update' && w[2]['data.verifiedRev'] === 2 && w[2]['data.verifiedTotal'] === 5 && w[2]['data.verifiedSentence'] === 'This adds $0.05 to your contract.'), 'a revision is re-verified at its own rev, with its own sentence');
+  /* S6: a stale stamp that no longer checks out loses its sentence too */
+  db = fakeDb({ enabled: true }, SITE); pt._resetCache();
+  await H(db, 'co', ev(co(), co({ amountC: -5, verifiedRev: 1, verifiedTotal: 185000, verifiedSentence: 'This adds $1,850.00 to your contract.' }), 'evD2'));
+  assert.deepStrictEqual(db.writes.filter(w => w[0] === 'update').map(w => w[2]), [{ 'data.verifiedRev': null, 'data.verifiedTotal': null, 'data.verifiedSentence': null }], 'S6: a cleared stamp clears the sentence');
   /* same event id twice: same document ids (a retry cannot double a line) */
   db = fakeDb({ enabled: true }, SITE); pt._resetCache();
   await pt.handle(db, ts, 'pmts', ev(null, pm(), 'evE')); await pt.handle(db, ts, 'pmts', ev(null, pm(), 'evE'));
@@ -160,17 +176,17 @@ const SITE = { meta: { memberInfo: { uB: { name: 'Dean Walsh' } } } };
   assert.ok(!db.writes.some(w => /hist/.test(w[1])), '#8 change-order history lines stay behind the switch'); assert.strictEqual(r.verified, true, '#8 the check does not');
   /* #8 idempotent: a late or retried event for rev 1 re-checks the change order as it is now (rev 2) and never puts rev 1's stamp back */
   pt._resetCache(); db = fakeDb({ enabled: true }, SITE);
-  db.docs['sites/s1/co/c1'] = co({ rev: 2, amountC: 210000, verifiedRev: 2, verifiedTotal: 210000 });
+  db.docs['sites/s1/co/c1'] = co({ rev: 2, amountC: 210000, verifiedRev: 2, verifiedTotal: 210000, verifiedSentence: 'This adds $2,100.00 to your contract.' });
   r = await H(db, 'co', ev(null, co(), 'evOld'));
   assert.ok(!db.writes.some(w => w[0] === 'update'), '#8 an old event writes no stamp over a newer verified revision');
   db = fakeDb({ enabled: true }, SITE); db.docs['sites/s1/co/c1'] = co({ rev: 2, amountC: 210000 });
   await H(db, 'co', ev(null, co(), 'evOld2'));
-  assert.deepStrictEqual(db.writes.filter(w => w[0] === 'update').map(w => w[2]), [{ 'data.verifiedRev': 2, 'data.verifiedTotal': 210000 }], '#8 it stamps the current revision');
+  assert.deepStrictEqual(db.writes.filter(w => w[0] === 'update').map(w => w[2]), [{ 'data.verifiedRev': 2, 'data.verifiedTotal': 210000, 'data.verifiedSentence': 'This adds $2,100.00 to your contract.' }], '#8 it stamps the current revision');
   db = fakeDb({ enabled: true }, SITE); db.docs['sites/s1/co/c1'] = co({ status: 'withdrawn' });
   await H(db, 'co', ev(null, co(), 'evOld3')); assert.ok(!db.writes.some(w => w[0] === 'update'), '#8 a change order that moved on is left alone');
   /* same event twice: the second run writes nothing new (the stamp already matches) */
   db = fakeDb(undefined, SITE); pt._resetCache();
-  const e2 = ev(null, co(), 'evTwice'); await H(db, 'co', e2); db.docs['sites/s1/co/c1'] = co({ verifiedRev: 1, verifiedTotal: 185000 }); await H(db, 'co', e2);
+  const e2 = ev(null, co(), 'evTwice'); await H(db, 'co', e2); db.docs['sites/s1/co/c1'] = co({ verifiedRev: 1, verifiedTotal: 185000, verifiedSentence: 'This adds $1,850.00 to your contract.' }); await H(db, 'co', e2);
   assert.strictEqual(db.writes.filter(w => w[0] === 'update').length, 1, '#8 a retry of the same event is a no-op');
   /* #8 the builder's re-check: money builders on a live house only */
   const LIVE = { mode: 'live', members: { uB: 'builder', uX: 'builder', uH: 'client' }, meta: { memberInfo: { uX: { name: 'Sam', rpRole: 'super', gates: {} } } } };
@@ -180,8 +196,8 @@ const SITE = { meta: { memberInfo: { uB: { name: 'Dean Walsh' } } } };
   assert.deepStrictEqual(await pt.recheckCo(db, ts, 'uH', 's1', 'c1', money), { ok: false, reason: 'not-allowed' }, '#8 the homeowner cannot');
   assert.strictEqual(db.writes.length, 0);
   assert.deepStrictEqual(await pt.recheckCo(db, ts, 'uB', 's1', 'c1', money), { ok: true, verified: true, rev: 1 }, '#8 the owner re-checks');
-  assert.deepStrictEqual(db.writes.map(w => w[2]), [{ 'data.verifiedRev': 1, 'data.verifiedTotal': 185000 }]);
-  db.docs['sites/s1/co/c1'] = co({ verifiedRev: 1, verifiedTotal: 185000 });
+  assert.deepStrictEqual(db.writes.map(w => w[2]), [{ 'data.verifiedRev': 1, 'data.verifiedTotal': 185000, 'data.verifiedSentence': 'This adds $1,850.00 to your contract.' }]);
+  db.docs['sites/s1/co/c1'] = co({ verifiedRev: 1, verifiedTotal: 185000, verifiedSentence: 'This adds $1,850.00 to your contract.' });
   assert.deepStrictEqual(await pt.recheckCo(db, ts, 'uB', 's1', 'c1', money), { ok: true, verified: true, rev: 1 }); assert.strictEqual(db.writes.length, 1, '#8 re-check twice: one write');
   pt._resetCache(); db = fakeDb({ enabled: true }, LIVE); db.docs['sites/s1/co/c1'] = co({ amountC: -5 });
   r = await pt.recheckCo(db, ts, 'uB', 's1', 'c1', money);
