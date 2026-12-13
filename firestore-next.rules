@@ -535,13 +535,14 @@ service cloud.firestore {
          the person's own memberships; the app drops non-live docs it gets. */
       /* Billing PR 1 (Dec 13 2026): the server decides which houses are open. It writes bill = { org, open } on the
          house (Admin SDK, past these rules); a phone never adds, changes or removes it. A house whose bill says open
-         false is read-only for everyone on it: no house save here, no record write, no new code, no upload. Reads
-         never stop. A house with no bill (every house before billing goes live) is open, exactly as before. */
+         false is read-only for its builders and crews: no house save here, no record write, no new code, no upload.
+         The homeowner keeps the writes their own rules allow (approvals, replies, sign-off, photos). Reads never stop. A house with no bill (every house before billing goes live) is open, exactly as before. */
       function billKept() {
         return request.resource.data.get('bill', null) == resource.data.get('bill', null);
       }
-      function houseOpen() {
-        return resource.data.get('bill', {}).get('open', true) != false;
+      function houseOpen() {   /* Peter, Dec 13: the homeowner keeps their own writes (sign-off) on a read-only house */
+        return resource.data.get('members', {}).get(uid(), '') == 'client'
+               || resource.data.get('bill', {}).get('open', true) != false;
       }
       allow get: if signedIn() && isLive() && isMember();
       allow list: if signedIn() && isMember();
@@ -576,7 +577,9 @@ service cloud.firestore {
         function sMem()  { return site().members; }
         function sRole() { return sMem()[uid()]; }
         function sScoped(){ return site().mode == 'live'; }
-        function sOpen()  { return site().get('bill', {}).get('open', true) != false; }   /* Billing PR 1: writes only */
+        /* Billing PR 1: writes only. Peter, Dec 13: the homeowner still approves and replies on a read-only house
+           (only the writes their own lines below already allow); builders and crews stay locked. */
+        function sOpen()  { return sRole() == 'client' || site().get('bill', {}).get('open', true) != false; }
         function rec() { return resource.data.get('data', {}); }
         function recNew() { return request.resource.data.get('data', {}); }
         function sInfo() {

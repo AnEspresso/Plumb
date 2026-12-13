@@ -42,3 +42,19 @@ Proof, test first: the first commit on the branch (7c8d759) has only the checks.
 
 ## Left for Peter
 - **Publish the rules after merge.** Actions → "Publish rules (Firestore + Storage)" → Run workflow on `main`, approve the `rules-publish` reviewer. Then "Check live rules (read only)" should print `RESULT MATCH`.
+
+
+## Update, Dec 13: homeowners keep their approvals and replies
+
+Peter's decision: a read-only house stays read-only for builders and crews, but the homeowner can still approve and
+reply. The rules now let the homeowner make, on a read-only house, the same writes their own lines already allow on an
+open one: notes (replies), selection approvals with their proof, invoice and change order approvals, flags, e-sign
+consent, the spec sign-off on the house, and photos (photos are the only files a homeowner can upload).
+
+- `sOpen()` (records) and `houseOpen()` (house save, Storage) are true for the homeowner; the bill check is unchanged
+  for everyone else.
+- Nothing new is open to the homeowner: every other check on their writes still applies (a street change is still
+  refused, for example).
+
+Test-first: eed100a adds the tests. On the old rules the 9 read-only lines failed and their open-house twins passed
+(which proves the fixtures). The rules commit after it makes them pass.

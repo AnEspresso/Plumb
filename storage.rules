@@ -25,9 +25,10 @@ service firebase.storage {
         return firestore.get(/databases/(default)/documents/sites/$(siteId)).data;
       }
       function role() { return site().members[request.auth.uid]; }
-      /* Billing PR 1 (Dec 13 2026): a house whose bill says open false is read-only: no upload, overwrite or delete.
+      /* Billing PR 1 (Dec 13 2026): a house whose bill says open false is read-only for its builders and crews: no upload,
+         overwrite or delete. The homeowner can still add a photo with a reply (photos are all a homeowner can upload).
          Downloads never stop. A house with no bill is open, as before. */
-      function houseOpen() { return site().get('bill', {}).get('open', true) != false; }
+      function houseOpen() { return role() == 'client' || site().get('bill', {}).get('open', true) != false; }
       /* Break-it 3 (S7): receipts and paper signatures (costs) follow Firestore costs: a builder with Money
          (firestore.rules moneyOk): no roster entry, the owner, or the moneyJob or moneyCo gate. */
       function moneyOk() {
