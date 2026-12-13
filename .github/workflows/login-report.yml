@@ -1,0 +1,86 @@
+name: Login report (read only)
+# Lists every login and which houses and companies it can still open, so old
+# family logins can be found before the pilot. It only reads (GET requests to
+# Firestore, and to the Firebase Auth account list if the read-only account is
+# allowed). The public log prints counts only. The full list is encrypted with
+# the public key given at "Run workflow" and kept as a 1-day artifact, which
+# only the matching private key can open.
+#   - The live read is manual only (workflow_dispatch), and only runs on main.
+#   - Uses the GCP_READONLY_KEY_JSON repo secret (the agent-readonly account).
+#   - The guard step fails the run if the script mentions any write call.
+#   - A local test (no secrets, no network) runs on PRs and before the read.
+on:
+  workflow_dispatch:
+    inputs:
+      pubkey:
+        description: 'Base64 of an RSA public key PEM (3072 bits or more). The report is encrypted to it.'
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - 'scripts/login-report.js'
+      - 'scripts/login-report.test.js'
+      - 'scripts/lib/seal.js'
+      - '.github/workflows/login-report.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Log is counts only, report opens only with the private key
+        run: node scripts/login-report.test.js
+
+  read:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Guard - the script must be read only
+        run: |
+          set -euo pipefail
+          if grep -nE "\b(set|update|delete|create|commit|batch|batchWrite|runTransaction|transaction|beginTransaction|patch)\s*\(|method:\s*'(POST|PATCH|PUT|DELETE)'|:commit|:batchWrite|:beginTransaction|:update|:delete|firebase-admin" scripts/login-report.js; then
+            echo "scripts/login-report.js references a write. Refusing to run."; exit 1
+          fi
+          test "$(grep -c "method: 'GET'" scripts/login-report.js)" -ge 1
+          if grep -nE "fetch|https?:|require\('(https?|net|child_process)'\)" scripts/lib/seal.js; then
+            echo "scripts/lib/seal.js must not touch the network. Refusing to run."; exit 1
+          fi
+
+      - name: Read access token for the read-only service account
+        env:
+          SA_JSON: ${{ secrets.GCP_READONLY_KEY_JSON }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet
+          rm -f "$RUNNER_TEMP/sa.json"
+          TOKEN=$(gcloud auth print-access-token)
+          echo "::add-mask::$TOKEN"
+          echo "TOKEN=$TOKEN" >> "$GITHUB_ENV"
+
+      - name: Read and seal
+        env:
+          PUBKEY: ${{ inputs.pubkey }}
+          OUT: ${{ runner.temp }}/login-report.enc
+        run: node scripts/login-report.js
+
+      - name: Keep the sealed report for 1 day
+        uses: actions/upload-artifact@v4
+        with:
+          name: login-report-sealed
+          path: ${{ runner.temp }}/login-report.enc
+          retention-days: 1
+          if-no-files-found: error
