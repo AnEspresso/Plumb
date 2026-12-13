@@ -2693,6 +2693,189 @@ t('opening a house checks for the note', $("openSiteFromOverview.toString().inde
 $("appMode=__simAM;_billUser=__simBU;BillGate.s=__simBS;_billHasHouse=__simHH;Sync._bill=__simSB;_evSend=__simES;siteRoleFor=__simSR;localStorage.removeItem('plumb.flagSeen');phClose();ceClose();flOk()");
 asBuilder();
 
+S('billing 3 plan screens');
+/* Billing PR 3 (Peter, Dec 13 2026: "Start PR 3"): Agency's second version of the billing words (12/13), item by item,
+   word for word. {braces} are filled in from settings/billing (price, retry window) and billing/{org}. Nothing shows
+   unless settings/billing.mode is 'live'. */
+const B3={
+  plan:{row:'Your plan',free:'Your first house is free. A second house needs a plan.',
+    startedFree:'Free for now. We email you 30 days before any change.',
+    compNoDate:'The pilot is free. We email you 30 days before any charge. You are never charged automatically.',
+    failing:'Payment failed. Tap to fix your card.',ended:'Plan ended. Your first house stays free. Tap to subscribe.',
+    subscribe:'Subscribe',card:'Card and invoices',cancel:'To cancel, email support@siteplumb.com',cancelSubject:'Cancel my SitePlumb plan'},
+  sub:{title:'Subscribe',under:'For your whole company.',inc1:'Every house.',inc2:'Every teammate.',inc3:'Crews and homeowners never pay.',
+    fine:'Billed monthly by card. To cancel, email support@siteplumb.com. Your plan runs to the end of the month you paid for. No refund for the current month.',
+    tax:'Sales tax is added where it applies.',above:'Your first house is free. Subscribing opens all your houses.',button:'Subscribe',
+    secure:'You pay on Stripe’s secure page. SitePlumb never sees your card.',notNow:'Not now',
+    paid:'You’re subscribed. Every house is open.',checking:'Checking your payment...',
+    slow:'Still checking. This can take a minute. Your houses open when it clears.',closed:'No charge was made.'},
+  second:{title:'Add a second house?',subscribe:'Subscribe',notNow:'Not now',mateTitle:'A second house needs a plan.',ok:'OK'},
+  failing:{title:'Your payment didn’t go through',button:'Fix card',back:'Payment received. Every house is open.'},
+  ro:{title:'This house is read-only',
+    owner:'Your plan ended. You can read it and download it. You can’t add or change anything until you subscribe.',
+    subscribe:'Subscribe',download:'Download this house',
+    refused:'Not saved. This house is read-only. Your change is still on this phone.',
+    invite:'You can’t invite anyone to a read-only house.'},
+  lapse:{title:'Your plan ended',body:'Your first house stays free. Your other houses are read-only. Nothing is deleted.',button:'Subscribe'}};
+const b3Bad=Object.keys(B3).map(g=>Object.keys(B3[g]).filter(k=>{try{return w.$eval('BILL_WORDS.'+g+'.'+k)!==B3[g][k];}catch(e){return true;}}).map(k=>g+'.'+k).join(',')).filter(Boolean).join(' ');
+t('every Agency line for the plan screens is in the app word for word', !b3Bad, b3Bad);
+t('the lines with blanks fill them in',
+  $("BILL_WORDS.plan.comp('March 1, 2027')")==='Free until March 1, 2027. We email you first.'
+  &&$("BILL_WORDS.plan.subscribed('$99','April 1, 2027')")==='$99 a month. Paid through April 1, 2027.'
+  &&$("BILL_WORDS.plan.founding('$49','March 1, 2029')")==='Founding price: $49 a month. Locked until March 1, 2029.'
+  &&$("BILL_WORDS.plan.cancelled('April 1, 2027')")==='Ends April 1, 2027. Houses stay open until then.'
+  &&$("BILL_WORDS.plan.cancelBody('Hilltop Homes')")==='Company: Hilltop Homes'
+  &&$("BILL_WORDS.sub.big('$99')")==='$99 a month'
+  &&$("BILL_WORDS.sub.foundingBig('$49')")==='Founding price: $49 a month'
+  &&$("BILL_WORDS.sub.foundingUnder('March 1, 2029','$99')")==='You’re one of our first 20 builders. Locked until March 1, 2029. After that, $99 a month. We email you 30 days before.'
+  &&$("BILL_WORDS.second.body('$99')")==='Your first house is free. Each house after that needs a plan, $99 a month.'
+  &&$("BILL_WORDS.second.mateBody('Pat Owner')")==='Ask Pat Owner to subscribe.'
+  &&$("BILL_WORDS.failing.body('2 weeks')")==='Everything still works. We keep trying for about 2 weeks. If it still fails, your other houses go read-only.'
+  &&$("BILL_WORDS.ro.mate('Pat Owner')")==='Your company’s plan needs attention. Ask Pat Owner. You can still read it and download it.'
+  &&$("BILL_WORDS.ro.crew('Pat Owner')")==='You can read it. Changes are on hold. Check with Pat Owner.'
+  &&$("BILL_WORDS.ro.home('Pat Owner')")==='You can read it, download it, and still approve or reply. Some changes are on hold. Check with Pat Owner.');
+t('no money, price or plan words go to crews or homeowners',
+  !/\$|plan|price|subscri/i.test($("BILL_WORDS.ro.crew('X')+BILL_WORDS.ro.home('X')")));
+t('the three new sheets are in the shell', ['bpScrim','bpTitle','bpBody','bsScrim','bsBody','bhScrim','bhTitle','bhBody'].every(i=>!!el(i)));
+
+// the plan state, from the company's billing record
+const NOW3=Date.parse('2027-03-01T12:00:00Z'),D3=864e5;
+const st3=(b)=>w.$eval('billPlanState('+JSON.stringify(b)+','+NOW3+')');
+t('each company state names its line',
+  st3({state:'free'})==='free'&&st3(null)==='free'&&st3({state:'startedWhileFree'})==='startedFree'
+  &&st3({state:'comp'})==='compNoDate'&&st3({state:'comp',compUntil:NOW3+D3})==='comp'
+  &&st3({state:'subscribed'})==='subscribed'&&st3({state:'subscribed',cancelAt:NOW3+D3})==='cancelled'
+  &&st3({state:'founding'})==='founding'&&st3({state:'pastDue'})==='failing'&&st3({state:'ended'})==='ended'
+  &&st3({state:'comp',compUntil:NOW3-D3})==='ended',
+  [st3({state:'comp',compUntil:NOW3-D3}),st3({state:'subscribed',cancelAt:NOW3+D3})].join(','));
+
+// everything stays hidden until the switch is live
+$("window.__s3AM=appMode;window.__s3BS=BillGate.s;window.__s3CO=BillCo.d;window.__s3OW=isOrgOwner;window.__s3SB=Sync._bill;window.__s3SR=siteRoleFor;window.__s3FN=fnCall;window.__s3OP=orgPrefs");
+$("appMode=function(){return 'real';};isOrgOwner=function(){return true;};BillCo.d={state:'free',housesStarted:1,firstHouse:'h1'};orgPrefs=function(){return {company:'Hilltop Homes'};}");
+for(const m of [null,'off','count']){
+  $("BillGate.s="+JSON.stringify(m?{mode:m,price:'$99'}:{}));
+  t('mode '+(m||'missing')+': no plan row, no banners', $("billPlanRowHTML()")===''&&$("billHomeBannersHTML()")===''
+    &&($("Sync._bill={hR:{org:'o1',open:false}}"),$("billHouseBannerHTML({id:'hR'})"))==='');
+}
+$("BillGate.s={mode:'live',price:'$99',retryWindow:'2 weeks'}");
+t('the Example never shows billing', ($("appMode=function(){return 'demo';}"),$("billPlanRowHTML()")+$("billHomeBannersHTML()")+$("billHouseBannerHTML({id:'hR'})"))==='');
+$("appMode=function(){return 'real';}");
+
+// Settings: the plan row, owner only, above Free Zoom setup
+t('live, owner: the row says Your plan and the free line', /Your plan/.test($("billPlanRowHTML()"))&&$("billPlanRowHTML()").indexOf(B3.plan.free)>=0);
+t('a teammate sees no row', ($("isOrgOwner=function(){return false;}"),$("billPlanRowHTML()"))==='');
+$("isOrgOwner=function(){return true;}");
+t('the row sits above Free Zoom setup in Settings', (function(){const s=$("renderSettings.toString()");const a=s.indexOf('billPlanRowHTML('),z=s.indexOf("'Free Zoom setup'");return a>0&&z>a;})());
+$("BillCo.d={state:'subscribed',paidThrough:Date.parse('2027-04-01T12:00:00Z')}");
+t('subscribed: price and paid-through date', $("billPlanRowHTML()").indexOf('$99 a month. Paid through ')>=0);
+$("BillCo.d={state:'founding',foundingPrice:'$49',foundingEnds:Date.parse('2029-03-01T12:00:00Z')}");
+t('founding: the founding line', $("billPlanRowHTML()").indexOf('Founding price: $49 a month. Locked until ')>=0);
+$("BillCo.d={state:'pastDue'}");
+t('card failing: the fix line', $("billPlanRowHTML()").indexOf(B3.plan.failing)>=0);
+$("BillCo.d={state:'ended'}");
+t('ended: the subscribe line', $("billPlanRowHTML()").indexOf(B3.plan.ended)>=0);
+
+// the plan screen: title is the state line, then the rows that apply
+$("BillCo.d={state:'free'};openBillPlan()");
+t('free: the plan screen offers Subscribe only', el('bpTitle').textContent===B3.plan.free&&el('bpBody').textContent.indexOf(B3.plan.subscribe)>=0
+  &&el('bpBody').textContent.indexOf(B3.plan.card)<0&&el('bpBody').textContent.indexOf(B3.plan.cancel)<0);
+$("closeBillPlan();BillCo.d={state:'subscribed',paidThrough:Date.parse('2027-04-01T12:00:00Z')};openBillPlan()");
+const bpH=el('bpBody')?el('bpBody').innerHTML:'';
+t('subscribed: card and invoices, and the cancel email', el('bpBody').textContent.indexOf(B3.plan.card)>=0&&el('bpBody').textContent.indexOf(B3.plan.cancel)>=0
+  &&/mailto:support@siteplumb\.com\?subject=Cancel%20my%20SitePlumb%20plan&(amp;)?body=Company%3A%20Hilltop%20Homes/.test(bpH), bpH.slice(0,300));
+t('there is no cancel button, only the email (Agency conflict 12)', !/<button[^>]*>[^<]*[Cc]ancel/.test(bpH));
+$("closeBillPlan()");
+
+// the Subscribe screen
+$("BillCo.d={state:'free'};openBillSub()");
+const bsT=el('bsBody')?el('bsBody').textContent:'';
+t('the Subscribe screen is Agency’s, in order', ['$99 a month',B3.sub.under,B3.sub.inc1,B3.sub.inc2,B3.sub.inc3,B3.sub.fine,B3.sub.above,B3.sub.button,B3.sub.secure,B3.sub.notNow]
+  .reduce((at,s)=>{if(at<0)return -1;const i=bsT.indexOf(s,at);return i<0?-1:i+s.length;},0)>0, bsT.slice(0,400));
+t('no tax line unless Stripe Tax is switched on', bsT.indexOf(B3.sub.tax)<0);
+$("closeBillSub();BillGate.s.taxLine=true;openBillSub()");
+t('with Stripe Tax on, the tax line shows', el('bsBody').textContent.indexOf(B3.sub.tax)>=0);
+$("closeBillSub();delete BillGate.s.taxLine;BillCo.d={state:'free',foundingPrice:'$49',foundingEnds:Date.parse('2029-03-01T12:00:00Z')};openBillSub()");
+t('a founding offer replaces the big line and the line under it', el('bsBody').textContent.indexOf('Founding price: $49 a month')>=0&&el('bsBody').textContent.indexOf(B3.sub.under)<0);
+$("closeBillSub()");
+t('a teammate never gets the Subscribe screen', ($("isOrgOwner=function(){return false;}"),$("openBillSub()"),$("document.getElementById('bsScrim').classList.contains('show')"))===false);
+$("isOrgOwner=function(){return true;}");
+
+// back from Stripe
+$("BillCo.d={state:'free'};billReturn('cancel')");
+t('closed without paying: no charge was made', $("document.getElementById('toast').textContent")===B3.sub.closed);
+$("BillCo.load=function(){return Promise.resolve(BillCo.d);};billReturn('done')");
+t('paid: checking first', $("document.getElementById('bsScrim').classList.contains('show')")===true&&el('bsBody').textContent.indexOf(B3.sub.checking)>=0);
+$("BillCo.d={state:'subscribed'};billReturnTick(Date.now()-5000)");
+t('then subscribed', el('bsBody').textContent.indexOf(B3.sub.paid)>=0);
+$("closeBillSub();BillCo.d={state:'free'};billReturn('done');billReturnTick(Date.now()-61000)");
+t('after about a minute: still checking', el('bsBody').textContent.indexOf(B3.sub.slow)>=0);
+$("closeBillSub()");
+
+// the second-house sheet: asked of the server before the house is made
+$("window.__s3cont=0;window.__s3go=function(){window.__s3cont++;};window.__s3asked=[];fnCall=function(n,d){__s3asked.push(n+':'+(d&&d.orgId));return Promise.resolve({mode:'live',open:false,free:false,state:'free'});};window.__s3OI=Org.id;Org.id=function(){return 'o1';}");
+const gate1=$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('live: the app asks the server before it adds a house', gate1===true&&$("__s3asked.join()")==='billingNextHouse:o1');
+t('owner, not free: the second-house sheet, and no house yet', $("document.getElementById('bhScrim').classList.contains('show')")===true
+  &&el('bhTitle').textContent===B3.second.title&&el('bhBody').textContent.indexOf('Your first house is free. Each house after that needs a plan, $99 a month.')>=0&&$("__s3cont")===0);
+$("billSecondNotNow()");
+t('Not now: the sheet closes and no house is added', $("document.getElementById('bhScrim').classList.contains('show')")===false&&$("__s3cont")===0);
+$("isOrgOwner=function(){return false;};window.__s3ON=billOwnerName;billOwnerName=function(){return 'Pat Owner';};billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('a teammate is told to ask the owner', el('bhTitle').textContent===B3.second.mateTitle&&el('bhBody').textContent.indexOf('Ask Pat Owner to subscribe.')>=0&&$("__s3cont")===0);
+$("billSecondNotNow();isOrgOwner=function(){return true;};fnCall=function(){return Promise.resolve({mode:'live',open:true,free:true,state:'free'});}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('an open house carries straight on', $("__s3cont")===1&&$("document.getElementById('bhScrim').classList.contains('show')")===false);
+$("fnCall=function(){return Promise.reject(new Error('offline'));}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('if the server can’t be asked, the house is still added (the server decides, the banner explains)', $("__s3cont")===2);
+$("BillGate.s={mode:'off'}");
+t('switch off: nothing is asked', $("billSecondGate(__s3go)")===false);
+$("BillGate.s={mode:'live',price:'$99',retryWindow:'2 weeks'}");
+t('adding a house checks first', $("openNewSite.toString().indexOf('billSecondGate(')")>=0);
+
+// Home: the failing card and the ended plan, owner only
+$("BillCo.d={state:'pastDue'}");
+t('card failing: the owner’s banner on Home', $("billHomeBannersHTML()").indexOf(B3.failing.title)>=0&&$("billHomeBannersHTML()").indexOf('We keep trying for about 2 weeks.')>=0&&$("billHomeBannersHTML()").indexOf(B3.failing.button)>=0);
+$("BillCo.d={state:'ended'}");
+t('plan ended: the lapse banner', $("billHomeBannersHTML()").indexOf(B3.lapse.title)>=0&&$("billHomeBannersHTML()").indexOf(B3.lapse.body)>=0);
+t('teammates see neither', ($("isOrgOwner=function(){return false;}"),$("billHomeBannersHTML()"))==='');
+$("isOrgOwner=function(){return true;}");
+$("BillCo.d={state:'subscribed'}");
+t('a paid plan shows nothing on Home', $("billHomeBannersHTML()")==='');
+t('Home shows them', $("renderToday.toString().indexOf('billHomeBannersHTML(')")>=0);
+$("localStorage.setItem('plumb.billSeen','pastDue');BillCo.d={state:'subscribed'};billSeenState()");
+t('back to normal: the payment-received toast', $("document.getElementById('toast').textContent")===B3.failing.back);
+
+// the read-only banner, by role; the free first house never shows it
+$("Sync._bill={hR:{org:'o1',open:false},hF:{org:'o1',open:true}}");
+$("siteRoleFor=function(p){return p&&p.__r||'builder';}");
+t('an open house shows no banner', $("billHouseBannerHTML({id:'hF'})")==='');
+const roO=$("billHouseBannerHTML({id:'hR'})");
+t('owner: subscribe or download', roO.indexOf(B3.ro.title)>=0&&roO.indexOf(B3.ro.owner)>=0&&roO.indexOf(B3.ro.subscribe)>=0&&roO.indexOf(B3.ro.download)>=0);
+$("isOrgOwner=function(){return false;}");
+t('teammate: ask the owner', $("billHouseBannerHTML({id:'hR'})").indexOf('Ask Pat Owner.')>=0);
+$("window.__s3BN=billBuilderName;billBuilderName=function(){return 'Pat Owner';}");
+const roC=$("billHouseBannerHTML({id:'hR',__r:'sub'})"),roH=$("billHouseBannerHTML({id:'hR',__r:'client'})");
+t('crew: check with the builder, no download promised', roC.indexOf('You can read it. Changes are on hold. Check with Pat Owner.')>=0&&roC.indexOf(B3.ro.download)<0&&!/\$|subscri/i.test(roC));
+t('homeowner: can still approve or reply', roH.indexOf('still approve or reply')>=0&&!/\$|subscri/i.test(roH));
+t('all three house views show it', $("houseHTML.toString().indexOf('billHouseBannerHTML(')")>=0&&$("renderClient.toString().indexOf('billHouseBannerHTML(')")>=0&&$("renderSubView.toString().indexOf('billHouseBannerHTML(')")>=0);
+
+// invites and refused saves on a read-only house
+$("isOrgOwner=function(){return true;}");
+t('no invite on a read-only house', $("billInviteBlocked('hR')")===true&&$("document.getElementById('toast').textContent")===B3.ro.invite);
+t('an open house invites as before', $("billInviteBlocked('hF')")===false);
+t('the invite door checks', $("createInvite.toString().indexOf('billInviteBlocked(')")>=0);
+t('a refused save on a read-only house says why, and the change stays on the phone', $("billRefusedWord('hR')")===B3.ro.refused&&$("billRefusedWord('hF')")===null);
+t('a homeowner’s refused save keeps the old line (their approvals still go through)', $("billRefusedWord('hR','client')")===null);
+t('the sync uses it', SRC.indexOf('billRefusedWord(')>=0);
+
+// cleanup
+$("appMode=__s3AM;BillGate.s=__s3BS;BillCo.d=__s3CO;isOrgOwner=__s3OW;Sync._bill=__s3SB;siteRoleFor=__s3SR;fnCall=__s3FN;orgPrefs=__s3OP;Org.id=__s3OI;billOwnerName=__s3ON;billBuilderName=__s3BN;localStorage.removeItem('plumb.billSeen');closeBillPlan();closeBillSub();billSecondNotNow()");
+asBuilder();
+
 S('delete-contract wording');
 $("state.activeId='p1'");
 $("window.__evCosts=JSON.stringify(P().costs||[])");
@@ -3812,8 +3995,8 @@ t('start sheet says Add a house', $("String(renderStart)").indexOf("Add a house"
 t('scrim census is pinned', (function(){
   const ids=[];
   SRC.replace(/id="([^"]*Scrim)"/g,function(_,id){if(ids.indexOf(id)<0)ids.push(id);});
-  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim */
-  return ids.length===70&&leave.every(function(id){return ids.indexOf(id)>=0;});
+  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +3, bpScrim, bsScrim, bhScrim */
+  return ids.length===73&&leave.every(function(id){return ids.indexOf(id)>=0;});
 })());
 t('chips center their label', SRC.indexOf('justify-content:center')>=0&&SRC.indexOf('#fieldKindChips .chip')>=0);
 t('pickers say house not site', SRC.indexOf("title:'Which house?'")>=0&&SRC.indexOf("title:'Which site?'")<0);
@@ -8345,8 +8528,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.586.0 and Billing screens for extra accounts, off until switched on",/^2\.586\.0 - Billing screens for extra accounts, off until switched on$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.586.0'&&/CACHE\s*=\s*'plumb-v2\.586\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.587.0 and Billing plan screens, off until switched on",/^2\.587\.0 - Billing plan screens, off until switched on$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.587.0'&&/CACHE\s*=\s*'plumb-v2\.587\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8887,8 +9070,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.586.0 - Billing screens for extra accounts, off until switched on with no apostrophe, semicolon or backslash",/^2\.586\.0 - Billing screens for extra accounts, off until switched on/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.586.0'&&/CACHE\s*=\s*'plumb-v2\.586\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799899200000);
+t("11: version starts 2.587.0 - Billing plan screens, off until switched on with no apostrophe, semicolon or backslash",/^2\.587\.0 - Billing plan screens, off until switched on/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.587.0'&&/CACHE\s*=\s*'plumb-v2\.587\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799899200000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
