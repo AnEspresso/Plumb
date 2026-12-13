@@ -141,6 +141,22 @@ const keysKept = (db) => [...db.docs.keys()].filter((p) => p.startsWith('billing
     assert.strictEqual(flags(db).length, n, 'a retried trigger adds no flag');
   }
   {
+    /* Agency's 14-day note (Dec 13) shows on the flagged house from bill.flagUntil: the date alone, never what matched or whose */
+    const db = mem({ 'orgs/o1': ORG({ uE: 'builder' }), 'orgs/o2': ORG({ uF: 'builder' }),
+      'sites/h1': house({ uE: 'builder' }, { org: 'o1', street: '92 Maple Court' }, { updatedBy: 'dev_phone1' }),
+      'sites/h2': house({ uF: 'builder' }, { org: 'o2', street: '92 maple ct' }, { updatedBy: 'dev_phone1' }) });
+    await run(db, 'h1', 'uE'); await run(db, 'h2', 'uF');
+    assert.strictEqual(db.docs.get('sites/h1').bill.flagUntil, undefined, 'an unflagged house has no note');
+    const bill = db.docs.get('sites/h2').bill;
+    assert.strictEqual(bill.flagUntil, NOW + 14 * DAY, 'the flagged house carries the end of its 14 days');
+    assert.deepStrictEqual(Object.keys(bill).sort(), ['flagUntil', 'open', 'org'], 'and nothing about the match');
+    const c = mem({ 'orgs/o1': ORG({ uE: 'builder' }), 'orgs/o2': ORG({ uF: 'builder' }),
+      'sites/h1': house({ uE: 'builder' }, { org: 'o1', street: '92 Maple Court' }),
+      'sites/h2': house({ uF: 'builder' }, { org: 'o2', street: '92 maple ct' }) });
+    await run(c, 'h1', 'uE', { mode: 'count' }); await run(c, 'h2', 'uF', { mode: 'count' });
+    assert.strictEqual(c.docs.get('sites/h2').bill, undefined, 'count mode flags for Peter only; the builder sees nothing');
+  }
+  {
     /* count mode keeps keys and flags too (for the time-to-house-two numbers and Peter's review), off keeps nothing */
     const db = mem({ 'sites/h1': house({ uE: 'builder' }, { street: '7 Elm St' }) });
     await run(db, 'h1', 'uE', { mode: 'count' });
@@ -168,6 +184,20 @@ const keysKept = (db) => [...db.docs.keys()].filter((p) => p.startsWith('billing
     const f = flags(db);
     assert.strictEqual(f.length, 1); assert.strictEqual(f[0].kind, 'homeowner'); assert.strictEqual(f[0].siteId, 'h2'); assert.strictEqual(f[0].matchTarget, 'org:o1');
     assert.ok(JSON.stringify(f).indexOf('uHo') < 0, 'the flag names no homeowner');
+    assert.strictEqual(db.docs.get('sites/h2').bill.flagUntil, NOW + 14 * DAY, 'the homeowner flag shows the same 14-day note');
+    assert.strictEqual(db.docs.get('sites/h2').bill.org, 'o2', 'and keeps the rest of the bill');
+    assert.strictEqual(db.docs.get('sites/h3').bill.flagUntil, undefined);
+    const later = B.onMembersChanged(db, 'h2', db.docs.get('sites/h2'), (() => { const a = JSON.parse(JSON.stringify(db.docs.get('sites/h2'))); a.members.uHo2 = 'client'; return a; })(),
+      { now: NOW + 3 * DAY, settings: { mode: 'live' } });
+    await later;
+    assert.strictEqual(db.docs.get('sites/h2').bill.flagUntil, NOW + 14 * DAY, 'a second flag never moves the 14 days');
+    const cm = mem({ 'orgs/o1': ORG({ uE: 'builder' }), 'orgs/o2': ORG({ uF: 'builder' }),
+      'sites/h1': house({ uE: 'builder' }, { org: 'o1' }), 'sites/h2': house({ uF: 'builder' }, { org: 'o2' }) });
+    await run(cm, 'h1', 'uE', { mode: 'count' }); await run(cm, 'h2', 'uF', { mode: 'count' });
+    for (const id of ['h1', 'h2']) { const b = cm.docs.get('sites/' + id); const a = JSON.parse(JSON.stringify(b)); a.members.uHo = 'client'; cm.docs.set('sites/' + id, a);
+      await B.onMembersChanged(cm, id, b, a, { now: NOW, settings: { mode: 'count' } }); }
+    assert.strictEqual(flags(cm).length, 1, 'count mode still flags for Peter');
+    assert.strictEqual(cm.docs.get('sites/h2').bill, undefined, 'but shows the builder nothing');
     const off = await B.onMembersChanged(db, 'h2', db.docs.get('sites/h1'), db.docs.get('sites/h2'), { now: NOW, settings: { mode: 'off' } });
     assert.strictEqual(off.skipped, 'off');
   }
