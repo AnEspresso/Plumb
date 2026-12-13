@@ -1369,14 +1369,23 @@ service cloud.firestore {
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['q'])
                || request.resource.data.q.size() <= 10);
       }
+      /* Break-it 3 (S5): an old link with no createdBy is taken over only by a signed-in (not anonymous) builder of
+         the live house it names, as the app's republish does. Before, any session holding the link could claim it. */
       function packetPublisher() {
         return signedIn()
           && (
             (resource.data.createdBy == uid()
               && request.resource.data.createdBy == resource.data.createdBy)
             || (!resource.data.keys().hasAny(['createdBy'])
-              && request.resource.data.createdBy == uid())
+              && request.resource.data.createdBy == uid()
+              && request.auth.token.firebase.sign_in_provider != 'anonymous'
+              && packetSiteOk(resource.data.get('siteId', null)))
           );
+      }
+      /* Break-it 3 (S5): a link lasts at most 400 days from now. The app sets max(booking end + 3 days, now + 7 days). */
+      function expiresCapOk() {
+        return request.resource.data.expires is int
+          && request.resource.data.expires < request.time.toMillis() + 400 * 86400000;
       }
       function packetLive() {
         return resource.data.expires is int
@@ -1399,14 +1408,15 @@ service cloud.firestore {
       allow create: if signedIn()
                  && request.auth.token.firebase.sign_in_provider != 'anonymous'
                  && request.resource.data.createdBy == uid()
-                 && request.resource.data.expires is int
+                 && expiresCapOk()
                  && request.resource.data.resp == null
                  && packetSiteOk(request.resource.data.get('siteId', null));
       allow update: if (packetLive() && guestFieldsOk())
                  || (signedIn() && packetPublisher()
                      && request.resource.data.get('siteId', null) == resource.data.get('siteId', null)
                      && resource.data.expires is int
-                     && resource.data.expires > request.time.toMillis());
+                     && resource.data.expires > request.time.toMillis()
+                     && expiresCapOk());
       allow delete: if signedIn() && resource.data.createdBy == uid();
     }
   }

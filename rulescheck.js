@@ -2047,7 +2047,9 @@ async function main() {
      flips its line here on purpose (then move it to INV with the opposite expectation).
      2.575.0 (security-high): S1, S3 (the two rules lines) and S4 are fixed and are INV ... DENIED now. S1's uid-leak line,
      S3's name-stamp line, S5, S6, S7, S8 and the photos-listing lines stay pinned as they were.
-     S2 PR: S2 is fixed (only the sole member of an owner-less company record claims it) and is INV ... DENIED now. */
+     S2 PR: S2 is fixed (only the sole member of an owner-less company record claims it) and is INV ... DENIED now.
+     S5 PR: S5 is fixed (an old crew link is taken over only by a builder of its house; a link lasts at most 400 days)
+     and is INV ... DENIED now. */
   {
     const B3T = 1791400000000;
     const A3 = (uid) => ({ byUid: uid, at: serverTimestamp(), appV: '2.574.0', tappedAt: B3T });
