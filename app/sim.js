@@ -2342,6 +2342,13 @@ $("window.__realFnCall=window.fnCall;window.fnCall=async(n,d)=>{window.__fnLog=(
 await $('openDeleteAccount()');
 t('preview lists the owned site by name', el('delAcctBody').innerHTML.indexOf('288 Calderwood Ln')>=0);
 t('preview counts stripped memberships + qb', el('delAcctBody').innerHTML.indexOf('2 other sites')>=0&&el('delAcctBody').innerHTML.indexOf('QuickBooks')>=0);
+// Billing PR 4 (Agency item 11): a company owner with a plan sees one more line; nobody else does
+t('PR4: no plan line when the server says no plan', el('delAcctBody').innerHTML.indexOf('Your plan ends now')<0);
+t('PR4: the delete-sheet words are Agency\'s, word for word', $("BILL_WORDS.del&&BILL_WORDS.del.planEnds")==='Your plan ends now. We don\u2019t refund the current month.');
+$("renderDelAcct({ownedSites:['288 Calderwood Ln'],memberSites:2,qb:true,plan:true})");
+t('PR4: with a plan, the sheet says it ends now with no refund', el('delAcctBody').innerHTML.indexOf('Your plan ends now. We don\u2019t refund the current month.')>=0);
+t('PR4: the plan line sits before the DELETE box', el('delAcctBody').innerHTML.indexOf('Your plan ends now')<el('delAcctBody').innerHTML.indexOf('delAcctInput'));
+$("renderDelAcct({ownedSites:['288 Calderwood Ln'],memberSites:2,qb:true})");
 t('confirm button starts disabled', el('delAcctGo').disabled===true);
 setVal('delAcctInput','delete');$('delAcctGate()');
 t('lowercase does not arm it', el('delAcctGo').disabled===true);
@@ -8581,8 +8588,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.587.0 and Billing plan screens, off until switched on",/^2\.587\.0 - Billing plan screens, off until switched on$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.587.0'&&/CACHE\s*=\s*'plumb-v2\.587\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.588.0 and Billing payment and card pages, off until switched on",/^2\.588\.0 - Billing payment and card pages, off until switched on$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.588.0'&&/CACHE\s*=\s*'plumb-v2\.588\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9123,8 +9130,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.587.0 - Billing plan screens, off until switched on with no apostrophe, semicolon or backslash",/^2\.587\.0 - Billing plan screens, off until switched on/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.587.0'&&/CACHE\s*=\s*'plumb-v2\.587\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799899200000);
+t("11: version starts 2.588.0 - Billing payment and card pages, off until switched on with no apostrophe, semicolon or backslash",/^2\.588\.0 - Billing payment and card pages, off until switched on/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.588.0'&&/CACHE\s*=\s*'plumb-v2\.588\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799899200000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

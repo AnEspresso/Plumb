@@ -1,0 +1,256 @@
+'use strict';
+/* Billing PR 4 (Peter, Dec 13 2026: "Start PR 4"): the Stripe payment page (Checkout), the card page (Customer
+   Portal) and ending the plan when the company owner deletes their account. Stripe is faked here: no key, no network.
+   The server talks to Stripe's REST API with fetch (no new package). Its secret key comes from the deploy's .env
+   (STRIPE_SECRET_KEY); with no key the endpoints answer stripe-not-set and nothing else happens.
+   Agency's delete-account line (item 11): "Your plan ends now. We don't refund the current month." */
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const Module = require('module'); const _load = Module._load;   // CI installs no firebase-admin: stub the one import
+const FV = { arrayRemove: (...a) => ({ arrayRemove: a }), delete: () => ({ del: true }) };
+Module._load = function (r, ...a) { return r === 'firebase-admin/firestore' ? { FieldValue: FV } : _load.call(this, r, ...a); };
+const S = require('./lib/stripe');
+const P = require('./lib/billingPay');
+const { deleteAccount } = require('./lib/deleteAccount');
+
+function mem(seed) {
+  const docs = new Map(Object.entries(seed || {})); const log = [];
+  const snap = (p) => ({ id: p.split('/').pop(), exists: docs.has(p), data: () => (docs.has(p) ? JSON.parse(JSON.stringify(docs.get(p))) : undefined) });
+  const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p),
+    set: async (v, o) => { docs.set(p, o && o.merge ? Object.assign({}, docs.get(p) || {}, JSON.parse(JSON.stringify(v))) : JSON.parse(JSON.stringify(v))); log.push(['set', p]); } });
+  return { docs, log, doc: (p) => ref(p) };
+}
+/* a fake Stripe: records each call, answers by path */
+function fakeStripe(answers, opt) {
+  const calls = [];
+  const o = opt || {};
+  const reply = async (method, p, params, idem) => {
+    calls.push({ method, path: p, params: params || {}, idem: idem || null });
+    const a = answers[method + ' ' + p] !== undefined ? answers[method + ' ' + p] : answers[method + ' ' + p.split('?')[0]];
+    if (a instanceof Error) throw a;
+    return typeof a === 'function' ? a(params, calls.length) : (a || {});
+  };
+  return { calls, ready: o.ready !== false, mode: 'test',
+    post: (p, params, idem) => reply('POST', p, params, idem), get: (p, params) => reply('GET', p, params), del: (p, params) => reply('DELETE', p, params) };
+}
+const NOW = Date.parse('2027-03-01T12:00:00Z'), D = 864e5;
+const APP = 'https://siteplumb.com/app/';
+const ORG = { owner: 'uOwner', members: { uOwner: 'builder', uMate: 'builder' }, company: 'Hilltop Homes' };
+const base = (extra) => Object.assign({ 'settings/billing': { mode: 'live', stripePrice: 'price_std' }, 'orgs/o1': ORG,
+  'billing/o1': { state: 'free', housesStarted: 1, firstHouse: 'h1' } }, extra || {});
+const OK = { 'POST customers': { id: 'cus_1' }, 'GET subscriptions': { data: [] },
+  'POST checkout/sessions': { id: 'cs_1', url: 'https://checkout.stripe.com/c/pay/cs_1' },
+  'POST billing_portal/sessions': { id: 'bps_1', url: 'https://billing.stripe.com/p/session/bps_1' } };
+const opt = (o) => Object.assign({ now: NOW, appUrl: APP, identityOf: async () => ({ email: 'owner@example.com' }) }, o || {});
+
+(async () => {
+  /* ---------- the Stripe client: form encoding, headers, errors ---------- */
+  assert.strictEqual(typeof S.makeStripe, 'function', 'lib/stripe.js exports makeStripe');
+  assert.strictEqual(S.form({ a: 1, b: { c: 'x y', d: [{ e: 'f' }] }, n: null, u: undefined, t: true }),
+    'a=1&b%5Bc%5D=x%20y&b%5Bd%5D%5B0%5D%5Be%5D=f&t=true', 'nested params are bracket-encoded; null and undefined are left out');
+  {
+    const seen = [];
+    const fetch = async (url, init) => { seen.push({ url, init }); return { ok: true, status: 200, json: async () => ({ id: 'x' }) }; };
+    const st = S.makeStripe({ key: 'sk_test_x', fetch });
+    assert.strictEqual(st.ready, true, 'a test key is ready');
+    assert.strictEqual(st.mode, 'test', 'and says test mode');
+    await st.post('customers', { metadata: { org: 'o1' } }, 'idem-1');
+    assert.strictEqual(seen[0].url, 'https://api.stripe.com/v1/customers');
+    assert.strictEqual(seen[0].init.method, 'POST');
+    assert.strictEqual(seen[0].init.headers.Authorization, 'Bearer sk_test_x');
+    assert.strictEqual(seen[0].init.headers['Content-Type'], 'application/x-www-form-urlencoded');
+    assert.strictEqual(seen[0].init.headers['Idempotency-Key'], 'idem-1');
+    assert.strictEqual(seen[0].init.body, 'metadata%5Borg%5D=o1');
+    await st.get('subscriptions', { customer: 'cus_1', status: 'all' });
+    assert.strictEqual(seen[1].url, 'https://api.stripe.com/v1/subscriptions?customer=cus_1&status=all', 'GET puts params on the address');
+    assert.strictEqual(seen[1].init.body, undefined);
+    await st.del('subscriptions/sub_1', { prorate: false });
+    assert.strictEqual(seen[2].init.method, 'DELETE');
+    assert.strictEqual(S.makeStripe({ key: 'sk_live_x', fetch }).mode, 'live');
+    assert.strictEqual(S.makeStripe({ key: '', fetch }).ready, false, 'no key: not ready');
+    assert.strictEqual(S.makeStripe({ key: 'pk_test_x', fetch }).ready, false, 'a publishable key is never used as the secret key');
+    const bad = S.makeStripe({ key: 'sk_test_x', fetch: async () => ({ ok: false, status: 402, json: async () => ({ error: { message: 'Your card was declined.', code: 'card_declined' } }) }) });
+    await assert.rejects(bad.post('customers', {}), (e) => /402/.test(e.message) && e.stripeCode === 'card_declined' && !/sk_test/.test(e.message), 'a Stripe error throws with its status, never the key');
+    const notReady = S.makeStripe({ key: '', fetch });
+    await assert.rejects(notReady.post('customers', {}), /not set/, 'no key: no call');
+    assert.strictEqual(seen.length, 3, 'no key: nothing was sent');
+  }
+
+  /* ---------- Checkout: who may, and when ---------- */
+  {
+    const db = mem(base()); const st = fakeStripe(OK, { ready: false });
+    assert.deepStrictEqual(await P.checkout(db, st, 'uOwner', 'o1', opt()), { error: 'stripe-not-set' }, 'no Stripe key: says so');
+    assert.strictEqual(st.calls.length, 0);
+  }
+  for (const m of [null, 'off', 'count']) {
+    const db = mem(base({ 'settings/billing': m ? { mode: m, stripePrice: 'price_std' } : { stripePrice: 'price_std' } })); const st = fakeStripe(OK);
+    assert.deepStrictEqual(await P.checkout(db, st, 'uOwner', 'o1', opt()), { error: 'billing-off' }, 'mode ' + m + ': no checkout');
+    assert.strictEqual(st.calls.length, 0);
+  }
+  {
+    const db = mem(base()); const st = fakeStripe(OK);
+    assert.deepStrictEqual(await P.checkout(db, st, 'uMate', 'o1', opt()), { error: 'not-owner' }, 'a teammate can\'t subscribe the company');
+    assert.deepStrictEqual(await P.checkout(db, st, 'uStranger', 'o1', opt()), { error: 'not-owner' }, 'nor can a stranger');
+    assert.deepStrictEqual(await P.checkout(db, st, 'uOwner', '', opt()), { error: 'no-company' }, 'a plan is for a company');
+    assert.deepStrictEqual(await P.checkout(db, st, 'uOwner', 'nope', opt()), { error: 'not-owner' }, 'a company that doesn\'t exist');
+    assert.deepStrictEqual(await P.checkout(db, st, '', 'o1', opt()), { error: 'no-user' });
+    assert.strictEqual(st.calls.length, 0, 'none of these reach Stripe');
+  }
+  {
+    const db = mem(base({ 'settings/billing': { mode: 'live' } })); const st = fakeStripe(OK);
+    assert.deepStrictEqual(await P.checkout(db, st, 'uOwner', 'o1', opt()), { error: 'no-price' }, 'no Stripe price set: no checkout');
+    db.docs.set('settings/billing', { mode: 'live', stripePrice: '$99' });
+    assert.deepStrictEqual(await P.checkout(db, st, 'uOwner', 'o1', opt()), { error: 'no-price' }, 'the shown price is not a Stripe price id');
+    assert.strictEqual(st.calls.length, 0);
+  }
+  for (const s of ['subscribed', 'founding', 'pastDue']) {
+    const db = mem(base({ 'billing/o1': { state: s } })); const st = fakeStripe(OK);
+    assert.deepStrictEqual(await P.checkout(db, st, 'uOwner', 'o1', opt()), { error: 'already-subscribed' }, s + ': no second plan');
+    assert.strictEqual(st.calls.length, 0);
+  }
+
+  /* ---------- Checkout: the first time, then again ---------- */
+  {
+    const db = mem(base()); const st = fakeStripe(OK);
+    const r = await P.checkout(db, st, 'uOwner', 'o1', opt());
+    assert.deepStrictEqual(r, { url: 'https://checkout.stripe.com/c/pay/cs_1' }, 'returns the payment page address');
+    const cust = st.calls.find((c) => c.path === 'customers');
+    assert.ok(cust, 'a Stripe customer is made for the company');
+    assert.strictEqual(cust.idem, 'siteplumb-customer-o1', 'one customer per company, even on a retry');
+    assert.strictEqual(cust.params.metadata.org, 'o1');
+    assert.strictEqual(cust.params.email, 'owner@example.com', 'receipts go to the owner\'s sign-in email');
+    assert.strictEqual(cust.params.name, 'Hilltop Homes');
+    assert.strictEqual(db.docs.get('billingPrivate/o1').customerId, 'cus_1', 'kept server-only');
+    assert.ok(!db.docs.get('billing/o1').customerId, 'never in the record the app reads');
+    const cs = st.calls.find((c) => c.path === 'checkout/sessions').params;
+    assert.strictEqual(cs.mode, 'subscription');
+    assert.strictEqual(cs.customer, 'cus_1');
+    assert.strictEqual(cs.client_reference_id, 'o1');
+    assert.deepStrictEqual(cs.line_items, [{ price: 'price_std', quantity: 1 }]);
+    assert.strictEqual(cs.success_url, APP + '?bill=done', 'back to the app, which checks the payment');
+    assert.strictEqual(cs.cancel_url, APP + '?bill=cancel', 'back to the app: no charge was made');
+    assert.strictEqual(cs.subscription_data.metadata.org, 'o1', 'the subscription names the company (for the webhook)');
+    assert.strictEqual(cs.metadata.org, 'o1');
+    assert.ok(!cs.automatic_tax, 'no tax unless Stripe Tax is on');
+    assert.ok(!cs.allow_promotion_codes, 'no promo box');
+    assert.ok(st.calls.findIndex((c) => c.path === 'subscriptions') < st.calls.findIndex((c) => c.path === 'checkout/sessions'), 'Stripe is asked for a live plan first');
+    st.calls.length = 0;
+    await P.checkout(db, st, 'uOwner', 'o1', opt());
+    assert.ok(!st.calls.some((c) => c.path === 'customers'), 'the second time reuses the customer');
+  }
+  {
+    const db = mem(base({ 'billingPrivate/o1': { customerId: 'cus_9' } }));
+    const st = fakeStripe(Object.assign({}, OK, { 'GET subscriptions': { data: [{ id: 'sub_1', status: 'active' }] } }));
+    assert.deepStrictEqual(await P.checkout(db, st, 'uOwner', 'o1', opt()), { error: 'already-subscribed' }, 'Stripe already has a live plan (the webhook hasn\'t caught up): no second one');
+    assert.ok(!st.calls.some((c) => c.path === 'checkout/sessions'));
+    const st2 = fakeStripe(Object.assign({}, OK, { 'GET subscriptions': { data: [{ id: 'sub_1', status: 'canceled' }, { id: 'sub_2', status: 'incomplete_expired' }] } }));
+    assert.ok((await P.checkout(db, st2, 'uOwner', 'o1', opt())).url, 'an old, ended plan doesn\'t block a new one');
+  }
+  {
+    const db = mem(base({ 'settings/billing': { mode: 'live', stripePrice: 'price_std', taxLine: true } })); const st = fakeStripe(OK);
+    await P.checkout(db, st, 'uOwner', 'o1', opt());
+    const cs = st.calls.find((c) => c.path === 'checkout/sessions').params;
+    assert.deepStrictEqual(cs.automatic_tax, { enabled: true }, 'with Stripe Tax on, Stripe adds the tax');
+    assert.strictEqual(cs.customer_update.address, 'auto', 'and keeps the address it needs for it');
+  }
+  {
+    const db = mem(base({ 'billing/o1': { state: 'free', foundingStripePrice: 'price_found', foundingEnds: NOW + 400 * D } })); const st = fakeStripe(OK);
+    await P.checkout(db, st, 'uOwner', 'o1', opt());
+    assert.strictEqual(st.calls.find((c) => c.path === 'checkout/sessions').params.line_items[0].price, 'price_found', 'a founding offer uses its own price');
+    const db2 = mem(base({ 'billing/o1': { state: 'ended', foundingStripePrice: 'price_found', foundingEnds: NOW - D } })); const st2 = fakeStripe(OK);
+    await P.checkout(db2, st2, 'uOwner', 'o1', opt());
+    assert.strictEqual(st2.calls.find((c) => c.path === 'checkout/sessions').params.line_items[0].price, 'price_std', 'a founding offer that has ended doesn\'t');
+  }
+  {
+    const db = mem(base()); const st = fakeStripe(Object.assign({}, OK, { 'POST checkout/sessions': new Error('stripe 500') }));
+    await assert.rejects(P.checkout(db, st, 'uOwner', 'o1', opt()), /stripe 500/, 'a Stripe failure reaches the endpoint (which logs it; the app shows Agency\'s sheet)');
+  }
+
+  /* ---------- the card page ---------- */
+  {
+    const db = mem(base({ 'billing/o1': { state: 'subscribed' }, 'billingPrivate/o1': { customerId: 'cus_9' } })); const st = fakeStripe(OK);
+    assert.deepStrictEqual(await P.portal(db, st, 'uMate', 'o1', opt()), { error: 'not-owner' }, 'owner only');
+    assert.deepStrictEqual(await P.portal(db, fakeStripe(OK, { ready: false }), 'uOwner', 'o1', opt()), { error: 'stripe-not-set' });
+    const r = await P.portal(db, st, 'uOwner', 'o1', opt());
+    assert.deepStrictEqual(r, { url: 'https://billing.stripe.com/p/session/bps_1' }, 'returns the card page address');
+    const ps = st.calls.find((c) => c.path === 'billing_portal/sessions').params;
+    assert.deepStrictEqual(ps, { customer: 'cus_9', return_url: APP }, 'the card page comes back to the app');
+    const db2 = mem(base()); const st2 = fakeStripe(OK);
+    assert.deepStrictEqual(await P.portal(db2, st2, 'uOwner', 'o1', opt()), { error: 'no-customer' }, 'no customer yet: nothing to show');
+    assert.strictEqual(st2.calls.length, 0);
+  }
+
+  /* ---------- deleting the owner's account ends the plan ---------- */
+  {
+    const db = mem(base({ 'billing/o1': { state: 'subscribed', paidThrough: NOW + 9 * D }, 'billing/o2': { state: 'free' }, 'billing/o3': { state: 'pastDue' }, 'billing/o4': { state: 'ended' } }));
+    assert.strictEqual(await P.planOwned(db, ['o1']), true, 'subscribed: the delete sheet says the plan ends');
+    assert.strictEqual(await P.planOwned(db, ['o3']), true, 'payment failing still has a plan');
+    assert.strictEqual(await P.planOwned(db, ['o2', 'o4']), false, 'free or ended: no line');
+    assert.strictEqual(await P.planOwned(db, []), false);
+    db.docs.set('billing/o5', { state: 'founding', cancelAt: NOW + 5 * D });
+    assert.strictEqual(await P.planOwned(db, ['o5']), true, 'cancelled but still running: the plan ends now');
+  }
+  {
+    const db = mem(base({ 'billing/o1': { state: 'subscribed', cancelAt: null }, 'billingPrivate/o1': { customerId: 'cus_9' } }));
+    const st = fakeStripe({ 'GET subscriptions': { data: [{ id: 'sub_a', status: 'active' }, { id: 'sub_b', status: 'canceled' }, { id: 'sub_c', status: 'past_due' }] } });
+    const r = await P.cancelPlans(db, st, ['o1'], opt());
+    assert.deepStrictEqual(r.cancelled, ['sub_a', 'sub_c'], 'every running plan is ended, not the old ones');
+    const dels = st.calls.filter((c) => c.method === 'DELETE');
+    assert.deepStrictEqual(dels.map((c) => c.path), ['subscriptions/sub_a', 'subscriptions/sub_c']);
+    assert.deepStrictEqual(dels[0].params, { invoice_now: false, prorate: false }, 'ended now, with no refund and no last bill (Agency item 11)');
+    assert.strictEqual(db.docs.get('billing/o1').state, 'ended', 'the company record says ended');
+    assert.strictEqual(db.docs.get('billing/o1').endedAt, NOW);
+    assert.strictEqual(db.docs.get('billingPrivate/o1').endedOnDelete, NOW);
+  }
+  {
+    const db = mem(base({ 'billing/o1': { state: 'free' } })); const st = fakeStripe(OK, { ready: false });
+    assert.deepStrictEqual(await P.cancelPlans(db, st, ['o1'], opt()), { cancelled: [] }, 'no customer: nothing to end, even with no key');
+  }
+  {
+    const db = mem(base({ 'billing/o1': { state: 'subscribed' }, 'billingPrivate/o1': { customerId: 'cus_9' } }));
+    await assert.rejects(P.cancelPlans(db, fakeStripe(OK, { ready: false }), ['o1'], opt()), /stripe-not-set/, 'a plan with no key to end it is a failure, not a silent skip');
+    const st = fakeStripe({ 'GET subscriptions': { data: [{ id: 'sub_a', status: 'active' }, { id: 'sub_c', status: 'active' }] },
+      'DELETE subscriptions/sub_a': new Error('stripe 500') });
+    await assert.rejects(P.cancelPlans(db, st, ['o1'], opt()), /sub_a/, 'a plan Stripe wouldn\'t end is reported');
+    assert.ok(st.calls.some((c) => c.path === 'subscriptions/sub_c'), 'the others are still ended');
+  }
+
+  /* ---------- deleteAccount uses it: the sheet's line, and the plan ends before the account goes ---------- */
+  {
+    const order = [];
+    const q = (docs) => ({ get: async () => ({ docs: docs || [] }) });
+    const fdb = { collection: (n) => ({ where: () => q([]), doc: () => ({ get: async () => ({ exists: false }), delete: async () => {} }) }),
+      collectionGroup: () => ({ where: () => q([]) }) };
+    const auth = { deleteUser: async () => { order.push('auth'); } };
+    const plans = { preview: async (uid) => uid === 'uOwner', cancel: async () => { order.push('plan'); } };
+    const pv = await deleteAccount(fdb, auth, {}, 'uOwner', false, '', () => {}, { plans });
+    assert.strictEqual(pv.preview.plan, true, 'the preview says the owner has a plan');
+    const pv2 = await deleteAccount(fdb, auth, {}, 'uOther', false, '', () => {}, { plans });
+    assert.strictEqual(pv2.preview.plan, false);
+    const pv3 = await deleteAccount(fdb, auth, {}, 'uOwner', false, '', () => {}, {});
+    assert.ok(!pv3.preview.plan, 'no hook, no line (as before)');
+    await deleteAccount(fdb, auth, {}, 'uOwner', true, '', () => {}, { plans });
+    assert.deepStrictEqual(order, ['plan', 'auth'], 'the plan ends before the account is deleted');
+    const logged = [];
+    const r = await deleteAccount(fdb, auth, {}, 'uOwner', true, '', (e) => logged.push(e), { plans: { preview: async () => true, cancel: async () => { throw new Error('stripe-not-set'); } } });
+    assert.ok(r.ok && (r.cleanupFailed || []).indexOf('billing plan') >= 0, 'a plan that couldn\'t be ended is reported, and the account is still deleted');
+    assert.ok(logged.some((e) => e.step === 'billing plan'), 'and logged as an error, so it can be ended by hand in Stripe');
+    const pv4 = await deleteAccount(fdb, auth, {}, 'uOwner', false, '', () => {}, { plans: { preview: async () => { throw new Error('x'); } } });
+    assert.strictEqual(pv4.preview.plan, false, 'a lookup failure never blocks the preview');
+  }
+
+  /* ---------- wiring ---------- */
+  {
+    const idx = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+    assert.ok(/exports\.billingCheckout\s*=\s*onRequest/.test(idx), 'index.js serves billingCheckout');
+    assert.ok(/exports\.billingPortal\s*=\s*onRequest/.test(idx), 'index.js serves billingPortal');
+    assert.ok(/plans:\s*billingPlansFor\(/.test(idx), 'deleteAccount gets the plan hook');
+    const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'deploy-functions.yml'), 'utf8');
+    assert.ok(/^\s*STRIPE_SECRET_KEY=\$\{\{ secrets\.STRIPE_SECRET_KEY \}\}\s*$/m.test(wf), 'the deploy writes the Stripe key from a repo secret');
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+    assert.deepStrictEqual(Object.keys(pkg.dependencies).sort(), ['firebase-admin', 'firebase-functions'], 'no new package: Stripe is reached with fetch');
+  }
+
+  console.log('billingPay: all checks passed (Stripe client, checkout, card page, plan ends on account delete, wiring)');
+})().catch((e) => { console.error('billingPay: FAIL ' + (e && e.stack || e)); process.exit(1); });

@@ -96,9 +96,20 @@ async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, ho
     memberSites: memberOf.length,
     qb: !!(qbSnap.exists && (qbSnap.data() || {}).refreshToken),
   };
+  /* Billing PR 4: a company owner with a plan sees Agency's line on the sheet. A lookup failure never blocks the preview. */
+  if (hooks && hooks.plans) {
+    try { preview.plan = !!(await hooks.plans.preview(uid)); } catch (_) { preview.plan = false; }
+  }
   if (!confirm) return { ok: true, preview };
   const failed = [], lg = log || defaultLog; let archivedCount = 0;
   const fail = step => e => stepFailed(lg, failed, uid, step, e);
+
+  /* 0 · Billing PR 4: end the company's plan first ("Your plan ends now. We don't refund the current month.").
+        A plan that couldn't be ended is logged at ERROR and returned in cleanupFailed, so it can be ended by hand
+        in Stripe the same day; the account is still deleted, as the person asked. */
+  if (hooks && hooks.plans) {
+    try { await hooks.plans.cancel(uid); } catch (e) { fail('billing plan')(e); }
+  }
 
   /* 1 · sites they build: full cascade */
   /* M-11 (dormant): a hook may archive a house that has sent money instead of erasing it. An archive error aborts the run

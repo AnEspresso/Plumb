@@ -1,0 +1,109 @@
+/* lib/billingPay.js — Billing PR 4 (dormant until settings/billing.mode is 'live' and the Stripe key is set):
+     checkout: the company owner opens Stripe's payment page for the plan;
+     portal:   the owner opens Stripe's card page (change card, see receipts, cancel);
+     planOwned / cancelPlans: deleting the owner's account ends the plan now, with no refund (Agency item 11).
+   Stripe ids live only in billingPrivate/{org}, which no phone can read. The company's plan state (billing/{org}) is
+   set by the Stripe webhook (a later PR); here only "ended on delete" is written. */
+'use strict';
+const ALWAYS_OPEN = ['subscribed', 'founding', 'pastDue'];
+const RUNNING = ['active', 'trialing', 'past_due', 'unpaid', 'incomplete'];
+const DEFAULT_APP = 'https://siteplumb.com/app/';
+
+const data = async (db, p) => { const s = await db.doc(p).get(); return (s.exists && s.data()) || null; };
+const appUrlOf = (o) => String((o && o.appUrl) || process.env.BILLING_APP_URL || DEFAULT_APP);
+const isPrice = (v) => typeof v === 'string' && /^price_[A-Za-z0-9_]+$/.test(v);
+
+async function ownerCheck(db, uid, orgId) {
+  if (!uid) return { error: 'no-user' };
+  if (!orgId) return { error: 'no-company' };
+  const org = await data(db, 'orgs/' + orgId);
+  if (!org || org.owner !== uid) return { error: 'not-owner' };
+  return { org };
+}
+
+async function liveSubs(stripe, customerId) {
+  const r = await stripe.get('subscriptions', { customer: customerId, status: 'all', limit: 100 });
+  return ((r && r.data) || []).filter((s) => RUNNING.indexOf(s.status) >= 0);
+}
+
+async function checkout(db, stripe, uid, orgId, o) {
+  const opt = o || {}; const now = opt.now || Date.now();
+  if (!uid) return { error: 'no-user' };
+  if (!stripe || !stripe.ready) return { error: 'stripe-not-set' };
+  const st = (await data(db, 'settings/billing')) || {};
+  if (st.mode !== 'live') return { error: 'billing-off' };
+  const own = await ownerCheck(db, uid, orgId); if (own.error) return own;
+  const bill = (await data(db, 'billing/' + orgId)) || {};
+  if (ALWAYS_OPEN.indexOf(bill.state) >= 0) return { error: 'already-subscribed' };
+  const founding = isPrice(bill.foundingStripePrice) && typeof bill.foundingEnds === 'number' && bill.foundingEnds > now;
+  const price = founding ? bill.foundingStripePrice : st.stripePrice;
+  if (!isPrice(price)) return { error: 'no-price' };
+
+  const priv = (await data(db, 'billingPrivate/' + orgId)) || {};
+  let customerId = priv.customerId || null;
+  if (customerId) {
+    if ((await liveSubs(stripe, customerId)).length) return { error: 'already-subscribed' };
+  } else {
+    let email = null;
+    try { email = opt.identityOf ? ((await opt.identityOf(uid)) || {}).email || null : null; } catch (_) { email = null; }
+    const c = await stripe.post('customers', { email: email || undefined, name: own.org.company || own.org.name || undefined,
+      metadata: { org: orgId, uid } }, 'siteplumb-customer-' + orgId);
+    customerId = c.id;
+    await db.doc('billingPrivate/' + orgId).set({ customerId, customerAt: now }, { merge: true });
+    if ((await liveSubs(stripe, customerId)).length) return { error: 'already-subscribed' };
+  }
+  const app = appUrlOf(opt);
+  const params = { mode: 'subscription', customer: customerId, client_reference_id: orgId,
+    line_items: [{ price, quantity: 1 }],
+    success_url: app + '?bill=done', cancel_url: app + '?bill=cancel',
+    metadata: { org: orgId }, subscription_data: { metadata: { org: orgId } } };
+  if (st.taxLine === true) { params.automatic_tax = { enabled: true }; params.customer_update = { address: 'auto' }; }
+  const cs = await stripe.post('checkout/sessions', params);
+  return { url: cs.url };
+}
+
+async function portal(db, stripe, uid, orgId, o) {
+  if (!uid) return { error: 'no-user' };
+  if (!stripe || !stripe.ready) return { error: 'stripe-not-set' };
+  const own = await ownerCheck(db, uid, orgId); if (own.error) return own;
+  const priv = (await data(db, 'billingPrivate/' + orgId)) || {};
+  if (!priv.customerId) return { error: 'no-customer' };
+  const ps = await stripe.post('billing_portal/sessions', { customer: priv.customerId, return_url: appUrlOf(o) });
+  return { url: ps.url };
+}
+
+/* the delete sheet's line: any company this owner runs still has a plan */
+async function planOwned(db, orgIds) {
+  for (const id of orgIds || []) {
+    const b = await data(db, 'billing/' + id);
+    if (b && ALWAYS_OPEN.indexOf(b.state) >= 0) return true;
+  }
+  return false;
+}
+
+/* End every running plan of these companies now: no refund, no last bill. Throws (after trying them all) when a plan
+   could not be ended, so deleteAccount reports it. */
+async function cancelPlans(db, stripe, orgIds, o) {
+  const now = (o && o.now) || Date.now();
+  const cancelled = [], failed = [];
+  for (const orgId of orgIds || []) {
+    const priv = (await data(db, 'billingPrivate/' + orgId)) || {};
+    if (!priv.customerId) continue;
+    if (!stripe || !stripe.ready) { failed.push(orgId + ': stripe-not-set'); continue; }
+    let subs = [];
+    try { subs = await liveSubs(stripe, priv.customerId); } catch (e) { failed.push(orgId + ': ' + String(e.message || e).slice(0, 120)); continue; }
+    let ok = true;
+    for (const s of subs) {
+      try { await stripe.del('subscriptions/' + s.id, { invoice_now: false, prorate: false }); cancelled.push(s.id); }
+      catch (e) { ok = false; failed.push(s.id + ': ' + String(e.message || e).slice(0, 120)); }
+    }
+    if (ok) {
+      await db.doc('billing/' + orgId).set({ state: 'ended', endedAt: now }, { merge: true });
+      await db.doc('billingPrivate/' + orgId).set({ endedOnDelete: now }, { merge: true });
+    }
+  }
+  if (failed.length) { const e = new Error('plans not ended: ' + failed.join('; ')); e.cancelled = cancelled; throw e; }
+  return { cancelled };
+}
+
+module.exports = { ALWAYS_OPEN, RUNNING, checkout, portal, planOwned, cancelPlans };
