@@ -406,7 +406,7 @@ async function seed() {
     await setDoc(doc(db, 'sites/liveP/bk/b1'), { data: { id: 'b1', subName: 'Clearwater Plumbing', trade: 'plumb', start: 1, end: 2, pkToken: 'pkSECRET', note: 'gate is 1234' }, updatedAt: 1, updatedBy: 'seed' });
     await setDoc(doc(db, 'sites/liveP/bkho/b1'), { data: { id: 'b1', subName: 'Clearwater Plumbing', trade: 'plumb', start: 1, end: 2 }, updatedAt: 1, updatedBy: 'seed' });
     // #14: a packet a builder of liveD sent, and one whose creator is on no house
-    await setDoc(doc(db, 'packets/pkD1'), { createdBy: U.builder, siteId: 'liveD', expires: 4102444800000, resp: null, q: [] });
+    await setDoc(doc(db, 'packets/pkD1'), { createdBy: U.builder, siteId: 'liveD', expires: Date.now() + 30 * 864e5, resp: null, q: [] });   /* S5: links are capped at 400 days */
   });
 }
 
@@ -1811,7 +1811,7 @@ async function main() {
   await INV('#18 house: builder who is not the owner DENIED undeleting it [gap today]', updateDoc(doc(db.builder2, 'sites/liveD'), { 'meta.deleted': deleteField() }), false);
   await INV('#18 house: owner undeletes it', updateDoc(doc(db.builder, 'sites/liveD'), { 'meta.deleted': deleteField() }), true);
   /* #14: packets come from a builder of the house they name */
-  const pk = (siteId, by) => Object.assign({ createdBy: by, expires: 4102444800000, resp: null, q: [] }, siteId === undefined ? {} : { siteId });
+  const pk = (siteId, by) => Object.assign({ createdBy: by, expires: Date.now() + 30 * 864e5, resp: null, q: [] }, siteId === undefined ? {} : { siteId });
   await INV('#14 packets: builder of the house creates a packet', setDoc(doc(db.builder, 'packets/pkNew1'), pk('liveD', U.builder)), true);
   await INV('#14 packets: second builder of the house creates a packet', setDoc(doc(db.builder2, 'packets/pkNew2'), pk('liveD', U.builder2)), true);
   await INV('#14 packets: stranger DENIED a packet naming someone else\'s house [gap today]', setDoc(doc(db.stranger, 'packets/pkS1'), pk('liveD', U.stranger)), false);
@@ -2048,6 +2048,11 @@ async function main() {
      2.575.0 (security-high): S1, S3 (the two rules lines) and S4 are fixed and are INV ... DENIED now. S1's uid-leak line,
      S3's name-stamp line, S5, S6, S7, S8 and the photos-listing lines stay pinned as they were.
      S2 PR: S2 is fixed (only the sole member of an owner-less company record claims it) and is INV ... DENIED now.
+     S5 PR: S5 is fixed (an old crew link is taken over only by a builder of its house; a link lasts at most 400 days)
+     and is INV ... DENIED now.
+     S7 PR: S7 is fixed (receipts and paper signatures in Storage need Money, as Firestore costs do) and is INV ... DENIED now.
+     S8 PR: S8 is fixed (a photo or receipt is jpeg, png, gif, webp, heic or heif; documents also PDF and Office) and is
+     INV ... DENIED now.
      S6 PR: S6 is fixed (the signed sentence must be the one the server stamped, verifiedSentence) and is INV ... DENIED now;
      a residual GAP pins change orders stamped before the server stamped sentences. */
   {
@@ -2199,10 +2204,27 @@ async function main() {
 
     /* S5. Crew links. */
     const anon3 = testEnv.authenticatedContext('uid-bk3-anon', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
-    await GAP('BREAK-IT 3 (S5): an anonymous session holding an old crew link (no createdBy) makes itself its publisher and moves its expiry to 2100',
-      updateDoc(doc(anon3, 'packets/bk3Legacy'), { createdBy: 'uid-bk3-anon', expires: 4102444800000, site: 'Changed' }), true);
-    await GAP('BREAK-IT 3 (S5): a crew link may be created to last until 2100 (no cap on expires)',
-      setDoc(doc(db.builder, 'packets/bk3Long'), { expires: 4102444800000, siteId: 'liveA', createdBy: U.builder, resp: null }), true);
+    const in30 = Date.now() + 30 * 864e5;
+    await INV('BREAK-IT 3 (S5) fixed: an anonymous session holding an old crew link (no createdBy) DENIED making itself its publisher and moving its expiry to 2100',
+      updateDoc(doc(anon3, 'packets/bk3Legacy'), { createdBy: 'uid-bk3-anon', expires: 4102444800000, site: 'Changed' }), false);
+    await INV('BREAK-IT 3 (S5) fixed: ... DENIED even with an expiry inside the cap (an old link is claimed only by a builder of its house)',
+      updateDoc(doc(anon3, 'packets/bk3Legacy'), { createdBy: 'uid-bk3-anon', expires: in30, site: 'Changed' }), false);
+    await INV('BREAK-IT 3 (S5) fixed: the crew on that house DENIED claiming the old link (signed in, not anonymous)',
+      updateDoc(doc(db.sub, 'packets/bk3Legacy'), { createdBy: U.sub, site: 'Changed' }), false);
+    await INV('BREAK-IT 3 (S5) fixed: a signed-in builder of another house DENIED claiming the old link',
+      updateDoc(doc(db.stranger, 'packets/bk3Legacy'), { createdBy: U.stranger, site: 'Changed' }), false);
+    await INV('BREAK-IT 3 (S5): a builder of the house still takes over its old link, as the app\'s republish does (createdBy set to them)',
+      updateDoc(doc(db.builder2, 'packets/bk3Legacy'), { createdBy: U.builder2, site: 'Live A', t: 2 }), true);
+    await INV('BREAK-IT 3 (S5) fixed: a crew link DENIED being created to last until 2100 (expiry capped at 400 days)',
+      setDoc(doc(db.builder, 'packets/bk3Long'), { expires: 4102444800000, siteId: 'liveA', createdBy: U.builder, resp: null }), false);
+    await INV('BREAK-IT 3 (S5): a crew link is still created to last 30 days',
+      setDoc(doc(db.builder, 'packets/bk3Long'), { expires: in30, siteId: 'liveA', createdBy: U.builder, resp: null }), true);
+    await INV('BREAK-IT 3 (S5) fixed: the publisher DENIED moving their link\'s expiry to 2100',
+      updateDoc(doc(db.builder, 'packets/bk3Link'), { expires: 4102444800000 }), false);
+    await INV('BREAK-IT 3 (S5): the publisher still republishes with a fresh expiry inside the cap',
+      updateDoc(doc(db.builder, 'packets/bk3Link'), { expires: in30, t: 2 }), true);
+    await INV('BREAK-IT 3 (S5): the publisher still closes the link when the house is deleted (expires now, revoked)',
+      updateDoc(doc(db.builder, 'packets/bk3Link'), { expires: Date.now() - 1, revoked: true, siteDeleted: true }), true);
 
     /* S6. What the homeowner saw above the button is theirs to write; only its length is checked. It goes into the
        history line and the emailed receipt as "What was agreed". */
@@ -2233,6 +2255,7 @@ async function main() {
         const s = ctx.storage();
         await uploadBytes(ref(s, 'live/sites/liveBk3M/photos/phTeamOnly'), png3, { contentType: 'image/png' });
         await uploadBytes(ref(s, 'live/sites/liveGate/costs/bk3rcpt'), png3, { contentType: 'image/png' });
+        await uploadBytes(ref(s, 'live/sites/liveGateJ/costs/bk3rcptJ'), png3, { contentType: 'image/png' });
       });
       const names = (r) => r.items.map((i) => i.name);
       /* run 1 listed this as "to verify". Proven here: Storage read covers list. */
@@ -2242,11 +2265,41 @@ async function main() {
       await GAP('BREAK-IT 3 (run-1 L, verified): a homeowner lists the photos folder too',
         listAll(ref(st.client, 'live/sites/liveBk3M/photos')).then((r) => must(names(r).includes('phTeamOnly'), 'not listed')), true);
       await INV('BREAK-IT 3: a crew still DENIED listing the costs folder', listAll(ref(st.sub, 'live/sites/liveBk3M/costs')), false);
-      await GAP('BREAK-IT 3 (S7): a builder without Money lists and opens receipts and paper signatures (costs folder; Firestore costs need Money)',
-        listAll(ref(st.builder2, 'live/sites/liveGate/costs')).then((r) => must(names(r).includes('bk3rcpt'), 'not listed'))
-          .then(() => getBytes(ref(st.builder2, 'live/sites/liveGate/costs/bk3rcpt'))), true);
-      await GAP('BREAK-IT 3 (S8): an SVG (it can carry script) passes as a photo upload',
-        uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos/bk3svg'), Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), { contentType: 'image/svg+xml', customMetadata: { uploader: U.client } }), true);
+      /* S7 fixed: receipts and paper signatures follow Firestore costs (moneyOk): a builder with Money. */
+      const png3m = { contentType: 'image/png', customMetadata: { uploader: U.builder2 } };
+      await INV('BREAK-IT 3 (S7) fixed: a builder without Money DENIED listing receipts and paper signatures (costs folder)',
+        listAll(ref(st.builder2, 'live/sites/liveGate/costs')), false);
+      await INV('BREAK-IT 3 (S7) fixed: ... DENIED opening one',
+        getBytes(ref(st.builder2, 'live/sites/liveGate/costs/bk3rcpt')), false);
+      await INV('BREAK-IT 3 (S7) fixed: ... DENIED uploading one',
+        uploadBytes(ref(st.builder2, 'live/sites/liveGate/costs/bk3up'), png3, png3m), false);
+      await INV('BREAK-IT 3 (S7): a builder without Money still uploads a photo',
+        uploadBytes(ref(st.builder2, 'live/sites/liveGate/photos/bk3ph'), png3, png3m), true);
+      await INV('BREAK-IT 3 (S7): a builder without Money still uploads a team document',
+        uploadBytes(ref(st.builder2, 'live/sites/liveGate/docs-team/bk3doc'), png3, png3m), true);
+      await INV('BREAK-IT 3 (S7): the owner (no roster entry) still lists and opens receipts there',
+        listAll(ref(st.builder, 'live/sites/liveGate/costs')).then((r) => must(names(r).includes('bk3rcpt'), 'not listed'))
+          .then(() => getBytes(ref(st.builder, 'live/sites/liveGate/costs/bk3rcpt'))), true);
+      await INV('BREAK-IT 3 (S7): a builder with the moneyJob gate lists and opens receipts',
+        listAll(ref(st.builder2, 'live/sites/liveGateJ/costs')).then((r) => must(names(r).includes('bk3rcptJ'), 'not listed'))
+          .then(() => getBytes(ref(st.builder2, 'live/sites/liveGateJ/costs/bk3rcptJ'))), true);
+      await INV('BREAK-IT 3 (S7): ... and uploads one',
+        uploadBytes(ref(st.builder2, 'live/sites/liveGateJ/costs/bk3upJ'), png3, png3m), true);
+      /* S8 fixed: a photo or receipt is one of the types a phone takes (the app's own list: jpeg, png, gif, webp, heic, heif). */
+      const svg3 = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>');
+      await INV('BREAK-IT 3 (S8) fixed: an SVG (it can carry script) DENIED as a photo upload',
+        uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos/bk3svg'), svg3, { contentType: 'image/svg+xml', customMetadata: { uploader: U.client } }), false);
+      await INV('BREAK-IT 3 (S8) fixed: ... DENIED as a receipt too',
+        uploadBytes(ref(st.builder, 'live/sites/liveBk3M/costs/bk3svg'), svg3, { contentType: 'image/svg+xml', customMetadata: { uploader: U.builder } }), false);
+      await INV('BREAK-IT 3 (S8) fixed: ... DENIED as a document',
+        uploadBytes(ref(st.builder, 'live/sites/liveBk3M/docs-team/bk3svg'), svg3, { contentType: 'image/svg+xml', customMetadata: { uploader: U.builder } }), false);
+      await INV('BREAK-IT 3 (S8) fixed: a made-up image type DENIED as a photo',
+        uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos/bk3odd'), png3, { contentType: 'image/svg+xml;x=png', customMetadata: { uploader: U.client } }), false);
+      for (const t of ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif'])
+        await INV(`BREAK-IT 3 (S8): a ${t} photo still uploads`,
+          uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos/bk3' + t.split('/')[1]), png3, { contentType: t, customMetadata: { uploader: U.client } }), true);
+      await INV('BREAK-IT 3 (S8): a PDF document still uploads',
+        uploadBytes(ref(st.builder, 'live/sites/liveBk3M/docs-team/bk3pdf'), Buffer.from('%PDF-1.4'), { contentType: 'application/pdf', customMetadata: { uploader: U.builder } }), true);
     }
   }
 
