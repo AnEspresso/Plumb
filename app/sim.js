@@ -8247,8 +8247,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.584.0 and a cleared or edited projected cost takes its cents copy with it, on the phone and the server",/^2\.584\.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.584.0'&&/CACHE\s*=\s*'plumb-v2\.584\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.585.0 and Block time off offers every house a crew can open",/^2\.585\.0 - Block time off offers every house a crew can open$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.585.0'&&/CACHE\s*=\s*'plumb-v2\.585\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8789,8 +8789,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server with no apostrophe, semicolon or backslash",/^2\.584\.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.584.0'&&/CACHE\s*=\s*'plumb-v2\.584\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799726400000);
+t("11: version starts 2.585.0 - Block time off offers every house a crew can open with no apostrophe, semicolon or backslash",/^2\.585\.0 - Block time off offers every house a crew can open/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.585.0'&&/CACHE\s*=\s*'plumb-v2\.585\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799812800000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -10651,6 +10651,31 @@ await (async function(){
   t('the crew removes its time off (Remove): the record leaves the server',!offSrv().some(x=>x._id===offId),JSON.stringify(offSrv().map(x=>x._id)));
   await phone('dean','uB',BU);
   t('... and leaves the builder calendar',!onCal().some(a=>a.id===offId),JSON.stringify(onCal()));
+
+  /* ── a crew listed under another name on a second house (GrokBot's live QA 12/12: the Northwind Mechanical login opens
+     509 Beaumont Park, where its row is "QA Sub", but Block time off offered only 288 Calderwood Ln). The picker matched
+     the account's saved name against the crew list; every other screen goes by the account's link to the house. Block
+     time off offers every house the crew can open, and the entry carries the name the server stamped for it there. ── */
+  seed('new');
+  $8(`(function(){var F=__F;var mem={uB:'builder',uS:'sub'};
+    F.site('h9').doc={mode:'live',id:'h9',meta:{id:'h9',name:'9 Larch Way',street:'9 Larch Way',nextId:10,t:1,phase:'framing',stageDone:{site:true},
+      subs:[{id:'s5',name:'QA Sub',specialty:'plumb',cleared:null}],members:mem,
+      memberInfo:{uB:{name:'Dean Walsh',rpRole:'owner'},uS:{name:'QA Sub',trade:'plumb',subId:'s5'}}},
+      members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+    F.site('h9').colls.items={};F.site('h9').colls.logs={};return true;})()`);
+  await phone('crewN','uS',CR);
+  const P9=`state.projects.find(function(x){return String(x.id)==='h9';})`;
+  const offered=J(`(function(){openBk(null);var o=[].slice.call(document.getElementById('bkSite').options).map(function(x){return x.value;});closeBk();return o;})()`);
+  t('Block time off offers every house the crew can open, also one whose crew list names it differently (9 Larch Way lists it as “QA Sub”)',
+    Array.isArray(offered)&&offered.indexOf(SID)>=0&&offered.indexOf('h9')>=0&&offered.length===2,JSON.stringify([offered,J(`!!(${P9})`)]));
+  const bt9=J(`(function(){openBk(null);var g=function(i){return document.getElementById(i);};if([].slice.call(g('bkSite').options).every(function(o){return o.value!=='h9';}))return {err:'9 Larch Way not offered'};
+    g('bkSite').value='h9';g('bkSite').onchange();g('bkStart').value='2031-07-01';g('bkEnd').value='2031-07-02';g('bkNote').value='Second house';
+    try{bkSave();}catch(e){return {err:'bkSave: '+String(e&&e.message)};}return {toasts:__toasts.slice()};})()`);
+  await sleep(300);await settle();try{await w8.$eval(`Sync._pushOne(${P9})`);}catch(e){}await settle();
+  const os9=J(`(function(){var c=(__F.site('h9').colls||{}).crewoff||{};return Object.keys(c).map(function(k){return c[k].data;});})()`);
+  t('... and saving it there writes the crew’s own time off under the name the server stamped for it on that house (“QA Sub”), which the rules take',
+    !!bt9&&!bt9.err&&Array.isArray(os9)&&os9.length===1&&os9[0].subName==='QA Sub'&&os9[0].byUid==='uS'&&os9[0].note==='Second house'&&!J('__toasts').some(x=>/^Not saved/.test(x)),JSON.stringify([bt9,os9,J('__toasts')]));
+  t('... and the first house still gets nothing new from it',offSrv().length===0,JSON.stringify(offSrv()));
 
   /* ── before Peter publishes the rules: the server refuses the crew's write, handled like every refused save ── */
   seed('old');

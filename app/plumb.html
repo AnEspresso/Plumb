@@ -5245,7 +5245,8 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server';   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
+const PLUMB_VERSION='2.585.0 - Block time off offers every house a crew can open';   /* 12/13: 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+/* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
    call site — the trash glyph alone appeared 13×). Add more here as we migrate. */
@@ -5264,8 +5265,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1799812800000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.584.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799899200000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.585.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -21491,7 +21492,11 @@ function openBk(ref,defTs){
     const pick=bkDefaultSite(defTs);
     if(pick)siteSel.value=pick;
     if(calIsSub()){
-      const mine=sites.filter(p=>(p.subs||[]).some(sb=>sb.name===(state.session||{}).name));
+      /* 2.585.0: every house this crew can open (subProjects: the account's link to the house first, the saved name only
+         without one), not only houses whose crew list carries the account's saved name. GrokBot's live QA 12/12: the
+         Northwind Mechanical login opens 509 Beaumont Park, listed there as QA Sub, and was offered only 288 Calderwood Ln.
+         Saving names the entry as the server stamped this crew on the chosen house (addAvail, crewBkName). */
+      const mine=subProjects();
       siteSel.innerHTML=mine.map(p=>`<option value="${p.id}">${esc(p.street||p.name)}</option>`).join('');
     }
     bkFillSubs(siteSel.value);
