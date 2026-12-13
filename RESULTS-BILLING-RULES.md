@@ -14,6 +14,7 @@ The rules cannot count a company's houses or check Stripe, and refusing an offli
 - `sites/{id}` create: refused if it carries a `bill` key.
 - `sites/{id}` update: new `billKept()` (`bill` is the same before and after; the owner too) and `houseOpen()` (no save while `bill.open == false`). The app writes houses with `set(..., {merge: true})`, so a save that does not name `bill` keeps it.
 - Records under a house: new `sOpen()` on every create, update and delete line (the generic lines, the A1 lines and the crew time off lines). Read lines are untouched.
+- The generic record create and update lines are each split in two: the builder's branch on its own line, crews and homeowners on the other. Each allow line has its own 1,000-expression budget, and adding `sOpen()` pushed the one big update line over it (the Rules suite's R2 `clientInvOk` line was then refused only by the limit). Allow lines are OR'd, so `A && (B || C)` became `A && B` plus `A && C`: who may write what is exactly as before.
 - `invites` create: refused for a read-only house.
 - New `billing/{orgId}`: get for a builder member of `orgs/{orgId}`; no list, no write. New `billingPrivate/{orgId}` (Stripe customer and subscription ids) and `stripeEvents/{id}` (the webhook's done-list): no read, no write. The server uses the Admin SDK for all three.
 
@@ -37,7 +38,7 @@ No app change, no `functions/**` change, no version bump.
 
 Denials are proven by rule logic (INV_LOGIC, INV_LOGIC_CREATE, INV_RULE, INV_A1, INV_OFF), never the 1,000-expression limit.
 
-Proof, test first: the first two commits on the branch have only the checks. The Rules suite failed there on every denial line and on the billing reads. The rules commit passes.
+Proof, test first: the first commit on the branch (7c8d759) has only the checks. The Rules suite failed there on every billing denial line and on the billing reads, and everything else passed. The second commit only moves the read checks onto records no write touches. The rules commits pass.
 
 ## Left for Peter
 - **Publish the rules after merge.** Actions → "Publish rules (Firestore + Storage)" → Run workflow on `main`, approve the `rules-publish` reviewer. Then "Check live rules (read only)" should print `RESULT MATCH`.

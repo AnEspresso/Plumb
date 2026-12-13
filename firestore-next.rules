@@ -1096,16 +1096,23 @@ service cloud.firestore {
               : recordColl in ['items', 'logs'] ? seeOk()                                                  /* 2.527.0: only what is shared with them */
               : sMember());
 
+        /* Billing PR 1: the create and update lines are split by role, as crew time off was (2.582.0). Each allow line
+           has its own 1,000-expression budget, and the open-house check pushed the one big line over it (rulescheck R2
+           clientInvOk). Lines are OR'd, so who may write what is exactly as before. */
         allow create: if signedIn() && sScoped() && sOpen() && !newColl()
           && selNoMoney()
-          && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invCreateOk() && drawShapeOk())
-              || (sRole() == 'sub' && recordColl in ['items','logs'] && ownNewOk() && seeNewOk())   /* 2.575.0 (S3, S4) */
+          && sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invCreateOk() && drawShapeOk();
+        allow create: if signedIn() && sScoped() && sOpen() && !newColl()
+          && selNoMoney()
+          && ((sRole() == 'sub' && recordColl in ['items','logs'] && ownNewOk() && seeNewOk())   /* 2.575.0 (S3, S4) */
               || (sRole() == 'client' && clientItemNewOk() && seeNewOk()));
 
         allow update: if signedIn() && sScoped() && sOpen() && !newColl()
           && selNoMoney()
-          && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invUpdateOk() && pmtUpdateOk() && drawShapeOk() && drawLockOk())
-              || (sRole() == 'sub' && crewItemOk() && seeKeptOk())
+          && sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invUpdateOk() && pmtUpdateOk() && drawShapeOk() && drawLockOk();
+        allow update: if signedIn() && sScoped() && sOpen() && !newColl()
+          && selNoMoney()
+          && ((sRole() == 'sub' && crewItemOk() && seeKeptOk())
               || (sRole() == 'sub' && crewBkRespOk())
               || (sRole() == 'client' && recordColl == 'items' && crewItemOk() && seeKeptOk())   /* #15: own notes only; 2.527.0: tags kept */
               || (sRole() == 'client' && clientSelOk())
