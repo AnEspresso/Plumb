@@ -2487,6 +2487,9 @@ async function main() {
         await setDoc(doc(sdb, `sites/${h}/items/old1`), { data: { id: 'old1', cap: 'note', by: 'You', see: ['ho', CWB] }, updatedAt: 1, updatedBy: 'seed', updatedByUid: U.builder });
         await setDoc(doc(sdb, `sites/${h}/docs/d1`), { data: { id: 'd1', aud: 'team', name: 'Plans' }, updatedAt: 1, updatedBy: 'seed' });
         await setDoc(doc(sdb, `sites/${h}/crewoff/c1`), offB('c1'));
+        /* read targets no write below touches, so a read line proves the read rule alone */
+        await setDoc(doc(sdb, `sites/${h}/items/keep1`), { data: { id: 'keep1', cap: 'note', by: 'You', see: ['ho', CWB] }, updatedAt: 1, updatedBy: 'seed', updatedByUid: U.builder });
+        await setDoc(doc(sdb, `sites/${h}/crewoff/keep1`), offB('keep1'));
       }
     });
     const SV = (d, id, root) => setDoc(doc(d, 'sites/' + id), Object.assign({ meta: { phase: 'drywall', t: 2 }, updatedAt: 2, updatedBy: 'devX' }, root || {}), { merge: true });
@@ -2529,7 +2532,7 @@ async function main() {
     await INV('billing (3) homeowner adds a note on an open house', setDoc(doc(db.client, 'sites/billOpen/items/bh1'), hoNote('bh1')), true);
     await INV_RULE('billing (3) homeowner DENIED a note on a read-only house', setDoc(doc(db.client, 'sites/billLocked/items/bh1'), hoNote('bh1')));
     for (const [w, d] of [['builder', db.builder], ['crew', db.sub], ['homeowner', db.client]])
-      await INV(`billing (3) ${w} still reads a note on a read-only house`, getDoc(doc(d, 'sites/billLocked/items/old1')), true);
+      await INV(`billing (3) ${w} still reads a note on a read-only house`, getDoc(doc(d, 'sites/billLocked/items/keep1')), true);
     /* the A1 lines (documents) and crew time off have their own allow lines */
     const docRow = (id) => ({ data: { id, aud: 'team', name: 'Spec' }, updatedAt: 2, updatedBy: 'dev' });
     await INV('billing (3) builder adds a document on an open house', setDoc(doc(db.builder, 'sites/billOpen/docs/bd1'), docRow('bd1')), true);
@@ -2539,7 +2542,7 @@ async function main() {
     await INV('billing (3) crew blocks time off on an open house', setDoc(doc(db.sub, 'sites/billOpen/crewoff/bo1'), offB('bo1')), true);
     await INV_OFF('billing (3) crew DENIED blocking time off on a read-only house', setDoc(doc(db.sub, 'sites/billLocked/crewoff/bo1'), offB('bo1')));
     await INV_OFF('billing (3) crew DENIED taking time off back on a read-only house', deleteDoc(doc(db.sub, 'sites/billLocked/crewoff/c1')));
-    await INV('billing (3) crew still reads its time off on a read-only house', getDoc(doc(db.sub, 'sites/billLocked/crewoff/c1')), true);
+    await INV('billing (3) crew still reads its time off on a read-only house', getDoc(doc(db.sub, 'sites/billLocked/crewoff/keep1')), true);
 
     /* (4) no new invite codes for a read-only house */
     const bcode = (code, siteId) => ({ code, role: 'sub', siteId, subId: 's1', name: 'Clearwater Plumbing', trade: 'plumb', mode: 'live', createdBy: U.builder, t: 1 });
@@ -2566,6 +2569,7 @@ async function main() {
       const pngB = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0]);
       await testEnv.withSecurityRulesDisabled(async (ctx) => {
         await uploadBytes(ref(ctx.storage(), 'live/sites/billLocked/photos/seed1'), pngB, { contentType: 'image/png', customMetadata: { uploader: U.builder } });
+        await uploadBytes(ref(ctx.storage(), 'live/sites/billLocked/photos/keep1'), pngB, { contentType: 'image/png', customMetadata: { uploader: U.builder } });
       });
       await INV('billing (6) builder uploads a photo to an open house', uploadBytes(ref(st.builder, 'live/sites/billOpen/photos/bu1'), pngB, { contentType: 'image/png' }), true);
       await INV('billing (6) builder uploads a photo to a house with no bill', uploadBytes(ref(st.builder, 'live/sites/billNone/photos/bu1'), pngB, { contentType: 'image/png' }), true);
@@ -2573,7 +2577,7 @@ async function main() {
       await INV('billing (6) crew DENIED uploading a photo to a read-only house', uploadBytes(ref(st.sub, 'live/sites/billLocked/photos/bu2'), pngB, { contentType: 'image/png' }), false);
       await INV('billing (6) builder DENIED deleting its own photo on a read-only house', deleteObject(ref(st.builder, 'live/sites/billLocked/photos/seed1')), false);
       for (const [w, s] of [['builder', st.builder], ['homeowner', st.client]])
-        await INV(`billing (6) ${w} still downloads a photo from a read-only house`, getBytes(ref(s, 'live/sites/billLocked/photos/seed1')), true);
+        await INV(`billing (6) ${w} still downloads a photo from a read-only house`, getBytes(ref(s, 'live/sites/billLocked/photos/keep1')), true);
     }
   }
 
