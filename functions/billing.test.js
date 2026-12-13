@@ -168,8 +168,25 @@ const run = (db, id, opt) => B.onHouseCreated(db, id, db.docs.get('sites/' + id)
   {
     const src = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
     const blk = src.split('exports.billingHouseStarted')[1].split('exports.')[0];
-    assert.ok(/onDocumentCreatedWithAuthData\(\{ document: 'sites\/\{siteId\}', retry: true \}/.test(blk), 'fires once per new house, retried');
+    assert.ok(/onDocumentCreatedWithAuthContext\(\{ document: 'sites\/\{siteId\}', retry: true \}/.test(blk), 'fires once per new house, retried');
     assert.ok(/billing\.onHouseCreated\(db, siteId, [\s\S]*?authId: event\.authId/.test(blk), 'passes the signed-in creator');
+  }
+
+  /* ---------- every firestore trigger index.js imports exists in the installed firebase-functions ----------
+     (Dec 13: onDocumentCreatedWithAuthData does not exist; the deploy stopped at "is not a function".) Runs wherever
+     functions/node_modules is installed, as in the deploy job's npm test. */
+  {
+    const fs = require('fs'), path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+    const names = [];
+    for (const m of src.matchAll(/const \{([^}]*)\} = require\('firebase-functions\/v2\/firestore'\)/g))
+      for (const n of m[1].split(',')) if (n.trim()) names.push(n.trim());
+    assert.ok(names.indexOf('onDocumentCreatedWithAuthContext') >= 0, 'billing uses the trigger that carries the signed-in creator');
+    const dts = path.join(process.env.FF_PKG || path.join(__dirname, 'node_modules', 'firebase-functions'), 'lib', 'v2', 'providers', 'firestore.d.ts');
+    if (fs.existsSync(dts)) {
+      const d = fs.readFileSync(dts, 'utf8');
+      for (const n of names) assert.ok(d.indexOf('export declare function ' + n + '<') >= 0 || d.indexOf('export declare function ' + n + '(') >= 0, n + ' exists in firebase-functions');
+    } else console.log('billing.test.js: firebase-functions not installed here; trigger names checked in the deploy job');
   }
 
   console.log('billing.test.js: all passed');
