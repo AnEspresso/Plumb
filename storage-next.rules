@@ -16,8 +16,8 @@ service firebase.storage {
     }
 
     // Live files follow the app's exact layout {kind}/{fileId} (CloudFiles.path).
-    // Kinds: photos (member-wide), costs (builder-only receipts and paper
-    // signatures), docs-team | docs-subs | docs-homeowner | docs-all (#5, batch 3:
+    // Kinds: photos (member-wide), costs (receipts and paper signatures, builders
+    // with Money: S7), docs-team | docs-subs | docs-homeowner | docs-all (#5, batch 3:
     // one folder per audience, 2.512.0+) and docs (the old shared folder, kept
     // readable so no file has to move).
     match /live/sites/{siteId}/{kind}/{fileId} {
@@ -25,6 +25,17 @@ service firebase.storage {
         return firestore.get(/databases/(default)/documents/sites/$(siteId)).data;
       }
       function role() { return site().members[request.auth.uid]; }
+      /* Break-it 3 (S7): receipts and paper signatures (costs) follow Firestore costs: a builder with Money
+         (firestore.rules moneyOk): no roster entry, the owner, or the moneyJob or moneyCo gate. */
+      function moneyOk() {
+        let mi = site().get('meta', {}).get('memberInfo', {});
+        let me = mi.get(request.auth.uid, {});
+        return role() == 'builder' && (
+          !mi.keys().hasAny([request.auth.uid])
+          || me.get('rpRole', '') == 'owner' || me.get('owner', false) == true
+          || me.get('gates', {}).get('moneyJob', false) in [true, 1]
+          || me.get('gates', {}).get('moneyCo', false) in [true, 1]);
+      }
       /* P2-4 (Release D): files follow the house. A house that is not live is closed. */
       function isMember() {
         return signedIn() && site().get('mode', '') == 'live'
@@ -45,14 +56,15 @@ service firebase.storage {
       function docKind() { return kind in ['docs-team', 'docs-subs', 'docs-homeowner', 'docs-all']; }
       function readOk() {
         return kind == 'photos'
-          || (kind == 'costs' && role() == 'builder')
+          || (kind == 'costs' && moneyOk())
           || ((kind == 'docs' || docKind())
               && (role() == 'builder'
                   || ((kind == 'docs' || audLets(kind.split('-')[1])) && audLets(recAud()))));
       }
       function writeKindOk() {
         return kind == 'photos'
-          || (kind in ['costs', 'docs'] && role() == 'builder')
+          || (kind == 'costs' && moneyOk())
+          || (kind == 'docs' && role() == 'builder')
           || (docKind() && role() == 'builder');
       }
       /* #7 (batch 3): a file is created once. Only the person who uploaded it
