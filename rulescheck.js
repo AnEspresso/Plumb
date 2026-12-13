@@ -2457,10 +2457,14 @@ async function main() {
   }
 
   /* ══════════ Billing PR 1 (Dec 13 2026): billing rules, test-first ══════════
+     Peter, Dec 13: homeowners can still approve and reply on a read-only house (the homeowner's writes the rules already
+     allow: notes, selection, invoice and change order approvals and their proofs, e-sign consent, flags, the spec
+     sign-off on the house, photos). Crews, builders and everything else stay locked.
      The server (not a phone) decides which houses are open. It writes bill = { org, open } on each house and keeps the
      company's billing state on billing/{orgId}; Stripe's private ids live on billingPrivate/{orgId} and the webhook's
      done-list on stripeEvents/{id}. A phone never sets, changes or removes bill. A house with bill.open false is
-     read-only for everyone on it: no house save, no record write, no new code, no upload. Reads never stop, so a
+     read-only for the builders and crews on it: no house save, no record write, no new code, no upload (the homeowner
+     keeps their own approvals and replies, above). Reads never stop, so a
      builder can still look and download. A house with no bill (every house today) stays exactly as it is. Denials are
      proven by rule logic (INV_LOGIC, INV_LOGIC_CREATE, INV_RULE, INV_A1, INV_OFF), never the 1,000-expression limit. */
   {
@@ -2483,6 +2487,19 @@ async function main() {
       await setDoc(doc(sdb, 'sites/billNone'), bhouse('billNone'));
       await setDoc(doc(sdb, 'sites/billOpen'), bhouse('billOpen', { org: 'orgBill', open: true }));
       await setDoc(doc(sdb, 'sites/billLocked'), bhouse('billLocked', { org: 'orgBill', open: false }));
+      /* twin houses (open and read-only) with the homeowner's approval records, shaped as the older suites seed them */
+      for (const [h, open] of [['billOpenM', true], ['billLockM', false]]) {
+        await setDoc(doc(sdb, `sites/${h}`), bhouse(h, { org: 'orgBill', open }));
+        await setDoc(doc(sdb, `sites/${h}/consent/${U.client}`), { byUid: U.client, at: 1, agreed: true, textV: 'v1' });
+        await setDoc(doc(sdb, `sites/${h}/inv/inv_r1`), INV_DOC());
+        await setDoc(doc(sdb, `sites/${h}/sel/k1`), selDoc());
+        await setDoc(doc(sdb, `sites/${h}/selm/k1`), SELM_DOC({ selId: 'k1' }));
+        await setDoc(doc(sdb, `sites/${h}/co/c1`), { data: { id: 'c1', title: 'Add a window', amountC: 500000, kind: 'change', status: 'sent', rev: 1, no: 1,
+          sentBy: U.builder, sentAt: 1, sentName: 'Dean Walsh', sentRole: 'builder', verifiedRev: 1, verifiedTotal: 500000,
+          verifiedSentence: 'This adds $5,000.00 to your contract.' }, updatedAt: 1, updatedBy: 'devB', byUid: U.builder, at: 1, appV: '2.470.0' });
+      }
+      await setDoc(doc(sdb, 'sites/billOpenSo'), Object.assign(soHouse(1), { bill: { org: 'orgBill', open: true } }));
+      await setDoc(doc(sdb, 'sites/billLockSo'), Object.assign(soHouse(1), { bill: { org: 'orgBill', open: false } }));
       for (const h of ['billOpen', 'billLocked']) {
         await setDoc(doc(sdb, `sites/${h}/items/old1`), { data: { id: 'old1', cap: 'note', by: 'You', see: ['ho', CWB] }, updatedAt: 1, updatedBy: 'seed', updatedByUid: U.builder });
         await setDoc(doc(sdb, `sites/${h}/docs/d1`), { data: { id: 'd1', aud: 'team', name: 'Plans' }, updatedAt: 1, updatedBy: 'seed' });
@@ -2530,7 +2547,27 @@ async function main() {
     await INV_RULE('billing (3) crew DENIED a daily log on a read-only house', setDoc(doc(db.sub, 'sites/billLocked/logs/bl1'), crewLog('bl1')));
     const hoNote = (id) => rowB({ id, cap: 'x', by: 'Ana Ruiz', byUid: U.client, see: ['ho'] });
     await INV('billing (3) homeowner adds a note on an open house', setDoc(doc(db.client, 'sites/billOpen/items/bh1'), hoNote('bh1')), true);
-    await INV_RULE('billing (3) homeowner DENIED a note on a read-only house', setDoc(doc(db.client, 'sites/billLocked/items/bh1'), hoNote('bh1')));
+    await INV('billing (3) homeowner still adds a note (a reply) on a read-only house', setDoc(doc(db.client, 'sites/billLocked/items/bh1'), hoNote('bh1')), true);
+    await INV('billing (3) homeowner still edits their own note on a read-only house', setDoc(doc(db.client, 'sites/billLocked/items/bh1'), hoNote('bh1')).then(() =>
+      setDoc(doc(db.client, 'sites/billLocked/items/bh1'), Object.assign(hoNote('bh1'), { data: Object.assign(hoNote('bh1').data, { cap: 'edited' }) }))), true);
+    /* homeowner approvals and replies: the same writes on an open house (proves the fixtures) and on a read-only one */
+    for (const [h, so, where] of [['billOpenM', 'billOpenSo', 'an open house'], ['billLockM', 'billLockSo', 'a read-only house']]) {
+      await INV(`billing (3) homeowner approves a selection (with its proof) on ${where}`, approveBatch(db.client, 'k1', { site: h }), true);
+      await INV(`billing (3) homeowner approves an invoice on ${where}`, setDoc(doc(db.client, `sites/${h}/inv/inv_r1`), Object.assign({
+        data: { status: 'approved', approvedAt: 1791130000000, approvedTotal: 18500, approvedBy: 'Ana Ruiz' }, updatedAt: 2, updatedBy: 'dev-client' }, A2S(U.client)), { merge: true }), true);
+      await INV(`billing (3) homeowner approves a change order on ${where}`, setDoc(doc(db.client, `sites/${h}/co/c1`), Object.assign({
+        data: { status: 'approved', decidedAt: serverTimestamp(), decidedBy: U.client, decidedRev: 1, decidedName: 'Ana Ruiz', decidedRole: 'client',
+          sentence: 'This adds $5,000.00 to your contract.' }, updatedAt: 2, updatedBy: 'devH' },
+        { byUid: U.client, at: serverTimestamp(), appV: '2.574.0', tappedAt: 1791400000000 }), { merge: true }), true);
+      await INV(`billing (3) homeowner flags an invoice on ${where}`, setDoc(doc(db.client, `sites/${h}/flags/bf1`),
+        { kind: 'flag', targetType: 'inv', targetId: 'inv_r1', note: 'The total looks wrong', byUid: U.client, at: serverTimestamp(), appV: '2.470.0' }), true);
+      await INV(`billing (3) homeowner signs off a trade's specs on ${where}`, signPlumb(db.client, so, 1), true);
+    }
+    for (const [h, where] of [['billOpen', 'an open house'], ['billLocked', 'a read-only house']])
+      await INV(`billing (3) homeowner gives e-sign consent on ${where}`, setDoc(doc(db.client, `sites/${h}/consent/${U.client}`),
+        { byUid: U.client, at: serverTimestamp(), agreed: true, textV: 'esign-v1', appV: '2.470.0' }), true);
+    /* the homeowner's exception is only their own writes: the house save they can't make on an open house stays refused */
+    await INV_LOGIC('billing (3) homeowner still DENIED changing the street on a read-only house', SV(db.client, 'billLocked', { street: 'Elsewhere' }));
     for (const [w, d] of [['builder', db.builder], ['crew', db.sub], ['homeowner', db.client]])
       await INV(`billing (3) ${w} still reads a note on a read-only house`, getDoc(doc(d, 'sites/billLocked/items/keep1')), true);
     /* the A1 lines (documents) and crew time off have their own allow lines */
@@ -2574,6 +2611,7 @@ async function main() {
       await INV('billing (6) builder uploads a photo to an open house', uploadBytes(ref(st.builder, 'live/sites/billOpen/photos/bu1'), pngB, { contentType: 'image/png' }), true);
       await INV('billing (6) builder uploads a photo to a house with no bill', uploadBytes(ref(st.builder, 'live/sites/billNone/photos/bu1'), pngB, { contentType: 'image/png' }), true);
       await INV('billing (6) builder DENIED uploading a photo to a read-only house', uploadBytes(ref(st.builder, 'live/sites/billLocked/photos/bu1'), pngB, { contentType: 'image/png' }), false);
+      await INV('billing (6) homeowner still uploads a photo (with a reply) to a read-only house', uploadBytes(ref(st.client, 'live/sites/billLocked/photos/bu3'), pngB, { contentType: 'image/png' }), true);
       await INV('billing (6) crew DENIED uploading a photo to a read-only house', uploadBytes(ref(st.sub, 'live/sites/billLocked/photos/bu2'), pngB, { contentType: 'image/png' }), false);
       await INV('billing (6) builder DENIED deleting its own photo on a read-only house', deleteObject(ref(st.builder, 'live/sites/billLocked/photos/seed1')), false);
       for (const [w, s] of [['builder', st.builder], ['homeowner', st.client]])
