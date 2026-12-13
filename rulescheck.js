@@ -2047,7 +2047,9 @@ async function main() {
      flips its line here on purpose (then move it to INV with the opposite expectation).
      2.575.0 (security-high): S1, S3 (the two rules lines) and S4 are fixed and are INV ... DENIED now. S1's uid-leak line,
      S3's name-stamp line, S5, S6, S7, S8 and the photos-listing lines stay pinned as they were.
-     S2 PR: S2 is fixed (only the sole member of an owner-less company record claims it) and is INV ... DENIED now. */
+     S2 PR: S2 is fixed (only the sole member of an owner-less company record claims it) and is INV ... DENIED now.
+     S8 PR: S8 is fixed (a photo or receipt is jpeg, png, gif, webp, heic or heif; documents also PDF and Office) and is
+     INV ... DENIED now. */
   {
     const B3T = 1791400000000;
     const A3 = (uid) => ({ byUid: uid, at: serverTimestamp(), appV: '2.574.0', tappedAt: B3T });
@@ -2220,8 +2222,21 @@ async function main() {
       await GAP('BREAK-IT 3 (S7): a builder without Money lists and opens receipts and paper signatures (costs folder; Firestore costs need Money)',
         listAll(ref(st.builder2, 'live/sites/liveGate/costs')).then((r) => must(names(r).includes('bk3rcpt'), 'not listed'))
           .then(() => getBytes(ref(st.builder2, 'live/sites/liveGate/costs/bk3rcpt'))), true);
-      await GAP('BREAK-IT 3 (S8): an SVG (it can carry script) passes as a photo upload',
-        uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos/bk3svg'), Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), { contentType: 'image/svg+xml', customMetadata: { uploader: U.client } }), true);
+      /* S8 fixed: a photo or receipt is one of the types a phone takes (the app's own list: jpeg, png, gif, webp, heic, heif). */
+      const svg3 = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>');
+      await INV('BREAK-IT 3 (S8) fixed: an SVG (it can carry script) DENIED as a photo upload',
+        uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos/bk3svg'), svg3, { contentType: 'image/svg+xml', customMetadata: { uploader: U.client } }), false);
+      await INV('BREAK-IT 3 (S8) fixed: ... DENIED as a receipt too',
+        uploadBytes(ref(st.builder, 'live/sites/liveBk3M/costs/bk3svg'), svg3, { contentType: 'image/svg+xml', customMetadata: { uploader: U.builder } }), false);
+      await INV('BREAK-IT 3 (S8) fixed: ... DENIED as a document',
+        uploadBytes(ref(st.builder, 'live/sites/liveBk3M/docs-team/bk3svg'), svg3, { contentType: 'image/svg+xml', customMetadata: { uploader: U.builder } }), false);
+      await INV('BREAK-IT 3 (S8) fixed: a made-up image type DENIED as a photo',
+        uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos/bk3odd'), png3, { contentType: 'image/svg+xml;x=png', customMetadata: { uploader: U.client } }), false);
+      for (const t of ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif'])
+        await INV(`BREAK-IT 3 (S8): a ${t} photo still uploads`,
+          uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos/bk3' + t.split('/')[1]), png3, { contentType: t, customMetadata: { uploader: U.client } }), true);
+      await INV('BREAK-IT 3 (S8): a PDF document still uploads',
+        uploadBytes(ref(st.builder, 'live/sites/liveBk3M/docs-team/bk3pdf'), Buffer.from('%PDF-1.4'), { contentType: 'application/pdf', customMetadata: { uploader: U.builder } }), true);
     }
   }
 
