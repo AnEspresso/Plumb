@@ -4237,6 +4237,43 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 <div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" id="evLater" onclick="evClose()">Later</button><button class="b1 b-go btn btn-primary" id="evResend" onclick="evResend()">Resend link</button></div></div>
   </div>
 
+  <!-- PR 2b (Agency 12/13, word for word): the phone code step, confirm-your-email before inviting, the 14-day note.
+       Each stays hidden while settings/billing is off; the words are filled from BILL_WORDS. -->
+  <div class="pmodal-scrim sheet-scrim sheet-2" id="phScrim">
+    <div class="pmodal mw-360 sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div><div class="sheet-head"><h4 id="phTitle">Add your phone number</h4></div>
+<div class="sheet-body">
+<p id="phBody" class="fs-sm lh-15 c-ink-2 mt-0 ml-1 mr-1 mb-3"></p>
+      <div id="phStep1"><label class="fld-label d-block" for="phNum" id="phLabel1">Mobile number</label><input id="phNum" type="tel" inputmode="tel" autocomplete="tel"></div>
+      <div id="phStep2" hidden><label class="fld-label d-block" for="phCode" id="phLabel2">Code</label><input id="phCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+        <button type="button" class="la-link d-block mt-2 btn btn-quiet" id="phResend" onclick="phSend(true)">Text me a new code</button>
+        <button type="button" class="la-link d-block mt-1 btn btn-quiet" id="phChange" onclick="phStep(1)">Use a different number</button></div>
+      <p id="phNote" class="fs-sm c-ink-2 mt-2 ml-1 mr-1 mb-0" style="display:none"></p>
+      <p id="phErr" class="fs-sm c-clay mt-2 ml-1 mr-1 mb-0" style="display:none"></p>
+      <div id="phCaptcha"></div>
+</div>
+<div class="action-bar sheet-foot"><button class="b1 b-go btn btn-primary w-full" id="phGo" onclick="phGo()">Text me a code</button></div></div>
+  </div>
+
+  <div class="pmodal-scrim sheet-scrim sheet-2" id="ceScrim">
+    <div class="pmodal mw-360 sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div><div class="sheet-head"><h4 id="ceTitle">Confirm your email first</h4></div>
+<div class="sheet-body">
+<p id="ceBody" class="fs-sm lh-15 c-ink-2 mt-0 ml-1 mr-1 mb-3"></p>
+      <button type="button" class="la-link d-block mt-1 btn btn-quiet" id="ceResend" onclick="ceResend()">Send the link again</button>
+      <a class="la-link d-block mt-1 btn btn-quiet" id="ceChange" href="mailto:support@siteplumb.com">Wrong email? Change it</a>
+      <p id="ceNote" class="fs-sm c-ink-2 mt-2 ml-1 mr-1 mb-0" style="display:none"></p>
+      <p id="ceErr" class="fs-sm c-clay mt-2 ml-1 mr-1 mb-0" style="display:none"></p>
+</div>
+<div class="action-bar sheet-foot"><button class="b1 b-go btn btn-primary w-full" id="ceGo" onclick="ceConfirmed()">I confirmed it</button></div></div>
+  </div>
+
+  <div class="pmodal-scrim sheet-scrim sheet-2" id="flScrim">
+    <div class="pmodal mw-360 sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div><div class="sheet-head"><h4 id="flTitle">We’re taking a look at this house</h4></div>
+<div class="sheet-body">
+<p id="flBody" class="fs-sm lh-15 c-ink-2 mt-0 ml-1 mr-1 mb-3"></p>
+</div>
+<div class="action-bar sheet-foot"><button class="b1 b-go btn btn-primary w-full" id="flGo" onclick="flOk()">Got it</button></div></div>
+  </div>
+
   <div class="pmodal-scrim sheet-scrim" id="newSiteScrim">
     <div class="pmodal sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div>
       <div class="sheet-head"><h4 id="nsTitle">Add a house</h4></div>
@@ -5245,7 +5282,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.585.0 - Block time off offers every house a crew can open';   /* 12/13: 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.586.0 - Billing screens for extra accounts, off until switched on';   /* 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -5265,8 +5302,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1799899200000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.585.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799985600000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.586.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -7312,7 +7349,8 @@ function ocCancel(){const f=_ocCancel;_ocAction=null;_ocCancel=null;_ocSecondary
 function ocSecondary(){const f=_ocSecondary;if(typeof f!=='function'){ocCancel();return;}_ocAction=null;_ocCancel=null;_ocSecondary=null;document.getElementById('confirmScrim').classList.remove('show');try{f();}catch(e){console.warn('openConfirm secondary failed',e);}}
 function ocConfirm(){const f=_ocAction;_ocAction=null;_ocCancel=null;_ocSecondary=null;document.getElementById('confirmScrim').classList.remove('show');if(typeof f==='function')try{f();}catch(e){console.warn('openConfirm action failed',e);}}
 const US_STATES=['AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC'];
-function openNewSite(){if(!canGate('jobs')){toast('Adding a house is off for this role');return;}document.getElementById('nsName').value='';document.getElementById('nsStreet').value='';document.getElementById('nsCity').value='';
+function openNewSite(){if(!canGate('jobs')){toast('Adding a house is off for this role');return;}
+  if(billPhoneGate(openNewSite))return;   /* PR 2b: the phone code step before a company's free house (off unless switched on) */document.getElementById('nsName').value='';document.getElementById('nsStreet').value='';document.getElementById('nsCity').value='';
   const st=document.getElementById('nsState');if(st)st.value='';
   const n=(state.projects||[]).length;
   const t=document.getElementById('nsTitle');const h=document.getElementById('nsHint');
@@ -7582,6 +7620,7 @@ async function mintTeamInvite(){
      the owner owns). */
   const anchor=teamInviteAnchor();
   if(!anchor){toast(TEAM_INV_OWNER_ONLY);return;}
+  if(billEmailGate(anchor,mintTeamInvite))return;   /* PR 2b: a free house's invites wait for a confirmed email (off unless switched on) */
   const code=genInviteCode();
   const payload={code,role:'team',siteId:anchor,name:'',trade:'',setup:!!d.setup,mode:'live',createdBy:Sync.uid||'',t:Date.now(),rpRole:d.rpRole,gates:Object.assign({},d.gates)};
   try{await Sync.db.collection('invites').doc(code).set(payload);}
@@ -7895,7 +7934,10 @@ function _prShow(state,body){
 let _evLastSend=0;
 function _evProfile(){const p=laProfile();return (p&&p.provider==='firebase')?p:null;}
 function _evNeeded(){const p=_evProfile();return !!(p&&!p.emailVerified);}
-function _evMark(v){const p=laProfile();if(!p)return;if(!!p.emailVerified===!!v)return;
+function _evMark(v){
+  /* PR 2b: the rules read email_verified from the sign-in token, so a confirmed address gets a fresh one */
+  if(v)try{const cu=(typeof firebase!=='undefined'&&firebase.auth)?firebase.auth().currentUser:null;if(cu&&cu.emailVerified)cu.getIdToken(true).catch(function(){});}catch(e){}
+  const p=laProfile();if(!p)return;if(!!p.emailVerified===!!v)return;
   p.emailVerified=!!v;laSaveProfile(p);try{laRenderState();}catch(e){}
   try{const s=document.getElementById('settingsScrim');
     if(s&&s.classList.contains('show'))renderSettings();}catch(e){}}
@@ -7972,6 +8014,154 @@ async function _evConsume(code){
   }}
 if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible')setTimeout(()=>{try{_evRecheck();}catch(e){}},400);});
+/* ════ Billing PR 2b: the extra-account screens (Agency 12/13, word for word; {braces} are filled in) ════
+   Phone code step: before a company's free house, only with settings/billing mode live and requirePhone on.
+   Confirm your email: before an invite on a free house the server stamped bill.needEmail (emailBeforeInvite on).
+   14-day note: builders only, on a house whose bill carries flagUntil (the server's look-alike flag); it never says
+   what matched or which company. The bill stays beside the house (Sync._bill), never inside it, so no phone sends it. */
+const BILL_WORDS={
+  phone:{head1:'Add your phone number',
+    body1:'Your first house is free. We check your number so it stays free and fair: one free house per builder. We won’t call you, text you ads, or share your number.',
+    label1:'Mobile number',send:'Text me a code',head2:'Enter your code',
+    body2:function(phone){return 'We texted a 6-digit code to '+phone+'.';},
+    label2:'Code',confirm:'Confirm',resend:'Text me a new code',resent:'New code sent.',change:'Use a different number',
+    badNumber:'That doesn’t look like a mobile number. Check it and try again.',
+    wrongCode:'That code didn’t match. Check the text and try again.',
+    expired:'That code expired. Tap Text me a new code.',
+    tooMany:'Too many tries. Wait a few minutes, then try again.',
+    used:'This number already has a free house with SitePlumb. Sign in to that account, or pick a plan to start this house.',
+    sendFailed:'We couldn’t send the text. Check your connection and try again.'},
+  email:{head:'Confirm your email first',
+    body:function(email){return 'Before you invite anyone, tap the link we sent to '+email+'. Then your crew and homeowner know the invite really came from you.';},
+    confirmed:'I confirmed it',resend:'Send the link again',resent:'Link sent. Check your inbox and spam folder.',change:'Wrong email? Change it',
+    notYet:'We don’t see it yet. Tap the link in the email, then try again.',
+    already:'Your email is confirmed. You’re all set to send invites.'},
+  flag:{title:'We’re taking a look at this house',
+    body:'This house shares a street address, browser, or homeowner with a house on another SitePlumb account. That can happen for good reasons. Nothing changes for 14 days, so keep building. After that, it may need a plan.',
+    wrongPre:'Think we got this wrong? Email ',address:'support@siteplumb.com',wrongPost:' and tell us.',ok:'Got it'}};
+/* settings/billing, read on demand (signed-in phones may read it; the rules keep it server-written) */
+const BillGate={s:null,_p:null,
+  load(){if(this._p)return this._p;
+    if(!(typeof Sync!=='undefined'&&Sync.ready&&Sync.ready()&&Sync.db)){if(this.s===null)this.s={};return Promise.resolve(this.s);}
+    const self=this;
+    this._p=Promise.race([Sync.db.collection('settings').doc('billing').get().then(d=>{self.s=(d&&d.exists)?(d.data()||{}):{};}),
+      new Promise(r=>setTimeout(r,3000))]).catch(()=>{}).then(()=>{if(self.s===null)self.s={};self._p=null;return self.s;});
+    return this._p;}};
+function _billUser(){try{if(!laFirebaseReady())return null;const u=firebase.auth().currentUser;return (u&&!u.isAnonymous)?u:null;}catch(e){return null;}}
+function _billHasHouse(){try{return (state.projects||[]).some(p=>p&&!p.sample&&siteRoleFor(p)==='builder');}catch(e){return false;}}
+function _billMsg(pre,m,isErr){const n=document.getElementById(pre+(isErr?'Err':'Note'));const o=document.getElementById(pre+(isErr?'Note':'Err'));
+  if(o){o.textContent='';o.style.display='none';}if(n){n.textContent=m||'';n.style.display=m?'':'none';}}
+
+/* ── phone code step ── */
+function phNorm(s){let d=String(s||'').trim();const plus=d.charAt(0)==='+';d=d.replace(/[^\d]/g,'');
+  if(plus)return (d.length>=8&&d.length<=15)?'+'+d:null;
+  if(d.length===10)return '+1'+d;
+  if(d.length===11&&d.charAt(0)==='1')return '+'+d;
+  return null;}
+function phPretty(n){const m=/^\+1(\d{3})(\d{3})(\d{4})$/.exec(String(n||''));return m?'('+m[1]+') '+m[2]+'-'+m[3]:String(n||'');}
+function phErrWord(code){const W=BILL_WORDS.phone;
+  switch(String(code||'')){
+    case 'auth/invalid-phone-number':case 'auth/missing-phone-number':return W.badNumber;
+    case 'auth/invalid-verification-code':case 'auth/missing-verification-code':return W.wrongCode;
+    case 'auth/code-expired':case 'auth/session-expired':return W.expired;
+    case 'auth/too-many-requests':case 'auth/quota-exceeded':return W.tooMany;
+    case 'auth/credential-already-in-use':case 'auth/account-exists-with-different-credential':return W.used;
+    default:return W.sendFailed;}}
+function billPhoneGate(cont){
+  if(appMode()!=='real')return false;
+  const u=_billUser();if(!u||u.phoneNumber)return false;
+  if(_billHasHouse())return false;                       /* the company is past its free house */
+  if(BillGate.s===null){BillGate.load().then(()=>{if(typeof cont==='function')cont();});return true;}   /* first use: read the switches, then carry on */
+  const s=BillGate.s;try{BillGate.load();}catch(e){}     /* keep the switches fresh for next time */
+  if(!(s&&s.mode==='live'&&s.requirePhone===true))return false;
+  phOpen(cont);return true;}
+let _phCont=null,_phStepN=1,_phNum='',_phConf=null,_phCap=null,_phPassed=false;
+function phOpen(cont){_phCont=cont||null;_phConf=null;const n=document.getElementById('phNum');if(n)n.value='';phStep(1);
+  document.getElementById('phScrim').classList.add('show');logEvent('billPhoneAsked','');}
+function phStep(n,num){const W=BILL_WORDS.phone;_phStepN=n===2?2:1;if(num)_phNum=num;
+  const T=document.getElementById('phTitle'),B=document.getElementById('phBody');if(!T||!B)return;
+  T.textContent=_phStepN===1?W.head1:W.head2;B.textContent=_phStepN===1?W.body1:W.body2(phPretty(_phNum));
+  document.getElementById('phLabel1').textContent=W.label1;document.getElementById('phLabel2').textContent=W.label2;
+  document.getElementById('phResend').textContent=W.resend;document.getElementById('phChange').textContent=W.change;
+  document.getElementById('phGo').textContent=_phStepN===1?W.send:W.confirm;
+  document.getElementById('phStep1').hidden=_phStepN!==1;document.getElementById('phStep2').hidden=_phStepN!==2;
+  if(_phStepN===2){const c=document.getElementById('phCode');if(c)c.value='';}
+  _billMsg('ph','',true);}
+function phClose(){const s=document.getElementById('phScrim');if(s)s.classList.remove('show');_phCont=null;_phConf=null;
+  try{if(_phCap)_phCap.clear();}catch(e){}_phCap=null;}
+function phGo(){if(_phStepN===1)phSend(false);else phConfirm();}
+async function phSend(again){
+  const W=BILL_WORDS.phone;
+  const num=again?_phNum:phNorm((document.getElementById('phNum')||{}).value);
+  if(!num){_billMsg('ph',W.badNumber,true);return;}
+  const u=_billUser();if(!u){_billMsg('ph',W.sendFailed,true);return;}
+  const b=document.getElementById(again?'phResend':'phGo');if(b)b.disabled=true;
+  try{
+    if(!_phCap)_phCap=new firebase.auth.RecaptchaVerifier('phCaptcha',{size:'invisible'});
+    _phConf=await u.linkWithPhoneNumber(num,_phCap);
+    phStep(2,num);if(again)_billMsg('ph',W.resent,false);
+    logEvent(again?'billPhoneResent':'billPhoneSent','');
+  }catch(e){const c=(e&&e.code)||'';_billMsg('ph',phErrWord(c),true);logEvent('billPhoneSendFailed',String(c).slice(0,40));
+    try{if(_phCap)_phCap.clear();}catch(_){}_phCap=null;}
+  finally{if(b)b.disabled=false;}}
+async function phConfirm(){
+  const W=BILL_WORDS.phone;const code=String((document.getElementById('phCode')||{}).value||'').replace(/\D/g,'');
+  if(code.length!==6||!_phConf){_billMsg('ph',W.wrongCode,true);return;}
+  const b=document.getElementById('phGo');if(b)b.disabled=true;
+  try{await _phConf.confirm(code);
+    try{const u=_billUser();if(u){await u.reload();await u.getIdToken(true);}}catch(e){}
+    logEvent('billPhoneConfirmed','');const go=_phCont;phClose();if(typeof go==='function')go();
+  }catch(e){const c=(e&&e.code)||'';_billMsg('ph',phErrWord(c),true);logEvent('billPhoneCodeFailed',String(c).slice(0,40));}
+  finally{if(b)b.disabled=false;}}
+
+/* ── confirm your email before inviting ── */
+let _ceCont=null;
+function billEmailGate(siteId,cont){
+  if(appMode()!=='real')return false;
+  const b=(typeof Sync!=='undefined'&&Sync._bill)?Sync._bill[String(siteId||'')]:null;
+  if(!(b&&b.needEmail===true))return false;
+  const u=_billUser();if(!u||u.emailVerified)return false;
+  ceOpen(u,cont);return true;}
+function ceOpen(u,cont){const W=BILL_WORDS.email;_ceCont=cont||null;
+  document.getElementById('ceTitle').textContent=W.head;document.getElementById('ceBody').textContent=W.body(u.email||'');
+  document.getElementById('ceResend').textContent=W.resend;document.getElementById('ceChange').textContent=W.change;
+  document.getElementById('ceGo').textContent=W.confirmed;_billMsg('ce','',true);
+  document.getElementById('ceScrim').classList.add('show');logEvent('billEmailAsked','');
+  try{_evSend(u);}catch(e){}}                             /* a fresh link, unless one went out in the last 45 seconds */
+function ceClose(){const s=document.getElementById('ceScrim');if(s)s.classList.remove('show');_ceCont=null;}
+async function ceResend(){const W=BILL_WORDS.email;const u=_billUser();if(!u)return;
+  try{await u.reload();if(u.emailVerified){await ceConfirmed();return;}}catch(e){}
+  _evLastSend=0;
+  if(await _evSend(u))_billMsg('ce',W.resent,false);
+  else _billMsg('ce','Too many requests just now - wait a minute, then try again.',true);}   /* the app's existing line (evResend) */
+async function ceConfirmed(){const W=BILL_WORDS.email;const u=_billUser();if(!u){ceClose();return;}
+  const b=document.getElementById('ceGo');if(b)b.disabled=true;
+  try{await u.reload();
+    if(!u.emailVerified){_billMsg('ce',W.notYet,true);return;}
+    try{await u.getIdToken(true);}catch(e){}              /* the rules read email_verified from the sign-in token */
+    _evMark(true);logEvent('billEmailConfirmed','');
+    const go=_ceCont;ceClose();toast(W.already);if(typeof go==='function')go();
+  }catch(e){_billMsg('ce',W.notYet,true);}
+  finally{if(b)b.disabled=false;}}
+
+/* ── the 14-day note ── */
+function _flSeen(){try{return JSON.parse(localStorage.getItem('plumb.flagSeen')||'{}')||{};}catch(e){return {};}}
+let _flSite=null;
+function billFlagNote(p){
+  try{if(!p||appMode()!=='real')return false;
+    if(siteRoleFor(p)!=='builder')return false;
+    const b=(Sync._bill||{})[String(p.id)];const until=b&&Number(b.flagUntil);
+    if(!until||until<=Date.now())return false;
+    if(_flSeen()[String(p.id)]===until)return false;
+    const W=BILL_WORDS.flag;_flSite={id:String(p.id),until};
+    document.getElementById('flTitle').textContent=W.title;
+    document.getElementById('flBody').innerHTML=esc(W.body)+'<br><br>'+esc(W.wrongPre)+'<a href="mailto:'+W.address+'">'+esc(W.address)+'</a>'+esc(W.wrongPost);
+    document.getElementById('flGo').textContent=W.ok;
+    document.getElementById('flScrim').classList.add('show');logEvent('billFlagShown','');return true;
+  }catch(e){return false;}}
+function flOk(){const s=document.getElementById('flScrim');if(s)s.classList.remove('show');
+  if(_flSite){const m=_flSeen();m[_flSite.id]=_flSite.until;try{localStorage.setItem('plumb.flagSeen',JSON.stringify(m));}catch(e){}}
+  _flSite=null;}
 /* A reset or verify link carries a one-shot credential with a short life. When
    one arrives, NOTHING may take the screen ahead of it: the install gate lives
    at z-index 220 and the reset modal at 119, so the gate covered the dialog
@@ -9906,6 +10096,7 @@ async function createInvite(role,subId,opts){opts=opts||{};
     openTeamInvite(opts);
     return;}
   const p=P();let name='',trade='',subId2='';
+  if(billEmailGate(String(p.id),()=>createInvite(role,subId,opts)))return;   /* PR 2b: as for team codes */
   if(role==='sub'){const s=p.subs.find(x=>x.id===subId);if(!s)return;name=s.name;trade=s.specialty;subId2=String(s.id);
     if((p.invites||[]).some(i=>i.role==='sub'&&inviteMatchesSub(i,s)&&i.status!=='revoked')){toast(name+' already has an invite');return;}}
   const code=genInviteCode();
@@ -10221,7 +10412,8 @@ function openSiteFromOverview(id){if(!(state.projects||[]).some(x=>String(x.id)=
   document.querySelectorAll('.view').forEach(s=>s.classList.remove('active'));document.getElementById('view-log').classList.add('active');
   document.querySelectorAll('nav .tabs .tab').forEach(t=>t.classList.toggle('on',t.getAttribute('data-v')==='log'));
   document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',i===0));
-  renderAll();logEvent('openSite',P().street);}
+  renderAll();logEvent('openSite',P().street);
+  try{billFlagNote(P());}catch(e){}}   /* PR 2b: the builder's 14-day note on a flagged house */
 
 /* project-level metrics (portfolio) */
 function ovItems(p){return state.showSamples?p.items:p.items.filter(i=>!i.sample);}
@@ -12214,7 +12406,7 @@ function syncRefusedText(){
   const r=(state.session||{}).role;
   return 'Saved on this phone, but it didn\u2019t reach SitePlumb. Try again. If it keeps happening, '+(r==='builder'?'email support@siteplumb.com.':'tell your builder.');
 }
-const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_shadow:{},_listening:{},_cloudMembers:{},_sitesPulled:false,_onServer:{},_serverList:{},_pulled:{},_held:{},_selm:{},_legInv:{},_legAdded:{},_legL:{},_legLAdded:{},_legRaw:{},_selNp:{},_pushing:{},_pushAgain:{},
+const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,err:'',_shadow:{},_listening:{},_cloudMembers:{},_sitesPulled:false,_onServer:{},_serverList:{},_pulled:{},_held:{},_selm:{},_legInv:{},_legAdded:{},_legL:{},_legLAdded:{},_legRaw:{},_selNp:{},_pushing:{},_pushAgain:{},
   _devId(){let d=null;try{d=localStorage.getItem('plumb.deviceId');}catch(e){}if(!d){d='dev_'+Math.random().toString(36).slice(2,10);try{localStorage.setItem('plumb.deviceId',d);}catch(e){}}return d;},
   ready(){return this.on&&!!this.db;},
   async init(){
@@ -12880,6 +13072,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_hb:null,err:'',_sh
       snap.docChanges().forEach(ch=>{const id=ch.doc.id;const d=ch.doc.data()||{};
         const docMode=d.mode||'demo';if(docMode!==(this.mode||'demo'))return;   // demo and live houses never cross
         if(docMode==='live'){                                                    // live: members-only (Step 4/5)
+          this._bill=this._bill||{};this._bill[id]=d.bill||null;                  // PR 2b: the server's bill, kept beside the house (never sent back)
           if(d.meta&&d.meta.deleted){                                            // tombstoned: drop everywhere
             try{PAST.note(id,d,((state.session||{}).auth||{}).uid||this.uid);}catch(e){}   // 3c-5: an archived house stays under Past houses (memory only)
             const di=state.projects.findIndex(p=>String(p.id)===String(id));
@@ -23998,7 +24191,7 @@ function toggleIssue(id){const it=P().items.find(x=>x.id===id);if(!it)return;con
   if(closing&&row){row.classList.add('closing');setTimeout(apply,260);}else apply();}
 
 /* ── universal modal dismissal: tap grip, or swipe the modal down ── */
-const MODAL_CLOSERS={houseScrim:'closeHouse',logPickScrim:'closeLogPick',selScrim:'closeAddSel',payScrim:'closePayments',selNotesScrim:'closeSelNotes',infoScrim:'closeInfo',recScrim:'closeRecord',fileToScrim:'closeFileTo',jurisScrim:'closeJuris',concernScrim:'closeConcern',subScrim:'closeAddSub',subDetailScrim:'closeSubDetail',readyScrim:'closeReady',newSiteScrim:'closeNewSite',fbScrim:'closeFeedback',installScrim:'closeInstall',inspScrim:'closeInspInfo',docScrim:'closeAddDoc',signScrim:'closeSignoff',ideaScrim:'closeIdea',ledgerScrim:'closeLedgerDetail',promptScrim:'closePrompt',choiceScrim:'closeChoice',stageReviewScrim:'closeStageReview',specScrim:'closeSpec',peopleScrim:'closePeople',setupScrim:'closeSetup',startScrim:'closeStart',mailReviewScrim:'closeMailReview',settingsScrim:'closeSettings',companyScrim:'closeCompany',studioScrim:'closeTourStudio',nextScrim:'closeNextSite',schedScrim:'closeSchedule',invScrim:'closeInvoices',budgetScrim:'closeBudget',dayScrim:'closeDay',bkScrim:'closeBk',esScrim:'closeEditSites',rosterScrim:'closeSubsRoster',idleScrim:'closeIdle',hoScrim:'closeHoAccess',confirmDelScrim:'cdCancel',confirmScrim:'ocCancel',openItemsScrim:'closeOpenItems',idleSitesScrim:'closeIdleSites',pktLogScrim:'closePktLog',pkLogScrim:'closePkLog',nyAskScrim:'nyAskClose'};
+const MODAL_CLOSERS={houseScrim:'closeHouse',logPickScrim:'closeLogPick',selScrim:'closeAddSel',payScrim:'closePayments',selNotesScrim:'closeSelNotes',infoScrim:'closeInfo',recScrim:'closeRecord',fileToScrim:'closeFileTo',jurisScrim:'closeJuris',concernScrim:'closeConcern',subScrim:'closeAddSub',subDetailScrim:'closeSubDetail',readyScrim:'closeReady',newSiteScrim:'closeNewSite',fbScrim:'closeFeedback',installScrim:'closeInstall',inspScrim:'closeInspInfo',docScrim:'closeAddDoc',signScrim:'closeSignoff',ideaScrim:'closeIdea',ledgerScrim:'closeLedgerDetail',promptScrim:'closePrompt',choiceScrim:'closeChoice',stageReviewScrim:'closeStageReview',specScrim:'closeSpec',peopleScrim:'closePeople',setupScrim:'closeSetup',startScrim:'closeStart',mailReviewScrim:'closeMailReview',settingsScrim:'closeSettings',companyScrim:'closeCompany',studioScrim:'closeTourStudio',nextScrim:'closeNextSite',schedScrim:'closeSchedule',invScrim:'closeInvoices',budgetScrim:'closeBudget',dayScrim:'closeDay',bkScrim:'closeBk',esScrim:'closeEditSites',rosterScrim:'closeSubsRoster',idleScrim:'closeIdle',hoScrim:'closeHoAccess',confirmDelScrim:'cdCancel',confirmScrim:'ocCancel',openItemsScrim:'closeOpenItems',idleSitesScrim:'closeIdleSites',pktLogScrim:'closePktLog',pkLogScrim:'closePkLog',nyAskScrim:'nyAskClose',phScrim:'phClose',ceScrim:'ceClose',flScrim:'flOk'};
 function dismissScrim(scrim){if(!scrim)return;const fn=MODAL_CLOSERS[scrim.id];if(fn&&typeof window[fn]==='function'){try{window[fn]();return;}catch(e){}}scrim.classList.remove('show');}
 /* 2.516.0 (Ink 11/17): the sheet Escape closes. A confirm on screen always wins (Escape = its cancel); otherwise the
    open sheet with the highest z-index, the later one in the page on a tie. */

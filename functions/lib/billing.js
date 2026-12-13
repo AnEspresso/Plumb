@@ -162,6 +162,7 @@ async function onHouseCreated(db, siteId, site, opt) {
     if (mode === 'live' && live.exists) {
       const bill = { org: billOrg, open };
       if (free && st.emailBeforeInvite) bill.needEmail = true;   /* the rules then want a confirmed email for its invites */
+      if (flagged.length) bill.flagUntil = now + GRACE_MS;      /* the builder's 14-day note: the date only, never what matched */
       tx.update(siteRef, { bill });
     }
     return { free, open, target, mode, reasons, flags: flagged };
@@ -186,6 +187,7 @@ async function onMembersChanged(db, siteId, before, after, opt) {
     const refs = joined.map((u) => db.doc('billingKeys/' + keyOf('client', u)));
     const seen = [];
     for (const r of refs) { const ks = await tx.get(r); seen.push(ks.exists ? ks.data() : null); }
+    const live = (st.mode === 'live') ? await tx.get(db.doc('sites/' + siteId)) : null;
     const flagged = [];
     refs.forEach((r, i) => {
       const k = seen[i];
@@ -196,6 +198,10 @@ async function onMembersChanged(db, siteId, before, after, opt) {
           matchTarget: k.target, matchSite: k.siteId || null, at: now, graceEnds: now + GRACE_MS, status: 'open' });
       }
     });
+    const cur = live && live.exists ? (live.data().bill || {}) : null;
+    if (flagged.length && cur && !(cur.flagUntil > now)) {
+      tx.update(db.doc('sites/' + siteId), { bill: Object.assign({}, cur, { flagUntil: now + GRACE_MS }) });   /* a second flag never moves the 14 days */
+    }
     return { flagged };
   });
 }
