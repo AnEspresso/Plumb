@@ -6,16 +6,41 @@
      gets no second free house. A house naming a company its creator is not a builder in counts toward the login.
    - Dormant until Peter turns it on: settings/billing { mode } is 'off' (or missing): nothing happens;
      'count': counts and the free house are recorded, houses are left alone; 'live': also stamps bill = { org, open }.
+   PR 2b (Dec 13): one free house per email address (Gmail dots and +tags folded) and per confirmed phone number, kept
+   only as one-way hashes in billingKeys/{hash} (server only). Look-alike matches (the same browser or the same street
+   at another company, the same homeowner on another company's free house) become billingFlags for Peter's review and
+   never lock anything. settings/billing.requirePhone and .emailBeforeInvite stay off until the app has Agency's words.
    Pure logic on a Firestore-like db (doc(path), runTransaction), so it is tested in plain node (billing.test.js). */
 
+const crypto = require('crypto');
 const MODES = ['off', 'count', 'live'];
+const GRACE_MS = 14 * 864e5;   /* a flagged house is never locked before 14 days, and only on Peter's word */
 const ALWAYS_OPEN = ['subscribed', 'founding', 'pastDue'];   /* pastDue: payment failing, Stripe still retrying */
 
-async function readMode(db) {
+async function readSettings(db) {
   const s = await db.doc('settings/billing').get();
-  const m = s.exists ? (s.data() || {}).mode : null;
-  return MODES.indexOf(m) >= 0 ? m : 'off';
+  const d = (s.exists && s.data()) || {};
+  return { mode: MODES.indexOf(d.mode) >= 0 ? d.mode : 'off', requirePhone: d.requirePhone === true, emailBeforeInvite: d.emailBeforeInvite === true };
 }
+async function readMode(db) { return (await readSettings(db)).mode; }
+
+function normEmail(e) {
+  const m = /^([^@\s]+)@([^@\s]+\.[^@\s]+)$/.exec(String(e || '').trim().toLowerCase());
+  if (!m) return null;
+  let local = m[1].split('+')[0], domain = m[2];
+  if (domain === 'gmail.com' || domain === 'googlemail.com') { local = local.replace(/\./g, ''); domain = 'gmail.com'; }
+  return local ? local + '@' + domain : null;
+}
+const WORDS = { street: 'st', avenue: 'ave', av: 'ave', drive: 'dr', court: 'ct', lane: 'ln', road: 'rd', boulevard: 'blvd',
+  circle: 'cir', place: 'pl', parkway: 'pkwy', terrace: 'ter', trail: 'trl', highway: 'hwy', way: 'wy',
+  north: 'n', south: 's', east: 'e', west: 'w', northeast: 'ne', northwest: 'nw', southeast: 'se', southwest: 'sw' };
+function normStreet(s) {
+  const w = String(s || '').toLowerCase().replace(/[.,#']/g, ' ').split(/\s+/).filter(Boolean).map((x) => WORDS[x] || x);
+  if (!w.length || !/^\d+[a-z]?$/.test(w[0]) || w.length < 2) return null;   /* a house number and a street, or nothing */
+  return w.join(' ');
+}
+function keyOf(kind, value) { return crypto.createHash('sha256').update('siteplumb-billing:' + kind + ':' + value).digest('hex'); }
+const tname = (t) => t.kind + ':' + t.id;
 
 function builders(site) {
   const m = (site && site.members) || {};
@@ -48,36 +73,64 @@ function houseOpen(b, siteId, now) {
   return first;   /* free, ended, or anything unknown: only the free first house */
 }
 
+async function identity(o, uid) {
+  if (!o.identityOf) return null;
+  try { return (await o.identityOf(uid)) || null; } catch (e) { return null; }   /* nothing is guessed if the lookup fails */
+}
+
 async function onHouseCreated(db, siteId, site, opt) {
   const o = opt || {};
   const now = o.now || Date.now();
-  const mode = o.mode || await readMode(db);
+  const st = o.settings || await readSettings(db);
+  const mode = o.mode || st.mode || 'off';
   if (mode === 'off') return { skipped: 'off' };
   if (!site || site.mode === 'demo') return { skipped: 'not-live' };
   const creator = creatorOf(site, o.authId || null);
   if (!creator) return { skipped: 'no-creator' };
   const orgId = site.meta && site.meta.org ? String(site.meta.org) : null;
+  const who = await identity(o, creator);
+  const email = who && normEmail(who.email);
+  const phone = who && who.phone ? String(who.phone).replace(/[^\d+]/g, '') : null;
+  const device = typeof site.updatedBy === 'string' && site.updatedBy ? site.updatedBy : null;
+  const street = normStreet((site.meta && site.meta.street) || site.street);
+  const keyRefs = {};
+  if (email) keyRefs.email = db.doc('billingKeys/' + keyOf('email', email));
+  if (phone) keyRefs.phone = db.doc('billingKeys/' + keyOf('phone', phone));
+  if (device) keyRefs.device = db.doc('billingKeys/' + keyOf('device', device));
+  if (street) keyRefs.street = db.doc('billingKeys/' + keyOf('street', street));
 
   return db.runTransaction(async (tx) => {
     const markRef = db.doc('billingHouses/' + siteId);
     const userRef = db.doc('billingUsers/' + creator);
     const siteRef = db.doc('sites/' + siteId);
+    /* every read first (Firestore transactions read before they write) */
     const mark = await tx.get(markRef);
     if (mark.exists) return { skipped: 'counted' };
     const orgSnap = orgId ? await tx.get(db.doc('orgs/' + orgId)) : null;
     const target = resolveOrg(site, creator, orgSnap && orgSnap.exists ? orgSnap.data() : null);
     const userSnap = await tx.get(userRef);
     const live = await tx.get(siteRef);
-    const user = userSnap.exists ? userSnap.data() : null;
-    const u = { housesStarted: ((user && user.housesStarted) || 0) + 1 };
-    if (!user) u.state = 'free';
-    let open, free, billOrg = null;
+    const bRef = target.kind === 'org' ? db.doc('billing/' + target.id) : null;
+    const bSnap = bRef ? await tx.get(bRef) : null;
+    const keys = {};
+    for (const k of Object.keys(keyRefs)) { const ks = await tx.get(keyRefs[k]); keys[k] = ks.exists ? ks.data() : null; }
 
-    if (target.kind === 'org') {
-      const bRef = db.doc('billing/' + target.id);
-      const bSnap = await tx.get(bRef);
-      const b = bSnap.exists ? bSnap.data() : null;
-      free = !(b && b.housesStarted > 0) && !(user && user.firstHouse);
+    const user = userSnap.exists ? userSnap.data() : null;
+    const b = bSnap && bSnap.exists ? bSnap.data() : null;
+    const reasons = [];
+    if (target.kind === 'org' && b && b.housesStarted > 0) reasons.push('company-used');
+    if (user && user.firstHouse) reasons.push('login-used');
+    if (keys.email && keys.email.firstHouse) reasons.push('email-used');
+    if (keys.phone && keys.phone.firstHouse) reasons.push('phone-used');
+    if (st.requirePhone && !phone) reasons.push('needs-phone');
+    const free = reasons.length === 0;
+    const me = tname(target);
+
+    const u = { housesStarted: ((user && user.housesStarted) || 0) + 1, updatedAt: now };
+    if (!user) u.state = 'free';
+    if (free) u.firstHouse = siteId;
+    let open, billOrg = null;
+    if (bRef) {
       const nb = { housesStarted: ((b && b.housesStarted) || 0) + 1, updatedAt: now };
       if (!b) { nb.state = 'free'; nb.firstHouse = free ? siteId : null; nb.createdAt = now; }
       else if (free) nb.firstHouse = siteId;
@@ -85,16 +138,66 @@ async function onHouseCreated(db, siteId, site, opt) {
       open = houseOpen(Object.assign({}, b || {}, nb), siteId, now);
       billOrg = target.id;
     } else {
-      free = !(user && user.firstHouse);
-      open = houseOpen(Object.assign({ state: 'free' }, user || {}, u, free ? { firstHouse: siteId } : {}), siteId, now);
+      open = houseOpen(Object.assign({ state: 'free' }, user || {}, u), siteId, now);
     }
-    if (free) u.firstHouse = siteId;
-    u.updatedAt = now;
     tx.set(userRef, u, { merge: true });
-    tx.create(markRef, { org: billOrg, by: creator, at: now, free });
-    if (mode === 'live' && live.exists) tx.update(siteRef, { bill: { org: billOrg, open } });
-    return { free, open, target, mode };
+
+    /* B and C: the address and phone that used a free house; D: the browser and street a company is on */
+    for (const k of ['email', 'phone']) {
+      if (!keyRefs[k]) continue;
+      if (!keys[k]) tx.set(keyRefs[k], { kind: k, target: me, firstHouse: free ? siteId : null, at: now });
+      else if (free && !keys[k].firstHouse) tx.set(keyRefs[k], { firstHouse: siteId }, { merge: true });
+    }
+    const flagged = [];
+    for (const k of ['device', 'street']) {
+      if (!keyRefs[k]) continue;
+      if (!keys[k]) { tx.set(keyRefs[k], { kind: k, target: me, siteId, at: now }); continue; }
+      if (keys[k].target !== me) {
+        flagged.push(k);
+        tx.set(db.doc('billingFlags/' + siteId + '_' + k), { siteId, target: me, kind: k, matchTarget: keys[k].target,
+          matchSite: keys[k].siteId || null, at: now, graceEnds: now + GRACE_MS, status: 'open' });
+      }
+    }
+    tx.create(markRef, { org: billOrg, target: me, by: creator, at: now, free, reasons, flags: flagged });
+    if (mode === 'live' && live.exists) {
+      const bill = { org: billOrg, open };
+      if (free && st.emailBeforeInvite) bill.needEmail = true;   /* the rules then want a confirmed email for its invites */
+      tx.update(siteRef, { bill });
+    }
+    return { free, open, target, mode, reasons, flags: flagged };
   });
 }
 
-module.exports = { MODES, readMode, creatorOf, resolveOrg, houseOpen, onHouseCreated };
+/* D: a homeowner joining a house. The same homeowner on another company's free house is flagged for Peter. */
+async function onMembersChanged(db, siteId, before, after, opt) {
+  const o = opt || {};
+  if (o.settings && (o.settings.mode || 'off') === 'off') return { skipped: 'off' };
+  const bm = (before && before.members) || {}, am = (after && after.members) || {};
+  const joined = Object.keys(am).filter((u) => am[u] === 'client' && bm[u] !== 'client');
+  if (!joined.length) return { skipped: 'no-new-homeowner' };   /* an ordinary save reads nothing */
+  const st = o.settings || await readSettings(db);
+  if ((st.mode || 'off') === 'off') return { skipped: 'off' };
+  const now = o.now || Date.now();
+  return db.runTransaction(async (tx) => {
+    const mark = await tx.get(db.doc('billingHouses/' + siteId));
+    if (!mark.exists) return { skipped: 'uncounted' };
+    const m = mark.data();
+    const me = m.target || (m.org ? 'org:' + m.org : 'login:' + m.by);
+    const refs = joined.map((u) => db.doc('billingKeys/' + keyOf('client', u)));
+    const seen = [];
+    for (const r of refs) { const ks = await tx.get(r); seen.push(ks.exists ? ks.data() : null); }
+    const flagged = [];
+    refs.forEach((r, i) => {
+      const k = seen[i];
+      if (!k) { tx.set(r, { kind: 'client', target: me, siteId, free: !!m.free, at: now }); return; }
+      if (k.target !== me && (k.free || m.free)) {
+        flagged.push(r.id.slice(0, 12));
+        tx.set(db.doc('billingFlags/' + siteId + '_homeowner_' + r.id.slice(0, 12)), { siteId, target: me, kind: 'homeowner',
+          matchTarget: k.target, matchSite: k.siteId || null, at: now, graceEnds: now + GRACE_MS, status: 'open' });
+      }
+    });
+    return { flagged };
+  });
+}
+
+module.exports = { MODES, GRACE_MS, readSettings, readMode, normEmail, normStreet, keyOf, creatorOf, resolveOrg, houseOpen, onHouseCreated, onMembersChanged };
