@@ -2049,7 +2049,8 @@ async function main() {
      S3's name-stamp line, S5, S6, S7, S8 and the photos-listing lines stay pinned as they were.
      S2 PR: S2 is fixed (only the sole member of an owner-less company record claims it) and is INV ... DENIED now.
      S5 PR: S5 is fixed (an old crew link is taken over only by a builder of its house; a link lasts at most 400 days)
-     and is INV ... DENIED now. */
+     and is INV ... DENIED now.
+     S7 PR: S7 is fixed (receipts and paper signatures in Storage need Money, as Firestore costs do) and is INV ... DENIED now. */
   {
     const B3T = 1791400000000;
     const A3 = (uid) => ({ byUid: uid, at: serverTimestamp(), appV: '2.574.0', tappedAt: B3T });
@@ -2227,6 +2228,7 @@ async function main() {
         const s = ctx.storage();
         await uploadBytes(ref(s, 'live/sites/liveBk3M/photos/phTeamOnly'), png3, { contentType: 'image/png' });
         await uploadBytes(ref(s, 'live/sites/liveGate/costs/bk3rcpt'), png3, { contentType: 'image/png' });
+        await uploadBytes(ref(s, 'live/sites/liveGateJ/costs/bk3rcptJ'), png3, { contentType: 'image/png' });
       });
       const names = (r) => r.items.map((i) => i.name);
       /* run 1 listed this as "to verify". Proven here: Storage read covers list. */
@@ -2236,9 +2238,26 @@ async function main() {
       await GAP('BREAK-IT 3 (run-1 L, verified): a homeowner lists the photos folder too',
         listAll(ref(st.client, 'live/sites/liveBk3M/photos')).then((r) => must(names(r).includes('phTeamOnly'), 'not listed')), true);
       await INV('BREAK-IT 3: a crew still DENIED listing the costs folder', listAll(ref(st.sub, 'live/sites/liveBk3M/costs')), false);
-      await GAP('BREAK-IT 3 (S7): a builder without Money lists and opens receipts and paper signatures (costs folder; Firestore costs need Money)',
-        listAll(ref(st.builder2, 'live/sites/liveGate/costs')).then((r) => must(names(r).includes('bk3rcpt'), 'not listed'))
-          .then(() => getBytes(ref(st.builder2, 'live/sites/liveGate/costs/bk3rcpt'))), true);
+      /* S7 fixed: receipts and paper signatures follow Firestore costs (moneyOk): a builder with Money. */
+      const png3m = { contentType: 'image/png', customMetadata: { uploader: U.builder2 } };
+      await INV('BREAK-IT 3 (S7) fixed: a builder without Money DENIED listing receipts and paper signatures (costs folder)',
+        listAll(ref(st.builder2, 'live/sites/liveGate/costs')), false);
+      await INV('BREAK-IT 3 (S7) fixed: ... DENIED opening one',
+        getBytes(ref(st.builder2, 'live/sites/liveGate/costs/bk3rcpt')), false);
+      await INV('BREAK-IT 3 (S7) fixed: ... DENIED uploading one',
+        uploadBytes(ref(st.builder2, 'live/sites/liveGate/costs/bk3up'), png3, png3m), false);
+      await INV('BREAK-IT 3 (S7): a builder without Money still uploads a photo',
+        uploadBytes(ref(st.builder2, 'live/sites/liveGate/photos/bk3ph'), png3, png3m), true);
+      await INV('BREAK-IT 3 (S7): a builder without Money still uploads a team document',
+        uploadBytes(ref(st.builder2, 'live/sites/liveGate/docs-team/bk3doc'), png3, png3m), true);
+      await INV('BREAK-IT 3 (S7): the owner (no roster entry) still lists and opens receipts there',
+        listAll(ref(st.builder, 'live/sites/liveGate/costs')).then((r) => must(names(r).includes('bk3rcpt'), 'not listed'))
+          .then(() => getBytes(ref(st.builder, 'live/sites/liveGate/costs/bk3rcpt'))), true);
+      await INV('BREAK-IT 3 (S7): a builder with the moneyJob gate lists and opens receipts',
+        listAll(ref(st.builder2, 'live/sites/liveGateJ/costs')).then((r) => must(names(r).includes('bk3rcptJ'), 'not listed'))
+          .then(() => getBytes(ref(st.builder2, 'live/sites/liveGateJ/costs/bk3rcptJ'))), true);
+      await INV('BREAK-IT 3 (S7): ... and uploads one',
+        uploadBytes(ref(st.builder2, 'live/sites/liveGateJ/costs/bk3upJ'), png3, png3m), true);
       await GAP('BREAK-IT 3 (S8): an SVG (it can carry script) passes as a photo upload',
         uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos/bk3svg'), Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), { contentType: 'image/svg+xml', customMetadata: { uploader: U.client } }), true);
     }
