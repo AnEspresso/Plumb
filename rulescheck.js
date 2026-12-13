@@ -406,7 +406,7 @@ async function seed() {
     await setDoc(doc(db, 'sites/liveP/bk/b1'), { data: { id: 'b1', subName: 'Clearwater Plumbing', trade: 'plumb', start: 1, end: 2, pkToken: 'pkSECRET', note: 'gate is 1234' }, updatedAt: 1, updatedBy: 'seed' });
     await setDoc(doc(db, 'sites/liveP/bkho/b1'), { data: { id: 'b1', subName: 'Clearwater Plumbing', trade: 'plumb', start: 1, end: 2 }, updatedAt: 1, updatedBy: 'seed' });
     // #14: a packet a builder of liveD sent, and one whose creator is on no house
-    await setDoc(doc(db, 'packets/pkD1'), { createdBy: U.builder, siteId: 'liveD', expires: 4102444800000, resp: null, q: [] });
+    await setDoc(doc(db, 'packets/pkD1'), { createdBy: U.builder, siteId: 'liveD', expires: Date.now() + 30 * 864e5, resp: null, q: [] });   /* S5: links are capped at 400 days */
   });
 }
 
@@ -1811,7 +1811,7 @@ async function main() {
   await INV('#18 house: builder who is not the owner DENIED undeleting it [gap today]', updateDoc(doc(db.builder2, 'sites/liveD'), { 'meta.deleted': deleteField() }), false);
   await INV('#18 house: owner undeletes it', updateDoc(doc(db.builder, 'sites/liveD'), { 'meta.deleted': deleteField() }), true);
   /* #14: packets come from a builder of the house they name */
-  const pk = (siteId, by) => Object.assign({ createdBy: by, expires: 4102444800000, resp: null, q: [] }, siteId === undefined ? {} : { siteId });
+  const pk = (siteId, by) => Object.assign({ createdBy: by, expires: Date.now() + 30 * 864e5, resp: null, q: [] }, siteId === undefined ? {} : { siteId });
   await INV('#14 packets: builder of the house creates a packet', setDoc(doc(db.builder, 'packets/pkNew1'), pk('liveD', U.builder)), true);
   await INV('#14 packets: second builder of the house creates a packet', setDoc(doc(db.builder2, 'packets/pkNew2'), pk('liveD', U.builder2)), true);
   await INV('#14 packets: stranger DENIED a packet naming someone else\'s house [gap today]', setDoc(doc(db.stranger, 'packets/pkS1'), pk('liveD', U.stranger)), false);
@@ -2191,10 +2191,27 @@ async function main() {
 
     /* S5. Crew links. */
     const anon3 = testEnv.authenticatedContext('uid-bk3-anon', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
-    await GAP('BREAK-IT 3 (S5): an anonymous session holding an old crew link (no createdBy) makes itself its publisher and moves its expiry to 2100',
-      updateDoc(doc(anon3, 'packets/bk3Legacy'), { createdBy: 'uid-bk3-anon', expires: 4102444800000, site: 'Changed' }), true);
-    await GAP('BREAK-IT 3 (S5): a crew link may be created to last until 2100 (no cap on expires)',
-      setDoc(doc(db.builder, 'packets/bk3Long'), { expires: 4102444800000, siteId: 'liveA', createdBy: U.builder, resp: null }), true);
+    const in30 = Date.now() + 30 * 864e5;
+    await INV('BREAK-IT 3 (S5) fixed: an anonymous session holding an old crew link (no createdBy) DENIED making itself its publisher and moving its expiry to 2100',
+      updateDoc(doc(anon3, 'packets/bk3Legacy'), { createdBy: 'uid-bk3-anon', expires: 4102444800000, site: 'Changed' }), false);
+    await INV('BREAK-IT 3 (S5) fixed: ... DENIED even with an expiry inside the cap (an old link is claimed only by a builder of its house)',
+      updateDoc(doc(anon3, 'packets/bk3Legacy'), { createdBy: 'uid-bk3-anon', expires: in30, site: 'Changed' }), false);
+    await INV('BREAK-IT 3 (S5) fixed: the crew on that house DENIED claiming the old link (signed in, not anonymous)',
+      updateDoc(doc(db.sub, 'packets/bk3Legacy'), { createdBy: U.sub, site: 'Changed' }), false);
+    await INV('BREAK-IT 3 (S5) fixed: a signed-in builder of another house DENIED claiming the old link',
+      updateDoc(doc(db.stranger, 'packets/bk3Legacy'), { createdBy: U.stranger, site: 'Changed' }), false);
+    await INV('BREAK-IT 3 (S5): a builder of the house still takes over its old link, as the app\'s republish does (createdBy set to them)',
+      updateDoc(doc(db.builder2, 'packets/bk3Legacy'), { createdBy: U.builder2, site: 'Live A', t: 2 }), true);
+    await INV('BREAK-IT 3 (S5) fixed: a crew link DENIED being created to last until 2100 (expiry capped at 400 days)',
+      setDoc(doc(db.builder, 'packets/bk3Long'), { expires: 4102444800000, siteId: 'liveA', createdBy: U.builder, resp: null }), false);
+    await INV('BREAK-IT 3 (S5): a crew link is still created to last 30 days',
+      setDoc(doc(db.builder, 'packets/bk3Long'), { expires: in30, siteId: 'liveA', createdBy: U.builder, resp: null }), true);
+    await INV('BREAK-IT 3 (S5) fixed: the publisher DENIED moving their link\'s expiry to 2100',
+      updateDoc(doc(db.builder, 'packets/bk3Link'), { expires: 4102444800000 }), false);
+    await INV('BREAK-IT 3 (S5): the publisher still republishes with a fresh expiry inside the cap',
+      updateDoc(doc(db.builder, 'packets/bk3Link'), { expires: in30, t: 2 }), true);
+    await INV('BREAK-IT 3 (S5): the publisher still closes the link when the house is deleted (expires now, revoked)',
+      updateDoc(doc(db.builder, 'packets/bk3Link'), { expires: Date.now() - 1, revoked: true, siteDeleted: true }), true);
 
     /* S6. What the homeowner saw above the button is theirs to write; only its length is checked. It goes into the
        history line and the emailed receipt as "What was agreed". */
