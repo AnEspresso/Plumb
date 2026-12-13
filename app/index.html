@@ -4274,6 +4274,22 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 <div class="action-bar sheet-foot"><button class="b1 b-go btn btn-primary w-full" id="flGo" onclick="flOk()">Got it</button></div></div>
   </div>
 
+  <div class="pmodal-scrim sheet-scrim sheet-2" id="bpScrim">
+    <div class="pmodal mw-360 sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div><div class="sheet-head"><h4 id="bpTitle">Your plan</h4></div>
+<div class="sheet-body"><div id="bpBody" class="own-panel"></div></div></div>
+  </div>
+
+  <div class="pmodal-scrim sheet-scrim sheet-2" id="bsScrim">
+    <div class="pmodal mw-360 sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div><div class="sheet-head"><h4 id="bsTitle">Subscribe</h4></div>
+<div class="sheet-body" id="bsBody"></div></div>
+  </div>
+
+  <div class="pmodal-scrim sheet-scrim sheet-2" id="bhScrim">
+    <div class="pmodal mw-360 sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div><div class="sheet-head"><h4 id="bhTitle">Add a second house?</h4></div>
+<div class="sheet-body"><p id="bhBody" class="fs-sm lh-15 c-ink-2 mt-0 ml-1 mr-1 mb-3"></p></div>
+<div class="action-bar sheet-foot" id="bhFoot"></div></div>
+  </div>
+
   <div class="pmodal-scrim sheet-scrim" id="newSiteScrim">
     <div class="pmodal sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div>
       <div class="sheet-head"><h4 id="nsTitle">Add a house</h4></div>
@@ -5282,7 +5298,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.586.0 - Billing screens for extra accounts, off until switched on';   /* 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.587.0 - Billing plan screens, off until switched on';   /* 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -5302,8 +5318,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1799985600000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.586.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1799989200000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.587.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -7350,7 +7366,8 @@ function ocSecondary(){const f=_ocSecondary;if(typeof f!=='function'){ocCancel()
 function ocConfirm(){const f=_ocAction;_ocAction=null;_ocCancel=null;_ocSecondary=null;document.getElementById('confirmScrim').classList.remove('show');if(typeof f==='function')try{f();}catch(e){console.warn('openConfirm action failed',e);}}
 const US_STATES=['AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC'];
 function openNewSite(){if(!canGate('jobs')){toast('Adding a house is off for this role');return;}
-  if(billPhoneGate(openNewSite))return;   /* PR 2b: the phone code step before a company's free house (off unless switched on) */document.getElementById('nsName').value='';document.getElementById('nsStreet').value='';document.getElementById('nsCity').value='';
+  if(billPhoneGate(openNewSite))return;   /* PR 2b: the phone code step before a company's free house (off unless switched on) */
+  if(billSecondGate(openNewSite))return;   /* PR 3: ask the server first; a house that would be read-only gets the second-house sheet */document.getElementById('nsName').value='';document.getElementById('nsStreet').value='';document.getElementById('nsCity').value='';
   const st=document.getElementById('nsState');if(st)st.value='';
   const n=(state.projects||[]).length;
   const t=document.getElementById('nsTitle');const h=document.getElementById('nsHint');
@@ -8162,6 +8179,214 @@ function billFlagNote(p){
 function flOk(){const s=document.getElementById('flScrim');if(s)s.classList.remove('show');
   if(_flSite){const m=_flSeen();m[_flSite.id]=_flSite.until;try{localStorage.setItem('plumb.flagSeen',JSON.stringify(m));}catch(e){}}
   _flSite=null;}
+/* ════ Billing PR 3: the plan screens (Agency's second version, 12/13, word for word; {braces} are filled in) ════
+   Company owner: the Your plan row in Settings and its screen, the Subscribe screen, the second-house sheet, and on
+   Home the failing-card and plan-ended banners. Everyone on a read-only house (bill.open false) gets a banner for
+   their role; crews and homeowners never see money, price or plan words. Nothing shows unless settings/billing.mode
+   is 'live'. Values come from the server: settings/billing.price ('$99'), .retryWindow ('2 weeks'), .taxLine (true
+   only with Stripe Tax on), and billing/{org} (state, paidThrough, cancelAt, compUntil, foundingPrice, foundingEnds).
+   Stripe itself (billingCheckout, billingPortal) comes in the next PRs; until then the switch stays off. */
+Object.assign(BILL_WORDS,{
+  plan:{row:'Your plan',free:'Your first house is free. A second house needs a plan.',
+    startedFree:'Free for now. We email you 30 days before any change.',
+    comp:function(d){return 'Free until '+d+'. We email you first.';},
+    compNoDate:'The pilot is free. We email you 30 days before any charge. You are never charged automatically.',
+    subscribed:function(p,d){return p+' a month. Paid through '+d+'.';},
+    founding:function(fp,fe){return 'Founding price: '+fp+' a month. Locked until '+fe+'.';},
+    failing:'Payment failed. Tap to fix your card.',
+    cancelled:function(d){return 'Ends '+d+'. Houses stay open until then.';},
+    ended:'Plan ended. Your first house stays free. Tap to subscribe.',
+    subscribe:'Subscribe',card:'Card and invoices',cancel:'To cancel, email support@siteplumb.com',
+    cancelSubject:'Cancel my SitePlumb plan',cancelBody:function(c){return 'Company: '+c;}},
+  sub:{title:'Subscribe',big:function(p){return p+' a month';},under:'For your whole company.',
+    inc1:'Every house.',inc2:'Every teammate.',inc3:'Crews and homeowners never pay.',
+    fine:'Billed monthly by card. To cancel, email support@siteplumb.com. Your plan runs to the end of the month you paid for. No refund for the current month.',
+    tax:'Sales tax is added where it applies.',above:'Your first house is free. Subscribing opens all your houses.',button:'Subscribe',
+    secure:'You pay on Stripe’s secure page. SitePlumb never sees your card.',notNow:'Not now',
+    foundingBig:function(fp){return 'Founding price: '+fp+' a month';},
+    foundingUnder:function(fe,p){return 'You’re one of our first 20 builders. Locked until '+fe+'. After that, '+p+' a month. We email you 30 days before.';},
+    paid:'You’re subscribed. Every house is open.',checking:'Checking your payment...',
+    slow:'Still checking. This can take a minute. Your houses open when it clears.',closed:'No charge was made.'},
+  second:{title:'Add a second house?',body:function(p){return 'Your first house is free. Each house after that needs a plan, '+p+' a month.';},
+    subscribe:'Subscribe',notNow:'Not now',mateTitle:'A second house needs a plan.',
+    mateBody:function(o){return 'Ask '+o+' to subscribe.';},ok:'OK'},
+  failing:{title:'Your payment didn’t go through',
+    body:function(w){return 'Everything still works. We keep trying for about '+w+'. If it still fails, your other houses go read-only.';},
+    button:'Fix card',back:'Payment received. Every house is open.'},
+  ro:{title:'This house is read-only',
+    owner:'Your plan ended. You can read it and download it. You can’t add or change anything until you subscribe.',
+    subscribe:'Subscribe',download:'Download this house',
+    mate:function(o){return 'Your company’s plan needs attention. Ask '+o+'. You can still read it and download it.';},
+    crew:function(b){return 'You can read it. Changes are on hold. Check with '+b+'.';},
+    home:function(b){return 'You can read it, download it, and still approve or reply. Some changes are on hold. Check with '+b+'.';},
+    refused:'Not saved. This house is read-only. Your change is still on this phone.',
+    invite:'You can’t invite anyone to a read-only house.'},
+  lapse:{title:'Your plan ended',body:'Your first house stays free. Your other houses are read-only. Nothing is deleted.',button:'Subscribe'}});
+
+/* the company's billing record (billing/{org}: the rules let its builders read it; only the server writes it) */
+const BillCo={d:null,id:null,_at:0,_p:null,
+  load(force){const id=(function(){try{return Org.id();}catch(e){return null;}})();
+    if(!id||!(typeof Sync!=='undefined'&&Sync.ready&&Sync.ready()&&Sync.db))return Promise.resolve(this.d);
+    if(!force&&this.id===id&&Date.now()-this._at<60000)return Promise.resolve(this.d);
+    if(this._p)return this._p;const self=this;
+    this._p=Sync.db.collection('billing').doc(id).get().then(s=>{self.d=(s&&s.exists)?(s.data()||{}):null;self.id=id;self._at=Date.now();})
+      .catch(()=>{}).then(()=>{self._p=null;try{billSeenState();}catch(e){}return self.d;});
+    return this._p;}};
+function billLive(){try{return appMode()==='real'&&!!BillGate.s&&BillGate.s.mode==='live';}catch(e){return false;}}
+/* read the switches and the company record when the app opens or comes back, then redraw what shows them */
+let _billRefAt=0;
+function billRefresh(force){
+  if(!(typeof appMode==='function'&&appMode()==='real'))return;
+  if(!force&&Date.now()-_billRefAt<60000)return;_billRefAt=Date.now();
+  Promise.resolve(BillGate.load()).then(()=>{if(!billLive())return;return BillCo.load(force);}).then(()=>{
+    if(!billLive())return;
+    if(_billPend){const k=_billPend;_billPend=null;try{billReturn(k);}catch(e){}}
+    try{if(document.getElementById('overview').classList.contains('show'))renderToday();}catch(e){}}).catch(()=>{});}
+function billDate(ts){try{return new Date(Number(ts)).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'});}catch(e){return '';}}
+function billPrice(){const p=BillGate.s&&BillGate.s.price;return p?String(p):'';}
+function billPlanState(b,now){b=b||{};now=now||Date.now();const s=b.state||'free';
+  if(s==='subscribed')return b.cancelAt?'cancelled':'subscribed';
+  if(s==='founding')return b.cancelAt?'cancelled':'founding';
+  if(s==='pastDue')return 'failing';
+  if(s==='comp'){if(b.compUntil==null)return 'compNoDate';return Number(b.compUntil)>now?'comp':'ended';}
+  if(s==='startedWhileFree')return 'startedFree';
+  if(s==='ended')return 'ended';
+  return 'free';}
+/* the state line, or null when a value it needs isn't set yet (the line is never shown with a blank) */
+function billPlanLine(b,now){const W=BILL_WORDS.plan;b=b||{};const k=billPlanState(b,now);
+  switch(k){
+    case 'subscribed':return (billPrice()&&b.paidThrough)?W.subscribed(billPrice(),billDate(b.paidThrough)):null;
+    case 'founding':return (b.foundingPrice&&b.foundingEnds)?W.founding(String(b.foundingPrice),billDate(b.foundingEnds)):null;
+    case 'cancelled':return W.cancelled(billDate(b.cancelAt));
+    case 'comp':return W.comp(billDate(b.compUntil));
+    default:return W[k];}}
+function billOwner(){try{return billLive()&&isOrgOwner();}catch(e){return false;}}
+function billPlanRowHTML(){
+  if(!billOwner())return '';const line=billPlanLine(BillCo.d);if(!line)return '';
+  return SET_LIST_ROW(BILL_WORDS.plan.row,line,'closeSettings();openBillPlan()');}
+function openBillPlan(){if(!billOwner())return;const W=BILL_WORDS.plan;const b=BillCo.d||{};const k=billPlanState(b);
+  const T=document.getElementById('bpTitle'),B=document.getElementById('bpBody');if(!T||!B)return;
+  T.textContent=billPlanLine(b)||W.row;
+  let h='';
+  if(k==='free'||k==='ended')h+=SET_LIST_ROW(W.subscribe,'','closeBillPlan();openBillSub()');
+  if(k==='subscribed'||k==='founding'||k==='failing')h+=SET_LIST_ROW(W.card,'','billPortal()');
+  if(k==='subscribed'||k==='founding'){
+    const co=String((orgPrefs()||{}).company||'');
+    h+=SET_LINK_ROW(W.cancel,'','mailto:support@siteplumb.com?subject='+encodeURIComponent(W.cancelSubject)+'&body='+encodeURIComponent(W.cancelBody(co)));}
+  B.innerHTML=h;document.getElementById('bpScrim').classList.add('show');logEvent('billPlanOpened',k);}
+function closeBillPlan(){const s=document.getElementById('bpScrim');if(s)s.classList.remove('show');}
+/* The Subscribe screen. Its button and Card and invoices go to Stripe through billingCheckout and billingPortal
+   (the next PRs); a failed call is logged, and the words for it come from Agency first. */
+let _bsBack=null;
+function billSubHTML(){const W=BILL_WORDS.sub;const b=BillCo.d||{};const p=billPrice();
+  const found=!!(b.foundingPrice&&b.foundingEnds)&&billPlanState(b)!=='subscribed';
+  let h='<p class="fs-xl fw-700 mt-0 ml-1 mr-1 mb-1">'+esc(found?W.foundingBig(String(b.foundingPrice)):W.big(p))+'</p>'
+    +'<p class="fs-sm c-ink-2 mt-0 ml-1 mr-1 mb-3">'+esc(found?W.foundingUnder(billDate(b.foundingEnds),p):W.under)+'</p>'
+    +'<p class="fs-sm mt-0 ml-1 mr-1 mb-3">'+esc(W.inc1)+'<br>'+esc(W.inc2)+'<br>'+esc(W.inc3)+'</p>'
+    +'<p class="fs-xs c-ink-3 mt-0 ml-1 mr-1 mb-3">'+esc(W.fine)+(BillGate.s&&BillGate.s.taxLine===true?' '+esc(W.tax):'')+'</p>'
+    +'<p class="fs-sm mt-0 ml-1 mr-1 mb-2">'+esc(W.above)+'</p>'
+    +'<button type="button" class="b1 b-go btn btn-primary w-full" id="bsGo" onclick="billCheckout()">'+esc(W.button)+'</button>'
+    +'<p class="fs-xs c-ink-3 mt-2 ml-1 mr-1 mb-2">'+esc(W.secure)+'</p>'
+    +'<button type="button" class="la-link d-block mt-1 mx-auto btn btn-quiet" onclick="closeBillSub()">'+esc(W.notNow)+'</button>';
+  return h;}
+function openBillSub(){if(!billOwner()||!billPrice())return;
+  document.getElementById('bsTitle').textContent=BILL_WORDS.sub.title;document.getElementById('bsBody').innerHTML=billSubHTML();
+  document.getElementById('bsScrim').classList.add('show');logEvent('billSubOpened','');}
+function closeBillSub(){const s=document.getElementById('bsScrim');if(s)s.classList.remove('show');_bsBack=null;}
+async function billCheckout(){
+  try{const r=await fnCall('billingCheckout',{orgId:Org.id()});if(r&&r.url&&/^https:\/\/checkout\.stripe\.com\//.test(String(r.url))){location.href=r.url;return;}
+    logEvent('billCheckoutNoUrl','');}catch(e){try{trapError('caught','billingCheckout: '+String((e&&e.message)||e).slice(0,120),'bill');}catch(x){}}}
+async function billPortal(){
+  try{const r=await fnCall('billingPortal',{orgId:Org.id()});if(r&&r.url&&/^https:\/\/billing\.stripe\.com\//.test(String(r.url))){location.href=r.url;return;}
+    logEvent('billPortalNoUrl','');}catch(e){try{trapError('caught','billingPortal: '+String((e&&e.message)||e).slice(0,120),'bill');}catch(x){}}}
+/* back from Stripe: ?bill=done or ?bill=cancel on the return address (set by billingCheckout) */
+function billReturn(kind){const W=BILL_WORDS.sub;
+  if(kind==='cancel'){toast(W.closed);return;}
+  if(kind!=='done')return;
+  document.getElementById('bsTitle').textContent=W.title;
+  document.getElementById('bsBody').innerHTML='<p class="fs-sm mt-0 ml-1 mr-1 mb-3" id="bsWait">'+esc(W.checking)+'</p>';
+  document.getElementById('bsScrim').classList.add('show');
+  const t0=Date.now();_bsBack=t0;
+  (function tick(){if(_bsBack!==t0)return;BillCo.load(true).then(()=>{if(_bsBack!==t0)return;if(!billReturnTick(t0))setTimeout(tick,3000);});})();}
+function billReturnTick(t0){const W=BILL_WORDS.sub;const k=billPlanState(BillCo.d);const el=document.getElementById('bsBody');if(!el)return true;
+  if(k==='subscribed'||k==='founding'){el.innerHTML='<p class="fs-sm mt-0 ml-1 mr-1 mb-3">'+esc(W.paid)+'</p>';_bsBack=null;try{billSeenState();}catch(e){}return true;}
+  el.innerHTML='<p class="fs-sm mt-0 ml-1 mr-1 mb-3" id="bsWait">'+esc(Date.now()-t0>=60000?W.slow:W.checking)+'</p>';
+  return Date.now()-t0>15*60000;}
+let _billPend=null;   /* the ?bill= the app opened with, shown once the switches and the company record are read */
+function billReturnFromUrl(){try{const u=new URL(location.href);const k=u.searchParams.get('bill');if(!k)return;
+  u.searchParams.delete('bill');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);
+  if(k==='done'||k==='cancel'){_billPend=k;_billRefAt=0;}}catch(e){}}
+try{if(typeof location!=='undefined'&&typeof history!=='undefined')billReturnFromUrl();}catch(e){}
+if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{billRefresh();}catch(e){}}});
+/* the payment-received toast: once, when this phone last saw the card failing and now sees it paid */
+function billSeenState(){if(!billOwner())return;const k=billPlanState(BillCo.d);let was='';try{was=localStorage.getItem('plumb.billSeen')||'';}catch(e){}
+  if(was==='pastDue'&&(k==='subscribed'||k==='founding'))toast(BILL_WORDS.failing.back);
+  try{localStorage.setItem('plumb.billSeen',k==='failing'?'pastDue':k);}catch(e){}}
+
+/* names: the company owner (for a teammate) and the house's builder (for a crew or homeowner), as stamped on houses */
+function billOwnerName(){try{const rec=(Org._cache||{})[Org.id()];const ou=rec&&rec.data&&rec.data.owner;if(!ou)return '';
+  for(const p of (state.projects||[])){const mi=(p.memberInfo||(p.meta&&p.meta.memberInfo)||{})[ou];if(mi&&mi.name)return String(mi.name);}}catch(e){}return '';}
+function billBuilderName(p){try{const mi=(p&&(p.memberInfo||(p.meta&&p.meta.memberInfo)))||{};const m=(p&&p.members)||{};
+  const bs=Object.keys(m).filter(u=>m[u]==='builder');
+  const own=bs.find(u=>mi[u]&&(mi[u].rpRole==='owner'||mi[u].owner===true))||bs.find(u=>mi[u]&&mi[u].name);
+  return own&&mi[own]&&mi[own].name?String(mi[own].name):'';}catch(e){return '';}}
+
+/* the second-house sheet: asked of the server (billingNextHouse) before the house is made, so Not now adds nothing */
+let _bhCont=null,_bhPass=false;
+function billSecondGate(cont){
+  if(_bhPass){_bhPass=false;return false;}
+  if(!billLive())return false;
+  let orgId=null;try{orgId=Org.id();}catch(e){}
+  fnCall('billingNextHouse',{orgId}).then(r=>{
+    if(!r||r.mode!=='live'||r.open!==false){billSecondGo(cont);return;}
+    billSecondOpen(cont);
+  }).catch(()=>{billSecondGo(cont);});   /* offline: the server still decides, and the banner explains */
+  return true;}
+function billSecondGo(cont){_bhPass=true;try{if(typeof cont==='function')cont();}finally{_bhPass=false;}}
+function billSecondOpen(cont){const W=BILL_WORDS.second;_bhCont=cont||null;
+  const T=document.getElementById('bhTitle'),B=document.getElementById('bhBody'),F=document.getElementById('bhFoot');if(!T||!B||!F)return;
+  if(billOwner()&&billPrice()){
+    T.textContent=W.title;B.textContent=W.body(billPrice());
+    F.innerHTML='<button class="b1 b-go btn btn-primary w-full" onclick="billSecondSubscribe()">'+esc(W.subscribe)+'</button>'
+      +'<button class="la-link d-block mt-2 mx-auto btn btn-quiet" onclick="billSecondNotNow()">'+esc(W.notNow)+'</button>';
+  }else{
+    const o=billOwnerName();
+    T.textContent=W.mateTitle;B.textContent=o?W.mateBody(o):'';
+    F.innerHTML='<button class="b1 b-go btn btn-primary w-full" onclick="billSecondNotNow()">'+esc(W.ok)+'</button>';
+  }
+  document.getElementById('bhScrim').classList.add('show');logEvent('billSecondShown',billOwner()?'owner':'mate');}
+function billSecondNotNow(){const s=document.getElementById('bhScrim');if(s)s.classList.remove('show');_bhCont=null;}
+function billSecondSubscribe(){billSecondNotNow();openBillSub();}
+
+/* Home: the owner's failing-card and plan-ended banners */
+function billHomeBannersHTML(){
+  if(!billOwner())return '';const k=billPlanState(BillCo.d);
+  if(k==='failing'){const W=BILL_WORDS.failing;const win=BillGate.s&&BillGate.s.retryWindow;if(!win)return '';
+    return '<div class="pkt-banner warn mb-3" id="billFailBanner"><b>'+esc(W.title)+'</b><br>'+esc(W.body(String(win)))
+      +'<button type="button" class="b1 b-go btn btn-primary w-full mt-2" onclick="billPortal()">'+esc(W.button)+'</button></div>';}
+  if(k==='ended'){const W=BILL_WORDS.lapse;
+    return '<div class="pkt-banner warn mb-3" id="billLapseBanner"><b>'+esc(W.title)+'</b><br>'+esc(W.body)
+      +(billPrice()?'<button type="button" class="b1 b-go btn btn-primary w-full mt-2" onclick="openBillSub()">'+esc(W.button)+'</button>':'')+'</div>';}
+  return '';}
+
+/* the read-only house: one banner, written for each role; the free first house is never read-only */
+function billReadOnly(pid){try{const b=(Sync._bill||{})[String(pid)];return !!(b&&b.open===false);}catch(e){return false;}}
+function billHouseBannerHTML(p){
+  if(!p||!billLive()||!billReadOnly(p.id))return '';const W=BILL_WORDS.ro;const r=siteRoleFor(p);
+  let body='',acts='';
+  if(r==='client'){const n=billBuilderName(p);if(!n)return '';body=W.home(n);}
+  else if(r==='sub'||r==='subs'){const n=billBuilderName(p);if(!n)return '';body=W.crew(n);}
+  else if(billOwner()){body=W.owner;
+    acts=(billPrice()?'<button type="button" class="b1 b-go btn btn-primary w-full mt-2" onclick="openBillSub()">'+esc(W.subscribe)+'</button>':'')
+      +'<button type="button" class="la-link d-block mt-2 mx-auto btn btn-quiet" onclick="houseExportMenu(\''+esc(String(p.id))+'\')">'+esc(W.download)+'</button>';}
+  else{const o=billOwnerName();if(!o)return '';body=W.mate(o);}
+  return '<div class="pkt-banner warn mb-3 bill-ro"><b>'+esc(W.title)+'</b><br>'+esc(body)+acts+'</div>';}
+/* a new code on a read-only house: the rules refuse it, so say why first */
+function billInviteBlocked(pid){if(!billLive()||!billReadOnly(pid))return false;toast(BILL_WORDS.ro.invite);return true;}
+/* a save the server refused on a read-only house: Sync keeps the phone's copy (set aside, not resent until it changes) */
+function billRefusedWord(sid,role){if(!billLive()||!billReadOnly(sid))return null;
+  let r=role;if(!r){try{r=siteRoleFor((state.projects||[]).find(x=>String(x.id)===String(sid)));}catch(e){}}
+  return r==='client'?null:BILL_WORDS.ro.refused;}
 /* A reset or verify link carries a one-shot credential with a short life. When
    one arrives, NOTHING may take the screen ahead of it: the install gate lives
    at z-index 220 and the reset modal at 119, so the gate covered the dialog
@@ -8983,6 +9208,7 @@ function renderSettings(){
   rows+=SET_LIST_ROW('Report a problem or idea',_fbn?(_fbn+' open '+(_fbn===1?'item':'items')):'Share a bug or suggestion with the team','closeSettings();openFeedback()');
   try{if(_evNeeded())rows+=SET_LIST_ROW('Confirm your email','Unconfirmed - this is what makes Forgot password work','closeSettings();evOpenFromSettings()');}catch(e){}
   if(role==='builder'&&hat!=='client'&&hat!=='sub'&&!onClient){
+    rows+=billPlanRowHTML();   /* PR 3: Your plan, company owner only, above Free Zoom setup (Agency item 1) */
     rows+=SET_LINK_ROW('Free Zoom setup','Your first house, set up with you on a call. The call is free.','mailto:hello@siteplumb.com?subject=Zoom%20onboarding');
     rows+=SET_LINK_ROW('Email SitePlumb','hello@siteplumb.com','mailto:hello@siteplumb.com');
     rows+=SET_LINK_ROW('siteplumb.com','How SitePlumb works','https://siteplumb.com',1);
@@ -10096,6 +10322,7 @@ async function createInvite(role,subId,opts){opts=opts||{};
     openTeamInvite(opts);
     return;}
   const p=P();let name='',trade='',subId2='';
+  if(billInviteBlocked(String(p.id)))return;   /* PR 3: no new code on a read-only house */
   if(billEmailGate(String(p.id),()=>createInvite(role,subId,opts)))return;   /* PR 2b: as for team codes */
   if(role==='sub'){const s=p.subs.find(x=>x.id===subId);if(!s)return;name=s.name;trade=s.specialty;subId2=String(s.id);
     if((p.invites||[]).some(i=>i.role==='sub'&&inviteMatchesSub(i,s)&&i.status!=='revoked')){toast(name+' already has an invite');return;}}
@@ -11225,7 +11452,7 @@ function houseHTML(p){
     }catch(e){}
     if(isBuilder&&canGate('moneyJob')&&money&&money.indexOf('No money')<0)meta.push(money);
   }
-  let h='<div class="pkt-strip '+(n?'warn':'ok')+'"><div class="st">'+esc(stripSt)+'</div>'+(meta.length?('<div class="meta">'+meta.map(esc).join('<br>')+'</div>'):'')+'</div>';
+  let h=billHouseBannerHTML(p)+'<div class="pkt-strip '+(n?'warn':'ok')+'"><div class="st">'+esc(stripSt)+'</div>'+(meta.length?('<div class="meta">'+meta.map(esc).join('<br>')+'</div>'):'')+'</div>';
   h+=buildBriefRowHTML(p);
   if(issues.length){
     _houseFacts=issues;
@@ -11546,6 +11773,7 @@ function renderToday(){
   const soon=comingUpItems(projs,3);
   const nxt=nextPacketDecision(projs);
   let h=termsNoteHTML();   /* 2.526.0 */
+  h+=billHomeBannersHTML();try{billRefresh();}catch(e){}   /* PR 3: the owner's failing-card and plan-ended banners */
   if(nxt){
     h+='<div class="sec"><h2>Next packet</h2></div>';
     h+='<div class="ov-panel"><div class="row row-tap ny-next-row" onclick="'+nxt.go+'"><div class="row-main"><div class="row-title">'+esc(nxt.tradeLabel)+'</div><div class="row-sub ny-next-site">'+esc(nxt.site)+'</div><div class="row-sub">'+esc(nxt.detail)+'</div></div><span class="row-aside">'+esc(nxt.label)+'</span><span class="row-chev">\u203a</span></div></div>';   /* 2.544.0: the street sits on its own line (the middle dot is gone), same words */
@@ -12758,7 +12986,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
         try{trapError('rules','Save refused ('+op.kind+(op.sub?' '+op.sub:'')+'): '+String((e&&(e.code||e.message))||'').slice(0,100),'Sync._pushOne');}catch(_){}
       }
     }
-    if(fresh){this._refusedShow();try{toast(NOT_SAVED_TOAST);}catch(e){}}
+    if(fresh){this._refusedShow();try{toast(billRefusedWord(id)||NOT_SAVED_TOAST);}catch(e){}}   /* PR 3: a read-only house says why */
     if(renum)this._pushAgain[id]=p;
     await this._f2Tidy(p,id,sh);
     this._saveBase();
@@ -14675,7 +14903,7 @@ function renderSubView(){
   if(nav)nav.style.display='none';
   const backHouse=(subTab==='selections'||subTab==='docs'||subTab==='packet');
   const head=`<button class="sv-back" onclick="${backHouse?'subGo(\'todo\')':'subBackToList()'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>${backHouse?'House':'Houses'}</button>
-   <h2 class="title-sheet">${esc(p.street||p.name)}</h2>`;
+   <h2 class="title-sheet">${esc(p.street||p.name)}</h2>`+billHouseBannerHTML(p);   /* PR 3 */
   if(subTab==='selections'){
     const myCats=SUB_SEL_CATS[tr.id]||[];const mySels=(p.selections||[]).filter(s=>myCats.includes(s.cat));
     body.innerHTML=head+`<div class="sec"><h2>Selections on your scope</h2></div>`+
@@ -17883,7 +18111,7 @@ function renderClient(){
     h+=(p.docs||[]).filter(docAudClient).map(d=>`<div class="doc" onclick="openDocFile('${p.id}','${esc(d.fileId||'')}','${esc(d.fileUrl||'')}')"><div class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4"/></svg></div><div class="info"><div class="n">${esc(d.n)}</div><div class="m">${esc(d.m)}</div></div><div class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></div></div>`).join('')||`<div class="empty">No documents shared yet.</div>`;
   }
 
-  document.getElementById('clBody').innerHTML=h;
+  document.getElementById('clBody').innerHTML=billHouseBannerHTML(p)+h;   /* PR 3 */
   try{
     if(_clientFocusSel){
       const hit=document.getElementById('cldec-'+_clientFocusSel)||document.getElementById('clsel-'+_clientFocusSel);
@@ -24191,7 +24419,7 @@ function toggleIssue(id){const it=P().items.find(x=>x.id===id);if(!it)return;con
   if(closing&&row){row.classList.add('closing');setTimeout(apply,260);}else apply();}
 
 /* ── universal modal dismissal: tap grip, or swipe the modal down ── */
-const MODAL_CLOSERS={houseScrim:'closeHouse',logPickScrim:'closeLogPick',selScrim:'closeAddSel',payScrim:'closePayments',selNotesScrim:'closeSelNotes',infoScrim:'closeInfo',recScrim:'closeRecord',fileToScrim:'closeFileTo',jurisScrim:'closeJuris',concernScrim:'closeConcern',subScrim:'closeAddSub',subDetailScrim:'closeSubDetail',readyScrim:'closeReady',newSiteScrim:'closeNewSite',fbScrim:'closeFeedback',installScrim:'closeInstall',inspScrim:'closeInspInfo',docScrim:'closeAddDoc',signScrim:'closeSignoff',ideaScrim:'closeIdea',ledgerScrim:'closeLedgerDetail',promptScrim:'closePrompt',choiceScrim:'closeChoice',stageReviewScrim:'closeStageReview',specScrim:'closeSpec',peopleScrim:'closePeople',setupScrim:'closeSetup',startScrim:'closeStart',mailReviewScrim:'closeMailReview',settingsScrim:'closeSettings',companyScrim:'closeCompany',studioScrim:'closeTourStudio',nextScrim:'closeNextSite',schedScrim:'closeSchedule',invScrim:'closeInvoices',budgetScrim:'closeBudget',dayScrim:'closeDay',bkScrim:'closeBk',esScrim:'closeEditSites',rosterScrim:'closeSubsRoster',idleScrim:'closeIdle',hoScrim:'closeHoAccess',confirmDelScrim:'cdCancel',confirmScrim:'ocCancel',openItemsScrim:'closeOpenItems',idleSitesScrim:'closeIdleSites',pktLogScrim:'closePktLog',pkLogScrim:'closePkLog',nyAskScrim:'nyAskClose',phScrim:'phClose',ceScrim:'ceClose',flScrim:'flOk'};
+const MODAL_CLOSERS={bpScrim:'closeBillPlan',bsScrim:'closeBillSub',bhScrim:'billSecondNotNow',houseScrim:'closeHouse',logPickScrim:'closeLogPick',selScrim:'closeAddSel',payScrim:'closePayments',selNotesScrim:'closeSelNotes',infoScrim:'closeInfo',recScrim:'closeRecord',fileToScrim:'closeFileTo',jurisScrim:'closeJuris',concernScrim:'closeConcern',subScrim:'closeAddSub',subDetailScrim:'closeSubDetail',readyScrim:'closeReady',newSiteScrim:'closeNewSite',fbScrim:'closeFeedback',installScrim:'closeInstall',inspScrim:'closeInspInfo',docScrim:'closeAddDoc',signScrim:'closeSignoff',ideaScrim:'closeIdea',ledgerScrim:'closeLedgerDetail',promptScrim:'closePrompt',choiceScrim:'closeChoice',stageReviewScrim:'closeStageReview',specScrim:'closeSpec',peopleScrim:'closePeople',setupScrim:'closeSetup',startScrim:'closeStart',mailReviewScrim:'closeMailReview',settingsScrim:'closeSettings',companyScrim:'closeCompany',studioScrim:'closeTourStudio',nextScrim:'closeNextSite',schedScrim:'closeSchedule',invScrim:'closeInvoices',budgetScrim:'closeBudget',dayScrim:'closeDay',bkScrim:'closeBk',esScrim:'closeEditSites',rosterScrim:'closeSubsRoster',idleScrim:'closeIdle',hoScrim:'closeHoAccess',confirmDelScrim:'cdCancel',confirmScrim:'ocCancel',openItemsScrim:'closeOpenItems',idleSitesScrim:'closeIdleSites',pktLogScrim:'closePktLog',pkLogScrim:'closePkLog',nyAskScrim:'nyAskClose',phScrim:'phClose',ceScrim:'ceClose',flScrim:'flOk'};
 function dismissScrim(scrim){if(!scrim)return;const fn=MODAL_CLOSERS[scrim.id];if(fn&&typeof window[fn]==='function'){try{window[fn]();return;}catch(e){}}scrim.classList.remove('show');}
 /* 2.516.0 (Ink 11/17): the sheet Escape closes. A confirm on screen always wins (Escape = its cancel); otherwise the
    open sheet with the highest z-index, the later one in the page on a tie. */

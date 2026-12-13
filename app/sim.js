@@ -2803,7 +2803,7 @@ $("isOrgOwner=function(){return true;}");
 // back from Stripe
 $("BillCo.d={state:'free'};billReturn('cancel')");
 t('closed without paying: no charge was made', $("document.getElementById('toast').textContent")===B3.sub.closed);
-$("BillCo.load=function(){return Promise.resolve(BillCo.d);};billReturn('done')");
+$("window.__s3BL=BillCo.load;BillCo.load=function(){return Promise.resolve(BillCo.d);};billReturn('done')");
 t('paid: checking first', $("document.getElementById('bsScrim').classList.contains('show')")===true&&el('bsBody').textContent.indexOf(B3.sub.checking)>=0);
 $("BillCo.d={state:'subscribed'};billReturnTick(Date.now()-5000)");
 t('then subscribed', el('bsBody').textContent.indexOf(B3.sub.paid)>=0);
@@ -2873,7 +2873,7 @@ t('a homeowner’s refused save keeps the old line (their approvals still go thr
 t('the sync uses it', SRC.indexOf('billRefusedWord(')>=0);
 
 // cleanup
-$("appMode=__s3AM;BillGate.s=__s3BS;BillCo.d=__s3CO;isOrgOwner=__s3OW;Sync._bill=__s3SB;siteRoleFor=__s3SR;fnCall=__s3FN;orgPrefs=__s3OP;Org.id=__s3OI;billOwnerName=__s3ON;billBuilderName=__s3BN;localStorage.removeItem('plumb.billSeen');closeBillPlan();closeBillSub();billSecondNotNow()");
+$("BillCo.load=__s3BL;appMode=__s3AM;BillGate.s=__s3BS;BillCo.d=__s3CO;isOrgOwner=__s3OW;Sync._bill=__s3SB;siteRoleFor=__s3SR;fnCall=__s3FN;orgPrefs=__s3OP;Org.id=__s3OI;billOwnerName=__s3ON;billBuilderName=__s3BN;localStorage.removeItem('plumb.billSeen');closeBillPlan();closeBillSub();billSecondNotNow()");
 asBuilder();
 
 S('delete-contract wording');
