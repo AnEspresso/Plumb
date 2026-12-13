@@ -460,6 +460,22 @@ function billingPayHandler(name, fn) {
 exports.billingCheckout = onRequest(billingPayHandler('billingCheckout', billingPay.checkout));
 exports.billingPortal = onRequest(billingPayHandler('billingPortal', billingPay.portal));
 
+/* PR 5 (dormant until the STRIPE_WEBHOOK_SECRET secret is set): Stripe's notices set the company's plan state.
+   No sign-in: Stripe calls it. The signature on the raw body is the check; with no secret it answers 503 and changes
+   nothing. A failure answers 500 and Stripe sends the notice again. */
+const stripeWebhook = require('./lib/stripeWebhook');
+exports.billingStripeWebhook = onRequest(async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  const secret = String(process.env.STRIPE_WEBHOOK_SECRET || '').trim();
+  if (!secret) return res.status(503).json({ error: 'Stripe webhook secret is not set on the server' });
+  const ev = stripeWebhook.verify(req.rawBody, req.get('stripe-signature'), secret);
+  if (!ev) return res.status(400).json({ error: 'bad signature' });
+  try {
+    const r = await stripeWebhook.handle(db, makeStripe(), ev, {});
+    res.json({ received: true, result: r.handled ? r.state : r.skipped });
+  } catch (e) { logError('billingStripeWebhook', e, { type: String(ev.type || '') }); res.status(500).json({ error: 'not handled' }); }
+});
+
 /* PR 4: deleteAccount's plan hook. The companies this person owns; their plans end before the account goes. */
 function billingPlansFor() {
   const owned = async (uid) => (await db.collection('orgs').where('owner', '==', uid).get()).docs.map((d) => d.id);
