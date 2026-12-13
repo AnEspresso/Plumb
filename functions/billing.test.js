@@ -164,5 +164,13 @@ const run = (db, id, opt) => B.onHouseCreated(db, id, db.docs.get('sites/' + id)
   assert.strictEqual(open(st({ state: 'free', firstHouse: null }), 'h1'), false, 'a company with no free house (its creator used theirs)');
   assert.strictEqual(open(st({ state: 'something-new' }), 'h2'), false, 'an unknown state opens only the first house');
 
+  /* ---------- the trigger is wired ---------- */
+  {
+    const src = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
+    const blk = src.split('exports.billingHouseStarted')[1].split('exports.')[0];
+    assert.ok(/onDocumentCreatedWithAuthData\(\{ document: 'sites\/\{siteId\}', retry: true \}/.test(blk), 'fires once per new house, retried');
+    assert.ok(/billing\.onHouseCreated\(db, siteId, [\s\S]*?authId: event\.authId/.test(blk), 'passes the signed-in creator');
+  }
+
   console.log('billing.test.js: all passed');
 })().catch((e) => { console.error(e); process.exit(1); });

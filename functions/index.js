@@ -411,6 +411,19 @@ exports.paperTrailReceipt = onDocumentCreated({ document: 'sites/{siteId}/hist/{
   return receipts.handle(deps, event);
 });
 
+/* Billing PR 2 (Dec 13 2026, dormant): count each new house once, toward its company (or its creator's login), and
+   in 'live' mode stamp bill = { org, open } on it. settings/billing { mode: 'off' | 'count' | 'live' }; missing = off.
+   event.authId is the signed-in account that created the house. Retried on failure; billingHouses/{id} keeps a retry
+   from counting twice. */
+const { onDocumentCreatedWithAuthData } = require('firebase-functions/v2/firestore');
+const billing = require('./lib/billing');
+exports.billingHouseStarted = onDocumentCreatedWithAuthData({ document: 'sites/{siteId}', retry: true }, async (event) => {
+  const siteId = event.params.siteId;
+  try {
+    return await billing.onHouseCreated(db, siteId, event.data ? event.data.data() : null, { authId: event.authId || null });
+  } catch (e) { logError('billingHouseStarted', e, { siteId }); throw e; }
+});
+
 /* Step 3b-2 (dormant, same flags): M-11 deleteSite is a client tombstone; the first tombstone of a house with sent money
    writes the archive snapshot and a 7-year retention mark. M-9 "opened": the homeowner's app calls this once per version. */
 exports.paperTrailSiteTombstone = onDocumentUpdated('sites/{siteId}', async (event) => {
