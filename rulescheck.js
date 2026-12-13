@@ -2456,6 +2456,127 @@ async function main() {
     await INV('2.582.0 (4) crew takes its own time off back (delete)', deleteDoc(doc(db.sub, OFF + 'av_c1')), true);
   }
 
+  /* ══════════ Billing PR 1 (Dec 13 2026): billing rules, test-first ══════════
+     The server (not a phone) decides which houses are open. It writes bill = { org, open } on each house and keeps the
+     company's billing state on billing/{orgId}; Stripe's private ids live on billingPrivate/{orgId} and the webhook's
+     done-list on stripeEvents/{id}. A phone never sets, changes or removes bill. A house with bill.open false is
+     read-only for everyone on it: no house save, no record write, no new code, no upload. Reads never stop, so a
+     builder can still look and download. A house with no bill (every house today) stays exactly as it is. Denials are
+     proven by rule logic (INV_LOGIC, INV_LOGIC_CREATE, INV_RULE, INV_A1, INV_OFF), never the 1,000-expression limit. */
+  {
+    const MIB = { [U.builder]: { name: 'Dean Walsh', rpRole: 'owner' }, [U.builder2]: { name: 'Pat PM', rpRole: 'pm' },
+      [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' }, [U.client]: { name: 'Ana Ruiz' } };
+    const MEMB = { [U.builder]: 'builder', [U.builder2]: 'builder', [U.sub]: 'sub', [U.client]: 'client' };
+    const CWB = 'crew:Clearwater Plumbing';
+    const bhouse = (id, bill) => Object.assign({ mode: 'live', id, street: id, members: MEMB, memberUids: Object.keys(MEMB),
+      meta: { phase: 'framing', org: 'orgBill', memberInfo: MIB, t: 1 }, updatedAt: 1 }, bill ? { bill } : {});
+    const rowB = (data) => ({ data, updatedAt: 2, updatedBy: 'dev', updatedByUid: data.byUid || U.builder });
+    const T0B = Date.parse('2031-06-02T12:00:00');
+    const offB = (id) => ({ data: { id, subName: 'Clearwater Plumbing', trade: 'plumb', start: T0B, end: T0B + 864e5, note: 'off', t: 1, byUid: U.sub },
+      updatedAt: 1, updatedBy: 'dev_crew', updatedByUid: U.sub });
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      await setDoc(doc(sdb, 'orgs/orgBill'), { id: 'orgBill', owner: U.builder, members: { [U.builder]: 'builder', [U.builder2]: 'builder' } });
+      await setDoc(doc(sdb, 'billing/orgBill'), { status: 'trialing', trialEnd: T0B, houses: { billOpen: true, billLocked: false } });
+      await setDoc(doc(sdb, 'billingPrivate/orgBill'), { customer: 'cus_test', subscription: 'sub_test' });
+      await setDoc(doc(sdb, 'stripeEvents/evt_test1'), { type: 'invoice.paid', at: 1 });
+      await setDoc(doc(sdb, 'sites/billNone'), bhouse('billNone'));
+      await setDoc(doc(sdb, 'sites/billOpen'), bhouse('billOpen', { org: 'orgBill', open: true }));
+      await setDoc(doc(sdb, 'sites/billLocked'), bhouse('billLocked', { org: 'orgBill', open: false }));
+      for (const h of ['billOpen', 'billLocked']) {
+        await setDoc(doc(sdb, `sites/${h}/items/old1`), { data: { id: 'old1', cap: 'note', by: 'You', see: ['ho', CWB] }, updatedAt: 1, updatedBy: 'seed', updatedByUid: U.builder });
+        await setDoc(doc(sdb, `sites/${h}/docs/d1`), { data: { id: 'd1', aud: 'team', name: 'Plans' }, updatedAt: 1, updatedBy: 'seed' });
+        await setDoc(doc(sdb, `sites/${h}/crewoff/c1`), offB('c1'));
+      }
+    });
+    const SV = (d, id, root) => setDoc(doc(d, 'sites/' + id), Object.assign({ meta: { phase: 'drywall', t: 2 }, updatedAt: 2, updatedBy: 'devX' }, root || {}), { merge: true });
+    const who4 = [['owner', db.builder], ['teammate', db.builder2], ['crew', db.sub], ['homeowner', db.client]];
+
+    /* (1) a phone never sets, changes or removes bill */
+    const newHouse = (id, extra) => setDoc(doc(db.builder, 'sites/' + id), Object.assign({ mode: 'live', id, street: id,
+      members: { [U.builder]: 'builder' }, memberUids: [U.builder], meta: { org: 'orgBill', t: 1 }, updatedAt: 1, updatedBy: 'devB' }, extra || {}));
+    await INV('billing (1) a builder still creates a house (no bill)', newHouse('billNew0'), true);
+    await INV_LOGIC_CREATE('billing (1) a builder DENIED creating a house that says it is open', newHouse('billNew1', { bill: { org: 'orgBill', open: true } }));
+    await INV_LOGIC_CREATE('billing (1) a builder DENIED creating a house carrying any bill', newHouse('billNew2', { bill: {} }));
+    for (const [w, d] of who4) {
+      await INV_LOGIC(`billing (1) ${w} DENIED adding bill to a house`, SV(d, 'billNone', { bill: { org: 'orgBill', open: true } }));
+      await INV_LOGIC(`billing (1) ${w} DENIED opening a read-only house`, SV(d, 'billLocked', { bill: { org: 'orgBill', open: true } }));
+    }
+    for (const [w, d] of who4.slice(0, 2)) {
+      await INV_LOGIC(`billing (1) ${w} DENIED removing bill from a house`, SV(d, 'billOpen', { bill: deleteField() }));
+      await INV_LOGIC(`billing (1) ${w} DENIED moving a house to another company's bill`, SV(d, 'billOpen', { bill: { org: 'orgOther', open: true } }));
+    }
+    await INV('billing (1) owner still saves a house with no bill (every house today)', SV(db.builder, 'billNone'), true);
+    await INV('billing (1) owner still saves an open house, bill left as it is', SV(db.builder, 'billOpen'), true);
+    await INV('billing (1) teammate still saves an open house, bill left as it is', SV(db.builder2, 'billOpen'), true);
+
+    /* (2) a read-only house: no house save, reads still work */
+    await INV_LOGIC('billing (2) owner DENIED saving a read-only house', SV(db.builder, 'billLocked'));
+    await INV_LOGIC('billing (2) teammate DENIED saving a read-only house', SV(db.builder2, 'billLocked'));
+    for (const [w, d] of who4)
+      await INV(`billing (2) ${w} still reads a read-only house`, getDoc(doc(d, 'sites/billLocked')), true);
+
+    /* (3) records: writes refused on a read-only house, the same writes allowed on an open one and on one with no bill */
+    for (const h of ['billOpen', 'billNone'])
+      await INV(`billing (3) builder writes a note on ${h === 'billOpen' ? 'an open house' : 'a house with no bill'}`, setDoc(doc(db.builder, `sites/${h}/items/bn1`), rowB({ id: 'bn1', cap: 'x', by: 'You' })), true);
+    await INV_RULE('billing (3) builder DENIED a new note on a read-only house', setDoc(doc(db.builder, 'sites/billLocked/items/bn1'), rowB({ id: 'bn1', cap: 'x', by: 'You' })));
+    await INV_RULE('billing (3) builder DENIED editing a note on a read-only house', setDoc(doc(db.builder, 'sites/billLocked/items/old1'), rowB({ id: 'old1', cap: 'edited', by: 'You', see: ['ho', CWB] })));
+    await INV_RULE('billing (3) builder DENIED deleting a note on a read-only house', deleteDoc(doc(db.builder, 'sites/billLocked/items/old1')));
+    const crewLog = (id) => rowB({ date: id, text: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: [CWB] });
+    await INV('billing (3) crew adds a daily log on an open house', setDoc(doc(db.sub, 'sites/billOpen/logs/bl1'), crewLog('bl1')), true);
+    await INV_RULE('billing (3) crew DENIED a daily log on a read-only house', setDoc(doc(db.sub, 'sites/billLocked/logs/bl1'), crewLog('bl1')));
+    const hoNote = (id) => rowB({ id, cap: 'x', by: 'Ana Ruiz', byUid: U.client, see: ['ho'] });
+    await INV('billing (3) homeowner adds a note on an open house', setDoc(doc(db.client, 'sites/billOpen/items/bh1'), hoNote('bh1')), true);
+    await INV_RULE('billing (3) homeowner DENIED a note on a read-only house', setDoc(doc(db.client, 'sites/billLocked/items/bh1'), hoNote('bh1')));
+    for (const [w, d] of [['builder', db.builder], ['crew', db.sub], ['homeowner', db.client]])
+      await INV(`billing (3) ${w} still reads a note on a read-only house`, getDoc(doc(d, 'sites/billLocked/items/old1')), true);
+    /* the A1 lines (documents) and crew time off have their own allow lines */
+    const docRow = (id) => ({ data: { id, aud: 'team', name: 'Spec' }, updatedAt: 2, updatedBy: 'dev' });
+    await INV('billing (3) builder adds a document on an open house', setDoc(doc(db.builder, 'sites/billOpen/docs/bd1'), docRow('bd1')), true);
+    await INV_A1('billing (3) builder DENIED a document on a read-only house', setDoc(doc(db.builder, 'sites/billLocked/docs/bd1'), docRow('bd1')));
+    await INV_A1('billing (3) builder DENIED deleting a document on a read-only house', deleteDoc(doc(db.builder, 'sites/billLocked/docs/d1')));
+    await INV('billing (3) builder still reads a document on a read-only house', getDoc(doc(db.builder, 'sites/billLocked/docs/d1')), true);
+    await INV('billing (3) crew blocks time off on an open house', setDoc(doc(db.sub, 'sites/billOpen/crewoff/bo1'), offB('bo1')), true);
+    await INV_OFF('billing (3) crew DENIED blocking time off on a read-only house', setDoc(doc(db.sub, 'sites/billLocked/crewoff/bo1'), offB('bo1')));
+    await INV_OFF('billing (3) crew DENIED taking time off back on a read-only house', deleteDoc(doc(db.sub, 'sites/billLocked/crewoff/c1')));
+    await INV('billing (3) crew still reads its time off on a read-only house', getDoc(doc(db.sub, 'sites/billLocked/crewoff/c1')), true);
+
+    /* (4) no new invite codes for a read-only house */
+    const bcode = (code, siteId) => ({ code, role: 'sub', siteId, subId: 's1', name: 'Clearwater Plumbing', trade: 'plumb', mode: 'live', createdBy: U.builder, t: 1 });
+    await INV('billing (4) owner makes a crew code for an open house', setDoc(doc(db.builder, 'invites/BILLOK1'), bcode('BILLOK1', 'billOpen')), true);
+    await INV('billing (4) owner DENIED a crew code for a read-only house', setDoc(doc(db.builder, 'invites/BILLNO1'), bcode('BILLNO1', 'billLocked')), false);
+
+    /* (5) billing/{orgId}: the company's builders read it; nobody writes it from a phone. The private and webhook
+       collections are never read or written from a phone. */
+    await INV('billing (5) owner reads the company billing state', getDoc(doc(db.builder, 'billing/orgBill')), true);
+    await INV('billing (5) teammate reads the company billing state', getDoc(doc(db.builder2, 'billing/orgBill')), true);
+    for (const [w, d] of [['crew', db.sub], ['homeowner', db.client], ['stranger', db.stranger], ['another builder', db.otherBuilder], ['unauth', db.unauth]])
+      await INV(`billing (5) ${w} DENIED reading the company billing state`, getDoc(doc(d, 'billing/orgBill')), false);
+    await INV('billing (5) owner DENIED changing the billing state', setDoc(doc(db.builder, 'billing/orgBill'), { status: 'active' }, { merge: true }), false);
+    await INV('billing (5) owner DENIED creating billing state for a company', setDoc(doc(db.builder, 'billing/orgNewBill'), { status: 'active' }), false);
+    await INV('billing (5) owner DENIED deleting the billing state', deleteDoc(doc(db.builder, 'billing/orgBill')), false);
+    await INV('billing (5) owner DENIED listing billing states', getDocs(collection(db.builder, 'billing')), false);
+    await INV('billing (5) owner DENIED reading the private Stripe ids', getDoc(doc(db.builder, 'billingPrivate/orgBill')), false);
+    await INV('billing (5) owner DENIED writing the private Stripe ids', setDoc(doc(db.builder, 'billingPrivate/orgBill'), { customer: 'cus_x' }), false);
+    await INV('billing (5) owner DENIED reading the webhook done-list', getDoc(doc(db.builder, 'stripeEvents/evt_test1')), false);
+    await INV('billing (5) owner DENIED writing the webhook done-list', setDoc(doc(db.builder, 'stripeEvents/evt_fake'), { type: 'invoice.paid' }), false);
+
+    /* (6) uploads refused on a read-only house; downloads still work */
+    if (HAS_ST) {
+      const pngB = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0]);
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await uploadBytes(ref(ctx.storage(), 'live/sites/billLocked/photos/seed1'), pngB, { contentType: 'image/png', customMetadata: { uploader: U.builder } });
+      });
+      await INV('billing (6) builder uploads a photo to an open house', uploadBytes(ref(st.builder, 'live/sites/billOpen/photos/bu1'), pngB, { contentType: 'image/png' }), true);
+      await INV('billing (6) builder uploads a photo to a house with no bill', uploadBytes(ref(st.builder, 'live/sites/billNone/photos/bu1'), pngB, { contentType: 'image/png' }), true);
+      await INV('billing (6) builder DENIED uploading a photo to a read-only house', uploadBytes(ref(st.builder, 'live/sites/billLocked/photos/bu1'), pngB, { contentType: 'image/png' }), false);
+      await INV('billing (6) crew DENIED uploading a photo to a read-only house', uploadBytes(ref(st.sub, 'live/sites/billLocked/photos/bu2'), pngB, { contentType: 'image/png' }), false);
+      await INV('billing (6) builder DENIED deleting its own photo on a read-only house', deleteObject(ref(st.builder, 'live/sites/billLocked/photos/seed1')), false);
+      for (const [w, s] of [['builder', st.builder], ['homeowner', st.client]])
+        await INV(`billing (6) ${w} still downloads a photo from a read-only house`, getBytes(ref(s, 'live/sites/billLocked/photos/seed1')), true);
+    }
+  }
+
   /* ---------- report ---------- */
   await testEnv.cleanup();
   const bad = results.filter(r => !r.ok);
