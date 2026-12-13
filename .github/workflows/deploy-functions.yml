@@ -30,6 +30,8 @@ jobs:
 
       # QuickBooks (PM-44, 2.571.0): QB_ENV is the one switch. Unset = sandbox (development keys); exactly
       # 'production' = live (production keys). Both key pairs are always written, so going live changes only QB_ENV.
+      # Billing PR 4: STRIPE_SECRET_KEY (a test key, sk_test_...) turns on the payment and card pages. Unset = they answer
+      # "not set" and the app shows its "didn't open" sheet; billing stays off either way until settings/billing.mode is live.
       - name: Write runtime .env from repo secrets
         run: |
           cat > functions/.env << EOF
@@ -40,6 +42,7 @@ jobs:
           QB_ENV=${{ secrets.QB_ENV || 'sandbox' }}
           OWNER_UIDS=${{ secrets.OWNER_UIDS }}
           RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}
+          STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY }}
           ARCHIVE_BUCKET=${{ secrets.ARCHIVE_BUCKET || 'plumb-467a0-money-archive' }}
           APP_ORIGINS=https://siteplumb.com,https://www.siteplumb.com,https://anespresso.github.io
           EOF

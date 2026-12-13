@@ -7,6 +7,9 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const Module = require('module'); const _load = Module._load;   // CI installs no firebase-admin: stub the one import
+const FV = { arrayRemove: (...a) => ({ arrayRemove: a }), delete: () => ({ del: true }) };
+Module._load = function (r, ...a) { return r === 'firebase-admin/firestore' ? { FieldValue: FV } : _load.call(this, r, ...a); };
 const S = require('./lib/stripe');
 const P = require('./lib/billingPay');
 const { deleteAccount } = require('./lib/deleteAccount');

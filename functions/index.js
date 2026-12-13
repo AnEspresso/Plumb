@@ -120,7 +120,7 @@ exports.deleteAccount = onRequest(async (req, res) => {
   const user = await requireUser(req, res); if (!user) return;
   try {
     const bucket = admin.storage().bucket(process.env.PLUMB_BUCKET || 'plumb-467a0.firebasestorage.app');
-    const r = await deleteAccount(db, admin.auth(), bucket, user.uid, !!body(req).confirm, String(user.email || '').toLowerCase(), undefined, { archive: archiveSite.accountArchiver(db, admin.storage().bucket(process.env.ARCHIVE_BUCKET || 'plumb-467a0-money-archive'), admin.firestore.FieldValue) });
+    const r = await deleteAccount(db, admin.auth(), bucket, user.uid, !!body(req).confirm, String(user.email || '').toLowerCase(), undefined, { archive: archiveSite.accountArchiver(db, admin.storage().bucket(process.env.ARCHIVE_BUCKET || 'plumb-467a0-money-archive'), admin.firestore.FieldValue), plans: billingPlansFor() });
     res.json({ result: r });
   } catch (e) { logError('deleteAccount', e); res.status(500).json({ error: String(e.message || e).slice(0, 300) }); }
 });
@@ -440,6 +440,34 @@ exports.billingNextHouse = onRequest(async (req, res) => {
     res.json({ result: await billing.nextHouse(db, user.uid, org, { identityOf: billingIdentity }) });
   } catch (e) { logError('billingNextHouse', e); res.status(500).json({ error: String(e.message || e).slice(0, 300) }); }
 });
+
+/* PR 4 (dormant until settings/billing.mode is 'live' and the STRIPE_SECRET_KEY secret is set): the company owner opens
+   Stripe's payment page and card page. With no key both answer 503, and the app shows Agency's "didn't open" sheet. */
+const billingPay = require('./lib/billingPay');
+const { makeStripe } = require('./lib/stripe');
+function billingPayHandler(name, fn) {
+  return async (req, res) => {
+    if (cors(req, res)) return;
+    const user = await requireUser(req, res); if (!user) return;
+    const org = String(body(req).orgId || '').slice(0, 128) || null;
+    try {
+      const r = await fn(db, makeStripe(), user.uid, org, { identityOf: billingIdentity });
+      if (r && r.error === 'stripe-not-set') return res.status(503).json({ error: 'Stripe keys are not set on the server' });
+      res.json({ result: r });
+    } catch (e) { logError(name, e, { orgId: org }); res.status(500).json({ error: 'stripe request failed' }); }
+  };
+}
+exports.billingCheckout = onRequest(billingPayHandler('billingCheckout', billingPay.checkout));
+exports.billingPortal = onRequest(billingPayHandler('billingPortal', billingPay.portal));
+
+/* PR 4: deleteAccount's plan hook. The companies this person owns; their plans end before the account goes. */
+function billingPlansFor() {
+  const owned = async (uid) => (await db.collection('orgs').where('owner', '==', uid).get()).docs.map((d) => d.id);
+  return {
+    preview: async (uid) => billingPay.planOwned(db, await owned(uid)),
+    cancel: async (uid) => billingPay.cancelPlans(db, makeStripe(), await owned(uid)),
+  };
+}
 
 /* PR 2b (dormant with settings/billing.mode off): a homeowner joining a house is checked against other companies' free houses.
    No retry: a missed check only misses a review flag, and flag ids are fixed so a rerun adds nothing. */
