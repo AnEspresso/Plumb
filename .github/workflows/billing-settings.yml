@@ -1,9 +1,11 @@
 name: Billing settings
-# Sets settings/billing.stripePrice and settings/billing.mode, and nothing else, so the
+# Sets settings/billing.stripePrice, .price, .retryWindow and .mode, and nothing else, so the
 # test price, turning billing on and off, and the later live price are each one recorded run
 # instead of a hand edit in the Firebase console. Manual only. DRY RUN unless you pick write.
 # A price id is checked with Stripe first (found, active, monthly plan, same test/live mode as
-# the server's key). Turning billing off never needs Stripe and is never blocked.
+# the server's key). .price is the price the app shows ('$99'), always taken from that Stripe
+# price. .retryWindow fills the card-failing banner. live is refused until both are set.
+# Turning billing off never needs Stripe and is never blocked.
 # mode live turns billing on for EVERY account: each company's second new house then needs a
 # plan. Houses that exist today stay open. The log never prints a key.
 # The write is allowed only from main. Secrets: FIREBASE_SERVICE_ACCOUNT_PLUMB, STRIPE_SECRET_KEY.
@@ -14,6 +16,11 @@ on:
         description: 'Stripe price ID (price_...). Paste it from Stripe. Leave blank to keep the current one.'
         required: false
         default: ''
+      retry_window:
+        description: 'How long Stripe keeps retrying a failed card (match Stripe > Billing > Revenue recovery > Retries). keep = no change.'
+        type: choice
+        options: ['keep', '1 week', '2 weeks', '3 weeks', '1 month', '2 months']
+        default: 'keep'
       mode:
         description: 'Billing switch. keep = no change. live = billing ON for EVERY account. off = billing off.'
         type: choice
@@ -70,6 +77,7 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           BILL_PRICE: ${{ inputs.stripe_price }}
+          BILL_RETRY: ${{ inputs.retry_window }}
           BILL_MODE: ${{ inputs.mode }}
           BILL_WRITE: ${{ inputs.write }}
         run: |
