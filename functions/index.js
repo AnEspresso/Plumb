@@ -476,6 +476,18 @@ exports.billingStripeWebhook = onRequest(async (req, res) => {
   } catch (e) { logError('billingStripeWebhook', e, { type: String(ev.type || '') }); res.status(500).json({ error: 'not handled' }); }
 });
 
+/* Dec 14 (test run): a company's plan state reaches its houses. When billing/{orgId} changes (the webhook's
+   subscribed or ended, the first house), each house counted for the company gets bill.open again, so paying opens
+   the read-only houses and a lapse closes all but the first. Retried; a rerun sets the same values. */
+exports.billingReopen = onDocumentWritten({ document: 'billing/{orgId}', retry: true }, async (event) => {
+  const orgId = event.params.orgId;
+  const before = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data && event.data.after && event.data.after.exists ? event.data.after.data() : null;
+  if (!billing.billChanged(before, after)) return null;
+  try { return await billing.restampHouses(db, orgId, after, {}); }
+  catch (e) { logError('billingReopen', e, { orgId }); throw e; }
+});
+
 /* PR 4: deleteAccount's plan hook. The companies this person owns; their plans end before the account goes. */
 function billingPlansFor() {
   const owned = async (uid) => (await db.collection('orgs').where('owner', '==', uid).get()).docs.map((d) => d.id);
