@@ -1,0 +1,82 @@
+name: Billing settings
+# Sets settings/billing.stripePrice and settings/billing.mode, and nothing else, so the
+# test price, turning billing on and off, and the later live price are each one recorded run
+# instead of a hand edit in the Firebase console. Manual only. DRY RUN unless you pick write.
+# A price id is checked with Stripe first (found, active, monthly plan, same test/live mode as
+# the server's key). Turning billing off never needs Stripe and is never blocked.
+# mode live turns billing on for EVERY account: each company's second new house then needs a
+# plan. Houses that exist today stay open. The log never prints a key.
+# The write is allowed only from main. Secrets: FIREBASE_SERVICE_ACCOUNT_PLUMB, STRIPE_SECRET_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      stripe_price:
+        description: 'Stripe price ID (price_...). Paste it from Stripe. Leave blank to keep the current one.'
+        required: false
+        default: ''
+      mode:
+        description: 'Billing switch. keep = no change. live = billing ON for EVERY account. off = billing off.'
+        type: choice
+        options: ['keep', 'off', 'count', 'live']
+        default: 'keep'
+      write:
+        description: 'Pick write to change live data. dry run only shows what would change.'
+        type: choice
+        options: ['dry run', 'write']
+        default: 'dry run'
+  pull_request:
+    paths:
+      - 'scripts/billing-settings.mjs'
+      - 'scripts/billingSettings.test.mjs'
+      - 'scripts/lib/billingSettings.mjs'
+      - '.github/workflows/billing-settings.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/billing-settings.mjs'
+      - 'scripts/billingSettings.test.mjs'
+      - 'scripts/lib/billingSettings.mjs'
+      - '.github/workflows/billing-settings.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Only known values, price checked, off never blocked, no key in the log
+        run: node scripts/billingSettings.test.mjs
+
+  set:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+
+      - name: Auth with the Firebase service account
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PLUMB }}
+        run: printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+
+      - name: Set billing settings
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          BILL_PRICE: ${{ inputs.stripe_price }}
+          BILL_MODE: ${{ inputs.mode }}
+          BILL_WRITE: ${{ inputs.write }}
+        run: |
+          set -euo pipefail
+          npm i --no-save --no-audit --no-fund firebase-admin@12 >/dev/null
+          node scripts/billing-settings.mjs
+
+      - name: Remove the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
