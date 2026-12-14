@@ -2887,7 +2887,7 @@ await new Promise(r=>setTimeout(r,30));
 t('if the server can’t be asked, the house is still added (the server decides, the banner explains)', $("__s3cont")===2);
 // Dec 14 test run: billing was switched live while the app was open, and the second house was added with no
 // sheet, because the app still held the switch it read at start. The gate now reads the switch fresh first.
-$("window.__s3GL=BillGate.load;window.__s3sw={mode:'off'};BillGate.load=function(){BillGate.s=Object.assign({},__s3sw);return Promise.resolve(BillGate.s);};__s3asked=[];fnCall=function(n,d){__s3asked.push(n+':'+(d&&d.orgId));return Promise.resolve({mode:'live',open:false,free:false,state:'free'});};BillGate.s={mode:'off'}");
+$("window.__s3GL=BillGate.load;window.__s3CR=BillGate.canRead;BillGate.canRead=function(){return true;};window.__s3sw={mode:'off'};BillGate.load=function(){BillGate.s=Object.assign({},__s3sw);return Promise.resolve(BillGate.s);};__s3asked=[];fnCall=function(n,d){__s3asked.push(n+':'+(d&&d.orgId));return Promise.resolve({mode:'live',open:false,free:false,state:'free'});};BillGate.s={mode:'off'}");
 const off1=$("billSecondGate(__s3go)");
 await new Promise(r=>setTimeout(r,30));
 t('switch off: the server is not asked and the house carries on', $("__s3asked.length")===0&&$("__s3cont")===3
@@ -2901,7 +2901,9 @@ $("billSecondNotNow();__s3sw={mode:'off'};BillGate.s={mode:'live',price:'$99',re
 $("billSecondGate(__s3go)");
 await new Promise(r=>setTimeout(r,30));
 t('switched off after the app opened: the fresh switch wins and the house carries on', $("__s3asked.length")===0&&$("__s3cont")===4);
-$("BillGate.load=__s3GL");
+$("BillGate.load=__s3GL;BillGate.canRead=__s3CR");
+$("BillGate.s={mode:'off'}");
+t('signed out or offline, switch off: nothing is asked and the house opens at once', $("billSecondGate(__s3go)")===false);
 $("BillGate.s={mode:'live',price:'$99',retryWindow:'2 weeks'}");
 t('adding a house checks first', $("openNewSite.toString().indexOf('billSecondGate(')")>=0);
 

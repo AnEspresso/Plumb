@@ -8064,8 +8064,9 @@ const BILL_WORDS={
     wrongPre:'Think we got this wrong? Email ',address:'support@siteplumb.com',wrongPost:' and tell us.',ok:'Got it'}};
 /* settings/billing, read on demand (signed-in phones may read it; the rules keep it server-written) */
 const BillGate={s:null,_p:null,
+  canRead(){return typeof Sync!=='undefined'&&!!(Sync.ready&&Sync.ready()&&Sync.db);},
   load(){if(this._p)return this._p;
-    if(!(typeof Sync!=='undefined'&&Sync.ready&&Sync.ready()&&Sync.db)){if(this.s===null)this.s={};return Promise.resolve(this.s);}
+    if(!this.canRead()){if(this.s===null)this.s={};return Promise.resolve(this.s);}
     const self=this;
     this._p=Promise.race([Sync.db.collection('settings').doc('billing').get().then(d=>{self.s=(d&&d.exists)?(d.data()||{}):{};}),
       new Promise(r=>setTimeout(r,3000))]).catch(()=>{}).then(()=>{if(self.s===null)self.s={};self._p=null;return self.s;});
@@ -8370,15 +8371,19 @@ let _bhCont=null,_bhPass=false;
 function billSecondGate(cont){
   if(_bhPass){_bhPass=false;return false;}
   if(!(typeof appMode==='function'&&appMode()==='real'))return false;
+  const ask=()=>{let orgId=null;try{orgId=Org.id();}catch(e){}
+    return fnCall('billingNextHouse',{orgId}).then(r=>{
+      if(!r||r.mode!=='live'||r.open!==false){billSecondGo(cont);return;}
+      billSecondOpen(cont);
+    });};
+  if(!BillGate.canRead()){   /* signed out or offline: the switch read at start is all there is */
+    if(!billLive())return false;
+    ask().catch(()=>{billSecondGo(cont);});return true;}
   /* Dec 14 test run: billing went live while the app was open, and the app still held the switch it read at start,
      so a second house went in with no sheet. Read the switch fresh (one small read, 3 s at most) before deciding. */
   Promise.resolve(BillGate.load()).catch(()=>{}).then(()=>{
     if(!billLive()){billSecondGo(cont);return;}
-    let orgId=null;try{orgId=Org.id();}catch(e){}
-    return fnCall('billingNextHouse',{orgId}).then(r=>{
-      if(!r||r.mode!=='live'||r.open!==false){billSecondGo(cont);return;}
-      billSecondOpen(cont);
-    });
+    return ask();
   }).catch(()=>{billSecondGo(cont);});   /* offline: the server still decides, and the banner explains */
   return true;}
 function billSecondGo(cont){_bhPass=true;try{if(typeof cont==='function')cont();}finally{_bhPass=false;}}
