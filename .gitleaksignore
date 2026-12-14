@@ -1,0 +1,2 @@
+# A made-up Stripe test key in the first commit of PR 225 (billing settings test), replaced by one built at run time.
+ef2a70e76b7aa8c8e4dca64824708030e5fd56f8:scripts/billingSettings.test.mjs:stripe-access-token:10
