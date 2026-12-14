@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Billing settings (.github/workflows/billing-settings.yml). Admin SDK. DRY RUN unless BILL_WRITE=write.
- * Writes only settings/billing.stripePrice and settings/billing.mode (merge), after checking a price with Stripe.
- * Env: BILL_PRICE, BILL_MODE (keep|off|count|live), BILL_WRITE (dry run|write), STRIPE_SECRET_KEY.
+ * Writes only settings/billing.stripePrice, .price (shown in the app, from Stripe's amount), .retryWindow and .mode
+ * (merge), after checking a price with Stripe.
+ * Env: BILL_PRICE, BILL_RETRY (keep|1 week|...), BILL_MODE (keep|off|count|live), BILL_WRITE (dry run|write), STRIPE_SECRET_KEY.
  * The key is used for one read (GET /v1/prices/<id>) and is never printed.
  */
 import { createRequire } from 'module';
@@ -17,7 +18,7 @@ const { makeStripe } = require('../functions/lib/stripe.js');
 
 const apply = String(process.env.BILL_WRITE || '').trim() === 'write';
 const km = keyMode(process.env.STRIPE_SECRET_KEY);
-const inp = parseInputs({ price: process.env.BILL_PRICE, mode: process.env.BILL_MODE });
+const inp = parseInputs({ price: process.env.BILL_PRICE, mode: process.env.BILL_MODE, retry: process.env.BILL_RETRY });
 
 initializeApp({ credential: applicationDefault(), projectId: 'plumb-467a0' });
 installMoneyGuard(firestoreModule);   // M-16: repair scripts never write money

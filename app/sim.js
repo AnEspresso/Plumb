@@ -2885,8 +2885,25 @@ $("fnCall=function(){return Promise.reject(new Error('offline'));}");
 $("billSecondGate(__s3go)");
 await new Promise(r=>setTimeout(r,30));
 t('if the server can’t be asked, the house is still added (the server decides, the banner explains)', $("__s3cont")===2);
+// Dec 14 test run: billing was switched live while the app was open, and the second house was added with no
+// sheet, because the app still held the switch it read at start. The gate now reads the switch fresh first.
+$("window.__s3GL=BillGate.load;window.__s3CR=BillGate.canRead;BillGate.canRead=function(){return true;};window.__s3sw={mode:'off'};BillGate.load=function(){BillGate.s=Object.assign({},__s3sw);return Promise.resolve(BillGate.s);};__s3asked=[];fnCall=function(n,d){__s3asked.push(n+':'+(d&&d.orgId));return Promise.resolve({mode:'live',open:false,free:false,state:'free'});};BillGate.s={mode:'off'}");
+const off1=$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('switch off: the server is not asked and the house carries on', $("__s3asked.length")===0&&$("__s3cont")===3
+  &&$("document.getElementById('bhScrim').classList.contains('show')")===false, String(off1));
+$("__s3sw={mode:'live',price:'$99',retryWindow:'2 weeks'};BillGate.s={mode:'off'}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('switched live after the app opened: the switch is read fresh, the server asked, the sheet shown', $("__s3asked.join()")==='billingNextHouse:o1'
+  &&$("document.getElementById('bhScrim').classList.contains('show')")===true&&el('bhTitle').textContent===B3.second.title&&$("__s3cont")===3);
+$("billSecondNotNow();__s3sw={mode:'off'};BillGate.s={mode:'live',price:'$99',retryWindow:'2 weeks'};__s3asked=[]");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('switched off after the app opened: the fresh switch wins and the house carries on', $("__s3asked.length")===0&&$("__s3cont")===4);
+$("BillGate.load=__s3GL;BillGate.canRead=__s3CR");
 $("BillGate.s={mode:'off'}");
-t('switch off: nothing is asked', $("billSecondGate(__s3go)")===false);
+t('signed out or offline, switch off: nothing is asked and the house opens at once', $("billSecondGate(__s3go)")===false);
 $("BillGate.s={mode:'live',price:'$99',retryWindow:'2 weeks'}");
 t('adding a house checks first', $("openNewSite.toString().indexOf('billSecondGate(')")>=0);
 
@@ -8588,8 +8605,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.588.0 and Billing payment and card pages, off until switched on",/^2\.588\.0 - Billing payment and card pages, off until switched on$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.588.0'&&/CACHE\s*=\s*'plumb-v2\.588\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.589.0 and Billing switch read fresh before adding a house",/^2\.589\.0 - Billing switch read fresh before adding a house$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.589.0'&&/CACHE\s*=\s*'plumb-v2\.589\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9130,8 +9147,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.588.0 - Billing payment and card pages, off until switched on with no apostrophe, semicolon or backslash",/^2\.588\.0 - Billing payment and card pages, off until switched on/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.588.0'&&/CACHE\s*=\s*'plumb-v2\.588\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799899200000);
+t("11: version starts 2.589.0 - Billing switch read fresh before adding a house with no apostrophe, semicolon or backslash",/^2\.589\.0 - Billing switch read fresh before adding a house/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.589.0'&&/CACHE\s*=\s*'plumb-v2\.589\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1799992800000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

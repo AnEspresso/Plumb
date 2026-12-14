@@ -235,4 +235,39 @@ async function onMembersChanged(db, siteId, before, after, opt) {
   });
 }
 
-module.exports = { MODES, GRACE_MS, readSettings, readMode, normEmail, normStreet, keyOf, creatorOf, resolveOrg, houseOpen, nextHouse, onHouseCreated, onMembersChanged };
+/* Dec 14 (test run): bill.open was stamped once, when a house was counted, so a company's plan state never reached
+   its houses. When billing/{orgId} changes in a way that can move houseOpen (state, first house, comp or notice
+   dates), every house counted for the company gets bill.open again from the same rule. Only houses the server
+   stamped for this company, and only bill.open; a house counted in 'count' mode has no bill and stays as it is. */
+const BILL_FIELDS = ['state', 'firstHouse', 'compUntil', 'noticeEnds'];
+function billChanged(before, after) {
+  if (!after) return false;
+  if (!before) return true;
+  return BILL_FIELDS.some((k) => JSON.stringify(before[k] == null ? null : before[k]) !== JSON.stringify(after[k] == null ? null : after[k]));
+}
+async function restampHouses(db, orgId, b, opt) {
+  const o = opt || {};
+  const now = o.now || Date.now();
+  if (!orgId || !b) return { changed: [], checked: 0 };
+  const org = String(orgId);
+  const q = await db.collection('billingHouses').where('org', '==', org).get();
+  const changed = [];
+  for (const d of q.docs) {
+    const siteId = d.id;
+    const want = houseOpen(b, siteId, now);
+    const ref = db.doc('sites/' + siteId);
+    const did = await db.runTransaction(async (tx) => {
+      const s = await tx.get(ref);
+      if (!s.exists) return false;
+      const bill = (s.data() || {}).bill;
+      if (!bill || typeof bill !== 'object' || bill.org !== org) return false;
+      if ((bill.open !== false) === want) return false;
+      tx.update(ref, { bill: Object.assign({}, bill, { open: want }) });
+      return true;
+    });
+    if (did) changed.push(siteId);
+  }
+  return { changed, checked: q.docs.length };
+}
+
+module.exports = { MODES, GRACE_MS, readSettings, readMode, normEmail, normStreet, keyOf, creatorOf, resolveOrg, houseOpen, nextHouse, onHouseCreated, onMembersChanged, billChanged, restampHouses };
