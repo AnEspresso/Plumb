@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* Checks for the billing settings workflow (.github/workflows/billing-settings.yml): it writes only
-   settings/billing.stripePrice and settings/billing.mode, only known values, checks a price with Stripe before
+   settings/billing.stripePrice, .price (the app's words, from Stripe), .retryWindow and .mode, only known values, checks a price with Stripe before
    it is used, never blocks turning billing off, warns that live is for every account, and never prints the key.
    No packages, no network. Run: node scripts/billingSettings.test.mjs */
 import assert from 'assert';
-import { MODES, parseInputs, priceToCheck, priceFacts, planChange, report, keyMode } from './lib/billingSettings.mjs';
+import { MODES, RETRY_WINDOWS, parseInputs, priceToCheck, priceFacts, planChange, report, keyMode, shownPrice } from './lib/billingSettings.mjs';
 
 const P = 'price_1UmNdMDTlw7lwiO7PUzM5XUY';
 const KEY = ['sk', 'test', 'notArealKeySECRETvalue'].join('_');   /* built at run time so the secret scan sees no key shape */
@@ -34,10 +34,10 @@ t('trims spaces around a pasted price id', () => {
 t('a new price is checked with Stripe: the id to check is the new one', () => {
   assert.equal(priceToCheck(parseInputs({ price: P, mode: 'keep' }), {}), P);
 });
-t('a new price that Stripe confirms writes only stripePrice', () => {
+t('a new price that Stripe confirms writes stripePrice and the price the app shows, nothing else', () => {
   const r = plan({ mode: 'off' }, { price: P, mode: 'keep' }, good());
   assert.equal(r.ok, true, r.reasons.join('; '));
-  assert.deepEqual(r.update, { stripePrice: P });
+  assert.deepEqual(r.update, { stripePrice: P, price: '$99' });
 });
 t('refuses a price Stripe does not find, or one it could not check', () => {
   assert.equal(plan({}, { price: P, mode: 'keep' }, good({ found: false })).ok, false);
@@ -66,12 +66,12 @@ t('live needs a price: refused with none set and none given', () => {
 });
 t('live with the price already set checks that price with Stripe', () => {
   assert.equal(priceToCheck(parseInputs({ price: '', mode: 'live' }), { stripePrice: P }), P);
-  const r = plan({ mode: 'off', stripePrice: P }, { price: '', mode: 'live' }, good());
+  const r = plan({ mode: 'off', stripePrice: P, price: '$99', retryWindow: '2 weeks' }, { price: '', mode: 'live' }, good());
   assert.equal(r.ok, true, r.reasons.join('; '));
   assert.deepEqual(r.update, { mode: 'live' });
 });
 t('live warns, in plain words, that billing turns on for every account', () => {
-  const r = plan({ mode: 'off', stripePrice: P }, { price: '', mode: 'live' }, good());
+  const r = plan({ mode: 'off', stripePrice: P, retryWindow: '2 weeks' }, { price: '', mode: 'live' }, good());
   assert.match(r.warnings.join(' '), /every account/);
   assert.match(r.warnings.join(' '), /test mode/);
 });
@@ -85,13 +85,13 @@ t('count needs no Stripe check', () => {
   const r = plan({ mode: 'off' }, { price: '', mode: 'count' }, null, 'none');
   assert.equal(r.ok, true); assert.deepEqual(r.update, { mode: 'count' });
 });
-t('price and mode together write both fields and nothing else', () => {
-  const r = plan({}, { price: P, mode: 'live' }, good());
+t('price, retry window and mode together write those fields and nothing else', () => {
+  const r = plan({}, { price: P, mode: 'live', retry: '2 weeks' }, good());
   assert.equal(r.ok, true, r.reasons.join('; '));
-  assert.deepEqual(r.update, { stripePrice: P, mode: 'live' });
+  assert.deepEqual(r.update, { stripePrice: P, price: '$99', retryWindow: '2 weeks', mode: 'live' });
 });
 t('asking for what is already there is a no-op', () => {
-  const r = plan({ mode: 'off', stripePrice: P }, { price: P, mode: 'off' }, good());
+  const r = plan({ mode: 'off', stripePrice: P, price: '$99' }, { price: P, mode: 'off' }, good());
   assert.equal(r.ok, true); assert.equal(r.noop, true); assert.deepEqual(r.update, {});
 });
 t('a missing mode reads as off, as the server reads it', () => {
@@ -102,7 +102,7 @@ t('keyMode names the mode only, never the key', () => {
   assert.equal(keyMode(''), 'none'); assert.equal(keyMode('whsec_x'), 'none');
 });
 t('the report shows before and after and never the key', () => {
-  const r = plan({ mode: 'off' }, { price: P, mode: 'live' }, good());
+  const r = plan({ mode: 'off' }, { price: P, mode: 'live', retry: '2 weeks' }, good());
   const s = report(r, { apply: false, keyMode: keyMode(KEY) }).join('\n');
   assert.equal(s.indexOf(KEY), -1); assert.equal(s.indexOf('SECRET'), -1);
   assert.match(s, /DRY RUN/); assert.match(s, /mode: off -> live/); assert.match(s, /99.00 USD/);
@@ -111,5 +111,56 @@ t('priceFacts reads Stripe\'s price object', () => {
   const f = priceFacts({ id: P, object: 'price', active: true, livemode: false, unit_amount: 9900, currency: 'usd', recurring: { interval: 'month' } });
   assert.deepEqual(f, good());
   assert.equal(priceFacts(null).found, false);
+});
+
+/* Dec 14 test run (Peter): billing went live with only stripePrice set. The app's Subscribe and second-house
+   screens need settings/billing.price ('$99') and the card-failing banner needs .retryWindow ('2 weeks'), so
+   Subscribe did nothing. The workflow now writes the shown price from Stripe and refuses live without both. */
+t('the shown price comes from Stripe\'s amount, in the app\'s form', () => {
+  assert.equal(shownPrice(good()), '$99');
+  assert.equal(shownPrice(good({ amount: 4950 })), '$49.50');
+  assert.equal(shownPrice(good({ amount: 129900 })), '$1,299');
+  assert.equal(shownPrice(good({ currency: 'cad' })), null);
+  assert.equal(shownPrice(null), null);
+});
+t('live is refused while the app has no price to show', () => {
+  const r = plan({ mode: 'off', stripePrice: P, retryWindow: '2 weeks' }, { price: '', mode: 'live' }, good({ currency: 'eur' }));
+  assert.equal(r.ok, false); assert.match(r.reasons.join(' '), /US dollars/);
+});
+t('live fills in the missing shown price from the price it checks (the Dec 14 gap)', () => {
+  const r = plan({ mode: 'off', stripePrice: P, retryWindow: '2 weeks' }, { price: '', mode: 'live' }, good());
+  assert.equal(r.ok, true, r.reasons.join('; '));
+  assert.deepEqual(r.update, { price: '$99', mode: 'live' });
+});
+t('live is refused without a retry window, so the card-failing banner can show', () => {
+  const r = plan({ mode: 'off', stripePrice: P, price: '$99' }, { price: '', mode: 'live' }, good());
+  assert.equal(r.ok, false); assert.match(r.reasons.join(' '), /retry window/);
+});
+t('the retry window is one of Stripe\'s retry lengths, or keep', () => {
+  assert.deepEqual(RETRY_WINDOWS, ['1 week', '2 weeks', '3 weeks', '1 month', '2 months']);
+  assert.equal(parseInputs({ price: '', mode: 'keep', retry: '2 weeks' }).retry, '2 weeks');
+  assert.equal(parseInputs({ price: '', mode: 'keep', retry: 'keep' }).retry, null);
+  assert.equal(parseInputs({ price: '', mode: 'keep', retry: '9 days' }).reasons.length > 0, true);
+});
+t('a retry window alone is a change: it needs no Stripe check unless the shown price is missing', () => {
+  const r = plan({ mode: 'off', stripePrice: P, price: '$99' }, { price: '', mode: 'keep', retry: '2 weeks' }, null);
+  assert.equal(r.ok, true, r.reasons.join('; '));
+  assert.deepEqual(r.update, { retryWindow: '2 weeks' });
+});
+t('a keep run fills in a missing shown price from the price already set', () => {
+  assert.equal(priceToCheck(parseInputs({ price: '', mode: 'keep', retry: '2 weeks' }), { stripePrice: P }), P);
+  const r = plan({ mode: 'off', stripePrice: P }, { price: '', mode: 'keep', retry: '2 weeks' }, good());
+  assert.equal(r.ok, true, r.reasons.join('; '));
+  assert.deepEqual(r.update, { price: '$99', retryWindow: '2 weeks' });
+});
+t('turning billing off still needs nothing, even with the shown price missing', () => {
+  assert.equal(priceToCheck(parseInputs({ price: '', mode: 'off' }), { stripePrice: P }), null);
+  const r = plan({ mode: 'live', stripePrice: P }, { price: '', mode: 'off' }, null, 'none');
+  assert.equal(r.ok, true, r.reasons.join('; ')); assert.deepEqual(r.update, { mode: 'off' });
+});
+t('the report shows the shown price and the retry window', () => {
+  const r = plan({ mode: 'off' }, { price: P, mode: 'live', retry: '2 weeks' }, good());
+  const s = report(r, { apply: false, keyMode: 'test' }).join('\n');
+  assert.match(s, /price shown in the app: \(none\) -> \$99/); assert.match(s, /retryWindow: \(none\) -> 2 weeks/);
 });
 console.log('billingSettings test: ' + n + ' checks passed');
