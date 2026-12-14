@@ -135,6 +135,47 @@ function checkWorkflow(name, src) {
   return problems;
 }
 
+/* Extra rules for claude-run.yml, the workflow that lets Claude push a branch and open a pull request.
+ *   a. Every `uses:` is pinned to a full 40-character commit SHA (a tag can be moved).
+ *   b. It starts only by hand (workflow_dispatch) and nothing else.
+ *   c. Its token may write contents, pull requests and id-token, and nothing more.
+ *   d. Claude may push only the run branch: no wildcard git/git push allow rule, and the deny list
+ *      names main pushes, force pushes, merges, other workflows and deploys.
+ *   e. No step pushes to main or deploys by itself. */
+const CLAUDE_RUN_DENY = [
+  'git push origin main', 'git push origin HEAD:main', 'git push origin HEAD:refs/heads/main',
+  'git push --force', 'git push -f', 'git merge', 'gh pr merge', 'gh workflow', 'gh run',
+  'firebase', 'gcloud',
+];
+function checkClaudeRun(src) {
+  const lines = src.replace(/\r\n/g, '\n').split('\n');
+  const code = lines.filter((l) => !isBlankOrComment(l)).map(stripComment);
+  const text = code.join('\n');
+  const problems = [];
+  const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((m) => m[1]);
+  if (!uses.some((u) => /^anthropics\/claude-code-action@/.test(u))) problems.push('does not use anthropics/claude-code-action');
+  uses.filter((u) => !/@[0-9a-f]{40}$/.test(u)).forEach((u) => problems.push(`action is not pinned to a full commit SHA: ${u}`));
+  const trigs = triggers(lines).map((x) => x.key);
+  if (trigs.length !== 1 || trigs[0] !== 'workflow_dispatch') problems.push(`must start only on workflow_dispatch (found: ${trigs.join(', ') || 'none'})`);
+  const perms = topBlock(lines, 'permissions');
+  const granted = perms ? children(perms.body).map((c) => `${c.key}: ${c.value}`).sort().join(', ') : '(none)';
+  if (granted !== 'contents: write, id-token: write, pull-requests: write') problems.push(`permissions must be exactly contents, pull-requests and id-token write (found: ${granted})`);
+  const allow = (text.match(/--allowedTools\s+"([^"]*)"/) || [, ''])[1];
+  const deny = (text.match(/--disallowedTools\s+"([^"]*)"/) || [, ''])[1];
+  if (!allow) problems.push('has no --allowedTools list');
+  allow.split(',').map((s) => s.trim()).forEach((rule) => {
+    if (/^Bash\((\*|git:\*|gh:\*)\)?$/.test(rule) || /^Bash\(git push[^)]*:\*\)$/.test(rule) || /^Bash\(gh (api|workflow|run|pr merge)\b/.test(rule)) problems.push(`allow rule is too wide: ${rule}`);
+  });
+  CLAUDE_RUN_DENY.forEach((d) => { if (!deny.includes(`Bash(${d}`)) problems.push(`--disallowedTools is missing: ${d}`); });
+  if (/--permission-mode\s+(bypassPermissions|dontAsk)|--dangerously-skip-permissions/.test(text)) problems.push('turns permission checks off');
+  code.forEach((l) => {
+    if (/^\s*--disallowedTools/.test(l)) return; // the deny list names these on purpose
+    if (/\bgit\s+push\b.*\b(main|refs\/heads\/main)\b/.test(l)) problems.push(`pushes to main: ${l.trim()}`);
+    if (/\b(firebase deploy|gcloud\s+\S*\s*deploy|gh workflow run)\b/.test(l)) problems.push(`deploys or starts a workflow: ${l.trim()}`);
+  });
+  return problems;
+}
+
 /* ---------------- self-test: the guard must catch the F1 shape ---------------- */
 let fails = 0;
 const t = (label, ok) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) fails++; };
@@ -198,6 +239,36 @@ t('self-test: a deploy-pages job without a gate is caught',
   checkWorkflow('fixture', 'on:\n  workflow_dispatch:\npermissions:\n  pages: write\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n    steps:\n      - uses: actions/deploy-pages@v4\n').some((p) => /no if: gate/.test(p)));
 t('self-test: a job with no secret needs no gate',
   checkWorkflow('fixture', 'on:\n  workflow_dispatch:\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo "${{ github.ref }}"\n').length === 0);
+
+/* claude-run.yml: the real file must pass, and each rule must catch its own break. */
+const crPath = path.join(__dirname, '..', '.github', 'workflows', 'claude-run.yml');
+const crSrc = fs.existsSync(crPath) ? fs.readFileSync(crPath, 'utf8') : '';
+const crBreak = (from, to) => checkClaudeRun(crSrc.replace(from, to));
+t('claude-run.yml exists', crSrc.length > 0);
+t('claude-run.yml: pinned, manual only, least privilege, no push to main', checkClaudeRun(crSrc).length === 0);
+checkClaudeRun(crSrc).forEach((p) => console.log('       - ' + p));
+t('self-test: claude-run with a tag instead of a SHA is caught',
+  crBreak(/anthropics\/claude-code-action@[0-9a-f]{40}/, 'anthropics/claude-code-action@v1').some((p) => /not pinned/.test(p)));
+t('self-test: claude-run with an unpinned checkout is caught',
+  crBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
+t('self-test: claude-run starting on push is caught',
+  crBreak('on:\n  workflow_dispatch:', 'on:\n  push:\n  workflow_dispatch:').some((p) => /workflow_dispatch/.test(p)));
+t('self-test: claude-run with wider permissions is caught',
+  crBreak('  id-token: write ', '  id-token: write\n  actions: write ').some((p) => /permissions/.test(p)));
+t('self-test: claude-run without the main gate is caught by the main-only rule',
+  checkWorkflow('fixture', crSrc.replace("    if: github.ref == 'refs/heads/main'\n", '')).some((p) => /no if: gate/.test(p)));
+t('self-test: claude-run allowing every git command is caught',
+  crBreak('Bash(git status:*)', 'Bash(git:*)').some((p) => /too wide/.test(p)));
+t('self-test: claude-run allowing git push with a wildcard is caught',
+  crBreak('Bash(git status:*)', 'Bash(git push:*)').some((p) => /too wide/.test(p)));
+t('self-test: claude-run losing a main-push deny rule is caught',
+  crBreak('Bash(git push origin main:*),', '').some((p) => /missing: git push origin main/.test(p)));
+t('self-test: claude-run losing the deploy denies is caught',
+  crBreak('Bash(firebase:*),', '').some((p) => /missing: firebase/.test(p)));
+t('self-test: claude-run turning permission checks off is caught',
+  crBreak('--effort ', '--permission-mode bypassPermissions --effort ').some((p) => /permission checks/.test(p)));
+t('self-test: claude-run with a step that pushes to main is caught',
+  crBreak('git switch -c "$BRANCH"', 'git push origin HEAD:main').some((p) => /pushes to main/.test(p)));
 
 /* ---------------- the real workflows ---------------- */
 const dir = path.join(__dirname, '..', '.github', 'workflows');

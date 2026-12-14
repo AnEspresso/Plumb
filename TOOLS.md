@@ -67,3 +67,14 @@ Top bar → tap to compare → download that zip. Branches:
 - `restore-2.239.0`
 - `restore-2.248.0`
 - `restore-2.255.0` — last version before the gold-master rewrite
+
+## Claude run on GitHub (`claude-run.yml`)
+
+Starts a Claude Code run on GitHub's own runner, so it does not stop when the shared box pauses. Manual only, and only from `main`.
+
+```bash
+gh workflow run claude-run.yml --ref main -f prompt="<the brief>" -f model=sonnet -f effort=high
+# optional: -f branch=<branch the work starts from> (default main)
+```
+
+The run works on its own branch `claude/<slug>-<run id>`, pushes only that branch and opens a pull request against `main`. It never pushes to `main`, merges, deploys, publishes rules or starts another workflow. The pull request still needs Peter's approval and Projects Manager's merge. `scripts/workflowGuard.test.js` fails if the workflow uses an unpinned action, starts any other way, gets wider permissions, or loses a no-push-to-main rule. Needs the repo secret `CLAUDE_CODE_OAUTH_TOKEN`. Runs one at a time per starting branch (GitHub keeps only one waiting).
