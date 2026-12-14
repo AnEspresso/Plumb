@@ -78,3 +78,5 @@ gh workflow run claude-run.yml --ref main -f prompt="<the brief>" -f model=sonne
 ```
 
 The run works on its own branch `claude/<slug>-<run id>`, pushes only that branch and opens a pull request against `main`. It never pushes to `main`, merges, deploys, publishes rules or starts another workflow. The pull request still needs Peter's approval and Projects Manager's merge. `scripts/workflowGuard.test.js` fails if the workflow uses an unpinned action, starts any other way, gets wider permissions, or loses a no-push-to-main rule. Needs the repo secret `CLAUDE_CODE_OAUTH_TOKEN`. Runs one at a time per starting branch (GitHub keeps only one waiting).
+
+Smoke-tested 2026-12-14: dispatch opens a PR on claude/<slug> branch.
