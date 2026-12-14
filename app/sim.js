@@ -2953,6 +2953,74 @@ t('the sync uses it', SRC.indexOf('billRefusedWord(')>=0);
 $("BillCo.load=__s3BL;appMode=__s3AM;BillGate.s=__s3BS;BillCo.d=__s3CO;isOrgOwner=__s3OW;Sync._bill=__s3SB;siteRoleFor=__s3SR;fnCall=__s3FN;orgPrefs=__s3OP;Org.id=__s3OI;billOwnerName=__s3ON;billBuilderName=__s3BN;localStorage.removeItem('plumb.billSeen');closeBillPlan();closeBillSub();billSecondNotNow();billStripeClose()");
 asBuilder();
 
+S('billing after paying');
+/* 12/14 live retest (2.589.0, QA builder, Stripe test mode): paying worked and the houses opened, but Settings had no
+   Your plan row (so no way to the card page), and a save on the locked house said "Not saved. You don't have access to
+   change this." instead of Agency's read-only line. Root cause: Settings, the house banner and the refused-save line
+   used the billing switch the phone held. Only Home re-read it (at most once a minute), and a read tried before the
+   cloud was ready held "not live" for that minute. 2.589.0 fixed only the add-a-house door. Each surface now reads
+   fresh and redraws when what it read changes. */
+$("window.__pAM=appMode;window.__pBS=BillGate.s;window.__pCO=BillCo.d;window.__pOW=isOrgOwner;window.__pSB=Sync._bill;window.__pSR=siteRoleFor;window.__pFN=fnCall;window.__pOI=Org.id;window.__pGL=BillGate.load;window.__pCR=BillGate.canRead;window.__pBL=BillCo.load;window.__pRC=rerenderCurrent;window.__pBO=(typeof billOpen==='function')?billOpen:null");
+const PAID_P=Date.parse('2027-01-14T12:00:00Z');
+$("appMode=function(){return 'real';};isOrgOwner=function(){return true;};Org.id=function(){return 'o1';};siteRoleFor=function(p){return p&&p.__r||'builder';}");
+/* the server: billing is live and the company has paid. The two loads behave like the real ones: nothing is read
+   until the cloud is ready (a switch never read becomes {}), and each read takes what the server holds now. */
+$("window.__pSrv={mode:'live',price:'$99',retryWindow:'2 weeks'};window.__pCoSrv={state:'subscribed',paidThrough:"+PAID_P+"};window.__pReads=[];window.__pReady=true");
+$("BillGate.canRead=function(){return __pReady;};"
+ +"BillGate.load=function(){if(!BillGate.canRead()){if(BillGate.s===null)BillGate.s={};return Promise.resolve(BillGate.s);}__pReads.push('switch');BillGate.s=Object.assign({},__pSrv);return Promise.resolve(BillGate.s);};"
+ +"BillCo.load=function(f){if(!BillGate.canRead())return Promise.resolve(BillCo.d);__pReads.push('company'+(f?' fresh':''));BillCo.d=Object.assign({},__pCoSrv);return Promise.resolve(BillCo.d);}");
+/* the phone: it read the switch a moment ago, before billing went live, and holds no company record */
+$("BillGate.s={mode:'off'};BillCo.d=null;_billRefAt=Date.now()");
+asBuilder();
+$("openSettings()");
+await new Promise(r=>setTimeout(r,30));
+const ypSet=el('settingsBody').innerHTML;
+t('a paid owner opens Settings: the switch and the company plan are read fresh', /switch/.test($("__pReads.join()"))&&/company fresh/.test($("__pReads.join()")), $("__pReads.join()"));
+t('a paid owner sees Your plan in Settings, active, with the paid-through date', ypSet.indexOf('>'+B3.plan.row+'<')>=0&&ypSet.indexOf('$99 a month. Paid through ')>=0, ypSet.replace(/<[^>]+>/g,' ').slice(0,240));
+t('the row opens the plan screen', ypSet.indexOf('openBillPlan()')>=0&&($("closeSettings();openBillPlan()"),$("document.getElementById('bpScrim').classList.contains('show')"))===true);
+const ypBp=el('bpBody')?el('bpBody').innerHTML:'';
+t('the plan screen offers Card and invoices (Stripe’s card page) and the cancel email', el('bpBody').textContent.indexOf(B3.plan.card)>=0&&ypBp.indexOf('billPortal()')>=0&&el('bpBody').textContent.indexOf(B3.plan.cancel)>=0, el('bpBody').textContent.slice(0,200));
+$("window.__pOpened=[];window.__pCalls=[];fnCall=function(n,d){__pCalls.push(n+':'+(d&&d.orgId));return Promise.resolve({url:'https://billing.stripe.com/p/session/test_yp1'});};if(typeof billOpen==='function')billOpen=function(u){__pOpened.push(u);}");
+$("billPortal()");
+await new Promise(r=>setTimeout(r,30));
+t('Card and invoices asks the server for a Stripe card page session and opens its address', $("__pCalls.join()")==='billingPortal:o1'
+  &&$("__pOpened.join()")==='https://billing.stripe.com/p/session/test_yp1'&&$("document.getElementById('bfScrim').classList.contains('show')")===false, $("__pCalls.join()")+' | '+$("__pOpened.join()"));
+$("closeBillPlan();billStripeClose()");
+
+// teammates, crews and homeowners: no billing controls, even with billing live and the company paid
+$("isOrgOwner=function(){return false;}");asBuilder();$("renderSettings()");
+const ypMate=el('settingsBody').innerHTML;
+t('a teammate’s Settings has no plan row and no card page', ypMate.indexOf('>'+B3.plan.row+'<')<0&&ypMate.indexOf('openBillPlan')<0&&ypMate.indexOf('billPortal')<0);
+t('a teammate can’t open the plan screen', ($("openBillPlan()"),$("document.getElementById('bpScrim').classList.contains('show')"))===false);
+$("isOrgOwner=__pOW");
+for(const [who,go] of [['a crew',()=>asSub('QA Sub')],['a homeowner',()=>asClient('p1')]]){
+  go();$("renderSettings()");const h=el('settingsBody').innerHTML;
+  t(who+'’s Settings has no plan row, card page or price', h.indexOf('>'+B3.plan.row+'<')<0&&h.indexOf('openBillPlan')<0&&h.indexOf('billPortal')<0&&h.indexOf('$99')<0);
+  t(who+' can’t open the plan screen or see the owner’s Home banners', ($("openBillPlan()"),$("document.getElementById('bpScrim').classList.contains('show')"))===false&&$("billHomeBannersHTML()")==='');
+}
+asBuilder();$("isOrgOwner=function(){return true;}");
+
+// the house locked because the plan lapsed, on a phone that opened before the cloud was ready
+$("__pCoSrv={state:'ended'};__pReads=[];__pReady=false;BillGate.s=null;BillCo.d=null;_billRefAt=0;Sync._bill={hL:{org:'o1',open:false}}");
+$("billRefresh()");   /* Home draws first, before the cloud is ready */
+await new Promise(r=>setTimeout(r,10));
+$("__pReady=true;window.__pRedraw=0;rerenderCurrent=function(){__pRedraw++;}");
+t('a refused save on the locked house says it is read-only, not the no-access line', $("billRefusedWord('hL')")===B3.ro.refused&&$("billRefusedWord('hL')")!==$("NOT_SAVED_TOAST"), String($("billRefusedWord('hL')")));
+t('a homeowner’s refused save there keeps the old line (their approvals still go through)', $("billRefusedWord('hL','client')")===null);
+t('a new invite code on the locked house is stopped with Agency’s line, before the rules refuse it', $("billInviteBlocked('hL')")===true&&$("document.getElementById('toast').textContent")===B3.ro.invite);
+$("billHouseBannerHTML({id:'hL'})");   /* the house view draws */
+await new Promise(r=>setTimeout(r,30));
+const ypRo=$("billHouseBannerHTML({id:'hL'})");
+t('the locked house reads the switch once the cloud is ready and redraws with Agency’s read-only banner', /switch/.test($("__pReads.join()"))&&$("__pRedraw")>=1
+  &&ypRo.indexOf(B3.ro.title)>=0&&ypRo.indexOf(B3.ro.owner)>=0&&ypRo.indexOf(B3.ro.subscribe)>=0, $("__pReads.join()")+' | '+$("__pRedraw")+' | '+ypRo.slice(0,160));
+const ypRoC=$("billHouseBannerHTML({id:'hL',__r:'sub'})");
+t('the crew on the locked house gets their read-only line, no money words', ypRoC.indexOf(B3.ro.title)>=0&&!/\$|subscri|plan/i.test(ypRoC.replace(/<[^>]+>/g,'')), ypRoC.slice(0,160));
+t('an open house never reads anything for the banner', ($("__pReads=[];_billRefAt=0;BillGate.s={mode:'off'};Sync._bill={hO:{org:'o1',open:true}};billHouseBannerHTML({id:'hO'})"),$("__pReads.length"))===0);
+
+// cleanup
+$("appMode=__pAM;BillGate.s=__pBS;BillCo.d=__pCO;isOrgOwner=__pOW;Sync._bill=__pSB;siteRoleFor=__pSR;fnCall=__pFN;Org.id=__pOI;BillGate.load=__pGL;BillGate.canRead=__pCR;BillCo.load=__pBL;rerenderCurrent=__pRC;if(__pBO)billOpen=__pBO;_billRefAt=0;closeBillPlan();closeSettings()");
+asBuilder();
+
 S('delete-contract wording');
 $("state.activeId='p1'");
 $("window.__evCosts=JSON.stringify(P().costs||[])");
