@@ -1,0 +1,26 @@
+/* Shared by scripts/bump.js and scripts/releaseCheck.js: how the release numbers sit in the app files.
+ *   app/plumb.html  const PLUMB_VERSION='2.590.0 - Subtitle';  followed by a comment of dated changelog notes, newest first
+ *                   const APP_VERSION=1800165600000;           the build number (epoch ms)
+ *   app/sw.js       const CACHE = 'plumb-v2.590.0';
+ *   app/index.html  a byte-for-byte copy of app/plumb.html
+ * Pure functions, no file access.
+ */
+'use strict';
+
+const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)$/;
+const PLUMB_VERSION_RE = /const PLUMB_VERSION='(\d+\.\d+\.\d+)( - [^']*)?';/;
+const APP_VERSION_RE = /const APP_VERSION=(\d+);/;
+const CACHE_RE = /const CACHE = '([^']*)';/;
+
+/* >0 if a is greater than b, 0 if equal, <0 if lower, NaN if either is not x.y.z. Compares numbers, not text. */
+function cmpVersion(a, b) {
+  const x = VERSION_RE.exec(String(a)), y = VERSION_RE.exec(String(b));
+  if (!x || !y) return NaN;
+  for (let i = 1; i <= 3; i++) { const d = Number(x[i]) - Number(y[i]); if (d) return d; }
+  return 0;
+}
+
+const plumbVersion = (src) => { const m = PLUMB_VERSION_RE.exec(String(src == null ? '' : src)); return m ? m[1] : null; };
+const swCache = (src) => { const m = CACHE_RE.exec(String(src == null ? '' : src)); return m ? m[1] : null; };
+
+module.exports = { VERSION_RE, PLUMB_VERSION_RE, APP_VERSION_RE, CACHE_RE, cmpVersion, plumbVersion, swCache };

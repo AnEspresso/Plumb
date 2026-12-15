@@ -27,3 +27,15 @@ jobs:
             echo "== $f"
             node "$f"
           done
+      # Release check, before merge (audit 1): a pull request that changes a file the phone downloads must have
+      # run npm run bump (version up, sw.js cache in step, index.html a copy of plumb.html). On a pull request
+      # the checkout is the merge result, so this compares it with the base branch tip. Skipped for the
+      # launcher's WIP backup branches and when only tests or tooling changed.
+      - name: Release check (version bumped, sw.js and index.html in step)
+        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'claude/wip-')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          node scripts/releaseCheck.js --base "$BASE_SHA"
