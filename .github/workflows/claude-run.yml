@@ -1,6 +1,7 @@
 name: Claude run
 # Starts a Claude Code run on GitHub's own runner, so a run does not stop when the shared box
-# pauses. Manual only (gh workflow run claude-run.yml -f prompt=... -f model=sonnet -f effort=high).
+# pauses. Started by hand (gh workflow run claude-run.yml -f prompt=... -f model=sonnet -f effort=high)
+# or by claude-issue.yml (owner-only label, gated). Both go through the same checks below.
 # It works on its own branch claude/<slug>-<run id>, pushes only that branch, and opens a pull
 # request against main. It never pushes to main, never merges, never deploys, never publishes
 # rules and never starts another workflow. Peter approves, Projects Manager merges.
@@ -34,6 +35,24 @@ on:
         default: 'high'
       branch:
         description: 'Branch the work starts from. The pull request still goes against main.'
+        required: false
+        type: string
+        default: 'main'
+  # Called by claude-issue.yml when the repo owner labels a brief-complete issue `claude`. Same limits.
+  workflow_call:
+    inputs:
+      prompt:
+        required: true
+        type: string
+      model:
+        required: false
+        type: string
+        default: 'sonnet'
+      effort:
+        required: false
+        type: string
+        default: 'high'
+      branch:
         required: false
         type: string
         default: 'main'

@@ -60,6 +60,20 @@ Needs the laptop Firebase CI token (already pinned). Do not run against producti
 
 Workbench → Copy Bug Report. `Sync.event` already ships real-user errors home. Do not add Sentry until there is a DSN you want.
 
+## Start a Claude run by labeling an issue (`claude-issue.yml`)
+
+Put the `claude` label on an issue and a Claude run starts, with the same limits as `claude-run.yml` (see "Claude run on GitHub" below). Only the repo owner (AnEspresso) labeling starts anything, and the workflow itself checks these gates (`scripts/claudeIssueGate.js`), so a mislabeled issue cannot burn the week:
+
+1. **A real brief.** Open the issue with New issue, "Claude item". It must be the owner's own issue, with Goal and why, Files and Done check each filled in. If a part is missing, a comment names it, the `claude` label comes off, and no run starts. Fix the issue and label it again.
+2. **Size labels first.** Add `small` (sonnet, medium effort) or `hard` (opus, high effort) BEFORE the `claude` label. No size label means sonnet, high effort.
+3. **One a day.** At most one label-started run per day. The label `rush` allows a second one that day.
+4. **Five hours apart.** No run starts within 5 hours of another label-started run, rush or not. If GitHub cannot say what ran before, nothing starts.
+5. **One at a time.** Runs are queued and never cancelled (GitHub keeps one waiting).
+
+The pull request body ends with "Closes #n". Labels `claude`, `small`, `hard` and `rush` must exist in the repo (create them once under Issues, Labels).
+
+Roll back in one step: `gh workflow disable claude-issue.yml` (or Actions, Claude issue, the three dots, Disable workflow). Labeling then does nothing. Runs started by hand with `claude-run.yml` are unaffected.
+
 ## Restore a pinned app
 
 Top bar → tap to compare → download that zip. Branches:
