@@ -5,8 +5,9 @@ No Figma-as-source. No Storybook. The live app is the canvas.
 ## Every change (blocking)
 
 ```bash
-# Logic (jsdom) — run this first
-cd app && node sim.js
+# Logic (jsdom) — run this first. A fresh worktree needs only these two lines (about 9 minutes, 3,600+ checks):
+npm ci          # repo root: the same pinned jsdom, puppeteer and fonts CI uses
+npm run sim     # node app/sim.js
 
 # One black action, pills on one line, no overflow
 node scripts/sheet-contract.mjs
@@ -17,6 +18,8 @@ node scripts/contact-sheet.mjs
 ```
 
 CI runs sim, subfilter, qa.js, engines, contact sheet, and the sheet contract.
+
+There is no `app/node_modules` and there must never be a tracked symlink (`node scripts/noSymlinks.js` fails CI on one). All test packages live in the root `package.json` and lockfile; `node app/breakit.js` and `node app/qa.js` find them by walking up to `../node_modules`.
 
 Workbench → **Run census** is the same contract on whatever sheet is open. Copy it into a bug.
 

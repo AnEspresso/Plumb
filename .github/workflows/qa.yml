@@ -20,6 +20,8 @@ on:
     paths:
       - 'app/**'
       - '.github/workflows/qa.yml'
+      - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
 
 jobs:
@@ -52,19 +54,21 @@ jobs:
       - name: Subfilter (isolation)
         run: node subfilter.js
 
+      # Test packages come from the root package.json and package-lock.json, the same pinned versions anyone gets
+      # from `npm ci` in a fresh worktree (jsdom, puppeteer, pixelmatch, pngjs, axe-core, the fonts). Node finds
+      # them from app/ by walking up to ../node_modules, so sim.js, breakit.js and qa.js need no NODE_PATH.
+      - name: Install pinned test packages (npm ci at the repo root)
+        working-directory: .
+        run: npm ci --no-audit --no-fund
+
       - name: Sim (jsdom, full app)
-        run: |
-          npm init -y >/dev/null
-          npm i --no-audit --no-fund jsdom >/dev/null
-          node sim.js
+        run: node sim.js
 
       - name: Break-it (privacy by role, every door a crew or homeowner can reach)
         run: node breakit.js
 
       - name: QA (real Chrome)
-        run: |
-          npm i --no-audit --no-fund puppeteer pixelmatch pngjs axe-core @fontsource/fraunces @fontsource/source-serif-4 @fontsource/hanken-grotesk >/dev/null
-          node qa.js
+        run: node qa.js
 
       - name: Upload screenshots
         if: always()

@@ -20,6 +20,10 @@ jobs:
         with: { node-version: 22 }
       - name: Secrets and deploys run only on main
         run: node scripts/workflowGuard.test.js
+      # No tracked symlinks (audit 3): app/node_modules was a committed link to one box's disk, so the sim died in
+      # every fresh worktree. A link in git points at the committer's machine, never at something a clone has.
+      - name: No tracked symlinks
+        run: node scripts/noSymlinks.js
       - name: Harness script tests (every scripts/harness-tests/*.test.js)
         run: |
           set -e
