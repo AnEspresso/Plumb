@@ -635,6 +635,15 @@ t('self-test: automerge dropping the guard from the required checks is caught',
   amBreak('REQUIRED: gitleaks,guard', 'REQUIRED: gitleaks').some((p) => /REQUIRED/.test(p)));
 t('self-test: automerge no longer waiting for the Secret scan is caught',
   amBreak('"Secret scan", ', '').some((p) => /Secret scan/.test(p)));
+/* autoMerge.js must keep skipping the labels that keep a pull request for Peter (the hold skip was added after
+ * #239 merged overnight although it was meant to wait). Removing a skip fails here; the behaviour itself is
+ * tested in scripts/harness-tests/autoMerge.test.js. */
+const amJsPath = path.join(__dirname, 'autoMerge.js');
+const amJs = fs.existsSync(amJsPath) ? fs.readFileSync(amJsPath, 'utf8') : '';
+const amSkipsLabel = (src, label) => new RegExp("labels[^\\n]*some\\([^\\n]*l\\.name === '" + label + "'\\)[^\\n]*\\bno\\(").test(src);
+t('autoMerge.js skips a pull request labeled hold', amSkipsLabel(amJs, 'hold'));
+t('autoMerge.js skips a pull request labeled no-auto-merge', amSkipsLabel(amJs, 'no-auto-merge'));
+t('self-test: removing the hold skip from autoMerge.js is caught', !amSkipsLabel(amJs.replace(/^.*l\.name === 'hold'.*\n/m, ''), 'hold'));
 t('self-test: automerge with an unpinned action is caught',
   amBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
 t('self-test: automerge with wider permissions is caught',
