@@ -9,7 +9,7 @@
  * What is counted (over every file git tracks):
  *   emptyCatch         catch (e) {}  catch {}  catch (e) { /* comment only *\/ }  (blank lines and comments between
  *                      the braces are fine, so multi-line ones count). Only .js .mjs .cjs .ts .html files; the archived
- *                      old build (app/restore-*) and app/index.html (a byte copy of app/plumb.html) are skipped.
+ *                      old build (app/restore-*) is skipped.
  *   emptyPromiseCatch  .catch(function(){})  .catch(() => {})  .catch(e => {})  (same files)
  *   suppression kinds  eslint-disable, @ts-ignore, @ts-expect-error, @ts-nocheck, istanbul ignore, c8 ignore,
  *                      v8 ignore, prettier-ignore, biome-ignore, tslint:disable, nosemgrep, noqa, NOSONAR,
@@ -68,7 +68,7 @@ const EMPTY_CATCH = new RegExp('\\bcatch\\s*(?:\\(\\s*[\\w$]*\\s*\\))?\\s*\\{' +
 const EMPTY_PROMISE_CATCH = new RegExp('\\.catch\\(\\s*(?:function\\s*[\\w$]*\\s*\\(\\s*[\\w$]*\\s*\\)|\\(\\s*[\\w$]*\\s*\\)\\s*=>|[\\w$]+\\s*=>)\\s*\\{' + GAP + '\\}\\s*\\)', 'g');
 
 const CODE_FILE = /\.(js|mjs|cjs|ts|html)$/i;
-const CATCH_SKIP = [/^app\/restore-/, /^app\/index\.html$/];
+const CATCH_SKIP = [/^app\/restore-/];
 
 const n = (re, s) => { re.lastIndex = 0; const m = s.match(re); return m ? m.length : 0; };
 

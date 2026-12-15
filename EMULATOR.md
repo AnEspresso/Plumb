@@ -14,7 +14,7 @@ The flag sticks for the browser tab. Open `?emu=0` to turn it off. It only works
 
 ## F-2 money replay (2.463.0)
 
-`f2replay.js` boots the real `app/index.html` in jsdom and points its own Sync code at the Firestore emulator with the repo's `firestore.rules`. It seeds a house the 2.462.0 way (invoices in `meta.invoices`, money on `sel`), opens it as the homeowner (must write nothing), runs the real migration as a money-gated builder, then replays the crew reads b1–b4 and checks crew get/list of `inv` and `selm` are denied. Money on every screen is compared with the 2.462.0 app.
+`f2replay.js` boots the real `app/plumb.html` in jsdom and points its own Sync code at the Firestore emulator with the repo's `firestore.rules`. It seeds a house the 2.462.0 way (invoices in `meta.invoices`, money on `sel`), opens it as the homeowner (must write nothing), runs the real migration as a money-gated builder, then replays the crew reads b1–b4 and checks crew get/list of `inv` and `selm` are denied. Money on every screen is compared with the 2.462.0 app.
 
 `F2_PROOF_DIR=../f2-app-proof F2_OLD_INDEX=<2.462.0 index.html> npx firebase emulators:exec --only firestore --project demo-plumb-rules 'node f2replay.js'`
 

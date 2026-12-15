@@ -79,13 +79,13 @@ Roll back in one step: `gh workflow disable claude-issue.yml` (or Actions, Claud
 
 ## Releasing an app change: `npm run bump`
 
-Any change to a file the phone downloads (`app/plumb.html`, `index.html`, `sw.js`, `p.html`, `privacy.html`, `terms.html`, `manifest.json`, `tour-audio/`) needs the release edits. Do them with one command, not by hand:
+Any change to a file the phone downloads (`app/plumb.html`, `sw.js`, `p.html`, `privacy.html`, `terms.html`, `manifest.json`, `tour-audio/`) needs the release edits. Do them with one command, not by hand:
 
 `npm run bump -- 2.591.0 "Short subtitle" "One line for the changelog"`
 
-It sets `PLUMB_VERSION`, puts a dated note first in the changelog comment (the third part is optional and defaults to the subtitle), raises `APP_VERSION`, sets the `sw.js` cache to `plumb-v2.591.0` and copies `plumb.html` to `index.html`. It refuses, and changes nothing, if the version is not greater than the current one or the text has an apostrophe, semicolon, backslash or double quote. The sim line that pins the version ("11: version and cache" in `app/sim.js`) is still yours to update.
+It sets `PLUMB_VERSION`, puts a dated note first in the changelog comment (the third part is optional and defaults to the subtitle), raises `APP_VERSION`, sets the `sw.js` cache to `plumb-v2.591.0`. It does not write `app/index.html`: that file is not in the repo, and `scripts/build-site.sh` builds it from `plumb.html` for the live site. It refuses, and changes nothing, if the version is not greater than the current one or the text has an apostrophe, semicolon, backslash or double quote. The sim line that pins the version ("11: version and cache" in `app/sim.js`) is still yours to update.
 
-`scripts/releaseCheck.js` is the check in `workflow-guard.yml` ("Release check") on every pull request: if a downloaded file changed, the version must be greater than the base's, `sw.js` must match it and `index.html` must equal `plumb.html`. Test and tooling files under `app/` (`sim.js`, `qa*.js` and the like) never ship, so a change to only those skips the check. Try it locally with `npm run releasecheck -- --base origin/main`.
+`scripts/releaseCheck.js` is the check in `workflow-guard.yml` ("Release check") on every pull request: if a downloaded file changed, the version must be greater than the base's, and `sw.js` must match it. The served `index.html` equalling `plumb.html` is checked by the site build (`scripts/harness-tests/buildSite.test.js` and the qa.yml site build step). Test and tooling files under `app/` (`sim.js`, `qa*.js` and the like) never ship, so a change to only those skips the check. Try it locally with `npm run releasecheck -- --base origin/main`.
 
 ## Silent-failure ratchet
 

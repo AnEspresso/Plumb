@@ -2,7 +2,7 @@
 
 Build this against: **live app 2.332.0+** at `https://siteplumb.com/app/index.html`
 Script source of truth: `app/tour-audio/cues.json` (paste it with this file)
-Engine: `app/index.html` functions `startGrandTour`, `TOUR.team`, `tourPlayCues`, `tourSceneRect`, `tourStageRect`, `tourAvoidCover`, `tourPoint`, `tourWaitTap`
+Engine: `app/plumb.html` functions `startGrandTour`, `TOUR.team`, `tourPlayCues`, `tourSceneRect`, `tourStageRect`, `tourAvoidCover`, `tourPoint`, `tourWaitTap`
 Voice: Ara mp3s in `app/tour-audio/s1a.mp3` … `s10c.mp3`. Rebake: `python3 scripts/bake-tour-voice.py --force`
 Do **not** resurrect the 16-slide Full site walk (`TOUR.grand` / Classic walkthrough).
 
@@ -153,7 +153,7 @@ If slide 1 is only s1a, STOP.
 | Bot | Attach |
 |---|---|
 | Words | This kit + `app/tour-audio/cues.json` |
-| Ink | This kit + `cues.json` + `app/index.html` (or the tour functions from it) |
+| Ink | This kit + `cues.json` + `app/plumb.html` (or the tour functions from it) |
 | Desk | This kit only. Click the running app. |
 
 Do not attach the whole repo to Words. Do not give Desk the engine to “fix.”

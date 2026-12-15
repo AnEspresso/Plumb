@@ -42,7 +42,7 @@ t('the label fix makes a titled-otherwise PR a gated fix', status(run({ title: '
 
 /* ---- which fixes are gated ---- */
 t('a fix that does not change plumb.html (tooling fix) is skipped', status(run({ diff: section('scripts/tool.js', "-a\n+b\n") })) === 'skipped');
-t('a fix that only changes index.html or sw.js is skipped (plumb.html is the source)', status(run({ diff: section('app/index.html', "-a\n+b\n") + section('app/sw.js', "-a\n+b\n") })) === 'skipped');
+t('a fix that only changes sw.js is skipped (plumb.html is the source)', status(run({ diff: section('app/p.html', "-a\n+b\n") + section('app/sw.js', "-a\n+b\n") })) === 'skipped');
 t('on a push event there is no title or label, so it is skipped with a note', (() => { const r = run({ event: 'push', title: '', labels: [], diff: APP }); return status(r) === 'skipped' && /pull request/i.test(r.note || ''); })());
 t('an empty diff is skipped', status(run({ diff: '' })) === 'skipped');
 

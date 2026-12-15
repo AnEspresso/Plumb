@@ -1,6 +1,6 @@
 /* f2replay.js — F-2 app proof against the Firestore emulator (2.463.0).
  *
- * Boots the REAL app/index.html in jsdom and runs its own Sync code (pull,
+ * Boots the REAL app/plumb.html in jsdom and runs its own Sync code (pull,
  * dual-read, migration, projection, push) against the emulator, with the
  * repo's firestore.rules (R, live since #45). Nothing here re-implements the
  * app: phones are the app with Sync.db pointed at an emulator account.
@@ -143,7 +143,7 @@ function adapt(db, who, W) {
   return { collection: n => wColl(db.collection(n), n) };
 }
 
-const SRC = fs.readFileSync(path.join(__dirname, 'app/index.html'), 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
+const SRC = fs.readFileSync(path.join(__dirname, 'app/plumb.html'), 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
 async function phone(env, opt) {
   const W = []; W.inflight = 0; W.last = Date.now();
   const dom = new JSDOM(opt.src || SRC, { runScripts: 'dangerously', url: 'https://sim.test/', pretendToBeVisual: true,

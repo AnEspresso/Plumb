@@ -2,7 +2,7 @@
  *   app/plumb.html  const PLUMB_VERSION='2.590.0 - Subtitle';  followed by a comment of dated changelog notes, newest first
  *                   const APP_VERSION=1800165600000;           the build number (epoch ms)
  *   app/sw.js       const CACHE = 'plumb-v2.590.0';
- *   app/index.html  a byte-for-byte copy of app/plumb.html
+ *   (app/index.html is not committed: scripts/build-site.sh builds it from app/plumb.html, and the site build checks they match)
  * Pure functions, no file access.
  */
 'use strict';
