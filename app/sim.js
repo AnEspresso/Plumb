@@ -8696,7 +8696,10 @@ $(`(function(){
   Object.defineProperty(window.navigator,'onLine',{configurable:true,get:function(){return window.__bsOn!==false;}});
   window.__bsOn=true;
   window.__bs={w:[],h:{},fail:null,failCode:'permission-denied'};
-  const W=function(path,tag){if(__bs.fail&&__bs.fail(path))return Promise.reject({code:__bs.failCode,message:'Missing or insufficient permissions'});
+  /* the failed write's message goes with its code, as Firestore's does (scripts/netfake.cjs too): Sync._isRefusal reads both,
+     so an 'unavailable' failure that said "Missing or insufficient permissions" was set aside as refused (K4, 2.591.0 CI) */
+  __bs.err=function(){var c=__bs.failCode;return {code:c,message:c==='permission-denied'?'Missing or insufficient permissions':'Failed to get document because the client is offline'};};
+  const W=function(path,tag){if(__bs.fail&&__bs.fail(path))return Promise.reject(__bs.err());
     __bs.w.push(path+(tag?' '+tag:''));return Promise.resolve();};
   const lab=function(d){const x=d&&d.data;return x?(x.cap||x.text||x.item||x.v||''):'';};
   const coll=function(id,sub){return {doc:function(k){return {set:function(d){return W(sub+'/'+k,lab(d));},delete:function(){return W('del '+sub+'/'+k);}};},
@@ -8744,6 +8747,8 @@ t('signal back sends every house, even one nobody marked as waiting',$("__bs.w.i
    answer is lost). Before, Sync._pushOne threw out of queueSync's loop over the houses: every later house was not sent, the
    pill said Offline · saved here with signal, and the stuck guard never ran. */
 await $("__bs.boot(['bsA','bsB'])");
+/* the fake's two failures are what the story says they are, by the app's own test (a lost answer is not a refusal) */
+t('K4 setup: the fake\'s lost answer is not a refusal, and its refused save is one',$("(function(){var c=__bs.failCode,r;__bs.failCode='unavailable';r=!Sync._isRefusal(__bs.err());__bs.failCode='permission-denied';r=r&&Sync._isRefusal(__bs.err());__bs.failCode=c;return r;})()")===true);
 $("_syncDirty.clear();_stuckN=0;clearTimeout(_stuckTimer);state.projects.forEach(function(p,i){p.items.push({id:20+i,cap:'reconnect '+p.id,area:'Whole House',crew:'',issue:false,sw:'dove',t:9,day:0,share:false,by:'Mike'});p.nextId=22;});"+
   "__bs.failCode='unavailable';__bs.fail=function(path){return path==='items/20';};state.activeId='bsA';window.dispatchEvent(new window.Event('online'));true");
 await bsSleep(1300);
@@ -10790,6 +10795,33 @@ await (async function(){
     await phone('patK1','uB2',B2);
     const pat=J(`(${P6}.schedule||{}).framing||null`);
     t('K1: the other builder phone gets the window',!!pat&&!!here&&pat.start===here.start&&pat.end===here.end,JSON.stringify(pat));
+  }
+  /* ── K1, both phones (sync props, seed -1431049681): the same house with no schedule. Dean sets a first window with no
+     signal; Pat, with signal, sets one first. Before, the pull saw no fingerprint for schedule in Dean's sync base and read
+     that as "this phone never had it": the server's copy replaced Dean's with no note (the same window), or dropped Dean's
+     window outright (another stage's window). A known base without the field means the server did not have it. ── */
+  const K1WIN=(st,day)=>`(function(){setStageWindow('${SID}','${st}');document.getElementById('promptInput').value='${day}';confirmPrompt();document.getElementById('promptInput').value='';confirmPrompt();return true;})()`;
+  for(const [label,deanSt,patSt] of [['the same stage','framing','framing'],['another stage','framing','roughin']]){
+    seed('new');$6(`(function(){var m=__F.site('${SID}').doc.meta;delete m.schedule;delete m.stageOrder;return true;})()`);
+    await phone('deanK1b','uB',BU);await push();
+    await phone('patK1b','uB2',B2);await push();
+    await phone('deanK1b','uB',BU);
+    $6('__F.offline();true');const t0=J('Date.now()');
+    $6(K1WIN(deanSt,'2031-06-09'));await sleep(700);await settle();
+    const here=J(`(${P6}.schedule||{}).${deanSt}||null`);
+    $6('__F.park();__F.net=true;true');
+    await phone('patK1b','uB2',B2);$6(K1WIN(patSt,'2031-06-16'));await sleep(700);await settle();await push();
+    const patW=(srvMeta().schedule||{})[patSt]||null;
+    await phone('deanK1b','uB',BU);await push();await push();
+    const m=srvMeta(),sc=m.schedule||{};
+    if(deanSt===patSt){
+      const cap='Your version: '+J(`schedKeepCap(${P6},'${deanSt}',${JSON.stringify(here)})`);
+      t('K1, both phones set a first window on '+label+': the server keeps the window that got there first (Pat)',!!here&&!!patW&&!!sc[patSt]&&sc[patSt].start===patW.start&&refused()===0,JSON.stringify({here,patW,sc}));
+      okNote('K1, both phones, '+label,cap,t0);
+    }else{
+      t('K1, both phones set a first window on '+label+': the server has both windows',!!here&&!!patW&&!!sc[deanSt]&&sc[deanSt].start===here.start&&!!sc[patSt]&&sc[patSt].start===patW.start&&refused()===0,JSON.stringify({here,patW,sc}));
+    }
+    t('K1, both phones, '+label+': nothing is left waiting',J(`Sync.unsentHouses().indexOf('${SID}')`)===-1);
   }
   /* the outbox still counts a held house (the sign-out warning and the pill rely on it) */
   seed('new');await phone('deanU','uB',BU);$6('__F.offline();true');$6(UI_SET('510000'));await sleep(700);await settle();
