@@ -5304,7 +5304,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.590.0 - Your plan in Settings after paying';   /* 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.591.0 - Every offline save reaches the server';   /* 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later.. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -5324,8 +5324,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800165600000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.590.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800169200000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.591.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -13415,6 +13415,10 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
               p[k]=meta[k];});
             /* 2.580.0: a field another phone cleared leaves this phone too; pass 2: this phone's change to it is kept as a note */
             houseClearedOnServer(p,pm,base,sh.mk2,stageKept);
+            /* K1 (sync props): the loop above visits only the fields the server has, so a field this phone set that the server
+               never had (a first stage window on a house with no schedule yet, set with no signal, app closed and opened
+               again) never set kept, the base was stamped with this phone's copy, and the change was never sent */
+            if(houseAddedHere(p,mo,pm,base,sh.meta))kept=true;
             /* 2.580.0 pass 2 (Peter 12/8): the homeowner changed specs on a packet this builder signed: sign again */
             const resign=packetResignOnPull(p,_pk0);if(resign)kept=true;
             try{Notify.scanMeta(_nv,p);}catch(e){}
@@ -14652,6 +14656,15 @@ function houseClearedOnServer(p,meta,base,b2,kept){const gone=[];
     if(kept)kept.push(...houseKeepNotes(p,k,p[k],undefined,base[k],(b2||{})[k],kept));   /* pass 2: this phone had changed it: kept as a note */
     delete p[k];gone.push(k);});
   return gone;}
+/* K1 (sync props): the pull, the other way round. A field this phone holds (m = metaOf, before the pull) that the server
+   has not and never had at the last sync (not in its base) is this phone's own unsent change, when this phone changed its
+   house fields since that sync (m is not the copy the base was stamped with) and its rules let it write the field. The
+   base must be known: with none, nothing says what the server had. A crew or homeowner phone keeps a builder-only default
+   (stageDone, permits ...) without sending it, so a refused write never comes of it. */
+function houseWriteOk(p,k){if(HOUSE_DEL_NEVER.includes(k)||!metaKeyOurs(p,k))return false;const r=siteRoleFor(p);
+  return r==='builder'||(r==='client'&&HOUSE_DEL_CLIENT.includes(k))||(r==='sub'&&k==='packetWork');}   /* builderHouseOk, clientHouseOk, crewHouseOk */
+function houseAddedHere(p,m,meta,base,metaH){if(!base||!Object.keys(base).length||_mhSame(m,metaH))return false;
+  return Object.keys(m||{}).some(k=>m[k]!==undefined&&(meta||{})[k]===undefined&&base[k]===undefined&&houseWriteOk(p,k));}
 /* Short fingerprint of a record's JSON. The shadow keeps these instead of full
    copies so it can be saved on the phone without doubling the house list. */
 function _syncHash(str){str=String(str==null?'':str);let a=0x811c9dc5,b=5381;
@@ -14901,22 +14914,29 @@ function queueSync(isRetry){if(typeof Sync==='undefined'||!Sync.ready())return;c
     try{
       const ids=[];try{_syncDirty.forEach(function(x){ids.push(x);});_syncDirty.clear();}catch(e){}
       if(!ids.length&&state.activeId)ids.push(String(state.activeId));
+      /* K4 (sync props): each house stands on its own. A save that failed without being refused (a lost answer, a dropped
+         signal) made _pushOne throw, which left this loop: every house after it was not sent, the catch said Offline with
+         signal, and the stuck guard never ran. Now the house goes back on the list and the others still go. */
+      let soft=null;
       for(let i=0;i<ids.length;i++){
         const p=(state.projects||[]).find(function(x){return String(x.id)===String(ids[i]);});
-        if(p)await Sync._pushOne(p);
+        if(p){try{await Sync._pushOne(p);}catch(e){soft=soft||e;_syncDirty.add(String(p.id));}}
       }
-      setSync('synced');
+      if(soft)syncTrapDenied(soft,'queueSync');
+      setSync(soft?'syncing':'synced');
       /* 2.530.0 stuck guard: still unsent after a pass and signal is back: try again in about 8 seconds, three times at most */
-      if(_pillUnsent){clearTimeout(_stuckTimer);
+      if(_pillUnsent||soft){clearTimeout(_stuckTimer);
         if(_stuckN<3&&navigator.onLine!==false){_stuckN++;_stuckTimer=setTimeout(function(){markAllDirty();queueSync(true);},8000);}
         else{_stuckN=0;setSync('offline');}}
       else _stuckN=0;
-    }catch(e){setSync('offline');
-      try{if(e&&e.code==='permission-denied'){
-        let who='no-auth';try{const cu=firebase.auth().currentUser;if(cu)who=(cu.isAnonymous?'anon ':'account ')+cu.uid.slice(0,8);}catch(_){}
-        trapError('rules','Cloud write blocked as ['+who+'] · bound to ['+((Sync&&Sync.uid)?Sync.uid.slice(0,8):'none')+']: '+((e&&e.message)||'').slice(0,100),'queueSync');}}catch(_){}}
+    }catch(e){setSync('offline');syncTrapDenied(e,'queueSync');}
     _syncBusy=false;if(_syncAgain){_syncAgain=false;queueSync();}
   },650);}
+/* a write the rules blocked, with who this phone was signed in as (the bug report reads it) */
+function syncTrapDenied(e,where){
+  try{if(e&&e.code==='permission-denied'){
+    let who='no-auth';try{const cu=firebase.auth().currentUser;if(cu)who=(cu.isAnonymous?'anon ':'account ')+cu.uid.slice(0,8);}catch(_){}
+    trapError('rules','Cloud write blocked as ['+who+'] · bound to ['+((Sync&&Sync.uid)?Sync.uid.slice(0,8):'none')+']: '+((e&&e.message)||'').slice(0,100),where);}}catch(_){}}
 function pushToBackend(){return Sync.pushAll();}
 function subscribeBackend(){return Sync.subscribe();}
 if(typeof window!=='undefined'){window.addEventListener('online',()=>{if(Sync.ready()){setSync('syncing');markAllDirty();queueSync();}else{try{if(fbConfig())Sync.init();}catch(e){}}try{CloudFiles.flush();}catch(e){}});window.addEventListener('offline',()=>{if(Sync.ready())setSync('offline');});}

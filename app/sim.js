@@ -8673,8 +8673,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.590.0 and Your plan in Settings after paying",/^2\.590\.0 - Your plan in Settings after paying$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.590.0'&&/CACHE\s*=\s*'plumb-v2\.590\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.591.0 and Every offline save reaches the server",/^2\.591\.0 - Every offline save reaches the server$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.591.0'&&/CACHE\s*=\s*'plumb-v2\.591\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -8739,6 +8739,20 @@ await $("__bs.boot(['bsA','bsB'])");
 $("state.projects[0].items.push({id:4,cap:'edit nobody remembered',area:'Whole House',crew:'',issue:false,sw:'dove',t:8,day:0,share:false,by:'Mike'});_syncDirty.clear();state.activeId='bsB';window.dispatchEvent(new window.Event('online'));true");
 await bsSleep(1300);
 t('signal back sends every house, even one nobody marked as waiting',$("__bs.w.indexOf('items/4 edit nobody remembered')>=0"),$("__bs.w.join()"));
+
+/* K4 (sync props, scripts/sync-props.test.js): one house's save fails without being refused while the signal returns (its
+   answer is lost). Before, Sync._pushOne threw out of queueSync's loop over the houses: every later house was not sent, the
+   pill said Offline · saved here with signal, and the stuck guard never ran. */
+await $("__bs.boot(['bsA','bsB'])");
+$("_syncDirty.clear();_stuckN=0;clearTimeout(_stuckTimer);state.projects.forEach(function(p,i){p.items.push({id:20+i,cap:'reconnect '+p.id,area:'Whole House',crew:'',issue:false,sw:'dove',t:9,day:0,share:false,by:'Mike'});p.nextId=22;});"+
+  "__bs.failCode='unavailable';__bs.fail=function(path){return path==='items/20';};state.activeId='bsA';window.dispatchEvent(new window.Event('online'));true");
+await bsSleep(1300);
+t('K4: one house\'s save fails without being refused (a lost answer): the next house still goes up',$("__bs.w.indexOf('items/21 reconnect bsB')>=0"),$("__bs.w.join()"));
+t('K4: with signal the pill says Saving…, not Offline · saved here, and the stuck guard will try again',bsPill()==='Saving…'&&$("_stuckN")===1&&!!$("_stuckTimer"),bsPill()+' '+$("_stuckN"));
+$("__bs.fail=null;__bs.failCode='permission-denied';true");
+await bsSleep(8600);
+t('K4: about 8 s later the stuck guard sends the house that failed, and the pill ends on Saved · live',$("__bs.w.indexOf('items/20 reconnect bsA')>=0")&&$("Sync.unsentHouses().length")===0&&bsPill()==='Saved · live',$("__bs.w.join()")+' '+bsPill());
+$("clearTimeout(_stuckTimer);_stuckN=0;_syncDirty.clear();true");
 
 /* ── 2. the pill only says Saved · live when it is true ── */
 await $("__bs.boot(['bsA','bsB'])");
@@ -9215,8 +9229,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.590.0 - Your plan in Settings after paying with no apostrophe, semicolon or backslash",/^2\.590\.0 - Your plan in Settings after paying/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.590.0'&&/CACHE\s*=\s*'plumb-v2\.590\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800079200000);
+t("11: version starts 2.591.0 - Every offline save reaches the server with no apostrophe, semicolon or backslash",/^2\.591\.0 - Every offline save reaches the server/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.591.0'&&/CACHE\s*=\s*'plumb-v2\.591\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800165600000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -10756,6 +10770,26 @@ await (async function(){
     $6('__F.online({writesFirst:true});true');await sleep(600);await settle();await push();
     t('pass 2 '+label+': the app waited for the pull (no write left before it), the house shows the server’s value, and nothing was refused',shows(srvMeta())&&refused()===0,JSON.stringify({m:srvMeta().contractC,w:houseW().length}));
     okNote('pass 2 '+label,cap,t0);
+  }
+  /* ── K1 (sync props, scripts/sync-props.test.js): a house field the server never had, set with no signal, app closed and
+     opened again before the signal returns. Before, the pull visited only the server's fields, stamped the sync base with
+     this phone's copy, and the window was never sent: the phone showed it, the server and the other phones never got it. ── */
+  {
+    seed('new');$6(`(function(){var m=__F.site('${SID}').doc.meta;delete m.schedule;delete m.stageOrder;return true;})()`);
+    await phone('deanK1','uB',BU);await push();
+    const before=J(`'schedule' in ${P6}`);
+    $6('__F.offline();true');
+    $6(`(function(){setStageWindow('${SID}','framing');document.getElementById('promptInput').value='2031-06-09';confirmPrompt();document.getElementById('promptInput').value='';confirmPrompt();return true;})()`);
+    await sleep(700);await settle();
+    const here=J(`(${P6}.schedule||{}).framing||null`);
+    $6('__F.park();__F.net=true;true');   /* the app is closed; the signal is back before it opens again */
+    await phone('deanK1','uB',BU);await push();
+    const srv=(srvMeta().schedule||{}).framing||null;
+    t('K1: a first stage window on a house with no schedule, set with no signal, goes up once the app opens again with signal',before===false&&!!here&&!!srv&&srv.start===here.start&&srv.end===here.end&&refused()===0,JSON.stringify({before,here,srv}));
+    t('K1: ...and nothing is left waiting',J(`Sync.unsentHouses().indexOf('${SID}')`)===-1);
+    await phone('patK1','uB2',B2);
+    const pat=J(`(${P6}.schedule||{}).framing||null`);
+    t('K1: the other builder phone gets the window',!!pat&&!!here&&pat.start===here.start&&pat.end===here.end,JSON.stringify(pat));
   }
   /* the outbox still counts a held house (the sign-out warning and the pill rely on it) */
   seed('new');await phone('deanU','uB',BU);$6('__F.offline();true');$6(UI_SET('510000'));await sleep(700);await settle();

@@ -21,8 +21,9 @@
    time (netfake.cjs runs one page): switching phones closes the app on one and opens it on the other, the way the sim's
    phones work. A closed phone keeps its local copy, its sync base and the writes its Firestore SDK had queued.
 
-   Real app bugs these properties found on main are listed in KNOWN below (K1 to K4): each run replays them, says so,
-   and fails on purpose once one is fixed, so the entry is removed and its check goes back into the main property.
+   Real app bugs these properties found on main are listed in KNOWN below (K2 and K3; K1 and K4 are fixed and their
+   checks are back in the main property): each run replays them, says so, and fails on purpose once one is fixed, so the
+   entry is removed and its check goes back into the main property.
    1,000 sequences take about 12 minutes (npm run props:sync). Not in CI yet (it needs a workflow step, a separate PR).
 
    When a property fails, fast-check shrinks the sequence to a short one and prints it with the seed to replay it:
@@ -185,7 +186,7 @@ async function step(R, c) {
     $(`__F.online(${c.slow ? '{writesFirst:true}' : ''});window.dispatchEvent(new Event('online'));true`);
     R.ph[c.ph].net = 'on';
     await run(w, RECONNECT);
-    R.checkC = c.ph;   /* (c) is checked in play(), once the signal is back for good (see ackRetry) */
+    R.checkC = c.ph;   /* (c) is checked in play(), right after this step */
   } else if (c.t === 'lostAck') {
     $('__F.lostAck=1;true');
   } else if (c.t === 'dup') {
@@ -219,22 +220,24 @@ async function play(cmds, label, o) {
     if (c.ph) core++;
     const before = J('__F.lostAck');
     await step(R, c);
-    /* a write whose ack was lost: the app reads it as no signal ("Offline · saved here") and sends again when the signal
-       returns. With o.ackRetry the phone gets its signal back right after that step; the run without faults gets the same
+    /* a write whose ack was lost: the app reads it as a failed save, tries again by itself about 8 s later (the stuck
+       guard, three times) and again when the signal returns. With o.ackRetry the phone gets its signal back right after that step; the run without faults gets the same
        signal-back at the same steps (o.retryAt), so the two runs differ only by the fault. A teammate changing the record
        before the signal is back is known failure K3. */
     const lost = J('__F.lostAck') < before;
+    /* (c) the house this phone holds is the house on the server: everything unsent went up, everything new came down.
+       Checked before any signal-back below: a save whose answer was lost during the very reconnect must not stop the
+       other houses, and the app tries the lost one again by itself (K4, fixed). */
+    if (R.checkC) {
+      const mine = J('__view()'), srv = J('__srv()');
+      if (!sameView(mine, srv)) R.problems.push('(c) after ' + PHONES[R.checkC].name + ' got signal back, the phone and the server differ: phone ' + JSON.stringify(normView(mine)) + ' server ' + JSON.stringify(normView(srv)));
+      R.checkC = null;
+    }
     if (R.cur && ((o.ackRetry && lost) || (o.retryAt && o.retryAt.includes(core)))) {
       if (lost) R.retried.push(core);
       $("__F.online();window.dispatchEvent(new Event('online'));true");
       R.ph[R.cur].net = 'on';
       await run(w, RECONNECT);
-    }
-    /* (c) the house this phone holds is the house on the server: everything unsent went up, everything new came down */
-    if (R.checkC) {
-      const mine = J('__view()'), srv = J('__srv()');
-      if (!sameView(mine, srv)) R.problems.push('(c) after ' + PHONES[R.checkC].name + ' got signal back, the phone and the server differ: phone ' + JSON.stringify(normView(mine)) + ' server ' + JSON.stringify(normView(srv)));
-      R.checkC = null;
     }
   }
   const end = await quiesce(R);
@@ -330,7 +333,8 @@ const core = fc.oneof(
   { weight: 4, arbitrary: fc.record({ t: fc.constant('on'), ph: phone, slow: fc.boolean() }) },
 );
 const fault = fc.record({ at: fc.nat(), t: fc.constantFrom('lostAck', 'dup') });
-const scenario = fc.record({ cmds: fc.array(core, { minLength: 1, maxLength: 12 }), faults: fc.array(fault, { maxLength: 4 }) });
+/* bare: house p2 starts with no schedule at all, so a first-ever house field is set (K1, fixed) */
+const scenario = fc.record({ cmds: fc.array(core, { minLength: 1, maxLength: 12 }), faults: fc.array(fault, { maxLength: 4 }), bare: fc.boolean() });
 const withFaults = s => { const out = s.cmds.slice(); [...s.faults].sort((a, b) => b.at - a.at).forEach(f => out.splice(f.at % (out.length + 1), 0, { t: f.t })); return out; };
 const say = c => c.t + (c.ph ? ' ' + PHONES[c.ph].name : '') + (c.sid ? ' ' + c.sid : '') + (c.n ? ' note ' + c.n : '') + (c.t === 'log' ? (c.append ? ' add' : ' replace') : '') +
   (c.t === 'win' ? (c.day == null ? ' clear' : ' Jun ' + c.day) : '') + (c.flaky ? ' (bad signal)' : '') + (c.slow ? ' (slow tower)' : '') + (c.fast ? ' (closed at once)' : '');
@@ -342,11 +346,6 @@ const say = c => c.t + (c.ph ? ' ' + PHONES[c.ph].name : '') + (c.sid ? ' ' + c.
    the line under each entry says the one thing it leaves to the entry. Never add an entry to make a new failure go away
    without writing it up for Peter. */
 const KNOWN = [
-  { id: 'K1', title: 'A house field set for the first time with no signal (a framing window on a house with no schedule yet) is never sent if the app is closed and opened again before the signal returns. The phone keeps showing it; the server and the other phones never get it.',
-    where: 'Sync.subscribe house-record pull (app/plumb.html, the Object.keys(pm).forEach loop): a field the server copy does not have never sets kept, so sh.meta is stamped with this phone\'s copy and the change is never pushed.',
-    main: 'the main property seeds house p2 with a schedule (a rough-in window), so a first-ever house field is left to K1.',
-    s: { cmds: [{ t: 'off', ph: 'A', flaky: false }, { t: 'win', ph: 'A', sid: 'p2', day: 1 }, { t: 'off', ph: 'B', flaky: false }], faults: [] },
-    opts: { bare: true, ackRetry: true }, check: R => checkLost(R).concat(checkCleared(R)) },
   { id: 'K2', title: 'When two builders edit the same note, the keep-both copy ("Your version: ...") is signed with the note\'s original author, not the person who made that edit (the shared vocabulary: keep-both keeps both "with the writer\'s name").',
     where: 'Sync._keepBoth, items: n.by=loc.by||who (keepNote, used for bookings, selections and stage windows, signs with the writer).',
     main: 'the main property checks every edit survives (as the note or as its copy), and leaves who the copy is signed by to K2.',
@@ -357,15 +356,10 @@ const KNOWN = [
     main: 'the main property gives a phone that lost an ack its signal back right after that step (the app then sends again; the run without faults gets the same signal-back), and leaves "a teammate changes it first" to K3.',
     s: { cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [{ at: 0, t: 'lostAck' }] },
     opts: { ackRetry: false }, check: null },
-  { id: 'K4', title: 'One save that fails without being refused (here: the answer to the first save is lost) while the signal returns stops the push for every house after it. The phone says "Offline · saved here" although it has signal, and nothing tries again until the next save or the next time the signal returns.',
-    where: 'queueSync: Sync._pushOne ends with if(soft)throw soft, which leaves the loop over the unsent houses; its catch sets offline and never reaches the stuck guard (the 8 s retry).',
-    main: 'the main property checks (c) once the phone has its signal back for good (after the signal-back that follows a lost ack), and leaves "the very reconnect that lost an ack" to K4.',
-    s: { cmds: [{ t: 'note', ph: 'B', sid: 'p2', n: 1, fast: true }, { t: 'log', ph: 'B', sid: 'p1', append: false, fast: true }, { t: 'on', ph: 'B', slow: false }], faults: [{ at: 0, t: 'lostAck' }] },
-    opts: { ackRetry: false }, check: () => [] },
 ];
 
 /* ---------- main ---------- */
-const MAIN = { bare: false, ackRetry: true };
+const MAIN = { ackRetry: true };
 (async () => {
   const t0 = Date.now();
   await page();
@@ -395,7 +389,7 @@ const MAIN = { bare: false, ackRetry: true };
   }
   const mainCheck = R => checkLost(R).concat(checkCleared(R));
   const checkScenario = async s => {
-    const { bad, A } = await problems(s, MAIN, mainCheck);
+    const { bad, A } = await problems(s, Object.assign({}, MAIN, { bare: !!s.bare }), mainCheck);
     stats.n++;
     if (HOUSES.some(h => A.end.srv[h].notes.some(x => x.cap.startsWith(NOTE_COPY)))) stats.copies++;
     if (HOUSES.some(h => /\n\n/.test(A.end.srv[h].log || ''))) stats.merged++;
