@@ -126,6 +126,8 @@ jobs:
       - name: Claude works on the run branch
         id: claude
         timeout-minutes: 75
+        env:
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'   # no run_in_background, so no turn can end waiting on one
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -145,6 +147,10 @@ jobs:
             - Never print, copy or write a secret, token or key anywhere.
             - If the brief says to stop, or you hit a blocker, stop and say why in the pull request
               (or in your final message if you have nothing to push).
+            - Run every check in the foreground and wait for it to finish inside the same command.
+              Background tasks and monitors are switched off. Your turn ends only after the push and
+              the pull request, never while a check is still running and never to wait for one. If
+              you end your turn without a pull request, the harness opens a draft one for you.
 
             The brief:
 
@@ -154,7 +160,7 @@ jobs:
             --effort ${{ steps.plan.outputs.effort }}
             --max-turns 200
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ steps.plan.outputs.name }}),Bash(git push -u origin ${{ steps.plan.outputs.name }}),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(node:*),Bash(npm ci:*),Bash(npm test:*),Bash(npm run:*)"
-            --disallowedTools "Bash(git push origin main:*),Bash(git push origin HEAD:main:*),Bash(git push origin HEAD:refs/heads/main:*),Bash(git push origin :main:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push --delete:*),Bash(git push --mirror:*),Bash(git push --all:*),Bash(git push --tags:*),Bash(git merge:*),Bash(git rebase:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh workflow:*),Bash(gh run:*),Bash(gh api:*),Bash(gh secret:*),Bash(firebase:*),Bash(gcloud:*)"
+            --disallowedTools "BashOutput,KillShell,KillBash,Monitor,TaskOutput,TaskStop,Bash(git push origin main:*),Bash(git push origin HEAD:main:*),Bash(git push origin HEAD:refs/heads/main:*),Bash(git push origin :main:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push --delete:*),Bash(git push --mirror:*),Bash(git push --all:*),Bash(git push --tags:*),Bash(git merge:*),Bash(git rebase:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh workflow:*),Bash(gh run:*),Bash(gh api:*),Bash(gh secret:*),Bash(firebase:*),Bash(gcloud:*)"
 
       # What Claude ended with, so a run that ends "success" with no push can be explained from the done ping.
       # The action hides Claude's output, so this reads its execution file. It runs the copy of the script
@@ -228,22 +234,29 @@ jobs:
             echo "main is unchanged at $AFTER"
           fi
 
-      - name: Say where the work went
+      # A run that pushed its branch but ended without a pull request (for example it stopped to wait for a
+      # background check) gets a DRAFT pull request labeled hold, with Claude's final message in the body.
+      # It runs here, in the Claude job, so the pull request exists before the ping job looks for it. It runs
+      # the copy of the script on main (Claude edits this checkout), never fails the job, and the job token
+      # has pull-requests write. When nothing was pushed it only warns, and the save step has kept the work.
+      - name: Open the pull request if Claude pushed and did not
+        id: openpr
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           BRANCH: ${{ steps.plan.outputs.name }}
+          MAIN_SHA: ${{ steps.start.outputs.main }}
+          FINAL_MESSAGE: ${{ steps.final.outputs.final_message }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -u
           [ -n "$BRANCH" ] || exit 0
-          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH" --silent 2>/dev/null; then
-            echo "::warning::Claude did not push $BRANCH, so there is nothing to open a pull request from"
-            exit 0
-          fi
-          if [ -z "$(gh pr list --head "$BRANCH" --state all --json number --jq '.[].number')" ]; then
-            echo "::warning::$BRANCH was pushed but no pull request was opened. Open one: https://github.com/$GITHUB_REPOSITORY/compare/main...$BRANCH"
+          mkdir -p "$RUNNER_TEMP/openpr"
+          if [ -n "$MAIN_SHA" ] && git show "$MAIN_SHA:scripts/claudeRunOpenPr.js" > "$RUNNER_TEMP/openpr/claudeRunOpenPr.js" && git show "$MAIN_SHA:scripts/claudeRunFinalMessage.js" > "$RUNNER_TEMP/openpr/claudeRunFinalMessage.js"; then
+            node "$RUNNER_TEMP/openpr/claudeRunOpenPr.js" || echo "::warning::could not check for a pull request"
           else
-            gh pr list --head "$BRANCH" --state all --json url --jq '.[].url' | sed 's/^/Pull request: /'
+            echo "::warning::scripts/claudeRunOpenPr.js is not on main yet, so no pull request was opened for $BRANCH"
           fi
 
   # The one done ping. Its own runner: the secret is never next to Claude's checkout, and the script is
