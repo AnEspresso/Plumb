@@ -65,6 +65,9 @@ unsafe('the auto-merge decision script', ['scripts/autoMerge.js'], '', /enforce 
 unsafe('the release check', ['scripts/releaseCheck.js'], '', /enforce the harness rules/);
 unsafe('the bump script', ['scripts/bump.js'], '', /enforce the harness rules/);
 unsafe('the release check test', ['scripts/harness-tests/releaseCheck.test.js'], '', /enforce the harness rules/);
+unsafe('the suppression ratchet', ['scripts/suppressions.js'], '', /enforce the harness rules/);
+unsafe('the suppression baseline (a raise must not auto-merge)', ['scripts/suppressions.baseline.json'], '', /enforce the harness rules/);
+unsafe('the suppression ratchet test', ['scripts/harness-tests/suppressions.test.js'], '', /enforce the harness rules/);
 unsafe('the label gate script', ['scripts/claudeIssueGate.js'], '', /enforce the harness rules/);
 unsafe('the done ping script (holds the webhook secret)', ['scripts/workReadyPing.js'], '', /enforce the harness rules|secret/);
 unsafe('the sweep script', ['scripts/sweepUnreported.js'], '', /enforce the harness rules/);

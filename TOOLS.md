@@ -84,6 +84,10 @@ It sets `PLUMB_VERSION`, puts a dated note first in the changelog comment (the t
 
 `scripts/releaseCheck.js` is the check in `workflow-guard.yml` ("Release check") on every pull request: if a downloaded file changed, the version must be greater than the base's, `sw.js` must match it and `index.html` must equal `plumb.html`. Test and tooling files under `app/` (`sim.js`, `qa*.js` and the like) never ship, so a change to only those skips the check. Try it locally with `npm run releasecheck -- --base origin/main`.
 
+## Silent-failure ratchet
+
+`scripts/suppressions.js` is the check in `workflow-guard.yml` ("Suppression ratchet") on every push and pull request. It counts empty catch blocks (including multi-line and comment-only ones), empty promise catches, every lint or type suppression comment (the list is at the top of the script) and the entries in `.gitleaksignore` and the `.gitleaks.toml` allowlist, and compares them with `scripts/suppressions.baseline.json`. A count that goes up fails. A count that goes down passes with a note: run `npm run suppressions -- --update` (it only ever lowers) and commit the baseline. On a pull request the baseline file is also compared with the base branch's, so raising a number by hand fails too. The script, its baseline and its test are never auto-merged (`safeChange.js`) and are not scanned themselves. Do not add a new empty catch: handle the error or log it. Try it with `npm run suppressions -- --base origin/main`, which also names the files that gained one.
+
 ## Restore a pinned app
 
 Top bar → tap to compare → download that zip. Branches:
