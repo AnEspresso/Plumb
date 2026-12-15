@@ -271,6 +271,10 @@ function checkClaudePing(src) {
     if (/\bset\s+-[a-z]*x|xtrace/.test(l)) problems.push(`turns on shell tracing, which would print secrets: ${l.trim()}`);
     if (/^\s*git\b.*\bpush\b/.test(l) && !/refs\/heads\/claude\/wip-/.test(l)) problems.push(`a step pushes somewhere other than claude/wip-*: ${l.trim()}`);
   });
+  // Claude's final message is untrusted text. It may reach a job output and an env: line, and nothing else.
+  code.forEach((l) => {
+    if (/final_message/.test(l) && /\$\{\{/.test(l) && !/^\s+(final_message|FINAL_MESSAGE):\s*\$\{\{\s*(steps\.final|needs\.claude)\.outputs\.final_message\s*\}\}\s*$/.test(l)) problems.push(`the final message is used outside an outputs: or env: line: ${l.trim()}`);
+  });
   if (/cancel-in-progress:\s*true/.test(text)) problems.push('cancels a Claude run in progress (queue it instead)');
   if (/api2\.cursor\.sh|automations\/webhook/.test(text)) problems.push('has the webhook address in the file; this repo is public, so read it from vars.SITEPLUMB_WORK_READY_URL');
   if (!/^\s+PING_URL:\s*\$\{\{\s*vars\.SITEPLUMB_WORK_READY_URL\s*\}\}\s*$/m.test(text)) problems.push('the ping step must read its address from vars.SITEPLUMB_WORK_READY_URL');
@@ -287,7 +291,14 @@ function checkClaudePing(src) {
     const turns = (claudeStep.match(/--max-turns\s+(\d+)/) || [])[1];
     if (!turns || Number(turns) > 300) problems.push(`the Claude step needs --max-turns of 300 or less (found: ${turns || 'none'})`);
     const outs = children((kids.find((c) => c.key === 'outputs') || { body: [] }).body).map((c) => c.key).sort().join(',');
-    if (outs !== 'branch,timed_out,wip_branch') problems.push(`the Claude job must pass branch, timed_out and wip_branch to the ping job (found: ${outs || 'none'})`);
+    if (outs !== 'branch,final_message,timed_out,wip_branch') problems.push(`the Claude job must pass branch, timed_out, wip_branch and final_message to the ping job (found: ${outs || 'none'})`);
+    const fin = stepBlocks(codeOf(claudeJob)).find((b) => /id:\s*final\b/.test(b)) || '';
+    if (!fin) problems.push('has no final-message step (id: final), so a run that ends without a pull request cannot be explained');
+    else {
+      if (!/^\s*if:\s*always\(\)/m.test(fin)) problems.push('the final-message step must run with if: always(), so a failed run still says why');
+      if (!/^\s*continue-on-error:\s*true\s*$/m.test(fin)) problems.push('the final-message step must have continue-on-error: true, so reading it can not turn a good run red');
+      if (!/git show "\$MAIN_SHA:scripts\/claudeRunFinalMessage\.js"/.test(fin)) problems.push('the final-message step must run the copy of the script that is on main, not the checkout copy Claude can edit');
+    }
     const save = stepBlocks(codeOf(claudeJob)).find((b) => /id:\s*save\b/.test(b)) || '';
     if (!save) problems.push('has no save step (id: save) to keep unfinished work');
     else {
@@ -538,6 +549,16 @@ const dirForUrlScan = path.join(__dirname, '..', '.github', 'workflows');
 /* The done ping, the run limits and the saved work in claude-run.yml. */
 t('claude-run.yml: pings once from its own job, stops inside the limits, saves unfinished work', checkClaudePing(crSrc).length === 0);
 checkClaudePing(crSrc).forEach((p) => console.log('       - ' + p));
+t('self-test: losing the final_message job output is caught',
+  crBreak('      final_message: ${{ steps.final.outputs.final_message }}\n', '').some((p) => /final_message/.test(p)));
+t('self-test: a final-message step without if: always() is caught',
+  crBreak('        id: final\n        if: always()\n', '        id: final\n').some((p) => /final-message step must run with if: always/.test(p)));
+t('self-test: a final-message step that can fail the job is caught',
+  crBreak('        continue-on-error: true\n', '').some((p) => /continue-on-error/.test(p)));
+t('self-test: running the final-message script from the checkout is caught',
+  crBreak('git show "$MAIN_SHA:scripts/claudeRunFinalMessage.js"', 'cat scripts/claudeRunFinalMessage.js').some((p) => /copy of the script that is on main/.test(p)));
+t('self-test: the final message pasted into a shell command is caught',
+  crBreak('run: node scripts/workReadyPing.js', 'run: echo ${{ needs.claude.outputs.final_message }}').some((p) => /outside an outputs: or env: line/.test(p)));
 t('self-test: the ping job losing if: always() is caught',
   crBreak('    if: always() && github.ref', '    if: success() && github.ref').some((p) => /if: always/.test(p)));
 t('self-test: the ping job not waiting for the Claude job is caught',
