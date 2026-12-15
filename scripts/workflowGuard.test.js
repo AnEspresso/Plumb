@@ -413,5 +413,8 @@ const guardTrigs = triggers(guardWf.split('\n')).map((x) => x.key);
 t('workflow-guard.yml runs this check on push and pull_request',
   /node scripts\/workflowGuard\.test\.js/.test(guardWf) && guardTrigs.includes('push') && guardTrigs.includes('pull_request'));
 
+t('workflow-guard.yml also runs every scripts/harness-tests/*.test.js, so a new harness test needs no workflow edit',
+  /scripts\/harness-tests\/\*\.test\.js/.test(guardWf) && fs.readdirSync(path.join(__dirname, 'harness-tests')).some((f) => /\.test\.js$/.test(f)));
+
 console.log(fails ? `\nWorkflow guard: FAIL (${fails})` : '\nWorkflow guard: PASS');
 process.exit(fails ? 1 : 0);

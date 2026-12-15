@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* Tests for scripts/workReadyPing.js: the one "done" ping.
- * No network beyond 127.0.0.1, no real webhook, no real gh. Run: node scripts/workReadyPing.test.js
+ * No network beyond 127.0.0.1, no real webhook, no real gh. Run: node scripts/harness-tests/workReadyPing.test.js
  */
 'use strict';
 const http = require('http');
-const ping = require('./workReadyPing.js');
+const ping = require('../workReadyPing.js');
 
 let fails = 0;
 const t = (label, ok) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) fails++; };

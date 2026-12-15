@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /* Tests for scripts/sweepUnreported.js: the no-LLM daily sweep for PRs nobody was pinged about.
- * Local webhook, fake gh, a temp ledger. Run: node scripts/sweepUnreported.test.js
+ * Local webhook, fake gh, a temp ledger. Run: node scripts/harness-tests/sweepUnreported.test.js
  */
 'use strict';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
-const sweepMod = require('./sweepUnreported.js');
+const sweepMod = require('../sweepUnreported.js');
 
 let fails = 0;
 const t = (label, ok) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) fails++; };
@@ -59,7 +59,7 @@ const PRS = () => [
 const env = (url, ledger, extra) => Object.assign({ ROUTINE_WEBHOOK_SECRET_C8A6F3B36ADE: SECRET, PING_URL: url, SWEEP_LEDGER: ledger }, extra || {});
 
 (async () => {
-  t('the default ledger is outside the repo', !path.resolve(sweepMod.DEFAULT_LEDGER).startsWith(path.resolve(__dirname, '..') + path.sep));
+  t('the default ledger is outside the repo', !path.resolve(sweepMod.DEFAULT_LEDGER).startsWith(path.resolve(__dirname, '..', '..') + path.sep));
 
   /* ---- a normal sweep ---- */
   {
