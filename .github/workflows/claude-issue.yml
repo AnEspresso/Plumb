@@ -1,0 +1,71 @@
+name: Claude issue
+# Start a Claude run by labeling an issue `claude`. Gated by the workflow itself, not by habit:
+#   - only the repo owner (AnEspresso) putting the `claude` label on starts anything;
+#   - the issue must be the owner's own and follow .github/ISSUE_TEMPLATE/claude-item.md
+#     (Goal and why, Files, Done check, each with words under it), or a comment says what is missing and
+#     nothing runs (the `claude` label is taken off so putting it back checks again);
+#   - at most one label-started run per day (add the `rush` label for a second), and never within 5 hours
+#     of another start; if GitHub cannot say what ran before, it does not start;
+#   - one Claude run at a time (queued, never cancelled; GitHub keeps one waiting).
+# Model by label: `hard` = opus/high, `small` = sonnet/medium, otherwise sonnet/high. Put the size label on
+# BEFORE the `claude` label. The run itself is claude-run.yml (same limits, same no-push-to-main rules, same
+# done ping), called here. The pull request body ends with "Closes #<issue>".
+# scripts/workflowGuard.test.js fails if any of these gates is weakened or the issue text could reach a shell.
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write        # claude-run.yml pushes its run branch (never main)
+  pull-requests: write   # and opens the pull request
+  id-token: write        # the Claude action signs in to the Claude GitHub App
+  checks: read           # the done ping waits for the pull request's checks
+  statuses: read
+
+concurrency:
+  group: claude-issue
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: github.event.label.name == 'claude' && github.actor == 'AnEspresso'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read      # which earlier runs started Claude
+      contents: read
+      issues: write      # one comment and taking the label off when it stops
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+      model: ${{ steps.gate.outputs.model }}
+      effort: ${{ steps.gate.outputs.effort }}
+      prompt: ${{ steps.gate.outputs.prompt }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Check the brief and the limits
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          OWNER: ${{ github.repository_owner }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          ISSUE_LABELS: ${{ toJSON(github.event.issue.labels) }}
+        run: node scripts/claudeIssueGate.js
+
+  run:
+    needs: gate
+    if: needs.gate.outputs.go == 'true' && github.event.label.name == 'claude' && github.actor == 'AnEspresso' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/claude-run.yml
+    with:
+      prompt: ${{ needs.gate.outputs.prompt }}
+      model: ${{ needs.gate.outputs.model }}
+      effort: ${{ needs.gate.outputs.effort }}
+      branch: main
+    secrets: inherit

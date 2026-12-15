@@ -135,9 +135,79 @@ function checkWorkflow(name, src) {
   return problems;
 }
 
+/* claude-issue.yml: the label-to-start workflow. Gates are enforced by the workflow, not by habit:
+ *   - starts only when an issue is labeled; every job needs the repo owner as actor AND the `claude`
+ *     label, joined with && only (a || could bypass the owner gate);
+ *   - one job (gate) runs scripts/claudeIssueGate.js from main (template, 5 hour and per-day limits) and
+ *     holds no secret; the run job needs it (needs.gate.outputs.go == 'true') and calls claude-run.yml;
+ *   - issue text reaches a step only through env:, never inside a run: line (shell injection);
+ *   - actions are pinned, nothing pushes to main or merges, runs queue (never cancel);
+ *   - the top-level token is no wider than claude-run.yml's, and the gate job gets only read plus issues write. */
+function checkClaudeIssue(src) {
+  const lines = src.replace(/\r\n/g, '\n').split('\n');
+  const code = lines.filter((l) => !isBlankOrComment(l)).map(stripComment);
+  const text = code.join('\n');
+  const problems = [];
+  const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((m) => m[1]);
+  uses.filter((u) => !u.startsWith('./') && !/@[0-9a-f]{40}$/.test(u)).forEach((u) => problems.push(`action is not pinned to a full commit SHA: ${u}`));
+  const trigs = triggers(lines);
+  if (trigs.map((x) => x.key).join(',') !== 'issues') problems.push(`must start only on issues (found: ${trigs.map((x) => x.key).join(', ') || 'none'})`);
+  const tbody = trigs.length === 1 ? trigs[0].body.join('\n') : '';
+  if (!/types:\s*\[\s*labeled\s*\]/.test(tbody)) problems.push('must start only when an issue is labeled (types: [labeled])');
+  const jobsBlock = topBlock(lines, 'jobs');
+  const jobs = jobsBlock ? children(jobsBlock.body) : [];
+  if (jobs.length !== 2 || jobs.map((j) => j.key).join(',') !== 'gate,run') problems.push(`must have exactly the jobs gate and run (found: ${jobs.map((j) => j.key).join(', ') || 'none'})`);
+  jobs.forEach((job) => {
+    const cond = (children(job.body).find((c) => c.key === 'if') || { value: '' }).value;
+    if (!/github\.actor\s*==\s*'AnEspresso'/.test(cond)) problems.push(`job "${job.key}" if: does not require github.actor == 'AnEspresso' (the repo owner)`);
+    if (!/github\.event\.label\.name\s*==\s*'claude'/.test(cond)) problems.push(`job "${job.key}" if: does not require the claude label`);
+    if (/\|\|/.test(cond)) problems.push(`job "${job.key}" if: joins its gates with || so they can be bypassed (${cond})`);
+  });
+  const gate = jobs.find((j) => j.key === 'gate');
+  const run = jobs.find((j) => j.key === 'run');
+  if (gate) {
+    const gt = gate.body.filter((l) => !isBlankOrComment(l)).map(stripComment).join('\n');
+    if (!/^\s*run:\s*node scripts\/claudeIssueGate\.js\s*$/m.test(gt)) problems.push('the gate job must run exactly: node scripts/claudeIssueGate.js');
+    if (/\bsecrets\./.test(gt)) problems.push('the gate job must not hold a secret');
+    if (/ref:\s*\S/.test(gt)) problems.push('the gate job checks out a named ref; it must use the default ref (main), never the issue or a branch');
+    const perm = children(gate.body).find((c) => c.key === 'permissions');
+    const plist = perm ? children(perm.body).map((c) => `${c.key}: ${c.value}`).sort().join(', ') : '(none)';
+    if (plist !== 'actions: read, contents: read, issues: write') problems.push(`the gate job permissions must be exactly actions read, contents read, issues write (found: ${plist})`);
+    if (!/^\s*outputs:/m.test(gt)) problems.push('the gate job must pass its answer on through outputs:');
+  }
+  if (run) {
+    const rt = run.body.filter((l) => !isBlankOrComment(l)).map(stripComment).join('\n');
+    if (!/^\s*uses:\s*\.\/\.github\/workflows\/claude-run\.yml\s*$/m.test(rt)) problems.push('the run job does not call ./.github/workflows/claude-run.yml');
+    if (!/^\s*needs:\s*gate\s*$/m.test(rt)) problems.push('the run job must wait for the gate (needs: gate)');
+    const cond = (children(run.body).find((c) => c.key === 'if') || { value: '' }).value;
+    if (!/needs\.gate\.outputs\.go\s*==\s*'true'/.test(cond)) problems.push("the run job if: must require needs.gate.outputs.go == 'true'");
+    if (!/github\.ref\s*==\s*'refs\/heads\/main'/.test(cond)) problems.push("the run job if: must require github.ref == 'refs/heads/main'");
+    if (!/^\s*secrets:\s*inherit\s*$/m.test(rt)) problems.push('the run job must pass secrets (secrets: inherit)');
+    ['prompt', 'model', 'effort'].forEach((k) => { if (!new RegExp('^\\s+' + k + ':\\s*\\$\\{\\{\\s*needs\\.gate\\.outputs\\.' + k + '\\s*\\}\\}\\s*$', 'm').test(rt)) problems.push(`the run job must take ${k} from the gate (needs.gate.outputs.${k})`); });
+  }
+  // Issue text may only travel through env:. Inside a run: block it would be shell.
+  let inRun = false; let runIndent = 0;
+  code.forEach((l) => {
+    const m = l.match(/^(\s*)(?:-\s+)?run:\s*(.*)$/);
+    if (m) { inRun = true; runIndent = m[1].length; if (/\$\{\{\s*github\.event\.(issue|comment)/.test(m[2])) problems.push(`issue text inside a run: line: ${l.trim()}`); return; }
+    if (inRun && (l.match(/^ */)[0].length <= runIndent)) inRun = false;
+    if (inRun && /\$\{\{\s*github\.event\.(issue|comment)/.test(l)) problems.push(`issue text inside a run: block (pass it through env:): ${l.trim()}`);
+  });
+  if (/cancel-in-progress:\s*true/.test(text)) problems.push('cancels a Claude run in progress (queue it instead)');
+  if (!/^concurrency:/m.test(text)) problems.push('has no concurrency group, so two label runs could overlap');
+  const perms = topBlock(lines, 'permissions');
+  const granted = perms ? children(perms.body).map((c) => `${c.key}: ${c.value}`).sort().join(', ') : '(none)';
+  if (granted !== 'checks: read, contents: write, id-token: write, pull-requests: write, statuses: read') problems.push(`top-level permissions must be exactly what claude-run.yml needs (contents, pull-requests, id-token write; checks, statuses read) (found: ${granted})`);
+  code.forEach((l) => {
+    if (/\bgit\s+push\b.*\b(main|refs\/heads\/main)\b/.test(l)) problems.push(`pushes to main: ${l.trim()}`);
+    if (/\bgh pr (merge|review)\b|gh workflow run|firebase deploy/.test(l)) problems.push(`merges, approves, deploys or starts a workflow: ${l.trim()}`);
+  });
+  return [...new Set(problems)];
+}
+
 /* Extra rules for claude-run.yml, the workflow that lets Claude push a branch and open a pull request.
  *   a. Every `uses:` is pinned to a full 40-character commit SHA (a tag can be moved).
- *   b. It starts only by hand (workflow_dispatch) and nothing else.
+ *   b. It starts only by hand (workflow_dispatch) or when claude-issue.yml calls it (workflow_call).
  *   c. Its token may write contents, pull requests and id-token, and nothing more.
  *   d. Claude may push only the run branch: no wildcard git/git push allow rule, and the deny list
  *      names main pushes, force pushes, merges, other workflows and deploys.
@@ -156,7 +226,7 @@ function checkClaudeRun(src) {
   if (!uses.some((u) => /^anthropics\/claude-code-action@/.test(u))) problems.push('does not use anthropics/claude-code-action');
   uses.filter((u) => !/@[0-9a-f]{40}$/.test(u)).forEach((u) => problems.push(`action is not pinned to a full commit SHA: ${u}`));
   const trigs = triggers(lines).map((x) => x.key);
-  if (trigs.length !== 1 || trigs[0] !== 'workflow_dispatch') problems.push(`must start only on workflow_dispatch (found: ${trigs.join(', ') || 'none'})`);
+  if (trigs.slice().sort().join(',') !== 'workflow_call,workflow_dispatch') problems.push(`must start only on workflow_dispatch or workflow_call (found: ${trigs.join(', ') || 'none'})`);
   const perms = topBlock(lines, 'permissions');
   const granted = perms ? children(perms.body).map((c) => `${c.key}: ${c.value}`).sort().join(', ') : '(none)';
   if (granted !== 'contents: write, id-token: write, pull-requests: write') problems.push(`permissions must be exactly contents, pull-requests and id-token write (found: ${granted})`);
@@ -240,6 +310,59 @@ t('self-test: a deploy-pages job without a gate is caught',
 t('self-test: a job with no secret needs no gate',
   checkWorkflow('fixture', 'on:\n  workflow_dispatch:\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo "${{ github.ref }}"\n').length === 0);
 
+/* claude-issue.yml: the owner, the label, the gate, one run at a time. */
+const ciPath = path.join(__dirname, '..', '.github', 'workflows', 'claude-issue.yml');
+const ciSrc = fs.existsSync(ciPath) ? fs.readFileSync(ciPath, 'utf8') : '';
+const ciBreak = (from, to) => checkClaudeIssue(ciSrc.replace(from, to));
+t('claude-issue.yml exists', ciSrc.length > 0);
+t('claude-issue.yml: owner only, claude label, gated, pinned, queued, no push to main', checkClaudeIssue(ciSrc).length === 0);
+checkClaudeIssue(ciSrc).forEach((p) => console.log('       - ' + p));
+t('claude-issue.yml: its run job holds secrets, so it needs the main gate too', checkWorkflow('claude-issue.yml', ciSrc).length === 0);
+t('self-test: claude-issue without the owner gate is caught',
+  ciBreak(/ && github\.actor == 'AnEspresso'/g, '').some((p) => /AnEspresso/.test(p)));
+t('self-test: claude-issue gated on someone else is caught',
+  ciBreak(/github\.actor == 'AnEspresso'/g, "github.actor == 'someone-else'").some((p) => /AnEspresso/.test(p)));
+t('self-test: claude-issue without the label gate is caught',
+  ciBreak(/github\.event\.label\.name == 'claude'/g, "github.event.label.name != ''").some((p) => /claude label/.test(p)));
+t('self-test: claude-issue with the owner gate joined by || is caught',
+  ciBreak(/ && github\.actor == 'AnEspresso'/g, " || github.actor == 'AnEspresso'").some((p) => /\|\|/.test(p)));
+t('self-test: claude-issue starting on every issue event is caught',
+  ciBreak('types: [labeled]', 'types: [opened, labeled]').some((p) => /labeled/.test(p)));
+t('self-test: claude-issue also starting by hand is caught',
+  ciBreak('on:\n  issues:', 'on:\n  workflow_dispatch:\n  issues:').some((p) => /only on issues/.test(p)));
+t('self-test: claude-issue with an unpinned action is caught',
+  ciBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
+t('self-test: claude-issue running without the gate is caught',
+  ciBreak(/\n\s+needs: gate/, '').some((p) => /needs: gate/.test(p)));
+t('self-test: claude-issue ignoring the gate answer is caught',
+  ciBreak("needs.gate.outputs.go == 'true' && ", '').some((p) => /outputs\.go/.test(p)));
+t('self-test: claude-issue taking the model from somewhere else is caught',
+  ciBreak('${{ needs.gate.outputs.model }}', 'opus').some((p) => /model from the gate/.test(p)));
+t('self-test: claude-issue with a different gate command is caught',
+  ciBreak('run: node scripts/claudeIssueGate.js', 'run: echo go').some((p) => /exactly: node/.test(p)));
+t('self-test: claude-issue putting issue text in a run: block is caught',
+  ciBreak('run: node scripts/claudeIssueGate.js', 'run: |\n          echo "${{ github.event.issue.body }}"\n          node scripts/claudeIssueGate.js').some((p) => /issue text/.test(p)));
+t('self-test: claude-issue checking out the issue ref is caught',
+  ciBreak('persist-credentials: false', 'persist-credentials: false\n          ref: ${{ github.event.issue.number }}').some((p) => /named ref/.test(p)));
+t('self-test: claude-issue giving the gate job a secret is caught',
+  ciBreak('GH_TOKEN: ${{ github.token }}', 'GH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}').some((p) => /must not hold a secret/.test(p)));
+t('self-test: claude-issue widening the gate job permissions is caught',
+  ciBreak('      issues: write', '      issues: write\n      contents: write').some((p) => /gate job permissions/.test(p)));
+t('self-test: claude-issue pushing to main is caught',
+  ciBreak('run: node scripts/claudeIssueGate.js', 'run: git push origin HEAD:main').some((p) => /pushes to main/.test(p)));
+t('self-test: claude-issue cancelling a run in progress is caught',
+  ciBreak('cancel-in-progress: false', 'cancel-in-progress: true').some((p) => /cancels a Claude run/.test(p)));
+t('self-test: claude-issue with no concurrency group is caught',
+  ciBreak(/concurrency:\n  group: [^\n]*\n  cancel-in-progress: false\n/, '').some((p) => /concurrency/.test(p)));
+t('self-test: claude-issue with wider top-level permissions is caught',
+  ciBreak('  id-token: write', '  id-token: write\n  actions: write').some((p) => /top-level permissions/.test(p)));
+t('self-test: claude-issue no longer calling claude-run is caught',
+  ciBreak('./.github/workflows/claude-run.yml', './.github/workflows/other.yml').some((p) => /does not call/.test(p)));
+t('self-test: claude-issue merging a PR is caught',
+  ciBreak('run: node scripts/claudeIssueGate.js', 'run: gh pr merge 1 --squash').some((p) => /merges, approves/.test(p)));
+t('the Claude item issue template exists with the three parts the gate checks',
+  (() => { const f = path.join(__dirname, '..', '.github', 'ISSUE_TEMPLATE', 'claude-item.md'); const x = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; return /## Goal and why/.test(x) && /## Files/.test(x) && /## Done check/.test(x); })());
+
 /* claude-run.yml: the real file must pass, and each rule must catch its own break. */
 const crPath = path.join(__dirname, '..', '.github', 'workflows', 'claude-run.yml');
 const crSrc = fs.existsSync(crPath) ? fs.readFileSync(crPath, 'utf8') : '';
@@ -253,6 +376,8 @@ t('self-test: claude-run with an unpinned checkout is caught',
   crBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
 t('self-test: claude-run starting on push is caught',
   crBreak('on:\n  workflow_dispatch:', 'on:\n  push:\n  workflow_dispatch:').some((p) => /workflow_dispatch/.test(p)));
+t('self-test: claude-run starting only by hand (no workflow_call) is caught',
+  crBreak('  workflow_call:', '  workflow_dispatch_2:').some((p) => /workflow_dispatch or workflow_call/.test(p)));
 t('self-test: claude-run with wider permissions is caught',
   crBreak('  id-token: write ', '  id-token: write\n  actions: write ').some((p) => /permissions/.test(p)));
 t('self-test: claude-run without the main gate is caught by the main-only rule',
@@ -285,6 +410,9 @@ const guardWf = files.includes('workflow-guard.yml') ? fs.readFileSync(path.join
 const guardTrigs = triggers(guardWf.split('\n')).map((x) => x.key);
 t('workflow-guard.yml runs this check on push and pull_request',
   /node scripts\/workflowGuard\.test\.js/.test(guardWf) && guardTrigs.includes('push') && guardTrigs.includes('pull_request'));
+
+t('workflow-guard.yml also runs every scripts/harness-tests/*.test.js, so a new harness test needs no workflow edit',
+  /scripts\/harness-tests\/\*\.test\.js/.test(guardWf) && fs.readdirSync(path.join(__dirname, 'harness-tests')).some((f) => /\.test\.js$/.test(f)));
 
 console.log(fails ? `\nWorkflow guard: FAIL (${fails})` : '\nWorkflow guard: PASS');
 process.exit(fails ? 1 : 0);
