@@ -10,8 +10,10 @@
  *   JOB_RESULT, TIMED_OUT, WIP_BRANCH, RUN_URL   how the Claude job ended
  *   PING_URL   the webhook address. Not kept in this public repo: the workflow reads it from the repo
  *              variable SITEPLUMB_WORK_READY_URL (Settings, Secrets and variables, Actions, Variables)
+ *   FINAL_MESSAGE   what Claude ended with, as ONE JSON string from the Claude job's output. Read only
+ *              through an env: line, never put into a command. Masked and cut again here.
  *   WAIT_SECONDS, POLL_SECONDS, PR_FIND_SECONDS   tests override these
- * Body: {source,item,status,pr_url,checks,files,run_url} (+ note, wip_branch when there is one).
+ * Body: {source,item,status,pr_url,checks,files,run_url} (+ note, wip_branch, final_message when there is one).
  *   status: ready | failed | no_pr | timeout (auto_merged is for the later auto-merge PR)
  *   checks: pass | fail | none
  * Exit 0 when the ping was accepted (HTTP 2xx), 1 when it was not, so a lost ping shows red.
@@ -20,8 +22,10 @@
 const http = require('http');
 const https = require('https');
 const { execFileSync } = require('child_process');
+const finalMessage = require('./claudeRunFinalMessage.js');
 
 const MAX_FILES = 50;
+const NO_FINAL_MESSAGE = '(no final message was captured from this run)';
 const BRANCH_OK = /^[A-Za-z0-9._/-]{1,200}$/;
 
 /* The rolled-up answer for a PR's checks. `gh pr checks --json name,bucket` gives one bucket each:
@@ -44,7 +48,7 @@ function decideStatus({ jobResult, timedOut, pr, checks }) {
 
 const itemName = (branch) => String(branch || '').replace(/^claude\//, '') || 'unknown';
 
-function buildBody({ source, item, status, prUrl, checks, files, runUrl, note, wipBranch }) {
+function buildBody({ source, item, status, prUrl, checks, files, runUrl, note, wipBranch, finalMessage: final }) {
   const body = {
     source,
     item,
@@ -56,6 +60,7 @@ function buildBody({ source, item, status, prUrl, checks, files, runUrl, note, w
   };
   if (note) body.note = note;
   if (wipBranch) body.wip_branch = wipBranch;
+  if (final) body.final_message = final;
   return body;
 }
 
@@ -151,7 +156,7 @@ async function run(env, deps) {
   }
 
   const status = decideStatus({ jobResult, timedOut, pr, checks });
-  const body = buildBody({ source: 'github', item: itemName(branch), status, prUrl: pr && pr.url, checks, files, runUrl: env.RUN_URL, note, wipBranch: env.WIP_BRANCH });
+  const body = buildBody({ source: 'github', item: itemName(branch), status, prUrl: pr && pr.url, checks, files, runUrl: env.RUN_URL, note, wipBranch: env.WIP_BRANCH, finalMessage: finalMessage.fromOutput(env.FINAL_MESSAGE, env) || NO_FINAL_MESSAGE });
   const r = await post({ url: env.PING_URL, secret, body });
   if (!r.ok) { d.log(`ping: NOT delivered (${r.code ? 'HTTP ' + r.code : r.why}); the daily sweep will report this PR`); return 1; }
   d.log(`ping: sent once (status ${status}, checks ${checks}, HTTP ${r.code})`);
