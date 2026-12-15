@@ -1,0 +1,67 @@
+name: Claude auto-merge
+# Lets a SAFE Claude pull request merge itself, and nothing else. Safe is decided by scripts/safeChange.js
+# (default deny: only docs, tests and tooling scripts; never app/, rules, functions, money, workflows,
+# the guards themselves, versions or thresholds; a test change that removes checks is never safe) and every
+# check on the exact head commit must be green. scripts/autoMerge.js decides twice, the second time right
+# before it merges, and the squash merge is pinned to the commit it judged, so a later push cannot slip in.
+# Only same-repository claude/ branches into main; a `no-auto-merge` label opts a pull request out.
+# It starts when a check workflow finishes (workflow_run), so it always runs main's workflow and main's
+# scripts, never code from the pull request. It never approves and never uses admin rights. Merges made
+# with the workflow token do not start other workflows (a GitHub rule), which is fine: safe changes never
+# touch the app.
+# scripts/workflowGuard.test.js fails if any of these gates is weakened.
+on:
+  workflow_run:
+    workflows: ["Secret scan", "Workflow guard", "SitePlumb QA", "Rules suite", "Billing settings", "Firestore read (read only)", "Login report (read only)", "Retire old document download links"]
+    types: [completed]
+
+permissions:
+  contents: write        # the squash merge
+  pull-requests: write
+  checks: read           # read every check on the head commit
+  statuses: read
+
+concurrency:
+  group: claude-automerge-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: startsWith(github.event.workflow_run.head_branch, 'claude/') && github.event.workflow_run.head_repository.full_name == github.repository && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Merge it if it is safe and every check is green on this commit
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          REQUIRED: gitleaks,guard
+        run: node scripts/autoMerge.js
+
+      - name: Tell the bot it merged
+        if: steps.merge.outputs.merged == 'true'
+        env:
+          ITEM: ${{ github.event.workflow_run.head_branch }}
+          PR_URL: ${{ steps.merge.outputs.url }}
+          FILES: ${{ steps.merge.outputs.files }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}
+          SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}
+        run: |
+          set -eu
+          [ -n "$PING_URL" ] || { echo "::warning::no SITEPLUMB_WORK_READY_URL variable, so the auto_merged ping was skipped"; exit 0; }
+          BODY=$(jq -cn --arg item "${ITEM#claude/}" --arg pr_url "$PR_URL" --arg files "$FILES" --arg run "$RUN_URL" \
+            '{source:"github",item:$item,status:"auto_merged",pr_url:$pr_url,checks:"pass",files:($files|split(",")),run_url:$run}')
+          CODE=$(
+            {
+              printf 'Authorization: Bearer '
+              printf '%s\n' "$SITEPLUMB_WORK_READY_SECRET"
+            } | curl -sS -o /dev/null -w '%{http_code}' --max-time 15 -X POST -H 'Content-Type: application/json' -H @- --data-binary "$BODY" "$PING_URL"
+          ) || CODE=000
+          case "$CODE" in 2??) echo "ping sent (HTTP $CODE)";; *) echo "::warning::the auto_merged ping was not accepted (HTTP $CODE); the pull request is merged either way";; esac

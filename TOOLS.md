@@ -68,6 +68,29 @@ Top bar → tap to compare → download that zip. Branches:
 - `restore-2.248.0`
 - `restore-2.255.0` — last version before the gold-master rewrite
 
+## Safe auto-merge (`claude-automerge.yml`) and turning the harness off
+
+A Claude pull request merges itself only when **both** are true:
+
+1. **Safe.** `scripts/safeChange.js` (default deny) says so. Only docs (`*.md`), tests and tooling scripts can be safe. Never safe: anything under `app/` or `.github/`, `sw.js`, rules, `functions/`, anything with ledger, money, billing, stripe or payment in the path, a version bump, gitleaks, qa, engines, test, coverage or mutation config, `package.json` or a lock file, live-data tooling, deleted files, CLAUDE.md and HANDOFF.md, and the guards and harness scripts themselves (`workflowGuard`, `safeChange`, `weakenedTests`, `autoMerge`, `claudeIssue*`, `workReadyPing`, `sweepUnreported`). A change to a test file is also unsafe when `scripts/weakenedTests.js` finds it weaker: fewer assertion lines, fewer test cases, `.skip` `.only` `.todo` `xit` added, a check made always true, a minimum lowered, or a maximum, tolerance or timeout raised, or an expected number changed. It reads text only, so a check weakened in meaning (say `strictEqual` turned into `ok`) still needs a reviewer.
+2. **Green.** Every check on the exact head commit is green (at least `gitleaks` and `guard`, and nothing else pending or failed). `scripts/autoMerge.js` looks twice, the second time right before it merges, and the squash merge is pinned to the commit it judged.
+
+Only same-repository `claude/` branches into `main` qualify. Put the label `no-auto-merge` on a pull request to keep it for a human. It runs from `main`'s copy of the workflow and scripts after a check workflow finishes, so a pull request cannot change the rule that judges it. After a merge it sends one `auto_merged` ping. Merges made with the workflow token do not start other workflows (a GitHub rule); safe changes never touch the app, so nothing needs to.
+
+Branch protection on `main` is not set today (checked 2026-12-14). The workflow does its own check, but protection is the second lock: Settings, Branches, Add branch protection rule for `main`, "Require status checks to pass before merging", add `gitleaks` and `guard`.
+
+### Turn each piece off in one step
+
+| Piece | One step |
+| --- | --- |
+| Auto-merge | `gh workflow disable claude-automerge.yml` (or label one PR `no-auto-merge`) |
+| Label to start | `gh workflow disable claude-issue.yml` |
+| GitHub done ping | `gh workflow disable claude-run.yml` stops GitHub runs; or delete the repo variable `SITEPLUMB_WORK_READY_URL` and the ping job stops sending |
+| Box done ping | `export CLAUDE_LAUNCH_PING=off` before launching |
+| Daily sweep | remove its schedule in the bot |
+
+Re-enable with `gh workflow enable <file>`.
+
 ## Claude run on GitHub (`claude-run.yml`)
 
 Starts a Claude Code run on GitHub's own runner, so it does not stop when the shared box pauses. Manual only, and only from `main`.
