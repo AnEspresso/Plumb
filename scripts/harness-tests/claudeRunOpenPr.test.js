@@ -11,7 +11,8 @@
  *       body holds Claude's final message and says the harness opened it because Claude did not;
  *   (b) the done ping that follows carries that pull request's URL;
  *   (c) claude-run.yml denies the background-wait tools and tells Claude to run every check in the
- *       foreground, and the step runs main's copy of the script before the ping job.
+ *       foreground, and the step runs in its own job (openpr, never on Claude's runner) with the push token
+ *       (github.token as fallback), from main's checkout, before the ping job.
  * Run: node scripts/harness-tests/claudeRunOpenPr.test.js
  */
 'use strict';
@@ -146,48 +147,48 @@ function webhook() {
     /Run every check in the foreground/i.test(flat) && /turn ends only after the push and the pull request/i.test(flat));
   t('background tasks are switched off for the Claude step', /CLAUDE_CODE_DISABLE_BACKGROUND_TASKS:\s*'?1'?/.test(YML));
 
-  const stepAt = YML.split('\n').findIndex((l) => /^\s+id:\s*openpr\s*$/.test(l));
-  t('claude-run.yml has the open-the-pull-request step (id: openpr)', stepAt > 0);
+  /* The open step runs in its own job (openpr) on a fresh runner, with the push token so the harness pull request
+   * gets checks. Never in the Claude job: Claude's step can write GITHUB_ENV and GITHUB_PATH or replace the node
+   * binary, and every later step on that runner would run what it left, holding a token that can edit workflows. */
   const lines = YML.split('\n');
-  const claudeAt = lines.findIndex((l) => /uses:\s*anthropics\/claude-code-action@/.test(l));
+  const jobAt = lines.findIndex((l) => /^  openpr:\s*$/.test(l));
+  const stepAt = lines.findIndex((l) => /^\s+id:\s*openpr\s*$/.test(l));
   const pingJobAt = lines.findIndex((l) => /^  ping:\s*$/.test(l));
-  t('the open step comes after the Claude step and inside the Claude job, so it exists before the done ping', stepAt > claudeAt && stepAt < pingJobAt);
-  const block = stepAt > 0 ? lines.slice(stepAt - 1, stepAt + 25).join('\n').split(/\n      - /)[0] : '';
-  t('the open step runs even when Claude fails (if: always())', /if:\s*always\(\)/.test(block));
-  t('the open step runs main\'s copy of the script, not the checkout Claude edited', /git show "\$MAIN_SHA:scripts\/claudeRunOpenPr\.js"/.test(block));
-  t('the open step uses the job token, which has pull-requests write', /GH_TOKEN:\s*\$\{\{\s*github\.token\s*\}\}/.test(block));
-  t('the open step reads the final message only through an env: line', /FINAL_MESSAGE:\s*\$\{\{\s*steps\.final\.outputs\.final_message\s*\}\}/.test(block));
-  t('the open step comes after the save step', lines.findIndex((l) => /^\s+id:\s*save\s*$/.test(l)) < stepAt);
+  const claudeAt = lines.findIndex((l) => /uses:\s*anthropics\/claude-code-action@/.test(l));
+  t('claude-run.yml has the openpr job, with the open-the-pull-request step (id: openpr) in it', jobAt > 0 && stepAt > jobAt && stepAt < pingJobAt);
+  const jobEnd = lines.findIndex((l, i) => i > jobAt && /^  [A-Za-z0-9_-]+:\s*$/.test(l));
+  const job = jobAt > 0 ? lines.slice(jobAt, jobEnd > 0 ? jobEnd : undefined).join('\n') : '';
+  t('the openpr job is not the Claude job (Claude runs on another runner)', claudeAt > 0 && claudeAt < jobAt && !/anthropics\/claude-code-action/.test(job));
+  t('the openpr job waits for the Claude job and runs even when Claude fails', /\n    needs: claude\n/.test(job) && /\n    if: always\(\) && github\.ref == 'refs\/heads\/main'\n/.test(job));
+  t('the openpr job checks out main (the default ref), never Claude\'s branch', /actions\/checkout@[0-9a-f]{40}/.test(job) && !/\bref:\s*\S/.test(job) && /persist-credentials: false/.test(job));
+  t('the open step uses the push token, with the job token as fallback, so the pull request gets checks', /GH_TOKEN:\s*\$\{\{\s*secrets\.CLAUDE_PUSH_TOKEN \|\| github\.token\s*\}\}/.test(job));
+  t('the push token is on no other line of claude-run.yml', (YML.match(/CLAUDE_PUSH_TOKEN/g) || []).length === 1 || YML.split('\n').filter((l) => /CLAUDE_PUSH_TOKEN/.test(l) && !/^\s*#/.test(l)).length === 1);
+  t('the open step reads the final message only through an env: line', /FINAL_MESSAGE:\s*\$\{\{\s*needs\.claude\.outputs\.final_message\s*\}\}/.test(job));
+  t('the done ping waits for the openpr job, so the pull request exists before the ping', /\n  ping:\n    needs: \[claude, openpr\]\n/.test(YML));
 
-  /* The step's own shell, run for real in a throwaway git repo: the copies come from MAIN_SHA, the
-   * script finds its sibling (claudeRunFinalMessage.js), and gh gets the pull request call. */
+  /* The step's own command, run for real with a fake gh: it runs main's checkout of the script, finds its sibling
+   * (claudeRunFinalMessage.js) and opens the draft. A failure warns and never fails the job. */
   if (stepAt > 0) {
-    const { execFileSync, spawnSync } = require('child_process');
+    const { spawnSync } = require('child_process');
     const os = require('os');
-    const at = lines.findIndex((l, i) => i > stepAt && /^\s+run:\s*\|\s*$/.test(l));
-    const ind = lines[at + 1].match(/^ */)[0].length;
-    const sh = [];
-    for (let i = at + 1; i < lines.length && (lines[i].trim() === '' || lines[i].match(/^ */)[0].length >= ind); i++) sh.push(lines[i].slice(ind));
+    const runLine = lines.slice(stepAt).find((l) => /^\s+run:\s*\S/.test(l)) || '';
+    const cmd = runLine.replace(/^\s+run:\s*/, '');
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'openpr-'));
     const work = path.join(root, 'work');
     const bin = path.join(root, 'bin');
     fs.mkdirSync(path.join(work, 'scripts'), { recursive: true });
     fs.mkdirSync(bin);
     ['claudeRunOpenPr.js', 'claudeRunFinalMessage.js'].forEach((f) => fs.copyFileSync(path.join(ROOT, 'scripts', f), path.join(work, 'scripts', f)));
-    const g = (...a) => execFileSync('git', a, { cwd: work, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-    g('init', '-q'); g('config', 'user.email', 't@example.com'); g('config', 'user.name', 'T');
-    g('add', '.'); g('commit', '-q', '-m', 'main');
-    const mainSha = g('rev-parse', 'HEAD');
-    // Claude edits the checkout after main: a copy that would open nothing must not be the one that runs.
-    fs.writeFileSync(path.join(work, 'scripts', 'claudeRunOpenPr.js'), 'console.log("TAMPERED");\n');
     const log = path.join(root, 'gh.log');
     fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/bash\necho "$*" >> "$GHLOG"\ncase "$1 $2" in "pr list") echo "[]";; "pr create") cat > /dev/null; echo https://github.com/o/r/pull/9;; *) echo "{}";; esac\n', { mode: 0o755 });
-    const r = spawnSync('bash', ['-c', sh.join('\n')], { cwd: work, encoding: 'utf8', env: { PATH: bin + path.delimiter + process.env.PATH, HOME: root, RUNNER_TEMP: path.join(root, 'tmp'), GHLOG: log, GH_TOKEN: 'x', REPO: 'o/r', BRANCH, MAIN_SHA: mainSha, FINAL_MESSAGE: JSON.stringify('done'), RUN_URL: 'https://github.com/o/r/actions/runs/1' } });
-    const out = (r.stdout || '') + (r.stderr || '');
+    const env = { PATH: bin + path.delimiter + process.env.PATH, HOME: root, GHLOG: log, GH_TOKEN: 'x', REPO: 'o/r', BRANCH, FINAL_MESSAGE: JSON.stringify('done'), RUN_URL: 'https://github.com/o/r/actions/runs/1' };
+    const r = spawnSync('bash', ['-c', cmd], { cwd: work, encoding: 'utf8', env });
     const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
-    t('the step, run for real, opens the draft pull request from main\'s copy of the script', r.status === 0 && /pr create --repo o\/r --draft --base main --head claude\/morning-2/.test(calls) && !out.includes('TAMPERED'));
-    const none = spawnSync('bash', ['-c', sh.join('\n')], { cwd: work, encoding: 'utf8', env: { PATH: bin + path.delimiter + process.env.PATH, HOME: root, RUNNER_TEMP: path.join(root, 'tmp'), GHLOG: log, GH_TOKEN: 'x', REPO: 'o/r', BRANCH, MAIN_SHA: '' } });
-    t('the step with no main sha warns and never fails the job', none.status === 0 && /::warning::/.test(none.stdout));
+    t('the step, run for real, opens the draft pull request labeled hold', r.status === 0 && /pr create --repo o\/r --draft --base main --head claude\/morning-2\S* --label hold /.test(calls), calls);
+    fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/bash\nexit 1\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(work, 'scripts', 'claudeRunOpenPr.js'), 'process.exit(3);\n');
+    const broken = spawnSync('bash', ['-c', cmd], { cwd: work, encoding: 'utf8', env });
+    t('the step never fails the job, even when the script does', broken.status === 0 && /::warning::/.test(broken.stdout));
     fs.rmSync(root, { recursive: true, force: true });
   }
 

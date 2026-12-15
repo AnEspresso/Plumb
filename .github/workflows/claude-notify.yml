@@ -1,0 +1,78 @@
+name: Claude notify
+# Every stop of a Claude run or pull request buzzes Peter's phone (ntfy), right away, from GitHub itself.
+# Why: on 12/15 from 1:47 to 2:20 PM ET no run did any work and nothing told Peter. The only alert lived in a
+# job inside the run it reported on, and only the coordinator bot heard it. GitHub starts this workflow when a
+# run or a check ends, so a run that failed, timed out, was cancelled or lost its runner still gets an alert.
+# No Grok or Claude call is in the alert path: scripts/claudeNotify.js is plain Node (the copy on main).
+#   - "Claude run" or "Claude issue" completed: run failed, timed out, cancelled, never started, gate refused,
+#     no push, no pull request, harness draft. Then, if no other Claude run is queued or running,
+#     "Claude is idle" with what it waits on (a pull request waiting for Peter's OK, or nothing queued).
+#   - a check workflow completed on a claude/ branch: "Ready to approve" or "Checks failed", once per commit
+#     and verdict (a marker comment on the pull request, written only after the push was accepted).
+#   - "Claude auto-merge" completed: "Merged" (low).
+#   - hourly (Peter chose hourly on 12/15): catches only what the paths above missed, plus runs queued or
+#     running too long and checks that never started or are stuck. One low "all quiet" line at 6 AM Detroit.
+#   - Run workflow (workflow_dispatch): mode table prints every case-table row and sends nothing; test sends
+#     one real push; sweep-dry and sweep run the hourly check now.
+# 10 PM to 6 AM Detroit every push is low priority (no sound). Nothing is held.
+# The coordinator wake is still sent by the ping job in claude-run.yml; this workflow only prints it until
+# rollout step 5 of docs/plans/run-notifications.md moves it here.
+# Holds only NTFY_TOPIC (on public ntfy.sh the topic is the only password), read through env: only and never
+# printed. It runs only on main, never checks out a pull request, never pushes, merges, approves or cancels.
+# scripts/workflowGuard.test.js fails if any of that is weakened, if the check workflows here drift from
+# claude-automerge.yml's list, or if the sweep stops being hourly.
+# Roll back in one step: gh workflow disable claude-notify.yml
+run-name: Claude notify ${{ github.event_name == 'workflow_run' && format('{0} {1}', github.event.workflow_run.name, github.event.workflow_run.id) || github.event_name }}
+on:
+  workflow_run:
+    workflows: ["Claude run", "Claude issue", "Claude auto-merge", "Secret scan", "Workflow guard", "SitePlumb QA", "Rules suite", "Billing settings", "Firestore read (read only)", "Login report (read only)", "Retire old document download links"]
+    types: [completed]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'table: print every case and send nothing. test: send one push to your phone. sweep-dry or sweep: run the hourly check now.'
+        type: choice
+        options: ['table', 'test', 'sweep-dry', 'sweep']
+        default: 'table'
+
+permissions:
+  actions: read          # how a Claude run ended, and what is queued
+  checks: read           # the checks on a pull request's head commit
+  contents: read         # branch names (claude/*-<run id>)
+  pull-requests: write   # one hidden marker comment after a push, so it is sent once
+
+# One notify run per ended Claude run attempt, and one at a time per commit for checks (the newest waiting run
+# always runs, and it sees every check). Never cancelled in progress, so no alert is dropped.
+concurrency:
+  group: claude-notify-${{ github.event_name == 'workflow_run' && (contains(fromJSON('["Claude run","Claude issue"]'), github.event.workflow_run.name) && format('run-{0}-{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || format('sha-{0}', github.event.workflow_run.head_sha)) || github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    # Main only. For workflow_run: a Claude workflow, or a check on a claude/ branch in this repository (never a
+    # fork). Written as not(workflow_run and neither), so the main gate is joined with && only.
+    if: github.ref == 'refs/heads/main' && !(github.event_name == 'workflow_run' && !contains(fromJSON('["Claude run","Claude issue","Claude auto-merge"]'), github.event.workflow_run.name) && !(startsWith(github.event.workflow_run.head_branch, 'claude/') && github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Tell Peter's phone
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}
+          NOTIFY_RUN_ID: ${{ github.run_id }}
+          WF_NAME: ${{ github.event.workflow_run.name }}
+          WF_ID: ${{ github.event.workflow_run.id }}
+          WF_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WF_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WF_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          WF_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: node scripts/claudeNotify.js

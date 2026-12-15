@@ -133,6 +133,7 @@ Branch protection on `main` is not set today (checked 2026-12-14). The workflow 
 | GitHub done ping | `gh workflow disable claude-run.yml` stops GitHub runs; or delete the repo variable `SITEPLUMB_WORK_READY_URL` and the ping job stops sending |
 | Box done ping | `export CLAUDE_LAUNCH_PING=off` before launching |
 | Daily sweep | remove its schedule in the bot |
+| Phone alerts (ntfy) | `gh workflow disable claude-notify.yml` |
 
 Re-enable with `gh workflow enable <file>`.
 
@@ -151,7 +152,7 @@ Smoke-tested 2026-12-14: dispatch opens a PR on claude/<slug> branch.
 
 ### A pushed branch always gets a pull request
 
-Claude is told to open the pull request, but a run once pushed and then ended its turn waiting on a background check, and nothing opened it (run 49582105825). So the workflow does not rely on that. After the Claude and save steps, `scripts/claudeRunOpenPr.js` (the copy on `main`) checks the run branch: if it was pushed and has no pull request, it opens a DRAFT against `main`, labeled `hold` so auto-merge skips it, with Claude's final message in the body and a line saying the harness opened it because Claude did not. It runs in the Claude job, so the pull request exists before the done ping and the ping carries its URL. The job token opens it, and GitHub does not start checks for a pull request opened that way: close and reopen it to start them. If nothing was pushed, it only warns and the save step keeps the work on `claude/wip-<name>`.
+Claude is told to open the pull request, but a run once pushed and then ended its turn waiting on a background check, and nothing opened it (run 49582105825). So the workflow does not rely on that. After the Claude job, the `openpr` job runs `scripts/claudeRunOpenPr.js` from its own checkout of `main` and checks the run branch: if it was pushed and has no pull request, it opens a DRAFT against `main`, labeled `hold` so auto-merge skips it, with Claude's final message in the body and a line saying the harness opened it because Claude did not. The done ping waits for it, so the pull request exists before the ping and the ping carries its URL. It opens the pull request with the repo secret `CLAUDE_PUSH_TOKEN`, so the pull request gets its checks (one opened with the job token never does, a GitHub rule), and falls back to the job token if that secret is missing. It is its own job on a fresh runner, never a step in the Claude job, because Claude's step can change `GITHUB_ENV`, `GITHUB_PATH` or the `node` binary for every later step on that runner, and this token can edit workflows. If nothing was pushed, it only warns and the save step keeps the work on `claude/wip-<name>`.
 
 Claude also cannot end a turn waiting on background work: `--disallowedTools` names `BashOutput`, `KillShell`, `KillBash`, `Monitor`, `TaskOutput` and `TaskStop`, `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` is set on the Claude step, and the prompt says every check runs in the foreground. `scripts/workflowGuard.test.js` fails if any of that is removed; `scripts/harness-tests/claudeRunOpenPr.test.js` proves the pull request, the ping and the denies.
 
@@ -165,6 +166,23 @@ The ping also carries `final_message`: what Claude ended with, so a run that end
 - **Box.** `/workspace/claude-launch.sh` sends the same ping (source `box`) after Claude exits for good and the PR's checks finish. It records `done_ping.sent` in `.claude-run-state.json`, so `--resume` never pings twice. The secret is the env var `ROUTINE_WEBHOOK_SECRET_C8A6F3B36ADE`; it goes to curl on stdin and is never printed. While it waits for checks, `--status` says so.
 - **Daily sweep (no LLM).** `node scripts/sweepUnreported.js` lists open pull requests whose checks have finished and pings for any not yet reported (deduped by PR number + head SHA in `/workspace/siteplumb-pinged.txt`, outside the repo). `--dry-run` lists without pinging and needs no secret. The bot runs it on a schedule; a refused ping exits 1 and the next sweep tries again.
 - **Roll back in one step:** `gh workflow disable claude-run.yml` stops GitHub runs. To stop box pings only: `export CLAUDE_LAUNCH_PING=off` before launching. To stop the sweep, remove its schedule.
+
+### Phone alerts for every stop (`claude-notify.yml`)
+
+Every stop of a Claude run or pull request buzzes Peter's phone through ntfy, right away, from a workflow GitHub starts itself. No Grok or Claude call is in the alert path. Why: on 12/15 from 1:47 to 2:20 PM ET no run did any work and nothing said so. Plan and case table: `docs/plans/run-notifications.md`.
+
+- **When it sends.** A Claude run ends (failed, timed out, cancelled, never started, gate refused, no push, no pull request, held draft). Then, if no other Claude run is queued or running, "Claude is idle" with what it waits on. Checks finish on a `claude/` pull request: "Ready to approve" or "Checks failed", once per commit and result (a hidden marker comment). Auto-merge merges one: "Merged" (low).
+- **Hourly sweep.** Catches only what the paths above missed (sent with "Late:"), runs queued over 15 minutes with nothing running, runs in progress over 95 minutes, pull requests with no checks after 10 minutes and checks pending over 45 minutes. It alerts only for limits crossed since the previous sweep started, so it never repeats itself. In the 6 AM Detroit hour it sends one low "Claude notify is on" line; if that line is missing some morning, the sweep is down.
+- **Quiet hours.** 10 PM to 6 AM Detroit every push is low priority (listed, no sound). Nothing is held.
+- **Secrets.** Repo secret `NTFY_TOPIC` only, read through `env:` and never printed. On public ntfy.sh the topic is the only password, so a push carries only the item name, the pull request title and a GitHub link, never Claude's final message or code. Subscribe to the topic in the ntfy app on the phone.
+- **Coordinator.** This rollout step does not wake the coordinator bot: the `ping` job in `claude-run.yml` still does. The notifier prints the wake it would send, and the next step moves it here.
+- **Try it (tap by tap).**
+  1. Open the repo on GitHub, tap Actions, then Claude notify.
+  2. Tap Run workflow, keep the branch `main`.
+  3. Pick the mode `table` to see the push and the wake for every case, with nothing sent. Or pick `test` to get one real push on the phone.
+  4. Tap Run workflow, then open the run and read the step Tell Peter's phone.
+- **From the box:** `node scripts/claudeNotify.js --table` prints the same table. `scripts/harness-tests/claudeNotify.test.js` proves every row, the dedupe, quiet hours, the sweep window and that the topic never leaks. `scripts/workflowGuard.test.js` fails if the workflow leaves `main`, checks out a pull request, gets another secret, drifts from auto-merge's list of checks, or stops being hourly.
+- **Roll back in one step:** `gh workflow disable claude-notify.yml`
 
 ### Check the billing of a GitHub run (plan, not API credits)
 

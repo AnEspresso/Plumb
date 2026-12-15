@@ -9,9 +9,12 @@ name: Claude run
 # only when started from main. `branch` is only the branch the work starts from.
 # Limits: the Claude step stops after 75 minutes or 200 turns and the whole job after 90 minutes, far inside
 # GitHub's 6 hour cap. Work that was not finished is pushed to claude/wip-<name> so it can be picked up
-# again on the box. When the run ends, one last job (on a fresh runner, never next to Claude's checkout)
-# waits for the pull request's checks and sends ONE done ping to the coordinator bot: ready, failed,
-# no_pr or timeout. If a ping is lost, scripts/sweepUnreported.js finds the pull request later.
+# again on the box. If Claude pushed and opened no pull request, the openpr job (its own runner) opens a held
+# draft with CLAUDE_PUSH_TOKEN, so it gets checks. When the run ends, one last job (on a fresh runner, never
+# next to Claude's checkout) waits for the pull request's checks and sends ONE done ping to the coordinator
+# bot: ready, failed, no_pr or timeout. If a ping is lost, scripts/sweepUnreported.js finds the pull request
+# later. Peter's phone hears every stop from claude-notify.yml, which GitHub starts when this run ends.
+# Every job has timeout-minutes (workflow guard), so a stall becomes a failure and a failure an alert.
 # Billing: the Claude step signs in with claude_code_oauth_token, which uses Peter's Claude subscription
 # and not API credits (see TOOLS.md for the line to check in the run log).
 # Every action is pinned to a full commit SHA. scripts/workflowGuard.test.js fails if one is not,
@@ -234,35 +237,41 @@ jobs:
             echo "main is unchanged at $AFTER"
           fi
 
-      # A run that pushed its branch but ended without a pull request (for example it stopped to wait for a
-      # background check) gets a DRAFT pull request labeled hold, with Claude's final message in the body.
-      # It runs here, in the Claude job, so the pull request exists before the ping job looks for it. It runs
-      # the copy of the script on main (Claude edits this checkout), never fails the job, and the job token
-      # has pull-requests write. When nothing was pushed it only warns, and the save step has kept the work.
+  # A run that pushed its branch but ended without a pull request (for example it stopped to wait for a
+  # background check) gets a DRAFT pull request labeled hold, with Claude's final message in the body.
+  # It is its own job on a fresh runner, never a step in the Claude job: it holds CLAUDE_PUSH_TOKEN (so the pull
+  # request gets checks, which a pull request opened with the job token never does), and Claude's step can
+  # write GITHUB_ENV and GITHUB_PATH or replace the node binary, which every later step on that runner would
+  # run. It checks out main (the default ref) and runs main's copy of the script, never fails the run, and the
+  # ping job waits for it so the pull request exists before the done ping. With no CLAUDE_PUSH_TOKEN secret it
+  # falls back to the job token. When nothing was pushed it only warns, and the save step has kept the work.
+  openpr:
+    needs: claude
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pull-requests: write   # open the draft pull request
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
       - name: Open the pull request if Claude pushed and did not
         id: openpr
-        if: always()
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.CLAUDE_PUSH_TOKEN || github.token }}
           REPO: ${{ github.repository }}
-          BRANCH: ${{ steps.plan.outputs.name }}
-          MAIN_SHA: ${{ steps.start.outputs.main }}
-          FINAL_MESSAGE: ${{ steps.final.outputs.final_message }}
+          BRANCH: ${{ needs.claude.outputs.branch }}
+          FINAL_MESSAGE: ${{ needs.claude.outputs.final_message }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -u
-          [ -n "$BRANCH" ] || exit 0
-          mkdir -p "$RUNNER_TEMP/openpr"
-          if [ -n "$MAIN_SHA" ] && git show "$MAIN_SHA:scripts/claudeRunOpenPr.js" > "$RUNNER_TEMP/openpr/claudeRunOpenPr.js" && git show "$MAIN_SHA:scripts/claudeRunFinalMessage.js" > "$RUNNER_TEMP/openpr/claudeRunFinalMessage.js"; then
-            node "$RUNNER_TEMP/openpr/claudeRunOpenPr.js" || echo "::warning::could not check for a pull request"
-          else
-            echo "::warning::scripts/claudeRunOpenPr.js is not on main yet, so no pull request was opened for $BRANCH"
-          fi
+        run: node scripts/claudeRunOpenPr.js || echo "::warning::could not check for a pull request"
 
   # The one done ping. Its own runner: the secret is never next to Claude's checkout, and the script is
   # the one on main. A failed, timed-out or PR-less run still pings (if: always()).
   ping:
-    needs: claude
+    needs: [claude, openpr]
     if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40
