@@ -19,6 +19,7 @@ let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label + (ok || extra === undefined ? '' : '  -> ' + extra)); if (!ok) fails++; };
 const TOPIC = 'topic-do-not-print-7f3a9c';
 const clone = (x) => JSON.parse(JSON.stringify(x));
+const SHA1_OF = (c) => c.env.WF_HEAD_SHA;
 const at = (iso) => Date.parse(iso);
 const DAY = at('2026-12-15T17:00:00Z'); // noon in Detroit (EST)
 
@@ -69,6 +70,20 @@ const EXPECT = {
   late_run_end:     { pushes: [['run_failed', 'Late: Run failed: ', 4]], wakes: ['failed'] },
   late_checks:      { pushes: [['ready', 'Late: Ready to approve: ', 3]], wakes: ['ready'] },
   heartbeat:        { pushes: [['heartbeat', 'Claude notify is on', 2]], wakes: [] },
+  // notify-build-2: denials, usage limit, sign-in, automatic retry, and the new sweep rows (items 2, 5, 7 to 11)
+  usage_limit:      { pushes: [['usage_limit', 'Claude hit its usage limit: ', 4]], wakes: [] },
+  auth_failed:      { pushes: [['auth_failed', 'Claude could not sign in: ', 4]], wakes: [] },
+  denied_with_pr:   { pushes: [['denied', 'Claude was denied 2 tool calls: ', 4]], wakes: [] },
+  denied_no_push:   { pushes: [['no_push', 'Stopped, no PR: ', 4]], wakes: ['no_pr'] },
+  run_failed_retrying: { pushes: [['run_failed', 'Run failed: ', 4]], wakes: [] },
+  no_push_retrying: { pushes: [['no_push', 'Stopped, no PR: ', 4]], wakes: [] },
+  queued_runner:    { pushes: [['not_started', 'Run has not started', 4]], wakes: [] },
+  reminder_2h:      { pushes: [['reminder', 'Still waiting for your OK: ', 3]], wakes: [] },
+  reminder_6h:      { pushes: [['reminder', 'Still waiting for your OK: ', 3]], wakes: [] },
+  conflict:         { pushes: [['conflict', 'Conflict with main: ', 4]], wakes: [] },
+  behind:           { pushes: [['behind', 'Behind main: ', 3]], wakes: [] },
+  idle_sweep:       { pushes: [['idle_sweep', 'Claude is idle: nothing queued', 3]], wakes: [] },
+  no_run_3h:        { pushes: [['no_run', 'No Claude run in 3 hours', 3]], wakes: [] },
 };
 
 (async () => {
@@ -111,6 +126,123 @@ const EXPECT = {
   const pw = clone(pend.world);
   pw.checkRuns[Object.keys(pw.checkRuns)[0]].push({ name: 'qa', status: 'in_progress', conclusion: null, started_at: '2026-12-15T16:55:00Z' });
   t('checks still running: no push yet', (await go(pend, { world: pw })).res.pushes.length === 0);
+
+  /* ---------------- 1b. The new rows, in detail (notify-build-2) ---------------- */
+  const ul = await go(notify.CASES.find((c) => c.id === 'usage_limit'));
+  t('usage limit: says when it starts again, in Detroit time, and not to relaunch before then', /6:00 PM/.test(ul.res.pushes[0].message) && /by itself/.test(ul.res.pushes[0].message) && /not relaunch/i.test(ul.res.pushes[0].message), ul.res.pushes[0] && ul.res.pushes[0].message);
+  t('usage limit: it is not also reported as a plain failure, and it is not retried', ul.res.pushes.length === 1 && !/retry (is|was) queued/i.test(ul.res.pushes[0].message));
+  const af = await go(notify.CASES.find((c) => c.id === 'auth_failed'));
+  t('sign-in: tells Peter the login token needs renewing, and that it was not retried', /token/i.test(af.res.pushes[0].message) && /not retried/i.test(af.res.pushes[0].message), af.res.pushes[0].message);
+  const dn = await go(notify.CASES.find((c) => c.id === 'denied_no_push'));
+  t('a stop with denials says how many calls were denied, so Peter can see why it stopped', /denied 3/i.test(dn.res.pushes[0].message), dn.res.pushes[0].message);
+  const dp = await go(notify.CASES.find((c) => c.id === 'denied_with_pr'));
+  t('a run that ended with a pull request but had denials buzzes once, and the checks path still sends ready or failed', dp.res.pushes.length === 1 && dp.res.pushes[0].row === 'denied');
+  const rr = await go(notify.CASES.find((c) => c.id === 'run_failed_retrying'));
+  t('a failed run with an automatic retry queued says so, and the coordinator is not woken to relaunch it', /automatic retry/i.test(rr.res.pushes[0].message) && rr.res.wakes.length === 0, rr.res.pushes[0].message);
+  const rn = await go(notify.CASES.find((c) => c.id === 'run_failed'));
+  t('a failed run with no retry says nothing about a retry and does wake the coordinator', !/automatic retry/i.test(rn.res.pushes[0].message) && rn.res.wakes.length === 1);
+  const qr = await go(notify.CASES.find((c) => c.id === 'queued_runner'));
+  t('queued over 10 minutes: names the likely causes (no runner, Actions minutes used up, workflow disabled)', /runner/i.test(qr.res.pushes[0].message) && /minutes/i.test(qr.res.pushes[0].message) && /disabled/i.test(qr.res.pushes[0].message), qr.res.pushes[0].message);
+  const ns10 = notify.CASES.find((c) => c.id === 'not_started');
+  const young = clone(ns10.world); young.workflowRuns['claude-run.yml'][0].created_at = new Date(ns10.now - 9 * 60000).toISOString();
+  t('queued 9 minutes: no alert yet', (await go(ns10, { world: young })).res.pushes.length === 0);
+  const old11 = clone(ns10.world); old11.workflowRuns['claude-run.yml'][0].created_at = new Date(ns10.now - 25 * 60000).toISOString();
+  t('queued 25 minutes (crossed 10 minutes inside the window): alert', (await go(ns10, { world: old11 })).res.pushes.length === 1);
+  const heldQ = clone(qr.world);
+  heldQ.workflowRuns['claude-run.yml'].forEach((r) => { if (r.status === 'queued') r.status = 'pending'; });
+  t('a run held by the concurrency rule ("pending") behind a run in progress is normal, not an alert', (await go(qr, { world: heldQ })).res.pushes.length === 0);
+
+  /* item 15: report-only checks never decide the verdict */
+  const rdy = notify.CASES.find((c) => c.id === 'ready');
+  const withMut = clone(rdy.world); withMut.checkRuns[SHA1_OF(rdy)].push({ name: 'mutation', status: 'in_progress', conclusion: null, started_at: '2026-12-15T16:50:00Z' });
+  t('checks: a mutation check still running does not hold back "Ready to approve" (report-only checks are not waited for)', (await go(rdy, { world: withMut })).res.pushes.map((x) => x.row).join() === 'ready');
+  const mutRed = clone(rdy.world); mutRed.checkRuns[SHA1_OF(rdy)].push({ name: 'mutation', status: 'completed', conclusion: 'failure', started_at: '2026-12-15T16:50:00Z', completed_at: '2026-12-15T16:55:00Z' });
+  t('checks: a red mutation check does not turn the verdict into "Checks failed"', (await go(rdy, { world: mutRed })).res.pushes.map((x) => x.row).join() === 'ready');
+  const reqRed = clone(rdy.world); reqRed.checkRuns[SHA1_OF(rdy)][0].conclusion = 'failure'; reqRed.checkRuns[SHA1_OF(rdy)].push({ name: 'mutation', status: 'in_progress', conclusion: null });
+  t('checks: a required check that failed is sent at once, even while mutation runs', (await go(rdy, { world: reqRed })).res.pushes.map((x) => x.row).join() === 'checks_failed');
+
+  /* item 8: a ready pull request still waiting on Peter */
+  const rem2h = notify.CASES.find((c) => c.id === 'reminder_2h');
+  const readyAgo = (c, mins) => { const w = clone(c.world); const sha = w.prs[0].headRefOid; w.checkRuns[sha] = w.checkRuns[sha].map((x) => Object.assign({}, x, { completed_at: new Date(c.now - mins * 60000).toISOString() })); return w; };
+  t('reminder: 1 hour after it turned green, nothing yet', (await go(rem2h, { world: readyAgo(rem2h, 60) })).res.pushes.length === 0);
+  t('reminder: 2 hours after (crossed inside the window), one reminder', (await go(rem2h, { world: readyAgo(rem2h, 130) })).res.pushes.length === 1);
+  t('reminder: 4 hours after it turned green, nothing (the next one is at 6 hours)', (await go(rem2h, { world: readyAgo(rem2h, 250) })).res.pushes.length === 0);
+  t('reminder: 6 hours after, a second reminder (every 4 hours after the first)', (await go(rem2h, { world: readyAgo(rem2h, 370) })).res.pushes.length === 1);
+  t('reminder: 10 hours after, a third', (await go(rem2h, { world: readyAgo(rem2h, 610) })).res.pushes.length === 1);
+  t('reminder: 8 hours after, nothing', (await go(rem2h, { world: readyAgo(rem2h, 490) })).res.pushes.length === 0);
+  t('reminder: the message says how long it has waited', /ready for 2 hours/.test((await go(rem2h, { world: readyAgo(rem2h, 130) })).res.pushes[0].message));
+  const held = readyAgo(rem2h, 130); held.prs[0].labels = [{ name: 'hold' }];
+  t('reminder: a pull request labeled hold is not nagged about', (await go(rem2h, { world: held })).res.pushes.length === 0);
+  const drafty = readyAgo(rem2h, 130); drafty.prs[0].isDraft = true;
+  t('reminder: a draft is not "waiting for your OK"', (await go(rem2h, { world: drafty })).res.pushes.length === 0);
+  const redpr = readyAgo(rem2h, 130); redpr.checkRuns[redpr.prs[0].headRefOid][0].conclusion = 'failure';
+  t('reminder: a pull request with a failed check is not "ready"', (await go(rem2h, { world: redpr })).res.pushes.length === 0);
+  const skippedR = readyAgo(rem2h, 130); skippedR.workflowRuns['claude-notify.yml'] = [{ id: 4999, name: 'Claude notify', event: 'schedule', status: 'completed', conclusion: 'success', display_title: 'Claude notify schedule', created_at: new Date(rem2h.now - 3 * 3600000).toISOString() }];
+  t('reminder: after a skipped sweep the next one still sends it once', (await go(rem2h, { world: skippedR })).res.pushes.length === 1);
+  const nightR = await go(rem2h, { world: readyAgo({ now: at('2026-12-16T06:30:00Z'), world: rem2h.world }, 130), now: at('2026-12-16T06:30:00Z') });
+  t('reminder: during quiet hours (1:30 AM Detroit) it goes at low priority and is not held', nightR.res.pushes.length === 1 && nightR.res.pushes[0].priority === 2, JSON.stringify(nightR.res.pushes.map((x) => x.priority)));
+
+  /* item 9: open claude/ pull requests that conflict with main or are behind it */
+  const cf = notify.CASES.find((c) => c.id === 'conflict');
+  const wcf = clone(cf.world);
+  const c1 = await go(cf, { world: wcf }); const c2 = await go(cf, { world: wcf });
+  t('conflict: one alert per head commit (a marker comment stops the hourly repeat)', c1.res.pushes.length === 1 && c2.res.pushes.length === 0);
+  const newHead = clone(wcf); newHead.prs[0].headRefOid = '8'.repeat(40);
+  t('conflict: a new commit that still conflicts is a new alert', (await go(cf, { world: newHead })).res.pushes.length === 1);
+  const heldCf = clone(cf.world); heldCf.prs[0].labels = [{ name: 'hold' }];
+  t('conflict: a pull request labeled hold is left alone', (await go(cf, { world: heldCf })).res.pushes.length === 0);
+  const unknownCf = clone(cf.world); unknownCf.prs[0].mergeable = 'UNKNOWN';
+  t('conflict: GitHub still working it out (UNKNOWN) is not an alert', (await go(cf, { world: unknownCf })).res.pushes.length === 0);
+  const bh = notify.CASES.find((c) => c.id === 'behind');
+  const wbh = clone(bh.world);
+  const b1 = await go(bh, { world: wbh }); const b2 = await go(bh, { world: wbh });
+  t('behind: says how many commits behind, once per head commit', /3 commits/.test((b1.res.pushes[0] || {}).message || '') && b2.res.pushes.length === 0, JSON.stringify(b1.res.pushes));
+  const ok0 = clone(bh.world); ok0.compare = { [ok0.prs[0].headRefOid]: { behind_by: 0, ahead_by: 2, status: 'ahead' } };
+  t('behind: up to date with main is no alert', (await go(bh, { world: ok0 })).res.pushes.length === 0);
+  const both = clone(cf.world); both.compare = { [both.prs[0].headRefOid]: { behind_by: 5, ahead_by: 1, status: 'diverged' } };
+  t('a pull request that conflicts and is behind gets the conflict alert only', (await go(cf, { world: both })).res.pushes.map((x) => x.row).join() === 'conflict');
+  const merged = clone(bh.world); merged.prs[0].state = 'MERGED';
+  t('behind: a merged pull request is never flagged', (await go(bh, { world: merged })).res.pushes.length === 0);
+
+  /* item 10: idle and "no Claude run in 3 hours" */
+  const is = notify.CASES.find((c) => c.id === 'idle_sweep');
+  const wr = notify.CASES.find((c) => c.id === 'no_run_3h');
+  const endedAgo = (c, mins, prevMins) => { const w = clone(c.world); w.workflowRuns['claude-run.yml'][0].updated_at = new Date(c.now - mins * 60000).toISOString(); w.workflowRuns['claude-notify.yml'][0].created_at = new Date(c.now - prevMins * 60000).toISOString(); return w; };
+  t('idle (sweep): nothing queued, last run ended 65 minutes ago and the last sweep was 60 minutes ago: alert', (await go(is, { world: endedAgo(is, 65, 60) })).res.pushes.length === 1);
+  t('idle (sweep): the sweep after that does not repeat it', (await go(is, { world: endedAgo(is, 65, 3) })).res.pushes.length === 0);
+  t('idle (sweep): not yet an hour idle, nothing', (await go(is, { world: endedAgo(is, 30, 60) })).res.pushes.length === 0);
+  const busyI = clone(is.world); busyI.workflowRuns['claude-run.yml'].push({ id: 9100, name: 'Claude run', status: 'in_progress', conclusion: null, created_at: new Date(is.now - 5 * 60000).toISOString(), run_started_at: new Date(is.now - 5 * 60000).toISOString(), updated_at: new Date(is.now).toISOString(), html_url: 'https://github.com/o/r/actions/runs/9100', run_attempt: 1, event: 'workflow_dispatch', display_title: 'Claude run' });
+  t('idle (sweep): a run in progress means not idle', (await go(is, { world: busyI })).res.pushes.length === 0);
+  t('no run in 3 hours: last run ended 3 hours 5 minutes ago: alert, and not also the idle line (that was an hour 5 ago)', (await go(wr, { world: endedAgo(wr, 185, 60) })).res.pushes.map((x) => x.row).join() === 'no_run');
+  t('no run in 6 hours: again at 6 hours', (await go(wr, { world: endedAgo(wr, 365, 60) })).res.pushes.map((x) => x.row + ':' + x.title).join() === 'no_run:No Claude run in 6 hours', JSON.stringify((await go(wr, { world: endedAgo(wr, 365, 60) })).res.pushes.map((x) => x.title)));
+  t('no run in 3 hours: 4 hours is quiet (the next is at 6)', (await go(wr, { world: endedAgo(wr, 250, 60) })).res.pushes.length === 0);
+  t('no run in 3 hours: the sweep after the alert does not repeat it', (await go(wr, { world: endedAgo(wr, 185, 3) })).res.pushes.length === 0);
+  const nightI = await go(wr, { world: endedAgo({ now: at('2026-12-16T07:00:00Z'), world: wr.world }, 185, 60), now: at('2026-12-16T07:00:00Z') });
+  t('no run in 3 hours: at 2 AM Detroit it goes at low priority', nightI.res.pushes.length === 1 && nightI.res.pushes[0].priority === 2, JSON.stringify(nightI.res.pushes.map((x) => x.priority)));
+
+  /* item 6: if ntfy fails, the coordinator webhook is the second channel. Both failing turns the step red. */
+  const hbc = notify.CASES.find((c) => c.id === 'heartbeat');
+  function hook(ok) { const sent = []; return { sent, webhook: async (body) => { sent.push(body); return ok ? { ok: true, code: 200 } : { ok: false, code: 500 }; } }; }
+  const h1 = hook(true); const w6 = clone(rdy.world);
+  const f1 = await go(rdy, { world: w6, cap: capture(false), deps: { webhook: h1.webhook } });
+  t('fallback: ntfy refused and the coordinator accepted: the alert was delivered, exit 0, marker written', f1.res.code === 0 && h1.sent.length === 1 && JSON.stringify(w6.comments).includes('siteplumb-notify'), JSON.stringify({ code: f1.res.code, hooks: h1.sent.length }));
+  t('fallback: the coordinator body has the agreed keys, status alert, and the push text as the note', ['source', 'item', 'status', 'pr_url', 'checks', 'files', 'run_url', 'note'].every((k) => k in h1.sent[0]) && h1.sent[0].status === 'alert' && /Ready to approve/.test(h1.sent[0].note), JSON.stringify(h1.sent[0]));
+  t('fallback: it says in the log that ntfy was refused (a warning, so a dead ntfy does not hide)', /::warning::.*ntfy/.test(f1.logs.join('\n')));
+  const h2 = hook(true);
+  const f2 = await go(rdy, { cap: capture(true), deps: { webhook: h2.webhook } });
+  t('fallback: ntfy accepted: the coordinator is not used', f2.res.code === 0 && h2.sent.length === 0);
+  const h3 = hook(false); const w7 = clone(rdy.world);
+  const f3 = await go(rdy, { world: w7, cap: capture(false), deps: { webhook: h3.webhook } });
+  t('fallback: ntfy and the coordinator both refused: exit 1 (red step, GitHub emails Peter), no marker, and it says both', f3.res.code === 1 && h3.sent.length === 1 && !JSON.stringify(w7.comments).includes('siteplumb-notify') && /both/i.test(f3.logs.join('\n')), f3.logs.join('|'));
+  const f4 = await go(hbc, { cap: capture(false), deps: { webhook: hook(false).webhook } });
+  t('daily test ping (6 AM Detroit): low priority, and if both channels fail the step goes red', f4.res.pushes[0].row === 'heartbeat' && f4.res.pushes[0].priority === 2 && f4.res.code === 1);
+  const f5 = await go(hbc, { cap: capture(false), deps: { webhook: hook(true).webhook } });
+  t('daily test ping: ntfy down but the coordinator up: exit 0, with a warning', f5.res.code === 0 && /::warning::/.test(f5.logs.join('\n')));
+  const hookSecret = hook(true);
+  const f6 = await go(rdy, { cap: capture(false), env: { SITEPLUMB_WORK_READY_SECRET: 'sekret-hook-value-77', PING_URL: 'http://127.0.0.1:9/hook' }, deps: { webhook: undefined } });
+  t('fallback: with the real sender and an unreachable coordinator it exits 1 and prints no secret or topic', f6.res.code === 1 && !f6.logs.join('\n').includes('sekret-hook-value-77') && !f6.logs.join('\n').includes(TOPIC) && hookSecret.sent.length === 0);
+  const f7 = await go(rdy, { cap: capture(false), env: { PING_URL: '', SITEPLUMB_WORK_READY_SECRET: '' }, deps: { webhook: undefined } });
+  t('fallback: no coordinator address or secret configured is just "ntfy failed": exit 1', f7.res.code === 1);
 
   /* ---------------- 2. Dedupe ---------------- */
   const rc = notify.CASES.find((c) => c.id === 'ready');
@@ -222,8 +354,9 @@ const EXPECT = {
   t('sweep: a run end whose notify run succeeded is not repeated', (await go(lc, { world: okNotify })).res.pushes.length === 0);
   const ns = notify.CASES.find((c) => c.id === 'not_started');
   const busy = clone(ns.world);
+  busy.workflowRuns['claude-run.yml'][0].status = 'pending';
   busy.workflowRuns['claude-run.yml'].push({ id: 4242, name: 'Claude run', status: 'in_progress', conclusion: null, created_at: new Date(ns.now - 20 * 60000).toISOString(), run_started_at: new Date(ns.now - 20 * 60000).toISOString(), updated_at: new Date(ns.now).toISOString(), html_url: 'https://github.com/o/r/actions/runs/4242', run_attempt: 1, event: 'workflow_dispatch', display_title: 'Claude run' });
-  t('sweep: a run waiting behind one in progress is normal, not "has not started"', (await go(ns, { world: busy })).res.pushes.every((p) => p.row !== 'not_started'));
+  t('sweep: a run held behind one in progress (pending, by the concurrency rule) is normal, not "has not started"', (await go(ns, { world: busy })).res.pushes.every((p) => p.row !== 'not_started'));
   const hb = notify.CASES.find((c) => c.id === 'heartbeat');
   t('sweep: the all-quiet line goes only in the 6 AM Detroit hour', (await go(hb, { now: hb.now + 3600000 })).res.pushes.length === 0);
 

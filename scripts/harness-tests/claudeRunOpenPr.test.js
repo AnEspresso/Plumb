@@ -164,7 +164,7 @@ function webhook() {
   t('the open step uses the push token, with the job token as fallback, so the pull request gets checks', /GH_TOKEN:\s*\$\{\{\s*secrets\.CLAUDE_PUSH_TOKEN \|\| github\.token\s*\}\}/.test(job));
   t('the push token is on no other line of claude-run.yml', (YML.match(/CLAUDE_PUSH_TOKEN/g) || []).length === 1 || YML.split('\n').filter((l) => /CLAUDE_PUSH_TOKEN/.test(l) && !/^\s*#/.test(l)).length === 1);
   t('the open step reads the final message only through an env: line', /FINAL_MESSAGE:\s*\$\{\{\s*needs\.claude\.outputs\.final_message\s*\}\}/.test(job));
-  t('the done ping waits for the openpr job, so the pull request exists before the ping', /\n  ping:\n    needs: \[claude, openpr\]\n/.test(YML));
+  t('the done ping waits for the openpr and retry jobs, so the pull request exists before the ping', /\n  ping:\n    needs: \[claude, openpr, retry\]\n/.test(YML));
 
   /* The step's own command, run for real with a fake gh: it runs main's checkout of the script, finds its sibling
    * (claudeRunFinalMessage.js) and opens the draft. A failure warns and never fails the job. */
