@@ -149,6 +149,12 @@ The run works on its own branch `claude/<slug>-<run id>`, pushes only that branc
 
 Smoke-tested 2026-12-14: dispatch opens a PR on claude/<slug> branch.
 
+### A pushed branch always gets a pull request
+
+Claude is told to open the pull request, but a run once pushed and then ended its turn waiting on a background check, and nothing opened it (run 49582105825). So the workflow does not rely on that. After the Claude and save steps, `scripts/claudeRunOpenPr.js` (the copy on `main`) checks the run branch: if it was pushed and has no pull request, it opens a DRAFT against `main`, labeled `hold` so auto-merge skips it, with Claude's final message in the body and a line saying the harness opened it because Claude did not. It runs in the Claude job, so the pull request exists before the done ping and the ping carries its URL. The job token opens it, and GitHub does not start checks for a pull request opened that way: close and reopen it to start them. If nothing was pushed, it only warns and the save step keeps the work on `claude/wip-<name>`.
+
+Claude also cannot end a turn waiting on background work: `--disallowedTools` names `BashOutput`, `KillShell`, `KillBash`, `Monitor`, `TaskOutput` and `TaskStop`, `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` is set on the Claude step, and the prompt says every check runs in the foreground. `scripts/workflowGuard.test.js` fails if any of that is removed; `scripts/harness-tests/claudeRunOpenPr.test.js` proves the pull request, the ping and the denies.
+
 ### The done ping (one ping per item)
 
 When a Claude run ends, one last job in `claude-run.yml` waits for the pull request's checks and sends ONE ping to the coordinator bot's webhook (source `github`; status `ready`, `failed`, `no_pr` or `timeout`; checks `pass`, `fail` or `none`). It runs on its own runner, from `scripts/workReadyPing.js` on `main`, with the repo secret `SITEPLUMB_WORK_READY_SECRET`. It still pings when the run failed, opened no pull request or timed out. After a good ping it leaves one marker comment on the pull request so the sweep below does not repeat it. A refused ping turns that job red.
