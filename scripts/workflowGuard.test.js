@@ -329,6 +329,62 @@ function checkClaudeRun(src) {
   return [...new Set(problems)];
 }
 
+/* claude-automerge.yml: safe Claude pull requests merge themselves, and nothing else does.
+ *   - starts only when a check workflow finishes (workflow_run, completed), so it always runs the
+ *     workflow and scripts from main; it never checks out the pull request;
+ *   - its job needs a same-repository claude/ branch and the main gate (it holds the ping secret);
+ *   - the merge is made by scripts/autoMerge.js (safe + green + head commit pinned); the workflow itself
+ *     never calls gh pr merge or approves, and never uses admin rights;
+ *   - the Secret scan and Workflow guard checks are among the REQUIRED checks and the workflow list;
+ *   - the ping secret is read only through env:, goes to curl on stdin (-H @-), is never echoed. */
+function checkAutomerge(src) {
+  const lines = src.replace(/\r\n/g, '\n').split('\n');
+  const code = lines.filter((l) => !isBlankOrComment(l)).map(stripComment);
+  const text = code.join('\n');
+  const problems = [];
+  const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((m) => m[1]);
+  uses.filter((u) => !/@[0-9a-f]{40}$/.test(u)).forEach((u) => problems.push(`action is not pinned to a full commit SHA: ${u}`));
+  const trigs = triggers(lines);
+  if (trigs.map((x) => x.key).join(',') !== 'workflow_run') problems.push(`must start only on workflow_run, so the rules come from main (found: ${trigs.map((x) => x.key).join(', ') || 'none'})`);
+  const tb = trigs.length === 1 ? trigs[0].body.join('\n') : '';
+  if (!/types:\s*\[\s*completed\s*\]/.test(tb)) problems.push('must start only when a workflow is completed (types: [completed])');
+  if (!/"Secret scan"/.test(tb) || !/"Workflow guard"/.test(tb)) problems.push('the workflow list must include "Secret scan" and "Workflow guard"');
+  const jobsBlock = topBlock(lines, 'jobs');
+  const jobs = jobsBlock ? children(jobsBlock.body) : [];
+  if (jobs.length !== 1) problems.push(`must have exactly one job (found ${jobs.length})`);
+  jobs.forEach((job) => {
+    const cond = (children(job.body).find((c) => c.key === 'if') || { value: '' }).value;
+    if (!/startsWith\(github\.event\.workflow_run\.head_branch,\s*'claude\/'\)/.test(cond)) problems.push(`job "${job.key}" if: does not require a claude/ branch`);
+    if (!/github\.event\.workflow_run\.head_repository\.full_name\s*==\s*github\.repository/.test(cond)) problems.push(`job "${job.key}" if: does not require a branch in this repository (a fork must never merge)`);
+    if (!/github\.ref\s*==\s*'refs\/heads\/main'/.test(cond)) problems.push(`job "${job.key}" if: does not require github.ref == 'refs/heads/main'`);
+    if (/\|\|/.test(cond)) problems.push(`job "${job.key}" if: joins its gates with || so they can be bypassed (${cond})`);
+  });
+  if (/ref:\s*\S/.test(text) || /github\.event\.workflow_run\.head_(sha|branch)\s*\}\}\s*$/m.test(text.split('\n').filter((l) => /^\s*ref:/.test(l)).join('\n'))) problems.push('checks out a named ref; it must run main\'s scripts, never the pull request\'s');
+  if (!/^\s*run:\s*node scripts\/autoMerge\.js\s*$/m.test(text)) problems.push('the merge step must run exactly: node scripts/autoMerge.js');
+  if (!/REQUIRED:\s*gitleaks,guard\b/.test(text)) problems.push('REQUIRED must name at least gitleaks and guard');
+  code.forEach((l) => {
+    if (/\bgh pr (merge|review|approve)\b|--approve|--admin|--auto\b/.test(l)) problems.push(`the workflow must not merge or approve by itself (autoMerge.js does, pinned to the head commit): ${l.trim()}`);
+    if (/\bgit\s+push\b|firebase deploy|gh workflow run|gh run (rerun|cancel)/.test(l)) problems.push(`pushes, deploys or starts a workflow: ${l.trim()}`);
+    if (/\bset\s+-[a-z]*x|xtrace/.test(l)) problems.push(`turns on shell tracing, which would print secrets: ${l.trim()}`);
+    if (/\b(echo|cat)\b/.test(l) && /SITEPLUMB_WORK_READY_SECRET/.test(l)) problems.push(`prints the ping secret: ${l.trim()}`);
+    if (/\bcurl\b/.test(l) && (/Bearer/.test(l) || /SITEPLUMB_WORK_READY_SECRET/.test(l))) problems.push(`the ping secret is in a curl argument (pass the header with -H @-): ${l.trim()}`);
+    if (/SITEPLUMB_WORK_READY_SECRET/.test(l) && /\bsecrets\./.test(l) && !/^\s+SITEPLUMB_WORK_READY_SECRET:\s*\$\{\{\s*secrets\.SITEPLUMB_WORK_READY_SECRET\s*\}\}\s*$/.test(l)) problems.push(`the ping secret must be read only through an env: line: ${l.trim()}`);
+  });
+  const holders = amStepBlocks(code).filter((b) => b.includes("SITEPLUMB_WORK_READY_SECRET"));
+  if (holders.length !== 1) problems.push(`exactly one step must hold the ping secret (found ${holders.length})`);
+  holders.forEach((b) => {
+    if (!/-H\s+@-/.test(b)) problems.push('the ping step must pass the Authorization header to curl on stdin (-H @-)');
+    if (!/^\s*if:\s*steps\.merge\.outputs\.merged == 'true'/m.test(b)) problems.push("the ping step must run only after a merge (if: steps.merge.outputs.merged == 'true')");
+    if (/node\s+scripts\//.test(b)) problems.push('the step that holds the ping secret runs a script from the checkout');
+  });
+  const perms = topBlock(lines, 'permissions');
+  const granted = perms ? children(perms.body).map((c) => `${c.key}: ${c.value}`).sort().join(', ') : '(none)';
+  if (granted !== 'checks: read, contents: write, pull-requests: write, statuses: read') problems.push(`permissions must be exactly contents and pull-requests write, checks and statuses read (found: ${granted})`);
+  if (/cancel-in-progress:\s*true/.test(text)) problems.push('cancels a run in progress');
+  return [...new Set(problems)];
+}
+const amStepBlocks = (code) => code.join('\n').split(/^\s*-\s+(?=name:|uses:|id:|run:|if:)/m).slice(1);
+
 /* ---------------- self-test: the guard must catch the F1 shape ---------------- */
 let fails = 0;
 const t = (label, ok) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) fails++; };
@@ -544,6 +600,57 @@ for (const f of files) {
   t(`${f}: secrets and deploys run only on main`, problems.length === 0);
   problems.forEach((p) => console.log('       - ' + p));
 }
+
+/* claude-automerge.yml: safe pull requests only, merged by scripts/autoMerge.js only. */
+const amPath = path.join(__dirname, '..', '.github', 'workflows', 'claude-automerge.yml');
+const amSrc = fs.existsSync(amPath) ? fs.readFileSync(amPath, 'utf8') : '';
+const amBreak = (from, to) => checkAutomerge(amSrc.replace(from, to));
+t('claude-automerge.yml exists', amSrc.length > 0);
+t('claude-automerge.yml: claude/ branches only, rules from main, merge only through autoMerge.js', checkAutomerge(amSrc).length === 0);
+checkAutomerge(amSrc).forEach((p) => console.log('       - ' + p));
+t('claude-automerge.yml: holds the ping secret, so it needs the main gate too', checkWorkflow('claude-automerge.yml', amSrc).length === 0);
+t('self-test: automerge without the claude/ branch gate is caught',
+  amBreak(/startsWith\(github\.event\.workflow_run\.head_branch, 'claude\/'\) && /g, '').some((p) => /claude\/ branch/.test(p)));
+t('self-test: automerge without the same-repository gate is caught',
+  amBreak(/ && github\.event\.workflow_run\.head_repository\.full_name == github\.repository/g, '').some((p) => /fork/.test(p)));
+t('self-test: automerge gates joined by || are caught',
+  amBreak(/ && github\.ref == 'refs\/heads\/main'/g, " || github.ref == 'refs/heads/main'").some((p) => /\|\|/.test(p)));
+t('self-test: automerge starting on pull_request (code from the branch) is caught',
+  amBreak('workflow_run:', 'pull_request:').some((p) => /workflow_run/.test(p)));
+t('self-test: automerge also starting by hand is caught',
+  amBreak('on:\n  workflow_run:', 'on:\n  workflow_dispatch:\n  workflow_run:').some((p) => /only on workflow_run/.test(p)));
+t('self-test: automerge checking out the pull request is caught',
+  amBreak('persist-credentials: false', 'persist-credentials: false\n          ref: ${{ github.event.workflow_run.head_sha }}').some((p) => /named ref/.test(p)));
+t('self-test: automerge merging in the workflow itself is caught',
+  amBreak('run: node scripts/autoMerge.js', 'run: gh pr merge 1 --squash').some((p) => /must not merge|exactly: node/.test(p)));
+t('self-test: automerge merging with admin rights is caught',
+  amBreak('run: node scripts/autoMerge.js', 'run: node scripts/autoMerge.js --admin').some((p) => /exactly: node/.test(p)));
+t('self-test: automerge approving a pull request is caught',
+  amBreak('run: node scripts/autoMerge.js', 'run: gh pr review 1 --approve').some((p) => /must not merge or approve/.test(p)));
+t('self-test: automerge running a different script is caught',
+  amBreak('run: node scripts/autoMerge.js', 'run: node scripts/other.js').some((p) => /exactly: node/.test(p)));
+t('self-test: automerge dropping gitleaks from the required checks is caught',
+  amBreak('REQUIRED: gitleaks,guard', 'REQUIRED: guard').some((p) => /REQUIRED/.test(p)));
+t('self-test: automerge dropping the guard from the required checks is caught',
+  amBreak('REQUIRED: gitleaks,guard', 'REQUIRED: gitleaks').some((p) => /REQUIRED/.test(p)));
+t('self-test: automerge no longer waiting for the Secret scan is caught',
+  amBreak('"Secret scan", ', '').some((p) => /Secret scan/.test(p)));
+t('self-test: automerge with an unpinned action is caught',
+  amBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
+t('self-test: automerge with wider permissions is caught',
+  amBreak('  contents: write', '  contents: write\n  actions: write').some((p) => /permissions/.test(p)));
+t('self-test: automerge pushing is caught',
+  amBreak('run: node scripts/autoMerge.js', 'run: git push origin HEAD:main').some((p) => /pushes/.test(p)));
+t('self-test: the ping step running without a merge is caught',
+  amBreak("if: steps.merge.outputs.merged == 'true'", "if: always()").some((p) => /only after a merge/.test(p)));
+t('self-test: putting the secret in a curl argument is caught',
+  amBreak(' -H @-', ' -H "Authorization: Bearer $SITEPLUMB_WORK_READY_SECRET"').some((p) => /curl argument|-H @-/.test(p)));
+t('self-test: echoing the secret is caught',
+  amBreak('set -eu\n          [ -n "$PING_URL" ]', 'set -eu\n          echo "$SITEPLUMB_WORK_READY_SECRET"\n          [ -n "$PING_URL" ]').some((p) => /prints the ping secret/.test(p)));
+t('self-test: reading the secret outside an env: line is caught',
+  amBreak('SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}', 'SITEPLUMB_WORK_READY_SECRET: x-${{ secrets.SITEPLUMB_WORK_READY_SECRET }}').some((p) => /env: line/.test(p)));
+t('self-test: shell tracing is caught',
+  amBreak('set -eu\n          [ -n "$PING_URL" ]', 'set -eux\n          [ -n "$PING_URL" ]').some((p) => /tracing/.test(p)));
 
 /* The guard runs on every push and pull request, so a new workflow cannot skip it. */
 const guardWf = files.includes('workflow-guard.yml') ? fs.readFileSync(path.join(dir, 'workflow-guard.yml'), 'utf8') : '';
