@@ -103,4 +103,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { check, isTestFile, parse };
+module.exports = { check, isTestFile, parse, isComment, ALWAYS_TRUE };

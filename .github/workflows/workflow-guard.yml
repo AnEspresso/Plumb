@@ -6,7 +6,9 @@ name: Workflow guard
 on:
   push:
     branches-ignore: ['claude/wip-**']
+  # The default types plus edited, labeled and unlabeled, so a fix label or a new title re-runs the fix check below.
   pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -59,3 +61,20 @@ jobs:
           else
             node scripts/suppressions.js
           fi
+      # Fix needs a check (audit 5): Peter's rule "a fix gets a check that fails before and passes after" as a gate.
+      # A pull request whose title starts with Fix (or that has the fix label) and changes app/plumb.html must add
+      # a new t( line to app/sim.js, or new lines in another test file, and scripts/weakenedTests.js must not call
+      # the change weaker. It proves a check exists, not that it fails on the old code (the PR body records that).
+      # The title and labels reach the script as environment text, never inside the shell line. Skipped for a push
+      # (no title or label) and for the launcher's WIP backup branches.
+      - name: Fix needs a check (a fix that changes plumb.html adds a test)
+        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'claude/wip-')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -e
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git diff --no-color --no-ext-diff --no-renames "$BASE_SHA" HEAD > "$RUNNER_TEMP/pr.diff"
+          node scripts/strengtheningRequired.js --diff "$RUNNER_TEMP/pr.diff" --event pull_request --title "$PR_TITLE" --labels "$PR_LABELS"
