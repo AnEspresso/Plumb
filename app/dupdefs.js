@@ -15,7 +15,7 @@
  *      const or let, or a var sharing a lexical name, is a SyntaxError ("already been declared"). V8 does not flag
  *      var + var; the tokenizer does.
  * No dependencies (runs in CI's ritual job through sim.js, and on its own):
- *   node dupdefs.js [file ...]          default: index.html and plumb.html next to this file
+ *   node dupdefs.js [file ...]          default: plumb.html next to this file
  * Exit 1 on a duplicate (or when the two readers disagree). */
 'use strict';
 const fs = require('fs');
@@ -259,7 +259,7 @@ if (require.main === module) {
   const args = process.argv.slice(2);
   const warnUnused = args.includes('--warn-unused');
   const files = args.filter(a => !a.startsWith('--'));
-  const list = files.length ? files : ['index.html', 'plumb.html'].map(f => path.join(__dirname, f));
+  const list = files.length ? files : ['plumb.html'].map(f => path.join(__dirname, f));
   let bad = false;
   list.forEach(f => {
     const r = scan(fs.readFileSync(f, 'utf8'));

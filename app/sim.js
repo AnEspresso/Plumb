@@ -1,6 +1,6 @@
 /* sim.js — SitePlumb full-app functional simulator (Phase 1).
  *
- * Boots the REAL deployed index.html headlessly (jsdom), then plays out real
+ * Boots the REAL app page (plumb.html; the site build serves it as index.html) headlessly (jsdom), then plays out real
  * user stories across all three roles, asserting after every step:
  *   (1) visibility — everyone who should see the change, sees it;
  *   (2) isolation  — nobody who shouldn't, does;
@@ -16,7 +16,7 @@ const {JSDOM}=require('jsdom');
 const fs=require('fs');
 const path=require('path');
 
-const SRC=fs.readFileSync(path.join(__dirname,'index.html'),'utf8')
+const SRC=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8')
   .replace('</body>','<script>window.$eval=c=>eval(c);</script></body>');
 
 const failures=[],passes=[];let section='';
@@ -10059,7 +10059,7 @@ await (async function(){
   const smallMax=J(`Math.max.apply(null,${P4}.items.map(function(i){return Number(i.id);}).filter(function(n){return n<${OWNMIN};}))`);
   const bOk=lev.builder.filter(x=>x[1].ids.length&&x[1].ids.every(i=>i<OWNMIN)&&x[1].na>Math.max.apply(null,x[1].ids));
   t('lever: every builder note maker takes the house counter past every note it holds, never from the crew range',bOk.length===lev.builder.length&&smallMax<OWNMIN,JSON.stringify(lev.builder.filter(x=>bOk.indexOf(x)<0)));
-  const src=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
+  const src=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8');
   const bumps=src.split('\n').map((l,i)=>[i+1,l]).filter(([,l])=>/nextId\s*\+\+|\.nextId\s*=[^=]|nextId=\(/.test(l)&&!/^\s*(\/\*|\*|\/\/)/.test(l));
   const okB=bumps.filter(([,l])=>/if\(!p\.nextId\)p\.nextId=100|if\(s\.nextId\)p0\.nextId=s\.nextId|if\(p\)p\.nextId=id\+1;return id;\}/.test(l));
   t('lever: nothing moves a note counter but noteNewId (and the load defaults): no p.nextId++ anywhere',bumps.length===okB.length&&okB.length===3,bumps.filter(b=>okB.indexOf(b)<0).map(b=>b[0]+': '+b[1].trim().slice(0,90)).join(' | '));
@@ -10489,7 +10489,7 @@ await (async function(){
      phone. RESULTS-2.580.0-DEDUPE-AND-CLEAR.md. Every probe catches its own error, so an older app fails checks, not the sim. */
   let D=null;try{D=require(path.join(__dirname,'dupdefs.js'));}catch(e){}
   t('dupdefs.js is here (the one-definition check; it also runs on its own: node dupdefs.js)',!!D);
-  for(const f of ['index.html','plumb.html']){
+  for(const f of ['plumb.html']){
     let r=null;try{r=D.scan(fs.readFileSync(path.join(__dirname,f),'utf8'));}catch(e){r={err:String(e&&e.message)};}
     const rep=r&&!r.err?D.report(f,r):String(r&&r.err);
     t('dupdefs · '+f+': no top-level name is declared twice (function, class, const, let or var, in any mix, across the page’s scripts)',!!r&&!r.err&&r.dups.length===0,rep);
@@ -11202,12 +11202,12 @@ await (async function(){
      the paper trail sees. Known money bugs are KNOWN checks: expected to fail, listed, and they fail here once fixed so the
      check is promoted on purpose. It also runs alone (node app/moneyflows.js) and per planted bug under Stryker. */
   let MF=null;try{MF=require(path.join(__dirname,'moneyflows.js'));}catch(e){t('app/moneyflows.js loads',false,e&&e.message);}
-  if(MF){const r=await MF.run({file:path.join(__dirname,'index.html'),t:t});
+  if(MF){const r=await MF.run({file:path.join(__dirname,'plumb.html'),t:t});
     t('money flows: ran to the end with no failed check ('+r.pass.length+' checks, '+r.known.length+' known money bugs)',r.fail.length===0&&r.fixed.length===0,r.fail.concat(r.fixed).slice(0,2).join(' | '));}
 })();
 
 /* ════ REPORT ════ */
-console.log('sim [index.html '+String($('PLUMB_VERSION')).split(' ')[0]+']: '+passes.length+' checks across boot/scheduling/stage/selections/billing/docs/notify/isolation/fuzz');
+console.log('sim [plumb.html '+String($('PLUMB_VERSION')).split(' ')[0]+']: '+passes.length+' checks across boot/scheduling/stage/selections/billing/docs/notify/isolation/fuzz');
 if(failures.length){
   console.log('FAIL ('+failures.length+'):');
   failures.forEach(f=>console.log('  x '+f));

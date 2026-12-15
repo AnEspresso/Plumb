@@ -1,6 +1,6 @@
 /* s1s3replay.js — 2.575.0 (break-it run 3, S1 and S3) app proof against the Firestore emulator.
  *
- * Boots a REAL app build (app/index.html, or an older one with APP_INDEX) in jsdom and runs its own code against the
+ * Boots a REAL app build (app/plumb.html, or an older one with APP_INDEX) in jsdom and runs its own code against the
  * emulator with a rules file (RULES_FILE). The harness (adapt/phone) is f1replay.js's, with batch() added.
  * Run it three ways (RESULTS-2.575.0-SECURITY-HIGH.md):
  *   old rules (main's firestore.rules, what is live) + this app     -> every write accepted
@@ -32,7 +32,7 @@ const { applyClaimToSite } = require('./functions/lib/claimStamp.js');
 
 const RULES = process.env.RULES_FILE || 'firestore.rules';
 const NEWRULES = (process.env.RULES_LABEL || 'new') === 'new';
-const APP = process.env.APP_INDEX || path.join(__dirname, 'app/index.html');
+const APP = process.env.APP_INDEX || path.join(__dirname, 'app/plumb.html');
 const SRC = fs.readFileSync(APP, 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
 const APPV = String((SRC.match(/PLUMB_VERSION='([^' ]*)/) || [])[1] || '?');
 const OLDAPP = !/function ownRecStamp\(/.test(SRC);   /* an app from before 2.575.0 */

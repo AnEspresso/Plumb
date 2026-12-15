@@ -14,14 +14,16 @@ ROOT_FILES=(index.html homeowners.html switch.html pitch-a.html pitch-b.html 404
   apple-touch-icon.png icon-192.png icon-512.png icon-maskable-512.png)
 ROOT_DIRS=(img)
 
-# App files a phone needs.
-APP_FILES=(index.html plumb.html p.html privacy.html terms.html manifest.json sw.js)
+# App files a phone needs. app/index.html is not in the repo: app/plumb.html is the only source and the
+# served /app/index.html is built from it below.
+APP_FILES=(plumb.html p.html privacy.html terms.html manifest.json sw.js)
 APP_DIRS=(tour-audio)
 
 for f in "${ROOT_FILES[@]}"; do cp "$f" "$OUT/"; done
 for d in "${ROOT_DIRS[@]}"; do cp -R "$d" "$OUT/"; done
 for f in "${APP_FILES[@]}"; do cp "app/$f" "$OUT/app/"; done
 for d in "${APP_DIRS[@]}"; do cp -R "app/$d" "$OUT/app/"; done
+cp app/plumb.html "$OUT/app/index.html"
 
 # Guards: parity must hold, and nothing private may slip in.
 cmp "$OUT/app/index.html" "$OUT/app/plumb.html"

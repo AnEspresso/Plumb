@@ -3,7 +3,9 @@
  * have been made (npm run bump makes them all):
  *   1. the version in app/plumb.html is greater than the base's;
  *   2. app/sw.js CACHE is plumb-v<that version>;
- *   3. app/index.html is byte-for-byte app/plumb.html.
+ *
+ * app/index.html is not committed. scripts/build-site.sh builds it from app/plumb.html and fails the build if the two differ
+ * (tested by scripts/harness-tests/buildSite.test.js), so there is no copy here to compare.
  *
  * "Anything the phone downloads" is the same list scripts/build-site.sh copies into the site: the app pages,
  * manifest.json, sw.js and app/tour-audio/. Test and tooling files that live under app/ (sim.js, qa*.js,
@@ -18,10 +20,10 @@ const fs = require('fs');
 const path = require('path');
 const { cmpVersion, plumbVersion, swCache } = require('./lib/release.js');
 
-const SHIPPED_FILES = new Set(['app/index.html', 'app/plumb.html', 'app/p.html', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/sw.js']);
+const SHIPPED_FILES = new Set(['app/plumb.html', 'app/p.html', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/sw.js']);
 const isShipped = (f) => SHIPPED_FILES.has(String(f || '')) || String(f || '').startsWith('app/tour-audio/');
 
-const FIX = ' Run: npm run bump -- <new version> "<short subtitle>" and commit the three files it changes.';
+const FIX = ' Run: npm run bump -- <new version> "<short subtitle>" and commit the two files it changes.';
 
 /* check({changed: [paths], base: {path: text}, head: {path: text}}) -> {ok, skipped, reasons} */
 function check({ changed, base, head }) {
@@ -29,7 +31,7 @@ function check({ changed, base, head }) {
   if (!ship.length) return { ok: true, skipped: true, reasons: [], note: 'no app file that a phone downloads changed' };
   const reasons = [];
   const fail = (s) => reasons.push(s + FIX);
-  const plumb = head['app/plumb.html'], index = head['app/index.html'], sw = head['app/sw.js'];
+  const plumb = head['app/plumb.html'], sw = head['app/sw.js'];
 
   const headV = plumbVersion(plumb);
   const baseV = plumbVersion(base['app/plumb.html']);
@@ -43,9 +45,7 @@ function check({ changed, base, head }) {
   if (cache == null) fail('app/sw.js has no CACHE line in the form const CACHE = \'plumb-v<version>\';');
   else if (headV != null && cache !== 'plumb-v' + headV) fail(`app/sw.js CACHE is ${cache} but it must be plumb-v${headV}.`);
 
-  if (index == null) fail('app/index.html is missing; it must be a copy of app/plumb.html.');
-  else if (plumb == null) fail('app/plumb.html is missing.');
-  else if (index !== plumb) fail('app/index.html is not the same as app/plumb.html; index.html must be an exact copy.');
+  if (plumb == null) fail('app/plumb.html is missing.');
 
   return { ok: reasons.length === 0, skipped: false, reasons };
 }
@@ -71,12 +71,12 @@ function main(argv) {
     changed = git(['diff', '--name-only', baseRef]).split('\n').concat(git(['ls-files', '--others', '--exclude-standard']).split('\n')).filter(Boolean);
   }
   catch (e) { console.error('release check could not run: ' + e.message); return 2; }
-  const paths = ['app/plumb.html', 'app/index.html', 'app/sw.js'];
+  const paths = ['app/plumb.html', 'app/sw.js'];
   const base = {}, head = {};
   for (const p of paths) { base[p] = readAt(baseRef, p); head[p] = readNow(p); }
   const r = check({ changed, base, head });
   if (r.skipped) { console.log('release check: skipped, ' + r.note); return 0; }
-  if (r.ok) { console.log(`release check: ok, version ${plumbVersion(head['app/plumb.html'])} is greater than ${plumbVersion(base['app/plumb.html'])}, sw.js and index.html are in step`); return 0; }
+  if (r.ok) { console.log(`release check: ok, version ${plumbVersion(head['app/plumb.html'])} is greater than ${plumbVersion(base['app/plumb.html'])}, sw.js is in step`); return 0; }
   console.log('release check: FAILED');
   for (const x of r.reasons) console.log(' - ' + x);
   return 1;

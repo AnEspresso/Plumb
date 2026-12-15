@@ -5,8 +5,8 @@
  *   app/plumb.html  PLUMB_VERSION becomes '<version> - <subtitle>', a dated note is put first in the changelog
  *                   comment after it (the note defaults to the subtitle), and APP_VERSION (the build number)
  *                   goes up (never down: the later of the clock and the old number plus one hour);
- *   app/sw.js       CACHE becomes plumb-v<version>;
- *   app/index.html  becomes a copy of app/plumb.html.
+ *   app/sw.js       CACHE becomes plumb-v<version>.
+ * app/index.html is not committed any more: scripts/build-site.sh makes it from app/plumb.html when the site is built.
  * It refuses, and writes nothing, if the version is not x.y.z or not greater than the current one, or if the
  * text has an apostrophe, semicolon, backslash or double quote (the sim refuses those in the version string)
  * or a line break or a comment close.
@@ -50,7 +50,6 @@ function bump({ root, version, subtitle, note, now }) {
   if (bad) return fail('note: ' + bad);
 
   const plumbPath = path.join(root, 'app', 'plumb.html');
-  const indexPath = path.join(root, 'app', 'index.html');
   const swPath = path.join(root, 'app', 'sw.js');
   let plumb, sw;
   try { plumb = fs.readFileSync(plumbPath, 'utf8'); sw = fs.readFileSync(swPath, 'utf8'); } catch (e) { return fail('could not read the app files: ' + e.message); }
@@ -81,9 +80,8 @@ function bump({ root, version, subtitle, note, now }) {
   const newSw = sw.replace(CACHE_RE, () => `const CACHE = 'plumb-v${version}';`);
 
   writeAtomic(plumbPath, out);
-  writeAtomic(indexPath, out);
   writeAtomic(swPath, newSw);
-  return { ok: true, version, appVersion: build, files: ['app/plumb.html', 'app/index.html', 'app/sw.js'] };
+  return { ok: true, version, appVersion: build, files: ['app/plumb.html', 'app/sw.js'] };
 }
 
 function main(argv) {

@@ -5,7 +5,7 @@ SitePlumb is a phone-first app for custom homebuilders: one live book per house 
 ## Commands (repo root)
 - `npm ci`: install the pinned test packages. A fresh worktree needs only this and the next line.
 - `npm run sim`: the main logic check (jsdom, about 9 minutes). Run it before any app PR.
-- `npm run bump -- <version> "<subtitle>"`: the release edits (version, `app/sw.js` cache, `app/index.html` copy, changelog). Never by hand.
+- `npm run bump -- <version> "<subtitle>"`: the release edits (version, `app/sw.js` cache, changelog). Never by hand.
 - `npm run releasecheck`: the pre-merge version check CI runs. Pass `-- --base main`.
 - `npm run suppressions`: no new empty `catch` and no new lint or type suppression.
 - `npm run harness`: tests for the CI tooling in `scripts/harness-tests/`.

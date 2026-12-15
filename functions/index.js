@@ -10,7 +10,7 @@ const qbo = require('./lib/qbo');
 const { exportCosts } = require('./lib/exportCosts');
 const { deleteAccount } = require('./lib/deleteAccount');
 const archiveSite = require('./lib/archiveSite');
-const { logError } = require('./lib/logError');
+const { logError, logWarning } = require('./lib/logError');
 
 setGlobalOptions({ region: 'us-central1', maxInstances: 5 });
 admin.initializeApp();
@@ -55,20 +55,55 @@ exports.qbConnect = onRequest(async (req, res) => {
   res.json({ result: { url: qbo.authorizeUrl(callbackUrl(), state) } });
 });
 
-/* ── QuickBooks: OAuth redirect target (no Firebase auth — state doc is the proof) ── */
+/* ── QuickBooks: OAuth redirect target (no Firebase auth — state doc is the proof) ──
+   night 3: the URL is public, so most bad hits are the caller's mistake, not ours: a bot opening the bare URL
+   (Dec 6, 2026), Intuit sending ?error=access_denied when the builder taps Cancel, a reload or link prefetch of a
+   used sign-in link, a link left past 10 minutes. Those answer 4xx with the plain page and one WARNING line.
+   Only a real failure (Firestore, the Intuit token exchange) answers 500 and writes the ERROR line the alerts read.
+   A reason is a fixed word from this code; no code, state or realmId is ever logged or shown. */
+const QB_STATE = /^[0-9a-f]{40}$/; // qbConnect writes randomBytes(20) as hex; anything else never touches Firestore
+const qbParam = (v, max) => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : '');
+function qbPage(title, lines, steps) {
+  return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title>' +
+    '<body style="font-family:sans-serif;background:#15130F;color:#E7DCC6;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box"><div style="text-align:center;max-width:420px">' +
+    '<h2>' + title + '</h2>' + lines.map((l) => '<p>' + l + '</p>').join('') +
+    (steps ? '<ol style="text-align:left;display:inline-block;margin:0">' + steps.map((l) => '<li>' + l + '</li>').join('') + '</ol>' : '') + '</div>';
+}
+const QB_TRY_AGAIN = ['Close this window.', 'In Plumb, open Settings, then Workbench.', 'Tap Connect QuickBooks.'];
+const QB_WHY = {
+  'method': 'This address only opens from the QuickBooks sign-in.',
+  'missing-params': 'This link is not a complete QuickBooks sign-in.',
+  'intuit-error': 'QuickBooks did not connect. The sign-in was cancelled or not allowed.',
+  'bad-state': 'This sign-in link is not valid.',
+  'unknown-state': 'This sign-in link was already used or is not valid. If you already saw QuickBooks connected, you are all set.',
+  'expired-state': 'This sign-in link expired. Links last 10 minutes.',
+};
+function qbFail(res, reason) {
+  res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
+    .send(qbPage('Connection failed', [QB_WHY[reason] || 'Something went wrong on our side. QuickBooks was not connected.', 'To try again from Plumb:'], QB_TRY_AGAIN) + '</body>');
+}
+function qbBad(res, reason, ctx) { logWarning('qbCallback', reason, ctx); qbFail(res, reason); }
+
 exports.qbCallback = onRequest(async (req, res) => {
+  if (req.method !== 'GET') return qbBad(res.status(405), 'method');
+  const q = req.query || {};
+  if (q.error !== undefined) {
+    const intuitError = /^[a-z_]{1,40}$/.test(String(q.error)) ? String(q.error) : 'other';
+    return qbBad(res.status(400), 'intuit-error', { intuitError });
+  }
+  const code = qbParam(q.code, 2048), state = qbParam(q.state, 100), realmId = qbParam(q.realmId, 64);
+  if (!code || !state || !realmId) return qbBad(res.status(400), 'missing-params');
+  if (!QB_STATE.test(state)) return qbBad(res.status(400), 'bad-state');
   try {
-    const { code, state, realmId } = req.query;
-    if (!code || !state || !realmId) throw new Error('missing params');
-    const sRef = db.collection('qbStates').doc(String(state));
+    const sRef = db.collection('qbStates').doc(state);
     const sSnap = await sRef.get();
-    if (!sSnap.exists) throw new Error('unknown state');
+    if (!sSnap.exists) return qbBad(res.status(400), 'unknown-state');
     const { uid, ts } = sSnap.data();
-    await sRef.delete();
-    if (Date.now() - ts > 10 * 60 * 1000) throw new Error('state expired');
-    const j = await qbo.exchangeCode(String(code), callbackUrl());
+    await sRef.delete(); // one use only, before anything can fail
+    if (!(Date.now() - ts <= 10 * 60 * 1000)) return qbBad(res.status(400), 'expired-state');
+    const j = await qbo.exchangeCode(code, callbackUrl());
     const t = {
-      realmId: String(realmId),
+      realmId,
       accessToken: j.access_token,
       refreshToken: j.refresh_token,
       expiresAt: Date.now() + (j.expires_in || 3600) * 1000,
@@ -77,15 +112,10 @@ exports.qbCallback = onRequest(async (req, res) => {
     };
     t.company = await qbo.companyName(t);
     await db.collection('qb').doc(uid).set(t);
-    res.set('Content-Type', 'text/html').send(
-      '<!doctype html><body style="font-family:sans-serif;background:#15130F;color:#E7DCC6;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><h2>QuickBooks connected ✓</h2><p>You can close this window and return to Plumb.</p></div>' +
+    res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }).send(
+      qbPage('QuickBooks connected ✓', ['You can close this window and return to Plumb.']) +
       '<script>try{if(window.opener)window.opener.postMessage("qb-connected","*");}catch(e){}setTimeout(function(){try{window.close();}catch(e){}},1500);</script></body>');
-  } catch (e) {
-    logError('qbCallback', e);
-    res.status(400).set('Content-Type', 'text/html')
-      .send('<!doctype html><body style="font-family:sans-serif"><h3>Connection failed</h3><p>' +
-        String(e.message || e).replace(/[<>&]/g, '') + '</p><p>Close this window and try again from Plumb.</p></body>');
-  }
+  } catch (e) { logError('qbCallback', e); qbFail(res.status(500), 'server'); }
 });
 
 exports.qbStatus = onRequest(async (req, res) => {

@@ -79,13 +79,13 @@ Roll back in one step: `gh workflow disable claude-issue.yml` (or Actions, Claud
 
 ## Releasing an app change: `npm run bump`
 
-Any change to a file the phone downloads (`app/plumb.html`, `index.html`, `sw.js`, `p.html`, `privacy.html`, `terms.html`, `manifest.json`, `tour-audio/`) needs the release edits. Do them with one command, not by hand:
+Any change to a file the phone downloads (`app/plumb.html`, `sw.js`, `p.html`, `privacy.html`, `terms.html`, `manifest.json`, `tour-audio/`) needs the release edits. Do them with one command, not by hand:
 
 `npm run bump -- 2.591.0 "Short subtitle" "One line for the changelog"`
 
-It sets `PLUMB_VERSION`, puts a dated note first in the changelog comment (the third part is optional and defaults to the subtitle), raises `APP_VERSION`, sets the `sw.js` cache to `plumb-v2.591.0` and copies `plumb.html` to `index.html`. It refuses, and changes nothing, if the version is not greater than the current one or the text has an apostrophe, semicolon, backslash or double quote. The sim line that pins the version ("11: version and cache" in `app/sim.js`) is still yours to update.
+It sets `PLUMB_VERSION`, puts a dated note first in the changelog comment (the third part is optional and defaults to the subtitle), raises `APP_VERSION`, sets the `sw.js` cache to `plumb-v2.591.0`. It does not write `app/index.html`: that file is not in the repo, and `scripts/build-site.sh` builds it from `plumb.html` for the live site. It refuses, and changes nothing, if the version is not greater than the current one or the text has an apostrophe, semicolon, backslash or double quote. The sim line that pins the version ("11: version and cache" in `app/sim.js`) is still yours to update.
 
-`scripts/releaseCheck.js` is the check in `workflow-guard.yml` ("Release check") on every pull request: if a downloaded file changed, the version must be greater than the base's, `sw.js` must match it and `index.html` must equal `plumb.html`. Test and tooling files under `app/` (`sim.js`, `qa*.js` and the like) never ship, so a change to only those skips the check. Try it locally with `npm run releasecheck -- --base origin/main`.
+`scripts/releaseCheck.js` is the check in `workflow-guard.yml` ("Release check") on every pull request: if a downloaded file changed, the version must be greater than the base's, and `sw.js` must match it. The served `index.html` equalling `plumb.html` is checked by the site build (`scripts/harness-tests/buildSite.test.js` and the qa.yml site build step). Test and tooling files under `app/` (`sim.js`, `qa*.js` and the like) never ship, so a change to only those skips the check. Try it locally with `npm run releasecheck -- --base origin/main`.
 
 ## Silent-failure ratchet
 
@@ -149,9 +149,17 @@ The run works on its own branch `claude/<slug>-<run id>`, pushes only that branc
 
 Smoke-tested 2026-12-14: dispatch opens a PR on claude/<slug> branch.
 
+### A pushed branch always gets a pull request
+
+Claude is told to open the pull request, but a run once pushed and then ended its turn waiting on a background check, and nothing opened it (run 49582105825). So the workflow does not rely on that. After the Claude and save steps, `scripts/claudeRunOpenPr.js` (the copy on `main`) checks the run branch: if it was pushed and has no pull request, it opens a DRAFT against `main`, labeled `hold` so auto-merge skips it, with Claude's final message in the body and a line saying the harness opened it because Claude did not. It runs in the Claude job, so the pull request exists before the done ping and the ping carries its URL. The job token opens it, and GitHub does not start checks for a pull request opened that way: close and reopen it to start them. If nothing was pushed, it only warns and the save step keeps the work on `claude/wip-<name>`.
+
+Claude also cannot end a turn waiting on background work: `--disallowedTools` names `BashOutput`, `KillShell`, `KillBash`, `Monitor`, `TaskOutput` and `TaskStop`, `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` is set on the Claude step, and the prompt says every check runs in the foreground. `scripts/workflowGuard.test.js` fails if any of that is removed; `scripts/harness-tests/claudeRunOpenPr.test.js` proves the pull request, the ping and the denies.
+
 ### The done ping (one ping per item)
 
 When a Claude run ends, one last job in `claude-run.yml` waits for the pull request's checks and sends ONE ping to the coordinator bot's webhook (source `github`; status `ready`, `failed`, `no_pr` or `timeout`; checks `pass`, `fail` or `none`). It runs on its own runner, from `scripts/workReadyPing.js` on `main`, with the repo secret `SITEPLUMB_WORK_READY_SECRET`. It still pings when the run failed, opened no pull request or timed out. After a good ping it leaves one marker comment on the pull request so the sweep below does not repeat it. A refused ping turns that job red.
+
+The ping also carries `final_message`: what Claude ended with, so a run that ends "success" with no push and no pull request can be explained in one step (the Claude action hides its own output). The Claude job reads the last `result` entry of `claude-execution-output.json` with the copy of `scripts/claudeRunFinalMessage.js` that is on `main`, adds turns, cost, denied tools (name and command only) and the last 20 lines of `claude-problems.md` if the run made one, masks anything that looks like a key, cuts it to 1500 characters, and shows it in the run's step summary. The ping job cleans it a second time. If the ping says `(no final message was captured from this run)`, the execution file was missing or had no result entry.
 
 - **Limits.** The Claude step stops after 75 minutes or 200 turns, the whole job after 90 minutes (GitHub's own cap is 6 hours). On a timeout or failure, unfinished work is pushed to `claude/wip-<name>` and the ping says `timeout` and names that branch. Pick it up on the box: `git fetch origin claude/wip-<name>`.
 - **Box.** `/workspace/claude-launch.sh` sends the same ping (source `box`) after Claude exits for good and the PR's checks finish. It records `done_ping.sent` in `.claude-run-state.json`, so `--resume` never pings twice. The secret is the env var `ROUTINE_WEBHOOK_SECRET_C8A6F3B36ADE`; it goes to curl on stdin and is never printed. While it waits for checks, `--status` says so.

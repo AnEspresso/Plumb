@@ -271,6 +271,10 @@ function checkClaudePing(src) {
     if (/\bset\s+-[a-z]*x|xtrace/.test(l)) problems.push(`turns on shell tracing, which would print secrets: ${l.trim()}`);
     if (/^\s*git\b.*\bpush\b/.test(l) && !/refs\/heads\/claude\/wip-/.test(l)) problems.push(`a step pushes somewhere other than claude/wip-*: ${l.trim()}`);
   });
+  // Claude's final message is untrusted text. It may reach a job output and an env: line, and nothing else.
+  code.forEach((l) => {
+    if (/final_message/.test(l) && /\$\{\{/.test(l) && !/^\s+(final_message|FINAL_MESSAGE):\s*\$\{\{\s*(steps\.final|needs\.claude)\.outputs\.final_message\s*\}\}\s*$/.test(l)) problems.push(`the final message is used outside an outputs: or env: line: ${l.trim()}`);
+  });
   if (/cancel-in-progress:\s*true/.test(text)) problems.push('cancels a Claude run in progress (queue it instead)');
   if (/api2\.cursor\.sh|automations\/webhook/.test(text)) problems.push('has the webhook address in the file; this repo is public, so read it from vars.SITEPLUMB_WORK_READY_URL');
   if (!/^\s+PING_URL:\s*\$\{\{\s*vars\.SITEPLUMB_WORK_READY_URL\s*\}\}\s*$/m.test(text)) problems.push('the ping step must read its address from vars.SITEPLUMB_WORK_READY_URL');
@@ -287,7 +291,14 @@ function checkClaudePing(src) {
     const turns = (claudeStep.match(/--max-turns\s+(\d+)/) || [])[1];
     if (!turns || Number(turns) > 300) problems.push(`the Claude step needs --max-turns of 300 or less (found: ${turns || 'none'})`);
     const outs = children((kids.find((c) => c.key === 'outputs') || { body: [] }).body).map((c) => c.key).sort().join(',');
-    if (outs !== 'branch,timed_out,wip_branch') problems.push(`the Claude job must pass branch, timed_out and wip_branch to the ping job (found: ${outs || 'none'})`);
+    if (outs !== 'branch,final_message,timed_out,wip_branch') problems.push(`the Claude job must pass branch, timed_out, wip_branch and final_message to the ping job (found: ${outs || 'none'})`);
+    const fin = stepBlocks(codeOf(claudeJob)).find((b) => /id:\s*final\b/.test(b)) || '';
+    if (!fin) problems.push('has no final-message step (id: final), so a run that ends without a pull request cannot be explained');
+    else {
+      if (!/^\s*if:\s*always\(\)/m.test(fin)) problems.push('the final-message step must run with if: always(), so a failed run still says why');
+      if (!/^\s*continue-on-error:\s*true\s*$/m.test(fin)) problems.push('the final-message step must have continue-on-error: true, so reading it can not turn a good run red');
+      if (!/git show "\$MAIN_SHA:scripts\/claudeRunFinalMessage\.js"/.test(fin)) problems.push('the final-message step must run the copy of the script that is on main, not the checkout copy Claude can edit');
+    }
     const save = stepBlocks(codeOf(claudeJob)).find((b) => /id:\s*save\b/.test(b)) || '';
     if (!save) problems.push('has no save step (id: save) to keep unfinished work');
     else {
@@ -295,9 +306,25 @@ function checkClaudePing(src) {
       if (!/core\.hooksPath/.test(save)) problems.push('the save step must turn git hooks off (core.hooksPath), because Claude edits this checkout');
       if (!/refs\/heads\/claude\/wip-/.test(save)) problems.push('the save step must push to refs/heads/claude/wip-*');
     }
+    const openpr = stepBlocks(codeOf(claudeJob)).find((b) => /id:\s*openpr\b/.test(b)) || '';
+    if (!openpr) problems.push('has no open-the-pull-request step (id: openpr), so a run that pushed and did not open a pull request ends with none');
+    else {
+      if (!/^\s*if:\s*always\(\)/m.test(openpr)) problems.push('the open-pull-request step must run with if: always()');
+      if (!/git show "\$MAIN_SHA:scripts\/claudeRunOpenPr\.js"/.test(openpr)) problems.push('the open-pull-request step must run the copy of the script that is on main, not the checkout copy Claude can edit');
+      if (!/^\s*GH_TOKEN:\s*\$\{\{\s*github\.token\s*\}\}\s*$/m.test(openpr)) problems.push('the open-pull-request step must use the job token (github.token), which has pull-requests write');
+      if (/\bgh\s+pr\s+(merge|review|ready)\b|--approve|--admin/.test(openpr)) problems.push('the open-pull-request step must only open a draft: it never merges, approves or marks ready');
+      const saveAt = codeOf(claudeJob).findIndex((l) => /id:\s*save\b/.test(l));
+      const openAt = codeOf(claudeJob).findIndex((l) => /id:\s*openpr\b/.test(l));
+      if (saveAt > openAt) problems.push('the open-pull-request step must come after the save step, inside the Claude job, so the pull request exists before the done ping');
+    }
   }
   return problems;
 }
+
+/* Tools that let Claude end its turn waiting on background work (run 49582105825 pushed, then waited for a
+ * monitor, and no pull request was ever opened). They stay denied; claude-run.yml also turns background
+ * tasks off for the Claude step. Names as in the Claude Code version the pinned action installs. */
+const CLAUDE_RUN_DENY_TOOLS = ['BashOutput', 'KillShell', 'KillBash', 'Monitor', 'TaskOutput', 'TaskStop'];
 
 function checkClaudeRun(src) {
   const lines = src.replace(/\r\n/g, '\n').split('\n');
@@ -319,6 +346,10 @@ function checkClaudeRun(src) {
     if (/^Bash\((\*|git:\*|gh:\*)\)?$/.test(rule) || /^Bash\(git push[^)]*:\*\)$/.test(rule) || /^Bash\(gh (api|workflow|run|pr merge)\b/.test(rule)) problems.push(`allow rule is too wide: ${rule}`);
   });
   CLAUDE_RUN_DENY.forEach((d) => { if (!deny.includes(`Bash(${d}`)) problems.push(`--disallowedTools is missing: ${d}`); });
+  const denied = deny.split(',').map((x) => x.trim());
+  CLAUDE_RUN_DENY_TOOLS.forEach((d) => { if (!denied.includes(d)) problems.push(`--disallowedTools is missing the background-wait tool: ${d}`); });
+  if (!/^\s+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS:\s*'?1'?\s*$/m.test(text)) problems.push('the Claude step must set CLAUDE_CODE_DISABLE_BACKGROUND_TASKS to 1, so no turn can end waiting on a background task');
+  if (!/Run every check in the foreground/i.test(text.replace(/\s+/g, ' ')) || !/turn ends only after the push and the pull request/i.test(text.replace(/\s+/g, ' '))) problems.push('the prompt must say every check runs in the foreground and the turn ends only after the push and the pull request');
   if (/--permission-mode\s+(bypassPermissions|dontAsk)|--dangerously-skip-permissions/.test(text)) problems.push('turns permission checks off');
   code.forEach((l) => {
     if (/^\s*--disallowedTools/.test(l)) return; // the deny list names these on purpose
@@ -538,6 +569,16 @@ const dirForUrlScan = path.join(__dirname, '..', '.github', 'workflows');
 /* The done ping, the run limits and the saved work in claude-run.yml. */
 t('claude-run.yml: pings once from its own job, stops inside the limits, saves unfinished work', checkClaudePing(crSrc).length === 0);
 checkClaudePing(crSrc).forEach((p) => console.log('       - ' + p));
+t('self-test: losing the final_message job output is caught',
+  crBreak('      final_message: ${{ steps.final.outputs.final_message }}\n', '').some((p) => /final_message/.test(p)));
+t('self-test: a final-message step without if: always() is caught',
+  crBreak('        id: final\n        if: always()\n', '        id: final\n').some((p) => /final-message step must run with if: always/.test(p)));
+t('self-test: a final-message step that can fail the job is caught',
+  crBreak('        continue-on-error: true\n', '').some((p) => /continue-on-error/.test(p)));
+t('self-test: running the final-message script from the checkout is caught',
+  crBreak('git show "$MAIN_SHA:scripts/claudeRunFinalMessage.js"', 'cat scripts/claudeRunFinalMessage.js').some((p) => /copy of the script that is on main/.test(p)));
+t('self-test: the final message pasted into a shell command is caught',
+  crBreak('run: node scripts/workReadyPing.js', 'run: echo ${{ needs.claude.outputs.final_message }}').some((p) => /outside an outputs: or env: line/.test(p)));
 t('self-test: the ping job losing if: always() is caught',
   crBreak('    if: always() && github.ref', '    if: success() && github.ref').some((p) => /if: always/.test(p)));
 t('self-test: the ping job not waiting for the Claude job is caught',
@@ -576,6 +617,24 @@ t('self-test: the save step pushing somewhere else is caught',
   crBreak('git push origin "HEAD:refs/heads/claude/wip-$NAME"', 'git push origin HEAD:refs/heads/release').some((p) => /claude\/wip-/.test(p)));
 t('self-test: the save step pushing to main is caught',
   crBreak('git push origin "HEAD:refs/heads/claude/wip-$NAME"', 'git push origin HEAD:main').some((p) => /pushes to main|claude\/wip-/.test(p)));
+CLAUDE_RUN_DENY_TOOLS.forEach((tool) => {
+  t(`self-test: claude-run losing the ${tool} deny is caught`,
+    crBreak(new RegExp(`(--disallowedTools ")(.*?)\\b${tool},`), '$1$2').some((p) => new RegExp('background-wait tool: ' + tool).test(p)));
+});
+t('self-test: claude-run losing the background-tasks switch is caught',
+  crBreak(/\s+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'[^\n]*/, '').some((p) => /CLAUDE_CODE_DISABLE_BACKGROUND_TASKS/.test(p)));
+t('self-test: claude-run losing the foreground line in the prompt is caught',
+  crBreak('Run every check in the foreground', 'Run checks as you like').some((p) => /foreground/.test(p)));
+t('self-test: claude-run without the open-pull-request step is caught',
+  crBreak('id: openpr', 'id: other').some((p) => /id: openpr/.test(p)));
+t('self-test: the open-pull-request step without if: always() is caught',
+  crBreak('        id: openpr\n        if: always()', '        id: openpr\n        if: failure()').some((p) => /open-pull-request step must run with if: always/.test(p)));
+t('self-test: the open-pull-request step running the checkout copy is caught',
+  crBreak('git show "$MAIN_SHA:scripts/claudeRunOpenPr.js"', 'cat scripts/claudeRunOpenPr.js').some((p) => /open-pull-request step must run the copy/.test(p)));
+t('self-test: the open-pull-request step with another token is caught',
+  crBreak('          GH_TOKEN: ${{ github.token }}\n          REPO:', '          GH_TOKEN: ${{ secrets.OTHER_PAT }}\n          REPO:').some((p) => /job token/.test(p)));
+t('self-test: the open-pull-request step merging is caught',
+  crBreak('node "$RUNNER_TEMP/openpr/claudeRunOpenPr.js" ||', 'gh pr merge 1 && node "$RUNNER_TEMP/openpr/claudeRunOpenPr.js" ||').some((p) => /only open a draft/.test(p)));
 t('self-test: the webhook address written into the workflow is caught',
   crBreak('PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}', 'PING_URL: https://api2.cursor.sh/automations/webhook/x').some((p) => /public/.test(p)));
 t('self-test: the ping step with no address variable is caught',
@@ -635,6 +694,15 @@ t('self-test: automerge dropping the guard from the required checks is caught',
   amBreak('REQUIRED: gitleaks,guard', 'REQUIRED: gitleaks').some((p) => /REQUIRED/.test(p)));
 t('self-test: automerge no longer waiting for the Secret scan is caught',
   amBreak('"Secret scan", ', '').some((p) => /Secret scan/.test(p)));
+/* autoMerge.js must keep skipping the labels that keep a pull request for Peter (the hold skip was added after
+ * #239 merged overnight although it was meant to wait). Removing a skip fails here; the behaviour itself is
+ * tested in scripts/harness-tests/autoMerge.test.js. */
+const amJsPath = path.join(__dirname, 'autoMerge.js');
+const amJs = fs.existsSync(amJsPath) ? fs.readFileSync(amJsPath, 'utf8') : '';
+const amSkipsLabel = (src, label) => new RegExp("labels[^\\n]*some\\([^\\n]*l\\.name === '" + label + "'\\)[^\\n]*\\bno\\(").test(src);
+t('autoMerge.js skips a pull request labeled hold', amSkipsLabel(amJs, 'hold'));
+t('autoMerge.js skips a pull request labeled no-auto-merge', amSkipsLabel(amJs, 'no-auto-merge'));
+t('self-test: removing the hold skip from autoMerge.js is caught', !amSkipsLabel(amJs.replace(/^.*l\.name === 'hold'.*\n/m, ''), 'hold'));
 t('self-test: automerge with an unpinned action is caught',
   amBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
 t('self-test: automerge with wider permissions is caught',

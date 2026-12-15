@@ -6,7 +6,7 @@
  * cannot slip in. Fail closed: if GitHub cannot be read, nothing merges.
  *
  * Eligible: open, not a draft, from a claude/ branch (not claude/wip-) in THIS repository, into main,
- *   no `no-auto-merge` label, no conflict, head commit equal to the commit whose checks finished.
+ *   no `no-auto-merge` or `hold` label (hold keeps a pull request for Peter), no conflict, head commit equal to the commit whose checks finished.
  * Safe: scripts/safeChange.js (default deny; app, rules, functions, money, workflows, guards, versions and
  *   thresholds are never safe; a test diff that removes checks is never safe). The old path of a renamed
  *   file counts too.
@@ -46,6 +46,7 @@ function evaluate({ gh, repo, sha, number, required }) {
     if (pull.state !== 'open') no('the pull request is not open');
     if (pull.draft) no('the pull request is a draft');
     if ((pull.labels || []).some((l) => l.name === 'no-auto-merge')) no('it has the no-auto-merge label');
+    if ((pull.labels || []).some((l) => l.name === 'hold')) no('it has the hold label (kept for Peter)');
     if (pull.mergeable === false || pull.mergeable_state === 'dirty') no('it has a conflict or is not mergeable');
     if (pull.mergeable === null) { wait = true; no('GitHub has not worked out yet whether it can merge'); }
     if (pull.changed_files > listed || listed >= 3000 || listed === 0) no('more files changed than could be listed (or none)');

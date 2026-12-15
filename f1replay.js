@@ -1,6 +1,6 @@
 /* f1replay.js — F-1 app proof against the Firestore emulator (2.464.0).
  *
- * Boots the REAL app/index.html in jsdom and runs its own code against the
+ * Boots the REAL app/plumb.html in jsdom and runs its own code against the
  * emulator with the repo's firestore.rules (R2, live since run 37603319702,
  * MATCH). The harness (adapt/phone) is f2replay.js's, unchanged.
  *
@@ -118,7 +118,7 @@ function adapt(db, who, W) {
   return { collection: n => wColl(db.collection(n), n) };
 }
 
-const SRC = fs.readFileSync(path.join(__dirname, 'app/index.html'), 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
+const SRC = fs.readFileSync(path.join(__dirname, 'app/plumb.html'), 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
 async function phone(env, opt) {
   const W = []; W.inflight = 0; W.last = Date.now();
   const dom = new JSDOM(opt.src || SRC, { runScripts: 'dangerously', url: 'https://sim.test/', pretendToBeVisual: true,

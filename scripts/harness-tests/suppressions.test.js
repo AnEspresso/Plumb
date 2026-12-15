@@ -35,7 +35,6 @@ t('a promise .catch that logs is not counted', count({ 'a.js': 'p.catch(function
 t('empty catches are counted in .html and .mjs too', count({ 'a.html': '<script>try{x()}catch(e){}</script>', 'b.mjs': 'try{x()}catch(e){}' }).emptyCatch === 2);
 t('empty catches in .md and .json are ignored', count({ 'a.md': 'try{x()}catch(e){}', 'b.json': '{"a":"catch(e){}"}' }).emptyCatch === 0);
 t('the archived old site is not counted as empty catches', count({ 'app/restore-2.319.0-full-site/index.html': 'try{x()}catch(e){}' }).emptyCatch === 0);
-t('app/index.html (a byte copy of plumb.html) is not counted twice', count({ 'app/plumb.html': 'try{x()}catch(e){}', 'app/index.html': 'try{x()}catch(e){}' }).emptyCatch === 1);
 
 /* suppression kinds, each one separately */
 const KINDS = {
