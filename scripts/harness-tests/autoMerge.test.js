@@ -62,6 +62,13 @@ noMerge('a pull request that is not into main', { base: 'release' }, null, /main
 noMerge('a draft', { draft: true }, null, /draft/);
 noMerge('closed', { state: 'closed' }, null, /no open|not open/);
 noMerge('the opt-out label no-auto-merge', { labels: ['no-auto-merge'] }, null, /no-auto-merge/);
+noMerge('the hold label (kept for Peter): open, not a draft, safe and green, but labeled hold', { labels: ['hold'] }, null, /hold/);
+noMerge('the hold label among other labels', { labels: ['docs', 'hold', 'tooling'] }, null, /hold/);
+{
+  // The hold skip has to be what stops it, not some other rule: the same pull request without the label merges.
+  const w = world({ labels: ['docs'] });
+  t('the same safe green pull request without the hold label still merges', go(w).out.merged === 'true');
+}
 noMerge('a conflict', { mergeable: false, mergeable_state: 'dirty' }, null, /conflict|mergeable/);
 noMerge('the workflow_run commit is not the PR head any more', { head: SHA2 }, null, /head/);
 
