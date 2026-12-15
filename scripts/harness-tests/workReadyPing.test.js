@@ -192,6 +192,132 @@ const deps = (st, logs) => ({ gh: fakeGh(st), sleep: async () => {}, now: (() =>
     s.srv.close();
   }
 
+  /* ---- item 15: the verdict comes from the required checks only ---- */
+  {
+    const NAMED = (list) => list.map(([name, bucket]) => ({ name, bucket }));
+    t('checks: a report-only check (mutation) that is still running does not make the verdict pending', ping.checksVerdict(ping.requiredOnly(NAMED([['gitleaks', 'pass'], ['guard', 'pass'], ['mutation', 'pending']]))) === 'pass');
+    t('checks: a report-only check that failed does not make the verdict fail', ping.checksVerdict(ping.requiredOnly(NAMED([['gitleaks', 'pass'], ['mutation', 'fail']]))) === 'pass');
+    t('checks: a required check that failed still fails', ping.checksVerdict(ping.requiredOnly(NAMED([['mutation', 'pass'], ['guard', 'fail']]))) === 'fail');
+    t('checks: the job is matched by name, with or without the workflow in front', ping.requiredOnly(NAMED([['Money checks / mutation', 'pending'], ['mutation', 'pending'], ['qa', 'pass']])).length === 1);
+    t('checks: only report-only checks means "none" (nothing required reported yet), so the wait goes on', ping.checksVerdict(ping.requiredOnly(NAMED([['mutation', 'pending']]))) === 'none');
+    const s = await server(200);
+    const st = { pr: PR, checks: [[{ name: 'gitleaks', bucket: 'pass' }, { name: 'guard', bucket: 'pass' }, { name: 'mutation', bucket: 'pending' }]] };
+    const logs = []; const naps = [];
+    const d = deps(st, logs); d.sleep = async (ms) => { naps.push(ms); };
+    const code = await ping.run(baseEnv(s.url), d);
+    const sent = JSON.parse((s.hits[0] || { body: '{}' }).body);
+    t('run: a green PR with a mutation check still running pings ready at once, with one look at the checks and no waiting (run 49598261630 waited 1,519 s)', code === 0 && sent.status === 'ready' && sent.checks === 'pass' && st.calls.filter((c) => /pr checks/.test(c)).length === 1 && naps.length === 0, JSON.stringify({ sent, naps, calls: st.calls }));
+    s.srv.close();
+  }
+  {
+    const s = await server(200);
+    const st = { pr: PR, checks: [[{ name: 'gitleaks', bucket: 'pass' }, { name: 'mutation', bucket: 'fail' }]] };
+    await ping.run(baseEnv(s.url), deps(st, []));
+    const sent = JSON.parse((s.hits[0] || { body: '{}' }).body);
+    t('run: a failed report-only check does not turn the ping into failed', sent.status === 'ready' && sent.checks === 'pass', JSON.stringify(sent));
+    s.srv.close();
+  }
+  {
+    const s = await server(200);
+    const st = { pr: PR, checks: [[{ name: 'gitleaks', bucket: 'pass' }, { name: 'guard', bucket: 'pending' }, { name: 'mutation', bucket: 'pending' }], [{ name: 'gitleaks', bucket: 'pass' }, { name: 'guard', bucket: 'pass' }, { name: 'mutation', bucket: 'pending' }]] };
+    await ping.run(baseEnv(s.url), deps(st, []));
+    t('run: a required check still running is still waited for', st.calls.filter((c) => /pr checks/.test(c)).length === 2 && JSON.parse(s.hits[0].body).checks === 'pass');
+    s.srv.close();
+  }
+
+  /* ---- item 2: if the coordinator ping fails, fall back to ntfy ---- */
+  const TOPIC = 'topic-do-not-print-4d2b8e';
+  {
+    const hook = await server(500); const ntfy = await server(200);
+    const st = { pr: PR, checks: [[{ name: 'gitleaks', bucket: 'pass' }]] }; const logs = [];
+    const code = await ping.run(baseEnv(hook.url, { NTFY_TOPIC: TOPIC, NTFY_URL: ntfy.url.replace(/\/hook$/, '') }), deps(st, logs));
+    const push = ntfy.hits[0] ? JSON.parse(ntfy.hits[0].body) : {};
+    t('fallback: the coordinator refuses the ping, so ntfy is told once', ntfy.hits.length === 1 && push.topic === TOPIC);
+    t('fallback: the push says the coordinator was not told, names the item and status, and links the pull request', /coordinator/i.test(push.title + push.message) && /fix-thing-77/.test(push.title + push.message) && /ready/.test(push.message) && push.click === PR.url, JSON.stringify(push));
+    t('fallback: the ping job still exits 1 (a red job, no marker), so the sweep and GitHub mail also catch it', code === 1 && st.comments.length === 0);
+    t('fallback: the topic and the secret are in no log line and no gh argument', !logs.join('\n').includes(TOPIC) && !logs.join('\n').includes(SECRET) && !st.calls.join('\n').includes(TOPIC));
+    t('fallback: the push never carries the final message (the topic is public)', !JSON.stringify(push).includes('final'));
+    hook.srv.close(); ntfy.srv.close();
+  }
+  {
+    const hook = await server(200); const ntfy = await server(200);
+    const st = { pr: PR, checks: [[{ name: 'gitleaks', bucket: 'pass' }]] };
+    const code = await ping.run(baseEnv(hook.url, { NTFY_TOPIC: TOPIC, NTFY_URL: ntfy.url.replace(/\/hook$/, '') }), deps(st, []));
+    t('fallback: a ping that was accepted sends nothing to ntfy', code === 0 && ntfy.hits.length === 0);
+    hook.srv.close(); ntfy.srv.close();
+  }
+  {
+    const ntfy = await server(200);
+    const st = { pr: PR, checks: [[{ name: 'gitleaks', bucket: 'pass' }]] }; const logs = [];
+    const code = await ping.run(baseEnv('http://127.0.0.1:1/none', { NTFY_TOPIC: TOPIC, NTFY_URL: ntfy.url.replace(/\/hook$/, '') }), deps(st, logs));
+    t('fallback: an unreachable coordinator also falls back to ntfy', code === 1 && ntfy.hits.length === 1);
+    ntfy.srv.close();
+  }
+  {
+    const ntfy = await server(200);
+    const st = { pr: PR, checks: [[{ name: 'gitleaks', bucket: 'pass' }]] };
+    const code = await ping.run(baseEnv('', { SITEPLUMB_WORK_READY_SECRET: '', NTFY_TOPIC: TOPIC, NTFY_URL: ntfy.url.replace(/\/hook$/, '') }), deps(st, []));
+    t('fallback: no coordinator secret or address set also falls back to ntfy', code === 1 && ntfy.hits.length === 1);
+    ntfy.srv.close();
+  }
+  {
+    const hook = await server(500); const ntfy = await server(500);
+    const st = { pr: PR, checks: [[{ name: 'gitleaks', bucket: 'pass' }]] }; const logs = [];
+    const code = await ping.run(baseEnv(hook.url, { NTFY_TOPIC: TOPIC, NTFY_URL: ntfy.url.replace(/\/hook$/, '') }), deps(st, logs));
+    t('fallback: both refused exits 1 and says both failed, with no topic', code === 1 && /both/i.test(logs.join('\n')) && !logs.join('\n').includes(TOPIC));
+    hook.srv.close(); ntfy.srv.close();
+  }
+  {
+    const hook = await server(500);
+    const st = { pr: PR, checks: [[{ name: 'gitleaks', bucket: 'pass' }]] }; const logs = [];
+    const code = await ping.run(baseEnv(hook.url, { NTFY_TOPIC: 'bad/topic ' + TOPIC }), deps(st, logs));
+    t('fallback: a malformed topic is not used and not printed', code === 1 && !logs.join('\n').includes(TOPIC));
+    hook.srv.close();
+  }
+  {
+    const hook = await server(500);
+    const st = { pr: PR, checks: [[{ name: 'gitleaks', bucket: 'pass' }]] }; const logs = [];
+    const code = await ping.run(baseEnv(hook.url, { NTFY_TOPIC: '' }), deps(st, logs));
+    t('fallback: no topic set only logs that there was no second channel', code === 1 && /no NTFY_TOPIC|no second channel/i.test(logs.join('\n')));
+    hook.srv.close();
+  }
+
+  /* ---- item 3, 7, 11: the ping says what the harness is doing about the stop ---- */
+  {
+    const s = await server(200); const st = { pr: null, checks: [[]] };
+    await ping.run(baseEnv(s.url, { JOB_RESULT: 'failure', RETRY_KIND: 'retry' }), deps(st, []));
+    const sent = JSON.parse(s.hits[0].body);
+    t('note: an automatic retry is queued, and the coordinator is told not to relaunch', sent.status === 'failed' && /automatic retry/i.test(sent.note) && /not relaunch|do not launch/i.test(sent.note), sent.note);
+    s.srv.close();
+  }
+  {
+    const s = await server(200); const st = { pr: null, checks: [[]] };
+    await ping.run(baseEnv(s.url, { JOB_RESULT: 'failure', RETRY_KIND: 'blocked', STOP_REASON: 'usage_limit', BLOCKED_UNTIL: '2026-12-15T23:00:00.000Z' }), deps(st, []));
+    const sent = JSON.parse(s.hits[0].body);
+    t('note: a usage limit says when it starts again by itself and not to relaunch before then', /usage limit/i.test(sent.note) && /2026-12-15T23:00:00/.test(sent.note) && /not relaunch/i.test(sent.note), sent.note);
+    s.srv.close();
+  }
+  {
+    const s = await server(200); const st = { pr: null, checks: [[]] };
+    await ping.run(baseEnv(s.url, { JOB_RESULT: 'failure', STOP_REASON: 'auth', RETRY_KIND: 'none' }), deps(st, []));
+    const sent = JSON.parse(s.hits[0].body);
+    t('note: a sign-in error says Peter has to renew the login and that nothing was retried', /sign in|sign-in|login/i.test(sent.note) && /not retried/i.test(sent.note), sent.note);
+    s.srv.close();
+  }
+  {
+    const s = await server(200); const st = { pr: null, checks: [[]] };
+    await ping.run(baseEnv(s.url, { JOB_RESULT: 'failure', STOP_REASON: 'usage_limit; rm -rf', BLOCKED_UNTIL: 'x"y', RETRY_KIND: 'blocked' }), deps(st, []));
+    const sent = JSON.parse(s.hits[0].body);
+    t('note: odd values from the Claude job are ignored, not copied into the ping', !/rm -rf|x"y/.test(JSON.stringify(sent)), JSON.stringify(sent));
+    s.srv.close();
+  }
+  {
+    const s = await server(200); const st = { pr: PR, checks: [[{ name: 'gitleaks', bucket: 'pass' }]] };
+    await ping.run(baseEnv(s.url, { RETRY_KIND: 'none' }), deps(st, []));
+    t('note: a good run has no retry note', !('note' in JSON.parse(s.hits[0].body)));
+    s.srv.close();
+  }
+
   console.log(fails ? `\nworkReadyPing: FAIL (${fails})` : '\nworkReadyPing: PASS');
   process.exit(fails ? 1 : 0);
 })();
