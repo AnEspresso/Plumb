@@ -1,0 +1,55 @@
+name: Claude resume
+# Starts the one automatic retry of a Claude run, and starts a run that a usage limit blocked once the reset time has
+# passed (Peter, 12/15, items 3, 7 and 11). It is the ONLY workflow that starts a Claude run, so it is the narrowest:
+# its token is actions write (start claude-run.yml, delete the request) and contents read, it holds no secret, it checks
+# out only main and runs main's scripts/claudeResume.js. A rule in scripts/workflowGuard.test.js fails if any of that
+# widens. Why it is separate from claude-run.yml and claude-notify.yml: claude-run.yml must not start workflows, and
+# the notifier must stay read-only, so neither can hold actions write.
+#   - workflow_run: a "Claude run" or "Claude issue" ended. If its retry job left the artifact claude-request with a
+#     retry request, start the same brief once with retry=true. A blocked request waits for its reset time.
+#   - hourly: start any blocked request whose reset time has passed, and any retry request that the first path missed.
+#   - Run workflow (workflow_dispatch): mode dry lists what it would start and starts nothing.
+# It never starts a run while another Claude run is waiting in the queue (a new one would replace it), and starts one
+# request per pass. A refused start turns the job red so GitHub emails Peter; the request stays for the next hour.
+# Roll back in one step: gh workflow disable claude-resume.yml (no retries and no resumes; a blocked run stays blocked).
+run-name: Claude resume ${{ github.event_name == 'workflow_run' && format('{0} {1}', github.event.workflow_run.name, github.event.workflow_run.id) || github.event_name }}
+on:
+  workflow_run:
+    workflows: ["Claude run", "Claude issue"]
+    types: [completed]
+  schedule:
+    - cron: '47 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry: list what would start and start nothing. run: act now.'
+        type: choice
+        options: ['dry', 'run']
+        default: 'dry'
+
+permissions:
+  actions: write         # start claude-run.yml, delete the request once it was started
+  contents: read
+
+concurrency:
+  group: claude-resume
+  cancel-in-progress: false
+
+jobs:
+  resume:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Start the retry or the blocked run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}
+          WF_ID: ${{ github.event.workflow_run.id }}
+        run: node scripts/claudeResume.js

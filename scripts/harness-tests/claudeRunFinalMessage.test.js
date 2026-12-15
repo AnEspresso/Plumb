@@ -124,8 +124,11 @@ const withFiles = (exec, problems, fn) => {
     const outText = fs.readFileSync(out, 'utf8');
     t('main exits 0', code === 0);
     t('the step summary has the message', fs.readFileSync(sum, 'utf8').includes('line two'));
-    t('the step output is ONE line, so the text cannot add another output', outText.trimEnd().split('\n').length === 1 && outText.startsWith('final_message='));
-    const parsed = JSON.parse(outText.trimEnd().slice('final_message='.length));
+    const outLines = outText.trimEnd().split('\n');
+    t('the message is ONE output line, so the text cannot add another output', outLines.filter((l) => l.startsWith('final_message=')).length === 1 && outText.startsWith('final_message='));
+    t('every other output line is a fixed key with a plain value (no free text)', outLines.length === 5 && outLines.slice(1).every((l) => /^(denials|stop_reason|blocked_until|has_blocker)=[A-Za-z0-9:._-]*$/.test(l)), outText);
+    t('the sample run reports 2 denials, no stop reason and no blocker line', /^denials=2$/m.test(outText) && /^stop_reason=$/m.test(outText) && /^has_blocker=false$/m.test(outText), outText);
+    const parsed = JSON.parse(outLines[0].slice('final_message='.length));
     t('the step output is the message as one JSON string', typeof parsed === 'string' && parsed.includes('line two') && parsed.includes('\n'));
   });
   const logs = [];
@@ -139,6 +142,49 @@ const withFiles = (exec, problems, fn) => {
     m.main({ CLAUDE_EXECUTION_FILE: f.e, CLAUDE_PROBLEMS_FILE: f.p }, (x) => stdout.push(x));
     t('the message is never printed to the job log, where a :: line would be a command', !stdout.join('\n').includes('::error::injected'));
   });
+}
+
+/* ---- item 2 and 7 and 11: denials, usage limits, sign-in errors and the blocker line ---- */
+{
+  const NOW = Date.parse('2026-12-15T20:30:00Z'); // 3:30 PM in Detroit
+  const stop = (result, extra) => withFiles(sampleRun(Object.assign({ result, is_error: true, subtype: 'success', permission_denials: [] }, extra || {})), null, (f) => m.classify({ execFile: f.e, now: NOW }));
+  const none = withFiles(sampleRun(), null, (f) => m.classify({ execFile: f.e, now: NOW }));
+  t('classify: counts the permission denials', none.denials === 2 && none.stop === '' && none.blocker === false);
+  t('classify: a missing execution file gives zero denials and no stop', withFiles(null, null, (f) => m.classify({ execFile: f.e, now: NOW })).denials === 0);
+  const epoch = Math.floor(Date.parse('2026-12-15T23:00:00Z') / 1000);
+  const a = stop(`Claude AI usage limit reached|${epoch}`);
+  t('usage limit: "limit reached|epoch" is a usage limit with that reset time', a.stop === 'usage_limit' && a.blockedUntil === '2026-12-15T23:00:00.000Z', JSON.stringify(a));
+  const b = stop('5-hour limit reached ∙ resets 7pm (America/Detroit)');
+  t('usage limit: "resets 7pm (America/Detroit)" is 7 PM Detroit the same day (00:00Z next day in winter)', b.stop === 'usage_limit' && b.blockedUntil === '2026-12-16T00:00:00.000Z', JSON.stringify(b));
+  const c = stop('Weekly limit reached ∙ resets Dec 19 at 9:30am (America/New_York)');
+  t('usage limit: a weekly limit with a date and a time zone', c.stop === 'usage_limit' && c.blockedUntil === '2026-12-19T14:30:00.000Z', JSON.stringify(c));
+  const d = stop('Usage limit reached. Try again later.');
+  t('usage limit: no reset time given means blocked for the 5 hour window, never "now"', d.stop === 'usage_limit' && d.blockedUntil === new Date(NOW + 5 * 3600000).toISOString(), JSON.stringify(d));
+  const e = stop(`Claude AI usage limit reached|${Math.floor((NOW - 3600000) / 1000)}`);
+  t('usage limit: a reset time already in the past is not trusted (5 hour window instead)', e.blockedUntil === new Date(NOW + 5 * 3600000).toISOString(), JSON.stringify(e));
+  const g = stop(`Claude AI usage limit reached|${Math.floor((NOW + 40 * 86400000) / 1000)}`);
+  t('usage limit: a reset time more than 8 days away is not trusted', g.blockedUntil === new Date(NOW + 5 * 3600000).toISOString(), JSON.stringify(g));
+  const h = stop('resets 3pm: usage limit reached', {});
+  t('usage limit: "resets 3pm" with no zone and 3 PM already past in UTC rolls to the next day', h.stop === 'usage_limit' && Date.parse(h.blockedUntil) > NOW && Date.parse(h.blockedUntil) <= NOW + 24 * 3600000, JSON.stringify(h));
+  const fine = withFiles(sampleRun({ result: 'I explained that the usage limit reached message means the plan is full.', is_error: false }), null, (f) => m.classify({ execFile: f.e, now: NOW }));
+  t('usage limit: a normal finished run that merely says "limit reached" is not a stop', fine.stop === '');
+  t('auth: an expired sign-in token is an auth stop', stop('OAuth token has expired. Please run /login').stop === 'auth');
+  t('auth: invalid API key is an auth stop', stop('Invalid API key · Please run /login').stop === 'auth');
+  t('auth: a 401 authentication error is an auth stop', stop('API Error: 401 {"type":"error","error":{"type":"authentication_error"}}').stop === 'auth');
+  t('a plain error is neither', stop('The build failed.').stop === '');
+  t('blocker: a final message that has a line starting "Blocked:" has a blocker', withFiles(sampleRun({ result: 'Tried the sim.\nBlocked: the brief says to stop.' }), null, (f) => m.classify({ execFile: f.e, now: NOW })).blocker === true);
+  t('blocker: "blocked" in the middle of a sentence is not a blocker line', withFiles(sampleRun({ result: 'The merge was blocked by a check.' }), null, (f) => m.classify({ execFile: f.e, now: NOW })).blocker === false);
+  t('blocker: a first line "Blocker - missing key" counts', withFiles(sampleRun({ result: 'Blocker - missing key\nmore' }), null, (f) => m.classify({ execFile: f.e, now: NOW })).blocker === true);
+  const cmd = [];
+  withFiles(sampleRun({ result: 'Claude AI usage limit reached|' + epoch + '\n::error::injected', is_error: true, permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'git merge origin/main' } }] }), null, (f) => {
+    const out = path.join(f.dir, 'output.txt'); fs.writeFileSync(out, '');
+    m.main({ CLAUDE_EXECUTION_FILE: f.e, CLAUDE_PROBLEMS_FILE: f.p, GITHUB_OUTPUT: out, CLAUDE_NOW: String(NOW) }, (x) => cmd.push(x));
+    const outText = fs.readFileSync(out, 'utf8');
+    t('main: writes denials, stop_reason and blocked_until as their own plain output lines', /^denials=1$/m.test(outText) && /^stop_reason=usage_limit$/m.test(outText) && /^blocked_until=2026-12-15T23:00:00\.000Z$/m.test(outText) && /^has_blocker=false$/m.test(outText), outText);
+  });
+  const notice = cmd.filter((l) => /^::notice /.test(l));
+  t('main: prints exactly one fixed-format notice line (a job annotation the notifier reads), with no free text', notice.length === 1 && /^::notice title=siteplumb-run::denials=1 stop=usage_limit until=2026-12-15T23:00:00\.000Z blocker=false$/.test(notice[0]), JSON.stringify(cmd));
+  t('main: the injected ::error:: in the message is still never printed', !cmd.join('\n').includes('::error::injected'));
 }
 
 /* ---- the ping side re-cleans what the Claude job handed over ---- */

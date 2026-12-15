@@ -12,7 +12,12 @@
  *              variable SITEPLUMB_WORK_READY_URL (Settings, Secrets and variables, Actions, Variables)
  *   FINAL_MESSAGE   what Claude ended with, as ONE JSON string from the Claude job's output. Read only
  *              through an env: line, never put into a command. Masked and cut again here.
+ *   NTFY_TOPIC, NTFY_URL   the fallback: if the coordinator ping is refused or lost (or the secret or address is
+ *              missing), Peter's phone is told instead, with no final message (the topic is public)
+ *   RETRY_KIND, STOP_REASON, BLOCKED_UNTIL   what the harness does about a stop (an automatic retry, a usage limit that
+ *              starts again by itself, a sign-in error). They become the ping's note so the coordinator does not relaunch.
  *   WAIT_SECONDS, POLL_SECONDS, PR_FIND_SECONDS   tests override these
+ * The verdict comes from the required checks only: report-only checks (scripts/lib/reportOnly.js) are never waited for.
  * Body: {source,item,status,pr_url,checks,files,run_url} (+ note, wip_branch, final_message when there is one).
  *   status: ready | failed | no_pr | timeout (auto_merged is for the later auto-merge PR)
  *   checks: pass | fail | none
@@ -23,6 +28,8 @@ const http = require('http');
 const https = require('https');
 const { execFileSync } = require('child_process');
 const finalMessage = require('./claudeRunFinalMessage.js');
+const ntfy = require('./lib/ntfy.js');
+const reportOnly = require('./lib/reportOnly.js');
 
 const MAX_FILES = 50;
 const NO_FINAL_MESSAGE = '(no final message was captured from this run)';
@@ -107,7 +114,7 @@ async function waitForChecks({ gh, sleep, now, repo, number, waitMs, pollMs }) {
   const start = now();
   let verdict = 'none';
   for (;;) {
-    const items = json(gh, ['pr', 'checks', String(number), '--repo', repo, '--json', 'name,bucket'], []);
+    const items = reportOnly.requiredOnly(json(gh, ['pr', 'checks', String(number), '--repo', repo, '--json', 'name,bucket'], []));
     verdict = checksVerdict(items);
     if (verdict === 'pass' || verdict === 'fail') return { checks: verdict };
     // 'none' just after the PR opens usually means the checks have not been queued yet: wait as for pending.
@@ -118,14 +125,42 @@ async function waitForChecks({ gh, sleep, now, repo, number, waitMs, pollMs }) {
   }
 }
 
+/* What the harness is doing about a stop, for the coordinator. Only fixed words and a validated time are used, never
+ * text from the Claude job, so a changed checkout cannot put words in the ping. */
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+function stopNote(env) {
+  const stop = env.STOP_REASON === 'usage_limit' || env.STOP_REASON === 'auth' ? env.STOP_REASON : '';
+  const kind = ['retry', 'blocked', 'none'].includes(env.RETRY_KIND) ? env.RETRY_KIND : '';
+  if (stop === 'usage_limit') {
+    const until = ISO.test(env.BLOCKED_UNTIL || '') ? env.BLOCKED_UNTIL : '';
+    return until ? `Claude hit its usage limit. It starts again by itself after ${until}. Do not relaunch before then.` : 'Claude hit its usage limit. It starts again by itself when the limit resets. Do not relaunch before then.';
+  }
+  if (stop === 'auth') return 'Claude could not sign in (the login token may need renewing). Peter has to fix it. Not retried.';
+  if (kind === 'retry') return 'An automatic retry of this run was queued. Do not relaunch this item; a second failure will be reported.';
+  return '';
+}
+
+/* The fallback channel: Peter's phone. Never throws, never prints the topic. */
+async function tellPhone({ env, d, item, status, prUrl, now }) {
+  if (!env.NTFY_TOPIC) { d.log('ping: no NTFY_TOPIC is set, so there was no second channel'); return false; }
+  if (!ntfy.TOPIC_OK.test(env.NTFY_TOPIC)) { d.log('ping: NTFY_TOPIC is not a valid ntfy topic name, so there was no second channel (the value is not printed)'); return false; }
+  const push = {
+    title: `Coordinator ping failed: ${item}`,
+    message: `The Claude run for ${item} ended (${status}) but the coordinator bot was not told, so it may not start the next step. Open the run to see what happened.`,
+    priority: ntfy.priorityFor(ntfy.HIGH, now), tags: ['warning'], click: prUrl || env.RUN_URL || '',
+  };
+  const r = await ntfy.ntfyPost({ base: env.NTFY_URL, topic: env.NTFY_TOPIC, push });
+  if (r.ok) { d.log(`ping: the coordinator was not told, so Peter's phone was (ntfy, HTTP ${r.code})`); return true; }
+  d.log(`ping: ntfy was refused too (${r.code ? 'HTTP ' + r.code : r.why})`);
+  return false;
+}
+
 async function run(env, deps) {
   const d = Object.assign({ gh: realGh, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), now: Date.now, log: (m) => console.log(m) }, deps || {});
   const num = (v, def) => (/^[0-9]+$/.test(String(v || '')) ? Number(v) : def);
   const secret = env.SITEPLUMB_WORK_READY_SECRET || '';
   const repo = env.REPO || '';
   const branch = env.BRANCH || '';
-  if (!secret) { d.log('ping: no SITEPLUMB_WORK_READY_SECRET is set, so nothing was sent'); return 1; }
-  if (!/^https?:\/\//.test(env.PING_URL || '')) { d.log('ping: no webhook address. Add the repo variable SITEPLUMB_WORK_READY_URL (Settings, Secrets and variables, Actions, Variables); nothing was sent'); return 1; }
   if (branch && !BRANCH_OK.test(branch)) { d.log('ping: the branch name has characters a branch name should not have; nothing was sent'); return 1; }
   if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repo)) { d.log('ping: REPO is not owner/name; nothing was sent'); return 1; }
   const timedOut = env.TIMED_OUT === 'true';
@@ -156,9 +191,20 @@ async function run(env, deps) {
   }
 
   const status = decideStatus({ jobResult, timedOut, pr, checks });
-  const body = buildBody({ source: 'github', item: itemName(branch), status, prUrl: pr && pr.url, checks, files, runUrl: env.RUN_URL, note, wipBranch: env.WIP_BRANCH, finalMessage: finalMessage.fromOutput(env.FINAL_MESSAGE, env) || NO_FINAL_MESSAGE });
-  const r = await post({ url: env.PING_URL, secret, body });
-  if (!r.ok) { d.log(`ping: NOT delivered (${r.code ? 'HTTP ' + r.code : r.why}); the daily sweep will report this PR`); return 1; }
+  const harness = stopNote(env);
+  if (harness) note = note ? `${note}. ${harness}` : harness;
+  const item = itemName(branch);
+  const body = buildBody({ source: 'github', item, status, prUrl: pr && pr.url, checks, files, runUrl: env.RUN_URL, note, wipBranch: env.WIP_BRANCH, finalMessage: finalMessage.fromOutput(env.FINAL_MESSAGE, env) || NO_FINAL_MESSAGE });
+  let r;
+  if (!secret) { d.log('ping: no SITEPLUMB_WORK_READY_SECRET is set, so nothing was sent'); r = { ok: false, why: 'no secret' }; }
+  else if (!/^https?:\/\//.test(env.PING_URL || '')) { d.log('ping: no webhook address. Add the repo variable SITEPLUMB_WORK_READY_URL (Settings, Secrets and variables, Actions, Variables); nothing was sent'); r = { ok: false, why: 'no address' }; }
+  else r = await post({ url: env.PING_URL, secret, body });
+  if (!r.ok) {
+    if (r.why !== 'no secret' && r.why !== 'no address') d.log(`ping: NOT delivered (${r.code ? 'HTTP ' + r.code : r.why}); the daily sweep will report this PR`);
+    const phone = await tellPhone({ env, d, item, status, prUrl: pr && pr.url, now: d.now() });
+    if (!phone && env.NTFY_TOPIC) d.log('ping: both the coordinator and ntfy failed, so nobody was told by this job; the red job is the alert');
+    return 1;
+  }
   d.log(`ping: sent once (status ${status}, checks ${checks}, HTTP ${r.code})`);
   // A marker on the PR tells the daily sweep this head commit was already reported.
   if (pr) {
@@ -170,4 +216,4 @@ async function run(env, deps) {
 if (require.main === module) {
   run(process.env).then((c) => process.exit(c), (e) => { console.log('ping: failed unexpectedly: ' + String(e && e.message || e).replace(/Bearer\s+\S+/g, 'Bearer ***')); process.exit(1); });
 }
-module.exports = { checksVerdict, decideStatus, buildBody, itemName, post, run, realGh, json, MARKER, waitForChecks };
+module.exports = { requiredOnly: reportOnly.requiredOnly, stopNote, tellPhone, checksVerdict, decideStatus, buildBody, itemName, post, run, realGh, json, MARKER, waitForChecks };
