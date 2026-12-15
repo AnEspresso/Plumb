@@ -45,7 +45,7 @@ function bucket(behave) {
   assert.strictEqual(describeDeleteEvent({ params: {}, data: { data: () => { throw new Error('x'); } } }).hasDocData, false);
 
   /* the real note shape the app writes (sites/{site}/items/{id}): {data:{...note}, updatedAt, updatedBy} with photoId inside data,
-     photoUrl stamped after upload (app/index.html SYNC_COLLS items, Sync._pushOne set, CloudFiles._stamp) */
+     photoUrl stamped after upload (app/plumb.html SYNC_COLLS items, Sync._pushOne set, CloudFiles._stamp) */
   const real = { data: { id: 12, cap: 'Test delete', area: 'Whole House', crew: '', issue: false, photoId: 'phmve8pivu3f66', photoUrl: 'https://firebasestorage.googleapis.com/v0/b/x/o/live%2Fsites%2Fpmraom9qz%2Fphotos%2Fphmve8pivu3f66?alt=media&token=t', sw: 'dove', t: 1792353018000, day: 0, share: false }, updatedAt: 1792353060000, updatedBy: 'dev1' };
   const pl = planDelete({ siteId: 'pmraom9qz', coll: 'items', docId: '12' }, real);
   assert.deepStrictEqual([pl.earlyReturn, pl.photoIds, pl.paths, pl.docPath], [null, ['phmve8pivu3f66'], ['live/sites/pmraom9qz/photos/phmve8pivu3f66'], 'sites/pmraom9qz/items/12']);

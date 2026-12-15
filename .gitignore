@@ -8,3 +8,6 @@ ui-debug.log
 *.local.js
 *.local.mjs
 .secrets/
+
+# Built from app/plumb.html by scripts/build-site.sh. Never commit a copy.
+/app/index.html

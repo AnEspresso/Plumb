@@ -23,6 +23,7 @@ const puppeteer=require('puppeteer');
 const http=require('http');
 const fs=require('fs');
 const path=require('path');
+const {servedFile}=require('./appfile.js');
 const {PNG}=require('pngjs');
 const pixelmatch=require('pixelmatch').default||require('pixelmatch');
 
@@ -75,8 +76,7 @@ function serve(root,port){
         resp.writeHead(404);resp.end();return;
       }
       if(clean.startsWith('/app')){resp.writeHead(200,{'Content-Type':'text/html'});resp.end('<!doctype html><title>app stub</title>app stub');return;}
-      let f=path.join(root,clean.replace(/^\//,'')||'index.html');
-      if(!f.startsWith(root)||!fs.existsSync(f)||!fs.statSync(f).isFile())f=path.join(root,'index.html');
+      const f=servedFile(root,clean.replace(/^\//,''));
       const ext=path.extname(f);
       resp.writeHead(200,{'Content-Type':ext==='.js'?'text/javascript':ext==='.css'?'text/css':ext==='.json'?'application/json':'text/html'});
       resp.end(fs.readFileSync(f));
@@ -783,9 +783,9 @@ async function tappable(page,sel){
   }
 
   await browser.close();appSrv.close();if(siteSrv)siteSrv.close();
-  const v=fs.readFileSync(path.join(__dirname,'index.html'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
+  const v=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
   const total=passes.length+failures.length;
-  console.log('qa [index.html '+v+']: '+total+' checks, '+fs.readdirSync(SHOTS).filter(f=>!f.includes('DIFF')).length+' screenshots'+(blessed?(', '+blessed+' baseline(s) blessed'):''));
+  console.log('qa [plumb.html '+v+']: '+total+' checks, '+fs.readdirSync(SHOTS).filter(f=>!f.includes('DIFF')).length+' screenshots'+(blessed?(', '+blessed+' baseline(s) blessed'):''));
   if(failures.length){console.log('FAIL ('+failures.length+'):');failures.forEach(f=>console.log('  x '+f));process.exit(1);}
   console.log('PASS: layout, stacking, fonts, pixels and flows hold in real Chrome.');
   process.exit(0);

@@ -1,6 +1,6 @@
 /* offline4replay.js — 2.576.0 (break-it run 4: offline and a bad signal) app proof against the Firestore emulator.
  *
- * Boots a REAL app build (app/index.html, or an older one with APP_INDEX) in jsdom and runs its own Sync against the
+ * Boots a REAL app build (app/plumb.html, or an older one with APP_INDEX) in jsdom and runs its own Sync against the
  * emulator with a rules file (RULES_FILE): main's firestore.rules (2.575.0, merged, not yet published = 'new') and the
  * rules live today (firestore.rules at 2.574.0 = 'old'). The harness is s1s3replay.js's, plus airplane mode (the phone's
  * navigator.onLine and the real SDK's network, disableNetwork / enableNetwork, go off and on together) and a real
@@ -31,7 +31,7 @@ const { applyClaimToSite } = require('./functions/lib/claimStamp.js');
 
 const RULES = process.env.RULES_FILE || 'firestore.rules';
 const NEWRULES = (process.env.RULES_LABEL || 'new') === 'new';
-const APP = process.env.APP_INDEX || path.join(__dirname, 'app/index.html');
+const APP = process.env.APP_INDEX || path.join(__dirname, 'app/plumb.html');
 const SRC = fs.readFileSync(APP, 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
 const APPV = String((SRC.match(/PLUMB_VERSION='([^' ]*)/) || [])[1] || '?');
 const OLDAPP = !/function noteNewId\(/.test(SRC);   /* an app from before 2.576.0 */

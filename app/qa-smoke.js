@@ -13,6 +13,7 @@ const {webkit,firefox}=require('playwright');
 const http=require('http');
 const fs=require('fs');
 const path=require('path');
+const {servedFile}=require('./appfile.js');
 const {stepLineCheck}=require('./qa-stepline.js');
 const {tapSizeCheck}=require('./qa-tapsize.js');
 const {copyPolishCheck}=require('./qa-copy.js');
@@ -28,8 +29,7 @@ function t(engine,name,cond,detail){
 function serve(){
   return new Promise(res=>{
     const srv=http.createServer((req,resp)=>{
-      let f=path.join(__dirname,decodeURIComponent(req.url.split('?')[0]).replace(/^\//,'')||'index.html');
-      if(!f.startsWith(__dirname)||!fs.existsSync(f)||!fs.statSync(f).isFile())f=path.join(__dirname,'index.html');
+      const f=servedFile(__dirname,decodeURIComponent(req.url.split('?')[0]).replace(/^\//,''));
       resp.writeHead(200,{'Content-Type':path.extname(f)==='.js'?'text/javascript':'text/html'});
       resp.end(fs.readFileSync(f));
     });
@@ -149,8 +149,8 @@ const want=k=>!only.length||only.indexOf(k)>=0;
   if(want('firefox'))await copyPolishLane('FIREFOX',firefox);
   if(want('iphone'))await iphoneLane('WEBKIT',webkit);
   srv.close();
-  const v=fs.readFileSync(path.join(__dirname,'index.html'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
-  console.log('qa-smoke [index.html '+v+']: '+(passes.length+failures.length)+' checks across WebKit + Firefox (incl. the iPhone layout check)');
+  const v=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
+  console.log('qa-smoke [plumb.html '+v+']: '+(passes.length+failures.length)+' checks across WebKit + Firefox (incl. the iPhone layout check)');
   if(failures.length){console.log('FAIL ('+failures.length+'):');failures.forEach(f=>console.log('  x '+f));process.exit(1);}
   console.log('PASS: core demo flows hold in the Safari engine and Firefox.');
   process.exit(0);

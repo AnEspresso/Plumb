@@ -1,6 +1,6 @@
 /* clearreplay.js — 2.580.0 (a cleared house field) app proof against the Firestore emulator.
  *
- * Boots a REAL app build (app/index.html, or an older one with APP_INDEX) in jsdom and runs its own Sync against the
+ * Boots a REAL app build (app/plumb.html, or an older one with APP_INDEX) in jsdom and runs its own Sync against the
  * emulator with a rules file (RULES_FILE): main's firestore.rules (2.575.0, merged, not yet published = 'new') or the
  * rules live today (firestore.rules at f6785dd, 2.574.0 = 'old'). Harness: offline4replay.js's (real SDK, airplane mode).
  * What it drives on one house (owner builder, a teammate builder with Money, a crew and a homeowner the server stamped):
@@ -27,7 +27,7 @@ const { applyClaimToSite } = require('./functions/lib/claimStamp.js');
 
 const RULES = process.env.RULES_FILE || 'firestore.rules';
 const NEWRULES = (process.env.RULES_LABEL || 'new') === 'new';
-const APP = process.env.APP_INDEX || path.join(__dirname, 'app/index.html');
+const APP = process.env.APP_INDEX || path.join(__dirname, 'app/plumb.html');
 const SRC = fs.readFileSync(APP, 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
 const APPV = String((SRC.match(/PLUMB_VERSION='([^' ]*)/) || [])[1] || '?');
 const OLDAPP = !/function houseGonePaths\(/.test(SRC);   /* an app from before 2.580.0: the expectations are its bugs */

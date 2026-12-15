@@ -4,7 +4,7 @@
  *
  * A pull request is a FIX when its title starts with Fix (any case, an optional version first, as in
  * "2.562.0: Fix Free crews search") or it carries the label "fix". A fix that changes app/plumb.html
- * (the app source; index.html is its copy) must add a check:
+ * (the app source) must add a check:
  *   - at least one NET new t( call in app/sim.js (new t( lines minus removed t( lines, so a moved or merely
  *     reworded line is not new, and a check made always true, t('x', true), or a commented one does not count), or
  *   - at least one NET new line of code (not blank, not a comment) in another test file: app/breakit.js,

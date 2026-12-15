@@ -3,7 +3,7 @@
    token, and the rules refuse any whose array-contains uid is not the token's uid (sites list: uid() in memberUids). */
 const {JSDOM}=require('jsdom');const fs=require('fs');const path=require('path');
 const APP=process.env.APP||__dirname;
-const SRC=fs.readFileSync(path.join(APP,'index.html'),'utf8').replace('</body>','<script>window.$eval=c=>eval(c);</script></body>');
+const SRC=fs.readFileSync(path.join(APP,'plumb.html'),'utf8').replace('</body>','<script>window.$eval=c=>eval(c);</script></body>');
 const U='uAXTG',B='bXbuild';
 const dom=new JSDOM(SRC,{runScripts:'dangerously',url:'https://siteplumb.com/app/',pretendToBeVisual:true,beforeParse(w){
   const prof={provider:'firebase',uid:B,email:'b@x.co',name:'Builder',rpRole:'owner'};

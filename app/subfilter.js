@@ -21,18 +21,10 @@
  */
 const fs = require('fs');
 const path = require('path');
-/* index.html is the canonical/deployed artifact; plumb.html is a parity copy.
- * Read index.html, and if plumb.html also exists, assert they are byte-identical
- * so this test can never silently validate a stale file. */
-const CANDIDATES = ['index.html', 'plumb.html'];
-const present = CANDIDATES.filter(f => fs.existsSync(path.join(__dirname, f)));
-if (!present.length) { console.log('FAIL: no index.html or plumb.html found in ' + __dirname); process.exit(1); }
-const SRC_FILE = present[0];
+/* plumb.html is the only committed copy of the app page (the site build makes the served index.html from it). */
+const SRC_FILE = 'plumb.html';
+if (!fs.existsSync(path.join(__dirname, SRC_FILE))) { console.log('FAIL: no ' + SRC_FILE + ' found in ' + __dirname); process.exit(1); }
 const SRC = fs.readFileSync(path.join(__dirname, SRC_FILE), 'utf8');
-if (present.length > 1) {
-  const other = fs.readFileSync(path.join(__dirname, present[1]), 'utf8');
-  if (other !== SRC) { console.log(`FAIL: ${present[0]} and ${present[1]} differ — deploy parity broken; refusing to test an ambiguous source`); process.exit(1); }
-}
 
 /* ---------- brace-balanced extraction (skips string literals) ---------- */
 function balancedFrom(str, openIdx) {

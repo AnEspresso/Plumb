@@ -34,6 +34,7 @@
  * Alone, locally:  node qa-iphone.js   (needs `playwright` and its WebKit; serves this folder itself, or the folder in QA_IPHONE_DIR)  */
 const fs=require('fs');
 const path=require('path');
+const {servedFile}=require('./appfile.js');
 
 const VIEW={width:390,height:844};
 const SAFE={top:59,bottom:34};   /* iPhone 15 Pro, portrait, installed app */
@@ -50,7 +51,7 @@ async function iphonePage(browser,port,dir){
   const {devices}=require('playwright');
   const ctx=await browser.newContext({...devices['iPhone 14'],viewport:VIEW,screen:VIEW,deviceScaleFactor:2});
   await ctx.route(u=>/^\/(index\.html)?$/.test(u.pathname),route=>
-    route.fulfill({status:200,contentType:'text/html',body:notch(fs.readFileSync(path.join(root,'index.html'),'utf8'))}));
+    route.fulfill({status:200,contentType:'text/html',body:notch(fs.readFileSync(servedFile(root,'index.html'),'utf8'))}));
   const page=await ctx.newPage();
   await page.goto('http://localhost:'+port+'/index.html?demo=1',{waitUntil:'load'});
   await page.waitForTimeout(2000);
@@ -344,8 +345,7 @@ if(require.main===module){
   (async()=>{
     const {webkit}=require('playwright');
     const srv=await new Promise(res=>{const s=http.createServer((req,resp)=>{
-      let f=path.join(DIR,decodeURIComponent(req.url.split('?')[0]).replace(/^\//,'')||'index.html');
-      if(!f.startsWith(DIR)||!fs.existsSync(f)||!fs.statSync(f).isFile())f=path.join(DIR,'index.html');
+      const f=servedFile(DIR,decodeURIComponent(req.url.split('?')[0]).replace(/^\//,''));
       resp.writeHead(200,{'Content-Type':path.extname(f)==='.js'?'text/javascript':'text/html'});resp.end(fs.readFileSync(f));});s.listen(PORT,()=>res(s));});
     const browser=await webkit.launch();
     const page=await iphonePage(browser,PORT,DIR);

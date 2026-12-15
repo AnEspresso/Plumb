@@ -33,14 +33,19 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
 
-      - name: Parity (index.html == plumb.html)
-        run: cmp index.html plumb.html
+      # app/index.html is not committed: the site build makes it from plumb.html and fails if the two differ.
+      # Build into a temp folder here so a build that cannot make the served page fails before merge, not on main.
+      - name: Site build (served app/index.html == plumb.html)
+        working-directory: .
+        run: |
+          bash scripts/build-site.sh "$RUNNER_TEMP/_site"
+          cmp "$RUNNER_TEMP/_site/app/index.html" app/plumb.html
 
       - name: Syntax + scans
         run: |
           node -e "
             const fs=require('fs');
-            const s=fs.readFileSync('index.html','utf8');
+            const s=fs.readFileSync('plumb.html','utf8');
             const blocks=[...s.matchAll(/<script[^>]*>([\\s\\S]*?)<\\/script>/g)].map(m=>m[1]);
             const big=blocks.reduce((a,b)=>b.length>a.length?b:a,'');
             fs.writeFileSync('/tmp/b.js',big);
@@ -110,7 +115,7 @@ jobs:
     # a later push (or a re-run of an old run) makes live legitimately differ,
     # which used to fail forever. What we actually care about:
     #   1. live app version >= this commit's version  (nothing stale shipped)
-    #   2. live index.html == live plumb.html          (parity really deployed)
+    #   2. live index.html == live plumb.html          (parity really deployed: the site build makes index.html from plumb.html)
     #   3. live sw.js cache tag == live app version    (no half-uploaded batch)
     #   4. key pages answer 200                        (nothing missing)
     # Main only: on a branch push live is still the previous release, so this
@@ -125,7 +130,7 @@ jobs:
           set -u
           ver_of(){ grep -o "PLUMB_VERSION='[0-9.]*" "$1" | head -1 | cut -d"'" -f2; }
           newer_or_equal(){ [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }
-          V_REPO=$(ver_of app/index.html)
+          V_REPO=$(ver_of app/plumb.html)
           echo "repo version: $V_REPO"
           ok=0
           for i in $(seq 1 10); do

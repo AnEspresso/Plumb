@@ -17,7 +17,7 @@ const {JSDOM}=require('jsdom');
 const fs=require('fs');
 const path=require('path');
 
-const SRC=fs.readFileSync(path.join(__dirname,'index.html'),'utf8')
+const SRC=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8')
   .replace('</body>','<script>window.$eval=c=>eval(c);</script></body>');
 const DEPTH=2;
 /* never tapped: ends the session, deletes, resets the example, leaves the app or starts the tour */
@@ -110,7 +110,7 @@ function boot(){
   const uniq=[];const keys=new Set();
   leaks.forEach(l=>{const k=l.kind+'|'+l.what+'|'+l.text;if(!keys.has(k)){keys.add(k);uniq.push(l);}});
   const secs=((Date.now()-t0)/1000).toFixed(0);
-  console.log('breakit [index.html '+String($('PLUMB_VERSION')).split(' ')[0]+']: '+crews.length+' crews and '+houses.length+' homeowners, '+taps+' doors tapped (two deep), '+secs+'s');
+  console.log('breakit [plumb.html '+String($('PLUMB_VERSION')).split(' ')[0]+']: '+crews.length+' crews and '+houses.length+' homeowners, '+taps+' doors tapped (two deep), '+secs+'s');
   if(taps<500){console.log('FAIL: only '+taps+' doors tapped; the crawl lost its way (expected 500+)');process.exit(1);}
   if(uniq.length){
     console.log('FAIL ('+uniq.length+'):');

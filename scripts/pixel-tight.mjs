@@ -41,6 +41,7 @@ function serve() {
       const clean = decodeURIComponent((req.url || "/").split("?")[0]);
       let f = path.join(APP, clean.replace(/^\//, "") || "index.html");
       if (!f.startsWith(APP) || !fs.existsSync(f) || !fs.statSync(f).isFile()) f = path.join(APP, "index.html");
+      if (f === path.join(APP, "index.html")) f = path.join(APP, "plumb.html"); /* app/index.html is built at publish time, not committed */
       const ext = path.extname(f);
       const type = ext === ".js" ? "text/javascript" : ext === ".css" ? "text/css" : ext === ".json" ? "application/json" : "text/html";
       resp.writeHead(200, { "Content-Type": type });
