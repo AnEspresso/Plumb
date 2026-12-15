@@ -36,6 +36,7 @@
     "@stryker-mutator/core": "10.1.1",
     "@types/node": "26.6.5",
     "axe-core": "4.14.1",
+    "fast-check": "4.11.0",
     "firebase": "12.19.0",
     "firebase-tools": "15.31.0",
     "jsdom": "31.1.0",
