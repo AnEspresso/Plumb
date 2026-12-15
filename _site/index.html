@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+/* An installed copy that still launches at the site root belongs in the app.
+   This runs before the stylesheet so the redirect happens before first paint -
+   a home-screen launch must never flash the sales page. */
+try{
+  var q=new URLSearchParams(location.search||'');
+  try{var ref=q.get('ref')||'';if(/^[a-z-]{2,20}$/.test(ref))localStorage.setItem('plumb.ref',JSON.stringify({r:ref,t:Date.now()}));}catch(e){}
+  var mode=q.get('mode')||'';
+  var code=(q.get('oobCode')||'').trim();
+  if(code&&(mode==='resetPassword'||mode==='verifyEmail'||mode==='recoverEmail'||mode==='signIn'))
+    location.replace('/app/'+location.search+location.hash);
+  else if(window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true)
+    location.replace('/app/');
+}catch(e){}
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SitePlumb — the book for custom home builders</title>
+<meta name="description" content="Every house you run in one place. Photos, crews, finishes, money. The homeowner gets the photo and the decision on time.">
+<link rel="canonical" href="https://siteplumb.com/">
+<meta name="theme-color" content="#F2EEE6">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SitePlumb">
+<meta property="og:title" content="SitePlumb — the book for custom home builders">
+<meta property="og:description" content="Every house you run in one place. Photos, crews, finishes, money. The homeowner gets the photo and the decision on time.">
+<meta property="og:url" content="https://siteplumb.com/">
+<meta property="og:image" content="https://siteplumb.com/icon-512.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SitePlumb — the book for custom home builders">
+<meta name="twitter:description" content="Every house you run in one place. Photos, crews, finishes, money. The homeowner gets the photo and the decision on time.">
+<meta name="twitter:image" content="https://siteplumb.com/icon-512.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,700&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Hanken+Grotesk:wght@400..700&display=swap" rel="stylesheet">
+
+<style>
+/* SitePlumb marketing site — one stylesheet for every page.
+   Palette and type are lifted directly from the app so the site and the
+   product cannot drift apart. Change a token here, it changes everywhere. */
+:root{
+  --paper:#F2EEE6; --surface:#FBF9F4; --surface-2:#F7F3EB;
+  --ink:#1B1916; --ink-2:#5C564C; --ink-3:#928B7E;
+  --line:#E4DDD0; --line-2:#EDE7DB;
+  --oak:#B0895A; --oak-soft:#CDB48C; --clay:#B0604A; --sage:#6F7B58;
+  --r:18px; --r-sm:13px;
+  --shadow:0 1px 2px rgba(27,25,22,.04), 0 8px 24px rgba(27,25,22,.05);
+  --shadow-lift:0 2px 6px rgba(27,25,22,.06), 0 18px 48px rgba(27,25,22,.10);
+  --wrap:1080px;
+}
+*{box-sizing:border-box;}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;}
+body{
+  margin:0;background:var(--paper);color:var(--ink);
+  font-family:'Hanken Grotesk',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  font-size:17px;line-height:1.62;-webkit-font-smoothing:antialiased;
+}
+/* Headings set Source Serif 4. The opsz pin was tried and disproved: the
+   hooked J and descending f survived it because they are intrinsic to the
+   Fraunces roman glyphs at every axis setting. Fraunces now lives only in the
+   .brand wordmark, whose five letters carry none of those forms. */
+h1,h2,h3,.fr{font-family:'Source Serif 4',Georgia,serif;font-weight:600;letter-spacing:-.01em;}
+a{color:inherit;}
+img{max-width:100%;display:block;}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px;}
+.eyebrow{
+  font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 14px;
+}
+
+/* ── the blueprint field the house is drawn on ── */
+.grid-bg{
+  position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(var(--line-2) 1px,transparent 1px),linear-gradient(90deg,var(--line-2) 1px,transparent 1px);
+  background-size:34px 34px;
+  mask-image:radial-gradient(ellipse 80% 70% at 50% 35%,#000 40%,transparent 100%);
+  -webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 35%,#000 40%,transparent 100%);
+}
+
+/* ── nav ── */
+header.nav{
+  position:sticky;top:0;z-index:40;background:rgba(242,238,230,.86);
+  backdrop-filter:saturate(140%) blur(12px);border-bottom:1px solid transparent;
+  transition:border-color .25s;
+}
+header.nav.stuck{border-bottom-color:var(--line);}
+.nav-in{display:flex;align-items:center;gap:18px;height:66px;}
+.brand{display:flex;align-items:baseline;gap:9px;text-decoration:none;margin-right:auto;}
+.brand .dot{width:8px;height:8px;border-radius:50%;background:var(--oak);align-self:center;}
+.brand .wm{font-family:'Fraunces',Georgia,serif;font-size:23px;font-weight:700;letter-spacing:-.015em;}
+.brand .tag{font-family:'Source Serif 4',Georgia,serif;font-style:italic;font-size:13px;color:var(--oak);font-weight:400;}
+.nav a.lnk{font-size:14.5px;font-weight:500;color:var(--ink-2);text-decoration:none;}
+.nav a.lnk:hover{color:var(--ink);}
+@media(max-width:720px){.nav a.lnk.hide-s{display:none;} .brand .tag{display:none;}}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  font:inherit;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;
+  padding:12px 20px;border-radius:999px;border:1px solid var(--ink);
+  background:var(--ink);color:var(--paper);transition:transform .16s,box-shadow .2s;
+}
+.btn:hover{transform:translateY(-1px);box-shadow:var(--shadow-lift);}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line);}
+.btn.ghost:hover{border-color:var(--oak);}
+.btn.sm{padding:9px 16px;font-size:14px;}
+
+/* ── hero ── */
+.hero{position:relative;overflow:hidden;padding:74px 0 0;}
+.hero-in{position:relative;display:grid;grid-template-columns:1.06fr .94fr;gap:52px;align-items:center;}
+h1{
+  font-size:clamp(38px,6.1vw,68px);line-height:1.04;margin:0 0 22px;font-weight:600;
+}
+h1 em{font-style:italic;font-weight:400;color:var(--oak);}
+.lede{font-size:19.5px;line-height:1.58;color:var(--ink-2);margin:0 0 30px;max-width:38ch;}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;}
+.hero-note{font-size:13.5px;color:var(--ink-3);margin:16px 0 0;}
+.hero-art{position:relative;min-height:400px;display:grid;place-items:center;}
+#house{width:100%;max-width:430px;height:auto;overflow:visible;}
+#house .ln{fill:none;}
+.stage-read{
+  position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+  font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--oak);white-space:nowrap;
+}
+@media(max-width:880px){
+  .hero{padding-top:28px;}
+  .hero-in{grid-template-columns:1fr;gap:18px;}
+  .hero-art{order:0;min-height:220px;margin-top:8px;}
+  #house{max-width:260px;}
+  .lede{max-width:none;}
+}
+
+/* ── generic section rhythm ── */
+section.s,.film-wrap{padding:96px 0;position:relative;}
+section.s.tint{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+section.s.ink{background:var(--ink);color:var(--surface-2);border:0;}
+section.s.ink .eyebrow{color:var(--oak-soft);}
+section.s.ink h2{color:#F6F1E7;}
+h2{font-size:clamp(28px,3.7vw,42px);line-height:1.14;margin:0 0 18px;}
+.sub{font-size:18px;color:var(--ink-2);max-width:56ch;margin:0 0 40px;}
+.gold{color:var(--oak);font-weight:600;}
+section.s.ink .gold{color:var(--oak-soft);}
+section.s.ink .sub{color:rgba(246,241,231,.72);}
+@media(max-width:720px){section.s,.film-wrap{padding:64px 0;}}
+
+/* ── quote block: the problem in a builder's words ── */
+.quotes{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
+.q{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+  padding:26px 24px 22px;box-shadow:var(--shadow);
+}
+.q p{
+  font-family:'Source Serif 4',Georgia,serif;font-size:19px;line-height:1.42;font-style:italic;
+  margin:0 0 14px;color:var(--ink);
+}
+.q .who{font-size:12.5px;color:var(--ink-3);font-weight:600;letter-spacing:.02em;}
+@media(max-width:860px){.quotes{grid-template-columns:1fr;}}
+
+/* ── three views ── */
+.views{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;}
+.view{
+  border:1px solid var(--line);border-radius:var(--r);padding:28px 26px;background:var(--surface);
+  box-shadow:var(--shadow);
+}
+.view .role{
+  font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--oak);margin:0 0 12px;
+}
+.view h3{font-size:22px;margin:0 0 10px;}
+.view p{margin:0 0 16px;font-size:15.5px;color:var(--ink-2);}
+.view ul{margin:0;padding:0;list-style:none;font-size:14.5px;}
+.view li{padding:7px 0 7px 20px;position:relative;border-top:1px solid var(--line-2);color:var(--ink-2);}
+.view li:first-child{border-top:0;}
+.view li:before{
+  content:"";position:absolute;left:2px;top:15px;width:7px;height:7px;border-radius:50%;
+  background:var(--oak-soft);
+}
+@media(max-width:860px){.views{grid-template-columns:1fr;}}
+
+/* ── a day on site: shot + caption pairs ── */
+.day{display:grid;gap:56px;}
+.step{display:grid;grid-template-columns:.9fr 1.1fr;gap:44px;align-items:center;}
+.step:nth-child(even) .shot{order:2;}
+.step .when{
+  font-family:'Source Serif 4',Georgia,serif;font-size:13px;font-weight:700;color:var(--oak);
+  letter-spacing:.04em;margin:0 0 10px;
+}
+.step h3{font-size:26px;margin:0 0 12px;line-height:1.2;}
+.step p{margin:0;color:var(--ink-2);font-size:16.5px;}
+.shot{
+  border:none;background:transparent;box-shadow:none;overflow:visible;
+}
+.shot .cap{
+  font-size:11.5px;color:var(--ink-3);padding:10px 8px 0;text-align:center;letter-spacing:.03em;
+}
+@media(max-width:860px){
+  .step{grid-template-columns:1fr;gap:20px;}
+  .step:nth-child(even) .shot{order:0;}
+}
+
+/* ── money / selections split ── */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+.card{
+  border:1px solid var(--line);border-radius:var(--r);padding:30px 28px;background:var(--surface);
+  box-shadow:var(--shadow);
+}
+section.s.ink .card{background:rgba(255,255,255,.045);border-color:rgba(246,241,231,.16);box-shadow:none;}
+.card h3{font-size:23px;margin:0 0 12px;}
+section.s.ink .card h3{color:#F6F1E7;}
+.card p{margin:0 0 14px;color:var(--ink-2);font-size:16px;}
+section.s.ink .card p{color:rgba(246,241,231,.7);}
+.card .fine{font-size:14px;color:var(--ink-3);margin:0;}
+section.s.ink .card .fine{color:rgba(246,241,231,.5);}
+@media(max-width:820px){.split{grid-template-columns:1fr;}}
+
+/* ── offline strip ── */
+.offline{display:grid;grid-template-columns:1.1fr .9fr;gap:44px;align-items:center;}
+.pill-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;}
+.pill{
+  font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;
+  border:1px solid rgba(246,241,231,.2);color:rgba(246,241,231,.82);
+}
+.pill.on{border-color:var(--sage);color:#CFD8BE;}
+@media(max-width:820px){.offline{grid-template-columns:1fr;gap:24px;}}
+
+/* ── origin story ── */
+.origin{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start;}
+.origin blockquote{
+  margin:0;font-family:'Source Serif 4',Georgia,serif;font-size:clamp(22px,2.7vw,30px);
+  line-height:1.32;font-weight:400;
+}
+.origin blockquote em{color:var(--oak);font-style:italic;}
+.origin .body p{color:var(--ink-2);font-size:16.5px;margin:0 0 16px;}
+.origin .body p:last-child{margin:0;}
+@media(max-width:820px){.origin{grid-template-columns:1fr;gap:26px;}}
+
+/* ── honest limits ── */
+.limits{display:grid;grid-template-columns:repeat(2,1fr);gap:0 40px;
+  border-top:1px solid var(--line);}
+.limit{padding:22px 0;border-bottom:1px solid var(--line);}
+.limit h4{
+  margin:0 0 6px;font-size:16.5px;font-family:'Hanken Grotesk',sans-serif;font-weight:700;
+  display:flex;align-items:baseline;gap:9px;
+}
+.limit h4 span{
+  font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--clay);border:1px solid rgba(176,96,74,.34);border-radius:4px;padding:2px 6px;
+  white-space:nowrap;
+}
+.limit p{margin:0;font-size:15px;color:var(--ink-2);}
+@media(max-width:820px){.limits{grid-template-columns:1fr;}}
+/* site.css sets .limits to three columns everywhere; the id wins so phones stack */
+@media(max-width:820px){#limits .limits{grid-template-columns:1fr;}}
+
+/* ── cta ── */
+.cta-box{
+  border:1px solid var(--line);border-radius:var(--r);background:var(--surface);
+  padding:46px 40px;box-shadow:var(--shadow-lift);text-align:center;
+}
+.cta-box h2{margin:0 0 14px;}
+.cta-box p{color:var(--ink-2);max-width:52ch;margin:0 auto 26px;font-size:17px;}
+.cta-box .offer-lead{margin:0 auto 14px;}
+.cta-box .offer-free{margin:0 auto 28px;font-size:18px;font-weight:600;color:var(--oak);}
+.cta-box .offer-free sup,.cta-box .offer-note sup{font-size:11px;font-weight:700;}
+.cta-box .offer-note{margin:28px auto 0;font-size:13px;color:var(--ink-3);max-width:48ch;line-height:1.45;}
+.cta-box .offer-note a{color:var(--ink-2);text-decoration:underline;}
+.mailrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;}
+.mailrow .btn{padding:14px 24px;}
+.more-pills{margin:36px 0 0;padding-top:4px;width:100%;display:flex;justify-content:center;}
+.cta-box .more-pills a{background:var(--paper);}
+@media(max-width:720px){.cta-box{padding:34px 22px;}}
+
+/* ── footer ── */
+footer{border-top:1px solid var(--line);padding:36px 0 48px;color:var(--ink-3);font-size:14px;}
+.site-foot{text-align:center;}
+.foot-pills{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 28px;}
+.foot-pills a{
+  font-size:13px;font-weight:650;text-decoration:none;color:var(--ink-2);
+  padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);
+}
+.foot-pills a:hover{color:var(--ink);border-color:var(--oak);}
+.foot-pills a[aria-current="page"]{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+.foot-legal{
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px 16px;
+  max-width:460px;margin:0 auto;
+}
+.foot-legal .priv{justify-self:end;text-align:right;text-decoration:none;color:var(--ink-2);}
+.foot-legal .terms{justify-self:start;text-decoration:none;color:var(--ink-2);}
+.foot-legal .brand{justify-self:center;margin:0;}
+.foot-legal a:hover{color:var(--ink);}
+.foot-copy{margin:10px 0 0;font-size:13px;color:var(--ink-3);text-align:center;}
+
+/* ── reveal on scroll ── */
+.rv{opacity:0;transform:translateY(14px);transition:opacity .6s ease,transform .6s cubic-bezier(.22,.9,.3,1);}
+.rv.in{opacity:1;transform:none;}
+:focus-visible{outline:2px solid var(--oak);outline-offset:3px;border-radius:4px;}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto;}
+  .rv{opacity:1;transform:none;transition:none;}
+  #house .ln{stroke-dashoffset:0 !important;}
+  .btn:hover{transform:none;}
+}
+
+/* SERIF POLICY. Fraunces appears only in the SitePlumb wordmark - its hooked J and
+   descending f are intrinsic to the roman glyphs and no axis setting removes
+   them. Every other serif surface sets Source Serif 4, conventional at every
+   size. Emphasis stays carried by the gold color; the forced-normal rule below
+   simply keeps the established look. */
+h1 em:not(.coin),.origin blockquote,.origin blockquote em,.q p,.brand .tag{font-style:normal;}
+
+/* ── product phone ── */
+.phone{
+  width:100%;max-width:280px;margin:0 auto;background:var(--surface);
+  border:1px solid var(--line);border-radius:28px;padding:14px 12px 16px;
+  box-shadow:var(--shadow-lift);font-size:13px;color:var(--ink);
+}
+.phone .wm-row{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;padding:0 4px;}
+.phone .wm-row .w{font-family:'Fraunces',Georgia,serif;font-size:15px;font-weight:700;}
+.phone .wm-row .w.fn{font-family:'Source Serif 4',Georgia,serif;font-weight:600;letter-spacing:-.01em;}
+.phone .fn-cam{
+  display:flex;align-items:center;justify-content:center;
+  width:158px;height:102px;margin:4px auto 12px;
+  background:var(--surface);border:1.5px solid var(--oak);border-radius:20px;padding:8px 10px;
+}
+.phone .fn-cam svg{width:136px;height:84px;display:block;}
+.phone .fn-shot{
+  border-radius:14px;overflow:hidden;border:1px solid var(--line);
+  background:#E8E0D2;margin:0 0 10px;min-height:132px;flex:1;
+}
+.phone .fn-shot svg{width:100%;height:100%;display:block;min-height:132px;}
+.phone .fn-lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);margin:2px 2px 6px;}
+.phone .wm-row .who{font-size:11px;color:var(--ink-3);font-weight:600;}
+.phone .pills{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap;}
+.phone .pills span{
+  font-size:10.5px;font-weight:650;padding:5px 9px;border-radius:999px;
+  border:1px solid var(--line);color:var(--ink-2);background:var(--surface-2);
+}
+.phone .pills span.on{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+.phone .cardx{
+  border:1px solid var(--line);border-radius:14px;padding:11px 12px;background:#fff;margin:0 0 8px;
+}
+.phone .cardx .nm{font-family:'Source Serif 4',Georgia,serif;font-size:15px;font-weight:600;margin:0 0 6px;}
+.phone .cardx .k{font-size:13px;font-weight:700;color:var(--ink);margin:0 0 3px;letter-spacing:.02em;}
+.phone .cardx .d{font-size:15px;font-weight:500;color:var(--ink);line-height:1.35;}
+.phone .cardx .row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+.phone .cardx .hn{font-size:18px;font-weight:700;color:var(--clay);line-height:1;}
+.phone .cardx .hl{font-size:13px;font-weight:650;color:var(--ink);margin-top:2px;}
+.phone .soon{font-size:13px;color:var(--ink);padding:3px 2px 2px;font-weight:500;line-height:1.35;}
+.phone .soon b{color:var(--oak);font-weight:700;margin-right:6px;}
+.phone .find{border:1px solid var(--line);border-radius:10px;padding:7px 10px;color:var(--ink-3);font-size:13px;margin:8px 0 10px;}
+.phone .band{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);margin:10px 2px 6px;}
+.phone .doors i{font-size:12px;padding:9px 7px;}
+.phone .doors i.wide{grid-column:1/-1;}
+.phone .doors i small{display:block;font-size:11px;font-weight:500;margin-top:2px;color:var(--ink);}
+.phone .doors{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;}
+.phone .doors i{display:block;border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;font-style:normal;font-size:11px;font-weight:650;background:var(--surface-2);}
+.phone .chips{display:flex;flex-wrap:nowrap;gap:5px;margin:0 0 10px;}
+.phone .chips b{flex:1 1 0;min-width:0;text-align:center;font-weight:650;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:8px 4px;background:var(--surface-2);}
+.phone .chips b.on{border-color:var(--clay);color:var(--clay);background:#F8EEEA;}
+.phone .send{display:block;width:100%;text-align:center;background:var(--ink);color:var(--paper);border-radius:12px;padding:9px;font-weight:650;font-size:13px;}
+.phone .pkt{border:1px dashed var(--oak);border-radius:12px;padding:12px;background:#FBF6EE;margin-top:8px;}
+.phone .pkt .k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--oak);font-weight:700;margin:0 0 4px;}
+.phone .pkt .u{font-size:12px;color:var(--ink-2);}
+.phone .money{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px;}
+.phone .money div{border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;background:var(--surface-2);}
+.phone .money b{display:block;font-family:'Source Serif 4',Georgia,serif;font-size:14px;}
+.phone .money s{display:block;font-size:10px;color:var(--ink-3);text-decoration:none;margin-top:2px;}
+.phones{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;align-items:start;}
+@media(max-width:860px){.phones{grid-template-columns:1fr;justify-items:center;}.phone{max-width:300px;}}
+
+/* first hour strip */
+.hour{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.hour .h{
+  border:1px solid var(--line);border-radius:var(--r);padding:16px 16px;background:var(--surface);
+  box-shadow:var(--shadow);
+}
+.hour h3{font-size:18px;margin:0 0 6px;line-height:1.25;}
+.hour h3 .n{font-size:inherit;font-weight:700;letter-spacing:0;text-transform:none;color:var(--oak);margin:0;}
+.hour p{margin:0;font-size:14.5px;color:var(--ink-2);}
+@media(max-width:860px){.hour{grid-template-columns:1fr 1fr;}}
+@media(max-width:560px){.hour{grid-template-columns:1fr;}}
+
+/* ── two-pitch chooser ── */
+.choose{padding:72px 0 100px;position:relative;}
+.choose h1{font-size:clamp(36px,5.4vw,56px);margin:0 0 14px;}
+.choose .lede{max-width:36ch;}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:42px;}
+.pair a{
+  display:block;text-decoration:none;border:1px solid var(--line);border-radius:var(--r);
+  background:var(--surface);padding:32px 28px 28px;box-shadow:var(--shadow);
+  transition:transform .16s,box-shadow .2s,border-color .2s;
+}
+.pair a:hover{transform:translateY(-2px);box-shadow:var(--shadow-lift);border-color:var(--oak);}
+.pair .who{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--oak);margin:0 0 12px;}
+.pair h2{font-size:28px;margin:0 0 10px;}
+.pair p{margin:0 0 18px;color:var(--ink-2);font-size:16px;}
+.pair .go{font-size:14px;font-weight:650;color:var(--ink);}
+@media(max-width:720px){.choose{padding:40px 0 72px;}.pair{grid-template-columns:1fr;}}
+
+/* ── pitch B: Tuesday ── */
+body.b{background:var(--paper);}
+.b-hero{padding:18px 0 24px;position:relative;box-sizing:border-box;}
+.b-hero .grid-bg{opacity:.35;}
+.b-hero-in{position:relative;max-width:720px;margin:0 auto;text-align:center;}
+.b-hero h1{font-size:clamp(38px,5.8vw,64px);line-height:1.02;margin:0 0 8px;}
+.b-hero h1.wm{
+  font-family:'Fraunces',Georgia,serif;font-weight:700;font-style:normal;color:var(--ink);
+  letter-spacing:-.015em;
+}
+.b-hero .lede{font-size:19px;max-width:48ch;margin:0 auto 20px;}
+.b-hero .hero-cta{justify-content:center;margin-top:0;}
+.b-hero .hero-note{text-align:center;margin:14px 0 0;color:var(--ink-2);}
+.b-hero .eyebrow{margin:0 0 12px;}
+.hero-beats{display:flex;flex-direction:column;gap:0;max-width:44ch;margin:0 auto 14px;text-align:center;}
+.hbeat{padding:14px 0;}
+.hbeat + .hbeat{border-top:1px solid var(--line);}
+.hbeat-k{
+  font-family:'Fraunces',Georgia,serif;font-size:17px;font-weight:700;letter-spacing:-.01em;
+  margin:0 0 6px;color:var(--ink);line-height:1.2;
+}
+.hbeat-b{
+  font-family:'Source Serif 4',Georgia,serif;font-size:17px;line-height:1.42;
+  color:var(--ink-2);margin:0;
+}
+.hbeat-quote{
+  font-family:'Source Serif 4',Georgia,serif;font-style:italic;font-size:17.5px;
+  line-height:1.4;color:var(--ink);margin:0;
+}
+.hero-close{
+  font-family:'Source Serif 4',Georgia,serif;font-style:italic;font-weight:600;
+  font-size:clamp(20px,2.4vw,26px);letter-spacing:-.015em;line-height:1.25;
+  color:var(--ink);text-align:center;margin:6px auto 20px;max-width:28ch;
+}
+.hbeat-end{display:none;}
+.still-house{
+  display:flex;justify-content:center;align-items:flex-end;
+  margin:0 auto 14px;max-width:500px;
+}
+.still-house #house{width:100%;max-width:480px;max-height:40vh;height:auto;display:block;overflow:visible;}
+
+.film-wrap{padding:96px 0;background:var(--paper);}
+.film{
+  display:grid;grid-template-columns:280px 1fr;gap:28px;align-items:start;
+  max-width:920px;
+}
+.film-col{display:flex;flex-direction:column;gap:10px;width:280px;}
+.film-live,.film-hats{margin:0;font-size:14.5px;color:var(--ink-2);line-height:1.4;}
+.film-stage{
+  position:relative;width:280px;height:auto;flex-shrink:0;border-radius:28px;
+  background:#1B1916;padding:8px;box-shadow:var(--shadow-lift);
+}
+.film-glass{
+  display:grid;border-radius:22px;background:var(--paper);overflow:hidden;position:relative;
+}
+.frame{
+  grid-area:1/1;padding:8px 8px 10px;opacity:0;visibility:hidden;pointer-events:none;z-index:0;
+  display:flex;flex-direction:column;min-height:100%;
+}
+.frame.on{opacity:1;visibility:visible;pointer-events:auto;z-index:1;}
+.frame.shot{padding:0;}
+.frame.shot img{display:block;width:100%;height:auto;}
+.frame .phone{flex:1;display:flex;flex-direction:column;width:100%;}
+.film-copy{
+  display:flex;flex-direction:column;gap:0;
+}
+.film-copy .beat{
+  font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--oak);margin:0 0 4px;
+}
+.film-copy h2{font-size:clamp(26px,3vw,36px);margin:0 0 8px;line-height:1.15;height:auto;min-height:0;padding:0;}
+.film-copy p{
+  margin:0 0 10px;color:var(--ink-2);font-size:17.5px;max-width:36ch;height:auto;min-height:0;
+}
+.film-nav{display:flex;align-items:center;gap:16px;margin-top:0;}
+.dots{display:flex;gap:8px;}
+.dots button{
+  width:28px;height:8px;border:0;border-radius:4px;background:var(--line);padding:0;cursor:pointer;
+}
+.dots button.on{background:var(--oak);}
+.film-next{
+  font:inherit;font-size:14px;font-weight:650;background:none;border:0;color:var(--ink);
+  cursor:pointer;padding:6px 0;
+}
+.film-next:hover{color:var(--oak);}
+@media(max-width:820px){
+  .still-house{max-width:100%;}
+  .still-house #house{max-width:300px;max-height:32vh;}
+  .b-hero{padding:12px 0 20px;}
+  .b-hero h1{font-size:clamp(34px,9vw,44px);margin:0 0 6px;}
+  .b-hero .lock{font-size:22px;margin:0 0 6px;}
+  .hbeat{padding:12px 0;}
+  .hero-close{margin:6px auto 16px;font-size:20px;}
+  .b-hero .hero-note{font-size:13px;margin:12px 0 0;}
+  .film{grid-template-columns:1fr;gap:14px;justify-items:center;}
+  .film-stage{order:1;height:auto;width:280px;}
+  .film-copy{order:2;height:auto;width:100%;text-align:center;}
+  .film-copy p{margin-left:auto;margin-right:auto;}
+  .film-nav{justify-content:center;}
+}
+
+.b-seen{padding:80px 0;}
+.b-seen .split-txt{max-width:640px;}
+.b-switch{
+  border-left:3px solid var(--oak);background:var(--surface);padding:22px 24px;
+  border-radius:0 var(--r-sm) var(--r-sm) 0;max-width:62ch;
+}
+.b-switch p{margin:0;color:var(--ink-2);font-size:16.5px;}
+.b-sit{padding:96px 0;}
+
+/* what it does to the company */
+.power{border-top:1px solid var(--line);max-width:70ch;}
+.pw{padding:22px 0;border-bottom:1px solid var(--line);}
+.pw h3{font-size:22px;margin:0 0 6px;}
+.pw p{margin:0;color:var(--ink-2);font-size:16.5px;}
+.coin{
+  font-family:'Source Serif 4',Georgia,serif;font-style:italic;font-weight:400;
+  color:var(--oak);letter-spacing:-.01em;
+}
+.lock{
+  font-family:'Source Serif 4',Georgia,serif;
+  font-size:clamp(22px,2.8vw,30px);font-weight:600;letter-spacing:-.015em;
+  color:var(--ink);margin:0 0 20px;line-height:1.2;
+}
+.b-hero .lock{margin:-6px 0 8px;color:var(--ink);}
+h2 + .lock{margin-top:-8px;}
+
+
+
+</style>
+<link rel="stylesheet" href="site.css?v=how18">
+</head>
+<body class="b">
+<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/">
+      <span class="dot"></span>
+      <b class="wm">SitePlumb</b>
+      <span class="tag">true to the build</span>
+    </a>
+    <a class="lnk hide-s" href="#book">The book</a>
+    <a class="lnk hide-s" href="#gain">What you get</a>
+    <a class="lnk hide-s" href="#field">The field</a>
+    <a class="btn sm" href="/app/?demo=1">Open the example build</a>
+  </div>
+</header>
+
+<section class="b-hero" id="book">
+  <div class="grid-bg"></div>
+  <div class="wrap b-hero-in">
+    <div class="still-house">
+<svg id="house" viewBox="0 0 300 232" role="img" fill="none"
+           stroke="#1B1916" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
+           aria-label="A line drawing of a two-story house with a covered porch assembling itself in build order.">
+        <!-- architect guide lines: part of the paper, not the build -->
+        <line class="guide" x1="150" y1="12" x2="150" y2="234" stroke="#B0895A" stroke-width="1" opacity=".28" stroke-dasharray="3 4"/>
+        <line class="guide" x1="22" y1="228" x2="278" y2="228" stroke="#B0895A" stroke-width="1" opacity=".28" stroke-dasharray="3 4"/>
+        <!-- stage 0: ground -->
+        <line class="ln" data-stage="0" x1="28" y1="228" x2="272" y2="228" stroke="#B0895A" stroke-width="2"/>
+        <!-- stage 1: foundation slab -->
+        <line class="ln" data-stage="1" x1="64" y1="223" x2="236" y2="223" stroke="#B0895A" stroke-width="2.4"/>
+        <!-- stage 2: framing - corners and floor band -->
+        <line class="ln" data-stage="2" x1="72" y1="228" x2="72" y2="92"/>
+        <line class="ln" data-stage="2" x1="228" y1="228" x2="228" y2="92"/>
+        <line class="ln" data-stage="2" x1="72" y1="146" x2="228" y2="146"/>
+        <!-- stage 3: roofs - main gable, chimney, seams, then the porch structure -->
+        <polyline class="ln" data-stage="3" points="60,96 150,30 240,96" stroke-width="2.2"/>
+        <polyline class="ln" data-stage="3" points="66,93 150,36 234,93" stroke="#9A7544" stroke-width="1.1"/>
+        <line class="ln" data-stage="3" x1="66" y1="92" x2="234" y2="92"/>
+        <line class="ln" data-stage="3" x1="60" y1="96" x2="72" y2="92" stroke-width="1.1"/>
+        <line class="ln" data-stage="3" x1="240" y1="96" x2="228" y2="92" stroke-width="1.1"/>
+        <polyline class="ln" data-stage="3" points="198,40 198,62 208,66 208,40" stroke="#9A7544" stroke-width="1.1"/>
+        <line class="ln" data-stage="3" x1="196" y1="40" x2="210" y2="40" stroke="#9A7544" stroke-width="1.4"/>
+        <line class="ln" data-stage="3" x1="96" y1="69" x2="86" y2="92" stroke="#7C6A4A" stroke-width=".8"/>
+        <line class="ln" data-stage="3" x1="116" y1="54" x2="108" y2="92" stroke="#7C6A4A" stroke-width=".8"/>
+        <line class="ln" data-stage="3" x1="184" y1="54" x2="192" y2="92" stroke="#7C6A4A" stroke-width=".8"/>
+        <line class="ln" data-stage="3" x1="204" y1="69" x2="214" y2="92" stroke="#7C6A4A" stroke-width=".8"/>
+        <line class="ln" data-stage="3" x1="72" y1="146" x2="54" y2="158" stroke-width="1.3"/>
+        <line class="ln" data-stage="3" x1="228" y1="146" x2="246" y2="158" stroke-width="1.3"/>
+        <line class="ln" data-stage="3" x1="54" y1="158" x2="246" y2="158" stroke-width="1.8"/>
+        <line class="ln" data-stage="3" x1="66" y1="162" x2="66" y2="224" stroke-width="1.5"/>
+        <line class="ln" data-stage="3" x1="118" y1="162" x2="118" y2="224" stroke-width="1.5"/>
+        <line class="ln" data-stage="3" x1="182" y1="162" x2="182" y2="224" stroke-width="1.5"/>
+        <line class="ln" data-stage="3" x1="234" y1="162" x2="234" y2="224" stroke-width="1.5"/>
+        <line class="ln" data-stage="3" x1="58" y1="224" x2="242" y2="224" stroke-width="1.4"/>
+        <line class="ln" data-stage="3" x1="50" y1="228" x2="250" y2="228" stroke="#9A7544" stroke-width="1.1"/>
+        <!-- stage 4: windows and doors - gable, second floor, entry, first floor -->
+        <rect class="ln" data-stage="4" x="140" y="56" width="20" height="32"/>
+        <rect class="ln" data-stage="4" x="136" y="52" width="28" height="40" stroke="#9A7544" stroke-width="1.1"/>
+        <line class="ln" data-stage="4" x1="136" y1="90" x2="164" y2="90" stroke="#9A7544" stroke-width="1.1"/>
+        <line class="ln" data-stage="4" x1="150" y1="56" x2="150" y2="88" stroke-width=".7"/>
+        <line class="ln" data-stage="4" x1="140" y1="72" x2="160" y2="72" stroke-width=".7"/>
+        <rect class="ln" data-stage="4" x="90" y="106" width="28" height="30"/>
+        <rect class="ln" data-stage="4" x="86" y="102" width="36" height="38" stroke="#9A7544" stroke-width="1.1"/>
+        <line class="ln" data-stage="4" x1="86" y1="138" x2="122" y2="138" stroke="#9A7544" stroke-width="1.1"/>
+        <line class="ln" data-stage="4" x1="104" y1="106" x2="104" y2="136" stroke-width=".7"/>
+        <line class="ln" data-stage="4" x1="90" y1="121" x2="118" y2="121" stroke-width=".7"/>
+        <rect class="ln" data-stage="4" x="182" y="106" width="28" height="30"/>
+        <rect class="ln" data-stage="4" x="178" y="102" width="36" height="38" stroke="#9A7544" stroke-width="1.1"/>
+        <line class="ln" data-stage="4" x1="178" y1="138" x2="214" y2="138" stroke="#9A7544" stroke-width="1.1"/>
+        <line class="ln" data-stage="4" x1="196" y1="106" x2="196" y2="136" stroke-width=".7"/>
+        <line class="ln" data-stage="4" x1="182" y1="121" x2="210" y2="121" stroke-width=".7"/>
+        <rect class="ln" data-stage="4" x="130" y="164" width="40" height="60" stroke="#9A7544" stroke-width="1.3"/>
+        <rect class="ln" data-stage="4" x="135" y="170" width="30" height="54" stroke-width="1.5"/>
+        <rect class="ln" data-stage="4" x="140" y="177" width="20" height="18" stroke-width=".7"/>
+        <rect class="ln" data-stage="4" x="140" y="199" width="20" height="21" stroke-width=".7"/>
+        <rect class="ln" data-stage="4" x="80" y="172" width="26" height="42"/>
+        <rect class="ln" data-stage="4" x="76" y="168" width="34" height="50" stroke="#9A7544" stroke-width="1.1"/>
+        <line class="ln" data-stage="4" x1="76" y1="216" x2="110" y2="216" stroke="#9A7544" stroke-width="1.1"/>
+        <line class="ln" data-stage="4" x1="93" y1="172" x2="93" y2="214" stroke-width=".7"/>
+        <line class="ln" data-stage="4" x1="80" y1="193" x2="106" y2="193" stroke-width=".7"/>
+        <rect class="ln" data-stage="4" x="194" y="172" width="26" height="42"/>
+        <rect class="ln" data-stage="4" x="190" y="168" width="34" height="50" stroke="#9A7544" stroke-width="1.1"/>
+        <line class="ln" data-stage="4" x1="190" y1="216" x2="224" y2="216" stroke="#9A7544" stroke-width="1.1"/>
+        <line class="ln" data-stage="4" x1="207" y1="172" x2="207" y2="214" stroke-width=".7"/>
+        <line class="ln" data-stage="4" x1="194" y1="193" x2="220" y2="193" stroke-width=".7"/>
+        <!-- stage 5: siding and trim - battens, corner boards, porch fascia -->
+        <line class="ln" data-stage="5" x1="134" y1="92" x2="134" y2="146" stroke="#7C6A4A" stroke-width=".7"/>
+        <line class="ln" data-stage="5" x1="142" y1="92" x2="142" y2="146" stroke="#7C6A4A" stroke-width=".7"/>
+        <line class="ln" data-stage="5" x1="158" y1="92" x2="158" y2="146" stroke="#7C6A4A" stroke-width=".7"/>
+        <line class="ln" data-stage="5" x1="166" y1="92" x2="166" y2="146" stroke="#7C6A4A" stroke-width=".7"/>
+        <line class="ln" data-stage="5" x1="76" y1="92" x2="76" y2="146" stroke="#9A7544" stroke-width="1"/>
+        <line class="ln" data-stage="5" x1="224" y1="92" x2="224" y2="146" stroke="#9A7544" stroke-width="1"/>
+        <line class="ln" data-stage="5" x1="56" y1="162" x2="244" y2="162" stroke="#9A7544" stroke-width="1"/>
+        <line class="ln" data-stage="5" x1="64" y1="162" x2="236" y2="162" stroke="#7C6A4A" stroke-width=".7"/>
+      </svg>
+    </div>
+    <p class="eyebrow">The book for custom home builders</p>
+    <h1 class="wm">SitePlumb</h1>
+    <p class="lock">Fewer fights. Fewer redos.</p>
+    <p class="hero-source">Every house you run in one place. Photos, crews, finishes, money. The homeowner gets the photo and the decision on time.</p>
+    <div class="hero-cta">
+      <a class="btn" href="mailto:hello@siteplumb.com?subject=Zoom%20onboarding">Email me (Zoom free while early)</a>
+      <a class="btn ghost" href="/app/?demo=1">Open the example build</a>
+    </div>
+    <p class="hero-note">Only the first house is set up on a Zoom video chat.<br>hello@siteplumb.com</p>
+  </div>
+</section>
+
+<section class="s tint" id="expect">
+  <div class="wrap expect-page">
+    <h2 class="rv">The Expectation</h2>
+    <p class="hbeat-b">The build should feel like a partnership.</p>
+    <ul class="expect">
+      <li><b>Homeowner</b> — “The builder’s talent should feel like an extension of my vision.”</li>
+      <li><b>Builder</b> — “I want decisions, selections, trades, and money organized and on time.”</li>
+      <li><b>Crew</b> — “I need clear instruction and all necessary materials.”</li>
+    </ul>
+    <p class="expect-end">SitePlumb is that book.</p>
+  </div>
+</section>
+
+<section class="s" id="gain">
+  <div class="wrap">
+    <p class="eyebrow rv">What you get</p>
+    <div class="power">
+      <div class="pw rv">
+        <h3>Evenings</h3>
+        <p>The homeowner already has the photo. The “any update?” texts stop. Hours back every week.</p>
+      </div>
+      <div class="pw rv">
+        <h3>Packet</h3>
+        <p>You send the crew a packet — a link with dates, spec, and finishes. Add a photo later: same link. “I never got that” gets harder to say.</p>
+      </div>
+      <div class="pw rv">
+        <h3>Calendar</h3>
+        <p>If a crew is booked on two houses the same day, Needs you names both streets and the dates. You move someone before a truck is on the wrong lot.</p>
+      </div>
+      <div class="pw rv">
+        <h3>Selections</h3>
+        <p>Every finish has an allowance, a price, and a date. The $8k argument in August is a line from March.</p>
+      </div>
+      <div class="pw rv">
+        <h3>Money</h3>
+        <p>Budget, signed for, paid. Overspend shows. Invoices, then QuickBooks.</p>
+      </div>
+      <div class="pw rv">
+        <h3>Roles</h3>
+        <p>The owner sees everything, including invoices. The project manager sees the book — not the invoices. The homeowner sees the house. The crew sees the jobs.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="film-wrap" id="field">
+  <div class="wrap film">
+    <div class="film-col">
+    <div class="film-stage">
+      <div class="film-glass">
+        <div class="frame shot on" data-i="0"><img src="/img/home/book.webp" width="528" height="1143" alt="The live example book as the builder: Coming up with three jobs tomorrow, Find a street, and the Needs you list." loading="lazy" decoding="async"></div>
+        <div class="frame shot" data-i="1"><img src="/img/home/field-notes.webp" width="528" height="1143" alt="Field Notes on 288 Calderwood Ln: What is it?, the labels Note, Leak, Damage, Decision, Punch, a note box, and Send." loading="lazy" decoding="async"></div>
+        <div class="frame shot" data-i="2"><img src="/img/home/house.webp" width="528" height="1143" alt="The 288 Calderwood Ln house page as the builder: open items and the On this house doors Field Notes, Schedule, Selections, Money." loading="lazy" decoding="async"></div>
+        <div class="frame shot" data-i="3"><img src="/img/home/homeowner.webp" width="528" height="1143" alt="The homeowner view of Calderwood: 2 still need you, the Still open list, and their question waiting on the builder." loading="lazy" decoding="async"></div>
+      </div>
+    </div>
+    <p class="film-live">These are real screens from the live example build. The house is 288 Calderwood Ln.</p>
+    <p class="film-hats">Open it as the builder, the homeowner, or the crew.</p>
+    </div>
+    <div class="film-copy">
+      <p class="beat" id="filmBeat">7:40am · the book</p>
+      <h2 id="filmH">The week is on the first screen.</h2>
+      <p id="filmP">Coming up is the week. Needs you is the shout list. Find a street finds any house.</p>
+      <div class="film-nav">
+        <button type="button" class="btn ghost film-next" id="filmPrev">Back</button>
+        <span class="film-count" id="filmCount">1 of 4</span>
+        <button type="button" class="btn film-next" id="filmNext">Next</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s tint" id="hour">
+  <div class="wrap">
+    <p class="eyebrow rv">The first hour</p>
+    <h2 class="rv">Assisted setup (via Zoom video call).</h2>
+    <div class="hour">
+      <div class="h rv"><h3><span class="n">1</span> — Your company</h3><p>Your name. The book is for every house you run.</p></div>
+      <div class="h rv"><h3><span class="n">2</span> — The first house</h3><p>Street first. It lands in the book immediately.</p></div>
+      <div class="h rv"><h3><span class="n">3</span> — Invite people</h3><p>The homeowner, a crew, the project manager. Each gets a role. Invoices stay with you.</p></div>
+      <div class="h rv"><h3><span class="n">4</span> — Open the book</h3><p>Needs you stays empty until something actually needs you.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+    <p class="eyebrow rv">If you are leaving CoConstruct</p>
+    <h2 class="rv">We are smaller. That is the point.</h2>
+    <div class="b-switch rv">
+      <p>No estimating. No timesheets. No 40-module setup. Selections, the homeowner, the crew packet, and a calendar that names a double-book. Onboarding is a company name, a street, and three invites — not a migration project.</p>
+    </div>
+  </div>
+</section>
+
+<section class="s tint" id="limits">
+  <div class="wrap">
+    <p class="eyebrow rv">Read this first</p>
+    <h2 class="rv">Who this isn’t for.</h2>
+    <div class="limits">
+      <div class="limit rv">
+        <h4>Estimating and takeoff <span>not yet</span></h4>
+        <p>If you buy software mainly to win work, this is not it yet. Budgets start once you have the job.</p>
+      </div>
+      <div class="limit rv">
+        <h4>Crew time tracking <span>not yet</span></h4>
+        <p>No timesheets, no clock-in. Other tools do this well and they’re cheap.</p>
+      </div>
+      <div class="limit rv">
+        <h4>One person builds it <span>early</span></h4>
+        <p>Support is me. Fast fixes. No call center.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="partner">
+  <div class="wrap">
+    <div class="cta-box rv">
+      <p class="eyebrow">The offer</p>
+      <h2>Free Zoom video chat setup<a class="fn-n" href="#free-note">1</a></h2>
+      <p class="offer-lead">Only the first house. We sit the company, the street, and invite your people.</p>
+      <p class="offer-free">Free while we work together.<a class="fn-n" href="#free-note">1</a></p>
+      <div class="mailrow">
+        <a class="btn" href="mailto:hello@siteplumb.com?subject=Zoom%20onboarding">Email me</a>
+        <a class="btn ghost" href="/app/?demo=1">Open the example build</a>
+      </div>
+      <p class="hero-note">hello@siteplumb.com</p>
+      <nav class="foot-pills more-pills" aria-label="How it works">
+        <a href="/pitch-a.html">How it works</a>
+      </nav>
+      <p class="offer-note" id="free-note"><sup>1</sup> Free while we sit your first houses and while the product is early. The Zoom video chat is for the first house only. After that, you add houses in the book. No charge today. No card on file. When that changes, you get notice first. Details in <a href="/app/terms.html">Terms</a>.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap site-foot">
+    <nav class="foot-pills" aria-label="Site">
+      <a href="/" aria-current="page">Home</a>
+      <a href="/homeowners.html">For homeowners</a>
+      <a href="/switch.html">Leaving CoConstruct</a>
+    </nav>
+    <div class="foot-legal">
+      <a class="priv" href="/app/privacy.html">Privacy</a>
+      <a class="brand" href="/"><span class="dot"></span><b class="wm">SitePlumb</b></a>
+      <a class="terms" href="/app/terms.html">Terms</a>
+    </div>
+    <p class="foot-copy">© 2026</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var nav=document.getElementById('nav');
+  var onScroll=function(){nav.classList.toggle('stuck',window.scrollY>10);};
+  addEventListener('scroll',onScroll,{passive:true});onScroll();
+})();
+(function(){
+  var els=[].slice.call(document.querySelectorAll('.rv'));
+  if(!('IntersectionObserver' in window)){els.forEach(function(e){e.classList.add('in');});return;}
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(en){if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}});
+  },{rootMargin:'0px 0px -12% 0px',threshold:.08});
+  els.forEach(function(e){io.observe(e);});
+})();
+(function(){
+  var copy=[
+    {beat:'7:40am · the book', h:'The week is on the first screen.', p:'Coming up is the week. Needs you is the shout list. Find a street finds any house.'},
+    {beat:'7:41am · the field', h:'Photograph the leak.', p:'On the jobsite, not the office. Field Notes is the camera on the book. House, photo, a label, Send. Filed to that house.'},
+    {beat:'7:42am · the house', h:'One page for this house.', p:'Still open. On this house: Field Notes, Schedule, Selections, Money. The rest of this house is under that.'},
+    {beat:'7:43am · the homeowner', h:'The homeowner already knows.', p:'They open the app and see what is still open and what needs them. Their question waits for you in the book. The “any update?” text is never written.'}
+  ];
+  var i=0, t=null;
+  var frames=[].slice.call(document.querySelectorAll('.frame'));
+  var beat=document.getElementById('filmBeat');
+  var hh=document.getElementById('filmH');
+  var pp=document.getElementById('filmP');
+  var next=document.getElementById('filmNext');
+  var prev=document.getElementById('filmPrev');
+  var count=document.getElementById('filmCount');
+  function pinCopy(){
+    if(!beat||!hh||!pp)return;
+    beat.style.minHeight='';hh.style.minHeight='';pp.style.minHeight='';
+    var mb=0,mh=0,mp=0,n=i;
+    copy.forEach(function(c){
+      beat.textContent=c.beat;hh.textContent=c.h;pp.textContent=c.p;
+      mb=Math.max(mb,beat.offsetHeight);
+      mh=Math.max(mh,hh.offsetHeight);
+      mp=Math.max(mp,pp.offsetHeight);
+    });
+    beat.style.minHeight=mb+'px';
+    hh.style.minHeight=mh+'px';
+    pp.style.minHeight=mp+'px';
+    beat.textContent=copy[n].beat;hh.textContent=copy[n].h;pp.textContent=copy[n].p;
+  }
+  function holdMs(item){
+    var w=(item.beat+' '+item.h+' '+item.p).split(/\s+/).filter(Boolean).length;
+    /* 200 wpm — average US adult silent reading — plus 1s to look at the phone */
+    return Math.max(4000, Math.round(w*300)+1000);
+  }
+  function show(n){
+    i=(n+copy.length)%copy.length;
+    frames.forEach(function(f){f.classList.toggle('on', +f.getAttribute('data-i')===i);});
+    beat.textContent=copy[i].beat;
+    hh.textContent=copy[i].h;
+    pp.textContent=copy[i].p;
+    if(count) count.textContent=(i+1)+' of '+copy.length;
+    if(next) next.textContent = i===copy.length-1 ? 'Start over' : 'Next';
+  }
+  function arm(){
+    if(t) clearTimeout(t);
+    t=setTimeout(function(){ show(i+1); arm(); }, holdMs(copy[i]));
+  }
+  if(next) next.addEventListener('click', function(){ show(i+1); arm(); });
+  if(prev) prev.addEventListener('click', function(){ show(i-1); arm(); });
+  var reduce=false;
+  try{reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
+  pinCopy();
+  show(0);
+  addEventListener('resize',function(){pinCopy();},{passive:true});
+  if(!reduce) arm();
+})();
+/* ── SIGNATURE: the house draws itself in build order ──
+   One continuous movement on load, ground through trim in about four seconds,
+   with the stage caption reading along underneath. Scroll is not involved:
+   the old two-movement design handed off from the intro ease to a scroll
+   formula whose head start made the drawing freeze and then jump. A single
+   timeline cannot jump. Fails safe to fully drawn, exactly as before. */
+(function(){
+  var svg=document.getElementById('house');if(!svg)return;
+  var read=document.getElementById('stageRead');
+  var NAMES=['Ground line','Foundation','Framing','Roof','Windows & doors','Siding & trim'];
+  var STAGES=6,TOTAL=4200;
+  var paths=[].slice.call(svg.querySelectorAll('.ln'));
+  function measure(p){
+    try{ if(typeof p.getTotalLength==='function'){var L=p.getTotalLength();if(L>0)return L;} }catch(e){}
+    return 0;
+  }
+  var lens=paths.map(measure);
+  var done=false;
+  function finish(){                       /* the safe end state, always reachable */
+    done=true;
+    paths.forEach(function(p){p.style.strokeDasharray='none';p.style.strokeDashoffset=0;});
+    if(read)read.textContent='Finished';
+  }
+  var reduce=false;
+  try{reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
+  if(reduce||!paths.length||lens.some(function(L){return !L;})){finish();return;}
+
+  /* Stage windows are weighted by how many strokes each stage holds (with a
+     floor so the ground line is not a blink), so the hand moves at one speed
+     whether it is laying a slab or glazing five windows. Inside a window the
+     strokes stagger and overlap; every stroke is scheduled to land by the end
+     of the timeline, so completion is exact and nothing snaps at the finish. */
+  var byStage=[];for(var s=0;s<STAGES;s++)byStage.push([]);
+  paths.forEach(function(p,i){
+    var st=Math.max(0,Math.min(STAGES-1,+(p.getAttribute('data-stage')||0)));
+    byStage[st].push(i);
+  });
+  var weights=byStage.map(function(l){return Math.max(4,l.length);});
+  var wsum=weights.reduce(function(a,b){return a+b;},0);
+  var bounds=[0];
+  weights.forEach(function(w,s){bounds.push(bounds[s]+w/wsum);});
+  var start=new Array(paths.length),dur=new Array(paths.length);
+  byStage.forEach(function(list,s){
+    var w0=bounds[s],span=bounds[s+1]-w0,step=span/Math.max(1,list.length);
+    list.forEach(function(idx,k){
+      start[idx]=w0+k*step;
+      dur[idx]=Math.min(Math.max(.05,step*2.2+.04),Math.max(.001,1-start[idx]));
+    });
+  });
+  paths.forEach(function(p,i){p.style.strokeDasharray=lens[i];p.style.strokeDashoffset=lens[i];});
+  function easeOut(x){return 1-Math.pow(1-x,2.2);}
+  var t0=null;
+  function frame(ts){
+    if(done)return;
+    if(!t0)t0=ts;
+    var T=Math.min(1,(ts-t0)/TOTAL);
+    for(var i=0;i<paths.length;i++){
+      var local=(T-start[i])/dur[i];
+      if(local<=0)continue;
+      if(local>1)local=1;
+      paths[i].style.strokeDashoffset=lens[i]*(1-easeOut(local));
+    }
+    if(read){
+      var idx=0;
+      for(var s2=0;s2<STAGES;s2++){if(T>=bounds[s2])idx=s2;}
+      read.textContent=T>=1?'Finished':NAMES[idx];
+    }
+    if(T<1)requestAnimationFrame(frame);else finish();
+  }
+  requestAnimationFrame(frame);
+  setTimeout(function(){if(!done)finish();},TOTAL+1200);
+})()
+</script>
+</body>
+</html>

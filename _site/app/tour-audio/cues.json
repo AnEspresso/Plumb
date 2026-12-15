@@ -1,0 +1,139 @@
+{
+  "voice": "ara",
+  "slides": [
+    {
+      "id": "welcome",
+      "sel": ".ov-coming",
+      "title": "Glad you're here",
+      "body": "I'll walk you around once. Skip anytime.",
+      "bubSide": "bb",
+      "nav": "home",
+      "cues": [
+        { "id": "s1a", "say": "Glad you're here.", "stage": "welcome", "point": ".ov-coming" },
+        { "id": "s1b", "say": "I'll walk you around Site Plumb once. The daily habit. Your book of houses. And where the desk work lives.", "stage": "welcome", "point": ".ov-coming" },
+        { "id": "s1c", "say": "Skip whenever you like. Nothing here can break.", "stage": "welcome", "point": ".ov-coming" }
+      ]
+    },
+    {
+      "id": "field",
+      "title": "Field Notes",
+      "body": "House, photo, a label, Send. Same camera everywhere.",
+      "sel": ".ov-field",
+      "bubSide": "bb",
+      "nav": "field",
+      "cues": [
+        { "id": "s2a", "say": "See this camera? That's Field Notes.", "point": ".ov-field", "stage": "field" },
+        { "id": "s2b", "say": "Out on a job the builder picks the house, takes a picture, taps a label, and hits Send.", "point": ".ov-field", "stage": "field" },
+        { "id": "s2c", "say": "You can file the trade later, sitting at a desk. Same camera, everywhere you work.", "point": ".ov-field", "stage": "field" },
+        { "id": "s2d", "say": "Now you. Tap the camera.", "point": ".ov-field", "waitTap": ".ov-field", "intercept": "openField", "stage": "field" }
+      ]
+    },
+    {
+      "id": "book",
+      "title": "Your book",
+      "body": "Needs You. Recent Decisions. A–Z.",
+      "sel": "#ovSortRow",
+      "bubSide": "tb",
+      "nav": "book",
+      "cues": [
+        { "id": "s3a", "say": "This is your book.", "point": "#ovSortRow", "stage": "book" },
+        { "id": "s3b", "say": "Needs You is what opens first. The hottest work sits on top.", "point": "[data-sort=attn]", "do": "sortAttn", "stage": "book" },
+        { "id": "s3c", "say": "Recent Decisions is the paper trail.", "point": "[data-sort=recent]", "do": "sortRecent", "stage": "book" },
+        { "id": "s3d", "say": "A to Z is just the street names. Three ways to look at the same houses.", "point": "[data-sort=az]", "do": "sortAz", "stage": "book" }
+      ]
+    },
+    {
+      "id": "houses",
+      "title": "The houses",
+      "body": "All homes, then each job. Tap for a briefing.",
+      "sel": "#ovCards",
+      "bubSide": "tb",
+      "nav": "houses",
+      "cues": [
+        { "id": "s4a", "say": "All homes sits at the top. That's every open item, every house.", "point": "#ovCards .allh", "stage": "houses" },
+        { "id": "s4b", "say": "Each row under it is one job. Tap a house and you get a briefing. You don't have to open the whole site.", "point": "#ovCards .ov-card:not(.allh)", "stage": "houses" }
+      ]
+    },
+    {
+      "id": "briefing",
+      "title": "The briefing",
+      "body": "One house. What still needs you, then the doors.",
+      "sel": "#houseBody",
+      "bubSide": "tb",
+      "nav": "briefing",
+      "cues": [
+        { "id": "s5a", "say": "This is the briefing. Just this house.", "point": "#houseBody .pkt-strip", "stage": "briefing" },
+        { "id": "s5b", "say": "What still needs you is at the top.", "point": "#houseBody .pkt-open, #houseBody .pkt-strip", "stage": "briefing" },
+        { "id": "s5c", "say": "Then the doors. Field Notes, Schedule, Selections, and Money. Most days, this is enough.", "point": "#houseBody .pkt-open, #houseBody .pkt-strip", "stage": "briefing" }
+      ]
+    },
+    {
+      "id": "doors",
+      "title": "The doors",
+      "body": "Schedule, Selections, Money, Field Notes — this house only.",
+      "sel": "#houseBody",
+      "bubSide": "tb",
+      "nav": "briefing",
+      "cues": [
+        { "id": "s6a", "say": "These doors stay on this house.", "point": "#houseBody [data-door=cal]", "stage": "doors" },
+        { "id": "s6b", "say": "Schedule is the calendar for just this job.", "point": "#houseBody [data-door=cal]", "stage": "doors" },
+        { "id": "s6c", "say": "Selections are the finishes.", "point": "#houseBody [data-door=sel]", "stage": "doors" },
+        { "id": "s6d", "say": "Money is what the homeowner owes.", "point": "#houseBody [data-door=money]", "stage": "doors" },
+        { "id": "s6e", "say": "And Field Notes from here already knows which house you're on.", "point": "#houseBody [data-door=field]", "stage": "doors" }
+      ]
+    },
+    {
+      "id": "packet",
+      "title": "The packet",
+      "body": "Still open is what the crew sees. Live.",
+      "sel": "#houseBody",
+      "bubSide": "tb",
+      "nav": "briefing",
+      "cues": [
+        { "id": "s7a", "say": "See what's still open?", "point": "#houseBody .pkt-or", "stage": "packet" },
+        { "id": "s7b", "say": "That's what your crew sees in their install packet. File a leak or a punch to a trade at the desk, and it shows up on their phone. Live. No text thread.", "point": "#houseBody .pkt-or", "stage": "packet" }
+      ]
+    },
+    {
+      "id": "desk",
+      "title": "The rest of this house",
+      "body": "Progress, log, photos, permits, crews. Desk work.",
+      "sel": "#houseBody",
+      "bubSide": "tb",
+      "nav": "briefing",
+      "cues": [
+        { "id": "s8a", "say": "The rest of this house is here when you need the whole job.", "point": "#houseBody [data-band=rest]", "stage": "desk" },
+        { "id": "s8b", "say": "Progress. Stages and inspections.", "point": "#houseBody [data-door=progress]", "stage": "desk" },
+        { "id": "s8c", "say": "Daily log. Who was here.", "point": "#houseBody [data-door=log]", "stage": "desk" },
+        { "id": "s8d", "say": "Photos. The roll.", "point": "#houseBody [data-door=photos]", "stage": "desk" },
+        { "id": "s8e", "say": "Permits, documents, crews. Desk work lives on this street. You don't have to start here.", "point": "#houseBody [data-door=permits]", "stage": "desk" }
+      ]
+    },
+    {
+      "id": "company",
+      "title": "Company",
+      "body": "Calendar, invoices, roster, team. The office drawer.",
+      "sel": "#ovCompanyBtn",
+      "bubSide": "bb",
+      "nav": "company",
+      "cues": [
+        { "id": "s9a", "say": "And this little briefcase? That's Company.", "point": "#ovCompanyBtn", "stage": "company" },
+        { "id": "s9b", "say": "The trades calendar across every house. Invoices. Your standing roster. The team. Add a job.", "point": "#companyBody .set-row", "do": "openCompany", "stage": "company" },
+        { "id": "s9c", "say": "It's the office drawer, not a house.", "point": "#companyBody", "stage": "company" }
+      ]
+    },
+    {
+      "id": "done",
+      "title": "You're set",
+      "body": "Replay anytime from Settings.",
+      "sel": ".ov-coming",
+      "bubSide": "bb",
+      "nav": "close",
+      "cues": [
+        { "id": "s10a", "say": "You're set.", "stage": "welcome", "point": ".ov-coming" },
+        { "id": "s10b", "say": "Field Notes from the field. The book when you're home. A briefing per house. The packet for the crew.", "stage": "welcome", "point": ".ov-coming" },
+        { "id": "s10c", "say": "The rest of this house, and Company, when you need the desk. Replay any time from Settings. I'll get out of your way.", "stage": "welcome", "point": ".ov-coming" }
+      ]
+    }
+  ]
+}
