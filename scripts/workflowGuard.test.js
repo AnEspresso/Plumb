@@ -17,6 +17,8 @@
  *   3. A workflow that holds a secret declares a top-level permissions: block, so
  *      the job token is not left at the repository default.
  *
+ * claude-run.yml also carries the done ping (the rules for it are in checkClaudePing below).
+ *
  * Pure Node, no packages. It reads the workflow files as text (the shapes this repo
  * uses), and its self-test below proves it catches the F1 shape before it looks at
  * the real files. Run: node scripts/workflowGuard.test.js
@@ -147,6 +149,86 @@ const CLAUDE_RUN_DENY = [
   'git push --force', 'git push -f', 'git merge', 'gh pr merge', 'gh workflow', 'gh run',
   'firebase', 'gcloud',
 ];
+/* The done ping in claude-run.yml (PR: one done-ping). One run sends one ping, from its own job.
+ *   - exactly one job holds the ping secret, it needs the Claude job, runs with if: always() (so a
+ *     failed or timed-out run still pings) and has its own permissions: block that writes only
+ *     pull-requests (the marker comment). That job never runs Claude and never checks out anything
+ *     but the default ref, so the secret and Claude's checkout are never on the same runner.
+ *   - the secret is read only through an env: line, is never echoed and shell tracing is never on.
+ *   - the Claude job has a job timeout of at most 90 minutes, a shorter step timeout on the Claude
+ *     step, and --max-turns, so a run stops well inside GitHub's 6 hour cap.
+ *   - the step that saves unfinished work runs with if: always(), disables git hooks (Claude edits
+ *     this checkout) and pushes only to refs/heads/claude/wip-*. */
+const PING_SECRET = 'SITEPLUMB_WORK_READY_SECRET';
+const stepBlocks = (code) => code.join('\n').split(/^\s*-\s+(?=name:|uses:|id:|run:|if:)/m).slice(1);
+function checkClaudePing(src) {
+  const lines = src.replace(/\r\n/g, '\n').split('\n');
+  const code = lines.filter((l) => !isBlankOrComment(l)).map(stripComment);
+  const text = code.join('\n');
+  const problems = [];
+  const jobsBlock = topBlock(lines, 'jobs');
+  const jobs = jobsBlock ? children(jobsBlock.body) : [];
+  const codeOf = (job) => job.body.filter((l) => !isBlankOrComment(l)).map(stripComment);
+  const pingJobs = jobs.filter((j) => codeOf(j).join('\n').includes(PING_SECRET));
+  if (pingJobs.length !== 1) problems.push(`exactly one job must hold the ping secret, so a run sends one ping (found ${pingJobs.length})`);
+  pingJobs.forEach((job) => {
+    const kids = children(job.body);
+    const jc = codeOf(job);
+    const jt = jc.join('\n');
+    const cond = (kids.find((c) => c.key === 'if') || { value: '' }).value;
+    if (!/^always\(\)/.test(cond)) problems.push('the ping job must run with if: always(), so a failed run still pings');
+    if (!kids.some((c) => c.key === 'needs')) problems.push('the ping job must wait for the Claude job (needs:)');
+    const perm = kids.find((c) => c.key === 'permissions');
+    if (!perm) problems.push('the ping job needs its own permissions: block');
+    else {
+      const list = children(perm.body);
+      const writes = list.filter((c) => c.value === 'write').map((c) => c.key).sort().join(', ');
+      const others = list.filter((c) => c.value !== 'write' && c.value !== 'read');
+      if (writes !== 'pull-requests' || others.length) problems.push(`the ping job may write only pull-requests (found: ${list.map((c) => `${c.key}: ${c.value}`).join(', ')})`);
+    }
+    if (/anthropics\/claude-code-action/.test(jt)) problems.push('the ping job runs Claude, so the secret and Claude share a runner');
+    if (/ref:\s*\S/.test(jt)) problems.push('the ping job checks out a named ref; it must use the default ref (main)');
+    const holders = stepBlocks(jc).filter((b) => b.includes(PING_SECRET));
+    if (holders.length !== 1) problems.push(`exactly one step must hold the ping secret (found ${holders.length})`);
+    holders.forEach((b) => {
+      if (!/^\s*run:\s*node scripts\/workReadyPing\.js\s*$/m.test(b)) problems.push('the ping step must run exactly: node scripts/workReadyPing.js');
+    });
+  });
+  code.forEach((l) => {
+    if (new RegExp(PING_SECRET).test(l) && /\bsecrets\./.test(l) && !new RegExp('^\\s+' + PING_SECRET + ':\\s*\\$\\{\\{\\s*secrets\\.' + PING_SECRET + '\\s*\\}\\}\\s*$').test(l)) problems.push(`the ping secret must be read only through an env: line: ${l.trim()}`);
+    if (/\b(echo|printf|cat)\b/.test(l) && new RegExp(PING_SECRET).test(l)) problems.push(`prints the ping secret: ${l.trim()}`);
+    if (/\bcurl\b/.test(l) && /Bearer/.test(l)) problems.push(`the ping secret is in a curl argument: ${l.trim()}`);
+    if (/\bset\s+-[a-z]*x|xtrace/.test(l)) problems.push(`turns on shell tracing, which would print secrets: ${l.trim()}`);
+    if (/^\s*git\b.*\bpush\b/.test(l) && !/refs\/heads\/claude\/wip-/.test(l)) problems.push(`a step pushes somewhere other than claude/wip-*: ${l.trim()}`);
+  });
+  if (/cancel-in-progress:\s*true/.test(text)) problems.push('cancels a Claude run in progress (queue it instead)');
+  if (/api2\.cursor\.sh|automations\/webhook/.test(text)) problems.push('has the webhook address in the file; this repo is public, so read it from vars.SITEPLUMB_WORK_READY_URL');
+  if (!/^\s+PING_URL:\s*\$\{\{\s*vars\.SITEPLUMB_WORK_READY_URL\s*\}\}\s*$/m.test(text)) problems.push('the ping step must read its address from vars.SITEPLUMB_WORK_READY_URL');
+
+  const claudeJob = jobs.find((j) => /anthropics\/claude-code-action/.test(codeOf(j).join('\n')));
+  if (!claudeJob) problems.push('has no Claude job');
+  else {
+    const kids = children(claudeJob.body);
+    const tm = (kids.find((c) => c.key === 'timeout-minutes') || { value: '' }).value;
+    if (!/^\d+$/.test(tm) || Number(tm) > 90) problems.push(`the Claude job needs timeout-minutes of 90 or less (found: ${tm || 'none'})`);
+    const claudeStep = stepBlocks(codeOf(claudeJob)).find((b) => /anthropics\/claude-code-action/.test(b)) || '';
+    const stm = (claudeStep.match(/^\s*timeout-minutes:\s*(\d+)\s*$/m) || [])[1];
+    if (!stm || (/^\d+$/.test(tm) && Number(stm) > Number(tm) - 10)) problems.push(`the Claude step needs its own timeout-minutes, at least 10 minutes shorter than the job, so there is time to save the work (found: ${stm || 'none'})`);
+    const turns = (claudeStep.match(/--max-turns\s+(\d+)/) || [])[1];
+    if (!turns || Number(turns) > 300) problems.push(`the Claude step needs --max-turns of 300 or less (found: ${turns || 'none'})`);
+    const outs = children((kids.find((c) => c.key === 'outputs') || { body: [] }).body).map((c) => c.key).sort().join(',');
+    if (outs !== 'branch,timed_out,wip_branch') problems.push(`the Claude job must pass branch, timed_out and wip_branch to the ping job (found: ${outs || 'none'})`);
+    const save = stepBlocks(codeOf(claudeJob)).find((b) => /id:\s*save\b/.test(b)) || '';
+    if (!save) problems.push('has no save step (id: save) to keep unfinished work');
+    else {
+      if (!/^\s*if:\s*always\(\)/m.test(save)) problems.push('the save step must run with if: always(), so a timeout still saves the work');
+      if (!/core\.hooksPath/.test(save)) problems.push('the save step must turn git hooks off (core.hooksPath), because Claude edits this checkout');
+      if (!/refs\/heads\/claude\/wip-/.test(save)) problems.push('the save step must push to refs/heads/claude/wip-*');
+    }
+  }
+  return problems;
+}
+
 function checkClaudeRun(src) {
   const lines = src.replace(/\r\n/g, '\n').split('\n');
   const code = lines.filter((l) => !isBlankOrComment(l)).map(stripComment);
@@ -173,7 +255,8 @@ function checkClaudeRun(src) {
     if (/\bgit\s+push\b.*\b(main|refs\/heads\/main)\b/.test(l)) problems.push(`pushes to main: ${l.trim()}`);
     if (/\b(firebase deploy|gcloud\s+\S*\s*deploy|gh workflow run)\b/.test(l)) problems.push(`deploys or starts a workflow: ${l.trim()}`);
   });
-  return problems;
+  checkClaudePing(src).forEach((p) => problems.push(p));
+  return [...new Set(problems)];
 }
 
 /* ---------------- self-test: the guard must catch the F1 shape ---------------- */
@@ -270,6 +353,63 @@ t('self-test: claude-run turning permission checks off is caught',
 t('self-test: claude-run with a step that pushes to main is caught',
   crBreak('git switch -c "$BRANCH"', 'git push origin HEAD:main').some((p) => /pushes to main/.test(p)));
 
+const dirForUrlScan = path.join(__dirname, '..', '.github', 'workflows');
+/* The done ping, the run limits and the saved work in claude-run.yml. */
+t('claude-run.yml: pings once from its own job, stops inside the limits, saves unfinished work', checkClaudePing(crSrc).length === 0);
+checkClaudePing(crSrc).forEach((p) => console.log('       - ' + p));
+t('self-test: the ping job losing if: always() is caught',
+  crBreak('    if: always() && github.ref', '    if: success() && github.ref').some((p) => /if: always/.test(p)));
+t('self-test: the ping job not waiting for the Claude job is caught',
+  crBreak('    needs: claude\n', '').some((p) => /needs:/.test(p)));
+t('self-test: the ping job with write access to contents is caught',
+  crBreak('      contents: read\n      pull-requests: write', '      contents: write\n      pull-requests: write').some((p) => /write only pull-requests/.test(p)));
+t('self-test: the ping job with no permissions block is caught',
+  crBreak(/    permissions:\n      contents: read\n[^\n]*\n      checks: read\n      statuses: read\n/, '').some((p) => /permissions|pull-requests/.test(p)));
+t('self-test: echoing the ping secret is caught',
+  crBreak('run: node scripts/workReadyPing.js', 'run: echo "$SITEPLUMB_WORK_READY_SECRET"').some((p) => /prints the ping secret|exactly: node/.test(p)));
+t('self-test: reading the ping secret outside an env: line is caught',
+  crBreak('SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}', 'SITEPLUMB_WORK_READY_SECRET: x-${{ secrets.SITEPLUMB_WORK_READY_SECRET }}').some((p) => /env: line/.test(p)));
+t('self-test: a different command in the ping step is caught',
+  crBreak('run: node scripts/workReadyPing.js', 'run: bash scripts/other.sh').some((p) => /exactly: node/.test(p)));
+t('self-test: the secret handed to the Claude job as well is caught',
+  crBreak('          RUN_ID: ${{ github.run_id }}\n', '          RUN_ID: ${{ github.run_id }}\n          SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}\n').some((p) => /exactly one job/.test(p)));
+t('self-test: the ping job checking out another ref is caught',
+  crBreak('persist-credentials: false\n\n      - name: Send', 'persist-credentials: false\n          ref: ${{ github.event.pull_request.head.sha }}\n\n      - name: Send').some((p) => /named ref/.test(p)));
+t('self-test: a Claude job with no timeout is caught',
+  crBreak('    timeout-minutes: 90\n', '').some((p) => /timeout-minutes of 90 or less/.test(p)));
+t('self-test: a Claude job timeout over 90 minutes is caught',
+  crBreak('    timeout-minutes: 90\n', '    timeout-minutes: 360\n').some((p) => /timeout-minutes of 90 or less/.test(p)));
+t('self-test: a Claude step with no timeout of its own is caught',
+  crBreak('        timeout-minutes: 75\n', '').some((p) => /its own timeout-minutes/.test(p)));
+t('self-test: a Claude step timeout as long as the job is caught',
+  crBreak('        timeout-minutes: 75\n', '        timeout-minutes: 90\n').some((p) => /its own timeout-minutes/.test(p)));
+t('self-test: no --max-turns is caught',
+  crBreak(/--max-turns \d+\n\s+/, '').some((p) => /max-turns/.test(p)));
+t('self-test: a huge --max-turns is caught',
+  crBreak(/--max-turns \d+/, '--max-turns 5000').some((p) => /max-turns/.test(p)));
+t('self-test: the save step losing if: always() is caught',
+  crBreak('        id: save\n        if: always()', '        id: save\n        if: failure()').some((p) => /if: always/.test(p)));
+t('self-test: the save step leaving git hooks on is caught',
+  crBreak('GIT_CONFIG_KEY_1=core.hooksPath', 'GIT_CONFIG_KEY_1=core.pager').some((p) => /hooksPath/.test(p)));
+t('self-test: the save step pushing somewhere else is caught',
+  crBreak('git push origin "HEAD:refs/heads/claude/wip-$NAME"', 'git push origin HEAD:refs/heads/release').some((p) => /claude\/wip-/.test(p)));
+t('self-test: the save step pushing to main is caught',
+  crBreak('git push origin "HEAD:refs/heads/claude/wip-$NAME"', 'git push origin HEAD:main').some((p) => /pushes to main|claude\/wip-/.test(p)));
+t('self-test: the webhook address written into the workflow is caught',
+  crBreak('PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}', 'PING_URL: https://api2.cursor.sh/automations/webhook/x').some((p) => /public/.test(p)));
+t('self-test: the ping step with no address variable is caught',
+  crBreak('          PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}\n', '').some((p) => /vars\.SITEPLUMB_WORK_READY_URL/.test(p)));
+t('the webhook address is nowhere in the public repo scripts or workflows',
+  [].concat(fs.readdirSync(__dirname).filter((f) => /\.(js|mjs|sh)$/.test(f)).map((f) => path.join(__dirname, f)),
+            fs.readdirSync(path.join(__dirname, 'harness-tests')).map((f) => path.join(__dirname, 'harness-tests', f)),
+            fs.readdirSync(dirForUrlScan).map((f) => path.join(dirForUrlScan, f)))
+    .filter((f) => !/workflowGuard\.test\.js$/.test(f))
+    .every((f) => !/api2\.cursor\.sh/.test(fs.readFileSync(f, 'utf8'))));
+t('self-test: cancelling a run in progress is caught',
+  crBreak('cancel-in-progress: false', 'cancel-in-progress: true').some((p) => /cancels a Claude run/.test(p)));
+t('self-test: the Claude job not passing the branch to the ping job is caught',
+  crBreak('      branch: ${{ steps.plan.outputs.name }}\n', '').some((p) => /pass branch/.test(p)));
+
 /* ---------------- the real workflows ---------------- */
 const dir = path.join(__dirname, '..', '.github', 'workflows');
 const files = fs.readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)).sort();
@@ -285,6 +425,9 @@ const guardWf = files.includes('workflow-guard.yml') ? fs.readFileSync(path.join
 const guardTrigs = triggers(guardWf.split('\n')).map((x) => x.key);
 t('workflow-guard.yml runs this check on push and pull_request',
   /node scripts\/workflowGuard\.test\.js/.test(guardWf) && guardTrigs.includes('push') && guardTrigs.includes('pull_request'));
+
+t('workflow-guard.yml also runs every scripts/harness-tests/*.test.js, so a new harness test needs no workflow edit',
+  /scripts\/harness-tests\/\*\.test\.js/.test(guardWf) && fs.readdirSync(path.join(__dirname, 'harness-tests')).some((f) => /\.test\.js$/.test(f)));
 
 console.log(fails ? `\nWorkflow guard: FAIL (${fails})` : '\nWorkflow guard: PASS');
 process.exit(fails ? 1 : 0);

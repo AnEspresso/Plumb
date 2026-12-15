@@ -20,3 +20,10 @@ jobs:
         with: { node-version: 22 }
       - name: Secrets and deploys run only on main
         run: node scripts/workflowGuard.test.js
+      - name: Harness script tests (every scripts/harness-tests/*.test.js)
+        run: |
+          set -e
+          for f in scripts/harness-tests/*.test.js; do
+            echo "== $f"
+            node "$f"
+          done

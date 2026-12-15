@@ -80,3 +80,21 @@ gh workflow run claude-run.yml --ref main -f prompt="<the brief>" -f model=sonne
 The run works on its own branch `claude/<slug>-<run id>`, pushes only that branch and opens a pull request against `main`. It never pushes to `main`, merges, deploys, publishes rules or starts another workflow. The pull request still needs Peter's approval and Projects Manager's merge. `scripts/workflowGuard.test.js` fails if the workflow uses an unpinned action, starts any other way, gets wider permissions, or loses a no-push-to-main rule. Needs the repo secret `CLAUDE_CODE_OAUTH_TOKEN`. Runs one at a time per starting branch (GitHub keeps only one waiting).
 
 Smoke-tested 2026-12-14: dispatch opens a PR on claude/<slug> branch.
+
+### The done ping (one ping per item)
+
+When a Claude run ends, one last job in `claude-run.yml` waits for the pull request's checks and sends ONE ping to the coordinator bot's webhook (source `github`; status `ready`, `failed`, `no_pr` or `timeout`; checks `pass`, `fail` or `none`). It runs on its own runner, from `scripts/workReadyPing.js` on `main`, with the repo secret `SITEPLUMB_WORK_READY_SECRET`. It still pings when the run failed, opened no pull request or timed out. After a good ping it leaves one marker comment on the pull request so the sweep below does not repeat it. A refused ping turns that job red.
+
+- **Limits.** The Claude step stops after 75 minutes or 200 turns, the whole job after 90 minutes (GitHub's own cap is 6 hours). On a timeout or failure, unfinished work is pushed to `claude/wip-<name>` and the ping says `timeout` and names that branch. Pick it up on the box: `git fetch origin claude/wip-<name>`.
+- **Box.** `/workspace/claude-launch.sh` sends the same ping (source `box`) after Claude exits for good and the PR's checks finish. It records `done_ping.sent` in `.claude-run-state.json`, so `--resume` never pings twice. The secret is the env var `ROUTINE_WEBHOOK_SECRET_C8A6F3B36ADE`; it goes to curl on stdin and is never printed. While it waits for checks, `--status` says so.
+- **Daily sweep (no LLM).** `node scripts/sweepUnreported.js` lists open pull requests whose checks have finished and pings for any not yet reported (deduped by PR number + head SHA in `/workspace/siteplumb-pinged.txt`, outside the repo). `--dry-run` lists without pinging and needs no secret. The bot runs it on a schedule; a refused ping exits 1 and the next sweep tries again.
+- **Roll back in one step:** `gh workflow disable claude-run.yml` stops GitHub runs. To stop box pings only: `export CLAUDE_LAUNCH_PING=off` before launching. To stop the sweep, remove its schedule.
+
+### Check the billing of a GitHub run (plan, not API credits)
+
+`claude-run.yml` signs in with `claude_code_oauth_token` (the repo secret `CLAUDE_CODE_OAUTH_TOKEN`), so a run draws from Peter's Claude subscription and not from API credits. It has no API key. To check it, open any run, then the step "Claude works on the run branch", and look at the list of environment variables:
+
+- `ANTHROPIC_API_KEY:` must be empty (and `"anthropic_api_key": ""` in the action inputs);
+- `CLAUDE_CODE_OAUTH_TOKEN: ***` must be set.
+
+What the run log showed on 2026-12-14 (smoke test, run 49418363796, sonnet): `ANTHROPIC_API_KEY:` empty, `CLAUDE_CODE_OAUTH_TOKEN: ***`, `"anthropic_api_key": ""`, "Using GITHUB_TOKEN from OIDC" and a final result with `num_turns: 6` and `total_cost_usd: 0.0605`. That `total_cost_usd` is the model's list price for the run, shown by the CLI even on a subscription; it is not a charge. The log cannot show which account is billed, so the second check is on claude.ai: Settings, Usage, before and after one run; the meter moves by that run and no API charge appears in the Anthropic console.
