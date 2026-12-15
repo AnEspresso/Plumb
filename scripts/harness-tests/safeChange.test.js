@@ -60,6 +60,8 @@ unsafe('another file under .github', ['.github/CODEOWNERS'], '', /\.github/);
 unsafe('the workflow guard test', ['scripts/workflowGuard.test.js'], '', /guard/);
 unsafe('safeChange.js itself', ['scripts/safeChange.js'], '', /guard|safeChange/);
 unsafe('the weakened-test detector', ['scripts/weakenedTests.js'], '', /enforce the harness rules/);
+unsafe('the fix-needs-a-check gate', ['scripts/strengtheningRequired.js'], '', /enforce the harness rules/);
+unsafe('the fix-needs-a-check gate test', ['scripts/harness-tests/strengtheningRequired.test.js'], '', /enforce the harness rules/);
 unsafe('the weakened-test detector test', ['scripts/harness-tests/weakenedTests.test.js'], '', /enforce the harness rules/);
 unsafe('the auto-merge decision script', ['scripts/autoMerge.js'], '', /enforce the harness rules/);
 unsafe('the release check', ['scripts/releaseCheck.js'], '', /enforce the harness rules/);
