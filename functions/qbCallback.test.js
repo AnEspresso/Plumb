@@ -93,8 +93,12 @@ async function hit(handler, { method = 'GET', query = {}, headers = {}, body } =
   return out;
 }
 /* Cloud Run reads severity from a JSON line; a plain line on stderr counts as ERROR. */
+function parseOrNull(text) {
+  try { return JSON.parse(text); } catch (e) { return null; } // unparsed: severityOf falls back to the stream
+}
 function severityOf(l) {
-  try { const j = JSON.parse(l.text); if (j && j.severity) return String(j.severity).toUpperCase(); } catch (_) { /* not JSON: falls through */ }
+  const j = /^\{.*\}$/s.test(l.text.trim()) ? parseOrNull(l.text) : null;
+  if (j && j.severity) return String(j.severity).toUpperCase();
   return l.stream === 'error' ? 'ERROR' : 'DEFAULT';
 }
 const errorLines = (o) => o.lines.filter((l) => ['ERROR', 'CRITICAL', 'ALERT', 'EMERGENCY'].includes(severityOf(l)) || /plumb function error/.test(l.text));
