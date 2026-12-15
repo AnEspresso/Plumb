@@ -1,6 +1,6 @@
 # Plan: how Claude runs on GitHub tell Peter and the coordinator
 
-Planned 2026-12-15 (PR #247). Updated the same day with Peter's changes, in the PR that builds steps 3 and 4 (item notify-build). Tier: hard (tooling).
+Planned 2026-12-15 (PR #247). Rows for items 2 and 5 to 11 of the notify-build-2 brief were added to the case table in PR #253. Updated the same day with Peter's changes, in the PR that builds steps 3 and 4 (item notify-build). Tier: hard (tooling).
 
 **Goal.** Peter hears right away when work stops, whether it is done and needs his approval, something went wrong, or the queue is sitting idle. Peter, 12/15, 2:22 PM ET: "There should be zero stalls!" (from 1:47 to 2:20 PM ET no run did any work and nothing told him). The coordinator bot is woken only when it has something to do (chain the next item, launch a fix). Everything GitHub sends to Peter costs no Grok usage. Only a coordinator wake does.
 
@@ -44,7 +44,19 @@ Priorities by day: 3 normal, 4 high, 2 low. From 10 PM to 6 AM Detroit every pus
 | PR has no checks after 10 min (sweep) | "Checks never started: close and reopen" (4) | no |
 | Checks pending over 45 min (sweep) | "Checks are stuck" (4) | no |
 | An event alert the notifier missed (sweep) | the same alert, titled "Late: ..." | as the original row |
-| 6 AM Detroit sweep | "Claude notify is on" (2) | no |
+| Run stopped at the usage limit (notify-build-2) | "Claude hit its usage limit: <item>" with the reset time in Detroit (4); never retried; a "blocked until T" request is kept and claude-resume.yml starts it after T | no (the ping note says do not relaunch) |
+| Run could not sign in (notify-build-2) | "Claude could not sign in: <item>", renew the login token (4); never retried | no |
+| Run ended with a PR but tool calls were denied | "Claude was denied N tool calls: <item>" (4); the checks row still sends | no |
+| A stop with denied tool calls | the same row as above, with "Claude was denied N tool calls" added to the message | as the row |
+| Failed or no-PR run with the automatic retry queued | the same row, with "An automatic retry is queued" added | **no**, so the coordinator does not relaunch the retry |
+| Queued over 10 minutes, even while another run is in progress (sweep) | "Run has not started": no runner, Actions minutes used up, or workflow disabled (4). A run GitHub holds behind another of its group ("pending") is normal | no |
+| Ready PR still waits for Peter (sweep) | "Still waiting for your OK" at 2 hours after the checks turned green, then every 4 hours (3, low at night). Not for drafts, `hold`, conflicts or red checks | no |
+| Open claude/ PR conflicts with main (sweep) | "Conflict with main" once per head commit (4) | no |
+| Open claude/ PR is behind main (sweep) | "Behind main" once per head commit (3) | no |
+| Nothing queued for an hour (sweep) | "Claude is idle: nothing queued" (3), once | no |
+| No Claude run in 3 hours (sweep) | "No Claude run in 3 hours", again at 6, 9 (3, low at night) | no |
+| ntfy refuses any push | the coordinator webhook gets the same words (status alert); if it fails too the step goes red and GitHub emails Peter | alert |
+| 6 AM Detroit sweep | "Claude notify is on", the daily test line (2); the same two channels | no |
 | Auto-merged | "Merged: <title>" (2) | yes, `auto_merged` |
 | Merged by Peter | none | none (decision 2) |
 

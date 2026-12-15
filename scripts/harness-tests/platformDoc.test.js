@@ -127,7 +127,7 @@ if (doc !== null && claudeMd !== null) {
   });
   t('self-test: naming this app is caught', brk(doc + '\nSitePlumb is the app.\n', claudeMd).some((p) => /app-neutral/.test(p)));
   t('self-test: a pasted GitHub token is caught', brk(doc + '\nghp_' + 'a'.repeat(30) + '\n', claudeMd).some((p) => /secret value/.test(p)));
-  t('self-test: a pasted webhook address is caught', brk(doc + '\nhttps://api2.cursor.sh/automations/webhook/abc\n', claudeMd).some((p) => /webhook address/.test(p)));
+  t('self-test: a pasted webhook address is caught', brk(doc + '\nhttps://api2.cursor' + '.sh/automations/webhook/abc\n', claudeMd).some((p) => /webhook address/.test(p)));
   t('self-test: a secret given a value is caught', brk(doc + '\nThe topic is "my-secret-topic-123".\n', claudeMd).some((p) => /secret a value/.test(p)));
   t('self-test: naming a script that is gone is caught', brk(doc + '\nSee `scripts/gone.js`.\n', claudeMd).some((p) => /does not exist/.test(p)));
   t('self-test: a new claude-*.yml workflow the doc does not name is caught', brk(doc, claudeMd, workflowFiles.concat(['claude-newthing.yml'])).some((p) => /claude-newthing\.yml/.test(p)));

@@ -182,7 +182,17 @@ Every stop of a Claude run or pull request buzzes Peter's phone through ntfy, ri
   3. Pick the mode `table` to see the push and the wake for every case, with nothing sent. Or pick `test` to get one real push on the phone.
   4. Tap Run workflow, then open the run and read the step Tell Peter's phone.
 - **From the box:** `node scripts/claudeNotify.js --table` prints the same table. `scripts/harness-tests/claudeNotify.test.js` proves every row, the dedupe, quiet hours, the sweep window and that the topic never leaks. `scripts/workflowGuard.test.js` fails if the workflow leaves `main`, checks out a pull request, gets another secret, drifts from auto-merge's list of checks, or stops being hourly.
+- **Added 12/15 (notify-build-2).** Denied tool calls and usage-limit and sign-in stops are named in the push (read from fixed-format job annotations). The sweep also alerts on a run queued over 10 minutes, a ready pull request waiting on Peter (2 hours, then every 4), an open `claude/` pull request that conflicts with or is behind `main`, an idle queue and no Claude run in 3 hours. If ntfy refuses a push, the coordinator webhook gets the same words, and both failing turns the step red. The verdict ignores report-only checks (`scripts/lib/reportOnly.js`).
 - **Roll back in one step:** `gh workflow disable claude-notify.yml`
+
+### One automatic retry, usage limits and merging main (`claude-resume.yml`)
+
+- **Merging main.** Claude may run `git fetch origin main` and `git merge origin/main` (and `git merge --abort`, `git switch`) to clear a conflict. Rebase and force push stay denied.
+- **One retry.** When the Claude job fails, or ends with no pull request and no first line starting `Blocked:`, the `retry` job in `claude-run.yml` (read-only, no secret) leaves a request, and `claude-resume.yml` starts the same brief once with `retry=true`. A run with `retry=true`, a timeout and a run a person cancelled are never retried.
+- **Usage limit or sign-in error.** Never retried. A usage limit leaves a "blocked until T" request (kept 10 days); `claude-resume.yml` runs hourly and starts it after T. Peter hears the reset time.
+- **Nightly mutation.** The report-only Money mutation job runs at 2:23 AM Detroit and by Run workflow, not on every push.
+- **Try it.** Actions, Claude resume, Run workflow, mode `dry` lists what would start and starts nothing. Roll back: `gh workflow disable claude-resume.yml`.
+- **Read first:** `PLATFORM.md` explains the whole Grok Bot, Claude and GitHub flow.
 
 ### Check the billing of a GitHub run (plan, not API credits)
 
