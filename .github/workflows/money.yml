@@ -7,13 +7,16 @@ name: Money checks
 #              Known money bugs are KNOWN checks: listed in the log, not failing; one that starts passing fails the job.
 #   types    - BLOCKING. tsc --noEmit on the money code (money-checks/types.cjs): functions/lib/paperTrail.js and
 #              receipts.js (strict), and the app's ledger functions out of app/plumb.html.
-#   mutation - REPORT ONLY (a low score does not fail it). Stryker plants one bug at a time in the paper trail
+#   mutation - REPORT ONLY, and NIGHTLY (a schedule plus Run workflow), never on a push: it took about 37 minutes a run, two thirds
+#              of all CI time (Claude speed audit, 12/15). Same thresholds. (a low score does not fail it). Stryker plants one bug at a time in the paper trail
 #              (functions/lib/paperTrail.js) and in the app's ledger (money-checks/ledger.cjs lists the functions), and
 #              runs the tests above. The score and every planted bug that survived are printed in the log and in the
 #              job summary; the JSON reports are an artifact. It fails only if Stryker itself cannot run.
 # Nothing here deploys, publishes or reads production data. It uses no secrets.
 
 on:
+  schedule:
+    - cron: '23 7 * * *'   # 2:23 AM Detroit in winter: nightly report-only mutation run
   push:
     branches-ignore: ['claude/wip-**']
     paths:
@@ -62,6 +65,8 @@ jobs:
         run: node money-checks/types.cjs
 
   mutation:
+    # Nightly and by hand only. flows and types stay on every push because they block.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:

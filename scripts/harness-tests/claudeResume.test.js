@@ -1,0 +1,124 @@
+#!/usr/bin/env node
+/* Tests for scripts/claudeResume.js: starts the one automatic retry, and starts a run that was blocked by a usage
+ * limit once the reset time has passed (items 3, 7 and 11 of the notify-build-2 brief).
+ * No network, no real gh. Run: node scripts/harness-tests/claudeResume.test.js
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const resume = require('../claudeResume.js');
+
+let fails = 0;
+const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label + (ok || extra === undefined ? '' : '  -> ' + extra)); if (!ok) fails++; };
+const NOW = Date.parse('2026-12-15T20:30:00Z');
+const PROMPT = 'Fix the thing.\nSecond line "quoted" $(not run)';
+const req = (o) => Object.assign({ v: 1, kind: 'retry', prompt: PROMPT, model: 'sonnet', effort: 'high', branch: 'main', retry: true, from_run: '900' }, o || {});
+
+/* A fake gh over a small world: artifacts (each with a request file), queued runs, and what was dispatched/deleted. */
+function world(artifacts, o) {
+  return Object.assign({ artifacts, queued: [], dispatched: [], deleted: [], downloads: [], failDispatch: false, failDelete: false, failList: false }, o || {});
+}
+function fakeGh(w) {
+  return (args, input) => {
+    const a = args.join(' ');
+    let m;
+    if ((m = a.match(/^api repos\/o\/r\/actions\/runs\/(\d+)\/artifacts/))) { if (w.failList) throw new Error('boom'); return JSON.stringify({ artifacts: w.artifacts.filter((x) => String(x.workflow_run.id) === m[1]).map(({ file, ...rest }) => rest) }); }
+    if (/^api repos\/o\/r\/actions\/artifacts\?name=claude-request/.test(a)) { if (w.failList) throw new Error('boom'); return JSON.stringify({ artifacts: w.artifacts.map(({ file, ...rest }) => rest) }); }
+    if (/^api repos\/o\/r\/actions\/workflows\/(claude-run|claude-issue)\.yml\/runs/.test(a)) return JSON.stringify({ workflow_runs: w.queued });
+    if (args[0] === 'run' && args[1] === 'download') {
+      const id = args[2]; const dir = args[args.indexOf('-D') + 1];
+      const art = w.artifacts.find((x) => String(x.workflow_run.id) === id);
+      w.downloads.push(a);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'request.json'), typeof art.file === 'string' ? art.file : JSON.stringify(art.file));
+      return '';
+    }
+    if (args[0] === 'workflow' && args[1] === 'run') { if (w.failDispatch) throw new Error('boom'); w.dispatched.push({ args: a, body: JSON.parse(input || '{}') }); return ''; }
+    if (args[0] === 'api' && args[1] === '-X' && args[2] === 'DELETE') { if (w.failDelete) throw new Error('boom'); w.deleted.push(args[3]); w.artifacts = w.artifacts.filter((x) => args[3] !== `repos/o/r/actions/artifacts/${x.id}`); return ''; }
+    throw new Error('unexpected gh call: ' + a);
+  };
+}
+const art = (id, runId, file, o) => Object.assign({ id, name: 'claude-request', expired: false, created_at: new Date(NOW - 60000).toISOString(), workflow_run: { id: runId }, file }, o || {});
+async function go(env, w) {
+  const logs = [];
+  const code = await resume.run(Object.assign({ REPO: 'o/r', GH_TOKEN: 'x' }, env), { gh: fakeGh(w), now: () => NOW, log: (m) => logs.push(String(m)) });
+  return { code, logs };
+}
+
+(async () => {
+  /* ---- a run just ended (workflow_run) ---- */
+  let w = world([art(11, 900, req())]);
+  let r = await go({ EVENT_NAME: 'workflow_run', WF_ID: '900' }, w);
+  t('a run ended with a retry request: starts claude-run.yml once from main with the same inputs and retry=true', r.code === 0 && w.dispatched.length === 1 && /^workflow run claude-run\.yml --repo o\/r --ref main --json$/.test(w.dispatched[0].args), JSON.stringify(w.dispatched));
+  t('the dispatch body has prompt, model, effort, branch and retry=true, and the brief arrives intact', w.dispatched[0] && w.dispatched[0].body.prompt === PROMPT && w.dispatched[0].body.model === 'sonnet' && w.dispatched[0].body.effort === 'high' && w.dispatched[0].body.branch === 'main' && w.dispatched[0].body.retry === true, JSON.stringify(w.dispatched[0]));
+  t('the brief is in no gh argument list (only on stdin) and not in the log', !w.dispatched[0].args.includes('Second line') && !r.logs.join('\n').includes('Second line'));
+  t('the request is consumed (artifact deleted) after the dispatch', JSON.stringify(w.deleted) === JSON.stringify(['repos/o/r/actions/artifacts/11']), JSON.stringify(w.deleted));
+  r = await go({ EVENT_NAME: 'workflow_run', WF_ID: '900' }, w);
+  t('the same run ending again starts nothing (the request is gone)', w.dispatched.length === 1);
+
+  w = world([art(12, 901, req({ kind: 'blocked', until: '2026-12-15T23:00:00.000Z', retry: false }))]);
+  r = await go({ EVENT_NAME: 'workflow_run', WF_ID: '901' }, w);
+  t('a blocked request is not started when the run ends (before its time)', r.code === 0 && w.dispatched.length === 0 && w.deleted.length === 0 && /blocked until 2026-12-15T23:00:00/.test(r.logs.join('\n')), r.logs.join('|'));
+
+  w = world([art(13, 902, req({ retry: false, kind: 'retry' }))]);
+  r = await go({ EVENT_NAME: 'workflow_run', WF_ID: '902' }, w);
+  t('a request that does not carry retry=true is refused and deleted (it could never loop)', w.dispatched.length === 0 && w.deleted.length === 1, JSON.stringify(w));
+
+  w = world([art(14, 903, '{ not json')]);
+  r = await go({ EVENT_NAME: 'workflow_run', WF_ID: '903' }, w);
+  t('a broken request file is dropped, nothing starts, exit 0', r.code === 0 && w.dispatched.length === 0 && w.deleted.length === 1);
+
+  w = world([art(15, 904, req({ model: 'gpt', prompt: PROMPT }))]);
+  r = await go({ EVENT_NAME: 'workflow_run', WF_ID: '904' }, w);
+  t('a request with an unknown model is refused', w.dispatched.length === 0);
+
+  w = world([art(16, 905, req())], { queued: [{ id: 1, status: 'queued', created_at: new Date(NOW - 60000).toISOString() }] });
+  r = await go({ EVENT_NAME: 'workflow_run', WF_ID: '905' }, w);
+  t('another Claude run already waiting: nothing starts (a new one would replace it), the request stays for the next hour', w.dispatched.length === 0 && w.deleted.length === 0 && /waiting/.test(r.logs.join('\n')) && r.code === 0, r.logs.join('|'));
+
+  w = world([art(17, 906, req())], { failDispatch: true });
+  r = await go({ EVENT_NAME: 'workflow_run', WF_ID: '906' }, w);
+  t('GitHub refuses the dispatch: exit 1 (a red job emails Peter) and the request is kept for the hourly try', r.code === 1 && w.deleted.length === 0);
+
+  w = world([art(18, 907, req())], { failDelete: true });
+  r = await go({ EVENT_NAME: 'workflow_run', WF_ID: '907' }, w);
+  t('the dispatch worked but the request could not be deleted: exit 1, says so', r.code === 1 && w.dispatched.length === 1 && /could not delete/.test(r.logs.join('\n')));
+
+  w = world([], { failList: true });
+  r = await go({ EVENT_NAME: 'workflow_run', WF_ID: '908' }, w);
+  t('the artifact list cannot be read: exit 1', r.code === 1);
+
+  w = world([]);
+  r = await go({ EVENT_NAME: 'workflow_run', WF_ID: 'bad id' }, w);
+  t('a bad run id from the event starts nothing and exits 1', r.code === 1 && w.dispatched.length === 0);
+
+  w = world([art(19, 909, req(), { expired: true })]);
+  r = await go({ EVENT_NAME: 'workflow_run', WF_ID: '909' }, w);
+  t('an expired artifact is skipped', w.dispatched.length === 0 && r.code === 0);
+
+  /* ---- the hourly sweep ---- */
+  w = world([art(21, 910, req({ kind: 'blocked', until: '2026-12-15T20:00:00.000Z', retry: false })), art(22, 911, req({ kind: 'blocked', until: '2026-12-15T23:00:00.000Z', retry: false, prompt: 'later brief' }))]);
+  r = await go({ EVENT_NAME: 'schedule' }, w);
+  t('hourly: starts the blocked run whose time has passed, keeps the one still blocked', w.dispatched.length === 1 && w.dispatched[0].body.prompt === PROMPT && w.dispatched[0].body.retry === false && JSON.stringify(w.deleted) === JSON.stringify(['repos/o/r/actions/artifacts/21']), JSON.stringify(w.dispatched.map((x) => x.body.retry)));
+  w = world([art(23, 912, req({ kind: 'blocked', until: '2026-12-15T20:00:00.000Z', retry: true }))]);
+  r = await go({ EVENT_NAME: 'schedule' }, w);
+  t('hourly: a blocked run that was itself a retry resumes as retry=true', w.dispatched.length === 1 && w.dispatched[0].body.retry === true);
+  w = world([art(24, 913, req())]);
+  r = await go({ EVENT_NAME: 'schedule' }, w);
+  t('hourly: a retry request that the run-end path missed is started now', w.dispatched.length === 1 && w.dispatched[0].body.retry === true);
+  w = world([art(25, 914, req({ kind: 'blocked', until: '2026-12-15T20:00:00.000Z', retry: false })), art(26, 915, req({ kind: 'blocked', until: '2026-12-15T19:00:00.000Z', retry: false, prompt: 'second' }))]);
+  r = await go({ EVENT_NAME: 'schedule' }, w);
+  t('hourly: two due runs start only the oldest now (the other would replace it in the queue), the second next hour', w.dispatched.length === 1 && w.dispatched[0].body.prompt === 'second', JSON.stringify(w.dispatched.map((x) => x.body.prompt)));
+  w = world([art(27, 916, req({ kind: 'blocked', until: '2026-12-15T20:00:00.000Z', retry: false }))]);
+  r = await go({ EVENT_NAME: 'workflow_dispatch', MODE: 'dry' }, w);
+  t('dry run: says what it would start and starts and deletes nothing', r.code === 0 && w.dispatched.length === 0 && w.deleted.length === 0 && /would start/.test(r.logs.join('\n')));
+  w = world([]);
+  r = await go({ EVENT_NAME: 'schedule' }, w);
+  t('hourly with nothing waiting: exit 0, quiet', r.code === 0 && w.dispatched.length === 0);
+  w = world([]);
+  r = await go({ EVENT_NAME: 'push' }, w);
+  t('an event it does not know does nothing', r.code === 0 && w.dispatched.length === 0);
+
+  console.log(fails ? `\nclaudeResume: FAIL (${fails})` : '\nclaudeResume: PASS');
+  process.exit(fails ? 1 : 0);
+})().catch((x) => { console.log('FAIL test crashed: ' + (x && x.stack || x)); process.exit(1); });

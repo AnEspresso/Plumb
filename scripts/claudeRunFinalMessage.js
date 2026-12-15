@@ -12,6 +12,11 @@
  *   CLAUDE_PROBLEMS_FILE    default $GITHUB_WORKSPACE/claude-problems.md (only if the run made one)
  *   GITHUB_STEP_SUMMARY     the note is appended here, for a person reading the run page
  *   GITHUB_OUTPUT           gets ONE line: final_message=<the note as one JSON string>
+ * Also, for the notifier and the retry job (never free text, only fixed keys and plain values):
+ *   GITHUB_OUTPUT   denials=<n>, stop_reason=<usage_limit|auth|empty>, blocked_until=<ISO time|empty>, has_blocker=<true|false>
+ *   job log         ONE line "::notice title=siteplumb-run::denials=<n> stop=<..> until=<..> blocker=<..>", which GitHub
+ *                   keeps as a job annotation that claude-notify.yml reads (job outputs are not readable by the API)
+ *   CLAUDE_NOW      tests set the clock (epoch ms)
  * The note: turns and cost, the denied tools (tool name and command only), the last result text, and the
  * last 20 lines of the problem log. Masked, then cut to 1500 characters. It never throws and never exits
  * non-zero, so reading it can not turn a good run red. It never prints the note to the job log, because a
@@ -109,6 +114,90 @@ function tailLines(file, n) {
   }
 }
 
+
+/* ---------------- what kind of stop was it (items 2, 7 and 11 of the notify-build-2 brief) ---------------- */
+const USAGE_RE = /(?:usage|session|weekly|5[- ]hour|five[- ]hour|opus|sonnet|rate)?\s*limit\s+reached|reached\s+(?:your|the)\s+(?:usage\s+)?limit|usage\s+limit|hit\s+your\s+limit/i;
+const AUTH_RE = /oauth token (?:has )?(?:expired|revoked)|please run \/login|not logged in|invalid (?:api key|x-api-key|bearer token|token)|authentication[_ ]error|failed to authenticate|\b401\b|unauthorized/i;
+const BLOCKER_RE = /^\s*(?:blocked|blocker)\b\s*[:\-–—]/im;
+const FIVE_HOURS = 5 * 3600000;
+const MAX_BLOCK = 8 * 86400000;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/* The wall clock in a time zone at an instant, as the same wall clock read as UTC (so the offset is the difference). */
+function wallAsUtc(tz, t) {
+  const p = {};
+  new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+    .formatToParts(new Date(t)).forEach((x) => { p[x.type] = Number(x.value); });
+  return { utc: Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute), y: p.year, mo: p.month, d: p.day };
+}
+/* The instant when the wall clock in `tz` reads y-mo-d h:mi. A bad zone name falls back to UTC. */
+function zonedToEpoch(tz, y, mo, d, h, mi) {
+  const want = Date.UTC(y, mo - 1, d, h, mi);
+  let zone = tz;
+  try { wallAsUtc(zone, want); } catch (e) { zone = 'UTC'; }
+  let t = want;
+  for (let i = 0; i < 3; i++) t = want - (wallAsUtc(zone, t).utc - t);
+  return t;
+}
+
+/* When a usage-limit message says the limit resets. Three shapes: "limit reached|<epoch>", an ISO time, and
+ * "resets [Mon D[,] [at]] h[:mm]am|pm [(Zone/Name)]". Anything else, or a time that is past or over 8 days away,
+ * is not trusted: the answer is then the 5 hour window from now, never "right now". */
+function parseReset(text, now) {
+  const s = String(text || '');
+  const fallback = now + FIVE_HOURS;
+  const ok = (t) => (Number.isFinite(t) && t > now && t <= now + MAX_BLOCK ? t : NaN);
+  let m = s.match(/limit[^|\n]*\|\s*(\d{10}|\d{13})\b/i);
+  if (m) { const t = ok(m[1].length === 13 ? Number(m[1]) : Number(m[1]) * 1000); if (Number.isFinite(t)) return t; }
+  m = s.match(/\b(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))/);
+  if (m) { const t = ok(Date.parse(m[1])); if (Number.isFinite(t)) return t; }
+  m = s.match(/resets?\s+(?:at\s+)?(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b(?:\s*\(([A-Za-z_]+(?:\/[A-Za-z_+-]+){0,2})\))?/i);
+  if (m) {
+    const tz = m[6] || 'UTC';
+    let h = Number(m[3]) % 12;
+    if (m[5].toLowerCase() === 'pm') h += 12;
+    const mi = m[4] ? Number(m[4]) : 0;
+    let zone = tz;
+    try { wallAsUtc(zone, now); } catch (e) { zone = 'UTC'; }
+    const today = wallAsUtc(zone, now);
+    let t;
+    if (m[1]) {
+      const mo = MONTHS.indexOf(m[1].toLowerCase()) + 1;
+      t = zonedToEpoch(zone, today.y, mo, Number(m[2]), h, mi);
+      if (t < now - 86400000) t = zonedToEpoch(zone, today.y + 1, mo, Number(m[2]), h, mi);
+    } else {
+      t = zonedToEpoch(zone, today.y, today.mo, today.d, h, mi);
+      if (t <= now) t += 86400000;
+    }
+    const v = ok(t);
+    if (Number.isFinite(v)) return v;
+  }
+  return fallback;
+}
+
+/* The facts the notifier and the retry job need about how a run stopped, from the last result entry. A usage
+ * limit or a sign-in error counts only when the result says it is an error, so a good run that merely talks about
+ * limits is never read as a stop. */
+function classifyResult(res, now) {
+  const out = { denials: 0, stop: '', blockedUntil: '', blocker: false };
+  if (!res) return out;
+  out.denials = Array.isArray(res.permission_denials) ? res.permission_denials.length : 0;
+  const text = typeof res.result === 'string' ? res.result : '';
+  const isError = res.is_error === true || (res.subtype && res.subtype !== 'success');
+  out.blocker = BLOCKER_RE.test(text);
+  if (isError) {
+    if (USAGE_RE.test(text)) { out.stop = 'usage_limit'; out.blockedUntil = new Date(parseReset(text, now)).toISOString(); }
+    else if (AUTH_RE.test(text)) out.stop = 'auth';
+  }
+  return out;
+}
+
+function classify({ execFile, now }) {
+  let raw = null;
+  try { const st = fs.lstatSync(execFile); if (st.isFile()) raw = fs.readFileSync(execFile, 'utf8'); } catch (err) { raw = null; }
+  return classifyResult(raw === null ? null : lastResult(parseMessages(raw)), Number.isFinite(now) ? now : Date.now());
+}
+
 function build({ execFile, problemsFile, env }) {
   const e = env || {};
   const parts = [];
@@ -166,7 +255,14 @@ function main(env, log) {
       // Backticks would let the note break out of the code block on the run page.
       fs.appendFileSync(env.GITHUB_STEP_SUMMARY, '### What Claude ended with\n\n~~~text\n' + text.replace(/~~~/g, '---').replace(/`/g, "'") + '\n~~~\n');
     }
-    if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, 'final_message=' + JSON.stringify(text) + '\n');
+    const now = /^\d{10,13}$/.test(env.CLAUDE_NOW || '') ? Number(env.CLAUDE_NOW) : Date.now();
+    const facts = classify({ execFile: env.CLAUDE_EXECUTION_FILE || DEFAULT_EXEC, now });
+    if (env.GITHUB_OUTPUT) {
+      fs.appendFileSync(env.GITHUB_OUTPUT, 'final_message=' + JSON.stringify(text) + '\n'
+        + `denials=${facts.denials}\nstop_reason=${facts.stop}\nblocked_until=${facts.blockedUntil}\nhas_blocker=${facts.blocker}\n`);
+    }
+    // One fixed-format line. GitHub keeps it as a job annotation, which claude-notify.yml can read.
+    say(`::notice title=siteplumb-run::denials=${facts.denials} stop=${facts.stop || 'none'} until=${facts.blockedUntil || 'none'} blocker=${facts.blocker}`);
     say(`final message: ${text.length} characters saved to the step summary and the job output`);
   } catch (err) {
     say('final message: could not be read (' + String((err && err.code) || 'error') + '); the run result is unchanged');
@@ -175,4 +271,4 @@ function main(env, log) {
 }
 
 if (require.main === module) process.exit(main(process.env));
-module.exports = { mask, truncate, build, fromOutput, main, lastResult, parseMessages, tailLines, LIMIT };
+module.exports = { mask, truncate, build, fromOutput, main, lastResult, parseMessages, tailLines, classify, classifyResult, parseReset, LIMIT };

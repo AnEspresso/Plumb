@@ -2,6 +2,8 @@
 
 SitePlumb is a phone-first app for custom homebuilders: one live book per house for the builder, crew and homeowner. App in `app/`, marketing site at the repo root. `TOOLS.md` has the rest of the tooling; `HANDOFF.md` has the hard-won lessons.
 
+**Read `PLATFORM.md` first:** how Grok Bot (PM), Claude runs and GitHub fit together, and every way a run stalls.
+
 ## Commands (repo root)
 - `npm ci`: install the pinned test packages. A fresh worktree needs only this and the next line.
 - `npm run sim`: the main logic check (jsdom, about 9 minutes). Run it before any app PR.
@@ -31,3 +33,4 @@ SitePlumb is a phone-first app for custom homebuilders: one live book per house 
 ## Every PR
 - One small PR against `main`. App PRs run `npm run bump` and pass `npm run sim`.
 - The body answers "Is this how Lauren Tan would fix it?": root cause, the check that now catches it, proof it works, and a lever rather than a workaround.
+- A Grok-side change (a new routine, ping, bot role or box job) ships as a small Claude PR that updates the Grok Bot section of `PLATFORM.md` in the same change.
