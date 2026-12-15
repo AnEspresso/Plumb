@@ -18,6 +18,7 @@
     "fixmemberrow": "node scripts/fixMemberRow.test.mjs",
     "workflowguard": "node scripts/workflowGuard.test.js",
     "harness": "for f in scripts/harness-tests/*.test.js; do node \"$f\" || exit 1; done",
+    "sim": "node app/sim.js",
     "fncheck": "firebase emulators:exec --only firestore --project demo-plumb-rules \"node fncheck.js\"",
     "moneyflows": "node app/moneyflows.js",
     "moneytrail": "node functions/moneyTrail.test.js",
@@ -29,11 +30,18 @@
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "5.0.2",
+    "@fontsource/fraunces": "5.3.2",
+    "@fontsource/hanken-grotesk": "5.3.1",
+    "@fontsource/source-serif-4": "5.3.2",
     "@stryker-mutator/core": "10.1.1",
     "@types/node": "26.6.5",
+    "axe-core": "4.14.1",
     "firebase": "12.19.0",
     "firebase-tools": "15.31.0",
     "jsdom": "31.1.0",
+    "pixelmatch": "8.0.0",
+    "pngjs": "7.0.0",
+    "puppeteer": "26.1.0",
     "typescript": "5.9.3"
   }
 }

@@ -27,7 +27,7 @@ const APP_CHANGED = ['app/plumb.html', 'app/index.html', 'app/sw.js'];
 
 /* ---- which files count ---- */
 t('shipped app files are recognised', ['app/plumb.html', 'app/index.html', 'app/sw.js', 'app/p.html', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/tour-audio/a.mp3'].every(isShipped));
-t('test and tooling files under app/ are not shipped', !['app/sim.js', 'app/qa.js', 'app/qa-smoke.js', 'app/breakit.js', 'app/moneyflows.js', 'app/dupdefs.js', 'app/subfilter.js', 'app/package.json', 'app/qa-baseline/x.png', 'app/tour-kit/x.md', 'app/restore-2.319.0-full-site/plumb.html', 'scripts/a.js', 'README.md'].some(isShipped));
+t('test and tooling files under app/ are not shipped', !['app/sim.js', 'app/qa.js', 'app/qa-smoke.js', 'app/breakit.js', 'app/moneyflows.js', 'app/dupdefs.js', 'app/subfilter.js', 'app/package.json', 'app/node_modules', 'app/qa-baseline/x.png', 'app/tour-kit/x.md', 'app/restore-2.319.0-full-site/plumb.html', 'scripts/a.js', 'README.md'].some(isShipped));
 
 /* ---- version compare ---- */
 t('2.591.0 is greater than 2.590.0', cmpVersion('2.591.0', '2.590.0') > 0);

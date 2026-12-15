@@ -50,6 +50,8 @@ const FONTS={
   'hg-600.woff2':'node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-600-normal.woff2',
   'hg-700.woff2':'node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-700-normal.woff2'
 };
+/* packages install at the repo root (npm ci); an app/node_modules from an older setup still works */
+const FONT_ROOTS=[path.join(__dirname,'..'),__dirname];
 const FONT_CSS=`
 @font-face{font-family:'Fraunces';font-weight:500;font-style:normal;src:url('http://localhost:${PORT}/qa-fonts/fraunces-500.woff2') format('woff2');}
 @font-face{font-family:'Source Serif 4';font-weight:400;font-style:normal;src:url('http://localhost:${PORT}/qa-fonts/ss4-400.woff2') format('woff2');}
@@ -68,7 +70,7 @@ function serve(root,port){
       const clean=decodeURIComponent(req.url.split('?')[0]);
       if(clean.startsWith('/qa-fonts/')){
         const key=clean.slice('/qa-fonts/'.length);
-        const fp=FONTS[key]&&path.join(__dirname,FONTS[key]);
+        const fp=FONTS[key]&&FONT_ROOTS.map(r=>path.join(r,FONTS[key])).find(f=>fs.existsSync(f));
         if(fp&&fs.existsSync(fp)){resp.writeHead(200,{'Content-Type':'font/woff2','Access-Control-Allow-Origin':'*'});resp.end(fs.readFileSync(fp));return;}
         resp.writeHead(404);resp.end();return;
       }
