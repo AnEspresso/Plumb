@@ -217,9 +217,13 @@ function checkClaudeIssue(src) {
  *   e. No step pushes to main or deploys by itself. */
 const CLAUDE_RUN_DENY = [
   'git push origin main', 'git push origin HEAD:main', 'git push origin HEAD:refs/heads/main',
-  'git push --force', 'git push -f', 'git merge', 'gh pr merge', 'gh workflow', 'gh run',
+  'git push --force', 'git push -f', 'git rebase', 'gh pr merge', 'gh workflow', 'gh run',
   'firebase', 'gcloud',
 ];
+/* Claude may merge main INTO its own branch (notify-build-2: run 49619367563 stopped on a merge conflict because
+ * `git fetch origin main` and `git merge origin/main` were denied). Only these four git rules are added; a bare
+ * `git merge`, any other fetch, `git rebase` and every force push stay out. */
+const CLAUDE_RUN_ALLOW_MERGE = ['git fetch origin main', 'git merge origin/main:*', 'git merge --abort', 'git switch:*'];
 /* The done ping in claude-run.yml (PR: one done-ping). One run sends one ping, from its own job.
  *   - exactly one job holds the ping secret, it needs the Claude job, runs with if: always() (so a
  *     failed or timed-out run still pings) and has its own permissions: block that writes only
@@ -292,7 +296,7 @@ function checkClaudePing(src) {
     const turns = (claudeStep.match(/--max-turns\s+(\d+)/) || [])[1];
     if (!turns || Number(turns) > 300) problems.push(`the Claude step needs --max-turns of 300 or less (found: ${turns || 'none'})`);
     const outs = children((kids.find((c) => c.key === 'outputs') || { body: [] }).body).map((c) => c.key).sort().join(',');
-    if (outs !== 'branch,final_message,timed_out,wip_branch') problems.push(`the Claude job must pass branch, timed_out, wip_branch and final_message to the ping job (found: ${outs || 'none'})`);
+    if (outs !== 'blocked_until,branch,denials,final_message,has_blocker,stop_reason,timed_out,wip_branch') problems.push(`the Claude job must pass branch, timed_out, wip_branch, final_message, denials, stop_reason, blocked_until and has_blocker to the later jobs (found: ${outs || 'none'})`);
     const fin = stepBlocks(codeOf(claudeJob)).find((b) => /id:\s*final\b/.test(b)) || '';
     if (!fin) problems.push('has no final-message step (id: final), so a run that ends without a pull request cannot be explained');
     else {
@@ -337,8 +341,78 @@ function checkClaudePing(src) {
   const pingJob = jobs.find((j) => j.key === 'ping');
   if (pingJob && openJob) {
     const needs = (children(pingJob.body).find((c) => c.key === 'needs') || { value: '' }).value;
-    if (!/\bopenpr\b/.test(needs) || !/\bclaude\b/.test(needs)) problems.push('the ping job must wait for the claude and openpr jobs (needs: [claude, openpr]), so the pull request exists before the done ping');
+    if (!/\bopenpr\b/.test(needs) || !/\bclaude\b/.test(needs) || !/\bretry\b/.test(needs)) problems.push('the ping job must wait for the claude, openpr and retry jobs (needs: [claude, openpr, retry]), so the pull request exists and the retry decision is known before the done ping');
   }
+  // If the done ping to the coordinator is lost, the ping job falls back to ntfy (Peter's phone): the topic is read
+  // only through one env: line, on the step that sends the ping, and never printed.
+  const ntfyLines = code.filter((l) => /NTFY_TOPIC/.test(l));
+  if (!ntfyLines.length) problems.push('the ping step must also read NTFY_TOPIC, so a lost coordinator ping falls back to Peter\'s phone');
+  ntfyLines.forEach((l) => {
+    if (!/^\s+NTFY_TOPIC:\s*\$\{\{\s*secrets\.NTFY_TOPIC\s*\}\}\s*$/.test(l)) problems.push(`NTFY_TOPIC must be read only through an env: line: ${l.trim()}`);
+    if (/\b(echo|printf|cat|curl)\b/.test(l)) problems.push(`prints or sends NTFY_TOPIC from the shell: ${l.trim()}`);
+  });
+  if (ntfyLines.length > 1) problems.push(`NTFY_TOPIC may appear on one env: line only in claude-run.yml (found ${ntfyLines.length})`);
+  jobs.filter((j) => j.key !== 'ping' && /NTFY_TOPIC/.test(codeOf(j).join('\n'))).forEach((j) => problems.push(`job "${j.key}" holds NTFY_TOPIC; only the ping job may`));
+  checkClaudeRetry(src, lines, code, jobs, codeOf).forEach((p) => problems.push(p));
+  return problems;
+}
+
+/* The one automatic retry (notify-build-2, items 3 and 11). claude-run.yml has a `retry` input and a `retry` job. The
+ * job only DECIDES (scripts/claudeRetry.js) and uploads a request file; it never starts a run. claude-resume.yml starts
+ * it. So this job needs no write permission at all, holds no secret and checks out only main. */
+function checkClaudeRetry(src, lines, code, jobs, codeOf) {
+  const problems = [];
+  const trigs = triggers(lines);
+  ['workflow_dispatch', 'workflow_call'].forEach((k) => {
+    const tr = trigs.find((x) => x.key === k);
+    const inputs = tr ? children(tr.body.map(stripComment).filter((l) => !isBlankOrComment(l)).slice(0)) : [];
+    const inp = inputs.find((c) => c.key === 'inputs');
+    const retryIn = inp ? children(inp.body).find((c) => c.key === 'retry') : null;
+    const kids = retryIn ? children(retryIn.body) : [];
+    if (!retryIn) problems.push(`${k} has no retry input, so a retried run cannot be told from a first run`);
+    else {
+      if ((kids.find((c) => c.key === 'type') || {}).value !== 'boolean') problems.push(`the retry input on ${k} must be type: boolean`);
+      if (String((kids.find((c) => c.key === 'default') || {}).value) !== 'false') problems.push(`the retry input on ${k} must default to false`);
+    }
+  });
+  const job = jobs.find((j) => j.key === 'retry');
+  if (!job) { problems.push('has no retry job, so a failed run is never retried and a usage limit is never recorded'); return problems; }
+  const kids = children(job.body);
+  const jc = codeOf(job);
+  const jt = jc.join('\n');
+  const cond = (kids.find((c) => c.key === 'if') || { value: '' }).value;
+  const needs = (kids.find((c) => c.key === 'needs') || { value: '' }).value;
+  if (!/^always\(\)/.test(cond) || !MAIN_GATE.test(cond) || /\|\|/.test(cond)) problems.push('the retry job must run with if: always() && github.ref == main (joined with && only), so a failed run is still looked at, and only from main');
+  if (!/\bclaude\b/.test(needs) || !/\bopenpr\b/.test(needs)) problems.push('the retry job must wait for the claude and openpr jobs (needs: [claude, openpr]), so it knows whether a pull request exists');
+  const tm = (kids.find((c) => c.key === 'timeout-minutes') || { value: '' }).value;
+  if (!/^\d+$/.test(tm) || Number(tm) > 10) problems.push(`the retry job needs timeout-minutes of 10 or less (found: ${tm || 'none'})`);
+  const perm = kids.find((c) => c.key === 'permissions');
+  const plist = perm ? children(perm.body).map((c) => `${c.key}: ${c.value}`).sort().join(', ') : '(none)';
+  if (plist !== 'contents: read, pull-requests: read') problems.push(`the retry job permissions must be exactly contents read and pull-requests read (found: ${plist}); it only decides, claude-resume.yml starts the run`);
+  if (holdsSecret(jt)) problems.push('the retry job holds a secret; it needs none');
+  if (/anthropics\/claude-code-action/.test(jt)) problems.push('the retry job runs Claude');
+  if (/^\s*ref:\s*\S/m.test(jt)) problems.push('the retry job checks out a named ref; it must use the default ref (main)');
+  if (!/^\s*run:\s*node scripts\/claudeRetry\.js\s*$/m.test(jt)) problems.push('the retry job must run exactly: node scripts/claudeRetry.js (main\'s copy)');
+  if (/\bgh\s+(workflow|run|api)\b|\bgit\s+push\b|gh pr (merge|review)/.test(jt)) problems.push('the retry job must not start workflows, push or merge (claude-resume.yml starts the retry)');
+  let inRun = false; let runIndent = 0;
+  jc.forEach((l) => {
+    const m = l.match(/^(\s*)(?:-\s+)?run:\s*(.*)$/);
+    if (m) { inRun = true; runIndent = m[1].length; if (/\$\{\{/.test(m[2])) problems.push(`the retry job has an expression inside a run: line (pass it through env:): ${l.trim()}`); return; }
+    if (inRun && indentOf(l) <= runIndent) inRun = false;
+    if (inRun && /\$\{\{/.test(l)) problems.push(`the retry job has an expression inside a run: block (pass it through env:): ${l.trim()}`);
+  });
+  const outs = children((kids.find((c) => c.key === 'outputs') || { body: [] }).body).map((c) => c.key).sort().join(',');
+  if (outs !== 'kind,reason') problems.push(`the retry job must output kind and reason (found: ${outs || 'none'})`);
+  const up = stepBlocks(jc).find((b) => /actions\/upload-artifact@/.test(b)) || '';
+  if (!up) problems.push('the retry job has no upload-artifact step, so the request never reaches claude-resume.yml');
+  else {
+    if (!/^\s*name:\s*claude-request\s*$/m.test(up)) problems.push('the request must be uploaded as the artifact named claude-request');
+    if (!/^\s*if:\s*steps\.retry\.outputs\.kind\s*!=\s*'none'/m.test(up)) problems.push("the request is uploaded only when there is one (if: steps.retry.outputs.kind != 'none')");
+    const ret = Number((up.match(/retention-days:\s*(\d+)/) || [])[1]);
+    if (!(ret >= 8 && ret <= 30)) problems.push(`the request must be kept 8 to 30 days (found: ${ret || 'none'}), so a blocked run outlives a weekly limit`);
+  }
+  const mainSteps = stepBlocks(jc).filter((b) => /run:\s*node scripts\/claudeRetry\.js/.test(b));
+  mainSteps.forEach((b) => { if (!/id:\s*retry\b/.test(b)) problems.push('the step that runs claudeRetry.js must have id: retry'); });
   return problems;
 }
 
@@ -365,15 +439,24 @@ function checkClaudeRun(src) {
   if (!allow) problems.push('has no --allowedTools list');
   allow.split(',').map((s) => s.trim()).forEach((rule) => {
     if (/^Bash\((\*|git:\*|gh:\*)\)?$/.test(rule) || /^Bash\(git push[^)]*:\*\)$/.test(rule) || /^Bash\(gh (api|workflow|run|pr merge)\b/.test(rule)) problems.push(`allow rule is too wide: ${rule}`);
+    if (/^Bash\(git merge/.test(rule) && !/^Bash\(git merge (origin\/main:\*|--abort)\)$/.test(rule)) problems.push(`allow rule is too wide: ${rule} (only git merge origin/main and git merge --abort)`);
+    if (/^Bash\(git fetch/.test(rule) && rule !== 'Bash(git fetch origin main)') problems.push(`allow rule is too wide: ${rule} (only git fetch origin main)`);
+    if (/^Bash\(git push[^)]*\b(main|refs\/heads\/main)\b/.test(rule)) problems.push(`allow rule pushes to main: ${rule}`);
+    if (/^Bash\(git rebase/.test(rule)) problems.push(`allow rule is too wide: ${rule} (rebase stays banned)`);
   });
+  CLAUDE_RUN_ALLOW_MERGE.forEach((r) => { if (!allow.split(',').map((x) => x.trim()).includes(`Bash(${r})`)) problems.push(`--allowedTools is missing: ${r}, so Claude cannot merge main into a conflicting branch`); });
+  if (/Bash\(git merge/.test(deny)) problems.push('--disallowedTools denies git merge, so Claude cannot merge main into a conflicting branch (deny git rebase, not git merge)');
   CLAUDE_RUN_DENY.forEach((d) => { if (!deny.includes(`Bash(${d}`)) problems.push(`--disallowedTools is missing: ${d}`); });
   const denied = deny.split(',').map((x) => x.trim());
   CLAUDE_RUN_DENY_TOOLS.forEach((d) => { if (!denied.includes(d)) problems.push(`--disallowedTools is missing the background-wait tool: ${d}`); });
   if (!/^\s+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS:\s*'?1'?\s*$/m.test(text)) problems.push('the Claude step must set CLAUDE_CODE_DISABLE_BACKGROUND_TASKS to 1, so no turn can end waiting on a background task');
   if (!/Run every check in the foreground/i.test(text.replace(/\s+/g, ' ')) || !/turn ends only after the push and the pull request/i.test(text.replace(/\s+/g, ' '))) problems.push('the prompt must say every check runs in the foreground and the turn ends only after the push and the pull request');
+  const flat = text.replace(/\s+/g, ' ');
+  if (!/resolve (?:the )?conflicts by merging origin\/main/i.test(flat)) problems.push('the prompt must tell Claude to resolve conflicts by merging origin/main');
+  if (!/first line of your final message with "?Blocked:/i.test(flat)) problems.push('the prompt must tell Claude to start the first line of its final message with Blocked: when it stops (the retry job reads it)');
   if (/--permission-mode\s+(bypassPermissions|dontAsk)|--dangerously-skip-permissions/.test(text)) problems.push('turns permission checks off');
   code.forEach((l) => {
-    if (/^\s*--disallowedTools/.test(l)) return; // the deny list names these on purpose
+    if (/^\s*--(disallowedTools|allowedTools)/.test(l)) return; // the deny list names these on purpose; the allow list is checked rule by rule above
     if (/\bgit\s+push\b.*\b(main|refs\/heads\/main)\b/.test(l)) problems.push(`pushes to main: ${l.trim()}`);
     if (/\b(firebase deploy|gcloud\s+\S*\s*deploy|gh workflow run)\b/.test(l)) problems.push(`deploys or starts a workflow: ${l.trim()}`);
   });
@@ -450,7 +533,7 @@ function jobsWithoutTimeout(src) {
     return !/^\d+$/.test((kids.find((c) => c.key === 'timeout-minutes') || { value: '' }).value);
   }).map((j) => j.key);
 }
-const TIMEOUT_REQUIRED = ['claude-run.yml', 'claude-notify.yml'];
+const TIMEOUT_REQUIRED = ['claude-run.yml', 'claude-notify.yml', 'claude-resume.yml'];
 
 /* claude-notify.yml: every stop of a Claude run or pull request buzzes Peter's phone (ntfy), from a workflow
  * GitHub starts, never only from a step inside the run that might die.
@@ -508,9 +591,14 @@ function checkClaudeNotify(src, amSrc) {
   const usedSecrets = [...new Set([...text.matchAll(/secrets\.([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]))];
   usedSecrets.filter((x) => !NOTIFY_SECRETS_OK.includes(x)).forEach((x) => problems.push(`holds the secret ${x}; the notifier may hold only ${NOTIFY_SECRETS_OK.join(' and ')}`));
   if (/secrets:\s*inherit/.test(text)) problems.push('passes every secret on (secrets: inherit)');
+  // The daily test ping and every alert fall back to the coordinator webhook if ntfy fails (item 6): both must be wired.
+  if (!/^\s+SITEPLUMB_WORK_READY_SECRET:\s*\$\{\{\s*secrets\.SITEPLUMB_WORK_READY_SECRET\s*\}\}\s*$/m.test(text)) problems.push('the notify step must read SITEPLUMB_WORK_READY_SECRET through an env: line, so a refused ntfy push falls back to the coordinator');
+  if (!/^\s+PING_URL:\s*\$\{\{\s*vars\.SITEPLUMB_WORK_READY_URL\s*\}\}\s*$/m.test(text)) problems.push('the notify step must read the coordinator address from vars.SITEPLUMB_WORK_READY_URL (the address is not kept in this public repo)');
   code.forEach((l) => {
     if (/NTFY_TOPIC/.test(l) && /\bsecrets\./.test(l) && !/^\s+NTFY_TOPIC:\s*\$\{\{\s*secrets\.NTFY_TOPIC\s*\}\}\s*$/.test(l)) problems.push(`NTFY_TOPIC must be read only through an env: line: ${l.trim()}`);
     if (/\b(echo|printf|cat|curl)\b/.test(l) && /NTFY_TOPIC/.test(l)) problems.push(`prints or sends NTFY_TOPIC from the shell: ${l.trim()}`);
+    if (/\b(echo|printf|cat|curl)\b/.test(l) && /SITEPLUMB_WORK_READY_SECRET/.test(l)) problems.push(`prints or sends the coordinator secret from the shell: ${l.trim()}`);
+    if (/SITEPLUMB_WORK_READY_SECRET/.test(l) && /\bsecrets\./.test(l) && !/^\s+SITEPLUMB_WORK_READY_SECRET:\s*\$\{\{\s*secrets\.SITEPLUMB_WORK_READY_SECRET\s*\}\}\s*$/.test(l)) problems.push(`the coordinator secret must be read only through an env: line: ${l.trim()}`);
     if (/\bset\s+-[a-z]*x|xtrace/.test(l)) problems.push(`turns on shell tracing, which would print secrets: ${l.trim()}`);
     if (/\bgit\s+push\b|\bgh pr (merge|review)\b|--approve|--admin|gh workflow run|gh run (cancel|rerun)|firebase deploy/.test(l)) problems.push(`pushes, merges, approves, cancels or starts a workflow: ${l.trim()}`);
   });
@@ -528,6 +616,93 @@ function checkClaudeNotify(src, amSrc) {
   if (jobs.some((j) => children(j.body).some((c) => c.key === 'permissions'))) problems.push('a job widens its own permissions; keep the one top-level block');
   if (/cancel-in-progress:\s*true/.test(text)) problems.push('cancels a notify run in progress, which could drop an alert');
   return [...new Set(problems)];
+}
+
+/* claude-resume.yml: starts the one automatic retry and, hourly, the runs a usage limit blocked (notify-build-2,
+ * items 3, 7 and 11). It is the only workflow allowed to start a Claude run, so it is the narrowest one:
+ *   - starts only when a "Claude run" or "Claude issue" run ends (workflow_run), hourly (schedule) or by hand;
+ *   - its token is exactly actions write (to start claude-run.yml and delete the request) and contents read;
+ *   - it holds no secret, never checks out anything but main, runs exactly node scripts/claudeResume.js and
+ *     nothing in the file starts a workflow itself (the script does, and its tests prove the limits);
+ *   - event data reaches the script only through env:, runs are queued one at a time and never cancelled. */
+function checkClaudeResume(src) {
+  const lines = src.replace(/\r\n/g, '\n').split('\n');
+  const code = lines.filter((l) => !isBlankOrComment(l)).map(stripComment);
+  const text = code.join('\n');
+  const problems = [];
+  const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((m) => m[1]);
+  uses.filter((u) => !/@[0-9a-f]{40}$/.test(u)).forEach((u) => problems.push(`action is not pinned to a full commit SHA: ${u}`));
+  if (uses.some((u) => /anthropics\/claude-code-action/.test(u))) problems.push('runs Claude; the resume workflow is plain Node');
+  const trigs = triggers(lines);
+  const keys = trigs.map((x) => x.key).sort().join(',');
+  if (keys !== 'schedule,workflow_dispatch,workflow_run') problems.push(`must start only on workflow_run, schedule and workflow_dispatch (found: ${keys || 'none'})`);
+  const wr = trigs.find((x) => x.key === 'workflow_run');
+  const wrBody = wr ? wr.body.map(stripComment).join('\n') : '';
+  if (!/types:\s*\[\s*completed\s*\]/.test(wrBody)) problems.push('workflow_run must start only when a workflow is completed (types: [completed])');
+  if (workflowList(wrBody).sort().join(',') !== 'Claude issue,Claude run') problems.push('workflow_run must list exactly "Claude run" and "Claude issue"');
+  const crons = [...text.matchAll(/cron:\s*['"]([^'"]+)['"]/g)].map((m) => m[1].trim());
+  if (crons.length !== 1 || !/^([0-5]?\d) \* \* \* \*$/.test(crons[0] || '')) problems.push(`the blocked-run check must run hourly at a fixed minute (Peter, 12/15 12:40 PM ET), one cron like '47 * * * *' (found: ${crons.join(' | ') || 'none'})`);
+  const perms = topBlock(lines, 'permissions');
+  const granted = perms ? children(perms.body).map((c) => `${c.key}: ${c.value}`).sort().join(', ') : '(none)';
+  if (granted !== 'actions: write, contents: read') problems.push(`permissions must be exactly actions write and contents read (found: ${granted})`);
+  const jobsBlock = topBlock(lines, 'jobs');
+  const jobs = jobsBlock ? children(jobsBlock.body) : [];
+  if (jobs.length !== 1) problems.push(`must have exactly one job (found ${jobs.length})`);
+  jobs.forEach((job) => {
+    const kids = children(job.body);
+    const cond = (kids.find((c) => c.key === 'if') || { value: '' }).value;
+    if (!MAIN_GATE.test(cond)) problems.push(`job "${job.key}" if: does not require github.ref == 'refs/heads/main'`);
+    if (/\|\|/.test(cond)) problems.push(`job "${job.key}" if: uses ||, so its main gate could be bypassed (${cond})`);
+    const tm = (kids.find((c) => c.key === 'timeout-minutes') || { value: '' }).value;
+    if (!/^\d+$/.test(tm) || Number(tm) > 15) problems.push(`job "${job.key}" needs timeout-minutes of 15 or less (found: ${tm || 'none'})`);
+    if (kids.some((c) => c.key === 'permissions')) problems.push(`job "${job.key}" sets its own permissions; keep the one top-level block`);
+  });
+  if (/secrets\.(?!GITHUB_TOKEN\b)[A-Za-z_]/.test(text) || /secrets:\s*inherit/.test(text)) problems.push('holds a secret; the resume workflow needs none (the job token is enough)');
+  if (/^\s*ref:\s*\S/m.test(text)) problems.push('checks out a named ref; it must run main\'s script');
+  if (/actions\/checkout@/.test(text) && !/persist-credentials:\s*false/.test(text)) problems.push('the checkout must set persist-credentials: false');
+  if (!/^\s*run:\s*node scripts\/claudeResume\.js\s*$/m.test(text)) problems.push('the job must run exactly: node scripts/claudeResume.js');
+  if (!/group:\s*claude-resume\b/.test(text) || /cancel-in-progress:\s*true/.test(text)) problems.push('runs must queue one at a time under the group claude-resume and never cancel in progress, so one request cannot start twice');
+  code.forEach((l) => {
+    if (/\bgh\s+workflow\b|\bgh\s+run\b|\bgit\s+push\b|\bgh pr (merge|review)\b|--approve|--admin|firebase deploy/.test(l)) problems.push(`starts, pushes, merges or approves from the workflow file (only scripts/claudeResume.js starts a run): ${l.trim()}`);
+    if (/\bset\s+-[a-z]*x|xtrace/.test(l)) problems.push(`turns on shell tracing: ${l.trim()}`);
+  });
+  let inRun = false; let runIndent = 0;
+  code.forEach((l) => {
+    const m = l.match(/^(\s*)(?:-\s+)?run:\s*(.*)$/);
+    if (m) { inRun = true; runIndent = m[1].length; if (/\$\{\{/.test(m[2])) problems.push(`an expression inside a run: line (pass it through env:): ${l.trim()}`); return; }
+    if (inRun && indentOf(l) <= runIndent) inRun = false;
+    if (inRun && /\$\{\{/.test(l)) problems.push(`an expression inside a run: block (pass it through env:): ${l.trim()}`);
+  });
+  return [...new Set(problems)];
+}
+
+/* money.yml (notify-build-2, item 14): the report-only mutation job (the Stryker ledger step, about 37 minutes a run and
+ * two-thirds of all CI time) runs nightly and by hand, never on a push. Same thresholds, still report only. */
+function checkMoney(src) {
+  const lines = src.replace(/\r\n/g, '\n').split('\n');
+  const code = lines.filter((l) => !isBlankOrComment(l)).map(stripComment);
+  const problems = [];
+  const trigs = triggers(lines);
+  const keys = trigs.map((x) => x.key);
+  if (!keys.includes('schedule')) problems.push('the mutation job needs a nightly schedule');
+  if (!keys.includes('workflow_dispatch')) problems.push('the mutation job needs workflow_dispatch');
+  const crons = [...code.join('\n').matchAll(/cron:\s*['"]([^'"]+)['"]/g)].map((m) => m[1].trim());
+  if (crons.length !== 1 || !/^[0-5]?\d ([0-9]|1\d|2[0-3]) \* \* \*$/.test(crons[0] || '')) problems.push(`mutation must run once a night, one cron like '23 7 * * *' (found: ${crons.join(' | ') || 'none'})`);
+  const jobsBlock = topBlock(lines, 'jobs');
+  const jobs = jobsBlock ? children(jobsBlock.body) : [];
+  const mut = jobs.find((j) => j.key === 'mutation');
+  if (!mut) { problems.push('has no mutation job'); return problems; }
+  const cond = (children(mut.body).find((c) => c.key === 'if') || { value: '' }).value;
+  if (!/github\.event_name\s*==\s*'schedule'/.test(cond) || !/github\.event_name\s*==\s*'workflow_dispatch'/.test(cond) || /push/.test(cond)) problems.push("the mutation job must run only on schedule or workflow_dispatch (if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'), never on a push");
+  ['flows', 'types'].forEach((n) => {
+    const j = jobs.find((x) => x.key === n);
+    if (!j) problems.push(`the ${n} job is missing`);
+    else if (/github\.event_name/.test(((children(j.body).find((c) => c.key === 'if') || { value: '' }).value))) problems.push(`the ${n} job must keep running on every push (it is blocking); only mutation moves`);
+  });
+  const mt = mut.body.filter((l) => !isBlankOrComment(l)).map(stripComment).join('\n');
+  if (/continue-on-error:\s*false/.test(mt)) problems.push('mutation must stay report only');
+  if (!/node money-checks\/mutation-report\.cjs/.test(mt) || !/stryker run money-checks\/stryker\.paper\.mjs/.test(mt) || !/stryker run money-checks\/stryker\.ledger\.mjs/.test(mt)) problems.push('mutation must still run both Stryker configs and print the report (same thresholds)');
+  return problems;
 }
 
 /* ---------------- self-test: the guard must catch the F1 shape ---------------- */
@@ -696,7 +871,7 @@ t('self-test: the final message pasted into a shell command is caught',
 t('self-test: the ping job losing if: always() is caught',
   crBreak('    if: always() && github.ref', '    if: success() && github.ref').some((p) => /if: always/.test(p)));
 t('self-test: the ping job not waiting for the Claude job is caught',
-  crBreak('    needs: [claude, openpr]\n', '').some((p) => /the ping job must wait for the Claude job \(needs:\)/.test(p)));
+  crBreak('    needs: [claude, openpr, retry]\n', '').some((p) => /the ping job must wait for the Claude job \(needs:\)/.test(p)));
 t('self-test: the ping job with write access to contents is caught',
   crBreak('      contents: read\n      pull-requests: write', '      contents: write\n      pull-requests: write').some((p) => /write only pull-requests/.test(p)));
 t('self-test: the ping job with no permissions block is caught',
@@ -764,7 +939,9 @@ t('self-test: the openpr job merging is caught',
 t('self-test: the openpr job with wider permissions is caught',
   crBreak(/(\n  openpr:[\s\S]*?permissions:\n      pull-requests: write[^\n]*\n      contents: )read/, '$1write').some((p) => /openpr job permissions/.test(p)));
 t('self-test: the ping job not waiting for the openpr job is caught',
-  crBreak('    needs: [claude, openpr]\n', '    needs: claude\n').some((p) => /needs: \[claude, openpr\]/.test(p)));
+  crBreak('    needs: [claude, openpr, retry]\n', '    needs: [claude, retry]\n').some((p) => /needs: \[claude, openpr, retry\]/.test(p)));
+t('self-test: the ping job not waiting for the retry job is caught',
+  crBreak('    needs: [claude, openpr, retry]\n', '    needs: [claude, openpr]\n').some((p) => /needs: \[claude, openpr, retry\]/.test(p)));
 t('self-test: the webhook address written into the workflow is caught',
   crBreak('PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}', 'PING_URL: https://api2.cursor.sh/automations/webhook/x').some((p) => /public/.test(p)));
 t('self-test: the ping step with no address variable is caught',
@@ -779,6 +956,70 @@ t('self-test: cancelling a run in progress is caught',
   crBreak('cancel-in-progress: false', 'cancel-in-progress: true').some((p) => /cancels a Claude run/.test(p)));
 t('self-test: the Claude job not passing the branch to the ping job is caught',
   crBreak('      branch: ${{ steps.plan.outputs.name }}\n', '').some((p) => /pass branch/.test(p)));
+
+/* notify-build-2 item 1: Claude may merge origin/main into its own branch. Rebase and force push stay banned. */
+CLAUDE_RUN_ALLOW_MERGE.forEach((rule) => {
+  t(`claude-run allows Bash(${rule})`, crSrc.includes(`Bash(${rule})`));
+  t(`self-test: claude-run losing the Bash(${rule}) allow is caught`,
+    crBreak(`Bash(${rule}),`, '').some((p) => new RegExp('allowedTools is missing: ' + rule.replace(/[*.\/]/g, '\\$&')).test(p)));
+});
+t('self-test: claude-run denying git merge again is caught',
+  crBreak('Bash(git rebase:*),', 'Bash(git rebase:*),Bash(git merge:*),').some((p) => /denies git merge/.test(p)));
+t('self-test: claude-run allowing every git merge is caught',
+  crBreak('Bash(git merge origin/main:*)', 'Bash(git merge:*)').some((p) => /too wide: Bash\(git merge:\*\)/.test(p)));
+t('self-test: claude-run allowing any git fetch is caught',
+  crBreak('Bash(git fetch origin main)', 'Bash(git fetch:*)').some((p) => /too wide: Bash\(git fetch:\*\)/.test(p)));
+t('self-test: claude-run allowing git rebase is caught',
+  crBreak('Bash(git switch:*)', 'Bash(git rebase:*)').some((p) => /rebase stays banned/.test(p)));
+t('self-test: claude-run losing the rebase deny is caught',
+  crBreak('Bash(git rebase:*),', '').some((p) => /missing: git rebase/.test(p)));
+t('self-test: claude-run losing the force-push deny is caught',
+  crBreak('Bash(git push --force:*),', '').some((p) => /missing: git push --force/.test(p)));
+t('self-test: claude-run losing the "resolve conflicts by merging origin/main" prompt line is caught',
+  crBreak(/resolve the conflicts by merging origin\/main/i, 'resolve the conflicts somehow').some((p) => /merging origin\/main/.test(p)));
+t('self-test: claude-run losing the Blocked: prompt line is caught',
+  crBreak('first line of your final message with Blocked:', 'final message').some((p) => /Blocked:/.test(p)));
+
+/* notify-build-2 items 3 and 11: one automatic retry, decided by a job that cannot start anything. */
+t('claude-run.yml has the retry input on both triggers and a retry job that only decides', checkClaudeRun(crSrc).filter((p) => /retry/i.test(p)).length === 0);
+t('self-test: claude-run without the retry job is caught',
+  crBreak('\n  retry:\n', '\n  retry2:\n').some((p) => /no retry job/.test(p)));
+t('self-test: claude-run without the retry input is caught',
+  crBreak(/      retry:\n        description:[^\n]*\n        required: false\n        type: boolean\n        default: false\n/, '').some((p) => /no retry input/.test(p)));
+t('self-test: a retry input that defaults to true is caught',
+  crBreak('        type: boolean\n        default: false', '        type: boolean\n        default: true').some((p) => /must default to false/.test(p)));
+t('self-test: the retry job not waiting for the openpr job is caught',
+  crBreak(/(\n  retry:\n)    needs: \[claude, openpr\]\n/, '$1    needs: claude\n').some((p) => /retry job must wait for the claude and openpr/.test(p)));
+t('self-test: the retry job losing if: always() is caught',
+  crBreak(/(\n  retry:\n    needs: \[claude, openpr\]\n    if: )always\(\) && /, '$1').some((p) => /retry job must run with if: always/.test(p)));
+t('self-test: the retry job with write permissions is caught',
+  crBreak(/(\n  retry:[\s\S]*?permissions:\n      contents: read\n      pull-requests: )read/, '$1write').some((p) => /retry job permissions/.test(p)));
+t('self-test: the retry job holding a secret is caught',
+  crBreak(/(\n  retry:[\s\S]*?          GH_TOKEN: )\$\{\{ github\.token \}\}/, '$1${{ secrets.CLAUDE_PUSH_TOKEN }}').some((p) => /retry job holds a secret|holds CLAUDE_PUSH_TOKEN/.test(p)));
+t('self-test: the retry job starting a workflow is caught',
+  crBreak('run: node scripts/claudeRetry.js', 'run: gh workflow run claude-run.yml && node scripts/claudeRetry.js').some((p) => /must not start workflows|exactly: node scripts\/claudeRetry/.test(p)));
+t('self-test: the retry job running something else is caught',
+  crBreak('run: node scripts/claudeRetry.js', 'run: node scripts/other.js').some((p) => /exactly: node scripts\/claudeRetry\.js/.test(p)));
+t('self-test: the retry job checking out another ref is caught',
+  crBreak(/(\n  retry:[\s\S]*?persist-credentials: false)/, '$1\n          ref: ${{ needs.claude.outputs.branch }}').some((p) => /retry job checks out a named ref/.test(p)));
+t('self-test: the brief pasted into the retry job run: block is caught',
+  crBreak('run: node scripts/claudeRetry.js', 'run: echo ${{ inputs.prompt }} && node scripts/claudeRetry.js').some((p) => /expression inside a run/.test(p)));
+t('self-test: the retry job without a timeout is caught',
+  crBreak(/(\n  retry:[\s\S]*?)\n    timeout-minutes: \d+/, '$1').some((p) => /retry job needs timeout-minutes/.test(p)));
+t('self-test: the request artifact kept for under 8 days is caught',
+  crBreak('retention-days: 10', 'retention-days: 2').some((p) => /kept 8 to 30 days/.test(p)));
+t('self-test: the request uploaded under another name is caught',
+  crBreak('name: claude-request', 'name: other').some((p) => /named claude-request/.test(p)));
+t('self-test: an unpinned upload-artifact is caught',
+  crBreak(/actions\/upload-artifact@[0-9a-f]{40}/, 'actions/upload-artifact@v5').some((p) => /not pinned/.test(p)));
+t('self-test: the Claude job losing the denials output is caught',
+  crBreak('      denials: ${{ steps.final.outputs.denials }}\n', '').some((p) => /denials/.test(p)));
+t('self-test: the ping step without the ntfy fallback is caught',
+  crBreak('          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}\n', '').some((p) => /fall(s)? back to Peter/.test(p)));
+t('self-test: the ntfy topic on another job is caught',
+  crBreak('          RUN_ID: ${{ github.run_id }}\n', '          RUN_ID: ${{ github.run_id }}\n          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}\n').some((p) => /only the ping job may|one env: line only/.test(p)));
+t('self-test: the ntfy topic read outside an env: line is caught',
+  crBreak('NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}', 'NTFY_TOPIC: x-${{ secrets.NTFY_TOPIC }}').some((p) => /env: line/.test(p)));
 
 /* ---------------- the real workflows ---------------- */
 const dir = path.join(__dirname, '..', '.github', 'workflows');
@@ -910,6 +1151,79 @@ t('self-test: notify running Claude is caught',
   cnBreak(/actions\/checkout@[0-9a-f]{40}/, 'anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23').some((p) => /no LLM/.test(p)));
 t('self-test: notify with an unpinned action is caught',
   cnBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
+
+/* claude-resume.yml: the only workflow that starts a Claude run, so the narrowest. */
+const crsPath = path.join(dir, 'claude-resume.yml');
+const crsSrc = fs.existsSync(crsPath) ? fs.readFileSync(crsPath, 'utf8') : '';
+const crsBreak = (from, to) => checkClaudeResume(crsSrc.replace(from, to));
+t('claude-resume.yml exists', crsSrc.length > 0);
+t('claude-resume.yml: main only, actions write and nothing else, no secret, main\'s script, one at a time', crsSrc.length > 0 && checkClaudeResume(crsSrc).length === 0);
+if (crsSrc) checkClaudeResume(crsSrc).forEach((p) => console.log('       - ' + p));
+t('claude-resume.yml: passes the general main-only rule', crsSrc.length > 0 && checkWorkflow('claude-resume.yml', crsSrc).length === 0);
+t('self-test: resume without the main gate is caught',
+  crsBreak("github.ref == 'refs/heads/main'", "github.event_name != ''").some((p) => /does not require github\.ref/.test(p)));
+t('self-test: resume with the main gate joined by || is caught',
+  crsBreak("github.ref == 'refs/heads/main'", "github.ref == 'refs/heads/main' || true").some((p) => /\|\|/.test(p)));
+t('self-test: resume starting on push is caught',
+  crsBreak('  workflow_dispatch:', '  push:\n  workflow_dispatch:').some((p) => /must start only on/.test(p)));
+t('self-test: resume with a second schedule is caught',
+  crsBreak(/(    - cron: '[^']*')/, "$1\n    - cron: '*/15 * * * *'").some((p) => /hourly/.test(p)));
+t('self-test: resume every 15 minutes is caught',
+  crsBreak(/cron: '[^']*'/, "cron: '*/15 * * * *'").some((p) => /hourly/.test(p)));
+t('self-test: resume with wider permissions is caught',
+  crsBreak('  actions: write', '  actions: write\n  contents: write').some((p) => /permissions must be exactly/.test(p)));
+t('self-test: resume without actions write is caught',
+  crsBreak('  actions: write', '  actions: read').some((p) => /permissions must be exactly/.test(p)));
+t('self-test: resume holding a secret is caught',
+  crsBreak('GH_TOKEN: ${{ github.token }}', 'GH_TOKEN: ${{ secrets.CLAUDE_PUSH_TOKEN }}').some((p) => /holds a secret/.test(p)));
+t('self-test: resume checking out another ref is caught',
+  crsBreak('persist-credentials: false', 'persist-credentials: false\n          ref: ${{ github.event.workflow_run.head_sha }}').some((p) => /named ref/.test(p)));
+t('self-test: resume running a different command is caught',
+  crsBreak('run: node scripts/claudeResume.js', 'run: node scripts/other.js').some((p) => /exactly: node scripts\/claudeResume/.test(p)));
+t('self-test: resume starting a workflow from the file is caught',
+  crsBreak('run: node scripts/claudeResume.js', 'run: gh workflow run claude-run.yml').some((p) => /starts, pushes/.test(p)));
+t('self-test: resume cancelling in progress is caught',
+  crsBreak('cancel-in-progress: false', 'cancel-in-progress: true').some((p) => /never cancel/.test(p)));
+t('self-test: resume with no timeout is caught',
+  crsBreak(/\n    timeout-minutes: \d+/, '').some((p) => /timeout-minutes of 15 or less/.test(p)));
+t('self-test: resume with an unpinned action is caught',
+  crsBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
+t('self-test: resume listening to other workflows is caught',
+  crsBreak('workflows: ["Claude run", "Claude issue"]', 'workflows: ["Claude run", "Claude issue", "Secret scan"]').some((p) => /exactly "Claude run" and "Claude issue"/.test(p)));
+t('self-test: an expression pasted into the resume run: line is caught',
+  crsBreak('run: node scripts/claudeResume.js', 'run: node scripts/claudeResume.js "${{ github.event.workflow_run.id }}"').some((p) => /inside a run: line/.test(p)));
+t('self-test: resume running Claude is caught',
+  crsBreak(/actions\/checkout@[0-9a-f]{40}/, 'anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23').some((p) => /runs Claude/.test(p)));
+
+/* claude-notify.yml: the coordinator fallback (item 6). */
+t('self-test: notify without the coordinator secret (no fallback channel) is caught',
+  cnBreak('          SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}\n', '').some((p) => /SITEPLUMB_WORK_READY_SECRET through an env: line/.test(p)));
+t('self-test: notify without the coordinator address variable is caught',
+  cnBreak('          PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}\n', '').some((p) => /vars\.SITEPLUMB_WORK_READY_URL/.test(p)));
+t('self-test: notify reading the coordinator secret outside an env: line is caught',
+  cnBreak('SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}', 'SITEPLUMB_WORK_READY_SECRET: x-${{ secrets.SITEPLUMB_WORK_READY_SECRET }}').some((p) => /env: line/.test(p)));
+
+/* money.yml: the report-only mutation job is nightly, not per push (item 14). */
+const moneyPath = path.join(dir, 'money.yml');
+const moneySrc = fs.existsSync(moneyPath) ? fs.readFileSync(moneyPath, 'utf8') : '';
+const moneyBreak = (from, to) => checkMoney(moneySrc.replace(from, to));
+t('money.yml exists', moneySrc.length > 0);
+t('money.yml: mutation runs nightly and by hand only, flows and types still run on every push', moneySrc.length > 0 && checkMoney(moneySrc).length === 0);
+if (moneySrc) checkMoney(moneySrc).forEach((p) => console.log('       - ' + p));
+t('self-test: mutation with no schedule is caught',
+  moneyBreak(/  schedule:\n    - cron: '[^']*'[^\n]*\n/, '').some((p) => /nightly schedule/.test(p)));
+t('self-test: mutation without workflow_dispatch is caught',
+  moneyBreak('  workflow_dispatch:\n', '').some((p) => /workflow_dispatch/.test(p)));
+t('self-test: mutation running on every push again is caught',
+  moneyBreak(/    if: github\.event_name == 'schedule'[^\n]*\n/, '').some((p) => /must run only on schedule or workflow_dispatch/.test(p)));
+t('self-test: mutation allowed on push is caught',
+  moneyBreak("github.event_name == 'workflow_dispatch'", "github.event_name == 'push'").some((p) => /must run only on schedule or workflow_dispatch/.test(p)));
+t('self-test: a mutation schedule every few minutes is caught',
+  moneyBreak(/cron: '[^']*'/, "cron: '*/5 * * * *'").some((p) => /once a night/.test(p)));
+t('self-test: the blocking flows job being moved off push is caught',
+  moneyBreak(/(  flows:\n)/, "$1    if: github.event_name == 'schedule'\n").some((p) => /flows job must keep running/.test(p)));
+t('self-test: dropping the mutation report step is caught',
+  moneyBreak('node money-checks/mutation-report.cjs', 'node money-checks/other.cjs').some((p) => /same thresholds/.test(p)));
 
 /* The guard runs on every push and pull request, so a new workflow cannot skip it. */
 const guardWf = files.includes('workflow-guard.yml') ? fs.readFileSync(path.join(dir, 'workflow-guard.yml'), 'utf8') : '';

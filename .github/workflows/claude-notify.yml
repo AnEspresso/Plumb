@@ -75,4 +75,7 @@ jobs:
           WF_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           WF_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          # The fallback when ntfy refuses a push: the coordinator bot's webhook (the address is a repo variable).
+          SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}
+          PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}
         run: node scripts/claudeNotify.js
