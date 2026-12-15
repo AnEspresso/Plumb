@@ -62,6 +62,9 @@ unsafe('safeChange.js itself', ['scripts/safeChange.js'], '', /guard|safeChange/
 unsafe('the weakened-test detector', ['scripts/weakenedTests.js'], '', /enforce the harness rules/);
 unsafe('the weakened-test detector test', ['scripts/harness-tests/weakenedTests.test.js'], '', /enforce the harness rules/);
 unsafe('the auto-merge decision script', ['scripts/autoMerge.js'], '', /enforce the harness rules/);
+unsafe('the release check', ['scripts/releaseCheck.js'], '', /enforce the harness rules/);
+unsafe('the bump script', ['scripts/bump.js'], '', /enforce the harness rules/);
+unsafe('the release check test', ['scripts/harness-tests/releaseCheck.test.js'], '', /enforce the harness rules/);
 unsafe('the label gate script', ['scripts/claudeIssueGate.js'], '', /enforce the harness rules/);
 unsafe('the done ping script (holds the webhook secret)', ['scripts/workReadyPing.js'], '', /enforce the harness rules|secret/);
 unsafe('the sweep script', ['scripts/sweepUnreported.js'], '', /enforce the harness rules/);
