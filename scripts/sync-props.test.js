@@ -99,9 +99,6 @@ function Run(label, opts) {
 }
 async function closeCur(R) {
   if (!R.cur) return;
-  /* a write whose ack was lost: the main property keeps the app open until it has retried (the stuck guard, 8 s); closing
-     it before then is known failure K3 below */
-  if (R.opts.retryBeforeClose && J('__F.writes.some(function(x){return x.lostAck;})')) await run(w, RECONNECT);
   $('(function(){window.__parkHeld=__F.held;__F.held=[];__F.park();__F.gen++;return true;})()');
   R.ph[R.cur].held = w.__parkHeld; w.__parkHeld = null;
   R.cur = null;
@@ -214,7 +211,24 @@ async function play(cmds, label, o) {
   await closeCur(R);
   $(RESET_PAGE + 'true');
   seedServer(o);
-  for (const c of cmds) await step(R, c);
+  R.retried = [];
+  let core = -1;
+  for (const c of cmds) {
+    if (c.ph) core++;
+    const before = J('__F.lostAck');
+    await step(R, c);
+    /* a write whose ack was lost: the app reads it as no signal ("Offline · saved here") and sends again when the signal
+       returns. With o.ackRetry the phone gets its signal back right after that step; the run without faults gets the same
+       signal-back at the same steps (o.retryAt), so the two runs differ only by the fault. A teammate changing the record
+       before the signal is back is known failure K3. */
+    const lost = J('__F.lostAck') < before;
+    if (R.cur && ((o.ackRetry && lost) || (o.retryAt && o.retryAt.includes(core)))) {
+      if (lost) R.retried.push(core);
+      $("__F.online();window.dispatchEvent(new Event('online'));true");
+      R.ph[R.cur].net = 'on';
+      await run(w, RECONNECT);
+    }
+  }
   const end = await quiesce(R);
   R.end = end;
   R.thrown = w.__thrown.splice(0).concat(w.__clk.errs.splice(0));
@@ -324,21 +338,21 @@ const KNOWN = [
     where: 'Sync.subscribe house-record pull (app/plumb.html, the Object.keys(pm).forEach loop): a field the server copy does not have never sets kept, so sh.meta is stamped with this phone\'s copy and the change is never pushed.',
     main: 'the main property seeds house p2 with a schedule (a rough-in window), so a first-ever house field is left to K1.',
     s: { cmds: [{ t: 'off', ph: 'A', flaky: false }, { t: 'win', ph: 'A', sid: 'p2', day: 1 }, { t: 'off', ph: 'B', flaky: false }], faults: [] },
-    opts: { bare: true, retryBeforeClose: true }, check: R => checkLost(R).concat(checkCleared(R)) },
+    opts: { bare: true, ackRetry: true }, check: R => checkLost(R).concat(checkCleared(R)) },
   { id: 'K2', title: 'When two builders edit the same note, the keep-both copy ("Your version: ...") is signed with the note\'s original author, not the person who made that edit (the shared vocabulary: keep-both keeps both "with the writer\'s name").',
     where: 'Sync._keepBoth, items: n.by=loc.by||who (keepNote, used for bookings, selections and stage windows, signs with the writer).',
     main: 'the main property checks every edit survives (as the note or as its copy), and leaves who the copy is signed by to K2.',
     s: { cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: true }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [] },
-    opts: { retryBeforeClose: true }, check: R => checkCopySigned(R) },
-  { id: 'K3', title: 'A save the server accepted but whose answer was lost, on an app closed before it retried: after a teammate (who saw it) changes the same note, reopening the phone makes a "Your version" copy of the already saved, already replaced edit. Nothing is lost, but a lost ack changes the result.',
+    opts: { ackRetry: true }, check: R => checkCopySigned(R) },
+  { id: 'K3', title: 'A save the server accepted but whose answer was lost: the phone shows "Offline · saved here" and waits. If a teammate (who saw the save) changes the same note before this phone sends again, this phone then makes a "Your version" copy of its already saved, already replaced edit. Nothing is lost, but a lost ack changes the result.',
     where: 'the pull keep-both test (prev[key] is still the old sync base because the ack never came back). Note: netfake models a lost ack as the write landing and the promise failing; the real Firestore SDK resends an unacknowledged write instead, which could overwrite the teammate\'s edit. Either way the outcome differs from the run without the lost ack.',
-    main: 'the main property keeps an app open after a lost ack until it has retried (8 s), and leaves "closed before the retry" to K3.',
+    main: 'the main property gives a phone that lost an ack its signal back right after that step (the app then sends again; the run without faults gets the same signal-back), and leaves "a teammate changes it first" to K3.',
     s: { cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [{ at: 0, t: 'lostAck' }] },
-    opts: { retryBeforeClose: false }, check: null },
+    opts: { ackRetry: false }, check: null },
 ];
 
 /* ---------- main ---------- */
-const MAIN = { bare: false, retryBeforeClose: true };
+const MAIN = { bare: false, ackRetry: true };
 (async () => {
   const t0 = Date.now();
   await page();
@@ -354,7 +368,7 @@ const MAIN = { bare: false, retryBeforeClose: true };
   /* one scenario: played with its faults (lost acks, doubled writes) and without; returns every broken promise */
   async function problems(s, opts, check) {
     const A = await play(withFaults(s), 'with faults', opts); A.keepCap = keepCap;
-    const B = await play(s.cmds, 'without faults', opts); B.keepCap = keepCap;
+    const B = await play(s.cmds, 'without faults', Object.assign({}, opts, { ackRetry: false, retryAt: A.retried })); B.keepCap = keepCap;
     const bad = [];
     for (const R of [A, B]) {
       const tag = p => '[' + R.label + '] ' + p;
