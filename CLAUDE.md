@@ -1,0 +1,33 @@
+# SitePlumb rules for Claude
+
+SitePlumb is a phone-first app for custom homebuilders: one live book per house for the builder, crew and homeowner. App in `app/`, marketing site at the repo root. `TOOLS.md` has the rest of the tooling; `HANDOFF.md` has the hard-won lessons.
+
+## Commands (repo root)
+- `npm ci`: install the pinned test packages. A fresh worktree needs only this and the next line.
+- `npm run sim`: the main logic check (jsdom, about 9 minutes). Run it before any app PR.
+- `npm run bump -- <version> "<subtitle>"`: the release edits (version, `app/sw.js` cache, `app/index.html` copy, changelog). Never by hand.
+- `npm run releasecheck`: the pre-merge version check CI runs. Pass `-- --base main`.
+- `npm run suppressions`: no new empty `catch` and no new lint or type suppression.
+- `npm run harness`: tests for the CI tooling in `scripts/harness-tests/`.
+- `node scripts/workflowGuard.test.js`: run it after any change under `.github/workflows/`.
+
+## Rules that need judgment
+1. **Make the builder look good.** Crews and homeowners get clarity; the builder gets the credit and keeps control. Anything that could embarrass a builder (a "running behind" line, crew payment status) is off by default and the builder's choice. Credit for good work, never ratings or shaming.
+2. **Privacy by role.** Crews never see money. Each person receives only what is shared with them, and the server rules enforce it, not just the screen.
+3. **Money is integer cents.** Editing money never silently rewrites history; approvals and invoices only add lines.
+4. **No estimating, takeoff, CRM, POs, time tracking or bill capture.** Every feature must serve the three places (the book, the house, the office) and pass the older-builder test, or it waits.
+5. **Plain builder language** in the app and in every note to Peter: professional, never jargon or overly casual. Numbered, tap-by-tap steps. No apostrophes, semicolons or backslashes in changelog text.
+6. **Bugs are fixed test-first.** Write the check, show it fails on the old code, then fix it. Fix the root cause, and turn any repeated mistake into an automatic check, not a note.
+7. **Phones work with a bad signal.** Core jobsite tasks work offline and sync later without losing or overwriting edits.
+
+## Who decides
+- Peter approves every merge. Bots never push to `main`, never merge their own work, never force-push.
+- Never publish Firestore or Storage rules. Peter does it himself, after the app PR, through the `Publish rules` workflow. A rules change is a separate PR.
+- Never weaken, skip or remove a check (tests, gitleaks, coverage or mutation thresholds), and never loosen a workflow trigger.
+- Never write a secret into any file, note or log.
+- Money, sync, security rules, auth and offline changes need a brief from Peter. If your task touches them and has none, stop and say so.
+- Blocked (a missing key or file, a tool failing silently, an unclear spec)? Write one dated line in the problem log (`/workspace/claude-problems.md` on Peter's box, or the PR body on a cloud run) and stop. Do not guess.
+
+## Every PR
+- One small PR against `main`. App PRs run `npm run bump` and pass `npm run sim`.
+- The body answers "Is this how Lauren Tan would fix it?": root cause, the check that now catches it, proof it works, and a lever rather than a workaround.
