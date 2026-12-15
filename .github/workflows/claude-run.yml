@@ -6,6 +6,13 @@ name: Claude run
 # rules and never starts another workflow. Peter approves, Projects Manager merges.
 # It holds the Claude login token (CLAUDE_CODE_OAUTH_TOKEN), so by the workflow guard it runs
 # only when started from main. `branch` is only the branch the work starts from.
+# Limits: the Claude step stops after 75 minutes or 200 turns and the whole job after 90 minutes, far inside
+# GitHub's 6 hour cap. Work that was not finished is pushed to claude/wip-<name> so it can be picked up
+# again on the box. When the run ends, one last job (on a fresh runner, never next to Claude's checkout)
+# waits for the pull request's checks and sends ONE done ping to the coordinator bot: ready, failed,
+# no_pr or timeout. If a ping is lost, scripts/sweepUnreported.js finds the pull request later.
+# Billing: the Claude step signs in with claude_code_oauth_token, which uses Peter's Claude subscription
+# and not API credits (see TOOLS.md for the line to check in the run log).
 # Every action is pinned to a full commit SHA. scripts/workflowGuard.test.js fails if one is not,
 # if main is not gated, or if the no-push-to-main rules below are weakened.
 on:
@@ -45,6 +52,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      branch: ${{ steps.plan.outputs.name }}
+      timed_out: ${{ steps.save.outputs.timed_out }}
+      wip_branch: ${{ steps.save.outputs.wip_branch }}
     steps:
       - name: Check the inputs and name the branch
         id: plan
@@ -89,9 +100,12 @@ jobs:
         run: |
           set -eu
           echo "main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" >> "$GITHUB_OUTPUT"
+          echo "t0=$(date +%s)" >> "$GITHUB_OUTPUT"
           git switch -c "$BRANCH"
 
       - name: Claude works on the run branch
+        id: claude
+        timeout-minutes: 75
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -118,8 +132,46 @@ jobs:
           claude_args: |
             --model ${{ steps.plan.outputs.model }}
             --effort ${{ steps.plan.outputs.effort }}
+            --max-turns 200
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ steps.plan.outputs.name }}),Bash(git push -u origin ${{ steps.plan.outputs.name }}),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(node:*),Bash(npm ci:*),Bash(npm test:*)"
             --disallowedTools "Bash(git push origin main:*),Bash(git push origin HEAD:main:*),Bash(git push origin HEAD:refs/heads/main:*),Bash(git push origin :main:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push --delete:*),Bash(git push --mirror:*),Bash(git push --all:*),Bash(git push --tags:*),Bash(git merge:*),Bash(git rebase:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh workflow:*),Bash(gh run:*),Bash(gh api:*),Bash(gh secret:*),Bash(firebase:*),Bash(gcloud:*)"
+
+      - name: Save unfinished work, and say if the run timed out
+        id: save
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.plan.outputs.name }}
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          STARTED: ${{ steps.start.outputs.t0 }}
+          STEP_LIMIT_MIN: '75'
+        run: |
+          set -u
+          [ -n "$BRANCH" ] || exit 0
+          NOW=$(date +%s)
+          ELAPSED=$(( NOW - ${STARTED:-$NOW} ))
+          TIMED_OUT=false
+          if [ "$CLAUDE_OUTCOME" = cancelled ] || { [ "$CLAUDE_OUTCOME" != success ] && [ "$ELAPSED" -ge $(( STEP_LIMIT_MIN * 60 - 90 )) ]; }; then TIMED_OUT=true; fi
+          echo "timed_out=$TIMED_OUT" >> "$GITHUB_OUTPUT"
+          [ "$CLAUDE_OUTCOME" != success ] || exit 0
+          # The run did not finish. Keep whatever it did: commit it and push it to claude/wip-<name>
+          # (never the run branch, never main). Git hooks are off because Claude edits this checkout.
+          if [ -z "$(git status --porcelain)" ] && [ "$(git rev-list --count HEAD --not --remotes)" = 0 ]; then
+            echo "Nothing to save: no unsaved changes and no unpushed commits."; exit 0
+          fi
+          NAME="${BRANCH#claude/}"
+          WIP="claude/wip-$NAME"
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" GIT_CONFIG_KEY_1=core.hooksPath GIT_CONFIG_VALUE_1=/dev/null
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q --no-verify -m "WIP: run stopped before it finished ($CLAUDE_OUTCOME)" || true
+          if git push origin "HEAD:refs/heads/claude/wip-$NAME"; then
+            echo "wip_branch=$WIP" >> "$GITHUB_OUTPUT"
+            echo "Saved the unfinished work on $WIP. Pick it up on the box: git fetch origin $WIP"
+          else
+            echo "::warning::could not push the unfinished work to $WIP"
+          fi
 
       - name: Check that main did not move
         if: always()
@@ -154,3 +206,33 @@ jobs:
           else
             gh pr list --head "$BRANCH" --state all --json url --jq '.[].url' | sed 's/^/Pull request: /'
           fi
+
+  # The one done ping. Its own runner: the secret is never next to Claude's checkout, and the script is
+  # the one on main. A failed, timed-out or PR-less run still pings (if: always()).
+  ping:
+    needs: claude
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      pull-requests: write   # one marker comment, so the daily sweep knows this PR was reported
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Send the one done ping
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ needs.claude.outputs.branch }}
+          JOB_RESULT: ${{ needs.claude.result }}
+          TIMED_OUT: ${{ needs.claude.outputs.timed_out }}
+          WIP_BRANCH: ${{ needs.claude.outputs.wip_branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}
+          PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}
+        run: node scripts/workReadyPing.js

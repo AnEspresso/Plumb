@@ -17,6 +17,7 @@
     "pushtest": "node functions/push.test.js",
     "fixmemberrow": "node scripts/fixMemberRow.test.mjs",
     "workflowguard": "node scripts/workflowGuard.test.js",
+    "harness": "for f in scripts/harness-tests/*.test.js; do node \"$f\" || exit 1; done",
     "fncheck": "firebase emulators:exec --only firestore --project demo-plumb-rules \"node fncheck.js\"",
     "moneyflows": "node app/moneyflows.js",
     "moneytrail": "node functions/moneyTrail.test.js",
