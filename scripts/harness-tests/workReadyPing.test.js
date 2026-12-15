@@ -80,6 +80,7 @@ const deps = (st, logs) => ({ gh: fakeGh(st), sleep: async () => {}, now: (() =>
   t('body: files are capped at 50', ping.buildBody({ source: 'github', item: 'x', status: 'ready', checks: 'pass', files: Array.from({ length: 80 }, (_, i) => 'f' + i), runUrl: 'r' }).files.length === 50);
   t('body: a wip branch rides along only when there is one', ping.buildBody({ source: 'github', item: 'x', status: 'timeout', checks: 'none', files: [], runUrl: 'r', wipBranch: 'claude/wip-x' }).wip_branch === 'claude/wip-x'
     && !('wip_branch' in body));
+  t('body: final_message rides along only when there is one', ping.buildBody({ source: 'github', item: 'x', status: 'failed', checks: 'none', files: [], runUrl: 'r', finalMessage: 'hi' }).final_message === 'hi' && !('final_message' in body));
   t('item name drops the claude/ prefix', ping.itemName('claude/fix-thing-77') === 'fix-thing-77' && ping.itemName('') === 'unknown');
 
   /* ---- post ---- */
@@ -148,6 +149,22 @@ const deps = (st, logs) => ({ gh: fakeGh(st), sleep: async () => {}, now: (() =>
     await ping.run(baseEnv(s.url, { JOB_RESULT: 'failure', TIMED_OUT: 'true', WIP_BRANCH: 'claude/wip-fix-thing-77' }), deps(st, logs));
     const sent = JSON.parse(s.hits[0].body);
     t('run: a timed-out run pings timeout and names the saved work-in-progress branch', sent.status === 'timeout' && sent.wip_branch === 'claude/wip-fix-thing-77');
+    s.srv.close();
+  }
+  {
+    const s = await server(200); const st = { pr: PR, checks: [[{ bucket: 'pass' }]] }; const logs = [];
+    const FM = 'I fixed K1 but could not push. token ghp_' + 'Zx7'.repeat(12);
+    await ping.run(baseEnv(s.url, { FINAL_MESSAGE: JSON.stringify(FM) }), deps(st, logs));
+    const sent = JSON.parse(s.hits[0].body);
+    t('run: the final message rides along as final_message, cleaned again', /could not push/.test(sent.final_message) && !sent.final_message.includes('ghp_Zx7'));
+    t('run: every old field is still there with the final message added', ['source', 'item', 'status', 'pr_url', 'checks', 'files', 'run_url'].every((k) => k in sent));
+    s.srv.close();
+  }
+  {
+    const s = await server(200); const st = { pr: null, checks: [[]] }; const logs = [];
+    await ping.run(baseEnv(s.url, { JOB_RESULT: 'failure', FINAL_MESSAGE: '{not json "' }), deps(st, logs));
+    const sent = JSON.parse(s.hits[0].body);
+    t('run: a missing or broken final message still pings, with a plain placeholder', sent.status === 'failed' && typeof sent.final_message === 'string' && /no final message/i.test(sent.final_message));
     s.srv.close();
   }
   {

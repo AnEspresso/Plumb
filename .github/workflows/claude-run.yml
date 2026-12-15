@@ -75,6 +75,7 @@ jobs:
       branch: ${{ steps.plan.outputs.name }}
       timed_out: ${{ steps.save.outputs.timed_out }}
       wip_branch: ${{ steps.save.outputs.wip_branch }}
+      final_message: ${{ steps.final.outputs.final_message }}
     steps:
       - name: Check the inputs and name the branch
         id: plan
@@ -152,8 +153,27 @@ jobs:
             --model ${{ steps.plan.outputs.model }}
             --effort ${{ steps.plan.outputs.effort }}
             --max-turns 200
-            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ steps.plan.outputs.name }}),Bash(git push -u origin ${{ steps.plan.outputs.name }}),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(node:*),Bash(npm ci:*),Bash(npm test:*)"
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ steps.plan.outputs.name }}),Bash(git push -u origin ${{ steps.plan.outputs.name }}),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(node:*),Bash(npm ci:*),Bash(npm test:*),Bash(npm run:*)"
             --disallowedTools "Bash(git push origin main:*),Bash(git push origin HEAD:main:*),Bash(git push origin HEAD:refs/heads/main:*),Bash(git push origin :main:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push --delete:*),Bash(git push --mirror:*),Bash(git push --all:*),Bash(git push --tags:*),Bash(git merge:*),Bash(git rebase:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh workflow:*),Bash(gh run:*),Bash(gh api:*),Bash(gh secret:*),Bash(firebase:*),Bash(gcloud:*)"
+
+      # What Claude ended with, so a run that ends "success" with no push can be explained from the done ping.
+      # The action hides Claude's output, so this reads its execution file. It runs the copy of the script
+      # that is on main (Claude edits this checkout, so the checkout's copy is not trusted), it never fails
+      # the job, and the ping job cleans the text a second time. The text goes to the step summary and to
+      # one job output line (a JSON string), never into a shell command.
+      - name: Say what Claude ended with
+        id: final
+        if: always()
+        continue-on-error: true
+        env:
+          MAIN_SHA: ${{ steps.start.outputs.main }}
+        run: |
+          set -u
+          if [ -n "$MAIN_SHA" ] && git show "$MAIN_SHA:scripts/claudeRunFinalMessage.js" > "$RUNNER_TEMP/claudeRunFinalMessage.js"; then
+            node "$RUNNER_TEMP/claudeRunFinalMessage.js" || echo "::warning::could not read what Claude ended with"
+          else
+            echo "::warning::scripts/claudeRunFinalMessage.js is not on main yet, so the final message was not read"
+          fi
 
       - name: Save unfinished work, and say if the run timed out
         id: save
@@ -251,6 +271,7 @@ jobs:
           JOB_RESULT: ${{ needs.claude.result }}
           TIMED_OUT: ${{ needs.claude.outputs.timed_out }}
           WIP_BRANCH: ${{ needs.claude.outputs.wip_branch }}
+          FINAL_MESSAGE: ${{ needs.claude.outputs.final_message }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}
           PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}
