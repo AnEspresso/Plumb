@@ -5,6 +5,10 @@
 ## What gets logged
 - Every HTTP function that answers 500 first writes one JSON line through `functions/lib/logError.js`:
   `{"severity":"ERROR","message":"plumb function error","fn":"deleteAccount","error":"…"}` (ids and error text only; no tokens, emails or request bodies).
+- A request the caller got wrong answers 4xx and writes one WARNING line instead, which the ERROR alert never matches:
+  `{"severity":"WARNING","message":"plumb bad request","fn":"qbCallback","reason":"missing-params"}` (`logWarning` in the same file).
+  Example: a bot opening the public QuickBooks callback with no sign-in (Dec 6, 2026), Intuit sending `?error=access_denied`
+  after a Cancel, or a used or expired sign-in link. `functions/qbCallback.test.js` holds this rule for every HTTP function.
 - An event trigger that throws is logged at ERROR by the runtime, and its delivery counts as a 5xx.
 - `onRecordDeleted` already logs `severity: ERROR` when a file delete fails.
 
