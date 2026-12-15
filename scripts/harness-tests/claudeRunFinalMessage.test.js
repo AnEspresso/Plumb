@@ -87,13 +87,14 @@ const withFiles = (exec, problems, fn) => {
 
 /* ---- masking ---- */
 {
-  const run = sampleRun({ result: `token ${FAKE_KEY} and ${FAKE_GH} and Authorization: Bearer abc.def.ghi and password=hunter2hunter2 and AKIAABCDEFGHIJKLMNOP and ENVVAL-${'q'.repeat(3)}` });
+  const FAKE_AWS = 'AKIA' + 'ABCDEFGH'.repeat(2).slice(0, 16);
+  const run = sampleRun({ result: `token ${FAKE_KEY} and ${FAKE_GH} and Authorization: Bearer abc.def.ghi and password=hunter2hunter2 and ${FAKE_AWS} and ENVVAL-${'q'.repeat(3)}` });
   const text = withFiles(run, `note ${FAKE_KEY}\n`, (f) => m.build({ execFile: f.e, problemsFile: f.p, env: { GH_TOKEN: 'envvalue-1234567890', OTHER: 'harmless' } }));
   t('a Claude token is masked', !text.includes(FAKE_KEY) && !text.includes('Ab9Ab9Ab9'));
   t('a GitHub token is masked', !text.includes(FAKE_GH));
   t('a Bearer value is masked', !text.includes('abc.def.ghi'));
   t('a key=value password is masked', !text.includes('hunter2hunter2'));
-  t('an AWS-style key id is masked', !text.includes('AKIAABCDEFGHIJKLMNOP'));
+  t('an AWS-style key id is masked', !text.includes(FAKE_AWS));
   t('the same token in the problem log is masked', (text.match(/\*\*\*/g) || []).length >= 5);
   const t2 = withFiles(sampleRun({ result: 'the value was envvalue-1234567890 here' }), null, (f) => m.build({ execFile: f.e, problemsFile: f.p, env: { GH_TOKEN: 'envvalue-1234567890' } }));
   t('the exact value of a secret-named env var is masked', !t2.includes('envvalue-1234567890'));
