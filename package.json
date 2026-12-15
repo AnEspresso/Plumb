@@ -26,7 +26,10 @@
     "money:mutation": "stryker run money-checks/stryker.paper.mjs && stryker run money-checks/stryker.ledger.mjs",
     "bump": "node scripts/bump.js",
     "releasecheck": "node scripts/releaseCheck.js",
-    "suppressions": "node scripts/suppressions.js"
+    "suppressions": "node scripts/suppressions.js",
+    "props": "node scripts/ledger-props.test.js && node scripts/sync-props.test.js",
+    "props:ledger": "node scripts/ledger-props.test.js",
+    "props:sync": "node scripts/sync-props.test.js"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "5.0.2",
@@ -36,6 +39,7 @@
     "@stryker-mutator/core": "10.1.1",
     "@types/node": "26.6.5",
     "axe-core": "4.14.1",
+    "fast-check": "4.11.0",
     "firebase": "12.19.0",
     "firebase-tools": "15.31.0",
     "jsdom": "31.1.0",
