@@ -39,3 +39,19 @@ jobs:
           set -e
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           node scripts/releaseCheck.js --base "$BASE_SHA"
+      # Silent-failure and suppression ratchet (audit 2): counts of empty catch blocks, empty promise catches and
+      # lint/type suppressions are frozen in scripts/suppressions.baseline.json and may only go down. On a pull
+      # request the baseline file is also compared with the base branch's, so raising it fails. A count that went
+      # down passes with a warning to lower the baseline (npm run suppressions -- --update).
+      - name: Suppression ratchet (no new empty catch or suppression)
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -e
+          if [ "$EVENT" = "pull_request" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            node scripts/suppressions.js --base "$BASE_SHA"
+          else
+            node scripts/suppressions.js
+          fi

@@ -30,7 +30,7 @@ const PATH_RULES = [
   [/^\.github\//, 'is under .github/ (workflows and repo settings)'],
   [/(^|\/)(workflowguard|safechange)[^/]*$/, 'is one of the guards that keeps these rules (workflowGuard / safeChange)'],
   [/(^|\/)(claude|agents|handoff)\.md$|^\.claude\//, 'is one of the rules for Claude (CLAUDE.md, HANDOFF.md, .claude/)'],
-  [/(^|\/)(weakenedtests|automerge|claudeissue|workreadyping|sweepunreported|releasecheck|bump)[^/]*$/, 'is one of the scripts that enforce the harness rules or hold its webhook secret (weakenedTests, autoMerge, claudeIssue*, workReadyPing, sweepUnreported, releaseCheck, bump)'],
+  [/(^|\/)(weakenedtests|automerge|claudeissue|workreadyping|sweepunreported|releasecheck|bump|suppressions)[^/]*$/, 'is one of the scripts that enforce the harness rules or hold its webhook secret (weakenedTests, autoMerge, claudeIssue*, workReadyPing, sweepUnreported, releaseCheck, bump, suppressions)'],
   [/gitleaks/, 'is gitleaks config'],
   [/stryker|mutation/, 'is mutation test config (stryker)'],
   [/(^|\/)(\.?c8rc|\.nycrc|nyc\.config|\.?coveragerc|codecov|coverage)[^/]*$|^coverage\//, 'is coverage config'],
