@@ -44,6 +44,21 @@ t('self-test: waiting for an agent next turn is caught', problemsFor('x.js', '//
 t('self-test: waiting for the coordinator is caught', problemsFor('x.js', '// waits for the coordinator to wake').length === 1);
 t('self-test: a clean alert file passes', problemsFor('x.js', "await ntfyPost({ topic, push });").length === 0);
 
+/* Peter's decisions (12/15) are numbers in one place, the ledger library, and the engine never repeats them. */
+const ledger = require('../lib/longRunLedger.js');
+const R = ledger.RULES;
+t('Peter\'s decisions are pinned: 90 minutes left to start, 85 percent budget (15 percent reserve), Opus counted 3 times, one retry on Opus with high effort, 30 minutes of grace, at most 10 items',
+  R.minLeftMin === 90 && R.budgetPct === 85 && R.opusWeight === 3 && R.maxAttempts === 2 && R.retryModel === 'opus' && R.retryEffort === 'high' && R.graceMin === 30 && R.maxItems === 10, JSON.stringify(R));
+const engine = read('scripts/claudeQueue.js');
+if (engine !== null) {
+  const code = engine.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+  t('the engine never repeats a rule number (90, 85, 0.85) outside the ledger library', !/(?<![\w.])(90|85|0\.85)(?![\w.])/.test(code), (code.match(/.*(?<![\w.])(90|85|0\.85)(?![\w.]).*/) || [''])[0].trim());
+  t('the engine starts a run only through claude-run.yml, one item at a time (no queueing ahead)', (code.match(/'workflow', 'run'/g) || []).length === 1 && /RUN_WORKFLOW = 'claude-run\.yml'/.test(code));
+  t('the engine holds no secret and sends no alert itself (the notifier sends the digest)', !/process\.env\.(NTFY|SITEPLUMB_WORK_READY_SECRET)|ntfyPost|Bearer/.test(code));
+}
+t('the plan\'s rules each have a check in claudeQueue.test.js: order, the 90 minute rule, budget, one retry, stop on a limit, digest built',
+  (() => { const x = read('scripts/harness-tests/claudeQueue.test.js') + read('scripts/harness-tests/claudeQueueRun.test.js'); return ['A1 order', 'A6 89 minutes', 'A10 811', 'A14 a failed run is retried once', 'A16 if the retry fails', 'A20 a usage limit stops the chain', 'B6b the digest'].every((k) => x.includes(k)); })());
+
 /* The rule is written down where Peter and the bots read it. */
 const platform = read('PLATFORM.md') || '';
 const plan = read('docs/plans/long-runs.md') || '';
