@@ -62,6 +62,21 @@ const markerOf = (w, n, re) => (w.comments[n] || []).some((c) => re.test(c.body)
   t('L4b after the digest was sent the same case pushes again', r.posts.length === 1 && /Conflict with main/.test(r.posts[0].title));
   r = await go(caseOf('ready'), { ledgers: [ledgerRow(doneState())] });
   t('L5 a digest that is built but not sent yet still holds item pushes (no double message)', r.posts.length === 0);
+  /* A digest that was built and never marked sent must not hold every ordinary alert for ever (12/16: #276 and #278 were closed with no
+   * "digest sent" marker, and a ready pull request was held with no push and no coordinator wake). It holds until the digest is due
+   * plus 90 minutes (the hourly sweep sends it by then), and not after. */
+  const builtOnly = [ledgerRow(doneState())];                        // built 4 AM, due 6 AM (quiet hours), never marked sent
+  r = await go(caseOf('ready'), { ledgers: builtOnly, now: at('2026-12-16T12:00:00Z') });
+  t('L5b 7:00 AM, digest due 6:00 AM and not sent yet: still held (the sweep is about to send it)', r.posts.length === 0 && r.hooks.length === 0, JSON.stringify(r.posts.map((p) => p.title)));
+  r = await go(caseOf('ready'), { ledgers: builtOnly, now: at('2026-12-16T17:00:00Z') });
+  t('L5c noon the same day: the digest was never marked sent, so it no longer holds: "Ready to approve" is pushed AND the coordinator is woken', r.posts.length === 1 && /Ready to approve/.test(r.posts[0].title) && r.hooks.filter((h) => h.status === 'ready').length === 1, r.text);
+  r = await go(caseOf('ready'), { ledgers: builtOnly, now: at('2026-12-17T20:00:00Z') });
+  t('L5d the next day (still inside the 36 hour look-back): not held either', r.posts.length === 1 && r.hooks.some((h) => h.status === 'ready'), r.text);
+  r = await go(caseOf('ready'), { ledgers: [ledgerRow(doneState({ digest: Object.assign({}, doneState().digest, { builtAt: at('2026-12-16T15:00:00Z') }) }))], now: at('2026-12-16T15:30:00Z') });
+  t('L5e a digest built by day, 30 minutes ago: held (it is due at once, the queue pass sends it)', r.posts.length === 0);
+  r = await go(caseOf('ready'), { ledgers: builtOnly, now: at('2026-12-16T17:00:00Z'), env: { NTFY_TOPIC: 'test_topic_1' } });
+  const sweepLate = await go({ env: caseOf('heartbeat').env, world: sweepWorld(), now: at('2026-12-16T17:17:00Z') }, { ledgers: builtOnly });
+  t('L5f the sweep still sends that unsent digest, late, so the digest stays the one message for its items', sweepLate.posts.some((p) => /^Late: /.test(p.title)) && sweepLate.hooks.some((h) => h.status === 'digest'), sweepLate.posts.map((p) => p.title).join('|'));
 
   /* ---- a BLOCKER line is the one thing that buzzes per item ---- */
   const blockerWorld = JSON.parse(JSON.stringify(caseOf('ready').world)); blockerWorld.prs[0].body = 'Some words.\n\n2026-12-16 BLOCKER: the billing test key is missing. Peter: add the secret.\n';

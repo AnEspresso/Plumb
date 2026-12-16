@@ -31,8 +31,12 @@
  * Quiet hours: 10 PM to 6 AM America/Detroit every push goes at priority 2 (low: listed, no sound). Nothing
  * is held or dropped. By day: ready and idle 3, failures and stuck 4, cancelled by a person and merged 2.
  *
- * Coordinator wakes: computed for the rows that have one and printed, but NOT sent in this rollout step.
- * The ping job in claude-run.yml still wakes the coordinator; step 5 of the plan moves the wake here.
+ * Coordinator wakes (rollout step 5, 12/16): this script is the ONLY sender. For the rows marked "wake" in the plan it
+ * posts {source,item,status,pr_url,checks,files,run_url} to the work-ready webhook, the same body the retired ping job sent
+ * (without final_message and note: the run link carries the final message in its step summary). A refused or missing
+ * wake tells the phone ("Coordinator wake failed") and turns the step red. After a wake for a pull request that is ready
+ * or failed, the marker comment also carries the old siteplumb-ping marker, so scripts/sweepUnreported.js (the box
+ * backstop) still sees that head commit as reported. A long-run item (run title starts with lr) never wakes the coordinator.
  *
  * Reads from the environment, never the command line:
  *   NTFY_TOPIC   the ntfy topic. On public ntfy.sh it is the only password: it goes only inside the JSON
@@ -62,13 +66,18 @@ const digestLib = require('./longRunDigest.js');
 const { isBlocker } = require('./problemBlockers.js');
 
 const CLAUDE_WORKFLOWS = { 'Claude run': 'claude-run.yml', 'Claude issue': 'claude-issue.yml' };
+/* The name of an ended run is its run name, not the workflow name: a label makes it "Claude run <label>" (claude-run.yml) and the
+ * long-run engine's is "Claude queue <event>" (claude-queue.yml). 12/16: matching the whole name skipped every labeled run, so a
+ * labeled run that failed woke nobody. wfKind gives the workflow a run name belongs to, or '' (a check workflow). */
+const WF_KINDS = ['Claude run', 'Claude issue', 'Claude queue', 'Claude auto-merge'];
+const wfKind = (name) => WF_KINDS.find((k) => name === k || String(name || '').startsWith(k + ' ')) || '';
 const AUTOMERGE = 'Claude auto-merge';
 const QUEUE = 'Claude queue';
 const NOTIFY_FILE = 'claude-notify.yml';
 const MIN = 60000;
 const LIMIT = { stepMin: 75, jobMin: 90, queuedMin: 10, stuckMin: 95, noChecksMin: 10, checksStuckMin: 45, settleMin: 5, mergedLookbackMin: 120, firstWindowMin: 65, maxWindowMin: 24 * 60,
   remindFirstMin: 120, remindEveryMin: 240, noRunEveryMin: 180,
-  stalledMin: L.RULES.stalledMin, overdueMin: 60, lateDigestMin: 30, ledgerLookbackMin: 36 * 60, dayOffLookbackMin: 16 * 60 };
+  stalledMin: L.RULES.stalledMin, overdueMin: 60, lateDigestMin: 30, digestHoldMin: 90, ledgerLookbackMin: 36 * 60, dayOffLookbackMin: 16 * 60 };
 const { LOW, NORMAL, HIGH, TOPIC_OK, detroitHour, isQuiet, priorityFor, ntfyPost } = ntfy;
 const REPO_OK = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const BRANCH_OK = /^[A-Za-z0-9._/-]{1,200}$/;
@@ -88,7 +97,7 @@ const DIGEST_MARKER = '<!-- siteplumb-notify digest sent -->';
 const STARTED_MARKER = '<!-- siteplumb-notify long-run started -->';
 const OVERDUE_MARKER = '<!-- siteplumb-notify long-run overdue -->';
 const STALLED_MARKER = (at) => `<!-- siteplumb-notify long-run stalled at=${at} -->`;
-const ROLLOUT_NOTE = 'not sent here: the ping job in claude-run.yml still wakes the coordinator until rollout step 5';
+const LONG_RUN_TITLE = /^Claude run lr/;
 
 /* ---------------- time ---------------- */
 const ms = (iso) => { const v = Date.parse(iso || ''); return Number.isFinite(v) ? v : NaN; };
@@ -124,6 +133,7 @@ function api(gh, repo) {
     // Long runs. A failed read gives [] / '' so an unreadable ledger never stops the ordinary alerts.
     ledgers: () => { try { return arr(j(['issue', 'list', '--repo', repo, '--label', L.LABEL, '--state', 'all', '--json', 'number,state,body,createdAt,updatedAt', '--limit', '5'], null)) || []; } catch (e) { return []; } },
     issueComment: (n, body) => gh(['issue', 'comment', String(n), '--repo', repo, '--body', body]),
+    prFiles: (n) => { try { return (((j(['pr', 'view', String(n), '--repo', repo, '--json', 'files'], null) || {}).files) || []).map((f) => f && f.path).filter(Boolean); } catch (e) { return []; } },
     prBody: (n) => { try { return String((j(['pr', 'view', String(n), '--repo', repo, '--json', 'body'], null) || {}).body || ''); } catch (e) { return ''; } },
     runsOf: (file, query) => arr((j(['api', `repos/${repo}/actions/workflows/${file}/runs?per_page=${query ? 100 : 50}${query || ''}`], null) || {}).workflow_runs),
   };
@@ -318,6 +328,16 @@ async function notify(env, deps) {
   /* The long runs, read once per pass. `holding` is true while one is open or its digest is built and not yet sent.
    * `quietStart` is 11 PM when the newest long run, started in the last 16 hours, was started with a day off tomorrow (it covers that night only). */
   let lrCache = null;
+  /* A built digest that is not marked sent holds item pushes only until it is due (built now, or 6 AM when built in quiet hours) plus
+   * LIMIT.digestHoldMin, enough for the queue pass or the hourly sweep to send it. After that it is overdue: the sweep still sends it,
+   * late, but it no longer holds every ordinary alert and coordinator wake. 12/16: two closed ledgers with a built digest and no
+   * "digest sent" marker held a ready pull request for hours, with no push and no wake. */
+  function digestHolds(l) {
+    const g = l.state.digest;
+    if (!g || l.sent || now - g.builtAt > LIMIT.ledgerLookbackMin * MIN) return false;
+    const dueAt = ntfy.isQuiet(g.builtAt, l.state.quietStartHour) ? dt.nextAt(g.builtAt, 6, 0) : g.builtAt;
+    return now <= dueAt + LIMIT.digestHoldMin * MIN;
+  }
   function getLr() {
     if (lrCache) return lrCache;
     const ledgers = a.ledgers().map((row) => ({ number: row.number, state: L.decode(row.body) })).filter((x) => x.state);
@@ -326,7 +346,7 @@ async function notify(env, deps) {
     lrCache = {
       ledgers,
       quietStart: fresh.length && fresh[0].state.quietStartHour === 23 ? 23 : 22,
-      holding: ledgers.some((l) => l.state.status === 'open' || (l.state.digest && !l.sent && now - l.state.digest.builtAt <= LIMIT.ledgerLookbackMin * MIN)),
+      holding: ledgers.some((l) => l.state.status === 'open' || digestHolds(l)),
     };
     return lrCache;
   }
@@ -364,17 +384,32 @@ async function notify(env, deps) {
     d.log(`${line} (NOT delivered: ntfy ${why} and the coordinator ${w && w.code ? 'HTTP ' + w.code : (w && w.why) || 'unknown'}; both channels failed, so the job turns red and the hourly sweep tries again)`);
     return false;
   }
-  function noteWake(w) {
-    if (!w) return;
-    const body = ping.buildBody({ source: 'github', item: w.item, status: w.status, prUrl: w.prUrl, checks: w.checks, files: [], runUrl: w.runUrl });
-    res.wakes.push(Object.assign({}, w, { body, sent: false }));
-    d.log(`wake: ${w.status} (${ROLLOUT_NOTE})${dry ? ' ' + JSON.stringify(body) : ''}`);
+  /* The coordinator wake. Returns true (sent), false (failed: the phone is told and the step goes red) or null (no wake
+   * for this row, or none for a long-run item). Dry runs only print the body. */
+  async function sendWake(w) {
+    if (!w) return null;
+    const runId = (/-(\d+)$/.exec(String(w.item || '')) || [])[1];
+    const run = runId ? a.run(runId) : null;
+    if (run && LONG_RUN_TITLE.test(String(run.display_title || ''))) { d.log(`wake: ${w.status} not sent (${w.item} is a long-run item: the digest is its one message)`); return null; }
+    const num = (/\/pull\/(\d+)$/.exec(String(w.prUrl || '')) || [])[1];
+    const files = num ? a.prFiles(num) : [];
+    const body = ping.buildBody({ source: 'github', item: w.item, status: w.status, prUrl: w.prUrl, checks: w.checks, files, runUrl: w.runUrl });
+    const rec = Object.assign({}, w, { body, sent: false });
+    res.wakes.push(rec);
+    if (dry) { d.log(`wake: ${w.status} (would send) ${JSON.stringify(body)}`); return null; }
+    const r = await d.webhook(body);
+    if (r && r.ok) { rec.sent = true; d.log(`wake: ${w.status} sent to the coordinator (HTTP ${r.code})`); return true; }
+    const why = r && r.code ? 'HTTP ' + r.code : (r && r.why) || 'unknown';
+    res.code = 1;
+    d.log(`wake: ${w.status} NOT delivered to the coordinator (${why}); the phone is told and the job turns red`);
+    await deliver({ title: `Coordinator wake failed: ${cut(w.item, 80)}`, message: `The ${w.status} message for ${cut(w.item, 80)} did not reach the coordinator bot (${why}), so it may not chain the next step. Open the run, or tell the bot by hand.`, level: HIGH, click: w.prUrl || w.runUrl || `https://github.com/${repo}/actions`, tags: ['warning'] }, 'wake_failed');
+    return false;
   }
   async function act(decision0, isLate) {
     const decision = holdFilter(decision0, decision0.prNumber, decision0.item, decision0.click);
     if (!decision) return;     // held for the digest: no push and no coordinator wake (PM is not in the chain)
     if (decision.push) await deliver(late(decision.push, isLate), decision.row);
-    noteWake(decision.wake);
+    await sendWake(decision.wake);
   }
   async function marked(pr, marker0, decision0, isLate) {
     let marker = marker0;
@@ -383,9 +418,15 @@ async function notify(env, deps) {
     if (decision.row === 'blocker') marker = STATE_MARKER(pr.headRefOid || '', 'blocker');
     if (a.comments(pr.number).some((c) => String(c && c.body || '').includes(marker))) { d.log(`#${pr.number}: already sent (${decision.row})`); return; }
     const okSent = decision.push ? await deliver(late(decision.push, isLate), decision.row) : false;
-    noteWake(decision.wake);
-    if (okSent) {
-      try { a.comment(pr.number, `${marker}\nPhone alert sent: ${decision.row}.`); } catch (e) { d.log(`#${pr.number}: sent, but the marker comment could not be written, so the sweep may send it again`); }
+    const woke = await sendWake(decision.wake);
+    // A refused coordinator wake (woke === false) leaves NO marker, even when the phone push went through: a marker would make
+    // the hourly check think this commit was fully sent, and the wake would never be retried. The retry sends the phone push again
+    // (labelled late); that is the price of a coordinator that is never silently left out. A row with no wake (null) is marked as before.
+    if (okSent && woke !== false) {
+      // The old ping marker too, once the coordinator really was woken for a ready or failed pull request: the box sweep
+      // (scripts/sweepUnreported.js) reads it.
+      const old = woke === true && pr.headRefOid && ['ready', 'failed'].includes(decision.wake.status) ? `\n${ping.MARKER(pr.headRefOid)}\nCoordinator woken (${decision.wake.status}).` : '';
+      try { a.comment(pr.number, `${marker}\nPhone alert sent: ${decision.row}.${old}`); } catch (e) { d.log(`#${pr.number}: sent, but the marker comment could not be written, so the sweep may send it again`); }
     }
   }
   async function idleCheck(endedRunId) {
@@ -503,7 +544,7 @@ async function notify(env, deps) {
 
   const event = env.EVENT_NAME || '';
   if (event === 'workflow_run') {
-    const name = env.WF_NAME || '';
+    const name = wfKind(env.WF_NAME || '');
     if (name === QUEUE) {
       await queueEnd();
     } else if (CLAUDE_WORKFLOWS[name]) {
@@ -551,7 +592,9 @@ async function notify(env, deps) {
     // A run end whose notify run did not succeed: send its alert now, labelled late.
     for (const r of all.filter((x) => x.status === 'completed')) {
       if (!crossed(ms(r.updated_at) + LIMIT.settleMin * MIN)) continue;
-      const done = notifyRuns.some((n) => n.event === 'workflow_run' && n.conclusion === 'success' && n.display_title === `Claude notify ${r.wf} ${r.id}`);
+      // The notify run is titled with the run name, so a labeled run has the label in it.
+      const titles = [`Claude notify ${r.wf} ${r.id}`, `Claude notify ${r.name} ${r.id}`];
+      const done = notifyRuns.some((n) => n.event === 'workflow_run' && n.conclusion === 'success' && titles.includes(n.display_title));
       if (!done) await runEnd(String(r.id), r.run_attempt || 1, true);
     }
     const running = all.filter((x) => x.status === 'in_progress');
@@ -792,7 +835,7 @@ function fakeGh(w) {
     // Long runs: the ledger issues, a comment on one, and a pull request's body.
     if (args[0] === 'issue' && args[1] === 'list') return j(w.ledgers || []);
     if (args[0] === 'issue' && args[1] === 'comment') { const n = args[2]; (w.comments[n] = w.comments[n] || []).push({ body: arg('--body') }); return ''; }
-    if (args[0] === 'pr' && args[1] === 'view') { const p = w.prs.find((x) => String(x.number) === String(args[2])); return j({ body: (p && p.body) || '' }); }
+    if (args[0] === 'pr' && args[1] === 'view') { const p = w.prs.find((x) => String(x.number) === String(args[2])); return arg('--json') === 'files' ? j({ files: ((p && p.files) || []).map((f) => ({ path: f })) }) : j({ body: (p && p.body) || '' }); }
     throw new Error('fake gh: unexpected call ' + args.join(' '));
   };
 }

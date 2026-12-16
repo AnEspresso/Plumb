@@ -25,10 +25,12 @@ name: Claude notify
 # Mondays at 6 AM the sweep also posts a heartbeat (source heartbeat, status test) to the work-ready routine, so a routine
 # that stopped delivering shows within a week. GitHub to ntfy is the main alert channel and no alert path depends on a
 # bot waking (scripts/harness-tests/longRunRules.test.js).
-# The coordinator wake is still sent by the ping job in claude-run.yml; this workflow only prints it until
-# rollout step 5 of docs/plans/run-notifications.md moves it here.
-# Holds only NTFY_TOPIC (on public ntfy.sh the topic is the only password), read through env: only and never
-# printed. It runs only on main, never checks out a pull request, never pushes, merges, approves or cancels.
+# The coordinator wake (ready, failed, no_pr, timeout, auto_merged) is sent here since 12/16, rollout step 5 of
+# docs/plans/run-notifications.md: the ping job in claude-run.yml is gone. A refused wake pushes "Coordinator wake
+# failed" to the phone and turns this run red. The same marker comment also carries the old siteplumb-ping marker for
+# a ready or failed pull request, which is what scripts/sweepUnreported.js (the box backstop) reads.
+# Holds only NTFY_TOPIC (on public ntfy.sh the topic is the only password) and the coordinator secret, read through
+# env: only and never printed. It runs only on main, never checks out a pull request, never pushes, merges, approves or cancels.
 # scripts/workflowGuard.test.js fails if any of that is weakened, if the check workflows here drift from
 # claude-automerge.yml's list, or if the sweep stops being hourly.
 # Roll back in one step: gh workflow disable claude-notify.yml
@@ -57,14 +59,16 @@ permissions:
 # One notify run per ended Claude run attempt, and one at a time per commit for checks (the newest waiting run
 # always runs, and it sees every check). Never cancelled in progress, so no alert is dropped.
 concurrency:
-  group: claude-notify-${{ github.event_name == 'workflow_run' && (contains(fromJSON('["Claude run","Claude issue","Claude queue"]'), github.event.workflow_run.name) && format('run-{0}-{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || format('sha-{0}', github.event.workflow_run.head_sha)) || github.event_name }}
+  group: claude-notify-${{ github.event_name == 'workflow_run' && ((startsWith(github.event.workflow_run.name, 'Claude run') || startsWith(github.event.workflow_run.name, 'Claude issue') || startsWith(github.event.workflow_run.name, 'Claude queue')) && format('run-{0}-{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || format('sha-{0}', github.event.workflow_run.head_sha)) || github.event_name }}
   cancel-in-progress: false
 
 jobs:
   notify:
     # Main only. For workflow_run: a Claude workflow, or a check on a claude/ branch in this repository (never a
-    # fork). Written as not(workflow_run and neither), so the main gate is joined with && only.
-    if: github.ref == 'refs/heads/main' && !(github.event_name == 'workflow_run' && !contains(fromJSON('["Claude run","Claude issue","Claude auto-merge","Claude queue"]'), github.event.workflow_run.name) && !(startsWith(github.event.workflow_run.head_branch, 'claude/') && github.event.workflow_run.head_repository.full_name == github.repository))
+    # fork). Written as not(workflow_run and neither), so the main gate is joined with && only. A Claude run name is
+    # matched by its start, not exactly: a label makes it "Claude run <label>" and the queue's run name is "Claude queue <event>"
+    # (12/16: labeled runs were skipped here, so a failed one woke nobody). scripts/workflowGuard.test.js starts the event.
+    if: github.ref == 'refs/heads/main' && !(github.event_name == 'workflow_run' && !startsWith(github.event.workflow_run.name, 'Claude run') && !startsWith(github.event.workflow_run.name, 'Claude issue') && !startsWith(github.event.workflow_run.name, 'Claude queue') && github.event.workflow_run.name != 'Claude auto-merge' && !(startsWith(github.event.workflow_run.head_branch, 'claude/') && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -86,7 +90,7 @@ jobs:
           WF_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           WF_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          # The fallback when ntfy refuses a push: the coordinator bot's webhook (the address is a repo variable).
+          # The coordinator wake, and the fallback when ntfy refuses a push: the coordinator bot's webhook (the address is a repo variable).
           SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}
           PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}
         run: node scripts/claudeNotify.js

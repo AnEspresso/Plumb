@@ -27,14 +27,19 @@ const DAY = at('2026-12-15T17:00:00Z'); // noon in Detroit (EST)
 function capture(ok) {
   const sent = [];
   const post = async (push) => { sent.push(push); return typeof ok === 'function' ? ok(sent.length) : (ok === false ? { ok: false, code: 500 } : { ok: true, code: 200 }); };
-  return { sent, post };
+  // The coordinator webhook. It takes a wake (ready, failed, no_pr, timeout, auto_merged) and is NOT the ntfy fallback
+  // unless a test says so: an alert body (the fallback) is refused here, as it was before step 5, so the tests of a failed
+  // ntfy keep their meaning.
+  const wakes = [];
+  const webhook = async (body) => { wakes.push(body); return body.status === 'alert' ? { ok: false, code: 500 } : { ok: true, code: 200 }; };
+  return { sent, post, wakes, webhook };
 }
 async function go(c, extra) {
   const world = extra && extra.world ? extra.world : clone(c.world);
   const cap = (extra && extra.cap) || capture();
   const logs = [];
   const res = await notify.notify(Object.assign({ NTFY_TOPIC: TOPIC }, c.env, (extra && extra.env) || {}), Object.assign({
-    gh: notify.fakeGh(world), now: () => (extra && extra.now) || c.now || DAY, post: cap.post, log: (m) => logs.push(String(m)),
+    gh: notify.fakeGh(world), now: () => (extra && extra.now) || c.now || DAY, post: cap.post, webhook: cap.webhook, log: (m) => logs.push(String(m)),
   }, (extra && extra.deps) || {}));
   return { res, world, cap, logs };
 }
@@ -42,7 +47,7 @@ async function go(c, extra) {
 /* ---------------- 1. The case table, row by row ---------------- */
 /* What Peter's phone and the coordinator get for each row. Written here, apart from the script, so a changed
  * message, priority or wake fails this test. [row, title starts with, priority by day]. Wakes are what the
- * notifier would send the coordinator; in this rollout step the ping job in claude-run.yml still sends them. */
+ * notifier sends the coordinator (since rollout step 5 it is the only sender; the ping job is gone). */
 const EXPECT = {
   ready:            { pushes: [['ready', 'Ready to approve: ', 3]], wakes: ['ready'] },
   checks_failed:    { pushes: [['checks_failed', 'Checks failed: ', 4]], wakes: ['failed'] },
@@ -124,7 +129,18 @@ const EXPECT = {
   const ready = await go(notify.CASES.find((c) => c.id === 'ready'));
   const wb = ready.res.wakes[0] && ready.res.wakes[0].body;
   t('wake body: the agreed keys, built by workReadyPing.buildBody', wb && ['source', 'item', 'status', 'pr_url', 'checks', 'files', 'run_url'].every((k) => k in wb) && wb.status === 'ready' && wb.checks === 'pass');
-  t('wakes are not sent in this rollout step (the ping job still wakes the coordinator)', ready.res.wakes.every((w) => w.sent === false));
+  t('wake body: the keys and nothing the old ping body did not have', wb && Object.keys(wb).sort().join(',') === 'checks,files,item,pr_url,run_url,source,status', JSON.stringify(wb && Object.keys(wb)));
+  t('rollout step 5: the notifier SENDS the wake (the webhook got exactly the body, once, and the row says sent)', ready.cap.wakes.length === 1 && JSON.stringify(ready.cap.wakes[0]) === JSON.stringify(wb) && ready.res.wakes.every((w) => w.sent === true), JSON.stringify(ready.cap.wakes));
+  t('rollout step 5: every row with a wake sent it to the webhook, and a row with none sent none', await (async () => {
+    for (const c of notify.CASES) {
+      const want = EXPECT[c.id];
+      if (!want || c.id === 'long_run_digest') continue;
+      const r = await go(c);
+      const sentWakes = r.cap.wakes.filter((b) => b.status !== 'alert').map((b) => b.status);
+      if (JSON.stringify(sentWakes) !== JSON.stringify(want.wakes)) { console.log('       row ' + c.id + ' sent ' + JSON.stringify(sentWakes)); return false; }
+    }
+    return true;
+  })());
 
   /* The hourly resume: only a red run is an alert (a refused start before the third is a green run with a warning). */
   const rfc = notify.CASES.find((c) => c.id === 'resume_failed');
@@ -254,15 +270,15 @@ const EXPECT = {
   function hook(ok) { const sent = []; return { sent, webhook: async (body) => { sent.push(body); return ok ? { ok: true, code: 200 } : { ok: false, code: 500 }; } }; }
   const h1 = hook(true); const w6 = clone(rdy.world);
   const f1 = await go(rdy, { world: w6, cap: capture(false), deps: { webhook: h1.webhook } });
-  t('fallback: ntfy refused and the coordinator accepted: the alert was delivered, exit 0, marker written', f1.res.code === 0 && h1.sent.length === 1 && JSON.stringify(w6.comments).includes('siteplumb-notify'), JSON.stringify({ code: f1.res.code, hooks: h1.sent.length }));
+  t('fallback: ntfy refused and the coordinator accepted: the alert was delivered, exit 0, marker written', f1.res.code === 0 && h1.sent.filter((b) => b.status === 'alert').length === 1 && JSON.stringify(w6.comments).includes('siteplumb-notify'), JSON.stringify({ code: f1.res.code, hooks: h1.sent.length }));
   t('fallback: the coordinator body has the agreed keys, status alert, and the push text as the note', ['source', 'item', 'status', 'pr_url', 'checks', 'files', 'run_url', 'note'].every((k) => k in h1.sent[0]) && h1.sent[0].status === 'alert' && /Ready to approve/.test(h1.sent[0].note), JSON.stringify(h1.sent[0]));
   t('fallback: it says in the log that ntfy was refused (a warning, so a dead ntfy does not hide)', /::warning::.*ntfy/.test(f1.logs.join('\n')));
   const h2 = hook(true);
   const f2 = await go(rdy, { cap: capture(true), deps: { webhook: h2.webhook } });
-  t('fallback: ntfy accepted: the coordinator is not used', f2.res.code === 0 && h2.sent.length === 0);
+  t('fallback: ntfy accepted: the coordinator gets the wake and no alert', f2.res.code === 0 && h2.sent.length === 1 && h2.sent[0].status === 'ready');
   const h3 = hook(false); const w7 = clone(rdy.world);
   const f3 = await go(rdy, { world: w7, cap: capture(false), deps: { webhook: h3.webhook } });
-  t('fallback: ntfy and the coordinator both refused: exit 1 (red step, GitHub emails Peter), no marker, and it says both', f3.res.code === 1 && h3.sent.length === 1 && !JSON.stringify(w7.comments).includes('siteplumb-notify') && /both/i.test(f3.logs.join('\n')), f3.logs.join('|'));
+  t('fallback: ntfy and the coordinator both refused: exit 1 (red step, GitHub emails Peter), no marker, and it says both', f3.res.code === 1 && h3.sent.some((b) => b.status === 'alert') && !JSON.stringify(w7.comments).includes('siteplumb-notify') && /both/i.test(f3.logs.join('\n')), f3.logs.join('|'));
   const f4 = await go(hbc, { cap: capture(false), deps: { webhook: hook(false).webhook } });
   t('daily test ping (6 AM Detroit): low priority, and if both channels fail the step goes red', f4.res.pushes[0].row === 'heartbeat' && f4.res.pushes[0].priority === 2 && f4.res.code === 1);
   const f5 = await go(hbc, { cap: capture(false), deps: { webhook: hook(true).webhook } });
@@ -417,6 +433,115 @@ const EXPECT = {
     /^run-name: Claude notify \$\{\{ github\.event_name == 'workflow_run' && format\('\{0\} \{1\}', github\.event\.workflow_run\.name, github\.event\.workflow_run\.id\)/m.test(notifyYml));
   t('contract: the harness draft title ends "(opened by the harness)" (how a held draft is told from a normal PR)',
     /\(opened by the harness\)/.test(fs.readFileSync(path.join(root, 'scripts', 'claudeRunOpenPr.js'), 'utf8')));
+
+  /* ---------------- 8. Rollout step 5: the notifier is the one sender of the coordinator wake ---------------- */
+  t('step 5: claude-run.yml has no ping job and holds no coordinator or phone secret', !/^  ping:/m.test(runYml) && !/SITEPLUMB_WORK_READY_SECRET|NTFY_TOPIC|workReadyPing\.js/.test(runYml));
+  t('step 5: the notify step holds the coordinator secret and address next to the topic (it sends the wake)',
+    /SITEPLUMB_WORK_READY_SECRET: \$\{\{ secrets\.SITEPLUMB_WORK_READY_SECRET \}\}/.test(notifyYml) && /PING_URL: \$\{\{ vars\.SITEPLUMB_WORK_READY_URL \}\}/.test(notifyYml));
+  t('step 5: a wake for a pull request carries its files, as the old ping body did', await (async () => {
+    const w = clone(rdy.world); w.prs[0].files = ['app/app.js', 'sw.js'];
+    const r = await go(rdy, { world: w });
+    return r.cap.wakes.length === 1 && JSON.stringify(r.cap.wakes[0].files) === JSON.stringify(['app/app.js', 'sw.js']);
+  })());
+
+  /* A refused wake: the phone is told, the step goes red, and the old ping marker is NOT written (so the box sweep
+   * scripts/sweepUnreported.js reports the pull request). The ordinary alert marker is, so Peter is not buzzed twice. */
+  const wFail = clone(rdy.world);
+  const rFail = await go(rdy, { world: wFail, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
+  t('wake refused: the phone gets "Coordinator wake failed" at high priority, and the step goes red', rFail.res.code === 1 && rFail.res.pushes.some((p) => p.row === 'wake_failed' && /^Coordinator wake failed: /.test(p.title) && p.priority === 4) && rFail.res.wakes[0].sent === false, JSON.stringify(rFail.res.pushes.map((p) => p.title)));
+  const failComments = JSON.stringify(wFail.comments);
+  t('wake refused: NO marker of any kind is written, so the hourly check sends the wake again (it used to write its own marker, and the PR looked already sent)', !/siteplumb-notify/.test(failComments) && !/siteplumb-ping/.test(failComments), failComments);
+  t('wake refused, then accepted on the next pass: the wake is retried and only then are the markers written', await (async () => {
+    const w = clone(rdy.world); const cap = capture();
+    const bad = await go(rdy, { world: w, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
+    const good = await go(rdy, { world: w, cap });
+    const marks = JSON.stringify(w.comments);
+    return bad.res.code === 1 && good.res.code === 0 && cap.wakes.length === 1 && cap.wakes[0].status === 'ready' && /siteplumb-notify sha=/.test(marks) && marks.includes('siteplumb-ping sha='), marks;
+  })());
+  t('wake refused on the hourly sweep path too: no marker, so the next sweep retries it', await (async () => {
+    const c = notify.CASES.find((x) => x.id === 'late_checks');
+    const w = clone(c.world);
+    const r = await go(c, { world: w, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
+    return r.res.code === 1 && !JSON.stringify(w.comments).includes('siteplumb-notify');
+  })());
+  t('no wake for the row (a draft, a long-run item): the alert marker is still written, nothing to retry', await (async () => {
+    const w = clone(rdy.world); w.prs[0].isDraft = true;
+    const r = await go(rdy, { world: w });
+    return r.res.code === 0 && /siteplumb-notify sha=/.test(JSON.stringify(w.comments));
+  })());
+  t('wake refused: no secret or topic in the log', !rFail.logs.join('\n').includes(TOPIC));
+  const wOk = clone(rdy.world);
+  await go(rdy, { world: wOk });
+  const okComments = JSON.stringify(wOk.comments);
+  t('wake sent: the same comment carries the old ping marker for this head commit (what sweepUnreported.js reads)', okComments.includes(`<!-- siteplumb-ping sha=${SHA1_OF(rdy)} -->`) && /siteplumb-notify sha=/.test(okComments), okComments);
+  t('wake sent once: a second pass over the same commit and verdict sends no second wake', await (async () => {
+    const w = clone(rdy.world); const cap = capture();
+    await go(rdy, { world: w, cap }); await go(rdy, { world: w, cap });
+    return cap.wakes.length === 1;
+  })());
+  t('wake refused at a run end (no pull request): phone told, step red', await (async () => {
+    const c = notify.CASES.find((x) => x.id === 'run_failed');
+    const r = await go(c, { deps: { webhook: async () => ({ ok: false, why: 'timed out' }) } });
+    return r.res.code === 1 && r.res.pushes.some((p) => p.row === 'wake_failed');
+  })());
+  t('no coordinator address or secret: the wake fails loudly (red), it is never skipped quietly', await (async () => {
+    const r = await go(rdy, { deps: { webhook: undefined }, env: { SITEPLUMB_WORK_READY_SECRET: '', PING_URL: '' } });
+    return r.res.code === 1 && r.res.pushes.some((p) => p.row === 'wake_failed');
+  })());
+  t('a long-run item (run title starts with "Claude run lr") never wakes the coordinator, as the old ping job skipped it', await (async () => {
+    const w = clone(rdy.world); w.runs['101'] = Object.assign({}, w.runs['101'] || { id: 101, name: 'Claude run' }, { display_title: 'Claude run lr1-sonnet' });
+    const cap = capture();
+    const r = await go(rdy, { world: w, cap });
+    return cap.wakes.length === 0 && r.res.pushes.some((p) => p.row === 'ready') && r.res.code === 0;
+  })());
+
+  /* ---------------- 9. Run names: a label or an event is part of the name (12/16: labeled runs were skipped) ---------------- */
+  const named = (id, name, wf) => { const c = notify.CASES.find((x) => x.id === id); return { c, env: { WF_NAME: name } }; };
+  for (const nm of ['Claude run step5-coordinator-wake', 'Claude run lr1-sonnet', 'Claude run']) {
+    const { c } = named('run_failed');
+    const w = clone(c.world); Object.values(w.runs).forEach((x) => { if (x.name === 'Claude run' && x.id === 101) { x.name = nm; x.display_title = nm; } });
+    const r = await go(c, { world: w, env: { WF_NAME: nm } });
+    t(`labeled run "${nm}" that failed: phone push and coordinator wake, as an unlabeled one`, r.res.pushes.some((p) => p.row === 'run_failed') && (/ lr/.test(nm) ? r.cap.wakes.length === 0 : r.cap.wakes.map((b) => b.status).join() === 'failed'), r.logs.join('|'));
+  }
+  t('labeled run that opens no pull request: no_pr wake', await (async () => {
+    const r = await go(notify.CASES.find((x) => x.id === 'no_push'), { env: { WF_NAME: 'Claude run step5-coordinator-wake' } });
+    return r.cap.wakes.map((b) => b.status).join() === 'no_pr' && r.res.pushes.some((p) => p.row === 'no_push');
+  })());
+  t('labeled run that timed out: timeout wake', await (async () => {
+    const r = await go(notify.CASES.find((x) => x.id === 'timeout'), { env: { WF_NAME: 'Claude run step5-coordinator-wake' } });
+    return r.cap.wakes.map((b) => b.status).join() === 'timeout';
+  })());
+  t('a queue completion named "Claude queue schedule" sends the digest, as one named "Claude queue"', await (async () => {
+    const dg = notify.CASES.find((x) => x.id === 'long_run_digest');
+    const a = await go(dg, {}); const b = await go(dg, { env: { WF_NAME: 'Claude queue schedule' } }); const d = await go(dg, { env: { WF_NAME: 'Claude queue workflow_dispatch' } });
+    return a.res.pushes.length === 1 && b.res.pushes.length === 1 && d.res.pushes.length === 1 && b.res.pushes[0].row === 'digest';
+  })());
+  t('a name that only looks like a Claude run ("Claude running late", "Claude runner") is not treated as one', await (async () => {
+    const r1 = await go(notify.CASES.find((x) => x.id === 'run_failed'), { env: { WF_NAME: 'Claude runner' } });
+    const r2 = await go(notify.CASES.find((x) => x.id === 'run_failed'), { env: { WF_NAME: 'Claude queued' } });
+    return r1.res.pushes.length === 0 && r2.res.pushes.length === 0;
+  })());
+  t('the sweep finds the notify run of a labeled run (its title carries the label), so it does not send the run end a second time', await (async () => {
+    const c = notify.CASES.find((x) => x.id === 'late_run_end');
+    const w = clone(c.world);
+    w.workflowRuns['claude-run.yml'][0].name = 'Claude run step5-coordinator-wake'; w.workflowRuns['claude-run.yml'][0].display_title = 'Claude run step5-coordinator-wake'; w.runs['301'] = w.workflowRuns['claude-run.yml'][0];
+    w.workflowRuns['claude-notify.yml'][1] = { id: 4998, name: 'Claude notify', event: 'workflow_run', status: 'completed', conclusion: 'success', display_title: 'Claude notify Claude run step5-coordinator-wake 301', created_at: '2026-12-15T16:41:00Z' };
+    const r = await go(c, { world: w });
+    return !r.res.pushes.some((p) => p.row === 'run_failed');
+  })());
+  t('the sweep still sends the run end of a labeled run whose notify run failed (late)', await (async () => {
+    const c = notify.CASES.find((x) => x.id === 'late_run_end');
+    const w = clone(c.world);
+    w.workflowRuns['claude-run.yml'][0].name = 'Claude run step5-coordinator-wake'; w.workflowRuns['claude-run.yml'][0].display_title = 'Claude run step5-coordinator-wake'; w.runs['301'] = w.workflowRuns['claude-run.yml'][0];
+    w.workflowRuns['claude-notify.yml'][1].display_title = 'Claude notify Claude run step5-coordinator-wake 301';
+    const r = await go(c, { world: w });
+    return r.res.pushes.some((p) => p.row === 'run_failed' && /^Late: /.test(p.title)) && r.cap.wakes.map((b) => b.status).join() === 'failed';
+  })());
+  t('the --dry-run table sends nothing to the webhook', await (async () => {
+    const cap = capture();
+    await go(rdy, { cap, env: { DRY_RUN: '1' } });
+    return cap.wakes.length === 0;
+  })());
 
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   process.exit(fails ? 1 : 0);
