@@ -31,8 +31,12 @@
  * Quiet hours: 10 PM to 6 AM America/Detroit every push goes at priority 2 (low: listed, no sound). Nothing
  * is held or dropped. By day: ready and idle 3, failures and stuck 4, cancelled by a person and merged 2.
  *
- * Coordinator wakes: computed for the rows that have one and printed, but NOT sent in this rollout step.
- * The ping job in claude-run.yml still wakes the coordinator; step 5 of the plan moves the wake here.
+ * Coordinator wakes (rollout step 5, 12/16): this script is the ONLY sender. For the rows marked "wake" in the plan it
+ * posts {source,item,status,pr_url,checks,files,run_url} to the work-ready webhook, the same body the retired ping job sent
+ * (without final_message and note: the run link carries the final message in its step summary). A refused or missing
+ * wake tells the phone ("Coordinator wake failed") and turns the step red. After a wake for a pull request that is ready
+ * or failed, the marker comment also carries the old siteplumb-ping marker, so scripts/sweepUnreported.js (the box
+ * backstop) still sees that head commit as reported. A long-run item (run title starts with lr) never wakes the coordinator.
  *
  * Reads from the environment, never the command line:
  *   NTFY_TOPIC   the ntfy topic. On public ntfy.sh it is the only password: it goes only inside the JSON
@@ -88,7 +92,7 @@ const DIGEST_MARKER = '<!-- siteplumb-notify digest sent -->';
 const STARTED_MARKER = '<!-- siteplumb-notify long-run started -->';
 const OVERDUE_MARKER = '<!-- siteplumb-notify long-run overdue -->';
 const STALLED_MARKER = (at) => `<!-- siteplumb-notify long-run stalled at=${at} -->`;
-const ROLLOUT_NOTE = 'not sent here: the ping job in claude-run.yml still wakes the coordinator until rollout step 5';
+const LONG_RUN_TITLE = /^Claude run lr/;
 
 /* ---------------- time ---------------- */
 const ms = (iso) => { const v = Date.parse(iso || ''); return Number.isFinite(v) ? v : NaN; };
@@ -124,6 +128,7 @@ function api(gh, repo) {
     // Long runs. A failed read gives [] / '' so an unreadable ledger never stops the ordinary alerts.
     ledgers: () => { try { return arr(j(['issue', 'list', '--repo', repo, '--label', L.LABEL, '--state', 'all', '--json', 'number,state,body,createdAt,updatedAt', '--limit', '5'], null)) || []; } catch (e) { return []; } },
     issueComment: (n, body) => gh(['issue', 'comment', String(n), '--repo', repo, '--body', body]),
+    prFiles: (n) => { try { return (((j(['pr', 'view', String(n), '--repo', repo, '--json', 'files'], null) || {}).files) || []).map((f) => f && f.path).filter(Boolean); } catch (e) { return []; } },
     prBody: (n) => { try { return String((j(['pr', 'view', String(n), '--repo', repo, '--json', 'body'], null) || {}).body || ''); } catch (e) { return ''; } },
     runsOf: (file, query) => arr((j(['api', `repos/${repo}/actions/workflows/${file}/runs?per_page=${query ? 100 : 50}${query || ''}`], null) || {}).workflow_runs),
   };
@@ -364,17 +369,32 @@ async function notify(env, deps) {
     d.log(`${line} (NOT delivered: ntfy ${why} and the coordinator ${w && w.code ? 'HTTP ' + w.code : (w && w.why) || 'unknown'}; both channels failed, so the job turns red and the hourly sweep tries again)`);
     return false;
   }
-  function noteWake(w) {
-    if (!w) return;
-    const body = ping.buildBody({ source: 'github', item: w.item, status: w.status, prUrl: w.prUrl, checks: w.checks, files: [], runUrl: w.runUrl });
-    res.wakes.push(Object.assign({}, w, { body, sent: false }));
-    d.log(`wake: ${w.status} (${ROLLOUT_NOTE})${dry ? ' ' + JSON.stringify(body) : ''}`);
+  /* The coordinator wake. Returns true (sent), false (failed: the phone is told and the step goes red) or null (no wake
+   * for this row, or none for a long-run item). Dry runs only print the body. */
+  async function sendWake(w) {
+    if (!w) return null;
+    const runId = (/-(\d+)$/.exec(String(w.item || '')) || [])[1];
+    const run = runId ? a.run(runId) : null;
+    if (run && LONG_RUN_TITLE.test(String(run.display_title || ''))) { d.log(`wake: ${w.status} not sent (${w.item} is a long-run item: the digest is its one message)`); return null; }
+    const num = (/\/pull\/(\d+)$/.exec(String(w.prUrl || '')) || [])[1];
+    const files = num ? a.prFiles(num) : [];
+    const body = ping.buildBody({ source: 'github', item: w.item, status: w.status, prUrl: w.prUrl, checks: w.checks, files, runUrl: w.runUrl });
+    const rec = Object.assign({}, w, { body, sent: false });
+    res.wakes.push(rec);
+    if (dry) { d.log(`wake: ${w.status} (would send) ${JSON.stringify(body)}`); return null; }
+    const r = await d.webhook(body);
+    if (r && r.ok) { rec.sent = true; d.log(`wake: ${w.status} sent to the coordinator (HTTP ${r.code})`); return true; }
+    const why = r && r.code ? 'HTTP ' + r.code : (r && r.why) || 'unknown';
+    res.code = 1;
+    d.log(`wake: ${w.status} NOT delivered to the coordinator (${why}); the phone is told and the job turns red`);
+    await deliver({ title: `Coordinator wake failed: ${cut(w.item, 80)}`, message: `The ${w.status} message for ${cut(w.item, 80)} did not reach the coordinator bot (${why}), so it may not chain the next step. Open the run, or tell the bot by hand.`, level: HIGH, click: w.prUrl || w.runUrl || `https://github.com/${repo}/actions`, tags: ['warning'] }, 'wake_failed');
+    return false;
   }
   async function act(decision0, isLate) {
     const decision = holdFilter(decision0, decision0.prNumber, decision0.item, decision0.click);
     if (!decision) return;     // held for the digest: no push and no coordinator wake (PM is not in the chain)
     if (decision.push) await deliver(late(decision.push, isLate), decision.row);
-    noteWake(decision.wake);
+    await sendWake(decision.wake);
   }
   async function marked(pr, marker0, decision0, isLate) {
     let marker = marker0;
@@ -383,9 +403,12 @@ async function notify(env, deps) {
     if (decision.row === 'blocker') marker = STATE_MARKER(pr.headRefOid || '', 'blocker');
     if (a.comments(pr.number).some((c) => String(c && c.body || '').includes(marker))) { d.log(`#${pr.number}: already sent (${decision.row})`); return; }
     const okSent = decision.push ? await deliver(late(decision.push, isLate), decision.row) : false;
-    noteWake(decision.wake);
+    const woke = await sendWake(decision.wake);
     if (okSent) {
-      try { a.comment(pr.number, `${marker}\nPhone alert sent: ${decision.row}.`); } catch (e) { d.log(`#${pr.number}: sent, but the marker comment could not be written, so the sweep may send it again`); }
+      // The old ping marker too, once the coordinator really was woken for a ready or failed pull request: the box sweep
+      // (scripts/sweepUnreported.js) reads it. A failed wake leaves it out, so that sweep reports the pull request.
+      const old = woke === true && pr.headRefOid && ['ready', 'failed'].includes(decision.wake.status) ? `\n${ping.MARKER(pr.headRefOid)}\nCoordinator woken (${decision.wake.status}).` : '';
+      try { a.comment(pr.number, `${marker}\nPhone alert sent: ${decision.row}.${old}`); } catch (e) { d.log(`#${pr.number}: sent, but the marker comment could not be written, so the sweep may send it again`); }
     }
   }
   async function idleCheck(endedRunId) {
@@ -792,7 +815,7 @@ function fakeGh(w) {
     // Long runs: the ledger issues, a comment on one, and a pull request's body.
     if (args[0] === 'issue' && args[1] === 'list') return j(w.ledgers || []);
     if (args[0] === 'issue' && args[1] === 'comment') { const n = args[2]; (w.comments[n] = w.comments[n] || []).push({ body: arg('--body') }); return ''; }
-    if (args[0] === 'pr' && args[1] === 'view') { const p = w.prs.find((x) => String(x.number) === String(args[2])); return j({ body: (p && p.body) || '' }); }
+    if (args[0] === 'pr' && args[1] === 'view') { const p = w.prs.find((x) => String(x.number) === String(args[2])); return arg('--json') === 'files' ? j({ files: ((p && p.files) || []).map((f) => ({ path: f })) }) : j({ body: (p && p.body) || '' }); }
     throw new Error('fake gh: unexpected call ' + args.join(' '));
   };
 }

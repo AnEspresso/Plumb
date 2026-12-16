@@ -38,12 +38,14 @@ Routing rules:
 - **By a long run:** `.github/workflows/claude-queue.yml` works through a list of issues one at a time inside a window (see "Long runs" below). It and `claude-resume.yml` are the only two workflows that start a Claude run, and a guard test fails if a third appears.
 - **Who the Claude action sees as the starter (12/16).** The queue and `claude-resume.yml` start `claude-run.yml` with the job token, so the actor is the `github-actions` bot, and the Claude action refuses a bot actor unless it is named (run 49796976426 failed in 3 seconds: "non-human actor: github-actions"). The Claude step sets `allowed_bots` to that one bot and only when it is the actor (never `*`, never another bot), and `scripts/workflowGuard.test.js` fails if it is missing or wider. A run Peter or the `claude` label starts is still a person and keeps the action's stricter default.
 
-When a run ends, the last job sends ONE done ping to the coordinator: a JSON post to the work-ready webhook, signed with a bearer secret. The first app's is named `SitePlumb work ready`; a new app names its own the same way. Since 12/15 (9:15 PM ET) that routine messages Peter directly instead of only waking PM, because on 12/15 it delivered to no one and woke PM late, and three ready pull requests went unreported until Peter asked. The body has `source`, `item`, `status`, `pr_url`, `checks`, `files`, `run_url`, and `final_message` (what Claude ended with, masked; kept whole up to 4000 characters, and a longer one is cut at the end of a sentence with a last line that links to the run page, where the step summary holds all of it), plus a `note` when the harness is doing something about the stop (a retry queued, a usage limit that resumes by itself, a sign-in error).
+When a run ends, `.github/workflows/claude-notify.yml` sends ONE done ping, the coordinator wake: a JSON post to the work-ready webhook, signed with a bearer secret. **Since 12/16 (rollout step 5 of `docs/plans/run-notifications.md`) the notifier is the only sender.** The old `ping` job in `claude-run.yml` is deleted, and a guard test fails if it comes back. The reason is the same as for the phone alerts: GitHub starts the notifier when a run ends, so a run that was killed, lost its runner or never started a last job still wakes the coordinator. The first app's routine is named `SitePlumb work ready`; a new app names its own the same way. Since 12/15 (9:15 PM ET) that routine messages Peter directly instead of only waking PM, because on 12/15 it delivered to no one and woke PM late, and three ready pull requests went unreported until Peter asked. The body has `source`, `item`, `status`, `pr_url`, `checks`, `files` and `run_url`, the same as before, so the coordinator needed no change. **It no longer carries `final_message` or `note`** (the retired job read them from the Claude job, and the notifier cannot): the run page, linked as `run_url`, holds what Claude ended with in its step summary. The notifier says "do not relaunch" by sending no wake at all for a stop that the harness retries or resumes, so no note is needed.
 
 - `status` is `ready`, `failed`, `no_pr` or `timeout`. After an auto-merge it is `auto_merged`. A message from the notifier that is only for PM to relay is `alert`; PM tells Peter and starts nothing.
 - `checks` is `pass`, `fail` or `none`. The verdict comes from the required checks only. Report-only checks (the nightly mutation job) are never waited for or counted.
-- If the ping to the coordinator is refused or lost, the same job tells Peter's phone through ntfy instead, and goes red.
-- `scripts/workReadyPing.js` sends it, `scripts/sweepUnreported.js` finds a ready pull request whose ping was lost.
+- **Which rows wake the coordinator:** a pull request with green checks (`ready`), red checks (`failed`), a failed run, a timeout, a stop with no pull request (`no_pr`) and an auto-merge (`auto_merged`). A run cancelled by a person, a usage limit, a sign-in error, a run whose automatic retry is queued, a merge by Peter and every long-run item send none. The full list is the case table in `docs/plans/run-notifications.md`.
+- **The marker.** After a wake for a `ready` or `failed` pull request, the notifier's marker comment on the pull request also carries the old ping marker (an HTML comment with the head commit). `scripts/sweepUnreported.js` (a box job, kept as a backstop for one week after 12/16) reads that marker, so it does not ping again for a pull request the notifier already woke. If the wake is refused, the old marker is left out, so that sweep still reports the pull request.
+- If the wake is refused or the secret or address is missing, the notifier pushes "Coordinator wake failed" to Peter's phone and the notify job goes red, so GitHub emails Peter. For a stop at a run end, the hourly check then sends the whole alert again (titled "Late:") because the notify run was not green, and that sends the wake again. For a pull request whose checks ended, the box sweep above is the backstop.
+- `scripts/workReadyPing.js` is now a library (the body, the post, the checks verdict); nothing runs it as a job.
 
 ## Phone alerts (ntfy)
 
@@ -76,7 +78,7 @@ Peter starts a long run by telling PM in chat (decided 12/15). PM proposes the i
 
 | Stall | Why | Who is told |
 |---|---|---|
-| The Claude job fails (error, 200 turns, runner lost) | a real error | ntfy "Run failed"; one automatic retry; then ntfy again if the retry fails; PM gets `failed` (with a note not to relaunch while the retry is queued) |
+| The Claude job fails (error, 200 turns, runner lost) | a real error | ntfy "Run failed"; one automatic retry; then ntfy again if the retry fails; PM gets `failed` only when no retry is queued; while the retry is queued PM is not woken, so it cannot relaunch (since 12/16 this replaces the old note) |
 | Ends with no pull request and no `Blocked:` first line | Claude quit or ended its turn early | ntfy "Stopped, no PR"; one automatic retry; PM gets `no_pr` |
 | Claude says `Blocked:` and stops | the brief or a missing file or key | ntfy; no retry; the blocker is in the final message; PM relays to Peter |
 | A tool was denied | the allowed-tools list in `claude-run.yml` lacks it | ntfy names the count of denied calls; the final message lists them |
@@ -85,7 +87,7 @@ Peter starts a long run by telling PM in chat (decided 12/15). PM proposes the i
 | Pushed, no pull request | Claude ended before opening it | the harness opens a held draft; ntfy "draft needs a look"; PM gets `no_pr` |
 | Timeout (75 minutes the Claude step, 90 the job) | the work is too big | ntfy "Run timed out"; work saved on `claude/wip-<name>`; not retried (it would time out again); PM gets `timeout` |
 | Cancelled by a person | someone chose to | ntfy low; not retried; PM is not woken |
-| Usage limit reached | the Claude Pro 5-hour or weekly limit | ntfy with the reset time; never retried; a "blocked until T" request is kept and `claude-resume.yml` starts it after T; PM is told not to relaunch before then |
+| Usage limit reached | the Claude Pro 5-hour or weekly limit | ntfy with the reset time; never retried; a "blocked until T" request is kept and `claude-resume.yml` starts it after T; PM is not woken, so it cannot relaunch before then (since 12/16 this replaces the old note) |
 | Sign-in error | `CLAUDE_CODE_OAUTH_TOKEN` expired | ntfy "could not sign in"; never retried; Peter renews the token |
 | Queued over 10 minutes | no free runner, Actions minutes used up, or the workflow is disabled | ntfy "Run has not started" from the hourly check |
 | In progress over 95 minutes | stuck past its 90 minute limit | ntfy "Run is stuck"; cancel it in Actions |
@@ -95,7 +97,7 @@ Peter starts a long run by telling PM in chat (decided 12/15). PM proposes the i
 | A ready pull request waits for Peter | no OK yet | ntfy "Ready to approve", a reminder after 2 hours, then every 4 hours, also after a long-run digest (low in quiet hours, never silent by day) |
 | A pull request conflicts with `main` or is behind it | another merge landed | ntfy "Conflict with main" or "Behind main", once per commit; Claude resolves a conflict by merging `origin/main` into its own branch |
 | Nothing queued | the queue is empty | ntfy "Claude is idle" once, at the moment the run ends, listing the pull requests that wait for Peter; then "No Claude run in 3 hours" at 3, 6, 9 hours |
-| The done ping is lost | webhook refused, or secret or address missing | ntfy "Coordinator ping failed"; red job; the daily sweep finds the pull request |
+| The coordinator wake is lost | webhook refused, or secret or address missing | ntfy "Coordinator wake failed"; red notify job; the box sweep (`scripts/sweepUnreported.js`) finds a ready pull request because the old marker is left out |
 | The notifier itself is down | disabled, or no schedule for 60 days | no 6 AM line; GitHub emails Peter for a red notify job |
 | Grok usage is used up | PM cannot wake | alerts still reach Peter's phone directly |
 
@@ -166,7 +168,7 @@ Runs are GitHub-only (workflow edits too: since 12/15 a GitHub run pushes under 
 - the watchdog's launch checks, its box-pause alert and its idle-on-box alert (the "no work running" alert). "Claude is idle" from GitHub is the only idle alert;
 - the "new blocker" routine's rule of alerting on every new problem-log line: it now alerts only on a line that starts with `BLOCKER:` (see "Phone alerts"), using `scripts/problemBlockers.js`.
 
-`scripts/sweepUnreported.js` (the daily sweep) is the one box job that stays for now: it only pings for a ready pull request whose done ping was lost.
+`scripts/sweepUnreported.js` (the daily sweep) is the one box job that stays for now. **Changed 12/16 (rollout step 5):** it only pings for a ready pull request whose wake the notifier did not send, because the notifier now writes the marker it reads (see "How a run is started, and the done ping"). Keep it for one week after 12/16 as a backstop, then retire it on the box, outside this repo. `claude-run.yml` has no ping job any more.
 
 ### Pings and routines
 

@@ -264,16 +264,16 @@ function checkClaudePushAuth(jobCode) {
   if (!/CLAUDE_PUSH_ARMED/.test(save)) problems.push('the save step must push with the same credential rule (CLAUDE_PUSH_ARMED), so the wip push can carry a workflow edit too');
   return problems;
 }
-/* The done ping in claude-run.yml (PR: one done-ping). One run sends one ping, from its own job.
- *   - exactly one job holds the ping secret, it needs the Claude job, runs with if: always() (so a
- *     failed or timed-out run still pings) and has its own permissions: block that writes only
- *     pull-requests (the marker comment). That job never runs Claude and never checks out anything
- *     but the default ref, so the secret and Claude's checkout are never on the same runner.
- *   - the secret is read only through an env: line, is never echoed and shell tracing is never on.
+/* claude-run.yml sends no message since rollout step 5 (12/16, docs/plans/run-notifications.md). The old `ping` job is
+ * gone: claude-notify.yml wakes the coordinator and buzzes the phone from a workflow GitHub starts when this run ends,
+ * so a run that dies still sends both. The rules here:
+ *   - there is no job named ping, and no job reads the coordinator secret, its address or NTFY_TOPIC (a second sender
+ *     would wake the coordinator twice), so the one place that sends is claude-notify.yml (checkClaudeNotify);
+ *   - the secret rules below stay for any future use: read only through an env: line, never echoed, no shell tracing;
  *   - the Claude job has a job timeout of at most 90 minutes, a shorter step timeout on the Claude
  *     step, and --max-turns, so a run stops well inside GitHub's 6 hour cap.
- *   - the step that saves unfinished work runs with if: always(), disables git hooks (Claude edits
- *     this checkout) and pushes only to refs/heads/claude/wip-*. */
+ *   - the step that saves unfinished work runs with if: always() (so a failed or timed-out run keeps its work), disables
+ *     git hooks (Claude edits this checkout) and pushes only to refs/heads/claude/wip-*. */
 const PING_SECRET = 'SITEPLUMB_WORK_READY_SECRET';
 const stepBlocks = (code) => code.join('\n').split(/^\s*-\s+(?=name:|uses:|id:|run:|if:)/m).slice(1);
 function checkClaudePing(src) {
@@ -284,31 +284,8 @@ function checkClaudePing(src) {
   const jobsBlock = topBlock(lines, 'jobs');
   const jobs = jobsBlock ? children(jobsBlock.body) : [];
   const codeOf = (job) => job.body.filter((l) => !isBlankOrComment(l)).map(stripComment);
-  const pingJobs = jobs.filter((j) => codeOf(j).join('\n').includes(PING_SECRET));
-  if (pingJobs.length !== 1) problems.push(`exactly one job must hold the ping secret, so a run sends one ping (found ${pingJobs.length})`);
-  pingJobs.forEach((job) => {
-    const kids = children(job.body);
-    const jc = codeOf(job);
-    const jt = jc.join('\n');
-    const cond = (kids.find((c) => c.key === 'if') || { value: '' }).value;
-    if (!/^always\(\)/.test(cond)) problems.push('the ping job must run with if: always(), so a failed run still pings');
-    if (!kids.some((c) => c.key === 'needs')) problems.push('the ping job must wait for the Claude job (needs:)');
-    const perm = kids.find((c) => c.key === 'permissions');
-    if (!perm) problems.push('the ping job needs its own permissions: block');
-    else {
-      const list = children(perm.body);
-      const writes = list.filter((c) => c.value === 'write').map((c) => c.key).sort().join(', ');
-      const others = list.filter((c) => c.value !== 'write' && c.value !== 'read');
-      if (writes !== 'pull-requests' || others.length) problems.push(`the ping job may write only pull-requests (found: ${list.map((c) => `${c.key}: ${c.value}`).join(', ')})`);
-    }
-    if (/anthropics\/claude-code-action/.test(jt)) problems.push('the ping job runs Claude, so the secret and Claude share a runner');
-    if (/ref:\s*\S/.test(jt)) problems.push('the ping job checks out a named ref; it must use the default ref (main)');
-    const holders = stepBlocks(jc).filter((b) => b.includes(PING_SECRET));
-    if (holders.length !== 1) problems.push(`exactly one step must hold the ping secret (found ${holders.length})`);
-    holders.forEach((b) => {
-      if (!/^\s*run:\s*node scripts\/workReadyPing\.js\s*$/m.test(b)) problems.push('the ping step must run exactly: node scripts/workReadyPing.js');
-    });
-  });
+  if (jobs.some((j) => j.key === 'ping')) problems.push('claude-run.yml still has a ping job; since rollout step 5 claude-notify.yml is the one sender, so a run cannot wake the coordinator twice');
+  jobs.filter((j) => new RegExp(PING_SECRET + '|PING_URL|NTFY_TOPIC|workReadyPing').test(codeOf(j).join('\n'))).forEach((j) => problems.push(`job "${j.key}" reads the coordinator secret, its address, NTFY_TOPIC or the ping script; only claude-notify.yml sends (a second sender would wake the coordinator twice)`));
   code.forEach((l) => {
     if (new RegExp(PING_SECRET).test(l) && /\bsecrets\./.test(l) && !new RegExp('^\\s+' + PING_SECRET + ':\\s*\\$\\{\\{\\s*secrets\\.' + PING_SECRET + '\\s*\\}\\}\\s*$').test(l)) problems.push(`the ping secret must be read only through an env: line: ${l.trim()}`);
     if (/\b(echo|printf|cat)\b/.test(l) && new RegExp(PING_SECRET).test(l)) problems.push(`prints the ping secret: ${l.trim()}`);
@@ -322,7 +299,6 @@ function checkClaudePing(src) {
   });
   if (/cancel-in-progress:\s*true/.test(text)) problems.push('cancels a Claude run in progress (queue it instead)');
   if (/api2\.cursor\.sh|automations\/webhook/.test(text)) problems.push('has the webhook address in the file; this repo is public, so read it from vars.SITEPLUMB_WORK_READY_URL');
-  if (!/^\s+PING_URL:\s*\$\{\{\s*vars\.SITEPLUMB_WORK_READY_URL\s*\}\}\s*$/m.test(text)) problems.push('the ping step must read its address from vars.SITEPLUMB_WORK_READY_URL');
 
   const claudeJob = jobs.find((j) => /anthropics\/claude-code-action/.test(codeOf(j).join('\n')));
   if (!claudeJob) problems.push('has no Claude job');
@@ -378,21 +354,8 @@ function checkClaudePing(src) {
   jobs.filter((j) => j.key !== 'openpr' && j.key !== 'claude' && /CLAUDE_PUSH_TOKEN/.test(codeOf(j).join('\n'))).forEach((j) => problems.push(`job "${j.key}" holds CLAUDE_PUSH_TOKEN; only the openpr job and the Claude job's push step may`));
   const tokenLines = code.filter((l) => /CLAUDE_PUSH_TOKEN/.test(l));
   if (tokenLines.length > 2) problems.push(`CLAUDE_PUSH_TOKEN may appear on two env: lines only, the openpr step and the "Arm the push credential" step (found ${tokenLines.length})`);
-  const pingJob = jobs.find((j) => j.key === 'ping');
-  if (pingJob && openJob) {
-    const needs = (children(pingJob.body).find((c) => c.key === 'needs') || { value: '' }).value;
-    if (!/\bopenpr\b/.test(needs) || !/\bclaude\b/.test(needs) || !/\bretry\b/.test(needs)) problems.push('the ping job must wait for the claude, openpr and retry jobs (needs: [claude, openpr, retry]), so the pull request exists and the retry decision is known before the done ping');
-  }
-  // If the done ping to the coordinator is lost, the ping job falls back to ntfy (Peter's phone): the topic is read
-  // only through one env: line, on the step that sends the ping, and never printed.
-  const ntfyLines = code.filter((l) => /NTFY_TOPIC/.test(l));
-  if (!ntfyLines.length) problems.push('the ping step must also read NTFY_TOPIC, so a lost coordinator ping falls back to Peter\'s phone');
-  ntfyLines.forEach((l) => {
-    if (!/^\s+NTFY_TOPIC:\s*\$\{\{\s*secrets\.NTFY_TOPIC\s*\}\}\s*$/.test(l)) problems.push(`NTFY_TOPIC must be read only through an env: line: ${l.trim()}`);
-    if (/\b(echo|printf|cat|curl)\b/.test(l)) problems.push(`prints or sends NTFY_TOPIC from the shell: ${l.trim()}`);
-  });
-  if (ntfyLines.length > 1) problems.push(`NTFY_TOPIC may appear on one env: line only in claude-run.yml (found ${ntfyLines.length})`);
-  jobs.filter((j) => j.key !== 'ping' && /NTFY_TOPIC/.test(codeOf(j).join('\n'))).forEach((j) => problems.push(`job "${j.key}" holds NTFY_TOPIC; only the ping job may`));
+  // The phone topic never lives in claude-run.yml any more (claude-notify.yml is the one sender): no line may name it.
+  code.filter((l) => /NTFY_TOPIC/.test(l)).forEach((l) => problems.push(`claude-run.yml names NTFY_TOPIC; only claude-notify.yml tells the phone: ${l.trim()}`));
   checkClaudeRetry(src, lines, code, jobs, codeOf).forEach((p) => problems.push(p));
   return problems;
 }
@@ -593,7 +556,8 @@ const TIMEOUT_REQUIRED = fs.readdirSync(path.join(__dirname, '..', '.github', 'w
  *   - its job runs only on main, has timeout-minutes of 15 or less, checks out only the default ref and runs
  *     exactly node scripts/claudeNotify.js (main's copy), never Claude;
  *   - NTFY_TOPIC (the only password on public ntfy.sh) is read only through an env: line, never printed, and
- *     the workflow holds no secret but NTFY_TOPIC and the coordinator ping secret: never CLAUDE_PUSH_TOKEN;
+ *     the workflow holds no secret but NTFY_TOPIC and the coordinator secret (which sends the coordinator wake, rollout
+ *     step 5, and is the fallback if ntfy refuses a push): never CLAUDE_PUSH_TOKEN;
  *   - event data (branch names, titles) and inputs reach a step only through env:, never a run: line;
  *   - its token reads and writes only one marker comment; it never pushes, merges, approves, cancels or starts
  *     a workflow. */
@@ -637,6 +601,10 @@ function checkClaudeNotify(src, amSrc) {
   const holders = amStepBlocks(code).filter((b) => /NTFY_TOPIC/.test(b));
   if (holders.length !== 1) problems.push(`exactly one step must hold NTFY_TOPIC (found ${holders.length})`);
   holders.forEach((b) => { if (!/^\s*run:\s*node scripts\/claudeNotify\.js\s*$/m.test(b)) problems.push('the step that holds NTFY_TOPIC must run exactly: node scripts/claudeNotify.js'); });
+  // Rollout step 5: this step is the one place the coordinator is woken, so it must hold the secret and the address too.
+  holders.forEach((b) => {
+    if (!/^\s+SITEPLUMB_WORK_READY_SECRET:\s*\$\{\{\s*secrets\.SITEPLUMB_WORK_READY_SECRET\s*\}\}\s*$/m.test(b) || !/^\s+PING_URL:\s*\$\{\{\s*vars\.SITEPLUMB_WORK_READY_URL\s*\}\}\s*$/m.test(b)) problems.push('the step that runs claudeNotify.js must hold the coordinator secret and address itself (rollout step 5: it sends the coordinator wake)');
+  });
   const usedSecrets = [...new Set([...text.matchAll(/secrets\.([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]))];
   usedSecrets.filter((x) => !NOTIFY_SECRETS_OK.includes(x)).forEach((x) => problems.push(`holds the secret ${x}; the notifier may hold only ${NOTIFY_SECRETS_OK.join(' and ')}`));
   if (/secrets:\s*inherit/.test(text)) problems.push('passes every secret on (secrets: inherit)');
@@ -1046,7 +1014,7 @@ t('self-test: claude-run with a step that pushes to main is caught',
 
 const dirForUrlScan = path.join(__dirname, '..', '.github', 'workflows');
 /* The done ping, the run limits and the saved work in claude-run.yml. */
-t('claude-run.yml: pings once from its own job, stops inside the limits, saves unfinished work', checkClaudePing(crSrc).length === 0);
+t('claude-run.yml: sends nothing itself, stops inside the limits, saves unfinished work', checkClaudePing(crSrc).length === 0);
 checkClaudePing(crSrc).forEach((p) => console.log('       - ' + p));
 t('self-test: losing the final_message job output is caught',
   crBreak('      final_message: ${{ steps.final.outputs.final_message }}\n', '').some((p) => /final_message/.test(p)));
@@ -1057,25 +1025,35 @@ t('self-test: a final-message step that can fail the job is caught',
 t('self-test: running the final-message script from the checkout is caught',
   crBreak('git show "$MAIN_SHA:scripts/claudeRunFinalMessage.js"', 'cat scripts/claudeRunFinalMessage.js').some((p) => /copy of the script that is on main/.test(p)));
 t('self-test: the final message pasted into a shell command is caught',
-  crBreak('run: node scripts/workReadyPing.js', 'run: echo ${{ needs.claude.outputs.final_message }}').some((p) => /outside an outputs: or env: line/.test(p)));
-t('self-test: the ping job losing if: always() is caught',
-  crBreak('    if: always() && github.ref', '    if: success() && github.ref').some((p) => /if: always/.test(p)));
-t('self-test: the ping job not waiting for the Claude job is caught',
-  crBreak('    needs: [claude, openpr, retry]\n', '').some((p) => /the ping job must wait for the Claude job \(needs:\)/.test(p)));
-t('self-test: the ping job with write access to contents is caught',
-  crBreak('      contents: read\n      pull-requests: write', '      contents: write\n      pull-requests: write').some((p) => /write only pull-requests/.test(p)));
-t('self-test: the ping job with no permissions block is caught',
-  crBreak(/    permissions:\n      contents: read\n[^\n]*\n      checks: read\n      statuses: read\n/, '').some((p) => /permissions|pull-requests/.test(p)));
-t('self-test: echoing the ping secret is caught',
-  crBreak('run: node scripts/workReadyPing.js', 'run: echo "$SITEPLUMB_WORK_READY_SECRET"').some((p) => /prints the ping secret|exactly: node/.test(p)));
-t('self-test: reading the ping secret outside an env: line is caught',
-  crBreak('SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}', 'SITEPLUMB_WORK_READY_SECRET: x-${{ secrets.SITEPLUMB_WORK_READY_SECRET }}').some((p) => /env: line/.test(p)));
-t('self-test: a different command in the ping step is caught',
-  crBreak('run: node scripts/workReadyPing.js', 'run: bash scripts/other.sh').some((p) => /exactly: node/.test(p)));
-t('self-test: the secret handed to the Claude job as well is caught',
-  crBreak('          RUN_ID: ${{ github.run_id }}\n', '          RUN_ID: ${{ github.run_id }}\n          SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}\n').some((p) => /exactly one job/.test(p)));
-t('self-test: the ping job checking out another ref is caught',
-  crBreak('persist-credentials: false\n\n      - name: Send', 'persist-credentials: false\n          ref: ${{ github.event.pull_request.head.sha }}\n\n      - name: Send').some((p) => /named ref/.test(p)));
+  crBreak('run: node scripts/claudeRunOpenPr.js', 'run: echo ${{ needs.claude.outputs.final_message }}').some((p) => /outside an outputs: or env: line/.test(p)));
+/* Rollout step 5: claude-run.yml sends nothing. The old ping job, put back in any shape, is caught. */
+const PING_JOB_BACK = `
+  ping:
+    needs: [claude, openpr, retry]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Send the one done ping
+        env:
+          SITEPLUMB_WORK_READY_SECRET: \${{ secrets.SITEPLUMB_WORK_READY_SECRET }}
+          PING_URL: \${{ vars.SITEPLUMB_WORK_READY_URL }}
+        run: node scripts/workReadyPing.js
+`;
+const crWith = (extra) => checkClaudeRun(crSrc.replace(/\n*$/, '\n') + extra);
+t('claude-run.yml has no ping job (rollout step 5: claude-notify.yml is the one sender)', !/^  ping:/m.test(crSrc) && !/SITEPLUMB_WORK_READY_SECRET|workReadyPing/.test(crSrc));
+t('self-test: a ping job put back in claude-run.yml is caught',
+  crWith(PING_JOB_BACK).some((p) => /still has a ping job/.test(p)));
+t('self-test: any job reading the coordinator secret or the ping script in claude-run.yml is caught',
+  crWith(PING_JOB_BACK.replace('  ping:', '  notifyme:')).some((p) => /job "notifyme" reads the coordinator secret/.test(p)));
+t('self-test: the coordinator secret handed to the Claude job is caught',
+  crBreak('          RUN_ID: ${{ github.run_id }}\n', '          RUN_ID: ${{ github.run_id }}\n          SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}\n').some((p) => /reads the coordinator secret/.test(p)));
+t('self-test: the ntfy topic anywhere in claude-run.yml is caught',
+  crBreak('          RUN_ID: ${{ github.run_id }}\n', '          RUN_ID: ${{ github.run_id }}\n          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}\n').some((p) => /names NTFY_TOPIC|reads the coordinator secret/.test(p)));
+t('self-test: the push token on a ping job is caught',
+  crWith(PING_JOB_BACK.replace('        env:\n', '        env:\n          GH_TOKEN: ${{ secrets.CLAUDE_PUSH_TOKEN }}\n')).some((p) => /"ping" holds CLAUDE_PUSH_TOKEN/.test(p)));
+t('self-test: the webhook address written into the workflow is caught',
+  crBreak('          RUN_ID: ${{ github.run_id }}\n', '          RUN_ID: ${{ github.run_id }}\n          PING_URL: https://api2.cursor.sh/automations/webhook/x\n').some((p) => /public/.test(p)));
 t('self-test: a Claude job with no timeout is caught',
   crBreak('    timeout-minutes: 90\n', '').some((p) => /timeout-minutes of 90 or less/.test(p)));
 t('self-test: a Claude job timeout over 90 minutes is caught',
@@ -1142,22 +1120,12 @@ t('self-test: the save step with its own credential rule is caught',
   crBreak('CLAUDE_PUSH_ARMED:-', 'SOMETHING_ELSE:-').some((p) => /same credential rule/.test(p)));
 t('self-test: the push step running after Claude is caught',
   (() => { const a = crSrc.indexOf('      # The push credential (Peter'); const b = crSrc.indexOf('      - name: Claude works on the run branch'); const c = crSrc.indexOf('      # What Claude ended with'); return checkClaudeRun(crSrc.slice(0, a) + crSrc.slice(b, c) + crSrc.slice(a, b) + crSrc.slice(c)).some((p) => /before the Claude step/.test(p)); })());
-t('self-test: the push token on the ping job is caught',
-  crBreak('          GH_TOKEN: ${{ github.token }}\n          REPO: ${{ github.repository }}\n          BRANCH: ${{ needs.claude.outputs.branch }}\n          JOB_RESULT', '          GH_TOKEN: ${{ secrets.CLAUDE_PUSH_TOKEN }}\n          REPO: ${{ github.repository }}\n          BRANCH: ${{ needs.claude.outputs.branch }}\n          JOB_RESULT').some((p) => /"ping" holds CLAUDE_PUSH_TOKEN/.test(p)));
 t('self-test: the openpr job running something else is caught',
   crBreak('run: node scripts/claudeRunOpenPr.js', 'run: node scripts/other.js').some((p) => /must run node scripts\/claudeRunOpenPr\.js/.test(p)));
 t('self-test: the openpr job merging is caught',
   crBreak('run: node scripts/claudeRunOpenPr.js', 'run: gh pr merge 1 && node scripts/claudeRunOpenPr.js').some((p) => /only open a draft/.test(p)));
 t('self-test: the openpr job with wider permissions is caught',
   crBreak(/(\n  openpr:[\s\S]*?permissions:\n      pull-requests: write[^\n]*\n      contents: )read/, '$1write').some((p) => /openpr job permissions/.test(p)));
-t('self-test: the ping job not waiting for the openpr job is caught',
-  crBreak('    needs: [claude, openpr, retry]\n', '    needs: [claude, retry]\n').some((p) => /needs: \[claude, openpr, retry\]/.test(p)));
-t('self-test: the ping job not waiting for the retry job is caught',
-  crBreak('    needs: [claude, openpr, retry]\n', '    needs: [claude, openpr]\n').some((p) => /needs: \[claude, openpr, retry\]/.test(p)));
-t('self-test: the webhook address written into the workflow is caught',
-  crBreak('PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}', 'PING_URL: https://api2.cursor.sh/automations/webhook/x').some((p) => /public/.test(p)));
-t('self-test: the ping step with no address variable is caught',
-  crBreak('          PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}\n', '').some((p) => /vars\.SITEPLUMB_WORK_READY_URL/.test(p)));
 t('the webhook address is nowhere in the public repo scripts or workflows',
   [].concat(fs.readdirSync(__dirname).filter((f) => /\.(js|mjs|sh)$/.test(f)).map((f) => path.join(__dirname, f)),
             fs.readdirSync(path.join(__dirname, 'harness-tests')).map((f) => path.join(__dirname, 'harness-tests', f)),
@@ -1226,12 +1194,6 @@ t('self-test: an unpinned upload-artifact is caught',
   crBreak(/actions\/upload-artifact@[0-9a-f]{40}/, 'actions/upload-artifact@v5').some((p) => /not pinned/.test(p)));
 t('self-test: the Claude job losing the denials output is caught',
   crBreak('      denials: ${{ steps.final.outputs.denials }}\n', '').some((p) => /denials/.test(p)));
-t('self-test: the ping step without the ntfy fallback is caught',
-  crBreak('          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}\n', '').some((p) => /fall(s)? back to Peter/.test(p)));
-t('self-test: the ntfy topic on another job is caught',
-  crBreak('          RUN_ID: ${{ github.run_id }}\n', '          RUN_ID: ${{ github.run_id }}\n          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}\n').some((p) => /only the ping job may|one env: line only/.test(p)));
-t('self-test: the ntfy topic read outside an env: line is caught',
-  crBreak('NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}', 'NTFY_TOPIC: x-${{ secrets.NTFY_TOPIC }}').some((p) => /env: line/.test(p)));
 
 /* ---------------- the real workflows ---------------- */
 const dir = path.join(__dirname, '..', '.github', 'workflows');
@@ -1312,7 +1274,7 @@ TIMEOUT_REQUIRED.forEach((f) => {
   missing.forEach((j) => console.log('       - no timeout-minutes: ' + j));
 });
 t('self-test: a Claude workflow job with no timeout-minutes is caught',
-  jobsWithoutTimeout(crSrc.replace(/(\n  ping:[\s\S]*?\n)    timeout-minutes: \d+\n/, '$1')).includes('ping'));
+  jobsWithoutTimeout(crSrc.replace(/\n*$/, '\n') + PING_JOB_BACK.replace('    timeout-minutes: 40\n', '')).includes('ping'));
 t('self-test: a job that only calls a reusable workflow needs no timeout of its own', jobsWithoutTimeout(ciSrc).length === 0);
 
 /* claude-notify.yml: every stop buzzes Peter's phone, from main's script, with only the ntfy topic. */
@@ -1416,6 +1378,8 @@ t('self-test: resume running Claude is caught',
 /* claude-notify.yml: the coordinator fallback (item 6). */
 t('self-test: notify without the coordinator secret (no fallback channel) is caught',
   cnBreak('          SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}\n', '').some((p) => /SITEPLUMB_WORK_READY_SECRET through an env: line/.test(p)));
+t('self-test: the notify step holding the coordinator secret on another step (so it cannot send the wake) is caught',
+  cnBreak('          SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}\n', '').concat(cnBreak('        run: node scripts/claudeNotify.js\n', '        run: node scripts/claudeNotify.js\n\n      - name: Other\n        env:\n          SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}\n        run: node scripts/other.js\n')).some((p) => /must hold the coordinator secret and address itself/.test(p)));
 t('self-test: notify without the coordinator address variable is caught',
   cnBreak('          PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}\n', '').some((p) => /vars\.SITEPLUMB_WORK_READY_URL/.test(p)));
 t('self-test: notify reading the coordinator secret outside an env: line is caught',

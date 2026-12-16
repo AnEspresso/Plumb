@@ -190,9 +190,9 @@ function webhook() {
   const lines = YML.split('\n');
   const jobAt = lines.findIndex((l) => /^  openpr:\s*$/.test(l));
   const stepAt = lines.findIndex((l) => /^\s+id:\s*openpr\s*$/.test(l));
-  const pingJobAt = lines.findIndex((l) => /^  ping:\s*$/.test(l));
+  const nextJobAt = lines.findIndex((l, i) => i > jobAt && /^  [A-Za-z0-9_-]+:\s*$/.test(l));
   const claudeAt = lines.findIndex((l) => /uses:\s*anthropics\/claude-code-action@/.test(l));
-  t('claude-run.yml has the openpr job, with the open-the-pull-request step (id: openpr) in it', jobAt > 0 && stepAt > jobAt && stepAt < pingJobAt);
+  t('claude-run.yml has the openpr job, with the open-the-pull-request step (id: openpr) in it', jobAt > 0 && stepAt > jobAt && (nextJobAt < 0 || stepAt < nextJobAt));
   const jobEnd = lines.findIndex((l, i) => i > jobAt && /^  [A-Za-z0-9_-]+:\s*$/.test(l));
   const job = jobAt > 0 ? lines.slice(jobAt, jobEnd > 0 ? jobEnd : undefined).join('\n') : '';
   t('the openpr job is not the Claude job (Claude runs on another runner)', claudeAt > 0 && claudeAt < jobAt && !/anthropics\/claude-code-action/.test(job));
@@ -203,7 +203,7 @@ function webhook() {
    * credential, armed before Claude starts and never named after it: scripts/harness-tests/claudePushAuth.test.js). */
   t('the push token is on no other line of claude-run.yml than the openpr step and the push-arming step', YML.split('\n').filter((l) => /CLAUDE_PUSH_TOKEN/.test(l) && !/^\s*#/.test(l)).length === 2);
   t('the open step reads the final message only through an env: line', /FINAL_MESSAGE:\s*\$\{\{\s*needs\.claude\.outputs\.final_message\s*\}\}/.test(job));
-  t('the done ping waits for the openpr and retry jobs, so the pull request exists before the ping', /\n  ping:\n    needs: \[claude, openpr, retry\]\n/.test(YML));
+  t('there is no ping job: claude-notify.yml starts only after every job here ends, so the pull request exists before the wake', !/^  ping:/m.test(YML));
 
   /* The step's own command, run for real with a fake gh: it runs main's checkout of the script, finds its sibling
    * (claudeRunFinalMessage.js) and opens the draft. A failure warns and never fails the job. */
