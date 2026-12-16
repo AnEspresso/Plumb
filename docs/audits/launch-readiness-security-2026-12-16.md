@@ -221,3 +221,45 @@ Labels: **Confirmed** means a command, probe or exact line shows it. **Suspected
 - **Suggested fix.** Not before launch: a strict CSP needs the inline handlers moved first. Before launch: add a CSP that only limits where scripts, images and connections may come from (`script-src 'self' 'unsafe-inline'` plus the Firebase hosts, `img-src 'self' blob: data: https://firebasestorage.googleapis.com`, `connect-src` the Firebase and Stripe hosts). That alone would have stopped the F1 `<img>` from loading a script elsewhere. Then, after launch, move handlers to `data-` attributes with one listener.
 - **Acceptance test that fails first.** A harness line that the built `index.html` has a CSP with an `img-src` that lacks `*`.
 - **Tier.** Normal (needs a careful real-phone check that sign-in, Stripe and photos still work).
+
+## Top 10, in fix order
+
+Why this order: F6 first because it is a console change that makes every other data-loss finding recoverable while the code fixes are built. Then the one way for an outsider to act as the builder (F1), then the three ways real records disappear or leak (F4, F5, F2), then the cleanups that ride on work already done (F3, F7), then the smaller holes. F10, F11 and F12 are just outside the top 10; F12 is a one-line fix any time.
+
+Each item below can be pasted as a long-run item.
+
+1. **F6: Turn on Firestore point-in-time recovery, a daily backup schedule, and check Storage soft delete.** Tier: small. Files: none in the repo (Google Cloud console for `plumb-467a0`), then a new `docs/restore.md`. Done when: a test house deleted on purpose is restored from backup with its notes and photos. Needs Peter in the console.
+2. **F1: Stop crew and homeowner records from carrying script into the builder's app.** Tier: hard. Files: `app/plumb.html` (records pull in `Sync`, `thumbHTML`, `photoSrc`, every `openRecord(${it.id})` and `openLightbox(${it.id})`), `firestore.rules` (`items`, `logs` create for crew and homeowner), `rulescheck.js`, `app/sim.js`. Done when: a sim section with a record id `1);window.__x=1;//` and photo address `x" onerror="window.__y=1` leaves both unset after drawing Issues, Photos and the feed, and rulescheck DENIES a crew note whose `data.id` differs from its doc id or whose photo address is not Firebase Storage. Brief for Peter (rules and sync).
+3. **F4: Make deletes of crew and homeowner notes and logs undoable.** Tier: hard. Files: `firestore.rules` (records delete and a `deleted` update), `app/plumb.html` (`deleteRecord`, `Data.removeItem`, filters, a Recently deleted list), `functions/index.js` (`onRecordDeleted`, a scheduled purge), `functions/lib/fileCleanup.js`, `rulescheck.js`. Done when: a non-owner builder's hard delete of a homeowner note is DENIED, a soft delete is ALLOWED, the photo still exists, and the owner can restore it. Brief for Peter (rules, sync, functions).
+4. **F5: Don't erase homeowners' and crews' records when a builder deletes their account.** Tier: hard. Files: `functions/lib/deleteAccount.js`, `functions/lib/archiveSite.js`, `functions/index.js`, `app/plumb.html` (`renderDelAcct`, a homeowner read-only state and Export). Done when: a functions test of account delete for a sole builder on a house with a homeowner leaves the site, its notes, sign-offs and photos in place, marked read-only. Brief for Peter (auth, data, functions).
+5. **F2: Keep team-only photos away from crews and homeowners in Storage.** Tier: hard. Files: `storage.rules`, `app/plumb.html` (photo upload paths), a one-time move script, `rulescheck.js`. Done when: `rulescheck.js:2262` and `:2265` flip from GAP to INV and pass in CI's Rules workflow. Brief for Peter (rules).
+6. **F3: Move the contract total off the house record crews can read.** Tier: hard. Files: `app/plumb.html` (`sitePrivKeys`, `housePublic`, contract total read and write), `firestore.rules`, `rulescheck.js`. Done when: `rulescheck.js:1224-1225` flip from GAP to INV for houses saved by the new version. Brief for Peter (sync and rules).
+7. **F7: Run strip-member-emails and stop heal-member writing emails.** Tier: small. Files: `.github/workflows/strip-member-emails.yml` (run only), `scripts/heal-member.mjs`. Done when: the dry run reports 0 houses with emails left. Needs Peter to run the workflow.
+8. **F9: Close every crew link on a deleted house, whoever made it.** Tier: normal. Files: `functions/index.js` (new trigger), `app/plumb.html` (`deleteSite` toast). Done when: a functions test shows a link made by a second builder reads `revoked: true` after the house is deleted.
+9. **F8: Tie the QuickBooks connect back to the browser that started it.** Tier: hard. Files: `functions/index.js` (`qbConnect`, `qbCallback`), `app/plumb.html` (connect button). Done when: a callback with a valid state and no matching cookie saves no tokens. Brief for Peter (auth and money). Check with the money and QuickBooks audit first so the two don't collide.
+10. **F13: Add a basic content security policy.** Tier: normal. Files: `scripts/build-site.sh` or `firebase.json` hosting headers, `app/plumb.html`. Done when: the built site sends a CSP whose `img-src` and `script-src` list only the app's own and Firebase and Stripe hosts, and sign-in, Stripe checkout and photos still work on a real iPhone.
+
+## Not covered
+
+- **Storage rules on this box.** The local Storage emulator could not read Firestore inside the rules, so all 46 Storage lines failed here with the same error. F2 rests on the GAP line as CI runs it, not on a local run.
+- **Live settings and data.** I did not read live Firestore or Google Cloud: whether `settings/paperTrail` is on (F5), whether backups or PITR exist (F6), whether strip-member-emails has been run (F7), whether App Check is enforced.
+- **`npm run sim`**, as asked. The F1 probe used the same jsdom boot outside the repo.
+- **A full sweep of every `innerHTML` and `onclick` sink.** I traced the crew- and homeowner-written fields that reach the builder (notes, logs, photos, packet replies, selections). Fields only builders write were not traced one by one.
+- **Real phones.** No device tests; the CSP item in particular needs one.
+- **Money, billing and QuickBooks beyond the sign-in link (F8), and phones and offline**: the other two audits.
+- **Skipped as asked:** the false "Not saved" pill, note-number clashes, non-main deploys, qbCallback 400s, in-app problem reports, estimating, takeoff, CRM, POs, time tracking, bill capture.
+- **Removed members.** I did not check what a crew removed from a house still holds offline on their phone, or how long crew time-off rows stay after removal.
+
+## Looks solid
+
+- **Rules suite.** All 1,228 Firestore invariants pass on main today, so the run 1 and run 3 fixes (S1, S3, S5-S8, F1 deploy job, site-private 2.581.0/2.582.0) have not regressed.
+- **House doc writes.** Clients can't create, change or delete a house doc directly (`firestore.rules:549-573`); membership goes through the server.
+- **Money records.** Payments can never be deleted, sent invoices and billed draws are locked (`firestore.rules:1093-1121`).
+- **Invites.** One code, one person: a code can't be claimed twice or after it is revoked, and only the owner (or a money-gated builder) can make one (`firestore.rules:1168-1200`).
+- **Crew links.** A signed-out guest can write only `resp`, `q` and `work` on a link (`guestFieldsOk`), and the builder's app draws packet replies through `esc()` (`app/plumb.html:22839-22848`).
+- **Server endpoints.** Every HTTP function except the QuickBooks callback (which uses its one-time state) checks the Firebase sign-in (`requireUser`, 14 uses in `functions/index.js`); QuickBooks tokens are server-only.
+- **User profiles.** A user doc is readable and writable only by its owner, with a fixed set of fields (`firestore.rules:1351`).
+- **Workflows.** Deploy and secret jobs run only on main with the checks in place (`node scripts/workflowGuard.test.js` PASS).
+- **Site build.** `scripts/build-site.sh` serves an allowlist, so old restore copies under `app/` are not published.
+- **Account delete for crews and homeowners.** It strips their identity from houses they joined and leaves the house and their posts in place (`functions/lib/deleteAccount.js:122-125`).
+- **Photo cleanup.** When a note really is deleted, its photos and edit snapshots go too (`functions/lib/fileCleanup.js`), so nothing is left orphaned in Storage. (F4 is about who may delete, not about the cleanup.)
