@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+/* Run app/sim.js in parallel shards, with the same checks and the same seeds as the whole sim (issue 250).
+ *
+ * The sim is one long file. Most of its time is spent waiting on real timers, not computing, so the way to
+ * finish sooner is to run its independent parts side by side. Nothing in app/ is changed: this script reads
+ * app/sim.js as text, cuts it into pieces and runs the pieces it was asked for.
+ *
+ * The pieces:
+ *   - PRELUDE  the first lines: requires, the check recorder t(), the app page boot and the helpers.
+ *   - BLOCKS   each top-level `await (async function(){ ... })();` at column 0. Each one boots its own page
+ *              and carries its own seeds (mulberry32, the 4632 and 12345 generators and the fuzz runs sit in
+ *              the file as written, so a seed is never reseeded or moved).
+ *   - MAIN     everything else, in order: the sections that share one page and one state.
+ *   - REPORT   the closing lines that print the totals and set the exit code.
+ *
+ * Shard 1 runs MAIN plus the BLOCKS assigned to it. Every other shard runs PRELUDE, its BLOCKS and REPORT.
+ * Every block is assigned to exactly one shard (the table below; a block added later stays in shard 1 until it is
+ * moved on purpose), so the shards together run each check once. `node scripts/simShard.js --verify` proves it without
+ * running the sim; on every run scripts/simShardGate.js reads each shard's own file and fails unless all shards ran, no check failed and the blocks add up to the sim's.
+ *
+ * Use:
+ *   node scripts/simShard.js 2/4        run shard 2 of 4 (exit 0 only when every check in it passes)
+ *   node scripts/simShard.js --plan 4   show which block lands in which shard
+ *   node scripts/simShard.js --verify   static proof that the shards cover every block exactly once
+ *   SIM_LABELS=file.json                also write the passing and failing check labels to that file
+ * `npm run sim` still runs the whole sim in one process.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const Module = require('module');
+
+const SIM = path.join(__dirname, '..', 'app', 'sim.js');
+const BLOCK_START = /^await \(async function\(\)\{/;
+const BLOCK_END = /^\}\)\(\);/;
+const PRELUDE_END = /^const promptOK=/;
+const REPORT_START = /^\/\* ═+ REPORT ═+ \*\//m;
+
+/* Which shard each block goes to, by its position among the blocks (0 based), for 4 shards. Shard 1 is the
+   shard that also runs MAIN, so it takes only the small blocks. A block that reads the page the shared sections
+   built (blocks 5 and 6, the break-it run 1 that looks at every example house, count 16 houses there and only 10
+   on a fresh page) MUST stay in shard 1. A block added later is put in shard 1 too, which is always safe: it sees
+   what it saw before the sim was split. Move it out only after comparing the checks, as in the PR for issue 250. Tuned from a timed run of the sim:
+   blocks 3, 9, 12 and 13 (the money flows, the break-it runs and the offline checks) each take about a minute
+   or more and wait on real timers, so each leads a shard. Measured: whole sim 8m30s, longest shard 2m30s. */
+const TABLE = {
+  4: [1, 1, 1, 2, 1, 1, 1, 3, 3, 4, 2, 2, 4, 3, 3, 3, 2],
+};
+
+function split(src) {
+  const lines = src.split('\n');
+  const pre = lines.findIndex((l) => PRELUDE_END.test(l));
+  const rep = lines.findIndex((l) => /^\/\* ═+ REPORT ═+ \*\//.test(l));
+  if (pre < 0 || rep < 0) throw new Error('app/sim.js no longer has the prelude marker (const promptOK=) or the REPORT marker');
+  const blocks = [];
+  let start = -1;
+  for (let i = pre + 1; i < rep; i++) {
+    if (start < 0 && BLOCK_START.test(lines[i])) start = i;
+    else if (start >= 0 && BLOCK_END.test(lines[i])) { blocks.push([start, i]); start = -1; }
+  }
+  if (start >= 0) throw new Error('a top-level block starting at line ' + (start + 1) + ' of app/sim.js has no closing line');
+  return { lines, pre, rep, blocks };
+}
+
+/* The check labels are written to the file named by SIM_LABELS, with what this shard was meant to run, so the gate
+   (scripts/simShardGate.js) can prove from the shards' own files that every block ran once. The line goes in front of
+   the REPORT line, which prints the totals and exits. */
+function withDump(text, meta) {
+  return text.replace(REPORT_START, (m) =>
+    'if(process.env.SIM_LABELS)fs.writeFileSync(process.env.SIM_LABELS,JSON.stringify(Object.assign(' + JSON.stringify(meta) + ',{passes:passes,failures:failures})));\n' + m);
+}
+
+/* The section name in force where a block starts: the last S('...') line before it. A block that does not name
+   its own section would otherwise label its checks with no section when it runs apart from the sections before it. */
+function sectionLine(lines, start) {
+  for (let i = start - 1; i >= 0; i--) if (/^S\('/.test(lines[i])) return lines[i];
+  return '';
+}
+
+/* shard (1 based) of every block */
+function assign(nBlocks, total) {
+  if (total === 1) return new Array(nBlocks).fill(1);
+  const t = TABLE[total];
+  if (!t) throw new Error('no plan for ' + total + ' shards; the plans are for ' + ['1'].concat(Object.keys(TABLE)).join(' and '));
+  const out = [];
+  for (let k = 0; k < nBlocks; k++) out.push(k < t.length ? t[k] : 1);
+  return out;
+}
+
+function build(src, index, total) {
+  const { lines, pre, rep, blocks } = split(src);
+  const who = assign(blocks.length, total);
+  const mine = blocks.filter((_, k) => who[k] === index);
+  const skip = new Set();
+  blocks.forEach(([a, b], k) => { if (who[k] !== index) for (let i = a; i <= b; i++) skip.add(i); });
+  let out;
+  if (index === 1) {
+    out = lines.filter((_, i) => !skip.has(i));
+  } else {
+    out = lines.slice(0, pre + 1);
+    mine.forEach(([a, b]) => { out.push(sectionLine(lines, a), ...lines.slice(a, b + 1)); });
+    out.push(...lines.slice(rep));
+  }
+  const text = withDump(out.join('\n'), { shard: index, total, main: index === 1, blocks: mine.length, of: blocks.length });
+  return { text, blocks: mine.length, of: blocks.length };
+}
+
+/* Only the listed blocks (0 based), for finding out what one block costs or whether it stands alone. */
+function buildBlocks(src, ids) {
+  const { lines, pre, rep, blocks } = split(src);
+  const out = lines.slice(0, pre + 1);
+  ids.forEach((k) => { out.push(sectionLine(lines, blocks[k][0]), ...lines.slice(blocks[k][0], blocks[k][1] + 1)); });
+  out.push(...lines.slice(rep));
+  return withDump(out.join('\n'), { shard: 0, total: 0, main: false, blocks: ids.length, of: blocks.length });
+}
+
+function count(arr) { const m = {}; for (const l of arr) m[l] = (m[l] || 0) + 1; return m; }
+
+/* Static proof: for every shard count, each block is in exactly one shard, shard numbers are in range, and
+   the pieces cut from the file add back up to the file (no line dropped, none counted twice). */
+function verify(src) {
+  const { lines, pre, rep, blocks } = split(src);
+  const problems = [];
+  if (!blocks.length) problems.push('no blocks found in app/sim.js');
+  for (const total of [1].concat(Object.keys(TABLE).map(Number))) {
+    const who = assign(blocks.length, total);
+    const seen = new Array(blocks.length).fill(0);
+    for (let s = 1; s <= total; s++) who.forEach((w, k) => { if (w === s) seen[k]++; });
+    seen.forEach((n, k) => { if (n !== 1) problems.push(total + ' shards: block ' + k + ' is in ' + n + ' shards'); });
+    who.forEach((w, k) => { if (!(w >= 1 && w <= total)) problems.push(total + ' shards: block ' + k + ' goes to shard ' + w); });
+    if (total > 1) {
+      // every shard has something to run
+      for (let s = 2; s <= total; s++) if (!who.includes(s)) problems.push(total + ' shards: shard ' + s + ' has no block');
+    }
+    // lines of the file = prelude + main + blocks + report, each counted once
+    const inBlocks = blocks.reduce((n, [a, b]) => n + (b - a + 1), 0);
+    const main = lines.length - inBlocks - (pre + 1) - (lines.length - rep);
+    const ran = (pre + 1) + main + inBlocks + (lines.length - rep);
+    if (ran !== lines.length) problems.push(total + ' shards: pieces add up to ' + ran + ' lines, the file has ' + lines.length);
+    // every line of the sim body (every t( check, every seed) is in the shard texts exactly as often as in the file
+    {
+      const bodyOf = (text, n) => text.split('\n').slice(pre + 1, text.split('\n').length - (n - rep) - 1);
+      const want = count(lines.slice(pre + 1, rep));
+      const got = {};
+      for (let s = 1; s <= total; s++) {
+        const tx = build(src, s, total).text;
+        for (const l of bodyOf(tx, lines.length)) got[l] = (got[l] || 0) + 1;
+      }
+      const sections = new Set(blocks.map(([a]) => sectionLine(lines, a)));
+      for (const l of new Set([...Object.keys(want), ...Object.keys(got)])) {
+        const w = want[l] || 0, g = got[l] || 0;
+        if (g < w) problems.push(total + ' shards: a line is missing from every shard (' + l.trim().slice(0, 60) + ')');
+        else if (g > w && !sections.has(l)) problems.push(total + ' shards: a line runs ' + g + ' times, not ' + w + ' (' + l.trim().slice(0, 60) + ')');
+      }
+    }
+    // the shard texts really hold every block, once
+    if (total > 1) {
+      const texts = [];
+      for (let s = 1; s <= total; s++) texts.push(build(src, s, total).text);
+      blocks.forEach(([a, b], k) => {
+        const first = lines[a] + '\n' + lines[a + 1];
+        const hits = texts.filter((tx) => tx.includes(lines.slice(a, b + 1).join('\n'))).length;
+        if (hits !== 1) problems.push(total + ' shards: block ' + k + ' (line ' + (a + 1) + ', ' + first.slice(0, 40) + ') is in ' + hits + ' shard texts');
+      });
+    }
+  }
+  return { problems, blocks: blocks.length };
+}
+
+function run(index, total, only) {
+  const src = fs.readFileSync(SIM, 'utf8');
+  let text, blocks, of;
+  if (only) { text = buildBlocks(src, only); blocks = only.length; of = split(src).blocks.length; }
+  else ({ text, blocks, of } = build(src, index, total));
+  console.log('sim shard ' + index + '/' + total + ': ' + (index === 1 && !only ? 'the shared-page sections plus ' : '') + blocks + ' of ' + of + ' blocks');
+  // Compile as app/sim.js itself, so __dirname, require('./moneyflows.js') and the module search path all stay the same.
+  const m = new Module(SIM, null);
+  m.filename = SIM;
+  m.paths = Module._nodeModulePaths(path.dirname(SIM));
+  m._compile(text, SIM);
+}
+
+if (require.main === module) {
+  const a = process.argv.slice(2);
+  if (a[0] === '--verify') {
+    const r = verify(fs.readFileSync(SIM, 'utf8'));
+    if (r.problems.length) { r.problems.forEach((p) => console.log('x ' + p)); process.exit(1); }
+    console.log('ok: ' + r.blocks + ' blocks, each in exactly one shard for ' + [1].concat(Object.keys(TABLE)).join(' and ') + ' shards');
+  } else if (a[0] === '--plan') {
+    const total = Number(a[1] || 4);
+    const { blocks, lines } = split(fs.readFileSync(SIM, 'utf8'));
+    const who = assign(blocks.length, total);
+    blocks.forEach(([s, e], k) => console.log('block ' + k + ' lines ' + (s + 1) + '-' + (e + 1) + ' -> shard ' + who[k]));
+    console.log('everything else (the shared-page sections) -> shard 1');
+  } else if (a[0] === '--blocks') {
+    run(0, 0, a[1].split(',').map(Number));
+  } else {
+    const m = /^(\d+)\/(\d+)$/.exec(a[0] || '');
+    if (!m || +m[1] < 1 || +m[1] > +m[2]) { console.error('usage: node scripts/simShard.js <shard>/<total>  |  --plan [total]  |  --verify'); process.exit(2); }
+    run(+m[1], +m[2]);
+  }
+}
+
+module.exports = { split, assign, build, buildBlocks, verify, TABLE };
