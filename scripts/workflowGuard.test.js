@@ -705,6 +705,52 @@ function checkMoney(src) {
   return problems;
 }
 
+/* qa.yml and the sim (issues 249 and 250): the sim runs once per push, in parallel shards that together run every block,
+   and the job named `ritual` (a required check) only passes when every shard and the browser job passed. Also
+   claude-run.yml tells a run not to run the full sim a second time. */
+function checkQa(src, crSrc, otherSims) {
+  const lines = src.replace(/\r\n/g, '\n').split('\n');
+  const code = lines.filter((l) => !isBlankOrComment(l)).map(stripComment);
+  const text = code.join('\n');
+  const problems = [];
+  const jobsBlock = topBlock(lines, 'jobs');
+  const jobs = jobsBlock ? children(jobsBlock.body) : [];
+  const job = (k) => jobs.find((j) => j.key === k);
+  const body = (k) => (job(k) ? job(k).body.filter((l) => !isBlankOrComment(l)).map(stripComment).join('\n') : '');
+  ['sim', 'browser', 'ritual', 'engines'].forEach((k) => { if (!job(k)) problems.push(`qa.yml needs a ${k} job (ritual and engines are required checks, so their names cannot change)`); });
+  ['ritual', 'engines'].forEach((k) => { if (job(k) && /^\s{4}name:/m.test(body(k))) problems.push(`the ${k} job must not have a name: line, so its check name stays "${k}"`); });
+  // the sim runs once: exactly one run: line mentions the sim, and it is the shard runner
+  const simRuns = code.filter((l) => /\brun:/.test(l) && /sim\.js|npm run sim|simShard\.js/.test(l));
+  const shardRuns = code.filter((l) => /\brun:\s*node scripts\/simShard\.js \$\{\{ matrix\.shard \}\}\/\d+\s*$/.test(l));
+  if (simRuns.length !== 1 || shardRuns.length !== 1) problems.push(`the sim must run in exactly one step, "node scripts/simShard.js \${{ matrix.shard }}/N" (found ${simRuns.length} sim steps)`);
+  if (!/simShard\.js/.test(body('sim'))) problems.push('the sim step must be in the sim job');
+  if (/sim\.js|npm run sim/.test(body('browser')) || /sim\.js|npm run sim/.test(body('ritual'))) problems.push('the sim must not also run in the browser or ritual job');
+  // shard count: the matrix list, the runner argument, and the gate argument all agree
+  const m = /matrix:\s*\n\s+shard:\s*\[([^\]]*)\]/.exec(body('sim'));
+  const list = m ? m[1].split(',').map((x) => x.trim()).filter(Boolean).map(Number) : [];
+  const n = list.length;
+  if (!n || list.some((v, i) => v !== i + 1)) problems.push(`the sim matrix must list the shards 1..N in order (found: ${list.join(',') || 'none'})`);
+  const arg = /simShard\.js \$\{\{ matrix\.shard \}\}\/(\d+)/.exec(text);
+  if (!arg || Number(arg[1]) !== n) problems.push(`the shard runner must be given the same N as the matrix has shards (matrix ${n}, runner ${arg ? arg[1] : 'none'})`);
+  const gate = /simShardGate\.js sim-labels (\d+)/.exec(body('ritual'));
+  if (!gate || Number(gate[1]) !== n) problems.push(`the ritual gate must check the same N shards the matrix has (matrix ${n}, gate ${gate ? gate[1] : 'none'})`);
+  if (!/fail-fast:\s*false/.test(body('sim'))) problems.push('the sim matrix needs fail-fast: false, so one slow shard does not hide the others');
+  // the ritual job joins everything
+  const rb = body('ritual');
+  if (!/needs:\s*\[\s*(sim\s*,\s*browser|browser\s*,\s*sim)\s*\]/.test(rb)) problems.push('the ritual job must need both sim and browser');
+  if (!/if:\s*(\$\{\{\s*always\(\)\s*\}\}|always\(\))/.test(rb)) problems.push('the ritual job must use if: always(), so a failed job before it is reported as a failure, not skipped');
+  if (!/needs\.sim\.result/.test(rb) || !/needs\.browser\.result/.test(rb) || !/= success/.test(rb)) problems.push('the ritual job must check that sim and browser both finished with success');
+  if (/continue-on-error/.test(text)) problems.push('qa.yml must not use continue-on-error');
+  // nothing from the old ritual job went missing
+  ['node subfilter.js', 'node breakit.js', 'node qa.js', 'node --check /tmp/b.js', 'scripts/build-site.sh'].forEach((x) => { if (!text.includes(x)) problems.push(`qa.yml no longer runs "${x}"`); });
+  ['sim', 'browser'].forEach((k) => { if (!/npm ci --no-audit --no-fund/.test(body(k)) || !/cache:\s*'?npm'?/.test(body(k))) problems.push(`the ${k} job installs with npm ci and keeps the npm cache (setup-node cache: npm)`); });
+  // nowhere else runs the sim
+  (otherSims || []).forEach((f) => problems.push(`${f} runs the sim too, so it would run twice`));
+  // a Claude run must not run the full sim a second time
+  if (crSrc != null && !/do not run it yourself/.test(crSrc.replace(/\s+/g, ' '))) problems.push('claude-run.yml must tell a run not to run the full sim, it runs once in QA');
+  return problems;
+}
+
 /* ---------------- self-test: the guard must catch the F1 shape ---------------- */
 let fails = 0;
 const t = (label, ok) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) fails++; };
@@ -1224,6 +1270,46 @@ t('self-test: the blocking flows job being moved off push is caught',
   moneyBreak(/(  flows:\n)/, "$1    if: github.event_name == 'schedule'\n").some((p) => /flows job must keep running/.test(p)));
 t('self-test: dropping the mutation report step is caught',
   moneyBreak('node money-checks/mutation-report.cjs', 'node money-checks/other.cjs').some((p) => /same thresholds/.test(p)));
+
+/* qa.yml: the sim runs once, in shards that cover every block; the required check names stay (issues 249, 250). */
+const qaPath = path.join(dir, 'qa.yml');
+const qaSrc = fs.existsSync(qaPath) ? fs.readFileSync(qaPath, 'utf8') : '';
+const crSrcForQa = fs.existsSync(path.join(dir, 'claude-run.yml')) ? fs.readFileSync(path.join(dir, 'claude-run.yml'), 'utf8') : '';
+const simElsewhere = files.filter((f) => f !== 'qa.yml').filter((f) => /^\s*run:.*(\bnode (app\/)?sim\.js|\bnpm run sim\b|simShard\.js)/m.test(fs.readFileSync(path.join(dir, f), 'utf8').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n')));
+const qaProblems = checkQa(qaSrc, crSrcForQa, simElsewhere);
+const qaBreak = (from, to) => checkQa(qaSrc.replace(from, to), crSrcForQa, []);
+t('qa.yml exists', qaSrc.length > 0);
+t('qa.yml: the sim runs once in parallel shards that cover every block, and ritual and engines keep their names', qaSrc.length > 0 && qaProblems.length === 0);
+qaProblems.forEach((p) => console.log('       - ' + p));
+t('self-test: the sim run a second time in the browser job is caught',
+  qaBreak('        run: node subfilter.js', '        run: node subfilter.js\n      - name: Sim again\n        run: node sim.js').some((p) => /exactly one step|not also run/.test(p)));
+t('self-test: a shard list that skips a shard is caught',
+  qaBreak('shard: [1, 2, 3, 4]', 'shard: [1, 2, 4]').some((p) => /1\.\.N in order/.test(p)));
+t('self-test: a sim matrix with more shards than the runner is told about is caught',
+  qaBreak('shard: [1, 2, 3, 4]', 'shard: [1, 2, 3, 4, 5]').some((p) => /same N/.test(p)));
+t('self-test: a gate that checks fewer shards than ran is caught',
+  qaBreak('simShardGate.js sim-labels 4', 'simShardGate.js sim-labels 3').some((p) => /gate must check the same N/.test(p)));
+t('self-test: a ritual job that does not need the sim is caught',
+  qaBreak('needs: [sim, browser]', 'needs: [browser]').some((p) => /need both sim and browser/.test(p)));
+t('self-test: a ritual job that can be skipped (no always) is caught',
+  qaBreak('if: ${{ always() }}', 'if: ${{ success() }}').some((p) => /always\(\)/.test(p)));
+t('self-test: a ritual job that ignores the sim result is caught',
+  qaBreak('SIM: ${{ needs.sim.result }}', 'SIM: success').some((p) => /both finished with success/.test(p)));
+t('self-test: renaming the ritual check is caught',
+  qaBreak('  ritual:\n', '  ritual:\n    name: QA gate\n').some((p) => /check name stays "ritual"/.test(p)));
+t('self-test: dropping the browser QA step is caught',
+  qaBreak('run: node qa.js', 'run: echo skipped').some((p) => /no longer runs "node qa.js"/.test(p)));
+t('self-test: dropping break-it is caught',
+  qaBreak('run: node breakit.js', 'run: echo skipped').some((p) => /no longer runs "node breakit.js"/.test(p)));
+t('self-test: continue-on-error is caught',
+  qaBreak('    timeout-minutes: 30\n    strategy:', '    timeout-minutes: 30\n    continue-on-error: true\n    strategy:').some((p) => /continue-on-error/.test(p)));
+t('self-test: a second workflow running the sim is caught', checkQa(qaSrc, crSrcForQa, ['other.yml']).some((p) => /runs the sim too/.test(p)));
+t('self-test: claude-run.yml no longer telling a run to skip the full sim is caught',
+  checkQa(qaSrc, crSrcForQa.replace(/do not run it\s+yourself/, 'run it too'), []).some((p) => /not to run the full sim/.test(p)));
+t('self-test: the shard runner and the matrix disagreeing is caught',
+  qaBreak('simShard.js ${{ matrix.shard }}/4', 'simShard.js ${{ matrix.shard }}/3').some((p) => /same N as the matrix/.test(p)));
+t('self-test: dropping the npm cache from the sim job is caught',
+  qaBreak("with: { node-version: '22', cache: 'npm' }\n\n      # The sim needs", "with: { node-version: '22' }\n\n      # The sim needs").some((p) => /npm cache/.test(p)));
 
 /* The guard runs on every push and pull request, so a new workflow cannot skip it. */
 const guardWf = files.includes('workflow-guard.yml') ? fs.readFileSync(path.join(dir, 'workflow-guard.yml'), 'utf8') : '';
