@@ -98,6 +98,9 @@ const STARTED_MARKER = '<!-- siteplumb-notify long-run started -->';
 const OVERDUE_MARKER = '<!-- siteplumb-notify long-run overdue -->';
 const STALLED_MARKER = (at) => `<!-- siteplumb-notify long-run stalled at=${at} -->`;
 const LONG_RUN_TITLE = /^Claude run lr/;
+/* A comment-only review (title "Claude run pm-plan-review...") opens no pull request on purpose. Peter, 12/16 8:33 AM ET: it never
+ * wakes the coordinator for "no pull request", a cancel or a timeout; a Claude job that truly failed still does, once. */
+const REVIEW_TITLE = /^Claude run pm-plan-review/;
 
 /* ---------------- time ---------------- */
 const ms = (iso) => { const v = Date.parse(iso || ''); return Number.isFinite(v) ? v : NaN; };
@@ -204,6 +207,7 @@ function decideRunEnd(f) {
   const cj = f.claudeJob;
   const item = f.branch ? ping.itemName(f.branch) : f.wip ? f.wip.replace(/^claude\/wip-/, '') : (run.display_title && run.display_title !== run.name ? cut(run.display_title, 80) : `run ${run.id}`);
   const base = { item, runUrl: f.runUrl, prUrl: f.pr && f.pr.url };
+  const review = REVIEW_TITLE.test(String(run.display_title || ''));
   const saved = f.wip ? `Unfinished work is saved on ${f.wip}.` : 'Nothing unfinished was saved.';
   const out = (row, push, w) => ({ row, push: push ? Object.assign({ click: f.runUrl }, push) : null, wake: w || null });
   if (!f.started) {
@@ -233,10 +237,10 @@ function decideRunEnd(f) {
   const timedOut = run.conclusion === 'timed_out' || cj.conclusion === 'timed_out'
     || (cj.conclusion !== 'success' && jobMin >= LIMIT.jobMin - 1)
     || (!!step && step.conclusion !== 'success' && stepMin >= LIMIT.stepMin - 1.5);
-  if (timedOut) return out('timeout', { title: `Run timed out: ${item}`, message: `The run hit its time limit. ${saved}${denied}`, level: HIGH, tags: ['hourglass'] }, wake('timeout', base));
+  if (timedOut) return out('timeout', { title: `Run timed out: ${item}`, message: `The run hit its time limit. ${saved}${denied}`, level: HIGH, tags: ['hourglass'] }, review ? null : wake('timeout', base));
   if (cj.conclusion === 'cancelled') return out('cancelled', { title: `Run cancelled: ${item}`, message: `The run was cancelled after it started. ${saved}`, level: LOW, tags: ['stop_sign'] });
   if (cj.conclusion !== 'success') return out('run_failed', { title: `Run failed: ${item}`, message: `The Claude job ended with ${cj.conclusion || 'an error'}. ${saved}${denied}${retryNote}`, level: HIGH, tags: ['x'] }, retrying ? null : wake('failed', base));
-  if (!f.branch) return out('no_push', { title: `Stopped, no PR: ${item}`, message: `Claude ended without pushing anything. Open the run to read why.${denied}${retryNote}`, level: HIGH, tags: ['warning'] }, retrying ? null : wake('no_pr', base));
+  if (!f.branch) return out('no_push', { title: `Stopped, no PR: ${item}`, message: `Claude ended without pushing anything. Open the run to read why.${denied}${retryNote}`, level: HIGH, tags: ['warning'] }, retrying || review ? null : wake('no_pr', base));
   if (!f.pr) return out('pushed_no_pr', { title: `Stopped, no PR: ${item}`, message: `Claude pushed ${f.branch} but no pull request was opened.${denied}${retryNote}`, level: HIGH, tags: ['warning'] }, retrying ? null : wake('no_pr', base));
   if (f.pr.isDraft && /\(opened by the harness\)/.test(f.pr.title || '')) {
     return out('draft_pr', { title: `Stopped, draft PR needs a look: ${cut(f.pr.title, 100)}`, message: `Claude did not open a pull request, so the harness opened draft #${f.pr.number}. Look at it before marking it ready.`, level: HIGH, click: f.pr.url, tags: ['warning'] }, wake('no_pr', base));

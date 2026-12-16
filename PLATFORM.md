@@ -182,6 +182,13 @@ Runs are GitHub-only (workflow edits too: since 12/15 a GitHub run pushes under 
 - Quiet hours: ntfy is low priority from 10 PM (11 PM before a day off) to 6 AM Detroit. A done ping is not held at night, because chaining overnight is the point.
 - What wakes PM: a backstop routine firing, a message from Peter (or from dr eggbot relaying Peter), and a done ping when PM is still set to receive it. Nothing else. The routine messaging Peter does not wake PM by itself.
 
+- **Fewer wakes (Peter, 12/16/2026, 8:33 AM ET).** Each wake of the `SitePlumb work ready` routine spends Grok usage even when nothing is new, so:
+  - The done ping for a real pull request stays.
+  - The coordinator is not woken for a review retry, a duplicate ping or a cancelled duplicate. A comment-only review (run title `Claude run pm-plan-review...`) opens no pull request on purpose, so it is never retried for "no pull request" (`scripts/claudeRetry.js` reads the run label, and `claude-run.yml` passes it). A review whose Claude job fails is not retried either: a retry cannot be told apart from a finished review afterwards. A review also sends no "no pull request", cancelled or timeout wake (`scripts/claudeNotify.js`); the phone push still goes, and a review whose Claude job truly fails still wakes once. A review stopped by the usage limit starts again once after the reset and is never retried.
+  - A failed run that is not a review still gets its one automatic retry, and a long-run item (`Claude run lr...`) still sends no per-item wake.
+  - No backstop is added that only rechecks a run whose done ping already arrived.
+  - dr eggbot v2 is left out of this unless Peter asks for it.
+
 ### Grok usage
 
 Each wake costs Peter usage. So pings are event-driven, there is no polling and no babysitting a run, and a status check is a message from Peter, not a loop. A stall that Peter must see goes to his phone directly (see "Phone alerts"), not through PM.

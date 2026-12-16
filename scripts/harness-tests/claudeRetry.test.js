@@ -32,6 +32,13 @@ t('a sign-in (auth) error is never retried', d({ jobResult: 'failure', stop: 'au
 t('a run that timed out is not retried (it would time out again; the work is saved on claude/wip-*)', d({ jobResult: 'failure', timedOut: true }).kind === 'none');
 t('a run a person cancelled is not retried', d({ jobResult: 'cancelled' }).kind === 'none');
 t('a job that was skipped is not retried', d({ jobResult: 'skipped' }).kind === 'none');
+/* Peter, 12/16 8:33 AM ET: a comment-only review (run title pm-plan-review...) opens no pull request on purpose, so it is never "no pull request, so retry". */
+const REV = 'pm-plan-review-271';
+t('a successful pm-plan-review run that opened no pull request is NOT retried', d({ prExists: false, label: REV }).kind === 'none' && d({ prExists: false, label: REV }).reason === 'review_not_retried', JSON.stringify(d({ prExists: false, label: REV })));
+t('a pm-plan-review run whose Claude job failed is not retried either (a retry cannot be told apart from a finished review, so none is made)', d({ jobResult: 'failure', label: REV }).kind === 'none');
+t('a pm-plan-review run that hit the usage limit is still blocked until the reset (it starts again once, not as a retry)', d({ jobResult: 'failure', stop: 'usage_limit', blockedUntil: '2026-12-15T23:00:00.000Z', label: REV }).kind === 'blocked');
+t('a failed run that is not a review still gets its one retry', d({ jobResult: 'failure', label: 'step5-coordinator-wake' }).kind === 'retry' && d({ jobResult: 'failure', label: '' }).kind === 'retry');
+t('a no-PR run whose label only contains the words (not at the start) is still retried', d({ prExists: false, label: 'x-pm-plan-review' }).kind === 'retry');
 t('a retry that fails stops there: no loop', d({ jobResult: 'failure', retry: true, stop: '' }).kind === 'none');
 
 /* ---- the whole script ---- */
@@ -74,6 +81,14 @@ async function go(extra, st) {
   t('success, no pull request, blocker line: no request file', e.req === null && /^kind=none$/m.test(e.outText));
   const f = await go({ JOB_RESULT: 'success' }, { ghFails: true });
   t('success and gh cannot say whether a pull request exists: no retry (guessing could burn a run), and it says so', f.req === null && /could not|cannot/i.test(f.logs.join('\n')), f.logs.join('|'));
+  const rv = await go({ JOB_RESULT: 'success', LABEL: REV }, { prs: [] });
+  t('whole script: a finished pm-plan-review with no pull request writes no request file and says review_not_retried', rv.code === 0 && rv.req === null && /^kind=none$/m.test(rv.outText) && /^reason=review_not_retried$/m.test(rv.outText), rv.outText);
+  const rf = await go({ JOB_RESULT: 'failure', LABEL: REV });
+  t('whole script: a failed pm-plan-review writes no request file', rf.req === null && /^kind=none$/m.test(rf.outText), rf.outText);
+  const rl = await go({ JOB_RESULT: 'failure', LABEL: REV, STOP_REASON: 'usage_limit', BLOCKED_UNTIL: '2026-12-15T23:00:00.000Z' });
+  t('whole script: a pm-plan-review at the usage limit is blocked until the reset, and the resumed run is marked retry=true so it is never retried', rl.req && rl.req.kind === 'blocked' && rl.req.retry === true, JSON.stringify(rl.req));
+  const rn = await go({ JOB_RESULT: 'failure', LABEL: 'step5-coordinator-wake' });
+  t('whole script: a failed run with an ordinary label still gets its retry', rn.req && rn.req.kind === 'retry', rn.outText);
   const g = await go({ RETRY: 'true' });
   t('retry=true on the input: never a second retry', g.req === null && /^kind=none$/m.test(g.outText) && /^reason=already_a_retry$/m.test(g.outText), g.outText);
   const h = await go({ STOP_REASON: 'usage_limit', BLOCKED_UNTIL: '2026-12-15T23:00:00.000Z' });

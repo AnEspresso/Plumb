@@ -416,6 +416,8 @@ function checkClaudeRetry(src, lines, code, jobs, codeOf) {
   }
   const mainSteps = stepBlocks(jc).filter((b) => /run:\s*node scripts\/claudeRetry\.js/.test(b));
   mainSteps.forEach((b) => { if (!/id:\s*retry\b/.test(b)) problems.push('the step that runs claudeRetry.js must have id: retry'); });
+  // Peter, 12/16: a comment-only review (label pm-plan-review...) is never retried. The script can only see it if the run label reaches it through env:.
+  mainSteps.forEach((b) => { if (!/^\s*LABEL:\s*\$\{\{\s*inputs\.label\s*\}\}\s*$/m.test(b)) problems.push('the claudeRetry.js step must pass LABEL: ${{ inputs.label }} through env:, or a review would be retried'); });
   return problems;
 }
 
@@ -1230,6 +1232,8 @@ t('self-test: the retry job holding a secret is caught',
   crBreak(/(\n  retry:[\s\S]*?          GH_TOKEN: )\$\{\{ github\.token \}\}/, '$1${{ secrets.CLAUDE_PUSH_TOKEN }}').some((p) => /retry job holds a secret|holds CLAUDE_PUSH_TOKEN/.test(p)));
 t('self-test: the retry job starting a workflow is caught',
   crBreak('run: node scripts/claudeRetry.js', 'run: gh workflow run claude-run.yml && node scripts/claudeRetry.js').some((p) => /must not start workflows|exactly: node scripts\/claudeRetry/.test(p)));
+t('self-test: the retry job without the run label is caught',
+  crBreak('LABEL: ${{ inputs.label }}', 'LABEL: x').some((p) => /must pass LABEL/.test(p)));
 t('self-test: the retry job running something else is caught',
   crBreak('run: node scripts/claudeRetry.js', 'run: node scripts/other.js').some((p) => /exactly: node scripts\/claudeRetry\.js/.test(p)));
 t('self-test: the retry job checking out another ref is caught',

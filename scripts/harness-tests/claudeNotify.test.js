@@ -495,6 +495,27 @@ const EXPECT = {
     return cap.wakes.length === 0 && r.res.pushes.some((p) => p.row === 'ready') && r.res.code === 0;
   })());
 
+  /* ---------------- Reviews (Peter, 12/16 8:33 AM ET): no coordinator wake for a review that opens no pull request, a cancelled one, or a retry of one ---------------- */
+  const REVIEW = 'Claude run pm-plan-review-271';
+  const asReview = (c) => { const w = clone(c.world); Object.values(w.runs).forEach((x) => { if (x.name === 'Claude run' && x.id === Number(c.env.WF_ID)) { x.display_title = REVIEW; } }); return w; };
+  for (const id of ['no_push', 'cancelled', 'timeout']) {
+    const c = notify.CASES.find((x) => x.id === id);
+    const r = await go(c, { world: asReview(c) });
+    t(`a pm-plan-review run, row ${id}: the phone is told, the coordinator is not woken`, r.res.pushes.some((p) => p.row === id) && r.cap.wakes.length === 0, JSON.stringify(r.cap.wakes));
+  }
+  { // a cancelled duplicate that long step timings make look like a timeout: still no wake for a review
+    const c = notify.CASES.find((x) => x.id === 'timeout');
+    const r = await go(c, { world: asReview(c) });
+    t('a cancelled pm-plan-review (cancelled after a long wait, read as a timeout) sends no wake', r.cap.wakes.length === 0);
+  }
+  { const c = notify.CASES.find((x) => x.id === 'run_failed');
+    const r = await go(c, { world: asReview(c) });
+    t('a pm-plan-review whose Claude job truly failed still wakes the coordinator once (nothing retries it)', r.cap.wakes.map((b) => b.status).join() === 'failed', JSON.stringify(r.cap.wakes)); }
+  t('an ordinary run that pushed nothing still wakes the coordinator with no_pr (unchanged)', await (async () => {
+    const r = await go(notify.CASES.find((x) => x.id === 'no_push'), {});
+    return r.cap.wakes.map((b) => b.status).join() === 'no_pr';
+  })());
+
   /* ---------------- 9. Run names: a label or an event is part of the name (12/16: labeled runs were skipped) ---------------- */
   const named = (id, name, wf) => { const c = notify.CASES.find((x) => x.id === id); return { c, env: { WF_NAME: name } }; };
   for (const nm of ['Claude run step5-coordinator-wake', 'Claude run lr1-sonnet', 'Claude run']) {
