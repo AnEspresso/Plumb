@@ -60,6 +60,7 @@ function world(o) {
     if (/^pr list .*--head /.test(a)) { const b = args[args.indexOf('--head') + 1]; return JSON.stringify(w.prs[b] ? [w.prs[b]] : []); }
     if ((m = a.match(/^api repos\/o\/r\/commits\/([0-9a-f]+)\/check-runs/))) return JSON.stringify({ check_runs: w.checkRuns[m[1]] || [] });
     if ((m = a.match(/^pr diff (\d+) .*--name-only/))) return (w.files[m[1]] || []).join('\n') + '\n';
+    if ((m = a.match(/^pr comment (\d+) /))) { (w.prComments = w.prComments || []).push({ n: Number(m[1]), body: input || args[args.indexOf('--body') + 1] }); return ''; }
     if ((m = a.match(/^pr close (\d+) /))) { w.closedPrs.push({ n: Number(m[1]), comment: args[args.indexOf('--comment') + 1] }); return ''; }
     if ((m = a.match(/^api repos\/o\/r\/actions\/workflows\/([a-z-]+\.yml)\/runs\?status=(queued|pending)/))) return JSON.stringify({ workflow_runs: m[2] === 'queued' ? w.queued.filter((x) => x.file === m[1]) : [] });
     if (/^api repos\/o\/r\/actions\/workflows\/[a-z-]+\.yml\/runs\?status=completed/.test(a)) return JSON.stringify({ workflow_runs: w.runs.filter((r) => r.status === 'completed').map((r) => ({ id: r.id, display_title: r.display_title, run_started_at: r.run_started_at, updated_at: r.updated_at })) });
@@ -111,6 +112,7 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   st = ledgerOf(w);
   t('B5 a run ended (workflow_run): item 1 is ready with its pull request and version, and item 2 starts right away', st.items[0].state === 'ready' && st.items[0].pr.number === 501 && st.items[0].version === '2.600.0' && st.items[0].kind === 'app' && w.dispatched.length === 2 && w.dispatched[1].label === 'lr300-i202-a1-sonnet', r.text);
   t('B5b item 3 (not an app item) starts from main', w.dispatched[1].branch === 'main');
+  t('B5c a ready pull request gets the "already reported" marker the daily sweep looks for, so the sweep never pings for it one by one', (w.prComments || []).some((c) => c.n === 501 && c.body.includes('<!-- siteplumb-ping sha=' + 'a'.repeat(39) + '1 -->')), JSON.stringify(w.prComments));
   w.now += 20 * MIN; w.finish('lr300-i202-a1-sonnet', { pr: { number: 502, title: 'Reword a screen', body: 'no note', files: ['docs/x.md'] } });
   r = await go(w, ENV({ EVENT_NAME: 'schedule' }));
   st = ledgerOf(w);

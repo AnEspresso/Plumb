@@ -65,6 +65,8 @@ const crun = read('.github/workflows/claude-run.yml') || '';
 const inputsOf = (trigger) => { const m = crun.match(new RegExp('\\n  ' + trigger + ':\\n    inputs:\\n([\\s\\S]*?)(?=\\n  [a-z_]+:|\\n[a-z-]+:)')); return m ? m[1] : ''; };
 t('claude-run.yml takes a `label` input by hand and by call, and shows it in the run title (the engine finds its run by it)', /^\s{6}label:/m.test(inputsOf('workflow_dispatch')) && /^\s{6}label:/m.test(inputsOf('workflow_call')) && /^run-name:.*inputs\.label/m.test(crun));
 t('claude-run.yml never uses the label inside a run: line (it is a title only)', !crun.split('\n').some((l) => /^\s*run:/.test(l) && /inputs\.label/.test(l)));
+const pingIf = (crun.match(/\n  ping:\n[\s\S]*?\n    if: ([^\n]+)/) || [])[1] || '';
+t('claude-run.yml sends no done ping for a long-run item (its label starts with lr): the digest is the one message, the Grok routine is not told per item', /!startsWith\(inputs\.label, 'lr'\)/.test(pingIf) && /^always\(\)/.test(pingIf) && /github\.ref == 'refs\/heads\/main'/.test(pingIf), pingIf);
 t('the label the engine builds is a plain token: lr<ledger>-i<issue>-a<try>-<model>', /^lr\d+-i\d+-a[12]-(sonnet|opus)$/.test('lr300-i201-a1-sonnet') && /`lr\$\{state\.id\}-i\$\{it\.issue\}-a\$\{a\.attempt\}-\$\{a\.model\}`/.test(read('scripts/claudeQueue.js') || ''));
 
 /* The rule is written down where Peter and the bots read it. */

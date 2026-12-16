@@ -162,6 +162,8 @@ function settle(state, it, a, now, actions, log) {
     record(); it.state = 'needs_you'; it.reason = 'The pull request was opened, but its checks did not finish. Open it to see why.'; return 'done';
   }
   record();
+  // The done ping is skipped for a long-run item, so tell the daily sweep this pull request is already reported (it is in the digest).
+  if (a.pr && /^[0-9a-f]{40}$/.test(a.pr.headRefOid || '')) actions.push({ type: 'mark_reported', number: a.pr.number, sha: a.pr.headRefOid });
   if (limit) {
     const until = a.until > now ? a.until : now + 5 * HOUR;
     it.state = 'limit'; it.reason = 'Claude hit its usage limit.';
@@ -305,7 +307,7 @@ function observe(api, repo, it) {
   if (pr) {
     const runs = api.checkRuns(pr.headRefOid) || [];
     const checks = notify.checksOf(runs);
-    a.pr = { number: pr.number, url: pr.url, title: pr.title, body: pr.body || '', headRefName: pr.headRefName, state: pr.state, draft: !!pr.isDraft, checks, files: [] };
+    a.pr = { number: pr.number, url: pr.url, title: pr.title, body: pr.body || '', headRefName: pr.headRefName, headRefOid: pr.headRefOid || '', state: pr.state, draft: !!pr.isDraft, checks, files: [] };
     try { a.pr.files = api.files(pr.number); } catch (e) { a.pr.files = []; }
     if (checks === 'fail') {
       const bad = runs.filter((c) => c.status === 'completed' && FAIL_CONCLUSIONS.has(c.conclusion));
@@ -439,6 +441,7 @@ async function advance(ctx) {
     let finalize = false;
     for (const a of r.actions) {
       if (a.type === 'start') { if (!(await startItem(ctx, a))) code = 1; }
+      else if (a.type === 'mark_reported') { try { d.gh(['pr', 'comment', String(a.number), '--repo', repo, '--body-file', '-'], `<!-- siteplumb-ping sha=${a.sha} -->\nReported in the long-run digest, so no separate ping was sent.`); } catch (e) { d.log(`queue: could not mark pull request #${a.number} as reported`); } }
       else if (a.type === 'close_pr') { try { d.gh(['pr', 'close', String(a.number), '--repo', repo, '--comment', a.comment]); } catch (e) { d.log(`queue: could not close pull request #${a.number}; the digest still lists the new one`); } }
       else if (a.type === 'finalize') finalize = true;
     }
