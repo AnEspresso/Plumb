@@ -20,7 +20,7 @@ function fakeSim(n) {
   for (let k = 0; k < n; k++) {
     L.push("S('before block " + k + "');", 'await (async function(){', "  t('block " + k + " check',true);", '  var seed=' + (1000 + k) + ';', '})();', "t('main check after block " + k + "',true);");
   }
-  L.push('/* ════ REPORT ════ */', "console.log('report');", '})().catch(e=>{});');
+  L.push('/* ════ REPORT ════ */', "console.log('report');", "})().catch(e=>{console.log('FAIL: harness error '+e.message);process.exit(1);});");
   return L.join('\n');
 }
 
