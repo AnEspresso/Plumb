@@ -1,6 +1,6 @@
 # Plan: how Claude runs on GitHub tell Peter and the coordinator
 
-Planned 2026-12-15 (PR #247). Rows for items 2 and 5 to 11 of the notify-build-2 brief were added to the case table in PR #253. Updated the same day with Peter's changes, in the PR that builds steps 3 and 4 (item notify-build). Tier: hard (tooling).
+Planned 2026-12-15 (PR #247). Long-run rows, the hold and the Monday routine test were added 2026-12-16 (docs/plans/long-runs.md, build step 4). Rows for items 2 and 5 to 11 of the notify-build-2 brief were added to the case table in PR #253. Updated the same day with Peter's changes, in the PR that builds steps 3 and 4 (item notify-build). Tier: hard (tooling).
 
 **Goal.** Peter hears right away when work stops, whether it is done and needs his approval, something went wrong, or the queue is sitting idle. Peter, 12/15, 2:22 PM ET: "There should be zero stalls!" (from 1:47 to 2:20 PM ET no run did any work and nothing told him). The coordinator bot is woken only when it has something to do (chain the next item, launch a fix). Everything GitHub sends to Peter costs no Grok usage. Only a coordinator wake does.
 
@@ -56,6 +56,17 @@ Priorities by day: 3 normal, 4 high, 2 low. From 10 PM to 6 AM Detroit every pus
 | Nothing queued for an hour (sweep) | none (12/16): the run-end idle alert is the only idle alert; an hourly repeat was a duplicate | no |
 | No Claude run in 3 hours (sweep) | "No Claude run in 3 hours", again at 6, 9 (3, low at night) | no |
 | ntfy refuses any push | the coordinator webhook gets the same words (status alert); if it fails too the step goes red and GitHub emails Peter | alert |
+| **Long run** started (the form or PM ran claude-queue.yml) | "Long run started: 3 items, ends 6:00 AM, your digest comes at 6:00 AM" (3, once; a marker on the ledger page). If it does not arrive, the channels are not working: fix that before sleeping | no |
+| **Long run** engine or form failed (a bad item list, a missing setting, GitHub refusing) | "Long run: the engine failed", open the run (4; the hourly pass tries again) | no |
+| **Long run** open: an item's "Ready to approve", "Checks failed", "Run failed", "Stopped, no PR", "Behind main", "Conflict with main", "Claude is idle", a reminder | **held**: no push, no marker, no coordinator wake. It is in the digest. After the digest was sent the same rows push as before | no |
+| **Long run** open: a `BLOCKER:` line in an item's pull request body or final message | "Blocker: <item>" with no text from the line (4 by day; low at night: silent but listed, never held to 6 AM). Once per commit | no |
+| **Long run** open: a usage limit, a sign-in error, a run that never started, a stuck run or queue | the same rows as above, **not held** (emergencies: low at night, never held to 6 AM) | no |
+| **Long run** digest, built by the engine | **one** ntfy push: the headline with counts and a link only ("Overnight run done: 3 ready to merge, 1 needs you, 1 not started. Tap to read.") at 3, and **one** webhook to the routine with the full text (source `long-run`, status `digest`). In quiet hours it is **held to 6 AM** and its priority comes from the time it is SENT. ntfy is always tried first; a digest is never sent on the webhook alone | the digest webhook |
+| **Long run** digest more than 30 minutes past its time (sweep) | the same push, titled "Late: ..." | as above |
+| **Long run** stalled (sweep): items wait, the window is open, nothing started or ran for 20 minutes | "Long run stalled" (4, low at night, once per stall) | no |
+| **Long run** overdue (sweep): the window ended over an hour ago and no digest was built | "Long run is overdue" (4, once) | no |
+| Monday 6 AM Detroit (sweep) | the daily line, and a heartbeat to the routine: source `heartbeat`, status `test`. The routine stays silent unless the webhook failed | heartbeat |
+| The heartbeat webhook refused, or its secret or address missing | "The work-ready routine did not accept the weekly test" (4); red job | no |
 | 6 AM Detroit sweep | "Claude notify is on", the daily test line (2); the same two channels | no |
 | Auto-merged | "Merged: <title>" (2) | yes, `auto_merged` |
 | Merged by Peter | none | none (decision 2) |
@@ -71,7 +82,7 @@ The push never carries Claude's final message (the topic is public; see "Secrets
 - Sweep alerts are stateless: the schedule alerts only for things whose threshold was crossed since the previous sweep started. A late or skipped sweep cannot double-send, and a skipped sweep is caught by the next one.
 
 ## Quiet hours
-The script computes the hour in `America/Detroit` with `Intl` (daylight saving safe, never a UTC cron). From 10 PM to 6 AM every ntfy message goes at priority 2 (low: delivered and listed, no sound). By day: ready and idle are 3, failures and stuck are 4, cancelled by a person and merged are 2. Nothing is held or dropped. The coordinator wake is unchanged at night, because a wake costs the same at any hour and chaining overnight is the point.
+The script computes the hour in `America/Detroit` with `Intl` (daylight saving safe, never a UTC cron). From 10 PM to 6 AM every ntfy message goes at priority 2 (low: delivered and listed, no sound). **From 12/16, quiet hours start at 11 PM when the newest long run (started in the last 16 hours) was started with "day off tomorrow: yes"; the end is 6 AM either way.** A long-run digest that is built in quiet hours is the one thing held: it goes out at 6 AM at normal priority. By day: ready and idle are 3, failures and stuck are 4, cancelled by a person and merged are 2. Nothing is held or dropped. The coordinator wake is unchanged at night, because a wake costs the same at any hour and chaining overnight is the point.
 
 ## Secrets and safety
 - `NTFY_TOPIC` is read from `env:` only, never an argument, never logged, and sent only inside the JSON body (never in a URL, so it cannot show up in error text). On the public ntfy.sh the topic is the only password, so a push carries only the item name, PR title and number and a GitHub link, never the final message or code.
@@ -96,6 +107,7 @@ The script computes the hour in `America/Detroit` with `Intl` (daylight saving s
 
 ## Files to change
 - This PR: new `.github/workflows/claude-notify.yml`, `scripts/claudeNotify.js`, `scripts/harness-tests/claudeNotify.test.js`. Edit `.github/workflows/claude-run.yml` (the `openpr` job with the push token; the `ping` job stays and waits for it), `scripts/workflowGuard.test.js` (new rules), `scripts/harness-tests/claudeRunOpenPr.test.js` (the open step moved to its own job), `TOOLS.md` (one section and the rollback line), this plan.
+- Long runs (build step 4): `scripts/claudeNotify.js` (the digest, started, stalled, the hold, the blocker, the Monday heartbeat), `scripts/lib/ntfy.js` (a quiet-hours start), `scripts/lib/detroitTime.js`, `.github/workflows/claude-notify.yml` (listens to "Claude queue", `issues: write` for the marker), `scripts/workflowGuard.test.js`, `scripts/harness-tests/claudeNotifyLongRun.test.js` and the new rows in `claudeNotify.test.js`.
 - Order, one small PR each (the plan's numbers kept): (1) merge `claude/harness-always-pr` (done, PR #246); (3) and (4), combined by Peter into this PR: the script, its tests and the workflow sending ntfy, with the old `ping` job still waking the coordinator, plus the push token on the harness PR step and timeouts on the two Claude workflows; (2) timeouts on the other 20 workflows and the guard rule for every file, next; (5) move the wake into the notifier, delete the `ping` job, mark `scripts/sweepUnreported.js` superseded. Rollback at any step: `gh workflow disable claude-notify.yml`.
 
 ## Decisions (Peter, 12/15, defaults taken)

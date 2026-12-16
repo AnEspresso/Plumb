@@ -84,6 +84,13 @@ const EXPECT = {
   behind:           { pushes: [['behind', 'Behind main: ', 3]], wakes: [] },
   idle_hour_later:  { pushes: [], wakes: [] },
   no_run_3h:        { pushes: [['no_run', 'No Claude run in 3 hours', 3]], wakes: [] },
+  // long runs (docs/plans/long-runs.md): the ledger, the digest, the hold and the blocker
+  long_run_started: { pushes: [['long_run_started', 'Long run started', 2]], wakes: [] },
+  long_run_digest:  { pushes: [['digest', 'Long run 12/15 overnight', 3]], wakes: [] },
+  long_run_held:    { pushes: [], wakes: [] },
+  long_run_blocker: { pushes: [['blocker', 'Blocker: ', 4]], wakes: [] },
+  long_run_stalled: { pushes: [['long_run_stalled', 'Long run stalled', 2]], wakes: [] },
+  queue_failed:     { pushes: [['queue_failed', 'Long run: the engine failed', 2]], wakes: [] },
 };
 
 (async () => {
@@ -93,7 +100,8 @@ const EXPECT = {
   for (const c of notify.CASES) {
     const want = EXPECT[c.id];
     if (!want) continue;
-    const { res } = await go(c);
+    // The digest row also posts the full text to the routine: that call is faked, never sent.
+    const { res } = await go(c, c.id === 'long_run_digest' ? { deps: { webhook: async () => ({ ok: true, code: 200 }) } } : undefined);
     const got = res.pushes.map((p) => [p.row, p.title, p.priority]);
     const okPush = got.length === want.pushes.length && want.pushes.every((w, i) => got[i][0] === w[0] && got[i][1].startsWith(w[1]) && got[i][2] === w[2]);
     t(`row ${c.id}: ${want.pushes.length ? want.pushes.map((w) => `"${w[1].trim()}" p${w[2]}`).join(' + ') : 'no push'}`, okPush, JSON.stringify(got));

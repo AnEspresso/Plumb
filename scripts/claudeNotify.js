@@ -56,13 +56,19 @@
 const ping = require('./workReadyPing.js');
 const ntfy = require('./lib/ntfy.js');
 const reportOnly = require('./lib/reportOnly.js');
+const L = require('./lib/longRunLedger.js');
+const dt = require('./lib/detroitTime.js');
+const digestLib = require('./longRunDigest.js');
+const { isBlocker } = require('./problemBlockers.js');
 
 const CLAUDE_WORKFLOWS = { 'Claude run': 'claude-run.yml', 'Claude issue': 'claude-issue.yml' };
 const AUTOMERGE = 'Claude auto-merge';
+const QUEUE = 'Claude queue';
 const NOTIFY_FILE = 'claude-notify.yml';
 const MIN = 60000;
 const LIMIT = { stepMin: 75, jobMin: 90, queuedMin: 10, stuckMin: 95, noChecksMin: 10, checksStuckMin: 45, settleMin: 5, mergedLookbackMin: 120, firstWindowMin: 65, maxWindowMin: 24 * 60,
-  remindFirstMin: 120, remindEveryMin: 240, noRunEveryMin: 180 };
+  remindFirstMin: 120, remindEveryMin: 240, noRunEveryMin: 180,
+  stalledMin: L.RULES.stalledMin, overdueMin: 60, lateDigestMin: 30, ledgerLookbackMin: 36 * 60, dayOffLookbackMin: 16 * 60 };
 const { LOW, NORMAL, HIGH, TOPIC_OK, detroitHour, isQuiet, priorityFor, ntfyPost } = ntfy;
 const REPO_OK = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const BRANCH_OK = /^[A-Za-z0-9._/-]{1,200}$/;
@@ -74,6 +80,14 @@ const MARKER = (sha, verdict) => `<!-- siteplumb-notify sha=${sha} checks=${verd
 const MERGED_MARKER = '<!-- siteplumb-notify merged -->';
 const STATE_MARKER = (sha, state) => `<!-- siteplumb-notify sha=${sha} state=${state} -->`;
 const ISO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+/* Long runs (docs/plans/long-runs.md). While a long run is open, or its digest is built and not yet sent, the pushes about
+ * single items are held: the digest carries them. A held push writes no marker, so it can still go out afterwards. A
+ * BLOCKER: line and every emergency (a usage limit, a sign-in error, a run that never started, a stuck run) are never held. */
+const HOLD_ROWS = new Set(['ready', 'checks_failed', 'run_failed', 'timeout', 'cancelled', 'no_push', 'pushed_no_pr', 'draft_pr', 'denied', 'idle', 'reminder', 'conflict', 'behind', 'auto_merged', 'no_run', 'no_checks', 'checks_stuck']);
+const DIGEST_MARKER = '<!-- siteplumb-notify digest sent -->';
+const STARTED_MARKER = '<!-- siteplumb-notify long-run started -->';
+const OVERDUE_MARKER = '<!-- siteplumb-notify long-run overdue -->';
+const STALLED_MARKER = (at) => `<!-- siteplumb-notify long-run stalled at=${at} -->`;
 const ROLLOUT_NOTE = 'not sent here: the ping job in claude-run.yml still wakes the coordinator until rollout step 5';
 
 /* ---------------- time ---------------- */
@@ -107,6 +121,10 @@ function api(gh, repo) {
     compare: (sha) => j(['api', `repos/${repo}/compare/main...${sha}?per_page=1`], null),
     comments: (n) => arr(j(['api', `repos/${repo}/issues/${n}/comments?per_page=100`], null)) || [],
     comment: (n, body) => gh(['pr', 'comment', String(n), '--repo', repo, '--body', body]),
+    // Long runs. A failed read gives [] / '' so an unreadable ledger never stops the ordinary alerts.
+    ledgers: () => { try { return arr(j(['issue', 'list', '--repo', repo, '--label', L.LABEL, '--state', 'all', '--json', 'number,state,body,createdAt,updatedAt', '--limit', '5'], null)) || []; } catch (e) { return []; } },
+    issueComment: (n, body) => gh(['issue', 'comment', String(n), '--repo', repo, '--body', body]),
+    prBody: (n) => { try { return String((j(['pr', 'view', String(n), '--repo', repo, '--json', 'body'], null) || {}).body || ''); } catch (e) { return ''; } },
     runsOf: (file, query) => arr((j(['api', `repos/${repo}/actions/workflows/${file}/runs?per_page=${query ? 100 : 50}${query || ''}`], null) || {}).workflow_runs),
   };
 }
@@ -159,6 +177,7 @@ function runEndFacts(a, repo, runId, attempt) {
     const ra = parseNotice(claudeJob.id ? a.annotations(claudeJob.id) : null, 'siteplumb-run') || {};
     f.denials = /^\d{1,4}$/.test(ra.denials || '') ? Number(ra.denials) : 0;
     f.stop = ra.stop === 'usage_limit' || ra.stop === 'auth' ? ra.stop : '';
+    f.blocker = ra.blocker === 'true';
     f.until = ISO_OK.test(ra.until || '') ? ra.until : '';
     const rj = jobs.find(isRetryJob);
     const rr = parseNotice(rj && rj.id ? a.annotations(rj.id) : null, 'siteplumb-retry') || {};
@@ -294,9 +313,37 @@ async function notify(env, deps) {
   }
   const now = d.now();
   const a = api(d.gh, repo);
+  res.held = [];
+
+  /* The long runs, read once per pass. `holding` is true while one is open or its digest is built and not yet sent.
+   * `quietStart` is 11 PM when the newest long run, started in the last 16 hours, was started with a day off tomorrow (it covers that night only). */
+  let lrCache = null;
+  function getLr() {
+    if (lrCache) return lrCache;
+    const ledgers = a.ledgers().map((row) => ({ number: row.number, state: L.decode(row.body) })).filter((x) => x.state);
+    ledgers.forEach((l) => { l.sent = l.state.status === 'done' && !!l.state.digest && a.comments(l.number).some((c) => String(c && c.body || '').includes(DIGEST_MARKER)); });
+    const fresh = ledgers.filter((l) => now - l.state.createdAt <= LIMIT.dayOffLookbackMin * MIN).sort((x, y) => y.state.createdAt - x.state.createdAt);
+    lrCache = {
+      ledgers,
+      quietStart: fresh.length && fresh[0].state.quietStartHour === 23 ? 23 : 22,
+      holding: ledgers.some((l) => l.state.status === 'open' || (l.state.digest && !l.sent && now - l.state.digest.builtAt <= LIMIT.ledgerLookbackMin * MIN)),
+    };
+    return lrCache;
+  }
+  const blockerLine = (text) => String(text || '').split('\n').some((l) => isBlocker(l));
+  const blockerPush = (item, click) => ({ title: `Blocker: ${item}`, message: 'A BLOCKER: line needs you. Open it to read it.', level: HIGH, click, tags: ['no_entry'] });
+  /* While a long run is open: an item push is held for the digest, except a BLOCKER: line, which goes at once (low priority
+   * at night, so it is listed and silent). Returns the decision to act on, or null when it is held. */
+  function holdFilter(decision, prNumber, item, click) {
+    if (!decision.push || !HOLD_ROWS.has(decision.row) || !getLr().holding) return decision;
+    if (decision.blocker || (prNumber && blockerLine(a.prBody(prNumber)))) return { row: 'blocker', push: blockerPush(item || 'a long-run item', click), wake: null, blocker: true };
+    d.log(`held for the digest: ${decision.row} (a long run is open)`);
+    res.held.push(decision.row);
+    return null;
+  }
 
   async function deliver(push, row) {
-    const p = { row, title: push.title, message: push.message, priority: push.level === LOW ? LOW : priorityFor(push.level, now), click: push.click || `https://github.com/${repo}/actions`, tags: push.tags || [], sent: false };
+    const p = { row, title: push.title, message: push.message, priority: push.level === LOW ? LOW : priorityFor(push.level, now, getLr().quietStart), click: push.click || `https://github.com/${repo}/actions`, tags: push.tags || [], sent: false };
     res.pushes.push(p);
     const line = `push: p${p.priority} "${p.title}" ${p.message.replace(/\n/g, ' | ')} -> ${p.click}`;
     if (dry) { d.log('would ' + line); return false; }
@@ -323,11 +370,17 @@ async function notify(env, deps) {
     res.wakes.push(Object.assign({}, w, { body, sent: false }));
     d.log(`wake: ${w.status} (${ROLLOUT_NOTE})${dry ? ' ' + JSON.stringify(body) : ''}`);
   }
-  async function act(decision, isLate) {
+  async function act(decision0, isLate) {
+    const decision = holdFilter(decision0, decision0.prNumber, decision0.item, decision0.click);
+    if (!decision) return;     // held for the digest: no push and no coordinator wake (PM is not in the chain)
     if (decision.push) await deliver(late(decision.push, isLate), decision.row);
     noteWake(decision.wake);
   }
-  async function marked(pr, marker, decision, isLate) {
+  async function marked(pr, marker0, decision0, isLate) {
+    let marker = marker0;
+    let decision = holdFilter(decision0, pr.number, ping.itemName(pr.headRefName), pr.url);
+    if (!decision) return;
+    if (decision.row === 'blocker') marker = STATE_MARKER(pr.headRefOid || '', 'blocker');
     if (a.comments(pr.number).some((c) => String(c && c.body || '').includes(marker))) { d.log(`#${pr.number}: already sent (${decision.row})`); return; }
     const okSent = decision.push ? await deliver(late(decision.push, isLate), decision.row) : false;
     noteWake(decision.wake);
@@ -342,7 +395,12 @@ async function notify(env, deps) {
     else d.log(`queue: ${q.busy.length} other Claude run(s) queued or running, so Claude is not idle`);
   }
   async function runEnd(runId, attempt, isLate) {
-    const decision = decideRunEnd(runEndFacts(a, repo, runId, attempt));
+    const facts = runEndFacts(a, repo, runId, attempt);
+    const decision = decideRunEnd(facts);
+    if (facts.blocker) decision.blocker = true;
+    if (facts.pr) decision.prNumber = facts.pr.number;
+    decision.item = decision.push ? decision.push.title.replace(/^[^:]*:\s*/, '') : '';
+    decision.click = facts.runUrl;
     d.log(`run ${runId}: ${decision.row}${isLate ? ' (late)' : ''}`);
     await act(decision, isLate);
     if (decision.row !== 'not_claude') await idleCheck(runId);
@@ -356,10 +414,90 @@ async function notify(env, deps) {
     await marked(pr, MARKER(sha, verdict), decision, isLate);
   }
 
+  /* ---- long runs: the digest, "started", "stalled" ---- */
+  const hasMarker = (n, marker) => a.comments(n).some((c) => String(c && c.body || '').includes(marker));
+  const writeMarker = (n, text) => { if (dry) return; try { a.issueComment(n, text); } catch (e) { d.log(`#${n}: sent, but the marker comment could not be written, so it may be sent again`); } };
+  const timeOnly = (t) => fmtDetroit(new Date(t).toISOString()).replace(/^.*?,\s*(?=\d+:\d\d)/, '').replace(/^[A-Za-z]{3}\s+\d+,?\s*/, '');
+  const ledgerUrl = (n) => `https://github.com/${repo}/issues/${n}`;
+  async function startedCheck() {
+    for (const l of getLr().ledgers) {
+      const s = l.state;
+      if (s.status !== 'open' || now - s.createdAt > 3 * 60 * MIN || hasMarker(l.number, STARTED_MARKER)) continue;
+      const go = s.items.filter((i) => i.state !== 'not_started').length;
+      const skipped = s.items.length - go;
+      const digestAt = ntfy.isQuiet(s.windowEnd, s.quietStartHour) ? dt.nextAt(s.windowEnd, 6, 0) : s.windowEnd;
+      const ok = await deliver({ title: 'Long run started', message: `${plural(go, 'item', 'items')}${skipped ? ` (${skipped} skipped, see the page)` : ''}, ends ${timeOnly(s.windowEnd)}, your digest comes at ${timeOnly(digestAt)}, or sooner if every item is done.`, level: NORMAL, click: ledgerUrl(l.number), tags: ['rocket'] }, 'long_run_started');
+      if (ok) writeMarker(l.number, `${STARTED_MARKER}\nPhone alert sent: long run started.`);
+    }
+  }
+  /* The digest: ONE ntfy push (the headline, counts and a link) and ONE webhook with the whole text for the routine. ntfy is
+   * always tried first and never depends on the routine. In quiet hours the digest waits for 6 AM, and its priority comes from
+   * the time it is SENT. */
+  async function digestCheck() {
+    for (const l of getLr().ledgers) {
+      const s = l.state;
+      if (s.status !== 'done' || !s.digest || l.sent || now - s.digest.builtAt > LIMIT.ledgerLookbackMin * MIN) continue;
+      if (ntfy.isQuiet(now, s.quietStartHour)) { d.log(`digest for #${l.number} is ready and held until 6 AM (quiet hours)`); continue; }
+      const dueAt = ntfy.isQuiet(s.digest.builtAt, s.quietStartHour) ? dt.nextAt(s.digest.builtAt, 6, 0) : s.digest.builtAt;
+      const isLate = now - dueAt > LIMIT.lateDigestMin * MIN;
+      const url = s.digest.click || ledgerUrl(l.number);
+      const ok = await deliver(late({ title: s.digest.title || s.title || 'Long run', message: s.digest.headline, level: NORMAL, click: url, tags: ['clipboard'] }, isLate), 'digest');
+      if (!dry) {
+        const w = canWebhook() ? await d.webhook(digestLib.webhookBody(s.digest.title || s.title, url, s.digest.text)) : null;
+        if (!(w && w.ok)) { res.code = 1; d.log('::warning::the full digest was not accepted by the work-ready routine (the ntfy headline is the main channel); the job turns red so GitHub emails Peter'); }
+      }
+      if (ok) writeMarker(l.number, `${DIGEST_MARKER}\nPhone alert sent: long run digest.`);
+    }
+  }
+  /* A long run that stopped moving: items wait, the window is open, and nothing has started or run for 20 minutes. Or it is an
+   * hour past the window end and the digest was never built. Said once. An emergency: low priority at night, never held. */
+  async function stalledCheck() {
+    for (const l of getLr().ledgers) {
+      const s = l.state;
+      if (s.status !== 'open') continue;
+      if (now > s.windowEnd + LIMIT.overdueMin * MIN) {
+        if (hasMarker(l.number, OVERDUE_MARKER)) continue;
+        const ok = await deliver({ title: 'Long run is overdue', message: 'The window ended over an hour ago and the digest was not built. Open the page to see where it stopped.', level: HIGH, click: ledgerUrl(l.number), tags: ['warning'] }, 'long_run_overdue');
+        if (ok) writeMarker(l.number, `${OVERDUE_MARKER}\nPhone alert sent: long run overdue.`);
+        continue;
+      }
+      const live = s.items.find((i) => i.state === 'starting' || i.state === 'running');
+      let running = false;
+      if (live && live.runId) { const r = a.run(live.runId); running = !!(r && r.status && r.status !== 'completed'); }
+      else if (live) running = now - (live.dispatchedAt || s.lastActivityAt) < LIMIT.stalledMin * MIN;
+      if (running || !s.items.some((i) => i.state === 'waiting') || now >= s.windowEnd || now - s.lastActivityAt <= LIMIT.stalledMin * MIN) continue;
+      const mark = STALLED_MARKER(s.lastActivityAt);
+      if (hasMarker(l.number, mark)) continue;
+      const ok = await deliver({ title: 'Long run stalled', message: `Items are waiting, but nothing has started or run for ${Math.round((now - s.lastActivityAt) / MIN)} minutes. The hourly pass tries to restart it. Open the page.`, level: HIGH, click: ledgerUrl(l.number), tags: ['warning'] }, 'long_run_stalled');
+      if (ok) writeMarker(l.number, `${mark}\nPhone alert sent: long run stalled.`);
+    }
+  }
+  const canWebhook = () => !!(env.SITEPLUMB_WORK_READY_SECRET && env.PING_URL);
+  /* Mondays at 6 AM Detroit: the same sweep also tests the routine end to end. source heartbeat, status test: the routine
+   * stays silent unless the webhook itself failed, and then ntfy says so. One Grok turn a week. */
+  async function routineHeartbeat() {
+    if (dt.weekday(now) !== 'Mon') return;
+    const body = ping.buildBody({ source: 'heartbeat', item: 'claude-notify', status: 'test', prUrl: null, checks: 'none', files: [], runUrl: `https://github.com/${repo}/actions/workflows/${NOTIFY_FILE}`, note: 'Weekly test of the work-ready routine. Stay silent unless this webhook failed.' });
+    if (dry) { d.log(`would test the work-ready routine: ${JSON.stringify(body)}`); return; }
+    const w = canWebhook() ? await d.webhook(body) : null;
+    if (w && w.ok) { d.log('heartbeat: the work-ready routine accepted the weekly test'); return; }
+    res.code = 1;
+    await deliver({ title: 'The work-ready routine did not accept the weekly test', message: `${canWebhook() ? 'The webhook refused it' : 'The secret or the address is missing'}, so a ready pull request or a digest may not reach you through the routine. ntfy still works. Check the routine and the repo setting SITEPLUMB_WORK_READY_URL.`, level: HIGH, click: `https://github.com/${repo}/actions/workflows/${NOTIFY_FILE}`, tags: ['warning'] }, 'heartbeat_routine');
+  }
+  async function queueEnd() {
+    if (['failure', 'timed_out', 'startup_failure'].includes(env.WF_CONCLUSION)) {
+      await deliver({ title: 'Long run: the engine failed', message: 'The long-run engine stopped with an error (a form that could not start, a missing setting, or GitHub refusing). Open the run to read why. The hourly pass tries again.', level: HIGH, click: `https://github.com/${repo}/actions/runs/${ID_OK.test(env.WF_ID || '') ? env.WF_ID : ''}`.replace(/\/runs\/$/, '/workflows/claude-queue.yml'), tags: ['x'] }, 'queue_failed');
+    }
+    await startedCheck();
+    await digestCheck();
+  }
+
   const event = env.EVENT_NAME || '';
   if (event === 'workflow_run') {
     const name = env.WF_NAME || '';
-    if (CLAUDE_WORKFLOWS[name]) {
+    if (name === QUEUE) {
+      await queueEnd();
+    } else if (CLAUDE_WORKFLOWS[name]) {
       if (!ID_OK.test(env.WF_ID || '')) { d.log('notify: WF_ID is not a run id; nothing was sent'); res.code = 1; return res; }
       await runEnd(env.WF_ID, ID_OK.test(env.WF_ATTEMPT || '') ? env.WF_ATTEMPT : 1, false);
     } else if (name === AUTOMERGE) {
@@ -479,9 +617,13 @@ async function notify(env, deps) {
         }
       }
     }
+    await startedCheck();
+    await digestCheck();
+    await stalledCheck();
     if (detroitHour(now) === 6) {
       const n = res.pushes.length - before;
       await act({ row: 'heartbeat', push: { title: 'Claude notify is on', message: `Daily test: the hourly check ran. ${n ? `It sent ${n} alert${n === 1 ? '' : 's'} above.` : 'Nothing was missed.'} If this line is missing some morning, the hourly check is down.`, level: LOW, click: `https://github.com/${repo}/actions/workflows/${NOTIFY_FILE}`, tags: ['white_check_mark'] } }, false);
+      await routineHeartbeat();
     }
   }
 }
@@ -589,6 +731,23 @@ const CASES = [
   { id: 'idle_hour_later', label: 'Sweep: nothing queued, the last run ended over an hour ago (sends nothing: the run-end idle alert already said so)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(401, 'Claude run', { updated_at: ago(66) })], 'claude-notify.yml': [prevSweep(), notifyOk(4401, 'Claude run', 401)] } }) },
   { id: 'no_run_3h', label: 'Sweep: no Claude run in 3 hours', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(402, 'Claude run', { updated_at: ago(186) })], 'claude-notify.yml': [prevSweep(), notifyOk(4402, 'Claude run', 402)] } }) },
 ];
+/* Long-run rows (docs/plans/long-runs.md). A fixture ledger: a state with a few items, as the engine would write it. */
+const LR_START = Date.parse('2026-12-16T03:00:00Z');          // 10 PM Detroit on 12/15
+const lrItem = (n, o) => Object.assign({ n, issue: 200 + n, title: `Item ${n}`, state: 'ready', kind: 'other', model: 'sonnet', effort: 'high', attempt: 1, reason: '', retried: false, files: [], stackedOn: 0, version: '', minutes: 10 }, o || {});
+const lrState = (o) => Object.assign({ v: 1, id: 300, title: 'Long run 12/15 overnight', kind: 'overnight', status: 'open', createdAt: LR_START, windowEnd: Date.parse('2026-12-16T11:00:00Z'), quietStartHour: 22, weeklyMinutes: 1000, lastActivityAt: LR_START + 10 * MIN, limit: null, overlaps: [], items: [lrItem(1), lrItem(2, { state: 'waiting', attempt: 0 })] }, o || {});
+const lrRow = (st) => ({ number: st.id, state: st.status === 'open' ? 'OPEN' : 'CLOSED', body: L.render(st), createdAt: iso(st.createdAt), updatedAt: iso(st.lastActivityAt) });
+const lrDone = () => lrState({ status: 'done', items: [lrItem(1)], digest: { builtAt: Date.parse('2026-12-16T09:00:00Z'), headline: 'Overnight run done: 1 ready to merge. Tap to read.', click: 'https://github.com/o/r/issues/300', text: '**Overnight run done at 4:00 AM.** 1 of 1 item finished.', title: 'Long run 12/15 overnight' } });
+const queueRunEnv = (conclusion) => ({ EVENT_NAME: 'workflow_run', REPO: FIX_REPO, WF_NAME: QUEUE, WF_ID: '7500', WF_ATTEMPT: '1', WF_CONCLUSION: conclusion || 'success', WF_HEAD_BRANCH: 'main', WF_HEAD_SHA: SHA3, NOTIFY_RUN_ID: '5000' });
+const lrWorld = (o) => world(Object.assign({ runs: { 7500: { id: 7500, name: QUEUE, event: 'workflow_dispatch', status: 'completed', conclusion: 'success' } }, workflowRuns: { 'claude-notify.yml': [prevSweep(Date.parse('2026-12-16T11:30:00Z'))] } }, o || {}));
+const LR_BODY_BLOCKER = '2026-12-16 BLOCKER: the billing test key is missing. Peter: add the secret.';
+CASES.push(
+  { id: 'long_run_started', label: 'Long run: the form was submitted (one push, written once)', env: queueRunEnv(), now: Date.parse('2026-12-16T03:01:00Z'), world: lrWorld({ ledgers: [lrRow(lrState())] }) },
+  { id: 'long_run_digest', label: 'Long run: the digest at 6 AM (one ntfy headline, plus the full text to the routine; held to 6 AM if built in quiet hours)', env: Object.assign(queueRunEnv(), { SITEPLUMB_WORK_READY_SECRET: 'x', PING_URL: 'https://example.invalid/h' }), now: Date.parse('2026-12-16T11:00:00Z'), world: lrWorld({ ledgers: [lrRow(lrDone())] }) },
+  { id: 'long_run_held', label: 'Long run open: Ready to approve is held for the digest', env: checksEnv('claude/fix-thing-101', SHA1), world: world({ prs: [PR12], checkRuns: { [SHA1]: green() }, ledgers: [lrRow(lrState())] }) },
+  { id: 'long_run_blocker', label: 'Long run open: a BLOCKER: line in a pull request goes at once (low priority at night)', env: checksEnv('claude/fix-thing-101', SHA1), world: world({ prs: [Object.assign({}, PR12, { body: LR_BODY_BLOCKER })], checkRuns: { [SHA1]: green() }, ledgers: [lrRow(lrState())] }) },
+  { id: 'long_run_stalled', label: 'Sweep: a long run with items waiting and nothing started or running for 20 minutes', env: sweepEnv(), now: Date.parse('2026-12-16T07:00:00Z'), world: world({ workflowRuns: { 'claude-notify.yml': [prevSweep(Date.parse('2026-12-16T07:00:00Z'))] }, ledgers: [lrRow(lrState({ lastActivityAt: Date.parse('2026-12-16T06:30:00Z') }))] }) },
+  { id: 'queue_failed', label: 'Long run: the engine (or a form) failed', env: queueRunEnv('failure'), now: Date.parse('2026-12-16T03:01:00Z'), world: lrWorld() },
+);
 CASES.forEach((c) => { if (!c.now) c.now = T0; });
 
 /* A fake gh over a fixture world, for the dry-run table and the tests. Comments it is asked to write are added
@@ -619,6 +778,10 @@ function fakeGh(w) {
       return j(list.slice(0, Number(arg('--limit') || 30)));
     }
     if (args[0] === 'pr' && args[1] === 'comment') { const n = args[2]; (w.comments[n] = w.comments[n] || []).push({ body: arg('--body') }); return ''; }
+    // Long runs: the ledger issues, a comment on one, and a pull request's body.
+    if (args[0] === 'issue' && args[1] === 'list') return j(w.ledgers || []);
+    if (args[0] === 'issue' && args[1] === 'comment') { const n = args[2]; (w.comments[n] = w.comments[n] || []).push({ body: arg('--body') }); return ''; }
+    if (args[0] === 'pr' && args[1] === 'view') { const p = w.prs.find((x) => String(x.number) === String(args[2])); return j({ body: (p && p.body) || '' }); }
     throw new Error('fake gh: unexpected call ' + args.join(' '));
   };
 }

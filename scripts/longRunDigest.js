@@ -141,6 +141,14 @@ function itemLines(it) {
   return L;
 }
 
+/* The one JSON body for the "work ready" webhook: the same shape as the done ping, source long-run, status digest, the whole
+ * digest as the final message (cut at a line if it is very long, with a pointer to the page). The notifier sends it. */
+function webhookBody(title, url, text) {
+  let hook = String(text || '');
+  if (hook.length > MAX_WEBHOOK_TEXT) hook = hook.slice(0, MAX_WEBHOOK_TEXT).replace(/\n[^\n]*$/, '') + `\n(The rest is on the page: ${url})`;
+  return ping.buildBody({ source: 'long-run', item: title, status: 'digest', prUrl: url || null, checks: 'none', files: [], runUrl: url || null, note: 'long run digest', finalMessage: hook });
+}
+
 function buildDigest(run) {
   const r = run || {};
   const items = Array.isArray(r.items) ? r.items : [];
@@ -202,10 +210,8 @@ function buildDigest(run) {
     ? `${label} stopped: Claude limit, resumes at ${clock(limit.resumesAt)}.${hp.length ? ' ' + hp.join(', ') + '.' : ''} Tap to read.`
     : `${label} done${hp.length ? ': ' + hp.join(', ') : ''}. Tap to read.`;
 
-  let hook = full;
-  if (hook.length > MAX_WEBHOOK_TEXT) hook = hook.slice(0, MAX_WEBHOOK_TEXT).replace(/\n[^\n]*$/, '') + `\n(The rest is on the page: ${url})`;
-  const webhook = ping.buildBody({ source: 'long-run', item: clean(r.title) || label, status: 'digest', prUrl: url, checks: 'none', files: [], runUrl: url, note: 'long run digest', finalMessage: hook });
+  const webhook = webhookBody(clean(r.title) || label, url, full);
   return { text: full, headline, click: url, webhook, counts: { ready: ready.length, needs: needs.length, notStarted: notStarted.length, waitingLimit: waitingLimit.length, still: still.length, limited: limited.length } };
 }
 
-module.exports = { FALLBACK, BANNED, BANNED_RE, VERSION_FILES, digestRule, parseNote, plainLine, buildDigest, clock, runLabel, realShared };
+module.exports = { webhookBody, FALLBACK, BANNED, BANNED_RE, VERSION_FILES, digestRule, parseNote, plainLine, buildDigest, clock, runLabel, realShared };

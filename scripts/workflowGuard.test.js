@@ -605,11 +605,11 @@ function checkClaudeNotify(src, amSrc) {
   const wrBody = wr ? wr.body.map(stripComment).join('\n') : '';
   if (!/types:\s*\[\s*completed\s*\]/.test(wrBody)) problems.push('workflow_run must start only when a workflow is completed (types: [completed])');
   const listed = workflowList(wrBody);
-  ['Claude run', 'Claude issue', 'Claude auto-merge'].forEach((n) => { if (!listed.includes(n)) problems.push(`the workflow list must include "${n}"`); });
+  ['Claude run', 'Claude issue', 'Claude auto-merge', 'Claude queue'].forEach((n) => { if (!listed.includes(n)) problems.push(`the workflow list must include "${n}"`); });
   const amListed = workflowList(((triggers((amSrc || '').split('\n')).find((x) => x.key === 'workflow_run') || { body: [] }).body).map(stripComment).join('\n'));
   if (!amListed.length) problems.push('could not read the check workflows from claude-automerge.yml');
   amListed.forEach((n) => { if (!listed.includes(n)) problems.push(`the workflow list is missing the check workflow "${n}" that claude-automerge.yml listens to`); });
-  listed.filter((n) => !['Claude run', 'Claude issue', 'Claude auto-merge'].includes(n) && !amListed.includes(n)).forEach((n) => problems.push(`the workflow list has "${n}", which claude-automerge.yml does not list as a check`));
+  listed.filter((n) => !['Claude run', 'Claude issue', 'Claude auto-merge', 'Claude queue'].includes(n) && !amListed.includes(n)).forEach((n) => problems.push(`the workflow list has "${n}", which claude-automerge.yml does not list as a check`));
   const crons = [...text.matchAll(/cron:\s*['"]([^'"]+)['"]/g)].map((m) => m[1].trim());
   if (crons.length !== 1 || !/^([0-5]?\d) \* \* \* \*$/.test(crons[0] || '')) problems.push(`the sweep must run hourly at a fixed minute, one cron like '17 * * * *' (found: ${crons.join(' | ') || 'none'})`);
   const jobsBlock = topBlock(lines, 'jobs');
@@ -652,7 +652,7 @@ function checkClaudeNotify(src, amSrc) {
   });
   const perms = topBlock(lines, 'permissions');
   const granted = perms ? children(perms.body).map((c) => `${c.key}: ${c.value}`).sort().join(', ') : '(none)';
-  if (granted !== 'actions: read, checks: read, contents: read, pull-requests: write') problems.push(`permissions must be exactly actions, checks and contents read, pull-requests write (found: ${granted})`);
+  if (granted !== 'actions: read, checks: read, contents: read, issues: write, pull-requests: write') problems.push(`permissions must be exactly actions, checks and contents read, issues and pull-requests write (issues write is for the marker on the long-run ledger page) (found: ${granted})`);
   if (jobs.some((j) => children(j.body).some((c) => c.key === 'permissions'))) problems.push('a job widens its own permissions; keep the one top-level block');
   if (/cancel-in-progress:\s*true/.test(text)) problems.push('cancels a notify run in progress, which could drop an alert');
   return [...new Set(problems)];
@@ -1338,6 +1338,12 @@ t('self-test: notify cancelling a notify run in progress is caught',
   cnBreak('cancel-in-progress: false', 'cancel-in-progress: true').some((p) => /cancels a notify run/.test(p)));
 t('self-test: notify running Claude is caught',
   cnBreak(/actions\/checkout@[0-9a-f]{40}/, 'anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23').some((p) => /no LLM/.test(p)));
+t('self-test: notify no longer listening to the long-run queue is caught (the digest would never be sent)',
+  cnBreak(/"Claude queue", ?/, '').some((p) => /must include "Claude queue"/.test(p)));
+t('self-test: notify holding the long-run ledger without issues write is caught',
+  cnBreak('issues: write', 'issues: read').some((p) => /permissions must be exactly/.test(p)));
+t('self-test: notify with a wider token (contents write) is caught',
+  cnBreak('contents: read', 'contents: write').some((p) => /permissions must be exactly/.test(p)));
 t('self-test: notify with an unpinned action is caught',
   cnBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
 
