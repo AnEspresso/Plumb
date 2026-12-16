@@ -162,7 +162,9 @@ function webhook() {
   t('the openpr job waits for the Claude job and runs even when Claude fails', /\n    needs: claude\n/.test(job) && /\n    if: always\(\) && github\.ref == 'refs\/heads\/main'\n/.test(job));
   t('the openpr job checks out main (the default ref), never Claude\'s branch', /actions\/checkout@[0-9a-f]{40}/.test(job) && !/\bref:\s*\S/.test(job) && /persist-credentials: false/.test(job));
   t('the open step uses the push token, with the job token as fallback, so the pull request gets checks', /GH_TOKEN:\s*\$\{\{\s*secrets\.CLAUDE_PUSH_TOKEN \|\| github\.token\s*\}\}/.test(job));
-  t('the push token is on no other line of claude-run.yml', (YML.match(/CLAUDE_PUSH_TOKEN/g) || []).length === 1 || YML.split('\n').filter((l) => /CLAUDE_PUSH_TOKEN/.test(l) && !/^\s*#/.test(l)).length === 1);
+  /* Two lines only: the openpr step, and the "Arm the push credential" step of the Claude job (the Claude job's own push
+   * credential, armed before Claude starts and never named after it: scripts/harness-tests/claudePushAuth.test.js). */
+  t('the push token is on no other line of claude-run.yml than the openpr step and the push-arming step', YML.split('\n').filter((l) => /CLAUDE_PUSH_TOKEN/.test(l) && !/^\s*#/.test(l)).length === 2);
   t('the open step reads the final message only through an env: line', /FINAL_MESSAGE:\s*\$\{\{\s*needs\.claude\.outputs\.final_message\s*\}\}/.test(job));
   t('the done ping waits for the openpr and retry jobs, so the pull request exists before the ping', /\n  ping:\n    needs: \[claude, openpr, retry\]\n/.test(YML));
 
