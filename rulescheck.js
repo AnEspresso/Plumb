@@ -47,6 +47,7 @@ const ST_RULES = NEXT ? 'storage-next.rules' : 'storage.rules';
    does: firebase.json names storage.rules, so without it the emulator never starts. */
 const HAS_ST = fs.existsSync(ST_RULES) && fs.existsSync('storage.rules');
 const { applyClaimToSite } = require('./functions/lib/claimStamp.js');
+const { houseWriteMeta } = require('./scripts/lib/appHouseWrite.cjs');   /* issue 283: the house record as the app writes it */
 const PROJECT = 'demo-plumb-rules';
 const U = {
   builder:  'uid-builder-owner',
@@ -1221,8 +1222,32 @@ async function main() {
     if (!(m.memberInfo && m.memberInfo[U.client] && m.memberInfo[U.client].email)) throw new Error('homeowner email not on the house doc');
     return s;
   });
-  await GAP('BREAK-IT 1: a crew reads the house doc, and with it meta.contractC (the contract total) and the homeowner\'s email in meta.memberInfo', bk1House(db.sub), true);
-  await GAP('BREAK-IT 1: a homeowner reads the house doc, and with it every crew\'s email in meta.memberInfo', bk1House(db.client), true);
+  /* Issue 283 (2.596.0, audits C3 and F3): a house record written by the new version carries no contract total and no
+     member's email. The house is the app's own write (scripts/lib/appHouseWrite.cjs boots app/plumb.html and takes the
+     house write a builder phone makes from a house holding the contract total, invoice alerts and both emails), so this
+     fails on any app that still writes them there. The contract total rides the builders-only site-private record. */
+  const BK1P = { id: 'liveBk1n', name: 'Break-it Ln', street: 'Break-it Ln', members: { [U.builder]: 'builder', [U.sub]: 'sub', [U.client]: 'client' },
+    contractC: 45000000, billers: ['Dean Walsh'],
+    memberInfo: { [U.client]: { name: 'Ana Ruiz', email: 'ana@example.com' }, [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb', email: 'crew@example.com' } } };
+  let bk1Meta = null, bk1Err = null;
+  try { bk1Meta = await houseWriteMeta(BK1P, { role: 'builder', name: 'Dean Walsh', owner: true, auth: { uid: U.builder } }); } catch (e) { bk1Err = e; }
+  if (bk1Meta) await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'sites/liveBk1n'), { mode: 'live', street: 'Break-it Ln', members: BK1P.members, memberUids: Object.keys(BK1P.members), meta: bk1Meta });
+  });
+  const bk1NewHouse = (d) => (bk1Meta ? getDoc(doc(d, 'sites/liveBk1n')) : Promise.reject(bk1Err || new Error('no house write'))).then((s) => {
+    const m = (s.data() || {}).meta || {};
+    if (!m.memberInfo || !m.memberInfo[U.client]) throw new Error('not the house the app wrote (no memberInfo)');
+    if ('contractC' in m) throw new Error('the app wrote the contract total on the house record: meta.contractC ' + m.contractC);
+    const mail = Object.keys(m.memberInfo).filter((u) => m.memberInfo[u] && 'email' in m.memberInfo[u]);
+    if (mail.length) throw new Error('the app wrote a member\'s email on the house record: ' + mail.join(', '));
+    return s;
+  });
+  await INV('BREAK-IT 1 (issue 283): a crew reads a house record the new version wrote and finds no meta.contractC (the contract total) and no member\'s email', bk1NewHouse(db.sub), true);
+  await INV('BREAK-IT 1 (issue 283): a homeowner reads a house record the new version wrote and finds no contract total and no crew\'s email', bk1NewHouse(db.client), true);
+  /* an old house no builder phone on 2.596.0 has opened yet still carries both; the first builder phone that opens it moves
+     the contract total to site-private (the sim proves it), and strip-member-emails.yml removes the old emails (Peter runs it) */
+  await GAP('BREAK-IT 1: an old house record (not yet opened by a builder phone on 2.596.0, emails not yet stripped) still gives a crew meta.contractC and the homeowner\'s email', bk1House(db.sub), true);
+  await GAP('BREAK-IT 1: the same old house record still gives a homeowner every crew\'s email', bk1House(db.client), true);
   await GAP('BREAK-IT 1: a homeowner reads a draft_deleted history line (the title of a draft invoice never sent to them)', getDoc(doc(db.client, 'sites/liveBk1/hist/hd1')), true);
   await INV_A1('A1 hist: any client write is DENIED (builder)', setDoc(doc(db.builder, 'sites/liveA/hist/h9'), { kind: 'sent', at: SRV() }));
   await INV_A1('A1 hist: any client write is DENIED (homeowner)', setDoc(doc(db.client, 'sites/liveA/hist/h9'), { kind: 'approved', at: SRV() }));
@@ -2377,6 +2402,19 @@ async function main() {
     await INV('2.582.0 (1) teammate deletes them too (the move from a teammate phone)', W(db.builder2, 'livePrivOld2',
       { avail: deleteField(), inboxToken: deleteField(), billers: deleteField(), jurisdiction: deleteField() }), true);
     await INV_LOGIC('2.582.0 (1) ... and once gone, the owner DENIED putting time off back', W(db.builder, 'livePrivOld', { avail: LEG.avail }));
+    /* issue 283 (2.596.0): the house contract total (contractC) left the house record for site-private too, so the same
+       rule holds it: never added or changed there by anyone (an older phone saving a contract total is refused), an old
+       value left exactly as it is or deleted (the move a 2.596.0 builder phone makes) is fine */
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'sites/livePrivC'), house('livePrivC', { phase: 'framing', subs: [PUBROW(1), PUBROW(2)], memberInfo: MI2, t: 1, contractC: 45000000 }));
+    });
+    for (const [i, [w, d]] of who4.entries())
+      await INV_LOGIC(`issue 283: ${w} DENIED adding meta.contractC (the contract total) to the house record (moved house)`, W(d, 'livePriv', { contractC: 41000000 + i }));
+    for (const [w, d] of who4.slice(0, 2))
+      await INV_LOGIC(`issue 283: ${w} DENIED changing the old meta.contractC still on a house record`, W(d, 'livePrivC', { contractC: w === 'owner' ? 47000000 : 48000000 }));
+    await INV('issue 283: teammate still saves an old house (phase) with its old contract total left exactly as it is', W(db.builder2, 'livePrivC', { phase: 'roughin' }), true);
+    await INV('issue 283: owner deletes the old contract total from the house record (the 2.596.0 move write)', W(db.builder, 'livePrivC', { contractC: deleteField() }), true);
+    await INV_LOGIC('issue 283: ... and once gone, the owner DENIED putting it back', W(db.builder, 'livePrivC', { contractC: 45000000 }));
 
     /* (2) the crew list on the house record: public rows only (the specs deadline is public) */
     for (const [w, d] of who4.slice(0, 2)) for (const k of ['phone', 'email', 'contact', 'address', 'website', 'license', 'notes', 'zNewKey'])

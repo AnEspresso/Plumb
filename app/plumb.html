@@ -5304,7 +5304,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.594.0 - A problem report reaches SitePlumb';   /* 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.596.0 - The contract total stays off the house record crews download';   /* 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -5324,8 +5324,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800180000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.594.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800183600000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.596.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -13132,11 +13132,22 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
     prev[ID]=rh;const bp=sh.pp;sh.pp=sitePrivParts(sv);
     if(mh===rh)return false;
     let out=sv,kept=false;
+    const notes=[];
     if(base!==undefined&&mh!==base&&bp&&bp.t&&bp.c){const lp=sitePrivParts(mine),sp=sh.pp;out=JSON.parse(JSON.stringify(sv));
-      Object.keys(Object.assign({},lp.t,sp.t,bp.t)).forEach(k=>{if(lp.t[k]!==bp.t[k]&&sp.t[k]===bp.t[k]){if(mine[k]===undefined)delete out[k];else out[k]=mine[k];kept=true;}});
+      Object.keys(Object.assign({},lp.t,sp.t,bp.t)).forEach(k=>{if(lp.t[k]!==bp.t[k]&&sp.t[k]===bp.t[k]){if(mine[k]===undefined)delete out[k];else out[k]=mine[k];kept=true;}
+        /* issue 283 (2.596.0): the contract total moved here from the house record, and keeps 2.580.0 pass 2 with it: one phone
+           CLEARED it while another CHANGED it, the server's copy stays and this phone's side is the builders-only note */
+        else if(lp.t[k]!==bp.t[k]&&sp.t[k]!==bp.t[k])notes.push(...houseKeepNotes(p,k,mine[k],sv[k],bp.t[k],undefined,notes,false));});
       Object.keys(Object.assign({},lp.c,sp.c,bp.c)).forEach(x=>{if(lp.c[x]!==bp.c[x]&&sp.c[x]===bp.c[x]){if(mine.crew[x]===undefined)delete out.crew[x];else out.crew[x]=mine.crew[x];kept=true;}});
       out=sitePrivCanon(out);}
+    /* issue 283: a detail the house record still carries (sh.mkp: an old house, before a builder phone moves it) and this
+       record lacks is this phone's copy from the house record, not a clear: it stays, so the move never deletes it (a phone
+       with no base for this record, opening an old house, would otherwise drop the contract total and then move nothing) */
+    const leg=_isMap(sh.mkp)?sh.mkp:{};
+    sitePrivKeys().top.forEach(k=>{if(leg[k]!==undefined&&sv[k]===undefined&&mine[k]!==undefined){if(out===sv)out=JSON.parse(JSON.stringify(sv));out[k]=mine[k];kept=true;}});
+    if(out!==sv)out=sitePrivCanon(out);
     sitePrivApply(p,out);
+    if(notes.length){p.items=Array.isArray(p.items)?p.items:[];notes.forEach(n=>{p.items.unshift(n);});kept=true;}
     if(kept)this._held[sid]=p;
     return true;},
   docGone(id,key){const sid=String(id);const sh=this._shadow[sid]||(this._shadow[sid]={meta:'',colls:{}});
@@ -14388,7 +14399,7 @@ function siteRecRow(p,R){if(R.priv)return siteRoleFor(p)==='builder'?sitePrivRow
 /* ── 2.581.0 (Peter 12/9, Priority 1): the builders' details leave the house record ──
    Every crew and homeowner on a house reads its house record (sites/{id} meta). Each crew's contact details and the
    builder's notes on them, crew time off, the house's inbound email token, who gets invoice alerts and the permit
-   jurisdiction are the builders' only. They now ride ONE builders-only record, sites/{id}/docs/site-private (audience
+   jurisdiction are the builders' only (2.596.0, issue 283: and the house contract total, contractC). They now ride ONE builders-only record, sites/{id}/docs/site-private (audience
    team: the rules let only a builder read it, docAudOk), the way 2.526.0 moved the gate code. It is written whole (set,
    never merged), so a field cleared here leaves the server. On a builder phone they stay on the same local fields
    (p.subs[i].phone ..., p.avail, p.inboxToken, p.billers, p.jurisdiction), so no screen changes. The house record keeps
@@ -14399,7 +14410,7 @@ function siteRecRow(p,R){if(R.priv)return siteRoleFor(p)==='builder'?sitePrivRow
 function sitePrivKeys(){return sitePrivKeys._k||(sitePrivKeys._k={id:'site-private',
   pub:['id','name','specialty','cleared','specsDue','specsDueBy'],
   priv:['phone','email','contact','address','website','license','notes'],   /* the crew-row fields the app writes today (saveSub) */
-  top:['avail','inboxToken','billers','jurisdiction'],
+  top:['avail','inboxToken','billers','jurisdiction','contractC'],   /* issue 283 (2.596.0): the house contract total too (crews never see money) */
   local:['privCrewHeld']});}   /* a crew's private entry whose public row has not reached this phone yet (sitePrivApply) */
 function subPublic(s){const o={};if(!s||typeof s!=='object')return o;sitePrivKeys().pub.forEach(function(k){if(s[k]!==undefined)o[k]=s[k];});return o;}
 function subPrivate(s){const o={};if(!s||typeof s!=='object')return o;const pub=sitePrivKeys().pub;
