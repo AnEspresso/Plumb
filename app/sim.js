@@ -4140,8 +4140,8 @@ t('start sheet says Add a house', $("String(renderStart)").indexOf("Add a house"
 t('scrim census is pinned', (function(){
   const ids=[];
   SRC.replace(/id="([^"]*Scrim)"/g,function(_,id){if(ids.indexOf(id)<0)ids.push(id);});
-  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim */
-  return ids.length===74&&leave.every(function(id){return ids.indexOf(id)>=0;});
+  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim. 2.599.0: +1, qbScrim */
+  return ids.length===75&&leave.every(function(id){return ids.indexOf(id)>=0;});
 })());
 t('chips center their label', SRC.indexOf('justify-content:center')>=0&&SRC.indexOf('#fieldKindChips .chip')>=0);
 t('pickers say house not site', SRC.indexOf("title:'Which house?'")>=0&&SRC.indexOf("title:'Which site?'")<0);
@@ -8741,8 +8741,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.596.0 and The contract total stays off the house record crews download",/^2\.596\.0 - The contract total stays off the house record crews download$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.596.0'&&/CACHE\s*=\s*'plumb-v2\.596\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.599.0 and A paying builder can connect QuickBooks from Settings",/^2\.599\.0 - A paying builder can connect QuickBooks from Settings$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.599.0'&&/CACHE\s*=\s*'plumb-v2\.599\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9302,8 +9302,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.596.0 - The contract total stays off the house record crews download with no apostrophe, semicolon or backslash",/^2\.596\.0 - The contract total stays off the house record crews download/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.596.0'&&/CACHE\s*=\s*'plumb-v2\.596\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800183600000);
+t("11: version starts 2.599.0 - A paying builder can connect QuickBooks from Settings with no apostrophe, semicolon or backslash",/^2\.599\.0 - A paying builder can connect QuickBooks from Settings/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.599.0'&&/CACHE\s*=\s*'plumb-v2\.599\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800183600000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -9347,7 +9347,7 @@ S('2.571.0 QuickBooks sandbox or live is one setting');
 // not-connected toast names where the line really is (Settings → Workbench), not the stale "gear → Dev".
 try{
   const CODE=SRC.replace(/\/\*[\s\S]*?\*\//g,'');
-  t('2.571.0 the not-connected toast is Connect QuickBooks first (Settings → Workbench)',$("QB_NOT_CONNECTED")==='Connect QuickBooks first (Settings → Workbench)');
+  t('2.571.0 the not-connected toast is Connect QuickBooks first (since 2.599.0 it says Settings → QuickBooks, the Workbench is not open to paying builders)',$("QB_NOT_CONNECTED")==='Connect QuickBooks first (Settings → QuickBooks)');
   t('2.571.0 no "gear → Dev" wording is left in the app code',!/gear\s*(→|\\u2192|->)\s*Dev/.test(CODE));
   t('2.571.0 the toast points at real labels: the Settings row is Workbench and the gear is labelled Workbench',/SET_LIST_ROW\('Workbench','Storage, sync & diagnostics'/.test(SRC)&&/id="devDot"[^>]*aria-label="Open Workbench"/.test(SRC)&&/<div class="sec"><h2>QuickBooks<\/h2><\/div>\s*<div id="qbLine"/.test(SRC));
   t('2.571.0 env words: exactly production is Live, everything else is Sandbox (test company)',$("qbEnvWord('production')")==='Live'&&['sandbox','','Production','prod',undefined].every(v=>$("qbEnvWord("+JSON.stringify(v===undefined?null:v)+")")==='Sandbox (test company)'));
@@ -9360,12 +9360,66 @@ try{
   t('2.571.0 Workbench line, not connected: Connect QuickBooks, then the server mode',/>Connect QuickBooks<\/button><div class="mt-2">Sandbox \(test company\)<\/div>/.test(hn)&&/>Connect QuickBooks<\/button><div class="mt-2">Live<\/div>/.test(hnl)&&/>Connect QuickBooks<\/button>$/.test(h0),[hn,hnl,h0].join(' | ').slice(0,200));
   t('2.571.0 Money More row keeps its label and says where the costs go',/items\.push\(\{label:'Send new costs to QuickBooks',sub:qbSendSub\(_qbState\),fn:qbExportNow\}\)/.test(SRC)&&$("qbSendSub({env:'sandbox',company:'Sandbox Company US 066d'})")===$("QB_SANDBOX_SUB")&&$("QB_SANDBOX_SUB")==='Goes to the QuickBooks test company (sandbox), not your real books.'&&$("qbSendSub({env:'production',company:'Hollis Homes LLC'})")==='To Hollis Homes LLC.'&&$("qbSendSub({env:'production'})")==='');
   await $(`(async function(){var keep=fnCall;fnCall=function(){return Promise.resolve({ok:false,reason:'not-connected'});};_qbState={connected:true,env:'sandbox'};await qbExportNow();window.__t571=document.getElementById('toast').textContent;window.__t571s=_qbState;fnCall=keep;return true;})()`);
-  t('2.571.0 an export the server calls not-connected shows the toast and drops the stale connected state',$("window.__t571")==='Connect QuickBooks first (Settings → Workbench)'&&$("window.__t571s")===null,$("window.__t571"));
+  t('2.571.0 an export the server calls not-connected shows the toast and drops the stale connected state',$("window.__t571")==='Connect QuickBooks first (Settings → QuickBooks)'&&$("window.__t571s")===null,$("window.__t571"));
   $("delete window.__t571;delete window.__t571s;true");
   const QBO=fs.readFileSync(path.join(__dirname,'..','functions','lib','qbo.js'),'utf8');
   t("2.571.0 app and server agree on the one word: the server is live only when QB_ENV === 'production'",/process\.env\.QB_ENV === 'production' \? 'production' : 'sandbox'/.test(QBO)&&/function qbEnvWord\(env\)\{return env==='production'\?/.test(SRC));
   t('2.571.0 earlier guards stay: 2.568.0 openChoice, the qa.js clipped-text check, the 2.569.0 Field Notes i, and 2.570.0 no backdrop-filter + #topInset',/function openChoice/.test(SRC)&&/text clipped inside an ancestor/.test(fs.readFileSync(path.join(__dirname,'qa.js'),'utf8'))&&/S\('2\.569\.0/.test(fs.readFileSync(__filename,'utf8'))&&!/backdrop-filter\s*:/i.test(CODE.split('<style').slice(1).map(x=>x.split('</style>')[0]).join('\n'))&&/<div id="topInset" aria-hidden="true"><\/div>/.test(SRC));
 }catch(e){t('2.571.0 QuickBooks one setting: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+
+S('2.599.0 QuickBooks row in Settings for paying builders');
+// ── 2.599.0 (launch audit MB1, issue 291): the only Connect QuickBooks button lived in the Workbench, which only the owner, QA and granted emails can open,
+// so a paying builder could never connect. Settings now has a QuickBooks row for a live builder with Money (qbEligible), and it opens a small sheet with the
+// same connect, status and Disconnect calls. One switch (QB_SETTINGS_ROW_ON) keeps the row hidden from pilot builders until Intuit approves the production keys.
+// A crew, a homeowner and a builder without Money never see it. The new words are placeholders marked for Agency.
+try{
+  $("window.__q_am=appMode;window.__q_sr=Sync.ready;window.__q_cg=canGate;window.__q_da=devAllowed;window.__q_fn=fnCall;window.__q_st=_qbState;window.__q_sw=(typeof QB_SETTINGS_ROW_ON==='undefined')?null:QB_SETTINGS_ROW_ON;window.__q_ss=state.session");
+  const live=(money,dev)=>$("appMode=function(){return 'real';};Sync.ready=function(){return true;};canGate=function(k){return k==='moneyCo'?"+(money?'true':'false')+":true;};devAllowed=function(){return "+(dev?'true':'false')+";};_qbState=null");
+  const sw=on=>$("QB_SETTINGS_ROW_ON="+(on?'true':'false')+";true");
+  const settings=()=>{$("renderSettings()");return el('settingsBody').innerHTML;};
+  const hasRow=h=>/>QuickBooks<\/div>/.test(h)&&h.indexOf('openQbSheet()')>=0;
+  t('2.599.0 the switch is one boolean, named QB_SETTINGS_ROW_ON, and it ships off (hidden from pilot builders until the Intuit production review)',$("typeof QB_SETTINGS_ROW_ON")==='boolean'&&$("window.__q_sw")===false,$("window.__q_sw"));
+  t('2.599.0 the new words are placeholders marked for Agency',/PLACEHOLDER WORDS, Agency to rewrite/.test(SRC.split('const QB_NOT_CONNECTED')[0].slice(-1500)));
+  asBuilder();live(true,false);sw(false);
+  t('2.599.0 switch off: a live builder with Money sees no QuickBooks row',!hasRow(settings()));
+  sw(true);let h=settings();
+  t('2.599.0 switch on: a live builder with Money (not the owner account, not QA, no Workbench) sees the QuickBooks row, in the Company panel',hasRow(h)&&h.indexOf('<h2>Company</h2>')<h.indexOf('openQbSheet()')&&h.indexOf('openQbSheet()')<h.indexOf('<h2>This device</h2>'));
+  t('2.599.0 the row says Not connected before the server has answered',el('settingsBody').textContent.indexOf($("QB_WORDS.rowNone"))>0,h.replace(/<[^>]+>/g,' ').slice(0,400));
+  live(false,false);t('2.599.0 switch on: a builder without Money sees no QuickBooks row',!hasRow(settings()));
+  live(false,true);t('2.599.0 a builder without Money sees no row even when the Workbench is open to them',!hasRow(settings()));
+  live(true,false);$("appMode=function(){return 'demo';}");t('2.599.0 an Example build (demo) builder sees no row',!hasRow(settings()));
+  $("appMode=function(){return 'real';};Sync.ready=function(){return false;}");t('2.599.0 a builder whose cloud sync is not ready sees no row',!hasRow(settings()));
+  live(true,false);
+  for(const [who,go] of [['a crew',()=>asSub('QA Sub')],['a homeowner',()=>asClient('p1')]]){
+    go();const hh=settings();
+    t('2.599.0 '+who+' never sees the QuickBooks row, even with the switch on',!hasRow(hh)&&hh.indexOf('Connect QuickBooks')<0);
+    $("openQbSheet()");t('2.599.0 '+who+' cannot open the QuickBooks sheet',$("document.getElementById('qbScrim')&&document.getElementById('qbScrim').classList.contains('show')")!==true);
+  }
+  asBuilder();live(true,false);sw(true);
+  t('2.599.0 the Workbench keeps its own QuickBooks line for Peter',/<div class="sec"><h2>QuickBooks<\/h2><\/div>\s*<div id="qbLine"/.test(SRC)&&hasRow(settings()));
+  // not connected: the sheet offers Connect QuickBooks, and the tap asks the server for the sign-in link
+  $("window.__qCalls=[];fnCall=function(n,d){window.__qCalls.push(n);return Promise.resolve(n==='qbConnect'?{url:'https://appcenter.intuit.com/test'}:n==='qbStatus'?{connected:false,env:'sandbox'}:{ok:true});};window.__qOpen=window.open;window.open=function(u){window.__qOpened=u;return null;};true");
+  $("openQbSheet()");await new Promise(r=>setTimeout(r,40));
+  t('2.599.0 tapping the row opens the QuickBooks sheet, asks the server for the status, and shows Connect QuickBooks with the sandbox words',$("document.getElementById('qbScrim').classList.contains('show')")===true&&$("__qCalls.indexOf('qbStatus')")>=0&&/onclick="qbConnect\(\)">Connect QuickBooks<\/button>/.test(el('qbSheetLine').innerHTML)&&el('qbSheetLine').innerHTML.indexOf('Sandbox (test company)')>=0,el('qbSheetLine').innerHTML.slice(0,200));
+  await $("qbConnect()");
+  t('2.599.0 Connect QuickBooks in the sheet uses the same qbConnect call and opens the Intuit link',$("__qCalls.indexOf('qbConnect')")>=0&&$("window.__qOpened")==='https://appcenter.intuit.com/test');
+  // connected: the sheet and the row show the company and Disconnect
+  $("_qbState={connected:true,company:'Hollis Homes LLC',env:'production'};qbRenderLine()");
+  t('2.599.0 connected: the sheet shows Connected, the company, Live and Disconnect',/Connected<\/b> · Hollis Homes LLC · <span class="nw">Live<\/span>/.test(el('qbSheetLine').innerHTML)&&/onclick="qbDisconnect\(\)">Disconnect<\/button>/.test(el('qbSheetLine').innerHTML));
+  $("closeQbSheet()");h=settings();
+  t('2.599.0 connected: the Settings row names the company',hasRow(h)&&h.indexOf('Hollis Homes LLC')>=0&&$("document.getElementById('qbScrim').classList.contains('show')")===false);
+  $("_qbState={connected:true,company:'Sandbox Company US 066d',env:'sandbox'}");h=settings();
+  t('2.599.0 connected to the sandbox: the row says it is the test company, not the real books',h.indexOf('QuickBooks test company')>=0);
+  $("openQbSheet()");await $("qbDisconnect()");
+  t('2.599.0 Disconnect in the sheet uses the same qbDisconnect call and flips the sheet back to Connect QuickBooks',$("__qCalls.indexOf('qbDisconnect')")>=0&&/>Connect QuickBooks<\/button>/.test(el('qbSheetLine').innerHTML));
+  $("closeQbSheet()");
+  t('2.599.0 the sheet closes by its grip and by Escape like every sheet (MODAL_CLOSERS names it)',/qbScrim:'closeQbSheet'/.test(SRC));
+  // the words that sent people to the Workbench
+  t('2.599.0 the not-connected toast sends people to Settings, then QuickBooks, not the Workbench',/Settings/.test($("QB_NOT_CONNECTED"))&&/QuickBooks/.test($("QB_NOT_CONNECTED"))&&!/Workbench/.test($("QB_NOT_CONNECTED")),$("QB_NOT_CONNECTED"));
+  t('2.599.0 the server try-again page and the app toast agree on the place',/open Settings, then QuickBooks/.test(fs.readFileSync(path.join(__dirname,'..','functions','index.js'),'utf8'))&&/Settings → QuickBooks/.test($("QB_NOT_CONNECTED")));
+  // put the page back as it was
+  $("appMode=__q_am;Sync.ready=__q_sr;canGate=__q_cg;devAllowed=__q_da;fnCall=__q_fn;_qbState=__q_st;window.open=__qOpen;if(__q_sw!==null)QB_SETTINGS_ROW_ON=__q_sw;state.session=__q_ss;delete window.__qCalls;delete window.__qOpened;true");
+}catch(e){t('2.599.0 QuickBooks row in Settings: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
 
 S('2.572.0 titles clear of the iPhone status-bar edge');
 // ── 2.572.0 (PM-48): in the installed iPhone app iOS 26 draws its own soft fade (the "scroll pocket") under the status bar, from the inset

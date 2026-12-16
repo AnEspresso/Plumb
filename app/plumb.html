@@ -4279,6 +4279,11 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 <div class="sheet-body"><div id="bpBody" class="own-panel"></div></div></div>
   </div>
 
+  <div class="pmodal-scrim sheet-scrim sheet-2" id="qbScrim">
+    <div class="pmodal mw-360 sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div><div class="sheet-head"><h4 id="qbSheetTitle">QuickBooks</h4></div>
+<div class="sheet-body"><div id="qbSheetLine" class="fs-sm mt-1 ml-1 mr-1 mb-3"></div></div></div>
+  </div>
+
   <div class="pmodal-scrim sheet-scrim sheet-2" id="bsScrim">
     <div class="pmodal mw-360 sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div><div class="sheet-head"><h4 id="bsTitle">Subscribe</h4></div>
 <div class="sheet-body" id="bsBody"></div></div>
@@ -5304,7 +5309,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.596.0 - The contract total stays off the house record crews download';   /* 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.599.0 - A paying builder can connect QuickBooks from Settings';   /* 12/16: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -5324,8 +5329,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800187200000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.596.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800190800000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.599.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -9209,7 +9214,8 @@ function TEXT_SIZE_ROW(){const v=textSize();
     +'</div></div>';}
 function openSettings(){try{tourUnlockAudio();}catch(e){}   /* 2.525.0: no tour audio download just for opening Settings (37 files); the tour fetches its own when it starts */
 saveScroll('home');renderSettings();document.getElementById('settingsScrim').classList.add('show');
-try{billRefresh(true);}catch(e){}}   /* 12/14: Your plan reads the switch and the plan fresh (one small read each), then redraws */
+try{billRefresh(true);}catch(e){}
+try{if(qbSettingsRowShown())qbRefreshStatus();}catch(e){trapError('caught',e&&e.message,'openSettings');}}   /* 12/14: Your plan reads the switch and the plan fresh (one small read each), then redraws */
 function closeSettings(){document.getElementById('settingsScrim').classList.remove('show');}
 function openCompany(){const r=state.session&&state.session.role;if(r==='client'||r==='subs')return;saveScroll('home');renderCompany();document.getElementById('companyScrim').classList.add('show');}
 function closeCompany(){document.getElementById('companyScrim').classList.remove('show');}
@@ -9232,6 +9238,7 @@ function renderSettings(){
     rows+='<div class="sec"><h2>Company</h2></div><div class="own-panel">';
     rows+=SET_LIST_ROW(canGate('moneyCo')?'People, calendar, and invoices':'People and calendar','Also where you start a new house','closeSettings();openCompany()');
     if(appMode()==='real'){
+      if(qbSettingsRowShown())rows+=SET_LIST_ROW(QB_WORDS.row,qbRowSub(),'closeSettings();openQbSheet()');   /* 2.599.0 (MB1): paying builders connect QuickBooks here, not in the Workbench */
       if(isOrgOwner()){
         rows+=SET_LIST_ROW('Selection templates','Build style & install spec sheets','closeSettings();openPeopleMode(\'templates\')');
         rows+=SET_LIST_ROW('First-time setup','Re-run the setup questions','closeSettings();openSetup()');
@@ -16369,19 +16376,37 @@ async function qbRefreshStatus(){
   if(!qbEligible()){_qbState=null;qbRenderLine();return;}
   try{_qbState=await fnCall('qbStatus',{});}catch(e){_qbState=null;}
   qbRenderLine();try{renderBudget();}catch(e){}
+  try{const sc=document.getElementById('settingsScrim');if(sc&&sc.classList.contains('show')&&qbSettingsRowShown())renderSettings();}catch(e){trapError('caught',e&&e.message,'qbRefreshStatus');}   /* 2.599.0: the Settings row names the company once the status is back */
 }
-function qbRenderLine(){
-  const el=document.getElementById('qbLine');if(!el)return;
-  if(!qbEligible()){el.innerHTML='<span class="dev-dim">Sign in live with cloud sync to connect QuickBooks.</span>';return;}
+function qbLineHTML(){
+  if(!qbEligible())return '<span class="dev-dim">Sign in live with cloud sync to connect QuickBooks.</span>';
   if(_qbState&&_qbState.connected){
-    el.innerHTML='<b class="c-sage">Connected</b> · '+esc(_qbState.company||_qbState.realmId||'')+' · <span class="nw">'+esc(qbEnvWord(_qbState.env))+'</span>'+
+    return '<b class="c-sage">Connected</b> · '+esc(_qbState.company||_qbState.realmId||'')+' · <span class="nw">'+esc(qbEnvWord(_qbState.env))+'</span>'+
       ' <button class="la-link ml-2 btn btn-quiet" onclick="qbDisconnect()">Disconnect</button>';
-  } else {
-    /* 2.571.0 (PM-44): before connecting, say which kind of company the server will connect (QB_ENV on the server) */
-    el.innerHTML='<button class="b1 b-go py-2 px-4 btn btn-primary" onclick="qbConnect()">Connect QuickBooks</button>'+
-      (_qbState&&_qbState.env?'<div class="mt-2">'+esc(qbEnvWord(_qbState.env))+'</div>':'');
   }
+  /* 2.571.0 (PM-44): before connecting, say which kind of company the server will connect (QB_ENV on the server) */
+  return '<button class="b1 b-go py-2 px-4 btn btn-primary" onclick="qbConnect()">Connect QuickBooks</button>'+
+    (_qbState&&_qbState.env?'<div class="mt-2">'+esc(qbEnvWord(_qbState.env))+'</div>':'');
 }
+/* 2.599.0 (MB1): the same line is drawn in the Workbench (#qbLine) and in the Settings sheet (#qbSheetLine) */
+function qbRenderLine(){
+  const h=qbLineHTML();
+  ['qbLine','qbSheetLine'].forEach(function(id){const el=document.getElementById(id);if(el)el.innerHTML=h;});
+}
+/* 2.599.0 (MB1): the Settings row. Shown to a live builder with Money (qbEligible). While QB_SETTINGS_ROW_ON is false only the people who can already
+   open the Workbench see it (Peter, QA, a granted email), so a pilot builder is not shown a row that connects a test company. */
+function qbSettingsRowShown(){try{return qbEligible()&&(QB_SETTINGS_ROW_ON||devAllowed());}catch(e){return false;}}
+function qbRowSub(){
+  if(_qbState&&_qbState.connected){const c=_qbState.company||QB_WORDS.rowYes;return _qbState.env==='production'?c:c+' · '+QB_WORDS.rowTest;}
+  return QB_WORDS.rowNone;
+}
+function openQbSheet(){
+  if(!qbSettingsRowShown())return;
+  const T=document.getElementById('qbSheetTitle');if(T)T.textContent=QB_WORDS.row;
+  qbRenderLine();document.getElementById('qbScrim').classList.add('show');
+  qbRefreshStatus();
+}
+function closeQbSheet(){const s=document.getElementById('qbScrim');if(s)s.classList.remove('show');}
 function pushRenderLine(){
   const el=document.getElementById('pushLine');if(!el)return;
   const on=typeof Notify!=='undefined'&&Notify.permission()==='granted';
@@ -24589,7 +24614,7 @@ function toggleIssue(id){const it=P().items.find(x=>x.id===id);if(!it)return;con
   if(closing&&row){row.classList.add('closing');setTimeout(apply,260);}else apply();}
 
 /* ── universal modal dismissal: tap grip, or swipe the modal down ── */
-const MODAL_CLOSERS={bpScrim:'closeBillPlan',bsScrim:'closeBillSub',bhScrim:'billSecondNotNow',bfScrim:'billStripeClose',houseScrim:'closeHouse',logPickScrim:'closeLogPick',selScrim:'closeAddSel',payScrim:'closePayments',selNotesScrim:'closeSelNotes',infoScrim:'closeInfo',recScrim:'closeRecord',fileToScrim:'closeFileTo',jurisScrim:'closeJuris',concernScrim:'closeConcern',subScrim:'closeAddSub',subDetailScrim:'closeSubDetail',readyScrim:'closeReady',newSiteScrim:'closeNewSite',fbScrim:'closeFeedback',installScrim:'closeInstall',inspScrim:'closeInspInfo',docScrim:'closeAddDoc',signScrim:'closeSignoff',ideaScrim:'closeIdea',ledgerScrim:'closeLedgerDetail',promptScrim:'closePrompt',choiceScrim:'closeChoice',stageReviewScrim:'closeStageReview',specScrim:'closeSpec',peopleScrim:'closePeople',setupScrim:'closeSetup',startScrim:'closeStart',mailReviewScrim:'closeMailReview',settingsScrim:'closeSettings',companyScrim:'closeCompany',studioScrim:'closeTourStudio',nextScrim:'closeNextSite',schedScrim:'closeSchedule',invScrim:'closeInvoices',budgetScrim:'closeBudget',dayScrim:'closeDay',bkScrim:'closeBk',esScrim:'closeEditSites',rosterScrim:'closeSubsRoster',idleScrim:'closeIdle',hoScrim:'closeHoAccess',confirmDelScrim:'cdCancel',confirmScrim:'ocCancel',openItemsScrim:'closeOpenItems',idleSitesScrim:'closeIdleSites',pktLogScrim:'closePktLog',pkLogScrim:'closePkLog',nyAskScrim:'nyAskClose',phScrim:'phClose',ceScrim:'ceClose',flScrim:'flOk'};
+const MODAL_CLOSERS={qbScrim:'closeQbSheet',bpScrim:'closeBillPlan',bsScrim:'closeBillSub',bhScrim:'billSecondNotNow',bfScrim:'billStripeClose',houseScrim:'closeHouse',logPickScrim:'closeLogPick',selScrim:'closeAddSel',payScrim:'closePayments',selNotesScrim:'closeSelNotes',infoScrim:'closeInfo',recScrim:'closeRecord',fileToScrim:'closeFileTo',jurisScrim:'closeJuris',concernScrim:'closeConcern',subScrim:'closeAddSub',subDetailScrim:'closeSubDetail',readyScrim:'closeReady',newSiteScrim:'closeNewSite',fbScrim:'closeFeedback',installScrim:'closeInstall',inspScrim:'closeInspInfo',docScrim:'closeAddDoc',signScrim:'closeSignoff',ideaScrim:'closeIdea',ledgerScrim:'closeLedgerDetail',promptScrim:'closePrompt',choiceScrim:'closeChoice',stageReviewScrim:'closeStageReview',specScrim:'closeSpec',peopleScrim:'closePeople',setupScrim:'closeSetup',startScrim:'closeStart',mailReviewScrim:'closeMailReview',settingsScrim:'closeSettings',companyScrim:'closeCompany',studioScrim:'closeTourStudio',nextScrim:'closeNextSite',schedScrim:'closeSchedule',invScrim:'closeInvoices',budgetScrim:'closeBudget',dayScrim:'closeDay',bkScrim:'closeBk',esScrim:'closeEditSites',rosterScrim:'closeSubsRoster',idleScrim:'closeIdle',hoScrim:'closeHoAccess',confirmDelScrim:'cdCancel',confirmScrim:'ocCancel',openItemsScrim:'closeOpenItems',idleSitesScrim:'closeIdleSites',pktLogScrim:'closePktLog',pkLogScrim:'closePkLog',nyAskScrim:'nyAskClose',phScrim:'phClose',ceScrim:'ceClose',flScrim:'flOk'};
 function dismissScrim(scrim){if(!scrim)return;const fn=MODAL_CLOSERS[scrim.id];if(fn&&typeof window[fn]==='function'){try{window[fn]();return;}catch(e){}}scrim.classList.remove('show');}
 /* 2.516.0 (Ink 11/17): the sheet Escape closes. A confirm on screen always wins (Escape = its cancel); otherwise the
    open sheet with the highest z-index, the later one in the page on a tie. */
@@ -24768,8 +24793,12 @@ const UPLOAD_RETRYING='Trying the upload again';   /* #11 toast */
 const DOC_TYPE_NO='We can\'t add that kind of file. Use a PDF, photo, Word, or Excel file.';   /* #11 */
 const QB_NO_MONEY='Only builders with money access can send costs to QuickBooks.';   /* #13 */
 const QB_BUSY='already sending';   /* #13 toast piece: "· 2 already sending" */
-/* 2.571.0 (PM-44): the QuickBooks line lives in the Workbench, opened from Settings → Workbench (the floating gear is labelled Workbench too). The old toast pointed people at a "Dev" name that is only a small badge inside the panel. */
-const QB_NOT_CONNECTED='Connect QuickBooks first (Settings → Workbench)';
+/* 2.599.0 (MB1): a paying builder cannot open the Workbench, so the QuickBooks line now also lives in Settings, under Company, in a QuickBooks sheet. The old toast and the server page named the Workbench. PLACEHOLDER WORDS, Agency to rewrite. */
+const QB_NOT_CONNECTED='Connect QuickBooks first (Settings → QuickBooks)';
+/* The one switch for the Settings row. Peter decides when it turns on: after Intuit approves the production keys, so a real builder is not shown a row that connects a test company.
+   While it is false the row shows only to people who can open the Workbench. Turning it on is a one word edit and a version bump. */
+let QB_SETTINGS_ROW_ON=false;
+const QB_WORDS={row:'QuickBooks',rowNone:'Not connected',rowYes:'Connected',rowTest:'QuickBooks test company'};   /* PLACEHOLDER WORDS, Agency to rewrite */
 const QB_ENV_SANDBOX='Sandbox (test company)';
 const QB_ENV_LIVE='Live';
 const QB_SANDBOX_SUB='Goes to the QuickBooks test company (sandbox), not your real books.';

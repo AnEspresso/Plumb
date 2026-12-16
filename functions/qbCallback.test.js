@@ -5,7 +5,7 @@
    ERROR-log alert emailed Peter about requests nobody can fix.
    Rule this file holds:
    - A request the caller got wrong (no or broken params, Intuit "cancel", an unknown, used or expired sign-in
-     link, a wrong method) answers 4xx with the plain "Connection failed / try again from Plumb" page, writes one
+     link, a wrong method) answers 4xx with the plain "Connection failed / try again from SitePlumb" page, writes one
      WARNING line, and never writes an ERROR line.
    - A real failure (Firestore, the Intuit token exchange) answers 500 and writes the ERROR line the alert reads.
    - Every HTTP function in index.js, hit with junk and no sign-in, never writes an ERROR line on a 4xx answer.
@@ -136,7 +136,10 @@ const show = (o) => o.status + ' ' + JSON.stringify(o.lines.map((l) => l.text)).
     t(name + ': answers 4xx', o.status >= 400 && o.status < 500, show(o));
     t(name + ': no ERROR line', errorLines(o).length === 0, show(o));
     t(name + ': writes one WARNING line for qbCallback', o.lines.length === 1 && severityOf(o.lines[0]) === 'WARNING' && /"fn":"qbCallback"/.test(o.lines[0].text), show(o));
-    t(name + ': plain page says Connection failed and try again from Plumb', /Connection failed/.test(o.body) && /try again from Plumb/.test(o.body), o.body.slice(0, 200));
+    t(name + ': plain page says Connection failed and try again from SitePlumb', /Connection failed/.test(o.body) && /try again from SitePlumb/.test(o.body), o.body.slice(0, 200));
+    /* MB1 (launch audit 12/16): a paying builder has no Workbench. The steps send them to Settings, then QuickBooks, and the page says SitePlumb, never the old name Plumb or Workbench. New words are placeholders for Agency. */
+    t(name + ': the try-again steps say Settings, then QuickBooks, and never Workbench', /open Settings, then QuickBooks/.test(o.body) && !/Workbench/.test(o.body), o.body.slice(0, 300));
+    t(name + ': the page says SitePlumb, not the old name Plumb', !/(?<!Site)Plumb/.test(o.body), o.body.slice(0, 300));
     t(name + ': does not throw', !o.threw, o.threw && o.threw.message);
     /* code, state and realmId are the sign-in secrets; Intuit's own error word (access_denied) may be logged */
     const q = r.query || {};
@@ -158,7 +161,7 @@ const show = (o) => o.status + ' ' + JSON.stringify(o.lines.map((l) => l.text)).
     const errs = errorLines(o);
     t(name + ': answers 500 (so the 5xx alert counts it)', o.status === 500, show(o));
     t(name + ': writes the ERROR "plumb function error" line for qbCallback', errs.length === 1 && /plumb function error/.test(errs[0].text) && /"fn":"qbCallback"/.test(errs[0].text) && severityOf(errs[0]) === 'ERROR', show(o));
-    t(name + ': plain page, no internal error text', /Connection failed/.test(o.body) && /try again from Plumb/.test(o.body) && !/ACCESS-SECRET-BODY|UNAVAILABLE|token exchange/.test(o.body), o.body.slice(0, 200));
+    t(name + ': plain page, no internal error text', /Connection failed/.test(o.body) && /try again from SitePlumb/.test(o.body) && !/ACCESS-SECRET-BODY|UNAVAILABLE|token exchange/.test(o.body), o.body.slice(0, 200));
   }
 
   /* 3. the happy path is quiet and complete */
