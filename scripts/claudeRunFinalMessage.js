@@ -18,15 +18,19 @@
  *                   keeps as a job annotation that claude-notify.yml reads (job outputs are not readable by the API)
  *   CLAUDE_NOW      tests set the clock (epoch ms)
  * The note: turns and cost, the denied tools (tool name and command only), the last result text, and the
- * last 20 lines of the problem log. Masked, then cut to 1500 characters. It never throws and never exits
- * non-zero, so reading it can not turn a good run red. It never prints the note to the job log, because a
- * line starting with :: in the log is a workflow command.
+ * last 20 lines of the problem log. Masked first. The step summary on the run page gets the WHOLE masked note.
+ * The job output (the done ping and the pull request body) gets it whole when it is at most 4000 characters, and
+ * otherwise it is cut at the end of a sentence or line and ends with a line that links to the run page, where the
+ * full text is. It is never cut mid-sentence without that pointer (run 49681598533 was cut mid-warning with "...").
+ * It never throws and never exits non-zero, so reading it can not turn a good run red. It never prints the note
+ * to the job log, because a line starting with :: in the log is a workflow command.
  */
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
-const LIMIT = 1500;
+const LIMIT = 4000;
+const SUMMARY_LIMIT = 200000;
 const PROBLEM_LINES = 20;
 const PROBLEM_TAIL_BYTES = 65536;
 const MAX_DENIALS = 8;
@@ -62,11 +66,25 @@ function mask(text, env) {
   return s;
 }
 
-function truncate(text, limit) {
+/* Cut a text to at most `limit` characters. A text that fits is returned as it is. A longer one is cut at the end of
+ * a sentence or a line (else at a space) and ends with a plain line that says it was cut and where the full text is,
+ * so a reader never meets a sentence that just stops. `where` is a link to the run page, or empty. */
+function truncate(text, limit, where) {
   const max = limit || LIMIT;
   const s = String(text == null ? '' : text);
   if (s.length <= max) return s;
-  return s.slice(0, max - 3) + '...';
+  const url = /^https:\/\/\S+$/.test(where || '') ? where : '';
+  const note = url ? `\n[Cut here. The full text is on the run page: ${url}]` : '\n[Cut here. The full text is on the run page.]';
+  const room = Math.max(0, max - note.length);
+  const head = s.slice(0, room);
+  const floor = Math.floor(room * 0.5);
+  let at = -1;
+  for (let i = head.length - 1; i >= floor; i--) {
+    const c = head[i];
+    if (c === '\n' || ((c === '.' || c === '!' || c === '?') && (i + 1 >= s.length || /\s/.test(s[i + 1])))) { at = c === '\n' ? i : i + 1; break; }
+  }
+  if (at < 0) { const sp = head.lastIndexOf(' '); at = sp >= floor ? sp : room; }
+  return head.slice(0, at).replace(/\s+$/, '') + note;
 }
 
 /* The action writes a JSON array of messages; older versions wrote one JSON object per line. */
@@ -198,7 +216,8 @@ function classify({ execFile, now }) {
   return classifyResult(raw === null ? null : lastResult(parseMessages(raw)), Number.isFinite(now) ? now : Date.now());
 }
 
-function build({ execFile, problemsFile, env }) {
+/* The whole masked note, uncut. */
+function compose({ execFile, problemsFile, env }) {
   const e = env || {};
   const parts = [];
   let raw = null;
@@ -232,28 +251,43 @@ function build({ execFile, problemsFile, env }) {
   }
   const problems = problemsFile ? tailLines(problemsFile, PROBLEM_LINES) : '';
   if (problems) parts.push('Problem log (last lines):\n' + problems);
-  return truncate(mask(parts.join('\n'), e));
+  return mask(parts.join('\n'), e);
+}
+
+function build({ execFile, problemsFile, env }) {
+  const e = env || {};
+  return truncate(compose({ execFile, problemsFile, env: e }), LIMIT, runUrlOf(e));
+}
+
+/* A link to this run's page, from the variables GitHub sets (or RUN_URL in the ping job), or empty. */
+function runUrlOf(env) {
+  const e = env || {};
+  if (/^https:\/\/\S+$/.test(e.RUN_URL || '')) return e.RUN_URL;
+  const url = `${e.GITHUB_SERVER_URL || ''}/${e.GITHUB_REPOSITORY || ''}/actions/runs/${e.GITHUB_RUN_ID || ''}`;
+  return /^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/actions\/runs\/\d+$/.test(url) ? url : '';
 }
 
 /* The ping job gets the note as one JSON string. Clean it again there, with the copy of this file on main,
  * because the Claude job's checkout is the one place Claude can edit. Anything odd gives an empty string. */
 function fromOutput(value, env) {
   const v = tryJson(String(value || ''));
-  return typeof v === 'string' ? truncate(mask(v, env)) : '';
+  return typeof v === 'string' ? truncate(mask(v, env), LIMIT, runUrlOf(env)) : '';
 }
 
 function main(env, log) {
   const say = log || ((m) => console.log(m));
   try {
     const workspace = env.GITHUB_WORKSPACE || process.cwd();
-    const text = build({
+    const full = compose({
       execFile: env.CLAUDE_EXECUTION_FILE || DEFAULT_EXEC,
       problemsFile: env.CLAUDE_PROBLEMS_FILE || path.join(workspace, 'claude-problems.md'),
       env,
     });
+    const text = truncate(full, LIMIT, runUrlOf(env));
     if (env.GITHUB_STEP_SUMMARY) {
-      // Backticks would let the note break out of the code block on the run page.
-      fs.appendFileSync(env.GITHUB_STEP_SUMMARY, '### What Claude ended with\n\n~~~text\n' + text.replace(/~~~/g, '---').replace(/`/g, "'") + '\n~~~\n');
+      // The run page gets the whole note: the cut text in the done ping points here. Backticks would let the note
+      // break out of the code block on the run page.
+      fs.appendFileSync(env.GITHUB_STEP_SUMMARY, '### What Claude ended with\n\n~~~text\n' + truncate(full, SUMMARY_LIMIT, '').replace(/~~~/g, '---').replace(/`/g, "'") + '\n~~~\n');
     }
     const now = /^\d{10,13}$/.test(env.CLAUDE_NOW || '') ? Number(env.CLAUDE_NOW) : Date.now();
     const facts = classify({ execFile: env.CLAUDE_EXECUTION_FILE || DEFAULT_EXEC, now });
@@ -271,4 +305,4 @@ function main(env, log) {
 }
 
 if (require.main === module) process.exit(main(process.env));
-module.exports = { mask, truncate, build, fromOutput, main, lastResult, parseMessages, tailLines, classify, classifyResult, parseReset, LIMIT };
+module.exports = { mask, truncate, compose, build, runUrlOf, fromOutput, main, lastResult, parseMessages, tailLines, classify, classifyResult, parseReset, LIMIT };

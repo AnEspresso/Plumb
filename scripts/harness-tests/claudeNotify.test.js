@@ -82,7 +82,7 @@ const EXPECT = {
   reminder_6h:      { pushes: [['reminder', 'Still waiting for your OK: ', 3]], wakes: [] },
   conflict:         { pushes: [['conflict', 'Conflict with main: ', 4]], wakes: [] },
   behind:           { pushes: [['behind', 'Behind main: ', 3]], wakes: [] },
-  idle_sweep:       { pushes: [['idle_sweep', 'Claude is idle: nothing queued', 3]], wakes: [] },
+  idle_hour_later:  { pushes: [], wakes: [] },
   no_run_3h:        { pushes: [['no_run', 'No Claude run in 3 hours', 3]], wakes: [] },
 };
 
@@ -205,14 +205,21 @@ const EXPECT = {
   t('behind: a merged pull request is never flagged', (await go(bh, { world: merged })).res.pushes.length === 0);
 
   /* item 10: idle and "no Claude run in 3 hours" */
-  const is = notify.CASES.find((c) => c.id === 'idle_sweep');
+  const is = notify.CASES.find((c) => c.id === 'idle_hour_later');
   const wr = notify.CASES.find((c) => c.id === 'no_run_3h');
   const endedAgo = (c, mins, prevMins) => { const w = clone(c.world); w.workflowRuns['claude-run.yml'][0].updated_at = new Date(c.now - mins * 60000).toISOString(); w.workflowRuns['claude-notify.yml'][0].created_at = new Date(c.now - prevMins * 60000).toISOString(); return w; };
-  t('idle (sweep): nothing queued, last run ended 65 minutes ago and the last sweep was 60 minutes ago: alert', (await go(is, { world: endedAgo(is, 65, 60) })).res.pushes.length === 1);
-  t('idle (sweep): the sweep after that does not repeat it', (await go(is, { world: endedAgo(is, 65, 3) })).res.pushes.length === 0);
+  /* 12/15 8:01 PM: "no work running" (the box) and "Claude is idle" (here) buzzed together, and an hour later the sweep would
+   * have sent "Claude is idle: nothing queued" a second time. There is ONE idle alert, the run-end one that lists the open pull
+   * requests waiting. The sweep never sends an idle alert of its own. */
+  t('idle (sweep): an hour after the last run ended, with the last sweep an hour ago, there is no second idle alert', (await go(is, { world: endedAgo(is, 65, 60) })).res.pushes.length === 0);
+  t('idle (sweep): the same a few hours on sends only the "no Claude run" line, never an idle line', !(await go(wr, { world: endedAgo(wr, 185, 60) })).res.pushes.some((x) => /idle/i.test(x.title)));
   t('idle (sweep): not yet an hour idle, nothing', (await go(is, { world: endedAgo(is, 30, 60) })).res.pushes.length === 0);
-  const busyI = clone(is.world); busyI.workflowRuns['claude-run.yml'].push({ id: 9100, name: 'Claude run', status: 'in_progress', conclusion: null, created_at: new Date(is.now - 5 * 60000).toISOString(), run_started_at: new Date(is.now - 5 * 60000).toISOString(), updated_at: new Date(is.now).toISOString(), html_url: 'https://github.com/o/r/actions/runs/9100', run_attempt: 1, event: 'workflow_dispatch', display_title: 'Claude run' });
-  t('idle (sweep): a run in progress means not idle', (await go(is, { world: busyI })).res.pushes.length === 0);
+  {
+    const sweepRows = new Set();
+    for (const c of notify.CASES) { const r = await go(c); r.res.pushes.forEach((x) => { if (/idle/i.test(x.title)) sweepRows.add(`${c.env.EVENT_NAME}:${x.row}`); }); }
+    t('idle: across the whole case table the only idle alert is the run-end one (row idle), and no sweep sends one', [...sweepRows].every((x) => /^workflow_run:idle$/.test(x)) && sweepRows.size === 1, [...sweepRows].join());
+  }
+  t('idle: the one idle alert names each open pull request that waits for Peter (so no second alert is needed to say it)', /#12 waiting for your OK/.test(((await go(notify.CASES.find((c) => c.id === 'idle_waiting'))).res.pushes.find((x) => x.row === 'idle') || {}).message || ''));
   t('no run in 3 hours: last run ended 3 hours 5 minutes ago: alert, and not also the idle line (that was an hour 5 ago)', (await go(wr, { world: endedAgo(wr, 185, 60) })).res.pushes.map((x) => x.row).join() === 'no_run');
   t('no run in 6 hours: again at 6 hours', (await go(wr, { world: endedAgo(wr, 365, 60) })).res.pushes.map((x) => x.row + ':' + x.title).join() === 'no_run:No Claude run in 6 hours', JSON.stringify((await go(wr, { world: endedAgo(wr, 365, 60) })).res.pushes.map((x) => x.title)));
   t('no run in 3 hours: 4 hours is quiet (the next is at 6)', (await go(wr, { world: endedAgo(wr, 250, 60) })).res.pushes.length === 0);

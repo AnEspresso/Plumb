@@ -64,6 +64,9 @@ const FACTS = [
   ['the rule: Grok-side changes ship as a Claude PR', /small Claude PR/i],
   ['the box launcher is being retired', /retire/i],
   ['no polling, event driven', /no polling/i],
+  ['one idle alert only', /exactly one idle alert/i],
+  ['only a BLOCKER: line is a blocker alert', /starts with `BLOCKER:`/],
+  ['the box machinery to retire outside the repo is listed', /keep-alive[\s\S]*idle-on-box/i],
 ];
 /* Names only: the secrets and variables a reader needs to know exist. */
 const SECRET_NAMES = ['CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_PUSH_TOKEN', 'NTFY_TOPIC', 'SITEPLUMB_WORK_READY_SECRET', 'SITEPLUMB_WORK_READY_URL'];

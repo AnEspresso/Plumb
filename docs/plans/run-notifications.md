@@ -53,7 +53,7 @@ Priorities by day: 3 normal, 4 high, 2 low. From 10 PM to 6 AM Detroit every pus
 | Ready PR still waits for Peter (sweep) | "Still waiting for your OK" at 2 hours after the checks turned green, then every 4 hours (3, low at night). Not for drafts, `hold`, conflicts or red checks | no |
 | Open claude/ PR conflicts with main (sweep) | "Conflict with main" once per head commit (4) | no |
 | Open claude/ PR is behind main (sweep) | "Behind main" once per head commit (3) | no |
-| Nothing queued for an hour (sweep) | "Claude is idle: nothing queued" (3), once | no |
+| Nothing queued for an hour (sweep) | none (12/16): the run-end idle alert is the only idle alert; an hourly repeat was a duplicate | no |
 | No Claude run in 3 hours (sweep) | "No Claude run in 3 hours", again at 6, 9 (3, low at night) | no |
 | ntfy refuses any push | the coordinator webhook gets the same words (status alert); if it fails too the step goes red and GitHub emails Peter | alert |
 | 6 AM Detroit sweep | "Claude notify is on", the daily test line (2); the same two channels | no |

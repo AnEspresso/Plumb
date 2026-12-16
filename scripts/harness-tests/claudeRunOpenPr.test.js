@@ -55,9 +55,18 @@ function fakeGh(st) {
       st.prs.push(pr);
       return pr.url + '\n';
     }
+    // The checks of a pull request: st.rollup is the list `gh pr view --json statusCheckRollup` gives (empty: none started).
+    // st.startOnReopen: checks appear after the reopen, as they do with the push token. st.reopenFails: reopen fails that many times.
+    if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ statusCheckRollup: st.rollup || [] });
+    if (args[0] === 'pr' && args[1] === 'close') { if (st.closeFails) { const e = new Error('gh: could not close'); e.status = 1; throw e; } st.closed = true; return ''; }
+    if (args[0] === 'pr' && args[1] === 'reopen') {
+      if (st.reopenFails > 0) { st.reopenFails--; const e = new Error('gh: could not reopen'); e.status = 1; throw e; }
+      st.closed = false; st.reopened = (st.reopened || 0) + 1; if (st.startOnReopen) st.rollup = [{ name: 'gitleaks' }]; return '';
+    }
     throw new Error('unexpected gh call: ' + args.join(' '));
   };
 }
+const noSleep = async () => {};
 const env = (extra) => Object.assign({ GH_TOKEN: 'x', REPO: 'o/r', BRANCH, FINAL_MESSAGE: JSON.stringify(FINAL), RUN_URL: 'https://github.com/o/r/actions/runs/49582105825' }, extra || {});
 
 function webhook() {
@@ -75,7 +84,7 @@ function webhook() {
   if (open) {
     const st = { pushed: true, prs: [] };
     const logs = [];
-    const code = await open.run(env(), { gh: fakeGh(st), log: (m) => logs.push(String(m)) });
+    const code = await open.run(env(), { gh: fakeGh(st), log: (m) => logs.push(String(m)), sleep: noSleep });
     const c = st.created[0];
     t('a pushed branch with no pull request gets exactly one pull request', st.created.length === 1 && code === 0);
     t('it is a draft', !!c && c.args.includes('--draft'));
@@ -90,36 +99,64 @@ function webhook() {
     t('the log says which pull request it opened', logs.some((l) => l.includes('https://github.com/o/r/pull/77')));
 
     const s2 = { pushed: true, prs: [{ number: 5, url: 'https://github.com/o/r/pull/5' }] };
-    await open.run(env(), { gh: fakeGh(s2), log: () => {} });
+    await open.run(env(), { gh: fakeGh(s2), log: () => {}, sleep: noSleep });
     t('a branch that already has a pull request gets no second one', s2.created.length === 0);
 
     const s3 = { pushed: false, prs: [] };
     const l3 = [];
-    const code3 = await open.run(env(), { gh: fakeGh(s3), log: (m) => l3.push(String(m)) });
+    const code3 = await open.run(env(), { gh: fakeGh(s3), log: (m) => l3.push(String(m)), sleep: noSleep });
     t('a branch that was never pushed gets no pull request, only the warning', s3.created.length === 0 && code3 === 0 && l3.some((l) => /::warning::/.test(l) && /did not push/.test(l)));
 
     const s4 = { pushed: true, prs: [], createFails: true };
     const l4 = [];
-    const code4 = await open.run(env(), { gh: fakeGh(s4), log: (m) => l4.push(String(m)) });
+    const code4 = await open.run(env(), { gh: fakeGh(s4), log: (m) => l4.push(String(m)), sleep: noSleep });
     t('a pull request that cannot be opened is a warning with the compare link, never a red job', code4 === 0 && l4.some((l) => /::warning::/.test(l) && l.includes('compare/main...' + BRANCH)));
 
     const s5 = { pushed: true, prs: [] };
-    await open.run(env({ FINAL_MESSAGE: '' }), { gh: fakeGh(s5), log: () => {} });
+    await open.run(env({ FINAL_MESSAGE: '' }), { gh: fakeGh(s5), log: () => {}, sleep: noSleep });
     t('with no final message the pull request still opens and says so', s5.created.length === 1 && /no final message/i.test(s5.created[0].body));
 
     const s6 = { pushed: true, prs: [] };
-    await open.run(env({ FINAL_MESSAGE: JSON.stringify(['to', 'ken=', FAKE_BLOB, ' and ', 'ghp', '_', 'a'.repeat(30)].join('')) }), { gh: fakeGh(s6), log: () => {} });
+    await open.run(env({ FINAL_MESSAGE: JSON.stringify(['to', 'ken=', FAKE_BLOB, ' and ', 'ghp', '_', 'a'.repeat(30)].join('')) }), { gh: fakeGh(s6), log: () => {}, sleep: noSleep });
     t('a secret in the final message is masked before it reaches the body', s6.created.length === 1 && !s6.created[0].body.includes('ghp_') && !s6.created[0].body.includes(FAKE_BLOB));
 
     const s7 = { pushed: true, prs: [] };
-    await open.run(env({ BRANCH: 'main; rm -rf /' }), { gh: fakeGh(s7), log: () => {} });
+    await open.run(env({ BRANCH: 'main; rm -rf /' }), { gh: fakeGh(s7), log: () => {}, sleep: noSleep });
     t('a strange branch name opens nothing', s7.created.length === 0 && s7.calls.length === 0);
+
+    /* ---- item 7: a pull request opened by a bot token still gets its checks (close and reopen once) ---- */
+    const idx = (calls, re) => calls.findIndex((c) => re.test(c));
+    const k1 = { pushed: true, prs: [], rollup: [{ name: 'gitleaks' }] };
+    await open.run(env(), { gh: fakeGh(k1), log: () => {}, sleep: noSleep });
+    t('checks that start on their own are left alone (no close, no reopen)', k1.created.length === 1 && !k1.calls.some((c) => /^pr (close|reopen)/.test(c)));
+    const k2 = { pushed: true, prs: [], rollup: [], startOnReopen: true };
+    const kl = [];
+    await open.run(env(), { gh: fakeGh(k2), log: (m) => kl.push(String(m)), sleep: noSleep });
+    const ci = idx(k2.calls, /^pr close 77 --repo o\/r$/), ri = idx(k2.calls, /^pr reopen 77 --repo o\/r$/);
+    t('no checks after the wait: the new pull request is closed and reopened once, in that order', ci > 0 && ri > ci && k2.calls.filter((c) => /^pr (close|reopen)/.test(c)).length === 2 && k2.reopened === 1 && k2.closed === false);
+    t('it waits for the checks before it closes anything', k2.calls.filter((c) => /^pr view 77 /.test(c)).length === 6 && idx(k2.calls, /^pr view 77 /) < ci);
+    t('and the log says it did so', kl.some((l) => /closes and reopens it once/.test(l)) && kl.some((l) => /Reopened #77/.test(l)));
+    const k3 = { pushed: true, prs: [{ number: 5, url: 'https://github.com/o/r/pull/5' }], rollup: [] };
+    await open.run(env(), { gh: fakeGh(k3), log: () => {}, sleep: noSleep });
+    t('a pull request Claude opened itself is never closed or reopened', !k3.calls.some((c) => /^pr (close|reopen|view)/.test(c)));
+    const k4 = { pushed: true, prs: [], rollup: [], reopenFails: 2, startOnReopen: true };
+    await open.run(env(), { gh: fakeGh(k4), log: () => {}, sleep: noSleep });
+    t('a reopen that fails twice is tried again and the pull request ends up open', k4.reopened === 1 && k4.closed === false);
+    const k5 = { pushed: true, prs: [], rollup: [], reopenFails: 99 };
+    const l5 = [];
+    const code5 = await open.run(env(), { gh: fakeGh(k5), log: (m) => l5.push(String(m)), sleep: noSleep });
+    t('a pull request that cannot be reopened is a loud warning with its link, never a red job', code5 === 0 && k5.closed === true && l5.some((l) => /::warning::/.test(l) && /could not be reopened/.test(l) && l.includes('https://github.com/o/r/pull/77')));
+    const k6 = { pushed: true, prs: [], rollup: [], closeFails: true };
+    const l6 = [];
+    await open.run(env(), { gh: fakeGh(k6), log: (m) => l6.push(String(m)), sleep: noSleep });
+    t('if it cannot close the pull request it does not try to reopen it', !k6.calls.some((c) => /^pr reopen/.test(c)) && l6.some((l) => /::warning::could not close #77/.test(l)));
+    t('the draft body no longer asks Peter to close and reopen it first', !/To start them, close the pull request and reopen it\./.test(k2.created[0].body) && /closes and reopens a pull request it opened/.test(k2.created[0].body));
 
     /* ---- (b) the done ping carries the new pull request's URL ---- */
     if (ping) {
       const s8 = { pushed: true, prs: [] };
       const gh = fakeGh(s8);
-      await open.run(env(), { gh, log: () => {} });
+      await open.run(env(), { gh, log: () => {}, sleep: noSleep });
       const wh = await webhook();
       // The ping job's own fake gh: it sees the pull request the open step made.
       const pingGh = (args) => {
@@ -183,10 +220,11 @@ function webhook() {
     ['claudeRunOpenPr.js', 'claudeRunFinalMessage.js'].forEach((f) => fs.copyFileSync(path.join(ROOT, 'scripts', f), path.join(work, 'scripts', f)));
     const log = path.join(root, 'gh.log');
     fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/bash\necho "$*" >> "$GHLOG"\ncase "$1 $2" in "pr list") echo "[]";; "pr create") cat > /dev/null; echo https://github.com/o/r/pull/9;; *) echo "{}";; esac\n', { mode: 0o755 });
-    const env = { PATH: bin + path.delimiter + process.env.PATH, HOME: root, GHLOG: log, GH_TOKEN: 'x', REPO: 'o/r', BRANCH, FINAL_MESSAGE: JSON.stringify('done'), RUN_URL: 'https://github.com/o/r/actions/runs/1' };
+    const env = { PATH: bin + path.delimiter + process.env.PATH, HOME: root, GHLOG: log, GH_TOKEN: 'x', REPO: 'o/r', BRANCH, FINAL_MESSAGE: JSON.stringify('done'), RUN_URL: 'https://github.com/o/r/actions/runs/1', CHECK_WAIT_TRIES: '1' };
     const r = spawnSync('bash', ['-c', cmd], { cwd: work, encoding: 'utf8', env });
     const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
     t('the step, run for real, opens the draft pull request labeled hold', r.status === 0 && /pr create --repo o\/r --draft --base main --head claude\/morning-2\S* --label hold /.test(calls), calls);
+    t('the step, run for real, closes and reopens it when no checks started', /pr close 9 --repo o\/r\npr reopen 9 --repo o\/r/.test(calls) || /pr close 9 --repo o\/r[\s\S]*pr reopen 9 --repo o\/r/.test(calls), calls);
     fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/bash\nexit 1\n', { mode: 0o755 });
     fs.writeFileSync(path.join(work, 'scripts', 'claudeRunOpenPr.js'), 'process.exit(3);\n');
     const broken = spawnSync('bash', ['-c', cmd], { cwd: work, encoding: 'utf8', env });

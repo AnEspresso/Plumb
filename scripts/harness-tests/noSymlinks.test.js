@@ -12,6 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
+const { cleanGitEnv } = require('../lib/cleanGitEnv.js');
 const { findSymlinks } = require('../noSymlinks.js');
 
 let fails = 0;
@@ -30,7 +31,7 @@ t('a file whose name merely contains 120000 is not a symlink', findSymlinks('100
 
 /* ---- end to end: a real git repo ---- */
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nosym-'));
-const sh = (args, cwd) => cp.spawnSync(args[0], args.slice(1), { cwd, encoding: 'utf8' });
+const sh = (args, cwd) => cp.spawnSync(args[0], args.slice(1), { cwd, encoding: 'utf8', env: cleanGitEnv() });
 const script = path.join(__dirname, '..', 'noSymlinks.js');
 try {
   sh(['git', 'init', '-q'], tmp);

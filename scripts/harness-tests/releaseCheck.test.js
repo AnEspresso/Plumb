@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
+const { cleanGitEnv } = require('../lib/cleanGitEnv.js');
 const { check, isShipped, cmpVersion } = require('../releaseCheck.js');
 const { bump, validateText } = require('../bump.js');
 
@@ -141,7 +142,7 @@ res = bump({ root: d, version: '2.591.0', subtitle: 'Text', now: new Date(2030, 
 t('APP_VERSION follows a clock that is ahead', res.ok === true && +/const APP_VERSION=(\d+);/.exec(rd(d, 'app/plumb.html'))[1] === new Date(2030, 0, 1).getTime());
 
 /* ---- end to end: a throwaway git repo and the real command line ---- */
-const sh = (cwd, cmd, args) => cp.spawnSync(cmd, args, { cwd, encoding: 'utf8', env: Object.assign({}, process.env, { BUMP_ROOT: cwd }) });
+const sh = (cwd, cmd, args) => cp.spawnSync(cmd, args, { cwd, encoding: 'utf8', env: cleanGitEnv({ BUMP_ROOT: cwd }) });
 const repo = mk(BASE);
 const git = (...a) => sh(repo, 'git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', ...a]);
 git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'base');

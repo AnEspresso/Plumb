@@ -13,7 +13,8 @@
  * Paths (picked from the event):
  *   run end   "Claude run" or "Claude issue" completed: run failed, timed out, cancelled, never started,
  *             gate refused, no push, no PR, harness draft. Then the idle check: if no other Claude run is
- *             queued or running, "Claude is idle" with what it waits on.
+ *             queued or running, ONE "Claude is idle" alert that lists the open pull requests waiting. It is the
+ *             only idle alert: the sweep never sends a second one.
  *   checks    a check workflow completed on a claude/ branch: once every check on the head commit is done
  *             (or one failed), "Ready to approve" or "Checks failed". A marker comment on the pull request,
  *             written only after the push was accepted, keeps it to one push per commit and verdict.
@@ -61,7 +62,7 @@ const AUTOMERGE = 'Claude auto-merge';
 const NOTIFY_FILE = 'claude-notify.yml';
 const MIN = 60000;
 const LIMIT = { stepMin: 75, jobMin: 90, queuedMin: 10, stuckMin: 95, noChecksMin: 10, checksStuckMin: 45, settleMin: 5, mergedLookbackMin: 120, firstWindowMin: 65, maxWindowMin: 24 * 60,
-  remindFirstMin: 120, remindEveryMin: 240, idleMin: 60, noRunEveryMin: 180 };
+  remindFirstMin: 120, remindEveryMin: 240, noRunEveryMin: 180 };
 const { LOW, NORMAL, HIGH, TOPIC_OK, detroitHour, isQuiet, priorityFor, ntfyPost } = ntfy;
 const REPO_OK = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const BRANCH_OK = /^[A-Za-z0-9._/-]{1,200}$/;
@@ -463,18 +464,15 @@ async function notify(env, deps) {
         await marked(pr, STATE_MARKER(pr.headRefOid, 'behind'), { row: 'behind', push: { title: `Behind main: ${cut(pr.title, 100)}`, message: `#${pr.number} is ${plural(behind, 'commit', 'commits')} behind main. It can still merge if nothing conflicts; merge main into it if you want it current.`, level: NORMAL, click: pr.url, tags: ['information_source'] }, wake: null }, false);
       }
     }
-    // Idle, and "no Claude run in 3 hours". Nothing is running or queued: an hour after the last run ended, "Claude is
-    // idle: nothing queued" (the run-end path sends the first one at once; this is the catch if it was missed), then
-    // "No Claude run in N hours" at 3, 6, 9 ... hours. Each time falls inside one sweep's window, so each is sent once.
+    // "No Claude run in N hours": nothing is running or queued, and the last run ended 3, 6, 9 ... hours ago. Each time
+    // falls inside one sweep's window, so each is sent once. There is deliberately NO second "Claude is idle" here: the run-end
+    // path already sends the one idle alert, with the open pull requests that wait for Peter, the moment a run ends with
+    // nothing else queued, and its late path (a run end the notifier missed) sends it too. An hourly repeat of the same words
+    // was the second buzz Peter got together with the box's "no work running" at 8:01 PM on 12/15.
     if (!all.some((x) => x.status !== 'completed')) {
       const ends = all.filter((x) => x.status === 'completed' && x.conclusion !== 'skipped').map((x) => ms(x.updated_at)).filter(Number.isFinite);
       if (ends.length) {
         const lastEnd = Math.max(...ends);
-        if (crossed(lastEnd + LIMIT.idleMin * MIN)) {
-          const waiting = waitingOn(a, repo);
-          const lines = ['No Claude run is running or queued.'].concat(waiting.length ? ['Waiting on:', ...waiting.slice(0, 5).map((w) => w.line)] : ['No Claude pull request is open.']);
-          await act({ row: 'idle_sweep', push: { title: 'Claude is idle: nothing queued', message: lines.join('\n'), level: NORMAL, click: (waiting[0] && waiting[0].url) || `https://github.com/${repo}/actions`, tags: ['zzz'] } }, false);
-        }
         const n = Math.floor((now - lastEnd) / (LIMIT.noRunEveryMin * MIN));
         if (n >= 1 && crossed(lastEnd + n * LIMIT.noRunEveryMin * MIN)) {
           await act({ row: 'no_run', push: { title: `No Claude run in ${plural(n * 3, 'hour', 'hours')}`, message: `The last Claude run ended ${plural(n * 3, 'hour', 'hours')} ago and none is queued. If work is waiting, ask Projects Manager to start the next item.`, level: NORMAL, click: `https://github.com/${repo}/actions/workflows/claude-run.yml`, tags: ['zzz'] } }, false);
@@ -588,7 +586,7 @@ const CASES = [
   { id: 'reminder_6h', label: 'Sweep: the same PR, 6 hours after it turned green (then every 4 hours)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-notify.yml': [prevSweep()] }, prs: [sweepPr(31)], checkRuns: { [SHA2]: green(T0 - 368 * MIN) }, comments: { 31: [{ body: MARKER(SHA2, 'pass') }] } }) },
   { id: 'conflict', label: 'Sweep: an open claude/ PR conflicts with main', env: sweepEnv(), world: world({ workflowRuns: { 'claude-notify.yml': [prevSweep()] }, prs: [sweepPr(32, { mergeable: 'CONFLICTING' })], checkRuns: { [SHA2]: green(T0 - 300 * MIN) }, comments: { 32: [{ body: MARKER(SHA2, 'pass') }] } }) },
   { id: 'behind', label: 'Sweep: an open claude/ PR is behind main', env: sweepEnv(), world: world({ workflowRuns: { 'claude-notify.yml': [prevSweep()] }, prs: [sweepPr(33)], checkRuns: { [SHA2]: green(T0 - 300 * MIN) }, comments: { 33: [{ body: MARKER(SHA2, 'pass') }] }, compare: { [SHA2]: { behind_by: 3, ahead_by: 1, status: 'diverged' } } }) },
-  { id: 'idle_sweep', label: 'Sweep: nothing queued, the last run ended over an hour ago', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(401, 'Claude run', { updated_at: ago(66) })], 'claude-notify.yml': [prevSweep(), notifyOk(4401, 'Claude run', 401)] } }) },
+  { id: 'idle_hour_later', label: 'Sweep: nothing queued, the last run ended over an hour ago (sends nothing: the run-end idle alert already said so)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(401, 'Claude run', { updated_at: ago(66) })], 'claude-notify.yml': [prevSweep(), notifyOk(4401, 'Claude run', 401)] } }) },
   { id: 'no_run_3h', label: 'Sweep: no Claude run in 3 hours', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(402, 'Claude run', { updated_at: ago(186) })], 'claude-notify.yml': [prevSweep(), notifyOk(4402, 'Claude run', 402)] } }) },
 ];
 CASES.forEach((c) => { if (!c.now) c.now = T0; });
