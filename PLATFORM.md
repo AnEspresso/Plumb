@@ -47,7 +47,9 @@ When a run ends, the last job sends ONE done ping to the coordinator: a JSON pos
 
 Every stop of a Claude run or pull request buzzes Peter's phone, from `.github/workflows/claude-notify.yml`, a workflow GitHub starts when a run or a check ends and once an hour. No Grok or Claude call is in the alert path, so alerts cost no Grok usage. `scripts/claudeNotify.js` is plain Node.
 
-- Priority by day: 3 normal, 4 high, 2 low. From 10 PM to 6 AM Detroit every push is low (listed, no sound). Nothing is held and nothing is dropped.
+**GitHub to ntfy is the main alert channel (dr eggbot v2, 12/15).** The Grok Bot "SitePlumb work ready" routine is the backup: it adds context and reaches Peter if ntfy does not. **No alert path may depend on WakeParent or on an agent's next turn.** Every alert Peter needs is sent from GitHub, and the Grok routine only adds context. `scripts/harness-tests/longRunRules.test.js` enforces it for the files in the alert path.
+
+- Priority by day: 3 normal, 4 high, 2 low. **Quiet hours** are 10 PM to 6 AM Detroit, or 11 PM to 6 AM before a day off (the long-run form carries that choice): every push is low in them (listed, no sound). An ordinary push is never held. The one thing that waits is a long-run digest that finishes in quiet hours: it goes out at 6 AM at normal priority.
 - A push carries only an item name, a pull request title and a GitHub link, never Claude's final message or code, because on the public ntfy server the topic is the only password.
 - If ntfy refuses a push, the coordinator webhook gets the same words (status `alert`). If both fail, the notify job goes red and GitHub emails Peter.
 - Once a day (6 AM Detroit) it sends a low "Claude notify is on" test line. A missing morning line means the hourly check is down.
@@ -73,7 +75,7 @@ Every stop of a Claude run or pull request buzzes Peter's phone, from `.github/w
 | Pull request has no checks after 10 minutes | opened with the job token (see below); the `openpr` job already closed and reopened a draft it opened once | ntfy "Checks never started: close and reopen" |
 | Checks pending over 45 minutes | a stuck check | ntfy "Checks are stuck" |
 | Checks fail | the work is wrong | ntfy "Checks failed"; PM gets `failed` and starts a fix |
-| A ready pull request waits for Peter | no OK yet | ntfy "Ready to approve", a reminder after 2 hours, then every 4 hours (low at night) |
+| A ready pull request waits for Peter | no OK yet | ntfy "Ready to approve", a reminder after 2 hours, then every 4 hours, also after a long-run digest (low in quiet hours, never silent by day) |
 | A pull request conflicts with `main` or is behind it | another merge landed | ntfy "Conflict with main" or "Behind main", once per commit; Claude resolves a conflict by merging `origin/main` into its own branch |
 | Nothing queued | the queue is empty | ntfy "Claude is idle" once, at the moment the run ends, listing the pull requests that wait for Peter; then "No Claude run in 3 hours" at 3, 6, 9 hours |
 | The done ping is lost | webhook refused, or secret or address missing | ntfy "Coordinator ping failed"; red job; the daily sweep finds the pull request |
@@ -151,9 +153,13 @@ Runs are GitHub-only (workflow edits too: since 12/15 a GitHub run pushes under 
 ### Pings and routines
 
 - The done-ping webhook, `SitePlumb work ready` for the first app: the one way a finished run reaches the Grok side. **Changed 12/15 (9:15 PM ET): the routine now messages Peter directly** with what the ping says (ready, failed, no PR, timeout), so a coordinator that is slow to wake no longer hides a ready pull request. Whether PM also receives each ping, to chain the next item, is for PM and dr eggbot to confirm in the next change to this section. Named only; the address and secret are in the secrets list above.
-- The planned digest for a long run (not built yet, `docs/plans/long-runs.md`) uses this same routine once at the end of the window, with the full text. The routine only relays it to Peter and starts nothing.
+- **What the routine relays now (12/15, 9:15 PM ET).** It messages Peter right away, and PM's own wake reaches him within about a minute (measured 12/15, 9:29 PM ET). It is the backup channel and adds context; GitHub's ntfy push is the main one.
+- **Held messages go out at 6 AM.** A message the routine holds for quiet hours is released at 6 AM Detroit. A `BLOCKER:` line or an emergency is a silent notice, not held (Peter, 12/15).
+- **Grok "code mode" (12/15) turns routines into scripts**, so the first runs of any routine are watched: dr eggbot v2 or PM reads the first runs, and a changed routine is watched again.
+- **The heartbeat.** The weekly test line (Mondays, 6 AM Detroit) also posts to this webhook with `"source":"heartbeat"` and status `test`. The routine stays silent for it unless the webhook itself failed, so a routine that stopped delivering is found within a week.
+- The planned digest for a long run (`docs/plans/long-runs.md`) uses this same routine once at the end of the window, with the full text (source `long-run`, status `digest`). The routine only relays it to Peter and starts nothing. The ntfy headline goes first and is independent of it.
 - One-time backstop routines: a timed check PM sets so a missed ping is caught. Each is set once, for one item, and removed when the item is done.
-- Quiet hours: ntfy is low priority from 10 PM to 6 AM Detroit. A done ping is not held at night, because chaining overnight is the point.
+- Quiet hours: ntfy is low priority from 10 PM (11 PM before a day off) to 6 AM Detroit. A done ping is not held at night, because chaining overnight is the point.
 - What wakes PM: a backstop routine firing, a message from Peter (or from dr eggbot relaying Peter), and a done ping when PM is still set to receive it. Nothing else. The routine messaging Peter does not wake PM by itself.
 
 ### Grok usage
