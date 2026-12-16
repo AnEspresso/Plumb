@@ -72,10 +72,10 @@ Grok usage is Peter's too. Every PM wake spends some. So wakes are driven by eve
 ## CLAUDE_PUSH_TOKEN (a PAT) versus GITHUB_TOKEN
 
 - **`GITHUB_TOKEN`** (`github.token`) is the job's own token. Events made with it do not start other workflows (a GitHub rule), except `workflow_dispatch` and `repository_dispatch`. A pull request opened with it never gets checks, and a merge made with it starts nothing.
-- **`CLAUDE_PUSH_TOKEN`** is a personal access token. Events made with it do start workflows, so a pull request opened with it gets its checks. It can edit workflows, so it is on exactly one job (`openpr`) that runs on a fresh runner and never next to Claude's checkout. Without it that job falls back to the job token and the pull request needs a close and reopen to get checks.
-- Claude's own pushes use the job token; the saved work-in-progress branch is `claude/wip-<name>`.
+- **`CLAUDE_PUSH_TOKEN`** is a personal access token that can push workflow files. Events made with it do start workflows, so a pull request opened with it gets its checks. It is read in two places and nowhere else: the `openpr` job (a fresh runner, never next to Claude's checkout), and one step of the Claude job, "Arm the push credential", that runs before Claude starts. Without the secret both fall back to the old credential: `openpr` to the job token (the pull request then needs a close and reopen to get checks), and the Claude job to the Claude app credential (a workflow edit is then refused).
+- **Claude's own push (12/15).** The Claude app credential cannot create or update a file under `.github/workflows/` (GitHub refuses a GitHub App without the `workflows` permission; run 49674107566 hit it). So when `CLAUDE_PUSH_TOKEN` is set, `git push` in the Claude job, both Claude's push of its branch and the saved work-in-progress branch `claude/wip-<name>`, authenticates with it. The token goes into a root-only file outside the checkout and is handed out by a git credential helper that answers only for this repository on github.com. It is never an environment variable, never in a file Claude can read in the checkout, never in git config and never printed. The Claude step and every step after it never name the secret. The push rules are unchanged: its own branch only, never main, never forced, never deleted.
 - `claude-resume.yml` starts a run with `GITHUB_TOKEN` through `workflow_dispatch`, which is one of the events that is allowed to start a workflow.
-- A workflow that touches workflow files needs the PAT's `workflow` permission, which the runner's job token lacks. A change under `.github/workflows/` cannot be pushed by a GitHub run; it is done on the box until runs move fully to GitHub.
+- A change under `.github/workflows/` needs the PAT's `workflow` permission, which the runner's job token and the Claude app credential lack. Since 12/15 a GitHub run pushes it with `CLAUDE_PUSH_TOKEN` (above), so workflow edits run on GitHub and no longer need the box. Without the secret the run stops at the push and says so.
 
 ## Actions minutes
 
@@ -98,7 +98,7 @@ A pull request labeled `hold` is not merged by auto-merge, gets no conflict or r
 Values live only in GitHub Secrets and variables and in the owner's untracked folder, never in a file, a note, a log or a ping. Names:
 
 - `CLAUDE_CODE_OAUTH_TOKEN`: signs the Claude action in to Peter's Claude plan.
-- `CLAUDE_PUSH_TOKEN`: the PAT above, on the `openpr` job only.
+- `CLAUDE_PUSH_TOKEN`: the PAT above, read by the `openpr` job and by the "Arm the push credential" step of the Claude job only.
 - `NTFY_TOPIC`: the ntfy topic for Peter's phone; the only password on the public server.
 - `SITEPLUMB_WORK_READY_SECRET`: the bearer secret for the coordinator webhook, with the address kept in the repo variable `SITEPLUMB_WORK_READY_URL` (the address is not stored in the public repo). A new app uses its own pair of names.
 - A box-only environment variable holds the same webhook secret for the box launcher.
@@ -119,7 +119,7 @@ Designs and tunes the bots (their roles, prompts and routines). When Peter is in
 
 ### The box (the Grok Bot computer)
 
-Still does: the box launcher for workflow edits (a GitHub run cannot push under `.github/workflows/`), the watchdog, and the git worktrees the launcher builds in. When runs are GitHub-only, the box launcher and its done ping are retired, and so are the watchdog's launch checks. The box then keeps only what is not a run (files, the problem log).
+Still does: the box launcher (workflow edits no longer need it: since 12/15 a GitHub run pushes under `.github/workflows/` with `CLAUDE_PUSH_TOKEN`), the watchdog, and the git worktrees the launcher builds in. When runs are GitHub-only, the box launcher and its done ping are retired, and so are the watchdog's launch checks. The box then keeps only what is not a run (files, the problem log).
 
 ### Pings and routines
 

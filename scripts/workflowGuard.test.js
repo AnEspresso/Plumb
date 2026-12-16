@@ -224,6 +224,46 @@ const CLAUDE_RUN_DENY = [
  * `git fetch origin main` and `git merge origin/main` were denied). Only these four git rules are added; a bare
  * `git merge`, any other fetch, `git rebase` and every force push stay out. */
 const CLAUDE_RUN_ALLOW_MERGE = ['git fetch origin main', 'git merge origin/main:*', 'git merge --abort', 'git switch:*'];
+/* The push credential of the Claude job (Peter, 12/15: workflow edits run on GitHub). The Claude app credential cannot
+ * push a change under .github/workflows, so git push authenticates with CLAUDE_PUSH_TOKEN when that secret is set and
+ * with the app credential when it is not. This replaces the older rule "the Claude job never holds the token", because the
+ * token is now read in the Claude job, but only like this:
+ *   - by one step (id: pushauth) that runs BEFORE the Claude step, through one env: line; the Claude step and every step
+ *     after it (including the wip save) never name the secret, so nothing Claude can change on the runner reads it;
+ *   - an empty secret exits that step with no change (the fallback);
+ *   - the only place it is written is a root-only file (umask 077) under /usr/local, /opt or /etc, never the checkout,
+ *     RUNNER_TEMP, HOME, GITHUB_ENV, GITHUB_OUTPUT or the summary, and it is never echoed or printed;
+ *   - git reaches it only through a credential helper set in GITHUB_ENV (a reset helper, the helper, useHttpPath, an
+ *     emptied extraheader and a secret-free pushurl for origin), so it is never an environment variable or in git config. */
+function checkClaudePushAuth(jobCode) {
+  const problems = [];
+  const steps = stepBlocks(jobCode);
+  const claudeAt = steps.findIndex((b) => /anthropics\/claude-code-action/.test(b));
+  const armAt = steps.findIndex((b) => /^\s*id:\s*pushauth\s*$/m.test(b));
+  const arm = armAt >= 0 ? steps[armAt] : '';
+  if (armAt < 0) { problems.push('the Claude job has no "Arm the push credential" step (id: pushauth), so workflow edits cannot be pushed with CLAUDE_PUSH_TOKEN'); return problems; }
+  if (claudeAt >= 0 && armAt > claudeAt) problems.push('the push credential must be armed before the Claude step, never after Claude has run on the runner');
+  steps.forEach((b, i) => {
+    if (i !== armAt && /CLAUDE_PUSH_TOKEN|PUSH_TOKEN/.test(b)) problems.push('only the "Arm the push credential" step (id: pushauth) of the Claude job may name CLAUDE_PUSH_TOKEN (the Claude step and later steps must not)');
+  });
+  if (!/^\s+PUSH_TOKEN:\s*\$\{\{\s*secrets\.CLAUDE_PUSH_TOKEN\s*\}\}\s*$/m.test(arm)) problems.push('the push step must read the token only through PUSH_TOKEN: ${{ secrets.CLAUDE_PUSH_TOKEN }} on an env: line');
+  if (!/\[ -z "\$PUSH_TOKEN" \]/.test(arm) || !/\bexit 0\b/.test(arm.split(/\[ -z "\$PUSH_TOKEN" \]/)[1] || '')) problems.push('the push step must fall back to the current credential (exit 0) when the secret is empty');
+  const dir = (arm.match(/^\s+PUSH_DIR:\s*(\S+)\s*$/m) || [])[1] || '';
+  if (!/^\/(usr\/local|opt|etc)\//.test(dir)) problems.push(`the token file must live outside the checkout, under /usr/local, /opt or /etc (found PUSH_DIR: ${dir || 'none'})`);
+  const okWrite = /^\s*printf '%s' "\$PUSH_TOKEN" \| sudo sh -c 'umask 077 && cat > "\$1"' sh "\$PUSH_DIR\/token"\s*$/;
+  const tokenUses = arm.split('\n').filter((l) => /PUSH_TOKEN/.test(l) && !/^\s+PUSH_TOKEN:\s*\$\{\{/.test(l) && !/\[ -z "\$PUSH_TOKEN" \]/.test(l));
+  if (tokenUses.length !== 1 || !okWrite.test(tokenUses[0])) problems.push(`the token may be used in one place only: printed by builtin printf into a root-only file under PUSH_DIR (umask 077) (found: ${tokenUses.map((l) => l.trim()).join(' | ') || 'none'})`);
+  if (/GITHUB_(ENV|OUTPUT|STEP_SUMMARY|PATH)/.test(tokenUses.join('\n'))) problems.push('the token is written to a GitHub file');
+  const envBlock = (arm.match(/\{\n([\s\S]*?)\n\s*\} >> "\$GITHUB_ENV"/) || [])[1] || '';
+  if (/PUSH_TOKEN/.test(envBlock)) problems.push('the token is written to GITHUB_ENV, where every later step and Claude would read it');
+  const want = ['GIT_CONFIG_KEY_0=credential.helper', 'GIT_CONFIG_VALUE_0=', 'GIT_CONFIG_KEY_1=credential.helper', 'GIT_CONFIG_VALUE_1=!$PUSH_DIR/helper', 'GIT_CONFIG_KEY_2=credential.https://github.com.useHttpPath', 'GIT_CONFIG_KEY_3=http.https://github.com/.extraheader', 'GIT_CONFIG_VALUE_3=', 'GIT_CONFIG_KEY_4=remote.origin.pushurl', 'GIT_CONFIG_VALUE_4=https://github.com/$REPO.git', 'GIT_CONFIG_COUNT=5', 'CLAUDE_PUSH_ARMED=1'];
+  want.forEach((w) => { if (!envBlock.split('\n').some((l) => l.replace(/^\s*echo\s+"?/, '').replace(/"\s*$/, '') === w)) problems.push(`the push step must set ${w} in GITHUB_ENV, so git push uses the helper and not an address or header with another credential`); });
+  if (/\bset\s+-[a-z]*x/.test(arm)) problems.push('the push step turns on shell tracing, which would print the token');
+  if (/\b(echo|printf)\b[^\n]*\bPUSH_TOKEN\b/.test(arm.replace(/^\s*printf '%s' "\$PUSH_TOKEN" \| sudo sh -c [^\n]*$/m, ''))) problems.push('the push step prints the token');
+  const save = steps.find((b) => /^\s*id:\s*save\s*$/m.test(b)) || '';
+  if (!/CLAUDE_PUSH_ARMED/.test(save)) problems.push('the save step must push with the same credential rule (CLAUDE_PUSH_ARMED), so the wip push can carry a workflow edit too');
+  return problems;
+}
 /* The done ping in claude-run.yml (PR: one done-ping). One run sends one ping, from its own job.
  *   - exactly one job holds the ping secret, it needs the Claude job, runs with if: always() (so a
  *     failed or timed-out run still pings) and has its own permissions: block that writes only
@@ -308,10 +348,10 @@ function checkClaudePing(src) {
     if (!save) problems.push('has no save step (id: save) to keep unfinished work');
     else {
       if (!/^\s*if:\s*always\(\)/m.test(save)) problems.push('the save step must run with if: always(), so a timeout still saves the work');
-      if (!/core\.hooksPath/.test(save)) problems.push('the save step must turn git hooks off (core.hooksPath), because Claude edits this checkout');
+      if ((save.match(/core\.hooksPath/g) || []).length < 2) problems.push('the save step must turn git hooks off (core.hooksPath) on both the armed and the fallback credential path, because Claude edits this checkout');
       if (!/refs\/heads\/claude\/wip-/.test(save)) problems.push('the save step must push to refs/heads/claude/wip-*');
     }
-    if (/CLAUDE_PUSH_TOKEN/.test(codeOf(claudeJob).join('\n'))) problems.push('the Claude job holds CLAUDE_PUSH_TOKEN; a token that can edit workflows must never share a runner with Claude (a step can rewrite GITHUB_ENV, GITHUB_PATH or the node binary for every later step)');
+    checkClaudePushAuth(codeOf(claudeJob)).forEach((p) => problems.push(p));
   }
   // The harness pull request (PR #246) is opened by its own job on a fresh runner, with the push token so the
   // pull request gets checks (a pull request opened with the job token never does, a GitHub rule). The token is
@@ -335,9 +375,9 @@ function checkClaudePing(src) {
     const plist = perm ? children(perm.body).map((c) => `${c.key}: ${c.value}`).sort().join(', ') : '(none)';
     if (plist !== 'contents: read, pull-requests: write') problems.push(`the openpr job permissions must be exactly contents read and pull-requests write (found: ${plist})`);
   }
-  jobs.filter((j) => j.key !== 'openpr' && /CLAUDE_PUSH_TOKEN/.test(codeOf(j).join('\n'))).forEach((j) => problems.push(`job "${j.key}" holds CLAUDE_PUSH_TOKEN; only the openpr job may`));
+  jobs.filter((j) => j.key !== 'openpr' && j.key !== 'claude' && /CLAUDE_PUSH_TOKEN/.test(codeOf(j).join('\n'))).forEach((j) => problems.push(`job "${j.key}" holds CLAUDE_PUSH_TOKEN; only the openpr job and the Claude job's push step may`));
   const tokenLines = code.filter((l) => /CLAUDE_PUSH_TOKEN/.test(l));
-  if (tokenLines.length > 1) problems.push(`CLAUDE_PUSH_TOKEN may appear on one env: line only (found ${tokenLines.length})`);
+  if (tokenLines.length > 2) problems.push(`CLAUDE_PUSH_TOKEN may appear on two env: lines only, the openpr step and the "Arm the push credential" step (found ${tokenLines.length})`);
   const pingJob = jobs.find((j) => j.key === 'ping');
   if (pingJob && openJob) {
     const needs = (children(pingJob.body).find((c) => c.key === 'needs') || { value: '' }).value;
@@ -929,7 +969,29 @@ t('self-test: the openpr step with only the job token is caught',
 t('self-test: the openpr step with no fallback is caught',
   crBreak('${{ secrets.CLAUDE_PUSH_TOKEN || github.token }}', '${{ secrets.CLAUDE_PUSH_TOKEN }}').some((p) => /fallback/.test(p)));
 t('self-test: the push token on the Claude job is caught',
-  crBreak('          RUN_ID: ${{ github.run_id }}\n', '          RUN_ID: ${{ github.run_id }}\n          GH_TOKEN: ${{ secrets.CLAUDE_PUSH_TOKEN }}\n').some((p) => /Claude job holds CLAUDE_PUSH_TOKEN/.test(p)));
+  crBreak('          RUN_ID: ${{ github.run_id }}\n', '          RUN_ID: ${{ github.run_id }}\n          GH_TOKEN: ${{ secrets.CLAUDE_PUSH_TOKEN }}\n').some((p) => /only the "Arm the push credential" step/.test(p)));
+t('claude-run.yml: the push credential is armed by one step before Claude, with the fallback, and never printed', checkClaudePing(crSrc).filter((p) => /push step|push credential|push token|Arm the push/.test(p)).length === 0);
+t('self-test: the push step missing is caught', crBreak('id: pushauth', 'id: other').some((p) => /no "Arm the push credential" step/.test(p)));
+t('self-test: the push token read by the Claude step is caught',
+  crBreak("          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'", "          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'\n          X: ${{ secrets.CLAUDE_PUSH_TOKEN }}").some((p) => /only the "Arm the push credential" step/.test(p)));
+t('self-test: the push step with no fallback for an empty secret is caught',
+  crBreak('[ -z "$PUSH_TOKEN" ]', '[ -n "$PUSH_TOKEN" ]').some((p) => /fall back to the current credential/.test(p)));
+t('self-test: the push token echoed is caught',
+  crBreak('          sudo install -d -m 0755', '          echo "$PUSH_TOKEN"\n          sudo install -d -m 0755').some((p) => /used in one place only|prints the token/.test(p)));
+t('self-test: the push token written to GITHUB_ENV is caught',
+  crBreak('            echo "CLAUDE_PUSH_ARMED=1"', '            echo "CLAUDE_PUSH_ARMED=1"\n            echo "T=$PUSH_TOKEN"').some((p) => /written to GITHUB_ENV|used in one place only/.test(p)));
+t('self-test: the push token file in the checkout is caught',
+  crBreak('PUSH_DIR: /usr/local/lib/claude-push', 'PUSH_DIR: ${{ github.workspace }}/.push').some((p) => /outside the checkout/.test(p)));
+t('self-test: the push token file readable by everyone is caught',
+  crBreak("umask 077 && cat", "umask 022 && cat").some((p) => /one place only/.test(p)));
+t('self-test: losing the secret-free push address is caught',
+  crBreak('GIT_CONFIG_KEY_4=remote.origin.pushurl', 'GIT_CONFIG_KEY_4=remote.origin.url').some((p) => /remote\.origin\.pushurl/.test(p)));
+t('self-test: losing the emptied extraheader is caught',
+  crBreak('GIT_CONFIG_KEY_3=http.https://github.com/.extraheader', 'GIT_CONFIG_KEY_3=core.pager').some((p) => /extraheader/.test(p)));
+t('self-test: the save step with its own credential rule is caught',
+  crBreak('CLAUDE_PUSH_ARMED:-', 'SOMETHING_ELSE:-').some((p) => /same credential rule/.test(p)));
+t('self-test: the push step running after Claude is caught',
+  (() => { const a = crSrc.indexOf('      # The push credential (Peter'); const b = crSrc.indexOf('      - name: Claude works on the run branch'); const c = crSrc.indexOf('      # What Claude ended with'); return checkClaudeRun(crSrc.slice(0, a) + crSrc.slice(b, c) + crSrc.slice(a, b) + crSrc.slice(c)).some((p) => /before the Claude step/.test(p)); })());
 t('self-test: the push token on the ping job is caught',
   crBreak('          GH_TOKEN: ${{ github.token }}\n          REPO: ${{ github.repository }}\n          BRANCH: ${{ needs.claude.outputs.branch }}\n          JOB_RESULT', '          GH_TOKEN: ${{ secrets.CLAUDE_PUSH_TOKEN }}\n          REPO: ${{ github.repository }}\n          BRANCH: ${{ needs.claude.outputs.branch }}\n          JOB_RESULT').some((p) => /"ping" holds CLAUDE_PUSH_TOKEN/.test(p)));
 t('self-test: the openpr job running something else is caught',

@@ -14,6 +14,9 @@ name: Claude run
 # next to Claude's checkout) waits for the pull request's checks and sends ONE done ping to the coordinator
 # bot: ready, failed, no_pr or timeout. If a ping is lost, scripts/sweepUnreported.js finds the pull request
 # later. Peter's phone hears every stop from claude-notify.yml, which GitHub starts when this run ends.
+# Workflow edits (Peter, 12/15): the Claude app credential cannot push a change under .github/workflows, so when the repo
+# secret CLAUDE_PUSH_TOKEN is set, git push in the Claude job (Claude's push and the wip save) authenticates with it through
+# a root-only file and a git credential helper (step "Arm the push credential"); without the secret it uses the app credential.
 # Every job has timeout-minutes (workflow guard), so a stall becomes a failure and a failure an alert.
 # One automatic retry (Peter, 12/15): when the Claude job fails, or ends with no pull request and no "Blocked:" line, the
 # retry job (it only decides, with no write power) leaves a request and claude-resume.yml starts the same brief once with
@@ -144,6 +147,65 @@ jobs:
           echo "t0=$(date +%s)" >> "$GITHUB_OUTPUT"
           git switch -c "$BRANCH"
 
+      # The push credential (Peter, 12/15: workflow edits run on GitHub, never on the coordinator's computer).
+      # The Claude app credential the action uses cannot push a change under .github/workflows (GitHub refuses a
+      # GitHub App without the workflows permission, run 49674107566), so git push, in Claude's step and in the save
+      # step below, authenticates with CLAUDE_PUSH_TOKEN when that secret is set, and with the app credential when it
+      # is not. The token is read here, before Claude starts, by one step and never by Claude's step. It goes into a
+      # root-only file outside the checkout and is handed out only by a git credential helper that answers one question
+      # (github.com over https, this repository), so it is never an environment variable, never in a file in the
+      # checkout, never in git config, and never printed. The helper is reached through git config set in GITHUB_ENV:
+      # an empty credential.helper first (clears any other), then the helper, then a push address with no secret in it
+      # (remote.origin.pushurl beats any address the action wrote) and an empty extraheader (clears the app header).
+      # The allowed and denied git commands of the Claude step are not touched by this.
+      - name: Arm the push credential
+        id: pushauth
+        env:
+          PUSH_TOKEN: ${{ secrets.CLAUDE_PUSH_TOKEN }}
+          REPO: ${{ github.repository }}
+          PUSH_DIR: /usr/local/lib/claude-push
+        run: |
+          set -eu
+          if [ -z "$PUSH_TOKEN" ]; then
+            echo "No push token secret is set. The push uses the Claude app credential, so a change under .github/workflows will be refused."
+            exit 0
+          fi
+          sudo install -d -m 0755 -o root -g root "$PUSH_DIR"
+          printf '%s' "$PUSH_TOKEN" | sudo sh -c 'umask 077 && cat > "$1"' sh "$PUSH_DIR/token"
+          printf '%s' "$REPO" | sudo sh -c 'umask 022 && cat > "$1"' sh "$PUSH_DIR/repo"
+          sudo sh -c 'umask 022 && cat > "$1" && chmod 0755 "$1"' sh "$PUSH_DIR/helper" <<'HELPER'
+          #!/bin/sh
+          # git credential helper: answers "get" for this repository on github.com over https, and nothing else.
+          [ "${1:-}" = get ] || exit 0
+          D=$(dirname "$0")
+          R=$(cat "$D/repo")
+          proto=; host=; path=
+          while IFS='=' read -r k v; do
+            case "$k" in protocol) proto=$v;; host) host=$v;; path) path=$v;; esac
+          done
+          [ "$proto" = https ] && [ "$host" = github.com ] || exit 0
+          [ "$path" = "$R" ] || [ "$path" = "$R.git" ] || exit 0
+          echo username=x-access-token
+          printf 'password='
+          sudo -n cat "$D/token"
+          echo
+          HELPER
+          {
+            echo "CLAUDE_PUSH_ARMED=1"
+            echo "GIT_CONFIG_COUNT=5"
+            echo "GIT_CONFIG_KEY_0=credential.helper"
+            echo "GIT_CONFIG_VALUE_0="
+            echo "GIT_CONFIG_KEY_1=credential.helper"
+            echo "GIT_CONFIG_VALUE_1=!$PUSH_DIR/helper"
+            echo "GIT_CONFIG_KEY_2=credential.https://github.com.useHttpPath"
+            echo "GIT_CONFIG_VALUE_2=true"
+            echo "GIT_CONFIG_KEY_3=http.https://github.com/.extraheader"
+            echo "GIT_CONFIG_VALUE_3="
+            echo "GIT_CONFIG_KEY_4=remote.origin.pushurl"
+            echo "GIT_CONFIG_VALUE_4=https://github.com/$REPO.git"
+          } >> "$GITHUB_ENV"
+          echo "Armed: git push in this job authenticates with the push token."
+
       - name: Claude works on the run branch
         id: claude
         timeout-minutes: 75
@@ -233,9 +295,15 @@ jobs:
           fi
           NAME="${BRANCH#claude/}"
           WIP="claude/wip-$NAME"
-          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-          echo "::add-mask::$AUTH"
-          export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" GIT_CONFIG_KEY_1=core.hooksPath GIT_CONFIG_VALUE_1=/dev/null
+          if [ "${CLAUDE_PUSH_ARMED:-}" = 1 ]; then
+            # The same rule as Claude's push: the credential helper armed before Claude started (git config in the
+            # environment, five entries), plus the hooks switch as the sixth.
+            export GIT_CONFIG_COUNT=6 GIT_CONFIG_KEY_5=core.hooksPath GIT_CONFIG_VALUE_5=/dev/null
+          else
+            AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+            echo "::add-mask::$AUTH"
+            export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" GIT_CONFIG_KEY_1=core.hooksPath GIT_CONFIG_VALUE_1=/dev/null
+          fi
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q --no-verify -m "WIP: run stopped before it finished ($CLAUDE_OUTCOME)" || true
           if git push origin "HEAD:refs/heads/claude/wip-$NAME"; then
