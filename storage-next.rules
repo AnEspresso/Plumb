@@ -16,7 +16,8 @@ service firebase.storage {
     }
 
     // Live files follow the app's exact layout {kind}/{fileId} (CloudFiles.path).
-    // Kinds: photos (member-wide), costs (receipts and paper signatures, builders
+    // Kinds: photos (shared photos: any member opens one by name, only builders list the folder),
+    // photos-team (team-only Field Notes photos: builders only, #282), costs (receipts and paper signatures, builders
     // with Money: S7), docs-team | docs-subs | docs-homeowner | docs-all (#5, batch 3:
     // one folder per audience, 2.512.0+) and docs (the old shared folder, kept
     // readable so no file has to move).
@@ -58,8 +59,15 @@ service firebase.storage {
         return firestore.get(/databases/(default)/documents/sites/$(siteId)/docs/$(fileId)).data.get('data', {}).get('aud', 'team');
       }
       function docKind() { return kind in ['docs-team', 'docs-subs', 'docs-homeowner', 'docs-all']; }
+      /* #282 (audits 12/16: Field Notes C2, security F2): photo folders by audience, as #5 did for documents. A team-only
+         note's photo goes to photos-team, which only builders read or write. A shared note's photo stays in photos, which
+         any member opens by name (the app never lists it). Only builders may list photos: a crew or homeowner who listed it
+         got every file name in it, team-only photos included. A photo saved there before this change still opens by its
+         exact name until a later move; its name is only on its note, which a crew or homeowner cannot read. */
+      function teamPhoto() { return kind == 'photos-team' && role() == 'builder'; }
       function readOk() {
         return kind == 'photos'
+          || teamPhoto()
           || (kind == 'costs' && moneyOk())
           || ((kind == 'docs' || docKind())
               && (role() == 'builder'
@@ -67,6 +75,7 @@ service firebase.storage {
       }
       function writeKindOk() {
         return kind == 'photos'
+          || teamPhoto()
           || (kind == 'costs' && moneyOk())
           || (kind == 'docs' && role() == 'builder')
           || (docKind() && role() == 'builder');
@@ -91,7 +100,8 @@ service firebase.storage {
                && request.resource.size < 25 * 1024 * 1024
                && request.resource.contentType.matches('application/msword|application/vnd[.]ms-excel|application/vnd[.]openxmlformats-officedocument[.]wordprocessingml[.]document|application/vnd[.]openxmlformats-officedocument[.]spreadsheetml[.]sheet');
       }
-      allow read:   if isMember() && readOk();
+      allow get:    if isMember() && readOk();
+      allow list:   if isMember() && readOk() && (kind != 'photos' || role() == 'builder');
       /* An upload over an existing file is checked as a create too: only a new
          path, or the uploader's own file. */
       allow create: if isMember() && houseOpen() && writeKindOk() && (okUpload() || officeDocOk()) && stampIsMe()

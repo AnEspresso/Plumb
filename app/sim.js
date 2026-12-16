@@ -8016,7 +8016,75 @@ await (async function(){
   t('#5 files go to live/sites/<house>/docs-<audience>/<id>; old files keep the shared docs folder',f5.path==='live/sites/b3/docs-subs/doc_x'&&f5.dp==='live/sites/b3/docs/docT1 live/sites/b3/docs-all/docA1',f5.path+' '+f5.dp);
   t('#7 every upload names its uploader (the rules let only them replace or delete it)',f5.meta.customMetadata.uploader==='uB'&&f5.meta.contentType==='application/pdf',JSON.stringify(f5.meta));
   t('#5 a record never carries a storage download link; an outside link stays',!('fileUrl' in f5.row[0])&&f5.row[0].aud==='subs'&&f5.row[1].fileUrl==='https://example.com/b.pdf',JSON.stringify(f5.row));
-  t('#5 no download link is written onto a record any more (photos and documents fetch one when shown)',SRC.indexOf('e.url=await ref.getDownloadURL()')<0&&SRC.indexOf('it.photoUrl=e.url')<0&&SRC.indexOf('d.fileUrl=e.url')<0&&$2("String(backfillPhotos)").indexOf("FileURL.get('live/sites/'")>=0&&$2("String(docFileUrl)").indexOf('FileURL.get(docPath(')>=0);
+  t('#5 no download link is written onto a record any more (photos and documents fetch one when shown)',SRC.indexOf('e.url=await ref.getDownloadURL()')<0&&SRC.indexOf('it.photoUrl=e.url')<0&&SRC.indexOf('d.fileUrl=e.url')<0&&$2("String(backfillPhotos)").indexOf("FileURL.get(photoPath(p.id,it))")>=0&&$2("String(photoPath)").indexOf("'live/sites/'")>=0&&$2("String(docFileUrl)").indexOf('FileURL.get(docPath(')>=0);
+  /* #282 (Field Notes C2, security F2): a team-only photo is kept where only builders can open it (photos-team), the way
+     #5 split documents by audience. A shared photo keeps the photos folder, which crews and homeowners open by name and
+     can no longer list. The photo follows its note: sharing moves it out, making it team-only again moves it back.
+     A photo saved before this change stays where it is (no move of old photos). */
+  const ph282=J(`(function(){var keep=CloudFiles._q(),fl=CloudFiles._flushing,ss=state.session,r={};CloudFiles._save([]);CloudFiles._flushing=true;
+    var p=state.projects.find(function(x){return x.id==='b3';});
+    try{
+      var it={id:'n282',cap:'Footing crack',area:'Whole House',crew:'',photoId:'ph282a',share:false,t:1,by:'Dean Walsh'};p.items.unshift(it);
+      var push=function(x){Sync._photoFollow(p,[{kind:'set',sub:'items',id:String(x.id),data:seeRow(p,'items',x,'builder','')}]);var q=CloudFiles._q();CloudFiles._save([]);return q;};
+      r.kind=photoKindFor(p);state.session=Object.assign({},ss,{role:'subs'});r.kindSub=photoKindFor(p);state.session=Object.assign({},ss,{role:'client'});r.kindHo=photoKindFor(p);state.session=ss;
+      r.p0=photoPath('b3',{photoId:'ph282o'});r.p1=photoPath('b3',{photoId:'ph282a',photoAud:'team'});r.p2=photoPath('b3',{photoId:'ph282s',photoAud:'all'});
+      r.st=CloudFiles._stamp({kind:'photos-team',id:'ph282a',done:1});r.aud=it.photoAud;
+      r.q0=push(it);
+      it.share=true;r.q1=push(it);
+      r.st2=CloudFiles._stamp({kind:'photos',id:'ph282a',done:1});r.aud2=it.photoAud;r.q1b=push(it);
+      it.share=false;r.q2=push(it);
+      var old={id:'n282o',cap:'Old photo',area:'Whole House',crew:'',photoId:'ph282o',share:false,t:1,by:'Dean Walsh'};p.items.unshift(old);r.q3=push(old);
+      r.bf=String(backfillPhotos).indexOf('FileURL.get(photoPath(')>=0;
+      r.pp=String(processPhoto).indexOf('CloudFiles.queue(photoKindFor(')>=0;
+      r.hook=String(Sync._pushOne).indexOf('this._photoFollow(p,ops)')>=0;
+    }catch(e){r.err=String(e&&e.message);}
+    finally{state.session=ss;p.items=p.items.filter(function(i){return i.id!=='n282'&&i.id!=='n282o';});CloudFiles._save(keep);CloudFiles._flushing=fl;}
+    return r;})()`);
+  t('#282 a builder\'s new photo starts in the builders-only folder (photos-team); a crew\'s or homeowner\'s goes to the shared photos folder',
+    ph282.kind==='photos-team'&&ph282.kindSub==='photos'&&ph282.kindHo==='photos'&&ph282.pp===true,JSON.stringify(ph282));
+  t('#282 a photo is opened from the folder its note names (photos-team for team-only, photos for shared and for every older photo)',
+    ph282.p0==='live/sites/b3/photos/ph282o'&&ph282.p1==='live/sites/b3/photos-team/ph282a'&&ph282.p2==='live/sites/b3/photos/ph282s'&&ph282.bf===true,JSON.stringify(ph282));
+  t('#282 an uploaded team-only photo marks its note (photoAud team), and a team-only note asks for no move',
+    ph282.st===true&&ph282.aud==='team'&&Array.isArray(ph282.q0)&&ph282.q0.length===0,JSON.stringify(ph282));
+  t('#282 sharing the note copies its photo into the shared folder and names the builders-only copy to remove',
+    Array.isArray(ph282.q1)&&ph282.q1.length===1&&ph282.q1[0].kind==='photos'&&ph282.q1[0].id==='ph282a'&&ph282.q1[0].from==='live/sites/b3/photos-team/ph282a'&&ph282.hook===true,JSON.stringify(ph282));
+  t('#282 once moved the note says so (photoAud all, never a deleted key), and making it team-only again moves the photo back',
+    ph282.st2===true&&ph282.aud2==='all'&&ph282.q1b.length===0&&ph282.q2.length===1&&ph282.q2[0].kind==='photos-team'&&ph282.q2[0].from==='live/sites/b3/photos/ph282a',JSON.stringify(ph282));
+  t('#282 a photo saved before this change is left where it is (no move of old photos)',Array.isArray(ph282.q3)&&ph282.q3.length===0,JSON.stringify(ph282));
+  /* the upload itself: a photos-team entry reads the photo store (not the documents store) and goes to the builders-only folder */
+  const ph282u=JSON.parse(await $2(`(async function(){var o={st:firebase.storage,get:idbGet,gd:idbGetDoc,q:localStorage.getItem(CloudFiles.KEY),uid:Sync.uid},puts=[],out={};
+    try{
+      firebase.storage=function(){return {ref:function(path){return {put:function(b,m){puts.push(path);return Promise.resolve();},getMetadata:function(){return Promise.reject({code:'storage/object-not-found'});},getDownloadURL:function(){return Promise.resolve('https://files.test/'+path);},delete:function(){return Promise.resolve();}};}};};
+      idbGet=function(k){return Promise.resolve(k==='ph282u'?new Blob(['x'],{type:'image/jpeg'}):undefined);};idbGetDoc=function(){return Promise.resolve(undefined);};Sync.uid='uB';
+      localStorage.setItem(CloudFiles.KEY,JSON.stringify([{kind:'photos-team',siteId:'b3',id:'ph282u',mode:'live',tries:0,uid:'uB'}]));
+      clearTimeout(CloudFiles._retryT);await CloudFiles.flush();
+    }catch(e){out.err=String(e&&e.message);}
+    finally{firebase.storage=o.st;idbGet=o.get;idbGetDoc=o.gd;Sync.uid=o.uid;if(o.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,o.q);clearTimeout(CloudFiles._retryT);}
+    out.puts=puts;return JSON.stringify(out);})()`));
+  t('#282 a team-only photo uploads to live/sites/<house>/photos-team/<id>',ph282u.puts.length===1&&ph282u.puts[0]==='live/sites/b3/photos-team/ph282u',JSON.stringify(ph282u));
+  /* Peter publishes the rules after the app is live, so for a while the server refuses photos-team. A builder's photo must
+     still go up (to photos, as before), never stop with "didn't upload", and wait to move until the folder is open. */
+  const ph282r=JSON.parse(await $2(`(async function(){var o={st:firebase.storage,get:idbGet,q:localStorage.getItem(CloudFiles.KEY),uid:Sync.uid,no:localStorage.getItem(CloudFiles.TEAM_NO),fl:CloudFiles._flushing},puts=[],out={};
+    var p=state.projects.find(function(x){return x.id==='b3';});
+    try{
+      localStorage.removeItem(CloudFiles.TEAM_NO);CloudFiles._flushing=false;
+      firebase.storage=function(){return {ref:function(path){return {put:function(b,m){puts.push(path);return /photos-team/.test(path)?Promise.reject({code:'storage/unauthorized',message:'denied'}):Promise.resolve();},getMetadata:function(){return Promise.reject({code:'storage/unauthorized'});},getDownloadURL:function(){return Promise.resolve('https://files.test/'+path);},delete:function(){return Promise.resolve();}};}};};
+      idbGet=function(k){return Promise.resolve(new Blob(['x'],{type:'image/jpeg'}));};Sync.uid='uB';
+      localStorage.setItem(CloudFiles.KEY,JSON.stringify([{kind:'photos-team',siteId:'b3',id:'ph282r',mode:'live',tries:0,uid:'uB'}]));
+      clearTimeout(CloudFiles._retryT);await CloudFiles.flush();
+      var q=CloudFiles._q();out.q1=q.map(function(e){return {kind:e.kind,tries:e.tries,failed:!!e.failed};});out.off=CloudFiles.teamOff();out.kind=photoKindFor(p);
+      clearTimeout(CloudFiles._retryT);await CloudFiles.flush();out.q2=CloudFiles._q().filter(function(e){return e.id==='ph282r';}).length;
+      CloudFiles._save([]);CloudFiles._flushing=true;CloudFiles.follow('b3','ph282m','photos','photos-team');out.qf=CloudFiles._q().length;CloudFiles._flushing=false;
+      CloudFiles._save([{kind:'photos-team',siteId:'b3',id:'ph282m',mode:'live',tries:0,uid:'uB',from:'live/sites/b3/photos/ph282m'}]);
+      clearTimeout(CloudFiles._retryT);await CloudFiles.flush();out.qm=CloudFiles._q().map(function(e){return {kind:e.kind,failed:!!e.failed};});
+      localStorage.removeItem(CloudFiles.TEAM_NO);out.kindOn=photoKindFor(p);
+    }catch(e){out.err=String(e&&e.message);}
+    finally{firebase.storage=o.st;idbGet=o.get;Sync.uid=o.uid;CloudFiles._flushing=o.fl;if(o.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,o.q);if(o.no==null)localStorage.removeItem(CloudFiles.TEAM_NO);else localStorage.setItem(CloudFiles.TEAM_NO,o.no);clearTimeout(CloudFiles._retryT);}
+    out.puts=puts;return JSON.stringify(out);})()`));
+  t('#282 before the rules are published: a refused builders-only upload goes to the shared photos folder as before, with no try used and no "didn\'t upload"',
+    !ph282r.err&&ph282r.q1&&ph282r.q1.length===1&&ph282r.q1[0].kind==='photos'&&ph282r.q1[0].tries===0&&!ph282r.q1[0].failed&&ph282r.puts.indexOf('live/sites/b3/photos/ph282r')>=0&&ph282r.q2===0,JSON.stringify(ph282r));
+  t('#282 ... and the phone stops asking for photos-team for a while: new photos and moves wait (a refused move is dropped, the photo stays where its note says)',
+    ph282r.off===true&&ph282r.kind==='photos'&&ph282r.qf===0&&Array.isArray(ph282r.qm)&&ph282r.qm.length===0&&ph282r.kindOn==='photos-team',JSON.stringify(ph282r));
   t('#6 Past houses: the homeowner asks for sent invoices only',$2("String(PAST.load)").indexOf("where('data.status','in',INV_SEEN)")>=0);
   /* ════ 2.526.0: Getting in (aud subs) and the homeowner card (aud team) ride the docs collection ════ */
   await phone('uB',B,'devB11');
@@ -8673,8 +8741,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.594.0 and A problem report reaches SitePlumb",/^2\.594\.0 - A problem report reaches SitePlumb$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.594.0'&&/CACHE\s*=\s*'plumb-v2\.594\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.595.0 and Team-only photos stay with the builders",/^2\.595\.0 - Team-only photos stay with the builders$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.595.0'&&/CACHE\s*=\s*'plumb-v2\.595\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9234,8 +9302,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.594.0 - A problem report reaches SitePlumb with no apostrophe, semicolon or backslash",/^2\.594\.0 - A problem report reaches SitePlumb/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.594.0'&&/CACHE\s*=\s*'plumb-v2\.594\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800176400000);
+t("11: version starts 2.595.0 - Team-only photos stay with the builders with no apostrophe, semicolon or backslash",/^2\.595\.0 - Team-only photos stay with the builders/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.595.0'&&/CACHE\s*=\s*'plumb-v2\.595\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800180000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

@@ -5304,7 +5304,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.594.0 - A problem report reaches SitePlumb';   /* 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.595.0 - Team-only photos stay with the builders';   /* 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -5324,8 +5324,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800180000000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.594.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800183600000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.595.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6608,7 +6608,7 @@ async function processPhoto(file){
   const id='ph'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   await idbPut(id,blob);
   photoURLs[id]=URL.createObjectURL(blob);
-  try{CloudFiles.queue('photos',String(P().id),id);}catch(e){}
+  try{CloudFiles.queue(photoKindFor(P()),String(P().id),id);}catch(e){}   /* #282: a builder's photo starts in the builders-only folder */
   return id;
 }
 
@@ -6631,7 +6631,7 @@ async function backfillPhotos(){            /* pull cloud photos into local IDB 
   for(const [p,it] of todo.slice(0,40)){       // bounded per pass; leftovers picked up next schedule
     _bf.inflight[it.photoId]=1;
     try{
-      let u=null;if(liveFiles(p)&&/^[A-Za-z0-9_-]{1,100}$/.test(String(it.photoId))){try{u=await FileURL.get('live/sites/'+String(p.id)+'/photos/'+String(it.photoId));}catch(e){}}
+      let u=null;if(liveFiles(p)&&/^[A-Za-z0-9_-]{1,100}$/.test(String(it.photoId))){try{u=await FileURL.get(photoPath(p.id,it));}catch(e){}}   /* #282: the folder the note names */
       if(!u)u=it.photoUrl;if(!u)throw 0;
       const r=await fetch(u);if(!r||!r.ok)throw 0;
       const blob=await r.blob();
@@ -7293,7 +7293,7 @@ function swGo(id,w){
   }else if(w.key==='field'){
     _fnLocRun=null;_fnLocAt=null;                       /* the person chose: a late location answer must not move the note */
     try{renderAll();}catch(e){}
-    if(pendingPhotoId){try{CloudFiles.rehome('photos',pendingPhotoId,id);}catch(e){}}   /* a photo already picked belongs to the house the note is saved to; the words and photo travel */
+    if(pendingPhotoId){try{CloudFiles.rehome(photoKindFor((state.projects||[]).find(x=>String(x.id)===String(id))),pendingPhotoId,id);}catch(e){}}   /* a photo already picked belongs to the house the note is saved to; the words and photo travel */
     try{fnHouseRowSync();}catch(e){}swPaintSheets();toast('Switched to '+name);
   }else if(w.key==='desk'){
     _housePid=String(id);_houseResume=String(id);houseGoDesk(w.view);toast('Switched to '+name);
@@ -12845,6 +12845,14 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
      homeowner's name that the server does not have yet (not in this phone's sync base) and has no byUid gets it here,
      whatever code made it. A record the server already has is never stamped: that would claim an older note by its name,
      the hole this closes. An unsigned record is left as it is (it could be a stale copy of someone else's). */
+  /* #282: a builder phone that sends a note with a photo moves the photo to match who the note now says may read it
+     (data.see empty: builders only, photos-team). Only the phone sending the change does it; the others get the note
+     from the server and have nothing to send. A photo saved before this change (no photoAud) is left where it is. */
+  _photoFollow(p,ops){try{if(!p||siteRoleFor(p)!=='builder')return;
+    (ops||[]).forEach(o=>{const r=o&&o.kind==='set'&&o.sub==='items'&&o.data;if(!r||!r.photoId||!DOC_KEY_OK.test(String(r.photoId)))return;
+      const known=r.photoAud==='team'||r.photoAud==='all'||CloudFiles._q().some(x=>x.id===String(r.photoId)&&photoKind(x.kind));
+      if(!known)return;
+      CloudFiles.follow(String(p.id),String(r.photoId),photoFolder(r),(Array.isArray(r.see)&&r.see.length)?'photos':'photos-team');});}catch(e){trapError('caught',e&&e.message,'Sync._photoFollow');}},
   _ownStamp(p,sh){if(!ownRecUid(p))return;let ch=false;
     SYNC_COLLS.forEach(c=>{if(!c.see||!Array.isArray(p[c.f]))return;const on=(sh.colls&&sh.colls[c.sub])||{};
       p[c.f].forEach(r=>{if(!r||typeof r!=='object'||r.byUid)return;let k;try{k=c.key(r);}catch(e){return;}if(on[k]!==undefined)return;
@@ -12912,6 +12920,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
     this._ownStamp(p,sh);   /* 2.575.0: before the diff, so a crew's or homeowner's new note or log goes up with byUid */
     this._noteDupFix(p,sh);   /* 2.576.0: two notes with one number: each goes up as its own */
     const ops=diffSiteOps(sh,p);if(!ops.length){this._refusedKeep(id,[]);await this._f2Tidy(p,id,sh);return;}
+    this._photoFollow(p,ops);
     /* F-1 (R2 is live): the rules refuse a house write that leaves a non-empty
        meta.invoices. On a house still holding legacy invoices, a builder who
        writes inv sends them to inv first, and the house write after them
@@ -13732,6 +13741,11 @@ const CloudFiles={
   /* #11 (2.513.0): an upload is tried MAX times (offline waits do not count), then it stops and the file shows
      "didn't upload" with a retry tap. Before, a refused upload retried every 5 seconds forever. */
   MAX:5,
+  /* #282: the app goes live before Peter publishes the rules that open photos-team. Until then the server refuses it, so a
+     refusal there is remembered for 12 hours: new photos go to photos as before and no photo moves in. Not a failed try. */
+  TEAM_NO:'plumb.photosTeamNo',
+  teamOff(set){try{if(set){localStorage.setItem(this.TEAM_NO,String(Date.now()));return true;}
+    const t=Number(localStorage.getItem(this.TEAM_NO)||0);return !!t&&Date.now()-t<12*3600000;}catch(e){return false;}},
   failed(id){return this._q().some(e=>e.id===id&&e.failed);},
   retry(id){const q=this._q();let hit=false;q.forEach(e=>{if(e.id===id&&e.failed){e.failed=false;e.tries=0;hit=true;}});
     this._save(q);if(hit){try{toast(UPLOAD_RETRYING);}catch(e){}try{rerenderCurrent();}catch(e){}}this.flush();},
@@ -13757,13 +13771,28 @@ const CloudFiles={
   forget(id){const q=this._q();const n=q.filter(e=>e.id===id&&!e.done&&!e.url).length;const k=q.filter(e=>e.id!==id);if(k.length!==q.length)this._save(k);return n>0;},
   /* #5 (2.512.0): a document that changes audience moves folder: a new copy, then the old one goes */
   move(siteId,id,fromAud,toAud){this.queue('docs-'+toAud,siteId,id,'live/sites/'+String(siteId)+'/docs-'+fromAud+'/'+id);},
+  /* #282: a photo follows its note's audience. at = the folder the note names; a photo still waiting to go up is in the
+     folder its upload names, and simply goes to the new one. One already up is copied and the old copy removed. */
+  follow(siteId,id,at,want){
+    if(!photoKind(want)||this._sample(siteId)||!this._live())return;
+    if(want==='photos-team'&&this.teamOff())return;
+    const e=this._q().find(x=>x.id===id&&photoKind(x.kind));
+    const cur=e?e.kind:at;if(cur===want)return;
+    if(e&&!e.done&&!e.url){this.queue(want,siteId,id);return;}
+    this.queue(want,siteId,id,'live/sites/'+String(siteId)+'/'+cur+'/'+id);},
   /* #7 (2.512.0): every upload names its uploader; the rules let only that person replace or delete it */
   _meta(blob){const m={customMetadata:{uploader:String((typeof Sync!=='undefined'&&Sync.uid)||'')}};if(blob&&blob.type)m.contentType=blob.type;return m;},
   /* #5 (2.512.0): no download link is saved on a record any more. A document
      remembers which audience folder its file is in; a photo needs nothing. */
   _stamp(e){               // true once the owning record knows where the file is
     if(!e.done&&!e.url)return false;
-    if(e.kind==='photos')return true;
+    /* #282: a photo's note says which folder holds it. Only a builder phone writes it on someone else's note; a crew's or
+       homeowner's own photo is in photos already, which is what a note with no photoAud means. A builders-only photo waits
+       for its note (the photo is often up before the note is saved). */
+    if(photoKind(e.kind)){const want=e.kind==='photos-team'?'team':'all';
+      for(const p of (state.projects||[])){const it=(p.items||[]).find(x=>x&&x.photoId===e.id);
+        if(it){if(it.photoAud!==want&&(want==='team'||it.photoAud||siteRoleFor(p)==='builder')){it.photoAud=want;persist();}return true;}}
+      return e.kind==='photos';}
     const aud=/^docs-/.test(e.kind)?e.kind.slice(5):'';
     for(const p of state.projects){const d=(p.docs||[]).find(x=>x.fileId===e.id);
       if(d){if(aud&&d.fileAud!==aud){d.fileAud=aud;persist();}return true;}}
@@ -13795,20 +13824,28 @@ const CloudFiles={
         try{
           if(!e.done&&!e.url){
             if(!this.ready())throw new Error('not-connected');
-            let blob=e.kind==='photos'?await idbGet(e.id):await idbGetDoc(e.id);
-            if(!blob&&e.from){try{const r=await fetch(await FileURL.get(e.from));if(r&&r.ok){blob=await r.blob();try{await idbPutDoc(e.id,blob);}catch(x){}}}catch(x){}}
+            const isPh=photoKind(e.kind);                         /* #282: photos-team is a photo too (the photo store, not the documents one) */
+            let blob=isPh?await idbGet(e.id):await idbGetDoc(e.id);
+            if(!blob&&e.from){try{const r=await fetch(await FileURL.get(e.from));if(r&&r.ok){blob=await r.blob();try{await (isPh?idbPut(e.id,blob):idbPutDoc(e.id,blob));}catch(x){}}}catch(x){}}
             if(!blob)continue;                                   // blob gone — drop entry
             const ref=firebase.storage().ref(this.path(e));
+            /* #282: a move another builder phone already made is done (the rules refuse a second copy over someone else's file) */
+            let there=false;if(e.from&&e.from!==this.path(e)&&typeof ref.getMetadata==='function'){try{await ref.getMetadata();there=true;}catch(x){there=false;}}   /* not there yet (or no answer): copy it */
+            if(there){e.done=1;}else{
             /* #11: the document's own type (worked out from the file name when the phone gave none), with 2.512.0's uploader stamp */
             const fm=this._meta(blob);fm.contentType=this._type(e,blob);
             const cd=this._disp(e);if(cd)fm.contentDisposition=cd;   /* 2.516.0: a document saves under its own name */
             await ref.put(blob,fm);
-            e.done=1;
+            e.done=1;}
             if(e.from&&e.from!==this.path(e)){try{await firebase.storage().ref(e.from).delete();}catch(x){}delete e.from;}
             logEvent('fileUploaded',e.kind+'/'+e.id);
           }
           if(!this._stamp(e)){e.stampTries=(Number(e.stampTries)||0)+1;if(e.stampTries<20)keep.push(e);}   // uploaded before record saved — retry stamp (a record that never comes is let go)
         }catch(err){
+          if(e.kind==='photos-team'&&err&&err.code==='storage/unauthorized'){   /* #282: rules not published yet (TEAM_NO) */
+            this.teamOff(true);
+            if(e.from)continue;                                  // a move: the photo stays in the folder its note names
+            e.kind='photos';keep.push(e);continue;}              // a new photo: it goes to photos, as before this change
           if(!(err&&err.message==='not-connected')){e.tries=(Number(e.tries)||0)+1;
             if(e.tries>=this.MAX){e.failed=true;newlyFailed=true;try{logEvent('fileUploadFailed',e.kind+'/'+e.id+' '+String((err&&(err.code||err.message))||'').slice(0,60));}catch(x){}}}
           keep.push(e);}
@@ -22536,6 +22573,16 @@ function isStorageUrl(u){return /firebasestorage\.(googleapis\.com|app)/.test(St
 function docRow(d){const o=Object.assign({},d);o.aud=docAud(d);if(o.fileUrl==null||isStorageUrl(o.fileUrl))delete o.fileUrl;return o;}
 function docFolder(d){return d&&d.fileAud&&DOC_AUD_ORDER.indexOf(d.fileAud)>=0?('docs-'+d.fileAud):'docs';}
 function docPath(sid,d){return 'live/sites/'+String(sid)+'/'+docFolder(d)+'/'+String(d.fileId);}
+/* #282 (Field Notes C2, security F2): photo folders by audience, the way #5 split documents. A team-only note keeps its
+   photo in photos-team, which only builders read (storage.rules). A note anyone else may read keeps its photo in photos,
+   which every member opens by name and only builders list. The note says where its photo is (photoAud: team or all,
+   stamped once the file is up). A photo with no photoAud was saved before this change and stays in photos. A builder
+   phone starts each new photo in photos-team, because a note is team-only until it is shared, and moves it when the note
+   it sends is shared or made team-only again (Sync._photoFollow). A crew or homeowner note is always shared. */
+function photoKind(k){return k==='photos'||k==='photos-team';}
+function photoFolder(it){return it&&it.photoAud==='team'?'photos-team':'photos';}
+function photoPath(sid,it){return 'live/sites/'+String(sid)+'/'+photoFolder(it)+'/'+String(it.photoId);}
+function photoKindFor(p){try{return siteRoleFor(p)==='builder'&&!CloudFiles.teamOff()?'photos-team':'photos';}catch(e){return 'photos';}}
 /* A download link, fetched when a file is opened or a photo shown; cached in
    memory only. A file that is not there yet is not asked for again for a minute. */
 const FileURL={_c:{},_miss:{},

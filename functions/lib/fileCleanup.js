@@ -2,7 +2,10 @@
    When a field note (sites/{siteId}/items/{id}) or a cost entry
    (sites/{siteId}/costs/{id}) is deleted, its photo files are deleted from
    Storage too, with the Admin SDK (no client delete, so no rules change).
-   The file layout matches the app's CloudFiles.path: live/sites/{siteId}/photos/{photoId}.
+   The file layout matches the app's CloudFiles.path: live/sites/{siteId}/photos/{photoId}, and since #282
+   (2.595.0) live/sites/{siteId}/photos-team/{photoId} for a team-only photo (builders only). A note that says
+   where its photo is (photoAud team or all) is cleared from both folders, because its photo moves when the
+   note is shared or made team-only again. A note with no photoAud is older: its photos are in photos only.
    Photos named in the entry's edit history go too: the whole entry is gone,
    so nothing can restore them. A missing file counts as done. A failed delete
    is logged at ERROR (Cloud Logging, same as P2-5) and never retried in a loop. */
@@ -38,8 +41,7 @@ async function deleteRecordFiles(bucket, siteId, doc, log) {
   const ids = photoIdsOf(rec);
   const r = { deleted: [], missing: [], failed: [] };
   if (!ID_OK.test(String(siteId || ''))) return r;
-  for (const id of ids) {
-    const path = pathOf(siteId, id);
+  for (const path of pathsOf(siteId, rec, ids)) {
     try { await bucket.file(path).delete(); r.deleted.push(path); }
     catch (e) {
       if (notFound(e)) { r.missing.push(path); continue; }
@@ -51,7 +53,14 @@ async function deleteRecordFiles(bucket, siteId, doc, log) {
 }
 
 const HANDLED = { items: 1, costs: 1 };
-const pathOf = (siteId, id) => 'live/sites/' + siteId + '/photos/' + id;
+const pathOf = (siteId, id, folder) => 'live/sites/' + siteId + '/' + (folder || 'photos') + '/' + id;
+/* #282: which folders a record's photos may be in (photos-team first, so a team-only photo goes before anything else) */
+const foldersOf = (rec) => (rec && (rec.photoAud === 'team' || rec.photoAud === 'all')) ? ['photos-team', 'photos'] : ['photos'];
+const pathsOf = (siteId, rec, ids) => {
+  const out = [];
+  for (const id of ids) for (const f of foldersOf(rec)) out.push(pathOf(siteId, id, f));
+  return out;
+};
 
 /* What a delete event will do, and why it would do nothing. Pure; never throws. earlyReturn is null when
    at least one file path will be tried, else the exact reason nothing is. */
@@ -73,7 +82,7 @@ function planDelete(params, doc) {
     recordKeys: rec ? Object.keys(rec) : [],
     photoFields: rec ? { photoId: rec.photoId === undefined ? null : rec.photoId, editPhotoIds: (Array.isArray(rec.edits) ? rec.edits : []).map((e) => (e && e.snap && e.snap.photoId) || null).filter(Boolean) } : null,
     photoIds,
-    paths: earlyReturn ? [] : photoIds.map((id) => pathOf(p.siteId, id)),
+    paths: earlyReturn ? [] : pathsOf(p.siteId, rec, photoIds),
     earlyReturn,
   };
 }

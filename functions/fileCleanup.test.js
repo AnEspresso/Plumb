@@ -73,5 +73,20 @@ function bucket(behave) {
   const rm = await deleteRecordFiles(bucket({ 'live/sites/pmraom9qz/photos/phmve8pivu3f66': no }), 'pmraom9qz', real, () => {});
   assert.deepStrictEqual([rm.missing.length, rm.failed.length], [1, 0], 'a missing object stays done (and is reported as missing)');
 
+  /* #282: a note saved by 2.595.0 or later says which folder holds its photo (photoAud). A team-only photo is in
+     photos-team (builders only), and a photo moves when its note is shared, so both folders are cleared for such a note
+     and for every photo in its history. A note with no photoAud is from before, and its photos are in photos only. */
+  const team = { data: { id: 14, cap: 'Footing crack', photoId: 'phT1', photoAud: 'team', share: false, edits: [{ snap: { photoId: 'phT0' } }] }, updatedAt: 1 };
+  const tb = bucket({ 'live/sites/s1/photos/phT1': no, 'live/sites/s1/photos/phT0': no });
+  const rt = await deleteRecordFiles(tb, 's1', team, () => { throw new Error('no log expected'); });
+  assert.deepStrictEqual(tb.calls, ['live/sites/s1/photos-team/phT1', 'live/sites/s1/photos/phT1', 'live/sites/s1/photos-team/phT0', 'live/sites/s1/photos/phT0'], 'a team-only photo is deleted from photos-team');
+  assert.deepStrictEqual([rt.deleted, rt.missing.length, rt.failed.length], [['live/sites/s1/photos-team/phT1', 'live/sites/s1/photos-team/phT0'], 2, 0]);
+  assert.deepStrictEqual(planDelete({ siteId: 's1', coll: 'items', docId: '14' }, team).paths, ['live/sites/s1/photos-team/phT1', 'live/sites/s1/photos/phT1', 'live/sites/s1/photos-team/phT0', 'live/sites/s1/photos/phT0']);
+  const shared = { data: { id: 15, photoId: 'phS1', photoAud: 'all' } };
+  const sb = bucket({});
+  await deleteRecordFiles(sb, 's1', shared, () => {});
+  assert.deepStrictEqual(sb.calls, ['live/sites/s1/photos-team/phS1', 'live/sites/s1/photos/phS1'], 'a shared photo that was team-only first leaves no copy behind');
+  assert.deepStrictEqual(planDelete({ siteId: 's1', coll: 'items', docId: '15' }, { data: { photoId: 'phS1', photoAud: '../x' } }).paths, ['live/sites/s1/photos/phS1'], 'any other photoAud is an older note');
+
   console.log('fileCleanup: all checks pass');
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });
