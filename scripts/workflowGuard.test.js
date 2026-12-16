@@ -495,6 +495,15 @@ function checkClaudeRun(src) {
   if (!/resolve (?:the )?conflicts by merging origin\/main/i.test(flat)) problems.push('the prompt must tell Claude to resolve conflicts by merging origin/main');
   if (!/first line of your final message with "?Blocked:/i.test(flat)) problems.push('the prompt must tell Claude to start the first line of its final message with Blocked: when it stops (the retry job reads it)');
   if (/--permission-mode\s+(bypassPermissions|dontAsk)|--dangerously-skip-permissions/.test(text)) problems.push('turns permission checks off');
+  /* Queue-started runs (12/16, run 49796976426): claude-queue.yml and claude-resume.yml start this workflow with the
+   * workflow token, so the actor is the github-actions bot and the Claude action refuses it ("non-human actor"). The Claude
+   * step must allow exactly that one bot: never '*', never another name, and only when the actor is that bot, so a run a
+   * person starts keeps the action's stricter default. */
+  const claudeStepText = (text.match(/- name: Claude works on the run branch[\s\S]*?\n      #/) || [text])[0];
+  const bots = (claudeStepText.match(/^\s+allowed_bots:\s*(.*)$/m) || [])[1];
+  const okBots = [`github-actions`, `\${{ github.actor == 'github-actions[bot]' && 'github-actions' || '' }}`];
+  if (bots === undefined) problems.push('the Claude step has no allowed_bots, so a run started by the queue or the resume workflow (actor github-actions) is refused as a non-human actor');
+  else if (!okBots.includes(bots.trim())) problems.push(`allowed_bots must allow only the github-actions bot, never * or another bot (found: ${bots.trim()})`);
   code.forEach((l) => {
     if (/^\s*--(disallowedTools|allowedTools)/.test(l)) return; // the deny list names these on purpose; the allow list is checked rule by rule above
     if (/\bgit\s+push\b.*\b(main|refs\/heads\/main)\b/.test(l)) problems.push(`pushes to main: ${l.trim()}`);
@@ -1024,6 +1033,14 @@ t('self-test: claude-run losing the deploy denies is caught',
   crBreak('Bash(firebase:*),', '').some((p) => /missing: firebase/.test(p)));
 t('self-test: claude-run turning permission checks off is caught',
   crBreak('--effort ', '--permission-mode bypassPermissions --effort ').some((p) => /permission checks/.test(p)));
+t('claude-run.yml: the Claude step allows the github-actions bot (queue and resume start it as that actor), and only that bot',
+  checkClaudeRun(crSrc).filter((p) => /allowed_bots/.test(p)).length === 0);
+t('self-test: claude-run with no allowed_bots (a queue-started run is refused as a bot) is caught',
+  crBreak(/\n\s+allowed_bots:[^\n]*/, '').some((p) => /no allowed_bots/.test(p)));
+t('self-test: claude-run allowing every bot is caught',
+  crBreak(/(allowed_bots:).*/, "$1 '*'").some((p) => /only the github-actions bot/.test(p)));
+t('self-test: claude-run allowing a second bot is caught',
+  crBreak(/(allowed_bots:).*/, '$1 github-actions,dependabot').some((p) => /only the github-actions bot/.test(p)));
 t('self-test: claude-run with a step that pushes to main is caught',
   crBreak('git switch -c "$BRANCH"', 'git push origin HEAD:main').some((p) => /pushes to main/.test(p)));
 

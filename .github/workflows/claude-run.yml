@@ -29,6 +29,8 @@ name: Claude run
 # alone and the engine owns the ONE retry (on Opus, high effort, from the saved work), and with a `label` that shows in
 # the run title, which is how the engine finds the run it started. The label is a title only, never used in a script. A
 # label that starts with lr also skips the done ping below: a long run sends ONE digest, not a message per item.
+# Who may start a run: a person with write access, or the github-actions bot, which is how claude-queue.yml and
+# claude-resume.yml start one (allowed_bots on the Claude step names that one bot and no other).
 # Every action is pinned to a full commit SHA. scripts/workflowGuard.test.js fails if one is not,
 # if main is not gated, or if the no-push-to-main rules below are weakened.
 run-name: ${{ inputs.label && format('Claude run {0}', inputs.label) || 'Claude run' }}
@@ -228,6 +230,10 @@ jobs:
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # claude-queue.yml and claude-resume.yml start this workflow with the workflow token, so the actor is the
+          # github-actions bot, and the action refuses a bot actor unless it is named here (run 49796976426, 12/16).
+          # Only that one bot, only when it is the actor: never '*', and a run a person starts keeps the stricter default.
+          allowed_bots: ${{ github.actor == 'github-actions[bot]' && 'github-actions' || '' }}
           prompt: |
             You are running unattended on a GitHub runner for the SitePlumb repo. The branch
             ${{ steps.plan.outputs.name }} is already checked out. Work only on that branch.
