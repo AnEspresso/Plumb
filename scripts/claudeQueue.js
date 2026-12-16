@@ -28,6 +28,7 @@ const gate = require('./claudeIssueGate.js');
 const planner = require('./claudeIssuePlan.js');
 const notify = require('./claudeNotify.js');
 const reportOnly = require('./lib/reportOnly.js');
+const { inputsBody, refusalWhy } = require('./lib/dispatchInputs.js');
 
 const R = L.RULES;
 const MIN = 60000;
@@ -446,6 +447,7 @@ async function advance(ctx) {
       else if (a.type === 'finalize') finalize = true;
     }
     if (finalize) { await finalizeRun(ctx, f); break; }
+    if (ctx.stopPass) break;
     if (!r.actions.length) break;
   }
   if (ctx.forceSave || JSON.stringify(ctx.state) !== original) save(ctx);
@@ -472,9 +474,22 @@ async function startItem(ctx, a) {
   let prompt = p.prompt + '\n\n' + digest.digestRule();
   if (a.attempt > 1) prompt = retryPrompt(prompt, it.failure);
   const label = `lr${state.id}-i${it.issue}-a${a.attempt}-${a.model}`;
-  const body = JSON.stringify({ prompt, model: a.model, effort: a.effort, branch: a.base, retry: true, label });
+  const body = inputsBody({ prompt, model: a.model, effort: a.effort, branch: a.base, retry: true, label });
   try { d.gh(['workflow', 'run', RUN_WORKFLOW, '--repo', repo, '--ref', 'main', '--json'], body); }
-  catch (e) { return fail('GitHub refused to start the run.'); }
+  catch (e) {
+    // A refused start is tried again at the next pass (the hourly one at the latest), so it is a warning, not a red job.
+    // Only after maxStartRefusals refusals in a row is the item written off, and then the job reports it.
+    it.startRefusals = (it.startRefusals || 0) + 1;
+    const why = refusalWhy(e);
+    if (it.startRefusals < R.maxStartRefusals) {
+      it.state = 'waiting'; it.attempt = a.attempt - 1; ctx.stopPass = true;
+      d.log(`::warning::queue: item ${it.n}: GitHub refused to start the run (${why}); it is tried again at the next pass (refusal ${it.startRefusals} of ${R.maxStartRefusals})`);
+      return true;
+    }
+    d.log(`queue: item ${it.n}: GitHub refused to start the run ${it.startRefusals} passes in a row (${why})`);
+    return fail('GitHub refused to start the run, three passes in a row. Open Actions to see why.');
+  }
+  delete it.startRefusals;
   it.label = label; it.dispatchedAt = d.now(); delete it.runId;
   d.log(`queue: started item ${it.n} (issue ${it.issue}, ${a.model}, try ${a.attempt}) from ${a.base}`);
   // The run needs a moment to show up; if it has not, the next pass finds it by its label.

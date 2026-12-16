@@ -42,7 +42,7 @@ function world(o) {
     if ((m = a.match(/^issue comment (\d+) /))) { w.comments.push({ n: Number(m[1]), body: input }); return ''; }
     if ((m = a.match(/^issue close (\d+) /))) { w.closedIssues.push(Number(m[1])); return ''; }
     if (/^workflow run claude-run\.yml/.test(a)) {
-      if (w.failDispatch) throw new Error('refused');
+      if (w.failDispatch) { w.refusals = (w.refusals || 0) + 1; throw Object.assign(new Error('refused'), { stderr: 'HTTP 403: Resource not accessible by integration' }); }
       const body = JSON.parse(input); const id = w.nextRun++;
       w.dispatched.push(body);
       w.runs.push({ id, display_title: `Claude run ${body.label}`, status: 'queued', conclusion: '', run_started_at: new Date(w.now).toISOString(), updated_at: new Date(w.now).toISOString(), run_attempt: 1, jobs: [] });
@@ -99,7 +99,7 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   t('B3b the window end is exact (6 AM Detroit) and quiet hours start at 10 PM', st.windowEnd === Date.parse('2026-12-16T11:00:00Z') && st.quietStartHour === 22);
   const w2 = world(); w2.addIssue(201); w2.addIssue(202); await go(w2, ENV({ DAY_OFF: 'yes' }));
   t('B3c day off tomorrow moves quiet hours to 11 PM', ledgerOf(w2).quietStartHour === 23);
-  t('B3d only item 1 started, in the order given, with retry on, base main, and a label that says ledger, issue, try and model', w.dispatched.length === 1 && w.dispatched[0].retry === true && w.dispatched[0].branch === 'main' && w.dispatched[0].label === 'lr300-i201-a1-sonnet' && w.dispatched[0].model === 'sonnet' && st.items[0].state === 'running', JSON.stringify(w.dispatched.map((x) => x.label)));
+  t('B3d only item 1 started, in the order given, with retry on, base main, and a label that says ledger, issue, try and model', w.dispatched.length === 1 && w.dispatched[0].retry === 'true' && w.dispatched[0].branch === 'main' && w.dispatched[0].label === 'lr300-i201-a1-sonnet' && w.dispatched[0].model === 'sonnet' && st.items[0].state === 'running', JSON.stringify(w.dispatched.map((x) => x.label)));
   t('B3e the brief reaches Claude with the digest rule, and appears in no gh argument list', /Digest note/.test(w.dispatched[0].prompt) && /Issue #201/.test(w.dispatched[0].prompt) && !w.calls.some((c) => /Make the house page better/.test(c.a)));
   t('B3f the run was found by its label, so the ledger holds its run id', st.items[0].runId === '9000', JSON.stringify(st.items[0]));
   t('B4 the item with no Done check is "not started" with the reason, and does not stop the chain', st.items[1].state === 'not_started' && /Done check/.test(st.items[1].reason) && st.items[2].state === 'waiting', JSON.stringify(st.items.map((i) => i.state + ':' + i.reason)));
@@ -132,7 +132,7 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   r = await go(w, ENV({ EVENT_NAME: 'workflow_run' }));
   st = ledgerOf(w);
   const rd = w.dispatched[1];
-  t('B8 a red check: one retry on Opus with high effort, from the failed pull request\'s branch, the brief says what failed and "second and last try"', rd && rd.model === 'opus' && rd.effort === 'high' && rd.branch === 'claude/item-9000-9000' && /guard/.test(rd.prompt) && /guard rule failed/.test(rd.prompt) && /second and last try/.test(rd.prompt) && rd.retry === true && rd.label === 'lr300-i201-a2-opus', JSON.stringify(rd && { m: rd.model, b: rd.branch, l: rd.label }));
+  t('B8 a red check: one retry on Opus with high effort, from the failed pull request\'s branch, the brief says what failed and "second and last try"', rd && rd.model === 'opus' && rd.effort === 'high' && rd.branch === 'claude/item-9000-9000' && /guard/.test(rd.prompt) && /guard rule failed/.test(rd.prompt) && /second and last try/.test(rd.prompt) && rd.retry === 'true' && rd.label === 'lr300-i201-a2-opus', JSON.stringify(rd && { m: rd.model, b: rd.branch, l: rd.label }));
   t('B8b the retry keeps the item in the same place: item 2 has not started', w.dispatched.length === 2 && st.items[1].state === 'waiting' && st.items[0].retried === true);
   w.now += 25 * MIN; w.finish('lr300-i201-a2-opus', { pr: { number: 511, title: '2.601.0: Fix the booking', files: ['app/plumb.html'] } });
   r = await go(w, ENV({ EVENT_NAME: 'workflow_run' }));
@@ -180,7 +180,17 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   t('B16 an issue written by someone other than the owner is not run', ledgerOf(w).items[0].state === 'not_started' && /owner/.test(ledgerOf(w).items[0].reason));
   w = world(); w.addIssue(201); w.failDispatch = true;
   r = await go(w, ENV({ ITEMS: '201' }));
-  t('B17 GitHub refusing to start a run: the item "needs you", the digest is built, the job reports it', ledgerOf(w).items[0].state === 'needs_you' && /refused/.test(ledgerOf(w).items[0].reason) && r.code === 1);
+  t('B17 GitHub refusing the first start: the item goes back to waiting to be tried again at the next pass, the job is not red, the log has a warning with the reason', ledgerOf(w).items[0].state === 'waiting' && ledgerOf(w).items[0].attempt === 0 && ledgerOf(w).status === 'open' && r.code === 0 && /::warning::/.test(r.text) && /HTTP 403: Resource not accessible/.test(r.text), r.text);
+  w.failDispatch = false; w.now += 61 * MIN;
+  r = await go(w, ENV({ EVENT_NAME: 'schedule' }));
+  t('B17b the next pass starts it once GitHub accepts (the item is not lost and not started twice)', r.code === 0 && w.dispatched.length === 1 && ledgerOf(w).items[0].attempt === 1 && ledgerOf(w).items[0].state !== 'needs_you', r.text);
+  w = world(); w.addIssue(201); w.failDispatch = true;
+  r = await go(w, ENV({ ITEMS: '201' }));
+  for (let k = 0; k < 2; k++) { w.now += 61 * MIN; r = await go(w, ENV({ EVENT_NAME: 'schedule' })); }
+  t('B17c a start refused three times in a row (the form, then two hourly passes) stops retrying: the item "needs you", the digest is built, and only then does the job report it (red)', ledgerOf(w).items[0].state === 'needs_you' && /refused/.test(ledgerOf(w).items[0].reason) && ledgerOf(w).status === 'done' && r.code === 1 && w.refusals === 3, JSON.stringify([ledgerOf(w).items[0].state, ledgerOf(w).status, r.code, w.refusals]));
+  w = world(); w.addIssue(201);
+  await go(w, ENV({ ITEMS: '201' }));
+  t('B17d every input sent to GitHub is a string (retry is the text true, never a JSON boolean)', w.dispatched.length === 1 && Object.values(w.dispatched[0]).every((v) => typeof v === 'string') && w.dispatched[0].retry === 'true', JSON.stringify(w.dispatched[0] && w.dispatched[0].retry));
   t('B18 no secret, topic or token is in any gh call or log (the engine holds none)', !JSON.stringify(w.calls).match(/ntfy|NTFY|ghp_|Bearer|SECRET/i) && !r.text.match(/ntfy|Bearer/i));
 
   console.log(fails ? `\nclaudeQueueRun: FAIL (${fails})` : '\nclaudeQueueRun: PASS');

@@ -12,8 +12,11 @@
  *   - a request that is not valid is deleted and never started; nothing here ever sets retry=false on a retry.
  *
  * Reads from the environment: REPO, GH_TOKEN, EVENT_NAME, WF_ID (the run that ended), MODE (dry), and nothing else.
- * Exit 0 when nothing was wrong, 1 when GitHub refused a list, a dispatch or a delete (a red job, so GitHub emails
- * Peter, and the hourly pass tries again because the request is only deleted after a good dispatch).
+ * Exit 0 when nothing was wrong, and also when GitHub refused a dispatch: the request is only deleted after a good
+ * dispatch, so the next pass tries again, and that is a warning in the log with the reason GitHub gave, not a red job
+ * (a red job fired a false "main CI failed" alarm). Exit 1 when GitHub refused a list or a delete (a red job, so GitHub
+ * emails Peter).
+ * Every input is sent as a string (scripts/lib/dispatchInputs.js): a JSON boolean is not a type the dispatch API takes.
  */
 'use strict';
 const fs = require('fs');
@@ -21,6 +24,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const request = require('./lib/claudeRequest.js');
+const { inputsBody, refusalWhy } = require('./lib/dispatchInputs.js');
 
 const REPO_OK = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const ID_OK = /^[0-9]{1,20}$/;
@@ -88,8 +92,12 @@ async function run(env, deps) {
     }
   } catch (e) { d.log('resume: could not read the queue, so nothing was started; the request stays for the next pass'); return 1; }
   try {
-    d.gh(['workflow', 'run', 'claude-run.yml', '--repo', repo, '--ref', 'main', '--json'], JSON.stringify({ prompt: req.prompt, model: req.model, effort: req.effort, branch: req.branch, retry: req.retry }));
-  } catch (e) { d.log('resume: GitHub refused to start claude-run.yml; the request stays for the next pass'); return 1; }
+    d.gh(['workflow', 'run', 'claude-run.yml', '--repo', repo, '--ref', 'main', '--json'], inputsBody({ prompt: req.prompt, model: req.model, effort: req.effort, branch: req.branch, retry: req.retry }));
+  } catch (e) {
+    // The request is kept and the hourly pass tries again, so this is a warning and not a failed job: a red job here fired a false "main CI failed" alarm.
+    d.log(`::warning::resume: GitHub refused to start claude-run.yml (${refusalWhy(e)}); the request stays and is tried again at the next pass`);
+    return code;
+  }
   d.log(`resume: started claude-run.yml (${req.kind}, retry=${req.retry}) from request ${a.id}`);
   del(a);
   return code;

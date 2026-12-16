@@ -14,6 +14,7 @@ const RULES = {
   opusWeight: 3,         // an Opus run minute counts this many times
   maxItems: 10,
   maxAttempts: 2,        // the first try and ONE retry, on Opus with high effort
+  maxStartRefusals: 3,   // GitHub may refuse to start an item this many passes in a row (one warning each) before it is written off
   retryModel: 'opus',
   retryEffort: 'high',
   startingGraceMin: 15,  // a dispatched run that has not shown up after this long is written off
@@ -67,6 +68,7 @@ function validate(x) {
     };
     if (it.runId != null) { if (!/^[0-9]{1,20}$/.test(String(it.runId))) return null; out.runId = String(it.runId); }
     if (it.label != null) { if (!/^[A-Za-z0-9._-]{1,80}$/.test(String(it.label))) return null; out.label = String(it.label); }
+    if (Number.isInteger(it.startRefusals) && it.startRefusals > 0 && it.startRefusals <= RULES.maxStartRefusals) out.startRefusals = it.startRefusals;
     if (finite(it.dispatchedAt)) out.dispatchedAt = it.dispatchedAt;
     if (finite(it.completedAt)) out.completedAt = it.completedAt;
     ['base', 'branch', 'wip', 'headBranch'].forEach((k) => { if (it[k] != null) { if (!BRANCH_OK.test(String(it[k])) || String(it[k]).startsWith('-') || String(it[k]).includes('..')) return; out[k] = String(it[k]); } });

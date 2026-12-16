@@ -10,7 +10,7 @@ name: Claude resume
 #   - hourly: start any blocked request whose reset time has passed, and any retry request that the first path missed.
 #   - Run workflow (workflow_dispatch): mode dry lists what it would start and starts nothing.
 # It never starts a run while another Claude run is waiting in the queue (a new one would replace it), and starts one
-# request per pass. A refused start turns the job red so GitHub emails Peter; the request stays for the next hour.
+# request per pass. A refused start is a warning in the log with the reason GitHub gave, not a red job; the request stays and the next hourly pass tries again.
 # Roll back in one step: gh workflow disable claude-resume.yml (no retries and no resumes; a blocked run stays blocked).
 run-name: Claude resume ${{ github.event_name == 'workflow_run' && format('{0} {1}', github.event.workflow_run.name, github.event.workflow_run.id) || github.event_name }}
 on:
