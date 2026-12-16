@@ -6977,10 +6977,18 @@ await (async function(){
       keys(store).forEach(function(k){delete store[k];});keys(next).forEach(function(k){store[k]=next[k];});ops.forEach(function(o){(o.p.indexOf('/coDays/')>=0?(X.cdWrites=X.cdWrites||[]):writes).push(o.k+' '+o.p+(o.b?' b'+o.b:''));});fire();}
     function fire(){subs.forEach(function(s){s.cb(snap(s.p));});}
     function snap(path){var d=keys(store).filter(function(k){return k.indexOf(path+'/')===0&&k.split('/').length===path.split('/').length+1;}).map(function(k){return {id:k.split('/').pop(),data:function(){return JSON.parse(JSON.stringify(store[k]));}};});return {docs:d};}
-    function docRef(p,b){return {path:p,id:p.split('/').pop(),set:function(v,o){var op={k:'set',p:p,v:v,merge:!!(o&&o.merge)};if(b){b.ops.push(op);return;}try{apply([op]);return Promise.resolve();}catch(e){return Promise.reject(e);}},delete:function(){try{apply([{k:'del',p:p}]);return Promise.resolve();}catch(e){return Promise.reject(e);}},get:function(){reads.push(p);var v=store[p];return Promise.resolve({exists:!!v,data:function(){return v;}});},collection:function(c){return colRef(p+'/'+c);}};}
+    function docRef(p,b){return {path:p,id:p.split('/').pop(),set:function(v,o){var op={k:'set',p:p,v:v,merge:!!(o&&o.merge)};if(b){b.ops.push(op);return;}
+      if(X.hold&&p.indexOf('/co/')>=0){var hd=X.hold;return new Promise(function(res,rej){setTimeout(function(){try{apply([op]);res();}catch(e){rej(e);}},hd);});}   /* C4: one bar of signal, the server answers X.hold ms later */
+      try{apply([op]);return Promise.resolve();}catch(e){return Promise.reject(e);}},delete:function(){try{apply([{k:'del',p:p}]);return Promise.resolve();}catch(e){return Promise.reject(e);}},get:function(){reads.push(p);var v=store[p];return Promise.resolve({exists:!!v,data:function(){return v;}});},collection:function(c){return colRef(p+'/'+c);}};}
     function colRef(p){return {path:p,where:function(f,op,vals){var self=colRef(p);self.filter=[f,op,vals];self.onSnapshot=function(cb,eb){subs.push({p:p,cb:function(sn){cb({docs:sn.docs.filter(function(d){var st=(d.data().data||{}).status;return vals.indexOf(st)>=0;})});},eb:eb,filter:[f,op,vals]});var me=subs[subs.length-1];setTimeout(function(){me.cb(snap(p));},0);return function(){};};return self;},doc:function(id){return docRef(p+'/'+id);},get:function(){reads.push(p);if(staleNums>0&&/numbers$/.test(p)){staleNums--;return Promise.resolve({docs:[]});}return Promise.resolve(snap(p));},onSnapshot:function(cb,eb){subs.push({p:p,cb:cb,eb:eb});setTimeout(function(){cb(snap(p));},0);return function(){};}};}
     X.stale=function(n){staleNums=n;};X.fire=fire;X.role='builder';X.calls=[];X.saved.fn=window.fnCall;window.fnCall=function(n,d){X.calls.push([n,d]);return Promise.resolve({});};
-    Sync.db={collection:function(c){return {doc:function(id){var r=docRef(c+'/'+id);r.collection=function(cc){return colRef(c+'/'+id+'/'+cc);};return r;}};},batch:function(){var b={ops:[],id:++batchN};return {set:function(r,v,o){var op={k:'set',p:r.path,v:v,merge:!!(o&&o.merge),b:b.id};b.ops.push(op);},commit:function(){try{apply(b.ops);return Promise.resolve();}catch(e){return Promise.reject(e);}}};}};
+    Sync.db={collection:function(c){return {doc:function(id){var r=docRef(c+'/'+id);r.collection=function(cc){return colRef(c+'/'+id+'/'+cc);};return r;}};},batch:function(){var b={ops:[],id:++batchN};return {set:function(r,v,o){var op={k:'set',p:r.path,v:v,merge:!!(o&&o.merge),b:b.id};b.ops.push(op);},commit:function(){try{apply(b.ops);return Promise.resolve();}catch(e){return Promise.reject(e);}}};},
+      /* C4 (#289): a transaction reads from the server (held X.hold ms on one bar), then writes all at once. It is never queued. Its writes log as "btx". */
+      runTransaction:function(fn){X.txN=(X.txN||0)+1;var ops=[],hd=X.hold||0;
+        var tx={get:function(r){reads.push(r.path);var go=function(){var v=store[r.path];return {exists:!!v,data:function(){return v?JSON.parse(JSON.stringify(v)):undefined;}};};
+            return hd?new Promise(function(res){setTimeout(function(){res(go());},hd);}):Promise.resolve(go());},
+          set:function(r,v,o){ops.push({k:'set',p:r.path,v:v,merge:!!(o&&o.merge),b:'tx'});return tx;}};
+        return Promise.resolve().then(function(){return fn(tx);}).then(function(out){if(ops.length)apply(ops);return out;});}};
     Sync.on=true;Sync.mode='live';Sync.uid='uB';Sync.deviceId='devB';
     state.session={role:'builder',name:'Dean Walsh',auth:{uid:'uB'}};canGate=function(){return true;};
     window.firebase={firestore:{FieldValue:{serverTimestamp:function(){return TS;},delete:function(){return DEL;}}}};
@@ -7136,6 +7144,59 @@ await (async function(){
   await sleep(20);await $2("COH.approve('h_g')");
   t('4b: Update to continue blocks approving on an old phone and writes nothing',J("__co.writes.length")===0&&J("__co.store[__co.pre+'co/h_g'].data.status")==='sent');
   $2("PaperTrail.minV=0;closeInfo();true");
+  /* C4 (#289): a homeowner's OK on one bar of signal. The phone thinks it is online, but the server holds every change order
+     read and write for 15 seconds. Before, the sheet showed nothing, and the plain write landed 15 seconds later (on a phone,
+     after a reload too, from the outbox). Now: "Sending your OK…" at once, a clear line at 10 seconds, the button back on, and
+     the attempt that ran out of time writes nothing. */
+  const C4W=J(`typeof COH_SENDING_OK==='string'?[COH_SENDING_OK,COH_NO_SIGNAL_OK,COH_SENDING_NO,COH_NO_SIGNAL_NO]:['Sending your OK\\u2026','No signal right now. Your OK has not gone yet. Try again with a bar of signal.','Sending your answer\\u2026','No signal right now. Your answer has not gone yet. Try again with a bar of signal.']`);
+  const C4B=()=>J(`(function(){var r=document.getElementById('cohRoot');var b=r&&r.querySelector('.btn-primary');var d=r&&Array.prototype.find.call(r.querySelectorAll('button'),function(x){return /Decline|answer/.test(x.textContent);});return {txt:b?b.textContent:'',dis:!!(b&&b.disabled),dec:d?d.textContent:'',decDis:!!(d&&d.disabled),sheet:r?r.textContent:'',w:__co.writes.length,tx:__co.txN||0,st:__co.store[__co.pre+'co/h_slow'].data.status};})()`);
+  $2(`(function(){var X=__co;X.store[X.pre+'co/h_slow']={data:{id:'h_slow',title:'C4 attic fan',amountC:2500,kind:'change',status:'sent',no:17,rev:1,verifiedRev:1,verifiedTotal:2500},byUid:'uB',at:'__TS__',appV:'x'};X.fire();return true;})()`);
+  await sleep(20);$2("COH.openDetail('h_slow');true");
+  $2(`(function(){__co.writes.length=0;__co.txN=0;__co.hold=15000;return true;})()`);
+  $2(TOAST_ON);$2("COH.approve('h_slow');true");await sleep(700);
+  const C41=C4B();
+  t('C4: within 1 second of Approve on one bar the button reads "Sending your OK…" and is off',C41.txt===C4W[0]&&C41.dis&&C41.decDis,JSON.stringify(C41));
+  $2("COH.approve('h_slow');true");await sleep(50);
+  t('C4: a second tap while it is sending starts nothing',(C4B().tx||0)<=1&&J("__co.writes.length")===0,JSON.stringify(C4B()));
+  await sleep(9500);
+  const C42=C4B();const C4T=JSON.parse($2("JSON.stringify(window._simToasts)"));
+  t('C4: at 10 seconds the sheet says plainly the OK has not gone, and Approve is back on',C42.sheet.indexOf(C4W[1])>=0&&C42.txt==='Approve and sign'&&!C42.dis&&C42.st==='sent',JSON.stringify([C42,C4T]));
+  t('C4: the same line shows as a toast, for a homeowner who left the sheet',C4T.indexOf(C4W[1])>=0,JSON.stringify(C4T));
+  await sleep(5600);
+  const C43=C4B();const C4T2=JSON.parse($2(TOAST_OFF));
+  t('C4: when the server answers at 15 seconds, the OK that ran out of time does not land late',C43.st==='sent'&&C43.w===0,JSON.stringify(C43));
+  t('C4: and no second change order message turns up after the homeowner was told',C4T2.filter(function(m){return m!==C4W[1]&&/CO-|change order|Could not save|Updated|no longer open|approved|declined/i.test(m);}).length===0,JSON.stringify(C4T2));
+  /* signal back: the second try goes through, inside a transaction (a transaction is never queued, so it can never land hours later) */
+  $2("__co.hold=0;__co.writes.length=0;true");
+  $2(TOAST_ON);await $2("COH.approve('h_slow')");const C4T3=JSON.parse($2(TOAST_OFF));
+  const C44=C4B();
+  t('C4: with signal back, Approve again signs it, written in one transaction',C44.st==='approved'&&J("__co.writes")[0]==='set '+J("__co.pre")+'co/h_slow btx'&&J("__co.writes.length")===1&&C4T3.join('|').indexOf('approved')>=0,JSON.stringify([C44.st,J("__co.writes"),C4T3]));
+  /* no signal at all: Firestore gives up on its own with "unavailable" before the 10 seconds. The same plain line, not "Could not save". */
+  $2(`(function(){var X=__co;X.store[X.pre+'co/h_off']={data:{id:'h_off',title:'C4 porch rail',amountC:1200,kind:'change',status:'sent',no:20,rev:1,verifiedRev:1,verifiedTotal:1200},byUid:'uB',at:'__TS__',appV:'x'};X.fire();
+    X.rtx=Sync.db.runTransaction;Sync.db.runTransaction=function(){var e=new Error('Failed to get document because the client is offline.');e.code='unavailable';return Promise.reject(e);};X.writes.length=0;return true;})()`);
+  await sleep(20);$2("COH.openDetail('h_off');true");
+  $2(TOAST_ON);await $2("COH.approve('h_off')");const C4T5=JSON.parse($2(TOAST_OFF));$2("Sync.db.runTransaction=__co.rtx;true");
+  const C47=J(`(function(){var r=document.getElementById('cohRoot');var b=r&&r.querySelector('.btn-primary');return {txt:b?b.textContent:'',dis:!!(b&&b.disabled),sheet:r?r.textContent:''};})()`);
+  t('C4: when the phone itself says the server cannot be reached, the homeowner gets the same plain line and Approve back',C4T5.indexOf(C4W[1])>=0&&C47.sheet.indexOf(C4W[1])>=0&&C47.txt==='Approve and sign'&&!C47.dis&&J("__co.store[__co.pre+'co/h_off'].data.status")==='sent',JSON.stringify([C4T5,C47.txt,C47.dis]));
+  /* the builder changed it on the server, and this phone has not heard yet: the OK is refused before it is written, in the right words */
+  $2(`(function(){var X=__co;X.store[X.pre+'co/h_srv']={data:{id:'h_srv',title:'C4 skylight',amountC:3000,kind:'change',status:'sent',no:18,rev:1,verifiedRev:1,verifiedTotal:3000},byUid:'uB',at:'__TS__',appV:'x'};X.fire();return true;})()`);
+  await sleep(20);$2("COH.openDetail('h_srv');true");
+  $2(`(function(){var X=__co;var d=X.store[X.pre+'co/h_srv'].data;d.rev=2;d.amountC=3500;d.verifiedRev=2;d.verifiedTotal=3500;X.writes.length=0;return true;})()`);   /* no fire: this phone still shows revision 1 */
+  $2(TOAST_ON);await $2("COH.approve('h_srv')");const C4T4=JSON.parse($2(TOAST_OFF));
+  t('C4: an OK for a revision the server has moved past writes nothing and says "Updated — needs your OK again"',J("__co.store[__co.pre+'co/h_srv'].data.status")==='sent'&&J("__co.writes.length")===0&&C4T4.join('|').indexOf('Updated — needs your OK again')>=0,JSON.stringify(C4T4));
+  /* decline: the same path, with the time limit cut short so the sim does not wait another 10 seconds */
+  $2(`(function(){var X=__co;X.store[X.pre+'co/h_slow2']={data:{id:'h_slow2',title:'C4 garage door',amountC:4000,kind:'change',status:'sent',no:19,rev:1,verifiedRev:1,verifiedTotal:4000},byUid:'uB',at:'__TS__',appV:'x'};X.fire();return true;})()`);
+  await sleep(20);$2("COH.openDetail('h_slow2');true");
+  $2("__co.writes.length=0;__co.hold=1500;COH.limitMs=300;true");
+  $2(TOAST_ON);$2("COH._decline('h_slow2','Too much');true");await sleep(100);
+  const C45=J(`(function(){var r=document.getElementById('cohRoot');var bs=Array.prototype.map.call(r.querySelectorAll('button'),function(x){return x.textContent+(x.disabled?'(off)':'');});return bs;})()`);
+  t('C4: Decline on one bar shows "Sending your answer…" with both buttons off',C45.indexOf(C4W[2]+'(off)')>=0&&C45.indexOf('Approve and sign(off)')>=0,JSON.stringify(C45));
+  await sleep(400);
+  const C46=J("document.getElementById('cohRoot').textContent");
+  t('C4: when the decline runs out of time the sheet says the answer has not gone',C46.indexOf(C4W[3])>=0,C46.slice(0,400));
+  await sleep(1300);$2(TOAST_OFF);
+  t('C4: and the decline that ran out of time does not land late',J("__co.store[__co.pre+'co/h_slow2'].data.status")==='sent'&&J("__co.writes.length")===0,J("JSON.stringify(__co.writes)"));
+  $2("__co.hold=0;COH.limitMs=10000;closeInfo();COH._open=null;true");
   /* builder sees the decision */
   $2(`(function(){var X=__co;X.role='builder';Sync.uid='uB';state.session={role:'builder',name:'Dean Walsh',auth:{uid:'uB'}};return true;})()`);
   $2("CO._unsub={};CO._rows={};CO._view=null;CO.open();true");await sleep(30);
@@ -8741,8 +8802,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.596.0 and The contract total stays off the house record crews download",/^2\.596\.0 - The contract total stays off the house record crews download$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.596.0'&&/CACHE\s*=\s*'plumb-v2\.596\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.597.0 and A homeowner OK on a change order says it is sending",/^2\.597\.0 - A homeowner OK on a change order says it is sending$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.597.0'&&/CACHE\s*=\s*'plumb-v2\.597\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9302,8 +9363,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.596.0 - The contract total stays off the house record crews download with no apostrophe, semicolon or backslash",/^2\.596\.0 - The contract total stays off the house record crews download/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.596.0'&&/CACHE\s*=\s*'plumb-v2\.596\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800183600000);
+t("11: version starts 2.597.0 - A homeowner OK on a change order says it is sending with no apostrophe, semicolon or backslash",/^2\.597\.0 - A homeowner OK on a change order says it is sending/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.597.0'&&/CACHE\s*=\s*'plumb-v2\.597\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800187200000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

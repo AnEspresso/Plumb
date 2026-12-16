@@ -5304,7 +5304,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.596.0 - The contract total stays off the house record crews download';   /* 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.597.0 - A homeowner OK on a change order says it is sending';   /* 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -5324,8 +5324,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800187200000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.596.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800190800000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.597.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -12590,7 +12590,12 @@ const PAST={_sites:{},_data:{},_err:{},_open:null,
     try{const blob=new Blob([t],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='siteplumb-'+String((this._sites[sid]||{}).street||sid).replace(/[^A-Za-z0-9]+/g,'-').toLowerCase()+'-money.txt';document.body.appendChild(a);a.click();a.remove();}
     catch(e){toast('Could not download on this device');}},
 };
-const COH={_rows:{},_unsub:{},_err:{},_cons:{},_open:null,_busy:{},_opened:{},_slow:false,
+/* C4 (2.597.0, #289) placeholder words, for Agency: a homeowner's answer on a change order with one bar of signal. */
+const COH_SENDING_OK='Sending your OK\u2026';
+const COH_SENDING_NO='Sending your answer\u2026';
+const COH_NO_SIGNAL_OK='No signal right now. Your OK has not gone yet. Try again with a bar of signal.';
+const COH_NO_SIGNAL_NO='No signal right now. Your answer has not gone yet. Try again with a bar of signal.';
+const COH={_rows:{},_unsub:{},_err:{},_cons:{},_open:null,_sending:{},_try:{},_late:{},limitMs:10000,_opened:{},_slow:false,
   allowed(p){try{p=p||clientProj();return !!(PaperTrail.on&&p&&typeof Sync!=='undefined'&&Sync.ready()&&Sync.mode==='live'&&Sync.uid&&siteRoleFor(p)==='client'&&(state.session||{}).role==='client');}catch(e){return false;}},
   col(sid){return CO.col(sid);},
   list(sid){return (this._rows[String(sid)]||[]).slice();},
@@ -12631,11 +12636,12 @@ const COH={_rows:{},_unsub:{},_err:{},_cons:{},_open:null,_busy:{},_opened:{},_s
       +(r.note?'<p class="mt-2">'+esc(r.note)+'</p>':'')+(r.days?'<div class="meta">'+esc(CO.daysText(r.days))+'</div>':'');
     if(changed)h+='<div class="meta c-clay mt-2">Updated \u2014 needs your OK again</div>';
     if(sent){
-      const ok=this.verified(r);
+      const ok=this.verified(r);const key=String(p.id)+':'+r.id;const sending=this._sending[key],late=this._late[key]&&this._late[key].rev===r.rev?this._late[key].kind:'';   /* C4: sending now, or told it has not gone */
       h+='<div class="meta mt-2">'+esc(this.sentence(r))+'</div>'
-        +'<button class="b1 b-go w-full mt-1 btn btn-primary"'+(ok?'':' disabled aria-busy="true"')+' onclick="COH.approve(\''+esc(r.id)+'\')">'+(ok?'Approve and sign':'Checking\u2026')+'</button>'
+        +'<button class="b1 b-go w-full mt-1 btn btn-primary"'+(ok&&!sending?'':' disabled aria-busy="true"')+' onclick="COH.approve(\''+esc(r.id)+'\')">'+(sending==='approve'?esc(COH_SENDING_OK):ok?'Approve and sign':'Checking\u2026')+'</button>'
+        +(late&&!sending?'<div class="meta c-clay mt-1" role="status">'+esc(late==='approve'?COH_NO_SIGNAL_OK:COH_NO_SIGNAL_NO)+'</div>':'')
         +(ok||!this._slow?'':'<div class="meta">This one is taking longer than usual. Ask your builder to check it.</div>')
-        +'<button class="add-sub-btn mt-2 btn btn-secondary" onclick="COH.decline(\''+esc(r.id)+'\')">Decline</button>';
+        +'<button class="add-sub-btn mt-2 btn btn-secondary"'+(sending?' disabled':'')+' onclick="COH.decline(\''+esc(r.id)+'\')">'+(sending==='decline'?esc(COH_SENDING_NO):'Decline')+'</button>';
       if(!ok&&!this._slowT){this._slowT=setTimeout(()=>{this._slowT=null;this._slow=true;try{if(this._open)this.drawDetail();}catch(e){}},15000);}
     }else if(r.status==='approved'&&r.approvedVia==='paper'){
       h+='<div class="meta mt-2">Approved'+(this.when(r.decidedAt)?' \u00b7 '+esc(this.when(r.decidedAt)):'')+'</div><div class="meta">Signed on paper \u00b7 photo</div>'+(r.sentence?'<div class="meta">'+esc(r.sentence)+'</div>':'')+'<div class="meta">Not you? Tell your builder.</div>';
@@ -12660,9 +12666,9 @@ const COH={_rows:{},_unsub:{},_err:{},_cons:{},_open:null,_busy:{},_opened:{},_s
     if(!CO.online()){toast('Needs a connection \u2014 try again with a bar of signal');return;}
     try{await Sync.db.collection('sites').doc(sid).collection('consent').doc(String(Sync.uid)).set(Object.assign({agreed:true,textV:CONSENT_TEXT_V},CO.stamp()));this._cons[sid]=true;this.drawDetail();}
     catch(e){toast('Could not save \u2014 try again with a bar of signal');try{trapError('caught',String((e&&e.message)||e),'COH.agree');}catch(x){}}},
-  fail(sid,id,rev,e){const r=this.row(sid,id);
-    if(!r||r.status!=='sent')toast('This change order is no longer open');
-    else if(r.rev!==rev)toast('Updated \u2014 needs your OK again');
+  fail(sid,id,rev,e){const r=this.row(sid,id);const srv=(e&&e.code==='coh-changed')?e:null;   /* C4: what the server holds, even before this phone hears of it */
+    if(srv?srv.status!=='sent':(!r||r.status!=='sent'))toast('This change order is no longer open');
+    else if(srv||r.rev!==rev)toast('Updated \u2014 needs your OK again');
     else toast((e&&e.code)==='permission-denied'?'Could not save \u2014 ask your builder to check your access':'Could not save \u2014 try again with a bar of signal');
     try{trapError('caught',String((e&&e.message)||e),'COH');}catch(x){}
     try{this.drawDetail();}catch(x){}},
@@ -12672,10 +12678,38 @@ const COH={_rows:{},_unsub:{},_err:{},_cons:{},_open:null,_busy:{},_opened:{},_s
     if(!CO.online()){toast('Needs a connection \u2014 try again with a bar of signal');return;}
     if(!this._cons[sid]){this.consentScreen(id);return;}
     if(this._open&&this._open.seen!==r.rev){this._open.seen=r.rev;this.drawDetail();return;}   /* the builder changed it since it was opened: show the new one first */
-    const key=sid+':'+id;if(this._busy[key])return;this._busy[key]=1;
-    try{await this.col(sid).doc(id).set(Object.assign({data:{status:'approved',decidedAt:CO.ts(),decidedBy:String(Sync.uid),decidedRev:r.rev,decidedName:this.myName(p),decidedRole:'client',sentence:this.sentence(r)}},CO.outer()),{merge:true});
-      toast(CO.label(r.no)+' approved');try{logEvent('coApproved',CO.label(r.no));}catch(x){}}
-    catch(e){this.fail(sid,id,r.rev,e);}finally{delete this._busy[key];}},
+    if(await this.decide(p,r,'approve',{status:'approved',decidedAt:CO.ts(),decidedBy:String(Sync.uid),decidedRev:r.rev,decidedName:this.myName(p),decidedRole:'client',sentence:this.sentence(r)})){
+      toast(CO.label(r.no)+' approved');this.note('coApproved',CO.label(r.no));}},
+  /* C4 (2.597.0, #289): a homeowner's Approve or Decline goes now or not at all. It is written in a transaction that first reads
+     the change order from the server and writes only if it is still sent at the same revision. Firestore never queues a
+     transaction on the phone, so an OK given on one bar cannot land hours later against a changed price. The button says it is
+     sending at once. After limitMs with no answer, the homeowner is told it has not gone and the button comes back; that try is
+     dropped, so if the server answers its read later it writes nothing. True only when the server took it. */
+  async decide(p,r,kind,data){const sid=String(p.id),id=r.id,rev=r.rev,key=sid+':'+id;
+    if(this._sending[key])return false;   /* one try at a time: a second tap while it sends does nothing */
+    const me={dead:false};this._sending[key]=kind;this._try[key]=me;delete this._late[key];
+    this.redraw();
+    const ref=this.col(sid).doc(id);let timer=null;
+    const done=()=>{clearTimeout(timer);if(this._try[key]===me){delete this._sending[key];delete this._try[key];}};
+    try{
+      const run=Promise.resolve().then(()=>Sync.db.runTransaction(async tx=>{const s=await tx.get(ref);
+        if(me.dead)throw Object.assign(new Error('the time limit passed before the server answered'),{code:'coh-late'});
+        const d=(s&&s.exists)?((s.data()||{}).data||{}):{};
+        if(d.status!=='sent'||d.rev!==rev)throw Object.assign(new Error('changed on the server'),{code:'coh-changed',status:d.status||'',rev:d.rev});
+        tx.set(ref,Object.assign({data:data},CO.outer()),{merge:true});}));
+      const limit=new Promise(res=>{timer=setTimeout(()=>res('late'),this.limitMs);});
+      const out=await Promise.race([run.then(()=>'ok'),limit]);
+      if(out==='late'){me.dead=true;done();
+        /* a late refusal is not shown (the homeowner was already told); a late success shows itself through the listener */
+        run.catch(e=>{if(!(e&&e.code==='coh-late'))this.note('coLateRefused',String((e&&e.code)||(e&&e.message)||e).slice(0,80));});
+        this.noSignal(key,kind,r);return false;}
+      done();this.redraw();return true;}
+    catch(e){done();
+      if(e&&(e.code==='unavailable'||e.code==='deadline-exceeded')){this.noSignal(key,kind,r);return false;}   /* the phone gave up on the server before the limit: the same plain line */
+      this.fail(sid,id,rev,e);return false;}},
+  noSignal(key,kind,r){this._late[key]={kind:kind,rev:r.rev};toast(kind==='approve'?COH_NO_SIGNAL_OK:COH_NO_SIGNAL_NO);this.note('coNoSignal',kind+' '+CO.label(r.no));this.redraw();},
+  redraw(){try{this.drawDetail();}catch(e){try{trapError('caught',String((e&&e.message)||e),'COH.redraw');}catch(x){console.warn('[SitePlumb] COH.redraw',x);}}},
+  note(type,detail){try{logEvent(type,detail);}catch(e){console.warn('[SitePlumb] logEvent',e);}},
   decline(id){if(moneyUpdateGate())return;const p=clientProj();if(!p)return;const r=this.row(String(p.id),id);if(!r||r.status!=='sent')return;
     openPrompt({title:'Decline '+CO.label(r.no),body:'You can add a reason for your builder. It is optional.',placeholder:'Reason (optional)',okLabel:'Decline',onOk:(v)=>this._decline(id,v)});},
   async _decline(id,note){const p=clientProj();if(!p)return;const sid=String(p.id);const r=this.row(sid,id);if(!r||r.status!=='sent')return;
@@ -12683,8 +12717,7 @@ const COH={_rows:{},_unsub:{},_err:{},_cons:{},_open:null,_busy:{},_opened:{},_s
     if(!this._cons[sid]){this.consentScreen(id);return;}
     const data={status:'declined',decidedAt:CO.ts(),decidedBy:String(Sync.uid),decidedRev:r.rev,decidedName:this.myName(p),decidedRole:'client'};
     const n=String(note||'').trim().slice(0,500);if(n)data.declineNote=n;
-    try{await this.col(sid).doc(id).set(Object.assign({data:data},CO.outer()),{merge:true});toast(CO.label(r.no)+' declined');}
-    catch(e){this.fail(sid,id,r.rev,e);}}
+    if(await this.decide(p,r,'decline',data))toast(CO.label(r.no)+' declined');}
 };
 /* 2.579.0 (Agency 12/7, row 3): what a person is told when the cloud refuses a read. Two words by role, word for word:
    a builder is pointed to support, a crew or homeowner to their builder. The sim reads this and the toast that calls it. */
