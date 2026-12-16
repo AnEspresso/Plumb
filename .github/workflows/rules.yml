@@ -48,9 +48,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Node 24: the Node the functions run on (functions/package.json engines) and one the root test packages support.
+      # On Node 20 jsdom 31 (rulescheck.js boots the app with it since 2.596.0) crashed as it loaded, so the whole suite
+      # died before a rules line ran. scripts/harness-tests/workflowNodeEngines.test.js now refuses that pairing.
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: |
             package-lock.json
