@@ -63,9 +63,12 @@ const EXPECT = {
   unreadable:       { pushes: [['unreadable', 'Claude run ended', 4]], wakes: [] },
   pr_open:          { pushes: [], wakes: ['pr_open'] },   // 12/16 4:11 PM: every finished run wakes the coordinator once
   not_claude:       { pushes: [], wakes: [] },
-  idle_nothing:     { pushes: [['idle', 'Claude is idle', 3]], wakes: ['pr_open'] },
-  idle_waiting:     { pushes: [['idle', 'Claude is idle', 3]], wakes: ['pr_open'] },
-  failed_then_idle: { pushes: [['run_failed', 'Run failed: ', 4], ['idle', 'Claude is idle', 3]], wakes: ['failed'] },
+  // 12/16 6:30 PM ET: "Claude is idle" is sent by the hourly sweep after 20 quiet minutes, never at a run end
+  idle_nothing:     { pushes: [['idle', 'Claude is idle', 3]], wakes: [] },
+  idle_waiting:     { pushes: [['idle', 'Claude is idle', 3]], wakes: [] },
+  idle_too_soon:    { pushes: [], wakes: [] },
+  idle_next_item_started: { pushes: [], wakes: [] },
+  failed_then_idle: { pushes: [['run_failed', 'Run failed: ', 4]], wakes: ['failed'] },
   auto_merged:      { pushes: [['auto_merged', 'Merged: ', 2]], wakes: ['auto_merged'] },
   merged_by_peter:  { pushes: [], wakes: [] },
   not_started:      { pushes: [['not_started', 'Run has not started', 4]], wakes: [] },
@@ -249,13 +252,36 @@ const EXPECT = {
   /* 12/15 8:01 PM: "no work running" (the box) and "Claude is idle" (here) buzzed together, and an hour later the sweep would
    * have sent "Claude is idle: nothing queued" a second time. There is ONE idle alert, the run-end one that lists the open pull
    * requests waiting. The sweep never sends an idle alert of its own. */
-  t('idle (sweep): an hour after the last run ended, with the last sweep an hour ago, there is no second idle alert', (await go(is, { world: endedAgo(is, 65, 60) })).res.pushes.length === 0);
+  /* 12/16 6:30 PM ET: "Claude is idle" fired in the few minutes between queued items. It is now sent only by the sweep, after 20
+   * continuous minutes with no Claude run running or queued, and once (the 20 minute mark falls in one sweep's window). */
+  const idn = notify.CASES.find((c) => c.id === 'idle_nothing');
+  const idleAt = async (mins, prevMins) => (await go(idn, { world: endedAgo(idn, mins, prevMins) })).res.pushes.filter((x) => x.row === 'idle').length;
+  t('idle >= 20 min: the last run ended 25 minutes ago, nothing queued: one idle push', await idleAt(25, 60) === 1);
+  t('idle >= 20 min: exactly 20 minutes counts', await idleAt(20, 60) === 1);
+  t('idle < 20 min: the last run ended 19 minutes ago: no idle push', await idleAt(19, 60) === 0);
+  t('idle < 20 min: ended 5 minutes ago: no idle push', await idleAt(5, 60) === 0);
+  t('idle: the sweep after the 20 minute mark (previous sweep 30 minutes ago) sends no second idle push', await idleAt(66, 30) === 0);
+  t('idle: a run started inside the 20 minutes (the next item is queued): no idle push, and no webhook either', await (async () => {
+    const c = notify.CASES.find((x) => x.id === 'idle_next_item_started');
+    const r = await go(c);
+    return r.res.pushes.length === 0 && r.cap.sent.length === 0;
+  })());
+  t('idle: a run in progress (not just queued) means no idle push', await (async () => {
+    const w = clone(idn.world); w.workflowRuns['claude-run.yml'].push({ id: 8888, name: 'Claude run', status: 'in_progress', conclusion: null, run_attempt: 1, html_url: 'https://github.com/o/r/actions/runs/8888', display_title: 'Claude run', event: 'workflow_dispatch', created_at: new Date(idn.now - 3 * 60000).toISOString(), run_started_at: new Date(idn.now - 3 * 60000).toISOString(), updated_at: new Date(idn.now - 1 * 60000).toISOString() });
+    return (await go(idn, { world: w })).res.pushes.filter((x) => x.row === 'idle').length === 0;
+  })());
+  t('idle: a run END sends no idle push at all, however quiet the queue (the gap between two items buzzes nobody)', await (async () => {
+    const c = notify.CASES.find((x) => x.id === 'failed_then_idle');
+    return !(await go(c)).res.pushes.some((x) => /idle/i.test(x.title));
+  })());
+  t('idle (sweep): an hour after the last run ended, with the last sweep an hour ago, the idle push was due in between: it is sent once, by this sweep', (await go(is, { world: endedAgo(is, 65, 60) })).res.pushes.map((x) => x.row).join() === 'idle');
+  t('idle (sweep): an hour after the last run ended, with the last sweep 30 minutes ago, there is no second idle alert', (await go(is, { world: endedAgo(is, 65, 30) })).res.pushes.length === 0);
   t('idle (sweep): the same a few hours on sends only the "no Claude run" line, never an idle line', !(await go(wr, { world: endedAgo(wr, 185, 60) })).res.pushes.some((x) => /idle/i.test(x.title)));
-  t('idle (sweep): not yet an hour idle, nothing', (await go(is, { world: endedAgo(is, 30, 60) })).res.pushes.length === 0);
+  t('idle (sweep): 30 minutes idle: the idle push is due and sent', (await go(is, { world: endedAgo(is, 30, 60) })).res.pushes.map((x) => x.row).join() === 'idle');
   {
     const sweepRows = new Set();
     for (const c of notify.CASES) { const r = await go(c); r.res.pushes.forEach((x) => { if (/idle/i.test(x.title)) sweepRows.add(`${c.env.EVENT_NAME}:${x.row}`); }); }
-    t('idle: across the whole case table the only idle alert is the run-end one (row idle), and no sweep sends one', [...sweepRows].every((x) => /^workflow_run:idle$/.test(x)) && sweepRows.size === 1, [...sweepRows].join());
+    t('idle: across the whole case table the only idle alert comes from the sweep (row idle), and no run end sends one', [...sweepRows].every((x) => /^schedule:idle$/.test(x)) && sweepRows.size === 1, [...sweepRows].join());
   }
   t('idle: the one idle alert names each open pull request that waits for Peter (so no second alert is needed to say it)', /#12 waiting for your OK/.test(((await go(notify.CASES.find((c) => c.id === 'idle_waiting'))).res.pushes.find((x) => x.row === 'idle') || {}).message || ''));
   t('no run in 3 hours: last run ended 3 hours 5 minutes ago: alert, and not also the idle line (that was an hour 5 ago)', (await go(wr, { world: endedAgo(wr, 185, 60) })).res.pushes.map((x) => x.row).join() === 'no_run');
@@ -464,10 +490,10 @@ const EXPECT = {
     const r = await go(c, { world: w, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
     return r.res.code === 1 && !JSON.stringify(w.comments).includes('siteplumb-notify');
   })());
-  t('no wake for the row (a draft, a long-run item): the alert marker is still written, nothing to retry', await (async () => {
+  t('no wake and no push for a draft that turned green: nothing to send, nothing to retry', await (async () => {
     const w = clone(rdy.world); w.prs[0].isDraft = true;
     const r = await go(rdy, { world: w });
-    return r.res.code === 0 && /siteplumb-notify sha=/.test(JSON.stringify(w.comments));
+    return r.res.code === 0 && r.res.pushes.length === 0;
   })());
   t('wake refused: no secret or topic in the log', !rFail.logs.join('\n').includes(TOPIC));
   const wOk = clone(rdy.world);
@@ -601,8 +627,8 @@ const EXPECT = {
     const w = clone(c.world); w.prs = [draftPr(40, W_SHA)]; w.checkRuns = { [W_SHA]: greenAt(DAY) };
     const r1 = await go(c, { world: w });
     const h1 = realWakes(r1.cap);
-    t('idle: a draft turns green with no Claude run running or queued: the phone push AND one webhook POST, status idle, naming the draft',
-      r1.res.pushes.some((p) => p.row === 'ready') && h1.length === 1 && h1[0].status === 'idle' && h1[0].pr_url === 'https://github.com/o/r/pull/40' && /#40/.test(h1[0].note || ''), JSON.stringify(h1));
+    t('draft checks passed: NO phone push (ntfy not called), but the coordinator webhook IS called: one POST, status idle, naming the draft',
+      r1.res.pushes.length === 0 && r1.cap.sent.length === 0 && !r1.logs.some((l) => /Draft checks passed/.test(l)) && h1.length === 1 && h1[0].status === 'idle' && h1[0].pr_url === 'https://github.com/o/r/pull/40' && /#40/.test(h1[0].note || ''), JSON.stringify(h1));
     const r2 = await go(c, { world: w });
     t('idle: the same waiting set again sends no webhook POST', realWakes(r2.cap).length === 0, JSON.stringify(realWakes(r2.cap)));
     const sw = { env: { EVENT_NAME: 'schedule', REPO: 'o/r', NOTIFY_RUN_ID: '5000' }, world: w, now: DAY };
