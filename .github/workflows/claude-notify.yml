@@ -59,14 +59,16 @@ permissions:
 # One notify run per ended Claude run attempt, and one at a time per commit for checks (the newest waiting run
 # always runs, and it sees every check). Never cancelled in progress, so no alert is dropped.
 concurrency:
-  group: claude-notify-${{ github.event_name == 'workflow_run' && (contains(fromJSON('["Claude run","Claude issue","Claude queue"]'), github.event.workflow_run.name) && format('run-{0}-{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || format('sha-{0}', github.event.workflow_run.head_sha)) || github.event_name }}
+  group: claude-notify-${{ github.event_name == 'workflow_run' && ((startsWith(github.event.workflow_run.name, 'Claude run') || startsWith(github.event.workflow_run.name, 'Claude issue') || startsWith(github.event.workflow_run.name, 'Claude queue')) && format('run-{0}-{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || format('sha-{0}', github.event.workflow_run.head_sha)) || github.event_name }}
   cancel-in-progress: false
 
 jobs:
   notify:
     # Main only. For workflow_run: a Claude workflow, or a check on a claude/ branch in this repository (never a
-    # fork). Written as not(workflow_run and neither), so the main gate is joined with && only.
-    if: github.ref == 'refs/heads/main' && !(github.event_name == 'workflow_run' && !contains(fromJSON('["Claude run","Claude issue","Claude auto-merge","Claude queue"]'), github.event.workflow_run.name) && !(startsWith(github.event.workflow_run.head_branch, 'claude/') && github.event.workflow_run.head_repository.full_name == github.repository))
+    # fork). Written as not(workflow_run and neither), so the main gate is joined with && only. A Claude run name is
+    # matched by its start, not exactly: a label makes it "Claude run <label>" and the queue's run name is "Claude queue <event>"
+    # (12/16: labeled runs were skipped here, so a failed one woke nobody). scripts/workflowGuard.test.js starts the event.
+    if: github.ref == 'refs/heads/main' && !(github.event_name == 'workflow_run' && !startsWith(github.event.workflow_run.name, 'Claude run') && !startsWith(github.event.workflow_run.name, 'Claude issue') && !startsWith(github.event.workflow_run.name, 'Claude queue') && github.event.workflow_run.name != 'Claude auto-merge' && !(startsWith(github.event.workflow_run.head_branch, 'claude/') && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

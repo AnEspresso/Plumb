@@ -66,13 +66,18 @@ const digestLib = require('./longRunDigest.js');
 const { isBlocker } = require('./problemBlockers.js');
 
 const CLAUDE_WORKFLOWS = { 'Claude run': 'claude-run.yml', 'Claude issue': 'claude-issue.yml' };
+/* The name of an ended run is its run name, not the workflow name: a label makes it "Claude run <label>" (claude-run.yml) and the
+ * long-run engine's is "Claude queue <event>" (claude-queue.yml). 12/16: matching the whole name skipped every labeled run, so a
+ * labeled run that failed woke nobody. wfKind gives the workflow a run name belongs to, or '' (a check workflow). */
+const WF_KINDS = ['Claude run', 'Claude issue', 'Claude queue', 'Claude auto-merge'];
+const wfKind = (name) => WF_KINDS.find((k) => name === k || String(name || '').startsWith(k + ' ')) || '';
 const AUTOMERGE = 'Claude auto-merge';
 const QUEUE = 'Claude queue';
 const NOTIFY_FILE = 'claude-notify.yml';
 const MIN = 60000;
 const LIMIT = { stepMin: 75, jobMin: 90, queuedMin: 10, stuckMin: 95, noChecksMin: 10, checksStuckMin: 45, settleMin: 5, mergedLookbackMin: 120, firstWindowMin: 65, maxWindowMin: 24 * 60,
   remindFirstMin: 120, remindEveryMin: 240, noRunEveryMin: 180,
-  stalledMin: L.RULES.stalledMin, overdueMin: 60, lateDigestMin: 30, ledgerLookbackMin: 36 * 60, dayOffLookbackMin: 16 * 60 };
+  stalledMin: L.RULES.stalledMin, overdueMin: 60, lateDigestMin: 30, digestHoldMin: 90, ledgerLookbackMin: 36 * 60, dayOffLookbackMin: 16 * 60 };
 const { LOW, NORMAL, HIGH, TOPIC_OK, detroitHour, isQuiet, priorityFor, ntfyPost } = ntfy;
 const REPO_OK = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const BRANCH_OK = /^[A-Za-z0-9._/-]{1,200}$/;
@@ -323,6 +328,16 @@ async function notify(env, deps) {
   /* The long runs, read once per pass. `holding` is true while one is open or its digest is built and not yet sent.
    * `quietStart` is 11 PM when the newest long run, started in the last 16 hours, was started with a day off tomorrow (it covers that night only). */
   let lrCache = null;
+  /* A built digest that is not marked sent holds item pushes only until it is due (built now, or 6 AM when built in quiet hours) plus
+   * LIMIT.digestHoldMin, enough for the queue pass or the hourly sweep to send it. After that it is overdue: the sweep still sends it,
+   * late, but it no longer holds every ordinary alert and coordinator wake. 12/16: two closed ledgers with a built digest and no
+   * "digest sent" marker held a ready pull request for hours, with no push and no wake. */
+  function digestHolds(l) {
+    const g = l.state.digest;
+    if (!g || l.sent || now - g.builtAt > LIMIT.ledgerLookbackMin * MIN) return false;
+    const dueAt = ntfy.isQuiet(g.builtAt, l.state.quietStartHour) ? dt.nextAt(g.builtAt, 6, 0) : g.builtAt;
+    return now <= dueAt + LIMIT.digestHoldMin * MIN;
+  }
   function getLr() {
     if (lrCache) return lrCache;
     const ledgers = a.ledgers().map((row) => ({ number: row.number, state: L.decode(row.body) })).filter((x) => x.state);
@@ -331,7 +346,7 @@ async function notify(env, deps) {
     lrCache = {
       ledgers,
       quietStart: fresh.length && fresh[0].state.quietStartHour === 23 ? 23 : 22,
-      holding: ledgers.some((l) => l.state.status === 'open' || (l.state.digest && !l.sent && now - l.state.digest.builtAt <= LIMIT.ledgerLookbackMin * MIN)),
+      holding: ledgers.some((l) => l.state.status === 'open' || digestHolds(l)),
     };
     return lrCache;
   }
@@ -404,9 +419,12 @@ async function notify(env, deps) {
     if (a.comments(pr.number).some((c) => String(c && c.body || '').includes(marker))) { d.log(`#${pr.number}: already sent (${decision.row})`); return; }
     const okSent = decision.push ? await deliver(late(decision.push, isLate), decision.row) : false;
     const woke = await sendWake(decision.wake);
-    if (okSent) {
+    // A refused coordinator wake (woke === false) leaves NO marker, even when the phone push went through: a marker would make
+    // the hourly check think this commit was fully sent, and the wake would never be retried. The retry sends the phone push again
+    // (labelled late); that is the price of a coordinator that is never silently left out. A row with no wake (null) is marked as before.
+    if (okSent && woke !== false) {
       // The old ping marker too, once the coordinator really was woken for a ready or failed pull request: the box sweep
-      // (scripts/sweepUnreported.js) reads it. A failed wake leaves it out, so that sweep reports the pull request.
+      // (scripts/sweepUnreported.js) reads it.
       const old = woke === true && pr.headRefOid && ['ready', 'failed'].includes(decision.wake.status) ? `\n${ping.MARKER(pr.headRefOid)}\nCoordinator woken (${decision.wake.status}).` : '';
       try { a.comment(pr.number, `${marker}\nPhone alert sent: ${decision.row}.${old}`); } catch (e) { d.log(`#${pr.number}: sent, but the marker comment could not be written, so the sweep may send it again`); }
     }
@@ -526,7 +544,7 @@ async function notify(env, deps) {
 
   const event = env.EVENT_NAME || '';
   if (event === 'workflow_run') {
-    const name = env.WF_NAME || '';
+    const name = wfKind(env.WF_NAME || '');
     if (name === QUEUE) {
       await queueEnd();
     } else if (CLAUDE_WORKFLOWS[name]) {
@@ -574,7 +592,9 @@ async function notify(env, deps) {
     // A run end whose notify run did not succeed: send its alert now, labelled late.
     for (const r of all.filter((x) => x.status === 'completed')) {
       if (!crossed(ms(r.updated_at) + LIMIT.settleMin * MIN)) continue;
-      const done = notifyRuns.some((n) => n.event === 'workflow_run' && n.conclusion === 'success' && n.display_title === `Claude notify ${r.wf} ${r.id}`);
+      // The notify run is titled with the run name, so a labeled run has the label in it.
+      const titles = [`Claude notify ${r.wf} ${r.id}`, `Claude notify ${r.name} ${r.id}`];
+      const done = notifyRuns.some((n) => n.event === 'workflow_run' && n.conclusion === 'success' && titles.includes(n.display_title));
       if (!done) await runEnd(String(r.id), r.run_attempt || 1, true);
     }
     const running = all.filter((x) => x.status === 'in_progress');

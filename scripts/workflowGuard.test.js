@@ -562,6 +562,41 @@ const TIMEOUT_REQUIRED = fs.readdirSync(path.join(__dirname, '..', '.github', 'w
  *   - its token reads and writes only one marker comment; it never pushes, merges, approves, cancels or starts
  *     a workflow. */
 const NOTIFY_SECRETS_OK = ['NTFY_TOPIC', 'SITEPLUMB_WORK_READY_SECRET'];
+/* Evaluate the small part of the Actions expression language the notifier's job if: and concurrency group use (contains, startsWith,
+ * format, fromJSON, ==, !=, !, && and ||), against a fake workflow_run event. Why: on 12/16 the job if: listed the run names
+ * exactly, so "Claude run <label>" and "Claude queue ..." were skipped (a label puts the label in the run name) and a labeled run
+ * that failed woke nobody. A check that only reads the text cannot see that; this one starts the event. Returns undefined if
+ * the expression uses anything else, so a new function cannot pass by being unreadable. */
+function evalActionsExpr(expr, ev) {
+  const ctx = { 'github.ref': ev.ref || 'refs/heads/main', 'github.event_name': ev.event || 'workflow_run', 'github.repository': ev.repo || 'o/r', 'github.event.workflow_run.name': ev.name, 'github.event.workflow_run.id': ev.id || 1001, 'github.event.workflow_run.run_attempt': ev.attempt || 1, 'github.event.workflow_run.head_branch': ev.branch || 'main', 'github.event.workflow_run.head_sha': ev.sha || 'c3'.repeat(20), 'github.event.workflow_run.head_repository.full_name': ev.headRepo || 'o/r' };
+  let js = String(expr).replace(/^\s*\$\{\{|\}\}\s*$/g, '');
+  const lits = [];
+  js = js.replace(/'((?:[^']|'')*)'/g, (m, x) => { lits.push(x.replace(/''/g, "'")); return `__s${lits.length - 1}__`; });
+  if (/[;`\\]|=>|\bfunction\b/.test(js)) return undefined;
+  js = js.replace(/github(?:\.[A-Za-z_]+)+/g, (m) => (m in ctx ? `__c[${JSON.stringify(m)}]` : '__bad__'));
+  if (/__bad__/.test(js)) return undefined;
+  js = js.replace(/__s(\d+)__/g, (m, i) => JSON.stringify(lits[Number(i)]));
+  js = js.replace(/\b(contains|startsWith|format|fromJSON)\(/g, '__f.$1(');
+  js = js.replace(/(?<![=!<>])==(?!=)/g, '===').replace(/!=(?!=)/g, '!==');
+  if (/[A-Za-z_]\w*\s*\(/.test(js.replace(/__f\.(contains|startsWith|format|fromJSON)\(/g, '('))) return undefined;
+  const lower = (x) => String(x).toLowerCase();
+  const f = {
+    fromJSON: (x) => JSON.parse(x),
+    contains: (a, b) => (Array.isArray(a) ? a.some((x) => lower(x) === lower(b)) : lower(a).includes(lower(b))),
+    startsWith: (a, b) => lower(a).startsWith(lower(b)),
+    format: (fmt, ...args) => String(fmt).replace(/\{(\d+)\}/g, (m, i) => String(args[Number(i)])),
+  };
+  try { return new Function('__c', '__f', `return (${js});`)(ctx, f); } catch (e) { return undefined; }
+}
+const NOTIFY_STARTS = [
+  ['Claude run', 'a plain Claude run'],
+  ['Claude run step5-coordinator-wake', 'a labeled Claude run (the label is part of the run name)'],
+  ['Claude run lr1-sonnet', 'a long-run item'],
+  ['Claude issue', 'a Claude issue run'],
+  ['Claude queue schedule', 'a long-run engine pass (its run name has the event after Claude queue)'],
+  ['Claude queue workflow_dispatch', 'a long-run form submission'],
+  ['Claude auto-merge', 'an auto-merge run'],
+];
 const workflowList = (body) => { const m = body.match(/workflows:\s*\[([^\]]*)\]/); return m ? m[1].split(',').map((s) => s.trim().replace(/^["']|["']$/g, '')).filter(Boolean) : []; };
 function checkClaudeNotify(src, amSrc) {
   const lines = src.replace(/\r\n/g, '\n').split('\n');
@@ -596,6 +631,23 @@ function checkClaudeNotify(src, amSrc) {
     const tm = (kids.find((c) => c.key === 'timeout-minutes') || { value: '' }).value;
     if (!/^\d+$/.test(tm) || Number(tm) > 15) problems.push(`job "${job.key}" needs timeout-minutes of 15 or less (found: ${tm || 'none'})`);
   });
+  // The job must start for every Claude run name (a label or a queue event is part of the name), on main only, and for nothing else.
+  const jobIf = (jobs[0] && (children(jobs[0].body).find((c) => c.key === 'if') || {}).value) || '';
+  NOTIFY_STARTS.forEach(([name, what]) => {
+    const r = evalActionsExpr(jobIf, { name, branch: 'main' });
+    if (r === undefined) problems.push(`the job if: could not be read as a plain Actions expression, so "${name}" cannot be checked (use only contains, startsWith, format, fromJSON, ==, !=, !, &&)`);
+    else if (!r) problems.push(`the job if: does not start for ${what} ("${name}"), so that run's alert and coordinator wake would never be sent`);
+  });
+  if (evalActionsExpr(jobIf, { name: 'Claude run label', ref: 'refs/heads/other' }) === true) problems.push('the job if: starts off main');
+  if (evalActionsExpr(jobIf, { name: 'Some other workflow', branch: 'main' }) === true) problems.push('the job if: starts for a workflow that is neither a Claude workflow nor a check on a claude/ branch');
+  // Each ended Claude run attempt has its own concurrency group: a labeled run in a shared group would replace a waiting alert (cancel-in-progress false still drops a pending run).
+  const groupLine = (((text.match(/^\s*group:\s*(.+)$/m) || [])[1] || '').match(/\$\{\{(.*)\}\}/) || [])[1] || '';
+  const grp = (name, id, sha) => evalActionsExpr(groupLine, { name, id, sha });
+  if (grp('Claude run', 1) === undefined) problems.push('the concurrency group could not be read as a plain Actions expression');
+  else {
+    const g1 = grp('Claude run step5-x', 11); const g2 = grp('Claude run other-label', 12); const g3 = grp('Claude queue schedule', 13); const g4 = grp('SitePlumb QA', 14, 'a1'.repeat(20));
+    if (g1 === g2 || g1 === g3 || g1 === g4 || g1 !== grp('Claude run step5-x', 11, 'b2'.repeat(20))) problems.push('the concurrency group is not one per ended Claude run attempt (labeled runs and queue runs must each get their own, or a waiting alert is dropped)');
+  }
   if (/^\s*ref:\s*\S/m.test(text)) problems.push('checks out a named ref; it must run main\'s scripts, never a pull request\'s');
   if (/actions\/checkout@/.test(text) && !/persist-credentials:\s*false/.test(text)) problems.push('the checkout must set persist-credentials: false');
   const holders = amStepBlocks(code).filter((b) => /NTFY_TOPIC/.test(b));
@@ -1329,6 +1381,12 @@ t('self-test: notify holding the long-run ledger without issues write is caught'
   cnBreak('issues: write', 'issues: read').some((p) => /permissions must be exactly/.test(p)));
 t('self-test: notify with a wider token (contents write) is caught',
   cnBreak('contents: read', 'contents: write').some((p) => /permissions must be exactly/.test(p)));
+t('self-test: the job if: listing run names exactly (a labeled run or a queue run is skipped) is caught',
+  cnBreak(/!startsWith\(github\.event\.workflow_run\.name, 'Claude run'\) && !startsWith\(github\.event\.workflow_run\.name, 'Claude issue'\) && !startsWith\(github\.event\.workflow_run\.name, 'Claude queue'\) && github\.event\.workflow_run\.name != 'Claude auto-merge'/, "!contains(fromJSON('[\"Claude run\",\"Claude issue\",\"Claude auto-merge\",\"Claude queue\"]'), github.event.workflow_run.name)").some((p) => /does not start for a labeled Claude run/.test(p)) && cnBreak(/!startsWith\(github\.event\.workflow_run\.name, 'Claude queue'\) && /, '').some((p) => /does not start for a long-run engine pass/.test(p)));
+t('self-test: a job if: that drops the auto-merge name or a Claude prefix is caught',
+  cnBreak(/ && github\.event\.workflow_run\.name != 'Claude auto-merge'/, '').some((p) => /does not start for an auto-merge run/.test(p)) && cnBreak(/!startsWith\(github\.event\.workflow_run\.name, 'Claude run'\) && /, '').some((p) => /does not start for a labeled Claude run/.test(p)));
+t('self-test: a concurrency group shared by labeled runs is caught',
+  cnBreak("(startsWith(github.event.workflow_run.name, 'Claude run') || startsWith(github.event.workflow_run.name, 'Claude issue') || startsWith(github.event.workflow_run.name, 'Claude queue'))", "contains(fromJSON('[\"Claude run\",\"Claude issue\",\"Claude queue\"]'), github.event.workflow_run.name)").some((p) => /not one per ended Claude run attempt/.test(p)));
 t('self-test: notify with an unpinned action is caught',
   cnBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
 

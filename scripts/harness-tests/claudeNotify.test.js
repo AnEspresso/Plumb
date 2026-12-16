@@ -450,7 +450,25 @@ const EXPECT = {
   const rFail = await go(rdy, { world: wFail, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
   t('wake refused: the phone gets "Coordinator wake failed" at high priority, and the step goes red', rFail.res.code === 1 && rFail.res.pushes.some((p) => p.row === 'wake_failed' && /^Coordinator wake failed: /.test(p.title) && p.priority === 4) && rFail.res.wakes[0].sent === false, JSON.stringify(rFail.res.pushes.map((p) => p.title)));
   const failComments = JSON.stringify(wFail.comments);
-  t('wake refused: the alert marker is written but the old ping marker is not (the box sweep still reports it)', /siteplumb-notify sha=/.test(failComments) && !/siteplumb-ping/.test(failComments), failComments);
+  t('wake refused: NO marker of any kind is written, so the hourly check sends the wake again (it used to write its own marker, and the PR looked already sent)', !/siteplumb-notify/.test(failComments) && !/siteplumb-ping/.test(failComments), failComments);
+  t('wake refused, then accepted on the next pass: the wake is retried and only then are the markers written', await (async () => {
+    const w = clone(rdy.world); const cap = capture();
+    const bad = await go(rdy, { world: w, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
+    const good = await go(rdy, { world: w, cap });
+    const marks = JSON.stringify(w.comments);
+    return bad.res.code === 1 && good.res.code === 0 && cap.wakes.length === 1 && cap.wakes[0].status === 'ready' && /siteplumb-notify sha=/.test(marks) && marks.includes('siteplumb-ping sha='), marks;
+  })());
+  t('wake refused on the hourly sweep path too: no marker, so the next sweep retries it', await (async () => {
+    const c = notify.CASES.find((x) => x.id === 'late_checks');
+    const w = clone(c.world);
+    const r = await go(c, { world: w, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
+    return r.res.code === 1 && !JSON.stringify(w.comments).includes('siteplumb-notify');
+  })());
+  t('no wake for the row (a draft, a long-run item): the alert marker is still written, nothing to retry', await (async () => {
+    const w = clone(rdy.world); w.prs[0].isDraft = true;
+    const r = await go(rdy, { world: w });
+    return r.res.code === 0 && /siteplumb-notify sha=/.test(JSON.stringify(w.comments));
+  })());
   t('wake refused: no secret or topic in the log', !rFail.logs.join('\n').includes(TOPIC));
   const wOk = clone(rdy.world);
   await go(rdy, { world: wOk });
@@ -475,6 +493,49 @@ const EXPECT = {
     const cap = capture();
     const r = await go(rdy, { world: w, cap });
     return cap.wakes.length === 0 && r.res.pushes.some((p) => p.row === 'ready') && r.res.code === 0;
+  })());
+
+  /* ---------------- 9. Run names: a label or an event is part of the name (12/16: labeled runs were skipped) ---------------- */
+  const named = (id, name, wf) => { const c = notify.CASES.find((x) => x.id === id); return { c, env: { WF_NAME: name } }; };
+  for (const nm of ['Claude run step5-coordinator-wake', 'Claude run lr1-sonnet', 'Claude run']) {
+    const { c } = named('run_failed');
+    const w = clone(c.world); Object.values(w.runs).forEach((x) => { if (x.name === 'Claude run' && x.id === 101) { x.name = nm; x.display_title = nm; } });
+    const r = await go(c, { world: w, env: { WF_NAME: nm } });
+    t(`labeled run "${nm}" that failed: phone push and coordinator wake, as an unlabeled one`, r.res.pushes.some((p) => p.row === 'run_failed') && (/ lr/.test(nm) ? r.cap.wakes.length === 0 : r.cap.wakes.map((b) => b.status).join() === 'failed'), r.logs.join('|'));
+  }
+  t('labeled run that opens no pull request: no_pr wake', await (async () => {
+    const r = await go(notify.CASES.find((x) => x.id === 'no_push'), { env: { WF_NAME: 'Claude run step5-coordinator-wake' } });
+    return r.cap.wakes.map((b) => b.status).join() === 'no_pr' && r.res.pushes.some((p) => p.row === 'no_push');
+  })());
+  t('labeled run that timed out: timeout wake', await (async () => {
+    const r = await go(notify.CASES.find((x) => x.id === 'timeout'), { env: { WF_NAME: 'Claude run step5-coordinator-wake' } });
+    return r.cap.wakes.map((b) => b.status).join() === 'timeout';
+  })());
+  t('a queue completion named "Claude queue schedule" sends the digest, as one named "Claude queue"', await (async () => {
+    const dg = notify.CASES.find((x) => x.id === 'long_run_digest');
+    const a = await go(dg, {}); const b = await go(dg, { env: { WF_NAME: 'Claude queue schedule' } }); const d = await go(dg, { env: { WF_NAME: 'Claude queue workflow_dispatch' } });
+    return a.res.pushes.length === 1 && b.res.pushes.length === 1 && d.res.pushes.length === 1 && b.res.pushes[0].row === 'digest';
+  })());
+  t('a name that only looks like a Claude run ("Claude running late", "Claude runner") is not treated as one', await (async () => {
+    const r1 = await go(notify.CASES.find((x) => x.id === 'run_failed'), { env: { WF_NAME: 'Claude runner' } });
+    const r2 = await go(notify.CASES.find((x) => x.id === 'run_failed'), { env: { WF_NAME: 'Claude queued' } });
+    return r1.res.pushes.length === 0 && r2.res.pushes.length === 0;
+  })());
+  t('the sweep finds the notify run of a labeled run (its title carries the label), so it does not send the run end a second time', await (async () => {
+    const c = notify.CASES.find((x) => x.id === 'late_run_end');
+    const w = clone(c.world);
+    w.workflowRuns['claude-run.yml'][0].name = 'Claude run step5-coordinator-wake'; w.workflowRuns['claude-run.yml'][0].display_title = 'Claude run step5-coordinator-wake'; w.runs['301'] = w.workflowRuns['claude-run.yml'][0];
+    w.workflowRuns['claude-notify.yml'][1] = { id: 4998, name: 'Claude notify', event: 'workflow_run', status: 'completed', conclusion: 'success', display_title: 'Claude notify Claude run step5-coordinator-wake 301', created_at: '2026-12-15T16:41:00Z' };
+    const r = await go(c, { world: w });
+    return !r.res.pushes.some((p) => p.row === 'run_failed');
+  })());
+  t('the sweep still sends the run end of a labeled run whose notify run failed (late)', await (async () => {
+    const c = notify.CASES.find((x) => x.id === 'late_run_end');
+    const w = clone(c.world);
+    w.workflowRuns['claude-run.yml'][0].name = 'Claude run step5-coordinator-wake'; w.workflowRuns['claude-run.yml'][0].display_title = 'Claude run step5-coordinator-wake'; w.runs['301'] = w.workflowRuns['claude-run.yml'][0];
+    w.workflowRuns['claude-notify.yml'][1].display_title = 'Claude notify Claude run step5-coordinator-wake 301';
+    const r = await go(c, { world: w });
+    return r.res.pushes.some((p) => p.row === 'run_failed' && /^Late: /.test(p.title)) && r.cap.wakes.map((b) => b.status).join() === 'failed';
   })());
   t('the --dry-run table sends nothing to the webhook', await (async () => {
     const cap = capture();
