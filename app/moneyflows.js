@@ -160,6 +160,8 @@ async function run(opts) {
   const srv = (coll, id) => J(`((__F.site('${SID}').colls['${coll}']||{})['${id}']||null)`);
   const srvColl = coll => J(`(__F.site('${SID}').colls['${coll}']||{})`);
   const srvDoc = () => J(`__F.site('${SID}').doc`);
+  /* issue 283 (2.596.0): the contract total lives in the builders-only site-private record, never on the house record */
+  const srvPriv = () => J(`((((__F.site('${SID}').colls||{}).docs||{})['site-private'])||{data:{}}).data`) || {};
   const findInv = no => J(`(${P}.invoices||[]).find(function(v){return v.no==='${no}';})||null`);
   const tapsFree = () => $("Object.keys(_moneyTapAt).forEach(function(k){delete _moneyTapAt[k];});true");
   const answerPrompt = (fn, why) => $(`(function(){var o=window.openPrompt;window.openPrompt=function(x){window.openPrompt=o;x.onOk(${JSON.stringify(why)});};try{${fn};}finally{window.openPrompt=o;}return true;})()`);
@@ -580,21 +582,21 @@ async function run(opts) {
   await guard('cleared stays cleared · contract total', async () => {
     $(`openDraws();document.getElementById('dwContract').value='450,000';drawContractSave();true`);
     await flush();
-    ck('set: the server\'s house holds the contract total, 45000000 cents', (srvDoc().meta || {}).contractC === 45000000, JSON.stringify((srvDoc().meta || {}).contractC));
+    ck('set: the server\'s builders-only record holds the contract total, 45000000 cents, and the house record does not (issue 283)', srvPriv().contractC === 45000000 && !('contractC' in (srvDoc().meta || {})), JSON.stringify([srvPriv().contractC, (srvDoc().meta || {}).contractC]));
     await phone('pat', 'uB2', PAT);
     ck('the other builder\'s phone shows the $450,000.00 contract', $(`drawContractC(${P})`) === 45000000);
     await phone('dean', 'uB', DEAN);
     $(`openDraws();document.getElementById('dwContract').value='';drawContractSave();true`);
     await flush();
     ck('clear: the builder sees "Contract total cleared"', toasts().indexOf('Contract total cleared') >= 0);
-    ck('clear: the server\'s house no longer has a contract total', !('contractC' in (srvDoc().meta || {})), JSON.stringify(srvDoc().meta));
+    ck('clear: the server no longer has a contract total (builders-only record and house record)', !('contractC' in srvPriv()) && !('contractC' in (srvDoc().meta || {})), JSON.stringify([srvPriv().contractC, (srvDoc().meta || {}).contractC]));
     await phone('pat', 'uB2', PAT);
     ck('the other builder\'s phone (it had $450,000.00) now has no contract total', $(`drawContractC(${P})`) === 0 && !$(`'contractC' in ${P}`));
     /* that phone saves something else on the house: its old copy must not bring the total back */
     $(`${P}.phase='drywall';persist();true`); await flush();
     try { await w.$eval(`Sync._pushOne(${P})`); } catch (e) { /* a push error shows in the checks below */ }
     await settle();
-    ck('the other builder saves the house: still no contract total on the server, and its edit landed', !('contractC' in (srvDoc().meta || {})) && srvDoc().meta.phase === 'drywall', JSON.stringify(srvDoc().meta));
+    ck('the other builder saves the house: still no contract total on the server, and its edit landed', !('contractC' in (srvDoc().meta || {})) && !('contractC' in srvPriv()) && srvDoc().meta.phase === 'drywall', JSON.stringify(srvDoc().meta));
     await phone('dean', 'uB', DEAN);
     ck('the first phone, opened again, still has no contract total', $(`drawContractC(${P})`) === 0);
   });

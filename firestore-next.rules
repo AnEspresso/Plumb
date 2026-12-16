@@ -205,7 +205,9 @@ service cloud.firestore {
          alerts (billers) and the permit jurisdiction to the builders-only record sites/{id}/docs/site-private (aud
          team, docAudOk), and stopped writing member emails. These refuse any write that puts them back. They sit on
          the write itself, not in builderHouseOk: the owner has no meta allowlist.
-         - The four fields: a write may keep an old value exactly as it is, or remove it. It never adds or changes one.
+         - The four fields, and since 2.596.0 (issue 283) the house contract total (contractC, money: crews never see it),
+           which the app now keeps in site-private too: a write may keep an old value exactly as it is, or remove it. It
+           never adds or changes one.
          - A changed crew list carries each crew's public row only: id, name, specialty, cleared, and the specs
            deadline crews and homeowners are shown (specsDue, specsDueBy; Peter 12/9). At most 60 rows. An unchanged
            old list is fine.
@@ -215,7 +217,7 @@ service cloud.firestore {
            an old email (22 when one does), past which the save runs out of the expression budget. So run the strip
            before these rules are published: then every house is the cheap case. */
       function privTopKeptOk(n, o) {
-        return n.diff(o).affectedKeys().intersection(['avail', 'inboxToken', 'billers', 'jurisdiction'].toSet())
+        return n.diff(o).affectedKeys().intersection(['avail', 'inboxToken', 'billers', 'jurisdiction', 'contractC'].toSet())
           .intersection(n.keys().toSet()).size() == 0;
       }
       /* rowKeys(v): every key of the maps in a list of up to 60 (crew rows, or the people in memberInfo), as one list.
