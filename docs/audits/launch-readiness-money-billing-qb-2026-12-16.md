@@ -56,7 +56,7 @@ Not run, as asked: `npm run sim`. No secret, key, live data, Stripe setting or b
 
 The server checks only for an existing plan, not for a payment page that is still open (`functions/lib/billingPay.js:45` and `:53`). The probe: two `checkout()` calls for one company with no plan yet both returned a page, `cs_1` and `cs_2` (P1). The Subscribe button has no busy lock (`app/plumb.html:8318`, `billCheckout` at `:8327`).
 
-It then gets worse in the webhook. Each new plan overwrites the stored plan id (`functions/lib/stripeWebhook.js:61`). If the builder later cancels the newer plan, the "ended" notice is for the stored id, so `billing/{org}` goes to ended and every house but the first goes read-only, while the older plan keeps charging (`stripeWebhook.js:55` only skips an ended notice for a plan that is not the stored one).
+It then gets worse in the webhook. Each new plan overwrites the stored plan id (`functions/lib/stripeWebhook.js:62`). If the builder later cancels the newer plan, the "ended" notice is for the stored id, so `billing/{org}` goes to ended and every house but the first goes read-only, while the older plan keeps charging (`stripeWebhook.js:55` only skips an ended notice for a plan that is not the stored one).
 
 - **Who:** builder owner. **Place:** office.
 - **Launch blocker** (charges a customer twice). **Severity:** high.
@@ -73,7 +73,7 @@ It then gets worse in the webhook. Each new plan overwrites the stored plan id (
 
 **What happens.**
 1. Peter gives a pilot builder a free plan until a date (`billing/{org}.state = 'comp'`, `compUntil`), or a "started while free" builder gets a notice end date (`noticeEnds`).
-2. The date passes. The app's plan line changes to "Plan ended. Your first house stays free. Tap to subscribe." (`billPlanState`, `app/plumb.html` near 8259, `comp` past its date reads `ended`).
+2. The date passes. The app's plan line changes to "Plan ended. Your first house stays free. Tap to subscribe." (`billPlanState`, `app/plumb.html:8275`, `comp` past its date reads `ended`).
 3. The houses stay open. `houseOpen()` would now say closed (P3: `houseOpen(second house) = false`), but the houses only get a new `bill.open` when `billing/{org}` is written (`billingReopen`, `functions/index.js:512-519`, and `billChanged`, `functions/lib/billing.js:242`). Nothing writes it when a date passes, and there is no scheduled function in `functions/index.js` (no `onSchedule`).
 
 So a builder's screen says "Plan ended" while every house still works, and a pilot never ends unless Peter edits the record by hand. The reverse also holds for the promise "We email you 30 days before any change" (`BILL_WORDS.plan.startedFree`): no server code sends that email (`noticeEnds` and `compUntil` are only read in `billing.js:71-72`), so today it is Peter's manual job.
