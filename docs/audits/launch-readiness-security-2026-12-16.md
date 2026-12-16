@@ -263,3 +263,48 @@ Each item below can be pasted as a long-run item.
 - **Site build.** `scripts/build-site.sh` serves an allowlist, so old restore copies under `app/` are not published.
 - **Account delete for crews and homeowners.** It strips their identity from houses they joined and leaves the house and their posts in place (`functions/lib/deleteAccount.js:122-125`).
 - **Photo cleanup.** When a note really is deleted, its photos and edit snapshots go too (`functions/lib/fileCleanup.js`), so nothing is left orphaned in Storage. (F4 is about who may delete, not about the cleanup.)
+
+## Fix plans for the top 3
+
+### Plan 1: F6, backups (Peter, in the console, about 20 minutes)
+
+1. Open the Google Cloud console for project `plumb-467a0`, then **Firestore > Disaster recovery**.
+2. Turn on **Point-in-time recovery**. This keeps a minute-by-minute copy for 7 days. Recommended over backups alone because a bad sync bug is usually noticed within hours, and PITR can bring back the state from just before it.
+3. On the same page, tap **Create schedule**: daily, keep 14 weeks. (Choice: weekly kept 52 weeks is cheaper and covers a dispute months later; daily covers the "it was there yesterday" case. Recommended: daily for the pilot, add a weekly one later.)
+4. Open **Cloud Storage > Buckets**, the app's bucket (and `plumb-467a0-money-archive`), **Protection** tab. Check **Soft delete** is on and set it to 30 days.
+5. Make a test house in a QA account, add a note with a photo, delete the house, and restore it to a scratch database (`gcloud firestore databases restore`) to see it work. Write the steps in `docs/restore.md` (a normal docs PR).
+6. Cost check: at today's size these cost well under a few dollars a month. Nothing in the app changes.
+
+### Plan 2: F1, script in crew and homeowner records (two PRs)
+
+PR A, app only (Tier hard, bump version, no rules publish):
+1. Add one helper near `esc()` (`app/plumb.html:6659`): `jsArg(v)` returns `esc(JSON.stringify(String(v)))`, for any value placed inside an `onclick`.
+2. Replace every `openRecord(${it.id})`, `openLightbox(${it.id})` and `id="issue-${it.id}"` (`:6726`, `:6731-6732`, `:20147`, `:22686-22690`, `:24516`, and any others `grep -n 'openRecord(\${' app/plumb.html` finds) with `openRecord(${jsArg(it.id)})`, and make `openRecord` and `openLightbox` accept a string and match with `String(x.id) === String(id)`.
+3. Log dates in onclick (`:7078`, `:22699-22700`): same helper.
+4. `thumbHTML` (`:6658`): `src="${esc(u)}"`.
+5. In the records pull (`:13602-13633`): drop a record if `String(rec.id) !== d.id`; drop `photoUrl` and `fileUrl` unless they start with `https://firebasestorage.googleapis.com/` or `blob:`.
+6. Add a sim section `F1 script in records`: push the poisoned record, draw Issues, Photos and the feed, fire `error` on every `img`, click every row, and assert `window.__x` and `window.__y` stay unset. Run it before step 1 to see it fail, then after.
+7. Run `npm run harness`, `npm run suppressions`, `node scripts/workflowGuard.test.js`, and a phone check of tapping a note in Issues, Photos and the feed.
+
+PR B, rules (brief for Peter, he publishes):
+1. In `firestore.rules` under `match /{recordColl}/{recordId}` (`:575`), for `items` and `logs` creates by crew or homeowner, add `String(recNew().get('id', '')) == recordId` (check against how the app keys records first) and `!('photoUrl' in recNew()) || recNew().photoUrl.matches('^https://firebasestorage[.]googleapis[.]com/.*')`.
+2. Add two `rulescheck.js` INV lines (crew note with a mismatched id, crew note with a non-Storage photo address, both DENIED) and keep every existing line green.
+3. Peter publishes with the Rules workflow on main and checks MATCH.
+4. Afterwards, a one-off read-only scan of live `items` and `logs` for records whose `data.id` differs from the doc id or whose photo address is not Storage, to see whether anything is already there. Report only; no writes without Peter.
+
+### Plan 3: F4, undoable deletes (one brief, two PRs)
+
+Brief for Peter to approve first: "Deleting a crew or homeowner note or log hides it and keeps it 30 days. The house owner can restore it from Recently deleted. Only the owner can delete it for good. Photos are kept until then."
+
+PR A, rules and app:
+1. Rules (`firestore.rules`, records match): allow a builder to update a crew- or homeowner-authored `items` or `logs` record only to add `data.deleted`, `data.deletedBy` (= their uid) and `data.deletedAt`. Make a hard delete of a record not authored by a builder owner-only. Add INV lines: non-owner hard delete DENIED, soft delete ALLOWED, homeowner can't soft-delete a crew log.
+2. App: `deleteRecord` (`app/plumb.html:25358`) writes the soft delete instead of `Data.removeItem`; change the prompt to "Moves the note to Recently deleted for 30 days."
+3. Every list that draws notes and logs skips `deleted` records (Issues, Photos, feed, Today, packets).
+4. Owner's Settings gets **Recently deleted** with **Restore** and **Delete for good**.
+5. Harness line for the filter, sim line for delete then restore.
+
+PR B, functions:
+1. `onRecordDeleted` (`functions/index.js:333`) is unchanged (it only runs on a real delete, now owner-only or after 30 days).
+2. New scheduled function: once a day, hard-delete records with `deletedAt` older than 30 days. The existing `onRecordDeleted` then removes their photos.
+3. Functions test: a record soft-deleted 31 days ago is removed and its photo goes; one deleted 29 days ago stays.
+4. Deploy needs Peter's go (a new scheduled function may need the deploy with force).
