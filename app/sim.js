@@ -8802,8 +8802,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.597.0 and A homeowner OK on a change order says it is sending",/^2\.597\.0 - A homeowner OK on a change order says it is sending$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.597.0'&&/CACHE\s*=\s*'plumb-v2\.597\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.598.0 and The status pill shows photos still waiting to send and sign out warns about them",/^2\.598\.0 - The status pill shows photos still waiting to send and sign out warns about them$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.598.0'&&/CACHE\s*=\s*'plumb-v2\.598\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9042,6 +9042,69 @@ t('pitch-a uses the app\'s words: Saved · live (not Synced · live)',pitch.inde
 t('pitch-a says notes and photos work with no signal, and that invoices and approvals wait',pitch.indexOf('Notes and photos work with no signal.')>=0&&pitch.indexOf('Your notes and photos work with no signal.')>=0&&/Sending an invoice and a homeowner’s approval wait for a bar of signal/.test(pitch));
 t('switch says sending waits for signal',swp.indexOf('Notes and photos with no signal')>=0&&/Invoices and approvals wait for signal/.test(swp));
 t('the .gitignore keeps the untracked secrets folder out',/^\.secrets\/$/m.test(fs.readFileSync(path.join(__dirname,'..','.gitignore'),'utf8')));
+
+/* ── 9. C1 (#290, audit launch-readiness-crew-homeowner-offline C1): a photo still on the phone ──
+   The note text goes up on one bar of signal, the photo is bigger and still waiting. Before, the pill said Saved · live
+   (it asked only Sync.unsentHouses) and Sign out did not ask, so a crew closed the app or signed out with the photo unsent. */
+await $("__bs.boot(['bsA','bsB'])");
+$(`(function(){window.__c1={st:window.firebase&&window.firebase.storage,q:localStorage.getItem(CloudFiles.KEY),fl:CloudFiles.flush};
+  if(window.firebase)delete window.firebase.storage;   /* Storage cannot be reached: the photo waits (CloudFiles.ready is false) */
+  localStorage.removeItem(CloudFiles.KEY);clearTimeout(CloudFiles._retryT);return true;})()`);
+$("window.__bsOn=false;state.activeId='bsA';P().items.push({id:30,cap:'damage at sill',photoId:'phC1',area:'Basement',crew:'',issue:true,sw:'dove',t:30,day:0,share:true,by:'Mike'});P().nextId=31;CloudFiles.queue('photos','bsA','phC1');persist();true");
+t('C1 setup: no signal, the note and its photo wait on the phone',bsPill()==='Offline · saved here'&&$("CloudFiles._q().length")===1,bsPill()+' '+$("localStorage.getItem(CloudFiles.KEY)"));
+$("window.__bsOn=true;window.dispatchEvent(new window.Event('online'));true");
+await bsSleep(1300);
+t('C1 setup: signal back, the note text went up, no house is unsent, and the photo is still waiting',$("__bs.w.indexOf('items/30 damage at sill')>=0")&&$("Sync.unsentHouses().length")===0&&$("CloudFiles._q().filter(function(e){return e.id==='phC1'&&!e.done&&!e.failed;}).length")===1,$("__bs.w.join()")+' '+$("localStorage.getItem(CloudFiles.KEY)"));
+t('C1: with a photo still waiting to send, the pill does not read Saved · live',bsPill()!=='Saved · live',bsPill());
+t('C1: the pill says the photo is still sending (placeholder words for Agency)',bsPill()==='Sending 1 photo…',bsPill());
+// Sign out asks, and the question names the waiting photo
+const c1so=bsJ(`(function(){var o={};var L=window.liveSignOut,spy=[];document.getElementById('confirmScrim').classList.remove('show');
+  try{o.ask=signOutUnsent();L();o.open=document.getElementById('confirmScrim').classList.contains('show');o.title=document.getElementById('ocTitle').textContent;o.body=document.getElementById('ocBody').textContent;
+    o.stay=document.getElementById('ocGo').textContent;o.go=document.getElementById('ocCancel').textContent;
+    window.liveSignOut=function(x){spy.push(x===true?'sure':'ask');return Promise.resolve();};document.getElementById('ocCancel').click();o.anyway=spy.slice();
+  }catch(e){o.err=String(e&&e.message);}finally{window.liveSignOut=L;document.getElementById('confirmScrim').classList.remove('show');}return o;})()`);
+t('C1: Sign out asks first while a photo is still waiting to send',c1so.ask===true&&c1so.open===true&&c1so.title==='Sign out?',JSON.stringify(c1so));
+t('C1: the Sign out question mentions the waiting photo, with Stay signed in and Sign out anyway',/1 photo has not been sent yet/.test(c1so.body||'')&&c1so.stay==='Stay signed in'&&c1so.go==='Sign out anyway'&&JSON.stringify(c1so.anyway)==='["sure"]',JSON.stringify(c1so));
+// Sign out anyway keeps the photo: nothing deletes the blob or its place in the queue, and the same account sends it after signing back in
+const c1out=JSON.parse(await $(`(async function(){var o={dels:[]};var k={del:idbDel,clr:idbClear,dd:idbDelDoc,ld:window.load,sp:window.showSplash,ss:Data.setSession,ft:Notify.forgetToken,db:Sync.db,rm:localStorage.removeItem};
+  try{idbDel=function(x){o.dels.push('idbDel '+x);return Promise.resolve();};idbClear=function(){o.dels.push('idbClear');return Promise.resolve();};idbDelDoc=function(x){o.dels.push('idbDelDoc '+x);return Promise.resolve();};
+    window.load=function(){};window.showSplash=function(){};Data.setSession=function(){};Notify.forgetToken=function(){return Promise.resolve();};
+    localStorage.removeItem=function(key){if(key===CloudFiles.KEY)o.dels.push('queue');return k.rm.call(localStorage,key);};
+    await liveSignOut(true);
+    o.q=CloudFiles._q().filter(function(e){return e.id==='phC1'&&!e.done;}).map(function(e){return e.uid||'';});
+  }catch(e){o.err=String(e&&e.message);}
+  finally{idbDel=k.del;idbClear=k.clr;idbDelDoc=k.dd;window.load=k.ld;window.showSplash=k.sp;Data.setSession=k.ss;Notify.forgetToken=k.ft;Sync.db=k.db;localStorage.removeItem=k.rm;}
+  return JSON.stringify(o);})()`));
+t('C1: Sign out anyway keeps the photo on the phone (no blob deleted, still in the queue under its own account)',!c1out.err&&c1out.dels.length===0&&JSON.stringify(c1out.q)==='["uBS"]',JSON.stringify(c1out));
+await $("__bs.boot(['bsA','bsB'])");
+const c1pm="(typeof CloudFiles.pendingMine==='function'?CloudFiles.pendingMine():'missing')";
+t('C1: the same account signs back in: the photo counts as waiting again (it will be sent)',$(c1pm)===1,$(c1pm));
+t('C1: another account on the same phone is not held by that photo (it waits for its own account)',$("(function(){var u=Sync.uid;Sync.uid='uOtherC1';var n="+c1pm+";Sync.uid=u;return n;})()")===0);
+// the pill wakes when the queue changes, without waiting for a house save
+$("localStorage.removeItem(CloudFiles.KEY);setSync('synced');true");
+t('C1: with nothing waiting, the pill says Saved · live',bsPill()==='Saved · live',bsPill());
+$("CloudFiles.queue('photos','bsA','phC1b');CloudFiles.queue('photos','bsA','phC1c');true");
+await bsSleep(50);
+t('C1: adding photos moves the pill on its own, with the count',bsPill()==='Sending 2 photos…',bsPill());
+t('C1: a photo that failed, or one moving between folders on the server, is not counted as waiting',$("(function(){var q=CloudFiles._q();q[0].failed=true;q[1].from='live/sites/bsA/photos-team/phC1c';CloudFiles._save(q);var n="+c1pm+",all=typeof CloudFiles.pendingMine==='function'?CloudFiles.pendingMine(true):'missing';localStorage.removeItem(CloudFiles.KEY);return n+','+all;})()")==='0,1');
+// the photo goes up: the pill returns to Saved · live once it is done
+const c1up=JSON.parse(await $(`(async function(){var o={};var k={get:idbGet};
+  try{P().items.push({id:31,cap:'second photo',photoId:'phC1d',photoAud:'all',area:'Basement',crew:'',issue:false,sw:'dove',t:31,day:0,share:true,by:'Mike'});
+    await Sync._pushOne(P());setSync('synced');   /* the note is up first, as on a real phone */
+    CloudFiles.queue('photos','bsA','phC1d');await new Promise(function(r){setTimeout(r,30);});o.before=document.querySelector('.syncpill').textContent;
+    idbGet=function(x){return Promise.resolve(x==='phC1d'?new Blob(['x'],{type:'image/jpeg'}):undefined);};
+    window.firebase=window.firebase||{};window.firebase.storage=function(){return {ref:function(){return {put:function(){return Promise.resolve();}};}};};
+    await CloudFiles.flush();o.q=CloudFiles._q().length;await new Promise(function(r){setTimeout(r,1000);});   /* the upload's log line saves the book once */
+    o.after=document.querySelector('.syncpill').textContent;
+  }catch(e){o.err=String(e&&e.message);}finally{idbGet=k.get;clearTimeout(CloudFiles._retryT);}return JSON.stringify(o);})()`));
+t('C1: when the photo has gone up, the pill moves back to Saved · live by itself',c1up.before==='Sending 1 photo…'&&c1up.q===0&&c1up.after==='Saved · live',JSON.stringify(c1up));
+// coming back to the app tries the photos once more
+$("delete window.firebase.storage;window.__c1n=0;CloudFiles.flush=function(){window.__c1n++;return Promise.resolve();};true");
+await $("syncOnResume()");
+$("CloudFiles.flush=window.__c1.fl;true");
+t('C1: coming back to the app (visible again) tries to send waiting photos',$("window.__c1n")>=1,$("window.__c1n"));
+$(`(function(){var c=window.__c1;if(c.st)window.firebase.storage=c.st;else if(window.firebase)delete window.firebase.storage;
+  if(c.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,c.q);clearTimeout(CloudFiles._retryT);delete window.__c1;delete window.__c1n;return true;})()`);
 
 // put everything back
 await bsSleep(900);
@@ -9363,8 +9426,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.597.0 - A homeowner OK on a change order says it is sending with no apostrophe, semicolon or backslash",/^2\.597\.0 - A homeowner OK on a change order says it is sending/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.597.0'&&/CACHE\s*=\s*'plumb-v2\.597\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800187200000);
+t("11: version starts 2.598.0 - The status pill shows photos still waiting to send and sign out warns about them with no apostrophe, semicolon or backslash",/^2\.598\.0 - The status pill shows photos still waiting to send and sign out warns about them/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.598.0'&&/CACHE\s*=\s*'plumb-v2\.598\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800190800000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
