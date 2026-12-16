@@ -3,7 +3,8 @@
  *
  * One JSON POST to the server root. On public ntfy.sh the topic is the only password, so it goes only inside the
  * JSON body: never in a URL, a log line, an argument list or error text, and the reply (which could echo it) is never
- * read into a message. From 10 PM to 6 AM Detroit every push goes at low priority (listed, no sound); nothing is held.
+ * read into a message. From 10 PM (11 PM before a day off) to 6 AM Detroit every push goes at low priority (listed, no sound).
+ * An ordinary push is never held. The one thing that waits for 6 AM is a long-run digest (scripts/claudeNotify.js).
  */
 'use strict';
 const http = require('http');
@@ -18,8 +19,9 @@ const TOPIC_OK = /^[A-Za-z0-9_-]{1,64}$/;
 function detroitHour(ms) {
   return Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Detroit', hour: 'numeric', hourCycle: 'h23' }).format(new Date(ms))) % 24;
 }
-const isQuiet = (ms) => { const h = detroitHour(ms); return h >= 22 || h < 6; };
-const priorityFor = (level, ms) => (isQuiet(ms) ? LOW : level);
+/* Quiet hours run from `start` (10 PM, or 11 PM before a day off, the long-run form carries that choice) to 6 AM. */
+const isQuiet = (ms, start) => { const h = detroitHour(ms); return h >= (start === 23 ? 23 : 22) || h < 6; };
+const priorityFor = (level, ms, start) => (isQuiet(ms, start) ? LOW : level);
 
 /* Never throws. Resolves { ok, code?, why? }. */
 function ntfyPost({ base, topic, push, timeoutMs }) {

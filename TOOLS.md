@@ -77,6 +77,21 @@ The pull request body ends with "Closes #n". Labels `claude`, `small`, `hard` an
 
 Roll back in one step: `gh workflow disable claude-issue.yml` (or Actions, Claude issue, the three dots, Disable workflow). Labeling then does nothing. Runs started by hand with `claude-run.yml` are unaffected.
 
+## Long runs (`claude-queue.yml`)
+
+Several items, one window, one digest, nobody watching (plan: `docs/plans/long-runs.md`). Peter tells PM what to run. PM writes the issues (the Claude item template, as above) and runs the queue once:
+
+`gh workflow run claude-queue.yml --ref main -f items="212, 214, 215" -f window="overnight (until 6 AM)" -f mode="plan only"`
+
+1. **Plan only first.** It prints the order, the model for each item, which items name the same files and whether the week has room, and starts nothing.
+2. **Start.** The same line with `-f mode=start`. It needs the repo variable `CLAUDE_WEEKLY_RUN_MINUTES` (the Claude run minutes Peter will spend in a week) and the existing `SITEPLUMB_WORK_READY_URL`, or it refuses and says which.
+3. **Window.** `overnight (until 6 AM)`, `4 hours`, `8 hours`, or `until a time I type` with `ends_at` like `05:30` (Detroit). A window under 90 minutes is refused. `day_off_tomorrow=yes` moves quiet hours to 11 PM.
+4. **The page.** The engine opens one issue with the label `long-run`: a table of the items and where each stands. The digest is its last comment.
+5. **The rules.** One at a time in your order. An item starts only with 90 minutes left. The week is capped at 85 percent of your number (Opus counted 3 times). One retry on Opus. A Claude limit stops the chain and the digest says when it resumes. All of these numbers are in `scripts/lib/longRunLedger.js`.
+6. **Tests.** `node scripts/harness-tests/claudeQueue.test.js` (the rules), `claudeQueueRun.test.js` (the whole engine against a fake GitHub), `longRunDigest.test.js` (the digest) and `longRunRules.test.js` (no alert may depend on WakeParent or an agent turn).
+
+Roll back in one step: `gh workflow disable claude-queue.yml`. Single items by hand or by label are unaffected.
+
 ## Releasing an app change: `npm run bump`
 
 Any change to a file the phone downloads (`app/plumb.html`, `sw.js`, `p.html`, `privacy.html`, `terms.html`, `manifest.json`, `tour-audio/`) needs the release edits. Do them with one command, not by hand:

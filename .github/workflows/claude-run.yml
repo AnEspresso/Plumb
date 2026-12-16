@@ -25,8 +25,13 @@ name: Claude run
 # Claude may merge origin/main into its own branch to clear a conflict (run 49619367563 stopped for lack of it).
 # Billing: the Claude step signs in with claude_code_oauth_token, which uses Peter's Claude subscription
 # and not API credits (see TOOLS.md for the line to check in the run log).
+# Long runs (docs/plans/long-runs.md): claude-queue.yml starts items with retry=true, so the retry job above leaves them
+# alone and the engine owns the ONE retry (on Opus, high effort, from the saved work), and with a `label` that shows in
+# the run title, which is how the engine finds the run it started. The label is a title only, never used in a script. A
+# label that starts with lr also skips the done ping below: a long run sends ONE digest, not a message per item.
 # Every action is pinned to a full commit SHA. scripts/workflowGuard.test.js fails if one is not,
 # if main is not gated, or if the no-push-to-main rules below are weakened.
+run-name: ${{ inputs.label && format('Claude run {0}', inputs.label) || 'Claude run' }}
 on:
   workflow_dispatch:
     inputs:
@@ -50,10 +55,15 @@ on:
         type: string
         default: 'main'
       retry:
-        description: 'Set by the automatic retry. A run with retry on is never retried again.'
+        description: 'Set by the automatic retry, and by the long-run engine, which owns its own one retry. A run with retry on is never retried again.'
         required: false
         type: boolean
         default: false
+      label:
+        description: 'Set by the long-run engine: a short tag that shows in the run title so the engine can find this run.'
+        required: false
+        type: string
+        default: ''
   # Called by claude-issue.yml when the repo owner labels a brief-complete issue `claude`. Same limits.
   workflow_call:
     inputs:
@@ -76,6 +86,10 @@ on:
         required: false
         type: boolean
         default: false
+      label:
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: write        # push the run branch (never main)
@@ -425,7 +439,8 @@ jobs:
   # the one on main. A failed, timed-out or PR-less run still pings (if: always()).
   ping:
     needs: [claude, openpr, retry]
-    if: always() && github.ref == 'refs/heads/main'
+    # A long-run item (its label starts with lr, set by claude-queue.yml) sends no done ping: the digest is the one message.
+    if: always() && github.ref == 'refs/heads/main' && !startsWith(inputs.label, 'lr')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:

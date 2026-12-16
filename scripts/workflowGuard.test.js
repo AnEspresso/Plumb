@@ -605,11 +605,11 @@ function checkClaudeNotify(src, amSrc) {
   const wrBody = wr ? wr.body.map(stripComment).join('\n') : '';
   if (!/types:\s*\[\s*completed\s*\]/.test(wrBody)) problems.push('workflow_run must start only when a workflow is completed (types: [completed])');
   const listed = workflowList(wrBody);
-  ['Claude run', 'Claude issue', 'Claude auto-merge'].forEach((n) => { if (!listed.includes(n)) problems.push(`the workflow list must include "${n}"`); });
+  ['Claude run', 'Claude issue', 'Claude auto-merge', 'Claude queue'].forEach((n) => { if (!listed.includes(n)) problems.push(`the workflow list must include "${n}"`); });
   const amListed = workflowList(((triggers((amSrc || '').split('\n')).find((x) => x.key === 'workflow_run') || { body: [] }).body).map(stripComment).join('\n'));
   if (!amListed.length) problems.push('could not read the check workflows from claude-automerge.yml');
   amListed.forEach((n) => { if (!listed.includes(n)) problems.push(`the workflow list is missing the check workflow "${n}" that claude-automerge.yml listens to`); });
-  listed.filter((n) => !['Claude run', 'Claude issue', 'Claude auto-merge'].includes(n) && !amListed.includes(n)).forEach((n) => problems.push(`the workflow list has "${n}", which claude-automerge.yml does not list as a check`));
+  listed.filter((n) => !['Claude run', 'Claude issue', 'Claude auto-merge', 'Claude queue'].includes(n) && !amListed.includes(n)).forEach((n) => problems.push(`the workflow list has "${n}", which claude-automerge.yml does not list as a check`));
   const crons = [...text.matchAll(/cron:\s*['"]([^'"]+)['"]/g)].map((m) => m[1].trim());
   if (crons.length !== 1 || !/^([0-5]?\d) \* \* \* \*$/.test(crons[0] || '')) problems.push(`the sweep must run hourly at a fixed minute, one cron like '17 * * * *' (found: ${crons.join(' | ') || 'none'})`);
   const jobsBlock = topBlock(lines, 'jobs');
@@ -652,7 +652,7 @@ function checkClaudeNotify(src, amSrc) {
   });
   const perms = topBlock(lines, 'permissions');
   const granted = perms ? children(perms.body).map((c) => `${c.key}: ${c.value}`).sort().join(', ') : '(none)';
-  if (granted !== 'actions: read, checks: read, contents: read, pull-requests: write') problems.push(`permissions must be exactly actions, checks and contents read, pull-requests write (found: ${granted})`);
+  if (granted !== 'actions: read, checks: read, contents: read, issues: write, pull-requests: write') problems.push(`permissions must be exactly actions, checks and contents read, issues and pull-requests write (issues write is for the marker on the long-run ledger page) (found: ${granted})`);
   if (jobs.some((j) => children(j.body).some((c) => c.key === 'permissions'))) problems.push('a job widens its own permissions; keep the one top-level block');
   if (/cancel-in-progress:\s*true/.test(text)) problems.push('cancels a notify run in progress, which could drop an alert');
   return [...new Set(problems)];
@@ -714,6 +714,87 @@ function checkClaudeResume(src) {
     if (inRun && /\$\{\{/.test(l)) problems.push(`an expression inside a run: block (pass it through env:): ${l.trim()}`);
   });
   return [...new Set(problems)];
+}
+
+/* claude-queue.yml: the long-run engine (docs/plans/long-runs.md, section 2). It and claude-resume.yml are the ONLY
+ * two workflows allowed to start a Claude run, and both are as narrow as that allows:
+ *   - starts only from the form (workflow_dispatch), when a "Claude run" or "Claude issue" run ends (workflow_run), and
+ *     once an hour (schedule, so a lost end event cannot stop the chain; the guard fails if the schedule is removed);
+ *   - its token is exactly actions write (start claude-run.yml), checks read, contents read, issues write (the ledger
+ *     issue) and pull-requests write (close a pull request a retry replaced). No id-token, no secret of any kind;
+ *   - one job, main only, runs main's scripts/claudeQueue.js and nothing else, queued one at a time under the group
+ *     claude-queue and never cancelled (a second start could double-start an item);
+ *   - the form's text reaches the script through env: only, never inside a run: line. */
+function checkClaudeQueue(src) {
+  const lines = src.replace(/\r\n/g, '\n').split('\n');
+  const code = lines.filter((l) => !isBlankOrComment(l)).map(stripComment);
+  const text = code.join('\n');
+  const problems = [];
+  const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((m) => m[1]);
+  uses.filter((u) => !/@[0-9a-f]{40}$/.test(u)).forEach((u) => problems.push(`action is not pinned to a full commit SHA: ${u}`));
+  if (uses.some((u) => /anthropics\/claude-code-action/.test(u))) problems.push('runs Claude; the queue workflow is plain Node');
+  const trigs = triggers(lines);
+  const keys = trigs.map((x) => x.key).sort().join(',');
+  if (keys !== 'schedule,workflow_dispatch,workflow_run') problems.push(`must start only on workflow_run, schedule and workflow_dispatch (found: ${keys || 'none'})`);
+  const wr = trigs.find((x) => x.key === 'workflow_run');
+  const wrBody = wr ? wr.body.map(stripComment).join('\n') : '';
+  if (!/types:\s*\[\s*completed\s*\]/.test(wrBody)) problems.push('workflow_run must start only when a workflow is completed (types: [completed])');
+  if (workflowList(wrBody).sort().join(',') !== 'Claude issue,Claude run') problems.push('workflow_run must list exactly "Claude run" and "Claude issue"');
+  const crons = [...text.matchAll(/cron:\s*['"]([^'"]+)['"]/g)].map((m) => m[1].trim());
+  if (crons.length !== 1 || !/^([0-5]?\d) \* \* \* \*$/.test(crons[0] || '')) problems.push(`the engine needs one hourly pass at a fixed minute so a lost end event cannot stop the chain, one cron like '2 * * * *' (found: ${crons.join(' | ') || 'none'})`);
+  const perms = topBlock(lines, 'permissions');
+  const granted = perms ? children(perms.body).map((c) => `${c.key}: ${c.value}`).sort().join(', ') : '(none)';
+  if (granted !== 'actions: write, checks: read, contents: read, issues: write, pull-requests: write') problems.push(`permissions must be exactly actions write, checks read, contents read, issues write and pull-requests write (found: ${granted})`);
+  const jobsBlock = topBlock(lines, 'jobs');
+  const jobs = jobsBlock ? children(jobsBlock.body) : [];
+  if (jobs.length !== 1) problems.push(`must have exactly one job (found ${jobs.length})`);
+  jobs.forEach((job) => {
+    const kids = children(job.body);
+    const cond = (kids.find((c) => c.key === 'if') || { value: '' }).value;
+    if (!MAIN_GATE.test(cond)) problems.push(`job "${job.key}" if: does not require github.ref == 'refs/heads/main'`);
+    if (/\|\|/.test(cond)) problems.push(`job "${job.key}" if: uses ||, so its main gate could be bypassed (${cond})`);
+    const tm = (kids.find((c) => c.key === 'timeout-minutes') || { value: '' }).value;
+    if (!/^\d+$/.test(tm) || Number(tm) > 15) problems.push(`job "${job.key}" needs timeout-minutes of 15 or less (found: ${tm || 'none'})`);
+    if (kids.some((c) => c.key === 'permissions')) problems.push(`job "${job.key}" sets its own permissions; keep the one top-level block`);
+  });
+  if (/secrets\.(?!GITHUB_TOKEN\b)[A-Za-z_]/.test(text) || /secrets:\s*inherit/.test(text)) problems.push('holds a secret; the queue workflow needs none (the job token is enough, and the notifier holds the phone topic)');
+  if (/^\s*ref:\s*\S/m.test(text)) problems.push('checks out a named ref; it must run main\'s script');
+  if (/actions\/checkout@/.test(text) && !/persist-credentials:\s*false/.test(text)) problems.push('the checkout must set persist-credentials: false');
+  if (!/^\s*run:\s*node scripts\/claudeQueue\.js\s*$/m.test(text)) problems.push('the job must run exactly: node scripts/claudeQueue.js');
+  if (!/group:\s*claude-queue\b/.test(text) || /cancel-in-progress:\s*true/.test(text)) problems.push('runs must queue one at a time under the group claude-queue and never cancel in progress, so one item cannot start twice');
+  code.forEach((l) => {
+    if (/\bgh\s+workflow\b|\bgh\s+run\b|\bgit\s+push\b|\bgh pr (merge|review)\b|--approve|--admin|firebase deploy/.test(l)) problems.push(`starts, pushes, merges or approves from the workflow file (only scripts/claudeQueue.js starts a run): ${l.trim()}`);
+    if (/\bset\s+-[a-z]*x|xtrace/.test(l)) problems.push(`turns on shell tracing: ${l.trim()}`);
+  });
+  let inRun = false; let runIndent = 0;
+  code.forEach((l) => {
+    const m = l.match(/^(\s*)(?:-\s+)?run:\s*(.*)$/);
+    if (m) { inRun = true; runIndent = m[1].length; if (/\$\{\{/.test(m[2])) problems.push(`an expression inside a run: line (pass it through env:): ${l.trim()}`); return; }
+    if (inRun && indentOf(l) <= runIndent) inRun = false;
+    if (inRun && /\$\{\{/.test(l)) problems.push(`an expression inside a run: block (pass it through env:): ${l.trim()}`);
+  });
+  return [...new Set(problems)];
+}
+
+/* Only claude-resume.yml and claude-queue.yml (through scripts/claudeResume.js and scripts/claudeQueue.js) may start a
+ * Claude run. Reads every workflow and every script as text. `files` is { name: text }. */
+const RUN_STARTERS_WF = ['claude-resume.yml', 'claude-queue.yml'];
+const RUN_STARTERS_JS = ['scripts/claudeResume.js', 'scripts/claudeQueue.js'];
+function checkRunStarters(workflowsRaw, scriptsRaw) {
+  const problems = [];
+  const live = (text, re) => String(text).split('\n').filter((l) => !re.test(l)).join('\n');   // comments are not starts
+  const workflows = {}; Object.keys(workflowsRaw).forEach((k) => { workflows[k] = live(workflowsRaw[k], /^\s*(#|$)/); });
+  const scripts = {}; Object.keys(scriptsRaw).forEach((k) => { scripts[k] = live(scriptsRaw[k], /^\s*(\/\/|\*|\/\*|$)/); });
+  Object.keys(workflows).forEach((name) => {
+    if (RUN_STARTERS_WF.includes(name)) return;
+    if (/scripts\/claude(Resume|Queue)\.js/.test(workflows[name])) problems.push(`${name} runs a script that starts Claude runs; only ${RUN_STARTERS_WF.join(' and ')} may`);
+    if (/\bgh\s+workflow\s+run\s+claude-run\.yml/.test(workflows[name])) problems.push(`${name} starts a Claude run; only ${RUN_STARTERS_WF.join(' and ')} may`);
+  });
+  Object.keys(scripts).forEach((name) => {
+    if (RUN_STARTERS_JS.includes(name) || /\.test\.(js|mjs)$/.test(name)) return;
+    if (/'workflow',\s*'run',\s*(?:'claude-run\.yml'|RUN_WORKFLOW)/.test(scripts[name]) || /\bgh\s+workflow\s+run\s+claude-run\.yml/.test(scripts[name])) problems.push(`${name} starts a Claude run; only ${RUN_STARTERS_JS.join(' and ')} may`);
+  });
+  return problems;
 }
 
 /* money.yml (notify-build-2, item 14): the report-only mutation job (the Stryker ledger step, about 37 minutes a run and
@@ -1257,6 +1338,12 @@ t('self-test: notify cancelling a notify run in progress is caught',
   cnBreak('cancel-in-progress: false', 'cancel-in-progress: true').some((p) => /cancels a notify run/.test(p)));
 t('self-test: notify running Claude is caught',
   cnBreak(/actions\/checkout@[0-9a-f]{40}/, 'anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23').some((p) => /no LLM/.test(p)));
+t('self-test: notify no longer listening to the long-run queue is caught (the digest would never be sent)',
+  cnBreak(/"Claude queue", ?/, '').some((p) => /must include "Claude queue"/.test(p)));
+t('self-test: notify holding the long-run ledger without issues write is caught',
+  cnBreak('issues: write', 'issues: read').some((p) => /permissions must be exactly/.test(p)));
+t('self-test: notify with a wider token (contents write) is caught',
+  cnBreak('contents: read', 'contents: write').some((p) => /permissions must be exactly/.test(p)));
 t('self-test: notify with an unpinned action is caught',
   cnBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
 
@@ -1372,6 +1459,43 @@ t('self-test: the shard runner and the matrix disagreeing is caught',
   qaBreak('simShard.js ${{ matrix.shard }}/4', 'simShard.js ${{ matrix.shard }}/3').some((p) => /same N as the matrix/.test(p)));
 t('self-test: dropping the npm cache from the sim job is caught',
   qaBreak("with: { node-version: '22', cache: 'npm' }\n\n      # The sim needs", "with: { node-version: '22' }\n\n      # The sim needs").some((p) => /npm cache/.test(p)));
+
+/* claude-queue.yml: the long-run engine; the second of the only two workflows that start a Claude run. */
+const cqPath = path.join(dir, 'claude-queue.yml');
+const cqSrc = fs.existsSync(cqPath) ? fs.readFileSync(cqPath, 'utf8') : '';
+const cqBreak = (from, to) => checkClaudeQueue(cqSrc.replace(from, to));
+t('claude-queue.yml exists', cqSrc.length > 0);
+t('claude-queue.yml: main only, narrow token, no secret, main\'s script, one at a time, hourly pass', cqSrc.length > 0 && checkClaudeQueue(cqSrc).length === 0);
+if (cqSrc) checkClaudeQueue(cqSrc).forEach((p) => console.log('       - ' + p));
+t('claude-queue.yml: passes the general main-only rule', cqSrc.length > 0 && checkWorkflow('claude-queue.yml', cqSrc).length === 0);
+t('self-test: queue without the main gate is caught', cqBreak("github.ref == 'refs/heads/main'", "github.event_name != ''").some((p) => /does not require github\.ref/.test(p)));
+t('self-test: queue with the main gate joined by || is caught', cqBreak("github.ref == 'refs/heads/main'", "github.ref == 'refs/heads/main' || true").some((p) => /\|\|/.test(p)));
+t('self-test: queue starting on push is caught', cqBreak('workflow_dispatch:', 'push:\n  workflow_dispatch:').some((p) => /must start only on/.test(p)));
+t('self-test: removing the hourly pass is caught', cqBreak(/\n  schedule:\n    - cron: '[^']+'/, '').some((p) => /hourly pass|must start only on/.test(p)));
+t('self-test: a second schedule is caught', cqBreak(/(- cron: '[^']+')/, "$1\n    - cron: '*/5 * * * *'").some((p) => /hourly pass/.test(p)));
+t('self-test: queue with a wider token is caught', cqBreak('contents: read', 'contents: write').some((p) => /permissions must be exactly/.test(p)));
+t('self-test: queue without actions write is caught', cqBreak('actions: write', 'actions: read').some((p) => /permissions must be exactly/.test(p)));
+t('self-test: queue with id-token is caught', cqBreak('contents: read', 'contents: read\n  id-token: write').some((p) => /permissions must be exactly/.test(p)));
+t('self-test: queue holding a secret is caught', cqBreak('GH_TOKEN: ${{ github.token }}', 'GH_TOKEN: ${{ github.token }}\n          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}').some((p) => /holds a secret/.test(p)));
+t('self-test: queue checking out another ref is caught', cqBreak('persist-credentials: false', 'persist-credentials: false\n          ref: ${{ github.head_ref }}').some((p) => /named ref/.test(p)));
+t('self-test: queue running a different command is caught', cqBreak('run: node scripts/claudeQueue.js', 'run: node scripts/other.js').some((p) => /must run exactly/.test(p)));
+t('self-test: queue starting a workflow from the file is caught', cqBreak('run: node scripts/claudeQueue.js', 'run: gh workflow run claude-run.yml').some((p) => /starts, pushes/.test(p)));
+t('self-test: queue cancelling in progress is caught', cqBreak('cancel-in-progress: false', 'cancel-in-progress: true').some((p) => /never cancel/.test(p)));
+t('self-test: queue with no timeout is caught', cqBreak(/\n    timeout-minutes: \d+/, '').some((p) => /timeout-minutes/.test(p)));
+t('self-test: queue with an unpinned action is caught', cqBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
+t('self-test: queue listening to other workflows is caught', cqBreak('workflows: ["Claude run", "Claude issue"]', 'workflows: ["Claude run", "Claude issue", "Secret scan"]').some((p) => /must list exactly/.test(p)));
+t('self-test: an expression pasted into the queue run: line is caught', cqBreak('run: node scripts/claudeQueue.js', 'run: node scripts/claudeQueue.js ${{ inputs.items }}').some((p) => /expression inside a run/.test(p)));
+t('self-test: queue running Claude is caught', cqBreak(/actions\/checkout@[0-9a-f]{40}/, 'anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23').some((p) => /plain Node/.test(p)));
+
+/* Exactly two workflows start a Claude run. */
+const allWorkflows = {}; files.forEach((f) => { allWorkflows[f] = fs.readFileSync(path.join(dir, f), 'utf8'); });
+const scriptsDir = path.join(__dirname);
+const allScripts = {}; fs.readdirSync(scriptsDir).filter((f) => /\.(js|mjs|cjs)$/.test(f)).forEach((f) => { allScripts['scripts/' + f] = fs.readFileSync(path.join(scriptsDir, f), 'utf8'); });
+t('only claude-resume.yml and claude-queue.yml (through their two scripts) start a Claude run', checkRunStarters(allWorkflows, allScripts).length === 0, checkRunStarters(allWorkflows, allScripts).join(' | '));
+t('self-test: a third workflow running the queue script is caught', checkRunStarters(Object.assign({}, allWorkflows, { 'other.yml': 'run: node scripts/claudeQueue.js' }), allScripts).some((p) => /only claude-resume\.yml and claude-queue\.yml may/.test(p)));
+t('self-test: a third workflow starting claude-run.yml is caught', checkRunStarters(Object.assign({}, allWorkflows, { 'other.yml': 'run: gh workflow run claude-run.yml -f x=1' }), allScripts).length === 1);
+t('self-test: a third script that dispatches claude-run.yml is caught', checkRunStarters(allWorkflows, Object.assign({}, allScripts, { 'scripts/other.js': "d.gh(['workflow', 'run', 'claude-run.yml'])" })).length === 1);
+
 
 /* The guard runs on every push and pull request, so a new workflow cannot skip it. */
 const guardWf = files.includes('workflow-guard.yml') ? fs.readFileSync(path.join(dir, 'workflow-guard.yml'), 'utf8') : '';
