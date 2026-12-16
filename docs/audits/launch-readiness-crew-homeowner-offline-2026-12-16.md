@@ -245,3 +245,39 @@ Next after these: C9 notifications open the right thing (normal, `functions/lib/
 - Member emails are no longer on the house record crews download (`functions/lib/claimStamp.js:120` to `125`).
 - Run 5's copy fixes are in, except the tour line in C12.
 - `npm run harness` 1522 lines ok, `npm run suppressions` ok, workflow guard PASS, all Firestore rules lines pass.
+
+## Fix plans for the top 3
+
+These are plans only. Each touches offline, sync, money or rules, so each waits for Peter's yes before anyone starts.
+
+### Plan for C1: photos waiting to send
+
+Heads-up: tonight's "Not saved" pill fix also edits `setSync` (`app/plumb.html:14925` area). Start C1 after that lands, on a fresh branch from main, to avoid a clash.
+
+1. **Write the failing tests first** (sim or `qa-smoke.js`): (a) signed-in crew, network off, add a photo, network on but Storage blocked: the pill must not read "Saved · live". (b) Same state, tap Sign out: the prompt must mention the waiting photo. Both fail today.
+2. **Add one helper** to `CloudFiles`: `pendingMine()` returns the count of queue rows for the signed-in account that are not done and not failed (reuse the per-account filter already behind `_others`).
+3. **Pill:** in `setSync`, beside the `unsentHouses()` check, treat `pendingMine() > 0` as still saving. Label "Sending 3 photos…" (count from the helper; words to Agency first, placeholder until they answer). Tapping it says the photos are kept on this phone and go up with signal.
+4. **Wake the pill:** call `setSync(syncStatus)` when a queue row is added, finishes or fails, so the label moves without waiting for a house save.
+5. **Sign-out:** in `signOutUnsent` (`:8551`), add the photo count to the existing warning, with the same Keep and Sign out anyway choices. Sign out anyway must keep the photo blobs in IndexedDB (they are per account already) so the same person signing back in still sends them.
+6. **Send sooner:** on `visibilitychange` to visible and on `online`, run the queue once (one runner at a time; the queue already has a lock).
+7. **Check:** `npm run harness`, `npm run suppressions`, the two new tests, the iPhone layout check for the longer pill label, then a real phone in airplane mode.
+8. **Changelog line** in plain builder words, no apostrophes or semicolons, for example "The status pill now shows photos still waiting to send, and sign out warns about them".
+
+### Plan for C4: a homeowner's OK on one bar of signal
+
+1. **Write the failing test first** (sim money lane): homeowner taps Approve while the Firestore write is held for 15 seconds. Today the sheet shows nothing and the button can be tapped again after a reload. Expect a "Sending your OK…" state within 1 second and a clear line at 10 seconds.
+2. **Show it is sending:** in `CO.approve` and `CO._decline` (`app/plumb.html:12669` to `12686`), set the row to a local "sending" state before the `await`, redraw the detail sheet with the button off and the words "Sending your OK…" (Agency words).
+3. **Do not let it slip in later:** switch the plain `set()` to a `runTransaction` that reads the change order and writes only if it is still `sent` and still at the same `rev`. A transaction cannot be queued offline, so a write that cannot reach the server fails instead of landing hours later against a changed price.
+4. **Time limit:** if the transaction has not finished in 10 seconds, show "No signal right now. Your OK has not gone yet. Try again with a bar of signal." and turn the button back on. If it later finishes anyway, the snapshot listener redraws it as approved, which is the true state.
+5. **Rules:** check `firestore.rules` still allows the homeowner's write with the same fields inside a transaction (it should, the fields do not change). Run `npm run rules`; no publish needed if nothing in the rules changes.
+6. **Coordinate** with the money audit chat before merging, since it may be changing the same function.
+7. **Check:** harness, suppressions, the new sim test, then a real phone with Network Link Conditioner on "Very bad network".
+
+### Plan for C2: team-only photos in Storage
+
+1. **Write the failing rules lines first** in `rulescheck.js`: a crew and a homeowner on the house cannot list or read a file under the team-only photo folder. Today these print as GAP; turn them into must-deny lines. They fail.
+2. **New folder for team-only photos:** when a Field Notes photo is added to a team-only note, upload it under a separate path (for example `sites/{site}/photos-team/{id}`) instead of the shared photos folder. The change is in the photo upload path in `app/plumb.html` (`processPhoto` and the `CloudFiles` row's path).
+3. **Storage rules:** in `storage.rules`, allow read and list of `photos-team` only for the builder's own team (the same check the team-only notes use in `firestore.rules`), never crews or homeowners.
+4. **Old photos:** a one-time script (dry run first, then write on Peter's word) copies existing team-only note photos to the new folder and removes the old copies. Do not delete anything until the copy is checked.
+5. **Reading side:** team members' phones read team-only photos from the new path; the back-fill (C10) skips `photos-team` for crew and homeowner logins so they never even try.
+6. **Check:** `npm run rules` on CI (the Storage half does not run in this sandbox), harness, then Peter publishes rules with the Publish workflow and checks MATCH. Do C3 in the same publish if it is ready.
