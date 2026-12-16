@@ -13,7 +13,7 @@ Area: what a crew and a homeowner hit on their own phones, on a bad signal and w
 | `npm run harness` | 1522 `ok` lines, 0 failures, exit 0 |
 | `node scripts/workflowGuard.test.js` | `Workflow guard: PASS` |
 | `npm run rules` (emulators, no secrets) | 1228 invariants and 22 documented gaps. Every Firestore line passed. 46 Storage "still allowed" lines failed here only: storage.rules line 25 (`firestore.get` from Storage) returned null in this sandbox. The same suite is green in CI on main (`Rules suite`, 4f5343e, 2026-12-16). Not a finding. The GAP lines it prints are used as evidence below. |
-| `npm run props:sync` | started, see the end of this file |
+| `npm run props:sync` | started, no result before this file was finished (see Not covered) |
 | `npm run sim` | not run, as asked |
 
 Every finding says **Confirmed** (a file and line, or command output) or **Suspected** (from reading only). Nothing live was read or written, and no secret was opened.
@@ -192,3 +192,56 @@ Every finding says **Confirmed** (a file and line, or command output) or **Suspe
 - **Suggested fix:** the existing `.hit44` tap area on Hide and the calendar arrows (no pixel change); day cells wait for the calendar redesign.
 - **Acceptance test:** add the four controls to `app/qa-tapsize.js`; it fails today.
 - **Tier:** small.
+
+### Smaller things noticed (Suspected, from reading only)
+
+- A homeowner on two houses who adds a photo to a concern or idea: the photo is queued under the house open in the book (`P().id`, `app/plumb.html:6614`), while the concern itself is saved to `clientProj()` (`:15083`). If those differ, the photo could go up under the other house. Worth one sim check before launch.
+- Photos cannot be taken at all in a private Safari tab: `processPhoto` rejects when IndexedDB is missing (`:6422`), and the message the person sees is the general failed-photo line. Rare for crews, possible for a homeowner opening an invite in a private tab.
+- Rules GAP lines in the same area (from `npm run rules`): a crew can still read money left on an unmigrated selection ("RESIDUAL"), and anyone holding a crew link can read the builder's account id (`createdBy`, BREAK-IT 3). Both are known and listed; they belong to the money and rules audits, so they are not counted here.
+
+## Top 10 in fix order
+
+Each line can be pasted as a long-run item.
+
+1. **C1 Photos waiting to send look saved, and sign-out does not warn about them.** Tier hard (offline, sync). Files: `app/plumb.html` (`setSync`, `unsentHouses`, `signOutUnsent`, `CloudFiles`, the sync pill), `app/sim.js` or `app/qa-smoke.js` for the test. Needs Peter's yes on the brief.
+2. **C4 A homeowner's OK on a change order can hang or vanish on one bar of signal.** Tier hard (money, sync). Files: `app/plumb.html` (`CO.approve`, `CO._decline`, `CO.online`), sim money tests. Needs Peter's yes; coordinate with the money audit.
+3. **C2 Crews and homeowners can list and open team-only Field Notes photos in Storage.** Tier hard (rules). Files: `storage.rules`, `rulescheck.js`, `app/plumb.html` (photo path for team-only notes), a one-time move script for old photos. Needs Peter's yes and a rules publish.
+4. **C3 The contract price rides on the house record crews download.** Tier hard (money, rules). Files: `app/plumb.html` (contract writes and reads, around `:14304`, `:14314`, `:15778`), `firestore.rules`, `rulescheck.js`, `functions/lib` if a move is needed. Needs Peter's yes; coordinate with the money audit.
+5. **C5 First open with no signal can start without sync, and stays stuck after signal returns.** Tier hard (offline, auth). Files: `app/sw.js` (install list), `app/plumb.html` (boot, `Sync._init`, `online` handler, sign-in fallback), a WebKit test.
+6. **C6 Crew packet links that are slow to clear the security check say "no longer available".** Tier normal. Files: `app/p.html`, its sim checks.
+7. **C10 Photo back-fill copies every open house to every phone and keeps the last login's photos after sign-out.** Tier hard (offline storage). Files: `app/plumb.html` (`backfillPhotos`, `scheduleBackfill`, `liveSignOut`, `idb`). Do after C1 so waiting photos are never deleted.
+8. **C11 The app never asks the phone to keep its data.** Tier small. Files: `app/plumb.html` (after sign-in), sim test.
+9. **C8 Android Back closes the app while a sheet is open.** Tier normal. Files: `app/plumb.html` (sheet open and close helpers), a Playwright check. Needs a real Android check.
+10. **C7 Pinch zoom is off in the whole app.** Tier normal. Files: `app/plumb.html` (viewport line, input font size), `app/qa-iphone.js` and pixel baselines.
+
+Next after these: C9 notifications open the right thing (normal, `functions/lib/push.js`, `app/sw.js`, `app/plumb.html`), C12 words and apostrophes (small, `app/plumb.html`, `app/p.html`), C13 tap sizes (small, `app/plumb.html`, `app/qa-tapsize.js`).
+
+**Why this order:** C1 and C4 can lose real work or a homeowner's yes without anyone noticing, which is the worst thing for trust in a pilot. C2 and C3 break CLAUDE.md rule 2 (crews never see money or team-only items) and need a rules publish, so they should go in the same publish. C5 is the one way a crew can end up quietly not syncing for a whole day. The rest are first-impression and comfort fixes.
+
+## Not covered
+
+- Nothing was tried on a real iPhone or Android phone, in a real basement, or with a real push notice. Every phone-only finding (C5 how often, C7 Android zoom, C8 Back, C9 taps, C11 Safari clearing data) needs a real-phone check.
+- `npm run sim` was not run, by Peter's instruction. So nothing here was checked against the full simulated walk.
+- The Storage half of `npm run rules` could not run in this sandbox (every Storage line stops at a "Null value error" on the cross-service lookup). Firestore lines all passed. The CI Rules check on main is green, so C2 rests on the GAP lines that print in both places.
+- `npm run props:sync` was started and had printed nothing past its header when this file was finished; its result is not counted.
+- No live data, accounts, settings or billing were read or changed. Billing screens a crew or homeowner might see (read-only houses after a lapse) were read in code only.
+- Out of scope by the brief and not looked at: the "Not saved" pill fix, note-number clashes, deploys from non-main branches, qbCallback, in-app problem reports, estimating, takeoff, CRM, POs, time tracking and bill capture. The builder office and money areas belong to the other two audits.
+- Two phones on one house at once was read in code (keep-both merge) but not run live.
+- Accessibility beyond tap size and zoom (VoiceOver labels, contrast in sunlight) was not checked.
+
+## Looks solid
+
+- Bookings edited on two phones keep both versions (B1, `app/plumb.html:13551` to `13646`).
+- Sign-out asks first when notes or changes have not been sent (`:8543` to `8556`). Photos are the gap (C1).
+- An app update waits until nobody is typing (`swTypingOpen`, `:25665`).
+- The photo queue is kept per account, so one login does not send another's photos (`_others`).
+- Sending an invoice with no signal saves it as a draft instead of pretending it went (`:19454`).
+- A homeowner's change order OK refuses outright when the phone knows it is offline. The gap is one bar of signal (C4).
+- Read-only houses after a lapse tell crews and homeowners clearly that a change was not saved and is still on the phone (`:8225` to `8235`).
+- The crew packet opens from the phone when there is no signal and says plainly when an answer needs a connection.
+- The iPhone invite path to the Home Screen copies the invite link so the installed app can pick it up (`:20696` to `20712`).
+- Push tokens are cleared on sign-out, so a shared phone stops getting the last person's notices.
+- The service worker never saves Storage files or sign-in tokens (`swNoCache` in `app/sw.js`).
+- Member emails are no longer on the house record crews download (`functions/lib/claimStamp.js:120` to `125`).
+- Run 5's copy fixes are in, except the tour line in C12.
+- `npm run harness` 1522 lines ok, `npm run suppressions` ok, workflow guard PASS, all Firestore rules lines pass.
