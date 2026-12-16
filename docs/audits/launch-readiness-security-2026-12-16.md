@@ -100,7 +100,7 @@ Labels: **Confirmed** means a command, probe or exact line shows it. **Suspected
 - **Role affected.** Homeowner and crews (lose everything); builder (no export first).
 - **Place.** All three: house, book, office.
 - **Launch blocker.** Yes. Homeowner sign-offs and approved change orders are the paper trail a builder may need years later. **Severity:** High. **Confirmed** by code; whether the archive switch is on in live is **Suspected** unknown.
-- **Evidence.** `functions/lib/deleteAccount.js:114-120`: every house where the person is the only builder goes through `cascadeSite` unless `hooks.archive` returns true. `functions/lib/archiveSite.js:1-60`: the archive is dormant behind `settings/paperTrail {enabled:true, receipts:true}`, runs only for houses with sent money, and copies only `MONEY_COLLS` (`inv`, `selm`, `pmts`, `co`, `costs`, `hist`, `consent`, `flags`, `numbers`): not notes, photos, selections, sign-offs (`selok`) or documents. The warning the builder sees: `app/plumb.html:8668` "permanently removes it for all members". I could not see whether `settings/paperTrail` is set in live.
+- **Evidence.** `functions/lib/deleteAccount.js:114-120`: every house where the person is the only builder goes through `cascadeSite` unless `hooks.archive` returns true. `functions/lib/archiveSite.js:1-60`: the archive is dormant behind `settings/paperTrail {enabled:true, receipts:true}`, runs only for houses with sent money, and copies only `MONEY_COLLS` (`inv`, `selm`, `pmts`, `co`, `costs`, `hist`, `consent`, `flags`, `numbers`): not notes, photos, selections, sign-offs (`selok`) or documents. The warning the builder sees: `app/plumb.html:8670` "permanently removes it for all members". I could not see whether `settings/paperTrail` is set in live.
 - **Files.** `functions/lib/deleteAccount.js`, `functions/lib/archiveSite.js`, `functions/index.js:148-156`, `app/plumb.html` (`renderDelAcct`).
 - **Suggested fix (brief for Peter: auth, data, functions).** Choices:
   1. **Recommended: hand off, don't erase.** If a house has a homeowner or crew, account delete removes the builder but leaves the house read-only for them for 90 days, with an **Export** button (PDF of selections, sign-offs, change orders, photos zip), then erases. The builder's sheet says so. Why: nobody loses records they were promised, and the builder still gets a clean delete of their own data.
@@ -142,3 +142,82 @@ Labels: **Confirmed** means a command, probe or exact line shows it. **Suspected
 - **Suggested fix.** Peter runs **strip-member-emails** with dry run on, reads the count, then runs it with write. Change `heal-member.mjs` so it never writes `email` (small, not money, sync or rules).
 - **Acceptance test that fails first.** The workflow's dry run reports 0 houses with emails left. A unit test that `heal-member`'s patch has no `email` key.
 - **Tier.** Small.
+
+### F8. A QuickBooks connect link made by someone else can tie your QuickBooks to their account
+
+- **What a real user would hit.**
+  1. Someone with any SitePlumb builder login taps **Connect QuickBooks** and copies the Intuit sign-in link instead of opening it.
+  2. Within 10 minutes they send it to a real builder: "Can you reconnect QuickBooks for the job?"
+  3. The builder signs in to Intuit and taps **Connect**. The tokens are saved to the sender's account, not the builder's, so the sender can now read and write the builder's QuickBooks company.
+- **Role affected.** Builder (their books).
+- **Place.** Office.
+- **Launch blocker.** No, it needs a phishing message and a 10-minute window. **Severity:** Medium-low. **Confirmed** by code. Overlaps the money and QuickBooks audit; only the sign-in side is here.
+- **Evidence.** `functions/index.js:53-55` makes the state and stores only `{uid, ts}`; `:94-98` the callback (no Firebase sign-in, by design) trusts the state doc alone. Nothing ties the callback to the browser that started it (L5 in RESULTS-BREAKIT-RUN3, still open).
+- **Files.** `functions/index.js` (`qbConnect`, `qbCallback`), `app/plumb.html` (the connect button).
+- **Suggested fix (brief for Peter: auth and money).** Recommended: `qbConnect` also sets a short-lived, `HttpOnly`, `SameSite=Lax` cookie holding a second random value whose hash is saved in the state doc; `qbCallback` refuses unless the cookie matches. Choice 2: after the callback, the app asks the signed-in builder to tap **Yes, connect this company** before the tokens are kept. The cookie is invisible to users; the tap is simpler to build and also catches a mistaken company.
+- **Acceptance test that fails first.** A functions test: a callback with a valid state and no (or a wrong) cookie returns the "not valid" page and saves no tokens.
+- **Tier.** Hard.
+
+### F9. Crew links a teammate made stay open after the house is deleted
+
+- **What a real user would hit.**
+  1. A builder's teammate texts a crew a job link for a house.
+  2. The owner deletes the house. The app says "deleted. The texted link may still open".
+  3. The crew still opens the link and sees the house address, the job and its notes until the link expires (up to 400 days).
+- **Role affected.** Builder (house details); crew (sees a dead job).
+- **Place.** Book (crew links).
+- **Launch blocker.** No. **Severity:** Low-medium. **Confirmed** by code.
+- **Evidence.** `app/plumb.html:9321-9363` `deleteSite` closes packet tokens with `update({expires:now, revoked:true, siteDeleted:true})`, but rules let only the link's maker change it (`firestore.rules:1371-1466`, `createdBy == uid`), so links made by a teammate fail and the toast at `:9345` fires. Links can last 400 days (`expiresCapOk`). L6 in RESULTS-BREAKIT-RUN3, still open.
+- **Files.** `functions/index.js` (new trigger), `app/plumb.html` (`deleteSite`).
+- **Suggested fix.** Recommended: a server trigger on the house's `deleted` flag (or on the site delete) that closes every `packets` doc with that `siteId`, whoever made it. The app's own close stays as a fast path. Not money, sync or rules (functions use the Admin SDK), so no brief needed beyond the deploy.
+- **Acceptance test that fails first.** A functions test: delete a house that has a link made by a second builder, then the link reads `revoked: true`.
+- **Tier.** Normal.
+
+### F10. A homeowner can change a builder's custom spec line through the API, and the crew installs from it
+
+- **What a real user would hit.**
+  1. The builder adds custom spec lines to a selection, for example "Grout: Mapei 09 Avalanche".
+  2. A homeowner who writes to the server directly (not through the app) changes that line to anything they like while they approve the selection.
+  3. The crew's install sheet shows the changed line as if the builder wrote it.
+- **Role affected.** Builder and crew (trust the spec); written by a homeowner.
+- **Place.** House (selections), book (install sheet).
+- **Launch blocker.** No. **Severity:** Low-medium (no money in a slot, but a wrong install is costly). **Confirmed** (`rulescheck.js:575-579` GAP "PR 0: homeowner can rewrite a builder custom slot through the API").
+- **Files.** `firestore.rules` (selection approve path), `rulescheck.js`.
+- **Suggested fix (brief for Peter: rules).** The GAP note says slot-by-slot checks were left out for the rules size budget. Recommended: keep builder slots and homeowner answers in two arrays (`specCustom` builder-only, `specAnswers` homeowner), so the rule is one `affectedKeys` check, not a loop. Choice 2: cap `specCustom` at a fixed size and compare each index, which costs rules budget.
+- **Acceptance test that fails first.** Flip the GAP at `rulescheck.js:578` to an INV: homeowner approve that changes a builder slot's `value` is DENIED.
+- **Tier.** Hard (rules and a data shape change).
+
+### F11. A homeowner can read the title of a draft invoice they were never sent
+
+- **What a real user would hit.**
+  1. The builder drafts an invoice titled "Extra for redoing homeowner's tile mess" and then deletes the draft.
+  2. The house history keeps a `draft_deleted` line with that title. The homeowner can read history lines, so the title is visible to them through the API.
+- **Role affected.** Builder (private wording), seen by homeowner.
+- **Place.** Book (history).
+- **Launch blocker.** No. **Severity:** Low. **Confirmed** (`rulescheck.js:1226` GAP; `functions/lib/paperTrail.js:178-181` writes `note: b.title`). L4 in RESULTS-BREAKIT-RUN3, still open.
+- **Files.** `functions/lib/paperTrail.js`, `firestore.rules` (`hist` read), `rulescheck.js`.
+- **Suggested fix.** Recommended: write `note: ''` (keep the kind and number) in `draftDeletedLine`. Smallest change, no rules publish. Choice 2: hide `draft_deleted` lines from homeowners in rules (needs a publish).
+- **Acceptance test that fails first.** Unit test: `draftDeletedLine('inv', {data:{status:'draft', title:'X'}}, '7').note === ''`. Then flip the GAP after old lines are cleared.
+- **Tier.** Normal.
+
+### F12. Change-order and crew-reply pings go to builders who cannot see money
+
+- **What a real user would hit.** A teammate with no money access gets a phone notice when a homeowner approves a change order, naming it. Opening the app shows nothing more, but the notice already said it.
+- **Role affected.** Builder teammates without the money gate.
+- **Place.** Book.
+- **Launch blocker.** No, polish. **Severity:** Low. **Confirmed** by code (`functions/index.js:301` and `:437` send to `push.builderUids`, which does not check the money gate). L7, still open.
+- **Files.** `functions/lib/push.js`, `functions/index.js`.
+- **Suggested fix.** For money pushes, use a `moneyBuilderUids` helper that applies the same owner-or-gate test as `moneyOk()`. Functions only.
+- **Acceptance test that fails first.** Unit test: a house with a builder lacking the money gate; `moneyBuilderUids` leaves them out.
+- **Tier.** Normal.
+
+### F13. No content security policy, and many raw onclick strings
+
+- **What a real user would hit.** Nothing today, beyond F1. It is why F1 can take over the whole account in one step.
+- **Role affected.** Everyone.
+- **Place.** All.
+- **Launch blocker.** No, defense in depth. **Severity:** Low-medium. **Confirmed** (`app/plumb.html` has no `Content-Security-Policy` meta; 778 inline `onclick=` and 261 `innerHTML` writes; `esc()` at `:6659` is HTML-only, see F1).
+- **Files.** `app/plumb.html`, hosting headers in `firebase.json` or `scripts/build-site.sh`.
+- **Suggested fix.** Not before launch: a strict CSP needs the inline handlers moved first. Before launch: add a CSP that only limits where scripts, images and connections may come from (`script-src 'self' 'unsafe-inline'` plus the Firebase hosts, `img-src 'self' blob: data: https://firebasestorage.googleapis.com`, `connect-src` the Firebase and Stripe hosts). That alone would have stopped the F1 `<img>` from loading a script elsewhere. Then, after launch, move handlers to `data-` attributes with one listener.
+- **Acceptance test that fails first.** A harness line that the built `index.html` has a CSP with an `img-src` that lacks `*`.
+- **Tier.** Normal (needs a careful real-phone check that sign-in, Stripe and photos still work).
