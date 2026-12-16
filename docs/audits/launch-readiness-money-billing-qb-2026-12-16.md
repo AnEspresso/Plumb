@@ -263,10 +263,10 @@ Next after these: MB9 (company-wide QuickBooks), L7 (change order push to Money 
 ## Looks solid
 
 - **Webhook trust.** Signature checked with a constant-time compare and a 5-minute window; each event stored once (`stripeEvents`) and the subscription re-read from Stripe instead of trusting the event body; a customer that does not match the company is refused.
-- **Plan data is server-only.** `billingPrivate`, `stripeEvents`, `billingKeys`, `billingFlags` and `billingUsers` cannot be read by phones; a house's `bill` field cannot be written or created by a phone (`firestore.rules` billing lines, `npm run rules` Firestore cases pass).
+- **Plan data is server-only.** `billingPrivate` and `stripeEvents` are closed to phones (`firestore.rules:1294-1299`), and `billingKeys`, `billingFlags`, `billingUsers` and `billingHouses` have no rule at all, so phones are refused; a house's `bill` field cannot be written or created by a phone (`firestore.rules` billing lines, `npm run rules` Firestore cases pass).
 - **House counting.** Counted in a transaction, the count never goes down (finished and deleted houses still count), and a second company record on the same login gets no second free house (`billingUsers/{uid}.firstHouse`, `functions/lib/billing.js:122-131`). I looked for a way to get two free houses by starting the first house before the company record exists and did not find one.
 - **Homeowners on a read-only house** keep approving, replying, flagging and adding photos; crews never see plan words.
-- **Stripe pages.** The app only leaves for `https://checkout.stripe.com/` and `https://billing.stripe.com/` (`app/plumb.html:8327`, `:8332`); deleting an account ends its plans, and a failed cancel does not block the delete.
+- **Stripe pages.** The app only leaves for `https://checkout.stripe.com/` and `https://billing.stripe.com/` (`app/plumb.html:8328`, `:8332`); deleting an account ends its plans, and a failed cancel does not block the delete.
 - **Money math in the app.** `node app/moneyflows.js` 166 passed, ledger and sync properties pass, money types pass.
 - **QuickBooks sending.** One lock per cost with a 15-minute takeover and Intuit's `requestid`, so a cost is never sent twice; tokens from the other mode (sandbox or production) are never used.
 - **Billing settings workflow.** 32 checks pass; dry run by default, main only, price checked with Stripe.
