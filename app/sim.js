@@ -2829,6 +2829,19 @@ await new Promise(r=>setTimeout(r,30));
 t('Try again asks Stripe again', $("__s3st.join()")==='billingCheckout,billingCheckout'&&$("document.getElementById('bfScrim').classList.contains('show')")===true);
 $("billStripeClose()");
 t('Close closes it', $("document.getElementById('bfScrim').classList.contains('show')")===false);
+// MB2 (audit Dec 16): a second Subscribe tap while the first is still waiting is ignored, and Try again still works after
+$("__s3st=[];window.__s3go=null;fnCall=function(n){__s3st.push(n);return new Promise(function(r){__s3go=r;});}");
+$("billCheckout();billCheckout()");
+await new Promise(r=>setTimeout(r,30));
+t('two Subscribe taps ask Stripe once', $("__s3st.join()")==='billingCheckout', $("__s3st.join()"));
+$("__s3go({})");
+await new Promise(r=>setTimeout(r,30));
+$("billStripeClose();__s3st=[];billCheckout()");
+await new Promise(r=>setTimeout(r,30));
+t('after an answer the next tap goes through', $("__s3st.join()")==='billingCheckout', $("__s3st.join()"));
+$("__s3go({})");
+await new Promise(r=>setTimeout(r,30));
+$("billStripeClose()");
 $("fnCall=function(n){__s3st.push(n);return Promise.resolve({url:'https://evil.example/pay'});}");
 $("billPortal()");
 await new Promise(r=>setTimeout(r,30));
@@ -5232,7 +5245,7 @@ await (async function(){
   const r1=b1&&b1[1].d;
   t('proof: the id is selId-tappedAt and tappedAt is the sel approvedAt',!!r1&&b1[1].path==='sites/sok1/selok/951-'+b1[0].d.data.approvedAt&&r1.tappedAt===b1[0].d.data.approvedAt&&r1.data.selId==='951');
   t('proof: priceC is integer cents ($2,200 is 220000), no float dollars',!!r1&&r1.data.priceC===220000&&Number.isInteger(r1.data.priceC)&&r1.data.price===undefined&&r1.data.allowanceC===undefined);
-  t('proof: who, server time and the snapshot ride along',!!r1&&r1.data.approvedBy==='Ana Ruiz'&&r1.byUid==='uH'&&raw1&&raw1.at==='SERVER_TS'&&typeof raw1.at!=='number'&&/^2\.5\d\d\.0/.test(r1.appV)&&r1.data.item==='Sim proof fireplace'&&r1.data.cat==='Mechanical'&&r1.data.room==='Great room'&&r1.data.spec.finish==='Black'&&r1.data.specCustom[0].value==='Oak',JSON.stringify(r1));
+  t('proof: who, server time and the snapshot ride along',!!r1&&r1.data.approvedBy==='Ana Ruiz'&&r1.byUid==='uH'&&raw1&&raw1.at==='SERVER_TS'&&typeof raw1.at!=='number'&&/^\d+\.\d+\.\d+$/.test(r1.appV)&&r1.appV===String($("PLUMB_VERSION")).split(' ')[0]&&r1.data.item==='Sim proof fireplace'&&r1.data.cat==='Mechanical'&&r1.data.room==='Great room'&&r1.data.spec.finish==='Black'&&r1.data.specCustom[0].value==='Oak',JSON.stringify(r1));
   t('proof: approved here once the server took it, with the usual toast',sel(951).approved===true&&$("__sk.toasts[__sk.toasts.length-1]")==='Approved. Thank you.');
   t('proof: a record is never given a dollar price or a flat number for at on any write',$("__sk.batches.every(function(b){return b.every(function(x){return JSON.stringify(x.d).indexOf('\"price\":')<0||x.path.indexOf('/sel/')>0;});})"));
   await go(952);await go(953);
@@ -8802,8 +8815,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.599.0 and A paying builder can connect QuickBooks from Settings",/^2\.599\.0 - A paying builder can connect QuickBooks from Settings$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.599.0'&&/CACHE\s*=\s*'plumb-v2\.599\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.600.0 and Two Subscribe taps open one payment page, and a second plan is ended and refunded",/^2\.600\.0 - Two Subscribe taps open one payment page, and a second plan is ended and refunded$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.600.0'&&/CACHE\s*=\s*'plumb-v2\.600\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9426,8 +9439,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.599.0 - A paying builder can connect QuickBooks from Settings with no apostrophe, semicolon or backslash",/^2\.599\.0 - A paying builder can connect QuickBooks from Settings/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.599.0'&&/CACHE\s*=\s*'plumb-v2\.599\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800194400000);
+t("11: version starts 2.600.0 - Two Subscribe taps open one payment page, and a second plan is ended and refunded with no apostrophe, semicolon or backslash",/^2\.600\.0 - Two Subscribe taps open one payment page, and a second plan is ended and refunded/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.600.0'&&/CACHE\s*=\s*'plumb-v2\.600\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800198000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

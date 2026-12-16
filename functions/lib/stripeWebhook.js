@@ -1,7 +1,9 @@
 /* lib/stripeWebhook.js — Billing PR 5: Stripe's notices set the company's plan state in billing/{org}.
    verify: checks the Stripe-Signature header on the raw body (HMAC-SHA256 with STRIPE_WEBHOOK_SECRET, 5-minute window).
    handle: each notice once (stripeEvents/{id}); the plan is re-read from Stripe so late notices can't undo newer ones.
-   Only state, paidThrough, cancelAt and endedAt are written to billing/{org}; Stripe ids stay in billingPrivate/{org}. */
+   Only state, paidThrough, cancelAt and endedAt are written to billing/{org}; Stripe ids stay in billingPrivate/{org}.
+   MB2 (Dec 16): a second running plan for one company is ended, its first payment refunded, and a billingFlags record
+   (server-only, like billingPrivate) tells Peter. It never becomes the stored plan. */
 'use strict';
 const crypto = require('crypto');
 const TOLERANCE_S = 300;
@@ -43,7 +45,45 @@ function stateOf(sub, bill) {
   return null;   /* incomplete, incomplete_expired: the first payment never went through */
 }
 
-async function applySub(db, sub, o) {
+/* MB2 (audit Dec 16): the plan a company keeps when Stripe has more than one running. The stored plan if it is still
+   running, otherwise the oldest, so two notices handled in either order (or at once) pick the same plan. */
+const PAYING = ['active', 'trialing', 'past_due'];
+async function keptPlan(stripe, customerId, storedId) {
+  const r = await stripe.get('subscriptions', { customer: customerId, status: 'all', limit: 100 });
+  const live = ((r && r.data) || []).filter((s) => PAYING.indexOf(s.status) >= 0);
+  const stored = live.find((s) => s.id === storedId);
+  if (stored) return stored.id;
+  live.sort((a, b) => ((a.created || 0) - (b.created || 0)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return live.length ? live[0].id : null;
+}
+
+/* A second running plan for one company (two payment pages paid): end it now, give its first payment back in full,
+   and flag it for Peter. The flag is written first, so Peter sees it even if Stripe fails; the refund comes before the
+   cancel and has its own Idempotency-Key, so a notice Stripe sends again finishes the job and never refunds twice. */
+async function endSecondPlan(db, stripe, sub, org, kept, now) {
+  const flagRef = db.doc('billingFlags/' + org + '_plan_' + sub.id);
+  await flagRef.set({ org, kind: 'second-plan', kept, ended: sub.id, at: now, status: 'open' }, { merge: true });
+  let refund = null;
+  const invId = typeof sub.latest_invoice === 'string' ? sub.latest_invoice : (sub.latest_invoice && sub.latest_invoice.id) || null;
+  if (invId) {
+    const inv = await stripe.get('invoices/' + invId);
+    const pi = typeof inv.payment_intent === 'string' ? inv.payment_intent : (inv.payment_intent && inv.payment_intent.id) || null;
+    if (inv.status === 'paid' && inv.amount_paid > 0 && pi) {
+      const re = await stripe.post('refunds', { payment_intent: pi, reason: 'duplicate', metadata: { org, plan: sub.id, kept } }, 'siteplumb-refund-' + inv.id);
+      refund = { id: re.id || null, amount: inv.amount_paid, currency: inv.currency || null, invoice: inv.id };
+    } else if (inv.status === 'paid' && inv.amount_paid > 0) {
+      refund = { byHand: true, amount: inv.amount_paid, currency: inv.currency || null, invoice: inv.id };   /* no payment to refund against: Peter refunds it */
+    } else if (inv.status === 'open') {
+      await stripe.post('invoices/' + inv.id + '/void', {});
+      refund = { voided: true, amount: 0, currency: inv.currency || null, invoice: inv.id };
+    }
+  }
+  await stripe.del('subscriptions/' + sub.id, { invoice_now: false, prorate: false });
+  await flagRef.set({ refund, endedAt: now }, { merge: true });
+  return { skipped: 'second-plan', org };
+}
+
+async function applySub(db, stripe, sub, o) {
   const now = o.now || Date.now();
   const org = sub.metadata && sub.metadata.org;
   if (!org || !ORG_ID.test(String(org))) return { skipped: 'no-company' };
@@ -53,6 +93,10 @@ async function applySub(db, sub, o) {
   const state = stateOf(sub, bill);
   if (!state) return { skipped: 'not-paid', org };
   if (state === 'ended' && priv.subscriptionId && priv.subscriptionId !== sub.id) return { skipped: 'not-current', org };
+  if (state !== 'ended' && stripe && stripe.ready && PAYING.indexOf(sub.status) >= 0) {
+    const kept = await keptPlan(stripe, sub.customer, priv.subscriptionId);
+    if (kept && kept !== sub.id) return endSecondPlan(db, stripe, sub, org, kept, now);   /* never stored as the company's plan */
+  }
   const item = ((sub.items && sub.items.data) || [])[0] || {};
   const paidThrough = ms(sub.current_period_end) || ms(item.current_period_end);
   const cancelAt = ms(sub.cancel_at) || (sub.cancel_at_period_end ? paidThrough : null);
@@ -73,17 +117,17 @@ async function route(db, stripe, e, o) {
   if (e.type === 'checkout.session.completed') {
     if (obj.mode !== 'subscription') return { skipped: 'not-subscription' };
     if (!obj.subscription) return { skipped: 'no-subscription' };
-    return applySub(db, await readSub(stripe, typeof obj.subscription === 'string' ? obj.subscription : obj.subscription.id), o);
+    return applySub(db, stripe, await readSub(stripe, typeof obj.subscription === 'string' ? obj.subscription : obj.subscription.id), o);
   }
   if (PLAN_TYPES.indexOf(e.type) >= 0) {
     /* the latest plan from Stripe when the key is set; otherwise the plan the notice carries */
     const sub = stripe && stripe.ready ? await readSub(stripe, obj.id) : obj;
-    return applySub(db, sub, o);
+    return applySub(db, stripe, sub, o);
   }
   if (INVOICE_TYPES.indexOf(e.type) >= 0) {
     const id = obj.subscription || (obj.parent && obj.parent.subscription_details && obj.parent.subscription_details.subscription);
     if (!id) return { skipped: 'no-subscription' };
-    return applySub(db, await readSub(stripe, typeof id === 'string' ? id : id.id), o);
+    return applySub(db, stripe, await readSub(stripe, typeof id === 'string' ? id : id.id), o);
   }
   return { skipped: 'ignored-type' };
 }

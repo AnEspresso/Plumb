@@ -19,9 +19,18 @@ function mem(seed) {
 }
 function fakeStripe(subs, opt) {
   const calls = [];
-  return { calls, ready: !(opt && opt.ready === false), mode: 'test',
-    get: async (p) => { calls.push(p); const id = p.replace(/^subscriptions\//, ''); if (!subs[id]) { const e = new Error('stripe 404'); e.status = 404; throw e; } return JSON.parse(JSON.stringify(subs[id])); },
-    post: async () => { throw new Error('no posts from the webhook'); }, del: async () => { throw new Error('no deletes from the webhook'); } };
+  const o = opt || {};
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+  return { calls, ready: o.ready !== false, mode: 'test',
+    get: async (p, params) => {
+      calls.push(p);
+      if (p === 'subscriptions') return { data: Object.values(subs).filter((s) => s.customer === (params || {}).customer).map(copy) };   /* the customer's plans */
+      if (p.indexOf('invoices/') === 0) { const inv = (o.invoices || {})[p.slice(9)]; if (!inv) { const e = new Error('stripe 404'); e.status = 404; throw e; } return copy(inv); }
+      const id = p.replace(/^subscriptions\//, ''); if (!subs[id]) { const e = new Error('stripe 404'); e.status = 404; throw e; } return copy(subs[id]);
+    },
+    /* only the second-plan safety net (MB2) posts or deletes, and only when a test lets it */
+    post: async (p, params, idem) => { if (!o.money) throw new Error('no posts from the webhook'); calls.push('POST ' + p); (o.posted || []).push({ path: p, params, idem }); return { id: 're_1', amount: (params && params.amount) || 9900, status: 'succeeded' }; },
+    del: async (p, params) => { if (!o.money) throw new Error('no deletes from the webhook'); calls.push('DELETE ' + p); const id = p.replace(/^subscriptions\//, ''); if (subs[id]) subs[id].status = 'canceled'; (o.deleted || []).push({ path: p, params }); return { id, status: 'canceled' }; } };
 }
 const NOW = Date.parse('2027-03-01T12:00:00Z'), S = 1000, D = 864e5;
 const T = (ms) => Math.floor(ms / S);
@@ -64,7 +73,8 @@ const opt = { now: NOW };
     assert.strictEqual(b.housesStarted, 2, 'the house count is left alone');
     assert.strictEqual(db.docs.get('billingPrivate/o1').subscriptionId, 'sub_1', 'the plan id is kept server-only');
     assert.ok(!b.subscriptionId && !b.customerId, 'never in the record the app reads');
-    assert.deepStrictEqual(st.calls, ['subscriptions/sub_1'], 'the plan is read fresh from Stripe');
+    assert.strictEqual(st.calls[0], 'subscriptions/sub_1', 'the plan is read fresh from Stripe');
+    assert.deepStrictEqual(st.calls.slice(1), ['subscriptions'], 'and the company\'s other plans are looked at once (no second running plan)');
     assert.ok(db.docs.get('stripeEvents/' + 'evt_' + n), 'the notice is recorded');
   }
   {
@@ -148,6 +158,108 @@ const opt = { now: NOW };
     const r = await W.handle(db, fakeStripe({ sub_1: s }), ev('customer.subscription.deleted', s), opt);
     assert.strictEqual(r.skipped, 'not-current', 'an old plan ending doesn\'t end the current one');
     assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed');
+  }
+
+  /* ---------- MB2 (audit Dec 16): a second running plan for one company is ended and refunded ---------- */
+  {
+    const posted = [], deleted = [];
+    const A = sub({ id: 'sub_A', created: T(NOW - 9 * D) });
+    const B = sub({ id: 'sub_B', created: T(NOW), latest_invoice: 'in_B' });
+    const subs = { sub_A: A, sub_B: B };
+    const invoices = { in_B: { id: 'in_B', status: 'paid', amount_paid: 9900, currency: 'usd', payment_intent: 'pi_B', subscription: 'sub_B' } };
+    const db = mem(base({ 'billing/o1': { state: 'subscribed', paidThrough: NOW + 21 * D }, 'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_A' } }));
+    const st = fakeStripe(subs, { money: true, invoices, posted, deleted });
+    const r = await W.handle(db, st, ev('customer.subscription.created', B), opt);
+    assert.deepStrictEqual(deleted.map((d) => d.path), ['subscriptions/sub_B'], 'the second plan is ended at once');
+    assert.deepStrictEqual(deleted[0].params, { invoice_now: false, prorate: false }, 'with no last bill');
+    const refunds = posted.filter((x) => x.path === 'refunds');
+    assert.strictEqual(refunds.length, 1, 'its first payment is refunded');
+    assert.strictEqual(refunds[0].params.payment_intent, 'pi_B', 'the second plan\'s payment, in full (no amount means all of it)');
+    assert.ok(!refunds[0].params.amount, 'in full');
+    assert.strictEqual(refunds[0].idem, 'siteplumb-refund-in_B', 'one refund per bill, even when Stripe sends the notice again');
+    assert.strictEqual(db.docs.get('billingPrivate/o1').subscriptionId, 'sub_A', 'the stored plan stays the first one (it became sub_B before)');
+    const b = db.docs.get('billing/o1');
+    assert.strictEqual(b.state, 'subscribed', 'the company stays subscribed');
+    assert.strictEqual(b.paidThrough, NOW + 21 * D, 'on the first plan\'s dates');
+    const flags = [...db.docs.keys()].filter((k) => k.indexOf('billingFlags/') === 0).map((k) => db.docs.get(k));
+    assert.strictEqual(flags.length, 1, 'Peter gets one flag');
+    assert.deepStrictEqual([flags[0].org, flags[0].kind, flags[0].kept, flags[0].ended, flags[0].status], ['o1', 'second-plan', 'sub_A', 'sub_B', 'open']);
+    assert.deepStrictEqual([flags[0].refund.amount, flags[0].refund.currency, flags[0].refund.invoice], [9900, 'usd', 'in_B'], 'with what was refunded');
+    assert.strictEqual(r.skipped, 'second-plan', 'the notice is recorded as a second plan');
+    /* Stripe's next notices for the ended plan change nothing */
+    const r2 = await W.handle(db, st, ev('customer.subscription.deleted', subs.sub_B), opt);
+    assert.strictEqual(r2.skipped, 'not-current', 'the ended second plan doesn\'t end the company');
+    assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed');
+    assert.strictEqual(posted.filter((x) => x.path === 'refunds').length, 1, 'and is not refunded twice');
+    /* the first plan keeps working as before */
+    await W.handle(db, st, ev('invoice.paid', { object: 'invoice', customer: 'cus_1', subscription: 'sub_A' }), opt);
+    assert.strictEqual(db.docs.get('billingPrivate/o1').subscriptionId, 'sub_A');
+    assert.strictEqual(deleted.length, 1, 'the first plan is never ended');
+  }
+  {
+    /* both pages paid before any notice arrived: whichever notice comes first, the older plan is kept */
+    for (const first of ['sub_A', 'sub_B']) {
+      const posted = [], deleted = [];
+      const subs = { sub_A: sub({ id: 'sub_A', created: T(NOW - 60), latest_invoice: 'in_A' }), sub_B: sub({ id: 'sub_B', created: T(NOW), latest_invoice: 'in_B' }) };
+      const invoices = { in_A: { id: 'in_A', status: 'paid', amount_paid: 9900, currency: 'usd', payment_intent: 'pi_A' }, in_B: { id: 'in_B', status: 'paid', amount_paid: 9900, currency: 'usd', payment_intent: 'pi_B' } };
+      const db = mem(base()); const st = fakeStripe(subs, { money: true, invoices, posted, deleted });
+      const other = first === 'sub_A' ? 'sub_B' : 'sub_A';
+      await W.handle(db, st, ev('checkout.session.completed', { object: 'checkout.session', mode: 'subscription', customer: 'cus_1', subscription: first, metadata: { org: 'o1' } }), opt);
+      await W.handle(db, st, ev('checkout.session.completed', { object: 'checkout.session', mode: 'subscription', customer: 'cus_1', subscription: other, metadata: { org: 'o1' } }), opt);
+      assert.deepStrictEqual(deleted.map((d) => d.path), ['subscriptions/sub_B'], first + ' first: the newer plan is ended');
+      assert.deepStrictEqual(posted.filter((x) => x.path === 'refunds').map((x) => x.params.payment_intent), ['pi_B'], first + ' first: and refunded');
+      assert.strictEqual(db.docs.get('billingPrivate/o1').subscriptionId, 'sub_A', first + ' first: the older plan is stored');
+      assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed');
+    }
+  }
+  {
+    /* Stripe fails on the cancel: the notice is not recorded, Stripe sends it again, and the job finishes with one refund */
+    const posted = [], deleted = [];
+    const subs = { sub_A: sub({ id: 'sub_A', created: T(NOW - 9 * D) }), sub_B: sub({ id: 'sub_B', created: T(NOW), latest_invoice: 'in_B' }) };
+    const invoices = { in_B: { id: 'in_B', status: 'paid', amount_paid: 9900, currency: 'usd', payment_intent: 'pi_B' } };
+    const db = mem(base({ 'billing/o1': { state: 'subscribed' }, 'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_A' } }));
+    const st = fakeStripe(subs, { money: true, invoices, posted, deleted }); const del = st.del; let down = true;
+    st.del = (p, params) => { if (down) { down = false; return Promise.reject(new Error('stripe 500')); } return del(p, params); };
+    const e = ev('customer.subscription.created', subs.sub_B);
+    await assert.rejects(W.handle(db, st, e, opt), /stripe 500/, 'a Stripe failure throws, so Stripe sends the notice again');
+    assert.strictEqual(db.docs.get('billingFlags/o1_plan_sub_B').status, 'open', 'Peter already has the flag');
+    assert.strictEqual(db.docs.get('billingPrivate/o1').subscriptionId, 'sub_A');
+    await W.handle(db, st, e, opt);
+    assert.deepStrictEqual(deleted.map((d) => d.path), ['subscriptions/sub_B'], 'the second try ends the plan');
+    const keys = posted.filter((x) => x.path === 'refunds').map((x) => x.idem);
+    assert.deepStrictEqual(keys, ['siteplumb-refund-in_B', 'siteplumb-refund-in_B'], 'the refund is asked with the same key, so Stripe makes one');
+    assert.strictEqual(db.docs.get('billingFlags/o1_plan_sub_B').refund.amount, 9900);
+  }
+  {
+    /* a paid bill with no payment to refund against: ended, and the flag says Peter refunds it */
+    const posted = [], deleted = [];
+    const subs = { sub_A: sub({ id: 'sub_A', created: T(NOW - 9 * D) }), sub_B: sub({ id: 'sub_B', created: T(NOW), latest_invoice: 'in_B' }) };
+    const invoices = { in_B: { id: 'in_B', status: 'paid', amount_paid: 9900, currency: 'usd', payment_intent: null } };
+    const db = mem(base({ 'billing/o1': { state: 'subscribed' }, 'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_A' } }));
+    await W.handle(db, fakeStripe(subs, { money: true, invoices, posted, deleted }), ev('customer.subscription.created', subs.sub_B), opt);
+    assert.strictEqual(deleted.length, 1, 'still ended');
+    assert.deepStrictEqual(db.docs.get('billingFlags/o1_plan_sub_B').refund, { byHand: true, amount: 9900, currency: 'usd', invoice: 'in_B' }, 'the flag says to refund it by hand');
+  }
+  {
+    /* a plan that ended, then a new one: a real new plan, nothing is ended or refunded */
+    const posted = [], deleted = [];
+    const subs = { sub_A: sub({ id: 'sub_A', status: 'canceled', created: T(NOW - 90 * D) }), sub_B: sub({ id: 'sub_B', created: T(NOW) }) };
+    const db = mem(base({ 'billing/o1': { state: 'ended' }, 'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_A' } }));
+    await W.handle(db, fakeStripe(subs, { money: true, posted, deleted }), ev('customer.subscription.created', subs.sub_B), opt);
+    assert.strictEqual(deleted.length + posted.length, 0, 'subscribing again after a plan ended is not a second plan');
+    assert.strictEqual(db.docs.get('billingPrivate/o1').subscriptionId, 'sub_B');
+    assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed');
+  }
+  {
+    /* a second plan whose first bill is still unpaid: the bill is voided, not refunded */
+    const posted = [], deleted = [];
+    const subs = { sub_A: sub({ id: 'sub_A', created: T(NOW - 9 * D) }), sub_B: sub({ id: 'sub_B', status: 'past_due', created: T(NOW), latest_invoice: 'in_B' }) };
+    const invoices = { in_B: { id: 'in_B', status: 'open', amount_paid: 0, amount_due: 9900, currency: 'usd', payment_intent: 'pi_B' } };
+    const db = mem(base({ 'billing/o1': { state: 'subscribed' }, 'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_A' } }));
+    await W.handle(db, fakeStripe(subs, { money: true, invoices, posted, deleted }), ev('invoice.payment_failed', { object: 'invoice', customer: 'cus_1', subscription: 'sub_B' }), opt);
+    assert.deepStrictEqual(deleted.map((d) => d.path), ['subscriptions/sub_B'], 'the second plan is ended');
+    assert.deepStrictEqual(posted.map((x) => x.path), ['invoices/in_B/void'], 'its unpaid bill is voided so Stripe stops asking for it');
+    assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed', 'the company is not marked as payment failing');
   }
 
   /* ---------- notices that don't belong ---------- */
