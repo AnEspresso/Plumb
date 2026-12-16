@@ -27,7 +27,7 @@ name: Claude run
 # and not API credits (see TOOLS.md for the line to check in the run log).
 # Long runs (docs/plans/long-runs.md): claude-queue.yml starts items with retry=true, so the retry job above leaves them
 # alone and the engine owns the ONE retry (on Opus, high effort, from the saved work), and with a `label` that shows in
-# the run title, which is how the engine finds the run it started. The label is a title only, never used in a script. A
+# the run title, which is how the engine finds the run it started. The label is a title, and since 12/16 the retry job also reads it, as data through env: only (never in a shell line), to see a comment-only review (pm-plan-review...) and not retry it. A
 # label that starts with lr also never wakes the coordinator (claude-notify.yml checks the run title): a long run sends ONE digest, not a message per item.
 # Who may start a run: a person with write access, or the github-actions bot, which is how claude-queue.yml and
 # claude-resume.yml start one (allowed_bots on the Claude step names that one bot and no other).
@@ -423,6 +423,7 @@ jobs:
           BLOCKED_UNTIL: ${{ needs.claude.outputs.blocked_until }}
           HAS_BLOCKER: ${{ needs.claude.outputs.has_blocker }}
           RETRY: ${{ inputs.retry }}
+          LABEL: ${{ inputs.label }}
           PROMPT: ${{ inputs.prompt }}
           MODEL: ${{ inputs.model }}
           EFFORT: ${{ inputs.effort }}
