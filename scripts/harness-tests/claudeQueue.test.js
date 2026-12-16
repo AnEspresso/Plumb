@@ -143,6 +143,12 @@ t('A38 overlap: a stacked pair is marked stacked, the others are not', pair(1, 2
 /* items need a pull request to count: no pull request, no pair */
 t('A39 overlap: an item with no pull request makes no pair', q.computeOverlaps([item(1, { files: ['a'] }), item(2, { files: ['a'], pr: { number: 2 } })]).length === 0);
 
+/* the ledger keeps everything the next pass needs (a retry that has to wait for the queue must not lose what failed) */
+const rt = L.decode(L.encode(ledger([item(1, { state: 'waiting', attempt: 1, retried: true, model: 'opus', failure: 'The first try ended like this: a check failed.', headBranch: 'claude/x-91', base: 'main', wip: 'claude/wip-x-91', branch: 'claude/x-91', runId: '901', label: 'lr300-i201-a1-sonnet', prevPr: { number: 499, url: 'https://github.com/o/r/pull/499', title: 'x' }, pr: { number: 400, url: 'https://github.com/o/r/pull/400', title: 'y' }, version: '2.600.0' })])));
+t('L1 the ledger round trip keeps the failure text, the saved branches, the run, the label and both pull requests', rt && rt.items[0].failure === 'The first try ended like this: a check failed.' && rt.items[0].headBranch === 'claude/x-91' && rt.items[0].wip === 'claude/wip-x-91' && rt.items[0].runId === '901' && rt.items[0].label === 'lr300-i201-a1-sonnet' && rt.items[0].prevPr.number === 499 && rt.items[0].pr.number === 400 && rt.items[0].version === '2.600.0', JSON.stringify(rt && rt.items[0]));
+t('L2 a ledger body with a broken or hostile block is refused, never half read', L.decode('<!-- long-run-ledger {nope -->') === null && L.decode('x') === null && L.decode(L.encode(Object.assign(ledger([item(1)]), { items: [item(1, { runId: '1; rm -rf' })] }))) === null && L.decode(L.encode(Object.assign(ledger([item(1)]), { items: [item(1, { base: '--force' })] }))).items[0].base === undefined);
+t('L3 a title that tries to close the hidden block cannot (--> is escaped)', (() => { const x = L.decode(L.render(ledger([item(1, { title: 'a --> <script> b' })]))); return x && x.items[0].title === 'a --> <script> b'; })());
+
 /* ---------------- parsing and the window ---------------- */
 t('P1 the item list: "212, 214 215 #216" in order, no repeats', JSON.stringify(q.parseItems('212, 214 215 #216, 212').items) === '[212,214,215,216]');
 t('P2 more than 10 items is refused', q.parseItems('1,2,3,4,5,6,7,8,9,10,11').ok === false);

@@ -62,7 +62,7 @@ function validate(x) {
       n: it.n, issue: it.issue, title: str(it.title, 200), state: it.state, kind: it.kind === 'app' ? 'app' : 'other',
       model: it.model === 'opus' ? 'opus' : 'sonnet', effort: it.effort === 'medium' ? 'medium' : 'high',
       attempt: Number.isInteger(it.attempt) && it.attempt >= 0 && it.attempt <= RULES.maxAttempts ? it.attempt : 0,
-      reason: str(it.reason, 400), retried: it.retried === true, files: Array.isArray(it.files) ? it.files.map((f) => str(f, 200)).slice(0, 300) : [],
+      reason: str(it.reason, 400), failure: str(it.failure, 1500), retried: it.retried === true, files: Array.isArray(it.files) ? it.files.map((f) => str(f, 200)).slice(0, 300) : [],
       stackedOn: Number.isInteger(it.stackedOn) ? it.stackedOn : 0, version: str(it.version, 20), minutes: finite(it.minutes) ? it.minutes : 0,
     };
     if (it.runId != null) { if (!/^[0-9]{1,20}$/.test(String(it.runId))) return null; out.runId = String(it.runId); }
