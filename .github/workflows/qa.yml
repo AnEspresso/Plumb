@@ -1,10 +1,19 @@
 name: SitePlumb QA
 # Runs the full QA suite on every push that touches the app.
 # Jobs:
-#   ritual  - the proven suite: syntax, parity, scans, subfilter, sim (jsdom),
+#   sim     - the sim (jsdom, full app) in 4 parallel shards (scripts/simShard.js).
+#             The sim runs here and nowhere else: once per push, split over the
+#             shards, which together run every check and every seed (proved by
+#             scripts/harness-tests/simShard.test.js and, on every run, by the
+#             gate in the ritual job). A Claude run does not run it as well.
+#   browser - the rest of the proven suite: syntax, parity, scans, subfilter,
 #             breakit.js (jsdom: every door a crew or homeowner can reach, two
 #             taps deep, shows no money / builder-only line / other house),
 #             qa.js (real Chrome: hit-tests, fonts, pixel baselines*).
+#   ritual  - the gate, and the name branch protection requires. It passes only
+#             when sim (all 4 shards, every block run once) and browser both
+#             passed. Nothing was removed from the suite: it is split in two
+#             jobs that run side by side, and this job joins them.
 #   engines - Playwright smoke in real WebKit (the Safari engine) and Firefox,
 #             plus the iPhone layout check (qa-iphone.js: every main screen and
 #             sheet of builder, crew and homeowner on a notched 390x844 iPhone in
@@ -25,13 +34,55 @@ on:
   workflow_dispatch:
 
 jobs:
-  ritual:
+  sim:
+    name: Sim (shard ${{ matrix.shard }} of 4)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22', cache: 'npm' }
+
+      # The sim needs jsdom and the test fonts, not Chrome, so the Chrome download is skipped here.
+      - name: Install pinned test packages (npm ci at the repo root)
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
+
+      - name: Sim shard ${{ matrix.shard }} of 4 (jsdom, full app)
+        env:
+          SIM_LABELS: ${{ runner.temp }}/sim-shard-${{ matrix.shard }}.json
+        run: node scripts/simShard.js ${{ matrix.shard }}/4
+
+      - name: Keep the shard's check list for the gate
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: sim-labels-${{ matrix.shard }}
+          path: ${{ runner.temp }}/sim-shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 7
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
-        with: { node-version: '22' }
+        with: { node-version: '22', cache: 'npm' }
+
+      # Chrome for qa.js comes with puppeteer's install. Keep it between runs, keyed on the lock file, so a run
+      # with the same pinned packages does not download it again.
+      - name: Cache puppeteer's Chrome
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/puppeteer
+          key: puppeteer-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       # app/index.html is not committed: the site build makes it from plumb.html and fails if the two differ.
       # Build into a temp folder here so a build that cannot make the served page fails before merge, not on main.
@@ -66,9 +117,6 @@ jobs:
         working-directory: .
         run: npm ci --no-audit --no-fund
 
-      - name: Sim (jsdom, full app)
-        run: node sim.js
-
       - name: Break-it (privacy by role, every door a crew or homeowner can reach)
         run: node breakit.js
 
@@ -82,6 +130,34 @@ jobs:
           name: qa-shots
           path: app/qa-shots/
           retention-days: 14
+
+  ritual:
+    # The required check. It joins the sim shards and the browser job: if either failed or was skipped, or the shards
+    # did not between them run every block of the sim once, this job fails. `always()` makes it report even when a
+    # job before it failed (a skipped required check can look like a pass to some merge rules).
+    needs: [sim, browser]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Sim and browser jobs both passed
+        env:
+          SIM: ${{ needs.sim.result }}
+          BROWSER: ${{ needs.browser.result }}
+        run: |
+          echo "sim: $SIM, browser: $BROWSER"
+          test "$SIM" = success && test "$BROWSER" = success
+
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: sim-labels-*
+          path: sim-labels
+          merge-multiple: true
+      - name: The shards ran every block of the sim exactly once
+        run: node scripts/simShardGate.js sim-labels 4
 
   engines:
     runs-on: ubuntu-latest

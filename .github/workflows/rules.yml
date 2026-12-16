@@ -48,7 +48,12 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
 
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
@@ -59,8 +64,15 @@ jobs:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-15.31.0
 
-      - name: Install
-        run: npm install --no-audit --no-fund
+      # One install step for both package sets, from their lock files, with the npm download cache kept between runs.
+      # It used to be `npm install` here (which re-resolves versions and can rewrite the lock) and a second install of
+      # the functions packages in the middle of the run. The rules suite never opens Chrome, so puppeteer's download is skipped.
+      - name: Install (root test packages and the functions packages, once)
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: |
+          npm ci --no-audit --no-fund
+          (cd functions && npm ci --no-audit --no-fund)
 
       - name: Claim stamp (the function the server runs when someone joins)
         run: npm run claimstamp
@@ -93,9 +105,7 @@ jobs:
       # 2.571.0 (PM-44): the QuickBooks server check against a mock Intuit + the Firestore emulator (token exchange,
       # rotating refresh, export, skip already-exported, not-connected, account delete). It used to run by hand only.
       - name: QuickBooks server check (fncheck.js, mock Intuit)
-        run: |
-          (cd functions && npm ci --no-audit --no-fund)
-          npm run fncheck
+        run: npm run fncheck
 
       - name: Live-rules check (compare logic, and nothing in it can publish)
         run: npm run liverules

@@ -221,6 +221,10 @@ jobs:
             Hard rules, always:
             - Follow the repo's own rules and checks: read CLAUDE.md and HANDOFF.md if present,
               run the tests and checks the repo requires, and fix what fails before you finish.
+            - The one exception is the full sim (npm run sim, about 9 minutes). It runs once per push in the
+              QA workflow, split into 4 parallel shards, and gates the pull request there, so do not run it
+              yourself. This line replaces the sim line in CLAUDE.md for runs. To prove a new sim check fails on
+              the old code and passes on the fix, run only the shard that holds it: node scripts/simShard.js N/4.
             - Commit your work, then push with exactly: git push origin ${{ steps.plan.outputs.name }}
             - Then open one pull request: gh pr create --base main --head ${{ steps.plan.outputs.name }} --title "..." --body "..."
               End the body with a one-line answer to "Is this how Lauren Tan would fix it?"
