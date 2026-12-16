@@ -391,6 +391,16 @@ exports.flagPush = onDocumentCreated('sites/{siteId}/flags/{docId}', async (even
   const uids = push.flagRecipients(site, f && f.byUid, on);
   if (uids.length) await deliver(uids, n);
 });
+/* Item 4 (Peter 12/12): an in-app problem report (reports/{id}, created by a phone under firestore.rules) is pushed to the
+   SitePlumb owners (OWNER_UIDS, the same people telemetryUsage serves) on the lock-screen push path. No new secret. */
+exports.onReportCreated = onDocumentCreated('reports/{reportId}', async (event) => {
+  const r = event.data && event.data.data ? event.data.data() : null;
+  const n = push.reportNotice(r, event.params.reportId);
+  const uids = ownerUids();
+  if (!n) return;
+  if (!uids.length) { logWarning('onReportCreated', 'OWNER_UIDS is empty, so a report was saved but nobody was pushed'); return; }
+  await deliver(uids, n);
+});
 /* M-18 (2.479.0): each flag / resolve becomes one money-history line. Same switch. */
 exports.paperTrailFlags = onDocumentWritten('sites/{siteId}/flags/{docId}', (event) => paperTrail.handleFlag(db, _ptTs, event));
 

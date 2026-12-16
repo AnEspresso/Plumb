@@ -136,6 +136,12 @@ async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, ho
     }
   } catch (e) { fail('diagnostics')(e); }
 
+  /* 4b · item 4: problem reports they sent from the app (reports/{uid}_{id}, their words and their uid) */
+  try {
+    const reps = await db.collection('reports').where('uid', '==', uid).get();
+    for (const d of reps.docs) await d.ref.delete();
+  } catch (e) { fail('problem reports')(e); }
+
   /* 5 · invite claims carrying their email (best-effort — needs a
         collection-group index; silently skipped where absent) */
   if (email) {

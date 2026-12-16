@@ -142,6 +142,14 @@ function flagNotice(f, flagId, street) {
   return { key: 'flag:' + flagId, title: 'Something\u2019s wrong — ' + street, body: lead + ': ' + cut(f.note, 160) };
 }
 
+/* Item 4 (Peter 12/12): an in-app problem report reaches SitePlumb. The push to the SitePlumb owners (OWNER_UIDS) says what
+   kind it is and who sent it (by role, never a name or an email), with the start of the words. */
+function reportNotice(r, reportId) {
+  if (!r || !reportId || typeof r.desc !== 'string' || !r.desc.trim()) return null;
+  const role = { builder: 'a builder', subs: 'a crew', sub: 'a crew', client: 'a homeowner' }[String(r.role || '')] || 'someone';
+  return { key: 'report:' + reportId, title: (r.type === 'feature' ? 'New idea from ' : 'New problem report from ') + role, body: cut(r.desc.trim(), 160) };
+}
+
 /* Decision 10/22 (relayed by PM as Peter's decision): homeowner pushes go out regardless of the paper-trail switch;
    builder pushes (G5, and builders on a flag) still wait for it. on = the switch. */
 /* 10/22 (later): G5 'Invoice approved' to money builders also goes regardless; flag pushes to builders still wait (flagRecipients). */
@@ -150,4 +158,4 @@ function flagRecipients(site, byUid, on) {
   return (on ? moneyBuilderUids(site) : []).concat(roleUids(site, 'client')).filter(u => u !== byUid);
 }
 
-module.exports = { moneyRecipients, flagRecipients, builderUids, packetCreatorOk, packetNotice, tokensFor, sendPush, pushMessage, roleUids, moneyBuilderUids, audUids, moneyNotices, flagNotice, streetOf };
+module.exports = { reportNotice, moneyRecipients, flagRecipients, builderUids, packetCreatorOk, packetNotice, tokensFor, sendPush, pushMessage, roleUids, moneyBuilderUids, audUids, moneyNotices, flagNotice, streetOf };

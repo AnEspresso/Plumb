@@ -1368,6 +1368,34 @@ service cloud.firestore {
     match /qb/{userId} { allow read, write: if false; }
     match /qbStates/{stateId} { allow read, write: if false; }
 
+    /* Item 4 (Peter, 12/12): an in-app problem report reaches SitePlumb. Create only, by a signed-in account (never an
+       anonymous sign-in), in its own name, under an id that starts with its own uid, in a fixed small shape. The person
+       who sent it may read that one report back (so a phone can tell a report that already landed from one that did not);
+       nobody else reads it, nobody lists them, and nobody changes or deletes one from a phone. The server (Admin SDK)
+       reads them and pushes Peter (onReportCreated). */
+    match /reports/{reportId} {
+      function okReport() {
+        let r = request.resource.data;
+        return r.keys().hasAll(['uid', 'type', 'desc', 't'])
+          && r.keys().hasOnly(['uid', 'type', 'desc', 'name', 'role', 'v', 'ua', 't'])
+          && r.uid == uid()
+          && r.type in ['bug', 'feature']
+          && r.desc is string && r.desc.size() > 0 && r.desc.size() <= 2000
+          && r.get('name', '') is string && r.get('name', '').size() <= 80
+          && r.get('role', '') is string && r.get('role', '').size() <= 12
+          && r.get('v', '') is string && r.get('v', '').size() <= 20
+          && r.get('ua', '') is string && r.get('ua', '').size() <= 200
+          && r.t is int;
+      }
+      allow get: if signedIn() && resource.data.uid == uid();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && reportId.matches(uid() + '_[A-Za-z0-9]{1,24}')
+        && okReport();
+      allow update, delete: if false;
+    }
+
     match /packets/{token} {
       function workFresh() {
         let o = resource.data.get('work', {});

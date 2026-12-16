@@ -35,7 +35,8 @@ function mem(seed, me) {
   const coll = (p) => ({ path: p, doc: (id) => ref(p + '/' + id),
     get: async () => ({ docs: kids(p).map(snap), empty: !kids(p).length, size: kids(p).length }),
     limit: () => ({ get: async () => { const k = kids(p).slice(0, 1); return { docs: k.map(snap), empty: !k.length, size: k.length }; } }),
-    where: () => ({ get: async () => { const q = p === 'sites' ? [...docs.keys()].filter(k => /^sites\/[^/]+$/.test(k)).filter(k => (docs.get(k).memberUids || []).includes(me)) : []; return { docs: q.map(snap), empty: !q.length, size: q.length }; } }) });
+    where: (f, op, v) => ({ get: async () => { const q = p === 'sites' ? [...docs.keys()].filter(k => /^sites\/[^/]+$/.test(k)).filter(k => (docs.get(k).memberUids || []).includes(me))
+      : kids(p).filter(k => op === '==' && (docs.get(k) || {})[f] === v); return { docs: q.map(snap), empty: !q.length, size: q.length }; } }) });
   return { docs, collection: (c) => coll(c), batch: () => { const ops = []; return { delete: (r) => ops.push(r.path), commit: async () => { ops.forEach(p => docs.delete(p)); } }; }, collectionGroup: () => ({ where: () => ({ get: async () => ({ docs: [] }) }) }) };
 }
 const auth = () => ({ deleted: [], async deleteUser(u) { this.deleted.push(u); } });
@@ -86,5 +87,11 @@ const seed = () => ({ 'sites/team': TEAM_HOUSE(), 'sites/team/inv/i1': { data: {
   assert.ok(db.docs.has('sites/team') && db.docs.has('sites/solo')); assert.strictEqual(r.deleted.sites, 0);
   assert.ok(!('ho' in db.docs.get('sites/solo').meta.memberInfo), 'the homeowner name leaves meta.memberInfo');
 
-  console.log('deleteAccount: all checks passed (a teammate or a shared house is never erased, a sole owner\'s house is, every member copy is stripped)');
+  /* Item 4: the problem reports a person sent go with their account; someone else's stay. */
+  db = mem(Object.assign(seed(), { 'reports/crew_fb1': { uid: 'crew', type: 'bug', desc: 'Send did nothing', t: 1 }, 'reports/crew_fb2': { uid: 'crew', type: 'feature', desc: 'Dark mode', t: 2 }, 'reports/ho_fb3': { uid: 'ho', type: 'bug', desc: 'x', t: 3 } }), 'crew');
+  r = await deleteAccount(db, auth(), bucket, 'crew', true, '', () => {});
+  assert.ok(!db.docs.has('reports/crew_fb1') && !db.docs.has('reports/crew_fb2'), 'the reports they sent are deleted with the account');
+  assert.ok(db.docs.has('reports/ho_fb3'), 'another person\'s report is kept');
+
+  console.log('deleteAccount: all checks passed (a teammate or a shared house is never erased, a sole owner\'s house is, every member copy is stripped, their problem reports go)');
 })().catch(e => { console.error(e); process.exit(1); });

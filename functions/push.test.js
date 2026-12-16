@@ -37,4 +37,19 @@ assert.deepStrictEqual(P.moneyRecipients(SITE, 'builder', true).sort(), ['uM', '
 assert.deepStrictEqual(P.flagRecipients(SITE, 'uO', false), ['uH'], 'switch off: a flag reaches the homeowner only');
 assert.deepStrictEqual(P.flagRecipients(SITE, 'uO', true).sort(), ['uH', 'uM']);
 assert.deepStrictEqual(P.flagRecipients(SITE, 'uH', false), [], 'the raiser never gets their own flag');
-console.log('push: all checks passed (money notices G1-G3 and G5, flag push, money audience)');
+/* Item 4 (Peter 12/12): an in-app report reaches SitePlumb's owners */
+const rn = P.reportNotice({ uid: 'uC', type: 'bug', desc: '  The Send button did nothing  ', name: 'Mike Chen', role: 'subs' }, 'uC_fb1');
+assert.deepStrictEqual(rn, { key: 'report:uC_fb1', title: 'New problem report from a crew', body: 'The Send button did nothing' });
+assert.ok(!JSON.stringify(rn).includes('Mike'), 'the push names the role, never the person');
+assert.strictEqual(P.reportNotice({ type: 'feature', desc: 'Dark mode', role: 'builder' }, 'u_fb2').title, 'New idea from a builder');
+assert.strictEqual(P.reportNotice({ type: 'bug', desc: 'x', role: 'client' }, 'u_fb3').title, 'New problem report from a homeowner');
+assert.strictEqual(P.reportNotice({ type: 'bug', desc: 'x' }, 'u_fb4').title, 'New problem report from someone');
+assert.strictEqual(P.reportNotice({ type: 'bug', desc: 'y'.repeat(500) }, 'u_fb5').body.length, 160, 'the push carries the start of a long report');
+assert.strictEqual(P.reportNotice({ type: 'bug', desc: '   ' }, 'u_fb6'), null, 'an empty report is not pushed');
+assert.strictEqual(P.reportNotice(null, 'u_fb7'), null);
+{
+  const IDX = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
+  const m = IDX.match(/exports\.onReportCreated = onDocumentCreated\('reports\/\{reportId\}'[\s\S]*?\n\}\);/);
+  assert.ok(m && /push\.reportNotice\(/.test(m[0]) && /ownerUids\(\)/.test(m[0]) && /deliver\(uids, n\)/.test(m[0]), 'onReportCreated pushes the SitePlumb owners on the existing push path');
+}
+console.log('push: all checks passed (money notices G1-G3 and G5, flag push, money audience, problem reports)');
