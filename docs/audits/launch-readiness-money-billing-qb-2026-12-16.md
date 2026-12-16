@@ -111,7 +111,7 @@ Peter's Stripe setting (cancel after the last failed retry) makes `unpaid` rare.
 1. Billing is live. A builder on a free plan is at a lot with no signal and taps **New house**.
 2. The plan sheet should show. Instead, the server question fails offline and the app lets the house in: `ask().catch(()=>{billSecondGo(cont);})` (`app/plumb.html:8391`) and the same at `:8397` ("offline: the server still decides").
 3. They log the day on it: notes, photos, costs.
-4. Signal comes back. The house syncs, `billingHouseStarted` counts it as the second house and stamps `bill.open:false`. Every queued write is then refused by `sOpen()` (`firestore.rules:582`) and the photos by `houseOpen()` (`storage.rules:29`). The builder sees "Not saved. This house is read-only. Your change is still on this phone." and the plan sheet comes only on the next New house tap.
+4. Signal comes back. The house syncs, `billingHouseStarted` counts it as the second house and stamps `bill.open:false`. Every queued write is then refused by `sOpen()` (`firestore.rules:582`) and the photos by `houseOpen()` (`storage.rules:31`, used at `:97`). The builder sees "Not saved. This house is read-only. Your change is still on this phone." and the plan sheet comes only on the next New house tap.
 
 - **Who:** builder (and any crew they added offline). **Place:** house.
 - **Polish, but a trust hit at the worst moment** (first week on a paid plan question). **Severity:** medium.
@@ -125,7 +125,7 @@ Peter's Stripe setting (cancel after the last failed retry) makes `unpaid` rare.
 
 **What happens.**
 1. A builder's plan ends. House two is read-only (by design, Peter Dec 13).
-2. The homeowner opens the invoice the builder sent before the lapse and approves it (`clientInvOk()` still allowed, `firestore.rules:1111`), then pays by check.
+2. The homeowner opens the invoice the builder sent before the lapse and approves it (`clientInvOk()` still allowed, `firestore.rules:1115`), then pays by check.
 3. The builder taps the invoice, then **Record payment**. Every builder write needs `sOpen()` (`firestore.rules:1102`, `:1108`), so the payment, a void or a correction is refused: "Not saved. This house is read-only."
 4. The books for that house now show money owed that was paid, and the builder cannot even void a wrong invoice the homeowner can still approve.
 
@@ -218,3 +218,55 @@ Two exports at the same moment (two phones) can also both refresh the same token
 - **Customer record key reused with new details.** `checkout` makes the Stripe customer with the fixed key `'siteplumb-customer-'+orgId` (`billingPay.js:49-50`). If the first try fails after Stripe saw it, and the owner's email or company name changes within 24 hours, Stripe refuses the second try (same key, different details) and the builder sees "The payment page didn't open". Suspected, low, small (brief: add a hash of the details to the key).
 - **"Plumb Clearing" is a Bank account in QuickBooks** (`exportCosts.js:88`) and every Purchase is paid from it, so it never reconciles against a real bank. A bookkeeper will ask about it. Polish, design choice for Peter; a words line in the QuickBooks help would do for launch.
 - **QuickBooks may still be in test mode at launch.** `QB_ENV` defaults to sandbox (`functions/lib/qbo.js:9`, set in `deploy-functions.yml:40-44`), and the app labels it as a test company (`app/plumb.html:24717`). Already part of MB1's brief.
+
+## Still open from earlier audits (checked again today, not new)
+
+None of these regressed; they were left open on purpose and are still open on main 3970771.
+
+- **Run 2 R4, QuickBooks date from the server clock.** Still `toISODate` with the server's local date (`functions/lib/exportCosts.js:52-55`). Folded into MB10.
+- **Run 1 L2, contract total on the house doc a crew can read.** `meta.contractC` is still on `sites/{id}`; `npm run rules` lists it as a known residual ("a crew reads the house doc, and with it meta.contractC").
+- **Run 1 L4, a deleted draft invoice's title reaches the homeowner's history.** `draftDeletedLine` still copies the draft's title into `note` (`functions/lib/paperTrail.js:178-181`); `npm run rules` lists it as a known residual.
+- **Run 1 L5, the QuickBooks connect link is not tied to the browser that started it.** `qbConnect` stores only `{uid, ts}` for the state (`functions/index.js:53-54`) and `qbCallback` trusts it (`:94-114`). If a builder opens a connect link someone else started (sent in a text, say), their QuickBooks company is joined to the other person's login. This is not the "qbCallback 400s" work being fixed tonight. Hard (auth).
+- **Run 1 L7, "A change order needs a check" goes to every builder on the house, not only builders with Money.** `notify` uses `push.builderUids` (`functions/index.js:437`) where the other money notices use `moneyBuilderUids` (`functions/lib/push.js:100`). Small, but it is a push about money, so a brief.
+- **Run 3 low, backslash in QuickBooks names.** MB11.
+- **Run 5, budget peek mismatch.** Fixed (`app/plumb.html:11252`), no regression.
+- **Run 2 R1, R2 (fixed 2.578.0) and R3 (fixed PR #205).** `node app/moneyflows.js` and `npm run props` still pass, so no regression seen.
+
+## Top 10 in fix order
+
+Each line can be pasted as a long-run item. "Brief" means it touches money, sync, rules, auth or offline and waits on Peter's yes.
+
+1. **MB1, QuickBooks Connect for paying builders** (normal, brief: auth). Move Connect QuickBooks, its status and Disconnect from Workbench into Settings for builders with Money; fix the "Settings, then Workbench" words in `QB_NOT_CONNECTED` and `QB_TRY_AGAIN`; decide sandbox or production for launch. Files: `app/plumb.html`, `app/index.html` (build), `functions/index.js`. Words: Agency.
+2. **MB2, stop double billing from two Subscribe taps** (hard, brief: money). Reuse an open Checkout Session stored in `billingPrivate/{org}`; lock the Subscribe button while it waits; in the webhook, when a second running subscription appears for one company, cancel it with a full refund and flag it for Peter. Files: `functions/lib/billingPay.js`, `functions/lib/stripeWebhook.js`, `app/plumb.html`, tests in `functions/billingPay.test.js` and `functions/billingWebhook.test.js`.
+3. **MB3, close houses when a comp or notice date passes** (hard, brief: money). Daily scheduled function that re-stamps houses for companies whose `compUntil` or `noticeEnds` passed, plus a 30-days-out list for Peter. Files: `functions/lib/billing.js`, `functions/index.js`, `functions/billingReopen.test.js`.
+4. **MB4, "already subscribed" handled** (hard, brief: money). App reloads the plan or opens the Stripe portal on `already-subscribed`; server counts only active, trialing and past_due as running and clears stale `incomplete` ones. Files: `functions/lib/billingPay.js`, `app/plumb.html`. Words: Agency.
+5. **MB8, expired QuickBooks connection** (normal, brief: auth). On `invalid_grant`, delete stored tokens and return `not-connected`; refresh in a transaction. Files: `functions/lib/qbo.js`, `functions/lib/exportCosts.js`, `functions/exportCosts.test.js`.
+6. **MB6, payments and voids on a read-only house** (hard, brief: rules and money; decision first). Let a builder with Money record a payment and void an invoice when `bill.open` is false. Files: `firestore.rules`, `rulescheck.js`, `app/plumb.html`. Words: Agency.
+7. **MB5, second house added offline** (hard, brief: offline and billing). Decide from the last plan the phone saw when the server cannot be asked; show the plan sheet once when a house turns read-only after sync. Files: `app/plumb.html`, harness test. Words: Agency.
+8. **MB10, QuickBooks amount in whole cents and date in the builder's zone** (small, brief: money). Files: `functions/lib/exportCosts.js`, `functions/exportCosts.test.js`, `app/plumb.html` (send the zone).
+9. **MB7, QuickBooks export time limit** (normal, brief: functions). `timeoutSeconds: 300` and a stop-and-report after about 240 seconds. Files: `functions/index.js`, `functions/lib/exportCosts.js`, `functions/exportCosts.test.js`. Words: Agency.
+10. **L5, tie the QuickBooks connect link to the builder who started it** (hard, brief: auth). Set a short-lived cookie or a one-time code in the app that `qbCallback` must see with the state. Files: `functions/index.js`, `functions/qbCallback.test.js`, `app/plumb.html`.
+
+Next after these: MB9 (company-wide QuickBooks), L7 (change order push to Money builders only), MB11 (backslash), MB12 items.
+
+## Not covered
+
+- No live Stripe or Intuit call, no real payment, no real QuickBooks company. Everything about Stripe and QuickBooks answers is from code and fakes.
+- No real-phone walk, no offline run, and `npm run sim` not run (as asked). MB5 is Suspected for that reason.
+- Storage rules billing cases ("billing (6)"): the Storage emulator here could not reach Firestore, so I relied on main's `rules.yml` pass.
+- Stripe dashboard settings (portal, retries, tax, receipts) and the live `settings/billing` values: not read, as asked.
+- Sales tax (Stripe Tax), founding price end, refunds and receipts email delivery.
+- Production QuickBooks keys and Intuit's app review.
+- Homeowner payment screens beyond reading the rules, CSV exports beyond reading, and anything in estimating, takeoff, CRM, POs, time tracking and bill capture.
+- The items being fixed tonight (false "Not saved" pill, note numbers, non-main deploys, qbCallback 400s, problem reports) and the known billing items (change email, phone provider, HMAC, weekly flag report, portal pause, PR #151).
+
+## Looks solid
+
+- **Webhook trust.** Signature checked with a constant-time compare and a 5-minute window; each event stored once (`stripeEvents`) and the subscription re-read from Stripe instead of trusting the event body; a customer that does not match the company is refused.
+- **Plan data is server-only.** `billingPrivate`, `stripeEvents`, `billingKeys`, `billingFlags` and `billingUsers` cannot be read by phones; a house's `bill` field cannot be written or created by a phone (`firestore.rules` billing lines, `npm run rules` Firestore cases pass).
+- **House counting.** Counted in a transaction, the count never goes down (finished and deleted houses still count), and a second company record on the same login gets no second free house (`billingUsers/{uid}.firstHouse`, `functions/lib/billing.js:122-131`). I looked for a way to get two free houses by starting the first house before the company record exists and did not find one.
+- **Homeowners on a read-only house** keep approving, replying, flagging and adding photos; crews never see plan words.
+- **Stripe pages.** The app only leaves for `https://checkout.stripe.com/` and `https://billing.stripe.com/` (`app/plumb.html:8327`, `:8332`); deleting an account ends its plans, and a failed cancel does not block the delete.
+- **Money math in the app.** `node app/moneyflows.js` 166 passed, ledger and sync properties pass, money types pass.
+- **QuickBooks sending.** One lock per cost with a 15-minute takeover and Intuit's `requestid`, so a cost is never sent twice; tokens from the other mode (sandbox or production) are never used.
+- **Billing settings workflow.** 32 checks pass; dry run by default, main only, price checked with Stripe.
