@@ -2076,6 +2076,8 @@ async function main() {
      flips its line here on purpose (then move it to INV with the opposite expectation).
      2.575.0 (security-high): S1, S3 (the two rules lines) and S4 are fixed and are INV ... DENIED now. S1's uid-leak line,
      S3's name-stamp line, S5, S6, S7, S8 and the photos-listing lines stay pinned as they were.
+     #282: the photos-listing lines are fixed (only builders list photos; team-only photos are kept in photos-team,
+     builders only) and are INV ... DENIED now. One residual GAP stays: an old team-only photo still in photos.
      S2 PR: S2 is fixed (only the sole member of an owner-less company record claims it) and is INV ... DENIED now.
      S5 PR: S5 is fixed (an old crew link is taken over only by a builder of its house; a link lasts at most 400 days)
      and is INV ... DENIED now.
@@ -2283,16 +2285,49 @@ async function main() {
       await testEnv.withSecurityRulesDisabled(async (ctx) => {
         const s = ctx.storage();
         await uploadBytes(ref(s, 'live/sites/liveBk3M/photos/phTeamOnly'), png3, { contentType: 'image/png' });
+        /* #282: from this change a team-only Field Notes photo is kept in photos-team; a shared one stays in photos */
+        await uploadBytes(ref(s, 'live/sites/liveBk3M/photos-team/phTeam282'), png3, { contentType: 'image/png', customMetadata: { uploader: U.builder } });
+        await uploadBytes(ref(s, 'live/sites/liveBk3M/photos/phShared282'), png3, { contentType: 'image/png', customMetadata: { uploader: U.builder } });
         await uploadBytes(ref(s, 'live/sites/liveGate/costs/bk3rcpt'), png3, { contentType: 'image/png' });
         await uploadBytes(ref(s, 'live/sites/liveGateJ/costs/bk3rcptJ'), png3, { contentType: 'image/png' });
       });
       const names = (r) => r.items.map((i) => i.name);
-      /* run 1 listed this as "to verify". Proven here: Storage read covers list. */
-      await GAP('BREAK-IT 3 (run-1 L, verified): a crew lists every file name in a house\'s photos folder (team-only Field Notes photos too) and opens one',
-        listAll(ref(st.sub, 'live/sites/liveBk3M/photos')).then((r) => must(names(r).includes('phTeamOnly'), 'not listed'))
-          .then(() => getBytes(ref(st.sub, 'live/sites/liveBk3M/photos/phTeamOnly'))), true);
-      await GAP('BREAK-IT 3 (run-1 L, verified): a homeowner lists the photos folder too',
-        listAll(ref(st.client, 'live/sites/liveBk3M/photos')).then((r) => must(names(r).includes('phTeamOnly'), 'not listed')), true);
+      /* run 1 listed this as "to verify", and it was: Storage read covered list, so a crew or homeowner listed every file
+         name in the photos folder, team-only Field Notes photos too, and opened each one. #282 (audits 12/16: Field Notes
+         C2, security F2) closed it: only builders list photos, and a team-only photo is kept in photos-team, builders only. */
+      await INV('#282 (run-1 L) fixed: a crew DENIED listing a house\'s photos folder',
+        listAll(ref(st.sub, 'live/sites/liveBk3M/photos')), false);
+      await INV('#282 (run-1 L) fixed: a homeowner DENIED listing the photos folder too',
+        listAll(ref(st.client, 'live/sites/liveBk3M/photos')), false);
+      await INV('#282 fixed: a crew DENIED opening a team-only photo (photos-team)',
+        getBytes(ref(st.sub, 'live/sites/liveBk3M/photos-team/phTeam282')), false);
+      await INV('#282 fixed: a homeowner DENIED opening a team-only photo (photos-team)',
+        getBytes(ref(st.client, 'live/sites/liveBk3M/photos-team/phTeam282')), false);
+      await INV('#282 fixed: a crew DENIED listing photos-team', listAll(ref(st.sub, 'live/sites/liveBk3M/photos-team')), false);
+      await INV('#282 fixed: a homeowner DENIED listing photos-team', listAll(ref(st.client, 'live/sites/liveBk3M/photos-team')), false);
+      await INV('#282 fixed: a crew DENIED putting a photo in photos-team (only builders keep team-only photos)',
+        uploadBytes(ref(st.sub, 'live/sites/liveBk3M/photos-team/sub282'), png3, { contentType: 'image/png', customMetadata: { uploader: U.sub } }), false);
+      await INV('#282 fixed: a homeowner DENIED putting a photo in photos-team',
+        uploadBytes(ref(st.client, 'live/sites/liveBk3M/photos-team/ho282'), png3, { contentType: 'image/png', customMetadata: { uploader: U.client } }), false);
+      await INV('#282: a stranger DENIED opening a team-only photo',
+        getBytes(ref(st.stranger, 'live/sites/liveBk3M/photos-team/phTeam282')), false);
+      await INV('#282: the builder still opens a team-only photo',
+        getBytes(ref(st.builder, 'live/sites/liveBk3M/photos-team/phTeam282')), true);
+      await INV('#282: the builder still lists the photos folder and photos-team',
+        listAll(ref(st.builder, 'live/sites/liveBk3M/photos')).then((r) => must(names(r).includes('phShared282'), 'not listed'))
+          .then(() => listAll(ref(st.builder, 'live/sites/liveBk3M/photos-team'))).then((r) => must(names(r).includes('phTeam282'), 'not listed')), true);
+      await INV('#282: the builder keeps a new team-only photo in photos-team, stamped as theirs',
+        uploadBytes(ref(st.builder, 'live/sites/liveBk3M/photos-team/bu282'), png3, { contentType: 'image/png', customMetadata: { uploader: U.builder } }), true);
+      await INV('#282: ... and DENIED an SVG there (a photo is a type a phone takes)',
+        uploadBytes(ref(st.builder, 'live/sites/liveBk3M/photos-team/bu282svg'), png3, { contentType: 'image/svg+xml', customMetadata: { uploader: U.builder } }), false);
+      await INV('#282: the builder moves it out when the note is shared (deletes the photos-team copy they put there)',
+        deleteObject(ref(st.builder, 'live/sites/liveBk3M/photos-team/bu282')), true);
+      await INV('#282: a crew still opens a shared photo by its name',
+        getBytes(ref(st.sub, 'live/sites/liveBk3M/photos/phShared282')), true);
+      await INV('#282: the homeowner still opens a shared photo by its name',
+        getBytes(ref(st.client, 'live/sites/liveBk3M/photos/phShared282')), true);
+      await GAP('#282 (residual, until a later move): a team-only photo saved before this change stays in photos, and a crew who already has its exact name still opens it (no one can list the folder, and the name is only on the note, which a crew cannot read)',
+        getBytes(ref(st.sub, 'live/sites/liveBk3M/photos/phTeamOnly')), true);
       await INV('BREAK-IT 3: a crew still DENIED listing the costs folder', listAll(ref(st.sub, 'live/sites/liveBk3M/costs')), false);
       /* S7 fixed: receipts and paper signatures follow Firestore costs (moneyOk): a builder with Money. */
       const png3m = { contentType: 'image/png', customMetadata: { uploader: U.builder2 } };
