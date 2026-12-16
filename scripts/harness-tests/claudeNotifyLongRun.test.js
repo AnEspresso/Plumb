@@ -52,6 +52,15 @@ const markerOf = (w, n, re) => (w.comments[n] || []).some((c) => re.test(c.body)
     const rr = await go(caseOf(id), { ledgers: open });
     t(`L2 held while a long run is open: ${id}`, rr.posts.length === 0 && /held for the digest/.test(rr.text), rr.posts.map((p) => p.title).join('|'));
   }
+  /* 12/16 4:11 PM: a run end with a pull request (pr_open), the idle state and a conflict now wake the coordinator. While a
+   * long run is open PM does nothing until the digest, so none of them is sent then. */
+  for (const id of ['pr_open', 'idle_waiting', 'denied_with_pr']) {
+    const rr = await go(caseOf(id), { ledgers: open });
+    t(`L2b no coordinator wake while a long run is open: ${id}`, rr.hooks.filter((b) => b.status !== 'alert').length === 0 && /held for the digest/.test(rr.text), JSON.stringify(rr.hooks.map((b) => b.status)));
+  }
+  { const cw = JSON.parse(JSON.stringify(caseOf('conflict').world)); cw.prs[0].isDraft = true;
+    const rr = await go(caseOf('conflict'), { world: cw, ledgers: open });
+    t('L2b no conflict or idle wake while a long run is open', rr.hooks.filter((b) => b.status !== 'alert').length === 0, JSON.stringify(rr.hooks.map((b) => b.status))); }
   for (const id of ['usage_limit', 'auth_failed', 'not_started', 'stuck', 'never_started']) {
     const rr = await go(caseOf(id), { ledgers: open });
     t(`L3 emergencies are not held: ${id} still pushes (low priority at night, never held to 6 AM)`, rr.posts.length >= 1, rr.text);

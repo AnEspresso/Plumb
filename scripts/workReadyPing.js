@@ -20,7 +20,8 @@
  *   WAIT_SECONDS, POLL_SECONDS, PR_FIND_SECONDS   tests override these
  * The verdict comes from the required checks only: report-only checks (scripts/lib/reportOnly.js) are never waited for.
  * Body: {source,item,status,pr_url,checks,files,run_url} (+ note, wip_branch, final_message when there is one).
- *   status: ready | failed | no_pr | timeout (auto_merged is for the later auto-merge PR)
+ *   status: ready | failed | no_pr | timeout | pr_open | idle | conflict (auto_merged is for the later auto-merge PR; the last
+ *   three are sent by scripts/claudeNotify.js only)
  *   checks: pass | fail | none
  * Exit 0 when the ping was accepted (HTTP 2xx), 1 when it was not, so a lost ping shows red.
  */

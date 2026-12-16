@@ -38,6 +38,22 @@
  * or failed, the marker comment also carries the old siteplumb-ping marker, so scripts/sweepUnreported.js (the box
  * backstop) still sees that head commit as reported. A long-run item (run title starts with lr) never wakes the coordinator.
  *
+ * Work that stopped wakes the coordinator too (Peter, 12/16 4:11 PM ET: "Runs need to be followed through and I need to be
+ * updated when work stops"). Runs 49823604039 (#284) and 49859789891 (#285) ended with a pull request, notify logged pr_open
+ * and only buzzed the phone, and #285 then went CONFLICTING with nobody told. So:
+ *   - every run end with a pull request wakes the coordinator with status pr_open, ONCE per run id: after a wake is accepted
+ *     the step prints a ::notice title=siteplumb-notified:: line (a job annotation), and a later pass for the same run (the
+ *     hourly late path, a notify re-run) reads the notify runs' annotations and sends no second wake. The late path also skips
+ *     a phone push or idle push that the earlier pass for that run attempt already delivered.
+ *   - the idle wake: when no Claude run is running or queued and an open claude/ pull request waits on the coordinator (a
+ *     green draft, a conflict or failed checks; not one labeled hold), status idle, once per waiting set (the PR numbers
+ *     and head commits, hashed into a marker comment on the lowest-numbered one). Checked at a run end, when a pull
+ *     request's checks finish, and by the hourly sweep. When this pass already woke the coordinator the idle wake is folded
+ *     into it (the marker is written, nothing more is posted), because the routine sweeps every pull request on any wake.
+ *   - a pull request that turns CONFLICTING wakes it with status conflict, once per head commit (the conflict marker).
+ *   - a review (pm-plan-review), a run whose retry is queued and a usage-limit stop still send no wake (#281), and no idle
+ *     wake at their run end either. While a long run is open none of these is sent (the digest carries them).
+ *
  * Reads from the environment, never the command line:
  *   NTFY_TOPIC   the ntfy topic. On public ntfy.sh it is the only password: it goes only inside the JSON
  *                body of the POST, never in a URL, a log line, an argument list or error text.
@@ -64,6 +80,7 @@ const L = require('./lib/longRunLedger.js');
 const dt = require('./lib/detroitTime.js');
 const digestLib = require('./longRunDigest.js');
 const { isBlocker } = require('./problemBlockers.js');
+const crypto = require('crypto');
 
 const CLAUDE_WORKFLOWS = { 'Claude run': 'claude-run.yml', 'Claude issue': 'claude-issue.yml' };
 /* The name of an ended run is its run name, not the workflow name: a label makes it "Claude run <label>" (claude-run.yml) and the
@@ -92,12 +109,21 @@ const ISO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 /* Long runs (docs/plans/long-runs.md). While a long run is open, or its digest is built and not yet sent, the pushes about
  * single items are held: the digest carries them. A held push writes no marker, so it can still go out afterwards. A
  * BLOCKER: line and every emergency (a usage limit, a sign-in error, a run that never started, a stuck run) are never held. */
-const HOLD_ROWS = new Set(['ready', 'checks_failed', 'run_failed', 'timeout', 'cancelled', 'no_push', 'pushed_no_pr', 'draft_pr', 'denied', 'idle', 'reminder', 'conflict', 'behind', 'auto_merged', 'no_run', 'no_checks', 'checks_stuck']);
+const HOLD_ROWS = new Set(['pr_open', 'ready', 'checks_failed', 'run_failed', 'timeout', 'cancelled', 'no_push', 'pushed_no_pr', 'draft_pr', 'denied', 'idle', 'reminder', 'conflict', 'behind', 'auto_merged', 'no_run', 'no_checks', 'checks_stuck']);
 const DIGEST_MARKER = '<!-- siteplumb-notify digest sent -->';
 const STARTED_MARKER = '<!-- siteplumb-notify long-run started -->';
 const OVERDUE_MARKER = '<!-- siteplumb-notify long-run overdue -->';
 const STALLED_MARKER = (at) => `<!-- siteplumb-notify long-run stalled at=${at} -->`;
 const LONG_RUN_TITLE = /^Claude run lr/;
+/* What a pass delivered for one ended run, as a job annotation GitHub keeps: "::notice title=siteplumb-notified::run=<id>
+ * attempt=<n> what=wake|push|idle". Plain tokens only, read back with parseNotice's rules. A run-end pass writes at most three,
+ * well under GitHub's per-step annotation cap; a sweep that replays many runs at once could pass it, and then a later replay
+ * may repeat a wake (never drop one). */
+const NOTED = 'siteplumb-notified';
+const NOTED_LINE = (runId, attempt, what) => `::notice title=${NOTED}::run=${runId} attempt=${attempt} what=${what}`;
+const NOTIFY_TITLE = /^Claude notify .+ (\d{1,20})$/;
+/* The idle wake's marker: a hash of the waiting set (each PR number and head commit), so the same set is told once. */
+const IDLE_MARKER = (hash) => `<!-- siteplumb-notify idle=${hash} -->`;
 /* A comment-only review (title "Claude run pm-plan-review...") opens no pull request on purpose. Peter, 12/16 8:33 AM ET: it never
  * wakes the coordinator for "no pull request", a cancel or a timeout; a Claude job that truly failed still does, once. */
 const REVIEW_TITLE = /^Claude run pm-plan-review/;
@@ -143,19 +169,21 @@ function api(gh, repo) {
 }
 
 /* ---------------- the decision table ---------------- */
-const wake = (status, f) => ({ status, item: f.item, prUrl: f.prUrl || null, checks: f.checks || 'none', runUrl: f.runUrl || null });
+const wake = (status, f) => Object.assign({ status, item: f.item, prUrl: f.prUrl || null, checks: f.checks || 'none', runUrl: f.runUrl || null }, f.note ? { note: f.note } : {});
 const late = (push, isLate) => (push && isLate ? Object.assign({}, push, { title: 'Late: ' + push.title }) : push);
 const isClaudeJob = (j) => j && (j.name === 'claude' || /\/ claude$/.test(j.name || ''));
 
 /* One fixed-format job annotation ("::notice title=<title>::key=value key=value", printed by
  * scripts/claudeRunFinalMessage.js and scripts/claudeRetry.js) as an object. Only plain tokens are accepted, so a
  * changed checkout cannot put free text into an alert. */
+function noticeTokens(message) {
+  const out = {};
+  String(message || '').split(/\s+/).forEach((tok) => { const m = tok.match(/^([a-z_]+)=([A-Za-z0-9:._-]{1,40})$/); if (m) out[m[1]] = m[2]; });
+  return out;
+}
 function parseNotice(list, title) {
   const hit = (list || []).find((x) => x && x.title === title);
-  if (!hit) return null;
-  const out = {};
-  String(hit.message || '').split(/\s+/).forEach((tok) => { const m = tok.match(/^([a-z_]+)=([A-Za-z0-9:._-]{1,40})$/); if (m) out[m[1]] = m[2]; });
-  return out;
+  return hit ? noticeTokens(hit.message) : null;
 }
 const hasLabel = (pr, name) => (pr.labels || []).some((l) => l && l.name === name);
 const isRetryJob = (j) => j && (j.name === 'retry' || /\/ retry$/.test(j.name || ''));
@@ -185,6 +213,8 @@ function runEndFacts(a, repo, runId, attempt) {
     f.branch = names.find((n) => n.endsWith('-' + runId) && !n.startsWith('claude/wip-')) || null;
     f.wip = names.find((n) => n.startsWith('claude/wip-') && n.endsWith('-' + runId)) || null;
     if (f.branch) f.pr = a.prForBranch(f.branch, 'all');
+    // The pr_open wake says how the checks stand right now (usually still running, so none).
+    if (f.pr && SHA_OK.test(f.pr.headRefOid || '')) { const v = checksOf(a.checkRuns(f.pr.headRefOid)); f.checks = v === 'pass' || v === 'fail' ? v : 'none'; }
     // How Claude stopped, and what the harness did about it. These come from fixed-format job annotations. If they
     // cannot be read the facts stay at their quiet defaults and the other rows still alert.
     const ra = parseNotice(claudeJob.id ? a.annotations(claudeJob.id) : null, 'siteplumb-run') || {};
@@ -246,9 +276,11 @@ function decideRunEnd(f) {
     return out('draft_pr', { title: `Stopped, draft PR needs a look: ${cut(f.pr.title, 100)}`, message: `Claude did not open a pull request, so the harness opened draft #${f.pr.number}. Look at it before marking it ready.`, level: HIGH, click: f.pr.url, tags: ['warning'] }, wake('no_pr', base));
   }
   if (f.denials > 0) {
-    return out('denied', { title: `Claude was denied ${plural(f.denials, 'tool call', 'tool calls')}: ${item}`, message: `The run still opened a pull request, so the checks decide what happens next. Open the run to see which calls were denied.`, level: HIGH, click: f.pr.url, tags: ['warning'] });
+    return out('denied', { title: `Claude was denied ${plural(f.denials, 'tool call', 'tool calls')}: ${item}`, message: `The run still opened a pull request, so the checks decide what happens next. Open the run to see which calls were denied.`, level: HIGH, click: f.pr.url, tags: ['warning'] }, wake('pr_open', Object.assign({}, base, { checks: f.checks })));
   }
-  return out('pr_open', null); // the checks path sends Ready to approve or Checks failed
+  // No phone push here (the checks path sends Ready to approve or Checks failed), but the coordinator is woken once, so the
+  // run is followed through. 12/16: #284 and #285 ended here and woke nobody.
+  return out('pr_open', null, wake('pr_open', Object.assign({}, base, { checks: f.checks })));
 }
 
 function decideChecks({ pr, verdict }) {
@@ -292,8 +324,17 @@ function waitingOn(a, repo) {
   return prs.map((p) => {
     const v = SHA_OK.test(p.headRefOid || '') ? checksOf(a.checkRuns(p.headRefOid)) : 'none';
     const what = p.isDraft ? 'draft needs a look' : v === 'pass' ? 'waiting for your OK' : v === 'fail' ? 'has failed checks' : v === 'pending' ? 'checks are running' : 'has no checks yet';
-    return { number: p.number, url: p.url, line: `#${p.number} ${what}: ${cut(p.title, 70)}` };
+    // Waiting on the coordinator (the idle wake): a green draft, a conflict with main, or failed checks. A green ready pull
+    // request waits on Peter (its ready wake already went), and one labeled hold waits for a human.
+    const why = !SHA_OK.test(p.headRefOid || '') || hasLabel(p, 'hold') ? ''
+      : p.mergeable === 'CONFLICTING' ? 'conflicts with main' : v === 'fail' ? 'has failed checks' : p.isDraft && v === 'pass' ? 'is a draft with green checks' : '';
+    return { number: p.number, url: p.url, sha: p.headRefOid, why, line: `#${p.number} ${what}: ${cut(p.title, 70)}` };
   });
+}
+/* The waiting set's key: each waiting PR number and head commit, sorted, hashed (short, so it fits a marker). */
+function waitingKey(list) {
+  const key = list.map((w) => `${w.number}@${w.sha}`).sort().join(',');
+  return crypto.createHash('sha256').update(key).digest('hex').slice(0, 16);
 }
 
 function decideIdle({ q, waiting, repo }) {
@@ -359,7 +400,7 @@ async function notify(env, deps) {
   /* While a long run is open: an item push is held for the digest, except a BLOCKER: line, which goes at once (low priority
    * at night, so it is listed and silent). Returns the decision to act on, or null when it is held. */
   function holdFilter(decision, prNumber, item, click) {
-    if (!decision.push || !HOLD_ROWS.has(decision.row) || !getLr().holding) return decision;
+    if ((!decision.push && !decision.wake) || !HOLD_ROWS.has(decision.row) || !getLr().holding) return decision;
     if (decision.blocker || (prNumber && blockerLine(a.prBody(prNumber)))) return { row: 'blocker', push: blockerPush(item || 'a long-run item', click), wake: null, blocker: true };
     d.log(`held for the digest: ${decision.row} (a long run is open)`);
     res.held.push(decision.row);
@@ -395,14 +436,21 @@ async function notify(env, deps) {
     const runId = (/-(\d+)$/.exec(String(w.item || '')) || [])[1];
     const run = runId ? a.run(runId) : null;
     if (run && LONG_RUN_TITLE.test(String(run.display_title || ''))) { d.log(`wake: ${w.status} not sent (${w.item} is a long-run item: the digest is its one message)`); return null; }
+    // Once per run id: a run-end wake that an earlier pass already delivered (the hourly late path, a notify re-run) is not sent again.
+    if (w.runId && notedFor(w.runId).wake) { d.log(`wake: ${w.status} not sent (run ${w.runId} already woke the coordinator)`); return null; }
     const num = (/\/pull\/(\d+)$/.exec(String(w.prUrl || '')) || [])[1];
     const files = num ? a.prFiles(num) : [];
-    const body = ping.buildBody({ source: 'github', item: w.item, status: w.status, prUrl: w.prUrl, checks: w.checks, files, runUrl: w.runUrl });
+    const body = ping.buildBody({ source: 'github', item: w.item, status: w.status, prUrl: w.prUrl, checks: w.checks, files, runUrl: w.runUrl, note: w.note });
     const rec = Object.assign({}, w, { body, sent: false });
     res.wakes.push(rec);
     if (dry) { d.log(`wake: ${w.status} (would send) ${JSON.stringify(body)}`); return null; }
     const r = await d.webhook(body);
-    if (r && r.ok) { rec.sent = true; d.log(`wake: ${w.status} sent to the coordinator (HTTP ${r.code})`); return true; }
+    if (r && r.ok) {
+      rec.sent = true;
+      d.log(`wake: ${w.status} sent to the coordinator (HTTP ${r.code})`);
+      if (w.runId) d.log(NOTED_LINE(w.runId, w.attempt || 1, 'wake'));
+      return true;
+    }
     const why = r && r.code ? 'HTTP ' + r.code : (r && r.why) || 'unknown';
     res.code = 1;
     d.log(`wake: ${w.status} NOT delivered to the coordinator (${why}); the phone is told and the job turns red`);
@@ -411,9 +459,10 @@ async function notify(env, deps) {
   }
   async function act(decision0, isLate) {
     const decision = holdFilter(decision0, decision0.prNumber, decision0.item, decision0.click);
-    if (!decision) return;     // held for the digest: no push and no coordinator wake (PM is not in the chain)
-    if (decision.push) await deliver(late(decision.push, isLate), decision.row);
-    await sendWake(decision.wake);
+    if (!decision) return { held: true };     // held for the digest: no push and no coordinator wake (PM is not in the chain)
+    const sent = decision.push ? await deliver(late(decision.push, isLate), decision.row) : null;
+    const woke = await sendWake(decision.wake);
+    return { sent, woke };
   }
   async function marked(pr, marker0, decision0, isLate) {
     let marker = marker0;
@@ -433,22 +482,88 @@ async function notify(env, deps) {
       try { a.comment(pr.number, `${marker}\nPhone alert sent: ${decision.row}.${old}`); } catch (e) { d.log(`#${pr.number}: sent, but the marker comment could not be written, so the sweep may send it again`); }
     }
   }
-  async function idleCheck(endedRunId) {
+  /* What earlier notify passes delivered for one ended run, read from the annotations on the notify runs titled with its id
+   * ("Claude notify <name> <id>"). { wake: true when any pass woke the coordinator, push and idle: the attempts whose phone
+   * push or idle push went }. A list that cannot be read counts as nothing sent: a repeat beats silence. */
+  let notifyRunsCache = null;
+  const notedCache = {};
+  function notedFor(runId) {
+    const id = String(runId);
+    if (notedCache[id]) return notedCache[id];
+    const out = { wake: false, push: new Set(), idle: new Set() };
+    if (!notifyRunsCache) notifyRunsCache = a.runsOf(NOTIFY_FILE, '&event=workflow_run') || [];
+    for (const r of notifyRunsCache.filter((x) => x && (NOTIFY_TITLE.exec(String(x.display_title || '')) || [])[1] === id)) {
+      for (let n = 1; n <= Math.min(Number(r.run_attempt) || 1, 3); n++) {
+        for (const j of a.jobs(r.id, n) || []) {
+          if (!j || !ID_OK.test(String(j.id || ''))) continue;
+          for (const x of a.annotations(j.id) || []) {
+            if (!x || x.title !== NOTED) continue;
+            const m = noticeTokens(x.message);
+            if (m.run !== id) continue;
+            if (m.what === 'wake') out.wake = true;
+            else if (m.what === 'push' || m.what === 'idle') out[m.what].add(String(m.attempt || 1));
+          }
+        }
+      }
+    }
+    notedCache[id] = out;
+    return out;
+  }
+  /* The idle wake: nothing is running or queued and an open claude/ pull request waits on the coordinator (a green draft, a
+   * conflict, failed checks). Once per waiting set: a marker with the set's hash on its lowest-numbered pull request. If this
+   * pass already woke the coordinator, the routine sweeps every pull request on that wake, so the idle wake is folded into it. */
+  async function idleWake(waiting) {
+    const list = waiting.filter((w) => w.why).sort((x, y) => x.number - y.number);
+    if (!list.length) { d.log('idle wake: nothing waits on the coordinator'); return; }
+    if (getLr().holding) { d.log('idle wake: held for the digest (a long run is open)'); return; }
+    const mark = IDLE_MARKER(waitingKey(list));
+    const first = list[0];
+    if (a.comments(first.number).some((c) => String(c && c.body || '').includes(mark))) { d.log(`idle wake: already sent for this waiting set (${list.map((w) => '#' + w.number).join(', ')})`); return; }
+    let woke;
+    // A dry run counts a wake it would send, so the table shows the fold as a real pass does it.
+    if (res.wakes.some((w) => w.sent || dry)) { woke = true; d.log('idle wake: folded into the wake this pass already sent'); } else {
+      const note = cut(`No Claude run is running or queued. Waiting on the coordinator: ${list.map((w) => `#${w.number} ${w.why}`).join('; ')}.`, 600);
+      woke = await sendWake(wake('idle', { item: 'claude-idle', prUrl: first.url, checks: 'none', runUrl: `https://github.com/${repo}/pulls`, note }));
+    }
+    if (woke === true && !dry) {
+      try { a.comment(first.number, `${mark}\nCoordinator woken: idle (${list.map((w) => '#' + w.number).join(', ')}).`); } catch (e) { d.log(`#${first.number}: woken, but the idle marker could not be written, so the next pass may wake it again`); }
+    }
+  }
+  /* o.push: the one "Claude is idle" phone push (run end only; o.pushSent skips it when an earlier pass for this run attempt
+   * delivered it). o.wake: the idle wake. o.runId and o.attempt record a delivered idle push. */
+  async function idleCheck(endedRunId, o) {
     const q = queueFacts(a, endedRunId);
-    const idle = decideIdle({ q, waiting: q.unknown || q.busy.length ? [] : waitingOn(a, repo), repo });
-    if (idle) await act(idle, false);
-    else d.log(`queue: ${q.busy.length} other Claude run(s) queued or running, so Claude is not idle`);
+    if (!q.unknown && q.busy.length) { d.log(`queue: ${q.busy.length} other Claude run(s) queued or running, so Claude is not idle`); return; }
+    const waiting = q.unknown ? [] : waitingOn(a, repo);
+    if (o.push) {
+      if (o.pushSent) d.log(`run ${o.runId}: the idle push for this attempt was already delivered; not sent again`);
+      else {
+        const r = await act(decideIdle({ q, waiting, repo }), false);
+        if (r.sent === true && o.runId && !dry) d.log(NOTED_LINE(o.runId, o.attempt, 'idle'));
+      }
+    }
+    if (o.wake && !q.unknown) await idleWake(waiting);
   }
   async function runEnd(runId, attempt, isLate) {
     const facts = runEndFacts(a, repo, runId, attempt);
-    const decision = decideRunEnd(facts);
+    let decision = decideRunEnd(facts);
+    const att = String(attempt || 1);
     if (facts.blocker) decision.blocker = true;
     if (facts.pr) decision.prNumber = facts.pr.number;
     decision.item = decision.push ? decision.push.title.replace(/^[^:]*:\s*/, '') : '';
     decision.click = facts.runUrl;
+    if (decision.wake) Object.assign(decision.wake, { runId: String(runId), attempt: att });
     d.log(`run ${runId}: ${decision.row}${isLate ? ' (late)' : ''}`);
-    await act(decision, isLate);
-    if (decision.row !== 'not_claude') await idleCheck(runId);
+    // A late replay, or a re-run of this notify run, does not repeat a phone push the earlier pass already delivered.
+    if (decision.push && notedFor(runId).push.has(att)) { d.log(`run ${runId}: the phone push for this attempt was already delivered; not sent again`); decision = Object.assign({}, decision, { push: null }); }
+    const r = await act(decision, isLate);
+    if (r.sent === true && !dry) d.log(NOTED_LINE(runId, att, 'push'));
+    if (decision.row === 'not_claude') return;
+    // No idle wake at the end of a review, a run whose retry is queued or a usage-limit stop (#281: they send no wake, and the
+    // hourly sweep still checks the waiting set). The phone push is unchanged.
+    const review = REVIEW_TITLE.test(String(facts.run && facts.run.display_title || ''));
+    const quiet = review || facts.retryKind === 'retry' || facts.stop === 'usage_limit';
+    await idleCheck(runId, { push: true, pushSent: notedFor(runId).idle.has(att), wake: !quiet, runId: String(runId), attempt: att });
   }
   async function checksFor(pr, sha, isLate) {
     const runs = a.checkRuns(sha);
@@ -457,6 +572,9 @@ async function notify(env, deps) {
     const decision = decideChecks({ pr, verdict });
     if (!decision.push) { d.log(`#${pr.number}: checks ${verdict}, nothing to send yet`); return; }
     await marked(pr, MARKER(sha, verdict), decision, isLate);
+    // A pull request's checks finished: if nothing runs now, is something waiting on the coordinator? (12/16: draft #284 went
+    // green with nothing running and nothing woke anyone.)
+    await idleCheck(null, { wake: true });
   }
 
   /* ---- long runs: the digest, "started", "stalled" ---- */
@@ -649,7 +767,8 @@ async function notify(env, deps) {
     // not repeat it, and a new commit that still conflicts is reported again. A pull request labeled hold is left alone.
     for (const pr of (prs || []).filter((p) => /^claude\//.test(p.headRefName || '') && SHA_OK.test(p.headRefOid || '') && !hasLabel(p, 'hold'))) {
       if (pr.mergeable === 'CONFLICTING') {
-        await marked(pr, STATE_MARKER(pr.headRefOid, 'conflicting'), { row: 'conflict', push: { title: `Conflict with main: ${cut(pr.title, 100)}`, message: `#${pr.number} cannot merge until main is merged into it. Start a Claude run to merge origin/main into ${pr.headRefName}.`, level: HIGH, click: pr.url, tags: ['warning'] }, wake: null }, false);
+        // The coordinator is woken too (status conflict), so it starts the rebuild run. 12/16: #285 went conflicting and nobody knew.
+        await marked(pr, STATE_MARKER(pr.headRefOid, 'conflicting'), { row: 'conflict', push: { title: `Conflict with main: ${cut(pr.title, 100)}`, message: `#${pr.number} cannot merge until main is merged into it. Start a Claude run to merge origin/main into ${pr.headRefName}.`, level: HIGH, click: pr.url, tags: ['warning'] }, wake: wake('conflict', { item: ping.itemName(pr.headRefName), prUrl: pr.url, checks: 'none' }) }, false);
         continue;
       }
       const cmp = a.compare(pr.headRefOid);
@@ -658,6 +777,8 @@ async function notify(env, deps) {
         await marked(pr, STATE_MARKER(pr.headRefOid, 'behind'), { row: 'behind', push: { title: `Behind main: ${cut(pr.title, 100)}`, message: `#${pr.number} is ${plural(behind, 'commit', 'commits')} behind main. It can still merge if nothing conflicts; merge main into it if you want it current.`, level: NORMAL, click: pr.url, tags: ['information_source'] }, wake: null }, false);
       }
     }
+    // The idle wake (not a phone push: the run-end idle alert is the only one): something waits on the coordinator and nothing runs.
+    await idleCheck(null, { wake: true });
     // "No Claude run in N hours": nothing is running or queued, and the last run ended 3, 6, 9 ... hours ago. Each time
     // falls inside one sweep's window, so each is sent once. There is deliberately NO second "Claude is idle" here: the run-end
     // path already sends the one idle alert, with the open pull requests that wait for Peter, the moment a run ends with

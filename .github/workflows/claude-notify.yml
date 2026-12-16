@@ -25,7 +25,11 @@ name: Claude notify
 # Mondays at 6 AM the sweep also posts a heartbeat (source heartbeat, status test) to the work-ready routine, so a routine
 # that stopped delivering shows within a week. GitHub to ntfy is the main alert channel and no alert path depends on a
 # bot waking (scripts/harness-tests/longRunRules.test.js).
-# The coordinator wake (ready, failed, no_pr, timeout, auto_merged) is sent here since 12/16, rollout step 5 of
+# Every run end wakes the coordinator once per run id (pr_open too), and so do work that stopped (idle: nothing runs and a
+# claude/ pull request waits on it, once per waiting set) and a conflict with main (conflict, once per head commit), since
+# 12/16 4:11 PM ET (#284 and #285 ended as pr_open and woke nobody). A pass records what it delivered for a run as a job
+# annotation, so the hourly late path never sends the same run end twice.
+# The coordinator wake (ready, failed, no_pr, timeout, pr_open, auto_merged, idle, conflict) is sent here since 12/16, rollout step 5 of
 # docs/plans/run-notifications.md: the ping job in claude-run.yml is gone. A refused wake pushes "Coordinator wake
 # failed" to the phone and turns this run red. The same marker comment also carries the old siteplumb-ping marker for
 # a ready or failed pull request, which is what scripts/sweepUnreported.js (the box backstop) reads.
