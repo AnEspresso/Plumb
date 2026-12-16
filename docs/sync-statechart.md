@@ -44,11 +44,11 @@ stateDiagram-v2
 | (c) Every house with unsent work goes up on reconnect | When the signal returns, the server ends up holding what the phone holds, for every house. |
 | (d) A cleared field clears on every phone | A stage window that was cleared is gone from the server and from every phone, and no phone brings it back. |
 
-## Known failures (found by these tests on main, not fixed yet)
+## Known failures (found by these tests on main, all fixed now)
 
-These are listed in `KNOWN` in `scripts/sync-props.test.js`. Each run prints them. When one is fixed, the test fails on purpose until its entry is removed.
+These were listed in `KNOWN` in `scripts/sync-props.test.js`; `KNOWN` is empty now and each check is back in the main property. A new one goes in `KNOWN`, and each run prints it. When one is fixed, the test fails on purpose until its entry is removed.
 
-- **K1** (Dirty, then Clean with nothing sent): a house field set for the first time with no signal, on a house whose server record does not have that field yet, is marked as sent after the app is closed and opened again before the signal returns. It never reaches the server.
-- **K2** (Conflicted, then Dirty): a note's "Your version" copy is signed by the note's original author, not by the person who made the edit.
-- **K3** (Pushing, then Queued after a lost ack): if a teammate changes the same note before this phone sends again, this phone makes a "Your version" copy of an edit the server already had.
-- **K4** (Pushing, then Queued, with signal): one save that fails without being refused during a reconnect stops the push for every house after it. The phone says Offline · saved here although it has signal, and nothing tries again until the next save or the next time the signal returns.
+- **K1** (Dirty, then Clean with nothing sent): a house field set for the first time with no signal, on a house whose server record does not have that field yet, is marked as sent after the app is closed and opened again before the signal returns. It never reaches the server. Fixed in 2.591.0.
+- **K2** (Conflicted, then Dirty): a note's "Your version" copy is signed by the note's original author, not by the person who made the edit. Fixed in 2.593.0.
+- **K3** (Pushing, then Queued after a lost ack): if a teammate changes the same note before this phone sends again, this phone makes a "Your version" copy of an edit the server already had. Fixed in 2.592.0.
+- **K4** (Pushing, then Queued, with signal): one save that fails without being refused during a reconnect stops the push for every house after it. The phone says Offline · saved here although it has signal, and nothing tries again until the next save or the next time the signal returns. Fixed in 2.591.0.

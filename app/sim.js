@@ -8673,8 +8673,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.592.0 and A save whose answer was lost no longer makes a copy",/^2\.592\.0 - A save whose answer was lost no longer makes a copy$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.592.0'&&/CACHE\s*=\s*'plumb-v2\.592\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.593.0 and A kept copy is signed by the person who made the edit",/^2\.593\.0 - A kept copy is signed by the person who made the edit$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.593.0'&&/CACHE\s*=\s*'plumb-v2\.593\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9234,8 +9234,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.592.0 - A save whose answer was lost no longer makes a copy with no apostrophe, semicolon or backslash",/^2\.592\.0 - A save whose answer was lost no longer makes a copy/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.592.0'&&/CACHE\s*=\s*'plumb-v2\.592\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800169200000);
+t("11: version starts 2.593.0 - A kept copy is signed by the person who made the edit with no apostrophe, semicolon or backslash",/^2\.593\.0 - A kept copy is signed by the person who made the edit/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.593.0'&&/CACHE\s*=\s*'plumb-v2\.593\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800172800000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -9874,6 +9874,7 @@ await (async function(){
   const bL=logOf('2031-01-03');t('builder daily log: unchanged, no byUid and no name',!!bL&&!('byUid' in bL)&&!('by' in bL),JSON.stringify(bL));
   const bk=J(`(function(){var conf={add:[]};Sync._keepBoth(${P3},{sub:'items'},{id:4444,cap:'server',by:'Timberline Framing',byUid:'uS'},{id:4444,cap:'mine',by:'Timberline Framing',byUid:'uS'},conf);return conf.add[0]||null;})()`);
   t('builder keep-both copy of a crew note: no byUid (the copy is the builders\', not the crew\'s)',!!bk&&!('byUid' in bk),JSON.stringify(bk));
+  t('2.593.0 K2: the builder keep-both copy of a crew note is signed by the builder who made the edit, not the crew',!!bk&&bk.by==='You',JSON.stringify(bk));
   /* the backstop: a record made without the helper is stamped before it goes up; one the server has is never stamped */
   as(CREW);
   const bs=J(`(function(){var p=${P3};var mine={};mine['items|'+${JSON.stringify(String(cE.id))}]=1;mine['items|'+${JSON.stringify(String(cF.id))}]=1;mine['logs|d20310102']=1;
@@ -10094,6 +10095,8 @@ await (async function(){
   await phone('builderP','uB2',B2);await push();await sleep(300);await push();
   const caps=Object.values(srvItems()).map(x=>x.data.cap),lg=(J(`__F.site('${SID}').colls.logs`)['d20310304']||{}).data||{};
   t('two phones edit one note offline: both versions are on the server (the second as Your version)',caps.indexOf("old note 3, Dean's edit")>=0&&caps.some(c=>/^Your version: old note 3, Pat's edit/.test(c)),JSON.stringify(caps.filter(c=>/note 3/.test(c))));
+  const patCopy=Object.values(srvItems()).map(x=>x.data).filter(d=>/^Your version: old note 3, Pat's edit/.test(d.cap||''));
+  t('2.593.0 K2: the Your version copy of Pat\'s edit is signed Pat, the person who made it (it was the note\'s first author)',patCopy.length===1&&patCopy[0].by==='Pat',JSON.stringify(patCopy.map(d=>[d.cap,d.by])));
   t('two phones write one day\'s log offline: both texts are kept',/Dean: inspector came/.test(lg.text||'')&&/Pat: drywall delivered/.test(lg.text||''),lg.text);
   /* a full phone: the change still goes to the server */
   await phone('builderO','uB',BU);

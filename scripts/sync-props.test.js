@@ -21,8 +21,8 @@
    time (netfake.cjs runs one page): switching phones closes the app on one and opens it on the other, the way the sim's
    phones work. A closed phone keeps its local copy, its sync base and the writes its Firestore SDK had queued.
 
-   Real app bugs these properties found on main are listed in KNOWN below (K2; K1, K3 and K4 are fixed and their
-   checks are back in the main property): each run replays them, says so, and fails on purpose once one is fixed, so the
+   Real app bugs these properties found on main are listed in KNOWN below (none now: K1, K2, K3 and K4 are fixed and
+   their checks are back in the main property): each run replays them, says so, and fails on purpose once one is fixed, so the
    entry is removed and its check goes back into the main property.
    1,000 sequences take about 12 minutes (npm run props:sync). Not in CI yet (it needs a workflow step, a separate PR).
 
@@ -345,20 +345,17 @@ const say = c => c.t + (c.ph ? ' ' + PHONES[c.ph].name : '') + (c.sid ? ' ' + c.
    move the check back into the main property and delete the entry. The main property keeps checking everything else;
    the line under each entry says the one thing it leaves to the entry. Never add an entry to make a new failure go away
    without writing it up for Peter. */
-const KNOWN = [
-  { id: 'K2', title: 'When two builders edit the same note, the keep-both copy ("Your version: ...") is signed with the note\'s original author, not the person who made that edit (the shared vocabulary: keep-both keeps both "with the writer\'s name").',
-    where: 'Sync._keepBoth, items: n.by=loc.by||who (keepNote, used for bookings, selections and stage windows, signs with the writer).',
-    main: 'the main property checks every edit survives (as the note or as its copy), and leaves who the copy is signed by to K2.',
-    s: { cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: true }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [] },
-    opts: { ackRetry: true }, check: R => checkCopySigned(R) },
-];
+const KNOWN = [];   /* K1, K2, K3 and K4 are fixed; their checks are in the main property */
 
 /* ---------- main ---------- */
 /* K3 (fixed): a phone that lost an ack is not given its signal back early: a teammate may change the same record first */
 const MAIN = { ackRetry: false };
 /* played first on every run, before the random sequences: K3's own steps (Pat's save lands but its answer is lost, then
-   Dean, who saw it, changes the note). Before the fix Pat's phone made a needless "Your version" copy, so (b) broke. */
-const EXAMPLES = [{ cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [{ at: 0, t: 'lostAck' }], bare: false }];
+   Dean, who saw it, changes the note). Before the fix Pat's phone made a needless "Your version" copy, so (b) broke.
+   Then K2's (fixed): Pat edits note 1 and closes the app at once, Dean edits the same note. Before the fix the copy of
+   one edit was signed with the note's original author, not the person who made it, so checkCopySigned broke. */
+const EXAMPLES = [{ cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [{ at: 0, t: 'lostAck' }], bare: false },
+  { cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: true }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [], bare: false }];
 (async () => {
   const t0 = Date.now();
   await page();
@@ -386,7 +383,7 @@ const EXAMPLES = [{ cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false },
     if (JSON.stringify(sa) !== JSON.stringify(sb)) bad.push('(b) the same sequence with lost acks and doubled writes ends differently: with ' + JSON.stringify(sa) + ' without ' + JSON.stringify(sb));
     return { bad, A };
   }
-  const mainCheck = R => checkLost(R).concat(checkCleared(R));
+  const mainCheck = R => checkLost(R).concat(checkCleared(R), checkCopySigned(R));   /* checkCopySigned: K2, fixed in 2.593.0 */
   const checkScenario = async s => {
     const { bad, A } = await problems(s, Object.assign({}, MAIN, { bare: !!s.bare }), mainCheck);
     stats.n++;
