@@ -20,9 +20,10 @@ Each finding has: what a builder, crew or homeowner would hit (numbered taps), w
 | `node scripts/workflowGuard.test.js` | PASS |
 | `node functions/runtests.js` | 19 of 19 server test files pass (billing, billingAccounts, billingNext, billingPay, billingReopen, billingWebhook, exportCosts, qbCallback, qbEnv, paperTrail, receipts and others) |
 | `node app/moneyflows.js` | PASS, 166 passed, 0 known money bugs |
-| `npm run props` (ledger part) | ledger-props PASS, 4 properties on 35 functions |
-| `node scripts/billingSettings.test.mjs` | see the end of this file |
-| `npm run rules` (Firestore and Storage emulators, no secrets) | see the end of this file |
+| `npm run props` | ledger-props PASS, 4 properties on 35 functions; sync-props kept all four promises over 1,002 random sequences, 0 known failures |
+| `npm run money:types` | PASS, 2 server files and 32 ledger functions, 0 errors |
+| `node scripts/billingSettings.test.mjs` | 32 checks passed |
+| `npm run rules` (Firestore and Storage emulators, no secrets) | Firestore: every case passed, billing cases included. Storage: 46 cases failed, all of them "allowed" cases, each with `Null value error` at `storage.rules:25` (the `firestore.get` of the house). That is this sandbox's Storage emulator failing to reach the Firestore emulator, not the rules: the `rules.yml` workflow passed on main today (run on 4f5343e, 02:15 UTC). So I could not check the Storage billing cases ("billing (6)") here. |
 | A probe script outside the repo (`/tmp/probes/probe.js`) that calls the real `functions/lib` code with a fake database and a fake Stripe | Output quoted in the findings below as P1, P2, P3, P5 |
 
 Not run, as asked: `npm run sim`. No secret, key, live data, Stripe setting or billing setting was read or changed.
@@ -85,3 +86,135 @@ So a builder's screen says "Plan ended" while every house still works, and a pil
 - **Suggested fix (brief for Peter, billing):** a daily scheduled function that finds companies whose `compUntil` or `noticeEnds` passed since the last run and calls `restampHouses`, plus a list of companies whose date is 30 days out, sent to Peter (not to builders) until the notice email has Agency's words.
 - **Acceptance test that fails today:** `functions/billingReopen.test.js`: a company `comp` with `compUntil` = yesterday and two counted houses, run the new daily job, the second house gets `bill.open:false`, the first stays open.
 - **Tier:** hard.
+
+### MB4. A builder whose plan ended can be told "No charge was made, check your connection" with no way forward
+
+**What happens.**
+1. A builder's card fails and the plan ends, or they pay on one phone and then tap Subscribe on another phone that still shows the old plan line.
+2. They open Settings, tap the plan line, then tap **Subscribe**.
+3. The server answers `already-subscribed` because Stripe still lists a subscription it counts as running: `RUNNING` includes `unpaid` and `incomplete` (`functions/lib/billingPay.js:9`, checks at `:45` and `:53`). Probe P2: billing state `ended` plus an old subscription in `unpaid` returns `{"error":"already-subscribed"}`.
+4. The app treats every error the same (`billCheckout`, `app/plumb.html:8327-8330`) and shows "The payment page didn't open. No charge was made. Check your connection and try again." (`app/plumb.html:8237-8238`). **Try again** gives the same answer forever. Nothing in the app reads `already-subscribed` (grep finds it only in `billingPay.js`).
+
+Peter's Stripe setting (cancel after the last failed retry) makes `unpaid` rare. `incomplete` (a first payment that needs a bank check and was left) is more likely, and so is the second-phone case, where the right answer is "You already have a plan" and a fresh read of the plan.
+
+- **Who:** builder owner. **Place:** office.
+- **Polish before launch, launch blocker for the person it hits** (they cannot pay and are told it is their connection). **Severity:** medium.
+- **Confirmed:** P2 output, `billingPay.js:9`, `app/plumb.html:8327-8330`.
+- **Files:** `functions/lib/billingPay.js`, `app/plumb.html` (and `app/index.html` by the build).
+- **Suggested fix (brief for Peter, billing):** (a) on `already-subscribed`, the app reloads the plan (`BillCo.load(true)`) and, if the plan is now active, says so; otherwise it opens the Stripe portal (`billingPortal`) so the builder can fix or cancel the stuck subscription. (b) Server: count only `active`, `trialing` and `past_due` as running for the "already" check, and cancel an `incomplete` subscription older than a day before making a new checkout. New words for (a) need Agency.
+- **Acceptance test that fails today:** `functions/billingPay.test.js`: state `ended`, Stripe lists one `incomplete` subscription from two days ago, `checkout()` returns a URL (today: `already-subscribed`). App harness: `fnCall('billingCheckout')` resolves `{error:'already-subscribed'}`, the "payment page didn't open" sheet does not show.
+- **Tier:** hard.
+
+### MB5. A second house added with no signal goes in, then turns read-only, and the day's work on it is stuck on the phone
+
+**What happens.**
+1. Billing is live. A builder on a free plan is at a lot with no signal and taps **New house**.
+2. The plan sheet should show. Instead, the server question fails offline and the app lets the house in: `ask().catch(()=>{billSecondGo(cont);})` (`app/plumb.html:8391`) and the same at `:8397` ("offline: the server still decides").
+3. They log the day on it: notes, photos, costs.
+4. Signal comes back. The house syncs, `billingHouseStarted` counts it as the second house and stamps `bill.open:false`. Every queued write is then refused by `sOpen()` (`firestore.rules:582`) and the photos by `houseOpen()` (`storage.rules:29`). The builder sees "Not saved. This house is read-only. Your change is still on this phone." and the plan sheet comes only on the next New house tap.
+
+- **Who:** builder (and any crew they added offline). **Place:** house.
+- **Polish, but a trust hit at the worst moment** (first week on a paid plan question). **Severity:** medium.
+- **Suspected** (reading only; I could not run the offline path without `npm run sim`).
+- **Files:** `app/plumb.html` (`billSecondGate`, `BillCo`), `functions/lib/billing.js`.
+- **Suggested fix (brief for Peter, offline and billing):** when the server cannot be asked, decide from the last plan the phone saw (`BillCo.d`): if it was `free` and the company already has a house, show the plan sheet with an offline line ("You can subscribe once you have signal") and do not add the house. If the phone has never seen the plan, keep today's behaviour. When a house is stamped read-only after a sync, show the plan sheet once, naming that house. Words need Agency.
+- **Acceptance test that fails today:** app harness: `BillCo.d={state:'free',housesStarted:1}`, `fnCall` rejects (offline), `billSecondGate(cont)` must not call `cont` and must open the plan sheet.
+- **Tier:** hard.
+
+### MB6. After a plan lapses, the builder cannot record the homeowner's payment on a read-only house, but the homeowner can still approve the invoice
+
+**What happens.**
+1. A builder's plan ends. House two is read-only (by design, Peter Dec 13).
+2. The homeowner opens the invoice the builder sent before the lapse and approves it (`clientInvOk()` still allowed, `firestore.rules:1111`), then pays by check.
+3. The builder taps the invoice, then **Record payment**. Every builder write needs `sOpen()` (`firestore.rules:1102`, `:1108`), so the payment, a void or a correction is refused: "Not saved. This house is read-only."
+4. The books for that house now show money owed that was paid, and the builder cannot even void a wrong invoice the homeowner can still approve.
+
+This follows the rule as written, so it is a decision for Peter, not a bug. I recommend letting a builder record a payment and void an invoice on a read-only house (money coming in, never new charges), because it keeps the homeowner's account true and a lapsed builder still owes their client correct records.
+
+- **Who:** builder with Money, homeowner. **Place:** book (invoices) and office.
+- **Polish, decision before launch.** **Severity:** medium (wrong balance shown to a homeowner).
+- **Confirmed** by the rules lines above; the `npm run rules` billing cases for Firestore passed, which shows the lock holds as designed.
+- **Files:** `firestore.rules`, `rulescheck.js`, `app/plumb.html` (read-only banners).
+- **Suggested fix (brief for Peter, rules and money):** in the records rule, let `sRole()=='builder' && moneyOk()` create a `pmts` record and set an invoice to void when `sOpen()` is false; nothing else. Publish only after Peter's yes. Banner words need Agency.
+- **Acceptance test that fails today:** `rulescheck.js`: on `billLocked`, a builder with Money creates a `pmts` record linked to a sent invoice: allowed (today denied). Same builder creates a new invoice: still denied.
+- **Tier:** hard.
+
+### MB7. QuickBooks export of a big house may stop part way, and the builder sees "busy" for 15 minutes
+
+**What happens.**
+1. A builder with a few hundred costs on one house taps **Send new costs to QuickBooks** the first time.
+2. The export makes one QuickBooks call per cost, one after another (`functions/lib/exportCosts.js:94-111`), inside an `onRequest` function with no `timeoutSeconds` (`functions/index.js:136`; the global options at `:15` set only region and instances), so the default 60 seconds applies.
+3. If it runs out of time, the request ends with no answer. The app shows "Export failed: ...". The costs it had claimed stay "pending", and the next tap reports them as busy (`LOCK_MS` is 15 minutes, `exportCosts.js:25`, `:37`).
+
+The QuickBooks `requestid` (`qbo.js`) means no cost is sent twice, so this is about a confusing first export, not wrong books.
+
+- **Who:** builder with Money. **Place:** office.
+- **Polish.** **Severity:** low-medium.
+- **Suspected** (no live QuickBooks call here; the timing is from reading).
+- **Files:** `functions/index.js`, `functions/lib/exportCosts.js`.
+- **Suggested fix (brief for Peter, functions):** set `timeoutSeconds: 300` on `qbExportCosts`, and have `exportCosts` stop taking new costs after about 240 seconds and return "N sent, M left, tap again". Words need Agency.
+- **Acceptance test that fails today:** `functions/exportCosts.test.js` with a fake QuickBooks that takes 1 second a call and 400 costs and a fake clock: the result says how many are left and none stay "pending" (today the loop runs past any limit).
+- **Tier:** normal.
+
+### MB8. An expired QuickBooks connection still says Connected, and the export fails with "token refresh failed: 400"
+
+**What happens.**
+1. A builder connected QuickBooks, then did not export for over 100 days (Intuit's refresh token life), or disconnected Plumb inside QuickBooks.
+2. Settings still shows QuickBooks connected: `statusFor` checks only that a refresh token is stored (`functions/lib/qbo.js:33-36`).
+3. They tap **Send new costs to QuickBooks**. `freshTokens` throws (`qbo.js:66`, called from `exportCosts.js:60`), the function answers 500, and the toast reads "Export failed: token refresh failed: 400" (`app/plumb.html:16370`). There is no "Reconnect QuickBooks" step.
+
+Two exports at the same moment (two phones) can also both refresh the same token; Intuit rotates it, so the slower one can save a dead token (`qbo.js:77-86` reads, refreshes and writes with no transaction).
+
+- **Who:** builder with Money. **Place:** office.
+- **Polish.** **Severity:** medium (books stop matching with an error the builder cannot act on).
+- **Suspected** (reading only, no live Intuit call).
+- **Files:** `functions/lib/qbo.js`, `functions/lib/exportCosts.js`, `app/plumb.html`.
+- **Suggested fix (brief for Peter, auth):** when the refresh answers 400 with `invalid_grant`, delete the stored tokens and return `not-connected`, so the app shows its existing connect step; do the refresh inside a Firestore transaction (or re-read and retry once) so two exports cannot lose the rotated token.
+- **Acceptance test that fails today:** `functions/exportCosts.test.js`: fake refresh answers 400 `invalid_grant`; result is `{ok:false, reason:'not-connected'}` and `qb/{uid}` is gone (today: throws).
+- **Tier:** normal.
+
+### MB9. QuickBooks belongs to one login, not the company
+
+**What happens.**
+1. The owner connects QuickBooks. Their bookkeeper (a builder with Money) taps a house, then **Send new costs to QuickBooks**: the item does not show for them, or they are told to connect first, because tokens are stored per login (`qb/{uid}`, `functions/index.js:114`) and the export uses the caller's own (`exportCosts.js:60`).
+2. If the bookkeeper connects too, each login sends to whatever QuickBooks company it connected, and each keeps its own "already sent" record per cost only through the shared lock, which is per cost, so the two cannot double-send, but the books can end up in two different QuickBooks companies.
+3. If the person who connected leaves the company, exports stop with no message to anyone else.
+
+- **Who:** builder teams with more than one money person. **Place:** office.
+- **Polish** (fine for a one-person pilot builder). **Severity:** low-medium.
+- **Confirmed:** `functions/index.js:114`, `exportCosts.js:60`.
+- **Files:** `functions/index.js`, `functions/lib/qbo.js`, `functions/lib/exportCosts.js`, `app/plumb.html`, `firestore.rules`.
+- **Suggested fix (brief for Peter, auth):** store the connection on the company (`qb/{orgId}`), let any builder with Money export, show "Connected by {name}" in Settings. Words need Agency. After launch is fine if the pilot builder has one money person.
+- **Acceptance test that fails today:** `functions/exportCosts.test.js`: owner connected, second builder with Money in the same company exports; costs go to the owner's QuickBooks company.
+- **Tier:** hard.
+
+### MB10. QuickBooks gets the cost amount as a float, and the date from the server's clock
+
+**What happens.**
+1. A builder enters a cost of $1,254.92 that was built from adds or splits in the app.
+2. They send it to QuickBooks. The amount sent is `Number(a.rec.amount)` (`functions/lib/exportCosts.js:114`); probe P5 sent `1254.9199999999998` for such a cost. QuickBooks rounds it, so the books are almost always right, but this breaks the project's own money rule (whole cents) and can be off by a cent on some sums.
+3. The cost date is made with the server's local date (`toISODate`, `exportCosts.js:52-55`, Cloud Functions run in UTC), so a cost entered after 7 PM in Michigan lands on the next day in QuickBooks. This is break-it run 2 R4, still open.
+
+- **Who:** builder with Money, their bookkeeper. **Place:** office.
+- **Polish.** **Severity:** low.
+- **Confirmed:** P5 output and the lines above.
+- **Files:** `functions/lib/exportCosts.js`, `functions/lib/qbo.js`.
+- **Suggested fix (brief for Peter, money):** send `Math.round(amount*100)/100` built from cents (or the record's cents field if one is added), and date the cost in the builder's time zone (send the phone's zone with the request, default America/Detroit).
+- **Acceptance test that fails today:** `functions/exportCosts.test.js`: cost `amount: 1254.9199999999998`, `t` = Dec 16 2026 23:30 Detroit; the Purchase sent has `TotalAmt: 1254.92` and `TxnDate: '2026-12-16'`.
+- **Tier:** small (but it is money code, so it goes as a brief).
+
+### MB11. A vendor name with a backslash can break the QuickBooks lookup
+
+**What happens.** A cost payee typed as `A\B Lumber` goes into a QuickBooks query where only the quote is escaped (`qEsc`, `functions/lib/qbo.js:111`). The query fails and that cost lands in "failed". Break-it run 3 low, still open.
+
+- **Who:** builder with Money. **Place:** office. **Polish.** **Severity:** low. **Confirmed** by reading `qbo.js:111`.
+- **Files:** `functions/lib/qbo.js`.
+- **Suggested fix:** escape backslash before quote: `.replace(/\\/g,'\\\\').replace(/'/g,"\\'")`.
+- **Acceptance test that fails today:** `functions/qbEnv.test.js` (or a new qbo test): `qEsc("A\\B's")` returns `A\\\\B\\'s`.
+- **Tier:** small.
+
+### MB12. Smaller things found on the way
+
+- **Customer record key reused with new details.** `checkout` makes the Stripe customer with the fixed key `'siteplumb-customer-'+orgId` (`billingPay.js:49-50`). If the first try fails after Stripe saw it, and the owner's email or company name changes within 24 hours, Stripe refuses the second try (same key, different details) and the builder sees "The payment page didn't open". Suspected, low, small (brief: add a hash of the details to the key).
+- **"Plumb Clearing" is a Bank account in QuickBooks** (`exportCosts.js:88`) and every Purchase is paid from it, so it never reconciles against a real bank. A bookkeeper will ask about it. Polish, design choice for Peter; a words line in the QuickBooks help would do for launch.
+- **QuickBooks may still be in test mode at launch.** `QB_ENV` defaults to sandbox (`functions/lib/qbo.js:9`, set in `deploy-functions.yml:40-44`), and the app labels it as a test company (`app/plumb.html:24717`). Already part of MB1's brief.
