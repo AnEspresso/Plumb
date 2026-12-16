@@ -10,10 +10,10 @@ name: Claude run
 # Limits: the Claude step stops after 75 minutes or 200 turns and the whole job after 90 minutes, far inside
 # GitHub's 6 hour cap. Work that was not finished is pushed to claude/wip-<name> so it can be picked up
 # again from GitHub. If Claude pushed and opened no pull request, the openpr job (its own runner) opens a held
-# draft with CLAUDE_PUSH_TOKEN, so it gets checks. When the run ends, one last job (on a fresh runner, never
-# next to Claude's checkout) waits for the pull request's checks and sends ONE done ping to the coordinator
-# bot: ready, failed, no_pr or timeout. If a ping is lost, scripts/sweepUnreported.js finds the pull request
-# later. Peter's phone hears every stop from claude-notify.yml, which GitHub starts when this run ends.
+# draft with CLAUDE_PUSH_TOKEN, so it gets checks. This workflow sends no message itself and holds no webhook or
+# phone secret. Since 12/16 (rollout step 5 of docs/plans/run-notifications.md) the old ping job is gone:
+# claude-notify.yml, which GitHub starts when this run ends, tells Peter's phone and wakes the coordinator bot
+# (ready, failed, no_pr, timeout), so a run that dies still sends both.
 # Workflow edits (Peter, 12/15): the Claude app credential cannot push a change under .github/workflows, so when the repo
 # secret CLAUDE_PUSH_TOKEN is set, git push in the Claude job (Claude's push and the wip save) authenticates with it through
 # a root-only file and a git credential helper (step "Arm the push credential"); without the secret it uses the app credential.
@@ -28,7 +28,7 @@ name: Claude run
 # Long runs (docs/plans/long-runs.md): claude-queue.yml starts items with retry=true, so the retry job above leaves them
 # alone and the engine owns the ONE retry (on Opus, high effort, from the saved work), and with a `label` that shows in
 # the run title, which is how the engine finds the run it started. The label is a title only, never used in a script. A
-# label that starts with lr also skips the done ping below: a long run sends ONE digest, not a message per item.
+# label that starts with lr also never wakes the coordinator (claude-notify.yml checks the run title): a long run sends ONE digest, not a message per item.
 # Who may start a run: a person with write access, or the github-actions bot, which is how claude-queue.yml and
 # claude-resume.yml start one (allowed_bots on the Claude step names that one bot and no other).
 # Every action is pinned to a full commit SHA. scripts/workflowGuard.test.js fails if one is not,
@@ -280,10 +280,10 @@ jobs:
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ steps.plan.outputs.name }}),Bash(git push -u origin ${{ steps.plan.outputs.name }}),Bash(git fetch origin main),Bash(git merge origin/main:*),Bash(git merge --abort),Bash(git switch:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(node:*),Bash(npm ci:*),Bash(npm test:*),Bash(npm run:*)"
             --disallowedTools "BashOutput,KillShell,KillBash,Monitor,TaskOutput,TaskStop,Bash(git push origin main:*),Bash(git push origin HEAD:main:*),Bash(git push origin HEAD:refs/heads/main:*),Bash(git push origin :main:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push --delete:*),Bash(git push --mirror:*),Bash(git push --all:*),Bash(git push --tags:*),Bash(git rebase:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh workflow:*),Bash(gh run:*),Bash(gh api:*),Bash(gh secret:*),Bash(firebase:*),Bash(gcloud:*)"
 
-      # What Claude ended with, so a run that ends "success" with no push can be explained from the done ping.
+      # What Claude ended with, so a run that ends "success" with no push can be explained from the step summary.
       # The action hides Claude's output, so this reads its execution file. It runs the copy of the script
       # that is on main (Claude edits this checkout, so the checkout's copy is not trusted), it never fails
-      # the job, and the ping job cleans the text a second time. The text goes to the step summary and to
+      # the job. The text goes to the step summary and to
       # one job output line (a JSON string), never into a shell command.
       - name: Say what Claude ended with
         id: final
@@ -364,7 +364,7 @@ jobs:
   # request gets checks, which a pull request opened with the job token never does), and Claude's step can
   # write GITHUB_ENV and GITHUB_PATH or replace the node binary, which every later step on that runner would
   # run. It checks out main (the default ref) and runs main's copy of the script, never fails the run, and the
-  # ping job waits for it so the pull request exists before the done ping. With no CLAUDE_PUSH_TOKEN secret it
+  # notifier starts only after every job here ends, so the pull request exists before the wake. With no CLAUDE_PUSH_TOKEN secret it
   # falls back to the job token. When nothing was pushed it only warns, and the save step has kept the work.
   openpr:
     needs: claude
@@ -440,40 +440,3 @@ jobs:
           path: ${{ runner.temp }}/claude-request/request.json
           retention-days: 10
           if-no-files-found: error
-
-  # The one done ping. Its own runner: the secret is never next to Claude's checkout, and the script is
-  # the one on main. A failed, timed-out or PR-less run still pings (if: always()).
-  ping:
-    needs: [claude, openpr, retry]
-    # A long-run item (its label starts with lr, set by claude-queue.yml) sends no done ping: the digest is the one message.
-    if: always() && github.ref == 'refs/heads/main' && !startsWith(inputs.label, 'lr')
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: read
-      pull-requests: write   # one marker comment, so the daily sweep knows this PR was reported
-      checks: read
-      statuses: read
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-
-      - name: Send the one done ping
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          BRANCH: ${{ needs.claude.outputs.branch }}
-          JOB_RESULT: ${{ needs.claude.result }}
-          TIMED_OUT: ${{ needs.claude.outputs.timed_out }}
-          WIP_BRANCH: ${{ needs.claude.outputs.wip_branch }}
-          FINAL_MESSAGE: ${{ needs.claude.outputs.final_message }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          STOP_REASON: ${{ needs.claude.outputs.stop_reason }}
-          BLOCKED_UNTIL: ${{ needs.claude.outputs.blocked_until }}
-          RETRY_KIND: ${{ needs.retry.outputs.kind }}
-          SITEPLUMB_WORK_READY_SECRET: ${{ secrets.SITEPLUMB_WORK_READY_SECRET }}
-          PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}
-          # If the coordinator ping is refused or lost, the script tells Peter's phone instead (ntfy).
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-        run: node scripts/workReadyPing.js

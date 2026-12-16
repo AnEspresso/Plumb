@@ -4,8 +4,12 @@
  *
  *   node scripts/sweepUnreported.js [--dry-run]
  *
+ * Since rollout step 5 (12/16) the notifier (scripts/claudeNotify.js) sends the coordinator wake, and this sweep is
+ * only a backstop for one week, then it is retired on the box. It still reads the same marker: the notifier's marker
+ * comment carries the siteplumb-ping marker after a wake for a ready or failed pull request, and leaves it out when the
+ * wake was refused, so this sweep reports exactly the pull requests the notifier could not.
  * "Not yet pinged" = this PR number + head SHA is not in the ledger and the PR has no marker comment
- * for that SHA (claude-run.yml leaves one after it pings). A new head commit is a new thing to report.
+ * for that SHA (the notifier leaves one after it wakes the coordinator). A new head commit is a new thing to report.
  * The ledger is a small text file outside the repo (default /workspace/siteplumb-pinged.txt, one line
  * per ping: number sha time source); the box launcher writes to it too. Needs the webhook secret in
  * ROUTINE_WEBHOOK_SECRET_C8A6F3B36ADE (never printed) and the webhook address in SITEPLUMB_WORK_READY_URL

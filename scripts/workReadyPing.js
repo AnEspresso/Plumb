@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /* The one "done" ping: tells the coordinator bot a piece of work is ready (or failed) so nobody has to poll.
  *
- * claude-run.yml runs this in its last job (a fresh runner that never held Claude's checkout), and
- * scripts/sweepUnreported.js reuses the pieces for the daily sweep. Plain Node, no packages, no LLM.
+ * Since rollout step 5 (12/16) no workflow runs this file: the ping job in claude-run.yml is deleted and
+ * scripts/claudeNotify.js sends the wake. It is kept as a library (buildBody, post, json, checksVerdict, itemName, MARKER)
+ * that the notifier and scripts/sweepUnreported.js use. Plain Node, no packages, no LLM.
  *
  * Reads from the environment, never the command line:
  *   SITEPLUMB_WORK_READY_SECRET  the webhook secret (sent as a Bearer header, never printed)
