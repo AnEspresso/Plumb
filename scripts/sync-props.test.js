@@ -21,7 +21,7 @@
    time (netfake.cjs runs one page): switching phones closes the app on one and opens it on the other, the way the sim's
    phones work. A closed phone keeps its local copy, its sync base and the writes its Firestore SDK had queued.
 
-   Real app bugs these properties found on main are listed in KNOWN below (K2 and K3; K1 and K4 are fixed and their
+   Real app bugs these properties found on main are listed in KNOWN below (K2; K1, K3 and K4 are fixed and their
    checks are back in the main property): each run replays them, says so, and fails on purpose once one is fixed, so the
    entry is removed and its check goes back into the main property.
    1,000 sequences take about 12 minutes (npm run props:sync). Not in CI yet (it needs a workflow step, a separate PR).
@@ -222,8 +222,8 @@ async function play(cmds, label, o) {
     await step(R, c);
     /* a write whose ack was lost: the app reads it as a failed save, tries again by itself about 8 s later (the stuck
        guard, three times) and again when the signal returns. With o.ackRetry the phone gets its signal back right after that step; the run without faults gets the same
-       signal-back at the same steps (o.retryAt), so the two runs differ only by the fault. A teammate changing the record
-       before the signal is back is known failure K3. */
+       signal-back at the same steps (o.retryAt), so the two runs differ only by the fault. The main property no longer
+       uses it (K3, fixed): the server's own copy of the save is the answer the phone missed (Sync._ackEcho). */
     const lost = J('__F.lostAck') < before;
     /* (c) the house this phone holds is the house on the server: everything unsent went up, everything new came down.
        Checked before any signal-back below: a save whose answer was lost during the very reconnect must not stop the
@@ -351,15 +351,14 @@ const KNOWN = [
     main: 'the main property checks every edit survives (as the note or as its copy), and leaves who the copy is signed by to K2.',
     s: { cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: true }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [] },
     opts: { ackRetry: true }, check: R => checkCopySigned(R) },
-  { id: 'K3', title: 'A save the server accepted but whose answer was lost: the phone shows "Offline · saved here" and waits. If a teammate (who saw the save) changes the same note before this phone sends again, this phone then makes a "Your version" copy of its already saved, already replaced edit. Nothing is lost, but a lost ack changes the result.',
-    where: 'the pull keep-both test (prev[key] is still the old sync base because the ack never came back). Note: netfake models a lost ack as the write landing and the promise failing; the real Firestore SDK resends an unacknowledged write instead, which could overwrite the teammate\'s edit. Either way the outcome differs from the run without the lost ack.',
-    main: 'the main property gives a phone that lost an ack its signal back right after that step (the app then sends again; the run without faults gets the same signal-back), and leaves "a teammate changes it first" to K3.',
-    s: { cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [{ at: 0, t: 'lostAck' }] },
-    opts: { ackRetry: false }, check: null },
 ];
 
 /* ---------- main ---------- */
-const MAIN = { ackRetry: true };
+/* K3 (fixed): a phone that lost an ack is not given its signal back early: a teammate may change the same record first */
+const MAIN = { ackRetry: false };
+/* played first on every run, before the random sequences: K3's own steps (Pat's save lands but its answer is lost, then
+   Dean, who saw it, changes the note). Before the fix Pat's phone made a needless "Your version" copy, so (b) broke. */
+const EXAMPLES = [{ cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [{ at: 0, t: 'lostAck' }], bare: false }];
 (async () => {
   const t0 = Date.now();
   await page();
@@ -421,7 +420,7 @@ const MAIN = { ackRetry: true };
 
   /* 2 · the main property: RUNS random sequences */
   const prop = fc.asyncProperty(scenario, checkScenario);
-  const r = await fc.check(prop, { numRuns: RUNS, seed: SEED });
+  const r = await fc.check(prop, { numRuns: RUNS + EXAMPLES.length, seed: SEED, examples: EXAMPLES.map(x => [x]) });
   const secs = Math.round((Date.now() - t0) / 1000);
   if (r.failed) {
     const s = r.counterexample && r.counterexample[0];
