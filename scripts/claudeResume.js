@@ -11,9 +11,16 @@
  *   - only ONE request starts per pass, the oldest, for the same reason;
  *   - a request that is not valid is deleted and never started; nothing here ever sets retry=false on a retry.
  *
- * Reads from the environment: REPO, GH_TOKEN, EVENT_NAME, WF_ID (the run that ended), MODE (dry), and nothing else.
- * Exit 0 when nothing was wrong, 1 when GitHub refused a list, a dispatch or a delete (a red job, so GitHub emails
- * Peter, and the hourly pass tries again because the request is only deleted after a good dispatch).
+ * Reads from the environment: REPO, GH_TOKEN, EVENT_NAME, WF_ID (the run that ended), MODE (dry), REFUSALS_DIR (where
+ * the count of refusals is written for the workflow to upload), and nothing else.
+ * Exit 0 when nothing was wrong, and also when GitHub refused a dispatch the first or second time in a row: the request
+ * is only deleted after a good dispatch, so the next pass tries again, and that is a warning in the log with the reason
+ * GitHub gave. The third refusal in a row for the same request exits 1 (a red job and an alert that says the resume could
+ * not start a Claude run), the same three strikes as the queue (RULES.maxStartRefusals in scripts/lib/longRunLedger.js);
+ * the request is kept, and every later refusal is red too. The count lives in the artifact claude-resume-refusals, which
+ * the workflow uploads after each pass. If the count cannot be read or saved the job goes red, never a silent green.
+ * Exit 1 also when GitHub refused a list or a delete (a red job, so GitHub emails Peter).
+ * Every input is sent as a string (scripts/lib/dispatchInputs.js): a JSON boolean is not a type the dispatch API takes.
  */
 'use strict';
 const fs = require('fs');
@@ -21,6 +28,12 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const request = require('./lib/claudeRequest.js');
+const { inputsBody, refusalWhy } = require('./lib/dispatchInputs.js');
+const { RULES } = require('./lib/longRunLedger.js');
+
+// The count of refused starts, kept between passes as a small artifact the workflow uploads (a pass is a fresh process).
+const COUNT_ARTIFACT = 'claude-resume-refusals';
+const COUNT_FILE = 'refusals.json';
 
 const REPO_OK = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const ID_OK = /^[0-9]{1,20}$/;
@@ -28,6 +41,25 @@ const ID_OK = /^[0-9]{1,20}$/;
 /* gh, run without a shell. `input` goes to stdin (the brief never goes in an argument list). */
 function realGh(args, input) {
   return execFileSync('gh', args, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], timeout: 120000, maxBuffer: 16 * 1024 * 1024 });
+}
+/* The counts left by the last pass, as { "<request artifact id>": refusals in a row }. A missing or damaged file is no
+ * counts. Throws when GitHub cannot be asked, so the caller can go red and never fall back to a silent green. */
+function readCounts(d, repo) {
+  const list = parse(d.gh(['api', `repos/${repo}/actions/artifacts?name=${COUNT_ARTIFACT}&per_page=100`]), {}).artifacts;
+  const newest = (Array.isArray(list) ? list : []).filter((x) => x && x.name === COUNT_ARTIFACT && !x.expired && x.workflow_run && ID_OK.test(String(x.workflow_run.id)))
+    .sort((x, y) => (Date.parse(y.created_at) || 0) - (Date.parse(x.created_at) || 0) || Number(y.id) - Number(x.id))[0];
+  if (!newest) return {};
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-refusals-'));
+  try {
+    d.gh(['run', 'download', String(newest.workflow_run.id), '--repo', repo, '--name', COUNT_ARTIFACT, '-D', dir]);
+    const raw = parse(fs.readFileSync(path.join(dir, COUNT_FILE), 'utf8'), {});
+    const out = {};
+    Object.keys(raw).forEach((k) => { if (ID_OK.test(k) && Number.isInteger(raw[k]) && raw[k] > 0) out[k] = Math.min(raw[k], RULES.maxStartRefusals); });
+    return out;
+  } catch (e) {
+    if (e && e.code === 'ENOENT') return {};
+    throw e;
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 const parse = (s, fallback) => { try { return JSON.parse(s || 'null') || fallback; } catch (e) { return fallback; } };
 
@@ -88,8 +120,37 @@ async function run(env, deps) {
     }
   } catch (e) { d.log('resume: could not read the queue, so nothing was started; the request stays for the next pass'); return 1; }
   try {
-    d.gh(['workflow', 'run', 'claude-run.yml', '--repo', repo, '--ref', 'main', '--json'], JSON.stringify({ prompt: req.prompt, model: req.model, effort: req.effort, branch: req.branch, retry: req.retry }));
-  } catch (e) { d.log('resume: GitHub refused to start claude-run.yml; the request stays for the next pass'); return 1; }
+    d.gh(['workflow', 'run', 'claude-run.yml', '--repo', repo, '--ref', 'main', '--json'], inputsBody({ prompt: req.prompt, model: req.model, effort: req.effort, branch: req.branch, retry: req.retry }));
+  } catch (e) {
+    const why = refusalWhy(e);
+    // Count the refusals of this same request in a row. Before the third the request is kept and the hourly pass tries
+    // again, so it is a warning and not a failed job (a red job for one stray refusal fired a false alarm). On the third
+    // the job goes red, so Peter is told right away that work stopped (the same three strikes as the queue).
+    let counts;
+    try {
+      if (!env.REFUSALS_DIR) throw new Error('REFUSALS_DIR is not set');
+      counts = readCounts(d, repo);
+    } catch (e2) {
+      d.log(`::error::resume: GitHub refused to start claude-run.yml (${why}), and the resume could not read the refusal count (${refusalWhy(e2)}), so it cannot tell how many times in a row; the request stays`);
+      return 1;
+    }
+    const n = Math.min((counts[a.id] || 0) + 1, RULES.maxStartRefusals);
+    const next = { [a.id]: n };
+    mine.forEach((x) => { if (x.id !== a.id && counts[x.id]) next[x.id] = counts[x.id]; });
+    try {
+      fs.mkdirSync(env.REFUSALS_DIR, { recursive: true });
+      fs.writeFileSync(path.join(env.REFUSALS_DIR, COUNT_FILE), JSON.stringify(next));
+    } catch (e3) {
+      d.log(`::error::resume: GitHub refused to start claude-run.yml (${why}), and the resume could not save the refusal count, so it would start again from one; the request stays`);
+      return 1;
+    }
+    if (n < RULES.maxStartRefusals) {
+      d.log(`::warning::resume: GitHub refused to start claude-run.yml (${why}); the request stays and is tried again at the next pass (refusal ${n} of ${RULES.maxStartRefusals})`);
+      return code;
+    }
+    d.log(`::error::resume: could not start a Claude run. GitHub refused ${RULES.maxStartRefusals} passes in a row (${why}). Request ${a.id} is kept with its brief and no work will start until it is fixed or deleted.`);
+    return 1;
+  }
   d.log(`resume: started claude-run.yml (${req.kind}, retry=${req.retry}) from request ${a.id}`);
   del(a);
   return code;

@@ -790,6 +790,12 @@ function checkRunStarters(workflowsRaw, scriptsRaw) {
     if (/scripts\/claude(Resume|Queue)\.js/.test(workflows[name])) problems.push(`${name} runs a script that starts Claude runs; only ${RUN_STARTERS_WF.join(' and ')} may`);
     if (/\bgh\s+workflow\s+run\s+claude-run\.yml/.test(workflows[name])) problems.push(`${name} starts a Claude run; only ${RUN_STARTERS_WF.join(' and ')} may`);
   });
+  // The two starters must build the dispatch body with inputsBody (scripts/lib/dispatchInputs.js): every input a string. A raw
+  // JSON.stringify body sent a JSON true for retry, and GitHub refused both the queue's and the resume job's start.
+  RUN_STARTERS_JS.forEach((name) => {
+    if (!(name in scripts) || !/'workflow',\s*'run'/.test(scripts[name])) return;
+    if (!/inputsBody\(/.test(scripts[name]) || /JSON\.stringify\(\{\s*prompt/.test(scripts[name])) problems.push(`${name} must build the start body with inputsBody (every input a string), not JSON.stringify`);
+  });
   Object.keys(scripts).forEach((name) => {
     if (RUN_STARTERS_JS.includes(name) || /\.test\.(js|mjs)$/.test(name)) return;
     if (/'workflow',\s*'run',\s*(?:'claude-run\.yml'|RUN_WORKFLOW)/.test(scripts[name]) || /\bgh\s+workflow\s+run\s+claude-run\.yml/.test(scripts[name])) problems.push(`${name} starts a Claude run; only ${RUN_STARTERS_JS.join(' and ')} may`);
@@ -1494,6 +1500,7 @@ const allScripts = {}; fs.readdirSync(scriptsDir).filter((f) => /\.(js|mjs|cjs)$
 t('only claude-resume.yml and claude-queue.yml (through their two scripts) start a Claude run', checkRunStarters(allWorkflows, allScripts).length === 0, checkRunStarters(allWorkflows, allScripts).join(' | '));
 t('self-test: a third workflow running the queue script is caught', checkRunStarters(Object.assign({}, allWorkflows, { 'other.yml': 'run: node scripts/claudeQueue.js' }), allScripts).some((p) => /only claude-resume\.yml and claude-queue\.yml may/.test(p)));
 t('self-test: a third workflow starting claude-run.yml is caught', checkRunStarters(Object.assign({}, allWorkflows, { 'other.yml': 'run: gh workflow run claude-run.yml -f x=1' }), allScripts).length === 1);
+t('self-test: a starter that sends a raw JSON.stringify body is caught', checkRunStarters(allWorkflows, Object.assign({}, allScripts, { 'scripts/claudeResume.js': allScripts['scripts/claudeResume.js'].replace('inputsBody(', 'JSON.stringify(') })).some((p) => /inputsBody/.test(p)));
 t('self-test: a third script that dispatches claude-run.yml is caught', checkRunStarters(allWorkflows, Object.assign({}, allScripts, { 'scripts/other.js': "d.gh(['workflow', 'run', 'claude-run.yml'])" })).length === 1);
 
 
