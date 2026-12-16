@@ -83,6 +83,7 @@ const EXPECT = {
   conflict:         { pushes: [['conflict', 'Conflict with main: ', 4]], wakes: [] },
   behind:           { pushes: [['behind', 'Behind main: ', 3]], wakes: [] },
   idle_hour_later:  { pushes: [], wakes: [] },
+  resume_failed:    { pushes: [['resume_failed', 'Claude resume could not start a Claude run', 4]], wakes: [] },
   no_run_3h:        { pushes: [['no_run', 'No Claude run in 3 hours', 3]], wakes: [] },
   // long runs (docs/plans/long-runs.md): the ledger, the digest, the hold and the blocker
   long_run_started: { pushes: [['long_run_started', 'Long run started', 2]], wakes: [] },
@@ -124,6 +125,19 @@ const EXPECT = {
   const wb = ready.res.wakes[0] && ready.res.wakes[0].body;
   t('wake body: the agreed keys, built by workReadyPing.buildBody', wb && ['source', 'item', 'status', 'pr_url', 'checks', 'files', 'run_url'].every((k) => k in wb) && wb.status === 'ready' && wb.checks === 'pass');
   t('wakes are not sent in this rollout step (the ping job still wakes the coordinator)', ready.res.wakes.every((w) => w.sent === false));
+
+  /* The hourly resume: only a red run is an alert (a refused start before the third is a green run with a warning). */
+  const rfc = notify.CASES.find((c) => c.id === 'resume_failed');
+  const rfw = clone(rfc.world);
+  rfw.workflowRuns['claude-resume.yml'] = rfw.workflowRuns['claude-resume.yml'].map((r) => Object.assign(r, { conclusion: 'success' }));
+  const rfGreen = await go(rfc, { world: rfw });
+  t('resume: a green resume run (a refused start that is still being retried) sends nothing', rfGreen.res.pushes.length === 0, JSON.stringify(rfGreen.res.pushes));
+  const rfw2 = clone(rfc.world);
+  rfw2.workflowRuns['claude-notify.yml'][0].created_at = new Date(DAY - 2 * 60000).toISOString(); // the last sweep ran after the failure settled
+  const rfOld = await go(rfc, { world: rfw2 });
+  t('resume: a red resume run is reported once (the next sweep, after it, does not repeat it)', rfOld.res.pushes.filter((p) => p.row === 'resume_failed').length === 0);
+  const rfRed = await go(rfc);
+  t('resume: the alert names the real problem and never says main CI failed', /could not start a Claude run/.test(rfRed.res.pushes[0].title) && !/CI failed/i.test(JSON.stringify(rfRed.res.pushes)), JSON.stringify(rfRed.res.pushes));
 
   /* An event for a check workflow on main, or from a fork, is none of our business. */
   const onMain = await go(notify.CASES.find((c) => c.id === 'ready'), { env: { WF_HEAD_BRANCH: 'main' } });

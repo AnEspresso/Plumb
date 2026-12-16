@@ -10,7 +10,8 @@ name: Claude resume
 #   - hourly: start any blocked request whose reset time has passed, and any retry request that the first path missed.
 #   - Run workflow (workflow_dispatch): mode dry lists what it would start and starts nothing.
 # It never starts a run while another Claude run is waiting in the queue (a new one would replace it), and starts one
-# request per pass. A refused start is a warning in the log with the reason GitHub gave, not a red job; the request stays and the next hourly pass tries again.
+# request per pass. A refused start is a warning in the log with the reason GitHub gave; the request stays and the next hourly pass tries again.
+# The third refusal in a row for the same request turns the job red (the same three strikes as claude-queue.yml), so Peter hears that work stopped.
 # Roll back in one step: gh workflow disable claude-resume.yml (no retries and no resumes; a blocked run stays blocked).
 run-name: Claude resume ${{ github.event_name == 'workflow_run' && format('{0} {1}', github.event.workflow_run.name, github.event.workflow_run.id) || github.event_name }}
 on:
@@ -52,4 +53,16 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           MODE: ${{ inputs.mode }}
           WF_ID: ${{ github.event.workflow_run.id }}
+          REFUSALS_DIR: ${{ runner.temp }}/resume-refusals
         run: node scripts/claudeResume.js
+
+      # How many passes in a row GitHub refused the same request. A pass is a fresh process, so the count rides in a small
+      # artifact the next pass reads back. Only written after a refusal; the third in a row turns the job red.
+      - name: Keep the refusal count for the next pass
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: claude-resume-refusals
+          path: ${{ runner.temp }}/resume-refusals/refusals.json
+          retention-days: 3
+          if-no-files-found: ignore

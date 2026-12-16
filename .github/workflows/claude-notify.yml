@@ -15,6 +15,8 @@ name: Claude notify
 #   - "Claude queue" completed (the long-run engine, claude-queue.yml): "Long run started", the ONE digest (an ntfy
 #     headline with counts and a link, plus one webhook with the full text), "Long run: the engine failed". The sweep
 #     is the floor for all of these: "Long run stalled", "Long run is overdue" and a digest nobody sent yet.
+#   - the hourly sweep also reads claude-resume.yml: a red resume run (GitHub refused to start the saved run three times
+#     in a row) sends "Claude resume could not start a Claude run", so a stuck request is never a silent green.
 #   - Run workflow (workflow_dispatch): mode table prints every case-table row and sends nothing; test sends
 #     one real push; sweep-dry and sweep run the hourly check now.
 # Quiet hours are 10 PM to 6 AM Detroit (11 PM before a day off): every push is low priority (no sound). An ordinary push

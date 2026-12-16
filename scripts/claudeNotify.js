@@ -419,6 +419,15 @@ async function notify(env, deps) {
   const writeMarker = (n, text) => { if (dry) return; try { a.issueComment(n, text); } catch (e) { d.log(`#${n}: sent, but the marker comment could not be written, so it may be sent again`); } };
   const timeOnly = (t) => fmtDetroit(new Date(t).toISOString()).replace(/^.*?,\s*(?=\d+:\d\d)/, '').replace(/^[A-Za-z]{3}\s+\d+,?\s*/, '');
   const ledgerUrl = (n) => `https://github.com/${repo}/issues/${n}`;
+  /* The hourly resume (claude-resume.yml) goes red when GitHub refuses to start the saved Claude run three passes in a row,
+   * or when it cannot list or delete a request. claude-notify.yml does not start on that workflow, so the sweep reads it:
+   * ONE alert per sweep that names the real problem, whatever GitHub's own failure mail calls it. */
+  async function resumeCheck(crossed) {
+    const failed = (a.runsOf('claude-resume.yml', '&status=failure') || []).filter((r) => r && r.conclusion === 'failure' && crossed(ms(r.updated_at) + LIMIT.settleMin * MIN));
+    if (!failed.length) return;
+    const newest = failed.sort((x, y) => ms(y.updated_at) - ms(x.updated_at))[0];
+    await act({ row: 'resume_failed', push: { title: 'Claude resume could not start a Claude run', message: 'The hourly resume tried to start the saved Claude run and failed. Most often GitHub refused three times in a row. The saved request is kept, and nothing runs until it is fixed. Open the run to read the reason.', level: HIGH, click: newest.html_url || `https://github.com/${repo}/actions/workflows/claude-resume.yml`, tags: ['x'] } }, false);
+  }
   async function startedCheck() {
     for (const l of getLr().ledgers) {
       const s = l.state;
@@ -617,6 +626,7 @@ async function notify(env, deps) {
         }
       }
     }
+    await resumeCheck(crossed);
     await startedCheck();
     await digestCheck();
     await stalledCheck();
@@ -729,6 +739,7 @@ const CASES = [
   { id: 'conflict', label: 'Sweep: an open claude/ PR conflicts with main', env: sweepEnv(), world: world({ workflowRuns: { 'claude-notify.yml': [prevSweep()] }, prs: [sweepPr(32, { mergeable: 'CONFLICTING' })], checkRuns: { [SHA2]: green(T0 - 300 * MIN) }, comments: { 32: [{ body: MARKER(SHA2, 'pass') }] } }) },
   { id: 'behind', label: 'Sweep: an open claude/ PR is behind main', env: sweepEnv(), world: world({ workflowRuns: { 'claude-notify.yml': [prevSweep()] }, prs: [sweepPr(33)], checkRuns: { [SHA2]: green(T0 - 300 * MIN) }, comments: { 33: [{ body: MARKER(SHA2, 'pass') }] }, compare: { [SHA2]: { behind_by: 3, ahead_by: 1, status: 'diverged' } } }) },
   { id: 'idle_hour_later', label: 'Sweep: nothing queued, the last run ended over an hour ago (sends nothing: the run-end idle alert already said so)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(401, 'Claude run', { updated_at: ago(66) })], 'claude-notify.yml': [prevSweep(), notifyOk(4401, 'Claude run', 401)] } }) },
+  { id: 'resume_failed', label: 'Sweep: the hourly resume could not start a Claude run (GitHub refused three times in a row)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-resume.yml': [{ id: 7600, name: 'Claude resume', status: 'completed', conclusion: 'failure', event: 'schedule', html_url: runUrlOf(7600), created_at: ago(20), updated_at: ago(12) }, { id: 7599, name: 'Claude resume', status: 'completed', conclusion: 'success', event: 'schedule', html_url: runUrlOf(7599), created_at: ago(80), updated_at: ago(72) }], 'claude-notify.yml': [prevSweep()] } }) },
   { id: 'no_run_3h', label: 'Sweep: no Claude run in 3 hours', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(402, 'Claude run', { updated_at: ago(186) })], 'claude-notify.yml': [prevSweep(), notifyOk(4402, 'Claude run', 402)] } }) },
 ];
 /* Long-run rows (docs/plans/long-runs.md). A fixture ledger: a state with a few items, as the engine would write it. */
