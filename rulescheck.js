@@ -1726,6 +1726,35 @@ async function main() {
   await INV('QB: oauth states unwritable',
     setDoc(doc(db.stranger, 'qbStates/forged'), { uid: U.stranger }), false);
 
+  /* ══════════ REPORTS (item 4, Peter 12/12): a problem report reaches SitePlumb ══════════
+     On the rules before this change there was no reports match, so every write was refused and a report only
+     ever lived on the phone. Create only, own name, own id; read back by the sender only; no list, update or delete. */
+  const rep = (who, over) => Object.assign({ uid: U[who], type: 'bug', desc: 'The Send button did nothing', name: 'Mike', role: 'builder', v: '2.594.0', ua: 'Mozilla/5.0 (iPhone)', t: 1797000000000 }, over || {});
+  await INV('REPORTS: a signed-in builder sends a report in its own name', setDoc(doc(db.builder, `reports/${U.builder}_fbr1`), rep('builder')), true);
+  await INV('REPORTS: a crew sends a report (an idea, no name)', setDoc(doc(db.sub, `reports/${U.sub}_fbr2`), rep('sub', { type: 'feature', name: '', role: 'subs' })), true);
+  await INV('REPORTS: a homeowner sends a report with only the required fields', setDoc(doc(db.client, `reports/${U.client}_fbr3`), { uid: U.client, type: 'bug', desc: 'x', t: 1797000000001 }), true);
+  await INV('REPORTS: the sender reads its own report back', getDoc(doc(db.builder, `reports/${U.builder}_fbr1`)), true);
+  for (const [w, d] of [['second builder', db.builder2], ['crew', db.sub], ['homeowner', db.client], ['stranger', db.stranger], ['unauth', db.unauth]])
+    await INV(`REPORTS: ${w} DENIED reading someone else's report`, getDoc(doc(d, `reports/${U.builder}_fbr1`)), false);
+  await INV('REPORTS: the sender DENIED listing reports', getDocs(collection(db.builder, 'reports')), false);
+  await INV('REPORTS: the sender DENIED listing even its own reports', getDocs(query(collection(db.builder, 'reports'), where('uid', '==', U.builder))), false);
+  await INV('REPORTS: the sender DENIED changing its report', updateDoc(doc(db.builder, `reports/${U.builder}_fbr1`), { desc: 'changed' }), false);
+  await INV('REPORTS: the sender DENIED overwriting its report with a second send', setDoc(doc(db.builder, `reports/${U.builder}_fbr1`), rep('builder', { desc: 'again' })), false);
+  await INV('REPORTS: a stranger DENIED changing someone else\'s report', setDoc(doc(db.stranger, `reports/${U.builder}_fbr1`), rep('builder', { desc: 'spoofed' })), false);
+  await INV('REPORTS: the sender DENIED deleting its report', deleteDoc(doc(db.builder, `reports/${U.builder}_fbr1`)), false);
+  await INV('REPORTS: unauth DENIED sending a report', setDoc(doc(db.unauth, 'reports/anon_fbr4'), Object.assign(rep('builder'), { uid: 'anon' })), false);
+  {
+    const anonRep = testEnv.authenticatedContext('uid-rep-anon', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+    await INV('REPORTS: an anonymous sign-in DENIED sending a report', setDoc(doc(anonRep, 'reports/uid-rep-anon_fbr5'), Object.assign(rep('builder'), { uid: 'uid-rep-anon' })), false);
+  }
+  await INV('REPORTS: DENIED sending in someone else\'s name', setDoc(doc(db.stranger, `reports/${U.stranger}_fbr6`), rep('builder')), false);
+  await INV('REPORTS: DENIED under an id that is not the sender\'s', setDoc(doc(db.stranger, `reports/${U.builder}_fbr7`), rep('stranger')), false);
+  await INV('REPORTS: DENIED with an extra field', setDoc(doc(db.builder, `reports/${U.builder}_fbr8`), rep('builder', { admin: true })), false);
+  await INV('REPORTS: DENIED with an unknown type', setDoc(doc(db.builder, `reports/${U.builder}_fbr9`), rep('builder', { type: 'spam' })), false);
+  await INV('REPORTS: DENIED with an empty description', setDoc(doc(db.builder, `reports/${U.builder}_fbra`), rep('builder', { desc: '' })), false);
+  await INV('REPORTS: DENIED with a description over 2,000 characters', setDoc(doc(db.builder, `reports/${U.builder}_fbrb`), rep('builder', { desc: 'x'.repeat(2001) })), false);
+  await INV('REPORTS: DENIED with no time', setDoc(doc(db.builder, `reports/${U.builder}_fbrc`), { uid: U.builder, type: 'bug', desc: 'x' }), false);
+
   /* ══════════ BATCH 3: #5 #6 #14 #15 #18 (rules), #7 below with storage ══════════
      Each case marked [gap today] passed (wrongly) on the rules published before this PR. */
   const recD = (d, c, id) => getDoc(doc(d, `sites/liveD/${c}/${id}`));

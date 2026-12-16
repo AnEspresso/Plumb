@@ -8673,8 +8673,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.593.0 and A kept copy is signed by the person who made the edit",/^2\.593\.0 - A kept copy is signed by the person who made the edit$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.593.0'&&/CACHE\s*=\s*'plumb-v2\.593\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.594.0 and A problem report reaches SitePlumb",/^2\.594\.0 - A problem report reaches SitePlumb$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.594.0'&&/CACHE\s*=\s*'plumb-v2\.594\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9234,8 +9234,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.593.0 - A kept copy is signed by the person who made the edit with no apostrophe, semicolon or backslash",/^2\.593\.0 - A kept copy is signed by the person who made the edit/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.593.0'&&/CACHE\s*=\s*'plumb-v2\.593\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800172800000);
+t("11: version starts 2.594.0 - A problem report reaches SitePlumb with no apostrophe, semicolon or backslash",/^2\.594\.0 - A problem report reaches SitePlumb/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.594.0'&&/CACHE\s*=\s*'plumb-v2\.594\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800176400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -10383,10 +10383,40 @@ await (async function(){
   t('Agency 1 · the Example bar reads "Like it? Book a free Zoom setup"',J("document.getElementById('excBanner').lastElementChild.textContent")==='Like it? Book a free Zoom setup'&&/>Like it\? Book a free Zoom setup<\/a>/.test(SRC));
   t('Agency 1 · "Free while early" is gone from the app (plumb.html, the crew packet page)',!/Free while early/i.test(SRC)&&!/Free while early/i.test(PH));
 
-  /* row 2 · the report toast */
-  $("document.getElementById('fbDesc').value='sim report';try{submitFeedback();}catch(e){}");
-  const fbT=one();$("(function(){var f=(state.feedback||[]).find(function(x){return x.desc==='sim report';});if(f)Data.removeFeedback(f.id);return true;})()");
-  t('Agency 2 · sending a report says "Thanks. Your report reached SitePlumb."',fbT==='Thanks. Your report reached SitePlumb.'&&!/sent to the dev list/.test(SRC),fbT);
+  /* row 2 · the report toast. Item 4 (Peter 12/12): the report must reach SitePlumb, and the toast says "reached" only once
+     the server took it. Before this, the toast said "reached" while the report only ever saved on the phone. A fake cloud
+     answers yes, no (refused) or never (no signal); a phone with no account keeps it on the phone. */
+  const rp=JSON.parse(await $(`(async function(){var o={writes:[]},mode='ok';
+    var sv={on:Sync.on,db:Sync.db,uid:Sync.uid,acct:Sync._acct,ses:state.session,wait:(typeof ReportUp!=='undefined'?ReportUp.waitMs:null)};
+    var mk=function(){return {collection:function(c){return {doc:function(id){return {
+      set:function(d){o.writes.push({c:c,id:id,d:JSON.parse(JSON.stringify(d))});if(mode==='ok')return Promise.resolve();if(mode==='deny')return Promise.reject({code:'permission-denied'});return new Promise(function(){});},
+      get:function(){return Promise.reject({code:'permission-denied'});}};}};}};};
+    var find=function(d){return JSON.parse(JSON.stringify((state.feedback||[]).find(function(x){return x.desc===d;})||{}));};
+    var send=async function(d){__cpT.length=0;document.getElementById('fbDesc').value=d;document.getElementById('fbName').value='Mike';try{await submitFeedback();}catch(e){o.err=String(e&&e.message);}await new Promise(function(r){setTimeout(r,120);});return __cpT.slice();};
+    try{
+      Sync.on=true;Sync.db=mk();Sync.uid='uRep1';Sync._acct=function(){return true;};state.session={role:'builder',name:'You'};
+      try{ReportUp.waitMs=60;}catch(e){o.werr=String(e&&e.message);}
+      o.okT=await send('sim report');o.ok=find('sim report');
+      mode='deny';o.denyT=await send('sim report deny');o.deny=find('sim report deny');o.refused=syncRefusedText();
+      mode='slow';o.slowT=await send('sim report slow');o.slow=find('sim report slow');
+      Sync.on=false;o.n0=o.writes.length;o.localT=await send('sim report local');o.local=find('sim report local');o.n1=o.writes.length;
+      Sync.on=true;mode='ok';o.n2=o.writes.length;try{await ReportUp.flush();}catch(e){o.ferr=String(e&&e.message);}
+      o.flushed=o.writes.slice(o.n2).map(function(w){return w.d.desc;}).sort();
+      o.after={deny:find('sim report deny').up,slow:find('sim report slow').up,local:find('sim report local').up};
+    }catch(e){o.err=String(e&&e.message);}
+    finally{Sync.on=sv.on;Sync.db=sv.db;Sync.uid=sv.uid;Sync._acct=sv.acct;state.session=sv.ses;if(sv.wait!=null)ReportUp.waitMs=sv.wait;
+      (state.feedback||[]).filter(function(x){return /^sim report/.test(x.desc);}).forEach(function(x){Data.removeFeedback(x.id);});}
+    return JSON.stringify(o);})()`));
+  const w0=rp.writes[0]||{},REACHED='Thanks. Your report reached SitePlumb.',SAVED='Thanks. Your report is saved.';
+  const last=a=>(a&&a.length)?a[a.length-1]:'';
+  t('Agency 2 · sending a report says "Thanks. Your report reached SitePlumb." once the server took it',last(rp.okT)===REACHED&&!/sent to the dev list/.test(SRC),JSON.stringify(rp.okT));
+  t('item 4 · a report is written to reports/<uid>_<id> in the sender’s name, in the shape the rules take',w0.c==='reports'&&w0.id==='uRep1_'+rp.ok.id&&/^uRep1_[A-Za-z0-9]{1,24}$/.test(w0.id||'')&&w0.d&&w0.d.uid==='uRep1'&&w0.d.type==='bug'&&w0.d.desc==='sim report'&&w0.d.name==='Mike'&&w0.d.role==='builder'&&Number.isInteger(w0.d.t)&&typeof w0.d.v==='string'&&Object.keys(w0.d).every(k=>['uid','type','desc','name','role','v','ua','t'].includes(k)),JSON.stringify(w0));
+  t('item 4 · the phone marks the report sent only after the server took it',rp.ok.up==='sent'&&rp.deny.up==='wait'&&rp.slow.up==='wait',JSON.stringify([rp.ok.up,rp.deny.up,rp.slow.up]));
+  t('item 4 · refused by the cloud: the report stays on the phone and the person is told it did not reach SitePlumb (Agency row 3 words)',last(rp.denyT)===rp.refused&&!(rp.denyT||[]).includes(REACHED),JSON.stringify(rp.denyT));
+  t('item 4 · no answer (no signal): "Thanks. Your report is saved." and never "reached"',last(rp.slowT)===SAVED&&!(rp.slowT||[]).includes(REACHED),JSON.stringify(rp.slowT));
+  t('item 4 · not connected: nothing is written, the report is saved on the phone, never "reached"',rp.n1===rp.n0&&last(rp.localT)===SAVED&&rp.local.up==='wait'&&!(rp.localT||[]).includes(REACHED),JSON.stringify([rp.n0,rp.n1,rp.localT]));
+  t('item 4 · a report left on the phone goes when the phone connects again (refused and not-connected ones; the one still waiting on its first answer is not sent twice)',JSON.stringify(rp.flushed)==='["sim report deny","sim report local"]'&&rp.after.deny==='sent'&&rp.after.local==='sent'&&rp.after.slow==='wait',JSON.stringify([rp.flushed,rp.after,rp.ferr]));
+  t('item 4 · lever: "reached SitePlumb" is said in one place only, and the sync start sends what is left (ReportUp.flush)',SRC.split('Your report reached SitePlumb').length===2&&/this\.pushAll\(\);[^\n]*ReportUp\.flush\(\)/.test(SRC)&&!rp.err,JSON.stringify([SRC.split('Your report reached SitePlumb').length,rp.err]));
 
   /* row 3 · the cloud refused: two versions by role */
   const R3B="Saved on this phone, but it didn't reach SitePlumb. Try again. If it keeps happening, email support@siteplumb.com.",R3C="Saved on this phone, but it didn't reach SitePlumb. Try again. If it keeps happening, tell your builder.";
