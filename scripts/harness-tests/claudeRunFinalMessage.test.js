@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Tests for scripts/claudeRunFinalMessage.js: what a GitHub Claude run says it ended with.
  * The action hides Claude's output, so the last result entry is read from the execution file, masked,
- * cut to 1500 characters and sent in the done ping as final_message.
+ * kept whole up to 4000 characters (the run page gets all of it), else cut at a sentence end with a link to the run page.
  * Run: node scripts/harness-tests/claudeRunFinalMessage.test.js
  */
 'use strict';
@@ -107,11 +107,24 @@ const withFiles = (exec, problems, fn) => {
 
 /* ---- truncation ---- */
 {
-  const text = withFiles(sampleRun({ result: 'word '.repeat(2000) }), 'log\n'.repeat(10), (f) => m.build({ execFile: f.e, problemsFile: f.p, env: {} }));
-  t('the combined text is at most 1500 characters', text.length <= 1500 && text.length > 1400);
-  const ex = m.truncate('a'.repeat(5000));
-  t('truncate cuts to the limit and shows it was cut', ex.length === 1500 && /\.\.\.$|…$/.test(ex));
-  t('truncate leaves a short text alone', m.truncate('short') === 'short');
+  const RUN = 'https://github.com/o/r/actions/runs/49681598533';
+  const text = withFiles(sampleRun({ result: 'word '.repeat(2000) }), 'log\n'.repeat(10), (f) => m.build({ execFile: f.e, problemsFile: f.p, env: { RUN_URL: RUN } }));
+  t('the combined text is at most 4000 characters and says where the full text is', text.length <= 4000 && text.length > 3000 && text.endsWith(`The full text is on the run page: ${RUN}]`));
+  const ex = m.truncate('a'.repeat(5000), 100);
+  t('truncate cuts to the limit and shows it was cut', ex.length <= 100 && /\[Cut here\./.test(ex));
+  t('truncate leaves a short text alone', m.truncate('short') === 'short' && m.truncate('x'.repeat(4000)) === 'x'.repeat(4000));
+  // Run 49681598533: the final message ended "A harness test pushed toward GitHub main. This runner sets *** through ..."
+  // (cut in the middle of a warning, nothing to say it was cut). A cut now falls at the end of a sentence and links to the full text.
+  const warning = 'Done. ' + 'A harness test pushed toward GitHub main. '.repeat(3) + 'This runner sets the push address through the environment, so a test that pushes goes to the real repository. '.repeat(40);
+  const cutW = m.truncate(warning, 600, RUN);
+  t('a cut falls at the end of a sentence, never mid-sentence', /(\.|!|\?)\n\[Cut here\./.test(cutW) && !/\.\.\.$/.test(cutW));
+  t('a cut text is within the limit and links to the run page', cutW.length <= 600 && cutW.endsWith(RUN + ']'));
+  t('a cut text without a run link still says it was cut and where to look', /\[Cut here\. The full text is on the run page\.\]$/.test(m.truncate(warning, 600)));
+  t('a cut with a link that is not https is not trusted', !m.truncate(warning, 600, 'javascript:alert(1)').includes('javascript'));
+  t('a long text with no sentence end or space still gets a pointer', /\[Cut here\./.test(m.truncate('b'.repeat(900), 300, RUN)) && m.truncate('b'.repeat(900), 300, RUN).length <= 300);
+  const long = 'First line.\n' + 'Second sentence that goes on. '.repeat(300);
+  const whole = withFiles(sampleRun({ result: long }), null, (f) => m.compose({ execFile: f.e, problemsFile: f.p, env: {} }));
+  t('compose keeps the whole note, so the run page has the full text', whole.includes('Final message: First line.') && whole.length > 8000);
 }
 
 /* ---- the command line: step summary and step output ---- */
@@ -130,6 +143,18 @@ const withFiles = (exec, problems, fn) => {
     t('the sample run reports 2 denials, no stop reason and no blocker line', /^denials=2$/m.test(outText) && /^stop_reason=$/m.test(outText) && /^has_blocker=false$/m.test(outText), outText);
     const parsed = JSON.parse(outLines[0].slice('final_message='.length));
     t('the step output is the message as one JSON string', typeof parsed === 'string' && parsed.includes('line two') && parsed.includes('\n'));
+  });
+  // A long final message: the run page gets all of it, the job output (the done ping) gets a clean cut that links to the page.
+  const RUN = 'https://github.com/o/r/actions/runs/49681598533';
+  const longMsg = 'Warning one. ' + 'A harness test pushed toward GitHub main. This runner sets the push address through the environment. '.repeat(60) + 'LAST SENTENCE.';
+  withFiles(sampleRun({ result: longMsg }), null, (f) => {
+    const sum = path.join(f.dir, 'summary.md');
+    const out = path.join(f.dir, 'output.txt');
+    fs.writeFileSync(sum, ''); fs.writeFileSync(out, '');
+    m.main({ CLAUDE_EXECUTION_FILE: f.e, CLAUDE_PROBLEMS_FILE: f.p, GITHUB_STEP_SUMMARY: sum, GITHUB_OUTPUT: out, GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '49681598533' }, () => {});
+    const parsed = JSON.parse(fs.readFileSync(out, 'utf8').split('\n')[0].slice('final_message='.length));
+    t('a long message: the run page has all of it', fs.readFileSync(sum, 'utf8').includes('LAST SENTENCE.'));
+    t('a long message: the job output is cut at a sentence end and links to the run page', parsed.length <= 4000 && !parsed.includes('LAST SENTENCE.') && parsed.endsWith(`The full text is on the run page: ${RUN}]`) && /\.\n\[Cut here\./.test(parsed));
   });
   const logs = [];
   withFiles(null, null, (f) => {
@@ -189,8 +214,8 @@ const withFiles = (exec, problems, fn) => {
 
 /* ---- the ping side re-cleans what the Claude job handed over ---- */
 {
-  const cleaned = m.fromOutput(JSON.stringify(`kept ${FAKE_GH} ${'z '.repeat(2000)}`), {});
-  t('fromOutput masks and cuts again', !cleaned.includes(FAKE_GH) && cleaned.length <= 1500);
+  const cleaned = m.fromOutput(JSON.stringify(`kept ${FAKE_GH} ${'z '.repeat(4000)}`), { RUN_URL: 'https://github.com/o/r/actions/runs/7' });
+  t('fromOutput masks and cuts again, with a pointer to the run page', !cleaned.includes(FAKE_GH) && cleaned.length <= 4000 && /\[Cut here\. The full text is on the run page: https:\/\/github\.com\/o\/r\/actions\/runs\/7\]$/.test(cleaned));
   t('fromOutput of nothing or of non-JSON gives an empty string', m.fromOutput('', {}) === '' && m.fromOutput('{not json', {}) === '' && m.fromOutput(JSON.stringify({ a: 1 }), {}) === '');
 }
 

@@ -16,13 +16,14 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
+const { cleanGitEnv } = require('../lib/cleanGitEnv.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) { fails++; if (extra) console.log('       ' + extra); } };
 
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'build-site-')), '_site');
-const b = cp.spawnSync('bash', [path.join(ROOT, 'scripts', 'build-site.sh'), out], { cwd: ROOT, encoding: 'utf8' });
+const b = cp.spawnSync('bash', [path.join(ROOT, 'scripts', 'build-site.sh'), out], { cwd: ROOT, encoding: 'utf8', env: cleanGitEnv() });
 t('bash scripts/build-site.sh builds the site without a committed app/index.html', b.status === 0, (b.stdout + b.stderr).slice(-400));
 
 const built = path.join(out, 'app', 'index.html');
@@ -42,9 +43,9 @@ for (const p of paths) {
 }
 
 /* the copy must not come back into git */
-const tracked = cp.spawnSync('git', ['ls-files', '--', 'app/index.html'], { cwd: ROOT, encoding: 'utf8' });
+const tracked = cp.spawnSync('git', ['ls-files', '--', 'app/index.html'], { cwd: ROOT, encoding: 'utf8', env: cleanGitEnv() });
 t('app/index.html is not tracked by git (it is built, not committed)', tracked.status === 0 && tracked.stdout.trim() === '', tracked.stdout);
-const ign = cp.spawnSync('git', ['check-ignore', '-q', '--no-index', 'app/index.html'], { cwd: ROOT });
+const ign = cp.spawnSync('git', ['check-ignore', '-q', '--no-index', 'app/index.html'], { cwd: ROOT, env: cleanGitEnv() });
 t('.gitignore keeps a generated app/index.html out of commits', ign.status === 0);
 
 fs.rmSync(path.dirname(out), { recursive: true, force: true });

@@ -563,7 +563,7 @@ const amStepBlocks = (code) => code.join('\n').split(/^\s*-\s+(?=name:|uses:|id:
 /* Every job in the Claude workflows has timeout-minutes (rollout of docs/plans/run-notifications.md): a job with
  * no limit can hang for GitHub's 6 hours, and nothing alerts on a run that has not ended. With a limit a stall
  * becomes a failure and a failure becomes an alert. A job that only calls a reusable workflow (uses:) takes the
- * limits of the jobs it calls. The other workflows get the same rule in a later pull request. */
+ * limits of the jobs it calls. Every workflow file now has the rule (harness test workflowTimeouts.test.js proves it too). */
 function jobsWithoutTimeout(src) {
   const lines = src.replace(/\r\n/g, '\n').split('\n');
   const jobsBlock = topBlock(lines, 'jobs');
@@ -573,7 +573,7 @@ function jobsWithoutTimeout(src) {
     return !/^\d+$/.test((kids.find((c) => c.key === 'timeout-minutes') || { value: '' }).value);
   }).map((j) => j.key);
 }
-const TIMEOUT_REQUIRED = ['claude-run.yml', 'claude-notify.yml', 'claude-resume.yml'];
+const TIMEOUT_REQUIRED = fs.readdirSync(path.join(__dirname, '..', '.github', 'workflows')).filter((f) => /\.ya?ml$/.test(f)).sort();
 
 /* claude-notify.yml: every stop of a Claude run or pull request buzzes Peter's phone (ntfy), from a workflow
  * GitHub starts, never only from a step inside the run that might die.

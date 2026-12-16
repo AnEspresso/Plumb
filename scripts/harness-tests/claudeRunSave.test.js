@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
+const { cleanGitEnv } = require('../lib/cleanGitEnv.js');
 
 let fails = 0;
 const t = (label, ok) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) fails++; };
@@ -21,7 +22,9 @@ for (let i = runAt + 1; i < yml.length && (yml[i].trim() === '' || yml[i].match(
 const SCRIPT = script.join('\n');
 t('found the save step script in claude-run.yml', at > 0 && SCRIPT.includes('git push'));
 
-const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+// Every git command here runs with a clean environment (see scripts/lib/cleanGitEnv.js): in the Claude job the environment points
+// pushes at the real repository on github.com, and a test must only ever reach the throwaway origin it built (run 49681598533).
+const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: cleanGitEnv() }).trim();
 
 function scenario({ outcome, elapsed, dirty, hook }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'save-'));
@@ -29,6 +32,8 @@ function scenario({ outcome, elapsed, dirty, hook }) {
   const work = path.join(root, 'work');
   git(root, 'init', '-q', '--bare', origin);
   git(root, 'clone', '-q', origin, work);
+  // Before anything is pushed: every push from this clone must go to the throwaway origin, whatever the environment says.
+  if (git(work, 'remote', 'get-url', '--push', 'origin') !== origin) throw new Error('refusing to run: origin would push to ' + git(work, 'remote', 'get-url', '--push', 'origin') + ' and not to the throwaway repository');
   git(work, 'config', 'user.email', 't@example.com'); git(work, 'config', 'user.name', 'T');
   fs.writeFileSync(path.join(work, 'a.txt'), 'one\n');
   git(work, 'add', '.'); git(work, 'commit', '-q', '-m', 'init'); git(work, 'branch', '-M', 'main'); git(work, 'push', '-q', 'origin', 'main');

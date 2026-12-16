@@ -9,7 +9,7 @@ name: Claude run
 # only when started from main. `branch` is only the branch the work starts from.
 # Limits: the Claude step stops after 75 minutes or 200 turns and the whole job after 90 minutes, far inside
 # GitHub's 6 hour cap. Work that was not finished is pushed to claude/wip-<name> so it can be picked up
-# again on the box. If Claude pushed and opened no pull request, the openpr job (its own runner) opens a held
+# again from GitHub. If Claude pushed and opened no pull request, the openpr job (its own runner) opens a held
 # draft with CLAUDE_PUSH_TOKEN, so it gets checks. When the run ends, one last job (on a fresh runner, never
 # next to Claude's checkout) waits for the pull request's checks and sends ONE done ping to the coordinator
 # bot: ready, failed, no_pr or timeout. If a ping is lost, scripts/sweepUnreported.js finds the pull request
@@ -240,6 +240,11 @@ jobs:
               (or in your final message if you have nothing to push). When you stop without a pull request,
               begin the first line of your final message with Blocked: and say why. A run that ends with no
               pull request and no Blocked: line is started once more by the harness.
+            - A blocker is a stop that Peter has to act on (a missing key or file, a tool failing silently, an
+              unclear spec). Write it as ONE dated line that starts with BLOCKER: , for example
+              "2026-12-16 BLOCKER: the billing test key is missing. Peter: add the secret." Put that line in the
+              pull request body or the problem log. Only a BLOCKER: line buzzes Peter's phone. Write a follow-up,
+              a note or a known issue as a plain line without BLOCKER: , so it does not buzz him.
             - Run every check in the foreground and wait for it to finish inside the same command.
               Background tasks and monitors are switched off. Your turn ends only after the push and
               the pull request, never while a check is still running and never to wait for one. If
@@ -312,7 +317,7 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q --no-verify -m "WIP: run stopped before it finished ($CLAUDE_OUTCOME)" || true
           if git push origin "HEAD:refs/heads/claude/wip-$NAME"; then
             echo "wip_branch=$WIP" >> "$GITHUB_OUTPUT"
-            echo "Saved the unfinished work on $WIP. Pick it up on the box: git fetch origin $WIP"
+            echo "Saved the unfinished work on $WIP. Pick it up with: git fetch origin $WIP"
           else
             echo "::warning::could not push the unfinished work to $WIP"
           fi

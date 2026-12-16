@@ -5,9 +5,7 @@ This file is app-neutral. A new app's repo copies it unchanged and keeps it curr
 ## The three parts
 
 1. **The Grok Bot coordinator, called Projects Manager (PM).** Peter's single voice. It writes briefs, starts Claude runs, hears the done ping, chains the next item, relays Peter's merge OKs and decisions, and keeps the run log and the problem file. It writes no code. Details are in "The Grok Bot side" below.
-2. **Claude Code runs.** The work. A run reads a brief, edits files on its own branch `claude/<slug>-<run id>`, runs the repo's checks, pushes that branch and opens one pull request. Two ways to run it:
-   - on GitHub, through `.github/workflows/claude-run.yml` (a GitHub runner; it does not stop when the shared box pauses);
-   - on the box launcher, a script on the Grok Bot computer. The box launcher is being retired once runs are GitHub-only.
+2. **Claude Code runs.** The work. A run reads a brief, edits files on its own branch `claude/<slug>-<run id>`, runs the repo's checks, pushes that branch and opens one pull request. Runs are GitHub-only: they go through `.github/workflows/claude-run.yml` on a GitHub runner, which does not depend on the shared Grok Bot computer (the box). The box launcher and its keep-alive are retired (see "The box" below).
 3. **GitHub.** Actions run the checks, the pull request carries the work, and auto-merge handles the one safe class of change. GitHub also sends the phone alerts, because it starts workflows itself even when a run dies.
 
 Peter approves every merge. Bots never push to `main`, never merge their own work, never force-push, never publish rules and never deploy.
@@ -18,7 +16,7 @@ Peter approves every merge. Bots never push to `main`, never merge their own wor
 - **By label:** the repo owner puts the `claude` label on a brief-complete issue and `.github/workflows/claude-issue.yml` checks its gates, then calls the same run workflow.
 - **By itself, twice:** `.github/workflows/claude-resume.yml` starts the one automatic retry, and starts a run that a usage limit blocked once the limit resets. It is the only workflow that starts a Claude run.
 
-When a run ends, the last job sends ONE done ping to the coordinator: a JSON post to the work-ready webhook, signed with a bearer secret. The first app's is named `SitePlumb work ready`; a new app names its own the same way. The body has `source`, `item`, `status`, `pr_url`, `checks`, `files`, `run_url`, and `final_message` (what Claude ended with, masked and cut), plus a `note` when the harness is doing something about the stop (a retry queued, a usage limit that resumes by itself, a sign-in error).
+When a run ends, the last job sends ONE done ping to the coordinator: a JSON post to the work-ready webhook, signed with a bearer secret. The first app's is named `SitePlumb work ready`; a new app names its own the same way. The body has `source`, `item`, `status`, `pr_url`, `checks`, `files`, `run_url`, and `final_message` (what Claude ended with, masked; kept whole up to 4000 characters, and a longer one is cut at the end of a sentence with a last line that links to the run page, where the step summary holds all of it), plus a `note` when the harness is doing something about the stop (a retry queued, a usage limit that resumes by itself, a sign-in error).
 
 - `status` is `ready`, `failed`, `no_pr` or `timeout`. After an auto-merge it is `auto_merged`. A message from the notifier that is only for PM to relay is `alert`; PM tells Peter and starts nothing.
 - `checks` is `pass`, `fail` or `none`. The verdict comes from the required checks only. Report-only checks (the nightly mutation job) are never waited for or counted.
@@ -33,6 +31,8 @@ Every stop of a Claude run or pull request buzzes Peter's phone, from `.github/w
 - A push carries only an item name, a pull request title and a GitHub link, never Claude's final message or code, because on the public ntfy server the topic is the only password.
 - If ntfy refuses a push, the coordinator webhook gets the same words (status `alert`). If both fail, the notify job goes red and GitHub emails Peter.
 - Once a day (6 AM Detroit) it sends a low "Claude notify is on" test line. A missing morning line means the hourly check is down.
+- **Alert only when Peter has something to do (12/16).** One alert per thing. There is exactly one idle alert, "Claude is idle", sent when a run ends with nothing else queued or running, and it lists the open pull requests that wait for Peter. The hourly check never sends a second idle alert, and no other part of the platform (the box included) sends an idle or "no work running" alert. After 3, 6, 9 hours with no run it sends "No Claude run in N hours".
+- **Blockers (12/16).** The problem log (`claude-problems.md`) holds notes, follow-ups and blockers. Only a blocker buzzes Peter, and a blocker is one dated line that starts with `BLOCKER:`, for example `2026-12-16 BLOCKER: the billing test key is missing. Peter: add the secret.` A follow-up or a note is written without that word and never buzzes. Claude is told this in the rules the run gives it (`claude-run.yml`) and in `CLAUDE.md`. Whatever watches the problem log asks `node scripts/problemBlockers.js <file> --after <last line seen>`, which prints only the new `BLOCKER:` lines, and buzzes only when it prints one. A "new blocker" alert for a line without the marker is a bug.
 - One case table of every alert is in `docs/plans/run-notifications.md`; `node scripts/claudeNotify.js --table` prints it.
 
 ## Every way a run stalls
@@ -50,15 +50,14 @@ Every stop of a Claude run or pull request buzzes Peter's phone, from `.github/w
 | Sign-in error | `CLAUDE_CODE_OAUTH_TOKEN` expired | ntfy "could not sign in"; never retried; Peter renews the token |
 | Queued over 10 minutes | no free runner, Actions minutes used up, or the workflow is disabled | ntfy "Run has not started" from the hourly check |
 | In progress over 95 minutes | stuck past its 90 minute limit | ntfy "Run is stuck"; cancel it in Actions |
-| Pull request has no checks after 10 minutes | opened with the job token (see below) | ntfy "Checks never started: close and reopen" |
+| Pull request has no checks after 10 minutes | opened with the job token (see below); the `openpr` job already closed and reopened a draft it opened once | ntfy "Checks never started: close and reopen" |
 | Checks pending over 45 minutes | a stuck check | ntfy "Checks are stuck" |
 | Checks fail | the work is wrong | ntfy "Checks failed"; PM gets `failed` and starts a fix |
 | A ready pull request waits for Peter | no OK yet | ntfy "Ready to approve", a reminder after 2 hours, then every 4 hours (low at night) |
 | A pull request conflicts with `main` or is behind it | another merge landed | ntfy "Conflict with main" or "Behind main", once per commit; Claude resolves a conflict by merging `origin/main` into its own branch |
-| Nothing queued | the queue is empty | ntfy "Claude is idle" at once, again an hour later, and "No Claude run in 3 hours" at 3, 6, 9 hours |
+| Nothing queued | the queue is empty | ntfy "Claude is idle" once, at the moment the run ends, listing the pull requests that wait for Peter; then "No Claude run in 3 hours" at 3, 6, 9 hours |
 | The done ping is lost | webhook refused, or secret or address missing | ntfy "Coordinator ping failed"; red job; the daily sweep finds the pull request |
 | The notifier itself is down | disabled, or no schedule for 60 days | no 6 AM line; GitHub emails Peter for a red notify job |
-| The box is paused | the shared box pauses | GitHub runs go on; box-only work stops until it resumes |
 | Grok usage is used up | PM cannot wake | alerts still reach Peter's phone directly |
 
 ## The Claude Pro 5-hour and weekly limits
@@ -67,7 +66,7 @@ Claude runs on GitHub sign in with `CLAUDE_CODE_OAUTH_TOKEN`, so they draw from 
 
 ## Grok usage and box pauses
 
-Grok usage is Peter's too. Every PM wake spends some. So wakes are driven by events (a done ping, a message from Peter), never by polling. Alerts to Peter's phone go straight from GitHub and spend no Grok usage. The box is a shared computer that sometimes pauses; GitHub runs keep going while it is paused, which is why runs live on GitHub.
+Grok usage is Peter's too. Every PM wake spends some. So wakes are driven by events (a done ping, a message from Peter), never by polling. Alerts to Peter's phone go straight from GitHub and spend no Grok usage. The box is a shared computer that sometimes pauses; runs live on GitHub, so a pause stops no run and no alert, and nothing watches the box for pauses any more (the box-pause alert is retired).
 
 ## CLAUDE_PUSH_TOKEN (a PAT) versus GITHUB_TOKEN
 
@@ -101,7 +100,6 @@ Values live only in GitHub Secrets and variables and in the owner's untracked fo
 - `CLAUDE_PUSH_TOKEN`: the PAT above, read by the `openpr` job and by the "Arm the push credential" step of the Claude job only.
 - `NTFY_TOPIC`: the ntfy topic for Peter's phone; the only password on the public server.
 - `SITEPLUMB_WORK_READY_SECRET`: the bearer secret for the coordinator webhook, with the address kept in the repo variable `SITEPLUMB_WORK_READY_URL` (the address is not stored in the public repo). A new app uses its own pair of names.
-- A box-only environment variable holds the same webhook secret for the box launcher.
 
 Anything that writes a note masks key-shaped text first. gitleaks scans every commit, so a fake key must be built at runtime, never written as a literal.
 
@@ -119,7 +117,16 @@ Designs and tunes the bots (their roles, prompts and routines). When Peter is in
 
 ### The box (the Grok Bot computer)
 
-Still does: the box launcher (workflow edits no longer need it: since 12/15 a GitHub run pushes under `.github/workflows/` with `CLAUDE_PUSH_TOKEN`), the watchdog, and the git worktrees the launcher builds in. When runs are GitHub-only, the box launcher and its done ping are retired, and so are the watchdog's launch checks. The box then keeps only what is not a run (files, the problem log).
+Runs are GitHub-only (workflow edits too: since 12/15 a GitHub run pushes under `.github/workflows/` with `CLAUDE_PUSH_TOKEN`), so the box machinery for runs is retired as of 12/16. The repo no longer carries any of it. The box keeps only what is not a run (files, the problem log, PM's own routines).
+
+**Retire these on the Grok side, outside this repo (the coordinator does it; nothing in the repo can):**
+
+- the box launcher (`/workspace/claude-launch.sh`) and its box done ping (source `box`), with the box-only webhook secret variable it used;
+- the box keep-alive routine;
+- the watchdog's launch checks, its box-pause alert and its idle-on-box alert (the "no work running" alert). "Claude is idle" from GitHub is the only idle alert;
+- the "new blocker" routine's rule of alerting on every new problem-log line: it now alerts only on a line that starts with `BLOCKER:` (see "Phone alerts"), using `scripts/problemBlockers.js`.
+
+`scripts/sweepUnreported.js` (the daily sweep) is the one box job that stays for now: it only pings for a ready pull request whose done ping was lost.
 
 ### Pings and routines
 

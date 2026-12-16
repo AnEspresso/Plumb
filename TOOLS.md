@@ -131,7 +131,6 @@ Branch protection on `main` is not set today (checked 2026-12-14). The workflow 
 | Auto-merge | `gh workflow disable claude-automerge.yml` (or label one PR `no-auto-merge`) |
 | Label to start | `gh workflow disable claude-issue.yml` |
 | GitHub done ping | `gh workflow disable claude-run.yml` stops GitHub runs; or delete the repo variable `SITEPLUMB_WORK_READY_URL` and the ping job stops sending |
-| Box done ping | `export CLAUDE_LAUNCH_PING=off` before launching |
 | Daily sweep | remove its schedule in the bot |
 | Phone alerts (ntfy) | `gh workflow disable claude-notify.yml` |
 
@@ -168,16 +167,16 @@ When a Claude run ends, one last job in `claude-run.yml` waits for the pull requ
 
 The ping also carries `final_message`: what Claude ended with, so a run that ends "success" with no push and no pull request can be explained in one step (the Claude action hides its own output). The Claude job reads the last `result` entry of `claude-execution-output.json` with the copy of `scripts/claudeRunFinalMessage.js` that is on `main`, adds turns, cost, denied tools (name and command only) and the last 20 lines of `claude-problems.md` if the run made one, masks anything that looks like a key, cuts it to 1500 characters, and shows it in the run's step summary. The ping job cleans it a second time. If the ping says `(no final message was captured from this run)`, the execution file was missing or had no result entry.
 
-- **Limits.** The Claude step stops after 75 minutes or 200 turns, the whole job after 90 minutes (GitHub's own cap is 6 hours). On a timeout or failure, unfinished work is pushed to `claude/wip-<name>` and the ping says `timeout` and names that branch. Pick it up on the box: `git fetch origin claude/wip-<name>`.
-- **Box.** `/workspace/claude-launch.sh` sends the same ping (source `box`) after Claude exits for good and the PR's checks finish. It records `done_ping.sent` in `.claude-run-state.json`, so `--resume` never pings twice. The secret is the env var `ROUTINE_WEBHOOK_SECRET_C8A6F3B36ADE`; it goes to curl on stdin and is never printed. While it waits for checks, `--status` says so.
+- **Limits.** The Claude step stops after 75 minutes or 200 turns, the whole job after 90 minutes (GitHub's own cap is 6 hours). On a timeout or failure, unfinished work is pushed to `claude/wip-<name>` and the ping says `timeout` and names that branch. Pick it up with `git fetch origin claude/wip-<name>`.
+- **Box launcher: retired (12/16).** Runs are GitHub-only. The box launcher and its done ping (source `box`) are retired, and so is the box keep-alive; see "The box" in `PLATFORM.md` for what the coordinator retires outside the repo.
 - **Daily sweep (no LLM).** `node scripts/sweepUnreported.js` lists open pull requests whose checks have finished and pings for any not yet reported (deduped by PR number + head SHA in `/workspace/siteplumb-pinged.txt`, outside the repo). `--dry-run` lists without pinging and needs no secret. The bot runs it on a schedule; a refused ping exits 1 and the next sweep tries again.
-- **Roll back in one step:** `gh workflow disable claude-run.yml` stops GitHub runs. To stop box pings only: `export CLAUDE_LAUNCH_PING=off` before launching. To stop the sweep, remove its schedule.
+- **Roll back in one step:** `gh workflow disable claude-run.yml` stops GitHub runs. To stop the sweep, remove its schedule.
 
 ### Phone alerts for every stop (`claude-notify.yml`)
 
 Every stop of a Claude run or pull request buzzes Peter's phone through ntfy, right away, from a workflow GitHub starts itself. No Grok or Claude call is in the alert path. Why: on 12/15 from 1:47 to 2:20 PM ET no run did any work and nothing said so. Plan and case table: `docs/plans/run-notifications.md`.
 
-- **When it sends.** A Claude run ends (failed, timed out, cancelled, never started, gate refused, no push, no pull request, held draft). Then, if no other Claude run is queued or running, "Claude is idle" with what it waits on. Checks finish on a `claude/` pull request: "Ready to approve" or "Checks failed", once per commit and result (a hidden marker comment). Auto-merge merges one: "Merged" (low).
+- **When it sends.** A Claude run ends (failed, timed out, cancelled, never started, gate refused, no push, no pull request, held draft). Then, if no other Claude run is queued or running, ONE "Claude is idle" alert that lists the open pull requests waiting for Peter (the hourly sweep never sends a second one). Checks finish on a `claude/` pull request: "Ready to approve" or "Checks failed", once per commit and result (a hidden marker comment). Auto-merge merges one: "Merged" (low).
 - **Hourly sweep.** Catches only what the paths above missed (sent with "Late:"), runs queued over 15 minutes with nothing running, runs in progress over 95 minutes, pull requests with no checks after 10 minutes and checks pending over 45 minutes. It alerts only for limits crossed since the previous sweep started, so it never repeats itself. In the 6 AM Detroit hour it sends one low "Claude notify is on" line; if that line is missing some morning, the sweep is down.
 - **Quiet hours.** 10 PM to 6 AM Detroit every push is low priority (listed, no sound). Nothing is held.
 - **Secrets.** Repo secret `NTFY_TOPIC` only, read through `env:` and never printed. On public ntfy.sh the topic is the only password, so a push carries only the item name, the pull request title and a GitHub link, never Claude's final message or code. Subscribe to the topic in the ntfy app on the phone.
@@ -188,7 +187,7 @@ Every stop of a Claude run or pull request buzzes Peter's phone through ntfy, ri
   3. Pick the mode `table` to see the push and the wake for every case, with nothing sent. Or pick `test` to get one real push on the phone.
   4. Tap Run workflow, then open the run and read the step Tell Peter's phone.
 - **From the box:** `node scripts/claudeNotify.js --table` prints the same table. `scripts/harness-tests/claudeNotify.test.js` proves every row, the dedupe, quiet hours, the sweep window and that the topic never leaks. `scripts/workflowGuard.test.js` fails if the workflow leaves `main`, checks out a pull request, gets another secret, drifts from auto-merge's list of checks, or stops being hourly.
-- **Added 12/15 (notify-build-2).** Denied tool calls and usage-limit and sign-in stops are named in the push (read from fixed-format job annotations). The sweep also alerts on a run queued over 10 minutes, a ready pull request waiting on Peter (2 hours, then every 4), an open `claude/` pull request that conflicts with or is behind `main`, an idle queue and no Claude run in 3 hours. If ntfy refuses a push, the coordinator webhook gets the same words, and both failing turns the step red. The verdict ignores report-only checks (`scripts/lib/reportOnly.js`).
+- **Added 12/15 (notify-build-2).** Denied tool calls and usage-limit and sign-in stops are named in the push (read from fixed-format job annotations). The sweep also alerts on a run queued over 10 minutes, a ready pull request waiting on Peter (2 hours, then every 4), an open `claude/` pull request that conflicts with or is behind `main`, and no Claude run in 3 hours (the one idle alert is the run-end one). If ntfy refuses a push, the coordinator webhook gets the same words, and both failing turns the step red. The verdict ignores report-only checks (`scripts/lib/reportOnly.js`).
 - **Roll back in one step:** `gh workflow disable claude-notify.yml`
 
 ### One automatic retry, usage limits and merging main (`claude-resume.yml`)

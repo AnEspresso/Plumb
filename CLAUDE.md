@@ -28,7 +28,7 @@ SitePlumb is a phone-first app for custom homebuilders: one live book per house 
 - Never weaken, skip or remove a check (tests, gitleaks, coverage or mutation thresholds), and never loosen a workflow trigger.
 - Never write a secret into any file, note or log.
 - Money, sync, security rules, auth and offline changes need a brief from Peter. If your task touches them and has none, stop and say so.
-- Blocked (a missing key or file, a tool failing silently, an unclear spec)? Write one dated line in the problem log (`/workspace/claude-problems.md` on Peter's box, or the PR body on a cloud run) and stop. Do not guess.
+- Blocked (a missing key or file, a tool failing silently, an unclear spec)? Write one dated line that starts with `BLOCKER:` in the problem log (`/workspace/claude-problems.md` on Peter's box, or the PR body on a cloud run) and stop. Do not guess. Only a `BLOCKER:` line buzzes Peter's phone; a follow-up or a note is written without it.
 
 ## Every PR
 - One small PR against `main`. App PRs run `npm run bump` and pass `npm run sim`.

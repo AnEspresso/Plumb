@@ -161,6 +161,7 @@ jobs:
 
   engines:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Browsers + their OS libraries come baked into Playwright's own image, so
     # this job never runs apt. `playwright install --with-deps` on the bare
     # runner failed on main (run 48558610198) when a worker came up with no
@@ -198,6 +199,7 @@ jobs:
     # could never pass before merge.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: ritual
     steps:
       - uses: actions/checkout@v5

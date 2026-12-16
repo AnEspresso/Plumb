@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
+const { cleanGitEnv } = require('../lib/cleanGitEnv.js');
 const { scan, check, countTomlAllowlist, SELF } = require('../suppressions.js');
 
 let fails = 0;
@@ -96,7 +97,7 @@ t('no baseline on the base branch (first PR) skips the raise check', r.ok, JSON.
 
 /* ---- end to end: a throwaway git repo, the real script ---- */
 const SCRIPT = path.join(__dirname, '..', 'suppressions.js');
-const sh = (cwd, args) => { const x = cp.spawnSync('git', args, { cwd, encoding: 'utf8' }); if (x.status !== 0) throw new Error('git ' + args.join(' ') + ': ' + x.stderr); return x.stdout; };
+const sh = (cwd, args) => { const x = cp.spawnSync('git', args, { cwd, encoding: 'utf8', env: cleanGitEnv() }); if (x.status !== 0) throw new Error('git ' + args.join(' ') + ': ' + x.stderr); return x.stdout; };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'supp-'));
 const write = (p, s) => { fs.mkdirSync(path.dirname(path.join(tmp, p)), { recursive: true }); fs.writeFileSync(path.join(tmp, p), s); };
 const run = (...args) => cp.spawnSync('node', [SCRIPT, '--root', tmp, ...args], { encoding: 'utf8' });
