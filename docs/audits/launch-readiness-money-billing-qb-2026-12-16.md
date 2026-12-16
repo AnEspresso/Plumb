@@ -270,3 +270,35 @@ Next after these: MB9 (company-wide QuickBooks), L7 (change order push to Money 
 - **Money math in the app.** `node app/moneyflows.js` 166 passed, ledger and sync properties pass, money types pass.
 - **QuickBooks sending.** One lock per cost with a 15-minute takeover and Intuit's `requestid`, so a cost is never sent twice; tokens from the other mode (sandbox or production) are never used.
 - **Billing settings workflow.** 32 checks pass; dry run by default, main only, price checked with Stripe.
+
+## Fix plans for the top 3
+
+Each plan is written so a fixing session can follow it step by step. Each one starts with the test that fails today, and each needs Peter's yes before merge (and, for MB2 and MB3, before the Functions deploy).
+
+### Plan for MB1 (QuickBooks Connect for paying builders), normal tier
+
+1. **Test first.** In the app harness, sign in as a builder who passes `qbEligible()` (`app/plumb.html:16319`) and is not the owner account. Open Settings. Expect a QuickBooks row. Today it fails: the only QuickBooks block is `#qbLine` inside the Workbench (`app/plumb.html:5190-5191`), and the Workbench row needs `devAllowed()` (`:9255`).
+2. **Add a Settings row** for builders with `qbEligible()`: "QuickBooks", sub line from the existing `qbSendSub(_qbState)` (connected company and sandbox note) or "Not connected". Tapping it opens a small sheet that reuses the Workbench's connect, status and Disconnect calls (`qbConnect`, `qbStatus`, `qbDisconnect`). Leave the Workbench copy in place for Peter.
+3. **Fix the words that send people to the Workbench:** `QB_NOT_CONNECTED` (`app/plumb.html:24714`) and `QB_TRY_AGAIN` in `functions/index.js:72`, and check the website line at `index.html:679`. All new words go to Agency first; the fixing session uses placeholders marked for Agency until then.
+4. **Sandbox or production.** Ask Peter which QuickBooks mode the pilot uses. My recommendation: keep sandbox until Intuit's production review is done, and hide the Settings row for pilot builders until then, because a real builder connecting a test company would think their books are syncing.
+5. **Build** `app/index.html` from `app/plumb.html` with the repo's build step, bump the version as CLAUDE.md says, run `npm run harness` and `node functions/runtests.js`.
+6. **Done when** the new harness test passes, a builder without Money sees no row, and a crew and a homeowner never see it.
+
+### Plan for MB2 (no double bill from two Subscribe taps), hard tier, money
+
+1. **Tests first.**
+   - `functions/billingPay.test.js`: call `checkout()` twice for one company with a fake Stripe; expect the same URL both times and one `checkout/sessions` create (today P1: two sessions, `cs_1` and `cs_2`).
+   - `functions/billingWebhook.test.js`: the company already has running subscription `sub_A` stored; a `customer.subscription.created` for `sub_B` (same customer, running) arrives; expect `sub_B` canceled, its first payment refunded, a `billingFlags` entry for Peter, and `billingPrivate.subscriptionId` still `sub_A` (today it becomes `sub_B`, `stripeWebhook.js:62`).
+2. **Reuse an open session.** In `checkout()` (`functions/lib/billingPay.js:28-60`), before creating a session, read `billingPrivate/{org}.checkout` (`{id, url, expiresAt}`); if it has not expired, ask Stripe for it (`checkout/sessions/{id}`) and return its URL when its status is `open`. After creating a session, store `{id, url, expiresAt}` there. Pass `expires_at` = now + 30 minutes (Stripe's shortest) so a left session does not block for 24 hours. Do the read and the store in a Firestore transaction so two calls at the same moment cannot both create one.
+3. **Lock the button.** In `billCheckout` (`app/plumb.html:8327`), ignore taps while a call is in flight, the same way `_qbBusy` does for QuickBooks.
+4. **Safety net in the webhook.** In `applySub` (`functions/lib/stripeWebhook.js:46-64`), when `priv.subscriptionId` is a different subscription that Stripe still lists as running, cancel the new one, refund its latest paid invoice in full, write a flag for Peter, and do not overwrite `subscriptionId`. This is the server moving money (a refund), so Peter decides whether the webhook refunds by itself or only flags it for him to refund by hand. My recommendation: refund by itself, because a builder charged twice should never have to ask, and the refund only ever returns their own money.
+5. **Check with fakes only.** `node functions/runtests.js`, then a dry walk in Stripe test mode only after Peter's yes, since the QA retest walk is using test mode now.
+6. **Done when** both new tests pass, existing billing tests pass, and the Functions deploy is on Peter's word.
+
+### Plan for MB3 (end dates close houses), hard tier, money
+
+1. **Test first.** `functions/billingReopen.test.js`: company `comp` with `compUntil` = yesterday, two counted houses (first house and a second); run the new daily job with a fixed clock; expect the second house `bill.open:false` and the first still open. Same for `startedWhileFree` with `noticeEnds` = yesterday. Today there is no job to run.
+2. **Add the job.** In `functions/index.js`, an `onSchedule('every day 03:00', {timeZone:'America/Detroit', retryCount: 3})` function that queries `billing` where `compUntil` or `noticeEnds` falls between the last run and now (store the last run time in `settings/billingJob`), and calls the existing `billing.restampHouses(db, orgId, bill, {})` for each. Keep the query and the per-company work in `functions/lib/billing.js` so the test can call it with a fake database.
+3. **Peter's 30-day list.** The same job writes the companies whose date is 31 to 29 days away to `billingFlags` (kind `notice-due`) so Peter can send the promised notice by hand until there are Agency words and a sending path. Do not email builders from this job.
+4. **Deploy needs force** (a new scheduled function), so the fixing session asks Peter for the force deploy, as with `billingReopen` on Dec 14.
+5. **Done when** the new tests pass, `node functions/runtests.js` passes, and after deploy one manual run of the job on a test company with a past date closes its second house.
