@@ -59,6 +59,14 @@ if (engine !== null) {
 t('the plan\'s rules each have a check in claudeQueue.test.js: order, the 90 minute rule, budget, one retry, stop on a limit, digest built',
   (() => { const x = read('scripts/harness-tests/claudeQueue.test.js') + read('scripts/harness-tests/claudeQueueRun.test.js'); return ['A1 order', 'A6 89 minutes', 'A10 811', 'A14 a failed run is retried once', 'A16 if the retry fails', 'A20 a usage limit stops the chain', 'B6b the digest'].every((k) => x.includes(k)); })());
 
+/* The engine finds the run it started by its title, so claude-run.yml must carry the `label` input into run-name, and the
+ * label the engine builds must be a plain token (it appears in a title and in the ledger). */
+const crun = read('.github/workflows/claude-run.yml') || '';
+const inputsOf = (trigger) => { const m = crun.match(new RegExp('\\n  ' + trigger + ':\\n    inputs:\\n([\\s\\S]*?)(?=\\n  [a-z_]+:|\\n[a-z-]+:)')); return m ? m[1] : ''; };
+t('claude-run.yml takes a `label` input by hand and by call, and shows it in the run title (the engine finds its run by it)', /^\s{6}label:/m.test(inputsOf('workflow_dispatch')) && /^\s{6}label:/m.test(inputsOf('workflow_call')) && /^run-name:.*inputs\.label/m.test(crun));
+t('claude-run.yml never uses the label inside a run: line (it is a title only)', !crun.split('\n').some((l) => /^\s*run:/.test(l) && /inputs\.label/.test(l)));
+t('the label the engine builds is a plain token: lr<ledger>-i<issue>-a<try>-<model>', /^lr\d+-i\d+-a[12]-(sonnet|opus)$/.test('lr300-i201-a1-sonnet') && /`lr\$\{state\.id\}-i\$\{it\.issue\}-a\$\{a\.attempt\}-\$\{a\.model\}`/.test(read('scripts/claudeQueue.js') || ''));
+
 /* The rule is written down where Peter and the bots read it. */
 const platform = read('PLATFORM.md') || '';
 const plan = read('docs/plans/long-runs.md') || '';

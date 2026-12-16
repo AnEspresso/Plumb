@@ -230,11 +230,13 @@ Each has an automatic check that is part of the build, so that it is a test or a
 
 ## 12. Build order (one small PR each)
 
+Built 12/16 as four stacked steps (commits in this order): 1 the digest builder and docs, 2 the ledger and the engine, 3 the workflow, the guard and the `label` input, 4 the notifier. Two choices made while building: the engine finishes the run (and the digest is built) as soon as every item is done or stopped, not only at the window end, so a short run does not wait; and `claude-run.yml` got a `label` input (a title only) instead of `continue_branch`, which stays a later PR (the retry starts a new pull request from the saved branch and the engine closes the first one).
+
 1. Digest note rule and plain-words check, `scripts/longRunDigest.js` and its tests, plus these plan and `PLATFORM.md` updates. Docs and scripts only.
 2. The ledger and the engine script (new), tested with a fake `gh`: order, window rule, budget rule, overlap check, one retry, stop on limits, digest built. Tests first, and each shown failing on the empty version.
 3. `claude-queue.yml` (new), the guard update (two allowed starters, no secrets), and `claude-run.yml` model and branch inputs for the retry. A workflow change, so it needs the push token and Peter's eye.
 4. `claude-notify.yml`: send the digest, hold to 6 AM, hold item pushes while a long run is open, the weekly test line, "Late: digest". Updates the case table in `docs/plans/run-notifications.md`.
-5. Real-phone check (Peter): PM starts one 1-hour run with 2 small items. Peter checks that the "Long run started" push, the digest and the test line arrive on his phone and read clearly. Only then an overnight run. The first runs of the Grok routine are watched (Grok "code mode", 12/15, turns routines into scripts).
+5. Real-phone check (Peter): PM starts one 1-hour run with 2 small items (two small items that take about an hour; the window is set to 4 hours, because a window under 90 minutes is refused, since no item could start, and the digest comes as soon as the items are done, not at the window end). Peter checks that the "Long run started" push, the digest and the test line arrive on his phone and read clearly. Only then an overnight run. The first runs of the Grok routine are watched (Grok "code mode", 12/15, turns routines into scripts).
 
 Every step keeps the rollback in one line: `gh workflow disable claude-queue.yml` puts everything back to one item at a time, started by hand.
 

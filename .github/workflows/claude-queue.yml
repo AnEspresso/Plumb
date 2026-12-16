@@ -1,0 +1,90 @@
+name: Claude queue
+# The long-run engine (docs/plans/long-runs.md): works through a list of issues one after another inside a window, with
+# no one watching, and ends with ONE digest. Peter starts it by telling Projects Manager (PM), who runs this workflow once
+# (gh workflow run claude-queue.yml -f items="212, 214" -f window="overnight (until 6 AM)"). The form below is the backup
+# Peter can use himself: Actions, Claude queue, Run workflow. Set mode to "plan only" first to see what would run.
+#   - Run workflow (workflow_dispatch): opens the ledger issue (label long-run) and starts item 1. "plan only" prints the
+#     order, the model for each item, which items name the same files and whether the budget allows all of it, and starts
+#     nothing.
+#   - workflow_run: a "Claude run" or "Claude issue" ended. The engine reads the ledger, records how that item ended, then
+#     starts the next item, or builds the digest when there is none or the window is closed.
+#   - hourly: catches a run whose end event was lost, so the chain cannot stop silently.
+# It is one of only two workflows allowed to start a Claude run (the other is claude-resume.yml), so it is as narrow as
+# claude-resume.yml: its token is actions write (start claude-run.yml), checks read, contents read, issues write (the ledger
+# issue) and pull-requests write (close a pull request that the one retry replaced). It holds no secret, checks out only
+# main and runs main's scripts/claudeQueue.js. It never starts a run while another Claude run is waiting (a new one would
+# replace it), and starts one item at a time. The phone alerts and the digest delivery are claude-notify.yml's job: this
+# workflow holds neither the ntfy topic nor the webhook secret. scripts/workflowGuard.test.js fails if any of that widens
+# or if the hourly pass is removed.
+# Needs two repo variables (names only): CLAUDE_WEEKLY_RUN_MINUTES (the Claude run minutes Peter is happy to spend in a
+# week; without it a real start is refused) and SITEPLUMB_WORK_READY_URL (already set; the engine checks it exists).
+# Roll back in one step: gh workflow disable claude-queue.yml (everything goes back to one item at a time, started by hand).
+run-name: Claude queue ${{ github.event_name == 'workflow_run' && format('{0} {1}', github.event.workflow_run.name, github.event.workflow_run.id) || github.event_name }}
+on:
+  workflow_run:
+    workflows: ["Claude run", "Claude issue"]
+    types: [completed]
+  schedule:
+    - cron: '2 * * * *'
+  workflow_dispatch:
+    inputs:
+      items:
+        description: 'Issue numbers in the order to run, for example 212, 214, 215. At most 10.'
+        required: true
+        type: string
+      window:
+        description: 'How long the run may work. An item starts only if 90 minutes remain.'
+        type: choice
+        options: ['overnight (until 6 AM)', '4 hours', '8 hours', 'until a time I type']
+        default: 'overnight (until 6 AM)'
+      ends_at:
+        description: 'Only for "until a time I type": the end time in Detroit time, for example 05:30.'
+        required: false
+        type: string
+      day_off_tomorrow:
+        description: 'yes moves quiet hours to start at 11 PM instead of 10 PM.'
+        type: choice
+        options: ['no', 'yes']
+        default: 'no'
+      mode:
+        description: 'start begins the run. plan only shows what would run and starts nothing.'
+        type: choice
+        options: ['start', 'plan only']
+        default: 'plan only'
+
+permissions:
+  actions: write         # start claude-run.yml for the next item
+  checks: read           # the checks on an item's pull request
+  contents: read
+  issues: write          # the ledger issue, its label and the digest comment
+  pull-requests: write   # close the first pull request when the retry replaced it
+
+# One engine pass at a time, never cancelled, so an item cannot start twice and an end event is never dropped.
+concurrency:
+  group: claude-queue
+  cancel-in-progress: false
+
+jobs:
+  queue:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Work the long run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          EVENT_NAME: ${{ github.event_name }}
+          ITEMS: ${{ inputs.items }}
+          WINDOW: ${{ inputs.window }}
+          ENDS_AT: ${{ inputs.ends_at }}
+          DAY_OFF: ${{ inputs.day_off_tomorrow }}
+          MODE: ${{ inputs.mode }}
+          WEEKLY_MINUTES: ${{ vars.CLAUDE_WEEKLY_RUN_MINUTES }}
+          PING_URL: ${{ vars.SITEPLUMB_WORK_READY_URL }}
+        run: node scripts/claudeQueue.js
