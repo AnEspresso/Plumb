@@ -61,10 +61,10 @@ const EXPECT = {
   never_started:    { pushes: [['never_started', 'Run cancelled before it started', 4]], wakes: [] },
   gate_refused:     { pushes: [['gate_refused', 'Claude run not started', 4]], wakes: [] },
   unreadable:       { pushes: [['unreadable', 'Claude run ended', 4]], wakes: [] },
-  pr_open:          { pushes: [], wakes: [] },
+  pr_open:          { pushes: [], wakes: ['pr_open'] },   // 12/16 4:11 PM: every finished run wakes the coordinator once
   not_claude:       { pushes: [], wakes: [] },
-  idle_nothing:     { pushes: [['idle', 'Claude is idle', 3]], wakes: [] },
-  idle_waiting:     { pushes: [['idle', 'Claude is idle', 3]], wakes: [] },
+  idle_nothing:     { pushes: [['idle', 'Claude is idle', 3]], wakes: ['pr_open'] },
+  idle_waiting:     { pushes: [['idle', 'Claude is idle', 3]], wakes: ['pr_open'] },
   failed_then_idle: { pushes: [['run_failed', 'Run failed: ', 4], ['idle', 'Claude is idle', 3]], wakes: ['failed'] },
   auto_merged:      { pushes: [['auto_merged', 'Merged: ', 2]], wakes: ['auto_merged'] },
   merged_by_peter:  { pushes: [], wakes: [] },
@@ -78,14 +78,14 @@ const EXPECT = {
   // notify-build-2: denials, usage limit, sign-in, automatic retry, and the new sweep rows (items 2, 5, 7 to 11)
   usage_limit:      { pushes: [['usage_limit', 'Claude hit its usage limit: ', 4]], wakes: [] },
   auth_failed:      { pushes: [['auth_failed', 'Claude could not sign in: ', 4]], wakes: [] },
-  denied_with_pr:   { pushes: [['denied', 'Claude was denied 2 tool calls: ', 4]], wakes: [] },
+  denied_with_pr:   { pushes: [['denied', 'Claude was denied 2 tool calls: ', 4]], wakes: ['pr_open'] },
   denied_no_push:   { pushes: [['no_push', 'Stopped, no PR: ', 4]], wakes: ['no_pr'] },
   run_failed_retrying: { pushes: [['run_failed', 'Run failed: ', 4]], wakes: [] },
   no_push_retrying: { pushes: [['no_push', 'Stopped, no PR: ', 4]], wakes: [] },
   queued_runner:    { pushes: [['not_started', 'Run has not started', 4]], wakes: [] },
   reminder_2h:      { pushes: [['reminder', 'Still waiting for your OK: ', 3]], wakes: [] },
   reminder_6h:      { pushes: [['reminder', 'Still waiting for your OK: ', 3]], wakes: [] },
-  conflict:         { pushes: [['conflict', 'Conflict with main: ', 4]], wakes: [] },
+  conflict:         { pushes: [['conflict', 'Conflict with main: ', 4]], wakes: ['conflict'] },
   behind:           { pushes: [['behind', 'Behind main: ', 3]], wakes: [] },
   idle_hour_later:  { pushes: [], wakes: [] },
   resume_failed:    { pushes: [['resume_failed', 'Claude resume could not start a Claude run', 4]], wakes: [] },
@@ -563,6 +563,116 @@ const EXPECT = {
     await go(rdy, { cap, env: { DRY_RUN: '1' } });
     return cap.wakes.length === 0;
   })());
+
+  /* ---------------- 10. Every finished run wakes the coordinator, and so does work that stopped (Peter, 12/16 4:11 PM ET) ----------------
+   * "Runs need to be followed through and I need to be updated when work stops." Run 49823604039 ended with draft #284 and
+   * notify logged `run 49823604039: pr_open` and only buzzed the phone; run 49859789891 ended with draft #285 the same way,
+   * and #285 then went CONFLICTING with nobody told. pr_open, the idle state and a conflict were phone-only rows. */
+  const CASE = (id) => notify.CASES.find((x) => x.id === id);
+  const W_SHA = 'd4'.repeat(20);
+  const W_SHA2 = 'e5'.repeat(20);
+  const greenAt = (from) => [{ name: 'qa', status: 'completed', conclusion: 'success', started_at: new Date(from - 12 * 60000).toISOString(), completed_at: new Date(from - 3 * 60000).toISOString() }];
+  const draftPr = (n, sha, extra) => Object.assign({ number: n, url: `https://github.com/o/r/pull/${n}`, title: 'Team-only Field Notes photos', isDraft: true, state: 'OPEN', headRefName: `claude/photos-${n}`, headRefOid: sha, createdAt: new Date(DAY - 40 * 60000).toISOString(), mergeable: 'MERGEABLE', labels: [] }, extra || {});
+  const nothingRunning = (w) => { w.workflowRuns['claude-run.yml'] = (w.workflowRuns['claude-run.yml'] || []).filter((r) => r.status === 'completed'); return w; };
+  const realWakes = (cap) => cap.wakes.filter((b) => b.status !== 'alert');
+  const noticesOf = (logs) => logs.map((l) => /^::notice title=([^:]+)::(.*)$/.exec(l)).filter(Boolean).map((m) => ({ title: m[1], message: m[2], annotation_level: 'notice', path: '.github' }));
+
+  { // a run that ends as pr_open: exactly one webhook POST
+    const r = await go(CASE('pr_open'));
+    const hooks = realWakes(r.cap);
+    t('run end pr_open: exactly one webhook POST, status pr_open, with the pull request link (it was phone-only, so #284 woke nobody)',
+      hooks.length === 1 && hooks[0].status === 'pr_open' && hooks[0].pr_url === 'https://github.com/o/r/pull/12' && /\/actions\/runs\/111$/.test(hooks[0].run_url || ''), JSON.stringify(hooks));
+    const w = nothingRunning(clone(CASE('pr_open').world));
+    w.prs[0].isDraft = true; w.prs[0].mergeable = 'MERGEABLE'; w.prs[0].labels = []; w.checkRuns[SHA1_OF(CASE('ready'))] = greenAt(DAY);
+    w.prs.push(draftPr(40, W_SHA)); w.checkRuns[W_SHA] = greenAt(DAY);
+    const r2 = await go(CASE('pr_open'), { world: w });
+    const h2 = realWakes(r2.cap);
+    t('run end pr_open with nothing else running and a green draft waiting: still exactly ONE webhook POST (the idle wake folds into it)', h2.length === 1 && h2[0].status === 'pr_open', JSON.stringify(h2.map((b) => b.status)));
+    // What GitHub keeps from that pass: the notify run titled with the run id, and its ::notice lines as job annotations.
+    const nr = { id: 4997, name: 'Claude notify', event: 'workflow_run', status: 'completed', conclusion: 'success', run_attempt: 1, display_title: 'Claude notify Claude run 111', created_at: new Date(DAY - 60000).toISOString() };
+    w.workflowRuns['claude-notify.yml'].push(nr); w.runs[4997] = nr; w.jobs[4997] = [{ id: 49971, name: 'notify', status: 'completed', conclusion: 'success', steps: [] }]; w.annotations[49971] = noticesOf(r2.logs);
+    const r3 = await go(CASE('pr_open'), { world: w });
+    t('the same run end a second time (a notify re-run, same run id): no second POST', realWakes(r3.cap).length === 0, JSON.stringify(realWakes(r3.cap).map((b) => b.status)));
+  }
+
+  { // the idle state with a waiting draft: one POST, the same state again none, a changed set one more
+    const env = { EVENT_NAME: 'workflow_run', REPO: 'o/r', WF_NAME: 'SitePlumb QA', WF_ID: '7001', WF_ATTEMPT: '1', WF_CONCLUSION: 'success', WF_HEAD_BRANCH: 'claude/photos-40', WF_HEAD_SHA: W_SHA, NOTIFY_RUN_ID: '5000' };
+    const c = { env, world: CASE('ready').world, now: DAY };
+    const w = clone(c.world); w.prs = [draftPr(40, W_SHA)]; w.checkRuns = { [W_SHA]: greenAt(DAY) };
+    const r1 = await go(c, { world: w });
+    const h1 = realWakes(r1.cap);
+    t('idle: a draft turns green with no Claude run running or queued: the phone push AND one webhook POST, status idle, naming the draft',
+      r1.res.pushes.some((p) => p.row === 'ready') && h1.length === 1 && h1[0].status === 'idle' && h1[0].pr_url === 'https://github.com/o/r/pull/40' && /#40/.test(h1[0].note || ''), JSON.stringify(h1));
+    const r2 = await go(c, { world: w });
+    t('idle: the same waiting set again sends no webhook POST', realWakes(r2.cap).length === 0, JSON.stringify(realWakes(r2.cap)));
+    const sw = { env: { EVENT_NAME: 'schedule', REPO: 'o/r', NOTIFY_RUN_ID: '5000' }, world: w, now: DAY };
+    const r3 = await go(sw, { world: w });
+    t('idle: the hourly sweep over the same waiting set sends no webhook POST either', realWakes(r3.cap).length === 0, JSON.stringify(realWakes(r3.cap)));
+    w.prs.push(Object.assign(draftPr(41, W_SHA2), { mergeable: 'CONFLICTING', labels: [{ name: 'hold' }] }));
+    t('idle: a pull request labeled hold is not part of the waiting set', realWakes((await go(sw, { world: w })).cap).length === 0);
+    w.prs[1].labels = []; w.prs[1].mergeable = 'MERGEABLE'; w.checkRuns[W_SHA2] = [Object.assign(greenAt(DAY)[0], { conclusion: 'failure' })];
+    w.comments[41] = [{ body: notify.MARKER(W_SHA2, 'fail') }];
+    const r4 = await go(sw, { world: w });
+    t('idle: the set changes (a second pull request now has failed checks): one more webhook POST from the sweep, naming both', realWakes(r4.cap).length === 1 && realWakes(r4.cap)[0].status === 'idle' && /#40/.test(realWakes(r4.cap)[0].note) && /#41/.test(realWakes(r4.cap)[0].note), JSON.stringify(realWakes(r4.cap)));
+    t('idle: and the sweep after that sends none', realWakes((await go(sw, { world: w })).cap).length === 0);
+    const busyW = clone(w); busyW.comments = {}; busyW.workflowRuns['claude-run.yml'] = [{ id: 9001, name: 'Claude run', status: 'in_progress', conclusion: null, run_attempt: 1, created_at: new Date(DAY - 5 * 60000).toISOString(), run_started_at: new Date(DAY - 5 * 60000).toISOString(), updated_at: new Date(DAY).toISOString(), html_url: 'https://github.com/o/r/actions/runs/9001', display_title: 'Claude run', event: 'workflow_dispatch' }];
+    t('idle: while a Claude run is running nothing is idle, so no idle POST', !realWakes((await go(sw, { world: busyW })).cap).some((b) => b.status === 'idle'));
+    const okW = clone(w); okW.comments = {}; okW.prs = [Object.assign(draftPr(42, W_SHA), { isDraft: false })];
+    okW.comments[42] = [{ body: notify.MARKER(W_SHA, 'pass') }];
+    t('idle: a green pull request that only waits for Peter\'s OK is not waiting on the coordinator (its ready wake already went)', realWakes((await go(sw, { world: okW })).cap).length === 0);
+    const failW = clone(w); failW.comments = {};
+    const rf = await go(c, { world: failW, deps: { webhook: async (b) => ({ ok: b.status !== 'idle', code: b.status === 'idle' ? 502 : 200 }) } });
+    t('idle: a refused idle POST tells the phone, turns the step red and writes no marker, so the next pass tries again',
+      rf.res.code === 1 && rf.res.pushes.some((p) => p.row === 'wake_failed') && !JSON.stringify(failW.comments).includes('idle='), JSON.stringify(failW.comments));
+    t('idle: then the next pass sends it', realWakes((await go(sw, { world: failW })).cap).map((b) => b.status).join() === 'idle');
+  }
+
+  { // a pull request turning CONFLICTING: one conflict POST with its link, once per head commit
+    const cf = CASE('conflict');
+    const w = clone(cf.world);
+    const r1 = await go(cf, { world: w });
+    const h1 = realWakes(r1.cap);
+    t('conflict: one webhook POST, status conflict, with the pull request link (#285 went conflicting and nothing noticed)', h1.length === 1 && h1[0].status === 'conflict' && h1[0].pr_url === 'https://github.com/o/r/pull/32', JSON.stringify(h1));
+    t('conflict: the next sweep over the same head commit sends none', realWakes((await go(cf, { world: w })).cap).length === 0);
+    w.prs[0].headRefOid = '7'.repeat(40);
+    w.checkRuns['7'.repeat(40)] = greenAt(DAY - 300 * 60000);
+    w.comments[32].push({ body: notify.MARKER('7'.repeat(40), 'pass') });
+    t('conflict: a new head commit that still conflicts posts once more', realWakes((await go(cf, { world: w })).cap).map((b) => b.status).join() === 'conflict');
+  }
+
+  { // a pm-plan-review retry produces no POST, even with nothing running and a draft waiting
+    for (const id of ['no_push_retrying', 'run_failed_retrying', 'no_push']) {
+      const c = CASE(id);
+      const w = nothingRunning(asReview(c));
+      w.prs.push(draftPr(40, W_SHA)); w.checkRuns[W_SHA] = greenAt(DAY);
+      const r = await go(c, { world: w });
+      t(`a pm-plan-review run (${id}) with nothing else running and a green draft waiting: no webhook POST (#281 kept)`, realWakes(r.cap).length === 0 && r.res.pushes.length >= 1, JSON.stringify(realWakes(r.cap)));
+    }
+  }
+
+  { // late replays of runs already pinged send nothing
+    const lc = CASE('late_run_end');
+    const evEnv = { EVENT_NAME: 'workflow_run', REPO: 'o/r', WF_NAME: 'Claude run', WF_ID: '301', WF_ATTEMPT: '1', WF_CONCLUSION: 'failure', WF_HEAD_BRANCH: 'main', WF_HEAD_SHA: 'c3'.repeat(20), NOTIFY_RUN_ID: '4998' };
+    const asGithubAnnotations = (w, logs) => { w.jobs[4998] = [{ id: 49981, name: 'notify', status: 'completed', conclusion: 'failure', steps: [] }]; w.annotations[49981] = noticesOf(logs); };
+    // 1) The run-end notify run sent the push and the wake, then went red for another reason (here: the idle wake was refused).
+    const w = clone(lc.world);
+    const ev = await go({ env: evEnv, world: w, now: lc.now }, { world: w });
+    t('replay fixture: the run-end pass sent the phone push and the failed wake once', ev.res.pushes.some((p) => p.row === 'run_failed' && p.sent) && realWakes(ev.cap).map((b) => b.status).join() === 'failed', JSON.stringify(realWakes(ev.cap)));
+    t('replay fixture: what it sent is written as job annotations (::notice lines), never with a secret', noticesOf(ev.logs).length >= 2 && !ev.logs.join('\n').includes(TOPIC));
+    asGithubAnnotations(w, ev.logs);
+    const late = await go(lc, { world: w });
+    t('late replay of a run that was already pinged (its notify run went red anyway): no webhook POST and no second phone push', realWakes(late.cap).length === 0 && !late.res.pushes.some((p) => p.row === 'run_failed'), JSON.stringify({ wakes: realWakes(late.cap), pushes: late.res.pushes.map((p) => p.title) }));
+    // 2) The push was refused (ntfy and the fallback both down) but the wake went: the replay re-sends only the push.
+    const w2 = clone(lc.world);
+    const ev2 = await go({ env: evEnv, world: w2, now: lc.now }, { world: w2, cap: capture(false) });
+    t('replay fixture: ntfy refused, the wake went, the step is red', ev2.res.code === 1 && realWakes(ev2.cap).map((b) => b.status).join() === 'failed');
+    asGithubAnnotations(w2, ev2.logs);
+    const late2 = await go(lc, { world: w2 });
+    t('late replay after a refused push: the phone push goes again (late) and the coordinator is NOT woken a second time', late2.res.pushes.some((p) => p.row === 'run_failed' && /^Late: /.test(p.title)) && realWakes(late2.cap).length === 0, JSON.stringify(realWakes(late2.cap)));
+    // 3) Nothing was recorded (the first pass never ran): the replay still sends everything, as before.
+    const late3 = await go(lc);
+    t('late replay of a run end nobody sent: the push and the wake both go (unchanged)', late3.res.pushes.some((p) => p.row === 'run_failed') && realWakes(late3.cap).map((b) => b.status).join() === 'failed');
+  }
 
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   process.exit(fails ? 1 : 0);
