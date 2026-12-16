@@ -10,13 +10,33 @@ This file is app-neutral. A new app's repo copies it unchanged and keeps it curr
 
 Peter approves every merge. Bots never push to `main`, never merge their own work, never force-push, never publish rules and never deploy.
 
+## Who does what
+
+Work goes to whoever does it best, inside Peter's two subscriptions: Grok Bot (a weekly usage allowance, spent by every wake of a bot) and Claude (a $20 plan with a 5-hour and a weekly limit, plus a $500 Claude Duet credit until Jan 8, 2027; whether the credit covers runs on GitHub is not confirmed, so nothing counts on it yet). Spend Claude on code and Grok Bot only on talking to Peter.
+
+| Participant | Strengths | Weaknesses | Route to it |
+|---|---|---|---|
+| **Claude Code on GitHub** (`claude-run.yml`) | Writes and tests code, follows the repo rules, makes a plan or a recommendation in plain words, resolves a conflict by merging `main`, works unattended for up to 75 minutes | Cannot see a real phone, so layout and tap-target bugs need Peter. No memory between runs except what is in the repo. Stops at the usage limit it shares with Peter's own use. Cannot merge, deploy, publish rules or start another workflow. A weak brief gives weak work | All code, tests, docs, plans and the written recommendation for each pull request. Sonnet by default, Opus for hard work and for the one fix retry |
+| **GitHub** (Actions, checks, `claude-notify.yml`, `claude-resume.yml`) | Always on, free of Grok usage, starts workflows by itself, so it still alerts when a run dies. Runs the required checks and the queue | No judgment. Scheduled runs are often 10 to 30 minutes late and can be dropped. Events made with the job token start nothing. One waiting run per queue. A job lasts 6 hours at most. Uses Actions minutes. Scheduled workflows stop after 60 days without activity | Checks, the order of items, the window and budget rules, every phone alert, the end-of-window digest, retries |
+| **Projects Manager (PM)** (Grok Bot) | Talks with Peter in one voice. Launches a run, relays a decision or a merge OK, keeps the run log | Every turn costs Grok usage. Can wake late or not at all, as on 12/15. Writes no code. Cannot see a run's inside | As little as possible: launch a run when Peter asks, relay a merge OK, take a decision Peter gives it. Not polling, not chaining a long run, not alerts |
+| **dr eggbot v2** (Grok Bot) | Designs and reviews the bot side: roles, prompts, routines. Keeps the Grok Bot section below current with PM | Costs Grok usage. Works outside the repo, so its changes drift unless they ship as a small Claude PR. Writes no code | Any change to a routine, a ping, a bot role or a box job, then a small Claude PR that updates this file |
+| **Peter** | Decides, approves every merge, tests on a real phone, knows what a builder will accept | Asleep, busy or on site. His Claude use takes from the same limit as the runs | The merge yes or no, any money, sync, security rule, auth or offline brief, real-phone checks, renewing a token |
+
+Routing rules:
+
+1. If it is code, it is a Claude run. If it is an alert, GitHub sends it. If it is a question for Peter, a bot asks it once.
+2. A bot never does work that GitHub can do on its own. Anything that must reach Peter goes straight from GitHub to his phone.
+3. Long work (an overnight set of items) is chained by GitHub, with one digest at the end, not by PM waking once per item. This is planned and not built yet; the design is in `docs/plans/long-runs.md`. Until it is built, PM chains items as before.
+4. While a long run is open, no bot starts another Claude run without telling Peter, because a second run would take the one waiting slot and delay the chain.
+5. One decision per message to Peter, with the options and a recommendation marked "(recommended)".
+
 ## How a run is started, and the done ping
 
 - **By hand or by PM:** `gh workflow run claude-run.yml --ref main -f prompt="<the brief>" -f model=sonnet -f effort=high`. It only runs from `main`.
 - **By label:** the repo owner puts the `claude` label on a brief-complete issue and `.github/workflows/claude-issue.yml` checks its gates, then calls the same run workflow.
 - **By itself, twice:** `.github/workflows/claude-resume.yml` starts the one automatic retry, and starts a run that a usage limit blocked once the limit resets. It is the only workflow that starts a Claude run.
 
-When a run ends, the last job sends ONE done ping to the coordinator: a JSON post to the work-ready webhook, signed with a bearer secret. The first app's is named `SitePlumb work ready`; a new app names its own the same way. The body has `source`, `item`, `status`, `pr_url`, `checks`, `files`, `run_url`, and `final_message` (what Claude ended with, masked; kept whole up to 4000 characters, and a longer one is cut at the end of a sentence with a last line that links to the run page, where the step summary holds all of it), plus a `note` when the harness is doing something about the stop (a retry queued, a usage limit that resumes by itself, a sign-in error).
+When a run ends, the last job sends ONE done ping to the coordinator: a JSON post to the work-ready webhook, signed with a bearer secret. The first app's is named `SitePlumb work ready`; a new app names its own the same way. Since 12/15 (9:15 PM ET) that routine messages Peter directly instead of only waking PM, because on 12/15 it delivered to no one and woke PM late, and three ready pull requests went unreported until Peter asked. The body has `source`, `item`, `status`, `pr_url`, `checks`, `files`, `run_url`, and `final_message` (what Claude ended with, masked; kept whole up to 4000 characters, and a longer one is cut at the end of a sentence with a last line that links to the run page, where the step summary holds all of it), plus a `note` when the harness is doing something about the stop (a retry queued, a usage limit that resumes by itself, a sign-in error).
 
 - `status` is `ready`, `failed`, `no_pr` or `timeout`. After an auto-merge it is `auto_merged`. A message from the notifier that is only for PM to relay is `alert`; PM tells Peter and starts nothing.
 - `checks` is `pass`, `fail` or `none`. The verdict comes from the required checks only. Report-only checks (the nightly mutation job) are never waited for or counted.
@@ -109,7 +129,7 @@ This section is the one place the Grok side is written down. PM and dr eggbot ke
 
 ### Projects Manager (PM)
 
-Peter's single voice and the coordinator. It writes briefs, launches runs, takes done pings, chains items, relays merge OKs and decisions, and writes the run log and the problem file. It writes no code; code is always a Claude run.
+Peter's single voice and the coordinator. It writes briefs, launches runs, takes done pings, chains items, relays merge OKs and decisions, and writes the run log and the problem file. It writes no code; code is always a Claude run. Its turns cost Grok usage, so it does as little as possible (see "Who does what"). It is no longer the only listener for a done ping: the routine below reaches Peter on its own. A planned long run is chained by GitHub and not by PM.
 
 ### dr eggbot v2
 
@@ -130,10 +150,11 @@ Runs are GitHub-only (workflow edits too: since 12/15 a GitHub run pushes under 
 
 ### Pings and routines
 
-- The done-ping webhook, `SitePlumb work ready` for the first app: the one way a finished run wakes PM. Named only; the address and secret are in the secrets list above.
+- The done-ping webhook, `SitePlumb work ready` for the first app: the one way a finished run reaches the Grok side. **Changed 12/15 (9:15 PM ET): the routine now messages Peter directly** with what the ping says (ready, failed, no PR, timeout), so a coordinator that is slow to wake no longer hides a ready pull request. Whether PM also receives each ping, to chain the next item, is for PM and dr eggbot to confirm in the next change to this section. Named only; the address and secret are in the secrets list above.
+- The planned digest for a long run (not built yet, `docs/plans/long-runs.md`) uses this same routine once at the end of the window, with the full text. The routine only relays it to Peter and starts nothing.
 - One-time backstop routines: a timed check PM sets so a missed ping is caught. Each is set once, for one item, and removed when the item is done.
 - Quiet hours: ntfy is low priority from 10 PM to 6 AM Detroit. A done ping is not held at night, because chaining overnight is the point.
-- What wakes PM: a done ping, a backstop routine firing, or a message from Peter (or from dr eggbot relaying Peter). Nothing else.
+- What wakes PM: a backstop routine firing, a message from Peter (or from dr eggbot relaying Peter), and a done ping when PM is still set to receive it. Nothing else. The routine messaging Peter does not wake PM by itself.
 
 ### Grok usage
 
