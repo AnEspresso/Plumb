@@ -200,16 +200,16 @@ Labels: **Confirmed** means a command, probe or exact line shows it. **Suspected
 - **Acceptance test that fails first.** Unit test: `draftDeletedLine('inv', {data:{status:'draft', title:'X'}}, '7').note === ''`. Then flip the GAP after old lines are cleared.
 - **Tier.** Normal.
 
-### F12. Change-order and crew-reply pings go to builders who cannot see money
+### F12. The change-order check ping goes to builders who cannot see money
 
-- **What a real user would hit.** A teammate with no money access gets a phone notice when a homeowner approves a change order, naming it. Opening the app shows nothing more, but the notice already said it.
+- **What a real user would hit.** A teammate with no money access gets a phone notice "A change order needs a check" when the server finds a change order's numbers don't add up. Opening the app shows nothing more, but the notice already said it.
 - **Role affected.** Builder teammates without the money gate.
 - **Place.** Book.
-- **Launch blocker.** No, polish. **Severity:** Low. **Confirmed** by code (`functions/index.js:301` and `:437` send to `push.builderUids`, which does not check the money gate). L7, still open.
+- **Launch blocker.** No, polish. **Severity:** Low. **Confirmed** by code: the change-order check notice at `functions/index.js:437` sends to `push.builderUids`, which does not check the money gate, though `push.moneyBuilderUids` already exists (`functions/lib/push.js:153`, used at `:364`). The crew-reply ping at `:301` also uses `builderUids`; that one carries no money, so it is fine. L7, still open.
 - **Files.** `functions/lib/push.js`, `functions/index.js`.
-- **Suggested fix.** For money pushes, use a `moneyBuilderUids` helper that applies the same owner-or-gate test as `moneyOk()`. Functions only.
-- **Acceptance test that fails first.** Unit test: a house with a builder lacking the money gate; `moneyBuilderUids` leaves them out.
-- **Tier.** Normal.
+- **Suggested fix.** At `functions/index.js:437`, call `push.moneyBuilderUids` instead of `push.builderUids`. One line, functions only.
+- **Acceptance test that fails first.** Functions test: the receipts `notify` for a house with a builder lacking the money gate does not deliver to them.
+- **Tier.** Small.
 
 ### F13. No content security policy, and many raw onclick strings
 
