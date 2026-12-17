@@ -10,6 +10,8 @@ Files: `scripts/customer-check.mjs` (the command), `scripts/lib/customerCheck.cj
 ## Status: nothing runs it
 No workflow, schedule or cron runs it. It has never run against the live app or live Stripe. Peter approves the check before it is ever scheduled.
 
+2026-12-17 (ledger canary, batch 12/16c): the canary profile now has its own tests (pass on a matching paper trail, loud MISMATCH and exit 1 on a mismatched one, refusal of the production project). The after-deploy workflow step is not added yet, because the dedicated test project and its secrets below do not exist yet. Once they do, the next run adds the step and writes `recordPayment`.
+
 ## Safety, enforced in code and by the tests
 1. The ledger is append-only, so a test row is permanent. The target must be a dedicated test project with the whole word `test` or `qa` in its id. The production project is always refused, and so is an app address on siteplumb.com.
 2. Default is a dry run that sends nothing. A real run needs `SITEPLUMB_CHECK_RUN=yes`.

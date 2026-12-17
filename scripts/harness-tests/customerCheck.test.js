@@ -169,6 +169,34 @@ const CFG = { project: 'siteplumb-test', siteId: 'site-test-1', invoiceId: 'inv-
   code = await cc.main({ env: env({ SITEPLUMB_CHECK_RUN: 'yes' }), adapters: mB, log: (s) => outB.push(s) });
   t('main exits non-zero on a crash and never prints the password', code !== 0 && !outB.join('\n').includes(PW));
 
+  /* ---------- the post-release ledger canary profile (brief 12/9, batch 12/16c) ---------- */
+  /* The canary is the same core with SITEPLUMB_CHECK_PROFILE=canary. These prove, with mocks only, that the canary
+   * passes on a matching paper trail and fails loudly on a mismatched one, and that it says it is the canary. */
+  const CANARY = { SITEPLUMB_CHECK_RUN: 'yes', SITEPLUMB_CHECK_PROFILE: 'canary' };
+  const outC = []; const mC = mocks();
+  code = await cc.main({ env: env(CANARY), adapters: mC, log: (s) => outC.push(s) });
+  t('canary on a matching paper trail: exit 0 and a PASS line', code === 0 && outC.some((l) => /^PASS\b/.test(l)) && !outC.some((l) => /MISMATCH/.test(l)), outC.join(' | '));
+  t('canary names itself in the run line', outC.some((l) => /^RUN \(canary\)/.test(l)), outC.join(' | '));
+  let canaryRef = '';
+  const mR = mocks({ async recordPayment(a, c, p) { canaryRef = p.payRef; return { payRef: p.payRef, amountC: p.amountC }; } });
+  await cc.main({ env: env(CANARY), adapters: mR, log: () => {} });
+  t('the canary payment reference says canary, so its test row is easy to find', /^check-canary-/.test(canaryRef), canaryRef);
+  for (const [label, over] of [
+    ['paper trail one cent off', { async readHist(a, c) { return [{ kind: 'payment', payRef: c.payRef, amountC: c.amountC + 1 }]; } }],
+    ['paper trail line missing', { async readHist() { return []; } }],
+    ['paper trail line written twice', { async readHist(a, c) { const l = { kind: 'payment', payRef: c.payRef, amountC: c.amountC }; return [l, l]; } }]
+  ]) {
+    const o = []; const mm = mocks(over);
+    const cx = await cc.main({ env: env(CANARY), adapters: mm, log: (s) => o.push(s) });
+    t('canary on a ' + label + ': exit 1, a loud MISMATCH line, no PASS', cx === 1 && o.some((l) => /^MISMATCH\b/.test(l)) && !o.some((l) => /^PASS\b/.test(l)), cx + ' ' + o.join(' | '));
+  }
+  const mP = mocks();
+  code = await cc.main({ env: env(Object.assign({}, CANARY, { SITEPLUMB_TEST_PROJECT: 'plumb-467a0' })), adapters: mP, log: () => {} });
+  t('canary refuses the production project: exit 2, nothing called', code === 2 && mP.calls.length === 0, mP.calls.join());
+  const oN = [];
+  code = await cc.main({ env: env(CANARY), log: (s) => oN.push(s) });
+  t('canary with the real adapters refuses while the app write is not wired: exit 2, nothing sent', code === 2 && oN.some((l) => /^REFUSED\b/.test(l) && /not wired/.test(l)), code + ' ' + oN.join(' | '));
+
   /* ---------- the real adapters, against a fake fetch ---------- */
   const seen = [];
   const fakeFetch = async (url, init) => {
