@@ -2829,6 +2829,19 @@ await new Promise(r=>setTimeout(r,30));
 t('Try again asks Stripe again', $("__s3st.join()")==='billingCheckout,billingCheckout'&&$("document.getElementById('bfScrim').classList.contains('show')")===true);
 $("billStripeClose()");
 t('Close closes it', $("document.getElementById('bfScrim').classList.contains('show')")===false);
+// MB2 (audit Dec 16): a second Subscribe tap while the first is still waiting is ignored, and Try again still works after
+$("__s3st=[];window.__s3go=null;fnCall=function(n){__s3st.push(n);return new Promise(function(r){__s3go=r;});}");
+$("billCheckout();billCheckout()");
+await new Promise(r=>setTimeout(r,30));
+t('two Subscribe taps ask Stripe once', $("__s3st.join()")==='billingCheckout', $("__s3st.join()"));
+$("__s3go({})");
+await new Promise(r=>setTimeout(r,30));
+$("billStripeClose();__s3st=[];billCheckout()");
+await new Promise(r=>setTimeout(r,30));
+t('after an answer the next tap goes through', $("__s3st.join()")==='billingCheckout', $("__s3st.join()"));
+$("__s3go({})");
+await new Promise(r=>setTimeout(r,30));
+$("billStripeClose()");
 $("fnCall=function(n){__s3st.push(n);return Promise.resolve({url:'https://evil.example/pay'});}");
 $("billPortal()");
 await new Promise(r=>setTimeout(r,30));
@@ -4140,8 +4153,8 @@ t('start sheet says Add a house', $("String(renderStart)").indexOf("Add a house"
 t('scrim census is pinned', (function(){
   const ids=[];
   SRC.replace(/id="([^"]*Scrim)"/g,function(_,id){if(ids.indexOf(id)<0)ids.push(id);});
-  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim */
-  return ids.length===74&&leave.every(function(id){return ids.indexOf(id)>=0;});
+  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim. 2.599.0: +1, qbScrim */
+  return ids.length===75&&leave.every(function(id){return ids.indexOf(id)>=0;});
 })());
 t('chips center their label', SRC.indexOf('justify-content:center')>=0&&SRC.indexOf('#fieldKindChips .chip')>=0);
 t('pickers say house not site', SRC.indexOf("title:'Which house?'")>=0&&SRC.indexOf("title:'Which site?'")<0);
@@ -5232,7 +5245,7 @@ await (async function(){
   const r1=b1&&b1[1].d;
   t('proof: the id is selId-tappedAt and tappedAt is the sel approvedAt',!!r1&&b1[1].path==='sites/sok1/selok/951-'+b1[0].d.data.approvedAt&&r1.tappedAt===b1[0].d.data.approvedAt&&r1.data.selId==='951');
   t('proof: priceC is integer cents ($2,200 is 220000), no float dollars',!!r1&&r1.data.priceC===220000&&Number.isInteger(r1.data.priceC)&&r1.data.price===undefined&&r1.data.allowanceC===undefined);
-  t('proof: who, server time and the snapshot ride along',!!r1&&r1.data.approvedBy==='Ana Ruiz'&&r1.byUid==='uH'&&raw1&&raw1.at==='SERVER_TS'&&typeof raw1.at!=='number'&&/^2\.5\d\d\.0/.test(r1.appV)&&r1.data.item==='Sim proof fireplace'&&r1.data.cat==='Mechanical'&&r1.data.room==='Great room'&&r1.data.spec.finish==='Black'&&r1.data.specCustom[0].value==='Oak',JSON.stringify(r1));
+  t('proof: who, server time and the snapshot ride along',!!r1&&r1.data.approvedBy==='Ana Ruiz'&&r1.byUid==='uH'&&raw1&&raw1.at==='SERVER_TS'&&typeof raw1.at!=='number'&&/^\d+\.\d+\.\d+$/.test(r1.appV)&&r1.appV===String($("PLUMB_VERSION")).split(' ')[0]&&r1.data.item==='Sim proof fireplace'&&r1.data.cat==='Mechanical'&&r1.data.room==='Great room'&&r1.data.spec.finish==='Black'&&r1.data.specCustom[0].value==='Oak',JSON.stringify(r1));
   t('proof: approved here once the server took it, with the usual toast',sel(951).approved===true&&$("__sk.toasts[__sk.toasts.length-1]")==='Approved. Thank you.');
   t('proof: a record is never given a dollar price or a flat number for at on any write',$("__sk.batches.every(function(b){return b.every(function(x){return JSON.stringify(x.d).indexOf('\"price\":')<0||x.path.indexOf('/sel/')>0;});})"));
   await go(952);await go(953);
@@ -8802,8 +8815,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.597.0 and A homeowner OK on a change order says it is sending",/^2\.597\.0 - A homeowner OK on a change order says it is sending$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.597.0'&&/CACHE\s*=\s*'plumb-v2\.597\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.600.0 and Two Subscribe taps open one payment page, and a second plan is ended and refunded",/^2\.600\.0 - Two Subscribe taps open one payment page, and a second plan is ended and refunded$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.600.0'&&/CACHE\s*=\s*'plumb-v2\.600\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9042,6 +9055,69 @@ t('pitch-a uses the app\'s words: Saved · live (not Synced · live)',pitch.inde
 t('pitch-a says notes and photos work with no signal, and that invoices and approvals wait',pitch.indexOf('Notes and photos work with no signal.')>=0&&pitch.indexOf('Your notes and photos work with no signal.')>=0&&/Sending an invoice and a homeowner’s approval wait for a bar of signal/.test(pitch));
 t('switch says sending waits for signal',swp.indexOf('Notes and photos with no signal')>=0&&/Invoices and approvals wait for signal/.test(swp));
 t('the .gitignore keeps the untracked secrets folder out',/^\.secrets\/$/m.test(fs.readFileSync(path.join(__dirname,'..','.gitignore'),'utf8')));
+
+/* ── 9. C1 (#290, audit launch-readiness-crew-homeowner-offline C1): a photo still on the phone ──
+   The note text goes up on one bar of signal, the photo is bigger and still waiting. Before, the pill said Saved · live
+   (it asked only Sync.unsentHouses) and Sign out did not ask, so a crew closed the app or signed out with the photo unsent. */
+await $("__bs.boot(['bsA','bsB'])");
+$(`(function(){window.__c1={st:window.firebase&&window.firebase.storage,q:localStorage.getItem(CloudFiles.KEY),fl:CloudFiles.flush};
+  if(window.firebase)delete window.firebase.storage;   /* Storage cannot be reached: the photo waits (CloudFiles.ready is false) */
+  localStorage.removeItem(CloudFiles.KEY);clearTimeout(CloudFiles._retryT);return true;})()`);
+$("window.__bsOn=false;state.activeId='bsA';P().items.push({id:30,cap:'damage at sill',photoId:'phC1',area:'Basement',crew:'',issue:true,sw:'dove',t:30,day:0,share:true,by:'Mike'});P().nextId=31;CloudFiles.queue('photos','bsA','phC1');persist();true");
+t('C1 setup: no signal, the note and its photo wait on the phone',bsPill()==='Offline · saved here'&&$("CloudFiles._q().length")===1,bsPill()+' '+$("localStorage.getItem(CloudFiles.KEY)"));
+$("window.__bsOn=true;window.dispatchEvent(new window.Event('online'));true");
+await bsSleep(1300);
+t('C1 setup: signal back, the note text went up, no house is unsent, and the photo is still waiting',$("__bs.w.indexOf('items/30 damage at sill')>=0")&&$("Sync.unsentHouses().length")===0&&$("CloudFiles._q().filter(function(e){return e.id==='phC1'&&!e.done&&!e.failed;}).length")===1,$("__bs.w.join()")+' '+$("localStorage.getItem(CloudFiles.KEY)"));
+t('C1: with a photo still waiting to send, the pill does not read Saved · live',bsPill()!=='Saved · live',bsPill());
+t('C1: the pill says the photo is still sending (placeholder words for Agency)',bsPill()==='Sending 1 photo…',bsPill());
+// Sign out asks, and the question names the waiting photo
+const c1so=bsJ(`(function(){var o={};var L=window.liveSignOut,spy=[];document.getElementById('confirmScrim').classList.remove('show');
+  try{o.ask=signOutUnsent();L();o.open=document.getElementById('confirmScrim').classList.contains('show');o.title=document.getElementById('ocTitle').textContent;o.body=document.getElementById('ocBody').textContent;
+    o.stay=document.getElementById('ocGo').textContent;o.go=document.getElementById('ocCancel').textContent;
+    window.liveSignOut=function(x){spy.push(x===true?'sure':'ask');return Promise.resolve();};document.getElementById('ocCancel').click();o.anyway=spy.slice();
+  }catch(e){o.err=String(e&&e.message);}finally{window.liveSignOut=L;document.getElementById('confirmScrim').classList.remove('show');}return o;})()`);
+t('C1: Sign out asks first while a photo is still waiting to send',c1so.ask===true&&c1so.open===true&&c1so.title==='Sign out?',JSON.stringify(c1so));
+t('C1: the Sign out question mentions the waiting photo, with Stay signed in and Sign out anyway',/1 photo has not been sent yet/.test(c1so.body||'')&&c1so.stay==='Stay signed in'&&c1so.go==='Sign out anyway'&&JSON.stringify(c1so.anyway)==='["sure"]',JSON.stringify(c1so));
+// Sign out anyway keeps the photo: nothing deletes the blob or its place in the queue, and the same account sends it after signing back in
+const c1out=JSON.parse(await $(`(async function(){var o={dels:[]};var k={del:idbDel,clr:idbClear,dd:idbDelDoc,ld:window.load,sp:window.showSplash,ss:Data.setSession,ft:Notify.forgetToken,db:Sync.db,rm:localStorage.removeItem};
+  try{idbDel=function(x){o.dels.push('idbDel '+x);return Promise.resolve();};idbClear=function(){o.dels.push('idbClear');return Promise.resolve();};idbDelDoc=function(x){o.dels.push('idbDelDoc '+x);return Promise.resolve();};
+    window.load=function(){};window.showSplash=function(){};Data.setSession=function(){};Notify.forgetToken=function(){return Promise.resolve();};
+    localStorage.removeItem=function(key){if(key===CloudFiles.KEY)o.dels.push('queue');return k.rm.call(localStorage,key);};
+    await liveSignOut(true);
+    o.q=CloudFiles._q().filter(function(e){return e.id==='phC1'&&!e.done;}).map(function(e){return e.uid||'';});
+  }catch(e){o.err=String(e&&e.message);}
+  finally{idbDel=k.del;idbClear=k.clr;idbDelDoc=k.dd;window.load=k.ld;window.showSplash=k.sp;Data.setSession=k.ss;Notify.forgetToken=k.ft;Sync.db=k.db;localStorage.removeItem=k.rm;}
+  return JSON.stringify(o);})()`));
+t('C1: Sign out anyway keeps the photo on the phone (no blob deleted, still in the queue under its own account)',!c1out.err&&c1out.dels.length===0&&JSON.stringify(c1out.q)==='["uBS"]',JSON.stringify(c1out));
+await $("__bs.boot(['bsA','bsB'])");
+const c1pm="(typeof CloudFiles.pendingMine==='function'?CloudFiles.pendingMine():'missing')";
+t('C1: the same account signs back in: the photo counts as waiting again (it will be sent)',$(c1pm)===1,$(c1pm));
+t('C1: another account on the same phone is not held by that photo (it waits for its own account)',$("(function(){var u=Sync.uid;Sync.uid='uOtherC1';var n="+c1pm+";Sync.uid=u;return n;})()")===0);
+// the pill wakes when the queue changes, without waiting for a house save
+$("localStorage.removeItem(CloudFiles.KEY);setSync('synced');true");
+t('C1: with nothing waiting, the pill says Saved · live',bsPill()==='Saved · live',bsPill());
+$("CloudFiles.queue('photos','bsA','phC1b');CloudFiles.queue('photos','bsA','phC1c');true");
+await bsSleep(50);
+t('C1: adding photos moves the pill on its own, with the count',bsPill()==='Sending 2 photos…',bsPill());
+t('C1: a photo that failed, or one moving between folders on the server, is not counted as waiting',$("(function(){var q=CloudFiles._q();q[0].failed=true;q[1].from='live/sites/bsA/photos-team/phC1c';CloudFiles._save(q);var n="+c1pm+",all=typeof CloudFiles.pendingMine==='function'?CloudFiles.pendingMine(true):'missing';localStorage.removeItem(CloudFiles.KEY);return n+','+all;})()")==='0,1');
+// the photo goes up: the pill returns to Saved · live once it is done
+const c1up=JSON.parse(await $(`(async function(){var o={};var k={get:idbGet};
+  try{P().items.push({id:31,cap:'second photo',photoId:'phC1d',photoAud:'all',area:'Basement',crew:'',issue:false,sw:'dove',t:31,day:0,share:true,by:'Mike'});
+    await Sync._pushOne(P());setSync('synced');   /* the note is up first, as on a real phone */
+    CloudFiles.queue('photos','bsA','phC1d');await new Promise(function(r){setTimeout(r,30);});o.before=document.querySelector('.syncpill').textContent;
+    idbGet=function(x){return Promise.resolve(x==='phC1d'?new Blob(['x'],{type:'image/jpeg'}):undefined);};
+    window.firebase=window.firebase||{};window.firebase.storage=function(){return {ref:function(){return {put:function(){return Promise.resolve();}};}};};
+    await CloudFiles.flush();o.q=CloudFiles._q().length;await new Promise(function(r){setTimeout(r,1000);});   /* the upload's log line saves the book once */
+    o.after=document.querySelector('.syncpill').textContent;
+  }catch(e){o.err=String(e&&e.message);}finally{idbGet=k.get;clearTimeout(CloudFiles._retryT);}return JSON.stringify(o);})()`));
+t('C1: when the photo has gone up, the pill moves back to Saved · live by itself',c1up.before==='Sending 1 photo…'&&c1up.q===0&&c1up.after==='Saved · live',JSON.stringify(c1up));
+// coming back to the app tries the photos once more
+$("delete window.firebase.storage;window.__c1n=0;CloudFiles.flush=function(){window.__c1n++;return Promise.resolve();};true");
+await $("syncOnResume()");
+$("CloudFiles.flush=window.__c1.fl;true");
+t('C1: coming back to the app (visible again) tries to send waiting photos',$("window.__c1n")>=1,$("window.__c1n"));
+$(`(function(){var c=window.__c1;if(c.st)window.firebase.storage=c.st;else if(window.firebase)delete window.firebase.storage;
+  if(c.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,c.q);clearTimeout(CloudFiles._retryT);delete window.__c1;delete window.__c1n;return true;})()`);
 
 // put everything back
 await bsSleep(900);
@@ -9363,8 +9439,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.597.0 - A homeowner OK on a change order says it is sending with no apostrophe, semicolon or backslash",/^2\.597\.0 - A homeowner OK on a change order says it is sending/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.597.0'&&/CACHE\s*=\s*'plumb-v2\.597\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800187200000);
+t("11: version starts 2.600.0 - Two Subscribe taps open one payment page, and a second plan is ended and refunded with no apostrophe, semicolon or backslash",/^2\.600\.0 - Two Subscribe taps open one payment page, and a second plan is ended and refunded/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.600.0'&&/CACHE\s*=\s*'plumb-v2\.600\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800198000000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -9408,7 +9484,7 @@ S('2.571.0 QuickBooks sandbox or live is one setting');
 // not-connected toast names where the line really is (Settings → Workbench), not the stale "gear → Dev".
 try{
   const CODE=SRC.replace(/\/\*[\s\S]*?\*\//g,'');
-  t('2.571.0 the not-connected toast is Connect QuickBooks first (Settings → Workbench)',$("QB_NOT_CONNECTED")==='Connect QuickBooks first (Settings → Workbench)');
+  t('2.571.0 the not-connected toast is Connect QuickBooks first (since 2.599.0 it says Settings → QuickBooks, the Workbench is not open to paying builders)',$("QB_NOT_CONNECTED")==='Connect QuickBooks first (Settings → QuickBooks)');
   t('2.571.0 no "gear → Dev" wording is left in the app code',!/gear\s*(→|\\u2192|->)\s*Dev/.test(CODE));
   t('2.571.0 the toast points at real labels: the Settings row is Workbench and the gear is labelled Workbench',/SET_LIST_ROW\('Workbench','Storage, sync & diagnostics'/.test(SRC)&&/id="devDot"[^>]*aria-label="Open Workbench"/.test(SRC)&&/<div class="sec"><h2>QuickBooks<\/h2><\/div>\s*<div id="qbLine"/.test(SRC));
   t('2.571.0 env words: exactly production is Live, everything else is Sandbox (test company)',$("qbEnvWord('production')")==='Live'&&['sandbox','','Production','prod',undefined].every(v=>$("qbEnvWord("+JSON.stringify(v===undefined?null:v)+")")==='Sandbox (test company)'));
@@ -9421,12 +9497,66 @@ try{
   t('2.571.0 Workbench line, not connected: Connect QuickBooks, then the server mode',/>Connect QuickBooks<\/button><div class="mt-2">Sandbox \(test company\)<\/div>/.test(hn)&&/>Connect QuickBooks<\/button><div class="mt-2">Live<\/div>/.test(hnl)&&/>Connect QuickBooks<\/button>$/.test(h0),[hn,hnl,h0].join(' | ').slice(0,200));
   t('2.571.0 Money More row keeps its label and says where the costs go',/items\.push\(\{label:'Send new costs to QuickBooks',sub:qbSendSub\(_qbState\),fn:qbExportNow\}\)/.test(SRC)&&$("qbSendSub({env:'sandbox',company:'Sandbox Company US 066d'})")===$("QB_SANDBOX_SUB")&&$("QB_SANDBOX_SUB")==='Goes to the QuickBooks test company (sandbox), not your real books.'&&$("qbSendSub({env:'production',company:'Hollis Homes LLC'})")==='To Hollis Homes LLC.'&&$("qbSendSub({env:'production'})")==='');
   await $(`(async function(){var keep=fnCall;fnCall=function(){return Promise.resolve({ok:false,reason:'not-connected'});};_qbState={connected:true,env:'sandbox'};await qbExportNow();window.__t571=document.getElementById('toast').textContent;window.__t571s=_qbState;fnCall=keep;return true;})()`);
-  t('2.571.0 an export the server calls not-connected shows the toast and drops the stale connected state',$("window.__t571")==='Connect QuickBooks first (Settings → Workbench)'&&$("window.__t571s")===null,$("window.__t571"));
+  t('2.571.0 an export the server calls not-connected shows the toast and drops the stale connected state',$("window.__t571")==='Connect QuickBooks first (Settings → QuickBooks)'&&$("window.__t571s")===null,$("window.__t571"));
   $("delete window.__t571;delete window.__t571s;true");
   const QBO=fs.readFileSync(path.join(__dirname,'..','functions','lib','qbo.js'),'utf8');
   t("2.571.0 app and server agree on the one word: the server is live only when QB_ENV === 'production'",/process\.env\.QB_ENV === 'production' \? 'production' : 'sandbox'/.test(QBO)&&/function qbEnvWord\(env\)\{return env==='production'\?/.test(SRC));
   t('2.571.0 earlier guards stay: 2.568.0 openChoice, the qa.js clipped-text check, the 2.569.0 Field Notes i, and 2.570.0 no backdrop-filter + #topInset',/function openChoice/.test(SRC)&&/text clipped inside an ancestor/.test(fs.readFileSync(path.join(__dirname,'qa.js'),'utf8'))&&/S\('2\.569\.0/.test(fs.readFileSync(__filename,'utf8'))&&!/backdrop-filter\s*:/i.test(CODE.split('<style').slice(1).map(x=>x.split('</style>')[0]).join('\n'))&&/<div id="topInset" aria-hidden="true"><\/div>/.test(SRC));
 }catch(e){t('2.571.0 QuickBooks one setting: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+
+S('2.599.0 QuickBooks row in Settings for paying builders');
+// ── 2.599.0 (launch audit MB1, issue 291): the only Connect QuickBooks button lived in the Workbench, which only the owner, QA and granted emails can open,
+// so a paying builder could never connect. Settings now has a QuickBooks row for a live builder with Money (qbEligible), and it opens a small sheet with the
+// same connect, status and Disconnect calls. One switch (QB_SETTINGS_ROW_ON) keeps the row hidden from pilot builders until Intuit approves the production keys.
+// A crew, a homeowner and a builder without Money never see it. The new words are placeholders marked for Agency.
+try{
+  $("window.__q_am=appMode;window.__q_sr=Sync.ready;window.__q_cg=canGate;window.__q_da=devAllowed;window.__q_fn=fnCall;window.__q_st=_qbState;window.__q_sw=(typeof QB_SETTINGS_ROW_ON==='undefined')?null:QB_SETTINGS_ROW_ON;window.__q_ss=state.session");
+  const live=(money,dev)=>$("appMode=function(){return 'real';};Sync.ready=function(){return true;};canGate=function(k){return k==='moneyCo'?"+(money?'true':'false')+":true;};devAllowed=function(){return "+(dev?'true':'false')+";};_qbState=null");
+  const sw=on=>$("QB_SETTINGS_ROW_ON="+(on?'true':'false')+";true");
+  const settings=()=>{$("renderSettings()");return el('settingsBody').innerHTML;};
+  const hasRow=h=>/>QuickBooks<\/div>/.test(h)&&h.indexOf('openQbSheet()')>=0;
+  t('2.599.0 the switch is one boolean, named QB_SETTINGS_ROW_ON, and it ships off (hidden from pilot builders until the Intuit production review)',$("typeof QB_SETTINGS_ROW_ON")==='boolean'&&$("window.__q_sw")===false,$("window.__q_sw"));
+  t('2.599.0 the new words are placeholders marked for Agency',/PLACEHOLDER WORDS, Agency to rewrite/.test(SRC.split('const QB_NOT_CONNECTED')[0].slice(-1500)));
+  asBuilder();live(true,false);sw(false);
+  t('2.599.0 switch off: a live builder with Money sees no QuickBooks row',!hasRow(settings()));
+  sw(true);let h=settings();
+  t('2.599.0 switch on: a live builder with Money (not the owner account, not QA, no Workbench) sees the QuickBooks row, in the Company panel',hasRow(h)&&h.indexOf('<h2>Company</h2>')<h.indexOf('openQbSheet()')&&h.indexOf('openQbSheet()')<h.indexOf('<h2>This device</h2>'));
+  t('2.599.0 the row says Not connected before the server has answered',el('settingsBody').textContent.indexOf($("QB_WORDS.rowNone"))>0,h.replace(/<[^>]+>/g,' ').slice(0,400));
+  live(false,false);t('2.599.0 switch on: a builder without Money sees no QuickBooks row',!hasRow(settings()));
+  live(false,true);t('2.599.0 a builder without Money sees no row even when the Workbench is open to them',!hasRow(settings()));
+  live(true,false);$("appMode=function(){return 'demo';}");t('2.599.0 an Example build (demo) builder sees no row',!hasRow(settings()));
+  $("appMode=function(){return 'real';};Sync.ready=function(){return false;}");t('2.599.0 a builder whose cloud sync is not ready sees no row',!hasRow(settings()));
+  live(true,false);
+  for(const [who,go] of [['a crew',()=>asSub('QA Sub')],['a homeowner',()=>asClient('p1')]]){
+    go();const hh=settings();
+    t('2.599.0 '+who+' never sees the QuickBooks row, even with the switch on',!hasRow(hh)&&hh.indexOf('Connect QuickBooks')<0);
+    $("openQbSheet()");t('2.599.0 '+who+' cannot open the QuickBooks sheet',$("document.getElementById('qbScrim')&&document.getElementById('qbScrim').classList.contains('show')")!==true);
+  }
+  asBuilder();live(true,false);sw(true);
+  t('2.599.0 the Workbench keeps its own QuickBooks line for Peter',/<div class="sec"><h2>QuickBooks<\/h2><\/div>\s*<div id="qbLine"/.test(SRC)&&hasRow(settings()));
+  // not connected: the sheet offers Connect QuickBooks, and the tap asks the server for the sign-in link
+  $("window.__qCalls=[];fnCall=function(n,d){window.__qCalls.push(n);return Promise.resolve(n==='qbConnect'?{url:'https://appcenter.intuit.com/test'}:n==='qbStatus'?{connected:false,env:'sandbox'}:{ok:true});};window.__qOpen=window.open;window.open=function(u){window.__qOpened=u;return null;};true");
+  $("openQbSheet()");await new Promise(r=>setTimeout(r,40));
+  t('2.599.0 tapping the row opens the QuickBooks sheet, asks the server for the status, and shows Connect QuickBooks with the sandbox words',$("document.getElementById('qbScrim').classList.contains('show')")===true&&$("__qCalls.indexOf('qbStatus')")>=0&&/onclick="qbConnect\(\)">Connect QuickBooks<\/button>/.test(el('qbSheetLine').innerHTML)&&el('qbSheetLine').innerHTML.indexOf('Sandbox (test company)')>=0,el('qbSheetLine').innerHTML.slice(0,200));
+  await $("qbConnect()");
+  t('2.599.0 Connect QuickBooks in the sheet uses the same qbConnect call and opens the Intuit link',$("__qCalls.indexOf('qbConnect')")>=0&&$("window.__qOpened")==='https://appcenter.intuit.com/test');
+  // connected: the sheet and the row show the company and Disconnect
+  $("_qbState={connected:true,company:'Hollis Homes LLC',env:'production'};qbRenderLine()");
+  t('2.599.0 connected: the sheet shows Connected, the company, Live and Disconnect',/Connected<\/b> · Hollis Homes LLC · <span class="nw">Live<\/span>/.test(el('qbSheetLine').innerHTML)&&/onclick="qbDisconnect\(\)">Disconnect<\/button>/.test(el('qbSheetLine').innerHTML));
+  $("closeQbSheet()");h=settings();
+  t('2.599.0 connected: the Settings row names the company',hasRow(h)&&h.indexOf('Hollis Homes LLC')>=0&&$("document.getElementById('qbScrim').classList.contains('show')")===false);
+  $("_qbState={connected:true,company:'Sandbox Company US 066d',env:'sandbox'}");h=settings();
+  t('2.599.0 connected to the sandbox: the row says it is the test company, not the real books',h.indexOf('QuickBooks test company')>=0);
+  $("openQbSheet()");await $("qbDisconnect()");
+  t('2.599.0 Disconnect in the sheet uses the same qbDisconnect call and flips the sheet back to Connect QuickBooks',$("__qCalls.indexOf('qbDisconnect')")>=0&&/>Connect QuickBooks<\/button>/.test(el('qbSheetLine').innerHTML));
+  $("closeQbSheet()");
+  t('2.599.0 the sheet closes by its grip and by Escape like every sheet (MODAL_CLOSERS names it)',/qbScrim:'closeQbSheet'/.test(SRC));
+  // the words that sent people to the Workbench
+  t('2.599.0 the not-connected toast sends people to Settings, then QuickBooks, not the Workbench',/Settings/.test($("QB_NOT_CONNECTED"))&&/QuickBooks/.test($("QB_NOT_CONNECTED"))&&!/Workbench/.test($("QB_NOT_CONNECTED")),$("QB_NOT_CONNECTED"));
+  t('2.599.0 the server try-again page and the app toast agree on the place',/open Settings, then QuickBooks/.test(fs.readFileSync(path.join(__dirname,'..','functions','index.js'),'utf8'))&&/Settings → QuickBooks/.test($("QB_NOT_CONNECTED")));
+  // put the page back as it was
+  $("appMode=__q_am;Sync.ready=__q_sr;canGate=__q_cg;devAllowed=__q_da;fnCall=__q_fn;_qbState=__q_st;window.open=__qOpen;if(__q_sw!==null)QB_SETTINGS_ROW_ON=__q_sw;state.session=__q_ss;delete window.__qCalls;delete window.__qOpened;true");
+}catch(e){t('2.599.0 QuickBooks row in Settings: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
 
 S('2.572.0 titles clear of the iPhone status-bar edge');
 // ── 2.572.0 (PM-48): in the installed iPhone app iOS 26 draws its own soft fade (the "scroll pocket") under the status bar, from the inset

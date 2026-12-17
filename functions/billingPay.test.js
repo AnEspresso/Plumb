@@ -14,13 +14,48 @@ const S = require('./lib/stripe');
 const P = require('./lib/billingPay');
 const { deleteAccount } = require('./lib/deleteAccount');
 
+/* A Firestore-like db. runTransaction behaves like Firestore's: reads are checked at commit and the whole function
+   runs again when a doc it read was written meanwhile, so two calls at the same moment really race here. */
 function mem(seed) {
-  const docs = new Map(Object.entries(seed || {})); const log = [];
+  const docs = new Map(Object.entries(seed || {})); const log = []; const ver = new Map();
+  const put = (p, v, o) => { docs.set(p, o && o.merge ? Object.assign({}, docs.get(p) || {}, JSON.parse(JSON.stringify(v))) : JSON.parse(JSON.stringify(v))); ver.set(p, (ver.get(p) || 0) + 1); log.push(['set', p]); };
   const snap = (p) => ({ id: p.split('/').pop(), exists: docs.has(p), data: () => (docs.has(p) ? JSON.parse(JSON.stringify(docs.get(p))) : undefined) });
-  const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p),
-    set: async (v, o) => { docs.set(p, o && o.merge ? Object.assign({}, docs.get(p) || {}, JSON.parse(JSON.stringify(v))) : JSON.parse(JSON.stringify(v))); log.push(['set', p]); } });
-  return { docs, log, doc: (p) => ref(p) };
+  const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p), set: async (v, o) => put(p, v, o) });
+  const runTransaction = async (fn) => {
+    for (let i = 0; i < 5; i++) {
+      const reads = new Map(), writes = [];
+      const tx = { get: async (r) => { reads.set(r.path, ver.get(r.path) || 0); await null; return snap(r.path); },
+        set: (r, v, o) => { writes.push([r.path, v, o]); return tx; } };
+      const out = await fn(tx);
+      if ([...reads].every(([p, v]) => (ver.get(p) || 0) === v)) { for (const [p, v, o] of writes) put(p, v, o); return out; }
+    }
+    throw new Error('transaction contention');
+  };
+  return { docs, log, doc: (p) => ref(p), runTransaction };
 }
+/* a Stripe that keeps its payment pages: an Idempotency-Key replays the first answer, as Stripe does */
+function pagesStripe(o) {
+  const calls = [], pages = {}, byKey = new Map(); let k = 0;
+  const call = async (method, p, params, idem) => {
+    calls.push({ method, path: p, params: params || {}, idem: idem || null });
+    await null;
+    if (method === 'GET' && p === 'subscriptions') return { data: (o && o.subs) || [] };
+    if (method === 'POST' && p === 'customers') return { id: 'cus_1' };
+    if (method === 'POST' && p === 'checkout/sessions') {
+      if (idem && byKey.has(idem)) return byKey.get(idem);
+      const id = 'cs_' + (++k);
+      const cs = { id, url: 'https://checkout.stripe.com/c/pay/' + id, status: 'open', expires_at: params.expires_at };
+      pages[id] = cs; if (idem) byKey.set(idem, cs);
+      return cs;
+    }
+    const m = /^checkout\/sessions\/([A-Za-z0-9_]+)$/.exec(p);
+    if (method === 'GET' && m) { if (!pages[m[1]]) { const e = new Error('stripe 404'); e.status = 404; throw e; } return pages[m[1]]; }
+    throw new Error('unexpected ' + method + ' ' + p);
+  };
+  return { calls, pages, ready: true, mode: 'test',
+    post: (p, params, idem) => call('POST', p, params, idem), get: (p, params) => call('GET', p, params), del: (p, params) => call('DELETE', p, params) };
+}
+const made = (st) => st.calls.filter((c) => c.method === 'POST' && c.path === 'checkout/sessions');
 /* a fake Stripe: records each call, answers by path */
 function fakeStripe(answers, opt) {
   const calls = [];
@@ -146,6 +181,60 @@ const opt = (o) => Object.assign({ now: NOW, appUrl: APP, identityOf: async () =
     assert.ok(!st.calls.some((c) => c.path === 'checkout/sessions'));
     const st2 = fakeStripe(Object.assign({}, OK, { 'GET subscriptions': { data: [{ id: 'sub_1', status: 'canceled' }, { id: 'sub_2', status: 'incomplete_expired' }] } }));
     assert.ok((await P.checkout(db, st2, 'uOwner', 'o1', opt())).url, 'an old, ended plan doesn\'t block a new one');
+  }
+  /* ---------- MB2 (audit Dec 16): two Subscribe taps never make two payment pages ---------- */
+  {
+    /* phone first, laptop later: the second Subscribe gets the same page while Stripe still has it open */
+    const db = mem(base()); const st = pagesStripe();
+    const a = await P.checkout(db, st, 'uOwner', 'o1', opt());
+    const b = await P.checkout(db, st, 'uOwner', 'o1', opt({ now: NOW + 10 * 60e3 }));
+    assert.deepStrictEqual(b, a, 'the second Subscribe returns the same payment page');
+    assert.strictEqual(made(st).length, 1, 'one payment page is made, not two (audit P1 made cs_1 and cs_2)');
+    const held = db.docs.get('billingPrivate/o1').checkout;
+    assert.strictEqual(held.id, 'cs_1', 'the open page is kept server-only');
+    assert.strictEqual(held.url, a.url);
+    assert.strictEqual(held.expiresAt, NOW + P.CHECKOUT_LIFE_MS, 'with the time Stripe closes it');
+    assert.ok(!db.docs.get('billing/o1').checkout, 'never in the record the app reads');
+    assert.ok(st.calls.some((c) => c.method === 'GET' && c.path === 'checkout/sessions/cs_1'), 'Stripe is asked whether the page is still open');
+    const cs = made(st)[0];
+    assert.strictEqual(cs.params.expires_at, Math.floor((NOW + P.CHECKOUT_LIFE_MS) / 1000), 'a page left open closes in 35 minutes, not 24 hours');
+    assert.ok(P.CHECKOUT_LIFE_MS >= 31 * 60e3 && P.CHECKOUT_LIFE_MS <= 60 * 60e3, 'Stripe takes 30 minutes at the least');
+    assert.strictEqual(cs.idem, 'siteplumb-checkout-o1-1', 'the page has its own retry key');
+  }
+  {
+    /* two screens at the same moment */
+    const db = mem(base({ 'billingPrivate/o1': { customerId: 'cus_9' } })); const st = pagesStripe();
+    const [a, b] = await Promise.all([P.checkout(db, st, 'uOwner', 'o1', opt()), P.checkout(db, st, 'uOwner', 'o1', opt())]);
+    assert.ok(a.url && a.url === b.url, 'two Subscribe taps at once get one page: ' + a.url + ' and ' + b.url);
+    assert.strictEqual(Object.keys(st.pages).length, 1, 'Stripe made one payment page');
+    assert.ok(made(st).every((c) => c.idem === 'siteplumb-checkout-o1-1' && c.params.expires_at === made(st)[0].params.expires_at),
+      'a call that joins sends the same key and the same request, so Stripe answers with the same page');
+  }
+  {
+    /* the page closed (expired, or paid and the plan ended later): a new one */
+    const db = mem(base()); const st = pagesStripe();
+    await P.checkout(db, st, 'uOwner', 'o1', opt());
+    st.pages.cs_1.status = 'expired';
+    const b = await P.checkout(db, st, 'uOwner', 'o1', opt({ now: NOW + 5 * 60e3 }));
+    assert.strictEqual(b.url, 'https://checkout.stripe.com/c/pay/cs_2', 'a page Stripe closed is not reused');
+    assert.strictEqual(made(st)[1].idem, 'siteplumb-checkout-o1-2', 'and the new page gets a new key');
+    assert.strictEqual(db.docs.get('billingPrivate/o1').checkout.id, 'cs_2');
+    st.calls.length = 0;
+    const c = await P.checkout(db, st, 'uOwner', 'o1', opt({ now: NOW + 5 * 60e3 + P.CHECKOUT_LIFE_MS }));
+    assert.strictEqual(c.url, 'https://checkout.stripe.com/c/pay/cs_3', 'past its closing time: a new page');
+    assert.ok(!st.calls.some((x) => x.path === 'checkout/sessions/cs_2'), 'without asking Stripe about the old one');
+    delete st.pages.cs_3;
+    const d = await P.checkout(db, st, 'uOwner', 'o1', opt({ now: NOW + 6 * 60e3 + P.CHECKOUT_LIFE_MS }));
+    assert.strictEqual(d.url, 'https://checkout.stripe.com/c/pay/cs_4', 'a page Stripe no longer knows (the key changed from test to live) is closed, not a dead end');
+  }
+  {
+    /* a page that could not be made: Try again uses the same key, so a page Stripe did make is not made twice */
+    const db = mem(base()); const st = pagesStripe(); const post = st.post; let fail = true;
+    st.post = (p, params, idem) => { if (p === 'checkout/sessions' && fail) { fail = false; return post(p, params, idem).then(() => { throw new Error('stripe timeout'); }); } return post(p, params, idem); };
+    await assert.rejects(P.checkout(db, st, 'uOwner', 'o1', opt()), /stripe timeout/);
+    const r = await P.checkout(db, st, 'uOwner', 'o1', opt({ now: NOW + 20e3 }));
+    assert.strictEqual(r.url, 'https://checkout.stripe.com/c/pay/cs_1', 'the page Stripe made before the timeout comes back');
+    assert.strictEqual(Object.keys(st.pages).length, 1);
   }
   {
     const db = mem(base({ 'settings/billing': { mode: 'live', stripePrice: 'price_std', taxLine: true } })); const st = fakeStripe(OK);

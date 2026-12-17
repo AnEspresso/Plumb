@@ -2,12 +2,17 @@
      checkout: the company owner opens Stripe's payment page for the plan;
      portal:   the owner opens Stripe's card page (change card, see receipts, cancel);
      planOwned / cancelPlans: deleting the owner's account ends the plan now, with no refund (Agency item 11).
+   MB2 (Dec 16): checkout keeps the open payment page in billingPrivate/{org}.checkout and hands it out again.
    Stripe ids live only in billingPrivate/{org}, which no phone can read. The company's plan state (billing/{org}) is
    set by the Stripe webhook (a later PR); here only "ended on delete" is written. */
 'use strict';
 const ALWAYS_OPEN = ['subscribed', 'founding', 'pastDue'];
 const RUNNING = ['active', 'trialing', 'past_due', 'unpaid', 'incomplete'];
 const DEFAULT_APP = 'https://siteplumb.com/app/';
+/* MB2 (audit Dec 16): a payment page left open closes after 35 minutes (Stripe's least is 30; 5 more for clock
+   slack and for a call that joins a page being made), so a page the builder walked away from never blocks for a day. */
+const CHECKOUT_LIFE_MS = 35 * 60e3;
+const JOIN_MS = 2 * 60e3;   /* a page another call started making this recently is joined, not made again */
 
 const data = async (db, p) => { const s = await db.doc(p).get(); return (s.exists && s.data()) || null; };
 const appUrlOf = (o) => String((o && o.appUrl) || process.env.BILLING_APP_URL || DEFAULT_APP);
@@ -52,13 +57,40 @@ async function checkout(db, stripe, uid, orgId, o) {
     await db.doc('billingPrivate/' + orgId).set({ customerId, customerAt: now }, { merge: true });
     if ((await liveSubs(stripe, customerId)).length) return { error: 'already-subscribed' };
   }
+
+  /* MB2: one payment page per company at a time. Two Subscribe taps (two screens, or a retry) get the same page while
+     Stripe still has it open, so a builder can never pay two pages and start two plans. */
+  const held = priv.checkout;
+  if (held && held.id && held.url && typeof held.expiresAt === 'number' && held.expiresAt > now) {
+    let cur = null;
+    try { cur = await stripe.get('checkout/sessions/' + held.id); }
+    catch (e) { if (e && e.status !== 404) throw e; }   /* a page Stripe no longer knows (test key changed to live) is closed */
+    if (cur && cur.status === 'open') return { url: held.url };
+  }
+  /* Claim the next page in a transaction. A call that sees a page another call made meanwhile returns it; a call that
+     sees a page being made joins it with the same Idempotency-Key and the same request, and Stripe answers both with
+     one page. The webhook's second-plan check is the net under all of this. */
+  const ref = db.doc('billingPrivate/' + orgId);
+  const claim = await db.runTransaction(async (tx) => {
+    const c = ((await tx.get(ref)).data() || {}).checkout || {};
+    const fresh = typeof c.expiresAt === 'number' && c.expiresAt > now;
+    if (c.id && c.url && fresh && !(held && held.id === c.id)) return { url: c.url };
+    if (!c.id && fresh && typeof c.gen === 'number' && typeof c.claimedAt === 'number' && now - c.claimedAt < JOIN_MS) return c;
+    const next = { gen: (typeof c.gen === 'number' ? c.gen : 0) + 1, claimedAt: now, expiresAt: now + CHECKOUT_LIFE_MS, id: null, url: null };
+    tx.set(ref, { checkout: next }, { merge: true });
+    return next;
+  });
+  if (claim.url) return { url: claim.url };
+
   const app = appUrlOf(opt);
   const params = { mode: 'subscription', customer: customerId, client_reference_id: orgId,
     line_items: [{ price, quantity: 1 }],
     success_url: app + '?bill=done', cancel_url: app + '?bill=cancel',
+    expires_at: Math.floor(claim.expiresAt / 1000),
     metadata: { org: orgId }, subscription_data: { metadata: { org: orgId } } };
   if (st.taxLine === true) { params.automatic_tax = { enabled: true }; params.customer_update = { address: 'auto' }; }
-  const cs = await stripe.post('checkout/sessions', params);
+  const cs = await stripe.post('checkout/sessions', params, 'siteplumb-checkout-' + orgId + '-' + claim.gen);
+  await ref.set({ checkout: { gen: claim.gen, claimedAt: claim.claimedAt, expiresAt: claim.expiresAt, id: cs.id || null, url: cs.url || null } }, { merge: true });
   return { url: cs.url };
 }
 
@@ -106,4 +138,4 @@ async function cancelPlans(db, stripe, orgIds, o) {
   return { cancelled };
 }
 
-module.exports = { ALWAYS_OPEN, RUNNING, checkout, portal, planOwned, cancelPlans };
+module.exports = { ALWAYS_OPEN, RUNNING, CHECKOUT_LIFE_MS, checkout, portal, planOwned, cancelPlans };
