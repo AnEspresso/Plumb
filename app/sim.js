@@ -8826,8 +8826,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.602.0 and A free plan or notice that ends on a date now closes the extra houses that night",/^2\.602\.0 - A free plan or notice that ends on a date now closes the extra houses that night$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.602.0'&&/CACHE\s*=\s*'plumb-v2\.602\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.603.0 and First open with no signal keeps sign-in and sync, and reconnects when signal returns",/^2\.603\.0 - First open with no signal keeps sign-in and sync, and reconnects when signal returns$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.603.0'&&/CACHE\s*=\s*'plumb-v2\.603\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9450,8 +9450,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.602.0 - A free plan or notice that ends on a date now closes the extra houses that night with no apostrophe, semicolon or backslash",/^2\.602\.0 - A free plan or notice that ends on a date now closes the extra houses that night/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.602.0'&&/CACHE\s*=\s*'plumb-v2\.602\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800205200000);
+t("11: version starts 2.603.0 - First open with no signal keeps sign-in and sync, and reconnects when signal returns with no apostrophe, semicolon or backslash",/^2\.603\.0 - First open with no signal keeps sign-in and sync, and reconnects when signal returns/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.603.0'&&/CACHE\s*=\s*'plumb-v2\.603\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800208800000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -11542,6 +11542,15 @@ await (async function(){
   let MF=null;try{MF=require(path.join(__dirname,'moneyflows.js'));}catch(e){t('app/moneyflows.js loads',false,e&&e.message);}
   if(MF){const r=await MF.run({file:path.join(__dirname,'plumb.html'),t:t});
     t('money flows: ran to the end with no failed check ('+r.pass.length+' checks, '+r.known.length+' known money bugs)',r.fail.length===0&&r.fixed.length===0,r.fail.concat(r.fixed).slice(0,2).join(' | '));}
+})();
+
+await (async function(){
+  /* C5 (#266): the first open with no signal and the signal coming back: the worker keeps the sign-in and sync scripts,
+     a signed-in account reads Offline · saved here, the signal coming back reloads once (after typing), and the real app
+     never makes a device-only account. app/offlineboot.js boots its own page; the same open in real WebKit is
+     qa-offline.js in the engines job. */
+  let OB=null;try{OB=require(path.join(__dirname,'offlineboot.js'));}catch(e){t('app/offlineboot.js loads',false,e&&e.message);}
+  if(OB)await OB.run({file:path.join(__dirname,'plumb.html'),t:t});
 })();
 
 /* ════ REPORT ════ */

@@ -18,6 +18,7 @@ const {stepLineCheck}=require('./qa-stepline.js');
 const {tapSizeCheck}=require('./qa-tapsize.js');
 const {copyPolishCheck}=require('./qa-copy.js');
 const {iphoneLayoutCheck,iphonePage}=require('./qa-iphone.js');
+const {offlineBootCheck}=require('./qa-offline.js');
 
 const PORT=8131;
 const failures=[],passes=[];
@@ -133,7 +134,14 @@ async function iphoneLane(name,browserType){
   await browser.close();
 }
 
-/* QA_ONLY=webkit,iphone limits the lanes (a box with no Firefox, or a quick local look); CI runs them all. */
+/* C5 (#266): the first open with no signal, then the signal coming back, in WebKit (a real service worker and its cache).
+   See qa-offline.js. */
+async function offlineLane(name,browserType){
+  const r=await offlineBootCheck(browserType,PORT);
+  r.results.forEach(x=>t(name,'offline · '+x.name,x.ok,x.detail));
+}
+
+/* QA_ONLY=webkit,iphone,offline limits the lanes (a box with no Firefox, or a quick local look); CI runs them all. */
 const only=(process.env.QA_ONLY||'').split(',').filter(Boolean);
 const want=k=>!only.length||only.indexOf(k)>=0;
 
@@ -148,6 +156,7 @@ const want=k=>!only.length||only.indexOf(k)>=0;
   if(want('webkit'))await copyPolishLane('WEBKIT',webkit);
   if(want('firefox'))await copyPolishLane('FIREFOX',firefox);
   if(want('iphone'))await iphoneLane('WEBKIT',webkit);
+  if(want('offline'))await offlineLane('WEBKIT',webkit);
   srv.close();
   const v=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
   console.log('qa-smoke [plumb.html '+v+']: '+(passes.length+failures.length)+' checks across WebKit + Firefox (incl. the iPhone layout check)');
