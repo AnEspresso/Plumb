@@ -159,6 +159,16 @@ const opt = { now: NOW };
     assert.strictEqual(r.skipped, 'not-current', 'an old plan ending doesn\'t end the current one');
     assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed');
   }
+  /* MB4 (audit Dec 16): Subscribe ends a first payment left waiting for days. That plan was never the company's (it never
+     paid, so it was never stored), and its "ended" notice must not turn a free company, or a free pilot, into Plan ended. */
+  for (const start of ['free', 'comp']) {
+    const db = mem(base({ 'billing/o1': { state: start, housesStarted: 1, firstHouse: 'h1' }, 'billingPrivate/o1': { customerId: 'cus_1' } }));
+    const s = sub({ id: 'sub_old', status: 'canceled' });
+    const r = await W.handle(db, fakeStripe({ sub_old: s }), ev('customer.subscription.deleted', s), opt);
+    assert.strictEqual(r.skipped, 'not-current', start + ': a plan that was never stored ending changes nothing');
+    assert.strictEqual(db.docs.get('billing/o1').state, start, start + ': the company is not marked Plan ended');
+    assert.ok(!db.docs.get('billing/o1').endedAt);
+  }
 
   /* ---------- MB2 (audit Dec 16): a second running plan for one company is ended and refunded ---------- */
   {

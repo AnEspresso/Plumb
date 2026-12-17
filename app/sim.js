@@ -2842,6 +2842,24 @@ t('after an answer the next tap goes through', $("__s3st.join()")==='billingChec
 $("__s3go({})");
 await new Promise(r=>setTimeout(r,30));
 $("billStripeClose()");
+// MB4 (audit Dec 16): the server says the company already has a plan. Never "check your connection" (Try again said it forever):
+// read the plan fresh; a running plan is said plainly, anything else opens the card page, where a stuck plan is fixed or ended.
+$("window.__m4={o:billOpen,l:BillCo.load,t:toast,open:[],toasts:[],srv:{state:'ended'}};billOpen=function(u){__m4.open.push(u);};toast=function(m){__m4.toasts.push(String(m));};"
+ +"BillCo.load=function(f){__s3st.push('load'+(f?' fresh':''));BillCo.d=Object.assign({},__m4.srv);return Promise.resolve(BillCo.d);};"
+ +"fnCall=function(n){__s3st.push(n);return Promise.resolve(n==='billingCheckout'?{error:'already-subscribed'}:{url:'https://billing.stripe.com/p/session/m4'});}");
+$("__s3st=[];BillCo.d={state:'ended'};openBillSub();billCheckout()");
+await new Promise(r=>setTimeout(r,30));
+t('MB4: already subscribed, plan not running: no payment-page-didn’t-open sheet', $("document.getElementById('bfScrim').classList.contains('show')")===false, el('bfTitle').textContent);
+t('MB4: the plan is read fresh, then the card page opens', $("__s3st.join()")==='billingCheckout,load fresh,billingPortal'&&$("__m4.open.join()")==='https://billing.stripe.com/p/session/m4', $("__s3st.join()")+' | '+$("__m4.open.join()"));
+$("__s3st=[];__m4.open=[];__m4.srv={state:'subscribed',paidThrough:Date.parse('2027-04-01T12:00:00Z')};BillCo.d={state:'ended'};openBillSub();billCheckout()");
+await new Promise(r=>setTimeout(r,30));
+t('MB4: paid on another phone: says so, with no sheet and no Stripe page', $("__m4.toasts.join('|')")===B3.sub.paid&&$("document.getElementById('bfScrim').classList.contains('show')")===false
+  &&$("__m4.open.length")===0&&$("__s3st.join()")==='billingCheckout,load fresh', $("__m4.toasts.join('|')")+' | '+$("__s3st.join()"));
+t('MB4: and the Subscribe screen closes', $("document.getElementById('bsScrim').classList.contains('show')")===false);
+$("__s3st=[];__m4.toasts=[];__m4.srv={state:'pastDue'};BillCo.d={state:'ended'};billCheckout()");
+await new Promise(r=>setTimeout(r,30));
+t('MB4: a plan whose card is failing goes to the card page to fix it', $("__s3st.join()")==='billingCheckout,load fresh,billingPortal'&&$("__m4.toasts.length")===0, $("__s3st.join()"));
+$("billOpen=__m4.o;BillCo.load=__m4.l;toast=__m4.t;billStripeClose();closeBillSub()");
 $("fnCall=function(n){__s3st.push(n);return Promise.resolve({url:'https://evil.example/pay'});}");
 $("billPortal()");
 await new Promise(r=>setTimeout(r,30));
@@ -8826,8 +8844,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.601.0 and Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC",/^2\.601\.0 - Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.601.0'&&/CACHE\s*=\s*'plumb-v2\.601\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.602.0 and Subscribe with a plan already in place no longer says check your connection",/^2\.602\.0 - Subscribe with a plan already in place no longer says check your connection$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.602.0'&&/CACHE\s*=\s*'plumb-v2\.602\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9450,8 +9468,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.601.0 - Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC with no apostrophe, semicolon or backslash",/^2\.601\.0 - Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.601.0'&&/CACHE\s*=\s*'plumb-v2\.601\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800201600000);
+t("11: version starts 2.602.0 - Subscribe with a plan already in place no longer says check your connection with no apostrophe, semicolon or backslash",/^2\.602\.0 - Subscribe with a plan already in place no longer says check your connection/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.602.0'&&/CACHE\s*=\s*'plumb-v2\.602\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800201600000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
