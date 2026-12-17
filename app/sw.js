@@ -1,6 +1,6 @@
 /* Plumb service worker — caches the app shell for offline use.
    Bump CACHE when you ship a new build so clients update. */
-const CACHE = 'plumb-v2.601.0';
+const CACHE = 'plumb-v2.602.0';
 const SHELL = [
   './',
   'index.html',
@@ -11,10 +11,27 @@ const SHELL = [
   '../icon-maskable-512.png',
   '../apple-touch-icon.png'
 ];
+/* C5 (#266): the sign-in and sync scripts and the font stylesheet the page loads from other sites. The worker starts
+   after the first visit has already loaded them, so before this they were saved only on a second open with signal, and
+   a first open with no signal (once the phone's ordinary web cache had dropped them) started with no sign-in and no
+   sync. Saved at install now. Each one is best effort: a slow font must never stop the app itself from being saved.
+   The sim checks this list against the scripts plumb.html writes, so the two cannot drift. */
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.5/';
+const CDN = [
+  SDK + 'firebase-app-compat.js',
+  SDK + 'firebase-auth-compat.js',
+  SDK + 'firebase-firestore-compat.js',
+  SDK + 'firebase-storage-compat.js',
+  SDK + 'firebase-messaging-compat.js',
+  SDK + 'firebase-app-check-compat.js',
+  'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,500&family=Source+Serif+4:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap'
+];
 
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      .then(c => c.addAll(SHELL).then(() => Promise.all(CDN.map(u => c.add(u).catch(err => console.warn('[SitePlumb] not saved for offline yet', u, err && err.message))))))
+      .then(() => self.skipWaiting())
   );
 });
 
