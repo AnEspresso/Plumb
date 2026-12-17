@@ -30,6 +30,7 @@ permissions:
 jobs:
   fix:
     if: github.ref == 'refs/heads/main'
+    environment: live-keys # main-only: holds the live keys (workflowGuard rule 4)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
