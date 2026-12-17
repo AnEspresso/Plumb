@@ -8617,7 +8617,18 @@ S('2.526.0 getting in and call');
   const TERMS=require('fs').readFileSync(require('path').join(__dirname,'terms.html'),'utf8');
   t('the Terms say SitePlumb, not the old name',!/\bPLUMB (IS|WILL)\b/.test(TERMS)&&(TERMS.match(/SITEPLUMB (IS|WILL)/g)||[]).length===3);
   t('the Terms cover shared links and gate codes',TERMS.indexOf('Shared links and site access.')>=0&&TERMS.indexOf('changing gate and lockbox codes when a job is done')>=0);
-  t('the in-app notice uses the same date as the Terms',TERMS.indexOf('Effective November 25, 2026')>=0&&$("termsAt()")==='2026-11-25');
+  t('the in-app notice uses the same date as the Terms',TERMS.indexOf('Effective December 17, 2026')>=0&&$("termsAt()")==='2026-12-17');
+  /* 12/17: no copy placeholder ever ships. Agency copy arrives with bracketed blanks (price, owner name, effective date) left for Peter to fill (draft #151).
+     The list of shipped files is read from scripts/build-site.sh, so a page added to the site is checked without editing this line. */
+  const PH_RE=/\[(?:[A-Z][A-Z0-9 ]{2,}|(?:EFFECTIVE|Effective|effective)[^\]]*)\]/g;
+  const phFind=function(s){return s.match(PH_RE)||[];};
+  t('the placeholder finder catches Agency brackets and leaves code alone',phFind('<p>'+'['+'PRICE] a month, paid to '+'['+'OWNER NAME]. Effective '+'['+'EFFECTIVE DATE]. '+'['+'Effective date]</p>').length===4&&phFind("s.replace(/[A-Z]/g,'');a[30];arr[i];m[k0]").length===0);
+  const SITE_SH=require('fs').readFileSync(require('path').join(__dirname,'..','scripts','build-site.sh'),'utf8');
+  const shipList=function(name){const m=SITE_SH.match(new RegExp(name+'=\\(([^)]*)\\)'));return m?m[1].split(/\s+/).filter(function(f){return /\.(html|js|json)$/.test(f);}):[];};
+  const SHIPPED=shipList('ROOT_FILES').concat(shipList('APP_FILES').map(function(f){return 'app/'+f;}));
+  const phLeft=SHIPPED.map(function(f){return phFind(require('fs').readFileSync(require('path').join(__dirname,'..',f),'utf8')).map(function(p){return f+' '+p;});}).reduce(function(a,b){return a.concat(b);},[]);
+  t('no shipped page still carries a bracketed copy placeholder (price, owner name, effective date)'+(phLeft.length?' (left: '+phLeft.slice(0,5).join(', ')+')':''),SHIPPED.length>=10&&SHIPPED.indexOf('app/terms.html')>=0&&SHIPPED.indexOf('index.html')>=0&&phLeft.length===0);
+  t('the Terms name the owner and the price, and say the first house is free',TERMS.indexOf('SitePlumb LLC, doing business as SitePlumb')>=0&&TERMS.indexOf('The price is $99 a month per builder')>=0&&TERMS.indexOf('Your first house is free.')>=0&&TERMS.indexOf('free while we work together')<0);
   t('the notice is for live accounts only (none in the example build)',$("termsNoteDue()")===false&&$("termsNoteHTML()")==='');
   t('the three homes carry the notice',SRC.indexOf("let h=termsNoteHTML();")>=0&&SRC.indexOf("h+=termsNoteHTML();")>=0&&SRC.indexOf("On this device</span></div>'+termsNoteHTML()+'")>=0);
   /* sign in */
@@ -8815,8 +8826,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.600.0 and Two Subscribe taps open one payment page, and a second plan is ended and refunded",/^2\.600\.0 - Two Subscribe taps open one payment page, and a second plan is ended and refunded$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.600.0'&&/CACHE\s*=\s*'plumb-v2\.600\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.601.0 and Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC",/^2\.601\.0 - Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.601.0'&&/CACHE\s*=\s*'plumb-v2\.601\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9439,8 +9450,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.600.0 - Two Subscribe taps open one payment page, and a second plan is ended and refunded with no apostrophe, semicolon or backslash",/^2\.600\.0 - Two Subscribe taps open one payment page, and a second plan is ended and refunded/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.600.0'&&/CACHE\s*=\s*'plumb-v2\.600\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800198000000);
+t("11: version starts 2.601.0 - Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC with no apostrophe, semicolon or backslash",/^2\.601\.0 - Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.601.0'&&/CACHE\s*=\s*'plumb-v2\.601\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800201600000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
