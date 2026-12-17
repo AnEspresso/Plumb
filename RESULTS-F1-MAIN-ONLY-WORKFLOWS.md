@@ -26,3 +26,10 @@ Someone with write access can still edit the gate out on their own branch and ru
 
 ## On merge
 `deploy-functions.yml` deploys on any change to itself, so merging this redeploys the Cloud Functions from main. Main's `functions/` is the code deployed on Dec 11 (425a447, the last `functions/` change), so nothing new goes live. `pages.yml` republishes the site, as every merge does.
+
+## Follow-up, 12/17: the environment half
+The gap above is now closed in the files, and needs one settings step from Peter to take effect.
+- Every job that reads a live key names `environment: live-keys` (15 workflows: `billing-settings`, `check-live-rules`, `deploy-functions`, `fetch-storage-rules`, `firestore-read`, `fix-member-row`, `heal-member`, `invite-backfill`, `live-walk`, `login-report`, `restamp-crew-names`, `retire-deleted-packets`, `retire-dup-street`, `retire-old-doc-tokens`, `strip-member-emails`). `deploy-rules` keeps `rules-publish`.
+- `scripts/workflowGuard.test.js` rule 4 fails when a job reads any secret other than the Claude and phone tooling ones (`CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_PUSH_TOKEN`, `NTFY_TOPIC`, `SITEPLUMB_WORK_READY_SECRET`) without naming `live-keys` or `rules-publish`, on every trigger, push to main included. It also now sees a secret read as `secrets['X']` or `toJSON(secrets)`, which rules 1 and 4 missed before.
+- Test first: with only the new rule, the guard failed on those 15 workflows (19 failures with the fixture). With the environment lines it passes.
+- Until the keys move, the environment line changes nothing: GitHub creates `live-keys` on the first run, with no rules, and the jobs still read the repo secrets.

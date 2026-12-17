@@ -61,6 +61,7 @@ jobs:
 
   set:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment: live-keys # main-only: holds the live keys (workflowGuard rule 4)
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 10
