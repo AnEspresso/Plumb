@@ -16,6 +16,11 @@
  *      secret into the shell script itself. Pass it through env: and printf instead.
  *   3. A workflow that holds a secret declares a top-level permissions: block, so
  *      the job token is not left at the repository default.
+ *   4. A job that reads a live key (any secret but the Claude and phone tooling ones)
+ *      names a main-only environment (environment: live-keys, or rules-publish), on
+ *      every trigger. Rule 1 lives in the branch's own copy of the file, so a branch
+ *      can edit it out; with the keys kept in that environment, GitHub refuses them
+ *      to any branch but main whatever the file says (see MAIN_ONLY_ENVIRONMENTS).
  *
  * claude-run.yml also carries the done ping (the rules for it are in checkClaudePing below), and
  * claude-notify.yml pushes every stop to Peter's phone (checkClaudeNotify below).
@@ -95,8 +100,33 @@ function runsOffMain(trigs) {
   });
 }
 
-const holdsSecret = (text) => /secrets\.(?!GITHUB_TOKEN\b)[A-Za-z_]/.test(text) || /secrets:\s*inherit/.test(text);
+// secrets['X'], secrets[format(...)] and toJSON(secrets) read a secret without the secrets.X shape.
+const DYNAMIC_SECRET = /\bsecrets\s*\[|\(\s*secrets\s*\)/;
+const holdsSecret = (text) => /secrets\.(?!GITHUB_TOKEN\b)[A-Za-z_]/.test(text) || /secrets:\s*inherit/.test(text) || DYNAMIC_SECRET.test(text);
 const deploys = (text) => /^\s*environment:/m.test(text) || /uses:\s*actions\/deploy-pages/.test(text);
+
+/* Rule 4 (F1, the gap #207 left open): the if: gate lives in the branch's own copy of the workflow, so a
+ * branch can edit it out (or add a new workflow on push) and still get the key. Only GitHub can refuse it:
+ * a secret kept in an Environment whose deployment branches are limited to main is handed only to a job,
+ * on main, that names that environment, whatever the branch's file says. So every job that reads a live
+ * key names one of these environments. The Claude and phone tooling secrets reach no live data and no
+ * deploy, and claude-run.yml, claude-notify.yml and claude-automerge.yml have their own checks below. */
+const MAIN_ONLY_ENVIRONMENTS = new Set(['live-keys', 'rules-publish']);
+const TOOLING_SECRETS = new Set(['GITHUB_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_PUSH_TOKEN', 'NTFY_TOPIC', 'SITEPLUMB_WORK_READY_SECRET']);
+function liveKeys(text) {
+  const names = [...new Set([...text.matchAll(/\bsecrets\.([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]))].filter((n) => !TOOLING_SECRETS.has(n));
+  if (DYNAMIC_SECRET.test(text)) names.push('a secret read by expression');
+  return names;
+}
+/* The environment a job names: environment: X, or environment: with name: X below it. '' when none. */
+function jobEnvironment(job) {
+  const e = children(job.body).find((c) => c.key === 'environment');
+  if (!e) return '';
+  const unquote = (s) => s.replace(/^['"]|['"]$/g, '');
+  if (e.value) return unquote(e.value);
+  const n = children(e.body).find((c) => c.key === 'name');
+  return n ? unquote(n.value) : '';
+}
 
 function checkWorkflow(name, src) {
   const lines = src.replace(/\r\n/g, '\n').split('\n');
@@ -109,11 +139,17 @@ function checkWorkflow(name, src) {
   const jobsBlock = topBlock(lines, 'jobs');
   const jobs = jobsBlock ? children(jobsBlock.body) : [];
   let anySecret = wfSecret;
+  const wfLive = wfEnv ? liveKeys(wfEnv.body.map(stripComment).join('\n')) : [];
+  if (wfLive.length) problems.push(`the top-level env: reads a live key (${wfLive.join(', ')}); move it into the job that names environment: live-keys`);
 
   for (const job of jobs) {
     const text = job.body.filter((l) => !isBlankOrComment(l)).map(stripComment).join('\n');
     const secret = wfSecret || holdsSecret(text);
     if (secret) anySecret = true;
+    const live = liveKeys(text);
+    if (live.length && !MAIN_ONLY_ENVIRONMENTS.has(jobEnvironment(job))) {
+      problems.push(`job "${job.key}" reads a live key (${live.join(', ')}) but names no main-only environment (add environment: live-keys), so a branch that edits out the if: gate still gets the key`);
+    }
     if (!(secret || deploys(text)) || !offMain) continue;
     const ifLine = children(job.body).find((c) => c.key === 'if');
     const cond = ifLine ? ifLine.value : '';
@@ -942,6 +978,7 @@ permissions:
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
+    environment: live-keys
     runs-on: ubuntu-latest
     steps:
       - name: Auth with the Firebase service account
@@ -970,6 +1007,24 @@ t('self-test: schedule only needs no gate',
   checkWorkflow('fixture', F1_FIXED.replace("  push:\n    branches: [main]\n  workflow_dispatch:\n", "  schedule:\n    - cron: '0 6 * * *'\n").replace("    if: github.ref == 'refs/heads/main'\n", '')).length === 0);
 t('self-test: a deploy-pages job without a gate is caught',
   checkWorkflow('fixture', 'on:\n  workflow_dispatch:\npermissions:\n  pages: write\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n    steps:\n      - uses: actions/deploy-pages@v4\n').some((p) => /no if: gate/.test(p)));
+t('self-test: a live key with no environment is caught (a branch could edit out the gate)',
+  checkWorkflow('fixture', F1_FIXED.replace('    environment: live-keys\n', '')).some((p) => /names no main-only environment/.test(p)));
+t('self-test: a live key on push to main only still needs the environment',
+  checkWorkflow('fixture', F1_FIXED.replace('  workflow_dispatch:\n', '').replace("    if: github.ref == 'refs/heads/main'\n", '').replace('    environment: live-keys\n', '')).some((p) => /names no main-only environment/.test(p)));
+t('self-test: an environment that is not main-only is caught',
+  checkWorkflow('fixture', F1_FIXED.replace('environment: live-keys', 'environment: staging')).some((p) => /names no main-only environment/.test(p)));
+t('self-test: an environment picked by expression is caught',
+  checkWorkflow('fixture', F1_FIXED.replace('environment: live-keys', 'environment: ${{ inputs.env }}')).some((p) => /names no main-only environment/.test(p)));
+t('self-test: the environment as name: below environment: passes',
+  checkWorkflow('fixture', F1_FIXED.replace('    environment: live-keys\n', "    environment:\n      name: 'live-keys'\n")).length === 0);
+t('self-test: a live key in the top-level env: is caught',
+  checkWorkflow('fixture', F1_FIXED.replace('permissions:\n', 'env:\n  K: ${{ secrets.STRIPE_SECRET_KEY }}\npermissions:\n')).some((p) => /top-level env: reads a live key/.test(p)));
+t('self-test: toJSON(secrets) with no gate and no environment is caught',
+  (() => { const p = checkWorkflow('fixture', F1_FIXED.replace("    if: github.ref == 'refs/heads/main'\n    environment: live-keys\n", '').replace('${{ secrets.FIREBASE_SERVICE_ACCOUNT_PLUMB }}', '${{ toJSON(secrets) }}')); return p.some((x) => /no if: gate/.test(x)) && p.some((x) => /names no main-only environment/.test(x)); })());
+t("self-test: secrets['X'] with no environment is caught",
+  checkWorkflow('fixture', F1_FIXED.replace('    environment: live-keys\n', '').replace('secrets.FIREBASE_SERVICE_ACCOUNT_PLUMB', "secrets['FIREBASE_SERVICE_ACCOUNT_PLUMB']")).some((p) => /names no main-only environment/.test(p)));
+t('self-test: a tooling secret alone needs no environment',
+  checkWorkflow('fixture', F1_FIXED.replace('    environment: live-keys\n', '').replace('secrets.FIREBASE_SERVICE_ACCOUNT_PLUMB', 'secrets.NTFY_TOPIC')).length === 0);
 t('self-test: a job with no secret needs no gate',
   checkWorkflow('fixture', 'on:\n  workflow_dispatch:\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo "${{ github.ref }}"\n').length === 0);
 
