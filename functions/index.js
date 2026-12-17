@@ -529,6 +529,15 @@ exports.billingReopen = onDocumentWritten({ document: 'billing/{orgId}', retry: 
   catch (e) { logError('billingReopen', e, { orgId }); throw e; }
 });
 
+/* MB3 (Dec 16): a free plan or a notice that ends on a date closes the company's houses (all but the free first one)
+   the night the date passes, and Peter gets a notice-due flag 30 days before. Retried: a failed company leaves the
+   last run where it was, and a rerun sets the same values. */
+const { onSchedule } = require('firebase-functions/v2/scheduler');
+exports.billingEndDates = onSchedule({ schedule: 'every day 03:00', timeZone: 'America/Detroit', retryCount: 3 }, async () => {
+  try { return void await billing.sweepEndDates(db, {}); }
+  catch (e) { logError('billingEndDates', e.cause || e, { orgIds: (e.orgIds || []).join(',').slice(0, 500) }); throw e; }
+});
+
 /* PR 4: deleteAccount's plan hook. The companies this person owns; their plans end before the account goes. */
 function billingPlansFor() {
   const owned = async (uid) => (await db.collection('orgs').where('owner', '==', uid).get()).docs.map((d) => d.id);

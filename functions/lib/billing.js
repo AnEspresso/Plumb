@@ -270,4 +270,63 @@ async function restampHouses(db, orgId, b, opt) {
   return { changed, checked: q.docs.length };
 }
 
-module.exports = { MODES, GRACE_MS, readSettings, readMode, normEmail, normStreet, keyOf, creatorOf, resolveOrg, houseOpen, nextHouse, onHouseCreated, onMembersChanged, billChanged, restampHouses };
+/* MB3 (audit Dec 16, Peter's yes Dec 16): a free plan (comp, compUntil) or a "started while free" notice (noticeEnds)
+   ends on a date, but houses only got a new bill.open when billing/{org} was written, so nothing closed them when the
+   date passed. Once a day the server finds every company whose end date fell since its last run (the first run ever
+   looks back to the start, a failed day is caught up the next) and restamps its houses from the same houseOpen rule.
+   It also lists for Peter (billingFlags, kind notice-due) each date that has just come within 30 days, so he can keep
+   the "We email you 30 days before any change" promise by hand. No builder is emailed from here.
+   The last run lives in billingJobs/endDates (no rule: server only). It moves only after every company is done, so a
+   failure is retried with the same window; restamping and notices are safe to run twice. */
+const DAY_MS = 864e5;
+const NOTICE_MS = 30 * DAY_MS;
+const END_DATES = { compUntil: 'comp', noticeEnds: 'startedWhileFree' };   /* the date, and the state it ends */
+
+async function between(db, field, from, to) {
+  return (await db.collection('billing').where(field, '>', from).where(field, '<=', to).get()).docs;
+}
+
+async function sweepEndDates(db, opt) {
+  const o = opt || {};
+  const now = o.now || Date.now();
+  const st = o.settings || await readSettings(db);
+  if (st.mode !== 'live') return { skipped: st.mode };
+  const jobRef = db.doc('billingJobs/endDates');
+  const job = await jobRef.get();
+  const last = job.exists ? Number((job.data() || {}).lastRun) : 0;
+  const since = last > 0 && last < now ? last : 0;
+
+  const ended = new Map();
+  for (const f of Object.keys(END_DATES)) for (const d of await between(db, f, since, now)) ended.set(d.id, d.data());
+  const closed = {}, failed = [];
+  for (const [orgId, b] of ended) {
+    try {
+      const r = await restampHouses(db, orgId, b, { now });
+      if (r.changed.length) closed[orgId] = r.changed;
+    } catch (e) { failed.push({ orgId, error: e }); }   /* the other companies still close; the run is retried */
+  }
+
+  const notices = [];
+  const from = Math.max(since + NOTICE_MS, now), to = now + NOTICE_MS;
+  for (const f of Object.keys(END_DATES)) {
+    for (const d of await between(db, f, from, to)) {
+      const b = d.data() || {};
+      if (b.state !== END_DATES[f]) continue;   /* a builder who subscribed is not losing anything on this date */
+      const ref = db.doc('billingFlags/' + d.id + '_notice_' + f + '_' + b[f]);
+      notices.push({ org: d.id, field: f, endsAt: b[f] });
+      if ((await ref.get()).exists) continue;   /* never reopen a notice Peter has handled */
+      await ref.set({ org: d.id, kind: 'notice-due', field: f, endsAt: b[f], state: b.state, at: now, status: 'open' });
+    }
+  }
+
+  if (failed.length) {
+    const e = new Error('billingEndDates: ' + failed.length + ' of ' + ended.size + ' companies failed');
+    e.orgIds = failed.map((x) => x.orgId);
+    e.cause = failed[0].error;
+    throw e;
+  }
+  await jobRef.set({ lastRun: now, checked: ended.size, closed: Object.keys(closed).length, notices: notices.length }, { merge: true });
+  return { checked: [...ended.keys()], closed, notices };
+}
+
+module.exports = { MODES, GRACE_MS, readSettings, readMode, normEmail, normStreet, keyOf, creatorOf, resolveOrg, houseOpen, nextHouse, onHouseCreated, onMembersChanged, billChanged, restampHouses, sweepEndDates };
