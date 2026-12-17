@@ -182,6 +182,48 @@ const opt = (o) => Object.assign({ now: NOW, appUrl: APP, identityOf: async () =
     const st2 = fakeStripe(Object.assign({}, OK, { 'GET subscriptions': { data: [{ id: 'sub_1', status: 'canceled' }, { id: 'sub_2', status: 'incomplete_expired' }] } }));
     assert.ok((await P.checkout(db, st2, 'uOwner', 'o1', opt())).url, 'an old, ended plan doesn\'t block a new one');
   }
+  /* ---------- MB4 (audit Dec 16): a plan that is stuck, not running, never blocks Subscribe forever ---------- */
+  {
+    /* the audit's acceptance test: plan ended, Stripe still lists a first payment left waiting on a bank check two days ago */
+    const db = mem(base({ 'billing/o1': { state: 'ended' }, 'billingPrivate/o1': { customerId: 'cus_9' } }));
+    const old = { id: 'sub_old', status: 'incomplete', created: Math.floor((NOW - 2 * D) / 1000) };
+    const st = fakeStripe(Object.assign({}, OK, { 'GET subscriptions': { data: [old] }, 'DELETE subscriptions/sub_old': { id: 'sub_old', status: 'canceled' } }));
+    const r = await P.checkout(db, st, 'uOwner', 'o1', opt());
+    assert.deepStrictEqual(r, { url: 'https://checkout.stripe.com/c/pay/cs_1' }, 'a first payment left two days ago does not block a new plan (it said already-subscribed)');
+    const dels = st.calls.filter((c) => c.method === 'DELETE');
+    assert.deepStrictEqual(dels.map((c) => c.path), ['subscriptions/sub_old'], 'the stuck plan is ended first, so it can never be paid later next to the new one');
+    assert.deepStrictEqual(dels[0].params, { invoice_now: false, prorate: false }, 'with no last bill');
+    assert.ok(st.calls.findIndex((c) => c.method === 'DELETE') < st.calls.findIndex((c) => c.path === 'checkout/sessions'), 'before the payment page is made');
+  }
+  {
+    /* a first payment still waiting on the bank today may yet go through: no second page next to it (MB2 stays) */
+    const db = mem(base({ 'billing/o1': { state: 'free' }, 'billingPrivate/o1': { customerId: 'cus_9' } }));
+    const st = fakeStripe(Object.assign({}, OK, { 'GET subscriptions': { data: [{ id: 'sub_new', status: 'incomplete', created: Math.floor((NOW - 2 * 3600e3) / 1000) }] } }));
+    assert.deepStrictEqual(await P.checkout(db, st, 'uOwner', 'o1', opt()), { error: 'already-subscribed' }, 'a payment from two hours ago may still clear');
+    assert.ok(!st.calls.some((c) => c.method === 'DELETE' || c.path === 'checkout/sessions'), 'nothing is ended and no page is made');
+    const st2 = fakeStripe(Object.assign({}, OK, { 'GET subscriptions': { data: [{ id: 'sub_x', status: 'incomplete' }] } }));
+    assert.deepStrictEqual(await P.checkout(db, st2, 'uOwner', 'o1', opt()), { error: 'already-subscribed' }, 'with no start time it is treated as new, never ended on a guess');
+  }
+  {
+    /* audit probe P2: ended, and an old plan Stripe left unpaid after the last retry */
+    const db = mem(base({ 'billing/o1': { state: 'ended' }, 'billingPrivate/o1': { customerId: 'cus_9' } }));
+    const st = fakeStripe(Object.assign({}, OK, { 'GET subscriptions': { data: [{ id: 'sub_u', status: 'unpaid', created: Math.floor((NOW - 90 * D) / 1000) }] } }));
+    assert.ok((await P.checkout(db, st, 'uOwner', 'o1', opt())).url, 'an unpaid plan is an ended plan (the webhook says ended): it does not block a new one');
+    assert.ok(!st.calls.some((c) => c.method === 'DELETE'), 'and is left as Stripe has it');
+  }
+  for (const s of ['active', 'trialing', 'past_due']) {
+    const db = mem(base({ 'billing/o1': { state: 'ended' }, 'billingPrivate/o1': { customerId: 'cus_9' } }));
+    const st = fakeStripe(Object.assign({}, OK, { 'GET subscriptions': { data: [{ id: 'sub_1', status: s, created: Math.floor((NOW - 40 * D) / 1000) }] } }));
+    assert.deepStrictEqual(await P.checkout(db, st, 'uOwner', 'o1', opt()), { error: 'already-subscribed' }, s + ': a running plan still blocks a second one, however old');
+    assert.ok(!st.calls.some((c) => c.method === 'DELETE'), s + ': and is never ended here');
+  }
+  {
+    /* deleting the account still ends every plan Stripe could bill, stuck ones too */
+    const db = mem(base({ 'billing/o1': { state: 'ended' }, 'billingPrivate/o1': { customerId: 'cus_9' } }));
+    const st = fakeStripe({ 'GET subscriptions': { data: [{ id: 'sub_u', status: 'unpaid' }, { id: 'sub_i', status: 'incomplete' }, { id: 'sub_c', status: 'canceled' }] } });
+    assert.deepStrictEqual((await P.cancelPlans(db, st, ['o1'], opt())).cancelled, ['sub_u', 'sub_i'], 'unpaid and incomplete plans are ended on delete as before');
+  }
+
   /* ---------- MB2 (audit Dec 16): two Subscribe taps never make two payment pages ---------- */
   {
     /* phone first, laptop later: the second Subscribe gets the same page while Stripe still has it open */
