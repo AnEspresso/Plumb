@@ -48,10 +48,13 @@ const markerOf = (w, n, re) => (w.comments[n] || []).some((c) => re.test(c.body)
   t('L0 baseline: with no long run open "Ready to approve" is pushed as usual', r.posts.length === 1 && /Ready to approve/.test(r.posts[0].title));
   r = await go(caseOf('ready'), { ledgers: open });
   t('L1 a long run is open: "Ready to approve" is NOT pushed (it goes in the digest), and no marker is written, so it can still be sent after', r.posts.length === 0 && r.res.pushes.length === 0 && /held for the digest/.test(r.text) && !markerOf(r.w, 12, /siteplumb-notify/), r.text);
-  for (const id of ['run_failed', 'checks_failed', 'no_push', 'draft_pr', 'idle_waiting', 'timeout', 'cancelled', 'denied_with_pr']) {
+  for (const id of ['run_failed', 'checks_failed', 'no_push', 'draft_pr', 'timeout', 'cancelled', 'denied_with_pr']) {
     const rr = await go(caseOf(id), { ledgers: open });
     t(`L2 held while a long run is open: ${id}`, rr.posts.length === 0 && /held for the digest/.test(rr.text), rr.posts.map((p) => p.title).join('|'));
   }
+  // The idle push is a sweep row since 12/16 6:30 PM (it also sends the unrelated "Long run started" line here), so check only the idle push.
+  { const rr = await go(caseOf('idle_waiting'), { ledgers: open });
+    t('L2 held while a long run is open: the idle push', !rr.posts.some((p) => /Claude is idle/.test(p.title)) && /held for the digest: idle/.test(rr.text), rr.posts.map((p) => p.title).join('|')); }
   /* 12/16 4:11 PM: a run end with a pull request (pr_open), the idle state and a conflict now wake the coordinator. While a
    * long run is open PM does nothing until the digest, so none of them is sent then. */
   for (const id of ['pr_open', 'idle_waiting', 'denied_with_pr']) {

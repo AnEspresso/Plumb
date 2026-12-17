@@ -5,8 +5,9 @@ name: Claude notify
 # run or a check ends, so a run that failed, timed out, was cancelled or lost its runner still gets an alert.
 # No Grok or Claude call is in the alert path: scripts/claudeNotify.js is plain Node (the copy on main).
 #   - "Claude run" or "Claude issue" completed: run failed, timed out, cancelled, never started, gate refused,
-#     no push, no pull request, harness draft. Then, if no other Claude run is queued or running,
-#     "Claude is idle" with what it waits on (a pull request waiting for Peter's OK, or nothing queued).
+#     no push, no pull request, harness draft. No "Claude is idle" here any more (12/16): the hourly sweep sends it
+#     after 20 continuous minutes with no Claude run running or queued, with what it waits on.
+#     A draft whose checks pass sends no phone push (12/16); the coordinator wakes are unchanged.
 #   - a check workflow completed on a claude/ branch: "Ready to approve" or "Checks failed", once per commit
 #     and verdict (a marker comment on the pull request, written only after the push was accepted).
 #   - "Claude auto-merge" completed: "Merged" (low).

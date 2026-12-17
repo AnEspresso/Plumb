@@ -12,14 +12,14 @@
  *
  * Paths (picked from the event):
  *   run end   "Claude run" or "Claude issue" completed: run failed, timed out, cancelled, never started,
- *             gate refused, no push, no PR, harness draft. Then the idle check: if no other Claude run is
- *             queued or running, ONE "Claude is idle" alert that lists the open pull requests waiting. It is the
- *             only idle alert: the sweep never sends a second one.
+ *             gate refused, no push, no PR, harness draft. Then the idle WAKE check (a webhook to the coordinator,
+ *             never a phone push). "Claude is idle" is not sent here any more: see sweep.
  *   checks    a check workflow completed on a claude/ branch: once every check on the head commit is done
  *             (or one failed), "Ready to approve" or "Checks failed". A marker comment on the pull request,
  *             written only after the push was accepted, keeps it to one push per commit and verdict.
  *   merged    "Claude auto-merge" completed: "Merged" (low) for a claude/ pull request it merged.
- *   sweep     hourly (schedule): only what the paths above missed. A run end whose notify run did not
+ *   sweep     hourly (schedule): "Claude is idle" (the only sender, 20 quiet minutes, see idlePush) and what the paths
+ *             above missed. A run end whose notify run did not
  *             succeed (late), checks with no marker (late), a run queued over 15 minutes with nothing
  *             running, a run in progress over 95 minutes, a pull request with no checks after 10 minutes,
  *             checks pending over 45 minutes. Stateless: it alerts only for thresholds crossed since the
@@ -27,6 +27,12 @@
  *             line in the 6 AM Detroit hour shows the sweep is alive.
  *   dispatch  MODE table (default, prints every case-table row, sends nothing), test (one real push),
  *             sweep-dry, sweep.
+ *
+ * Fewer pushes (Peter, 12/16 6:30 PM ET): Projects Manager reports finished work in chat, so two pushes were mostly duplicates and
+ * said things needed him when they did not. (1) "Draft checks passed" is no longer pushed; the coordinator webhook is unchanged
+ * (the run-end pr_open wake, and the idle wake that names a green draft). (2) "Claude is idle" is sent only after 20 continuous
+ * minutes with no Claude run running or queued, by the hourly sweep, so it is sent between 20 and 80 minutes after the last run
+ * ended, and not at all when a run starts first.
  *
  * Quiet hours: 10 PM to 6 AM America/Detroit every push goes at priority 2 (low: listed, no sound). Nothing
  * is held or dropped. By day: ready and idle 3, failures and stuck 4, cancelled by a person and merged 2.
@@ -44,7 +50,7 @@
  *   - every run end with a pull request wakes the coordinator with status pr_open, ONCE per run id: after a wake is accepted
  *     the step prints a ::notice title=siteplumb-notified:: line (a job annotation), and a later pass for the same run (the
  *     hourly late path, a notify re-run) reads the notify runs' annotations and sends no second wake. The late path also skips
- *     a phone push or idle push that the earlier pass for that run attempt already delivered.
+ *     a phone push that the earlier pass for that run attempt already delivered.
  *   - the idle wake: when no Claude run is running or queued and an open claude/ pull request waits on the coordinator (a
  *     green draft, a conflict or failed checks; not one labeled hold), status idle, once per waiting set (the PR numbers
  *     and head commits, hashed into a marker comment on the lowest-numbered one). Checked at a run end, when a pull
@@ -93,7 +99,7 @@ const QUEUE = 'Claude queue';
 const NOTIFY_FILE = 'claude-notify.yml';
 const MIN = 60000;
 const LIMIT = { stepMin: 75, jobMin: 90, queuedMin: 10, stuckMin: 95, noChecksMin: 10, checksStuckMin: 45, settleMin: 5, mergedLookbackMin: 120, firstWindowMin: 65, maxWindowMin: 24 * 60,
-  remindFirstMin: 120, remindEveryMin: 240, noRunEveryMin: 180,
+  remindFirstMin: 120, remindEveryMin: 240, noRunEveryMin: 180, idleMin: 20,
   stalledMin: L.RULES.stalledMin, overdueMin: 60, lateDigestMin: 30, digestHoldMin: 90, ledgerLookbackMin: 36 * 60, dayOffLookbackMin: 16 * 60 };
 const { LOW, NORMAL, HIGH, TOPIC_OK, detroitHour, isQuiet, priorityFor, ntfyPost } = ntfy;
 const REPO_OK = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
@@ -287,8 +293,11 @@ function decideChecks({ pr, verdict }) {
   const title = cut(pr.title, 120);
   const base = { item: ping.itemName(pr.headRefName), prUrl: pr.url, checks: verdict };
   if (verdict === 'pass') {
+    // A draft that turns green sends NO phone push (Peter, 12/16 6:30 PM ET: Projects Manager reports finished work in chat, and a
+    // push per draft said things needed him when they did not). The coordinator still hears about it: the idle wake (checksFor)
+    // names a green draft once nothing runs, and the run-end pr_open wake already went.
     return pr.isDraft
-      ? { row: 'ready', push: { title: `Draft checks passed: ${title}`, message: `Every check is green on draft #${pr.number}. It is a draft, so look at it before marking it ready.`, level: NORMAL, click: pr.url, tags: ['white_check_mark'] }, wake: null }
+      ? { row: 'ready', push: null, wake: null }
       : { row: 'ready', push: { title: `Ready to approve: ${title}`, message: `Every check is green on #${pr.number}. It waits for your OK.`, level: NORMAL, click: pr.url, tags: ['white_check_mark'] }, wake: wake('ready', base) };
   }
   if (verdict === 'fail') {
@@ -529,20 +538,26 @@ async function notify(env, deps) {
       try { a.comment(first.number, `${mark}\nCoordinator woken: idle (${list.map((w) => '#' + w.number).join(', ')}).`); } catch (e) { d.log(`#${first.number}: woken, but the idle marker could not be written, so the next pass may wake it again`); }
     }
   }
-  /* o.push: the one "Claude is idle" phone push (run end only; o.pushSent skips it when an earlier pass for this run attempt
-   * delivered it). o.wake: the idle wake. o.runId and o.attempt record a delivered idle push. */
+  /* o.wake: the idle wake (a webhook to the coordinator, never a phone push). */
   async function idleCheck(endedRunId, o) {
     const q = queueFacts(a, endedRunId);
     if (!q.unknown && q.busy.length) { d.log(`queue: ${q.busy.length} other Claude run(s) queued or running, so Claude is not idle`); return; }
     const waiting = q.unknown ? [] : waitingOn(a, repo);
-    if (o.push) {
-      if (o.pushSent) d.log(`run ${o.runId}: the idle push for this attempt was already delivered; not sent again`);
-      else {
-        const r = await act(decideIdle({ q, waiting, repo }), false);
-        if (r.sent === true && o.runId && !dry) d.log(NOTED_LINE(o.runId, o.attempt, 'idle'));
-      }
-    }
     if (o.wake && !q.unknown) await idleWake(waiting);
+  }
+  /* The one "Claude is idle" phone push. Peter, 12/16 6:30 PM ET: it fired in the few minutes between two queued items. Now it
+   * goes only when no Claude run has been running or queued for LIMIT.idleMin (20) minutes: the last run ended at least that long
+   * ago and nothing is running or queued now. The sweep is the only sender and is stateless like its other rows: it sends when
+   * the 20 minute mark (last end + 20) fell since the previous sweep, so an item that starts inside the 20 minutes means the mark
+   * is never reached and nothing is sent, and the next sweep never repeats it. */
+  async function idlePush(all, crossed) {
+    const ends = all.filter((x) => x.status === 'completed' && x.conclusion !== 'skipped').map((x) => ms(x.updated_at)).filter(Number.isFinite);
+    if (!ends.length) return;
+    const lastEnd = Math.max(...ends);
+    if (!crossed(lastEnd + LIMIT.idleMin * MIN)) return;
+    const q = queueFacts(a, null);
+    if (q.unknown || q.busy.length) { d.log('idle push: a Claude run is queued or running, so Claude is not idle'); return; }
+    await act(decideIdle({ q, waiting: waitingOn(a, repo), repo }), false);
   }
   async function runEnd(runId, attempt, isLate) {
     const facts = runEndFacts(a, repo, runId, attempt);
@@ -563,15 +578,17 @@ async function notify(env, deps) {
     // hourly sweep still checks the waiting set). The phone push is unchanged.
     const review = REVIEW_TITLE.test(String(facts.run && facts.run.display_title || ''));
     const quiet = review || facts.retryKind === 'retry' || facts.stop === 'usage_limit';
-    await idleCheck(runId, { push: true, pushSent: notedFor(runId).idle.has(att), wake: !quiet, runId: String(runId), attempt: att });
+    // No idle push here: "Claude is idle" waits 20 quiet minutes and is sent by the hourly sweep (idlePush), so the gap between two queued items buzzes nobody.
+    await idleCheck(runId, { wake: !quiet });
   }
   async function checksFor(pr, sha, isLate) {
     const runs = a.checkRuns(sha);
     if (!runs) { d.log(`#${pr.number}: could not read the checks`); res.code = 1; return; }
     const verdict = checksOf(runs);
     const decision = decideChecks({ pr, verdict });
-    if (!decision.push) { d.log(`#${pr.number}: checks ${verdict}, nothing to send yet`); return; }
-    await marked(pr, MARKER(sha, verdict), decision, isLate);
+    if (!decision.push && !(verdict === 'pass' && pr.isDraft)) { d.log(`#${pr.number}: checks ${verdict}, nothing to send yet`); return; }
+    if (decision.push) await marked(pr, MARKER(sha, verdict), decision, isLate);
+    else d.log(`#${pr.number}: draft checks passed, no phone push (the coordinator hears of it through the idle wake)`);
     // A pull request's checks finished: if nothing runs now, is something waiting on the coordinator? (12/16: draft #284 went
     // green with nothing running and nothing woke anyone.)
     await idleCheck(null, { wake: true });
@@ -777,13 +794,12 @@ async function notify(env, deps) {
         await marked(pr, STATE_MARKER(pr.headRefOid, 'behind'), { row: 'behind', push: { title: `Behind main: ${cut(pr.title, 100)}`, message: `#${pr.number} is ${plural(behind, 'commit', 'commits')} behind main. It can still merge if nothing conflicts; merge main into it if you want it current.`, level: NORMAL, click: pr.url, tags: ['information_source'] }, wake: null }, false);
       }
     }
-    // The idle wake (not a phone push: the run-end idle alert is the only one): something waits on the coordinator and nothing runs.
+    // The idle wake (a webhook, not a phone push): something waits on the coordinator and nothing runs.
     await idleCheck(null, { wake: true });
+    // The idle phone push, after 20 quiet minutes (see idlePush). The "No Claude run in N hours" line below is a separate, later alert.
+    await idlePush(all, crossed);
     // "No Claude run in N hours": nothing is running or queued, and the last run ended 3, 6, 9 ... hours ago. Each time
-    // falls inside one sweep's window, so each is sent once. There is deliberately NO second "Claude is idle" here: the run-end
-    // path already sends the one idle alert, with the open pull requests that wait for Peter, the moment a run ends with
-    // nothing else queued, and its late path (a run end the notifier missed) sends it too. An hourly repeat of the same words
-    // was the second buzz Peter got together with the box's "no work running" at 8:01 PM on 12/15.
+    // falls inside one sweep's window, so each is sent once. It is a separate, later line from the 20 minute idle push above.
     if (!all.some((x) => x.status !== 'completed')) {
       const ends = all.filter((x) => x.status === 'completed' && x.conclusion !== 'skipped').map((x) => ms(x.updated_at)).filter(Number.isFinite);
       if (ends.length) {
@@ -883,9 +899,11 @@ const CASES = [
   { id: 'unreadable', label: 'Run ended but GitHub would not say how', env: runEndEnv(110), world: world({ workflowRuns: { 'claude-run.yml': [BUSY()] } }) },
   { id: 'pr_open', label: 'Run ended with a PR (the checks path sends ready or failed)', env: runEndEnv(111), world: ended(111, claudeJob('success'), { refs: ['claude/fix-thing-111'], prs: [Object.assign({}, PR12, { headRefName: 'claude/fix-thing-111' })] }) },
   { id: 'not_claude', label: 'Issue labeled something other than claude (every job skipped)', env: runEndEnv(112, 'Claude issue'), world: world({ workflowRuns: { 'claude-issue.yml': [wfRun(112, 'Claude issue', { conclusion: 'skipped' })] }, jobs: { 112: [{ name: 'gate', status: 'completed', conclusion: 'skipped', steps: [] }, { name: 'run', status: 'completed', conclusion: 'skipped', steps: [] }] } }) },
-  { id: 'idle_nothing', label: 'Idle queue: run ended, nothing queued, no PR open', env: runEndEnv(113), world: ended(113, claudeJob('success'), { idle: true, refs: ['claude/fix-thing-113'], prs: [{ number: 11, url: prUrlOf(11), title: 'Merged already', isDraft: false, state: 'MERGED', headRefName: 'claude/fix-thing-113', headRefOid: SHA2 }] }) },
-  { id: 'idle_waiting', label: 'Idle queue: run ended, a PR waits for your OK', env: runEndEnv(114), world: ended(114, claudeJob('success'), { idle: true, refs: ['claude/fix-thing-114'], prs: [Object.assign({}, PR12, { headRefName: 'claude/fix-thing-114' })], checkRuns: { [SHA1]: green() } }) },
-  { id: 'failed_then_idle', label: 'Run failed and nothing else is queued', env: runEndEnv(115, 'Claude run', 'failure'), world: ended(115, claudeJob('failure', { jobFrom: 30, stepFrom: 29, stepTo: 4 }), { idle: true, refs: [WIP(115)] }) },
+  { id: 'idle_nothing', label: 'Sweep: nothing running or queued for 20+ minutes, no PR open (the one Claude is idle push)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(403, 'Claude run', { updated_at: ago(25) })], 'claude-notify.yml': [prevSweep(), notifyOk(4403, 'Claude run', 403)] } }) },
+  { id: 'idle_waiting', label: 'Sweep: idle for 20+ minutes and a PR waits for your OK', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(404, 'Claude run', { updated_at: ago(25) })], 'claude-notify.yml': [prevSweep(), notifyOk(4404, 'Claude run', 404)] }, prs: [PR12], checkRuns: { [SHA1]: green(T0 - 40 * MIN) }, comments: { 12: [{ body: MARKER(SHA1, 'pass') }] } }) },
+  { id: 'idle_too_soon', label: 'Sweep: the last run ended 10 minutes ago, so under 20 minutes idle (no idle push)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(405, 'Claude run', { updated_at: ago(10) })], 'claude-notify.yml': [prevSweep(), notifyOk(4405, 'Claude run', 405)] } }) },
+  { id: 'idle_next_item_started', label: 'Sweep: the last run ended 25 minutes ago but the next item is queued (a run started inside the 20 minutes: no idle push)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(406, 'Claude run', { updated_at: ago(25) }), wfRun(407, 'Claude run', { status: 'queued', conclusion: null, created_at: ago(4), run_started_at: null })], 'claude-notify.yml': [prevSweep(), notifyOk(4406, 'Claude run', 406)] } }) },
+  { id: 'failed_then_idle', label: 'Run failed and nothing else is queued (no idle push at a run end: the sweep sends it after 20 quiet minutes)', env: runEndEnv(115, 'Claude run', 'failure'), world: ended(115, claudeJob('failure', { jobFrom: 30, stepFrom: 29, stepTo: 4 }), { idle: true, refs: [WIP(115)] }) },
   { id: 'auto_merged', label: 'Auto-merged (a safe change)', env: Object.assign(runEndEnv(7100, AUTOMERGE), { WF_NAME: AUTOMERGE }), world: world({ prs: [{ number: 14, url: prUrlOf(14), title: 'Tidy the docs', state: 'MERGED', headRefName: 'claude/docs-tidy-77', mergedAt: ago(3), mergedBy: { login: 'app/github-actions' } }] }) },
   { id: 'merged_by_peter', label: 'Merged by Peter (no push, no wake)', env: Object.assign(runEndEnv(7101, AUTOMERGE), { WF_NAME: AUTOMERGE }), world: world({ prs: [{ number: 15, url: prUrlOf(15), title: 'K4 sync fix', state: 'MERGED', headRefName: 'claude/k4-fix-78', mergedAt: ago(3), mergedBy: { login: 'AnEspresso' } }] }) },
   { id: 'not_started', label: 'Sweep: queued over 15 minutes, nothing running', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(201, 'Claude run', { status: 'queued', conclusion: null, created_at: ago(30), run_started_at: null })], 'claude-notify.yml': [prevSweep()] } }) },
@@ -906,7 +924,7 @@ const CASES = [
   { id: 'reminder_6h', label: 'Sweep: the same PR, 6 hours after it turned green (then every 4 hours)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-notify.yml': [prevSweep()] }, prs: [sweepPr(31)], checkRuns: { [SHA2]: green(T0 - 368 * MIN) }, comments: { 31: [{ body: MARKER(SHA2, 'pass') }] } }) },
   { id: 'conflict', label: 'Sweep: an open claude/ PR conflicts with main', env: sweepEnv(), world: world({ workflowRuns: { 'claude-notify.yml': [prevSweep()] }, prs: [sweepPr(32, { mergeable: 'CONFLICTING' })], checkRuns: { [SHA2]: green(T0 - 300 * MIN) }, comments: { 32: [{ body: MARKER(SHA2, 'pass') }] } }) },
   { id: 'behind', label: 'Sweep: an open claude/ PR is behind main', env: sweepEnv(), world: world({ workflowRuns: { 'claude-notify.yml': [prevSweep()] }, prs: [sweepPr(33)], checkRuns: { [SHA2]: green(T0 - 300 * MIN) }, comments: { 33: [{ body: MARKER(SHA2, 'pass') }] }, compare: { [SHA2]: { behind_by: 3, ahead_by: 1, status: 'diverged' } } }) },
-  { id: 'idle_hour_later', label: 'Sweep: nothing queued, the last run ended over an hour ago (sends nothing: the run-end idle alert already said so)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(401, 'Claude run', { updated_at: ago(66) })], 'claude-notify.yml': [prevSweep(), notifyOk(4401, 'Claude run', 401)] } }) },
+  { id: 'idle_hour_later', label: 'Sweep: nothing queued, the last run ended over an hour ago and the sweep half an hour ago already passed the 20 minute mark (sends nothing)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(401, 'Claude run', { updated_at: ago(66) })], 'claude-notify.yml': [prevSweep(T0 + 30 * MIN), notifyOk(4401, 'Claude run', 401)] } }) },
   { id: 'resume_failed', label: 'Sweep: the hourly resume could not start a Claude run (GitHub refused three times in a row)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-resume.yml': [{ id: 7600, name: 'Claude resume', status: 'completed', conclusion: 'failure', event: 'schedule', html_url: runUrlOf(7600), created_at: ago(20), updated_at: ago(12) }, { id: 7599, name: 'Claude resume', status: 'completed', conclusion: 'success', event: 'schedule', html_url: runUrlOf(7599), created_at: ago(80), updated_at: ago(72) }], 'claude-notify.yml': [prevSweep()] } }) },
   { id: 'no_run_3h', label: 'Sweep: no Claude run in 3 hours', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(402, 'Claude run', { updated_at: ago(186) })], 'claude-notify.yml': [prevSweep(), notifyOk(4402, 'Claude run', 402)] } }) },
 ];
