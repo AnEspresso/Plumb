@@ -5309,7 +5309,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.601.0 - Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC';   /* 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.602.0 - Photos on the phone: only houses opened lately, and sign out clears them';   /* 12/17: 2.602.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -5329,8 +5329,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800205200000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.601.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800208800000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.602.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6428,6 +6428,7 @@ function idbPut(k,blob){return new Promise((res,rej)=>{if(!db)return rej(new Err
 function idbGet(k){return new Promise((res,rej)=>{if(!db)return res(undefined);const t=db.transaction('photos','readonly');const rq=t.objectStore('photos').get(k);rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error);});}
 function idbDel(k){return new Promise((res)=>{if(!db)return res();const t=db.transaction('photos','readwrite');t.objectStore('photos').delete(k);t.oncomplete=res;t.onerror=res;});}
 function idbKeys(){return new Promise((res)=>{if(!db)return res([]);const t=db.transaction('photos','readonly');const rq=t.objectStore('photos').getAllKeys();rq.onsuccess=()=>res(rq.result||[]);rq.onerror=()=>res([]);});}
+function idbDocKeys(){return new Promise((res)=>{if(!db)return res([]);const t=db.transaction('docs','readonly');const rq=t.objectStore('docs').getAllKeys();rq.onsuccess=()=>res(rq.result||[]);rq.onerror=()=>res([]);});}
 function idbClear(){return new Promise((res)=>{if(!db)return res();const t=db.transaction('photos','readwrite');t.objectStore('photos').clear();t.oncomplete=res;t.onerror=res;});}
 function idbPutDoc(k,blob){return new Promise((res,rej)=>{if(!db)return rej(new Error('no-idb'));const t=db.transaction('docs','readwrite');t.objectStore('docs').put(blob,k);t.oncomplete=res;t.onerror=()=>rej(t.error);});}
 function idbGetDoc(k){return new Promise((res,rej)=>{if(!db)return res(undefined);const t=db.transaction('docs','readonly');const rq=t.objectStore('docs').get(k);rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error);});}
@@ -6473,7 +6474,7 @@ const Data = {
   project(id){ return state.projects.find(p=>p.id===id); },
   active(){ return P(); },
   /* project lifecycle */
-  setActive(id){ state.activeId=id; this.commit(); },
+  setActive(id){ state.activeId=id; houseOpenedMark(id); this.commit(); },   /* C10 (#266): the photo back-fill follows the houses opened here */
   addProject(p){ state.projects.push(p); this.commit(); return p; },
   /* items (records + flagged issues) */
   addItem(it){ if(it&&!it.by)it.by=noteByName(P()); const p=P(); ownRecStamp(p,it); p.items.unshift(it); this.commit(); return it; },   /* 2.575.0: a crew's or homeowner's note carries their uid (byUid) */
@@ -6623,13 +6624,31 @@ function timeAgo(t){const m=Math.round((Date.now()-t)/6e4);if(m<60)return m<=1?'
 function dayLabel(d){if(d===0)return'Today';if(d===1)return'Yesterday';return new Date(Date.now()-d*864e5).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});}
 function noteGlyph(it){if(it&&it.issue&&it.status!=='done')return'<path d="M10.3 4.3 2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v3.5"/><path d="M12 16.5h.01"/>';if(it&&it.issue)return'<path d="M20 6 9 17l-5-5"/>';return'<path d="M8 8.5h8M8 12h8M8 15.5h5"/>';}
 function swatch(h,glyph){return`<div class="swatch" style="background:linear-gradient(135deg,${h})"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${glyph||'<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="m3 17 5-4 4 3 3-2 6 5"/>'}</svg></div>`;}
-const _bf={inflight:{},timer:null};
+const _bf={inflight:{},timer:null,gen:0};
+/* C10 (#266, audit launch-readiness-crew-homeowner-offline C10): the back-fill copied every photo of every open house onto
+   every phone (a crew on 12 houses got all 12, on cell data). It now takes the houses opened on this phone in the last 14
+   days (Data.setActive marks them, HOUSE_OPENED_KEY) and the house on screen. On a slow connection or with data saver on it
+   takes only the house on screen: a photo there has no other way to show, so that one is never skipped. */
+const HOUSE_OPENED_KEY='plumb.housesOpened',BACKFILL_DAYS=14;
+function houseOpenedAll(){try{const m=JSON.parse(localStorage.getItem(HOUSE_OPENED_KEY)||'{}');return m&&typeof m==='object'&&!Array.isArray(m)?m:{};}catch(e){return {};}}
+function houseOpenedMark(id){if(id==null||id==='')return;
+  try{const m=houseOpenedAll();m[String(id)]=Date.now();const o={};
+    Object.keys(m).sort((a,b)=>(Number(m[b])||0)-(Number(m[a])||0)).slice(0,100).forEach(k=>{o[k]=m[k];});
+    localStorage.setItem(HOUSE_OPENED_KEY,JSON.stringify(o));}
+  catch(e){trapError('caught',e&&e.message,'houseOpenedMark');}}
+function backfillSlow(){try{const c=typeof navigator!=='undefined'&&navigator.connection;return !!c&&(c.saveData===true||/2g|3g/.test(String(c.effectiveType||'')));}catch(e){return false;}}
+function backfillHouses(){const want=new Set();if(state.activeId!=null)want.add(String(state.activeId));
+  if(backfillSlow())return want;
+  const m=houseOpenedAll(),since=Date.now()-BACKFILL_DAYS*864e5;
+  Object.keys(m).forEach(k=>{if((Number(m[k])||0)>=since)want.add(k);});
+  return want;}
 function scheduleBackfill(){if(_bf.timer)return;_bf.timer=setTimeout(()=>{_bf.timer=null;backfillPhotos();},2000);}
 async function backfillPhotos(){            /* pull cloud photos into local IDB so they work offline */
   if(typeof fetch!=='function')return;
-  const todo=[];
+  const todo=[],want=backfillHouses();
+  const gen=_bf.gen;                        /* C10: a photo still downloading when Sign out runs is not kept (signOutDropFiles) */
   (state.projects||[]).forEach(p=>(p.items||[]).forEach(it=>{
-    if(p.doneAt)return;
+    if(p.doneAt||!want.has(String(p.id)))return;
     /* #5 (2.512.0): the link is fetched here, from the file's path, never read off the record (old records may still carry one) */
     if(it.photoId&&(it.photoUrl||liveFiles(p))&&!photoURLs[it.photoId]&&!_bf.inflight[it.photoId])todo.push([p,it]);}));
   let got=0;
@@ -6640,6 +6659,7 @@ async function backfillPhotos(){            /* pull cloud photos into local IDB 
       if(!u)u=it.photoUrl;if(!u)throw 0;
       const r=await fetch(u);if(!r||!r.ok)throw 0;
       const blob=await r.blob();
+      if(_bf.gen!==gen){delete _bf.inflight[it.photoId];break;}
       try{await idbPut(it.photoId,blob);}catch(e){}
       try{photoURLs[it.photoId]=URL.createObjectURL(blob);got++;}catch(e){}
     }catch(e){}
@@ -8566,6 +8586,21 @@ function signOutPhotosLine(n){return n===1?'1 photo has not been sent yet. It st
 function signOutHouses(){try{return typeof Sync!=='undefined'&&Sync.unsentHouses().length>0;}catch(e){return false;}}
 function signOutPhotos(){try{return CloudFiles.pendingMine(true);}catch(e){return 0;}}
 function signOutUnsent(){return signOutHouses()||signOutPhotos()>0;}
+/* C10 (#266): Sign out deletes the photos and documents this phone holds, so a shared truck phone does not keep the last
+   login's files. Kept: every file the upload list still has to send (not done), for any account, stopped or not (C1: they
+   stay and go up when their own account signs in here again). An upload list that cannot be read deletes nothing. */
+async function signOutDropFiles(){
+  try{_bf.gen++;clearTimeout(_bf.timer);_bf.timer=null;}catch(e){trapError('caught',e&&e.message,'signOutDropFiles.timer');}
+  try{localStorage.removeItem(HOUSE_OPENED_KEY);}catch(e){trapError('caught',e&&e.message,'signOutDropFiles.opened');}
+  try{DocFetch._c={};}catch(e){trapError('caught',e&&e.message,'signOutDropFiles.docs');}
+  let q;try{const raw=localStorage.getItem(CloudFiles.KEY);q=raw?JSON.parse(raw):[];}catch(e){q=null;}
+  if(!Array.isArray(q))return 0;
+  const keep=new Set(q.filter(e=>!e||typeof e!=='object'||!(e.done||e.url)).map(e=>String(e&&typeof e==='object'?e.id:e)));
+  let n=0;
+  for(const k of await idbKeys()){if(keep.has(String(k)))continue;await idbDel(k);n++;
+    try{if(photoURLs[k]){URL.revokeObjectURL(photoURLs[k]);}}catch(e){trapError('caught',e&&e.message,'signOutDropFiles.url');}delete photoURLs[k];}
+  for(const k of await idbDocKeys()){if(keep.has(String(k)))continue;await idbDelDoc(k);n++;}
+  return n;}
 function signOutBody(){const h=signOutHouses(),n=signOutPhotos();return (h?SIGN_OUT_UNSENT.body:'')+(h&&n?' ':'')+(n?signOutPhotosLine(n):'');}
 async function liveSignOut(sure){
   if(sure!==true&&signOutUnsent()){
@@ -8587,6 +8622,7 @@ async function liveSignOut(sure){
      dumped the houses onto the shared device key. */
   Data.setSession(null);
   logEvent('logout','liveAccount');
+  try{await Promise.race([signOutDropFiles(),new Promise(function(res){setTimeout(res,3000);})]);}catch(e){trapError('caught',e&&e.message,'liveSignOut.dropFiles');}
   try{localStorage.removeItem('plumb.liveAuth');}catch(e){}
   /* 2.516.0 (Ink 11/17): the signed-out phone holds this device's own store, not the last account's houses, so the
      banner (and the next account) never shows the old account's house. Nothing is written: the account's houses were saved above. */
