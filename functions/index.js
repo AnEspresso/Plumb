@@ -114,7 +114,7 @@ exports.qbCallback = onRequest(async (req, res) => {
     t.company = await qbo.companyName(t);
     await db.collection('qb').doc(uid).set(t);
     res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }).send(
-      qbPage('QuickBooks connected ✓', ['You can close this window and return to Plumb.']) +
+      qbPage('QuickBooks connected ✓', ['You can close this window and return to SitePlumb.']) +
       '<script>try{if(window.opener)window.opener.postMessage("qb-connected","*");}catch(e){}setTimeout(function(){try{window.close();}catch(e){}},1500);</script></body>');
   } catch (e) { logError('qbCallback', e); qbFail(res.status(500), 'server'); }
 });

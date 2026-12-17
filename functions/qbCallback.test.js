@@ -39,7 +39,8 @@ const http = {};
 const admin = {
   initializeApp() {},
   firestore: Object.assign(() => db, { FieldValue: { serverTimestamp: () => 'ts', increment: (n) => n, delete: () => 'del', arrayUnion: (...a) => a } }),
-  auth: () => ({ verifyIdToken: async () => { throw new Error('bad token'); } }),
+  /* one real builder sign-in for the #265 round trip; every other token is refused */
+  auth: () => ({ verifyIdToken: async (tok) => { if (tok === 'good-builder-token') return { uid: 'u-roundtrip' }; throw new Error('bad token'); } }),
   storage: () => ({ bucket: () => ({}) }),
   messaging: () => ({}),
 };
@@ -64,9 +65,11 @@ Object.keys(idx).forEach((k) => { if (idx[k] && idx[k].__http) http[k] = idx[k];
 
 /* ---------- a fake Intuit (token exchange + company name) ---------- */
 let intuit = 'ok';
-global.fetch = async (url) => {
+const exchanged = []; // the form fields of each token exchange, for the #265 round trip
+global.fetch = async (url, opts) => {
   const u = String(url);
   if (/oauth2|tokens\/bearer/.test(u)) {
+    if (opts && opts.body) exchanged.push(Object.fromEntries(new URLSearchParams(String(opts.body))));
     if (intuit === 'down') return { ok: false, status: 503, text: async () => 'intuit is down <b>ACCESS-SECRET-BODY</b>', json: async () => ({}) };
     return { ok: true, status: 200, json: async () => ({ access_token: 'acc-test', refresh_token: 'ref-test', expires_in: 3600 }), text: async () => '' };
   }
@@ -172,6 +175,44 @@ const show = (o) => o.status + ' ' + JSON.stringify(o.lines.map((l) => l.text)).
   t('good callback: tokens stored for the builder', store['qb/u-builder'] && store['qb/u-builder'].refreshToken === 'ref-test' && store['qb/u-builder'].realmId === '9130' && store['qb/u-builder'].company === 'Tan Homes');
   t('good callback: the sign-in link is used up', store['qbStates/' + s] === undefined);
   t('good callback: no ERROR line', errorLines(ok).length === 0, show(ok));
+
+  /* 3b. #265 (12/17, after 2.599.0 put Connect in Settings for paying builders): the whole real round trip, end to end.
+     Sections 1 to 3 plant a state by hand. This one starts where a builder starts: the app POSTs {data:{}} to qbConnect
+     with the builder's sign-in (fnCall in app/plumb.html), opens the Intuit URL it gets back, and Intuit then sends the
+     browser to the redirect_uri as a GET with ?code=...&state=...&realmId=... (Intuit's OAuth 2.0 redirect shape).
+     The callback must take exactly what qbConnect handed Intuit and connect: a 200 page, never a 400. It also locks that
+     the token exchange sends Intuit the same redirect_uri the sign-in used, because Intuit refuses a mismatch. */
+  delete store['qb/u-builder'];
+  const conn = await hit(http.qbConnect, { method: 'POST', body: { data: {} }, headers: { authorization: 'Bearer good-builder-token', origin: 'https://siteplumb.com', 'content-type': 'application/json' } });
+  let authUrl = null;
+  try { authUrl = new URL(JSON.parse(conn.body).result.url); } catch (e) { authUrl = null; } // checked just below
+  t('round trip: qbConnect answers 200 with the Intuit sign-in URL', conn.status === 200 && authUrl && authUrl.host === 'appcenter.intuit.com', show(conn));
+  if (authUrl) {
+    const sp = authUrl.searchParams;
+    t('round trip: the sign-in URL carries the client, scope, response_type, state and redirect_uri Intuit needs',
+      sp.get('client_id') === 'test-client' && sp.get('scope') === 'com.intuit.quickbooks.accounting' && sp.get('response_type') === 'code' &&
+      /^[0-9a-f]{40}$/.test(sp.get('state') || '') && /\/qbCallback$/.test(sp.get('redirect_uri') || ''), authUrl.search);
+    /* Intuit's redirect, built as a real URL and parsed the way Cloud Functions (Express) fills req.query. The code and
+       realmId are shaped like Intuit's: a long AB11 code with dots and dashes, and a 19-digit sandbox company id. */
+    const back = new URL(sp.get('redirect_uri'));
+    back.searchParams.set('code', 'AB11734567890aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789.-_x');
+    back.searchParams.set('state', sp.get('state'));
+    back.searchParams.set('realmId', '9341453172381234567');
+    const query = Object.fromEntries(back.searchParams);
+    const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+    exchanged.length = 0;
+    const rt = await hit(cb, { method: 'GET', query, headers: { 'user-agent': ua, referer: 'https://appcenter.intuit.com/' } });
+    t('round trip: Intuit\'s redirect GET connects (200, not 400)', rt.status === 200 && /QuickBooks connected/.test(rt.body), show(rt));
+    t('round trip: no ERROR or WARNING line on a real connect', rt.lines.every((l) => !['ERROR', 'WARNING'].includes(severityOf(l))) && errorLines(rt).length === 0, show(rt));
+    t('round trip: the builder who tapped Connect is the one connected', store['qb/u-roundtrip'] && store['qb/u-roundtrip'].realmId === '9341453172381234567' && store['qb/u-roundtrip'].env === 'sandbox');
+    t('round trip: the token exchange sends Intuit the same redirect_uri and the code it gave',
+      exchanged.length === 1 && exchanged[0].redirect_uri === sp.get('redirect_uri') && exchanged[0].code === query.code && exchanged[0].grant_type === 'authorization_code', JSON.stringify(exchanged));
+    /* the connected page names the product the builder bought: SitePlumb, never the old name Plumb */
+    t('round trip: the connected page says SitePlumb, not the old name Plumb', /SitePlumb/.test(rt.body) && !/(?<!Site)Plumb/.test(rt.body), rt.body.slice(0, 400));
+    /* the same link opened twice (a reload, or a mail app prefetch) is the friendly used-link page, not an error */
+    const again = await hit(cb, { method: 'GET', query, headers: { 'user-agent': ua } });
+    t('round trip: opening the same link again is a 4xx used-link page with no ERROR line', again.status === 400 && /already used/.test(again.body) && errorLines(again).length === 0, show(again));
+  }
 
   /* 4. the lever: every HTTP function, hit with junk and no sign-in, writes no ERROR line on a 4xx answer */
   process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_not_real';
