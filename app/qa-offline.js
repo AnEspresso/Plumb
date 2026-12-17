@@ -23,7 +23,10 @@ async function noStoreRoute(page){
       const r=await route.fetch();
       await route.fulfill({status:r.status(),body:await r.body(),headers:{'content-type':r.headers()['content-type']||'text/javascript',
         'cache-control':'no-store','access-control-allow-origin':'*'}});
-    }catch(e){try{await route.abort();}catch(_){}}
+    }catch(e){
+      /* the fetch failed (no signal, or the site refused): fail the request as the phone would, and say so if even that fails */
+      try{await route.abort();}catch(e2){console.log('  qa-offline note: could not fail '+route.request().url()+' - '+(e2&&e2.message)+' (after '+(e&&e.message)+')');}
+    }
   });
 }
 
@@ -39,7 +42,7 @@ async function offlineBootCheck(browserType,port){
     /* 1 · the first open, with signal */
     await noStoreRoute(page);
     await page.goto('http://localhost:'+port+'/index.html?demo=1',{waitUntil:'load'});
-    await page.waitForFunction(()=>!!(navigator.serviceWorker&&navigator.serviceWorker.controller),null,{timeout:20000}).catch(()=>{});
+    await page.waitForFunction(()=>!!(navigator.serviceWorker&&navigator.serviceWorker.controller),null,{timeout:20000}).catch(e=>console.log('  qa-offline note: the worker did not take control within 20 s - '+(e&&e.message)));
     await page.waitForTimeout(1000);
     const online1=await js('typeof firebase');
     const kept=await js(SDK_IN_CACHE);
@@ -49,7 +52,7 @@ async function offlineBootCheck(browserType,port){
     /* 2 · no signal, open again: the web cache never had them, so only the worker can serve them */
     await page.unrouteAll({behavior:'ignoreErrors'});
     await ctx.setOffline(true);
-    await page.reload({waitUntil:'load'}).catch(()=>{});
+    await page.reload({waitUntil:'load'}).catch(e=>console.log('  qa-offline note: the reload with no signal did not finish loading - '+(e&&e.message)));
     await page.waitForTimeout(1500);
     const off=await js('typeof firebase'),onl=await js('navigator.onLine');
     t('first open with no signal (web cache cleared, worker cache kept): typeof firebase !== "undefined"',off!=='undefined'&&onl===false,
@@ -58,7 +61,7 @@ async function offlineBootCheck(browserType,port){
     /* 3 · the phone dropped the worker's copies as well: open with no signal, then the signal comes back */
     await js(`(async function(){for(const k of await caches.keys()){const c=await caches.open(k);
       for(const r of await c.keys())if(/gstatic\\.com\\/firebasejs\\//.test(r.url))await c.delete(r);}return true;})()`);
-    await page.reload({waitUntil:'load'}).catch(()=>{});
+    await page.reload({waitUntil:'load'}).catch(e=>console.log('  qa-offline note: the reload with no signal did not finish loading - '+(e&&e.message)));
     await page.waitForTimeout(1500);
     const none=await js('typeof firebase');
     await noStoreRoute(page);

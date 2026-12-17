@@ -71,7 +71,7 @@ async function run(opts){
       $("typeof firebase")==='undefined'&&$("appMode()")==='real'&&pill==='Offline · saved here',pill);
 
     /* 3 · the signal comes back */
-    $("window.__reloads=0;pageReload=function(){window.__reloads++;};try{sessionStorage.removeItem('plumb.sdkReload');}catch(e){}true");
+    $("window.__reloads=0;pageReload=function(){window.__reloads++;};sessionStorage.removeItem('plumb.sdkReload');true");
     $("window.__inits=0;var _si=Sync.init.bind(Sync);Sync.init=function(){window.__inits++;return _si();};true");
     /* words being typed in an open box: the reload waits for them */
     $("resetSheet();openSheet(false);var c=document.getElementById('caption');c.value='half a note about the';c.dispatchEvent(new Event('input',{bubbles:true}));true");
@@ -86,7 +86,7 @@ async function run(opts){
     t('C5 signal back: a signal that comes and goes does not reload again within 5 minutes',$('window.__reloads')===1,$('window.__reloads'));
 
     /* 4 · the sign-in form, signed out, scripts missing */
-    $("try{localStorage.removeItem('plumb.accounts');}catch(e){}laMode='signup';true");
+    $("localStorage.removeItem('plumb.accounts');laMode='signup';true");
     $("document.getElementById('laEmail').value='crew@x.test';document.getElementById('laName').value='Ridgeline';document.getElementById('laPass').value='correcthorse';var p2=document.getElementById('laPass2');if(p2)p2.value='correcthorse';true");
     await $('liveAuthSubmit()');
     const err=$("document.getElementById('laErr').textContent");
