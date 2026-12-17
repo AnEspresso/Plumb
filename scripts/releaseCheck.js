@@ -3,6 +3,8 @@
  * have been made (npm run bump makes them all):
  *   1. the version in app/plumb.html is greater than the base's;
  *   2. app/sw.js CACHE is plumb-v<that version>;
+ *   3. app/plumb.html SW_CACHE_EXPECTED is that same plumb-v<version> (2.602.0 shipped with it one version behind
+ *      and only the full sim caught it).
  *
  * app/index.html is not committed. scripts/build-site.sh builds it from app/plumb.html and fails the build if the two differ
  * (tested by scripts/harness-tests/buildSite.test.js), so there is no copy here to compare.
@@ -18,7 +20,7 @@
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { cmpVersion, plumbVersion, swCache } = require('./lib/release.js');
+const { cmpVersion, plumbVersion, swCache, swExpected } = require('./lib/release.js');
 
 const SHIPPED_FILES = new Set(['app/plumb.html', 'app/p.html', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/sw.js']);
 const isShipped = (f) => SHIPPED_FILES.has(String(f || '')) || String(f || '').startsWith('app/tour-audio/');
@@ -44,6 +46,10 @@ function check({ changed, base, head }) {
   const cache = swCache(sw);
   if (cache == null) fail('app/sw.js has no CACHE line in the form const CACHE = \'plumb-v<version>\';');
   else if (headV != null && cache !== 'plumb-v' + headV) fail(`app/sw.js CACHE is ${cache} but it must be plumb-v${headV}.`);
+
+  const expected = swExpected(plumb);
+  if (expected == null) fail('app/plumb.html has no SW_CACHE_EXPECTED line in the form const SW_CACHE_EXPECTED=\'plumb-v<version>\';');
+  else if (headV != null && expected !== 'plumb-v' + headV) fail(`app/plumb.html SW_CACHE_EXPECTED is ${expected} but it must be plumb-v${headV}, the same as sw.js CACHE.`);
 
   if (plumb == null) fail('app/plumb.html is missing.');
 
@@ -76,7 +82,7 @@ function main(argv) {
   for (const p of paths) { base[p] = readAt(baseRef, p); head[p] = readNow(p); }
   const r = check({ changed, base, head });
   if (r.skipped) { console.log('release check: skipped, ' + r.note); return 0; }
-  if (r.ok) { console.log(`release check: ok, version ${plumbVersion(head['app/plumb.html'])} is greater than ${plumbVersion(base['app/plumb.html'])}, sw.js is in step`); return 0; }
+  if (r.ok) { console.log(`release check: ok, version ${plumbVersion(head['app/plumb.html'])} is greater than ${plumbVersion(base['app/plumb.html'])}, sw.js and SW_CACHE_EXPECTED are in step`); return 0; }
   console.log('release check: FAILED');
   for (const x of r.reasons) console.log(' - ' + x);
   return 1;

@@ -1,6 +1,7 @@
 /* Shared by scripts/bump.js and scripts/releaseCheck.js: how the release numbers sit in the app files.
  *   app/plumb.html  const PLUMB_VERSION='2.590.0 - Subtitle';  followed by a comment of dated changelog notes, newest first
  *                   const APP_VERSION=1800165600000;           the build number (epoch ms)
+ *                   const SW_CACHE_EXPECTED='plumb-v2.590.0';  must equal the sw.js CACHE (the sim checks it, so does releaseCheck)
  *   app/sw.js       const CACHE = 'plumb-v2.590.0';
  *   (app/index.html is not committed: scripts/build-site.sh builds it from app/plumb.html, and the site build checks they match)
  * Pure functions, no file access.
@@ -11,6 +12,7 @@ const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)$/;
 const PLUMB_VERSION_RE = /const PLUMB_VERSION='(\d+\.\d+\.\d+)( - [^']*)?';/;
 const APP_VERSION_RE = /const APP_VERSION=(\d+);/;
 const CACHE_RE = /const CACHE = '([^']*)';/;
+const SW_EXPECTED_RE = /const SW_CACHE_EXPECTED='([^']*)';/;
 
 /* >0 if a is greater than b, 0 if equal, <0 if lower, NaN if either is not x.y.z. Compares numbers, not text. */
 function cmpVersion(a, b) {
@@ -22,5 +24,6 @@ function cmpVersion(a, b) {
 
 const plumbVersion = (src) => { const m = PLUMB_VERSION_RE.exec(String(src == null ? '' : src)); return m ? m[1] : null; };
 const swCache = (src) => { const m = CACHE_RE.exec(String(src == null ? '' : src)); return m ? m[1] : null; };
+const swExpected = (src) => { const m = SW_EXPECTED_RE.exec(String(src == null ? '' : src)); return m ? m[1] : null; };
 
-module.exports = { VERSION_RE, PLUMB_VERSION_RE, APP_VERSION_RE, CACHE_RE, cmpVersion, plumbVersion, swCache };
+module.exports = { VERSION_RE, PLUMB_VERSION_RE, APP_VERSION_RE, CACHE_RE, SW_EXPECTED_RE, cmpVersion, plumbVersion, swCache, swExpected };
