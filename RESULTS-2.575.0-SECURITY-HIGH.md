@@ -194,19 +194,22 @@ Shots and notes are in `/workspace/home-redesign/consistency/2.575.0/walk/`. Scr
 ## iPhone steps (labels checked in code)
 Use the QA accounts on a test house, after 2.575.0 is live. Before you publish, these should all work. After you publish, run them again.
 1. **Builder phone:** open SitePlumb with signal. Workbench → **Refresh usage**: your row shows `2.575.0`.
-2. **Crew phone (QA crew):** open the test house → tap **Field Notes** ("Post an update") → type a few words → **Send to builder**. You see "Added to the record". The pill does not stay on "Not saved" because of the note. Note: a crew's pill may already show "Not saved" after any note; that is a pre-existing issue, see below.
+2. **Crew phone (QA crew):** open the test house → tap **Field Notes** ("Post an update") → type a few words → **Send to builder**. You see "Added to the record". The pill does not stay on "Not saved" because of the note. (On 2.575.0 a crew's pill could still show "Not saved" after any note. That was fixed in 2.576.0, see below.)
 3. **Homeowner phone (QA homeowner):** home → **Raise a concern** → type → **Send to builder**. You see "Sent to your builder".
 4. **Builder phone:** open the test house: both notes are there, under the crew's and the homeowner's names.
 5. **Invite (S1):** on the builder phone, open the house → **People** → invite the QA crew with a crew code and redeem it on the crew phone. The crew still joins: the server stamps it. The builder phone shows them once the server has.
 6. After you publish, repeat 2–4. Also check that a phone still on 2.574.0 (if any) shows "Not saved. You don't have access to change this." on a new note. That is why Publish waits.
 
 ## Found on the way (not changed here; for Peter / run 4)
-The replay showed these on **main with the live rules too** (old rules + 2.574.0 app), so this change did not cause them:
-1. **A crew's or homeowner's phone tries to save the house record after every new note, and the rules refuse it.**
+The replay showed these on **main with the live rules too** (old rules + 2.574.0 app), so this change did not cause them.
+
+**Update 2026-12-17: items 1 and 2 are fixed.** They were fixed in 2.576.0 (#192, `RESULTS-BREAKIT-RUN4-OFFLINE.md`, note numbers across roles). A crew's or homeowner's note now takes a number from its own range (`noteNewId`), and their phone never sends `nextId` on the house record (`metaKeyOurs`). The sim section "break-it run 4: offline and a bad signal (2.576.0)" holds the checks, under both the live and the published rules: "the phone never tries the house record (issue 1 ...)", "homeowner concern after notes it cannot see ... (issue 2)", "issue 2: crew note then homeowner idea, no builder between ...", and the lever "every crew and homeowner note maker numbers from their own range and leaves nothing for the house record". Re-checked on main at 2.601.0: all 107 checks in sim shard 4 pass. With the old numbering put back (every phone moves the house counter), 13 of them fail, these checks among them.
+
+1. **(Fixed in 2.576.0.) A crew's or homeowner's phone tries to save the house record after every new note, and the rules refuse it.**
    - `Data.addItem` moves `p.nextId`, which lives on the house record.
    - `crewHouseOk`/`clientHouseOk` allow only a few house fields for them, so this write is refused.
    - Their pill can then sit on "Not saved" (and toast "Not saved. You don't have access to change this.") even though the note itself saved.
-2. **Note ids can collide across roles.** Only a builder's phone can move `nextId` on the server, so a homeowner's next note can get the same id as a crew's note they cannot see. It is then refused as an edit of the crew's note. This is sync territory (run 4).
+2. **(Fixed in 2.576.0.) Note ids can collide across roles.** Only a builder's phone can move `nextId` on the server, so a homeowner's next note can get the same id as a crew's note they cannot see. It is then refused as an edit of the crew's note. This is sync territory (run 4).
 3. The run-3 items not fixed here stay as written in `RESULTS-BREAKIT-RUN3-SECURITY.md`. Of S3's parts, only the claimStamp name-collision stopgap remains (optional, `functions/**`, deploys on merge).
 
 ## Files
