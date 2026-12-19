@@ -6,7 +6,9 @@
  * measures the hit area itself in a real engine: from the middle of each control it walks up, down, left and right with
  * elementFromPoint until the tap would land on something else. Both spans must be at least 44px (43.5 after rounding).
  * A later small control is added to TARGETS, never skipped. (Left for a design call, not fixed here: the calendar's crew
- * legend rows, 20px apart on a 27px pitch, cannot each have 44px without changing the layout.)
+ * legend rows, 20px apart on a 27px pitch, cannot each have 44px without changing the layout. Also left (C13): the calendar
+ * day cells, which wait for the calendar redesign, and the homeowner's quiet Builders: see how SitePlumb works link in
+ * Settings, which has 8px above and 12px below it, so 44px would reach into the rows next to it.)
  *
  * Engine-neutral (only page.evaluate), so it runs in Playwright (qa-smoke.js: WebKit + Firefox). 390x844, the Example (?demo=1)
  * with its intro closed. Usage: const r=await tapSizeCheck(page); r.results = [{name, ok, detail}] */
@@ -14,7 +16,10 @@ const MIN=43.5,REACH=60;
 const TARGETS=[
   {name:'the Example bar: Builder / Homeowner / Crew, Start over and Exit',setup:"demoRole('builder');closeCompany&&closeCompany();showOverview();true",sel:'.exc-roles button,.exc-reset,.exc-exit',min:5},
   {name:'a selection: the dots that set its status',setup:"openSiteFromOverview('p1');openEditSel(3);true",sel:'.tl .tstep .dot.hit44',min:5},
-  {name:'an invoice: Void payment',setup:"showOverview();Data.setActive('p2');openInvoiceDetail('p2','inv_p2_1','builder');true",sel:'button[onclick*="invVoidPayment"]',min:1}
+  {name:'an invoice: Void payment',setup:"showOverview();Data.setActive('p2');openInvoiceDetail('p2','inv_p2_1','builder');true",sel:'button[onclick*="invVoidPayment"]',min:1},
+  /* C13 (launch audit 2026-12-16): left by run 5, measured 35x38 and 36px */
+  {name:'the homeowner: Hide on Upgrades and payments',setup:"demoRole('client');_clientMoneyOpen=false;toggleClientMoney();true",sel:'#clMoney .sec-act',min:1},
+  {name:'the crew calendar: previous month, Today and next month',setup:"demoRole('subs');openCal();true",sel:'#calview .cal-nav .btns button',min:3}
 ];
 async function measure(page,sel){
   return page.evaluate(({sel,MIN,REACH})=>{
