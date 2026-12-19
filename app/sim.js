@@ -2676,7 +2676,7 @@ t('the Example never asks', ($("appMode=function(){return 'demo';}"),$("billEmai
 $("appMode=function(){return 'real';}");
 t('both invite doors check first', $("createInvite.toString().indexOf('billEmailGate(')")>=0&&$("mintTeamInvite.toString().indexOf('billEmailGate(')")>=0);
 t('house creation checks for the phone first', $("openNewSite.toString().indexOf('billPhoneGate(')")>=0);
-t('the sync keeps the server’s bill beside the house, never inside it', SRC.indexOf('this._bill[id]=d.bill||null')>=0);
+t('the sync keeps the server’s bill beside the house, never inside it', SRC.indexOf('this._billSeen(id,d.bill||null)')>=0&&SRC.indexOf('this._bill[id]=bill||null')>=0);   /* MB5: the listener hands the bill to Sync._billSeen, which keeps it beside the house */
 t('confirming an email refreshes the sign-in so the rules see it', $("_evMark.toString().indexOf('getIdToken(true)')")>=0);
 
 // the 14-day note: builders only, once per flag, nothing about the match
@@ -2937,6 +2937,67 @@ $("BillGate.s={mode:'off'}");
 t('signed out or offline, switch off: nothing is asked and the house opens at once', $("billSecondGate(__s3go)")===false);
 $("BillGate.s={mode:'live',price:'$99',retryWindow:'2 weeks'}");
 t('adding a house checks first', $("openNewSite.toString().indexOf('billSecondGate(')")>=0);
+// MB5 (audit Dec 16): a second house added with no signal went in, then turned read-only once the server counted it,
+// with the day's work on it stuck on the phone. When the server can't be asked, the app now decides from the last plan
+// this phone saw: if that plan already used the free house, the second-house sheet shows and no house is added.
+// A phone that never saw the plan still lets the house in (the server decides), as before.
+$("fnCall=function(){return Promise.reject(new Error('offline'));};__s3cont=0;BillCo.id='o1';BillCo.d={state:'free',housesStarted:1,firstHouse:'h1'}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 no signal, the free house already used: the second-house sheet, and no house added', $("document.getElementById('bhScrim').classList.contains('show')")===true
+  &&el('bhTitle').textContent===B3.second.title&&el('bhBody').textContent.indexOf('$99 a month')>=0&&$("__s3cont")===0);
+$("billSecondNotNow();BillCo.d={state:'subscribed',housesStarted:3,firstHouse:'h1'}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 no signal, on a plan: the house carries on', $("__s3cont")===1&&$("document.getElementById('bhScrim').classList.contains('show')")===false);
+$("BillCo.d={state:'comp',compUntil:Date.now()+86400000,housesStarted:1,firstHouse:'h1'}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 no signal, free months still running: the house carries on', $("__s3cont")===2&&$("document.getElementById('bhScrim').classList.contains('show')")===false);
+$("BillCo.d={state:'comp',compUntil:Date.now()-86400000,housesStarted:1,firstHouse:'h1'}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 no signal, free months over: the second-house sheet', $("__s3cont")===2&&$("document.getElementById('bhScrim').classList.contains('show')")===true);
+$("billSecondNotNow();BillCo.d={state:'free',housesStarted:0,firstHouse:null}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 no signal, no house counted yet: the free first house goes in', $("__s3cont")===3&&$("document.getElementById('bhScrim').classList.contains('show')")===false);
+$("BillCo.id='o2';BillCo.d={state:'free',housesStarted:1,firstHouse:'h9'};localStorage.removeItem('plumb.billLast')");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 no signal, the plan read is another company’s: not used, the house goes in', $("__s3cont")===4&&$("document.getElementById('bhScrim').classList.contains('show')")===false);
+// opened with no signal: nothing read yet this time, so the plan saved on the phone decides
+$("BillCo.id=null;BillCo.d=null;window.__m5CR=BillGate.canRead;BillGate.canRead=function(){return false;};BillGate.s={};"
+  +"localStorage.setItem('plumb.billLast',JSON.stringify({org:'o1',s:{mode:'live',price:'$99',retryWindow:'2 weeks'},d:{state:'free',housesStarted:1,firstHouse:'h1'},at:Date.now()}))");
+const m5cold=$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 opened with no signal: the plan saved on this phone shows the owner’s sheet with the price, and no house', m5cold===true
+  &&$("document.getElementById('bhScrim').classList.contains('show')")===true&&el('bhTitle').textContent===B3.second.title
+  &&el('bhBody').textContent.indexOf('$99 a month')>=0&&$("__s3cont")===4);
+$("billSecondNotNow();localStorage.setItem('plumb.billLast',JSON.stringify({org:'o9',s:{mode:'live',price:'$99'},d:{state:'free',housesStarted:1,firstHouse:'h1'},at:Date.now()}));BillGate.s={}");
+t('MB5 opened with no signal, the saved plan is another company’s: ignored, nothing asked', $("billSecondGate(__s3go)")===false&&$("document.getElementById('bhScrim').classList.contains('show')")===false);
+$("BillGate.canRead=__m5CR;localStorage.removeItem('plumb.billLast')");
+// what the phone reads is saved for next time: the plan fields and the switch, nothing else
+await $("(async function(){var o={r:Sync.ready,db:Sync.db,id:BillCo.id,d:BillCo.d};BillGate.s={mode:'live',price:'$99',retryWindow:'2 weeks',secretish:'x'};"
+  +"Sync.ready=function(){return true;};Sync.db={collection:function(){return {doc:function(){return {get:function(){return Promise.resolve({exists:true,data:function(){return {state:'free',housesStarted:2,firstHouse:'h1',stripeCustomer:'cus_1',updatedAt:5};}});}};}};}};"
+  +"await __s3BL.call(BillCo,true);Sync.ready=o.r;Sync.db=o.db;BillCo.id=o.id;BillCo.d=o.d;return true;})()");
+const m5saved=JSON.parse($("localStorage.getItem('plumb.billLast')||'null'")||'null');
+t('MB5 the plan read is saved on the phone (company, plan, switch; no Stripe ids)', !!m5saved&&m5saved.org==='o1'&&m5saved.d.state==='free'&&m5saved.d.housesStarted===2
+  &&m5saved.d.firstHouse==='h1'&&!('stripeCustomer' in m5saved.d)&&m5saved.s.mode==='live'&&m5saved.s.price==='$99'&&!('secretish' in m5saved.s), JSON.stringify(m5saved));
+$("localStorage.removeItem('plumb.billLast');BillGate.s={mode:'live',price:'$99',retryWindow:'2 weeks'};BillCo.d={state:'free'};BillCo.id=null");
+// when a read-only house opens again (the plan paid, on this phone or another), the saves it refused go up at once
+$("window.__m5seen=function(id,b){if(typeof Sync._billSeen==='function')return Sync._billSeen(id,b);Sync._bill=Sync._bill||{};Sync._bill[id]=b;};window.__m5push=[];window.__m5P=Sync._pushOne;Sync._pushOne=function(p){__m5push.push(p&&p.id);return Promise.resolve();};"
+  +"window.__m5F=CloudFiles.flush;window.__m5fl=0;CloudFiles.flush=function(){__m5fl++;return Promise.resolve();};"
+  +"window.__m5R=Sync._refused;Sync._refused={'m5h|meta||':{sid:'m5h',h:'a'},'m5h|notes|n1':{sid:'m5h',h:'b'},'m5x|meta||':{sid:'m5x',h:'c'}};"
+  +"state.projects.push({id:'m5h',name:'Lot 7'});Sync._bill=Sync._bill||{};delete Sync._bill.m5h;"
+  +"__m5seen('m5h',{org:'o1',open:true});__m5seen('m5h',{org:'o1',open:false});__m5seen('m5h',{org:'o1',open:false})");
+t('MB5 a house seen open, then read-only: nothing is resent', $("__m5push.length")===0&&$("!!Sync._refused['m5h|meta||'].retry")===false&&$("billReadOnly('m5h')")===true);
+$("__m5seen('m5h',{org:'o1',open:true})");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 the house opens again: its refused saves are tried again at once, and its photos', $("__m5push.join()")==='m5h'&&$("__m5fl")===1
+  &&$("!!Sync._refused['m5h|meta||'].retry&&!!Sync._refused['m5h|notes|n1'].retry")===true&&$("!!Sync._refused['m5x|meta||'].retry")===false&&$("billReadOnly('m5h')")===false);
+t('MB5 the house listener reads the bill through _billSeen', SRC.indexOf('this._billSeen(id,d.bill||null)')>=0);
+$("Sync._pushOne=__m5P;CloudFiles.flush=__m5F;Sync._refused=__m5R;delete Sync._bill.m5h;state.projects=state.projects.filter(function(p){return p.id!=='m5h';})");
 
 // Home: the failing card and the ended plan, owner only
 $("BillCo.d={state:'pastDue'}");
@@ -6451,6 +6512,21 @@ await (async function(){
       &&M('a.exe','application/x-msdownload')===''&&M('a.xlsm','application/vnd.ms-excel.sheet.macroEnabled.12')===''&&M('a.zip')===''&&M('notes.txt','text/plain')==='';})()`));
   t('#11 saving a document checks its type before storing it',/if\(file&&!docMimeOf\(file\)\)\{toast\(DOC_TYPE_NO\);return;\}[\s\S]{0,1500}idbPutDoc/.test(SRC));
   $2(`(function(){firebase.storage=__u11.st;idbGetDoc=__u11.get;if(__u11.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,__u11.q);clearTimeout(CloudFiles._retryT);P().docs=[];delete window.__u11;return true;})()`);
+  /* MB5 (audit Dec 16): a photo on a read-only house waits, with no try counted, instead of using up its tries and
+     stopping with a retry tap. When the house opens again (the plan paid), it goes up by itself. */
+  const m5u=JSON.parse(await $2(`(async function(){window.__m5seen=function(id,b){if(typeof Sync._billSeen==='function')return Sync._billSeen(id,b);Sync._bill=Sync._bill||{};Sync._bill[id]=b;};var o={st:firebase.storage,get:idbGet,q:localStorage.getItem(CloudFiles.KEY),b:Sync._bill.t10},puts=[];window.__m5u=o;
+    firebase.storage=function(){return {ref:function(path){return {put:function(){puts.push(path);return billReadOnly('t10')?Promise.reject({code:'storage/unauthorized',message:'denied'}):Promise.resolve();},getDownloadURL:function(){return Promise.resolve('https://files.test/'+path);},delete:function(){return Promise.resolve();}};}};};
+    idbGet=function(){return Promise.resolve(new Blob(['x'],{type:'image/jpeg'}));};
+    Sync._bill.t10={org:'o1',open:false};
+    localStorage.setItem(CloudFiles.KEY,JSON.stringify([{kind:'photos',siteId:'t10',id:'phM5',mode:'live',tries:0}]));
+    for(var i=0;i<7;i++){clearTimeout(CloudFiles._retryT);await CloudFiles.flush();}
+    var q=JSON.parse(localStorage.getItem(CloudFiles.KEY)||'[]');var before={puts:puts.length,q:q.length,tries:q[0]&&q[0].tries,failed:!!(q[0]&&q[0].failed)};
+    __m5seen('t10',{org:'o1',open:true});
+    await new Promise(function(r){setTimeout(r,200);});clearTimeout(CloudFiles._retryT);
+    return JSON.stringify({before:before,after:{puts:puts.length,failed:CloudFiles.failed('phM5')}});})()`));
+  t('MB5 a photo on a read-only house waits: no upload tried, no try counted, never stopped',m5u.before.puts===0&&m5u.before.q===1&&m5u.before.tries===0&&!m5u.before.failed,JSON.stringify(m5u));
+  t('MB5 the house opens again: the photo goes up by itself',m5u.after.puts===1&&!m5u.after.failed,JSON.stringify(m5u));
+  $2(`(function(){var o=__m5u;firebase.storage=o.st;idbGet=o.get;Sync._bill.t10=o.b;if(o.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,o.q);clearTimeout(CloudFiles._retryT);delete window.__m5u;return true;})()`);
   /* #11 + 2.512.0: a typeless Word file in an audience folder goes up as Word with the uploader stamp (the rules refuse octet-stream) */
   const u11c=JSON.parse(await $2(`(async function(){var o={st:firebase.storage,get:idbGetDoc,q:localStorage.getItem(CloudFiles.KEY),uid:Sync.uid},puts=[];
     firebase.storage=function(){return {ref:function(path){return {put:function(b,m){puts.push({path:path,m:JSON.parse(JSON.stringify(m||null))});return Promise.resolve();},getDownloadURL:function(){return Promise.resolve('https://files.test/'+path);},delete:function(){return Promise.resolve();}};}};};
@@ -8844,8 +8920,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.613.0 and homeowner notes go to the house on screen",/^2\.613\.0 - Homeowner notes go to the house on screen$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.613.0'&&/CACHE\s*=\s*'plumb-v2\.613\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.614.0 and a second house added with no signal asks for a plan first",/^2\.614\.0 - A second house added with no signal asks for a plan first$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.614.0'&&/CACHE\s*=\s*'plumb-v2\.614\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9523,8 +9599,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.613.0 - Homeowner notes go to the house on screen with no apostrophe, semicolon or backslash",/^2\.613\.0 - Homeowner notes go to the house on screen/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.613.0'&&/CACHE\s*=\s*'plumb-v2\.613\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800244800000);
+t("11: version starts 2.614.0 - A second house added with no signal asks for a plan first with no apostrophe, semicolon or backslash",/^2\.614\.0 - A second house added with no signal asks for a plan first/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.614.0'&&/CACHE\s*=\s*'plumb-v2\.614\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
