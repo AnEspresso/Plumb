@@ -8844,8 +8844,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.606.0 and crew links wait out a slow security check",/^2\.606\.0 - Crew links wait out a slow security check$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.606.0'&&/CACHE\s*=\s*'plumb-v2\.606\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.607.0 and phones keep the app data",/^2\.607\.0 - Phones keep the app data$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.607.0'&&/CACHE\s*=\s*'plumb-v2\.607\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9523,8 +9523,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.606.0 - Crew links wait out a slow security check with no apostrophe, semicolon or backslash",/^2\.606\.0 - Crew links wait out a slow security check/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.606.0'&&/CACHE\s*=\s*'plumb-v2\.606\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800219600000);
+t("11: version starts 2.607.0 - Phones keep the app data with no apostrophe, semicolon or backslash",/^2\.607\.0 - Phones keep the app data/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.607.0'&&/CACHE\s*=\s*'plumb-v2\.607\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800223200000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -11660,6 +11660,46 @@ await (async function(){
      qa-offline.js in the engines job. */
   let OB=null;try{OB=require(path.join(__dirname,'offlineboot.js'));}catch(e){t('app/offlineboot.js loads',false,e&&e.message);}
   if(OB)await OB.run({file:path.join(__dirname,'plumb.html'),t:t});
+})();
+
+S('C11 keep phone data');
+await (async function(){
+  /* C11 (launch audit 2026-12-16): iPhone Safari clears a site's saved data after about a week without a visit unless the
+     site asked to keep it, so a homeowner or crew in Safari could lose sign-in and unsent work. Once a real account
+     connects, the app asks the phone to keep its data (navigator.storage.persist), once per app open, and only if the phone
+     has not already said yes. The demo and an anonymous connection never ask. A phone that cannot ask, or says no, is quiet. */
+  t('C11 keepPhoneData exists',$("typeof keepPhoneData")==='function');
+  t('C11 a live connection asks right after it is on',/this\.on=true[\s\S]{0,400}keepPhoneData\(\)/.test($("String(Sync._init)")));
+  if($("typeof keepPhoneData")!=='function')return;
+  $(`window.__c11={mode:Sync.mode,kind:Sync.authKind,had:Object.getOwnPropertyDescriptor(navigator,'storage'),asks:0,checks:0,granted:false,mode2:'ok'};
+    Object.defineProperty(navigator,'storage',{configurable:true,value:{
+      persisted:function(){__c11.checks++;return Promise.resolve(__c11.granted);},
+      persist:function(){__c11.asks++;if(__c11.mode2==='reject')return Promise.reject(new Error('no'));return Promise.resolve(true);}}});
+    window.__c11run=function(mode,kind){Sync.mode=mode;Sync.authKind=kind;keepPhoneData._asked=false;return keepPhoneData();};true`);
+  let thrown=null;
+  try{
+    await $("__c11run('demo','anon')");
+    t('C11 the demo never asks',$("__c11.asks")===0,$("__c11.asks"));
+    await $("__c11run('demo','account')");
+    t('C11 a demo book with an account never asks',$("__c11.asks")===0,$("__c11.asks"));
+    await $("__c11run('live','anon')");
+    t('C11 an anonymous live connection never asks',$("__c11.asks")===0,$("__c11.asks"));
+    await $("__c11run('live','account')");
+    t('C11 a real signed-in account asks the phone to keep its data',$("__c11.asks")===1,$("__c11.asks"));
+    await $("keepPhoneData()");await $("keepPhoneData()");
+    t('C11 asks once per app open, not at every reconnect',$("__c11.asks")===1,$("__c11.asks"));
+    $("__c11.asks=0;__c11.granted=true;true");
+    await $("__c11run('live','account')");
+    t('C11 a phone that already keeps the data is not asked again',$("__c11.asks")===0&&$("__c11.checks")>0,$("__c11.asks"));
+    $("__c11.asks=0;__c11.granted=false;__c11.mode2='reject';true");
+    await $("__c11run('live','account')");
+    t('C11 a phone that refuses is quiet (no error)',$("__c11.asks")===1);
+    $("Object.defineProperty(navigator,'storage',{configurable:true,value:undefined});true");
+    await $("__c11run('live','account')");
+    t('C11 a browser that cannot ask is quiet (no error)',true);
+  }catch(e){thrown=e;}
+  t('C11 asking never throws',thrown===null,thrown&&thrown.message);
+  $(`(function(){var o=__c11;Sync.mode=o.mode;Sync.authKind=o.kind;if(o.had)Object.defineProperty(navigator,'storage',o.had);else delete navigator.storage;keepPhoneData._asked=false;delete window.__c11;delete window.__c11run;return true;})()`);
 })();
 
 /* ════ REPORT ════ */
