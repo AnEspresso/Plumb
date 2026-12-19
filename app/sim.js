@@ -8844,8 +8844,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.612.0 and notification taps open the right screen",/^2\.612\.0 - Notification taps open the right screen$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.612.0'&&/CACHE\s*=\s*'plumb-v2\.612\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.613.0 and an ended QuickBooks connection asks to connect again",/^2\.613\.0 - An ended QuickBooks connection asks to connect again$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.613.0'&&/CACHE\s*=\s*'plumb-v2\.613\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9523,8 +9523,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.612.0 - Notification taps open the right screen with no apostrophe, semicolon or backslash",/^2\.612\.0 - Notification taps open the right screen/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.612.0'&&/CACHE\s*=\s*'plumb-v2\.612\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800241200000);
+t("11: version starts 2.613.0 - An ended QuickBooks connection asks to connect again with no apostrophe, semicolon or backslash",/^2\.613\.0 - An ended QuickBooks connection asks to connect again/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.613.0'&&/CACHE\s*=\s*'plumb-v2\.613\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800244800000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -11822,6 +11822,31 @@ await (async function(){
   await wait(400);
   $("history.pushState=__c8.orig;delete window.__c8;true");
   t('C8 the guard did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/BackGuard|closeTopLayer|pushState/),$("__thrown.slice(-3).join('|')"));
+})();
+
+S('MB8 an ended QuickBooks connection asks to connect again');
+// ── MB8 (launch audit 2026-12-16): when Intuit refuses the refresh token (100 days without use, or SitePlumb disconnected inside
+// QuickBooks) the server now removes the tokens and answers {connected:false, ended:true} to qbStatus and
+// {ok:false, reason:'not-connected', ended:true} to an export (functions/qbTokens.test.js). The app says the connection ended and
+// shows Connect QuickBooks, instead of Connected and then "Export failed: token refresh failed: 400". Older servers and the
+// plain not-connected answer keep the old toast.
+await (async function(){
+  try{
+    await $(`(async function(){var keep=fnCall;fnCall=function(){return Promise.resolve({ok:false,reason:'not-connected',ended:true});};_qbState={connected:true,env:'sandbox',company:'Hollis Homes LLC'};await qbExportNow();window.__mb8t=document.getElementById('toast').textContent;window.__mb8s=_qbState;fnCall=keep;return true;})()`);
+    t('MB8 an export the server calls ended says the connection ended and where to connect again',typeof $("typeof QB_ENDED_TOAST==='string'&&QB_ENDED_TOAST")==='string'&&$("window.__mb8t")===$("QB_ENDED_TOAST")&&/QuickBooks/.test($("window.__mb8t"))&&/Settings/.test($("window.__mb8t")),$("window.__mb8t"));
+    t('MB8 and drops the stale Connected state',$("window.__mb8s")===null);
+    await $(`(async function(){var keep=fnCall;fnCall=function(){return Promise.resolve({ok:false,reason:'not-connected'});};_qbState={connected:true,env:'sandbox'};await qbExportNow();window.__mb8n=document.getElementById('toast').textContent;fnCall=keep;return true;})()`);
+    t('MB8 plain not-connected (never connected, or an older server) keeps its toast',$("window.__mb8n")===$("QB_NOT_CONNECTED"),$("window.__mb8n"));
+    const line=(st)=>$("(function(){var k=qbEligible;qbEligible=function(){return true};var keep=_qbState;_qbState="+JSON.stringify(st)+";qbRenderLine();var h=document.getElementById('qbLine').innerHTML;qbEligible=k;_qbState=keep;qbRenderLine();return h;})()");
+    const he=line({connected:false,ended:true,env:'sandbox',company:'Hollis Homes LLC'});
+    t('MB8 the QuickBooks line says the connection ended, then Connect QuickBooks',typeof $("QB_WORDS.ended")==='string'&&he.indexOf($("QB_WORDS.ended"))>=0&&/>Connect QuickBooks<\/button>/.test(he)&&!/>Connected</.test(he),he.slice(0,240));
+    const hn=line({connected:false,env:'sandbox'});
+    t('MB8 never connected: no ended line',typeof $("QB_WORDS.ended")==='string'&&hn.indexOf($("QB_WORDS.ended"))<0&&/>Connect QuickBooks<\/button>/.test(hn));
+    t('MB8 the Settings row says connect again for an ended connection, Not connected otherwise',$("qbRowSub.call(null)")!==undefined&&$("(function(){var k=_qbState;_qbState={connected:false,ended:true,env:'sandbox'};var a=qbRowSub();_qbState={connected:false,env:'sandbox'};var b=qbRowSub();_qbState=k;return a+'|'+b;})()")===$("QB_WORDS.rowEnded")+'|'+$("QB_WORDS.rowNone"));
+    const W=[$("QB_ENDED_TOAST"),$("QB_WORDS.ended"),$("QB_WORDS.rowEnded")];
+    t('MB8 the new words are plain, short and marked as placeholders for Agency',W.every(x=>typeof x==='string'&&x.length>0&&x.length<=90&&!/['\\;]/.test(x)&&!/token|OAuth|invalid_grant|refresh/i.test(x))&&/PLACEHOLDER WORDS, Agency to rewrite/.test(SRC.split('const QB_ENDED_TOAST')[1].split('\n')[0]),W.join(' | '));
+    $("delete window.__mb8t;delete window.__mb8s;delete window.__mb8n;true");
+  }catch(e){t('MB8 ended QuickBooks connection: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
 })();
 
 /* ════ REPORT ════ */

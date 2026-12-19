@@ -58,7 +58,9 @@ async function exportCosts(db, uid, siteId, opts) {
   const qbo = (opts && opts.qbo) || qboLib;
   const nowFn = (opts && opts.now) || Date.now;
   const tokens = await qbo.freshTokens(db, uid);
-  if (!tokens || !tokens.realmId) return { ok: false, reason: 'not-connected' };
+  /* MB8: an ended connection (expired or disconnected inside QuickBooks) is still not-connected for older apps; ended tells
+     newer ones to say connect again */
+  if (!tokens || !tokens.realmId) return (tokens && tokens.ended) ? { ok: false, reason: 'not-connected', ended: true } : { ok: false, reason: 'not-connected' };
 
   const siteRef = db.collection('sites').doc(String(siteId));
   const siteSnap = await siteRef.get();
