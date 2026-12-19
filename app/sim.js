@@ -8856,7 +8856,7 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.613.0 and crew links close when a house is deleted",/^2\.613\.0 - Crew links close when a house is deleted$/.test(ver));
+  t("the version says 2.613.0 and homeowner notes go to the house on screen",/^2\.613\.0 - Homeowner notes go to the house on screen$/.test(ver));
   t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.613.0'&&/CACHE\s*=\s*'plumb-v2\.613\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
@@ -9535,7 +9535,7 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.613.0 - Crew links close when a house is deleted with no apostrophe, semicolon or backslash",/^2\.613\.0 - Crew links close when a house is deleted/.test(v2)&&!/['";\\]/.test(v2),v2);
+t("11: version starts 2.613.0 - Homeowner notes go to the house on screen with no apostrophe, semicolon or backslash",/^2\.613\.0 - Homeowner notes go to the house on screen/.test(v2)&&!/['";\\]/.test(v2),v2);
 t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.613.0'&&/CACHE\s*=\s*'plumb-v2\.613\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800244800000);
 
 // 12. words
@@ -11834,6 +11834,87 @@ await (async function(){
   await wait(400);
   $("history.pushState=__c8.orig;delete window.__c8;true");
   t('C8 the guard did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/BackGuard|closeTopLayer|pushState/),$("__thrown.slice(-3).join('|')"));
+})();
+
+S('H30 homeowner on two houses');
+await (async function(){
+  /* Open item 30 (launch audit 2026-12-16, crew-homeowner-offline, "smaller things"): a homeowner on two houses adds a
+     photo to a concern or an idea. The homeowner screen shows the house in the sign-in (clientProj), but the note and
+     its photo were written to the house the phone last had open (P(), state.activeId). When the two differ, the note
+     lands in the other house's book, and its photo is filed under whichever house was open when it was picked. A real way
+     they differ: the builder deletes the house on screen; the phone moves state.activeId to the other house while the
+     homeowner screen keeps showing the one they were looking at. Every other homeowner write (sign-off, spec answers)
+     already uses clientProj; the concern and idea now do too, and nothing is written for a house no longer shared. */
+  const W=ms=>new Promise(r=>setTimeout(r,ms));
+  $(`(function(){
+    window.__h30={p:state.projects,s:state.session,a:state.activeId,su:state.storeUid,q:localStorage.getItem(CloudFiles.KEY),fl:CloudFiles._flushing,
+      sync:{mode:Sync.mode,uid:Sync.uid,authKind:Sync.authKind,deviceId:Sync.deviceId,on:Sync.on,db:Sync.db,unsub:Sync.unsub,_held:Sync._held,_gateDelays:Sync._gateDelays},
+      fns:{fileToImg:fileToImg,canvasBlob:canvasBlob,idbPut:idbPut},gc:HTMLCanvasElement.prototype.getContext,
+      co:URL.createObjectURL,ro:URL.revokeObjectURL,h:{}};
+    const empty=()=>({items:[],bookings:[],selections:[],logs:[],payments:[],mailReview:[],costs:[],docs:[],subs:[],stageDone:{},permits:[],inspections:{},selNotes:'',nextId:100});
+    const mem={uH:'client',uB:'builder'};
+    state.projects=[Object.assign(empty(),{id:'hoA',street:'30 Ash Ln',members:mem}),Object.assign(empty(),{id:'hoB',street:'30 Birch Ct',members:mem})];
+    state.storeUid='uH';state.activeId='hoA';
+    state.session={role:'client',site:'hoA',name:'Dana',auth:{uid:'uH'},member:{role:'client',siteId:'hoA'}};
+    localStorage.setItem(CloudFiles.KEY,'[]');CloudFiles._flushing=true;   /* the queue is read here, not uploaded */
+    /* a picked photo: the real processPhoto, with the browser-only image steps stood in */
+    fileToImg=function(){return Promise.resolve({im:{width:8,height:8},u:'blob:x'});};
+    canvasBlob=function(){return Promise.resolve(new Blob(['jpg'],{type:'image/jpeg'}));};
+    idbPut=function(){return Promise.resolve();};
+    HTMLCanvasElement.prototype.getContext=function(){return {drawImage:function(){}};};
+    URL.createObjectURL=function(){return 'blob:h30';};URL.revokeObjectURL=function(){};
+    Object.assign(Sync,{mode:'live',uid:'uH',authKind:'account',deviceId:'devH',on:true,_listening:{},_collGen:{},_reArmed:{},_notifReady:{},_shadow:{},unsub:[],_held:{},_gateDelays:[0]});
+    const coll=sub=>({doc:id=>({set:()=>Promise.resolve(),delete:()=>Promise.resolve()}),where:()=>coll(sub),onSnapshot:(o,h)=>()=>{}});
+    Sync.db={collection:()=>({where:()=>({onSnapshot:(o,h)=>{if(typeof o==='function')h=o;__h30.h.sites=h;return ()=>{};}}),doc:id=>({set:()=>Promise.resolve(),get:()=>Promise.resolve({exists:true}),collection:sub=>coll(sub)})})};
+    Sync.subscribe();
+    window.__h30pick=function(sheet){var f=new Blob(['raw'],{type:'image/jpeg'});return sheet==='idea'?onIdeaPhoto({target:{files:[f]}}):onConcernPhoto({target:{files:[f]}});};
+    window.__h30house=function(id){var p=state.projects.find(function(x){return String(x.id)===id;});return p?(p.items||[]).map(function(i){return {cap:i.cap,photoId:i.photoId||null};}):null;};
+    window.__h30q=function(pid){return CloudFiles._q().filter(function(e){return e.id===pid;}).map(function(e){return e.siteId;});};
+    window.__h30del=function(id){__h30.h.sites({metadata:{fromCache:false},docs:[{id:id}],docChanges:function(){return [{type:'modified',doc:{id:id,data:function(){return {mode:'live',members:{uH:'client',uB:'builder'},memberUids:['uH','uB'],meta:{id:id,deleted:true,members:{uH:'client',uB:'builder'}}};}}}];}});};
+    showClientView();return true;})()`);
+  const J=c=>JSON.parse($(`JSON.stringify(${c})`));
+  t('H30 every homeowner concern and idea path picks the house on screen',['onConcernPhoto','submitConcern','onIdeaPhoto','submitIdea'].every(n=>$(`String(${n})`).indexOf('clientWriteHouse()')>=0));
+  try{
+    t('H30 setup: the homeowner screen shows the house in the sign-in',$("clientProj().id")==='hoA'&&$("P().id")==='hoA');
+    /* 1. the normal case: one house open, the note and its photo go to it */
+    $("openConcern();document.getElementById('cNote').value='H30 crack in the garage slab';true");
+    await $("__h30pick('concern')");
+    const ph1=$("concernPhotoId");$("submitConcern();true");
+    t('H30 the concern and its photo go to the house on screen',J("__h30house('hoA')").some(i=>i.cap==='H30 crack in the garage slab'&&i.photoId===ph1)&&J(`__h30q('${ph1}')`).join()==='hoA',JSON.stringify(J("__h30house('hoA')"))+' q '+J(`__h30q('${ph1}')`).join());
+    /* 2. the phone last had the other house open (state.activeId) while the homeowner screen shows the sign-in house */
+    $("state.activeId='hoB';renderClient();true");
+    t('H30 the screen still shows the sign-in house',$("document.getElementById('clWho').textContent").indexOf('30 Ash Ln')>=0,$("document.getElementById('clWho').textContent"));
+    $("openConcern();document.getElementById('cNote').value='H30 scratch on the front door';true");
+    await $("__h30pick('concern')");
+    const ph2=$("concernPhotoId");$("submitConcern();true");
+    t('H30 a concern goes to the house on screen, not the one the phone last had open',J("__h30house('hoA')").some(i=>i.cap==='H30 scratch on the front door')&&!J("__h30house('hoB')").some(i=>/H30 scratch/.test(i.cap)),'A '+JSON.stringify(J("__h30house('hoA')").map(i=>i.cap))+' B '+JSON.stringify(J("__h30house('hoB')").map(i=>i.cap)));
+    t('H30 its photo is filed under that same house',J(`__h30q('${ph2}')`).join()==='hoA',J(`__h30q('${ph2}')`).join());
+    $("state.activeId='hoB';true");
+    $("openIdea();document.getElementById('iNote').value='H30 cedar ceiling in the den';true");
+    await $("__h30pick('idea')");
+    const ph3=$("ideaPhotoId");$("submitIdea();true");
+    t('H30 an idea and its photo go to the house on screen too',J("__h30house('hoA')").some(i=>/H30 cedar ceiling/.test(i.cap)&&i.photoId===ph3)&&!J("__h30house('hoB')").some(i=>/H30 cedar/.test(i.cap))&&J(`__h30q('${ph3}')`).join()==='hoA','B '+JSON.stringify(J("__h30house('hoB')").map(i=>i.cap))+' q '+J(`__h30q('${ph3}')`).join());
+    /* 3. the real way it happens: the photo is picked, then the builder deletes the house on screen before Send */
+    $("state.activeId='hoA';openConcern();document.getElementById('cNote').value='H30 water by the window';true");
+    await $("__h30pick('concern')");
+    const ph4=$("concernPhotoId");
+    $("__h30del('hoA');true");await W(40);
+    t('H30 setup: the deleted house leaves the phone and the phone opens the other one',J("__h30house('hoA')")===null&&$("String(state.activeId)")==='hoB',$("String(state.activeId)"));
+    t('H30 setup: the homeowner screen still shows the house they were on',$("clientProj()&&clientProj().id")==='hoA');
+    $("submitConcern();true");
+    t('H30 a concern about a deleted house never lands in the other house',!J("__h30house('hoB')").some(i=>/H30 water/.test(i.cap)),JSON.stringify(J("__h30house('hoB')").map(i=>i.cap)));
+    t('H30 its photo is never filed under the other house, and does not wait to upload to a deleted house',J(`__h30q('${ph4}')`).length===0,J(`__h30q('${ph4}')`).join());
+    $("closeConcern();openConcern();true");
+    await $("__h30pick('concern')");
+    const ph5=$("concernPhotoId");
+    t('H30 a photo picked after the house was deleted is not filed under the other house',!ph5||J(`__h30q('${ph5}')`).indexOf('hoB')<0,ph5+' '+J(`__h30q('${ph5||''}')`).join());
+  }catch(e){t('H30 the checks ran',false,e&&e.message);}
+  $(`(function(){var o=__h30;closeConcern();closeIdea();
+    state.projects=o.p;state.session=o.s;state.activeId=o.a;state.storeUid=o.su;if(o.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,o.q);CloudFiles._flushing=o.fl;
+    Object.assign(Sync,o.sync,{_listening:{},_collGen:{},_reArmed:{},_shadow:{},_pulled:{},_onServer:{},_sitesPulled:false});
+    fileToImg=o.fns.fileToImg;canvasBlob=o.fns.canvasBlob;idbPut=o.fns.idbPut;HTMLCanvasElement.prototype.getContext=o.gc;URL.createObjectURL=o.co;URL.revokeObjectURL=o.ro;
+    concernPhotoId=null;ideaPhotoId=null;_clientHold=null;document.getElementById('clientview').classList.remove('show');
+    delete window.__h30;delete window.__h30pick;delete window.__h30house;delete window.__h30q;delete window.__h30del;persist();return true;})()`);
 })();
 
 /* ════ REPORT ════ */
