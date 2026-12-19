@@ -8844,8 +8844,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.611.0 and bigger taps on Hide and the calendar",/^2\.611\.0 - Bigger taps on Hide and the calendar$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.611.0'&&/CACHE\s*=\s*'plumb-v2\.611\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.612.0 and notification taps open the right screen",/^2\.612\.0 - Notification taps open the right screen$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.612.0'&&/CACHE\s*=\s*'plumb-v2\.612\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9523,8 +9523,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.611.0 - Bigger taps on Hide and the calendar with no apostrophe, semicolon or backslash",/^2\.611\.0 - Bigger taps on Hide and the calendar/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.611.0'&&/CACHE\s*=\s*'plumb-v2\.611\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800237600000);
+t("11: version starts 2.612.0 - Notification taps open the right screen with no apostrophe, semicolon or backslash",/^2\.612\.0 - Notification taps open the right screen/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.612.0'&&/CACHE\s*=\s*'plumb-v2\.612\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800241200000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -11727,7 +11727,7 @@ await (async function(){
   t('C9 a packet question, OK or date change names the booking',J("noticeTarget('pkq:b7:1700000000000')").kind==='bk'&&J("noticeTarget('pkok:b7:1')").id==='b7'&&J("noticeTarget('pkchg:b7:1')").lead==='change');
   t('C9 a voided payment, a flag and a change order check open Money',['pmv:p1','flag:fl_1','pcheck:p2:co9:2'].every(k=>J("noticeTarget('"+k+"')").kind==='money'));
   t('C9 a report or a test push opens nothing new',J("noticeTarget('report:u_fb1')")===null&&J("noticeTarget('plumb-test')")===null&&J("noticeTarget('')")===null);
-  const reset=()=>{$("document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});try{document.getElementById('clientview').classList.remove('show');}catch(e){}true");};
+  const reset=()=>{$("document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});var cv=document.getElementById('clientview');if(cv)cv.classList.remove('show');true");};
   /* builder */
   reset();asBuilder();
   const r1=$("noticeRoute({key:'inv:inv_p2_1:void',site:'p2'})");
@@ -11757,7 +11757,8 @@ await (async function(){
   reset();asBuilder();
   /* a new window opened by the tap carries the notice in its address; the app reads it once and cleans the address */
   $("history.replaceState(null,'','/?nk='+encodeURIComponent('inv:inv_p2_1:void')+'&ns=p2');true");
-  const pend=J("noticeTapFromUrl()");
+  const pend=J("noticeTapFromUrl(60000)");
+  $("_noticePend=null;clearTimeout(noticeTry._t);true");
   t('C9 the address of a new window carries the notice, read once, address cleaned',pend&&pend.key==='inv:inv_p2_1:void'&&pend.site==='p2'&&!/nk=|ns=/.test($("location.search")),JSON.stringify(pend)+' '+$("location.search"));
   $("history.replaceState(null,'','/');true");reset();
   /* the worker */
