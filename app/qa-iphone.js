@@ -247,7 +247,7 @@ function lcKit(P){
       const o=getComputedStyle(s).overscrollBehaviorY;if(o!=='contain')bad.push('lock: '+label(s)+' scrolls but has overscroll-behavior '+o+', not contain (it would hand its scroll to the page)');}
     return {bad:bad.slice(0,6),n};};
 
-  /* C7 (2.608.0): pinch zoom is on. iPhone zooms the whole page into any text box under 16px the moment it is tapped, which is why zoom
+  /* C7 (2.609.0): pinch zoom is on. iPhone zooms the whole page into any text box under 16px the moment it is tapped, which is why zoom
      was once turned off for everyone. So: the viewport lets people zoom, and no text box is ever under 16px.
      onlyShown: the boxes a thumb can reach on this screen or sheet now. Without it: every box in the page, open or not (a box in a closed
      sheet still has its size), except a box hidden on purpose (a native select behind a custom picker). */
@@ -336,7 +336,7 @@ async function iphoneLayoutCheck(page){
   ok('the status-bar strip (#topInset) is fixed over the clock, full width, opaque paper, above the page and below every sheet',
     sc.position==='fixed'&&sc.top==='0px'&&sc.left==='0px'&&sc.width===VIEW.width&&sc.bg==='rgb(237, 232, 221)'&&sc.taps==='none'&&n.z.inset>0&&n.z.inset<n.z.nav&&n.z.nav<n.z.sheet,JSON.stringify(n.stripCss)+' '+JSON.stringify(n.z));
 
-  /* C7 (2.608.0): people can pinch to zoom, and no text box is small enough for iPhone to zoom into it on a tap */
+  /* C7 (2.609.0): people can pinch to zoom, and no text box is small enough for iPhone to zoom into it on a tap */
   const vp=await K('viewport');
   const vpMax=vp&&/maximum-scale\s*=\s*([\d.]+)/i.exec(vp);
   ok('pinch zoom is on: the viewport has no user-scalable=no and no maximum-scale under 5',vp!==null&&!/user-scalable\s*=\s*(no|0)\b/i.test(vp)&&!(vpMax&&+vpMax[1]<5),'viewport is "'+vp+'"');
