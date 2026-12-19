@@ -2076,7 +2076,7 @@ async function main() {
     await INV('2.527.0 builder deletes a schedule copy', deleteDoc(doc(db.builder, 'sites/liveP/bkho/b2')), true);
     /* tags: a crew or homeowner adds only its own, to its own record, and never takes one away */
     await INV('2.527.0 crew adds a note tagged for itself', setDoc(doc(db.sub, 'sites/liveP/items/pN1'), rowD({ id: 'pN1', cap: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW] })), true);
-    await INV('2.527.0 crew adds a daily log tagged for itself', setDoc(doc(db.sub, 'sites/liveP/logs/dN1'), rowD({ date: 'dN1', text: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW] })), true);
+    await INV('2.527.0 crew adds a daily log tagged for itself', setDoc(doc(db.sub, 'sites/liveP/logs/d20261130'), rowD({ date: '2026-11-30', text: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW] })), true);
     await INV('2.527.0 crew DENIED a note it tags for the homeowner', setDoc(doc(db.sub, 'sites/liveP/items/pN2'), rowD({ id: 'pN2', cap: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW, 'ho'] })), false);
     await INV('2.527.0 crew DENIED a note it tags for another crew', setDoc(doc(db.sub, 'sites/liveP/items/pN3'), rowD({ id: 'pN3', cap: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: ['crew:Brightpath Electric'] })), false);
     await INV('2.527.0 crew edits its own note, tags kept', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), rowD({ id: 'pCrewOwn', cap: 'edited', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW] })), true);
@@ -2091,6 +2091,34 @@ async function main() {
     await INV('2.527.0 ... and the crew reads it now', getDoc(doc(db.sub, 'sites/liveP/items/pTeam')), true);
     await INV('2.527.0 builder takes the homeowner back off', setDoc(doc(db.builder, 'sites/liveP/items/pTeam'), rowD({ id: 'pTeam', cap: 'note pTeam', by: 'You', see: [CW] })), true);
     await INV('2.527.0 ... and the homeowner can no longer read it', getDoc(doc(db.client, 'sites/liveP/items/pTeam')), false);
+    /* F1 (2.612.0, launch audit 2026-12-16): a crew's or a homeowner's note or daily log is drawn in the builder's app, so
+       it is taken only in the shape the app writes it. Before, a note written straight to the server could carry script in
+       its id, photo address or status, and a daily log in its date, and the script ran as the builder. */
+    const crewF1 = (data) => rowD(Object.assign({ cap: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW] }, data));
+    const hoF1 = (data) => rowD(Object.assign({ cap: 'x', by: 'Ana Ruiz', byUid: U.client, see: ['ho'] }, data));
+    const STORE = 'https://firebasestorage.googleapis.com/v0/b/plumb-467a0.firebasestorage.app/o/live%2Fx?alt=media&token=t';
+    await INV_RULE('F1 crew DENIED a note whose id carries script (data.id is not the record id)', setDoc(doc(db.sub, 'sites/liveP/items/pF1a'), crewF1({ id: '1);window.__x=1;//' })));
+    await INV_RULE('F1 crew DENIED a note filed under another note\'s number', setDoc(doc(db.sub, 'sites/liveP/items/pF1b'), crewF1({ id: 'pF1c' })));
+    await INV_RULE('F1 crew DENIED a note with no number', setDoc(doc(db.sub, 'sites/liveP/items/pF1n'), crewF1({})));
+    await INV('F1 crew adds a note filed under its own whole number (the app\'s shape)', setDoc(doc(db.sub, 'sites/liveP/items/9101'), crewF1({ id: 9101 })), true);
+    await INV_RULE('F1 crew DENIED a note whose number does not match its record', setDoc(doc(db.sub, 'sites/liveP/items/9102'), crewF1({ id: 9103 })));
+    await INV_RULE('F1 crew DENIED a note whose photo address carries script', setDoc(doc(db.sub, 'sites/liveP/items/pF1d'), crewF1({ id: 'pF1d', photoId: 'phF1d', photoUrl: 'x" onerror="window.__y=1' })));
+    await INV_RULE('F1 crew DENIED a photo address outside the app\'s file storage that only names it', setDoc(doc(db.sub, 'sites/liveP/items/pF1e'), crewF1({ id: 'pF1e', photoUrl: 'https://evil.test/?firebasestorage.googleapis.com/' })));
+    await INV_RULE('F1 crew DENIED a file address that is not the app\'s file storage', setDoc(doc(db.sub, 'sites/liveP/items/pF1f'), crewF1({ id: 'pF1f', fileUrl: 'javascript:window.__y=1' })));
+    await INV('F1 crew adds a note whose photo address is the app\'s own file storage', setDoc(doc(db.sub, 'sites/liveP/items/pF1g'), crewF1({ id: 'pF1g', photoId: 'phF1g', photoUrl: STORE })), true);
+    await INV_RULE('F1 crew DENIED an issue whose status is not open or done', setDoc(doc(db.sub, 'sites/liveP/items/pF1h'), crewF1({ id: 'pF1h', issue: true, status: 'open" onmouseover="window.__z=1' })));
+    await INV('F1 crew adds an open issue', setDoc(doc(db.sub, 'sites/liveP/items/pF1i'), crewF1({ id: 'pF1i', issue: true, status: 'open' })), true);
+    await INV_RULE('F1 crew DENIED changing its own note\'s number to script', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), crewF1({ id: '1);window.__x=1;//', cap: 'edited' })));
+    await INV_RULE('F1 crew DENIED adding a script photo address to its own note', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), { data: { photoUrl: 'x" onerror="window.__y=1' } }, { merge: true }));
+    await INV('F1 crew still edits its own note with a merge write', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), { data: { cap: 'edited again' }, updatedAt: 3, updatedBy: 'devS' }, { merge: true }), true);
+    await INV_RULE('F1 homeowner DENIED a note whose id carries script', setDoc(doc(db.client, 'sites/liveP/items/pF1j'), hoF1({ id: '1);window.__x=1;//' })));
+    await INV_RULE('F1 homeowner DENIED a note whose photo address carries script', setDoc(doc(db.client, 'sites/liveP/items/pF1k'), hoF1({ id: 'pF1k', photoUrl: 'x" onerror="window.__y=1' })));
+    await INV_RULE('F1 homeowner DENIED changing their own note\'s number to script', setDoc(doc(db.client, 'sites/liveP/items/pHomeOwn'), hoF1({ id: '1);window.__x=1;//', cap: 'edited' })));
+    await INV('F1 homeowner adds a note with the app\'s own photo address', setDoc(doc(db.client, 'sites/liveP/items/pF1l'), hoF1({ id: 'pF1l', photoId: 'phF1l', photoUrl: STORE })), true);
+    await INV_RULE('F1 crew DENIED a daily log whose date carries script', setDoc(doc(db.sub, 'sites/liveP/logs/d20261201windowf1w1'), crewF1({ date: "2026-12-01');window.__w=1;//", text: 'x' })));
+    await INV_RULE('F1 crew DENIED a daily log filed under another day', setDoc(doc(db.sub, 'sites/liveP/logs/d20261202'), crewF1({ date: '2026-12-01', text: 'x' })));
+    await INV('F1 crew adds a daily log filed under its own date (the app\'s shape)', setDoc(doc(db.sub, 'sites/liveP/logs/d20261203'), crewF1({ date: '2026-12-03', text: 'x' })), true);
+    await INV_RULE('F1 crew DENIED moving its own daily log to a script date', setDoc(doc(db.sub, 'sites/liveP/logs/d20261203'), crewF1({ date: "2026-12-03');window.__w=1;//", text: 'x' })));
   }
 
   /* ══════════ Break-it run 3 (security rules and server code, 2026-12-07) ══════════
@@ -2256,7 +2284,7 @@ async function main() {
     await INV('BREAK-IT 3 (S3) 2.575.0: the homeowner DENIED a daily log (homeowners write notes only, as before)',
       setDoc(doc(db.client, 'sites/liveBk3M/logs/d2026'), { data: { date: '2026-12-07', text: 'x', by: 'Ana Ruiz', byUid: U.client, see: ['ho'] }, updatedAt: 1, updatedBy: 'devH' }), false);
     await INV('BREAK-IT 3 (S3) 2.575.0: a crew adds a daily log signed with its own name and uid',
-      setDoc(doc(db.sub, 'sites/liveBk3M/logs/d2026c'), { data: { date: '2026-12-07', text: 'Rough-in', by: 'Clearwater Plumbing', byUid: U.sub, see: ['crew:Clearwater Plumbing'] }, updatedAt: 1, updatedBy: 'devS', updatedByUid: U.sub }), true);
+      setDoc(doc(db.sub, 'sites/liveBk3M/logs/d20261207'), { data: { date: '2026-12-07', text: 'Rough-in', by: 'Clearwater Plumbing', byUid: U.sub, see: ['crew:Clearwater Plumbing'] }, updatedAt: 1, updatedBy: 'devS', updatedByUid: U.sub }), true);
 
     /* S5. Crew links. */
     const anon3 = testEnv.authenticatedContext('uid-bk3-anon', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
@@ -2646,8 +2674,8 @@ async function main() {
     await INV_RULE('billing (3) builder DENIED editing a note on a read-only house', setDoc(doc(db.builder, 'sites/billLocked/items/old1'), rowB({ id: 'old1', cap: 'edited', by: 'You', see: ['ho', CWB] })));
     await INV_RULE('billing (3) builder DENIED deleting a note on a read-only house', deleteDoc(doc(db.builder, 'sites/billLocked/items/old1')));
     const crewLog = (id) => rowB({ date: id, text: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: [CWB] });
-    await INV('billing (3) crew adds a daily log on an open house', setDoc(doc(db.sub, 'sites/billOpen/logs/bl1'), crewLog('bl1')), true);
-    await INV_RULE('billing (3) crew DENIED a daily log on a read-only house', setDoc(doc(db.sub, 'sites/billLocked/logs/bl1'), crewLog('bl1')));
+    await INV('billing (3) crew adds a daily log on an open house', setDoc(doc(db.sub, 'sites/billOpen/logs/d20261208'), crewLog('2026-12-08')), true);
+    await INV_RULE('billing (3) crew DENIED a daily log on a read-only house', setDoc(doc(db.sub, 'sites/billLocked/logs/d20261208'), crewLog('2026-12-08')));
     const hoNote = (id) => rowB({ id, cap: 'x', by: 'Ana Ruiz', byUid: U.client, see: ['ho'] });
     await INV('billing (3) homeowner adds a note on an open house', setDoc(doc(db.client, 'sites/billOpen/items/bh1'), hoNote('bh1')), true);
     await INV('billing (3) homeowner still adds a note (a reply) on a read-only house', setDoc(doc(db.client, 'sites/billLocked/items/bh1'), hoNote('bh1')), true);
