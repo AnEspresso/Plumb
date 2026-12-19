@@ -4841,7 +4841,7 @@ await new Promise(r=>setTimeout(r,0));
 t('stack: closing the sheet drops its lift',$("document.getElementById('legalScrim').style.zIndex===''&&!document.getElementById('legalScrim').dataset.zStack"));
 (function(){
   const PH=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
-  t('guest no signal: the words live in one place',(PH.match(/Your answer didn't go through/g)||[]).length===1&&PH.indexOf('var GP_TRY_AGAIN="Try again"')>=0);
+  t('guest no signal: the words live in one place',(PH.match(/Your answer didn’t go through/g)||[]).length===1&&PH.indexOf('var GP_TRY_AGAIN="Try again"')>=0);
   t('guest no signal: Try again re-runs the same load',PH.indexOf('function noSignal(retry)')>=0&&PH.indexOf('fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load)')>=0);
 })();
 
@@ -8844,8 +8844,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.608.0 and Back closes the sheet",/^2\.608\.0 - Back closes the sheet$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.608.0'&&/CACHE\s*=\s*'plumb-v2\.608\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.609.0 and curly apostrophes",/^2\.609\.0 - Curly apostrophes$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.609.0'&&/CACHE\s*=\s*'plumb-v2\.609\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9523,8 +9523,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.608.0 - Back closes the sheet with no apostrophe, semicolon or backslash",/^2\.608\.0 - Back closes the sheet/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.608.0'&&/CACHE\s*=\s*'plumb-v2\.608\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800226800000);
+t("11: version starts 2.609.0 - Curly apostrophes with no apostrophe, semicolon or backslash",/^2\.609\.0 - Curly apostrophes/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.609.0'&&/CACHE\s*=\s*'plumb-v2\.609\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800230400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

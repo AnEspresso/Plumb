@@ -592,7 +592,7 @@ async function tappable(page,sel){
      wait the crew gets a LASTING line and a real Try again (not a 2.2s toast and a
      grey button). Try again re-runs the same load; when it works, the line goes.
      Real clock here (the frozen Date.now would never let the wait run out). ══ */
-  const NO_SIGNAL_LINE="Your answer didn't go through. Check your signal, then tap Try again.";
+  const NO_SIGNAL_LINE="Your answer didn’t go through. Check your signal, then tap Try again.";
   const pNo=await browser.newPage();
   await pNo.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
   pNo.on('pageerror',e=>failures.push('pageerror (p.html no signal): '+String(e).slice(0,160)));
