@@ -134,7 +134,8 @@ exports.qbDisconnect = onRequest(async (req, res) => {
   res.json({ result: await qbo.disconnect(db, user.uid) });
 });
 
-exports.qbExportCosts = onRequest(async (req, res) => {
+/* MB7 (Dec 19 2026): one QuickBooks call per cost, so a big first export needs more than the default 60 seconds */
+exports.qbExportCosts = onRequest({ timeoutSeconds: 300 }, async (req, res) => {
   if (cors(req, res)) return;
   const user = await requireUser(req, res); if (!user) return;
   const siteId = String(body(req).siteId || '');
@@ -446,7 +447,8 @@ exports.paperTrailReceipt = onDocumentCreated({ document: 'sites/{siteId}/hist/{
     }),
     notify: async (siteId, line) => {
       const siteSnap = await db.collection('sites').doc(siteId).get();
-      const uids = push.builderUids(siteSnap.data() || {}); if (!uids.length) return;
+      /* F12 (Dec 19 2026): a money notice, so the owner and builders with Money only */
+      const uids = push.moneyBuilderUids(siteSnap.data() || {}); if (!uids.length) return;
       await deliver(uids, { key: 'pcheck:' + siteId + ':' + String(line.ref) + ':' + String(line.rev), title: 'A change order needs a check', body: 'The numbers did not add up, so it has not been sent to the homeowner.' }, siteId);
     },
   };
