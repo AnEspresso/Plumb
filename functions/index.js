@@ -218,9 +218,10 @@ async function dropPreview(code) {
   try { await db.collection('invitePreviews').doc(String(code)).delete(); } catch (e) {}
 }
 
-async function deliver(uids, notice) {
+async function deliver(uids, notice, siteId) {
   const tokens = await push.tokensFor(db, uids);
-  return push.sendPush(admin, tokens, notice);
+  /* C9: the house the notice is about, so a tap opens it */
+  return push.sendPush(admin, tokens, siteId ? Object.assign({}, notice, { site: String(siteId) }) : notice);
 }
 
 /* A claim writes the house. The builder's phone is no longer the publisher. */
@@ -301,7 +302,7 @@ exports.onPacketReply = onDocumentWritten('packets/{token}', async (event) => {
   }
   const uids = push.builderUids(siteSnap.data() || {});
   if (!uids.length) return;
-  await deliver(uids, notice);
+  await deliver(uids, notice, String(siteId));
 });
 
 exports.notifyTest = onRequest(async (req, res) => {
@@ -378,7 +379,7 @@ async function moneyPush(coll, event) {
   const site = (await db.collection('sites').doc(event.params.siteId).get()).data() || {};
   const list = push.moneyNotices(coll, b, a, push.streetOf(site, event.params.siteId));
   const res = [];
-  for (const n of list) { const uids = push.moneyRecipients(site, n.aud, on); if (uids.length) res.push(await deliver(uids, n)); }
+  for (const n of list) { const uids = push.moneyRecipients(site, n.aud, on); if (uids.length) res.push(await deliver(uids, n, event.params.siteId)); }
   return { sent: res.length };
 }
 exports.moneyPushInv = onDocumentWritten('sites/{siteId}/inv/{docId}', (event) => moneyPush('inv', event));
@@ -390,7 +391,7 @@ exports.flagPush = onDocumentCreated('sites/{siteId}/flags/{docId}', async (even
   const n = push.flagNotice(f, event.params.docId, push.streetOf(site, event.params.siteId));
   if (!n) return;
   const uids = push.flagRecipients(site, f && f.byUid, on);
-  if (uids.length) await deliver(uids, n);
+  if (uids.length) await deliver(uids, n, event.params.siteId);
 });
 /* Item 4 (Peter 12/12): an in-app problem report (reports/{id}, created by a phone under firestore.rules) is pushed to the
    SitePlumb owners (OWNER_UIDS, the same people telemetryUsage serves) on the lock-screen push path. No new secret. */
@@ -446,7 +447,7 @@ exports.paperTrailReceipt = onDocumentCreated({ document: 'sites/{siteId}/hist/{
     notify: async (siteId, line) => {
       const siteSnap = await db.collection('sites').doc(siteId).get();
       const uids = push.builderUids(siteSnap.data() || {}); if (!uids.length) return;
-      await deliver(uids, { key: 'pcheck:' + siteId + ':' + String(line.ref) + ':' + String(line.rev), title: 'A change order needs a check', body: 'The numbers did not add up, so it has not been sent to the homeowner.' });
+      await deliver(uids, { key: 'pcheck:' + siteId + ':' + String(line.ref) + ':' + String(line.rev), title: 'A change order needs a check', body: 'The numbers did not add up, so it has not been sent to the homeowner.' }, siteId);
     },
   };
   return receipts.handle(deps, event);
