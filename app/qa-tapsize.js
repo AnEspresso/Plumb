@@ -17,9 +17,9 @@ const TARGETS=[
   {name:'the Example bar: Builder / Homeowner / Crew, Start over and Exit',setup:"demoRole('builder');closeCompany&&closeCompany();showOverview();true",sel:'.exc-roles button,.exc-reset,.exc-exit',min:5},
   {name:'a selection: the dots that set its status',setup:"openSiteFromOverview('p1');openEditSel(3);true",sel:'.tl .tstep .dot.hit44',min:5},
   {name:'an invoice: Void payment',setup:"showOverview();Data.setActive('p2');openInvoiceDetail('p2','inv_p2_1','builder');true",sel:'button[onclick*="invVoidPayment"]',min:1},
-  /* C13 (launch audit 2026-12-16): left by run 5, measured 35x38 and 36px */
-  {name:'the homeowner: Hide on Upgrades and payments',setup:"demoRole('client');_clientMoneyOpen=false;toggleClientMoney();true",sel:'#clMoney .sec-act',min:1},
-  {name:'the crew calendar: previous month, Today and next month',setup:"demoRole('subs');openCal();true",sel:'#calview .cal-nav .btns button',min:3}
+  /* C13 (launch audit 2026-12-16): left by run 5, measured 35x38 and 36px. Each first closes the sheets the targets above leave open. */
+  {name:'the homeowner: Hide on Upgrades and payments',setup:"document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});demoRole('client');clientTab='specs';_clientMoneyOpen=false;toggleClientMoney();true",sel:'#clMoney .sec-act',min:1},
+  {name:'the crew calendar: previous month, Today and next month',setup:"document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});demoRole('subs');openCal();true",sel:'#calview .cal-nav .btns button',min:3}
 ];
 async function measure(page,sel){
   return page.evaluate(({sel,MIN,REACH})=>{
