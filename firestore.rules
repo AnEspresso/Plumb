@@ -1132,18 +1132,25 @@ service cloud.firestore {
 
         allow create: if signedIn() && sScoped() && sOpen() && !newColl()
           && selNoMoney()
-          && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invCreateOk() && drawShapeOk())
-              || (sRole() == 'sub' && recordColl in ['items','logs'] && ownNewOk() && seeNewOk() && recKeyOk() && recShapeOk())   /* 2.575.0 (S3, S4); F1 (2.612.0) */
-              || (sRole() == 'client' && clientItemNewOk() && seeNewOk() && recKeyOk() && recShapeOk()));
+          && sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invCreateOk() && drawShapeOk();
 
         allow update: if signedIn() && sScoped() && sOpen() && !newColl()
           && selNoMoney()
           && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invUpdateOk() && pmtUpdateOk() && drawShapeOk() && drawLockOk())
-              || (sRole() == 'sub' && crewItemOk() && seeKeptOk() && (recKeyOk() || recKeyKept()) && recShapeOk())   /* F1 (2.612.0) */
               || (sRole() == 'sub' && crewBkRespOk())
-              || (sRole() == 'client' && recordColl == 'items' && crewItemOk() && seeKeptOk() && (recKeyOk() || recKeyKept()) && recShapeOk())   /* #15: own notes only; 2.527.0: tags kept; F1 (2.612.0) */
               || (sRole() == 'client' && clientSelOk())
               || (sRole() == 'client' && clientInvOk()));
+
+        /* F1 (2.612.0): a crew's or a homeowner's own notes and daily logs, on their own lines (they were branches of the
+           two lines above, unchanged but for recKeyOk, recKeyKept and recShapeOk). Each allow line has its own
+           1,000-expression budget, and those checks added to the lines above pushed a refused write past it. The
+           collection test comes first: on any other record each line ends at once. */
+        allow create: if recordColl in ['items', 'logs'] && signedIn() && sScoped() && sOpen()
+          && ((sRole() == 'sub' && ownNewOk() && seeNewOk() && recKeyOk() && recShapeOk())   /* 2.575.0 (S3, S4) */
+              || (sRole() == 'client' && clientItemNewOk() && seeNewOk() && recKeyOk() && recShapeOk()));
+        allow update: if recordColl in ['items', 'logs'] && signedIn() && sScoped() && sOpen()
+          && ((sRole() == 'sub' && crewItemOk() && seeKeptOk() && (recKeyOk() || recKeyKept()) && recShapeOk())
+              || (sRole() == 'client' && recordColl == 'items' && crewItemOk() && seeKeptOk() && (recKeyOk() || recKeyKept()) && recShapeOk()));   /* #15: own notes only; 2.527.0: tags kept */
 
         allow delete: if signedIn() && sScoped() && sOpen() && !newColl()
           && sRole() == 'builder' && (!moneyColl() || moneyOk())
