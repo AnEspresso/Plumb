@@ -7,6 +7,7 @@
 'use strict';
 const crypto = require('crypto');
 const qboLib = require('./qbo');
+const { centsOf } = require('./paperTrail');
 
 /* #13 (2.513.0): the same money gate as the app's QuickBooks line (qbEligible: a builder with canGate('moneyCo')),
    read from this house: no memberInfo entry (the creator), the owner, or the Change orders & money gate. */
@@ -49,10 +50,26 @@ function requireBuilder(site, uid) {
   return role.toLowerCase() === 'builder';
 }
 
-function toISODate(t) {
-  const d = t ? new Date(t) : new Date();
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+/* MB10 (Dec 19 2026): the cost's day as the builder sees it. Cloud Functions run in UTC, so the server's own day put a
+   cost logged after about 7 PM in Michigan on the next day in QuickBooks. The phone sends its zone with the export;
+   an older phone sends none, and a zone that is not real is ignored: both use Michigan, where SitePlumb's builders are. */
+const DEFAULT_TZ = 'America/Detroit';
+function zoneOrDefault(tz) {
+  const z = typeof tz === 'string' ? tz.trim() : '';
+  if (!z || z.length > 64 || !/^[A-Za-z][A-Za-z0-9_+\-]*(\/[A-Za-z0-9_+\-]+){0,2}$/.test(z)) return DEFAULT_TZ;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: z }); return z; } catch (e) { return DEFAULT_TZ; }
 }
+function toISODate(t, tz) {
+  const d = t ? new Date(Number(t)) : new Date();
+  const when = isNaN(d.getTime()) ? new Date() : d;
+  const parts = {};
+  new Intl.DateTimeFormat('en-US', { timeZone: zoneOrDefault(tz), year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(when).forEach(p => { parts[p.type] = p.value; });
+  return parts.year + '-' + parts.month + '-' + parts.day;
+}
+/* MB10: whole cents (CLAUDE.md rule 3). The record's integer twin when it has one, else its dollars rounded half up by
+   string arithmetic, the same rule as the app's toC, so 1254.9199999999998 is 125492 and 1.005 is 101. */
+const centsOfCost = (rec) => centsOf(rec || {}, 'amount');
 
 async function exportCosts(db, uid, siteId, opts) {
   const qbo = (opts && opts.qbo) || qboLib;
@@ -79,7 +96,7 @@ async function exportCosts(db, uid, siteId, opts) {
   costsSnap.forEach(doc => {
     const d = doc.data() || {};
     const rec = d.data;
-    if (rec && rec.rt === 'actual' && rec.kind === 'spent' && Number(rec.amount) > 0) actuals.push({ docId: doc.id, rec });
+    if (rec && rec.rt === 'actual' && rec.kind === 'spent' && centsOfCost(rec) > 0) actuals.push({ docId: doc.id, rec });
   });
 
   const pending = actuals.filter(a => !a.rec.qbId);
@@ -111,7 +128,7 @@ async function exportCosts(db, uid, siteId, opts) {
       qbId = await qbo.createPurchase(tokens, {
         payAccountId, expenseAccountId,
         vendorId: vendorCache[payee], customerId,
-        amount: Number(a.rec.amount), dateISO: toISODate(a.rec.t), note,
+        amountC: centsOfCost(a.rec), dateISO: toISODate(a.rec.t, opts && opts.tz), note,
         requestId: requestIdFor(tokens.realmId, siteId, a.docId),
       });
     } catch (e) {
@@ -130,4 +147,4 @@ async function exportCosts(db, uid, siteId, opts) {
   return { ok: true, created, skipped: actuals.length - pending.length + already, busy, failures };
 }
 
-module.exports = { exportCosts, requireBuilder, moneyGateOk, toISODate, LOCK_MS, lockId, requestIdFor };
+module.exports = { exportCosts, requireBuilder, moneyGateOk, toISODate, zoneOrDefault, DEFAULT_TZ, LOCK_MS, lockId, requestIdFor };
