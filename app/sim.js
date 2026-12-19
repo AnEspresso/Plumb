@@ -8844,8 +8844,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.611.0 and bigger taps on Hide and the calendar",/^2\.611\.0 - Bigger taps on Hide and the calendar$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.611.0'&&/CACHE\s*=\s*'plumb-v2\.611\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.612.0 and notification taps open the right screen",/^2\.612\.0 - Notification taps open the right screen$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.612.0'&&/CACHE\s*=\s*'plumb-v2\.612\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9523,8 +9523,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.611.0 - Bigger taps on Hide and the calendar with no apostrophe, semicolon or backslash",/^2\.611\.0 - Bigger taps on Hide and the calendar/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.611.0'&&/CACHE\s*=\s*'plumb-v2\.611\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800237600000);
+t("11: version starts 2.612.0 - Notification taps open the right screen with no apostrophe, semicolon or backslash",/^2\.612\.0 - Notification taps open the right screen/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.612.0'&&/CACHE\s*=\s*'plumb-v2\.612\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800241200000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -11710,6 +11710,65 @@ await (async function(){
   }catch(e){thrown=e;}
   t('C11 asking never throws',thrown===null,thrown&&thrown.message);
   $(`(function(){var o=__c11;Sync.mode=o.mode;Sync.authKind=o.kind;if(o.had)Object.defineProperty(navigator,'storage',o.had);else delete navigator.storage;keepPhoneData._asked=false;delete window.__c11;delete window.__c11run;return true;})()`);
+})();
+
+S('C9 a notification tap opens what it is about');
+await (async function(){
+  /* C9 (launch audit 2026-12-16): tapping a notification always opened SitePlumb at home. The worker now hands the tap
+     (the notice key, and the house when the notice names it) to the app, by message to an open window or in the address
+     of a new one, and the app opens that house and the invoice, booking or Money the notice is about. A house the person
+     is not on, or an item they cannot see, opens nothing new (home, as before). With no house in the notice, an invoice
+     or booking id found on exactly one house opens that house; anything less certain opens nothing. */
+  const J=c=>JSON.parse($("JSON.stringify("+c+")"));
+  const open=id=>{const e=el(id);return !!(e&&e.classList.contains('show'));};
+  t('C9 the notice routing exists',$("typeof noticeTarget")==='function'&&$("typeof noticeRoute")==='function'&&$("typeof noticeTapFromUrl")==='function');
+  if($("typeof noticeRoute")!=='function')return;
+  t('C9 an invoice key names the invoice',JSON.stringify(J("noticeTarget('inv:inv_p2_1:void')"))==='{"kind":"inv","id":"inv_p2_1"}');
+  t('C9 a packet question, OK or date change names the booking',J("noticeTarget('pkq:b7:1700000000000')").kind==='bk'&&J("noticeTarget('pkok:b7:1')").id==='b7'&&J("noticeTarget('pkchg:b7:1')").lead==='change');
+  t('C9 a voided payment, a flag and a change order check open Money',['pmv:p1','flag:fl_1','pcheck:p2:co9:2'].every(k=>J("noticeTarget('"+k+"')").kind==='money'));
+  t('C9 a report or a test push opens nothing new',J("noticeTarget('report:u_fb1')")===null&&J("noticeTarget('plumb-test')")===null&&J("noticeTarget('')")===null);
+  const reset=()=>{$("document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});var cv=document.getElementById('clientview');if(cv)cv.classList.remove('show');true");};
+  /* builder */
+  reset();asBuilder();
+  const r1=$("noticeRoute({key:'inv:inv_p2_1:void',site:'p2'})");
+  t('C9 builder: an invoice notice opens that invoice on that house',r1==='inv'&&open('infoScrim')&&el('infoTitle').textContent==='Invoice'&&String($("state.activeId"))==='p2',r1);
+  reset();
+  const r2=$("noticeRoute({key:'inv:inv_p2_1:ok'})");
+  t('C9 builder: with no house in the notice, an invoice id on exactly one house opens it',r2==='inv'&&open('infoScrim')&&String($("state.activeId"))==='p2',r2);
+  reset();
+  const bk=J("(function(){var p=state.projects.find(function(x){return (x.bookings||[]).length;});return p?{p:p.id,b:p.bookings[0].id}:null;})()");
+  if(bk){const r3=$("noticeRoute({key:'pkchg:"+bk.b+":1',site:'"+bk.p+"'})");
+    t('C9 builder: a packet reply opens that booking',r3==='bk'&&open('bkScrim'),r3);reset();}
+  const r4=$("noticeRoute({key:'flag:fl_x',site:'p2'})");
+  t('C9 builder: a flag opens Money on that house',r4==='money'&&open('budgetScrim'),r4);
+  reset();
+  const r5=$("noticeRoute({key:'inv:nope:void',site:'p2'})");
+  t('C9 an item that is not on the phone opens the house only',r5==='house'&&!open('infoScrim'),r5);
+  reset();
+  const r6=$("noticeRoute({key:'inv:inv_p2_1:void',site:'no-such-house'})");
+  t('C9 a house the person is not on opens nothing',r6===''&&!open('infoScrim'),r6);
+  /* homeowner */
+  reset();asClient('p2');
+  const r7=$("noticeRoute({key:'inv:inv_p2_1:void',site:'p2'})");
+  t('C9 homeowner: an invoice notice opens their Money and that invoice',r7==='inv'&&open('clientview')&&$("clientTab")==='specs'&&$("_clientMoneyOpen")===true&&open('infoScrim'),r7);
+  reset();
+  const r8=$("noticeRoute({key:'inv:inv_p2_1:void',site:'p1'})");
+  t('C9 homeowner: a notice for another house opens nothing',r8==='',r8);
+  reset();asBuilder();
+  /* a new window opened by the tap carries the notice in its address; the app reads it once and cleans the address */
+  $("history.replaceState(null,'','/?nk='+encodeURIComponent('inv:inv_p2_1:void')+'&ns=p2');true");
+  const pend=J("noticeTapFromUrl(60000)");
+  $("_noticePend=null;clearTimeout(noticeTry._t);true");
+  t('C9 the address of a new window carries the notice, read once, address cleaned',pend&&pend.key==='inv:inv_p2_1:void'&&pend.site==='p2'&&!/nk=|ns=/.test($("location.search")),JSON.stringify(pend)+' '+$("location.search"));
+  $("history.replaceState(null,'','/');true");reset();
+  /* the worker */
+  const SW=fs.readFileSync(path.join(__dirname,'sw.js'),'utf8');
+  const ci=SW.indexOf("addEventListener('notificationclick'"),ii=SW.indexOf('importScripts(');
+  t('C9 the worker handles the tap before the push library (so the library cannot open the plain app page first)',ci>0&&ii>0&&ci<ii&&/stopImmediatePropagation\(\)/.test(SW.slice(ci,ii)),ci+' '+ii);
+  t('C9 the worker reads the key from both kinds of notice and sends it to an open window or in a new window address',/FCM_MSG/.test(SW)&&/postMessage\(\{type:'plumb-notice-tap'/.test(SW)&&/openWindow\('\.\/\?'\+/.test(SW));
+  t('C9 notices the worker paints itself keep their key and house',(SW.match(/data:\{key:/g)||[]).length>=2);
+  t('C9 the app listens for the worker message',/plumb-notice-tap/.test(SRC)&&/serviceWorker\.addEventListener\('message'/.test(SRC));
+  t('C9 routing never throws',$("__thrown.length")===0||!/notice/i.test($("__thrown.join('|')")),$("__thrown.slice(-3).join('|')"));
 })();
 
 S('C8 Back closes the top sheet');
