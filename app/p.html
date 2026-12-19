@@ -567,8 +567,19 @@ function listen(){
 function boot(){
   if(window.__packetFixture){apply(window.__packetFixture);return;}
   if(!TOKEN){if(window.__gpUrlPainted)return;fail("This link is missing its packet. Reply to the text you got and your builder will send a fresh one.");return;}
-  var t0,tries,wait=window.__gpWaitMs||20000;
-  function load(){t0=Date.now();tries=0;look();}
+  /* C6: the packet rules refuse a read both for a dead link and for a phone whose security check (App Check) has
+     not cleared yet, which iMessage often takes a few seconds to do. So a refused read alone never says the link is
+     gone: keep trying for the whole wait, and call it no longer available only once the security check has cleared
+     and the read is still refused. */
+  var t0,tries,ck,refused,wait=window.__gpWaitMs||20000,gap=window.__gpRetryMs||400;
+  function load(){t0=Date.now();tries=0;ck=0;refused=0;look();}
+  function checkCleared(){
+    if(ck===1||ck===2)return;
+    var a=null;try{a=firebase.appCheck&&firebase.appCheck();}catch(e){a=null;}
+    if(!a||typeof a.getToken!=="function"){ck=3;return;}
+    ck=1;
+    try{a.getToken(false).then(function(r){ck=(r&&r.token)?2:3;},function(){ck=3;});}catch(e){ck=3;}
+  }
   function look(){
     var d=db();
     if(!d){if(Date.now()-t0>=Math.min(wait,4000)&&showOffline()){listen();return;}if(Date.now()-t0<wait){setTimeout(look,150);return;}fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load);return;}
@@ -577,9 +588,13 @@ function boot(){
       if(++tries<8&&Date.now()-t0<wait){setTimeout(look,350);return;}
       fail("This link is no longer available. Ask your builder if you still need it.");
     }).catch(function(err){
-      if(++tries<10&&Date.now()-t0<wait){setTimeout(look,400);return;}
-      if(!(err&&err.code==="permission-denied")&&showOffline()){listen();return;}
-      fail("This link is no longer available. Ask your builder if you still need it.",(err&&err.code==="permission-denied")?null:load);
+      if(err&&err.code==="permission-denied"){
+        checkCleared();
+        if(ck===2&&++refused>=3){fail("This link is no longer available. Ask your builder if you still need it.");return;}
+        if(Date.now()-t0<wait){setTimeout(look,gap);return;}
+      }else if(++tries<10&&Date.now()-t0<wait){setTimeout(look,gap);return;}
+      if(showOffline()){listen();return;}
+      fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load);
     });
   }
   load();
