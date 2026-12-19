@@ -25,7 +25,7 @@ module.exports = `(function(){
   var siteDocs=function(){return Object.keys(F.srv).filter(function(s){return mine(F.srv[s].doc);}).map(function(s){return ds(s,F.srv[s].doc);});};
   var collDocs=function(sid,sub){var c=F.site(sid).colls[sub]||{};return Object.keys(c).map(function(id){return ds(id,c[id]);});};
   var fval=function(d,f){var v=d;String(f).split('.').forEach(function(k){v=(v&&typeof v==='object')?v[k]:undefined;});return v;};
-  var fok=function(flt,d){if(!flt)return true;if(!d)return false;var v=fval(d,flt[0]);return flt[1]==='in'?flt[2].indexOf(v)>=0:flt[1]==='array-contains'?(Array.isArray(v)&&v.indexOf(flt[2])>=0):v===flt[2];};
+  var fok=function(flt,d){if(!flt)return true;if(!d)return false;var v=fval(d,flt[0]);return flt[1]==='in'?flt[2].indexOf(v)>=0:flt[1]==='not-in'?(v!==undefined&&v!==null&&flt[2].indexOf(v)<0):flt[1]==='array-contains'?(Array.isArray(v)&&v.indexOf(flt[2])>=0):v===flt[2];};
   var fdocs=function(l,dd){return l.flt?dd.filter(function(x){return fok(l.flt,x.data());}):dd;};
   var fire=function(path,type,id,d){F.L.forEach(function(l){if(l.dead||l.path!==path)return;if(path==='sites'&&!mine(d)&&type!=='removed')return;
     var ty=(type!=='removed'&&!fok(l.flt,d))?'removed':type;
