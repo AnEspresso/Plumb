@@ -10645,12 +10645,20 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
   t('run 5 · every crew, booking and budget-line trade on the Example is a trade the app can name',badTrades.length===0,JSON.stringify(badTrades));
   t('run 5 · the Example seed has no trade key the app cannot name (source scan of specialty:/trade:)',(function(){const ids=new Set(J("SPECIALTIES.map(function(s){return s.id;})"));const seedAt=SRC.indexOf('function sampleState');const seed=SRC.slice(seedAt,seedAt+160000);const bad=[];(seed.match(/(?:specialty|trade):'[a-z]+'/g)||[]).forEach(x=>{const k=x.split("'")[1];if(!ids.has(k)&&!/^(?:all|none)$/.test(k))bad.push(k);});return bad.length===0;})());
   /* 3 · on-screen words use the curly apostrophe like the rest of the app (a straight one in "you're" / "can't" looks like a different font) */
-  let inBlock=false;const straight=[];SRC.split('\n').forEach((l,i)=>{const tl=l.trim();const was=inBlock;if(l.includes('/*')&&!l.includes('*/'))inBlock=true;else if(l.includes('*/')&&inBlock)inBlock=false;if(was||inBlock||/^(\/\/|\/\*|\*)/.test(tl))return;
+  /* C12 (launch audit 2026-12-16): the scan also reads app/p.html (the crew packet page) and words kept in single-quoted
+     strings with an escaped apostrophe ('We can\'t add that kind of file...'), which the first version did not see. */
+  const straightIn=(src,wide)=>{let inBlock=false;const straight=[];src.split('\n').forEach((l,i)=>{const tl=l.trim();const was=inBlock;if(l.includes('/*')&&!l.includes('*/'))inBlock=true;else if(l.includes('*/')&&inBlock)inBlock=false;if(was||inBlock||/^(\/\/|\/\*|\*)/.test(tl))return;
     const vis=[];(l.match(/>[^<>{}]*[A-Za-z]'(?:s|t|re|ll|ve|d|m)\b[^<>{}]*</g)||[]).forEach(x=>vis.push(x));
     (l.match(/placeholder="[^"]*[A-Za-z]'(?:s|t|re|ll|ve|d|m)\b[^"]*"/g)||[]).forEach(x=>vis.push(x));
     (l.match(/"[^"\n<>]*[A-Za-z]'(?:s|t|re|ll|ve|d|m)\b[^"\n<>]*"/g)||[]).forEach(x=>{if(/ /.test(x)&&!/[=;(){}]|\bfunction\b/.test(x))vis.push(x);});
-    vis.forEach(x=>{if(!/Workbench|dev-|fcm|firebase/i.test(x))straight.push((i+1)+': '+x.slice(0,70));});});
+    if(wide)(l.match(/'(?:[^'\\\n]|\\.)*[A-Za-z]\\'(?:s|t|re|ll|ve|d|m)\b(?:[^'\\\n]|\\.)*'/g)||[]).forEach(x=>{if(/ /.test(x))vis.push(x);});
+    vis.forEach(x=>{if(!/Workbench|dev-|fcm|firebase/i.test(x))straight.push((i+1)+': '+x.slice(0,70));});});return straight;};
+  const straight=straightIn(SRC,false);
+  const straightWide=straightIn(SRC,true);
+  const straightP=straightIn(fs.readFileSync(path.join(__dirname,'p.html'),'utf8'),true);
   t('run 5 · on-screen words keep the curly apostrophe (no straight one in a visible sentence)',straight.length===0,straight.slice(0,4).join(' | '));
+  t('C12 words kept in quoted strings keep the curly apostrophe too (escaped straight ones in plumb.html)',straightWide.length===0,straightWide.slice(0,4).join(' | '));
+  t('C12 the crew packet page (p.html) keeps the curly apostrophe',straightP.length===0,straightP.slice(0,4).join(' | '));
   /* 4 · the controls found under 44px carry an invisible tap area (qa-tapsize.js measures it in a real browser) */
   t('run 5 · the tap-area rule exists, and the Example bar, the selection status dots and Void payment use it',
     /\.hit44::after\{content:"";position:absolute;top:var\(--ht,-14px\)/.test(SRC)&&(SRC.match(/class="hit44" data-r=/g)||[]).length===3&&/class="exc-reset hit44"/.test(SRC)&&/class="exc-exit hit44"/.test(SRC)&&/<div class="dot hit44">\$\{chk\}<\/div>/.test(SRC)&&/class="hit44 ml-2 fs-xs c-clay[^"]*">Void payment/.test(SRC));
