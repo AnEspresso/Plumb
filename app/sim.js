@@ -8093,6 +8093,18 @@ await (async function(){
   t('#18 a builder who is not the owner cannot delete the house (placeholder words, nothing marked deleted)',d18.pm===false&&d18.kept&&d18.msgs.indexOf($('HOUSE_DELETE_OWNER_ONLY'))>=0,JSON.stringify(d18));
   t('#18 the owner (no roster entry, or rpRole owner) can',d18.ow===true&&d18.ro===true);
   t('#18 Delete shows only for the owner in Edit houses',SRC.indexOf("(canDeleteHouse(p)?'<button class=\"btn btn-danger\" onclick=\"deleteSite(")>=0);
+  /* F9 (launch audit Dec 16): the owner's phone may not close a crew link a teammate made (the rules let only its maker change it).
+     The server closes every link of a deleted house (functions/lib/packetRetire.js), so the owner hears only that the house is gone. */
+  $2(`(function(){window.__f9=null;var was=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');var su=Sync.uid,msgs=[],tw=window.toast,pk=window._pkDb,cd=window.confirmDelete,pp=Sync._pushOne,ps=window.persist,tried=[];
+    window.toast=function(m){msgs.push(String(m));};window.confirmDelete=function(o){o.onConfirm();};Sync._pushOne=function(){};window.persist=function(){};
+    window._pkDb=function(){return {collection:function(){return {doc:function(t){return {update:function(){tried.push(t);return t==='tkMate'?Promise.reject(Object.assign(new Error('denied'),{code:'permission-denied'})):Promise.resolve();}};}};}};};
+    var h={id:'hF9',street:'9 Elm',members:{uB:'builder',uT:'builder'},bookings:[{id:'bkF9a',pkToken:'tkOwn'},{id:'bkF9b',pkToken:'tkMate'}]};state.projects.push(h);Sync.uid='uB';
+    var done=function(){window.__f9={msgs:msgs,tried:tried,gone:!state.projects.some(function(x){return x.id==='hF9';}),deleted:!!h.deleted};window.toast=tw;window._pkDb=pk;window.confirmDelete=cd;Sync._pushOne=pp;window.persist=ps;Sync.uid=su;if(was==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',was);};
+    try{deleteSite('hF9');}catch(e){msgs.push('threw '+e.message);}setTimeout(done,40);return true;})()`);
+  await sleep(120);
+  const f9=JSON.parse($2('JSON.stringify(window.__f9)'));
+  t('F9 the owner\'s phone still tries to close every link of the house it deletes (fast path)',!!f9&&f9.tried.indexOf('tkOwn')>=0&&f9.tried.indexOf('tkMate')>=0&&f9.gone&&f9.deleted,JSON.stringify(f9));
+  t('F9 a teammate\'s link the phone cannot close no longer warns that the texted link may still open (the server closes it)',!!f9&&f9.msgs.length===1&&f9.msgs[0]==='9 Elm deleted',JSON.stringify(f9));
   /* #5 / #7: files */
   await phone('uB',B,'devB10');
   const f5=J(`(function(){var keep=CloudFiles._q();CloudFiles._save([]);var p=state.projects.find(function(x){return x.id==='b3';});
