@@ -11702,6 +11702,59 @@ await (async function(){
   $(`(function(){var o=__c11;Sync.mode=o.mode;Sync.authKind=o.kind;if(o.had)Object.defineProperty(navigator,'storage',o.had);else delete navigator.storage;keepPhoneData._asked=false;delete window.__c11;delete window.__c11run;return true;})()`);
 })();
 
+S('C8 Back closes the top sheet');
+await (async function(){
+  /* C8 (launch audit 2026-12-16): Android's Back button (and the browser back swipe) used to leave SitePlumb while a sheet
+     was open, because the app never added a history entry. Now one entry is added while any sheet is open, Back closes the
+     top sheet the same way Escape and Cancel do, and the person stays on the page behind it. Closing a sheet with its own
+     buttons takes the entry off again, so entries never pile up. */
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const open=id=>{const e=el(id);return !!(e&&e.classList.contains('show'));};
+  const back=async()=>{$("history.back();true");await wait(120);};
+  t('C8 the Back guard exists',$("typeof BackGuard")==='object'&&$("typeof closeTopLayer")==='function');
+  if($("typeof BackGuard")!=='object')return;
+  asBuilder();
+  /* start clean: no sheet open, no entry held */
+  $("try{closeSheet();}catch(e){}document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});true");
+  await wait(450);
+  const len0=$("history.length");
+  t('C8 nothing open holds no history entry',$("BackGuard.isArmed()")===false,$("BackGuard.isArmed()"));
+  $("openSheet()");await wait(60);
+  const len1=$("history.length");
+  t('C8 opening Field Notes adds one history entry',len1===len0+1&&$("BackGuard.isArmed()")===true,len0+' -> '+len1);
+  setVal('caption','Half a note');
+  await back();
+  t('C8 Back closes the Field Notes sheet',!open('sheet'),open('sheet'));
+  t('C8 Back leaves the person in the app, not the page before',$("location.href")==='https://sim.test/'&&$("BackGuard.isArmed()")===false,$("location.href"));
+  await wait(400);
+  /* two sheets at once: still one entry, Back closes only the top one */
+  $("openSheet()");await wait(60);
+  $("document.getElementById('infoScrim').classList.add('show');true");await wait(60);
+  const len2=$("history.length");
+  t('C8 a second sheet on top adds no second entry',len2===len1,len1+' vs '+len2);
+  await back();
+  t('C8 Back closes only the top sheet',!open('infoScrim')&&open('sheet'),'info '+open('infoScrim')+' sheet '+open('sheet'));
+  t('C8 the sheet still open keeps an entry for the next Back',$("BackGuard.isArmed()")===true);
+  await back();
+  t('C8 the next Back closes the sheet under it',!open('sheet'));
+  await wait(400);
+  /* closing with the sheet's own button gives the entry back, so a later open does not stack a second one */
+  $("openSheet()");await wait(60);
+  $("closeSheet()");await wait(150);
+  t('C8 Cancel takes the entry off again',$("BackGuard.isArmed()")===false&&!$("history.state&&history.state.plumbSheet"),JSON.stringify($("history.state")));
+  await wait(400);
+  $("openSheet()");await wait(60);
+  t('C8 opening again after Cancel does not pile up entries',$("history.length")===len1,len1+' vs '+$("history.length"));
+  $("closeSheet()");await wait(450);
+  /* Escape still closes the top sheet */
+  $("openSheet()");await wait(60);
+  $("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true");await wait(150);
+  t('C8 Escape still closes the sheet and gives the entry back',!open('sheet')&&$("BackGuard.isArmed()")===false);
+  await wait(400);
+  /* Back with nothing open is left to the browser */
+  t('C8 the guard did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/BackGuard|closeTopLayer|pushState/),$("__thrown.slice(-3).join('|')"));
+})();
+
 /* ════ REPORT ════ */
 console.log('sim [plumb.html '+String($('PLUMB_VERSION')).split(' ')[0]+']: '+passes.length+' checks across boot/scheduling/stage/selections/billing/docs/notify/isolation/fuzz');
 if(failures.length){
