@@ -29,6 +29,7 @@
  *   position  the page spot behind a sheet is put back when it closes (2.537.0)
  * and for zoom (C7, 2.608.0):
  *   viewport  pinch zoom is on (no user-scalable=no, no maximum-scale under 5)
+ *   2 taps    the page has touch-action manipulation, so a quick second tap on a button never zooms (pinch still does)
  *   16px      every text box (input, select, textarea) is 16px or more, on every screen and sheet above and anywhere in the page for each
  *             role: iPhone zooms the page into a smaller box when it is tapped, the reason zoom was once turned off for everyone
  *   pinch     a two-finger move is never cancelled by the scroll guard, on the guarded pages and every sheet
@@ -252,6 +253,9 @@ function lcKit(P){
      sheet still has its size), except a box hidden on purpose (a native select behind a custom picker). */
   const FIELDS='input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=color]):not([type=image]),select,textarea,[contenteditable]:not([contenteditable="false"])';
   API.viewport=function(){const m=document.querySelector('meta[name="viewport"]');return m?m.getAttribute('content')||'':null;};
+  /* with zoom on, a quick second tap (a + button, a stepper) would zoom the page. touch-action:manipulation on the page stops double-tap
+     zoom and keeps pinch zoom and every swipe */
+  API.touchAction=function(){return {html:getComputedStyle(document.documentElement).touchAction,body:getComputedStyle(document.body).touchAction};};
   API.smallFields=function(rootSel,onlyShown){
     const root=rootSel?document.querySelector(rootSel):document;
     if(!root)return {bad:[rootSel+' is missing'],n:0};
@@ -336,6 +340,8 @@ async function iphoneLayoutCheck(page){
   const vp=await K('viewport');
   const vpMax=vp&&/maximum-scale\s*=\s*([\d.]+)/i.exec(vp);
   ok('pinch zoom is on: the viewport has no user-scalable=no and no maximum-scale under 5',vp!==null&&!/user-scalable\s*=\s*(no|0)\b/i.test(vp)&&!(vpMax&&+vpMax[1]<5),'viewport is "'+vp+'"');
+  const ta=await K('touchAction');
+  ok('a quick second tap never zooms the page: the page has touch-action manipulation (pinch zoom and swipes still work)',ta.html==='manipulation',JSON.stringify(ta));
   const zoom={shown:[],nShown:0,where:0,pinch:[],nPinch:0};
   const fields=async(sel,where)=>{const f=await K('smallFields',sel,true);zoom.nShown+=f.n;if(f.n)zoom.where++;f.bad.forEach(b=>zoom.shown.push(where+': '+b));};
   const pinch=async(sel,where)=>{const p=await K('pinchProbe',sel);zoom.nPinch+=p.n;p.bad.forEach(b=>zoom.pinch.push(where+': '+b));};
