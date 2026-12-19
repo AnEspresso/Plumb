@@ -28,7 +28,7 @@ function fakeDb(seed) {
         const out = await fn({ get: (r) => r.get(), set: (r, v, o) => ops.push(() => write(r.path, v, o)), delete: (r) => ops.push(() => { delete store[r.path]; }) });
         ops.forEach((f) => f()); return out;
       });
-      chain = run.catch(() => {}); return run;
+      chain = run.then(() => null, (e) => e); return run;   // the next transaction waits for this one, failed or not
     } };
 }
 
