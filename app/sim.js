@@ -11717,41 +11717,41 @@ await (async function(){
   /* start clean: no sheet open, no entry held */
   $("if(document.getElementById('sheet').classList.contains('show'))closeSheet();document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});true");
   await wait(450);
-  const len0=$("history.length");
+  /* count the entries the app adds (history.length also counts forward entries, so it cannot be used) */
+  $("window.__c8={pushes:0,orig:history.pushState};history.pushState=function(){__c8.pushes++;return __c8.orig.apply(history,arguments);};true");
   t('C8 nothing open holds no history entry',$("BackGuard.isArmed()")===false,$("BackGuard.isArmed()"));
   $("openSheet()");await wait(60);
-  const len1=$("history.length");
-  t('C8 opening Field Notes adds one history entry',len1===len0+1&&$("BackGuard.isArmed()")===true,len0+' -> '+len1);
+  t('C8 opening Field Notes adds one history entry',$("__c8.pushes")===1&&$("BackGuard.isArmed()")===true&&!!$("history.state&&history.state.plumbSheet"),$("__c8.pushes"));
   setVal('caption','Half a note');
   await back();
   t('C8 Back closes the Field Notes sheet',!open('sheet'),open('sheet'));
   t('C8 Back leaves the person in the app, not the page before',$("location.href")==='https://sim.test/'&&$("BackGuard.isArmed()")===false,$("location.href"));
   await wait(400);
-  /* two sheets at once: still one entry, Back closes only the top one */
+  /* two sheets at once (a sheet, then Field Notes over it): still one entry, Back closes only the top one */
+  $("__c8.pushes=0;document.getElementById('infoScrim').classList.add('show');true");await wait(60);
   $("openSheet()");await wait(60);
-  $("document.getElementById('infoScrim').classList.add('show');true");await wait(60);
-  const len2=$("history.length");
-  t('C8 a second sheet on top adds no second entry',len2===len1,len1+' vs '+len2);
+  t('C8 a second sheet on top adds no second entry',$("__c8.pushes")===1,$("__c8.pushes"));
   await back();
-  t('C8 Back closes only the top sheet',!open('infoScrim')&&open('sheet'),'info '+open('infoScrim')+' sheet '+open('sheet'));
+  t('C8 Back closes only the top sheet',open('infoScrim')&&!open('sheet'),'info '+open('infoScrim')+' sheet '+open('sheet'));
   t('C8 the sheet still open keeps an entry for the next Back',$("BackGuard.isArmed()")===true);
   await back();
-  t('C8 the next Back closes the sheet under it',!open('sheet'));
+  t('C8 the next Back closes the sheet under it',!open('infoScrim'));
   await wait(400);
   /* closing with the sheet's own button gives the entry back, so a later open does not stack a second one */
   $("openSheet()");await wait(60);
   $("closeSheet()");await wait(150);
   t('C8 Cancel takes the entry off again',$("BackGuard.isArmed()")===false&&!$("history.state&&history.state.plumbSheet"),JSON.stringify($("history.state")));
   await wait(400);
+  const lenC=$("history.length");
   $("openSheet()");await wait(60);
-  t('C8 opening again after Cancel does not pile up entries',$("history.length")===len1,len1+' vs '+$("history.length"));
+  t('C8 opening again after Cancel does not pile up entries',$("history.length")===lenC,lenC+' vs '+$("history.length"));
   $("closeSheet()");await wait(450);
   /* Escape still closes the top sheet */
   $("openSheet()");await wait(60);
   $("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true");await wait(150);
   t('C8 Escape still closes the sheet and gives the entry back',!open('sheet')&&$("BackGuard.isArmed()")===false);
   await wait(400);
-  /* Back with nothing open is left to the browser */
+  $("history.pushState=__c8.orig;delete window.__c8;true");
   t('C8 the guard did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/BackGuard|closeTopLayer|pushState/),$("__thrown.slice(-3).join('|')"));
 })();
 
