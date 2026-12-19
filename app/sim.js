@@ -7011,7 +7011,7 @@ await (async function(){
     function docRef(p,b){return {path:p,id:p.split('/').pop(),set:function(v,o){var op={k:'set',p:p,v:v,merge:!!(o&&o.merge)};if(b){b.ops.push(op);return;}
       if(X.hold&&p.indexOf('/co/')>=0){var hd=X.hold;return new Promise(function(res,rej){setTimeout(function(){try{apply([op]);res();}catch(e){rej(e);}},hd);});}   /* C4: one bar of signal, the server answers X.hold ms later */
       try{apply([op]);return Promise.resolve();}catch(e){return Promise.reject(e);}},delete:function(){try{apply([{k:'del',p:p}]);return Promise.resolve();}catch(e){return Promise.reject(e);}},get:function(){reads.push(p);var v=store[p];return Promise.resolve({exists:!!v,data:function(){return v;}});},collection:function(c){return colRef(p+'/'+c);}};}
-    function colRef(p){return {path:p,where:function(f,op,vals){var self=colRef(p);self.filter=[f,op,vals];self.onSnapshot=function(cb,eb){subs.push({p:p,cb:function(sn){cb({docs:sn.docs.filter(function(d){var st=(d.data().data||{}).status;return vals.indexOf(st)>=0;})});},eb:eb,filter:[f,op,vals]});var me=subs[subs.length-1];setTimeout(function(){me.cb(snap(p));},0);return function(){};};return self;},doc:function(id){return docRef(p+'/'+id);},get:function(){reads.push(p);if(staleNums>0&&/numbers$/.test(p)){staleNums--;return Promise.resolve({docs:[]});}return Promise.resolve(snap(p));},onSnapshot:function(cb,eb){subs.push({p:p,cb:cb,eb:eb});setTimeout(function(){cb(snap(p));},0);return function(){};}};}
+    function colRef(p){return {path:p,where:function(f,op,vals){var self=colRef(p);self.filter=[f,op,vals];var keep=function(d){var v=f.split('.').reduce(function(o,k){return o==null?undefined:o[k];},d.data());/* F11: not-in drops a doc that has no such field, as Firestore does */return op==='not-in'?(v!==undefined&&v!==null&&vals.indexOf(v)<0):op==='=='?v===vals:vals.indexOf(v)>=0;};self.get=function(){reads.push(p);return Promise.resolve({docs:snap(p).docs.filter(keep)});};self.onSnapshot=function(cb,eb){subs.push({p:p,cb:function(sn){cb({docs:sn.docs.filter(keep)});},eb:eb,filter:[f,op,vals]});var me=subs[subs.length-1];setTimeout(function(){me.cb(snap(p));},0);return function(){};};return self;},doc:function(id){return docRef(p+'/'+id);},get:function(){reads.push(p);if(staleNums>0&&/numbers$/.test(p)){staleNums--;return Promise.resolve({docs:[]});}return Promise.resolve(snap(p));},onSnapshot:function(cb,eb){subs.push({p:p,cb:cb,eb:eb});setTimeout(function(){cb(snap(p));},0);return function(){};}};}
     X.stale=function(n){staleNums=n;};X.fire=fire;X.role='builder';X.calls=[];X.saved.fn=window.fnCall;window.fnCall=function(n,d){X.calls.push([n,d]);return Promise.resolve({});};
     Sync.db={collection:function(c){return {doc:function(id){var r=docRef(c+'/'+id);r.collection=function(cc){return colRef(c+'/'+id+'/'+cc);};return r;}};},batch:function(){var b={ops:[],id:++batchN};return {set:function(r,v,o){var op={k:'set',p:r.path,v:v,merge:!!(o&&o.merge),b:b.id};b.ops.push(op);},commit:function(){try{apply(b.ops);return Promise.resolve();}catch(e){return Promise.reject(e);}}};},
       /* C4 (#289): a transaction reads from the server (held X.hold ms on one bar), then writes all at once. It is never queued. Its writes log as "btx". */
@@ -7561,6 +7561,7 @@ await (async function(){
     X.store[H+'e4_0']={kind:'paid',ref:'i9',refType:'inv',no:'INV-009',amountC:50000,by:'uB',byName:'Dean Walsh',at:4000,seq:0};
     X.store[H+'e4_1']={kind:'payment',ref:'i9',refType:'inv',amountC:50000,by:'uB',byName:'Dean Walsh',at:4000,seq:1};
     X.store[H+'e5_0']={kind:'sent',ref:'d_c',refType:'co',no:54,rev:1,amountC:900000,by:'uB',byName:'Dean Walsh',at:5000,seq:0};
+    X.store[H+'e0_0']={kind:'draft_deleted',ref:'i_dr',refType:'inv',by:null,byName:'',note:'Extra for the tile redo',at:500,seq:0};
     X.writes.length=0;HIST._rows={};HIST._unsub={};HIST._err={};return true;})()`);
   $2("PaperTrail.on=false;HIST._unsub={};true");
   const HS0=J(`(function(){var X=__co;var n=X.subs.length;var ch=null;var oc=window.openChoice;window.openChoice=function(x){ch=x.items.map(function(i){return i.label;});};moneyMore();window.openChoice=oc;HIST.open(P());return {menu:ch.indexOf('History')>=0,subs:X.subs.length-n,allowed:HIST.allowed(P())};})()`);
@@ -7576,6 +7577,7 @@ await (async function(){
   const iS=HS2.indexOf('CO-054 \u00b7 Sent'),iA=HS2.indexOf('CO-052 \u00b7 Approved'),iO=HS2.indexOf('CO-052 \u00b7 Opened');
   t('3c-2: the History screen lists every line, newest first, with who',iS>=0&&iA>iS&&iO>iA&&HS2.indexOf('INV-009 \u00b7 Paid')>=0&&HS2.indexOf('Payment recorded')>=0&&HS2.indexOf('Ana Ruiz')>=0,HS2.slice(0,400));
   t('3c-2: an approved line shows who signed and the exact sentence',HS2.indexOf('signed by Ana Ruiz')>=0&&HS2.indexOf('This adds $2,500.00 to your contract.')>=0);
+  t('F11: the builder History screen still shows a deleted draft and its title (another builder learns it went)',HS2.indexOf('Draft deleted')>=0&&HS2.indexOf('Extra for the tile redo')>=0,HS2.slice(-300));
   t('3c-2: lines in the same event keep their order (seq)',J("HIST.list(P().id).map(function(r){return r.id;}).join(',')").indexOf('e4_0,e4_1')>=0);
   $2("HIST.close();CO._edit=null;CO.openView('d_a');true");
   const HS3=J("document.getElementById('infoScrim').textContent");
@@ -7596,6 +7598,12 @@ await (async function(){
   t('3c-2: the homeowner change order shows the same lines',J("document.getElementById('infoScrim').textContent").indexOf('Approved \u00b7 signed by Ana Ruiz')>=0);
   $2("COH.close();HIST.open(P());true");
   t('3c-2: the homeowner History screen matches the builder one',J("document.getElementById('infoScrim').textContent").indexOf('CO-054 \u00b7 Sent')>=0);
+  /* F11: a fresh homeowner phone asks for history without draft_deleted lines (the rules refuse an unfiltered homeowner
+     list) and never shows the title of a draft invoice it was never sent */
+  $2("HIST.close();HIST._rows={};HIST._unsub={};HIST._err={};for(var i=__co.subs.length-1;i>=0;i--)if(__co.subs[i].p===__co.pre+'hist')__co.subs.splice(i,1);HIST.open(P());true");await sleep(30);
+  t('F11: the homeowner History listener asks for history without draft_deleted lines',J("__co.subs.filter(function(s){return s.p===__co.pre+'hist';}).map(function(s){return JSON.stringify(s.filter||null);}).join('|')")===JSON.stringify(['kind','not-in',['draft_deleted']]),J("__co.subs.filter(function(s){return s.p===__co.pre+'hist';}).map(function(s){return JSON.stringify(s.filter||null);}).join('|')"));
+  const HSF=J("document.getElementById('infoScrim').textContent");
+  t('F11: the homeowner History screen has no deleted draft and no draft title',HSF.indexOf('Draft deleted')<0&&HSF.indexOf('Extra for the tile redo')<0&&HSF.indexOf('CO-054 \u00b7 Sent')>=0,HSF.slice(0,300));
   $2("HIST.close();true");
   $2(`(function(){state.session={role:'sub',name:'Crew',auth:{uid:'uC'}};return true;})()`);
   t('3c-2: a crew session never gets history',J("HIST.allowed(P())")===false&&J("HIST.rowHTML(P())")==='');
@@ -8177,6 +8185,7 @@ await (async function(){
     !ph282r.err&&ph282r.q1&&ph282r.q1.length===1&&ph282r.q1[0].kind==='photos'&&ph282r.q1[0].tries===0&&!ph282r.q1[0].failed&&ph282r.puts.indexOf('live/sites/b3/photos/ph282r')>=0&&ph282r.q2===0,JSON.stringify(ph282r));
   t('#282 ... and the phone stops asking for photos-team for a while: new photos and moves wait (a refused move is dropped, the photo stays where its note says)',
     ph282r.off===true&&ph282r.kind==='photos'&&ph282r.qf===0&&Array.isArray(ph282r.qm)&&ph282r.qm.length===0&&ph282r.kindOn==='photos-team',JSON.stringify(ph282r));
+  t('F11 Past houses: the homeowner asks for history without draft_deleted lines',$2("String(PAST.load)").indexOf("HIST.query(S.collection('hist'),true)")>=0);
   t('#6 Past houses: the homeowner asks for sent invoices only',$2("String(PAST.load)").indexOf("where('data.status','in',INV_SEEN)")>=0);
   /* ════ 2.526.0: Getting in (aud subs) and the homeowner card (aud team) ride the docs collection ════ */
   await phone('uB',B,'devB11');
@@ -8844,8 +8853,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.613.0 and homeowner notes go to the house on screen",/^2\.613\.0 - Homeowner notes go to the house on screen$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.613.0'&&/CACHE\s*=\s*'plumb-v2\.613\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.614.0 and homeowner history leaves out deleted drafts",/^2\.614\.0 - Homeowner history leaves out deleted drafts$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.614.0'&&/CACHE\s*=\s*'plumb-v2\.614\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9523,8 +9532,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.613.0 - Homeowner notes go to the house on screen with no apostrophe, semicolon or backslash",/^2\.613\.0 - Homeowner notes go to the house on screen/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.613.0'&&/CACHE\s*=\s*'plumb-v2\.613\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800244800000);
+t("11: version starts 2.614.0 - Homeowner history leaves out deleted drafts with no apostrophe, semicolon or backslash",/^2\.614\.0 - Homeowner history leaves out deleted drafts/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.614.0'&&/CACHE\s*=\s*'plumb-v2\.614\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
