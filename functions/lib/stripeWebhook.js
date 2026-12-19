@@ -3,7 +3,8 @@
    handle: each notice once (stripeEvents/{id}); the plan is re-read from Stripe so late notices can't undo newer ones.
    Only state, paidThrough, cancelAt and endedAt are written to billing/{org}; Stripe ids stay in billingPrivate/{org}.
    MB2 (Dec 16): a second running plan for one company is ended, its first payment refunded, and a billingFlags record
-   (server-only, like billingPrivate) tells Peter. It never becomes the stored plan. */
+   (server-only, like billingPrivate) tells Peter. It never becomes the stored plan.
+   MB4 (Dec 16): an ended notice changes the company only for its stored plan. */
 'use strict';
 const crypto = require('crypto');
 const TOLERANCE_S = 300;
@@ -92,7 +93,9 @@ async function applySub(db, stripe, sub, o) {
   const bill = (await data(db, 'billing/' + org)) || {};
   const state = stateOf(sub, bill);
   if (!state) return { skipped: 'not-paid', org };
-  if (state === 'ended' && priv.subscriptionId && priv.subscriptionId !== sub.id) return { skipped: 'not-current', org };
+  /* only the company's own plan can end it. MB4 (Dec 16): with no plan stored, an ended plan never paid (a first payment
+     Subscribe cleared after it sat for a day), so a free company or a free pilot is not turned into Plan ended. */
+  if (state === 'ended' && priv.subscriptionId !== sub.id) return { skipped: 'not-current', org };
   if (state !== 'ended' && stripe && stripe.ready && PAYING.indexOf(sub.status) >= 0) {
     const kept = await keptPlan(stripe, sub.customer, priv.subscriptionId);
     if (kept && kept !== sub.id) return endSecondPlan(db, stripe, sub, org, kept, now);   /* never stored as the company's plan */

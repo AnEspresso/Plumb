@@ -3,11 +3,18 @@
      portal:   the owner opens Stripe's card page (change card, see receipts, cancel);
      planOwned / cancelPlans: deleting the owner's account ends the plan now, with no refund (Agency item 11).
    MB2 (Dec 16): checkout keeps the open payment page in billingPrivate/{org}.checkout and hands it out again.
+   MB4 (Dec 16): only a paying plan blocks Subscribe; a first payment left waiting more than a day is ended first.
    Stripe ids live only in billingPrivate/{org}, which no phone can read. The company's plan state (billing/{org}) is
    set by the Stripe webhook (a later PR); here only "ended on delete" is written. */
 'use strict';
 const ALWAYS_OPEN = ['subscribed', 'founding', 'pastDue'];
-const RUNNING = ['active', 'trialing', 'past_due', 'unpaid', 'incomplete'];
+const RUNNING = ['active', 'trialing', 'past_due', 'unpaid', 'incomplete'];   /* every plan Stripe could still bill (ended on delete) */
+/* MB4 (audit Dec 16): the plans that block a new one. The same list the webhook keeps a plan by (stripeWebhook.js PAYING).
+   unpaid is a plan Stripe gave up on (the webhook calls it ended), so it no longer says already-subscribed forever. */
+const PAYING = ['active', 'trialing', 'past_due'];
+/* a first payment waiting on a bank check (incomplete) may still clear for a day (Stripe gives it 23 hours); after that it
+   is stuck, and Subscribe ends it before making a new page, so it can never be paid later next to the new plan */
+const STUCK_MS = 864e5;
 const DEFAULT_APP = 'https://siteplumb.com/app/';
 /* MB2 (audit Dec 16): a payment page left open closes after 35 minutes (Stripe's least is 30; 5 more for clock
    slack and for a call that joins a page being made), so a page the builder walked away from never blocks for a day. */
@@ -31,6 +38,21 @@ async function liveSubs(stripe, customerId) {
   return ((r && r.data) || []).filter((s) => RUNNING.indexOf(s.status) >= 0);
 }
 
+/* MB4: true when the company has a plan a new one would sit next to. A stuck first payment is ended here; one with no
+   start time is treated as new (never ended on a guess). */
+async function blocksNewPlan(stripe, customerId, now) {
+  const subs = await liveSubs(stripe, customerId);
+  if (subs.some((s) => PAYING.indexOf(s.status) >= 0)) return true;
+  let blocked = false;
+  for (const s of subs) {
+    if (s.status !== 'incomplete') continue;
+    const at = typeof s.created === 'number' ? s.created * 1000 : null;
+    if (at === null || now - at < STUCK_MS) { blocked = true; continue; }
+    await stripe.del('subscriptions/' + s.id, { invoice_now: false, prorate: false });
+  }
+  return blocked;
+}
+
 async function checkout(db, stripe, uid, orgId, o) {
   const opt = o || {}; const now = opt.now || Date.now();
   if (!uid) return { error: 'no-user' };
@@ -47,7 +69,7 @@ async function checkout(db, stripe, uid, orgId, o) {
   const priv = (await data(db, 'billingPrivate/' + orgId)) || {};
   let customerId = priv.customerId || null;
   if (customerId) {
-    if ((await liveSubs(stripe, customerId)).length) return { error: 'already-subscribed' };
+    if (await blocksNewPlan(stripe, customerId, now)) return { error: 'already-subscribed' };
   } else {
     let email = null;
     try { email = opt.identityOf ? ((await opt.identityOf(uid)) || {}).email || null : null; } catch (_) { email = null; }
@@ -55,7 +77,7 @@ async function checkout(db, stripe, uid, orgId, o) {
       metadata: { org: orgId, uid } }, 'siteplumb-customer-' + orgId);
     customerId = c.id;
     await db.doc('billingPrivate/' + orgId).set({ customerId, customerAt: now }, { merge: true });
-    if ((await liveSubs(stripe, customerId)).length) return { error: 'already-subscribed' };
+    if (await blocksNewPlan(stripe, customerId, now)) return { error: 'already-subscribed' };
   }
 
   /* MB2: one payment page per company at a time. Two Subscribe taps (two screens, or a retry) get the same page while
@@ -138,4 +160,4 @@ async function cancelPlans(db, stripe, orgIds, o) {
   return { cancelled };
 }
 
-module.exports = { ALWAYS_OPEN, RUNNING, CHECKOUT_LIFE_MS, checkout, portal, planOwned, cancelPlans };
+module.exports = { ALWAYS_OPEN, RUNNING, PAYING, STUCK_MS, CHECKOUT_LIFE_MS, checkout, portal, planOwned, cancelPlans };
