@@ -1,6 +1,6 @@
 /* Plumb service worker — caches the app shell for offline use.
    Bump CACHE when you ship a new build so clients update. */
-const CACHE = 'plumb-v2.612.0';
+const CACHE = 'plumb-v2.613.0';
 const SHELL = [
   './',
   'index.html',
@@ -146,6 +146,34 @@ function showOnce(title, opts){
   return self.registration.showNotification(title, opts);
 }
 
+/* C9 (launch audit 2026-12-16): tapping a notification opens what it is about. This listener is added before the push
+   library loads, so it runs first and stops the library's own handler (which opened the plain app page). It reads the
+   notice key, and the house when the notice names it, from either kind of notice: one the push library painted
+   (data.FCM_MSG.data) or one this worker painted (data). An open SitePlumb window gets them by message and comes to the
+   front; with none open, a new window opens with them in its address. The app does the routing (noticeRoute). */
+function noticeOf(n){
+  const d=(n&&n.data)||{};
+  const f=(d.FCM_MSG&&d.FCM_MSG.data)||d;
+  return {key:String(f.key||''),site:String(f.site||'')};
+}
+self.addEventListener('notificationclick', e => {
+  try{e.stopImmediatePropagation();}catch(err){console.warn('notice tap: could not stop the push library handler',err);}
+  e.notification.close();
+  const n=noticeOf(e.notification);
+  e.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const c of list) {
+        if ('focus' in c) {
+          try{ if(n.key) c.postMessage({type:'plumb-notice-tap',key:n.key,site:n.site}); }catch(err){console.warn('notice tap: message to the open window failed',err);}
+          return c.focus();
+        }
+      }
+      const q=n.key?('nk='+encodeURIComponent(n.key)+(n.site?('&ns='+encodeURIComponent(n.site)):'')):'';
+      if (clients.openWindow) return clients.openWindow('./?'+q);
+    })
+  );
+});
+
 try{
   importScripts('https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js',
                 'https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging-compat.js');
@@ -162,13 +190,13 @@ try{
     if(n.title||n.body)return; /* OS already painted the notification payload */
     const d=(payload&&payload.data)||{};
     return showOnce(d.title||'SitePlumb',{
-      body:d.body||'',icon:ICON,badge:ICON,tag:d.key||'plumb'});
+      body:d.body||'',icon:ICON,badge:ICON,tag:d.key||'plumb',data:{key:d.key||'',site:d.site||''}});
   });
 }catch(e){/* push SDK unavailable — caching unaffected */}
 
 self.addEventListener('push',function(event){
   event.waitUntil((async function(){
-    let title='SitePlumb',body='',tag='plumb',hasNote=false;
+    let title='SitePlumb',body='',tag='plumb',hasNote=false,key='',site='';
     try{
       const p=event.data?event.data.json():{};
       const n=p.notification||{};
@@ -177,6 +205,7 @@ self.addEventListener('push',function(event){
       title=n.title||d.title||title;
       body=n.body||d.body||body;
       tag=d.key||n.tag||tag;
+      key=String(d.key||'');site=String(d.site||'');
     }catch(e){
       try{body=(event.data&&event.data.text())||'';}catch(e2){}
     }
@@ -184,18 +213,8 @@ self.addEventListener('push',function(event){
        lock-screen cards on iPhone. Data-only still needs us to paint. */
     if(hasNote)return;
     return showOnce(title,{
-      body:body,icon:ICON,badge:ICON,tag:tag,renotify:true
+      body:body,icon:ICON,badge:ICON,tag:tag,renotify:true,data:{key:key,site:site}
     });
   })());
 });
 
-/* Tapping a notification focuses an open Plumb window, or opens one. */
-self.addEventListener('notificationclick', e => {
-  e.notification.close();
-  e.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-      for (const c of list) { if ('focus' in c) return c.focus(); }
-      if (clients.openWindow) return clients.openWindow('./');
-    })
-  );
-});

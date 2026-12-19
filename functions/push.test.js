@@ -52,4 +52,21 @@ assert.strictEqual(P.reportNotice(null, 'u_fb7'), null);
   const m = IDX.match(/exports\.onReportCreated = onDocumentCreated\('reports\/\{reportId\}'[\s\S]*?\n\}\);/);
   assert.ok(m && /push\.reportNotice\(/.test(m[0]) && /ownerUids\(\)/.test(m[0]) && /deliver\(uids, n\)/.test(m[0]), 'onReportCreated pushes the SitePlumb owners on the existing push path');
 }
+/* C9 (launch audit 2026-12-16): a push names its house, so a tap opens that house and the item the key names */
+{
+  const m = P.pushMessage(['t'.repeat(30)], { key: 'inv:i1:void', title: 'T', body: 'B', site: 'site_9' });
+  assert.strictEqual(m.data.site, 'site_9', 'the push data carries the house');
+  assert.strictEqual(m.data.key, 'inv:i1:void', 'and still the key');
+  assert.strictEqual(m.webpush.fcmOptions.link, 'https://siteplumb.com/app/?nk=inv%3Ai1%3Avoid&ns=site_9', 'the tap link carries the key and the house');
+  const n0 = P.pushMessage(['t'.repeat(30)], { key: 'report:u1', title: 'T', body: 'B' });
+  assert.strictEqual(n0.data.site, '', 'no house: empty, never a guess');
+  assert.strictEqual(n0.webpush.fcmOptions.link, 'https://siteplumb.com/app/?nk=report%3Au1', 'no house: the link carries the key only');
+  const IDX = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
+  assert.ok(/async function deliver\(uids, notice, siteId\)/.test(IDX), 'deliver takes the house');
+  ['onPacketReply', 'moneyPush', 'flagPush'].forEach(name => {
+    const i = IDX.indexOf(name); const seg = IDX.slice(i, i + 1800);
+    assert.ok(/deliver\(uids, n(otice)?, (String\(siteId\)|event\.params\.siteId)\)/.test(seg), name + ' passes its house to deliver');
+  });
+  assert.ok(/deliver\(uids, \{ key: 'pcheck:'[\s\S]{0,300}\}, siteId\)/.test(IDX), 'the change order check passes its house');
+}
 console.log('push: all checks passed (money notices G1-G3 and G5, flag push, money audience, problem reports)');
