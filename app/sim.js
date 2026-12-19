@@ -3800,7 +3800,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const OB=O.split('</style>')[0].replace(/\s+/g,' ');
   t('2.546.0 schedule: the three house tabs are one joined track with 48px pills and a filled black selected pill', /body\.own #calTabs \.cal-ctrl\{display:flex;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);border:0;border-radius:12px/.test(OB)&&/body\.own #calTabs \.cal-ctrl \.chip,[^{]*\{[^}]*height:48px;min-height:48px[^}]*border:0;border-radius:10px;background:transparent/.test(OB)&&/body\.own #calTabs \.cal-ctrl \.chip\.on,[^{]*\{background:var\(--ink\);color:#fff/.test(OB)&&/<button class="chip'\+\(calSiteFilter==='all'&&!freeOn\?' on':''\)\+'" onclick="calPick\(\\'all\\'\)">All houses<\/button>/.test(SRC)&&SRC.indexOf(">Free crews</button>")>=0&&SRC.indexOf("'Pick a house'")>=0);
   t('2.546.0 schedule: the title is Schedule, serif 600 at the 24px token, centred; the way out keeps its words', /id="calHdrT">Schedule<\/div>/.test(SRC)&&/body\.own #calview \.sv-head\{justify-content:center;text-align:center/.test(OB)&&SRC.indexOf("'House'")>=0&&/id="calDoneBtn" onclick="closeCal\(\)"><span>Done<\/span>/.test(SRC));
-  t('2.546.0 schedule: month arrows and Today are 48px taps with 12px corners and an SVG chevron, not the text arrows', /body\.own \.cal-nav button\{[^}]*width:48px;height:48px;min-height:48px;border-radius:12px;border:1\.5px solid var\(--ov-edge\)/.test(OB)&&/body\.own \.cal-nav button:not\(\.today\)::before\{content:"";[^}]*mask:var\(--ov-chev\)/.test(OB)&&/body\.own \.cal-nav button:first-child::before\{[^}]*var\(--own-chev-l\)/.test(OB)&&/class="today" onclick="calToday\(\)">Today<\/button>/.test(SRC));
+  t('2.546.0 schedule: month arrows and Today are 48px taps with 12px corners and an SVG chevron, not the text arrows', /body\.own \.cal-nav button\{[^}]*width:48px;height:48px;min-height:48px;border-radius:12px;border:1\.5px solid var\(--ov-edge\)/.test(OB)&&/body\.own \.cal-nav button:not\(\.today\)::before\{content:"";[^}]*mask:var\(--ov-chev\)/.test(OB)&&/body\.own \.cal-nav button:first-child::before\{[^}]*var\(--own-chev-l\)/.test(OB)&&/class="today hit44" onclick="calToday\(\)">Today<\/button>/.test(SRC));
   t('2.546.0 schedule: Needs attention rows sit in a white panel; weather alerts are a white panel with a clay accent; day cells are 48px wide on a phone', /own-panel[^`]*calConflictRow/.test(SRC.replace(/\n/g,' '))&&/body\.own \.own-panel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #calview \.pkt-banner\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/@media \(max-width:899px\)\{ body\.own #calview \.sv-body,body\.own #calTabs\{padding-left:16px;padding-right:16px;\} body\.own \.cal-wrap\{padding-left:0;padding-right:0;\}/.test(OB)&&/body\.own \.cal-grid\{gap:2px;\}/.test(OB));
 }
 /* 2.546.0 Money */
@@ -8844,8 +8844,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.610.0 and pinch zoom works again",/^2\.610\.0 - Pinch zoom works again$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.610.0'&&/CACHE\s*=\s*'plumb-v2\.610\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.611.0 and bigger taps on Hide and the calendar",/^2\.611\.0 - Bigger taps on Hide and the calendar$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.611.0'&&/CACHE\s*=\s*'plumb-v2\.611\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9523,8 +9523,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.610.0 - Pinch zoom works again with no apostrophe, semicolon or backslash",/^2\.610\.0 - Pinch zoom works again/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.610.0'&&/CACHE\s*=\s*'plumb-v2\.610\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800234000000);
+t("11: version starts 2.611.0 - Bigger taps on Hide and the calendar with no apostrophe, semicolon or backslash",/^2\.611\.0 - Bigger taps on Hide and the calendar/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.611.0'&&/CACHE\s*=\s*'plumb-v2\.611\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800237600000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -10662,6 +10662,8 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
   /* 4 · the controls found under 44px carry an invisible tap area (qa-tapsize.js measures it in a real browser) */
   t('run 5 · the tap-area rule exists, and the Example bar, the selection status dots and Void payment use it',
     /\.hit44::after\{content:"";position:absolute;top:var\(--ht,-14px\)/.test(SRC)&&(SRC.match(/class="hit44" data-r=/g)||[]).length===3&&/class="exc-reset hit44"/.test(SRC)&&/class="exc-exit hit44"/.test(SRC)&&/<div class="dot hit44">\$\{chk\}<\/div>/.test(SRC)&&/class="hit44 ml-2 fs-xs c-clay[^"]*">Void payment/.test(SRC));
+  t('C13 the homeowner Hide and the crew calendar month buttons carry the tap area (qa-tapsize.js measures them)',
+    /class="sec-act hit44" onclick="toggleClientMoney\(\)"/.test(SRC)&&/<button class="hit44" onclick="calNav\(-1\)">/.test(SRC)&&/<button class="today hit44" onclick="calToday\(\)">/.test(SRC)&&/<button class="hit44" onclick="calNav\(1\)">/.test(SRC));
   t('run 5 · the sign-in messages use the dash the rest of the app uses, not a hyphen between words',!/Tap it to confirm - check|work - without it|New link sent - check|Email confirmed - thank/.test(SRC));
 }
 
