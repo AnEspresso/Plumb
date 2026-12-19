@@ -3580,7 +3580,7 @@ S('2.552.0 daily log board (Direction B)');
   t('Direction B: the log has no add button of its own; the house-desk rule that hides the camera is still there',
     V.indexOf('openFieldNote')===V.lastIndexOf('openFieldNote')&&$("!!document.querySelector('#view-log .site-field')")===true&&$("document.documentElement.innerHTML").indexOf('on-house-desk #view-log .site-field')>=0);
   t('Direction B: Today is one white panel with the write-up (opens the day entry), its share mark, and today’s notes in time order',
-    /class="lgb" id="logToday"/.test($("document.getElementById('view-log').innerHTML"))&&TD.indexOf("openSheet(true,'"+$("todayStr()")+"')")>=0&&TT.indexOf('LG-TODAY-WRITEUP')>=0&&TT.indexOf('Shared with homeowner')>=0
+    /class="lgb" id="logToday"/.test($("document.getElementById('view-log').innerHTML"))&&TD.indexOf("openSheet(true,&quot;"+$("todayStr()")+"&quot;)")>=0&&TT.indexOf('LG-TODAY-WRITEUP')>=0&&TT.indexOf('Shared with homeowner')>=0
     &&TT.indexOf('LG-NOTE-TODAY-SHARED')>=0&&TT.indexOf('LG-NOTE-TODAY-TEAM')>=0&&TT.indexOf('LG-NOTE-TODAY-SHARED')<TT.indexOf('LG-NOTE-TODAY-TEAM')&&TT.indexOf('LG-TODAY-WRITEUP')<TT.indexOf('LG-NOTE-TODAY-SHARED'));
   t('Direction B: a shared note says Shared; nothing on the board says Team only; no thread, reply or @mention',
     /<span class="tag share">Shared<\/span>/.test(TD)&&TT.indexOf('Team only')<0&&RT.indexOf('Team only')<0&&V.indexOf('Reply')<0&&V.indexOf('@')<0);
@@ -3591,7 +3591,7 @@ S('2.552.0 daily log board (Direction B)');
   t('Direction B: a Recent day shows its write-up, or its first note when there is none; a thumbnail only when the day has a note',
     RT.indexOf('LG-NOTE-ON-BOTH-DAY')<0&&RT.indexOf('LG-NOTE-ONLY-DAY')>=0&&$("(function(){const r=[...document.querySelectorAll('#logRecent .lgb-recent')];const f=k=>r.find(x=>x.textContent.indexOf(k)>=0);return !f('LG-WRITEUP-ONLY-DAY').querySelector('.thumb')&&!!f('LG-BOTH-DAY').querySelector('.thumb')&&!!f('LG-NOTE-ONLY-DAY').querySelector('.thumb')&&r.length===4;})()")===true);
   t('Direction B: tapping a Recent day opens that day’s entry, or the note when the day has only a note',
-    RC.indexOf("openSheet(true,'"+$("dateStrFrom(Date.now()-3*864e5)")+"')")>=0&&RC.indexOf('openRecord(91004)')>=0&&RC.indexOf('openRecord(91005)')>=0);
+    RC.indexOf("openSheet(true,&quot;"+$("dateStrFrom(Date.now()-3*864e5)")+"&quot;)")>=0&&RC.indexOf('openRecord(91004)')>=0&&RC.indexOf('openRecord(91005)')>=0);
   t('Direction B: the Today write-up opens the existing day entry and the next-on-site row opens the existing sheet',
     $("(function(){document.querySelector('#logToday .lgb-day').click();const a=document.getElementById('sheet').classList.contains('show')&&sheetIsLog===true;closeSheet();document.querySelector('#logNext').click();const b=document.getElementById('nextScrim').classList.contains('show');closeNextSite();return a&&b;})()")===true);
   t('Direction B: with no write-up today, Today still invites one in the existing words',
@@ -6445,7 +6445,7 @@ await (async function(){
   $2("__u11.fail=false;CloudFiles.retry('docT11');true");await sleep(200);await settle();
   const u11b=J("({puts:__u11.puts.length,failed:CloudFiles.failed('docT11'),q:JSON.parse(localStorage.getItem(CloudFiles.KEY)||'[]').length,toast:document.getElementById('toast').textContent})");
   t('#11 the retry tap tries again and the upload goes through',u11b.puts===u11.puts+1&&!u11b.failed&&u11b.q===0&&u11b.toast===J('UPLOAD_RETRYING'),JSON.stringify(u11b));
-  t('#11 a photo that stopped shows the badge on its tile',J("(function(){localStorage.setItem(CloudFiles.KEY,JSON.stringify([{kind:'photos',siteId:'t10',id:'phT11',mode:'live',tries:5,failed:true}]));var h=upFailHTML('phT11');var none=upFailHTML('phOther');return h.indexOf(\"CloudFiles.retry('phT11')\")>=0&&none==='';})()"));
+  t('#11 a photo that stopped shows the badge on its tile',J("(function(){localStorage.setItem(CloudFiles.KEY,JSON.stringify([{kind:'photos',siteId:'t10',id:'phT11',mode:'live',tries:5,failed:true}]));var h=upFailHTML('phT11');var none=upFailHTML('phOther');return h.indexOf(\"CloudFiles.retry(&quot;phT11&quot;)\")>=0&&none==='';})()"));
   t('#11 the document picker takes only what storage accepts',J(`(function(){var M=function(n,t){return docMimeOf({name:n,type:t||''});};
     return M('a.pdf')==='application/pdf'&&M('a.docx')!==''&&M('a.doc')==='application/msword'&&M('a.xls')==='application/vnd.ms-excel'&&M('a.xlsx')!==''&&M('IMG_1.HEIC')==='image/heic'&&M('p.jpg','image/jpeg')==='image/jpeg'
       &&M('a.exe','application/x-msdownload')===''&&M('a.xlsm','application/vnd.ms-excel.sheet.macroEnabled.12')===''&&M('a.zip')===''&&M('notes.txt','text/plain')==='';})()`));
@@ -8844,8 +8844,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.611.0 and bigger taps on Hide and the calendar",/^2\.611\.0 - Bigger taps on Hide and the calendar$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.611.0'&&/CACHE\s*=\s*'plumb-v2\.611\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.612.0 and crew and homeowner notes can no longer carry hidden code",/^2\.612\.0 - Crew and homeowner notes can no longer carry hidden code$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.612.0'&&/CACHE\s*=\s*'plumb-v2\.612\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9211,6 +9211,8 @@ const f1Has=id=>$("P().items.some(function(i){return String(i.id)==="+JSON.strin
 const f1Item=id=>JSON.parse($("JSON.stringify(P().items.find(function(i){return String(i.id)==="+JSON.stringify(String(id))+";})||null)"));
 $(f1Note('f1doc',{id:'1);window.__f1x=1;//'}));
 t('F1 a note whose id is not its record\'s number is not taken',!f1Has('1);window.__f1x=1;//')&&!f1Has('f1doc'),$("JSON.stringify(P().items.map(function(i){return i.id;}))"));
+$(f1Note('1);window.__f1x=1;(1'));
+t('F1 a note filed under a record id that carries script is not taken (a record id may hold almost any character)',!f1Has('1);window.__f1x=1;(1'),$("JSON.stringify(P().items.map(function(i){return i.id;}))"));
 $(f1Note('71',{id:71,photoId:'ph71',photoUrl:'x" onerror="window.__f1y=1',fileUrl:'javascript:window.__f1y=1'}));
 const f71=f1Item(71);
 t('F1 a note whose photo address is not the app\'s own file storage keeps the note, not the address',!!f71&&!('photoUrl' in f71)&&!('fileUrl' in f71)&&f71.photoId==='ph71',JSON.stringify(f71));
@@ -9551,8 +9553,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.611.0 - Bigger taps on Hide and the calendar with no apostrophe, semicolon or backslash",/^2\.611\.0 - Bigger taps on Hide and the calendar/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.611.0'&&/CACHE\s*=\s*'plumb-v2\.611\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800237600000);
+t("11: version starts 2.612.0 - Crew and homeowner notes can no longer carry hidden code with no apostrophe, semicolon or backslash",/^2\.612\.0 - Crew and homeowner notes can no longer carry hidden code/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.612.0'&&/CACHE\s*=\s*'plumb-v2\.612\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800241200000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -11814,11 +11816,11 @@ await (async function(){
     state.projects=[h];state.activeId='f1H';state.showSamples=true;
     state.session={role:'builder',name:'Mike',auth:{uid:'uF1'}};return true;})()`);
   const poke=()=>{$(`(function(){var D=document;
-    D.querySelectorAll('img').forEach(function(i){try{i.dispatchEvent(new Event('error'));}catch(e){}});
-    D.querySelectorAll('img,[class*="status"]').forEach(function(i){try{i.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));}catch(e){}});
+    D.querySelectorAll('img').forEach(function(i){i.dispatchEvent(new Event('error'));});   /* a handler that throws is reported, not thrown */
+    D.querySelectorAll('img,[class*="status"]').forEach(function(i){i.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));});
     return true;})()`);};
   const tapAll=sel=>{$(`(function(){var n=0;document.querySelectorAll(${JSON.stringify(sel)}).forEach(function(x){if(!x.getAttribute('onclick'))return;
-    try{x.dispatchEvent(new MouseEvent('click',{bubbles:false}));}catch(e){}n++;});return n;})()`);};
+    x.dispatchEvent(new MouseEvent('click',{bubbles:false}));n++;});return n;})()`);};
   const ran=()=>['__f1x','__f1y','__f1z','__f1w'].filter(k=>$("window."+k)!==undefined);
   const clr=()=>{$("delete window.__f1x;delete window.__f1y;delete window.__f1z;delete window.__f1w;true");};
   let thrown=null;
@@ -11850,7 +11852,7 @@ await (async function(){
   }catch(e){thrown=e;}
   t('F1 drawing and tapping bad notes never throws',thrown===null,thrown&&thrown.message);
   await wait(50);
-  $(`(function(){try{closeLightbox();}catch(e){}try{closeRecord();}catch(e){}var o=window.__f1;state.projects=o.projects;state.activeId=o.active;state.session=o.session;state.showSamples=o.samples;
+  $(`(function(){closeLightbox();closeRecord();var o=window.__f1;state.projects=o.projects;state.activeId=o.active;state.session=o.session;state.showSamples=o.samples;
     delete window.__f1;return true;})()`);
 })();
 
