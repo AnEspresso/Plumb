@@ -8826,8 +8826,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.603.0 and First open with no signal keeps sign-in and sync, and reconnects when signal returns",/^2\.603\.0 - First open with no signal keeps sign-in and sync, and reconnects when signal returns$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.603.0'&&/CACHE\s*=\s*'plumb-v2\.603\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.604.0 and Photos on the phone: only houses opened lately, and sign out clears them",/^2\.604\.0 - Photos on the phone: only houses opened lately, and sign out clears them$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.604.0'&&/CACHE\s*=\s*'plumb-v2\.604\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9099,7 +9099,9 @@ const c1out=JSON.parse(await $(`(async function(){var o={dels:[]};var k={del:idb
   }catch(e){o.err=String(e&&e.message);}
   finally{idbDel=k.del;idbClear=k.clr;idbDelDoc=k.dd;window.load=k.ld;window.showSplash=k.sp;Data.setSession=k.ss;Notify.forgetToken=k.ft;Sync.db=k.db;localStorage.removeItem=k.rm;}
   return JSON.stringify(o);})()`));
-t('C1: Sign out anyway keeps the photo on the phone (no blob deleted, still in the queue under its own account)',!c1out.err&&c1out.dels.length===0&&JSON.stringify(c1out.q)==='["uBS"]',JSON.stringify(c1out));
+/* C10 (#266): Sign out now deletes the files already up (a shared phone keeps no last login's photos), so this check names
+   the waiting photo: never its blob, never the whole store, never the upload list. */
+t('C1: Sign out anyway keeps the photo on the phone (its blob not deleted, no store cleared, still in the queue under its own account)',!c1out.err&&c1out.dels.every(function(d){return d!=='idbDel phC1'&&d!=='idbClear'&&d!=='queue';})&&JSON.stringify(c1out.q)==='["uBS"]',JSON.stringify(c1out));
 await $("__bs.boot(['bsA','bsB'])");
 const c1pm="(typeof CloudFiles.pendingMine==='function'?CloudFiles.pendingMine():'missing')";
 t('C1: the same account signs back in: the photo counts as waiting again (it will be sent)',$(c1pm)===1,$(c1pm));
@@ -9129,6 +9131,59 @@ $("CloudFiles.flush=window.__c1.fl;true");
 t('C1: coming back to the app (visible again) tries to send waiting photos',$("window.__c1n")>=1,$("window.__c1n"));
 $(`(function(){var c=window.__c1;if(c.st)window.firebase.storage=c.st;else if(window.firebase)delete window.firebase.storage;
   if(c.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,c.q);clearTimeout(CloudFiles._retryT);delete window.__c1;delete window.__c1n;return true;})()`);
+
+/* ── 10. C10 (#266, audit launch-readiness-crew-homeowner-offline C10): photos copied onto every phone, kept after sign-out ──
+   Before, backfillPhotos pulled every photo of every house that was not finished (a crew on 12 houses got all 12) and
+   liveSignOut left the whole photo store on the phone, so a shared truck phone kept the last login's photos. Now the
+   back-fill takes only the houses opened on this phone in the last 14 days plus the house on screen (only that one on a
+   slow or data saver connection), and Sign out deletes every stored photo and document except the ones still waiting to
+   send (C1: those stay for their own account). */
+await $("__bs.boot(['bsA','bsB'])");
+const C10_ON=`(function(){window.__c10={f:window.fetch,st:window.firebase&&window.firebase.storage,q:localStorage.getItem(CloudFiles.KEY),pr:state.projects,ac:state.activeId,db:db,urls:Object.assign({},photoURLs)};
+  if(window.firebase)delete window.firebase.storage;clearTimeout(_bf.timer);_bf.timer=null;
+  window.__c10asked=[];window.fetch=function(u){window.__c10asked.push(String(u));return Promise.resolve({ok:true,blob:function(){return Promise.resolve(new Blob(['x'],{type:'image/jpeg'}));}});};
+  Object.defineProperty(window.navigator,'connection',{configurable:true,get:function(){return window.__c10net;}});window.__c10net=undefined;
+  var ps=[];for(var i=0;i<12;i++){var p=__bs.mk('c10h'+i);p.items[0].photoId='phC10_'+i;p.items[0].photoUrl='https://files.test/c10h'+i;ps.push(p);}
+  state.projects=ps;state.activeId=null;return true;})()`;
+$(C10_ON);
+// a house opened three weeks ago, then two houses opened this week (the second is the one on screen)
+$("(function(){var dn=Date.now;Date.now=function(){return dn()-21*864e5;};try{Data.setActive('c10h2');}finally{Date.now=dn;}Data.setActive('c10h0');Data.setActive('c10h1');return true;})()");
+const c10houses=async()=>{await $(`(async function(){Object.keys(photoURLs).forEach(function(k){delete photoURLs[k];});window.__c10asked=[];await backfillPhotos();clearTimeout(_bf.timer);_bf.timer=null;return true;})()`);
+  return bsJ("window.__c10asked.map(function(u){return u.split('/').pop();}).sort()");};
+const c10all=await c10houses();
+t('C10: a crew with 12 houses, 2 opened this week: back-fill asks only for those 2',JSON.stringify(c10all)==='["c10h0","c10h1"]',JSON.stringify(c10all));
+$("window.__c10net={effectiveType:'3g',saveData:false};true");
+const c10slow=await c10houses();
+t('C10: on a slow connection back-fill asks only for the house on screen',JSON.stringify(c10slow)==='["c10h1"]',JSON.stringify(c10slow));
+$("window.__c10net={effectiveType:'4g',saveData:true};true");
+const c10save=await c10houses();
+t('C10: with data saver on, back-fill asks only for the house on screen',JSON.stringify(c10save)==='["c10h1"]',JSON.stringify(c10save));
+$("window.__c10net=undefined;true");
+// Sign out: the photo store holds only waiting photos (this account's, a stopped one, and another account's still waiting)
+const c10out=JSON.parse(await $(`(async function(){var o={};var k={ld:window.load,sp:window.showSplash,ss:Data.setSession,ft:Notify.forgetToken,sdb:Sync.db};
+  var S={photos:{},docs:{}};['phWait','phStopped','phOtherAcct','phUpNotStamped','phC10_0','phC10_1','phOld'].forEach(function(x){S.photos[x]=new Blob(['x']);});
+  ['docWait','docUp'].forEach(function(x){S.docs[x]=new Blob(['x']);});
+  var rq=function(f){var r={};setTimeout(function(){r.result=f();if(r.onsuccess)r.onsuccess();},0);return r;};
+  db={transaction:function(names,mode){var t={objectStore:function(n){return {get:function(x){return rq(function(){return S[n][x];});},getAllKeys:function(){return rq(function(){return Object.keys(S[n]);});},
+      put:function(v,x){S[n][x]=v;},delete:function(x){delete S[n][x];},clear:function(){S[n]={};}};}};setTimeout(function(){if(t.oncomplete)t.oncomplete();},5);return t;}};
+  CloudFiles._save([{kind:'photos',siteId:'c10h0',id:'phWait',mode:'live',tries:0,uid:'uBS'},{kind:'photos',siteId:'c10h0',id:'phStopped',mode:'live',tries:5,failed:true,uid:'uBS'},
+    {kind:'photos',siteId:'c10h3',id:'phOtherAcct',mode:'live',tries:0,uid:'uSomeoneElse'},{kind:'photos',siteId:'c10h0',id:'phUpNotStamped',mode:'live',tries:0,done:1,uid:'uBS'},
+    {kind:'docs-subs',siteId:'c10h0',id:'docWait',mode:'live',tries:0,uid:'uBS'}]);
+  photoURLs.phOld='blob:old';photoURLs.phWait='blob:wait';
+  try{window.load=function(){};window.showSplash=function(){};Data.setSession=function(){};Notify.forgetToken=function(){return Promise.resolve();};
+    await liveSignOut(true);await new Promise(function(r){setTimeout(r,50);});
+    o.photos=Object.keys(S.photos).sort();o.docs=Object.keys(S.docs).sort();o.q=CloudFiles._q().map(function(e){return e.id;}).sort();
+    o.urls=['phOld','phWait'].filter(function(x){return !!photoURLs[x];});
+  }catch(e){o.err=String(e&&e.message);}
+  finally{window.load=k.ld;window.showSplash=k.sp;Data.setSession=k.ss;Notify.forgetToken=k.ft;Sync.db=k.sdb;}
+  return JSON.stringify(o);})()`));
+t('C10: Sign out: the photo store holds only waiting photos (this account, a stopped one, another account still waiting)',!c10out.err&&JSON.stringify(c10out.photos)==='["phOtherAcct","phStopped","phWait"]',JSON.stringify(c10out));
+t('C10: Sign out: documents already up are deleted too, a document still waiting to send stays',!c10out.err&&JSON.stringify(c10out.docs)==='["docWait"]',JSON.stringify(c10out));
+t('C10: Sign out leaves the upload list as it was, and forgets the shown copy of a deleted photo',!c10out.err&&JSON.stringify(c10out.q)==='["docWait","phOtherAcct","phStopped","phUpNotStamped","phWait"]'&&JSON.stringify(c10out.urls)==='["phWait"]',JSON.stringify(c10out));
+$(`(function(){var c=window.__c10;window.fetch=c.f;if(c.st)window.firebase.storage=c.st;else if(window.firebase)delete window.firebase.storage;
+  if(c.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,c.q);db=c.db;state.projects=c.pr;state.activeId=c.ac;
+  Object.keys(photoURLs).forEach(function(x){delete photoURLs[x];});Object.assign(photoURLs,c.urls);delete window.navigator.connection;clearTimeout(_bf.timer);_bf.timer=null;
+  delete window.__c10;delete window.__c10asked;delete window.__c10net;return true;})()`);
 
 // put everything back
 await bsSleep(900);
@@ -9450,8 +9505,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.603.0 - First open with no signal keeps sign-in and sync, and reconnects when signal returns with no apostrophe, semicolon or backslash",/^2\.603\.0 - First open with no signal keeps sign-in and sync, and reconnects when signal returns/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.603.0'&&/CACHE\s*=\s*'plumb-v2\.603\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800208800000);
+t("11: version starts 2.604.0 - Photos on the phone: only houses opened lately, and sign out clears them with no apostrophe, semicolon or backslash",/^2\.604\.0 - Photos on the phone: only houses opened lately, and sign out clears them/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.604.0'&&/CACHE\s*=\s*'plumb-v2\.604\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800212400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
