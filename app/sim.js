@@ -8844,8 +8844,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.605.0 and Subscribe with a plan already in place no longer says check your connection",/^2\.605\.0 - Subscribe with a plan already in place no longer says check your connection$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.605.0'&&/CACHE\s*=\s*'plumb-v2\.605\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.606.0 and crew links wait out a slow security check",/^2\.606\.0 - Crew links wait out a slow security check$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.606.0'&&/CACHE\s*=\s*'plumb-v2\.606\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9523,8 +9523,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.605.0 - Subscribe with a plan already in place no longer says check your connection with no apostrophe, semicolon or backslash",/^2\.605\.0 - Subscribe with a plan already in place no longer says check your connection/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.605.0'&&/CACHE\s*=\s*'plumb-v2\.605\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800216000000);
+t("11: version starts 2.606.0 - Crew links wait out a slow security check with no apostrophe, semicolon or backslash",/^2\.606\.0 - Crew links wait out a slow security check/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.606.0'&&/CACHE\s*=\s*'plumb-v2\.606\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800219600000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -9897,6 +9897,42 @@ await (async function(){
   const big=await open('tokD',{fixture:mk({note:'x'.repeat(250000)})});
   t('offline packet: a huge packet is not stored',!store(big)['plumb.packet.tokD']);
   t('offline packet: p.html stays small and the service worker keeps the shell',fs.statSync(path.join(__dirname,'p.html')).size<50000&&/'p\.html'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+})();
+
+/* C6 (launch audit 2026-12-16): a crew link that is slow to clear the security check (App Check) must not say
+   "no longer available". The packet rules refuse a read for a dead link AND for a phone whose security check
+   has not cleared yet, so a refused read alone never proves the link is gone. The real p.html in its own jsdom,
+   with a stand-in Firebase whose reads are refused until the security check clears. */
+await (async function(){
+  const PH=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
+  const fut=Date.now()+86400000*5;
+  const pk={site:'6 Slow Check Ln',builder:'Sim Builder',sub:'Sim Crew',tradeLabel:'Plumbing',start:Date.now(),end:Date.now()+86400000,expires:fut,docs:[],q:[],specs:[{label:'Faucet',value:'Delta 9159'}],ctx:{}};
+  /* denyReads: how many reads are refused before one works (Infinity: never works).
+     tokenAfter: how many refused reads before the security check hands out a token (Infinity: never). */
+  const open=(tok,o)=>new Promise(res=>{
+    const st={reads:0};
+    const dom=new JSDOM(PH,{runScripts:'dangerously',url:'https://sim.test/p.html?packet='+tok,pretendToBeVisual:true,beforeParse(w){
+      w.matchMedia=q=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
+      w.__gpWaitMs=o.wait;w.__gpRetryMs=20;
+      Object.keys(o.store||{}).forEach(k=>w.localStorage.setItem(k,o.store[k]));
+      const denied=()=>{const e=new Error('Missing or insufficient permissions.');e.code='permission-denied';return e;};
+      const doc={get(){st.reads++;return st.reads>o.denyReads?Promise.resolve({exists:true,data:()=>JSON.parse(JSON.stringify(pk))}):Promise.reject(denied());},onSnapshot(){return function(){};}};
+      w.firebase={apps:[],initializeApp(){this.apps.push({});},
+        appCheck(){return {activate(){},getToken(){return st.reads>=o.tokenAfter?Promise.resolve({token:'ok'}):Promise.reject(new Error('appCheck/fetch-status-error'));}};},
+        firestore(){return {collection(){return {doc(){return doc;}};}};}};
+    }});
+    setTimeout(()=>res({w:dom.window,st}),o.ms);
+  });
+  const txt=w=>w.document.getElementById('body').textContent;
+  const slow=await open('c6slow',{denyReads:12,tokenAfter:12,wait:20000,ms:1500});
+  t('C6 a crew link refused 12 times while the security check is slow still opens on the 13th read',/6 Slow Check Ln/.test(txt(slow.w))&&!/no longer available/.test(txt(slow.w))&&slow.st.reads===13,JSON.stringify({reads:slow.st.reads,text:txt(slow.w).slice(0,120)}));
+  const stuck=await open('c6stuck',{denyReads:Infinity,tokenAfter:Infinity,wait:600,ms:1500});
+  t('C6 a security check that never clears says the link needs a connection, with Try again, never no longer available',/This link needs a connection to open/.test(txt(stuck.w))&&!/no longer available/.test(txt(stuck.w))&&/Try again/.test(txt(stuck.w))&&stuck.st.reads>12,JSON.stringify({reads:stuck.st.reads,text:txt(stuck.w).slice(0,160)}));
+  const dead=await open('c6dead',{denyReads:Infinity,tokenAfter:0,wait:20000,ms:1500});
+  t('C6 a link still refused after the security check cleared (removed, expired or never sent) says no longer available without waiting out the clock',/This link is no longer available/.test(txt(dead.w))&&dead.st.reads<=6,JSON.stringify({reads:dead.st.reads,text:txt(dead.w).slice(0,160)}));
+  const saved={'plumb.packet.c6copy':JSON.stringify({v:1,tok:'c6copy',savedAt:Date.now(),g:pk})};
+  const copy=await open('c6copy',{denyReads:Infinity,tokenAfter:Infinity,wait:600,ms:1500,store:saved});
+  t('C6 a security check that never clears shows the copy saved on this phone when there is one',/6 Slow Check Ln/.test(txt(copy.w))&&!!copy.w.document.getElementById('gpOffline'),txt(copy.w).slice(0,160));
 })();
 
 S('break-it run 1: privacy by role (2.573.0)');

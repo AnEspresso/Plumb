@@ -21,7 +21,7 @@
 - **`data:` URIs for .ics silently fail on iOS.** Use a Blob URL.
 - **The `verify-live` CI job must not byte-compare against the tested commit.** Re-runs and later pushes make that fail forever. It compares versions instead.
 - **Per-account workspace isolation:** `storeKey()` gives `plumb.state.real.<uid>.v1`.
-- **Never map a permission-denied packet read to "this link has expired."** iMessage's in-app browser often fails App Check on the first try. Retry quietly; say "needs a connection" if it still cannot open.
+- **Never map a permission-denied packet read to "this link has expired."** iMessage's in-app browser often fails App Check on the first try. Retry quietly for the whole wait; say "needs a connection" if it still cannot open. The rules refuse a dead link the same way, so p.html calls a link "no longer available" only when App Check has handed out a token and the read is still refused (C6, 2.606.0).
 - **Do not skip waiting packet sweeps for 30 minutes.** After a send, the first stamp is "no reply," and a 30-minute skip hides the sub's reply. Waiting packets refresh after 12 seconds.
 - **Confirm-these-dates must write the open booking fields.** A toast that does not refresh `#bkStart` and `#bkEnd` lets Save write the old dates back over the accept.
 
