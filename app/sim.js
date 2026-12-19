@@ -8844,8 +8844,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.607.0 and phones keep the app data",/^2\.607\.0 - Phones keep the app data$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.607.0'&&/CACHE\s*=\s*'plumb-v2\.607\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.608.0 and Back closes the sheet",/^2\.608\.0 - Back closes the sheet$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.608.0'&&/CACHE\s*=\s*'plumb-v2\.608\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9523,8 +9523,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.607.0 - Phones keep the app data with no apostrophe, semicolon or backslash",/^2\.607\.0 - Phones keep the app data/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.607.0'&&/CACHE\s*=\s*'plumb-v2\.607\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800223200000);
+t("11: version starts 2.608.0 - Back closes the sheet with no apostrophe, semicolon or backslash",/^2\.608\.0 - Back closes the sheet/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.608.0'&&/CACHE\s*=\s*'plumb-v2\.608\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800226800000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -11700,6 +11700,59 @@ await (async function(){
   }catch(e){thrown=e;}
   t('C11 asking never throws',thrown===null,thrown&&thrown.message);
   $(`(function(){var o=__c11;Sync.mode=o.mode;Sync.authKind=o.kind;if(o.had)Object.defineProperty(navigator,'storage',o.had);else delete navigator.storage;keepPhoneData._asked=false;delete window.__c11;delete window.__c11run;return true;})()`);
+})();
+
+S('C8 Back closes the top sheet');
+await (async function(){
+  /* C8 (launch audit 2026-12-16): Android's Back button (and the browser back swipe) used to leave SitePlumb while a sheet
+     was open, because the app never added a history entry. Now one entry is added while any sheet is open, Back closes the
+     top sheet the same way Escape and Cancel do, and the person stays on the page behind it. Closing a sheet with its own
+     buttons takes the entry off again, so entries never pile up. */
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const open=id=>{const e=el(id);return !!(e&&e.classList.contains('show'));};
+  const back=async()=>{$("history.back();true");await wait(120);};
+  t('C8 the Back guard exists',$("typeof BackGuard")==='object'&&$("typeof closeTopLayer")==='function');
+  if($("typeof BackGuard")!=='object')return;
+  asBuilder();
+  /* start clean: no sheet open, no entry held */
+  $("if(document.getElementById('sheet').classList.contains('show'))closeSheet();document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});true");
+  await wait(450);
+  /* count the entries the app adds (history.length also counts forward entries, so it cannot be used) */
+  $("window.__c8={pushes:0,orig:history.pushState};history.pushState=function(){__c8.pushes++;return __c8.orig.apply(history,arguments);};true");
+  t('C8 nothing open holds no history entry',$("BackGuard.isArmed()")===false,$("BackGuard.isArmed()"));
+  $("openSheet()");await wait(60);
+  t('C8 opening Field Notes adds one history entry',$("__c8.pushes")===1&&$("BackGuard.isArmed()")===true&&!!$("history.state&&history.state.plumbSheet"),$("__c8.pushes"));
+  setVal('caption','Half a note');
+  await back();
+  t('C8 Back closes the Field Notes sheet',!open('sheet'),open('sheet'));
+  t('C8 Back leaves the person in the app, not the page before',$("location.href")==='https://sim.test/'&&$("BackGuard.isArmed()")===false,$("location.href"));
+  await wait(400);
+  /* two sheets at once (a sheet, then Field Notes over it): still one entry, Back closes only the top one */
+  $("__c8.pushes=0;document.getElementById('infoScrim').classList.add('show');true");await wait(60);
+  $("openSheet()");await wait(60);
+  t('C8 a second sheet on top adds no second entry',$("__c8.pushes")===1,$("__c8.pushes"));
+  await back();
+  t('C8 Back closes only the top sheet',open('infoScrim')&&!open('sheet'),'info '+open('infoScrim')+' sheet '+open('sheet'));
+  t('C8 the sheet still open keeps an entry for the next Back',$("BackGuard.isArmed()")===true);
+  await back();
+  t('C8 the next Back closes the sheet under it',!open('infoScrim'));
+  await wait(400);
+  /* closing with the sheet's own button gives the entry back, so a later open does not stack a second one */
+  $("openSheet()");await wait(60);
+  $("closeSheet()");await wait(150);
+  t('C8 Cancel takes the entry off again',$("BackGuard.isArmed()")===false&&!$("history.state&&history.state.plumbSheet"),JSON.stringify($("history.state")));
+  await wait(400);
+  const lenC=$("history.length");
+  $("openSheet()");await wait(60);
+  t('C8 opening again after Cancel does not pile up entries',$("history.length")===lenC,lenC+' vs '+$("history.length"));
+  $("closeSheet()");await wait(450);
+  /* Escape still closes the top sheet */
+  $("openSheet()");await wait(60);
+  $("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true");await wait(150);
+  t('C8 Escape still closes the sheet and gives the entry back',!open('sheet')&&$("BackGuard.isArmed()")===false);
+  await wait(400);
+  $("history.pushState=__c8.orig;delete window.__c8;true");
+  t('C8 the guard did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/BackGuard|closeTopLayer|pushState/),$("__thrown.slice(-3).join('|')"));
 })();
 
 /* ════ REPORT ════ */

@@ -483,6 +483,21 @@ async function tappable(page,sel){
   await shot(page,'09-glyph-specimen');
   await page.evaluate(()=>document.getElementById('qaSpecimen').remove());
 
+  /* ══ C8: Android Back and the browser back swipe close the top sheet, never the app (launch audit 2026-12-16) ══ */
+  {
+    const bk=await prepPage(browser);
+    await bk.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});
+    await new Promise(r=>setTimeout(r,1600));
+    await bk.evaluate(()=>{if(typeof demoIntroExplore==='function')demoIntroExplore();});
+    await bk.evaluate(()=>{openSheet();document.getElementById('caption').value='Half a note';});
+    await new Promise(r=>setTimeout(r,300));
+    try{await bk.goBack({timeout:4000});}catch(e){console.log('C8 goBack: '+e.message);}
+    await new Promise(r=>setTimeout(r,400));
+    const after=await bk.evaluate(()=>({href:location.href,app:typeof openSheet==='function',sheet:!!(document.getElementById('sheet')&&document.getElementById('sheet').classList.contains('show'))})).catch(e=>({href:'gone: '+e.message}));
+    t('C8 Back with Field Notes open closes the sheet and stays in the app',after.app===true&&after.sheet===false&&/\/index\.html/.test(after.href),JSON.stringify(after));
+    await bk.close();
+  }
+
   /* ══ GUEST PACKET PAGE: arrives from a text, one tap to answer ══ */
   const guest=await prepPage(browser,{offline:true});
   await guest.evaluateOnNewDocument(()=>{
