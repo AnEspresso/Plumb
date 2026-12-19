@@ -2111,7 +2111,9 @@ async function main() {
     await INV_RULE('F1 crew DENIED an issue whose status is not open or done', setDoc(doc(db.sub, 'sites/liveP/items/pF1h'), crewF1({ id: 'pF1h', issue: true, status: 'open" onmouseover="window.__z=1' })));
     await INV('F1 crew adds an open issue', setDoc(doc(db.sub, 'sites/liveP/items/pF1i'), crewF1({ id: 'pF1i', issue: true, status: 'open' })), true);
     await INV_RULE('F1 crew DENIED changing its own note\'s number to script', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), crewF1({ id: '1);window.__x=1;//', cap: 'edited' })));
-    await INV_RULE('F1 crew DENIED adding a script photo address to its own note', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), { data: { photoUrl: 'x" onerror="window.__y=1' } }, { merge: true }));
+    /* A merge edit of an existing note is the case INV_LOGIC was made for: the emulator's first pass errors at signedIn()
+       and walks every branch of the update line to the 1,000-expression limit, so the proof is the real pass ending in false. */
+    await INV_LOGIC('F1 crew DENIED adding a script photo address to its own note', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), { data: { photoUrl: 'x" onerror="window.__y=1' } }, { merge: true }));
     await INV('F1 crew still edits its own note with a merge write', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), { data: { cap: 'edited again' }, updatedAt: 3, updatedBy: 'devS' }, { merge: true }), true);
     await INV_RULE('F1 homeowner DENIED a note whose id carries script', setDoc(doc(db.client, 'sites/liveP/items/pF1j'), hoF1({ id: '1);window.__x=1;//' })));
     await INV_RULE('F1 homeowner DENIED a note whose photo address carries script', setDoc(doc(db.client, 'sites/liveP/items/pF1k'), hoF1({ id: 'pF1k', photoUrl: 'x" onerror="window.__y=1' })));
