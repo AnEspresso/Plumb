@@ -992,33 +992,22 @@ service cloud.firestore {
         }
         /* F1 (2.612.0, launch audit 2026-12-16): a crew's or a homeowner's note or daily log is drawn in the builder's
            app, so it is taken only in the shape the app writes it. A note is filed under its own number: data.id, as text
-           or a whole number, is the record's id. A daily log is filed under its own date: data.date is a date and the
-           record is 'd' and the date's digits. An edit that leaves the number and the date as they were keeps them, so an
-           older record still saves. A photo or file address is only in the app's own file storage, and a note's status
-           is open or done. Before, a note written straight to the server, not through the app, could carry script in its
-           id, photo address or status (and a daily log in its date) that ran as the builder. */
-        function recKeyOk() {
-          let n = recNew();
+           or a whole number, is the record's id, made of letters, digits, - and _ (a record id may hold almost any other
+           character). A daily log is filed under its own date: data.date is a date and the record is 'd' and the date's
+           digits. An edit that leaves the number and the date as they were keeps them, so an older record still saves. A
+           photo or file address is only in the app's own file storage, and a status is open or done. Before, a note
+           written straight to the server, not through the app, could carry script in its id, photo address or status
+           (and a daily log in its date) that ran as the builder. Each check takes the record once (n): the rules have a
+           1,000-expression budget, so these are kept as short as they can be. */
+        function f1Key(n) {
           return recordColl == 'items'
-            ? ((n.get('id', null) is string && n.get('id', '') == recordId)
-                || (n.get('id', null) is int && string(n.get('id', 0)) == recordId))
-            : (n.get('date', null) is string
-                && n.get('date', '').matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
-                && recordId == 'd' + n.get('date', '').replace('-', ''));
+            ? string(n.get('id', '')) == recordId && recordId.matches('[A-Za-z0-9_-]{1,64}')
+            : n.get('date', '') is string && n.get('date', '').matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+              && recordId == 'd' + n.get('date', '').replace('-', '');
         }
-        function recKeyKept() {
-          return recNew().get('id', null) == rec().get('id', null)
-            && recNew().get('date', null) == rec().get('date', null);
-        }
-        function recUrlOk(f) {
-          let n = recNew();
-          return n.get(f, null) == null
-            || (n.get(f, null) is string && n.get(f, '').matches('https://firebasestorage[.]googleapis[.]com/.*'));
-        }
-        function recShapeOk() {
-          return recUrlOk('photoUrl') && recUrlOk('fileUrl')
-            && (recordColl != 'items' || recNew().get('status', null) == null || recNew().get('status', '') in ['open', 'done']);
-        }
+        function f1Kept(n, o) { return n.get('id', null) == o.get('id', null) && n.get('date', null) == o.get('date', null); }
+        function f1Url(u) { return u == null || (u is string && u.matches('https://firebasestorage[.]googleapis[.]com/.*')); }
+        function f1Shape(n) { return f1Url(n.get('photoUrl', null)) && f1Url(n.get('fileUrl', null)) && n.get('status', null) in [null, 'open', 'done']; }
         /* 2.527.0 (privacy): notes and daily logs carry data.see, the list of who
            besides the builders may read them: 'ho' for the homeowner, 'crew:' + the
            name stamped for a crew on this house. A builder phone sets it; a crew or
@@ -1142,15 +1131,17 @@ service cloud.firestore {
               || (sRole() == 'client' && clientInvOk()));
 
         /* F1 (2.612.0): a crew's or a homeowner's own notes and daily logs, on their own lines (they were branches of the
-           two lines above, unchanged but for recKeyOk, recKeyKept and recShapeOk). Each allow line has its own
+           two lines above, unchanged but for f1Key, f1Kept and f1Shape). Each allow line has its own
            1,000-expression budget, and those checks added to the lines above pushed a refused write past it. The
            collection test comes first: on any other record each line ends at once. */
         allow create: if recordColl in ['items', 'logs'] && signedIn() && sScoped() && sOpen()
-          && ((sRole() == 'sub' && ownNewOk() && seeNewOk() && recKeyOk() && recShapeOk())   /* 2.575.0 (S3, S4) */
-              || (sRole() == 'client' && clientItemNewOk() && seeNewOk() && recKeyOk() && recShapeOk()));
+          && f1Key(recNew()) && f1Shape(recNew())
+          && ((sRole() == 'sub' && ownNewOk() && seeNewOk())   /* 2.575.0 (S3, S4) */
+              || (sRole() == 'client' && clientItemNewOk() && seeNewOk()));
         allow update: if recordColl in ['items', 'logs'] && signedIn() && sScoped() && sOpen()
-          && ((sRole() == 'sub' && crewItemOk() && seeKeptOk() && (recKeyOk() || recKeyKept()) && recShapeOk())
-              || (sRole() == 'client' && recordColl == 'items' && crewItemOk() && seeKeptOk() && (recKeyOk() || recKeyKept()) && recShapeOk()));   /* #15: own notes only; 2.527.0: tags kept */
+          && (f1Key(recNew()) || f1Kept(recNew(), rec())) && f1Shape(recNew())
+          && ((sRole() == 'sub' && crewItemOk() && seeKeptOk())
+              || (sRole() == 'client' && recordColl == 'items' && crewItemOk() && seeKeptOk()));   /* #15: own notes only; 2.527.0: tags kept */
 
         allow delete: if signedIn() && sScoped() && sOpen() && !newColl()
           && sRole() == 'builder' && (!moneyColl() || moneyOk())

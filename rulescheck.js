@@ -2100,6 +2100,8 @@ async function main() {
     await INV_RULE('F1 crew DENIED a note whose id carries script (data.id is not the record id)', setDoc(doc(db.sub, 'sites/liveP/items/pF1a'), crewF1({ id: '1);window.__x=1;//' })));
     await INV_RULE('F1 crew DENIED a note filed under another note\'s number', setDoc(doc(db.sub, 'sites/liveP/items/pF1b'), crewF1({ id: 'pF1c' })));
     await INV_RULE('F1 crew DENIED a note with no number', setDoc(doc(db.sub, 'sites/liveP/items/pF1n'), crewF1({})));
+    await INV_RULE('F1 crew DENIED a note filed under a record id that carries script (a record id may hold almost any character)', setDoc(doc(db.sub, 'sites/liveP/items/1);window.__x=1;(1'), crewF1({ id: '1);window.__x=1;(1' })));
+    await INV('F1 crew adds a note filed under its own number as text', setDoc(doc(db.sub, 'sites/liveP/items/pF1-text_9'), crewF1({ id: 'pF1-text_9' })), true);
     await INV('F1 crew adds a note filed under its own whole number (the app\'s shape)', setDoc(doc(db.sub, 'sites/liveP/items/9101'), crewF1({ id: 9101 })), true);
     await INV_RULE('F1 crew DENIED a note whose number does not match its record', setDoc(doc(db.sub, 'sites/liveP/items/9102'), crewF1({ id: 9103 })));
     await INV_RULE('F1 crew DENIED a note whose photo address carries script', setDoc(doc(db.sub, 'sites/liveP/items/pF1d'), crewF1({ id: 'pF1d', photoId: 'phF1d', photoUrl: 'x" onerror="window.__y=1' })));
