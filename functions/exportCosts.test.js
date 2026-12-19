@@ -88,8 +88,45 @@ const COST = (id, o) => Object.assign({ id, rt: 'actual', kind: 'spent', amount:
   /* the requestid reaches QuickBooks */
   const qb = require('./lib/qbo'); let url = '';
   const realFetch = global.fetch; global.fetch = async (u) => { url = u; return { ok: true, json: async () => ({ Purchase: { Id: '9' } }) }; };
-  try { await qb.createPurchase({ realmId: 'R1', accessToken: 'T' }, { payAccountId: 'a', expenseAccountId: 'b', vendorId: 'v', customerId: 'c', amount: 1, dateISO: '2026-11-17', note: 'n', requestId: 'plumb-abc' }); }
+  try { await qb.createPurchase({ realmId: 'R1', accessToken: 'T' }, { payAccountId: 'a', expenseAccountId: 'b', vendorId: 'v', customerId: 'c', amountC: 100, dateISO: '2026-11-17', note: 'n', requestId: 'plumb-abc' }); }
   finally { global.fetch = realFetch; }
   assert.ok(/[?&]requestid=plumb-abc(&|$)/.test(url), '#13 createPurchase sends the requestid: ' + url);
-  console.log('exportCosts: all checks passed (#13 money gate, one purchase per cost under concurrency, stale claim, requestid)');
+  /* MB10 (Dec 19 2026): QuickBooks gets whole cents, and the cost's day as the builder sees it, not the server's UTC day.
+     Audit probe P5 sent 1254.9199999999998, and a cost logged at 11:30 PM in Michigan landed on the next day. */
+  {
+    const DEC16_2330_DETROIT = Date.UTC(2026, 11, 17, 4, 30);   /* 11:30 PM EST on Dec 16 is 04:30 UTC on Dec 17 */
+    const DEC16_2000_DETROIT = Date.UTC(2026, 11, 17, 1, 0);    /* 8 PM EST */
+    db = world(SITE, {
+      m1: COST('m1', { amount: 1254.9199999999998, t: DEC16_2330_DETROIT }),
+      m2: COST('m2', { amount: 1.005, t: DEC16_2000_DETROIT, payee: 'Half Cent Supply' }),
+      m3: COST('m3', { amount: 0.001, payee: 'Dust Co' }),
+    }); q = fakeQbo();
+    r = await X.exportCosts(db, 'uB', 's1', { qbo: q.qbo });
+    const byPayee = (n) => q.purchases.find(p => p.vendorId === 'v:' + n);
+    const m1 = byPayee('Lumber Co'), m2 = byPayee('Half Cent Supply');
+    assert.ok(m1 && Number.isInteger(m1.amountC), 'MB10 the purchase carries whole cents, saw ' + JSON.stringify(m1 && { amount: m1.amount, amountC: m1.amountC }));
+    assert.strictEqual(m1.amountC, 125492, 'MB10 1254.9199999999998 goes as $1,254.92');
+    assert.strictEqual(m2.amountC, 101, 'MB10 $1.005 rounds half up to $1.01, the same as the app');
+    assert.ok(!byPayee('Dust Co'), 'MB10 an amount under a cent is not sent as a zero purchase');
+    assert.strictEqual(m1.dateISO, '2026-12-16', 'MB10 a cost at 11:30 PM in Michigan stays on Dec 16, saw ' + m1.dateISO);
+    assert.strictEqual(m2.dateISO, '2026-12-16', 'MB10 a cost at 8 PM in Michigan stays on Dec 16, saw ' + m2.dateISO);
+    /* the phone's own zone wins when it sends one; a zone that is not real falls back to Michigan */
+    db = world(SITE, { m4: COST('m4', { t: Date.UTC(2026, 11, 17, 6, 30) }) }); q = fakeQbo();   /* 10:30 PM Pacific on Dec 16 */
+    await X.exportCosts(db, 'uB', 's1', { qbo: q.qbo, tz: 'America/Los_Angeles' });
+    assert.strictEqual(q.purchases[0].dateISO, '2026-12-16', 'MB10 the phone zone is used, saw ' + q.purchases[0].dateISO);
+    assert.strictEqual(X.toISODate(DEC16_2330_DETROIT, 'Mars/Base'), '2026-12-16', 'MB10 an unknown zone falls back to Michigan');
+    assert.strictEqual(X.toISODate(DEC16_2330_DETROIT, 'UTC'), '2026-12-17', 'MB10 UTC is still a real zone');
+    /* the QuickBooks call itself takes only whole cents and sends dollars with two places */
+    let sent = null; const rf = global.fetch;
+    global.fetch = async (u, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ Purchase: { Id: '9' } }) }; };
+    try {
+      await qb.createPurchase({ realmId: 'R1', accessToken: 'T' }, { payAccountId: 'a', expenseAccountId: 'b', vendorId: 'v', customerId: 'c', amountC: 125492, dateISO: '2026-12-16', note: 'n', requestId: 'plumb-mb10' });
+      assert.strictEqual(sent.Line[0].Amount, 1254.92, 'MB10 QuickBooks gets 1254.92, saw ' + (sent && sent.Line[0].Amount));
+      let threw = false;
+      try { await qb.createPurchase({ realmId: 'R1', accessToken: 'T' }, { payAccountId: 'a', expenseAccountId: 'b', vendorId: 'v', customerId: 'c', amountC: 1254.92, dateISO: '2026-12-16', note: 'n', requestId: 'plumb-mb10b' }); }
+      catch (e) { threw = true; }
+      assert.ok(threw, 'MB10 createPurchase refuses an amount that is not whole cents');
+    } finally { global.fetch = rf; }
+  }
+  console.log('exportCosts: all checks passed (#13 money gate, one purchase per cost under concurrency, stale claim, requestid, MB10 cents and dates)');
 })().catch(e => { console.error(e); process.exit(1); });
