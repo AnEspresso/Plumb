@@ -52,4 +52,11 @@ assert.strictEqual(P.reportNotice(null, 'u_fb7'), null);
   const m = IDX.match(/exports\.onReportCreated = onDocumentCreated\('reports\/\{reportId\}'[\s\S]*?\n\}\);/);
   assert.ok(m && /push\.reportNotice\(/.test(m[0]) && /ownerUids\(\)/.test(m[0]) && /deliver\(uids, n\)/.test(m[0]), 'onReportCreated pushes the SitePlumb owners on the existing push path');
 }
+{
+  /* F12 (Dec 19 2026): "A change order needs a check" is a money notice, so only the owner and builders with Money get it. */
+  const IDX = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
+  const m = IDX.match(/notify: async \(siteId, line\) => \{[\s\S]*?A change order needs a check[\s\S]*?\n    \},/);
+  assert.ok(m, 'F12 found the change order check notice');
+  assert.ok(/push\.moneyBuilderUids\(/.test(m[0]) && !/push\.builderUids\(/.test(m[0]), 'F12 the change order check notice goes to Money builders only');
+}
 console.log('push: all checks passed (money notices G1-G3 and G5, flag push, money audience, problem reports)');
