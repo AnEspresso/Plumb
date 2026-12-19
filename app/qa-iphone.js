@@ -27,6 +27,11 @@
  *             the page behind never moves or latches; a swipe that starts inside something that scrolls is left to Safari (the bounce);
  *             every scroller keeps overscroll-behavior:contain. Same probe on the pages the guard also owns (crew, homeowner, calendar, house pages).
  *   position  the page spot behind a sheet is put back when it closes (2.537.0)
+ * and for zoom (C7, 2.608.0):
+ *   viewport  pinch zoom is on (no user-scalable=no, no maximum-scale under 5)
+ *   16px      every text box (input, select, textarea) is 16px or more, on every screen and sheet above and anywhere in the page for each
+ *             role: iPhone zooms the page into a smaller box when it is tapped, the reason zoom was once turned off for everyone
+ *   pinch     a two-finger move is never cancelled by the scroll guard, on the guarded pages and every sheet
  * A later screen or sheet is added to SCREENS / SHEETS, never skipped.
  *
  * The lane is WebKit only (isMobile is not a Firefox option). Used by qa-smoke.js (the engines job):
@@ -241,6 +246,40 @@ function lcKit(P){
       const o=getComputedStyle(s).overscrollBehaviorY;if(o!=='contain')bad.push('lock: '+label(s)+' scrolls but has overscroll-behavior '+o+', not contain (it would hand its scroll to the page)');}
     return {bad:bad.slice(0,6),n};};
 
+  /* C7 (2.608.0): pinch zoom is on. iPhone zooms the whole page into any text box under 16px the moment it is tapped, which is why zoom
+     was once turned off for everyone. So: the viewport lets people zoom, and no text box is ever under 16px.
+     onlyShown: the boxes a thumb can reach on this screen or sheet now. Without it: every box in the page, open or not (a box in a closed
+     sheet still has its size), except a box hidden on purpose (a native select behind a custom picker). */
+  const FIELDS='input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=color]):not([type=image]),select,textarea,[contenteditable]:not([contenteditable="false"])';
+  API.viewport=function(){const m=document.querySelector('meta[name="viewport"]');return m?m.getAttribute('content')||'':null;};
+  API.smallFields=function(rootSel,onlyShown){
+    const root=rootSel?document.querySelector(rootSel):document;
+    if(!root)return {bad:[rootSel+' is missing'],n:0};
+    const bad=[];let n=0;
+    for(const el of root.querySelectorAll(FIELDS)){
+      if(el.disabled)continue;
+      const cs=getComputedStyle(el);
+      if(onlyShown){if(!shown(el)||!vis(el))continue;}
+      else if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity===0)continue;
+      n++;
+      const px=parseFloat(cs.fontSize);
+      if(!(px>=16-0.01))bad.push(name(el)+(el.placeholder?' "'+el.placeholder.slice(0,24)+'"':el.name?' name='+el.name:'')+' is '+px+'px');}
+    return {bad,n};};
+  /* a two-finger move is a pinch: the scroll guard must never cancel it, on a sheet or on a guarded page */
+  API.pinchProbe=function(rootSel){
+    const root=document.querySelector(rootSel);if(!root)return {bad:[rootSel+' is missing'],n:0};
+    const bad=[];let n=0;
+    const spots=[];for(const h of root.querySelectorAll('h1,h2,h3,.sheet-head,.ov-head,.sv-head,.sv-title'))if(shown(h)&&vis(h))spots.push(h);
+    if(!spots.length)spots.push(root);
+    for(const el of spots.slice(0,3)){
+      const v=vis(el)||{l:W/2,r:W/2,t:H/2,b:H/2};const x=(v.l+v.r)/2,y=(v.t+v.b)/2;
+      const mk=(type,d)=>{const ev=new Event(type,{bubbles:true,cancelable:true});
+        const t=type==='touchend'?[]:[{identifier:1,target:el,clientX:x-d,clientY:y,pageX:x-d,pageY:y,screenX:x-d,screenY:y},{identifier:2,target:el,clientX:x+d,clientY:y,pageX:x+d,pageY:y,screenX:x+d,screenY:y}];
+        Object.defineProperty(ev,'touches',{value:t});Object.defineProperty(ev,'targetTouches',{value:t});Object.defineProperty(ev,'changedTouches',{value:t});return ev;};
+      el.dispatchEvent(mk('touchstart',20));const mv=mk('touchmove',60);el.dispatchEvent(mv);el.dispatchEvent(mk('touchend',60));n++;
+      if(mv.defaultPrevented)bad.push('a two-finger pinch on '+label(el)+' was cancelled');}
+    return {bad,n};};
+
   /* the open sheet's own geometry */
   API.sheetGeometry=function(sheetSel){
     const sc=document.querySelector(sheetSel);const bad=[];
@@ -293,9 +332,24 @@ async function iphoneLayoutCheck(page){
   ok('the status-bar strip (#topInset) is fixed over the clock, full width, opaque paper, above the page and below every sheet',
     sc.position==='fixed'&&sc.top==='0px'&&sc.left==='0px'&&sc.width===VIEW.width&&sc.bg==='rgb(237, 232, 221)'&&sc.taps==='none'&&n.z.inset>0&&n.z.inset<n.z.nav&&n.z.nav<n.z.sheet,JSON.stringify(n.stripCss)+' '+JSON.stringify(n.z));
 
+  /* C7 (2.608.0): people can pinch to zoom, and no text box is small enough for iPhone to zoom into it on a tap */
+  const vp=await K('viewport');
+  const vpMax=vp&&/maximum-scale\s*=\s*([\d.]+)/i.exec(vp);
+  ok('pinch zoom is on: the viewport has no user-scalable=no and no maximum-scale under 5',vp!==null&&!/user-scalable\s*=\s*(no|0)\b/i.test(vp)&&!(vpMax&&+vpMax[1]<5),'viewport is "'+vp+'"');
+  const zoom={shown:[],nShown:0,where:0,pinch:[],nPinch:0};
+  const fields=async(sel,where)=>{const f=await K('smallFields',sel,true);zoom.nShown+=f.n;if(f.n)zoom.where++;f.bad.forEach(b=>zoom.shown.push(where+': '+b));};
+  const pinch=async(sel,where)=>{const p=await K('pinchProbe',sel);zoom.nPinch+=p.n;p.bad.forEach(b=>zoom.pinch.push(where+': '+b));};
+  for(const [role,setup] of [['builder',AS_BUILDER],['crew',AS_CREW+"subGo('todo');"],['homeowner',AS_HOME+"clientGo('home');"]]){
+    const err=await bring(setup);
+    if(err){ok('every text box in the page is 16px or more ('+role+')',false,err);continue;}
+    const f=await K('smallFields',null,false);
+    ok('every text box in the page is 16px or more, so a tap never zooms the page ('+role+', '+f.n+' boxes)',f.n>0&&f.bad.length===0,f.n>0?short(f.bad):'no text boxes found');
+  }
+
   for(const S of SCREENS){
     const err=await bring(S.setup);
     if(err){ok(S.name+' opens',false,err);continue;}
+    await fields(S.root,S.name);if(S.lock)await pinch(S.root,S.name);
     const r=await K('scanScreen',S.root);
     ok(S.name+': scrolls to the end, and the top and bottom edges are clear ('+r.scrollers+' scroller'+(r.scrollers===1?'':'s')+', '+r.controls+' controls)',r.controls>0&&r.bad.length===0,r.controls>0?short(r.bad):'no controls found on this screen');
     if(S.lock){const l=await K('lockProbe',S.root,false);ok(S.name+': a swipe off the scroller is cancelled, one inside it is left to Safari ('+l.n+' probed)',l.n>0&&l.bad.length===0,l.n>0?short(l.bad):'nothing probed');}
@@ -306,6 +360,7 @@ async function iphoneLayoutCheck(page){
     const id=err?null:await K('topSheet');
     if(err||!id){ok(name+' (sheet) opens',false,err||'no sheet is showing after the opener ran');continue;}
     const sel='[data-lc-top="1"]';
+    await fields(sel,name);await pinch(sel,name);
     const g=await K('sheetGeometry',sel);
     ok(name+' (sheet): the panel stays below the status-bar edge and on the screen',g.bad.length===0,short(g.bad));
     const r=await K('scanScreen',sel);
@@ -319,6 +374,9 @@ async function iphoneLayoutCheck(page){
       ok(name+' (sheet): closes with a tap on '+c.label,!(await K('isOpen',sel)),'still open after the tap');
     }
   }
+
+  ok('every text box shown on the screens and sheets is 16px or more ('+zoom.nShown+' boxes on '+zoom.where+' screens and sheets)',zoom.nShown>0&&zoom.shown.length===0,zoom.nShown>0?short(zoom.shown):'no text boxes found');
+  ok('a two-finger pinch is never cancelled on a guarded page or sheet ('+zoom.nPinch+' probed)',zoom.nPinch>0&&zoom.pinch.length===0,short(zoom.pinch));
 
   /* the page spot behind a sheet comes back (2.537.0): the book and a house page */
   for(const [name,setup] of [['the book',AS_BUILDER],['a house page',AS_BUILDER+"nyOpenHouse('p2');houseGoDesk('log');"]]){
