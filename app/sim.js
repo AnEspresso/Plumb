@@ -11917,7 +11917,7 @@ await (async function(){
     window.__f8reply={ok:true,company:'Hollis Homes LLC',env:'sandbox'};
     fnCall=function(n,d){window.__f8.calls.push([n,d]);return Promise.resolve(window.__f8reply);};
     qbRefreshStatus=(function(k){window.__f8qrs=k;return function(){};})(qbRefreshStatus);
-    try{sessionStorage.removeItem(QB_FINISH_SS);}catch(e){};true`);
+    sessionStorage.removeItem(QB_FINISH_SS);true`);
   const pend=()=>$("(function(){var v=qbFinishPending();return v?v.key:null;})()");
   const info=()=>$("document.getElementById('infoScrim').classList.contains('show')?document.getElementById('infoBody').textContent:''");
   try{
@@ -11965,7 +11965,7 @@ await (async function(){
     t('F8 the new words are plain, without apostrophes or jargon, and marked as placeholders for Agency',Object.values(WJ).every(x=>typeof x==='string'&&x.length>0&&x.length<=160&&!/['\\;\u2019]/.test(x)&&!/token|OAuth|state|realm|fragment|hash|callback/i.test(x))&&/PLACEHOLDER WORDS, Agency to rewrite/.test(SRC.split('const QB_FINISH_WORDS')[1].split('\n').slice(0,6).join('\n')),W);
   }catch(e){t('F8 the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
   $(`(function(){fnCall=__f8.fn;if(__f8.fb===undefined)delete window.firebase;else window.firebase=__f8.fb;qbRefreshStatus=__f8qrs;
-    try{sessionStorage.removeItem(QB_FINISH_SS);}catch(e){}document.getElementById('infoScrim').classList.remove('show');history.replaceState(null,'','/');
+    sessionStorage.removeItem(QB_FINISH_SS);document.getElementById('infoScrim').classList.remove('show');history.replaceState(null,'','/');
     delete window.__f8;delete window.__f8user;delete window.__f8reply;delete window.__f8qrs;return true;})()`);
 })();
 
