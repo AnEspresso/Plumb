@@ -736,11 +736,8 @@ service cloud.firestore {
         /* MB6 (launch audit 2026-12-16; Peter, Dec 19): a read-only house (bill.open false) still lets a builder with money
            close out the books: record a payment, void a payment or an invoice, and free the selection and payment stage a
            voided invoice had billed. Nothing else: no new invoice, no new charge or credit, no edit. Payments stay add-only
-           and voids stay with their reason (invLockedOk, pmtUpdateOk). These apply only when the house is read-only; the
-           open-house lines below are unchanged. */
-        function shutMoneyOk() {
-          return signedIn() && sScoped() && site().get('bill', {}).get('open', true) == false && moneyOk() && moneyStampOk();
-        }
+           and voids stay with their reason (invLockedOk, pmtUpdateOk). These are the read-only side (sOpen() false) of the
+           record create and update lines below: sOpen() false for a builder means bill.open is false. */
         function invCloseOk() {
           let n = recNew();
           let o = rec();
@@ -760,6 +757,16 @@ service cloud.firestore {
           return o.get('status', 'open') == 'billed' && n.get('status', '') == 'open'
             && n.get('invoiceId', null) == null && n.get('billedAt', null) == null
             && n.diff(o).affectedKeys().hasOnly(['status', 'invoiceId', 'billedAt', 'hist']);
+        }
+        function shutCreateOk() {
+          return recordColl == 'pmts' && moneyOk() && moneyStampOk();
+        }
+        function shutUpdateOk() {
+          return recordColl in ['inv', 'pmts', 'selm', 'draws'] && moneyOk() && moneyStampOk() && (
+            (recordColl == 'inv' && invCloseOk())
+            || (recordColl == 'pmts' && pmtUpdateOk())
+            || (recordColl == 'selm' && selmFreeOk())
+            || (recordColl == 'draws' && drawFreeOk()));
         }
         function outerOk() {
           return request.resource.data.keys().hasOnly(['data', 'updatedAt', 'updatedBy', 'byUid', 'at', 'tappedAt', 'appV'])
@@ -1143,22 +1150,31 @@ service cloud.firestore {
               : recordColl in ['items', 'logs'] ? seeOk()                                                  /* 2.527.0: only what is shared with them */
               : sMember());
 
-        allow create: if signedIn() && sScoped() && sOpen() && !newColl()
-          && selNoMoney()
-          && (sRole() == 'builder' || (f1Key(recNew()) && f1Shape(recNew())))   /* F1 (2.612.0): a crew's or homeowner's note or log */
-          && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invCreateOk() && drawShapeOk())
-              || (sRole() == 'sub' && recordColl in ['items','logs'] && ownNewOk() && seeNewOk())   /* 2.575.0 (S3, S4) */
-              || (sRole() == 'client' && clientItemNewOk() && seeNewOk()));
+        /* MB6: the read-only close-out sits behind sOpen() on these two lines, never on a line of its own. Firestore's
+           1,000-expression limit counts every allow line one write is checked against, not each line apart, so a separate
+           MB6 line that opened with 'inv' added its checks to every open-house invoice write and pushed the heavy ones
+           (voiding a payment, a credit line, rulescheck R2 clientInvOk) over the limit. The ?: takes the place of the &&
+           after sOpen(), so an open house runs exactly the checks it ran before MB6, and a read-only one runs only these. */
+        allow create: if signedIn() && sScoped() && (sOpen()
+          ? (!newColl()
+            && selNoMoney()
+            && (sRole() == 'builder' || (f1Key(recNew()) && f1Shape(recNew())))   /* F1 (2.612.0): a crew's or homeowner's note or log */
+            && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invCreateOk() && drawShapeOk())
+                || (sRole() == 'sub' && recordColl in ['items','logs'] && ownNewOk() && seeNewOk())   /* 2.575.0 (S3, S4) */
+                || (sRole() == 'client' && clientItemNewOk() && seeNewOk())))
+          : shutCreateOk());   /* MB6: a read-only house takes a payment record from a builder with money, nothing else */
 
-        allow update: if signedIn() && sScoped() && sOpen() && !newColl()
-          && selNoMoney()
-          && (sRole() == 'builder' || !(recordColl in ['items', 'logs']) || (f1Key(recNew()) && f1Shape(recNew())))   /* F1 (2.612.0) */
-          && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invUpdateOk() && pmtUpdateOk() && drawShapeOk() && drawLockOk())
-              || (sRole() == 'sub' && crewItemOk() && seeKeptOk())
-              || (sRole() == 'sub' && crewBkRespOk())
-              || (sRole() == 'client' && recordColl == 'items' && crewItemOk() && seeKeptOk())   /* #15: own notes only; 2.527.0: tags kept */
-              || (sRole() == 'client' && clientSelOk())
-              || (sRole() == 'client' && clientInvOk()));
+        allow update: if signedIn() && sScoped() && (sOpen()
+          ? (!newColl()
+            && selNoMoney()
+            && (sRole() == 'builder' || !(recordColl in ['items', 'logs']) || (f1Key(recNew()) && f1Shape(recNew())))   /* F1 (2.612.0) */
+            && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invUpdateOk() && pmtUpdateOk() && drawShapeOk() && drawLockOk())
+                || (sRole() == 'sub' && crewItemOk() && seeKeptOk())
+                || (sRole() == 'sub' && crewBkRespOk())
+                || (sRole() == 'client' && recordColl == 'items' && crewItemOk() && seeKeptOk())   /* #15: own notes only; 2.527.0: tags kept */
+                || (sRole() == 'client' && clientSelOk())
+                || (sRole() == 'client' && clientInvOk())))
+          : shutUpdateOk());   /* MB6: a read-only house takes only the close-out (payments, voids, freeing what a void billed) */
 
         allow delete: if signedIn() && sScoped() && sOpen() && !newColl()
           && sRole() == 'builder' && (!moneyColl() || moneyOk())
@@ -1204,21 +1220,13 @@ service cloud.firestore {
           || (recordColl == 'docs' && sRole() == 'builder') || (recordColl == 'invs' && moneyOk())
           || (recordColl == 'bkho' && sRole() == 'builder'));
 
-        /* 2.582.0: crew time off, on its own lines. Each allow line has its own 1,000-expression budget; added to the A1
-           lines above, these pushed a refused homeowner invoice write over that limit (rulescheck R2 clientInvOk). The
-           collection test comes first: on any other record it ends each line at once. */
+        /* 2.582.0: crew time off, on its own lines. The 1,000-expression limit is shared by every allow line a write is
+           checked against; added to the A1 lines above, these pushed a refused homeowner invoice write over that limit
+           (rulescheck R2 clientInvOk). The collection test comes first: on any other record it ends each line at once. */
         allow read: if recordColl == 'crewoff' && signedIn() && sScoped() && (sRole() == 'builder' || offMine());
         allow create: if recordColl == 'crewoff' && signedIn() && sScoped() && sOpen() && offWriteOk();
         allow update: if recordColl == 'crewoff' && signedIn() && sScoped() && sOpen() && offWriteOk() && offMine();   /* only its own, and it stays its own */
         allow delete: if recordColl == 'crewoff' && signedIn() && sScoped() && sOpen() && offMine();   /* the crew takes it back */
-
-        /* MB6: the read-only house's close-out (shutMoneyOk above), on its own lines with their own expression budget */
-        allow create: if recordColl == 'pmts' && shutMoneyOk();
-        allow update: if recordColl in ['inv', 'pmts', 'selm', 'draws'] && shutMoneyOk() && (
-          (recordColl == 'inv' && invCloseOk())
-          || (recordColl == 'pmts' && pmtUpdateOk())
-          || (recordColl == 'selm' && selmFreeOk())
-          || (recordColl == 'draws' && drawFreeOk()));
       }
     }
 
