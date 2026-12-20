@@ -40,7 +40,7 @@ const admin = {
   initializeApp() {},
   firestore: Object.assign(() => db, { FieldValue: { serverTimestamp: () => 'ts', increment: (n) => n, delete: () => 'del', arrayUnion: (...a) => a } }),
   /* one real builder sign-in for the #265 round trip; every other token is refused */
-  auth: () => ({ verifyIdToken: async (tok) => { if (tok === 'good-builder-token') return { uid: 'u-roundtrip' }; throw new Error('bad token'); } }),
+  auth: () => ({ verifyIdToken: async (tok) => { if (tok === 'good-builder-token') return { uid: 'u-roundtrip' }; if (tok === 'builder-token') return { uid: 'u-builder' }; throw new Error('bad token'); } }),
   storage: () => ({ bucket: () => ({}) }),
   messaging: () => ({}),
 };
@@ -110,6 +110,11 @@ const fails = []; let pass = 0;
 const t = (name, ok, detail) => { if (ok) pass++; else fails.push(name + (detail ? ' :: ' + detail : '')); };
 const freshState = (ageMs) => { const s = require('crypto').randomBytes(20).toString('hex'); store['qbStates/' + s] = { uid: 'u-builder', ts: Date.now() - (ageMs || 0) }; return s; };
 const show = (o) => o.status + ' ' + JSON.stringify(o.lines.map((l) => l.text)).slice(0, 300);
+/* F8 (12/19): a good callback saves nothing. It answers 303 to SitePlumb with a one-time finish key after #, and the app
+   in that browser finishes with its own sign-in through qbFinish (functions/qbFinish.test.js holds the attack cases). */
+const finishKeyOf = (o) => { const m = /#qbfinish=([0-9a-f]{40})$/.exec(String(o.headers.Location || o.headers.location || '')); return m ? m[1] : null; };
+const finishAs = (tok, key) => hit(http.qbFinish, { method: 'POST', body: { data: { key } }, headers: { authorization: 'Bearer ' + tok, origin: 'https://siteplumb.com', 'content-type': 'application/json' } });
+const resultOf = (o) => { try { return JSON.parse(o.body).result || null; } catch (e) { return null; } };
 
 (async () => {
   const cb = http.qbCallback;
@@ -118,7 +123,9 @@ const show = (o) => o.status + ' ' + JSON.stringify(o.lines.map((l) => l.text)).
   /* 1. expected bad callbacks: 4xx, the friendly page, one WARNING line, no ERROR line, no request value echoed */
   const used = freshState();
   const okFirst = await hit(cb, { query: { code: 'c-1', state: used, realmId: '9130' } });
-  t('a good callback connects (setup for the reused-link case)', okFirst.status === 200 && /QuickBooks connected/.test(okFirst.body), show(okFirst));
+  t('a good callback hands off to SitePlumb with a finish key (setup for the reused-link case)', okFirst.status === 303 && !!finishKeyOf(okFirst), show(okFirst));
+  const okFirstFin = await finishAs('builder-token', finishKeyOf(okFirst));
+  t('the builder who tapped Connect finishes it (setup)', (resultOf(okFirstFin) || {}).ok === true, show(okFirstFin));
   const cancelState = freshState();
   const BAD = [
     ['the Dec 6 shape: bare GET, no query string', { query: {} }],
@@ -150,10 +157,11 @@ const show = (o) => o.status + ' ' + JSON.stringify(o.lines.map((l) => l.text)).
     t(name + ': no request value in the page or the log', !vals.some((v) => o.body.includes(v) || o.lines.some((l) => l.text.includes(v))), show(o));
   }
   t('the bad callbacks changed nothing: the earlier connection is untouched', store['qb/u-builder'] && store['qb/u-builder'].accessToken === 'acc-test');
+  t('the bad callbacks parked no finish key', Object.keys(store).filter((k) => /^qbStates\/[0-9a-f]{64}$/.test(k)).length === 0, Object.keys(store).join(','));
 
   /* 2. a real failure still alerts: 500 + one ERROR "plumb function error" line, and no internal detail on the page */
+  /* F8: the Intuit trade moved to qbFinish, so its failure case is in functions/qbFinish.test.js */
   const REAL = [
-    ['Intuit token exchange fails', () => { intuit = 'down'; }],
     ['Firestore read fails', () => { dbFaults.get = true; }],
     ['Firestore write fails', () => { dbFaults.set = true; }],
   ];
@@ -171,7 +179,10 @@ const show = (o) => o.status + ' ' + JSON.stringify(o.lines.map((l) => l.text)).
   delete store['qb/u-builder'];
   const s = freshState();
   const ok = await hit(cb, { query: { code: 'c-ok', state: s, realmId: '9130' } });
-  t('good callback: 200 and the connected page', ok.status === 200 && /QuickBooks connected/.test(ok.body), show(ok));
+  t('good callback: 303 to SitePlumb with a finish key after #', ok.status === 303 && /^https:\/\/siteplumb\.com\/app\/#qbfinish=[0-9a-f]{40}$/.test(String(ok.headers.Location || '')), show(ok));
+  t('good callback: saves nothing by itself (F8)', store['qb/u-builder'] === undefined);
+  const okFin = await finishAs('builder-token', finishKeyOf(ok));
+  t('good callback, then the same builder finishes: connected', (resultOf(okFin) || {}).ok === true && (resultOf(okFin) || {}).company === 'Tan Homes', show(okFin));
   t('good callback: tokens stored for the builder', store['qb/u-builder'] && store['qb/u-builder'].refreshToken === 'ref-test' && store['qb/u-builder'].realmId === '9130' && store['qb/u-builder'].company === 'Tan Homes');
   t('good callback: the sign-in link is used up', store['qbStates/' + s] === undefined);
   t('good callback: no ERROR line', errorLines(ok).length === 0, show(ok));
@@ -202,13 +213,15 @@ const show = (o) => o.status + ' ' + JSON.stringify(o.lines.map((l) => l.text)).
     const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
     exchanged.length = 0;
     const rt = await hit(cb, { method: 'GET', query, headers: { 'user-agent': ua, referer: 'https://appcenter.intuit.com/' } });
-    t('round trip: Intuit\'s redirect GET connects (200, not 400)', rt.status === 200 && /QuickBooks connected/.test(rt.body), show(rt));
-    t('round trip: no ERROR or WARNING line on a real connect', rt.lines.every((l) => !['ERROR', 'WARNING'].includes(severityOf(l))) && errorLines(rt).length === 0, show(rt));
+    t('round trip: Intuit\'s redirect GET hands off to SitePlumb (303 with a finish key, not 400)', rt.status === 303 && !!finishKeyOf(rt), show(rt));
+    const rtFin = await finishAs('good-builder-token', finishKeyOf(rt));
+    t('round trip: the app finishes with the same sign-in and is connected', (resultOf(rtFin) || {}).ok === true, show(rtFin));
+    t('round trip: no ERROR or WARNING line on a real connect', rt.lines.concat(rtFin.lines).every((l) => !['ERROR', 'WARNING'].includes(severityOf(l))) && errorLines(rt).length === 0, show(rt));
     t('round trip: the builder who tapped Connect is the one connected', store['qb/u-roundtrip'] && store['qb/u-roundtrip'].realmId === '9341453172381234567' && store['qb/u-roundtrip'].env === 'sandbox');
     t('round trip: the token exchange sends Intuit the same redirect_uri and the code it gave',
       exchanged.length === 1 && exchanged[0].redirect_uri === sp.get('redirect_uri') && exchanged[0].code === query.code && exchanged[0].grant_type === 'authorization_code', JSON.stringify(exchanged));
     /* the connected page names the product the builder bought: SitePlumb, never the old name Plumb */
-    t('round trip: the connected page says SitePlumb, not the old name Plumb', /SitePlumb/.test(rt.body) && !/(?<!Site)Plumb/.test(rt.body), rt.body.slice(0, 400));
+    t('round trip: the hand-off page says SitePlumb, not the old name Plumb', /SitePlumb/.test(rt.body) && !/(?<!Site)Plumb/.test(rt.body), rt.body.slice(0, 400));
     /* the same link opened twice (a reload, or a mail app prefetch) is the friendly used-link page, not an error */
     const again = await hit(cb, { method: 'GET', query, headers: { 'user-agent': ua } });
     t('round trip: opening the same link again is a 4xx used-link page with no ERROR line', again.status === 400 && /already used/.test(again.body) && errorLines(again).length === 0, show(again));

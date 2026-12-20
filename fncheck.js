@@ -3,8 +3,8 @@
    Covers: token exchange + rotating refresh, vendor/customer/account dedupe,
    purchase payloads, export idempotency + write-back, membership gate, telemetry owner gate. */
 'use strict';
-/* 2.571.0: Cloud Functions run in UTC, and toISODate reads the local day; pin it so the check passes on any laptop
-   (it failed 'purchase carries amount/date/vendor/customer' in America/Detroit). */
+/* 2.571.0: Cloud Functions run in UTC; pin it so this runs like the server on any laptop.
+   MB10 (Dec 19 2026): toISODate no longer reads the server's day, it uses the builder's zone (default Michigan). */
 process.env.TZ = 'UTC';
 const http = require('http');
 const assert = require('assert');
@@ -70,7 +70,7 @@ const server = http.createServer((req, res) => {
   await db.collection('sites').doc('s1').set({ meta: { street: '288 Calderwood Ln', city: 'Ferndale' }, members: { u1: 'builder', uclient: 'client', usub: 'sub' }, memberUids: ['u1', 'uclient', 'usub'] }); // REAL shapes: street in meta map, members as strings
   const costs = db.collection('sites').doc('s1').collection('costs');
   await costs.doc('c1').set({ data: { id: 'c1', rt: 'line', label: 'Plumbing', budget: 24000 }, updatedAt: 1, updatedBy: 'devA' });
-  await costs.doc('ca1').set({ data: { id: 'ca1', rt: 'actual', kind: 'spent', amount: 17500, payee: 'Hollis Excavating', note: 'mobilization, "phase 1"', t: Date.parse('2026-06-01') }, updatedAt: 1, updatedBy: 'devA' });
+  await costs.doc('ca1').set({ data: { id: 'ca1', rt: 'actual', kind: 'spent', amount: 17500, payee: 'Hollis Excavating', note: 'mobilization, "phase 1"', t: Date.parse('2026-06-01T16:00:00Z') }, updatedAt: 1, updatedBy: 'devA' });
   await costs.doc('ca2').set({ data: { id: 'ca2', rt: 'actual', kind: 'committed', amount: 26500, payee: 'Clearwater Plumbing', t: Date.parse('2026-06-20') }, updatedAt: 1, updatedBy: 'devA' });
   await costs.doc('ca3').set({ data: { id: 'ca3', rt: 'actual', kind: 'spent', amount: 500, payee: 'Hollis Excavating', qbId: 'P1', t: Date.now() }, updatedAt: 1, updatedBy: 'devA' });
 
@@ -81,6 +81,8 @@ const server = http.createServer((req, res) => {
   t('membership gate: legacy object shape still judged by role', requireBuilder({ members: { u4: { role: 'client' } } }, 'u4') === false && requireBuilder({ members: { u5: { role: 'builder' } } }, 'u5') === true);
   t('membership gate: stranger denied', requireBuilder({ members: {} }, 'zz') === false);
   t('date formatting', toISODate(Date.parse('2026-06-01T12:00:00')) === '2026-06-01');
+  /* MB10: the day in the builder's zone, not the server's UTC day (8 PM in Michigan on Dec 16 is 01:00 UTC on Dec 17) */
+  t('MB10 a cost at 8 PM in Michigan keeps its day', toISODate(Date.parse('2026-12-17T01:00:00Z')) === '2026-12-16' && toISODate(Date.parse('2026-12-17T01:00:00Z'), 'America/Los_Angeles') === '2026-12-16' && toISODate(Date.parse('2026-12-17T01:00:00Z'), 'UTC') === '2026-12-17');
   await db.collection('qb').doc('u2').set({ realmId: 'R9', accessToken: 'accX', refreshToken: 'refX', expiresAt: Date.now() + 3600e3 });
   const r0 = await exportCosts(db, 'u2', 's1');
   t('non-member export refused even when connected', r0.ok === false && r0.reason === 'not-your-site', JSON.stringify(r0));
