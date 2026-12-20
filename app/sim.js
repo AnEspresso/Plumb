@@ -6630,17 +6630,49 @@ await (async function(){
   const dec2=srvItems();
   t('filing the decision to a trade (history added) still reaches the server',dec2.length===1&&dec2[0].issue===true&&dec2[0].crew==='Plumbing',JSON.stringify(dec2));
   t('the decision shows on the book list while it exists',cardsTxt().indexOf('Check BPs? Lol')>=0);
-  $2(`(function(){__F.writes=[];openRecord(${decId});deleteRecord();cdConfirm();return true;})()`);
+  /* F4 (launch security audit, Dec 16; Peter 12/19): Delete puts a note in Recently deleted for 90 days. The server note and its
+     photo stay (nothing for onRecordDeleted to take), it is marked deleted with who and when, and it is shared with no one,
+     so crews and the homeowner stop receiving it. A builder restores it within 90 days; the nightly server purge removes it
+     after that (functions/binPurge.test.js). */
+  const srvDec=()=>J(`(function(){var d=((__F.srv.pdel&&__F.srv.pdel.colls.items)||{})['${decId}'];return d?d.data:null;})()`);
+  const seeBefore=JSON.stringify((srvDec()||{}).see||null);
+  const cdText=J(`(function(){__F.writes=[];openRecord(${decId});deleteRecord();return document.getElementById('cdBody').textContent;})()`);
+  t('F4: the delete question says where the note goes and for how long, never that it cannot be undone',/Recently deleted/.test(cdText)&&/90 days/.test(cdText)&&!/can\u2019t be undone|cannot be undone|Permanently/.test(cdText),cdText);
+  $2('cdConfirm();true');
   const afterNow=J(`document.getElementById('ovCards').textContent`);
   t('deleting the decision takes it off the book list at once (no stale card)',afterNow.indexOf('Check BPs? Lol')<0,afterNow.replace(/\s+/g,' ').slice(0,160));
   await sleep(1500);await settle();
   const decDel=J(`(function(){return {dels:__F.writes.filter(function(w){return w.kind==='del';}).map(function(w){return w.path;})};})()`);
-  t('deleting the decision sends the document delete (what onRecordDeleted watches)',srvItems().length===0&&decDel.dels.indexOf('pdel/items/'+decId)>=0,JSON.stringify(decDel));
+  const binned=srvDec()||{};
+  t('F4: deleting the decision never deletes the server note (the photo has nothing to take it)',decDel.dels.length===0&&srvItems().length===1,JSON.stringify(decDel));
+  t('F4: the server note is marked deleted (when, who) and keeps its text and photo',typeof binned.deletedAt==='number'&&Date.now()-binned.deletedAt<60000&&binned.deletedBy==='You'&&binned.deletedByUid==='uB'&&binned.photoId==='phTESTDEC1'&&binned.cap==='Check BPs? Lol',JSON.stringify(binned).slice(0,200));
+  t('F4: a deleted note is shared with no one, so crews and the homeowner stop receiving it',Array.isArray(binned.see)&&binned.see.length===0,JSON.stringify(binned.see));
+  t('F4: its history says who deleted it',J(`(function(){var e=(${JSON.stringify(binned)}.edits||[]).slice(-1)[0]||{};return !!(e.changes&&e.changes.join()==='Deleted'&&e.by==='You');})()`));
+  t('F4: this phone holds it only in Recently deleted, never on the book or in Photos',J(`(function(){var p=state.projects.find(function(x){return x.id==='pdel';});return !p.items.some(function(i){return i.id===${decId};})&&(p.bin||[]).some(function(i){return i.id===${decId};});})()`));
+  const binHtml=J(`(function(){if(typeof openBin!=='function')return {photos:'',bin:'no Recently deleted list'};renderPhotos();var a=document.getElementById('photoGroups').textContent;openBin();var b=document.getElementById('binBody').textContent;closeBin();return {photos:a,bin:b};})()`);
+  t('F4: Photos has a Recently deleted link; the list shows the note, who deleted it, the days left and Restore',/Recently deleted/.test(binHtml.photos)&&binHtml.bin.indexOf('Check BPs? Lol')>=0&&/You/.test(binHtml.bin)&&/90 days left|89 days left/.test(binHtml.bin)&&/Restore/.test(binHtml.bin),JSON.stringify(binHtml).slice(0,220));
+  t('F4: a quiet resync writes nothing more and does not bring the note back',await (async()=>{$2('__F.writes=[];true');await $2(`Sync._pushOne(state.projects.find(function(x){return x.id==='pdel';})).then(function(){return 1;})`);await settle();
+    return J('__F.writes.length')===0&&J(`state.projects.find(function(x){return x.id==='pdel';}).items.every(function(i){return i.id!==${decId};})`);})());
+  $2(`typeof binRestore==='function'&&binRestore(${decId});true`);
+  await sleep(1500);await settle();
+  const back=srvDec()||{};
+  t('F4: Restore puts the note back on the book list',cardsTxt().indexOf('Check BPs? Lol')>=0&&J(`state.projects.find(function(x){return x.id==='pdel';}).items.some(function(i){return i.id===${decId};})`)&&!J(`(state.projects.find(function(x){return x.id==='pdel';}).bin||[]).length`));
+  t('F4: on the server the restored note has no deleted mark, the same photo, and is shared with the same people as before',!('deletedAt' in back)&&!('deletedBy' in back)&&!('deletedByUid' in back)&&back.photoId==='phTESTDEC1'&&JSON.stringify(back.see||null)===seeBefore,JSON.stringify(back).slice(0,200)+' was '+seeBefore);
+  t('F4: its history says who restored it',J(`(function(){var e=(${JSON.stringify(back)}.edits||[]).slice(-2);return e.length===2&&String(e[0].changes)==='Deleted'&&String(e[1].changes)==='Restored'&&e[1].by==='You';})()`));
+  $2(`(function(){__F.writes=[];openRecord(${decId});deleteRecord();cdConfirm();return true;})()`);await sleep(1500);await settle();
+  t('F4: deleted again, it is back in Recently deleted and still on the server with its photo',srvItems().length===1&&typeof (srvDec()||{}).deletedAt==='number'&&(srvDec()||{}).photoId==='phTESTDEC1'&&J("__F.writes.filter(function(w){return w.kind==='del';}).length")===0);
+  t('F4: a note deleted 90 or more days ago is no longer offered for restore (the server purge removes it)',J(`(function(){if(typeof binLive!=='function')return false;var p={items:[],bin:[{id:1,cap:'old',deletedAt:Date.now()-90*864e5-1},{id:2,cap:'new',deletedAt:Date.now()-89*864e5}]};
+    return binLive(p).map(function(i){return i.id;}).join()==='2';})()`));
+  t('F4: a note another phone deleted goes to Recently deleted on this phone, and one restored elsewhere comes back',J(`(function(){if(typeof binSplit!=='function')return false;var p={items:[{id:1,cap:'a'},{id:2,cap:'b',deletedAt:5}],bin:[{id:3,cap:'c'}]};binSplit(p);
+    return p.items.map(function(i){return i.id;}).sort().join()==='1,3'&&p.bin.map(function(i){return i.id;}).join()==='2';})()`));
+  t('F4: Recently deleted never rides the house record every member reads',J(`(function(){var p=JSON.parse(JSON.stringify(state.projects.find(function(x){return x.id==='pdel';})));p.bin=[{id:9,cap:'secret',deletedAt:1}];return !('bin' in metaOf(p));})()`));
+  t('F4: a new note never takes the number of a note in Recently deleted',J(`(function(){var p={items:[{id:101}],bin:[{id:150,deletedAt:1}],nextId:100};return noteNewId(p)>150;})()`));
+  t('F4: a deleted note sent from a builder phone is shared with no one',J(`(function(){var p=state.projects.find(function(x){return x.id==='pdel';});return JSON.stringify(itemSee(p,{id:5,share:true,client:true,deletedAt:1}))==='[]';})()`));
   t('no write carried an undefined value',J('__F.undefHits')===0);
   $2("(function(){_fieldNote=false;sheetIsLog=false;pendingPhotoId='phTESTNOTE';document.getElementById('caption').value='plain note';return true;})()");
   await $2("save()");await sleep(1500);await settle();
   const pn=srvItems();
-  t('a plain note with a photo reaches the server too',pn.length===1&&pn[0].photoId==='phTESTNOTE',JSON.stringify(pn));
+  t('a plain note with a photo reaches the server too',pn.filter(function(x){return x.photoId==='phTESTNOTE';}).length===1,JSON.stringify(pn));   /* F4: the deleted decision is still on the server, in Recently deleted */
   $2("__F.undefCheck=false;true");
   /* ════ 2.468.0 · M-1 EXACT MONEY: one formatter, one amount box, whole cents ════ */
   t('conversion report on the demo houses: zero amounts changed (every seeded amount was already a whole cent)',J("_moneyConv.length")===0,J("moneyConvText()"));
