@@ -10,6 +10,7 @@
        path that can honor `allow delete: if false` docs. */
 'use strict';
 const { FieldValue } = require('firebase-admin/firestore');
+const { logWarning } = require('./logError');
 
 /* Live members map shape is members[uid]='builder'|'sub'|'client' (strings);
    an older object shape {role:...} is tolerated — same posture as requireBuilder. */
@@ -95,7 +96,7 @@ async function companyQb(db, uid, siteDocs) {
   try {
     const mine = await db.collection('qb').where('connectedByUid', '==', uid).get();
     for (const d of mine.docs || []) if (ORG_ID.test(String(d.id))) ids.add(String(d.id));
-  } catch (_) { /* the companies their houses name are still checked */ }
+  } catch (e) { logWarning('deleteAccount', 'company-quickbooks-lookup', { step: 'connectedBy' }); }   /* the companies their houses name are still checked */
   ids.delete(uid);
   const out = [];
   for (const orgId of ids) {
@@ -109,7 +110,7 @@ async function companyQb(db, uid, siteDocs) {
       if (!member && t.connectedByUid !== uid) continue;   // not their company: never touched
       const others = Object.keys(members).some(u => u !== uid && members[u] === 'builder');
       out.push({ orgId, live: !!t.refreshToken, drop: !others, mine: t.connectedByUid === uid, member });
-    } catch (_) { /* left as it is */ }
+    } catch (e) { logWarning('deleteAccount', 'company-quickbooks-lookup', { step: 'company' }); }   /* left as it is */
   }
   return out;
 }

@@ -9925,7 +9925,7 @@ try{
   await $(`(async function(){fnCall=function(){return Promise.resolve({ok:false,reason:'not-your-company'});};await qbExportNow();return true;})()`);
   t('MB9 a send refused for another company says the money words, not a code',el('toast').textContent===$("QB_NO_MONEY"),el('toast').textContent);
 }catch(e){t('MB9 company QuickBooks: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
-finally{try{$("appMode=__m9_am;Sync.ready=__m9_sr;canGate=__m9_cg;fnCall=__m9_fn;_qbState=__m9_st;Org.id=__m9_oid;state.session=__m9_ss;if(window.__m9open)window.open=__m9open;try{if(typeof ocCancel==='function')ocCancel();}catch(e){}qbRenderLine();delete window.__m9c;true");}catch(e){}}
+finally{try{$("appMode=__m9_am;Sync.ready=__m9_sr;canGate=__m9_cg;fnCall=__m9_fn;_qbState=__m9_st;Org.id=__m9_oid;state.session=__m9_ss;if(window.__m9open)window.open=__m9open;if(document.getElementById('confirmScrim').classList.contains('show'))ocCancel();qbRenderLine();delete window.__m9c;true");}catch(e){t('MB9 company QuickBooks: the page was put back ('+String(e&&e.message).slice(0,100)+')',false);}}
 
 S('2.572.0 titles clear of the iPhone status-bar edge');
 // ── 2.572.0 (PM-48): in the installed iPhone app iOS 26 draws its own soft fade (the "scroll pocket") under the status bar, from the inset
