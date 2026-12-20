@@ -26,17 +26,29 @@ const SECTIONS = [['Goal and why', /^goal\b/i], ['Files', /^files?\b/i], ['Done 
 
 const labelNames = (labels) => (labels || []).map((l) => String(l && l.name !== undefined ? l.name : l).toLowerCase());
 
+/* Plain label lines, for an issue written without markdown headings. Stricter than the heading wording,
+ * because a bare "Goal:" or "Files:" is easy to write inside a sentence. */
+const PLAIN = [['Goal and why', /^goal\s*(?:and|&|\/)\s*why$/i], ['Files', /^files?(?:\s+to\s+touch)?$/i], ['Done check', /^done\s+check$/i]];
+const PLAIN_LINE = /^\s{0,3}(?:\*\*|__)?([^:*_\n]{1,30}?)\s*(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(.*)$/;
+
 /* Names of the template sections that are missing or empty. HTML comments are ignored, so the untouched
- * template counts as empty. Only markdown headings count, not the same words in a sentence. */
+ * template counts as empty. A section starts at a markdown heading (## Files) or at a plain label line
+ * (Files to touch: ...) at the start of a line, not the same words in a sentence. */
 function missingSections(body) {
   const lines = String(body == null ? '' : body).replace(/<!--[\s\S]*?-->/g, '').replace(/\r\n/g, '\n').split('\n');
   const heads = [];
-  lines.forEach((l, i) => { const m = l.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/); if (m) heads.push({ i, title: m[1].trim() }); });
-  return SECTIONS.filter(([, re]) => {
-    const h = heads.find((x) => re.test(x.title));
+  lines.forEach((l, i) => {
+    const m = l.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/);
+    if (m) { heads.push({ i, title: m[1].trim(), rest: '' }); return; }
+    const p = l.match(PLAIN_LINE);
+    const hit = p && PLAIN.find(([, re]) => re.test(p[1]));
+    if (hit) heads.push({ i, title: hit[0], rest: p[2], plain: true });
+  });
+  return SECTIONS.filter(([name, re]) => {
+    const h = heads.find((x) => (x.plain ? x.title === name : re.test(x.title)));
     if (!h) return true;
     const next = heads.find((x) => x.i > h.i);
-    const text = lines.slice(h.i + 1, next ? next.i : undefined).join('\n').replace(/\s+/g, '');
+    const text = (h.rest + lines.slice(h.i + 1, next ? next.i : undefined).join('\n')).replace(/\s+/g, '');
     return text.length < 3;
   }).map(([name]) => name);
 }

@@ -32,6 +32,29 @@ const GOOD = [
   t('template: a heading inside an HTML comment does not count', gate.missingSections('<!--\n## Goal\ntext\n## Files\ntext\n## Done check\ntext\n-->').length === 3);
 }
 
+/* ---- plain section label lines (claude-queue skipped #359-#361 over these) ---- */
+{
+  const miss = (b) => gate.missingSections(b).join();
+  t('plain: Goal & why / Files to touch / Done check lines with text on the same line pass',
+    miss('Goal & why: dates jump a day\nFiles to touch: app/house.js\nDone check: a sim check fails before and passes after') === '');
+  t('plain: labels with the text on the lines below pass',
+    miss('Goal and why:\nDates jump a day.\n\nFiles:\napp/house.js\n\nDone check:\nsim passes\n') === '');
+  t('plain: bold labels pass', miss('**Goal & why:** dates jump\n**Files to touch:** a.js\n**Done check**: sim') === '');
+  t('plain: Goal / why is accepted', miss('Goal / why: x is wrong\nFiles: a.js\nDone check: sim') === '');
+  t('plain: labels and headings can be mixed', miss('## Goal and why\nx is wrong\nFiles to touch: a.js\n## Done check\nsim') === '');
+  t('plain: an empty plain section is named', miss('Goal & why: x is wrong\nFiles to touch:\nDone check: sim') === 'Files');
+  t('plain: a plain section followed by another label with nothing between is empty',
+    miss('Goal & why:\nFiles: a.js\nDone check: sim') === 'Goal and why');
+  t('plain: a missing plain Done check is named', miss('Goal & why: dates jump\nFiles to touch: a.js') === 'Done check');
+  t('plain: the words mid-sentence do not count',
+    gate.missingSections('Please read the Goal & why: and the Files to touch: and the Done check: before starting.').length === 3);
+  t('plain: indented four spaces (code block) does not count',
+    gate.missingSections('    Goal & why: x\n    Files: a.js\n    Done check: sim').length === 3);
+  t('plain: a plain label inside an HTML comment does not count',
+    gate.missingSections('<!--\nGoal & why: x\nFiles: a.js\nDone check: sim\n-->').length === 3);
+  t('plain: a bare Goal label is not Goal and why', miss('Goal: fix it\nFiles: a.js\nDone check: sim') === 'Goal and why');
+}
+
 /* ---- the run history gates ---- */
 const H = 3600 * 1000;
 const NOW = Date.UTC(2026, 11, 14, 20, 0, 0);
