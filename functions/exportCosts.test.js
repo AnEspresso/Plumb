@@ -17,7 +17,7 @@ function world(site, costs) {
   /* transactions run one at a time, like Firestore's serialized commits on the same documents */
   let chain = Promise.resolve();
   const db = { store, collection: (c) => ({ doc: (id) => ref(c + '/' + id) }),
-    runTransaction: (fn) => { const run = chain.then(async () => { const writes = []; const out = await fn({ get: (r) => r.get(), set: (r, v) => writes.push([r, v]) }); for (const [r, v] of writes) await r.set(v); return out; }); chain = run.catch(() => {}); return run; } };
+    runTransaction: (fn) => { const run = chain.then(async () => { const writes = []; const out = await fn({ get: (r) => r.get(), set: (r, v) => writes.push([r, v]), delete: (r) => writes.push([r, undefined]) }); for (const [r, v] of writes) { if (v === undefined) await r.delete(); else await r.set(v); } return out; }); chain = run.catch(() => {}); return run; } };
   return db;
 }
 function fakeQbo(opts) {
@@ -138,5 +138,24 @@ const COST = (id, o) => Object.assign({ id, rt: 'actual', kind: 'spent', amount:
     assert.ok(X.LOCK_MS > secs * 1000, 'MB7 a claim outlives the longest run, so two runs never send one cost at once');
     assert.ok(X.LOCK_MS <= secs * 1000 + 2 * 60 * 1000, 'MB7 a claim from a stopped run frees within 2 minutes of the time limit, saw ' + X.LOCK_MS);
   }
-  console.log('exportCosts: all checks passed (#13 money gate, one purchase per cost under concurrency, stale claim, requestid, MB7 time limit, MB10 cents and dates)');
+  /* MB9 (issue #373, the audit's acceptance test): the owner connected before MB9 (qb/uB, per login); the second builder
+     with Money in the same company sends; the costs go to the owner's QuickBooks company, through the company's qb/O1.
+     A builder on the house who is not in the company record is refused, never sent to their own QuickBooks. */
+  {
+    const CO_SITE = JSON.parse(JSON.stringify(SITE)); CO_SITE.meta.org = 'O1';
+    db = world(CO_SITE, { k1: COST('k1') });
+    db.store['orgs/O1'] = { owner: 'uB', members: { uB: 'builder', uPM: 'builder', uS: 'builder' } };
+    db.store['qb/uB'] = { realmId: 'R-OWNER', accessToken: 'A', refreshToken: 'RT', expiresAt: Date.now() + 3600e3, env: 'sandbox', company: 'Hollis Homes LLC' };
+    const asked = []; q = fakeQbo(); q.qbo.freshTokens = async (d, key) => { asked.push(key); const t = d.store['qb/' + key]; return t ? { realmId: t.realmId, accessToken: t.accessToken } : null; };
+    r = await X.exportCosts(db, 'uPM', 's1', { qbo: q.qbo });
+    assert.strictEqual(r.ok && r.created, 1, 'MB9 the second Money builder sends: ' + JSON.stringify(r));
+    assert.deepStrictEqual(asked, ['O1'], 'MB9 the company connection is used, not the sender\'s own, saw ' + JSON.stringify(asked));
+    assert.strictEqual(db.store['qb/O1'].realmId, 'R-OWNER', 'MB9 it is the owner\'s QuickBooks company');
+    assert.ok(!db.store['qb/uB'], 'MB9 the owner\'s old connection moved to the company (one rotating token, not two)');
+    assert.strictEqual(db.store['qb/O1'].connectedByUid, 'uB');
+    db = world(CO_SITE, { k1: COST('k1') }); db.store['orgs/O1'] = { owner: 'uB', members: { uB: 'builder' } }; q = fakeQbo();
+    assert.deepStrictEqual(await X.exportCosts(db, 'uPM', 's1', { qbo: q.qbo }), { ok: false, reason: 'not-your-company' }, 'MB9 outside the company record: refused');
+    assert.strictEqual(q.purchases.length, 0);
+  }
+  console.log('exportCosts: all checks passed (MB9 company connection, #13 money gate, one purchase per cost under concurrency, stale claim, requestid, MB7 time limit, MB10 cents and dates)');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -8,6 +8,7 @@
 const crypto = require('crypto');
 const qboLib = require('./qbo');
 const { centsOf } = require('./paperTrail');
+const qbCompany = require('./qbCompany');
 
 /* #13 (2.513.0): the same money gate as the app's QuickBooks line (qbEligible: a builder with canGate('moneyCo')),
    read from this house: no memberInfo entry (the creator), the owner, or the Change orders & money gate. */
@@ -75,17 +76,22 @@ const centsOfCost = (rec) => centsOf(rec || {}, 'amount');
 async function exportCosts(db, uid, siteId, opts) {
   const qbo = (opts && opts.qbo) || qboLib;
   const nowFn = (opts && opts.now) || Date.now;
-  const tokens = await qbo.freshTokens(db, uid);
-  /* MB8: an ended connection (expired or disconnected inside QuickBooks) is still not-connected for older apps; ended tells
-     newer ones to say connect again */
-  if (!tokens || !tokens.realmId) return (tokens && tokens.ended) ? { ok: false, reason: 'not-connected', ended: true } : { ok: false, reason: 'not-connected' };
-
   const siteRef = db.collection('sites').doc(String(siteId));
   const siteSnap = await siteRef.get();
   if (!siteSnap.exists) return { ok: false, reason: 'no-site' };
   const site = siteSnap.data();
   if (!requireBuilder(site, uid)) return { ok: false, reason: 'not-your-site' };
   if (!moneyGateOk(site, uid)) return { ok: false, reason: 'no-money-access' };
+
+  /* MB9: the house's company decides the connection: qb/{orgId} for a builder in that company with Money, refused for
+     anyone outside it or without Money there, and the login's own qb/{uid} only while the company record does not exist */
+  const conn = await qbCompany.resolve(db, uid, { site });
+  if (conn.error) return { ok: false, reason: conn.error };
+  if (conn.scope === 'company') await qbCompany.adoptLegacy(db, conn, uid, opts && opts.name);
+  const tokens = await qbo.freshTokens(db, conn.key);
+  /* MB8: an ended connection (expired or disconnected inside QuickBooks) is still not-connected for older apps; ended tells
+     newer ones to say connect again */
+  if (!tokens || !tokens.realmId) return (tokens && tokens.ended) ? { ok: false, reason: 'not-connected', ended: true } : { ok: false, reason: 'not-connected' };
 
   // Site display name for the QBO Customer. In production docs the street lives
   // inside the meta MAP (see 3863 Robina doc shape); tolerate every historical shape.
