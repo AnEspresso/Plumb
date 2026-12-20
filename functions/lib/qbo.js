@@ -217,7 +217,11 @@ async function ensureAccount(t, name, accountType) {
 }
 
 /* One logged cost → one QBO Purchase (expense). */
-async function createPurchase(t, { payAccountId, expenseAccountId, vendorId, customerId, amount, dateISO, note, requestId }) {
+/* MB10 (Dec 19 2026): takes whole cents only and sends dollars with two places, so a float like 1254.9199999999998
+   can never reach the books again. */
+async function createPurchase(t, { payAccountId, expenseAccountId, vendorId, customerId, amountC, dateISO, note, requestId }) {
+  if (!Number.isInteger(amountC) || amountC <= 0) throw Object.assign(new Error('purchase amount must be whole cents above zero'), { status: 400 });
+  const amount = Number((amountC / 100).toFixed(2));
   const j = await qbFetch(t, 'POST', '/purchase', {
     PaymentType: 'Cash',
     AccountRef: { value: payAccountId },

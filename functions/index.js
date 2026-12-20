@@ -177,7 +177,9 @@ exports.qbExportCosts = onRequest({ timeoutSeconds: 300 }, async (req, res) => {
   const user = await requireUser(req, res); if (!user) return;
   const siteId = String(body(req).siteId || '');
   if (!siteId) { res.status(400).json({ error: 'siteId required' }); return; }
-  try { res.json({ result: await exportCosts(db, user.uid, siteId) }); }
+  /* MB10: the phone's time zone, so each cost keeps the day the builder saw (exportCosts checks it, default Michigan) */
+  const tz = String(body(req).tz || '').slice(0, 64);
+  try { res.json({ result: await exportCosts(db, user.uid, siteId, { tz }) }); }
   catch (e) { logError('qbExportCosts', e, { siteId }); res.status(500).json({ error: String(e.message || e).slice(0, 300) }); }
 });
 
