@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.627.0 - Content Security Policy locks the app to the sites it uses';
+const SIM_VERSION='2.628.0 - One QuickBooks connection for the whole company';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -9924,8 +9924,8 @@ try{
   // a send refused because the house is in a company the builder is not in
   await $(`(async function(){fnCall=function(){return Promise.resolve({ok:false,reason:'not-your-company'});};await qbExportNow();return true;})()`);
   t('MB9 a send refused for another company says the money words, not a code',el('toast').textContent===$("QB_NO_MONEY"),el('toast').textContent);
-  $("appMode=__m9_am;Sync.ready=__m9_sr;canGate=__m9_cg;fnCall=__m9_fn;_qbState=__m9_st;Org.id=__m9_oid;state.session=__m9_ss;qbRenderLine();delete window.__m9c;true");
 }catch(e){t('MB9 company QuickBooks: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+finally{try{$("appMode=__m9_am;Sync.ready=__m9_sr;canGate=__m9_cg;fnCall=__m9_fn;_qbState=__m9_st;Org.id=__m9_oid;state.session=__m9_ss;if(window.__m9open)window.open=__m9open;try{if(typeof ocCancel==='function')ocCancel();}catch(e){}qbRenderLine();delete window.__m9c;true");}catch(e){}}
 
 S('2.572.0 titles clear of the iPhone status-bar edge');
 // ── 2.572.0 (PM-48): in the installed iPhone app iOS 26 draws its own soft fade (the "scroll pocket") under the status bar, from the inset
