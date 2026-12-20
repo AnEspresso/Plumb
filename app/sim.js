@@ -8948,8 +8948,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.620.0 and homeowner history leaves out deleted drafts",/^2\.620\.0 - Homeowner history leaves out deleted drafts$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.620.0'&&/CACHE\s*=\s*'plumb-v2\.620\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.627.0 and skipped records leave a line in the Workbench log",/^2\.627\.0 - Skipped records leave a line in the Workbench log$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.627.0'&&/CACHE\s*=\s*'plumb-v2\.627\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9335,6 +9335,27 @@ t('F1 a day log whose date is not a date is not taken',!$("P().logs.some(functio
 $("__bs.fire('bsC','logs',[{key:'d20261202',data:{date:'2026-12-02',t:9,text:'drywall day',share:false}}]);true");
 t('F1 a normal day log is still taken',$("P().logs.some(function(l){return l.text==='drywall day'&&l.date==='2026-12-02';})"));
 t('F1 nothing from the pull ran as script',$("window.__f1x===undefined&&window.__f1y===undefined&&window.__f1z===undefined&&window.__f1w===undefined"));
+/* Audit follow-up 8 (PR 333): a record left out on a pull leaves one quiet line in the Workbench event log, so a real record
+   that fails the check does not vanish with no sign. One line per pull, nothing when every record was taken, no words on screen. */
+const f1Skips=()=>JSON.parse($("JSON.stringify((state.eventLog||[]).filter(function(e){return e.type==='syncSkipped';}))"));
+const f1Rec=(key,extra)=>({key:key,data:Object.assign({id:key,cap:'crew note '+key,area:'Whole House',crew:'Framing',issue:false,sw:'dove',t:9,day:0,share:false,by:'Pat'},extra||{})});
+const f1Before=f1Skips().length;
+$(TON);
+$("__bs.fire('bsC','items',"+JSON.stringify([f1Rec('f1doc2',{id:'76x'}),f1Rec('bad id;x'),f1Rec('76',{id:76,photoUrl:'https://evil.test/a.jpg'}),f1Rec('77',{id:77})])+");true");
+const f1Toasts=JSON.parse($(TOFF));
+const f1After=f1Skips();
+t('F1 a pull that leaves records out writes one line in the event log',f1After.length===f1Before+1,JSON.stringify(f1After.slice(f1Before)));
+const f1Line=(f1After[f1After.length-1]||{}).detail||'';
+t('F1 the line counts the records left out and the one kept without a bad part',/^2 records skipped, 1 record kept with a part left off \(items, house bsC\)$/.test(f1Line),f1Line);
+t('F1 the good records in that pull are still taken',f1Has('76')&&f1Has('77')&&!f1Has('76x'),$("JSON.stringify(P().items.map(function(i){return i.id;}))"));
+t('F1 a record left out puts no words on the screen',f1Toasts.length===0,JSON.stringify(f1Toasts));
+$("__bs.fire('bsC','logs',[{key:'d20261203x',data:{date:'2026-12-03',t:9,text:'wrong number',share:false}}]);true");
+const f1Log=f1Skips();
+t('F1 a day log left out writes its own one line',f1Log.length===f1Before+2&&(f1Log[f1Log.length-1]||{}).detail==='1 record skipped (logs, house bsC)',JSON.stringify(f1Log.slice(f1Before)));
+const f1Clean=f1Skips().length;
+$("__bs.fire('bsC','items',"+JSON.stringify([f1Rec('78',{id:78}),f1Rec('79',{id:79,photoUrl:STORE})])+");true");
+$("__bs.fire('bsC','logs',[{key:'d20261204',data:{date:'2026-12-04',t:9,text:'trim day',share:false}}]);true");
+t('F1 a pull where every record is taken writes nothing in the event log',f1Skips().length===f1Clean&&f1Has('78')&&f1Has('79'),JSON.stringify(f1Skips().slice(f1Clean)));
 S('bad-signal');
 
 // put everything back
@@ -9657,8 +9678,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.620.0 - Homeowner history leaves out deleted drafts with no apostrophe, semicolon or backslash",/^2\.620\.0 - Homeowner history leaves out deleted drafts/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.620.0'&&/CACHE\s*=\s*'plumb-v2\.620\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
+t("11: version starts 2.627.0 - Skipped records leave a line in the Workbench log with no apostrophe, semicolon or backslash",/^2\.627\.0 - Skipped records leave a line in the Workbench log/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.627.0'&&/CACHE\s*=\s*'plumb-v2\.627\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800273600000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
