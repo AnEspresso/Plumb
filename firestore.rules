@@ -733,6 +733,34 @@ service cloud.firestore {
                     || (ch.hasOnly(['voidedAt', 'voidReason', 'voidedBy']) && rec().get('voidedAt', null) == null
                         && recNew().get('voidReason', '') is string && recNew().get('voidReason', '').size() > 0)));
         }
+        /* MB6 (launch audit 2026-12-16; Peter, Dec 19): a read-only house (bill.open false) still lets a builder with money
+           close out the books: record a payment, void a payment or an invoice, and free the selection and payment stage a
+           voided invoice had billed. Nothing else: no new invoice, no new charge or credit, no edit. Payments stay add-only
+           and voids stay with their reason (invLockedOk, pmtUpdateOk). These apply only when the house is read-only; the
+           open-house lines below are unchanged. */
+        function shutMoneyOk() {
+          return signedIn() && sScoped() && site().get('bill', {}).get('open', true) == false && moneyOk() && moneyStampOk();
+        }
+        function invCloseOk() {
+          let n = recNew();
+          let o = rec();
+          return o.get('status', 'draft') != 'draft'
+            && n.get('items', []) == o.get('items', [])
+            && n.diff(o).affectedKeys().hasOnly(['payments', 'status', 'paidAt', 'voidedAt', 'voidReason', 'voidedBy', 'totalC'])
+            && invLockedOk(n, o);
+        }
+        function selmFreeOk() {
+          return rec().get('invoicedIn', null) != null
+            && recNew().diff(rec()).affectedKeys().hasOnly(['invoicedIn'])
+            && (recNew().get('invoicedIn', null) == null || recNew().invoicedIn is string);
+        }
+        function drawFreeOk() {
+          let n = recNew();
+          let o = rec();
+          return o.get('status', 'open') == 'billed' && n.get('status', '') == 'open'
+            && n.get('invoiceId', null) == null && n.get('billedAt', null) == null
+            && n.diff(o).affectedKeys().hasOnly(['status', 'invoiceId', 'billedAt', 'hist']);
+        }
         function outerOk() {
           return request.resource.data.keys().hasOnly(['data', 'updatedAt', 'updatedBy', 'byUid', 'at', 'tappedAt', 'appV'])
             && request.resource.data.keys().hasAll(['data', 'byUid', 'at', 'appV']);
@@ -1183,6 +1211,14 @@ service cloud.firestore {
         allow create: if recordColl == 'crewoff' && signedIn() && sScoped() && sOpen() && offWriteOk();
         allow update: if recordColl == 'crewoff' && signedIn() && sScoped() && sOpen() && offWriteOk() && offMine();   /* only its own, and it stays its own */
         allow delete: if recordColl == 'crewoff' && signedIn() && sScoped() && sOpen() && offMine();   /* the crew takes it back */
+
+        /* MB6: the read-only house's close-out (shutMoneyOk above), on its own lines with their own expression budget */
+        allow create: if recordColl == 'pmts' && shutMoneyOk();
+        allow update: if recordColl in ['inv', 'pmts', 'selm', 'draws'] && shutMoneyOk() && (
+          (recordColl == 'inv' && invCloseOk())
+          || (recordColl == 'pmts' && pmtUpdateOk())
+          || (recordColl == 'selm' && selmFreeOk())
+          || (recordColl == 'draws' && drawFreeOk()));
       }
     }
 
