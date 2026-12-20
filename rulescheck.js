@@ -2775,6 +2775,100 @@ async function main() {
       for (const [w, s] of [['builder', st.builder], ['homeowner', st.client]])
         await INV(`billing (6) ${w} still downloads a photo from a read-only house`, getBytes(ref(s, 'live/sites/billLocked/photos/keep1')), true);
     }
+
+    /* (7) MB6 (launch audit, money and billing, 2026-12-16; Peter's decision 12/19): on a read-only house a builder with
+       money still closes out the books. They record a payment (on an invoice or on its own), void a payment, void an
+       invoice, and free the selection and payment stage that a voided invoice had billed. Nothing else: no new invoice, no
+       new charge or credit, no edit, and a teammate without money, a crew and a homeowner get nothing new. History stays
+       add-only and in whole cents. Each step runs on twin houses: the open one proves the fixture, the read-only one is
+       the change. */
+    const B7 = (data) => Object.assign({ data, updatedAt: 7, updatedBy: 'devB' }, A2S(U.builder));
+    const inv7 = (over) => Object.assign({ id: 'inv_s1', no: 'INV-007', title: 'Framing draw', due: '',
+      items: [{ label: 'Framing draw', amount: 18500, amountC: 1850000 }], total: 18500, totalC: 1850000,
+      status: 'sent', t: 1791000000000, sentBy: 'Dean Walsh', payments: [] }, over || {});
+    const void7 = (over) => inv7(Object.assign({ id: 'inv_v1', no: 'INV-008', title: 'Selections', items: [{ label: 'Tile', amount: 850, amountC: 85000 }],
+      total: 850, totalC: 85000 }, over || {}));
+    const draft7 = (over) => Object.assign({ id: 'inv_d1', title: 'Next draw', items: [], total: 0, status: 'draft' }, over || {});
+    const stage7 = (over) => Object.assign({ id: 'dr_b', order: 1, title: 'Framing', amountC: 85000, note: '', status: 'billed',
+      invoiceId: 'inv_v1', billedAt: 1 }, over || {});
+    const selm7 = (over) => Object.assign({ selId: 'k1', price: 850, allowance: 1200, cost: 640, costLineId: 'cl_tile', invoicedIn: 'inv_v1' }, over || {});
+    const loose7 = (over) => Object.assign({ id: 'pm_l1', label: 'Deposit', amount: 2000, amountC: 200000, date: '2031-06-03' }, over || {});
+    const P1 = { id: 'pm_1', amount: 5000, amountC: 500000, date: '2031-06-03', note: 'Check 1042' };
+    const P2 = { id: 'pm_2', amount: 13500, amountC: 1350000, date: '2031-06-04', note: '' };
+    const P2v = Object.assign({}, P2, { voidedAt: 8, voidReason: 'Check bounced', voidedBy: 'Dean Walsh' });
+    const H7 = [['billOpenP', 'an open house'], ['billLockP', 'a read-only house']];
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      for (const [h] of H7) {
+        await setDoc(doc(sdb, `sites/${h}`), bhouse(h, { org: 'orgBill', open: h === 'billOpenP' }));
+        const seed7 = (path, data) => setDoc(doc(sdb, `sites/${h}/${path}`), { data, updatedAt: 1, updatedBy: 'seed', byUid: U.builder, at: 1, appV: A2V });
+        await seed7('inv/inv_s1', inv7());
+        await seed7('inv/inv_v1', void7());
+        await seed7('inv/inv_d1', draft7());
+        await seed7('inv/inv_d2', draft7({ id: 'inv_d2' }));
+        await seed7('selm/k1', selm7());
+        await seed7('selm/k2', selm7({ selId: 'k2', invoicedIn: null }));
+        await seed7('draws/dr_b', stage7());
+        await seed7('draws/dr_o', stage7({ id: 'dr_o', order: 2, title: 'Drywall', amountC: 120000, status: 'open', invoiceId: null, billedAt: null }));
+      }
+    });
+    const W7 = (d, h, path, data, merge) => setDoc(doc(d, `sites/${h}/${path}`), B7(data), merge ? { merge: true } : undefined);
+    for (const [h, where] of H7) {
+      /* allowed on both: the close-out */
+      await INV(`MB6 (7) owner records a payment on a sent invoice on ${where}`, W7(db.builder, h, 'inv/inv_s1', inv7({ payments: [P1] })), true);
+      await INV(`MB6 (7) owner records the payment that pays it in full on ${where}`,
+        W7(db.builder, h, 'inv/inv_s1', inv7({ payments: [P1, P2], status: 'paid', paidAt: 7 })), true);
+      await INV(`MB6 (7) owner voids a payment with a reason, and the invoice reopens, on ${where}`,
+        W7(db.builder, h, 'inv/inv_s1', inv7({ payments: [P1, P2v], status: 'sent', paidAt: null })), true);
+      await INV(`MB6 (7) owner records a payment on its own (Record a payment) on ${where}`, W7(db.builder, h, 'pmts/pm_l1', loose7()), true);
+      await INV(`MB6 (7) the sync sends the same payment again on ${where}`, W7(db.builder, h, 'pmts/pm_l1', loose7(), true), true);
+      await INV(`MB6 (7) owner voids that payment with a reason on ${where}`,
+        W7(db.builder, h, 'pmts/pm_l1', loose7({ voidedAt: 9, voidReason: 'Entered twice', voidedBy: 'Dean Walsh' }), true), true);
+      await INV(`MB6 (7) owner voids a sent invoice with a reason on ${where}`,
+        W7(db.builder, h, 'inv/inv_v1', void7({ status: 'void', voidedAt: 9, voidReason: 'Billed twice' })), true);
+      await INV(`MB6 (7) owner frees the selection the voided invoice billed on ${where}`, W7(db.builder, h, 'selm/k1', selm7({ invoicedIn: null })), true);
+      await INV(`MB6 (7) owner frees the payment stage the voided invoice billed on ${where}`,
+        W7(db.builder, h, 'draws/dr_b', stage7({ status: 'open', invoiceId: null, billedAt: null, hist: [{ t: 9, by: 'Dean Walsh', what: 'Freed: INV-008 voided' }] })), true);
+      /* never allowed, open or read-only: history stays add-only */
+      await INV(`MB6 (7) changing a recorded payment's amount DENIED on ${where}`,
+        W7(db.builder, h, 'inv/inv_s1', inv7({ payments: [Object.assign({}, P1, { amount: 1, amountC: 100 }), P2v] })), false);
+      await INV(`MB6 (7) dropping a recorded payment DENIED on ${where}`, W7(db.builder, h, 'inv/inv_s1', inv7({ payments: [P1] })), false);
+      await INV(`MB6 (7) voiding a payment with no reason DENIED on ${where}`,
+        W7(db.builder, h, 'inv/inv_s1', inv7({ payments: [Object.assign({}, P1, { voidedAt: 10 }), P2v] })), false);
+      await INV(`MB6 (7) taking back the void on a payment DENIED on ${where}`, W7(db.builder, h, 'inv/inv_s1', inv7({ payments: [P1, P2] })), false);
+      await INV(`MB6 (7) taking back the void on an invoice DENIED on ${where}`, W7(db.builder, h, 'inv/inv_v1', void7()), false);
+      await INV(`MB6 (7) changing a payment on its own DENIED on ${where}`,
+        W7(db.builder, h, 'pmts/pm_l1', loose7({ amount: 20, amountC: 2000, voidedAt: 9, voidReason: 'Entered twice', voidedBy: 'Dean Walsh' })), false);
+      await INV(`MB6 (7) deleting a payment DENIED on ${where}`, deleteDoc(doc(db.builder, `sites/${h}/pmts/pm_l1`)), false);
+      for (const [w, d, uid] of [['teammate without money', db.builder2, U.builder2], ['crew', db.sub, U.sub], ['homeowner', db.client, U.client]]) {
+        const stamp = Object.assign({ updatedAt: 7, updatedBy: 'devX' }, A2S(uid));
+        await INV(`MB6 (7) ${w} DENIED recording a payment on ${where}`, setDoc(doc(d, `sites/${h}/pmts/pm_x`), Object.assign({ data: loose7({ id: 'pm_x' }) }, stamp)), false);
+        await INV(`MB6 (7) ${w} DENIED recording a payment on an invoice on ${where}`,
+          setDoc(doc(d, `sites/${h}/inv/inv_s1`), Object.assign({ data: inv7({ payments: [P1, P2v, { id: 'pm_x', amount: 1, amountC: 100, date: '2031-06-05', note: '' }] }) }, stamp)), false);
+      }
+      await INV(`MB6 (7) a payment with no person or server time on it DENIED on ${where}`,
+        setDoc(doc(db.builder, `sites/${h}/pmts/pm_ns`), { data: loose7({ id: 'pm_ns' }), updatedAt: 7, updatedBy: 'devB' }), false);
+    }
+    /* the rest stays locked on a read-only house; each write is first shown allowed on the open twin */
+    const lock7 = async (what, run) => {
+      await INV(`MB6 (7) owner ${what} on an open house`, run('billOpenP'), true);
+      await INV(`MB6 (7) owner DENIED: ${what} on a read-only house`, run('billLockP'), false);
+    };
+    await lock7('starts a new invoice', (h) => W7(db.builder, h, 'inv/inv_n1', draft7({ id: 'inv_n1' })));
+    await lock7('edits a draft invoice', (h) => W7(db.builder, h, 'inv/inv_d1', draft7({ title: 'Renamed draw' })));
+    await lock7('deletes a draft invoice', (h) => deleteDoc(doc(db.builder, `sites/${h}/inv/inv_d2`)));
+    await lock7('adds a credit to a sent invoice', (h) => W7(db.builder, h, 'inv/inv_s1', inv7({ payments: [P1, P2v],
+      items: [{ label: 'Framing draw', amount: 18500, amountC: 1850000 }, { label: 'Credit', amount: -500, amountC: -50000, adj: true }], total: 18000, totalC: 1800000 })));
+    await lock7('changes another field (a note) on a voided invoice', (h) => W7(db.builder, h, 'inv/inv_v1',
+      void7({ status: 'void', voidedAt: 9, voidReason: 'Billed twice', msg: 'Call me' })));
+    await lock7('changes a selection price', (h) => W7(db.builder, h, 'selm/k2', selm7({ selId: 'k2', invoicedIn: null, price: 900 })));
+    await lock7('puts a free selection on an invoice', (h) => W7(db.builder, h, 'selm/k1', selm7({ invoicedIn: 'inv_s1' })));
+    await lock7('changes the amount of an open payment stage', (h) => W7(db.builder, h, 'draws/dr_o',
+      stage7({ id: 'dr_o', order: 2, title: 'Drywall', amountC: 130000, status: 'open', invoiceId: null, billedAt: null })));
+    await lock7('bills an open payment stage', (h) => W7(db.builder, h, 'draws/dr_o',
+      stage7({ id: 'dr_o', order: 2, title: 'Drywall', amountC: 130000, status: 'billed', invoiceId: 'inv_s1', billedAt: 11 })));
+    await lock7('adds a payment stage', (h) => W7(db.builder, h, 'draws/dr_n',
+      stage7({ id: 'dr_n', order: 3, title: 'Trim', amountC: 50000, status: 'open', invoiceId: null, billedAt: null })));
   }
 
   /* ---------- report ---------- */
