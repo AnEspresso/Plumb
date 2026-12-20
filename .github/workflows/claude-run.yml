@@ -149,8 +149,36 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Node 24, the Node the functions run on (functions/package.json engines) and one the root test packages support: the
+      # functions packages below are installed so npm run test:rules and npm run fncheck work in the run
+      # (scripts/harness-tests/workflowNodeEngines.test.js refuses a Node the lock files do not support).
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with: { node-version: '22' }
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      # The Firestore and Storage emulators need Java. Same Java and same cache key as rules.yml. The emulator is local to the runner:
+      # it reaches no Firebase project, and the Firebase command line itself stays denied to Claude (see --disallowedTools).
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with: { distribution: temurin, java-version: 21 }
+
+      - name: Cache the Firestore emulator
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-15.31.0
+
+      # One install step for both package sets, from their lock files, so npm run test:rules, npm run fncheck and npm run guard
+      # work at once. puppeteer's browser download is skipped: the rules suite never opens Chrome.
+      - name: Install the packages (root test packages and the functions packages, once)
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: |
+          npm ci --no-audit --no-fund
+          (cd functions && npm ci --no-audit --no-fund)
 
       - name: Remember where main is, and start the run branch
         id: start
@@ -245,6 +273,21 @@ jobs:
               QA workflow, split into 4 parallel shards, and gates the pull request there, so do not run it
               yourself. This line replaces the sim line in CLAUDE.md for runs. To prove a new sim check fails on
               the old code and passes on the fix, run only the shard that holds it: node scripts/simShard.js N/4.
+            - Before you push, run ONE fast check in the foreground and fix what it reports: npm run guard -- --title "<your
+              pull request title>". It runs the same steps as the pull request guard check (workflow guard, no tracked
+              symlinks, every harness test, release check, suppression ratchet, fix needs a check), plus npm run fncheck
+              when a file under functions/ changed and npm run test:rules when a rules file or rulescheck.js changed.
+              Also run the targeted checks for the files you touched (the test for each script you edited). A push that
+              fails guard costs a whole retry run, so push only when it passes.
+            - If you touch an interactive control (a button, a tap row, an Exit or Close), keep its tap target at least
+              48px high and wide (44px only in tight grids like calendar days). The engines check failed #344 on a
+              47x48 Exit button.
+            - Keep every app/** change on the run branch you push. QA (the sim, browsers and engines) starts only when
+              the push changes a file under app/, package.json or its own workflow; #337 changed no app file, so QA
+              never ran on it. Do not push a branch that leaves out the app files the pull request is about.
+            - To test firestore.rules, run npm run test:rules (the same rules suite CI runs, on the local emulator).
+              The firebase command itself stays denied. Never deploy, never publish rules, and a rules change needs a
+              brief from Peter and its own pull request.
             - Commit your work, then push with exactly: git push origin ${{ steps.plan.outputs.name }}
             - Then open one pull request: gh pr create --base main --head ${{ steps.plan.outputs.name }} --title "..." --body "..."
               End the body with a one-line answer to "Is this how Lauren Tan would fix it?"

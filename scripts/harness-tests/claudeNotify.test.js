@@ -62,6 +62,7 @@ const EXPECT = {
   gate_refused:     { pushes: [['gate_refused', 'Claude run not started', 4]], wakes: [] },
   unreadable:       { pushes: [['unreadable', 'Claude run ended', 4]], wakes: [] },
   pr_open:          { pushes: [], wakes: ['pr_open'] },   // 12/16 4:11 PM: every finished run wakes the coordinator once
+  pr_open_checks_running: { pushes: [], wakes: [] },      // 12/20/2026: no pr_open wake while the checks are still running (claudeNotifyPrOpen.test.js)
   not_claude:       { pushes: [], wakes: [] },
   // 12/16 6:30 PM ET: "Claude is idle" is sent by the hourly sweep after 20 quiet minutes, never at a run end
   idle_nothing:     { pushes: [['idle', 'Claude is idle', 3]], wakes: [] },

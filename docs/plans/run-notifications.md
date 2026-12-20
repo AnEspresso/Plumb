@@ -37,7 +37,7 @@ Priorities by day: 3 normal, 4 high, 2 low. From 10 PM to 6 AM Detroit every pus
 | Cancelled before it started (a person, or a newer queued run took its place) | "Run cancelled before it started" (4) | no |
 | Label start stopped by the gate | "Claude run not started" (4) | no |
 | Run ended, GitHub would not say how | "Claude run ended", open the run (4) | no |
-| Run ended with a PR | none here: the checks row sends | yes, `pr_open` (12/16 4:11 PM: once per run id, so the run is followed through) |
+| Run ended with a PR | none here: the checks row sends | yes, `pr_open`, once per run id, only when its checks are already pass or fail (12/16 4:11 PM: so the run is followed through). While the checks are still running: no wake (12/20: the checks row or the idle wake follows) |
 | **Idle queue**: nothing queued or running for 20 minutes (hourly sweep, 12/16; was any run end) | "Claude is idle" + what it waits on (3) | `idle` when a pull request waits on the coordinator (a green draft, a conflict, failed checks), once per waiting set; also checked when checks finish and by the hourly sweep (no push then). Folded into another wake sent in the same pass. None at the end of a review, a queued retry or a usage-limit stop |
 | Queued over 15 min, nothing running (sweep) | "Run has not started" (4) | no |
 | In progress over 95 min, past the 90 min limit (sweep) | "Run is stuck", cancel it in Actions (4) | no |
@@ -46,7 +46,7 @@ Priorities by day: 3 normal, 4 high, 2 low. From 10 PM to 6 AM Detroit every pus
 | An event alert the notifier missed (sweep) | the same alert, titled "Late: ...", unless the earlier pass already delivered it (a job annotation on that notify run says so) | as the original row, never a second wake for the same run id |
 | Run stopped at the usage limit (notify-build-2) | "Claude hit its usage limit: <item>" with the reset time in Detroit (4); never retried; a "blocked until T" request is kept and claude-resume.yml starts it after T | no (the ping note says do not relaunch) |
 | Run could not sign in (notify-build-2) | "Claude could not sign in: <item>", renew the login token (4); never retried | no |
-| Run ended with a PR but tool calls were denied | "Claude was denied N tool calls: <item>" (4); the checks row still sends | yes, `pr_open` |
+| Run ended with a PR but tool calls were denied | "Claude was denied N tool calls: <item>" (4); the checks row still sends | yes, `pr_open`, only when its checks are already pass or fail (12/20) |
 | A stop with denied tool calls | the same row as above, with "Claude was denied N tool calls" added to the message | as the row |
 | Failed or no-PR run with the automatic retry queued | the same row, with "An automatic retry is queued" added | **no**, so the coordinator does not relaunch the retry |
 | Queued over 10 minutes, even while another run is in progress (sweep) | "Run has not started": no runner, Actions minutes used up, or workflow disabled (4). A run GitHub holds behind another of its group ("pending") is normal | no |

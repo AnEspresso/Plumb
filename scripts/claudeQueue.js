@@ -29,6 +29,7 @@ const planner = require('./claudeIssuePlan.js');
 const notify = require('./claudeNotify.js');
 const reportOnly = require('./lib/reportOnly.js');
 const { inputsBody, refusalWhy } = require('./lib/dispatchInputs.js');
+const { standaloneWhy } = require('./lib/stackRule.js');
 
 const R = L.RULES;
 const MIN = 60000;
@@ -235,11 +236,13 @@ function step(state0, facts, now) {
       waiting().forEach((i) => closeOut(i, msg, true));
       break;
     }
-    // Where it starts from. An app item stacks on the last app item that finished ready.
+    // Where it starts from. An app item stacks on the last app item that finished ready. The stack guardrail (Peter,
+    // 12/20/2026, scripts/lib/stackRule.js): a standalone item (payments or billing, auth, rules, unapproved copy) starts
+    // from main, and no item is ever stacked on one.
     let base = 'main'; let stackedOn = 0;
     if (retry) { base = pick.headBranch || pick.base || 'main'; stackedOn = pick.stackedOn || 0; }
-    else if (pick.kind === 'app') {
-      const prev = items.filter((i) => i.n < pick.n && i.kind === 'app' && i.state === 'ready' && i.headBranch).pop();
+    else if (pick.kind === 'app' && !pick.standalone) {
+      const prev = items.filter((i) => i.n < pick.n && i.kind === 'app' && !i.standalone && i.state === 'ready' && i.headBranch).pop();
       if (prev) { base = prev.headBranch; stackedOn = prev.n; }
     }
     pick.state = 'starting'; pick.attempt = pick.attempt + 1; pick.base = base; pick.stackedOn = stackedOn; pick.dispatchedAt = now; pick.model = model; if (retry) pick.effort = R.retryEffort;
@@ -374,6 +377,7 @@ async function startForm(env, d, api, repo, ledgers) {
       base.model = p.model; base.effort = p.effort;
       const filesPart = (String(issue.body || '').split(/^#{1,6}\s+/m).find((x) => /^files?\b/i.test(x)) || '');
       base.kind = /(^|[\s`'"(,])app\//.test(filesPart) ? 'app' : 'other';
+      const solo = standaloneWhy(issue); if (solo) base.standalone = solo;
       prompts[number] = filesPart;
     } else { base.state = 'not_started'; base.reason = why; }
     items.push(base);
@@ -407,7 +411,7 @@ function planReport(d, items, w, usage, weekly, filesText) {
   items.forEach((i) => {
     const cost = i.state === 'not_started' ? 0 : usage.estimate * (i.model === 'opus' ? R.opusWeight : 1);
     total += cost;
-    d.log(`  ${i.n}. issue ${i.issue} "${i.title}": ${i.state === 'not_started' ? 'would be skipped: ' + i.reason : `${i.model}, ${i.effort}, ${i.kind === 'app' ? 'app item (stacks on the one before it)' : 'not an app item (starts from main)'}`}`);
+    d.log(`  ${i.n}. issue ${i.issue} "${i.title}": ${i.state === 'not_started' ? 'would be skipped: ' + i.reason : `${i.model}, ${i.effort}, ${i.standalone ? `standalone, starts from main: ${i.standalone}` : i.kind === 'app' ? 'app item (stacks on the one before it)' : 'not an app item (starts from main)'}`}`);
   });
   const apps = items.filter((i) => i.state !== 'not_started' && filesText[i.issue] !== undefined);
   const paths = (n) => (String(filesText[n] || '').match(/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+/g) || []);
@@ -470,6 +474,10 @@ async function startItem(ctx, a) {
   const missing = gate.missingSections(issue.body);
   if (missing.length) { it.state = 'not_started'; it.reason = `The brief is missing: ${missing.join(', ')}.`; d.log(`queue: item ${it.n}: ${it.reason}`); return true; }
   if (names.some((x) => RISKY_LABELS.includes(x)) && !APPROVED.test(issue.body || '')) { it.state = 'not_started'; it.reason = 'It touches money, sync, security rules, auth or offline, which need a brief from Peter.'; return true; }
+  // The stack guardrail again, on the brief as it is now (a label may have been added since the form was read): a
+  // standalone item never starts on top of another item's branch, and its first try starts from main.
+  const solo = standaloneWhy(issue);
+  if (solo) { it.standalone = solo; if (a.attempt === 1 && (a.stackedOn || a.base !== 'main')) { d.log(`queue: item ${it.n} stands alone (${solo}), so it starts from main, not from item ${a.stackedOn}`); a.base = 'main'; a.stackedOn = 0; it.base = 'main'; it.stackedOn = 0; } }
   const p = planner.plan({ number: it.issue, title: issue.title, body: issue.body, labels: issue.labels });
   let prompt = p.prompt + '\n\n' + digest.digestRule();
   if (a.attempt > 1) prompt = retryPrompt(prompt, it.failure);
@@ -502,7 +510,7 @@ async function finalizeRun(ctx, f) {
   const { d, repo, api, state } = ctx;
   const now = d.now();
   const items = state.items.map((it) => {
-    const x = { n: it.n, issue: it.issue, title: it.title, state: it.state, kind: it.kind, reason: it.reason, retried: it.retried, stackedOn: it.stackedOn || 0, pr: null };
+    const x = { n: it.n, issue: it.issue, title: it.title, state: it.state, kind: it.kind, reason: it.reason, retried: it.retried, stackedOn: it.stackedOn || 0, standalone: it.standalone || '', pr: null };
     if (it.pr) {
       const live = api.prFor(it.headBranch || '') || {};
       x.pr = { number: it.pr.number, url: it.pr.url, title: it.pr.title, body: live.body || '', checks: 'pass', version: it.version, files: it.files };
@@ -527,4 +535,4 @@ if (require.main === module) {
     DAY_OFF: process.env.DAY_OFF, MODE: process.env.MODE, WEEKLY_MINUTES: process.env.WEEKLY_MINUTES, PING_URL: process.env.PING_URL,
   }).then((c) => process.exit(c), (e) => { console.log('queue: failed unexpectedly: ' + String(e && e.message || e)); process.exit(1); });
 }
-module.exports = { step, run, parseItems, resolveWindow, weightedMinutes, computeOverlaps, retryPrompt, observe, nextAt, detroitInstant, budgetOk };
+module.exports = { step, run, standaloneWhy, parseItems, resolveWindow, weightedMinutes, computeOverlaps, retryPrompt, observe, nextAt, detroitInstant, budgetOk };

@@ -66,6 +66,7 @@ function validate(x) {
       reason: str(it.reason, 400), failure: str(it.failure, 1500), retried: it.retried === true, files: Array.isArray(it.files) ? it.files.map((f) => str(f, 200)).slice(0, 300) : [],
       stackedOn: Number.isInteger(it.stackedOn) ? it.stackedOn : 0, version: str(it.version, 20), minutes: finite(it.minutes) ? it.minutes : 0,
     };
+    if (it.standalone) out.standalone = str(it.standalone, 300);   // the stack guardrail's reason (scripts/lib/stackRule.js)
     if (it.runId != null) { if (!/^[0-9]{1,20}$/.test(String(it.runId))) return null; out.runId = String(it.runId); }
     if (it.label != null) { if (!/^[A-Za-z0-9._-]{1,80}$/.test(String(it.label))) return null; out.label = String(it.label); }
     if (Number.isInteger(it.startRefusals) && it.startRefusals > 0 && it.startRefusals <= RULES.maxStartRefusals) out.startRefusals = it.startRefusals;
