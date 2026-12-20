@@ -8939,8 +8939,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.618.0 and QuickBooks amounts in whole cents and the right day",/^2\.618\.0 - QuickBooks amounts in whole cents and the right day$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.618.0'&&/CACHE\s*=\s*'plumb-v2\.618\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.619.0 and QuickBooks connects only for the login that started it",/^2\.619\.0 - QuickBooks connects only for the login that started it$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.619.0'&&/CACHE\s*=\s*'plumb-v2\.619\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9648,8 +9648,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.618.0 - QuickBooks amounts in whole cents and the right day with no apostrophe, semicolon or backslash",/^2\.618\.0 - QuickBooks amounts in whole cents and the right day/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.618.0'&&/CACHE\s*=\s*'plumb-v2\.618\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
+t("11: version starts 2.619.0 - QuickBooks connects only for the login that started it with no apostrophe, semicolon or backslash",/^2\.619\.0 - QuickBooks connects only for the login that started it/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.619.0'&&/CACHE\s*=\s*'plumb-v2\.619\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -12114,6 +12114,70 @@ await (async function(){
     fileToImg=o.fns.fileToImg;canvasBlob=o.fns.canvasBlob;idbPut=o.fns.idbPut;HTMLCanvasElement.prototype.getContext=o.gc;URL.createObjectURL=o.co;URL.revokeObjectURL=o.ro;
     concernPhotoId=null;ideaPhotoId=null;_clientHold=null;document.getElementById('clientview').classList.remove('show');
     delete window.__h30;delete window.__h30pick;delete window.__h30house;delete window.__h30q;delete window.__h30del;persist();return true;})()`);
+})();
+
+S('F8 QuickBooks connect finishes only for the login that started it');
+// ── F8 / L5 (launch audit 2026-12-16): the QuickBooks callback no longer connects. It sends the browser that signed in to
+// Intuit back to SitePlumb with #qbfinish=<one-time key>, and the app finishes with its own sign-in (qbFinish). The server
+// refuses any other login (functions/qbFinish.test.js). Here: the app takes the key out of the address at once, waits for a
+// real account (not signed out, not anonymous), sends the key once, and says plainly what happened.
+await (async function(){
+  const K='0123456789abcdef0123456789abcdef01234567';
+  $(`window.__f8={fn:fnCall,fb:window.firebase,calls:[]};window.__f8user=null;
+    window.firebase=Object.assign({},window.firebase||{},{auth:function(){return {currentUser:window.__f8user};}});
+    window.__f8reply={ok:true,company:'Hollis Homes LLC',env:'sandbox'};
+    fnCall=function(n,d){window.__f8.calls.push([n,d]);return Promise.resolve(window.__f8reply);};
+    qbRefreshStatus=(function(k){window.__f8qrs=k;return function(){};})(qbRefreshStatus);
+    sessionStorage.removeItem(QB_FINISH_SS);true`);
+  const pend=()=>$("(function(){var v=qbFinishPending();return v?v.key:null;})()");
+  const info=()=>$("document.getElementById('infoScrim').classList.contains('show')?document.getElementById('infoBody').textContent:''");
+  try{
+    t('F8 the finish helpers exist',$("typeof qbFinishFromHash==='function'&&typeof qbFinishTry==='function'&&typeof qbFinishWatch==='function'")===true);
+    /* junk never becomes a key */
+    for(const h of ['#qbfinish=../qb/u','#qbfinish='+K+'x','#other=1','','#qbfinish='+K.toUpperCase()]){
+      t('F8 a hash that is not a finish key is ignored: '+JSON.stringify(h),$("qbFinishFromHash("+JSON.stringify(h)+")")===false&&pend()===null);
+    }
+    /* the key comes out of the address at once */
+    $("history.replaceState(null,'','/app/#qbfinish="+K+"');true");
+    t('F8 setup: the address carries the key',/qbfinish=/.test($("location.href")));
+    t('F8 a finish key in the address is taken',$("qbFinishFromHash(location.hash)")===true&&pend()===K);
+    t('F8 and the key leaves the address bar and history',!/qbfinish/.test($("location.href"))&&$("location.pathname")==='/app/',$("location.href"));
+    /* signed out, or an anonymous sign-in: wait, send nothing */
+    t('F8 signed out: waits and sends nothing',await $("qbFinishTry()")==='wait'&&$("__f8.calls.length")===0&&pend()===K);
+    $("window.__f8user={uid:'anon1',isAnonymous:true};true");
+    t('F8 an anonymous sign-in is not an account: waits and sends nothing',await $("qbFinishTry()")==='wait'&&$("__f8.calls.length")===0&&pend()===K);
+    /* another login: the server says other-login, the app says so plainly and keeps nothing */
+    $("window.__f8user={uid:'uOther',isAnonymous:false};window.__f8reply={ok:false,reason:'other-login'};true");
+    t('F8 another login: the server reason comes back',await $("qbFinishTry()")==='other-login');
+    t('F8 another login: the key went to qbFinish once, and nothing else',$("JSON.stringify(__f8.calls)")===JSON.stringify([['qbFinish',{key:K}]]),$("JSON.stringify(__f8.calls)"));
+    t('F8 another login: the key is gone from the phone',pend()===null);
+    t('F8 another login: the app says a different login started it and nothing was connected',info().indexOf($("QB_FINISH_WORDS.otherLogin"))>=0&&info().indexOf($("QB_FINISH_WORDS.again"))>=0,info());
+    t('F8 another login: the next try has nothing to send',await $("qbFinishTry()")==='none'&&$("__f8.calls.length")===1);
+    $("document.getElementById('infoScrim').classList.remove('show');true");
+    /* the builder who tapped Connect */
+    $("window.__f8.calls=[];window.__f8reply={ok:true,company:'Hollis Homes LLC',env:'sandbox'};qbFinishFromHash('#qbfinish="+K+"');true");
+    t('F8 same login: connected',await $("qbFinishTry()")==='done'&&$("__f8.calls.length")===1);
+    t('F8 same login: the toast says QuickBooks connected and names the company',/QuickBooks connected/.test($("document.getElementById('toast').textContent"))&&/Hollis Homes LLC/.test($("document.getElementById('toast').textContent")),$("document.getElementById('toast').textContent"));
+    t('F8 same login: no error sheet',info()==='');
+    /* a used or timed-out key */
+    $("window.__f8reply={ok:false,reason:'expired'};qbFinishFromHash('#qbfinish="+K+"');true");
+    t('F8 a timed-out key says so',await $("qbFinishTry()")==='expired'&&info().indexOf($("QB_FINISH_WORDS.expired"))>=0,info());
+    $("document.getElementById('infoScrim').classList.remove('show');true");
+    /* a key older than 5 minutes on the phone is dropped without asking the server */
+    $("window.__f8.calls=[];sessionStorage.setItem(QB_FINISH_SS,JSON.stringify({key:'"+K+"',at:Date.now()-QB_FINISH_WAIT_MS-1000}));true");
+    t('F8 a key older than 5 minutes is dropped and never sent',await $("qbFinishTry()")==='none'&&$("__f8.calls.length")===0&&pend()===null);
+    /* the server down: plain words, no raw error */
+    $("fnCall=function(){return Promise.reject(new Error('server 500'));};qbFinishFromHash('#qbfinish="+K+"');true");
+    t('F8 a server failure says QuickBooks did not connect, without the raw error',await $("qbFinishTry()")==='failed'&&info().indexOf($("QB_FINISH_WORDS.failed"))>=0&&!/500|server/.test(info()),info());
+    $("document.getElementById('infoScrim').classList.remove('show');true");
+    /* the old window message (any site could post it) is gone */
+    t('F8 the old window message listener is gone',!/addEventListener\('message',ev=>\{if\(ev&&ev\.data==='qb-connected'/.test(SRC));
+    const W=$("JSON.stringify(QB_FINISH_WORDS)");const WJ=JSON.parse(W);
+    t('F8 the new words are plain, without apostrophes or jargon, and marked as placeholders for Agency',Object.values(WJ).every(x=>typeof x==='string'&&x.length>0&&x.length<=160&&!/['\\;\u2019]/.test(x)&&!/token|OAuth|state|realm|fragment|hash|callback/i.test(x))&&/PLACEHOLDER WORDS, Agency to rewrite/.test(SRC.split('const QB_FINISH_WORDS')[1].split('\n').slice(0,6).join('\n')),W);
+  }catch(e){t('F8 the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+  $(`(function(){fnCall=__f8.fn;if(__f8.fb===undefined)delete window.firebase;else window.firebase=__f8.fb;qbRefreshStatus=__f8qrs;
+    sessionStorage.removeItem(QB_FINISH_SS);document.getElementById('infoScrim').classList.remove('show');history.replaceState(null,'','/');
+    delete window.__f8;delete window.__f8user;delete window.__f8reply;delete window.__f8qrs;return true;})()`);
 })();
 
 /* ════ REPORT ════ */

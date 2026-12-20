@@ -55,7 +55,7 @@ exports.qbConnect = onRequest(async (req, res) => {
   res.json({ result: { url: qbo.authorizeUrl(callbackUrl(), state) } });
 });
 
-/* ── QuickBooks: OAuth redirect target (no Firebase auth — state doc is the proof) ──
+/* ── QuickBooks: OAuth redirect target (no Firebase auth). The state doc proves which login started; qbFinish proves the same login finishes (F8) ──
    night 3: the URL is public, so most bad hits are the caller's mistake, not ours: a bot opening the bare URL
    (Dec 6, 2026), Intuit sending ?error=access_denied when the builder taps Cancel, a reload or link prefetch of a
    used sign-in link, a link left past 10 minutes. Those answer 4xx with the plain page and one WARNING line.
@@ -85,6 +85,20 @@ function qbFail(res, reason) {
 }
 function qbBad(res, reason, ctx) { logWarning('qbCallback', reason, ctx); qbFail(res, reason); }
 
+/* F8 / L5 (launch audit 2026-12-16): the callback above trusted the state document alone, so an Intuit sign-in link one
+   login started could be finished in another person's browser and save that person's QuickBooks company to the first
+   login. The callback no longer trades the code or saves anything. It parks the code under a fresh one-time finish key
+   (stored only as its SHA-256, in qbStates, which the rules close to every phone) and sends the browser to SitePlumb
+   with the key after # (a fragment never reaches a server and never rides in a Referer). The SitePlumb app in that
+   browser then calls qbFinish with its own sign-in, and the code is traded only when that login is the one that tapped
+   Connect. A browser signed in as anyone else, or not at all, cannot finish, and the login that started cannot finish
+   without the key that only went to the browser that signed in to Intuit.
+   Why not a cookie (the audit's first idea): qbConnect is a cross-site fetch from siteplumb.com to cloudfunctions.net,
+   so a cookie it sets is a third-party cookie, which iPhone Safari blocks. Every iPhone builder would fail to connect. */
+const QB_FINISH_MS = 5 * 60 * 1000; // Intuit's authorization code is short lived; past this the trade would fail anyway
+const qbFinishId = (key) => crypto.createHash('sha256').update(key).digest('hex'); // 64 hex, never a 40-hex state id
+function qbAppUrl() { return process.env.QB_APP_URL || 'https://siteplumb.com/app/'; }
+
 exports.qbCallback = onRequest(async (req, res) => {
   if (req.method !== 'GET') return qbBad(res.status(405), 'method');
   const q = req.query || {};
@@ -98,13 +112,38 @@ exports.qbCallback = onRequest(async (req, res) => {
   try {
     const sRef = db.collection('qbStates').doc(state);
     const sSnap = await sRef.get();
-    if (!sSnap.exists) return qbBad(res.status(400), 'unknown-state');
+    if (!sSnap.exists || sSnap.data().kind === 'finish') return qbBad(res.status(400), 'unknown-state');
     const { uid, ts } = sSnap.data();
     await sRef.delete(); // one use only, before anything can fail
     if (!(Date.now() - ts <= 10 * 60 * 1000)) return qbBad(res.status(400), 'expired-state');
-    const j = await qbo.exchangeCode(code, callbackUrl());
+    const key = crypto.randomBytes(20).toString('hex');
+    await db.collection('qbStates').doc(qbFinishId(key)).set({ kind: 'finish', uid, code, realmId, ts: Date.now() });
+    const to = qbAppUrl() + '#qbfinish=' + key;
+    res.status(303).set({ Location: to, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }).send(
+      qbPage('Finishing in SitePlumb', ['<a href="' + to + '" style="color:#E7DCC6">Open SitePlumb to finish connecting QuickBooks</a>']) + '</body>');
+  } catch (e) { logError('qbCallback', e); qbFail(res.status(500), 'server'); }
+});
+
+/* F8: the signed-in second half. Answers {ok:true, company, env} or {ok:false, reason} with reason one of bad-key,
+   unknown (used, made up, or never existed), expired, other-login. Only the Intuit trade or Firestore failing is a 500. */
+exports.qbFinish = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  const user = await requireUser(req, res); if (!user) return;
+  const no = (reason) => { logWarning('qbFinish', reason); res.json({ result: { ok: false, reason } }); };
+  const key = body(req).key;
+  if (typeof key !== 'string' || !QB_STATE.test(key)) return no('bad-key');
+  try {
+    const fRef = db.collection('qbStates').doc(qbFinishId(key));
+    const fSnap = await fRef.get();
+    if (!fSnap.exists || fSnap.data().kind !== 'finish') return no('unknown');
+    const f = fSnap.data();
+    /* claim it: delete with exists:true fails for the second of two finishes that both read it, so one trade only */
+    try { await fRef.delete({ exists: true }); } catch (e) { if (e && (e.code === 5 || /NOT_FOUND/.test(String(e.message)))) return no('unknown'); throw e; }
+    if (!(Date.now() - f.ts <= QB_FINISH_MS)) return no('expired');
+    if (f.uid !== user.uid) return no('other-login');
+    const j = await qbo.exchangeCode(f.code, callbackUrl());
     const t = {
-      realmId,
+      realmId: f.realmId,
       accessToken: j.access_token,
       refreshToken: j.refresh_token,
       expiresAt: Date.now() + (j.expires_in || 3600) * 1000,
@@ -112,11 +151,9 @@ exports.qbCallback = onRequest(async (req, res) => {
       env: qbo.qbEnv(),
     };
     t.company = await qbo.companyName(t);
-    await db.collection('qb').doc(uid).set(t);
-    res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }).send(
-      qbPage('QuickBooks connected ✓', ['You can close this window and return to SitePlumb.']) +
-      '<script>try{if(window.opener)window.opener.postMessage("qb-connected","*");}catch(e){}setTimeout(function(){try{window.close();}catch(e){}},1500);</script></body>');
-  } catch (e) { logError('qbCallback', e); qbFail(res.status(500), 'server'); }
+    await db.collection('qb').doc(user.uid).set(t);
+    res.json({ result: { ok: true, company: t.company || '', env: t.env } });
+  } catch (e) { logError('qbFinish', e); res.status(500).json({ error: 'QuickBooks did not connect' }); }
 });
 
 exports.qbStatus = onRequest(async (req, res) => {
