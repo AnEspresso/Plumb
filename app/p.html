@@ -581,8 +581,9 @@ function boot(){
     try{a.getToken(false).then(function(r){ck=(r&&r.token)?2:3;},function(){ck=3;});}catch(e){ck=3;}
   }
   function look(){
-    var d=db();
-    if(!d){if(Date.now()-t0>=Math.min(wait,4000)&&showOffline()){listen();return;}if(Date.now()-t0<wait){setTimeout(look,150);return;}fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load);return;}
+    /* 2.621.1: one clock read per look. Two reads let a turning millisecond skip the saved copy and say the packet will not open. */
+    var d=db(),el=Date.now()-t0;
+    if(!d){if(el>=Math.min(wait,4000)&&showOffline()){listen();return;}if(el<wait){setTimeout(look,150);return;}fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load);return;}
     d.collection("packets").doc(String(TOKEN)).get().then(function(x){
       if(x&&x.exists){_snap=x.data();if(_snap.revoked||_snap.siteDeleted){fail("This house is no longer on the book. Ask your builder if you still need the packet.");return;}if((_snap.expires||0)<Date.now()){fail("This link has expired. Reply to the text you got and your builder will send a fresh one.");return;}snapSave(_snap);paint();listen();return;}
       if(++tries<8&&Date.now()-t0<wait){setTimeout(look,350);return;}

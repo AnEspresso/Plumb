@@ -8980,8 +8980,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.621.0 and deleted notes wait 90 days in Recently deleted",/^2\.621\.0 - Deleted notes wait 90 days in Recently deleted$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.621.0'&&/CACHE\s*=\s*'plumb-v2\.621\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.621.1 and the crew packet offline copy opens every time",/^2\.621\.1 - Crew packet offline copy opens every time$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.621.1'&&/CACHE\s*=\s*'plumb-v2\.621\.1'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9699,8 +9699,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.621.0 - Deleted notes wait 90 days in Recently deleted with no apostrophe, semicolon or backslash",/^2\.621\.0 - Deleted notes wait 90 days in Recently deleted/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.621.0'&&/CACHE\s*=\s*'plumb-v2\.621\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
+t("11: version starts 2.621.1 - Crew packet offline copy opens every time with no apostrophe, semicolon or backslash",/^2\.621\.1 - Crew packet offline copy opens every time/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.621.1'&&/CACHE\s*=\s*'plumb-v2\.621\.1'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -10042,7 +10042,9 @@ await (async function(){
   const open=(tok,opts)=>new Promise(res=>{opts=opts||{};
     const dom=new JSDOM(PH,{runScripts:'dangerously',url:'https://sim.test/p.html?packet='+tok,pretendToBeVisual:true,beforeParse(w){
       w.matchMedia=q=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
-      w.__gpWaitMs=1;if(opts.fixture)w.__packetFixture=opts.fixture;
+      w.__gpWaitMs=opts.wait||1;if(opts.fixture)w.__packetFixture=opts.fixture;
+      /* tick: a clock where every read lands on a new millisecond (a busy phone, or two sims on one machine) */
+      if(opts.tick){const b=w.Date.now();let n=0;w.Date.now=()=>b+(++n);}
       Object.keys(opts.store||{}).forEach(k=>w.localStorage.setItem(k,opts.store[k]));}});
     setTimeout(()=>res(dom.window),opts.ms||700);});
   const store=w=>{const o={};for(let i=0;i<w.localStorage.length;i++){const k=w.localStorage.key(i);o[k]=w.localStorage.getItem(k);}return o;};
@@ -10058,6 +10060,11 @@ await (async function(){
   const off=await open('tokA',{store:st});
   const oh=off.document.getElementById('body').innerHTML.replace(/<script[\s\S]*?<\/script>/g,'');
   t('offline packet: no signal and no Firestore shows the saved packet with the quiet note',/1 Polish Ln/.test(oh)&&oh.indexOf('Offline copy · saved on this phone')>=0&&!!off.document.getElementById('gpOffline'),oh.slice(0,160));
+  /* 2.621.1: the flake behind QA on #350. One look read the clock twice, so a millisecond that turned between the two
+     reads skipped the saved copy and said This packet will not open. Here every read is a new millisecond. */
+  const tk=await open('tokA',{store:st,tick:true,wait:2});
+  const th=tk.document.getElementById('body').innerHTML.replace(/<script[\s\S]*?<\/script>/g,'');
+  t('offline packet: a clock that turns between two reads still shows the saved packet, never This packet will not open',/1 Polish Ln/.test(th)&&!!tk.document.getElementById('gpOffline')&&!/This packet will not open/.test(th),th.slice(0,160));
   t('offline packet: the offline view carries no planted price or amount',!/1,234\.56|123456|9999\.99|55555500|4242|3131/.test(oh));
   t('offline packet: nothing is queued for later',Object.keys(store(off)).every(k=>k==='plumb.packet.tokA'||k==='plumbGuestCal')&&!/outbox|queue/i.test(PH),(PH.match(/.{20}(outbox|queue).{20}/i)||[''])[0]);
   const other=await open('tokB',{store:st});
