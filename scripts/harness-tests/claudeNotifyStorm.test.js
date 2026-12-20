@@ -41,8 +41,9 @@ const pending = (m) => [{ name: 'qa', status: 'in_progress', conclusion: null, s
 const green = (m) => [{ name: 'qa', status: 'completed', conclusion: 'success', started_at: ago(m + 10), completed_at: ago(m) }];
 
 /* One finished Claude run that opened a draft pull request: run id, label, minutes since it ended. The checks are still running, so
- * the pull request waits on nothing and only its run-end wake (pr_open) is in play. */
-function addRunWithDraft(w, i, label, m) {
+ * the pull request waits on nothing. `checks` (default: still running) gives its check runs. Since 12/20 a run end whose checks are
+ * still running sends no pr_open wake, so the tests that need a run-end wake pass finished (green) checks. */
+function addRunWithDraft(w, i, label, m, checks) {
   const id = 600 + i;
   addRun(w, 'claude-run.yml', claudeRun(id, label, m));
   w.jobs[id] = [claudeJob(m)];
@@ -50,7 +51,7 @@ function addRunWithDraft(w, i, label, m) {
   w.refs.push(branch);
   const pr = { number: 331 + i, url: url(331 + i), title: `Overnight item ${i}`, isDraft: true, state: 'OPEN', headRefName: branch, headRefOid: sha(i), createdAt: ago(m + 2), mergeable: 'MERGEABLE', labels: [] };
   w.prs.push(pr);
-  w.checkRuns[pr.headRefOid] = pending(m);
+  w.checkRuns[pr.headRefOid] = checks ? checks(m) : pending(m);
   w.comments[pr.number] = [];
   return { id, pr };
 }
@@ -119,7 +120,7 @@ async function run(env, w, o) {
   /* ---------------- 2. Genuinely missed: at most one wake ---------------- */
   { // Nothing delivered for any of the 17 runs: the sweep still wakes the coordinator, ONCE, naming them.
     const w = emptyWorld(); prevSweep(w);
-    for (let i = 0; i < N; i++) addRunWithDraft(w, i, `overnight-${i}`, 10 + i * 2);
+    for (let i = 0; i < N; i++) addRunWithDraft(w, i, `overnight-${i}`, 10 + i * 2, green);
     const r = await sweep(w);
     t('17 run ends the notifier really missed: exactly ONE coordinator wake (a batched summary), never 17', r.wakes.length === 1, JSON.stringify(r.wakes.map((b) => b.status + ' ' + b.item)));
     const b = r.wakes[0] || {};
@@ -130,7 +131,7 @@ async function run(env, w, o) {
   }
   { // The one wake is refused: nothing is recorded, the phone is told once, and the next sweep tries again.
     const w = emptyWorld(); prevSweep(w);
-    for (let i = 0; i < 3; i++) addRunWithDraft(w, i, `overnight-${i}`, 10 + i * 2);
+    for (let i = 0; i < 3; i++) addRunWithDraft(w, i, `overnight-${i}`, 10 + i * 2, green);
     const r = await sweep(w, { hookFail: true });
     t('a refused batched wake: one attempt, the phone is told once, the step turns red, nothing is recorded as notified',
       r.hooks.length === 1 && r.posts.filter((p) => /Coordinator wake failed/.test(p.title)).length === 1 && r.res.code === 1 && !r.logs.some((l) => /^::notice title=siteplumb-notified::/.test(l)), JSON.stringify({ hooks: r.hooks.length, posts: r.posts.map((p) => p.title), code: r.res.code }));
@@ -148,7 +149,7 @@ async function run(env, w, o) {
   }
   { // A single missed item still sends its own, unchanged body (not a batch summary).
     const w = emptyWorld(); prevSweep(w);
-    addRunWithDraft(w, 0, 'solo', 20);
+    addRunWithDraft(w, 0, 'solo', 20, green);
     const r = await sweep(w);
     t('one missed run end: one wake with its own item and pull request link, as before', r.wakes.length === 1 && r.wakes[0].status === 'pr_open' && r.wakes[0].pr_url === url(331), JSON.stringify(r.wakes));
   }
