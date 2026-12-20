@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.622.0 - A house stays read-only for 90 days after its builder leaves';
+const SIM_VERSION='2.623.0 - Homeowner answers no longer change builder spec lines';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -12288,6 +12288,96 @@ await (async function(){
   }catch(e){t('F5 the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
   $(`(function(){Sync._bill=__f5.bill;siteRoleFor=__f5.role;state.session=__f5.sess;fnCall=__f5.fn;state.projects=__f5.projs;
     var d=document.getElementById('delAcctBody');if(d)d.innerHTML='';delete window.__f5;delete window.__f5p;delete window.__f5calls;return true;})()`);
+})();
+
+/* ════ F10 (launch security audit 2026-12-16): a homeowner's spec answers ride their own field ════
+   Peter chose Option 1 on 12/19/2026. A homeowner's answer to a custom spec line is written to the selection's
+   specAnswers map, keyed by the line's slot id (cs_...; a line saved before slot ids is keyed c0, c1...), and the
+   builder's lines (specCustom) are never rewritten by a homeowner. An answer shows only on a line the builder made a
+   homeowner line, so an answer written through the API against a builder line is ignored. Answers written into
+   specCustom before this (legacy) still show. Until the companion rules are published the server refuses the new
+   field from a homeowner, so the push falls back once to the old shape, and nothing is set aside as Not saved. */
+S('F10 homeowner answers ride their own field');
+await (async function(){
+  const J=c=>JSON.parse($("JSON.stringify("+c+")"));
+  const tick=()=>new Promise(r=>setTimeout(r,20));
+  $(`(function(){
+    window.__f10={sess:state.session,ac:state.activeId,tab:clientTab,toast:toast,sync:{mode:Sync.mode,uid:Sync.uid,deviceId:Sync.deviceId,on:Sync.on,db:Sync.db,authKind:Sync.authKind,_shadow:Sync._shadow,_refused:Sync._refused,_pushing:Sync._pushing,_pushAgain:Sync._pushAgain,_held:Sync._held,ready:Sync.ready,_canPush:Sync._canPush,_behind:Sync._behind},fb:window.firebase,w:[],script:[]};
+    window.firebase={firestore:{FieldValue:{serverTimestamp:function(){return 'SERVER_TS';}}}};
+    toast=function(){};
+    const p=JSON.parse(JSON.stringify(state.projects.find(x=>x.id==='p2')||state.projects[0]));
+    p.id='f10h';delete p.sample;p.members={uH:'client',uB:'builder'};p.memberInfo={uH:{name:'Ana Ruiz'}};
+    p.selections=[{id:1001,item:'Sim F10 shower tile',cat:'Sim F10 finishes',room:'Primary Bath',status:'selected',approved:false,spec:{},
+      specCustom:[{id:'cs_f10grout',label:'Grout',who:'builder',required:true,value:'Mapei 09 Avalanche'},
+        {id:'cs_f10niche',label:'Niche size',who:'homeowner',required:true,value:''},
+        {label:'Towel bar height',who:'homeowner',required:true,value:''},
+        {label:'Accent band',who:'homeowner',required:true,value:'Glass mosaic'}]}];
+    state.projects.push(p);
+    const W=function(path,d,o){__f10.w.push({path:path,d:JSON.parse(JSON.stringify(d)),merge:!!(o&&o.merge)});const e=__f10.script.shift();return e?Promise.reject(e):Promise.resolve();};
+    Sync.db={collection:function(){return {doc:function(sid){return {set:function(d,o){return W('sites/'+sid,d,o);},collection:function(sub){return {doc:function(k){return {set:function(d,o){return W('sites/'+sid+'/'+sub+'/'+k,d,o);},delete:function(){return W('del sites/'+sid+'/'+sub+'/'+k,{});}};}};}};}};}};
+    Object.assign(Sync,{mode:'live',uid:'uH',deviceId:'devF10',on:true,authKind:'account',_refused:{},_pushing:{},_pushAgain:{},_held:{}});
+    Sync.ready=function(){return true;};Sync._canPush=function(){return true;};Sync._behind=function(){return false;};
+    state.session={role:'client',site:'f10h',name:'Ana Ruiz',auth:{uid:'uH'}};state.activeId='f10h';
+    /* the server already holds this house as it is now: only a change goes up */
+    const sh={meta:'',colls:{}};diffSiteOps(sh,p).forEach(function(o){if(o.kind==='meta')sh.meta=_syncHash(JSON.stringify(o.data));else if(o.kind==='set')(sh.colls[o.sub]||(sh.colls[o.sub]={}))[o.id]=_syncHash(JSON.stringify(o.data));});
+    __f10.sh0=JSON.stringify(sh);Sync._shadow={f10h:sh};
+    return true;})()`);
+  const sel=()=>J("state.projects.find(x=>x.id==='f10h').selections[0]");
+  const vals=()=>J("specFields(state.projects.find(x=>x.id==='f10h').selections[0]).filter(function(f){return f.custom;}).map(function(f){return f.key+'='+f.value;})");
+  const lines0=JSON.stringify(sel().specCustom);
+  try{
+    /* 1 · the homeowner answers in the app */
+    $("clientTab='specs';renderClient();true");
+    const asked=J("[].map.call(document.querySelectorAll('#clBody input[data-sid=\"1001\"]'),function(i){return i.getAttribute('data-key');})");
+    t('setup: the homeowner is asked only for the two open homeowner lines, never the builder line',asked.join()==='c1,c2',asked.join());
+    $(`(function(){var q=function(k){return document.querySelector('#clBody input[data-sid="1001"][data-key="'+k+'"]');};q('c1').value='12 x 24 in';q('c2').value='48 in';clientSaveSpec(1001);return true;})()`);
+    t('answer: the builder custom spec lines are left exactly as the builder wrote them',JSON.stringify(sel().specCustom)===lines0,JSON.stringify(sel().specCustom));
+    t('answer: the answers are in their own field, keyed by slot id (a line from before slot ids by its place)',JSON.stringify(sel().specAnswers)===JSON.stringify({cs_f10niche:'12 x 24 in',c2:'48 in'}),JSON.stringify(sel().specAnswers));
+    t('read: every line shows its answer, a legacy answer in the line still shows, and the builder line is unchanged',vals().join('|')==='c0=Mapei 09 Avalanche|c1=12 x 24 in|c2=48 in|c3=Glass mosaic',vals().join('|'));
+    t('read: nothing is waiting on the homeowner now',$("specStatus(state.projects.find(x=>x.id==='f10h').selections[0]).homeownerPending.length")===0);
+    const ro=$("specReadoutHTML(state.projects.find(x=>x.id==='f10h').selections[0])");
+    t('read: the builder and crew readout shows the new answers and the legacy one',['12 x 24 in','48 in','Glass mosaic','Mapei 09 Avalanche'].every(x=>ro.indexOf(x)>=0),ro.slice(0,200));
+    const snap=J("SELOK.build(state.projects.find(x=>x.id==='f10h'),state.projects.find(x=>x.id==='f10h').selections[0],1791300000000).doc.data.specCustom.map(function(c){return c.value;})");
+    t('read: the record of an OK keeps the answers the homeowner gave',snap.join('|')==='Mapei 09 Avalanche|12 x 24 in|48 in|Glass mosaic',snap.join('|'));
+
+    /* 2 · the push, with the companion rules published: one write, the lines untouched */
+    $("__f10.w=[];__f10.script=[];window.__f10P=Sync._pushOne(state.projects.find(x=>x.id==='f10h'));true");await $("__f10P");await tick();
+    const w1=J("__f10.w.filter(function(x){return x.path==='sites/f10h/sel/1001';})");
+    t('push: one merged write of the selection, carrying the answers in their own field',w1.length===1&&w1[0].merge&&JSON.stringify(w1[0].d.data.specAnswers)===JSON.stringify({cs_f10niche:'12 x 24 in',c2:'48 in'}),JSON.stringify(w1).slice(0,200));
+    t('push: the builder lines go up exactly as the server has them, so a homeowner never changes one',w1.length===1&&JSON.stringify(w1[0].d.data.specCustom)===lines0);
+    t('push: nothing set aside as Not saved',$("Object.keys(Sync._refused).length")===0);
+
+    /* 3 · the push before the companion rules are published: the server refuses the new field once, the old shape goes */
+    $("Sync._shadow={f10h:JSON.parse(__f10.sh0)};Sync._refused={};__f10.w=[];__f10.script=[{code:'permission-denied',message:'Missing or insufficient permissions'}];window.__f10P=Sync._pushOne(state.projects.find(x=>x.id==='f10h'));true");await $("__f10P");await tick();
+    const w2=J("__f10.w.filter(function(x){return x.path==='sites/f10h/sel/1001';})");
+    t('old rules: refused once, then one write in the shape those rules take (no answers field)',w2.length===2&&!('specAnswers' in w2[1].d.data)&&w2[1].merge,JSON.stringify(w2.map(x=>Object.keys(x.d.data))));
+    t('old rules: the answers land on the homeowner lines only, the builder line is unchanged',w2.length===2&&w2[1].d.data.specCustom.map(c=>c.value).join('|')==='Mapei 09 Avalanche|12 x 24 in|48 in|Glass mosaic',w2.length===2?w2[1].d.data.specCustom.map(c=>c.value).join('|'):'');
+    t('old rules: the save is not set aside as Not saved',$("Object.keys(Sync._refused).length")===0,$("JSON.stringify(Sync._refused)"));
+    $("Sync._shadow={f10h:JSON.parse(__f10.sh0)};Sync._refused={};__f10.w=[];__f10.script=[{code:'permission-denied',message:'Missing or insufficient permissions'},{code:'permission-denied',message:'Missing or insufficient permissions'}];window.__f10P=Sync._pushOne(state.projects.find(x=>x.id==='f10h'));true");await $("__f10P");await tick();
+    t('refused both ways: set aside as Not saved, as any refused save is',$("Object.keys(Sync._refused).join()")==='f10h|set|sel|1001'&&$("__f10.w.filter(function(x){return x.path==='sites/f10h/sel/1001';}).length")===2,$("JSON.stringify(Object.keys(Sync._refused))+' '+__f10.w.map(function(x){return x.path;}).join()"));
+
+    /* 4 · an answer written through the API against a builder line is never shown */
+    $("(function(){var s=state.projects.find(x=>x.id==='f10h').selections[0];s.specAnswers.cs_f10grout='none';s.specAnswers.c0='none';return true;})()");
+    t('API: an answer against a builder line is ignored; the crew still reads the builder words',vals()[0]==='c0=Mapei 09 Avalanche',vals()[0]);
+
+    /* 5 · the builder saves the spec: answers stay the homeowner's, every line gets a slot id */
+    const before=vals().join('|');
+    $("state.session={role:'builder',name:'You',auth:{uid:'uB'}};state.activeId='f10h';openSpec(1001);saveSpec();true");
+    const s5=sel();
+    t('builder save: every line has a slot id and the ids it had are kept',s5.specCustom.length===4&&s5.specCustom.every(c=>/^cs_[a-z0-9]+$/.test(c.id||''))&&s5.specCustom[0].id==='cs_f10grout'&&s5.specCustom[1].id==='cs_f10niche'&&new Set(s5.specCustom.map(c=>c.id)).size===4,JSON.stringify(s5.specCustom.map(c=>c.id)));
+    t('builder save: the builder line and the homeowner lines keep the builder words (the answers are not copied into them)',s5.specCustom.map(c=>c.value).join('|')==='Mapei 09 Avalanche||'+'|Glass mosaic',s5.specCustom.map(c=>c.value).join('|'));
+    t('builder save: the answers stay in their own field, now keyed by the new slot id',s5.specAnswers.cs_f10niche==='12 x 24 in'&&s5.specAnswers[s5.specCustom[2].id]==='48 in'&&s5.specAnswers.c2==='',JSON.stringify(s5.specAnswers));
+    t('builder save: the API answer against the builder line is cleared',s5.specAnswers.cs_f10grout===''&&s5.specAnswers.c0==='',JSON.stringify(s5.specAnswers));
+    t('builder save: every line reads the same as before the save',vals().join('|')===before,vals().join('|')+' vs '+before);
+    /* the builder changes a line the homeowner answered: the builder words show from then on */
+    $("openSpec(1001);(function(){var r=document.querySelectorAll('#specCustomList .spec-crow')[1];r.querySelector('.sc-val').value='10 x 20 in';})();saveSpec();true");
+    const s6=sel();
+    t('builder edit: the builder words replace the answer on that line, and the answer is cleared',s6.specCustom[1].value==='10 x 20 in'&&s6.specAnswers.cs_f10niche===''&&vals()[1]==='c1=10 x 20 in',JSON.stringify(s6.specCustom[1])+' '+JSON.stringify(s6.specAnswers));
+    t('builder edit: the other answer is untouched',s6.specAnswers[s6.specCustom[2].id]==='48 in'&&vals()[2]==='c2=48 in');
+  }catch(e){t('F10 the checks ran ('+String(e&&e.message).slice(0,120)+')',false);}
+  $(`(function(){var o=__f10;closeSpec();toast=o.toast;Object.assign(Sync,o.sync);if(o.fb)window.firebase=o.fb;else delete window.firebase;state.projects=state.projects.filter(x=>x.id!=='f10h');
+    state.session=o.sess;state.activeId=o.ac;clientTab=o.tab;delete window.__f10;delete window.__f10P;return true;})()`);
+  t('clean up: the test house is gone and sync is restored',$("state.projects.some(x=>x.id==='f10h')")===false);
 })();
 
 /* ════ REPORT ════ */
