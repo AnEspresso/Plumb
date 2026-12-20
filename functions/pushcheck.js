@@ -10,7 +10,7 @@ assert.ok(n && /asked/.test(n.title) && /Beam/.test(n.body));
 const c = packetNotice({ q: [], resp: null }, { q: [], resp: { status: 'confirmed', t: 2 }, sub: 'Northwind', site: '288 Calderwood Ln', bookingId: 'bk1' });
 assert.ok(c && /confirmed/.test(c.title));
 const msg = pushMessage(['tok'], { title: 'T', body: 'B', key: 'k1' });
-assert.equal(msg.webpush.fcmOptions.link, 'https://siteplumb.com/app/');
+assert.equal(msg.webpush.fcmOptions.link, 'https://siteplumb.com/app/?nk=k1');   /* C9: the tap link carries the key */
 assert.equal(msg.data.title, 'T');
 assert.ok(!msg.notification);
 assert.equal(msg.webpush.notification.tag, 'k1');

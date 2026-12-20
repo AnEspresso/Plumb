@@ -66,9 +66,13 @@ function pushMessage(tokens, notice) {
   const title = String((notice && notice.title) || 'SitePlumb');
   const body = String((notice && notice.body) || '');
   const key = String((notice && notice.key) || '');
+  /* C9 (launch audit 2026-12-16): the house rides along, so a tap opens that house and the item the key names (the app's
+     noticeRoute). No house: empty, and the app then opens an item only if exactly one house holds it. */
+  const site = String((notice && notice.site) || '');
+  const link = 'https://siteplumb.com/app/?nk=' + encodeURIComponent(key) + (site ? '&ns=' + encodeURIComponent(site) : '');
   return {
     tokens,
-    data: { title: title, body: body, key: key },
+    data: { title: title, body: body, key: key, site: site },
     webpush: {
       headers: { Urgency: 'high', TTL: '86400' },
       notification: {
@@ -79,7 +83,7 @@ function pushMessage(tokens, notice) {
         tag: key || 'plumb',
         renotify: true,
       },
-      fcmOptions: { link: 'https://siteplumb.com/app/' },
+      fcmOptions: { link: key ? link : 'https://siteplumb.com/app/' },
     },
   };
 }

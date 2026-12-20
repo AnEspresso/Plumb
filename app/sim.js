@@ -3580,7 +3580,7 @@ S('2.552.0 daily log board (Direction B)');
   t('Direction B: the log has no add button of its own; the house-desk rule that hides the camera is still there',
     V.indexOf('openFieldNote')===V.lastIndexOf('openFieldNote')&&$("!!document.querySelector('#view-log .site-field')")===true&&$("document.documentElement.innerHTML").indexOf('on-house-desk #view-log .site-field')>=0);
   t('Direction B: Today is one white panel with the write-up (opens the day entry), its share mark, and today’s notes in time order',
-    /class="lgb" id="logToday"/.test($("document.getElementById('view-log').innerHTML"))&&TD.indexOf("openSheet(true,'"+$("todayStr()")+"')")>=0&&TT.indexOf('LG-TODAY-WRITEUP')>=0&&TT.indexOf('Shared with homeowner')>=0
+    /class="lgb" id="logToday"/.test($("document.getElementById('view-log').innerHTML"))&&TD.indexOf("openSheet(true,&quot;"+$("todayStr()")+"&quot;)")>=0&&TT.indexOf('LG-TODAY-WRITEUP')>=0&&TT.indexOf('Shared with homeowner')>=0
     &&TT.indexOf('LG-NOTE-TODAY-SHARED')>=0&&TT.indexOf('LG-NOTE-TODAY-TEAM')>=0&&TT.indexOf('LG-NOTE-TODAY-SHARED')<TT.indexOf('LG-NOTE-TODAY-TEAM')&&TT.indexOf('LG-TODAY-WRITEUP')<TT.indexOf('LG-NOTE-TODAY-SHARED'));
   t('Direction B: a shared note says Shared; nothing on the board says Team only; no thread, reply or @mention',
     /<span class="tag share">Shared<\/span>/.test(TD)&&TT.indexOf('Team only')<0&&RT.indexOf('Team only')<0&&V.indexOf('Reply')<0&&V.indexOf('@')<0);
@@ -3591,7 +3591,7 @@ S('2.552.0 daily log board (Direction B)');
   t('Direction B: a Recent day shows its write-up, or its first note when there is none; a thumbnail only when the day has a note',
     RT.indexOf('LG-NOTE-ON-BOTH-DAY')<0&&RT.indexOf('LG-NOTE-ONLY-DAY')>=0&&$("(function(){const r=[...document.querySelectorAll('#logRecent .lgb-recent')];const f=k=>r.find(x=>x.textContent.indexOf(k)>=0);return !f('LG-WRITEUP-ONLY-DAY').querySelector('.thumb')&&!!f('LG-BOTH-DAY').querySelector('.thumb')&&!!f('LG-NOTE-ONLY-DAY').querySelector('.thumb')&&r.length===4;})()")===true);
   t('Direction B: tapping a Recent day opens that day’s entry, or the note when the day has only a note',
-    RC.indexOf("openSheet(true,'"+$("dateStrFrom(Date.now()-3*864e5)")+"')")>=0&&RC.indexOf('openRecord(91004)')>=0&&RC.indexOf('openRecord(91005)')>=0);
+    RC.indexOf("openSheet(true,&quot;"+$("dateStrFrom(Date.now()-3*864e5)")+"&quot;)")>=0&&RC.indexOf('openRecord(91004)')>=0&&RC.indexOf('openRecord(91005)')>=0);
   t('Direction B: the Today write-up opens the existing day entry and the next-on-site row opens the existing sheet',
     $("(function(){document.querySelector('#logToday .lgb-day').click();const a=document.getElementById('sheet').classList.contains('show')&&sheetIsLog===true;closeSheet();document.querySelector('#logNext').click();const b=document.getElementById('nextScrim').classList.contains('show');closeNextSite();return a&&b;})()")===true);
   t('Direction B: with no write-up today, Today still invites one in the existing words',
@@ -6445,7 +6445,7 @@ await (async function(){
   $2("__u11.fail=false;CloudFiles.retry('docT11');true");await sleep(200);await settle();
   const u11b=J("({puts:__u11.puts.length,failed:CloudFiles.failed('docT11'),q:JSON.parse(localStorage.getItem(CloudFiles.KEY)||'[]').length,toast:document.getElementById('toast').textContent})");
   t('#11 the retry tap tries again and the upload goes through',u11b.puts===u11.puts+1&&!u11b.failed&&u11b.q===0&&u11b.toast===J('UPLOAD_RETRYING'),JSON.stringify(u11b));
-  t('#11 a photo that stopped shows the badge on its tile',J("(function(){localStorage.setItem(CloudFiles.KEY,JSON.stringify([{kind:'photos',siteId:'t10',id:'phT11',mode:'live',tries:5,failed:true}]));var h=upFailHTML('phT11');var none=upFailHTML('phOther');return h.indexOf(\"CloudFiles.retry('phT11')\")>=0&&none==='';})()"));
+  t('#11 a photo that stopped shows the badge on its tile',J("(function(){localStorage.setItem(CloudFiles.KEY,JSON.stringify([{kind:'photos',siteId:'t10',id:'phT11',mode:'live',tries:5,failed:true}]));var h=upFailHTML('phT11');var none=upFailHTML('phOther');return h.indexOf(\"CloudFiles.retry(&quot;phT11&quot;)\")>=0&&none==='';})()"));
   t('#11 the document picker takes only what storage accepts',J(`(function(){var M=function(n,t){return docMimeOf({name:n,type:t||''});};
     return M('a.pdf')==='application/pdf'&&M('a.docx')!==''&&M('a.doc')==='application/msword'&&M('a.xls')==='application/vnd.ms-excel'&&M('a.xlsx')!==''&&M('IMG_1.HEIC')==='image/heic'&&M('p.jpg','image/jpeg')==='image/jpeg'
       &&M('a.exe','application/x-msdownload')===''&&M('a.xlsm','application/vnd.ms-excel.sheet.macroEnabled.12')===''&&M('a.zip')===''&&M('notes.txt','text/plain')==='';})()`));
@@ -8093,6 +8093,18 @@ await (async function(){
   t('#18 a builder who is not the owner cannot delete the house (placeholder words, nothing marked deleted)',d18.pm===false&&d18.kept&&d18.msgs.indexOf($('HOUSE_DELETE_OWNER_ONLY'))>=0,JSON.stringify(d18));
   t('#18 the owner (no roster entry, or rpRole owner) can',d18.ow===true&&d18.ro===true);
   t('#18 Delete shows only for the owner in Edit houses',SRC.indexOf("(canDeleteHouse(p)?'<button class=\"btn btn-danger\" onclick=\"deleteSite(")>=0);
+  /* F9 (launch audit Dec 16): the owner's phone may not close a crew link a teammate made (the rules let only its maker change it).
+     The server closes every link of a deleted house (functions/lib/packetRetire.js), so the owner hears only that the house is gone. */
+  $2(`(function(){window.__f9=null;var was=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');var su=Sync.uid,msgs=[],tw=window.toast,pk=window._pkDb,cd=window.confirmDelete,pp=Sync._pushOne,ps=window.persist,tried=[];
+    window.toast=function(m){msgs.push(String(m));};window.confirmDelete=function(o){o.onConfirm();};Sync._pushOne=function(){};window.persist=function(){};
+    window._pkDb=function(){return {collection:function(){return {doc:function(t){return {update:function(){tried.push(t);return t==='tkMate'?Promise.reject(Object.assign(new Error('denied'),{code:'permission-denied'})):Promise.resolve();}};}};}};};
+    var h={id:'hF9',street:'9 Elm',members:{uB:'builder',uT:'builder'},bookings:[{id:'bkF9a',pkToken:'tkOwn'},{id:'bkF9b',pkToken:'tkMate'}]};state.projects.push(h);Sync.uid='uB';
+    var done=function(){window.__f9={msgs:msgs,tried:tried,gone:!state.projects.some(function(x){return x.id==='hF9';}),deleted:!!h.deleted};window.toast=tw;window._pkDb=pk;window.confirmDelete=cd;Sync._pushOne=pp;window.persist=ps;Sync.uid=su;if(was==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',was);};
+    try{deleteSite('hF9');}catch(e){msgs.push('threw '+e.message);}setTimeout(done,40);return true;})()`);
+  await sleep(120);
+  const f9=JSON.parse($2('JSON.stringify(window.__f9)'));
+  t('F9 the owner\'s phone still tries to close every link of the house it deletes (fast path)',!!f9&&f9.tried.indexOf('tkOwn')>=0&&f9.tried.indexOf('tkMate')>=0&&f9.gone&&f9.deleted,JSON.stringify(f9));
+  t('F9 a teammate\'s link the phone cannot close no longer warns that the texted link may still open (the server closes it)',!!f9&&f9.msgs.length===1&&f9.msgs[0]==='9 Elm deleted',JSON.stringify(f9));
   /* #5 / #7: files */
   await phone('uB',B,'devB10');
   const f5=J(`(function(){var keep=CloudFiles._q();CloudFiles._save([]);var p=state.projects.find(function(x){return x.id==='b3';});
@@ -8844,8 +8856,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.611.0 and bigger taps on Hide and the calendar",/^2\.611\.0 - Bigger taps on Hide and the calendar$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.611.0'&&/CACHE\s*=\s*'plumb-v2\.611\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.615.0 and crew and homeowner notes can no longer carry hidden code",/^2\.615\.0 - Crew and homeowner notes can no longer carry hidden code$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.615.0'&&/CACHE\s*=\s*'plumb-v2\.615\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9203,6 +9215,36 @@ $(`(function(){var c=window.__c10;window.fetch=c.f;if(c.st)window.firebase.stora
   Object.keys(photoURLs).forEach(function(x){delete photoURLs[x];});Object.assign(photoURLs,c.urls);delete window.navigator.connection;clearTimeout(_bf.timer);_bf.timer=null;
   delete window.__c10;delete window.__c10asked;delete window.__c10net;return true;})()`);
 
+/* ── F1: a note or day log written straight to the server with script in it is not taken into the phone ── */
+S('F1 script in records: the pull');
+await conf('bsC');
+const f1Note=(key,extra)=>"__bs.fire('bsC','items',[{key:"+JSON.stringify(key)+",data:"+JSON.stringify(Object.assign({id:key,cap:'crew note '+key,area:'Whole House',crew:'Framing',issue:false,sw:'dove',t:9,day:0,share:false,by:'Pat'},extra||{}))+"}]);true";
+const f1Has=id=>$("P().items.some(function(i){return String(i.id)==="+JSON.stringify(String(id))+";})");
+const f1Item=id=>JSON.parse($("JSON.stringify(P().items.find(function(i){return String(i.id)==="+JSON.stringify(String(id))+";})||null)"));
+$(f1Note('f1doc',{id:'1);window.__f1x=1;//'}));
+t('F1 a note whose id is not its record\'s number is not taken',!f1Has('1);window.__f1x=1;//')&&!f1Has('f1doc'),$("JSON.stringify(P().items.map(function(i){return i.id;}))"));
+$(f1Note('1);window.__f1x=1;(1'));
+t('F1 a note filed under a record id that carries script is not taken (a record id may hold almost any character)',!f1Has('1);window.__f1x=1;(1'),$("JSON.stringify(P().items.map(function(i){return i.id;}))"));
+$(f1Note('71',{id:71,photoId:'ph71',photoUrl:'x" onerror="window.__f1y=1',fileUrl:'javascript:window.__f1y=1'}));
+const f71=f1Item(71);
+t('F1 a note whose photo address is not the app\'s own file storage keeps the note, not the address',!!f71&&!('photoUrl' in f71)&&!('fileUrl' in f71)&&f71.photoId==='ph71',JSON.stringify(f71));
+const STORE='https://firebasestorage.googleapis.com/v0/b/plumb-467a0.firebasestorage.app/o/live%2Fx?alt=media&token=t';
+$(f1Note('72',{id:72,photoId:'ph72',photoUrl:STORE}));
+t('F1 a photo address in the app\'s own file storage is kept',(f1Item(72)||{}).photoUrl===STORE,JSON.stringify(f1Item(72)));
+$(f1Note('73',{id:73,photoUrl:'https://evil.test/?firebasestorage.googleapis.com/'}));
+t('F1 an outside address that only mentions the storage name is dropped',!!f1Item(73)&&!('photoUrl' in f1Item(73)),JSON.stringify(f1Item(73)));
+$(f1Note('74',{id:74,issue:true,status:'open" onmouseover="window.__f1z=1'}));
+t('F1 an issue status that is not open or done is not taken as written',!!f1Item(74)&&['open','done'].indexOf(f1Item(74).status)>=0,JSON.stringify(f1Item(74)));
+$(f1Note('75',{id:'75'}));
+t('F1 a note numbered as text that matches its record is still taken',f1Has('75'));
+const BADDATE="2026-12-01');window.__f1w=1;//";
+$("__bs.fire('bsC','logs',[{key:'d20261201windowf1w1',data:{date:"+JSON.stringify(BADDATE)+",t:9,text:'framing walk',share:false}}]);true");
+t('F1 a day log whose date is not a date is not taken',!$("P().logs.some(function(l){return l.text==='framing walk';})"),$("JSON.stringify(P().logs)"));
+$("__bs.fire('bsC','logs',[{key:'d20261202',data:{date:'2026-12-02',t:9,text:'drywall day',share:false}}]);true");
+t('F1 a normal day log is still taken',$("P().logs.some(function(l){return l.text==='drywall day'&&l.date==='2026-12-02';})"));
+t('F1 nothing from the pull ran as script',$("window.__f1x===undefined&&window.__f1y===undefined&&window.__f1z===undefined&&window.__f1w===undefined"));
+S('bad-signal');
+
 // put everything back
 await bsSleep(900);
 $(`(function(){clearTimeout(_stuckTimer);_stuckN=0;_syncDirty.clear();delete window.navigator.onLine;window.__bsOn=undefined;
@@ -9523,8 +9565,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.611.0 - Bigger taps on Hide and the calendar with no apostrophe, semicolon or backslash",/^2\.611\.0 - Bigger taps on Hide and the calendar/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.611.0'&&/CACHE\s*=\s*'plumb-v2\.611\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800237600000);
+t("11: version starts 2.615.0 - Crew and homeowner notes can no longer carry hidden code with no apostrophe, semicolon or backslash",/^2\.615\.0 - Crew and homeowner notes can no longer carry hidden code/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.615.0'&&/CACHE\s*=\s*'plumb-v2\.615\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -11712,6 +11754,65 @@ await (async function(){
   $(`(function(){var o=__c11;Sync.mode=o.mode;Sync.authKind=o.kind;if(o.had)Object.defineProperty(navigator,'storage',o.had);else delete navigator.storage;keepPhoneData._asked=false;delete window.__c11;delete window.__c11run;return true;})()`);
 })();
 
+S('C9 a notification tap opens what it is about');
+await (async function(){
+  /* C9 (launch audit 2026-12-16): tapping a notification always opened SitePlumb at home. The worker now hands the tap
+     (the notice key, and the house when the notice names it) to the app, by message to an open window or in the address
+     of a new one, and the app opens that house and the invoice, booking or Money the notice is about. A house the person
+     is not on, or an item they cannot see, opens nothing new (home, as before). With no house in the notice, an invoice
+     or booking id found on exactly one house opens that house; anything less certain opens nothing. */
+  const J=c=>JSON.parse($("JSON.stringify("+c+")"));
+  const open=id=>{const e=el(id);return !!(e&&e.classList.contains('show'));};
+  t('C9 the notice routing exists',$("typeof noticeTarget")==='function'&&$("typeof noticeRoute")==='function'&&$("typeof noticeTapFromUrl")==='function');
+  if($("typeof noticeRoute")!=='function')return;
+  t('C9 an invoice key names the invoice',JSON.stringify(J("noticeTarget('inv:inv_p2_1:void')"))==='{"kind":"inv","id":"inv_p2_1"}');
+  t('C9 a packet question, OK or date change names the booking',J("noticeTarget('pkq:b7:1700000000000')").kind==='bk'&&J("noticeTarget('pkok:b7:1')").id==='b7'&&J("noticeTarget('pkchg:b7:1')").lead==='change');
+  t('C9 a voided payment, a flag and a change order check open Money',['pmv:p1','flag:fl_1','pcheck:p2:co9:2'].every(k=>J("noticeTarget('"+k+"')").kind==='money'));
+  t('C9 a report or a test push opens nothing new',J("noticeTarget('report:u_fb1')")===null&&J("noticeTarget('plumb-test')")===null&&J("noticeTarget('')")===null);
+  const reset=()=>{$("document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});var cv=document.getElementById('clientview');if(cv)cv.classList.remove('show');true");};
+  /* builder */
+  reset();asBuilder();
+  const r1=$("noticeRoute({key:'inv:inv_p2_1:void',site:'p2'})");
+  t('C9 builder: an invoice notice opens that invoice on that house',r1==='inv'&&open('infoScrim')&&el('infoTitle').textContent==='Invoice'&&String($("state.activeId"))==='p2',r1);
+  reset();
+  const r2=$("noticeRoute({key:'inv:inv_p2_1:ok'})");
+  t('C9 builder: with no house in the notice, an invoice id on exactly one house opens it',r2==='inv'&&open('infoScrim')&&String($("state.activeId"))==='p2',r2);
+  reset();
+  const bk=J("(function(){var p=state.projects.find(function(x){return (x.bookings||[]).length;});return p?{p:p.id,b:p.bookings[0].id}:null;})()");
+  if(bk){const r3=$("noticeRoute({key:'pkchg:"+bk.b+":1',site:'"+bk.p+"'})");
+    t('C9 builder: a packet reply opens that booking',r3==='bk'&&open('bkScrim'),r3);reset();}
+  const r4=$("noticeRoute({key:'flag:fl_x',site:'p2'})");
+  t('C9 builder: a flag opens Money on that house',r4==='money'&&open('budgetScrim'),r4);
+  reset();
+  const r5=$("noticeRoute({key:'inv:nope:void',site:'p2'})");
+  t('C9 an item that is not on the phone opens the house only',r5==='house'&&!open('infoScrim'),r5);
+  reset();
+  const r6=$("noticeRoute({key:'inv:inv_p2_1:void',site:'no-such-house'})");
+  t('C9 a house the person is not on opens nothing',r6===''&&!open('infoScrim'),r6);
+  /* homeowner */
+  reset();asClient('p2');
+  const r7=$("noticeRoute({key:'inv:inv_p2_1:void',site:'p2'})");
+  t('C9 homeowner: an invoice notice opens their Money and that invoice',r7==='inv'&&open('clientview')&&$("clientTab")==='specs'&&$("_clientMoneyOpen")===true&&open('infoScrim'),r7);
+  reset();
+  const r8=$("noticeRoute({key:'inv:inv_p2_1:void',site:'p1'})");
+  t('C9 homeowner: a notice for another house opens nothing',r8==='',r8);
+  reset();asBuilder();
+  /* a new window opened by the tap carries the notice in its address; the app reads it once and cleans the address */
+  $("history.replaceState(null,'','/?nk='+encodeURIComponent('inv:inv_p2_1:void')+'&ns=p2');true");
+  const pend=J("noticeTapFromUrl(60000)");
+  $("_noticePend=null;clearTimeout(noticeTry._t);true");
+  t('C9 the address of a new window carries the notice, read once, address cleaned',pend&&pend.key==='inv:inv_p2_1:void'&&pend.site==='p2'&&!/nk=|ns=/.test($("location.search")),JSON.stringify(pend)+' '+$("location.search"));
+  $("history.replaceState(null,'','/');true");reset();
+  /* the worker */
+  const SW=fs.readFileSync(path.join(__dirname,'sw.js'),'utf8');
+  const ci=SW.indexOf("addEventListener('notificationclick'"),ii=SW.indexOf('importScripts(');
+  t('C9 the worker handles the tap before the push library (so the library cannot open the plain app page first)',ci>0&&ii>0&&ci<ii&&/stopImmediatePropagation\(\)/.test(SW.slice(ci,ii)),ci+' '+ii);
+  t('C9 the worker reads the key from both kinds of notice and sends it to an open window or in a new window address',/FCM_MSG/.test(SW)&&/postMessage\(\{type:'plumb-notice-tap'/.test(SW)&&/openWindow\('\.\/\?'\+/.test(SW));
+  t('C9 notices the worker paints itself keep their key and house',(SW.match(/data:\{key:/g)||[]).length>=2);
+  t('C9 the app listens for the worker message',/plumb-notice-tap/.test(SRC)&&/serviceWorker\.addEventListener\('message'/.test(SRC));
+  t('C9 routing never throws',$("__thrown.length")===0||!/notice/i.test($("__thrown.join('|')")),$("__thrown.slice(-3).join('|')"));
+})();
+
 S('C8 Back closes the top sheet');
 await (async function(){
   /* C8 (launch audit 2026-12-16): Android's Back button (and the browser back swipe) used to leave SitePlumb while a sheet
@@ -11763,6 +11864,148 @@ await (async function(){
   await wait(400);
   $("history.pushState=__c8.orig;delete window.__c8;true");
   t('C8 the guard did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/BackGuard|closeTopLayer|pushState/),$("__thrown.slice(-3).join('|')"));
+})();
+
+S('F1 script in records');
+await (async function(){
+  /* F1 (launch audit 2026-12-16): a crew or homeowner who writes a note straight to the server, not through the app, could
+     put script in its id, its photo address, its issue status, or a day log's date. The builder's phone drew those raw, so
+     the script ran as the builder: a photo address ran the moment the note was drawn, an id when the row was tapped. Here a
+     house holds those notes exactly as a phone on 2.611.0 stored them, every board that draws notes is drawn, every picture
+     fails to load, every row is tapped, and no script may run. The rows still open the right note. */
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const BAD_ID='1);window.__f1x=1;//';
+  const now=Date.now();
+  $(`(function(){window.__f1={projects:state.projects,active:state.activeId,session:state.session,samples:state.showSamples};
+    delete window.__f1x;delete window.__f1y;delete window.__f1z;delete window.__f1w;
+    var h={id:'f1H',name:'F1 House',street:'1 Test Ln',phase:'frame',stageDone:{},members:{uF1:'builder'},
+      items:[
+        {id:${JSON.stringify(BAD_ID)},cap:'Gap at the sill',area:'Whole House',crew:'',issue:true,status:'open',sw:'dove',t:${now-60000},day:0,share:true,client:true,by:'Pat',photoId:'phF1a',photoUrl:'x" onerror="window.__f1y=1'},
+        {id:'f1s',cap:'Loose rail',area:'Whole House',crew:'',issue:true,status:'open" onmouseover="window.__f1z=1" data-x="',sw:'dove',t:${now-120000},day:0,share:true,client:true,by:'Pat'}],
+      logs:[{date:"2026-12-01');window.__f1w=1;//",t:${now-864e5*18},text:'Framing walk',share:true}],
+      bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:2};
+    state.projects=[h];state.activeId='f1H';state.showSamples=true;
+    state.session={role:'builder',name:'Mike',auth:{uid:'uF1'}};return true;})()`);
+  const poke=()=>{$(`(function(){var D=document;
+    D.querySelectorAll('img').forEach(function(i){i.dispatchEvent(new Event('error'));});   /* a handler that throws is reported, not thrown */
+    D.querySelectorAll('img,[class*="status"]').forEach(function(i){i.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));});
+    return true;})()`);};
+  const tapAll=sel=>{$(`(function(){var n=0;document.querySelectorAll(${JSON.stringify(sel)}).forEach(function(x){if(!x.getAttribute('onclick'))return;
+    x.dispatchEvent(new MouseEvent('click',{bubbles:false}));n++;});return n;})()`);};
+  const ran=()=>['__f1x','__f1y','__f1z','__f1w'].filter(k=>$("window."+k)!==undefined);
+  const clr=()=>{$("delete window.__f1x;delete window.__f1y;delete window.__f1z;delete window.__f1w;true");};
+  let thrown=null;
+  try{
+    $("renderIssues()");poke();
+    t('F1 Issues: a photo address does not run as script',$("window.__f1y")===undefined,ran());
+    t('F1 Issues: the picture keeps the address only as its source',$("(function(){var i=document.querySelector('#issueList img');return !!i&&!i.hasAttribute('onerror')&&i.getAttribute('src')==='x\" onerror=\"window.__f1y=1';})()"),$("(document.querySelector('#issueList img')||{}).outerHTML"));
+    tapAll('#issueList .item');
+    t('F1 Issues: tapping the note does not run its id as script',$("window.__f1x")===undefined,ran());
+    t('F1 Issues: tapping the note still opens that note',$(`document.getElementById('recScrim').classList.contains('show')&&String(editingRecId)===${JSON.stringify(BAD_ID)}`),$("String(editingRecId)"));
+    poke();   /* the note's own photo, drawn in the open note */
+    t('F1 the open note: its photo address does not run as script',$("window.__f1y")===undefined,ran());
+    clr();$("closeRecord()");
+    $("renderPhotos()");poke();tapAll('#photoGroups .cell');
+    t('F1 Photos: no script from the photo address or the id',ran().length===0,ran());
+    t('F1 Photos: tapping the photo still opens it large',$("document.getElementById('lightbox').classList.contains('show')"));
+    clr();$("closeLightbox()");
+    $("renderLogBoard()");poke();tapAll('#logBoard [onclick]');
+    t('F1 the builder\'s feed: no script from a note id, photo, status or day date',ran().length===0,ran());
+    $("closeRecord();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
+    clr();$("openStage(0)");poke();tapAll('.stage-recs .item');
+    t('F1 a stage\'s notes: no script',ran().length===0,ran());
+    $("closeRecord();true");
+    clr();$("_pktLogCtx={pid:'f1H',trade:'plumb'};document.getElementById('pktLogScrim').classList.add('show');renderPacketLog()");poke();tapAll('#pktLogBody [onclick]');
+    t('F1 a crew packet\'s notes and log days: no script',ran().length===0,ran());
+    $("closeRecord();closePktLog();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
+    clr();const ch=clientHTML('f1H','progress');poke();tapAll('#clBody [onclick]');
+    t('F1 the homeowner\'s Updates: no script',ran().length===0&&ch.indexOf('Gap at the sill')>=0,ran());
+  }catch(e){thrown=e;}
+  t('F1 drawing and tapping bad notes never throws',thrown===null,thrown&&thrown.message);
+  await wait(50);
+  $(`(function(){closeLightbox();closeRecord();var o=window.__f1;state.projects=o.projects;state.activeId=o.active;state.session=o.session;state.showSamples=o.samples;
+    delete window.__f1;return true;})()`);
+})();
+
+S('H30 homeowner on two houses');
+await (async function(){
+  /* Open item 30 (launch audit 2026-12-16, crew-homeowner-offline, "smaller things"): a homeowner on two houses adds a
+     photo to a concern or an idea. The homeowner screen shows the house in the sign-in (clientProj), but the note and
+     its photo were written to the house the phone last had open (P(), state.activeId). When the two differ, the note
+     lands in the other house's book, and its photo is filed under whichever house was open when it was picked. A real way
+     they differ: the builder deletes the house on screen; the phone moves state.activeId to the other house while the
+     homeowner screen keeps showing the one they were looking at. Every other homeowner write (sign-off, spec answers)
+     already uses clientProj; the concern and idea now do too, and nothing is written for a house no longer shared. */
+  const W=ms=>new Promise(r=>setTimeout(r,ms));
+  $(`(function(){
+    window.__h30={p:state.projects,s:state.session,a:state.activeId,su:state.storeUid,q:localStorage.getItem(CloudFiles.KEY),fl:CloudFiles._flushing,
+      sync:{mode:Sync.mode,uid:Sync.uid,authKind:Sync.authKind,deviceId:Sync.deviceId,on:Sync.on,db:Sync.db,unsub:Sync.unsub,_held:Sync._held,_gateDelays:Sync._gateDelays},
+      fns:{fileToImg:fileToImg,canvasBlob:canvasBlob,idbPut:idbPut},gc:HTMLCanvasElement.prototype.getContext,
+      co:URL.createObjectURL,ro:URL.revokeObjectURL,h:{}};
+    const empty=()=>({items:[],bookings:[],selections:[],logs:[],payments:[],mailReview:[],costs:[],docs:[],subs:[],stageDone:{},permits:[],inspections:{},selNotes:'',nextId:100});
+    const mem={uH:'client',uB:'builder'};
+    state.projects=[Object.assign(empty(),{id:'hoA',street:'30 Ash Ln',members:mem}),Object.assign(empty(),{id:'hoB',street:'30 Birch Ct',members:mem})];
+    state.storeUid='uH';state.activeId='hoA';
+    state.session={role:'client',site:'hoA',name:'Dana',auth:{uid:'uH'},member:{role:'client',siteId:'hoA'}};
+    localStorage.setItem(CloudFiles.KEY,'[]');CloudFiles._flushing=true;   /* the queue is read here, not uploaded */
+    /* a picked photo: the real processPhoto, with the browser-only image steps stood in */
+    fileToImg=function(){return Promise.resolve({im:{width:8,height:8},u:'blob:x'});};
+    canvasBlob=function(){return Promise.resolve(new Blob(['jpg'],{type:'image/jpeg'}));};
+    idbPut=function(){return Promise.resolve();};
+    HTMLCanvasElement.prototype.getContext=function(){return {drawImage:function(){}};};
+    URL.createObjectURL=function(){return 'blob:h30';};URL.revokeObjectURL=function(){};
+    Object.assign(Sync,{mode:'live',uid:'uH',authKind:'account',deviceId:'devH',on:true,_listening:{},_collGen:{},_reArmed:{},_notifReady:{},_shadow:{},unsub:[],_held:{},_gateDelays:[0]});
+    const coll=sub=>({doc:id=>({set:()=>Promise.resolve(),delete:()=>Promise.resolve()}),where:()=>coll(sub),onSnapshot:(o,h)=>()=>{}});
+    Sync.db={collection:()=>({where:()=>({onSnapshot:(o,h)=>{if(typeof o==='function')h=o;__h30.h.sites=h;return ()=>{};}}),doc:id=>({set:()=>Promise.resolve(),get:()=>Promise.resolve({exists:true}),collection:sub=>coll(sub)})})};
+    Sync.subscribe();
+    window.__h30pick=function(sheet){var f=new Blob(['raw'],{type:'image/jpeg'});return sheet==='idea'?onIdeaPhoto({target:{files:[f]}}):onConcernPhoto({target:{files:[f]}});};
+    window.__h30house=function(id){var p=state.projects.find(function(x){return String(x.id)===id;});return p?(p.items||[]).map(function(i){return {cap:i.cap,photoId:i.photoId||null};}):null;};
+    window.__h30q=function(pid){return CloudFiles._q().filter(function(e){return e.id===pid;}).map(function(e){return e.siteId;});};
+    window.__h30del=function(id){__h30.h.sites({metadata:{fromCache:false},docs:[{id:id}],docChanges:function(){return [{type:'modified',doc:{id:id,data:function(){return {mode:'live',members:{uH:'client',uB:'builder'},memberUids:['uH','uB'],meta:{id:id,deleted:true,members:{uH:'client',uB:'builder'}}};}}}];}});};
+    showClientView();return true;})()`);
+  const J=c=>JSON.parse($(`JSON.stringify(${c})`));
+  t('H30 every homeowner concern and idea path picks the house on screen',['onConcernPhoto','submitConcern','onIdeaPhoto','submitIdea'].every(n=>$(`String(${n})`).indexOf('clientWriteHouse()')>=0));
+  try{
+    t('H30 setup: the homeowner screen shows the house in the sign-in',$("clientProj().id")==='hoA'&&$("P().id")==='hoA');
+    /* 1. the normal case: one house open, the note and its photo go to it */
+    $("openConcern();document.getElementById('cNote').value='H30 crack in the garage slab';true");
+    await $("__h30pick('concern')");
+    const ph1=$("concernPhotoId");$("submitConcern();true");
+    t('H30 the concern and its photo go to the house on screen',J("__h30house('hoA')").some(i=>i.cap==='H30 crack in the garage slab'&&i.photoId===ph1)&&J(`__h30q('${ph1}')`).join()==='hoA',JSON.stringify(J("__h30house('hoA')"))+' q '+J(`__h30q('${ph1}')`).join());
+    /* 2. the phone last had the other house open (state.activeId) while the homeowner screen shows the sign-in house */
+    $("state.activeId='hoB';renderClient();true");
+    t('H30 the screen still shows the sign-in house',$("document.getElementById('clWho').textContent").indexOf('30 Ash Ln')>=0,$("document.getElementById('clWho').textContent"));
+    $("openConcern();document.getElementById('cNote').value='H30 scratch on the front door';true");
+    await $("__h30pick('concern')");
+    const ph2=$("concernPhotoId");$("submitConcern();true");
+    t('H30 a concern goes to the house on screen, not the one the phone last had open',J("__h30house('hoA')").some(i=>i.cap==='H30 scratch on the front door')&&!J("__h30house('hoB')").some(i=>/H30 scratch/.test(i.cap)),'A '+JSON.stringify(J("__h30house('hoA')").map(i=>i.cap))+' B '+JSON.stringify(J("__h30house('hoB')").map(i=>i.cap)));
+    t('H30 its photo is filed under that same house',J(`__h30q('${ph2}')`).join()==='hoA',J(`__h30q('${ph2}')`).join());
+    $("state.activeId='hoB';true");
+    $("openIdea();document.getElementById('iNote').value='H30 cedar ceiling in the den';true");
+    await $("__h30pick('idea')");
+    const ph3=$("ideaPhotoId");$("submitIdea();true");
+    t('H30 an idea and its photo go to the house on screen too',J("__h30house('hoA')").some(i=>/H30 cedar ceiling/.test(i.cap)&&i.photoId===ph3)&&!J("__h30house('hoB')").some(i=>/H30 cedar/.test(i.cap))&&J(`__h30q('${ph3}')`).join()==='hoA','B '+JSON.stringify(J("__h30house('hoB')").map(i=>i.cap))+' q '+J(`__h30q('${ph3}')`).join());
+    /* 3. the real way it happens: the photo is picked, then the builder deletes the house on screen before Send */
+    $("state.activeId='hoA';openConcern();document.getElementById('cNote').value='H30 water by the window';true");
+    await $("__h30pick('concern')");
+    const ph4=$("concernPhotoId");
+    $("__h30del('hoA');true");await W(40);
+    t('H30 setup: the deleted house leaves the phone and the phone opens the other one',J("__h30house('hoA')")===null&&$("String(state.activeId)")==='hoB',$("String(state.activeId)"));
+    t('H30 setup: the homeowner screen still shows the house they were on',$("clientProj()&&clientProj().id")==='hoA');
+    $("submitConcern();true");
+    t('H30 a concern about a deleted house never lands in the other house',!J("__h30house('hoB')").some(i=>/H30 water/.test(i.cap)),JSON.stringify(J("__h30house('hoB')").map(i=>i.cap)));
+    t('H30 its photo is never filed under the other house, and does not wait to upload to a deleted house',J(`__h30q('${ph4}')`).length===0,J(`__h30q('${ph4}')`).join());
+    $("closeConcern();openConcern();true");
+    await $("__h30pick('concern')");
+    const ph5=$("concernPhotoId");
+    t('H30 a photo picked after the house was deleted is not filed under the other house',!ph5||J(`__h30q('${ph5}')`).indexOf('hoB')<0,ph5+' '+J(`__h30q('${ph5||''}')`).join());
+  }catch(e){t('H30 the checks ran',false,e&&e.message);}
+  $(`(function(){var o=__h30;closeConcern();closeIdea();
+    state.projects=o.p;state.session=o.s;state.activeId=o.a;state.storeUid=o.su;if(o.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,o.q);CloudFiles._flushing=o.fl;
+    Object.assign(Sync,o.sync,{_listening:{},_collGen:{},_reArmed:{},_shadow:{},_pulled:{},_onServer:{},_sitesPulled:false});
+    fileToImg=o.fns.fileToImg;canvasBlob=o.fns.canvasBlob;idbPut=o.fns.idbPut;HTMLCanvasElement.prototype.getContext=o.gc;URL.createObjectURL=o.co;URL.revokeObjectURL=o.ro;
+    concernPhotoId=null;ideaPhotoId=null;_clientHold=null;document.getElementById('clientview').classList.remove('show');
+    delete window.__h30;delete window.__h30pick;delete window.__h30house;delete window.__h30q;delete window.__h30del;persist();return true;})()`);
 })();
 
 /* ════ REPORT ════ */

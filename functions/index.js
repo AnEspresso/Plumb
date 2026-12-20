@@ -134,7 +134,8 @@ exports.qbDisconnect = onRequest(async (req, res) => {
   res.json({ result: await qbo.disconnect(db, user.uid) });
 });
 
-exports.qbExportCosts = onRequest(async (req, res) => {
+/* MB7 (Dec 19 2026): one QuickBooks call per cost, so a big first export needs more than the default 60 seconds */
+exports.qbExportCosts = onRequest({ timeoutSeconds: 300 }, async (req, res) => {
   if (cors(req, res)) return;
   const user = await requireUser(req, res); if (!user) return;
   const siteId = String(body(req).siteId || '');
@@ -218,9 +219,10 @@ async function dropPreview(code) {
   try { await db.collection('invitePreviews').doc(String(code)).delete(); } catch (e) {}
 }
 
-async function deliver(uids, notice) {
+async function deliver(uids, notice, siteId) {
   const tokens = await push.tokensFor(db, uids);
-  return push.sendPush(admin, tokens, notice);
+  /* C9: the house the notice is about, so a tap opens it */
+  return push.sendPush(admin, tokens, siteId ? Object.assign({}, notice, { site: String(siteId) }) : notice);
 }
 
 /* A claim writes the house. The builder's phone is no longer the publisher. */
@@ -301,7 +303,7 @@ exports.onPacketReply = onDocumentWritten('packets/{token}', async (event) => {
   }
   const uids = push.builderUids(siteSnap.data() || {});
   if (!uids.length) return;
-  await deliver(uids, notice);
+  await deliver(uids, notice, String(siteId));
 });
 
 exports.notifyTest = onRequest(async (req, res) => {
@@ -378,7 +380,7 @@ async function moneyPush(coll, event) {
   const site = (await db.collection('sites').doc(event.params.siteId).get()).data() || {};
   const list = push.moneyNotices(coll, b, a, push.streetOf(site, event.params.siteId));
   const res = [];
-  for (const n of list) { const uids = push.moneyRecipients(site, n.aud, on); if (uids.length) res.push(await deliver(uids, n)); }
+  for (const n of list) { const uids = push.moneyRecipients(site, n.aud, on); if (uids.length) res.push(await deliver(uids, n, event.params.siteId)); }
   return { sent: res.length };
 }
 exports.moneyPushInv = onDocumentWritten('sites/{siteId}/inv/{docId}', (event) => moneyPush('inv', event));
@@ -390,7 +392,7 @@ exports.flagPush = onDocumentCreated('sites/{siteId}/flags/{docId}', async (even
   const n = push.flagNotice(f, event.params.docId, push.streetOf(site, event.params.siteId));
   if (!n) return;
   const uids = push.flagRecipients(site, f && f.byUid, on);
-  if (uids.length) await deliver(uids, n);
+  if (uids.length) await deliver(uids, n, event.params.siteId);
 });
 /* Item 4 (Peter 12/12): an in-app problem report (reports/{id}, created by a phone under firestore.rules) is pushed to the
    SitePlumb owners (OWNER_UIDS, the same people telemetryUsage serves) on the lock-screen push path. No new secret. */
@@ -445,8 +447,9 @@ exports.paperTrailReceipt = onDocumentCreated({ document: 'sites/{siteId}/hist/{
     }),
     notify: async (siteId, line) => {
       const siteSnap = await db.collection('sites').doc(siteId).get();
-      const uids = push.builderUids(siteSnap.data() || {}); if (!uids.length) return;
-      await deliver(uids, { key: 'pcheck:' + siteId + ':' + String(line.ref) + ':' + String(line.rev), title: 'A change order needs a check', body: 'The numbers did not add up, so it has not been sent to the homeowner.' });
+      /* F12 (Dec 19 2026): a money notice, so the owner and builders with Money only */
+      const uids = push.moneyBuilderUids(siteSnap.data() || {}); if (!uids.length) return;
+      await deliver(uids, { key: 'pcheck:' + siteId + ':' + String(line.ref) + ':' + String(line.rev), title: 'A change order needs a check', body: 'The numbers did not add up, so it has not been sent to the homeowner.' }, siteId);
     },
   };
   return receipts.handle(deps, event);
@@ -562,6 +565,27 @@ exports.paperTrailSiteTombstone = onDocumentUpdated('sites/{siteId}', async (eve
   const b = event.data.before.data() || null, a = event.data.after.data() || null;
   if (!(a && a.meta && a.meta.deleted) || (b && b.meta && b.meta.deleted)) return;
   return archiveSite.onSiteTombstone(db, admin.storage().bucket(process.env.ARCHIVE_BUCKET || 'plumb-467a0-money-archive'), b, a, event.params.siteId, event.data.after.ref);
+});
+/* F9 (launch audit, Dec 16): a deleted house closes every crew link it has, whoever made it. The app's own close is the
+   fast path, but the rules let only a link's maker change it, so a teammate's link stayed open. Idempotent and retried;
+   an everyday house save returns before any read. A link made later for a gone house closes as it lands. */
+const packetRetire = require('./lib/packetRetire');
+exports.closeLinksOnHouseDelete = onDocumentWritten({ document: 'sites/{siteId}', retry: true }, async (event) => {
+  const siteId = event.params.siteId;
+  const b = event.data.before.exists ? event.data.before.data() : null;
+  const a = event.data.after.exists ? event.data.after.data() : null;
+  try {
+    const r = await packetRetire.onHouseWrite(db, siteId, b, a, Date.now());
+    if (r) console.log(JSON.stringify({ severity: 'INFO', message: 'closeLinksOnHouseDelete', siteId, closed: r.closed, already: r.already }));
+  } catch (e) { logError('closeLinksOnHouseDelete', e, { siteId }); throw e; }
+});
+exports.closeLinkOnDeletedHouse = onDocumentCreated({ document: 'packets/{token}', retry: true }, async (event) => {
+  const p = (event.data && event.data.data()) || {};
+  const siteId = String(p.siteId || '');
+  try {
+    const r = await packetRetire.onPacketCreated(db, event.data.ref, p, Date.now());
+    if (r === 'closed') console.log(JSON.stringify({ severity: 'INFO', message: 'closeLinkOnDeletedHouse', siteId }));
+  } catch (e) { logError('closeLinkOnDeletedHouse', e, { siteId }); throw e; }
 });
 exports.moneyOpened = onRequest(async (req, res) => {
   if (cors(req, res)) return;
