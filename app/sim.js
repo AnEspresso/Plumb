@@ -9244,17 +9244,23 @@ const c1so=bsJ(`(function(){var o={};var L=window.liveSignOut,spy=[];document.ge
 t('C1: Sign out asks first while a photo is still waiting to send',c1so.ask===true&&c1so.open===true&&c1so.title==='Sign out?',JSON.stringify(c1so));
 t('C1: the Sign out question mentions the waiting photo, with Stay signed in and Sign out anyway',/1 photo has not been sent yet/.test(c1so.body||'')&&c1so.stay==='Stay signed in'&&c1so.go==='Sign out anyway'&&JSON.stringify(c1so.anyway)==='["sure"]',JSON.stringify(c1so));
 // Sign out anyway keeps the photo: nothing deletes the blob or its place in the queue, and the same account sends it after signing back in
-const c1out=JSON.parse(await $(`(async function(){var o={dels:[]};var k={del:idbDel,clr:idbClear,dd:idbDelDoc,ld:window.load,sp:window.showSplash,ss:Data.setSession,ft:Notify.forgetToken,db:Sync.db,rm:localStorage.removeItem};
-  try{idbDel=function(x){o.dels.push('idbDel '+x);return Promise.resolve();};idbClear=function(){o.dels.push('idbClear');return Promise.resolve();};idbDelDoc=function(x){o.dels.push('idbDelDoc '+x);return Promise.resolve();};
+const c1out=JSON.parse(await $(`(async function(){var o={dels:[],wait:CloudFiles._q().filter(function(e){return !e.done;}).map(function(e){return e.id;}).sort()};var k={ik:idbKeys,idk:idbDocKeys,del:idbDel,clr:idbClear,dd:idbDelDoc,ld:window.load,sp:window.showSplash,ss:Data.setSession,ft:Notify.forgetToken,db:Sync.db,rm:localStorage.removeItem};
+  try{var held=o.wait.concat(['phC1gone']);   /* the photo store holds every waiting key plus one file that is not waiting */
+    idbKeys=function(){return Promise.resolve(held.slice());};idbDocKeys=function(){return Promise.resolve([]);};
+    idbDel=function(x){o.dels.push('idbDel '+x);return Promise.resolve();};idbClear=function(){o.dels.push('idbClear');return Promise.resolve();};idbDelDoc=function(x){o.dels.push('idbDelDoc '+x);return Promise.resolve();};
     window.load=function(){};window.showSplash=function(){};Data.setSession=function(){};Notify.forgetToken=function(){return Promise.resolve();};
     localStorage.removeItem=function(key){if(key===CloudFiles.KEY)o.dels.push('queue');return k.rm.call(localStorage,key);};
     await liveSignOut(true);
     o.q=CloudFiles._q().filter(function(e){return e.id==='phC1'&&!e.done;}).map(function(e){return e.uid||'';});
+    o.waitAfter=CloudFiles._q().filter(function(e){return !e.done;}).map(function(e){return e.id;}).sort();
   }catch(e){o.err=String(e&&e.message);}
-  finally{idbDel=k.del;idbClear=k.clr;idbDelDoc=k.dd;window.load=k.ld;window.showSplash=k.sp;Data.setSession=k.ss;Notify.forgetToken=k.ft;Sync.db=k.db;localStorage.removeItem=k.rm;}
+  finally{idbKeys=k.ik;idbDocKeys=k.idk;idbDel=k.del;idbClear=k.clr;idbDelDoc=k.dd;window.load=k.ld;window.showSplash=k.sp;Data.setSession=k.ss;Notify.forgetToken=k.ft;Sync.db=k.db;localStorage.removeItem=k.rm;}
   return JSON.stringify(o);})()`));
 /* C10 (#266): Sign out now deletes the files already up (a shared phone keeps no last login's photos), so this check names
    the waiting photo: never its blob, never the whole store, never the upload list. */
+/* Strict form (Duet North Star audit follow-up 7): the list of waiting keys is read before sign-out, and not one of them
+   may be deleted or dropped from the upload list, whatever its name. Not three named keys. */
+t('C1: Sign out anyway deletes no waiting photo under any key (every key waiting before is still waiting after, none named in a delete)',!c1out.err&&c1out.wait.length>=1&&c1out.dels.indexOf('idbDel phC1gone')>=0&&JSON.stringify(c1out.waitAfter)===JSON.stringify(c1out.wait)&&c1out.dels.every(function(d){var m=/^idbDel(?:Doc)? (.+)$/.exec(d);return m?c1out.wait.indexOf(m[1])<0:d!=='idbClear'&&d!=='queue';}),JSON.stringify(c1out));
 t('C1: Sign out anyway keeps the photo on the phone (its blob not deleted, no store cleared, still in the queue under its own account)',!c1out.err&&c1out.dels.every(function(d){return d!=='idbDel phC1'&&d!=='idbClear'&&d!=='queue';})&&JSON.stringify(c1out.q)==='["uBS"]',JSON.stringify(c1out));
 await $("__bs.boot(['bsA','bsB'])");
 const c1pm="(typeof CloudFiles.pendingMine==='function'?CloudFiles.pendingMine():'missing')";
@@ -9324,14 +9330,18 @@ const c10out=JSON.parse(await $(`(async function(){var o={};var k={ld:window.loa
     {kind:'photos',siteId:'c10h3',id:'phOtherAcct',mode:'live',tries:0,uid:'uSomeoneElse'},{kind:'photos',siteId:'c10h0',id:'phUpNotStamped',mode:'live',tries:0,done:1,uid:'uBS'},
     {kind:'docs-subs',siteId:'c10h0',id:'docWait',mode:'live',tries:0,uid:'uBS'}]);
   photoURLs.phOld='blob:old';photoURLs.phWait='blob:wait';
+  o.waitBefore=CloudFiles._q().filter(function(e){return !e.done;}).map(function(e){return e.id;}).sort();
   try{window.load=function(){};window.showSplash=function(){};Data.setSession=function(){};Notify.forgetToken=function(){return Promise.resolve();};
     await liveSignOut(true);await new Promise(function(r){setTimeout(r,50);});
-    o.photos=Object.keys(S.photos).sort();o.docs=Object.keys(S.docs).sort();o.q=CloudFiles._q().map(function(e){return e.id;}).sort();
+    o.photos=Object.keys(S.photos).sort();o.docs=Object.keys(S.docs).sort();
+    o.missing=o.waitBefore.filter(function(x){return !(x in S.photos)&&!(x in S.docs);});o.q=CloudFiles._q().map(function(e){return e.id;}).sort();
     o.urls=['phOld','phWait'].filter(function(x){return !!photoURLs[x];});
   }catch(e){o.err=String(e&&e.message);}
   finally{window.load=k.ld;window.showSplash=k.sp;Data.setSession=k.ss;Notify.forgetToken=k.ft;Sync.db=k.sdb;}
   return JSON.stringify(o);})()`));
 t('C10: Sign out: the photo store holds only waiting photos (this account, a stopped one, another account still waiting)',!c10out.err&&JSON.stringify(c10out.photos)==='["phOtherAcct","phStopped","phWait"]',JSON.stringify(c10out));
+/* Strict form (Duet North Star audit follow-up 7): compare the waiting keys before and after, so a waiting file under any key cannot go. */
+t('C10: Sign out: every file waiting to send before is still in the store after, under whatever key',!c10out.err&&JSON.stringify(c10out.waitBefore)==='["docWait","phOtherAcct","phStopped","phWait"]'&&c10out.missing.length===0,JSON.stringify(c10out));
 t('C10: Sign out: documents already up are deleted too, a document still waiting to send stays',!c10out.err&&JSON.stringify(c10out.docs)==='["docWait"]',JSON.stringify(c10out));
 t('C10: Sign out leaves the upload list as it was, and forgets the shown copy of a deleted photo',!c10out.err&&JSON.stringify(c10out.q)==='["docWait","phOtherAcct","phStopped","phUpNotStamped","phWait"]'&&JSON.stringify(c10out.urls)==='["phWait"]',JSON.stringify(c10out));
 $(`(function(){var c=window.__c10;window.fetch=c.f;if(c.st)window.firebase.storage=c.st;else if(window.firebase)delete window.firebase.storage;
