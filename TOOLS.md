@@ -212,7 +212,7 @@ Every stop of a Claude run or pull request buzzes Peter's phone through ntfy, ri
 - **Usage limit or sign-in error.** Never retried. A usage limit leaves a "blocked until T" request (kept 10 days); `claude-resume.yml` runs hourly and starts it after T. Peter hears the reset time.
 - **Nightly mutation.** The report-only Money mutation job runs at 2:23 AM Detroit and by Run workflow, not on every push.
 - **Try it.** Actions, Claude resume, Run workflow, mode `dry` lists what would start and starts nothing. Roll back: `gh workflow disable claude-resume.yml`.
-- **Read first:** `PLATFORM.md` explains the whole Grok Bot, Claude and GitHub flow.
+- **Read when it applies:** `PLATFORM.md` explains the whole Grok Bot, Claude and GitHub flow. Read it only when the task touches the harness, alerts, workflows or the Grok side.
 
 ### Check the billing of a GitHub run (plan, not API credits)
 

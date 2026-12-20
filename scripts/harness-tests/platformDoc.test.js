@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-/* Tests for PLATFORM.md and the line in CLAUDE.md that points every run at it (notify-build-2, items 12 and 13).
+/* Tests for PLATFORM.md and the line in CLAUDE.md that points a run at it when its task needs it (notify-build-2, items 12 and 13).
  * Pure Node. Run: node scripts/harness-tests/platformDoc.test.js   (also runs in workflow-guard.yml's harness loop)
  *
  * Why: PLATFORM.md explains the whole Grok Bot + Claude + GitHub workflow, app-neutral, so a new app's repo can copy
- * it unchanged. It only helps if every run reads it, so CLAUDE.md must keep pointing at it, and it only stays true if
+ * it unchanged. It costs about 10,000 tokens, so a run reads it only when its task touches the harness, alerts, workflows or the Grok side (usage audit 12/20/2026, section 6 option b). CLAUDE.md must keep pointing at it with that conditional wording, and it only stays true if
  * it covers every Claude workflow in .github/workflows and every way a run stalls. This fails instead of rotting.
  *
  * Fails when:
- *  1. CLAUDE.md stops telling runs to read PLATFORM.md first, or leaves out the Grok-side rule.
+ *  1. CLAUDE.md tells every run to read PLATFORM.md first (too costly), drops the conditional wording, or leaves out the Grok-side rule.
  *  2. PLATFORM.md is missing, loses a required section, or has no Grok Bot section with its five parts.
  *  3. PLATFORM.md names this app, shows a secret value or a webhook address (names only), or names a repo file that is gone.
  *  4. A claude-*.yml workflow exists that PLATFORM.md does not name.
@@ -22,7 +22,12 @@ const read = (f) => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); 
 /* What CLAUDE.md must say. */
 function claudePointer(text) {
   const head = String(text || '').split('\n').slice(0, 12).join('\n');
-  return /read\s+`PLATFORM\.md`\s+first/i.test(head);
+  const line = head.split('\n').find((l) => /read\s+`PLATFORM\.md`/i.test(l)) || '';
+  if (!line) return false;
+  /* Conditional: only when the task touches these four things, and never "first" for every run. */
+  const cond = /read\s+`PLATFORM\.md`\s+only\s+when/i.test(line);
+  const topics = /harness/i.test(line) && /alerts/i.test(line) && /workflows/i.test(line) && /Grok/.test(line);
+  return cond && topics && !/read\s+`PLATFORM\.md`\s+first/i.test(line);
 }
 function claudeGrokRule(text) {
   return String(text || '').split('\n').some((l) => /`PLATFORM\.md`/.test(l) && /Grok/.test(l) && /small Claude PR/i.test(l) && /same change/i.test(l));
@@ -75,7 +80,7 @@ const ALLOWED_APP_WORDS = [/SITEPLUMB_WORK_READY_(SECRET|URL)/g, /SitePlumb work
 
 function problemsFor(doc, claudeMd, workflowFiles, exists) {
   const out = [];
-  if (!claudePointer(claudeMd)) out.push('CLAUDE.md must say "Read `PLATFORM.md` first" in its first lines');
+  if (!claudePointer(claudeMd)) out.push('CLAUDE.md must say "Read `PLATFORM.md` only when" the task touches the harness, alerts, workflows or the Grok side, in its first lines, and not "first" for every run');
   if (!claudeGrokRule(claudeMd)) out.push('CLAUDE.md must carry the rule that a Grok-side change ships as a small Claude PR that updates `PLATFORM.md` in the same change');
   if (doc === null) { out.push('PLATFORM.md is missing'); return out; }
   SECTIONS.forEach(([label, re]) => { if (!re.test(doc)) out.push(`PLATFORM.md has no section for ${label}`); });
@@ -98,9 +103,13 @@ let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) { fails++; if (extra) console.log('       ' + extra); } };
 
 /* ---- the detectors, on made-up input ---- */
-t('the pointer is found', claudePointer('# Rules\n\n**Read `PLATFORM.md` first.** Then the rest.\n'));
+const COND = '**Read `PLATFORM.md` only when your task touches the harness, alerts, workflows or the Grok side:** the flow.';
+t('the pointer is found', claudePointer('# Rules\n\n' + COND + '\n'));
 t('the pointer is lost when the line is removed', !claudePointer('# Rules\n\nSomething else.\n'));
-t('the pointer must be near the top, not buried', !claudePointer('x\n'.repeat(30) + 'Read `PLATFORM.md` first.'));
+t('the pointer must be near the top, not buried', !claudePointer('x\n'.repeat(30) + COND));
+t('the old "read first" wording for every run is refused', !claudePointer('# Rules\n\n**Read `PLATFORM.md` first:** the flow.\n'));
+t('a pointer with no conditional is refused', !claudePointer('# Rules\n\nRead `PLATFORM.md` when you like (harness, alerts, workflows, Grok).\n'));
+t('a pointer that leaves out a topic is refused', !claudePointer('# Rules\n\n**Read `PLATFORM.md` only when your task touches the harness or alerts:** the flow.\n'));
 t('the Grok rule is found', claudeGrokRule('- A Grok-side change (a routine, a ping, a bot role or a box job) ships as a small Claude PR that updates `PLATFORM.md` in the same change.'));
 t('the Grok rule is lost when it is removed', !claudeGrokRule('- Read `PLATFORM.md`.'));
 
@@ -111,7 +120,7 @@ const wfDir = path.join(ROOT, '.github', 'workflows');
 const workflowFiles = fs.readdirSync(wfDir);
 const exists = (p) => fs.existsSync(path.join(ROOT, p));
 const real = problemsFor(doc, claudeMd, workflowFiles, exists);
-t('CLAUDE.md tells every run to read PLATFORM.md first', claudePointer(claudeMd));
+t('CLAUDE.md tells a run to read PLATFORM.md only when the task touches the harness, alerts, workflows or the Grok side', claudePointer(claudeMd));
 t('CLAUDE.md carries the rule for Grok-side changes', claudeGrokRule(claudeMd));
 t('PLATFORM.md exists', doc !== null);
 t('PLATFORM.md keeps every required section, fact and secret name, stays app-neutral and names no secret value', real.length === 0, real.join('\n       '));
@@ -119,7 +128,7 @@ t('PLATFORM.md keeps every required section, fact and secret name, stays app-neu
 /* ---- each rule catches its own break ---- */
 if (doc !== null && claudeMd !== null) {
   const brk = (d, c, w) => problemsFor(d, c, w || workflowFiles, exists);
-  t('self-test: CLAUDE.md without the pointer is caught', brk(doc, claudeMd.replace(/Read `PLATFORM\.md` first/i, 'Read the docs'), null).some((p) => /Read `PLATFORM\.md` first/.test(p)));
+  t('self-test: CLAUDE.md without the pointer is caught', brk(doc, claudeMd.replace(/Read `PLATFORM\.md` only when/i, 'Read the docs'), null).some((p) => /Read `PLATFORM\.md` only when/.test(p)));
   t('self-test: CLAUDE.md without the Grok rule is caught', brk(doc, claudeMd.split('\n').filter((l) => !/small Claude PR/i.test(l)).join('\n')).some((p) => /Grok-side change/.test(p)));
   t('self-test: PLATFORM.md deleted is caught', brk(null, claudeMd).some((p) => /missing/.test(p)));
   SECTIONS.forEach(([label, re]) => {
