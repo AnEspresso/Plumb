@@ -2,6 +2,8 @@
 
 SitePlumb is a phone-first app for custom homebuilders: one live book per house for the builder, crew and homeowner. App in `app/`, marketing site at the repo root. `TOOLS.md` has the rest of the tooling; `HANDOFF.md` has the hard-won lessons.
 
+**Read `docs/north-star.md` before any product decision, plan or recommendation:** the shared guardrails and the Pre-Recommendation Gate for every AI tool (Claude on GitHub, Claude Duet, Grok Bot).
+
 **Read `PLATFORM.md` first:** how Grok Bot (PM), Claude runs and GitHub fit together, and every way a run stalls.
 
 ## Commands (repo root)
