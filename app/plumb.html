@@ -8585,7 +8585,7 @@ const RETIRE_WORDS={
     mail:'We email you and your homeowners 30 days and 7 days before, with a link to download a copy. Crews are not emailed.',
     now:'Download your copy now:',
     btn:'Download'},
-  backup:{label:'Backup file (.json)',sub:'Every record on this house, with the money in whole cents. Needs signal.',done:'Backup file ready',fail:'The backup could not be made. Try again with signal.'}
+  backup:{label:'Backup file',sub:'Every record on this house, with the money in whole cents. Needs signal.',done:'Backup file ready',fail:'The backup could not be made. Try again with signal.'}
 };
 function houseRetired(pid){try{const b=(Sync._bill||{})[String(pid)];return !!(b&&b.retired===true&&b.open===false);}catch(e){return false;}}
 function retireDay(pid){try{const ms=Number(((Sync._bill||{})[String(pid)]||{}).purgeAt);return ms>0?new Date(ms).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'';}catch(e){return '';}}

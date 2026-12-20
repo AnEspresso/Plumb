@@ -58,6 +58,12 @@ const asSub=n=>{$("state.session={role:'subs',name:'"+n+"'}");$("subSel=null");}
 const asClient=pid=>{$("state.session={role:'client',site:'"+pid+"'}");};
 const clientHTML=(pid,tab)=>{asClient(pid);$("clientTab='"+(tab||'home')+"'");$('renderClient()');return el('clBody').innerHTML;};
 const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('"+pid+"')");return el('svBody').innerHTML;};
+/* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
+   change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
+   (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
+const SIM_VERSION='2.622.0 - A house stays read-only for 90 days after its builder leaves';
+const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
+const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
 
 /* ════ 1 · BOOT & SEED ════ */
@@ -8948,8 +8954,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.620.0 and homeowner history leaves out deleted drafts",/^2\.620\.0 - Homeowner history leaves out deleted drafts$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.622.0'&&/CACHE\s*=\s*'plumb-v2\.622\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t('the version is exactly the release the sim pins ('+SIM_VERSION+')',ver===SIM_VERSION,ver);
+  t('the cache names match',$('SW_CACHE_EXPECTED')===SIM_CACHE&&swCacheIs(SIM_CACHE));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9456,9 +9462,14 @@ t('7: the homeowner page has no spreadsheet button',clientHTML('hx1','home').ind
 asBuilder();$("state.session={role:'builder',name:'You'}");
 $("houseExportMenu('hx1')");
 const ch=$("document.getElementById('choiceBody').textContent");
-t('7: the builder sheet has the three rows with the decided words',$("document.getElementById('choiceTitle').textContent")==='Download this house'&&ch.indexOf('House record, my copy')>=0&&ch.indexOf('Everything on this house, with the money. For your files, not for the homeowner.')>=0&&ch.indexOf('House record, homeowner copy')>=0&&ch.indexOf('Only what your homeowner can see.')>=0&&ch.indexOf('Money spreadsheet (.csv)')>=0&&ch.indexOf('Invoices, payments and change orders on this house.')>=0);
-t('7: the three rows are the three actions',(function(){const rowsEl=$("document.querySelectorAll('#choiceBody [data-choice]').length");return rowsEl===3;})());
+t('7: the builder sheet has the four rows with the decided words (F5 added the backup file)',$("document.getElementById('choiceTitle').textContent")==='Download this house'&&ch.indexOf('House record, my copy')>=0&&ch.indexOf('Everything on this house, with the money. For your files, not for the homeowner.')>=0&&ch.indexOf('House record, homeowner copy')>=0&&ch.indexOf('Only what your homeowner can see.')>=0&&ch.indexOf('Money spreadsheet (.csv)')>=0&&ch.indexOf('Invoices, payments and change orders on this house.')>=0&&ch.indexOf('Backup file')>=0&&ch.indexOf('Every record on this house, with the money in whole cents. Needs signal.')>=0,ch);
+t('7: the four rows are the four actions: my copy, homeowner copy, spreadsheet, backup file',(function(){const rowsEl=$("document.querySelectorAll('#choiceBody [data-choice]').length");const src=$("houseExportMenu.toString()");return rowsEl===4&&src.indexOf("houseExportPrint(pid,'builder')")>=0&&src.indexOf("houseExportPrint(pid,'client')")>=0&&src.indexOf('houseExportCsv(pid)')>=0&&src.indexOf('houseBackupJson(pid)')>=0;})());
 $("closeChoice()");
+t('7: tapping the backup file row asks the server for the backup of this house, once',(function(){
+  $(`window.__hxFn=fnCall;window.__hxBk=[];fnCall=function(n,d){__hxBk.push([n,d]);return new Promise(function(){});};houseExportMenu('hx1');
+    var r=document.querySelectorAll('#choiceBody [data-choice]');var last=r[r.length-1];if(last)last.onclick();fnCall=__hxFn;true`);
+  const calls=$("JSON.stringify(__hxBk)");$("delete window.__hxFn;delete window.__hxBk;true");
+  return calls===JSON.stringify([['houseExport',{siteId:'hx1'}]])&&!$("document.getElementById('choiceScrim').classList.contains('show')");})(),'');
 $("document.querySelectorAll('#choiceBody [data-choice]').length");
 
 // 8. the quiet footer
@@ -9657,8 +9668,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.620.0 - Homeowner history leaves out deleted drafts with no apostrophe, semicolon or backslash",/^2\.620\.0 - Homeowner history leaves out deleted drafts/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.622.0'&&/CACHE\s*=\s*'plumb-v2\.622\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
+t('11: version starts '+SIM_VERSION+' with no apostrophe, semicolon or backslash',v2.indexOf(SIM_VERSION)===0&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')===SIM_CACHE&&swCacheIs(SIM_CACHE)&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
