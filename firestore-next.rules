@@ -1144,7 +1144,12 @@ service cloud.firestore {
            pushed a refused homeowner invoice write over the 1,000-expression limit (rulescheck R2 clientInvOk). */
         allow read: if signedIn() && sScoped() && (
           (recordColl == 'co' && coReadOk())
-          || (recordColl in ['hist', 'flags'] && (moneyOk() || sRole() == 'client'))
+          || (recordColl == 'flags' && (moneyOk() || sRole() == 'client'))
+          /* F11 (launch security audit 2026-12-16): a draft_deleted line names a draft invoice the homeowner was never
+             sent. Builders with money keep it (drafts have no number, so the title is how another builder knows which
+             one went). The homeowner's phone asks for history without those lines (where kind not-in
+             [draft_deleted]), because rules are not filters: an unfiltered homeowner list is refused. */
+          || (recordColl == 'hist' && (moneyOk() || (sRole() == 'client' && resource.data.kind != 'draft_deleted')))
           || (recordColl == 'consent' && (recordId == uid() || moneyOk()))
           || (recordColl == 'numbers' && moneyOk())
           || (recordColl == 'coDays' && sMember())

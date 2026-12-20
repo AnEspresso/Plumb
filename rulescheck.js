@@ -1185,7 +1185,9 @@ async function main() {
   /* 2.477.0 app (3c-2): the History screen and each change order list the whole hist collection, exactly as the app queries it. */
   const HL = (d, site) => getDocs(collection(d, `sites/${site || 'liveA'}/hist`));
   await INV('A1 app 3c-2: builder lists the house history', HL(db.builder), true);
-  await INV('A1 app 3c-2: homeowner lists the house history', HL(db.client), true);
+  /* F11: the homeowner's phone lists history without draft_deleted lines (the filter the rules require of a homeowner) */
+  await INV('A1 app 3c-2: homeowner lists the house history (F11: without draft_deleted lines, as the app asks)',
+    getDocs(query(collection(db.client, 'sites/liveA/hist'), where('kind', 'not-in', ['draft_deleted']))), true);
   await INV('A1 app 3c-2: crew DENIED listing history', HL(db.sub), false);
   await INV('A1 app 3c-2: a builder without the money gate DENIED listing history', HL(db.builder2, 'liveGate'), false);
   /* 2.480.0 app (3c-5, M-11): Past houses. A deleted house the server archived keeps its tombstone (meta.deleted + meta.archivedAt)
@@ -1203,7 +1205,7 @@ async function main() {
   await INV('A1 app 3c-5: homeowner lists invoices of an archived house (#6: with the status filter)', getDocs(query(collection(db.client, 'sites/liveArch/inv'), where('data.status', 'in', ['sent', 'approved', 'paid', 'void']))), true);
   await INV('A1 app 3c-5: #6 homeowner unfiltered invoice list of an archived house DENIED [gap today]', ARCH(db.client, 'inv'), false);
   await INV('A1 app 3c-5: homeowner lists payments of an archived house', ARCH(db.client, 'pmts'), true);
-  await INV('A1 app 3c-5: homeowner lists history of an archived house', ARCH(db.client, 'hist'), true);
+  await INV('A1 app 3c-5: homeowner lists history of an archived house (F11: without draft_deleted lines, as the app asks)', getDocs(query(collection(db.client, 'sites/liveArch/hist'), where('kind', 'not-in', ['draft_deleted']))), true);
   await INV('A1 app 3c-5: homeowner lists change orders of an archived house with the status filter', getDocs(query(collection(db.client, 'sites/liveArch/co'), where('data.status', 'in', ['sent', 'approved', 'declined', 'withdrawn']))), true);
   await INV('A1 app 3c-5: crew DENIED listing invoices of an archived house', ARCH(db.sub, 'inv'), false);
   await INV('A1 app 3c-5: crew DENIED listing history of an archived house', ARCH(db.sub, 'hist'), false);
@@ -1215,6 +1217,7 @@ async function main() {
       members: { [U.builder]: 'builder', [U.sub]: 'sub', [U.client]: 'client' }, memberUids: [U.builder, U.sub, U.client],
       meta: { contractC: 45000000, memberInfo: { [U.client]: { name: 'Ana Ruiz', email: 'ana@example.com' }, [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb', email: 'crew@example.com' } } } });
     await setDoc(doc(sdb, 'sites/liveBk1/hist/hd1'), { kind: 'draft_deleted', ref: 'inv_d1', refType: 'inv', note: 'Kitchen overage', at: 1790000000000 });
+    await setDoc(doc(sdb, 'sites/liveBk1/hist/hd2'), { kind: 'sent', ref: 'inv_s1', refType: 'inv', no: 'INV-1', amountC: 120000, at: 1790000000001 });
   });
   const bk1House = (d) => getDoc(doc(d, 'sites/liveBk1')).then((s) => {
     const m = (s.data() || {}).meta || {};
@@ -1248,7 +1251,20 @@ async function main() {
      the contract total to site-private (the sim proves it), and strip-member-emails.yml removes the old emails (Peter runs it) */
   await GAP('BREAK-IT 1: an old house record (not yet opened by a builder phone on 2.596.0, emails not yet stripped) still gives a crew meta.contractC and the homeowner\'s email', bk1House(db.sub), true);
   await GAP('BREAK-IT 1: the same old house record still gives a homeowner every crew\'s email', bk1House(db.client), true);
-  await GAP('BREAK-IT 1: a homeowner reads a draft_deleted history line (the title of a draft invoice never sent to them)', getDoc(doc(db.client, 'sites/liveBk1/hist/hd1')), true);
+  /* F11 (launch security audit, 2026-12-16): a draft_deleted history line names a draft invoice the homeowner was never
+     sent. Other builders with money still see it (drafts have no number, so the title is how they know which one went);
+     the homeowner never does. Rules are not filters, so the homeowner's phone asks for history without those lines
+     (HIST_HO_Q in app/plumb.html) and an unfiltered homeowner list is refused. */
+  const histHo = (d, site) => getDocs(query(collection(d, `sites/${site}/hist`), where('kind', 'not-in', ['draft_deleted'])));
+  await INV('F11: a homeowner reads a draft_deleted history line (the title of a draft invoice never sent to them) - DENIED', getDoc(doc(db.client, 'sites/liveBk1/hist/hd1')), false);
+  await INV('F11: a homeowner still reads a sent invoice history line', getDoc(doc(db.client, 'sites/liveBk1/hist/hd2')), true);
+  await INV('F11: a homeowner lists history the way the app asks (without draft_deleted lines) - ALLOWED, and sees only the sent line',
+    histHo(db.client, 'liveBk1').then((r) => { const ids = r.docs.map((x) => x.id).join(','); if (ids !== 'hd2') throw new Error('saw ' + ids); }), true);
+  await INV('F11: a homeowner listing every history line (no filter) - DENIED', getDocs(collection(db.client, 'sites/liveBk1/hist')), false);
+  await INV('F11: a builder with money still reads the draft_deleted line', getDoc(doc(db.builder, 'sites/liveBk1/hist/hd1')), true);
+  await INV('F11: a builder with money still lists every history line',
+    getDocs(collection(db.builder, 'sites/liveBk1/hist')).then((r) => { if (r.size !== 2) throw new Error('saw ' + r.size); }), true);
+  await INV('F11: a crew still reads no history line', getDoc(doc(db.sub, 'sites/liveBk1/hist/hd2')), false);
   await INV_A1('A1 hist: any client write is DENIED (builder)', setDoc(doc(db.builder, 'sites/liveA/hist/h9'), { kind: 'sent', at: SRV() }));
   await INV_A1('A1 hist: any client write is DENIED (homeowner)', setDoc(doc(db.client, 'sites/liveA/hist/h9'), { kind: 'approved', at: SRV() }));
   await INV_A1('A1 hist: a builder cannot edit a line', setDoc(H(db.builder), { kind: 'void', at: SRV() }));
