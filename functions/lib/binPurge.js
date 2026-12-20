@@ -32,6 +32,15 @@ async function purgeSite(db, bucket, siteId, now, log) {
   return r;
 }
 
+/* One failed house, to the caller's log (console.error when none). A log that itself throws must not stop the sweep
+   of the other houses, and its error is not dropped either: both go to console.error (Cloud Logging, ERROR). */
+function reportHouse(log, entry) {
+  if (!log) { console.error(entry); return; }
+  try { log(entry); } catch (logErr) {
+    console.error(Object.assign({}, entry, { logError: String((logErr && logErr.message) || logErr).slice(0, 300) }));
+  }
+}
+
 /* Every house, one at a time. A house that fails is logged and skipped; the run then throws so the scheduler retries
    (a rerun purges only what is still there, so it is safe to repeat). */
 async function purgeBin(db, bucket, now, log) {
@@ -45,7 +54,7 @@ async function purgeBin(db, bucket, now, log) {
       out.purged += r.purged; out.kept += r.kept;
     } catch (e) {
       failed.push(ref.id);
-      try { (log || console.error)({ siteId: String(ref.id), error: String((e && e.message) || e).slice(0, 300) }); } catch (_) {}
+      reportHouse(log, { siteId: String(ref.id), error: String((e && e.message) || e).slice(0, 300) });
     }
   }
   if (failed.length) {
