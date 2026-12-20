@@ -1,7 +1,7 @@
 /* lib/deleteAccount.js — the whole account-erasure lifecycle, server-side.
    One entry point, two phases:
      preview (confirm=false): reports what deletion will touch — houses where the
-       user is the only builder (cascade-destroyed), memberships everywhere else
+       user is the only builder (F5: kept read-only 90 days, then erased), memberships everywhere else
        (stripped, the house stays), QuickBooks.
      execute (confirm=true): does it, in crash-safe order. The Auth user is
        deleted LAST so a run that dies partway can simply be retried while the
@@ -84,6 +84,8 @@ async function cascadeSite(db, bucket, doc, onFail) {
 }
 
 async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, hooks) {
+  const retire = require('./houseRetire');
+  const now = (hooks && hooks.now) || Date.now();
   const snap = await db.collection('sites').where('memberUids', 'array-contains', uid).get();
   const owned = [], memberOf = [];
   for (const d of snap.docs) {
@@ -93,6 +95,8 @@ async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, ho
   const preview = {
     ownedSites: owned.map(d => { const x = d.data() || {}; const m = x.meta || {};
       return m.street || m.name || x.street || x.name || d.id; }),
+    ownedIds: owned.map(d => d.id),
+    keepDays: retire.RETIRE_DAYS,   /* F5: houses stay read-only this long, then are erased */
     memberSites: memberOf.length,
     qb: !!(qbSnap.exists && (qbSnap.data() || {}).refreshToken),
   };
@@ -101,7 +105,7 @@ async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, ho
     try { preview.plan = !!(await hooks.plans.preview(uid)); } catch (_) { preview.plan = false; }
   }
   if (!confirm) return { ok: true, preview };
-  const failed = [], lg = log || defaultLog; let archivedCount = 0;
+  const failed = [], lg = log || defaultLog; let archivedCount = 0, retiredCount = 0;
   const fail = step => e => stepFailed(lg, failed, uid, step, e);
 
   /* 0 · Billing PR 4: end the company's plan first ("Your plan ends now. We don't refund the current month.").
@@ -111,10 +115,14 @@ async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, ho
     try { await hooks.plans.cancel(uid); } catch (e) { fail('billing plan')(e); }
   }
 
-  /* 1 · sites they build: full cascade */
-  /* M-11 (dormant): a hook may archive a house that has sent money instead of erasing it. An archive error aborts the run
-     before anything else is destroyed (the Auth user is still there, so it can simply be retried). */
+  /* 1 · sites they build alone.
+        F5 (Peter, 12/19/2026): a live house is never erased the same day. It stays read-only for the homeowner and
+        crews for 90 days (lib/houseRetire.js), and the daily check erases it after that. An error here aborts the run
+        before anything is destroyed (the Auth user is still there, so it can simply be retried).
+        A house the builder had already deleted (tombstoned) is erased as before.
+        M-11 (dormant): a hook may archive a deleted house that has sent money instead of erasing it. */
   for (const d of owned) {
+    if (!((d.data() || {}).meta || {}).deleted) { await retire.retireSite(db, d, uid, { email }, now); retiredCount++; continue; }
     if (hooks && hooks.archive && await hooks.archive(d, uid)) { archivedCount++; continue; }
     await cascadeSite(db, bucket, d, (step, e) => stepFailed(lg, failed, uid, step + ' (' + d.id + ')', e));
   }
@@ -163,8 +171,9 @@ async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, ho
   /* 7 · the Auth user itself — last, so any earlier failure is retryable */
   await authAdmin.deleteUser(uid);
 
-  const out = { ok: true, deleted: { sites: owned.length - archivedCount, memberships: memberOf.length } };
+  const out = { ok: true, deleted: { sites: owned.length - archivedCount - retiredCount, memberships: memberOf.length } };
   if (archivedCount) out.archived = archivedCount;
+  if (retiredCount) out.retired = retiredCount;
   if (failed.length) out.cleanupFailed = failed;
   return out;
 }
