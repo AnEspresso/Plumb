@@ -183,27 +183,27 @@ async function exportByToken(db, bucket, token, now) {
   return buildExport(db, bucket, String(l.siteId), { now });
 }
 
-/* ── reminder words (placeholder words, Agency to rewrite; no apostrophes) ── */
+/* ── reminder words (Words approved by Agency 12/20; plain ASCII, no apostrophes) ── */
 function dateWords(ms) {
   return new Date(ms).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Detroit' });
 }
 const WORDS = {
-  subject: (days, house) => 'Your SitePlumb house ' + house + ' will be erased in ' + days + ' days',
+  subject: (days, house) => 'SitePlumb: ' + house + ' will be erased in ' + days + ' days',
   builder: (days, house, day, pdf, json) => [
-    'The SitePlumb account that ran ' + house + ' was closed. The house has been kept read-only so nothing was lost.',
-    'In ' + days + ' days, on ' + day + ', the house and its photos will be erased for good.',
-    'Download your copy before then:',
+    'The SitePlumb account for ' + house + ' was closed. We kept the house read-only so nothing was lost.',
+    'In ' + days + ' days, on ' + day + ', this house and all its photos will be erased for good.',
+    'Download your copy before ' + day + ':',
     '1. House record (PDF): ' + pdf,
-    '2. Backup file (JSON), for your records or to bring the house back later: ' + json,
-    'These links work until ' + day + '. Questions: support@siteplumb.com'].join('\n\n'),
+    '2. Backup file (JSON) for your records, or to bring the house back later: ' + json,
+    'Both links work until ' + day + '. Questions? Email support@siteplumb.com.'].join('\n\n'),
   home: (days, house, day, app) => [
-    'Your builder closed their SitePlumb account. Your house, ' + house + ', has been kept read-only so you can still see everything.',
-    'In ' + days + ' days, on ' + day + ', the house and its photos will be erased for good.',
-    'To keep a copy:',
+    'Your builder closed their SitePlumb account. We kept ' + house + ' read-only so you can still view your records and photos.',
+    'In ' + days + ' days, on ' + day + ', this house and all its photos will be erased for good.',
+    'To save your own copy before ' + day + ':',
     '1. Open SitePlumb: ' + app,
-    '2. Sign in and open your house.',
+    '2. Sign in and open ' + house + '.',
     '3. Tap Download this house, then Print / Save as PDF.',
-    'Questions: support@siteplumb.com'].join('\n\n'),
+    'Questions? Email support@siteplumb.com.'].join('\n\n'),
 };
 
 /* A failure is never swallowed: it goes to the injected log, or to the function log (Cloud Logging, ERROR) when no log is

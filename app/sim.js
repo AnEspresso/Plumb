@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.624.2 - Plain words in two old changelog lines';
+const SIM_VERSION='2.625.0 - Agency approved words for QuickBooks, the 90 day emails and History';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -7732,6 +7732,12 @@ await (async function(){
   /* a denied read (published rules) shows a quiet note, no retry */
   $2(`(function(){var X=__co;HIST._rows={};HIST._unsub={};HIST._err={};var s=X.subs.filter(function(s){return s.p===X.pre+'hist';});s.forEach(function(x){x.eb&&x.eb({code:'permission-denied'});});return true;})()`);
   t('3c-2: a denied history read is recorded and not retried',J("(function(){var n=__co.subs.length;HIST._err[String(P().id)]='permission-denied';HIST.attach(P());return __co.subs.length===n;})()"));
+  /* Follow-up 6 (Agency, approved 12/20): a stale homeowner phone is told to refresh, with a Refresh button that reloads the app */
+  const HRF=J(`(function(){var sid=String(P().id),old=state.session.role,r={};HIST._err[sid]='permission-denied';
+    state.session.role='client';var h=HIST.screenHTML(sid);var d=document.createElement('div');d.innerHTML=h;var b=d.querySelector('button');
+    r.text=d.textContent;r.btn=b?b.textContent:'';r.on=b?b.getAttribute('onclick'):'';
+    state.session.role='builder';r.bld=HIST.screenHTML(sid);state.session.role=old;delete HIST._err[sid];return r;})()`);
+  t('Follow-up 6: a stale homeowner phone says History needs a quick refresh to load, with a Refresh button that reloads',HRF.text.indexOf('History needs a quick refresh to load.')===0&&HRF.btn==='Refresh'&&HRF.on==='pageReload()'&&HRF.bld.indexOf('quick refresh')<0,JSON.stringify(HRF));
   /* ---------- 3c-3: M-6 invoice number claims, Draft, invoice/payment history ---------- */
   const INVFILL=(lbl,amt)=>`invCompose();document.getElementById('invExLabel').value=${JSON.stringify(lbl)};document.getElementById('invExAmount').value=${JSON.stringify(amt)};true`;
   $2(`(function(){var X=__co;X.invClaims=true;Sync._pulled=Sync._pulled||{};Sync._pulled[X.pid]=Object.assign({},Sync._pulled[X.pid],{inv:true});X.writes.length=0;return true;})()`);
@@ -12143,7 +12149,7 @@ await (async function(){
     t('MB8 never connected: no ended line',typeof $("QB_WORDS.ended")==='string'&&hn.indexOf($("QB_WORDS.ended"))<0&&/>Connect QuickBooks<\/button>/.test(hn));
     t('MB8 the Settings row says connect again for an ended connection, Not connected otherwise',$("qbRowSub.call(null)")!==undefined&&$("(function(){var k=_qbState;_qbState={connected:false,ended:true,env:'sandbox'};var a=qbRowSub();_qbState={connected:false,env:'sandbox'};var b=qbRowSub();_qbState=k;return a+'|'+b;})()")===$("QB_WORDS.rowEnded")+'|'+$("QB_WORDS.rowNone"));
     const W=[$("QB_ENDED_TOAST"),$("QB_WORDS.ended"),$("QB_WORDS.rowEnded")];
-    t('MB8 the new words are plain, short and marked as placeholders for Agency',W.every(x=>typeof x==='string'&&x.length>0&&x.length<=90&&!/['\\;]/.test(x)&&!/token|OAuth|invalid_grant|refresh/i.test(x))&&/PLACEHOLDER WORDS, Agency to rewrite/.test(SRC.split('const QB_ENDED_TOAST')[1].split('\n')[0]),W.join(' | '));
+    t('MB8 the new words are Agencys approved words, plain and short',W.every(x=>typeof x==='string'&&x.length>0&&x.length<=90&&!/['\\;]/.test(x)&&!/token|OAuth|invalid_grant|refresh/i.test(x))&&!/PLACEHOLDER WORDS/.test(SRC.split('const QB_ENDED_TOAST')[1].split('\n')[0])&&W[0]==='Your QuickBooks connection ended. Open Settings, then QuickBooks, to connect again.'&&W[1]==='Your QuickBooks connection ended. Connect again to keep sending costs.'&&W[2]==='Connect again',W.join(' | '));
     $("delete window.__mb8t;delete window.__mb8s;delete window.__mb8n;true");
   }catch(e){t('MB8 ended QuickBooks connection: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
 })();
@@ -12347,7 +12353,7 @@ await (async function(){
     /* the old window message (any site could post it) is gone */
     t('F8 the old window message listener is gone',!/addEventListener\('message',ev=>\{if\(ev&&ev\.data==='qb-connected'/.test(SRC));
     const W=$("JSON.stringify(QB_FINISH_WORDS)");const WJ=JSON.parse(W);
-    t('F8 the new words are plain, without apostrophes or jargon, and marked as placeholders for Agency',Object.values(WJ).every(x=>typeof x==='string'&&x.length>0&&x.length<=160&&!/['\\;\u2019]/.test(x)&&!/token|OAuth|state|realm|fragment|hash|callback/i.test(x))&&/PLACEHOLDER WORDS, Agency to rewrite/.test(SRC.split('const QB_FINISH_WORDS')[1].split('\n').slice(0,6).join('\n')),W);
+    t('F8 the new words are plain, without apostrophes or jargon, and Agencys approved words',Object.values(WJ).every(x=>typeof x==='string'&&x.length>0&&x.length<=160&&!/['\\;\u2019]/.test(x)&&!/token|OAuth|state|realm|fragment|hash|callback/i.test(x))&&!/PLACEHOLDER WORDS/.test(SRC.split('const QB_FINISH_WORDS')[1].split('\n').slice(0,6).join('\n'))&&WJ.done==='QuickBooks connected'&&WJ.title==='QuickBooks not connected'&&WJ.signIn==='Sign in to SitePlumb to finish connecting QuickBooks.'&&WJ.otherLogin==='This QuickBooks sign-in started on a different SitePlumb account, so nothing was connected. If someone sent you this link, you can ignore it.'&&WJ.expired==='This QuickBooks sign-in expired or was already used, so nothing was connected.'&&WJ.failed==='QuickBooks did not connect.'&&WJ.again==='To connect your QuickBooks, open Settings, then QuickBooks, and tap Connect QuickBooks.',W);
   }catch(e){t('F8 the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
   $(`(function(){fnCall=__f8.fn;if(__f8.fb===undefined)delete window.firebase;else window.firebase=__f8.fb;qbRefreshStatus=__f8qrs;
     sessionStorage.removeItem(QB_FINISH_SS);document.getElementById('infoScrim').classList.remove('show');history.replaceState(null,'','/');

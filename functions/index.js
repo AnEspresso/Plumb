@@ -69,7 +69,7 @@ function qbPage(title, lines, steps) {
     '<h2>' + title + '</h2>' + lines.map((l) => '<p>' + l + '</p>').join('') +
     (steps ? '<ol style="text-align:left;display:inline-block;margin:0">' + steps.map((l) => '<li>' + l + '</li>').join('') + '</ol>' : '') + '</div>';
 }
-/* MB1: a paying builder has no Workbench, so the steps go to Settings, then QuickBooks. PLACEHOLDER WORDS, Agency to rewrite. */
+/* MB1: a paying builder has no Workbench, so the steps go to Settings, then QuickBooks. Words approved by Agency 12/20. */
 const QB_TRY_AGAIN = ['Close this window.', 'In SitePlumb, open Settings, then QuickBooks.', 'Tap Connect QuickBooks.'];
 const QB_WHY = {
   'method': 'This address only opens from the QuickBooks sign-in.',
@@ -81,7 +81,7 @@ const QB_WHY = {
 };
 function qbFail(res, reason) {
   res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
-    .send(qbPage('Connection failed', [QB_WHY[reason] || 'Something went wrong on our side. QuickBooks was not connected.', 'To try again from SitePlumb:'], QB_TRY_AGAIN) + '</body>');
+    .send(qbPage('QuickBooks did not connect', [QB_WHY[reason] || 'Something went wrong on our side. QuickBooks was not connected.', 'To try again from SitePlumb:'], QB_TRY_AGAIN) + '</body>');
 }
 function qbBad(res, reason, ctx) { logWarning('qbCallback', reason, ctx); qbFail(res, reason); }
 
