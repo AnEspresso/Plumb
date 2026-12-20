@@ -369,19 +369,24 @@ exports.notifyTest = onRequest(async (req, res) => {
 });
 
 /* P2-6 (Release I): a deleted field note or cost entry takes its photo files
-   out of Storage, gone for good. Fires on deletes only; other collections exit
+   out of Storage, gone for good. F4 (2.616.0): the app no longer deletes a note; a builder's Delete puts it in Recently
+   deleted for 90 days (purgeRecentlyDeleted below removes it and its files after that). This still clears the photos of
+   a note an older app deleted outright, and of a cost entry. Fires on deletes only; other collections exit
    at once. A failed file delete is logged and never blocks the user. */
-const { deleteRecordFiles, describeDeleteEvent } = require('./lib/fileCleanup');
+const { deleteRecordFiles, describeDeleteEvent, planDelete } = require('./lib/fileCleanup');
 exports.onRecordDeleted = onDocumentDeleted('sites/{siteId}/{coll}/{docId}', async (event) => {
   const bucketName = process.env.PLUMB_BUCKET || 'plumb-467a0.firebasestorage.app';
   /* Always-on, before any early return: where it fired, what the deleted doc held, which photo ids and
      storage paths it will try, or the exact reason it will do nothing (INFO in Cloud Logging). */
-  try { console.log(JSON.stringify(describeDeleteEvent(event, bucketName))); } catch (_) {}
+  const now = Date.now();
+  try { console.log(JSON.stringify(describeDeleteEvent(event, bucketName, now))); } catch (_) {}
   const coll = event.params.coll;
   if (coll !== 'items' && coll !== 'costs') return;
   /* v2 onDocumentDeleted: event.data is the deleted document's snapshot, so data() is the old doc
      ({data:{...record},updatedAt,updatedBy}); the record, and its photoId, sit under .data. */
   const doc = (event.data && event.data.data && event.data.data()) || {};
+  /* F4: the nightly purge of Recently deleted already removed this note's files before it removed the note */
+  if (planDelete(event.params, doc, now).earlyReturn === 'bin-purged') return;
   const bucket = admin.storage().bucket(bucketName);
   const r = await deleteRecordFiles(bucket, event.params.siteId, doc);
   /* Outcome line: every attempted path ends up in exactly one of deleted / missing / failed. */
@@ -578,6 +583,18 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 exports.billingEndDates = onSchedule({ schedule: 'every day 03:00', timeZone: 'America/Detroit', retryCount: 3 }, async () => {
   try { return void await billing.sweepEndDates(db, {}); }
   catch (e) { logError('billingEndDates', e.cause || e, { orgIds: (e.orgIds || []).join(',').slice(0, 500) }); throw e; }
+});
+
+/* F4 (launch security audit, Dec 16; Peter 12/19): the 90-day Recently deleted bin. A builder's Delete only marks a note
+   deleted (the note and its photo stay, so it can be restored). Each night this removes notes deleted 90 or more days
+   ago, their photo files first. Retried: a rerun removes only what is still there. */
+const binPurge = require('./lib/binPurge');
+exports.purgeRecentlyDeleted = onSchedule({ schedule: 'every day 03:30', timeZone: 'America/Detroit', retryCount: 3 }, async () => {
+  const bucketName = process.env.PLUMB_BUCKET || 'plumb-467a0.firebasestorage.app';
+  try {
+    const r = await binPurge.purgeBin(db, admin.storage().bucket(bucketName), Date.now());
+    console.log(JSON.stringify(Object.assign({ severity: 'INFO', message: 'purgeRecentlyDeleted' }, r)));
+  } catch (e) { logError('purgeRecentlyDeleted', e, { siteIds: (e.siteIds || []).join(',').slice(0, 500) }); throw e; }
 });
 
 /* PR 4: deleteAccount's plan hook. The companies this person owns; their plans end before the account goes. */
