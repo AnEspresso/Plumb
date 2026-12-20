@@ -913,7 +913,7 @@ service cloud.firestore {
         /* PR 0 (R-1 prep): a homeowner's selection write is an allowlist.
            The app writes a whole record as {data, updatedAt, updatedBy}. A
            homeowner Approves (data.approved + data.signed, clientSignoff) and
-           answers their own questions (data.spec + data.specCustom values,
+           answers their own questions (data.spec + data.specAnswers, F10,
            clientSaveSpec). Nothing else moves: not the price, the status, the
            item, an invoice link or any amount, present or future. The old
            field-by-field rule ran past Firestore's 1,000-expression limit and
@@ -922,20 +922,22 @@ service cloud.firestore {
           return !n.get('spec', {}).diff(o.get('spec', {})).affectedKeys()
             .hasAny(['roughin','mount','mounting','height','supply','drain','location','loc','valve']);
         }
-        /* Custom slots: same count, still a list. No slot-by-slot check: twelve
-           of them cost ~400 expressions (measured), the same budget that broke
-           the old rule. Builder slot text is not protected here (documented gap
-           in rulescheck.js); money never lives in a slot. */
-        function specCustomOk(n, o) {
-          return n.specCustom is list
-            && n.specCustom.size() == o.get('specCustom', []).size();
-        }
+        /* F10: the builder's spec lines (specCustom) are the builder's alone. A
+           homeowner never changes them, so one affectedKeys check holds every
+           line with no slot-by-slot walk (twelve slots checked one by one cost
+           ~400 expressions, measured). It also guards the allowlist below: a
+           later edit that put specCustom back on it would still be refused. */
+        function specCustomOk(ch) { return !ch.hasAny(['specCustom']); }
+        /* F10: a homeowner's answers live in their own map (slot id, or c0, c1
+           for a line saved before slot ids, -> their words). The app shows an
+           answer only on a line the builder made a homeowner line. */
+        function specAnswersOk(n) { return n.specAnswers is map && n.specAnswers.size() <= 40; }
         /* 2.532.0 Approvals on record: selok/{selId}-{tappedAt} is what a homeowner agreed to when they tapped Approve:
            the price in whole cents (matched to the house's own selm to the cent, no selm = 0), the name the server stamped
            for them, the item, and the server time. Created only by the homeowner, in the same batch as the sel approve.
            Never updated or deleted by anyone (no allow line for it). Read by a builder with money and the homeowner, never
            a crew. The spec snapshot is kept as written but is not checked slot by slot against the live spec (the same
-           expression budget that kept specCustomOk simple). */
+           expression budget that keeps specCustomOk to one check). */
         function selPath(id) { return /databases/$(database)/documents/sites/$(siteId)/sel/$(id); }
         function selmPath(id) { return /databases/$(database)/documents/sites/$(siteId)/selm/$(id); }
         function selokPath(id) { return /databases/$(database)/documents/sites/$(siteId)/selok/$(id); }
@@ -980,12 +982,13 @@ service cloud.firestore {
           let ch = n.diff(o).affectedKeys();
           return recordColl == 'sel'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data', 'updatedAt', 'updatedBy'])
-            && ch.hasOnly(['approved', 'approvedAt', 'signed', 'spec', 'specCustom'])
+            && ch.hasOnly(['approved', 'approvedAt', 'signed', 'spec', 'specAnswers'])
+            && specCustomOk(ch)   /* F10 */
             && (!ch.hasAny(['approved']) || n.approved is bool)
             && (!ch.hasAny(['approvedAt']) || n.approvedAt == null || n.approvedAt is int)
             && (!ch.hasAny(['signed']) || n.signed == null || n.signed is map)
             && (!ch.hasAny(['spec']) || (n.spec is map && specTechHeld(n, o)))
-            && (!ch.hasAny(['specCustom']) || specCustomOk(n, o))
+            && (!ch.hasAny(['specAnswers']) || specAnswersOk(n))   /* F10 */
             && selOkProofOk(n, ch);   /* 2.532.0 */
         }
         function crewOwnBk() {

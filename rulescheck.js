@@ -68,7 +68,8 @@ const JOIN = applyClaimToSite({ members: { [U.builder]: 'builder' }, meta: {} },
 /* PR 0: a selection as the app stores it ({data, updatedAt, updatedBy}),
    every one of the nine install-detail spec fields and seven custom slots
    filled, plus every money field a selection carries or will carry. */
-const SEL_IDS = ['s9a', 's9b', 's9c', 's9d', 's9e', 's9f', 's9g', 's9h', 's9i', 's9j', 's9k', 's9l'];
+const SEL_IDS = ['s9a', 's9b', 's9c', 's9d', 's9e', 's9f', 's9g', 's9h', 's9i', 's9j', 's9k', 's9l',
+  's10a', 's10b', 's10c', 's10d', 's10e', 's10f', 's10g'];   /* F10: homeowner answers ride specAnswers */
 /* F-2 R2: money keys live on selm, not sel. Default fixture has none so
    homeowner clientSelOk writes and builder sel writes without money pass.
    selRecMoney keeps a leftover-money shape for the residual crew-read GAP. */
@@ -560,10 +561,11 @@ async function main() {
     approveAs(db.client, 's9l'), false);
   await INV('sel: homeowner takes the final OK back (approved false, signed cleared) - ALLOWED',
     approveAs(db.client, 's9a', { approved: false, signed: null }), true);
-  await INV('sel: homeowner answers their own questions (spec finish + a homeowner slot value) - ALLOWED',
+  /* F10: what clientSaveSpec sends from 2.623.0: the whole record merged, the builder's lines exactly as the server has
+     them, the answers in specAnswers keyed by slot id. */
+  await INV('sel: homeowner answers their own questions (spec finish + specAnswers, builder lines unchanged) - ALLOWED',
     setDoc(doc(db.client, 'sites/liveA/sel/s9b'), {
-      data: selRec({ spec: Object.assign({}, selRec().spec, { finish: 'Matte black' }),
-        specCustom: selRec().specCustom.map((c, i) => i === 0 ? Object.assign({}, c, { value: 'Cross handle' }) : c) }),
+      data: selRec({ spec: Object.assign({}, selRec().spec, { finish: 'Matte black' }), specAnswers: { c0: 'Cross handle' } }),
       updatedAt: 2, updatedBy: 'dev-client' }, { merge: true }), true);
   for (const [k, v, id] of [['price', -50000, 's9c'], ['allowance', 99999, 's9d'], ['cost', 0, 's9e'],
                             ['costLineId', 'cl_other', 's9f'], ['invoicedIn', null, 's9g']])
@@ -573,11 +575,32 @@ async function main() {
     approveP(db.client, 's9i', { spec: Object.assign({}, selRec().spec, { roughin: '4 in centerset' }) }), false);
   await INV('sel: homeowner adding or dropping a custom slot - DENIED',
     approveP(db.client, 's9j', { specCustom: selRec().specCustom.slice(0, 6) }), false);
-  /* GAP (PR 0, by design for the expression budget): custom slots are not
-     checked one by one, so a homeowner driving the API (never the app) can
-     rewrite a builder slot's text. No money lives in a slot. */
-  await GAP('PR 0: homeowner can rewrite a builder custom slot through the API (no slot-by-slot check)',
-    approveP(db.client, 's9b', { specCustom: selRec().specCustom.map((c, i) => i === 3 ? Object.assign({}, c, { value: 'none' }) : c) }), true);
+  /* F10 (was the PR 0 GAP): the builder's spec lines (specCustom) are the builder's alone. A homeowner's answers ride
+     their own map, specAnswers, so one affectedKeys check holds every line with no slot-by-slot walk. Denials go
+     through INV_RULE: refused by the rule itself, never by the 1,000-expression limit. */
+  const slotSet = (i, v) => selRec().specCustom.map((c, j) => j === i ? Object.assign({}, c, { value: v }) : c);
+  const ans = (n) => { const o = {}; for (let i = 0; i < n; i++) o['cs_' + i] = 'Answer ' + i; return o; };
+  const clientSel = (id, over) => setDoc(doc(db.client, `sites/liveA/sel/${id}`),
+    { data: selRec(over), updatedAt: 2, updatedBy: 'dev-client' }, { merge: true });
+  await INV('sel: F10 homeowner answers a homeowner line in specAnswers (builder lines unchanged) - ALLOWED',
+    clientSel('s10a', { specAnswers: { cs_handle: 'Cross handle', c5: 'Robe hook only' } }), true);
+  await INV('sel: F10 homeowner approves with 40 answers, every spec field and every builder line filled - ALLOWED',
+    approveP(db.client, 's10b', { specAnswers: ans(40) }), true);
+  await INV('sel: F10 homeowner clears an answer to an empty string - ALLOWED',
+    clientSel('s10a', { specAnswers: { cs_handle: '', c5: 'Robe hook only' } }), true);
+  await INV_RULE('sel: F10 homeowner rewriting a builder custom slot (same count) - DENIED by the rule',
+    clientSel('s10c', { specCustom: slotSet(3, 'none') }));
+  await INV_RULE('sel: F10 homeowner rewriting a builder custom slot while approving - DENIED by the rule',
+    approveP(db.client, 's10d', { specCustom: slotSet(4, 'none') }));
+  await INV_RULE('sel: F10 homeowner writing an answer into a homeowner line of specCustom (the old shape) - DENIED by the rule',
+    clientSel('s10e', { specCustom: slotSet(0, 'Cross handle') }));
+  await INV_RULE('sel: F10 homeowner writing an answers map over 40 entries - DENIED by the rule',
+    clientSel('s10f', { specAnswers: ans(41) }));
+  await INV_RULE('sel: F10 homeowner writing specAnswers as a list - DENIED by the rule',
+    clientSel('s10g', { specAnswers: ['Cross handle'] }));
+  await INV('sel: F10 builder still edits the spec lines (nothing changed for builders)',
+    setDoc(doc(db.builder, 'sites/liveA/sel/s10c'), { data: selRec({ specCustom: slotSet(3, '2x12 at 48 in'), specAnswers: { c0: '' } }),
+      updatedAt: 3, updatedBy: 'dev-builder' }, { merge: true }), true);
   await INV('sel: homeowner adding a top-level field beside the record - DENIED',
     setDoc(doc(db.client, 'sites/liveA/sel/s9k'), { price: -50000 }, { merge: true }), false);
   await INV('sel: (c) homeowner creating a priced selection (-$50,000) - DENIED',
