@@ -26,6 +26,7 @@
     "money:mutation": "stryker run money-checks/stryker.paper.mjs && stryker run money-checks/stryker.ledger.mjs",
     "bump": "node scripts/bump.js",
     "releasecheck": "node scripts/releaseCheck.js",
+    "rebump": "node scripts/rebump.js",
     "suppressions": "node scripts/suppressions.js",
     "props": "node scripts/ledger-props.test.js && node scripts/sync-props.test.js",
     "props:ledger": "node scripts/ledger-props.test.js",
