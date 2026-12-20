@@ -16738,7 +16738,63 @@ async function qbExportNow(){
     toast(msg);try{renderBudget();}catch(e){}
   }catch(e){toast('Export failed: '+e.message);}finally{_qbBusy=false;}
 }
-try{window.addEventListener('message',ev=>{if(ev&&ev.data==='qb-connected'){toast('QuickBooks connected ✓');qbRefreshStatus();}});}catch(e){}
+/* F8 (launch audit 2026-12-16, security F8 / L5): a QuickBooks sign-in link one login started could be finished in someone
+   else's browser and save their QuickBooks company to the first login. The server no longer connects in its QuickBooks
+   callback. It sends the browser that signed in to Intuit back here with #qbfinish= and a one-time key, and this page
+   finishes with its own sign-in (qbFinish). The server connects only when this login is the login that tapped Connect.
+   Signed out here (an iPhone Home Screen app opens QuickBooks in Safari, which keeps its own sign-in): the key waits up to
+   5 minutes for a sign-in, then lapses. The old window message from the callback is gone (the window opened with
+   noopener, so it never arrived); a same-site BroadcastChannel tells other SitePlumb tabs to read the new status. */
+const QB_FINISH_SS='plumb.qbFinish';
+const QB_FINISH_WAIT_MS=5*60*1000;   /* the server keeps the key 5 minutes, Intuit's code lives about as long */
+const QB_FINISH_WORDS={done:'QuickBooks connected',title:'QuickBooks not connected',signIn:'Sign in to SitePlumb to finish connecting QuickBooks.',
+  otherLogin:'This QuickBooks sign-in was started from a different SitePlumb login, so nothing was connected. If someone sent you this link, you can ignore it.',
+  expired:'This QuickBooks sign-in timed out or was already used, so nothing was connected.',
+  failed:'QuickBooks did not connect.',
+  again:'To connect your own QuickBooks, open Settings, then QuickBooks, and tap Connect QuickBooks.'};   /* F8. PLACEHOLDER WORDS, Agency to rewrite */
+function qbFinishFromHash(h){
+  try{const m=/^#qbfinish=([0-9a-f]{40})$/.exec(String(h||''));if(!m)return false;
+    try{sessionStorage.setItem(QB_FINISH_SS,JSON.stringify({key:m[1],at:Date.now()}));}catch(e){trapError('caught',e&&e.message,'qbFinishFromHash');}
+    try{history.replaceState(null,'',location.pathname+location.search);}catch(e){trapError('caught',e&&e.message,'qbFinishFromHash');}   /* the key leaves the address bar and history at once */
+    return true;}catch(e){return false;}
+}
+function qbFinishPending(){
+  try{const v=JSON.parse(sessionStorage.getItem(QB_FINISH_SS)||'null');
+    if(!v||!/^[0-9a-f]{40}$/.test(String(v.key||'')))return null;
+    if(!(Date.now()-Number(v.at)<=QB_FINISH_WAIT_MS)){sessionStorage.removeItem(QB_FINISH_SS);return null;}
+    return v;}catch(e){return null;}
+}
+function qbFinishAccount(){try{const u=(typeof firebase!=='undefined'&&firebase.auth&&firebase.auth().currentUser);return u&&!u.isAnonymous?u:null;}catch(e){return null;}}
+function qbFinishTell(){try{const c=new BroadcastChannel('siteplumb-qb');c.postMessage('qb-connected');c.close();}catch(e){trapError('caught',e&&e.message,'qbFinishTell');}}
+/* 'none' (no key or it lapsed), 'wait' (no account signed in yet), 'done', or the server's reason */
+async function qbFinishTry(){
+  const p=qbFinishPending();if(!p)return 'none';
+  if(!qbFinishAccount())return 'wait';
+  try{sessionStorage.removeItem(QB_FINISH_SS);}catch(e){trapError('caught',e&&e.message,'qbFinishTry');}   /* one try per key: the server uses it up either way */
+  let r;
+  try{r=await fnCall('qbFinish',{key:p.key});}catch(e){r={ok:false,reason:'failed'};}
+  const W=QB_FINISH_WORDS;
+  if(r&&r.ok){toastAction(W.done+(r.company?' \u00b7 '+r.company:''),'OK',function(){},8000);qbFinishTell();try{qbRefreshStatus();}catch(e){trapError('caught',e&&e.message,'qbFinishTry');}return 'done';}
+  const reason=(r&&r.reason)||'failed';
+  const why=reason==='other-login'?W.otherLogin:(reason==='expired'||reason==='unknown')?W.expired:W.failed;
+  showInfo(W.title,'<p>'+esc(why)+'</p><p>'+esc(W.again)+'</p>');
+  return reason;
+}
+let _qbFinishWatching=false;
+async function qbFinishWatch(){
+  if(_qbFinishWatching)return;_qbFinishWatching=true;
+  let asked=false;const t0=Date.now();
+  try{
+    for(;;){
+      const out=await qbFinishTry();
+      if(out!=='wait')return out;
+      if(!asked&&Date.now()-t0>6000){asked=true;toastAction(QB_FINISH_WORDS.signIn,'OK',function(){},8000);}
+      await new Promise(function(res){setTimeout(res,2000);});
+    }
+  }finally{_qbFinishWatching=false;}
+}
+try{const qbCh=new BroadcastChannel('siteplumb-qb');qbCh.onmessage=function(ev){if(ev&&ev.data==='qb-connected'){toast(QB_FINISH_WORDS.done);qbRefreshStatus();}};}catch(e){trapError('caught',e&&e.message,'qbChannel');}   /* no BroadcastChannel (old Safari): the tab reads status when Settings opens */
+try{if(typeof location!=='undefined'&&qbFinishFromHash(location.hash)||qbFinishPending())setTimeout(function(){qbFinishWatch();},0);}catch(e){trapError('caught',e&&e.message,'qbFinishBoot');}
 
 /* ── Demo excursions: visit the example build, come home untouched. Demo and
    live state live under SEPARATE storage keys, so entering is a mode flip; the
