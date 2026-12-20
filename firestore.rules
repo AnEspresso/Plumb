@@ -1192,6 +1192,7 @@ service cloud.firestore {
         allow delete: if signedIn() && sScoped() && sOpen() && !newColl()
           && sRole() == 'builder' && (!moneyColl() || moneyOk())
           && recordColl != 'pmts'                                              /* A2 M-5: never deleted */
+          && recordColl != 'items'   /* F4 (2.621.0): a note goes to Recently deleted by an update; only the nightly purge (Admin SDK) removes one */
           && (recordColl != 'draws' || rec().get('status', 'open') != 'billed')   /* 2.529.0: a billed stage is never deleted */
           && (recordColl != 'inv' || rec().get('status', 'draft') == 'draft');   /* A2 M-3: only a never-sent draft */
 

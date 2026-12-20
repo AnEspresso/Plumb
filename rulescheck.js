@@ -1895,6 +1895,63 @@ async function main() {
   await INV('#14 packets: publisher still updates their packet', updateDoc(doc(db.builder, 'packets/pkD1'), { note: 'Bring the long ladder' }), true);
   await INV('#14 packets: publisher still revokes their packet', updateDoc(doc(db.builder, 'packets/pkD1'), { revoked: true }), true);
 
+  /* ══════════ F4 (launch audit 2026-12-16; PR #335 rules follow-up): a note is never hard-deleted by a phone ══════════
+     Since 2.621.0 the app's Delete is an update: data.deletedAt, deletedBy, deletedByUid and see [] (the photo stays),
+     and Restore sets them back to null with the old see list. The nightly purgeRecentlyDeleted (Admin SDK, no rules)
+     is the one thing that removes a note, 90 days later, photos first. Before this, any builder on the house could
+     delete a homeowner's note document, and onRecordDeleted removed its photos within seconds. liveF4 is its own
+     house, so no other section's fixtures change. */
+  {
+    const F4_HOME = { id: 'f4Home', cap: 'Water in the basement', by: 'Ana Ruiz', byUid: U.client, see: ['ho'], photoId: 'ph_f4Home', t: 1791200000000 };
+    const F4_CREW = { id: 'f4Crew', cap: 'Rough-in done', by: 'Clearwater Plumbing', byUid: U.sub, see: ['crew:Clearwater Plumbing'], t: 1791200000000 };
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const adb = ctx.firestore();
+      await setDoc(doc(adb, 'sites/liveF4'), { mode: 'live', street: 'Live F4',
+        members: { [U.builder]: 'builder', [U.builder2]: 'builder', [U.sub]: 'sub', [U.client]: 'client' },
+        memberUids: [U.builder, U.builder2, U.sub, U.client],
+        meta: { memberInfo: { [U.builder2]: { name: 'Pat PM', rpRole: 'pm' }, [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' }, [U.client]: { name: 'Ana Ruiz' } } } });
+      await setDoc(doc(adb, 'sites/liveF4/items/f4Home'), { data: F4_HOME, updatedAt: 1, updatedBy: 'seed', updatedByUid: U.client });
+      await setDoc(doc(adb, 'sites/liveF4/items/f4Crew'), { data: F4_CREW, updatedAt: 1, updatedBy: 'seed', updatedByUid: U.sub });
+      await setDoc(doc(adb, 'sites/liveF4/logs/d20261220'), { data: { date: '2026-12-20', text: 'Framing inspection passed', by: 'You', see: [] }, updatedAt: 1, updatedBy: 'seed' });
+    });
+    const F4 = (d, id) => doc(d, `sites/liveF4/items/${id}`);
+    const f4Admin = async (id) => { let out; await testEnv.withSecurityRulesDisabled(async (ctx) => { out = (await getDoc(doc(ctx.firestore(), `sites/liveF4/items/${id}`))).data(); }); return out; };
+    /* The app's own save: the whole note, merged, with the device stamp (Sync push, op.kind 'set'). */
+    const f4Save = (d, uid, data) => setDoc(F4(d, data.id), { data, updatedAt: 1791300000000, updatedBy: 'dev-f4', updatedByUid: uid }, { merge: true });
+    const f4Binned = (n, uid, name) => Object.assign({}, n, { deletedAt: 1791300000000, deletedBy: name, deletedByUid: uid, see: [],
+      edits: [{ at: 1791300000000, by: name, what: 'Deleted' }] });
+
+    // the hole: a hard delete of a crew's or homeowner's note, by any builder (an older app, or a script)
+    await INV_RULE('F4 a non-owner builder (PM) hard-deleting a homeowner note - DENIED (allowed before)', deleteDoc(F4(db.builder2, 'f4Home')));
+    await INV_RULE('F4 the owner builder hard-deleting a homeowner note - DENIED (allowed before)', deleteDoc(F4(db.builder, 'f4Home')));
+    await INV_RULE('F4 a builder hard-deleting a crew note - DENIED (allowed before)', deleteDoc(F4(db.builder2, 'f4Crew')));
+    await INV_RULE('F4 the homeowner hard-deleting their own note - DENIED', deleteDoc(F4(db.client, 'f4Home')));
+    await INV_RULE('F4 the crew hard-deleting their own note - DENIED', deleteDoc(F4(db.sub, 'f4Crew')));
+    await INV('F4 the note and its photo are still there after the refused deletes', f4Admin('f4Home').then((r) => {
+      if (!r || r.data.photoId !== 'ph_f4Home') throw new Error('note or photo gone: ' + JSON.stringify(r)); }), true);
+
+    // the way in: the non-owner builder moves it to Recently deleted, exactly as the app writes it
+    await INV('F4 a non-owner builder (PM) moves a homeowner note to Recently deleted (deletedAt, deletedBy, deletedByUid, see [], photo kept) - ALLOWED',
+      f4Save(db.builder2, U.builder2, f4Binned(F4_HOME, U.builder2, 'Pat PM')), true);
+    await INV('F4 after the soft delete the note is marked, shared with no one, and keeps its photo', f4Admin('f4Home').then((r) => {
+      const n = r && r.data;
+      if (!n || n.deletedAt !== 1791300000000 || n.deletedByUid !== U.builder2 || n.deletedBy !== 'Pat PM'
+        || !Array.isArray(n.see) || n.see.length || n.photoId !== 'ph_f4Home') throw new Error(JSON.stringify(n)); }), true);
+    await INV('F4 the homeowner no longer reads a note in Recently deleted', getDoc(F4(db.client, 'f4Home')), false);
+    await INV('F4 a builder still reads a note in Recently deleted', getDoc(F4(db.builder, 'f4Home')), true);
+    await INV_RULE('F4 a note in Recently deleted still cannot be hard-deleted by a builder', deleteDoc(F4(db.builder2, 'f4Home')));
+
+    // Restore: the marks go back to null (a merge), and the note is shared with the same people again
+    await INV('F4 a builder restores the note (marks set to null, see back to the homeowner) - ALLOWED',
+      f4Save(db.builder, U.builder, Object.assign({}, F4_HOME, { deletedAt: null, deletedBy: null, deletedByUid: null, see: ['ho'],
+        edits: [{ at: 1791300000000, by: 'Pat PM', what: 'Deleted' }, { at: 1791300100000, by: 'You', what: 'Restored' }] })), true);
+    await INV('F4 the homeowner reads the restored note again', getDoc(F4(db.client, 'f4Home')), true);
+    await INV('F4 a builder moves a crew note to Recently deleted - ALLOWED', f4Save(db.builder2, U.builder2, f4Binned(F4_CREW, U.builder2, 'Pat PM')), true);
+
+    // unchanged: a daily log is still deleted the way the app deletes it (only notes have the bin)
+    await INV('F4 a builder still deletes a daily log (unchanged)', deleteDoc(doc(db.builder, 'sites/liveF4/logs/d20261220')), true);
+  }
+
   if (HAS_ST) {
   /* ══════════ STORAGE ══════════ */
   const png = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0]);
