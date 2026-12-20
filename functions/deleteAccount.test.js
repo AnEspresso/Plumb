@@ -76,11 +76,14 @@ const seed = () => ({ 'sites/team': TEAM_HOUSE(), 'sites/team/inv/i1': { data: {
   r = await deleteAccount(db, a, bucket, 'own', true, '', () => {});
   assert.ok(db.docs.has('sites/team') && db.docs.has('sites/team/inv/i1'), 'a house another builder runs is kept');
   assert.ok(!('own' in db.docs.get('sites/team').members), 'the owner is off it');
-  /* The sole owner's house is erased, records and files, as before. */
-  assert.ok(!db.docs.has('sites/solo') && !db.docs.has('sites/solo/inv/i2'), 'the sole-builder house is erased');
-  assert.ok(bucket.deleted.includes('live/sites/solo/'), 'its files go too');
+  /* F5 (Peter, 12/19/2026): the sole owner's house is no longer erased the same day. It stays read-only for the
+     homeowner for 90 days, then the daily check erases it (houseRetire.test.js). */
+  assert.ok(db.docs.has('sites/solo') && db.docs.has('sites/solo/inv/i2'), 'the sole-builder house is kept, records and all');
+  assert.strictEqual(db.docs.get('sites/solo').bill.open, false, 'kept read-only');
+  assert.ok(!('own' in db.docs.get('sites/solo').members) && db.docs.get('sites/solo').members.ho === 'client', 'the owner steps off, the homeowner stays');
+  assert.ok(!bucket.deleted.includes('live/sites/solo/'), 'its files stay until the purge');
   assert.ok(!bucket.deleted.includes('live/sites/team/'), 'the kept house keeps its files');
-  assert.strictEqual(r.deleted.sites, 1); assert.strictEqual(r.deleted.memberships, 1);
+  assert.strictEqual(r.deleted.sites, 0); assert.strictEqual(r.retired, 1); assert.strictEqual(r.deleted.memberships, 1);
 
   /* A homeowner or crew deleting their account never erases a house. */
   db = mem(seed(), 'ho'); r = await deleteAccount(db, auth(), bucket, 'ho', true, '', () => {});
@@ -93,5 +96,5 @@ const seed = () => ({ 'sites/team': TEAM_HOUSE(), 'sites/team/inv/i1': { data: {
   assert.ok(!db.docs.has('reports/crew_fb1') && !db.docs.has('reports/crew_fb2'), 'the reports they sent are deleted with the account');
   assert.ok(db.docs.has('reports/ho_fb3'), 'another person\'s report is kept');
 
-  console.log('deleteAccount: all checks passed (a teammate or a shared house is never erased, a sole owner\'s house is, every member copy is stripped, their problem reports go)');
+  console.log('deleteAccount: all checks passed (a teammate or a shared house is never erased, a sole owner\'s house is kept read-only for 90 days, every member copy is stripped, their problem reports go)');
 })().catch(e => { console.error(e); process.exit(1); });

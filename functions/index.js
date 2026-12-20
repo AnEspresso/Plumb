@@ -597,6 +597,62 @@ exports.purgeRecentlyDeleted = onSchedule({ schedule: 'every day 03:30', timeZon
   } catch (e) { logError('purgeRecentlyDeleted', e, { siteIds: (e.siteIds || []).join(',').slice(0, 500) }); throw e; }
 });
 
+/* F5 (launch audit; Peter, Dec 19 2026): a house kept read-only after its builder closed their account. Once a day the
+   server emails the builder (PDF and JSON backup links) and each homeowner (their own copy in the app) 30 and 7 days
+   before the end, never crews, each once; on the 90th day it erases the house, its records and its files. The dormant
+   money archive keeps its copy first. Retried: claims stop a second email, and a purged house is simply gone. */
+const houseRetire = require('./lib/houseRetire');
+const FN_BASE = () => process.env.FUNCTIONS_BASE || ('https://us-central1-' + (process.env.GCLOUD_PROJECT || 'plumb-467a0') + '.cloudfunctions.net');
+exports.houseRetireSweep = onSchedule({ schedule: 'every day 04:00', timeZone: 'America/Detroit', retryCount: 3, timeoutSeconds: 540 }, async () => {
+  const key = process.env.RESEND_API_KEY || '';
+  if (!key) logError('houseRetireSweep', new Error('RESEND_API_KEY is not set: reminder emails cannot go'));
+  const archiveBucket = admin.storage().bucket(process.env.ARCHIVE_BUCKET || 'plumb-467a0-money-archive');
+  const deps = {
+    bucket: admin.storage().bucket(process.env.PLUMB_BUCKET || 'plumb-467a0.firebasestorage.app'),
+    archive: async (doc) => { if (await archiveSite.flagOn(db)) await archiveSite.archiveSite(db, archiveBucket, doc, { reason: 'purge' }); },
+    from: process.env.RECEIPT_FROM || 'SitePlumb <receipts@siteplumb.com>',
+    sendEmail: key ? receipts.resendSender(key) : null,
+    emailOf: async (uid) => { try { return (await admin.auth().getUser(uid)).email || ''; } catch (e) { return ''; } },
+    exportUrl: FN_BASE() + '/houseExport',
+    appUrl: process.env.BILLING_APP_URL || 'https://siteplumb.com/app/',
+    log: (entry) => console.error(JSON.stringify(Object.assign({ severity: 'ERROR', message: 'houseRetireSweep: house failed' }, entry))),
+  };
+  try {
+    const r = await houseRetire.sweepRetired(db, deps, Date.now());
+    console.log(JSON.stringify({ severity: 'INFO', message: 'houseRetireSweep', purged: r.purged.length, reminded: r.reminded.length }));
+  } catch (e) { logError('houseRetireSweep', e, { failed: ((e.out || {}).failed || []).join(',').slice(0, 500) }); throw e; }
+});
+/* The builder's emailed link (GET ?t=<key>&f=pdf|json): no sign-in, because the account is gone. The key is random,
+   kept only as a hash, and dead after the purge. A wrong or old key gets the same plain page. */
+exports.houseExport = onRequest({ timeoutSeconds: 120 }, async (req, res) => {
+  /* POST {siteId}, signed in: the builder's own JSON backup from the app, before they close the account */
+  if (req.method === 'POST' || req.method === 'OPTIONS') {
+    if (cors(req, res)) return;
+    const user = await requireUser(req, res); if (!user) return;
+    try {
+      const siteId = String(body(req).siteId || '').slice(0, 128);
+      const s = siteId ? await db.collection('sites').doc(siteId).get() : null;
+      if (!s || !s.exists || !houseRetire.mayExport(s.data(), user.uid)) { res.status(403).json({ error: 'not-allowed' }); return; }
+      const x = await houseRetire.buildExport(db, admin.storage().bucket(process.env.PLUMB_BUCKET || 'plumb-467a0.firebasestorage.app'), siteId, {});
+      res.json({ result: { ok: true, name: x.name, json: x.json } });
+    } catch (e) { logError('houseExport', e); res.status(500).json({ error: 'export-failed' }); }
+    return;
+  }
+  if (req.method !== 'GET') { res.status(405).send(''); return; }
+  res.set('Cache-Control', 'no-store'); res.set('Referrer-Policy', 'no-referrer'); res.set('X-Content-Type-Options', 'nosniff');
+  try {
+    const bucket = admin.storage().bucket(process.env.PLUMB_BUCKET || 'plumb-467a0.firebasestorage.app');
+    const x = await houseRetire.exportByToken(db, bucket, String(req.query.t || ''), Date.now());
+    if (!x) { res.status(404).set('Content-Type', 'text/plain; charset=utf-8').send('This download link is no longer available.'); return; }
+    const base = String(x.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'house';
+    if (String(req.query.f || 'pdf') === 'json') {
+      res.set('Content-Disposition', 'attachment; filename="' + base + '-backup.json"').set('Content-Type', 'application/json; charset=utf-8').send(x.json);
+    } else {
+      res.set('Content-Disposition', 'attachment; filename="' + base + '-record.pdf"').set('Content-Type', 'application/pdf').send(x.pdf);
+    }
+  } catch (e) { logError('houseExport', e); res.status(500).set('Content-Type', 'text/plain; charset=utf-8').send('Something went wrong. Try again later.'); }
+});
+
 /* PR 4: deleteAccount's plan hook. The companies this person owns; their plans end before the account goes. */
 function billingPlansFor() {
   const owned = async (uid) => (await db.collection('orgs').where('owner', '==', uid).get()).docs.map((d) => d.id);

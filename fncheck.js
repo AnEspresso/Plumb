@@ -141,10 +141,23 @@ const server = http.createServer((req, res) => {
   t('delete preview counts the sub membership + sees qb (string sub never cascades)', pv.preview.memberSites === 1 && pv.preview.qb === true);
   t('preview touches nothing', (await db.collection('sites').doc('sD').get()).exists && authMock.deleted.length === 0);
 
+  /* F5 (Peter, 12/19/2026): a live house the builder ran alone is kept read-only for 90 days (the daily sweep erases it
+     later, houseRetire.test.js). A house the builder had already deleted (tombstoned) is still erased the same day. */
+  await db.collection('sites').doc('sG').set({ meta: { street: '7 Gone Way', deleted: 1 }, mode: 'live', members: { dU: 'builder' }, memberUids: ['dU'] });
+  await db.collection('sites').doc('sG').collection('items').doc('g1').set({ data: { id: 'g1' }, updatedAt: 1 });
+  await db.collection('sites').doc('sG').collection('costs').doc('g2').set({ data: { id: 'g2' }, updatedAt: 1 });
+  const DAY_MS = 864e5;
   const ex = await deleteAccount(db, authMock, bucketMock, 'dU', true, 'del@x.test');
-  t('execute reports the work', ex.ok && ex.deleted.sites === 1 && ex.deleted.memberships === 1, JSON.stringify(ex));
-  t('built site destroyed with its subcollections', !(await db.collection('sites').doc('sD').get()).exists && (await db.collection('sites').doc('sD').collection('items').get()).empty && (await db.collection('sites').doc('sD').collection('costs').get()).empty);
-  t('storage prefix cleared for the destroyed site', bucketMock.prefixes.length === 1 && bucketMock.prefixes[0] === 'live/sites/sD/', JSON.stringify(bucketMock.prefixes));
+  t('execute reports the work (one house kept read-only, one deleted house erased)', ex.ok && ex.retired === 1 && ex.deleted.sites === 1 && ex.deleted.memberships === 1, JSON.stringify(ex));
+  const sD = (await db.collection('sites').doc('sD').get()).data();
+  t('sole-builder house kept that day with its subcollections', !!sD && !(await db.collection('sites').doc('sD').collection('items').get()).empty && !(await db.collection('sites').doc('sD').collection('costs').get()).empty && sD.meta.street === '12 Maple Ct', JSON.stringify(sD));
+  const bill = (sD && sD.bill) || {};
+  t('kept house is marked retired and read-only, purge in 90 days', bill.retired === true && bill.open === false && bill.org === null && Number.isInteger(bill.purgeAt) && bill.purgeAt - bill.at === 90 * DAY_MS, JSON.stringify(bill));
+  t('builder steps off the kept house, the homeowner stays', !!sD && !(sD.memberUids || []).includes('dU') && (sD.members || {}).dU === undefined && (sD.memberInfo || {}).dU === undefined && sD.members.h2 === 'client' && (sD.memberUids || []).includes('h2'), JSON.stringify(sD));
+  const rec = (await db.collection('retired').doc('sD').get()).data();
+  t('server-only purge record keeps the date and the builder email', !!rec && rec.purgeAt === bill.purgeAt && rec.builderEmail === 'del@x.test' && rec.builderUid === 'dU', JSON.stringify(rec));
+  t('deleted (tombstoned) house destroyed with its subcollections', !(await db.collection('sites').doc('sG').get()).exists && (await db.collection('sites').doc('sG').collection('items').get()).empty && (await db.collection('sites').doc('sG').collection('costs').get()).empty);
+  t('storage prefix cleared for the destroyed house only, the kept house keeps its files', bucketMock.prefixes.length === 1 && bucketMock.prefixes[0] === 'live/sites/sG/', JSON.stringify(bucketMock.prefixes));
   const sE = (await db.collection('sites').doc('sE').get()).data();
   t('membership stripped, project intact', !(sE.memberUids || []).includes('dU') && sE.members.dU === undefined && sE.memberInfo.dU === undefined && sE.members.bZ === 'builder' && sE.meta.street === '44 Birch Rd', JSON.stringify(sE));
   t('qb tokens gone', !(await db.collection('qb').doc('dU').get()).exists);
@@ -154,8 +167,9 @@ const server = http.createServer((req, res) => {
   t('join-screen preview of an invite they sent gone', !(await db.collection('invitePreviews').doc('PB-DEL2').get()).exists);
   t('auth user deleted, exactly once, last', authMock.deleted.length === 1 && authMock.deleted[0] === 'dU');
 
-  /* P2-5: a cleanup step that fails is logged, and the erasure still completes */
-  await db.collection('sites').doc('sF').set({ meta: { street: '9 Fail Ln' }, mode: 'live', members: { fU: 'builder' }, memberUids: ['fU'] });
+  /* P2-5: a cleanup step that fails is logged, and the erasure still completes (F5: on a house the builder had already
+     deleted, the one kind account delete still erases the same day) */
+  await db.collection('sites').doc('sF').set({ meta: { street: '9 Fail Ln', deleted: 1 }, mode: 'live', members: { fU: 'builder' }, memberUids: ['fU'] });
   await db.collection('users').doc('fU').set({ name: 'Fay' });
   const failBucket = { async deleteFiles() { throw new Error('storage unavailable'); } };
   const failAuth = { deleted: [], async deleteUser(u) { this.deleted.push(u); } };

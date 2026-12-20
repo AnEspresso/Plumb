@@ -30,8 +30,11 @@ function mem(seed) {
 const bucketOf = (store, fail) => ({ file: (p) => ({ save: async (b, o) => { if (fail) throw new Error('bucket down'); assert.strictEqual(o.preconditionOpts.ifGenerationMatch, 0); if (store.has(p)) { const e = new Error('precondition'); e.code = 412; throw e; } store.set(p, b); } }), deleteFiles: async () => {} });
 const ON = { enabled: true, receipts: true };
 const SITE = (extra) => Object.assign({ members: { uB: 'builder', uH: 'client' }, memberUids: ['uB', 'uH'], meta: { street: '12 Oak', memberInfo: { uH: { name: 'Ana Ruiz' } } } }, extra);
-const withMoney = (flag) => { const m = mem({ 'sites/s1': SITE(), 'sites/s1/inv/i1': { data: { id: 'i1', status: 'sent', totalC: 100000 }, updatedAt: 1700000000000 }, 'sites/s1/hist/h1': { kind: 'sent' }, 'sites/s1/bk/b1': { data: {} }, 'settings/paperTrail': flag }); m.uid = 'uB'; return m; };
-const noMoney = (flag) => { const m = mem({ 'sites/s1': SITE(), 'sites/s1/inv/i1': { data: { id: 'i1', status: 'draft' } }, 'sites/s1/bk/b1': { data: {} }, 'settings/paperTrail': flag }); m.uid = 'uB'; return m; };
+/* F5: account delete keeps a live house read-only for 90 days (houseRetire.test.js) and archives at the purge. The
+   account-delete archive below runs for a house the builder had already deleted (tombstoned), exactly as before. */
+const GONE = () => SITE({ meta: { street: '12 Oak', deleted: 1, memberInfo: { uH: { name: 'Ana Ruiz' } } } });
+const withMoney = (flag, live) => { const m = mem({ 'sites/s1': live ? SITE() : GONE(), 'sites/s1/inv/i1': { data: { id: 'i1', status: 'sent', totalC: 100000 }, updatedAt: 1700000000000 }, 'sites/s1/hist/h1': { kind: 'sent' }, 'sites/s1/bk/b1': { data: {} }, 'settings/paperTrail': flag }); m.uid = 'uB'; return m; };
+const noMoney = (flag, live) => { const m = mem({ 'sites/s1': live ? SITE() : GONE(), 'sites/s1/inv/i1': { data: { id: 'i1', status: 'draft' } }, 'sites/s1/bk/b1': { data: {} }, 'settings/paperTrail': flag }); m.uid = 'uB'; return m; };
 const authAdmin = { deleted: [], deleteUser: async function (u) { this.deleted.push(u); } };
 const run = (db, bucket) => deleteAccount(db, { deleted: [], deleteUser: async () => {} }, bucket, 'uB', true, 'b@x.test', () => {}, { archive: A.accountArchiver(db, bucket, FV) });
 
@@ -69,14 +72,18 @@ const run = (db, bucket) => deleteAccount(db, { deleted: [], deleteUser: async (
   /* the homeowner stays a member of an archived house */
   store = new Map(); db = withMoney(ON); await run(db, bucketOf(store)); assert.ok(!('arr' in {}) && !db.log.some(l => l[0] === 'update' && JSON.stringify(l[2]).includes('uH')));
 
+  /* F5: a live house with money is kept read-only on account delete, not archived yet and not erased */
+  store = new Map(); db = withMoney(ON, true); r = await run(db, bucketOf(store));
+  assert.ok(db.docs.has('sites/s1/inv/i1') && db.docs.get('sites/s1').bill.retired === true && store.size === 0 && r.retired === 1, 'live house: kept read-only, archived at the purge');
+
   /* deleteSite tombstone */
-  store = new Map(); db = withMoney(ON); const sref = db.collection('sites').doc('s1');
+  store = new Map(); db = withMoney(ON, true); const sref = db.collection('sites').doc('s1');
   const after = Object.assign({}, db.docs.get('sites/s1'), { meta: { street: '12 Oak', deleted: 123 } });
   assert.deepStrictEqual(await A.onSiteTombstone(db, bucketOf(store), db.docs.get('sites/s1'), after, 's1', sref).then(x => ({ a: x.archived })), { a: true });
   assert.ok(store.size === 1 && db.docs.get('sites/s1')['meta.archivedAt'] > 0);
   assert.strictEqual((await A.onSiteTombstone(db, bucketOf(store), after, after, 's1', sref)).skipped, 'not a new tombstone');
-  db = withMoney({ enabled: true }); assert.strictEqual((await A.onSiteTombstone(db, bucketOf(new Map()), db.docs.get('sites/s1'), after, 's1', db.collection('sites').doc('s1'))).skipped, 'off');
-  db = noMoney(ON); assert.strictEqual((await A.onSiteTombstone(db, bucketOf(new Map()), db.docs.get('sites/s1'), after, 's1', db.collection('sites').doc('s1'))).skipped, 'no sent money');
+  db = withMoney({ enabled: true }, true); assert.strictEqual((await A.onSiteTombstone(db, bucketOf(new Map()), db.docs.get('sites/s1'), after, 's1', db.collection('sites').doc('s1'))).skipped, 'off');
+  db = noMoney(ON, true); assert.strictEqual((await A.onSiteTombstone(db, bucketOf(new Map()), db.docs.get('sites/s1'), after, 's1', db.collection('sites').doc('s1'))).skipped, 'no sent money');
 
   /* opened */
   const mk = (flag, co) => { const m = mem({ 'sites/s1': SITE(), 'sites/s1/co/c1': co === undefined ? { data: { id: 'c1', status: 'sent', rev: 2, no: 3 } } : co, 'settings/paperTrail': flag }); return m; };
