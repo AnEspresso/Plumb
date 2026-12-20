@@ -186,7 +186,8 @@ async function qbFetch(t, method, path, body, requestId) {
   return r.json();
 }
 
-function qEsc(s) { return String(s || '').replace(/'/g, "\\'"); }
+/* MB11 (Dec 19 2026): escape a backslash first, then the quote, so a vendor name with a backslash cannot break the query */
+function qEsc(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
 
 async function query(t, q) {
   const j = await qbFetch(t, 'GET', '/query?query=' + encodeURIComponent(q));
@@ -267,4 +268,4 @@ async function disconnect(db, uid) {
 
 module.exports = { authorizeUrl, exchangeCode, refreshTokens, freshTokens, qbFetch, query,
   ensureVendor, ensureCustomer, ensureAccount, createPurchase, companyName, API_BASE,
-  qbEnv, keysSet, statusFor, checkedStatus, disconnect };
+  qbEnv, keysSet, statusFor, checkedStatus, disconnect, qEsc };

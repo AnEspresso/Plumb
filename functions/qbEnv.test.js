@@ -90,6 +90,11 @@ function fakeDb(docs) {
   t('disconnect with nothing stored is ok', r.ok === true && calls.length === 0);
   global.fetch = realFetch;
 
+  /* MB11 (Dec 19 2026): a backslash in a name is escaped before the quote, so 'A\\B Lumber' does not break the lookup */
+  t('qEsc escapes a backslash, then a quote', qbo.qEsc("A\\B's") === "A\\\\B\\'s", JSON.stringify(qbo.qEsc && qbo.qEsc("A\\B's")));
+  t('qEsc leaves a plain name alone', qbo.qEsc && qbo.qEsc('Smith Lumber') === 'Smith Lumber');
+  t('qEsc reads empty as empty', qbo.qEsc && qbo.qEsc(null) === '');
+
   /* 5. source locks: one switch, one place */
   const FN = __dirname;
   const files = ['index.js'].concat(fs.readdirSync(path.join(FN, 'lib')).filter(f => f.endsWith('.js')).map(f => 'lib/' + f));
