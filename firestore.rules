@@ -990,6 +990,20 @@ service cloud.firestore {
               || oldOwnOk()
             );
         }
+        /* F1 (2.612.0, launch audit 2026-12-16): a crew's or a homeowner's note or daily log is drawn in the builder's
+           app, so it is taken only in the shape the app writes it. A note is filed under its own number: data.id, as text
+           or a whole number, is the record's id, made only of letters, digits, - and _ (a record id may hold almost any
+           other character). A daily log is filed under its own date: the record is 'd' and the eight digits of data.date.
+           A photo or file address is only in the app's own file storage, and a status is open or done. Before, a note
+           written straight to the server, not through the app, could carry script in its id, photo address or status
+           (and a daily log in its date) that ran as the builder. Both checks take the record once (n) and are as short as
+           they can be, and each line below calls them once: the write lines have a 1,000-expression budget. */
+        function f1Key(n) {
+          return recordId == (recordColl == 'items' ? string(n.get('id', '')) : 'd' + string(n.get('date', '')).replace('-', ''))
+            && recordId.matches(recordColl == 'items' ? '[A-Za-z0-9_-]{1,64}' : 'd[0-9]{8}');
+        }
+        function f1Url(u) { return u == null || (u is string && u.matches('https://firebasestorage[.]googleapis[.]com/.*')); }
+        function f1Shape(n) { return n.get('status', null) in [null, 'open', 'done'] && f1Url(n.get('photoUrl', null)) && f1Url(n.get('fileUrl', null)); }
         /* 2.527.0 (privacy): notes and daily logs carry data.see, the list of who
            besides the builders may read them: 'ho' for the homeowner, 'crew:' + the
            name stamped for a crew on this house. A builder phone sets it; a crew or
@@ -1103,12 +1117,14 @@ service cloud.firestore {
 
         allow create: if signedIn() && sScoped() && sOpen() && !newColl()
           && selNoMoney()
+          && (sRole() == 'builder' || (f1Key(recNew()) && f1Shape(recNew())))   /* F1 (2.612.0): a crew's or homeowner's note or log */
           && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invCreateOk() && drawShapeOk())
               || (sRole() == 'sub' && recordColl in ['items','logs'] && ownNewOk() && seeNewOk())   /* 2.575.0 (S3, S4) */
               || (sRole() == 'client' && clientItemNewOk() && seeNewOk()));
 
         allow update: if signedIn() && sScoped() && sOpen() && !newColl()
           && selNoMoney()
+          && (sRole() == 'builder' || !(recordColl in ['items', 'logs']) || (f1Key(recNew()) && f1Shape(recNew())))   /* F1 (2.612.0) */
           && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invUpdateOk() && pmtUpdateOk() && drawShapeOk() && drawLockOk())
               || (sRole() == 'sub' && crewItemOk() && seeKeptOk())
               || (sRole() == 'sub' && crewBkRespOk())

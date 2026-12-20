@@ -7,6 +7,8 @@
    pair: INTUIT_CLIENT_ID/SECRET are the development (sandbox) keys, INTUIT_PROD_CLIENT_ID/SECRET the production keys.
    Going live is then: add the production pair once, set QB_ENV=production, redeploy. */
 'use strict';
+const crypto = require('crypto');
+const { logWarning } = require('./logError');
 
 const qbEnv = () => (process.env.QB_ENV === 'production' ? 'production' : 'sandbox');
 const TOKEN_URL = () => process.env.QB_TOKEN_URL || 'https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer';
@@ -32,7 +34,11 @@ function basicAuth() {
 const connEnv = (d) => ((d && d.env) === 'production' ? 'production' : 'sandbox');
 function statusFor(d) {
   const env = qbEnv();
-  if (!d || !d.refreshToken || connEnv(d) !== env) return { connected: false, env };
+  if (!d || !d.refreshToken || connEnv(d) !== env) {
+    /* MB8: an ended connection (Intuit refused its refresh token) keeps only a note, so Settings can say connect again */
+    if (d && d.endedAt && !d.refreshToken && connEnv(d) === env) return { connected: false, env, ended: true, company: d.company || '' };
+    return { connected: false, env };
+  }
   return { connected: true, company: d.company || '', realmId: d.realmId, env, connectedAt: d.connectedAt };
 }
 
@@ -57,36 +63,108 @@ async function exchangeCode(code, redirectUri) {
   return r.json(); // {access_token, refresh_token, expires_in, x_refresh_token_expires_in}
 }
 
+/* MB8: Intuit answers 400 invalid_grant when the refresh token is over: 100 days without use, or the builder disconnected
+   SitePlumb inside QuickBooks. That error carries ended:true; anything else (an outage, a 401 from our own keys) does not. */
 async function refreshTokens(refreshToken) {
   const r = await fetch(TOKEN_URL(), {
     method: 'POST',
     headers: { Authorization: basicAuth(), 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
     body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }),
+    signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
   });
-  if (!r.ok) throw new Error('token refresh failed: ' + r.status);
+  if (!r.ok) {
+    let code = '';
+    try { code = String((JSON.parse(await r.text()) || {}).error || ''); } catch (e) { code = ''; }
+    const err = new Error('token refresh failed: ' + r.status + (code ? ' ' + code.slice(0, 40) : ''));
+    err.status = r.status; err.ended = r.status === 400 && code === 'invalid_grant';
+    throw err;
+  }
   return r.json();
 }
 
-/* Load tokens for uid, refreshing (and persisting the rotated pair) when near expiry. */
-async function freshTokens(db, uid) {
+/* Load tokens for uid, refreshing (and persisting the rotated pair) when near expiry.
+   Intuit refresh tokens rotate, so only one call refreshes at a time (MB8): a transaction takes a short lease on qb/{uid};
+   another call that finds the lease waits for the new pair instead of spending the same refresh token. Every write checks
+   that the stored refresh token is still the one sent, so a builder who reconnects meanwhile is never overwritten or wiped.
+   Returns the tokens, null when not connected, or {ended:true, company} when Intuit refused the refresh token: then the
+   tokens are removed and only a note stays (statusFor reads it as ended). */
+const REFRESH_TIMEOUT_MS = 10 * 1000;
+const LEASE_MS = 20 * 1000;          // longer than one refresh can take
+const WAIT_MS = 12 * 1000;           // a waiting call gives up waiting after this and refreshes itself
+const needsRefresh = (t, now) => !t.accessToken || !t.expiresAt || now > t.expiresAt - 120 * 1000; // refresh 2 min early
+async function freshTokens(db, uid, opts) {
+  const nowFn = (opts && opts.now) || Date.now;
+  const sleep = (opts && opts.sleep) || ((ms) => new Promise((r) => setTimeout(r, ms)));
   const ref = db.collection('qb').doc(uid);
-  const snap = await ref.get();
-  if (!snap.exists) return null;
-  let t = snap.data();
-  if (!t.refreshToken || connEnv(t) !== qbEnv()) return null;
-  const slack = 120 * 1000; // refresh 2 min early
-  if (!t.accessToken || !t.expiresAt || Date.now() > t.expiresAt - slack) {
-    const j = await refreshTokens(t.refreshToken);
-    t = {
-      ...t,
+  /* not connected, ended, or a fresh access token: a plain read answers, and only a refresh takes a transaction */
+  const notLive = (t) => (!t || !t.refreshToken || connEnv(t) !== qbEnv())
+    ? { out: (t && t.endedAt && !t.refreshToken && connEnv(t) === qbEnv()) ? { ended: true, company: t.company || '' } : null } : null;
+  const first = await ref.get();
+  const f = first.exists ? (first.data() || {}) : null;
+  const quick = notLive(f);
+  if (quick) return quick.out;
+  if (!needsRefresh(f, nowFn())) return f;
+  const waitUntil = nowFn() + WAIT_MS;
+  for (let round = 0; round < 60; round++) {
+    const lease = 'L' + crypto.randomBytes(8).toString('hex');
+    const step = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const t = snap.exists ? (snap.data() || {}) : null;
+      const nl = notLive(t);
+      if (nl) return nl;
+      const now = nowFn();
+      if (!needsRefresh(t, now)) return { out: t };
+      if (t.refreshLease && now - Number(t.refreshLeaseAt || 0) < LEASE_MS && now < waitUntil) return { wait: true };
+      tx.set(ref, { refreshLease: lease, refreshLeaseAt: now }, { merge: true });
+      return { mine: t };
+    });
+    if (step.wait) { await sleep(300); continue; }
+    if (!step.mine) return step.out;
+    const sent = step.mine.refreshToken;
+    let j;
+    try { j = await refreshTokens(sent); }
+    catch (e) {
+      const gone = await db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        const cur = snap.exists ? (snap.data() || {}) : null;
+        if (!cur || cur.refreshToken !== sent) return 'changed';   // reconnected or disconnected meanwhile: read again
+        if (e.ended) {
+          tx.set(ref, { endedAt: nowFn(), env: connEnv(cur), company: cur.company || '' });   // no tokens kept
+          return 'ended';
+        }
+        if (cur.refreshLease === lease) tx.set(ref, { refreshLease: '', refreshLeaseAt: 0 }, { merge: true });
+        return 'kept';
+      });
+      if (gone === 'changed') continue;
+      if (gone === 'ended') { logWarning('qbTokens', 'connection-ended'); return { ended: true, company: step.mine.company || '' }; }
+      throw e;
+    }
+    const next = {
       accessToken: j.access_token,
       refreshToken: j.refresh_token,               // rotated — must persist
-      expiresAt: Date.now() + (j.expires_in || 3600) * 1000,
-      refreshedAt: Date.now(),
+      expiresAt: nowFn() + (j.expires_in || 3600) * 1000,
+      refreshedAt: nowFn(),
+      refreshLease: '', refreshLeaseAt: 0,
     };
-    await ref.set(t, { merge: true });
+    const saved = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const cur = snap.exists ? (snap.data() || {}) : null;
+      if (!cur || cur.refreshToken !== sent) return null;      // disconnected or reconnected meanwhile: never bring old tokens back
+      tx.set(ref, next, { merge: true });
+      return Object.assign({}, cur, next);
+    });
+    if (saved) return saved;
   }
-  return t;
+  throw new Error('token refresh failed: busy');
+}
+
+/* MB8: the Settings status. A stale access token is refreshed here too, so an ended connection shows as ended when Settings
+   opens, not first as a failed export (and a builder who opens SitePlumb keeps the 100-day refresh token alive). An outage
+   or a slow Intuit only means the stored connection is shown as it is. */
+async function checkedStatus(db, uid) {
+  if (keysSet()) { try { await freshTokens(db, uid); } catch (e) { logWarning('qbStatus', 'refresh-unavailable', { status: Number(e && e.status) || 0 }); } }
+  const snap = await db.collection('qb').doc(uid).get();
+  return statusFor(snap.exists ? snap.data() : null);
 }
 
 async function qbFetch(t, method, path, body, requestId) {
@@ -108,7 +186,8 @@ async function qbFetch(t, method, path, body, requestId) {
   return r.json();
 }
 
-function qEsc(s) { return String(s || '').replace(/'/g, "\\'"); }
+/* MB11 (Dec 19 2026): escape a backslash first, then the quote, so a vendor name with a backslash cannot break the query */
+function qEsc(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
 
 async function query(t, q) {
   const j = await qbFetch(t, 'GET', '/query?query=' + encodeURIComponent(q));
@@ -189,4 +268,4 @@ async function disconnect(db, uid) {
 
 module.exports = { authorizeUrl, exchangeCode, refreshTokens, freshTokens, qbFetch, query,
   ensureVendor, ensureCustomer, ensureAccount, createPurchase, companyName, API_BASE,
-  qbEnv, keysSet, statusFor, disconnect };
+  qbEnv, keysSet, statusFor, checkedStatus, disconnect, qEsc };
