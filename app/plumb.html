@@ -4003,6 +4003,17 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 <div class="leave-bar sheet-foot"><button class="btn btn-secondary" onclick="closeIdleSites()"><span>Done</span></button></div></div>
   </div>
 
+  <!-- F4 (2.616.0): Recently deleted, builders only. Words: BIN_WORDS -->
+  <div class="pmodal-scrim sheet-scrim" id="binScrim">
+    <div class="pmodal sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div>
+      <div class="sheet-head"><h4>Recently deleted</h4></div>
+<div class="sheet-body">
+<p class="fs-sm c-ink-3 mt-0 ml-1 mr-1 mb-3">Notes and photos deleted from this house in the last 90 days. Restore puts a note back where it was, shared with the same people. After 90 days they are removed for good.</p>
+      <div id="binBody"></div>
+</div>
+<div class="leave-bar sheet-foot"><button class="btn btn-secondary" onclick="closeBin()"><span>Done</span></button></div></div>
+  </div>
+
   <div class="pmodal-scrim sheet-scrim" id="esScrim">
     <div class="pmodal sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div>
       <div class="sheet-head"><h4>Edit houses</h4></div>
@@ -5316,7 +5327,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.620.0 - Homeowner history leaves out deleted drafts';   /* 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: F9 every crew link of a deleted house now closes on the server, whoever made it. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: Hide on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees now answer a thumb across 44 points, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.621.0 - Deleted notes wait 90 days in Recently deleted';   /* 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: F9 every crew link of a deleted house now closes on the server, whoever made it. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: Hide on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees now answer a thumb across 44 points, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -5336,8 +5347,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800273600000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.620.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800277200000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.621.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6487,6 +6498,17 @@ const Data = {
   addItem(it){ if(it&&!it.by)it.by=noteByName(P()); const p=P(); ownRecStamp(p,it); p.items.unshift(it); this.commit(); return it; },   /* 2.575.0: a crew's or homeowner's note carries their uid (byUid) */
   updateItem(projId,id,patch){ const p=this.project(projId)||P(); const it=p.items.find(i=>i.id===id); if(it&&!noteMine(p,it)){toast(NOTE_EDIT_OWN_ONLY);return it;} if(it){Object.assign(it,patch);} this.commit(); return it; },
   removeItem(projId,id){ const p=this.project(projId)||P(); try{dropLocalPhotos(p.items.find(i=>i.id===id));}catch(e){} p.items=p.items.filter(i=>i.id!==id); this.commit(); },
+  /* F4 (2.616.0, Peter 12/19): a builder's Delete moves a note to Recently deleted (p.bin) for BIN_DAYS. It stays on the
+     server, marked deleted (when, who), with its photo, and shared with no one (itemSee), so crews and the homeowner stop
+     receiving it. Restore clears the mark (null) and the note is shared with the same people as before. Only the server's
+     nightly purge removes a note for good. Builders only: the rules never let a crew or homeowner delete a note. */
+  binItem(projId,id){ const p=this.project(projId)||P(); if(!p||crewOrHomeSession())return null; const it=(p.items||[]).find(i=>i.id===id); if(!it)return null;
+    const before=itemSnap(it); pushItemEdit(it,['Deleted'],before);
+    it.deletedAt=Date.now(); it.deletedBy=editorName(); const u=(state.session&&state.session.auth&&state.session.auth.uid)||''; if(u)it.deletedByUid=String(u); else delete it.deletedByUid;
+    p.items=p.items.filter(i=>i!==it); p.bin=Array.isArray(p.bin)?p.bin:[]; p.bin.unshift(it); this.commit(); return it; },
+  restoreItem(projId,id){ const p=this.project(projId)||P(); if(!p||crewOrHomeSession())return null; const it=(p.bin||[]).find(i=>i.id===id); if(!it||!binLiveOne(it))return null;
+    BIN_KEYS.forEach(k=>{it[k]=null;}); pushItemEdit(it,['Restored'],itemSnap(it));   /* null, not deleted: a note save is a merge, and a merge never removes a key from the server */
+    p.bin=p.bin.filter(i=>i!==it); p.items=Array.isArray(p.items)?p.items:[]; p.items.unshift(it); this.commit(); return it; },
   nextItemId(){ return noteNewId(P()); },   /* 2.576.0: one numberer (noteNewId) */
   /* daily log (one entry per date) */
   saveLog(date,text,share){ const p=P(); p.logs=p.logs||[]; const ex=p.logs.find(l=>l.date===date); if(ex){ex.text=text;ex.t=Date.now();if(share!==undefined)ex.share=share;} else {p.logs.unshift(ownRecStamp(p,{date,t:Date.now(),text,share:!!share}));} this.commit(); },   /* 2.575.0: a crew's new daily log is signed (by, byUid) */
@@ -6568,7 +6590,7 @@ function load(){
      sync, so nothing else would ever remove them from this phone. */
   if(appMode()==='real')stripSampleHouses();
   if(state.projects.length && !state.projects.find(p=>p.id===state.activeId)) state.activeId=state.projects[0].id;
-  state.projects.forEach(p=>{p.items=p.items||[];p.docs=(p.docs||[]).filter(d=>!(d&&siteRecOf(d.id)));p.subs=p.subs||[];p.stageDone=p.stageDone||{};p.permits=p.permits||[];p.inspections=p.inspections||{};p.selections=p.selections||[];p.selNotes=p.selNotes||'';p.payments=p.payments||[];if(appMode()==='real'&&siteRoleFor(p)!=='builder')sitePrivDrop(p);else{if(!p.inboxToken)p.inboxToken=genInboxToken();p.jurisdiction=p.jurisdiction||{city:'',system:'',portalUrl:'',inbox:slug(p.street||p.id)+'@inbox.plumb.app',feed:[]};if(!p.jurisdiction.feed)p.jurisdiction.feed=[];}   /* 2.581.0: a crew or homeowner phone never makes or keeps the builders' details */
+  state.projects.forEach(p=>{p.items=p.items||[];binSplit(p);p.docs=(p.docs||[]).filter(d=>!(d&&siteRecOf(d.id)));p.subs=p.subs||[];p.stageDone=p.stageDone||{};p.permits=p.permits||[];p.inspections=p.inspections||{};p.selections=p.selections||[];p.selNotes=p.selNotes||'';p.payments=p.payments||[];if(appMode()==='real'&&siteRoleFor(p)!=='builder')sitePrivDrop(p);else{if(!p.inboxToken)p.inboxToken=genInboxToken();p.jurisdiction=p.jurisdiction||{city:'',system:'',portalUrl:'',inbox:slug(p.street||p.id)+'@inbox.plumb.app',feed:[]};if(!p.jurisdiction.feed)p.jurisdiction.feed=[];}   /* 2.581.0: a crew or homeowner phone never makes or keeps the builders' details */
     p.logs=(p.logs||[]).map(l=>l.date?l:{date:dateStrFrom(l.t||(Date.now()-(l.day||0)*864e5)),t:l.t||(Date.now()-(l.day||0)*864e5),text:l.text||''});
     if(!p.nextId)p.nextId=100;normalizePermits(p);normalizeInspections(p);
     if(!p.buyers)p.buyers=buyersFor(p);
@@ -6627,6 +6649,33 @@ async function processPhoto(file){
 
 /* ════════ helpers ════════ */
 function visibleItems(){return state.showSamples?P().items:P().items.filter(i=>!i.sample);}
+/* F4 (2.616.0, Peter 12/19): the Recently deleted bin. A deleted note lives in p.bin on the phone, never in p.items, so no
+   screen that reads the notes can show it. On the server it is the same note document with these keys (sync sends p.items
+   and p.bin as one list; a note that arrives marked goes to p.bin, binSplit). The server purges it after BIN_DAYS. */
+const BIN_DAYS=90;
+const BIN_KEYS=['deletedAt','deletedBy','deletedByUid'];
+/* Agency style, plain builder words (Words for Peter / Agency in the PR) */
+const BIN_WORDS={
+  ask:'Moves the note and any open-item flag to Recently deleted in Photos. You can restore it there for 90 days. After that it is removed for good.',
+  askPhoto:'Moves the note, its photo, and any open-item flag to Recently deleted in Photos. You can restore it there for 90 days. After that it is removed for good.',
+  moved:'Moved to Recently deleted',
+  link:n=>'Recently deleted ('+n+')',
+  by:(who,day)=>'Deleted'+(who?' by '+who:'')+' on '+day,
+  left:n=>n<=1?'Last day':n+' days left',
+  restore:'Restore',
+  restored:'Restored',
+  empty:'Nothing deleted in the last 90 days.',
+  gone:'This note is no longer in Recently deleted.'
+};
+function binDeleted(r){return !!r&&typeof r==='object'&&typeof r.deletedAt==='number'&&r.deletedAt>0;}
+function binLiveOne(r){return binDeleted(r)&&Date.now()-r.deletedAt<BIN_DAYS*864e5;}
+function binDaysLeft(r){return Math.max(1,Math.ceil((r.deletedAt+BIN_DAYS*864e5-Date.now())/864e5));}
+function binIdsOf(p){return ((p&&p.bin)||[]).map(r=>String(r&&r.id)).join(',');}
+function binLive(p){return ((p&&p.bin)||[]).filter(binLiveOne).sort((a,b)=>b.deletedAt-a.deletedAt);}
+/* Every marked note to p.bin, every unmarked one back to p.items (another phone deleted or restored it). True if moved. */
+function binSplit(p){if(!p)return false;const items=Array.isArray(p.items)?p.items:[],bin=Array.isArray(p.bin)?p.bin:[];
+  if(!items.some(binDeleted)&&!bin.some(r=>!binDeleted(r))){if(!Array.isArray(p.bin))p.bin=[];return false;}
+  p.items=items.filter(r=>!binDeleted(r)).concat(bin.filter(r=>!binDeleted(r)));p.bin=bin.filter(binDeleted).concat(items.filter(binDeleted));return true;}
 function timeAgo(t){const m=Math.round((Date.now()-t)/6e4);if(m<60)return m<=1?'just now':m+'m ago';const h=Math.round(m/60);if(h<24)return h+'h ago';const d=Math.round(h/24);return d===1?'yesterday':d+'d ago';}
 function dayLabel(d){if(d===0)return'Today';if(d===1)return'Yesterday';return new Date(Date.now()-d*864e5).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});}
 function noteGlyph(it){if(it&&it.issue&&it.status!=='done')return'<path d="M10.3 4.3 2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v3.5"/><path d="M12 16.5h.01"/>';if(it&&it.issue)return'<path d="M20 6 9 17l-5-5"/>';return'<path d="M8 8.5h8M8 12h8M8 15.5h5"/>';}
@@ -6762,6 +6811,9 @@ function renderPhotos(){
   const days=Object.keys(byDay).map(Number).sort((a,b)=>a-b);
   wrap.innerHTML=days.map(day=>{const cells=byDay[day]||[];return `<div class="day-group"><div class="sec"><h2>${dayLabel(day)}</h2></div>
     <div class="grid">${cells.map(it=>`<div class="cell" onclick='openLightbox(${jsId(it.id)})'>${thumbHTML(it)}${upFailHTML(it.photoId)}<div class="area">${esc(areaText(it.area))}</div></div>`).join('')}</div></div>`;}).join('')||`<div class="empty">${q?'No photos match “'+esc(q)+'”.':'No photos yet — snap one from the daily log and it files here by date & area.'}</div>`;
+  /* F4 (2.616.0): builders find deleted notes and photos here for 90 days */
+  const nBin=crewOrHomeSession()?0:binLive(P()).length;
+  if(nBin)wrap.innerHTML+=`<button class="b1 w-full mt-2 bg-trans bd-none c-ink-3 fw-6 fs-sm cur-p" id="binLink" onclick="openBin()">${esc(BIN_WORDS.link(nBin))}</button>`;
 }
 function renderIssues(){
   document.querySelectorAll('#decItems .seg button[data-f]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-f')===issueFilter));   /* 2.547.0: the selected pill always follows the filter (the black fill makes it visible) */
@@ -13079,6 +13131,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
      from the server and have nothing to send. A photo saved before this change (no photoAud) is left where it is. */
   _photoFollow(p,ops){try{if(!p||siteRoleFor(p)!=='builder')return;
     (ops||[]).forEach(o=>{const r=o&&o.kind==='set'&&o.sub==='items'&&o.data;if(!r||!r.photoId||!DOC_KEY_OK.test(String(r.photoId)))return;
+      if(binDeleted(r))return;   /* F4 (2.616.0): a note in Recently deleted keeps its photo file exactly where it is */
       const known=r.photoAud==='team'||r.photoAud==='all'||CloudFiles._q().some(x=>x.id===String(r.photoId)&&photoKind(x.kind));
       if(!known)return;
       CloudFiles.follow(String(p.id),String(r.photoId),photoFolder(r),(Array.isArray(r.see)&&r.see.length)?'photos':'photos-team');});}catch(e){trapError('caught',e&&e.message,'Sync._photoFollow');}},
@@ -13846,6 +13899,8 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
         if(c.mirror&&role0!=='client'){this._mirrorBase(sid,c,snap);return;}   /* 2.561.0: the base only, never the bookings */
         if(c.sub==='draws'&&this._drawsDenied)delete this._drawsDenied[sid];              // F-2: selection money joins the selections
         if(!Array.isArray(p[c.f]))p[c.f]=[];
+        /* F4 (2.616.0): notes and Recently deleted are one list on the server; read them as one here, split again below */
+        const _bin0=c.sub==='items'?binIdsOf(p):'';if(c.sub==='items'&&Array.isArray(p.bin)&&p.bin.length){p.items=p.items.concat(p.bin);p.bin=[];}
         const sh=this._shadow[sid]||(this._shadow[sid]={meta:'',colls:{}});sh.colls=sh.colls||{};const prev=sh.colls[c.sub]||(sh.colls[c.sub]={});
         const isSel=c.sub==='sel';const view=r=>isSel?selNoMoney(r):r;   // F-2: a selection syncs (and compares) without its money
         const _nv=((c.sub==='inv'||c.sub==='pmts'||c.sub==='docs'||c.sub==='crewoff')&&this._notifReady[sid+c.sub])?Notify.snap(p):null;   /* 2.582.0: crew time off (the builder's time-off notice) */   /* 2.482.0 G3: pmts too; 2.512.0: documents (the crew's new-document notice) */
@@ -13894,7 +13949,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
             if(c.sub==='inv'&&idx>=0&&syncWrites(p,'inv')&&invNeedsMerge(rec)&&invNeedsMerge(p[c.f][idx])){   /* only a phone that sends invoices; any other takes the server's */const _li=p[c.f][idx];const _lih=_syncHash(JSON.stringify(_li));
               if(_lih!==rh&&(prev[key]===undefined||_lih!==prev[key])){const _st=[];nr=invMergeServer(_li,rec,_st);
                 if(_st.length&&invKeepLoose(p,rec,_st))this._held[sid]=p;}}   /* 2.578.0 (R1): voided on the server: kept as loose payments, sent with the flush below */
-            if(idx>=0){const _o=p[c.f][idx];p[c.f][idx]=nr;if(c.sub==='sel'&&this._notifReady[sid+c.sub]){this._selNote(sid,key,_o,old=>{const cur=(p.selections||[]).find(x=>c.key(x)===key);if(cur&&old)Notify.selChanged(p,old,cur);});}}else{p[c.f].push(nr);if(c.sub==='items'&&this._notifReady[sid+c.sub]){try{Notify.newItem(p,rec);}catch(e){}}}prev[key]=rh;changed=true;
+            if(idx>=0){const _o=p[c.f][idx];p[c.f][idx]=nr;if(c.sub==='sel'&&this._notifReady[sid+c.sub]){this._selNote(sid,key,_o,old=>{const cur=(p.selections||[]).find(x=>c.key(x)===key);if(cur&&old)Notify.selChanged(p,old,cur);});}}else{p[c.f].push(nr);if(c.sub==='items'&&!binDeleted(rec)&&this._notifReady[sid+c.sub]){try{Notify.newItem(p,rec);}catch(e){}}}prev[key]=rh;changed=true;
             /* F-2 migration (correction 2): money still on this sel record moves to
                selm and is deleted from sel on this builder's next push. */
             if(isSel&&selMoneyKeyed(rec)&&syncWrites(p,'selm')){prev[key]='f2-move';this._held[sid]=p;}}});
@@ -13923,6 +13978,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
           /* 2.512.0: now that the server has answered, line the list up with the house doc's old copy */
           if(c.sub==='docs'||c.sub==='invs'){try{if(this._legacyLists(p,sid,null))changed=true;}catch(e){}}
         }
+        if(c.sub==='items'){binSplit(p);if(binIdsOf(p)!==_bin0)changed=true;}   /* F4: a deleted note to Recently deleted, a restored one back */
         if(changed){persistLocalOnly();rerenderCurrent();try{scheduleBackfill();}catch(e){}}
         /* 2.561.0: another phone changed a booking and the homeowner's copy no longer matches (a crew's reply moves dates and status, and a
            crew never writes the copy): the house goes up with the next save, not after the stuck guard. A builder that wrote the copy
@@ -14646,7 +14702,7 @@ function syncRecSafe(c,key,rec){
   if(c.sub==='items'&&('status' in rec)&&rec.status!=='open'&&rec.status!=='done'){if(rec.issue)own().status='open';else delete own().status;}
   return out;}
 const SYNC_COLLS=[
-  {f:'items',sub:'items',key:r=>String(r.id),rows:p=>seeRows(p,'items'),see:true},   /* 2.527.0: data.see says who may read it */
+  {f:'items',sub:'items',key:r=>String(r.id),rows:p=>seeRows(p,'items').concat(binSeeRows(p)),see:true},   /* 2.527.0: data.see says who may read it; F4 (2.616.0): plus Recently deleted (p.bin), the same documents */
   {f:'bookings',sub:'bk',key:r=>String(r.id)},
   /* 2.527.0: the homeowner's schedule. A builder writes a copy of every booking with only what a homeowner's calendar
      shows (crew, trade, dates, status); the homeowner reads that copy and never the booking itself, which carries the
@@ -14800,6 +14856,7 @@ function hoAuthorOn(p,by){if(!by)return false;const mi=(p&&p.memberInfo)||{},mem
   return Object.keys(mi).some(function(u){return mem[u]==='client'&&String((mi[u]||{}).name||'')===String(by);});}
 function seeList(tags){return Object.keys(tags).filter(function(k){return k&&k!=='crew:';}).sort();}
 function itemSee(p,it){const tags={};if(!it)return [];
+  if(binDeleted(it))return [];   /* F4 (2.616.0): a note in Recently deleted is shared with no one */
   if(it.client||it.share||hoAuthorOn(p,it.by))tags.ho=1;
   const pins=(p&&p.packetPins)||{};
   crewNamesOn(p).forEach(function(c){
@@ -14825,11 +14882,13 @@ function seeRow(p,kind,r,role,me){
   if(cur&&cur.indexOf(mine)>=0)return r;
   const t={};(cur||[]).forEach(function(x){t[x]=1;});t[mine]=1;
   return Object.assign({},r,{see:seeList(t)});}
-function seeRows(p,kind){
-  const arr=(p&&Array.isArray(p[kind]))?p[kind]:[];
+function seeRows(p,kind,list){
+  const arr=Array.isArray(list)?list:(p&&Array.isArray(p[kind]))?p[kind]:[];
   let role='builder',me='';
   try{role=siteRoleFor(p)||'builder';if(role!=='builder')me=noteByName(p);}catch(e){}
   return arr.map(function(r){return seeRow(p,kind,r,role,me);});}
+/* F4 (2.616.0): the notes in Recently deleted go up as notes (itemSee shares a deleted one with no one) */
+function binSeeRows(p){const arr=(p&&Array.isArray(p.bin))?p.bin:[];return arr.length?seeRows(p,'items',arr):[];}
 /* The homeowner's copy of a booking: what their calendar shows, nothing else. */
 const BKHO_KEYS=['id','subName','trade','start','end','status'];
 function bkHoRow(b){const o={};BKHO_KEYS.forEach(function(k){if(b&&b[k]!=null&&b[k]!=='')o[k]=b[k];});return o;}
@@ -14951,6 +15010,7 @@ function metaOf(p){const m=JSON.parse(JSON.stringify(p));Object.keys(m).forEach(
    (2.526.0). 2.576.0 (break-it run 4): the house counter is the builders' (the rules refuse it from a crew or homeowner);
    their phone never sends it, and the pull still takes the server's. */
 function metaKeyOurs(p,k){if(SYNC_COLLS.some(c=>c.f===k)||siteRecList().some(R=>R.f===k))return false;
+  if(k==='bin')return false;   /* F4 (2.616.0): Recently deleted is notes (their own documents), never the house record */
   {const K=sitePrivKeys();if(K.top.indexOf(k)>=0||K.local.indexOf(k)>=0)return false;}   /* 2.581.0: the site-private record's */
   if(k==='nextId'){try{if(noteOwnRange(p))return false;}catch(e){}}
   return true;}
@@ -23024,7 +23084,7 @@ const OWN_NOTE_ID_MIN=1e15;
 function noteIdSalt(u){let h=0;u=String(u||'');for(let i=0;i<u.length;i++)h=(Math.imul(h,31)+u.charCodeAt(i))>>>0;return h%1000;}
 function noteOwnRange(p){const r=siteRoleFor(p);return r==='sub'||r==='client';}
 function noteNewId(p,more){
-  const ids=(((p&&p.items)||[]).concat(more||[])).map(r=>Number(r&&r.id)||0);let mx=0;
+  const ids=(((p&&p.items)||[]).concat((p&&p.bin)||[],more||[])).map(r=>Number(r&&r.id)||0);let mx=0;   /* F4: a note in Recently deleted keeps its number */
   if(noteOwnRange(p)){ids.forEach(n=>{if(n>=OWN_NOTE_ID_MIN&&n>mx)mx=n;});
     let u='';try{u=ownRecUid(p)||((state.session&&state.session.auth&&state.session.auth.uid)||'');}catch(e){}
     return Math.max(OWN_NOTE_ID_MIN,Date.now()*1000+noteIdSalt(u),mx+1);}
@@ -25835,10 +25895,25 @@ function saveRecord(){if(editingRecId==null)return;const it=P().items.find(x=>x.
   if(it.edits)patch.edits=it.edits;
   Data.updateItem(P().id,editingRecId,patch);logEvent('recordEdit','#'+editingRecId+(changes.length?(' · '+changes.join(', ')):''));
   closeRecord();renderFeed();renderIssues();renderPhotos();renderBuild();toast(changes.length?'Saved':'No change');}
-function deleteRecord(){if(editingRecId==null)return;const it=P().items.find(x=>x.id===editingRecId);const rid=editingRecId;
-  confirmDelete({title:'Delete entry?',body:'\u201c'+esc((it&&it.cap)||'')+'\u201d<br><br>Permanently removes the note'+(it&&it.photoId?', its photo,':'')+' and any open-item flag. This can\u2019t be undone.',onConfirm:()=>{
-  Data.removeItem(P().id,rid);logEvent('recordDelete','#'+rid);
-  closeRecord();renderFeed();renderIssues();renderPhotos();renderBuild();try{renderToday();renderOvCards();}catch(e){}toast('Entry deleted');}});}
+function deleteRecord(){if(editingRecId==null)return;if(crewOrHomeSession())return;const it=P().items.find(x=>x.id===editingRecId);const rid=editingRecId;
+  confirmDelete({title:'Delete entry?',body:'\u201c'+esc((it&&it.cap)||'')+'\u201d<br><br>'+(it&&it.photoId?BIN_WORDS.askPhoto:BIN_WORDS.ask),onConfirm:()=>{
+  Data.binItem(P().id,rid);logEvent('recordDelete','#'+rid+' to Recently deleted');
+  closeRecord();renderFeed();renderIssues();renderPhotos();renderBuild();try{renderToday();renderOvCards();}catch(e){}toast(BIN_WORDS.moved);}});}
+/* F4 (2.616.0): Recently deleted. Every note deleted from this house in the last BIN_DAYS, newest first, each with who
+   deleted it, the days left and Restore. Builders only (Photos shows the link). */
+function openBin(){if(crewOrHomeSession())return;renderBin();document.getElementById('binScrim').classList.add('show');}
+function closeBin(){document.getElementById('binScrim').classList.remove('show');}
+function renderBin(){const el=document.getElementById('binBody');if(!el)return;const p=P();const rows=p?binLive(p):[];
+  el.innerHTML=rows.length?rows.map(it=>{const left=binDaysLeft(it);
+    return `<div class="item-line"><div class="item">
+      <div class="thumb">${thumbHTML(it)}</div>
+      <div class="body"><div class="cap">${esc(upFirst(it.cap||''))}</div>
+        <div class="meta"><span class="when">${esc(BIN_WORDS.by(it.deletedBy||'',new Date(it.deletedAt).toLocaleDateString('en-US',{month:'short',day:'numeric'})))} \u00b7 ${esc(BIN_WORDS.left(left))}</span></div>
+      </div></div>
+      <button class="btn btn-secondary flex-none" style="align-self:center" onclick='binRestore(${jsId(it.id)})'>${esc(BIN_WORDS.restore)}</button>
+    </div>`;}).join(''):`<div class="empty py-1 px-0">${esc(BIN_WORDS.empty)}</div>`;}
+function binRestore(id){const p=P();if(!p)return;const it=Data.restoreItem(p.id,id);if(!it){toast(BIN_WORDS.gone);renderBin();return;}
+  logEvent('recordRestore','#'+id);renderBin();renderFeed();renderIssues();renderPhotos();renderBuild();try{renderToday();renderOvCards();}catch(e){trapError('caught',e&&e.message,'binRestore');}toast(BIN_WORDS.restored);}
 
 /* developer access: Settings → Workbench (owner, QA logins, or a grant) */
 function devSaveVapid(){const v=(document.getElementById('vapidInput')||{value:''}).value.trim();

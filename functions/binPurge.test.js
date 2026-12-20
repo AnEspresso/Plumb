@@ -45,6 +45,7 @@ const note = (id, extra) => ({ data: Object.assign({ id, cap: 'Water in the base
   assert.strictEqual(P.binExpired({ deletedAt: NOW - 90 * DAY + 1 }, NOW), false, 'one moment under 90 days: kept');
   assert.strictEqual(P.binExpired({ deletedAt: NOW - 400 * DAY }, NOW), true);
   assert.strictEqual(P.binExpired({}, NOW), false, 'a note that was never deleted is never purged');
+  assert.strictEqual(P.binExpired({ deletedAt: null }, NOW), false, 'a restored note (the app clears the mark to null) is never purged');
   assert.strictEqual(P.binExpired({ deletedAt: 'yesterday' }, NOW), false, 'only a time in milliseconds counts');
   assert.strictEqual(P.binExpired(null, NOW), false);
 
@@ -56,6 +57,7 @@ const note = (id, extra) => ({ data: Object.assign({ id, cap: 'Water in the base
       'sites/s1/items/101': note(101, { deletedAt: NOW - 91 * DAY, deletedBy: 'Pat', deletedByUid: 'uP' }),
       'sites/s1/items/102': note(102, { deletedAt: NOW - 10 * DAY, deletedBy: 'Pat', deletedByUid: 'uP' }),
       'sites/s1/items/103': note(103),
+      'sites/s1/items/104': note(104, { deletedAt: null, deletedBy: null, deletedByUid: null }),
       'sites/s1/costs/9': { data: { id: 9, deletedAt: NOW - 200 * DAY, photoId: 'phC' } },
       'sites/s2': { mode: 'live' },
       'sites/s2/items/7': note(7, { deletedAt: NOW - 120 * DAY, photoAud: 'team', edits: [{ snap: { photoId: 'phOld7' } }] }),
@@ -69,6 +71,7 @@ const note = (id, extra) => ({ data: Object.assign({ id, cap: 'Water in the base
     assert.ok(db.docs.has('sites/s1/items/102'), 'deleted 10 days ago: the note stays for restore');
     assert.ok(b.files.has('live/sites/s1/photos/ph102'), 'and its photo stays');
     assert.ok(db.docs.has('sites/s1/items/103') && b.files.has('live/sites/s1/photos/ph103'), 'a live note and its photo are never touched');
+    assert.ok(db.docs.has('sites/s1/items/104'), 'a restored note is never touched');
     assert.ok(db.docs.has('sites/s1/costs/9') && b.files.has('live/sites/s1/photos/phC'), 'only notes (items) are purged');
     assert.ok(!db.docs.has('sites/s2/items/7') && !b.files.has('live/sites/s2/photos-team/ph7') && !b.files.has('live/sites/s2/photos/phOld7'),
       'every house is swept; a team-only photo and an older photo from the note history go too');

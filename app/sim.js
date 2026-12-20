@@ -6657,7 +6657,7 @@ await (async function(){
   await sleep(1500);await settle();
   const back=srvDec()||{};
   t('F4: Restore puts the note back on the book list',cardsTxt().indexOf('Check BPs? Lol')>=0&&J(`state.projects.find(function(x){return x.id==='pdel';}).items.some(function(i){return i.id===${decId};})`)&&!J(`(state.projects.find(function(x){return x.id==='pdel';}).bin||[]).length`));
-  t('F4: on the server the restored note has no deleted mark, the same photo, and is shared with the same people as before',!('deletedAt' in back)&&!('deletedBy' in back)&&!('deletedByUid' in back)&&back.photoId==='phTESTDEC1'&&JSON.stringify(back.see||null)===seeBefore,JSON.stringify(back).slice(0,200)+' was '+seeBefore);
+  t('F4: on the server the restored note has no deleted mark, the same photo, and is shared with the same people as before',back.deletedAt==null&&back.deletedBy==null&&back.deletedByUid==null&&back.photoId==='phTESTDEC1'&&JSON.stringify(back.see||null)===seeBefore,JSON.stringify(back).slice(0,200)+' was '+seeBefore);
   t('F4: its history says who restored it',J(`(function(){var e=(${JSON.stringify(back)}.edits||[]).slice(-2);return e.length===2&&String(e[0].changes)==='Deleted'&&String(e[1].changes)==='Restored'&&e[1].by==='You';})()`));
   $2(`(function(){__F.writes=[];openRecord(${decId});deleteRecord();cdConfirm();return true;})()`);await sleep(1500);await settle();
   t('F4: deleted again, it is back in Recently deleted and still on the server with its photo',srvItems().length===1&&typeof (srvDec()||{}).deletedAt==='number'&&(srvDec()||{}).photoId==='phTESTDEC1'&&J("__F.writes.filter(function(w){return w.kind==='del';}).length")===0);
@@ -8980,8 +8980,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.620.0 and homeowner history leaves out deleted drafts",/^2\.620\.0 - Homeowner history leaves out deleted drafts$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.620.0'&&/CACHE\s*=\s*'plumb-v2\.620\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.621.0 and deleted notes wait 90 days in Recently deleted",/^2\.621\.0 - Deleted notes wait 90 days in Recently deleted$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.621.0'&&/CACHE\s*=\s*'plumb-v2\.621\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9689,8 +9689,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.620.0 - Homeowner history leaves out deleted drafts with no apostrophe, semicolon or backslash",/^2\.620\.0 - Homeowner history leaves out deleted drafts/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.620.0'&&/CACHE\s*=\s*'plumb-v2\.620\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
+t("11: version starts 2.621.0 - Deleted notes wait 90 days in Recently deleted with no apostrophe, semicolon or backslash",/^2\.621\.0 - Deleted notes wait 90 days in Recently deleted/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.621.0'&&/CACHE\s*=\s*'plumb-v2\.621\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

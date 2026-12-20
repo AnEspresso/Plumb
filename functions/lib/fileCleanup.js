@@ -62,9 +62,15 @@ const pathsOf = (siteId, rec, ids) => {
   return out;
 };
 
+/* F4 (Peter 12/19): a note deleted through the Recently deleted bin 90 or more days ago is removed by the nightly purge
+   (lib/binPurge.js), which takes its files first. Its delete event has nothing left to do. Kept here as a number so this
+   file needs nothing from binPurge (binPurge needs this file). */
+const BIN_MS = 90 * 86400000;
+const binPurged = (rec, now) => !!rec && typeof rec.deletedAt === 'number' && rec.deletedAt > 0 && typeof now === 'number' && now - rec.deletedAt >= BIN_MS;
+
 /* What a delete event will do, and why it would do nothing. Pure; never throws. earlyReturn is null when
-   at least one file path will be tried, else the exact reason nothing is. */
-function planDelete(params, doc) {
+   at least one file path will be tried, else the exact reason nothing is. now (ms) tells a bin purge apart. */
+function planDelete(params, doc, now) {
   const p = params || {};
   const rec = (doc && typeof doc === 'object' && doc.data && typeof doc.data === 'object') ? doc.data : null;
   const photoIds = photoIdsOf(rec);
@@ -75,6 +81,7 @@ function planDelete(params, doc) {
   else if (!rec) earlyReturn = 'no-record-under-data';
   else if (!siteOk) earlyReturn = 'bad-site-id';
   else if (!photoIds.length) earlyReturn = 'no-photo-ids';
+  else if (p.coll === 'items' && binPurged(rec, now)) earlyReturn = 'bin-purged';
   return {
     docPath: 'sites/' + (p.siteId || '?') + '/' + (p.coll || '?') + '/' + (p.docId || '?'),
     coll: p.coll || null,
@@ -88,7 +95,7 @@ function planDelete(params, doc) {
 }
 
 /* One log object per delete event, written before any filtering. */
-function describeDeleteEvent(event, bucketName) {
+function describeDeleteEvent(event, bucketName, now) {
   const p = (event && event.params) || {};
   let doc = null;
   try { doc = (event && event.data && typeof event.data.data === 'function') ? event.data.data() : null; } catch (_) { doc = null; }
@@ -96,7 +103,7 @@ function describeDeleteEvent(event, bucketName) {
     severity: 'INFO', message: 'onRecordDeleted fired',
     hasEventData: !!(event && event.data), hasDocData: !!doc, bucket: bucketName || null,
     siteId: p.siteId || null, docId: p.docId || null,
-  }, planDelete(p, doc));
+  }, planDelete(p, doc, now));
 }
 
 module.exports = { photoIdsOf, deleteRecordFiles, describeDeleteEvent, planDelete };
