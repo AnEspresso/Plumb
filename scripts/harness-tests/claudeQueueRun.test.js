@@ -193,6 +193,31 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   t('B17d every input sent to GitHub is a string (retry is the text true, never a JSON boolean)', w.dispatched.length === 1 && Object.values(w.dispatched[0]).every((v) => typeof v === 'string') && w.dispatched[0].retry === 'true', JSON.stringify(w.dispatched[0] && w.dispatched[0].retry));
   t('B18 no secret, topic or token is in any gh call or log (the engine holds none)', !JSON.stringify(w.calls).match(/ntfy|NTFY|ghp_|Bearer|SECRET/i) && !r.text.match(/ntfy|Bearer/i));
 
+  /* ---- the stack guardrail (Peter, 12/20/2026, 8:40 AM ET; scripts/lib/stackRule.js) ---- */
+  w = world(); w.addIssue(201, { body: brief('app/plumb.html') }); w.addIssue(202, { body: brief('app/plumb.html') + '\n\nbrief approved by Peter', labels: [{ name: 'billing' }] }); w.addIssue(203, { body: brief('app/plumb.html') });
+  r = await go(w, ENV({ ITEMS: '201, 202, 203', MODE: 'plan only' }));
+  t('B19 plan only names the billing item as standalone, starting from main', /2\. issue 202.*standalone, starts from main: It touches payments or billing/.test(r.text) && /3\. issue 203.*app item \(stacks/.test(r.text), r.text);
+  await go(w, ENV({ ITEMS: '201, 202, 203' }));
+  w.now += 30 * MIN; w.finish('lr300-i201-a1-sonnet', { pr: { number: 521, title: '2.610.0: One', files: ['app/plumb.html'] } });
+  await go(w, ENV({ EVENT_NAME: 'workflow_run' }));
+  st = ledgerOf(w);
+  t('B19b a billing app item after a ready app item starts from main, not on top of it, and the ledger keeps why', w.dispatched.length === 2 && w.dispatched[1].branch === 'main' && st.items[1].stackedOn === 0 && /payments or billing/.test(st.items[1].standalone || ''), JSON.stringify([w.dispatched.map((x) => x.branch), st.items[1]]));
+  w.now += 30 * MIN; w.finish('lr300-i202-a1-sonnet', { pr: { number: 522, title: '2.611.0: Two', files: ['app/plumb.html'] } });
+  await go(w, ENV({ EVENT_NAME: 'workflow_run' }));
+  st = ledgerOf(w);
+  t('B19c the next app item stacks on item 1, never on the billing item', w.dispatched.length === 3 && w.dispatched[2].branch === 'claude/item-9000-9000' && st.items[2].stackedOn === 1, JSON.stringify([w.dispatched.map((x) => x.branch), st.items[2].stackedOn]));
+  w.now += 30 * MIN; w.finish('lr300-i203-a1-sonnet', { pr: { number: 523, title: '2.612.0: Three', files: ['app/plumb.html'] } });
+  await go(w, ENV({ EVENT_NAME: 'workflow_run' }));
+  const sdg = w.comments.filter((c) => c.n === 300).pop();
+  t('B19d the digest says the billing item is merged on its own', sdg && /\*\*On its own:\*\* item 2 is not stacked/.test(sdg.body), sdg && sdg.body);
+  w = world(); w.addIssue(201, { body: brief('app/plumb.html') }); w.addIssue(202, { body: brief('app/plumb.html') });
+  await go(w, ENV());
+  w.issues[202].labels = [{ name: 'copy' }];   // Peter marks item 2 as copy he has not approved, after the form was read
+  w.now += 30 * MIN; w.finish('lr300-i201-a1-sonnet', { pr: { number: 531, title: '2.610.0: One', files: ['app/plumb.html'] } });
+  r = await go(w, ENV({ EVENT_NAME: 'workflow_run' }));
+  st = ledgerOf(w);
+  t('B19e a copy label added after the form: checked again at the start, so the item starts from main, not stacked', w.dispatched.length === 2 && w.dispatched[1].branch === 'main' && st.items[1].stackedOn === 0 && /copy Peter has not approved/.test(st.items[1].standalone || '') && /stands alone/.test(r.text), JSON.stringify([w.dispatched.map((x) => x.branch), st.items[1].stackedOn]));
+
   console.log(fails ? `\nclaudeQueueRun: FAIL (${fails})` : '\nclaudeQueueRun: PASS');
   process.exit(fails ? 1 : 0);
 })();

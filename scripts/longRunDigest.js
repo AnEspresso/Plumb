@@ -195,6 +195,11 @@ function buildDigest(run) {
       const them = `${plural(under.length, 'item', 'items')} ${under.join(' and ')}`;
       text.push('', `**One merge takes the whole stack (recommended):** item ${top.n} already carries ${them}. Merge item ${top.n} only, then close ${them}: one merge, one version, no catch-up runs. Merging them one at a time works too, and each later one then needs a short catch-up.`);
     });
+    // The stack guardrail (12/20/2026, scripts/lib/stackRule.js): payments or billing, auth, rules and unapproved copy are
+    // never stacked, so each of those is merged on its own, and after another merge it needs the short catch-up.
+    ready.filter((i) => i.standalone).forEach((i) => {
+      text.push('', `**On its own:** item ${i.n} is not stacked. ${plainLine(i.standalone).text} Merge it by itself. If another item merges first, it needs a short catch-up.`);
+    });
   }
   if (r.warning) text.push('', `**Heads up:** ${plainLine(r.warning).text}`);
 

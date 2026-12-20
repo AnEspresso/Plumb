@@ -47,7 +47,9 @@
  * Work that stopped wakes the coordinator too (Peter, 12/16 4:11 PM ET: "Runs need to be followed through and I need to be
  * updated when work stops"). Runs 49823604039 (#284) and 49859789891 (#285) ended with a pull request, notify logged pr_open
  * and only buzzed the phone, and #285 then went CONFLICTING with nobody told. So:
- *   - every run end with a pull request wakes the coordinator with status pr_open, ONCE per run id: after a wake is accepted
+ *   - every run end with a pull request whose checks are already pass or fail wakes the coordinator with status pr_open, ONCE per
+ *     run id. While the checks are still running (checks "none", the usual case) it sends NO wake (Peter, 12/20/2026): the checks
+ *     path (ready, failed) or the idle wake tells the coordinator when they finish. Run-end failure wakes are unchanged. Once a wake is accepted
  *     the step prints a ::notice title=siteplumb-notified:: line (a job annotation), and a later pass for the same run (the
  *     hourly late path, a notify re-run) reads the notify runs' annotations and sends no second wake. The late path also skips
  *     a phone push that the earlier pass for that run attempt already delivered.
@@ -238,7 +240,7 @@ function runEndFacts(a, repo, runId, attempt) {
     f.branch = names.find((n) => n.endsWith('-' + runId) && !n.startsWith('claude/wip-')) || null;
     f.wip = names.find((n) => n.startsWith('claude/wip-') && n.endsWith('-' + runId)) || null;
     if (f.branch) f.pr = a.prForBranch(f.branch, 'all');
-    // The pr_open wake says how the checks stand right now (usually still running, so none).
+    // The pr_open wake is sent only when the checks are already pass or fail; still running (or not started) reads as none, and sends no wake.
     if (f.pr && SHA_OK.test(f.pr.headRefOid || '')) { const v = checksOf(a.checkRuns(f.pr.headRefOid)); f.checks = v === 'pass' || v === 'fail' ? v : 'none'; }
     // How Claude stopped, and what the harness did about it. These come from fixed-format job annotations. If they
     // cannot be read the facts stay at their quiet defaults and the other rows still alert.
@@ -300,12 +302,16 @@ function decideRunEnd(f) {
   if (f.pr.isDraft && /\(opened by the harness\)/.test(f.pr.title || '')) {
     return out('draft_pr', { title: `Stopped, draft PR needs a look: ${cut(f.pr.title, 100)}`, message: `Claude did not open a pull request, so the harness opened draft #${f.pr.number}. Look at it before marking it ready.`, level: HIGH, click: f.pr.url, tags: ['warning'] }, wake('no_pr', base));
   }
+  // The pr_open wake is for a pull request whose checks have an answer (pass or fail). While they are still running (checks "none")
+  // there is nothing for the coordinator to do, so no wake is sent: the checks path (ready, failed) or the idle wake tells it when
+  // they finish, once. Peter, 12/20/2026. Every run-end failure wake above is unchanged.
+  const prOpen = (f.checks || 'none') === 'none' ? null : wake('pr_open', Object.assign({}, base, { checks: f.checks }));
   if (f.denials > 0) {
-    return out('denied', { title: `Claude was denied ${plural(f.denials, 'tool call', 'tool calls')}: ${item}`, message: `The run still opened a pull request, so the checks decide what happens next. Open the run to see which calls were denied.`, level: HIGH, click: f.pr.url, tags: ['warning'] }, wake('pr_open', Object.assign({}, base, { checks: f.checks })));
+    return out('denied', { title: `Claude was denied ${plural(f.denials, 'tool call', 'tool calls')}: ${item}`, message: `The run still opened a pull request, so the checks decide what happens next. Open the run to see which calls were denied.`, level: HIGH, click: f.pr.url, tags: ['warning'] }, prOpen);
   }
-  // No phone push here (the checks path sends Ready to approve or Checks failed), but the coordinator is woken once, so the
-  // run is followed through. 12/16: #284 and #285 ended here and woke nobody.
-  return out('pr_open', null, wake('pr_open', Object.assign({}, base, { checks: f.checks })));
+  // No phone push here (the checks path sends Ready to approve or Checks failed). The coordinator is woken once when the checks
+  // were already done at the run end, so the run is followed through. 12/16: #284 and #285 ended here and woke nobody.
+  return out('pr_open', null, prOpen);
 }
 
 function decideChecks({ pr, verdict }) {
@@ -986,7 +992,9 @@ const CASES = [
   { id: 'never_started', label: 'Cancelled before it started (a person, or a newer queued run replaced it)', env: runEndEnv(108, 'Claude run', 'cancelled'), world: ended(108, claudeJob('cancelled', { noSteps: true }), { runConclusion: 'cancelled' }) },
   { id: 'gate_refused', label: 'Label start stopped by the gate', env: runEndEnv(109, 'Claude issue'), world: world({ workflowRuns: { 'claude-issue.yml': [wfRun(109, 'Claude issue', { display_title: 'Tidy the crew packet copy' })], 'claude-run.yml': [BUSY()] }, jobs: { 109: [{ name: 'gate', status: 'completed', conclusion: 'success', steps: [{ name: 'Set up job', status: 'completed', conclusion: 'success' }] }, { name: 'run', status: 'completed', conclusion: 'skipped', steps: [] }] } }) },
   { id: 'unreadable', label: 'Run ended but GitHub would not say how', env: runEndEnv(110), world: world({ workflowRuns: { 'claude-run.yml': [BUSY()] } }) },
-  { id: 'pr_open', label: 'Run ended with a PR (the checks path sends ready or failed)', env: runEndEnv(111), world: ended(111, claudeJob('success'), { refs: ['claude/fix-thing-111'], prs: [Object.assign({}, PR12, { headRefName: 'claude/fix-thing-111' })] }) },
+  { id: 'pr_open', label: 'Run ended with a PR whose checks are already green (pr_open wake, checks pass)', env: runEndEnv(111), world: ended(111, claudeJob('success'), { refs: ['claude/fix-thing-111'], prs: [Object.assign({}, PR12, { headRefName: 'claude/fix-thing-111' })], checkRuns: { [SHA1]: green() } }) },
+  // 12/20/2026: the usual run end. The checks are still running (none), so no pr_open wake: the checks path or the idle wake tells the coordinator later.
+  { id: 'pr_open_checks_running', label: 'Run ended with a PR, checks still running (no wake until they finish)', env: runEndEnv(113), world: ended(113, claudeJob('success'), { refs: ['claude/fix-thing-113'], prs: [Object.assign({}, PR12, { headRefName: 'claude/fix-thing-113' })], checkRuns: { [SHA1]: [{ name: 'qa', status: 'in_progress', conclusion: null, started_at: ago(3) }] } }) },
   { id: 'not_claude', label: 'Issue labeled something other than claude (every job skipped)', env: runEndEnv(112, 'Claude issue'), world: world({ workflowRuns: { 'claude-issue.yml': [wfRun(112, 'Claude issue', { conclusion: 'skipped' })] }, jobs: { 112: [{ name: 'gate', status: 'completed', conclusion: 'skipped', steps: [] }, { name: 'run', status: 'completed', conclusion: 'skipped', steps: [] }] } }) },
   { id: 'idle_nothing', label: 'Sweep: nothing running or queued for 20+ minutes, no PR open (the one Claude is idle push)', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(403, 'Claude run', { updated_at: ago(25) })], 'claude-notify.yml': [prevSweep(), notifyOk(4403, 'Claude run', 403)] } }) },
   { id: 'idle_waiting', label: 'Sweep: idle for 20+ minutes and a PR waits for your OK', env: sweepEnv(), world: world({ workflowRuns: { 'claude-run.yml': [wfRun(404, 'Claude run', { updated_at: ago(25) })], 'claude-notify.yml': [prevSweep(), notifyOk(4404, 'Claude run', 404)] }, prs: [PR12], checkRuns: { [SHA1]: green(T0 - 40 * MIN) }, comments: { 12: [{ body: MARKER(SHA1, 'pass') }] } }) },
@@ -1004,7 +1012,7 @@ const CASES = [
   { id: 'heartbeat', label: 'Sweep: the 6 AM daily test line (low priority; if ntfy and the coordinator both fail the step goes red)', env: sweepEnv(), now: HB_NOW, world: world({ workflowRuns: { 'claude-notify.yml': [prevSweep(HB_NOW)] } }) },
   { id: 'usage_limit', label: 'Run stopped at the usage limit (never retried; it starts again by itself after the reset time)', env: runEndEnv(120), world: ended(120, claudeJob('failure', { jobFrom: 6, stepFrom: 5, stepTo: 3 }), { stop: 'usage_limit', until: '2026-12-15T23:00:00.000Z', denials: 0, retryKind: 'blocked' }) },
   { id: 'auth_failed', label: 'Run could not sign in to Claude (never retried; Peter renews the login token)', env: runEndEnv(121), world: ended(121, claudeJob('failure', { jobFrom: 6, stepFrom: 5, stepTo: 3 }), { stop: 'auth', denials: 0, retryKind: 'none' }) },
-  { id: 'denied_with_pr', label: 'Run ended with a PR but Claude was denied tool calls', env: runEndEnv(122), world: ended(122, claudeJob('success'), { refs: ['claude/fix-thing-122'], prs: [Object.assign({}, PR12, { headRefName: 'claude/fix-thing-122' })], denials: 2, retryKind: 'none' }) },
+  { id: 'denied_with_pr', label: 'Run ended with a PR but Claude was denied tool calls', env: runEndEnv(122), world: ended(122, claudeJob('success'), { refs: ['claude/fix-thing-122'], prs: [Object.assign({}, PR12, { headRefName: 'claude/fix-thing-122' })], checkRuns: { [SHA1]: green() }, denials: 2, retryKind: 'none' }) },
   { id: 'denied_no_push', label: 'Run ended with nothing pushed and Claude was denied tool calls', env: runEndEnv(123), world: ended(123, claudeJob('success'), { denials: 3, retryKind: 'none' }) },
   { id: 'run_failed_retrying', label: 'Run failed and the automatic retry is queued (no coordinator wake)', env: runEndEnv(124, 'Claude run', 'failure'), world: ended(124, claudeJob('failure', { jobFrom: 30, stepFrom: 29, stepTo: 4 }), { refs: [WIP(124)], denials: 0, retryKind: 'retry' }) },
   { id: 'no_push_retrying', label: 'Run ended with nothing pushed and no Blocked: line, so the automatic retry is queued', env: runEndEnv(125), world: ended(125, claudeJob('success'), { denials: 0, retryKind: 'retry' }) },

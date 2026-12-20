@@ -5,6 +5,9 @@
   "scripts": {
     "rules": "node scripts/rules.mjs",
     "rules:next": "node scripts/rules.mjs --next",
+    "test:rules": "node scripts/rules.mjs",
+    "guard": "node scripts/prePush.js",
+    "prepush": "node scripts/prePush.js",
     "claimstamp": "node functions/claimStamp.test.js",
     "filecleanup": "node functions/fileCleanup.test.js",
     "papertrail": "node functions/paperTrail.test.js",
