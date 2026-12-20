@@ -60,6 +60,12 @@
  *   - a review (pm-plan-review), a run whose retry is queued and a usage-limit stop still send no wake (#281), and no idle
  *     wake at their run end either. While a long run is open none of these is sent (the digest carries them).
  *
+ * One wake per sweep (Peter, 12/20: the hourly pass sent 17 wakes in two minutes, one per open draft, for run ends already delivered):
+ *   - the sweep finds a delivered run end by its run id in the notify runs, read page by page back to the window start, since the
+ *     check workflows' own notify runs crowd a single page of 100 on a busy night;
+ *   - wakes found by the sweep are queued and sent as ONE body at the end (flushWakes): the item's own, or a summary naming all;
+ *   - an idle wake of its own needs 20 continuous quiet minutes (idleCheck), once per waiting set. Tests: claudeNotifyStorm.test.js.
+ *
  * Reads from the environment, never the command line:
  *   NTFY_TOPIC   the ntfy topic. On public ntfy.sh it is the only password: it goes only inside the JSON
  *                body of the POST, never in a URL, a log line, an argument list or error text.
@@ -99,7 +105,7 @@ const QUEUE = 'Claude queue';
 const NOTIFY_FILE = 'claude-notify.yml';
 const MIN = 60000;
 const LIMIT = { stepMin: 75, jobMin: 90, queuedMin: 10, stuckMin: 95, noChecksMin: 10, checksStuckMin: 45, settleMin: 5, mergedLookbackMin: 120, firstWindowMin: 65, maxWindowMin: 24 * 60,
-  remindFirstMin: 120, remindEveryMin: 240, noRunEveryMin: 180, idleMin: 20,
+  remindFirstMin: 120, remindEveryMin: 240, noRunEveryMin: 180, idleMin: 20, notifyPages: 10, notifyLookbackMin: 6 * 60, notifySlackMin: 30,
   stalledMin: L.RULES.stalledMin, overdueMin: 60, lateDigestMin: 30, digestHoldMin: 90, ledgerLookbackMin: 36 * 60, dayOffLookbackMin: 16 * 60 };
 const { LOW, NORMAL, HIGH, TOPIC_OK, detroitHour, isQuiet, priorityFor, ntfyPost } = ntfy;
 const REPO_OK = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
@@ -170,7 +176,20 @@ function api(gh, repo) {
     issueComment: (n, body) => gh(['issue', 'comment', String(n), '--repo', repo, '--body', body]),
     prFiles: (n) => { try { return (((j(['pr', 'view', String(n), '--repo', repo, '--json', 'files'], null) || {}).files) || []).map((f) => f && f.path).filter(Boolean); } catch (e) { return []; } },
     prBody: (n) => { try { return String((j(['pr', 'view', String(n), '--repo', repo, '--json', 'body'], null) || {}).body || ''); } catch (e) { return ''; } },
-    runsOf: (file, query) => arr((j(['api', `repos/${repo}/actions/workflows/${file}/runs?per_page=${query ? 100 : 50}${query || ''}`], null) || {}).workflow_runs),
+    // maxPages > 1 reads on while a page is full (newest first), so a busy night cannot push the runs it needs off page one. The
+    // list has .truncated set when the last page was still full, and is null only when the first page could not be read.
+    runsOf: (file, query, maxPages) => {
+      const per = query ? 100 : 50;
+      const out = [];
+      for (let page = 1; page <= (maxPages || 1); page++) {
+        const got = arr((j(['api', `repos/${repo}/actions/workflows/${file}/runs?per_page=${per}${query || ''}${page > 1 ? `&page=${page}` : ''}`], null) || {}).workflow_runs);
+        if (!got) { if (page === 1) return null; out.truncated = true; return out; }
+        out.push(...got);
+        if (got.length < per) return out;
+      }
+      out.truncated = true;
+      return out;
+    },
   };
 }
 
@@ -310,10 +329,12 @@ function decideChecks({ pr, verdict }) {
  * is not skipped (a label that is not `claude` starts a run that skips every job). */
 function queueFacts(a, endedRunId) {
   const busy = [];
+  let lastEnd = NaN;       // when the newest Claude run (the one that just ended included) ended; NaN when none is listed
   for (const [name, file] of Object.entries(CLAUDE_WORKFLOWS)) {
     const runs = a.runsOf(file);
     if (!runs) return { unknown: true, busy };
     for (const r of runs) {
+      if (r.status === 'completed' && r.conclusion !== 'skipped' && ms(r.updated_at) > (Number.isFinite(lastEnd) ? lastEnd : -Infinity)) lastEnd = ms(r.updated_at);
       if (String(r.id) === String(endedRunId) || r.status === 'completed') continue;
       if (name === 'Claude issue') {
         const jobs = a.jobs(r.id, r.run_attempt);
@@ -324,7 +345,7 @@ function queueFacts(a, endedRunId) {
       busy.push(r);
     }
   }
-  return { busy };
+  return { busy, lastEnd };
 }
 
 /* What Claude waits on: each open claude/ pull request and its checks. */
@@ -440,7 +461,14 @@ async function notify(env, deps) {
   }
   /* The coordinator wake. Returns true (sent), false (failed: the phone is told and the step goes red) or null (no wake
    * for this row, or none for a long-run item). Dry runs only print the body. */
-  async function sendWake(w) {
+  /* The hourly sweep sends AT MOST ONE coordinator wake (12/20: it sent 17 in two minutes, one per open draft). While `batching` is
+   * set, a wake is queued instead of sent, sendWake answers 'deferred', and flushWakes sends ONE body at the end of the sweep:
+   * the item's own body when only one was queued, else a summary that names every item. Whatever must be written once the wake
+   * is accepted (the marker comment, the notified annotation) is queued with it as `after`, so a refused wake records nothing
+   * and the next sweep tries again. */
+  let batching = false;
+  const pendingWakes = [];
+  async function sendWake(w, after) {
     if (!w) return null;
     const runId = (/-(\d+)$/.exec(String(w.item || '')) || [])[1];
     const run = runId ? a.run(runId) : null;
@@ -450,6 +478,7 @@ async function notify(env, deps) {
     const num = (/\/pull\/(\d+)$/.exec(String(w.prUrl || '')) || [])[1];
     const files = num ? a.prFiles(num) : [];
     const body = ping.buildBody({ source: 'github', item: w.item, status: w.status, prUrl: w.prUrl, checks: w.checks, files, runUrl: w.runUrl, note: w.note });
+    if (batching) { pendingWakes.push({ w, body, after: after ? [after] : [] }); return 'deferred'; }
     const rec = Object.assign({}, w, { body, sent: false });
     res.wakes.push(rec);
     if (dry) { d.log(`wake: ${w.status} (would send) ${JSON.stringify(body)}`); return null; }
@@ -466,6 +495,41 @@ async function notify(env, deps) {
     await deliver({ title: `Coordinator wake failed: ${cut(w.item, 80)}`, message: `The ${w.status} message for ${cut(w.item, 80)} did not reach the coordinator bot (${why}), so it may not chain the next step. Open the run, or tell the bot by hand.`, level: HIGH, click: w.prUrl || w.runUrl || `https://github.com/${repo}/actions`, tags: ['warning'] }, 'wake_failed');
     return false;
   }
+  /* Most urgent first: the status that leads a batched wake. */
+  const WAKE_RANK = ['failed', 'timeout', 'no_pr', 'conflict', 'pr_open', 'ready', 'auto_merged', 'idle'];
+  const wakeRank = (status) => { const i = WAKE_RANK.indexOf(status); return i < 0 ? WAKE_RANK.length : i; };
+  async function flushWakes() {
+    batching = false;
+    const items = pendingWakes.splice(0);
+    if (!items.length) return;
+    const lead = items.slice().sort((x, y) => wakeRank(x.w.status) - wakeRank(y.w.status))[0].w;
+    let w = lead;
+    let body = items.length === 1 ? items[0].body : null;
+    if (!body) {
+      // The routine sweeps every pull request and run on any wake, so one body that names what was missed is enough.
+      const names = items.map((x) => `${x.w.status} ${x.w.item}`);
+      const note = cut(`The hourly check found ${items.length} things for the coordinator, sent as one wake: ${names.join('; ')}.`, 600);
+      w = wake(lead.status, { item: 'claude-sweep', prUrl: lead.prUrl, checks: 'none', runUrl: `https://github.com/${repo}/actions`, note });
+      body = ping.buildBody({ source: 'github', item: w.item, status: w.status, prUrl: w.prUrl, checks: 'none', files: [], runUrl: w.runUrl, note });
+    }
+    const rec = Object.assign({}, w, { body, sent: false, covers: items.length });
+    res.wakes.push(rec);
+    if (dry) { d.log(`wake: ${w.status} (would send, ${plural(items.length, 'item', 'items')} in one wake) ${JSON.stringify(body)}`); return; }
+    const r = await d.webhook(body);
+    if (r && r.ok) {
+      rec.sent = true;
+      d.log(`wake: ${w.status} sent to the coordinator (HTTP ${r.code}), ${plural(items.length, 'item', 'items')} in one wake`);
+      items.forEach((x) => {
+        if (x.w.runId) d.log(NOTED_LINE(x.w.runId, x.w.attempt || 1, 'wake'));
+        x.after.forEach((f) => f());
+      });
+      return;
+    }
+    const why = r && r.code ? 'HTTP ' + r.code : (r && r.why) || 'unknown';
+    res.code = 1;
+    d.log(`wake: ${w.status} NOT delivered to the coordinator (${why}); the phone is told and the job turns red`);
+    await deliver({ title: `Coordinator wake failed: ${cut(w.item, 80)}`, message: `The ${w.status} message for ${cut(w.item, 80)} did not reach the coordinator bot (${why}), so it may not chain the next step. Open the run, or tell the bot by hand.`, level: HIGH, click: w.prUrl || w.runUrl || `https://github.com/${repo}/actions`, tags: ['warning'] }, 'wake_failed');
+  }
   async function act(decision0, isLate) {
     const decision = holdFilter(decision0, decision0.prNumber, decision0.item, decision0.click);
     if (!decision) return { held: true };     // held for the digest: no push and no coordinator wake (PM is not in the chain)
@@ -480,28 +544,43 @@ async function notify(env, deps) {
     if (decision.row === 'blocker') marker = STATE_MARKER(pr.headRefOid || '', 'blocker');
     if (a.comments(pr.number).some((c) => String(c && c.body || '').includes(marker))) { d.log(`#${pr.number}: already sent (${decision.row})`); return; }
     const okSent = decision.push ? await deliver(late(decision.push, isLate), decision.row) : false;
-    const woke = await sendWake(decision.wake);
-    // A refused coordinator wake (woke === false) leaves NO marker, even when the phone push went through: a marker would make
-    // the hourly check think this commit was fully sent, and the wake would never be retried. The retry sends the phone push again
-    // (labelled late); that is the price of a coordinator that is never silently left out. A row with no wake (null) is marked as before.
-    if (okSent && woke !== false) {
+    // The marker comment is written once the wake is accepted: at once, or (a sweep) when its one batched wake is.
+    const finish = (woke) => {
+      if (!(okSent && woke !== false)) return;
       // The old ping marker too, once the coordinator really was woken for a ready or failed pull request: the box sweep
       // (scripts/sweepUnreported.js) reads it.
       const old = woke === true && pr.headRefOid && ['ready', 'failed'].includes(decision.wake.status) ? `\n${ping.MARKER(pr.headRefOid)}\nCoordinator woken (${decision.wake.status}).` : '';
       try { a.comment(pr.number, `${marker}\nPhone alert sent: ${decision.row}.${old}`); } catch (e) { d.log(`#${pr.number}: sent, but the marker comment could not be written, so the sweep may send it again`); }
-    }
+    };
+    const woke = await sendWake(decision.wake, () => finish(true));
+    if (woke === 'deferred') return;
+    // A refused coordinator wake (woke === false) leaves NO marker, even when the phone push went through: a marker would make
+    // the hourly check think this commit was fully sent, and the wake would never be retried. The retry sends the phone push again
+    // (labelled late); that is the price of a coordinator that is never silently left out. A row with no wake (null) is marked as before.
+    finish(woke);
   }
   /* What earlier notify passes delivered for one ended run, read from the annotations on the notify runs titled with its id
    * ("Claude notify <name> <id>"). { wake: true when any pass woke the coordinator, push and idle: the attempts whose phone
    * push or idle push went }. A list that cannot be read counts as nothing sent: a repeat beats silence. */
   let notifyRunsCache = null;
+  let notifySince = NaN;         // the sweep sets this to the start of its window (minus slack) before the list is first read
   const notedCache = {};
+  /* The notify runs that started for a workflow_run event, newest first, read PAGE BY PAGE back to `notifySince` (or 6 hours). One
+   * page of 100 was not enough: every check workflow that ends on a claude/ branch starts a notify run too, so on 12/20 an overnight
+   * batch of 17 pull requests pushed the run-end notify runs off page one and the sweep woke the coordinator again for each. */
+  function notifyRuns() {
+    if (notifyRunsCache) return notifyRunsCache;
+    const since = new Date(Number.isFinite(notifySince) ? notifySince : now - LIMIT.notifyLookbackMin * MIN).toISOString();
+    notifyRunsCache = a.runsOf(NOTIFY_FILE, `&event=workflow_run&created=${encodeURIComponent('>=' + since)}`, LIMIT.notifyPages) || [];
+    if (notifyRunsCache.truncated) d.log(`notify runs: read ${notifyRunsCache.length} and not yet back to ${since}; a run end older than the list may be replayed (the one-wake limit bounds it)`);
+    return notifyRunsCache;
+  }
+  const notifyRunIdOf = (r) => (NOTIFY_TITLE.exec(String(r && r.display_title || '')) || [])[1];
   function notedFor(runId) {
     const id = String(runId);
     if (notedCache[id]) return notedCache[id];
     const out = { wake: false, push: new Set(), idle: new Set() };
-    if (!notifyRunsCache) notifyRunsCache = a.runsOf(NOTIFY_FILE, '&event=workflow_run') || [];
-    for (const r of notifyRunsCache.filter((x) => x && (NOTIFY_TITLE.exec(String(x.display_title || '')) || [])[1] === id)) {
+    for (const r of notifyRuns().filter((x) => x && notifyRunIdOf(x) === id)) {
       for (let n = 1; n <= Math.min(Number(r.run_attempt) || 1, 3); n++) {
         for (const j of a.jobs(r.id, n) || []) {
           if (!j || !ID_OK.test(String(j.id || ''))) continue;
@@ -521,29 +600,34 @@ async function notify(env, deps) {
   /* The idle wake: nothing is running or queued and an open claude/ pull request waits on the coordinator (a green draft, a
    * conflict, failed checks). Once per waiting set: a marker with the set's hash on its lowest-numbered pull request. If this
    * pass already woke the coordinator, the routine sweeps every pull request on that wake, so the idle wake is folded into it. */
-  async function idleWake(waiting) {
+  async function idleWake(waiting, quiet) {
     const list = waiting.filter((w) => w.why).sort((x, y) => x.number - y.number);
     if (!list.length) { d.log('idle wake: nothing waits on the coordinator'); return; }
     if (getLr().holding) { d.log('idle wake: held for the digest (a long run is open)'); return; }
     const mark = IDLE_MARKER(waitingKey(list));
     const first = list[0];
     if (a.comments(first.number).some((c) => String(c && c.body || '').includes(mark))) { d.log(`idle wake: already sent for this waiting set (${list.map((w) => '#' + w.number).join(', ')})`); return; }
-    let woke;
-    // A dry run counts a wake it would send, so the table shows the fold as a real pass does it.
-    if (res.wakes.some((w) => w.sent || dry)) { woke = true; d.log('idle wake: folded into the wake this pass already sent'); } else {
-      const note = cut(`No Claude run is running or queued. Waiting on the coordinator: ${list.map((w) => `#${w.number} ${w.why}`).join('; ')}.`, 600);
-      woke = await sendWake(wake('idle', { item: 'claude-idle', prUrl: first.url, checks: 'none', runUrl: `https://github.com/${repo}/pulls`, note }));
-    }
-    if (woke === true && !dry) {
+    const writeMark = () => {
+      if (dry) return;
       try { a.comment(first.number, `${mark}\nCoordinator woken: idle (${list.map((w) => '#' + w.number).join(', ')}).`); } catch (e) { d.log(`#${first.number}: woken, but the idle marker could not be written, so the next pass may wake it again`); }
-    }
+    };
+    // A wake this pass already sent, or queued for the sweep's one batched wake, carries it: the routine sweeps every pull request.
+    // That fold costs nothing, so it is allowed at any time. A dry run counts a wake it would send.
+    if (pendingWakes.length) { pendingWakes[0].after.push(writeMark); d.log('idle wake: folded into the wake this sweep already queued'); return; }
+    if (res.wakes.some((w) => w.sent || dry)) { d.log('idle wake: folded into the wake this pass already sent'); writeMark(); return; }
+    // A wake of its own needs 20 continuous quiet minutes, so the gap between two queued runs wakes nobody.
+    if (!quiet) { d.log(`idle wake: a Claude run ended less than ${LIMIT.idleMin} minutes ago, so not yet (the hourly check sends it once those minutes pass)`); return; }
+    const note = cut(`No Claude run is running or queued. Waiting on the coordinator: ${list.map((w) => `#${w.number} ${w.why}`).join('; ')}.`, 600);
+    const woke = await sendWake(wake('idle', { item: 'claude-idle', prUrl: first.url, checks: 'none', runUrl: `https://github.com/${repo}/pulls`, note }), writeMark);
+    if (woke === true) writeMark();
   }
   /* o.wake: the idle wake (a webhook to the coordinator, never a phone push). */
   async function idleCheck(endedRunId, o) {
     const q = queueFacts(a, endedRunId);
     if (!q.unknown && q.busy.length) { d.log(`queue: ${q.busy.length} other Claude run(s) queued or running, so Claude is not idle`); return; }
     const waiting = q.unknown ? [] : waitingOn(a, repo);
-    if (o.wake && !q.unknown) await idleWake(waiting);
+    const quiet = !Number.isFinite(q.lastEnd) || now - q.lastEnd >= LIMIT.idleMin * MIN;
+    if (o.wake && !q.unknown) await idleWake(waiting, quiet);
   }
   /* The one "Claude is idle" phone push. Peter, 12/16 6:30 PM ET: it fired in the few minutes between two queued items. Now it
    * goes only when no Claude run has been running or queued for LIMIT.idleMin (20) minutes: the last run ended at least that long
@@ -716,11 +800,15 @@ async function notify(env, deps) {
 
   async function sweep() {
     // Two short lists, so a busy hour of skipped notify runs cannot push these off the first page.
-    const notifyRuns = (a.runsOf(NOTIFY_FILE, '&event=workflow_run&status=success') || []).concat(a.runsOf(NOTIFY_FILE, '&event=schedule') || []);
-    const prev = notifyRuns.filter((r) => r.event === 'schedule' && String(r.id) !== String(env.NOTIFY_RUN_ID || '') && ms(r.created_at) < now).map((r) => ms(r.created_at)).sort((x, y) => y - x)[0];
+    const scheduleRuns = a.runsOf(NOTIFY_FILE, '&event=schedule') || [];
+    const prev = scheduleRuns.filter((r) => r.event === 'schedule' && String(r.id) !== String(env.NOTIFY_RUN_ID || '') && ms(r.created_at) < now).map((r) => ms(r.created_at)).sort((x, y) => y - x)[0];
     const from = Number.isFinite(prev) ? Math.max(prev, now - LIMIT.maxWindowMin * MIN) : now - LIMIT.firstWindowMin * MIN;
     const crossed = (t) => Number.isFinite(t) && t > from && t <= now;
     d.log(`sweep: looking at ${new Date(from).toISOString()} to ${new Date(now).toISOString()}`);
+    // The notify runs of every run end in the window, read page by page (see notifyRuns), not just the newest 100.
+    notifySince = from - LIMIT.notifySlackMin * MIN;
+    // At most ONE coordinator wake for the whole sweep (12/20: 17 in two minutes). Wakes are queued and sent together at the end.
+    batching = true;
     const before = res.pushes.length;
     const all = [];
     for (const [name, file] of Object.entries(CLAUDE_WORKFLOWS)) {
@@ -731,9 +819,9 @@ async function notify(env, deps) {
     // A run end whose notify run did not succeed: send its alert now, labelled late.
     for (const r of all.filter((x) => x.status === 'completed')) {
       if (!crossed(ms(r.updated_at) + LIMIT.settleMin * MIN)) continue;
-      // The notify run is titled with the run name, so a labeled run has the label in it.
-      const titles = [`Claude notify ${r.wf} ${r.id}`, `Claude notify ${r.name} ${r.id}`];
-      const done = notifyRuns.some((n) => n.event === 'workflow_run' && n.conclusion === 'success' && titles.includes(n.display_title));
+      // The notify run is titled "Claude notify <run name> <run id>", and a labeled run's name has its label in it, which the list
+      // does not always give. The run id is exact, so the run id decides.
+      const done = notifyRuns().some((n) => n && n.event === 'workflow_run' && n.conclusion === 'success' && notifyRunIdOf(n) === String(r.id));
       if (!done) await runEnd(String(r.id), r.run_attempt || 1, true);
     }
     const running = all.filter((x) => x.status === 'in_progress');
@@ -814,6 +902,7 @@ async function notify(env, deps) {
     await startedCheck();
     await digestCheck();
     await stalledCheck();
+    await flushWakes();
     if (detroitHour(now) === 6) {
       const n = res.pushes.length - before;
       await act({ row: 'heartbeat', push: { title: 'Claude notify is on', message: `Daily test: the hourly check ran. ${n ? `It sent ${n} alert${n === 1 ? '' : 's'} above.` : 'Nothing was missed.'} If this line is missing some morning, the hourly check is down.`, level: LOW, click: `https://github.com/${repo}/actions/workflows/${NOTIFY_FILE}`, tags: ['white_check_mark'] } }, false);
@@ -959,7 +1048,15 @@ function fakeGh(w) {
       const p = String(args[1] || '');
       if ((m = p.match(/\/actions\/runs\/(\d+)\/attempts\/\d+\/jobs/))) return w.runs[m[1]] ? j({ jobs: w.jobs[m[1]] || [] }) : notFound();
       if ((m = p.match(/\/actions\/runs\/(\d+)$/))) return w.runs[m[1]] ? j(w.runs[m[1]]) : notFound();
-      if ((m = p.match(/\/actions\/workflows\/([^/]+)\/runs/))) return j({ workflow_runs: w.workflowRuns[m[1]] || [] });
+      if ((m = p.match(/\/actions\/workflows\/([^/]+)\/runs/))) {
+        // Like GitHub: pages of per_page runs, and only the runs created at or after a created=>=<time> filter.
+        const q = new URLSearchParams(p.split('?')[1] || '');
+        const per = Number(q.get('per_page')) || 30;
+        const page = Number(q.get('page')) || 1;
+        const since = /^>=(.+)$/.exec(q.get('created') || '');
+        const list = (w.workflowRuns[m[1]] || []).filter((r) => !since || !(Date.parse(r.created_at) < Date.parse(since[1])));
+        return j({ workflow_runs: list.slice((page - 1) * per, page * per) });
+      }
       if (/\/git\/matching-refs\/heads\/claude\/$/.test(p)) return j(w.refs.map((r) => ({ ref: 'refs/heads/' + r })));
       if ((m = p.match(/\/commits\/([0-9a-f]+)\/check-runs/))) return j({ check_runs: w.checkRuns[m[1]] || [] });
       if ((m = p.match(/\/issues\/(\d+)\/comments/))) return j(w.comments[m[1]] || []);
