@@ -8948,8 +8948,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.620.0 and homeowner history leaves out deleted drafts",/^2\.620\.0 - Homeowner history leaves out deleted drafts$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.620.0'&&/CACHE\s*=\s*'plumb-v2\.620\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.625.0 and buttons answer a 48 pixel tap",/^2\.625\.0 - Buttons answer a 48 pixel tap$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.625.0'&&/CACHE\s*=\s*'plumb-v2\.625\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9657,8 +9657,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.620.0 - Homeowner history leaves out deleted drafts with no apostrophe, semicolon or backslash",/^2\.620\.0 - Homeowner history leaves out deleted drafts/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.620.0'&&/CACHE\s*=\s*'plumb-v2\.620\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
+t("11: version starts 2.625.0 - Buttons answer a 48 pixel tap with no apostrophe, semicolon or backslash",/^2\.625\.0 - Buttons answer a 48 pixel tap/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.625.0'&&/CACHE\s*=\s*'plumb-v2\.625\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -10793,11 +10793,20 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
   t('run 5 · on-screen words keep the curly apostrophe (no straight one in a visible sentence)',straight.length===0,straight.slice(0,4).join(' | '));
   t('C12 words kept in quoted strings keep the curly apostrophe too (escaped straight ones in plumb.html)',straightWide.length===0,straightWide.slice(0,4).join(' | '));
   t('C12 the crew packet page (p.html) keeps the curly apostrophe',straightP.length===0,straightP.slice(0,4).join(' | '));
-  /* 4 · the controls found under 44px carry an invisible tap area (qa-tapsize.js measures it in a real browser) */
+  /* 4 · the controls found under 44px carry an invisible tap area (qa-tapsize.js measures it in a real browser; a button needs 48px, only a named tight grid may stop at 44) */
   t('run 5 · the tap-area rule exists, and the Example bar, the selection status dots and Void payment use it',
-    /\.hit44::after\{content:"";position:absolute;top:var\(--ht,-14px\)/.test(SRC)&&(SRC.match(/class="hit44" data-r=/g)||[]).length===3&&/class="exc-reset hit44"/.test(SRC)&&/class="exc-exit hit44"/.test(SRC)&&/<div class="dot hit44">\$\{chk\}<\/div>/.test(SRC)&&/class="hit44 ml-2 fs-xs c-clay[^"]*">Void payment/.test(SRC));
+    /\.hit44::after\{content:"";position:absolute;top:var\(--ht,-17px\)/.test(SRC)&&(SRC.match(/class="hit44" data-r=/g)||[]).length===3&&/class="exc-reset hit44"/.test(SRC)&&/class="exc-exit hit44"/.test(SRC)&&/<div class="dot hit44">\$\{chk\}<\/div>/.test(SRC)&&/class="hit44 ml-2 fs-xs c-clay[^"]*">Void payment/.test(SRC));
   t('C13 the homeowner Hide and the crew calendar month buttons carry the tap area (qa-tapsize.js measures them)',
     /class="sec-act hit44" onclick="toggleClientMoney\(\)"/.test(SRC)&&/<button class="hit44" onclick="calNav\(-1\)">/.test(SRC)&&/<button class="today hit44" onclick="calToday\(\)">/.test(SRC)&&/<button class="hit44" onclick="calNav\(1\)">/.test(SRC));
+  /* Duet North Star follow-up 1: buttons and primary actions are held to 48px; the 44px floor is only for the named tight grids */
+  {
+    let q=null,err='';try{q=require('./qa-tapsize.js');}catch(e){err=String(e&&e.message);}
+    t('North Star follow-up 1 · the tap-size check holds buttons to 48px and the 44px floor only to named tight grids',
+      !!q&&q.MIN_BUTTON>=47.5&&q.MIN_GRID<47.5&&Array.isArray(q.TIGHT_GRIDS)&&q.TIGHT_GRIDS.length>=1
+      &&q.TARGETS.every(T=>T.floor===44?q.TIGHT_GRIDS.indexOf(T.name)>=0:T.floor===undefined)
+      &&q.TIGHT_GRIDS.every(n=>q.TARGETS.some(T=>T.name===n&&T.floor===44))
+      &&q.TARGETS.filter(T=>/Hide|calendar|Void payment|Example bar/.test(T.name)).every(T=>T.floor===undefined),err);
+  }
   t('run 5 · the sign-in messages use the dash the rest of the app uses, not a hyphen between words',!/Tap it to confirm - check|work - without it|New link sent - check|Email confirmed - thank/.test(SRC));
 }
 
