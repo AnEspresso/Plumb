@@ -693,7 +693,7 @@ async function run(opts) {
     const h0 = histRows().length;
     const r1 = await xc.exportCosts(db, 'uB', SID, { qbo, now: () => T0 });
     await settle();
-    ck('the export sends one purchase: the payment, $12,000.30 to Timberline Framing (a signed contract is not an expense)', purchases.length === 1 && toCents(purchases[0].amount) === 1200030 && r1.created === 1, JSON.stringify({ r1, purchases }));
+    ck('the export sends one purchase: the payment, $12,000.30 to Timberline Framing, in whole cents (a signed contract is not an expense)', purchases.length === 1 && purchases[0].amountC === 1200030 && r1.created === 1, JSON.stringify({ r1, purchases }));
     const pay = srv('costs', PAY.id).data;
     ck('the server marks the payment as in QuickBooks, its amount untouched', !!pay.qbId && pay.amountC === 1200030 && !srv('costs', CON.id).data.qbId, JSON.stringify(pay));
     ck('the builder\'s phone shows "Already in QuickBooks" on it', $(`(function(){openCostActual('${PAY.id}');var t=document.getElementById('caQbFlag').textContent;closeCostActual();return t;})()`).indexOf('Already in QuickBooks') >= 0);

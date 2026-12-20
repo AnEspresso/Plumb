@@ -2676,7 +2676,7 @@ t('the Example never asks', ($("appMode=function(){return 'demo';}"),$("billEmai
 $("appMode=function(){return 'real';}");
 t('both invite doors check first', $("createInvite.toString().indexOf('billEmailGate(')")>=0&&$("mintTeamInvite.toString().indexOf('billEmailGate(')")>=0);
 t('house creation checks for the phone first', $("openNewSite.toString().indexOf('billPhoneGate(')")>=0);
-t('the sync keeps the server’s bill beside the house, never inside it', SRC.indexOf('this._bill[id]=d.bill||null')>=0);
+t('the sync keeps the server’s bill beside the house, never inside it', SRC.indexOf('this._billSeen(id,d.bill||null)')>=0&&SRC.indexOf('this._bill[id]=bill||null')>=0);   /* MB5: the listener hands the bill to Sync._billSeen, which keeps it beside the house */
 t('confirming an email refreshes the sign-in so the rules see it', $("_evMark.toString().indexOf('getIdToken(true)')")>=0);
 
 // the 14-day note: builders only, once per flag, nothing about the match
@@ -2937,6 +2937,67 @@ $("BillGate.s={mode:'off'}");
 t('signed out or offline, switch off: nothing is asked and the house opens at once', $("billSecondGate(__s3go)")===false);
 $("BillGate.s={mode:'live',price:'$99',retryWindow:'2 weeks'}");
 t('adding a house checks first', $("openNewSite.toString().indexOf('billSecondGate(')")>=0);
+// MB5 (audit Dec 16): a second house added with no signal went in, then turned read-only once the server counted it,
+// with the day's work on it stuck on the phone. When the server can't be asked, the app now decides from the last plan
+// this phone saw: if that plan already used the free house, the second-house sheet shows and no house is added.
+// A phone that never saw the plan still lets the house in (the server decides), as before.
+$("fnCall=function(){return Promise.reject(new Error('offline'));};__s3cont=0;BillCo.id='o1';BillCo.d={state:'free',housesStarted:1,firstHouse:'h1'}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 no signal, the free house already used: the second-house sheet, and no house added', $("document.getElementById('bhScrim').classList.contains('show')")===true
+  &&el('bhTitle').textContent===B3.second.title&&el('bhBody').textContent.indexOf('$99 a month')>=0&&$("__s3cont")===0);
+$("billSecondNotNow();BillCo.d={state:'subscribed',housesStarted:3,firstHouse:'h1'}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 no signal, on a plan: the house carries on', $("__s3cont")===1&&$("document.getElementById('bhScrim').classList.contains('show')")===false);
+$("BillCo.d={state:'comp',compUntil:Date.now()+86400000,housesStarted:1,firstHouse:'h1'}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 no signal, free months still running: the house carries on', $("__s3cont")===2&&$("document.getElementById('bhScrim').classList.contains('show')")===false);
+$("BillCo.d={state:'comp',compUntil:Date.now()-86400000,housesStarted:1,firstHouse:'h1'}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 no signal, free months over: the second-house sheet', $("__s3cont")===2&&$("document.getElementById('bhScrim').classList.contains('show')")===true);
+$("billSecondNotNow();BillCo.d={state:'free',housesStarted:0,firstHouse:null}");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 no signal, no house counted yet: the free first house goes in', $("__s3cont")===3&&$("document.getElementById('bhScrim').classList.contains('show')")===false);
+$("BillCo.id='o2';BillCo.d={state:'free',housesStarted:1,firstHouse:'h9'};localStorage.removeItem('plumb.billLast')");
+$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 no signal, the plan read is another company’s: not used, the house goes in', $("__s3cont")===4&&$("document.getElementById('bhScrim').classList.contains('show')")===false);
+// opened with no signal: nothing read yet this time, so the plan saved on the phone decides
+$("BillCo.id=null;BillCo.d=null;window.__m5CR=BillGate.canRead;BillGate.canRead=function(){return false;};BillGate.s={};"
+  +"localStorage.setItem('plumb.billLast',JSON.stringify({org:'o1',s:{mode:'live',price:'$99',retryWindow:'2 weeks'},d:{state:'free',housesStarted:1,firstHouse:'h1'},at:Date.now()}))");
+const m5cold=$("billSecondGate(__s3go)");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 opened with no signal: the plan saved on this phone shows the owner’s sheet with the price, and no house', m5cold===true
+  &&$("document.getElementById('bhScrim').classList.contains('show')")===true&&el('bhTitle').textContent===B3.second.title
+  &&el('bhBody').textContent.indexOf('$99 a month')>=0&&$("__s3cont")===4);
+$("billSecondNotNow();localStorage.setItem('plumb.billLast',JSON.stringify({org:'o9',s:{mode:'live',price:'$99'},d:{state:'free',housesStarted:1,firstHouse:'h1'},at:Date.now()}));BillGate.s={}");
+t('MB5 opened with no signal, the saved plan is another company’s: ignored, nothing asked', $("billSecondGate(__s3go)")===false&&$("document.getElementById('bhScrim').classList.contains('show')")===false);
+$("BillGate.canRead=__m5CR;localStorage.removeItem('plumb.billLast')");
+// what the phone reads is saved for next time: the plan fields and the switch, nothing else
+await $("(async function(){var o={r:Sync.ready,db:Sync.db,id:BillCo.id,d:BillCo.d};BillGate.s={mode:'live',price:'$99',retryWindow:'2 weeks',secretish:'x'};"
+  +"Sync.ready=function(){return true;};Sync.db={collection:function(){return {doc:function(){return {get:function(){return Promise.resolve({exists:true,data:function(){return {state:'free',housesStarted:2,firstHouse:'h1',stripeCustomer:'cus_1',updatedAt:5};}});}};}};}};"
+  +"await __s3BL.call(BillCo,true);Sync.ready=o.r;Sync.db=o.db;BillCo.id=o.id;BillCo.d=o.d;return true;})()");
+const m5saved=JSON.parse($("localStorage.getItem('plumb.billLast')||'null'")||'null');
+t('MB5 the plan read is saved on the phone (company, plan, switch; no Stripe ids)', !!m5saved&&m5saved.org==='o1'&&m5saved.d.state==='free'&&m5saved.d.housesStarted===2
+  &&m5saved.d.firstHouse==='h1'&&!('stripeCustomer' in m5saved.d)&&m5saved.s.mode==='live'&&m5saved.s.price==='$99'&&!('secretish' in m5saved.s), JSON.stringify(m5saved));
+$("localStorage.removeItem('plumb.billLast');BillGate.s={mode:'live',price:'$99',retryWindow:'2 weeks'};BillCo.d={state:'free'};BillCo.id=null");
+// when a read-only house opens again (the plan paid, on this phone or another), the saves it refused go up at once
+$("window.__m5seen=function(id,b){if(typeof Sync._billSeen==='function')return Sync._billSeen(id,b);Sync._bill=Sync._bill||{};Sync._bill[id]=b;};window.__m5push=[];window.__m5P=Sync._pushOne;Sync._pushOne=function(p){__m5push.push(p&&p.id);return Promise.resolve();};"
+  +"window.__m5F=CloudFiles.flush;window.__m5fl=0;CloudFiles.flush=function(){__m5fl++;return Promise.resolve();};"
+  +"window.__m5R=Sync._refused;Sync._refused={'m5h|meta||':{sid:'m5h',h:'a'},'m5h|notes|n1':{sid:'m5h',h:'b'},'m5x|meta||':{sid:'m5x',h:'c'}};"
+  +"state.projects.push({id:'m5h',name:'Lot 7'});Sync._bill=Sync._bill||{};delete Sync._bill.m5h;"
+  +"__m5seen('m5h',{org:'o1',open:true});__m5seen('m5h',{org:'o1',open:false});__m5seen('m5h',{org:'o1',open:false})");
+t('MB5 a house seen open, then read-only: nothing is resent', $("__m5push.length")===0&&$("!!Sync._refused['m5h|meta||'].retry")===false&&$("billReadOnly('m5h')")===true);
+$("__m5seen('m5h',{org:'o1',open:true})");
+await new Promise(r=>setTimeout(r,30));
+t('MB5 the house opens again: its refused saves are tried again at once, and its photos', $("__m5push.join()")==='m5h'&&$("__m5fl")===1
+  &&$("!!Sync._refused['m5h|meta||'].retry&&!!Sync._refused['m5h|notes|n1'].retry")===true&&$("!!Sync._refused['m5x|meta||'].retry")===false&&$("billReadOnly('m5h')")===false);
+t('MB5 the house listener reads the bill through _billSeen', SRC.indexOf('this._billSeen(id,d.bill||null)')>=0);
+$("Sync._pushOne=__m5P;CloudFiles.flush=__m5F;Sync._refused=__m5R;delete Sync._bill.m5h;state.projects=state.projects.filter(function(p){return p.id!=='m5h';})");
 
 // Home: the failing card and the ended plan, owner only
 $("BillCo.d={state:'pastDue'}");
@@ -3580,7 +3641,7 @@ S('2.552.0 daily log board (Direction B)');
   t('Direction B: the log has no add button of its own; the house-desk rule that hides the camera is still there',
     V.indexOf('openFieldNote')===V.lastIndexOf('openFieldNote')&&$("!!document.querySelector('#view-log .site-field')")===true&&$("document.documentElement.innerHTML").indexOf('on-house-desk #view-log .site-field')>=0);
   t('Direction B: Today is one white panel with the write-up (opens the day entry), its share mark, and today’s notes in time order',
-    /class="lgb" id="logToday"/.test($("document.getElementById('view-log').innerHTML"))&&TD.indexOf("openSheet(true,'"+$("todayStr()")+"')")>=0&&TT.indexOf('LG-TODAY-WRITEUP')>=0&&TT.indexOf('Shared with homeowner')>=0
+    /class="lgb" id="logToday"/.test($("document.getElementById('view-log').innerHTML"))&&TD.indexOf("openSheet(true,&quot;"+$("todayStr()")+"&quot;)")>=0&&TT.indexOf('LG-TODAY-WRITEUP')>=0&&TT.indexOf('Shared with homeowner')>=0
     &&TT.indexOf('LG-NOTE-TODAY-SHARED')>=0&&TT.indexOf('LG-NOTE-TODAY-TEAM')>=0&&TT.indexOf('LG-NOTE-TODAY-SHARED')<TT.indexOf('LG-NOTE-TODAY-TEAM')&&TT.indexOf('LG-TODAY-WRITEUP')<TT.indexOf('LG-NOTE-TODAY-SHARED'));
   t('Direction B: a shared note says Shared; nothing on the board says Team only; no thread, reply or @mention',
     /<span class="tag share">Shared<\/span>/.test(TD)&&TT.indexOf('Team only')<0&&RT.indexOf('Team only')<0&&V.indexOf('Reply')<0&&V.indexOf('@')<0);
@@ -3591,7 +3652,7 @@ S('2.552.0 daily log board (Direction B)');
   t('Direction B: a Recent day shows its write-up, or its first note when there is none; a thumbnail only when the day has a note',
     RT.indexOf('LG-NOTE-ON-BOTH-DAY')<0&&RT.indexOf('LG-NOTE-ONLY-DAY')>=0&&$("(function(){const r=[...document.querySelectorAll('#logRecent .lgb-recent')];const f=k=>r.find(x=>x.textContent.indexOf(k)>=0);return !f('LG-WRITEUP-ONLY-DAY').querySelector('.thumb')&&!!f('LG-BOTH-DAY').querySelector('.thumb')&&!!f('LG-NOTE-ONLY-DAY').querySelector('.thumb')&&r.length===4;})()")===true);
   t('Direction B: tapping a Recent day opens that day’s entry, or the note when the day has only a note',
-    RC.indexOf("openSheet(true,'"+$("dateStrFrom(Date.now()-3*864e5)")+"')")>=0&&RC.indexOf('openRecord(91004)')>=0&&RC.indexOf('openRecord(91005)')>=0);
+    RC.indexOf("openSheet(true,&quot;"+$("dateStrFrom(Date.now()-3*864e5)")+"&quot;)")>=0&&RC.indexOf('openRecord(91004)')>=0&&RC.indexOf('openRecord(91005)')>=0);
   t('Direction B: the Today write-up opens the existing day entry and the next-on-site row opens the existing sheet',
     $("(function(){document.querySelector('#logToday .lgb-day').click();const a=document.getElementById('sheet').classList.contains('show')&&sheetIsLog===true;closeSheet();document.querySelector('#logNext').click();const b=document.getElementById('nextScrim').classList.contains('show');closeNextSite();return a&&b;})()")===true);
   t('Direction B: with no write-up today, Today still invites one in the existing words',
@@ -6445,12 +6506,27 @@ await (async function(){
   $2("__u11.fail=false;CloudFiles.retry('docT11');true");await sleep(200);await settle();
   const u11b=J("({puts:__u11.puts.length,failed:CloudFiles.failed('docT11'),q:JSON.parse(localStorage.getItem(CloudFiles.KEY)||'[]').length,toast:document.getElementById('toast').textContent})");
   t('#11 the retry tap tries again and the upload goes through',u11b.puts===u11.puts+1&&!u11b.failed&&u11b.q===0&&u11b.toast===J('UPLOAD_RETRYING'),JSON.stringify(u11b));
-  t('#11 a photo that stopped shows the badge on its tile',J("(function(){localStorage.setItem(CloudFiles.KEY,JSON.stringify([{kind:'photos',siteId:'t10',id:'phT11',mode:'live',tries:5,failed:true}]));var h=upFailHTML('phT11');var none=upFailHTML('phOther');return h.indexOf(\"CloudFiles.retry('phT11')\")>=0&&none==='';})()"));
+  t('#11 a photo that stopped shows the badge on its tile',J("(function(){localStorage.setItem(CloudFiles.KEY,JSON.stringify([{kind:'photos',siteId:'t10',id:'phT11',mode:'live',tries:5,failed:true}]));var h=upFailHTML('phT11');var none=upFailHTML('phOther');return h.indexOf(\"CloudFiles.retry(&quot;phT11&quot;)\")>=0&&none==='';})()"));
   t('#11 the document picker takes only what storage accepts',J(`(function(){var M=function(n,t){return docMimeOf({name:n,type:t||''});};
     return M('a.pdf')==='application/pdf'&&M('a.docx')!==''&&M('a.doc')==='application/msword'&&M('a.xls')==='application/vnd.ms-excel'&&M('a.xlsx')!==''&&M('IMG_1.HEIC')==='image/heic'&&M('p.jpg','image/jpeg')==='image/jpeg'
       &&M('a.exe','application/x-msdownload')===''&&M('a.xlsm','application/vnd.ms-excel.sheet.macroEnabled.12')===''&&M('a.zip')===''&&M('notes.txt','text/plain')==='';})()`));
   t('#11 saving a document checks its type before storing it',/if\(file&&!docMimeOf\(file\)\)\{toast\(DOC_TYPE_NO\);return;\}[\s\S]{0,1500}idbPutDoc/.test(SRC));
   $2(`(function(){firebase.storage=__u11.st;idbGetDoc=__u11.get;if(__u11.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,__u11.q);clearTimeout(CloudFiles._retryT);P().docs=[];delete window.__u11;return true;})()`);
+  /* MB5 (audit Dec 16): a photo on a read-only house waits, with no try counted, instead of using up its tries and
+     stopping with a retry tap. When the house opens again (the plan paid), it goes up by itself. */
+  const m5u=JSON.parse(await $2(`(async function(){window.__m5seen=function(id,b){if(typeof Sync._billSeen==='function')return Sync._billSeen(id,b);Sync._bill=Sync._bill||{};Sync._bill[id]=b;};var o={st:firebase.storage,get:idbGet,q:localStorage.getItem(CloudFiles.KEY),b:Sync._bill.t10},puts=[];window.__m5u=o;
+    firebase.storage=function(){return {ref:function(path){return {put:function(){puts.push(path);return billReadOnly('t10')?Promise.reject({code:'storage/unauthorized',message:'denied'}):Promise.resolve();},getDownloadURL:function(){return Promise.resolve('https://files.test/'+path);},delete:function(){return Promise.resolve();}};}};};
+    idbGet=function(){return Promise.resolve(new Blob(['x'],{type:'image/jpeg'}));};
+    Sync._bill.t10={org:'o1',open:false};
+    localStorage.setItem(CloudFiles.KEY,JSON.stringify([{kind:'photos',siteId:'t10',id:'phM5',mode:'live',tries:0}]));
+    for(var i=0;i<7;i++){clearTimeout(CloudFiles._retryT);await CloudFiles.flush();}
+    var q=JSON.parse(localStorage.getItem(CloudFiles.KEY)||'[]');var before={puts:puts.length,q:q.length,tries:q[0]&&q[0].tries,failed:!!(q[0]&&q[0].failed)};
+    __m5seen('t10',{org:'o1',open:true});
+    await new Promise(function(r){setTimeout(r,200);});clearTimeout(CloudFiles._retryT);
+    return JSON.stringify({before:before,after:{puts:puts.length,failed:CloudFiles.failed('phM5')}});})()`));
+  t('MB5 a photo on a read-only house waits: no upload tried, no try counted, never stopped',m5u.before.puts===0&&m5u.before.q===1&&m5u.before.tries===0&&!m5u.before.failed,JSON.stringify(m5u));
+  t('MB5 the house opens again: the photo goes up by itself',m5u.after.puts===1&&!m5u.after.failed,JSON.stringify(m5u));
+  $2(`(function(){var o=__m5u;firebase.storage=o.st;idbGet=o.get;Sync._bill.t10=o.b;if(o.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,o.q);clearTimeout(CloudFiles._retryT);delete window.__m5u;return true;})()`);
   /* #11 + 2.512.0: a typeless Word file in an audience folder goes up as Word with the uploader stamp (the rules refuse octet-stream) */
   const u11c=JSON.parse(await $2(`(async function(){var o={st:firebase.storage,get:idbGetDoc,q:localStorage.getItem(CloudFiles.KEY),uid:Sync.uid},puts=[];
     firebase.storage=function(){return {ref:function(path){return {put:function(b,m){puts.push({path:path,m:JSON.parse(JSON.stringify(m||null))});return Promise.resolve();},getDownloadURL:function(){return Promise.resolve('https://files.test/'+path);},delete:function(){return Promise.resolve();}};}};};
@@ -6487,6 +6563,13 @@ await (async function(){
     fnCall=__fnKeep;return true;})()`);
   t('#13 a refused export says only money builders can send costs',J('__t13a')===J('QB_NO_MONEY'),J('__t13a'));
   t('#13 the export counts costs already being sent',J('__t13b')==='1 sent · 2 already in QuickBooks · 1 '+J('QB_BUSY'),J('__t13b'));
+  /* MB10 (Dec 19 2026) · the export sends this phone's time zone, so a cost logged at 8 PM keeps its day in QuickBooks */
+  await $2(`(async function(){window.__fnKeep=fnCall;window.__mb10=[];
+    fnCall=function(n,b){window.__mb10.push([n,b]);return Promise.resolve({ok:true,created:0,skipped:0,busy:0,failures:[]});};await qbExportNow();
+    fnCall=__fnKeep;return true;})()`);
+  const mb10=J("__mb10");
+  t('MB10 the QuickBooks export sends the phone time zone',mb10.length===1&&mb10[0][0]==='qbExportCosts'&&typeof mb10[0][1].tz==='string'&&mb10[0][1].tz===J("Intl.DateTimeFormat().resolvedOptions().timeZone")&&mb10[0][1].tz.length>0,JSON.stringify(mb10));
+  $2("delete window.__mb10;true");
   $2("delete window.__fn8;delete window.__fnKeep;delete window.__fnRes;true");
   /* Record echo guard: a record this phone wrote is skipped as its own echo only while the phone still knows it
      (holds it, the shadow lists it, or its save is in flight). 2.488.0 does the same for houses. */
@@ -8093,6 +8176,18 @@ await (async function(){
   t('#18 a builder who is not the owner cannot delete the house (placeholder words, nothing marked deleted)',d18.pm===false&&d18.kept&&d18.msgs.indexOf($('HOUSE_DELETE_OWNER_ONLY'))>=0,JSON.stringify(d18));
   t('#18 the owner (no roster entry, or rpRole owner) can',d18.ow===true&&d18.ro===true);
   t('#18 Delete shows only for the owner in Edit houses',SRC.indexOf("(canDeleteHouse(p)?'<button class=\"btn btn-danger\" onclick=\"deleteSite(")>=0);
+  /* F9 (launch audit Dec 16): the owner's phone may not close a crew link a teammate made (the rules let only its maker change it).
+     The server closes every link of a deleted house (functions/lib/packetRetire.js), so the owner hears only that the house is gone. */
+  $2(`(function(){window.__f9=null;var was=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');var su=Sync.uid,msgs=[],tw=window.toast,pk=window._pkDb,cd=window.confirmDelete,pp=Sync._pushOne,ps=window.persist,tried=[];
+    window.toast=function(m){msgs.push(String(m));};window.confirmDelete=function(o){o.onConfirm();};Sync._pushOne=function(){};window.persist=function(){};
+    window._pkDb=function(){return {collection:function(){return {doc:function(t){return {update:function(){tried.push(t);return t==='tkMate'?Promise.reject(Object.assign(new Error('denied'),{code:'permission-denied'})):Promise.resolve();}};}};}};};
+    var h={id:'hF9',street:'9 Elm',members:{uB:'builder',uT:'builder'},bookings:[{id:'bkF9a',pkToken:'tkOwn'},{id:'bkF9b',pkToken:'tkMate'}]};state.projects.push(h);Sync.uid='uB';
+    var done=function(){window.__f9={msgs:msgs,tried:tried,gone:!state.projects.some(function(x){return x.id==='hF9';}),deleted:!!h.deleted};window.toast=tw;window._pkDb=pk;window.confirmDelete=cd;Sync._pushOne=pp;window.persist=ps;Sync.uid=su;if(was==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',was);};
+    try{deleteSite('hF9');}catch(e){msgs.push('threw '+e.message);}setTimeout(done,40);return true;})()`);
+  await sleep(120);
+  const f9=JSON.parse($2('JSON.stringify(window.__f9)'));
+  t('F9 the owner\'s phone still tries to close every link of the house it deletes (fast path)',!!f9&&f9.tried.indexOf('tkOwn')>=0&&f9.tried.indexOf('tkMate')>=0&&f9.gone&&f9.deleted,JSON.stringify(f9));
+  t('F9 a teammate\'s link the phone cannot close no longer warns that the texted link may still open (the server closes it)',!!f9&&f9.msgs.length===1&&f9.msgs[0]==='9 Elm deleted',JSON.stringify(f9));
   /* #5 / #7: files */
   await phone('uB',B,'devB10');
   const f5=J(`(function(){var keep=CloudFiles._q();CloudFiles._save([]);var p=state.projects.find(function(x){return x.id==='b3';});
@@ -8844,8 +8939,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.613.0 and homeowner notes go to the house on screen",/^2\.613\.0 - Homeowner notes go to the house on screen$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.613.0'&&/CACHE\s*=\s*'plumb-v2\.613\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.619.0 and QuickBooks connects only for the login that started it",/^2\.619\.0 - QuickBooks connects only for the login that started it$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.619.0'&&/CACHE\s*=\s*'plumb-v2\.619\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9203,6 +9298,36 @@ $(`(function(){var c=window.__c10;window.fetch=c.f;if(c.st)window.firebase.stora
   Object.keys(photoURLs).forEach(function(x){delete photoURLs[x];});Object.assign(photoURLs,c.urls);delete window.navigator.connection;clearTimeout(_bf.timer);_bf.timer=null;
   delete window.__c10;delete window.__c10asked;delete window.__c10net;return true;})()`);
 
+/* ── F1: a note or day log written straight to the server with script in it is not taken into the phone ── */
+S('F1 script in records: the pull');
+await conf('bsC');
+const f1Note=(key,extra)=>"__bs.fire('bsC','items',[{key:"+JSON.stringify(key)+",data:"+JSON.stringify(Object.assign({id:key,cap:'crew note '+key,area:'Whole House',crew:'Framing',issue:false,sw:'dove',t:9,day:0,share:false,by:'Pat'},extra||{}))+"}]);true";
+const f1Has=id=>$("P().items.some(function(i){return String(i.id)==="+JSON.stringify(String(id))+";})");
+const f1Item=id=>JSON.parse($("JSON.stringify(P().items.find(function(i){return String(i.id)==="+JSON.stringify(String(id))+";})||null)"));
+$(f1Note('f1doc',{id:'1);window.__f1x=1;//'}));
+t('F1 a note whose id is not its record\'s number is not taken',!f1Has('1);window.__f1x=1;//')&&!f1Has('f1doc'),$("JSON.stringify(P().items.map(function(i){return i.id;}))"));
+$(f1Note('1);window.__f1x=1;(1'));
+t('F1 a note filed under a record id that carries script is not taken (a record id may hold almost any character)',!f1Has('1);window.__f1x=1;(1'),$("JSON.stringify(P().items.map(function(i){return i.id;}))"));
+$(f1Note('71',{id:71,photoId:'ph71',photoUrl:'x" onerror="window.__f1y=1',fileUrl:'javascript:window.__f1y=1'}));
+const f71=f1Item(71);
+t('F1 a note whose photo address is not the app\'s own file storage keeps the note, not the address',!!f71&&!('photoUrl' in f71)&&!('fileUrl' in f71)&&f71.photoId==='ph71',JSON.stringify(f71));
+const STORE='https://firebasestorage.googleapis.com/v0/b/plumb-467a0.firebasestorage.app/o/live%2Fx?alt=media&token=t';
+$(f1Note('72',{id:72,photoId:'ph72',photoUrl:STORE}));
+t('F1 a photo address in the app\'s own file storage is kept',(f1Item(72)||{}).photoUrl===STORE,JSON.stringify(f1Item(72)));
+$(f1Note('73',{id:73,photoUrl:'https://evil.test/?firebasestorage.googleapis.com/'}));
+t('F1 an outside address that only mentions the storage name is dropped',!!f1Item(73)&&!('photoUrl' in f1Item(73)),JSON.stringify(f1Item(73)));
+$(f1Note('74',{id:74,issue:true,status:'open" onmouseover="window.__f1z=1'}));
+t('F1 an issue status that is not open or done is not taken as written',!!f1Item(74)&&['open','done'].indexOf(f1Item(74).status)>=0,JSON.stringify(f1Item(74)));
+$(f1Note('75',{id:'75'}));
+t('F1 a note numbered as text that matches its record is still taken',f1Has('75'));
+const BADDATE="2026-12-01');window.__f1w=1;//";
+$("__bs.fire('bsC','logs',[{key:'d20261201windowf1w1',data:{date:"+JSON.stringify(BADDATE)+",t:9,text:'framing walk',share:false}}]);true");
+t('F1 a day log whose date is not a date is not taken',!$("P().logs.some(function(l){return l.text==='framing walk';})"),$("JSON.stringify(P().logs)"));
+$("__bs.fire('bsC','logs',[{key:'d20261202',data:{date:'2026-12-02',t:9,text:'drywall day',share:false}}]);true");
+t('F1 a normal day log is still taken',$("P().logs.some(function(l){return l.text==='drywall day'&&l.date==='2026-12-02';})"));
+t('F1 nothing from the pull ran as script',$("window.__f1x===undefined&&window.__f1y===undefined&&window.__f1z===undefined&&window.__f1w===undefined"));
+S('bad-signal');
+
 // put everything back
 await bsSleep(900);
 $(`(function(){clearTimeout(_stuckTimer);_stuckN=0;_syncDirty.clear();delete window.navigator.onLine;window.__bsOn=undefined;
@@ -9523,8 +9648,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.613.0 - Homeowner notes go to the house on screen with no apostrophe, semicolon or backslash",/^2\.613\.0 - Homeowner notes go to the house on screen/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.613.0'&&/CACHE\s*=\s*'plumb-v2\.613\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800244800000);
+t("11: version starts 2.619.0 - QuickBooks connects only for the login that started it with no apostrophe, semicolon or backslash",/^2\.619\.0 - QuickBooks connects only for the login that started it/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.619.0'&&/CACHE\s*=\s*'plumb-v2\.619\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -11824,6 +11949,92 @@ await (async function(){
   t('C8 the guard did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/BackGuard|closeTopLayer|pushState/),$("__thrown.slice(-3).join('|')"));
 })();
 
+S('MB8 an ended QuickBooks connection asks to connect again');
+// ── MB8 (launch audit 2026-12-16): when Intuit refuses the refresh token (100 days without use, or SitePlumb disconnected inside
+// QuickBooks) the server now removes the tokens and answers {connected:false, ended:true} to qbStatus and
+// {ok:false, reason:'not-connected', ended:true} to an export (functions/qbTokens.test.js). The app says the connection ended and
+// shows Connect QuickBooks, instead of Connected and then "Export failed: token refresh failed: 400". Older servers and the
+// plain not-connected answer keep the old toast.
+await (async function(){
+  try{
+    await $(`(async function(){var keep=fnCall;fnCall=function(){return Promise.resolve({ok:false,reason:'not-connected',ended:true});};_qbState={connected:true,env:'sandbox',company:'Hollis Homes LLC'};await qbExportNow();window.__mb8t=document.getElementById('toast').textContent;window.__mb8s=_qbState;fnCall=keep;return true;})()`);
+    t('MB8 an export the server calls ended says the connection ended and where to connect again',typeof $("typeof QB_ENDED_TOAST==='string'&&QB_ENDED_TOAST")==='string'&&$("window.__mb8t")===$("QB_ENDED_TOAST")&&/QuickBooks/.test($("window.__mb8t"))&&/Settings/.test($("window.__mb8t")),$("window.__mb8t"));
+    t('MB8 and drops the stale Connected state',$("window.__mb8s")===null);
+    await $(`(async function(){var keep=fnCall;fnCall=function(){return Promise.resolve({ok:false,reason:'not-connected'});};_qbState={connected:true,env:'sandbox'};await qbExportNow();window.__mb8n=document.getElementById('toast').textContent;fnCall=keep;return true;})()`);
+    t('MB8 plain not-connected (never connected, or an older server) keeps its toast',$("window.__mb8n")===$("QB_NOT_CONNECTED"),$("window.__mb8n"));
+    const line=(st)=>$("(function(){var k=qbEligible;qbEligible=function(){return true};var keep=_qbState;_qbState="+JSON.stringify(st)+";qbRenderLine();var h=document.getElementById('qbLine').innerHTML;qbEligible=k;_qbState=keep;qbRenderLine();return h;})()");
+    const he=line({connected:false,ended:true,env:'sandbox',company:'Hollis Homes LLC'});
+    t('MB8 the QuickBooks line says the connection ended, then Connect QuickBooks',typeof $("QB_WORDS.ended")==='string'&&he.indexOf($("QB_WORDS.ended"))>=0&&/>Connect QuickBooks<\/button>/.test(he)&&!/>Connected</.test(he),he.slice(0,240));
+    const hn=line({connected:false,env:'sandbox'});
+    t('MB8 never connected: no ended line',typeof $("QB_WORDS.ended")==='string'&&hn.indexOf($("QB_WORDS.ended"))<0&&/>Connect QuickBooks<\/button>/.test(hn));
+    t('MB8 the Settings row says connect again for an ended connection, Not connected otherwise',$("qbRowSub.call(null)")!==undefined&&$("(function(){var k=_qbState;_qbState={connected:false,ended:true,env:'sandbox'};var a=qbRowSub();_qbState={connected:false,env:'sandbox'};var b=qbRowSub();_qbState=k;return a+'|'+b;})()")===$("QB_WORDS.rowEnded")+'|'+$("QB_WORDS.rowNone"));
+    const W=[$("QB_ENDED_TOAST"),$("QB_WORDS.ended"),$("QB_WORDS.rowEnded")];
+    t('MB8 the new words are plain, short and marked as placeholders for Agency',W.every(x=>typeof x==='string'&&x.length>0&&x.length<=90&&!/['\\;]/.test(x)&&!/token|OAuth|invalid_grant|refresh/i.test(x))&&/PLACEHOLDER WORDS, Agency to rewrite/.test(SRC.split('const QB_ENDED_TOAST')[1].split('\n')[0]),W.join(' | '));
+    $("delete window.__mb8t;delete window.__mb8s;delete window.__mb8n;true");
+  }catch(e){t('MB8 ended QuickBooks connection: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+})();
+
+S('F1 script in records');
+await (async function(){
+  /* F1 (launch audit 2026-12-16): a crew or homeowner who writes a note straight to the server, not through the app, could
+     put script in its id, its photo address, its issue status, or a day log's date. The builder's phone drew those raw, so
+     the script ran as the builder: a photo address ran the moment the note was drawn, an id when the row was tapped. Here a
+     house holds those notes exactly as a phone on 2.611.0 stored them, every board that draws notes is drawn, every picture
+     fails to load, every row is tapped, and no script may run. The rows still open the right note. */
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const BAD_ID='1);window.__f1x=1;//';
+  const now=Date.now();
+  $(`(function(){window.__f1={projects:state.projects,active:state.activeId,session:state.session,samples:state.showSamples};
+    delete window.__f1x;delete window.__f1y;delete window.__f1z;delete window.__f1w;
+    var h={id:'f1H',name:'F1 House',street:'1 Test Ln',phase:'frame',stageDone:{},members:{uF1:'builder'},
+      items:[
+        {id:${JSON.stringify(BAD_ID)},cap:'Gap at the sill',area:'Whole House',crew:'',issue:true,status:'open',sw:'dove',t:${now-60000},day:0,share:true,client:true,by:'Pat',photoId:'phF1a',photoUrl:'x" onerror="window.__f1y=1'},
+        {id:'f1s',cap:'Loose rail',area:'Whole House',crew:'',issue:true,status:'open" onmouseover="window.__f1z=1" data-x="',sw:'dove',t:${now-120000},day:0,share:true,client:true,by:'Pat'}],
+      logs:[{date:"2026-12-01');window.__f1w=1;//",t:${now-864e5*18},text:'Framing walk',share:true}],
+      bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:2};
+    state.projects=[h];state.activeId='f1H';state.showSamples=true;
+    state.session={role:'builder',name:'Mike',auth:{uid:'uF1'}};return true;})()`);
+  const poke=()=>{$(`(function(){var D=document;
+    D.querySelectorAll('img').forEach(function(i){i.dispatchEvent(new Event('error'));});   /* a handler that throws is reported, not thrown */
+    D.querySelectorAll('img,[class*="status"]').forEach(function(i){i.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));});
+    return true;})()`);};
+  const tapAll=sel=>{$(`(function(){var n=0;document.querySelectorAll(${JSON.stringify(sel)}).forEach(function(x){if(!x.getAttribute('onclick'))return;
+    x.dispatchEvent(new MouseEvent('click',{bubbles:false}));n++;});return n;})()`);};
+  const ran=()=>['__f1x','__f1y','__f1z','__f1w'].filter(k=>$("window."+k)!==undefined);
+  const clr=()=>{$("delete window.__f1x;delete window.__f1y;delete window.__f1z;delete window.__f1w;true");};
+  let thrown=null;
+  try{
+    $("renderIssues()");poke();
+    t('F1 Issues: a photo address does not run as script',$("window.__f1y")===undefined,ran());
+    t('F1 Issues: the picture keeps the address only as its source',$("(function(){var i=document.querySelector('#issueList img');return !!i&&!i.hasAttribute('onerror')&&i.getAttribute('src')==='x\" onerror=\"window.__f1y=1';})()"),$("(document.querySelector('#issueList img')||{}).outerHTML"));
+    tapAll('#issueList .item');
+    t('F1 Issues: tapping the note does not run its id as script',$("window.__f1x")===undefined,ran());
+    t('F1 Issues: tapping the note still opens that note',$(`document.getElementById('recScrim').classList.contains('show')&&String(editingRecId)===${JSON.stringify(BAD_ID)}`),$("String(editingRecId)"));
+    poke();   /* the note's own photo, drawn in the open note */
+    t('F1 the open note: its photo address does not run as script',$("window.__f1y")===undefined,ran());
+    clr();$("closeRecord()");
+    $("renderPhotos()");poke();tapAll('#photoGroups .cell');
+    t('F1 Photos: no script from the photo address or the id',ran().length===0,ran());
+    t('F1 Photos: tapping the photo still opens it large',$("document.getElementById('lightbox').classList.contains('show')"));
+    clr();$("closeLightbox()");
+    $("renderLogBoard()");poke();tapAll('#logBoard [onclick]');
+    t('F1 the builder\'s feed: no script from a note id, photo, status or day date',ran().length===0,ran());
+    $("closeRecord();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
+    clr();$("openStage(0)");poke();tapAll('.stage-recs .item');
+    t('F1 a stage\'s notes: no script',ran().length===0,ran());
+    $("closeRecord();true");
+    clr();$("_pktLogCtx={pid:'f1H',trade:'plumb'};document.getElementById('pktLogScrim').classList.add('show');renderPacketLog()");poke();tapAll('#pktLogBody [onclick]');
+    t('F1 a crew packet\'s notes and log days: no script',ran().length===0,ran());
+    $("closeRecord();closePktLog();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
+    clr();const ch=clientHTML('f1H','progress');poke();tapAll('#clBody [onclick]');
+    t('F1 the homeowner\'s Updates: no script',ran().length===0&&ch.indexOf('Gap at the sill')>=0,ran());
+  }catch(e){thrown=e;}
+  t('F1 drawing and tapping bad notes never throws',thrown===null,thrown&&thrown.message);
+  await wait(50);
+  $(`(function(){closeLightbox();closeRecord();var o=window.__f1;state.projects=o.projects;state.activeId=o.active;state.session=o.session;state.showSamples=o.samples;
+    delete window.__f1;return true;})()`);
+})();
+
 S('H30 homeowner on two houses');
 await (async function(){
   /* Open item 30 (launch audit 2026-12-16, crew-homeowner-offline, "smaller things"): a homeowner on two houses adds a
@@ -11903,6 +12114,70 @@ await (async function(){
     fileToImg=o.fns.fileToImg;canvasBlob=o.fns.canvasBlob;idbPut=o.fns.idbPut;HTMLCanvasElement.prototype.getContext=o.gc;URL.createObjectURL=o.co;URL.revokeObjectURL=o.ro;
     concernPhotoId=null;ideaPhotoId=null;_clientHold=null;document.getElementById('clientview').classList.remove('show');
     delete window.__h30;delete window.__h30pick;delete window.__h30house;delete window.__h30q;delete window.__h30del;persist();return true;})()`);
+})();
+
+S('F8 QuickBooks connect finishes only for the login that started it');
+// ── F8 / L5 (launch audit 2026-12-16): the QuickBooks callback no longer connects. It sends the browser that signed in to
+// Intuit back to SitePlumb with #qbfinish=<one-time key>, and the app finishes with its own sign-in (qbFinish). The server
+// refuses any other login (functions/qbFinish.test.js). Here: the app takes the key out of the address at once, waits for a
+// real account (not signed out, not anonymous), sends the key once, and says plainly what happened.
+await (async function(){
+  const K='0123456789abcdef0123456789abcdef01234567';
+  $(`window.__f8={fn:fnCall,fb:window.firebase,calls:[]};window.__f8user=null;
+    window.firebase=Object.assign({},window.firebase||{},{auth:function(){return {currentUser:window.__f8user};}});
+    window.__f8reply={ok:true,company:'Hollis Homes LLC',env:'sandbox'};
+    fnCall=function(n,d){window.__f8.calls.push([n,d]);return Promise.resolve(window.__f8reply);};
+    qbRefreshStatus=(function(k){window.__f8qrs=k;return function(){};})(qbRefreshStatus);
+    sessionStorage.removeItem(QB_FINISH_SS);true`);
+  const pend=()=>$("(function(){var v=qbFinishPending();return v?v.key:null;})()");
+  const info=()=>$("document.getElementById('infoScrim').classList.contains('show')?document.getElementById('infoBody').textContent:''");
+  try{
+    t('F8 the finish helpers exist',$("typeof qbFinishFromHash==='function'&&typeof qbFinishTry==='function'&&typeof qbFinishWatch==='function'")===true);
+    /* junk never becomes a key */
+    for(const h of ['#qbfinish=../qb/u','#qbfinish='+K+'x','#other=1','','#qbfinish='+K.toUpperCase()]){
+      t('F8 a hash that is not a finish key is ignored: '+JSON.stringify(h),$("qbFinishFromHash("+JSON.stringify(h)+")")===false&&pend()===null);
+    }
+    /* the key comes out of the address at once */
+    $("history.replaceState(null,'','/app/#qbfinish="+K+"');true");
+    t('F8 setup: the address carries the key',/qbfinish=/.test($("location.href")));
+    t('F8 a finish key in the address is taken',$("qbFinishFromHash(location.hash)")===true&&pend()===K);
+    t('F8 and the key leaves the address bar and history',!/qbfinish/.test($("location.href"))&&$("location.pathname")==='/app/',$("location.href"));
+    /* signed out, or an anonymous sign-in: wait, send nothing */
+    t('F8 signed out: waits and sends nothing',await $("qbFinishTry()")==='wait'&&$("__f8.calls.length")===0&&pend()===K);
+    $("window.__f8user={uid:'anon1',isAnonymous:true};true");
+    t('F8 an anonymous sign-in is not an account: waits and sends nothing',await $("qbFinishTry()")==='wait'&&$("__f8.calls.length")===0&&pend()===K);
+    /* another login: the server says other-login, the app says so plainly and keeps nothing */
+    $("window.__f8user={uid:'uOther',isAnonymous:false};window.__f8reply={ok:false,reason:'other-login'};true");
+    t('F8 another login: the server reason comes back',await $("qbFinishTry()")==='other-login');
+    t('F8 another login: the key went to qbFinish once, and nothing else',$("JSON.stringify(__f8.calls)")===JSON.stringify([['qbFinish',{key:K}]]),$("JSON.stringify(__f8.calls)"));
+    t('F8 another login: the key is gone from the phone',pend()===null);
+    t('F8 another login: the app says a different login started it and nothing was connected',info().indexOf($("QB_FINISH_WORDS.otherLogin"))>=0&&info().indexOf($("QB_FINISH_WORDS.again"))>=0,info());
+    t('F8 another login: the next try has nothing to send',await $("qbFinishTry()")==='none'&&$("__f8.calls.length")===1);
+    $("document.getElementById('infoScrim').classList.remove('show');true");
+    /* the builder who tapped Connect */
+    $("window.__f8.calls=[];window.__f8reply={ok:true,company:'Hollis Homes LLC',env:'sandbox'};qbFinishFromHash('#qbfinish="+K+"');true");
+    t('F8 same login: connected',await $("qbFinishTry()")==='done'&&$("__f8.calls.length")===1);
+    t('F8 same login: the toast says QuickBooks connected and names the company',/QuickBooks connected/.test($("document.getElementById('toast').textContent"))&&/Hollis Homes LLC/.test($("document.getElementById('toast').textContent")),$("document.getElementById('toast').textContent"));
+    t('F8 same login: no error sheet',info()==='');
+    /* a used or timed-out key */
+    $("window.__f8reply={ok:false,reason:'expired'};qbFinishFromHash('#qbfinish="+K+"');true");
+    t('F8 a timed-out key says so',await $("qbFinishTry()")==='expired'&&info().indexOf($("QB_FINISH_WORDS.expired"))>=0,info());
+    $("document.getElementById('infoScrim').classList.remove('show');true");
+    /* a key older than 5 minutes on the phone is dropped without asking the server */
+    $("window.__f8.calls=[];sessionStorage.setItem(QB_FINISH_SS,JSON.stringify({key:'"+K+"',at:Date.now()-QB_FINISH_WAIT_MS-1000}));true");
+    t('F8 a key older than 5 minutes is dropped and never sent',await $("qbFinishTry()")==='none'&&$("__f8.calls.length")===0&&pend()===null);
+    /* the server down: plain words, no raw error */
+    $("fnCall=function(){return Promise.reject(new Error('server 500'));};qbFinishFromHash('#qbfinish="+K+"');true");
+    t('F8 a server failure says QuickBooks did not connect, without the raw error',await $("qbFinishTry()")==='failed'&&info().indexOf($("QB_FINISH_WORDS.failed"))>=0&&!/500|server/.test(info()),info());
+    $("document.getElementById('infoScrim').classList.remove('show');true");
+    /* the old window message (any site could post it) is gone */
+    t('F8 the old window message listener is gone',!/addEventListener\('message',ev=>\{if\(ev&&ev\.data==='qb-connected'/.test(SRC));
+    const W=$("JSON.stringify(QB_FINISH_WORDS)");const WJ=JSON.parse(W);
+    t('F8 the new words are plain, without apostrophes or jargon, and marked as placeholders for Agency',Object.values(WJ).every(x=>typeof x==='string'&&x.length>0&&x.length<=160&&!/['\\;\u2019]/.test(x)&&!/token|OAuth|state|realm|fragment|hash|callback/i.test(x))&&/PLACEHOLDER WORDS, Agency to rewrite/.test(SRC.split('const QB_FINISH_WORDS')[1].split('\n').slice(0,6).join('\n')),W);
+  }catch(e){t('F8 the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+  $(`(function(){fnCall=__f8.fn;if(__f8.fb===undefined)delete window.firebase;else window.firebase=__f8.fb;qbRefreshStatus=__f8qrs;
+    sessionStorage.removeItem(QB_FINISH_SS);document.getElementById('infoScrim').classList.remove('show');history.replaceState(null,'','/');
+    delete window.__f8;delete window.__f8user;delete window.__f8reply;delete window.__f8qrs;return true;})()`);
 })();
 
 /* ════ REPORT ════ */

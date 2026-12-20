@@ -7,6 +7,7 @@
 'use strict';
 const crypto = require('crypto');
 const qboLib = require('./qbo');
+const { centsOf } = require('./paperTrail');
 
 /* #13 (2.513.0): the same money gate as the app's QuickBooks line (qbEligible: a builder with canGate('moneyCo')),
    read from this house: no memberInfo entry (the creator), the owner, or the Change orders & money gate. */
@@ -22,7 +23,8 @@ function moneyGateOk(site, uid) {
    server-only collection (no client rule matches it, so clients can neither read nor write it). A transaction
    claims it; 'done' is permanent; a 'pending' claim older than LOCK_MS can be taken over (the QuickBooks requestid
    below makes that second try return the first purchase instead of a duplicate). */
-const LOCK_MS = 15 * 60 * 1000;
+/* MB7 (Dec 19 2026): qbExportCosts runs at most 5 minutes, so a claim older than 6 minutes is from a run that stopped. */
+const LOCK_MS = 6 * 60 * 1000;
 const lockId = (siteId, docId) => String(siteId) + '__' + String(docId);
 const requestIdFor = (realmId, siteId, docId) => 'plumb-' + crypto.createHash('sha1').update(String(realmId) + '/' + String(siteId) + '/' + String(docId)).digest('hex').slice(0, 40);
 async function claim(db, siteRef, siteId, docId, uid, now) {
@@ -49,16 +51,34 @@ function requireBuilder(site, uid) {
   return role.toLowerCase() === 'builder';
 }
 
-function toISODate(t) {
-  const d = t ? new Date(t) : new Date();
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+/* MB10 (Dec 19 2026): the cost's day as the builder sees it. Cloud Functions run in UTC, so the server's own day put a
+   cost logged after about 7 PM in Michigan on the next day in QuickBooks. The phone sends its zone with the export;
+   an older phone sends none, and a zone that is not real is ignored: both use Michigan, where SitePlumb's builders are. */
+const DEFAULT_TZ = 'America/Detroit';
+function zoneOrDefault(tz) {
+  const z = typeof tz === 'string' ? tz.trim() : '';
+  if (!z || z.length > 64 || !/^[A-Za-z][A-Za-z0-9_+\-]*(\/[A-Za-z0-9_+\-]+){0,2}$/.test(z)) return DEFAULT_TZ;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: z }); return z; } catch (e) { return DEFAULT_TZ; }
 }
+function toISODate(t, tz) {
+  const d = t ? new Date(Number(t)) : new Date();
+  const when = isNaN(d.getTime()) ? new Date() : d;
+  const parts = {};
+  new Intl.DateTimeFormat('en-US', { timeZone: zoneOrDefault(tz), year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(when).forEach(p => { parts[p.type] = p.value; });
+  return parts.year + '-' + parts.month + '-' + parts.day;
+}
+/* MB10: whole cents (CLAUDE.md rule 3). The record's integer twin when it has one, else its dollars rounded half up by
+   string arithmetic, the same rule as the app's toC, so 1254.9199999999998 is 125492 and 1.005 is 101. */
+const centsOfCost = (rec) => centsOf(rec || {}, 'amount');
 
 async function exportCosts(db, uid, siteId, opts) {
   const qbo = (opts && opts.qbo) || qboLib;
   const nowFn = (opts && opts.now) || Date.now;
   const tokens = await qbo.freshTokens(db, uid);
-  if (!tokens || !tokens.realmId) return { ok: false, reason: 'not-connected' };
+  /* MB8: an ended connection (expired or disconnected inside QuickBooks) is still not-connected for older apps; ended tells
+     newer ones to say connect again */
+  if (!tokens || !tokens.realmId) return (tokens && tokens.ended) ? { ok: false, reason: 'not-connected', ended: true } : { ok: false, reason: 'not-connected' };
 
   const siteRef = db.collection('sites').doc(String(siteId));
   const siteSnap = await siteRef.get();
@@ -79,7 +99,7 @@ async function exportCosts(db, uid, siteId, opts) {
   costsSnap.forEach(doc => {
     const d = doc.data() || {};
     const rec = d.data;
-    if (rec && rec.rt === 'actual' && rec.kind === 'spent' && Number(rec.amount) > 0) actuals.push({ docId: doc.id, rec });
+    if (rec && rec.rt === 'actual' && rec.kind === 'spent' && centsOfCost(rec) > 0) actuals.push({ docId: doc.id, rec });
   });
 
   const pending = actuals.filter(a => !a.rec.qbId);
@@ -111,7 +131,7 @@ async function exportCosts(db, uid, siteId, opts) {
       qbId = await qbo.createPurchase(tokens, {
         payAccountId, expenseAccountId,
         vendorId: vendorCache[payee], customerId,
-        amount: Number(a.rec.amount), dateISO: toISODate(a.rec.t), note,
+        amountC: centsOfCost(a.rec), dateISO: toISODate(a.rec.t, opts && opts.tz), note,
         requestId: requestIdFor(tokens.realmId, siteId, a.docId),
       });
     } catch (e) {
@@ -130,4 +150,4 @@ async function exportCosts(db, uid, siteId, opts) {
   return { ok: true, created, skipped: actuals.length - pending.length + already, busy, failures };
 }
 
-module.exports = { exportCosts, requireBuilder, moneyGateOk, toISODate, LOCK_MS, lockId, requestIdFor };
+module.exports = { exportCosts, requireBuilder, moneyGateOk, toISODate, zoneOrDefault, DEFAULT_TZ, LOCK_MS, lockId, requestIdFor };
