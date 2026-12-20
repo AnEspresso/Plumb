@@ -8093,6 +8093,18 @@ await (async function(){
   t('#18 a builder who is not the owner cannot delete the house (placeholder words, nothing marked deleted)',d18.pm===false&&d18.kept&&d18.msgs.indexOf($('HOUSE_DELETE_OWNER_ONLY'))>=0,JSON.stringify(d18));
   t('#18 the owner (no roster entry, or rpRole owner) can',d18.ow===true&&d18.ro===true);
   t('#18 Delete shows only for the owner in Edit houses',SRC.indexOf("(canDeleteHouse(p)?'<button class=\"btn btn-danger\" onclick=\"deleteSite(")>=0);
+  /* F9 (launch audit Dec 16): the owner's phone may not close a crew link a teammate made (the rules let only its maker change it).
+     The server closes every link of a deleted house (functions/lib/packetRetire.js), so the owner hears only that the house is gone. */
+  $2(`(function(){window.__f9=null;var was=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');var su=Sync.uid,msgs=[],tw=window.toast,pk=window._pkDb,cd=window.confirmDelete,pp=Sync._pushOne,ps=window.persist,tried=[];
+    window.toast=function(m){msgs.push(String(m));};window.confirmDelete=function(o){o.onConfirm();};Sync._pushOne=function(){};window.persist=function(){};
+    window._pkDb=function(){return {collection:function(){return {doc:function(t){return {update:function(){tried.push(t);return t==='tkMate'?Promise.reject(Object.assign(new Error('denied'),{code:'permission-denied'})):Promise.resolve();}};}};}};};
+    var h={id:'hF9',street:'9 Elm',members:{uB:'builder',uT:'builder'},bookings:[{id:'bkF9a',pkToken:'tkOwn'},{id:'bkF9b',pkToken:'tkMate'}]};state.projects.push(h);Sync.uid='uB';
+    var done=function(){window.__f9={msgs:msgs,tried:tried,gone:!state.projects.some(function(x){return x.id==='hF9';}),deleted:!!h.deleted};window.toast=tw;window._pkDb=pk;window.confirmDelete=cd;Sync._pushOne=pp;window.persist=ps;Sync.uid=su;if(was==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',was);};
+    try{deleteSite('hF9');}catch(e){msgs.push('threw '+e.message);}setTimeout(done,40);return true;})()`);
+  await sleep(120);
+  const f9=JSON.parse($2('JSON.stringify(window.__f9)'));
+  t('F9 the owner\'s phone still tries to close every link of the house it deletes (fast path)',!!f9&&f9.tried.indexOf('tkOwn')>=0&&f9.tried.indexOf('tkMate')>=0&&f9.gone&&f9.deleted,JSON.stringify(f9));
+  t('F9 a teammate\'s link the phone cannot close no longer warns that the texted link may still open (the server closes it)',!!f9&&f9.msgs.length===1&&f9.msgs[0]==='9 Elm deleted',JSON.stringify(f9));
   /* #5 / #7: files */
   await phone('uB',B,'devB10');
   const f5=J(`(function(){var keep=CloudFiles._q();CloudFiles._save([]);var p=state.projects.find(function(x){return x.id==='b3';});
@@ -8844,8 +8856,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.613.0 and homeowner notes go to the house on screen",/^2\.613\.0 - Homeowner notes go to the house on screen$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.613.0'&&/CACHE\s*=\s*'plumb-v2\.613\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.614.0 and crew links close when a house is deleted",/^2\.614\.0 - Crew links close when a house is deleted$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.614.0'&&/CACHE\s*=\s*'plumb-v2\.614\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9523,8 +9535,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.613.0 - Homeowner notes go to the house on screen with no apostrophe, semicolon or backslash",/^2\.613\.0 - Homeowner notes go to the house on screen/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.613.0'&&/CACHE\s*=\s*'plumb-v2\.613\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800244800000);
+t("11: version starts 2.614.0 - Crew links close when a house is deleted with no apostrophe, semicolon or backslash",/^2\.614\.0 - Crew links close when a house is deleted/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.614.0'&&/CACHE\s*=\s*'plumb-v2\.614\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];

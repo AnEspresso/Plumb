@@ -566,6 +566,27 @@ exports.paperTrailSiteTombstone = onDocumentUpdated('sites/{siteId}', async (eve
   if (!(a && a.meta && a.meta.deleted) || (b && b.meta && b.meta.deleted)) return;
   return archiveSite.onSiteTombstone(db, admin.storage().bucket(process.env.ARCHIVE_BUCKET || 'plumb-467a0-money-archive'), b, a, event.params.siteId, event.data.after.ref);
 });
+/* F9 (launch audit, Dec 16): a deleted house closes every crew link it has, whoever made it. The app's own close is the
+   fast path, but the rules let only a link's maker change it, so a teammate's link stayed open. Idempotent and retried;
+   an everyday house save returns before any read. A link made later for a gone house closes as it lands. */
+const packetRetire = require('./lib/packetRetire');
+exports.closeLinksOnHouseDelete = onDocumentWritten({ document: 'sites/{siteId}', retry: true }, async (event) => {
+  const siteId = event.params.siteId;
+  const b = event.data.before.exists ? event.data.before.data() : null;
+  const a = event.data.after.exists ? event.data.after.data() : null;
+  try {
+    const r = await packetRetire.onHouseWrite(db, siteId, b, a, Date.now());
+    if (r) console.log(JSON.stringify({ severity: 'INFO', message: 'closeLinksOnHouseDelete', siteId, closed: r.closed, already: r.already }));
+  } catch (e) { logError('closeLinksOnHouseDelete', e, { siteId }); throw e; }
+});
+exports.closeLinkOnDeletedHouse = onDocumentCreated({ document: 'packets/{token}', retry: true }, async (event) => {
+  const p = (event.data && event.data.data()) || {};
+  const siteId = String(p.siteId || '');
+  try {
+    const r = await packetRetire.onPacketCreated(db, event.data.ref, p, Date.now());
+    if (r === 'closed') console.log(JSON.stringify({ severity: 'INFO', message: 'closeLinkOnDeletedHouse', siteId }));
+  } catch (e) { logError('closeLinkOnDeletedHouse', e, { siteId }); throw e; }
+});
 exports.moneyOpened = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   const user = await requireUser(req, res); if (!user) return;
