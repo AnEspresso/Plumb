@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.625.0 - Agency approved words for QuickBooks, the 90 day emails and History';
+const SIM_VERSION='2.626.0 - Homeowner selection OK goes now or not at all';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -5199,7 +5199,10 @@ await (async function(){
     /* 2.532.0: an approve is a batch (sel + selok). The sel part is also recorded in writes, so the old checks read it there. */
     const mkBatch=()=>{const ops=[];return {set:(ref,d,o)=>{ops.push({path:ref.path,raw:d,d:JSON.parse(JSON.stringify(d)),o:o});},
       commit:()=>{__ap.batches.push(ops);const sp=ops.find(x=>x.path.indexOf('/sel/')>0);if(sp)__ap.writes.push({d:sp.d,o:sp.o,path:sp.path,batch:true});return new Promise((res,rej)=>{__ap.pend={res:res,rej:rej};});}};};
-    Sync.db={collection:c=>({doc:sid=>({collection:sub=>({doc:id=>{__ap.path=c+'/'+sid+'/'+sub+'/'+id;return mkRef(__ap.path);}})})}),batch:mkBatch};
+    /* C4 (2.626.0): the OK is a transaction (never queued). It reads first, then its writes land as one; tx marks them. */
+    const mkTx=fn=>{const ops=[];const tx={get:r=>{__ap.txReads=(__ap.txReads||0)+1;return Promise.resolve({exists:true,data:()=>({})});},set:(ref,d,o)=>{ops.push({path:ref.path,raw:d,d:JSON.parse(JSON.stringify(d)),o:o,tx:true});return tx;}};
+      return Promise.resolve().then(()=>fn(tx)).then(()=>{if(ops.length>1)__ap.batches.push(ops);const sp=ops.find(x=>x.path.indexOf('/sel/')>0);if(sp)__ap.writes.push({d:sp.d,o:sp.o,path:sp.path,batch:ops.length>1,tx:true});return new Promise((res,rej)=>{__ap.pend={res:res,rej:rej};});});};
+    Sync.db={collection:c=>({doc:sid=>({collection:sub=>({doc:id=>{__ap.path=c+'/'+sid+'/'+sub+'/'+id;return mkRef(__ap.path);}})})}),batch:mkBatch,runTransaction:mkTx};
     Object.assign(Sync,{on:true,mode:'live',uid:'uH',deviceId:'devH',_shadow:{},_sitesPulled:false});window.firebase={firestore:{FieldValue:{serverTimestamp:function(){return 'SERVER_TS';}}}};   /* 2.532.0: the approve batch carries the server stamp */
     localStorage.removeItem('plumb.errors');clientTab='specs';renderClient();return true;})()`);
   const btn=()=>$("(function(){var b=document.querySelector('#clsel-901 .cl-sign');return b?(b.textContent+(b.disabled?'|disabled':'')):'';})()");
@@ -5214,6 +5217,7 @@ await (async function(){
   t('accepted: nothing is approved here and no toast before the server answers',rec().approved===false&&$("__ap.toasts.length")===0,JSON.stringify(rec())+' '+$("JSON.stringify(__ap.toasts)"));
   const w0=JSON.parse($("JSON.stringify(__ap.writes[0]||null)"));
   t('accepted: one write to sites/apv1/sel/901 (the sel part of the batch)',$("__ap.writes.length")===1&&$("__ap.writes[0].path")==='sites/apv1/sel/901'&&$("__ap.batches.length")===1,$("__ap.writes[0].path"));
+  t('C4: the OK is one transaction that reads the sel record from the server first (never a queued write)',$("__ap.writes[0].tx===true&&__ap.batches[0].every(function(x){return x.tx===true;})&&__ap.txReads===1"),$("JSON.stringify(__ap.writes[0])").slice(0,120));
   t('accepted: the sel part of the batch is only {data:{approved,approvedAt,signed},updatedAt,updatedBy} with merge (2.524.0: when, as a number)',
     !!w0&&Object.keys(w0.d).sort().join()==='data,updatedAt,updatedBy'&&Object.keys(w0.d.data).sort().join()==='approved,approvedAt,signed'&&w0.d.data.approved===true&&typeof w0.d.data.approvedAt==='number'&&w0.d.data.signed.at===w0.d.data.approvedAt&&!!(w0.d.data.signed&&w0.d.data.signed.by&&w0.d.data.signed.by.length)&&w0.d.updatedBy==='devH'&&typeof w0.d.updatedAt==='number'&&!!(w0.o&&w0.o.merge),JSON.stringify(w0));
   $("simSignoff(901);true");await tick();
@@ -5312,7 +5316,11 @@ await (async function(){
     const mkBatch=()=>{const ops=[];return {set:(ref,d,o)=>{ops.push({path:ref.path,raw:d,d:JSON.parse(JSON.stringify(d)),o:o});},
       commit:()=>{__sk.batches.push(ops);ops.forEach(x=>{if(x.path.indexOf('/sel/')>0)__sk.writes.push({d:x.d,o:x.o,path:x.path,batch:true});});const e=__sk.script.shift();return e?Promise.reject(e):Promise.resolve();}};};
     const coll=(sid,sub)=>({onSnapshot:(ok,er)=>{__sk.listens++;__sk.errCb=er;return function(){};},doc:id=>mkRef('sites/'+sid+'/'+sub+'/'+id)});
-    Sync.db={collection:c=>({doc:sid=>({collection:sub=>coll(sid,sub)})}),batch:mkBatch};
+    /* C4 (2.626.0): the OK is a transaction (never queued): a read, then its writes as one. Two writes log as a batch, one as a single write, each marked tx. */
+    const mkTx=fn=>{const ops=[];const tx={get:r=>Promise.resolve({exists:true,data:()=>({})}),set:(ref,d,o)=>{ops.push({path:ref.path,raw:d,d:JSON.parse(JSON.stringify(d)),o:o,tx:true});return tx;}};
+      return Promise.resolve().then(()=>fn(tx)).then(()=>{if(ops.length>1){__sk.batches.push(ops);ops.forEach(x=>{if(x.path.indexOf('/sel/')>0)__sk.writes.push({d:x.d,o:x.o,path:x.path,batch:true,tx:true});});}
+        else ops.forEach(x=>__sk.writes.push({d:x.d,o:x.o,path:x.path,batch:false,tx:true}));const e=__sk.script.shift();return e?Promise.reject(e):Promise.resolve();});};
+    Sync.db={collection:c=>({doc:sid=>({collection:sub=>coll(sid,sub)})}),batch:mkBatch,runTransaction:mkTx};
     Object.assign(Sync,{on:true,mode:'live',uid:'uH',deviceId:'devH',_shadow:{},_sitesPulled:false});Sync.ready=function(){return true;};
     SELOK._rows={};SELOK._unsub={};SELOK._err={};
     localStorage.removeItem('plumb.errors');return true;})()`);
@@ -5325,6 +5333,7 @@ await (async function(){
   /* 1. approve: one batch, sel part unchanged, selok proof */
   await go(951);
   const b1=J("__sk.batches[0]||null");const raw1=$("__sk.batches[0]&&__sk.batches[0][1]&&__sk.batches[0][1].raw");
+  t('C4: the sel and its selok proof are written in one transaction',!!b1&&b1.length===2&&b1.every(x=>x.tx===true),JSON.stringify(b1&&b1.map(x=>x.tx)));
   t('proof: one approve sends one batch of two writes: the sel and the selok',$("__sk.batches.length")===1&&!!b1&&b1.length===2&&b1[0].path==='sites/sok1/sel/951'&&b1[1].path.indexOf('sites/sok1/selok/951-')===0,JSON.stringify(b1&&b1.map(x=>x.path)));
   t('proof: the sel part is still only {approved,approvedAt,signed} (plus updatedAt and updatedBy), merged',!!b1&&Object.keys(b1[0].d).sort().join()==='data,updatedAt,updatedBy'&&Object.keys(b1[0].d.data).sort().join()==='approved,approvedAt,signed'&&b1[0].d.data.approved===true&&typeof b1[0].d.data.approvedAt==='number'&&!!(b1[0].o&&b1[0].o.merge));
   const r1=b1&&b1[1].d;
@@ -5378,6 +5387,7 @@ await (async function(){
   await go(954);
   const wr=J("__sk.writes[__sk.writes.length-1]");
   t('remove OK: one single sel write, approved false, no batch, no selok write',$("__sk.batches.length")===nb3&&$("__sk.writes.length")===nw4+1&&wr.path==='sites/sok1/sel/954'&&wr.batch===false&&JSON.stringify(wr.d.data)==='{"approved":false,"approvedAt":null,"signed":null}'&&sel(954).approved===false);
+  t('C4: taking an OK back is a transaction too',wr.tx===true,JSON.stringify(wr).slice(0,120));
   t('remove OK: the proof records are left exactly as they were',$("JSON.stringify(SELOK._rows.sok1)")===rows0);
   await go(954);   /* put 954 back to approved for the checks below is not needed; leave it approved */
   $("__sk.script=[];true");
@@ -10856,6 +10866,36 @@ await (async function(){
   const vL=J(`(function(){var p=${P4};var v=(p.invoices||[]).find(function(x){return x.id==='vI';})||{};return {st:v.status,pays:(v.payments||[]).length,paid:billingSummary(p).paid,list:paymentsListHTML(p)};})()`);
   t('R1 two phones (network): the other phone’s void stands; this phone’s $300 stays off the void invoice and reaches the server once as a loose payment, "check 2210 · INV-004"',vS0.status==='void'&&vS.status==='void'&&(vS.payments||[]).length===0
       &&looseS.length===1&&looseS[0].label==='check 2210 \u00b7 INV-004'&&vL.st==='void'&&vL.pays===0&&vL.paid===300&&vL.list.indexOf('check 2210 \u00b7 INV-004')>=0&&J('__F.refusals').length===0,JSON.stringify({vS0,vS,pmS,vL:Object.assign({},vL,{list:''}),ref:J('__F.refusals')}));
+  /* ── 9 · C4 (launch audit 2026-12-16): a homeowner's selection OK on one bar of signal goes now or not at all ──
+     The phone and Firestore think they are connected, but the server never answers (F.silent). Before 2.626.0 the OK was a
+     plain batch: the card sat on Saving… for good, and the write waited in the phone's queue and landed after a reload, maybe
+     hours later and against a changed price. Now it is a transaction (never queued): Saving… at once, the no-signal line by
+     12 seconds with Approve back, and nothing left in the outbox to land after the app is closed and opened again. */
+  seed('new');
+  $4(`(function(){__F.silent=false;__F.hung=[];__F.site('${SID}').colls.sel={'30':{data:{id:30,item:'C4 door hardware',cat:'Hardware',room:'Front door',status:'selected',approved:false},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};return true;})()`);
+  await phone('homeC4','uH',HO);
+  const c4Btn=()=>$4(`(function(){clientTab='specs';var b=document.querySelector('#clsel-30 .cl-sign');return b?(b.textContent+(b.disabled?'|off':'')):'';})()`);
+  const c4Srv=()=>J(`(function(){var c=__F.site('${SID}').colls;var s=((c.sel||{})['30']||{}).data||{};return {approved:!!s.approved,selok:Object.keys(c.selok||{}).length};})()`);
+  const c4Out=()=>J(`__F.writes.filter(function(w){return /[/](sel|selok)[/]/.test(w.path);}).map(function(w){return w.path+(w.tx?' tx':'');})`);
+  $4(`clientTab='specs';renderClient();true`);
+  const c4b0=c4Btn();
+  $4(`__toasts.length=0;__F.writes=[];__F.silent=true;window.__c4P=_clientSignoffGo(30);true`);await sleep(900);
+  const c4b1=c4Btn();
+  t('C4 selection OK: within 1 second of Approve on one bar the card reads Saving… and is off',c4b0==='Approve'&&c4b1==='Saving…|off',c4b0+' -> '+c4b1+' '+$4(`JSON.stringify({on:navigator.onLine,ready:Sync.ready(),mode:Sync.mode,am:appMode(),cp:!!clientProj(),smp:!!(clientProj()||{}).sample,gate:PaperTrail.blocked(),t:__toasts})`));
+  await sleep(11100);
+  const c4b2=c4Btn(),c4T=J('__toasts');
+  t('C4 selection OK: by 12 seconds the homeowner is told it did not save, and Approve is back on',c4T.indexOf('Could not save \u2014 try again with a bar of signal')>=0&&c4b2==='Approve'&&!J("state.projects.find(function(x){return String(x.id)==='"+SID+"';}).selections.find(function(s){return s.id===30;}).approved"),JSON.stringify([c4b2,c4T]));
+  const c4Held=J('__F.held.length');
+  $4(`__F.park();true`);await phone('homeC4','uH',HO);
+  t('C4 selection OK: after the app is closed and opened again, no approval is waiting in the outbox',c4Held===0&&J('__F.held.length')===0,'held before '+c4Held+', after '+J('__F.held.length'));
+  $4(`__F.online();true`);await sleep(300);await settle();
+  t('C4 selection OK: when the server answers later, the OK that ran out of time never lands',!c4Srv().approved&&c4Srv().selok===0&&c4Out().length===0,JSON.stringify([c4Srv(),c4Out()]));
+  /* signal back: the second tap saves, as one transaction holding the sel and its selok proof */
+  $4(`__toasts.length=0;__F.writes=[];clientTab='specs';renderClient();true`);await w4.$eval('_clientSignoffGo(30)');await settle();
+  t('C4 selection OK: with signal back, Approve saves it with its proof, both written in a transaction',c4Srv().approved&&c4Srv().selok===1&&c4Out().length===2&&c4Out().every(x=>/ tx$/.test(x))&&J('__toasts').indexOf('Approved. Thank you.')>=0&&c4Btn()==='✓ Approved',JSON.stringify([c4Srv(),c4Out(),J('__toasts')]));
+  /* the lever: a homeowner's money OK is never a plain write or batch that the phone could queue */
+  const okSrc=$4('String(_clientSignoffGo)')+$4('String(COH.decide)');
+  t('C4 lever: the selection OK and the change order OK write only inside a transaction (no plain set, no batch commit)',/runTransaction/.test($4('String(_clientSignoffGo)'))&&/runTransaction/.test($4('String(COH.decide)'))&&!/\.commit\(|\.batch\(|_sref\.set\(|ref\.set\(|\.update\(/.test(okSrc),okSrc.slice(0,200));
   function __toastsNo($){return !J('__toasts').some(x=>/Not saved/.test(x));}
 })();
 

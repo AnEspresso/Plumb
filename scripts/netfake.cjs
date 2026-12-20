@@ -7,10 +7,14 @@
    write replaces the field (as the emulator does), and a homeowner may not change the builder's sign-off (clientSignoffOk).
    2.580.0 pass 2: F.offline / F.online tell the house-list listeners "from cache" / "from the server" as the SDK does;
    F.online({writesFirst:true}) is a slow tower (queued writes land before the pull); F.os overrides what the phone's
-   navigator.onLine says (the phone shows signal before Firestore gets through); F.putDoc is another phone's house write. */
+   navigator.onLine says (the phone shows signal before Firestore gets through); F.putDoc is another phone's house write.
+   C4 (2.626.0): F.silent=true is one bar of signal: the phone and Firestore think they are connected, but the server never
+   answers. A read waits (F.hung), a plain write waits in the outbox (F.held, kept across F.phone like the SDK's saved queue),
+   and F.online() answers them all. A transaction is never queued, as in the SDK: with no network it fails 'unavailable', on
+   one bar its read and its commit wait in F.hung, and closing the app (F.park) drops them. Its writes are marked tx:true. */
 module.exports = `(function(){
-  var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;}}}};
-  var F=window.__F={srv:{},writes:[],L:[],uid:null,net:true,held:[],lostAck:0,dup:0,rules:'new',refusals:[]};
+  var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;},serverTimestamp:function(){return 'SERVER_TS';}}}};   /* C4: a selection OK's proof carries the server time */
+  var F=window.__F={srv:{},writes:[],L:[],uid:null,net:true,held:[],hung:[],silent:false,lostAck:0,dup:0,rules:'new',refusals:[]};
   var cl=function(x){return x===undefined?undefined:JSON.parse(JSON.stringify(x));};
   var isObj=function(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&x!==DEL;};
   var strip=function(o){var r={};Object.keys(o).forEach(function(k){if(o[k]===DEL)return;r[k]=isObj(o[k])?strip(o[k]):cl(o[k]);});return r;};
@@ -67,7 +71,7 @@ module.exports = `(function(){
     var cur=sub?((F.site(sid).colls[sub]||{})[id]||null):F.site(sid).doc;
     var nd=(o&&o.merge&&cur)?merge(cl(cur),d):strip(d);
     var rf=(F.refuse&&F.refuse(path,d))||(F.rulesOn===false?null:F.rulesCheck(sid,sub,id,cur,nd));
-    var w={kind:'set',path:path,data:strip(d),dels:delPaths(d,''),merge:!!(o&&o.merge),uid:F.uid};F.writes.push(w);
+    var w={kind:'set',path:path,data:strip(d),dels:delPaths(d,''),merge:!!(o&&o.merge),uid:F.uid};if(F._tx)w.tx=true;F.writes.push(w);
     if(rf){w.refused=true;F.refusals.push(path);return rej({code:rf,message:'refused by the fake'});}
     var t=cur?'modified':'added';
     if(sub){var c=F.site(sid).colls[sub]||(F.site(sid).colls[sub]={});c[id]=nd;fire(sid+'/'+sub,t,id,nd);}else{F.site(sid).doc=nd;fire('sites',t,sid,nd);}
@@ -75,12 +79,15 @@ module.exports = `(function(){
       var cur2=sub?F.site(sid).colls[sub][id]:F.site(sid).doc;var nd2=(o&&o.merge)?merge(cl(cur2),d):strip(d);if(sub)F.site(sid).colls[sub][id]=nd2;else F.site(sid).doc=nd2;}
     if(F.lostAck>0){F.lostAck--;w.lostAck=true;return rej({code:'unavailable',message:'ack lost'});}
     res();};
-  var send=function(path,sid,sub,id,d,o){return new Promise(function(res,rej){var go=function(){apply(path,sid,sub,id,d,o,res,rej);};if(!F.net){F.held.push(go);return;}go();});};
+  var send=function(path,sid,sub,id,d,o){return new Promise(function(res,rej){var go=function(){apply(path,sid,sub,id,d,o,res,rej);};if(!F.net||F.silent){F.held.push(go);return;}go();});};
+  /* C4: a transaction's write goes now or not at all: never into the outbox */
+  var sendTx=function(path,sid,sub,id,d,o){return new Promise(function(res,rej){var go=function(){F._tx=true;try{apply(path,sid,sub,id,d,o,res,rej);}finally{F._tx=false;}};
+    if(!F.net)return rej({code:'unavailable',message:'the client is offline'});if(F.silent){F.hung.push(go);return;}go();});};
   /* signal back: what the server changed meanwhile arrives first (the listeners), then the writes this phone queued */
   /* 2.580.0 pass 2: like the SDK, a house-list listener hears "from cache only" when the server is lost, and "from the server"
      again when it is back (a metadata change, even if nothing on the server changed) */
   var meta=function(cache){F.L.forEach(function(l){if(l.dead||l.path!=='sites')return;l.h(snap([],siteDocs(),cache));});};
-  F.online=function(o){F.net=true;F.os=undefined;var wn=F.waitNet;F.waitNet=[];var h=F.held;F.held=[];
+  F.online=function(o){F.net=true;F.silent=false;F.os=undefined;var hg=F.hung;F.hung=[];hg.forEach(function(g){g();});var wn=F.waitNet;F.waitNet=[];var h=F.held;F.held=[];
     /* writesFirst: a slow tower; the writes the SDK queued reach the server before the listeners catch up (the real race) */
     if(o&&o.writesFirst){h.forEach(function(g){g();});wn.forEach(function(g){g();});}else{wn.forEach(function(g){g();});h.forEach(function(g){g();});}
     meta(false);};
@@ -90,21 +97,23 @@ module.exports = `(function(){
   F.put=function(sid,sub,id,doc){var c=F.site(sid).colls[sub]||(F.site(sid).colls[sub]={});var t=c[id]?'modified':'added';c[id]=cl(doc);fire(sid+'/'+sub,t,id,c[id]);};
   F.offline=function(){F.net=false;meta(true);};
   var docRef=function(sid,sub,id){var path=sub?sid+'/'+sub+'/'+id:'sites/'+sid;return {id:id||sid,_p:path,
-    get:function(){if(!F.net)return Promise.reject({code:'unavailable'});var v=sub?(F.site(sid).colls[sub]||{})[id]:F.site(sid).doc;return Promise.resolve(ds(id||sid,v||null));},
+    get:function(){if(!F.net)return Promise.reject({code:'unavailable'});var rd=function(){var v=sub?(F.site(sid).colls[sub]||{})[id]:F.site(sid).doc;return ds(id||sid,v||null);};
+      if(F.silent)return new Promise(function(res){F.hung.push(function(){res(rd());});});return Promise.resolve(rd());},
     set:function(d,o){return send(path,sid,sub,id,d,o);},
+    _txSet:function(d,o){return sendTx(path,sid,sub,id,d,o);},
     update:function(d){return send(path,sid,sub,id,d,{merge:true});},
     delete:function(){return new Promise(function(res){var go=function(){F.writes.push({kind:'del',path:path,uid:F.uid});var c=F.site(sid).colls[sub]||{};var had=!!c[id];delete c[id];if(had)fire(sid+'/'+sub,'removed',id,null);res();};if(!F.net){F.held.push(go);return;}go();});},
     collection:function(s2){return collRef(sid,s2);}};};
   var collRef=function(sid,sub){var C={where:function(f,op,v){var C2=Object.assign({},C);C2.where=function(){return C2;};C2.onSnapshot=function(o,h){return listen(sid+'/'+sub,sid,sub,o,h,[f,op,v]);};return C2;},
     onSnapshot:function(o,h){return listen(sid+'/'+sub,sid,sub,o,h);},doc:function(id){return docRef(sid,sub,String(id));}};return C;};
-  F.db={runTransaction:function(fn){var ps=[];var tx={get:function(r){return r.get();},set:function(r,d,o){ps.push(function(){return r.set(d,o);});return tx;}};
+  F.db={runTransaction:function(fn){var ps=[];var tx={get:function(r){return r.get();},set:function(r,d,o){ps.push(function(){return r._txSet?r._txSet(d,o):r.set(d,o);});return tx;}};
       return Promise.resolve(fn(tx)).then(function(v){return ps.reduce(function(a,f){return a.then(f);},Promise.resolve()).then(function(){return v;});});},
     batch:function(){var ops=[];var b={set:function(r,d,o){ops.push(function(){return r.set(d,o);});return b;},update:function(r,d){ops.push(function(){return r.update(d);});return b;},delete:function(r){ops.push(function(){return r.delete();});return b;},commit:function(){return ops.reduce(function(a,f){return a.then(f);},Promise.resolve());}};return b;},
     collection:function(n){return {where:function(){return {onSnapshot:function(o,h){return listen('sites',null,null,o,h);}};},doc:function(sid){return docRef(String(sid));}};},
     terminate:function(){return Promise.resolve();},clearPersistence:function(){return Promise.resolve();}};
   /* a phone: its own device id, its own houses and sync base (kept across F.phone calls, like a real phone that is closed and opened) */
   F.phones={};
-  F.stop=function(){F.L.forEach(function(l){l.dead=true;});F.L=[];F.waitNet=[];try{(Sync.unsub||[]).forEach(function(u){try{u&&u();}catch(e){}});}catch(e){}Sync.unsub=[];};
+  F.stop=function(){F.L.forEach(function(l){l.dead=true;});F.L=[];F.waitNet=[];F.hung=[];try{(Sync.unsub||[]).forEach(function(u){try{u&&u();}catch(e){}});}catch(e){}Sync.unsub=[];};
   F.park=function(){if(!F.cur)return;var k=F.cur;try{clearTimeout(Sync._baseT);}catch(e){}
     var out={};(state.projects||[]).forEach(function(p){var id=String(p.id);if(Sync._shadow[id])out[id]=Sync._shadow[id];});
     F.phones[k]={state:JSON.stringify(state),base:JSON.stringify(out)};F.stop();F.cur=null;};
