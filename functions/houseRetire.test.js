@@ -153,6 +153,31 @@ const NOW = Date.UTC(2026, 11, 20, 15);
     fail = false; await R.sweepRetired(db2, d2, NOW + 61 * DAY);
     assert.deepStrictEqual(s2, ['bob@example.test', 'ana@example.test'], 'each person gets the reminder exactly once');
   }
+  /* a claim that cannot be released (that reminder would never be retried) is logged, not swallowed */
+  {
+    const db5 = mem(seed(), 'bob'); await deleteAccount(db5, auth(), bucketOf(), 'bob', true, 'bob@example.test', () => {}, { now: NOW });
+    const logged = [];
+    const d5 = Object.assign({}, deps, { log: (e) => logged.push(e),
+      sendEmail: async (m) => { if (m.to === 'ana@example.test') throw new Error('provider down'); } });
+    /* releasing a claim is the only plain update on the purge record: make that write fail */
+    const realColl = db5.collection;
+    db5.collection = (c) => { const x = realColl(c); if (c !== 'retired') return x;
+      return Object.assign({}, x, { where: (...a) => ({ get: async () => { const s = await x.where(...a).get();
+        s.docs.forEach(d => { d.ref.update = async () => { throw new Error('write refused'); }; }); return s; } }) }); };
+    await assert.rejects(R.sweepRetired(db5, d5, NOW + 60 * DAY + 1000), /failed/);
+    const rel = logged.find(e => e.siteId === 'h1' && /release/.test(e.step || '') && /write refused/.test(e.error || ''));
+    assert.ok(rel, 'a reminder claim that could not be released is logged with its house, step and error: ' + JSON.stringify(logged));
+    assert.ok(logged.some(e => e.siteId === 'h1' && /provider down/.test(e.error || '')), 'the failed send is still logged too');
+  }
+  /* a logger that throws does not hide the failure: it falls back to the function log */
+  {
+    const db6 = mem(seed(), 'bob'); await deleteAccount(db6, auth(), bucketOf(), 'bob', true, 'bob@example.test', () => {}, { now: NOW });
+    const d6 = Object.assign({}, deps, { log: () => { throw new Error('logger broke'); },
+      sendEmail: async () => { throw new Error('provider down'); } });
+    const errLines = []; const ce = console.error; console.error = (...a) => errLines.push(a.join(' '));
+    try { await assert.rejects(R.sweepRetired(db6, d6, NOW + 60 * DAY + 1000), /failed/); } finally { console.error = ce; }
+    assert.ok(errLines.some(l => /h1/.test(l) && /provider down/.test(l) && /logger broke/.test(l)), 'the failure reaches the function log when the logger throws: ' + JSON.stringify(errLines));
+  }
 
   /* ── 4. the export link works for the builder until the purge, then never ── */
   const tok = new URL(links[0]).searchParams.get('t');

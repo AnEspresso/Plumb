@@ -206,6 +206,17 @@ const WORDS = {
     'Questions: support@siteplumb.com'].join('\n\n'),
 };
 
+/* A failure is never swallowed: it goes to the injected log, or to the function log (Cloud Logging, ERROR) when no log is
+   set or the injected one throws. */
+function errText(e) { return String((e && e.message) || e).slice(0, 300); }
+function report(d, entry) {
+  const line = Object.assign({ severity: 'ERROR', message: 'houseRetireSweep: house failed' }, entry);
+  if (d && typeof d.log === 'function') {
+    try { d.log(entry); return; } catch (le) { line.logError = errText(le); }
+  }
+  console.error(JSON.stringify(line));
+}
+
 async function claim(db, ref, key, now) {
   return db.runTransaction(async (tx) => {
     const s = await tx.get(ref); if (!s.exists) return false;
@@ -248,7 +259,8 @@ async function remindOne(db, d, r, x, now) {
       n++;
     } catch (e) {
       errs.push(e);
-      try { await release(db, r.ref, key); } catch (_) {}
+      /* If the claim cannot be released, this person will not get this reminder on a later run. Say so in the log. */
+      try { await release(db, r.ref, key); } catch (re) { report(d, { siteId: r.id, step: 'release reminder claim ' + key, error: errText(re) }); }
     }
   }
   if (errs.length) throw errs[0];
@@ -282,7 +294,7 @@ async function sweepRetired(db, deps, now) {
       else if (await remindOne(db, d, r, x, now)) out.reminded.push(r.id);
     } catch (e) {
       out.failed.push(r.id);
-      if (d.log) { try { d.log({ siteId: r.id, error: String((e && e.message) || e).slice(0, 300) }); } catch (_) {} }
+      report(d, { siteId: r.id, error: errText(e) });
     }
   }
   if (out.failed.length) { const e = new Error('houseRetireSweep: ' + out.failed.length + ' house(s) failed'); e.out = out; throw e; }
