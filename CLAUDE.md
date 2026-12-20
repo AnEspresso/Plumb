@@ -34,6 +34,6 @@ SitePlumb is a phone-first app for custom homebuilders: one live book per house 
 - Blocked (a missing key or file, a tool failing silently, an unclear spec)? Write one dated line that starts with `BLOCKER:` in the problem log (`/workspace/claude-problems.md` on Peter's box, or the PR body on a cloud run) and stop. Do not guess. Only a `BLOCKER:` line buzzes Peter's phone; a follow-up or a note is written without it.
 
 ## Every PR
-- One small PR against `main`. App PRs run `npm run bump` and pass `npm run sim`.
+- One small PR against `main`. App PRs run `npm run bump` and pass `npm run sim`. No version number in the PR title: `rebump` can change it.
 - The body answers "Is this how Lauren Tan would fix it?": root cause, the check that now catches it, proof it works, and a lever rather than a workaround.
 - A Grok-side change (a new routine, ping, bot role or box job) ships as a small Claude PR that updates the Grok Bot section of `PLATFORM.md` in the same change.

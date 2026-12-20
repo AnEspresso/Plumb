@@ -46,6 +46,9 @@ function plan(changed, o) {
   steps.push(opt.title
     ? { name: 'Fix needs a check (a fix that changes plumb.html adds a test)', fixCheck: true, cmd: ['node', 'scripts/strengtheningRequired.js', '--event', 'pull_request', '--title', opt.title] }
     : { name: 'Fix needs a check (a fix that changes plumb.html adds a test)', skip: 'no --title given; pass the pull request title with --title "..." to run it' });
+  steps.push(opt.title
+    ? { name: 'No version number in the pull request title', cmd: ['node', 'scripts/prTitleCheck.js', '--title', opt.title] }
+    : { name: 'No version number in the pull request title', skip: 'no --title given' });
   steps.push(files.some((f) => /^functions\//.test(f))
     ? { name: 'Server functions on the emulator (functions/ changed)', cmd: ['npm', 'run', 'fncheck'] }
     : { name: 'Server functions on the emulator', skip: 'no file under functions/ changed' });
