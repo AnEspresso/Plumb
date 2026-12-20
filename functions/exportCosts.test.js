@@ -91,5 +91,15 @@ const COST = (id, o) => Object.assign({ id, rt: 'actual', kind: 'spent', amount:
   try { await qb.createPurchase({ realmId: 'R1', accessToken: 'T' }, { payAccountId: 'a', expenseAccountId: 'b', vendorId: 'v', customerId: 'c', amount: 1, dateISO: '2026-11-17', note: 'n', requestId: 'plumb-abc' }); }
   finally { global.fetch = realFetch; }
   assert.ok(/[?&]requestid=plumb-abc(&|$)/.test(url), '#13 createPurchase sends the requestid: ' + url);
+  /* MB7 (Dec 19 2026): a big first export gets 5 minutes, not the default 60 seconds, and a run that still dies frees its
+     costs soon after the function itself has stopped, not 15 minutes later. */
+  {
+    const IDX = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
+    const m = IDX.match(/exports\.qbExportCosts = onRequest\(\{([^}]*)\}/);
+    const secs = m && /timeoutSeconds:\s*(\d+)/.exec(m[1]) ? Number(/timeoutSeconds:\s*(\d+)/.exec(m[1])[1]) : 60;
+    assert.ok(secs >= 300, 'MB7 qbExportCosts has timeoutSeconds of at least 300, saw ' + secs);
+    assert.ok(X.LOCK_MS > secs * 1000, 'MB7 a claim outlives the longest run, so two runs never send one cost at once');
+    assert.ok(X.LOCK_MS <= secs * 1000 + 2 * 60 * 1000, 'MB7 a claim from a stopped run frees within 2 minutes of the time limit, saw ' + X.LOCK_MS);
+  }
   console.log('exportCosts: all checks passed (#13 money gate, one purchase per cost under concurrency, stale claim, requestid)');
 })().catch(e => { console.error(e); process.exit(1); });
