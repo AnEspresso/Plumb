@@ -149,6 +149,16 @@ const markers = (s) => /^(<<<<<<<|=======|>>>>>>>)/m.test(s);
   t('a conflict in another file stops it and names that file', out.status === 1 && /^\s+notes\.md$/m.test(out.stdout), out.stdout);
 }
 
+/* ---- 4b. a merge of something other than main ---- */
+{
+  const r = repo();
+  r.g(['switch', '-q', '-c', 'other']); r.doBump('2.622.0', 'Other thing'); r.commit('other');
+  r.g(['switch', '-q', 'main']); r.g(['switch', '-q', '-c', 'mine']); r.doBump('2.622.0', 'My thing'); r.commit('mine');
+  r.g(['merge', '--no-edit', 'other'], true);
+  const out = r.rebump([], { REBUMP_THEIRS: 'main' });
+  t('it refuses a merge that is not of main (it would judge versions against the wrong side)', out.status === 1 && /not of main/.test(out.stdout) && markers(r.read('app/plumb.html')), out.stdout);
+}
+
 /* ---- 5. a branch that never bumped (docs only) merges with no rebump work ---- */
 {
   const r = repo();
@@ -177,6 +187,9 @@ const markers = (s) => /^(<<<<<<<|=======|>>>>>>>)/m.test(s);
   t('plan: main\'s next minor, my subtitle and note', p.ok && p.version === '2.623.0' && p.subtitle === 'Mine' && p.note === 'Mine', JSON.stringify(p));
   t('plan: an explicit version must be above main\'s', R.plan({ ours, theirs, base, version: '2.622.0' }).ok === false);
   t('plan: a bad version is refused', R.plan({ ours, theirs, base, version: 'two' }).ok === false);
+  const twice = plumbSrc('2.624.0', 'Mine', '12/20: 2.624.0: Mine. 12/20: 2.621.0: Mine. 12/19: 2.620.0: Base', 1, 'a', 'b');
+  const p2 = R.plan({ ours: twice, theirs, base: plumbSrc('2.620.0', 'Base', '12/19: 2.620.0: Base', 1, 'a', 'b') });
+  t('plan: a note a rebuilt branch carries twice is carried once', p2.ok && p2.note === 'Mine' && JSON.stringify(p2.carried) === '["2.624.0"]', JSON.stringify(p2));
   const ahead = plumbSrc('2.627.0', 'Mine', '12/20: 2.627.0: Mine. 12/19: 2.621.0: Base', 1, 'a', 'b');
   t('plan: a branch still above main keeps its own number (its pull request title names it)', R.plan({ ours: ahead, theirs, base }).version === '2.627.0');
   // A branch cut before the one-pin sim (2.622.0) pins its release in two check lines; main's side has SIM_VERSION there.

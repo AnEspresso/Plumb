@@ -120,7 +120,8 @@ function plan({ ours, theirs, base, version }) {
   if (bv && cmpVersion(ov, bv) <= 0) return { ok: true, nothing: true, keep: 'theirs', why: `this branch never bumped (it is at ${ov}, where it started), so main's release lines stand` };
   if (bv && cmpVersion(bv, tv) === 0 && cmpVersion(ov, tv) > 0) return { ok: true, nothing: true, keep: 'ours', why: `this branch is already above main (${ov} over ${tv}) and main has not released since, so its own release lines stand` };
   const theirNotes = new Set(changelog(theirs).map((e) => e.note));
-  const mine = changelog(ours).filter((e) => (!bv || cmpVersion(e.version, bv) > 0) && !theirNotes.has(e.note));
+  // This branch's own releases that main does not have, once each (a rebuilt branch can carry the same note twice).
+  const mine = changelog(ours).filter((e, k, all) => (!bv || cmpVersion(e.version, bv) > 0) && !theirNotes.has(e.note) && all.findIndex((x) => x.note === e.note) === k);
   if (!mine.length) return { ok: true, nothing: true, keep: 'theirs', why: `main already has this branch's release notes, so main's release lines stand` };
   const subtitle = subtitleOf(ours) || mine[0].note;
   const note = mine.map((e) => e.note).join('. ');
@@ -149,6 +150,11 @@ function main(argv, env, log) {
   const merging = git(root, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], true);
   const theirsRef = merging ? 'MERGE_HEAD' : (env.REBUMP_THEIRS || 'origin/main');
   if (!git(root, ['rev-parse', '-q', '--verify', theirsRef + '^{commit}'], true)) { log(`rebump cannot run: ${theirsRef} is not there. Run git fetch origin main first.`); return 2; }
+  // It is for merging main into your own branch. Merging anything else (another pull request's branch, or your branch
+  // into main) would make it judge versions against the wrong side, so it refuses.
+  const mainRef = env.REBUMP_THEIRS || 'origin/main';
+  const mainSha = (git(root, ['rev-parse', '-q', '--verify', mainRef + '^{commit}'], true) || '').trim();
+  if (merging && mainSha && merging.trim() !== mainSha) { log(`rebump refused: the merge in progress is not of ${mainRef}. It only clears a merge of ${mainRef} into your own branch.`); return 1; }
   if (!merging && git(root, ['merge-base', '--is-ancestor', theirsRef, 'HEAD'], true) === null) { log(`rebump refused: this branch does not have ${theirsRef} in it yet. Run git merge origin/main first, then npm run rebump.`); return 1; }
 
   // 1. Resolve the release-only conflict blocks in the three release files.
