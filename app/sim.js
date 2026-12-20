@@ -6563,6 +6563,13 @@ await (async function(){
     fnCall=__fnKeep;return true;})()`);
   t('#13 a refused export says only money builders can send costs',J('__t13a')===J('QB_NO_MONEY'),J('__t13a'));
   t('#13 the export counts costs already being sent',J('__t13b')==='1 sent · 2 already in QuickBooks · 1 '+J('QB_BUSY'),J('__t13b'));
+  /* MB10 (Dec 19 2026) · the export sends this phone's time zone, so a cost logged at 8 PM keeps its day in QuickBooks */
+  await $2(`(async function(){window.__fnKeep=fnCall;window.__mb10=[];
+    fnCall=function(n,b){window.__mb10.push([n,b]);return Promise.resolve({ok:true,created:0,skipped:0,busy:0,failures:[]});};await qbExportNow();
+    fnCall=__fnKeep;return true;})()`);
+  const mb10=J("__mb10");
+  t('MB10 the QuickBooks export sends the phone time zone',mb10.length===1&&mb10[0][0]==='qbExportCosts'&&typeof mb10[0][1].tz==='string'&&mb10[0][1].tz===J("Intl.DateTimeFormat().resolvedOptions().timeZone")&&mb10[0][1].tz.length>0,JSON.stringify(mb10));
+  $2("delete window.__mb10;true");
   $2("delete window.__fn8;delete window.__fnKeep;delete window.__fnRes;true");
   /* Record echo guard: a record this phone wrote is skipped as its own echo only while the phone still knows it
      (holds it, the shadow lists it, or its save is in flight). 2.488.0 does the same for houses. */
@@ -8932,8 +8939,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.617.0 and a second house added with no signal asks for a plan first",/^2\.617\.0 - A second house added with no signal asks for a plan first$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.617.0'&&/CACHE\s*=\s*'plumb-v2\.617\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.618.0 and QuickBooks amounts in whole cents and the right day",/^2\.618\.0 - QuickBooks amounts in whole cents and the right day$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.618.0'&&/CACHE\s*=\s*'plumb-v2\.618\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9641,8 +9648,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.617.0 - A second house added with no signal asks for a plan first with no apostrophe, semicolon or backslash",/^2\.617\.0 - A second house added with no signal asks for a plan first/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.617.0'&&/CACHE\s*=\s*'plumb-v2\.617\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
+t("11: version starts 2.618.0 - QuickBooks amounts in whole cents and the right day with no apostrophe, semicolon or backslash",/^2\.618\.0 - QuickBooks amounts in whole cents and the right day/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.618.0'&&/CACHE\s*=\s*'plumb-v2\.618\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
