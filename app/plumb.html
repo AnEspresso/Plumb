@@ -1856,6 +1856,7 @@
 .hit44{position:relative;}   /* 2.625.0: a button or primary action answers a 48px tap (the North Star), and only a named tight grid or dot row may stop at 44; see TIGHT_GRIDS in qa-tapsize.js. 2.577.0: an invisible tap area, so a small control still answers a thumb. Sized per control with --ht/--hb/--hl/--hr; checked in a real browser by qa-tapsize.js */
 .hit44::after{content:"";position:absolute;top:var(--ht,-17px);bottom:var(--hb,-17px);left:var(--hl,-6px);right:var(--hr,-6px);}
 .exc-roles button.hit44,.exc-exit.hit44,.exc-reset.hit44{--ht:-15px;--hb:-11px;--hl:0px;--hr:0px;}   /* 2.625.0: 44 to 50 tall */
+.exc-exit.hit44{--hr:-4px;}   /* Exit is under 47px wide in Firefox (its text sets narrower there than in WebKit), so it reaches 4px into the 8px of empty bar padding on its right to make 48 in every engine */
 .exc-roles button.hit44[data-r="subs"]{--hr:-3px;}   /* 2.625.0: Crew is 46 wide and last in the pill, so it reaches 3px into the pill padding to make 48 */
 .tl .tstep .dot.hit44{--ht:-17px;--hb:-17px;--hl:-17px;--hr:-17px;}   /* on the circle itself, so the step line check (a tap inside a circle lands on that circle) still holds */
 .sec .sec-act.hit44{--ht:-7px;--hb:-7px;--hl:-10px;--hr:-10px;}   /* 2.611.0 (C13): the homeowner Hide on Upgrades and payments, 35x38 to about 51x48; the section has 12px or more above and below */
