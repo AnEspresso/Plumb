@@ -15,7 +15,9 @@ function mem(seed) {
   const snap = (p) => ({ id: p.split('/').pop(), exists: docs.has(p), data: () => (docs.has(p) ? JSON.parse(JSON.stringify(docs.get(p))) : undefined) });
   const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p),
     set: async (v, o) => { docs.set(p, o && o.merge ? Object.assign({}, docs.get(p) || {}, JSON.parse(JSON.stringify(v))) : JSON.parse(JSON.stringify(v))); log.push(['set', p]); } });
-  return { docs, log, doc: (p) => ref(p) };
+  /* a plain transaction (one caller at a time here), for the Subscribe call in the Item 18 checks */
+  const runTransaction = async (fn) => fn({ get: async (r) => r.get(), set: (r, v, o) => { r.set(v, o); } });
+  return { docs, log, doc: (p) => ref(p), runTransaction };
 }
 function fakeStripe(subs, opt) {
   const calls = [];
@@ -168,6 +170,46 @@ const opt = { now: NOW };
     assert.strictEqual(r.skipped, 'not-current', start + ': a plan that was never stored ending changes nothing');
     assert.strictEqual(db.docs.get('billing/o1').state, start, start + ': the company is not marked Plan ended');
     assert.ok(!db.docs.get('billing/o1').endedAt);
+  }
+
+  /* ---------- Item 18 (Peter, Dec 19): Subscribe ends an old unpaid plan; its ended notice keeps the company as it is ---------- */
+  {
+    const P = require('./lib/billingPay');
+    /* one Stripe for both sides: Subscribe (billingPay) ends the plan and makes the page, the webhook reads the plans */
+    const both = (subs, deleted) => {
+      const st = fakeStripe(subs, { money: true, deleted });
+      const get = st.get, post = st.post;
+      st.get = async (p, params) => (/^checkout\/sessions\//.test(p) ? { id: p.split('/').pop(), status: 'open' } : get(p, params));
+      st.post = async (p, params, idem) => (p === 'checkout/sessions' ? { id: 'cs_1', url: 'https://checkout.stripe.com/c/pay/cs_1' } : post(p, params, idem));
+      return st;
+    };
+    const SUB = { 'settings/billing': { mode: 'live', stripePrice: 'price_std' }, 'orgs/o1': { owner: 'uOwner', company: 'Hilltop Homes' } };
+    const subscribe = (db, st) => P.checkout(db, st, 'uOwner', 'o1', { now: NOW, appUrl: 'https://siteplumb.com/app/' });
+    for (const start of ['ended', 'free', 'comp']) {
+      /* the old unpaid plan was the company's stored plan (Peter may have made it a free pilot since) */
+      const deleted = [];
+      const subs = { sub_u: sub({ id: 'sub_u', status: 'unpaid', created: T(NOW - 90 * D) }) };
+      const db = mem(base(Object.assign({}, SUB, { 'billing/o1': { state: start, endedAt: start === 'ended' ? NOW - 30 * D : null, housesStarted: 2, firstHouse: 'h1' },
+        'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_u', status: 'unpaid' } })));
+      const st = both(subs, deleted);
+      assert.ok((await subscribe(db, st)).url, start + ': Subscribe makes a page');
+      assert.deepStrictEqual(deleted.map((d) => d.path), ['subscriptions/sub_u'], start + ': the old unpaid plan is ended');
+      const r = await W.handle(db, st, ev('customer.subscription.deleted', subs.sub_u), opt);
+      assert.strictEqual(r.skipped, 'not-current', start + ': its ended notice is not the company\'s plan any more');
+      assert.strictEqual(db.docs.get('billing/o1').state, start, start + ': the company is left as it was (a free pilot is not turned into Plan ended)');
+      assert.strictEqual(db.docs.get('billing/o1').endedAt, start === 'ended' ? NOW - 30 * D : null, start + ': the end date is not moved');
+      /* the builder pays the new page: the new plan is the company's, and nothing is ended or refunded */
+      subs.sub_n = sub({ id: 'sub_n', created: T(NOW) });
+      await W.handle(db, st, ev('checkout.session.completed', { object: 'checkout.session', mode: 'subscription', customer: 'cus_1', subscription: 'sub_n', metadata: { org: 'o1' } }), opt);
+      assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed', start + ': paid: subscribed');
+      assert.strictEqual(db.docs.get('billingPrivate/o1').subscriptionId, 'sub_n');
+      assert.strictEqual(deleted.length, 1, start + ': the new plan is not taken for a second plan');
+      assert.ok(![...db.docs.keys()].some((k) => k.indexOf('billingFlags/') === 0), start + ': no flag for Peter');
+      /* Stripe sends the old plan's ended notice again, late: the new plan stays */
+      await W.handle(db, st, ev('customer.subscription.updated', subs.sub_u), opt);
+      assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed', start + ': a late notice for the old plan never ends the new one');
+      assert.strictEqual(db.docs.get('billingPrivate/o1').subscriptionId, 'sub_n');
+    }
   }
 
   /* ---------- MB2 (audit Dec 16): a second running plan for one company is ended and refunded ---------- */

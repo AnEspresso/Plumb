@@ -4,6 +4,7 @@
      planOwned / cancelPlans: deleting the owner's account ends the plan now, with no refund (Agency item 11).
    MB2 (Dec 16): checkout keeps the open payment page in billingPrivate/{org}.checkout and hands it out again.
    MB4 (Dec 16): only a paying plan blocks Subscribe; a first payment left waiting more than a day is ended first.
+   Item 18 (Peter, Dec 19): an old plan Stripe left unpaid is ended too, so the card page shows one plan.
    Stripe ids live only in billingPrivate/{org}, which no phone can read. The company's plan state (billing/{org}) is
    set by the Stripe webhook (a later PR); here only "ended on delete" is written. */
 'use strict';
@@ -38,19 +39,37 @@ async function liveSubs(stripe, customerId) {
   return ((r && r.data) || []).filter((s) => RUNNING.indexOf(s.status) >= 0);
 }
 
-/* MB4: true when the company has a plan a new one would sit next to. A stuck first payment is ended here; one with no
-   start time is treated as new (never ended on a guess). */
-async function blocksNewPlan(stripe, customerId, now) {
-  const subs = await liveSubs(stripe, customerId);
-  if (subs.some((s) => PAYING.indexOf(s.status) >= 0)) return true;
-  let blocked = false;
-  for (const s of subs) {
-    if (s.status !== 'incomplete') continue;
-    const at = typeof s.created === 'number' ? s.created * 1000 : null;
-    if (at === null || now - at < STUCK_MS) { blocked = true; continue; }
-    await stripe.del('subscriptions/' + s.id, { invoice_now: false, prorate: false });
+const ENDED = ['canceled', 'incomplete_expired'];   /* Stripe's plans that can never bill again */
+
+/* Item 18: end an old plan before a new page is made. It first stops being the company's stored plan, so the webhook
+   takes its ended notice as not-current and never turns a free, comp or newly paid company into Plan ended (MB4).
+   Safe to run twice: when Stripe refuses the end (another tap ended it, or a timeout that did go through), the plan is
+   read again and one that already ended, or that Stripe no longer has, counts as done. */
+async function endOldPlan(db, stripe, orgId, s) {
+  const ref = db.doc('billingPrivate/' + orgId);
+  await db.runTransaction(async (tx) => {
+    if ((((await tx.get(ref)).data()) || {}).subscriptionId === s.id) tx.set(ref, { subscriptionId: null, status: null, replacedPlan: s.id }, { merge: true });
+  });
+  try { await stripe.del('subscriptions/' + s.id, { invoice_now: false, prorate: false }); }
+  catch (e) {
+    let cur = null;
+    try { cur = await stripe.get('subscriptions/' + s.id); }
+    catch (e2) { if (e2 && e2.status === 404) return; throw e; }
+    if (!cur || ENDED.indexOf(cur.status) < 0) throw e;
   }
-  return blocked;
+}
+
+/* MB4: true when the company has a plan a new one would sit next to: a paying plan, or a first payment that may still
+   clear (one with no start time is treated as new, never ended on a guess). Otherwise a first payment stuck for a day
+   and (Item 18) an old unpaid plan are ended here, and only then, when a new page will be made. */
+async function blocksNewPlan(db, stripe, orgId, customerId, now) {
+  const subs = await liveSubs(stripe, customerId);
+  const stuck = (s) => s.status === 'incomplete' && typeof s.created === 'number' && now - s.created * 1000 >= STUCK_MS;
+  if (subs.some((s) => PAYING.indexOf(s.status) >= 0 || (s.status === 'incomplete' && !stuck(s)))) return true;
+  for (const s of subs) {
+    if (s.status === 'unpaid' || stuck(s)) await endOldPlan(db, stripe, orgId, s);
+  }
+  return false;
 }
 
 async function checkout(db, stripe, uid, orgId, o) {
@@ -69,7 +88,7 @@ async function checkout(db, stripe, uid, orgId, o) {
   const priv = (await data(db, 'billingPrivate/' + orgId)) || {};
   let customerId = priv.customerId || null;
   if (customerId) {
-    if (await blocksNewPlan(stripe, customerId, now)) return { error: 'already-subscribed' };
+    if (await blocksNewPlan(db, stripe, orgId, customerId, now)) return { error: 'already-subscribed' };
   } else {
     let email = null;
     try { email = opt.identityOf ? ((await opt.identityOf(uid)) || {}).email || null : null; } catch (_) { email = null; }
@@ -77,7 +96,7 @@ async function checkout(db, stripe, uid, orgId, o) {
       metadata: { org: orgId, uid } }, 'siteplumb-customer-' + orgId);
     customerId = c.id;
     await db.doc('billingPrivate/' + orgId).set({ customerId, customerAt: now }, { merge: true });
-    if (await blocksNewPlan(stripe, customerId, now)) return { error: 'already-subscribed' };
+    if (await blocksNewPlan(db, stripe, orgId, customerId, now)) return { error: 'already-subscribed' };
   }
 
   /* MB2: one payment page per company at a time. Two Subscribe taps (two screens, or a retry) get the same page while
