@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: 'Pass --force (only to delete a function removed from the code, or to take a newly retried trigger). Leave off otherwise.'
+        description: 'Pass --force to delete a function removed from the code. A newly retried trigger no longer needs this. Leave off otherwise.'
         type: boolean
         default: false
 
@@ -56,11 +56,25 @@ jobs:
           SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PLUMB }}
         run: printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
 
+      # --force answers yes to two CLI questions: delete a live function that left the code, and add a retry
+      # policy. The helper passes it only when nothing live is missing from the code (so a retry change deploys
+      # by itself) and stops the run, naming the functions, when a deletion is pending and force is not ticked.
+      # If either list cannot be read it passes no --force: the old behaviour, never a silent delete.
+      - name: Plan --force (stops if a function would be deleted)
+        id: plan
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+          FORCE_TICKED: ${{ inputs.force }}
+        run: |
+          (cd functions && FUNCTIONS_MANIFEST_OUTPUT_PATH="$RUNNER_TEMP/manifest.json" GCLOUD_PROJECT=plumb-467a0 \
+            node node_modules/firebase-functions/lib/bin/firebase-functions.js) || echo "manifest not written"
+          npx --yes firebase-tools@15.31.0 functions:list --json --project plumb-467a0 --non-interactive > "$RUNNER_TEMP/live.json" || echo "live list not read"
+          node scripts/functionsForce.js --deployed "$RUNNER_TEMP/live.json" --manifest "$RUNNER_TEMP/manifest.json" --ticked "$FORCE_TICKED"
+
       - name: Deploy functions
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
-          FORCE: ${{ inputs.force && '--force' || '' }}
+          FORCE: ${{ steps.plan.outputs.force }}
         # firebase-tools is pinned (same version as the repo's rules tooling; supports the nodejs24 runtime).
-        # No --force by default: removing a function or adding a retry policy stops the deploy with a clear
-        # message instead of happening silently. Re-run from Actions with "force" ticked when that is intended.
+        # $FORCE is empty unless the plan step found nothing to delete or force was ticked.
         run: npx --yes firebase-tools@15.31.0 deploy --only functions --project plumb-467a0 --non-interactive $FORCE
