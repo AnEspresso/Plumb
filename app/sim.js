@@ -8949,7 +8949,7 @@ S('2.529.0 simple draws');
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
   t("the version says 2.620.0 and homeowner history leaves out deleted drafts",/^2\.620\.0 - Homeowner history leaves out deleted drafts$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.620.0'&&/CACHE\s*=\s*'plumb-v2\.620\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.622.0'&&/CACHE\s*=\s*'plumb-v2\.622\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9658,7 +9658,7 @@ try{
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
 t("11: version starts 2.620.0 - Homeowner history leaves out deleted drafts with no apostrophe, semicolon or backslash",/^2\.620\.0 - Homeowner history leaves out deleted drafts/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.620.0'&&/CACHE\s*=\s*'plumb-v2\.620\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.622.0'&&/CACHE\s*=\s*'plumb-v2\.622\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -12187,6 +12187,54 @@ await (async function(){
   $(`(function(){fnCall=__f8.fn;if(__f8.fb===undefined)delete window.firebase;else window.firebase=__f8.fb;qbRefreshStatus=__f8qrs;
     sessionStorage.removeItem(QB_FINISH_SS);document.getElementById('infoScrim').classList.remove('show');history.replaceState(null,'','/');
     delete window.__f8;delete window.__f8user;delete window.__f8reply;delete window.__f8qrs;return true;})()`);
+})();
+
+/* ════ F5 (launch audit; Peter 12/19/2026): a builder account delete keeps each house read-only for 90 days ════ */
+await (async function(){
+  $(`window.__f5={bill:Sync._bill,role:siteRoleFor,sess:state.session,cp:typeof clientProj==='function'?clientProj:null,fn:fnCall,projs:state.projects};true`);
+  try{
+    const W=JSON.parse($("JSON.stringify({t:RETIRE_WORDS.title,d:RETIRE_WORDS.download,r:RETIRE_WORDS.refused,m:RETIRE_WORDS.del.mail,b:RETIRE_WORDS.backup.label})"));
+    /* the delete sheet: kept 90 days, emails at 30 and 7, a download for each house; the old erase line is gone */
+    $(`state.projects=(state.projects||[]).concat([{id:'f5h',street:'12 Oak Lane',items:[],logs:[],selections:[],invoices:[],payments:[],docs:[]}]);
+      state.session=Object.assign({},state.session||{},{role:'builder'});siteRoleFor=function(p){return p&&p.__r||'builder';};true`);
+    $("if(!document.getElementById('delAcctBody')){var d=document.createElement('div');d.id='delAcctBody';document.body.appendChild(d);}renderDelAcct({ownedSites:['12 Oak Lane'],ownedIds:['f5h'],keepDays:90,memberSites:0});true");
+    const del=$("document.getElementById('delAcctBody').innerHTML");const delT=$("document.getElementById('delAcctBody').textContent");
+    t('F5 the delete sheet says the house is kept read-only for 90 days, then erased',/not erased today/.test(delT)&&/For 90 days/.test(delT)&&/nobody can change it/.test(delT)&&/erased for good/.test(delT),delT);
+    t('F5 the delete sheet no longer says the house is removed for all members',!/permanently removes|for all members/.test(delT));
+    t('F5 the delete sheet promises the 30 and 7 day emails and no crew email',delT.indexOf(W.m)>=0&&/30 days and 7 days/.test(W.m)&&/Crews are not emailed/.test(W.m));
+    t('F5 the delete sheet offers a download for each house',/houseExportMenu\('f5h'\)/.test(del),del.slice(0,300));
+    /* the builder export menu: PDF copies plus the JSON backup */
+    t('F5 the builder export menu offers the JSON backup next to the PDF',$("houseExportMenu.toString().indexOf('houseBackupJson(pid)')")>=0&&$("houseExportMenu.toString().indexOf(\"houseExportPrint(pid,'builder')\")")>=0);
+    $(`window.__f5calls=[];fnCall=function(n,d){__f5calls.push([n,d]);return Promise.resolve({ok:true,json:'{"format":"siteplumb-house-backup"}'});};
+      window.__f5canGate=canGate;canGate=function(){return true;};URL.createObjectURL=URL.createObjectURL||function(){return 'blob:x';};URL.revokeObjectURL=URL.revokeObjectURL||function(){};true`);
+    t('F5 the JSON backup asks the server for this house',await $("houseBackupJson('f5h')")===true&&$("JSON.stringify(__f5calls)")===JSON.stringify([['houseExport',{siteId:'f5h'}]]),$("JSON.stringify(__f5calls)"));
+    $("canGate=__f5canGate;true");
+    /* the house after the builder left: read-only banner by role, with billing off */
+    $(`Sync._bill={f5h:{org:null,open:false,retired:true,at:Date.now(),purgeAt:Date.UTC(2027,2,20,12)},f5o:{org:'o1',open:true}};
+      window.__f5bl=billLive;billLive=function(){return false;};true`);
+    const ho=$("billHouseBannerHTML({id:'f5h',__r:'client'})"),cr=$("billHouseBannerHTML({id:'f5h',__r:'sub'})");
+    t('F5 the homeowner sees the read-only banner with the date and a download of their copy',ho.indexOf(W.t)>=0&&/March 20, 2027/.test(ho)&&ho.indexOf(W.d)>=0&&/houseExportPrint\('f5h','client'\)/.test(ho),ho);
+    t('F5 a crew sees the read-only banner and no download',cr.indexOf(W.t)>=0&&/Changes are off/.test(cr)&&!/houseExport/.test(cr),cr);
+    t('F5 no money or plan words on the kept-house banner',!/\$|plan|price|subscri/i.test(ho+cr));
+    t('F5 an ordinary house shows no banner',$("billHouseBannerHTML({id:'f5o'})")==='');
+    t('F5 the kept house counts as read-only, so no new code and a refused save says why',$("billReadOnly('f5h')")===true&&$("houseRetired('f5h')")===true&&$("houseRetired('f5o')")===false);
+    $("window.__f5am=appMode;appMode=function(){return 'real';};true");
+    t('F5 a crew save refused on the kept house gets the read-only word',$("billRefusedWord('f5h','sub')")===W.r);
+    t('F5 no new invite on the kept house',$("billInviteBlocked('f5h')")===true);
+    $("appMode=__f5am;billLive=__f5bl;true");
+    /* the homeowner copy of a kept house leaves out everything private */
+    $(`window.__f5p={id:'f5h',street:'12 Oak Lane',stages:[],stageDone:{},selections:[],invoices:[],payments:[],docs:[],
+        items:[{id:'n1',cap:'Footings poured',t:1765000000000,share:true},{id:'n2',cap:'Crew paid for framing',t:1765000001000},{id:'n3',cap:'Margin note',t:1765000002000,photoId:'ph9'}],
+        logs:[{date:'2026-12-01',text:'Rain day',share:true},{date:'2026-12-02',text:'Internal crew pay talk'}],
+        costs:[{id:'k1',label:'Framing crew pay',amount:4500}],draws:[{id:'d1',title:'Rough-in draw',amountC:2000000}]};
+      state.session=Object.assign({},state.session||{},{role:'client'});true`);
+    const hp=$("JSON.stringify(houseExportParts(__f5p,'builder'))");
+    t('F5 the homeowner copy is the homeowner copy even when the builder copy is asked for',JSON.parse(hp).who==='client');
+    t('F5 the homeowner copy shows what was shared',/Footings poured/.test(hp)&&/Rain day/.test(hp),hp.slice(0,300));
+    t('F5 the homeowner copy never shows crew pay, costs, payment stages, team notes or unshared photos',!/Crew paid|Framing crew pay|Rough-in draw|Margin note|Internal crew pay|Team only|ph9/.test(hp),hp);
+  }catch(e){t('F5 the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+  $(`(function(){Sync._bill=__f5.bill;siteRoleFor=__f5.role;state.session=__f5.sess;fnCall=__f5.fn;state.projects=__f5.projs;
+    var d=document.getElementById('delAcctBody');if(d)d.innerHTML='';delete window.__f5;delete window.__f5p;delete window.__f5calls;return true;})()`);
 })();
 
 /* ════ REPORT ════ */
