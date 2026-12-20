@@ -8948,8 +8948,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.620.0 and homeowner history leaves out deleted drafts",/^2\.620\.0 - Homeowner history leaves out deleted drafts$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.620.0'&&/CACHE\s*=\s*'plumb-v2\.620\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.624.0 and buttons now have 12 point corners",/^2\.624\.0 - Buttons now have 12 point corners$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.624.0'&&/CACHE\s*=\s*'plumb-v2\.624\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9655,10 +9655,18 @@ try{
   t('2.569.0 Field Notes: the i still opens and closes the same hint, with its five lines',o1===false&&o2===true&&hint.querySelectorAll('div b').length===5&&/Note[\s\S]*Leak[\s\S]*Damage[\s\S]*Decision[\s\S]*Punch/.test(hint.textContent));
 }catch(e){t('2.569.0 Field Notes info icon: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
 
+// Button corners: one token, 12px (Peter's 12/1 decision), and the shared .btn uses it. Cards and sheets keep --r.
+try{
+  const htmlSrc=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8');
+  const tok=htmlSrc.match(/--r-btn:\s*(\d+)px/);
+  const base=htmlSrc.match(/\n\.btn\{[^}]*\}/);
+  t('button corners: --r-btn is 12px and the base .btn uses it, cards keep --r',!!tok&&tok[1]==='12'&&!!base&&/border-radius:var\(--r-btn\)/.test(base[0])&&/--r:16px/.test(htmlSrc));
+}catch(e){t('button corners: the check ran ('+String(e&&e.message).slice(0,100)+')',false);}
+
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.620.0 - Homeowner history leaves out deleted drafts with no apostrophe, semicolon or backslash",/^2\.620\.0 - Homeowner history leaves out deleted drafts/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.620.0'&&/CACHE\s*=\s*'plumb-v2\.620\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
+t("11: version starts 2.624.0 - Buttons now have 12 point corners with no apostrophe, semicolon or backslash",/^2\.624\.0 - Buttons now have 12 point corners/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.624.0'&&/CACHE\s*=\s*'plumb-v2\.624\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
