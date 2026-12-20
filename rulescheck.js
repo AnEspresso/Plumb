@@ -1871,6 +1871,46 @@ async function main() {
   await INV('#15 items: homeowner DENIED handing their note to someone else [gap today]', setDoc(doc(db.client, 'sites/liveD/items/iHome'), rowD({ id: 'iHome', cap: 'x', by: 'You' })), false);
   await INV('#15 items: crew still edits their own note', setDoc(doc(db.sub, 'sites/liveD/items/iCrew'), rowD({ id: 'iCrew', cap: 'crew edit', by: 'Clearwater Plumbing' })), true);
   await INV('#15 items: builder still edits the homeowner\'s note', setDoc(doc(db.builder, 'sites/liveD/items/iHome'), rowD({ id: 'iHome', cap: 'builder edit', by: 'Ana Ruiz' })), true);
+  /* F4 rules (launch audit 2026-12-16, PR #335 rules follow-up, Peter 12/20): a note is never deleted from a phone. The app
+     (2.621.0) moves it to Recently deleted with a merge save that marks it (deletedAt, deletedBy, deletedByUid) and shares
+     it with no one (see: []), photo kept. The server's nightly purge (Admin SDK, past the rules) removes it after 90 days.
+     Before this, any builder on the house could hard-delete a homeowner's note and the server removed its photos at once.
+     A crew or homeowner never marks or unmarks a note: that is the builder's Recently deleted. */
+  {
+    const F4 = (id, over) => Object.assign({ id, cap: 'Scratch on the stair rail', by: 'Ana Ruiz', byUid: U.client, see: ['ho'], photoId: 'ph' + id }, over);
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      for (const id of ['f4Home', 'f4Home2', 'f4Own'])
+        await setDoc(doc(sdb, `sites/liveD/items/${id}`), { data: F4(id), updatedAt: 1, updatedBy: 'seed', updatedByUid: U.client });
+      await setDoc(doc(sdb, 'sites/liveD/items/f4Crew'), { data: F4('f4Crew', { by: 'Clearwater Plumbing', byUid: U.sub, see: ['crew:Clearwater Plumbing'] }), updatedAt: 1, updatedBy: 'seed', updatedByUid: U.sub });
+    });
+    const binMark = (who, whoUid) => ({ deletedAt: 1797000000000, deletedBy: who, deletedByUid: whoUid, see: [] });
+    const save = (d, id, data, byUid) => setDoc(doc(d, `sites/liveD/items/${id}`), { data, updatedAt: 3, updatedBy: 'dev', updatedByUid: byUid }, { merge: true });
+    const onServer = async (id) => { let r; await testEnv.withSecurityRulesDisabled(async (ctx) => { r = (await getDoc(doc(ctx.firestore(), `sites/liveD/items/${id}`))).data(); }); return r; };
+    await INV_RULE('F4 a builder who is not the owner DENIED hard-deleting a homeowner note', deleteDoc(doc(db.builder2, 'sites/liveD/items/f4Home')));
+    await INV_RULE('F4 the owner DENIED hard-deleting a homeowner note too', deleteDoc(doc(db.builder, 'sites/liveD/items/f4Home2')));
+    await INV_RULE('F4 the owner DENIED hard-deleting a crew note', deleteDoc(doc(db.builder, 'sites/liveD/items/f4Crew')));
+    await INV('F4 ... and the note and its photo are still there', onServer('f4Home').then(r => { if (!r || r.data.photoId !== 'phf4Home') throw new Error(JSON.stringify(r)); }), true);
+    await INV('F4 the same builder moves it to Recently deleted (marked, shared with no one, photo kept)', save(db.builder2, 'f4Home', binMark('Pat PM', U.builder2), U.builder2), true);
+    await INV('F4 ... on the server it is marked and keeps its photo', onServer('f4Home').then(r => {
+      if (!r || r.data.deletedAt !== 1797000000000 || r.data.deletedByUid !== U.builder2 || r.data.photoId !== 'phf4Home' || r.data.see.length !== 0) throw new Error(JSON.stringify(r)); }), true);
+    await INV('F4 ... and the homeowner can no longer read it', getDoc(doc(db.client, 'sites/liveD/items/f4Home')), false);
+    await INV('F4 the soft delete as an update (data.deletedAt, deletedBy, deletedByUid, see) is allowed too', updateDoc(doc(db.builder2, 'sites/liveD/items/f4Home2'),
+      { 'data.deletedAt': 1797000000000, 'data.deletedBy': 'Pat PM', 'data.deletedByUid': U.builder2, 'data.see': [], updatedAt: 3, updatedByUid: U.builder2 }), true);
+    await INV('F4 a builder restores it (mark cleared to null, shared again)', save(db.builder, 'f4Home', { deletedAt: null, deletedBy: null, deletedByUid: null, see: ['ho'] }, U.builder), true);
+    await INV('F4 ... and the homeowner reads it again', getDoc(doc(db.client, 'sites/liveD/items/f4Home')), true);
+    await INV_RULE('F4 the homeowner DENIED hard-deleting their own note', deleteDoc(doc(db.client, 'sites/liveD/items/f4Own')));
+    await INV_RULE('F4 the crew DENIED hard-deleting its own note', deleteDoc(doc(db.sub, 'sites/liveD/items/f4Crew')));
+    /* Optional item 3 of the follow-up: the mark is the builder's. A merge edit of an existing note is INV_LOGIC's case
+       (the emulator's first pass walks every branch to the limit; the proof is the real pass ending in false). */
+    await INV_LOGIC('F4 the homeowner DENIED marking their own note deleted', save(db.client, 'f4Own', { deletedAt: 1797000000000, deletedBy: 'Ana Ruiz', deletedByUid: U.client }, U.client));
+    await INV_LOGIC('F4 the crew DENIED marking its own note deleted', save(db.sub, 'f4Crew', { deletedAt: 1797000000000 }, U.sub));
+    await INV_RULE('F4 the homeowner DENIED adding a note that is already marked deleted', setDoc(doc(db.client, 'sites/liveD/items/f4New'), rowD(F4('f4New', { deletedAt: 1797000000000 }))));
+    await INV('F4 the homeowner still edits their own note', save(db.client, 'f4Own', { cap: 'Scratch on the stair rail, left side' }, U.client), true);
+    await INV('F4 the crew still edits its own note', save(db.sub, 'f4Crew', { cap: 'Rail patched' }, U.sub), true);
+    await INV('F4 the builder marks the crew note deleted', save(db.builder, 'f4Crew', binMark('You', U.builder), U.builder), true);
+    await INV_LOGIC('F4 the crew DENIED taking the mark off its own note', save(db.sub, 'f4Crew', { deletedAt: null }, U.sub));
+  }
   /* #18: only the owner deletes a house */
   await INV('#18 house: builder who is not the owner DENIED setting meta.deleted [gap today]', updateDoc(doc(db.builder2, 'sites/liveD'), { 'meta.deleted': 1791200000000 }), false);
   await INV('#18 house: crew DENIED setting meta.deleted', updateDoc(doc(db.sub, 'sites/liveD'), { 'meta.deleted': 1791200000000 }), false);

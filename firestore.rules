@@ -1072,6 +1072,12 @@ service cloud.firestore {
             && n.toSet().hasAll(o.toSet())
             && n.toSet().difference(o.toSet()).hasOnly([myTag()]);
         }
+        /* F4 (launch audit 2026-12-16, Peter 12/20): Recently deleted is the builder's. A builder marks a note deleted
+           (data.deletedAt, deletedBy, deletedByUid) and clears the mark to restore it. A crew or homeowner never adds,
+           changes or clears the mark, on a new note or their own. Each is called last on its branch, so a write that is
+           not a crew's or homeowner's own note never reaches it (the 1,000-expression budget). */
+        function binNewOk() { return !recNew().keys().hasAny(['deletedAt', 'deletedBy', 'deletedByUid']); }
+        function binKeptOk() { return !recNew().diff(rec()).affectedKeys().hasAny(['deletedAt', 'deletedBy', 'deletedByUid']); }
         /* 2.527.0: bkho/{id} is the homeowner's copy of a booking: who, which
            trade, which days, its status. Nothing else (no packet link, no note,
            no crew phone). A builder writes it; the homeowner reads it. */
@@ -1173,8 +1179,8 @@ service cloud.firestore {
             && selNoMoney()
             && (sRole() == 'builder' || (f1Key(recNew()) && f1Shape(recNew())))   /* F1 (2.612.0): a crew's or homeowner's note or log */
             && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invCreateOk() && drawShapeOk())
-                || (sRole() == 'sub' && recordColl in ['items','logs'] && ownNewOk() && seeNewOk())   /* 2.575.0 (S3, S4) */
-                || (sRole() == 'client' && clientItemNewOk() && seeNewOk())))
+                || (sRole() == 'sub' && recordColl in ['items','logs'] && ownNewOk() && seeNewOk() && binNewOk())   /* 2.575.0 (S3, S4) */
+                || (sRole() == 'client' && clientItemNewOk() && seeNewOk() && binNewOk())))
           : shutCreateOk());   /* MB6: a read-only house takes a payment record from a builder with money, nothing else */
 
         allow update: if signedIn() && sScoped() && (sOpen()
@@ -1182,9 +1188,9 @@ service cloud.firestore {
             && selNoMoney()
             && (sRole() == 'builder' || !(recordColl in ['items', 'logs']) || (f1Key(recNew()) && f1Shape(recNew())))   /* F1 (2.612.0) */
             && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invUpdateOk() && pmtUpdateOk() && drawShapeOk() && drawLockOk())
-                || (sRole() == 'sub' && crewItemOk() && seeKeptOk())
+                || (sRole() == 'sub' && crewItemOk() && seeKeptOk() && binKeptOk())
                 || (sRole() == 'sub' && crewBkRespOk())
-                || (sRole() == 'client' && recordColl == 'items' && crewItemOk() && seeKeptOk())   /* #15: own notes only; 2.527.0: tags kept */
+                || (sRole() == 'client' && recordColl == 'items' && crewItemOk() && seeKeptOk() && binKeptOk())   /* #15: own notes only; 2.527.0: tags kept; F4: mark kept */
                 || (sRole() == 'client' && clientSelOk())
                 || (sRole() == 'client' && clientInvOk())))
           : shutUpdateOk());   /* MB6: a read-only house takes only the close-out (payments, voids, freeing what a void billed) */
@@ -1192,6 +1198,7 @@ service cloud.firestore {
         allow delete: if signedIn() && sScoped() && sOpen() && !newColl()
           && sRole() == 'builder' && (!moneyColl() || moneyOk())
           && recordColl != 'pmts'                                              /* A2 M-5: never deleted */
+          && recordColl != 'items'   /* F4 (Peter 12/20): a note goes to Recently deleted (an update); only the nightly purge (Admin SDK) deletes it */
           && (recordColl != 'draws' || rec().get('status', 'open') != 'billed')   /* 2.529.0: a billed stage is never deleted */
           && (recordColl != 'inv' || rec().get('status', 'draft') == 'draft');   /* A2 M-3: only a never-sent draft */
 
