@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.623.0 - Homeowner answers no longer change builder spec lines';
+const SIM_VERSION='2.624.0 - Button corners and taps, and half-typed Field Notes kept';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -9383,6 +9383,27 @@ t('F1 a day log whose date is not a date is not taken',!$("P().logs.some(functio
 $("__bs.fire('bsC','logs',[{key:'d20261202',data:{date:'2026-12-02',t:9,text:'drywall day',share:false}}]);true");
 t('F1 a normal day log is still taken',$("P().logs.some(function(l){return l.text==='drywall day'&&l.date==='2026-12-02';})"));
 t('F1 nothing from the pull ran as script',$("window.__f1x===undefined&&window.__f1y===undefined&&window.__f1z===undefined&&window.__f1w===undefined"));
+/* Audit follow-up 8 (PR 333): a record left out on a pull leaves one quiet line in the Workbench event log, so a real record
+   that fails the check does not vanish with no sign. One line per pull, nothing when every record was taken, no words on screen. */
+const f1Skips=()=>JSON.parse($("JSON.stringify((state.eventLog||[]).filter(function(e){return e.type==='syncSkipped';}))"));
+const f1Rec=(key,extra)=>({key:key,data:Object.assign({id:key,cap:'crew note '+key,area:'Whole House',crew:'Framing',issue:false,sw:'dove',t:9,day:0,share:false,by:'Pat'},extra||{})});
+const f1Before=f1Skips().length;
+$(TON);
+$("__bs.fire('bsC','items',"+JSON.stringify([f1Rec('f1doc2',{id:'76x'}),f1Rec('bad id;x'),f1Rec('76',{id:76,photoUrl:'https://evil.test/a.jpg'}),f1Rec('77',{id:77})])+");true");
+const f1Toasts=JSON.parse($(TOFF));
+const f1After=f1Skips();
+t('F1 a pull that leaves records out writes one line in the event log',f1After.length===f1Before+1,JSON.stringify(f1After.slice(f1Before)));
+const f1Line=(f1After[f1After.length-1]||{}).detail||'';
+t('F1 the line counts the records left out and the one kept without a bad part',/^2 records skipped, 1 record kept with a part left off \(items, house bsC\)$/.test(f1Line),f1Line);
+t('F1 the good records in that pull are still taken',f1Has('76')&&f1Has('77')&&!f1Has('76x'),$("JSON.stringify(P().items.map(function(i){return i.id;}))"));
+t('F1 a record left out puts no words on the screen',f1Toasts.length===0,JSON.stringify(f1Toasts));
+$("__bs.fire('bsC','logs',[{key:'d20261203x',data:{date:'2026-12-03',t:9,text:'wrong number',share:false}}]);true");
+const f1Log=f1Skips();
+t('F1 a day log left out writes its own one line',f1Log.length===f1Before+2&&(f1Log[f1Log.length-1]||{}).detail==='1 record skipped (logs, house bsC)',JSON.stringify(f1Log.slice(f1Before)));
+const f1Clean=f1Skips().length;
+$("__bs.fire('bsC','items',"+JSON.stringify([f1Rec('78',{id:78}),f1Rec('79',{id:79,photoUrl:STORE})])+");true");
+$("__bs.fire('bsC','logs',[{key:'d20261204',data:{date:'2026-12-04',t:9,text:'trim day',share:false}}]);true");
+t('F1 a pull where every record is taken writes nothing in the event log',f1Skips().length===f1Clean&&f1Has('78')&&f1Has('79'),JSON.stringify(f1Skips().slice(f1Clean)));
 S('bad-signal');
 
 // put everything back
@@ -9707,6 +9728,14 @@ try{
   $("toggleFieldHint({stopPropagation:function(){}})");const o1=hint.hidden;$("toggleFieldHint({stopPropagation:function(){}})");const o2=hint.hidden;
   t('2.569.0 Field Notes: the i still opens and closes the same hint, with its five lines',o1===false&&o2===true&&hint.querySelectorAll('div b').length===5&&/Note[\s\S]*Leak[\s\S]*Damage[\s\S]*Decision[\s\S]*Punch/.test(hint.textContent));
 }catch(e){t('2.569.0 Field Notes info icon: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+
+// Button corners: one token, 12px (Peter's 12/1 decision), and the shared .btn uses it. Cards and sheets keep --r.
+try{
+  const htmlSrc=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8');
+  const tok=htmlSrc.match(/--r-btn:\s*(\d+)px/);
+  const base=htmlSrc.match(/\n\.btn\{[^}]*\}/);
+  t('button corners: --r-btn is 12px and the base .btn uses it, cards keep --r',!!tok&&tok[1]==='12'&&!!base&&/border-radius:var\(--r-btn\)/.test(base[0])&&/--r:16px/.test(htmlSrc));
+}catch(e){t('button corners: the check ran ('+String(e&&e.message).slice(0,100)+')',false);}
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
@@ -10846,11 +10875,20 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
   t('run 5 · on-screen words keep the curly apostrophe (no straight one in a visible sentence)',straight.length===0,straight.slice(0,4).join(' | '));
   t('C12 words kept in quoted strings keep the curly apostrophe too (escaped straight ones in plumb.html)',straightWide.length===0,straightWide.slice(0,4).join(' | '));
   t('C12 the crew packet page (p.html) keeps the curly apostrophe',straightP.length===0,straightP.slice(0,4).join(' | '));
-  /* 4 · the controls found under 44px carry an invisible tap area (qa-tapsize.js measures it in a real browser) */
+  /* 4 · the controls found under 44px carry an invisible tap area (qa-tapsize.js measures it in a real browser; a button needs 48px, only a named tight grid may stop at 44) */
   t('run 5 · the tap-area rule exists, and the Example bar, the selection status dots and Void payment use it',
-    /\.hit44::after\{content:"";position:absolute;top:var\(--ht,-14px\)/.test(SRC)&&(SRC.match(/class="hit44" data-r=/g)||[]).length===3&&/class="exc-reset hit44"/.test(SRC)&&/class="exc-exit hit44"/.test(SRC)&&/<div class="dot hit44">\$\{chk\}<\/div>/.test(SRC)&&/class="hit44 ml-2 fs-xs c-clay[^"]*">Void payment/.test(SRC));
+    /\.hit44::after\{content:"";position:absolute;top:var\(--ht,-17px\)/.test(SRC)&&(SRC.match(/class="hit44" data-r=/g)||[]).length===3&&/class="exc-reset hit44"/.test(SRC)&&/class="exc-exit hit44"/.test(SRC)&&/<div class="dot hit44">\$\{chk\}<\/div>/.test(SRC)&&/class="hit44 ml-2 fs-xs c-clay[^"]*">Void payment/.test(SRC));
   t('C13 the homeowner Hide and the crew calendar month buttons carry the tap area (qa-tapsize.js measures them)',
     /class="sec-act hit44" onclick="toggleClientMoney\(\)"/.test(SRC)&&/<button class="hit44" onclick="calNav\(-1\)">/.test(SRC)&&/<button class="today hit44" onclick="calToday\(\)">/.test(SRC)&&/<button class="hit44" onclick="calNav\(1\)">/.test(SRC));
+  /* Duet North Star follow-up 1: buttons and primary actions are held to 48px; the 44px floor is only for the named tight grids */
+  {
+    let q=null,err='';try{q=require('./qa-tapsize.js');}catch(e){err=String(e&&e.message);}
+    t('North Star follow-up 1 · the tap-size check holds buttons to 48px and the 44px floor only to named tight grids',
+      !!q&&q.MIN_BUTTON>=47.5&&q.MIN_GRID<47.5&&Array.isArray(q.TIGHT_GRIDS)&&q.TIGHT_GRIDS.length>=1
+      &&q.TARGETS.every(T=>T.floor===44?q.TIGHT_GRIDS.indexOf(T.name)>=0:T.floor===undefined)
+      &&q.TIGHT_GRIDS.every(n=>q.TARGETS.some(T=>T.name===n&&T.floor===44))
+      &&q.TARGETS.filter(T=>/Hide|calendar|Void payment|Example bar/.test(T.name)).every(T=>T.floor===undefined),err);
+  }
   t('run 5 · the sign-in messages use the dash the rest of the app uses, not a hyphen between words',!/Tap it to confirm - check|work - without it|New link sent - check|Email confirmed - thank/.test(SRC));
 }
 
@@ -12009,6 +12047,73 @@ await (async function(){
   await wait(400);
   $("history.pushState=__c8.orig;delete window.__c8;true");
   t('C8 the guard did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/BackGuard|closeTopLayer|pushState/),$("__thrown.slice(-3).join('|')"));
+})();
+
+S('A8 a half-typed Field Note survives Back and a tap outside');
+await (async function(){
+  /* Duet North Star audit follow-up 5: a stray Android Back or a tap outside the Field Notes sheet used to wipe a note typed with
+     cold thumbs. Back, a tap outside, a pull down and Escape now keep the words (and the label) and Field Notes opens with them
+     again. Cancel and a Send clear them, and so does signing out. */
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const open=id=>{const e=el(id);return !!(e&&e.classList.contains('show'));};
+  const back=async()=>{$("history.back();true");await wait(150);};
+  const cap=()=>el('caption').value;
+  const kindOn=()=>$("(document.querySelector('#fieldKindChips .chip.on')||{dataset:{}}).dataset.k||''");
+  asBuilder();
+  $("if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");await wait(450);
+  /* Back */
+  $("openFieldNote()");await wait(60);
+  setVal('caption','Leak under the kitchen sink, shutoff is stuck');
+  $("pickFieldKind('leak')");
+  await back();
+  t('A8 Back closes the Field Notes sheet',!open('sheet'));
+  await wait(450);
+  $("openFieldNote()");await wait(60);
+  t('A8 after Back, Field Notes opens with the typed words',cap()==='Leak under the kitchen sink, shutoff is stuck',cap());
+  t('A8 after Back, the label picked is still on',kindOn()==='leak',kindOn());
+  /* a tap outside */
+  setVal('caption','Second try, tap outside');
+  $("document.getElementById('scrim').click();true");await wait(450);
+  t('A8 a tap outside closes the sheet',!open('sheet'));
+  $("openFieldNote()");await wait(60);
+  t('A8 after a tap outside, the typed words are still there',cap()==='Second try, tap outside',cap());
+  /* Escape */
+  setVal('caption','Third try, Escape');
+  $("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true");await wait(450);
+  $("openFieldNote()");await wait(60);
+  t('A8 after Escape, the typed words are still there',cap()==='Third try, Escape',cap());
+  /* Cancel clears */
+  $("document.getElementById('sheetCancelBtn').click();true");await wait(450);
+  $("openFieldNote()");await wait(60);
+  t('A8 Cancel throws the draft away on purpose',cap()===''&&kindOn()!=='leak',cap()+'|'+kindOn());
+  /* Back with nothing typed leaves nothing behind, and a draft emptied by hand is gone */
+  await back();await wait(450);
+  $("openFieldNote()");await wait(60);
+  t('A8 Back with nothing typed opens clean',cap()==='',cap());
+  setVal('caption','Typed then emptied');await back();await wait(450);
+  $("openFieldNote()");await wait(60);setVal('caption','');await back();await wait(450);
+  $("openFieldNote()");await wait(60);
+  t('A8 a note emptied by hand does not come back',cap()==='',cap());
+  /* Send clears */
+  setVal('caption','Sent note, should not return');
+  $("save()");await wait(450);
+  t('A8 Send closes the sheet',!open('sheet'));
+  $("openFieldNote()");await wait(60);
+  t('A8 after Send, Field Notes opens clean',cap()==='',cap());
+  /* the draft is only for Field Notes: a daily log entry does not pick it up */
+  setVal('caption','Half a field note');await back();await wait(450);
+  $("openSheet(true)");await wait(60);
+  t('A8 the daily log sheet does not borrow the Field Notes draft',cap()!=='Half a field note',cap());
+  $("closeSheet()");await wait(450);
+  $("openFieldNote()");await wait(60);
+  t('A8 the draft was still waiting for Field Notes',cap()==='Half a field note',cap());
+  /* signing out drops it so the next person on the phone does not see it */
+  await back();await wait(450);
+  $("fnDraftClear();true");
+  $("openFieldNote()");await wait(60);
+  t('A8 clearing the draft (sign out) opens Field Notes clean',cap()==='',cap());
+  $("closeSheet()");await wait(450);
+  t('A8 the draft code did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/fnDraft|closeSheet|openFieldNote/),$("__thrown.slice(-3).join('|')"));
 })();
 
 S('MB8 an ended QuickBooks connection asks to connect again');
