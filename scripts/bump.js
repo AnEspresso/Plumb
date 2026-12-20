@@ -6,7 +6,9 @@
  *                   comment after it (the note defaults to the subtitle), and APP_VERSION (the build number)
  *                   goes up (never down: the later of the clock and the old number plus one hour), and
  *                   SW_CACHE_EXPECTED becomes plumb-v<version> (the sim and releaseCheck need it equal to the sw.js CACHE);
- *   app/sw.js       CACHE becomes plumb-v<version>.
+ *   app/sw.js       CACHE becomes plumb-v<version>;
+ *   app/sim.js      SIM_VERSION becomes '<version> - <subtitle>' when the file has that line (12/20/2026: the pin used to be
+ *                   moved by hand, and a stale pin cost a whole fix run, #337 to #338). A copy without app/sim.js is fine.
  * app/index.html is not committed any more: scripts/build-site.sh makes it from app/plumb.html when the site is built.
  * It refuses, and writes nothing, if the version is not x.y.z or not greater than the current one, or if the
  * text has an apostrophe, semicolon, backslash or double quote (the sim refuses those in the version string)
@@ -16,7 +18,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { VERSION_RE, PLUMB_VERSION_RE, APP_VERSION_RE, CACHE_RE, SW_EXPECTED_RE, cmpVersion } = require('./lib/release.js');
+const { VERSION_RE, PLUMB_VERSION_RE, APP_VERSION_RE, CACHE_RE, SW_EXPECTED_RE, SIM_VERSION_RE, cmpVersion } = require('./lib/release.js');
 
 const HOUR = 3600000;
 
@@ -52,8 +54,11 @@ function bump({ root, version, subtitle, note, now }) {
 
   const plumbPath = path.join(root, 'app', 'plumb.html');
   const swPath = path.join(root, 'app', 'sw.js');
-  let plumb, sw;
+  const simPath = path.join(root, 'app', 'sim.js');
+  let plumb, sw, sim = null;
   try { plumb = fs.readFileSync(plumbPath, 'utf8'); sw = fs.readFileSync(swPath, 'utf8'); } catch (e) { return fail('could not read the app files: ' + e.message); }
+  try { sim = fs.readFileSync(simPath, 'utf8'); } catch (e) { sim = null; }
+  const simPinned = sim != null && SIM_VERSION_RE.test(sim);
 
   const pm = PLUMB_VERSION_RE.exec(plumb);
   if (!pm) return fail('app/plumb.html has no PLUMB_VERSION line in the form const PLUMB_VERSION=\'x.y.z - subtitle\';');
@@ -84,7 +89,9 @@ function bump({ root, version, subtitle, note, now }) {
 
   writeAtomic(plumbPath, out);
   writeAtomic(swPath, newSw);
-  return { ok: true, version, appVersion: build, files: ['app/plumb.html', 'app/sw.js'] };
+  const files = ['app/plumb.html', 'app/sw.js'];
+  if (simPinned) { writeAtomic(simPath, sim.replace(SIM_VERSION_RE, () => `const SIM_VERSION='${version} - ${subtitle}';`)); files.push('app/sim.js'); }
+  return { ok: true, version, appVersion: build, files };
 }
 
 function main(argv) {
@@ -96,7 +103,7 @@ function main(argv) {
   const r = bump({ root: process.env.BUMP_ROOT || path.join(__dirname, '..'), version, subtitle, note, now: new Date() });
   if (!r.ok) { console.error('bump refused: ' + r.error + '. Nothing was changed.'); return 1; }
   console.log(`bumped to ${r.version} (build ${r.appVersion}). Changed: ${r.files.join(', ')}`);
-  console.log('Still by hand: the sim line that pins the version (section "11: version and cache" in app/sim.js).');
+  if (!r.files.includes('app/sim.js')) console.log('Still by hand: the sim line that pins the version (no const SIM_VERSION line was found in app/sim.js).');
   return 0;
 }
 

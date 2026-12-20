@@ -72,6 +72,14 @@ const run = () => ({
 let g = d.buildDigest(run());
 t('the digest names the run, the time and the counts', /Overnight run done at 5:41 AM/.test(g.text) && /4 of 5 items finished/.test(g.text) && /3 are ready to merge/.test(g.text) && /1 needs your decision/.test(g.text) && /1 was not started/.test(g.text), g.text.split('\n').slice(0, 3).join(' | '));
 t('merge order lists the ready items in run order and says item 2 sits on item 1', /Merge in this order: 1, then 2, then 4/.test(g.text) && /item 2 sits on top of item 1/i.test(g.text), g.text.slice(0, 500));
+t('a stack of ready app items says one merge of the top takes it all (recommended), and names what to close', /One merge takes the whole stack \(recommended\):\*\* item 2 already carries item 1\. Merge item 2 only, then close item 1: one merge, one version, no catch-up runs\./.test(g.text), g.text.slice(0, 900));
+t('an item that is not stacked gets no one-merge line of its own', !/item 4 already carries/.test(g.text) && (g.text.match(/One merge takes the whole stack/g) || []).length === 1);
+{
+  const r3 = run(); r3.items[3] = Object.assign({}, r3.items[3], { kind: 'app', stackedOn: 2 });
+  const g3 = d.buildDigest(r3);
+  t('a stack of three names the top and both under it', /item 4 already carries items 1 and 2\. Merge item 4 only, then close items 1 and 2:/.test(g3.text) && (g3.text.match(/One merge takes the whole stack/g) || []).length === 1, g3.text.slice(0, 900));
+}
+t('the one-merge line uses only plain words', !d.BANNED_RE.test((g.text.match(/One merge takes[^\n]*/) || [''])[0]));
 t('each item has its title, issue number, state and the four lines from its note', /1\. Next inspection date on the house page \(issue 212\)\. Ready, all checks green\./.test(g.text) && /What changed: the house page now shows/.test(g.text) && /Why: homeowners kept asking/.test(g.text) && /Claude recommends: merge\. Small and well tested\./.test(g.text) && /Your decision: merge yes or no\. Version 2\.594\.0\./.test(g.text));
 t('an item fixed on the second try says so', /Ready after one fix/.test(g.text) && /second try, on the stronger model, fixed it/i.test(g.text));
 t('an item that needs Peter says why and has no merge line', /3\. Daily log: weather line first \(issue 215\)\. Needs your decision\./.test(g.text) && /did not say whether homeowners see the weather line/.test(g.text));

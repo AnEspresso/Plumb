@@ -185,6 +185,16 @@ function buildDigest(run) {
     const order = ready.map((i) => i.n);
     const stacked = ready.filter((i) => i.stackedOn).map((i) => `item ${i.n} sits on top of item ${i.stackedOn}`);
     text.push('', `**Merge in this order: ${order.join(', then ')}.**${stacked.length ? ' ' + stacked.map((s, k) => (k === 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s)).join('. ') + '.' : ''}`);
+    // One merge for a stack (12/20/2026). The top of a stack already holds every item under it, so merging it alone lands
+    // them all with one version. Merging them one at a time leaves each later one a version clash with main (a catch-up).
+    const byN = new Map(ready.map((i) => [i.n, i]));
+    ready.filter((i) => i.stackedOn && !ready.some((j) => j.stackedOn === i.n)).forEach((top) => {
+      const under = []; let cur = byN.get(top.stackedOn);
+      while (cur && under.length < 20) { under.unshift(cur.n); cur = cur.stackedOn ? byN.get(cur.stackedOn) : null; }
+      if (!under.length) return;
+      const them = `${plural(under.length, 'item', 'items')} ${under.join(' and ')}`;
+      text.push('', `**One merge takes the whole stack (recommended):** item ${top.n} already carries ${them}. Merge item ${top.n} only, then close ${them}: one merge, one version, no catch-up runs. Merging them one at a time works too, and each later one then needs a short catch-up.`);
+    });
   }
   if (r.warning) text.push('', `**Heads up:** ${plainLine(r.warning).text}`);
 
