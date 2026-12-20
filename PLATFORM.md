@@ -2,6 +2,8 @@
 
 This file is app-neutral. A new app's repo copies it unchanged and keeps it current. It explains who does what, how a piece of work moves from Peter's idea to a merged pull request, and every way that movement can stall, with who gets told. Secrets are named here and never shown.
 
+A run reads this file only when its task touches the harness, alerts, workflows or the Grok side. A normal app feature or bug fix skips it, which saves about 10,000 tokens a run. `CLAUDE.md` carries that rule and `scripts/harness-tests/platformDoc.test.js` enforces it.
+
 ## The three parts
 
 1. **The Grok Bot coordinator, called Projects Manager (PM).** Peter's single voice. It writes briefs, starts Claude runs, hears the done ping, chains the next item, relays Peter's merge OKs and decisions, and keeps the run log and the problem file. It writes no code. Details are in "The Grok Bot side" below.
