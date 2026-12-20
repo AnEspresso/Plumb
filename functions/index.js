@@ -122,9 +122,9 @@ exports.qbCallback = onRequest(async (req, res) => {
 exports.qbStatus = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   const user = await requireUser(req, res); if (!user) return;
-  const snap = await db.collection('qb').doc(user.uid).get();
-  /* PM-44: env is always the server's mode; a connection made in the other mode reads as not connected */
-  res.json({ result: qbo.statusFor(snap.exists ? snap.data() : null) });
+  /* PM-44: env is always the server's mode; a connection made in the other mode reads as not connected.
+     MB8: checkedStatus refreshes a stale token first, so an expired or revoked connection reads as ended, not Connected. */
+  res.json({ result: await qbo.checkedStatus(db, user.uid) });
 });
 
 exports.qbDisconnect = onRequest(async (req, res) => {
