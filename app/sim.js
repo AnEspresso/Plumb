@@ -8948,8 +8948,8 @@ S('2.529.0 simple draws');
   // wording: version string and jargon
   const ver=String($('PLUMB_VERSION'));
   t('the version string has no apostrophe, semicolon or backslash',!/['";\\]/.test(ver),ver);
-  t("the version says 2.620.0 and homeowner history leaves out deleted drafts",/^2\.620\.0 - Homeowner history leaves out deleted drafts$/.test(ver));
-  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.620.0'&&/CACHE\s*=\s*'plumb-v2\.620\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+  t("the version says 2.626.0 and a half-typed Field Note stays when Back or a tap outside closes the sheet",/^2\.626\.0 - A half-typed Field Note stays when Back or a tap outside closes the sheet$/.test(ver));
+  t('the cache names match',$('SW_CACHE_EXPECTED')==='plumb-v2.626.0'&&/CACHE\s*=\s*'plumb-v2\.626\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
   t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
@@ -9657,8 +9657,8 @@ try{
 
 // 11. version and cache
 const v2=String($('PLUMB_VERSION'));
-t("11: version starts 2.620.0 - Homeowner history leaves out deleted drafts with no apostrophe, semicolon or backslash",/^2\.620\.0 - Homeowner history leaves out deleted drafts/.test(v2)&&!/['";\\]/.test(v2),v2);
-t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.620.0'&&/CACHE\s*=\s*'plumb-v2\.620\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800248400000);
+t("11: version starts 2.626.0 - A half-typed Field Note stays when Back or a tap outside closes the sheet with no apostrophe, semicolon or backslash",/^2\.626\.0 - A half-typed Field Note stays when Back or a tap outside closes the sheet/.test(v2)&&!/['";\\]/.test(v2),v2);
+t('11: cache names match and APP_VERSION went up',$('SW_CACHE_EXPECTED')==='plumb-v2.626.0'&&/CACHE\s*=\s*'plumb-v2\.626\.0'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&$('APP_VERSION')>1800277100000);
 
 // 12. words
 const region=(SRC.match(/const HOUSE_EXPORT_FOOT[\s\S]*?function renderInvoices/)||[''])[0];
@@ -11956,6 +11956,73 @@ await (async function(){
   await wait(400);
   $("history.pushState=__c8.orig;delete window.__c8;true");
   t('C8 the guard did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/BackGuard|closeTopLayer|pushState/),$("__thrown.slice(-3).join('|')"));
+})();
+
+S('A8 a half-typed Field Note survives Back and a tap outside');
+await (async function(){
+  /* Duet North Star audit follow-up 5: a stray Android Back or a tap outside the Field Notes sheet used to wipe a note typed with
+     cold thumbs. Back, a tap outside, a pull down and Escape now keep the words (and the label) and Field Notes opens with them
+     again. Cancel and a Send clear them, and so does signing out. */
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const open=id=>{const e=el(id);return !!(e&&e.classList.contains('show'));};
+  const back=async()=>{$("history.back();true");await wait(150);};
+  const cap=()=>el('caption').value;
+  const kindOn=()=>$("(document.querySelector('#fieldKindChips .chip.on')||{dataset:{}}).dataset.k||''");
+  asBuilder();
+  $("if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");await wait(450);
+  /* Back */
+  $("openFieldNote()");await wait(60);
+  setVal('caption','Leak under the kitchen sink, shutoff is stuck');
+  $("pickFieldKind('leak')");
+  await back();
+  t('A8 Back closes the Field Notes sheet',!open('sheet'));
+  await wait(450);
+  $("openFieldNote()");await wait(60);
+  t('A8 after Back, Field Notes opens with the typed words',cap()==='Leak under the kitchen sink, shutoff is stuck',cap());
+  t('A8 after Back, the label picked is still on',kindOn()==='leak',kindOn());
+  /* a tap outside */
+  setVal('caption','Second try, tap outside');
+  $("document.getElementById('scrim').click();true");await wait(450);
+  t('A8 a tap outside closes the sheet',!open('sheet'));
+  $("openFieldNote()");await wait(60);
+  t('A8 after a tap outside, the typed words are still there',cap()==='Second try, tap outside',cap());
+  /* Escape */
+  setVal('caption','Third try, Escape');
+  $("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true");await wait(450);
+  $("openFieldNote()");await wait(60);
+  t('A8 after Escape, the typed words are still there',cap()==='Third try, Escape',cap());
+  /* Cancel clears */
+  $("document.getElementById('sheetCancelBtn').click();true");await wait(450);
+  $("openFieldNote()");await wait(60);
+  t('A8 Cancel throws the draft away on purpose',cap()===''&&kindOn()!=='leak',cap()+'|'+kindOn());
+  /* Back with nothing typed leaves nothing behind, and a draft emptied by hand is gone */
+  await back();await wait(450);
+  $("openFieldNote()");await wait(60);
+  t('A8 Back with nothing typed opens clean',cap()==='',cap());
+  setVal('caption','Typed then emptied');await back();await wait(450);
+  $("openFieldNote()");await wait(60);setVal('caption','');await back();await wait(450);
+  $("openFieldNote()");await wait(60);
+  t('A8 a note emptied by hand does not come back',cap()==='',cap());
+  /* Send clears */
+  setVal('caption','Sent note, should not return');
+  $("save()");await wait(450);
+  t('A8 Send closes the sheet',!open('sheet'));
+  $("openFieldNote()");await wait(60);
+  t('A8 after Send, Field Notes opens clean',cap()==='',cap());
+  /* the draft is only for Field Notes: a daily log entry does not pick it up */
+  setVal('caption','Half a field note');await back();await wait(450);
+  $("openSheet(true)");await wait(60);
+  t('A8 the daily log sheet does not borrow the Field Notes draft',cap()!=='Half a field note',cap());
+  $("closeSheet()");await wait(450);
+  $("openFieldNote()");await wait(60);
+  t('A8 the draft was still waiting for Field Notes',cap()==='Half a field note',cap());
+  /* signing out drops it so the next person on the phone does not see it */
+  await back();await wait(450);
+  $("fnDraftClear();true");
+  $("openFieldNote()");await wait(60);
+  t('A8 clearing the draft (sign out) opens Field Notes clean',cap()==='',cap());
+  $("closeSheet()");await wait(450);
+  t('A8 the draft code did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/fnDraft|closeSheet|openFieldNote/),$("__thrown.slice(-3).join('|')"));
 })();
 
 S('MB8 an ended QuickBooks connection asks to connect again');
