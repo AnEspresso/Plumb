@@ -23,7 +23,8 @@ function moneyGateOk(site, uid) {
    server-only collection (no client rule matches it, so clients can neither read nor write it). A transaction
    claims it; 'done' is permanent; a 'pending' claim older than LOCK_MS can be taken over (the QuickBooks requestid
    below makes that second try return the first purchase instead of a duplicate). */
-const LOCK_MS = 15 * 60 * 1000;
+/* MB7 (Dec 19 2026): qbExportCosts runs at most 5 minutes, so a claim older than 6 minutes is from a run that stopped. */
+const LOCK_MS = 6 * 60 * 1000;
 const lockId = (siteId, docId) => String(siteId) + '__' + String(docId);
 const requestIdFor = (realmId, siteId, docId) => 'plumb-' + crypto.createHash('sha1').update(String(realmId) + '/' + String(siteId) + '/' + String(docId)).digest('hex').slice(0, 40);
 async function claim(db, siteRef, siteId, docId, uid, now) {
@@ -75,7 +76,9 @@ async function exportCosts(db, uid, siteId, opts) {
   const qbo = (opts && opts.qbo) || qboLib;
   const nowFn = (opts && opts.now) || Date.now;
   const tokens = await qbo.freshTokens(db, uid);
-  if (!tokens || !tokens.realmId) return { ok: false, reason: 'not-connected' };
+  /* MB8: an ended connection (expired or disconnected inside QuickBooks) is still not-connected for older apps; ended tells
+     newer ones to say connect again */
+  if (!tokens || !tokens.realmId) return (tokens && tokens.ended) ? { ok: false, reason: 'not-connected', ended: true } : { ok: false, reason: 'not-connected' };
 
   const siteRef = db.collection('sites').doc(String(siteId));
   const siteSnap = await siteRef.get();
