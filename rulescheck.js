@@ -1787,6 +1787,11 @@ async function main() {
     deleteDoc(doc(db.stranger, 'telemetry/deviceOfBuilder/events/e1')), false);
   await INV('QB: tokens unreadable by their own user',
     getDoc(doc(db.builder, 'qb/' + U.builder)), false);
+  /* MB9 (issue #373): a company's connection lives at qb/{orgId}; the same server-only rule closes it to every member */
+  await INV('QB: a company connection is unreadable by a builder in that company',
+    getDoc(doc(db.builder, 'qb/org1')), false);
+  await INV('QB: a company connection cannot be written by a builder in that company',
+    setDoc(doc(db.builder2, 'qb/org1'), { refreshToken: 'forged', realmId: 'R0' }), false);
   await INV('QB: oauth states unwritable',
     setDoc(doc(db.stranger, 'qbStates/forged'), { uid: U.stranger }), false);
 

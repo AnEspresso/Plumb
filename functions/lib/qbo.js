@@ -39,8 +39,11 @@ function statusFor(d) {
     if (d && d.endedAt && !d.refreshToken && connEnv(d) === env) return { connected: false, env, ended: true, company: d.company || '' };
     return { connected: false, env };
   }
-  return { connected: true, company: d.company || '', realmId: d.realmId, env, connectedAt: d.connectedAt };
+  /* MB9: a company connection says who connected it (Settings shows "Connected by {name}"); never their uid or email */
+  return { connected: true, company: d.company || '', realmId: d.realmId, env, connectedAt: d.connectedAt, connectedByName: d.connectedByName || '' };
 }
+/* MB9: a stored connection that works in this server's mode (tokens, and the same sandbox or production) */
+const isLive = (d) => !!(d && d.refreshToken && connEnv(d) === qbEnv());
 
 function authorizeUrl(redirectUri, state) {
   const q = new URLSearchParams({
@@ -272,4 +275,4 @@ async function disconnect(db, uid) {
 
 module.exports = { authorizeUrl, exchangeCode, refreshTokens, freshTokens, qbFetch, query,
   ensureVendor, ensureCustomer, ensureAccount, createPurchase, companyName, API_BASE,
-  qbEnv, keysSet, statusFor, checkedStatus, disconnect, qEsc };
+  qbEnv, keysSet, statusFor, isLive, checkedStatus, disconnect, qEsc };

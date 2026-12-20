@@ -89,8 +89,10 @@ const server = http.createServer((req, res) => {
   await db.collection('qb').doc('uclient').set({ realmId: 'R9', accessToken: 'accC', refreshToken: 'refC', expiresAt: Date.now() + 3600e3 });
   const rc = await exportCosts(db, 'uclient', 's1');
   t('HOMEOWNER member with own QB refused — costs stay private to the builder', rc.ok === false && rc.reason === 'not-your-site', JSON.stringify(rc));
-  const rn = await exportCosts(db, 'u-noqb', 's1');
-  t('unconnected user refused', rn.ok === false && rn.reason === 'not-connected');
+  /* MB9: the house is checked before the connection, so the unconnected sender is a builder on their own house */
+  await db.collection('sites').doc('s0').set({ meta: { street: '3 Ash Ct' }, members: { 'u-noqb': 'builder' }, memberUids: ['u-noqb'] });
+  const rn = await exportCosts(db, 'u-noqb', 's0');
+  t('unconnected user refused', rn.ok === false && rn.reason === 'not-connected', JSON.stringify(rn));
 
   /* first export */
   const r1 = await exportCosts(db, 'u1', 's1');
@@ -119,6 +121,25 @@ const server = http.createServer((req, res) => {
   const tok = (await db.collection('qb').doc('u1').get()).data();
   t('expired access refreshes and persists the ROTATED pair', r3.created === 1 && state.refreshes === 1 && tok.refreshToken === 'ref2' && tok.accessToken === 'acc2', JSON.stringify({ r3, refreshes: state.refreshes, ref: tok.refreshToken }));
 
+
+  /* ── MB9 (issue #373): one QuickBooks connection per company, on real Firestore queries ── */
+  {
+    const { adoptLegacy, resolve } = require('./functions/lib/qbCompany');
+    await db.collection('orgs').doc('O9').set({ id: 'O9', owner: 'mA', members: { mA: 'builder', mB: 'builder', mC: 'builder' } });
+    await db.collection('sites').doc('m1').set({ meta: { org: 'O9', street: '5 Cedar Ln', memberInfo: { mB: { name: 'Bea', rpRole: 'office', gates: { moneyCo: true } }, mC: { name: 'Cal', rpRole: 'superintendent', gates: {} } } },
+      members: { mA: 'builder', mB: 'builder', mC: 'builder' }, memberUids: ['mA', 'mB', 'mC'] });
+    await db.collection('sites').doc('m1').collection('costs').doc('k1').set({ data: { id: 'k1', rt: 'actual', kind: 'spent', amount: 900, payee: 'Cedar Supply', t: Date.parse('2026-06-02T16:00:00Z') }, updatedAt: 1, updatedBy: 'devA' });
+    await db.collection('qb').doc('mA').set({ realmId: 'R-CO', accessToken: 'accM', refreshToken: 'refM', expiresAt: Date.now() + 3600e3, env: 'sandbox', company: 'Cedar Homes' });
+    const cB = await resolve(db, 'mB', {});
+    t('MB9 an older app (no company id): the company is found from the houses', cB.scope === 'company' && cB.key === 'O9', JSON.stringify(cB.error || cB.key));
+    t('MB9 a builder in the company without Money is refused', (await resolve(db, 'mC', { orgId: 'O9' })).error === 'no-money-access');
+    t('MB9 someone outside the company is refused', (await resolve(db, 'u1', { orgId: 'O9' })).error === 'not-your-company');
+    const before = state.purchases.length;
+    const rm = await exportCosts(db, 'mB', 'm1');
+    t('MB9 the bookkeeper sends with the owner\'s connection, moved to the company', rm.ok && rm.created === 1 && (await db.collection('qb').doc('O9').get()).data().realmId === 'R-CO' && !(await db.collection('qb').doc('mA').get()).exists, JSON.stringify(rm));
+    t('MB9 the purchase reached QuickBooks', state.purchases.length === before + 1);
+    t('MB9 nothing moves twice', (await adoptLegacy(db, await resolve(db, 'mA', { orgId: 'O9' }), 'mA', 'Alex')) === '');
+  }
 
   /* ── account deletion lifecycle (real cloud shapes: project under meta, string members) ── */
   const { deleteAccount } = require('./functions/lib/deleteAccount');

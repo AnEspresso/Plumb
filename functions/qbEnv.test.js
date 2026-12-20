@@ -106,9 +106,10 @@ function fakeDb(docs) {
   t('only lib/qbo.js reads the Intuit keys', keyReaders.length === 1 && keyReaders[0] === 'lib/qbo.js', keyReaders.join(','));
   const IDX = fs.readFileSync(path.join(FN, 'index.js'), 'utf8');
   t('the callback stores the same env the host came from (qbo.qbEnv())', /env:\s*qbo\.qbEnv\(\)/.test(IDX));
-  /* MB8: qbStatus goes through qbo.checkedStatus, which refreshes a stale token and then answers through statusFor */
-  t('qbStatus answers through qbo.checkedStatus, which answers through qbo.statusFor', /qbo\.checkedStatus\(db,\s*user\.uid\)/.test(IDX) && /async function checkedStatus[\s\S]*?return statusFor\(/.test(fs.readFileSync(path.join(FN, 'lib', 'qbo.js'), 'utf8')));
-  t('qbDisconnect goes through qbo.disconnect (revoke, then delete)', /qbo\.disconnect\(db,\s*user\.uid\)/.test(IDX));
+  /* MB8: qbStatus goes through qbo.checkedStatus, which refreshes a stale token and then answers through statusFor.
+     MB9: on the connection qbCompany.resolve picked (conn.key: the company, or this login before a company record exists) */
+  t('qbStatus answers through qbo.checkedStatus, which answers through qbo.statusFor', /qbo\.checkedStatus\(db,\s*conn\.key\)/.test(IDX) && /async function checkedStatus[\s\S]*?return statusFor\(/.test(fs.readFileSync(path.join(FN, 'lib', 'qbo.js'), 'utf8')));
+  t('qbDisconnect goes through qbo.disconnect (revoke, then delete)', /qbo\.disconnect\(db,\s*conn\.key\)/.test(IDX));
   t('qbConnect refuses clearly when this mode has no keys', /qbo\.keysSet\(\)/.test(IDX));
   const WF = path.join(FN, '..', '.github', 'workflows', 'deploy-functions.yml');
   if (fs.existsSync(WF)) {

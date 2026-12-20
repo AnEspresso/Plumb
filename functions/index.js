@@ -7,6 +7,7 @@ const { setGlobalOptions } = require('firebase-functions/v2');
 const admin = require('firebase-admin');
 const crypto = require('crypto');
 const qbo = require('./lib/qbo');
+const qbCompany = require('./lib/qbCompany');
 const { exportCosts } = require('./lib/exportCosts');
 const { deleteAccount } = require('./lib/deleteAccount');
 const archiveSite = require('./lib/archiveSite');
@@ -50,9 +51,14 @@ exports.qbConnect = onRequest(async (req, res) => {
   const user = await requireUser(req, res); if (!user) return;
   /* PM-44: say which keys are missing instead of sending Intuit an empty client id */
   if (!qbo.keysSet()) { res.status(503).json({ error: 'QuickBooks ' + qbo.qbEnv() + ' keys are not set on the server' }); return; }
-  const state = crypto.randomBytes(20).toString('hex');
-  await db.collection('qbStates').doc(state).set({ uid: user.uid, ts: Date.now() });
-  res.json({ result: { url: qbo.authorizeUrl(callbackUrl(), state) } });
+  /* MB9: connecting is for the company (qb/{orgId}): only a builder in it with Money may start; the state carries which */
+  try {
+    const conn = await qbCompany.resolve(db, user.uid, { orgId: body(req).orgId });
+    if (conn.error) { logWarning('qbConnect', conn.error); res.json({ result: { ok: false, reason: conn.error } }); return; }
+    const state = crypto.randomBytes(20).toString('hex');
+    await db.collection('qbStates').doc(state).set({ uid: user.uid, ts: Date.now(), org: conn.scope === 'company' ? conn.orgId : '' });
+    res.json({ result: { url: qbo.authorizeUrl(callbackUrl(), state) } });
+  } catch (e) { logError('qbConnect', e); res.status(500).json({ error: 'QuickBooks did not start' }); }
 });
 
 /* ── QuickBooks: OAuth redirect target (no Firebase auth). The state doc proves which login started; qbFinish proves the same login finishes (F8) ──
@@ -114,10 +120,11 @@ exports.qbCallback = onRequest(async (req, res) => {
     const sSnap = await sRef.get();
     if (!sSnap.exists || sSnap.data().kind === 'finish') return qbBad(res.status(400), 'unknown-state');
     const { uid, ts } = sSnap.data();
+    const org = String(sSnap.data().org || '');   // MB9: the company the builder tapped Connect for ('' = their own login)
     await sRef.delete(); // one use only, before anything can fail
     if (!(Date.now() - ts <= 10 * 60 * 1000)) return qbBad(res.status(400), 'expired-state');
     const key = crypto.randomBytes(20).toString('hex');
-    await db.collection('qbStates').doc(qbFinishId(key)).set({ kind: 'finish', uid, code, realmId, ts: Date.now() });
+    await db.collection('qbStates').doc(qbFinishId(key)).set({ kind: 'finish', uid, code, realmId, ts: Date.now(), org });
     const to = qbAppUrl() + '#qbfinish=' + key;
     res.status(303).set({ Location: to, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }).send(
       qbPage('Finishing in SitePlumb', ['<a href="' + to + '" style="color:#E7DCC6">Open SitePlumb to finish connecting QuickBooks</a>']) + '</body>');
@@ -141,6 +148,9 @@ exports.qbFinish = onRequest(async (req, res) => {
     try { await fRef.delete({ exists: true }); } catch (e) { if (e && (e.code === 5 || /NOT_FOUND/.test(String(e.message)))) return no('unknown'); throw e; }
     if (!(Date.now() - f.ts <= QB_FINISH_MS)) return no('expired');
     if (f.uid !== user.uid) return no('other-login');
+    /* MB9: asked again at the finish, so a builder who lost Money or left the company in the last minutes saves nothing */
+    const conn = f.org ? await qbCompany.resolve(db, user.uid, { orgId: f.org }) : { key: user.uid, scope: 'login' };
+    if (conn.error) return no(conn.error);
     const j = await qbo.exchangeCode(f.code, callbackUrl());
     const t = {
       realmId: f.realmId,
@@ -151,8 +161,14 @@ exports.qbFinish = onRequest(async (req, res) => {
       env: qbo.qbEnv(),
     };
     t.company = await qbo.companyName(t);
-    await db.collection('qb').doc(user.uid).set(t);
-    res.json({ result: { ok: true, company: t.company || '', env: t.env } });
+    if (conn.scope === 'company') {
+      t.connectedByUid = user.uid;
+      t.connectedByName = qbCompany.nameFor(user.uid, user.name, conn.sites || await qbCompany.mySites(db, user.uid), conn.orgId);
+    }
+    await db.collection('qb').doc(conn.key).set(t);
+    /* MB9: this login's old connection is replaced by the company's (deleted, not revoked: revoking can end the new one) */
+    if (conn.scope === 'company') { try { await db.collection('qb').doc(user.uid).delete(); } catch (e) { logWarning('qbFinish', 'old-login-connection-kept'); } }
+    res.json({ result: { ok: true, company: t.company || '', env: t.env, scope: conn.scope } });
   } catch (e) { logError('qbFinish', e); res.status(500).json({ error: 'QuickBooks did not connect' }); }
 });
 
@@ -160,15 +176,31 @@ exports.qbStatus = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   const user = await requireUser(req, res); if (!user) return;
   /* PM-44: env is always the server's mode; a connection made in the other mode reads as not connected.
-     MB8: checkedStatus refreshes a stale token first, so an expired or revoked connection reads as ended, not Connected. */
-  res.json({ result: await qbo.checkedStatus(db, user.uid) });
+     MB8: checkedStatus refreshes a stale token first, so an expired or revoked connection reads as ended, not Connected.
+     MB9: the company's connection (scope 'company', with connectedByName) for a builder in it with Money; anyone else is
+     told why (refused), and nothing about the company's connection. */
+  try {
+    const conn = await qbCompany.resolve(db, user.uid, { orgId: body(req).orgId });
+    if (conn.error) { res.json({ result: { connected: false, env: qbo.qbEnv(), refused: conn.error } }); return; }
+    if (conn.scope === 'company') await qbCompany.adoptLegacy(db, conn, user.uid, user.name);
+    res.json({ result: Object.assign(await qbo.checkedStatus(db, conn.key), { scope: conn.scope }) });
+  } catch (e) { logError('qbStatus', e); res.status(500).json({ error: 'QuickBooks status is not available' }); }
 });
 
 exports.qbDisconnect = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   const user = await requireUser(req, res); if (!user) return;
-  /* PM-44: revoke at Intuit, then delete the stored tokens (deleted even if Intuit is unreachable) */
-  res.json({ result: await qbo.disconnect(db, user.uid) });
+  /* PM-44: revoke at Intuit, then delete the stored tokens (deleted even if Intuit is unreachable)
+     MB9: for the whole company, by any builder in it with Money; an old connection of this login goes too, so it can
+     never come back as the company's */
+  try {
+    const conn = await qbCompany.resolve(db, user.uid, { orgId: body(req).orgId });
+    if (conn.error) { logWarning('qbDisconnect', conn.error); res.json({ result: { ok: false, reason: conn.error } }); return; }
+    if (conn.scope === 'company') await qbCompany.adoptLegacy(db, conn, user.uid, user.name);
+    const out = await qbo.disconnect(db, conn.key);
+    if (conn.scope === 'company') { try { await db.collection('qb').doc(user.uid).delete(); } catch (e) { logWarning('qbDisconnect', 'old-login-connection-kept'); } }
+    res.json({ result: Object.assign(out, { scope: conn.scope }) });
+  } catch (e) { logError('qbDisconnect', e); res.status(500).json({ error: 'QuickBooks did not disconnect' }); }
 });
 
 /* MB7 (Dec 19 2026): one QuickBooks call per cost, so a big first export needs more than the default 60 seconds */
@@ -179,7 +211,7 @@ exports.qbExportCosts = onRequest({ timeoutSeconds: 300 }, async (req, res) => {
   if (!siteId) { res.status(400).json({ error: 'siteId required' }); return; }
   /* MB10: the phone's time zone, so each cost keeps the day the builder saw (exportCosts checks it, default Michigan) */
   const tz = String(body(req).tz || '').slice(0, 64);
-  try { res.json({ result: await exportCosts(db, user.uid, siteId, { tz }) }); }
+  try { res.json({ result: await exportCosts(db, user.uid, siteId, { tz, name: user.name }) }); }
   catch (e) { logError('qbExportCosts', e, { siteId }); res.status(500).json({ error: String(e.message || e).slice(0, 300) }); }
 });
 

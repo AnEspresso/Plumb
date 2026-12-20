@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.627.0 - Content Security Policy locks the app to the sites it uses';
+const SIM_VERSION='2.628.0 - One QuickBooks connection for the whole company';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -9873,6 +9873,59 @@ try{
   // put the page back as it was
   $("appMode=__q_am;Sync.ready=__q_sr;canGate=__q_cg;devAllowed=__q_da;fnCall=__q_fn;_qbState=__q_st;window.open=__qOpen;if(__q_sw!==null)QB_SETTINGS_ROW_ON=__q_sw;state.session=__q_ss;delete window.__qCalls;delete window.__qOpened;true");
 }catch(e){t('2.599.0 QuickBooks row in Settings: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+
+S('MB9 one QuickBooks connection for the whole company');
+// ── MB9 (launch audit 2026-12-16, issue 373): QuickBooks was connected per login (qb/{uid}), so an owner and their bookkeeper each had to
+// connect and the books could split across two QuickBooks companies. The server now keeps one connection per company (qb/{orgId},
+// functions/qbCompany.test.js) and answers scope 'company' with who connected it. Here: the app sends its company id, shows Agency's
+// words word for word, asks before Disconnect ends it for the whole team, and shows no Connect to a builder the server refuses.
+try{
+  $("window.__m9_am=appMode;window.__m9_sr=Sync.ready;window.__m9_cg=canGate;window.__m9_fn=fnCall;window.__m9_st=_qbState;window.__m9_oid=Org.id;window.__m9_ss=state.session");
+  asBuilder();
+  $("appMode=function(){return 'real';};Sync.ready=function(){return true;};canGate=function(){return true;};Org.id=function(){return 'org_m9test';};true");
+  const W=k=>$("QB_CO_WORDS."+k);
+  t('MB9 Agency words, word for word',$("QB_CO_WORDS.by('Alex Raye')")==='Connected by Alex Raye'&&W('forCo')==='Connected for your company'
+    &&W('note')==='One QuickBooks connection covers your whole company. Anyone on your team with Money access can send costs.'
+    &&W('offAsk')==='Disconnect QuickBooks for your whole company? No one on your team can send costs until it\u2019s connected again.'
+    &&W('offGo')==='Disconnect'&&W('offCancel')==='Cancel',W('offAsk'));
+  t('MB9 the words carry the Agency note',/const QB_CO_WORDS=[\s\S]{0,600}\/\* MB9 \(#373\)\. Words approved by Agency 12\/20 \*\//.test(SRC));
+  const line=st=>{$("_qbState="+JSON.stringify(st)+";qbRenderLine();true");return el('qbLine').innerHTML;};
+  let h=line({connected:true,company:'Raye Homes',env:'production',scope:'company',connectedByName:'Alex Raye'});
+  t('MB9 connected for the company: Connected by the name, the company, Disconnect and the company note',h.indexOf('<b class="c-sage">Connected by Alex Raye</b> · Raye Homes')>=0&&/onclick="qbDisconnect\(\)">Disconnect<\/button>/.test(h)&&h.indexOf(W('note'))>=0,h);
+  h=line({connected:true,company:'Raye Homes',env:'production',scope:'company',connectedByName:''});
+  t('MB9 no name stored: Connected for your company',h.indexOf('<b class="c-sage">Connected for your company</b>')>=0,h);
+  h=line({connected:true,company:'Raye Homes',env:'production',scope:'company',connectedByName:'<img src=x onerror=alert(1)>'});
+  t('MB9 the name is shown as text, never as markup',h.indexOf('<img')<0&&h.indexOf('&lt;img')>=0,h);
+  h=line({connected:false,env:'sandbox',scope:'company'});
+  t('MB9 not connected yet: Connect QuickBooks with the company note',/onclick="qbConnect\(\)">Connect QuickBooks<\/button>/.test(h)&&h.indexOf(W('note'))>=0,h);
+  h=line({connected:true,company:'Raye Homes',env:'production'});
+  t('MB9 a login connection (no company record yet) keeps the plain Connected line and no company note',/Connected<\/b> · Raye Homes/.test(h)&&h.indexOf(W('note'))<0,h);
+  for(const why of ['no-money-access','not-your-company']){
+    h=line({connected:false,env:'sandbox',refused:why});
+    t('MB9 refused by the server ('+why+'): no Connect, the money words instead',h.indexOf('qbConnect()')<0&&h.indexOf($("QB_NO_MONEY"))>=0,h);
+  }
+  // the server calls carry the company id
+  $("window.__m9c=[];fnCall=function(n,d){window.__m9c.push([n,d]);return Promise.resolve(n==='qbStatus'?{connected:true,company:'Raye Homes',env:'production',scope:'company',connectedByName:'Alex Raye'}:n==='qbConnect'?{ok:false,reason:'no-money-access'}:{ok:true,scope:'company'});};true");
+  await $("qbRefreshStatus()");
+  t('MB9 the status asks for the company connection',$("JSON.stringify(__m9c[0])")===JSON.stringify(['qbStatus',{orgId:'org_m9test'}]),$("JSON.stringify(__m9c)"));
+  t('MB9 the status answer is shown',el('qbLine').innerHTML.indexOf('Connected by Alex Raye')>=0);
+  // Disconnect asks first, with Agency's words, because it ends QuickBooks for everyone on the team
+  $("__m9c=[];true");await $("qbDisconnect()");
+  t('MB9 Disconnect for the company asks first, word for word',$("document.getElementById('confirmScrim').classList.contains('show')")===true&&el('ocBody').textContent===W('offAsk')&&el('ocGo').textContent==='Disconnect'&&el('ocCancel').textContent==='Cancel',el('ocBody').textContent);
+  t('MB9 nothing is disconnected before the answer',$("__m9c.length")===0);
+  $("ocCancel()");await new Promise(r=>setTimeout(r,20));
+  t('MB9 Cancel keeps the connection',$("__m9c.length")===0&&$("_qbState&&_qbState.connected")===true);
+  $("_qbState={connected:true,company:'Raye Homes',env:'production',scope:'company',connectedByName:'Alex Raye'};true");await $("qbDisconnect()");$("ocConfirm()");await new Promise(r=>setTimeout(r,40));
+  t('MB9 Disconnect then disconnects the company connection',$("JSON.stringify(__m9c.map(function(c){return c[0];}))")===JSON.stringify(['qbDisconnect'])&&$("JSON.stringify(__m9c[0][1])")===JSON.stringify({orgId:'org_m9test'})&&$("_qbState")===null,$("JSON.stringify(__m9c)"));
+  // Connect refused by the server: the money words, no Intuit window
+  $("__m9c=[];window.__m9open=window.open;window.__m9opened=null;window.open=function(u){window.__m9opened=u;return null;};true");await $("qbConnect()");
+  t('MB9 Connect sends the company id; a refusal opens no QuickBooks window and says why',$("JSON.stringify(__m9c[0])")===JSON.stringify(['qbConnect',{orgId:'org_m9test'}])&&$("window.__m9opened")===null&&el('toast').textContent===$("QB_NO_MONEY"),el('toast').textContent);
+  $("window.open=__m9open;true");
+  // a send refused because the house is in a company the builder is not in
+  await $(`(async function(){fnCall=function(){return Promise.resolve({ok:false,reason:'not-your-company'});};await qbExportNow();return true;})()`);
+  t('MB9 a send refused for another company says the money words, not a code',el('toast').textContent===$("QB_NO_MONEY"),el('toast').textContent);
+}catch(e){t('MB9 company QuickBooks: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
+finally{try{$("appMode=__m9_am;Sync.ready=__m9_sr;canGate=__m9_cg;fnCall=__m9_fn;_qbState=__m9_st;Org.id=__m9_oid;state.session=__m9_ss;if(window.__m9open)window.open=__m9open;if(document.getElementById('confirmScrim').classList.contains('show'))ocCancel();qbRenderLine();delete window.__m9c;true");}catch(e){t('MB9 company QuickBooks: the page was put back ('+String(e&&e.message).slice(0,100)+')',false);}}
 
 S('2.572.0 titles clear of the iPhone status-bar edge');
 // ── 2.572.0 (PM-48): in the installed iPhone app iOS 26 draws its own soft fade (the "scroll pocket") under the status bar, from the inset

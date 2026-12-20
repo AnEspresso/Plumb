@@ -10,6 +10,7 @@
        path that can honor `allow delete: if false` docs. */
 'use strict';
 const { FieldValue } = require('firebase-admin/firestore');
+const { logWarning } = require('./logError');
 
 /* Live members map shape is members[uid]='builder'|'sub'|'client' (strings);
    an older object shape {role:...} is tolerated — same posture as requireBuilder. */
@@ -83,6 +84,37 @@ async function cascadeSite(db, bucket, doc, onFail) {
   await doc.ref.delete();
 }
 
+/* MB9: a company's QuickBooks connection (qb/{orgId}) belongs to the company, not to whoever connected it. When one
+   builder deletes their account and another builder stays in the company, the connection stays and keeps working; only
+   their name comes off it (Settings then says "Connected for your company"). When they were the company's last builder,
+   the connection is deleted with them. The companies looked at: those their houses name, and any whose connection they
+   made. Answers [{orgId, live, drop, mine, member}]; a lookup that fails is left alone (never deleted on a guess). */
+async function companyQb(db, uid, siteDocs) {
+  const ORG_ID = /^[A-Za-z0-9_-]{1,64}$/;
+  const ids = new Set();
+  for (const d of siteDocs || []) { const o = String((((d.data() || {}).meta) || {}).org || ''); if (ORG_ID.test(o)) ids.add(o); }
+  try {
+    const mine = await db.collection('qb').where('connectedByUid', '==', uid).get();
+    for (const d of mine.docs || []) if (ORG_ID.test(String(d.id))) ids.add(String(d.id));
+  } catch (e) { logWarning('deleteAccount', 'company-quickbooks-lookup', { step: 'connectedBy' }); }   /* the companies their houses name are still checked */
+  ids.delete(uid);
+  const out = [];
+  for (const orgId of ids) {
+    try {
+      const [q, o] = await Promise.all([db.collection('qb').doc(orgId).get(), db.collection('orgs').doc(orgId).get()]);
+      const org = o.exists ? (o.data() || {}) : {};
+      const members = org.members || {};
+      const member = members[uid] === 'builder';
+      if (!q.exists) { if (member) out.push({ orgId, live: false, drop: false, mine: false, member }); continue; }
+      const t = q.data() || {};
+      if (!member && t.connectedByUid !== uid) continue;   // not their company: never touched
+      const others = Object.keys(members).some(u => u !== uid && members[u] === 'builder');
+      out.push({ orgId, live: !!t.refreshToken, drop: !others, mine: t.connectedByUid === uid, member });
+    } catch (e) { logWarning('deleteAccount', 'company-quickbooks-lookup', { step: 'company' }); }   /* left as it is */
+  }
+  return out;
+}
+
 async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, hooks) {
   const retire = require('./houseRetire');
   const now = (hooks && hooks.now) || Date.now();
@@ -92,13 +124,14 @@ async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, ho
     (soleBuilder((d.data() || {}).members, uid) ? owned : memberOf).push(d);
   }
   const qbSnap = await db.collection('qb').doc(uid).get();
+  const qbCo = await companyQb(db, uid, snap.docs);
   const preview = {
     ownedSites: owned.map(d => { const x = d.data() || {}; const m = x.meta || {};
       return m.street || m.name || x.street || x.name || d.id; }),
     ownedIds: owned.map(d => d.id),
     keepDays: retire.RETIRE_DAYS,   /* F5: houses stay read-only this long, then are erased */
     memberSites: memberOf.length,
-    qb: !!(qbSnap.exists && (qbSnap.data() || {}).refreshToken),
+    qb: !!(qbSnap.exists && (qbSnap.data() || {}).refreshToken) || qbCo.some(c => c.drop && c.live),
   };
   /* Billing PR 4: a company owner with a plan sees Agency's line on the sheet. A lookup failure never blocks the preview. */
   if (hooks && hooks.plans) {
@@ -132,8 +165,16 @@ async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, ho
     await d.ref.update(stripPatch(uid));
   }
 
-  /* 3 · QuickBooks tokens */
+  /* 3 · QuickBooks tokens: this login's own (from before MB9), and MB9 company connections (see companyQb) */
   try { await db.collection('qb').doc(uid).delete(); } catch (e) { fail('quickbooks tokens')(e); }
+  for (const c of qbCo) {
+    try {
+      if (c.drop) await db.collection('qb').doc(c.orgId).delete();
+      else if (c.mine) await db.collection('qb').doc(c.orgId).update({ connectedByUid: FieldValue.delete(), connectedByName: FieldValue.delete() });
+    } catch (e) { fail('company quickbooks (' + c.orgId + ')')(e); }
+    /* they leave the company record too, so the next person who leaves is counted right */
+    if (c.member) { try { await db.collection('orgs').doc(c.orgId).update({ ['members.' + uid]: FieldValue.delete() }); } catch (e) { fail('company member (' + c.orgId + ')')(e); } }
+  }
 
   /* 4 · diagnostics stamped with this uid (device docs + their event trails) */
   try {
@@ -178,4 +219,4 @@ async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, ho
   return out;
 }
 
-module.exports = { deleteAccount, cascadeSite, roleOf, isBuilderRole, soleBuilder, stripPatch };
+module.exports = { deleteAccount, cascadeSite, roleOf, isBuilderRole, soleBuilder, stripPatch, companyQb };
