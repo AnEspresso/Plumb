@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.628.0 - One QuickBooks connection for the whole company';
+const SIM_VERSION='2.629.0 - Field Notes chips fit a 390px phone and the crew calendar arrows are 48px';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -9736,7 +9736,8 @@ try{
   t('2.569.0 Field Notes chips: the shared chips gap is 8px',/gap:8px/.test(chipsRules));
   const kindRules=['#fieldKindChips','body.own #fieldKindChips','body.shell #fieldKindChips'].map(cssRules).flat().join(' ');
   t('2.569.0 Field Notes chips: the kind row has no gap of its own (no 5px or 6px override), so the shared gap applies to every role',!/(^|[;\s])(column-)?gap:/.test(kindRules)&&!/(^|[;\s])row-gap:/.test(kindRules));
-  t('2.569.0 Field Notes chips: phones under 390px wrap so a word never spills out of its chip; 390px and up keep one even row',/#fieldKindChips\{flex-wrap:wrap;\}/.test(SRC)&&/@media \(min-width:390px\)\{\s*#fieldKindChips\{flex-wrap:nowrap;\}/.test(SRC));
+  t('M2 Field Notes chips: phones under 430px wrap 3 + 2 so Damage and Decision never spill out of a 60px chip; 430px and up keep one even row',/#fieldKindChips\{flex-wrap:wrap;\}/.test(SRC)&&/@media \(min-width:430px\)\{\s*#fieldKindChips\{flex-wrap:nowrap;\}/.test(SRC)&&!/@media \(min-width:390px\)\{\s*#fieldKindChips/.test(SRC));
+  t('M4 crew calendar: the base month arrows and Today are 48px (--tap), not 36px',/\n  \.cal-nav button\{width:var\(--tap\);height:var\(--tap\);/.test(SRC)&&!/\n  \.cal-nav button\{width:36px/.test(SRC));
   t('2.569.0 Field Notes: the label row lines the label and the icon up together with no extra bottom gap',cssRules('#fieldKindLbl').some(r=>/display:flex/.test(r)&&/align-items:center/.test(r)&&/margin-bottom:0/.test(r)));
   // behavior unchanged: the five labels, and the i still opens/closes the same hint
   t('2.569.0 Field Notes: the five chip names are unchanged',/FIELD_KINDS=\[\s*\{id:'note',n:'Note'[^\]]*\{id:'leak',n:'Leak'[^\]]*\{id:'damage',n:'Damage'[^\]]*\{id:'decision',n:'Decision'[^\]]*\{id:'punch',n:'Punch'/.test(SRC));
