@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.629.0 - Field Notes chips fit a 390px phone and the crew calendar arrows are 48px';
+const SIM_VERSION='2.630.0 - Layout and dead-end polish';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -2040,6 +2040,9 @@ t('selections keep the house', SRC.indexOf('let _clientHold=null')>=0&&SRC.index
 t('hat is remembered on the account', SRC.indexOf('hatRole')>=0&&SRC.indexOf("collection('users').doc(cred.user.uid).get()")>=0);
 t('A-Z is by street name not house number', SRC.indexOf('function streetAzKey')>=0&&SRC.split('function renderOvCards')[1].slice(0,2500).indexOf('streetAzKey(a).localeCompare')>=0);
 t('homeowner House sits at the bottom', SRC.indexOf('id="clHouseBar"')>=0&&SRC.split('function renderClient')[1].slice(0,1800).indexOf("clHouseBar")>=0);
+/* S14 (2026-12-20 audit): See your house is hidden on the homeowner Home. The old CSS (.leave-bar display:flex) beat the hidden attribute. */
+t('S14: .leave-bar[hidden] is display:none, so the hidden bar really hides', /\.leave-bar\[hidden\]\{display:none;\}/.test(SRC));
+t('S14: the homeowner Home hides See your house, and the other tabs show it', (function(){clientHTML('p2','home');const onHome=el('clHouseBar').hasAttribute('hidden');clientHTML('p2','progress');const onProgress=!el('clHouseBar').hasAttribute('hidden');clientHTML('p2','home');return onHome&&onProgress;})());
 t('homeowner schedule is above the paper', SRC.indexOf('#calview{z-index:var(--z-sheet);}')>=0);
 t('Notifications sheet can send a test', SRC.indexOf('function openNotifyCenter')>=0&&SRC.split('function openNotifyCenter')[1].split('const Org=')[0].indexOf('Send a test')>=0&&SRC.indexOf('function pushTest')>=0);
 t('push test targets this phone', SRC.indexOf("fnCall('notifyTest',{token:tok})")>=0&&SRC.indexOf('listenForeground')>=0);
@@ -3287,6 +3290,8 @@ t('Legal policy returns to Legal', $("(function(){openLegal();openLegalDoc(LEGAL
 
 t('build brief lives on the house', SRC.indexOf('function saveBuildBrief')>=0&&SRC.indexOf('id="briefScrim"')>=0&&SRC.indexOf('What matters most')>=0);
 t('homeowner and builder can save the brief', $("(function(){state.session={role:'builder',name:'You'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');const hold=JSON.stringify(p.buildBrief||null);openBuildBrief('p2');document.getElementById('briefPriorities').value='Keep the oak and the quiet.';document.getElementById('briefLook').value='Black windows, oak floors.';document.getElementById('briefTradeoffs').value='Spend on the kitchen.';const ok=saveBuildBrief();const saved=p.buildBrief&&p.buildBrief.priorities==='Keep the oak and the quiet.';p.buildBrief=hold?JSON.parse(hold):undefined;return ok&&saved;})()")===true);
+t('S10: crew read the brief as full-height text blocks, not clipped readonly boxes', $("(function(){state.session={role:'subs',name:'Timberline Framing'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');const hold=JSON.stringify(p.buildBrief||null);p.buildBrief={priorities:'Brass and black in the baths',look:'Oak floors',tradeoffs:'Spend on the kitchen',by:'You',at:1};openBuildBrief('p2');const g=function(i){return document.getElementById(i);};const ok=g('briefPriorities').hidden&&g('briefLook').hidden&&g('briefTradeoffs').hidden&&g('briefPrioritiesRead').hidden===false&&g('briefPrioritiesRead').textContent==='Brass and black in the baths'&&g('briefTradeoffsRead').textContent==='Spend on the kitchen';p.buildBrief=hold?JSON.parse(hold):undefined;state.session={role:'builder',name:'You'};return ok;})()")===true);
+t('S10: the builder keeps the editable textareas, the text blocks stay hidden', $("(function(){state.session={role:'builder',name:'You'};state.activeId='p2';openBuildBrief('p2');const g=function(i){return document.getElementById(i);};return !g('briefPriorities').hidden&&!g('briefLook').hidden&&!g('briefTradeoffs').hidden&&g('briefPrioritiesRead').hidden&&g('briefLookRead').hidden&&g('briefTradeoffsRead').hidden&&!g('briefLookField').hidden;})()")===true);
 t('crew cannot save the brief', $("(function(){state.session={role:'subs',name:'Timberline Framing'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');const hold=JSON.stringify(p.buildBrief||null);openBuildBrief('p2');document.getElementById('briefPriorities').value='Crew rewrite';const blocked=!saveBuildBrief();const unchanged=JSON.stringify(p.buildBrief||null)===hold;p.buildBrief=hold?JSON.parse(hold):undefined;state.session={role:'builder',name:'You'};return blocked&&unchanged;})()")===true);
 t('saving the brief does not drop packet signatures', $("(function(){state.session={role:'builder',name:'You'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');if(!packetSignedBoth(p,'windows'))return false;const hold=JSON.stringify(p.buildBrief||null);openBuildBrief('p2');document.getElementById('briefPriorities').value='New priorities for this house.';const ok=saveBuildBrief();const kept=packetSignedBoth(p,'windows')&&!packetIsStale(p,'windows');p.buildBrief=hold?JSON.parse(hold):undefined;return ok&&kept;})()")===true);
 t('packet snapshot carries the brief', $("(function(){const p=state.projects.find(x=>x.id==='p2');p.buildBrief={priorities:'Keep the oak.',look:'Black windows.',tradeoffs:'Spend on kitchen.',by:'You',at:Date.now()};const b=(p.bookings||[])[0]||{id:'sim',trade:'windows',subName:'x',start:Date.now(),end:Date.now()};const snap=packetSnapshot(p,Object.assign({trade:'windows'},b));return snap.brief&&snap.brief.priorities==='Keep the oak.';})()")===true);
@@ -8852,6 +8857,8 @@ S('2.529.0 simple draws');
   t('empty row says Set up your payment stages for this house.',bb.includes('Set up your payment stages for this house.'));
   $("openDraws()");
   t('empty sheet says the same words',el('infoBody').innerHTML.includes('Set up your payment stages for this house.'));
+  t('S4: the empty Draw schedule says the line once, not twice',el('infoBody').innerHTML.split('Set up your payment stages for this house.').length-1===1);
+  t('S4: the Draw schedule has one closer, the footer Done, and no Done in the body',el('infoFoot').querySelectorAll('button').length===1&&el('infoFoot').textContent.trim()==='Done'&&![].some.call(el('infoBody').querySelectorAll('button'),function(b){return /^(Done|Got it)$/.test(b.textContent.trim());}));
   // stage math: sum of cents, no float drift, $0.01 edge
   addStage('Deposit','0.10');addStage('Foundation poured','0.20');addStage('Penny','0.01');
   const sumC=$("drawTotalC(P())");
@@ -10055,6 +10062,8 @@ S('2.559.0 house switcher');
   closeAll();$("nyOpenHouse('"+A+"')");$("houseGoDesk('progress')");
   await new Promise(r=>setTimeout(r,950));
   t('switcher: the tip never shows again',!el('swTip').classList.contains('show'));
+  t('S3: the tip sits in the flow right after the header, not over the first card',el('swTip').previousElementSibling&&el('swTip').previousElementSibling.tagName==='HEADER'&&!el('swTip').closest('header')&&/\.sw-tip\{display:none;[^}]*margin:0 var\(--s-6\)/.test(SRC)&&!/\.sw-tip\{[^}]*position:absolute/.test(SRC)&&/\.sw-tip\.show\{display:flex;\}/.test(SRC));
+  t('S3: the tip Got it button is 48px',/\.sw-tip button\{[^}]*min-height:48px;min-width:48px/.test(SRC));
   closeAll();$("showOverview()");
 }
 
