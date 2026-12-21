@@ -22,6 +22,7 @@
  * and for every sheet:
  *   opens     the sheet opens at all (a renamed opener is a failure, never a skip)
  *   panel     its panel stays below --top-edge and inside the screen
+ *   edges     (M3) nothing paints past its sheet panel: no text or control reaches past the panel's left or right edge
  *   closes    a real touch tap on its Done / Cancel button closes it
  *   lock      (2.537.0, 2.538.0, 2.539.0) a swipe that starts on anything that cannot scroll (the dim area, the title, the foot) is cancelled, so
  *             the page behind never moves or latches; a swipe that starts inside something that scrolls is left to Safari (the bounce);
@@ -341,6 +342,34 @@ function lcKit(P){
     if(r.left<-1||r.right>W+1)bad.push('panel '+label(panel)+' is wider than the screen ('+Math.round(r.left)+' to '+Math.round(r.right)+')');
     return {bad,panel:label(panel)};};
 
+  /* M3 (2.6xx): nothing paints past its sheet panel. A figure wider than its column pushed the third Cost report column 36px past the
+     panel edge, where the sheet body clips it ("$61,800.00 paid" cut off). Every piece of real content in the open sheet must sit inside
+     the panel's left and right edges, unless a box inside the panel is a deliberate scroller or clip for it and itself fits. */
+  API.paintsPast=function(sheetSel){
+    const sc=document.querySelector(sheetSel);if(!sc)return {bad:[sheetSel+' is missing'],n:0};
+    const kids=[...sc.children].filter(k=>shown(k)&&k.getBoundingClientRect().height>20);
+    kids.sort((a,b)=>b.getBoundingClientRect().height-a.getBoundingClientRect().height);
+    const panel=sc.id==='sheet'?sc:(kids[0]||sc);const pr=panel.getBoundingClientRect();
+    const bad=[];let n=0;
+    for(const el of panel.querySelectorAll('*')){
+      /* real content, as isContent, but a sheet is itself position:fixed, so that rule would skip every piece of it */
+      if(!/^(IMG|SVG|CANVAS|INPUT|BUTTON|SELECT|TEXTAREA)$/i.test(el.tagName)&&![...el.childNodes].some(c=>c.nodeType===3&&c.textContent.trim()))continue;
+      if(el.closest('svg')&&el.tagName.toLowerCase()!=='svg')continue;
+      if(!shown(el))continue;
+      const r=el.getBoundingClientRect();
+      if(r.width<2||r.height<2)continue;
+      n++;
+      if(r.right<=pr.right+1&&r.left>=pr.left-1)continue;
+      let boxed=false;
+      for(let a=el.parentElement;a&&a!==panel;a=a.parentElement){
+        if(a.matches('.sheet-body,.info-body'))continue;
+        const o=getComputedStyle(a);
+        if(o.overflowX==='visible')continue;
+        const q=a.getBoundingClientRect();
+        if(q.right<=pr.right+1&&q.left>=pr.left-1){boxed=true;break;}}
+      if(!boxed)bad.push(label(el)+' reaches '+Math.round(Math.max(r.right-pr.right,pr.left-r.left))+'px past the panel edge');}
+    return {bad,n,panel:label(panel)};};
+
   /* where to tap to close the open sheet: its Done / Cancel / Close, if a thumb can reach it */
   API.closeSpot=function(sheetSel){
     const sc=document.querySelector(sheetSel);if(!sc)return {err:'missing'};
@@ -417,6 +446,8 @@ async function iphoneLayoutCheck(page){
     await fields(sel,name);await pinch(sel,name);await fit(sel,name);
     const g=await K('sheetGeometry',sel);
     ok(name+' (sheet): the panel stays below the status-bar edge and on the screen',g.bad.length===0,short(g.bad));
+    const pp=await K('paintsPast',sel);
+    ok(name+' (sheet): nothing paints past its sheet panel ('+pp.n+' pieces)',pp.n>0&&pp.bad.length===0,pp.n>0?short(pp.bad):'no content found in the sheet');
     const r=await K('scanScreen',sel);
     ok(name+' (sheet): scrolls to the end, and the top and bottom edges are clear ('+r.scrollers+' scroller'+(r.scrollers===1?'':'s')+', '+r.controls+' controls)',r.controls>0&&r.bad.length===0,r.controls>0?short(r.bad):'no controls found in the sheet');
     const l=await K('lockProbe',sel,true);
