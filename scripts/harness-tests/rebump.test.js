@@ -21,6 +21,8 @@ const path = require('path');
 const cp = require('child_process');
 const { cleanGitEnv } = require('../lib/cleanGitEnv.js');
 const R = require('../rebump.js');
+/* rebump stamps the changelog with the day it runs (like bump), so the expected stamp is today, not a fixed 12/20. */
+const today = `${new Date().getMonth() + 1}\\/${new Date().getDate()}`;
 const { bump } = require('../bump.js');
 const { check } = require('../releaseCheck.js');
 
@@ -83,7 +85,7 @@ const markers = (s) => /^(<<<<<<<|=======|>>>>>>>)/m.test(s);
   t('rebump clears it in one step (exit 0)', out.status === 0, out.stdout + out.stderr);
   t('no conflict markers are left in any release file', !markers(p) && !markers(r.read('app/sw.js')) && !markers(r.read('app/sim.js')));
   t('the version is main\'s next minor with this branch\'s subtitle', verOf(p) === '2.623.0 - Branch thing', verOf(p));
-  t('the changelog keeps main\'s note and puts this branch\'s note first', /\/\* 12\/20: 2\.623\.0: Branch thing\. 12\/20: 2\.622\.0: Main thing\. 12\/19: 2\.621\.0: Base release/.test(p), p.split('\n')[1]);
+  t('the changelog keeps main\'s note and puts this branch\'s note first', new RegExp('\\/\\* ' + today + ': 2\\.623\\.0: Branch thing\\. 12\\/20: 2\\.622\\.0: Main thing\\. 12\\/19: 2\\.621\\.0: Base release').test(p), p.split('\n')[1]);
   t('both sides\' real work is kept', p.includes('work A = 2') && p.includes('work B = 2'));
   t('sw.js CACHE, SW_CACHE_EXPECTED and the sim pin all say 2.623.0', /const CACHE = 'plumb-v2\.623\.0';/.test(r.read('app/sw.js')) && /SW_CACHE_EXPECTED='plumb-v2\.623\.0'/.test(p) && /const SIM_VERSION='2\.623\.0 - Branch thing';/.test(r.read('app/sim.js')));
   const app = Number((/APP_VERSION=(\d+)/.exec(p) || [])[1]); const mainApp = Number((/APP_VERSION=(\d+)/.exec(r.at('main', 'app/plumb.html')) || [])[1]);
