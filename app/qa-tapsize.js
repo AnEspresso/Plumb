@@ -6,7 +6,7 @@
  * TIGHT_GRIDS below, the explicit list of tight grids and dot rows. A target with a floor of 44 that is not in that list fails, so the
  * lower floor cannot be reached for by accident. Add a control to TIGHT_GRIDS only when its neighbours truly leave no room for 48.
  *
- * 2.634.0 (Visual Wave 1, 8/10, S2): the check now also walks the controls it used to let through: the house desk Back and house name
+ * 2.635.0 (Visual Wave 1, 8/10, S2): the check now also walks the controls it used to let through: the house desk Back and house name
  * (46px), the progress booking rows (44px), the desktop book Open calendar (36px), the desktop Money cost chips (28px) and the switch-house
  * tip. Void payment is a full-width 48px row, so it no longer leans on an invisible tap area. A target may carry a viewport (DESKTOP).
  * The calendar day cells (42px) still wait for the calendar redesign and are not in TIGHT_GRIDS until they are measured at 44.
