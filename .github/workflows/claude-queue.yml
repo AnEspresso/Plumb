@@ -7,16 +7,20 @@ name: Claude queue
 #     order, the model for each item, which items name the same files and whether the budget allows all of it, and starts
 #     nothing.
 #   - tick (the same form, mode tick, no items): one pass on the open ledger, for Peter to move a stuck run forward.
-#   - workflow_run: a "Claude run", "Claude issue" or "SitePlumb QA" ended. The engine reads the ledger, records how that
-#     item ended, then starts the next item, or builds the digest when there is none or the window is closed. A run that
-#     claude-queue.yml or claude-resume.yml started with the job token sends no workflow_run event (GitHub drops events
-#     made by GITHUB_TOKEN), so "Claude run" ending never wakes the queue; "SitePlumb QA" does, because Claude pushes its
-#     branch with CLAUDE_PUSH_TOKEN, and it ends at the moment the pull request checks finish.
+#   - workflow_run: a "Claude run", "Claude issue", "SitePlumb QA" or "Workflow guard" ended. The engine reads the ledger,
+#     records how that item ended, then starts the next item, or builds the digest when there is none or the window is
+#     closed. A run started with the job token sends no workflow_run event (GitHub drops events made by GITHUB_TOKEN), so
+#     "Claude run" ending never woke the queue after a non-app pull request, a failed run, a timeout or a Blocked: stop.
+#     The fix: the engine starts claude-run.yml with the narrow secret CLAUDE_QUEUE_DISPATCH_TOKEN (a fine-grained token,
+#     Actions read and write on this repo only), so the end of that run DOES send the event. That secret is passed only as
+#     DISPATCH_TOKEN, the engine uses it for that one call and for nothing else, and without it the job token is used as
+#     before (then "SitePlumb QA" and the :17 and :47 pass are what wake the chain).
 #   - twice an hour, at :17 and :47 (off the congested top of the hour, where :02 was skipped for 4 hours): catches a
 #     run whose end event was lost or that opened no pull request, so the chain cannot stop silently.
 # It is one of only two workflows allowed to start a Claude run (the other is claude-resume.yml), so it is as narrow as
 # claude-resume.yml: its token is actions write (start claude-run.yml), checks read, contents read, issues write (the ledger
-# issue) and pull-requests write (close a pull request that the one retry replaced). It holds no secret, checks out only
+# issue) and pull-requests write (close a pull request that the one retry replaced). Its one secret is the dispatch token
+# above (never the Claude login, the push token, a webhook or a deploy key). It checks out only
 # main and runs main's scripts/claudeQueue.js. It never starts a run while another Claude run is waiting (a new one would
 # replace it), and starts one item at a time. The phone alerts and the digest delivery are claude-notify.yml's job: this
 # workflow holds neither the ntfy topic nor the webhook secret. scripts/workflowGuard.test.js fails if any of that widens
@@ -27,7 +31,7 @@ name: Claude queue
 run-name: Claude queue ${{ github.event_name == 'workflow_run' && format('{0} {1}', github.event.workflow_run.name, github.event.workflow_run.id) || github.event_name }}
 on:
   workflow_run:
-    workflows: ["Claude run", "Claude issue", "SitePlumb QA"]
+    workflows: ["Claude run", "Claude issue", "SitePlumb QA", "Workflow guard"]
     types: [completed]
   schedule:
     - cron: '17,47 * * * *'
@@ -82,6 +86,7 @@ jobs:
       - name: Work the long run
         env:
           GH_TOKEN: ${{ github.token }}
+          DISPATCH_TOKEN: ${{ secrets.CLAUDE_QUEUE_DISPATCH_TOKEN || github.token }}
           REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
           EVENT_NAME: ${{ github.event_name }}

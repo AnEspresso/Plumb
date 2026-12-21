@@ -232,6 +232,15 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   r = await go(w, ENV({ MODE: 'start', ITEMS: '' })); t('B20d start with no items is still refused', r.code === 1 && w.dispatched.length === 0);
   r = await go(w, ENV({ MODE: 'plan only', ITEMS: '' })); t('B20e plan only with no items is still refused', r.code === 1 && w.dispatched.length === 0);
 
+  /* ---- the dispatch token (B21): only the start of claude-run.yml uses it, and it is never logged ---- */
+  w = world(); w.addIssue(201); w.addIssue(202);
+  const viaDispatch = []; const SECRET = 'github_pat_SECRETVALUE123';
+  const logs21 = [];
+  const code21 = await q.run(ENV({ ITEMS: '201, 202', DISPATCH_TOKEN: SECRET }), { gh: w.gh, dispatch: (args, input) => { viaDispatch.push(args.join(' ')); return w.gh(args, input); }, now: () => w.now, log: (m) => logs21.push(String(m)), sleep: async () => { w.now += 1000; } });
+  t('B21 the run start goes through the dispatch call, and nothing else does', code21 === 0 && viaDispatch.length === 1 && /^workflow run claude-run\.yml/.test(viaDispatch[0]) && w.dispatched.length === 1, logs21.join('\n'));
+  t('B21b the dispatch token is never printed', !logs21.join('\n').includes(SECRET) && !JSON.stringify(w.calls).includes(SECRET));
+  t('B21c the dispatch token replaces GH_TOKEN for that one call only; unset it and GH_TOKEN stays', q.ghEnv({ GH_TOKEN: 'job', X: '1' }, 'narrow').GH_TOKEN === 'narrow' && q.ghEnv({ GH_TOKEN: 'job', X: '1' }, 'narrow').X === '1' && q.ghEnv({ GH_TOKEN: 'job' }, '').GH_TOKEN === 'job' && q.ghEnv({ GH_TOKEN: 'job' }, undefined).GH_TOKEN === 'job');
+
   console.log(fails ? `\nclaudeQueueRun: FAIL (${fails})` : '\nclaudeQueueRun: PASS');
   process.exit(fails ? 1 : 0);
 })();
