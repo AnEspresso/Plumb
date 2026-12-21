@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* The long-run engine: works through a list of issues one after another, inside a window, with no one watching, and
  * ends with ONE digest. Plan: docs/plans/long-runs.md (sections 2 to 8). Run by .github/workflows/claude-queue.yml,
- * a workflow GitHub starts from the form (workflow_dispatch), when a Claude run ends (workflow_run) and once an hour.
+ * a workflow GitHub starts from the form (workflow_dispatch), when a Claude run ends (workflow_run) and twice an hour.
  * Plain Node, no packages, no LLM, no secrets: its only power is the job token (start claude-run.yml, write the
  * ledger issue, close a replaced pull request). It never merges, approves, pushes, deploys or cancels.
  *
@@ -334,8 +334,10 @@ async function run(env, deps) {
   try { open = api.openLedgers(); } catch (e) { d.log('queue: could not read the open long runs (GitHub refused)'); return 1; }
   const ledgers = (Array.isArray(open) ? open : []).map((x) => ({ number: x.number, state: L.decode(x.body) })).filter((x) => x.state && x.state.status === 'open');
   try {
-    if (event === 'workflow_dispatch') return await startForm(env, d, api, repo, ledgers);
-    if (event !== 'workflow_run' && event !== 'schedule') { d.log('queue: nothing to do for this event'); return 0; }
+    // mode "tick" (the form) advances the open ledger like a wake does; it never needs items and never opens a ledger.
+    const tick = event === 'workflow_dispatch' && String(env.MODE || '').trim().toLowerCase() === 'tick';
+    if (event === 'workflow_dispatch' && !tick) return await startForm(env, d, api, repo, ledgers);
+    if (!tick && event !== 'workflow_run' && event !== 'schedule') { d.log('queue: nothing to do for this event'); return 0; }
     if (!ledgers.length) { d.log('queue: no long run is open'); return 0; }
     const ctx = { repo, api, d, number: ledgers[0].number, state: ledgers[0].state, env };
     ctx.state.id = ledgers[0].number;

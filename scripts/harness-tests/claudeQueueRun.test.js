@@ -218,6 +218,20 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   st = ledgerOf(w);
   t('B19e a copy label added after the form: checked again at the start, so the item starts from main, not stacked', w.dispatched.length === 2 && w.dispatched[1].branch === 'main' && st.items[1].stackedOn === 0 && /copy Peter has not approved/.test(st.items[1].standalone || '') && /stands alone/.test(r.text), JSON.stringify([w.dispatched.map((x) => x.branch), st.items[1].stackedOn]));
 
+  /* ---- tick: Peter advances an already-open ledger by hand (a lost end event, a skipped hourly pass) ---- */
+  w = world(); w.addIssue(201, { body: brief('scripts/a.js') }); w.addIssue(202, { body: brief('scripts/b.js') });
+  await go(w, ENV());
+  w.now += 30 * MIN; w.finish('lr300-i201-a1-sonnet', { pr: { number: 541, title: '2.620.0: One', files: ['scripts/a.js'] } });
+  r = await go(w, ENV({ MODE: 'tick', ITEMS: '' }));
+  t('B20 a manual tick with no items advances the open ledger: item 1 recorded, item 2 started, no second ledger', r.code === 0 && w.dispatched.length === 2 && Object.keys(w.ledgers).length === 1 && ledgerOf(w).items[0].state !== 'running', r.text);
+  w = world(); w.addIssue(201);
+  r = await go(w, ENV({ MODE: 'tick', ITEMS: '' }));
+  t('B20b a manual tick with no open ledger says so, starts nothing and creates nothing', r.code === 0 && /no long run is open/.test(r.text) && w.dispatched.length === 0 && !Object.keys(w.ledgers).length, r.text);
+  r = await go(w, ENV({ MODE: 'tick', ITEMS: '201' }));
+  t('B20c a tick never starts a new ledger even when items are typed', w.dispatched.length === 0 && !Object.keys(w.ledgers).length, r.text);
+  r = await go(w, ENV({ MODE: 'start', ITEMS: '' })); t('B20d start with no items is still refused', r.code === 1 && w.dispatched.length === 0);
+  r = await go(w, ENV({ MODE: 'plan only', ITEMS: '' })); t('B20e plan only with no items is still refused', r.code === 1 && w.dispatched.length === 0);
+
   console.log(fails ? `\nclaudeQueueRun: FAIL (${fails})` : '\nclaudeQueueRun: PASS');
   process.exit(fails ? 1 : 0);
 })();
