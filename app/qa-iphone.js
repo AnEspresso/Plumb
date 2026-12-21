@@ -301,6 +301,14 @@ function lcKit(P){
     const sizes=bs.map(b=>{const r=b.getBoundingClientRect();return Math.round(r.width)+'x'+Math.round(r.height);});
     const small=bs.filter(b=>{const r=b.getBoundingClientRect();return r.width<47.5||r.height<47.5;}).map(b=>label(b));
     return {sizes,small};};
+  /* S3: the one-time switch tip sits in the flow under the header, so it pushes the page down and covers nothing, and Got it is 48px */
+  API.swTipSpot=function(){
+    const t=document.getElementById('swTip'),hd=document.querySelector('header'),m=document.querySelector('main');
+    if(!t||!hd||!m)return {err:'the tip, the header or the page is missing'};
+    if(!shown(t))return {err:'the tip is not showing'};
+    const r=t.getBoundingClientRect(),b=t.querySelector('button').getBoundingClientRect();
+    return {top:Math.round(r.top),bottom:Math.round(r.bottom),header:Math.round(hd.getBoundingClientRect().bottom),page:Math.round(m.getBoundingClientRect().top),btn:[Math.round(b.width),Math.round(b.height)]};};
+  API.isShown=function(sel){const el=document.querySelector(sel);return !!el&&shown(el)&&el.getBoundingClientRect().height>0;};
   API.textSize=function(v){if(v==='n')document.documentElement.removeAttribute('data-ts');else document.documentElement.setAttribute('data-ts',v);return true;};
 
   /* the open sheet's own geometry */
@@ -431,6 +439,21 @@ async function iphoneLayoutCheck(page){
     const err=await bring(AS_CREW+"calMonth=null;openCal();");
     const m=err?{err}:await K('calHeader');
     ok('the crew calendar month arrows and Today are at least 48px wide and tall ('+(m.sizes?m.sizes.join(', '):'none')+')',!err&&m.sizes&&m.sizes.length===3&&m.small.length===0,err||m.err||('under 48px: '+(m.small||[]).join(', ')));
+  }
+
+  /* S3: the switch tip on a house page starts under the header and ends above the page, so the first Daily log card is pushed down, never covered */
+  {
+    const err=await bring(AS_BUILDER+"nyOpenHouse('p2');houseGoDesk('log');document.getElementById('swTip').classList.add('show');");
+    const m=err?{err}:await K('swTipSpot');
+    await K('run',"swTipHide();");
+    ok('the switch tip sits under the header and above the page, covering nothing, with a 48px Got it ('+JSON.stringify(m)+')',!m.err&&m.top>=m.header-1&&m.bottom<=m.page+1&&m.btn[0]>=47.5&&m.btn[1]>=47.5,m.err||'');
+  }
+
+  /* S14: See your house is not on the homeowner Home (it is already there), and it is on the other tabs */
+  {
+    const a=await bring(AS_HOME+"clientGo('home');");const onHome=a?null:await K('isShown','#clHouseBar');
+    const b=await bring(AS_HOME+"clientGo('progress');");const onUpdates=b?null:await K('isShown','#clHouseBar');
+    ok('See your house is hidden on the homeowner Home and shown on Updates',!a&&!b&&onHome===false&&onUpdates===true,a||b||('Home '+onHome+', Updates '+onUpdates));
   }
 
   /* the page spot behind a sheet comes back (2.537.0): the book and a house page */

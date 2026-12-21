@@ -2042,6 +2042,8 @@ t('A-Z is by street name not house number', SRC.indexOf('function streetAzKey')>
 t('homeowner House sits at the bottom', SRC.indexOf('id="clHouseBar"')>=0&&SRC.split('function renderClient')[1].slice(0,1800).indexOf("clHouseBar")>=0);
 /* S14 (2026-12-20 audit): See your house is hidden on the homeowner Home. The old CSS (.leave-bar display:flex) beat the hidden attribute. */
 t('S14: .leave-bar[hidden] is display:none, so the hidden bar really hides', /\.leave-bar\[hidden\]\{display:none;\}/.test(SRC));
+/* The hidden bar held the home-indicator room, so the first try left the Home cards under the home bar (engines: homeowner: Home). */
+t('S14: with See your house hidden, the homeowner page keeps the home-indicator room itself', /#clientview:has\(> #clHouseBar\[hidden\]\) > \.sv-body\{margin-bottom:env\(safe-area-inset-bottom\);\}/.test(SRC));
 t('S14: the homeowner Home hides See your house, and the other tabs show it', (function(){clientHTML('p2','home');const onHome=el('clHouseBar').hasAttribute('hidden');clientHTML('p2','progress');const onProgress=!el('clHouseBar').hasAttribute('hidden');clientHTML('p2','home');return onHome&&onProgress;})());
 t('homeowner schedule is above the paper', SRC.indexOf('#calview{z-index:var(--z-sheet);}')>=0);
 t('Notifications sheet can send a test', SRC.indexOf('function openNotifyCenter')>=0&&SRC.split('function openNotifyCenter')[1].split('const Org=')[0].indexOf('Send a test')>=0&&SRC.indexOf('function pushTest')>=0);
