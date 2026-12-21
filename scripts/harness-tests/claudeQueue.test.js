@@ -72,8 +72,8 @@ t('A13 another Claude run is waiting in the queue: nothing starts and nothing is
 /* the one retry, on Opus */
 const running = (o) => ledger([item(1, { state: 'running', runId: '901', attempt: 1, branch: 'claude/item-1-901' }), item(2)], o);
 r = q.step(running(), facts({ active: done({ conclusion: 'failure', reason: 'already_a_retry', wip: 'claude/wip-item-1-901' }) }), NOW + 20 * MIN);
-t('A14 a failed run is retried once, on Opus with high effort, from its saved work branch', starts(r).length === 1 && starts(r)[0].n === 1 && starts(r)[0].attempt === 2 && starts(r)[0].model === 'opus' && starts(r)[0].effort === 'high' && starts(r)[0].base === 'claude/wip-item-1-901', JSON.stringify(r.actions));
-t('A14b the retry brief gets what failed', /failed|ended without/i.test(r.state.items[0].failure) && r.state.items[0].retried === true && r.state.items[0].model === 'opus');
+t('A14 a failed run is retried once, on Opus with high effort, from its saved work branch', starts(r).length === 1 && starts(r)[0].n === 1 && starts(r)[0].attempt === 2 && starts(r)[0].model === 'claude-opus-5-6' && starts(r)[0].effort === 'high' && starts(r)[0].base === 'claude/wip-item-1-901', JSON.stringify(r.actions));
+t('A14b the retry brief gets what failed', /failed|ended without/i.test(r.state.items[0].failure) && r.state.items[0].retried === true && r.state.items[0].model === 'claude-opus-5-6');
 r = q.step(running(), facts({ active: done({ pr: pr(1, { checks: 'fail' }), failedChecks: ['guard'], failLines: ['Error: the rule failed'] }) }), NOW + 20 * MIN);
 t('A15 a pull request with a red required check is retried from the pull request branch, and the brief names the check', starts(r).length === 1 && starts(r)[0].base === 'claude/item-1-91' && /guard/.test(r.state.items[0].failure) && /rule failed/.test(r.state.items[0].failure) && r.state.items[0].prevPr.number === 401, JSON.stringify(starts(r)));
 t('A15b the retry is the second and last try', /second and last/.test(q.retryPrompt('BRIEF', r.state.items[0].failure)) && /^BRIEF/.test(q.retryPrompt('BRIEF', 'x')));
@@ -90,7 +90,7 @@ t('A17 a retry that works is ready, and the first (red) pull request is closed w
 });
 r = q.step(running({ weeklyMinutes: 1000 }), facts({ active: done({ conclusion: 'failure', reason: 'already_a_retry' }), usage: usage(740, 40) }), NOW + 20 * MIN);
 t('A19 the retry counts at the Opus rate and is skipped when the budget says no (the item needs you, with the reason)', starts(r).every((a) => a.n !== 1) && r.state.items[0].state === 'needs_you' && /budget|reserve/.test(r.state.items[0].reason), JSON.stringify([r.state.items[0].state, r.state.items[0].reason]));
-t('A19b the retry model, effort and attempt count are single constants', L.RULES.retryModel === 'opus' && L.RULES.retryEffort === 'high' && L.RULES.maxAttempts === 2);
+t('A19b the retry model, effort and attempt count are single constants', L.RULES.retryModel === 'claude-opus-5-6' && L.RULES.retryEffort === 'high' && L.RULES.maxAttempts === 2);
 
 /* stop on a Claude limit */
 r = q.step(running(), facts({ active: done({ conclusion: 'failure', reason: 'usage_limit', stop: 'usage_limit', until: NOW + 3 * 3600000 }) }), NOW + 20 * MIN);
@@ -173,15 +173,32 @@ t('W8 "5:30 am" works too', w.ok && w.windowEnd === at('2026-12-16T10:30:00Z'));
 t('W9 a typed time that is not a time is refused', q.resolveWindow({ window: 'until a time I type', endsAt: 'soon', now: NOW }).ok === false && q.resolveWindow({ window: 'until a time I type', endsAt: '', now: NOW }).ok === false);
 t('W10 a window shorter than 90 minutes is refused (no item could start)', q.resolveWindow({ window: 'until a time I type', endsAt: '23:00', now: NOW }).ok === false);
 t('W11 an unknown window is refused', q.resolveWindow({ window: 'forever', now: NOW }).ok === false);
+/* Claude 5.6 (12/21/2026): any model id with opus in it is an Opus item for the budget, the explicit ids included */
+['claude-opus-5-6', 'claude-opus-5-5'].forEach((id) => {
+  s = ledger([item(1, { model: id })], { weeklyMinutes: 1000 });
+  r = q.step(s, facts({ usage: usage(740, 40) }), NOW);
+  t(`A11c an explicit ${id} item counts three times: 740 + 3 x 40 = 860 is refused`, starts(r).length === 0 && r.state.items[0].state === 'not_started');
+  r = q.step(s, facts({ usage: usage(720, 40) }), NOW);
+  t(`A11d an explicit ${id} item at 720 + 3 x 40 = 840 starts`, starts(r).length === 1 && starts(r)[0].model === id);
+});
+s = ledger([item(1, { model: 'claude-sonnet-5-6' })], { weeklyMinutes: 1000 });
+r = q.step(s, facts({ usage: usage(740, 40) }), NOW);
+t('A11e an explicit claude-sonnet-5-6 item counts once: 740 + 40 = 780 starts', starts(r).length === 1 && starts(r)[0].model === 'claude-sonnet-5-6');
+const keep = L.decode(L.encode(ledger(['claude-sonnet-5-6', 'claude-opus-5-6', 'claude-sonnet-5-5', 'claude-opus-5-5', 'opus', 'sonnet', 'gpt-9'].map((m, i) => item(i + 1, { model: m })))));
+t('A11f the ledger keeps an explicit model id as it is and reads an unknown one back as sonnet', keep && keep.items.map((i) => i.model).join(',') === 'claude-sonnet-5-6,claude-opus-5-6,claude-sonnet-5-5,claude-opus-5-5,opus,sonnet,sonnet');
+const lowKept = L.decode(L.encode(ledger([item(1, { effort: 'low' }), item(2, { effort: 'medium' }), item(3, { effort: 'bogus' })])));
+t('A11g the ledger keeps low effort and reads an unknown effort back as high', lowKept && lowKept.items.map((i) => i.effort).join(',') === 'low,medium,high');
 
 /* ---------------- minutes ---------------- */
 const runsList = [
   { id: 1, run_started_at: '2026-12-15T10:00:00Z', updated_at: '2026-12-15T10:30:00Z', display_title: 'Claude run' },
   { id: 2, run_started_at: '2026-12-15T12:00:00Z', updated_at: '2026-12-15T12:10:00Z', display_title: 'Claude run lr300-i201-a2-opus' },
+  { id: 4, run_started_at: '2026-12-15T14:00:00Z', updated_at: '2026-12-15T14:10:00Z', display_title: 'Claude run lr300-i202-a2-claude-opus-5-6' },
+  { id: 5, run_started_at: '2026-12-15T15:00:00Z', updated_at: '2026-12-15T15:10:00Z', display_title: 'Claude run lr300-i203-a1-claude-sonnet-5-6' },
   { id: 3, run_started_at: '2026-12-01T12:00:00Z', updated_at: '2026-12-01T13:00:00Z', display_title: 'Claude run' },
 ];
 const wm = q.weightedMinutes(runsList, NOW);
-t('M1 minutes: runs from the last 7 days only, an Opus run counted 3 times (30 + 3 x 10 = 60)', wm.used === 60, JSON.stringify(wm));
+t('M1 minutes: runs from the last 7 days only, an Opus run counted 3 times (30 + 3 x 10 = 60), the explicit claude-opus-5-6 id too (+ 30), claude-sonnet-5-6 once (+ 10)', wm.used === 100, JSON.stringify(wm));
 t('M2 the estimate for one item is the median of recent runs, between 15 and 90 minutes', wm.estimate >= 15 && wm.estimate <= 90 && q.weightedMinutes([], NOW).estimate === 45);
 
 console.log(fails ? `\nclaudeQueue: FAIL (${fails})` : '\nclaudeQueue: PASS');

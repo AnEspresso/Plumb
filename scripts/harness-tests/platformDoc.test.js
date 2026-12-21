@@ -71,6 +71,9 @@ const FACTS = [
   ['no polling, event driven', /no polling/i],
   ['one idle alert only', /exactly one idle alert/i],
   ['only a BLOCKER: line is a blocker alert', /starts with `BLOCKER:`/],
+  ['the explicit Claude 5.6 model ids and the low effort', /claude-sonnet-5-6[\s\S]*claude-opus-5-6[\s\S]*`low`/],
+  ['the run telemetry: model, tokens and duration', /Run telemetry[\s\S]*resolved_model[\s\S]*duration_ms/],
+  ['Workflow guard wakes the queue', /Workflow guard[^\n]*(wakes?|wake)[^\n]*queue|queue[^\n]*Workflow guard/i],
   ['the box machinery to retire outside the repo is listed', /keep-alive[\s\S]*idle-on-box/i],
 ];
 /* Names only: the secrets and variables a reader needs to know exist. */

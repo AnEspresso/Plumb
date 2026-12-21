@@ -15,7 +15,7 @@ const RULES = {
   maxItems: 10,
   maxAttempts: 2,        // the first try and ONE retry, on Opus with high effort
   maxStartRefusals: 3,   // GitHub may refuse to start an item this many passes in a row (one warning each) before it is written off
-  retryModel: 'opus',
+  retryModel: 'claude-opus-5-6',   // the explicit Claude 5.6 id, so a retry is pinned and the run telemetry shows what ran
   retryEffort: 'high',
   startingGraceMin: 15,  // a dispatched run that has not shown up after this long is written off
   checksWaitMin: 45,     // a finished run whose checks are still pending after this long is written off
@@ -24,6 +24,9 @@ const RULES = {
   minEstimateMin: 15,
   maxEstimateMin: 90,
 };
+/* The model names a ledger item may carry: the two aliases and the explicit ids claude-run.yml accepts. Anything else reads back as sonnet. */
+const MODELS = ['sonnet', 'opus', 'claude-sonnet-5-6', 'claude-opus-5-6', 'claude-sonnet-5-5', 'claude-opus-5-5'];
+const EFFORTS = ['low', 'medium', 'high'];
 const LABEL = 'long-run';
 const MARK_OPEN = '<!-- long-run-ledger ';
 const MARK_END = ' -->';
@@ -61,7 +64,7 @@ function validate(x) {
     if (!it || typeof it !== 'object' || !Number.isInteger(it.n) || !Number.isInteger(it.issue) || it.issue < 1 || !ITEM_STATES.has(it.state)) return null;
     const out = {
       n: it.n, issue: it.issue, title: str(it.title, 200), state: it.state, kind: it.kind === 'app' ? 'app' : 'other',
-      model: it.model === 'opus' ? 'opus' : 'sonnet', effort: it.effort === 'medium' ? 'medium' : 'high',
+      model: MODELS.includes(it.model) ? it.model : 'sonnet', effort: EFFORTS.includes(it.effort) ? it.effort : 'high',
       attempt: Number.isInteger(it.attempt) && it.attempt >= 0 && it.attempt <= RULES.maxAttempts ? it.attempt : 0,
       reason: str(it.reason, 400), failure: str(it.failure, 1500), retried: it.retried === true, files: Array.isArray(it.files) ? it.files.map((f) => str(f, 200)).slice(0, 300) : [],
       stackedOn: Number.isInteger(it.stackedOn) ? it.stackedOn : 0, version: str(it.version, 20), minutes: finite(it.minutes) ? it.minutes : 0,
@@ -113,4 +116,4 @@ function render(state) {
   return lines.join('\n');
 }
 
-module.exports = { RULES, LABEL, MAX_ITEMS, ITEM_STATES, encode, decode, validate, render, clock };
+module.exports = { RULES, MODELS, EFFORTS, LABEL, MAX_ITEMS, ITEM_STATES, encode, decode, validate, render, clock };

@@ -139,7 +139,7 @@ const withFiles = (exec, problems, fn) => {
     t('the step summary has the message', fs.readFileSync(sum, 'utf8').includes('line two'));
     const outLines = outText.trimEnd().split('\n');
     t('the message is ONE output line, so the text cannot add another output', outLines.filter((l) => l.startsWith('final_message=')).length === 1 && outText.startsWith('final_message='));
-    t('every other output line is a fixed key with a plain value (no free text)', outLines.length === 5 && outLines.slice(1).every((l) => /^(denials|stop_reason|blocked_until|has_blocker)=[A-Za-z0-9:._-]*$/.test(l)), outText);
+    t('every other output line is a fixed key with a plain value (no free text)', outLines.length === 11 && outLines.slice(1).every((l) => /^(denials|stop_reason|blocked_until|has_blocker|resolved_model|input_tokens|output_tokens|cache_read_tokens|cache_write_tokens|duration_ms)=[A-Za-z0-9:._-]*$/.test(l)), outText);
     t('the sample run reports 2 denials, no stop reason and no blocker line', /^denials=2$/m.test(outText) && /^stop_reason=$/m.test(outText) && /^has_blocker=false$/m.test(outText), outText);
     const parsed = JSON.parse(outLines[0].slice('final_message='.length));
     t('the step output is the message as one JSON string', typeof parsed === 'string' && parsed.includes('line two') && parsed.includes('\n'));
@@ -208,8 +208,41 @@ const withFiles = (exec, problems, fn) => {
     t('main: writes denials, stop_reason and blocked_until as their own plain output lines', /^denials=1$/m.test(outText) && /^stop_reason=usage_limit$/m.test(outText) && /^blocked_until=2026-12-15T23:00:00\.000Z$/m.test(outText) && /^has_blocker=false$/m.test(outText), outText);
   });
   const notice = cmd.filter((l) => /^::notice /.test(l));
-  t('main: prints exactly one fixed-format notice line (a job annotation the notifier reads), with no free text', notice.length === 1 && /^::notice title=siteplumb-run::denials=1 stop=usage_limit until=2026-12-15T23:00:00\.000Z blocker=false$/.test(notice[0]), JSON.stringify(cmd));
+  t('main: prints exactly one fixed-format notice line (a job annotation the notifier reads), with no free text', notice.length === 1 && /^::notice title=siteplumb-run::denials=1 stop=usage_limit until=2026-12-15T23:00:00\.000Z blocker=false model=unknown in=0 out=0 cache_read=0 cache_write=0 ms=0$/.test(notice[0]), JSON.stringify(cmd));
   t('main: the injected ::error:: in the message is still never printed', !cmd.join('\n').includes('::error::injected'));
+}
+
+/* ---- run telemetry (12/21/2026, the holiday 2-arm test): the model that really ran, the tokens and the duration ---- */
+{
+  const withTele = (extra, init) => [
+    { type: 'system', subtype: 'init', session_id: 's1', model: init === undefined ? 'claude-opus-5-6' : init },
+    Object.assign({ type: 'result', subtype: 'success', is_error: false, num_turns: 9, duration_ms: 754321, result: 'Done.', permission_denials: [],
+      usage: { input_tokens: 1200, output_tokens: 3400, cache_read_input_tokens: 56000, cache_creation_input_tokens: 7800 } }, extra || {}),
+  ];
+  const tele = (run) => withFiles(run, null, (f) => m.telemetryFromFile(f.e));
+  const a = tele(withTele());
+  t('telemetry: the resolved model id, the four token counts and the duration come from the execution file', a.model === 'claude-opus-5-6' && a.input === 1200 && a.output === 3400 && a.cacheRead === 56000 && a.cacheWrite === 7800 && a.ms === 754321, JSON.stringify(a));
+  t('telemetry: a model id with a context suffix is the same model', tele(withTele(null, 'claude-sonnet-5-6[1m]')).model === 'claude-sonnet-5-6');
+  const b = tele(withTele({ usage: undefined, modelUsage: { 'claude-sonnet-5-6': { inputTokens: 10, outputTokens: 20, cacheReadInputTokens: 30, cacheCreationInputTokens: 40 }, 'claude-haiku-5-5': { inputTokens: 1, outputTokens: 2, cacheReadInputTokens: 3, cacheCreationInputTokens: 4 } } }, ''));
+  t('telemetry: with no init model and no usage block, the model and the sums come from modelUsage', b.model === 'claude-sonnet-5-6' && b.input === 11 && b.output === 22 && b.cacheRead === 33 && b.cacheWrite === 44, JSON.stringify(b));
+  const c = tele(withTele({ usage: { input_tokens: -5, output_tokens: 'many', cache_read_input_tokens: null }, duration_ms: 'soon' }, 'bad model; rm -rf /'));
+  t('telemetry: junk becomes unknown and zero, never free text', c.model === 'unknown' && c.input === 0 && c.output === 0 && c.cacheRead === 0 && c.cacheWrite === 0 && c.ms === 0, JSON.stringify(c));
+  const d = m.telemetryFromFile('/nonexistent/exec.json');
+  t('telemetry: no execution file is unknown and zero', d.model === 'unknown' && d.input === 0 && d.ms === 0);
+  const noRes = tele([{ type: 'system', subtype: 'init', model: 'claude-opus-5-6' }]);
+  t('telemetry: a run with no result entry still names its model', noRes.model === 'claude-opus-5-6' && noRes.ms === 0);
+  const cmd = [];
+  withFiles(withTele(), null, (f) => {
+    const out = path.join(f.dir, 'output.txt'); fs.writeFileSync(out, '');
+    const sum = path.join(f.dir, 'summary.md'); fs.writeFileSync(sum, '');
+    m.main({ CLAUDE_EXECUTION_FILE: f.e, CLAUDE_PROBLEMS_FILE: f.p, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: sum, CLAUDE_NOW: '1797000000000' }, (x) => cmd.push(x));
+    const outText = fs.readFileSync(out, 'utf8'); const sumText = fs.readFileSync(sum, 'utf8');
+    t('main: the notice line carries the model, tokens and duration as fixed keys', cmd.filter((l) => /^::notice /.test(l)).length === 1 && cmd.some((l) => /^::notice title=siteplumb-run::denials=0 stop=none until=none blocker=false model=claude-opus-5-6 in=1200 out=3400 cache_read=56000 cache_write=7800 ms=754321$/.test(l)), JSON.stringify(cmd));
+    t('main: the telemetry is also its own plain output lines', /^resolved_model=claude-opus-5-6$/m.test(outText) && /^input_tokens=1200$/m.test(outText) && /^output_tokens=3400$/m.test(outText) && /^cache_read_tokens=56000$/m.test(outText) && /^cache_write_tokens=7800$/m.test(outText) && /^duration_ms=754321$/m.test(outText), outText);
+    t('main: the step summary has a Run telemetry section with the model, tokens and minutes', /### Run telemetry/.test(sumText) && /Model: claude-opus-5-6/.test(sumText) && /Tokens: 1200 in, 3400 out, 56000 cache read, 7800 cache write/.test(sumText) && /Duration: 12\.6 minutes \(754321 ms\)/.test(sumText), sumText);
+  });
+  const parsed = (() => { const n = require('../claudeNotify.js'); return n.parseNotice([{ title: 'siteplumb-run', message: 'denials=0 stop=none until=none blocker=false model=claude-opus-5-6 in=1200 out=3400 cache_read=56000 cache_write=7800 ms=754321' }], 'siteplumb-run'); })();
+  t('the notifier still reads the longer notice (same fixed keys first, every value a plain token)', parsed !== null && (parsed.denials === '0' && parsed.stop === 'none' && parsed.blocker === 'false' && parsed.model === 'claude-opus-5-6' && parsed.ms === '754321'), JSON.stringify(parsed));
 }
 
 /* ---- the ping side re-cleans what the Claude job handed over ---- */

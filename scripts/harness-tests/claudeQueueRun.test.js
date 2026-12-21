@@ -132,17 +132,17 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   r = await go(w, ENV({ EVENT_NAME: 'workflow_run' }));
   st = ledgerOf(w);
   const rd = w.dispatched[1];
-  t('B8 a red check: one retry on Opus with high effort, from the failed pull request\'s branch, the brief says what failed and "second and last try"', rd && rd.model === 'opus' && rd.effort === 'high' && rd.branch === 'claude/item-9000-9000' && /guard/.test(rd.prompt) && /guard rule failed/.test(rd.prompt) && /second and last try/.test(rd.prompt) && rd.retry === 'true' && rd.label === 'lr300-i201-a2-opus', JSON.stringify(rd && { m: rd.model, b: rd.branch, l: rd.label }));
+  t('B8 a red check: one retry on Opus with high effort, from the failed pull request\'s branch, the brief says what failed and "second and last try"', rd && rd.model === 'claude-opus-5-6' && rd.effort === 'high' && rd.branch === 'claude/item-9000-9000' && /guard/.test(rd.prompt) && /guard rule failed/.test(rd.prompt) && /second and last try/.test(rd.prompt) && rd.retry === 'true' && rd.label === 'lr300-i201-a2-claude-opus-5-6', JSON.stringify(rd && { m: rd.model, b: rd.branch, l: rd.label }));
   t('B8b the retry keeps the item in the same place: item 2 has not started', w.dispatched.length === 2 && st.items[1].state === 'waiting' && st.items[0].retried === true);
-  w.now += 25 * MIN; w.finish('lr300-i201-a2-opus', { pr: { number: 511, title: '2.601.0: Fix the booking', files: ['app/plumb.html'] } });
+  w.now += 25 * MIN; w.finish('lr300-i201-a2-claude-opus-5-6', { pr: { number: 511, title: '2.601.0: Fix the booking', files: ['app/plumb.html'] } });
   r = await go(w, ENV({ EVENT_NAME: 'workflow_run' }));
   st = ledgerOf(w);
   t('B9 the retry works: the item is ready after one fix, the first pull request is closed with a note, and item 2 starts on top of it', st.items[0].state === 'ready' && st.items[0].pr.number === 511 && w.closedPrs.length === 1 && w.closedPrs[0].n === 510 && /replaced/.test(w.closedPrs[0].comment) && w.dispatched.length === 3 && w.dispatched[2].branch === 'claude/item-9001-9001' && st.items[1].stackedOn === 1, JSON.stringify([w.closedPrs.length, w.dispatched.map((x) => x.branch)]));
   w.now += 25 * MIN; w.finish('lr300-i202-a1-sonnet', { conclusion: 'failure', reason: 'already_a_retry', wip: true });
   await go(w, ENV({ EVENT_NAME: 'workflow_run' }));
   w.now += 5 * MIN;
-  t('B10 a failed item gets its one retry (try 2 on Opus) and never a third', w.dispatched.length === 4 && w.dispatched[3].label === 'lr300-i202-a2-opus');
-  w.now += 25 * MIN; w.finish('lr300-i202-a2-opus', { conclusion: 'failure', reason: 'already_a_retry' });
+  t('B10 a failed item gets its one retry (try 2 on Opus) and never a third', w.dispatched.length === 4 && w.dispatched[3].label === 'lr300-i202-a2-claude-opus-5-6');
+  w.now += 25 * MIN; w.finish('lr300-i202-a2-claude-opus-5-6', { conclusion: 'failure', reason: 'already_a_retry' });
   r = await go(w, ENV({ EVENT_NAME: 'workflow_run' }));
   st = ledgerOf(w);
   t('B11 the retry fails too: "needs you", the digest is built, and nothing more starts', st.items[1].state === 'needs_you' && st.status === 'done' && w.dispatched.length === 4, r.text);
@@ -231,6 +231,15 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   t('B20c a tick never starts a new ledger even when items are typed', w.dispatched.length === 0 && !Object.keys(w.ledgers).length, r.text);
   r = await go(w, ENV({ MODE: 'start', ITEMS: '' })); t('B20d start with no items is still refused', r.code === 1 && w.dispatched.length === 0);
   r = await go(w, ENV({ MODE: 'plan only', ITEMS: '' })); t('B20e plan only with no items is still refused', r.code === 1 && w.dispatched.length === 0);
+
+  /* ---- the dispatch token (B21): only the start of claude-run.yml uses it, and it is never logged ---- */
+  w = world(); w.addIssue(201); w.addIssue(202);
+  const viaDispatch = []; const SECRET = 'github_pat_SECRETVALUE123';
+  const logs21 = [];
+  const code21 = await q.run(ENV({ ITEMS: '201, 202', DISPATCH_TOKEN: SECRET }), { gh: w.gh, dispatch: (args, input) => { viaDispatch.push(args.join(' ')); return w.gh(args, input); }, now: () => w.now, log: (m) => logs21.push(String(m)), sleep: async () => { w.now += 1000; } });
+  t('B21 the run start goes through the dispatch call, and nothing else does', code21 === 0 && viaDispatch.length === 1 && /^workflow run claude-run\.yml/.test(viaDispatch[0]) && w.dispatched.length === 1, logs21.join('\n'));
+  t('B21b the dispatch token is never printed', !logs21.join('\n').includes(SECRET) && !JSON.stringify(w.calls).includes(SECRET));
+  t('B21c the dispatch token replaces GH_TOKEN for that one call only; unset it and GH_TOKEN stays', q.ghEnv({ GH_TOKEN: 'job', X: '1' }, 'narrow').GH_TOKEN === 'narrow' && q.ghEnv({ GH_TOKEN: 'job', X: '1' }, 'narrow').X === '1' && q.ghEnv({ GH_TOKEN: 'job' }, '').GH_TOKEN === 'job' && q.ghEnv({ GH_TOKEN: 'job' }, undefined).GH_TOKEN === 'job');
 
   console.log(fails ? `\nclaudeQueueRun: FAIL (${fails})` : '\nclaudeQueueRun: PASS');
   process.exit(fails ? 1 : 0);
