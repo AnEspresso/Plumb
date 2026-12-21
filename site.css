@@ -498,7 +498,7 @@ h2 + .lock{margin-top:-8px;}
   font-family:'Fraunces',Georgia,serif;font-size:22px;margin:0 0 6px;font-weight:700;
 }
 .power{border-top:1px solid var(--line);max-width:58ch;}
-.limits{grid-template-columns:repeat(3,1fr);}
+@media(min-width:821px){.limits{grid-template-columns:repeat(3,1fr);}}
 .hbeat-k{
   font-family:'Fraunces',Georgia,serif;font-size:17px;font-weight:700;letter-spacing:-.01em;
   margin:0 0 6px;color:var(--ink);line-height:1.2;
