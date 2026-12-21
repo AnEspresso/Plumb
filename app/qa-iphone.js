@@ -308,6 +308,24 @@ function lcKit(P){
     if(!shown(t))return {err:'the tip is not showing'};
     const r=t.getBoundingClientRect(),b=t.querySelector('button').getBoundingClientRect();
     return {top:Math.round(r.top),bottom:Math.round(r.bottom),header:Math.round(hd.getBoundingClientRect().bottom),page:Math.round(m.getBoundingClientRect().top),btn:[Math.round(b.width),Math.round(b.height)]};};
+  /* S9: below 420px a row's status word sits under the row text, never beside it squeezing the title (the document list and tappable asides keep their own layout) */
+  API.rowStack=function(){
+    const bad=[];let n=0;
+    for(const row of document.querySelectorAll('.row')){
+      if(!shown(row)||!row.offsetHeight)continue;
+      const as=[...row.children].find(c=>c.classList.contains('row-aside'));
+      const main=[...row.children].find(c=>c.classList.contains('row-main'));
+      if(!as||!main||as.hasAttribute('onclick')||as.closest('#docList')||!shown(as)||!as.getBoundingClientRect().height)continue;
+      n++;
+      const ar=as.getBoundingClientRect(),mr=main.getBoundingClientRect();
+      if(ar.top<mr.bottom-1||mr.width<200)bad.push(label(as)+' "'+(as.textContent||'').trim().slice(0,24)+'" beside the title (title '+Math.round(mr.width)+'px wide)');}
+    return {n,bad};};
+  /* S13: on a desktop the crew and homeowner screens are one centred column, about 720px wide */
+  API.shellColumn=function(sel){
+    const el=document.querySelector(sel);
+    if(!el)return {err:sel+' is missing'};
+    const r=el.getBoundingClientRect();
+    return {width:Math.round(r.width),left:Math.round(r.left),right:Math.round(innerWidth-r.right),shell:document.body.classList.contains('shell')};};
   API.isShown=function(sel){const el=document.querySelector(sel);return !!el&&shown(el)&&el.getBoundingClientRect().height>0;};
   API.textSize=function(v){if(v==='n')document.documentElement.removeAttribute('data-ts');else document.documentElement.setAttribute('data-ts',v);return true;};
 
@@ -454,6 +472,26 @@ async function iphoneLayoutCheck(page){
     const a=await bring(AS_HOME+"clientGo('home');");const onHome=a?null:await K('isShown','#clHouseBar');
     const b=await bring(AS_HOME+"clientGo('progress');");const onUpdates=b?null:await K('isShown','#clHouseBar');
     ok('See your house is hidden on the homeowner Home and shown on Updates',!a&&!b&&onHome===false&&onUpdates===true,a||b||('Home '+onHome+', Updates '+onUpdates));
+  }
+
+  /* S9: below 420px a status word on the right of a row drops under the row text (Calendar day sheet, Next packet card, Money Homeowner rows) */
+  for(const [name,setup] of [['builder: the book',AS_BUILDER],['builder: calendar day sheet',AS_BUILDER+"calSiteFilter='all';openCal();openDay(Date.now());"],['crew: To-Do',AS_CREW+"subGo('todo');"],['homeowner: Home',AS_HOME+"clientGo('home');"],['homeowner: Docs',AS_HOME+"clientGo('docs');"]]){
+    const err=await bring(setup);
+    if(err){ok('a row status word sits under the row text at 390px ('+name+')',false,err);continue;}
+    const m=await K('rowStack');
+    ok('a row status word sits under the row text at 390px, so the title keeps its width ('+name+', '+m.n+' rows)',m.bad.length===0,short(m.bad));
+  }
+
+  /* S13: at 1440px the crew and homeowner screens are one centred column, about 720px wide */
+  for(const [name,setup,sel] of [['crew',AS_CREW+"subGo('todo');",'#subview'],['homeowner',AS_HOME+"clientGo('home');",'#clientview']]){
+    let m;
+    try{
+      await page.setViewportSize({width:1440,height:900});
+      const err=await bring(setup);
+      m=err?{err}:await K('shellColumn',sel);
+    }catch(e){m={err:String(e&&e.message||e)};}
+    finally{await page.setViewportSize(VIEW);}
+    ok('the '+name+' screen is one centred column about 720px wide at 1440px ('+(m.err?m.err:m.width+'px, '+m.left+' left, '+m.right+' right')+')',!m.err&&m.shell&&m.width>=680&&m.width<=722&&Math.abs(m.left-m.right)<=2,m.err||'');
   }
 
   /* the page spot behind a sheet comes back (2.537.0): the book and a house page */
