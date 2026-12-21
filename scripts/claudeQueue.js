@@ -2,8 +2,8 @@
 /* The long-run engine: works through a list of issues one after another, inside a window, with no one watching, and
  * ends with ONE digest. Plan: docs/plans/long-runs.md (sections 2 to 8). Run by .github/workflows/claude-queue.yml,
  * a workflow GitHub starts from the form (workflow_dispatch), when a Claude run ends (workflow_run) and twice an hour.
- * Plain Node, no packages, no LLM, no secrets: its only power is the job token (start claude-run.yml, write the
- * ledger issue, close a replaced pull request). It never merges, approves, pushes, deploys or cancels.
+ * Plain Node, no packages, no LLM: its only power is the job token (write the
+ * ledger issue, close a replaced pull request) plus the narrow dispatch token (start claude-run.yml only). It never merges, approves, pushes, deploys or cancels.
  *
  * Two layers:
  *   step(state, facts, now)   a pure decision. Order, the window and the 90 minute rule, the budget, the one retry on
@@ -16,7 +16,8 @@
  * (on Opus, high effort, from the saved work). A usage limit still becomes a "blocked until" request that
  * claude-resume.yml starts after the reset, outside the ledger.
  *
- * Reads from the environment (never the command line): REPO, GH_TOKEN, EVENT_NAME, OWNER, and for the form ITEMS,
+ * Reads from the environment (never the command line): REPO, GH_TOKEN, DISPATCH_TOKEN (optional: the narrow token used
+ * ONLY to start claude-run.yml, so its end wakes this workflow; GH_TOKEN is used when it is unset), EVENT_NAME, OWNER, and for the form ITEMS,
  * WINDOW, ENDS_AT, DAY_OFF, MODE, plus the repo variables WEEKLY_MINUTES and PING_URL (an address, not a secret).
  * Exit 0 when decided, 1 when the input was refused or GitHub refused a call (a red job, so GitHub emails Peter).
  */
@@ -259,8 +260,16 @@ function step(state0, facts, now) {
 }
 
 /* ---------------- GitHub (gh without a shell) ---------------- */
-function realGh(args, input) {
-  return execFileSync('gh', args, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], timeout: 120000, maxBuffer: 16 * 1024 * 1024 });
+function ghEnv(base, token) { return token ? Object.assign({}, base, { GH_TOKEN: token }) : base; }
+function realGh(args, input, token) {
+  const env = ghEnv(process.env, token);
+  return execFileSync('gh', args, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], timeout: 120000, maxBuffer: 16 * 1024 * 1024, env });
+}
+/* The one call that uses the dispatch token: starting claude-run.yml. A run started with the job token sends no
+ * workflow_run event, so nothing wakes the queue when it ends; one started with this narrow token does. The token is
+ * only ever handed to gh through its environment, never logged. Without it the job token is used, as before. */
+function dispatchGh(token) {
+  return (args, input) => realGh(args, input, token);
 }
 const parse = (s, fallback) => { try { return JSON.parse(s || 'null') || fallback; } catch (e) { return fallback; } };
 const norm = (s) => String(s == null ? '' : s).replace(/[  ]/g, ' ');
@@ -328,6 +337,7 @@ function observe(api, repo, it) {
 /* ---------------- the engine ---------------- */
 async function run(env, deps) {
   const d = Object.assign({ gh: realGh, now: Date.now, log: (m) => console.log(m), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) }, deps || {});
+  if (!d.dispatch) d.dispatch = (deps && deps.gh) ? d.gh : dispatchGh(String(env.DISPATCH_TOKEN || '').trim());
   const repo = env.REPO || '';
   if (!REPO_OK.test(repo)) { d.log('queue: REPO is not owner/name; nothing was started'); return 1; }
   const api = makeApi(d.gh, repo);
@@ -487,7 +497,7 @@ async function startItem(ctx, a) {
   if (a.attempt > 1) prompt = retryPrompt(prompt, it.failure);
   const label = `lr${state.id}-i${it.issue}-a${a.attempt}-${a.model}`;
   const body = inputsBody({ prompt, model: a.model, effort: a.effort, branch: a.base, retry: true, label });
-  try { d.gh(['workflow', 'run', RUN_WORKFLOW, '--repo', repo, '--ref', 'main', '--json'], body); }
+  try { d.dispatch(['workflow', 'run', RUN_WORKFLOW, '--repo', repo, '--ref', 'main', '--json'], body); }
   catch (e) {
     // A refused start is tried again at the next pass (the hourly one at the latest), so it is a warning, not a red job.
     // Only after maxStartRefusals refusals in a row is the item written off, and then the job reports it.
@@ -535,8 +545,8 @@ async function finalizeRun(ctx, f) {
 
 if (require.main === module) {
   run({
-    REPO: process.env.REPO, EVENT_NAME: process.env.EVENT_NAME, OWNER: process.env.OWNER, ITEMS: process.env.ITEMS, WINDOW: process.env.WINDOW, ENDS_AT: process.env.ENDS_AT,
+    REPO: process.env.REPO, DISPATCH_TOKEN: process.env.DISPATCH_TOKEN, EVENT_NAME: process.env.EVENT_NAME, OWNER: process.env.OWNER, ITEMS: process.env.ITEMS, WINDOW: process.env.WINDOW, ENDS_AT: process.env.ENDS_AT,
     DAY_OFF: process.env.DAY_OFF, MODE: process.env.MODE, WEEKLY_MINUTES: process.env.WEEKLY_MINUTES, PING_URL: process.env.PING_URL,
   }).then((c) => process.exit(c), (e) => { console.log('queue: failed unexpectedly: ' + String(e && e.message || e)); process.exit(1); });
 }
-module.exports = { step, run, standaloneWhy, parseItems, resolveWindow, weightedMinutes, computeOverlaps, retryPrompt, observe, nextAt, detroitInstant, budgetOk };
+module.exports = { ghEnv, step, run, standaloneWhy, parseItems, resolveWindow, weightedMinutes, computeOverlaps, retryPrompt, observe, nextAt, detroitInstant, budgetOk };
