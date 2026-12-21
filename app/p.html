@@ -8,23 +8,18 @@
 <meta name="robots" content="noindex">
 <title>SitePlumb packet</title>
 <link rel="icon" type="image/png" href="../icon-192.png">
+<link rel="stylesheet" href="../tokens.css">
 <style>
+/* The shared Refined Paper palette, fonts, radii and shadows come from tokens.css. Only what is special to the packet page is set here:
+   a darker paper, white cards, a heavier ink-2 and the bigger type for reading in daylight. */
 :root{
   --paper:#EDE8DD; --surface:#FFFFFF; --surface-2:#F4F0E7;
-  --ink:#1B1916; --ink-2:#4A443B; --ink-3:#5C554A;
+  --ink-2:#4A443B;
   --line:#D3CAB8; --line-2:#D3CAB8; --ov-edge:#B9AE98; --ov-track:#E0D9CA;
-  --oak:#B0895A; --oak-soft:#CDB48C; --clay:#B0604A; --sage:#6F7B58;
-  --oak-ink:#6B4F2B; --clay-ink:#A0533F; --sage-ink:#5F6A4A;
-  --f-serif:'Source Serif 4',Georgia,serif;
-  --f-sans:'Hanken Grotesk',-apple-system,system-ui,sans-serif;
-  --f-mark:'Fraunces',Georgia,serif;
   --t-xs:14px; --t-sm:15px; --t-md:16px; --t-lg:18px; --t-xl:24px; --t-2xl:27px; --t-hero:24px;
   --lh-tight:1.15; --lh-body:1.45;
   --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:20px; --s-6:24px; --s-7:32px; --s-8:48px;
-  --r-sm:12px; --r:16px; --r-lg:24px; --r-btn:12px;
-  --tap:48px;
-  --shadow:0 1px 2px rgba(27,25,22,.04),0 8px 24px rgba(27,25,22,.05);
-  --shadow-lift:0 2px 6px rgba(27,25,22,.06),0 18px 48px rgba(27,25,22,.10);
+  --r-sm:12px;
   --z-nav:100; --z-sheet:200; --z-sheet-2:210; --z-toast:300; --z-tour:400;
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}

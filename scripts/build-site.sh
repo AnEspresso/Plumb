@@ -10,7 +10,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/app"
 
 # Marketing site (root). sw.js here only retires the old root service worker.
 ROOT_FILES=(index.html homeowners.html switch.html pitch-a.html pitch-b.html 404.html
-  site.css sw.js CNAME .nojekyll
+  site.css tokens.css sw.js CNAME .nojekyll
   apple-touch-icon.png icon-192.png icon-512.png icon-maskable-512.png)
 ROOT_DIRS=(img)
 

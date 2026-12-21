@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.630.0 - Layout and dead-end polish';
+const SIM_VERSION='2.631.0 - Website and legal pages share one Refined Paper color sheet with readable text';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -3975,7 +3975,8 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
 /* ── 2.549.0 Look-and-feel PR 3: sign-in, Welcome fork, Example intro, guest packet. Their own scope, never body.own or body.shell ── */
 {
   const E=(SRC.match(/<style id="entryScope">([\s\S]*?)<\/style>/)||[])[1]||'';
-  const PHT=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
+  /* M5: the packet page takes its palette, radii and tap size from the shared ../tokens.css, so the token checks read both files. */
+  const PHT=fs.readFileSync(path.join(__dirname,'p.html'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'..','tokens.css'),'utf8');
   t('2.549.0 entry scope: sign-in, Welcome fork and Example intro live in their own style block (#login tokens), never body.own or body.shell', E.length>1000&&/#login\{[^}]*--paper:#EDE8DD[^}]*--oak-ink:#6B4F2B[^}]*--t-xl:24px/.test(E)&&!/body\.own|body\.shell/.test(E.replace(/\/\*[\s\S]*?\*\//g,'')));
   t('2.549.0 sign-in: the splash is paper (#EDE8DD), not the old night; the iOS bar colour follows', /#login\{[^}]*background:#EDE8DD/.test(E)&&/body\.chrome-dark\{background:#EDE8DD;\}/.test(E)&&/dark\?'#EDE8DD':'#F2EEE6'/.test(SRC));
   t('2.549.0 sign-in: the login element never takes the owner or shell scope class', /<div class="login" id="login">/.test(SRC)&&!/body\.(own|shell) #login/.test(SRC));
