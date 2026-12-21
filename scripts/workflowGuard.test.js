@@ -806,7 +806,7 @@ function checkClaudeQueue(src) {
   const wr = trigs.find((x) => x.key === 'workflow_run');
   const wrBody = wr ? wr.body.map(stripComment).join('\n') : '';
   if (!/types:\s*\[\s*completed\s*\]/.test(wrBody)) problems.push('workflow_run must start only when a workflow is completed (types: [completed])');
-  if (workflowList(wrBody).sort().join(',') !== 'Claude issue,Claude run,SitePlumb QA') problems.push('workflow_run must list exactly "Claude run", "Claude issue" and "SitePlumb QA" (a run started with the job token sends no event, so SitePlumb QA ending is what wakes the chain)');
+  if (workflowList(wrBody).sort().join(',') !== 'Claude issue,Claude run,SitePlumb QA,Workflow guard') problems.push('workflow_run must list exactly "Claude run", "Claude issue", "SitePlumb QA" and "Workflow guard" (a run started with the job token sends no event, so a pull request check ending is what wakes the chain; Workflow guard runs on every pull request, QA only when app files change)');
   const crons = [...text.matchAll(/cron:\s*['"]([^'"]+)['"]/g)].map((m) => m[1].trim());
   if (crons.length !== 1 || !/^([0-5]?\d)(,[0-5]?\d)* \* \* \* \*$/.test(crons[0] || '') || /^(0|00)(,|\s)/.test(crons[0] || '')) problems.push(`the engine needs a backup pass at fixed minutes off the top of the hour so a lost end event cannot stop the chain, one cron like '17,47 * * * *' (found: ${crons.join(' | ') || 'none'})`);
   const modeOpts = (text.match(/mode:[\s\S]*?options:\s*\[([^\]]*)\]/) || [, ''])[1].split(',').map((x) => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean).sort().join(',');
@@ -1591,12 +1591,14 @@ t('self-test: queue cancelling in progress is caught', cqBreak('cancel-in-progre
 t('self-test: queue with no timeout is caught', cqBreak(/\n    timeout-minutes: \d+/, '').some((p) => /timeout-minutes/.test(p)));
 t('self-test: queue with an unpinned action is caught', cqBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
 const cqCode = cqSrc.split('\n').filter((l) => !isBlankOrComment(l)).map(stripComment).join('\n');
+t('claude-queue.yml: listens to Workflow guard, which runs on every pull request, so a pull request that changes no app file still wakes the queue', /workflows:\s*\[[^\]]*"Workflow guard"/.test(cqCode));
 t('claude-queue.yml: listens to SitePlumb QA, backs up at :17 and :47, offers tick, holds no secret and keeps its narrow token', /workflows:\s*\[[^\]]*"SitePlumb QA"/.test(cqCode) && /cron:\s*'17,47 \* \* \* \*'/.test(cqCode) && /options:\s*\['start', 'plan only', 'tick'\]/.test(cqCode) && !/secrets\.(?!GITHUB_TOKEN\b)[A-Za-z_]/.test(cqCode) && /actions: write\s*\n\s*checks: read\s*\n\s*contents: read\s*\n\s*issues: write\s*\n\s*pull-requests: write/.test(cqCode));
 t('self-test: queue not listening to SitePlumb QA is caught', cqBreak(', "SitePlumb QA"', '').some((p) => /must list exactly/.test(p)));
+t('self-test: queue not listening to Workflow guard is caught', cqBreak(', "Workflow guard"', '').some((p) => /must list exactly/.test(p)));
 t('self-test: queue backup pass on the top of the hour is caught', cqBreak("'17,47 * * * *'", "'0 * * * *'").some((p) => /off the top of the hour/.test(p)));
 t('self-test: queue without the tick mode is caught', cqBreak(", 'tick']", ']').some((p) => /mode must offer/.test(p)));
 t('self-test: queue with required items is caught', cqBreak(/(items:[\s\S]*?)required: false/, '$1required: true').some((p) => /must not be required/.test(p)));
-t('self-test: queue listening to other workflows is caught', cqBreak('"SitePlumb QA"]', '"SitePlumb QA", "Secret scan"]').some((p) => /must list exactly/.test(p)));
+t('self-test: queue listening to other workflows is caught', cqBreak('"Workflow guard"]', '"Workflow guard", "Secret scan"]').some((p) => /must list exactly/.test(p)));
 t('self-test: an expression pasted into the queue run: line is caught', cqBreak('run: node scripts/claudeQueue.js', 'run: node scripts/claudeQueue.js ${{ inputs.items }}').some((p) => /expression inside a run/.test(p)));
 t('self-test: queue running Claude is caught', cqBreak(/actions\/checkout@[0-9a-f]{40}/, 'anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23').some((p) => /plain Node/.test(p)));
 
