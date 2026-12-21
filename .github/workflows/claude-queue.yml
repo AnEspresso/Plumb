@@ -12,6 +12,9 @@ name: Claude queue
 #     claude-queue.yml or claude-resume.yml started with the job token sends no workflow_run event (GitHub drops events
 #     made by GITHUB_TOKEN), so "Claude run" ending never wakes the queue; "SitePlumb QA" does, because Claude pushes its
 #     branch with CLAUDE_PUSH_TOKEN, and it ends at the moment the pull request checks finish.
+#     "Workflow guard" does too, and it runs on every pull request push (app, website or tooling), so a pull request that
+#     changes no file under app/ (QA never runs on it, as on #384 and #403) still wakes the queue the moment it is pushed,
+#     and the chain no longer waits on GitHub's cron, which skipped the backup ticks on 12/21.
 #   - twice an hour, at :17 and :47 (off the congested top of the hour, where :02 was skipped for 4 hours): catches a
 #     run whose end event was lost or that opened no pull request, so the chain cannot stop silently.
 # It is one of only two workflows allowed to start a Claude run (the other is claude-resume.yml), so it is as narrow as
@@ -27,7 +30,7 @@ name: Claude queue
 run-name: Claude queue ${{ github.event_name == 'workflow_run' && format('{0} {1}', github.event.workflow_run.name, github.event.workflow_run.id) || github.event_name }}
 on:
   workflow_run:
-    workflows: ["Claude run", "Claude issue", "SitePlumb QA"]
+    workflows: ["Claude run", "Claude issue", "SitePlumb QA", "Workflow guard"]
     types: [completed]
   schedule:
     - cron: '17,47 * * * *'
