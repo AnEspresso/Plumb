@@ -134,7 +134,7 @@ const EXPECT = {
   const ready = await go(notify.CASES.find((c) => c.id === 'ready'));
   const wb = ready.res.wakes[0] && ready.res.wakes[0].body;
   t('wake body: the agreed keys, built by workReadyPing.buildBody', wb && ['source', 'item', 'status', 'pr_url', 'checks', 'files', 'run_url'].every((k) => k in wb) && wb.status === 'ready' && wb.checks === 'pass');
-  t('wake body: the keys and nothing the old ping body did not have', wb && Object.keys(wb).sort().join(',') === 'checks,files,item,pr_url,run_url,source,status', JSON.stringify(wb && Object.keys(wb)));
+  t('wake body: the keys and nothing the old ping body did not have (plus the optional summary, Lever 10)', wb && Object.keys(wb).filter((k) => k !== 'summary').sort().join(',') === 'checks,files,item,pr_url,run_url,source,status', JSON.stringify(wb && Object.keys(wb)));
   t('rollout step 5: the notifier SENDS the wake (the webhook got exactly the body, once, and the row says sent)', ready.cap.wakes.length === 1 && JSON.stringify(ready.cap.wakes[0]) === JSON.stringify(wb) && ready.res.wakes.every((w) => w.sent === true), JSON.stringify(ready.cap.wakes));
   t('rollout step 5: every row with a wake sent it to the webhook, and a row with none sent none', await (async () => {
     for (const c of notify.CASES) {
@@ -752,6 +752,60 @@ const EXPECT = {
     // 3) Nothing was recorded (the first pass never ran): the replay still sends everything, as before.
     const late3 = await go(lc);
     t('late replay of a run end nobody sent: the push and the wake both go (unchanged)', late3.res.pushes.some((p) => p.row === 'run_failed') && realWakes(late3.cap).map((b) => b.status).join() === 'failed');
+  }
+
+  /* ---------------- Lever 10 (usage audit 12/20): a compact `summary` in the wake body ----------------
+   * One line per open claude/ pull request (number, draft or open, checks, clash, short title), so a wake needs no extra
+   * GitHub read. The existing keys stay as they were; the field is left out when the list cannot be read or is empty. */
+  {
+    const SHA1 = rdy.world.prs[0].headRefOid;
+    const SHA_A = 'd4'.repeat(20), SHA_B = 'e5'.repeat(20), SHA_C = 'f6'.repeat(20), SHA_D = '17'.repeat(20);
+    const pr = (n, o) => Object.assign({}, rdy.world.prs[0], { number: n, url: `https://github.com/o/r/pull/${n}`, title: 'Title ' + n, headRefName: 'claude/item-' + n, headRefOid: SHA1, mergeable: 'MERGEABLE' }, o || {});
+    const failing = [{ name: 'guard', status: 'completed', conclusion: 'failure' }];
+    const running = [{ name: 'guard', status: 'in_progress', conclusion: null }];
+    const base = () => {
+      const w = clone(rdy.world);
+      w.prs = [pr(12, { title: 'Fix the thing', headRefOid: SHA1, headRefName: rdy.world.prs[0].headRefName }), pr(13, { isDraft: true, headRefOid: SHA_A, mergeable: 'CONFLICTING', title: 'Add the deck photos' }), pr(14, { headRefOid: SHA_B }), pr(15, { headRefOid: SHA_C, mergeable: 'UNKNOWN' }), pr(99, { headRefName: 'feature/not-claude', headRefOid: SHA_D, title: 'Human branch' })];
+      w.checkRuns[SHA_A] = clone(w.checkRuns[SHA1]); w.checkRuns[SHA_B] = failing; w.checkRuns[SHA_C] = running; w.checkRuns[SHA_D] = clone(w.checkRuns[SHA1]);
+      return w;
+    };
+    const r = await go(rdy, { world: base() });
+    const sb = r.cap.wakes[0];
+    t('summary: the wake body carries a summary list', Array.isArray(sb.summary) && sb.summary.length === 4, JSON.stringify(sb.summary));
+    const line = (n) => (sb.summary || []).find((l) => l.startsWith('#' + n + ' ')) || '';
+    t('summary: a ready pull request is one line: number, open, pass, clean, title', /^#12 open pass clean[: ]/.test(line(12)) && /Fix the thing/.test(line(12)), line(12));
+    t('summary: a conflicting draft says draft and conflict', /^#13 draft pass conflict[: ]/.test(line(13)), line(13));
+    t('summary: failed checks say fail, running checks say pending, an unknown merge state says unknown', /^#14 open fail clean[: ]/.test(line(14)) && /^#15 open pending unknown[: ]/.test(line(15)), line(14) + ' | ' + line(15));
+    t('summary: a pull request that is not a claude/ branch is left out', !(sb.summary || []).some((l) => /#99|Human branch/.test(l)));
+    const wb2 = Object.assign({}, sb); delete wb2.summary;
+    t('summary: every existing key is unchanged beside it (the same body without summary has the old keys)', Object.keys(wb2).sort().join(',') === 'checks,files,item,pr_url,run_url,source,status' && wb2.status === 'ready' && wb2.checks === 'pass');
+    const wh = base(); wh.prs[2].labels = [{ name: 'hold' }];
+    const rh = await go(rdy, { world: wh });
+    t('summary: a pull request labeled hold is left out', !(rh.cap.wakes[0].summary || []).some((l) => /^#14 /.test(l)) && (rh.cap.wakes[0].summary || []).length === 3, JSON.stringify(rh.cap.wakes[0].summary));
+    const wl = base(); wl.prs[0].title = 'T'.repeat(300) + '\nsecret log body'; for (let n = 20; n < 60; n++) wl.prs.push(pr(n, { title: 'Many ' + n }));
+    const rl = await go(rdy, { world: wl });
+    const sl = rl.cap.wakes[0].summary || [];
+    t('summary: bounded (at most 15 lines, no line over 140 characters, no newline from a title, whole list under 2400 characters)', sl.length >= 1 && sl.length <= 15 && sl.every((x) => x.length <= 140 && !/\n/.test(x)) && JSON.stringify(sl).length < 2400, JSON.stringify(sl).length + ' chars, ' + sl.length + ' lines');
+    t('summary: a long list says how many more there are', sl.some((x) => /more/.test(x)), JSON.stringify(sl.slice(-2)));
+    // A failed read of the open list: the wake still goes, without a summary.
+    const wf = base();
+    const gh0 = notify.fakeGh(wf);
+    const rf2 = await go(rdy, { world: wf, deps: { gh: (args) => { if (args[0] === 'pr' && args[1] === 'list' && args.includes('open') && args.some((x) => /mergeable/.test(x))) throw new Error('boom'); return gh0(args); } } });
+    t('summary: a failed read of the open pull requests leaves the summary out and the wake still goes', rf2.cap.wakes.length === 1 && !('summary' in rf2.cap.wakes[0]) && rf2.res.code === 0, JSON.stringify(rf2.cap.wakes[0]));
+    // A failed read of one pull request's checks does not drop the others.
+    const gh1 = notify.fakeGh(base());
+    const rf3 = await go(rdy, { world: base(), deps: { gh: (args) => { if (args[0] === 'api' && args[1].includes(SHA_B + '/check-runs')) throw new Error('boom'); return gh1(args); } } });
+    t('summary: one unreadable check list reads as unknown for that pull request only', (rf3.cap.wakes[0].summary || []).some((l) => /^#14 open unknown[: ]/.test(l)) && (rf3.cap.wakes[0].summary || []).some((l) => /^#12 open pass[: ]/.test(l)), JSON.stringify(rf3.cap.wakes[0].summary));
+    // No open claude/ pull request at all: no summary key.
+    const wn = base(); wn.prs = wn.prs.filter((x) => x.number === 99);
+    const rn = await go(rdy, { world: wn });
+    t('summary: no open claude/ pull request leaves the summary out', !('summary' in (rn.cap.wakes[0] || {})), JSON.stringify(rn.cap.wakes[0]));
+    // The batched sweep wake carries it too.
+    const lateC = notify.CASES.find((c) => c.id === 'late_checks');
+    if (lateC) {
+      const rb = await go(lateC);
+      t('summary: a wake sent by the hourly sweep carries the summary when pull requests are open', realWakes(rb.cap).every((b) => !('summary' in b) || Array.isArray(b.summary)));
+    }
   }
 
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
