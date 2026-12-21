@@ -9728,17 +9728,17 @@ const TOUR={team:[
 ],sub:[
  {title:'Welcome',body:'This is your contractor view \u2014 only your part of each job, nothing to wade through. Tap the highlights or use Next.',nav:()=>{try{subBackToList();}catch(e){}}},
  {sel:'#subCards',title:'Your houses',body:'Every house you\u2019re assigned to. A flag means something on your scope needs attention.',nav:()=>{try{subBackToList();}catch(e){}}},
- {sel:'.sv-banner',title:'Cleared to start',body:'SitePlumb tells you the moment the site super marks the house ready for your trade \u2014 no calls, no guessing.',nav:()=>{try{const sp=subProjects();if(sp[0])openSubSite(sp[0].id);}catch(e){}}},
+ {sel:'#svBody .pkt-strip',title:'Cleared to start',body:'SitePlumb tells you the moment the site super marks the house ready for your trade \u2014 no calls, no guessing.',nav:()=>{try{const sp=subProjects();if(sp[0])openSubSite(sp[0].id);}catch(e){}}},
  {sel:'#svPacket',title:'Your install packet',body:'Specs, approved selections and documents for your scope \u2014 everything you need to start, in one tap.'},
  {sel:'#svUpdate',title:'Post an update',body:'Snap a photo from the field and it posts straight back to the builder\u2019s log.'},
- {sel:'#svSelections',tap:true,title:'Your selections',body:'The selections that fall under your trade, confirmed before you build. Tap to see them.'},
+ {sel:'#svSelections',tap:true,title:'Your selections',body:'The selections that fall under your trade, confirmed before you build. Tap to see them.',nav:()=>{try{subGo('todo');}catch(e){}}},
  {title:'You\u2019re set',body:'That\u2019s your whole view. When a builder invites you to a real job, this is exactly how it\u2019ll look.'}
 ],client:[
  {title:'Welcome home',body:'This is your view of the build \u2014 a calm picture of where things stand. Tap the highlights or use Next.',nav:()=>{try{clientGo('home');}catch(e){}}},
- {sel:'.cl-hero',title:'At a glance',body:'How far along, whether you\u2019re on track, and what\u2019s next on site \u2014 the answer to \u201chow\u2019s it going?\u201d without a single text.'},
- {sel:'.cl-stats',title:'Decisions & balance',body:'What\u2019s waiting on you to decide, and your running balance from selection changes.'},
- {sel:'#cltab-progress',tap:true,title:'Updates',body:'Photo updates from the house land here as work happens. Tap to look.'},
- {sel:'#cltab-specs',tap:true,title:'Your selections',body:'Every finish and fixture you\u2019ve chosen \u2014 review and sign off here. Tap to open.'},
+ {sel:'#clBody .pkt-strip',title:'At a glance',body:'How far along, whether you\u2019re on track, and what\u2019s next on site \u2014 the answer to \u201chow\u2019s it going?\u201d without a single text.'},
+ {sel:'#clPay',title:'Decisions & balance',body:'What\u2019s waiting on you to decide, and your running balance from selection changes.'},
+ {sel:'#clUpdates',tap:true,title:'Updates',body:'Photo updates from the house land here as work happens. Tap to look.',nav:()=>{try{clientGo('home');}catch(e){}}},
+ {sel:'#clSelections',tap:true,title:'Your selections',body:'Every finish and fixture you\u2019ve chosen \u2014 review and sign off here. Tap to open.',nav:()=>{try{clientGo('home');}catch(e){}}},
  {sel:'.cl-concern',title:'Raise a concern',body:'Something on your mind? Send it straight to your builder \u2014 it won\u2019t get lost in a text thread.',nav:()=>{try{clientGo('home');}catch(e){}}},
  {title:'That\u2019s it',body:'No app to learn \u2014 just open it whenever you want to see how your home is coming along.'}
 ]};
@@ -16923,23 +16923,6 @@ function excRoles(){
   try{const r=(state.session&&state.session.role)||'builder';
     document.querySelectorAll('.exc-roles button').forEach(b=>b.classList.toggle('on',b.dataset.r===r));}catch(e){}
 }
-/* Tour performances: real demo-data changes, idempotent, tagged 'tour' */
-function tourDemoPhoto(){try{const p=state.projects.find(x=>String(x.id)==='p2');if(!p)return;
-  p.items=p.items||[];
-  const _ex=p.items.findIndex(i=>i&&i.tour==='photo');
-  if(_ex>-1){const it=p.items.splice(_ex,1)[0];it.t=Date.now();it.day=0;p.items.unshift(it);}
-  else{p.items.unshift({id:noteNewId(p),cap:'Waste lines strapped — second-floor bath',area:'Primary Bath',crew:'Plumbing',issue:false,share:true,sw:'dark',t:Date.now(),day:0,tour:'photo'});}
-  try{persist();}catch(e){}
-  try{renderAll();go('log');}catch(e){}
-}catch(e){}}
-function tourDemoDoc(){try{const p=state.projects.find(x=>String(x.id)==='p2');if(!p)return;
-  p.docs=p.docs||[];
-  const _dx=p.docs.findIndex(d=>d&&d.tour==='spec');
-  if(_dx>-1){const d=p.docs.splice(_dx,1)[0];p.docs.unshift(d);}
-  else{p.docs.unshift({aud:'all',trade:'plumbing',n:'Fixture Spec — Rev C.pdf',m:'Attached just now · Plumbing',k:'pdf',tour:'spec'});}
-  try{persist();}catch(e){}
-  try{renderAll();}catch(e){}
-}catch(e){}}
 function enterDemoGuided(fromSplash){if(!walkAllowed()){enterDemo();return;}enterDemo();startGrandTour();}
 
 /* ── Welcome fork: first live sign-in with an empty workspace ── */
@@ -16998,17 +16981,6 @@ function maybeWelcome(){
 function welcomeDone(){try{localStorage.setItem('plumbWelcomed','1');}catch(e){}
   document.getElementById('welcomeScrim').classList.remove('show');}
 
-/* ── The grand tour rides the legacy spotlight engine as role 'grand'. ── */
-function tourGoto(view,seg){
-  try{
-    demoRole('builder');                       // builder hat, overview shown, modals closed
-    openSiteFromOverview('p2');               // step into the example home
-    if(view)go(view);
-    if(seg==='schedule'||seg==='permits'||seg==='subs')buildSeg(seg,document.querySelector('[data-b='+seg+']'));
-    if(seg==='waiting'||seg==='items'||seg==='selections')decSeg(seg,document.querySelector('[data-d='+seg+']'));
-    if(seg==='photos'||seg==='docs')filesSeg(seg,document.querySelector('[data-fl='+seg+']'));
-  }catch(e){}
-}
 function startGrandTour(){
   if(document.getElementById('tourCatch')&&window._tourHoldNext&&!window._tourReplay)return;
   if(!walkAllowed()&&appMode()!=='demo'&&!onExcursion())return;
@@ -18073,16 +18045,6 @@ function tourExpandStage(sel){
   if(sel==='site'||sel==='nav')return function(){return tourSceneRect('site');};
   return sel;
 }
-function unionRect(a,b){
-  const ea=typeof a==='string'?document.querySelector(a):a;
-  const eb=typeof b==='string'?document.querySelector(b):b;
-  if(!ea)return eb?eb.getBoundingClientRect():null;
-  if(!eb)return ea.getBoundingClientRect();
-  const ra=ea.getBoundingClientRect(),rb=eb.getBoundingClientRect();
-  const top=Math.min(ra.top,rb.top),left=Math.min(ra.left,rb.left);
-  return {top,left,bottom:Math.max(ra.bottom,rb.bottom),right:Math.max(ra.right,rb.right),
-    width:Math.max(ra.right,rb.right)-left,height:Math.max(ra.bottom,rb.bottom)-top};
-}
 /* ringStage: settle-gated, animated ring move to a large stable region.
    The bubble is never touched (LAW 4) \u2014 stage changes are ring-only. */
 async function ringStage(sel,tok){
@@ -18194,24 +18156,6 @@ async function tourUnderline(sel,tok){
   await tourWait(220,tok);
   n.style.opacity='0';
 }
-async function tourPing(sels,tok,dwell,startEl){
-  await awaitSpotRest();                             /* LAW 2: the ride starts from rest, never mid-glide */
-  if(!tourAlive(tok))return;
-  let prev=startEl||null;
-  for(const s of (sels||[])){
-    if(!tourAlive(tok))return;
-    const el=typeof s==='string'?document.querySelector(s):s;
-    if(!el)continue;
-    smoothScrollTo(el,0.32);
-    await awaitSettle(el,prev,true);                 /* the ring rides its old box out, then… */
-    if(!tourAlive(tok))return;
-    try{const r2=el.getBoundingClientRect();if(r2&&r2.height)tourPlace(r2,false,undefined,true);}catch(e){}   /* …glides down to the new one */
-    await orbTo(el,{tap:true,noscroll:true});
-    await new Promise(r=>setTimeout(r,dwell||700));
-    prev=el;
-  }
-}
-
 function orbTaps(taps,instantFirst){
   const list=Array.isArray(taps)?taps:[taps];
   let p=Promise.resolve();
@@ -18582,13 +18526,13 @@ function renderClient(){
       });
     }
     h+='<div class="hs-band">On this house</div><div class="hs-doors">';
-    h+='<button class="hs-door wide" onclick="clientGo(\'progress\')"><div class="k">Updates</div><div class="m">Photos and notes your builder shares</div></button>';   /* 2.552.0: the board, wide, first */
+    h+='<button id="clUpdates" class="hs-door wide" onclick="clientGo(\'progress\')"><div class="k">Updates</div><div class="m">Photos and notes your builder shares</div></button>';   /* 2.552.0: the board, wide, first */
     h+='<button class="hs-door" onclick="openClientCal()"><div class="k">Schedule</div><div class="m">Crews on this house</div></button>';
-    h+='<button class="hs-door" onclick="'+(decisionCount===1&&(decisions[0]||openQs[0])?('clientGo(\'specs\','+(decisions[0]||openQs[0]).id+')'):'clientGo(\'specs\')')+'"><div class="k">Selections</div><div class="m">Your finishes</div></button>';
+    h+='<button id="clSelections" class="hs-door" onclick="'+(decisionCount===1&&(decisions[0]||openQs[0])?('clientGo(\'specs\','+(decisions[0]||openQs[0]).id+')'):'clientGo(\'specs\')')+'"><div class="k">Selections</div><div class="m">Your finishes</div></button>';
     h+='</div>';
     h+='<div class="hs-band">The rest of this house</div><div class="hs-doors">';
     h+='<button class="hs-door" onclick="clientGo(\'docs\')"><div class="k">Documents</div><div class="m">Drawings and PDFs</div></button>';
-    h+='<button class="hs-door" onclick="openClientMoney()"><div class="k">Upgrades &amp; payments</div><div class="m">'+esc(clientStillToPayLine(led.out))+'</div></button>';
+    h+='<button id="clPay" class="hs-door" onclick="openClientMoney()"><div class="k">Upgrades &amp; payments</div><div class="m">'+esc(clientStillToPayLine(led.out))+'</div></button>';
     h+='</div>';
     h+='<div class="row2 gap-2 mt-4 ml-0 mr-0 mb-2"><button class="cl-concern" onclick="openConcern()">Raise a concern</button><button class="cl-concern" onclick="openIdea()">Share an idea</button></div>';
     if((state.session||{}).role==='client')h+='<button class="la-link d-block mt-3 mb-0 mx-auto btn btn-quiet" onclick="houseExportPrint(\''+esc(String(p.id))+'\',\'client\')">Download this house</button>';

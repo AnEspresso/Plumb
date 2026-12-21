@@ -685,7 +685,7 @@ async function tappable(page,sel){
   await shot(desk,'10-desktop-budget');
 
   /* ══ TOUR TARGETS (Visual Wave 1, S7 part 1): every tour beat points at something that is really shown, in its role,
-     on a phone and on a desktop. See qa-tourtargets.js (KNOWN_STALE names the crew and homeowner beats that wait for new words). ══ */
+     on a phone and on a desktop. See qa-tourtargets.js. ══ */
   for(const [label,mobile] of [['phone',true],['desktop',false]]){
     const tp=await prepPage(browser,{mobile});
     await tp.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});

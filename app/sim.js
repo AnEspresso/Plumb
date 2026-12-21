@@ -1566,16 +1566,16 @@ $('closeBudget()');
 S('onboarding');
 // splash is one door: choosers exist in DOM but the era CSS hides them; explore link present
 t('splash keeps live controls + explore link', $("!!document.querySelector('.login-explore')")===true&&$("!!document.getElementById('realControls')")===true);
-t('guide orb present, guarded', $("!!document.getElementById('tourOrb')")===true&&await $("orbTo('#nope').then(()=>true)")===true&&await $("orbTo(null,{tap:true}).then(()=>true)")===true&&$("typeof orbTaps")==='function'&&$("typeof tourPing")==='function'&&$("typeof runTask")==='function'&&$("typeof holeOpen")==='function'&&$("typeof orbInvite")==='function'&&$("typeof tourDemoPhoto")==='function'&&$("typeof tourDemoDoc")==='function');
-t('the dead legacy tours are gone, the live tours remain (S7 part 1)', $("typeof startGrandTour")==='function'&&$("Object.keys(TOUR).sort().join()")==='client,sub,team'&&$("TOUR.team.length")===10&&$("typeof tourGoto")==='function'&&SRC.indexOf('teamLegacy')<0&&SRC.indexOf('Classic walkthrough')<0&&SRC.indexOf('TOUR.grand')<0);
+t('guide orb present, guarded', $("!!document.getElementById('tourOrb')")===true&&await $("orbTo('#nope').then(()=>true)")===true&&await $("orbTo(null,{tap:true}).then(()=>true)")===true&&$("typeof orbTaps")==='function'&&$("typeof runTask")==='function'&&$("typeof holeOpen")==='function'&&$("typeof orbInvite")==='function');
+t('the dead legacy tours are gone, the live tours remain (S7 part 1)', $("typeof startGrandTour")==='function'&&$("Object.keys(TOUR).sort().join()")==='client,sub,team'&&$("TOUR.team.length")===10&&SRC.indexOf('teamLegacy')<0&&SRC.indexOf('Classic walkthrough')<0&&SRC.indexOf('TOUR.grand')<0);
 {
   /* S7 part 1: the real-browser check that every tour beat points at something shown (qa-tourtargets.js) exists and qa.js runs it */
   let q=null;try{q=require('./qa-tourtargets.js');}catch(e){}
   const QA=fs.readFileSync(path.join(__dirname,'qa.js'),'utf8');
-  t('S7 part 1 · qa.js runs the tour-target check on a phone and a desktop, and every role in TOUR has a hat',
+  t('S7 part 1 · qa.js runs the tour-target check on a phone and a desktop, every role in TOUR has a hat, and no beat is excused',
     !!q&&typeof q.tourTargetCheck==='function'&&/tourTargetCheck\(tp\)/.test(QA)&&/\[\['phone',true\],\['desktop',false\]\]/.test(QA)
     &&Object.keys(q.ROLE_HAT).sort().join()==='client,sub,team'
-    &&q.KNOWN_STALE.every(id=>/^(sub|client):\d+:/.test(id))&&q.KNOWN_STALE.length<=5);
+    &&!('KNOWN_STALE' in q));
 }
 // excursion from a live session: flip out, come home with session + activeId intact
 asBuilder();
