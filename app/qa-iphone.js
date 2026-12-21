@@ -308,14 +308,14 @@ function lcKit(P){
     if(!shown(t))return {err:'the tip is not showing'};
     const r=t.getBoundingClientRect(),b=t.querySelector('button').getBoundingClientRect();
     return {top:Math.round(r.top),bottom:Math.round(r.bottom),header:Math.round(hd.getBoundingClientRect().bottom),page:Math.round(m.getBoundingClientRect().top),btn:[Math.round(b.width),Math.round(b.height)]};};
-  /* S9: below 420px a row's status word sits under the row text, never beside it squeezing the title (the document list and tappable asides keep their own layout) */
+  /* S9: below 420px a row's status word sits under the row text, never beside it squeezing the title (the document list, the crew date packet and tappable asides keep their own layout) */
   API.rowStack=function(){
     const bad=[];let n=0;
     for(const row of document.querySelectorAll('.row')){
       if(!shown(row)||!row.offsetHeight)continue;
       const as=[...row.children].find(c=>c.classList.contains('row-aside'));
       const main=[...row.children].find(c=>c.classList.contains('row-main'));
-      if(!as||!main||as.hasAttribute('onclick')||as.closest('#docList')||!shown(as)||!as.getBoundingClientRect().height)continue;
+      if(!as||!main||as.hasAttribute('onclick')||as.closest('#docList')||as.closest('#guestScrim')||!shown(as)||!as.getBoundingClientRect().height)continue;
       n++;
       const ar=as.getBoundingClientRect(),mr=main.getBoundingClientRect();
       if(ar.top<mr.bottom-1||mr.width<200)bad.push(label(as)+' "'+(as.textContent||'').trim().slice(0,24)+'" beside the title (title '+Math.round(mr.width)+'px wide)');}

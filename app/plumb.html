@@ -3729,10 +3729,10 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 #guestScrim .action-bar .btn + .btn,#guestScrim .gp-cal-acts .btn + .btn,#guestScrim .gp-acc-acts .btn + .btn{margin-top:0;}
 </style>
 <style id="rowStack">
-/* Visual Wave 1 (S9): on a narrow phone a status word on the right of a row (Overlap, Confirmed, Details needed, $7,700.00 invoiced) squeezed the title to about 120px. Below 420px the aside drops under the row text as a meta line. One shared rule for every row. A tappable aside (a button) and the document list keep their own layout. */
+/* Visual Wave 1 (S9): on a narrow phone a status word on the right of a row (Overlap, Confirmed, Details needed, $7,700.00 invoiced) squeezed the title to about 120px. Below 420px the aside drops under the row text as a meta line. One shared rule for every row. A tappable aside (a button), the document list and the crew date packet (its own scope, one short word, its own pixel baselines) keep their own layout. */
 @media(max-width:419.98px){
-  html body .row:has(> .row-aside:not([onclick]):not(#docList .row-aside)){flex-wrap:wrap;align-content:center;row-gap:2px;}
-  html body .row > .row-aside:not([onclick]):not(#docList .row-aside){order:3;flex:0 0 100%;min-width:0;text-align:left;white-space:normal;font-size:var(--t-sm);}
+  html body .row:has(> .row-aside:not([onclick]):not(#docList .row-aside):not(#guestScrim .row-aside)){flex-wrap:wrap;align-content:center;row-gap:2px;}
+  html body .row > .row-aside:not([onclick]):not(#docList .row-aside):not(#guestScrim .row-aside){order:3;flex:0 0 100%;min-width:0;text-align:left;white-space:normal;font-size:var(--t-sm);}
 }
 </style>
 
