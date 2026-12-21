@@ -56,6 +56,21 @@ t('site.css imports tokens.css first', /^\s*(\/\*[\s\S]*?\*\/\s*)*@import url\("
 ['app/privacy.html', 'app/terms.html', 'app/p.html'].forEach((f) => t(f + ' links ../tokens.css', /<link rel="stylesheet" href="\.\.\/tokens\.css">/.test(read(f))));
 t('the service worker saves tokens.css with the packet page (works offline)', /'\.\.\/tokens\.css'/.test(read('app/sw.js')));
 
+/* The contrast check must measure the colours a reader ends up seeing. The scroll reveal (.rv) fades text in from opacity 0,
+   so a page checked mid-fade fails on blended colours (1.2:1 on homeowners.html), and text still below the fold sits at
+   opacity 0, which axe skips without a word. Reduced motion shows every .rv at full strength with no fade, so the check
+   turns it on before each page loads, and every page that hides .rv must undo it under reduced motion. */
+const CHECK = read('scripts/site-contrast.mjs');
+const reduceAt = CHECK.search(/emulateMediaFeatures\(\[\{\s*name:\s*'prefers-reduced-motion',\s*value:\s*'reduce'\s*\}\]\)/);
+t('the contrast check turns on reduced motion before each page loads', reduceAt > 0 && reduceAt < CHECK.indexOf('page.goto('));
+t('the contrast check fails a page that still has faded text when it measures', /getComputedStyle\([^)]*\)\.opacity/.test(CHECK));
+SHEETS.forEach((f) => {
+  const s = read(f);
+  if (!/\.rv\s*\{[^}]*opacity:\s*0/.test(s)) return;
+  const rm = /@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)\s*\{([\s\S]*?)\n\}/.exec(s);
+  t(f + ': hides .rv, and shows it at full strength under reduced motion', !!rm && /\.rv\s*\{[^}]*opacity:\s*1/.test(rm[1]));
+});
+
 /* the build copies it next to site.css, so /tokens.css and ../tokens.css from /app/ both resolve */
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'siteTokens-')), '_site');
 const b = spawnSync('bash', [path.join(ROOT, 'scripts', 'build-site.sh'), out], { cwd: ROOT, encoding: 'utf8' });

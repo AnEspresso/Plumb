@@ -112,10 +112,25 @@ async function main() {
         const page = await browser.newPage();
         await page.setBypassCSP(true);
         await page.setViewport({ width: vp.width, height: vp.height, isMobile: vp.mobile, deviceScaleFactor: 1 });
+        /* Measure the colours a reader ends up seeing. The scroll reveal (.rv) fades text in from opacity 0: checked mid-fade
+           it fails on blended colours, and text below the fold sits at opacity 0, which axe skips silently. Reduced motion
+           (set before load, since page scripts read it on start) shows all of it at full strength with no fade. */
+        await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
         await page.setRequestInterception(true);
         page.on('request', (r) => { if (r.url().startsWith(origin) || r.url().startsWith('data:')) r.continue(); else r.abort(); });
         await page.goto(origin + p, { waitUntil: 'load', timeout: 30000 });
         await page.evaluate(() => document.fonts && document.fonts.ready);
+        /* any finite animation still running is waited out (capped), then text still faded would be skipped or misread */
+        await page.evaluate(() => Promise.race([
+          Promise.all(document.getAnimations().filter((a) => { const t = a.effect && a.effect.getComputedTiming(); return t && Number.isFinite(t.endTime); }).map((a) => a.finished.catch(() => null))),
+          new Promise((r) => setTimeout(r, 3000)),
+        ]));
+        const faded = await page.evaluate(() => [...document.querySelectorAll('body *')]
+          .filter((e) => e.textContent.trim() && e.getClientRects().length && Number(getComputedStyle(e).opacity) > 0 && Number(getComputedStyle(e).opacity) < 1 && e.closest('.rv'))
+          .map((e) => e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : '')));
+        const hidden = await page.evaluate(() => [...document.querySelectorAll('.rv')].filter((e) => Number(getComputedStyle(e).opacity) === 0).length);
+        if (faded.length) fail(vp.name + ' ' + p + ': text still fading when measured (' + faded.slice(0, 3).join(', ') + ')');
+        if (hidden) fail(vp.name + ' ' + p + ': ' + hidden + ' reveal item(s) still at opacity 0, so the check could not see them');
         await page.evaluate(axeSrc);
         const out = await page.evaluate(async () => {
           const r = await window.axe.run(document, { runOnly: { type: 'rule', values: ['color-contrast'] }, resultTypes: ['violations'] });
@@ -133,7 +148,7 @@ async function main() {
     srv.close();
   }
   if (nodes) bad++;
-  console.log((bad ? 'FAILED: ' : 'PASSED: ') + pages.length + ' pages x ' + VIEWPORTS.length + ' viewports, ' + nodes + ' failing nodes' + (bad && !nodes ? ', plus a missing stylesheet' : ''));
+  console.log((bad ? 'FAILED: ' : 'PASSED: ') + pages.length + ' pages x ' + VIEWPORTS.length + ' viewports, ' + nodes + ' failing nodes' + (bad && !nodes ? ', plus a stylesheet or faded-text problem listed above' : ''));
   process.exit(bad ? 1 : 0);
 }
 
