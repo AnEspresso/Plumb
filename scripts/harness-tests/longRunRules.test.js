@@ -48,7 +48,7 @@ t('self-test: a clean alert file passes', problemsFor('x.js', "await ntfyPost({ 
 const ledger = require('../lib/longRunLedger.js');
 const R = ledger.RULES;
 t('Peter\'s decisions are pinned: 90 minutes left to start, 85 percent budget (15 percent reserve), Opus counted 3 times, one retry on Opus with high effort, 30 minutes of grace, at most 10 items',
-  R.minLeftMin === 90 && R.budgetPct === 85 && R.opusWeight === 3 && R.maxAttempts === 2 && R.retryModel === 'opus' && R.retryEffort === 'high' && R.graceMin === 30 && R.maxItems === 10, JSON.stringify(R));
+  R.minLeftMin === 90 && R.budgetPct === 85 && R.opusWeight === 3 && R.maxAttempts === 2 && R.retryModel === 'claude-opus-5-6' && R.retryEffort === 'high' && R.graceMin === 30 && R.maxItems === 10, JSON.stringify(R));
 const engine = read('scripts/claudeQueue.js');
 if (engine !== null) {
   const code = engine.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');

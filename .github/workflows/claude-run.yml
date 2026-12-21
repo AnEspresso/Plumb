@@ -23,10 +23,13 @@ name: Claude run
 # retry=true. A run that already has retry=true is never retried, a usage limit or sign-in error is never retried (a usage
 # limit becomes a "blocked until T" request that the hourly claude-resume.yml starts at T), and nothing else is retried.
 # Claude may merge origin/main into its own branch to clear a conflict (run 49619367563 stopped for lack of it).
+# Model and effort (12/21/2026, the holiday 2-arm test): model is the sonnet or opus alias or an explicit id (claude-sonnet-5-6,
+# claude-opus-5-6, claude-sonnet-5-5, claude-opus-5-5), effort is low, medium or high. The "Say what Claude ended with" step
+# prints the resolved model, the tokens and the duration, so the two arms can be compared from the run itself.
 # Billing: the Claude step signs in with claude_code_oauth_token, which uses Peter's Claude subscription
 # and not API credits (see TOOLS.md for the line to check in the run log).
 # Long runs (docs/plans/long-runs.md): claude-queue.yml starts items with retry=true, so the retry job above leaves them
-# alone and the engine owns the ONE retry (on Opus, high effort, from the saved work), and with a `label` that shows in
+# alone and the engine owns the ONE retry (on claude-opus-5-6, high effort, from the saved work), and with a `label` that shows in
 # the run title, which is how the engine finds the run it started. The label is a title, and since 12/16 the retry job also reads it, as data through env: only (never in a shell line), to see a comment-only review (pm-plan-review...) and not retry it. A
 # label that starts with lr also never wakes the coordinator (claude-notify.yml checks the run title): a long run sends ONE digest, not a message per item.
 # Who may start a run: a person with write access, or the github-actions bot, which is how claude-queue.yml and
@@ -42,14 +45,14 @@ on:
         required: true
         type: string
       model:
-        description: 'Which Claude model'
+        description: 'Which Claude model: the sonnet or opus alias, or an explicit id (Claude 5.6 or 5.5)'
         type: choice
-        options: ['sonnet', 'opus']
+        options: ['sonnet', 'opus', 'claude-sonnet-5-6', 'claude-opus-5-6', 'claude-sonnet-5-5', 'claude-opus-5-5']
         default: 'sonnet'
       effort:
         description: 'How hard Claude thinks'
         type: choice
-        options: ['medium', 'high']
+        options: ['low', 'medium', 'high']
         default: 'high'
       branch:
         description: 'Branch the work starts from. The pull request still goes against main.'
@@ -127,8 +130,8 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           set -eu
-          case "$MODEL" in sonnet|opus) ;; *) echo "::error::model must be sonnet or opus"; exit 1;; esac
-          case "$EFFORT" in medium|high) ;; *) echo "::error::effort must be medium or high"; exit 1;; esac
+          case "$MODEL" in sonnet|opus|claude-sonnet-5-6|claude-opus-5-6|claude-sonnet-5-5|claude-opus-5-5) ;; *) echo "::error::model must be sonnet, opus, claude-sonnet-5-6, claude-opus-5-6, claude-sonnet-5-5 or claude-opus-5-5"; exit 1;; esac
+          case "$EFFORT" in low|medium|high) ;; *) echo "::error::effort must be low, medium or high"; exit 1;; esac
           BASE="${BASE:-main}"
           if ! printf '%s' "$BASE" | grep -Eq '^[A-Za-z0-9._/-]+$'; then
             echo "::error::branch has characters a branch name should not have"; exit 1

@@ -807,7 +807,7 @@ function checkClaudeQueue(src) {
   const wr = trigs.find((x) => x.key === 'workflow_run');
   const wrBody = wr ? wr.body.map(stripComment).join('\n') : '';
   if (!/types:\s*\[\s*completed\s*\]/.test(wrBody)) problems.push('workflow_run must start only when a workflow is completed (types: [completed])');
-  if (workflowList(wrBody).sort().join(',') !== 'Claude issue,Claude run,SitePlumb QA,Workflow guard') problems.push('workflow_run must list exactly "Claude run", "Claude issue", "SitePlumb QA" and "Workflow guard" (a run started with the job token sends no event, so SitePlumb QA or Workflow guard ending is what wakes the chain)');
+  if (workflowList(wrBody).sort().join(',') !== 'Claude issue,Claude run,SitePlumb QA,Workflow guard') problems.push('workflow_run must list exactly "Claude run", "Claude issue", "SitePlumb QA" and "Workflow guard" (a run started with the job token sends no event, so a pull request check ending is what wakes the chain; Workflow guard runs on every pull request, QA only when app files change)');
   const crons = [...text.matchAll(/cron:\s*['"]([^'"]+)['"]/g)].map((m) => m[1].trim());
   if (crons.length !== 1 || !/^([0-5]?\d)(,[0-5]?\d)* \* \* \* \*$/.test(crons[0] || '') || /^(0|00)(,|\s)/.test(crons[0] || '')) problems.push(`the engine needs a backup pass at fixed minutes off the top of the hour so a lost end event cannot stop the chain, one cron like '17,47 * * * *' (found: ${crons.join(' | ') || 'none'})`);
   const modeOpts = (text.match(/mode:[\s\S]*?options:\s*\[([^\]]*)\]/) || [, ''])[1].split(',').map((x) => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean).sort().join(',');
@@ -1594,7 +1594,6 @@ t('self-test: queue holding the push token is caught', cqBreak('GH_TOKEN: ${{ gi
 t('self-test: queue holding a webhook or deploy secret is caught', ['SITEPLUMB_WORK_READY_URL', 'FIREBASE_SERVICE_ACCOUNT', 'NTFY_TOPIC'].every((n) => cqBreak('GH_TOKEN: ${{ github.token }}', 'GH_TOKEN: ${{ github.token }}\n          X: ${{ secrets.' + n + ' }}').some((p) => /holds a secret other than/.test(p))));
 t('self-test: the dispatch token as GH_TOKEN (every read and write would use it) is caught', cqBreak('GH_TOKEN: ${{ github.token }}', 'GH_TOKEN: ${{ secrets.CLAUDE_QUEUE_DISPATCH_TOKEN }}').some((p) => /GH_TOKEN must stay the job token/.test(p)));
 t('self-test: the dispatch token with no job-token fallback is caught', cqBreak(' || github.token }}', ' }}').some((p) => /must be passed only as DISPATCH_TOKEN/.test(p)));
-t('self-test: queue not listening to Workflow guard is caught', cqBreak(', "Workflow guard"', '').some((p) => /must list exactly/.test(p)));
 t('self-test: queue checking out another ref is caught', cqBreak('persist-credentials: false', 'persist-credentials: false\n          ref: ${{ github.head_ref }}').some((p) => /named ref/.test(p)));
 t('self-test: queue running a different command is caught', cqBreak('run: node scripts/claudeQueue.js', 'run: node scripts/other.js').some((p) => /must run exactly/.test(p)));
 t('self-test: queue starting a workflow from the file is caught', cqBreak('run: node scripts/claudeQueue.js', 'run: gh workflow run claude-run.yml').some((p) => /starts, pushes/.test(p)));
@@ -1602,8 +1601,10 @@ t('self-test: queue cancelling in progress is caught', cqBreak('cancel-in-progre
 t('self-test: queue with no timeout is caught', cqBreak(/\n    timeout-minutes: \d+/, '').some((p) => /timeout-minutes/.test(p)));
 t('self-test: queue with an unpinned action is caught', cqBreak(/actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v5').some((p) => /not pinned/.test(p)));
 const cqCode = cqSrc.split('\n').filter((l) => !isBlankOrComment(l)).map(stripComment).join('\n');
+t('claude-queue.yml: listens to Workflow guard, which runs on every pull request, so a pull request that changes no app file still wakes the queue', /workflows:\s*\[[^\]]*"Workflow guard"/.test(cqCode));
 t('claude-queue.yml: listens to SitePlumb QA and Workflow guard, backs up at :17 and :47, offers tick, holds only the dispatch secret and keeps its narrow token', /workflows:\s*\[[^\]]*"SitePlumb QA"[^\]]*"Workflow guard"/.test(cqCode) && /cron:\s*'17,47 \* \* \* \*'/.test(cqCode) && /options:\s*\['start', 'plan only', 'tick'\]/.test(cqCode) && !/secrets\.(?!GITHUB_TOKEN\b|CLAUDE_QUEUE_DISPATCH_TOKEN\b)[A-Za-z_]/.test(cqCode) && /DISPATCH_TOKEN:\s*\$\{\{\s*secrets\.CLAUDE_QUEUE_DISPATCH_TOKEN \|\| github\.token/.test(cqCode) && /actions: write\s*\n\s*checks: read\s*\n\s*contents: read\s*\n\s*issues: write\s*\n\s*pull-requests: write/.test(cqCode));
-t('self-test: queue not listening to SitePlumb QA is caught', cqBreak('"SitePlumb QA", ', '').some((p) => /must list exactly/.test(p)));
+t('self-test: queue not listening to SitePlumb QA is caught', cqBreak(', "SitePlumb QA"', '').some((p) => /must list exactly/.test(p)));
+t('self-test: queue not listening to Workflow guard is caught', cqBreak(', "Workflow guard"', '').some((p) => /must list exactly/.test(p)));
 t('self-test: queue backup pass on the top of the hour is caught', cqBreak("'17,47 * * * *'", "'0 * * * *'").some((p) => /off the top of the hour/.test(p)));
 t('self-test: queue without the tick mode is caught', cqBreak(", 'tick']", ']').some((p) => /mode must offer/.test(p)));
 t('self-test: queue with required items is caught', cqBreak(/(items:[\s\S]*?)required: false/, '$1required: true').some((p) => /must not be required/.test(p)));

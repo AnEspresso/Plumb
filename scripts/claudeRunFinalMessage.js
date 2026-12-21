@@ -14,8 +14,12 @@
  *   GITHUB_OUTPUT           gets ONE line: final_message=<the note as one JSON string>
  * Also, for the notifier and the retry job (never free text, only fixed keys and plain values):
  *   GITHUB_OUTPUT   denials=<n>, stop_reason=<usage_limit|auth|empty>, blocked_until=<ISO time|empty>, has_blocker=<true|false>
- *   job log         ONE line "::notice title=siteplumb-run::denials=<n> stop=<..> until=<..> blocker=<..>", which GitHub
- *                   keeps as a job annotation that claude-notify.yml reads (job outputs are not readable by the API)
+ *   GITHUB_OUTPUT   also the run telemetry: resolved_model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, duration_ms
+ *   job log         ONE line "::notice title=siteplumb-run::denials=<n> stop=<..> until=<..> blocker=<..> model=<id> in=<n>
+ *                   out=<n> cache_read=<n> cache_write=<n> ms=<n>", which GitHub keeps as a job annotation that
+ *                   claude-notify.yml reads (job outputs are not readable by the API). The telemetry (12/21/2026, the
+ *                   holiday 2-arm test) is the model the run really used, its tokens and its duration, all read from the
+ *                   execution file and cleaned to plain ids and whole numbers, so two arms can be compared per run.
  *   CLAUDE_NOW      tests set the clock (epoch ms)
  * The note: turns and cost, the denied tools (tool name and command only), the last result text, and the
  * last 20 lines of the problem log. Masked first. The step summary on the run page gets the WHOLE masked note.
@@ -104,6 +108,51 @@ function lastResult(messages) {
     if (messages[i] && messages[i].type === 'result') return messages[i];
   }
   return null;
+}
+
+/* The run telemetry, from the init entry (the model Claude really ran, which an alias like opus resolves to) and the last
+ * result entry (tokens and duration). Nothing here is free text: the model is cleaned to an id, the rest are whole
+ * numbers, and anything missing is "unknown" or 0. modelUsage (per model, camelCase) fills in when usage is absent. */
+const MODEL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
+const whole = (n) => (Number.isFinite(n) && n >= 0 ? Math.round(n) : 0);
+function cleanModel(m) {
+  const id = String(m == null ? '' : m).replace(/\[[^\]]*\]$/, '').trim();   // "claude-opus-5-6[1m]" is the same model
+  return MODEL_ID_RE.test(id) ? id : '';
+}
+function telemetry(messages, res) {
+  const out = { model: 'unknown', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, ms: 0 };
+  const init = (messages || []).find((x) => x && x.type === 'system' && x.subtype === 'init' && cleanModel(x.model));
+  let model = init ? cleanModel(init.model) : '';
+  if (!res || typeof res !== 'object') { if (model) out.model = model; return out; }
+  const mu = res.modelUsage && typeof res.modelUsage === 'object' ? res.modelUsage : {};
+  if (!model) model = Object.keys(mu).map(cleanModel).find(Boolean) || '';
+  if (model) out.model = model;
+  const u = res.usage && typeof res.usage === 'object' ? res.usage : null;
+  if (u) {
+    out.input = whole(u.input_tokens); out.output = whole(u.output_tokens);
+    out.cacheRead = whole(u.cache_read_input_tokens); out.cacheWrite = whole(u.cache_creation_input_tokens);
+  } else {
+    Object.keys(mu).forEach((k) => {
+      const e = mu[k] || {};
+      out.input += whole(e.inputTokens); out.output += whole(e.outputTokens);
+      out.cacheRead += whole(e.cacheReadInputTokens); out.cacheWrite += whole(e.cacheCreationInputTokens);
+    });
+  }
+  out.ms = whole(res.duration_ms);
+  return out;
+}
+const telemetryNotice = (x) => `model=${x.model} in=${x.input} out=${x.output} cache_read=${x.cacheRead} cache_write=${x.cacheWrite} ms=${x.ms}`;
+function telemetryLines(x) {
+  const mins = x.ms ? `${(x.ms / 60000).toFixed(1)} minutes` : 'unknown';
+  return `Model: ${x.model}\nTokens: ${x.input} in, ${x.output} out, ${x.cacheRead} cache read, ${x.cacheWrite} cache write\nDuration: ${mins} (${x.ms} ms)`;
+}
+function telemetryFromFile(execFile) {
+  try {
+    const st = fs.lstatSync(execFile);
+    if (!st.isFile()) return telemetry([], null);
+    const msgs = parseMessages(fs.readFileSync(execFile, 'utf8'));
+    return telemetry(msgs, lastResult(msgs));
+  } catch (err) { return telemetry([], null); }
 }
 
 /* A denied tool, as "Tool: command". Only the tool name and the command, never a file body. */
@@ -284,19 +333,22 @@ function main(env, log) {
       env,
     });
     const text = truncate(full, LIMIT, runUrlOf(env));
+    const tele = telemetryFromFile(env.CLAUDE_EXECUTION_FILE || DEFAULT_EXEC);
     if (env.GITHUB_STEP_SUMMARY) {
       // The run page gets the whole note: the cut text in the done ping points here. Backticks would let the note
       // break out of the code block on the run page.
+      fs.appendFileSync(env.GITHUB_STEP_SUMMARY, '### Run telemetry\n\n~~~text\n' + telemetryLines(tele) + '\n~~~\n\n');
       fs.appendFileSync(env.GITHUB_STEP_SUMMARY, '### What Claude ended with\n\n~~~text\n' + truncate(full, SUMMARY_LIMIT, '').replace(/~~~/g, '---').replace(/`/g, "'") + '\n~~~\n');
     }
     const now = /^\d{10,13}$/.test(env.CLAUDE_NOW || '') ? Number(env.CLAUDE_NOW) : Date.now();
     const facts = classify({ execFile: env.CLAUDE_EXECUTION_FILE || DEFAULT_EXEC, now });
     if (env.GITHUB_OUTPUT) {
       fs.appendFileSync(env.GITHUB_OUTPUT, 'final_message=' + JSON.stringify(text) + '\n'
-        + `denials=${facts.denials}\nstop_reason=${facts.stop}\nblocked_until=${facts.blockedUntil}\nhas_blocker=${facts.blocker}\n`);
+        + `denials=${facts.denials}\nstop_reason=${facts.stop}\nblocked_until=${facts.blockedUntil}\nhas_blocker=${facts.blocker}\n`
+        + `resolved_model=${tele.model}\ninput_tokens=${tele.input}\noutput_tokens=${tele.output}\ncache_read_tokens=${tele.cacheRead}\ncache_write_tokens=${tele.cacheWrite}\nduration_ms=${tele.ms}\n`);
     }
     // One fixed-format line. GitHub keeps it as a job annotation, which claude-notify.yml can read.
-    say(`::notice title=siteplumb-run::denials=${facts.denials} stop=${facts.stop || 'none'} until=${facts.blockedUntil || 'none'} blocker=${facts.blocker}`);
+    say(`::notice title=siteplumb-run::denials=${facts.denials} stop=${facts.stop || 'none'} until=${facts.blockedUntil || 'none'} blocker=${facts.blocker} ${telemetryNotice(tele)}`);
     say(`final message: ${text.length} characters saved to the step summary and the job output`);
   } catch (err) {
     say('final message: could not be read (' + String((err && err.code) || 'error') + '); the run result is unchanged');
@@ -305,4 +357,4 @@ function main(env, log) {
 }
 
 if (require.main === module) process.exit(main(process.env));
-module.exports = { mask, truncate, compose, build, runUrlOf, fromOutput, main, lastResult, parseMessages, tailLines, classify, classifyResult, parseReset, LIMIT };
+module.exports = { mask, truncate, compose, build, runUrlOf, fromOutput, main, lastResult, parseMessages, tailLines, classify, classifyResult, parseReset, telemetry, telemetryFromFile, LIMIT };

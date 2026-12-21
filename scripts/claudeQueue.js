@@ -80,8 +80,10 @@ function resolveWindow({ window, endsAt, now }) {
 
 /* ---------------- minutes and budget ---------------- */
 /* runs: workflow runs of claude-run.yml and claude-issue.yml. An item the engine started carries its model in the run
- * title (the label ends in -opus or -sonnet), and an Opus minute counts opusWeight times. Other runs count once: the
+ * title (the label ends in the model: opus, sonnet or an explicit id such as claude-opus-5-6), and an Opus minute counts opusWeight times. Other runs count once: the
  * weight is a stand-in, not a gauge, and Peter's own use is not counted (which is why the reserve is 15 percent). */
+/* Any Opus counts: the alias (opus) and the explicit ids (claude-opus-5-6, claude-opus-5-5), and a run title that ends in one. */
+const isOpus = (x) => /opus/i.test(String(x == null ? '' : x));
 function weightedMinutes(runs, now) {
   const since = now - 7 * 24 * HOUR;
   let used = 0; const mins = [];
@@ -90,13 +92,13 @@ function weightedMinutes(runs, now) {
     if (!Number.isFinite(a) || !Number.isFinite(b) || a < since || b < a) return;
     const m = Math.min(120, (b - a) / MIN);
     mins.push({ at: a, m });
-    used += m * (/-opus\b/.test(String(r.display_title || '')) ? R.opusWeight : 1);
+    used += m * (isOpus(r.display_title) ? R.opusWeight : 1);
   });
   const recent = mins.sort((x, y) => y.at - x.at).slice(0, 10).map((x) => x.m).filter((m) => m > 0).sort((x, y) => x - y);
   const med = recent.length ? recent[Math.floor(recent.length / 2)] : R.defaultEstimateMin;
   return { used: Math.round(used * 10) / 10, estimate: Math.min(R.maxEstimateMin, Math.max(R.minEstimateMin, Math.round(med))) };
 }
-const budgetOk = (state, u, model) => !(state.weeklyMinutes > 0) ? false : u.used + u.estimate * (model === 'opus' ? R.opusWeight : 1) <= state.weeklyMinutes * R.budgetPct / 100;
+const budgetOk = (state, u, model) => !(state.weeklyMinutes > 0) ? false : u.used + u.estimate * (isOpus(model) ? R.opusWeight : 1) <= state.weeklyMinutes * R.budgetPct / 100;
 
 /* ---------------- overlap ---------------- */
 function computeOverlaps(items) {
@@ -421,7 +423,7 @@ function planReport(d, items, w, usage, weekly, filesText) {
   d.log(`plan only: nothing was started. Window: ${w.kind}, ends ${norm(L.clock(w.windowEnd))} Detroit time.`);
   let total = 0;
   items.forEach((i) => {
-    const cost = i.state === 'not_started' ? 0 : usage.estimate * (i.model === 'opus' ? R.opusWeight : 1);
+    const cost = i.state === 'not_started' ? 0 : usage.estimate * (isOpus(i.model) ? R.opusWeight : 1);
     total += cost;
     d.log(`  ${i.n}. issue ${i.issue} "${i.title}": ${i.state === 'not_started' ? 'would be skipped: ' + i.reason : `${i.model}, ${i.effort}, ${i.standalone ? `standalone, starts from main: ${i.standalone}` : i.kind === 'app' ? 'app item (stacks on the one before it)' : 'not an app item (starts from main)'}`}`);
   });
