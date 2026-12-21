@@ -1,0 +1,30 @@
+/* SitePlumb shared Refined Paper tokens: the one place the website, the legal pages and the packet page get their palette.
+   Taken from the app's Refined Paper :root in app/plumb.html. Imported by site.css, app/privacy.html, app/terms.html and
+   app/p.html (scripts/build-site.sh copies this file next to site.css, so ../tokens.css works from /app/).
+
+   Text rule (WCAG 4.5:1, audit M5): text uses --ink, --ink-2, --ink-3 and the -ink accents (--oak-ink, --clay-ink, --sage-ink).
+   --oak, --clay and --sage are fills, borders and dots only. Never set color: to them.
+   scripts/site-contrast.mjs runs axe color-contrast over every built page at 390px and 1440px and fails on any miss. */
+:root{
+  /* Palette */
+  --paper:#F2EEE6; --surface:#FBF9F4; --surface-2:#F7F3EB;
+  --ink:#1B1916; --ink-2:#5C564C; --ink-3:#5C554A;
+  --line:#E4DDD0; --line-2:#EDE7DB;
+  /* Brand accents: fills and borders only */
+  --oak:#B0895A; --oak-soft:#CDB48C; --clay:#B0604A; --sage:#6F7B58;
+  /* Text versions of the accents, 4.5:1 or better on paper and on the packet page paper */
+  --oak-ink:#6B4F2B; --clay-ink:#A0533F; --sage-ink:#5F6A4A;
+
+  /* Type */
+  --f-serif:'Source Serif 4',Georgia,serif;
+  --f-sans:'Hanken Grotesk',-apple-system,system-ui,sans-serif;
+  --f-mark:'Fraunces',Georgia,serif;
+
+  /* Shape and touch */
+  --r-sm:10px; --r:16px; --r-lg:24px; --r-btn:12px;
+  --tap:48px;
+
+  /* Elevation */
+  --shadow:0 1px 2px rgba(27,25,22,.04),0 8px 24px rgba(27,25,22,.05);
+  --shadow-lift:0 2px 6px rgba(27,25,22,.06),0 18px 48px rgba(27,25,22,.10);
+}

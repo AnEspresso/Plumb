@@ -1,0 +1,63 @@
+name: Site contrast
+# Audit M5: every published website page must pass the WCAG 4.5:1 text contrast rule at 390px (phone) and 1440px (desktop).
+# scripts/site-contrast.mjs builds the site exactly as the Publish site workflow does (scripts/build-site.sh), opens every
+# built page in real Chrome and runs axe-core color-contrast. Any failing node fails the check.
+# QA (qa.yml) starts only on app/, package.json and its own file, so a website-only change never ran any check before this.
+# No secrets, no deploy, read-only.
+
+on:
+  push:
+    branches-ignore: ['claude/wip-**']
+    paths:
+      - '*.html'
+      - 'site.css'
+      - 'tokens.css'
+      - 'img/**'
+      - 'app/p.html'
+      - 'app/privacy.html'
+      - 'app/terms.html'
+      - 'scripts/build-site.sh'
+      - 'scripts/site-contrast.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/site-check.yml'
+  pull_request:
+    paths:
+      - '*.html'
+      - 'site.css'
+      - 'tokens.css'
+      - 'img/**'
+      - 'app/p.html'
+      - 'app/privacy.html'
+      - 'app/terms.html'
+      - 'scripts/build-site.sh'
+      - 'scripts/site-contrast.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/site-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contrast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22', cache: 'npm' }
+
+      # Chrome comes with puppeteer's install. Keep it between runs, keyed on the lock file.
+      - name: Cache puppeteer's Chrome
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/puppeteer
+          key: puppeteer-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install pinned test packages (npm ci at the repo root)
+        run: npm ci --no-audit --no-fund
+
+      - name: Contrast 4.5:1 on every built page, 390px and 1440px
+        run: node scripts/site-contrast.mjs

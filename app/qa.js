@@ -75,6 +75,8 @@ function serve(root,port){
         if(fp&&fs.existsSync(fp)){resp.writeHead(200,{'Content-Type':'font/woff2','Access-Control-Allow-Origin':'*'});resp.end(fs.readFileSync(fp));return;}
         resp.writeHead(404);resp.end();return;
       }
+      /* the shared Refined Paper tokens sit one folder above app/ (p.html links ../tokens.css), as they do in the built site */
+      if(clean==='/tokens.css'){resp.writeHead(200,{'Content-Type':'text/css'});resp.end(fs.readFileSync(path.join(__dirname,'..','tokens.css')));return;}
       if(clean.startsWith('/app')){resp.writeHead(200,{'Content-Type':'text/html'});resp.end('<!doctype html><title>app stub</title>app stub');return;}
       const f=servedFile(root,clean.replace(/^\//,''));
       const ext=path.extname(f);
