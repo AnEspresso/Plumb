@@ -392,6 +392,26 @@ function decideIdle({ q, waiting, repo }) {
   return { row: 'idle', push: { title: 'Claude is idle', message: lines.join('\n'), level: NORMAL, click: (waiting[0] && waiting[0].url) || `https://github.com/${repo}/actions`, tags: ['zzz'] }, wake: null };
 }
 
+/* Lever 10 (usage audit 12/20/2026): a compact `summary` for the wake body. One short line per open claude/ pull request,
+ * "#12 open pass clean: Fix the thing" (state draft or open, checks pass, fail, pending or unknown, merge state clean,
+ * conflict or unknown), so the routine rarely needs another GitHub read. Pull requests labeled hold are left out. Bounded
+ * (SUMMARY_MAX lines, titles cut, one line each, no logs or diffs). Any failed read gives [] and the caller leaves the
+ * field out: the wake never fails because of it. */
+const SUMMARY_MAX = 15;
+function wakeSummary(a) {
+  try {
+    const prs = (a.openPrs() || []).filter((p) => p && /^claude\//.test(p.headRefName || '') && !hasLabel(p, 'hold'));
+    const lines = prs.slice(0, SUMMARY_MAX).map((p) => {
+      let v = 'unknown';
+      try { if (SHA_OK.test(p.headRefOid || '')) { const runs = a.checkRuns(p.headRefOid); if (runs) { const x = checksOf(runs); v = x === 'none' ? 'pending' : x; } } } catch (e) { v = 'unknown'; }
+      const merge = p.mergeable === 'MERGEABLE' ? 'clean' : p.mergeable === 'CONFLICTING' ? 'conflict' : 'unknown';
+      return `#${p.number} ${p.isDraft ? 'draft' : 'open'} ${v} ${merge}: ${cut(p.title, 60)}`;
+    });
+    if (prs.length > SUMMARY_MAX) { lines.pop(); lines.push(`and ${prs.length - SUMMARY_MAX + 1} more open claude/ pull requests`); }
+    return lines;
+  } catch (e) { return []; }
+}
+
 /* ---------------- running it ---------------- */
 function merge(defaults, deps) {
   const out = Object.assign({}, defaults);
@@ -483,6 +503,12 @@ async function notify(env, deps) {
    * and the next sweep tries again. */
   let batching = false;
   const pendingWakes = [];
+  /* The summary is read once per pass and added after the old keys, so the body's existing fields are untouched. */
+  let summaryCache = null;
+  function withSummary(body) {
+    if (!summaryCache) summaryCache = wakeSummary(a);
+    return summaryCache.length ? Object.assign(body, { summary: summaryCache }) : body;
+  }
   async function sendWake(w, after) {
     if (!w) return null;
     const runId = (/-(\d+)$/.exec(String(w.item || '')) || [])[1];
@@ -492,7 +518,7 @@ async function notify(env, deps) {
     if (w.runId && notedFor(w.runId).wake) { d.log(`wake: ${w.status} not sent (run ${w.runId} already woke the coordinator)`); return null; }
     const num = (/\/pull\/(\d+)$/.exec(String(w.prUrl || '')) || [])[1];
     const files = num ? a.prFiles(num) : [];
-    const body = ping.buildBody({ source: 'github', item: w.item, status: w.status, prUrl: w.prUrl, checks: w.checks, files, runUrl: w.runUrl, note: w.note });
+    const body = withSummary(ping.buildBody({ source: 'github', item: w.item, status: w.status, prUrl: w.prUrl, checks: w.checks, files, runUrl: w.runUrl, note: w.note }));
     if (batching) { pendingWakes.push({ w, body, after: after ? [after] : [] }); return 'deferred'; }
     const rec = Object.assign({}, w, { body, sent: false });
     res.wakes.push(rec);
@@ -525,7 +551,7 @@ async function notify(env, deps) {
       const names = items.map((x) => `${x.w.status} ${x.w.item}`);
       const note = cut(`The hourly check found ${items.length} things for the coordinator, sent as one wake: ${names.join('; ')}.`, 600);
       w = wake(lead.status, { item: 'claude-sweep', prUrl: lead.prUrl, checks: 'none', runUrl: `https://github.com/${repo}/actions`, note });
-      body = ping.buildBody({ source: 'github', item: w.item, status: w.status, prUrl: w.prUrl, checks: 'none', files: [], runUrl: w.runUrl, note });
+      body = withSummary(ping.buildBody({ source: 'github', item: w.item, status: w.status, prUrl: w.prUrl, checks: 'none', files: [], runUrl: w.runUrl, note }));
     }
     const rec = Object.assign({}, w, { body, sent: false, covers: items.length });
     res.wakes.push(rec);
@@ -1146,4 +1172,4 @@ if (require.main === module) {
     : notify(process.env, { argv, log }).then((r) => r.code);
   job.then((c) => process.exit(c), (e) => { console.log('notify: failed unexpectedly: ' + clean(e)); process.exit(1); });
 }
-module.exports = { notify, table, decideRunEnd, decideChecks, decideIdle, checkBucket, checksOf, detroitHour, isQuiet, priorityFor, ntfyPost, fakeGh, CASES, MARKER, MERGED_MARKER, STATE_MARKER, LIMIT, fmtDetroit, parseNotice };
+module.exports = { notify, table, wakeSummary, decideRunEnd, decideChecks, decideIdle, checkBucket, checksOf, detroitHour, isQuiet, priorityFor, ntfyPost, fakeGh, CASES, MARKER, MERGED_MARKER, STATE_MARKER, LIMIT, fmtDetroit, parseNotice };

@@ -123,6 +123,11 @@ jobs:
       - name: QA (real Chrome)
         run: node qa.js
 
+      # Every published website page, opened at 390px in real Chrome: none may scroll sideways (pitch-a.html did, M6).
+      - name: Website pages do not scroll sideways at 390px
+        working-directory: .
+        run: node scripts/siteScroll.js
+
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v5
