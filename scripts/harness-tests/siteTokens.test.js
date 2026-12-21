@@ -78,5 +78,26 @@ t('the site build succeeds', b.status === 0, b.stdout + b.stderr);
 t('the site build copies tokens.css next to site.css', fs.existsSync(path.join(out, 'tokens.css')) && fs.existsSync(path.join(out, 'site.css')));
 t('the built tokens.css is the repo file', fs.existsSync(path.join(out, 'tokens.css')) && fs.readFileSync(path.join(out, 'tokens.css'), 'utf8') === TOK);
 
+/* S11: buttons, corners and headings come from the shared tokens, so the site and the app look like one product.
+   The rule is a function so it is also run on a known-bad sheet below, proving it catches the old look. */
+const siteLook = (css) => {
+  const bad = [];
+  if (/border-radius:\s*999px/.test(css)) bad.push('a fully round button or pill (999px): use var(--r-btn)');
+  if (/--r:\s*\d+px|--r-sm:\s*\d+px/.test(css)) bad.push('site.css sets its own --r or --r-sm: the corners live in tokens.css');
+  const btn = /\n\.btn\{([^}]*)\}/.exec(css);
+  if (!btn || !/border-radius:\s*var\(--r-btn\)/.test(btn[1])) bad.push('.btn corners are not var(--r-btn)');
+  if (!btn || !/min-height:\s*var\(--tap\)/.test(btn[1])) bad.push('.btn is not at least var(--tap) high');
+  /* the wordmark is the one place that sets Fraunces; every heading uses the shared serif */
+  const fr = [...css.matchAll(/([^{}]+)\{[^}]*font-family:\s*(?:'Fraunces'|var\(--f-mark\))[^}]*\}/g)].map((m) => m[1].trim());
+  const extra = fr.filter((sel) => !/\.brand \.wm|\.phone \.wm-row \.w\b|h1\.wm/.test(sel));
+  if (extra.length) bad.push('Fraunces on a heading: ' + extra.join(', '));
+  if (/'Source Serif 4'|'Hanken Grotesk'/.test(css.replace(/\/\*[\s\S]*?\*\//g, ''))) bad.push('a font stack written out: use var(--f-serif) or var(--f-sans)');
+  return bad;
+};
+const SITE = read('site.css');
+t('site.css: buttons, corners and headings use the shared tokens', siteLook(SITE).length === 0, siteLook(SITE).join(' | '));
+const OLD = '.btn{padding:12px 20px;border-radius:999px;}\n.pw h3{font-family:\'Fraunces\',Georgia,serif;}\n:root{--r:18px;}';
+t('the S11 rule catches the old look (round buttons, own corners, Fraunces headings)', siteLook(OLD).length >= 4, siteLook(OLD).join(' | '));
+
 if (fails) { console.log('\n' + fails + ' check(s) failed'); process.exit(1); }
 console.log('\nall site token checks passed');

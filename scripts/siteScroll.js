@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* No sideways scroll on a phone: build the public site, open every published page at 390px wide in real Chrome
  * (puppeteer, pinned in package.json) and fail if the page is wider than the screen.
+ * The home page main button (.hero-cta .btn) must also end inside the first 390x844 screen (audit S12).
  * Run: node scripts/siteScroll.js        (CI: the browser job in qa.yml, where Chrome is installed by npm ci)
  *
  * Why: pitch-a.html scrolled 111px sideways on a 390px phone because a later 3-column rule in site.css beat the
@@ -19,6 +20,7 @@ const cp = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const WIDTH = 390;
+const HEIGHT = 844;
 const SKIP = new Set(['app/index.html', 'app/plumb.html', 'app/p.html']);
 
 function pagesIn(dir, base) {
@@ -63,12 +65,22 @@ function serve(dir) {
   try {
     for (const p of pages) {
       const page = await browser.newPage();
-      await page.setViewport({ width: WIDTH, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      await page.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
       await page.goto(origin + '/' + p, { waitUntil: 'networkidle0', timeout: 30000 });
       const w = await page.evaluate(() => document.documentElement.scrollWidth);
       const ok = w <= WIDTH;
       console.log((ok ? 'ok   ' : 'FAIL ') + p + ' is ' + w + 'px wide at ' + WIDTH + 'px' + (ok ? '' : ' (' + (w - WIDTH) + 'px of sideways scroll)'));
       if (!ok) fails++;
+      if (p === 'index.html') {
+        /* S12: the main button of the home page sits inside the first screen, no scrolling: a 390x844 phone and a 1440x900 desktop */
+        for (const [w, h, mobile] of [[WIDTH, HEIGHT, true], [1440, 900, false]]) {
+          await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile });
+          const r = await page.evaluate(() => { const b = document.querySelector('.hero-cta .btn'); if (!b) return null; const x = b.getBoundingClientRect(); return { top: Math.round(x.top), bottom: Math.round(x.bottom) }; });
+          const inView = !!r && r.top >= 0 && r.bottom <= h;
+          console.log((inView ? 'ok   ' : 'FAIL ') + 'index.html main button ' + (r ? 'ends at ' + r.bottom + 'px of a ' + w + 'x' + h + ' screen' : 'is missing'));
+          if (!inView) fails++;
+        }
+      }
       await page.close();
     }
   } finally {
