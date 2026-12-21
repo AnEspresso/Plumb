@@ -1603,8 +1603,8 @@ t('self-test: queue with an unpinned action is caught', cqBreak(/actions\/checko
 const cqCode = cqSrc.split('\n').filter((l) => !isBlankOrComment(l)).map(stripComment).join('\n');
 t('claude-queue.yml: listens to Workflow guard, which runs on every pull request, so a pull request that changes no app file still wakes the queue', /workflows:\s*\[[^\]]*"Workflow guard"/.test(cqCode));
 t('claude-queue.yml: listens to SitePlumb QA and Workflow guard, backs up at :17 and :47, offers tick, holds only the dispatch secret and keeps its narrow token', /workflows:\s*\[[^\]]*"SitePlumb QA"[^\]]*"Workflow guard"/.test(cqCode) && /cron:\s*'17,47 \* \* \* \*'/.test(cqCode) && /options:\s*\['start', 'plan only', 'tick'\]/.test(cqCode) && !/secrets\.(?!GITHUB_TOKEN\b|CLAUDE_QUEUE_DISPATCH_TOKEN\b)[A-Za-z_]/.test(cqCode) && /DISPATCH_TOKEN:\s*\$\{\{\s*secrets\.CLAUDE_QUEUE_DISPATCH_TOKEN \|\| github\.token/.test(cqCode) && /actions: write\s*\n\s*checks: read\s*\n\s*contents: read\s*\n\s*issues: write\s*\n\s*pull-requests: write/.test(cqCode));
-t('self-test: queue not listening to SitePlumb QA is caught', cqBreak(', "SitePlumb QA"', '').some((p) => /must list exactly/.test(p)));
-t('self-test: queue not listening to Workflow guard is caught', cqBreak(', "Workflow guard"', '').some((p) => /must list exactly/.test(p)));
+t('self-test: queue not listening to SitePlumb QA is caught', cqBreak(/(\n\s*workflows: \[[^\]]*?), "SitePlumb QA"/, '$1').some((p) => /must list exactly/.test(p)));
+t('self-test: queue not listening to Workflow guard is caught', cqBreak(/(\n\s*workflows: \[[^\]]*?), "Workflow guard"/, '$1').some((p) => /must list exactly/.test(p)));
 t('self-test: queue backup pass on the top of the hour is caught', cqBreak("'17,47 * * * *'", "'0 * * * *'").some((p) => /off the top of the hour/.test(p)));
 t('self-test: queue without the tick mode is caught', cqBreak(", 'tick']", ']').some((p) => /mode must offer/.test(p)));
 t('self-test: queue with required items is caught', cqBreak(/(items:[\s\S]*?)required: false/, '$1required: true').some((p) => /must not be required/.test(p)));
