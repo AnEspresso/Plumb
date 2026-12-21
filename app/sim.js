@@ -1060,7 +1060,7 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
  {const r=$("(function(){window._shut();_houseResume=null;var o={};var pid=String(state.projects[0].id);nyOpenHouse(pid);document.querySelector('#houseScrim [data-door=\"permits\"]').click();SheetLock.sync();"
    +"var tip=document.getElementById('swTip');tip.classList.add('show');o.desk=document.body.classList.contains('on-house-desk');o.outside=!tip.closest('header,main,#deskBar');"
    +"o.btn=window._sw(tip.querySelector('button'),300,120,300,320);o.words=window._sw(tip.querySelector('span'),100,120,100,320);o.box=window._sw(tip,100,120,100,320);"
-   +"tip.classList.remove('show');try{backToHouse();}catch(e){}document.getElementById('houseScrim').classList.remove('show');try{exitHouseDesk();}catch(e){}SheetLock.sync();o.off=window._sw(tip,100,120,100,320);return o;})()");
+   +"tip.classList.remove('show');backToHouse();document.getElementById('houseScrim').classList.remove('show');exitHouseDesk();SheetLock.sync();o.off=window._sw(tip,100,120,100,320);return o;})()");
   t('#408 house page: the switch tip sits outside the header and the page, and a swipe on Got it, its words or the tip itself is cancelled (the page behind cannot move)', r.desk===true&&r.outside===true&&r.btn===true&&r.words===true&&r.box===true,JSON.stringify(r));
   t('#408 house page: off the house page the guard leaves the tip alone', r.off===false,JSON.stringify(r));}
 
