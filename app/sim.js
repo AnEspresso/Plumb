@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.633.0 - Website and legal pages share one Refined Paper color sheet with readable text';
+const SIM_VERSION='2.634.0 - Swipe on the house switch tip no longer moves the page';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -1055,6 +1055,14 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
    t('2.539.0 house page ('+nm+'): a swipe in the middle is left to the page scroller, at the edge too (bounce)', o.mid===false&&o.edge===false&&(d==='cal'||(o.top===false&&o.after===false&&o.short===true)),JSON.stringify(o));
    t('2.539.0 house page ('+nm+'): House goes back to the house sheet and the house page mode ends', o.back===true&&o.deskOff===true,JSON.stringify(o));}
   t('2.539.0 house pages: the page guard is off after House, and the builder shell header is left alone again', r._pageOff===false&&r._shellHeader===false,JSON.stringify([r._pageOff,r._shellHeader]));}
+ /* #408 engines: the switch tip moved out of the header into the flow under it (#392), and the house page guard still only knew header, main
+    and the House bar, so a swipe on Got it moved the page behind. The tip is part of the house page column: a swipe on it is cancelled. */
+ {const r=$("(function(){window._shut();_houseResume=null;var o={};var pid=String(state.projects[0].id);nyOpenHouse(pid);document.querySelector('#houseScrim [data-door=\"permits\"]').click();SheetLock.sync();"
+   +"var tip=document.getElementById('swTip');tip.classList.add('show');o.desk=document.body.classList.contains('on-house-desk');o.outside=!tip.closest('header,main,#deskBar');"
+   +"o.btn=window._sw(tip.querySelector('button'),300,120,300,320);o.words=window._sw(tip.querySelector('span'),100,120,100,320);o.box=window._sw(tip,100,120,100,320);"
+   +"tip.classList.remove('show');backToHouse();document.getElementById('houseScrim').classList.remove('show');exitHouseDesk();SheetLock.sync();o.off=window._sw(tip,100,120,100,320);return o;})()");
+  t('#408 house page: the switch tip sits outside the header and the page, and a swipe on Got it, its words or the tip itself is cancelled (the page behind cannot move)', r.desk===true&&r.outside===true&&r.btn===true&&r.words===true&&r.box===true,JSON.stringify(r));
+  t('#408 house page: off the house page the guard leaves the tip alone', r.off===false,JSON.stringify(r));}
 
  /* ── 2.540.0: House comes back to the exact spot on the house sheet; Schedule is one title and one tab row ── */
  {$("(function(){window._shut();_houseResume=null;try{exitHouseDesk();}catch(e){}window._h5={};var o=window._h5;var pid=String(state.projects[0].id);o.pid=pid;"

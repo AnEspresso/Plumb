@@ -463,8 +463,12 @@ async function iphoneLayoutCheck(page){
   {
     const err=await bring(AS_BUILDER+"nyOpenHouse('p2');houseGoDesk('log');document.getElementById('swTip').classList.add('show');");
     const m=err?{err}:await K('swTipSpot');
+    /* #408: the tip shows by itself 700ms after the first house page and fades after 9s, so the screen probes above met it only when that
+       timer happened to land on them. Probe it here on purpose: it is outside the header and the page, and a swipe on it is still cancelled. */
+    const l=err?{bad:[err],n:0}:await K('lockProbe','#swTip',false);
     await K('run',"swTipHide();");
     ok('the switch tip sits under the header and above the page, covering nothing, with a 48px Got it ('+JSON.stringify(m)+')',!m.err&&m.top>=m.header-1&&m.bottom<=m.page+1&&m.btn[0]>=47.5&&m.btn[1]>=47.5,m.err||'');
+    ok('a swipe on the switch tip and its Got it is cancelled, so the house page behind cannot move ('+l.n+' probed)',l.n>0&&l.bad.length===0,l.n>0?short(l.bad):'nothing probed');
   }
 
   /* S14: See your house is not on the homeowner Home (it is already there), and it is on the other tabs */
