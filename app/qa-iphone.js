@@ -284,6 +284,33 @@ function lcKit(P){
       if(mv.defaultPrevented)bad.push('a two-finger pinch on '+label(el)+' was cancelled');}
     return {bad,n};};
 
+  /* M2 (2.6xx): text fits its control. A word wider than its chip, button or segment button paints past the border (Damage and Decision
+     in a 60px chip). scrollWidth > clientWidth is the engine's own answer; 1px is rounding. */
+  API.textFit=function(rootSel){
+    const root=document.querySelector(rootSel);if(!root)return {bad:[rootSel+' is missing'],n:0};
+    const bad=[];let n=0;
+    for(const el of root.querySelectorAll('.chip,.btn,.seg button')){
+      if(!shown(el)||!vis(el))continue;
+      if(el.clientWidth<1)continue;
+      n++;
+      if(el.scrollWidth>el.clientWidth+1)bad.push(label(el)+' text is '+el.scrollWidth+'px in a '+el.clientWidth+'px control');}
+    return {bad,n};};
+  API.calHeader=function(){
+    const bs=[...document.querySelectorAll('#calview .cal-nav .btns button')].filter(shown);
+    if(!bs.length)return {err:'no calendar header buttons'};
+    const sizes=bs.map(b=>{const r=b.getBoundingClientRect();return Math.round(r.width)+'x'+Math.round(r.height);});
+    const small=bs.filter(b=>{const r=b.getBoundingClientRect();return r.width<47.5||r.height<47.5;}).map(b=>label(b));
+    return {sizes,small};};
+  /* S3: the one-time switch tip sits in the flow under the header, so it pushes the page down and covers nothing, and Got it is 48px */
+  API.swTipSpot=function(){
+    const t=document.getElementById('swTip'),hd=document.querySelector('header'),m=document.querySelector('main');
+    if(!t||!hd||!m)return {err:'the tip, the header or the page is missing'};
+    if(!shown(t))return {err:'the tip is not showing'};
+    const r=t.getBoundingClientRect(),b=t.querySelector('button').getBoundingClientRect();
+    return {top:Math.round(r.top),bottom:Math.round(r.bottom),header:Math.round(hd.getBoundingClientRect().bottom),page:Math.round(m.getBoundingClientRect().top),btn:[Math.round(b.width),Math.round(b.height)]};};
+  API.isShown=function(sel){const el=document.querySelector(sel);return !!el&&shown(el)&&el.getBoundingClientRect().height>0;};
+  API.textSize=function(v){if(v==='n')document.documentElement.removeAttribute('data-ts');else document.documentElement.setAttribute('data-ts',v);return true;};
+
   /* the open sheet's own geometry */
   API.sheetGeometry=function(sheetSel){
     const sc=document.querySelector(sheetSel);const bad=[];
@@ -345,6 +372,8 @@ async function iphoneLayoutCheck(page){
   const zoom={shown:[],nShown:0,where:0,pinch:[],nPinch:0};
   const fields=async(sel,where)=>{const f=await K('smallFields',sel,true);zoom.nShown+=f.n;if(f.n)zoom.where++;f.bad.forEach(b=>zoom.shown.push(where+': '+b));};
   const pinch=async(sel,where)=>{const p=await K('pinchProbe',sel);zoom.nPinch+=p.n;p.bad.forEach(b=>zoom.pinch.push(where+': '+b));};
+  const fitBad=[];let fitN=0;
+  const fit=async(sel,where)=>{const f=await K('textFit',sel);fitN+=f.n;f.bad.forEach(b=>fitBad.push(where+': '+b));};
   for(const [role,setup] of [['builder',AS_BUILDER],['crew',AS_CREW+"subGo('todo');"],['homeowner',AS_HOME+"clientGo('home');"]]){
     const err=await bring(setup);
     if(err){ok('every text box in the page is 16px or more ('+role+')',false,err);continue;}
@@ -356,6 +385,7 @@ async function iphoneLayoutCheck(page){
     const err=await bring(S.setup);
     if(err){ok(S.name+' opens',false,err);continue;}
     await fields(S.root,S.name);if(S.lock)await pinch(S.root,S.name);
+    await fit(S.root,S.name);
     const r=await K('scanScreen',S.root);
     ok(S.name+': scrolls to the end, and the top and bottom edges are clear ('+r.scrollers+' scroller'+(r.scrollers===1?'':'s')+', '+r.controls+' controls)',r.controls>0&&r.bad.length===0,r.controls>0?short(r.bad):'no controls found on this screen');
     if(S.lock){const l=await K('lockProbe',S.root,false);ok(S.name+': a swipe off the scroller is cancelled, one inside it is left to Safari ('+l.n+' probed)',l.n>0&&l.bad.length===0,l.n>0?short(l.bad):'nothing probed');}
@@ -366,7 +396,7 @@ async function iphoneLayoutCheck(page){
     const id=err?null:await K('topSheet');
     if(err||!id){ok(name+' (sheet) opens',false,err||'no sheet is showing after the opener ran');continue;}
     const sel='[data-lc-top="1"]';
-    await fields(sel,name);await pinch(sel,name);
+    await fields(sel,name);await pinch(sel,name);await fit(sel,name);
     const g=await K('sheetGeometry',sel);
     ok(name+' (sheet): the panel stays below the status-bar edge and on the screen',g.bad.length===0,short(g.bad));
     const r=await K('scanScreen',sel);
@@ -383,6 +413,48 @@ async function iphoneLayoutCheck(page){
 
   ok('every text box shown on the screens and sheets is 16px or more ('+zoom.nShown+' boxes on '+zoom.where+' screens and sheets)',zoom.nShown>0&&zoom.shown.length===0,zoom.nShown>0?short(zoom.shown):'no text boxes found');
   ok('a two-finger pinch is never cancelled on a guarded page or sheet ('+zoom.nPinch+' probed)',zoom.nPinch>0&&zoom.pinch.length===0,short(zoom.pinch));
+  ok('text fits its control at 390px: no chip, button or segment button has text wider than itself ('+fitN+' controls)',fitN>0&&fitBad.length===0,fitN>0?short(fitBad):'no controls found');
+
+  /* the same at Large text, on the screens and sheets where the kind chips, the calendar header and the segments live */
+  const LARGE=[
+    ['builder: field note',AS_BUILDER+"nyOpenHouse('p2');openFieldNote();",true],
+    ['crew: field note',AS_CREW+"subCapture('p2');",true],
+    ['crew: calendar',AS_CREW+"calMonth=null;openCal();",false],
+    ['builder: calendar',AS_BUILDER+"calMonth=null;calSiteFilter='all';openCal();",false]
+  ];
+  const bigBad=[];let bigN=0;
+  await K('textSize','l');
+  for(const [name,setup,sheet] of LARGE){
+    const err=await bring(setup);
+    if(err){bigBad.push(name+': '+err);continue;}
+    let sel='#calview';
+    if(sheet){const id=await K('topSheet');if(!id){bigBad.push(name+': no sheet is showing');continue;}sel='[data-lc-top="1"]';}
+    const f=await K('textFit',sel);bigN+=f.n;f.bad.forEach(b=>bigBad.push(name+': '+b));
+  }
+  await K('textSize','n');
+  ok('text fits its control at Large text: no chip, button or segment button has text wider than itself ('+bigN+' controls)',bigN>0&&bigBad.length===0,bigN>0?short(bigBad):'no controls found');
+
+  /* M4: the crew calendar header is 48px, like the builder calendar: both month arrows and Today */
+  {
+    const err=await bring(AS_CREW+"calMonth=null;openCal();");
+    const m=err?{err}:await K('calHeader');
+    ok('the crew calendar month arrows and Today are at least 48px wide and tall ('+(m.sizes?m.sizes.join(', '):'none')+')',!err&&m.sizes&&m.sizes.length===3&&m.small.length===0,err||m.err||('under 48px: '+(m.small||[]).join(', ')));
+  }
+
+  /* S3: the switch tip on a house page starts under the header and ends above the page, so the first Daily log card is pushed down, never covered */
+  {
+    const err=await bring(AS_BUILDER+"nyOpenHouse('p2');houseGoDesk('log');document.getElementById('swTip').classList.add('show');");
+    const m=err?{err}:await K('swTipSpot');
+    await K('run',"swTipHide();");
+    ok('the switch tip sits under the header and above the page, covering nothing, with a 48px Got it ('+JSON.stringify(m)+')',!m.err&&m.top>=m.header-1&&m.bottom<=m.page+1&&m.btn[0]>=47.5&&m.btn[1]>=47.5,m.err||'');
+  }
+
+  /* S14: See your house is not on the homeowner Home (it is already there), and it is on the other tabs */
+  {
+    const a=await bring(AS_HOME+"clientGo('home');");const onHome=a?null:await K('isShown','#clHouseBar');
+    const b=await bring(AS_HOME+"clientGo('progress');");const onUpdates=b?null:await K('isShown','#clHouseBar');
+    ok('See your house is hidden on the homeowner Home and shown on Updates',!a&&!b&&onHome===false&&onUpdates===true,a||b||('Home '+onHome+', Updates '+onUpdates));
+  }
 
   /* the page spot behind a sheet comes back (2.537.0): the book and a house page */
   for(const [name,setup] of [['the book',AS_BUILDER],['a house page',AS_BUILDER+"nyOpenHouse('p2');houseGoDesk('log');"]]){
