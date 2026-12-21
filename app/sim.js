@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.635.0 - Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap';
+const SIM_VERSION='2.636.0 - Dead legacy tours removed and every tour target checked in a real browser';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -1566,8 +1566,17 @@ $('closeBudget()');
 S('onboarding');
 // splash is one door: choosers exist in DOM but the era CSS hides them; explore link present
 t('splash keeps live controls + explore link', $("!!document.querySelector('.login-explore')")===true&&$("!!document.getElementById('realControls')")===true);
-t('guide orb present, guarded, choreographed', $("!!document.getElementById('tourOrb')")===true&&await $("orbTo('#nope').then(()=>true)")===true&&await $("orbTo(null,{tap:true}).then(()=>true)")===true&&$("TOUR.grand.every(s=>Array.isArray(s.acts)&&s.acts.length)")===true&&$("TOUR.grand.filter(s=>s.acts.some(a=>a.tap)).length")===14&&$("typeof orbTaps")==='function'&&$("typeof tourPing")==='function'&&$("TOUR.grand.filter(s=>s.after).length")===7&&$("TOUR.grand.filter(s=>s.task).length")===5&&$("typeof runTask")==='function'&&$("typeof holeOpen")==='function'&&$("typeof orbInvite")==='function'&&$("typeof tourDemoPhoto")==='function'&&$("typeof tourDemoDoc")==='function');
-t('grand tour rides the spotlight engine', $("typeof startGrandTour")==='function'&&$("Array.isArray(TOUR.grand)")===true&&$("TOUR.grand.length")===16&&$("TOUR.grand.every(s=>s.title&&s.body)")===true&&$("TOUR.grand.slice(1).every(s=>s.sel)")===true&&$("typeof tourGoto")==='function');
+t('guide orb present, guarded', $("!!document.getElementById('tourOrb')")===true&&await $("orbTo('#nope').then(()=>true)")===true&&await $("orbTo(null,{tap:true}).then(()=>true)")===true&&$("typeof orbTaps")==='function'&&$("typeof tourPing")==='function'&&$("typeof runTask")==='function'&&$("typeof holeOpen")==='function'&&$("typeof orbInvite")==='function'&&$("typeof tourDemoPhoto")==='function'&&$("typeof tourDemoDoc")==='function');
+t('the dead legacy tours are gone, the live tours remain (S7 part 1)', $("typeof startGrandTour")==='function'&&$("Object.keys(TOUR).sort().join()")==='client,sub,team'&&$("TOUR.team.length")===10&&$("typeof tourGoto")==='function'&&SRC.indexOf('teamLegacy')<0&&SRC.indexOf('Classic walkthrough')<0&&SRC.indexOf('TOUR.grand')<0);
+{
+  /* S7 part 1: the real-browser check that every tour beat points at something shown (qa-tourtargets.js) exists and qa.js runs it */
+  let q=null;try{q=require('./qa-tourtargets.js');}catch(e){}
+  const QA=fs.readFileSync(path.join(__dirname,'qa.js'),'utf8');
+  t('S7 part 1 · qa.js runs the tour-target check on a phone and a desktop, and every role in TOUR has a hat',
+    !!q&&typeof q.tourTargetCheck==='function'&&/tourTargetCheck\(tp\)/.test(QA)&&/\[\['phone',true\],\['desktop',false\]\]/.test(QA)
+    &&Object.keys(q.ROLE_HAT).sort().join()==='client,sub,team'
+    &&q.KNOWN_STALE.every(id=>/^(sub|client):\d+:/.test(id))&&q.KNOWN_STALE.length<=5);
+}
 // excursion from a live session: flip out, come home with session + activeId intact
 asBuilder();
 $("window.__simDemoState=JSON.stringify(state)");   /* 2.493.0: a signed-in load now drops demo houses, so the later sections get these back */
@@ -1586,56 +1595,9 @@ $("document.getElementById('obCompany').value='Hilltop Homes'");
 $('onboardCompanyNext()');
 t('welcome respects the once flag', $("document.getElementById('startScrim').classList.contains('show')")===false&&$("document.getElementById('newSiteScrim').classList.contains('show')")===true);
 $('closeNewSite()');
-// grand tour: every step navigates, spotlights a real element, and narrates
-$('enterDemo()');$("startTour('grand')");
+// the book tour: LAW 5 keeps the bubble clear of a press under it
+$('enterDemo()');$("startTour('team')");
 await new Promise(r=>setTimeout(r,1650));
-const L_OV=()=>$("document.getElementById('overview').classList.contains('show')");
-const L_ACT=v=>$("document.getElementById('view-"+v+"').classList.contains('active')");
-const L_PANE=id=>$("document.getElementById('"+id+"').style.display")!=='none';
-const landmarks=[
-  ()=>L_OV()===true&&$("appMode()")==='demo',
-  ()=>L_ACT('log')&&L_OV()===false,
-  ()=>L_ACT('log'),
-  ()=>L_ACT('decisions'),
-  ()=>L_ACT('decisions'),
-  ()=>L_ACT('build')&&L_PANE('buildSchedule'),
-  ()=>$("document.getElementById('calview').classList.contains('show')")===true,
-  ()=>L_PANE('buildPermits')&&$("document.getElementById('calview').classList.contains('show')")===false,
-  ()=>$("document.getElementById('budgetScrim').classList.contains('show')")===true,
-  ()=>$("document.getElementById('budgetScrim').classList.contains('show')")===false&&L_ACT('build'),
-  ()=>L_ACT('files')&&L_PANE('filesPhotos'),
-  ()=>L_PANE('filesDocs'),
-  ()=>$("state.session.role")==='subs'&&$("document.getElementById('subview').classList.contains('show')")===true,
-  ()=>$("state.session.role")==='client'&&$("document.getElementById('clientview').classList.contains('show')")===true&&L_OV()===false,
-  ()=>$("state.session.role")==='client'&&$("document.getElementById('clientview').classList.contains('show')")===true,
-  ()=>$("state.session.role")==='builder'&&L_OV()===true,
-];
-
-
-let tourOK=true, tourDetail='';
-for(let i2=0;i2<16;i2++){
-  if(i2>0){$('tourNext()');await new Promise(r=>setTimeout(r,1650));}
-  if(!landmarks[i2]()){tourOK=false;tourDetail='landmark '+i2;break;}
-  const lifted=$("_tourLift?1:0");
-  const bub=$("(document.getElementById('tourBubble')||{innerHTML:''}).innerHTML");
-  if(!bub.includes(String(i2+1)+' / 16')){tourOK=false;tourDetail='counter '+i2;break;}
-  // LAW 4 enforcement: bubble never faded; docked exactly when the orb works the page
-  if($("document.getElementById('tourBubble').style.opacity")==='0'){tourOK=false;tourDetail='LAW4 fade at '+i2;break;}
-  const wantDock=$("!!(TOUR.grand["+i2+"].after||TOUR.grand["+i2+"].task||TOUR.grand["+i2+"].bubSide)");
-  if($("document.getElementById('tourBubble').classList.contains('tour-bub-dock')")!==wantDock){tourOK=false;tourDetail='LAW4 dock at '+i2;break;}
-  if(i2!==0&&i2!==10&&i2!==12&&i2!==13&&!lifted){tourOK=false;tourDetail='no spotlight at '+i2;break;}
-}
-t('all 16 steps navigate, spotlight and count correctly', tourOK, tourDetail);
-// Peter's Back bug, encoded forever: walk 16 → 1 and every landmark must still hold
-let backOK=true, backDetail='';
-for(let b=14;b>=0;b--){
-  $('tourPrev()');await new Promise(r=>setTimeout(r,1650));
-  if(!landmarks[b]()){backOK=false;backDetail='back landmark '+b;break;}
-  if($("document.getElementById('tourBubble').classList.contains('tour-bub-dock')")!==$("!!(TOUR.grand["+b+"].after||TOUR.grand["+b+"].task||TOUR.grand["+b+"].bubSide)")){backOK=false;backDetail='LAW4 dock back '+b;break;}
-}
-t('walking BACKWARD lands every slide correctly too', backOK, backDetail);
-for(let f=1;f<16;f++){$('tourNext()');await new Promise(r=>setTimeout(r,350));}
-await new Promise(r=>setTimeout(r,900));
 t('LAW 5 hook armed per slide', $("typeof window._law5")==='function');
 $("(function(){const b=document.getElementById('tourBubble');if(b)b.getBoundingClientRect=()=>({left:100,right:400,top:100,bottom:300,width:300,height:200});})()");
 const l5ok=$("!!document.getElementById('tourBubble')");
@@ -1644,8 +1606,6 @@ const l5b=$("window._law5({left:150,right:250,top:150,bottom:250})");
 const l5c=$("window._law5({left:900,right:990,top:900,bottom:990})");
 
 t('LAW 5: covered press moves bubble once, waits thereafter, ignores clear presses', l5ok===true&&l5a===true&&l5b===true&&l5c===false&&$("(document.getElementById('tourBubble')||{classList:{contains:()=>false}}).classList.contains('tour-bub-dock')")===true&&$("(document.getElementById('tourBubble')||{dataset:{}}).dataset.side")===$("(innerWidth<700)?((200<innerHeight/2)?'bb':'tb'):((200>innerWidth/2)?'tl':'tr')"));
-t('finale buttons: demo=black, first-site=gold', $("(document.getElementById('tourBubble')||{innerHTML:''}).innerHTML").includes('tour-gold')&&$("(document.getElementById('tourBubble')||{innerHTML:''}).innerHTML").includes('Explore demo'));
-t('final step carries the first-site CTA', $("(document.getElementById('tourBubble')||{innerHTML:''}).innerHTML").includes('Set up my house'));
 $('tourEnd()');$('exitDemo()');$('exitDemoToApp()');
 t('post-tour exit is clean', $("appMode()")==='real'&&$("_tourLift?1:0")===0);
 // banner role buttons: three chips, hop to each hat cleanly, active mark follows
@@ -1959,7 +1919,7 @@ t('field label meanings tap i', SRC.indexOf('toggleFieldHint')>=0&&SRC.indexOf('
 t('visual pass clay is not a label', SRC.indexOf('.tag.ho')>=0&&SRC.indexOf('.pkt-ho{')>=0&&SRC.indexOf('toggle.on{background:var(--ink)')>=0);
 t('desk file-to after send', SRC.indexOf('function openFileTo')>=0&&SRC.indexOf('fileToScrim')>=0&&SRC.indexOf('saveFileTo')>=0);
 t('sub hat is not overwritten', SRC.indexOf("have==='sub'")>=0&&SRC.indexOf('function applyLiveRole')>=0);
-t('new walkthrough is five spots', SRC.indexOf("Glad you")>=0&&SRC.indexOf('teamLegacy:[')>=0&&SRC.indexOf('function startTeamTour')>=0&&SRC.indexOf('function tourPlayCues')>=0);
+t('new walkthrough is five spots', SRC.indexOf("Glad you")>=0&&SRC.indexOf('function startTeamTour')>=0&&SRC.indexOf('function tourPlayCues')>=0);
 t('walk is QA-only', SRC.indexOf('function walkAllowed')>=0&&SRC.indexOf('if(!walkAllowed())return')>=0);
 t('onboard is company then houses', SRC.indexOf('function openOnboard')>=0&&SRC.indexOf('function afterHouseAdded')>=0&&SRC.indexOf('Add another house')>=0);
 t('McCarver lookup is HVAC not excav', $("guessTrade('McCarver Mechanical Heating & Cooling')")==='hvac');
@@ -3970,7 +3930,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.547.0 style: the Invoice alerts chevron is the standard 20px line chevron', /<div class="d">\$\{esc\(billersSummaryLine\(\)\)\}<\/div><\/div><span class="td-chev">›<\/span>/.test(SRC)&&/body\.own \.row-chev,body\.own \.td-chev,body\.own \.bgt-chev\{/.test(O));
   t('2.547.0 style: Report a problem uses line icons, not 🐛 or 💡, and the selected chip is the filled black pill', !/🐛|💡/.test(SRC.replace(/\(the 🐛 pattern[^)]*\)/,''))&&/bug:'<svg class="ic-ln"/.test(SRC)&&/bulb:'<svg class="ic-ln"/.test(SRC)&&/id="fbt-bug" class="on" onclick="setFbType\('bug'\)"><svg class="ic-ln"/.test(SRC)&&/body\.own \.bgt-seg button\.on,body\.own \.seg3 button\.on,body\.own \.seg-type button\.on\{background:var\(--ink\);color:#fff/.test(OB));
   t('2.547.0 style: Got it stays the default info footer (2.548.0 changed only the Agency items: Cancel, People, Add a house, Invite button)', /<span>Got it<\/span><\/button><\/div><\/div>/.test(SRC)&&/const label=footLabel\|\|\(\(fromH\|\|\(typeof houseNavCtx==='function'&&houseNavCtx\(\)\)\)\?'Back':\(hasGo\?'Done':'Got it'\)\)/.test(SRC));
-  t('2.547.0 style: the floating gear and the Settings dev rows are untouched (no rule hangs off #devDot, the dev rows keep their words and gates)', !/#devDot/.test(O)&&/if\(walkAllowed\(\)\)\{\s*rows\+=SET_LIST_ROW\('Walkthrough studio','Play one beat\. Check the orb and the card\.'/.test(SRC)&&/rows\+=SET_LIST_ROW\('Classic walkthrough','The older house tour, saved'/.test(SRC)&&/if\(devAllowed\(\)\)rows\+=SET_LIST_ROW\('Workbench','Storage, sync & diagnostics'/.test(SRC));
+  t('2.547.0 style: the floating gear and the Settings dev rows are untouched (no rule hangs off #devDot, the dev rows keep their words and gates)', !/#devDot/.test(O)&&/if\(walkAllowed\(\)\)\{\s*rows\+=SET_LIST_ROW\('Walkthrough studio','Play one beat\. Check the orb and the card\.'/.test(SRC)&&SRC.indexOf('Classic walkthrough')<0&&/if\(devAllowed\(\)\)rows\+=SET_LIST_ROW\('Workbench','Storage, sync & diagnostics'/.test(SRC));
 }
 /* 2.547.0 stretch: the crew and homeowner shells (body.shell, never body.own) */
 {
@@ -4268,7 +4228,7 @@ t('calendar title is Schedule (2.540.0: the one title, Agency 11/30)', $("String
 t('calendar chips say Pick a house (2.541.0, was One house) and Free crews', $("String(renderCal)").indexOf('Pick a house')>=0&&$("String(renderCal)").indexOf('One house')<0&&$("String(renderCal)").indexOf('Free crews')>=0&&$("String(renderCal)").indexOf('Idle / plan')<0&&$("String(renderCal)").indexOf('>Homes<')<0);
 t('calendar chips are system chips', $("String(renderCal)").indexOf('class="chip')>=0&&$("String(renderCal)").indexOf('cal-chip')<0);
 t('calendar twelve actions stay', ['calPick','openHomes','openIdle','openCalCrew','calMoveCancel','calMoveTo','openDay','calCrews','openBk','calMore','calNav','calToday'].every(function(n){return SRC.indexOf(n)>=0;}));
-t('calendar tour still finds the grid', SRC.indexOf('#calview .pkt-banner, #calview .cal-grid')>=0&&SRC.indexOf('id="calDoneBtn"')>=0);
+t('calendar still has its Done button (the legacy grand tour that pointed at the grid is gone)', SRC.indexOf('#calview .pkt-banner, #calview .cal-grid')<0&&SRC.indexOf('id="calDoneBtn"')>=0);
 t('booking title is Schedule a crew', $("String(openBk)").indexOf('Schedule a crew')>=0);
 t('booking packet is a row', $("String(bkRenderPacket)").indexOf('row-tap')>=0&&$("String(bkRenderPacket)").indexOf('bk-pkt')<0);
 t('booking delete is danger', SRC.indexOf('id="bkDelete"')>=0&&SRC.indexOf('btn btn-danger btn-block mt-2 hide" id="bkDelete"')>=0);

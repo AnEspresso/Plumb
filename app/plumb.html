@@ -5354,7 +5354,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.635.0 - Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap';   /* 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.636.0 - Dead legacy tours removed and every tour target checked in a real browser';   /* 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -5374,8 +5374,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800334800000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.635.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800338400000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.636.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -9540,7 +9540,6 @@ function renderSettings(){
     }
     if(walkAllowed()){
       rows+=SET_LIST_ROW('Walkthrough studio','Play one beat. Check the orb and the card.','closeSettings();openTourStudio()');
-      rows+=SET_LIST_ROW('Classic walkthrough','The older house tour, saved','closeSettings();startTour(\'teamLegacy\')');
     }
     rows+=SET_LIST_ROW('Example build','Explore the demo anytime','closeSettings();enterDemo()');
     if(devAllowed())rows+=SET_LIST_ROW('Workbench','Storage, sync & diagnostics','closeSettings();openDev()');
@@ -9726,179 +9725,14 @@ const TOUR={team:[
  {title:'You\u2019re set',body:'Replay anytime from Settings.',bubSide:'bb',sel:'.ov-coming',
   nav:()=>{try{closeCompany();closeHouse();showOverview();renderToday();renderOvCards();}catch(e){}},
   play:[{f:'s10a',stage:'welcome',point:'.ov-coming',still:true},{f:'s10b',stage:'welcome',point:'.ov-coming',still:true},{f:'s10c',stage:'welcome',point:'.ov-coming',still:true}]}
-],
-/* Saved 2.262 builder walkthrough. Replay from Settings \u2192 Classic walkthrough. */
-teamLegacy:[
- {title:'Welcome to SitePlumb',body:'A quick tour of how SitePlumb runs your jobs. Tap the highlighted spots to try them, or use Next to skip ahead \u2014 and Skip to leave anytime.',nav:()=>{try{showOverview();}catch(e){}}},
- {sel:'#ovToday',title:'Today',body:'SitePlumb watches every job and tells you what needs you \u2014 a crew arriving before specs are signed, a crew double-booked, a house gone quiet.'},
- {sel:'#ovCompanyBtn',title:'Company',body:'One button for everything company-wide: your trades calendar, invoices, crew roster, team, and adding a job.'},
- {sel:'#ovCards .ov-card',title:'Your jobs',body:'Each house shows its open count, progress, and what\u2019s on deck. We\u2019ll step into one now.',nav:()=>{try{showOverview();}catch(e){}}},
- {sel:'#logToday',title:'The site at a glance',body:'A job opens calm: current stage and %, what it\u2019s waiting on, and who\u2019s next on site.',nav:()=>{try{const sp=state.projects||[];const pick=sp.find(p=>!p.sample)||sp[0];if(pick)openSiteFromOverview(pick.id);}catch(e){}}},
- {sel:'#logNext',title:'Next on site',body:'The smart one: it suggests the best crews free across all your jobs for the work that\u2019s due \u2014 by who can start first, who has room, or who knows the house.'},
- {sel:'nav .tabs .tab[data-v="decisions"]',tap:true,title:'Needs you',body:'Everything the job is waiting on \u2014 open issues and selections in one list. Tap it to look.'},
- {sel:'nav .tabs .tab[data-v="build"]',tap:true,title:'Build',body:'Your schedule, permits and crews \u2014 the whole build in one place. Tap Build.'},
- {sel:'nav .tabs .tab[data-v="files"]',tap:true,title:'Files',body:'Photos and documents together, filed by date and trade. Tap Files.'},
- {title:'That\u2019s the tour',body:'Explore the demo freely \u2014 three sample homes at different stages. When you\u2019re ready, switch to Live to run your own jobs.',nav:()=>{try{go('log');}catch(e){}}}
 ],sub:[
  {title:'Welcome',body:'This is your contractor view \u2014 only your part of each job, nothing to wade through. Tap the highlights or use Next.',nav:()=>{try{subBackToList();}catch(e){}}},
  {sel:'#subCards',title:'Your houses',body:'Every house you\u2019re assigned to. A flag means something on your scope needs attention.',nav:()=>{try{subBackToList();}catch(e){}}},
  {sel:'.sv-banner',title:'Cleared to start',body:'SitePlumb tells you the moment the site super marks the house ready for your trade \u2014 no calls, no guessing.',nav:()=>{try{const sp=subProjects();if(sp[0])openSubSite(sp[0].id);}catch(e){}}},
  {sel:'#svPacket',title:'Your install packet',body:'Specs, approved selections and documents for your scope \u2014 everything you need to start, in one tap.'},
  {sel:'#svUpdate',title:'Post an update',body:'Snap a photo from the field and it posts straight back to the builder\u2019s log.'},
- {sel:'#subtab-selections',tap:true,title:'Your selections',body:'The selections that fall under your trade, confirmed before you build. Tap to see them.'},
+ {sel:'#svSelections',tap:true,title:'Your selections',body:'The selections that fall under your trade, confirmed before you build. Tap to see them.'},
  {title:'You\u2019re set',body:'That\u2019s your whole view. When a builder invites you to a real job, this is exactly how it\u2019ll look.'}
-],grand:[
- {title:'Welcome to SitePlumb',body:'Group texts, lost photos, and \u2018did anyone tell the plumber?\u2019 Building runs on scattered information. SitePlumb gathers it into one living record \u2014 the daily story, the schedule, your crews, your homeowner, the money. Let\u2019s walk one example home.',
-  acts:[{do:()=>demoRole('builder')}]},
- {sel:'#logToday',title:'The site at a glance',body:'Every job opens calm: the stage you\u2019re in, the percent complete, what\u2019s waiting on you, and who\u2019s next on site. The answer to \u2018how\u2019s it going?\u2019 \u2014 before anyone has to ask.',
-  acts:[{do:()=>demoRole('builder')},{tap:'#ovCards .ov-card[onclick*="p2"]',do:()=>{openSiteFromOverview('p2');go('log');}}]},
- {sel:'.site-field',bubSide:'tb',title:'Field Notes',body:'This is how you log a photo \u2014 same camera as home. Tap Leak, Damage, Punch, or Note. File it to a trade later. The day still takes one line below.',
-  acts:[{do:()=>tourGoto('log')}],
-  task:{payoff:'You just kept the record \u2014 photo filed, day written. Do that once a day, and months later you can prove exactly what happened on site.',
-    steps:[
-      {t:'.site-field',say:'Now you: Field Notes.',
-       hint:'The camera \u2014 press it.',
-       intercept:()=>{try{tourDemoPhoto();openFieldNote();
-         const ta=document.getElementById('caption');if(ta&&!String(ta.value||'').trim())ta.value='Crew of 2 \u2014 waste lines strapped, second-floor bath.';
-         toast('Filed \u2014 in the real app this opens your camera');}catch(e){}},
-       done:()=>{try{return document.getElementById('sheet').classList.contains('show');}catch(e){return false;}},
-       stageAfter:'#sheet',
-       perform:async(tok)=>{
-         /* the orb files the shot: area, crew, share \u2014 then the day is yours to save */
-         const chip=[...document.querySelectorAll('#sheet .chip')].find(c=>/Primary Bath/i.test(c.textContent));
-         if(chip){await orbTo(chip,{tap:true,noscroll:true});try{chip.click();}catch(e){}
-           await new Promise(r=>setTimeout(r,700));if(!tourAlive(tok))return;}
-         const crew=document.getElementById('crewSelect');
-         if(crew)await tourPoint([crew],tok,900);
-         if(!tourAlive(tok))return;
-         const sh=document.getElementById('shareToggle');
-         if(sh){await orbTo(sh,{tap:true,noscroll:true});try{if(!sh.checked)sh.click();}catch(e){}
-           await new Promise(r=>setTimeout(r,600));if(!tourAlive(tok))return;}
-         const fl=document.getElementById('flag');
-         if(fl)await tourPoint([fl],tok,700);
-       },
-       payoff:'Area, crew, shared with the homeowner \u2014 filed like a pro.'},
-      {t:'#saveBtn',say:'The day\u2019s line is written \u2014 press Save entry.',
-       hint:'The Save entry button at the bottom of the sheet.',
-       done:()=>{try{return !document.getElementById('sheet').classList.contains('show')&&(P().logs||[]).some(l=>String(l.text||'').includes('waste lines'));}catch(e){return false;}}}
-    ]}},
-{sel:'#decWaiting',title:'Needs you',body:'Everything waiting on a person \u2014 crew questions, homeowner sign-offs, open issues \u2014 in one list. When this screen is empty, nobody on your job is stuck.',
-  acts:[{tap:'nav .tab[data-v=decisions]',do:()=>tourGoto('decisions')},{tap:'[data-d=waiting]',jump:true,do:()=>{try{decSeg('waiting',document.querySelector('[data-d=waiting]'));}catch(e){}}}],
-  after:async(tok)=>{
-    await new Promise(r=>setTimeout(r,1400));if(!tourAlive(tok))return;
-    const issue=document.querySelector('#decWaiting .item');
-    if(issue)await tourPoint([issue],tok,1000);
-    if(!tourAlive(tok))return;
-    const si=document.querySelector('#decWaiting .si');
-    if(!si)return;
-    await tourPoint([si],tok,200,{press:true});
-    try{si.click();}catch(e){}
-    await new Promise(r=>setTimeout(r,600));if(!tourAlive(tok))return;
-    if(document.getElementById('selScrim').classList.contains('show')){
-      await ringStage('#selScrim .pmodal',tok);if(!tourAlive(tok))return;
-      await new Promise(r=>setTimeout(r,2600));if(!tourAlive(tok))return;
-      const x=document.querySelector('#selScrim .pmodal .b-cancel');
-      if(x){await orbTo(x,{tap:true,noscroll:true});try{x.click();}catch(e){}}
-      await new Promise(r=>setTimeout(r,500));if(!tourAlive(tok))return;
-      await ringStage('#decWaiting',tok);
-    }
-  }},
- {sel:'#selList',bubSide:'tb',title:'Selections & sign-offs',body:'Finishes and fixtures \u2014 priced, spec\u2019d, and signed before anyone builds them. Every fixture tells its whole story on one card.',
-  acts:[{do:()=>tourGoto('decisions','waiting')},{tap:'[data-d=selections]',do:()=>{try{decSeg('selections',document.querySelector('[data-d=selections]'));}catch(e){}}}],
-  task:{payoff:'Price, spec, sign-off \u2014 one screen, one truth. No more \u2018he said, she said\u2019 about the countertop.',
-    steps:[
-      {t:()=>document.querySelector('#selList .sel-row .si'),say:'Tap any selection to open it.',
-       hint:'Tap one of the fixture rows.',
-       done:()=>{try{return document.getElementById('selScrim').classList.contains('show');}catch(e){return false;}}},
-      {t:'#selScrim .pmodal .b-cancel',stage:'#selScrim .pmodal',say:'Look it over \u2014 price, spec, status \u2014 then close it.',
-       hint:'Press Cancel to close the selection.',
-       done:()=>{try{return !document.getElementById('selScrim').classList.contains('show');}catch(e){return false;}}}
-    ]}},
-{sel:'#buildSchedule .overall .top',title:'Stages',body:'The build in construction order. Each stage tracks its own progress, photos, and records \u2014 mark one complete, and the whole picture updates for you and your homeowner.',
-  acts:[{tap:'nav .tab[data-v=build]',do:()=>tourGoto('build','schedule')}],
-  after:async(tok)=>{const st=[...document.querySelectorAll('#stageList .stage')].filter((_,k)=>k%2===0).slice(0,4);await tourPing(st,tok,650,document.querySelector('#buildSchedule .overall .top'));}},
- {sel:'#calview .pkt-banner, #calview .cal-grid',bubSide:'tl',title:'The trades calendar',body:'Every crew booking across every job \u2014 who\u2019s on site, and when. Double-bookings get flagged before they burn a day, and crews confirm with one tap.',
-  acts:[{do:()=>tourGoto('build','schedule')},{tap:'.cal-door',do:()=>{try{calSiteFilter=state.activeId;openCal();}catch(e){}}}],
-  after:async(tok)=>{await new Promise(r=>setTimeout(r,5600));if(!tourAlive(tok))return;
-    await orbTo('#calDoneBtn',{tap:true});if(!tourAlive(tok))return;
-    try{closeCal();}catch(e){}
-    setTimeout(()=>{try{if(!tourAlive(tok))return;const d2=document.querySelector('.cal-door');if(d2){const r2=d2.getBoundingClientRect();if(r2&&r2.height)tourPlace(r2,true,undefined,true);orbTo(d2,{settle:true,rest:true});}}catch(e){}},420);}},
- {sel:'#buildPermits',title:'Permits, inspections & your crews',body:'Every permit and inspection, tracked from \u2018not started\u2019 to \u2018passed\u2019 \u2014 where your city posts results online, SitePlumb pulls them in. One tab over is your roster: who\u2019s cleared, who\u2019s booked, who owes you paperwork.',
-  acts:[{do:()=>tourGoto('build','schedule')},{tap:'[data-b=permits]',do:()=>{try{buildSeg('permits',document.querySelector('[data-b=permits]'));}catch(e){}}}],
-  after:async(tok)=>{
-    await new Promise(r=>setTimeout(r,1400));if(!tourAlive(tok))return;
-    const prows=[...document.querySelectorAll('#buildPermits .permit-row')].slice(0,2);
-    if(prows.length)await tourPoint(prows,tok,950);
-    if(!tourAlive(tok))return;
-    const tab=document.querySelector('[data-b=subs]');
-    if(!tab)return;
-    await orbTo(tab,{tap:true,noscroll:true});
-    try{buildSeg('subs',tab);}catch(e){}
-    await new Promise(r=>setTimeout(r,700));if(!tourAlive(tok))return;
-    await ringStage('#buildSubs',tok);if(!tourAlive(tok))return;
-    const srows=[...document.querySelectorAll('#buildSubs .subrow')].slice(0,3);
-    if(srows.length)await tourPoint(srows,tok,900);
-  }},
-{sel:'#budgetScrim .bgt-tot',title:'Your budget \u2014 private',body:'Money your team sees and nobody else. This build sits 800 dollars from budget with one line over \u2014 and every cost can flow straight into QuickBooks.',
-  acts:[{do:()=>tourGoto('build','subs')},{tap:'#budgetCard .overall',do:()=>{try{buildSeg('schedule',document.querySelector('[data-b=schedule]'));}catch(e){}try{openBudget();}catch(e){}}}]},
- {sel:'#billingCard',bubSide:'tb',title:'Homeowner invoices',body:'The other side of the money \u2014 upgrades, credits, and invoices the homeowner approves with one tap. The ledger below always knows where every dollar stands.',
-  acts:[{do:()=>{tourGoto('build','schedule');try{openBudget();}catch(e){}}},{tap:'#budgetDoneBtn',do:()=>{try{closeBudget();}catch(e){}}}],
-  task:{payoff:'What the homeowner owes, what the homeowner has paid, what is waiting on the homeowner. Always current. Never another spreadsheet.',
-    steps:[
-      {t:()=>document.querySelector('#billingCard [onclick]')||document.getElementById('billingCard'),
-       say:'Tap the invoice card to open what the homeowner owes.',
-       hint:'The homeowner invoice card. Tap it.',
-       done:()=>{try{return document.getElementById('invScrim').classList.contains('show');}catch(e){return false;}}},
-      {t:'#invScrim .pmodal .b-go',stage:'#invScrim .pmodal',say:'That\u2019s the running ledger \u2014 press Done when you\u2019ve had a look.',
-       hint:'The Done button closes it.',
-       done:()=>{try{return !document.getElementById('invScrim').classList.contains('show');}catch(e){return false;}}}
-    ]}},
-{sel:'#filesPhotos .searchbar',title:'Files, kept for you',body:'Every photo lands here by date and area \u2014 including the shot you just took, already filed under today. Search by trade or stage when the drywaller asks what\u2019s behind that wall. Documents live one tab over.',
-  acts:[{tap:'nav .tab[data-v=files]',do:()=>tourGoto('files')},{tap:'[data-fl=photos]',jump:true,do:()=>{try{filesSeg('photos',document.querySelector('[data-fl=photos]'));}catch(e){}}}],
-  after:async(tok)=>{await tourPing([...document.querySelectorAll('#filesPhotos .day-group')].slice(0,2),tok,800,document.querySelector('#filesPhotos .searchbar'));}},
- {sel:'#filesDocs',bubSide:'tb',title:'The Install Packet',body:'This is where the Install Packet is born \u2014 attach a document to a trade, and every cleared crew carries it in their pocket, kept current.',
-  acts:[{do:()=>tourGoto('files','photos')},{tap:'[data-fl=docs]',do:()=>{try{filesSeg('docs',document.querySelector('[data-fl=docs]'));}catch(e){}}}],
-  task:{payoff:'Attached to Plumbing \u2014 and already in every cleared plumber\u2019s packet. Exactly what the crew needs, and nothing that isn\u2019t the crew\u2019s.',
-    steps:[
-      {t:'#filesDocs .add-sub-btn',say:'Press Add document \u2014 I\u2019ll hand you a fixture spec to attach.',
-       hint:'The add button at the top of Documents.',
-       intercept:()=>{try{tourDemoDoc();toast('Attached \u2014 in the real app you pick any PDF');}catch(e){}},
-       done:()=>{try{return (P().docs[0]||{}).tour==='spec';}catch(e){return false;}}}
-    ]}},
-{sel:'#svPacket',bubSide:'tb',title:'The Packet, delivered',body:'Now you\u2019re the plumber \u2014 and the spec you just attached is already waiting in your pocket.',
-  acts:[{tap:'.exc-roles button[data-r=subs]',do:()=>demoRole('subs')}],
-  task:{payoff:'No email, no did-you-get-it. The Install Packet travels by itself.',
-    steps:[
-      {t:'#svPacket',say:'Open your install packet.',
-       hint:'Tap the packet card.',
-       done:()=>{try{return document.getElementById('infoScrim').classList.contains('show');}catch(e){return false;}},
-       stageAfter:'#infoScrim .pmodal',
-       payoff:'There it is \u2014 Fixture Spec, Rev C, attached ten seconds ago.'},
-      {t:'#infoScrim .pmodal .b-go',say:'Press Done \u2014 you\u2019ve got what you need.',
-       hint:'The Done button.',
-       done:()=>{try{return !document.getElementById('infoScrim').classList.contains('show');}catch(e){return false;}}}
-    ]}},
-{sel:'.cl-hero',stageRect:()=>unionRect('.cl-hero','[id^=cldec]'),bubSide:'bb',title:'What homeowners see',body:'This is the homeowner’s view of the same build: progress, decisions waiting on the homeowner, what to pay. Nothing to install, nothing to teach: you send one link.',
-  acts:[{tap:'.exc-roles button[data-r=client]',do:()=>demoRole('client')}],
-  after:async(tok)=>{
-    await new Promise(r=>setTimeout(r,1400));if(!tourAlive(tok))return;
-    const spots=['.cl-hero','.cl-stats','[id^=cldec]'].map(s2=>document.querySelector(s2)).filter(Boolean);
-    if(spots.length)await tourPoint(spots,tok,1000);
-  }},
- {sel:'#clBody .feed, #clBody, .cl-hero',bubSide:'bb',title:'One record, everywhere',body:'That photo you filed minutes ago? Your homeowner is already looking at it. The spec you attached? Riding in Clearwater\u2019s packet. Write it once \u2014 and every phone on the job is current. Live. No calls.',
-  acts:[{do:()=>demoRole('client')},{tap:'#cltab-progress',do:()=>{try{clientGo('progress');}catch(e){}}}],
-  after:async(tok)=>{
-    await new Promise(r=>setTimeout(r,900));if(!tourAlive(tok))return;
-    const it=document.querySelector('#clBody .feed .item');
-    if(it)await tourPoint([it],tok,1200);
-    await new Promise(r=>setTimeout(r,2400));if(!tourAlive(tok))return;
-    const prev=document.querySelector('#clBody .feed')||document.querySelector('.cl-hero');
-    await orbTo('.exc-roles button[data-r=subs]',{tap:true});if(!tourAlive(tok))return;
-    try{demoRole('subs');}catch(e){}
-    const pk=document.querySelector('#svPacket');
-    if(pk)await tourPing([pk],tok,1200,prev);}},
- {sel:'#ovCards',bubSide:'tb',title:'One honest record',body:'The Daily Log. The Install Packet. One record, live in every hand that touches the build. That\u2019s SitePlumb. Ready to set up your first house?',cta:'Set up my house',
-  acts:[{tap:'.exc-roles button[data-r=builder]',do:()=>demoRole('builder')}]}
 ],client:[
  {title:'Welcome home',body:'This is your view of the build \u2014 a calm picture of where things stand. Tap the highlights or use Next.',nav:()=>{try{clientGo('home');}catch(e){}}},
  {sel:'.cl-hero',title:'At a glance',body:'How far along, whether you\u2019re on track, and what\u2019s next on site \u2014 the answer to \u201chow\u2019s it going?\u201d without a single text.'},
@@ -10210,9 +10044,8 @@ function tourStep(){
         if(cs.position==='static')el.style.position='relative';el.style.zIndex='400';_tourLift=el;
         if(step.tap){_tourTapEl=el;_tourTapFn=()=>{tourNext();};el.addEventListener('click',_tourTapFn,{once:true});}}
       const last=_tourIdx>=_tourSteps.length-1;
-      const isGrand=_tourSteps===TOUR.grand;
-      const lastBtn=last?(step.cta||(isGrand?'Explore demo':'Got it')):'Next';
-      const leftBtn=last?(isGrand&&step.cta?'<button class="tour-next" onclick="tourEnd(\'explore\')">Explore demo</button>':''):'<button class="tour-skip btn btn-quiet" onclick="event.stopPropagation();tourEnd(\'skip\')">Skip tour</button>';
+      const lastBtn=last?(step.cta||'Got it'):'Next';
+      const leftBtn=last?'':'<button class="tour-skip btn btn-quiet" onclick="event.stopPropagation();tourEnd(\'skip\')">Skip tour</button>';
       bub.innerHTML='<div class="tour-step">'+(_tourIdx+1)+' / '+_tourSteps.length+'</div>'
         +'<div class="tour-h">'+esc(step.title||'')+'</div><div class="tour-b">'+esc(step.body||'')+'</div>'
         +'<div class="tour-foot">'+leftBtn+'<div>'
@@ -15539,8 +15372,8 @@ function renderSubView(){
   h+=buildBriefRowHTML(p);
   h+='<div class="hs-band">On this house</div><div class="hs-doors">';
   h+='<button class="hs-door" id="svPacket" onclick="openSubPacket(\''+p.id+'\',\''+tr.id+'\')"><div class="k">Your packet</div><div class="m">Install specs and drawings</div></button>';
-  h+='<button class="hs-door" onclick="subCapture(\''+p.id+'\')"><div class="k">Field Notes</div><div class="m">Post an update</div></button>';
-  h+='<button class="hs-door" onclick="subGo(\'selections\')"><div class="k">Selections</div><div class="m">Finishes on your scope</div></button>';
+  h+='<button class="hs-door" id="svUpdate" onclick="subCapture(\''+p.id+'\')"><div class="k">Field Notes</div><div class="m">Post an update</div></button>';
+  h+='<button class="hs-door" id="svSelections" onclick="subGo(\'selections\')"><div class="k">Selections</div><div class="m">Finishes on your scope</div></button>';
   h+='<button class="hs-door" onclick="subGo(\'docs\')"><div class="k">Documents</div><div class="m">What you need on site</div></button>';
   h+='</div>';
   if(_svBookings.length){
@@ -18495,7 +18328,6 @@ function tourClipUrl(idx){
   try{
     if(typeof TOUR==='undefined'||typeof _tourSteps==='undefined')return '';
     if(_tourSteps===TOUR.team)return 'tour-audio/team-'+(idx+1)+'.mp3';
-    if(_tourSteps===TOUR.grand)return 'tour-audio/'+(idx+1)+'.mp3';
   }catch(e){}
   return '';
 }

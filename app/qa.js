@@ -26,6 +26,7 @@ const path=require('path');
 const {servedFile}=require('./appfile.js');
 const {PNG}=require('pngjs');
 const pixelmatch=require('pixelmatch').default||require('pixelmatch');
+const {tourTargetCheck}=require('./qa-tourtargets.js');
 
 const PORT=8123,SITE_PORT=8124;
 const SHOTS=path.join(__dirname,'qa-shots');
@@ -682,6 +683,18 @@ async function tappable(page,sel){
   await new Promise(r=>setTimeout(r,300));
   t('desktop budget renders the wide table', await desk.evaluate(()=>isWideBudget()===true&&document.getElementById('budgetBody').innerHTML.includes('bgt-table')));
   await shot(desk,'10-desktop-budget');
+
+  /* ══ TOUR TARGETS (Visual Wave 1, S7 part 1): every tour beat points at something that is really shown, in its role,
+     on a phone and on a desktop. See qa-tourtargets.js (KNOWN_STALE names the crew and homeowner beats that wait for new words). ══ */
+  for(const [label,mobile] of [['phone',true],['desktop',false]]){
+    const tp=await prepPage(browser,{mobile});
+    await tp.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});
+    await new Promise(r=>setTimeout(r,1600));
+    await tp.evaluate(()=>{try{demoIntroExplore();}catch(e){}});
+    const tr=await tourTargetCheck(tp);
+    tr.results.forEach(x=>t(x.name+' ('+label+')',x.ok,x.detail));
+    await tp.close();
+  }
 
   /* ══ TAP CRAWLER (P2-1): every visible tappable on the main screens and in
      opened sheets - including a sheet opened over another sheet - must own the

@@ -1,3 +1,4 @@
+/* RETIRED (S7 part 1): this harness walks the 16-slide grand tour (TOUR.grand), which was deleted as dead code. It cannot run until it is rewritten for the ten-slide book tour. Not run by any CI job. */
 /* ═══ PLUMB MOTION LAW HARNESS ═══
    Runs the Getting-to-know-Plumb wizard in a real headless Chrome and enforces
    the six Motion Laws numerically, both directions, desktop + phone viewports.
