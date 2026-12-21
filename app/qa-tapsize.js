@@ -6,6 +6,11 @@
  * TIGHT_GRIDS below, the explicit list of tight grids and dot rows. A target with a floor of 44 that is not in that list fails, so the
  * lower floor cannot be reached for by accident. Add a control to TIGHT_GRIDS only when its neighbours truly leave no room for 48.
  *
+ * 2.634.0 (Visual Wave 1, 8/10, S2): the check now also walks the controls it used to let through: the house desk Back and house name
+ * (46px), the progress booking rows (44px), the desktop book Open calendar (36px), the desktop Money cost chips (28px) and the switch-house
+ * tip. Void payment is a full-width 48px row, so it no longer leans on an invisible tap area. A target may carry a viewport (DESKTOP).
+ * The calendar day cells (42px) still wait for the calendar redesign and are not in TIGHT_GRIDS until they are measured at 44.
+ *
  * A walk of every screen at iPhone size found a few controls far under Apple's 44-point minimum: the Example bar's role
  * buttons (24px tall), the dots that set a selection's status (14px), and Void payment (22px). Each got an invisible tap
  * area (.hit44, an ::after the size of a thumb). A control can be small to look at; it may not be small to hit. This check
@@ -21,12 +26,20 @@
 const MIN_BUTTON=47.5,MIN_GRID=43.5,REACH=60;
 /* The only controls allowed the 44px floor: tight grids and dot rows, where 48px circles or cells would overlap. Named here, never implied. */
 const TIGHT_GRIDS=['a selection: the dots that set its status'];
+const PHONE={width:390,height:844},DESKTOP={width:1280,height:800};
+const CLOSE="document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});";
 const TARGETS=[
   {name:'the Example bar: Builder / Homeowner / Crew, Start over and Exit',setup:"demoRole('builder');closeCompany&&closeCompany();showOverview();true",sel:'.exc-roles button,.exc-reset,.exc-exit',min:5},
   {name:'a selection: the dots that set its status',setup:"openSiteFromOverview('p1');openEditSel(3);true",sel:'.tl .tstep .dot.hit44',min:5,floor:44},
   {name:'an invoice: Void payment',setup:"showOverview();Data.setActive('p2');openInvoiceDetail('p2','inv_p2_1','builder');true",sel:'button[onclick*="invVoidPayment"]',min:1},
   /* C13 (launch audit 2026-12-16): left by run 5, measured 35x38 and 36px. Each first closes the sheets the targets above leave open. */
   {name:'the homeowner: Hide on Upgrades and payments',setup:"document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});demoRole('client');clientTab='specs';_clientMoneyOpen=false;toggleClientMoney();true",sel:'#clMoney .sec-act',min:1},
+  /* S2 (Visual Wave 1, 8/10): the controls the 44px check used to let through. Each first closes the sheets the targets above leave open. */
+  {name:'the house desk: Back and the house name',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');nyOpenHouse('p1');houseGoDesk('log');true",sel:'#deskBar .hs-back,#deskBar .hs-home',min:2},
+  {name:'the house desk: the switch-house tip, Got it',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');nyOpenHouse('p1');houseGoDesk('log');document.getElementById('swTip').classList.add('show');true",sel:'#swTip button',min:1},
+  {name:'the house progress page: the booking rows',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');nyOpenHouse('p1');houseGoDesk('progress');true",sel:'.stage .meta.st-sched > .cur-p',min:2},
+  {name:'the desktop book: Open calendar',setup:CLOSE+"demoRole('builder');showOverview();true",sel:'.ov-wk-nav .full',min:1,viewport:DESKTOP},
+  {name:'the desktop Money: the cost chips',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');openBudget();true",sel:'.bgt-edit',min:3,viewport:DESKTOP},
   {name:'the crew calendar: previous month, Today and next month',setup:"document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});demoRole('subs');openCal();true",sel:'#calview .cal-nav .btns button',min:3}
 ];
 async function measure(page,sel){
@@ -34,7 +47,7 @@ async function measure(page,sel){
     const out=[];const els=[...document.querySelectorAll(sel)].filter(e=>{const r=e.getBoundingClientRect();const cs=getComputedStyle(e);return r.width>0&&r.height>0&&cs.visibility!=='hidden'&&e.offsetParent!==null;});
     const seen=new Set();
     for(const e of els){
-      try{e.scrollIntoView({block:'center',inline:'center'});}catch(x){}
+      try{e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});}catch(x){try{e.scrollIntoView({block:'center',inline:'center'});}catch(y){}}
       const r=e.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;
       const mine=p=>{const h=document.elementFromPoint(p[0],p[1]);return !!h&&(h===e||e.contains(h));};
       if(!mine([cx,cy])){out.push({k:(e.innerText||e.className||e.tagName).trim().slice(0,24),covered:true});continue;}
@@ -43,7 +56,7 @@ async function measure(page,sel){
       while(dn<REACH&&mine([cx,cy+dn+1]))dn++;
       while(lf<REACH&&mine([cx-lf-1,cy]))lf++;
       while(rt<REACH&&mine([cx+rt+1,cy]))rt++;
-      const key=Math.round(cx)+','+Math.round(cy);if(seen.has(key))continue;seen.add(key);
+      let sx=0,sy=0;for(let a=e.parentElement;a;a=a.parentElement){sx+=a.scrollLeft;sy+=a.scrollTop;}const key=Math.round(cx+sx)+','+Math.round(cy+sy);if(seen.has(key))continue;seen.add(key);
       out.push({k:(e.innerText||e.className||e.tagName).trim().replace(/\s+/g,' ').slice(0,24),h:up+dn+1,w:lf+rt+1});
     }
     return out;
@@ -53,7 +66,7 @@ async function tapSizeCheck(page){
   const results=[];
   for(const T of TARGETS){
     let m=[];
-    try{await page.evaluate(T.setup);await new Promise(r=>setTimeout(r,500));m=await measure(page,T.sel);}
+    try{await page.setViewportSize(T.viewport||PHONE);await page.evaluate(T.setup);await new Promise(r=>setTimeout(r,500));m=await measure(page,T.sel);}
     catch(e){results.push({name:T.name+' opens',ok:false,detail:String(e).slice(0,120)});continue;}
     const grid=T.floor===44;
     const need=grid?MIN_GRID:MIN_BUTTON,label=grid?44:48;
@@ -63,6 +76,7 @@ async function tapSizeCheck(page){
     results.push({name:'tap area '+label+'px · '+T.name+' ('+m.length+' measured)',ok:!unnamed&&m.length>=T.min&&bad.length===0,
       detail:unnamed?('the 44px floor is only for the named tight grids, and this one is not in TIGHT_GRIDS'):m.length<T.min?('only '+m.length+' found, expected '+T.min):bad.slice(0,4).map(x=>x.covered?(x.k+' covered'):(x.k+' '+x.w+'x'+x.h+', needs '+label)).join('; ')});
   }
+  await page.setViewportSize(PHONE);
   return {results};
 }
 module.exports={tapSizeCheck,TARGETS,TIGHT_GRIDS,MIN_BUTTON,MIN_GRID};
