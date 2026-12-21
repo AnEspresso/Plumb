@@ -47,7 +47,7 @@ First Hour is the human gate before a real builder sits down. It is not a commit
 
 ## Materials (tokens)
 
-Open `tokens.css` at the repo root — paper, oak, clay, type, corners, 48px tap size. It is the one palette for the website, the legal pages and the packet page, taken from the app. If a color is not in that file, it does not go on the site or in the app. (The old `app/tokens.html` page showed a retired palette and is being removed.)
+Open `tokens.css` at the repo root — paper, oak, clay, type, corners, 48px tap size. It is the one palette for the website, the legal pages and the packet page, taken from the app. If a color is not in that file, it does not go on the site or in the app. (The old `app/tokens.html` page showed a retired palette and was removed.)
 
 ## Cloud without touching live
 
