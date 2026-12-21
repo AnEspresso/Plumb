@@ -55,6 +55,7 @@ const EXPECT = {
   timeout:          { pushes: [['timeout', 'Run timed out: ', 4]], wakes: ['timeout'] },
   step_timeout:     { pushes: [['timeout', 'Run timed out: ', 4]], wakes: ['timeout'] },
   no_push:          { pushes: [['no_push', 'Stopped, no PR: ', 4]], wakes: ['no_pr'] },
+  already_handled:  { pushes: [], wakes: [] },   // 12/20: a merged pull request's run is never "no PR" (below)
   pushed_no_pr:     { pushes: [['pushed_no_pr', 'Stopped, no PR: ', 4]], wakes: ['no_pr'] },
   draft_pr:         { pushes: [['draft_pr', 'Stopped, draft PR needs a look: ', 4]], wakes: ['no_pr'] },
   cancelled:        { pushes: [['cancelled', 'Run cancelled: ', 2]], wakes: [] },
@@ -677,6 +678,58 @@ const EXPECT = {
     }
   }
 
+
+  /* ---------------- 12/20 6:40 PM ET: five false "Late: Stopped, no PR" alerts ----------------
+   * Run 50685356470 (opened #374, merged 5:08 PM) and 50679667457 (#371, merged 4:50 PM) had finished and merged hours earlier.
+   * GitHub deletes a merged pull request's branch, so the hourly sweep found no claude/*-<run id> branch and called each one
+   * "nothing pushed". And the sweep thought five afternoon runs had no successful notify run, because its list of notify runs is
+   * read newest first and cut off after 10 pages, which drops the OLDEST run ends of the window. */
+  { // 1) a merged (or closed) pull request means the run end is handled
+    const base = (o) => {
+      const w = clone(CASE('late_run_end').world);
+      const r = w.workflowRuns['claude-run.yml'][0];
+      r.conclusion = 'success'; w.runs['301'] = r;
+      w.jobs['301'] = [clone(CASE('no_push').world.jobs['104'][0])];
+      w.refs = [];
+      w.prs = [{ number: 371, url: 'https://github.com/o/r/pull/371', title: 'Homeowner selection OK goes now or not at all', isDraft: false, state: o.state, headRefName: 'claude/selection-ok-301', headRefOid: 'a1'.repeat(20), createdAt: new Date(DAY - 400 * 60000).toISOString() }];
+      return w;
+    };
+    const lcw = CASE('late_run_end');
+    const merged = await go(lcw, { world: base({ state: 'MERGED' }) });
+    t('12/20: sweep, run ended well, its pull request merged and the branch is gone: no "Stopped, no PR" push', !merged.res.pushes.some((p) => /Stopped, no PR/.test(p.title) || p.row === 'no_push'), JSON.stringify(merged.res.pushes.map((p) => p.title)));
+    t('12/20: and no no_pr coordinator wake', !realWakes(merged.cap).some((b) => b.status === 'no_pr'), JSON.stringify(realWakes(merged.cap)));
+    const closed = await go(lcw, { world: base({ state: 'CLOSED' }) });
+    t('a closed pull request counts the same (Peter closed it on purpose)', closed.res.pushes.length === 0 && realWakes(closed.cap).length === 0, JSON.stringify(closed.res.pushes.map((p) => p.title)));
+    const open = await go(lcw, { world: base({ state: 'OPEN' }) });
+    t('control: an OPEN pull request with no branch does not hide a run that pushed nothing', open.res.pushes.some((p) => p.row === 'no_push') && realWakes(open.cap).some((b) => b.status === 'no_pr'), JSON.stringify(open.res.pushes.map((p) => p.title)));
+    const other = base({ state: 'MERGED' }); other.prs[0].headRefName = 'claude/selection-ok-3010';
+    const miss = await go(lcw, { world: other });
+    t('control: a merged pull request from ANOTHER run (id ends differently) does not hide this one', miss.res.pushes.some((p) => p.row === 'no_push'), JSON.stringify(miss.res.pushes.map((p) => p.title)));
+    const noPr = await go(lcw, { world: Object.assign(base({ state: 'MERGED' }), { prs: [] }) });
+    t('control: no pull request at all is still "Stopped, no PR"', noPr.res.pushes.some((p) => p.row === 'no_push') && realWakes(noPr.cap).some((b) => b.status === 'no_pr'));
+    const ev = await go({ env: runEndEnv301(), world: base({ state: 'MERGED' }), now: lcw.now }, { world: base({ state: 'MERGED' }) });
+    t('the run-end event path (not just the sweep) sends nothing for a merged pull request either', ev.res.pushes.length === 0 && realWakes(ev.cap).length === 0, JSON.stringify(ev.res.pushes.map((p) => p.title)));
+  }
+  function runEndEnv301() { return { EVENT_NAME: 'workflow_run', REPO: 'o/r', WF_NAME: 'Claude run', WF_ID: '301', WF_ATTEMPT: '1', WF_CONCLUSION: 'success', WF_HEAD_BRANCH: 'main', WF_HEAD_SHA: 'c3'.repeat(20), NOTIFY_RUN_ID: '4998' }; }
+  { // 2) the notify run list is cut off: a delivered run end must still be found
+    const lcw = CASE('late_run_end');
+    const w = clone(lcw.world);
+    const prev = w.workflowRuns['claude-notify.yml'].find((r) => r.event === 'schedule');
+    const delivered = { id: 4998, name: 'Claude notify', event: 'workflow_run', status: 'completed', conclusion: 'success', display_title: 'Claude notify Claude run 301', created_at: new Date(lcw.now - 19 * 60000).toISOString() };
+    const crowd = [];
+    for (let k = 0; k < 1005; k++) crowd.push({ id: 20000 + k, name: 'Claude notify', event: 'workflow_run', status: 'completed', conclusion: 'success', display_title: `Claude notify SitePlumb QA ${30000 + k}`, created_at: new Date(lcw.now - 80 * 60000).toISOString() });
+    w.workflowRuns['claude-notify.yml'] = [prev].concat(crowd, [delivered]);
+    const r = await go(lcw, { world: w });
+    t('12/20: 1005 newer check notify runs push the run end\'s notify run off the 10 pages: it is found by a lookup of its own hour, not replayed as Late', !r.res.pushes.some((p) => /^Late: /.test(p.title)) && realWakes(r.cap).length === 0, JSON.stringify(r.res.pushes.map((p) => p.title)));
+    const w2 = clone(w);
+    w2.workflowRuns['claude-notify.yml'] = [prev].concat(crowd, [Object.assign({}, delivered, { conclusion: 'failure' })]);
+    const r2 = await go(lcw, { world: w2 });
+    t('control: a notify run that really failed is still replayed as Late, however long the list', r2.res.pushes.some((p) => /^Late: Run failed/.test(p.title)), JSON.stringify(r2.res.pushes.map((p) => p.title)));
+    const w3 = clone(w);
+    w3.workflowRuns['claude-notify.yml'] = [prev].concat(crowd);
+    const r3 = await go(lcw, { world: w3 });
+    t('control: a run end with no notify run at all is still replayed as Late', r3.res.pushes.some((p) => /^Late: Run failed/.test(p.title)), JSON.stringify(r3.res.pushes.map((p) => p.title)));
+  }
   { // late replays of runs already pinged send nothing
     const lc = CASE('late_run_end');
     const evEnv = { EVENT_NAME: 'workflow_run', REPO: 'o/r', WF_NAME: 'Claude run', WF_ID: '301', WF_ATTEMPT: '1', WF_CONCLUSION: 'failure', WF_HEAD_BRANCH: 'main', WF_HEAD_SHA: 'c3'.repeat(20), NOTIFY_RUN_ID: '4998' };

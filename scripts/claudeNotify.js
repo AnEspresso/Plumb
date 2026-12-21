@@ -158,6 +158,7 @@ const checksOf = (runs) => ping.checksVerdict((runs || []).map((c) => ({ bucket:
 
 /* ---------------- GitHub reads (gh without a shell) ---------------- */
 function api(gh, repo) {
+  let allPrsCache = null;
   const j = (args, fallback) => ping.json(gh, args, fallback);
   const arr = (x) => (Array.isArray(x) ? x : null);
   return {
@@ -166,6 +167,9 @@ function api(gh, repo) {
     refs: () => arr(j(['api', `repos/${repo}/git/matching-refs/heads/claude/`], null)),
     prForBranch: (b, state) => (arr(j(['pr', 'list', '--repo', repo, '--head', b, '--state', state, '--json', 'number,url,title,isDraft,state,headRefName,headRefOid,createdAt', '--limit', '1'], null)) || [])[0] || null,
     openPrs: () => arr(j(['pr', 'list', '--repo', repo, '--state', 'open', '--json', 'number,url,title,isDraft,state,headRefName,headRefOid,createdAt,mergeable,labels', '--limit', '100'], null)),
+    // Every pull request, whatever its state, newest first (read once per pass). A run's branch is deleted when its pull request
+    // merges, so the pull request is the only record of where a finished run went: see runEndFacts.
+    allPrs: () => { if (!allPrsCache) allPrsCache = arr(j(['pr', 'list', '--repo', repo, '--state', 'all', '--json', 'number,url,title,isDraft,state,headRefName,headRefOid,createdAt,mergedAt', '--limit', '100'], null)) || []; return allPrsCache; },
     mergedPrs: () => arr(j(['pr', 'list', '--repo', repo, '--state', 'merged', '--json', 'number,url,title,headRefName,mergedAt,mergedBy', '--limit', '30'], null)) || [],
     // Report-only checks (the nightly mutation job) never decide the verdict: they are dropped here, for every reader.
     checkRuns: (sha) => { const x = arr((j(['api', `repos/${repo}/commits/${sha}/check-runs?per_page=100`], null) || {}).check_runs); return x ? reportOnly.requiredOnly(x) : x; },
@@ -240,6 +244,10 @@ function runEndFacts(a, repo, runId, attempt) {
     f.branch = names.find((n) => n.endsWith('-' + runId) && !n.startsWith('claude/wip-')) || null;
     f.wip = names.find((n) => n.startsWith('claude/wip-') && n.endsWith('-' + runId)) || null;
     if (f.branch) f.pr = a.prForBranch(f.branch, 'all');
+    // 12/20 (runs 50685356470 and 50679667457): GitHub deletes a pull request's branch when it merges, so a run that ended well
+    // looked like "nothing pushed" hours later and the hourly check sent "Late: Stopped, no PR". A merged or closed pull request
+    // from this run's branch (claude/<name>-<run id>) means the work went somewhere: the run end is already handled.
+    else f.settledPr = (a.allPrs ? a.allPrs() : []).find((p) => p && /^claude\//.test(p.headRefName || '') && !String(p.headRefName).startsWith('claude/wip-') && String(p.headRefName).endsWith('-' + runId) && (p.state === 'MERGED' || p.state === 'CLOSED')) || null;
     // The pr_open wake is sent only when the checks are already pass or fail; still running (or not started) reads as none, and sends no wake.
     if (f.pr && SHA_OK.test(f.pr.headRefOid || '')) { const v = checksOf(a.checkRuns(f.pr.headRefOid)); f.checks = v === 'pass' || v === 'fail' ? v : 'none'; }
     // How Claude stopped, and what the harness did about it. These come from fixed-format job annotations. If they
@@ -297,6 +305,7 @@ function decideRunEnd(f) {
   if (timedOut) return out('timeout', { title: `Run timed out: ${item}`, message: `The run hit its time limit. ${saved}${denied}`, level: HIGH, tags: ['hourglass'] }, review ? null : wake('timeout', base));
   if (cj.conclusion === 'cancelled') return out('cancelled', { title: `Run cancelled: ${item}`, message: `The run was cancelled after it started. ${saved}`, level: LOW, tags: ['stop_sign'] });
   if (cj.conclusion !== 'success') return out('run_failed', { title: `Run failed: ${item}`, message: `The Claude job ended with ${cj.conclusion || 'an error'}. ${saved}${denied}${retryNote}`, level: HIGH, tags: ['x'] }, retrying ? null : wake('failed', base));
+  if (!f.branch && !f.wip && f.settledPr) return out('already_handled', null);
   if (!f.branch) return out('no_push', { title: `Stopped, no PR: ${item}`, message: `Claude ended without pushing anything. Open the run to read why.${denied}${retryNote}`, level: HIGH, tags: ['warning'] }, retrying || review ? null : wake('no_pr', base));
   if (!f.pr) return out('pushed_no_pr', { title: `Stopped, no PR: ${item}`, message: `Claude pushed ${f.branch} but no pull request was opened.${denied}${retryNote}`, level: HIGH, tags: ['warning'] }, retrying ? null : wake('no_pr', base));
   if (f.pr.isDraft && /\(opened by the harness\)/.test(f.pr.title || '')) {
@@ -581,6 +590,26 @@ async function notify(env, deps) {
     if (notifyRunsCache.truncated) d.log(`notify runs: read ${notifyRunsCache.length} and not yet back to ${since}; a run end older than the list may be replayed (the one-wake limit bounds it)`);
     return notifyRunsCache;
   }
+  /* Did a notify run for this ended run succeed? The list above reads newest first and stops after LIMIT.notifyPages pages, so on a
+   * busy day (every check workflow on a claude/ branch starts a notify run) the OLDEST run ends of the window fall off its end and
+   * look undelivered: 12/20 6:40 PM ET, five afternoon runs were replayed as "Late". When the list was cut short and does not
+   * show the run, ask GitHub for just the notify runs created in the hour after that run ended. A run still not found is
+   * replayed, as before: a repeat beats silence. */
+  const targetedCache = {};
+  function notifyDone(r) {
+    const id = String(r.id);
+    const ok = (list) => list.some((n) => n && n.event === 'workflow_run' && notifyRunIdOf(n) === id && n.conclusion === 'success');
+    const seen = (list) => list.some((n) => n && notifyRunIdOf(n) === id);
+    const cached = notifyRuns();
+    if (ok(cached)) return true;
+    if (!cached.truncated || seen(cached)) return false;
+    if (!targetedCache[id]) {
+      const end = ms(r.updated_at);
+      const iso = (t) => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
+      targetedCache[id] = Number.isFinite(end) ? (a.runsOf(NOTIFY_FILE, `&event=workflow_run&created=${encodeURIComponent(iso(end - 2 * MIN) + '..' + iso(end + 60 * MIN))}`, LIMIT.notifyPages) || []) : [];
+    }
+    return ok(targetedCache[id]);
+  }
   const notifyRunIdOf = (r) => (NOTIFY_TITLE.exec(String(r && r.display_title || '')) || [])[1];
   function notedFor(runId) {
     const id = String(runId);
@@ -827,8 +856,7 @@ async function notify(env, deps) {
       if (!crossed(ms(r.updated_at) + LIMIT.settleMin * MIN)) continue;
       // The notify run is titled "Claude notify <run name> <run id>", and a labeled run's name has its label in it, which the list
       // does not always give. The run id is exact, so the run id decides.
-      const done = notifyRuns().some((n) => n && n.event === 'workflow_run' && n.conclusion === 'success' && notifyRunIdOf(n) === String(r.id));
-      if (!done) await runEnd(String(r.id), r.run_attempt || 1, true);
+      if (!notifyDone(r)) await runEnd(String(r.id), r.run_attempt || 1, true);
     }
     const running = all.filter((x) => x.status === 'in_progress');
     // Queued over 10 minutes (Peter, 12/15): no runner is free, the Actions minutes are used up, or the workflow is
@@ -986,6 +1014,7 @@ const CASES = [
   { id: 'timeout', label: 'Run timed out (90 minute job limit)', env: runEndEnv(102, 'Claude run', 'cancelled'), world: ended(102, claudeJob('cancelled', { jobFrom: 95, jobTo: 5, stepFrom: 94, stepTo: 20, stepConclusion: 'cancelled' }), { refs: [WIP(102)] }) },
   { id: 'step_timeout', label: 'Run timed out (75 minute Claude step limit)', env: runEndEnv(103, 'Claude run', 'failure'), world: ended(103, claudeJob('failure', { jobFrom: 82, jobTo: 2, stepFrom: 80, stepTo: 5 }), { refs: [WIP(103)] }) },
   { id: 'no_push', label: 'Run ended, nothing pushed (the blocker is in the run log)', env: runEndEnv(104), world: ended(104, claudeJob('success')) },
+  { id: 'already_handled', label: 'Run ended well, its pull request merged and its branch was deleted (no alert, no wake)', env: runEndEnv(130), world: ended(130, claudeJob('success'), { prs: [{ number: 14, url: prUrlOf(14), title: 'Fix the thing (merged)', isDraft: false, state: 'MERGED', headRefName: 'claude/fix-thing-130', headRefOid: SHA2, createdAt: ago(300) }] }) },
   { id: 'pushed_no_pr', label: 'Pushed, no PR, and the harness could not open one', env: runEndEnv(105), world: ended(105, claudeJob('success'), { refs: ['claude/fix-thing-105'] }) },
   { id: 'draft_pr', label: 'Pushed, no PR, the harness opened a held draft', env: runEndEnv(106), world: ended(106, claudeJob('success'), { refs: ['claude/fix-thing-106'], prs: [{ number: 13, url: prUrlOf(13), title: 'Claude run: fix-thing-106 (opened by the harness)', isDraft: true, state: 'OPEN', headRefName: 'claude/fix-thing-106', headRefOid: SHA2, createdAt: ago(3) }] }) },
   { id: 'cancelled', label: 'Cancelled by a person after it started', env: runEndEnv(107, 'Claude run', 'cancelled'), world: ended(107, claudeJob('cancelled', { jobFrom: 20, stepFrom: 19, stepTo: 3, stepConclusion: 'cancelled' })) },
@@ -1062,7 +1091,8 @@ function fakeGh(w) {
         const per = Number(q.get('per_page')) || 30;
         const page = Number(q.get('page')) || 1;
         const since = /^>=(.+)$/.exec(q.get('created') || '');
-        const list = (w.workflowRuns[m[1]] || []).filter((r) => !since || !(Date.parse(r.created_at) < Date.parse(since[1])));
+        const range = /^(.+)\.\.(.+)$/.exec(q.get('created') || '');
+        const list = (w.workflowRuns[m[1]] || []).filter((r) => (!since || !(Date.parse(r.created_at) < Date.parse(since[1]))) && (!range || (Date.parse(r.created_at) >= Date.parse(range[1]) && Date.parse(r.created_at) <= Date.parse(range[2]))));
         return j({ workflow_runs: list.slice((page - 1) * per, page * per) });
       }
       if (/\/git\/matching-refs\/heads\/claude\/$/.test(p)) return j(w.refs.map((r) => ({ ref: 'refs/heads/' + r })));
@@ -1077,6 +1107,7 @@ function fakeGh(w) {
       let list = w.prs.filter((p) => !head || p.headRefName === head);
       if (state === 'open') list = list.filter((p) => p.state === 'OPEN');
       if (state === 'merged') list = list.filter((p) => p.state === 'MERGED');
+      if (state === 'closed') list = list.filter((p) => p.state === 'CLOSED');
       return j(list.slice(0, Number(arg('--limit') || 30)));
     }
     if (args[0] === 'pr' && args[1] === 'comment') { const n = args[2]; (w.comments[n] = w.comments[n] || []).push({ body: arg('--body') }); return ''; }
