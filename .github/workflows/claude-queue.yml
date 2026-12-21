@@ -6,9 +6,14 @@ name: Claude queue
 #   - Run workflow (workflow_dispatch): opens the ledger issue (label long-run) and starts item 1. "plan only" prints the
 #     order, the model for each item, which items name the same files and whether the budget allows all of it, and starts
 #     nothing.
-#   - workflow_run: a "Claude run" or "Claude issue" ended. The engine reads the ledger, records how that item ended, then
-#     starts the next item, or builds the digest when there is none or the window is closed.
-#   - hourly: catches a run whose end event was lost, so the chain cannot stop silently.
+#   - tick (the same form, mode tick, no items): one pass on the open ledger, for Peter to move a stuck run forward.
+#   - workflow_run: a "Claude run", "Claude issue" or "SitePlumb QA" ended. The engine reads the ledger, records how that
+#     item ended, then starts the next item, or builds the digest when there is none or the window is closed. A run that
+#     claude-queue.yml or claude-resume.yml started with the job token sends no workflow_run event (GitHub drops events
+#     made by GITHUB_TOKEN), so "Claude run" ending never wakes the queue; "SitePlumb QA" does, because Claude pushes its
+#     branch with CLAUDE_PUSH_TOKEN, and it ends at the moment the pull request checks finish.
+#   - twice an hour, at :17 and :47 (off the congested top of the hour, where :02 was skipped for 4 hours): catches a
+#     run whose end event was lost or that opened no pull request, so the chain cannot stop silently.
 # It is one of only two workflows allowed to start a Claude run (the other is claude-resume.yml), so it is as narrow as
 # claude-resume.yml: its token is actions write (start claude-run.yml), checks read, contents read, issues write (the ledger
 # issue) and pull-requests write (close a pull request that the one retry replaced). It holds no secret, checks out only
@@ -22,15 +27,15 @@ name: Claude queue
 run-name: Claude queue ${{ github.event_name == 'workflow_run' && format('{0} {1}', github.event.workflow_run.name, github.event.workflow_run.id) || github.event_name }}
 on:
   workflow_run:
-    workflows: ["Claude run", "Claude issue"]
+    workflows: ["Claude run", "Claude issue", "SitePlumb QA"]
     types: [completed]
   schedule:
-    - cron: '2 * * * *'
+    - cron: '17,47 * * * *'
   workflow_dispatch:
     inputs:
       items:
-        description: 'Issue numbers in the order to run, for example 212, 214, 215. At most 10.'
-        required: true
+        description: 'Issue numbers in the order to run, for example 212, 214, 215. At most 10. Required for start and plan only, ignored for tick.'
+        required: false
         type: string
       window:
         description: 'How long the run may work. An item starts only if 90 minutes remain.'
@@ -47,9 +52,9 @@ on:
         options: ['no', 'yes']
         default: 'no'
       mode:
-        description: 'start begins the run. plan only shows what would run and starts nothing.'
+        description: 'start begins the run. plan only shows what would run and starts nothing. tick moves the open long run forward one pass and needs no items.'
         type: choice
-        options: ['start', 'plan only']
+        options: ['start', 'plan only', 'tick']
         default: 'plan only'
 
 permissions:
