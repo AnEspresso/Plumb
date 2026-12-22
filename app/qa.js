@@ -693,6 +693,7 @@ async function tappable(page,sel){
   const crT=await tappable(pCr,'#svOpen .pl-acts button');t('#461 crew view: I finished this is tappable',crT.ok,crT.why);
   plS=small(await tapSizes(pCr,'#svOpen .pl-acts button'));t('#461 crew view: it is at least 48px',plS.length===0,JSON.stringify(plS));
   t('#461 crew view: Sent back and its reason are on the item, and nothing closes one',await pCr.evaluate(()=>{const h=document.getElementById('svOpen');return /Sent back\.\s*Still a gap/.test(h.textContent)&&!h.querySelector('[title="Mark done"]');}));
+  const crL=await pCr.evaluate(()=>{const b=document.querySelector('#svOpen .item .body');return [b.querySelector('.cap').getBoundingClientRect().left,b.querySelector('.fld-hint').getBoundingClientRect().left];});t('#461 crew view: Done when lines up with the item title',Math.abs(crL[0]-crL[1])<0.5,JSON.stringify(crL));
   await shot(pCr,'14d-crew-open-items');
   await pCr.evaluate(()=>openFin('p2',9101));await new Promise(r=>setTimeout(r,400));
   plS=small(await tapSizes(pCr,'#finScrim button,#finScrim textarea'));t('#461 crew sheet: every button is at least 48px',plS.length===0,JSON.stringify(plS));
