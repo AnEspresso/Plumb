@@ -14,6 +14,8 @@
  *
  * S8   (#436) crew Field Notes and Edit entry at 390px: the title, the Note / Leak / Damage labels, the shared 12px / 48px chip with no
  *      overflow, Send to builder on one line (also at the largest text), and an update still posts by real taps.
+ * S15  the desktop Money table at 1440px (and the narrower desktop widths): no line name, picker, amount or cost button is
+ *      cut off or pokes past the sheet, and a resting budget box reads as money until it is tapped to edit.
  *
  * Serves the repo root (the website) and /app/ (the app) itself. Usage:
  *   const r=await walkCheck(browserType); r.results=[{name,ok,detail}]
@@ -266,6 +268,57 @@ async function walkCheck(browserType){
         return {open:document.getElementById('recScrim').classList.contains('show'),chips:__chips(s),over:b.scrollWidth>b.clientWidth+1};})()`);
       add('edit entry · every chip is the same 12px, 48px chip and nothing spills',edit.open&&chipsOk(edit.chips)&&!edit.over,badChips(edit.chips));
       add('crew Field Notes and Edit entry · no page errors',errs.length===0,errs[0]);
+      await ctx.close();
+    }
+
+    /* ── S15: the desktop Money table ── */
+    for(const vw of [1440,1280,1024,900]){
+      const ctx=await browser.newContext({viewport:{width:vw,height:900}});const page=await ctx.newPage();
+      const errs=[];page.on('pageerror',e=>errs.push(String(e)));
+      await page.goto(BASE+'/app/index.html?demo=1',{waitUntil:'load'});
+      await page.waitForTimeout(2200);
+      await page.evaluate(()=>{demoRole('builder');Data.setActive('p2');openSiteFromOverview('p2');openBudget();});
+      await page.waitForTimeout(600);
+      const m=await page.evaluate(()=>{
+        const panel=document.querySelector('#budgetScrim .pmodal'),pr=panel.getBoundingClientRect(),g=document.createElement('canvas').getContext('2d');
+        const textW=(el,t)=>{const c=getComputedStyle(el);g.font=c.fontStyle+' '+c.fontWeight+' '+c.fontSize+' '+c.fontFamily;return g.measureText(t).width;};
+        const room=el=>{const c=getComputedStyle(el);return el.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight);};
+        const bad=[];
+        const tbl=panel.querySelector('.bgt-table');
+        tbl.querySelectorAll('tr[data-line] input').forEach(e=>{if(textW(e,e.value)>room(e))bad.push('box '+e.value);});
+        /* a line name wraps: nothing may be left below or beside its box */
+        const names=tbl.querySelectorAll('tr[data-line] textarea');if(!names.length)bad.push('no wrapping line names');
+        names.forEach(e=>{if(e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1)bad.push('name '+e.value);});
+        tbl.querySelectorAll('tr[data-line] input,tr[data-line] textarea').forEach(e=>{if(e.getBoundingClientRect().height<47.5)bad.push('short box '+e.value);});
+        /* every name a picker can hold, not only the ones the example houses use; 20px is the arrow */
+        tbl.querySelectorAll('select').forEach(e=>[...e.options].forEach(o=>{if(textW(e,o.text)>room(e)-20)bad.push('picker '+o.text);}));
+        tbl.querySelectorAll('th,td').forEach(e=>{if(e.scrollWidth>e.clientWidth+1)bad.push('cell '+e.textContent.trim());});
+        panel.querySelectorAll('.bgt-table *').forEach(e=>{if(e.tagName==='OPTION')return;const r=e.getBoundingClientRect(),td=e.closest('td,th');
+          if(!r.width)return;const b=td?td.getBoundingClientRect():pr;
+          if(r.right>Math.min(b.right,pr.right)+1||r.left<Math.max(b.left,pr.left)-1)bad.push('past edge '+(e.textContent.trim()||e.tagName));});
+        const body=panel.querySelector('.sheet-body');if(body.scrollWidth>body.clientWidth+1)bad.push('sheet slides sideways');
+        return {bad:[...new Set(bad)],rows:tbl.querySelectorAll('tr[data-line]').length,pickers:tbl.querySelectorAll('tr[data-line] select').length,
+          chips:[...tbl.querySelectorAll('.bgt-edit')].map(b=>b.textContent.trim()),
+          money:[...tbl.querySelectorAll('tr[data-line] input.num')].map(e=>e.value)};
+      });
+      const at='money table '+vw+'px · ';
+      add(at+'no line name, picker, amount or cost button is cut off or past the sheet edge',m.rows>0&&m.chips.some(c=>/1 cost$/.test(c))&&m.bad.length===0,JSON.stringify(m.bad));
+      add(at+(vw>=1200?'Trade and Stage pickers are on every row':'Trade and Stage move to the line sheet'),m.pickers===(vw>=1200?m.rows*2:0),m.pickers+' pickers, '+m.rows+' rows');
+      add(at+'every resting budget box reads as money',m.money.length>0&&m.money.every(v=>/^\$\d{1,3}(,\d{3})*\.\d\d$/.test(v)),JSON.stringify(m.money));
+      if(vw===1440){
+        const box=page.locator('#budgetScrim tr[data-line] input.num').first();
+        const rest=await box.inputValue();
+        await box.click();
+        const editing=await box.inputValue();
+        await page.locator('#bgtQaName').click();
+        const after=await box.inputValue();
+        add(at+'tapping a budget shows the plain number, leaving it shows money again',editing===rest.replace(/[$,]|\.00$/g,'')&&after===rest,JSON.stringify({rest,editing,after}));
+        await box.focus();await page.keyboard.type('41250.5');await page.keyboard.press('Tab');
+        const typed=await box.inputValue();
+        const saved=await page.evaluate(()=>costLines(P()).find(l=>String(l.id)===document.querySelector('#budgetScrim tr[data-line]').dataset.line).budget);
+        add(at+'a typed budget replaces the old one, saves and rests as money',typed==='$41,250.50'&&saved===41250.5,JSON.stringify({typed,saved}));
+      }
+      add(at+'no page errors',errs.length===0,errs[0]);
       await ctx.close();
     }
   }catch(e){add('walk runs to the end',false,e&&e.stack||e);}
