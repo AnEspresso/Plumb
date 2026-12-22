@@ -6,8 +6,8 @@
  * WHAT IT RUNS ON: Playwright WebKit (the engine inside every iPhone) at 390x844 with phone settings (touch, mobile), as the INSTALLED app:
  *   - the notch: the page is served with env(safe-area-inset-top/bottom) replaced by 59px / 34px (an iPhone 15 Pro: Dynamic Island and home
  *     indicator). WebKit on Linux has no safe areas of its own, so the SERVED copy is rewritten; the file on disk is never touched.
- *   - installed: (display-mode: standalone) is rewritten to an always-true query. That turns on --top-soft (the 48px soft edge iOS 26 draws
- *     under the status bar), exactly as it does on Peter's phone.
+ *   - installed: (display-mode: standalone) is rewritten to an always-true query. The app keeps --top-soft at 0px there (no dead band
+ *     under the status bar), exactly as on Peter's phone.
  *   - the real layout: the Example bar (body.on-excursion) is removed after the demo opens, so each screen lays out as it does for a signed-in
  *     builder, crew member or homeowner. The Example bar pushes headers down and would hide every top-edge bug. Demo data, real layout.
  * It cannot reproduce iOS compositing (the soft fade itself, momentum, the keyboard, share sheets): those stay on-device QA. What it does prove
@@ -45,7 +45,7 @@ const {servedFile}=require('./appfile.js');
 
 const VIEW={width:390,height:844};
 const SAFE={top:59,bottom:34};   /* iPhone 15 Pro, portrait, installed app */
-const SOFT_MIN=44;               /* the least clearance below the status bar: iOS 26's soft edge is ~48pt deep, the app sets 48 */
+const SOFT_MIN=0;                /* extra clearance below the status bar: none, the area under it is sharp (Dec 22 shots) */
 
 /* the page as the installed app on a notched iPhone (served copy only) */
 function notch(html){
@@ -411,7 +411,7 @@ async function iphoneLayoutCheck(page){
   const short=a=>a.slice(0,3).join(' | ')+(a.length>3?' (+'+(a.length-3)+' more)':'');
 
   const n=await K('notch');
-  ok('the notch is in place (status strip '+SAFE.top+'px, soft edge 48px, installed, 390x844)',n.strip===SAFE.top&&n.soft>=SOFT_MIN&&n.inner[0]===VIEW.width&&n.inner[1]===VIEW.height,JSON.stringify(n));
+  ok('the notch is in place (status strip '+SAFE.top+'px, no soft band, installed, 390x844)',n.strip===SAFE.top&&n.soft===0&&n.inner[0]===VIEW.width&&n.inner[1]===VIEW.height,JSON.stringify(n));
 
   /* 2.570.0: the opaque Refined Paper strip behind the status bar is really there, as tall as the inset, full width, above page content and below the sheets */
   const sc=n.stripCss||{};

@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.649.0 - A crew packet link with no signal says so in about 4 seconds instead of 20';
+const SIM_VERSION='2.649.1 - Top of the installed app sits right under the status bar';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -9944,8 +9944,7 @@ S('2.572.0 titles clear of the iPhone status-bar edge');
 try{
   const stripC=x=>x.replace(/\/\*[\s\S]*?\*\//g,'');
   const CSSALL=stripC(SRC.split('<style').slice(1).map(x=>x.split('</style>')[0]).join('\n'));
-  const soft=(CSSALL.match(/@media\s*\(display-mode:\s*standalone\)\s*\{\s*:root\s*\{[^}]*--top-soft:\s*(\d+)px/)||[,0])[1];
-  t('2.572.0 clearance: the installed app sets --top-soft to at least 44px (iOS soft edge is ~48pt deep) and other screens keep 0',+soft>=44&&+soft<=64&&/--top-soft:\s*0px/.test(CSSALL),soft);
+  t('2.572.0 clearance: --top-soft is 0px everywhere, with no standalone --top-soft band (no dead space under the status bar)',/--top-soft:\s*0px/.test(CSSALL)&&!/@media\s*\(display-mode:\s*standalone\)\s*\{\s*:root\s*\{[^}]*--top-soft/.test(CSSALL)&&(CSSALL.match(/--top-soft\s*:/g)||[]).length===1);
   t('2.572.0 clearance: --top-edge is the status-bar inset plus --top-soft, defined once',/--top-edge:calc\(env\(safe-area-inset-top\)\s*\+\s*var\(--top-soft\)\)/.test(CSSALL)&&(CSSALL.match(/--top-edge\s*:/g)||[]).length===1);
   // every use of the bare inset must be one of the allowed few: the --top-edge token, the #topInset strip itself, the keyboard max-heights
   const bare=(CSSALL.match(/[^{};]*env\(safe-area-inset-top\)[^;}]*/g)||[]).map(x=>x.trim()).filter(x=>!/^--top-edge\s*:/.test(x)&&!/^height:env\(safe-area-inset-top\)$/.test(x)&&!/max-height:calc\(var\(--kb-vvh\)/.test(x));
