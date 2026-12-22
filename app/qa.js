@@ -159,6 +159,9 @@ async function prepPage(browser,{mobile=true,standalone=false,offline=false}={})
 async function shot(page,name){
   const cur=path.join(SHOTS,name+'.png');
   try{await page.evaluate(()=>document.fonts.ready);}catch(e){}
+  /* a toast left by an earlier check covers the foot of the next picture (2.640.0: it hid Done on the cost report): wait until it has faded */
+  const clear=await page.waitForFunction(()=>{const x=document.getElementById('toast');return !x||(!x.classList.contains('show')&&Number(getComputedStyle(x).opacity)<.01);},{timeout:8000}).then(()=>true,()=>false);
+  if(!clear)t('no toast is left over the picture: '+name,false,'a toast was still showing after 8 seconds');
   await page.screenshot({path:cur});
   const base=path.join(BASE,name+'.png');
   if(BLESS||!fs.existsSync(base)){fs.copyFileSync(cur,base);blessed++;return;}
