@@ -26,6 +26,7 @@ const path=require('path');
 const {servedFile}=require('./appfile.js');
 const {PNG}=require('pngjs');
 const pixelmatch=require('pixelmatch').default||require('pixelmatch');
+const {tourTargetCheck}=require('./qa-tourtargets.js');
 
 const PORT=8123,SITE_PORT=8124;
 const SHOTS=path.join(__dirname,'qa-shots');
@@ -464,6 +465,12 @@ async function tappable(page,sel){
   await page.evaluate(()=>{demoRole('builder');openSiteFromOverview('p8');openBudget();openJobCost();});
   await new Promise(r=>setTimeout(r,300));
   await shot(page,'08-job-cost-report');
+  /* M3: on a phone the figures read in pairs, budget and contracted, then paid and projected, and all of it fits */
+  const jcRead=pg=>pg.evaluate(()=>{const n=document.querySelector('#jcBody .jc-nums');if(!n)return null;
+    const tops=[...n.children].map(c=>Math.round(c.getBoundingClientRect().top));
+    return {rows:[...new Set(tops)].map(y=>tops.filter(v=>v===y).length).join(','),fits:n.scrollWidth<=n.clientWidth};});
+  const jcPhone=await jcRead(page);
+  t('Cost report on a phone: two figures across, vs budget on its own row',!!jcPhone&&jcPhone.rows==='2,2,1'&&jcPhone.fits,JSON.stringify(jcPhone));
   await page.evaluate(()=>{closeJobCost();closeBudget();});
 
   /* glyph specimen: the letters that caused the font saga, in every live face */
@@ -682,6 +689,23 @@ async function tappable(page,sel){
   await new Promise(r=>setTimeout(r,300));
   t('desktop budget renders the wide table', await desk.evaluate(()=>isWideBudget()===true&&document.getElementById('budgetBody').innerHTML.includes('bgt-table')));
   await shot(desk,'10-desktop-budget');
+  await desk.evaluate(()=>openJobCost());
+  await new Promise(r=>setTimeout(r,300));
+  const jcDesk=await jcRead(desk);
+  t('Cost report on a desktop: still three figures across (the two-across layout is for phones only)',!!jcDesk&&jcDesk.rows==='3,2'&&jcDesk.fits,JSON.stringify(jcDesk));
+  await desk.evaluate(()=>closeJobCost());
+
+  /* ══ TOUR TARGETS (Visual Wave 1, S7 part 1): every tour beat points at something that is really shown, in its role,
+     on a phone and on a desktop. See qa-tourtargets.js. ══ */
+  for(const [label,mobile] of [['phone',true],['desktop',false]]){
+    const tp=await prepPage(browser,{mobile});
+    await tp.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});
+    await new Promise(r=>setTimeout(r,1600));
+    await tp.evaluate(()=>{try{demoIntroExplore();}catch(e){}});
+    const tr=await tourTargetCheck(tp);
+    tr.results.forEach(x=>t(x.name+' ('+label+')',x.ok,x.detail));
+    await tp.close();
+  }
 
   /* ══ TAP CRAWLER (P2-1): every visible tappable on the main screens and in
      opened sheets - including a sheet opened over another sheet - must own the
