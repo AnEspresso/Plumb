@@ -648,6 +648,68 @@ async function tappable(page,sel){
   t('p.html calendar chooser offers device and Google', await pFix.evaluate(()=>{const h=document.getElementById('gpCalPick');return h&&h.classList.contains('show')&&h.innerHTML.indexOf('Google Calendar')>=0;}));
   await shot(pFix,'14-phtml-packet');
 
+  /* ══ #461: the trade's punch list with no login (p.html), in a real browser: a real photo, real tap sizes ══ */
+  const tapSizes=(pg,sel)=>pg.evaluate(q=>[...document.querySelectorAll(q)].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {w:Math.round(r.width*10)/10,h:Math.round(r.height*10)/10,x:r.right<=innerWidth+0.5&&r.left>=-0.5,n:(e.textContent||e.getAttribute('aria-label')||e.id).trim().slice(0,30)};}),sel);
+  const small=a2=>a2.filter(x=>x.w<48||x.h<48||!x.x);
+  const pPl=await prepPage(browser,{offline:true});
+  await pPl.evaluateOnNewDocument(()=>{
+    const row=(id,room,text,o)=>Object.assign({id,room,text,doneWhen:'',state:'',sentBackNote:''},o||{});
+    window.__packetFixture={v:1,t:Date.now()-1000,expires:Date.now()+300*864e5,site:'288 Calderwood Ln \u00b7 Ferndale',siteId:'p2',builder:'Dean Walsh',sub:'Clearwater Plumbing',
+      trade:'plumb',tradeLabel:'Plumbing',start:Date.now()-40*864e5,end:Date.now()-38*864e5,specs:[],docs:[],q:[],resp:null,
+      ctx:{access:{phone:'(248) 555-0100',contact:'Mike Torres'},punch:[row('2','Primary Bath','Caulk line at the tub',{state:'back',doneWhen:'Clean bead, no gaps',sentBackNote:'Still a gap at the back corner'}),
+        row('1','Kitchen','Faucet handle is loose',{doneWhen:'Does not wobble'}),row('4','Laundry','Slow drain'),row('5','Garage','Hose bib drips'),row('6','Hall Bath','Set the trim ring'),row('3','Powder Room','Label the shutoff',{state:'ready'})]}};
+    window.__up=[];window.__done=[];const ref={get:()=>new Promise(()=>{}),onSnapshot:()=>()=>{},update:d=>{window.__done.push(d.punchDone);return Promise.resolve();}};
+    const fsf=()=>({collection:()=>({doc:()=>ref})});fsf.FieldValue={arrayUnion:x=>x};
+    window.firebase={apps:[1],firestore:fsf,storage:()=>({ref:p=>({put:b=>createImageBitmap(b).then(i=>{window.__up.push([p,b.type,i.width,i.height]);})})})};
+  });
+  await pPl.goto('http://localhost:'+PORT+'/p.html?packet=qapunch',{waitUntil:'load'});
+  await new Promise(r=>setTimeout(r,400));
+  t('#461 link page: all six items, the send-back reason, and one already sent', await pPl.evaluate(()=>{const b=document.body.textContent;return document.querySelectorAll('[id^="pi_"]').length===6&&/Sent back\.\s*Still a gap at the back corner/.test(b)&&/Your builder checks it next/.test(b);}));
+  const plT=await tappable(pPl,'#pi_2 button');t('#461 link page: I finished this is tappable',plT.ok,plT.why);
+  let plS=small(await tapSizes(pPl,'[id^="pi_"] button,#gpText'));t('#461 link page: every button is at least 48px and inside a 390px screen',plS.length===0,JSON.stringify(plS));
+  await shot(pPl,'14b-phtml-punch');
+  await pPl.evaluate(()=>gpDoneOpen('1'));
+  const plF=await pPl.$('#pf_1 input[type=file]');
+  await plF.uploadFile(path.join(__dirname,'..','icon-512.png'));
+  await pPl.waitForSelector('#pp_1 img',{timeout:5000}).catch(e=>console.log('  no preview of the photo: '+e.message));
+  await pPl.type('#pn_1','Luis');await pPl.type('#pt_1','Tightened the set screw');
+  plS=small(await tapSizes(pPl,'#pf_1 button,#pf_1 input:not([hidden]),#pf_1 textarea'));t('#461 link page: every field and button on the form is at least 48px',plS.length===0,JSON.stringify(plS));
+  await pPl.evaluate(()=>document.getElementById('pi_1').scrollIntoView({block:'start'}));
+  await shot(pPl,'14c-phtml-finished-form');
+  await pPl.evaluate(()=>gpDone('1'));await new Promise(r=>setTimeout(r,500));
+  const plR=await pPl.evaluate(()=>({up:window.__up,done:window.__done,txt:document.getElementById('pi_1').textContent}));
+  t('#461 link page: a real photo goes up as a JPEG under the link, and the line names it',plR.up.length===1&&plR.up[0][1]==='image/jpeg'&&plR.up[0][2]===512&&plR.done.length===1&&plR.up[0][0]==='live/sites/p2/punch-proof/qapunch/'+plR.done[0].photoId&&plR.done[0].note==='Luis: Tightened the set screw'&&/Sent\./.test(plR.txt),JSON.stringify(plR));
+
+  /* ══ #461: the crew's house view and the builder's trade groups, in the example ══ */
+  const pCr=await prepPage(browser);
+  await pCr.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});
+  await new Promise(r=>setTimeout(r,1600));
+  await pCr.evaluate(()=>{try{demoIntroExplore();}catch(e){}
+    const p=state.projects.find(x=>x.id==='p2');const mk=(id,cap,area,o)=>Object.assign({id,cap,area,crew:'Plumbing',issue:true,status:'open',sw:'dove',t:Date.now()-2*864e5,day:0,share:false,fieldKind:'punch',by:'Demo Builder'},o||{});
+    p.items=p.items.filter(i=>i.crew!=='Plumbing').concat([mk(9101,'Caulk line at the tub','Primary Bath',{doneWhen:'Clean bead, no gaps',punch:{state:'back',at:Date.now(),by:'Demo Builder',note:'Still a gap at the back corner',photos:[],left:[]}}),mk(9102,'Faucet handle is loose','Kitchen')]);
+    demoRole('subs');state.session.name='Clearwater Plumbing';subSel='p2';subTab='todo';renderSubView();});
+  await new Promise(r=>setTimeout(r,250));
+  await pCr.evaluate(()=>document.getElementById('svOpen').scrollIntoView({block:'center'}));
+  const crT=await tappable(pCr,'#svOpen .pl-acts button');t('#461 crew view: I finished this is tappable',crT.ok,crT.why);
+  plS=small(await tapSizes(pCr,'#svOpen .pl-acts button'));t('#461 crew view: it is at least 48px',plS.length===0,JSON.stringify(plS));
+  t('#461 crew view: Sent back and its reason are on the item, and nothing closes one',await pCr.evaluate(()=>{const h=document.getElementById('svOpen');return /Sent back\.\s*Still a gap/.test(h.textContent)&&!h.querySelector('[title="Mark done"]');}));
+  await shot(pCr,'14d-crew-open-items');
+  await pCr.evaluate(()=>openFin('p2',9101));await new Promise(r=>setTimeout(r,400));
+  plS=small(await tapSizes(pCr,'#finScrim button,#finScrim textarea'));t('#461 crew sheet: every button is at least 48px',plS.length===0,JSON.stringify(plS));
+  const fnS=await tappable(pCr,'#finScrim .b-go');t('#461 crew sheet: Send to builder is tappable',fnS.ok,fnS.why);
+  await shot(pCr,'14e-crew-finished-sheet');
+  await pCr.evaluate(()=>{document.getElementById('finNote').value='Recaulked the corner';submitFin();});
+  await new Promise(r=>setTimeout(r,250));
+  t('#461 crew view: after Send it waits on the builder and is still open',await pCr.evaluate(()=>{const i=state.projects.find(x=>x.id==='p2').items.find(x=>x.id===9101);return i.status==='open'&&i.punch.state==='ready'&&/Your builder checks it next/.test(document.getElementById('svOpen').textContent);}));
+  await pCr.evaluate(()=>{demoRole('builder');nyOpenItem('p2',9101);});await new Promise(r=>setTimeout(r,900));
+  const shT=await tappable(pCr,'#issueList .pl-share button');t('#461 builder: Share this trade’s list is tappable',shT.ok||shT.why==='nothing at point',shT.why);
+  plS=small(await tapSizes(pCr,'#issueList .pl-acts button'));t('#461 builder: the trade group and close-out buttons are at least 48px',plS.length===0,JSON.stringify(plS));
+  await shot(pCr,'14f-builder-open-items');
+  await pCr.evaluate(()=>openRecord(9101));await new Promise(r=>setTimeout(r,400));
+  await pCr.evaluate(()=>document.getElementById('recPunch').scrollIntoView({block:'center'}));
+  await shot(pCr,'14g-builder-item');
+  await pPl.close();await pCr.close();
+
   const pFast=await prepPage(browser);
   await pFast.setRequestInterception(true);
   pFast.on('request',req=>{

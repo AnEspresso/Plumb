@@ -48,6 +48,7 @@ const ST_RULES = NEXT ? 'storage-next.rules' : 'storage.rules';
 const HAS_ST = fs.existsSync(ST_RULES) && fs.existsSync('storage.rules');
 const { applyClaimToSite } = require('./functions/lib/claimStamp.js');
 const { houseWriteMeta } = require('./scripts/lib/appHouseWrite.cjs');   /* issue 283: the house record as the app writes it */
+const { punchWrites } = require('./scripts/lib/appPunchWrite.cjs');   /* #461: the punch list writes as the app and the packet page make them */
 const PROJECT = 'demo-plumb-rules';
 const U = {
   builder:  'uid-builder-owner',
@@ -3206,6 +3207,38 @@ async function main() {
       for (const who of ['builder', 'builder2', 'sub', 'client']) await S5(`${who} opens an item's second photo`, getBytes(ref(st[who], 'live/sites/livePunch/photos/phB')), true);
       await S5('stranger DENIED an item\'s second photo', getBytes(ref(st.stranger, 'live/sites/livePunch/photos/phB')), false);
     }
+  }
+
+  /* ══════════ #461 (punch list PR 3 of 3): the app's own writes against these rules ══════════
+     Nothing here is typed by hand: scripts/lib/appPunchWrite.cjs boots app/plumb.html and app/p.html and returns what they
+     write at their biggest (a 600-letter note, 3 photos, a full history, 45 open items on a link that stays open). A change to
+     either side that the other would refuse fails here, not on a trade's phone. */
+  {
+    const CREW = 'Clearwater Plumbing', T1 = Date.now() - 864e5, PK = 'pk461';
+    const members = { [U.builder]: 'builder', [U.sub]: 'sub', [U.client]: 'client' };
+    const memberInfo = { [U.builder]: { name: 'Dean Walsh', rpRole: 'owner' }, [U.sub]: { name: CREW, trade: 'plumb', subId: 's1' }, [U.client]: { name: 'Ana Ruiz' } };
+    const item = { id: 4611, cap: 'Caulk the tub', area: 'Primary Bath', crew: 'Plumbing', issue: true, status: 'open', fieldKind: 'punch', by: 'Dean Walsh', t: T1, day: 0, share: true, sw: 'dove',
+      doneWhen: 'No gaps', photoId: 'phA', photos: ['phA', 'phB', 'phC'], photoAud: 'all', blocksFinal: true, see: ['crew:' + CREW, 'ho'],
+      punch: { state: 'back', at: T1 + 5, by: 'Dean Walsh', note: 'Caulk line is wavy', photos: ['pp1'], left: [{ text: 'Wipe the tile', done: false }] },
+      edits: Array.from({ length: 40 }, (_, i) => ({ t: T1 + i, by: 'Dean Walsh', changes: ['Change ' + i] })) };
+    const house = { id: 'live461', name: '12 Elm', street: '12 Elm', members, memberInfo, subs: [{ id: 's1', name: CREW, specialty: 'plumb', cleared: null }], logs: [], selections: [], docs: [] };
+    let W = {}, err = null;
+    try { W = await punchWrites({ house, item, builder: { uid: U.builder, name: 'Dean Walsh' }, crew: { uid: U.sub, name: CREW }, token: PK }); } catch (e) { err = e; }
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'sites/live461'), { mode: 'live', street: '12 Elm', members, memberUids: Object.keys(members), meta: { memberInfo } });
+      for (const id of [4611, 4612]) await setDoc(doc(ctx.firestore(), 'sites/live461/items/' + id), { data: Object.assign({}, item, { id }), updatedAt: 1, updatedBy: 'seed', updatedByUid: U.builder });
+    });
+    const send = (d, uid, id, rec) => (rec ? setDoc(doc(d, 'sites/live461/items/' + id), { data: Object.assign({}, rec, { id }), updatedAt: 2, updatedBy: 'dev', updatedByUid: uid }, { merge: true }) : Promise.reject(err || new Error('no write')));
+    const pkGo = (f) => (err ? Promise.reject(err) : f());
+    await INV('#461 a signed-in crew sends I finished this as its phone makes it, on an item that was sent back [gap today]', send(db.sub, U.sub, 4611, W.crew), true);
+    await INV('#461 ... and the item is still open, ready for the check, with nothing else moved', getDoc(doc(db.builder, 'sites/live461/items/4611')).then((s) => { const d = s.data().data;
+      if (!(d.status === 'open' && d.punch.state === 'ready' && d.punch.note.length === 500 && d.edits.length === 40 && d.cap === item.cap && !d.verified)) throw new Error(JSON.stringify(d).slice(0, 300)); }), true);
+    await INV('#461 a builder makes the link as the app does: the trade\'s list, open for as long as the cap lets it [gap today]', pkGo(() => setDoc(doc(db.builder, 'packets/' + PK), W.create)), true);
+    await INV('#461 a builder brings the same link up to date as the app does [gap today]', pkGo(() => updateDoc(doc(db.builder, 'packets/' + PK), W.update)), true);
+    await INV('#461 a trade with no login adds the line the packet page makes, with a photo [gap today]', pkGo(() => updateDoc(doc(db.unauth, 'packets/' + PK), { punchDone: arrayUnion(W.line) })), true);
+    await INV('#461 ... and the same try sent again changes nothing and is not refused', pkGo(() => updateDoc(doc(db.unauth, 'packets/' + PK), { punchDone: arrayUnion(W.line) })), true);
+    await INV('#461 the builder\'s phone copies that line onto the item as the app does [gap today]', send(db.builder, U.builder, 4612, W.copy), true);
+    if (HAS_ST) await INV('#461 the photo\'s name from the packet page is one Storage takes', pkGo(() => uploadBytes(ref(st.unauth, `live/sites/live461/punch-proof/${PK}/${W.line.photoId}`), Buffer.from('89504e470d0a1a0a', 'hex'), { contentType: 'image/jpeg' })), true);
   }
 
   /* ---------- report ---------- */
