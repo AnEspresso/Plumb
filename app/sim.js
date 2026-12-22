@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.637.0 - Cost report shows two figures across on a phone and the layout check catches anything cut off';
+const SIM_VERSION='2.638.0 - Builders open every house on the house sheet, never the old four tab view';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -1951,7 +1951,12 @@ t('role list uses a short line', SRC.indexOf('Everything except invoices')>=0&&S
 t('sheet contract exists', SRC.indexOf('function sheetContract')>=0&&SRC.indexOf('function sheetCensusText')>=0&&SRC.indexOf('devRunCensus')>=0);
 t('sheet contract ignores picker pills', SRC.split('function sheetContract')[1].slice(0,1200).indexOf('ov-sortpill')>=0&&SRC.split('function sheetContract')[1].slice(0,1200).indexOf('actionBlacks')>=0);
 t('second house sheet is short', SRC.indexOf('function afterHouseAdded')>=0&&SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf("if(first)")>=0&&SRC.indexOf('Open this house')>=0);
-t('adding a house opens that house', SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf("openSiteFromOverview")>=0&&SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf('showOverview()')>=0);
+t('adding a house opens that house', SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf("openHouse(")>=0&&SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf("openSiteFromOverview")<0&&SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf('showOverview()')>=0);
+/* M1 (Visual Wave 2): the old four-tab house view is no builder's front door. Only the house pages (houseGoDesk) and openHouse (the crew and homeowner fallback) may call it, so a new caller fails here. */
+const _m1Callers=(function(){const re=/function\s+(\w+)\s*\(/g;let m;const at=[];while((m=re.exec(SRC)))at.push({n:m[1],i:m.index});
+  const out=[];let k=-1;while((k=SRC.indexOf('openSiteFromOverview(',k+1))>=0){const f=at.filter(a=>a.i<k).pop();out.push(f?f.n:'?');}return out.sort().join();})();
+t('M1: only houseGoDesk and openHouse call the old house opener', _m1Callers==='houseGoDesk,openHouse,openSiteFromOverview', _m1Callers);
+t('M1: every builder way in goes through openHouse', ['openItemsGo','idleSiteGo','todayGo','noticeRoute','notifGo','saveNewSite','afterHouseAdded'].every(n=>{const b=SRC.split('function '+n+'(')[1];return b&&b.slice(0,2600).indexOf('openHouse(')>=0;}));
 t('homeowner waits for the share', SRC.indexOf('Waiting for your builder to share this house')>=0&&SRC.indexOf('Ask them to open SitePlumb')>=0);
 t('a decision opens that decision', SRC.indexOf("clientGo(\\'specs\\'")>=0&&SRC.indexOf('id="clsel-')>=0);
 t('build brief says Sent', SRC.indexOf("by.textContent='Sent.'")>=0&&SRC.indexOf('Not sent. Ask your builder')>=0);
@@ -12060,6 +12065,24 @@ await (async function(){
   reset();
   const r6=$("noticeRoute({key:'inv:inv_p2_1:void',site:'no-such-house'})");
   t('C9 a house the person is not on opens nothing',r6===''&&!open('infoScrim'),r6);
+  /* M1: the unified house router. A builder gets the house sheet, or the named house page, never the old four-tab view. */
+  const m1w=ms=>new Promise(r=>setTimeout(r,ms));
+  const m1clean=async()=>{$("closeHouse();exitHouseDesk();closeInvoices();closeInfo();true");reset();await m1w(250);};
+  await m1clean();asBuilder();
+  $("closeHouse();exitHouseDesk();showOverview();idleSiteGo('p2');true");
+  t('M1 builder: Idle houses opens the house sheet on that house',open('houseScrim')&&String($("state.activeId"))==='p2'&&!$("document.body.classList.contains('on-house-desk')")&&open('overview'));
+  await m1clean();$("closeHouse();exitHouseDesk();showOverview();openItemsGo('p2');true");
+  t('M1 builder: a row in Open items opens that house\'s Open items page, with Back to the house sheet',$("document.body.getAttribute('data-desk')")==='items'&&$("document.body.classList.contains('on-house-desk')")&&String($("state.activeId"))==='p2'&&String($("_houseResume"))==='p2');
+  await m1clean();$("closeHouse();exitHouseDesk();showOverview();todayGo('p2','build');true");
+  t('M1 builder: Not cleared yet in Next site opens that house\'s Progress page',$("document.body.getAttribute('data-desk')")==='progress'&&String($("state.activeId"))==='p2');
+  await m1clean();$("exitHouseDesk();showOverview();Notify._save([{key:'swC:p2:s:1',title:'x',body:'x',t:Date.now(),nav:{pid:'p2',view:'selections'}}]);notifGo(0);true");
+  t('M1 builder: a Decision needed notice opens that house\'s Selections page',$("document.body.getAttribute('data-desk')")==='selections'&&String($("state.activeId"))==='p2');
+  await m1clean();$("exitHouseDesk();showOverview();Notify._save([{key:'inv:x:overdue',title:'x',body:'x',t:Date.now(),nav:{pid:'p2',view:'invoices'}}]);notifGo(0);true");
+  t('M1 builder: an invoice notice opens the house sheet and then the invoices',open('houseScrim')&&open('invScrim')&&!$("document.body.classList.contains('on-house-desk')"));
+  await m1clean();$("openItemsGo('p2');true");$("openHouse('p1');true");
+  t('M1 builder: from a house page, opening another house goes home first, then to its sheet',open('houseScrim')&&!$("document.body.classList.contains('on-house-desk')")&&String($("state.activeId"))==='p1'&&open('overview'));
+  t('M1 an unknown house opens nothing',$("openHouse('no-such-house')")===false);
+  await m1clean();await m1w(1700);   /* the Back guard settles before the next section reads it */
   /* homeowner */
   reset();asClient('p2');
   const r7=$("noticeRoute({key:'inv:inv_p2_1:void',site:'p2'})");
