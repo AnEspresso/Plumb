@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.641.0 - Guided tour steps 6 to 9 say what the house sheet shows';
+const SIM_VERSION='2.642.0 - Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -2326,7 +2326,7 @@ $('closeLegal()');
 $("window.__realFnCall=window.fnCall;window.fnCall=async(n,d)=>{window.__fnLog=(window.__fnLog||[]).concat([{n,d}]);return (d&&d.confirm)?{ok:true,deleted:{sites:1,memberships:1}}:{ok:true,preview:{ownedSites:['288 Calderwood Ln'],memberSites:2,qb:true}};}");
 await $('openDeleteAccount()');
 t('preview lists the owned site by name', el('delAcctBody').innerHTML.indexOf('288 Calderwood Ln')>=0);
-t('preview counts stripped memberships + qb', el('delAcctBody').innerHTML.indexOf('2 other sites')>=0&&el('delAcctBody').innerHTML.indexOf('QuickBooks')>=0);
+t('preview counts stripped memberships + qb', el('delAcctBody').innerHTML.indexOf('Your access to 2 other houses is removed. Logs and photos you posted stay with those houses.')>=0&&el('delAcctBody').innerHTML.indexOf('QuickBooks')>=0);
 // Billing PR 4 (Agency item 11): a company owner with a plan sees one more line; nobody else does
 t('PR4: no plan line when the server says no plan', el('delAcctBody').innerHTML.indexOf('Your plan ends now')<0);
 t('PR4: the delete-sheet words are Agency\'s, word for word', $("BILL_WORDS.del&&BILL_WORDS.del.planEnds")==='Your plan ends now. We don\u2019t refund the current month.');
@@ -3437,6 +3437,7 @@ t('the handler still wipes the code so it cannot be replayed',
 t('the install gate stands down for an action link', $("maybeInstallGate.toString().indexOf('_authActionPending()')")>=0);
 t('the welcome card stands down too', $("maybeWelcome.toString().indexOf('_authActionPending()')")>=0);
 t('so does the soft install nudge', $("maybeNudgeInstall.toString().indexOf('_authActionPending()')")>=0);
+t('S17: the soft install nudge waits for a signed-in phone', $("maybeNudgeInstall.toString().indexOf('installNudgeReady()')")>=0&&$("installNudgeReady.toString().indexOf('isIOSdevice()||isAndroid()')")>=0&&$("routeAfterLogin.toString().indexOf('maybeNudgeInstall()')")>=0);
 t('the gate really does outrank the modal it was covering', (function(){
   const tokens={'var(--z-nav)':100,'var(--z-sheet)':200,'var(--z-sheet-2)':210,'var(--z-toast)':300,'var(--z-tour)':400};
   function zOf(raw){const v=String(raw||'').trim().replace(/\s*!important/,'');return tokens[v]||Number(v);}

@@ -97,6 +97,9 @@ header.nav.stuck{border-bottom-color:var(--line);}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line);}
 .btn.ghost:hover{border-color:var(--oak-ink);}
 .btn.sm{padding:9px 16px;font-size:14px;}
+.nav-cta{white-space:nowrap;}
+.nav-cta .cta-short{display:none;}
+@media(max-width:720px){.nav-cta .cta-long{display:none;} .nav-cta .cta-short{display:inline;}}
 
 /* ── hero ── */
 .hero{position:relative;overflow:hidden;padding:74px 0 0;}
@@ -430,7 +433,7 @@ body.b{background:var(--paper);}
   display:flex;justify-content:center;align-items:flex-end;
   margin:0 auto 14px;max-width:500px;
 }
-.still-house #house{width:100%;max-width:480px;max-height:40vh;height:auto;display:block;overflow:visible;}
+.still-house #house{width:100%;max-width:480px;max-height:24vh;height:auto;display:block;overflow:visible;}
 
 .film-wrap{padding:96px 0;background:var(--paper);}
 .film{
@@ -533,7 +536,7 @@ h2 + .lock{margin-top:-8px;}
     <a class="lnk hide-s" href="#book">The book</a>
     <a class="lnk hide-s" href="#gain">What you get</a>
     <a class="lnk hide-s" href="#field">The field</a>
-    <a class="btn sm" href="/app/?demo=1">Open the example build</a>
+    <a class="btn sm nav-cta" href="/app/?demo=1"><span class="cta-long">Open the example build</span><span class="cta-short">See example</span></a>
   </div>
 </header>
 
