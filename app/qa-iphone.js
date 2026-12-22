@@ -22,7 +22,7 @@
  * and for every sheet:
  *   opens     the sheet opens at all (a renamed opener is a failure, never a skip)
  *   panel     its panel stays below --top-edge and inside the screen
- *   edges     (M3) nothing paints past its sheet panel: no text or control reaches past the panel's left or right edge
+ *   edges     (M3) nothing paints past its sheet panel, and no card inside it cuts off the end of a figure or a control
  *   closes    a real touch tap on its Done / Cancel button closes it
  *   lock      (2.537.0, 2.538.0, 2.539.0) a swipe that starts on anything that cannot scroll (the dim area, the title, the foot) is cancelled, so
  *             the page behind never moves or latches; a swipe that starts inside something that scrolls is left to Safari (the bounce);
@@ -342,32 +342,40 @@ function lcKit(P){
     if(r.left<-1||r.right>W+1)bad.push('panel '+label(panel)+' is wider than the screen ('+Math.round(r.left)+' to '+Math.round(r.right)+')');
     return {bad,panel:label(panel)};};
 
-  /* M3 (2.6xx): nothing paints past its sheet panel. A figure wider than its column pushed the third Cost report column 36px past the
-     panel edge, where the sheet body clips it ("$61,800.00 paid" cut off). Every piece of real content in the open sheet must sit inside
-     the panel's left and right edges, unless a box inside the panel is a deliberate scroller or clip for it and itself fits. */
+  /* M3 (2.637.0): nothing paints past its sheet panel, and nothing is cut off by a card inside it. The third Cost report column ran past
+     the white card, and the card clips, so the end of "$61,800.00" was gone. Every piece of real content in the open sheet must sit inside
+     the panel's left and right edges and inside every box on the way up that clips. A box that scrolls sideways is the one way out
+     (a finger can bring the rest into view), and so is a line that ends in an ellipsis on purpose. */
   API.paintsPast=function(sheetSel){
     const sc=document.querySelector(sheetSel);if(!sc)return {bad:[sheetSel+' is missing'],n:0};
     const kids=[...sc.children].filter(k=>shown(k)&&k.getBoundingClientRect().height>20);
     kids.sort((a,b)=>b.getBoundingClientRect().height-a.getBoundingClientRect().height);
-    const panel=sc.id==='sheet'?sc:(kids[0]||sc);const pr=panel.getBoundingClientRect();
+    const panel=sc.id==='sheet'?sc:(kids[0]||sc);
     const bad=[];let n=0;
     for(const el of panel.querySelectorAll('*')){
       /* real content, as isContent, but a sheet is itself position:fixed, so that rule would skip every piece of it */
-      if(!/^(IMG|SVG|CANVAS|INPUT|BUTTON|SELECT|TEXTAREA)$/i.test(el.tagName)&&![...el.childNodes].some(c=>c.nodeType===3&&c.textContent.trim()))continue;
+      const texts=[...el.childNodes].filter(c=>c.nodeType===3&&c.textContent.trim());
+      if(!/^(IMG|SVG|CANVAS|INPUT|BUTTON|SELECT|TEXTAREA)$/i.test(el.tagName)&&!texts.length)continue;
       if(el.closest('svg')&&el.tagName.toLowerCase()!=='svg')continue;
       if(!shown(el))continue;
       const r=el.getBoundingClientRect();
       if(r.width<2||r.height<2)continue;
       n++;
-      if(r.right<=pr.right+1&&r.left>=pr.left-1)continue;
-      let boxed=false;
-      for(let a=el.parentElement;a&&a!==panel;a=a.parentElement){
-        if(a.matches('.sheet-body,.info-body'))continue;
-        const o=getComputedStyle(a);
-        if(o.overflowX==='visible')continue;
-        const q=a.getBoundingClientRect();
-        if(q.right<=pr.right+1&&q.left>=pr.left-1){boxed=true;break;}}
-      if(!boxed)bad.push(label(el)+' reaches '+Math.round(Math.max(r.right-pr.right,pr.left-r.left))+'px past the panel edge');}
+      /* the words themselves can run past their own box, so measure them too */
+      let left=r.left,right=r.right;
+      for(const c of texts){const g=document.createRange();g.selectNodeContents(c);
+        for(const q of g.getClientRects()){if(q.width<1)continue;left=Math.min(left,q.left);right=Math.max(right,q.right);}}
+      for(let a=el;a;a=a.parentElement){
+        const o=getComputedStyle(a),body=a.matches('.sheet-body,.info-body');
+        if(a!==panel){
+          if(o.overflowX==='visible')continue;
+          if(o.textOverflow==='ellipsis'||/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))break;
+          if(!body&&/^(auto|scroll)$/.test(o.overflowX)){
+            /* it scrolls sideways: its content is reachable, so from here up only the scroller itself has to fit */
+            const q=a.getBoundingClientRect();left=q.left;right=q.right;continue;}}
+        const q=a.getBoundingClientRect(),past=Math.max(right-q.right,q.left-left);
+        if(past>1){bad.push(label(el)+' reaches '+Math.round(past)+'px past '+(a===panel?'the panel edge':'the edge of '+label(a)+', which cuts it off'));break;}
+        if(a===panel)break;}}
     return {bad,n,panel:label(panel)};};
 
   /* where to tap to close the open sheet: its Done / Cancel / Close, if a thumb can reach it */
