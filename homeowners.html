@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,700&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Hanken+Grotesk:wght@400..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=how7">
+<link rel="stylesheet" href="site.css?v=how8">
 <style>
   .steps{counter-reset:st;display:grid;gap:0;border-top:1px solid var(--line);max-width:70ch;}
   .st{counter-increment:st;display:grid;grid-template-columns:34px 1fr;gap:16px;
@@ -29,7 +29,7 @@
     content:counter(st);font-family:'Fraunces',Georgia,serif;font-size:17px;font-weight:700;
     color:var(--oak-ink);line-height:1.5;
   }
-  .st h4{margin:0 0 5px;font-size:17px;font-family:'Hanken Grotesk',sans-serif;font-weight:700;}
+  .st h3{margin:0 0 5px;font-size:17px;font-family:'Hanken Grotesk',sans-serif;font-weight:700;letter-spacing:normal;}
   .st p{margin:0;font-size:15.5px;color:var(--ink-2);}
   .seen{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
   .seen .card p:last-child{margin:0;}
@@ -48,11 +48,12 @@
     <a class="btn sm" href="/app/">Open the app</a>
   </div>
 </header>
+<main id="main">
 
 <section class="s" style="padding-top:56px">
   <div class="wrap">
     <p class="eyebrow">Your builder sent you here</p>
-    <h2 style="max-width:26ch">See your house as it goes up.</h2>
+    <h1 class="page-h" style="max-width:26ch">See your house as it goes up.</h1>
     <p class="sub">
       Photos. Finishes to pick. The choices that are yours.
       Not a weekly recap. Not chasing the builder by text.
@@ -120,25 +121,25 @@
     <div class="steps">
       <div class="st rv">
         <div>
-          <h4>The builder sends a code</h4>
+          <h3>The builder sends a code</h3>
           <p>It looks like <b>PB-XXXXXXX</b>. It usually arrives as a text with a link.</p>
         </div>
       </div>
       <div class="st rv">
         <div>
-          <h4>Tap the link in the text</h4>
+          <h3>Tap the link in the text</h3>
           <p>Your code is already filled in. Make an account right there: name, email, password. The code joins you to your house and nothing else.</p>
         </div>
       </div>
       <div class="st rv">
         <div>
-          <h4>Add it to the home screen, if you want</h4>
+          <h3>Add it to the home screen, if you want</h3>
           <p>On iPhone: Share, then Add to Home Screen. Then just sign in with the same email. No code to carry over. Nothing to download from a store.</p>
         </div>
       </div>
       <div class="st rv">
         <div>
-          <h4>Turn on alerts, if you want them</h4>
+          <h3>Turn on alerts, if you want them</h3>
           <p>New photos, decisions needed, invoices. Off until you say so.</p>
         </div>
       </div>
@@ -161,6 +162,7 @@
     </div>
   </div>
 </section>
+</main>
 
 <footer>
   <div class="wrap site-foot">

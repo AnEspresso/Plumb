@@ -12,6 +12,9 @@
  * N12  Edit selection: each status step is a 48px box and Upgrade or credit fits its segment.
  * N13  the Example bar's Builder / Homeowner / Crew segments are 48px, and Void payment on a loose payment is 48px.
  *
+ * S8   (#436) crew Field Notes and Edit entry at 390px: the title, the Note / Leak / Damage labels, the shared 12px / 48px chip with no
+ *      overflow, Send to builder on one line (also at the largest text), and an update still posts by real taps.
+ *
  * Serves the repo root (the website) and /app/ (the app) itself. Usage:
  *   const r=await walkCheck(browserType); r.results=[{name,ok,detail}]
  * Alone:  node qa-walk.js   (needs `playwright` and one browser; QA_ENGINE=chromium|webkit|firefox, default webkit) */
@@ -216,6 +219,53 @@ async function walkCheck(browserType){
         return [...document.querySelectorAll('#payList .pay-rm')].map(e=>{const r=e.getBoundingClientRect();return {t:e.textContent.trim(),w:Math.round(r.width),h:Math.round(r.height)};});})()`);
       add('payments · Void payment on a payment that is not on an invoice is at least 48px tall and wide',vp.length>=1&&vp.every(x=>x.h>=48&&x.w>=48),JSON.stringify(vp));
       add('wave 2 polish · no page errors',errs.length===0,errs[0]);
+      await ctx.close();
+    }
+
+    /* ── Wave 3 S8 (#436): crew Field Notes and Edit entry share the builder's Field Notes look ── */
+    {
+      const ctx=await browser.newContext(phoneOpts);const page=await ctx.newPage();
+      const errs=[];page.on('pageerror',e=>errs.push(String(e)));
+      await page.goto(BASE+'/app/index.html?demo=1',{waitUntil:'load'});
+      await page.waitForTimeout(2200);
+      /* every chip on screen in one sheet: its size, corners, and whether its words or its box spill */
+      const CHIPS=`function __chips(root){const box=root.getBoundingClientRect();
+        return [...root.querySelectorAll('.chip')].filter(e=>e.offsetParent).map(e=>{const r=e.getBoundingClientRect(),cs=getComputedStyle(e),g=document.createRange();g.selectNodeContents(e);const t=g.getBoundingClientRect();
+          return {t:e.textContent,w:Math.round(r.width*10)/10,h:Math.round(r.height*10)/10,round:cs.borderTopLeftRadius,spill:e.scrollWidth>e.clientWidth||t.left<r.left||t.right>r.right||r.left<box.left||r.right>box.right};});}
+        function __lines(e){const g=document.createRange();g.selectNodeContents(e);return new Set([...g.getClientRects()].map(r=>Math.round(r.top))).size;}`;
+      const chipsOk=c=>c.length>=8&&c.every(x=>x.round==='12px'&&x.h>=47.5&&x.w>=47.5&&!x.spill);
+      const badChips=c=>JSON.stringify(c.filter(x=>x.round!=='12px'||x.h<47.5||x.w<47.5||x.spill).slice(0,3))+' of '+c.length;
+      await page.evaluate("demoIntroExplore();state.activeId='p2';demoRole('subs');openSubSite('p2');true");
+      await page.locator('#svUpdate').click();
+      await page.waitForTimeout(900);
+      const crew=await page.evaluate(`(function(){${CHIPS}
+        const s=document.getElementById('sheet'),b=document.getElementById('saveBtn');
+        return {open:s.classList.contains('show'),title:document.getElementById('sheetTitle').textContent,kinds:[...document.querySelectorAll('#fieldKindChips .chip')].filter(e=>e.offsetParent).map(e=>e.textContent),
+          chips:__chips(s),btn:b.textContent,lines:__lines(b),over:document.getElementById('sheetBody').scrollWidth>document.getElementById('sheetBody').clientWidth+1};})()`);
+      add('crew Field Notes · the Field Notes door opens a sheet titled Field Notes',crew.open&&crew.title==='Field Notes',crew.title);
+      add('crew Field Notes · the labels are Note, Leak and Damage',crew.kinds.join()==='Note,Leak,Damage',crew.kinds.join());
+      add('crew Field Notes · every chip is 12px round, at least 48px, and nothing spills',chipsOk(crew.chips)&&!crew.over,badChips(crew.chips));
+      add('crew Field Notes · Send to builder is on one line',crew.btn==='Send to builder'&&crew.lines===1,crew.btn+' '+crew.lines);
+      const big=await page.evaluate(`(function(){${CHIPS}const h=document.documentElement,was=h.getAttribute('data-ts');h.setAttribute('data-ts','xl');
+        const s=document.getElementById('sheet').getBoundingClientRect(),b=document.getElementById('saveBtn'),r=b.getBoundingClientRect(),c=document.getElementById('sheetCancelBtn').getBoundingClientRect();
+        const out={lines:__lines(b),h:Math.round(r.height),inside:r.right<=s.right&&c.left>=s.left&&c.right<=r.left,cancel:Math.round(c.width),chips:__chips(document.getElementById('sheet'))};
+        if(was===null)h.removeAttribute('data-ts');else h.setAttribute('data-ts',was);return out;})()`);
+      add('crew Field Notes · at the largest text, Send to builder is still one line and the chips still fit',big.lines===1&&big.inside&&big.cancel>=48&&chipsOk(big.chips),JSON.stringify({lines:big.lines,inside:big.inside,cancel:big.cancel})+badChips(big.chips));
+      /* post an update the way a crew does: label, words, Send */
+      const n0=await page.evaluate("P().items.length");
+      await page.locator('#fieldKindChips .chip[data-k="leak"]').click();
+      await page.locator('#caption').fill('Walk drip under the sink');
+      await page.locator('#saveBtn').click();
+      await page.waitForTimeout(700);
+      const sent=await page.evaluate("(function(){const it=P().items[0];return {n:P().items.length,cap:it.cap,kind:it.fieldKind,issue:it.issue,status:it.status,open:document.getElementById('sheet').classList.contains('show'),toast:document.getElementById('toast').textContent.trim()};})()");
+      add('crew Field Notes · posting an update still works: one new note with its label, and the sheet closes',sent.n===n0+1&&sent.cap==='Walk drip under the sink'&&sent.kind==='leak'&&sent.issue===true&&sent.status==='open'&&!sent.open,JSON.stringify(sent));
+      /* Edit entry */
+      await page.evaluate("demoRole('builder');showOverview();Data.setActive('p2');openRecord(P().items[1].id);true");
+      await page.waitForTimeout(900);
+      const edit=await page.evaluate(`(function(){${CHIPS}const s=document.querySelector('#recScrim .sheet'),b=s.querySelector('.sheet-body');
+        return {open:document.getElementById('recScrim').classList.contains('show'),chips:__chips(s),over:b.scrollWidth>b.clientWidth+1};})()`);
+      add('edit entry · every chip is the same 12px, 48px chip and nothing spills',edit.open&&chipsOk(edit.chips)&&!edit.over,badChips(edit.chips));
+      add('crew Field Notes and Edit entry · no page errors',errs.length===0,errs[0]);
       await ctx.close();
     }
   }catch(e){add('walk runs to the end',false,e&&e.stack||e);}

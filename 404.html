@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SitePlumb</title>
+<title>Page not found | SitePlumb</title>
+<meta name="theme-color" content="#F2EEE6">
+<link rel="icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,700&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Hanken+Grotesk:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css?v=how8">
 <script>
 /* Auth emails sometimes land on a path GitHub Pages does not have
    (for example /__/auth/action). Keep the query string and send them
@@ -14,9 +20,16 @@ try{
   var code=(q.get('oobCode')||'').trim();
   if(code&&(mode==='resetPassword'||mode==='verifyEmail'||mode==='recoverEmail'||mode==='signIn'))
     location.replace('/app/'+location.search+location.hash);
-  else location.replace('/');
-}catch(e){location.replace('/');}
+}catch(e){document.title='Page not found | SitePlumb';}
 </script>
 </head>
-<body></body>
+<body>
+<main id="main">
+  <div class="wrap" style="padding-top:96px;padding-bottom:96px;text-align:center">
+    <h1 class="page-h">Page not found</h1>
+    <p class="sub" style="margin:0 auto 24px">That page is not here. It may have moved, or the link may be mistyped.</p>
+    <a class="btn" href="/">Go to the SitePlumb home page</a>
+  </div>
+</main>
+</body>
 </html>
