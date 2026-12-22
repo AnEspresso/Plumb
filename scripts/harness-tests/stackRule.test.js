@@ -49,6 +49,11 @@ t('a file named outside the Files part (in the goal) does not count', S.standalo
 t('the reason is one plain sentence that says it stands alone', /^It [^\n]+ so it is its own pull request and nothing is stacked on it\.$/.test(S.standaloneWhy({ body: brief('app/plumb.html'), labels: lab('auth') })));
 t('no input at all is not standalone and does not throw', S.standaloneWhy() === '' && S.standaloneWhy({ body: null, labels: null }) === '');
 
+['Standalone: yes', 'standalone: YES\r', 'Standalone: it changes the offline queue', 'Standalone: nothing else may sit on it'].forEach((line) => t(`body line "${line.trim()}": standalone with no labels`, /^It is marked Standalone [^\n]+ so it is its own pull request and nothing is stacked on it\.$/.test(S.standaloneWhy({ body: brief('app/plumb.html', line), labels: [] })), S.standaloneWhy({ body: brief('app/plumb.html', line) })));
+['Standalone: no', 'Standalone: false', 'Standalone: none', 'Standalone: n/a', 'Standalone:', 'Standalone:\nyes', 'This is not Standalone: yes', '<!--\nStandalone: yes\n-->'].forEach((line) => t(`body ${JSON.stringify(line)}: may still stack`, S.standaloneWhy({ body: brief('app/plumb.html', line), labels: [] }) === ''));
+t('a label reason still wins over the body line', /payments or billing/.test(S.standaloneWhy({ body: brief('app/plumb.html', 'Standalone: yes'), labels: lab('billing') })));
+t('canStack honors the body line', S.canStack([plain, { body: brief('docs/x.md', 'Standalone: yes') }]).ok === false);
+
 /* ---------------- 2. canStack ---------------- */
 t('two plain items may be stacked or combined', S.canStack([plain, { body: brief('docs/x.md') }]).ok === true);
 t('one billing item on its own is fine (it is its own pull request)', S.canStack([{ body: brief('app/plumb.html'), labels: lab('billing') }]).ok === true);

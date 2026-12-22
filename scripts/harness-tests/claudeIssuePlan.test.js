@@ -7,6 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const { spawnSync } = require('child_process');
 const { plan } = require('../claudeIssuePlan');
+const { MODELS, EFFORTS } = require('../lib/longRunLedger');
 
 let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) { fails++; if (extra) console.log('       ' + extra); } };
@@ -30,6 +31,35 @@ t('a missing body still makes a brief', plan(issue(['claude'], { body: null })).
 t('a huge body is cut, not passed whole', plan(issue(['claude'], { body: 'x'.repeat(100000) })).prompt.length < 30000);
 t('text that looks like an expression or shell is passed as plain text', plan(issue(['claude'], { title: '${{ secrets.X }} $(rm -rf /)', body: '`id`' })).prompt.includes('$(rm -rf /)'));
 t('a bad issue number is refused', (() => { try { plan(issue(['claude'], { number: 'x; rm' })); return false; } catch (e) { return true; } })());
+
+/* body lines: Model, Effort, Tier */
+const got = (body, labels) => { const x = plan(issue(labels || ['claude'], { body })); return `${x.model} / ${x.effort}`; };
+const is = (label, want, body, labels) => t(label, got(body, labels) === want, `got ${got(body, labels)}, want ${want}`);
+MODELS.forEach((m) => is(`Model: ${m} is taken`, `${m} / high`, `Goal\nModel: ${m}\nmore`));
+EFFORTS.forEach((e) => is(`Effort: ${e} is taken`, `sonnet / ${e}`, `Effort: ${e}`));
+is('the lines are read case-blind and with CRLF endings', 'claude-sonnet-5-6 / low', 'MODEL: Claude-Sonnet-5-6\r\neffort: LOW\r\n');
+is('arm: claude-sonnet-5-6 at medium', 'claude-sonnet-5-6 / medium', 'Model: claude-sonnet-5-6\nEffort: medium');
+is('arm: claude-sonnet-5-5 at high', 'claude-sonnet-5-5 / high', 'Model: claude-sonnet-5-5\nEffort: high');
+is('Tier: hard', 'claude-opus-5-6 / high', 'Tier: hard');
+is('Tier: normal', 'sonnet / high', 'Tier: normal');
+is('Tier: small', 'sonnet / medium', 'Tier: small');
+is('the hard label beats Tier: small', 'opus / high', 'Tier: small', ['hard']);
+is('the small label beats Tier: hard', 'sonnet / medium', 'Tier: hard', ['small']);
+is('Model and Effort lines beat the hard label', 'claude-sonnet-5-6 / low', 'Model: claude-sonnet-5-6\nEffort: low', ['hard']);
+is('a Model line alone keeps the label effort', 'claude-opus-5-5 / medium', 'Model: claude-opus-5-5', ['small']);
+is('an Effort line alone keeps the label model', 'opus / low', 'Effort: low', ['hard']);
+is('Model and Effort lines beat Tier', 'claude-sonnet-5-5 / medium', 'Tier: hard\nModel: claude-sonnet-5-5\nEffort: medium');
+is('with a Model line, Tier is not read at all', 'claude-sonnet-5-5 / high', 'Tier: small\nModel: claude-sonnet-5-5');
+is('invalid values fall back to the default', 'sonnet / high', 'Model: gpt-9\nEffort: max\nTier: huge');
+is('invalid Model and Effort leave Tier in charge', 'claude-opus-5-6 / high', 'Model: claude-opus-9\nEffort: xhigh\nTier: hard');
+is('invalid values leave the label in charge', 'opus / high', 'Model: haiku\nEffort: none', ['hard']);
+is('extra words on the line are not a value', 'sonnet / high', 'Model: opus please\nEffort: low or medium');
+is('a line must start the line', 'sonnet / high', 'Use Model: opus\n- Effort: low\n  Tier: hard');
+is('a value on the next line does not count', 'sonnet / high', 'Model:\nopus');
+is('a line inside an HTML comment does not count', 'sonnet / high', '<!--\nModel: opus\nTier: small\n-->');
+is('a line past the prompt cut still counts', 'opus / high', 'x'.repeat(30000) + '\nModel: opus');
+const runYml = fs.readFileSync(path.join(__dirname, '..', '..', '.github', 'workflows', 'claude-run.yml'), 'utf8');
+t('MODELS and EFFORTS are exactly what claude-run.yml accepts', runYml.includes(`case "$MODEL" in ${MODELS.join('|')}) ;;`) && runYml.includes(`case "$EFFORT" in ${EFFORTS.join('|')}) ;;`));
 
 /* the command line: env in, GITHUB_OUTPUT lines out */
 const cli = path.join(__dirname, '..', 'claudeIssuePlan.js');
