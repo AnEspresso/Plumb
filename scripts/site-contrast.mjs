@@ -48,7 +48,8 @@ export function localSheets(html, pageUrlPath, siteDir) {
   while (queue.length) {
     const { ref, from } = queue.shift();
     if (/^(https?:)?\/\//i.test(ref) || /^data:/i.test(ref)) continue;
-    const abs = path.posix.normalize(ref.startsWith('/') ? ref : path.posix.join(path.posix.dirname(from), ref.split('?')[0]));
+    const file0 = ref.split(/[?#]/)[0]; /* a version tag (?v=...) is not part of the file name, on a root link either */
+    const abs = path.posix.normalize(file0.startsWith('/') ? file0 : path.posix.join(path.posix.dirname(from), file0));
     if (found.has(abs)) continue;
     found.add(abs);
     const file = path.join(siteDir, abs);
@@ -95,9 +96,9 @@ async function main() {
   for (const p of pages) {
     const sheets = localSheets(fs.readFileSync(path.join(dir, p), 'utf8'), p, dir);
     for (const s of sheets) if (!fs.existsSync(path.join(dir, s))) fail(p + ' links ' + s + ' but the build did not copy it');
-    /* the two redirect-only pages have no styles */
-    const own = /^\/(404|pitch-b)\.html$/.test(p);
-    if (!own &&!sheets.includes('/tokens.css')) fail(p + ' does not reach /tokens.css (link it, or load site.css, which imports it)');
+    /* the one redirect-only page has no styles */
+    const own = p === '/pitch-b.html';
+    if (!own && !sheets.includes('/tokens.css')) fail(p + ' does not reach /tokens.css (link it, or load site.css, which imports it)');
   }
 
   const puppeteer = require('puppeteer');
