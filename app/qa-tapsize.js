@@ -26,6 +26,7 @@
 const MIN_BUTTON=47.5,MIN_GRID=43.5,REACH=60;
 /* The only controls allowed the 44px floor: tight grids and dot rows, where 48px circles or cells would overlap. Named here, never implied. */
 const TIGHT_GRIDS=['a selection: the dots that set its status'];
+const BAR_WIDTHS=[375,390,421,430,440,480,600,759,760,900];
 const PHONE={width:390,height:844},DESKTOP={width:1280,height:800};
 const CLOSE="document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});";
 const TARGETS=[
@@ -78,6 +79,15 @@ async function tapSizeCheck(page){
     const bad=m.filter(x=>x.covered||x.h<need||x.w<need);
     results.push({name:'tap area '+label+'px · '+T.name+' ('+m.length+' measured)',ok:!unnamed&&m.length>=T.min&&bad.length===0,
       detail:unnamed?('the 44px floor is only for the named tight grids, and this one is not in TIGHT_GRIDS'):m.length<T.min?('only '+m.length+' found, expected '+T.min):bad.slice(0,4).map(x=>x.covered?(x.k+' covered'):(x.k+' '+x.w+'x'+x.h+', needs '+label)).join('; ')});
+  }
+  /* #450: the Example bar must fit the screen. On a 430 to 440 wide iPhone its one row ran off the right edge and cut off Exit. */
+  for(const w of BAR_WIDTHS){
+    try{
+      await page.setViewportSize({width:w,height:844});await page.evaluate(CLOSE+"demoRole('builder');showOverview();true");await new Promise(r=>setTimeout(r,300));
+      const bar=await page.evaluate(()=>{const all=[...document.querySelectorAll('#excBanner .exc-k,#excBanner button,#excBanner .exc-link')].filter(e=>e.getClientRects().length);
+        return {n:all.length,off:all.map(e=>({k:e.textContent.trim().slice(0,24),r:e.getBoundingClientRect()})).filter(x=>x.r.left<-0.5||x.r.right>innerWidth+0.5).map(x=>x.k+' ends at '+Math.round(x.r.right))};});
+      results.push({name:'the Example bar fits a '+w+' wide screen',ok:bar.n>=6&&bar.off.length===0,detail:bar.n<6?('only '+bar.n+' bar items showing'):bar.off.join('; ')});
+    }catch(e){results.push({name:'the Example bar fits a '+w+' wide screen',ok:false,detail:String(e).slice(0,120)});}
   }
   await page.setViewportSize(PHONE);
   return {results};
