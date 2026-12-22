@@ -8,7 +8,7 @@
  *
  * 3. (#422, Agency glossary N1 to N5) The words are one set: Schedule (not Calendar or Trades calendar), People, Team, Crews (not Roster),
  *    and no jargon the builder was told to lose. glossaryCheck() reads the app pages and fails on any banned synonym, so a drifted word
- *    cannot come back. The status chip is drawn only when the phone has no signal, and then it says Saved offline.
+ *    cannot come back. The status chip is not drawn while there is nothing to say; with no signal it says Saved offline.
  *
  * Engine-neutral (only page.evaluate), so it runs in Playwright (qa-smoke.js: WebKit + Firefox). 390x844, the Example (?demo=1)
  * with its intro closed. Usage: const r=await copyPolishCheck(page); r.results = [{name, ok, detail}] */
@@ -30,7 +30,7 @@ const BANNED=[
   {re:/No token yet/,use:'Notifications aren’t on for this phone yet. Tap Turn on, then try again.'},
   {re:/Cloud did not accept this phone/,use:'This phone couldn’t receive a test alert. Tap Turn on and try again.'},
   {re:/Homeowner portals and templates manage/,use:'Homeowner links and templates are for your real houses. Leave the example build to set them up.'},
-  {re:/On this device(?!’s)/,use:'Saved offline (shown only with no signal)'}
+  {re:/On this device(?!’s)/,use:'Saved offline (shown only when offline or not synced)'}
 ];
 function stripComments(src){
   return src.replace(/\/\*[\s\S]*?\*\//g,m=>m.replace(/[^\n]/g,' ')).replace(/<!--[\s\S]*?-->/g,m=>m.replace(/[^\n]/g,' '))

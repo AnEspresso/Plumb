@@ -15248,7 +15248,7 @@ const NOT_SAVED_HELP='Some of your changes didn’t save. Ask the owner to check
 function sendingFilesPill(n,photos){return 'Sending '+n+' '+(photos?(n===1?'photo':'photos'):(n===1?'file':'files'))+'\u2026';}
 const SENDING_FILES_HELP='Your photos are kept on this phone. They send by themselves when you have signal.';
 let _pillFiles=0;
-/* N3 (#422): words approved by Agency 12/20. The quiet state (nothing to say) hides the chip. It shows, as "Saved offline", only when the phone has no signal. */
+/* N3 (#422): words approved by Agency 12/20. The quiet state (nothing to say) hides the chip. It shows, as "Saved offline", when the phone has no signal or a signed-in account is not syncing. */
 const SAVED_OFFLINE_PILL='Saved offline';
 function setSync(s){syncStatus=s;
   const live=(typeof Sync!=='undefined'&&Sync.on&&appMode()==='real');   // demo is local-only: a telemetry connection is not cross-device site sync
@@ -15264,7 +15264,7 @@ function setSync(s){syncStatus=s;
   if(!lost&&!refused&&live&&s==='synced'){try{_pillFiles=CloudFiles.pendingMine();if(_pillFiles)s='syncing';}catch(e){_pillFiles=0;}}
   const label=lost?'Sign in again':refused?NOT_SAVED_PILL:_pillFiles?sendingFilesPill(_pillFiles,CloudFiles._pendingPhotosOnly()):s==='syncing'?'Saving…':s==='offline'?'Offline · saved here':(s==='synced'&&live)?'Saved · live':SAVED_OFFLINE_PILL;
   const tap=lost?function(){accountLostPrompt();}:refused?function(){toast(NOT_SAVED_HELP);}:_pillFiles?function(){toast(SENDING_FILES_HELP);}:null;
-  const _quiet=label===SAVED_OFFLINE_PILL&&!(typeof navigator!=='undefined'&&navigator.onLine===false);   /* N3: quiet = nothing to say, so the chip is not drawn */
+  const _quiet=label===SAVED_OFFLINE_PILL&&!(typeof navigator!=='undefined'&&navigator.onLine===false)&&!accountExpected();   /* N3: quiet = nothing to say, so the chip is not drawn. A signed-in account whose sync is off has work only on this phone: that is said. */
   document.querySelectorAll('.syncpill').forEach(el=>{el.className='syncpill'+(lost?' lost':refused?' refused':s==='syncing'?' syncing':s==='offline'?' offline':(s==='synced'&&live?' live':''))+(_quiet?' quiet':'');el.innerHTML='<span class="sd"></span>'+label;
     if(tap){el.setAttribute('role','button');el.onclick=tap;}else{el.removeAttribute('role');el.onclick=null;}});
   const ov=document.getElementById('ovSync');if(ov){ov.textContent=label;ov.hidden=_quiet;ov.classList.toggle('c-clay',lost||refused);
@@ -15327,7 +15327,7 @@ function sdkReloadOnSignal(){
   })();
   return true;
 }
-if(typeof window!=='undefined'){window.addEventListener('online',()=>{if(Sync.ready()){setSync('syncing');markAllDirty();queueSync();}else{try{if(fbConfig()&&!sdkReloadOnSignal())Sync.init();}catch(e){}}try{CloudFiles.flush();}catch(e){}});window.addEventListener('offline',()=>{if(Sync.ready())setSync('offline');});}
+if(typeof window!=='undefined'){window.addEventListener('online',()=>{if(Sync.ready()){setSync('syncing');markAllDirty();queueSync();}else{setSync(syncStatus);try{if(fbConfig()&&!sdkReloadOnSignal())Sync.init();}catch(e){}}try{CloudFiles.flush();}catch(e){}});window.addEventListener('offline',()=>{setSync(Sync.ready()?'offline':syncStatus);});   /* N3: not connected (the Example): same status, the chip is only drawn again */}
 async function syncOnResume(){
   if(typeof Sync==='undefined')return;
   if(Sync.lost){try{accountLostPrompt();}catch(e){}}
