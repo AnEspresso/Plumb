@@ -96,7 +96,7 @@ function dayOf(v) {
 const TITLES = [['sel', 'Selections'], ['selm', 'Selection prices'], ['selok', 'Selection sign-offs'], ['co', 'Change orders'],
   ['inv', 'Invoices'], ['pmts', 'Payments'], ['draws', 'Payment stages'], ['costs', 'Costs'], ['items', 'Notes and photos'],
   ['logs', 'Daily logs'], ['bk', 'Bookings'], ['docs', 'Documents'], ['hist', 'Money history']];
-const SKIP = ['bkho', 'claims', 'mail'];   /* copies and internals: in the JSON, not the reading copy */
+const SKIP = ['bkho', 'itemho', 'claims', 'mail'];   /* copies and internals: in the JSON, not the reading copy */
 function rowText(rec) {
   const x = rec && rec.data && typeof rec.data === 'object' ? (rec.data.data && typeof rec.data.data === 'object' ? rec.data.data : rec.data) : {};
   const name = [x.title, x.item, x.cap, x.text, x.n, x.name, x.label, x.trade, x.kind].find(v => typeof v === 'string' && v.trim()) || '';

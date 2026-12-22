@@ -110,6 +110,33 @@ service firebase.storage {
       allow delete: if isMember() && houseOpen() && uploaderIsMe();
     }
 
+    /* #458 (punch list PR 2, Peter 12/22/2026): a photo a trade adds to "finished" from its packet link, with no sign-in.
+       The token is the permission, as it is for the packet: the link must be live, name this house and carry a punch list,
+       and the house must be open. A photo is added once under its own name; nobody replaces or deletes one, and only the
+       builders of the house open or list them (never the crew, the homeowner or another house). It sits under the house's
+       own folder, so erasing a house takes these with it. 10 MB, and the photo types a phone takes, never SVG. */
+    match /live/sites/{siteId}/punch-proof/{token}/{photoId} {
+      function house() { return firestore.get(/databases/(default)/documents/sites/$(siteId)).data; }
+      function packet() { return firestore.get(/databases/(default)/documents/packets/$(token)).data; }
+      function linkOk() {
+        let p = packet();
+        return p.get('siteId', '') == siteId
+          && p.expires is int && p.expires > request.time.toMillis()
+          && p.get('revoked', false) != true && p.get('siteDeleted', false) != true
+          && p.ctx.punch.size() > 0;
+      }
+      function houseLive() { return house().get('mode', '') == 'live'; }
+      function proofOk() {
+        return photoId.matches('[A-Za-z0-9_-]{1,100}')
+          && request.resource.size > 0 && request.resource.size <= 10 * 1024 * 1024
+          && request.resource.contentType.matches('image/(jpeg|png|gif|webp|heic|heif)');
+      }
+      allow read: if signedIn() && houseLive() && house().members[request.auth.uid] == 'builder';
+      allow create: if resource == null && proofOk() && linkOk()
+                    && houseLive() && house().get('bill', {}).get('open', true) != false;
+      allow update, delete: if false;
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

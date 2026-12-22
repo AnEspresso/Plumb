@@ -377,6 +377,18 @@ exports.onPacketReply = onDocumentWritten('packets/{token}', async (event) => {
   await deliver(uids, notice, String(siteId));
 });
 
+/* #458 (the Balance Rule): the homeowner's copy of each item shared with them, without the send-back note, the history or
+   how long it has been open (lib/homeownerItems.js). Dormant until settings/homeownerItems turns it on. Retried: the item
+   is read as it is now, so a late or repeated event leaves the same copy. */
+const homeownerItems = require('./lib/homeownerItems');
+exports.homeownerItemCopy = onDocumentWritten({ document: 'sites/{siteId}/items/{itemId}', retry: true }, async (event) => {
+  const { siteId, itemId } = event.params;
+  const b = event.data.before.exists ? event.data.before.data() : null;
+  const a = event.data.after.exists ? event.data.after.data() : null;
+  try { return void await homeownerItems.onItemWrite(db, siteId, itemId, b, a); }
+  catch (e) { logError('homeownerItemCopy', e, { siteId }); throw e; }
+});
+
 exports.notifyTest = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   const user = await requireUser(req, res); if (!user) return;

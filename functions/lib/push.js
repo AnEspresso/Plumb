@@ -29,6 +29,21 @@ function packetNotice(before, after) {
   const nr = after.resp || null;
   const who = String(after.sub || 'A sub');
   const site = String(after.site || 'a job').split(' · ')[0];
+  /* #458 (punch list PR 2): the trade marked a punch item finished from its link. The rules add one entry per save and
+     nothing else with it, so the last entry is the new one. The key names the item, so a tap can open it. */
+  const prevD = ((before && before.punchDone) || []).length;
+  const dones = after.punchDone || [];
+  if (dones.length > prevD) {
+    const d = dones[dones.length - 1] || {};
+    const rows = (after.ctx && Array.isArray(after.ctx.punch)) ? after.ctx.punch : [];
+    const row = rows.find((x) => x && String(x.id) === String(d.itemId)) || {};
+    const what = [row.room, row.text].filter(Boolean).map(String).join(', ') || 'A punch item';
+    return {
+      key: 'pkdone:' + String(d.itemId || '') + ':' + String(d.t || Date.now()),
+      title: 'Trade says finished — ' + site,
+      body: (who + ': ' + what + (d.note ? '. ' + String(d.note) : '')).slice(0, 180),
+    };
+  }
   if (nextQ > prevQ) {
     const last = after.q[after.q.length - 1] || {};
     return {
