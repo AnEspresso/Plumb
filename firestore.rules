@@ -611,7 +611,7 @@ service cloud.firestore {
            Every client write to them carries byUid == uid() and at == request.time
            (a server timestamp) and an appV string (M-7; the minimum-version check
            is A2/M-15). co money is whole cents (amountC), never dollars. */
-        function newColl() { return recordColl in ['co', 'hist', 'consent', 'flags', 'numbers', 'coDays', 'docs', 'invs', 'bkho', 'selok', 'crewoff']; }
+        function newColl() { return recordColl in ['co', 'hist', 'consent', 'flags', 'numbers', 'coDays', 'docs', 'invs', 'bkho', 'selok', 'crewoff', 'itemho']; }
         function stampOk() {
           let r = request.resource.data;
           return r.byUid == uid() && r.at == request.time && r.appV is string && r.appV.size() > 0 && verOk();
@@ -1052,7 +1052,60 @@ service cloud.firestore {
             && recordId.matches(recordColl == 'items' ? '[A-Za-z0-9_-]{1,64}' : 'd[0-9]{8}');
         }
         function f1Url(u) { return u == null || (u is string && u.matches('https://firebasestorage[.]googleapis[.]com/.*')); }
-        function f1Shape(n) { return n.get('status', null) in [null, 'open', 'done'] && f1Url(n.get('photoUrl', null)) && f1Url(n.get('fileUrl', null)); }
+        function f1Shape(n) {
+          return n.get('status', null) in [null, 'open', 'done'] && f1Url(n.get('photoUrl', null)) && f1Url(n.get('fileUrl', null))
+            && photoIdsOk(n.get('photos', null)) && punchShapeOk(n.get('punch', null));
+        }
+        /* #458 (punch list PR 2, Peter 12/22/2026): the punch fields 2.650.0 added to an item, in the shape the app writes
+           them. photos is up to 3 photo ids; punch is the state (ready: the trade says finished, back: sent back, partial:
+           mostly done, or none), when, who, a note, photo ids and the builder's list of what is left. */
+        function photoIdOk(v) { return v is string && v.matches('[A-Za-z0-9_-]{1,100}'); }
+        function photoIdsOk(v) {
+          return v == null || (v is list && v.size() <= 3
+            && (v.size() < 1 || photoIdOk(v[0])) && (v.size() < 2 || photoIdOk(v[1])) && (v.size() < 3 || photoIdOk(v[2])));
+        }
+        function punchShapeOk(p) {
+          return p == null || (p.keys().hasOnly(['state', 'at', 'by', 'note', 'photos', 'left'])
+            && p.get('state', '') in ['', 'ready', 'back', 'partial']
+            && p.get('note', '') is string && p.get('note', '').size() <= 500
+            && photoIdsOk(p.get('photos', null))
+            && p.get('left', []) is list);
+        }
+        /* #458: a signed-in crew says an item is finished. Only on an open item the builder shared with its trade
+           (data.see), and only this: punch becomes ready, in the crew's own stamped name, with a note and up to 3 photos,
+           plus at most one line on the end of the item's history. Status, the builder's check, the words, the leftovers and
+           everything else stay exactly as they are, so a crew can never close an item: the builder checks and closes it.
+           The write is refused unless its save stamp (updatedByUid) is the crew's own sign-in. */
+        function crewPunchOk() { return recordColl == 'items' && crewPunchIs(recNew(), rec(), sInfo().get('name', '')); }
+        function crewPunchIs(n, o, me) {
+          let p = n.punch;
+          return o.get('issue', false) == true && o.get('status', '') == 'open' && o.get('deletedAt', null) == null
+            && me != '' && ('crew:' + me) in o.get('see', [])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data', 'updatedAt', 'updatedBy', 'updatedByUid'])
+            && request.resource.data.get('updatedByUid', '') == uid()
+            && n.diff(o).affectedKeys().hasOnly(['punch', 'edits'])
+            && p.get('state', '') == 'ready' && p.get('at', null) is int
+            && p.get('by', '') == me
+            && p.get('left', []) == (o.get('punch', null) == null ? [] : o.punch.get('left', []))
+            && crewHistOk(n.get('edits', null), o.get('edits', null), o, me);
+        }
+        /* The history only grows: every line already there stays, and the new one is signed by this crew. The app keeps the
+           last 40 lines, so on a full history the oldest one makes room. snap is the copy the builder can restore from, so it
+           must be the item as it is. */
+        function crewHistOk(n, o, item, me) {
+          return n == o || (n is list && n.size() > 0 && crewHistGrewOk(n, o == null ? [] : o) && crewHistLineOk(n[n.size() - 1], item, me));
+        }
+        function crewHistGrewOk(n, o) {
+          return n.size() == o.size() + 1
+            ? n.size() <= 40 && (o.size() == 0 || n[0:o.size()] == o)   /* an empty range is an error in rules */
+            : n.size() == 40 && o.size() >= 40 && n[0:39] == o[o.size() - 39:o.size()];
+        }
+        function crewHistLineOk(e, item, me) {
+          return e.keys().hasOnly(['t', 'by', 'changes', 'snap']) && e.t is int && e.by == me
+            && e.changes is list && e.changes.size() > 0 && e.changes.size() <= 3 && e.changes.join(' ').size() <= 700
+            && (!('snap' in e) || e.snap == { 'cap': item.get('cap', ''), 'area': item.get('area', ''), 'crew': item.get('crew', ''),
+                  'status': item.status, 'issue': true, 'share': item.get('share', false) == true, 'photoId': item.get('photoId', null) });
+        }
         /* 2.527.0 (privacy): notes and daily logs carry data.see, the list of who
            besides the builders may read them: 'ho' for the homeowner, 'crew:' + the
            name stamped for a crew on this house. A builder phone sets it; a crew or
@@ -1078,9 +1131,26 @@ service cloud.firestore {
         /* F4 (launch audit 2026-12-16, Peter 12/20): Recently deleted is the builder's. A builder marks a note deleted
            (data.deletedAt, deletedBy, deletedByUid) and clears the mark to restore it. A crew or homeowner never adds,
            changes or clears the mark, on a new note or their own. Each is called last on its branch, so a write that is
-           not a crew's or homeowner's own note never reaches it (the 1,000-expression budget). */
-        function binNewOk() { return !recNew().keys().hasAny(['deletedAt', 'deletedBy', 'deletedByUid']); }
-        function binKeptOk() { return !recNew().diff(rec()).affectedKeys().hasAny(['deletedAt', 'deletedBy', 'deletedByUid']); }
+           not a crew's or homeowner's own note never reaches it (the 1,000-expression budget).
+           #458: verified {at, by} is the builder's check on a punch item, and is the builder's in the same way: a crew or
+           homeowner never writes one. They may leave it as it is or clear it (reopening their own note does). */
+        function binNewOk() { return !recNew().keys().hasAny(['deletedAt', 'deletedBy', 'deletedByUid']) && recNew().get('verified', null) == null; }
+        function binKeptOk() {
+          return !recNew().diff(rec()).affectedKeys().hasAny(['deletedAt', 'deletedBy', 'deletedByUid'])
+            && (recNew().get('verified', null) == null || recNew().verified == rec().get('verified', null));
+        }
+        /* #458 (the Balance Rule): itemho/{id} is the homeowner's copy of a shared item, written by the server alone
+           (functions/lib/homeownerItems.js): the words, the room, the photos and Open, In progress or Done, never the
+           send-back note, the history, what is left or how long it has been open. Rules cannot hide one field of a record,
+           so while a homeowner may read the item itself they get all of it. The live app still reads the item there, so
+           that stays until settings/homeownerItems says copies: true (never written by a phone; no such document = as
+           before). From then on a homeowner reads the copies only. Order: publish these rules, then write: true (the
+           server starts keeping copies), then the app that reads them and a copy of every older item, then copies: true.
+           Turned on early, the homeowner's Updates go empty. */
+        function hoCopiesOn() {
+          return exists(/databases/$(database)/documents/settings/homeownerItems)
+            && get(/databases/$(database)/documents/settings/homeownerItems).data.get('copies', false) == true;
+        }
         /* 2.527.0: bkho/{id} is the homeowner's copy of a booking: who, which
            trade, which days, its status. Nothing else (no packet link, no note,
            no crew phone). A builder writes it; the homeowner reads it. */
@@ -1167,7 +1237,8 @@ service cloud.firestore {
               : recordColl == 'inv' ? moneyOk() || (sRole() == 'client' && invSeen())   /* #6: never a draft */
               : recordColl == 'selm' ? moneyOk() || sRole() == 'client'
               : recordColl == 'bk' ? (sRole() == 'sub' ? crewOwnBk() : (sMember() && sRole() != 'client'))   /* 2.527.0: the homeowner reads bkho */
-              : recordColl in ['items', 'logs'] ? seeOk()                                                  /* 2.527.0: only what is shared with them */
+              : recordColl in ['items', 'logs'] ? (seeOk()                                                 /* 2.527.0: only what is shared with them */
+                  && (recordColl != 'items' || sRole() != 'client' || !hoCopiesOn()))                      /* #458: their copy instead, once on */
               : sMember());
 
         /* MB6: the read-only close-out sits behind sOpen() on these two lines, never on a line of its own. Firestore's
@@ -1192,6 +1263,7 @@ service cloud.firestore {
             && (sRole() == 'builder' || !(recordColl in ['items', 'logs']) || (f1Key(recNew()) && f1Shape(recNew())))   /* F1 (2.612.0) */
             && ((sRole() == 'builder' && (!moneyColl() || moneyOk()) && moneyStampOk() && invUpdateOk() && pmtUpdateOk() && drawShapeOk() && drawLockOk())
                 || (sRole() == 'sub' && crewItemOk() && seeKeptOk() && binKeptOk())
+                || (sRole() == 'sub' && crewPunchOk())   /* #458: "finished" on the builder's item, never closed */
                 || (sRole() == 'sub' && crewBkRespOk())
                 || (sRole() == 'client' && recordColl == 'items' && crewItemOk() && seeKeptOk() && binKeptOk())   /* #15: own notes only; 2.527.0: tags kept; F4: mark kept */
                 || (sRole() == 'client' && clientSelOk())
@@ -1222,7 +1294,7 @@ service cloud.firestore {
           || (recordColl == 'coDays' && sMember())
           || (recordColl == 'docs' && docAudOk(rec().get('aud', 'team')))
           || (recordColl == 'invs' && moneyOk())
-          || (recordColl == 'bkho' && sRole() in ['builder', 'client'])
+          || (recordColl in ['bkho', 'itemho'] && sRole() in ['builder', 'client'])   /* #458: itemho has no write line, so only the server writes it */
           || (recordColl == 'selok' && (moneyOk() || sRole() == 'client')));   /* 2.532.0: never a crew, never a builder without money */
         allow create: if recordColl in ['docs', 'bkho', 'invs', 'coDays', 'co', 'consent', 'flags', 'numbers', 'selok']
           && signedIn() && sScoped() && sOpen() && (
@@ -1523,10 +1595,79 @@ service cloud.firestore {
             && workFresh()
           );
       }
+      /* #458 (punch list PR 2, Peter 12/22/2026): ctx.punch is the trade's open punch items, written by the builder who
+         sends the link: { id, room, text, doneWhen, state, sentBackNote }, at most 40, and nothing more (no history, no
+         names, no dates). Rules have no loops, so the rows are gathered ten at a time and tested once.
+         The field names are what is tested (what may leave the house); testing every value too runs past the 1,000-expression limit. */
+      function punchRows(d) { return d.get('ctx', null) is map ? d.ctx.get('punch', []) : []; }
+      function punchTen(p, i) { return p.size() <= i ? [] : p[i:(p.size() < i + 10 ? p.size() : i + 10)]; }
+      function punchKeys(q) {
+        return q.size() == 0 ? [] : (q.size() == 10
+          ? q[0].keys().concat(q[1].keys()).concat(q[2].keys()).concat(q[3].keys()).concat(q[4].keys()).concat(q[5].keys()).concat(q[6].keys()).concat(q[7].keys()).concat(q[8].keys()).concat(q[9].keys())
+          : q[0].keys()
+            .concat(q.size() > 1 ? q[1].keys() : [])
+            .concat(q.size() > 2 ? q[2].keys() : [])
+            .concat(q.size() > 3 ? q[3].keys() : [])
+            .concat(q.size() > 4 ? q[4].keys() : [])
+            .concat(q.size() > 5 ? q[5].keys() : [])
+            .concat(q.size() > 6 ? q[6].keys() : [])
+            .concat(q.size() > 7 ? q[7].keys() : [])
+            .concat(q.size() > 8 ? q[8].keys() : [])
+            .concat(q.size() > 9 ? q[9].keys() : []));
+      }
+      /* Each row's id as text ('' for a row that is not there, which no entry can name). */
+      function punchIds(q) {
+        return q.size() == 0 ? [] : (q.size() == 10
+          ? [string(q[0].id), string(q[1].id), string(q[2].id), string(q[3].id), string(q[4].id), string(q[5].id), string(q[6].id), string(q[7].id), string(q[8].id), string(q[9].id)]
+          : [string(q[0].id),
+             q.size() > 1 ? string(q[1].id) : '',
+             q.size() > 2 ? string(q[2].id) : '',
+             q.size() > 3 ? string(q[3].id) : '',
+             q.size() > 4 ? string(q[4].id) : '',
+             q.size() > 5 ? string(q[5].id) : '',
+             q.size() > 6 ? string(q[6].id) : '',
+             q.size() > 7 ? string(q[7].id) : '',
+             q.size() > 8 ? string(q[8].id) : '',
+             q.size() > 9 ? string(q[9].id) : '']);
+      }
+      function punchListOk(p) {
+        return p is list && p.size() <= 40
+          && punchKeys(punchTen(p, 0)).concat(punchKeys(punchTen(p, 10))).concat(punchKeys(punchTen(p, 20))).concat(punchKeys(punchTen(p, 30)))
+            .hasOnly(['id', 'room', 'text', 'doneWhen', 'state', 'sentBackNote']);
+      }
+      /* punchDone is what the trade said, so only the link writes it: a builder sends a packet without one and never
+         changes one. An unchanged list was checked when it was written. */
+      function publisherPunchOk() {
+        return request.resource.data.get('punchDone', null) == resource.data.get('punchDone', null)
+          && (punchRows(request.resource.data) == punchRows(resource.data) || punchListOk(punchRows(request.resource.data)));
+      }
+      /* punchDone: { itemId, t, note, photoId }, one entry per save, on the end. Every entry already there stays exactly as
+         it is, at most 200, and only for an item on this packet. It rides alone, so the builder's push names it. photoId is
+         the file in Storage under live/sites/{house}/punch-proof/{token}. */
+      function punchDoneOk() {
+        return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['punchDone'])
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['punchDone'])
+              && punchDoneGrewOk(request.resource.data.get('punchDone', null), resource.data.get('punchDone', [])));
+      }
+      function punchDoneGrewOk(n, o) {
+        return n is list && n.size() == o.size() + 1 && n.size() <= 200
+          && (o.size() == 0 || n[0:o.size()] == o)   /* an empty range is an error in rules */
+          && punchEntryOk(n[o.size()], punchRows(resource.data));
+      }
+      function punchEntryOk(e, p) {
+        return e is map && e.keys().hasOnly(['itemId', 't', 'note', 'photoId']) && e.keys().hasAll(['itemId', 't'])
+          && e.t is int && e.t > 0
+          && e.get('note', '') is string && e.get('note', '').size() <= 500
+          && (!('photoId' in e) || (e.photoId is string && e.photoId.matches('[A-Za-z0-9_-]{1,100}')))
+          && e.itemId is string && e.itemId.matches('[A-Za-z0-9_-]{1,64}')
+          && (e.itemId in punchIds(punchTen(p, 0)) || e.itemId in punchIds(punchTen(p, 10))
+              || e.itemId in punchIds(punchTen(p, 20)) || e.itemId in punchIds(punchTen(p, 30)));
+      }
       function guestFieldsOk() {
         return request.resource.data.diff(resource.data)
-                 .affectedKeys().hasOnly(['resp','q','work'])
+                 .affectedKeys().hasOnly(['resp','q','work','punchDone'])
           && guestWorkOk()
+          && punchDoneOk()   /* #458 */
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['resp'])
                || request.resource.data.resp.status in ['confirmed','change'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['q'])
@@ -1573,13 +1714,15 @@ service cloud.firestore {
                  && request.resource.data.createdBy == uid()
                  && expiresCapOk()
                  && request.resource.data.resp == null
+                 && !request.resource.data.keys().hasAny(['punchDone']) && punchListOk(punchRows(request.resource.data))   /* #458 */
                  && packetSiteOk(request.resource.data.get('siteId', null));
       allow update: if (packetLive() && guestFieldsOk())
                  || (signedIn() && packetPublisher()
                      && request.resource.data.get('siteId', null) == resource.data.get('siteId', null)
                      && resource.data.expires is int
                      && resource.data.expires > request.time.toMillis()
-                     && expiresCapOk());
+                     && expiresCapOk()
+                     && publisherPunchOk());   /* #458 */
       allow delete: if signedIn() && resource.data.createdBy == uid();
     }
   }

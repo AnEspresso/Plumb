@@ -97,8 +97,11 @@ function fakeDb() {
   assert.strictEqual(P.packetCreatorOk(SITE, { createdBy: 'toString' }), false, 'no prototype keys');
   assert.strictEqual(P.packetCreatorOk(null, { createdBy: 'uB' }), false);
   const src = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
-  const fn = src.slice(src.indexOf('exports.onPacketReply'), src.indexOf('exports.notifyTest'));
-  assert.ok(fn.indexOf('packetCreatorOk') > 0 && fn.indexOf('packetCreatorOk') < fn.indexOf('deliver('), 'onPacketReply checks the creator before it pushes');
+  /* onPacketReply runs lib/push.js packetReply (so punchPush.test.js runs it without firebase-functions) */
+  assert.ok(/exports\.onPacketReply = onDocumentWritten\([^\n]*push\.packetReply\(db, admin, event\)/.test(src), 'onPacketReply runs packetReply');
+  const psrc = require('fs').readFileSync(require('path').join(__dirname, 'lib', 'push.js'), 'utf8');
+  const fn = psrc.slice(psrc.indexOf('async function packetReply'), psrc.indexOf('/* 2.483.0'));
+  assert.ok(fn.indexOf('packetCreatorOk(') > 0 && fn.indexOf('packetCreatorOk(') < fn.indexOf('sendPush('), 'onPacketReply checks the creator before it pushes');
   const tsrc = src.slice(src.indexOf('exports.telemetryBeat'), src.indexOf('exports.telemetryUsage'));
   assert.ok((tsrc.match(/telemetryWriter\(req, res\)/g) || []).length === 2, 'both telemetry writes go through the gate');
   assert.ok(src.indexOf("db.collection('telemetry').get()") < 0, 'no unbounded telemetry read is left');

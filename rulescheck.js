@@ -2987,6 +2987,227 @@ async function main() {
       W8('billLockM', inv8(Object.assign({}, ok8, credit8, { payments: ten8.slice(0, 9).concat([void8(ten8[9])]) }))));
   }
 
+  /* ══════════ #458 (punch list PR 2 of 3, Peter 12/22/2026) ══════════
+     A trade marks an item finished; only the builder checks and closes it. A signed-in crew does it on the item, a crew
+     with no login through its packet link (punchDone, append-only, with an optional proof photo in Storage). The
+     homeowner's copy (itemho) carries none of the rework. Lines marked [gap today] behaved the wrong way before. */
+  {
+    const CW = 'crew:Clearwater Plumbing', BE = 'crew:Brightpath Electric', T0 = 1798000000000;
+    const { hoItemRow } = require('./functions/lib/homeownerItems');
+    const must = (ok, why) => { if (!ok) throw new Error(why); };
+    const snapOf = (it) => ({ cap: it.cap, area: it.area, crew: it.crew, status: 'open', issue: true, share: !!it.share, photoId: it.photoId || null });
+    const line = (by, what, n) => ({ t: T0 + n, by, changes: [what] });
+    const punchItem = (id, over) => Object.assign({ id, cap: 'Caulk the tub ' + id, area: 'Primary Bath', crew: 'Plumbing', issue: true, status: 'open',
+      fieldKind: 'punch', by: 'Dean Walsh', t: T0, share: true, doneWhen: 'No gaps at the tile', photoId: 'phA', photos: ['phA', 'phB', 'phC'],
+      blocksFinal: true, see: [CW, 'ho'], edits: [line('Dean Walsh', 'Opened', 1)] }, over || {});
+    const back = { state: 'back', at: T0 + 5, by: 'Dean Walsh', note: 'Caulk line is wavy', photos: [], left: [{ text: 'Wipe the tile', done: false }] };
+    const ITEMS = {
+      701: punchItem(701), 702: punchItem(702, { punch: back, edits: [line('Dean Walsh', 'Opened', 1), line('Dean Walsh', 'Sent back: Caulk line is wavy', 2)] }),
+      703: punchItem(703, { see: [BE], crew: 'Electrical', share: false }), 704: punchItem(704, { status: 'done', verified: { at: T0 + 9, by: 'Dean Walsh' } }),
+      705: punchItem(705, { issue: false }), 706: punchItem(706, { edits: Array.from({ length: 40 }, (_, i) => line('Dean Walsh', 'Change ' + i, i)) }),
+      707: punchItem(707, { photos: null, photoId: null, edits: null }), 708: punchItem(708, { deletedAt: T0 + 9 }), 709: punchItem(709),
+      710: punchItem(710, { photoUrl: 'https://firebasestorage.googleapis.com/v0/b/x/o/a?alt=media', fileUrl: 'https://firebasestorage.googleapis.com/v0/b/x/o/b?alt=media',
+        punch: Object.assign({}, back, { photos: ['w1', 'w2', 'w3'] }), edits: Array.from({ length: 40 }, (_, i) => line('Dean Walsh', 'Change ' + i, i)) }),
+      711: punchItem(711, { by: 'Clearwater Plumbing', byUid: U.sub }),
+    };
+    const PTOK = 'pk458a', in30 = Date.now() + 30 * 864e5;
+    const ctxRow = (id, over) => Object.assign({ id: String(id), room: 'Primary Bath', text: 'Caulk the tub', doneWhen: 'No gaps at the tile', state: '', sentBackNote: '' }, over || {});
+    const pkt = (over) => Object.assign({ createdBy: U.builder, siteId: 'livePunch', expires: in30, resp: null, q: [], sub: 'Clearwater Plumbing', site: '12 Elm',
+      ctx: { phase: 'Finish', punch: [ctxRow(701), ctxRow(702, { state: 'back', sentBackNote: 'Caulk line is wavy' })] } }, over || {});
+    const done = (itemId, over) => Object.assign({ itemId: String(itemId), t: T0 + 100, note: 'All caulked' }, over || {});
+    const forty = Array.from({ length: 40 }, (_, i) => ctxRow(800 + i, { text: 'Touch up paint on wall ' + i, state: ['', 'ready', 'back', 'partial'][i % 4] }));
+    const many = (n) => Array.from({ length: n }, (_, i) => done(800 + (i % 40), { t: T0 + i }));
+    const MEM = { [U.builder]: 'builder', [U.builder2]: 'builder', [U.sub]: 'sub', [U.sub2]: 'sub', [U.client]: 'client' };
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      for (const [h, extra] of [['livePunch', {}], ['punchLocked', { bill: { org: 'o1', open: false } }]]) {
+        await setDoc(doc(sdb, `sites/${h}`), Object.assign({ mode: 'live', street: '12 Elm', members: MEM, memberUids: Object.keys(MEM),
+          meta: { memberInfo: { [U.builder2]: { name: 'Pat PM', rpRole: 'pm' }, [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' },
+            [U.sub2]: { name: 'Brightpath Electric', trade: 'elec' }, [U.client]: { name: 'Ana Ruiz' } } } }, extra));
+        for (const [id, it] of Object.entries(ITEMS)) await setDoc(doc(sdb, `sites/${h}/items/${id}`), { data: it, updatedAt: 1, updatedBy: 'seed', updatedByUid: U.builder });
+      }
+      for (const id of [701, 702, 704]) await setDoc(doc(sdb, `sites/livePunch/itemho/${id}`), { data: hoItemRow(ITEMS[id]) });
+      const P = { [PTOK]: pkt(), pk458none: pkt({ ctx: { phase: 'Finish' } }), pk458dead: pkt({ expires: Date.now() - 1000 }), pk458rev: pkt({ revoked: true }),
+        pk458del: pkt({ siteDeleted: true }), pk458big: pkt({ ctx: { punch: forty }, punchDone: many(198) }), pk458lock: pkt({ siteId: 'punchLocked' }) };
+      for (const [k, v] of Object.entries(P)) await setDoc(doc(sdb, `packets/${k}`), v);
+    });
+
+    /* (1) a signed-in crew says a builder's item is finished. The write is the punch map, one history line and the save stamp. */
+    const finish = (uid, by, id, o) => { o = o || {}; const it = ITEMS[id];
+      const data = Object.assign({ punch: Object.assign({ state: 'ready', at: T0 + 50, by, note: 'Recaulked it', photos: ['phDone1'] }, o.punch || {}) }, o.data || {});
+      if (o.edits !== null) data.edits = o.edits || (it.edits || []).concat([Object.assign(line(by, 'Trade says finished', 50), { snap: snapOf(it) })]);
+      return [`sites/${o.site || 'livePunch'}/items/${id}`, Object.assign({ data, updatedAt: 2, updatedBy: 'dev-crew', updatedByUid: uid }, o.outer || {})]; };
+    const crewSays = (id, o) => { const [p, d] = finish(U.sub, 'Clearwater Plumbing', id, o); return setDoc(doc(db.sub, p), d, { merge: true }); };
+    const hoNo = (id, o) => { const [p, d] = finish(U.client, 'Ana Ruiz', id, o); return setDoc(doc(db.client, p), d, { merge: true }); };
+    const NO = (n, p) => INV_LOGIC('#458 (1) ' + n, p);
+    await NO('crew DENIED closing the builder\'s item (status done)', crewSays(701, { data: { status: 'done' } }));
+    await NO('crew DENIED stamping the builder\'s check (verified)', crewSays(701, { data: { verified: { at: T0, by: 'Dean Walsh' } } }));
+    await NO('crew DENIED changing the item\'s words along with it', crewSays(701, { data: { cap: 'Something else' } }));
+    await NO('crew DENIED turning Blocks final off along with it', crewSays(701, { data: { blocksFinal: false } }));
+    await NO('crew DENIED any state but finished', crewSays(701, { punch: { state: 'partial' } }));
+    await NO('crew DENIED clearing the state', crewSays(702, { punch: { state: '' } }));
+    await NO('crew DENIED finishing under another name', crewSays(701, { punch: { by: 'Dean Walsh' } }));
+    await NO('crew DENIED a note over 500 letters', crewSays(701, { punch: { note: 'x'.repeat(501) } }));
+    await NO('crew DENIED a note that is not text', crewSays(701, { punch: { note: { a: 1 } } }));
+    await NO('crew DENIED a fourth photo', crewSays(701, { punch: { photos: ['a', 'b', 'c', 'd'] } }));
+    await NO('crew DENIED a photo id that carries script', crewSays(701, { punch: { photos: ['x" onerror="window.__y=1'] } }));
+    await NO('crew DENIED an extra field in the submission', crewSays(701, { punch: { closed: true } }));
+    await NO('crew DENIED checking off the builder\'s leftovers', crewSays(702, { punch: { left: [{ text: 'Wipe the tile', done: true }] } }));
+    await NO('crew DENIED dropping the history (the send-back line)', crewSays(702, { edits: [line('Clearwater Plumbing', 'Trade says finished', 50)] }));
+    await NO('crew DENIED rewriting a history line', crewSays(702, { edits: [ITEMS[702].edits[0], line('Dean Walsh', 'Looks great', 2), line('Clearwater Plumbing', 'Trade says finished', 50)] }));
+    await NO('crew DENIED a history line in the builder\'s name', crewSays(701, { edits: ITEMS[701].edits.concat([line('Dean Walsh', 'Checked and closed', 50)]) }));
+    await NO('crew DENIED a history line whose saved copy is not the item (Restore would bring it back)',
+      crewSays(701, { edits: ITEMS[701].edits.concat([Object.assign(line('Clearwater Plumbing', 'Trade says finished', 50), { snap: Object.assign(snapOf(ITEMS[701]), { cap: 'Not the item' }) })]) }));
+    await NO('crew DENIED two history lines at once', crewSays(701, { edits: ITEMS[701].edits.concat([line('Clearwater Plumbing', 'a', 50), line('Clearwater Plumbing', 'b', 51)]) }));
+    await NO('crew DENIED a save stamped as someone else', crewSays(701, { outer: { updatedByUid: U.builder } }));
+    await NO('crew DENIED an item for another trade', crewSays(703));
+    await NO('crew DENIED an item the builder already closed', crewSays(704));
+    await NO('crew DENIED a note that is not an open item', crewSays(705));
+    await NO('crew DENIED an item in Recently deleted', crewSays(708));
+    await NO('crew DENIED on a read-only house', crewSays(701, { site: 'punchLocked' }));
+    await NO('homeowner DENIED saying an item is finished', hoNo(701));
+    await INV('#458 (1) crew says a builder-created item is finished, note and photo [gap today]', crewSays(701), true);
+    await INV('#458 (1) ... and it is still open, with nothing checked', getDoc(doc(db.builder, 'sites/livePunch/items/701')).then((s) => { const d = s.data().data;
+      must(d.status === 'open' && !d.verified && d.punch.state === 'ready' && d.punch.note === 'Recaulked it' && d.cap === ITEMS[701].cap && d.edits.length === 2, JSON.stringify(d)); }), true);
+    await INV('#458 (1) crew finishes an item that was sent back; the send-back stays in the history [gap today]', crewSays(702), true);
+    await INV('#458 (1) crew finishes with no note, no photo and no history line [gap today]', crewSays(709, { punch: { note: '', photos: [] }, edits: null }), true);
+    await INV('#458 (1) crew finishes an item with no history or photos yet, the app\'s full punch map [gap today]', crewSays(707, { punch: { left: [] } }), true);
+    await INV('#458 (1) crew finishes an item whose history is full (the app keeps the last 40) [gap today]',
+      crewSays(706, { edits: ITEMS[706].edits.slice(1).concat([line('Clearwater Plumbing', 'Trade says finished', 50)]) }), true);
+    await INV('#458 (1) crew finishes the heaviest item: every photo and file field, a full history, 3 proof photos, a 500-letter note [gap today]',
+      crewSays(710, { punch: { note: 'x'.repeat(500), photos: ['d1', 'd2', 'd3'], left: back.left },
+        edits: ITEMS[710].edits.slice(1).concat([Object.assign(line('Clearwater Plumbing', 'Trade says finished', 50), { snap: snapOf(ITEMS[710]) })]) }), true);
+    await INV('#458 (1) the builder checks and closes it', setDoc(doc(db.builder, 'sites/livePunch/items/701'),
+      { data: { status: 'done', verified: { at: T0 + 60, by: 'Dean Walsh' }, punch: { state: '' } }, updatedAt: 3, updatedBy: 'dev-b', updatedByUid: U.builder }, { merge: true }), true);
+    await NO('crew DENIED reopening what the builder closed', setDoc(doc(db.sub, 'sites/livePunch/items/701'), { data: { status: 'open' }, updatedByUid: U.sub }, { merge: true }));
+    await NO('crew DENIED stamping the builder\'s check on its own note [gap today]', setDoc(doc(db.sub, 'sites/livePunch/items/711'), { data: { verified: { at: T0, by: 'Dean Walsh' } }, updatedByUid: U.sub }, { merge: true }));
+
+    /* (2) photos[]: up to 3 photo ids on a crew's or homeowner's own note, and every phone that may read the item gets them */
+    const own = (id, over) => ({ data: Object.assign({ id, cap: 'x', by: 'Clearwater Plumbing', byUid: U.sub, see: [CW] }, over), updatedAt: 1, updatedBy: 'dev-crew' });
+    await INV('#458 (2) crew adds a note with 3 photos', setDoc(doc(db.sub, 'sites/livePunch/items/ph1'), own('ph1', { photoId: 'p1', photos: ['p1', 'p2', 'p3'] })), true);
+    await INV_RULE('#458 (2) crew DENIED a note with 4 photos [gap today]', setDoc(doc(db.sub, 'sites/livePunch/items/ph2'), own('ph2', { photos: ['p1', 'p2', 'p3', 'p4'] })));
+    await INV_RULE('#458 (2) crew DENIED a photo id that carries script [gap today]', setDoc(doc(db.sub, 'sites/livePunch/items/ph3'), own('ph3', { photos: ['p1', '1);window.__x=1;//'] })));
+    await INV_RULE('#458 (2) crew DENIED photos that are not a list [gap today]', setDoc(doc(db.sub, 'sites/livePunch/items/ph4'), own('ph4', { photos: 'p1' })));
+    await INV_RULE('#458 (2) crew DENIED a new note already checked by the builder [gap today]', setDoc(doc(db.sub, 'sites/livePunch/items/ph5'), own('ph5', { issue: true, status: 'done', verified: { at: 1, by: 'Dean Walsh' } })));
+    await INV('#458 (2) the crew\'s phone gets all 3 photo ids of the builder\'s item', getDoc(doc(db.sub, 'sites/livePunch/items/702')).then((s) => must(s.data().data.photos.length === 3, 'photos')), true);
+
+    /* (3) the packet link: ctx.punch is the builder's list, punchDone only ever grows, one entry at a time, by the link */
+    const put = (d, v, tok) => updateDoc(doc(d, 'packets/' + (tok || PTOK)), v);
+    const G = (n, p) => INV_RULE('#458 (3) guest DENIED ' + n, p);
+    await G('an item that is not on this packet', put(db.unauth, { punchDone: [done(999)] }));
+    await G('an item with no id', put(db.unauth, { punchDone: [{ t: T0, note: 'x' }] }));
+    await G('an empty item id', put(db.unauth, { punchDone: [done('')] }));
+    await G('a note over 500 letters', put(db.unauth, { punchDone: [done(701, { note: 'x'.repeat(501) })] }));
+    await G('a note that is not text', put(db.unauth, { punchDone: [done(701, { note: 7 })] }));
+    await G('a photo id that carries script', put(db.unauth, { punchDone: [done(701, { photoId: '"><script>' })] }));
+    await G('a time that is not a number', put(db.unauth, { punchDone: [done(701, { t: 'now' })] }));
+    await G('an extra field', put(db.unauth, { punchDone: [done(701, { status: 'done' })] }));
+    await G('two entries in one save', put(db.unauth, { punchDone: [done(701), done(702)] }));
+    await G('something that is not a list', put(db.unauth, { punchDone: { a: done(701) } }));
+    await G('finishing on a packet with no punch list', put(db.unauth, { punchDone: [done(701)] }, 'pk458none'));
+    await INV('#458 (3) guest DENIED on an expired link', put(db.unauth, { punchDone: [done(701)] }, 'pk458dead'), false);
+    await INV('#458 (3) guest DENIED on a revoked link', put(db.unauth, { punchDone: [done(701)] }, 'pk458rev'), false);
+    await INV('#458 (3) guest DENIED on a deleted house\'s link', put(db.unauth, { punchDone: [done(701)] }, 'pk458del'), false);
+    await INV('#458 (3) guest says an item is finished, with a note and a photo [gap today]', put(db.unauth, { punchDone: arrayUnion(done(701, { photoId: 'proof1' })) }), true);
+    await INV('#458 (3) the same tap sent twice changes nothing and is not refused', put(db.unauth, { punchDone: arrayUnion(done(701, { photoId: 'proof1' })) }), true);
+    await INV('#458 (3) guest finishes a second item, no note and no photo [gap today]', put(db.unauth, { punchDone: arrayUnion({ itemId: '702', t: T0 + 200 }) }), true);
+    const two = [done(701, { photoId: 'proof1' }), { itemId: '702', t: T0 + 200 }];
+    await G('changing an earlier entry', put(db.unauth, { punchDone: [Object.assign({}, two[0], { note: 'edited' }), two[1]] }));
+    await G('changing an earlier entry while adding one', put(db.unauth, { punchDone: [Object.assign({}, two[0], { note: 'edited' }), two[1], done(701, { t: T0 + 300 })] }));
+    await G('deleting an entry', put(db.unauth, { punchDone: [two[0]] }));
+    await G('deleting the list', put(db.unauth, { punchDone: deleteField() }));
+    await G('reordering the list', put(db.unauth, { punchDone: [two[1], two[0]] }));
+    await G('changing the punch list itself', put(db.unauth, { 'ctx.punch': [ctxRow(999)] }));
+    await G('finishing and asking a question in one save (the builder would hear only one)', put(db.unauth, { punchDone: two.concat([done(701, { t: T0 + 300 })]), q: [{ text: 'x', t: 1 }] }));
+    await INV('#458 (3) guest still answers the dates and asks a question on the same link', put(db.unauth, { resp: { status: 'confirmed', t: 1 } }).then(() => put(db.unauth, { q: [{ text: 'Gate?', t: 1 }] })), true);
+    await INV('#458 (3) the 199th entry, for the last of 40 items [gap today]', put(db.unauth, { punchDone: arrayUnion(done(839, { t: T0 + 900, note: 'x'.repeat(500), photoId: 'a'.repeat(64) })) }, 'pk458big'), true);
+    await INV('#458 (3) the 200th entry [gap today]', put(db.unauth, { punchDone: arrayUnion(done(839, { t: T0 + 901 })) }, 'pk458big'), true);
+    await G('a 201st entry', put(db.unauth, { punchDone: arrayUnion(done(839, { t: T0 + 902 })) }, 'pk458big'));
+    /* the builder's side of the same record */
+    await INV('#458 (3) builder republishes the packet with the open items as they are now', put(db.builder, { ctx: { phase: 'Finish', punch: [ctxRow(702)] }, createdBy: U.builder, expires: in30 }), true);
+    await INV_RULE('#458 (3) ... and the item no longer listed is refused', put(db.unauth, { punchDone: arrayUnion(done(701, { t: T0 + 400 })) }));
+    await INV('#458 (3) builder republishes 40 items', put(db.builder, { ctx: { punch: forty }, createdBy: U.builder }), true);
+    await INV('#458 (3) builder makes a packet with 40 items [create]', setDoc(doc(db.builder, 'packets/pk458new'), pkt({ ctx: { punch: forty } })), true);
+    await INV('#458 (3) builder makes a packet with no ctx at all', setDoc(doc(db.builder, 'packets/pk458plain'), { createdBy: U.builder, siteId: 'livePunch', expires: in30, resp: null }), true);
+    const B = (n, p) => INV_RULE('#458 (3) builder DENIED ' + n + ' [gap today]', p);
+    await B('writing the trade\'s finished list', put(db.builder, { punchDone: [], createdBy: U.builder }));
+    await INV_LOGIC_CREATE('#458 (3) builder DENIED making a packet that already says finished [gap today]', setDoc(doc(db.builder, 'packets/pk458fake'), pkt({ punchDone: [done(701)] })));
+    await B('41 punch items on a packet', put(db.builder, { ctx: { punch: forty.concat([ctxRow(1)]) }, createdBy: U.builder }));
+    await B('a punch item that carries more than the crew needs (its history)', put(db.builder, { ctx: { punch: [ctxRow(701, { edits: [] })] }, createdBy: U.builder }));
+    await B('an extra field on the last of 40 punch items', put(db.builder, { ctx: { punch: forty.slice(0, 39).concat([ctxRow(1, { crewPay: 100 })]) }, createdBy: U.builder }));
+    await B('a punch list that is not a list', put(db.builder, { ctx: { punch: { a: ctxRow(701) } }, createdBy: U.builder }));
+
+    /* (4) the homeowner's copy: calm words only, written by the server alone */
+    const lineHo = (d) => getDoc(doc(d, 'sites/livePunch/itemho/702'));
+    const REWORK = /wavy|Sent back|Wipe the tile|back|partial|edits|blocksFinal|Dean/;
+    await INV('#458 (4) homeowner reads their copy of a sent-back item: In progress, no send-back note, no rework, no age [gap today]', lineHo(db.client).then((s) => { const t = JSON.stringify(s.data());
+      must(s.data().data.calm === 'In progress' && !REWORK.test(t) && !('t' in s.data().data) && !t.includes(String(T0).slice(0, 6)), t); }), true);
+    await INV('#458 (4) homeowner lists their copies [gap today]', getDocs(collection(db.client, 'sites/livePunch/itemho')).then((r) => must(r.size === 3, 'saw ' + r.size)), true);
+    await INV('#458 (4) builder reads the homeowner\'s copy', lineHo(db.builder), true);
+    await INV('#458 (4) crew DENIED the homeowner\'s copy [gap today]', lineHo(db.sub), false);
+    await INV('#458 (4) stranger DENIED the homeowner\'s copy', lineHo(db.stranger), false);
+    for (const who of ['builder', 'sub', 'client']) {
+      await INV(`#458 (4) ${who} DENIED writing the homeowner's copy (the server alone)`, setDoc(doc(db[who], 'sites/livePunch/itemho/702'), { data: { id: '702', cap: 'x' } }), false);
+      await INV(`#458 (4) ${who} DENIED adding a homeowner copy`, setDoc(doc(db[who], 'sites/livePunch/itemho/799'), { data: { id: '799', cap: 'x' } }), false);
+      await INV(`#458 (4) ${who} DENIED deleting the homeowner's copy`, deleteDoc(doc(db[who], 'sites/livePunch/itemho/704')), false);
+    }
+    const hoQ = (d) => getDocs(query(collection(d, 'sites/livePunch/items'), where('data.see', 'array-contains', 'ho')));
+    await GAP('#458 (4): until settings/homeownerItems says copies: true (after punch list PR 3), a homeowner\'s phone still gets the whole shared item, send-back note included (the live app reads it there; rules cannot hide one field)',
+      getDoc(doc(db.client, 'sites/livePunch/items/702')).then((s) => must(/wavy/.test(JSON.stringify(s.data())), 'no note')).then(() => hoQ(db.client)), true);
+    const setSwitch = (v) => testEnv.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'settings/homeownerItems'), v));
+    await setSwitch({ copies: true });
+    await INV('#458 (4) switch on: homeowner DENIED the item with its send-back note [gap today]', getDoc(doc(db.client, 'sites/livePunch/items/702')), false);
+    await INV('#458 (4) switch on: homeowner DENIED listing the items [gap today]', hoQ(db.client), false);
+    await INV('#458 (4) switch on: homeowner still reads their copies', getDocs(collection(db.client, 'sites/livePunch/itemho')), true);
+    await INV('#458 (4) switch on: homeowner still adds a note', setDoc(doc(db.client, 'sites/livePunch/items/ho1'),
+      { data: { id: 'ho1', cap: 'x', by: 'Ana Ruiz', byUid: U.client, see: ['ho'] }, updatedAt: 1, updatedBy: 'dev-client' }), true);
+    await INV('#458 (4) switch on: homeowner still reads shared daily logs', getDocs(query(collection(db.client, 'sites/liveP/logs'), where('data.see', 'array-contains', 'ho'))), true);
+    await INV('#458 (4) switch on: crew still reads its items', getDocs(query(collection(db.sub, 'sites/livePunch/items'), where('data.see', 'array-contains', CW))), true);
+    await INV('#458 (4) switch on: builder still reads every item', getDocs(collection(db.builder, 'sites/livePunch/items')), true);
+    await INV('#458 (4) nobody turns the switch from a phone', setDoc(doc(db.builder, 'settings/homeownerItems'), { copies: false }), false);
+    await setSwitch({ copies: false });
+    await INV('#458 (4) switch off: homeowner reads the shared items as before', hoQ(db.client), true);
+
+    /* (5) proof photos from a packet link: live/sites/{house}/punch-proof/{token}/{photo}. Create once, builders only. */
+    if (HAS_ST) {
+      const img = Buffer.from('89504e470d0a1a0a', 'hex'), jpg = { contentType: 'image/jpeg' };
+      const path5 = (o) => `live/sites/${(o || {}).site || 'livePunch'}/punch-proof/${(o || {}).tok || PTOK}/${(o || {}).id || 'proof1'}`;
+      const up = (s, o, bytes, meta) => uploadBytes(ref(s, path5(o)), bytes || img, meta || jpg);
+      const S5 = (n, p, ok) => INV('#458 (5) ' + n, p, ok);
+      await S5('guest adds a proof photo on their packet link [gap today]', up(st.unauth), true);
+      await S5('a signed-in crew with the link adds one too [gap today]', up(st.sub, { id: 'proof2' }), true);
+      await S5('guest DENIED replacing a proof photo', up(st.unauth), false);
+      await S5('builder DENIED replacing a proof photo', up(st.builder), false);
+      await S5('guest DENIED deleting a proof photo', deleteObject(ref(st.unauth, path5())), false);
+      await S5('builder DENIED deleting a proof photo', deleteObject(ref(st.builder, path5())), false);
+      await S5('guest DENIED a PDF', up(st.unauth, { id: 'n1' }, img, { contentType: 'application/pdf' }), false);
+      await S5('guest DENIED a file that is not a photo', up(st.unauth, { id: 'n2' }, img, { contentType: 'text/html' }), false);
+      await S5('guest DENIED an SVG (it can carry script)', up(st.unauth, { id: 'n3' }, img, { contentType: 'image/svg+xml' }), false);
+      await S5('guest DENIED a type that only starts like a photo', up(st.unauth, { id: 'n4' }, img, { contentType: 'image/jpeg;x=text/html' }), false);
+      await S5('guest DENIED a photo over 10 MB', up(st.unauth, { id: 'n5' }, Buffer.alloc(10 * 1024 * 1024 + 1)), false);
+      await S5('guest DENIED an empty file', up(st.unauth, { id: 'n6' }, Buffer.alloc(0)), false);
+      await S5('guest DENIED an odd file name', up(st.unauth, { id: 'n7 (1).jpg' }), false);
+      await S5('guest DENIED a made-up token', up(st.unauth, { tok: 'pkNOPE' }), false);
+      await S5('guest DENIED putting it under another house', up(st.unauth, { site: 'liveB' }), false);
+      await S5('guest DENIED on an expired link', up(st.unauth, { tok: 'pk458dead' }), false);
+      await S5('guest DENIED on a revoked link', up(st.unauth, { tok: 'pk458rev' }), false);
+      await S5('guest DENIED on a deleted house\'s link', up(st.unauth, { tok: 'pk458del' }), false);
+      await S5('guest DENIED on a packet with no punch list', up(st.unauth, { tok: 'pk458none' }), false);
+      await S5('guest DENIED on a read-only house', up(st.unauth, { tok: 'pk458lock', site: 'punchLocked' }), false);
+      await S5('builder of the house opens a proof photo [gap today]', getBytes(ref(st.builder, path5())), true);
+      await S5('a second builder of the house opens it [gap today]', getBytes(ref(st.builder2, path5())), true);
+      await S5('builder of the house lists a packet\'s proof photos [gap today]', listAll(ref(st.builder, `live/sites/livePunch/punch-proof/${PTOK}`)).then((r) => must(r.items.length === 2, 'saw ' + r.items.length)), true);
+      for (const who of ['unauth', 'sub', 'client', 'stranger', 'otherBuilder']) {
+        await S5(`${who} DENIED opening a proof photo`, getBytes(ref(st[who], path5())), false);
+        await S5(`${who} DENIED listing proof photos`, listAll(ref(st[who], `live/sites/livePunch/punch-proof/${PTOK}`)), false);
+      }
+      /* an item's extra photos (photos[]) are ordinary shared photos: every member of the house opens each by name */
+      await S5('builder uploads an item\'s second photo', uploadBytes(ref(st.builder, 'live/sites/livePunch/photos/phB'), img, { contentType: 'image/png', customMetadata: { uploader: U.builder } }), true);
+      for (const who of ['builder', 'builder2', 'sub', 'client']) await S5(`${who} opens an item's second photo`, getBytes(ref(st[who], 'live/sites/livePunch/photos/phB')), true);
+      await S5('stranger DENIED an item\'s second photo', getBytes(ref(st.stranger, 'live/sites/livePunch/photos/phB')), false);
+    }
+  }
+
   /* ---------- report ---------- */
   await testEnv.cleanup();
   const bad = results.filter(r => !r.ok);
