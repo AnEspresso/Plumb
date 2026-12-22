@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.648.0 - Money table on a computer shows every line in full';
+const SIM_VERSION='2.649.0 - A crew packet link with no signal says so in about 4 seconds instead of 20';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -10200,6 +10200,47 @@ await (async function(){
   t('offline packet: a revoked packet is never saved',!store(dead)['plumb.packet.tokC']&&/no longer on the book/.test(dead.document.body.innerHTML));
   const big=await open('tokD',{fixture:mk({note:'x'.repeat(250000)})});
   t('offline packet: a huge packet is not stored',!store(big)['plumb.packet.tokD']);
+  /* N7 (#438): no signal and no saved copy. The page sat on Opening your packet… (or on a grey These dates work button) for the
+     whole 20 second wait before it said a word about signal. The signal line now comes up at about 4 seconds, on the real clock
+     with the real 20 second wait, and loading carries on behind it. get: what each read does (left out: Firebase never loaded). */
+  const hintRun=(tok,o)=>new Promise(res=>{
+    const r={at:-1,gone:-1,midOpening:false};let t0=0;
+    const dom=new JSDOM(PH,{runScripts:'dangerously',url:'https://sim.test/p.html?packet='+tok+(o.q||''),pretendToBeVisual:true,beforeParse(w){
+      t0=Date.now();
+      w.matchMedia=q=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
+      if(o.wait)w.__gpWaitMs=o.wait;
+      Object.keys(o.store||{}).forEach(k=>w.localStorage.setItem(k,o.store[k]));
+      if(o.get){const doc={get:()=>o.get(Date.now()-t0),onSnapshot:()=>()=>{}};
+        w.firebase={apps:[1],firestore:()=>({collection:()=>({doc:()=>doc})}),appCheck:()=>({activate(){},getToken:()=>Promise.reject(new Error('appCheck/fetch-status-error'))})};}
+    }});
+    const d=dom.window.document,iv=setInterval(()=>{const h=d.getElementById('gpHint');
+      if(h&&r.at<0){r.at=Date.now()-t0;r.said=h.textContent;r.role=h.getAttribute('role');r.midOpening=/Opening your packet/.test(d.getElementById('body').textContent);r.failed=/will not open/.test(d.getElementById('body').textContent);}
+      if(!h&&r.at>=0&&r.gone<0)r.gone=Date.now()-t0;},20);
+    setTimeout(()=>{clearInterval(iv);r.hints=d.querySelectorAll('#gpHint').length;r.text=d.getElementById('body').textContent;r.retry=!!d.getElementById('gpRetry');r.offline=!!d.getElementById('gpOffline');dom.window.close();res(r);},o.ms||5500);});
+  const dates='&h=1%20Polish%20Ln&t=Plumbing&s='+Date.now()+'&e='+(Date.now()+86400000);
+  const answer=()=>Promise.resolve({exists:true,data:()=>mk()}),never=()=>new Promise(()=>{});
+  const denied=()=>Promise.reject(Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'}));
+  const [hNone,hHang,hDates,hEnd,hLate,hFast,hDenied,hSaved]=await Promise.all([
+    hintRun('n7none',{}),
+    hintRun('n7hang',{get:never}),
+    hintRun('n7dates',{q:dates}),
+    hintRun('n7end',{q:dates,wait:4600}),
+    hintRun('n7late',{get:ms=>ms<3000?Promise.reject(Object.assign(new Error('offline'),{code:'unavailable'})):new Promise(r=>setTimeout(r,1700)).then(answer),ms:6500}),
+    hintRun('n7fast',{get:answer}),
+    hintRun('n7denied',{get:denied}),
+    hintRun('tokA',{get:never,store:st})
+  ]);
+  const about4=r=>r.at>=3500&&r.at<=5200,signal=r=>/needs a connection to open/.test(r.said||'')&&/bar of signal/.test(r.said||'')&&!/Try again/.test(r.said||'');
+  const js=r=>JSON.stringify(r).slice(0,300);
+  t('N7 no signal, no saved copy: the signal line shows at about 4 seconds, not 20',about4(hNone)&&signal(hNone)&&hNone.role==='status',js(hNone));
+  t('N7 no signal: the line sits with Opening your packet and loading carries on (nothing has failed yet)',hNone.midOpening&&hNone.failed===false&&hNone.hints===1&&/Opening your packet/.test(hNone.text)&&!/will not open/.test(hNone.text),js(hNone));
+  t('N7 one bar: a read that never answers gets the same line at about 4 seconds',about4(hHang)&&signal(hHang)&&hHang.midOpening,js(hHang));
+  t('N7 a link that already painted its dates gets the line too, and keeps the dates',about4(hDates)&&signal(hDates)&&/1 Polish Ln/.test(hDates.text),js(hDates));
+  t('N7 when the wait runs out the lasting line and Try again take over from the signal line',about4(hEnd)&&hEnd.gone>=hEnd.at&&hEnd.hints===0&&hEnd.retry,js(hEnd));
+  t('N7 a packet that arrives after the line opens normally and the line goes',about4(hLate)&&hLate.gone>hLate.at&&hLate.hints===0&&/from Sim Builder/.test(hLate.text),js(hLate));
+  t('N7 a normal load never shows the line',hFast.at===-1&&/from Sim Builder/.test(hFast.text),js(hFast));
+  t('N7 a slow security check has signal (the server is answering), so it is never told to find signal',hDenied.at===-1&&/Opening your packet/.test(hDenied.text),js(hDenied));
+  t('N7 a phone with a saved copy is never told the link needs a connection',hSaved.at===-1,js(hSaved));
   t('offline packet: p.html stays small and the service worker keeps the shell',fs.statSync(path.join(__dirname,'p.html')).size<50000&&/'p\.html'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
 })();
 
