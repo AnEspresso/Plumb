@@ -5,6 +5,12 @@
  *   label `hard`  -> opus / high      label `small` -> sonnet / medium      otherwise sonnet / high
  *   (both on: hard wins.) The brief is the issue title and body plus a pointer to the repo's own rules.
  *
+ * The body may also say it on lines of their own (any case, at the very start of a line, nothing else on the line):
+ *   Model: <one of MODELS>    Effort: low|medium|high    these two win over the labels and over Tier
+ *   Tier: hard|normal|small   read only with no Model or Effort line and no hard or small label:
+ *                             hard -> claude-opus-5-6 / high, normal -> sonnet / high, small -> sonnet / medium
+ * A value that is not on the list is ignored, as if the line were not there. So is a line inside an HTML comment.
+ *
  * As a command it reads ISSUE_NUMBER, ISSUE_TITLE, ISSUE_BODY and ISSUE_LABELS (JSON) from the
  * environment, never from the command line, so issue text can never be run as shell. It writes
  * model, effort, issue and prompt to $GITHUB_OUTPUT (or to the screen when that is not set).
@@ -12,8 +18,17 @@
 'use strict';
 const fs = require('fs');
 const crypto = require('crypto');
+// The lists claude-run.yml accepts, kept once (claudeIssuePlan.test.js holds them to the workflow).
+const { MODELS, EFFORTS } = require('./lib/longRunLedger.js');
 
 const MAX_BODY = 20000;
+const TIERS = { hard: ['claude-opus-5-6', 'high'], normal: ['sonnet', 'high'], small: ['sonnet', 'medium'] };
+
+/* The first `Key: value` line whose value is allowed, else ''. */
+function bodyLine(body, key, allowed) {
+  const re = new RegExp(`^${key}:[ \\t]*([A-Za-z0-9-]+)[ \\t\\r]*$`, 'gim');
+  return Array.from(body.matchAll(re), (m) => m[1].toLowerCase()).find((v) => allowed.includes(v)) || '';
+}
 
 function plan(issue) {
   const number = String(issue.number);
@@ -21,8 +36,16 @@ function plan(issue) {
   const names = (issue.labels || []).map((l) => String(l && l.name !== undefined ? l.name : l).toLowerCase());
   let model = 'sonnet';
   let effort = 'high';
+  // Read from the whole body, before it is cut for the prompt.
+  const meta = String(issue.body || '').replace(/<!--[\s\S]*?-->/g, '');
+  const askedModel = bodyLine(meta, 'Model', MODELS);
+  const askedEffort = bodyLine(meta, 'Effort', EFFORTS);
+  const tier = bodyLine(meta, 'Tier', Object.keys(TIERS));
   if (names.includes('hard')) { model = 'opus'; effort = 'high'; }
   else if (names.includes('small')) { model = 'sonnet'; effort = 'medium'; }
+  else if (tier && !askedModel && !askedEffort) [model, effort] = TIERS[tier];
+  model = askedModel || model;
+  effort = askedEffort || effort;
   const title = String(issue.title || '').replace(/\s+/g, ' ').trim() || `Issue ${number}`;
   let body = String(issue.body || '').trim();
   if (body.length > MAX_BODY) body = body.slice(0, MAX_BODY) + '\n\n[The issue text was cut here. Read the issue on GitHub if you need the rest.]';

@@ -14,6 +14,9 @@
  *                copy (unless the brief has the line "copy approved by Peter")
  *   Files part   firestore*.rules or storage*.rules | a path naming billing, stripe or payment | a path naming auth or
  *                signin | app/terms.html or app/privacy.html (legal copy; standalone unless the copy is approved)
+ *   body line    "Standalone: yes" or "Standalone: <reason>" (any case, at the start of a line), for an item with no
+ *                label or path that says so. "no", "false", "none" or nothing after the colon does not count, and neither
+ *                does a line inside an HTML comment. The typed reason is not repeated in the ledger or the digest.
  * Plain Node, no packages.
  */
 'use strict';
@@ -25,6 +28,7 @@ const CATEGORIES = [
   { key: 'rules', why: 'It changes the Firestore or Storage rules', labels: ['rules', 'firestore-rules', 'storage-rules'], path: /(^|\/)(firestore|storage)(-next)?\.rules$/i },
   { key: 'copy', why: 'It changes copy Peter has not approved', labels: ['copy'], path: /^app\/(terms|privacy)\.html$/i, unless: COPY_APPROVED },
 ];
+const STANDALONE_LINE = /^Standalone:[ \t]*(?!(?:no|false|none|n\/a)\b)\S/im;
 const PATH_RE = /[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+|[A-Za-z0-9_-]+\.rules\b/g;
 
 const labelNames = (labels) => (Array.isArray(labels) ? labels : []).map((l) => String(l && typeof l === 'object' ? l.name : l).trim().toLowerCase()).filter(Boolean);
@@ -32,7 +36,8 @@ function filesPart(body) {
   return String(String(body == null ? '' : body).split(/^#{1,6}\s+/m).find((x) => /^files?\b/i.test(x)) || '').replace(/^files?\b[^\n]*\n?/i, '');
 }
 
-/* '' or the reason, for one item: { title, body, labels }. The first matching category wins (billing, auth, rules, copy). */
+/* '' or the reason, for one item: { title, body, labels }. The first matching category wins (billing, auth, rules, copy),
+ * then the body line. */
 function standaloneWhy(issue) {
   const it = issue || {};
   const body = String(it.body == null ? '' : it.body);
@@ -45,6 +50,7 @@ function standaloneWhy(issue) {
     const byPath = paths.find((p) => c.path.test(p));
     if (byPath) return `${c.why} (${byPath}), so it is its own pull request and nothing is stacked on it.`;
   }
+  if (STANDALONE_LINE.test(body.replace(/<!--[\s\S]*?-->/g, ''))) return 'It is marked Standalone in the brief, so it is its own pull request and nothing is stacked on it.';
   return '';
 }
 
