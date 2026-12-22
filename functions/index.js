@@ -358,24 +358,8 @@ exports.onInviteClosed = onDocumentUpdated('invites/{code}', async (event) => {
   await dropPreview(event.params.code);
 });
 
-exports.onPacketReply = onDocumentWritten('packets/{token}', async (event) => {
-  const before = event.data.before.exists ? event.data.before.data() : null;
-  const after = event.data.after.exists ? event.data.after.data() : null;
-  const notice = push.packetNotice(before, after);
-  if (!notice) return;
-  const siteId = after && after.siteId;
-  if (!siteId) return;
-  const siteSnap = await db.collection('sites').doc(String(siteId)).get();
-  if (!siteSnap.exists) return;
-  /* #14 (batch 3): only a packet made by someone on that house pushes to its builders */
-  if (!push.packetCreatorOk(siteSnap.data() || {}, after)) {
-    try { console.warn(JSON.stringify({ severity: 'WARNING', message: 'onPacketReply: creator not on the house, no push', token: String(event.params.token || '').slice(0, 8) })); } catch (_) {}
-    return;
-  }
-  const uids = push.builderUids(siteSnap.data() || {});
-  if (!uids.length) return;
-  await deliver(uids, notice, String(siteId));
-});
+/* The handler lives in lib/push.js (packetReply), so its test runs it without the firebase-functions package. */
+exports.onPacketReply = onDocumentWritten('packets/{token}', (event) => push.packetReply(db, admin, event));
 
 /* #458 (the Balance Rule): the homeowner's copy of each item shared with them, without the send-back note, the history or
    how long it has been open (lib/homeownerItems.js). Dormant until settings/homeownerItems turns it on. Retried: the item

@@ -70,7 +70,14 @@ assert.strictEqual(P.reportNotice(null, 'u_fb7'), null);
   assert.strictEqual(n0.webpush.fcmOptions.link, 'https://siteplumb.com/app/?nk=report%3Au1', 'no house: the link carries the key only');
   const IDX = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
   assert.ok(/async function deliver\(uids, notice, siteId\)/.test(IDX), 'deliver takes the house');
-  ['onPacketReply', 'moneyPush', 'flagPush'].forEach(name => {
+  /* onPacketReply runs lib/push.js packetReply, which sends with the house itself (punchPush.test.js checks data.site) */
+  assert.ok(/exports\.onPacketReply = onDocumentWritten\([^\n]*push\.packetReply\(db, admin, event\)/.test(IDX), 'onPacketReply runs packetReply');
+  {
+    const PSRC = require('fs').readFileSync(require('path').join(__dirname, 'lib', 'push.js'), 'utf8');
+    const seg = PSRC.slice(PSRC.indexOf('async function packetReply'), PSRC.indexOf('/* 2.483.0'));
+    assert.ok(/sendPush\(admin, tokens, Object\.assign\(\{\}, notice, \{ site: String\(siteId\) \}\)\)/.test(seg), 'onPacketReply passes its house to the push');
+  }
+  ['moneyPush', 'flagPush'].forEach(name => {
     const i = IDX.indexOf(name); const seg = IDX.slice(i, i + 1800);
     assert.ok(/deliver\(uids, n(otice)?, (String\(siteId\)|event\.params\.siteId)\)/.test(seg), name + ' passes its house to deliver');
   });

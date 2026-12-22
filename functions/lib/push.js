@@ -109,6 +109,30 @@ async function sendPush(admin, tokens, notice) {
   return { sent: r.successCount || 0, failed: r.failureCount || 0 };
 }
 
+/* A sub replies on a packet (a question, a yes, new dates, or #458 an item marked finished): the house's builders get a
+   push. Called by index.js onPacketReply with the real Firestore and admin, and by punchPush.test.js with fakes, so the
+   test runs this exact code without the firebase-functions package. */
+async function packetReply(db, admin, event) {
+  const before = event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data.after.exists ? event.data.after.data() : null;
+  const notice = packetNotice(before, after);
+  if (!notice) return;
+  const siteId = after && after.siteId;
+  if (!siteId) return;
+  const siteSnap = await db.collection('sites').doc(String(siteId)).get();
+  if (!siteSnap.exists) return;
+  /* #14 (batch 3): only a packet made by someone on that house pushes to its builders */
+  if (!packetCreatorOk(siteSnap.data() || {}, after)) {
+    try { console.warn(JSON.stringify({ severity: 'WARNING', message: 'onPacketReply: creator not on the house, no push', token: String((event.params && event.params.token) || '').slice(0, 8) })); } catch (_) {}
+    return;
+  }
+  const uids = builderUids(siteSnap.data() || {});
+  if (!uids.length) return;
+  /* C9: the house the notice is about, so a tap opens it (the same as index.js deliver) */
+  const tokens = await tokensFor(db, uids);
+  return sendPush(admin, tokens, Object.assign({}, notice, { site: String(siteId) }));
+}
+
 /* 2.483.0: people on a house by role (members map: uid -> role or {role}) */
 function roleUids(site, want) {
   const out = []; const m = (site && site.members) || {};
@@ -177,4 +201,4 @@ function flagRecipients(site, byUid, on) {
   return (on ? moneyBuilderUids(site) : []).concat(roleUids(site, 'client')).filter(u => u !== byUid);
 }
 
-module.exports = { reportNotice, moneyRecipients, flagRecipients, builderUids, packetCreatorOk, packetNotice, tokensFor, sendPush, pushMessage, roleUids, moneyBuilderUids, audUids, moneyNotices, flagNotice, streetOf };
+module.exports = { packetReply, reportNotice, moneyRecipients, flagRecipients, builderUids, packetCreatorOk, packetNotice, tokensFor, sendPush, pushMessage, roleUids, moneyBuilderUids, audUids, moneyNotices, flagNotice, streetOf };

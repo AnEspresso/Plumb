@@ -1,9 +1,12 @@
 'use strict';
 /* #458 (punch list PR 2): a trade marks an item finished from its packet link and the house's builders get "Trade says
-   finished". The words (packetNotice), and the real onPacketReply end to end with a fake Firestore and a fake sender. */
+   finished". The words (packetNotice), and the real onPacketReply handler (lib/push.js packetReply) end to end with a fake
+   Firestore and a fake sender. The handler is loaded from lib/, as every other functions test does, because CI runs these
+   tests without functions/node_modules, so index.js (firebase-functions) cannot be required here. */
 const assert = require('assert');
-const Module = require('module');
-const { packetNotice } = require('./lib/push');
+const fs = require('fs');
+const path = require('path');
+const { packetNotice, packetReply } = require('./lib/push');
 
 const row = (id, text, room) => ({ id, room: room || 'Primary Bath', text, doneWhen: '', state: '', sentBackNote: '' });
 const base = { createdBy: 'uB', siteId: 's1', sub: 'Clearwater Plumbing', site: '12 Elm · Ferndale', bookingId: 'bk1', q: [], resp: null,
@@ -25,22 +28,22 @@ assert.ok(packetNotice(pk(), pk({ punchDone: [Object.assign({}, d1, { note: 'x'.
 assert.ok(/asked/.test(packetNotice(pk({ punchDone: [d1] }), pk({ punchDone: [d1], q: [{ text: 'Gate?', t: 1 }] })).title));
 assert.ok(/confirmed/.test(packetNotice(pk({ punchDone: [d1] }), pk({ punchDone: [d1], resp: { status: 'confirmed', t: 2 } })).title));
 
-/* end to end: the exported onPacketReply */
+/* index.js serves exactly this handler as onPacketReply, with the real Firestore and admin */
+const IDX = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+assert.ok(/exports\.onPacketReply = onDocumentWritten\('packets\/\{token\}', \(event\) => push\.packetReply\(db, admin, event\)\);/.test(IDX),
+  'index.js onPacketReply runs lib/push.js packetReply');
+
+/* end to end: the onPacketReply handler */
 const sent = [];
 const docs = {
   'sites/s1': { street: '12 Elm', members: { uB: 'builder', uB2: 'builder', uC: 'sub', uH: 'client' }, memberUids: ['uB', 'uB2', 'uC', 'uH'] },
 };
 ['uB', 'uB2', 'uC', 'uH'].forEach((u) => { docs['users/' + u] = { fcm: { ['token-of-' + u + '-long-enough']: 1 } }; });
 const ref = (p) => ({ get: async () => ({ exists: p in docs, data: () => docs[p] }) });
-const firestore = () => ({ collection: (c) => ({ doc: (id) => ref(c + '/' + id) }) });
-firestore.FieldValue = {};
-const fakeAdmin = { initializeApp() {}, firestore, messaging: () => ({ sendEachForMulticast: async (m) => { sent.push(m); return { successCount: m.tokens.length, failureCount: 0 }; } }) };
-const load = Module._load;
-Module._load = function (name) { return name === 'firebase-admin' ? fakeAdmin : load.apply(this, arguments); };
-const fns = require('./index.js');
-Module._load = load;
+const db = { collection: (c) => ({ doc: (id) => ref(c + '/' + id) }) };
+const fakeAdmin = { messaging: () => ({ sendEachForMulticast: async (m) => { sent.push(m); return { successCount: m.tokens.length, failureCount: 0 }; } }) };
 const snap = (d) => ({ exists: !!d, data: () => d });
-const reply = (b, a) => fns.onPacketReply.run({ params: { token: 'pk1' }, data: { before: snap(b), after: snap(a) } });
+const reply = (b, a) => packetReply(db, fakeAdmin, { params: { token: 'pk1' }, data: { before: snap(b), after: snap(a) } });
 
 (async () => {
   await reply(pk(), pk({ punchDone: [d1] }));
