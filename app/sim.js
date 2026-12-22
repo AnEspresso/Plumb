@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.639.0 - Clay is kept for blocked or overdue items, counts and waiting pills read in ink';
+const SIM_VERSION='2.640.0 - Money More is grouped: Actions, Reports and This house, with a real switch';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -3746,6 +3746,19 @@ $('openBudget()');
 t('Calderwood Money body still one primary', $("document.querySelectorAll('#budgetBody .btn-primary').length")===1);
 $('moneyMore()');
 t('More opens the choice sheet', el('choiceScrim').classList.contains('show')&&el('choiceBody').innerHTML.indexOf('Add a budget line')>=0&&el('choiceBody').innerHTML.indexOf('Send an invoice')>=0&&el('choiceBody').innerHTML.indexOf('Record a payment')>=0&&el('choiceBody').innerHTML.indexOf('Cost report')>=0);
+/* S6 (2026-12-20): the Money sheet asks one question, groups its rows, and the allowance credit is a real switch that keeps its state */
+const sw6=function(q){return $("(function(){var r=document.querySelector('#choiceBody [role=\"switch\"]');return "+q+";})()");};
+t('S6 More: sheet is titled What do you want to do?, with Actions, Reports and This house heads in that order', $("document.getElementById('choiceTitle').textContent")==='What do you want to do?'&&$("Array.from(document.querySelectorAll('#choiceBody .set-hd')).map(function(x){return x.textContent;}).join('|')")==='Actions|Reports|This house');
+t('S6 More: the switch is a role=switch row labeled Credit unused allowances with the approved subline and no On or Off suffix', sw6("r.querySelector('.row-title').textContent")==='Credit unused allowances'&&sw6("r.querySelector('.row-sub').textContent")==='If an item comes in under allowance, the homeowner gets the difference as a credit. Applies to this house only.'&&$("/: (On|Off)/.test(document.getElementById('choiceBody').textContent)")===false);
+t('S6 More: the switch row sits under This house and the report rows sit under Reports', $("(function(){var ps=document.querySelectorAll('#choiceBody .own-panel');return ps.length===3&&!!ps[2].querySelector('[role=\"switch\"]')&&ps[1].textContent.indexOf('Download costs for your accountant')>=0&&ps[0].textContent.indexOf('Record a payment')>=0&&ps[1].textContent.indexOf('Record a payment')<0;})()")===true);
+{const was=$("houseCreditsAllowances(P())");
+ sw6("r.click()");
+ t('S6 More: tapping the switch flips the house setting, keeps the sheet open and moves the switch', $("houseCreditsAllowances(P())")===!was&&el('choiceScrim').classList.contains('show')&&sw6("r.getAttribute('aria-checked')")===String(!was)&&sw6("r.querySelector('.toggle').classList.contains('on')")===!was);
+ $('closeChoice()');$('moneyMore()');
+ t('S6 More: reopening the sheet shows the saved switch state', sw6("r.getAttribute('aria-checked')")===String(!was));
+ sw6("r.click()");
+ t('S6 More: tapping again restores the setting', $("houseCreditsAllowances(P())")===was&&sw6("r.getAttribute('aria-checked')")===String(was));
+}
 $('closeChoice()');
 $('closeBudget()');
 $('showOverview()');
@@ -5075,7 +5088,7 @@ S('allowances');
   t('a negative allowance is refused, with the toast',$("P().selections.length")===nb&&$("JSON.stringify(window._simToasts)")===JSON.stringify(['No minus sign. Pick credit instead.']),$("JSON.stringify(window._simToasts)"));$("closeAddSel()");
   /* clean up so nothing here leaks into later runs */
   $("(function(){var p=P();p.selections=p.selections.filter(function(x){return String(x.item||'').indexOf('Sim ')!==0||x.item==='Sim skylight — fixed';});p.invoices=p.invoices.filter(function(v){return v.id!=='inv_sim';});delete p.allowanceCredit;})()");
-  t('wording: Agency\u2019s allowance strings, curly apostrophes',SRC.indexOf('Leave blank if this item has no allowance.')<0&&SRC.indexOf('Put 0 if there\u2019s no upgrade or credit on this item.')>=0&&SRC.indexOf("Put 0 if there's no upgrade")<0&&SRC.indexOf('No allowance on this item?')<0&&SRC.indexOf('For this house only. If the price comes in under the allowance, the homeowner gets the difference as a credit.')>=0&&SRC.indexOf('If an item costs less than its allowance')<0&&SRC.indexOf("can\u2019t be less than $0.")>=0&&SRC.indexOf("can't be less than")<0&&SRC.indexOf("homeowner\u2019s price for this item")<0&&SRC.indexOf('What the homeowner pays for it. Not your cost.')>=0&&SRC.indexOf('Leave blank for a plain upgrade')<0&&SRC.indexOf('need to be amounts of')<0);
+  t('wording: Agency\u2019s allowance strings, curly apostrophes',SRC.indexOf('Leave blank if this item has no allowance.')<0&&SRC.indexOf('Put 0 if there\u2019s no upgrade or credit on this item.')>=0&&SRC.indexOf("Put 0 if there's no upgrade")<0&&SRC.indexOf('No allowance on this item?')<0&&SRC.indexOf('For this house only. If the price comes in under the allowance, the homeowner gets the difference as a credit.')<0&&SRC.indexOf('If an item comes in under allowance, the homeowner gets the difference as a credit. Applies to this house only.')>=0&&SRC.indexOf('If an item costs less than its allowance')<0&&SRC.indexOf("can\u2019t be less than $0.")>=0&&SRC.indexOf("can't be less than")<0&&SRC.indexOf("homeowner\u2019s price for this item")<0&&SRC.indexOf('What the homeowner pays for it. Not your cost.')>=0&&SRC.indexOf('Leave blank for a plain upgrade')<0&&SRC.indexOf('need to be amounts of')<0);
 })();
 
 /* ════ R-1 ALLOWANCES · PR 2 (2.456.0) ════
@@ -9666,13 +9679,14 @@ try{
     const rowsN=[...b.querySelectorAll('[data-choice]')];
     const kids=[...b.children];
     const panel=b.querySelector(':scope > .own-panel');
-    t('2.568.0 chooser ('+who+'): the rows sit in ONE white panel (own-panel), nothing else loose in the body',rowsN.length>0&&kids.length===1&&!!panel&&rowsN.every(r=>r.parentElement===panel),kids.length+' kids, '+rowsN.length+' rows');
-    t('2.568.0 chooser ('+who+'): every row has the SVG chevron span and no text chevron',rowsN.every(r=>{const c=r.querySelector('.row-chev');return c&&c.getAttribute('aria-hidden')==='true'&&c.textContent==='';})&&!/›|&rsaquo;|›/.test(b.innerHTML),b.innerHTML.slice(0,120));
+    const grouped=kids.some(k=>k.classList.contains('set-hd'));   /* S6: a grouped chooser is small heads each over its own panel */
+    t('2.568.0 chooser ('+who+'): the rows sit in ONE white panel (own-panel), nothing else loose in the body',rowsN.length>0&&(grouped?kids.every(k=>k.classList.contains('set-hd')||k.classList.contains('own-panel')):kids.length===1&&!!panel)&&rowsN.every(r=>r.parentElement.classList.contains('own-panel')&&r.parentElement.parentElement===b),kids.length+' kids, '+rowsN.length+' rows');
+    t('2.568.0 chooser ('+who+'): every row has the SVG chevron span and no text chevron',rowsN.every(r=>{if(r.classList.contains('ch-sw'))return r.getAttribute('role')==='switch'&&!r.querySelector('.row-chev')&&r.querySelector('.toggle').getAttribute('aria-hidden')==='true';const c=r.querySelector('.row-chev');return c&&c.getAttribute('aria-hidden')==='true'&&c.textContent==='';})&&!/›|&rsaquo;|›/.test(b.innerHTML),b.innerHTML.slice(0,120));
     t('2.568.0 chooser ('+who+'): a sub line uses the standard row-sub, not the old small grey text',![...b.querySelectorAll('.row-main > div:not(.row-title)')].some(x=>!x.classList.contains('row-sub'))&&!b.querySelector('.fs-xs'));
   };
   // real callers
   $('openBudget()');$('moneyMore()');chk('Money More');
-  t('2.568.0 chooser: Money More is still titled Money with its rows and Done',el('choiceTitle').textContent==='Money'&&el('choiceBody').textContent.indexOf('Add a budget line')>=0&&el('choiceBody').textContent.indexOf('Download costs for your accountant')>=0&&D.querySelector('#choiceScrim .leave-bar button').textContent.trim()==='Done');
+  t('2.568.0 chooser: Money More is titled What do you want to do? (S6) with its rows and Done',el('choiceTitle').textContent==='What do you want to do?'&&el('choiceBody').textContent.indexOf('Add a budget line')>=0&&el('choiceBody').textContent.indexOf('Download costs for your accountant')>=0&&D.querySelector('#choiceScrim .leave-bar button').textContent.trim()==='Done');
   // tapping a row still runs its action and closes the sheet (behaviour unchanged)
   $("window.__chHit=0;openChoice({title:'x',items:[{label:'a',fn:function(){window.__chHit++;}}]})");
   D.querySelector('#choiceBody [data-choice]').click();
@@ -9691,7 +9705,7 @@ try{
   $('closeChoice()');
   // shared path, by source: openChoice is the only writer of #choiceBody, and it builds the panel
   const ocSrc=$("String(openChoice)");
-  t('2.568.0 chooser: openChoice builds the own-panel and the SVG chevron span',/class="own-panel"/.test(ocSrc)&&/class="row-chev" aria-hidden="true"/.test(ocSrc)&&!/rsaquo|\\u203a|›/.test(ocSrc));
+  t('2.568.0 chooser: openChoice builds the own-panel and the SVG chevron span',/class="own-panel"/.test(ocSrc)&&/class="row-chev" aria-hidden="true"/.test(ocSrc+$("String(choiceRowHTML)"))&&!/rsaquo|\\u203a|›/.test(ocSrc));
   t('2.568.0 chooser: no other code writes into #choiceBody',(SRC.match(/getElementById\('choiceBody'\)/g)||[]).length===1&&(SRC.match(/id="choiceBody"/g)||[]).length===1);
   // the panel look exists for both owner scopes the sheet is used in
   const CSSALL=(SRC.match(/<style[\s\S]*?<\/style>/g)||[]).join('\n');
@@ -9795,7 +9809,7 @@ try{
   t('2.571.0 Workbench line, live: Connected · company · Live',/Connected<\/b> · Hollis Homes LLC · <span class="nw">Live<\/span> /.test(hl)&&!/Sandbox/.test(hl),hl.slice(0,160));
   const hn=line({connected:false,env:'sandbox'}),hnl=line({connected:false,env:'production'}),h0=line(null);
   t('2.571.0 Workbench line, not connected: Connect QuickBooks, then the server mode',/>Connect QuickBooks<\/button><div class="mt-2">Sandbox \(test company\)<\/div>/.test(hn)&&/>Connect QuickBooks<\/button><div class="mt-2">Live<\/div>/.test(hnl)&&/>Connect QuickBooks<\/button>$/.test(h0),[hn,hnl,h0].join(' | ').slice(0,200));
-  t('2.571.0 Money More row keeps its label and says where the costs go',/items\.push\(\{label:'Send new costs to QuickBooks',sub:qbSendSub\(_qbState\),fn:qbExportNow\}\)/.test(SRC)&&$("qbSendSub({env:'sandbox',company:'Sandbox Company US 066d'})")===$("QB_SANDBOX_SUB")&&$("QB_SANDBOX_SUB")==='Goes to the QuickBooks test company (sandbox), not your real books.'&&$("qbSendSub({env:'production',company:'Hollis Homes LLC'})")==='To Hollis Homes LLC.'&&$("qbSendSub({env:'production'})")==='');
+  t('2.571.0 Money More row keeps its label and says where the costs go',/items\.push\(\{group:A,label:'Send new costs to QuickBooks',sub:qbSendSub\(_qbState\),fn:qbExportNow\}\)/.test(SRC)&&$("qbSendSub({env:'sandbox',company:'Sandbox Company US 066d'})")===$("QB_SANDBOX_SUB")&&$("QB_SANDBOX_SUB")==='Goes to the QuickBooks test company (sandbox), not your real books.'&&$("qbSendSub({env:'production',company:'Hollis Homes LLC'})")==='To Hollis Homes LLC.'&&$("qbSendSub({env:'production'})")==='');
   await $(`(async function(){var keep=fnCall;fnCall=function(){return Promise.resolve({ok:false,reason:'not-connected'});};_qbState={connected:true,env:'sandbox'};await qbExportNow();window.__t571=document.getElementById('toast').textContent;window.__t571s=_qbState;fnCall=keep;return true;})()`);
   t('2.571.0 an export the server calls not-connected shows the toast and drops the stale connected state',$("window.__t571")==='Connect QuickBooks first (Settings → QuickBooks)'&&$("window.__t571s")===null,$("window.__t571"));
   $("delete window.__t571;delete window.__t571s;true");

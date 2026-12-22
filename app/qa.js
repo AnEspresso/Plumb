@@ -496,6 +496,32 @@ async function tappable(page,sel){
     const txt=(document.getElementById('choiceBody')||{}).innerText||'';
     return txt.indexOf('Cost report')>=0&&txt.indexOf('Add a budget line')>=0&&txt.indexOf('Download costs for your accountant')>=0;
   }));
+  /* S6: the Money More sheet asks one question, groups its rows, and the allowance credit is a real switch that keeps its state */
+  t('Money More is titled What do you want to do? with Actions, Reports and This house', await page.evaluate(()=>{
+    const heads=Array.from(document.querySelectorAll('#choiceBody .set-hd')).map(x=>x.textContent);
+    return document.getElementById('choiceTitle').textContent==='What do you want to do?'&&heads.join('|')==='Actions|Reports|This house';
+  }));
+  t('Money More has a real switch for Credit unused allowances, at least 48px tall, with its subline', await page.evaluate(()=>{
+    const r=document.querySelector('#choiceBody [role="switch"]');if(!r)return false;
+    const b=r.getBoundingClientRect();
+    return r.querySelector('.row-title').textContent==='Credit unused allowances'&&b.height>=48&&b.width>=48&&!/: (On|Off)/.test(document.getElementById('choiceBody').textContent)&&r.querySelector('.row-sub').textContent==='If an item comes in under allowance, the homeowner gets the difference as a credit. Applies to this house only.';
+  }));
+  const was6=await page.evaluate(()=>document.querySelector('#choiceBody [role="switch"]').getAttribute('aria-checked'));
+  const tapSwitch6=async()=>{
+    await page.click('#choiceBody [role="switch"]');
+    await new Promise(r=>setTimeout(r,200));
+    /* approved items on the house ask first (creditSwitch): answer the confirm like a builder would */
+    if(await page.evaluate(()=>document.getElementById('confirmScrim').classList.contains('show'))){await page.click('#ocGo');await new Promise(r=>setTimeout(r,200));}
+  };
+  await tapSwitch6();
+  t('Money More switch flips, stays open, and the house keeps the setting after the sheet is reopened', await page.evaluate((was)=>{
+    const now=document.querySelector('#choiceBody [role="switch"]').getAttribute('aria-checked');
+    if(now===was||!document.getElementById('choiceScrim').classList.contains('show'))return false;
+    closeChoice();moneyMore();
+    return document.querySelector('#choiceBody [role="switch"]').getAttribute('aria-checked')===now&&String(houseCreditsAllowances(P()))===now;
+  },was6));
+  await tapSwitch6();
+  t('Money More switch goes back to where it started', await page.evaluate((was)=>document.querySelector('#choiceBody [role="switch"]').getAttribute('aria-checked')===was,was6));
   await page.evaluate(()=>closeChoice());
   await shot(page,'07-p8-budget');
   await page.evaluate(()=>closeBudget());
