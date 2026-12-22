@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.646.0 - Next month days on the Schedule are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap';
+const SIM_VERSION='2.647.0 - Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -3905,7 +3905,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
   const OB=O.split('</style>')[0].replace(/\s+/g,' ');
   const FN=$("String(openFieldNote)");
-  t('2.546.0 field notes: the kind chips are 48px taps with 12px corners, a filled black selected chip (2.569.0: the i is now a line icon with a 48px hit area, checked in its own section)', /body\.own #fieldKindChips \.chip\{height:48px;min-height:48px;[^}]*border-radius:12px/.test(OB)&&/body\.own #fieldKindChips \.chip\.on\{background:var\(--ink\)/.test(OB));
+  t('2.546.0 field notes: the kind chips are 48px taps with 12px corners, a filled black selected chip (2.569.0: the i is now a line icon with a 48px hit area, checked in its own section)', /\n\.chip\{[^}]*min-height:var\(--tap\)[^}]*border-radius:var\(--r-btn\)/.test(SRC)&&/--r-btn:12px/.test(SRC)&&/--tap:48px/.test(SRC)&&/\n\.chip\.on\{background:var\(--ink\)/.test(SRC)&&!/#fieldKindChips \.chip(\.on)?\{[^}]*(border-radius|background)/.test(OB));   /* S8 (#436): from the one shared .chip rule now, never restated for this row */
   t('2.546.0 field notes: inputs, the photo box and flag rows are white with firm rules; Cancel and Send keep their words', /body\.own #sheet \.photo-drop\{background:#fff;/.test(OB)&&/body\.own #sheet \.ti,body\.own #sheet \.sheet-select\{background:#fff;/.test(OB)&&FN.indexOf("'Field Notes'")>=0&&FN.indexOf("'Send'")>=0&&FN.indexOf("'Cancel'")>=0);
 }
 /* ── 2.548.0 Agency copy follow-up (word for word) ── */
@@ -4043,7 +4043,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   $("document.body.classList.add('own')");
   t('2.551.0 sweep: the cost report and the upgrades ledger are white panels, ink and 14px minimum', has(/body\.own #ledgerBody,body\.own #jcBody\{background:#fff;border:1px solid var\(--line\);border-radius:16px/)&&has(/body\.own #jcBody \.jc-name b\{font-size:var\(--t-lg\)/)&&has(/body\.own #ledgerBody \.ld-sec\{font-family:var\(--f-serif\)/));
   t('2.551.0 sweep: cream boxes (invite code, forwarding address, inspection and sign-off cards, crew detail) are white panels', has(/body\.own #infoBody \.code-box,body\.own #infoBody \.bg-surface-2,body\.own \.ii-doc,body\.own \.so-sig,body\.own \.jc-inbox,body\.own #infoBody \.copy-chip\{background:#fff;border:1px solid var\(--line\)/)&&has(/body\.own \.sd-card\{background:#fff;border-radius:16px/)&&has(/body\.own \.sd-row\{padding:14px 16px;min-height:48px/));
-  t('2.551.0 sweep: small taps reach 48px (day Text this link, crew phone link, daily-log pins, plan-next plus, Edit entry photo and more chips)', has(/body\.own #dayBody \.btn-quiet\{[^}]*min-height:48px/)&&has(/body\.own \.sd-v a\{[^}]*min-height:48px/)&&has(/body\.own #pktLogScrim \.pkt-pin\{width:48px;height:48px;border-radius:12px/)&&has(/body\.own #schedScrim \.subrow \.rm\{min-width:48px;min-height:48px/)&&has(/body\.own #recScrim \.chip\.more\{min-width:48px/)&&has(/body\.own \.rec-photo:not\(\.has-img\)\{(?=[^}]*min-height:48px)(?=[^}]*border-radius:12px)/));
+  t('2.551.0 sweep: small taps reach 48px (day Text this link, crew phone link, daily-log pins, plan-next plus, Edit entry photo and more chips)', has(/body\.own #dayBody \.btn-quiet\{[^}]*min-height:48px/)&&has(/body\.own \.sd-v a\{[^}]*min-height:48px/)&&has(/body\.own #pktLogScrim \.pkt-pin\{width:48px;height:48px;border-radius:12px/)&&has(/body\.own #schedScrim \.subrow \.rm\{min-width:48px;min-height:48px/)&&has(/\.chip\.more\{min-width:var\(--tap\)/)&&!has(/\.chip\.more\{min-width:44px/)&&has(/body\.own \.rec-photo:not\(\.has-img\)\{(?=[^}]*min-height:48px)(?=[^}]*border-radius:12px)/));
   t('2.551.0 sweep: the template pager and Back to Categories use the line chevron, not ← text', /ICON\.chevL\+' '\+esc\(_prev\)/.test(SRC)&&/ICON\.chevL\+' Back to Categories<\/button>/.test(SRC)&&SRC.indexOf('>← Back to Categories')<0&&SRC.indexOf('>← \'+esc(_prev)')<0);
   t('2.551.0 sweep: the day sheet rows sit in one white panel on the owner book and are left alone elsewhere', /el\.innerHTML=ownRowPanels\(h\);\}/.test(SRC)&&/function ownRowPanels\(h\)\{[\s\S]*?classList\.contains\('own'\)\)return h;/.test(SRC));
   t('2.551.0 sweep: every new rule is scoped to body.own (crew, homeowner, guest and sign-in are untouched)', (function(){const seg=SRC.split('/* 2.551.0 Install packet')[1].split('/* Report a problem')[0].replace(/\/\*[\s\S]*?\*\//g,'');return seg.split('\n').filter(l=>/^[a-z.#]/.test(l)&&l.indexOf('{')>0).every(l=>/^body\.own /.test(l));})());
@@ -12215,6 +12215,49 @@ await (async function(){
   await wait(400);
   $("history.pushState=__c8.orig;delete window.__c8;true");
   t('C8 the guard did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/BackGuard|closeTopLayer|pushState/),$("__thrown.slice(-3).join('|')"));
+})();
+
+S('S8 crew Field Notes and the one shared chip (#436)');
+await (async function(){
+  /* The crew's capture sheet said "Post an update" with no labels, while the house door and the builder's sheet said Field Notes. One
+     painter (fnPaintCapture) now draws both, and a crew's label is saved the way the builder's is. */
+  const J=x=>JSON.parse($("JSON.stringify("+x+")"));
+  const keep=$("JSON.stringify({s:state.session,a:state.activeId,sub:subSel})");
+  $("(function(){resetSheet();state.session={role:'subs',name:'Timberline Framing'};subCapture('p2');return true;})()");
+  const names=()=>J("[...document.querySelectorAll('#fieldKindChips .chip')].map(function(c){return c.textContent;})");
+  const rows=()=>J("[...document.querySelectorAll('#fieldKindHint > div')].filter(function(d){return !d.hidden;}).map(function(d){return d.querySelector('b').textContent;})");
+  const shownEl=id=>el(id).style.display!=='none';
+  t('S8 crew sheet: the title is Field Notes and the button is Send to builder',el('sheetTitle').textContent==='Field Notes'&&el('saveBtn').textContent==='Send to builder',el('sheetTitle').textContent+'|'+el('saveBtn').textContent);
+  t('S8 crew sheet: the labels are Note, Leak and Damage, and they show',names().join()==='Note,Leak,Damage'&&shownEl('fieldKindChips')&&shownEl('fieldKindLbl'),names().join());
+  t('S8 crew sheet: the i panel explains only those three labels',rows().join()==='Note,Leak,Damage',rows().join());
+  t('S8 crew sheet: the room chips stay, and the packet, open item and homeowner controls stay hidden',shownEl('areaChips')&&!shownEl('crewSelect')&&!shownEl('sheetShareRow')&&el('flag').closest('.flagrow').style.display==='none');
+  t('S8 crew sheet: the line no longer says every update lands in Needs you (a Note does not)',!/Needs you/.test(el('sheetSub').textContent),el('sheetSub').textContent);
+  /* what is saved. Every note still goes through Data.addItem, once, on the crew's own house */
+  $("window.__s8={n:0,orig:Data.addItem};Data.addItem=function(it){__s8.n++;__s8.pid=state.activeId;return __s8.orig.call(Data,it);};true");
+  const send=(kind,cap,pick)=>{$("(function(){resetSheet();subCapture('p2');"+(kind?"pickFieldKind('"+kind+"');":"")
+    +(pick?"pickChip([...document.querySelectorAll('#areaChips .chip')].find(function(c){return c.dataset.area==='"+pick+"';}));":"")
+    +"document.getElementById('caption').value="+JSON.stringify(cap)+";save();return true;})()");return J("state.projects.find(function(p){return p.id==='p2';}).items[0]");};
+  const n1=send('','S8 plain update','');
+  t('S8 crew: an update with no label tapped is saved as it always was (not an open item, Whole House), plus the Note label',n1.cap==='S8 plain update'&&n1.issue===false&&!('status' in n1)&&n1.area==='Whole House'&&n1.crew===''&&n1.share===false&&n1.fieldKind==='note',JSON.stringify(n1));
+  const n2=send('leak','S8 drip at the sink','Kitchen');
+  t('S8 crew: a Leak is an open item that keeps its label and its room',n2.issue===true&&n2.status==='open'&&n2.fieldKind==='leak'&&n2.area==='Leak \u00b7 Kitchen'&&n2.share===false,JSON.stringify(n2));
+  t('S8 crew: each Send is one saved note on that house, through the same save the app always used',$("__s8.n")===2&&$("__s8.pid")==='p2',$("__s8.n")+' '+$("__s8.pid"));
+  $("Data.addItem=__s8.orig;delete window.__s8;true");
+  $("state.session={role:'builder',name:'You'};true");
+  const need=J("_nyIssues(state.projects.filter(function(p){return p.id==='p2';})).filter(function(x){return /S8 /.test(x.line);}).map(function(x){return x.kind+': '+x.line;})");
+  t('S8 builder: the crew Leak is in Needs you under its label, the plain Note is not',need.length===1&&need[0]==='Leak: S8 drip at the sink',JSON.stringify(need));
+  /* the builder's own sheets are as they were */
+  $("resetSheet();openFieldNote();true");
+  t('S8 builder: Field Notes keeps its five labels and all five lines of the i panel',names().join()==='Note,Leak,Damage,Decision,Punch'&&rows().length===5&&el('saveBtn').textContent==='Send',names().join()+' '+rows().length);
+  $("resetSheet();openSheet(false);true");
+  t('S8 builder: New entry has no labels',!shownEl('fieldKindChips')&&!shownEl('fieldKindLbl')&&el('sheetTitle').textContent==='New entry');
+  $("closeSheet();resetSheet();(function(){var p=state.projects.find(function(x){return x.id==='p2';});p.items=p.items.filter(function(i){return !/^S8 /.test(i.cap||'');});var k="+keep+";state.session=k.s;state.activeId=k.a;subSel=k.sub;return true;})()");
+  await new Promise(x=>setTimeout(x,450));
+  /* the lever: a chip's corners and height come from .chip alone. A joined track (calendar tabs, document filter) is a segmented control, not a chip group. */
+  const css=[...SRC.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]*\.chip(?![\w-])[^{}]*)\{([^{}]*)\}/g)].filter(m=>!/cal-ctrl|#docFilters/.test(m[1]));
+  const round=css.filter(m=>/border-radius/.test(m[2]));
+  t('S8 one chip: exactly one rule sets chip corners, and it is the 12px token',round.length===1&&round[0][1].trim()==='.chip'&&/border-radius:var\(--r-btn\)/.test(round[0][2]),round.map(m=>m[1].trim()).join(' | '));
+  t('S8 one chip: no chip rule is smaller than the 48px tap size',css.every(m=>!/(^|;)\s*(min-)?(height|width):\s*([1-9]|[1-3]\d|4[0-7])px/.test(m[2])));
 })();
 
 S('A8 a half-typed Field Note survives Back and a tap outside');
