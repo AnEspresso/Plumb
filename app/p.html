@@ -108,7 +108,7 @@ div.ok.warn::before{background:var(--clay)}
 .spec-kv{display:flex;justify-content:space-between;gap:var(--s-3);font-size:var(--t-sm);padding:var(--s-1) 0}
 .spec-kv .k{color:var(--ink-3)}
 .spec-kv .v{font-weight:600;text-align:right}
-.spec-kv .gap{color:var(--clay-ink);font-style:italic}
+.spec-kv .gap{color:var(--ink-2)}
 .rem{display:flex;align-items:center;gap:var(--s-3);min-height:var(--tap);font-size:var(--t-sm);color:var(--ink-2)}
 .rem input{width:24px;height:24px;min-height:0;accent-color:#1B1916}
 .btn[disabled]{opacity:.45;pointer-events:none}
@@ -347,7 +347,7 @@ function paint(){
     h+='<div class="sec"><h2>Install specs</h2></div>';
     h+=g.specs.map(function(sel){
       var rows=(sel.rows||[]).map(function(r){return r.gap
-        ?'<div class="spec-kv"><span class="k">'+esc(r.k)+'</span><span class="v gap">awaiting '+esc(r.gap)+"</span></div>"
+        ?'<div class="spec-kv"><span class="k">'+esc(r.k)+'</span><span class="v gap">To be confirmed</span></div>'
         :'<div class="spec-kv"><span class="k">'+esc(r.k)+'</span><span class="v">'+esc(r.v)+"</span></div>";}).join("");
       return '<div class="row"><div class="row-main"><div class="row-title">'+esc(sel.item||"(unspecified)")+'</div><div class="row-sub">'+esc(sel.cat||"")+(sel.room?" \u00b7 "+esc(sel.room):"")+"</div>"+rows+"</div></div>";
     }).join("");
