@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.649.1 - Top of the installed app sits right under the status bar';
+const SIM_VERSION='2.649.2 - Example bar fits wider phones';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -11036,6 +11036,9 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
   /* 4 · the controls found under 44px carry an invisible tap area (qa-tapsize.js measures it in a real browser; a button needs 48px, only a named tight grid may stop at 44) */
   t('run 5 · the tap-area rule exists, and the Example bar and the selection status dots use it, and Void payment is a full-width 48px row',
     /\.hit44::after\{content:"";position:absolute;top:var\(--ht,-17px\)/.test(SRC)&&(SRC.match(/class="hit44" data-r=/g)||[]).length===3&&/class="exc-reset hit44"/.test(SRC)&&/class="exc-exit hit44"/.test(SRC)&&/<div class="dot hit44">\$\{chk\}<\/div>/.test(SRC)&&/<button class="add-sub-btn mt-2 c-clay btn btn-secondary" onclick="invVoidPayment\([^>]*>Void payment<\/button>/.test(SRC)&&!/class="hit44[^"]*"[^>]*>Void payment/.test(SRC));
+  /* #450: the one-row Example bar needs about 700px, so below 760 it drops the label and gives the Zoom link its own row (qa-tapsize.js measures the fit) */
+  t('#450 the Example bar wraps and drops its label below 760px, so Exit stays on an iPhone Pro Max screen',
+    /@media\(max-width:759px\)\{\.exc-k\{display:none;\}\s*\.exc-banner\{flex-wrap:wrap;/.test(SRC));
   t('C13 the homeowner Hide and the crew calendar month buttons carry the tap area (qa-tapsize.js measures them)',
     /class="sec-act hit44" onclick="toggleClientMoney\(\)"/.test(SRC)&&/<button class="hit44" onclick="calNav\(-1\)">/.test(SRC)&&/<button class="today hit44" onclick="calToday\(\)">/.test(SRC)&&/<button class="hit44" onclick="calNav\(1\)">/.test(SRC));
   /* Duet North Star follow-up 1: buttons and primary actions are held to 48px; the 44px floor is only for the named tight grids */
