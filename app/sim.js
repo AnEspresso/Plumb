@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.650.0 - Punch list close-out in Field Notes, House issues, Needs you and the House Record';
+const SIM_VERSION='2.651.0 - Trades mark punch items finished from their link or the app, and builders share a trade list';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -2036,7 +2036,7 @@ t('D-7: no-phone line is the new sentence', SRC.indexOf("No phone number for '+w
 t('D-7: with a phone, Text this link opens sms: directly, no share sheet, no copy toast', $("(function(){const oS=window._openSms,oT=window.toast,oC=window.copyTextNow;const had=Object.getOwnPropertyDescriptor(navigator,'share');let sms='',shared=0,toasts=0,copied=0;window._openSms=u=>{sms=u;};window.toast=()=>{toasts++;};window.copyTextNow=()=>{copied++;return Promise.resolve();};Object.defineProperty(navigator,'share',{configurable:true,value:()=>{shared++;return Promise.resolve();}});window._pkLastShare={msg:'Hi there',phone:'(248) 555-0134',who:'Clearwater'};pkDoShare();const a=sms==='sms:2485550134?&body=Hi%20there'&&shared===0&&toasts===0&&copied===0;sms='';window._pkLastShare={msg:'Hi',phone:'',who:'X'};pkDoShare();const b=sms===''&&shared===1;window._openSms=oS;window.toast=oT;window.copyTextNow=oC;if(had)Object.defineProperty(navigator,'share',had);else delete navigator.share;return a&&b;})()"));
 t('packet share keeps the link', SRC.indexOf('function pkDoShare')>=0&&SRC.indexOf('Text this link')>=0);
 t('new packet links point at the light page', SRC.indexOf('app/p.html?packet=')>=0);
-t('packet link carries house and dates', $("String(_sharePacketLink)").indexOf('&h=')>=0&&$("String(_sharePacketLink)").indexOf('&s=')>=0);
+t('packet link carries house and dates', $("String(_sharePacketLink)").indexOf('pkLinkUrl(snap,token)')>=0&&$("String(pkLinkUrl)").indexOf('&h=')>=0&&$("String(pkLinkUrl)").indexOf('&s=')>=0);
 t('old packet arrival still works', SRC.indexOf('_PACKET_ON_ARRIVAL')>=0);
 t('guest packet page is under 50 KB', fs.statSync(path.join(__dirname,'p.html')).size<50000);
 (function(){
@@ -3238,7 +3238,7 @@ t('crew cannot save the builder spec editor', $("(function(){state.session={role
 t('partial re-sign keeps the install hold and the diff', $("(function(){state.session={role:'builder',name:'You'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');if(!packetSignedBoth(p,'windows'))return false;const s=(p.selections||[]).find(x=>x.cat==='Windows');if(!s)return false;const holdSO=JSON.stringify((p.packetSignoff||{}).windows||{});const holdSpec=JSON.stringify(s.spec||{});s.spec=Object.assign({},s.spec||{},{operation:'Polished Black'});invalidatePacketSignaturesForCat(p,'Windows');state.session={role:'client',site:'p2',name:'Jordan'};pktSignHomeowner(p.id,'windows');const html=packetHTML(p,'windows');const hold=html.indexOf('Do not install')>=0||html.indexOf('before anyone installs')>=0||html.indexOf('crew shouldn')>=0;const pending=!(packetSignoff(p,'windows').builder&&packetSignoff(p,'windows').builder.at);const diff=packetSpecDiff(p,'windows').length>0;s.spec=JSON.parse(holdSpec);p.packetSignoff=p.packetSignoff||{};p.packetSignoff.windows=JSON.parse(holdSO);p.packetStale=p.packetStale||{};p.packetStale.windows=false;if(p.packetPrevSpec)delete p.packetPrevSpec.windows;state.session={role:'builder',name:'You'};return hold&&pending&&diff;})()")===true);
 t('guest reply notice fires before booking mutation', $("(function(){state.session={role:'builder',name:'You'};try{localStorage.removeItem(Notify._key());localStorage.removeItem(Notify._dkey());}catch(e){}const p=state.projects.find(x=>x.id==='p2');const b=(p.bookings||[]).find(x=>x.subName==='Timberline Framing')||p.bookings[0];const hold={pkResp:b.pkResp,pkQs:b.pkQs,pkQOpen:b.pkQOpen};b.pkResp=null;b.pkQs=[];b.pkQOpen=0;_pkStamp(p,b,{q:[{text:'Is the oak wrapped?',t:9}],resp:null});const n=Notify.list().some(function(x){return String(x.title||'').indexOf('asked')>=0||String(x.body||'').indexOf('oak')>=0;});b.pkResp=hold.pkResp;b.pkQs=hold.pkQs;b.pkQOpen=hold.pkQOpen;return n;})()")===true);
 t('notices are namespaced by account', SRC.indexOf('plumb.notices.')>=0&&$("String(Notify._ns)").indexOf('_realOwner')>=0);
-t('publisher patch carries the brief and specAt', $("String(pkPublishOne)").indexOf('brief:fresh.brief')>=0&&$("String(pkPublishOne)").indexOf('specAt:patch.specAt')>=0);
+t('publisher patch carries the brief and specAt', $("String(pkPublishOne)").indexOf('pkPatchOf(fresh)')>=0&&$("String(pkPublishOne)").indexOf('pkSigOf(patch)')>=0&&$("String(pkPatchOf)").indexOf('brief:fresh.brief')>=0&&$("String(pkSigOf)").indexOf('specAt:patch.specAt')>=0);
 t('exit example closes the overview', $("String(exitDemoToApp)").indexOf("getElementById('overview')")>=0&&$("String(exitDemoToApp)").indexOf("classList.remove('show')")>=0);
 t('rules require ack before guest install', (function(){try{const R=require('fs').readFileSync(require('path').join(__dirname,'../firestore.rules'),'utf8');return R.indexOf('hasAll([\'ack\'])')>=0&&R.indexOf('packetPublisher')>=0&&R.indexOf('createdBy == uid()')>=0;}catch(e){return false;}})());
 t('rules bind invite revoke to creator', (function(){try{const R=require('fs').readFileSync(require('path').join(__dirname,'../firestore.rules'),'utf8');return R.indexOf("resource.data.createdBy == uid()")>=0&&R.indexOf('clientSelOk')>=0&&R.indexOf('moneyOk')>=0;}catch(e){return false;}})());
@@ -4244,8 +4244,8 @@ t('start sheet says Add a house', $("String(renderStart)").indexOf("Add a house"
 t('scrim census is pinned', (function(){
   const ids=[];
   SRC.replace(/id="([^"]*Scrim)"/g,function(_,id){if(ids.indexOf(id)<0)ids.push(id);});
-  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim. 2.599.0: +1, qbScrim. 2.621.0: +1, binScrim (F4 Recently deleted) */
-  return ids.length===76&&ids.indexOf('binScrim')>=0&&leave.every(function(id){return ids.indexOf(id)>=0;});
+  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim. 2.599.0: +1, qbScrim. 2.621.0: +1, binScrim (F4 Recently deleted). #461: +1, finScrim (a crew says I finished this) */
+  return ids.length===77&&ids.indexOf('finScrim')>=0&&ids.indexOf('binScrim')>=0&&leave.every(function(id){return ids.indexOf(id)>=0;});
 })());
 t('chips center their label', SRC.indexOf('justify-content:center')>=0&&SRC.indexOf('#fieldKindChips .chip')>=0);
 t('pickers say house not site', SRC.indexOf("title:'Which house?'")>=0&&SRC.indexOf("title:'Which site?'")<0);
@@ -12778,6 +12778,7 @@ await (async function(){
   let thrown=null;
   try{
     /* (a) Field Notes Punch keeps the room, the trade, Done when, and up to 3 photos */
+    await wait(420);   /* #461: an earlier section's closed sheet clears itself 350ms later; on a fast machine that landed here and turned Field Notes off mid-check */
     $("document.getElementById('fileToScrim').classList.remove('show');resetSheet();true");
     $("openFieldNote()");await wait(60);
     t('#456 Field Notes: before Punch is picked the room, trade and Done when rows stay hidden',$("(function(){var d=function(i){var e=document.getElementById(i);return !e||e.hidden||e.style.display==='none';};return d('areaChips')&&d('crewSelect')&&d('punchCap');})()"));
@@ -12908,6 +12909,357 @@ await (async function(){
   t('#456 punch list checks ran without an error',thrown===null,thrown&&(thrown.message+' '+String(thrown.stack||'').split('\n').slice(0,3).join(' | ')));
   $(`(function(){try{closeRecord();}catch(e){window.__plErr=1;}try{closeFileTo();}catch(e){window.__plErr=1;}try{resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();}catch(e){window.__plErr=1;}
     var o=window.__pl;state.projects=o.projects;state.activeId=o.active;state.session=o.session;state.showSamples=o.samples;delete window.__pl;delete window.__plErr;return true;})()`);
+})();
+
+S('Punch list 3 (#461)');
+await (async function(){
+  /* #461 (punch list PR 3 of 3): a trade says an item is finished, from its packet link with no login (app/p.html) or signed in
+     to the app, and only the builder checks and closes it. The builder shares a trade's whole list on its latest link, which
+     stays open while an item is open, and the builder's phones copy what comes back onto the item. Its own page, so nothing
+     here leaks into another section. Each group catches its own error, so the old app fails checks here, not the sim. */
+  const w9=await boot();const $9=c=>w9.$eval(c);
+  const J=c=>JSON.parse($9('JSON.stringify('+c+')'));
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const group=async(name,fn)=>{try{await fn();}catch(e){t('#461 '+name+' (the checks ran)',false,e&&(e.message+' '+String(e.stack).split('\n').slice(1,3).join(' ')));}};
+  const DAY=864e5,now=Date.now();
+  w9.localStorage.setItem('plumb.mode','real');
+  $9(require(path.join(__dirname,'../scripts/netfake.cjs')));
+  Object.defineProperty(w9.navigator,'onLine',{configurable:true,get:()=>!!w9.__F.net});
+  $9("clearTimeout(Sync._retryT);clearInterval(_pkTick);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
+  /* ── a stand-in packets collection with the server's say (firestore.rules #460): only its maker updates a packet, not once it has run out ── */
+  $9(`window.__P={docs:{},log:[],subs:{},gets:[],refuse:null};
+    _pkDb=function(){return {collection:function(c){return {doc:function(id){var no=function(){return Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});};
+      return {get:function(){__P.gets.push(id);var d=__P.docs[id];return d&&d.expires>Date.now()?Promise.resolve({exists:true,data:function(){return JSON.parse(JSON.stringify(d));}}):Promise.reject(no());},
+        onSnapshot:function(h){__P.subs[id]=h;return function(){delete __P.subs[id];};},
+        set:function(d){__P.log.push({op:'set',id:id,d:JSON.parse(JSON.stringify(d))});__P.docs[id]=JSON.parse(JSON.stringify(d));return Promise.resolve();},
+        update:function(d){__P.log.push({op:'update',id:id,d:JSON.parse(JSON.stringify(d))});var o=__P.docs[id];
+          if(!o||o.expires<=Date.now()||(d.createdBy&&d.createdBy!==o.createdBy))return Promise.reject(no());Object.assign(o,JSON.parse(JSON.stringify(d)));return Promise.resolve();}};}};}};};
+    _pkAuthUid=function(){return Promise.resolve('uB');};_pkAttest=function(){return Promise.resolve();};window.__pkRetryMs=1;accountGone=function(){return false;};true`);
+  const B={role:'builder',name:'Dean Walsh',owner:true,auth:{uid:'uB'}},CR={role:'subs',name:'Clearwater Plumbing',auth:{uid:'uS'}},HO={role:'client',site:'h9',name:'Ana Ruiz',auth:{uid:'uH'}};
+  const mk=(id,cap,o)=>Object.assign({id,cap,area:'Primary Bath',crew:'Plumbing',issue:true,status:'open',sw:'dove',t:now-20*DAY+id,day:0,share:false,fieldKind:'punch',by:'Dean Walsh'},o||{});
+  const house=(items,bookings)=>({id:'h9',name:'9 Birch Ct',street:'9 Birch Ct',nextId:900,t:1,phase:'finish',stageDone:{},
+    subs:[{id:'s1',name:'Clearwater Plumbing',specialty:'plumb',cleared:null},{id:'s2',name:'Brightpath Electric',specialty:'elec',cleared:null}],
+    members:{uB:'builder',uS:'sub',uH:'client'},memberInfo:{uB:{name:'Dean Walsh',rpRole:'owner'},uS:{name:'Clearwater Plumbing',trade:'plumb',subId:'s1'},uH:{name:'Ana Ruiz'}},
+    items,bookings,logs:[],selections:[],payments:[],mailReview:[],costs:[],docs:[],invites:[],invoices:[],draws:[]});
+  const bk=(id,o)=>Object.assign({id,subName:'Clearwater Plumbing',trade:'plumb',start:now-40*DAY,end:now-38*DAY,status:'confirmed',note:''},o||{});
+  const local=(items,bookings,sess)=>$9(`(function(){Sync.mode=null;Sync.on=false;Sync.db=null;state.projects=[${JSON.stringify(house(items,bookings))}];state.activeId='h9';state.showSamples=true;state.session=${JSON.stringify(sess||B)};
+    __P.docs={};__P.log=[];__P.gets=[];__P.subs={};_pkSubs={};_pkSeen={};_pkPubLast={};_pkSweepAt=0;__toasts.length=0;return true;})()`);
+  const item=id=>J(`P().items.find(function(x){return String(x.id)==='${id}';})||null`);
+  const snap=(i,fresh)=>J(`packetSnapshot(P(),P().bookings[${i||0}],${!!fresh})`);
+  const back={state:'back',at:now-DAY,by:'Dean Walsh',note:'Caulk line is wavy',photos:[],left:[]};
+  const seven=()=>[mk(1,'caulk the tub',{doneWhen:'No gaps at the tile'}),mk(2,'Tighten the valve',{punch:back}),mk(3,'Set the trim ring',{punch:{state:'ready',at:now,by:'x',note:'',photos:[],left:[]}}),
+    mk(4,'Drain is slow',{punch:{state:'partial',at:now,by:'Dean Walsh',note:'',photos:[],left:[{text:'Snake it',done:false},{text:'Wipe up',done:true}]}}),mk(5,'Shower door drip'),mk(6,'Hose bib loose'),mk(7,'Label the shutoff'),
+    mk(8,'Closed one',{status:'done'}),mk(9,'Outlet cover',{crew:'Electrical'}),mk(10,'Nobody has this',{crew:''})];
+
+  /* ── 1 · the packet carries the trade's whole list, and stays open ── */
+  await group('packet',async()=>{
+    local(seven(),[bk('b1',{pkToken:'pkA',pkSent:now-40*DAY}),bk('b2',{pkToken:'pkOld',pkSent:now-60*DAY}),bk('b3',{trade:'elec',subName:'Brightpath Electric',pkToken:'pkE',pkSent:now-40*DAY}),bk('b4',{trade:''})]);
+    const s=snap(0),pu=s.ctx.punch||[];
+    t('#461 packet: ctx.punch is every open item of the trade, not the first four',pu.length===7&&!s.ctx.openItems&&!pu.some(r=>/Closed one|Outlet|Nobody/.test(r.text)),JSON.stringify(pu.map(r=>r.text)));
+    t('#461 packet: a row is exactly the six fields the rules take, all text',pu.length>0&&pu.every(r=>Object.keys(r).join()==='id,room,text,doneWhen,state,sentBackNote'&&Object.values(r).every(v=>typeof v==='string')),JSON.stringify(pu[0]));
+    t('#461 packet: what came back is first, what is finished is last',pu[0].id==='2'&&pu[0].state==='back'&&pu[0].sentBackNote==='Caulk line is wavy'&&pu[1].id==='4'&&pu[1].sentBackNote==='Snake it'&&pu[6].id==='3'&&pu[6].state==='ready'&&pu[6].sentBackNote==='',JSON.stringify(pu));
+    t('#461 packet: Done when rides along',pu.some(r=>r.id==='1'&&r.doneWhen==='No gaps at the tile'&&r.room==='Primary Bath'&&r.text==='Caulk the tub'));
+    const days=(s.expires-Date.now())/DAY;
+    t('#461 packet: the booking ended 38 days ago, and the link stays open while an item is open, inside the 400 days the rules allow',days>300&&days<400,days);
+    t('#461 packet: only the latest link stays open; an older one of the same trade ends as before',(snap(1).expires-Date.now())/DAY<8,(snap(1).expires-Date.now())/DAY);
+    t('#461 packet: a booking with no trade never picks up the items nobody has',!(snap(3).ctx.punch||[]).length);
+    $9("P().items.forEach(function(i){if(i.crew==='Plumbing')i.status='done';});true");
+    const d=snap(0);t('#461 packet: with nothing open the link goes back to its usual end and carries no list',!d.ctx.punch&&(d.expires-Date.now())/DAY<8);
+    $9(`P().items=[];for(var i=0;i<55;i++)P().items.push(Object.assign(${JSON.stringify(mk(0,'x'))},{id:500+i,cap:'Item '+i}));true`);
+    t('#461 packet: at most the 40 rows the rules take',(snap(0).ctx.punch||[]).length===40);
+    t('#461 packet: the longest list still fits the 400 day cap and a whole-number end',Number.isSafeInteger(snap(0,true).expires)&&snap(0,true).expires<Date.now()+400*DAY);
+  });
+  /* the list the app really sends passes the published rules' own check of it (firestore.rules punchListOk, by name) */
+  t('#461 packet: the rules name the same six fields',/hasOnly\(\['id', 'room', 'text', 'doneWhen', 'state', 'sentBackNote'\]\)/.test(fs.readFileSync(path.join(__dirname,'..','firestore.rules'),'utf8')));
+
+  /* ── 2 · keeping the sent link up to date ── */
+  await group('publish',async()=>{
+    local([mk(1,'Caulk the tub')],[bk('b1',{pkToken:'pkA',pkSent:now-40*DAY})]);
+    $9("window.__P.docs.pkA=Object.assign(packetSnapshot(P(),P().bookings[0]),{createdBy:'uB'});window.__offers=[];pkOfferTellThem=function(){__offers.push(_pkPubNotify&&_pkPubNotify.what);};true");
+    const pub=async()=>{$9('pkPublishOne(P(),P().bookings[0],null,true);true');await sleep(10);};
+    await pub();$9('__P.log=[];true');
+    $9(`P().items.push(${JSON.stringify(mk(2,'New from the walk'))});true`);await pub();
+    t('#461 publish: a new item goes onto the link, and a walkthrough never asks to text it each time',J('__P.docs.pkA.ctx.punch.length')===2&&J('__P.docs.pkA.lastChange')==='Open items updated'&&J('__offers.length')===0,JSON.stringify(J('__offers')));
+    $9("punchSendBack(1,'Gap at the corner');true");await pub();
+    t('#461 publish: sending one back is on the link with the reason, and offers to text the trade',J('__P.docs.pkA.ctx.punch[0]').sentBackNote==='Gap at the corner'&&J('__offers').join()==='Open items updated',JSON.stringify(J('__offers')));
+    $9("__offers=[];__P.docs.pkA.lastChange='';punchVerify(2);true");await pub();
+    t('#461 publish: closing one takes it off the link quietly',J('__P.docs.pkA.ctx.punch.length')===1&&J('__P.docs.pkA.lastChange')===''&&J('__offers.length')===0);
+    $9("__P.docs.pkA.expires=Date.now()+20*864e5;__P.log=[];pkPublishOne(P(),P().bookings[0],__P.docs.pkA,false);true");await sleep(10);
+    t('#461 publish: a standing link nobody has changed is renewed before it runs out',(J('__P.docs.pkA.expires')-Date.now())/DAY>300,(J('__P.docs.pkA.expires')-Date.now())/DAY);
+    $9("__P.log=[];pkPublishOne(P(),P().bookings[0],__P.docs.pkA,false);true");await sleep(10);
+    t('#461 publish: and not again on the next look',J('__P.log.length')===0,JSON.stringify(J('__P.log')).slice(0,120));
+  });
+
+  /* ── 3 · Share this trade's list ── */
+  await group('share',async()=>{
+    local(seven(),[bk('b1',{pkToken:'pkA',pkSent:now-40*DAY,pkResp:{status:'confirmed',t:5},pkQs:[{text:'Gate?',t:1,a:'4417'}]})]);
+    $9("issueFilter='open';renderIssues();window.__shared=[];navigator.share=function(o){__shared.push(o.text);return Promise.resolve();};true");
+    const btns=J("[].map.call(document.querySelectorAll('#issueList .pl-group'),function(g){return [g.querySelector('h2').textContent.replace(/\\s+\\d+$/,''),!!g.querySelector('.pl-share button')];})");
+    t('#461 share: each trade group has Share this trade’s list, Unassigned does not',btns.length===3&&btns.every(x=>x[1]===(x[0].trim()!=='Unassigned'))&&/Share this trade’s list/.test($9("document.getElementById('issueList').textContent")),JSON.stringify(btns));
+    $9("__P.docs.pkA={createdBy:'uB',expires:Date.now()+5*864e5,ctx:{}};true");
+    const tok=await $9("punchShare('Plumbing')");
+    t('#461 share: it uses the trade’s latest link again, with the whole list and a long life',tok==='pkA'&&J('__P.docs.pkA.ctx.punch.length')===7&&(J('__P.docs.pkA.expires')-Date.now())/DAY>300&&J('__P.log').every(x=>x.op==='update'),JSON.stringify(J('__P.log')).slice(0,120));
+    t('#461 share: the phone’s share sheet opens with that link',J('__shared.length')===1&&/p\.html\?packet=pkA/.test(J('__shared')[0])&&/9 Birch Ct/.test(J('__shared')[0])&&!/\$/.test(J('__shared')[0]),J('__shared')[0]);
+    $9("__P.docs.pkA.createdBy='uB2';__P.log=[];__shared=[];true");
+    const tokT=await $9("punchShare('Plumbing')");
+    t('#461 share: a live link a teammate made is shared as it is, never doubled',tokT==='pkA'&&J('__shared.length')===1&&J('__P.log').every(x=>x.op==='update')&&J('Object.keys(__P.docs).length')===1,JSON.stringify([tokT,J('Object.keys(__P.docs)')]));
+    $9("__P.docs.pkA.createdBy='uB';__P.docs.pkA.expires=Date.now()-1;__P.log=[];true");
+    const tok2=await $9("punchShare('Plumbing')");
+    t('#461 share: a link that ran out is replaced by a new one on the same dates',/^pk[0-9a-f]{32}$/.test(tok2)&&J('P().bookings[0].pkToken')===tok2&&J('__P.docs["'+tok2+'"].ctx.punch.length')===7&&J('__P.docs["'+tok2+'"].resp')===null&&!('punchDone' in J('__P.docs["'+tok2+'"]')),tok2);
+    $9("_pkStamp(P(),P().bookings[0],__P.docs[P().bookings[0].pkToken]);true");
+    t('#461 share: the new link does not wipe the answers the booking already had',J('P().bookings[0].pkResp').status==='confirmed'&&J('P().bookings[0].pkQs').length===1,JSON.stringify(J('P().bookings[0]')));
+    $9("navigator.share=function(){return Promise.reject(Object.assign(new Error('x'),{name:'NotAllowedError'}));};true");
+    await $9("punchShare('Plumbing')");
+    t('#461 share: when the phone will not open its share sheet, the link is there to text or copy',$9("document.getElementById('infoScrim').classList.contains('show')")&&/Tap the link to copy/.test($9("document.getElementById('infoBody').textContent")));
+    $9("closeInfo();__toasts.length=0;__F.net=false;true");
+    const off=await $9("punchShare('Plumbing')");$9("__F.net=true;true");
+    t('#461 share: no signal says so and shares nothing',off===''&&/No signal/.test(J('__toasts').join()),JSON.stringify(J('__toasts')));
+    await $9("punchShare('Electrical')");
+    t('#461 share: a trade with no dates yet says why and opens the schedule, no dead end',/No dates for this trade yet/.test($9("document.getElementById('confirmScrim').textContent"))&&/Add dates/.test($9("document.getElementById('confirmScrim').textContent")));
+    $9("ocCancel();true");
+    $9("P().street=\"9 O'Hara Ct\";true");
+    t('#461 share: a street with an apostrophe cannot break the copy tap',$9("pkLinkUrl(packetSnapshot(P(),P().bookings[0]),'t')").indexOf("'")<0);
+    $9("state.session.role='subs';true");t('#461 share: only a builder shares a list',await $9("punchShare('Plumbing')")==='');
+  });
+
+  /* ── 4 · the builder's phone copies what the link says ── */
+  await group('copy',async()=>{
+    local([mk(1,'Caulk the tub',{punch:back,edits:[{t:now-DAY,by:'Dean Walsh',changes:['Sent back: Caulk line is wavy']}]}),mk(2,'Closed since',{status:'done',verified:{at:now,by:'Dean Walsh'}}),mk(3,'Sent back since',{punch:Object.assign({},back,{at:now+50})}),mk(4,'Outlet',{crew:'Electrical'})],
+      [bk('b1',{pkToken:'pkA',pkSent:now-40*DAY}),bk('b9',{trade:'elec',subName:'Brightpath Electric',pkToken:'pkE',pkSent:now-40*DAY,end:now-38*DAY}),bk('b8',{trade:'roofing',subName:'R',pkToken:'pkR',pkSent:now-40*DAY})]);
+    const done=(id,o)=>Object.assign({itemId:String(id),t:now,note:'Luis: recaulked it'},o||{});
+    $9(`__P.docs.pkA={createdBy:'uB',sub:'Clearwater Plumbing',expires:Date.now()+300*864e5,resp:null,q:[],ctx:{punch:[]},punchDone:${JSON.stringify([done(1,{photoId:'pp1abc'}),done(2,{t:now+1}),done(3,{t:now+2}),done(77),{itemId:'1',t:'x'}])}};__P.docs.pkE={createdBy:'uB',sub:'E',expires:Date.now()+1e9};__P.docs.pkR=__P.docs.pkE;
+      window.__q=[];CloudFiles.queue=function(k,s,i,f){__q.push([k,s,i,f]);};window.__n=[];Notify.push=function(k,ti,b,nav){__n.push([k,ti,b,nav]);return true;};true`);
+    $9('_pkListenAll();true');
+    t('#461 watch: a trade with open items is watched 38 days after its booking; one with none is not',J('Object.keys(__P.subs)').sort().join()==='pkA,pkE',JSON.stringify(J('Object.keys(__P.subs)')));
+    $9('pkSweep(true);true');await sleep(60);
+    t('#461 sweep: the same past the sweep’s own 7 days',J('__P.gets').indexOf('pkA')>=0&&J('__P.gets').indexOf('pkR')<0,JSON.stringify(J('__P.gets')));
+    const a=item(1);
+    t('#461 copy: the item is ready for the builder’s check, still open, with who, the note, the time and the photo',a.status==='open'&&a.punch.state==='ready'&&a.punch.by==='Clearwater Plumbing'&&a.punch.note==='Luis: recaulked it'&&a.punch.at===now&&a.punch.photos.join()==='pp1abc',JSON.stringify(a.punch));
+    t('#461 copy: the history grows by one line and keeps the send-back',a.edits.length===2&&/^Sent back/.test(a.edits[0].changes[0])&&a.edits[1].changes[0]==='Trade says finished: Luis: recaulked it'&&a.edits[1].by==='Clearwater Plumbing',JSON.stringify(a.edits));
+    const n=J("_nyIssues(state.projects).filter(function(i){return i.kind==='Ready for your check';})");
+    t('#461 copy: it is in Needs you as Ready for your check',n.length===1&&/Caulk the tub/.test(n[0].line),JSON.stringify(n));
+    t('#461 copy: an item closed since stays closed, with the line in its history only',item(2).status==='done'&&!!item(2).verified&&!(item(2).punch||{}).state&&item(2).edits.length===1);
+    t('#461 copy: one the builder sent back after the trade said it stays sent back',item(3).punch.state==='back'&&item(3).edits.length===1);
+    t('#461 copy: one notice, and its key is the one the server’s push uses, so a phone that got both shows one',J('__n').length===1&&J('__n')[0][0]==='pkdone:1:'+now&&/Trade says finished/.test(J('__n')[0][1]),JSON.stringify(J('__n')));
+    t('#461 copy: the proof photo is copied into the house’s own photos, so it outlives the link',JSON.stringify(J('__q'))===JSON.stringify([['photos-team','h9','pp1abc','live/sites/h9/punch-proof/pkA/pp1abc']]),JSON.stringify(J('__q')));
+    const before=JSON.stringify(J('P().items'));
+    $9('_pkSeen={};pkSweep(true);punchCopyDone(P(),P().bookings[0],__P.docs.pkA);true');await sleep(40);
+    t('#461 copy: a second look, a retry and a second phone add nothing',JSON.stringify(J('P().items'))===before&&J('__n').length===1);
+    $9("punchSendBack(1,'Still a gap');_pkSeen={};pkSweep(true);true");await sleep(40);
+    t('#461 copy: sent back again, the old line never brings it back to ready',item(1).punch.state==='back');
+    $9(`__P.docs.pkA.punchDone.push({itemId:'1',t:${now}+9e6,note:''});_pkSeen={};pkSweep(true);true`);await sleep(40);
+    t('#461 copy: and a new line does',item(1).punch.state==='ready'&&item(1).punch.photos.length===0);
+    $9("issueFilter='open';renderIssues();openRecord(1);true");
+    t('#461 the builder sees who said it on the row and on the item, with Check & close',/Clearwater Plumbing/.test($9("document.getElementById('issueList').innerHTML"))&&/Clearwater Plumbing/.test($9("document.getElementById('recPunch').innerHTML"))&&/Check &amp; close/.test($9("document.getElementById('recPunch').innerHTML")));
+    $9('closeRecord();true');
+    t('#461 tapping the notice opens the item',J("noticeRoute({key:'pkdone:1:5',site:'h9'})")==='item'&&$9("navFor('pkdone:1:5')")==='issues');
+    $9("__P.docs.pkA.expires=1;__P.gets=[];true");for(let i=0;i<8;i++){$9('_pkSeen={};_pkSweepAt=0;pkSweep();true');await sleep(15);}
+    t('#461 sweep: a link that ran out is left alone after three refusals, not asked for every few seconds for months',J('__P.gets').filter(x=>x==='pkA').length===6,J('__P.gets').join());   /* each look asks the server, then the phone's copy */
+    $9("state.session={role:'subs',name:'Clearwater Plumbing',auth:{uid:'uS'}};true");
+    t('#461 copy: a crew’s phone never copies',J('punchCopyDone(P(),P().bookings[0],{sub:"x",punchDone:[{itemId:"4",t:5}]})')===0);
+  });
+
+  /* ── 5 · a signed-in crew, on the fake server with the #460 rule ── */
+  const settle=async()=>{let last='',same=0;for(let i=0;i<400&&same<8;i++){await sleep(40);let n='';try{n=$9("__F.writes.length+':'+Object.keys(Sync._pushing).length+':'+Object.keys(Sync._held).length+':'+__F.held.length+':'+_syncBusy+':'+state.projects.length");}catch(e){n='x';}if(n===last)same++;else{same=0;last=n;}}};
+  /* firestore.rules crewPunchIs, crewHistOk and f1Shape, in the same order */
+  $9(`(function(){var F=__F,orig=F.rulesCheck,E=function(a,b){return _stable(a)===_stable(b);};F.why='';F.rulesCheck=function(sid,sub,id,before,after){var d=F.site(sid).doc||{};var r=(d.members||{})[F.uid];
+    if(sub==='itemho')return 'permission-denied';
+    if(sub!=='items'||r!=='sub'||!before)return orig.apply(this,arguments);
+    if(!orig.apply(this,arguments))return null;
+    var o=before.data,n=after.data,me=((d.meta.memberInfo||{})[F.uid]||{}).name,p=n.punch||{};
+    var ch=Object.keys(Object.assign({},o,n)).filter(function(k){return !E(o[k],n[k]);}),oe=o.edits||[],ne=n.edits||[],l=ne[ne.length-1]||{};
+    var ok={open:o.issue===true&&o.status==='open'&&!o.deletedAt,see:(o.see||[]).indexOf('crew:'+me)>=0,outer:Object.keys(after).every(function(k){return ['data','updatedAt','updatedBy','updatedByUid'].indexOf(k)>=0;})&&after.updatedByUid===F.uid,
+      only:ch.every(function(k){return k==='punch'||k==='edits';}),state:p.state==='ready'&&Number.isInteger(p.at)&&p.by===me,keys:Object.keys(p).every(function(k){return ['state','at','by','note','photos','left'].indexOf(k)>=0;})&&p.note.length<=500&&p.photos.length<=3&&p.photos.every(function(x){return /^[A-Za-z0-9_-]{1,100}$/.test(x);}),
+      left:E(p.left||[],(o.punch||{}).left||[]),grew:(ne.length===oe.length+1&&ne.length<=40&&E(ne.slice(0,oe.length),oe))||(ne.length===40&&oe.length>=40&&E(ne.slice(0,39),oe.slice(-39))),
+      line:l.by===me&&l.changes.length<=3&&l.changes.join(' ').length<=700&&E(l.snap,{cap:o.cap||'',area:o.area||'',crew:o.crew||'',status:o.status,issue:true,share:o.share===true,photoId:o.photoId||null})};
+    F.why=Object.keys(ok).filter(function(k){return !ok[k];}).join();return F.why?'permission-denied':null;};return true;})()`);
+  const seed=(items,o)=>$9(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.rules='new';F.net=true;F.held=[];F.refuse=null;F.why='';localStorage.removeItem('plumb.hoCopies');HoCopy._v=null;HoCopy._did={};HoCopy.write=false;
+    var h=${JSON.stringify(house([],[]))};var it=${JSON.stringify(items)},bks=${JSON.stringify((o||{}).bookings||[])};delete h.items;delete h.bookings;
+    F.site('h9').doc={mode:'live',id:'h9',meta:h,members:h.members,memberUids:Object.keys(h.members),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+    var c=F.site('h9').colls;c.items={};c.bk={};c.itemho={};it.forEach(function(x){c.items[x.id]={data:x,updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};});bks.forEach(function(x){c.bk[x.id]={data:x,updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};});
+    if(${JSON.stringify((o||{}).set||null)})F.site('homeownerItems').doc=${JSON.stringify((o||{}).set||null)};return true;})()`);
+  const phone=async(k,uid,s)=>{$9(`__F.phone('${k}','${uid}',${JSON.stringify(s)});__toasts.length=0;true`);await settle();$9("state.activeId='h9';true");};
+  const push=async()=>{await $9('Promise.resolve(Sync._pushOne(P())).catch(function(){return 0;})');await settle();};
+  const srv=id=>J(`((__F.site('h9').colls.items||{})['${id}']||{}).data||null`);
+  const SEE=['crew:Clearwater Plumbing'];
+  await group('crew',async()=>{
+    seed([mk(1,'Caulk the tub',{see:SEE,photoId:'phA',photos:['phA','phB'],punch:back,doneWhen:'No gaps',edits:[{t:1,by:'Dean Walsh',changes:['Sent back: Caulk line is wavy']}]}),mk(2,'Tighten the valve',{see:SEE}),mk(3,'My own leak note',{see:SEE,by:'Clearwater Plumbing',byUid:'uS',status:'done'}),mk(5,'Builder closed',{see:SEE,status:'done'})]);
+    await phone('crew','uS',CR);
+    $9("subSel='h9';subTab='todo';renderSubView();true");
+    let h=$9("document.getElementById('svBody').innerHTML");
+    t('#461 crew: every open item has I finished this, and nothing that closes one',(h.match(/>I finished this</g)||[]).length===2&&!/closeSubItem|Mark done/.test(h)&&$9("typeof closeSubItem")==='undefined',h.slice(0,200));
+    t('#461 crew: a sent-back item says so with the builder’s reason, and is first',/Sent back\.<\/b> Caulk line is wavy/.test(h)&&h.indexOf('Caulk the tub')<h.indexOf('Tighten the valve')&&/Done when: No gaps/.test(h));
+    t('#461 crew: it may reopen its own note, never one the builder closed',(h.match(/title="Reopen"/g)||[]).length===1&&(function(){$9("reopenSubItem('h9',5);true");return item(5).status==='done';})());
+    $9("__F.offline();openFin('h9',1);document.getElementById('finNote').value='Recaulked the corner';_fin.photos=['phNew1','phNew2'];submitFin();true");
+    let a=item(1);
+    t('#461 crew: with no signal it is kept on the phone: ready, still open, note and photos',a.status==='open'&&a.punch.state==='ready'&&a.punch.note==='Recaulked the corner'&&a.punch.photos.join()==='phNew1,phNew2'&&srv(1).punch.state==='back',JSON.stringify(a.punch));
+    h=$9("document.getElementById('svBody').innerHTML");
+    t('#461 crew: the item now says Sent, with no button, and no longer counts as needing the crew',/Sent\.<\/b> Your builder checks it next/.test(h)&&(h.match(/>I finished this</g)||[]).length===1&&/1 still needs you/.test(h));
+    $9("__F.writes=[];__F.online();true");await settle();await push();
+    a=srv(1);
+    t('#461 crew: back in signal it goes up, and the rules take it (nothing but the punch and one history line)',a.punch.state==='ready'&&a.status==='open'&&!a.verified&&a.edits.length===2&&a.edits[1].by==='Clearwater Plumbing'&&J('__F.refusals.length')===0&&J('Sync.refusedCount()')===0,$9('__F.why')+' '+JSON.stringify(a.punch));
+    t('#461 crew: it cannot be sent twice',J("punchCrewDone('h9',1,'again',[])")===false);
+    /* the builder changed the item while the crew was out of signal */
+    $9("__F.offline();punchCrewDone('h9',2,'Tightened',[]);true");
+    $9(`(function(){var F=__F,d=JSON.parse(JSON.stringify(F.site('h9').colls.items['2']));d.data.blocksFinal=true;d.data.doneWhen='No drip';d.data.edits=[{t:2,by:'Dean Walsh',changes:['Blocks final']}];d.updatedBy='dev_x';F.put('h9','items','2',d);F.online();return true;})()`);
+    await settle();await push();
+    a=srv(2);
+    t('#461 crew: the builder changed the item meanwhile: both are kept on the one item, no second note',a.punch.state==='ready'&&a.punch.note==='Tightened'&&a.blocksFinal===true&&a.doneWhen==='No drip'&&a.edits.length===2&&J('P().items.length')===4&&J('Object.keys(__F.site("h9").colls.items).length')===4,$9('__F.why')+' '+JSON.stringify(a));
+    $9(`(function(){var F=__F,d=JSON.parse(JSON.stringify(F.site('h9').colls.items['2']));d.data.punch.state='';F.put('h9','items','2',Object.assign(d,{updatedBy:'dev_x'}));return true;})()`);await settle();
+    $9("__F.offline();punchCrewDone('h9',2,'Again',[]);true");
+    $9(`(function(){var F=__F,d=JSON.parse(JSON.stringify(F.site('h9').colls.items['2']));d.data.status='done';d.data.verified={at:9,by:'Dean Walsh'};d.updatedBy='dev_x';F.put('h9','items','2',d);F.online();return true;})()`);
+    await settle();await push();
+    t('#461 crew: the builder closed it meanwhile: it stays closed, nothing refused, no second note',item(2).status==='done'&&srv(2).status==='done'&&J('Sync.refusedCount()')===0&&J('P().items.length')===4);
+    /* Cancel: the photos never go up */
+    $9("window.__fg=[];CloudFiles.forget=function(i){__fg.push(i);return true;};P().items.find(function(x){return x.id===1;}).punch.state='';openFin('h9',1);_fin.photos=['phX'];closeFin();true");
+    t('#461 crew: Cancel sends nothing and drops the photo',J('__fg').join()==='phX'&&item(1).punch.state===''&&!$9("document.getElementById('finScrim').classList.contains('show')"));
+  });
+  await group('two builder phones',async()=>{
+    seed([mk(1,'Caulk the tub',{see:SEE})],{bookings:[bk('b1',{pkToken:'pkA',pkSent:now-40*DAY})]});
+    $9(`__P.docs.pkA={createdBy:'uB',sub:'Clearwater Plumbing',expires:Date.now()+300*864e5,resp:null,q:[],ctx:{punch:[]},punchDone:[{itemId:'1',t:${now},note:'Done'}]};true`);
+    await phone('A','uB',B);
+    $9("clearInterval(_pkTick);punchCopyDone(P(),P().bookings[0],__P.docs.pkA);true");await settle();await push();
+    t('#461 the copy goes up to the server',srv(1).punch.state==='ready',JSON.stringify(srv(1)));
+    /* the second phone copied the same line with the first one's save still on its way: the server lists fields in its own order */
+    $9(`(function(){var F=__F,d=F.site('h9').colls.items['1'];delete d.data.punch;delete d.data.edits;return true;})()`);
+    await phone('B','uB',B);
+    $9("__F.silent=true;punchCopyDone(P(),P().bookings[0],__P.docs.pkA);true");   /* one bar: its save hangs */
+    const loc=item(1);
+    $9(`(function(){var F=__F,x=${JSON.stringify(loc)},y={};Object.keys(x).sort().reverse().forEach(function(k){y[k]=x[k];});y.see=['crew:Clearwater Plumbing'];F.put('h9','items','1',{data:y,updatedAt:5,updatedBy:'dev_A',updatedByUid:'uB'});return true;})()`);
+    await sleep(60);$9('__F.online();true');await settle();await push();
+    t('#461 two builder phones copy the same line: one item, one history line, no Your version note',J('P().items.length')===1&&item(1).edits.length===1&&!J('__toasts').some(x=>/Someone else changed/.test(x)),JSON.stringify([J('P().items.map(function(i){return i.cap;})'),J('__toasts')]));
+    /* a teammate rewords the item while this phone's copy is unsent */
+    $9(`(function(){var F=__F,d=F.site('h9').colls.items['1'];delete d.data.punch;delete d.data.edits;return true;})()`);
+    await phone('C','uB',B);
+    $9("__F.silent=true;punchCopyDone(P(),P().bookings[0],__P.docs.pkA);true");   /* one bar: its save hangs */
+    $9(`(function(){var F=__F,d=JSON.parse(JSON.stringify(F.site('h9').colls.items['1']));d.data.cap='Caulk the whole tub';F.put('h9','items','1',Object.assign(d,{updatedBy:'dev_A'}));return true;})()`);
+    await sleep(60);t('#461 a teammate rewords it: their words show at once',item(1).cap==='Caulk the whole tub'&&J('P().items.length')===1,JSON.stringify(J('P().items')).slice(0,200));$9('__F.held=[];Sync._pushing={};Sync._pushAgain={};__F.online();true');   /* the hung save died with the signal */
+    await settle();$9('punchCopyDone(P(),P().bookings[0],__P.docs.pkA);true');await settle();await push();
+    t('#461 a teammate rewords the item meanwhile: their words and the finished are both on it, no second note',J('P().items.length')===1&&srv(1).cap==='Caulk the whole tub'&&srv(1).punch.state==='ready',JSON.stringify(J('P().items')).slice(0,300));
+  });
+
+  /* ── 6 · photos 2 and 3, and the finished photos, on every phone ── */
+  await group('photos',async()=>{
+    local([mk(1,'Caulk the tub',{photoId:'phA',photos:['phA','phB','phC'],photoAud:'team',see:SEE,punch:{state:'ready',at:5,by:'x',note:'',photos:['pp9','phCrew'],left:[]}})],[bk('b1',{pkToken:'pkA',pkSent:1})]);
+    $9(`window.__asked=[];FileURL.get=function(x){__asked.push(x);return /photos-team\\/(phB|phA)$|punch-proof|photos\\/(phC|phCrew)$/.test(x)?Promise.resolve('https://x/'+x):Promise.reject(new Error('no'));};liveFiles=function(){return true;};
+      window.fetch=function(u){return Promise.resolve({ok:true,blob:function(){return Promise.resolve(new Blob(['x']));}});};URL.createObjectURL=function(){return 'blob:x';};idbPut=function(){return Promise.resolve();};Object.keys(photoURLs).forEach(function(k){delete photoURLs[k];});true`);
+    await $9('backfillPhotos()');
+    const got=J('Object.keys(photoURLs)').sort().join();
+    t('#461 photos: another builder phone gets all 3 photos and both finished photos',got==='phA,phB,phC,phCrew,pp9',got);
+    t('#461 photos: a finished photo from a link is looked for in the house’s photos, then under its link',J('__asked').filter(x=>/pp9$/.test(x)).join()==='live/sites/h9/photos-team/pp9,live/sites/h9/punch-proof/pkA/pp9',J('__asked').join());
+    $9('openRecord(1);true');const rp=$9("document.getElementById('recPunch').innerHTML");
+    t('#461 photos: the item shows them, before and finished apart',(rp.split('Finished</span>')[0].match(/pl-thumb/g)||[]).length===2&&((rp.split('Finished</span>')[1]||'').match(/pl-thumb/g)||[]).length===2,rp.slice(0,300));$9('closeRecord();true');
+    $9("window.__fl=[];CloudFiles.follow=function(s,id,at,want){__fl.push(id+':'+at+'>'+want);};Sync._photoFollow(P(),[{kind:'set',sub:'items',id:'1',data:P().items[0]}]);true");
+    t('#461 photos: shared with the crew, all three move with the note',J('__fl').join()==='phA:photos-team>photos,phB:photos-team>photos,phC:photos-team>photos',J('__fl').join());
+    t('#461 photos: an uploaded second photo finds its note, and a finished one never changes the note’s folder',J("CloudFiles._stamp({kind:'photos',id:'phB',done:1})")===true&&item(1).photoAud==='all'&&J("CloudFiles._stamp({kind:'photos-team',id:'pp9',done:1})")===true&&item(1).photoAud==='all');
+    $9("state.session={role:'subs',name:'Clearwater Plumbing',auth:{uid:'uS'}};true");
+    t('#461 photos: a crew’s phone only ever asks for the shared folder',J("punchPhotoPaths(P(),P().items[0],'phB').concat(punchPhotoPaths(P(),P().items[0],'phCrew'))").every(x=>/\/photos\//.test(x)));
+  });
+
+  /* ── 7 · the homeowner's own copy ── */
+  await group('homeowner',async()=>{
+    const {hoItemRow}=require('../functions/lib/homeownerItems.js');
+    const its=[mk(1,'Caulk the tub',{see:['ho'],share:true,punch:back,edits:[{t:1,by:'Dean Walsh',changes:['Sent back: Caulk line is wavy']}]}),mk(2,'Hose bib',{see:['ho'],share:true,status:'done',verified:{at:Date.parse('2031-03-04T12:00:00'),by:'Dean Walsh'}}),
+      mk(3,'Counters are in',{see:['ho'],share:true,issue:false,status:undefined,fieldKind:'note',crew:''})];
+    const listen=()=>J("__F.L.filter(function(l){return !l.dead&&/item/.test(l.sub||'');}).map(function(l){return [l.sub,l.flt];})");
+    seed(its);await phone('ho1','uH',HO);
+    t('#461 homeowner: with the switch off the phone reads the shared items, as today',JSON.stringify(listen())===JSON.stringify([['items',['data.see','array-contains','ho']]])&&J('P().items.length')===3,JSON.stringify(listen()));
+    seed(its,{set:{write:true,copies:true}});
+    $9(`(function(){var c=__F.site('h9').colls;c.itemho={};${JSON.stringify(its.map(x=>hoItemRow(JSON.parse(JSON.stringify(x)))))}.forEach(function(r){c.itemho[r.id]={data:r};});return true;})()`);
+    await phone('ho2','uH',HO);
+    t('#461 homeowner: with the switch on it reads only the copies',JSON.stringify(listen())===JSON.stringify([['itemho',null]]),JSON.stringify(listen()));
+    const all=JSON.stringify(J('state'));
+    t('#461 homeowner: the send-back note, the history and who sent it back never reach the phone',J('P().items.length')===3&&!/wavy|Sent back|"edits"|Dean Walsh","note"/.test(all),(all.match(/.{40}(wavy|Sent back|"edits").{40}/)||[''])[0]);
+    $9("showClientView();clientGo('progress');true");const h=$9("document.getElementById('clBody').innerHTML"),hp=(h.split('id="hoPunch"')[1]||'').split('class="sec"')[0];
+    t('#461 homeowner: Updates reads In progress and Done, the shared note is on the board, and nothing is dated 1970',/Caulk the tub[\s\S]*In progress/.test(hp)&&/Hose bib[\s\S]*Done/.test(hp)&&!/Counters/.test(hp)&&/Counters are in/.test(h)&&!/NaN|Jan 1\b|Dec 31/.test(h),h.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,300));
+    t('#461 homeowner: This house keeps the day it was checked',J("_hxPunchRows(P(),false)").some(r=>/Hose bib/.test(r.a)&&/Checked Mar 4, 2031/.test(r.sub)),JSON.stringify(J("_hxPunchRows(P(),false)")));
+    await push();
+    t('#461 homeowner: holding copies sends nothing back',J('__F.writes.length')===0&&J('Sync.unsentHouses().length')===0&&J('Sync.refusedCount()')===0,JSON.stringify(J('__F.writes')).slice(0,200));
+    $9("Data.addItem({id:Data.nextItemId(),cap:'Paint scuff',area:'Whole House',crew:'',issue:true,status:'open',sw:'clay',t:Date.now(),day:0,client:true});true");await push();
+    const nid=J("P().items.find(function(x){return x.cap==='Paint scuff';}).id"),up=srv(nid);
+    $9(`(function(){var r=${JSON.stringify(hoItemRow(JSON.parse(JSON.stringify(up))))};__F.writes=[];__F.put('h9','itemho','${nid}',{data:r});return true;})()`);await settle();await push();
+    t('#461 homeowner: their own concern goes up once, and its copy coming back sends nothing and doubles nothing',up.byUid==='uH'&&up.see.join()==='ho'&&!('calm' in up)&&!('hoCopy' in up)&&J("P().items.filter(function(x){return x.cap==='Paint scuff';}).length")===1&&J('__F.writes.length')===0,JSON.stringify([up,J('__F.writes')]));
+    /* a builder phone fills in the copies of items shared before the switch */
+    $9("window.__touch=[];true");seed(its.concat([mk(9,'Not shared')]),{set:{write:true}});await phone('b1','uB',B);
+    $9(`(function(){var F=__F,c=F.db.collection('sites').doc('h9').collection('itemho').constructor;var od=F.db.collection;F.db.collection=function(n){var x=od.call(F.db,n),dd=x.doc;x.doc=function(s){var r=dd(s),cc=r.collection;r.collection=function(u){var q=cc(u);if(u==='itemho')q.get=function(){return Promise.resolve({docs:[{id:'2'}]});};return q;};return r;};return x;};F.writes=[];return true;})()`);
+    const n=await $9("HoCopy.fill('h9')");
+    t('#461 homeowner: with write on, a builder phone touches each shared item that has no copy, only its save time',n===2&&J('__F.writes').map(x=>x.path).join()==='h9/items/1,h9/items/3'&&J('__F.writes').every(x=>Object.keys(x.data).join()==='updatedAt'),JSON.stringify([n,J('__F.writes')]));
+    $9("__F.site('homeownerItems').doc=null;__F.writes=[];true");
+    t('#461 homeowner: with no switch set, nothing is touched',await $9("HoCopy.fill('h9')")===0&&J('__F.writes.length')===0);
+  });
+  await sleep(20);w9.close();
+
+  /* ── 8 · the trade's page with no login (the real app/p.html in its own jsdom) ── */
+  const PH=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
+  const row=(id,text,o)=>Object.assign({id,room:'Primary Bath',text,doneWhen:'',state:'',sentBackNote:''},o||{});
+  const pk=o=>Object.assign({v:1,t:now-1000,site:'9 Birch Ct · Ferndale',siteId:'h9',builder:'Dean Walsh',sub:'Clearwater Plumbing',tradeLabel:'Plumbing',start:now-40*DAY,end:now-38*DAY,expires:now+300*DAY,docs:[],q:[],specs:[],resp:null,
+    ctx:{access:{phone:'(248) 555-0100'},punch:[row('2','Tighten the valve',{state:'back',sentBackNote:'Still drips <b>'}),row('1','Caulk the tub',{doneWhen:'No gaps'}),row('4','Drain is slow',{state:'partial',sentBackNote:'Snake it'}),row('5','A'),row('6','B'),row('7','C'),row('3','Set the ring',{state:'ready'})]}},o||{});
+  const open=(tok,o)=>new Promise(res=>{o=o||{};const S={doc:o.doc||pk(),ups:[],puts:[],fail:0,upFail:0,h:null};
+    const dom=new JSDOM(PH,{runScripts:'dangerously',url:'https://sim.test/p.html?packet='+tok,pretendToBeVisual:true,beforeParse(w){
+      w.matchMedia=()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});w.__pdWaitMs=120;w.__gpWaitMs=400;
+      Object.keys(o.store||{}).forEach(k=>w.localStorage.setItem(k,o.store[k]));
+      w.URL.createObjectURL=()=>'blob:x';w.URL.revokeObjectURL=()=>{};
+      w.Image=function(){this.width=3200;this.height=2400;setTimeout(()=>this.onload(),0);};
+      w.HTMLCanvasElement.prototype.getContext=()=>({drawImage(){}});w.HTMLCanvasElement.prototype.toBlob=function(cb,ty){S.size=[this.width,this.height];cb(new w.Blob(['jpg'],{type:ty}));};
+      const cl=x=>JSON.parse(JSON.stringify(x));
+      const ref={get:()=>Promise.resolve({exists:true,data:()=>cl(S.doc)}),onSnapshot(h){S.h=h;return()=>{};},
+        update(d){S.ups.push(cl(d));if(S.fail==='hang')return new Promise(()=>{});if(S.fail>0){S.fail--;return Promise.reject(Object.assign(new Error('unavailable'),{code:'unavailable'}));}
+          const e=d.punchDone.__add,l=S.doc.punchDone||(S.doc.punchDone=[]);if(!l.some(x=>JSON.stringify(x)===JSON.stringify(e)))l.push(cl(e));return Promise.resolve();}};
+      const fs2=()=>({collection:()=>({doc:()=>ref})});fs2.FieldValue={arrayUnion:x=>({__add:x})};
+      w.firebase={apps:[1],firestore:fs2,storage:()=>({ref:p=>({put(b,m){S.puts.push([p,m.contentType]);if(S.upFail>0){S.upFail--;return Promise.reject(new Error('no'));}return Promise.resolve();}})}),appCheck:()=>({activate(){},getToken:()=>Promise.resolve({token:'x'})})};
+    }});setTimeout(()=>res({w:dom.window,d:dom.window.document,S}),250);});
+  const txt=x=>x.d.getElementById('body').textContent.replace(/\s+/g,' '),cell=(x,id)=>x.d.getElementById('pi_'+id).textContent.replace(/\s+/g,' ');
+  const say=(x,id,name,note)=>{x.w.gpDoneOpen(id);x.d.getElementById('pn_'+id).value=name;x.d.getElementById('pt_'+id).value=note;};
+  await group('link page',async()=>{
+    const x=await open('pl1');
+    t('#461 link: the whole list is on the page, with Done when and the room',x.d.querySelectorAll('[id^="pi_"]').length===7&&/Done when: No gaps/.test(cell(x,'1'))&&/Primary Bath/.test(cell(x,'1')),txt(x).slice(0,200));
+    t('#461 link: Sent back shows the builder’s reason as text, never as page code',/Sent back\. Still drips <b>/.test(cell(x,'2'))&&/Still left\. Snake it/.test(cell(x,'4')));
+    t('#461 link: every open item has I finished this; one the builder has already says Sent',['1','2','4','5','6','7'].every(i=>/I finished this/.test(cell(x,i)))&&/Sent\. Your builder checks it next/.test(cell(x,'3'))&&!/I finished this/.test(cell(x,'3')));
+    const a=x.d.getElementById('gpText');
+    t('#461 link: Text builder opens a text to the number under Getting in, ready to write',/^sms:2485550100\?&body=/.test(a.getAttribute('href'))&&/9%20Birch%20Ct/.test(a.getAttribute('href'))&&a.textContent==='Text builder',a.getAttribute('href'));
+    t('#461 link: a list after the dates have passed no longer asks if the dates work',!/These dates work|Suggest different dates/.test(txt(x)));
+    say(x,'1','Luis','Recaulked it');
+    x.S.h({exists:true,data:()=>Object.assign(JSON.parse(JSON.stringify(x.S.doc)),{docs:['New.pdf']})});
+    t('#461 link: a change that arrives while they type waits, and their words stay',x.d.getElementById('pt_1').value==='Recaulked it'&&!/New\.pdf/.test(txt(x)));
+    x.w.gpDone('1');await sleep(40);
+    const e=(x.S.doc.punchDone||[])[0]||{};
+    t('#461 link: without a photo: one line with the item, the time and who said what, and nothing else is written',x.S.ups.length===1&&Object.keys(x.S.ups[0]).join()==='punchDone'&&e.itemId==='1'&&e.note==='Luis: Recaulked it'&&Number.isInteger(e.t)&&e.t>x.S.doc.t&&!('photoId' in e)&&x.S.puts.length===0,JSON.stringify(x.S.ups));
+    t('#461 link: it says Sent, and the change that waited is on the page',/Sent\. Your builder checks it next/.test(cell(x,'1'))&&/New\.pdf/.test(txt(x)));
+    t('#461 link: the name is remembered for the next one',(function(){x.w.gpDoneOpen('5');return x.d.getElementById('pn_5').value==='Luis';})());
+    x.w.gpDonePic('5',{files:[{}]});await sleep(30);
+    t('#461 link: Add a photo shows it, at most 1600 across',x.d.querySelectorAll('#pp_5 img').length===1&&JSON.stringify(x.S.size)==='[1600,1200]',JSON.stringify(x.S.size));
+    x.w.gpDone('5');await sleep(60);
+    const e2=x.S.doc.punchDone[1]||{},pp=(x.S.puts[0]||[''])[0];
+    t('#461 link: with a photo: it goes up under this link’s own folder first, and the line names it',x.S.puts.length===1&&pp==='live/sites/h9/punch-proof/pl1/'+e2.photoId&&/^[A-Za-z0-9_-]{1,100}$/.test(e2.photoId)&&x.S.puts[0][1]==='image/jpeg',JSON.stringify([x.S.puts,e2]));
+    t('#461 link: a line is only the fields the rules take',x.S.doc.punchDone.every(q=>Object.keys(q).every(k=>['itemId','t','note','photoId'].includes(k))&&q.note.length<=500));
+    x.S.h({exists:true,data:()=>Object.assign(JSON.parse(JSON.stringify(x.S.doc)),{t:e.t+5000,ctx:{punch:[row('1','Caulk the tub',{state:'back',sentBackNote:'Gap at the corner'})]}})});
+    t('#461 link: when the builder sends it back, the reason and the button are there again',/Sent back\. Gap at the corner/.test(cell(x,'1'))&&/I finished this/.test(cell(x,'1')));
+    x.w.close();
+  });
+  await group('link retry',async()=>{
+    const x=await open('pl2');x.S.fail=1;
+    say(x,'1','Luis','Done');x.w.gpDone('1');await sleep(40);
+    t('#461 retry: a save that did not go says so and keeps it, with Try again',/Not sent yet\. It is saved on this phone/.test(cell(x,'1'))&&/Try again/.test(cell(x,'1'))&&!!x.w.localStorage.getItem('plumb.pdone.pl2'));
+    x.w.gpDoneSend('1');await sleep(40);
+    t('#461 retry: Try again sends the very same line',x.S.ups.length===2&&JSON.stringify(x.S.ups[0])===JSON.stringify(x.S.ups[1])&&x.S.doc.punchDone.length===1&&/Sent\./.test(cell(x,'1'))&&!x.w.localStorage.getItem('plumb.pdone.pl2'));
+    x.S.fail='hang';say(x,'5','Luis','Slow');x.w.gpDone('5');await sleep(20);
+    t('#461 retry: while it is going it says Sending',/Sending/.test(cell(x,'5')));
+    const mine=x.S.ups[2].punchDone.__add;
+    x.S.h({exists:true,metadata:{hasPendingWrites:true},data:()=>Object.assign(JSON.parse(JSON.stringify(x.S.doc)),{punchDone:x.S.doc.punchDone.concat([mine])})});
+    await sleep(160);
+    t('#461 retry: one bar, no answer: Not sent yet, never a false Sent from the phone’s own copy',/Not sent yet/.test(cell(x,'5')),cell(x,'5'));
+    const store={};for(let i=0;i<x.w.localStorage.length;i++){const k=x.w.localStorage.key(i);store[k]=x.w.localStorage.getItem(k);}
+    const y=await open('pl2',{store,doc:x.S.doc});
+    t('#461 retry: the page was closed: opened again with signal, it sends by itself, the same line',y.S.ups.length===1&&JSON.stringify(y.S.ups[0].punchDone.__add)===JSON.stringify(mine)&&/Sent\./.test(cell(y,'5')),JSON.stringify(y.S.ups));
+    y.S.upFail=2;y.w.gpDoneOpen('6');y.w.gpDonePic('6',{files:[{}]});await sleep(30);y.w.gpDone('6');await sleep(40);
+    t('#461 retry: a photo that did not go says so, and offers to send without it',/The photo did not go/.test(cell(y,'6'))&&/Send without the photo/.test(cell(y,'6'))&&y.S.ups.length===1,cell(y,'6'));
+    y.w.gpDoneSend('6');await sleep(40);y.w.gpDoneSend('6',1);await sleep(40);
+    t('#461 retry: every photo try has a new name (a file is made once), and without it the line still goes',y.S.puts.length===2&&y.S.puts[0][0]!==y.S.puts[1][0]&&y.S.ups.length===2&&!('photoId' in y.S.ups[1].punchDone.__add)&&/Sent\./.test(cell(y,'6')),JSON.stringify(y.S.puts));
+    x.w.close();y.w.close();
+    const old=await open('pl3',{doc:pk({ctx:{openItems:['old words']},end:now+3*DAY,start:now+2*DAY})});
+    t('#461 link: a packet sent before this version still shows its four lines and its dates question',/Old words/.test(txt(old))&&/These dates work/.test(txt(old))&&/^sms:\?&body=/.test(old.d.getElementById('gpText').getAttribute('href')));old.w.close();
+  });
+  t('#461 link: the page may reach file storage for the photo, and every new button is a 48px one',/connect-src[^;]*https:\/\/firebasestorage\.googleapis\.com/.test(PH)&&/min-height:var\(--tap\)/.test(PH)&&/\.pl-photos \.btn\{min-height:48px/.test(SRC));
 })();
 
 /* ════ REPORT ════ */

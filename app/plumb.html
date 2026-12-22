@@ -2047,6 +2047,20 @@ body.own .hs-split > .hs-home,body.shell .hs-split > .hs-home{border-left-color:
 .pl-photos{display:flex;flex-wrap:wrap;gap:var(--s-2);align-items:center;margin:var(--s-2) 0;}
 .pl-photos img{width:48px;height:48px;object-fit:cover;border-radius:10px;border:1px solid var(--line);}
 .pl-photos .btn{min-height:48px;}
+/* #461 */
+.pl-photos .pl-ttl{flex:1 0 100%;font-size:var(--t-sm);font-weight:600;color:var(--ink-2);}
+.pl-thumb{width:64px;height:64px;padding:0;border:0;background:transparent;border-radius:12px;cursor:pointer;}
+.pl-thumb img{width:64px;height:64px;display:block;}
+.pl-said{font-size:var(--t-md);color:var(--ink);line-height:1.45;margin:0 0 var(--s-3);}
+.pl-back{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:12px;padding:var(--s-3) var(--s-4) var(--s-3) 20px;margin:0 0 var(--s-3);font-size:var(--t-md);line-height:1.45;color:var(--ink);}
+.pl-back::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--oak);}
+.pl-back.ok::before{background:var(--sage);}
+.pl-share{margin-top:0;}
+.sv-item{margin-bottom:var(--s-4);}
+.sv-item .item{margin-bottom:var(--s-2);}
+.sv-item .item .fld-hint{margin:0 0 var(--s-2);}   /* Done when lines up with the item title */
+.sv-item .pl-back{margin-bottom:var(--s-2);}
+.sv-item .pl-acts{margin:0;}
 .tag.blk{color:var(--oak-ink);border-color:rgba(176,137,90,.45);background:rgba(176,137,90,.14);}
 .tag.go{color:#fff;background:var(--ink);border-color:var(--ink);}
 </style>
@@ -4192,6 +4206,21 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 <div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" onclick="closeConcern()">Cancel</button><button class="b1 b-go btn btn-primary" onclick="submitConcern()">Send to builder</button></div></div>
   </div>
 
+  <!-- #461 crew: say an open item is finished (the builder checks and closes it) -->
+  <div class="pmodal-scrim sheet-scrim" id="finScrim">
+    <div class="pmodal sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div>
+      <div class="sheet-head"><h4>I finished this</h4></div>
+<div class="sheet-body">
+<div class="info-body mb-3" id="finWhat"></div>
+      <div class="fld-label">Note</div>
+      <textarea id="finNote" rows="2" maxlength="500" placeholder="What you did (optional)" class="w-full bg-surface r-sm py-3 px-3 fs-md c-ink u-m1"></textarea>
+      <div class="fld-hint">A photo helps your builder check it sooner.</div>
+      <div class="pl-photos" id="finPhotos"></div>
+      <input type="file" id="finFile" accept="image/*" hidden onchange="onFinPhoto(event)">
+</div>
+<div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" onclick="closeFin()">Cancel</button><button class="b1 b-go btn btn-primary" onclick="submitFin()">Send to builder</button></div></div>
+  </div>
+
 
   <header>
     <button class="back-btn" id="backBtn" onclick="backToOverview()" aria-label="All houses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span>Houses</span></button>
@@ -5408,7 +5437,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.650.0 - Punch list close-out in Field Notes, House issues, Needs you and the House Record';   /* 12/22: 2.650.0: Punch list close-out in Field Notes, House issues, Needs you and the House Record. 12/22: 2.649.3: On the Example build, the top bar is one slim row on a phone with rounded square buttons, so more of the page shows. The Zoom setup link is in Settings. In the installed app, the strip behind the clock keeps the paper color.. 12/22: 2.649.2: On the Example build, the top bar now fits wider phones, so the Exit button is no longer cut off. 12/22: 2.649.1: Top of the installed app sits right under the status bar. 12/22: 2.649.0: A crew packet link with no signal says so in about 4 seconds instead of 20. 12/22: 2.648.0: Money table on a computer shows every line in full. 12/22: 2.647.0: Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons. 12/22: 2.646.0: The release note says Schedule, the one word the app uses. 12/22: 2.645.0: Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap. 12/22: 2.644.0: The status line comes and goes with the signal by itself, and a signed-in builder whose work is not syncing still sees Saved offline. 12/22: 2.643.0: One set of words for Schedule, Crews and Done, the status line shows only with no signal, plainer notification and QuickBooks words, crew selections say To be confirmed. 12/22: 2.642.0: Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone. 12/22: 2.641.0: Guided tour steps 6 to 9 say what the house sheet shows. 12/22: 2.640.0: Money More is grouped: Actions, Reports and This house, with a real switch. 12/22: 2.639.0: Clay is kept for blocked or overdue items, counts and waiting pills read in ink. 12/22: 2.638.0: Builders open every house on the house sheet, never the old four tab view. 12/21: 2.637.0: Cost report shows two figures across on a phone and the layout check catches anything cut off. 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.651.0 - Trades mark punch items finished from their link or the app, and builders share a trade list';   /* 12/22: 2.651.0: Trades mark punch items finished from their link or the app, and builders share a trade list. 12/22: 2.650.0: Punch list close-out in Field Notes, House issues, Needs you and the House Record. 12/22: 2.649.3: On the Example build, the top bar is one slim row on a phone with rounded square buttons, so more of the page shows. The Zoom setup link is in Settings. In the installed app, the strip behind the clock keeps the paper color.. 12/22: 2.649.2: On the Example build, the top bar now fits wider phones, so the Exit button is no longer cut off. 12/22: 2.649.1: Top of the installed app sits right under the status bar. 12/22: 2.649.0: A crew packet link with no signal says so in about 4 seconds instead of 20. 12/22: 2.648.0: Money table on a computer shows every line in full. 12/22: 2.647.0: Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons. 12/22: 2.646.0: The release note says Schedule, the one word the app uses. 12/22: 2.645.0: Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap. 12/22: 2.644.0: The status line comes and goes with the signal by itself, and a signed-in builder whose work is not syncing still sees Saved offline. 12/22: 2.643.0: One set of words for Schedule, Crews and Done, the status line shows only with no signal, plainer notification and QuickBooks words, crew selections say To be confirmed. 12/22: 2.642.0: Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone. 12/22: 2.641.0: Guided tour steps 6 to 9 say what the house sheet shows. 12/22: 2.640.0: Money More is grouped: Actions, Reports and This house, with a real switch. 12/22: 2.639.0: Clay is kept for blocked or overdue items, counts and waiting pills read in ink. 12/22: 2.638.0: Builders open every house on the house sheet, never the old four tab view. 12/21: 2.637.0: Cost report shows two figures across on a phone and the layout check catches anything cut off. 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -5428,8 +5457,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800399600000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.650.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800403200000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.651.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -6534,7 +6563,11 @@ function idbGetDoc(k){return new Promise((res,rej)=>{if(!db)return res(undefined
 /* P2-6: a deleted entry's photos are gone for good. This phone drops its own
    copies here; the server (onRecordDeleted) deletes the Storage files. */
 function recPhotoIds(r){const out=[];const add=v=>{if(v&&typeof v==='string'&&out.indexOf(v)<0)out.push(v);};
-  if(r){add(r.photoId);(r.edits||[]).forEach(e=>add(e&&e.snap&&e.snap.photoId));}return out;}
+  if(r){itemAllPhotos(r).forEach(add);(r.edits||[]).forEach(e=>add(e&&e.snap&&e.snap.photoId));}return out;}
+/* #461: every photo a note holds. itemPhotoIds: its own (photoId, then photos[], up to 3), which all sit in the one folder
+   the note names. itemAllPhotos adds the finished photos on punch.photos, which a trade sent. */
+function itemPhotoIds(r){const out=[];[r&&r.photoId].concat((r&&Array.isArray(r.photos))?r.photos:[]).forEach(v=>{if(v&&typeof v==='string'&&out.indexOf(v)<0)out.push(v);});return out;}
+function itemAllPhotos(r){const out=itemPhotoIds(r);((r&&r.punch&&Array.isArray(r.punch.photos))?r.punch.photos:[]).forEach(v=>{if(v&&typeof v==='string'&&out.indexOf(v)<0)out.push(v);});return out;}
 function dropLocalPhotos(r){recPhotoIds(r).forEach(id=>{try{idbDel(id);}catch(e){}
   try{if(photoURLs[id]){URL.revokeObjectURL(photoURLs[id]);delete photoURLs[id];}}catch(e){}});}
 function idbDelDoc(k){return new Promise((res)=>{if(!db)return res();const t=db.transaction('docs','readwrite');t.objectStore('docs').delete(k);t.oncomplete=res;t.onerror=res;});}
@@ -6698,14 +6731,14 @@ async function hydratePhotos(){
   const ids=[];
   (state.projects||[]).forEach(function(p){
     if(p.doneAt)return;
-    (p.items||[]).forEach(function(i){if(i.photoId)ids.push(i.photoId);});
+    (p.items||[]).forEach(function(i){itemAllPhotos(i).forEach(function(x){ids.push(x);});});
   });
   for(const id of ids){try{const b=await idbGet(id);if(b)photoURLs[id]=URL.createObjectURL(b);}catch(e){}}
 }
 async function hydrateHousePhotos(p){
   if(!p)return;
   const ids=[];
-  (p.items||[]).forEach(function(i){if(i.photoId&&!photoURLs[i.photoId])ids.push(i.photoId);});
+  (p.items||[]).forEach(function(i){itemAllPhotos(i).forEach(function(x){if(!photoURLs[x])ids.push(x);});});
   for(const id of ids){try{const b=await idbGet(id);if(b)photoURLs[id]=URL.createObjectURL(b);}catch(e){}}
 }
 
@@ -6787,22 +6820,24 @@ async function backfillPhotos(){            /* pull cloud photos into local IDB 
   (state.projects||[]).forEach(p=>(p.items||[]).forEach(it=>{
     if(p.doneAt||!want.has(String(p.id)))return;
     /* #5 (2.512.0): the link is fetched here, from the file's path, never read off the record (old records may still carry one) */
-    if(it.photoId&&(it.photoUrl||liveFiles(p))&&!photoURLs[it.photoId]&&!_bf.inflight[it.photoId])todo.push([p,it]);}));
+    if(it.photoId&&(it.photoUrl||liveFiles(p))&&!photoURLs[it.photoId]&&!_bf.inflight[it.photoId])todo.push([p,it,it.photoId]);
+    /* #461: photos 2 and 3, and the finished photos a trade sent */
+    if(liveFiles(p))itemAllPhotos(it).forEach(id=>{if(id!==it.photoId&&!photoURLs[id]&&!_bf.inflight[id])todo.push([p,it,id]);});}));
   let got=0;
-  for(const [p,it] of todo.slice(0,40)){       // bounded per pass; leftovers picked up next schedule
-    _bf.inflight[it.photoId]=1;
+  for(const [p,it,id] of todo.slice(0,40)){       // bounded per pass; leftovers picked up next schedule
+    _bf.inflight[id]=1;
     try{
-      let u=null;if(liveFiles(p)&&/^[A-Za-z0-9_-]{1,100}$/.test(String(it.photoId))){try{u=await FileURL.get(photoPath(p.id,it));}catch(e){}}   /* #282: the folder the note names */
-      if(!u)u=it.photoUrl;if(!u)throw 0;
+      let u=null;if(liveFiles(p)&&DOC_KEY_OK.test(String(id))){try{u=id===it.photoId?await FileURL.get(photoPath(p.id,it)):await punchPhotoUrl(p,it,id);}catch(e){}}   /* #282: the folder the note names */
+      if(!u&&id===it.photoId)u=it.photoUrl;if(!u)throw 0;
       const r=await fetch(u);if(!r||!r.ok)throw 0;
       const blob=await r.blob();
-      if(_bf.gen!==gen){delete _bf.inflight[it.photoId];break;}
-      try{await idbPut(it.photoId,blob);}catch(e){}
-      try{photoURLs[it.photoId]=URL.createObjectURL(blob);got++;}catch(e){}
+      if(_bf.gen!==gen){delete _bf.inflight[id];break;}
+      try{await idbPut(id,blob);}catch(e){}
+      try{photoURLs[id]=URL.createObjectURL(blob);got++;}catch(e){}
     }catch(e){}
-    delete _bf.inflight[it.photoId];
+    delete _bf.inflight[id];
   }
-  if(got){try{rerenderCurrent();}catch(e){}}
+  if(got){try{rerenderCurrent();}catch(e){}try{if(editingRecId!=null)paintRecPunch(punchItem(editingRecId));}catch(e){trapError('caught',e&&e.message,'backfillPhotos.sheet');}}
 }
 /* #11 (2.513.0): a document is a PDF, a photo, or a Word or Excel file: exactly what storage.rules accepts for docs.
    The type comes from the file, or from its name when the phone gives none (some phones send docx as blank or octet-stream). */
@@ -6912,7 +6947,7 @@ function renderIssues(){
   groups.sort((a,b)=>(a.k===''?1:0)-(b.k===''?1:0)||a.k.localeCompare(b.k));
   let n=0;
   const row=it=>{const st=punchStateOf(it);const left=((it.punch&&it.punch.left)||[]).filter(x=>x&&!x.done).length;
-    const acts=(builder&&issueFilter==='open'&&st==='ready')?`<div class="pl-acts"><button type="button" class="btn btn-primary" onclick='punchVerify(${jsId(it.id)})'>Check &amp; close</button><button type="button" class="btn btn-secondary" onclick='punchAskBack(${jsId(it.id)})'>Send back</button></div>`:'';
+    const acts=(builder&&issueFilter==='open'&&st==='ready')?`${punchSaidHTML(it)}<div class="pl-acts"><button type="button" class="btn btn-primary" onclick='punchVerify(${jsId(it.id)})'>Check &amp; close</button><button type="button" class="btn btn-secondary" onclick='punchAskBack(${jsId(it.id)})'>Send back</button></div>`:'';
     return `
     <div class="item-line"><div class="item tappable" id="issue-${esc(String(it.id))}" style="animation-delay:${(n++)*55}ms" onclick="openRecord(${jsId(it.id)})">
       <div class="thumb">${thumbHTML(it)}</div>
@@ -6923,7 +6958,7 @@ function renderIssues(){
         <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12l2.5 2.5L16 9"/></svg>
       </button>
     </div>${acts}`;};
-  document.getElementById('issueList').innerHTML=groups.map(g=>`<div class="pl-group"><div class="sec"><h2>${esc(g.k||'Unassigned')} <span class="pl-n">${g.rows.length}</span></h2></div>${g.rows.map(row).join('')}</div>`).join('')||`<div class="empty">${issueFilter==='open'?"Nothing open. Site’s clean.":'No closed items yet.'}</div>`;
+  document.getElementById('issueList').innerHTML=groups.map(g=>`<div class="pl-group"><div class="sec"><h2>${esc(g.k||'Unassigned')} <span class="pl-n">${g.rows.length}</span></h2></div>${(builder&&issueFilter==='open'&&tradeIdOf(g.k))?`<div class="pl-acts pl-share"><button type="button" class="btn btn-secondary" onclick='punchShare(${jsId(g.k)})'>Share this trade’s list</button></div>`:''}${g.rows.map(row).join('')}</div>`).join('')||`<div class="empty">${issueFilter==='open'?"Nothing open. Site’s clean.":'No closed items yet.'}</div>`;
 }
 let docTradeFilter='';
 function setDocFilter(t){docTradeFilter=t;renderDocs();}
@@ -7235,7 +7270,7 @@ function logBoardDays(p,sharedOnly){
   const days={};
   const day=d=>days[d]||(days[d]={date:d,log:null,notes:[]});
   (p.logs||[]).filter(l=>l&&l.date&&(!sharedOnly||l.share)).forEach(l=>{day(l.date).log=l;});
-  (p.items||[]).filter(it=>it&&(!it.sample||state.showSamples)&&(!sharedOnly||it.share)).sort((a,b)=>(b.t||0)-(a.t||0)).forEach(it=>{day(dateStrFrom(it.t||0)).notes.push(it);});
+  (p.items||[]).filter(it=>it&&(!it.sample||state.showSamples)&&(!sharedOnly||it.share)&&!(it.hoCopy&&!it.t)).sort((a,b)=>(b.t||0)-(a.t||0)).forEach(it=>{day(dateStrFrom(it.t||0)).notes.push(it);});
   return days;
 }
 function logBoardNote(it,client){
@@ -7248,7 +7283,7 @@ function logBoardNote(it,client){
 /* #456: the homeowner's punch list. Only items the builder shared, each Open, In progress or Done. No ages, no send-back notes,
    no trade pace and none of the builder's counts (Balance Rule). */
 function hoPunchHTML(p){
-  const rows=(p.items||[]).filter(it=>isPunchItem(it)&&it.share&&(!it.sample||state.showSamples))
+  const rows=(p.items||[]).filter(it=>(isPunchItem(it)||(it.hoCopy&&it.issue&&!it.client))&&it.share&&(!it.sample||state.showSamples))   /* #461: a copy does not say which open item is a punch item */
     .sort((a,b)=>(a.status==='done')-(b.status==='done')||(b.t||0)-(a.t||0));
   if(!rows.length)return '';
   return '<div class="sec"><h2>Punch list</h2></div><div class="lgb" id="hoPunch">'+rows.map(it=>
@@ -8609,12 +8644,14 @@ try{if(typeof location!=='undefined'&&typeof history!=='undefined')billReturnFro
 function noticeTarget(key){
   const parts=String(key||'').split(':');const head=parts[0],id=parts[1]||'';
   if((head==='pkq'||head==='pkok'||head==='pkchg')&&id)return {kind:'bk',id:id,lead:head==='pkchg'?'change':''};
+  if(head==='pkdone'&&id)return {kind:'item',id:id};   /* #461: Trade says finished */
   if(head==='inv'&&id)return {kind:'inv',id:id};
   if(head==='pmv'||head==='flag'||head==='pcheck')return {kind:'money'};
   return null;}
 function _noticeHolds(p,tg){
   if(tg.kind==='inv')return (p.invoices||[]).some(v=>String(v.id)===tg.id);
   if(tg.kind==='bk')return (p.bookings||[]).some(b=>String(b.id)===tg.id);
+  if(tg.kind==='item')return (p.items||[]).some(i=>String(i.id)===tg.id);
   return true;}
 function noticeRoute(n){
   const tg=noticeTarget(n&&n.key);if(!tg)return '';
@@ -8626,7 +8663,7 @@ function noticeRoute(n){
   if(s.role==='client'){
     if(String(s.site||'')!==site)return '';
     showClientView();
-    if(tg.kind==='bk'||!has)return 'house';
+    if(tg.kind==='bk'||tg.kind==='item'||!has)return 'house';
     clientGo('specs');_clientMoneyOpen=true;renderClient();
     if(tg.kind==='inv'){openInvoiceDetail(site,tg.id,'client');return 'inv';}
     return 'money';}
@@ -8634,6 +8671,7 @@ function noticeRoute(n){
   openHouse(site);
   if(!has)return 'house';
   if(tg.kind==='bk'){openBk(site+'|'+tg.id,tg.lead);return 'bk';}
+  if(tg.kind==='item'){const it=p.items.find(i=>String(i.id)===tg.id);nyOpenItem(site,it.id);return 'item';}
   if(moneyBlindBuilder())return 'house';
   if(tg.kind==='inv'){openInvoiceDetail(site,tg.id,'builder');return 'inv';}
   openBudget();return 'money';}
@@ -13126,11 +13164,11 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
      (data.see empty: builders only, photos-team). Only the phone sending the change does it; the others get the note
      from the server and have nothing to send. A photo saved before this change (no photoAud) is left where it is. */
   _photoFollow(p,ops){try{if(!p||siteRoleFor(p)!=='builder')return;
-    (ops||[]).forEach(o=>{const r=o&&o.kind==='set'&&o.sub==='items'&&o.data;if(!r||!r.photoId||!DOC_KEY_OK.test(String(r.photoId)))return;
+    (ops||[]).forEach(o=>{const r=o&&o.kind==='set'&&o.sub==='items'&&o.data;if(!r)return;const ids=itemPhotoIds(r).filter(x=>DOC_KEY_OK.test(x));if(!ids.length)return;   /* #461: photos 2 and 3 go with the first */
       if(binDeleted(r))return;   /* F4 (2.616.0): a note in Recently deleted keeps its photo file exactly where it is */
-      const known=r.photoAud==='team'||r.photoAud==='all'||CloudFiles._q().some(x=>x.id===String(r.photoId)&&photoKind(x.kind));
-      if(!known)return;
-      CloudFiles.follow(String(p.id),String(r.photoId),photoFolder(r),(Array.isArray(r.see)&&r.see.length)?'photos':'photos-team');});}catch(e){trapError('caught',e&&e.message,'Sync._photoFollow');}},
+      ids.forEach(pid=>{const known=r.photoAud==='team'||r.photoAud==='all'||CloudFiles._q().some(x=>x.id===pid&&photoKind(x.kind));
+        if(!known)return;
+        CloudFiles.follow(String(p.id),pid,photoFolder(r),(Array.isArray(r.see)&&r.see.length)?'photos':'photos-team');});});}catch(e){trapError('caught',e&&e.message,'Sync._photoFollow');}},
   _ownStamp(p,sh){if(!ownRecUid(p))return;let ch=false;
     SYNC_COLLS.forEach(c=>{if(!c.see||!Array.isArray(p[c.f]))return;const on=(sh.colls&&sh.colls[c.sub])||{};
       p[c.f].forEach(r=>{if(!r||typeof r!=='object'||r.byUid)return;let k;try{k=c.key(r);}catch(e){return;}if(on[k]!==undefined)return;
@@ -13829,6 +13867,9 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
     this._siteGate(sid).then(ok=>{
       if(!this._listening[sid])return;                       // disconnected or resubscribed mid-gate
       if(!ok){delete this._listening[sid];return;}           // give up quietly; next docChange re-gates
+      const p0=state.projects.find(x=>String(x.id)===sid);
+      if((this.mode||'demo')==='live'&&p0&&siteRoleFor(p0)==='client'){   /* #461: which list the homeowner reads, asked before the first listen */
+        HoCopy.load(this.db).then(()=>{if(this._listening[sid])this._attachColls(sid);});return;}
       this._attachColls(sid);
     });},
   async _siteGate(sid){
@@ -13871,6 +13912,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
       n.cap='Your version: '+String(loc.cap||'');
       /* a deleted note takes its photo file with it: a copy sharing the original's photo leaves it off and says so */
       if(n.photoId&&srv&&srv.photoId===n.photoId){n.photoId=null;delete n.photoUrl;delete n.fileUrl;n.cap+=' (the photo stays on the original note)';}
+      if(Array.isArray(n.photos)&&n.photos.length&&!n.photoId)n.photos=[];   /* #461: photos 2 and 3 stay with the original too */
       conf.add.push(n);conf.note=true;return;}
     const bits=[String(loc.item||'').trim(),loc.status?('status '+loc.status):'',loc.note?('note: '+loc.note):''].filter(Boolean).join(' · ');
     conf.add.push(keepNote(p,String(loc.room||'Selection')+(loc.cat?' · '+loc.cat:'')+' · '+bits,conf.add.concat([srv])));conf.sel=true;},
@@ -13882,7 +13924,8 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
     this._drawsStrip(p0);
     const role0=siteRoleFor(p0);   /* 2.561.0: a live builder also listens to the homeowner copy, for its sync base only (syncListensFor) */
     syncListensFor(p0).forEach(c=>{
-      let q=this.db.collection('sites').doc(sid).collection(c.sub);
+      const hoc=c.sub==='items'&&role0==='client'&&HoCopy.on();   /* #461: the homeowner's own copies, once settings/homeownerItems says so */
+      let q=this.db.collection('sites').doc(sid).collection(hoc?'itemho':c.sub);
       try{
         if(siteRoleFor(p0)==='sub'&&c.sub==='bk'){
           const nm=crewBkName(p0);
@@ -13895,7 +13938,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
         if(c.sub==='inv'&&siteRoleFor(p0)==='client')q=q.where('data.status','in',INV_SEEN);
         /* 2.527.0: notes and logs, only the ones this phone may read */
         if(c.see&&siteRoleFor(p0)==='sub'){const nm=crewBkName(p0);q=q.where('data.see','array-contains',crewTag(nm));}
-        if(c.see&&siteRoleFor(p0)==='client')q=q.where('data.see','array-contains','ho');
+        if(c.see&&siteRoleFor(p0)==='client'&&!hoc)q=q.where('data.see','array-contains','ho');
       }catch(e){}
       const u=q.onSnapshot({includeMetadataChanges:true},snap=>{
         const p=state.projects.find(x=>String(x.id)===sid);if(!p)return;
@@ -13906,7 +13949,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
         /* F4 (2.616.0): notes and Recently deleted are one list on the server; read them as one here, split again below */
         const _bin0=c.sub==='items'?binIdsOf(p):'';if(c.sub==='items'&&Array.isArray(p.bin)&&p.bin.length){p.items=p.items.concat(p.bin);p.bin=[];}
         const sh=this._shadow[sid]||(this._shadow[sid]={meta:'',colls:{}});sh.colls=sh.colls||{};const prev=sh.colls[c.sub]||(sh.colls[c.sub]={});
-        const isSel=c.sub==='sel';const view=r=>isSel?selNoMoney(r):r;   // F-2: a selection syncs (and compares) without its money
+        const isSel=c.sub==='sel';const view=r=>isSel?selNoMoney(r):hoc?hoCopySend(r):r;   // F-2: a selection syncs (and compares) without its money
         const _nv=((c.sub==='inv'||c.sub==='pmts'||c.sub==='docs'||c.sub==='crewoff')&&this._notifReady[sid+c.sub])?Notify.snap(p):null;   /* 2.582.0: crew time off (the builder's time-off notice) */   /* 2.482.0 G3: pmts too; 2.512.0: documents (the crew's new-document notice) */
         let changed=false;
         const conf={log:false,note:false,sel:false,bk:false,renum:false,add:[]};   /* 2.530.0: records this phone and another phone both changed */
@@ -13918,7 +13961,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
           if(ch.type==='removed'){const idx=p[c.f].findIndex(r=>c.key(r)===key);if(idx>=0){p[c.f].splice(idx,1);changed=true;}delete prev[key];}
           else{let rec=d.data;
             /* F1 (2.614.0): a note or day log is taken only in the shape this app writes it (syncRecSafe) */
-            if(rec!=null&&(c.sub==='items'||c.sub==='logs')){const r0=rec;rec=syncRecSafe(c,key,rec);if(rec==null){left.skip++;return;}if(rec!==r0)left.trim++;}
+            if(rec!=null&&(c.sub==='items'||c.sub==='logs')){const r0=rec;rec=syncRecSafe(c,key,rec);if(rec==null){left.skip++;return;}if(rec!==r0)left.trim++;if(hoc)rec=hoCopyTake(rec);}
             if(this._ownEcho(d,sid,prev[key]!==undefined||p[c.f].some(r=>c.key(r)===key),ch.doc)){
               /* F-2: a builder's own phone wrote most sel records before 2.463.0;
                  money still on one of them moves too (this phone's copy wins). */
@@ -13944,7 +13987,11 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
               /* compare the form this phone would send (a note or log carries its see tags), and only call it a conflict when
                  this phone has a change of its own that was never sent (not just an older copy of what the server had) */
               let _lh=null;try{const _ro=siteRoleFor(p)||'builder';_lh=_syncHash(JSON.stringify(c.see?seeRow(p,c.sub,_l,_ro,_ro!=='builder'?noteByName(p):''):view(_l)));}catch(e){}
-              if(_lh!==null&&_lh!==rh&&(prev[key]===undefined||_lh!==prev[key]))this._keepBoth(p,c,rec,_l,conf,prev[key]===undefined);
+              if(_lh!==null&&_lh!==rh&&(prev[key]===undefined||_lh!==prev[key])){
+                /* #461: a finished a trade said (tapped here with no signal, or copied from its link) is put on the server's copy, never made a second note */
+                const _pm=c.sub==='items'?punchPullMerge(p,rec,_l,_lh):null;
+                if(_pm){nr=_pm;if(_pm!==rec)this._held[sid]=p;}
+                else this._keepBoth(p,c,rec,_l,conf,prev[key]===undefined);}
               if(c.sub==='logs'&&conf.logRec){nr=conf.logRec;conf.logRec=null;}}
             /* 2.576.0 (break-it run 4): a sent invoice this phone changed and has not sent yet (a payment or a void made with no
                signal) is merged with the server's copy (invMergeServer, the merge its push uses: the server's payments first,
@@ -13954,7 +14001,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
             if(c.sub==='inv'&&idx>=0&&syncWrites(p,'inv')&&invNeedsMerge(rec)&&invNeedsMerge(p[c.f][idx])){   /* only a phone that sends invoices; any other takes the server's */const _li=p[c.f][idx];const _lih=_syncHash(JSON.stringify(_li));
               if(_lih!==rh&&(prev[key]===undefined||_lih!==prev[key])){const _st=[];nr=invMergeServer(_li,rec,_st);
                 if(_st.length&&invKeepLoose(p,rec,_st))this._held[sid]=p;}}   /* 2.578.0 (R1): voided on the server: kept as loose payments, sent with the flush below */
-            if(idx>=0){const _o=p[c.f][idx];p[c.f][idx]=nr;if(c.sub==='sel'&&this._notifReady[sid+c.sub]){this._selNote(sid,key,_o,old=>{const cur=(p.selections||[]).find(x=>c.key(x)===key);if(cur&&old)Notify.selChanged(p,old,cur);});}}else{p[c.f].push(nr);if(c.sub==='items'&&!binDeleted(rec)&&this._notifReady[sid+c.sub]){try{Notify.newItem(p,rec);}catch(e){}}}prev[key]=rh;changed=true;
+            if(idx>=0){const _o=p[c.f][idx];p[c.f][idx]=nr;if(c.sub==='items'&&role0==='builder'&&this._notifReady[sid+c.sub]&&punchStateOf(nr)==='ready'&&punchStateOf(_o)!=='ready')punchNotify(p,nr);if(c.sub==='sel'&&this._notifReady[sid+c.sub]){this._selNote(sid,key,_o,old=>{const cur=(p.selections||[]).find(x=>c.key(x)===key);if(cur&&old)Notify.selChanged(p,old,cur);});}}else{p[c.f].push(nr);if(c.sub==='items'&&!binDeleted(rec)&&this._notifReady[sid+c.sub]){try{Notify.newItem(p,rec);}catch(e){}}}prev[key]=rh;changed=true;
             /* F-2 migration (correction 2): money still on this sel record moves to
                selm and is deleted from sel on this builder's next push. */
             if(isSel&&selMoneyKeyed(rec)&&syncWrites(p,'selm')){prev[key]='f2-move';this._held[sid]=p;}}});
@@ -13978,6 +14025,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
             const idx=p[c.f].findIndex(r=>c.key(r)===k);if(idx>=0){p[c.f].splice(idx,1);changed=true;}
             delete prev[k];});
           got[c.sub]=true;
+          if(c.sub==='items'&&role0==='builder')HoCopy.fillSoon(sid);   /* #461 */
           /* 2.527.0: the homeowner's phone keeps only the schedule copy: a booking an older version saved here in full
              (questions, notes, the crew's packet link) is dropped or cut down to what the calendar shows */
           if(c.mirror){const before=JSON.stringify(p.bookings||[]);p.bookings=(p.bookings||[]).filter(b=>b&&seen[String(b.id)]).map(bkHoRow);if(JSON.stringify(p.bookings)!==before)changed=true;}
@@ -14102,7 +14150,9 @@ const CloudFiles={
        homeowner's own photo is in photos already, which is what a note with no photoAud means. A builders-only photo waits
        for its note (the photo is often up before the note is saved). */
     if(photoKind(e.kind)){const want=e.kind==='photos-team'?'team':'all';
-      for(const p of (state.projects||[])){const it=(p.items||[]).find(x=>x&&x.photoId===e.id);
+      for(const p of (state.projects||[])){
+        if((p.items||[]).some(x=>x&&x.punch&&Array.isArray(x.punch.photos)&&x.punch.photos.indexOf(e.id)>=0))return true;   /* #461: a finished photo: photoAud is about the note's own photos */
+        const it=(p.items||[]).find(x=>itemPhotoIds(x).indexOf(e.id)>=0);
         if(it){if(it.photoAud!==want&&(want==='team'||it.photoAud||siteRoleFor(p)==='builder')){it.photoAud=want;persist();}return true;}}
       return e.kind==='photos';}
     const aud=/^docs-/.test(e.kind)?e.kind.slice(5):'';
@@ -14357,7 +14407,7 @@ function navFor(key){
   if(!key)return '';
   if(key.indexOf('inv:')===0)return 'invoices';
   if(key.indexOf('doc:')===0)return 'docs';
-  if(key.indexOf('item:')===0)return 'issues';
+  if(key.indexOf('item:')===0||key.indexOf('pkdone:')===0)return 'issues';
   if(/^(bk|sdl|clr|av):/.test(key))return 'schedule';
   return '';
 }
@@ -14889,6 +14939,7 @@ function logSee(p,l){const tags={};if(!l)return [];
 /* One record as this phone sends it. */
 function seeRow(p,kind,r,role,me){
   if(!r||typeof r!=='object')return r;
+  if(r.hoCopy)return hoCopySend(r);   /* #461: a homeowner's copy of an item never carries its tags */
   if(role==='builder'){const see=kind==='items'?itemSee(p,r):logSee(p,r);return Object.assign({},r,{see:see});}
   if(!me||r.by!==me)return r;                                   // not mine: exactly as the server sent it
   const mine=role==='client'?'ho':crewTag(me);
@@ -14896,6 +14947,36 @@ function seeRow(p,kind,r,role,me){
   if(cur&&cur.indexOf(mine)>=0)return r;
   const t={};(cur||[]).forEach(function(x){t[x]=1;});t[mine]=1;
   return Object.assign({},r,{see:seeList(t)});}
+/* ── #461: the homeowner's copy of an item (sites/{id}/itemho/{id}), written by the server alone (functions/lib/homeownerItems.js,
+   #460): the words, the room, the photos and Open, In progress or Done; never the send-back note, the history or how long it
+   has been open. settings/homeownerItems is Peter's switch: write: true starts the copies, copies: true closes the item itself
+   to the homeowner. While copies is not on, a homeowner phone reads the items as before. Once on it reads only the copies.
+   A copy on the phone is marked hoCopy (never sent), and what this phone would send of it (hoCopySend) leaves out the two
+   fields only a copy has, so a change to the homeowner's own note sends that note and nothing else. */
+function hoCopyTake(r){return Object.assign({},r,{hoCopy:true});}
+function hoCopySend(r){const o=Object.assign({},r);delete o.hoCopy;delete o.calm;delete o.checkedAt;return o;}
+const HoCopy={KEY:'plumb.hoCopies',write:false,_v:null,_did:{},err:'',
+  on(){if(this._v===null){try{this._v=localStorage.getItem(this.KEY)==='1';}catch(e){this._v=false;}}return this._v;},
+  /* no answer in 4 seconds (or no signal): what this phone last heard stands */
+  async load(db){
+    try{const d=await Promise.race([db.collection('settings').doc('homeownerItems').get(),new Promise(r=>setTimeout(()=>r(null),4000))]);
+      if(!d)return;const x=(d.exists&&typeof d.data==='function'&&d.data())||{};
+      this._v=x.copies===true;this.write=x.write===true||x.copies===true;localStorage.setItem(this.KEY,this._v?'1':'0');
+    }catch(e){this.err=String((e&&(e.code||e.message))||e);}},
+  /* The server makes a copy when an item is written, so an item shared before the switch has none. A builder phone touches each
+     one once (the save time only, nothing in the note), and the server does the rest. Nothing happens until write is on. */
+  fillSoon(sid){if(Sync.mode!=='live'||this._did[sid])return;this._did[sid]=1;setTimeout(()=>{this.fill(sid);},3000);},
+  async fill(sid){let n=0;
+    try{const db=Sync.db,p=(state.projects||[]).find(x=>String(x.id)===String(sid));
+      if(!db||!p||p.sample||siteRoleFor(p)!=='builder'||billReadOnly(sid))return 0;
+      await this.load(db);if(!this.write)return 0;
+      const have={},on=((Sync._shadow[String(sid)]||{}).colls||{}).items||{},site=db.collection('sites').doc(String(sid));
+      ((await site.collection('itemho').get()).docs||[]).forEach(d=>{have[d.id]=1;});
+      for(const it of (p.items||[])){const k=String(it&&it.id);if(have[k]||on[k]===undefined||itemSee(p,it).indexOf('ho')<0)continue;
+        if(n>=300)break;await site.collection('items').doc(k).set({updatedAt:Date.now()},{merge:true});n++;}
+      if(n)logEvent('homeownerCopies',n+' older item(s) on '+sid);
+    }catch(e){this.err=String((e&&(e.code||e.message))||e);}
+    return n;}};
 function seeRows(p,kind,list){
   const arr=Array.isArray(list)?list:(p&&Array.isArray(p[kind]))?p[kind]:[];
   let role='builder',me='';
@@ -15454,11 +15535,12 @@ function renderSubView(){
   const _svToday=dayStart(Date.now());
   const _svBookings=(p.bookings||[]).filter(b=>b.subName===_svMyName&&(b.status||'confirmed')!=='declined'&&b.end>=_svToday).sort((a,b)=>a.start-b.start);
   const needConfirm=_svBookings.filter(function(b){const st=bkStatus(b);return st==='pending'||st==='modified';});
-  const stripSt=open.length?(open.length+' still '+(open.length===1?'needs':'need')+' you'):(tr.cleared?'Cleared to start':'Waiting for the go-ahead');
+  const todo=open.filter(it=>punchStateOf(it)!=='ready').length;   /* #461: a finished one waits on the builder, not on the crew */
+  const stripSt=todo?(todo+' still '+(todo===1?'needs':'need')+' you'):(tr.cleared?'Cleared to start':'Waiting for the go-ahead');
   const meta=[];
   if(tr.cleared)meta.push('Your builder marked '+tr.label+' ready '+timeAgo(tr.cleared));
   else meta.push('You will see a notice here when your builder marks this house ready for you.');   /* 2.525.0: was "ready for General" */
-  let h=head+'<div class="pkt-strip '+(open.length||needConfirm.length?'warn':(tr.cleared?'ok':''))+'"><div class="st">'+esc(stripSt)+'</div>'+(meta.length?('<div class="meta">'+meta.map(esc).join('<br>')+'</div>'):'')+'</div>';
+  let h=head+'<div class="pkt-strip '+(todo||needConfirm.length?'warn':(tr.cleared?'ok':''))+'"><div class="st">'+esc(stripSt)+'</div>'+(meta.length?('<div class="meta">'+meta.map(esc).join('<br>')+'</div>'):'')+'</div>';
   h+=accessCardHTML(p,'crew');   /* 2.526.0 */
   h+=buildBriefRowHTML(p);
   h+='<div class="hs-band">On this house</div><div class="hs-doors">';
@@ -15474,13 +15556,13 @@ function renderSubView(){
     }).join('');
   }
   if(open.length){
-    h+='<div class="sec"><h2>Your open items</h2></div><div class="feed">'+open.map(function(it){
-      return '<div class="item"><div class="thumb">'+thumbHTML(it)+'</div><div class="body"><div class="cap">'+esc(it.cap)+'</div><div class="meta"><span class="tag area">'+esc(areaText(it.area))+'</span>'+(it.client?'<span class="tag ho">Homeowner</span>':'')+'<span class="when">'+timeAgo(it.t)+'</span></div></div><button onclick="closeSubItem(\''+p.id+'\','+it.id+')" title="Mark done" class="as-c bd-none bg-trans cur-p c-sage"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/></svg></button></div>';
-    }).join('')+'</div>';
+    /* #461: a crew says an item is finished; the builder checks and closes it. Sent back first, sent last. */
+    const ord={back:0,partial:1,'':2,ready:3};
+    h+='<div class="sec"><h2>Your open items</h2></div><div class="feed" id="svOpen">'+open.slice().sort(function(x,y){return ord[punchStateOf(x)]-ord[punchStateOf(y)];}).map(function(it){return subOpenItemHTML(p,it);}).join('')+'</div>';
   }
   if(recent.length){
     h+='<div class="sec"><h2>Recent on your scope</h2></div><div class="feed">'+recent.map(function(it){
-      return '<div class="item"><div class="thumb">'+thumbHTML(it)+'</div><div class="body"><div class="cap">'+esc(it.cap)+'</div><div class="meta"><span class="tag area">'+esc(areaText(it.area))+'</span>'+(it.client?'<span class="tag ho">Homeowner</span>':'')+(it.issue?('<span class="status '+it.status+'"><span class="d"></span>'+(it.status==='open'?'Open':'Closed')+'</span>'):'')+'<span class="when">'+timeAgo(it.t)+'</span></div></div>'+((it.issue&&it.status!=='open')?('<button onclick="reopenSubItem(\''+p.id+'\','+it.id+')" title="Reopen" class="as-c bd-none bg-trans cur-p"><svg viewBox="0 0 24 24" width="26" height="26" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="var(--sage)" stroke="var(--sage)"/><path d="M8.5 12l2.5 2.5L16 9" fill="none" stroke="var(--surface)"/></svg></button>'):'')+'</div>';
+      return '<div class="item"><div class="thumb">'+thumbHTML(it)+'</div><div class="body"><div class="cap">'+esc(it.cap)+'</div><div class="meta"><span class="tag area">'+esc(areaText(it.area))+'</span>'+(it.client?'<span class="tag ho">Homeowner</span>':'')+(it.issue?('<span class="status '+it.status+'"><span class="d"></span>'+(it.status==='open'?'Open':'Closed')+'</span>'):'')+'<span class="when">'+timeAgo(it.t)+'</span></div></div>'+((it.issue&&it.status!=='open'&&subOwnNote(p,it))?('<button onclick="reopenSubItem(\''+p.id+'\','+jsId(it.id)+')" title="Reopen" class="as-c bd-none bg-trans cur-p"><svg viewBox="0 0 24 24" width="26" height="26" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="var(--sage)" stroke="var(--sage)"/><path d="M8.5 12l2.5 2.5L16 9" fill="none" stroke="var(--surface)"/></svg></button>'):'')+'</div>';
     }).join('')+'</div>';
   }
   if(subTab==='docs'){
@@ -15494,8 +15576,11 @@ function renderSubView(){
 function subGo(t){subTab=t;renderSubView();const b=document.getElementById('svBody');if(b)b.scrollTop=0;}
 function openSubSite(id){subSel=id;subTab='todo';document.getElementById('svBody').scrollTop=0;renderSubView();}
 function subBackToList(){subSel=null;subTab='todo';renderSubView();}
-function closeSubItem(pid,id){const p=(state.projects||[]).find(x=>String(x.id)===String(pid));const it=p&&(p.items||[]).find(i=>i.id===id);const pT=it?it.t:Date.now(),pS=it?it.status:'open';Data.updateItem(pid,id,{status:'done',t:Date.now()});logEvent('subClosedItem','#'+id);renderSubView();toastAction('Marked done','Undo',()=>{Data.updateItem(pid,id,{status:pS,t:pT});logEvent('subReopenedItem','#'+id);renderSubView();toast('Moved back to open');},5000);}
-function reopenSubItem(pid,id){Data.updateItem(pid,id,{status:'open'});logEvent('subReopenedItem','#'+id);renderSubView();toast('Moved back to open');}
+/* #461: closeSubItem is gone: a crew never closes an item (the rules refuse it), it says I finished this (openFin). It may still
+   reopen a note of its own; reopening what the builder closed is the builder's. */
+function subOwnNote(p,it){const u=ownRecUid(p);return !!it&&((!!it.byUid&&it.byUid===u)||(!it.byUid&&!!it.by&&it.by===noteByName(p)));}
+function reopenSubItem(pid,id){const p=(state.projects||[]).find(x=>String(x.id)===String(pid));const it=p&&(p.items||[]).find(i=>String(i.id)===String(id));if(!subOwnNote(p,it))return;
+  Data.updateItem(p.id,it.id,Object.assign({status:'open'},punchOpenPatch(it)));logEvent('subReopenedItem','#'+id);renderSubView();toast('Moved back to open');}
 function subCapture(pid){Data.setActive(pid);openSheet();}
 
 /* ════════ homeowner (client) view ════════ */
@@ -20461,11 +20546,12 @@ function _hxSelMoney(s,p){
 function _hxPunchRows(p,bld){
   const n=(a)=>(Array.isArray(a)?a.filter(Boolean).length:0);
   const ph=(w,c)=>c?w+': '+c+(c===1?' photo':' photos'):'';
-  return (p.items||[]).filter(it=>isPunchItem(it)&&(!it.sample||state.showSamples)&&(bld||it.share)).sort((a,b)=>(a.t||0)-(b.t||0)).map(it=>{
+  return (p.items||[]).filter(it=>(isPunchItem(it)||(it.hoCopy&&it.issue&&!it.client))&&(!it.sample||state.showSamples)&&(bld||it.share)).sort((a,b)=>(a.t||0)-(b.t||0)).map(it=>{
     const st=punchStateOf(it);
     const b=bld?(it.status==='done'?'Closed':st==='ready'?'Ready for check':'Open'):hoItemStatus(it);
     const before=n(it.photos)||(it.photoId?1:0),after=n(it.punch&&it.punch.photos);
-    const chk=it.status==='done'&&it.verified&&it.verified.at?'Checked '+_hxDay(it.verified.at):'';
+    const chkAt=(it.verified&&it.verified.at)||it.checkedAt;   /* #461: a homeowner's copy says only the day */
+    const chk=it.status==='done'&&chkAt?'Checked '+_hxDay(chkAt):'';
     return {a:it.cap||'(punch item)',b:b,sub:[areaText(it.area),it.crew||'',it.doneWhen?'Done when: '+it.doneWhen:'',bld?ph('Before',before):'',bld?ph('After',after):'',chk,bld&&it.blocksFinal?'Blocks final':''].filter(Boolean).join(' · ')};});
 }
 const _HX_INV_WORD={sent:'Sent',approved:'Approved',partial:'Partly paid',overdue:'Past due',paid:'Paid',draft:'Draft',void:'Void'};
@@ -23644,8 +23730,31 @@ function _subPhoneOf(name,p){
   ((orgPrefs()||{}).subRoster||[]).some(function(r){return take(r);});
   return ph;
 }
-function packetSnapshot(p,b){
+/* ── #461 the standing punch link ──
+   A trade's open items ride its latest packet link (ctx.punch), every one of them, not the first four words. The rules take
+   40 rows and only these six fields, so nothing else can leave the house. Sent back comes first and finished comes last, so
+   if a trade ever has more than 40, the ones it still owes are the ones it sees. For a sent-back item sentBackNote is the
+   builder's note; for a mostly done one it is what is left. While the trade has an open item its latest link stays open:
+   PUNCH_LINK_DAYS from each send, inside the 400 days the rules allow (a phone clock a few days fast still passes). When the
+   last item closes, the next send puts back the usual end (3 days after the dates, at least 7 days from now). */
+const PUNCH_LINK_DAYS=395,PUNCH_LINK_MAX=40;
+function punchOpenFor(p,trade){if(!trade)return [];const tl=specLabel(trade);const rank={back:0,partial:1,'':2,ready:3};
+  return ((p&&p.items)||[]).filter(it=>it&&it.crew===tl&&it.issue&&it.status==='open'&&/^[\w-]{1,64}$/.test(String(it.id)))
+    .sort((a,b)=>(rank[punchStateOf(a)]-rank[punchStateOf(b)])||((a.t||0)-(b.t||0)));}
+function punchRowOf(it){const st=punchStateOf(it);const pu=it.punch||{};
+  return {id:String(it.id),room:areaText(it.area).slice(0,120),text:upFirst(it.cap).slice(0,300),doneWhen:String(it.doneWhen||'').slice(0,140),state:st,
+    sentBackNote:st==='back'?String(pu.note||'').slice(0,300):st==='partial'?(pu.left||[]).filter(x=>x&&!x.done).map(x=>String(x.text||'')).join(', ').slice(0,300):''};}
+/* the trade's latest packet link: the booking whose link was sent last (a crew that said no is not the trade's link) */
+function punchLinkOf(p,trade){if(!trade)return null;
+  return ((p&&p.bookings)||[]).filter(b=>b&&b.trade===trade&&b.pkToken&&bkStatus(b)!=='declined').sort((a,b)=>((b.pkSent||0)-(a.pkSent||0))||((b.start||0)-(a.start||0)))[0]||null;}
+/* true for the one link that stays open for a trade's items; the builder's phones keep watching it past the booking */
+function punchStanding(p,b){return !!(b&&b.pkToken)&&punchLinkOf(p,b.trade)===b&&punchOpenFor(p,b.trade).length>0;}
+/* fresh: this snapshot is for a link being sent now, so it is the trade's latest whatever was sent before */
+function packetSnapshot(p,b,fresh){
   const trade=b.trade||'';
+  const punch=punchOpenFor(p,trade).slice(0,PUNCH_LINK_MAX).map(punchRowOf);
+  const usual=Math.max((b.end||Date.now())+3*864e5,Date.now()+7*864e5);
+  const stays=punch.length>0&&(fresh||!b.pkToken||punchLinkOf(p,trade)===b);
   const sels=tradeSelections(p,trade).map(sel=>{
     const st=specStatus(sel);
     const rows=st.fields.map(f=>{
@@ -23660,7 +23769,7 @@ function packetSnapshot(p,b){
   const docs=(p.docs||[]).filter(d=>docAudSub(d)&&docInPacket(p,trade,d)).map(d=>String(d.n||''));
   const sess=state.session||{};
   return {v:1,t:Date.now(),
-    expires:Math.max((b.end||Date.now())+3*864e5,Date.now()+7*864e5),
+    expires:stays?Math.max(usual,Date.now()+PUNCH_LINK_DAYS*864e5):usual,
     site:String(p.street||p.name||'')+((p.city)?(' \u00b7 '+p.city):''),
     builder:String(sess.name||'Your builder'),
     sub:String(b.subName||''),trade:trade,tradeLabel:specLabel(trade),
@@ -23685,8 +23794,7 @@ function packetSnapshot(p,b){
       const sb=(p.subs||[]).find(x=>x.name===b.subName&&x.specialty===trade)||(p.subs||[]).find(x=>x.specialty===trade);
       c.readyOk=!!(sb&&sb.cleared);
       c.ready=c.readyOk?'House marked ready for you':'House not yet marked ready \u2014 confirm before mobilizing';
-      const open=(p.items||[]).filter(it=>it.crew===specLabel(trade)&&it.issue&&it.status==='open').map(it=>cap1(String(it.cap||''))).slice(0,4);
-      if(open.length)c.openItems=open;
+      if(punch.length)c.punch=punch;   /* #461: the whole list; it replaces openItems (four lines of words), which only an older packet still carries */
       /* Recent site history for context: this trade's own feed entries plus
          shared milestones, and the last daily-log lines. TEXT ONLY, by design:
          the packet link expires, but storage download URLs never do - so the
@@ -23735,7 +23843,7 @@ function _pkDb(){
 function sendGuestPacket(pid,bid){
   const p=state.projects.find(x=>String(x.id)===String(pid));if(!p)return;
   const b=(p.bookings||[]).find(x=>String(x.id)===String(bid));if(!b){toast('Save the booking first \u2014 the link carries its dates');return;}
-  const snap=packetSnapshot(p,b);
+  const snap=packetSnapshot(p,b,true);
   /* Preview is the guest page. Approve to text. Demo still shows Text this link so the truck path is walkable. */
   _gpPendingSend={pid:String(p.id),bid:String(b.id)};
   openGuestPreview(snap);
@@ -23825,13 +23933,18 @@ function _pkDiag(snap,uid){
   try{return 'auth '+(uid?'yes':'none')+' \u00b7 sync '+((typeof Sync!=='undefined'&&Sync.uid)?(Sync.uid===uid?'same':'other'):'none')
     +' \u00b7 appcheck '+((typeof Sync!=='undefined'&&Sync.appCheck)?'on':'off')+' \u00b7 expires '+typeof (snap&&snap.expires)+(Number.isSafeInteger(snap&&snap.expires)?' int':' not int')
     +' \u00b7 online '+(navigator.onLine?'yes':'no');}catch(e){return '';}}
-function _sharePacketLink(snap,token){
-  const url='https://siteplumb.com/app/p.html?packet='+encodeURIComponent(token)
+/* an apostrophe in a street name is written %27: the link sits inside a quoted onclick below */
+function pkLinkUrl(snap,token){
+  return ('https://siteplumb.com/app/p.html?packet='+encodeURIComponent(token)
     +'&h='+encodeURIComponent(snap.site||'')
     +'&t='+encodeURIComponent(snap.tradeLabel||'')
     +'&s='+encodeURIComponent(String(snap.start||''))
-    +'&e='+encodeURIComponent(String(snap.end||''));
-  const msg='Hi \u2014 '+fmtWin({start:snap.start,end:snap.end})+' at '+snap.site+'. Dates, scope and specs \u2014 one tap to confirm: '+url;
+    +'&e='+encodeURIComponent(String(snap.end||''))).replace(/'/g,'%27');}
+function _sharePacketLink(snap,token){
+  const url=pkLinkUrl(snap,token);
+  _pkShareSheet(snap,url,'Hi \u2014 '+fmtWin({start:snap.start,end:snap.end})+' at '+snap.site+'. Dates, scope and specs \u2014 one tap to confirm: '+url);
+}
+function _pkShareSheet(snap,url,msg){
   const phone=_subPhoneOf(snap.sub,null)||snap.phone||'';
   window._pkLastShare={url:url,msg:msg,who:snap.subName||snap.sub||'the crew',phone:phone};
   const who=esc(snap.subName||snap.sub||'the crew');
@@ -23844,6 +23957,69 @@ function _sharePacketLink(snap,token){
     <div class="code-box pkt-url mt-3" onclick="copyText('${url}')">${url}</div>
     <div class="ta-c fs-xs c-ink-3 mt-1">Tap the link to copy</div>`);
 }
+/* ── #461 Share this trade\u2019s list (House, Open items) ──
+   One tap on a trade group. It uses the trade's latest packet link again: the list on it is brought up to date and the link
+   kept open, then the phone's share sheet opens with it. A link that has run out is replaced by a new one on the same dates. A trade with no dates yet has no link, so it says so. */
+const PUNCH_SHARE_WORDS={
+  noDates:'No dates for this trade yet',
+  noDatesBody:'The list rides on the link you text with their dates. Add the dates, then share the list.',
+  addDates:'Add dates',
+  noSignal:'No signal. Try again when you have a bar.',
+  failed:'Could not share the list. Try again.',
+  firstForty:'The link shows the first 40. The rest show as these close.',
+  msg:(site,trade,url)=>'Open items at '+site+' for '+trade+'. Tap I finished this on each one when it is done: '+url};
+function tradeIdOf(label){const x=SPECIALTIES.find(s=>s.label===label);return x?x.id:'';}
+let _punchSharing=false;
+async function punchShare(label){
+  const p=P(),trade=tradeIdOf(label),W=PUNCH_SHARE_WORDS;
+  if(!p||!trade||!punchIsBuilder()||_punchSharing)return '';
+  const b=punchLinkOf(p,trade)||(p.bookings||[]).filter(x=>x&&x.trade===trade&&bkStatus(x)!=='declined').sort((x,y)=>(y.start||0)-(x.start||0))[0];
+  if(!b){const sb=(p.subs||[]).find(x=>x.specialty===trade);
+    openConfirm({title:W.noDates,body:W.noDatesBody,okLabel:W.addDates,cancelLabel:'Not now',onConfirm:function(){nyBookSub(p.id,sb?sb.name:'');}});return '';}
+  const snap=packetSnapshot(p,b,true);
+  if(punchOpenFor(p,trade).length>PUNCH_LINK_MAX)toast(W.firstForty);
+  _punchSharing=true;
+  try{
+    let token=b.pkToken||'';
+    if(appMode()!=='real'){token=token||('demo_'+String(b.id));if(!b.pkToken)updateBooking(p,b.id,{pkToken:token,pkSent:Date.now()});}
+    else{token=await punchLinkReady(p,b,snap);if(!token)return '';}
+    logEvent('punchListShared',snap.tradeLabel+' \u00b7 '+snap.site);
+    await punchShareOut(snap,pkLinkUrl(snap,token));
+    return token;
+  }finally{_punchSharing=false;}
+}
+/* the link with this list on it: the same token while it still opens, a new one once it does not; '' said why */
+async function punchLinkReady(p,b,snap){const W=PUNCH_SHARE_WORDS;
+  if(accountGone('punch share'))return '';
+  if(typeof navigator!=='undefined'&&navigator.onLine===false){toast(W.noSignal);return '';}
+  const db=_pkDb();const uid=db?await _pkAuthUid(4000):'';
+  if(!uid){toast(W.failed);return '';}
+  await _pkAttest(false);
+  const key=t=>String(p.id)+'|'+String(b.id)+'|'+t;
+  if(b.pkToken){const patch=Object.assign(pkPatchOf(snap),{createdBy:uid});
+    for(let i=0;i<2;i++){
+      if(i)await _pkAttest(true);   /* a phone just woken can be refused once before its security check clears */
+      try{
+        const late=await Promise.race([db.collection('packets').doc(String(b.pkToken)).update(patch).then(()=>false),new Promise(r=>setTimeout(()=>r(true),window.__pkShareMs||8000))]);
+        if(late){toast(W.noSignal);return '';}
+        _pkPubLast[key(b.pkToken)]=pkSigOf(patch);return String(b.pkToken);
+      }catch(e){if(!e||(e.code!=='permission-denied'&&e.code!=='not-found')){trapError('caught',e&&e.message,'punchLinkReady');toast(W.failed);return '';}}
+    }
+    /* only the builder who made a link may change it. One a teammate made that still opens is shared as it is (their phone
+       keeps its list up to date): a second link would leave the first one open and unwatched. */
+    try{const d=await db.collection('packets').doc(String(b.pkToken)).get();if(d&&d.exists)return String(b.pkToken);}
+    catch(e){logEvent('punchLinkOver',String((e&&e.code)||'error'));if(!e||e.code!=='permission-denied'){toast(W.failed);return '';}}}
+  const token=_pkToken();const err=await _pkCreate(db,token,_pkCreateDoc(snap,uid));
+  if(err){trapError('caught','punch link '+String(err.code||'error')+' | '+_pkDiag(snap,uid),'punchLinkReady');toast(W.failed);return '';}
+  updateBooking(p,b.id,Object.assign({pkToken:token,pkSent:Date.now()},b.pkResp||(b.pkQs||[]).length?{pkKeep:token}:{}));   /* pkKeep: the answers this booking already has stay (_pkStamp) */
+  _pkPubLast[key(token)]=pkSigOf(pkPatchOf(snap));
+  try{_pkListenAll();}catch(e){trapError('caught',e&&e.message,'punchLinkReady.listen');}
+  return token;}
+async function punchShareOut(snap,url){const msg=PUNCH_SHARE_WORDS.msg(String(snap.site||'').split(' \u00b7 ')[0],snap.tradeLabel,url);
+  if(typeof navigator!=='undefined'&&navigator.share){
+    try{await navigator.share({text:msg});return;}
+    catch(e){if(e&&e.name==='AbortError')return;logEvent('punchShareSheet',String((e&&e.name)||'refused'));}}   /* the phone would not open its share sheet: the app's own sheet has the text and the link to copy */
+  _pkShareSheet(snap,url,msg);}
 function pkDoShare(){
   const x=window._pkLastShare;if(!x)return;
   /* D-7: with a number on file, open a text to that person directly (sms:),
@@ -24014,6 +24190,8 @@ function _gpRender(){
     }
     h+=_gpChgHTML(g);
   }
+  h+=preview?'<button class="btn btn-secondary btn-block" onclick="gpPreviewTap()">Text builder</button>':'';   /* #461: the page they open has it */
+  h+=_gpPunchHTML(g.ctx||{},preview);
   h+=_gpAccessHTML(g,preview);   /* 2.526.0 */
   const cx=g.ctx||{};
   if(cx.ready||cx.permit||cx.insp){
@@ -24021,7 +24199,7 @@ function _gpRender(){
     if(cx.permit){const i=cx.permit.indexOf(': ');h+=_gpRow('Permit',esc(gpFmtIso(i>0?cx.permit.slice(0,i)+' \u2014 '+cx.permit.slice(i+2):cx.permit)),'','');}
     if(cx.insp){const j=cx.insp.indexOf(': ');h+=_gpRow('Inspection',esc(gpFmtIso(j>0?cx.insp.slice(0,j)+' \u2014 '+cx.insp.slice(j+2):cx.insp)),'','');}
   }
-  if((cx.openItems||[]).length){
+  if((cx.openItems||[]).length&&!(cx.punch||[]).length){
     h+='<div class="sec"><h2>Open items on your scope</h2></div>';
     h+=cx.openItems.map(x=>_gpRow(x,'','','')).join('');
   }
@@ -24092,6 +24270,17 @@ function _gpPanels(root){
   Array.prototype.slice.call(root.children).forEach(function(n){if(n.classList.contains('row'))run.push(n);else flush();});
   flush();
 }
+/* #461: the trade's punch list, the same rows as app/p.html. Finishing one happens there: an old link that opens this page
+   gets a button to it, and the builder's preview shows the buttons the trade will have. */
+function _gpPunchHTML(cx,preview){
+  const list=cx.punch||[];if(!list.length)return '';
+  const st={ready:'<div class="ok mt-2"><b>Sent.</b> Your builder checks it next.</div>'};
+  let h='<div class="sec"><h2>Your open items</h2></div>';
+  h+=list.map(r=>'<div class="row"><div class="row-main"><div class="row-title">'+esc(r.text)+'</div><div class="row-sub">'+[r.room,r.doneWhen?'Done when: '+r.doneWhen:''].filter(Boolean).map(esc).join(' \u00b7 ')+'</div>'
+    +(r.sentBackNote?'<div class="ok warn mt-2"><b>'+(r.state==='back'?'Sent back.':'Still left.')+'</b> '+esc(r.sentBackNote)+'</div>':'')
+    +(st[r.state]||(preview?'<button type="button" class="btn btn-secondary btn-block mt-2" onclick="gpPreviewTap()">I finished this</button>':''))+'</div></div>').join('');
+  if(!preview)h+='<a class="btn btn-primary btn-block" style="text-decoration:none" href="p.html?packet='+encodeURIComponent(String(_gpToken||''))+'">Mark items finished</a>';
+  return h;}
 /* 2.526.0: Getting in on the crew's page (the same rows as app/p.html) */
 function _gpAccessHTML(g,preview){
   const a=(g&&g.ctx&&g.ctx.access)||null;if(!a)return '';
@@ -24459,9 +24648,12 @@ function _bkArmSpecs(p,trade,startTs){
    surface (overview, calendar, other devices) can see replies and questions
    without its own fetch. */
 function _pkStamp(p,b,g){
+  try{punchCopyDone(p,b,g);}catch(e){trapError('caught',e&&e.message,'punchCopyDone');}
   try{
-    const r=(g&&g.resp)||null;
-    const qs=((g&&g.q)||[]).map(function(x){return {text:x.text||'',t:x.t||0,a:x.a||''};});
+    /* #461: pkKeep: this link replaced one that had run out, and starts with no answers of its own; the booking keeps the ones it had */
+    const kept=!!b.pkKeep&&b.pkKeep===b.pkToken;
+    const r=(g&&g.resp)||(kept?b.pkResp:null)||null;
+    const qs=(kept&&!((g&&g.q)||[]).length)?(b.pkQs||[]):((g&&g.q)||[]).map(function(x){return {text:x.text||'',t:x.t||0,a:x.a||''};});
     const qOpen=qs.filter(x=>!x.a).length;
     const prevResp=b.pkResp||null;
     const prevQs=b.pkQs||[];
@@ -24521,7 +24713,7 @@ function pkDiffWhat(prev,fresh){
     if(String(prev.note||'')!==String(fresh.note||''))bits.push('Note updated');
     const pr=prev.ctx&&prev.ctx.readyOk,fr=fresh.ctx&&fresh.ctx.readyOk;
     if(!!pr!==!!fr)bits.push(fr?'House marked ready':'House readiness changed');
-    if(JSON.stringify((prev.ctx&&prev.ctx.openItems)||[])!==JSON.stringify((fresh.ctx&&fresh.ctx.openItems)||[]))bits.push('Open items updated');
+    if(pkPunchNews(prev,fresh))bits.push('Open items updated');
     if(JSON.stringify(prev.brief||null)!==JSON.stringify(fresh.brief||null))bits.push('Build brief updated');
     /* 2.526.0: a Getting in change is news; Directions arriving on an older link is not */
     const accK=function(x){const o=Object.assign({},(x&&x.ctx&&x.ctx.access)||{});delete o.dest;return JSON.stringify(o);};
@@ -24551,30 +24743,42 @@ function pkPublishNow(){
     (p.bookings||[]).forEach(function(b){if(b.pkToken)pkPublishOne(p,b,null,true);});
   });
 }
-function pkPublishOne(p,b,g,offer){
-  if(!p||!b||!b.pkToken)return;
-  if(appMode()!=='real')return;
-  const db=_pkDb();if(!db)return;
-  const fresh=packetSnapshot(p,b);
-  const patch={
+/* what a builder phone writes onto a link it already sent (#461: shared with Share this trade\u2019s list), and its fingerprint */
+function pkPatchOf(fresh){return {
     docs:fresh.docs||[],specs:fresh.specs||[],ctx:fresh.ctx||{},
     note:fresh.note||'',start:fresh.start,end:fresh.end,
     site:fresh.site,tradeLabel:fresh.tradeLabel,
     expires:fresh.expires,t:Date.now(),
     signed:!!fresh.signed,stale:!!fresh.stale,specAt:fresh.specAt||'',
-    work:fresh.work||{},brief:fresh.brief||null
-  };
+    work:fresh.work||{},brief:fresh.brief||null};}
+function pkSigOf(patch){return JSON.stringify({docs:patch.docs,specs:patch.specs,ctx:patch.ctx,note:patch.note,start:patch.start,end:patch.end,site:patch.site,signed:patch.signed,stale:patch.stale,work:patch.work,brief:patch.brief,specAt:patch.specAt});}
+/* #461: the punch rows of a packet as one text, whatever order the server lists the fields in */
+function pkPunchKeys(x){return ((x&&x.ctx&&x.ctx.punch)||[]).map(r=>JSON.stringify(['id','room','text','doneWhen','state','sentBackNote'].map(k=>String((r&&r[k])||''))));}
+/* what is new for the trade in the list: 'back' (an item came back to it), 'new' (an item or its words), '' (it finished one, or one closed) */
+function pkPunchNews(prev,fresh){
+  const was={};((prev&&prev.ctx&&prev.ctx.punch)||[]).forEach(r=>{if(r)was[String(r.id)]=r;});let news='';
+  ((fresh&&fresh.ctx&&fresh.ctx.punch)||[]).forEach(r=>{const o=was[r.id];
+    if((r.state==='back'||r.state==='partial')&&(!o||o.state!==r.state||String(o.sentBackNote||'')!==r.sentBackNote)){if(o)news='back';else if(!news)news='new';return;}
+    if(!news&&(!o||['room','text','doneWhen'].some(k=>String(o[k]||'')!==r[k])))news='new';});
+  return news;}
+function pkPublishOne(p,b,g,offer){
+  if(!p||!b||!b.pkToken)return;
+  if(appMode()!=='real')return;
+  const db=_pkDb();if(!db)return;
+  const fresh=packetSnapshot(p,b);
+  const patch=pkPatchOf(fresh);
   try{
     const uid=(typeof firebase!=='undefined'&&firebase.auth&&firebase.auth().currentUser&&firebase.auth().currentUser.uid)||(typeof Sync!=='undefined'&&Sync.uid)||'';
     if(uid)patch.createdBy=uid;
   }catch(e){}
   const key=String(p.id)+'|'+String(b.id)+'|'+String(b.pkToken);
-  const sig=JSON.stringify({docs:patch.docs,specs:patch.specs,ctx:patch.ctx,note:patch.note,start:patch.start,end:patch.end,site:patch.site,signed:patch.signed,stale:patch.stale,work:patch.work,brief:patch.brief,specAt:patch.specAt});
-  if(_pkPubLast[key]===sig)return;
+  const sig=pkSigOf(patch);
+  const renew=!!g&&g.expires!=null&&Number(fresh.expires)-(Number(g.expires)||0)>30*864e5;   /* #461: a standing link nobody has changed for a month is kept open */
+  if(_pkPubLast[key]===sig&&!renew)return;
   let prev=null;
   try{if(_pkPubLast[key])prev=JSON.parse(_pkPubLast[key]);}catch(e){}
   if(!prev&&g)prev={docs:g.docs||[],specs:g.specs||[],ctx:g.ctx||{},note:g.note||'',start:g.start,end:g.end,site:g.site};
-  if(g&&!prev){
+  if(g&&!prev&&!renew){
     const same=function(a,c){return JSON.stringify(a||null)===JSON.stringify(c||null);};
     if(same(fresh.docs,g.docs)&&same(fresh.specs,g.specs)&&same(fresh.ctx,g.ctx)&&String(fresh.note||'')===String(g.note||'')&&fresh.start===g.start&&fresh.end===g.end&&String(fresh.site||'')===String(g.site||'')&&JSON.stringify(fresh.brief||null)===JSON.stringify(g.brief||null)&&String(fresh.specAt||'')===String(g.specAt||'')){
       _pkPubLast[key]=sig;return;
@@ -24583,7 +24787,8 @@ function pkPublishOne(p,b,g,offer){
   const what=pkDiffWhat(prev,fresh);
   const workChanged=JSON.stringify((prev&&prev.work)||{})!==JSON.stringify(patch.work||{})
     || !!(prev&&prev.signed)!==!!patch.signed
-    || !!(prev&&prev.stale)!==!!patch.stale;
+    || !!(prev&&prev.stale)!==!!patch.stale
+    || pkPunchKeys(prev).join()!==pkPunchKeys(fresh).join() || renew;   /* #461: a finished or closed item is no news to the trade, but its list still changes */
   _pkPubLast[key]=sig;
   if(!what&&!workChanged&&prev)return;
   if(what){
@@ -24594,7 +24799,8 @@ function pkPublishOne(p,b,g,offer){
   }
   try{
     db.collection('packets').doc(String(b.pkToken)).update(patch).then(function(){
-      if(offer&&what&&prev){
+      /* #461: a walkthrough adds items one after another, so new items never ask to text the link (Share this trade\u2019s list does it once) */
+      if(offer&&what&&prev&&!(what==='Open items updated'&&pkPunchNews(prev,fresh)!=='back')){
         _pkPubNotify={pid:String(p.id),bid:String(b.id),what:what,t:patch.lastChangeT||Date.now(),site:fresh.site,sub:b.subName||'',token:String(b.pkToken)};
         try{pkOfferTellThem();}catch(e){}
       }
@@ -24638,6 +24844,12 @@ function _pkNeedsRefresh(b,now){
   const age=seen?(now-seen):1e15;
   return waiting?age>=2000:age>=8000;
 }
+/* #461: a link that has run out is refused, and a trade with open items is now watched for as long as it has them, so a dead
+   link would be asked for every few seconds for months. Three refusals in a row (one or two can be a slow security check)
+   rest it for 10 minutes; an answer, or a new link, starts over. */
+const _pkNo={};
+function _pkResting(tok){const x=_pkNo[tok];return !!x&&x.n>=3&&Date.now()-x.t<600000;}
+function _pkRefused(tok,e){if(!e||e.code!=='permission-denied')return;const x=_pkNo[tok]||(_pkNo[tok]={n:0,t:0});x.n++;x.t=Date.now();}
 let _pkSweepAt=0,_pkTick=null,_pkSubs={};
 function _pkListenAll(){
   try{
@@ -24647,10 +24859,12 @@ function _pkListenAll(){
     const want=[];
     visibleProjects().forEach(function(p){(p.bookings||[]).forEach(function(b){
       if(!b.pkToken)return;
-      if((b.end||0)<today-14*864e5)return;
-      want.push({key:String(p.id)+'|'+String(b.id)+'|'+String(b.pkToken),pid:String(p.id),bid:String(b.id),tok:String(b.pkToken),hot:!b.pkResp||b.pkResp.status==='change'||(b.pkQOpen||0)>0});
+      const stands=punchStanding(p,b);   /* #461: a trade with open items is watched for as long as it has them */
+      if((b.end||0)<today-14*864e5&&!stands)return;
+      if(_pkResting(b.pkToken))return;
+      want.push({stands:stands,key:String(p.id)+'|'+String(b.id)+'|'+String(b.pkToken),pid:String(p.id),bid:String(b.id),tok:String(b.pkToken),hot:!b.pkResp||b.pkResp.status==='change'||(b.pkQOpen||0)>0});
     });});
-    want.sort(function(a,c){return (a.hot===c.hot)?0:(a.hot?-1:1);});
+    want.sort(function(a,c){return (a.hot===c.hot)?((c.stands?1:0)-(a.stands?1:0)):(a.hot?-1:1);});
     const keep={};
     want.slice(0,12).forEach(function(w){
       keep[w.key]=1;
@@ -24686,12 +24900,13 @@ function pkSweep(force){
     visibleProjects().forEach(p=>(p.bookings||[]).forEach(b=>{
       if(n>=8)return;
       if(!b.pkToken)return;
-      if((b.end||0)<today-7*864e5)return;
+      if((b.end||0)<today-7*864e5&&!punchStanding(p,b))return;   /* #461 */
+      if(_pkResting(b.pkToken))return;
       if(!force&&!_pkNeedsRefresh(b))return;
       n++;
       const ref=db.collection('packets').doc(String(b.pkToken));
-      const take=function(d){if(d&&d.exists){const g=d.data();_pkStamp(p,b,g);_pkPushLive(p,b,g);try{renderToday();}catch(e){}}};
-      ref.get({source:'server'}).then(take).catch(function(){ref.get().then(take).catch(function(){});});
+      const take=function(d){delete _pkNo[b.pkToken];if(d&&d.exists){const g=d.data();_pkStamp(p,b,g);_pkPushLive(p,b,g);try{renderToday();}catch(e){}}};
+      ref.get({source:'server'}).then(take).catch(function(){ref.get().then(take).catch(function(e){_pkRefused(b.pkToken,e);});});
     }));
   }catch(e){}
 }
@@ -25168,14 +25383,137 @@ function punchBlocksToggle(id){const it=punchItem(id);if(!it||!punchIsBuilder())
 function punchAskBack(id){openPrompt({title:'Send back',body:'Say what is still wrong.',placeholder:'What is still wrong',okLabel:'Send back',onOk:function(v){if(punchSendBack(id,v)){punchCloseSheet();}else toast('Add a note first');}});}
 function punchAskMostly(id){openPrompt({title:'Mostly done',body:'What is left?',placeholder:'One thing left',okLabel:'Save',onOk:function(v){if(punchMostly(id,[v])){punchCloseSheet();}else toast('Add what is left');}});}
 function punchAskMore(id){openPrompt({title:'What else is left?',placeholder:'One thing left',okLabel:'Add',onOk:function(v){if(!punchMostly(id,[v]))toast('Add what is left');}});}
+/* ── #461 Punch list PR 3: a trade says an item is finished. Only the builder checks and closes it. ──
+   Two ways in, one record. A crew signed in to the app writes it on the item (punchCrewDone; the rules take exactly this
+   write and never a close). A crew with no login says it on its link (app/p.html adds a line to punchDone on the packet) and
+   the first builder phone that hears it copies it onto the item (punchCopyDone), the way packetWork is copied.
+   The copy is the same whichever phone makes it (the trade's own time and name, no clock of this phone), and the item's
+   history says whether it is there already, so two builder phones, a second look or a retry never add it twice. */
+const PUNCH_DONE_LINE='Trade says finished';
+function punchDonePatch(it,d){
+  const line={t:d.t,by:d.by,changes:[PUNCH_DONE_LINE+(d.note?': '+d.note:'')],snap:itemSnap(it)};
+  return {edits:(it.edits||[]).concat([line]).slice(-40),
+    punch:punchPatchWith(it,{state:'ready',at:d.t,by:d.by,note:d.note||'',photos:(d.photos||[]).slice(0,PUNCH_MAX_PHOTOS)})};}
+/* already in the history; a full history (40 lines) that starts after it has let it go, so that counts as there too */
+function punchDoneSeen(it,d){const ed=it.edits||[];
+  return ed.some(e=>e&&e.t===d.t&&e.by===d.by&&String((e.changes||[])[0]||'').indexOf(PUNCH_DONE_LINE)===0)||(ed.length>=40&&d.t<=Number(ed[0].t));}
+/* what this phone's item looked like right after a copy it made on an otherwise saved item: if the server's copy moved on
+   meanwhile, the server's is taken and the copy is made again on it (punchPullMerge) */
+const _punchCopied={};
+function _punchHash(p,it){return _syncHash(JSON.stringify(seeRow(p,'items',it,'builder','')));}
+function punchCopyDone(p,b,g){
+  const list=(g&&Array.isArray(g.punchDone))?g.punchDone:[];
+  if(!list.length||!p||!punchIsBuilder()||siteRoleFor(p)!=='builder'||billReadOnly(p.id))return 0;
+  if(Sync.mode==='live'&&(!((Sync._pulled||{})[String(p.id)]||{}).items||Sync._behind()))return 0;   /* the items are read first; the next look, seconds later, copies */
+  const base=((Sync._shadow[String(p.id)]||{}).colls||{}).items||{};let n=0;
+  list.forEach(function(e){
+    if(!e||!Number.isSafeInteger(e.t)||e.t<=0)return;
+    const it=(p.items||[]).find(x=>x&&String(x.id)===String(e.itemId));if(!it||!it.issue)return;
+    const d={t:e.t,by:String(g.sub||b.subName||'Crew'),note:String(e.note||'').slice(0,500),photos:DOC_KEY_OK.test(String(e.photoId||''))?[String(e.photoId)]:[]};
+    if(punchDoneSeen(it,d))return;
+    const k=String(p.id)+'|'+String(it.id),h=_punchHash(p,it),saved=base[String(it.id)]===h||_punchCopied[k]===h;
+    const patch=punchDonePatch(it,d),pu=it.punch||{};
+    /* closed since, or sent back after the trade said it: the history keeps the line and nothing else moves */
+    if(it.status!=='open'||((pu.state==='back'||pu.state==='partial')&&d.t<=(Number(pu.at)||0)))delete patch.punch;
+    Object.assign(it,patch);n++;
+    if(saved)_punchCopied[k]=_punchHash(p,it);
+    if(patch.punch){
+      if(d.photos.length&&appMode()==='real')CloudFiles.queue(photoKindFor(p),String(p.id),d.photos[0],punchProofPath(p,b.pkToken,d.photos[0]));   /* a copy in the house's own photos: it outlives the link */
+      punchNotify(p,it);}
+  });
+  if(n){try{_syncDirty.add(String(p.id));}catch(e){trapError('caught',e&&e.message,'punchCopyDone');}
+    persist();try{Sync.pushAll();}catch(e){trapError('caught',e&&e.message,'Sync.pushAll');}
+    try{renderIssues();renderToday();renderOvCards();}catch(e){trapError('caught',e&&e.message,'punchCopyDone.render');}}
+  return n;}
+function punchNotify(p,it){const pu=it.punch||{};
+  Notify.push('pkdone:'+it.id+':'+pu.at,PUNCH_DONE_LINE+' \u2014 '+(p.street||p.name||'site'),
+    ((pu.by?pu.by+': ':'')+[areaText(it.area),upFirst(it.cap)].filter(Boolean).join(', ')+(pu.note?'. '+pu.note:'')).slice(0,180),{pid:p.id,view:'issues'},'builder');}
+/* The server's copy of a note is about to replace one this phone changed and has not sent (Sync, the pull). Returns the copy to
+   keep when the change is only a trade's finished, or null for the usual keep-both. */
+function punchPullMerge(p,srv,loc,locHash){
+  const role=siteRoleFor(p),me=role!=='builder'?noteByName(p):'';
+  if(_stable(seeRow(p,'items',loc,role||'builder',me))===_stable(srv))return srv;   /* the same note; the server lists its fields in another order */
+  if(role==='builder'){if(_punchCopied[String(p.id)+'|'+String(loc.id)]!==locHash)return null;
+    setTimeout(function(){try{pkSweep(true);}catch(e){trapError('caught',e&&e.message,'punchPullMerge');}},400);return srv;}
+  const lp=loc.punch||{},sp=srv.punch||{};
+  if(role!=='sub'||lp.state!=='ready'||lp.by!==me)return null;
+  const d={t:lp.at,by:me,note:String(lp.note||''),photos:lp.photos||[]};
+  if(!punchDoneSeen(loc,d))return null;
+  if(!srv.issue||srv.status!=='open'||binDeleted(srv)||punchDoneSeen(srv,d))return srv;   /* closed meanwhile: nothing left to say */
+  if((sp.state==='back'||sp.state==='partial')&&Number(sp.at)>=Number(lp.at)){toast('Your builder sent this one back. Read the note, then send it again.');return srv;}
+  return Object.assign({},srv,punchDonePatch(srv,d));}
+/* ── the crew's side in the app ── */
+function punchCanFinish(it){return !!it&&!!it.issue&&it.status==='open'&&punchStateOf(it)!=='ready';}
+function punchCrewDone(pid,id,note,photos){
+  const p=(state.projects||[]).find(x=>String(x.id)===String(pid));const it=p&&(p.items||[]).find(x=>String(x.id)===String(id));
+  if((state.session||{}).role!=='subs'||!punchCanFinish(it))return false;
+  const by=noteByName(p);   /* the name the server stamped for this crew on this house: the rules compare it */
+  const d={t:Math.max(Date.now(),(Number((it.punch||{}).at)||0)+1),by:by,note:String(note||'').trim().slice(0,500),photos:(photos||[]).filter(x=>DOC_KEY_OK.test(String(x)))};
+  Data.updateItem(p.id,it.id,punchDonePatch(it,d));
+  logEvent('crewFinished','#'+id);return true;}
+let _fin=null;   /* the item on the sheet: {pid,id,photos} */
+function openFin(pid,id){
+  const p=(state.projects||[]).find(x=>String(x.id)===String(pid));const it=p&&(p.items||[]).find(x=>String(x.id)===String(id));
+  if(!punchCanFinish(it))return;
+  Data.setActive(p.id);_fin={pid:p.id,id:it.id,photos:[]};
+  document.getElementById('finWhat').textContent=[areaText(it.area),upFirst(it.cap)].filter(Boolean).join(' \u00b7 ');
+  document.getElementById('finNote').value='';paintFinPhotos();
+  document.getElementById('finScrim').classList.add('show');}
+function closeFin(){   /* Cancel, or the sheet pulled down: its photos never go up */
+  if(_fin)_fin.photos.forEach(x=>CloudFiles.forget(x));_fin=null;
+  document.getElementById('finScrim').classList.remove('show');}
+function paintFinPhotos(){const n=_fin?_fin.photos.length:0;
+  document.getElementById('finPhotos').innerHTML=(_fin?_fin.photos:[]).map(x=>photoURLs[x]?'<img src="'+esc(String(photoURLs[x]))+'" alt="">':'').join('')
+    +(n<PUNCH_MAX_PHOTOS?'<button type="button" class="btn btn-secondary" onclick="document.getElementById(\'finFile\').click()">Add a photo</button>':'');}
+async function onFinPhoto(e){const f=e&&e.target&&e.target.files&&e.target.files[0];if(!f)return;const on=_fin;
+  try{const id=await processPhoto(f);if(_fin!==on||!on||on.photos.length>=PUNCH_MAX_PHOTOS){CloudFiles.forget(id);return;}on.photos.push(id);paintFinPhotos();}
+  catch(err){logEvent('photoError',(err&&err.message)||'unknown');toast('Could not read that photo');}
+  finally{const i=document.getElementById('finFile');if(i)i.value='';}}
+function submitFin(){const f=_fin;if(!f)return;
+  const ok=punchCrewDone(f.pid,f.id,document.getElementById('finNote').value,f.photos);
+  if(ok)f.photos=[];   /* they belong to the item now, so closing the sheet leaves them */
+  closeFin();renderSubView();
+  toast(ok?'Sent. Your builder checks it next.':'Your builder already has this one.');}
+/* one open item in the crew's house view: what counts as finished, what came back, and one button */
+function subOpenItemHTML(p,it){
+  const st=punchStateOf(it),pu=it.punch||{},left=(pu.left||[]).filter(x=>x&&!x.done).map(x=>x.text).join(', ');
+  const more=itemPhotoIds(it).slice(1);
+  return '<div class="sv-item"><div class="item"><div class="thumb">'+thumbHTML(it)+'</div><div class="body"><div class="cap">'+esc(it.cap)+'</div>'
+    +(it.doneWhen?'<div class="fld-hint">Done when: '+esc(it.doneWhen)+'</div>':'')
+    +'<div class="meta"><span class="tag area">'+esc(areaText(it.area))+'</span>'+(it.client?'<span class="tag ho">Homeowner</span>':'')+'<span class="when">'+timeAgo(it.t)+'</span></div></div></div>'
+    +punchThumbs(it,more,'More photos')
+    +(st==='back'?'<div class="pl-back"><b>Sent back.</b> '+esc(pu.note||'')+'</div>':'')
+    +(st==='partial'&&left?'<div class="pl-back"><b>Still left.</b> '+esc(left)+'</div>':'')
+    +(st==='ready'?'<div class="pl-back ok"><b>Sent.</b> Your builder checks it next.</div>'
+      :'<div class="pl-acts"><button type="button" class="btn btn-secondary" onclick="openFin(\''+esc(String(p.id))+'\','+jsId(it.id)+')">I finished this</button></div>')+'</div>';}
+/* ── photos past the first ── */
+function punchProofPath(p,tok,id){return 'live/sites/'+String(p.id)+'/punch-proof/'+String(tok)+'/'+String(id);}
+/* Where a photo past the first may be, likeliest first. Photos 2 and 3 are in the folder the note names. A finished photo is
+   in photos (a crew signed in) or, from a link, in the builders' folder once a builder phone has copied it there; before
+   that it is still under the link it came from, which only builders open. */
+function punchPhotoPaths(p,it,id){const at=k=>'live/sites/'+String(p.id)+'/'+k+'/'+String(id);const bld=siteRoleFor(p)==='builder';
+  if(itemPhotoIds(it).indexOf(id)>=0)return [at(photoFolder(it))].concat(bld?[at(photoFolder(it)==='photos'?'photos-team':'photos')]:[]);
+  if(!bld)return [at('photos')];
+  const links=(p.bookings||[]).filter(b=>b&&b.pkToken&&specLabel(b.trade)===it.crew).map(b=>punchProofPath(p,b.pkToken,id));
+  return String(id).indexOf('pp')===0?[at('photos-team')].concat(links,[at('photos')]):[at('photos'),at('photos-team')].concat(links);}
+async function punchPhotoUrl(p,it,id){for(const x of punchPhotoPaths(p,it,id)){try{return await FileURL.get(x);}catch(e){FileURL.last=x;}}return null;}
+function punchThumbs(it,ids,label){if(!ids.length)return '';let wait=0;
+  const h=ids.map(x=>{const u=photoURLs[x];if(!u){wait++;return '';}
+    return '<button type="button" class="pl-thumb" aria-label="'+esc(label)+'" onclick="openPunchPhoto('+jsId(x)+','+jsId(it.cap||'')+')"><img src="'+esc(String(u))+'" alt=""></button>';}).join('');
+  if(wait&&appMode()==='real')scheduleBackfill();
+  return '<div class="pl-photos"><span class="pl-ttl">'+esc(label)+'</span>'+h+(wait?'<span class="fld-hint">'+(wait===1?'1 photo':wait+' photos')+' on the way</span>':'')+'</div>';}
+function openPunchPhoto(id,cap){const u=photoURLs[id];if(u)openMediaView(u,cap,'');}
 /* The calm words a homeowner sees. A sent-back or waiting item reads In progress; nothing else about the rework leaves the builder's side. */
-function hoItemStatus(it){if(!it)return '';if(it.status==='done')return 'Done';return punchStateOf(it)?'In progress':'Open';}
+function hoItemStatus(it){if(!it)return '';if(it.calm)return String(it.calm);if(it.status==='done')return 'Done';return punchStateOf(it)?'In progress':'Open';}
 function punchSummary(p){
   const items=((p&&p.items)||[]).filter(it=>it&&it.issue&&(!it.sample||state.showSamples));
   const wk=Date.now()-7*864e5;
   return {open:items.filter(it=>it.status==='open').length,
     ready:items.filter(it=>it.status==='open'&&punchStateOf(it)==='ready').length,
     closedWeek:items.filter(it=>it.status==='done'&&((it.verified&&it.verified.at)||it.t||0)>=wk).length};}
+/* #461: who said it is finished, when, and their note */
+function punchSaidHTML(it){const pu=(it&&it.punch)||{};if(!pu.by&&!pu.note)return '';
+  return '<div class="pl-said"><b>'+esc(pu.by||'The trade')+'</b>'+(pu.at?' \u00b7 '+esc(timeAgo(pu.at)):'')+(pu.note?'<br>'+esc(pu.note):'')+'</div>';}
 /* The builder's close-out block on the item sheet. Hidden for a crew, a homeowner and anything that is not an open item. */
 function paintRecPunch(it){
   const box=document.getElementById('recPunch');if(!box)return;
@@ -25184,6 +25522,8 @@ function paintRecPunch(it){
   const lbl={ready:'Ready for your check',back:'Sent back',partial:'Mostly done'}[st]||'';
   let h='<div class="fld-label">Close-out</div>';
   if(lbl)h+='<div class="fld-hint">'+esc(lbl)+(st==='back'&&it.punch.note?': '+esc(it.punch.note):'')+'</div>';
+  if(st==='ready')h+=punchSaidHTML(it);   /* #461 */
+  h+=punchThumbs(it,itemPhotoIds(it).slice(1),'More photos')+punchThumbs(it,((it.punch&&it.punch.photos)||[]).slice(0,PUNCH_MAX_PHOTOS),'Finished');
   if(it.doneWhen)h+='<div class="fld-hint">Done when: '+esc(it.doneWhen)+'</div>';
   const left=(it.punch&&it.punch.left)||[];
   left.forEach(function(x,i){h+='<button type="button" class="pl-act-row'+(x.done?' on':'')+'"'+(open?' onclick="punchLeftToggle('+id+','+i+')"':' disabled')+'><span class="box">'+(x.done?'✓':'')+'</span><span>'+esc(x.text)+'</span></button>';});
@@ -25206,7 +25546,7 @@ function toggleIssue(id){const it=P().items.find(x=>x.id===id);if(!it)return;con
   if(closing&&row){row.classList.add('closing');setTimeout(apply,260);}else apply();}
 
 /* ── universal modal dismissal: tap grip, or swipe the modal down ── */
-const MODAL_CLOSERS={qbScrim:'closeQbSheet',bpScrim:'closeBillPlan',bsScrim:'closeBillSub',bhScrim:'billSecondNotNow',bfScrim:'billStripeClose',houseScrim:'closeHouse',logPickScrim:'closeLogPick',selScrim:'closeAddSel',payScrim:'closePayments',selNotesScrim:'closeSelNotes',infoScrim:'closeInfo',recScrim:'closeRecord',fileToScrim:'closeFileTo',jurisScrim:'closeJuris',concernScrim:'closeConcern',subScrim:'closeAddSub',subDetailScrim:'closeSubDetail',readyScrim:'closeReady',newSiteScrim:'closeNewSite',fbScrim:'closeFeedback',installScrim:'closeInstall',inspScrim:'closeInspInfo',docScrim:'closeAddDoc',signScrim:'closeSignoff',ideaScrim:'closeIdea',ledgerScrim:'closeLedgerDetail',promptScrim:'closePrompt',choiceScrim:'closeChoice',stageReviewScrim:'closeStageReview',specScrim:'closeSpec',peopleScrim:'closePeople',setupScrim:'closeSetup',startScrim:'closeStart',mailReviewScrim:'closeMailReview',settingsScrim:'closeSettings',companyScrim:'closeCompany',studioScrim:'closeTourStudio',nextScrim:'closeNextSite',schedScrim:'closeSchedule',invScrim:'closeInvoices',budgetScrim:'closeBudget',dayScrim:'closeDay',bkScrim:'closeBk',esScrim:'closeEditSites',rosterScrim:'closeSubsRoster',idleScrim:'closeIdle',hoScrim:'closeHoAccess',confirmDelScrim:'cdCancel',confirmScrim:'ocCancel',openItemsScrim:'closeOpenItems',idleSitesScrim:'closeIdleSites',pktLogScrim:'closePktLog',pkLogScrim:'closePkLog',nyAskScrim:'nyAskClose',phScrim:'phClose',ceScrim:'ceClose',flScrim:'flOk'};
+const MODAL_CLOSERS={qbScrim:'closeQbSheet',bpScrim:'closeBillPlan',bsScrim:'closeBillSub',bhScrim:'billSecondNotNow',bfScrim:'billStripeClose',houseScrim:'closeHouse',logPickScrim:'closeLogPick',selScrim:'closeAddSel',payScrim:'closePayments',selNotesScrim:'closeSelNotes',infoScrim:'closeInfo',recScrim:'closeRecord',fileToScrim:'closeFileTo',jurisScrim:'closeJuris',concernScrim:'closeConcern',subScrim:'closeAddSub',subDetailScrim:'closeSubDetail',readyScrim:'closeReady',newSiteScrim:'closeNewSite',fbScrim:'closeFeedback',installScrim:'closeInstall',inspScrim:'closeInspInfo',docScrim:'closeAddDoc',signScrim:'closeSignoff',ideaScrim:'closeIdea',ledgerScrim:'closeLedgerDetail',promptScrim:'closePrompt',choiceScrim:'closeChoice',stageReviewScrim:'closeStageReview',specScrim:'closeSpec',peopleScrim:'closePeople',setupScrim:'closeSetup',startScrim:'closeStart',mailReviewScrim:'closeMailReview',settingsScrim:'closeSettings',companyScrim:'closeCompany',studioScrim:'closeTourStudio',nextScrim:'closeNextSite',schedScrim:'closeSchedule',invScrim:'closeInvoices',budgetScrim:'closeBudget',dayScrim:'closeDay',bkScrim:'closeBk',esScrim:'closeEditSites',rosterScrim:'closeSubsRoster',idleScrim:'closeIdle',hoScrim:'closeHoAccess',confirmDelScrim:'cdCancel',confirmScrim:'ocCancel',openItemsScrim:'closeOpenItems',idleSitesScrim:'closeIdleSites',pktLogScrim:'closePktLog',pkLogScrim:'closePkLog',nyAskScrim:'nyAskClose',phScrim:'phClose',ceScrim:'ceClose',flScrim:'flOk',finScrim:'closeFin'};
 function dismissScrim(scrim){if(!scrim)return;const fn=MODAL_CLOSERS[scrim.id];if(fn&&typeof window[fn]==='function'){try{window[fn]();return;}catch(e){}}scrim.classList.remove('show');}
 /* 2.516.0 (Ink 11/17): the sheet Escape closes. A confirm on screen always wins (Escape = its cancel); otherwise the
    open sheet with the highest z-index, the later one in the page on a tie. */

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.google.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://www.gstatic.com https://www.google.com; connect-src 'self' https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com; frame-src https://www.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.google.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://www.gstatic.com https://www.google.com; connect-src 'self' https://firestore.googleapis.com https://firebasestorage.googleapis.com https://firebaseinstallations.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com; frame-src https://www.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#EDE8DD">
 <meta name="robots" content="noindex">
@@ -113,8 +113,13 @@ div.ok.warn::before{background:var(--clay)}
 .rem input{width:24px;height:24px;min-height:0;accent-color:#1B1916}
 .btn[disabled]{opacity:.45;pointer-events:none}
 .acc-acts{display:flex;gap:var(--s-2);margin:var(--s-3) 0 var(--s-4);}
-.acc-acts .btn{flex:1;text-decoration:none;}
+.acc-acts .btn{flex:1;}
 .acc-acts .btn+.btn{margin-top:0;}
+.row-main .btn,.row-main .ok{margin:var(--s-3) 0 0;}
+.row-main div.ok.warn::before{background:var(--oak);}
+.pf img{display:block;width:96px;margin-top:var(--s-3);}
+a.btn{text-decoration:none;}
+#gpText{margin:var(--s-3) 0;}
 .foot a{color:var(--oak-ink);font-weight:700;display:inline-block;padding:14px 4px;}
 </style>
 </head>
@@ -163,10 +168,11 @@ function busy(){
   if(ask&&ask.classList.contains("show"))return true;
   if(prefs&&prefs.classList.contains("show"))return true;
   if(pick&&pick.classList.contains("show"))return true;
+  if(document.querySelector(".pf.show"))return true;
   var ae=document.activeElement;
   return !!(ae&&(ae.id==="gpNote"||ae.id==="gpQText"||ae.id==="gpPrefCal"));
 }
-function sig(x){x=x||{};return JSON.stringify({resp:x.resp||null,q:x.q||[],docs:x.docs||[],specs:x.specs||[],note:x.note||"",start:x.start,end:x.end,ctx:x.ctx||null,lastChange:x.lastChange||"",signed:!!x.signed,stale:!!x.stale,work:x.work||null,brief:x.brief||null,specAt:x.specAt||""});}
+function sig(x){x=x||{};return JSON.stringify({resp:x.resp||null,q:x.q||[],docs:x.docs||[],specs:x.specs||[],note:x.note||"",start:x.start,end:x.end,ctx:x.ctx||null,lastChange:x.lastChange||"",signed:!!x.signed,stale:!!x.stale,work:x.work||null,brief:x.brief||null,specAt:x.specAt||"",done:x.punchDone||[]});}
 /* 2.533.0: offline copy. The last packet this phone loaded, kept under its token. Crew-safe: money keys are stripped before it is written. */
 var GP_OFFLINE_LINE="Offline copy · saved on this phone";
 var GP_SNAP_MAX=200000,_offline=false;
@@ -208,7 +214,7 @@ function apply(g){
   if((g.expires||0)<Date.now()){fail("This link has expired. Reply to the text you got and your builder will send a fresh one.");return;}
   if(!_offline&&_snap&&sig(g)===sig(_snap))return;
   if(busy()){_pending=g;return;}
-  _offline=false;_snap=g;snapSave(g);paint();
+  _offline=false;_snap=g;snapSave(g);pdSettle();paint();
 }
 function flushPending(){if(!_pending)return;var g=_pending;_pending=null;apply(g);}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&"+"amp;","<":"&"+"lt;",">":"&"+"gt;",'"':"&"+"quot;","'":"&#39;"}[c];});}
@@ -320,7 +326,9 @@ function paint(){
     if(gb.look)h+=row("Look",esc(gb.look),"","");
     if(gb.tradeoffs)h+=row("Tradeoffs",esc(gb.tradeoffs),"","");
   }
-  if(g.resp&&g.resp.status==="confirmed"&&!g.stale){
+  var pl=punchRows(g),past=pl.length&&(g.end||g.start||0)+864e5<Date.now();
+  if(past){/* #461: dates that passed ask nothing */}
+  else if(g.resp&&g.resp.status==="confirmed"&&!g.stale){
     h+='<div class="ok"><b>Confirmed.</b> You said these dates work'+(g.resp.t?(" \u00b7 "+new Date(g.resp.t).toLocaleDateString()):"")+".</div>";
     h+='<button class="btn btn-primary btn-block" onclick="gpAddToCal()">Add to my calendar</button>';
     h+='<button class="btn btn-secondary btn-block" onclick="gpToggleChange()">Suggest different dates</button>';
@@ -341,6 +349,8 @@ function paint(){
     h+='<button class="btn btn-secondary btn-block" onclick="gpToggleChange()">Suggest different dates</button>';
     h+=chgHTML();
   }
+  h+='<a class="btn btn-secondary btn-block" id="gpText" href="'+esc(textHref(g))+'">Text builder</a>';
+  if(pl.length)h+='<div class="sec"><h2>Your open items</h2></div>'+pl.map(function(r){return '<div class="row" id="pi_'+r.id+'">'+punchHTML(r)+"</div>";}).join("");
   h+=accessHTML(g);
   var cx=g.ctx||{};
   if(cx.ready||cx.permit||cx.insp){
@@ -348,7 +358,7 @@ function paint(){
     if(cx.permit){var i=cx.permit.indexOf(": ");h+=row("Permit",esc(fmtIso(i>0?cx.permit.slice(0,i)+" \u2014 "+cx.permit.slice(i+2):cx.permit)),"","");}
     if(cx.insp){var j=cx.insp.indexOf(": ");h+=row("Inspection",esc(fmtIso(j>0?cx.insp.slice(0,j)+" \u2014 "+cx.insp.slice(j+2):cx.insp)),"","");}
   }
-  if((cx.openItems||[]).length){
+  if((cx.openItems||[]).length&&!pl.length){
     h+='<div class="sec"><h2>Open items on your scope</h2></div>';
     h+=cx.openItems.map(function(x){return row(String(x||"").charAt(0).toUpperCase()+String(x||"").slice(1),"","","");}).join("");
   }
@@ -532,6 +542,75 @@ window.gpSendQuestion=function(){
   if(d&&TOKEN){try{d.collection("packets").doc(String(TOKEN)).update({q:_snap.q}).catch(function(){_snap.q=prev;paint();toast("Could not send \u2014 try again with a bar of signal");});}catch(e){_snap.q=prev;paint();toast("Could not send");}}
   paint();
 };
+/* #461: "I finished this" adds one line to punchDone; the builder checks and closes. Every try sends the same line (twice never
+   counts twice), kept on this phone until the server has it. The photo goes first, under a new name each try. */
+var PD=pdLoad(),PD_WAIT=window.__pdWaitMs||15000;
+function pdKey(){return "plumb.pdone."+TOKEN;}
+function pdLoad(){try{return JSON.parse(localStorage.getItem(pdKey()))||{};}catch(e){return {};}}
+function pdSave(){try{var o={},k;for(k in PD)o[k]={e:PD[k].e};
+  if(k)localStorage.setItem(pdKey(),JSON.stringify(o));else localStorage.removeItem(pdKey());}catch(e){console.warn(e);}}
+function punchRows(g){return ((g&&g.ctx&&g.ctx.punch)||[]).filter(function(r){return r&&/^[\w-]{1,64}$/.test(String(r.id));});}
+function punchRow(id){return punchRows(_snap).filter(function(r){return String(r.id)===id;})[0];}
+function punchSaid(r){return r.state==="ready"||(_snap.punchDone||[]).some(function(e){return e.itemId===String(r.id)&&e.t>(_snap.t||0);});}
+function punchHTML(r){
+  var id=String(r.id),p=PD[id],B='<button class="btn btn-block btn-',tap='" onclick="gpDone',
+    h='<div class="row-main"><div class="row-title">'+esc(r.text)+'</div><div class="row-sub">'+[r.room,r.doneWhen&&"Done when: "+r.doneWhen].filter(Boolean).map(esc).join(" \u00b7 ")+"</div>";
+  if(p&&p.busy)return h+'<div class="ok" role="status"><b>Sending\u2026</b></div></div>';
+  if(p)return h+'<div class="ok warn" role="alert"><b>'+(p.pic?"The photo did not go.":"Not sent yet.")+'</b> It is saved on this phone.</div>'+B+"primary"+tap+"Send('"+id+"')\">Try again</button>"
+    +(p.pic?B+"secondary"+tap+"Send('"+id+"',1)\">Send without the photo</button>":"")+"</div>";
+  if(punchSaid(r))return h+'<div class="ok"><b>Sent.</b> Your builder checks it next.</div></div>';
+  if(r.sentBackNote)h+='<div class="ok warn"><b>'+(r.state==="back"?"Sent back.":"Still left.")+"</b> "+esc(r.sentBackNote)+"</div>";
+  return h+B+"secondary"+tap+"Open('"+id+"')\">I finished this</button><div class=\"chg pf\" id=\"pf_"+id+'"></div></div>';
+}
+function punchPaint(id){var n=document.getElementById("pi_"+id),r=punchRow(id);if(n&&r)n.innerHTML=punchHTML(r);if(!busy())flushPending();}
+window.gpDoneOpen=function(id){
+  var f=document.getElementById("pf_"+id);delete _pic[id];
+  if(!f.classList.toggle("show")){flushPending();return;}
+  var nm;try{nm=localStorage.getItem("plumbGuestName");}catch(e){nm="";}
+  f.innerHTML='<div class="field"><label for="pn_'+id+'">Your name</label><input id="pn_'+id+'" maxlength="40" value="'+esc(nm)+'"></div>'
+    +'<div class="field"><label for="pt_'+id+'">Note <span class="meta">(optional)</span></label><textarea id="pt_'+id+'" rows="2" maxlength="440"></textarea></div>'
+    +'<div class="sub">A photo helps your builder check it sooner.</div><div id="pp_'+id+'"></div>'
+    +'<button class="btn btn-secondary btn-block" onclick="this.nextElementSibling.click()">Add a photo</button><input type="file" accept="image/*" hidden onchange="gpDonePic(\''+id+'\',this)">'
+    +'<button class="btn btn-primary btn-block" onclick="gpDone(\''+id+'\')">Send to '+esc(_snap.builder||"your builder")+"</button>";
+};
+var _pic={};
+window.gpDonePic=function(id,inp){
+  var f=inp.files[0];if(!f)return;
+  shrink(f).then(function(b){_pic[id]=b;var box=document.getElementById("pp_"+id);if(box)box.innerHTML='<img alt="Your photo" src="'+URL.createObjectURL(b)+'">';},
+    function(){toast("Could not read that photo");});
+};
+function shrink(f){return new Promise(function(ok,no){var u=URL.createObjectURL(f),im=new Image();im.onerror=no;im.onload=function(){
+    var k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){b?ok(b):no();},"image/jpeg",0.82);};im.src=u;});}
+function storageSdk(){
+  if(typeof firebase!=="undefined"&&firebase.storage)return Promise.resolve();
+  return new Promise(function(ok,no){var s=document.createElement("script");s.src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js";s.onload=ok;s.onerror=no;document.head.appendChild(s);});}
+function within(p,x){return Promise.race([p,new Promise(function(_,no){setTimeout(no,PD_WAIT*(x||1),"slow");})]);}
+window.gpDone=function(id){
+  var v=function(k){return document.getElementById(k+id).value.trim();},nm=v("pn_").slice(0,40),nt=v("pt_").slice(0,440);
+  try{localStorage.setItem("plumbGuestName",nm);}catch(e){console.warn(e);}
+  PD[id]={e:{itemId:id,t:Math.max(Date.now(),(_snap.t||0)+1),note:[nm,nt].filter(Boolean).join(": ")},blob:_pic[id]||null};
+  delete _pic[id];gpDoneSend(id);
+};
+window.gpDoneSend=function(id,noPic){
+  var p=PD[id],d=db(),up=Promise.resolve();if(!p||p.busy)return;
+  if(noPic){p.blob=null;delete p.e.photoId;}
+  p.busy=1;p.pic=0;pdSave();punchPaint(id);
+  if(!TOKEN||!d)up=Promise.reject("no connection");
+  else if(p.blob&&!p.up)up=within(storageSdk()).then(function(){
+    var n="pp"+Date.now()+Math.random().toString(36).slice(2,8);
+    return within(firebase.storage().ref("live/sites/"+_snap.siteId+"/punch-proof/"+TOKEN+"/"+n).put(p.blob,{contentType:"image/jpeg"}),4).then(function(){p.up=1;p.e.photoId=n;pdSave();});
+  }).catch(function(e){p.pic=1;throw e;});
+  up.then(function(){return within(d.collection("packets").doc(String(TOKEN)).update({punchDone:firebase.firestore.FieldValue.arrayUnion(p.e)}));})
+    .then(function(){delete PD[id];pdSave();if(!pdHas(p.e))_snap.punchDone=(_snap.punchDone||[]).concat([p.e]);snapSave(_snap);punchPaint(id);toast("Sent to your builder");},
+      function(e){console.warn(e);p.busy=0;punchPaint(id);});
+};
+function pdSettle(){Object.keys(PD).forEach(function(id){var p=PD[id];
+  if(pdHas(p.e)||!punchRow(id))delete PD[id];});pdSave();}
+function pdHas(x){return (_snap.punchDone||[]).some(function(e){return e.itemId===x.itemId&&e.t===x.t;});}
+function pdAgain(){if(_snap)Object.keys(PD).forEach(function(id){gpDoneSend(id);});}
+window.addEventListener("online",pdAgain);
+function textHref(g){return "sms:"+accTel(((g.ctx||{}).access||{}).phone).slice(4)+"?&body="+encodeURIComponent("Hi, this is "+(g.sub||"your crew")+" about "+String(g.site||"").split(" \u00b7 ")[0]+": ");}
 /* step by calendar day, not 24 hours (the fall-back night is 25 hours long) */
 function addDays(ts,n){var x=new Date(ts);x.setDate(x.getDate()+n);return x.getTime();}
 function ics(g){
@@ -565,14 +644,16 @@ function listen(){
   _unsub=null;
   if(!TOKEN)return;
   var d=db();
-  if(d){try{_unsub=d.collection("packets").doc(String(TOKEN)).onSnapshot(function(x){if(x&&x.exists)apply(x.data());});}catch(e){}}
+  if(d){try{_unsub=d.collection("packets").doc(String(TOKEN)).onSnapshot(take);}catch(e){}}
   if(!_tick)_tick=setInterval(function(){
     if(document.visibilityState!=="visible")return;
     if(busy())return;
     var d2=db();if(!d2)return;
-    d2.collection("packets").doc(String(TOKEN)).get().then(function(x){if(x.exists)apply(x.data());}).catch(function(){});
+    d2.collection("packets").doc(String(TOKEN)).get().then(take).catch(function(){});
   },4000);
 }
+/* #461: a save still on its way is no answer */
+function take(x){if(x&&x.exists&&!(x.metadata||{}).hasPendingWrites)apply(x.data());}
 function boot(){
   if(window.__packetFixture){apply(window.__packetFixture);return;}
   if(!TOKEN){if(window.__gpUrlPainted)return;fail("This link is missing its packet. Reply to the text you got and your builder will send a fresh one.");return;}
@@ -595,7 +676,7 @@ function boot(){
     if(!d){if(el>=Math.min(wait,4000)&&showOffline()){listen();return;}if(el<wait){setTimeout(look,150);return;}fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load);return;}
     d.collection("packets").doc(String(TOKEN)).get().then(function(x){
       hintOff();
-      if(x&&x.exists){_snap=x.data();if(_snap.revoked||_snap.siteDeleted){fail("This house is no longer on the book. Ask your builder if you still need the packet.");return;}if((_snap.expires||0)<Date.now()){fail("This link has expired. Reply to the text you got and your builder will send a fresh one.");return;}snapSave(_snap);paint();listen();return;}
+      if(x&&x.exists){_snap=x.data();if(_snap.revoked||_snap.siteDeleted){fail("This house is no longer on the book. Ask your builder if you still need the packet.");return;}if((_snap.expires||0)<Date.now()){fail("This link has expired. Reply to the text you got and your builder will send a fresh one.");return;}snapSave(_snap);pdSettle();paint();listen();pdAgain();return;}
       if(++tries<8&&Date.now()-t0<wait){setTimeout(look,350);return;}
       fail("This link is no longer available. Ask your builder if you still need it.");
     }).catch(function(err){
