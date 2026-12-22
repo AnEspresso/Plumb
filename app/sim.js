@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.649.2 - Example bar fits wider phones';
+const SIM_VERSION='2.649.3 - Slim Example bar in one row';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -9947,7 +9947,7 @@ try{
   t('2.572.0 clearance: --top-soft is 0px everywhere, with no standalone --top-soft band (no dead space under the status bar)',/--top-soft:\s*0px/.test(CSSALL)&&!/@media\s*\(display-mode:\s*standalone\)\s*\{\s*:root\s*\{[^}]*--top-soft/.test(CSSALL)&&(CSSALL.match(/--top-soft\s*:/g)||[]).length===1);
   t('2.572.0 clearance: --top-edge is the status-bar inset plus --top-soft, defined once',/--top-edge:calc\(env\(safe-area-inset-top\)\s*\+\s*var\(--top-soft\)\)/.test(CSSALL)&&(CSSALL.match(/--top-edge\s*:/g)||[]).length===1);
   // every use of the bare inset must be one of the allowed few: the --top-edge token, the #topInset strip itself, the keyboard max-heights
-  const bare=(CSSALL.match(/[^{};]*env\(safe-area-inset-top\)[^;}]*/g)||[]).map(x=>x.trim()).filter(x=>!/^--top-edge\s*:/.test(x)&&!/^height:env\(safe-area-inset-top\)$/.test(x)&&!/max-height:calc\(var\(--kb-vvh\)/.test(x));
+  const bare=(CSSALL.match(/[^{};]*env\(safe-area-inset-top\)[^;}]*/g)||[]).map(x=>x.trim()).filter(x=>!/^--top-edge\s*:/.test(x)&&!/^height:env\(safe-area-inset-top\)$/.test(x)&&!/^height:max\(8px,env\(safe-area-inset-top\)\)$/.test(x)&&!/max-height:calc\(var\(--kb-vvh\)/.test(x));
   t('2.572.0 clearance: no header, title or control padding uses the bare safe-area inset any more (only --top-edge, #topInset and the keyboard max-heights)',bare.length===0,bare.join(' | ').slice(0,140));
   [['header','header\\{padding:max\\(var\\(--s-3\\),var\\(--top-edge\\)\\)'],['the builder home header (#overview .ov-head)','#overview \\.ov-head\\s*\\{[^}]*padding:max\\(16px,var\\(--top-edge\\)\\)'],
    ['.ov-head (house and page headers)','\\.ov-head\\{padding:max\\(var\\(--s-5\\),var\\(--top-edge\\)\\)'],['.sv-head (crew and homeowner headers)','\\.sv-head\\{padding:max\\(var\\(--s-5\\),var\\(--top-edge\\)\\)'],
@@ -9962,6 +9962,9 @@ try{
   t('2.572.0 still no blur: no backdrop-filter and no -webkit-backdrop-filter anywhere in the app CSS',!/backdrop-filter\s*:/i.test(CSSALL),(CSSALL.match(/[^{};]*backdrop-filter\s*:[^;}]*/ig)||[]).join(' | ').slice(0,140));
   const strip=(CSSALL.match(/#topInset\{([^}]*)\}/)||[,''])[1];
   t('2.572.0 #topInset (2.570.0) is still fixed, full width, as tall as the inset, opaque Refined Paper #EDE8DD, no taps',/position:fixed/.test(strip)&&/top:0/.test(strip)&&/left:0/.test(strip)&&/right:0/.test(strip)&&/height:env\(safe-area-inset-top\)/.test(strip)&&/background:#EDE8DD\s*(;|$)/.test(strip)&&/pointer-events:none/.test(strip),strip);
+  /* #453: installed, the strip is never under 8px, so WebKit (it wants a fixed strip 6px or taller at the top edge) always finds the paper colour for the status bar. Safari and desktop keep the bare inset. */
+  const strips=CSSALL.match(/#topInset\{[^}]*\}/g)||[];
+  t('#453 #topInset is at least 8px tall in the installed app only, and stays the bare inset everywhere else',strips.length===2&&!/8px/.test(strips[0])&&/@media\s*\(display-mode:\s*standalone\)\s*\{\s*#topInset\{height:max\(8px,env\(safe-area-inset-top\)\);\}\s*\}/.test(CSSALL),strips.join(' | '));
   t('2.572.0 the meta is unchanged: viewport-fit=cover (bottom inset still works) and the default status bar',/viewport-fit=cover/.test(SRC)&&/apple-mobile-web-app-status-bar-style" content="default"/.test(SRC));
   t('2.572.0 earlier guards stay: 2.568.0 openChoice, the qa.js clipped-text check, the 2.569.0 Field Notes i',/function openChoice/.test(SRC)&&/text clipped inside an ancestor/.test(fs.readFileSync(path.join(__dirname,'qa.js'),'utf8'))&&/\.fn-i svg\{[^}]*width:22px/.test(SRC));
 }catch(e){t('2.572.0 titles clear of the status-bar edge: the checks ran ('+String(e&&e.message).slice(0,100)+')',false);}
@@ -11036,9 +11039,17 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
   /* 4 · the controls found under 44px carry an invisible tap area (qa-tapsize.js measures it in a real browser; a button needs 48px, only a named tight grid may stop at 44) */
   t('run 5 · the tap-area rule exists, and the Example bar and the selection status dots use it, and Void payment is a full-width 48px row',
     /\.hit44::after\{content:"";position:absolute;top:var\(--ht,-17px\)/.test(SRC)&&(SRC.match(/class="hit44" data-r=/g)||[]).length===3&&/class="exc-reset hit44"/.test(SRC)&&/class="exc-exit hit44"/.test(SRC)&&/<div class="dot hit44">\$\{chk\}<\/div>/.test(SRC)&&/<button class="add-sub-btn mt-2 c-clay btn btn-secondary" onclick="invVoidPayment\([^>]*>Void payment<\/button>/.test(SRC)&&!/class="hit44[^"]*"[^>]*>Void payment/.test(SRC));
-  /* #450: the one-row Example bar needs about 700px, so below 760 it drops the label and gives the Zoom link its own row (qa-tapsize.js measures the fit) */
-  t('#450 the Example bar wraps and drops its label below 760px, so Exit stays on an iPhone Pro Max screen',
-    /@media\(max-width:759px\)\{\.exc-k\{display:none;\}\s*\.exc-banner\{flex-wrap:wrap;/.test(SRC));
+  /* #453 (was #450): on a phone the Example bar is one 52px row. The label and the Zoom link (also in Settings) go below 760px, nothing wraps, and the page starts right under it (qa-tapsize.js measures the fit) */
+  {
+    const xc=SRC.split('<style').slice(1).map(x=>x.split('</style>')[0]).join('\n').replace(/\/\*[\s\S]*?\*\//g,'');
+    const xr=sel=>((xc.match(new RegExp('(?:^|\\n)\\s*'+sel.replace(/[.]/g,'\\.')+'\\{([^}]*)\\}'))||[,''])[1]);
+    t('#453 the Example bar is one row on a phone: the label and the Zoom link are hidden below 760px and it never wraps',
+      /@media\(max-width:759px\)\{\.exc-k,\.exc-link\{display:none;\}\}/.test(xc)&&/flex-wrap:nowrap/.test(xr('.exc-banner'))&&!/\.exc-banner\{[^}]*flex-wrap:wrap/.test(xc));
+    t('#453 the page starts 52px down under the Example bar at every width (no 76px phone rule)',
+      (xc.match(/body\.on-excursion \.device\{[^}]*\}/g)||[]).join('')==='body.on-excursion .device{margin-top:52px;height:calc(100dvh - 52px);}');
+    t('#453 the Example bar uses squircles: 12px around the role switch, 10px on the roles, Start over and Exit, no ovals',
+      /border-radius:12px/.test(xr('.exc-roles'))&&/border-radius:10px/.test(xr('.exc-roles button'))&&/border-radius:10px/.test(xr('.exc-exit,.exc-reset'))&&!/\.exc-[^{}]*\{[^}]*border-radius:(999px|50%)/.test(xc));
+  }
   t('C13 the homeowner Hide and the crew calendar month buttons carry the tap area (qa-tapsize.js measures them)',
     /class="sec-act hit44" onclick="toggleClientMoney\(\)"/.test(SRC)&&/<button class="hit44" onclick="calNav\(-1\)">/.test(SRC)&&/<button class="today hit44" onclick="calToday\(\)">/.test(SRC)&&/<button class="hit44" onclick="calNav\(1\)">/.test(SRC));
   /* Duet North Star follow-up 1: buttons and primary actions are held to 48px; the 44px floor is only for the named tight grids */

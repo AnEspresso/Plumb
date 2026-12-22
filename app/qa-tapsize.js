@@ -26,7 +26,7 @@
 const MIN_BUTTON=47.5,MIN_GRID=43.5,REACH=60;
 /* The only controls allowed the 44px floor: tight grids and dot rows, where 48px circles or cells would overlap. Named here, never implied. */
 const TIGHT_GRIDS=['a selection: the dots that set its status'];
-const BAR_WIDTHS=[375,390,421,430,440,480,600,759,760,900];
+const BAR_WIDTHS=[320,360,375,390,421,430,440,480,600,759,760,900];
 const PHONE={width:390,height:844},DESKTOP={width:1280,height:800};
 const CLOSE="document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});";
 const TARGETS=[
@@ -80,14 +80,34 @@ async function tapSizeCheck(page){
     results.push({name:'tap area '+label+'px · '+T.name+' ('+m.length+' measured)',ok:!unnamed&&m.length>=T.min&&bad.length===0,
       detail:unnamed?('the 44px floor is only for the named tight grids, and this one is not in TIGHT_GRIDS'):m.length<T.min?('only '+m.length+' found, expected '+T.min):bad.slice(0,4).map(x=>x.covered?(x.k+' covered'):(x.k+' '+x.w+'x'+x.h+', needs '+label)).join('; ')});
   }
-  /* #450: the Example bar must fit the screen. On a 430 to 440 wide iPhone its one row ran off the right edge and cut off Exit. */
+  /* #450: the Example bar must fit the screen. On a 430 to 440 wide iPhone its one row ran off the right edge and cut off Exit.
+     #453: it must do that in ONE row, 56px or less, with nothing overlapping, Start over and Exit as tall as the role switch, squircle corners and the page starting right under it.
+     Below 760 the label and the Zoom link are hidden (5 buttons left); from 760 up all 7 items show. */
   for(const w of BAR_WIDTHS){
+    const name='the Example bar is one row that fits a '+w+' wide screen';
     try{
       await page.setViewportSize({width:w,height:844});await page.evaluate(CLOSE+"demoRole('builder');showOverview();true");await new Promise(r=>setTimeout(r,300));
-      const bar=await page.evaluate(()=>{const all=[...document.querySelectorAll('#excBanner .exc-k,#excBanner button,#excBanner .exc-link')].filter(e=>e.getClientRects().length);
-        return {n:all.length,off:all.map(e=>({k:e.textContent.trim().slice(0,24),r:e.getBoundingClientRect()})).filter(x=>x.r.left<-0.5||x.r.right>innerWidth+0.5).map(x=>x.k+' ends at '+Math.round(x.r.right))};});
-      results.push({name:'the Example bar fits a '+w+' wide screen',ok:bar.n>=6&&bar.off.length===0,detail:bar.n<6?('only '+bar.n+' bar items showing'):bar.off.join('; ')});
-    }catch(e){results.push({name:'the Example bar fits a '+w+' wide screen',ok:false,detail:String(e).slice(0,120)});}
+      const bad=await page.evaluate(want=>{
+        const px=v=>Math.round(v*10)/10,bar=document.getElementById('excBanner'),b=bar.getBoundingClientRect(),out=[];
+        const all=[...bar.querySelectorAll('.exc-k,button,.exc-link')].filter(e=>e.getClientRects().length).map(e=>({k:e.textContent.trim().slice(0,24),btn:e.tagName==='BUTTON',r:e.getBoundingClientRect(),rad:parseFloat(getComputedStyle(e).borderTopLeftRadius)}));
+        if(all.length!==want)out.push(all.length+' bar items showing, expected '+want);
+        if(b.height>56)out.push('the bar is '+px(b.height)+'px tall');
+        const top=document.querySelector('.device').getBoundingClientRect().top;if(Math.abs(top-b.bottom)>1)out.push('the page starts at '+px(top)+', the bar ends at '+px(b.bottom));
+        all.forEach((x,i)=>{
+          if(x.r.left<-0.5||x.r.right>innerWidth+0.5)out.push(x.k+' runs from '+px(x.r.left)+' to '+px(x.r.right));
+          if(i&&x.r.left<all[i-1].r.right-0.5)out.push(x.k+' is not beside '+all[i-1].k);
+          if(x.btn&&(x.rad<8||x.rad>14))out.push(x.k+' has '+x.rad+'px corners');
+        });
+        const btns=all.filter(x=>x.btn),mid=btns.map(x=>(x.r.top+x.r.bottom)/2);if(Math.max(...mid)-Math.min(...mid)>1)out.push('the buttons do not line up');
+        const sh=bar.querySelector('.exc-roles').getBoundingClientRect().height,hs=[...bar.querySelectorAll('.exc-reset,.exc-exit')].map(e=>e.getBoundingClientRect().height);
+        if(hs.some(h=>Math.abs(h-sh)>1))out.push('the role switch is '+px(sh)+'px tall, Start over and Exit are '+hs.map(px).join(' and '));
+        const sw=getComputedStyle(bar.querySelector('.exc-roles')).borderTopLeftRadius;if(parseFloat(sw)>14)out.push('the role switch has '+sw+' corners');
+        return out;},w<760?5:7);
+      results.push({name,ok:bad.length===0,detail:bad.join('; ')});
+      /* the real tap area at the narrow widths, where the buttons are tightest */
+      if(w<=440){const tight=(await measure(page,'.exc-roles button,.exc-reset,.exc-exit')).filter(x=>x.covered||x.h<MIN_BUTTON||x.w<MIN_BUTTON);
+        results.push({name:'the Example bar buttons are 48px taps on a '+w+' wide screen',ok:tight.length===0,detail:tight.map(x=>x.covered?(x.k+' covered'):(x.k+' '+x.w+'x'+x.h)).join('; ')});}
+    }catch(e){results.push({name,ok:false,detail:String(e).slice(0,120)});}
   }
   await page.setViewportSize(PHONE);
   return {results};
