@@ -1,4 +1,4 @@
-/* qa-walk.js — Wave 2 S12 + S16 + S17: the website phone button, the Delete account sheet and the sign-in screen, in a real engine.
+/* qa-walk.js — Wave 2 S12 + S16 + S17 + N6 + N11 + N12 + N13: the website phone button, the Delete account sheet, the sign-in screen and the five polish fixes, in a real engine.
  *
  * S12  the website header button reads "See example" on one line on a phone (390px); on a desktop it keeps its long words; and at
  *      1440x900 the hero's main button sits inside the first screen.
@@ -6,6 +6,11 @@
  *      (for example "sign in first") is logged, never printed to the customer.
  * S17  the Home Screen nudge never covers the sign-in form on a desktop, and on a phone it waits until the person is signed in.
  *      The sign-in line reads Agency's words.
+ *
+ * N6   a next-month calendar day reads at least 4.5:1 (app calendar, guest packet picker, crew packet p.html).
+ * N11  the finished demo house (p9) says Finished and nothing about building or the next trade.
+ * N12  Edit selection: each status step is a 48px box and Upgrade or credit fits its segment.
+ * N13  the Example bar's Builder / Homeowner / Crew segments are 48px, and Void payment on a loose payment is 48px.
  *
  * Serves the repo root (the website) and /app/ (the app) itself. Usage:
  *   const r=await walkCheck(browserType); r.results=[{name,ok,detail}]
@@ -143,6 +148,74 @@ async function walkCheck(browserType){
       });
       add('delete account · a failed delete toasts Agency’s words and no server text',toastText==='We couldn’t delete your account right now. Check your connection and try again.',toastText);
       add('delete account · no page errors',errs.length===0,errs[0]);
+      await ctx.close();
+    }
+
+    /* ── Wave 2 N6 + N11 + N12 + N13 + the loose Void payment: the five polish fixes, in a real engine ── */
+    {
+      const ctx=await browser.newContext({viewport:{width:390,height:844}});const page=await ctx.newPage();
+      const errs=[];page.on('pageerror',e=>errs.push(String(e)));
+      await page.goto(BASE+'/app/index.html?demo=1',{waitUntil:'load'});
+      await page.waitForTimeout(2200);
+      const CLOSE="document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});";
+      /* the contrast of one element's text on the first solid colour behind it, with every ancestor's opacity counted (the old next-month days were faded to 1.93:1) */
+      const CONTRAST=`function __contrast(el){
+        const rgb=s=>{const m=String(s).match(/[\\d.]+/g).map(Number);return {c:m.slice(0,3),a:m.length>3?m[3]:1};};
+        const lin=c=>{c/=255;return c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4);};
+        const lum=a=>.2126*lin(a[0])+.7152*lin(a[1])+.0722*lin(a[2]);
+        let op=1;for(let e=el;e;e=e.parentElement)op*=parseFloat(getComputedStyle(e).opacity);
+        let bg=[255,255,255];for(let e=el;e;e=e.parentElement){const b=rgb(getComputedStyle(e).backgroundColor);if(b.a>0.99){bg=b.c;break;}}
+        const fg=rgb(getComputedStyle(el).color).c;const f=[0,1,2].map(i=>fg[i]*op+bg[i]*(1-op));
+        const a=lum(f),b=lum(bg);return Math.round((Math.max(a,b)+.05)/(Math.min(a,b)+.05)*100)/100;}`;
+
+      /* N13: the Example bar's role switch is three full 48px segments and the bar still fits a phone */
+      const bar=await page.evaluate(`(function(){${CLOSE}demoRole('builder');
+        const b=[...document.querySelectorAll('.exc-roles button')].map(x=>{const r=x.getBoundingClientRect();return {t:x.textContent.trim(),w:Math.round(r.width*10)/10,h:Math.round(r.height*10)/10};});
+        const bn=document.getElementById('excBanner').getBoundingClientRect(),dv=parseFloat(getComputedStyle(document.querySelector('.device')).marginTop);
+        return {b,bannerBottom:Math.round(bn.bottom),deviceTop:dv,over:document.documentElement.scrollWidth>innerWidth+1};})()`);
+      add('example bar · Builder, Homeowner and Crew are each a full 48px segment',bar.b.length===3&&bar.b.every(x=>x.h>=47.5&&x.w>=47.5),JSON.stringify(bar.b));
+      add('example bar · the taller switch still fits a phone: no sideways slide, and the page starts below the bar',!bar.over&&bar.bannerBottom<=bar.deviceTop+1,JSON.stringify(bar));
+
+      /* N6: a next-month day reads 4.5:1 or better (it stays tappable, so the contrast is the fix) */
+      const cal=await page.evaluate(`(function(){${CLOSE}demoRole('builder');openCal();${CONTRAST}
+        const out=[...document.querySelectorAll('.cal-day.out')].filter(e=>e.offsetParent);
+        return {n:out.length,ratios:out.map(c=>__contrast(c.querySelector('.dn'))),tap:out.every(c=>/openDay/.test(c.getAttribute('onclick')||''))};})()`);
+      add('calendar · days from the next month read at least 4.5:1 and stay tappable',cal.n>=3&&cal.ratios.every(r=>r>=4.5)&&cal.tap,JSON.stringify(cal));
+      /* the guest-packet date picker (gp-d) in the app and the crew packet calendar (gd) in p.html carry the same fix */
+      const gp=await page.evaluate(`(function(){${CONTRAST}
+        const host=document.getElementById('guestScrim')||document.body;const g=document.createElement('div');g.className='gp-cal-grid';g.innerHTML='<button type="button" class="gp-d out"><span>1</span></button>';host.appendChild(g);
+        const r=__contrast(g.firstChild);g.remove();return r;})()`);
+      add('guest packet calendar · a next-month day reads at least 4.5:1',gp>=4.5,String(gp));
+      const pg=await ctx.newPage();
+      await pg.goto(BASE+'/app/p.html',{waitUntil:'load'});
+      await pg.waitForTimeout(600);
+      const gd=await pg.evaluate(`(function(){${CONTRAST}
+        const g=document.createElement('div');g.className='cal-grid';g.innerHTML='<button type="button" class="gd out"><span>1</span></button>';document.body.appendChild(g);
+        const r=__contrast(g.firstChild);g.remove();return r;})()`);
+      add('crew packet calendar (p.html) · a next-month day reads at least 4.5:1',gd>=4.5,String(gd));
+      await pg.close();
+
+      /* N11: a finished house reads Finished and nothing about building or the next trade; a house in progress still names its stage */
+      const hero=await page.evaluate(`(function(){${CLOSE}Data.setActive('p9');demoRole('client');return document.querySelector('#clBody .pkt-strip').innerText;})()`);
+      add('homeowner Home · the finished house (p9) says Finished and never Now building, the final walkthrough stage or an upcoming trade',/Finished — congratulations/.test(hero)&&!/Now building|Final walkthrough complete|Drywall/.test(hero),JSON.stringify(hero));
+      const hero2=await page.evaluate(`(function(){${CLOSE}Data.setActive('p2');demoRole('client');return document.querySelector('#clBody .pkt-strip').innerText;})()`);
+      add('homeowner Home · a house still being built keeps its Now building line',/Now building · /.test(hero2),JSON.stringify(hero2));
+
+      /* N12: Edit selection. Every status step is a 48px box, and each side of Upgrade or credit / Allowance holds its own words */
+      const sel=await page.evaluate(`(function(){${CLOSE}demoRole('builder');showOverview();openSiteFromOverview('p1');openEditSel(3);
+        const st=[...document.querySelectorAll('#selTimelineBox .tstep')].map(e=>{const r=e.getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height)};});
+        const seg=[...document.querySelectorAll('#selMode button')].map(b=>{const g=document.createRange();g.selectNodeContents(b);const cs=getComputedStyle(b);
+          return {t:b.textContent.trim(),text:Math.round(g.getBoundingClientRect().width*10)/10,room:Math.round((b.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight))*10)/10,scroll:b.scrollWidth,client:b.clientWidth};});
+        return {st,seg};})()`);
+      add('edit selection · every status step is a 48px tap box',sel.st.length===5&&sel.st.every(x=>x.h>=48&&x.w>=48),JSON.stringify(sel.st));
+      add('edit selection · Upgrade or credit and Allowance each fit inside their own segment',sel.seg.length===2&&sel.seg.every(x=>x.text<=x.room&&x.scroll<=x.client),JSON.stringify(sel.seg));
+
+      /* #412 follow-up: Void on a payment that is not on an invoice is a 48px control */
+      const vp=await page.evaluate(`(function(){${CLOSE}demoRole('builder');showOverview();Data.setActive('p1');
+        if(!(P().payments||[]).some(function(x){return x.id==='walkPay';}))Data.addPayment({id:'walkPay',label:'Deposit',amount:1000,date:todayStr()});openPayments();
+        return [...document.querySelectorAll('#payList .pay-rm')].map(e=>{const r=e.getBoundingClientRect();return {t:e.textContent.trim(),w:Math.round(r.width),h:Math.round(r.height)};});})()`);
+      add('payments · Void payment on a payment that is not on an invoice is at least 48px tall and wide',vp.length>=1&&vp.every(x=>x.h>=48&&x.w>=48),JSON.stringify(vp));
+      add('wave 2 polish · no page errors',errs.length===0,errs[0]);
       await ctx.close();
     }
   }catch(e){add('walk runs to the end',false,e&&e.stack||e);}

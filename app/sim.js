@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.644.0 - One set of words for Schedule, Crews and Done, the status line shows only when offline or not synced, plainer notification and QuickBooks words, crew selections say To be confirmed';
+const SIM_VERSION='2.645.0 - Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -3276,6 +3276,16 @@ t('guest packet names this house from the brief', SRC.indexOf('This house')>=0&&
 t('homeowner money is folded', SRC.indexOf('function toggleClientMoney')>=0&&SRC.indexOf('function openClientMoney')>=0&&SRC.indexOf('Upgrades &amp; payments')>=0);
 t('homeowner specs fold money after selections', $("(function(){state.session={role:'client',site:'p2'};clientTab='specs';_clientMoneyOpen=false;renderClient();const h=document.getElementById('clBody').innerHTML;const sel=h.indexOf('Your selections');const money=h.indexOf('clMoney');const led=h.indexOf('sel-ledger');return sel>=0&&money>sel&&led<0;})()")===true);
 t('opening costs shows the ledger', $("(function(){state.session={role:'client',site:'p2'};openClientMoney();const h=document.getElementById('clBody').innerHTML;_clientMoneyOpen=false;clientTab='home';return h.indexOf('sel-ledger')>=0&&h.indexOf('clMoney')>=0;})()")===true);
+/* 2.645.0 (N11): a finished house (p9, Orchard Row) says Finished and nothing about building or the next trade; an active house still names the stage */
+{
+  const fin=clientHTML('p9','home'),finStrip=(fin.match(/<div class="pkt-strip[\s\S]*?<\/div><\/div>/)||[''])[0];
+  t('N11 a finished house still has an upcoming drywall booking in its data (so the check below means something)',$("(state.projects.find(x=>x.id==='p9').bookings||[]).some(b=>b.trade==='drywall'&&b.end>=dayStart(Date.now()))")===true);
+  t('N11 the finished-house homeowner hero says Finished — congratulations',/Finished — congratulations/.test(finStrip),finStrip.slice(0,200));
+  t('N11 the finished-house homeowner hero has no Now building line, no Final walkthrough complete stage and no upcoming trade line',!/Now building/.test(finStrip)&&!/Final walkthrough complete/.test(finStrip)&&!/Drywall/.test(finStrip),finStrip.slice(0,300));
+  const act=clientHTML('p2','home'),actStrip=(act.match(/<div class="pkt-strip[\s\S]*?<\/div><\/div>/)||[''])[0];
+  t('N11 a house still being built keeps its Now building line',/Now building · /.test(actStrip),actStrip.slice(0,300));
+  $("state.session={role:'builder',name:'You'};clientTab='home';true");
+}
 
 
 
