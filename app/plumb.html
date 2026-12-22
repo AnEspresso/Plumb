@@ -225,15 +225,17 @@
   .chips>.chip-group-k:first-child{margin-top:var(--s-1);}
   .chip-group-k:first-child{margin-top:0;}
   .chip-row{display:flex;flex-wrap:wrap;gap:8px;}
+  #sheet .sheet-foot .btn{padding-left:var(--s-3);padding-right:var(--s-3);}   /* S8 (#436): Send to builder stays on one line at every text size. The two buttons stay even until it needs more room, then Cancel gives it up */
+  #saveBtn{white-space:nowrap;min-width:max-content;}
   .sheet-select{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:var(--r-sm);padding:var(--s-3) var(--s-4);
     font-family:inherit;font-size:var(--t-md);color:var(--ink);outline:none;margin-bottom:var(--s-4);-webkit-appearance:none;appearance:none;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23928B7E' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;}
-  .chip{display:inline-flex;align-items:center;justify-content:center;line-height:1;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:var(--s-2) var(--s-4);font-family:inherit;
+  .chip{display:inline-flex;align-items:center;justify-content:center;line-height:1;border:1px solid var(--line);background:var(--surface);padding:var(--s-2) var(--s-4);font-family:inherit;
     font-size:var(--t-md);font-weight:600;color:var(--ink-2);cursor:pointer;transition:.18s;}
   .chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink);}
   .chip[disabled]{opacity:.3;pointer-events:none;}
   .doc-filters{display:flex;gap:7px;flex-wrap:wrap;margin:var(--s-1) 0 var(--s-3);}
-  .chip.sm{padding:var(--s-2) var(--s-3);font-size:var(--t-sm);border-radius:var(--r);}
+  .chip.sm{padding:var(--s-2) var(--s-3);font-size:var(--t-sm);}
   .doc-trade{display:inline-block;margin-left:var(--s-2);font-size:var(--t-xs);font-weight:700;letter-spacing:.02em;color:var(--oak-ink);background:rgba(176,137,90,.12);border-radius:var(--r-sm);padding:var(--s-1) var(--s-2);vertical-align:middle;}
   .doc-trade.gen{color:var(--ink-3);background:var(--surface-2);}
   .spec-line{margin-top:var(--s-2);}
@@ -347,7 +349,7 @@
   .rec-photo.has-img{height:auto;border:none;background:none;padding:0;display:block;}
   .rec-photo.has-img img{width:100%;border-radius:var(--r-sm);display:block;max-height:160px;object-fit:cover;}
   .rec-photo-add{display:block;margin:var(--s-2) 0 var(--s-1);background:none;border:none;color:var(--oak-ink);font:inherit;font-size:var(--t-sm);font-weight:650;cursor:pointer;padding:0;}
-  .chip.more{min-width:44px;letter-spacing:.16em;font-weight:800;}
+  .chip.more{min-width:var(--tap);letter-spacing:.16em;font-weight:800;}
   .item.closing{opacity:0;transform:translateX(40px);transition:opacity .3s,transform .3s;}
   .sel-row[data-sel],.sel-row .si{cursor:pointer;}
   .sel-row[data-sel]:focus-visible{outline:2px solid var(--oak);outline-offset:2px;}
@@ -2222,8 +2224,10 @@ h3,.title-row{font-size:var(--t-lg);font-family:var(--f-sans);font-weight:600;le
 .seg button.on{background:var(--ink);color:var(--surface);}
 .seg.sel-mode{display:flex;width:100%;box-sizing:border-box;}
 .seg.sel-mode button{flex:1;white-space:nowrap;padding:0 var(--s-2);}
-.chip{display:inline-flex;align-items:center;justify-content:center;line-height:1;min-height:var(--tap);padding:0 var(--s-3);border-radius:999px;
-  background:var(--surface);border:1px solid var(--line);font-size:var(--t-sm);font-weight:600;color:var(--ink-2);}
+/* S8 (#436): the one chip. Field Notes labels and areas (builder and crew), Edit entry and Which packet all take their corners, height, rule and
+   colours from here. A chip group may set its own widths, never its own corners or height. */
+.chip{display:inline-flex;align-items:center;justify-content:center;line-height:1;min-height:var(--tap);padding:0 var(--s-3);border-radius:var(--r-btn);
+  background:var(--surface);border:1.5px solid var(--ov-edge,var(--line));font-size:var(--t-sm);font-weight:600;color:var(--ink);}
 .chip.on{background:var(--ink);color:var(--surface);border-color:var(--ink);}
 
 /* ── Inputs ───────────────────────────────────────────────────────── */
@@ -2962,13 +2966,11 @@ body.own #companyBody .own-panel .set-row .sr-d{font-size:var(--t-md);font-weigh
 body.own #companyBody .own-panel .set-row svg{width:22px;height:22px;color:var(--ink-3);}
 body.own #companyBody .own-panel .set-row svg.u-m16{width:20px;height:20px;stroke-width:2.4;}
 body.own #companyBody .own-panel .set-row:active{background:var(--surface-2);}
-/* Field Notes (the entry sheet): 48px kind chips and "i", white inputs and photo box, Cancel + Send bar */
+/* Field Notes (the entry sheet): the shared chips (.chip) and "i", white inputs and photo box, Cancel + Send bar */
 body.own #sheet .sub{font-size:var(--t-md);color:var(--ink-2);}
 body.own #sheet .field-k{font-size:var(--t-sm);font-weight:700;color:var(--ink-2);display:flex;align-items:center;}
 body.own #sheet .fn-i{color:var(--ink-2);}
 body.own #sheet .fn-hint{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:var(--t-md);color:var(--ink-2);}
-body.own #fieldKindChips .chip{height:48px;min-height:48px;border:1.5px solid var(--ov-edge);border-radius:12px;background:#fff;color:var(--ink);font-size:var(--t-sm);font-weight:600;}
-body.own #fieldKindChips .chip.on{background:var(--ink);border-color:var(--ink);color:#fff;}
 html[data-ts="l"] body.own #fieldKindChips,html[data-ts="xl"] body.own #fieldKindChips{flex-wrap:wrap;}
 html[data-ts="l"] body.own #fieldKindChips .chip,html[data-ts="xl"] body.own #fieldKindChips .chip{flex:1 1 28%;}
 body.own #sheet .ti,body.own #sheet .sheet-select{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;color:var(--ink);}
@@ -3398,7 +3400,6 @@ body.own #pktLogScrim .pkt-pin.on{background:var(--ink);border-color:var(--ink);
 body.own #schedScrim .subrow .rm{min-width:48px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;}
 body.own #schedScrim .pkt-banner{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px 14px 20px;font-size:var(--t-md);line-height:1.4;color:var(--ink-2);}
 body.own #schedScrim .pkt-banner.warn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--clay);}
-body.own #recScrim .chip.more{min-width:48px;}
 body.own .rec-photo:not(.has-img){background:#fff;border:1.5px solid var(--line);border-radius:12px;min-height:48px;color:var(--ink);font-size:var(--t-md);font-weight:700;}
 body.own .rec-photo-add{display:flex;align-items:center;min-height:48px;font-size:var(--t-md);font-weight:700;}
 body.own #peopleScrim .btn .ic-cv,body.own #peopleScrim .btn .ic-ar{width:18px;height:18px;vertical-align:-4px;}
@@ -5135,11 +5136,11 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
     <div class="field-k" id="fieldKindLbl" style="display:none">What is it? <button type="button" class="fn-i" onclick="toggleFieldHint(event)" aria-label="What these labels mean"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><path d="M12 7.8v.01"/></svg></button></div>
     <div class="chips" id="fieldKindChips" style="display:none"></div>
     <div class="fn-hint" id="fieldKindHint" hidden>
-      <div><b>Note</b> House record. Not an open item.</div>
-      <div><b>Leak</b> Water or a drip. Goes to Needs you.</div>
-      <div><b>Damage</b> Broken or wrong. Goes to Needs you.</div>
-      <div><b>Decision</b> A call to make. House record.</div>
-      <div><b>Punch</b> A leftover from the walkthrough. Goes to Needs you.</div>
+      <div data-k="note"><b>Note</b> House record. Not an open item.</div>
+      <div data-k="leak"><b>Leak</b> Water or a drip. Goes to Needs you.</div>
+      <div data-k="damage"><b>Damage</b> Broken or wrong. Goes to Needs you.</div>
+      <div data-k="decision"><b>Decision</b> A call to make. House record.</div>
+      <div data-k="punch"><b>Punch</b> A leftover from the walkthrough. Goes to Needs you.</div>
     </div>
     <div class="field-k" id="sheetNoteLbl">Note</div>
     <textarea class="ti" id="caption" rows="2" oninput="growNote(this)" placeholder="A few words…"></textarea>
@@ -5373,7 +5374,7 @@ html[data-ts="xl"] #guestScrim{--t-xs:16px;--t-sm:17px;--t-md:19px;--t-lg:21px;-
 
 <script>
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.646.0 - Next month days on the Schedule are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap';   /* 12/22: 2.646.0: The release note says Schedule, the one word the app uses. 12/22: 2.645.0: Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap. 12/22: 2.644.0: The status line comes and goes with the signal by itself, and a signed-in builder whose work is not syncing still sees Saved offline. 12/22: 2.643.0: One set of words for Schedule, Crews and Done, the status line shows only with no signal, plainer notification and QuickBooks words, crew selections say To be confirmed. 12/22: 2.642.0: Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone. 12/22: 2.641.0: Guided tour steps 6 to 9 say what the house sheet shows. 12/22: 2.640.0: Money More is grouped: Actions, Reports and This house, with a real switch. 12/22: 2.639.0: Clay is kept for blocked or overdue items, counts and waiting pills read in ink. 12/22: 2.638.0: Builders open every house on the house sheet, never the old four tab view. 12/21: 2.637.0: Cost report shows two figures across on a phone and the layout check catches anything cut off. 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.647.0 - Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons';   /* 12/22: 2.647.0: Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons. 12/22: 2.646.0: The release note says Schedule, the one word the app uses. 12/22: 2.645.0: Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap. 12/22: 2.644.0: The status line comes and goes with the signal by itself, and a signed-in builder whose work is not syncing still sees Saved offline. 12/22: 2.643.0: One set of words for Schedule, Crews and Done, the status line shows only with no signal, plainer notification and QuickBooks words, crew selections say To be confirmed. 12/22: 2.642.0: Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone. 12/22: 2.641.0: Guided tour steps 6 to 9 say what the house sheet shows. 12/22: 2.640.0: Money More is grouped: Actions, Reports and This house, with a real switch. 12/22: 2.639.0: Clay is kept for blocked or overdue items, counts and waiting pills read in ink. 12/22: 2.638.0: Builders open every house on the house sheet, never the old four tab view. 12/21: 2.637.0: Cost report shows two figures across on a phone and the layout check catches anything cut off. 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -5393,8 +5394,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800374400000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.646.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800378000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.647.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -25360,9 +25361,9 @@ if(typeof window!=='undefined'){
 
 function growNote(ta){if(!ta)return;ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,260)+'px';}
 const FIELD_KINDS=[
-  {id:'note',n:'Note',issue:false},
-  {id:'leak',n:'Leak',issue:true},
-  {id:'damage',n:'Damage',issue:true},
+  {id:'note',n:'Note',issue:false,crew:true},
+  {id:'leak',n:'Leak',issue:true,crew:true},
+  {id:'damage',n:'Damage',issue:true,crew:true},
   {id:'decision',n:'Decision',issue:false},
   {id:'punch',n:'Punch',issue:true}
 ];
@@ -25394,36 +25395,44 @@ function openFieldNote(){
   openSheet(false);
   const p=P()||{};
   document.getElementById('sheetTitle').textContent='Field Notes';
-  document.getElementById('sheetSub').textContent='A label and a few words. Photo if you have one.';   /* 2.559.0: the house is the control under the title now, not a tail on this line */
+  document.getElementById('sheetSub').textContent=FN_SUB;   /* 2.559.0: the house is the control under the title now, not a tail on this line */
   document.getElementById('saveBtn').textContent='Send';
   ['sheetAssignLbl','crewSelect','crewSelect__ss','sheetShareRow','flag'].forEach(function(id){
     const el=id==='flag'?document.getElementById('flag')&&document.getElementById('flag').closest('.flagrow'):document.getElementById(id);
     if(el)el.style.display='none';
   });
   const ac=document.getElementById('areaChips');if(ac)ac.style.display='none';
-  const fl=document.getElementById('fieldKindLbl');if(fl)fl.style.display='';
-  const fc=document.getElementById('fieldKindChips');
-  if(fc){
-    fc.style.display='';
-    fc.innerHTML=FIELD_KINDS.map(function(k){return '<button type="button" class="chip" data-k="'+k.id+'" onclick="pickFieldKind(\''+k.id+'\')">'+esc(k.n)+'</button>';}).join('');
-  }
-  const nl=document.getElementById('sheetNoteLbl');if(nl)nl.textContent='Note \u00b7 optional';
-  const hint=document.getElementById('fieldKindHint');if(hint)hint.hidden=true;
-  const dt=document.querySelector('#drop .t');if(dt)dt.textContent='Photo \u00b7 optional';
-  _fnSheetOrder(true);
-  _fnArmDrop();
+  fnPaintCapture(false);
   try{fnHouseRowSync();}catch(e){}
   try{swPaintSheets();}catch(e){}
   try{labelHouseBack(document.getElementById('sheetCancelBtn'),'Cancel');}catch(e){}
   fnDraftRestore();
+}
+/* S8 (#436): Field Notes is one sheet. The labels, then the note, then the photo, painted here for the builder and for a crew.
+   crew=true shows only the labels a crew uses (FIELD_KINDS crew: Note, Leak, Damage) and the same rows of the i panel. */
+const FN_SUB='A label and a few words. Photo if you have one.';
+function fnPaintCapture(crew){
+  const kinds=FIELD_KINDS.filter(function(k){return !crew||k.crew;});
+  const fl=document.getElementById('fieldKindLbl');if(fl)fl.style.display='';
+  const fc=document.getElementById('fieldKindChips');
+  if(fc){
+    fc.style.display='';
+    fc.innerHTML=kinds.map(function(k){return '<button type="button" class="chip" data-k="'+k.id+'" onclick="pickFieldKind(\''+k.id+'\')">'+esc(k.n)+'</button>';}).join('');
+  }
+  const nl=document.getElementById('sheetNoteLbl');if(nl)nl.textContent='Note \u00b7 optional';
+  const hint=document.getElementById('fieldKindHint');
+  if(hint){hint.hidden=true;hint.querySelectorAll('[data-k]').forEach(function(d){d.hidden=!kinds.some(function(k){return k.id===d.dataset.k;});});}
+  const dt=document.querySelector('#drop .t');if(dt)dt.textContent='Photo \u00b7 optional';
+  _fnSheetOrder(true);
+  _fnArmDrop();
 }
 function openSheet(asLog,logDate){try{const _hr=document.getElementById('fnHouseRow');if(_hr){_hr.hidden=true;_hr.innerHTML='';}const _sh0=document.getElementById('sheetHouse');if(_sh0){_sh0.hidden=true;_sh0.innerHTML='';}}catch(e){}sheetIsLog=!!asLog;editingLogDate=asLog?(logDate||todayStr()):null;
   if(asLog)_fieldNote=false;
   try{_fnSheetOrder(false);}catch(e){}
   if(!asLog&&!_fieldNote)_fieldNote=false;
   const isSub=(state.session||{}).role==='subs';
-  document.getElementById('sheetTitle').textContent=isSub?'Post an update':(asLog?'Daily log entry':'New entry');
-  document.getElementById('sheetSub').textContent=isSub?'Photo first \u2014 your builder sees this in Needs you.':(asLog?(editingLogDate===todayStr()?'Crew, conditions, what got done.':'Editing '+fmtLogDate(editingLogDate)+'.'):'Photo first \u2014 everything else is optional.');
+  document.getElementById('sheetTitle').textContent=isSub?'Field Notes':(asLog?'Daily log entry':'New entry');
+  document.getElementById('sheetSub').textContent=isSub?FN_SUB:(asLog?(editingLogDate===todayStr()?'Crew, conditions, what got done.':'Editing '+fmtLogDate(editingLogDate)+'.'):'Photo first \u2014 everything else is optional.');
   document.getElementById('saveBtn').textContent=isSub?'Send to builder':(asLog?'Save entry':'Add to log');
   ['sheetAssignLbl','crewSelect','crewSelect__ss','sheetShareRow'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=isSub?'none':'';});
   {const fl=document.getElementById('flag');const fr=fl&&fl.closest('.flagrow');if(fr)fr.style.display=isSub?'none':'';}
@@ -25432,6 +25441,7 @@ function openSheet(asLog,logDate){try{const _hr=document.getElementById('fnHouse
   {const fc=document.getElementById('fieldKindChips');if(fc)fc.style.display='none';}
   {const fh=document.getElementById('fieldKindHint');if(fh)fh.hidden=true;}
   {const nl=document.getElementById('sheetNoteLbl');if(nl)nl.textContent='Note';}
+  if(isSub&&!asLog){_fieldKind='note';fnPaintCapture(true);}   /* S8 (#436): the crew's Field Notes, same labels as the builder's */
   if(asLog){const e=(P().logs||[]).find(l=>l.date===editingLogDate);document.getElementById('caption').value=e?e.text:'';document.getElementById('shareToggle').classList.toggle('on',!!(e&&e.share));}
   syncAreaExclusivity(document.getElementById('areaChips'));
   const _sc=document.getElementById('scrim'),_sh=document.getElementById('sheet');
@@ -25628,9 +25638,11 @@ async function handlePhotoFile(f){if(!f)return;toast('Saving photo…');
 async function save(){
   window._impSaving=true;setTimeout(()=>{window._impSaving=false;},400);
   const cap=document.getElementById('caption').value.trim();
-  const area=[...document.querySelectorAll('#areaChips .chip.on')].map(c=>c.dataset.area).join(' \u00b7 ')||'Whole House';
+  const picked=[...document.querySelectorAll('#areaChips .chip.on')].map(c=>c.dataset.area),area=picked.join(' \u00b7 ')||'Whole House';
   const crew=document.getElementById('crewSelect').value||'';
-  const isIssue=document.getElementById('flag').classList.contains('on');
+  /* S8 (#436): a crew's Field Note carries its label the way the builder's does. Leak and Damage are open items. A Note is saved as it always was, plus the label. */
+  const ck=(state.session||{}).role==='subs'&&!sheetIsLog&&!_fieldNote?(FIELD_KINDS.find(k=>k.crew&&k.id===_fieldKind)||FIELD_KINDS[0]):null;
+  const isIssue=ck?ck.issue:document.getElementById('flag').classList.contains('on');
   const share=document.getElementById('shareToggle').classList.contains('on');
   if(sheetIsLog){const txt=cap||'Site visit logged.';const d=editingLogDate||todayStr();Data.saveLog(d,txt,share);logEvent('dailyLogSave',d+' · '+txt.slice(0,32));renderDayLog();closeSheet();toast(share?'Daily log saved · shared with homeowner':'Daily log saved');return;}
   if(_fieldNote){
@@ -25646,6 +25658,7 @@ async function save(){
   }
   if(!cap&&!pendingPhotoId){closeSheet();return;}
   const rec={id:Data.nextItemId(),cap:cap||'(no note)',area,crew,issue:isIssue,status:isIssue?'open':undefined,photoId:pendingPhotoId,sw:'dove',t:Date.now(),day:0,share};
+  if(ck){rec.fieldKind=ck.id;if(ck.issue){rec.cap=cap||ck.n;rec.area=[ck.n].concat(picked).join(' \u00b7 ');}}
   Data.addItem(rec);logEvent('recordSave','#'+rec.id+(isIssue?' [issue]':'')+(share?' [shared]':'')+' · '+area);
   renderFeed();closeSheet();toast(isIssue?'Open item logged':(share?'Added · shared with homeowner':'Added to the record'));
   if(state.session&&state.session.role==='subs')renderSubView();}
