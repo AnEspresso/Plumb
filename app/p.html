@@ -94,7 +94,7 @@ div.ok.warn::before{background:var(--clay)}
 .cal-dow span{text-align:center;font-size:var(--t-xs);font-weight:600;color:var(--ink-3);padding:var(--s-2) 0}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr)}
 .gd{min-height:var(--tap);border:0;background:transparent;font:inherit;font-size:var(--t-sm);font-weight:600;color:var(--ink);cursor:pointer;padding:0}
-.gd.out{color:var(--ink-3);opacity:.42}
+.gd.out{color:var(--ink-2);font-weight:400}   /* 2.645.0 (N6): 4.5:1, not faded to 1.93:1 */
 .gd.today span{box-shadow:0 0 0 1.5px var(--oak-ink);border-radius:50%}
 .gd.mid{background:rgba(176,137,90,.16)}
 .gd.start.mid-r{background:linear-gradient(90deg,transparent 50%,rgba(176,137,90,.16) 50%)}
@@ -108,7 +108,7 @@ div.ok.warn::before{background:var(--clay)}
 .spec-kv{display:flex;justify-content:space-between;gap:var(--s-3);font-size:var(--t-sm);padding:var(--s-1) 0}
 .spec-kv .k{color:var(--ink-3)}
 .spec-kv .v{font-weight:600;text-align:right}
-.spec-kv .gap{color:var(--clay-ink);font-style:italic}
+.spec-kv .gap{color:var(--ink-2)}
 .rem{display:flex;align-items:center;gap:var(--s-3);min-height:var(--tap);font-size:var(--t-sm);color:var(--ink-2)}
 .rem input{width:24px;height:24px;min-height:0;accent-color:#1B1916}
 .btn[disabled]{opacity:.45;pointer-events:none}
@@ -347,7 +347,7 @@ function paint(){
     h+='<div class="sec"><h2>Install specs</h2></div>';
     h+=g.specs.map(function(sel){
       var rows=(sel.rows||[]).map(function(r){return r.gap
-        ?'<div class="spec-kv"><span class="k">'+esc(r.k)+'</span><span class="v gap">awaiting '+esc(r.gap)+"</span></div>"
+        ?'<div class="spec-kv"><span class="k">'+esc(r.k)+'</span><span class="v gap">To be confirmed</span></div>'
         :'<div class="spec-kv"><span class="k">'+esc(r.k)+'</span><span class="v">'+esc(r.v)+"</span></div>";}).join("");
       return '<div class="row"><div class="row-main"><div class="row-title">'+esc(sel.item||"(unspecified)")+'</div><div class="row-sub">'+esc(sel.cat||"")+(sel.room?" \u00b7 "+esc(sel.room):"")+"</div>"+rows+"</div></div>";
     }).join("");

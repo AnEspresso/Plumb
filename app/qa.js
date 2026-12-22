@@ -88,6 +88,43 @@ function serve(root,port){
   });
 }
 
+/* M1 (Visual Wave 2): a builder never lands on the old four-tab house view (the Log / Needs you / Build / Files bar on a phone, the left sidebar on a desktop).
+   Every builder way into a house is run in the page, and after each one the old bar must not be painted. A first run opens the old view on purpose, so a probe that sees nothing cannot pass. */
+async function noLegacyHouseBar(pg){
+  return await pg.evaluate(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    /* painted, not just present: the old bar sits in the page under the book and the house sheet, so ask what is on top at the middle of each tab */
+    const barUp=()=>{const nv=document.querySelector('nav');if(!nv)return false;const c=getComputedStyle(nv);if(c.display==='none'||c.visibility==='hidden')return false;
+      return [...nv.querySelectorAll('.tabs .tab')].some(e=>{const r=e.getBoundingClientRect();if(!r.width||!r.height)return false;
+        const x=r.left+r.width/2,y=r.top+r.height/2;if(x<0||y<0||x>innerWidth||y>innerHeight)return false;
+        const top=document.elementFromPoint(x,y);return !!top&&nv.contains(top);});};
+    const reset=()=>{try{exitHouseDesk();}catch(e){}try{closeHouse();}catch(e){}try{closeInfo();}catch(e){}
+      document.querySelectorAll('.pmodal-scrim.show').forEach(x=>x.classList.remove('show'));
+      try{demoRole('builder');}catch(e){}try{showOverview();}catch(e){}};
+    const out={control:false,bad:[],ran:[],opened:[]};
+    reset();openSiteFromOverview('p1');await wait(150);out.control=barUp();
+    const houseUp=()=>{const hs=document.getElementById('houseScrim');return (hs&&hs.classList.contains('show'))||document.body.classList.contains('on-house-desk');};
+    const openers=[
+      ['Open items',()=>openItemsGo('p2')],
+      ['Next site, Not cleared yet',()=>{closeNextSite&&closeNextSite();todayGo('p2','build');}],
+      ['Idle houses',()=>idleSiteGo('p2')],
+      ['a house notification',()=>{Notify._save([{key:'swC:p2:s:1',title:'Decision needed',body:'x',t:Date.now(),nav:{pid:'p2',view:'selections'}}]);notifGo(0);}],
+      ['an invoice notification',()=>{Notify._save([{key:'inv:x:overdue',title:'Invoice',body:'x',t:Date.now(),nav:{pid:'p2',view:'invoices'}}]);notifGo(0);}],
+      ['a push deep link',()=>noticeRoute({key:'inv:nope:void',site:'p2'})],
+      ['a new house',()=>{const set=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v;};openNewSite();set('nsName','M1 Walk House');set('nsStreet','1 Walk Lane');set('nsCity','Austin');saveNewSite();
+        const b=document.querySelector('#infoScrim .b-go');if(b)b.click();}]
+    ];
+    for(const [name,run] of openers){
+      reset();
+      try{run();}catch(e){out.bad.push(name+' threw '+e);}
+      await wait(250);
+      out.ran.push(name);
+      if(!houseUp())out.opened.push(name);
+      if(barUp())out.bad.push(name);
+    }
+    reset();
+    return out;});
+}
 async function prepPage(browser,{mobile=true,standalone=false,offline=false}={}){
   const page=await browser.newPage();
   if(offline){
@@ -122,6 +159,9 @@ async function prepPage(browser,{mobile=true,standalone=false,offline=false}={})
 async function shot(page,name){
   const cur=path.join(SHOTS,name+'.png');
   try{await page.evaluate(()=>document.fonts.ready);}catch(e){}
+  /* a toast left by an earlier check covers the foot of the next picture (2.640.0: it hid Done on the cost report): wait until it has faded */
+  const clear=await page.waitForFunction(()=>{const x=document.getElementById('toast');return !x||(!x.classList.contains('show')&&Number(getComputedStyle(x).opacity)<.01);},{timeout:8000}).then(()=>true,()=>false);
+  if(!clear)t('no toast is left over the picture: '+name,false,'a toast was still showing after 8 seconds');
   await page.screenshot({path:cur});
   const base=path.join(BASE,name+'.png');
   if(BLESS||!fs.existsSync(base)){fs.copyFileSync(cur,base);blessed++;return;}
@@ -459,6 +499,32 @@ async function tappable(page,sel){
     const txt=(document.getElementById('choiceBody')||{}).innerText||'';
     return txt.indexOf('Cost report')>=0&&txt.indexOf('Add a budget line')>=0&&txt.indexOf('Download costs for your accountant')>=0;
   }));
+  /* S6: the Money More sheet asks one question, groups its rows, and the allowance credit is a real switch that keeps its state */
+  t('Money More is titled What do you want to do? with Actions, Reports and This house', await page.evaluate(()=>{
+    const heads=Array.from(document.querySelectorAll('#choiceBody .set-hd')).map(x=>x.textContent);
+    return document.getElementById('choiceTitle').textContent==='What do you want to do?'&&heads.join('|')==='Actions|Reports|This house';
+  }));
+  t('Money More has a real switch for Credit unused allowances, at least 48px tall, with its subline', await page.evaluate(()=>{
+    const r=document.querySelector('#choiceBody [role="switch"]');if(!r)return false;
+    const b=r.getBoundingClientRect();
+    return r.querySelector('.row-title').textContent==='Credit unused allowances'&&b.height>=48&&b.width>=48&&!/: (On|Off)/.test(document.getElementById('choiceBody').textContent)&&r.querySelector('.row-sub').textContent==='If an item comes in under allowance, the homeowner gets the difference as a credit. Applies to this house only.';
+  }));
+  const was6=await page.evaluate(()=>document.querySelector('#choiceBody [role="switch"]').getAttribute('aria-checked'));
+  const tapSwitch6=async()=>{
+    await page.click('#choiceBody [role="switch"]');
+    await new Promise(r=>setTimeout(r,200));
+    /* approved items on the house ask first (creditSwitch): answer the confirm like a builder would */
+    if(await page.evaluate(()=>document.getElementById('confirmScrim').classList.contains('show'))){await page.click('#ocGo');await new Promise(r=>setTimeout(r,200));}
+  };
+  await tapSwitch6();
+  t('Money More switch flips, stays open, and the house keeps the setting after the sheet is reopened', await page.evaluate((was)=>{
+    const now=document.querySelector('#choiceBody [role="switch"]').getAttribute('aria-checked');
+    if(now===was||!document.getElementById('choiceScrim').classList.contains('show'))return false;
+    closeChoice();moneyMore();
+    return document.querySelector('#choiceBody [role="switch"]').getAttribute('aria-checked')===now&&String(houseCreditsAllowances(P()))===now;
+  },was6));
+  await tapSwitch6();
+  t('Money More switch goes back to where it started', await page.evaluate((was)=>document.querySelector('#choiceBody [role="switch"]').getAttribute('aria-checked')===was,was6));
   await page.evaluate(()=>closeChoice());
   await shot(page,'07-p8-budget');
   await page.evaluate(()=>closeBudget());
@@ -670,6 +736,10 @@ async function tappable(page,sel){
     t('header fits at '+w+'px for every house and role', over.length===0, over.slice(0,4).join(', '));
   }
   await page.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+  const lg390=await noLegacyHouseBar(page);
+  t('M1 phone 390px: the old four-tab bar is what the probe sees on the old view (so it can fail)',lg390.control===true,JSON.stringify(lg390.control));
+  t('M1 phone 390px: a builder opening a house from Open items, Next site, Idle houses, a notification, a deep link or a new house never gets the four-tab bar',lg390.bad.length===0,lg390.bad.join(', '));
+  t('M1 phone 390px: each of those opens the house sheet or a house page',lg390.opened.length===0&&lg390.ran.length===7,lg390.opened.join(', '));
 
   /* ══ ACCESSIBILITY (axe-core): no critical violations allowed ══ */
   await page.evaluate(()=>{try{demoRole('builder');showOverview();}catch(e){}});
@@ -694,6 +764,12 @@ async function tappable(page,sel){
   const jcDesk=await jcRead(desk);
   t('Cost report on a desktop: still three figures across (the two-across layout is for phones only)',!!jcDesk&&jcDesk.rows==='3,2'&&jcDesk.fits,JSON.stringify(jcDesk));
   await desk.evaluate(()=>closeJobCost());
+  await desk.setViewport({width:1440,height:900,deviceScaleFactor:1});
+  const lg1440=await noLegacyHouseBar(desk);
+  t('M1 desktop 1440px: the left sidebar is what the probe sees on the old view (so it can fail)',lg1440.control===true,JSON.stringify(lg1440.control));
+  t('M1 desktop 1440px: a builder opening a house from Open items, Next site, Idle houses, a notification, a deep link or a new house never gets the left sidebar',lg1440.bad.length===0,lg1440.bad.join(', '));
+  t('M1 desktop 1440px: each of those opens the house sheet or a house page',lg1440.opened.length===0&&lg1440.ran.length===7,lg1440.opened.join(', '));
+  await desk.setViewport({width:1280,height:900});
 
   /* ══ TOUR TARGETS (Visual Wave 1, S7 part 1): every tour beat points at something that is really shown, in its role,
      on a phone and on a desktop. See qa-tourtargets.js. ══ */

@@ -19,6 +19,7 @@ const {tapSizeCheck}=require('./qa-tapsize.js');
 const {copyPolishCheck}=require('./qa-copy.js');
 const {iphoneLayoutCheck,iphonePage}=require('./qa-iphone.js');
 const {offlineBootCheck}=require('./qa-offline.js');
+const {walkCheck}=require('./qa-walk.js');
 
 const PORT=8131;
 const failures=[],passes=[];
@@ -141,6 +142,12 @@ async function offlineLane(name,browserType){
   r.results.forEach(x=>t(name,'offline · '+x.name,x.ok,x.detail));
 }
 
+/* Wave 2 S12 + S16 + S17: the website phone button, the Delete account sheet and the sign-in screen. See qa-walk.js. */
+async function walkLane(name,browserType){
+  const r=await walkCheck(browserType);
+  r.results.forEach(x=>t(name,'walk \u00b7 '+x.name,x.ok,x.detail));
+}
+
 /* QA_ONLY=webkit,iphone,offline limits the lanes (a box with no Firefox, or a quick local look); CI runs them all. */
 const only=(process.env.QA_ONLY||'').split(',').filter(Boolean);
 const want=k=>!only.length||only.indexOf(k)>=0;
@@ -157,6 +164,7 @@ const want=k=>!only.length||only.indexOf(k)>=0;
   if(want('firefox'))await copyPolishLane('FIREFOX',firefox);
   if(want('iphone'))await iphoneLane('WEBKIT',webkit);
   if(want('offline'))await offlineLane('WEBKIT',webkit);
+  if(want('webkit'))await walkLane('WEBKIT',webkit);
   srv.close();
   const v=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
   console.log('qa-smoke [plumb.html '+v+']: '+(passes.length+failures.length)+' checks across WebKit + Firefox (incl. the iPhone layout check)');

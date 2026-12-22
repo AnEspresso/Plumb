@@ -32,6 +32,9 @@ const TARGETS=[
   {name:'the Example bar: Builder / Homeowner / Crew, Start over and Exit',setup:"demoRole('builder');closeCompany&&closeCompany();showOverview();true",sel:'.exc-roles button,.exc-reset,.exc-exit',min:5},
   {name:'a selection: the dots that set its status',setup:"openSiteFromOverview('p1');openEditSel(3);true",sel:'.tl .tstep .dot.hit44',min:5,floor:44},
   {name:'an invoice: Void payment',setup:"showOverview();Data.setActive('p2');openInvoiceDetail('p2','inv_p2_1','builder');true",sel:'button[onclick*="invVoidPayment"]',min:1},
+  /* Wave 2 N12 + #412 follow-up: the whole status step in Edit selection (it was 59x14) and Void on a payment that is not on an invoice (it was 89x23). Real 48px boxes, no invisible tap area. */
+  {name:'a selection: the whole status step',setup:CLOSE+"demoRole('builder');showOverview();openSiteFromOverview('p1');openEditSel(3);true",sel:'#selTimelineBox .tstep',min:5},
+  {name:'a payment: Void payment (not on an invoice)',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');if(!(P().payments||[]).some(function(x){return x.id==='tapsizePay';}))Data.addPayment({id:'tapsizePay',label:'Deposit',amount:1000,date:todayStr()});openPayments();true",sel:'#payList .pay-rm',min:1},
   /* C13 (launch audit 2026-12-16): left by run 5, measured 35x38 and 36px. Each first closes the sheets the targets above leave open. */
   {name:'the homeowner: Hide on Upgrades and payments',setup:"document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});demoRole('client');clientTab='specs';_clientMoneyOpen=false;toggleClientMoney();true",sel:'#clMoney .sec-act',min:1},
   /* S2 (Visual Wave 1, 8/10): the controls the 44px check used to let through. Each first closes the sheets the targets above leave open. */

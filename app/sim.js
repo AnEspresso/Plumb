@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.637.0 - Cost report shows two figures across on a phone and the layout check catches anything cut off';
+const SIM_VERSION='2.646.0 - Next month days on the Schedule are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -80,7 +80,7 @@ $("trapError('test','newest','sim')");
 t('trapError prunes on write too', (function(){const a=JSON.parse($("localStorage.getItem('plumb.errors')"));return a.length<=20&&a[0].m==='newest';})());
 $("localStorage.removeItem('plumb.errors')");
 t('desktop rail brand present in nav', $("document.querySelector('nav .rail-brand .wordmark').textContent").includes('SitePlumb'));
-t('rail foot carries the live sync pill', $("document.querySelector('nav .rail-foot .syncpill').textContent").includes('device'));
+t('rail foot carries the live sync pill (#422 N3: quiet, Saved offline, until the phone has no signal)', $("document.querySelector('nav .rail-foot .syncpill').textContent").includes('Saved offline')&&$("document.querySelector('nav .rail-foot .syncpill').classList.contains('quiet')"));
 
 /* ════ 1c · UI SYSTEM (2.363 token + inline migration) ════ */
 S('ui-system');
@@ -1116,10 +1116,10 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
   t('2.540.0 Schedule from a house tile: the same title Schedule and the same tab row, the house tab is already picked, the way out says Back (2.554.0)', r.hTitle==='Schedule'&&r.hTabs.length===3&&r.hTabs[0]==='All houses'&&r.hTabs[2]==='Free crews'&&r.hOn.length===1&&r.hOn[0]===r.hStreet&&r.hBack==='Back'&&r.hFixed===true,JSON.stringify(r));
   t('2.540.0 Schedule from a house: Free crews is one tap away (it opens Idle and Plan Ahead) and a swipe on the tabs is cancelled', /openIdle\(\)/.test(r.hFree||'')&&r.hSwipe===true,JSON.stringify(r));
   t('2.540.0 Schedule: All houses picked from a house keeps the title, the way out says Back (2.554.0), and Back reopens the house sheet', r.aTitle==='Schedule'&&r.aBack==='Back'&&r.aOn.length===1&&r.aOn[0]==='All houses'&&r.aHouseOpen===true&&r.aCalClosed===true,JSON.stringify(r));
-  t('2.540.0 the house sheet tile is unchanged: Schedule / This house on the calendar', r.tileK==='Schedule'&&/^This house on the calendar/.test(r.tileM),JSON.stringify(r).slice(150));}
+  t('2.540.0 the house sheet tile is unchanged: Schedule / This house on the schedule', r.tileK==='Schedule'&&/^This house on the schedule/.test(r.tileM),JSON.stringify(r).slice(150));}
  {const r=$("(function(){window._shut();var o={};calSiteFilter='p2';openCompany();var row=[].slice.call(document.querySelectorAll('#companyScrim .set-row')).filter(function(x){return x.querySelector('.flex-1 > div').textContent==='Schedule';})[0];"
    +"o.found=!!row;o.sub=row?row.querySelector('.sr-d').textContent:'';o.old=/Trades Calendar|Crew schedule across every job/.test(document.getElementById('companyScrim').textContent);window._shut();return o;})()");
-  t('2.540.0 Settings row: Schedule / Every house and crew on one calendar (Trades Calendar is gone)', r.found===true&&r.sub==='Every house and crew on one calendar'&&r.old===false,JSON.stringify(r).slice(150));}
+  t('2.540.0 Settings row: Schedule / Every house and crew on one schedule (Trades Calendar is gone)', r.found===true&&r.sub==='Every house and crew on one schedule'&&r.old===false,JSON.stringify(r).slice(150));}
  t('2.540.0 the crew page title is still My schedule, and a crew filter still shows the crew name', /calIsSub\(\)\?'My schedule'/.test(SRC)&&/calCrewFilter\?calCrewFilter:/.test(SRC));
 
  /* ── 2.541.0: Schedule house tab and subline (Agency 11/30) ── */
@@ -1460,7 +1460,7 @@ S('ux polish');
 asBuilder();$("state.activeId='p2'");$('renderBuild()');
 t('Invoice card is the Budget twin', ['Still owed','Not approved yet','Invoiced','Paid','View invoices'].every(s=>el('billingCard').innerHTML.includes(s)));
 t('Billing card math (out=net-paid on p2)', el('billingCard').innerHTML.includes($("fmtMoney(billingSummary(P()).out)")));
-t('calendar door atop Schedule pane', el('buildSchedule').innerHTML.includes('Trades calendar for this house'));
+t('calendar door atop Schedule pane', el('buildSchedule').innerHTML.includes('Schedule for this house'));
 $("calSiteFilter=String(state.activeId);openCal()");
 t('door opens calendar scoped to this site', el('calview').classList.contains('show'));
 $("document.getElementById('calview').classList.remove('show')");
@@ -1568,6 +1568,7 @@ S('onboarding');
 t('splash keeps live controls + explore link', $("!!document.querySelector('.login-explore')")===true&&$("!!document.getElementById('realControls')")===true);
 t('guide orb present, guarded', $("!!document.getElementById('tourOrb')")===true&&await $("orbTo('#nope').then(()=>true)")===true&&await $("orbTo(null,{tap:true}).then(()=>true)")===true&&$("typeof orbTaps")==='function'&&$("typeof runTask")==='function'&&$("typeof holeOpen")==='function'&&$("typeof orbInvite")==='function');
 t('the dead legacy tours are gone, the live tours remain (S7 part 1)', $("typeof startGrandTour")==='function'&&$("Object.keys(TOUR).sort().join()")==='client,sub,team'&&$("TOUR.team.length")===10&&SRC.indexOf('teamLegacy')<0&&SRC.indexOf('Classic walkthrough')<0&&SRC.indexOf('TOUR.grand')<0);
+t('S7 part 2: tour steps 6 to 9 carry the approved Agency copy',$("TOUR.team[5].body")==='Daily log, Field Notes, Schedule, Selections, Money \u2014 this house only.'&&$("TOUR.team[6].body")==='Still open tracks what\u2019s waiting on this house. Each crew only sees their own items.'&&$("TOUR.team[7].body")==='Open items, crews, progress, permits, documents, photos. Desk work, same house.'&&$("TOUR.team[8].body")==='Schedule, people, decisions, invoices, and adding a house. Your office drawer.');
 {
   /* S7 part 1: the real-browser check that every tour beat points at something shown (qa-tourtargets.js) exists and qa.js runs it */
   let q=null;try{q=require('./qa-tourtargets.js');}catch(e){}
@@ -1861,7 +1862,7 @@ t('Needs You covers the six new kinds', $("String(_nyIssues)").indexOf('The crew
 t('Show all and Recent decisions are separate actions', $("String(renderOvCards)").indexOf('openPkLog')>=0&&$("String(renderToday)").indexOf('openCal')>=0);
 t('untagged site files stay out of a trade packet', $("docInPacket({docHidden:{},docShown:{}},'plumb',{n:'Construction Contract.pdf'})")===false);
 t('a trade-tagged plan is in that packet', $("docInPacket({docHidden:{},docShown:{}},'plumb',{n:'Plumbing Rough-In Plan.pdf',trade:'plumb'})")===true);
-t('the packet is a briefing with still-open first', $("String(packetHTML)").indexOf('pkt-strip')>=0&&$("String(packetHTML)").indexOf('For the truck')>=0&&$("String(pktAsk)").indexOf('No dates on the calendar')>=0);
+t('the packet is a briefing with still-open first', $("String(packetHTML)").indexOf('pkt-strip')>=0&&$("String(packetHTML)").indexOf('For the truck')>=0&&$("String(pktAsk)").indexOf('No dates on the schedule')>=0);
 t('answering a spec from the packet does not tear the packet down', $("String(pktFillSpec)").indexOf('closeInfo')<0&&$("String(pktFillSpec)").indexOf('openSpec')>=0);
 t('Needs You opens a packet without leaving home', $("String(openPacketFor)").indexOf('openSiteFromOverview')<0);
 t('Back returns through the sheet stack', $("String(backToOverview)").indexOf('navPop')>=0&&$("String(navPush)").indexOf('restore')>=0);
@@ -1934,7 +1935,7 @@ t('Homeowners pill stays on one row', SRC.indexOf('.ppl-nav .ppl-dirs.ov-sortpil
 t('Company opens People', SRC.indexOf("SET_GEAR_ROW('People'")>=0&&SRC.split('function renderCompany')[1].split('function renderSettings')[0].indexOf('openPeopleMode')>=0);
 t('Settings has no Homeowners row', SRC.split('function renderSettings')[1].split('function openEditSites')[0].indexOf("SET_GEAR_ROW('Homeowners'")<0);
 t('Send a test is dashed', SRC.indexOf("onclick=\"pushTest()\">Send a test")>=0&&SRC.split("onclick=\"pushTest()\">Send a test")[0].slice(-60).indexOf('add-sub-btn')>=0);
-t('info sheet Done outlines when body has a black action', SRC.split('function showInfo')[1].split('function closeInfo')[0].indexOf('hasGo')>=0);
+t('info sheet footer says Done (#422 N2), in a house it says Back', SRC.split('function showInfo')[1].split('function closeInfo')[0].indexOf("'Back':'Done'")>=0);
 t('invoice compose hides Done', SRC.split('function renderInvoices')[1].slice(0,900).indexOf("foot.style.display='none'")>=0);
 t('Field Notes chips start outline', SRC.split('function openFieldNote')[1].split('function openSheet')[0].indexOf("class=\"chip\"+")>=0||SRC.split('function openFieldNote')[1].split('function openSheet')[0].indexOf("class=\"chip\"")>=0);
 t('Scan and Website are dashed', SRC.indexOf('.qf-btn')>=0&&SRC.split('.qf-btn{')[1].split('}')[0].indexOf('dashed')>=0);
@@ -1951,7 +1952,12 @@ t('role list uses a short line', SRC.indexOf('Everything except invoices')>=0&&S
 t('sheet contract exists', SRC.indexOf('function sheetContract')>=0&&SRC.indexOf('function sheetCensusText')>=0&&SRC.indexOf('devRunCensus')>=0);
 t('sheet contract ignores picker pills', SRC.split('function sheetContract')[1].slice(0,1200).indexOf('ov-sortpill')>=0&&SRC.split('function sheetContract')[1].slice(0,1200).indexOf('actionBlacks')>=0);
 t('second house sheet is short', SRC.indexOf('function afterHouseAdded')>=0&&SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf("if(first)")>=0&&SRC.indexOf('Open this house')>=0);
-t('adding a house opens that house', SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf("openSiteFromOverview")>=0&&SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf('showOverview()')>=0);
+t('adding a house opens that house', SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf("openHouse(")>=0&&SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf("openSiteFromOverview")<0&&SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf('showOverview()')>=0);
+/* M1 (Visual Wave 2): the old four-tab house view is no builder's front door. Only the house pages (houseGoDesk) and openHouse (the crew and homeowner fallback) may call it, so a new caller fails here. */
+const _m1Callers=(function(){const re=/function\s+(\w+)\s*\(/g;let m;const at=[];while((m=re.exec(SRC)))at.push({n:m[1],i:m.index});
+  const out=[];let k=-1;while((k=SRC.indexOf('openSiteFromOverview(',k+1))>=0){const f=at.filter(a=>a.i<k).pop();out.push(f?f.n:'?');}return out.sort().join();})();
+t('M1: only houseGoDesk and openHouse call the old house opener', _m1Callers==='houseGoDesk,openHouse,openSiteFromOverview', _m1Callers);
+t('M1: every builder way in goes through openHouse', ['openItemsGo','idleSiteGo','todayGo','noticeRoute','notifGo','saveNewSite','afterHouseAdded'].every(n=>{const b=SRC.split('function '+n+'(')[1];return b&&b.slice(0,2600).indexOf('openHouse(')>=0;}));
 t('homeowner waits for the share', SRC.indexOf('Waiting for your builder to share this house')>=0&&SRC.indexOf('Ask them to open SitePlumb')>=0);
 t('a decision opens that decision', SRC.indexOf("clientGo(\\'specs\\'")>=0&&SRC.indexOf('id="clsel-')>=0);
 t('build brief says Sent', SRC.indexOf("by.textContent='Sent.'")>=0&&SRC.indexOf('Not sent. Ask your builder')>=0);
@@ -2017,7 +2023,7 @@ t('homeowner schedule is above the paper', SRC.indexOf('#calview{z-index:var(--z
 t('Notifications sheet can send a test', SRC.indexOf('function openNotifyCenter')>=0&&SRC.split('function openNotifyCenter')[1].split('const Org=')[0].indexOf('Send a test')>=0&&SRC.indexOf('function pushTest')>=0);
 t('push test targets this phone', SRC.indexOf("fnCall('notifyTest',{token:tok})")>=0&&SRC.indexOf('listenForeground')>=0);
 t('Notify object is closed', SRC.split('listenForeground(){')[1].split('function navFor')[0].indexOf('};')>=0);
-t('push test refuses leftover tokens', SRC.indexOf("if(!tok){toast('No token yet")>=0);
+t('push test refuses leftover tokens', SRC.indexOf("if(!tok){toast('Notifications aren")>=0);
 t('push test is one cloud ding', SRC.split('async function pushTest')[1].split('async function qbConnect')[0].indexOf('showNotification')<0);
 t('Needs You includes open field issues', SRC.indexOf('nyOpenItem')>=0&&SRC.indexOf('it.issue||it.status')>=0);
 t('Field Notes does not auto-open the camera', SRC.indexOf('function openFieldNote')>=0&&SRC.indexOf("openFieldNote();")>=0&&SRC.split('function openFieldNote')[1].split('function openSheet')[0].indexOf('.click()')<0);
@@ -2065,7 +2071,7 @@ t('walkthrough studio and cues', SRC.indexOf('function openTourStudio')>=0&&SRC.
 t('walk hear tools', SRC.indexOf('function tourTrace')>=0&&SRC.indexOf('function tourPrefetch')>=0&&SRC.indexOf('_tourEl')>=0&&SRC.indexOf('play-ac')>=0);
 t('walk see tools', SRC.indexOf('function tourSeeSnap')>=0&&SRC.indexOf('__tourSee')>=0);
 t('the house list pills are Needs You, decisions, A-Z', $("SORTLABELS.recent")==='Recent decisions'&&$("String(renderOvSortRow)").indexOf('ov-allpill')<0);
-t('coming up rest of week is Calendar', $("String(renderToday)").indexOf('openCal')>=0&&$("String(renderToday)").indexOf('comingUpItems')>=0&&$("String(renderToday)").indexOf('Calendar')>=0);
+t('coming up rest of week is Schedule', $("String(renderToday)").indexOf('openCal')>=0&&$("String(renderToday)").indexOf('comingUpItems')>=0&&$("String(renderToday)").indexOf('>Schedule<')>=0&&$("String(renderToday)").indexOf('>Calendar<')<0);
 t('the day sheet sits over the calendar', SRC.indexOf('#dayScrim,#idleScrim,#invScrim,#payScrim{z-index:var(--z-sheet-2);}')>=0&&SRC.indexOf('#calview{z-index:var(--z-sheet);}')>=0&&SRC.indexOf('--z-sheet-2:210')>=0&&SRC.indexOf('--z-nav:100')>=0);
 t('back to a list keeps your place', $("String(nyOpenHouse)").indexOf("saveScroll('home')")>=0&&$("String(houseLeave)").indexOf("saveScroll('house')")>=0&&$("String(showOverview)").indexOf('applyScroll')>=0&&$("String(closeHouse)").indexOf("applyScroll('home')")>=0);
 t('A-Z keeps the portfolio card', $("String(renderOvCards)").indexOf('localeCompare')>=0&&$("String(renderOvCards)").indexOf('nyCardBits')>=0);
@@ -2103,7 +2109,7 @@ t('the house briefing does not repeat the street', $("String(houseHTML)").indexO
 t('rooms on the house are doors not a second inbox', $("String(houseHTML)").indexOf('hs-doors')>=0&&$("String(houseHTML)").indexOf("Read and close old lines")<0&&$("String(houseHTML)").indexOf("This house</div>")<0);
 t('money is one sentence', $("String(houseMoneyLine)").indexOf("'Paid\\u00a0'")>=0&&$("String(houseMoneyLine)").indexOf("' of\\u00a0'")>=0&&$("String(houseMoneyLine)").indexOf('billed')<0);
 t('money line reads Paid {paid} of {net} · owed {out}', (function(){const r=$("(function(){const p=state.projects.find(x=>{const b=billingSummary(x);return b.net>0&&b.paid>0;});if(!p)return null;const b=billingSummary(p);return [houseMoneyLine(p),'Paid\\u00a0'+fmtMoney(b.paid)+' of\\u00a0'+fmtMoney(b.net)+'\\u00a0· owed\\u00a0'+fmtMoney(Math.max(0,b.net-b.paid))];})()");return !!r&&r[0]===r[1];})());
-t('settings leads with company', $("String(renderSettings)").indexOf("<h2>Company</h2>")>=0&&$("String(renderSettings)").indexOf("openCompany()")>=0);
+t('settings leads with company (#422 N1: the Company button opens People, Schedule and Invoices, so Settings does not repeat it)', $("String(renderSettings)").indexOf("<h2>Company</h2>")>=0&&$("String(renderSettings)").indexOf("openCompany()")<0);
 t('the homeowner home does not show a percent', $("String(renderClient)").indexOf('% complete')<0);
 t('house doors stay two across', $("document.documentElement.innerHTML").indexOf('hs-doors{grid-template-columns:repeat(3')<0&&$("String(houseHTML)").indexOf('hs-door wide')>=0);
 t('the first door grid is On this house', $("String(houseHTML)").indexOf('On this house')>=0&&$("String(houseHTML)").indexOf('The rest of this house')>=0);
@@ -2217,7 +2223,7 @@ t('booking alerts have a gap', $("!!document.getElementById('bkAlerts')")===true
 t('the packet link sits after the review', $("!!document.getElementById('bkSendLink')")===true&&$("String(bkRenderGuestRow)").indexOf('sendGuestPacket')<0&&$("String(bkRenderSendLink)").indexOf('sendGuestPacket')>=0);
 t('a sent packet updates live', $("String(persist)").indexOf('pkPublishSoon')>=0&&$("String(pkPublishOne)").indexOf("update(")>=0&&$("String(pkPublishOne)").indexOf('resp')<0&&$("String(_gpListen)").indexOf('onSnapshot')>=0);
 t('packet updates say what changed', $("typeof pkDiffWhat")==='function'&&$("String(_gpRender)").indexOf('gp-updated')>=0&&$("String(pkPublishOne)").indexOf('lastChange')>=0&&$("typeof pkOfferTellThem")==='function');
-t('double-booked names the dates', $("typeof _dblWhere")==='function'&&$("String(_bkBriefHTML)").indexOf('_dblWhere')>=0&&$("String(_bkBriefHTML)").indexOf('See their calendar')>=0&&$("typeof openCalCrew")==='function'&&$("String(calVisibleBookings)").indexOf('calCrewFilter')>=0);
+t('double-booked names the dates', $("typeof _dblWhere")==='function'&&$("String(_bkBriefHTML)").indexOf('_dblWhere')>=0&&$("String(_bkBriefHTML)").indexOf('See their schedule')>=0&&$("typeof openCalCrew")==='function'&&$("String(calVisibleBookings)").indexOf('calCrewFilter')>=0);
 t('2.508.0: a refused org get does not create that org; a missing doc is readable', $("String(Org._adopt)").indexOf('A missing org is refused')<0&&$("String(Org._adopt)").indexOf('rules allow get when it does not exist')>=0&&$("String(Org.push)").indexOf('_canWrite')>=0&&$("String(Org._pickId)").indexOf('_houseOrgs')>=0);
 t('QA logins can open the workbench', $("typeof devQa")==='function'&&$("String(devAllowed)").indexOf('devQa')>=0&&$("String(devQa)").indexOf('pmgottschalkqa')>=0);
 t('a packet reply notifies the builder', $("String(_pkStamp)").indexOf('Notify.push')>=0&&$("String(_pkStamp)").indexOf('asked')>=0);
@@ -2320,7 +2326,7 @@ $('closeLegal()');
 $("window.__realFnCall=window.fnCall;window.fnCall=async(n,d)=>{window.__fnLog=(window.__fnLog||[]).concat([{n,d}]);return (d&&d.confirm)?{ok:true,deleted:{sites:1,memberships:1}}:{ok:true,preview:{ownedSites:['288 Calderwood Ln'],memberSites:2,qb:true}};}");
 await $('openDeleteAccount()');
 t('preview lists the owned site by name', el('delAcctBody').innerHTML.indexOf('288 Calderwood Ln')>=0);
-t('preview counts stripped memberships + qb', el('delAcctBody').innerHTML.indexOf('2 other sites')>=0&&el('delAcctBody').innerHTML.indexOf('QuickBooks')>=0);
+t('preview counts stripped memberships + qb', el('delAcctBody').innerHTML.indexOf('Your access to 2 other houses is removed. Logs and photos you posted stay with those houses.')>=0&&el('delAcctBody').innerHTML.indexOf('QuickBooks')>=0);
 // Billing PR 4 (Agency item 11): a company owner with a plan sees one more line; nobody else does
 t('PR4: no plan line when the server says no plan', el('delAcctBody').innerHTML.indexOf('Your plan ends now')<0);
 t('PR4: the delete-sheet words are Agency\'s, word for word', $("BILL_WORDS.del&&BILL_WORDS.del.planEnds")==='Your plan ends now. We don\u2019t refund the current month.');
@@ -3270,6 +3276,16 @@ t('guest packet names this house from the brief', SRC.indexOf('This house')>=0&&
 t('homeowner money is folded', SRC.indexOf('function toggleClientMoney')>=0&&SRC.indexOf('function openClientMoney')>=0&&SRC.indexOf('Upgrades &amp; payments')>=0);
 t('homeowner specs fold money after selections', $("(function(){state.session={role:'client',site:'p2'};clientTab='specs';_clientMoneyOpen=false;renderClient();const h=document.getElementById('clBody').innerHTML;const sel=h.indexOf('Your selections');const money=h.indexOf('clMoney');const led=h.indexOf('sel-ledger');return sel>=0&&money>sel&&led<0;})()")===true);
 t('opening costs shows the ledger', $("(function(){state.session={role:'client',site:'p2'};openClientMoney();const h=document.getElementById('clBody').innerHTML;_clientMoneyOpen=false;clientTab='home';return h.indexOf('sel-ledger')>=0&&h.indexOf('clMoney')>=0;})()")===true);
+/* 2.645.0 (N11): a finished house (p9, Orchard Row) says Finished and nothing about building or the next trade; an active house still names the stage */
+{
+  const fin=clientHTML('p9','home'),finStrip=(fin.match(/<div class="pkt-strip[\s\S]*?<\/div><\/div>/)||[''])[0];
+  t('N11 a finished house still has an upcoming drywall booking in its data (so the check below means something)',$("(state.projects.find(x=>x.id==='p9').bookings||[]).some(b=>b.trade==='drywall'&&b.end>=dayStart(Date.now()))")===true);
+  t('N11 the finished-house homeowner hero says Finished — congratulations',/Finished — congratulations/.test(finStrip),finStrip.slice(0,200));
+  t('N11 the finished-house homeowner hero has no Now building line, no Final walkthrough complete stage and no upcoming trade line',!/Now building/.test(finStrip)&&!/Final walkthrough complete/.test(finStrip)&&!/Drywall/.test(finStrip),finStrip.slice(0,300));
+  const act=clientHTML('p2','home'),actStrip=(act.match(/<div class="pkt-strip[\s\S]*?<\/div><\/div>/)||[''])[0];
+  t('N11 a house still being built keeps its Now building line',/Now building · /.test(actStrip),actStrip.slice(0,300));
+  $("state.session={role:'builder',name:'You'};clientTab='home';true");
+}
 
 
 
@@ -3431,6 +3447,7 @@ t('the handler still wipes the code so it cannot be replayed',
 t('the install gate stands down for an action link', $("maybeInstallGate.toString().indexOf('_authActionPending()')")>=0);
 t('the welcome card stands down too', $("maybeWelcome.toString().indexOf('_authActionPending()')")>=0);
 t('so does the soft install nudge', $("maybeNudgeInstall.toString().indexOf('_authActionPending()')")>=0);
+t('S17: the soft install nudge waits for a signed-in phone', $("maybeNudgeInstall.toString().indexOf('installNudgeReady()')")>=0&&$("installNudgeReady.toString().indexOf('isIOSdevice()||isAndroid()')")>=0&&$("routeAfterLogin.toString().indexOf('maybeNudgeInstall()')")>=0);
 t('the gate really does outrank the modal it was covering', (function(){
   const tokens={'var(--z-nav)':100,'var(--z-sheet)':200,'var(--z-sheet-2)':210,'var(--z-toast)':300,'var(--z-tour)':400};
   function zOf(raw){const v=String(raw||'').trim().replace(/\s*!important/,'');return tokens[v]||Number(v);}
@@ -3741,6 +3758,19 @@ $('openBudget()');
 t('Calderwood Money body still one primary', $("document.querySelectorAll('#budgetBody .btn-primary').length")===1);
 $('moneyMore()');
 t('More opens the choice sheet', el('choiceScrim').classList.contains('show')&&el('choiceBody').innerHTML.indexOf('Add a budget line')>=0&&el('choiceBody').innerHTML.indexOf('Send an invoice')>=0&&el('choiceBody').innerHTML.indexOf('Record a payment')>=0&&el('choiceBody').innerHTML.indexOf('Cost report')>=0);
+/* S6 (2026-12-20): the Money sheet asks one question, groups its rows, and the allowance credit is a real switch that keeps its state */
+const sw6=function(q){return $("(function(){var r=document.querySelector('#choiceBody [role=\"switch\"]');return "+q+";})()");};
+t('S6 More: sheet is titled What do you want to do?, with Actions, Reports and This house heads in that order', $("document.getElementById('choiceTitle').textContent")==='What do you want to do?'&&$("Array.from(document.querySelectorAll('#choiceBody .set-hd')).map(function(x){return x.textContent;}).join('|')")==='Actions|Reports|This house');
+t('S6 More: the switch is a role=switch row labeled Credit unused allowances with the approved subline and no On or Off suffix', sw6("r.querySelector('.row-title').textContent")==='Credit unused allowances'&&sw6("r.querySelector('.row-sub').textContent")==='If an item comes in under allowance, the homeowner gets the difference as a credit. Applies to this house only.'&&$("/: (On|Off)/.test(document.getElementById('choiceBody').textContent)")===false);
+t('S6 More: the switch row sits under This house and the report rows sit under Reports', $("(function(){var ps=document.querySelectorAll('#choiceBody .own-panel');return ps.length===3&&!!ps[2].querySelector('[role=\"switch\"]')&&ps[1].textContent.indexOf('Download costs for your accountant')>=0&&ps[0].textContent.indexOf('Record a payment')>=0&&ps[1].textContent.indexOf('Record a payment')<0;})()")===true);
+{const was=$("houseCreditsAllowances(P())");
+ sw6("r.click()");
+ t('S6 More: tapping the switch flips the house setting, keeps the sheet open and moves the switch', $("houseCreditsAllowances(P())")===!was&&el('choiceScrim').classList.contains('show')&&sw6("r.getAttribute('aria-checked')")===String(!was)&&sw6("r.querySelector('.toggle').classList.contains('on')")===!was);
+ $('closeChoice()');$('moneyMore()');
+ t('S6 More: reopening the sheet shows the saved switch state', sw6("r.getAttribute('aria-checked')")===String(!was));
+ sw6("r.click()");
+ t('S6 More: tapping again restores the setting', $("houseCreditsAllowances(P())")===was&&sw6("r.getAttribute('aria-checked')")===String(was));
+}
 $('closeChoice()');
 $('closeBudget()');
 $('showOverview()');
@@ -3769,7 +3799,7 @@ t('desktop home: the header button is in the markup, hidden, left of the briefca
 $('showOverview()');$('renderToday()');
 t('desktop home: phone keeps the bar, header button hidden and not an .ov-field', $("(function(){var h=document.getElementById('ovFieldHdr');var c=document.getElementById('ovCapture');return h.hidden&&!h.classList.contains('ov-field')&&h.innerHTML===''&&!c.hidden&&!!c.querySelector('.ov-field');})()")===true);
 t('desktop home: phone tour target is the bar', $("!!(document.querySelector('.ov-field')&&document.querySelector('.ov-field').closest('#ovCapture'))")===true);
-t('desktop home: phone Coming up stays in the list with its Calendar link', (function(){const h=$("document.getElementById('ovToday').innerHTML");return h.indexOf('<h2>Coming up</h2><button type="button" class="sec-act" onclick="openCal()">Calendar</button>')>=0;})());
+t('desktop home: phone Coming up stays in the list with its Schedule link', (function(){const h=$("document.getElementById('ovToday').innerHTML");return h.indexOf('<h2>Coming up</h2><button type="button" class="sec-act" onclick="openCal()">Schedule</button>')>=0;})());
 $("Object.defineProperty(window,'innerWidth',{value:1000,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
 t('desktop home 1000: resize moves Add a field note into the header, one line', $("(function(){var h=document.getElementById('ovFieldHdr');var c=document.getElementById('ovCapture');var tx=(h.textContent||'').replace(/\\s+/g,' ').trim();return !h.hidden&&h.classList.contains('ov-field')&&tx==='Add a field note'&&c.hidden&&c.innerHTML==='';})()")===true);
@@ -3777,14 +3807,14 @@ t('desktop home: the header button is the tour target and opens the same picker'
 t('desktop home 1000: the month column shows, with Coming up under it and no Calendar link', $("(function(){var w=document.getElementById('ovWeek');var cu=document.getElementById('ovCu');var t=document.getElementById('ovToday').innerHTML;return !w.hidden&&document.body.classList.contains('ov-desk')&&!!cu&&cu.querySelector('h2').textContent==='Coming up'&&!cu.querySelector('.sec-act')&&t.indexOf('Coming up')<0&&t.indexOf('Needs you')>=0;})()")===true);
 $("Object.defineProperty(window,'innerWidth',{value:899,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
-t('desktop home edge 899: phone layout (bar, no month, Coming up in the list with Calendar)', $("(function(){var h=document.getElementById('ovFieldHdr');var t=document.getElementById('ovToday').innerHTML;return h.hidden&&!document.getElementById('ovCapture').hidden&&document.getElementById('ovWeek').hidden&&!document.body.classList.contains('ov-desk')&&t.indexOf('onclick=\"openCal()\">Calendar</button>')>=0;})()")===true);
+t('desktop home edge 899: phone layout (bar, no month, Coming up in the list with Schedule)', $("(function(){var h=document.getElementById('ovFieldHdr');var t=document.getElementById('ovToday').innerHTML;return h.hidden&&!document.getElementById('ovCapture').hidden&&document.getElementById('ovWeek').hidden&&!document.body.classList.contains('ov-desk')&&t.indexOf('onclick=\"openCal()\">Schedule</button>')>=0;})()")===true);
 $("Object.defineProperty(window,'innerWidth',{value:900,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
 t('desktop home edge 900: header button and the month column together', $("(function(){var h=document.getElementById('ovFieldHdr');return !h.hidden&&document.getElementById('ovCapture').hidden&&!document.getElementById('ovWeek').hidden&&!!document.querySelector('#ovCu h2')&&document.getElementById('ovToday').innerHTML.indexOf('Coming up')<0;})()")===true);
 $("Object.defineProperty(window,'innerWidth',{value:1200,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
 t('desktop split: Coming up leaves the right column', $("document.getElementById('ovToday').innerHTML.indexOf('Coming up')<0&&document.getElementById('ovToday').innerHTML.indexOf('Needs you')>=0")===true);
-t('desktop split: Coming up sits under the month with no Calendar link', $("(function(){var w=document.getElementById('ovWeek');var cu=document.getElementById('ovCu');return !w.hidden&&!!cu&&w.lastElementChild===cu&&cu.querySelector('h2').textContent==='Coming up'&&!cu.querySelector('.sec-act')&&w.innerHTML.indexOf('Open calendar')>=0;})()")===true);
+t('desktop split: Coming up sits under the month with no Calendar link', $("(function(){var w=document.getElementById('ovWeek');var cu=document.getElementById('ovCu');return !w.hidden&&!!cu&&w.lastElementChild===cu&&cu.querySelector('h2').textContent==='Coming up'&&!cu.querySelector('.sec-act')&&w.innerHTML.indexOf('Open schedule')>=0;})()")===true);
 t('desktop split: Coming up under the month lists all of the next 7 days in the same rows', $("(function(){var n=comingUpItems(liveProjects()).length;var rows=document.querySelectorAll('#ovCu .ov-coming .row.td-soon');return n>3&&rows.length===n&&rows[0].outerHTML===comingUpRow(comingUpItems(liveProjects())[0]).replace(/&amp;/g,'&amp;');})()")===true);
 t('desktop split: the month has only the weeks it needs', $("(function(){var m=_ovMonth,y=m.getFullYear(),mo=m.getMonth();var sd=(new Date(y,mo,1).getDay()+6)%7;var need=Math.ceil((sd+new Date(y,mo+1,0).getDate())/7)*7;var n=document.querySelectorAll('#ovWeek .cal-day').length;return n===need;})()")===true);
 t('desktop split: no spare next-month row in any month', $("(function(){var keep=_ovMonth,ok=true;for(var i=0;i<14;i++){_ovMonth=new Date(2026,i,1);renderOvWeek();var c=[].slice.call(document.querySelectorAll('#ovWeek .cal-day'));var last=c.slice(-7);if(last.every(function(d){return d.classList.contains('out');}))ok=false;if(c.length%7)ok=false;}_ovMonth=keep;renderOvWeek();return ok;})()")===true);
@@ -3803,14 +3833,14 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const toks=n=>{const m=AB.match(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\{([^}]*)\\}'));return m?m[1]:'';};
   t('2.544.0 home: Next packet, Needs you and Coming up are white panels in the list', $("(function(){var n=document.querySelectorAll('#ovToday .ov-panel');return n.length>=3&&!!document.querySelector('#ovToday .ov-panel .ny-next-row')&&!!document.querySelector('#ovToday .ov-panel .ny-home-row')&&!!document.querySelector('#ovToday .ov-panel.ov-coming .td-soon');})()")===true);
   t('2.544.0 home: Next packet title is the trade, the street sits on the next line with no middle dot, same words', $("(function(){var r=document.querySelector('#ovToday .ny-next-row');if(!r)return false;var t=r.querySelector('.row-title').textContent,s=r.querySelector('.ny-next-site').textContent;return t.indexOf('\\u00b7')<0&&s.length>0&&/Details needed|Approval needed|Needs sign-off|Homeowner decision|Verify this work|Crew to confirm/.test(r.textContent);})()")===true);
-  t('2.544.0 home: every section title and action keeps its words', (function(){const h=$("document.getElementById('ovToday').innerHTML");return h.indexOf('<h2>Next packet</h2>')>=0&&h.indexOf('<h2>Needs you</h2>')>=0&&h.indexOf('<h2>Coming up</h2>')>=0&&/>All \d+<\/button>/.test(h)&&h.indexOf('>Calendar</button>')>=0&&$("document.getElementById('ovBuildsHd').textContent")==='Your houses'&&SRC.indexOf('onclick="openNewSite()">Add a house</button>')>=0;})());
+  t('2.544.0 home: every section title and action keeps its words', (function(){const h=$("document.getElementById('ovToday').innerHTML");return h.indexOf('<h2>Next packet</h2>')>=0&&h.indexOf('<h2>Needs you</h2>')>=0&&h.indexOf('<h2>Coming up</h2>')>=0&&/>All \d+<\/button>/.test(h)&&h.indexOf('>Schedule</button>')>=0&&$("document.getElementById('ovBuildsHd').textContent")==='Your houses'&&SRC.indexOf('onclick="openNewSite()">Add a house</button>')>=0;})());
   t('2.544.0 home: Find a street and Edit share one wrapper with the sort row, in that order', $("(function(){var w=document.querySelector('.ov-hbar');if(!w)return false;var s=w.querySelector('#ovSearch'),e=w.querySelector('.ov-editbtn'),r=w.querySelector('#ovSortRow');return !!s&&!!e&&!!r&&e.textContent.trim()==='Edit'&&s.placeholder==='Find a street'&&(s.compareDocumentPosition(r)&4)>0;})()")===true);
   t('2.544.0 home: the sort row is a full-width three-way control, selected = filled, same labels', /#ovSortRow \.ov-sortpills\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1\.5fr\) minmax\(0,\.8fr\)/.test(AB)&&/#ovSortRow \.ov-sortpill\.on\{background:var\(--ink\)/.test(AB)&&$("(function(){renderOvSortRow();return [].map.call(document.querySelectorAll('#ovSortRow .ov-sortpill'),function(b){return b.textContent;}).join('|');})()")==='Needs you|Recent decisions|A\u2013Z');
   t('2.544.0 home: Company and Settings are 70x56 tiles with 22px icons and 14px-token labels', /\.hdr-actions \.ov-logout\{height:56px;min-width:70px/.test(AB)&&/\.hdr-actions \.ov-logout svg\{display:block;width:22px;height:22px/.test(AB)&&$("(function(){return [].map.call(document.querySelectorAll('.ov-head .hb-word'),function(e){return e.textContent;}).join('|');})()")==='Company|Settings');
   t('2.544.0 home: tap targets are 48px or taller in the stylesheet (links, Answer/Call/OK, Edit, sort, header tiles)', /\.sec \.sec-act\{[^}]*height:48px;min-height:48px/.test(AB)&&/\.ny-acts \.call-btn\{height:48px;min-height:48px/.test(AB)&&/\.ov-editbtn\{[^}]*height:52px;min-height:48px/.test(AB)&&/#ovSortRow \.ov-sortpill\{height:48px;min-height:48px/.test(AB)&&/\.ov-capture \.ov-field\{[^}]*min-height:64px/.test(AB));
   t('2.544.0 home: smallest text is 14px and the tokens still step up with Settings > Text size', /#overview\{[^}]*--t-xs:14px;--t-sm:15px;--t-md:16px;--t-lg:18px;--t-xl:24px/.test(AB)&&/html\[data-ts="l"\] #overview\{--t-xs:15px/.test(AB)&&/html\[data-ts="xl"\] #overview\{--t-xs:16px/.test(AB)&&!/font-size:(?:1[0-3](?:\.5)?|[0-9])px/.test(AB));
   t('2.544.0 home: chevrons are an SVG icon (20px), not the text character', /#overview \.row-chev,#overview \.td-chev,#overview \.ov-dec::after,#overview #ovToday \.sec-act::after\{\s*content:"";display:block;flex:none;width:20px;height:20px;background:currentColor;\s*-webkit-mask:var\(--ov-chev\)/.test(AB)&&AB.indexOf("--ov-chev:url(\"data:image/svg+xml")>=0);
-  t('2.544.0 home: house card count is a clay pill on the address line with a 5px clay rail', /#overview \.ov-card \.ov-hero\{display:flex;align-items:baseline[^}]*border-radius:999px;background:var\(--ov-tint\)/.test(AB)&&/#overview \.ov-card\.attn::before\{[^}]*width:5px;background:var\(--clay\)/.test(AB)&&$("(function(){_ovSort='attn';renderOvCards();var c=document.querySelector('#ovCards .ov-card.attn');return !!c&&!!c.querySelector('.ct .st')&&!!c.querySelector('.ct .ov-hero .hn')&&!!c.querySelector('.ct .ov-hero .hl')&&c.querySelector('.ct .st').parentNode.parentNode===c.querySelector('.ct .ov-hero').parentNode;})()")===true);
+  t('2.544.0 home: house card count is an ink pill on the address line with a 5px ink rail (clay is only for blocked or overdue)', /#overview \.ov-card \.ov-hero\{display:flex;align-items:baseline[^}]*border-radius:999px;background:rgba\(27,25,22,\.07\)/.test(AB)&&/#overview \.ov-card\.attn::before\{[^}]*width:5px;background:var\(--attn\)/.test(AB)&&$("(function(){_ovSort='attn';renderOvCards();var c=document.querySelector('#ovCards .ov-card.attn');return !!c&&!!c.querySelector('.ct .st')&&!!c.querySelector('.ct .ov-hero .hn')&&!!c.querySelector('.ct .ov-hero .hl')&&c.querySelector('.ct .st').parentNode.parentNode===c.querySelector('.ct .ov-hero').parentNode;})()")===true);
   t('2.544.0 home: Field Notes bar keeps both lines, uses one line-style camera and is a 64px bar', $("(function(){var el=document.querySelector('#ovCapture .ov-field');if(!el)return false;var x=el.textContent;var sv=el.querySelector('svg.cam');return x.indexOf('Add a field note')>=0&&x.indexOf('Photo, note, or a problem')>=0&&!!sv&&sv.getAttribute('viewBox')==='0 0 24 24'&&sv.getAttribute('stroke')==='currentColor'&&!sv.querySelector('text,defs,rect');})()")===true&&/\.ov-capture \.ov-field\{[^}]*min-height:64px/.test(AB)&&/\.ov-capture \.ov-field svg\.cam\{width:30px;height:30px/.test(AB));
   t('2.544.0 home: Answer, Call and OK the new dates keep their words and taps', $("String(nyActs)").indexOf('OK the new dates')>=0&&$("String(nyActs)").indexOf('>Answer</button>')>=0&&$("String(nyActs)").indexOf("'Call'")>=0&&$("String(nyActs)").indexOf('nyOkDates')>=0);
   t('2.544.0 home: Invite your people keeps its words and tap and is styled as a white panel', $("String(renderToday)").indexOf('Invite your people')>=0&&$("String(renderToday)").indexOf('openPeople()')>=0&&/#overview \.ov-people\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(AB));
@@ -3832,7 +3862,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
 {
   const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
   const OB=O.split('</style>')[0].replace(/\s+/g,' ');
-  t('2.546.0 house sheet: "still need you" and "Still open" are white panels with a 1px rule and 16px corners (clay is only the accent)', /body\.own #houseScrim \.pkt-strip\{[^}]*background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #houseScrim \.pkt-open\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #houseScrim \.pkt-strip\.warn::before\{[^}]*background:var\(--clay\)/.test(OB));
+  t('2.546.0 house sheet: "still need you" and "Still open" are white panels with a 1px rule and 16px corners (ink is the accent, clay is only for blocked or overdue)', /body\.own #houseScrim \.pkt-strip\{[^}]*background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #houseScrim \.pkt-open\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #houseScrim \.pkt-strip\.warn::before\{[^}]*background:var\(--attn\)/.test(OB));
   t('2.546.0 house sheet: Answer, Call and OK the new dates are 48px with 12px corners (the shared call button), the title row is a 48px tap', /body\.own #houseScrim \.hs-title-btn\{min-height:48px/.test(OB)&&/body\.own \.ny-acts\{display:flex;flex-wrap:wrap;gap:10px/.test(OB)&&$("String(nyActs)").indexOf('OK the new dates')>=0);
   t('2.546.0 house sheet: the open count, Still open, Build brief and the Done button keep their words', SRC.indexOf("' still '+(n===1?'needs':'need')+' you'")>=0&&SRC.indexOf('<div class="h">Still open</div>')>=0&&SRC.indexOf('<div class="k">Build brief</div>')>=0&&/id="houseDoneBtn" onclick="closeHouse\(\)"><span>Done<\/span>/.test(SRC));
 }
@@ -3861,14 +3891,14 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const RS=$("String(renderSettings)");
   t('2.546.0 settings: Company, This device and Account are 24px serif titles over white panels', /<h2>Company<\/h2><\/div><div class="own-panel">/.test(RS)&&/<h2>This device<\/h2><\/div><div class="own-panel">/.test(RS)&&/<h2>Account<\/h2><\/div><div class="own-panel">/.test(RS)&&/body\.own #settingsBody \.sec h2\{font-family:var\(--f-serif\);font-weight:600;font-size:var\(--t-xl\)/.test(OB));
   t('2.546.0 settings: Text size is the joined 48px track, Extra large keeps its words and gets the widest pill so it stays on one line', $("String(TEXT_SIZE_ROW)").indexOf("['xl','Extra large']")>=0&&$("String(TEXT_SIZE_ROW)").indexOf("['n','Normal']")>=0&&$("String(TEXT_SIZE_ROW)").indexOf("['l','Large']")>=0&&/body\.own \.set-ts \.seg button,[^{]*\{[^}]*flex:1 1 0;min-width:0;[^}]*height:48px;min-height:48px/.test(OB)&&/body\.own #settingsBody \.set-ts \.seg button:last-child\{flex-grow:1\.4;\}/.test(OB)&&/white-space:nowrap/.test(OB));
-  t('2.546.0 settings: Done, Sign out and the row words are unchanged', /onclick="closeSettings\(\)"><span>Done<\/span>/.test(SRC)&&RS.indexOf('Sign out')>=0&&RS.indexOf('People, calendar, and invoices')>=0&&RS.indexOf("'Notifications'")>=0&&RS.indexOf("'Decisions'")>=0&&RS.indexOf('Replay the tour')>=0);
+  t('2.546.0 settings: Done, Sign out and the row words are unchanged (#422 N1: the People row and Decisions moved out, Company owns them)', /onclick="closeSettings\(\)"><span>Done<\/span>/.test(SRC)&&RS.indexOf('Sign out')>=0&&RS.indexOf('People, calendar, and invoices')<0&&RS.indexOf("'Notifications'")>=0&&RS.indexOf("'Decisions'")<0&&RS.indexOf('Replay the tour')>=0);
 }
 /* 2.546.0 Company */
 {
   const O=SRC.split('2.546.0 Look-and-feel PR 1: owner scope')[1]||'';
   const OB=O.split('</style>')[0].replace(/\s+/g,' ');
   const RC=$("String(renderCompany)");
-  t('2.546.0 company: the rows are one white panel with ruled 64px rows, 22px line icons and SVG chevrons, same words', /own-panel/.test(RC)&&/body\.own #companyBody \.own-panel \.set-row\{[^}]*min-height:64px/.test(OB)&&/body\.own #companyBody \.own-panel \.set-row svg\{width:22px;height:22px/.test(OB)&&['Schedule','Every house and crew on one calendar','People','Team, homeowners, and crews','Invoices','Bill homeowners & track payments','Add a house','New build, or bring an existing one in'].every(function(w){return RC.indexOf(w)>=0;}));
+  t('2.546.0 company: the rows are one white panel with ruled 64px rows, 22px line icons and SVG chevrons, same words', /own-panel/.test(RC)&&/body\.own #companyBody \.own-panel \.set-row\{[^}]*min-height:64px/.test(OB)&&/body\.own #companyBody \.own-panel \.set-row svg\{width:22px;height:22px/.test(OB)&&['Schedule','Every house and crew on one schedule','People','Team, homeowners, and crews','Invoices','Bill homeowners & track payments','Add a house','New build, or bring an existing one in'].every(function(w){return RC.indexOf(w)>=0;}));
 }
 /* 2.546.0 Field Notes */
 {
@@ -3881,7 +3911,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
 /* ── 2.548.0 Agency copy follow-up (word for word) ── */
 {
   t('2.548.0 Add a crew: the button next to Save is Cancel (dismiss handler unchanged); the crew-detail Done stays', /dismissParent\(this\)">Cancel<\/button><button class="btn btn-primary" id="subSaveBtn" onclick="saveSub\(\)">Save<\/button>/.test(SRC)&&SRC.indexOf('dismissParent(this)">Done</button><button class="btn btn-primary" id="subSaveBtn"')<0);
-  t('2.548.0 showInfo takes a footer label; Notifications says Done and I have an invite code says Cancel; default footers untouched', /function showInfo\(title,bodyHTML,own,footLabel\)/.test(SRC)&&/const label=footLabel\|\|\(\(fromH\|\|\(typeof houseNavCtx==='function'&&houseNavCtx\(\)\)\)\?'Back':\(hasGo\?'Done':'Got it'\)\);/.test(SRC)&&/A test dings this phone\.<\/p>',false,'Done'\);\}/.test(SRC)&&/onclick="joinCodeSubmit\(\)">Join<\/button>',false,'Cancel'\);/.test(SRC));
+  t('2.548.0 showInfo takes a footer label; Notifications says Done and I have an invite code says Cancel; default footers untouched', /function showInfo\(title,bodyHTML,own,footLabel\)/.test(SRC)&&/const label=footLabel\|\|\(\(fromH\|\|\(typeof houseNavCtx==='function'&&houseNavCtx\(\)\)\)\?'Back':'Done'\);/.test(SRC)&&/A test dings this phone\.<\/p>',false,'Done'\);\}/.test(SRC)&&/onclick="joinCodeSubmit\(\)">Join<\/button>',false,'Cancel'\);/.test(SRC));
   t('2.548.0 setup wizard says People, not People & invites, and nothing else in those lines changed', SRC.indexOf('<b>People</b>')>=0&&SRC.indexOf("run it any time from People');")>=0&&SRC.indexOf('Change any of this later: People \\u2192 Run first-time setup again.')>=0&&SRC.indexOf('People &amp; invites')<0&&SRC.indexOf('from People & invites')<0&&SRC.indexOf('later: People & invites')<0);
   t('2.548.0 selection templates: Agency paragraph once under Build style, the Install spec sheets copy is gone', SRC.split('Pick a style and every sheet asks the right questions for it. Or tap Build your own to pick each question yourself, for any trade, and save it as a template with its own name.').length===2&&SRC.indexOf('The three presets shape every sheet automatically')<0&&SRC.indexOf('What SitePlumb asks per trade before install')<0&&SRC.indexOf('A custom template is active \u2014 edit it above to change its questions.')<0&&SRC.indexOf('<h2>Install spec sheets</h2>')>=0);
   t('2.548.0 Decisions chips read All / Dates / Answers / Decisions; the tab ids are unchanged', /return \['all','Date change','Answer','Decision'\];/.test(SRC)&&/'Answer':'Answers',\s*'Decision':'Decisions'/.test(SRC)&&/'Date change':'Dates'/.test(SRC));
@@ -3901,7 +3931,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.547.0 items: the selected Open / Closed pill follows the filter', /#decItems \.seg button\[data-f\]'\)\.forEach\(b=>b\.classList\.toggle\('on',b\.getAttribute\('data-f'\)===issueFilter\)\)/.test(SRC));
   t('2.547.0 daily log (kept in 2.552.0): the log is white panels with firm rules, Who was here today is still the prompt', /body\.own \.lgb\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.shell \.lgb\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(SRC)&&SRC.indexOf('Who was here today')>=0);
   t('2.547.0 permits: names, the status select, remove and the timeline steps are 48px taps; the town card and each permit are white panels', /body\.own #buildPermits \.permit-row \.pn\{min-height:48px/.test(OB)&&/body\.own #buildPermits \.permit-row \.ss-trigger\{min-height:48px;height:48px/.test(OB)&&/body\.own #buildPermits \.permit-row \.rm\{[^}]*width:48px;height:48px/.test(OB)&&/body\.own \.tl\.permit-tl \.tstep\{min-height:48px/.test(OB)&&/body\.own #juris \.juris-card\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&SRC.indexOf('onclick="removePermit(${idx})"')>=0&&SRC.indexOf('Add permit')>=0);
-  t('2.547.0 progress: Reorder stages, the trades calendar row, stage headers, inspection pills and the stage buttons are 48px taps with 12px corners', /body\.own \.reorder-toggle \.ro-link\{[^}]*min-height:48px;[^}]*border-radius:12px/.test(OB)&&/body\.own \.cal-door\{min-height:56px/.test(OB)&&/body\.own \.stage \.sh\{min-height:48px/.test(OB)&&/body\.own \.stage \.insp\{min-height:48px/.test(OB)&&/body\.own \.st-btn\{min-height:48px;border-radius:12px/.test(OB)&&SRC.indexOf('Reorder stages')>=0&&SRC.indexOf('Trades calendar for this house')>=0);
+  t('2.547.0 progress: Reorder stages, the trades calendar row, stage headers, inspection pills and the stage buttons are 48px taps with 12px corners', /body\.own \.reorder-toggle \.ro-link\{[^}]*min-height:48px;[^}]*border-radius:12px/.test(OB)&&/body\.own \.cal-door\{min-height:56px/.test(OB)&&/body\.own \.stage \.sh\{min-height:48px/.test(OB)&&/body\.own \.stage \.insp\{min-height:48px/.test(OB)&&/body\.own \.st-btn\{min-height:48px;border-radius:12px/.test(OB)&&SRC.indexOf('Reorder stages')>=0&&SRC.indexOf('Schedule for this house')>=0);
   t('2.547.0 selections: counters, instructions, the ledger and each selection are white panels; steps, spec chip, approval chip and remove are 48px taps', /body\.own \.sel-counts \.sc,body\.own \.sel-todo \.sc\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own \.sel-ledger\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #selList \.sel-row \.sel-rm\{[^}]*width:48px;height:48px/.test(OB)&&/body\.own \.spec-chip,body\.own \.approve-ro\{[^}]*min-height:48px/.test(OB)&&/body\.own #selList \.sel-row \.tl \.tstep\{min-height:56px/.test(OB)&&SRC.indexOf('Tap for itemized breakdown')>=0&&SRC.indexOf(' Spec ready')>=0&&SRC.indexOf(' Approved')>=0);
   t('2.547.0 all houses / edit houses / add a house: joined 48px filter track, white row cards, 48px 12px buttons, white 48px fields, same words', /body\.own #pkLogTabs\{display:flex;flex-wrap:wrap;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);border-radius:12px/.test(OB)&&/body\.own #pkLogBody \.pkt-or,body\.own #pkLogBody \.pkt-sel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #esBody \.es-card\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #esBody \.es-acts \.btn\{height:48px;min-height:48px/.test(OB)&&/body\.own #newSiteScrim input\{background:#fff;border:1\.5px solid var\(--ov-edge\);border-radius:12px;min-height:48px/.test(OB)&&SRC.indexOf('<h4>Edit houses</h4>')>=0&&SRC.indexOf('Add a house</h4>')>=0&&SRC.indexOf("ttl.textContent=p?(p.street||p.name||'This house'):'All houses'")>=0);
   t('2.547.0 icon sweep: the line check, arrow and chevron icons exist (1.8 stroke, current colour) and replace the text glyphs on owner buttons and rows', /check:'<svg class="ic-ck"[^']*stroke="currentColor" stroke-width="1\.8"/.test(SRC)&&/arrow:'<svg class="ic-ar"[^']*stroke-width="1\.8"/.test(SRC)&&/chev:'<svg class="ic-cv"[^']*stroke-width="1\.8"/.test(SRC)&&SRC.indexOf('Suggest crews anyway ${ICON.arrow}')>=0&&SRC.indexOf('Open portal ${ICON.out}')>=0&&SRC.indexOf('How to forward emails ${ICON.arrow}')>=0&&SRC.indexOf("'Notify '+ICON.arrow")>=0&&SRC.indexOf('Notify →')<0&&SRC.indexOf('Suggest crews anyway \\u2192')<0);
@@ -3929,7 +3959,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.547.0 style: Idle & Plan ahead no longer scrolls inside the sheet; rows are one white panel; Plan ahead cards are solid white panels', /body\.own \.idle-scroll\{max-height:none;overflow:visible;/.test(OB)&&/h\+=idle\.length\?'<div class="own-panel">'\+idle\.map/.test(SRC)&&/body\.own \.cal-sugg\{display:block;[^}]*border:1px solid var\(--line\);background:#fff;border-radius:16px/.test(OB));
   t('2.547.0 style: the Invoice alerts chevron is the standard 20px line chevron', /<div class="d">\$\{esc\(billersSummaryLine\(\)\)\}<\/div><\/div><span class="td-chev">›<\/span>/.test(SRC)&&/body\.own \.row-chev,body\.own \.td-chev,body\.own \.bgt-chev\{/.test(O));
   t('2.547.0 style: Report a problem uses line icons, not 🐛 or 💡, and the selected chip is the filled black pill', !/🐛|💡/.test(SRC.replace(/\(the 🐛 pattern[^)]*\)/,''))&&/bug:'<svg class="ic-ln"/.test(SRC)&&/bulb:'<svg class="ic-ln"/.test(SRC)&&/id="fbt-bug" class="on" onclick="setFbType\('bug'\)"><svg class="ic-ln"/.test(SRC)&&/body\.own \.bgt-seg button\.on,body\.own \.seg3 button\.on,body\.own \.seg-type button\.on\{background:var\(--ink\);color:#fff/.test(OB));
-  t('2.547.0 style: Got it stays the default info footer (2.548.0 changed only the Agency items: Cancel, People, Add a house, Invite button)', /<span>Got it<\/span><\/button><\/div><\/div>/.test(SRC)&&/const label=footLabel\|\|\(\(fromH\|\|\(typeof houseNavCtx==='function'&&houseNavCtx\(\)\)\)\?'Back':\(hasGo\?'Done':'Got it'\)\)/.test(SRC));
+  t('2.547.0 style: Done is the default info footer (#422 N2 changed Got it to Done)', /<span>Done<\/span><\/button><\/div><\/div>/.test(SRC)&&/const label=footLabel\|\|\(\(fromH\|\|\(typeof houseNavCtx==='function'&&houseNavCtx\(\)\)\)\?'Back':'Done'\)/.test(SRC));
   t('2.547.0 style: the floating gear and the Settings dev rows are untouched (no rule hangs off #devDot, the dev rows keep their words and gates)', !/#devDot/.test(O)&&/if\(walkAllowed\(\)\)\{\s*rows\+=SET_LIST_ROW\('Walkthrough studio','Play one beat\. Check the orb and the card\.'/.test(SRC)&&SRC.indexOf('Classic walkthrough')<0&&/if\(devAllowed\(\)\)rows\+=SET_LIST_ROW\('Workbench','Storage, sync & diagnostics'/.test(SRC));
 }
 /* 2.547.0 stretch: the crew and homeowner shells (body.shell, never body.own) */
@@ -3997,14 +4027,14 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.551.0 packet: Add / In packet are 48px buttons with 12px corners', has(/body\.own #infoScrim \.pkt-panel \.row-aside\[onclick\]\{[^}]*min-height:48px[^}]*border-radius:12px/)&&has(/body\.own #infoScrim \.pkt-panel \.row-aside\[onclick\]\{[^}]*min-width:48px/));
   t('2.551.0 packet: More is 48px wide enough for a tap and shares the 12px corners', has(/body\.own #infoScrim \.pkt-body \.money-actions \.btn-secondary\{[^}]*min-width:96px/));
   t('2.551.0 packet: the row chevron is the SVG icon, not the text character', $("String(packetHTML)").indexOf('\\u203a')<0&&$("String(packetHTML)").indexOf('class=\\"row-chev\\" aria-hidden')<0&&/<span class="row-chev" aria-hidden="true"><\/span>/.test(SRC.split('function packetHTML')[1].split('function openPacket')[0]));
-  t('2.551.0 packet: notes and banners are white panels with a colour bar; the Got it bar is the shared paper bar with a rule', has(/body\.own #infoScrim \.pkt-body \.pkt-banner\{[^}]*background:#fff;border:1px solid var\(--line\);border-radius:16px/)&&has(/body\.own \.leave-bar,body\.own \.action-bar\{background:var\(--paper\);border-top:1px solid var\(--line\)/)&&/<div class="leave-bar sheet-foot" id="infoFoot"><button class="btn btn-secondary" onclick="closeInfo\(\)"><span>Got it<\/span>/.test(SRC));
+  t('2.551.0 packet: notes and banners are white panels with a colour bar; the Done bar is the shared paper bar with a rule', has(/body\.own #infoScrim \.pkt-body \.pkt-banner\{[^}]*background:#fff;border:1px solid var\(--line\);border-radius:16px/)&&has(/body\.own \.leave-bar,body\.own \.action-bar\{background:var\(--paper\);border-top:1px solid var\(--line\)/)&&/<div class="leave-bar sheet-foot" id="infoFoot"><button class="btn btn-secondary" onclick="closeInfo\(\)"><span>Done<\/span>/.test(SRC));
   t('2.551.0 packet: every word and handler is kept', ['Text this link','More packet actions','Opens a text with the link. You press Send.','an answer','For the truck','Available \\u2014 not in this packet','Untagged site files stay here until you add them. They do not go to the crew.','Sign-off','In packet','\'Add\'','toggleDocInPacket','packetMore()','pktTextLink(','sendGuestPacket(','pktFillSpec('].every(x=>$("String(packetHTML)").indexOf(x)>=0)&&SRC.indexOf('Install packet \\u2014 ')>=0);
   asBuilder();
   $("document.body.classList.add('own')");
   $("(function(){const p=state.projects.find(x=>x.id==='p2');const sb=(p.subs||[]).find(s=>s.specialty==='plumb');openPacket(sb.id);})()");
   t('2.551.0 packet: on the owner book every row sits in a white panel, the header is a panel, no text chevron anywhere', (function(){const b=el('infoBody');const rows=[].slice.call(b.querySelectorAll('.row'));return !!b.querySelector('.pkt-body')&&rows.length>0&&rows.every(r=>/own-panel/.test(r.parentNode.className))&&!!b.querySelector('.pkt-top .pk-site')&&!/[›‹]/.test(b.textContent);})());
   t('2.551.0 packet: Add and In packet are in the page with their handlers, Text this link and More are still the two buttons', (function(){const b=el('infoBody');const as=[].slice.call(b.querySelectorAll('.row-aside[onclick]'));return as.length>0&&as.every(a=>/toggleDocInPacket/.test(a.getAttribute('onclick')))&&/Text this link/.test(b.textContent)&&!!b.querySelector('button[aria-label="More packet actions"]');})());
-  t('2.551.0 packet: the sheet still ends in one Got it button on the leave bar', (function(){const f=el('infoFoot');const bs=f.querySelectorAll('button');return /leave-bar/.test(f.className)&&bs.length===1&&/Got it|Done|House/.test(bs[0].textContent);})());
+  t('2.551.0 packet: the sheet still ends in one Done button on the leave bar', (function(){const f=el('infoFoot');const bs=f.querySelectorAll('button');return /leave-bar/.test(f.className)&&bs.length===1&&/Got it|Done|House/.test(bs[0].textContent);})());
   $("closeInfo()");
   $("document.body.classList.remove('own')");
   $("(function(){const p=state.projects.find(x=>x.id==='p2');const sb=(p.subs||[]).find(s=>s.specialty==='plumb');openPacket(sb.id);})()");
@@ -4157,7 +4187,7 @@ t('Documents clay only when audience is mixed', $("String(renderDocs)").indexOf(
 t('packet More is a choice sheet', $("String(packetMore)").indexOf('openChoice')>=0&&$("String(packetMore)").indexOf('Add a document for this trade')>=0&&$("String(packetMore)").indexOf('Pin a note or log day')>=0);
 t('packet leftover buttons left the list', $("String(packetHTML)").indexOf('add-sub-btn')<0&&$("String(packetHTML)").indexOf('pkt-sign-btn')<0&&$("String(packetHTML)").indexOf('class="eyebrow"')<0);
 t('packet lists are rows', $("String(packetHTML)").indexOf('row-tap')>=0);
-t('unbooked packet primary is Text this link', $("String(packetHTML)").indexOf('pktTextLink')>=0&&$("String(packetHTML)").indexOf('Save a booking first')<0&&$("String(packetMore)").indexOf('Schedule on the calendar')>=0);
+t('unbooked packet primary is Text this link', $("String(packetHTML)").indexOf('pktTextLink')>=0&&$("String(packetHTML)").indexOf('Save a booking first')<0&&$("String(packetMore)").indexOf('Put on the schedule')>=0);
 t('invite and sign-in errors never show the raw Firebase text', $("authPlain({code:'auth/network-request-failed',message:'A network AuthError'},'x')").indexOf('No connection')===0&&$("authPlain({code:'auth/internal-error',message:'raw'},'fallback')")==='fallback'&&$("String(redeemInvite)").indexOf('e.message))')<0&&$("String(redeemInvite)").indexOf('synced build')<0);
 t('notifications off says how to turn them back on', $("notifBlockedHTML(false)").indexOf('check again')>0&&$("notifBlockedHTML(false)").indexOf('Allow')>0);
 t('invite without a share sheet shows the text and where to paste it', $("String(shareInvite)").indexOf('inviteSendSheet')>0&&$("String(inviteSendSheet)").indexOf('sms:')>0&&$("String(inviteSendSheet)").indexOf('mailto:')>0);
@@ -4183,7 +4213,7 @@ $("openPacket((P().subs.find(function(s){return /Timberline/i.test(s.name);})||P
   const titles=[...((body&&body.querySelectorAll('.row-title'))||[])].map(function(n){return n.textContent||'';});
   const txt=(body&&body.textContent)||'';
   t('Timberline primary is Text this link', primary.indexOf('Text this link')>=0, primary);
-  t('Timberline does not repeat not booked', titles.every(function(x){return x.indexOf('not booked')<0&&x!=='No dates on the calendar';}), titles.join(' | '));
+  t('Timberline does not repeat not booked', titles.every(function(x){return x.indexOf('not booked')<0&&x!=='No dates on the schedule';}), titles.join(' | '));
   t('unbooked packet does not say empty truck over a spec', txt.indexOf('Nothing in the packet for the truck')<0||txt.indexOf('For the truck')<0);
 })();
 $('closeInfo()');
@@ -4221,7 +4251,7 @@ t('chips center their label', SRC.indexOf('justify-content:center')>=0&&SRC.inde
 t('pickers say house not site', SRC.indexOf("title:'Which house?'")>=0&&SRC.indexOf("title:'Which site?'")<0);
 
 S('calendar recut');
-t('calendar More is a choice sheet', $("String(calMore)").indexOf('openChoice')>=0&&$("String(calMore)").indexOf('Add to calendar app')>=0&&$("String(calMore)").indexOf('Homeowner calendars')>=0);
+t('calendar More is a choice sheet', $("String(calMore)").indexOf('openChoice')>=0&&$("String(calMore)").indexOf('Add to calendar app')>=0&&$("String(calMore)").indexOf('Homeowner schedules')>=0);
 t('calendar primary is Schedule a crew', $("String(renderCal)").indexOf('Schedule a crew')>=0&&$("String(renderCal)").indexOf('calMore()')>=0);
 t('calendar keeps the month grid', $("String(renderCal)").indexOf('cal-grid')>=0);
 t('calendar title is Schedule (2.540.0: the one title, Agency 11/30)', $("String(renderCal)").indexOf("'Calendar'")<0&&SRC.indexOf('id="calHdrT">Schedule')>=0&&SRC.indexOf('id="calHdrT">Calendar')<0&&$("String(renderCal)").indexOf('Trades Calendar')<0);
@@ -4448,7 +4478,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    hsb.focus();KBW.__kbSet(0,0);const F3=fold();
    hsb.focus();KBW.__kbSet(336,0);const F4=fold();KBW.__kbSet(0,0);hsb.blur();
    box.focus();KBW.__kbSet(336,0);const F5=sc.classList.contains('kb-folded');KBW.__kbSet(0,0);box.blur();
-   t('2.565.0 Homeowner calendars intro opts in (data-kb-fold) and keeps its words',!!kd.querySelector('#hoScrim [data-kb-fold] .la-hint')&&/^Give homeowners a read-only calendar of their own build/.test(kd.querySelector('#hoScrim [data-kb-fold] .la-hint').textContent));
+   t('2.565.0 Homeowner calendars intro opts in (data-kb-fold) and keeps its words',!!kd.querySelector('#hoScrim [data-kb-fold] .la-hint')&&/^Give homeowners a read-only schedule of their own build/.test(kd.querySelector('#hoScrim [data-kb-fold] .la-hint').textContent));
    t('2.565.0 no keyboard: the intro is not folded',F0===false,F0);
    t('2.565.0 search box focused with the keyboard up: the intro folds',F1===true,F1);
    t('2.565.0 box loses focus: the intro comes back',F2===false,F2);
@@ -5070,7 +5100,7 @@ S('allowances');
   t('a negative allowance is refused, with the toast',$("P().selections.length")===nb&&$("JSON.stringify(window._simToasts)")===JSON.stringify(['No minus sign. Pick credit instead.']),$("JSON.stringify(window._simToasts)"));$("closeAddSel()");
   /* clean up so nothing here leaks into later runs */
   $("(function(){var p=P();p.selections=p.selections.filter(function(x){return String(x.item||'').indexOf('Sim ')!==0||x.item==='Sim skylight — fixed';});p.invoices=p.invoices.filter(function(v){return v.id!=='inv_sim';});delete p.allowanceCredit;})()");
-  t('wording: Agency\u2019s allowance strings, curly apostrophes',SRC.indexOf('Leave blank if this item has no allowance.')<0&&SRC.indexOf('Put 0 if there\u2019s no upgrade or credit on this item.')>=0&&SRC.indexOf("Put 0 if there's no upgrade")<0&&SRC.indexOf('No allowance on this item?')<0&&SRC.indexOf('For this house only. If the price comes in under the allowance, the homeowner gets the difference as a credit.')>=0&&SRC.indexOf('If an item costs less than its allowance')<0&&SRC.indexOf("can\u2019t be less than $0.")>=0&&SRC.indexOf("can't be less than")<0&&SRC.indexOf("homeowner\u2019s price for this item")<0&&SRC.indexOf('What the homeowner pays for it. Not your cost.')>=0&&SRC.indexOf('Leave blank for a plain upgrade')<0&&SRC.indexOf('need to be amounts of')<0);
+  t('wording: Agency\u2019s allowance strings, curly apostrophes',SRC.indexOf('Leave blank if this item has no allowance.')<0&&SRC.indexOf('Put 0 if there\u2019s no upgrade or credit on this item.')>=0&&SRC.indexOf("Put 0 if there's no upgrade")<0&&SRC.indexOf('No allowance on this item?')<0&&SRC.indexOf('For this house only. If the price comes in under the allowance, the homeowner gets the difference as a credit.')<0&&SRC.indexOf('If an item comes in under allowance, the homeowner gets the difference as a credit. Applies to this house only.')>=0&&SRC.indexOf('If an item costs less than its allowance')<0&&SRC.indexOf("can\u2019t be less than $0.")>=0&&SRC.indexOf("can't be less than")<0&&SRC.indexOf("homeowner\u2019s price for this item")<0&&SRC.indexOf('What the homeowner pays for it. Not your cost.')>=0&&SRC.indexOf('Leave blank for a plain upgrade')<0&&SRC.indexOf('need to be amounts of')<0);
 })();
 
 /* ════ R-1 ALLOWANCES · PR 2 (2.456.0) ════
@@ -7468,7 +7498,7 @@ await (async function(){
   t('4d-2: a paper-signed change order prints "Signed on paper"',D2.indexOf('Signed on paper')>=0&&D2.indexOf('Days added')<0,D2);
   const DA=J("CO.daysApproved(P().id)");const DX=J("(function(){var a=0;CO.list(P().id).forEach(function(r){if(r.status==='approved'&&r.id!=='d_a'&&r.id!=='d_b'&&r.days>0)a+=r.days;});return a;})()");
   t('4d-2: approved days add up per house (sent ones do not count)',DA===DX+4,DA+' vs '+DX);
-  t('4d-2: the Schedule door on the house shows the days approved change orders add',J("coDaysNote(P())")===' \u00b7 change orders add '+DA+' days'&&J("houseHTML(P())").indexOf('This house on the calendar \u00b7 change orders add '+DA+' days')>=0);
+  t('4d-2: the Schedule door on the house shows the days approved change orders add',J("coDaysNote(P())")===' \u00b7 change orders add '+DA+' days'&&J("houseHTML(P())").indexOf('This house on the schedule \u00b7 change orders add '+DA+' days')>=0);
   t('4d-2: printing and the schedule write nothing',J("__co.writes.length")===0);
   /* 2.496.0: approved change-order days on the Schedule, each with its source */
   const CD=J("coDaysCalHTML(P())");
@@ -8636,9 +8666,9 @@ S('2.525.0 live-walk fixes');
   t('Notifications has no Invoice alerts row for them',$("document.getElementById('infoScrim').textContent.indexOf('Invoice alerts')")<0);
   $("try{closeInfo()}catch(e){}");
   $("renderSettings()");
-  t('Settings says People and calendar for them, not invoices',$("document.getElementById('settingsBody').textContent.indexOf('People and calendar')")>=0&&$("document.getElementById('settingsBody').textContent.indexOf('People, calendar, and invoices')")<0);
+  t('Settings no longer repeats the Company button for them (#422 N1)',$("document.getElementById('settingsBody').textContent.indexOf('People and calendar')")<0&&$("document.getElementById('settingsBody').textContent.indexOf('People, calendar, and invoices')")<0);
   asBuilder();$("renderSettings()");
-  t('the owner still reads People, calendar, and invoices',$("document.getElementById('settingsBody').textContent.indexOf('People, calendar, and invoices')")>=0);
+  t('the owner does not read People, calendar, and invoices or Decisions in Settings: the Company button owns them (#422 N1)',$("document.getElementById('settingsBody').textContent.indexOf('People, calendar, and invoices')")<0&&$("document.getElementById('settingsBody').textContent.indexOf('Decisions')")<0);
   /* selection note */
   $("state.activeId='p2';openAddSel()");
   t('a new selection note starts with no warning, and says the homeowner sees it',$("document.getElementById('selNoteWarn').classList.contains('hide')")&&$("document.getElementById('selScrim').textContent.indexOf('The homeowner sees this note.')")>=0);
@@ -8782,7 +8812,7 @@ S('2.526.0 getting in and call');
   t('no shipped page still carries a bracketed copy placeholder (price, owner name, effective date)'+(phLeft.length?' (left: '+phLeft.slice(0,5).join(', ')+')':''),SHIPPED.length>=10&&SHIPPED.indexOf('app/terms.html')>=0&&SHIPPED.indexOf('index.html')>=0&&phLeft.length===0);
   t('the Terms name the owner and the price, and say the first house is free',TERMS.indexOf('SitePlumb LLC, doing business as SitePlumb')>=0&&TERMS.indexOf('The price is $99 a month per builder')>=0&&TERMS.indexOf('Your first house is free.')>=0&&TERMS.indexOf('free while we work together')<0);
   t('the notice is for live accounts only (none in the example build)',$("termsNoteDue()")===false&&$("termsNoteHTML()")==='');
-  t('the three homes carry the notice',SRC.indexOf("let h=termsNoteHTML();")>=0&&SRC.indexOf("h+=termsNoteHTML();")>=0&&SRC.indexOf("On this device</span></div>'+termsNoteHTML()+'")>=0);
+  t('the three homes carry the notice',SRC.indexOf("let h=termsNoteHTML();")>=0&&SRC.indexOf("h+=termsNoteHTML();")>=0&&SRC.indexOf("Saved offline</span></div>'+termsNoteHTML()+'")>=0);
   /* sign in */
   t('the Terms line sits right above the Sign in button',$("(function(){var t=document.getElementById('laTerms'),g=document.getElementById('laGo');return !!t&&!!g&&t.nextElementSibling===g;})()")===true&&(SRC.match(/By signing in or creating an account you agree/g)||[]).length===1);
   $("laMode='signin';liveAuthToggle()");
@@ -9661,20 +9691,21 @@ try{
     const rowsN=[...b.querySelectorAll('[data-choice]')];
     const kids=[...b.children];
     const panel=b.querySelector(':scope > .own-panel');
-    t('2.568.0 chooser ('+who+'): the rows sit in ONE white panel (own-panel), nothing else loose in the body',rowsN.length>0&&kids.length===1&&!!panel&&rowsN.every(r=>r.parentElement===panel),kids.length+' kids, '+rowsN.length+' rows');
-    t('2.568.0 chooser ('+who+'): every row has the SVG chevron span and no text chevron',rowsN.every(r=>{const c=r.querySelector('.row-chev');return c&&c.getAttribute('aria-hidden')==='true'&&c.textContent==='';})&&!/›|&rsaquo;|›/.test(b.innerHTML),b.innerHTML.slice(0,120));
+    const grouped=kids.some(k=>k.classList.contains('set-hd'));   /* S6: a grouped chooser is small heads each over its own panel */
+    t('2.568.0 chooser ('+who+'): the rows sit in ONE white panel (own-panel), nothing else loose in the body',rowsN.length>0&&(grouped?kids.every(k=>k.classList.contains('set-hd')||k.classList.contains('own-panel')):kids.length===1&&!!panel)&&rowsN.every(r=>r.parentElement.classList.contains('own-panel')&&r.parentElement.parentElement===b),kids.length+' kids, '+rowsN.length+' rows');
+    t('2.568.0 chooser ('+who+'): every row has the SVG chevron span and no text chevron',rowsN.every(r=>{if(r.classList.contains('ch-sw'))return r.getAttribute('role')==='switch'&&!r.querySelector('.row-chev')&&r.querySelector('.toggle').getAttribute('aria-hidden')==='true';const c=r.querySelector('.row-chev');return c&&c.getAttribute('aria-hidden')==='true'&&c.textContent==='';})&&!/›|&rsaquo;|›/.test(b.innerHTML),b.innerHTML.slice(0,120));
     t('2.568.0 chooser ('+who+'): a sub line uses the standard row-sub, not the old small grey text',![...b.querySelectorAll('.row-main > div:not(.row-title)')].some(x=>!x.classList.contains('row-sub'))&&!b.querySelector('.fs-xs'));
   };
   // real callers
   $('openBudget()');$('moneyMore()');chk('Money More');
-  t('2.568.0 chooser: Money More is still titled Money with its rows and Done',el('choiceTitle').textContent==='Money'&&el('choiceBody').textContent.indexOf('Add a budget line')>=0&&el('choiceBody').textContent.indexOf('Download costs for your accountant')>=0&&D.querySelector('#choiceScrim .leave-bar button').textContent.trim()==='Done');
+  t('2.568.0 chooser: Money More is titled What do you want to do? (S6) with its rows and Done',el('choiceTitle').textContent==='What do you want to do?'&&el('choiceBody').textContent.indexOf('Add a budget line')>=0&&el('choiceBody').textContent.indexOf('Download costs for your accountant')>=0&&D.querySelector('#choiceScrim .leave-bar button').textContent.trim()==='Done');
   // tapping a row still runs its action and closes the sheet (behaviour unchanged)
   $("window.__chHit=0;openChoice({title:'x',items:[{label:'a',fn:function(){window.__chHit++;}}]})");
   D.querySelector('#choiceBody [data-choice]').click();
   t('2.568.0 chooser: tapping a row still closes the sheet and runs its action',$("window.__chHit")===1&&!el('choiceScrim').classList.contains('show'));
   $('closeChoice()');$('closeBudget()');
   $('openCal()');$('calMore()');chk('Calendar More');
-  t('2.568.0 chooser: Calendar More is still titled Calendar',el('choiceTitle').textContent==='Calendar'&&el('choiceBody').textContent.indexOf('Add to calendar app')>=0);
+  t('2.568.0 chooser: Schedule More is titled Schedule (#422 N1)',el('choiceTitle').textContent==='Schedule'&&el('choiceBody').textContent.indexOf('Add to calendar app')>=0);
   $('closeChoice()');$('closeCal()');
   // any other chooser: a made-up one with and without a sub line
   $("openChoice({title:'Probe',items:[{label:'One'},{label:'Two',sub:'A second line.'}]})");chk('any new chooser');
@@ -9686,7 +9717,7 @@ try{
   $('closeChoice()');
   // shared path, by source: openChoice is the only writer of #choiceBody, and it builds the panel
   const ocSrc=$("String(openChoice)");
-  t('2.568.0 chooser: openChoice builds the own-panel and the SVG chevron span',/class="own-panel"/.test(ocSrc)&&/class="row-chev" aria-hidden="true"/.test(ocSrc)&&!/rsaquo|\\u203a|›/.test(ocSrc));
+  t('2.568.0 chooser: openChoice builds the own-panel and the SVG chevron span',/class="own-panel"/.test(ocSrc)&&/class="row-chev" aria-hidden="true"/.test(ocSrc+$("String(choiceRowHTML)"))&&!/rsaquo|\\u203a|›/.test(ocSrc));
   t('2.568.0 chooser: no other code writes into #choiceBody',(SRC.match(/getElementById\('choiceBody'\)/g)||[]).length===1&&(SRC.match(/id="choiceBody"/g)||[]).length===1);
   // the panel look exists for both owner scopes the sheet is used in
   const CSSALL=(SRC.match(/<style[\s\S]*?<\/style>/g)||[]).join('\n');
@@ -9782,15 +9813,15 @@ try{
   t('2.571.0 the not-connected toast is Connect QuickBooks first (since 2.599.0 it says Settings → QuickBooks, the Workbench is not open to paying builders)',$("QB_NOT_CONNECTED")==='Connect QuickBooks first (Settings → QuickBooks)');
   t('2.571.0 no "gear → Dev" wording is left in the app code',!/gear\s*(→|\\u2192|->)\s*Dev/.test(CODE));
   t('2.571.0 the toast points at real labels: the Settings row is Workbench and the gear is labelled Workbench',/SET_LIST_ROW\('Workbench','Storage, sync & diagnostics'/.test(SRC)&&/id="devDot"[^>]*aria-label="Open Workbench"/.test(SRC)&&/<div class="sec"><h2>QuickBooks<\/h2><\/div>\s*<div id="qbLine"/.test(SRC));
-  t('2.571.0 env words: exactly production is Live, everything else is Sandbox (test company)',$("qbEnvWord('production')")==='Live'&&['sandbox','','Production','prod',undefined].every(v=>$("qbEnvWord("+JSON.stringify(v===undefined?null:v)+")")==='Sandbox (test company)'));
+  t('2.571.0 env words: exactly production is Live, everything else is Test company',$("qbEnvWord('production')")==='Live'&&['sandbox','','Production','prod',undefined].every(v=>$("qbEnvWord("+JSON.stringify(v===undefined?null:v)+")")==='Test company'));
   const line=(st)=>$("(function(){var k=qbEligible;qbEligible=function(){return true};var keep=_qbState;_qbState="+JSON.stringify(st)+";qbRenderLine();var h=document.getElementById('qbLine').innerHTML;qbEligible=k;_qbState=keep;qbRenderLine();return h;})()");
   const hs=line({connected:true,company:'Sandbox Company US 066d',env:'sandbox'});
-  t('2.571.0 Workbench line, sandbox: Connected · company · Sandbox (test company) · Disconnect',/<b class="c-sage">Connected<\/b> · Sandbox Company US 066d · <span class="nw">Sandbox \(test company\)<\/span>/.test(hs)&&/>Disconnect<\/button>/.test(hs),hs.slice(0,160));
+  t('2.571.0 Workbench line, sandbox: Connected · company · Test company · Disconnect',/<b class="c-sage">Connected<\/b> · Sandbox Company US 066d · <span class="nw">Test company<\/span>/.test(hs)&&/>Disconnect<\/button>/.test(hs),hs.slice(0,160));
   const hl=line({connected:true,company:'Hollis Homes LLC',env:'production'});
   t('2.571.0 Workbench line, live: Connected · company · Live',/Connected<\/b> · Hollis Homes LLC · <span class="nw">Live<\/span> /.test(hl)&&!/Sandbox/.test(hl),hl.slice(0,160));
   const hn=line({connected:false,env:'sandbox'}),hnl=line({connected:false,env:'production'}),h0=line(null);
-  t('2.571.0 Workbench line, not connected: Connect QuickBooks, then the server mode',/>Connect QuickBooks<\/button><div class="mt-2">Sandbox \(test company\)<\/div>/.test(hn)&&/>Connect QuickBooks<\/button><div class="mt-2">Live<\/div>/.test(hnl)&&/>Connect QuickBooks<\/button>$/.test(h0),[hn,hnl,h0].join(' | ').slice(0,200));
-  t('2.571.0 Money More row keeps its label and says where the costs go',/items\.push\(\{label:'Send new costs to QuickBooks',sub:qbSendSub\(_qbState\),fn:qbExportNow\}\)/.test(SRC)&&$("qbSendSub({env:'sandbox',company:'Sandbox Company US 066d'})")===$("QB_SANDBOX_SUB")&&$("QB_SANDBOX_SUB")==='Goes to the QuickBooks test company (sandbox), not your real books.'&&$("qbSendSub({env:'production',company:'Hollis Homes LLC'})")==='To Hollis Homes LLC.'&&$("qbSendSub({env:'production'})")==='');
+  t('2.571.0 Workbench line, not connected: Connect QuickBooks, then the server mode',/>Connect QuickBooks<\/button><div class="mt-2">Test company<\/div>/.test(hn)&&/>Connect QuickBooks<\/button><div class="mt-2">Live<\/div>/.test(hnl)&&/>Connect QuickBooks<\/button>$/.test(h0),[hn,hnl,h0].join(' | ').slice(0,200));
+  t('2.571.0 Money More row keeps its label and says where the costs go',/items\.push\(\{group:A,label:'Send new costs to QuickBooks',sub:qbSendSub\(_qbState\),fn:qbExportNow\}\)/.test(SRC)&&$("qbSendSub({env:'sandbox',company:'Sandbox Company US 066d'})")===$("QB_SANDBOX_SUB")&&$("QB_SANDBOX_SUB")==='Goes to your QuickBooks test company, not your real books.'&&$("qbSendSub({env:'production',company:'Hollis Homes LLC'})")==='To Hollis Homes LLC.'&&$("qbSendSub({env:'production'})")==='');
   await $(`(async function(){var keep=fnCall;fnCall=function(){return Promise.resolve({ok:false,reason:'not-connected'});};_qbState={connected:true,env:'sandbox'};await qbExportNow();window.__t571=document.getElementById('toast').textContent;window.__t571s=_qbState;fnCall=keep;return true;})()`);
   t('2.571.0 an export the server calls not-connected shows the toast and drops the stale connected state',$("window.__t571")==='Connect QuickBooks first (Settings → QuickBooks)'&&$("window.__t571s")===null,$("window.__t571"));
   $("delete window.__t571;delete window.__t571s;true");
@@ -9832,7 +9863,7 @@ try{
   // not connected: the sheet offers Connect QuickBooks, and the tap asks the server for the sign-in link
   $("window.__qCalls=[];fnCall=function(n,d){window.__qCalls.push(n);return Promise.resolve(n==='qbConnect'?{url:'https://appcenter.intuit.com/test'}:n==='qbStatus'?{connected:false,env:'sandbox'}:{ok:true});};window.__qOpen=window.open;window.open=function(u){window.__qOpened=u;return null;};true");
   $("openQbSheet()");await new Promise(r=>setTimeout(r,40));
-  t('2.599.0 tapping the row opens the QuickBooks sheet, asks the server for the status, and shows Connect QuickBooks with the sandbox words',$("document.getElementById('qbScrim').classList.contains('show')")===true&&$("__qCalls.indexOf('qbStatus')")>=0&&/onclick="qbConnect\(\)">Connect QuickBooks<\/button>/.test(el('qbSheetLine').innerHTML)&&el('qbSheetLine').innerHTML.indexOf('Sandbox (test company)')>=0,el('qbSheetLine').innerHTML.slice(0,200));
+  t('2.599.0 tapping the row opens the QuickBooks sheet, asks the server for the status, and shows Connect QuickBooks with the sandbox words',$("document.getElementById('qbScrim').classList.contains('show')")===true&&$("__qCalls.indexOf('qbStatus')")>=0&&/onclick="qbConnect\(\)">Connect QuickBooks<\/button>/.test(el('qbSheetLine').innerHTML)&&el('qbSheetLine').innerHTML.indexOf('Test company')>=0,el('qbSheetLine').innerHTML.slice(0,200));
   await $("qbConnect()");
   t('2.599.0 Connect QuickBooks in the sheet uses the same qbConnect call and opens the Intuit link',$("__qCalls.indexOf('qbConnect')")>=0&&$("window.__qOpened")==='https://appcenter.intuit.com/test');
   // connected: the sheet and the row show the company and Disconnect
@@ -11161,7 +11192,7 @@ await (async function(){
     var made=state.projects.filter(function(p){return p.street==='9 Sim Copy Ln';});made.forEach(function(p){state.projects.splice(state.projects.indexOf(p),1);});
     try{closeStart();}catch(e){}state.session=s;state.activeId=a;o.cleaned=state.projects.length===n;return o;})()`);
   t('Agency 7 · Bring in a house, Name the house first, House added',imp.title==='Bring in a house'&&(imp.empty||[]).indexOf('Name the house first')>=0&&(imp.made||[]).indexOf('House added')>=0&&imp.cleaned===true,JSON.stringify(imp));
-  t('Agency 7 · the Settings row says "Also where you start a new house"; the old job strings are gone',/People, calendar, and invoicesAlso where you start a new house/.test(sB.text)&&!/Bring in a job|Name the job first|Job created|Also where you start a new job/.test(SRC),sB.text.slice(0,120));
+  t('Agency 7 · Settings no longer carries the "Also where you start a new house" row (the Company button does); the old job strings are gone',!/Also where you start a new house/.test(sB.text)&&!/Bring in a job|Name the job first|Job created|Also where you start a new job/.test(SRC),sB.text.slice(0,120));
 
   /* row 8 · the crew tour: text and recorded audio must agree, and the audio cannot be re-recorded in this batch */
   t('Agency 8 · NOT changed: the crew tour still says "This is your contractor view" because its recorded audio does (change both together, then update this line)',/title:'Welcome',body:'This is your contractor view \\u2014 only your part of each job/.test(SRC)&&fs.existsSync(path.join(__dirname,'tour-audio','cues.json')));
@@ -11219,6 +11250,37 @@ await (async function(){
   t('run 5 · the house header wraps a long street to two lines, the status is the compact line, the toast is max-content wide; qa-copy.js measures all three',
     /header \.hn-name\{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;/.test(SRC)&&/#hdrSync\{align-self:flex-start;/.test(SRC)&&/#hdrSync:not\(\.lost\):not\(\.refused\)\{background:none;/.test(SRC)&&/z-index:var\(--z-toast\);width:max-content;max-width:min\(92vw,420px\)/.test(SRC)
     &&/copyPolishCheck/.test(fs.readFileSync(path.join(__dirname,'qa-smoke.js'),'utf8'))&&fs.existsSync(path.join(__dirname,'qa-copy.js')));
+  /* #422 Wave 2 N1 to N5 (Agency glossary 12/20): one set of words, close verbs, a quiet status chip, plain jargon, a neutral crew line.
+     The glossary check lives in qa-copy.js (banned synonyms), so it runs here and in the browser lanes. */
+  {const QC=require(path.join(__dirname,'qa-copy.js'));
+   const gh=QC.glossaryHits();
+   t('#422 N1: no Calendar, Trades calendar, Roster or retired jargon in the app pages (banned-synonym check in qa-copy.js)',gh.length===0,gh.slice(0,5).map(x=>x.file+':'+x.line+' '+x.word).join(' | '));
+   const hit=line=>QC.BANNED.some(b=>b.re.test(line)&&!(b.unless&&b.unless.test(line)));
+   t('#422 N1: the banned-synonym list catches each retired word',['Trades calendar for this house','Your company roster.','Awaiting builder: Rough-in','Sandbox (test company)','No token yet','Cloud did not accept this phone','Homeowner portals and templates manage','On this device','See their calendar','People, calendar, and invoices'].every(x=>hit(x)),'');
+   t('#422 N1: the list lets an outside calendar app, a variable and the Schedule through',!hit('Schedule')&&!hit('My schedule')&&!hit('const roster=rosterNames();')&&!hit('Add to my calendar')&&!hit('Google Calendar')&&!hit('On this device\u2019s calendar'),'');
+   t('#422 N1: Settings does not repeat the Company button or Decisions',!/SET_LIST_ROW\([^)]*People, calendar|SET_LIST_ROW\('Decisions'/.test(SRC)&&/SET_GEAR_ROW\('Decisions'/.test(SRC));
+   t('#422 N1: the Schedule button, the house door and the Company row say Schedule',/openCal\(\)">Schedule<\/button>/.test(SRC)&&/This house on the schedule/.test(SRC)&&/Every house and crew on one schedule/.test(SRC)&&/openChoice\(\{title:'Schedule'/.test(SRC)&&/<h4>Homeowner schedules<\/h4>/.test(SRC));
+   t('#422 N2: read-only sheets say Done; forms say Cancel with one main verb',/onclick="nyAskClose\(\)">Cancel<\/button>[^]{0,120}>Send<\/button>/.test(SRC)&&/onclick="closeInspInfo\(\)">Cancel<\/button>[^]{0,120}>Save status<\/button>/.test(SRC)&&/onclick="closeLedgerDetail\(\)">Done<\/button>/.test(SRC)&&/onclick="closeInfo\(\)"><span>Done<\/span>/.test(SRC)&&/onclick="closeInstall\(\)"><span>Done<\/span>/.test(SRC));
+   /* N3: with nothing to say the chip is not drawn; with no signal it says Saved offline */
+   const chip=$("(function(){var o={};var set=function(v){Object.defineProperty(navigator,'onLine',{get:function(){return v;},configurable:true});};var st=function(){var h=document.getElementById('hdrSync'),v=document.getElementById('ovSync');return {hdr:h.textContent,hdrQuiet:h.classList.contains('quiet'),ov:v.textContent,ovHidden:v.hidden};};set(true);setSync('local');o.quiet=st();set(false);setSync('local');o.off=st();set(true);setSync('local');o.back=st();delete navigator.onLine;return o;})()");
+   t('#422 N3: with a signal and nothing to say the chip is not drawn (hidden, no On this device)',chip.quiet.hdrQuiet===true&&chip.quiet.ovHidden===true&&!/On this device/.test(JSON.stringify(chip)),JSON.stringify(chip.quiet));
+   t('#422 N3: with no signal the chip shows and says Saved offline, then goes quiet again with signal',chip.off.hdrQuiet===false&&chip.off.hdr==='Saved offline'&&chip.off.ovHidden===false&&chip.off.ov==='Saved offline'&&chip.back.hdrQuiet===true&&chip.back.ovHidden===true,JSON.stringify(chip));
+   /* second pass: N3 is "unless offline or not synced". A signed-in builder whose sync is off has unsent work even with a signal, and the chip follows the signal by itself (Example included). */
+   const chip2=J(`(function(){var o={},keepMode=localStorage.getItem('plumb.mode'),ses=state.session,was=syncStatus,on=Sync.on,lost=Sync.lost,init=Sync.init;
+     var set=function(v){Object.defineProperty(navigator,'onLine',{get:function(){return v;},configurable:true});};
+     var st=function(){var h=document.getElementById('hdrSync'),v=document.getElementById('ovSync');return {hdr:h.textContent,shown:!h.classList.contains('quiet')&&!v.hidden};};
+     try{Sync.on=false;Sync.lost=false;Sync.init=function(){return false;};
+       set(true);setSync('local');o.start=st();set(false);window.dispatchEvent(new Event('offline'));o.dropped=st();set(true);window.dispatchEvent(new Event('online'));o.back=st();
+       localStorage.setItem('plumb.mode','real');state.session={role:'builder',name:'You',auth:{uid:'u422'}};setSync('local');o.unsynced=st();
+       state.session={role:'builder',name:'You'};setSync('local');o.noAccount=st();}
+     finally{if(keepMode===null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',keepMode);state.session=ses;Sync.on=on;Sync.lost=lost;Sync.init=init;delete navigator.onLine;setSync(was);}
+     return o;})()`);
+   t('#422 N3: the chip appears the moment the signal drops and goes away when it returns, with no tap (Example included)',chip2.start.shown===false&&chip2.dropped.shown===true&&chip2.dropped.hdr==='Saved offline'&&chip2.back.shown===false,JSON.stringify(chip2));
+   t('#422 N3: a signed-in builder whose work is not syncing still sees Saved offline, even with a signal; no account to sync to stays quiet',chip2.unsynced.shown===true&&chip2.unsynced.hdr==='Saved offline'&&chip2.noAccount.shown===false,JSON.stringify(chip2));
+   t('#422 N3: the other chip words are untouched',/'Offline · saved here'/.test(SRC)&&/'Saved · live'/.test(SRC)&&/'Sign in again'/.test(SRC)&&/NOT_SAVED_PILL='Not saved'/.test(SRC));
+   t('#422 N4: the jargon is plain words',$("QB_ENV_SANDBOX")==='Test company'&&$("QB_SANDBOX_SUB")==='Goes to your QuickBooks test company, not your real books.'&&SRC.indexOf("toast('Notifications aren\\u2019t on for this phone yet. Tap Turn on, then try again.')")>=0&&SRC.indexOf("'This phone couldn\\u2019t receive a test alert. Tap Turn on and try again.'")>=0&&SRC.indexOf('Homeowner links and templates are for your real houses. Leave the example build to set them up.')>=0);
+   const P_SRC=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
+   t('#422 N5: the crew line is To be confirmed, in ink, never Awaiting builder in clay italics (plumb.html and p.html)',/To be confirmed: \$\{_mB\.map/.test(SRC)&&SRC.indexOf('Awaiting builder')<0&&/class="v gap">To be confirmed<\/span>/.test(P_SRC)&&/class="v gap">To be confirmed<\/span>/.test(SRC)&&!/awaiting '\+esc\(r\.gap\)/.test(P_SRC+SRC)&&/\.spec-kv \.gap\{color:var\(--ink-2\)\}/.test(P_SRC)&&/\.sro-miss\{[^}]*color:var\(--ink-2\)/.test(SRC));}
   /* the calendar legend stays as it is (Peter 12/7, recommended option): its rows keep the 20px/27px layout; nothing in this PR touches it */
   t('run 5 · the calendar crew legend keeps its 2.578.0 layout (Peter 12/7: leave it; change it with the calendar redesign, then update this line)',SRC.indexOf('.cal-legend{display:flex;flex-wrap:wrap;gap:7px 12px;padding:var(--s-4) var(--s-1) var(--s-1);}')>=0&&SRC.indexOf('.cal-legend .li{display:flex;align-items:center;gap:6px;font-size:var(--t-xs);color:var(--ink-2);}')>=0);
 
@@ -12060,6 +12122,24 @@ await (async function(){
   reset();
   const r6=$("noticeRoute({key:'inv:inv_p2_1:void',site:'no-such-house'})");
   t('C9 a house the person is not on opens nothing',r6===''&&!open('infoScrim'),r6);
+  /* M1: the unified house router. A builder gets the house sheet, or the named house page, never the old four-tab view. */
+  const m1w=ms=>new Promise(r=>setTimeout(r,ms));
+  const m1clean=async()=>{$("closeHouse();exitHouseDesk();closeInvoices();closeInfo();true");reset();await m1w(250);};
+  await m1clean();asBuilder();
+  $("closeHouse();exitHouseDesk();showOverview();idleSiteGo('p2');true");
+  t('M1 builder: Idle houses opens the house sheet on that house',open('houseScrim')&&String($("state.activeId"))==='p2'&&!$("document.body.classList.contains('on-house-desk')")&&open('overview'));
+  await m1clean();$("closeHouse();exitHouseDesk();showOverview();openItemsGo('p2');true");
+  t('M1 builder: a row in Open items opens that house\'s Open items page, with Back to the house sheet',$("document.body.getAttribute('data-desk')")==='items'&&$("document.body.classList.contains('on-house-desk')")&&String($("state.activeId"))==='p2'&&String($("_houseResume"))==='p2');
+  await m1clean();$("closeHouse();exitHouseDesk();showOverview();todayGo('p2','build');true");
+  t('M1 builder: Not cleared yet in Next site opens that house\'s Progress page',$("document.body.getAttribute('data-desk')")==='progress'&&String($("state.activeId"))==='p2');
+  await m1clean();$("exitHouseDesk();showOverview();Notify._save([{key:'swC:p2:s:1',title:'x',body:'x',t:Date.now(),nav:{pid:'p2',view:'selections'}}]);notifGo(0);true");
+  t('M1 builder: a Decision needed notice opens that house\'s Selections page',$("document.body.getAttribute('data-desk')")==='selections'&&String($("state.activeId"))==='p2');
+  await m1clean();$("exitHouseDesk();showOverview();Notify._save([{key:'inv:x:overdue',title:'x',body:'x',t:Date.now(),nav:{pid:'p2',view:'invoices'}}]);notifGo(0);true");
+  t('M1 builder: an invoice notice opens the house sheet and then the invoices',open('houseScrim')&&open('invScrim')&&!$("document.body.classList.contains('on-house-desk')"));
+  await m1clean();$("openItemsGo('p2');true");$("openHouse('p1');true");
+  t('M1 builder: from a house page, opening another house goes home first, then to its sheet',open('houseScrim')&&!$("document.body.classList.contains('on-house-desk')")&&String($("state.activeId"))==='p1'&&open('overview'));
+  t('M1 an unknown house opens nothing',$("openHouse('no-such-house')")===false);
+  await m1clean();await m1w(1700);   /* the Back guard settles before the next section reads it */
   /* homeowner */
   reset();asClient('p2');
   const r7=$("noticeRoute({key:'inv:inv_p2_1:void',site:'p2'})");
