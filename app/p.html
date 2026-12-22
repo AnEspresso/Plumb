@@ -231,6 +231,17 @@ function db(){
 /* No-signal words (P2-2): ONE place, so the copy owner can swap them. */
 var GP_NO_SIGNAL_LINE="Your answer didn’t go through. Check your signal, then tap Try again.";
 var GP_TRY_AGAIN="Try again";
+/* N7 (#438): an early signal line at about 4 seconds, while the load carries on behind it. It never ends the wait: a slow phone
+   still gets the whole time to open. Not shown when the server has answered (there is signal, the security check is just slow),
+   when this phone has a saved copy to fall back on, or when the lasting Try again line is already up. paint() and fail() take it down. */
+var GP_HINT_MS=4000,GP_HINT_LINE="This link needs a connection to open. Get a bar of signal.";
+var _hintT=null;
+function hintOff(){clearTimeout(_hintT);_hintT=null;var n=document.getElementById("gpHint");if(n)n.remove();}
+function hintSoon(){hintOff();_hintT=setTimeout(function(){
+  var body=document.getElementById("body");if(!body||document.getElementById("gpNoSig")||snapLoad())return;
+  var n=document.createElement("div");n.id="gpHint";n.setAttribute("role","status");n.style.cssText="margin-top:var(--s-3);text-align:center;color:var(--ink-2)";n.textContent=GP_HINT_LINE;
+  (body.querySelector(".empty")||body).appendChild(n);
+},GP_HINT_MS);}
 /* Lasting no-signal line + a real Try again that re-runs the same action.
    Stays on screen until the retry succeeds (paint() replaces the body). */
 function noSignal(retry){
@@ -248,6 +259,7 @@ function noSignal(retry){
   btn.onclick=function(){btn.disabled=true;retry();};
 }
 function fail(msg,retry){
+  hintOff();
   if(window.__gpUrlPainted){
     if(retry){noSignal(retry);return;}
     toast(msg);
@@ -283,6 +295,7 @@ function gpPanels(root){
   flush();
 }
 function paint(){
+  hintOff();
   var g=_snap,body=document.getElementById("body");
   if(!g){fail("This link has expired or was replaced. Reply to the text you got and your builder will send a fresh one.");return;}
   var dates=fmtWin({start:(g.resp&&g.resp.start)||g.start,end:(g.resp&&g.resp.end)||g.end});
@@ -568,7 +581,7 @@ function boot(){
      gone: keep trying for the whole wait, and call it no longer available only once the security check has cleared
      and the read is still refused. */
   var t0,tries,ck,refused,wait=window.__gpWaitMs||20000,gap=window.__gpRetryMs||400;
-  function load(){t0=Date.now();tries=0;ck=0;refused=0;look();}
+  function load(){t0=Date.now();tries=0;ck=0;refused=0;hintSoon();look();}
   function checkCleared(){
     if(ck===1||ck===2)return;
     var a=null;try{a=firebase.appCheck&&firebase.appCheck();}catch(e){a=null;}
@@ -581,12 +594,13 @@ function boot(){
     var d=db(),el=Date.now()-t0;
     if(!d){if(el>=Math.min(wait,4000)&&showOffline()){listen();return;}if(el<wait){setTimeout(look,150);return;}fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load);return;}
     d.collection("packets").doc(String(TOKEN)).get().then(function(x){
+      hintOff();
       if(x&&x.exists){_snap=x.data();if(_snap.revoked||_snap.siteDeleted){fail("This house is no longer on the book. Ask your builder if you still need the packet.");return;}if((_snap.expires||0)<Date.now()){fail("This link has expired. Reply to the text you got and your builder will send a fresh one.");return;}snapSave(_snap);paint();listen();return;}
       if(++tries<8&&Date.now()-t0<wait){setTimeout(look,350);return;}
       fail("This link is no longer available. Ask your builder if you still need it.");
     }).catch(function(err){
       if(err&&err.code==="permission-denied"){
-        checkCleared();
+        hintOff();checkCleared();
         if(ck===2&&++refused>=3){fail("This link is no longer available. Ask your builder if you still need it.");return;}
         if(Date.now()-t0<wait){setTimeout(look,gap);return;}
       }else if(++tries<10&&Date.now()-t0<wait){setTimeout(look,gap);return;}
