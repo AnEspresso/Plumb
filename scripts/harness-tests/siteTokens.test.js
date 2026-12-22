@@ -99,5 +99,16 @@ t('site.css: buttons, corners and headings use the shared tokens', siteLook(SITE
 const OLD = '.btn{padding:12px 20px;border-radius:999px;}\n.pw h3{font-family:\'Fraunces\',Georgia,serif;}\n:root{--r:18px;}';
 t('the S11 rule catches the old look (round buttons, own corners, Fraunces headings)', siteLook(OLD).length >= 4, siteLook(OLD).join(' | '));
 
-if (fails) { console.log('\n' + fails + ' check(s) failed'); process.exit(1); }
-console.log('\nall site token checks passed');
+/* The contrast check must find a stylesheet however a page links it: 404.html is served at any depth, so it links
+   /site.css?v=... from the root, and the version tag must not be read as part of the file name. */
+(async () => {
+  const { localSheets } = await import(require('url').pathToFileURL(path.join(ROOT, 'scripts', 'site-contrast.mjs')).href);
+  const link = (href) => localSheets('<link rel="stylesheet" href="' + href + '">', '/index.html', out).sort().join(' ');
+  t('the contrast check finds a relative sheet with a version tag', link('site.css?v=how7') === '/site.css /tokens.css', link('site.css?v=how7'));
+  t('the contrast check finds a root sheet with a version tag', link('/site.css?v=how7') === '/site.css /tokens.css', link('/site.css?v=how7'));
+  const nf = localSheets(read('404.html'), '/404.html', out);
+  t('404.html reaches tokens.css from the site root', /href="\/site\.css/.test(read('404.html')) && nf.includes('/tokens.css'), nf.join(' '));
+
+  if (fails) { console.log('\n' + fails + ' check(s) failed'); process.exit(1); }
+  console.log('\nall site token checks passed');
+})().catch((e) => { console.error(e); process.exit(1); });
