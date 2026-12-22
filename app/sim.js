@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.649.3 - Slim Example bar in one row';
+const SIM_VERSION='2.650.0 - Punch list close-out in Field Notes, House issues, Needs you and the House Record';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -12748,6 +12748,166 @@ await (async function(){
   $(`(function(){var o=__f10;closeSpec();toast=o.toast;Object.assign(Sync,o.sync);if(o.fb)window.firebase=o.fb;else delete window.firebase;state.projects=state.projects.filter(x=>x.id!=='f10h');
     state.session=o.sess;state.activeId=o.ac;clientTab=o.tab;delete window.__f10;delete window.__f10P;return true;})()`);
   t('clean up: the test house is gone and sync is restored',$("state.projects.some(x=>x.id==='f10h')")===false);
+})();
+
+S('Punch list 1 (#456)');
+await (async function(){
+  /* #456 (punch list PR 1 of 3): the additive item fields (doneWhen, photos, blocksFinal, verified, punch), Field Notes Punch
+     capture that keeps the room, House issues grouped by trade with a builder-only close-out summary, the builder's review
+     actions, Needs you "Ready for your check", the homeowner's calm status, and the House Record rows. App only. */
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const now=Date.now();
+  const DAY=864e5;
+  $(`(function(){window.__pl={projects:state.projects,active:state.activeId,session:state.session,samples:state.showSamples};
+    var mk=function(id,cap,o){return Object.assign({id:id,cap:cap,area:'Kitchen',crew:'',issue:true,status:'open',sw:'dove',t:${now}-3*${DAY},day:0,share:false,fieldKind:'punch'},o||{});};
+    var h={id:'plH',name:'Punch House',street:'9 Close Out Ln',phase:'finish',stageDone:{},members:{uPL:'builder'},
+      items:[
+        mk(101,'Cabinet door rubs',{crew:'Cabinets',area:'Kitchen',doneWhen:'Door closes flush',blocksFinal:true,share:true,photoId:'phA',photos:['phA']}),
+        mk(102,'Outlet cover cracked',{crew:'Electrical',area:'Hall Bath',punch:{state:'ready',at:${now}-DAY_,by:'Pat',note:'',photos:['phAfter'],left:[]}}),
+        mk(103,'Touch up paint at stair',{crew:'',area:'Stairs',share:true,punch:{state:'back',at:${now},by:'Mike',note:'Still scuffed near the rail',photos:[],left:[]}}),
+        mk(104,'Caulk at tub',{crew:'Plumbing',area:'Primary Bath',status:'done',t:${now}-2*${DAY},verified:{at:${now}-2*${DAY},by:'Mike'},doneWhen:'Clean bead, no gaps',share:true,photoId:'phB',photos:['phB'],punch:{state:'',at:0,by:'',note:'',photos:['phAfterB'],left:[]}}),
+        mk(105,'Old closed item',{crew:'Plumbing',status:'done',t:${now}-30*${DAY},verified:{at:${now}-30*${DAY},by:'Mike'}}),
+        mk(106,'Plain open note item',{crew:'Plumbing',area:'Garage',fieldKind:'damage'}),
+        mk(107,'Not shared punch',{crew:'Cabinets',area:'Pantry',share:false}),
+        mk(108,'Garage door seal',{crew:'Plumbing',area:'Garage',share:true,blocksFinal:true})],
+      logs:[],bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:200};
+    state.projects=[h];state.activeId='plH';state.showSamples=true;
+    state.session={role:'builder',name:'Mike',auth:{uid:'uPL'}};return true;})()`.replace('DAY_',String(DAY)));
+  const item=id=>JSON.parse($("JSON.stringify(P().items.find(function(x){return x.id==="+JSON.stringify(id)+"})||null)"));
+  const grab=()=>{$("window.__plClean=function(){closeRecord&&closeRecord();return true;}");};
+  let thrown=null;
+  try{
+    /* (a) Field Notes Punch keeps the room, the trade, Done when, and up to 3 photos */
+    $("document.getElementById('fileToScrim').classList.remove('show');resetSheet();true");
+    $("openFieldNote()");await wait(60);
+    t('#456 Field Notes: before Punch is picked the room, trade and Done when rows stay hidden',$("(function(){var d=function(i){var e=document.getElementById(i);return !e||e.hidden||e.style.display==='none';};return d('areaChips')&&d('crewSelect')&&d('punchCap');})()"));
+    $("pickFieldKind('punch')");
+    t('#456 Field Notes: picking Punch shows the room chips, the trade, and the Done when line',$("(function(){var v=function(i){var e=document.getElementById(i);return !!e&&!e.hidden&&e.style.display!=='none';};return v('areaChips')&&v('crewSelect')&&v('punchCap')&&!!document.getElementById('punchDoneWhen');})()"));
+    setVal('caption','Door hinge loose');
+    $("pickChip(document.querySelector('#areaChips .chip[data-area=\"Kitchen\"]'))");
+    setVal('crewSelect','Cabinets');
+    setVal('punchDoneWhen','Door swings free and stays shut');
+    $("pendingPhotoId='phN1'");
+    $("punchPhotoAdd('phN2')");$("punchPhotoAdd('phN3')");$("punchPhotoAdd('phN4')");
+    t('#456 Field Notes: a Punch holds at most 3 photos',$("punchPhotoIds().length")===3&&$("punchPhotoIds().join(',')")==='phN1,phN2,phN3',$("punchPhotoIds().join(',')"));
+    await $("save()");await wait(420);   /* the sheet clears itself 350ms after it closes */
+    const pn=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Door hinge loose';})||null)"));
+    t('#456 Field Notes: a Punch keeps the room it was filed under (not the word Punch)',!!pn&&pn.area==='Kitchen'&&pn.fieldKind==='punch',pn&&pn.area);
+    t('#456 Field Notes: a Punch keeps the trade, the Done when line and an open status',!!pn&&pn.crew==='Cabinets'&&pn.doneWhen==='Door swings free and stays shut'&&pn.status==='open'&&pn.issue===true);
+    t('#456 Field Notes: the 3 photos are kept, the first is the item photo',!!pn&&Array.isArray(pn.photos)&&pn.photos.join(',')==='phN1,phN2,phN3'&&pn.photoId==='phN1',pn&&JSON.stringify(pn.photos));
+    t('#456 Field Notes: the trade picker is skipped when the trade was already chosen',$("document.getElementById('fileToScrim').classList.contains('show')")===false);
+    $("openFieldNote()");await wait(30);
+    setVal('caption','Scuff by the door');$("pickFieldKind('punch')");
+    await $("save()");await wait(420);
+    const pw=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Scuff by the door';})||null)"));
+    t('#456 Field Notes: no room picked still files under Whole House with no photos array to keep',!!pw&&pw.area==='Whole House'&&(!pw.photos||pw.photos.length===0)&&!pw.doneWhen,JSON.stringify(pw));
+    $("closeFileTo&&closeFileTo();resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
+    $("openFieldNote()");setVal('caption','Plain note');await $("save()");await wait(420);
+    const pl=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Plain note';})||null)"));
+    t('#456 Field Notes: a plain Note is saved as it always was (label as area, no punch fields)',!!pl&&pl.area==='Note'&&pl.issue===false&&pl.doneWhen===undefined&&pl.photos===undefined,pl&&pl.area);
+    $("closeFileTo&&closeFileTo();resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
+
+    /* (b) status stays open or done; punch.state moves ready, back, partial; every change is appended to edits */
+    $("punchReady(101)");
+    let a=item(101);
+    const firstEdits=JSON.stringify(a.edits);
+    t('#456 Trade says finished: punch.state is ready, status stays open',a.status==='open'&&a.punch&&a.punch.state==='ready'&&typeof a.punch.at==='number'&&typeof a.punch.by==='string',JSON.stringify(a.punch));
+    const e1=(a.edits||[]).length;
+    t('#456 Trade says finished: appended to the history',e1>=1&&/finished/i.test(JSON.stringify(a.edits[e1-1].changes)),JSON.stringify((a.edits||[]).slice(-1)));
+    $("punchSendBack(101,'Still rubs at the top corner')");
+    a=item(101);
+    t('#456 Send back: state back, the note is kept for the builder, status stays open',a.status==='open'&&a.punch.state==='back'&&a.punch.note==='Still rubs at the top corner',JSON.stringify(a.punch));
+    t('#456 Send back: appended to the history, earlier lines untouched',a.edits.length===e1+1&&/sent back/i.test(JSON.stringify(a.edits[a.edits.length-1].changes)));
+    $("punchSendBack(101,'')");
+    t('#456 Send back: needs a note (an empty note changes nothing)',item(101).edits.length===e1+1&&item(101).punch.note==='Still rubs at the top corner');
+    $("punchMostly(101,['Adjust the hinge','Wipe the front'])");
+    a=item(101);
+    t('#456 Mostly done: state partial with the leftover list, status stays open',a.status==='open'&&a.punch.state==='partial'&&a.punch.left.length===2&&a.punch.left.every(x=>x.done===false)&&a.punch.left[0].text==='Adjust the hinge',JSON.stringify(a.punch));
+    $("punchLeftToggle(101,0)");
+    a=item(101);
+    t('#456 Mostly done: checking one leftover keeps the item open',a.status==='open'&&a.punch.left[0].done===true&&a.punch.left[1].done===false&&a.punch.state==='partial');
+    const e2=a.edits.length;
+    $("punchLeftToggle(101,1)");
+    a=item(101);
+    t('#456 Mostly done: the last leftover checked closes the item, with who checked and when',a.status==='done'&&a.verified&&typeof a.verified.at==='number'&&typeof a.verified.by==='string'&&a.verified.by!=='',JSON.stringify([a.status,a.verified]));
+    t('#456 Mostly done: the leftover and the close are both in the history',a.edits.length>=e2+2);
+    t('#456 the history only grows: every earlier line is unchanged',JSON.stringify(a.edits.slice(0,e1))===firstEdits&&a.edits.length>=e1+5,a.edits.length);
+    $("punchReady(102)");
+    t('#456 Check & close from ready: status done, verified at/by, the pending state cleared',(function(){$("punchVerify(102)");var b=item(102);return b.status==='done'&&b.verified&&typeof b.verified.at==='number'&&b.verified.by==='Mike'&&(b.punch.state===''||b.punch.state===undefined)&&b.edits.some(x=>/checked/i.test(JSON.stringify(x.changes)));})(),JSON.stringify(item(102)));
+    $("toggleIssue(102)");await wait(40);
+    t('#456 Reopening a closed item clears its check',item(102).status==='open'&&!item(102).verified);
+    $("punchBlocksToggle(106)");
+    t('#456 Blocks final toggles on and logs it',item(106).blocksFinal===true&&JSON.stringify(item(106).edits).indexOf('Blocks final')>=0);
+    $("punchBlocksToggle(106)");
+    t('#456 Blocks final toggles off again',item(106).blocksFinal===false);
+    t('#456 status is only ever open or done',$("P().items.every(function(x){return x.status===undefined||x.status==='open'||x.status==='done';})"));
+    t('#456 punch.state is only ever ready, back, partial or empty',$("P().items.every(function(x){return !x.punch||['','ready','back','partial'].indexOf(x.punch.state||'')>=0;})"));
+    t('#456 a crew or homeowner phone cannot run the builder actions',(function(){$("state.session={role:'client',site:'plH'}");$("punchVerify(106)");var r=item(106).status;$("state.session={role:'builder',name:'Mike',auth:{uid:'uPL'}}");return r==='open'&&!item(106).verified;})());
+
+    /* House issues: grouped by trade, rooms as tags, closed hidden, builder-only summary */
+    $("issueFilter='open';renderIssues()");
+    const list=el('issueList').innerHTML;
+    const heads=[...D.querySelectorAll('#issueList .pl-group h2')].map(x=>x.textContent.replace(/\s+\d+$/,'').trim());
+    t('#456 House issues: open items are grouped by trade, Unassigned last',heads.length>=3&&heads[heads.length-1]==='Unassigned'&&heads.indexOf('Cabinets')>=0&&heads.indexOf('Plumbing')>=0,heads.join('|'));
+    t('#456 House issues: the room is a tag on each row',/class="tag area">Hall Bath</.test(list)&&/class="tag area">Garage</.test(list));
+    t('#456 House issues: Blocks final shows as a badge only when set',(list.match(/Blocks final/g)||[]).length===$("P().items.filter(function(x){return x.issue&&x.status==='open'&&x.blocksFinal;}).length")&&$("P().items.filter(function(x){return x.issue&&x.status==='open'&&x.blocksFinal;}).length")>=1,(list.match(/Blocks final/g)||[]).length+' vs '+$("P().items.filter(function(x){return x.issue&&x.status==='open'&&x.blocksFinal;}).length"));
+    t('#456 House issues: closed items are hidden by default',list.indexOf('Caulk at tub')<0&&list.indexOf('Old closed item')<0);
+    $("filterIssues('done')");
+    t('#456 House issues: the Closed toggle shows closed items',el('issueList').innerHTML.indexOf('Caulk at tub')>=0&&el('issueList').innerHTML.indexOf('Cabinet door rubs')>=0);
+    $("filterIssues('open')");
+    const sum=$("JSON.stringify(punchSummary(P()))");
+    const sm=JSON.parse(sum);
+    t('#456 close-out summary counts: open, ready for check, closed this week',typeof sm.open==='number'&&sm.ready===0&&sm.closedWeek===2&&sm.open===$("P().items.filter(function(x){return x.issue&&x.status==='open';}).length"),sum);
+    $("punchReady(103)");
+    t('#456 close-out summary: Ready for check counts a ready item',JSON.parse($("JSON.stringify(punchSummary(P()))")).ready===1);
+    $("renderIssues()");
+    t('#456 House issues: the builder sees the summary header',el('issueSummary')&&/Closed this week/.test(el('issueSummary').textContent)&&/Ready for check/.test(el('issueSummary').textContent)&&el('issueSummary').textContent.indexOf('Open')>=0,el('issueSummary')&&el('issueSummary').textContent);
+    t('#456 House issues: a ready item shows Check & close and Send back right on its row',/Check &amp; close|Check & close/.test(el('issueList').innerHTML)&&/Send back/.test(el('issueList').innerHTML));
+    t('#456 House issues: every new button is at least 48px (class rule)',/\.pl-acts \.btn\{[^}]*min-height:48px/.test(SRC)&&/\.pl-act-row[^{]*\{[^}]*min-height:48px/.test(SRC));
+    $("openRecord(106)");
+    t('#456 the item sheet carries the builder actions: Trade says finished, Mostly done, Blocks final',/Trade says finished/.test(el('recPunch').innerHTML)&&/Mostly done/.test(el('recPunch').innerHTML)&&/Blocks final/.test(el('recPunch').innerHTML),el('recPunch').innerHTML.slice(0,200));
+    $("closeRecord()");
+
+    /* (c) Needs you */
+    const ny=JSON.parse($("JSON.stringify(_nyIssues(state.projects).filter(function(i){return i.kind==='Ready for your check';}))"));
+    t('#456 Needs you: a ready item is a Ready for your check row that opens the item',ny.length===1&&/Touch up paint/.test(ny[0].line)&&/nyOpenItem/.test(ny[0].go),JSON.stringify(ny));
+    $("punchVerify(103)");
+    t('#456 Needs you: once checked the row goes',JSON.parse($("JSON.stringify(_nyIssues(state.projects).filter(function(i){return i.kind==='Ready for your check';}))")).length===0);
+    $("toggleIssue(103)");await wait(40);
+    t('#456 Needs you: an item that is only open stays a plain row',JSON.parse($("JSON.stringify(_nyIssues(state.projects).filter(function(i){return /Plain open note item/.test(i.line);}))")).length===1);
+
+    /* (d) the homeowner sees Open, In progress or Done, and never the rework, the age, or the builder's summary */
+    $("punchReady(103)");$("punchSendBack(103,'Still scuffed near the rail')");
+    const ho=clientHTML('plH','progress');
+    t('#456 Homeowner: shared items carry a calm Open, In progress or Done',/>Done</.test(ho)&&/In progress/.test(ho)&&/>Open</.test(ho),ho.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,300));
+    t('#456 Homeowner: a sent-back item reads In progress and never shows the note, Sent back, or Ready',ho.indexOf('Still scuffed')<0&&!/Sent back/i.test(ho)&&!/Ready for/i.test(ho));
+    const hoP=(ho.split('id="hoPunch"')[1]||'').split('class="sec"')[0];
+    t('#456 Homeowner: the punch list is only what was shared',hoP.indexOf('Touch up paint')>=0&&hoP.indexOf('Garage door seal')>=0&&hoP.indexOf('Not shared punch')<0&&hoP.indexOf('Outlet cover')<0,hoP.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,300));
+    t('#456 Homeowner: no open age on a shared item, no builder counts, no Blocks final',!/\bago\b|yesterday|just now/.test(hoP)&&ho.indexOf('Closed this week')<0&&ho.indexOf('Blocks final')<0&&ho.indexOf('pl-group')<0&&ho.indexOf('issueSummary')<0);
+    t('#456 Homeowner: an item that is not shared is not there',ho.indexOf('Not shared punch')<0);
+    t('#456 hoItemStatus maps ready, back and partial to In progress',['ready','back','partial'].every(s=>$("hoItemStatus({issue:true,status:'open',punch:{state:'"+s+"'}})")==='In progress')&&$("hoItemStatus({issue:true,status:'open'})")==='Open'&&$("hoItemStatus({issue:true,status:'done'})")==='Done');
+    asBuilder();
+
+    /* (e) the House Record */
+    $("punchVerify(104)");
+    const hp=JSON.parse($("JSON.stringify(houseExportParts(P(),'builder'))"));
+    const ps=(hp.sections||[]).find(x=>x.key==='punch');
+    const r104=ps&&ps.rows.find(r=>/Caulk at tub/.test(r.a));
+    const r101=ps&&ps.rows.find(r=>/Cabinet door rubs/.test(r.a));
+    t('#456 House Record (builder): a Punch list section is there',!!ps&&ps.rows.length>=4,ps&&ps.rows.length);
+    t('#456 House Record: a row has the room, the trade, Done when, status, photo references and the check date',!!r104&&/Primary Bath/.test(r104.sub)&&/Plumbing/.test(r104.sub)&&/Done when: Clean bead, no gaps/.test(r104.sub)&&/Closed|Done/.test(r104.b)&&/Before: 1 photo/.test(r104.sub)&&/After: 1 photo/.test(r104.sub)&&/Checked/.test(r104.sub)&&/20\d\d/.test(r104.sub),r104&&JSON.stringify(r104));
+    const r107=ps&&ps.rows.find(r=>/Not shared punch/.test(r.a));
+    t('#456 House Record: an open item has its room and trade but no check date',!!r107&&/Pantry/.test(r107.sub)&&/Cabinets/.test(r107.sub)&&!/Checked/.test(r107.sub)&&r107.b==='Open',r107&&JSON.stringify(r107));
+    t('#456 House Record: a closed item shows who checked it only by date, with its Blocks final flag when set',!!r101&&/Checked/.test(r101.sub)&&/Blocks final/.test(r101.sub),r101&&JSON.stringify(r101));
+    t('#456 House Record (builder): no send-back note and no pace words',JSON.stringify(hp).indexOf('Still scuffed')<0&&!/Sent back/i.test(JSON.stringify(ps)));
+    const hc=JSON.parse($("JSON.stringify(houseExportParts(P(),'client'))"));
+    const cs=(hc.sections||[]).find(x=>x.key==='punch');
+    t('#456 House Record (homeowner copy): only shared items, calm status, no rework',!!cs&&cs.rows.every(r=>/Open|In progress|Done/.test(r.b))&&JSON.stringify(cs).indexOf('Not shared punch')<0&&JSON.stringify(cs).indexOf('Still scuffed')<0&&!/Sent back|Ready for/i.test(JSON.stringify(cs)),cs&&JSON.stringify(cs).slice(0,300));
+    t('#456 House Record: a house with no punch items has no Punch list section',$("(function(){var o=P().items;P().items=[];var has=houseExportParts(P(),'builder').sections.some(function(s){return s.key==='punch';});P().items=o;return has===false;})()"));
+  }catch(e){thrown=e;}
+  t('#456 punch list checks ran without an error',thrown===null,thrown&&(thrown.message+' '+String(thrown.stack||'').split('\n').slice(0,3).join(' | ')));
+  $(`(function(){try{closeRecord();}catch(e){window.__plErr=1;}try{closeFileTo();}catch(e){window.__plErr=1;}try{resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();}catch(e){window.__plErr=1;}
+    var o=window.__pl;state.projects=o.projects;state.activeId=o.active;state.session=o.session;state.showSamples=o.samples;delete window.__pl;delete window.__plErr;return true;})()`);
 })();
 
 /* ════ REPORT ════ */
