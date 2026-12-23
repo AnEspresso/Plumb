@@ -61,7 +61,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.651.0 - Trades mark punch items finished from their link or the app, and builders share a trade list';
+const SIM_VERSION='2.700.0 - One photo control for Field Notes, and Leak and Damage get Done when and 3 photos';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 const promptOK=v=>{setVal('promptInput',v);$('confirmPrompt()');};
@@ -12806,6 +12806,28 @@ await (async function(){
     $("openFieldNote()");setVal('caption','Plain note');await $("save()");await wait(420);
     const pl=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Plain note';})||null)"));
     t('#456 Field Notes: a plain Note is saved as it always was (label as area, no punch fields)',!!pl&&pl.area==='Note'&&pl.issue===false&&pl.doneWhen===undefined&&pl.photos===undefined,pl&&pl.area);
+    /* #463: one photo control, and Leak and Damage get Done when plus 3 photos like Punch */
+    $("openFieldNote()");await wait(30);
+    $("pickFieldKind('punch')");
+    t('#463 Field Notes: Punch shows ONE photo control (no second Add a photo button under Done when)',$("(function(){return !document.getElementById('punchPhotos')&&!document.getElementById('punchFile')&&document.querySelectorAll('#punchCap button').length===0;})()"));
+    for(const k of ['leak','damage','punch']){
+      $("resetSheet();openFieldNote()");await wait(30);
+      $("pickFieldKind('"+k+"')");
+      t('#463 Field Notes: '+k+' shows Done when and the room chips',$("(function(){var v=function(i){var e=document.getElementById(i);return !!e&&!e.hidden&&e.style.display!=='none';};return v('punchCap')&&v('areaChips');})()"));
+      setVal('caption','Multi '+k);setVal('punchDoneWhen','Dry for a day');
+      $("pendingPhotoId='phM1'");$("punchPhotoAdd('phM2')");$("punchPhotoAdd('phM3')");$("punchPhotoAdd('phM4')");
+      await $("save()");await wait(420);
+      const mk=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Multi "+k+"';})||null)"));
+      t('#463 Field Notes: '+k+' saves Done when, 3 photos and an open status',!!mk&&mk.doneWhen==='Dry for a day'&&Array.isArray(mk.photos)&&mk.photos.join(',')==='phM1,phM2,phM3'&&mk.status==='open'&&mk.issue===true,JSON.stringify(mk));
+    }
+    for(const k of ['note','decision']){
+      $("resetSheet();openFieldNote()");await wait(30);
+      $("pickFieldKind('"+k+"')");
+      t('#463 Field Notes: '+k+' does not show Done when',$("document.getElementById('punchCap').hidden===true"));
+      setVal('caption','Plain '+k);await $("save()");await wait(420);
+      const nk=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Plain "+k+"';})||null)"));
+      t('#463 Field Notes: '+k+' stays a House log entry with no Done when or photos array',!!nk&&nk.issue===false&&nk.doneWhen===undefined&&nk.photos===undefined,JSON.stringify(nk));
+    }
     $("closeFileTo&&closeFileTo();resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
 
     /* (b) status stays open or done; punch.state moves ready, back, partial; every change is appended to edits */
