@@ -680,6 +680,20 @@ async function tappable(page,sel){
   const plR=await pPl.evaluate(()=>({up:window.__up,done:window.__done,txt:document.getElementById('pi_1').textContent}));
   t('#461 link page: a real photo goes up as a JPEG under the link, and the line names it',plR.up.length===1&&plR.up[0][1]==='image/jpeg'&&plR.up[0][2]===512&&plR.done.length===1&&plR.up[0][0]==='live/sites/p2/punch-proof/qapunch/'+plR.done[0].photoId&&plR.done[0].note==='Luis: Tightened the set screw'&&/Sent\./.test(plR.txt),JSON.stringify(plR));
 
+  /* ══ #466: the EN / ES switch in a real browser. p-es.js really loads, Spanish runs longer than English, and nothing may be cut off or shrink under 48px, down to a 320px phone ══ */
+  const esAt=async l=>{await pPl.evaluate(x=>document.querySelector('.lang [lang="'+x+'"]').click(),l);await pPl.waitForFunction(x=>document.querySelector('#pi_4 button').textContent===(x==='es'?'Ya termin\u00e9 esto':'I finished this'),{timeout:5000},l).catch(e=>t('#466 the page turns to '+l,false,e.message));};
+  const esSide=()=>pPl.evaluate(()=>({over:document.documentElement.scrollWidth-innerWidth,cut:[...document.querySelectorAll('#body button,#body a.btn')].filter(b=>b.getClientRects().length&&b.scrollWidth>b.clientWidth+1).map(b=>b.textContent)}));
+  await pPl.evaluate(()=>window.scrollTo(0,0));
+  const esP=await tappable(pPl,'.lang [lang="es"]');t('#466 link page: ES is tappable',esP.ok,esP.why);
+  for(const l of ['es','en'])for(const w of [390,320]){
+    await pPl.setViewport({width:w,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+    await esAt(l);await pPl.evaluate(()=>{if(!document.getElementById('pf_4').classList.contains('show'))gpDoneOpen('4');});
+    plS=small(await tapSizes(pPl,'.lang button,[id^="pi_"] button,[id^="pi_"] input:not([hidden]),[id^="pi_"] textarea,#gpText'));t('#466 link page in '+l+' at '+w+'px: every button and field is at least 48px and on the screen',plS.length===0,JSON.stringify(plS));
+    const sd=await esSide();t('#466 link page in '+l+' at '+w+'px: no sideways scroll and no button text cut off',sd.over<=0&&!sd.cut.length,JSON.stringify(sd));
+    await pPl.evaluate(()=>window.scrollTo(0,0));
+    if(l==='es'&&w===390)await shot(pPl,'14h-phtml-spanish');
+  }
+
   /* ══ #461: the crew's house view and the builder's trade groups, in the example ══ */
   const pCr=await prepPage(browser);
   await pCr.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});
