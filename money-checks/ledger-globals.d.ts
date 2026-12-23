@@ -1,4 +1,4 @@
-/* Types for the app's ledger (money-checks/types.cjs). The ledger functions in app/plumb.html name these in one-line
+/* Types for the app's ledger (money-checks/types.cjs). The ledger functions in app/plumb.js name these in one-line
    JSDoc comments; this file says what a money record holds, and which of the page's other globals the ledger reads.
    Amounts are dollars that are always a whole number of cents (M-1), sometimes text from an older phone, with an
    optional whole-cents twin under the same name plus "C" (amount and amountC, total and totalC). */

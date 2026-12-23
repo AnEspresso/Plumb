@@ -51,7 +51,7 @@ jobs:
           set -u
           sleep 20
           fail=0
-          for p in / /homeowners.html /app/ /app/index.html /app/p.html /app/privacy.html /app/terms.html /app/manifest.json /app/sw.js; do
+          for p in / /homeowners.html /app/ /app/index.html /app/plumb.css /app/plumb.js /app/p.html /app/privacy.html /app/terms.html /app/manifest.json /app/sw.js; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://siteplumb.com$p")
             echo "$code $p"; [ "$code" = "200" ] || fail=1
           done

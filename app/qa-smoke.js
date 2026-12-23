@@ -166,7 +166,7 @@ const want=k=>!only.length||only.indexOf(k)>=0;
   if(want('offline'))await offlineLane('WEBKIT',webkit);
   if(want('webkit'))await walkLane('WEBKIT',webkit);
   srv.close();
-  const v=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
+  const v=fs.readFileSync(path.join(__dirname,'plumb.js'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
   console.log('qa-smoke [plumb.html '+v+']: '+(passes.length+failures.length)+' checks across WebKit + Firefox (incl. the iPhone layout check)');
   if(failures.length){console.log('FAIL ('+failures.length+'):');failures.forEach(f=>console.log('  x '+f));process.exit(1);}
   console.log('PASS: core demo flows hold in the Safari engine and Firefox.');

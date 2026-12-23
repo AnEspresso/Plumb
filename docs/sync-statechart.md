@@ -1,6 +1,6 @@
 # Offline sync, drawn as states
 
-This shows what a phone and a house go through when the signal comes and goes. It matches the app's sync code (`Sync` in `app/plumb.html`) and the fake server the tests use (`scripts/netfake.cjs`). The property tests in `scripts/sync-props.test.js` play random paths through these states and check the four promises at the end of each path. Run them with `npm run props`. They are not in CI yet.
+This shows what a phone and a house go through when the signal comes and goes. It matches the app's sync code (`Sync` in `app/plumb.js`) and the fake server the tests use (`scripts/netfake.cjs`). The property tests in `scripts/sync-props.test.js` play random paths through these states and check the four promises at the end of each path. Run them with `npm run props`. They are not in CI yet.
 
 ## A phone
 

@@ -8,8 +8,7 @@
  * the list can only shrink. Pure Node, no network. Run: node scripts/harness-tests/sheetFoot.test.js
  */
 'use strict';
-const fs = require('fs');
-const path = require('path');
+const { pageSource } = require('../../app/appfile.js');
 
 let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label + (ok || extra === undefined ? '' : '  -> ' + extra)); if (!ok) fails++; };
@@ -49,7 +48,7 @@ t('a sheet without a foot is found', scrimsWithoutFoot(noFoot).join() === 'bScri
 t('a foot on the next sheet does not count', scrimsWithoutFoot(noFoot + withFoot).join() === 'bScrim');
 t('a foot on the sheet before does not count', scrimsWithoutFoot(withFoot + noFoot).join() === 'bScrim');
 
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'plumb.html'), 'utf8');
+const html = pageSource();
 const missing = scrimsWithoutFoot(html);
 t('the sheets are found in app/plumb.html', (html.match(/\bpmodal-scrim\b[^>]*\bid="/g) || []).length > 50);
 ['bpScrim', 'qbScrim', 'bsScrim'].forEach((id) => t(id + ' has a .sheet-foot', html.includes('id="' + id + '"') && !missing.includes(id)));

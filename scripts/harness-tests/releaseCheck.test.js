@@ -16,18 +16,19 @@ let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) { fails++; if (extra) console.log('       ' + extra); } };
 
 /* ---- fixture: a tiny app with the same shapes as the real files ---- */
-const plumb = (v, sub, appv, swv) => `<!doctype html><link rel="stylesheet" href="plumb.css?v=${v}"><script>\nconst PLUMB_VERSION='${v} - ${sub}';   /* 12/14: ${v}: ${sub}. 12/13: 2.0.0: older note. */\nconst APP_VERSION=${appv};          /* build number (epoch ms), AnEspresso-style */\nconst SW_CACHE_EXPECTED='plumb-v${swv || v}';     /* keep in sync with sw.js CACHE on each deploy */\nfoo();\n</script>`;
+const page = (v) => `<!doctype html><link rel="stylesheet" href="plumb.css?v=${v}">\n<script src="plumb.js?v=${v}"></script>\n<p>the end</p>`;
+const code = (v, sub, appv, swv) => `/* the app */\nconst PLUMB_VERSION='${v} - ${sub}';   /* 12/14: ${v}: ${sub}. 12/13: 2.0.0: older note. */\nconst APP_VERSION=${appv};          /* build number (epoch ms), AnEspresso-style */\nconst SW_CACHE_EXPECTED='plumb-v${swv || v}';     /* keep in sync with sw.js CACHE on each deploy */\nfoo();\n`;
 const sw = (v) => `/* Plumb service worker\n   Bump CACHE when you ship a new build so clients update. */\nconst CACHE = 'plumb-v${v}';\nconst SHELL = ['./'];\n`;
-const files = (v, sub, appv, extra) => Object.assign({ 'app/plumb.html': plumb(v, sub, appv), 'app/sw.js': sw(v) }, extra || {});
+const files = (v, sub, appv, extra) => Object.assign({ 'app/plumb.html': page(v), 'app/plumb.js': code(v, sub, appv), 'app/sw.js': sw(v) }, extra || {});
 const run = (base, head, changed) => check({ changed, base, head });
 
 const BASE = files('2.590.0', 'Base text', 1800165600000);
 const GOOD = files('2.591.0', 'New text', 1800169200000);
-const edited = (f) => Object.assign({}, f, { 'app/plumb.html': f['app/plumb.html'].replace('foo();', 'foo();bar();') });
-const APP_CHANGED = ['app/plumb.html', 'app/sw.js'];
+const edited = (f) => Object.assign({}, f, { 'app/plumb.js': f['app/plumb.js'].replace('foo();', 'foo();bar();') });
+const APP_CHANGED = ['app/plumb.html', 'app/plumb.js', 'app/sw.js'];
 
 /* ---- which files count ---- */
-t('shipped app files are recognised', ['app/plumb.html', 'app/plumb.css', 'app/sw.js', 'app/p.html', 'app/p-es.js', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/tour-audio/a.mp3'].every(isShipped));
+t('shipped app files are recognised', ['app/plumb.html', 'app/plumb.css', 'app/plumb.js', 'app/sw.js', 'app/p.html', 'app/p-es.js', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/tour-audio/a.mp3'].every(isShipped));
 t('test and tooling files under app/ are not shipped', !['app/sim.js', 'app/qa.js', 'app/qa-smoke.js', 'app/breakit.js', 'app/moneyflows.js', 'app/dupdefs.js', 'app/subfilter.js', 'app/package.json', 'app/node_modules', 'app/qa-baseline/x.png', 'app/tour-kit/x.md', 'app/restore-2.319.0-full-site/plumb.html', 'scripts/a.js', 'README.md'].some(isShipped));
 
 t('app/index.html is not a shipped source file (the build makes it from plumb.html)', !isShipped('app/index.html'));
@@ -54,22 +55,22 @@ const staleSw = Object.assign({}, GOOD, { 'app/sw.js': sw('2.590.0') });
 r = run(BASE, staleSw, APP_CHANGED);
 t('bumped but sw.js cache stale fails', r.ok === false && r.reasons.some((x) => /sw\.js/.test(x) && /plumb-v2\.591\.0/.test(x)), JSON.stringify(r));
 
-/* 2.602.0 (PR #307): bump moved sw.js CACHE but not SW_CACHE_EXPECTED in plumb.html, and only the full sim noticed */
-const staleExpected = Object.assign({}, GOOD, { 'app/plumb.html': plumb('2.591.0', 'New text', 1800169200000, '2.590.0') });
+/* 2.602.0 (PR #307): bump moved sw.js CACHE but not SW_CACHE_EXPECTED in the app, and only the full sim noticed */
+const staleExpected = Object.assign({}, GOOD, { 'app/plumb.js': code('2.591.0', 'New text', 1800169200000, '2.590.0') });
 r = run(BASE, staleExpected, APP_CHANGED);
-t('bumped but plumb.html SW_CACHE_EXPECTED stale fails', r.ok === false && r.reasons.some((x) => /SW_CACHE_EXPECTED/.test(x) && /plumb-v2\.590\.0/.test(x) && /plumb-v2\.591\.0/.test(x)), JSON.stringify(r));
+t('bumped but plumb.js SW_CACHE_EXPECTED stale fails', r.ok === false && r.reasons.some((x) => /SW_CACHE_EXPECTED/.test(x) && /plumb-v2\.590\.0/.test(x) && /plumb-v2\.591\.0/.test(x)), JSON.stringify(r));
 
-const noExpected = Object.assign({}, GOOD, { 'app/plumb.html': GOOD['app/plumb.html'].replace(/const SW_CACHE_EXPECTED=[^\n]*\n/, '') });
+const noExpected = Object.assign({}, GOOD, { 'app/plumb.js': GOOD['app/plumb.js'].replace(/const SW_CACHE_EXPECTED=[^\n]*\n/, '') });
 r = run(BASE, noExpected, APP_CHANGED);
-t('a plumb.html with no SW_CACHE_EXPECTED line fails (never a quiet pass)', r.ok === false && r.reasons.some((x) => /SW_CACHE_EXPECTED/.test(x)), JSON.stringify(r));
+t('a plumb.js with no SW_CACHE_EXPECTED line fails (never a quiet pass)', r.ok === false && r.reasons.some((x) => /SW_CACHE_EXPECTED/.test(x)), JSON.stringify(r));
 
 const noSw = Object.assign({}, GOOD, { 'app/sw.js': 'const X = 1;\n' });
 r = run(BASE, noSw, APP_CHANGED);
 t('a sw.js with no CACHE line fails (never a quiet pass)', r.ok === false && r.reasons.some((x) => /CACHE/.test(x)), JSON.stringify(r));
 
-const noVer = Object.assign({}, GOOD, { 'app/plumb.html': 'nothing here' });
+const noVer = Object.assign({}, GOOD, { 'app/plumb.js': 'nothing here' });
 r = run(BASE, noVer, APP_CHANGED);
-t('a plumb.html with no PLUMB_VERSION fails', r.ok === false && r.reasons.some((x) => /PLUMB_VERSION/.test(x)), JSON.stringify(r));
+t('a plumb.js with no PLUMB_VERSION fails', r.ok === false && r.reasons.some((x) => /PLUMB_VERSION/.test(x)), JSON.stringify(r));
 
 r = run(BASE, BASE, ['scripts/a.js', 'README.md']);
 t('no app change is skipped and passes', r.ok === true && r.skipped === true, JSON.stringify(r));
@@ -102,7 +103,7 @@ t('a comment close is refused', /\*\//.test(validateText('bad */ text')) || vali
 t('empty text is refused', validateText('   ') !== '');
 t('a newline is refused', validateText('a\nb') !== '');
 
-/* ---- bump: writes all three files in a temp copy ---- */
+/* ---- bump: writes all four files in a temp copy ---- */
 const mk = (f) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bump-')); fs.mkdirSync(path.join(d, 'app')); for (const k of Object.keys(f)) fs.writeFileSync(path.join(d, k), f[k]); return d; };
 const rd = (d, p) => fs.readFileSync(path.join(d, p), 'utf8');
 const NOW = new Date(2026, 11, 15, 9, 0, 0);
@@ -110,33 +111,34 @@ const NOW = new Date(2026, 11, 15, 9, 0, 0);
 let d = mk(BASE);
 let res = bump({ root: d, version: '2.591.0', subtitle: 'New thing shows', note: 'The new thing now shows in Settings', now: NOW });
 t('bump succeeds', res.ok === true, JSON.stringify(res));
-t('bump writes PLUMB_VERSION with the new subtitle', /const PLUMB_VERSION='2\.591\.0 - New thing shows';/.test(rd(d, 'app/plumb.html')));
-t('bump puts the dated note first in the changelog comment, older notes kept', /\/\* 12\/15: 2\.591\.0: The new thing now shows in Settings\. 12\/14: 2\.591\.0: Base|\/\* 12\/15: 2\.591\.0: The new thing now shows in Settings\. 12\/14:/.test(rd(d, 'app/plumb.html')) && rd(d, 'app/plumb.html').indexOf('12/13: 2.0.0: older note.') > 0);
-t('bump raises APP_VERSION', /const APP_VERSION=1800169200000;/.test(rd(d, 'app/plumb.html')), rd(d, 'app/plumb.html').split('\n')[2]);
+t('bump writes PLUMB_VERSION with the new subtitle', /const PLUMB_VERSION='2\.591\.0 - New thing shows';/.test(rd(d, 'app/plumb.js')));
+t('bump puts the dated note first in the changelog comment, older notes kept', /\/\* 12\/15: 2\.591\.0: The new thing now shows in Settings\. 12\/14: 2\.591\.0: Base|\/\* 12\/15: 2\.591\.0: The new thing now shows in Settings\. 12\/14:/.test(rd(d, 'app/plumb.js')) && rd(d, 'app/plumb.js').indexOf('12/13: 2.0.0: older note.') > 0);
+t('bump raises APP_VERSION', /const APP_VERSION=1800169200000;/.test(rd(d, 'app/plumb.js')), rd(d, 'app/plumb.js').split('\n')[2]);
 t('bump sets the sw.js cache tag', /const CACHE = 'plumb-v2\.591\.0';/.test(rd(d, 'app/sw.js')));
-t('bump sets SW_CACHE_EXPECTED in plumb.html to the same cache tag', /const SW_CACHE_EXPECTED='plumb-v2\.591\.0';/.test(rd(d, 'app/plumb.html')), rd(d, 'app/plumb.html').split('\n')[3]);
-t('bump writes no app/index.html (the site build makes it from plumb.html)', !fs.existsSync(path.join(d, 'app/index.html')) && res.files.join() === 'app/plumb.html,app/sw.js', JSON.stringify(res.files));
+t('bump sets SW_CACHE_EXPECTED in plumb.js to the same cache tag', /const SW_CACHE_EXPECTED='plumb-v2\.591\.0';/.test(rd(d, 'app/plumb.js')), rd(d, 'app/plumb.js').split('\n')[3]);
+t('bump writes no app/index.html (the site build makes it from plumb.html)', !fs.existsSync(path.join(d, 'app/index.html')) && res.files.join() === 'app/plumb.html,app/plumb.js,app/sw.js', JSON.stringify(res.files));
 t('bump points the styles link at the new release', /<link rel="stylesheet" href="plumb\.css\?v=2\.591\.0">/.test(rd(d, 'app/plumb.html')), rd(d, 'app/plumb.html').split('\n')[0]);
-t('what bump wrote passes the check against the old files', run(BASE, { 'app/plumb.html': rd(d, 'app/plumb.html'), 'app/sw.js': rd(d, 'app/sw.js') }, APP_CHANGED).ok === true);
-t('the rest of plumb.html is untouched', rd(d, 'app/plumb.html').endsWith('foo();\n</script>'));
+t('what bump wrote passes the check against the old files', run(BASE, { 'app/plumb.html': rd(d, 'app/plumb.html'), 'app/plumb.js': rd(d, 'app/plumb.js'), 'app/sw.js': rd(d, 'app/sw.js') }, APP_CHANGED).ok === true);
+t('bump points the script tag at the new release', /<script src="plumb\.js\?v=2\.591\.0"><\/script>/.test(rd(d, 'app/plumb.html')), rd(d, 'app/plumb.html'));
+t('the rest of plumb.html and plumb.js is untouched', rd(d, 'app/plumb.html').endsWith('\n<p>the end</p>') && rd(d, 'app/plumb.js').startsWith('/* the app */\n') && rd(d, 'app/plumb.js').endsWith('foo();\n'));
 
 /* note defaults to the subtitle */
 d = mk(BASE);
 res = bump({ root: d, version: '2.591.0', subtitle: 'Just a subtitle', now: NOW });
-t('with no note, the subtitle is the changelog note', res.ok === true && /\/\* 12\/15: 2\.591\.0: Just a subtitle\. /.test(rd(d, 'app/plumb.html')), JSON.stringify(res));
+t('with no note, the subtitle is the changelog note', res.ok === true && /\/\* 12\/15: 2\.591\.0: Just a subtitle\. /.test(rd(d, 'app/plumb.js')), JSON.stringify(res));
 
 /* bad text writes nothing */
 for (const [label, sub, note] of [['apostrophe', "Owner's", undefined], ['semicolon', 'a; b', undefined], ['backslash', 'a\\b', undefined], ['bad note', 'fine', "it's bad"]]) {
   d = mk(BASE);
   res = bump({ root: d, version: '2.591.0', subtitle: sub, note, now: NOW });
-  t(`bump refuses ${label} and writes nothing`, res.ok === false && rd(d, 'app/plumb.html') === BASE['app/plumb.html'] && rd(d, 'app/sw.js') === BASE['app/sw.js'] && !fs.existsSync(path.join(d, 'app/index.html')), JSON.stringify(res));
+  t(`bump refuses ${label} and writes nothing`, res.ok === false && rd(d, 'app/plumb.html') === BASE['app/plumb.html'] && rd(d, 'app/plumb.js') === BASE['app/plumb.js'] && rd(d, 'app/sw.js') === BASE['app/sw.js'] && !fs.existsSync(path.join(d, 'app/index.html')), JSON.stringify(res));
 }
 
 /* versions that are not greater write nothing */
 for (const v of ['2.590.0', '2.589.0', '2.5.0', 'banana', '2.591', '2.591.0.1', 'v2.591.0']) {
   d = mk(BASE);
   res = bump({ root: d, version: v, subtitle: 'Text', now: NOW });
-  t(`bump refuses version ${v} and writes nothing`, res.ok === false && rd(d, 'app/plumb.html') === BASE['app/plumb.html'] && rd(d, 'app/sw.js') === BASE['app/sw.js'], JSON.stringify(res));
+  t(`bump refuses version ${v} and writes nothing`, res.ok === false && rd(d, 'app/plumb.html') === BASE['app/plumb.html'] && rd(d, 'app/plumb.js') === BASE['app/plumb.js'] && rd(d, 'app/sw.js') === BASE['app/sw.js'], JSON.stringify(res));
 }
 
 /* a sw.js it cannot read stops everything, nothing half-written */
@@ -152,22 +154,42 @@ d = mk(Object.assign({}, BASE, { 'app/plumb.html': BASE['app/plumb.html'].replac
 res = bump({ root: d, version: '2.591.0', subtitle: 'x', now: NOW });
 t('bump refuses a plumb.html with no styles link and writes nothing', res.ok === false && /styles link/.test(res.error) && rd(d, 'app/sw.js') === BASE['app/sw.js'], JSON.stringify(res));
 
-/* a plumb.html with no SW_CACHE_EXPECTED line stops everything too */
-d = mk(Object.assign({}, BASE, { 'app/plumb.html': BASE['app/plumb.html'].replace(/const SW_CACHE_EXPECTED=[^\n]*\n/, '') }));
+/* #481: the code is its own file too, loaded with the release number. A stale number runs the last release's code in the new page. */
+const staleCode = Object.assign({}, GOOD, { 'app/plumb.html': GOOD['app/plumb.html'].replace('plumb.js?v=2.591.0', 'plumb.js?v=2.590.0') });
+r = run(BASE, staleCode, APP_CHANGED);
+t('bumped but the script tag still names the last release fails', r.ok === false && r.reasons.some((x) => /plumb\.js\?v=2\.590\.0/.test(x) && /2\.591\.0/.test(x)), JSON.stringify(r));
+r = run(BASE, Object.assign({}, GOOD, { 'app/plumb.html': GOOD['app/plumb.html'].replace(/<script[^>]*><\/script>/, '') }), APP_CHANGED);
+t('a plumb.html that loads no code fails (never a quiet pass)', r.ok === false && r.reasons.some((x) => /script tag/.test(x)), JSON.stringify(r));
+r = run(BASE, Object.assign({}, GOOD, { 'app/plumb.js': null }), APP_CHANGED);
+t('a missing plumb.js fails', r.ok === false && r.reasons.some((x) => /plumb\.js is missing/.test(x)), JSON.stringify(r));
+r = run(BASE, BASE, ['app/plumb.js']);
+t('a change to the code alone still needs a new version', r.ok === false && r.reasons.some((x) => /plumb\.js/.test(x) && /not greater/.test(x)), JSON.stringify(r));
+d = mk(Object.assign({}, BASE, { 'app/plumb.html': BASE['app/plumb.html'].replace(/<script[^>]*><\/script>/, '') }));
+res = bump({ root: d, version: '2.591.0', subtitle: 'x', now: NOW });
+t('bump refuses a plumb.html with no script tag and writes nothing', res.ok === false && /script tag/.test(res.error) && rd(d, 'app/sw.js') === BASE['app/sw.js'] && rd(d, 'app/plumb.js') === BASE['app/plumb.js'], JSON.stringify(res));
+/* the pull request that moved the code out: its base has the version lines in the page and no plumb.js */
+const INLINE = { 'app/plumb.html': '<!doctype html><script>\n' + code('2.590.0', 'Base text', 1800165600000) + '</script>', 'app/plumb.js': null, 'app/sw.js': sw('2.590.0') };
+r = run(INLINE, GOOD, APP_CHANGED);
+t('a base from before the code moved out is read from its page', r.ok === true, JSON.stringify(r));
+r = run(INLINE, BASE, APP_CHANGED);
+t('and a missing bump against that base still fails', r.ok === false && r.reasons.some((x) => /not greater than the base 2\.590\.0/.test(x)), JSON.stringify(r));
+
+/* a plumb.js with no SW_CACHE_EXPECTED line stops everything too */
+d = mk(Object.assign({}, BASE, { 'app/plumb.js': BASE['app/plumb.js'].replace(/const SW_CACHE_EXPECTED=[^\n]*\n/, '') }));
 res = bump({ root: d, version: '2.591.0', subtitle: 'Text', now: NOW });
 t('bump with no SW_CACHE_EXPECTED line writes nothing at all', res.ok === false && /SW_CACHE_EXPECTED/.test(res.error || '') && rd(d, 'app/sw.js') === BASE['app/sw.js'], JSON.stringify(res));
 
 d = mk(Object.assign({}, BASE, { 'app/sw.js': 'const X=1;\n' }));
 res = bump({ root: d, version: '2.591.0', subtitle: 'Text', now: NOW });
-t('bump with an unreadable sw.js writes nothing at all', res.ok === false && rd(d, 'app/plumb.html') === BASE['app/plumb.html'] && !fs.existsSync(path.join(d, 'app/index.html')), JSON.stringify(res));
+t('bump with an unreadable sw.js writes nothing at all', res.ok === false && rd(d, 'app/plumb.html') === BASE['app/plumb.html'] && rd(d, 'app/plumb.js') === BASE['app/plumb.js'] && !fs.existsSync(path.join(d, 'app/index.html')), JSON.stringify(res));
 
 /* APP_VERSION never goes down, even when the clock is behind it */
 d = mk(BASE);
 res = bump({ root: d, version: '2.591.0', subtitle: 'Text', now: new Date(2020, 0, 1) });
-t('APP_VERSION still goes up when the clock is old', res.ok === true && /const APP_VERSION=1800169200000;/.test(rd(d, 'app/plumb.html')));
+t('APP_VERSION still goes up when the clock is old', res.ok === true && /const APP_VERSION=1800169200000;/.test(rd(d, 'app/plumb.js')));
 d = mk(BASE);
 res = bump({ root: d, version: '2.591.0', subtitle: 'Text', now: new Date(2030, 0, 1) });
-t('APP_VERSION follows a clock that is ahead', res.ok === true && +/const APP_VERSION=(\d+);/.exec(rd(d, 'app/plumb.html'))[1] === new Date(2030, 0, 1).getTime());
+t('APP_VERSION follows a clock that is ahead', res.ok === true && +/const APP_VERSION=(\d+);/.exec(rd(d, 'app/plumb.js'))[1] === new Date(2030, 0, 1).getTime());
 
 /* ---- end to end: a throwaway git repo and the real command line ---- */
 const sh = (cwd, cmd, args) => cp.spawnSync(cmd, args, { cwd, encoding: 'utf8', env: cleanGitEnv({ BUMP_ROOT: cwd }) });
@@ -177,7 +199,7 @@ git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'base');
 const baseSha = git('rev-parse', 'HEAD').stdout.trim();
 const cli = (...a) => sh(repo, process.execPath, [path.join(__dirname, '..', 'releaseCheck.js'), ...a]);
 
-fs.writeFileSync(path.join(repo, 'app/plumb.html'), rd(repo, 'app/plumb.html').replace('foo();', 'foo();bar();'));
+fs.writeFileSync(path.join(repo, 'app/plumb.js'), rd(repo, 'app/plumb.js').replace('foo();', 'foo();bar();'));
 git('commit', '-qam', 'change the app, forget the bump');
 let o = cli('--base', baseSha);
 t('CLI: planted un-bumped app change exits 1 and says why', o.status === 1 && /version/i.test(o.stdout + o.stderr), o.stdout + o.stderr);

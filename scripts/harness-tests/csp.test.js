@@ -12,12 +12,15 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { pageSource } = require('../../app/appfile.js');
 
 let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) { fails++; if (extra) console.log('       ' + extra); } };
 
 const APP = path.join(__dirname, '..', '..', 'app');
 const PAGES = ['plumb.html', 'p.html'];
+/* The app page is read with its code (app/plumb.js) back in it, or the hosts the code calls would not be seen at all. */
+const read = (name) => (name === 'plumb.html' ? pageSource() : fs.readFileSync(path.join(APP, name), 'utf8'));
 
 /* Origins that appear in the pages only as links a person taps (window.open, an anchor, or text). The page never
  * loads or calls them, so the policy does not list them. Keep this short and give a reason for each. */
@@ -85,7 +88,7 @@ function problems(html) {
 }
 
 PAGES.forEach(name => {
-  const html = fs.readFileSync(path.join(APP, name), 'utf8');
+  const html = read(name);
   const bad = problems(html);
   t(name + ' has a complete, safe CSP and covers every https origin it names', bad.length === 0, bad.join('\n       '));
   const c = cspOf(html);
@@ -112,7 +115,7 @@ PAGES.forEach(name => {
 
 /* Prove the checker itself bites: each of these broken pages must be reported. */
 {
-  const good = fs.readFileSync(path.join(APP, 'plumb.html'), 'utf8');
+  const good = read('plumb.html');
   const tag = cspOf(good).tag;
   const swap = (from, to) => good.replace(tag, tag.split(from).join(to));
   const cases = [

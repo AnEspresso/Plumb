@@ -33,15 +33,16 @@ const REBUMP = path.join(__dirname, '..', 'rebump.js');
 const ENV = cleanGitEnv({ GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid' });
 const tmps = [];
 
-/* ---- a tiny app with the real release-line shapes, release lines far apart as in app/plumb.html ---- */
+/* ---- a tiny app with the real release-line shapes, release lines far apart as in app/plumb.js, and the page that asks for it ---- */
 const filler = (tag) => Array.from({ length: 6 }, (_, k) => `// ${tag} filler ${k}`).join('\n');
+const pageSrc = (v) => [`<!doctype html><link rel="stylesheet" href="plumb.css?v=${v}">`, filler('head'), `<script src="plumb.js?v=${v}"></script>`, ''].join('\n');
 const plumbSrc = (v, sub, notes, appv, workA, workB) => [
-  `<!doctype html><link rel="stylesheet" href="plumb.css?v=${v}">`, filler('head'), '<script>',
+  '/* the app */',
   `const PLUMB_VERSION='${v} - ${sub}';   /* ${notes} */`,
   filler('a'), workA, filler('b'), workB, filler('c'),
   `const APP_VERSION=${appv};          /* build number (epoch ms), AnEspresso-style */`,
   `const SW_CACHE_EXPECTED='plumb-v${v}';     /* keep in sync with sw.js CACHE on each deploy */`,
-  '</script>', ''].join('\n');
+  ''].join('\n');
 const swSrc = (v) => `/* Plumb service worker */\nconst CACHE = 'plumb-v${v}';\nconst SHELL = ['./'];\n`;
 const simSrc = (v, sub) => `/* sim */\nconst SIM_VERSION='${v} - ${sub}';\nconst SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];\n`;
 
@@ -52,7 +53,8 @@ function repo() {
   g(['init', '-q', '-b', 'main']);
   g(['config', 'commit.gpgsign', 'false']);
   fs.mkdirSync(path.join(dir, 'app'));
-  fs.writeFileSync(path.join(dir, 'app', 'plumb.html'), plumbSrc('2.621.0', 'Base release', '12/19: 2.621.0: Base release. 12/18: 2.620.0: Older', 1800000000000, 'work A = 1', 'work B = 1'));
+  fs.writeFileSync(path.join(dir, 'app', 'plumb.html'), pageSrc('2.621.0'));
+  fs.writeFileSync(path.join(dir, 'app', 'plumb.js'), plumbSrc('2.621.0', 'Base release', '12/19: 2.621.0: Base release. 12/18: 2.620.0: Older', 1800000000000, 'work A = 1', 'work B = 1'));
   fs.writeFileSync(path.join(dir, 'app', 'sw.js'), swSrc('2.621.0'));
   fs.writeFileSync(path.join(dir, 'app', 'sim.js'), simSrc('2.621.0', 'Base release'));
   fs.writeFileSync(path.join(dir, 'notes.md'), 'one\n');
@@ -67,48 +69,49 @@ function repo() {
   return { dir, g, read, write, edit, commit, doBump, rebump, at };
 }
 const verOf = (src) => (/const PLUMB_VERSION='([^']*)';/.exec(src) || [])[1];
-const relCheck = (r) => check({ changed: ['app/plumb.html', 'app/sw.js'], base: { 'app/plumb.html': r.at('main', 'app/plumb.html') }, head: { 'app/plumb.html': r.read('app/plumb.html'), 'app/sw.js': r.read('app/sw.js') } });
+const relCheck = (r) => check({ changed: ['app/plumb.html', 'app/plumb.js', 'app/sw.js'], base: { 'app/plumb.js': r.at('main', 'app/plumb.js') }, head: { 'app/plumb.html': r.read('app/plumb.html'), 'app/plumb.js': r.read('app/plumb.js'), 'app/sw.js': r.read('app/sw.js') } });
 const markers = (s) => /^(<<<<<<<|=======|>>>>>>>)/m.test(s);
 
 /* ---- 1. two app branches off the same main ---- */
 {
   const r = repo();
   r.g(['switch', '-q', '-c', 'feature']);
-  r.edit('app/plumb.html', 'work B = 1', 'work B = 2'); r.doBump('2.622.0', 'Branch thing'); r.commit('feature');
+  r.edit('app/plumb.js', 'work B = 1', 'work B = 2'); r.doBump('2.622.0', 'Branch thing'); r.commit('feature');
   r.g(['switch', '-q', 'main']);
-  r.edit('app/plumb.html', 'work A = 1', 'work A = 2'); r.doBump('2.622.0', 'Main thing'); r.commit('main work');
+  r.edit('app/plumb.js', 'work A = 1', 'work A = 2'); r.doBump('2.622.0', 'Main thing'); r.commit('main work');
   r.g(['switch', '-q', 'feature']);
   const m = r.g(['merge', '--no-edit', 'main'], true);
-  t('the problem: a plain merge of two bumped app branches conflicts', m.status !== 0 && markers(r.read('app/plumb.html')) && markers(r.read('app/sim.js')), m.stdout);
+  t('the problem: a plain merge of two bumped app branches conflicts', m.status !== 0 && markers(r.read('app/plumb.js')) && markers(r.read('app/sim.js')), m.stdout);
   const out = r.rebump();
-  const p = r.read('app/plumb.html');
+  const p = r.read('app/plumb.js');
   t('rebump clears it in one step (exit 0)', out.status === 0, out.stdout + out.stderr);
   t('no conflict markers are left in any release file', !markers(p) && !markers(r.read('app/sw.js')) && !markers(r.read('app/sim.js')));
   t('the version is main\'s next minor with this branch\'s subtitle', verOf(p) === '2.623.0 - Branch thing', verOf(p));
   t('the changelog keeps main\'s note and puts this branch\'s note first', new RegExp('\\/\\* ' + today + ': 2\\.623\\.0: Branch thing\\. 12\\/20: 2\\.622\\.0: Main thing\\. 12\\/19: 2\\.621\\.0: Base release').test(p), p.split('\n')[1]);
   t('both sides\' real work is kept', p.includes('work A = 2') && p.includes('work B = 2'));
   t('sw.js CACHE, SW_CACHE_EXPECTED and the sim pin all say 2.623.0', /const CACHE = 'plumb-v2\.623\.0';/.test(r.read('app/sw.js')) && /SW_CACHE_EXPECTED='plumb-v2\.623\.0'/.test(p) && /const SIM_VERSION='2\.623\.0 - Branch thing';/.test(r.read('app/sim.js')));
-  const app = Number((/APP_VERSION=(\d+)/.exec(p) || [])[1]); const mainApp = Number((/APP_VERSION=(\d+)/.exec(r.at('main', 'app/plumb.html')) || [])[1]);
+  t('the page asks for the styles and code of 2.623.0', !markers(r.read('app/plumb.html')) && /plumb\.css\?v=2\.623\.0"/.test(r.read('app/plumb.html')) && /plumb\.js\?v=2\.623\.0"/.test(r.read('app/plumb.html')), r.read('app/plumb.html'));
+  const app = Number((/APP_VERSION=(\d+)/.exec(p) || [])[1]); const mainApp = Number((/APP_VERSION=(\d+)/.exec(r.at('main', 'app/plumb.js')) || [])[1]);
   t('APP_VERSION goes above main\'s', app > mainApp, `${app} vs ${mainApp}`);
   t('the result passes the release check against main', relCheck(r).ok, JSON.stringify(relCheck(r).reasons));
   t('the release files are staged, so git commit finishes the merge', r.g(['diff', '--name-only', '--diff-filter=U']).stdout.trim() === '' && r.g(['commit', '-q', '--no-edit'], true).status === 0);
   const again = r.rebump([], { REBUMP_THEIRS: 'main' });
-  t('running it again after the commit changes nothing (already above main)', again.status === 0 && /nothing to bump/.test(again.stdout) && verOf(r.read('app/plumb.html')) === '2.623.0 - Branch thing', again.stdout);
+  t('running it again after the commit changes nothing (already above main)', again.status === 0 && /nothing to bump/.test(again.stdout) && verOf(r.read('app/plumb.js')) === '2.623.0 - Branch thing', again.stdout);
 }
 
 /* ---- 2. a stack: item 2 on item 1, item 1 squashed into main ---- */
 {
   const r = repo();
   r.g(['switch', '-q', '-c', 'item1']);
-  r.edit('app/plumb.html', 'work A = 1', 'work A = item1'); r.doBump('2.622.0', 'Item one'); r.commit('item1');
+  r.edit('app/plumb.js', 'work A = 1', 'work A = item1'); r.doBump('2.622.0', 'Item one'); r.commit('item1');
   r.g(['switch', '-q', '-c', 'item2']);
-  r.edit('app/plumb.html', 'work B = 1', 'work B = item2'); r.doBump('2.623.0', 'Item two'); r.commit('item2');
+  r.edit('app/plumb.js', 'work B = 1', 'work B = item2'); r.doBump('2.623.0', 'Item two'); r.commit('item2');
   r.g(['switch', '-q', 'main']); r.g(['merge', '--squash', 'item1']); r.commit('Item one (#1)');
   r.g(['switch', '-q', 'item2']);
   const m = r.g(['merge', '--no-edit', 'main'], true);
-  t('the problem: a stacked pull request conflicts once the one under it is squashed in', m.status !== 0 && markers(r.read('app/plumb.html')));
+  t('the problem: a stacked pull request conflicts once the one under it is squashed in', m.status !== 0 && markers(r.read('app/plumb.js')));
   const out = r.rebump();
-  const p = r.read('app/plumb.html');
+  const p = r.read('app/plumb.js');
   t('rebump clears the stack conflict', out.status === 0 && !markers(p), out.stdout + out.stderr);
   t('item two keeps its place above item one, whose note is not repeated', verOf(p) === '2.623.0 - Item two' && (p.match(/Item one\./g) || []).length === 1 && /2\.623\.0: Item two\. 12\/20: 2\.622\.0: Item one\./.test(p), p.split('\n')[1]);
   t('the stacked result passes the release check', relCheck(r).ok, JSON.stringify(relCheck(r).reasons));
@@ -118,19 +121,19 @@ const markers = (s) => /^(<<<<<<<|=======|>>>>>>>)/m.test(s);
 {
   const r = repo();
   r.g(['switch', '-q', '-c', 'feature']);
-  r.edit('app/plumb.html', 'work A = 1', 'work A = branch'); r.doBump('2.622.0', 'Branch thing'); r.commit('feature');
+  r.edit('app/plumb.js', 'work A = 1', 'work A = branch'); r.doBump('2.622.0', 'Branch thing'); r.commit('feature');
   r.g(['switch', '-q', 'main']);
-  r.edit('app/plumb.html', 'work A = 1', 'work A = main'); r.doBump('2.622.0', 'Main thing'); r.commit('main');
+  r.edit('app/plumb.js', 'work A = 1', 'work A = main'); r.doBump('2.622.0', 'Main thing'); r.commit('main');
   r.g(['switch', '-q', 'feature']); r.g(['merge', '--no-edit', 'main'], true);
   const out = r.rebump();
-  const p = r.read('app/plumb.html');
-  t('a real conflict stops it (exit 1) and names the file', out.status === 1 && /app\/plumb\.html \(1 conflict that are not only version lines\)/.test(out.stdout), out.stdout);
+  const p = r.read('app/plumb.js');
+  t('a real conflict stops it (exit 1) and names the file', out.status === 1 && /app\/plumb\.js \(1 conflict that are not only version lines\)/.test(out.stdout), out.stdout);
   t('the real conflict is left exactly as git wrote it', p.includes('work A = branch') && p.includes('work A = main') && markers(p));
   t('nothing was bumped while a real conflict is open', !/2\.623\.0/.test(p) && !/2\.623\.0/.test(r.read('app/sw.js')));
-  r.write('app/plumb.html', p.replace(/<<<<<<< [^\n]*\nwork A = branch\n=======\nwork A = main\n>>>>>>> [^\n]*\n/, 'work A = both\n'));
-  r.g(['add', 'app/plumb.html']);
+  r.write('app/plumb.js', p.replace(/<<<<<<< [^\n]*\nwork A = branch\n=======\nwork A = main\n>>>>>>> [^\n]*\n/, 'work A = both\n'));
+  r.g(['add', 'app/plumb.js']);
   const out2 = r.rebump();
-  t('after the hand fix a second rebump finishes', out2.status === 0 && verOf(r.read('app/plumb.html')) === '2.623.0 - Branch thing' && relCheck(r).ok, out2.stdout + out2.stderr);
+  t('after the hand fix a second rebump finishes', out2.status === 0 && verOf(r.read('app/plumb.js')) === '2.623.0 - Branch thing' && relCheck(r).ok, out2.stdout + out2.stderr);
 }
 
 /* ---- 4. another file conflicts; a branch that has not merged main ---- */
@@ -139,7 +142,7 @@ const markers = (s) => /^(<<<<<<<|=======|>>>>>>>)/m.test(s);
   r.g(['switch', '-q', '-c', 'feature']);
   r.write('notes.md', 'branch\n'); r.doBump('2.622.0', 'Branch thing'); r.commit('feature');
   const early = r.rebump([], { REBUMP_THEIRS: 'main' });
-  const earlyVer = verOf(r.read('app/plumb.html'));
+  const earlyVer = verOf(r.read('app/plumb.js'));
   r.g(['switch', '-q', 'main']);
   r.write('notes.md', 'main\n'); r.doBump('2.622.0', 'Main thing'); r.commit('main');
   r.g(['switch', '-q', 'feature']);
@@ -158,7 +161,7 @@ const markers = (s) => /^(<<<<<<<|=======|>>>>>>>)/m.test(s);
   r.g(['switch', '-q', 'main']); r.g(['switch', '-q', '-c', 'mine']); r.doBump('2.622.0', 'My thing'); r.commit('mine');
   r.g(['merge', '--no-edit', 'other'], true);
   const out = r.rebump([], { REBUMP_THEIRS: 'main' });
-  t('it refuses a merge that is not of main (it would judge versions against the wrong side)', out.status === 1 && /not of main/.test(out.stdout) && markers(r.read('app/plumb.html')), out.stdout);
+  t('it refuses a merge that is not of main (it would judge versions against the wrong side)', out.status === 1 && /not of main/.test(out.stdout) && markers(r.read('app/plumb.js')), out.stdout);
 }
 
 /* ---- 5. a branch that never bumped (docs only) merges with no rebump work ---- */
@@ -168,7 +171,26 @@ const markers = (s) => /^(<<<<<<<|=======|>>>>>>>)/m.test(s);
   r.g(['switch', '-q', 'main']); r.doBump('2.622.0', 'Main thing'); r.commit('main');
   r.g(['switch', '-q', 'docs']); const m = r.g(['merge', '--no-edit', 'main'], true);
   const out = r.rebump([], { REBUMP_THEIRS: 'main' });
-  t('a branch that never bumped keeps main\'s release lines and bumps nothing', m.status === 0 && out.status === 0 && /never bumped/.test(out.stdout) && verOf(r.read('app/plumb.html')) === '2.622.0 - Main thing', out.stdout + out.stderr);
+  t('a branch that never bumped keeps main\'s release lines and bumps nothing', m.status === 0 && out.status === 0 && /never bumped/.test(out.stdout) && verOf(r.read('app/plumb.js')) === '2.622.0 - Main thing', out.stdout + out.stderr);
+}
+
+/* ---- 6. main still has its code inside the page (the pull request that moved it, or an older main) ---- */
+{
+  const r = repo();
+  const inline = (v, sub, notes) => '<!doctype html><link rel="stylesheet" href="plumb.css?v=' + v + '">\n<script>\n' + plumbSrc(v, sub, notes, 1800000000000, 'work A = 1', 'work B = 1') + '</script>\n';
+  fs.unlinkSync(path.join(r.dir, 'app', 'plumb.js')); r.write('app/plumb.html', inline('2.621.0', 'Base release', '12/19: 2.621.0: Base release')); r.commit('old shape');
+  r.g(['switch', '-q', '-c', 'move']);
+  r.write('app/plumb.html', pageSrc('2.621.0')); r.write('app/plumb.js', plumbSrc('2.621.0', 'Base release', '12/19: 2.621.0: Base release', 1800000000000, 'work A = 1', 'work B = 1'));
+  r.doBump('2.621.1', 'Move the code'); r.commit('move');
+  const early = r.rebump([], { REBUMP_THEIRS: 'main' });
+  t('a branch that moves the code out reads main\'s version from its page', early.status === 0 && /already above main \(2\.621\.1 over 2\.621\.0\)/.test(early.stdout), early.stdout + early.stderr);
+  r.g(['switch', '-q', 'main']);
+  r.write('app/plumb.html', inline('2.622.0', 'Main thing', '12/20: 2.622.0: Main thing. 12/19: 2.621.0: Base release')); r.write('app/sw.js', swSrc('2.622.0')); r.write('app/sim.js', simSrc('2.622.0', 'Main thing')); r.commit('main');
+  r.g(['switch', '-q', 'move']); r.g(['merge', '--no-edit', 'main'], true);
+  r.write('app/plumb.html', pageSrc('2.621.1')); r.g(['add', 'app/plumb.html']);
+  const out = r.rebump();
+  const p = r.read('app/plumb.js');
+  t('and bumps above it once main moved on, with both changelog notes', out.status === 0 && verOf(p) === '2.623.0 - Move the code' && /2\.623\.0: Move the code\. 12\/20: 2\.622\.0: Main thing\./.test(p) && /plumb\.js\?v=2\.623\.0/.test(r.read('app/plumb.html')), out.stdout + out.stderr + p.split('\n')[1]);
 }
 
 /* ---- pure parts ---- */

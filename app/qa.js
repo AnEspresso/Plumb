@@ -976,7 +976,7 @@ async function tappable(page,sel){
   }
 
   await browser.close();appSrv.close();if(siteSrv)siteSrv.close();
-  const v=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
+  const v=fs.readFileSync(path.join(__dirname,'plumb.js'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
   const total=passes.length+failures.length;
   console.log('qa [plumb.html '+v+']: '+total+' checks, '+fs.readdirSync(SHOTS).filter(f=>!f.includes('DIFF')).length+' screenshots'+(blessed?(', '+blessed+' baseline(s) blessed'):''));
   if(failures.length){console.log('FAIL ('+failures.length+'):');failures.forEach(f=>console.log('  x '+f));process.exit(1);}

@@ -34,11 +34,13 @@ t('the built app/plumb.html is still served too', fs.existsSync(path.join(out, '
 
 t('the built site serves the app styles (app/plumb.css), byte for byte', fs.existsSync(path.join(out, 'app', 'plumb.css')) && Buffer.compare(fs.readFileSync(path.join(out, 'app', 'plumb.css')), fs.readFileSync(path.join(ROOT, 'app', 'plumb.css'))) === 0);
 
+t('the built site serves the app code (app/plumb.js), byte for byte', fs.existsSync(path.join(out, 'app', 'plumb.js')) && Buffer.compare(fs.readFileSync(path.join(out, 'app', 'plumb.js')), fs.readFileSync(path.join(ROOT, 'app', 'plumb.js'))) === 0);
+
 /* every path the Publish site live check expects to answer 200 maps to a built file (a folder URL serves its index.html) */
 const pages = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'pages.yml'), 'utf8');
 const m = /for p in ((?:\/\S*\s+)+?)do/.exec(pages);
 const paths = m ? m[1].replace(/;/g, ' ').trim().split(/\s+/).filter((p) => p.startsWith('/')) : [];
-t('pages.yml lists the public paths the live check expects (including /app/ and /app/index.html)', paths.includes('/app/') && paths.includes('/app/index.html') && paths.includes('/'), JSON.stringify(paths));
+t('pages.yml lists the public paths the live check expects (including /app/ and /app/index.html)', paths.includes('/app/') && paths.includes('/app/index.html') && paths.includes('/app/plumb.css') && paths.includes('/app/plumb.js') && paths.includes('/'), JSON.stringify(paths));
 for (const p of paths) {
   const rel = p.endsWith('/') ? p + 'index.html' : p;
   t('the built site serves ' + p, fs.existsSync(path.join(out, rel)) && fs.statSync(path.join(out, rel)).isFile());

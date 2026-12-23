@@ -22,7 +22,8 @@ const ENV = cleanGitEnv({ GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.inv
 const tmps = [];
 const filler = Array.from({ length: 6 }, (_, k) => `// filler ${k}`).join('\n');
 const files = (v, sub, work) => ({
-  'app/plumb.html': `<!doctype html><link rel="stylesheet" href="plumb.css?v=${v}">\n<script>\nconst PLUMB_VERSION='${v} - ${sub}';   /* 12/22: ${v}: ${sub}. */\n${filler}\nconst APP_VERSION=1800000000000;\n${filler}\nconst SW_CACHE_EXPECTED='plumb-v${v}';\n${filler}\nconst work='${work}';\n</script>\n`,
+  'app/plumb.html': `<!doctype html><link rel="stylesheet" href="plumb.css?v=${v}">\n${filler}\n<script src="plumb.js?v=${v}"></script>\n`,
+  'app/plumb.js': `/* the app */\nconst PLUMB_VERSION='${v} - ${sub}';   /* 12/22: ${v}: ${sub}. */\n${filler}\nconst APP_VERSION=1800000000000;\n${filler}\nconst SW_CACHE_EXPECTED='plumb-v${v}';\n${filler}\nconst work='${work}';\n`,
   'app/sw.js': `const CACHE = 'plumb-v${v}';\n`,
   'app/sim.js': `const SIM_VERSION='${v}';\n`,
 });
@@ -55,16 +56,18 @@ function repo(branchWork, mainWork) {
   const out = r.run();
   t('rebumpVersion finishes', out.status === 0, out.stdout + out.stderr);
   const html = r.read('app/plumb.html');
-  t('plumb.html is at main\'s next patch', html.includes("PLUMB_VERSION='2.601.1 - Branch words'") && html.includes("'plumb-v2.601.1'") && html.includes('href="plumb.css?v=2.601.1"'), html);
+  const code = r.read('app/plumb.js');
+  t('plumb.js is at main\'s next patch', code.includes("PLUMB_VERSION='2.601.1 - Branch words'") && code.includes("'plumb-v2.601.1'"), code);
+  t('plumb.html asks for the styles and code of that patch', html.includes('href="plumb.css?v=2.601.1"') && html.includes('src="plumb.js?v=2.601.1"') && !html.includes('<<<<<<<'), html);
   t('sw.js and the sim pin moved with it', r.read('app/sw.js').includes('plumb-v2.601.1') && r.read('app/sim.js').includes("SIM_VERSION='2.601.1 - "));
-  t('the branch work and both changelog notes stay', html.includes("work='branch work'") && html.includes('Branch words.') && html.includes('Main words.') && !html.includes('<<<<<<<'), html);
+  t('the branch work and both changelog notes stay', code.includes("work='branch work'") && code.includes('Branch words.') && code.includes('Main words.') && !code.includes('<<<<<<<'), code);
 }
 {
   const r = repo('branch work', 'main work');
   const out = r.run();
   t('a real conflict stops it', out.status === 1, out.stdout + out.stderr);
-  const html = r.read('app/plumb.html');
-  t('the real conflict is left for a person and nothing is bumped', html.includes('<<<<<<<') && !html.includes('2.601.1'), html);
+  const code = r.read('app/plumb.js');
+  t('the real conflict is left for a person and nothing is bumped', code.includes('<<<<<<<') && !code.includes('2.601.1'), code);
 }
 
 tmps.forEach((d) => fs.rmSync(d, { recursive: true, force: true }));

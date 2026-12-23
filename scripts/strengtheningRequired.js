@@ -3,15 +3,15 @@
  * passes after" was prose; this makes it a gate.)
  *
  * A pull request is a FIX when its title starts with Fix (any case, an optional version first, as in
- * "2.562.0: Fix Free crews search") or it carries the label "fix". A fix that changes app/plumb.html
- * or app/plumb.css (the app source) must add a check:
+ * "2.562.0: Fix Free crews search") or it carries the label "fix". A fix that changes app/plumb.html,
+ * app/plumb.css or app/plumb.js (the app source) must add a check:
  *   - at least one NET new t( call in app/sim.js (new t( lines minus removed t( lines, so a moved or merely
  *     reworded line is not new, and a check made always true, t('x', true), or a commented one does not count), or
  *   - at least one NET new line of code (not blank, not a comment) in another test file: app/breakit.js,
  *     app/moneyflows.js, app/*test*, functions/*.test.*, scripts/ (any *.test.* file);
  * and scripts/weakenedTests.js must not call the change weaker (fewer assertions or cases, a test switched
  * off, a looser number). Anything else is skipped and passes: a pull request that is not a fix, a fix that
- * does not change either of them (a tooling fix), and a push (a push has no title or label; the pull request
+ * does not change any of them (a tooling fix), and a push (a push has no title or label; the pull request
  * run is the gate, as with the release check).
  *
  * Known limit: it proves a check EXISTS, not that it fails on the old code. That part stays with the proof
@@ -26,7 +26,7 @@
 const fs = require('fs');
 const { check: checkWeaker, parse, isComment, ALWAYS_TRUE } = require('./weakenedTests.js');
 
-const PLUMB = ['app/plumb.html', 'app/plumb.css'];
+const PLUMB = ['app/plumb.html', 'app/plumb.css', 'app/plumb.js'];
 const SIM = 'app/sim.js';
 /* Other test files whose added lines count. weakenedTests.js looks at the same diff for the ones it knows. */
 const OTHER_TEST = [
@@ -67,10 +67,10 @@ function check({ event, title, labels, diff }) {
   if (event !== 'pull_request') return { ok: true, skipped: true, reasons: [], note: 'not a pull request event, so there is no title or label to read (the pull request run is the gate)' };
   if (!isFixPull(title, labels)) return { ok: true, skipped: true, reasons: [], note: 'not a fix pull request (title does not start with Fix and no fix label)' };
   const text = String(diff == null ? '' : diff);
-  if (!parse(text).some((f) => PLUMB.includes(f.file))) return { ok: true, skipped: true, reasons: [], note: 'a fix that does not change app/plumb.html or app/plumb.css (tooling fix)' };
+  if (!parse(text).some((f) => PLUMB.includes(f.file))) return { ok: true, skipped: true, reasons: [], note: 'a fix that does not change app/plumb.html, app/plumb.css or app/plumb.js (tooling fix)' };
   const reasons = [];
   const added = addedChecks(text);
-  if (!added.total) reasons.push('This pull request is a fix that changes app/plumb.html or app/plumb.css but does not add a check. ' + ADD);
+  if (!added.total) reasons.push('This pull request is a fix that changes app/plumb.html, app/plumb.css or app/plumb.js but does not add a check. ' + ADD);
   const weaker = checkWeaker(text);
   weaker.reasons.forEach((r) => reasons.push('the tests got weaker: ' + r));
   return { ok: reasons.length === 0, skipped: false, reasons, added };

@@ -16,7 +16,7 @@ const {JSDOM,requestInterceptor}=require('jsdom');
 const fs=require('fs');
 const path=require('path');
 
-/* the page with its styles (app/plumb.css) back inside it, so jsdom applies them and the CSS checks below can read them */
+/* the page with its styles (app/plumb.css) and its code (app/plumb.js) back inside it, so jsdom runs it and the checks below can read it */
 const {pageSource}=require('./appfile.js');
 const SRC=pageSource()
   .replace('</body>','<script>window.$eval=c=>eval(c);</script></body>');
@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.703.0 - Remind trade: one tap texts a trade their open items';
+const SIM_VERSION='2.703.1 - The app code sits in its own file';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -10835,7 +10835,7 @@ await (async function(){
   const smallMax=J(`Math.max.apply(null,${P4}.items.map(function(i){return Number(i.id);}).filter(function(n){return n<${OWNMIN};}))`);
   const bOk=lev.builder.filter(x=>x[1].ids.length&&x[1].ids.every(i=>i<OWNMIN)&&x[1].na>Math.max.apply(null,x[1].ids));
   t('lever: every builder note maker takes the house counter past every note it holds, never from the crew range',bOk.length===lev.builder.length&&smallMax<OWNMIN,JSON.stringify(lev.builder.filter(x=>bOk.indexOf(x)<0)));
-  const src=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8');
+  const src=pageSource();
   const bumps=src.split('\n').map((l,i)=>[i+1,l]).filter(([,l])=>/nextId\s*\+\+|\.nextId\s*=[^=]|nextId=\(/.test(l)&&!/^\s*(\/\*|\*|\/\/)/.test(l));
   const okB=bumps.filter(([,l])=>/if\(!p\.nextId\)p\.nextId=100|if\(s\.nextId\)p0\.nextId=s\.nextId|if\(p\)p\.nextId=id\+1;return id;\}/.test(l));
   t('lever: nothing moves a note counter but noteNewId (and the load defaults): no p.nextId++ anywhere',bumps.length===okB.length&&okB.length===3,bumps.filter(b=>okB.indexOf(b)<0).map(b=>b[0]+': '+b[1].trim().slice(0,90)).join(' | '));
@@ -11390,7 +11390,7 @@ await (async function(){
   let D=null;try{D=require(path.join(__dirname,'dupdefs.js'));}catch(e){}
   t('dupdefs.js is here (the one-definition check; it also runs on its own: node dupdefs.js)',!!D);
   for(const f of ['plumb.html']){
-    let r=null;try{r=D.scan(fs.readFileSync(path.join(__dirname,f),'utf8'));}catch(e){r={err:String(e&&e.message)};}
+    let r=null;try{r=D.scan(pageSource(path.join(__dirname,f)));}catch(e){r={err:String(e&&e.message)};}
     const rep=r&&!r.err?D.report(f,r):String(r&&r.err);
     t('dupdefs · '+f+': no top-level name is declared twice (function, class, const, let or var, in any mix, across the page’s scripts)',!!r&&!r.err&&r.dups.length===0,rep);
     t('dupdefs · '+f+': the tokenizer and V8 (every script compiled as one strict block) agree, and V8 compiled it',!!r&&!r.err&&!r.disagree.length&&!r.v8.error,rep);

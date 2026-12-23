@@ -63,7 +63,7 @@ jobs:
             node scripts/suppressions.js
           fi
       # Fix needs a check (audit 5): Peter's rule "a fix gets a check that fails before and passes after" as a gate.
-      # A pull request whose title starts with Fix (or that has the fix label) and changes app/plumb.html must add
+      # A pull request whose title starts with Fix (or that has the fix label) and changes app/plumb.html, plumb.css or plumb.js must add
       # a new t( line to app/sim.js, or new lines in another test file, and scripts/weakenedTests.js must not call
       # the change weaker. It proves a check exists, not that it fails on the old code (the PR body records that).
       # The title and labels reach the script as environment text, never inside the shell line. Skipped for a push

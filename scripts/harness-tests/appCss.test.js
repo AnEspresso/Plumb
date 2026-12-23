@@ -16,9 +16,9 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const vm = require('vm');
-const { pageSource, contentType, STYLES } = require('../../app/appfile.js');
+const { pageSource, contentType, STYLES, SCRIPT_TAG } = require('../../app/appfile.js');
 const { plumbVersion, stylesVersion } = require('../lib/release.js');
+const { worker, page, offline } = require('../lib/fakeWorker.js');
 
 let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label + (ok || extra === undefined ? '' : '  -> ' + extra)); if (!ok) fails++; };
@@ -27,7 +27,7 @@ const html = fs.readFileSync(path.join(APP, 'plumb.html'), 'utf8');
 const css = fs.readFileSync(STYLES, 'utf8');
 
 /* ---- 1. the page ---- */
-const version = plumbVersion(html);
+const version = plumbVersion(fs.readFileSync(path.join(APP, 'plumb.js'), 'utf8'));
 const head = html.slice(0, html.indexOf('</head>'));
 t('plumb.html has no <style> block', !/<style[\s>]/.test(head));
 t('plumb.html links plumb.css once, with its own release number', (html.match(/href="plumb\.css/g) || []).length === 1 && !!version && stylesVersion(html) === version, stylesVersion(html) + ' in a page at ' + version);
@@ -78,27 +78,6 @@ t('bites: the palette copied from one screen to another', tokenProblems(':root{-
 t('passes: one :root and one shared rule', tokenProblems(':root{--paper:#F2EEE6;}\n#login,#overview{--paper:#EDE8DD;}\n#overview{--ov-addr:21px;}').length === 0);
 
 /* ---- 4. the worker ---- */
-const ORIGIN = 'https://siteplumb.com';
-const page = (u) => new URL(u, ORIGIN + '/app/').href;
-/* the real sw.js with a pretend network and a pretend cache. saved: {address: body}. net: address -> response, a thrown error or a promise */
-function worker(saved, net) {
-  const on = {}; const store = new Map(Object.entries(saved || {}).map(([k, v]) => [page(k), v])); const added = [];
-  const res = (body, status) => ({ body, status: status || 200, ok: !status || status < 400, clone() { return this; } });
-  const cache = { addAll: async (l) => { added.push(...l); }, add: async () => {}, put: async (q, r) => { store.set(q.url, r.body); } };
-  const strip = (u) => u.split('?')[0];
-  const ctx = { URL, console: { log() {}, warn() {}, error() {} }, Response: { error: () => res('network error', 599) }, importScripts() { throw new Error('no signal'); },
-    setTimeout: (f) => setImmediate(f), location: { origin: ORIGIN },
-    caches: { open: async () => cache, keys: async () => [], delete: async () => true,
-      match: async (q, o) => { const u = page(q.url || q); if (store.has(u)) return res(store.get(u)); if (o && o.ignoreSearch) for (const [k, v] of store) if (strip(k) === strip(u)) return res(v); return undefined; } },
-    fetch: async (q) => net(q.url, res) };
-  ctx.self = { location: ctx.location, addEventListener: (k, f) => { on[k] = f; }, skipWaiting() {}, clients: { claim() {} }, registration: {} };
-  vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(APP, 'sw.js'), 'utf8'), ctx);
-  return { store,
-    install: async () => { let p; on.install({ waitUntil: (x) => { p = x; } }); await p; return added; },
-    get: async (u) => { let p; on.fetch({ request: { url: page(u), method: 'GET', mode: 'no-cors' }, respondWith: (x) => { p = x; } }); const r = await p.catch((e) => res('network error: ' + e.message, 599)); await new Promise((d) => setImmediate(d)); return r; } };
-}
-const offline = () => { throw new Error('no signal'); };
 const NOW = (/href="(plumb\.css[^"]*)"/.exec(html) || [])[1] || 'plumb.css';
 (async () => {
   const list = await worker({}, offline).install();
@@ -130,7 +109,9 @@ const NOW = (/href="(plumb\.css[^"]*)"/.exec(html) || [])[1] || 'plumb.css';
   t('the seven blocks are named, in order', names.join() === 'base,ui-system,shellScope,entryScope,gateScope,guestScope,rowStack', names.join());
   const back = [...styled.matchAll(/<style(?: id="([\w-]+)")?>\n([\s\S]*?)<\/style>/g)];
   t('pageSource puts every block back, and loses no line', back.map((m) => m[1] || 'base').join() === names.join() && back.map((m) => '/* @block ' + (m[1] || 'base') + ' */\n' + m[2]).join('') === css.slice(css.indexOf('/* @block base */')));
-  t('pageSource leaves the rest of the page alone', styled.replace(/<style[\s\S]*<\/style>/, () => '<link rel="stylesheet" href="' + NOW + '">') === html);
+  const [above, below] = html.split(SCRIPT_TAG);
+  const unstyled = styled.replace(/<style[\s\S]*<\/style>/, () => '<link rel="stylesheet" href="' + NOW + '">');
+  t('pageSource leaves the rest of the page alone', unstyled.startsWith(above) && unstyled.endsWith(below) && !!below);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'appcss-'));
   const put = (f, s) => { fs.writeFileSync(path.join(tmp, f), s); return path.join(tmp, f); };
   t('a planted copy of the page elsewhere still gets the app styles', pageSource(put('x.html', html)) === styled);

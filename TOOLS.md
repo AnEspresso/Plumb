@@ -49,7 +49,9 @@ First Hour is the human gate before a real builder sits down. It is not a commit
 
 Open `tokens.css` at the repo root — paper, oak, clay, type, corners, 48px tap size. It is the one palette for the website, the legal pages and the packet page, taken from the app. If a color is not in that file, it does not go on the site or in the app. (The old `app/tokens.html` page showed a retired palette and was removed.)
 
-The app's own styles are in `app/plumb.css`, with one `:root` at the top and one shared screen palette under it. Never add a `<style>` block to `plumb.html`. A test that reads or boots the page uses `pageSource()` from `app/appfile.js`, which puts the styles back in (jsdom does not load a linked stylesheet).
+The app's own styles are in `app/plumb.css`, with one `:root` at the top and one shared screen palette under it. Never add a `<style>` block to `plumb.html`. A test that reads or boots the page uses `pageSource()` from `app/appfile.js`, which puts the styles and the code back in (jsdom does not load a linked file).
+
+The app's code is in `app/plumb.js`, loaded once near the end of `plumb.html`. The page keeps only two tiny scripts in its head (the text size and the sign-in and sync scripts), which must run first. Never add app code to `plumb.html`. `plumb.js` runs as one plain script, so a top-level name can be declared only once in it.
 
 ## Cloud without touching live
 
@@ -96,11 +98,11 @@ Roll back in one step: `gh workflow disable claude-queue.yml`. Single items by h
 
 ## Releasing an app change: `npm run bump`
 
-Any change to a file the phone downloads (`app/plumb.html`, `plumb.css`, `sw.js`, `p.html`, `privacy.html`, `terms.html`, `manifest.json`, `tour-audio/`) needs the release edits. Do them with one command, not by hand:
+Any change to a file the phone downloads (`app/plumb.html`, `plumb.css`, `plumb.js`, `sw.js`, `p.html`, `privacy.html`, `terms.html`, `manifest.json`, `tour-audio/`) needs the release edits. Do them with one command, not by hand:
 
 `npm run bump -- 2.591.0 "Short subtitle" "One line for the changelog"`
 
-It sets `PLUMB_VERSION`, puts a dated note first in the changelog comment (the third part is optional and defaults to the subtitle), raises `APP_VERSION`, sets the `sw.js` cache to `plumb-v2.591.0` and the styles link to `plumb.css?v=2.591.0` (so a new page never opens with old styles). It does not write `app/index.html`: that file is not in the repo, and `scripts/build-site.sh` builds it from `plumb.html` for the live site. It refuses, and changes nothing, if the version is not greater than the current one or the text has an apostrophe, semicolon, backslash or double quote. The sim line that pins the version ("11: version and cache" in `app/sim.js`) is still yours to update.
+It sets `PLUMB_VERSION`, puts a dated note first in the changelog comment (the third part is optional and defaults to the subtitle), raises `APP_VERSION`, sets the `sw.js` cache to `plumb-v2.591.0` and the two addresses in `plumb.html` to `plumb.css?v=2.591.0` and `plumb.js?v=2.591.0` (so a new page never opens with old styles or old code). The version lines themselves are at the top of `plumb.js`. It does not write `app/index.html`: that file is not in the repo, and `scripts/build-site.sh` builds it from `plumb.html` for the live site. It refuses, and changes nothing, if the version is not greater than the current one or the text has an apostrophe, semicolon, backslash or double quote. The sim line that pins the version ("11: version and cache" in `app/sim.js`) is still yours to update.
 
 `node scripts/rebumpVersion.js` is `npm run rebump` (see `CLAUDE.md`) with the new number fixed at main's next patch.
 
@@ -115,7 +117,7 @@ It sets `PLUMB_VERSION`, puts a dated note first in the changelog comment (the t
 `scripts/strengtheningRequired.js` is the check in `workflow-guard.yml` ("Fix needs a check") on every pull request. It turns Peter's rule "a fix gets a check that fails before and passes after" into a gate.
 
 - **What is a fix.** The title starts with Fix (any case; a version first is fine, as in `2.562.0: Fix Free crews search`) or the pull request has the label `fix`. A title like "K1, a credit reaches the server" is not a fix to the script, so put the word Fix first or add the label `fix` on a bug fix.
-- **Which fixes are gated.** Only a fix that changes `app/plumb.html` or `app/plumb.css`. A tooling fix, a pull request that is not a fix, and a push (it has no title or label) are skipped.
+- **Which fixes are gated.** Only a fix that changes `app/plumb.html`, `app/plumb.css` or `app/plumb.js`. A tooling fix, a pull request that is not a fix, and a push (it has no title or label) are skipped.
 - **What counts as a check.** At least one net new `t(` call in `app/sim.js` (new lines minus removed lines, so a moved or reworded line does not count, and neither does a comment or a check made always true such as `t('x', true)`), or at least one net new line of code (not blank, not a comment) in `app/breakit.js`, `app/moneyflows.js`, an `app/*test*` file, `functions/*.test.*` or any `scripts/**/*.test.*`.
 - **Not weaker.** `scripts/weakenedTests.js` must also say the change did not weaken any test file it knows (fewer assertions or cases, a test switched off, a looser number).
 - **Limit.** It proves a check exists, not that it fails on the old code. Keep the before and after proof in the pull request body (the `.github/pull_request_template.md` line asks for it). It also reads text only and cannot judge how good a check is.

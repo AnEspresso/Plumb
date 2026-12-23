@@ -1,7 +1,7 @@
-/* Mutation test of the app's ledger (the functions listed in money-checks/ledger.cjs, inside app/plumb.html): Stryker
+/* Mutation test of the app's ledger (the functions listed in money-checks/ledger.cjs, inside app/plumb.js): Stryker
    plants one bug at a time in those functions only and runs the money flows on the real app (app/moneyflows.js).
    A planted bug the flows do not catch "survives" and is listed by money-checks/mutation-report.cjs. Report only: a low
-   score does not fail CI. The page itself is never changed; Stryker works on a copy in its sandbox.
+   score does not fail CI. The app itself is never changed; Stryker works on a copy in its sandbox.
    Run: npx stryker run money-checks/stryker.ledger.mjs   (reports: $MONEY_REPORTS, default <tmp>/money-mutation) */
 import os from 'os';
 import path from 'path';
@@ -15,7 +15,7 @@ export default {
      about 10 s a run instead of 20, and no 45 s Stryker timeouts */
   commandRunner: { command: 'MONEY_TICK=5 MONEY_QUIET=5 MONEY_SETTLE_MAX=600 MONEY_BAIL=1 MONEY_DEADLINE_MS=45000 node app/moneyflows.js' },
   mutate: process.env.MONEY_LEDGER_ONLY ? mutateRanges().filter(r => process.env.MONEY_LEDGER_ONLY.split(',').some(x => r === x)) : mutateRanges(),
-  ignorePatterns: ['**', '!app/plumb.html', '!app/plumb.css', '!app/appfile.js', '!app/moneyflows.js', '!scripts/netfake.cjs', '!functions/lib/**', '!package.json'],
+  ignorePatterns: ['**', '!app/plumb.html', '!app/plumb.css', '!app/plumb.js', '!app/appfile.js', '!app/moneyflows.js', '!scripts/netfake.cjs', '!functions/lib/**', '!package.json'],
   /* text in these functions is screen wording, which the copy checks own; the money is in the numbers and the logic */
   mutator: { excludedMutations: ['StringLiteral'] },
   coverageAnalysis: 'off',

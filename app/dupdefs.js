@@ -1,6 +1,6 @@
 /* dupdefs.js (2.580.0): one name, one top-level definition.
  *
- * The app's inline <script>s share one global scope. In a classic script a second top-level `function x(){}` silently
+ * The app's scripts (the blocks of app/plumb.js, put back into the page) share one global scope. In a classic script a second top-level `function x(){}` silently
  * replaces the first (the LAST one wins), so the earlier copy is dead code that still reads as if it ran. 2.579.0 had
  * updateHeader, refreshWx and wxPaint twice each; the earlier updateHeader lacked the house-switcher repaint.
  * This check FAILS when, across all inline scripts of the page:
@@ -15,12 +15,13 @@
  *      const or let, or a var sharing a lexical name, is a SyntaxError ("already been declared"). V8 does not flag
  *      var + var; the tokenizer does.
  * No dependencies (runs in CI's ritual job through sim.js, and on its own):
- *   node dupdefs.js [file ...]          default: plumb.html next to this file
+ *   node dupdefs.js [file ...]          default: plumb.html next to this file, with its code (plumb.js) back inside it
  * Exit 1 on a duplicate (or when the two readers disagree). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { pageSource } = require('./appfile.js');
 
 /* inline classic scripts: no src, no non-JS type */
 function inlineScripts(html) {
@@ -239,7 +240,7 @@ function scan(html) {
 
 function report(file, r) {
   const lines = [];
-  lines.push(file + ': ' + r.scripts + ' inline scripts, ' + r.decls.length + ' top-level declarations');
+  lines.push(file + ' (with plumb.css and plumb.js put back in it, so a line number is a line of that whole page): ' + r.scripts + ' scripts, ' + r.decls.length + ' top-level declarations');
   r.dups.forEach(a => {
     lines.push('DUPLICATE ' + a[0].name + ' (the last one is the live one):');
     a.forEach(d => lines.push('  line ' + d.line + '  ' + d.kind + '  ' + d.text.slice(0, 110)));
@@ -262,7 +263,7 @@ if (require.main === module) {
   const list = files.length ? files : ['plumb.html'].map(f => path.join(__dirname, f));
   let bad = false;
   list.forEach(f => {
-    const r = scan(fs.readFileSync(f, 'utf8'));
+    const r = scan(pageSource(f));
     console.log(report(path.relative(process.cwd(), f) || f, r));
     if (r.dups.length || r.disagree.length || r.v8.error || (!warnUnused && r.newUnused.length)) bad = true;
   });

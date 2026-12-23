@@ -1,7 +1,7 @@
 'use strict';
 /* scripts/ledger-props.test.js: property tests for the money ledger (integer cents; audit section 2.4, target 2).
 
-   The ledger functions are copied out of app/plumb.html by money-checks/ledger.cjs (the same extraction the type check
+   The ledger functions are copied out of app/plumb.js by money-checks/ledger.cjs (the same extraction the type check
    and the mutation test use), with the few page helpers they call, and run in a sandbox. fast-check makes up 1,000 random
    cases for each promise:
 
@@ -33,7 +33,7 @@ const box = {
   invOverdue: () => false,
 };
 vm.createContext(box);
-vm.runInContext(spans.map(s => s.text).join('\n\n'), box, { filename: 'ledger-from-plumb.html' });
+vm.runInContext(spans.map(s => s.text).join('\n\n'), box, { filename: 'ledger-from-plumb.js' });
 const L = box;
 
 /* ---------- generators ---------- */
@@ -178,5 +178,5 @@ for (const [name, p] of PROPS) {
       '\n  ' + String((r.errorInstance && r.errorInstance.message) || r.error || '').slice(0, 800));
   } else console.log('ok   ' + name + ' (' + r.numRuns + ' random cases, seed ' + r.seed + ')');
 }
-console.log('ledger-props: ' + (bad ? 'FAIL, ' + bad + ' of ' + PROPS.length + ' broken' : 'PASS, ' + PROPS.length + ' properties on ' + spans.length + ' functions from app/plumb.html'));
+console.log('ledger-props: ' + (bad ? 'FAIL, ' + bad + ' of ' + PROPS.length + ' broken' : 'PASS, ' + PROPS.length + ' properties on ' + spans.length + ' functions from app/plumb.js'));
 process.exit(bad ? 1 : 0);
