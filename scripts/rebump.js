@@ -4,8 +4,8 @@
  * Clears a version clash with main in one deterministic step, so a catch-up after another app pull request merged is a
  * command and not a whole Claude rebuild run.
  *
- * Why (12/20/2026): every app pull request runs npm run bump, which rewrites the same five lines (PLUMB_VERSION and its
- * changelog comment, APP_VERSION, SW_CACHE_EXPECTED in app/plumb.html, CACHE in app/sw.js, SIM_VERSION in app/sim.js).
+ * Why (12/20/2026): every app pull request runs npm run bump, which rewrites the same six lines (PLUMB_VERSION and its
+ * changelog comment, APP_VERSION, SW_CACHE_EXPECTED and the plumb.css link in app/plumb.html, CACHE in app/sw.js, SIM_VERSION in app/sim.js).
  * So after any app merge, every other open app pull request conflicts with main on those lines, even when the real work
  * does not overlap, and a stacked pull request conflicts too once the one under it is squashed in (both sides changed the
  * same line to different versions). Overnight on 12/19 to 12/20 that cost six full rebuild runs. The lines are pure
@@ -36,7 +36,7 @@ const { VERSION_RE, PLUMB_VERSION_RE, cmpVersion, plumbVersion } = require('./li
 
 const RELEASE_FILES = ['app/plumb.html', 'app/sw.js', 'app/sim.js'];
 /* The lines npm run bump owns. A conflict block that differs only on these is bookkeeping, never real work. */
-const RELEASE_LINE = /const (PLUMB_VERSION|APP_VERSION|SW_CACHE_EXPECTED|SIM_VERSION)\s*=|const CACHE = 'plumb-v/;
+const RELEASE_LINE = /const (PLUMB_VERSION|APP_VERSION|SW_CACHE_EXPECTED|SIM_VERSION)\s*=|const CACHE = 'plumb-v|<link rel="stylesheet" href="plumb\.css\?v=/;
 const isRelease = (l) => RELEASE_LINE.test(l);
 
 /* Splits text with conflict markers into plain text and blocks. Handles the merge and diff3/zdiff3 styles. */

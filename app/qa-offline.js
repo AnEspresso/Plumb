@@ -6,6 +6,7 @@
  *      no-store, so they never sit in the ordinary web cache: that is the phone having dropped them. Only the worker can
  *      have kept them.
  *   2. No signal, open again. Expect `typeof firebase !== 'undefined'` (the scripts came from the worker's cache).
+ *      The app's styles (plumb.css, its own file since #467) must be there too: a page with no styles is no use on a jobsite.
  *   3. The phone drops the worker's copies too, and the app opens with no signal: no scripts. Then the signal comes
  *      back: the page reloads by itself once and has the scripts (before C5 it stayed unsynced until closed fully).
  *
@@ -58,6 +59,11 @@ async function offlineBootCheck(browserType,port){
     t('first open with no signal (web cache cleared, worker cache kept): typeof firebase !== "undefined"',off!=='undefined'&&onl===false,
       JSON.stringify({firebase:off,onLine:onl}));
 
+    const look=await js(`(async function(){const l=document.querySelector('link[href^="plumb.css"]');const s=getComputedStyle(document.documentElement);
+      return {saved:!!(l&&await caches.match(l.href)),tap:s.getPropertyValue('--tap').trim(),paper:getComputedStyle(document.body).backgroundColor};})()`);
+    t('first open with no signal: the app keeps its styles (the worker saved the exact plumb.css the page asks for)',
+      look.saved&&look.tap==='48px'&&look.paper!=='rgba(0, 0, 0, 0)',JSON.stringify(look));
+
     /* 3 · the phone dropped the worker's copies as well: open with no signal, then the signal comes back */
     await js(`(async function(){for(const k of await caches.keys()){const c=await caches.open(k);
       for(const r of await c.keys())if(/gstatic\\.com\\/firebasejs\\//.test(r.url))await c.delete(r);}return true;})()`);
@@ -83,14 +89,14 @@ module.exports={offlineBootCheck};
 /* alone, locally: node qa-offline.js */
 if(require.main===module){
   const http=require('http'),fs=require('fs'),path=require('path');
-  const {servedFile}=require('./appfile.js');
+  const {servedFile,contentType}=require('./appfile.js');
   const PORT=8133;
   const DIR=process.env.QA_OFFLINE_DIR||__dirname;
   (async()=>{
     const {webkit}=require('playwright');
     const srv=await new Promise(res=>{const s=http.createServer((req,resp)=>{
       const f=servedFile(DIR,decodeURIComponent(req.url.split('?')[0]).replace(/^\//,''));
-      resp.writeHead(200,{'Content-Type':path.extname(f)==='.js'?'text/javascript':'text/html'});resp.end(fs.readFileSync(f));});s.listen(PORT,()=>res(s));});
+      resp.writeHead(200,{'Content-Type':contentType(f)});resp.end(fs.readFileSync(f));});s.listen(PORT,()=>res(s));});
     const {results}=await offlineBootCheck(webkit,PORT);
     srv.close();
     const bad=results.filter(r=>!r.ok);

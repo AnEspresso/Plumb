@@ -1,5 +1,5 @@
 /* SitePlumb shared Refined Paper tokens: the one place the website, the legal pages and the packet page get their palette.
-   Taken from the app's Refined Paper :root in app/plumb.html. Imported by site.css, app/privacy.html, app/terms.html and
+   Taken from the app's Refined Paper :root in app/plumb.css. Imported by site.css, app/privacy.html, app/terms.html and
    app/p.html (scripts/build-site.sh copies this file next to site.css, so ../tokens.css works from /app/).
 
    Text rule (WCAG 4.5:1, audit M5): text uses --ink, --ink-2, --ink-3 and the -ink accents (--oak-ink, --clay-ink, --sage-ink).

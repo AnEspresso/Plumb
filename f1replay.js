@@ -118,7 +118,7 @@ function adapt(db, who, W) {
   return { collection: n => wColl(db.collection(n), n) };
 }
 
-const SRC = fs.readFileSync(path.join(__dirname, 'app/plumb.html'), 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
+const SRC = require('./app/appfile.js').pageSource().replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
 async function phone(env, opt) {
   const W = []; W.inflight = 0; W.last = Date.now();
   const dom = new JSDOM(opt.src || SRC, { runScripts: 'dangerously', url: 'https://sim.test/', pretendToBeVisual: true,

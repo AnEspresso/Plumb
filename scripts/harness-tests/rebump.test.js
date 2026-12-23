@@ -36,7 +36,7 @@ const tmps = [];
 /* ---- a tiny app with the real release-line shapes, release lines far apart as in app/plumb.html ---- */
 const filler = (tag) => Array.from({ length: 6 }, (_, k) => `// ${tag} filler ${k}`).join('\n');
 const plumbSrc = (v, sub, notes, appv, workA, workB) => [
-  '<!doctype html><script>',
+  `<!doctype html><link rel="stylesheet" href="plumb.css?v=${v}">`, filler('head'), '<script>',
   `const PLUMB_VERSION='${v} - ${sub}';   /* ${notes} */`,
   filler('a'), workA, filler('b'), workB, filler('c'),
   `const APP_VERSION=${appv};          /* build number (epoch ms), AnEspresso-style */`,

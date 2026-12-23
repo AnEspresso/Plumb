@@ -16,7 +16,7 @@ let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) { fails++; if (extra) console.log('       ' + extra); } };
 
 /* ---- fixture: a tiny app with the same shapes as the real files ---- */
-const plumb = (v, sub, appv, swv) => `<!doctype html><script>\nconst PLUMB_VERSION='${v} - ${sub}';   /* 12/14: ${v}: ${sub}. 12/13: 2.0.0: older note. */\nconst APP_VERSION=${appv};          /* build number (epoch ms), AnEspresso-style */\nconst SW_CACHE_EXPECTED='plumb-v${swv || v}';     /* keep in sync with sw.js CACHE on each deploy */\nfoo();\n</script>`;
+const plumb = (v, sub, appv, swv) => `<!doctype html><link rel="stylesheet" href="plumb.css?v=${v}"><script>\nconst PLUMB_VERSION='${v} - ${sub}';   /* 12/14: ${v}: ${sub}. 12/13: 2.0.0: older note. */\nconst APP_VERSION=${appv};          /* build number (epoch ms), AnEspresso-style */\nconst SW_CACHE_EXPECTED='plumb-v${swv || v}';     /* keep in sync with sw.js CACHE on each deploy */\nfoo();\n</script>`;
 const sw = (v) => `/* Plumb service worker\n   Bump CACHE when you ship a new build so clients update. */\nconst CACHE = 'plumb-v${v}';\nconst SHELL = ['./'];\n`;
 const files = (v, sub, appv, extra) => Object.assign({ 'app/plumb.html': plumb(v, sub, appv), 'app/sw.js': sw(v) }, extra || {});
 const run = (base, head, changed) => check({ changed, base, head });
@@ -27,7 +27,7 @@ const edited = (f) => Object.assign({}, f, { 'app/plumb.html': f['app/plumb.html
 const APP_CHANGED = ['app/plumb.html', 'app/sw.js'];
 
 /* ---- which files count ---- */
-t('shipped app files are recognised', ['app/plumb.html', 'app/sw.js', 'app/p.html', 'app/p-es.js', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/tour-audio/a.mp3'].every(isShipped));
+t('shipped app files are recognised', ['app/plumb.html', 'app/plumb.css', 'app/sw.js', 'app/p.html', 'app/p-es.js', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/tour-audio/a.mp3'].every(isShipped));
 t('test and tooling files under app/ are not shipped', !['app/sim.js', 'app/qa.js', 'app/qa-smoke.js', 'app/breakit.js', 'app/moneyflows.js', 'app/dupdefs.js', 'app/subfilter.js', 'app/package.json', 'app/node_modules', 'app/qa-baseline/x.png', 'app/tour-kit/x.md', 'app/restore-2.319.0-full-site/plumb.html', 'scripts/a.js', 'README.md'].some(isShipped));
 
 t('app/index.html is not a shipped source file (the build makes it from plumb.html)', !isShipped('app/index.html'));
@@ -116,6 +116,7 @@ t('bump raises APP_VERSION', /const APP_VERSION=1800169200000;/.test(rd(d, 'app/
 t('bump sets the sw.js cache tag', /const CACHE = 'plumb-v2\.591\.0';/.test(rd(d, 'app/sw.js')));
 t('bump sets SW_CACHE_EXPECTED in plumb.html to the same cache tag', /const SW_CACHE_EXPECTED='plumb-v2\.591\.0';/.test(rd(d, 'app/plumb.html')), rd(d, 'app/plumb.html').split('\n')[3]);
 t('bump writes no app/index.html (the site build makes it from plumb.html)', !fs.existsSync(path.join(d, 'app/index.html')) && res.files.join() === 'app/plumb.html,app/sw.js', JSON.stringify(res.files));
+t('bump points the styles link at the new release', /<link rel="stylesheet" href="plumb\.css\?v=2\.591\.0">/.test(rd(d, 'app/plumb.html')), rd(d, 'app/plumb.html').split('\n')[0]);
 t('what bump wrote passes the check against the old files', run(BASE, { 'app/plumb.html': rd(d, 'app/plumb.html'), 'app/sw.js': rd(d, 'app/sw.js') }, APP_CHANGED).ok === true);
 t('the rest of plumb.html is untouched', rd(d, 'app/plumb.html').endsWith('foo();\n</script>'));
 
@@ -139,6 +140,18 @@ for (const v of ['2.590.0', '2.589.0', '2.5.0', 'banana', '2.591', '2.591.0.1', 
 }
 
 /* a sw.js it cannot read stops everything, nothing half-written */
+/* #467: the styles are their own file, linked with the release number. A stale number shows the new page in the old styles. */
+const staleStyles = Object.assign({}, GOOD, { 'app/plumb.html': GOOD['app/plumb.html'].replace('plumb.css?v=2.591.0', 'plumb.css?v=2.590.0') });
+r = run(BASE, staleStyles, APP_CHANGED);
+t('bumped but the styles link still names the last release fails', r.ok === false && r.reasons.some((x) => /plumb\.css\?v=2\.590\.0/.test(x) && /2\.591\.0/.test(x)), JSON.stringify(r));
+r = run(BASE, Object.assign({}, GOOD, { 'app/plumb.html': GOOD['app/plumb.html'].replace(/<link[^>]*>/, '') }), APP_CHANGED);
+t('a plumb.html that links no styles fails (never a quiet pass)', r.ok === false && r.reasons.some((x) => /styles link/.test(x)), JSON.stringify(r));
+r = run(BASE, BASE, ['app/plumb.css']);
+t('a change to the styles alone still needs a new version', r.ok === false && r.reasons.some((x) => /plumb\.css/.test(x) && /not greater/.test(x)), JSON.stringify(r));
+d = mk(Object.assign({}, BASE, { 'app/plumb.html': BASE['app/plumb.html'].replace(/<link[^>]*>/, '') }));
+res = bump({ root: d, version: '2.591.0', subtitle: 'x', now: NOW });
+t('bump refuses a plumb.html with no styles link and writes nothing', res.ok === false && /styles link/.test(res.error) && rd(d, 'app/sw.js') === BASE['app/sw.js'], JSON.stringify(res));
+
 /* a plumb.html with no SW_CACHE_EXPECTED line stops everything too */
 d = mk(Object.assign({}, BASE, { 'app/plumb.html': BASE['app/plumb.html'].replace(/const SW_CACHE_EXPECTED=[^\n]*\n/, '') }));
 res = bump({ root: d, version: '2.591.0', subtitle: 'Text', now: NOW });

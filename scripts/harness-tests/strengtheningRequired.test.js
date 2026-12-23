@@ -21,6 +21,8 @@ const status = (r) => r.skipped ? 'skipped' : (r.ok ? 'pass' : 'fail');
 /* ---- the three diffs the brief asks for ---- */
 const noTest = run({ diff: APP });
 t('a fix that changes plumb.html with no new check fails', status(noTest) === 'fail' && /add a check/i.test(noTest.reasons.join(' ')), JSON.stringify(noTest));
+const cssOnly = run({ diff: section('app/plumb.css', "-.btn{min-height:40px;}\n+.btn{min-height:48px;}\n") });
+t('a fix that changes only the app styles (plumb.css) with no new check fails too', status(cssOnly) === 'fail', JSON.stringify(cssOnly));
 const withT = run({ diff: APP + SIM_NEW });
 t('a fix with a new t( line in sim.js passes', status(withT) === 'pass', JSON.stringify(withT));
 const notFix = run({ title: 'Add a house photo to the packet', diff: APP });

@@ -17,6 +17,7 @@
 const {JSDOM}=require('jsdom');
 const fs=require('fs');
 const path=require('path');
+const {pageSource}=require('./appfile.js');
 
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
@@ -36,7 +37,7 @@ function workerCdnUrls(sw){
 
 async function run(opts){
   const file=opts.file,t=opts.t;
-  const SRC=fs.readFileSync(file,'utf8');
+  const SRC=pageSource(file);
   const SW=fs.readFileSync(path.join(path.dirname(file),'sw.js'),'utf8');
 
   /* 1 · the worker saves the scripts at install, not only on a second open with signal */

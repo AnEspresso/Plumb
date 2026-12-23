@@ -32,6 +32,8 @@ t('the built app/index.html exists', fs.existsSync(built));
 t('the built app/index.html is byte for byte app/plumb.html', fs.existsSync(built) && Buffer.compare(fs.readFileSync(built), fs.readFileSync(src)) === 0);
 t('the built app/plumb.html is still served too', fs.existsSync(path.join(out, 'app', 'plumb.html')) && Buffer.compare(fs.readFileSync(path.join(out, 'app', 'plumb.html')), fs.readFileSync(src)) === 0);
 
+t('the built site serves the app styles (app/plumb.css), byte for byte', fs.existsSync(path.join(out, 'app', 'plumb.css')) && Buffer.compare(fs.readFileSync(path.join(out, 'app', 'plumb.css')), fs.readFileSync(path.join(ROOT, 'app', 'plumb.css'))) === 0);
+
 /* every path the Publish site live check expects to answer 200 maps to a built file (a folder URL serves its index.html) */
 const pages = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'pages.yml'), 'utf8');
 const m = /for p in ((?:\/\S*\s+)+?)do/.exec(pages);
