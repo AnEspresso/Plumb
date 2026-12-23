@@ -32,7 +32,7 @@ const { applyClaimToSite } = require('./functions/lib/claimStamp.js');
 const RULES = process.env.RULES_FILE || 'firestore.rules';
 const NEWRULES = (process.env.RULES_LABEL || 'new') === 'new';
 const APP = process.env.APP_INDEX || path.join(__dirname, 'app/plumb.html');
-const SRC = fs.readFileSync(APP, 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
+const SRC = require('./app/appfile.js').pageSource(APP).replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
 const APPV = String((SRC.match(/PLUMB_VERSION='([^' ]*)/) || [])[1] || '?');
 const OLDAPP = !/function noteNewId\(/.test(SRC);   /* an app from before 2.576.0 */
 const OLD578 = !/function invKeepLoose\(/.test(SRC);   /* an app from before 2.578.0: the 2.578.0 section expects its bugs */

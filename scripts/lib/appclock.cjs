@@ -9,16 +9,14 @@
 
    boot({html}) -> window; run(window, ms) -> number of timers fired. The page file can be swapped (APP_HTML) so the same
    tests run on an old app or a planted bug. */
-const fs = require('fs');
-const path = require('path');
 const { JSDOM } = require('jsdom');
 
-const PAGE = path.join(__dirname, '..', '..', 'app', 'plumb.html');
+const { PAGE, pageSource } = require('../../app/appfile.js');
 const tick = () => new Promise(r => setImmediate(r));
 
 function boot(opts) {
   opts = opts || {};
-  const src = fs.readFileSync(opts.html || PAGE, 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
+  const src = pageSource(opts.html).replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
   const clk = { now: opts.start || Date.parse('2031-03-02T08:00:00Z'), seq: 0, q: new Map(), errs: [] };
   const dom = new JSDOM(src, { runScripts: 'dangerously', url: 'https://sim.test/', pretendToBeVisual: true,
     beforeParse(w) {

@@ -23,11 +23,10 @@
 const http=require('http');
 const fs=require('fs');
 const path=require('path');
-const {servedFile}=require('./appfile.js');
+const {servedFile,contentType}=require('./appfile.js');
 
 const ROOT=path.join(__dirname,'..');
 const PORT=8132;
-const TYPES={'.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};
 
 function serve(){
   return new Promise(res=>{
@@ -36,7 +35,7 @@ function serve(){
       let f;
       if(rel==='app'||rel.startsWith('app/'))f=servedFile(__dirname,rel.replace(/^app\/?/,''));
       else{f=path.join(ROOT,rel||'index.html');if(!f.startsWith(ROOT)||!fs.existsSync(f)||!fs.statSync(f).isFile())f=path.join(ROOT,'index.html');}
-      resp.writeHead(200,{'Content-Type':TYPES[path.extname(f)]||'text/html'});
+      resp.writeHead(200,{'Content-Type':contentType(f)});
       resp.end(fs.readFileSync(f));
     });
     srv.listen(PORT,()=>res(srv));

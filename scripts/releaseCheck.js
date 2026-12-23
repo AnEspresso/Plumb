@@ -4,12 +4,13 @@
  *   1. the version in app/plumb.html is greater than the base's;
  *   2. app/sw.js CACHE is plumb-v<that version>;
  *   3. app/plumb.html SW_CACHE_EXPECTED is that same plumb-v<version> (2.602.0 shipped with it one version behind
- *      and only the full sim caught it).
+ *      and only the full sim caught it);
+ *   4. app/plumb.html links plumb.css?v=<that version>, so a phone never opens the new page with the last release's styles.
  *
  * app/index.html is not committed. scripts/build-site.sh builds it from app/plumb.html and fails the build if the two differ
  * (tested by scripts/harness-tests/buildSite.test.js), so there is no copy here to compare.
  *
- * "Anything the phone downloads" is the same list scripts/build-site.sh copies into the site: the app pages,
+ * "Anything the phone downloads" is the same list scripts/build-site.sh copies into the site: the app pages, plumb.css,
  * manifest.json, sw.js and app/tour-audio/. Test and tooling files that live under app/ (sim.js, qa*.js,
  * breakit.js, moneyflows.js, dupdefs.js, subfilter.js, qa-baseline/, tour-kit/, restore-*, package.json)
  * never reach a phone, so a change to only those is skipped and passes.
@@ -20,9 +21,9 @@
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { cmpVersion, plumbVersion, swCache, swExpected } = require('./lib/release.js');
+const { cmpVersion, plumbVersion, swCache, swExpected, stylesVersion } = require('./lib/release.js');
 
-const SHIPPED_FILES = new Set(['app/plumb.html', 'app/p.html', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/sw.js']);
+const SHIPPED_FILES = new Set(['app/plumb.html', 'app/plumb.css', 'app/p.html', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/sw.js']);
 const isShipped = (f) => SHIPPED_FILES.has(String(f || '')) || String(f || '').startsWith('app/tour-audio/');
 
 const FIX = ' Run: npm run bump -- <new version> "<short subtitle>" and commit the two files it changes.';
@@ -50,6 +51,10 @@ function check({ changed, base, head }) {
   const expected = swExpected(plumb);
   if (expected == null) fail('app/plumb.html has no SW_CACHE_EXPECTED line in the form const SW_CACHE_EXPECTED=\'plumb-v<version>\';');
   else if (headV != null && expected !== 'plumb-v' + headV) fail(`app/plumb.html SW_CACHE_EXPECTED is ${expected} but it must be plumb-v${headV}, the same as sw.js CACHE.`);
+
+  const styles = stylesVersion(plumb);
+  if (styles == null) fail('app/plumb.html has no styles link in the form <link rel="stylesheet" href="plumb.css?v=<version>">');
+  else if (headV != null && styles !== headV) fail(`app/plumb.html links plumb.css?v=${styles} but it must be ?v=${headV}, or a phone keeps the old styles.`);
 
   if (plumb == null) fail('app/plumb.html is missing.');
 

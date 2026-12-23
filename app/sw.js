@@ -1,9 +1,13 @@
 /* Plumb service worker — caches the app shell for offline use.
    Bump CACHE when you ship a new build so clients update. */
-const CACHE = 'plumb-v2.700.0';
+const CACHE = 'plumb-v2.701.0';
+/* The page's styles. The page asks for plumb.css with its own release number on the end, and so does this list, so a new page
+   always gets its own styles and the copy saved for offline is the one it asks for. Sim and appCss.test.js check they match. */
+const STYLES = 'plumb.css?v=' + CACHE.replace('plumb-v', '');
 const SHELL = [
   './',
   'index.html',
+  STYLES,
   'p.html',
   '../tokens.css',
   'manifest.json',
@@ -93,6 +97,29 @@ self.addEventListener('fetch', e => {
       } catch (_) {
         return (await caches.match(req)) || (await caches.match('index.html'));
       }
+    })());
+    return;
+  }
+
+  // The page's styles: the saved copy of this release, else the network. If the network fails, or is still silent after the same
+  // 3.5 seconds the page itself gets, the last saved styles are far better than a blank page, and never index.html. A failed answer
+  // (a 404 while a release is going out) is never kept.
+  if (url.origin === location.origin && url.pathname.endsWith('/plumb.css')) {
+    e.respondWith((async () => {
+      const hit = await caches.match(req);
+      if (hit) return hit;
+      const net = fetch(req).then(res => {
+        if (!res.ok) throw new Error('styles answered ' + res.status);
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(req, copy)).catch(err => console.warn('[SitePlumb] styles not saved for offline yet', err && err.message));
+        return res;
+      });
+      const last = await caches.match(req, { ignoreSearch: true });
+      if (!last) return net;
+      return Promise.race([net, new Promise(r => setTimeout(() => r(last), 3500))]).catch(err => {
+        console.warn('[SitePlumb] using the last saved styles', err && err.message);
+        return last;
+      });
     })());
     return;
   }

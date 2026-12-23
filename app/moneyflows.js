@@ -25,8 +25,8 @@
    - alone: `node app/moneyflows.js` (exit 1 on any failure), used by .github/workflows/money.yml;
    - once per planted bug by Stryker (mutation/stryker.ledger.json), which mutates the ledger code in plumb.html.
    MONEY_APP=<file> picks the page (default app/plumb.html; sim.js passes plumb.html too). */
-const fs = require('fs');
 const path = require('path');
+const { pageSource } = require('./appfile.js');
 
 const ROOT = path.join(__dirname, '..');
 const pt = require(path.join(ROOT, 'functions', 'lib', 'paperTrail.js'));
@@ -39,7 +39,7 @@ const T0 = Date.UTC(2026, 11, 9, 15, 0, 0);   /* the fake server clock: one seco
 
 function boot(file) {
   const { JSDOM } = require('jsdom');
-  const src = fs.readFileSync(file, 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
+  const src = pageSource(file).replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
   return new Promise(res => {
     const dom = new JSDOM(src, { runScripts: 'dangerously', url: 'https://sim.test/', pretendToBeVisual: true,
       beforeParse(w) {

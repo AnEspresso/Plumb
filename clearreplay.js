@@ -28,7 +28,7 @@ const { applyClaimToSite } = require('./functions/lib/claimStamp.js');
 const RULES = process.env.RULES_FILE || 'firestore.rules';
 const NEWRULES = (process.env.RULES_LABEL || 'new') === 'new';
 const APP = process.env.APP_INDEX || path.join(__dirname, 'app/plumb.html');
-const SRC = fs.readFileSync(APP, 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
+const SRC = require('./app/appfile.js').pageSource(APP).replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
 const APPV = String((SRC.match(/PLUMB_VERSION='([^' ]*)/) || [])[1] || '?');
 const OLDAPP = !/function houseGonePaths\(/.test(SRC);   /* an app from before 2.580.0: the expectations are its bugs */
 const OUT = process.env.CLEAR_PROOF_DIR || path.join(__dirname, 'clear-proof');

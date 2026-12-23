@@ -5,7 +5,8 @@
  *   app/plumb.html  PLUMB_VERSION becomes '<version> - <subtitle>', a dated note is put first in the changelog
  *                   comment after it (the note defaults to the subtitle), and APP_VERSION (the build number)
  *                   goes up (never down: the later of the clock and the old number plus one hour), and
- *                   SW_CACHE_EXPECTED becomes plumb-v<version> (the sim and releaseCheck need it equal to the sw.js CACHE);
+ *                   SW_CACHE_EXPECTED becomes plumb-v<version> (the sim and releaseCheck need it equal to the sw.js CACHE), and
+ *                   the link to the styles becomes plumb.css?v=<version> (so a new page never opens with old styles);
  *   app/sw.js       CACHE becomes plumb-v<version>;
  *   app/sim.js      SIM_VERSION becomes '<version> - <subtitle>' when the file has that line (12/20/2026: the pin used to be
  *                   moved by hand, and a stale pin cost a whole fix run, #337 to #338). A copy without app/sim.js is fine.
@@ -18,7 +19,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { VERSION_RE, PLUMB_VERSION_RE, APP_VERSION_RE, CACHE_RE, SW_EXPECTED_RE, SIM_VERSION_RE, cmpVersion } = require('./lib/release.js');
+const { VERSION_RE, PLUMB_VERSION_RE, APP_VERSION_RE, CACHE_RE, SW_EXPECTED_RE, STYLES_LINK_RE, SIM_VERSION_RE, cmpVersion } = require('./lib/release.js');
 
 const HOUR = 3600000;
 
@@ -66,6 +67,7 @@ function bump({ root, version, subtitle, note, now }) {
   const am = APP_VERSION_RE.exec(plumb);
   if (!am) return fail('app/plumb.html has no APP_VERSION line');
   if (!SW_EXPECTED_RE.test(plumb)) return fail('app/plumb.html has no SW_CACHE_EXPECTED line in the form const SW_CACHE_EXPECTED=\'plumb-v<version>\';');
+  if (!STYLES_LINK_RE.test(plumb)) return fail('app/plumb.html has no styles link in the form <link rel="stylesheet" href="plumb.css?v=<version>">');
   if (!CACHE_RE.test(sw)) return fail('app/sw.js has no CACHE line in the form const CACHE = \'plumb-v<version>\';');
 
   const d = now instanceof Date ? now : new Date();
@@ -85,6 +87,7 @@ function bump({ root, version, subtitle, note, now }) {
   out = out.slice(0, at) + newLine + rest.slice(lineEnd);
   out = out.replace(APP_VERSION_RE, () => `const APP_VERSION=${build};`);
   out = out.replace(SW_EXPECTED_RE, () => `const SW_CACHE_EXPECTED='plumb-v${version}';`);
+  out = out.replace(STYLES_LINK_RE, () => `<link rel="stylesheet" href="plumb.css?v=${version}">`);
   const newSw = sw.replace(CACHE_RE, () => `const CACHE = 'plumb-v${version}';`);
 
   writeAtomic(plumbPath, out);

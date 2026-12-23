@@ -126,7 +126,7 @@ PAGES.forEach(name => {
     ['a host the page loads is dropped', swap(' https://fonts.googleapis.com', '')],
     ['the Firebase script host is dropped', swap(' https://www.gstatic.com', '')],
     ['the cloud functions host is dropped', swap(' https://us-central1-plumb-467a0.cloudfunctions.net', '')],
-    ['tag moved after the first style', good.replace(tag, '').replace('<style>', tag + '<style>')],
+    ['tag moved after the first stylesheet', good.replace(tag, '').replace(/<link\b[^>]*rel="stylesheet">/, (l) => l + tag)],
   ];
   cases.forEach(([label, html]) => t('checker rejects: ' + label, problems(html).length > 0));
 }

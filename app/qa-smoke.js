@@ -13,7 +13,7 @@ const {webkit,firefox}=require('playwright');
 const http=require('http');
 const fs=require('fs');
 const path=require('path');
-const {servedFile}=require('./appfile.js');
+const {servedFile,contentType}=require('./appfile.js');
 const {stepLineCheck}=require('./qa-stepline.js');
 const {tapSizeCheck}=require('./qa-tapsize.js');
 const {copyPolishCheck}=require('./qa-copy.js');
@@ -32,7 +32,7 @@ function serve(){
   return new Promise(res=>{
     const srv=http.createServer((req,resp)=>{
       const f=servedFile(__dirname,decodeURIComponent(req.url.split('?')[0]).replace(/^\//,''));
-      resp.writeHead(200,{'Content-Type':path.extname(f)==='.js'?'text/javascript':'text/html'});
+      resp.writeHead(200,{'Content-Type':contentType(f)});
       resp.end(fs.readFileSync(f));
     });
     srv.listen(PORT,()=>res(srv));

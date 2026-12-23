@@ -14,10 +14,8 @@
  * A new screen, sheet or door is covered the day it ships: nothing here names a screen.
  */
 const {JSDOM}=require('jsdom');
-const fs=require('fs');
-const path=require('path');
-
-const SRC=fs.readFileSync(path.join(__dirname,'plumb.html'),'utf8')
+const {pageSource}=require('./appfile.js');
+const SRC=pageSource()
   .replace('</body>','<script>window.$eval=c=>eval(c);</script></body>');
 const DEPTH=2;
 /* never tapped: ends the session, deletes, resets the example, leaves the app or starts the tour */

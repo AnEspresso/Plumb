@@ -3,7 +3,7 @@
  * is not late yet and a crew "Waiting" pill read in ink (--attn). When everything is red, nothing is, and a homeowner looking
  * over the builder's shoulder sees a wall of alarms.
  *
- * This is the clay-usage check. It reads the CSS and the Money row in app/plumb.html and fails when
+ * This is the clay-usage check. It reads the CSS (app/plumb.css) and the Money row in app/plumb.html and fails when
  *   - a normal-state selector (the list below: the book card count, rail and pill, the house sheet "still need you" strip and
  *     "Still open" head, the next-up aside, the crew Waiting pill) takes clay again, or goes missing from the CSS,
  *   - the Money "$ due" aside turns clay without an overdue invoice behind it,
@@ -11,8 +11,7 @@
  * A new normal state that must stay out of clay goes in NORMAL. Pure Node, no network. Run: node scripts/harness-tests/clayUsage.test.js
  */
 'use strict';
-const fs = require('fs');
-const path = require('path');
+const { pageSource } = require('../../app/appfile.js');
 
 let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label + (ok || extra === undefined ? '' : '  -> ' + extra)); if (!ok) fails++; };
@@ -45,7 +44,7 @@ const NORMAL_ANYWHERE = [/\.ov-open(?![\w-])(?!\.clean)/, /\.ov-hero(?![\w-])(?!
 /* The real alerts keep clay. */
 const ALERT = ['.is-blocked', '.is-overdue', '.inv-chip.overdue', '.pkt-due.over'];
 
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'plumb.html'), 'utf8');
+const html = pageSource();
 const css = (html.match(/<style[^>]*>[\s\S]*?<\/style>/g) || []).join('\n').replace(/<\/?style[^>]*>/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
 /* Flat rule list: a @media wrapper is skipped, its inner rules are read one by one. */

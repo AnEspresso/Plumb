@@ -23,7 +23,7 @@ const puppeteer=require('puppeteer');
 const http=require('http');
 const fs=require('fs');
 const path=require('path');
-const {servedFile}=require('./appfile.js');
+const {servedFile,contentType}=require('./appfile.js');
 const {PNG}=require('pngjs');
 const pixelmatch=require('pixelmatch').default||require('pixelmatch');
 const {tourTargetCheck}=require('./qa-tourtargets.js');
@@ -80,8 +80,7 @@ function serve(root,port){
       if(clean==='/tokens.css'){resp.writeHead(200,{'Content-Type':'text/css'});resp.end(fs.readFileSync(path.join(__dirname,'..','tokens.css')));return;}
       if(clean.startsWith('/app')){resp.writeHead(200,{'Content-Type':'text/html'});resp.end('<!doctype html><title>app stub</title>app stub');return;}
       const f=servedFile(root,clean.replace(/^\//,''));
-      const ext=path.extname(f);
-      resp.writeHead(200,{'Content-Type':ext==='.js'?'text/javascript':ext==='.css'?'text/css':ext==='.json'?'application/json':'text/html'});
+      resp.writeHead(200,{'Content-Type':contentType(f)});
       resp.end(fs.readFileSync(f));
     });
     srv.listen(port,()=>res(srv));

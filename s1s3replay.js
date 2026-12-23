@@ -33,7 +33,7 @@ const { applyClaimToSite } = require('./functions/lib/claimStamp.js');
 const RULES = process.env.RULES_FILE || 'firestore.rules';
 const NEWRULES = (process.env.RULES_LABEL || 'new') === 'new';
 const APP = process.env.APP_INDEX || path.join(__dirname, 'app/plumb.html');
-const SRC = fs.readFileSync(APP, 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
+const SRC = require('./app/appfile.js').pageSource(APP).replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
 const APPV = String((SRC.match(/PLUMB_VERSION='([^' ]*)/) || [])[1] || '?');
 const OLDAPP = !/function ownRecStamp\(/.test(SRC);   /* an app from before 2.575.0 */
 const NUM4 = /function noteNewId\(/.test(SRC);         /* 2.576.0: one note numberer; a crew or homeowner phone never writes the house record for a note */

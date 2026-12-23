@@ -143,7 +143,7 @@ function adapt(db, who, W) {
   return { collection: n => wColl(db.collection(n), n) };
 }
 
-const SRC = fs.readFileSync(path.join(__dirname, 'app/plumb.html'), 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
+const SRC = require('./app/appfile.js').pageSource().replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
 async function phone(env, opt) {
   const W = []; W.inflight = 0; W.last = Date.now();
   const dom = new JSDOM(opt.src || SRC, { runScripts: 'dangerously', url: 'https://sim.test/', pretendToBeVisual: true,
@@ -199,7 +199,7 @@ function moneyOf(ph, role) {
 
   /* ---- truth: the 2.462.0 house fully in memory (every money field where 2.462 had it) ---- */
   /* truth runs on the 2.462.0 app (F2_OLD_INDEX), or this one if not given */
-  const SRC_OLD = process.env.F2_OLD_INDEX ? fs.readFileSync(process.env.F2_OLD_INDEX, 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>') : SRC;
+  const SRC_OLD = process.env.F2_OLD_INDEX ? require('./app/appfile.js').pageSource(process.env.F2_OLD_INDEX).replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>') : SRC;
   log('truth app: ' + (process.env.F2_OLD_INDEX ? process.env.F2_OLD_INDEX : 'this app'));
   const truthPh = await (async () => {
     const dom = new JSDOM(SRC_OLD, { runScripts: 'dangerously', url: 'https://sim.test/', pretendToBeVisual: true,
