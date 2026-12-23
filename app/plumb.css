@@ -1149,15 +1149,13 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
     .chip{min-height:var(--tap);padding:0 var(--s-4);}
     #fieldKindChips .chip{padding:0 var(--s-1);}
   }
-  /* 2.569.0: even spacing. Gap is the shared .chips gap (8px). Phones narrower than 430px wrap 3 + 2 so a word never spills out of its chip (M2: Damage and Decision are 65px and 66px words, a 390px row gives each chip 60px); 430px and up keep one even row. */
-  #fieldKindChips{flex-wrap:wrap;}
+  /* #474: two labeled groups, House log (Note, Decision) and Open items (Leak, Damage, Punch). The groups stack, each is one even row of 48px chips that wraps at large text sizes so a word never spills out of its chip. The gap is the shared .chips gap (8px). */
+  #fieldKindChips{flex-direction:column;flex-wrap:nowrap;}
+  #fieldKindChips .fn-kgroup+.fn-kgroup{margin-top:var(--s-3);}
+  #fieldKindChips .fn-kgl{font-size:var(--t-xs);font-weight:800;color:var(--ink-2);margin:0 var(--s-1) var(--s-1);}
+  #fieldKindChips .fn-kgrow{display:flex;flex-wrap:wrap;gap:8px;}
   #fieldKindChips .chip{flex:1 1 28%;min-width:0;padding:0 var(--s-1);font-size:var(--t-sm);text-align:center;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;line-height:1;}
-  @media (min-width:430px){
-    #fieldKindChips{flex-wrap:nowrap;}
-    #fieldKindChips .chip{flex:1 1 0;padding:0;}
-  }
-  html[data-ts="l"] #fieldKindChips,html[data-ts="xl"] #fieldKindChips{flex-wrap:wrap;}
-  html[data-ts="l"] #fieldKindChips .chip,html[data-ts="xl"] #fieldKindChips .chip{flex:1 1 28%;}
+  html[data-ts="l"] #fieldKindChips .chip,html[data-ts="xl"] #fieldKindChips .chip{flex:1 1 40%;}
   .ppl-gate{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;width:100%;padding:var(--s-3) 0;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;}
   .ppl-gate .si{flex:1;min-width:0;}
   .ppl-gate .n{font-weight:650;font-size:var(--t-md);}
@@ -2998,8 +2996,7 @@ body.own #sheet .sub{font-size:var(--t-md);color:var(--ink-2);}
 body.own #sheet .field-k{font-size:var(--t-sm);font-weight:700;color:var(--ink-2);display:flex;align-items:center;}
 body.own #sheet .fn-i{color:var(--ink-2);}
 body.own #sheet .fn-hint{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:var(--t-md);color:var(--ink-2);}
-html[data-ts="l"] body.own #fieldKindChips,html[data-ts="xl"] body.own #fieldKindChips{flex-wrap:wrap;}
-html[data-ts="l"] body.own #fieldKindChips .chip,html[data-ts="xl"] body.own #fieldKindChips .chip{flex:1 1 28%;}
+html[data-ts="l"] body.own #fieldKindChips .chip,html[data-ts="xl"] body.own #fieldKindChips .chip{flex:1 1 40%;}
 body.own #sheet .ti,body.own #sheet .sheet-select{background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;color:var(--ink);}
 body.own #sheet .photo-drop{background:#fff;border:1.5px dashed var(--ov-edge);border-radius:16px;}
 body.own #sheet .photo-drop .t{font-size:var(--t-md);font-weight:600;color:var(--ink-2);}
