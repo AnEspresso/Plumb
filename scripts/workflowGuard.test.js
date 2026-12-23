@@ -1572,6 +1572,12 @@ t('self-test: the shard runner and the matrix disagreeing is caught',
 t('self-test: dropping the npm cache from the sim job is caught',
   qaBreak("with: { node-version: '22', cache: 'npm' }\n\n      # The sim needs", "with: { node-version: '22' }\n\n      # The sim needs").some((p) => /npm cache/.test(p)));
 
+/* qa.yml concurrency (issue 465): superseded branch runs are cancelled; a main run is never cancelled or dropped. */
+const qaQueueOk = (src) => /^concurrency:\n  group: qa-\$\{\{ github\.ref == 'refs\/heads\/main' && github\.run_id \|\| github\.ref \}\}\n  cancel-in-progress: \$\{\{ github\.ref != 'refs\/heads\/main' \}\}$/m.test(src.replace(/\r\n/g, '\n'));
+t('qa.yml cancels superseded branch runs and never cancels or drops a main run', qaQueueOk(qaSrc));
+t('self-test: a qa.yml that cancels main runs is caught', !qaQueueOk(qaSrc.replace("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}", 'cancel-in-progress: true')));
+t('self-test: a qa.yml where main runs share one group is caught', !qaQueueOk(qaSrc.replace("github.ref == 'refs/heads/main' && github.run_id || ", '')));
+
 /* claude-queue.yml: the long-run engine; the second of the only two workflows that start a Claude run. */
 const cqPath = path.join(dir, 'claude-queue.yml');
 const cqSrc = fs.existsSync(cqPath) ? fs.readFileSync(cqPath, 'utf8') : '';

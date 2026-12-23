@@ -43,21 +43,33 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
+      # Runs before the browser install, so a missing sign-in fails in seconds. Each walk lists only what its script
+      # reads (scripts/harness-tests/liveWalkSecrets.test.js holds this list to the scripts).
+      - name: Check the sign-ins this walk needs
+        env:
+          WALK: ${{ inputs.walk }}
+        run: |
+          need="QA_APPCHECK_DEBUG_TOKEN QA_EMAIL QA_PASSWORD QA_HOME_EMAIL QA_HOME_PASSWORD QA_SUB_EMAIL QA_SUB_PASSWORD"
+          case "$WALK" in
+            book-walk|ink-the-book) need="$need QA_TEAM_EMAIL QA_TEAM_PASSWORD" ;;
+            whole-book|all) need="$need QA_TEAM_EMAIL QA_TEAM_PASSWORD QA_PACKET_URL" ;;
+            rules-time-off-walk) ;;
+            *) echo "Unknown walk: $WALK"; exit 1 ;;
+          esac
+          missing=""
+          for v in $need; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "Missing GitHub Actions secrets for $WALK (repo Settings > Secrets and variables > Actions):"
+            for v in $missing; do echo "  - $v"; done
+            exit 1
+          fi
       - name: Install Playwright Chromium
         run: |
           mkdir -p /tmp/pw && (cd /tmp/pw && npm init -y >/dev/null && npm i --no-audit --no-fund playwright >/dev/null)
           ln -sfn /tmp/pw/node_modules node_modules
           npx --prefix /tmp/pw playwright install --with-deps chromium
-      - name: Check the sign-ins are set
-        run: |
-          missing=""
-          for v in QA_APPCHECK_DEBUG_TOKEN QA_EMAIL QA_PASSWORD QA_TEAM_EMAIL QA_TEAM_PASSWORD QA_HOME_EMAIL QA_HOME_PASSWORD QA_SUB_EMAIL QA_SUB_PASSWORD; do
-            [ -n "${!v}" ] || missing="$missing $v"
-          done
-          if [ "${{ inputs.walk }}" = "whole-book" ] || [ "${{ inputs.walk }}" = "all" ]; then
-            [ -n "$QA_PACKET_URL" ] || missing="$missing QA_PACKET_URL"
-          fi
-          if [ -n "$missing" ]; then echo "Add these GitHub Secrets first:$missing"; exit 1; fi
       - name: Walk
         run: |
           mkdir -p "$WALK_OUT"
