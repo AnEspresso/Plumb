@@ -70,7 +70,7 @@
     {
       "id": "doors",
       "title": "The doors",
-      "body": "Schedule, Selections, Money, Field Notes — this house only.",
+      "body": "Daily log, Field Notes, Schedule, Selections, Money — this house only.",
       "sel": "#houseBody",
       "bubSide": "tb",
       "nav": "briefing",
@@ -85,7 +85,7 @@
     {
       "id": "packet",
       "title": "The packet",
-      "body": "Still open is what the crew sees. Live.",
+      "body": "Still open tracks what’s waiting on this house. Each crew only sees their own items.",
       "sel": "#houseBody",
       "bubSide": "tb",
       "nav": "briefing",
@@ -97,7 +97,7 @@
     {
       "id": "desk",
       "title": "The rest of this house",
-      "body": "Progress, log, photos, permits, crews. Desk work.",
+      "body": "Open items, crews, progress, permits, documents, photos. Desk work, same house.",
       "sel": "#houseBody",
       "bubSide": "tb",
       "nav": "briefing",
@@ -112,7 +112,7 @@
     {
       "id": "company",
       "title": "Company",
-      "body": "Calendar, invoices, roster, team. The office drawer.",
+      "body": "Schedule, people, decisions, invoices, and adding a house. Your office drawer.",
       "sel": "#ovCompanyBtn",
       "bubSide": "bb",
       "nav": "company",

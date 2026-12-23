@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.703.1 - The app code sits in its own file';
+const SIM_VERSION='2.703.3 - Tour steps 6 to 9 copy';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1582,6 +1582,7 @@ t('splash keeps live controls + explore link', $("!!document.querySelector('.log
 t('guide orb present, guarded', $("!!document.getElementById('tourOrb')")===true&&await $("orbTo('#nope').then(()=>true)")===true&&await $("orbTo(null,{tap:true}).then(()=>true)")===true&&$("typeof orbTaps")==='function'&&$("typeof runTask")==='function'&&$("typeof holeOpen")==='function'&&$("typeof orbInvite")==='function');
 t('the dead legacy tours are gone, the live tours remain (S7 part 1)', $("typeof startGrandTour")==='function'&&$("Object.keys(TOUR).sort().join()")==='client,sub,team'&&$("TOUR.team.length")===10&&SRC.indexOf('teamLegacy')<0&&SRC.indexOf('Classic walkthrough')<0&&SRC.indexOf('TOUR.grand')<0);
 t('S7 part 2: tour steps 6 to 9 carry the approved Agency copy',$("TOUR.team[5].body")==='Daily log, Field Notes, Schedule, Selections, Money \u2014 this house only.'&&$("TOUR.team[6].body")==='Still open tracks what\u2019s waiting on this house. Each crew only sees their own items.'&&$("TOUR.team[7].body")==='Open items, crews, progress, permits, documents, photos. Desk work, same house.'&&$("TOUR.team[8].body")==='Schedule, people, decisions, invoices, and adding a house. Your office drawer.');
+t('S7 part 2: the live tour text file (tour-audio/cues.json) carries the same steps 6 to 9 copy, and the kit copy matches it',(function(){const want=['Daily log, Field Notes, Schedule, Selections, Money \u2014 this house only.','Still open tracks what\u2019s waiting on this house. Each crew only sees their own items.','Open items, crews, progress, permits, documents, photos. Desk work, same house.','Schedule, people, decisions, invoices, and adding a house. Your office drawer.'];return ['tour-audio','tour-kit'].every(function(d){const s=JSON.parse(fs.readFileSync(path.join(__dirname,d,'cues.json'),'utf8')).slides;return want.every(function(w,k){return s[5+k].body===w;});});})());
 {
   /* S7 part 1: the real-browser check that every tour beat points at something shown (qa-tourtargets.js) exists and qa.js runs it */
   let q=null;try{q=require('./qa-tourtargets.js');}catch(e){}

@@ -47,10 +47,10 @@ No Full site. No Log / Needs You / Build / Files tabs on a house. No Billing. No
 | 3 | Your book | Three pills only | Needs You · Recent decisions · A–Z. |
 | 4 | The houses | All homes row | Tap a house for a briefing. You do not open the whole site. |
 | 5 | The briefing | Still open / next-on-site | One house. What still needs you, then the doors. |
-| 6 | The doors | ON THE JOB + four doors | Schedule, Selections, Money, Field Notes — this house only. |
-| 7 | The packet | Still open list | What the **crew** sees. Live. No text thread. |
-| 8 | The rest of this house | That heading + that door grid | Desk work on this street. You do not start here. Done is not in the gold box. |
-| 9 | Company | Briefcase, then office rows | Calendar, invoices, roster, team. Stays open until Next. |
+| 6 | The doors | ON THE JOB + the doors | Daily log, Field Notes, Schedule, Selections, Money — this house only. |
+| 7 | The packet | Still open list | Still open tracks what’s waiting on this house. Each crew only sees their own items. |
+| 8 | The rest of this house | That heading + that door grid | Open items, crews, progress, permits, documents, photos. Desk work, same house. Done is not in the gold box. |
+| 9 | Company | Briefcase, then office rows | Schedule, people, decisions, invoices, and adding a house. Your office drawer. Stays open until Next. |
 | 10 | You're set | Coming up again | Replay from Settings. Hat still Builder. Got it just ends. |
 
 Voice files: s1a–s1c, s2a–s2d, s3a–s3d, s4a–s4b, s5a–s5c, s6a–s6e, s7a–s7b, s8a–s8e, s9a–s9c, s10a–s10c.
