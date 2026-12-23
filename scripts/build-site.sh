@@ -16,7 +16,7 @@ ROOT_DIRS=(img)
 
 # App files a phone needs. app/index.html is not in the repo: app/plumb.html is the only source and the
 # served /app/index.html is built from it below.
-APP_FILES=(plumb.html p.html privacy.html terms.html manifest.json sw.js)
+APP_FILES=(plumb.html p.html p-es.js privacy.html terms.html manifest.json sw.js)
 APP_DIRS=(tour-audio)
 
 for f in "${ROOT_FILES[@]}"; do cp "$f" "$OUT/"; done
