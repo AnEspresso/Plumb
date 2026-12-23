@@ -228,7 +228,7 @@ async function tapApprove(ph, invId) {
   /* ================= 4. the live 2.463.0 app's tap is refused by these rules ================= */
   if (process.env.F1_OLD_INDEX) {
     await seed(env, false);
-    const OLD = fs.readFileSync(process.env.F1_OLD_INDEX, 'utf8').replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
+    const OLD = require('./app/appfile.js').pageSource(process.env.F1_OLD_INDEX).replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');
     const old = await phone(env, { src: OLD, who: 'homeowner-2.463', uid: U.client, deviceId: 'dev-ho-old', session: HO });
     log('old app: ' + String(OLD.match(/PLUMB_VERSION='([^']*)'/)[1]));
     const ro = await tapApprove(old, INV1.id);

@@ -21,8 +21,8 @@
  */
 const fs = require('fs');
 const path = require('path');
-/* plumb.html is the only committed copy of the app page (the site build makes the served index.html from it). */
-const SRC_FILE = 'plumb.html';
+/* the app's code: every function this test pulls out by name lives here */
+const SRC_FILE = 'plumb.js';
 if (!fs.existsSync(path.join(__dirname, SRC_FILE))) { console.log('FAIL: no ' + SRC_FILE + ' found in ' + __dirname); process.exit(1); }
 const SRC = fs.readFileSync(path.join(__dirname, SRC_FILE), 'utf8');
 

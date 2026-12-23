@@ -6,7 +6,7 @@ name: Money checks
 #              receipt functions; then the paper-trail stories (functions/moneyTrail.test.js) and every functions test.
 #              Known money bugs are KNOWN checks: listed in the log, not failing; one that starts passing fails the job.
 #   types    - BLOCKING. tsc --noEmit on the money code (money-checks/types.cjs): functions/lib/paperTrail.js and
-#              receipts.js (strict), and the app's ledger functions out of app/plumb.html.
+#              receipts.js (strict), and the app's ledger functions out of app/plumb.js.
 #   mutation - REPORT ONLY, and NIGHTLY (a schedule plus Run workflow), never on a push: it took about 37 minutes a run, two thirds
 #              of all CI time (Claude speed audit, 12/15). Same thresholds. (a low score does not fail it). Stryker plants one bug at a time in the paper trail
 #              (functions/lib/paperTrail.js) and in the app's ledger (money-checks/ledger.cjs lists the functions), and
@@ -21,6 +21,7 @@ on:
     branches-ignore: ['claude/wip-**']
     paths:
       - 'app/plumb.html'
+      - 'app/plumb.js'
       - 'app/moneyflows.js'
       - 'scripts/netfake.cjs'
       - 'functions/lib/**'
@@ -80,7 +81,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Mutation test, server paper trail (functions/lib/paperTrail.js)
         run: npx stryker run money-checks/stryker.paper.mjs
-      - name: Mutation test, app ledger (app/plumb.html, the functions in money-checks/ledger.cjs)
+      - name: Mutation test, app ledger (app/plumb.js, the functions in money-checks/ledger.cjs)
         run: npx stryker run money-checks/stryker.ledger.mjs
       - name: Score and surviving planted bugs (report only)
         if: always()

@@ -4,7 +4,7 @@
  * Peter's own phone. Each of those was a layout fact a real engine can answer. This check asks it on every push, before a phone does.
  *
  * WHAT IT RUNS ON: Playwright WebKit (the engine inside every iPhone) at 390x844 with phone settings (touch, mobile), as the INSTALLED app:
- *   - the notch: the page and plumb.css are served with env(safe-area-inset-top/bottom) replaced by 59px / 34px (an iPhone 15 Pro: Dynamic Island and home
+ *   - the notch: the page, plumb.css and plumb.js are served with env(safe-area-inset-top/bottom) replaced by 59px / 34px (an iPhone 15 Pro: Dynamic Island and home
  *     indicator). WebKit on Linux has no safe areas of its own, so the SERVED copy is rewritten; the file on disk is never touched.
  *   - installed: (display-mode: standalone) is rewritten to an always-true query. The app keeps --top-soft at 0px there (no dead band
  *     under the status bar), exactly as on Peter's phone.
@@ -47,8 +47,9 @@ const VIEW={width:390,height:844};
 const SAFE={top:59,bottom:34};   /* iPhone 15 Pro, portrait, installed app */
 const SOFT_MIN=0;                /* extra clearance below the status bar: none, the area under it is sharp (Dec 22 shots) */
 
-/* the page and its styles as the installed app on a notched iPhone (served copies only). The insets live in plumb.css, so it is served
-   through notch() too; if it holds none, every notch check below would pass on a phone with no notch, so stop instead. */
+/* the page, its styles and its code as the installed app on a notched iPhone (served copies only). The insets live in plumb.css, so it is served
+   through notch() too; if it holds none, every notch check below would pass on a phone with no notch, so stop instead.
+   plumb.js asks (display-mode: standalone) itself, so it goes through notch() as well, with the same stop. */
 function notch(html){
   return html
     .replace(/env\(\s*safe-area-inset-(top|bottom|left|right)\s*(?:,[^)]*)?\)/g,(m,s)=>s==='top'?SAFE.top+'px':s==='bottom'?SAFE.bottom+'px':'0px')
@@ -63,6 +64,9 @@ async function iphonePage(browser,port,dir){
   const styles=fs.readFileSync(path.join(root,'plumb.css'),'utf8');
   if(!/env\(\s*safe-area-inset-top/.test(styles))throw new Error('plumb.css has no safe-area-inset-top, so the notch cannot be put on this page');
   await ctx.route(u=>/^\/plumb\.css$/.test(u.pathname),route=>route.fulfill({status:200,contentType:'text/css',body:notch(styles)}));
+  const code=fs.readFileSync(path.join(root,'plumb.js'),'utf8');
+  if(!/display-mode:\s*standalone/.test(code))throw new Error('plumb.js never asks for display-mode: standalone, so this page would not run as the installed app');
+  await ctx.route(u=>/^\/plumb\.js$/.test(u.pathname),route=>route.fulfill({status:200,contentType:'text/javascript',body:notch(code)}));
   const page=await ctx.newPage();
   await page.goto('http://localhost:'+port+'/index.html?demo=1',{waitUntil:'load'});
   await page.waitForTimeout(2000);

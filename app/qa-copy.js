@@ -39,7 +39,7 @@ function stripComments(src){
 /* returns [{file,line,word,use,text}], empty when the glossary holds. Also used by the sim and by the browser lanes. */
 function glossaryHits(dir){
   dir=dir||__dirname;const hits=[];
-  fs.readdirSync(dir).filter(f=>/^(plumb|p|index)\.html$/.test(f)).forEach(f=>{
+  fs.readdirSync(dir).filter(f=>/^(?:(?:plumb|p|index)\.html|plumb\.js)$/.test(f)).forEach(f=>{
     stripComments(fs.readFileSync(path.join(dir,f),'utf8')).split('\n').forEach((line,i)=>{
       BANNED.forEach(b=>{const m=b.re.exec(line);if(m&&!(b.unless&&b.unless.test(line)))hits.push({file:f,line:i+1,word:m[0],use:b.use,text:line.trim().slice(0,100)});});
     });

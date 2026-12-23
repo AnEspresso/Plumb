@@ -23,7 +23,7 @@
    Runs three ways:
    - from sim.js (section 'money flows (behavior)'), so the deploy ritual runs it;
    - alone: `node app/moneyflows.js` (exit 1 on any failure), used by .github/workflows/money.yml;
-   - once per planted bug by Stryker (mutation/stryker.ledger.json), which mutates the ledger code in plumb.html.
+   - once per planted bug by Stryker (mutation/stryker.ledger.json), which mutates the ledger code in plumb.js.
    MONEY_APP=<file> picks the page (default app/plumb.html; sim.js passes plumb.html too). */
 const path = require('path');
 const { pageSource } = require('./appfile.js');

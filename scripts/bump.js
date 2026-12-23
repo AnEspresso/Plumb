@@ -2,11 +2,12 @@
 /* npm run bump -- <new version> "<short subtitle>" ["<changelog note>"]
  *
  * Makes the release edits that used to be done by hand:
- *   app/plumb.html  PLUMB_VERSION becomes '<version> - <subtitle>', a dated note is put first in the changelog
+ *   app/plumb.js    PLUMB_VERSION becomes '<version> - <subtitle>', a dated note is put first in the changelog
  *                   comment after it (the note defaults to the subtitle), and APP_VERSION (the build number)
  *                   goes up (never down: the later of the clock and the old number plus one hour), and
- *                   SW_CACHE_EXPECTED becomes plumb-v<version> (the sim and releaseCheck need it equal to the sw.js CACHE), and
- *                   the link to the styles becomes plumb.css?v=<version> (so a new page never opens with old styles);
+ *                   SW_CACHE_EXPECTED becomes plumb-v<version> (the sim and releaseCheck need it equal to the sw.js CACHE);
+ *   app/plumb.html  the styles link becomes plumb.css?v=<version> and the script tag plumb.js?v=<version> (so a new page never
+ *                   opens with old styles or old code);
  *   app/sw.js       CACHE becomes plumb-v<version>;
  *   app/sim.js      SIM_VERSION becomes '<version> - <subtitle>' when the file has that line (12/20/2026: the pin used to be
  *                   moved by hand, and a stale pin cost a whole fix run, #337 to #338). A copy without app/sim.js is fine.
@@ -19,7 +20,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { VERSION_RE, PLUMB_VERSION_RE, APP_VERSION_RE, CACHE_RE, SW_EXPECTED_RE, STYLES_LINK_RE, SIM_VERSION_RE, cmpVersion } = require('./lib/release.js');
+const { VERSION_RE, PLUMB_VERSION_RE, APP_VERSION_RE, CACHE_RE, SW_EXPECTED_RE, STYLES_LINK_RE, SCRIPT_TAG_RE, SIM_VERSION_RE, cmpVersion } = require('./lib/release.js');
 
 const HOUR = 3600000;
 
@@ -54,20 +55,22 @@ function bump({ root, version, subtitle, note, now }) {
   if (bad) return fail('note: ' + bad);
 
   const plumbPath = path.join(root, 'app', 'plumb.html');
+  const codePath = path.join(root, 'app', 'plumb.js');
   const swPath = path.join(root, 'app', 'sw.js');
   const simPath = path.join(root, 'app', 'sim.js');
-  let plumb, sw, sim = null;
-  try { plumb = fs.readFileSync(plumbPath, 'utf8'); sw = fs.readFileSync(swPath, 'utf8'); } catch (e) { return fail('could not read the app files: ' + e.message); }
+  let plumb, code, sw, sim = null;
+  try { plumb = fs.readFileSync(plumbPath, 'utf8'); code = fs.readFileSync(codePath, 'utf8'); sw = fs.readFileSync(swPath, 'utf8'); } catch (e) { return fail('could not read the app files: ' + e.message); }
   try { sim = fs.readFileSync(simPath, 'utf8'); } catch (e) { sim = null; }
   const simPinned = sim != null && SIM_VERSION_RE.test(sim);
 
-  const pm = PLUMB_VERSION_RE.exec(plumb);
-  if (!pm) return fail('app/plumb.html has no PLUMB_VERSION line in the form const PLUMB_VERSION=\'x.y.z - subtitle\';');
+  const pm = PLUMB_VERSION_RE.exec(code);
+  if (!pm) return fail('app/plumb.js has no PLUMB_VERSION line in the form const PLUMB_VERSION=\'x.y.z - subtitle\';');
   if (!(cmpVersion(version, pm[1]) > 0)) return fail(`the new version ${version} must be greater than the current ${pm[1]}`);
-  const am = APP_VERSION_RE.exec(plumb);
-  if (!am) return fail('app/plumb.html has no APP_VERSION line');
-  if (!SW_EXPECTED_RE.test(plumb)) return fail('app/plumb.html has no SW_CACHE_EXPECTED line in the form const SW_CACHE_EXPECTED=\'plumb-v<version>\';');
+  const am = APP_VERSION_RE.exec(code);
+  if (!am) return fail('app/plumb.js has no APP_VERSION line');
+  if (!SW_EXPECTED_RE.test(code)) return fail('app/plumb.js has no SW_CACHE_EXPECTED line in the form const SW_CACHE_EXPECTED=\'plumb-v<version>\';');
   if (!STYLES_LINK_RE.test(plumb)) return fail('app/plumb.html has no styles link in the form <link rel="stylesheet" href="plumb.css?v=<version>">');
+  if (!SCRIPT_TAG_RE.test(plumb)) return fail('app/plumb.html has no script tag in the form <script src="plumb.js?v=<version>"></script>');
   if (!CACHE_RE.test(sw)) return fail('app/sw.js has no CACHE line in the form const CACHE = \'plumb-v<version>\';');
 
   const d = now instanceof Date ? now : new Date();
@@ -75,7 +78,7 @@ function bump({ root, version, subtitle, note, now }) {
   const build = Math.max(d.getTime(), Number(am[1]) + HOUR);
 
   /* PLUMB_VERSION line: swap the value, then put the dated note first inside the comment that follows it. */
-  let out = plumb.replace(PLUMB_VERSION_RE, () => `const PLUMB_VERSION='${version} - ${subtitle}';`);
+  let out = code.replace(PLUMB_VERSION_RE, () => `const PLUMB_VERSION='${version} - ${subtitle}';`);
   const at = out.indexOf(`const PLUMB_VERSION='${version} - ${subtitle}';`);
   const rest = out.slice(at);
   const lineEnd = rest.indexOf('\n') < 0 ? rest.length : rest.indexOf('\n');
@@ -87,12 +90,14 @@ function bump({ root, version, subtitle, note, now }) {
   out = out.slice(0, at) + newLine + rest.slice(lineEnd);
   out = out.replace(APP_VERSION_RE, () => `const APP_VERSION=${build};`);
   out = out.replace(SW_EXPECTED_RE, () => `const SW_CACHE_EXPECTED='plumb-v${version}';`);
-  out = out.replace(STYLES_LINK_RE, () => `<link rel="stylesheet" href="plumb.css?v=${version}">`);
+  const newPage = plumb.replace(STYLES_LINK_RE, () => `<link rel="stylesheet" href="plumb.css?v=${version}">`)
+    .replace(SCRIPT_TAG_RE, () => `<script src="plumb.js?v=${version}"></script>`);
   const newSw = sw.replace(CACHE_RE, () => `const CACHE = 'plumb-v${version}';`);
 
-  writeAtomic(plumbPath, out);
+  writeAtomic(codePath, out);
+  writeAtomic(plumbPath, newPage);
   writeAtomic(swPath, newSw);
-  const files = ['app/plumb.html', 'app/sw.js'];
+  const files = ['app/plumb.html', 'app/plumb.js', 'app/sw.js'];
   if (simPinned) { writeAtomic(simPath, sim.replace(SIM_VERSION_RE, () => `const SIM_VERSION='${version} - ${subtitle}';`)); files.push('app/sim.js'); }
   return { ok: true, version, appVersion: build, files };
 }

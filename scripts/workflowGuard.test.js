@@ -944,7 +944,7 @@ function checkQa(src, crSrc, otherSims) {
   if (!/needs\.sim\.result/.test(rb) || !/needs\.browser\.result/.test(rb) || !/= success/.test(rb)) problems.push('the ritual job must check that sim and browser both finished with success');
   if (/continue-on-error/.test(text)) problems.push('qa.yml must not use continue-on-error');
   // nothing from the old ritual job went missing
-  ['node subfilter.js', 'node breakit.js', 'node qa.js', 'node --check /tmp/b.js', 'scripts/build-site.sh'].forEach((x) => { if (!text.includes(x)) problems.push(`qa.yml no longer runs "${x}"`); });
+  ['node subfilter.js', 'node breakit.js', 'node qa.js', 'node --check plumb.js', 'scripts/build-site.sh'].forEach((x) => { if (!text.includes(x)) problems.push(`qa.yml no longer runs "${x}"`); });
   ['sim', 'browser'].forEach((k) => { if (!/npm ci --no-audit --no-fund/.test(body(k)) || !/cache:\s*'?npm'?/.test(body(k))) problems.push(`the ${k} job installs with npm ci and keeps the npm cache (setup-node cache: npm)`); });
   // nowhere else runs the sim
   (otherSims || []).forEach((f) => problems.push(`${f} runs the sim too, so it would run twice`));

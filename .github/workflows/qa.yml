@@ -102,16 +102,13 @@ jobs:
         run: |
           node -e "
             const fs=require('fs');
-            const s=fs.readFileSync('plumb.html','utf8');
-            const blocks=[...s.matchAll(/<script[^>]*>([\\s\\S]*?)<\\/script>/g)].map(m=>m[1]);
-            const big=blocks.reduce((a,b)=>b.length>a.length?b:a,'');
-            fs.writeFileSync('/tmp/b.js',big);
+            const s=fs.readFileSync('plumb.html','utf8')+fs.readFileSync('plumb.js','utf8');
             const cjk=(s.match(/[\\u4e00-\\u9fff\\u3040-\\u30ff]/g)||[]).length;
             const dbl=(s.match(/\\\\\\\\u[0-9a-fA-F]{4}/g)||[]).length;
             if(cjk||dbl){console.error('scan fail cjk='+cjk+' dbl='+dbl);process.exit(1);}
             console.log('scans clean');
           "
-          node --check /tmp/b.js
+          node --check plumb.js
 
       - name: Subfilter (isolation)
         run: node subfilter.js
@@ -202,9 +199,9 @@ jobs:
     # commit under test? Deliberately NOT a byte-compare against this commit:
     # a later push (or a re-run of an old run) makes live legitimately differ,
     # which used to fail forever. What we actually care about:
-    #   1. live app version >= this commit's version  (nothing stale shipped)
+    #   1. live app version >= this commit's version  (nothing stale shipped; the page names it in its plumb.js address)
     #   2. live index.html == live plumb.html          (parity really deployed: the site build makes index.html from plumb.html)
-    #   3. live sw.js cache tag == live app version    (no half-uploaded batch)
+    #   3. live sw.js cache tag == live app version, and the plumb.js the page asks for is that version (no half-uploaded batch)
     #   4. key pages answer 200                        (nothing missing)
     # Main only: on a branch push live is still the previous release, so this
     # could never pass before merge.
@@ -218,13 +215,14 @@ jobs:
         run: |
           set -u
           ver_of(){ grep -o "PLUMB_VERSION='[0-9.]*" "$1" | head -1 | cut -d"'" -f2; }
+          page_ver(){ grep -o 'src="plumb\.js?v=[0-9.]*' "$1" | head -1 | cut -d= -f3; }
           newer_or_equal(){ [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }
-          V_REPO=$(ver_of app/plumb.html)
+          V_REPO=$(ver_of app/plumb.js)
           echo "repo version: $V_REPO"
           ok=0
           for i in $(seq 1 10); do
             if curl -sf https://siteplumb.com/app/index.html -o live-index.html; then
-              V_LIVE=$(ver_of live-index.html)
+              V_LIVE=$(page_ver live-index.html)
               echo "attempt $i: live version ${V_LIVE:-unknown}"
               if [ -n "${V_LIVE:-}" ] && newer_or_equal "$V_LIVE" "$V_REPO"; then ok=1; break; fi
             else
@@ -235,7 +233,7 @@ jobs:
           if [ "$ok" != "1" ]; then
             echo "LIVE IS OLDER THAN THIS COMMIT ($V_REPO) - deploy did not land"; exit 1
           fi
-          V_LIVE=$(ver_of live-index.html)
+          V_LIVE=$(page_ver live-index.html)
           [ "$V_LIVE" = "$V_REPO" ] && echo "live matches this commit exactly" \
             || echo "note: live ($V_LIVE) is NEWER than this commit ($V_REPO) - a later push superseded it, not a failure"
 
@@ -243,11 +241,15 @@ jobs:
           cmp live-index.html live-plumb.html && echo "live parity holds (index == plumb)" \
             || { echo "LIVE PARITY BROKEN - index.html and plumb.html differ"; exit 1; }
 
+          curl -sf "https://siteplumb.com/app/plumb.js?v=$V_LIVE" -o live-plumb.js
+          [ "$(ver_of live-plumb.js)" = "$V_LIVE" ] && echo "live app code matches the live page $V_LIVE" \
+            || { echo "PAGE/CODE VERSION MISMATCH - plumb.js was not uploaded with the page"; exit 1; }
+
           curl -sf https://siteplumb.com/app/sw.js -o live-sw.js
           grep -q "plumb-v$V_LIVE" live-sw.js && echo "live sw.js cache matches live app version $V_LIVE" \
             || { echo "SW/APP VERSION MISMATCH - sw.js was not uploaded with the app"; exit 1; }
 
-          for pth in / /app/ /app/privacy.html /app/terms.html /app/manifest.json; do
+          for pth in / /app/ /app/plumb.css /app/privacy.html /app/terms.html /app/manifest.json; do
             curl -sf "https://siteplumb.com$pth" >/dev/null && echo "200 $pth" \
               || { echo "MISSING $pth"; exit 1; }
           done

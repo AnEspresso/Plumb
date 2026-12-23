@@ -6,7 +6,8 @@
  *      no-store, so they never sit in the ordinary web cache: that is the phone having dropped them. Only the worker can
  *      have kept them.
  *   2. No signal, open again. Expect `typeof firebase !== 'undefined'` (the scripts came from the worker's cache).
- *      The app's styles (plumb.css, its own file since #467) must be there too: a page with no styles is no use on a jobsite.
+ *      The app's styles (plumb.css, its own file since #467) and its code (plumb.js, since #481) must be there too: a page with
+ *      no styles, or one that does nothing, is no use on a jobsite.
  *   3. The phone drops the worker's copies too, and the app opens with no signal: no scripts. Then the signal comes
  *      back: the page reloads by itself once and has the scripts (before C5 it stayed unsynced until closed fully).
  *
@@ -63,6 +64,11 @@ async function offlineBootCheck(browserType,port){
       return {saved:!!(l&&await caches.match(l.href)),tap:s.getPropertyValue('--tap').trim(),paper:getComputedStyle(document.body).backgroundColor};})()`);
     t('first open with no signal: the app keeps its styles (the worker saved the exact plumb.css the page asks for)',
       look.saved&&look.tap==='48px'&&look.paper!=='rgba(0, 0, 0, 0)',JSON.stringify(look));
+    const code=await js(`(async function(){const s=document.querySelector('script[src^="plumb.js"]');
+      return {saved:!!(s&&await caches.match(s.src)),version:typeof PLUMB_VERSION==='string'?PLUMB_VERSION.split(' ')[0]:'',asked:s?s.src.split('?v=')[1]:'',
+        houses:typeof state==='object'&&state&&state.projects?state.projects.length:0};})()`);
+    t('first open with no signal: the app runs (the worker saved the exact plumb.js the page asks for, and it holds the example houses)',
+      code.saved&&!!code.version&&code.version===code.asked&&code.houses>0,JSON.stringify(code));
 
     /* 3 · the phone dropped the worker's copies as well: open with no signal, then the signal comes back */
     await js(`(async function(){for(const k of await caches.keys()){const c=await caches.open(k);

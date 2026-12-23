@@ -23,8 +23,8 @@ const ping = require('./workReadyPing.js');
 const FALLBACK = 'open the pull request to read it';
 const MAX_LINE = 300;
 const MAX_WEBHOOK_TEXT = 6000;
-/* The three files npm run bump edits. Two pull requests that share only these are expected to overlap. */
-const VERSION_FILES = ['app/plumb.html', 'app/sw.js', 'app/sim.js'];
+/* The four files npm run bump edits. Two pull requests that share only these are expected to overlap. */
+const VERSION_FILES = ['app/plumb.html', 'app/plumb.js', 'app/sw.js', 'app/sim.js'];
 
 /* Words a builder would not say. Whole words only, so "shallow" and "apiary" pass. */
 const BANNED = ['rebase', 'rebased', 'rebasing', 'sha', 'regex', 'regexp', 'workflow', 'workflows', 'endpoint', 'endpoints', 'webhook', 'lint', 'linter',

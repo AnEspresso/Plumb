@@ -1,13 +1,17 @@
 /* Plumb service worker — caches the app shell for offline use.
    Bump CACHE when you ship a new build so clients update. */
-const CACHE = 'plumb-v2.703.0';
-/* The page's styles. The page asks for plumb.css with its own release number on the end, and so does this list, so a new page
-   always gets its own styles and the copy saved for offline is the one it asks for. Sim and appCss.test.js check they match. */
-const STYLES = 'plumb.css?v=' + CACHE.replace('plumb-v', '');
+const CACHE = 'plumb-v2.703.1';
+/* The page's styles and its code. The page asks for plumb.css and plumb.js with its own release number on the end, and so does this
+   list, so a new page always gets its own styles and code, and the copies saved for offline are the ones it asks for.
+   appCss.test.js and appJs.test.js check they match. */
+const RELEASE = CACHE.replace('plumb-v', '');
+const STYLES = 'plumb.css?v=' + RELEASE;
+const SCRIPT = 'plumb.js?v=' + RELEASE;
 const SHELL = [
   './',
   'index.html',
   STYLES,
+  SCRIPT,
   'p.html',
   'p-es.js',
   '../tokens.css',
@@ -102,23 +106,24 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // The page's styles: the saved copy of this release, else the network. If the network fails, or is still silent after the same
-  // 3.5 seconds the page itself gets, the last saved styles are far better than a blank page, and never index.html. A failed answer
-  // (a 404 while a release is going out) is never kept.
-  if (url.origin === location.origin && url.pathname.endsWith('/plumb.css')) {
+  // The page's styles and its code: the saved copy of this release, else the network. If the network fails, or is still silent after
+  // the same 3.5 seconds the page itself gets, the last saved copy is far better than a blank page or an app that does nothing, and
+  // never index.html. A failed answer (a 404 while a release is going out) is never kept.
+  if (url.origin === location.origin && /\/plumb\.(css|js)$/.test(url.pathname)) {
+    const what = url.pathname.split('/').pop();
     e.respondWith((async () => {
       const hit = await caches.match(req);
       if (hit) return hit;
       const net = fetch(req).then(res => {
-        if (!res.ok) throw new Error('styles answered ' + res.status);
+        if (!res.ok) throw new Error(what + ' answered ' + res.status);
         const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(req, copy)).catch(err => console.warn('[SitePlumb] styles not saved for offline yet', err && err.message));
+        caches.open(CACHE).then(c => c.put(req, copy)).catch(err => console.warn('[SitePlumb] ' + what + ' not saved for offline yet', err && err.message));
         return res;
       });
       const last = await caches.match(req, { ignoreSearch: true });
       if (!last) return net;
       return Promise.race([net, new Promise(r => setTimeout(() => r(last), 3500))]).catch(err => {
-        console.warn('[SitePlumb] using the last saved styles', err && err.message);
+        console.warn('[SitePlumb] using the last saved ' + what, err && err.message);
         return last;
       });
     })());
@@ -161,7 +166,7 @@ self.addEventListener('fetch', e => {
 
 /* ── Step 8 layer 2: background push (FCM). Fully guarded — if the SDK can't
    load (offline install, no network) the cache logic above is unaffected.
-   Config mirrors PLUMB_FIREBASE_CONFIG in plumb.html (public by design).
+   Config mirrors PLUMB_FIREBASE_CONFIG in plumb.js (public by design).
    One showNotification per tag per couple of seconds — iOS will otherwise
    stack the OS auto-display and this handler as two lock-screen cards. ── */
 const ICON = 'https://siteplumb.com/icon-192.png';
