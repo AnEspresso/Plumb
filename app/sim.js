@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.701.1 - The look of the app moves to its own file';
+const SIM_VERSION='2.701.2 - Field Notes labels grouped as House log and Open items';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -9758,11 +9758,11 @@ try{
   t('2.569.0 Field Notes chips: the shared chips gap is 8px',/gap:8px/.test(chipsRules));
   const kindRules=['#fieldKindChips','body.own #fieldKindChips','body.shell #fieldKindChips'].map(cssRules).flat().join(' ');
   t('2.569.0 Field Notes chips: the kind row has no gap of its own (no 5px or 6px override), so the shared gap applies to every role',!/(^|[;\s])(column-)?gap:/.test(kindRules)&&!/(^|[;\s])row-gap:/.test(kindRules));
-  t('M2 Field Notes chips: phones under 430px wrap 3 + 2 so Damage and Decision never spill out of a 60px chip; 430px and up keep one even row',/#fieldKindChips\{flex-wrap:wrap;\}/.test(SRC)&&/@media \(min-width:430px\)\{\s*#fieldKindChips\{flex-wrap:nowrap;\}/.test(SRC)&&!/@media \(min-width:390px\)\{\s*#fieldKindChips/.test(SRC));
+  t('#474 Field Notes chips: the two groups stack, each group row wraps so a word never spills out of a chip, and large text makes wider chips',/#fieldKindChips\{flex-direction:column;/.test(SRC)&&/#fieldKindChips \.fn-kgrow\{display:flex;flex-wrap:wrap;/.test(SRC)&&/html\[data-ts="xl"\] #fieldKindChips \.chip\{flex:1 1 40%;\}/.test(SRC));
   t('M4 crew calendar: the base month arrows and Today are 48px (--tap), not 36px',/\n  \.cal-nav button\{width:var\(--tap\);height:var\(--tap\);/.test(SRC)&&!/\n  \.cal-nav button\{width:36px/.test(SRC));
   t('2.569.0 Field Notes: the label row lines the label and the icon up together with no extra bottom gap',cssRules('#fieldKindLbl').some(r=>/display:flex/.test(r)&&/align-items:center/.test(r)&&/margin-bottom:0/.test(r)));
   // behavior unchanged: the five labels, and the i still opens/closes the same hint
-  t('2.569.0 Field Notes: the five chip names are unchanged',/FIELD_KINDS=\[\s*\{id:'note',n:'Note'[^\]]*\{id:'leak',n:'Leak'[^\]]*\{id:'damage',n:'Damage'[^\]]*\{id:'decision',n:'Decision'[^\]]*\{id:'punch',n:'Punch'/.test(SRC));
+  t('#474 Field Notes: the five chip names are unchanged, in group order (Note, Decision, Leak, Damage, Punch)',/FIELD_KINDS=\[\s*\{id:'note',n:'Note'[^\]]*\{id:'decision',n:'Decision'[^\]]*\{id:'leak',n:'Leak'[^\]]*\{id:'damage',n:'Damage'[^\]]*\{id:'punch',n:'Punch'/.test(SRC));
   const hint=D.getElementById('fieldKindHint');hint.hidden=true;
   $("toggleFieldHint({stopPropagation:function(){}})");const o1=hint.hidden;$("toggleFieldHint({stopPropagation:function(){}})");const o2=hint.hidden;
   t('2.569.0 Field Notes: the i still opens and closes the same hint, with its five lines',o1===false&&o2===true&&hint.querySelectorAll('div b').length===5&&/Note[\s\S]*Leak[\s\S]*Damage[\s\S]*Decision[\s\S]*Punch/.test(hint.textContent));
@@ -12294,8 +12294,10 @@ await (async function(){
   const names=()=>J("[...document.querySelectorAll('#fieldKindChips .chip')].map(function(c){return c.textContent;})");
   const rows=()=>J("[...document.querySelectorAll('#fieldKindHint > div')].filter(function(d){return !d.hidden;}).map(function(d){return d.querySelector('b').textContent;})");
   const shownEl=id=>el(id).style.display!=='none';
+  const grpC=()=>J("[...document.querySelectorAll('#fieldKindChips .fn-kgroup')].map(function(g){return g.querySelector('.fn-kgl').textContent+':'+[...g.querySelectorAll('.chip')].map(function(c){return c.dataset.k;}).join('+');})");
   t('S8 crew sheet: the title is Field Notes and the button is Send to builder',el('sheetTitle').textContent==='Field Notes'&&el('saveBtn').textContent==='Send to builder',el('sheetTitle').textContent+'|'+el('saveBtn').textContent);
   t('S8 crew sheet: the labels are Note, Leak and Damage, and they show',names().join()==='Note,Leak,Damage'&&shownEl('fieldKindChips')&&shownEl('fieldKindLbl'),names().join());
+  t('#474 crew Field Notes: House log has Note, Open items has Leak and Damage, and no group is empty',grpC().join('|')==='House log:note|Open items:leak+damage',grpC().join('|'));
   t('S8 crew sheet: the i panel explains only those three labels',rows().join()==='Note,Leak,Damage',rows().join());
   t('S8 crew sheet: the room chips stay, and the packet, open item and homeowner controls stay hidden',shownEl('areaChips')&&!shownEl('crewSelect')&&!shownEl('sheetShareRow')&&el('flag').closest('.flagrow').style.display==='none');
   t('S8 crew sheet: the line no longer says every update lands in Needs you (a Note does not)',!/Needs you/.test(el('sheetSub').textContent),el('sheetSub').textContent);
@@ -12315,7 +12317,9 @@ await (async function(){
   t('S8 builder: the crew Leak is in Needs you under its label, the plain Note is not',need.length===1&&need[0]==='Leak: S8 drip at the sink',JSON.stringify(need));
   /* the builder's own sheets are as they were */
   $("resetSheet();openFieldNote();true");
-  t('S8 builder: Field Notes keeps its five labels and all five lines of the i panel',names().join()==='Note,Leak,Damage,Decision,Punch'&&rows().length===5&&el('saveBtn').textContent==='Send',names().join()+' '+rows().length);
+  t('S8 builder: Field Notes keeps its five labels and all five lines of the i panel',names().join()==='Note,Decision,Leak,Damage,Punch'&&rows().length===5&&el('saveBtn').textContent==='Send',names().join()+' '+rows().length);
+  const grp=()=>J("[...document.querySelectorAll('#fieldKindChips .fn-kgroup')].map(function(g){return g.querySelector('.fn-kgl').textContent+':'+[...g.querySelectorAll('.chip')].map(function(c){return c.dataset.k;}).join('+');})");
+  t('#474 builder Field Notes: House log (Note, Decision) then Open items (Leak, Damage, Punch last)',grp().join('|')==='House log:note+decision|Open items:leak+damage+punch',grp().join('|'));
   $("resetSheet();openSheet(false);true");
   t('S8 builder: New entry has no labels',!shownEl('fieldKindChips')&&!shownEl('fieldKindLbl')&&el('sheetTitle').textContent==='New entry');
   $("closeSheet();resetSheet();(function(){var p=state.projects.find(function(x){return x.id==='p2';});p.items=p.items.filter(function(i){return !/^S8 /.test(i.cap||'');});var k="+keep+";state.session=k.s;state.activeId=k.a;subSel=k.sub;return true;})()");
