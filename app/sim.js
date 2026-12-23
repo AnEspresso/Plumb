@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.701.2 - Field Notes labels grouped as House log and Open items';
+const SIM_VERSION='2.703.0 - Remind trade: one tap texts a trade their open items';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -9788,6 +9788,33 @@ t('12: the new words have no export, archive, payload, CSV file or JSON',!/expor
 t('12: the button, sheet and rows have none either',!/export|archive|payload|CSV file|JSON/i.test(hh.replace(/houseExport\w*/g,''))&&!/export|archive|payload|CSV file|JSON/i.test(ch));
 
 // put everything back
+// #476: the punch sign-off sheet for closing day
+$(`(function(){var n=Date.now();
+  state.session={role:'builder',name:'You'};
+  state.projects=[{id:'hx1',name:'Maple',street:'12 Maple Ln',city:'Ann Arbor',members:{},logs:[],selections:[],docs:[],
+    costs:[{id:'c1',payee:'SECRETCOST',amount:9999,t:n}],invoices:[{id:'i1',total:5000,title:'INVTITLE',items:[],payments:[]}],
+    bookings:[{id:'b1',trade:'Plumbing',phone:'(248) 555-0199'}],
+    items:[{id:1,cap:'caulk the tub',area:'Primary Bath',crew:'TRADENAME',issue:true,status:'open',fieldKind:'punch',doneWhen:'No gaps',photoId:'a',photos:['a','b'],t:n-9,
+        punch:{state:'back',note:'SENTBACKSECRET',at:n,by:'You',photos:['c'],left:[{text:'LEFTOVERSECRET'}]},edits:[{t:n,by:'You',changes:['Sent back: SENTBACKSECRET']}]},
+      {id:2,cap:'Touch up paint, $450 extra, call 248-555-0188',area:'Damage · Kitchen',issue:true,status:'open',fieldKind:'damage',t:n-8},
+      {id:3,cap:'Adjust the door',area:'Kitchen',issue:true,status:'done',verified:{at:new Date(2031,2,4).getTime(),by:'You'},t:n-7},
+      {id:4,cap:'Clean the gutters',area:'Whole House',issue:true,status:'open',t:n-6},
+      {id:5,cap:'PLAINNOTE framing up',area:'Kitchen',issue:false,t:n-5}]}];
+  state.activeId='hx1';renderIssues();return true;})()`);
+const poBtn=()=>$("document.getElementById('signoffBar').textContent");
+t('#476: a builder sees Print sign-off sheet in Open items',poBtn()==='Print sign-off sheet'&&/\.po-btn\{[^}]*min-height:48px/.test(pageSource()),poBtn());
+$("document.querySelector('#signoffBar button').click()");
+const PO=hxText(),poH=hxHTML();
+const poRooms=hxJ("[].map.call(document.querySelectorAll('#invPrintView h2'),function(h){return [h.textContent,[].map.call(h.nextElementSibling.querySelectorAll('.po-text'),function(x){return x.textContent;})];})");
+t('#476: items are grouped by room, untagged last under Whole house / General',poRooms.map(r=>r[0]).join('|')==='Kitchen|Primary Bath|Whole house / General'&&poRooms[0][1].length===2&&poRooms[0][1][1]==='Adjust the door'&&poRooms[2][1].join()==='Clean the gutters'&&PO.indexOf('PLAINNOTE')<0,JSON.stringify(poRooms));
+t('#476: header, counts, Done when, status, check date and photo count',/12 Maple Ln/.test(PO)&&/Ann Arbor/.test(PO)&&/Printed /.test(PO)&&/3 open · 1 closed/.test(PO)&&/Done when: No gaps/.test(PO)&&/In progress · 3 photos in SitePlumb/.test(PO)&&/Closed, verified Mar 4, 2031/.test(PO)&&$("document.querySelectorAll('#invPrintView .po-box').length")===4,PO);
+t('#476: Builder and Homeowner signature and date lines',/Builder signature\s*Date\s*Homeowner signature\s*Date/.test(PO),PO);
+t('#476: no send-back note, leftovers, trade, phone or money on the sheet',!/SENTBACKSECRET|LEFTOVERSECRET|TRADENAME|SECRETCOST|INVTITLE|9,?999|5,000|\$|450|555-01/.test(poH)&&/Touch up paint, \[removed\] extra, call \[removed\]/.test(PO),PO);
+t('#476: a long print view starts at the top of page one and is not washed out',/@media print\{\s*html,body\.printing\{height:auto!important;\}\s*body\.printing\{display:block!important;\}\s*body\.printing::before,body\.printing::after\{display:none!important;\}/.test(pageSource()));
+$("closePrintPreview();state.session={role:'client',name:'Ana'};renderIssues()");
+t('#476: a homeowner gets no button and cannot open the sheet',poBtn()===''&&$("punchSignoffPrint('hx1')")===false&&$("!document.getElementById('invPrintView')"));
+$("state.session={role:'builder',name:'You'}");
+
 $(`(function(){var s=window.__hxSave;closePrintPreview();state.projects=s.projects;state.session=s.session;state.activeId=s.ac;Sync.mode=s.mode;Sync.uid=s.uid;Sync._pulled=s.pulled;PaperTrail.on=s.pton;canGate=s.canGate;_csvShare=s.csv;window.print=s.print;CO._rows={};CO._err={};COH._rows={};COH._err={};return true;})()`);
 }
 
@@ -13059,6 +13086,48 @@ await (async function(){
     $9("P().street=\"9 O'Hara Ct\";true");
     t('#461 share: a street with an apostrophe cannot break the copy tap',$9("pkLinkUrl(packetSnapshot(P(),P().bookings[0]),'t')").indexOf("'")<0);
     $9("state.session.role='subs';true");t('#461 share: only a builder shares a list',await $9("punchShare('Plumbing')")==='');
+  });
+
+  /* ── 3b · Remind trade (#477): the same standing link, a ready-to-send text, nothing sent by the app ── */
+  await group('remind',async()=>{
+    $9("localStorage.removeItem('plumb.reminded');true");
+    local(seven().filter(x=>x.id!==9).concat([mk(11,'Only waiting on me',{crew:'Electrical',punch:{state:'ready',at:now,by:'x',note:'',photos:[],left:[]}}),mk(12,'Panel label',{crew:'Roofing'})]),[bk('b1',{pkToken:'pkA',pkSent:now-40*DAY}),bk('b3',{trade:'elec',subName:'Brightpath Electric',pkToken:'pkE',pkSent:now-40*DAY})]);
+    $9(`P().items.find(function(x){return x.id===5;}).blocksFinal=true;P().subs[0].phone='(248) 555-0134';
+      __P.docs.pkA={createdBy:'uB',expires:Date.now()+5*864e5,ctx:{}};window.__sms=[];window.__copied=[];window.__shared=[];window.__o477=[window._openSms,window._smsOrCopy,navigator.share];
+      window._openSms=function(u){__sms.push(u);};window._smsOrCopy=function(m,ph){__copied.push([m,ph]);};navigator.share=function(o){__shared.push(o);return Promise.resolve();};
+      issueFilter='open';renderIssues();true`);
+    const rows=J("[].map.call(document.querySelectorAll('#issueList .pl-group'),function(g){return [g.querySelector('h2').textContent.replace(/\\s+\\d+$/,'').trim(),[].map.call(g.querySelectorAll('.pl-share button'),function(b){return b.textContent;}).join('|')];})");
+    t('#477 remind: Remind trade sits beside Share this trade’s list on each trade with something left to do',rows.some(x=>x[0]==='Plumbing'&&x[1]==='Share this trade’s list|Remind trade')&&rows.some(x=>x[0]==='Roofing'&&x[1]==='Share this trade’s list|Remind trade')&&rows.some(x=>x[0]==='Unassigned'&&x[1]===''),JSON.stringify(rows));
+    t('#477 remind: a trade whose only open item waits on the builder’s check gets no Remind (nothing for them to do)',rows.some(x=>x[0]==='Electrical'&&x[1]==='Share this trade’s list'),JSON.stringify(rows));
+    t('#477 remind: showing the list sends and opens nothing by itself',J('__sms.length')===0&&J('__copied.length')===0&&J('__shared.length')===0&&J('__P.log.length')===0);
+    const tok=await $9("punchRemind('Plumbing')");
+    const sms=J('__sms')[0]||'',body=decodeURIComponent(sms.split('&body=')[1]||'');
+    t('#477 remind: one tap opens the builder’s text to the trade’s number, and the builder presses Send',tok==='pkA'&&J('__sms.length')===1&&/^sms:2485550134\?&body=/.test(sms)&&J('__shared.length')===0&&J('__copied.length')===0,sms.slice(0,80));
+    t('#477 remind: the text names the house, the trade, the 6 still to do (the one waiting on a check is not counted)',/9 Birch Ct/.test(body)&&/6 Plumbing items are still open/.test(body),body);
+    t('#477 remind: it calls out Blocks final and sent back items',/1 marked Blocks final/.test(body)&&/1 sent back/.test(body),body);
+    t('#477 remind: it carries the trade’s standing link, the same one, never a second',/p\.html\?packet=pkA(\s|$|\.|&)/.test(body)&&J('Object.keys(__P.docs).length')===1&&J('__P.log').every(x=>x.op==='update')&&J('P().bookings[0].pkToken')==='pkA',JSON.stringify(J('__P.log')).slice(0,120));
+    t('#477 remind: it asks no money and no secret of anyone',!/\$|gate|code/i.test(body),body);
+    t('#477 remind: the trade group shows when the builder last reminded, and it stays on this phone',/Reminded [A-Z][a-z]{2} \d/.test($9("document.getElementById('issueList').querySelector('.pl-reminded')?document.getElementById('issueList').querySelector('.pl-reminded').textContent:''"))&&/plumb\.reminded|h9\|plumb/.test($9("localStorage.getItem('plumb.reminded')||''"))&&J('P().bookings[0]').remindedAt===undefined,$9("localStorage.getItem('plumb.reminded')"));
+    /* a single item with no flags reads plainly */
+    $9("P().items=P().items.filter(function(x){return x.crew!=='Plumbing'||x.id===1;});__sms.length=0;true");
+    await $9("punchRemind('Plumbing')");
+    const one=decodeURIComponent((J('__sms')[0]||'').split('&body=')[1]||'');
+    t('#477 remind: one item reads as one, with no flags',/1 Plumbing item is still open\./.test(one)&&!/marked Blocks final|sent back/.test(one),one);
+    /* no number on file: the text opens to pick who, with the words copied as well */
+    $9("P().subs[0].phone='';state.projects.forEach(function(x){(x.subs||[]).forEach(function(s){s.phone='';});});__sms.length=0;true");
+    await $9("punchRemind('Plumbing')");
+    t('#477 remind: with no number on file it falls back to a text with no one picked, the words copied',J('__sms.length')===0&&J('__copied.length')===1&&J('__copied')[0][1]===''&&/p\.html\?packet=pkA/.test(J('__copied')[0][0]),JSON.stringify(J('__copied')).slice(0,120));
+    /* no signal: the link already sent is used as it is */
+    $9("P().subs[0].phone='(248) 555-0134';__sms.length=0;__F.net=false;true");
+    const off=await $9("punchRemind('Plumbing')");$9("__F.net=true;true");
+    t('#477 remind: with no signal the link already sent is still used, no new link',off==='pkA'&&J('__sms.length')===1&&J('Object.keys(__P.docs).length')===1,String(off));
+    /* a trade with no dates yet has no link: it says why and opens nothing */
+    $9("__sms.length=0;__copied.length=0;true");
+    await $9("punchRemind('Roofing')");
+    t('#477 remind: a trade with no dates yet opens no text and asks for dates',J('__sms.length')===0&&J('__copied.length')===0&&/No dates for this trade yet/.test($9("document.getElementById('confirmScrim').textContent")));
+    $9("ocCancel();state.session.role='subs';true");
+    t('#477 remind: only a builder can remind',await $9("punchRemind('Plumbing')")===''&&J('__sms.length')===0&&$9("punchRemindLeft(P(),'plumb')")===0);
+    $9("state.session.role='builder';window._openSms=__o477[0];window._smsOrCopy=__o477[1];navigator.share=__o477[2];true");
   });
 
   /* ── 4 · the builder's phone copies what the link says ── */
