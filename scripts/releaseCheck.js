@@ -10,7 +10,7 @@
  * app/index.html is not committed. scripts/build-site.sh builds it from app/plumb.html and fails the build if the two differ
  * (tested by scripts/harness-tests/buildSite.test.js), so there is no copy here to compare.
  *
- * "Anything the phone downloads" is the same list scripts/build-site.sh copies into the site: the app pages, plumb.css,
+ * "Anything the phone downloads" is the same list scripts/build-site.sh copies into the site: the app pages, plumb.css and p-es.js (the Spanish words for p.html),
  * manifest.json, sw.js and app/tour-audio/. Test and tooling files that live under app/ (sim.js, qa*.js,
  * breakit.js, moneyflows.js, dupdefs.js, subfilter.js, qa-baseline/, tour-kit/, restore-*, package.json)
  * never reach a phone, so a change to only those is skipped and passes.
@@ -23,7 +23,7 @@ const fs = require('fs');
 const path = require('path');
 const { cmpVersion, plumbVersion, swCache, swExpected, stylesVersion } = require('./lib/release.js');
 
-const SHIPPED_FILES = new Set(['app/plumb.html', 'app/plumb.css', 'app/p.html', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/sw.js']);
+const SHIPPED_FILES = new Set(['app/plumb.html', 'app/plumb.css', 'app/p.html', 'app/p-es.js', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/sw.js']);
 const isShipped = (f) => SHIPPED_FILES.has(String(f || '')) || String(f || '').startsWith('app/tour-audio/');
 
 const FIX = ' Run: npm run bump -- <new version> "<short subtitle>" and commit the two files it changes.';

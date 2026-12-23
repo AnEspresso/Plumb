@@ -33,6 +33,12 @@ on:
       - 'package-lock.json'
   workflow_dispatch:
 
+# A newer push to a branch cancels that branch's older run. Each main run gets its own group (the run id), because
+# GitHub also drops a run that is only waiting in a shared group, even with cancel-in-progress false.
+concurrency:
+  group: qa-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   sim:
     name: Sim (shard ${{ matrix.shard }} of 4)

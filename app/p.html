@@ -10,8 +10,7 @@
 <link rel="icon" type="image/png" href="../icon-192.png">
 <link rel="stylesheet" href="../tokens.css">
 <style>
-/* The shared Refined Paper palette, fonts, radii and shadows come from tokens.css. Only what is special to the packet page is set here:
-   a darker paper, white cards, a heavier ink-2 and the bigger type for reading in daylight. */
+/* The Refined Paper palette, fonts, radii and shadows come from tokens.css. Here: a darker paper, white cards, a heavier ink-2 and bigger daylight type. */
 :root{
   --paper:#EDE8DD; --surface:#FFFFFF; --surface-2:#F4F0E7;
   --ink-2:#4A443B;
@@ -35,16 +34,20 @@ h1,h2,h3{font-family:var(--f-serif);font-weight:600;line-height:var(--lh-tight);
 .wrap{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + var(--s-6)) var(--s-5) calc(env(safe-area-inset-bottom) + 96px)}
 .brand{display:flex;align-items:center;gap:var(--s-2);font-size:var(--t-lg);margin-bottom:var(--s-4)}
 .brand .dot{width:7px;height:7px;border-radius:50%;background:var(--oak);box-shadow:0 0 0 4px rgba(176,137,90,.14)}
-.updated{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px var(--s-4) 14px 20px;margin:0 0 var(--s-4);font-size:var(--t-md);line-height:1.45}
+.lang{margin-left:auto;display:inline-flex;background:#fff;border:1.5px solid var(--ov-edge);border-radius:var(--r-btn);overflow:hidden}
+.lang button{min-width:var(--tap);min-height:var(--tap);border:0;background:transparent;color:var(--ink-2);font:700 var(--t-sm)/1 var(--f-sans);cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--ink);color:#fff}
+.updated,div.ok{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px var(--s-4) 14px 20px;margin:0 0 var(--s-3);font-size:var(--t-md);line-height:1.45}
+.updated{margin-bottom:var(--s-4)}
 .updated::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--sage)}
 .updated.warn::before{background:var(--clay)}
 .updated .when{font-size:var(--t-xs);color:var(--ink-3);margin-top:var(--s-1)}
 .sec{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s-3);margin:var(--s-6) 0 var(--s-3);}
 .sec h2{font-size:var(--t-xl);}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);
-  min-height:var(--tap);padding:0 var(--s-5);border-radius:var(--r-btn);
-  font-family:var(--f-sans);font-size:var(--t-md);font-weight:700;line-height:1;
-  border:1.5px solid transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+min-height:var(--tap);padding:0 var(--s-5);border-radius:var(--r-btn);
+font-family:var(--f-sans);font-size:var(--t-md);font-weight:700;line-height:1;
+border:1.5px solid transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 .btn:active{transform:scale(.98);}
 .btn-primary{background:var(--ink);color:#fff;border-color:var(--ink);}
 .btn-secondary{background:#fff;color:var(--ink);border-color:var(--ov-edge);}
@@ -80,7 +83,6 @@ h1,h2,h3{font-family:var(--f-serif);font-weight:600;line-height:var(--lh-tight);
 .toast.show{opacity:1;}
 .chg{display:none;margin-top:var(--s-3)}
 .chg.show{display:block}
-div.ok{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px var(--s-4) 14px 20px;margin:0 0 var(--s-3);font-size:var(--t-md);line-height:1.45}
 div.ok::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--sage)}
 div.ok.warn::before{background:var(--clay)}
 .ok b{color:var(--sage-ink)}
@@ -161,19 +163,29 @@ a.btn{text-decoration:none;}
 var CFG={apiKey:"AIzaSyBSu0L0yqURyQOx57LZnj4EdS_9rhWxrwo",authDomain:"plumb-467a0.firebaseapp.com",projectId:"plumb-467a0",storageBucket:"plumb-467a0.firebasestorage.app",messagingSenderId:"746860454898",appId:"1:746860454898:web:67e0b710d48ba55f90016b"};
 var SITEKEY="6Ld2CBEtAAAAAILz47udzE6taSP4lLYT0CDNnfHK";
 var TOKEN=(function(){try{return (new URLSearchParams(location.search||"").get("packet")||"").trim();}catch(e){return "";}})();
-var _ck=false,_snap=null,_unsub=null,_cur=null,_tick=null,_pending=null;
+function $(i){return document.getElementById(i);}
+var _ck=false,_snap=null,_unsub=null,_cur=null,_tick=null,_pending=null,_fl=null,_esAsk=0;
+/* EN / ES: Spanish is in p-es.js, loaded only for ES (keeps this page under 50 KB). Builder-typed words never go through T. */
+var GL=(function(){try{return localStorage.getItem("plumbGuestLang")==="es"?"es":"en";}catch(e){return "en";}})();
+function T(s){var d=window.GP_ES;return (GL==="es"&&d&&d[s])||s;}
+function BT(k,f,x){return '<button class="btn btn-'+k+' btn-block" onclick="'+f+'">'+T(x)+'</button>';}
+function H(x){return '<div class="sec"><h2>'+T(x)+'</h2></div>';}
+function F(s,v){return T(s).replace("{}",function(){return v;});}
+function LC(){return GL==="es"?"es-US":undefined;}
+function pill(){return '<div class="lang">'+[["en","English"],["es","Espa\u00f1ol"]].map(function(l){return '<button type="button" lang="'+l[0]+'" aria-label="'+l[1]+'" aria-pressed="'+(GL===l[0])+'" onclick="gpLang(\''+l[0]+'\')">'+l[0].toUpperCase()+"</button>";}).join("")+"</div>";}
+function esLoad(){if(window.GP_ES||_esAsk)return;_esAsk=1;var e=document.createElement("script");e.src="p-es.js";e.charset="utf-8";
+  e.onload=function(){(window.GP_SW||gpRepaint)();};e.onerror=function(){_esAsk=0;toast("Necesita se\u00f1al \u00b7 Needs a bar of signal");};document.head.appendChild(e);}
+window.gpRepaint=function(){if(_fl)fail(_fl[0],_fl[1]);else if(_snap)paint();else return;if(_offline)offNote();};
+window.gpLang=function(l){GL=l==="es"?"es":"en";try{localStorage.setItem("plumbGuestLang",GL);}catch(e){console.warn(e);}document.documentElement.lang=GL;if(GL==="es"&&!window.GP_ES)esLoad();else(window.GP_SW||gpRepaint)();};
+if(GL==="es")gpLang("es");
 function busy(){
-  var chg=document.getElementById("gpChg"),ask=document.getElementById("gpAsk"),prefs=document.getElementById("gpPrefs"),pick=document.getElementById("gpCalPick");
-  if(chg&&chg.classList.contains("show"))return true;
-  if(ask&&ask.classList.contains("show"))return true;
-  if(prefs&&prefs.classList.contains("show"))return true;
-  if(pick&&pick.classList.contains("show"))return true;
+  if(["gpChg","gpAsk","gpPrefs","gpCalPick"].some(function(i){var n=$(i);return n&&n.classList.contains("show");}))return true;
   if(document.querySelector(".pf.show"))return true;
   var ae=document.activeElement;
   return !!(ae&&(ae.id==="gpNote"||ae.id==="gpQText"||ae.id==="gpPrefCal"));
 }
 function sig(x){x=x||{};return JSON.stringify({resp:x.resp||null,q:x.q||[],docs:x.docs||[],specs:x.specs||[],note:x.note||"",start:x.start,end:x.end,ctx:x.ctx||null,lastChange:x.lastChange||"",signed:!!x.signed,stale:!!x.stale,work:x.work||null,brief:x.brief||null,specAt:x.specAt||"",done:x.punchDone||[]});}
-/* 2.533.0: offline copy. The last packet this phone loaded, kept under its token. Crew-safe: money keys are stripped before it is written. */
+/* 2.533.0: offline copy of the last packet this phone loaded, under its token. Money keys are stripped before it is written. */
 var GP_OFFLINE_LINE="Offline copy · saved on this phone";
 var GP_SNAP_MAX=200000,_offline=false;
 function snapTok(){return TOKEN||String(window.__packetToken||"");}
@@ -203,10 +215,12 @@ function snapLoad(){
 }
 function showOffline(){
   var g=snapLoad();if(!g)return false;
-  _snap=g;_offline=true;paint();
-  var body=document.getElementById("body");
-  if(body){var n=document.createElement("div");n.id="gpOffline";n.setAttribute("role","status");n.style.cssText="font-size:14px;color:#5C554A;text-align:center;margin:8px 0";n.textContent=GP_OFFLINE_LINE;body.insertBefore(n,body.children[1]||null);}
+  _snap=g;_offline=true;paint();offNote();
   return true;
+}
+function offNote(){
+  var body=$("body");
+  if(body){var n=document.createElement("div");n.id="gpOffline";n.setAttribute("role","status");n.style.cssText="font-size:14px;color:#5C554A;text-align:center;margin:8px 0";n.textContent=T(GP_OFFLINE_LINE);body.insertBefore(n,body.children[1]||null);}
 }
 function apply(g){
   if(!g)return;
@@ -218,13 +232,13 @@ function apply(g){
 }
 function flushPending(){if(!_pending)return;var g=_pending;_pending=null;apply(g);}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&"+"amp;","<":"&"+"lt;",">":"&"+"gt;",'"':"&"+"quot;","'":"&#39;"}[c];});}
-function toast(m){var t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove("show");},2200);}
-/* 2.579.0 (Agency 12/7, row 10): "Dec 14, 2026" on every phone, from the date's own parts (same as monDYText in plumb.html). */
-function monDYText(ms){var d=new Date(ms);if(!isFinite(d.getTime()))return "";return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]+" "+d.getDate()+", "+d.getFullYear();}
+function toast(m){var t=$("toast");t.textContent=T(m);t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove("show");},2200);}
+/* 2.579.0 (Agency 12/7, row 10): "Dec 14, 2026" on every phone (same as monDYText in plumb.html). */
+function monDYText(ms){var d=new Date(ms);if(!isFinite(d.getTime()))return "";var m=T("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec").split(" ")[d.getMonth()];return GL==="es"?d.getDate()+" "+m+" "+d.getFullYear():m+" "+d.getDate()+", "+d.getFullYear();}
 function iso(ts){var d=new Date(Number(ts)),p=function(v){return String(v).padStart(2,"0");};return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
-function fmtWin(w){if(!w)return "";var o={month:"short",day:"numeric"};var a=new Date(w.start).toLocaleDateString(undefined,o);var b=new Date(w.end!=null?w.end:w.start).toLocaleDateString(undefined,o);return a===b?a:a+" \u2013 "+b;}
-function rangeLabel(sv,ev){if(!sv)return "Choose dates";var a=new Date(sv+"T12:00:00"),b=new Date((ev||sv)+"T12:00:00");var f=function(d){return d.toLocaleDateString(undefined,{month:"short",day:"numeric"});};return sv===(ev||sv)?f(a):f(a)+" \u2013 "+f(b);}
-function fmtIso(s){return String(s||"").replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g,function(_,y,m,d){return new Date(Number(y),Number(m)-1,Number(d)).toLocaleDateString(undefined,{month:"short",day:"numeric"});});}
+function fmtWin(w){if(!w)return "";var o={month:"short",day:"numeric"};var a=new Date(w.start).toLocaleDateString(LC(),o);var b=new Date(w.end!=null?w.end:w.start).toLocaleDateString(LC(),o);return a===b?a:a+" \u2013 "+b;}
+function rangeLabel(sv,ev){if(!sv)return "Choose dates";var a=new Date(sv+"T12:00:00"),b=new Date((ev||sv)+"T12:00:00");var f=function(d){return d.toLocaleDateString(LC(),{month:"short",day:"numeric"});};return sv===(ev||sv)?f(a):f(a)+" \u2013 "+f(b);}
+function fmtIso(s){return String(s||"").replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g,function(_,y,m,d){return new Date(Number(y),Number(m)-1,Number(d)).toLocaleDateString(LC(),{month:"short",day:"numeric"});});}
 function db(){
   if(typeof firebase==="undefined"||!firebase.firestore)return null;
   if(!firebase.apps.length)firebase.initializeApp(CFG);
@@ -237,41 +251,41 @@ function db(){
 /* No-signal words (P2-2): ONE place, so the copy owner can swap them. */
 var GP_NO_SIGNAL_LINE="Your answer didn’t go through. Check your signal, then tap Try again.";
 var GP_TRY_AGAIN="Try again";
-/* N7 (#438): an early signal line at about 4 seconds, while the load carries on behind it. It never ends the wait: a slow phone
-   still gets the whole time to open. Not shown when the server has answered (there is signal, the security check is just slow),
-   when this phone has a saved copy to fall back on, or when the lasting Try again line is already up. paint() and fail() take it down. */
+/* N7 (#438): an early signal line at 4 seconds while the load carries on. Not shown once the server answers, with a saved copy,
+   or with the lasting Try again line up. paint() and fail() take it down. */
 var GP_HINT_MS=4000,GP_HINT_LINE="This link needs a connection to open. Get a bar of signal.";
 var _hintT=null;
-function hintOff(){clearTimeout(_hintT);_hintT=null;var n=document.getElementById("gpHint");if(n)n.remove();}
+function hintOff(){clearTimeout(_hintT);_hintT=null;var n=$("gpHint");if(n)n.remove();}
 function hintSoon(){hintOff();_hintT=setTimeout(function(){
-  var body=document.getElementById("body");if(!body||document.getElementById("gpNoSig")||snapLoad())return;
-  var n=document.createElement("div");n.id="gpHint";n.setAttribute("role","status");n.style.cssText="margin-top:var(--s-3);text-align:center;color:var(--ink-2)";n.textContent=GP_HINT_LINE;
+  var body=$("body");if(!body||$("gpNoSig")||snapLoad())return;
+  var n=document.createElement("div");n.id="gpHint";n.setAttribute("role","status");n.style.cssText="margin-top:var(--s-3);text-align:center;color:var(--ink-2)";n.textContent=T(GP_HINT_LINE);
   (body.querySelector(".empty")||body).appendChild(n);
 },GP_HINT_MS);}
-/* Lasting no-signal line + a real Try again that re-runs the same action.
-   Stays on screen until the retry succeeds (paint() replaces the body). */
+/* Lasting no-signal line and a Try again that re-runs the action, until the retry succeeds (paint() replaces the body). */
 function noSignal(retry){
-  var body=document.getElementById("body");if(!body)return;
-  var box=document.getElementById("gpNoSig");
+  var body=$("body");if(!body)return;
+  var box=$("gpNoSig");
   if(!box){
     box=document.createElement("div");box.id="gpNoSig";box.className="ok warn";box.setAttribute("role","alert");
-    var line=document.createElement("b");line.id="gpNoSigLine";line.textContent=GP_NO_SIGNAL_LINE;box.appendChild(line);
+    var line=document.createElement("b");line.id="gpNoSigLine";box.appendChild(line);
     var dis=body.querySelector(".btn-primary[disabled]");if(dis)dis.style.display="none";
     body.appendChild(box);
   }
-  var btn=document.getElementById("gpRetry");
-  if(!btn){btn=document.createElement("button");btn.id="gpRetry";btn.className="btn btn-primary btn-block";btn.textContent=GP_TRY_AGAIN;body.appendChild(btn);}
-  btn.disabled=false;
+  $("gpNoSigLine").textContent=T(GP_NO_SIGNAL_LINE);
+  var btn=$("gpRetry");
+  if(!btn){btn=document.createElement("button");btn.id="gpRetry";btn.className="btn btn-primary btn-block";body.appendChild(btn);}
+  btn.textContent=T(GP_TRY_AGAIN);btn.disabled=false;
   btn.onclick=function(){btn.disabled=true;retry();};
 }
 function fail(msg,retry){
   hintOff();
   if(window.__gpUrlPainted){
-    if(retry){noSignal(retry);return;}
+    if(retry){_fl=[msg,retry];noSignal(retry);return;}
     toast(msg);
     return;
   }
-  document.getElementById("body").innerHTML='<div class="brand wordmark"><span class="dot"></span>SitePlumb</div><div class="empty"><b>This packet will not open</b>'+msg+'</div><button class="btn btn-primary btn-block" onclick="location.reload()">Try again</button>';
+  _fl=[msg,retry];
+  $("body").innerHTML='<div class="brand wordmark"><span class="dot"></span>SitePlumb'+pill()+'</div><div class="empty"><b>'+T("This packet will not open")+'</b>'+T(msg)+'</div><button class="btn btn-primary btn-block" onclick="location.reload()">'+T("Try again")+'</button>';
 }
 function row(title,sub,aside,asideCls){
   return '<div class="row"><div class="row-main"><div class="row-title">'+esc(title)+'</div>'+(sub?('<div class="row-sub">'+sub+'</div>'):'')+'</div>'+(aside?('<span class="row-aside'+(asideCls?(' '+asideCls):'')+'">'+esc(aside)+'</span>'):'')+'</div>';
@@ -280,18 +294,19 @@ function row(title,sub,aside,asideCls){
 function accHref(dest){if(!dest)return "";var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   return ios?("https://maps.apple.com/?daddr="+encodeURIComponent(dest)):("https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest));}
 function accTel(ph){var d=String(ph||"").replace(/[^0-9+]/g,"");return d.replace(/\D/g,"").length>=7?("tel:"+d):"";}
+function AR(v,l){return row(v,T(l),"","");}
 function accessHTML(g){
   var a=(g&&g.ctx&&g.ctx.access)||null;if(!a)return "";
-  var h='<div class="sec"><h2>Getting in</h2></div>';
-  var stop=new Date(g.expires||Date.now()).toLocaleDateString(undefined,{month:"short",day:"numeric"});
-  if(a.gate)h+=row(a.gate,"Gate or lockbox code \u00b7 keep it to yourself \u00b7 this link stops working "+esc(stop),"","");
-  if(a.parking)h+=row(a.parking,"Where to park","","");
-  if(a.power)h+=row(a.power,"Power and water","","");
-  if(a.dumpster)h+=row(a.dumpster,"Dumpster and porta-john","","");
-  if(a.contact||a.phone)h+=row([a.contact,a.phone].filter(Boolean).join(" \u00b7 "),"Who to call on site","","");
-  if(a.note)h+=row(a.note,"Anything else","","");
+  var h=H("Getting in");
+  var stop=new Date(g.expires||Date.now()).toLocaleDateString(LC(),{month:"short",day:"numeric"});
+  if(a.gate)h+=row(a.gate,T("Gate or lockbox code \u00b7 keep it to yourself \u00b7 this link stops working ")+esc(stop),"","");
+  if(a.parking)h+=AR(a.parking,"Where to park");
+  if(a.power)h+=AR(a.power,"Power and water");
+  if(a.dumpster)h+=AR(a.dumpster,"Dumpster and porta-john");
+  if(a.contact||a.phone)h+=AR([a.contact,a.phone].filter(Boolean).join(" \u00b7 "),"Who to call on site");
+  if(a.note)h+=AR(a.note,"Anything else");
   var dh=accHref(a.dest),th=accTel(a.phone),nm=String(a.contact||"").trim().split(/[\s,]+/)[0]||"";
-  if(dh||th)h+='<div class="acc-acts">'+(dh?('<a class="btn btn-secondary" href="'+esc(dh)+'" target="_blank" rel="noopener">Directions</a>'):"")+(th?('<a class="btn btn-secondary" href="'+esc(th)+'">'+esc(nm?("Call "+nm):"Call")+"</a>"):"")+"</div>";
+  if(dh||th)h+='<div class="acc-acts">'+(dh?('<a class="btn btn-secondary" href="'+esc(dh)+'" target="_blank" rel="noopener">'+T("Directions")+'</a>'):"")+(th?('<a class="btn btn-secondary" href="'+esc(th)+'">'+esc(nm?(T("Call ")+nm):T("Call"))+"</a>"):"")+"</div>";
   return h;
 }
 function gpPanels(root){
@@ -301,130 +316,130 @@ function gpPanels(root){
   flush();
 }
 function paint(){
-  hintOff();
-  var g=_snap,body=document.getElementById("body");
+  hintOff();_fl=null;
+  var g=_snap,body=$("body");
   if(!g){fail("This link has expired or was replaced. Reply to the text you got and your builder will send a fresh one.");return;}
   var dates=fmtWin({start:(g.resp&&g.resp.start)||g.start,end:(g.resp&&g.resp.end)||g.end});
   var h="";
-  h+='<div class="brand wordmark"><span class="dot"></span>SitePlumb</div>';
+  h+='<div class="brand wordmark"><span class="dot"></span>SitePlumb'+pill()+'</div>';
   if(g.stale){
-    h+='<div class="updated warn"><div><b>The spec changed.</b> The old confirm does not count. These are the current instructions. Do not install from an earlier version of this text.</div></div>';
+    h+='<div class="updated warn"><div><b>'+T("The spec changed.")+'</b> '+T("The old confirm does not count. These are the current instructions. Do not install from an earlier version of this text.")+'</div></div>';
   }else if(g.lastChange||(g.changes&&g.changes[0])){
     var ch=(g.changes&&g.changes[0])||{what:g.lastChange,t:g.lastChangeT||g.t};
-    var when=ch.t?new Date(ch.t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
-    h+='<div class="updated"><div>'+esc(ch.what||"Packet updated")+'</div>'+(when?('<div class="when">'+esc(when)+"</div>"):"")+"</div>";
+    var when=ch.t?new Date(ch.t).toLocaleString(LC(),{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
+    h+='<div class="updated"><div>'+esc(ch.what||T("Packet updated"))+'</div>'+(when?('<div class="when">'+esc(when)+"</div>"):"")+"</div>";
   }
-  h+='<div class="card"><div class="hero-n">'+esc(dates||"Dates coming")+'</div>';
+  h+='<div class="card"><div class="hero-n">'+esc(dates||T("Dates coming"))+'</div>';
   h+='<div class="hero-l">'+esc(g.site)+'</div>';
-  h+='<div class="hero-s">'+esc(g.tradeLabel)+' \u00b7 '+esc(g.sub)+' \u00b7 from '+esc(g.builder)+'</div>';
+  h+='<div class="hero-s">'+esc(g.tradeLabel)+' \u00b7 '+esc(g.sub)+' \u00b7 '+T("from ")+esc(g.builder)+'</div>';
   if(g.note)h+='<div class="hero-s">'+esc(g.note)+'</div>';
   h+='</div>';
   var gb=g.brief||{};
   if(gb.priorities||gb.look||gb.tradeoffs){
-    h+='<div class="sec"><h2>This house</h2></div>';
-    if(gb.priorities)h+=row("What matters most",esc(gb.priorities),"","");
-    if(gb.look)h+=row("Look",esc(gb.look),"","");
-    if(gb.tradeoffs)h+=row("Tradeoffs",esc(gb.tradeoffs),"","");
+    h+=H("This house");
+    if(gb.priorities)h+=row(T("What matters most"),esc(gb.priorities),"","");
+    if(gb.look)h+=row(T("Look"),esc(gb.look),"","");
+    if(gb.tradeoffs)h+=row(T("Tradeoffs"),esc(gb.tradeoffs),"","");
   }
   var pl=punchRows(g),past=pl.length&&(g.end||g.start||0)+864e5<Date.now();
   if(past){/* #461: dates that passed ask nothing */}
   else if(g.resp&&g.resp.status==="confirmed"&&!g.stale){
-    h+='<div class="ok"><b>Confirmed.</b> You said these dates work'+(g.resp.t?(" \u00b7 "+new Date(g.resp.t).toLocaleDateString()):"")+".</div>";
-    h+='<button class="btn btn-primary btn-block" onclick="gpAddToCal()">Add to my calendar</button>';
-    h+='<button class="btn btn-secondary btn-block" onclick="gpToggleChange()">Suggest different dates</button>';
+    h+='<div class="ok"><b>'+T("Confirmed.")+'</b> '+T("You said these dates work")+(g.resp.t?(" \u00b7 "+new Date(g.resp.t).toLocaleDateString(LC())):"")+".</div>";
+    h+=BT("primary","gpAddToCal()","Add to my calendar");
+    h+=BT("secondary","gpToggleChange()","Suggest different dates");
     h+=chgHTML();
     h+='<div class="chg" id="gpCalPick">'
-      +'<div class="sec"><h2>Which calendar</h2></div>'
-      +'<button class="btn btn-secondary btn-block" onclick="gpCalDevice(document.getElementById(\'gpCalRem\').checked)">This device\u2019s calendar</button>'
+      +H("Which calendar")
+      +'<button class="btn btn-secondary btn-block" onclick="gpCalDevice(document.getElementById(\'gpCalRem\').checked)">'+T("This device\u2019s calendar")+'</button>'
       +'<button class="btn btn-secondary btn-block" onclick="gpCalGoogle(document.getElementById(\'gpCalRem\').checked)">Google Calendar</button>'
-      +'<label class="rem"><input type="checkbox" id="gpCalRem" checked> Remember my choice</label>'
-      +'<div class="sub">On iPhone the calendar opens its own screen \u2014 tap <b>Add To Calendar</b> at the bottom of it.</div></div>';
+      +'<label class="rem"><input type="checkbox" id="gpCalRem" checked> '+T("Remember my choice")+'</label>'
+      +'<div class="sub">'+F("On iPhone the calendar opens its own screen \u2014 tap {} at the bottom of it.","<b>"+T("Add To Calendar")+"</b>")+'</div></div>';
   }else if(g.resp&&g.resp.status==="change"){
     var asked=g.resp.start?fmtWin({start:g.resp.start,end:g.resp.end||g.resp.start}):"";
-    h+='<div class="ok warn"><b>Change requested.</b> '+(asked?("You asked for "+esc(asked)+". "):"")+"Your builder has this"+(g.resp.note?(" \u2014 \u201c"+esc(g.resp.note)+"\u201d"):"")+".</div>";
-    h+='<button class="btn btn-secondary btn-block" onclick="gpToggleChange()">Suggest different dates</button>';
+    h+='<div class="ok warn"><b>'+T("Change requested.")+'</b> '+(asked?(T("You asked for ")+esc(asked)+". "):"")+T("Your builder has this")+(g.resp.note?(" \u2014 \u201c"+esc(g.resp.note)+"\u201d"):"")+".</div>";
+    h+=BT("secondary","gpToggleChange()","Suggest different dates");
     h+=chgHTML();
   }else{
-    h+='<button class="btn btn-primary btn-block" onclick="gpConfirm()">These dates work</button>';
-    h+='<button class="btn btn-secondary btn-block" onclick="gpToggleChange()">Suggest different dates</button>';
+    h+=BT("primary","gpConfirm()","These dates work");
+    h+=BT("secondary","gpToggleChange()","Suggest different dates");
     h+=chgHTML();
   }
-  h+='<a class="btn btn-secondary btn-block" id="gpText" href="'+esc(textHref(g))+'">Text builder</a>';
-  if(pl.length)h+='<div class="sec"><h2>Your open items</h2></div>'+pl.map(function(r){return '<div class="row" id="pi_'+r.id+'">'+punchHTML(r)+"</div>";}).join("");
+  h+='<a class="btn btn-secondary btn-block" id="gpText" href="'+esc(textHref(g))+'">'+T("Text builder")+'</a>';
+  if(pl.length)h+=H("Your open items")+pl.map(function(r){return '<div class="row" id="pi_'+r.id+'">'+punchHTML(r)+"</div>";}).join("");
   h+=accessHTML(g);
   var cx=g.ctx||{};
   if(cx.ready||cx.permit||cx.insp){
-    if(cx.ready)h+=row("House ready",esc(cx.ready),cx.readyOk?"Ready":"Not ready",cx.readyOk?"ok":"warn");
-    if(cx.permit){var i=cx.permit.indexOf(": ");h+=row("Permit",esc(fmtIso(i>0?cx.permit.slice(0,i)+" \u2014 "+cx.permit.slice(i+2):cx.permit)),"","");}
-    if(cx.insp){var j=cx.insp.indexOf(": ");h+=row("Inspection",esc(fmtIso(j>0?cx.insp.slice(0,j)+" \u2014 "+cx.insp.slice(j+2):cx.insp)),"","");}
+    if(cx.ready)h+=row(T("House ready"),esc(cx.ready),cx.readyOk?T("Ready"):T("Not ready"),cx.readyOk?"ok":"warn");
+    if(cx.permit){var i=cx.permit.indexOf(": ");h+=row(T("Permit"),esc(fmtIso(i>0?cx.permit.slice(0,i)+" \u2014 "+cx.permit.slice(i+2):cx.permit)),"","");}
+    if(cx.insp){var j=cx.insp.indexOf(": ");h+=row(T("Inspection"),esc(fmtIso(j>0?cx.insp.slice(0,j)+" \u2014 "+cx.insp.slice(j+2):cx.insp)),"","");}
   }
   if((cx.openItems||[]).length&&!pl.length){
-    h+='<div class="sec"><h2>Open items on your scope</h2></div>';
+    h+=H("Open items on your scope");
     h+=cx.openItems.map(function(x){return row(String(x||"").charAt(0).toUpperCase()+String(x||"").slice(1),"","","");}).join("");
   }
   if((cx.history||[]).length){
-    h+='<div class="sec"><h2>Before you arrive</h2></div>';
+    h+=H("Before you arrive");
     h+=cx.history.map(function(x){return row(x.text,esc(x.d),"","");}).join("");
   }
   if((g.specs||[]).length){
-    h+='<div class="sec"><h2>Install specs</h2></div>';
+    h+=H("Install specs");
     h+=g.specs.map(function(sel){
       var rows=(sel.rows||[]).map(function(r){return r.gap
-        ?'<div class="spec-kv"><span class="k">'+esc(r.k)+'</span><span class="v gap">To be confirmed</span></div>'
+        ?'<div class="spec-kv"><span class="k">'+esc(r.k)+'</span><span class="v gap">'+T("To be confirmed")+'</span></div>'
         :'<div class="spec-kv"><span class="k">'+esc(r.k)+'</span><span class="v">'+esc(r.v)+"</span></div>";}).join("");
-      return '<div class="row"><div class="row-main"><div class="row-title">'+esc(sel.item||"(unspecified)")+'</div><div class="row-sub">'+esc(sel.cat||"")+(sel.room?" \u00b7 "+esc(sel.room):"")+"</div>"+rows+"</div></div>";
+      return '<div class="row"><div class="row-main"><div class="row-title">'+esc(sel.item||T("(unspecified)"))+'</div><div class="row-sub">'+esc(sel.cat||"")+(sel.room?" \u00b7 "+esc(sel.room):"")+"</div>"+rows+"</div></div>";
     }).join("");
   }
   if((g.docs||[]).length){
-    h+='<div class="sec"><h2>Documents on file</h2></div>';
-    h+=g.docs.map(function(n){return row(n,"Need a file? Reply to the text.","","");}).join("");
+    h+=H("Documents on file");
+    h+=g.docs.map(function(n){return row(n,T("Need a file? Reply to the text."),"","");}).join("");
   }
   var gw=guestWorkOf(g);
   var gAck=!!(gw.ack&&gw.ack.at), gInst=!!(gw.installed&&gw.installed.at), gVer=!!(gw.verified&&gw.verified.at);
   if(g.stale||g.signed===false){
-    h+='<div class="sec"><h2>On site</h2></div>';
-    h+=row("Install","Do not treat this as approved to install until your builder signs again.","Hold","warn");
+    h+=H("On site");
+    h+=row(T("Install"),T("Do not treat this as approved to install until your builder signs again."),T("Hold"),"warn");
   }else if(g.signed){
-    h+='<div class="sec"><h2>On site</h2></div>';
+    h+=H("On site");
     if(gVer){
-      h+='<div class="ok"><b>Work matches these instructions.</b> Your builder verified.</div>';
+      h+='<div class="ok"><b>'+T("Work matches these instructions.")+'</b> '+T("Your builder verified.")+'</div>';
     }else if(gInst){
-      h+='<div class="ok"><b>Work recorded.</b> Your builder reviews next.</div>';
+      h+='<div class="ok"><b>'+T("Work recorded.")+'</b> '+T("Your builder reviews next.")+'</div>';
     }else if(gAck){
-      h+='<div class="ok"><b>You have these instructions.</b></div>';
-      h+='<div class="field"><label>What was installed</label><textarea id="gpWorkNote" rows="2" placeholder="What you put in, and what you checked"></textarea></div>';
-      h+='<button class="btn btn-secondary btn-block" onclick="gpRecordInstall()">Record what was installed</button>';
+      h+='<div class="ok"><b>'+T("You have these instructions.")+'</b></div>';
+      h+='<div class="field"><label>'+T("What was installed")+'</label><textarea id="gpWorkNote" rows="2" placeholder="'+T("What you put in, and what you checked")+'"></textarea></div>';
+      h+=BT("secondary","gpRecordInstall()","Record what was installed");
     }else{
-      h+='<button class="btn btn-primary btn-block" onclick="gpAck()">I have these instructions</button>';
+      h+=BT("primary","gpAck()","I have these instructions");
     }
   }
-  h+='<div class="sec"><h2>Questions</h2></div>';
+  h+=H("Questions");
   var qs=g.q||[];
   h+=qs.length?qs.map(function(x){
-    return '<div class="row"><div class="row-main"><div class="row-title">'+esc(x.text)+'</div><div class="row-sub">'+esc(new Date(x.t).toLocaleDateString())+(x.a?(" \u00b7 "+esc(g.builder)+": "+esc(x.a)):" \u00b7 Sent \u2014 "+esc(g.builder)+" will get back to you.")+"</div></div></div>";
-  }).join(""):'<div class="sub">Nothing asked yet.</div>';
-  h+='<button class="btn btn-quiet btn-block" onclick="gpToggleAsk()">Ask a question</button>';
-  h+='<div class="chg" id="gpAsk"><div class="field"><label>Your question</label><textarea id="gpQText" rows="2" placeholder="e.g. Is the water heater gas or electric?"></textarea></div><button class="btn btn-secondary btn-block" onclick="gpSendQuestion()">Send to '+esc(g.builder)+"</button></div>";
-  h+='<button class="btn btn-quiet btn-block" onclick="gpTogglePrefs()">Preferences</button>';
+    return '<div class="row"><div class="row-main"><div class="row-title">'+esc(x.text)+'</div><div class="row-sub">'+esc(new Date(x.t).toLocaleDateString(LC()))+(x.a?(" \u00b7 "+esc(g.builder)+": "+esc(x.a)):F(" \u00b7 Sent \u2014 {} will get back to you.",esc(g.builder)))+"</div></div></div>";
+  }).join(""):'<div class="sub">'+T("Nothing asked yet.")+'</div>';
+  h+=BT("quiet","gpToggleAsk()","Ask a question");
+  h+='<div class="chg" id="gpAsk"><div class="field"><label>'+T("Your question")+'</label><textarea id="gpQText" rows="2" placeholder="'+T("e.g. Is the water heater gas or electric?")+'"></textarea></div><button class="btn btn-secondary btn-block" onclick="gpSendQuestion()">'+T("Send to ")+esc(g.builder)+"</button></div>";
+  h+=BT("quiet","gpTogglePrefs()","Preferences");
   var cp=calPref();
-  h+='<div class="chg" id="gpPrefs"><div class="field"><label>Default calendar</label><select id="gpPrefCal" onchange="setCalPref(this.value)">'
-    +'<option value=""'+(cp===""?" selected":"")+">Ask each time</option>"
-    +'<option value="device"'+(cp==="device"?" selected":"")+">This device\u2019s calendar</option>"
+  h+='<div class="chg" id="gpPrefs"><div class="field"><label>'+T("Default calendar")+'</label><select id="gpPrefCal" onchange="setCalPref(this.value)">'
+    +'<option value=""'+(cp===""?" selected":"")+">"+T("Ask each time")+"</option>"
+    +'<option value="device"'+(cp==="device"?" selected":"")+">"+T("This device\u2019s calendar")+"</option>"
     +'<option value="google"'+(cp==="google"?" selected":"")+">Google Calendar</option></select></div>"
-    +'<div class="sub">Saved on this phone.</div></div>';
-  h+='<div class="foot">Sent with SitePlumb \u00b7 this link expires '+monDYText(g.expires||Date.now())
-    +'<br><a href="https://siteplumb.com/?ref=packet" target="_blank" rel="noopener">Builders: see how SitePlumb works</a> \u00b7 <a href="https://siteplumb.com/app/terms.html" target="_blank" rel="noopener">Terms</a></div>';
+    +'<div class="sub">'+T("Saved on this phone.")+'</div></div>';
+  h+='<div class="foot">'+T("Sent with SitePlumb \u00b7 this link expires ")+monDYText(g.expires||Date.now())
+    +'<br><a href="https://siteplumb.com/?ref=packet" target="_blank" rel="noopener">Builders: see how SitePlumb works</a> \u00b7 <a href="https://siteplumb.com/app/terms.html" target="_blank" rel="noopener">'+T("Terms")+'</a></div>';
   body.innerHTML=h;
   gpPanels(body);
 }
 function chgHTML(){
   return '<div class="chg" id="gpChg"><input type="hidden" id="gpStart"><input type="hidden" id="gpEnd">'
-    +'<div id="gpChgCal"><div id="gpCalMount"></div><div class="cal-acts"><button type="button" class="btn btn-secondary" onclick="gpCalReset()">Reset</button>'
-    +'<button type="button" class="btn btn-primary" onclick="gpCalDone()" aria-label="Use these dates">Use these dates</button></div></div>'
+    +'<div id="gpChgCal"><div id="gpCalMount"></div><div class="cal-acts"><button type="button" class="btn btn-secondary" onclick="gpCalReset()">'+T("Reset")+'</button>'
+    +'<button type="button" class="btn btn-primary" onclick="gpCalDone()" aria-label="'+T("Use these dates")+'">'+T("Use these dates")+'</button></div></div>'
     +'<div id="gpChgNote" style="display:none"><button type="button" class="chosen" id="gpChosen" onclick="gpCalBack()"></button>'
-    +'<div class="field"><label>Note <span class="meta">(optional)</span></label>'
-    +'<textarea id="gpNote" rows="2" placeholder="Crew is on another job until Thursday"></textarea></div>'
-    +'<button class="btn btn-secondary btn-block" onclick="gpSendChange()">Send to '+esc((_snap||{}).builder||"your builder")+"</button></div></div>";
+    +'<div class="field"><label>'+T("Note")+' <span class="meta">'+T("(optional)")+'</span></label>'
+    +'<textarea id="gpNote" rows="2" placeholder="'+T("Crew is on another job until Thursday")+'"></textarea></div>'
+    +'<button class="btn btn-secondary btn-block" onclick="gpSendChange()">'+T("Send to ")+esc((_snap||{}).builder||T("your builder"))+"</button></div></div>";
 }
 function calHTML(cursor,sv,ev){
   if(!cursor){var n=new Date();cursor=new Date(n.getFullYear(),n.getMonth(),1);}
@@ -432,10 +447,10 @@ function calHTML(cursor,sv,ev){
   var first=new Date(y,m,1);
   var grid0=new Date(y,m,1-first.getDay());
   var today=iso(Date.now());
-  var h='<div class="cal-nav"><button type="button" onclick="gpChgMonth(-1)" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'
-    +'<div class="m">'+first.toLocaleDateString(undefined,{month:"long",year:"numeric"})+"</div>"
-    +'<button type="button" onclick="gpChgMonth(1)" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>'
-    +'<div class="cal-dow">'+["S","M","T","W","T","F","S"].map(function(d){return "<span>"+d+"</span>";}).join("")+'</div><div class="cal-grid">';
+  var h='<div class="cal-nav"><button type="button" onclick="gpChgMonth(-1)" aria-label="'+T("Previous month")+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'
+    +'<div class="m">'+first.toLocaleDateString(LC(),{month:"long",year:"numeric"})+"</div>"
+    +'<button type="button" onclick="gpChgMonth(1)" aria-label="'+T("Next month")+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>'
+    +'<div class="cal-dow">'+T("S M T W T F S").split(" ").map(function(d){return "<span>"+d+"</span>";}).join("")+'</div><div class="cal-grid">';
   for(var i=0;i<42;i++){
     var d=new Date(grid0.getFullYear(),grid0.getMonth(),grid0.getDate()+i);
     var id=iso(d.getTime());
@@ -457,32 +472,32 @@ window.gpChgMonth=function(d){
   _cur=new Date(_cur.getFullYear(),_cur.getMonth()+d,1);gpRenderCal();
 };
 window.gpPickDay=function(id){
-  var s=document.getElementById("gpStart"),e=document.getElementById("gpEnd");if(!s||!e)return;
+  var s=$("gpStart"),e=$("gpEnd");if(!s||!e)return;
   if(!s.value||(s.value&&e.value)){s.value=id;e.value="";}
   else if(id<s.value){e.value=s.value;s.value=id;}
   else e.value=id;
   gpRenderCal();
 };
 function gpRenderCal(){
-  var mount=document.getElementById("gpCalMount");if(!mount)return;
+  var mount=$("gpCalMount");if(!mount)return;
   if(!_cur){var n=new Date();_cur=new Date(n.getFullYear(),n.getMonth(),1);}
-  var sv=(document.getElementById("gpStart")||{}).value||"";
-  var ev=(document.getElementById("gpEnd")||{}).value||"";
+  var sv=($("gpStart")||{}).value||"";
+  var ev=($("gpEnd")||{}).value||"";
   mount.innerHTML=calHTML(_cur,sv,ev);
 }
-window.gpCalReset=function(){var s=document.getElementById("gpStart"),e=document.getElementById("gpEnd");if(s)s.value="";if(e)e.value="";gpRenderCal();};
+window.gpCalReset=function(){var s=$("gpStart"),e=$("gpEnd");if(s)s.value="";if(e)e.value="";gpRenderCal();};
 window.gpCalDone=function(){
-  var s=document.getElementById("gpStart");if(!s||!s.value){toast("Pick a start date");return;}
-  var e=document.getElementById("gpEnd");if(e&&(!e.value||e.value<s.value))e.value=s.value;
-  var cal=document.getElementById("gpChgCal"),note=document.getElementById("gpChgNote");
+  var s=$("gpStart");if(!s||!s.value){toast("Pick a start date");return;}
+  var e=$("gpEnd");if(e&&(!e.value||e.value<s.value))e.value=s.value;
+  var cal=$("gpChgCal"),note=$("gpChgNote");
   if(cal)cal.style.display="none";if(note)note.style.display="";
-  var ch=document.getElementById("gpChosen");if(ch)ch.textContent=rangeLabel(s.value,(document.getElementById("gpEnd")||{}).value);
+  var ch=$("gpChosen");if(ch)ch.textContent=rangeLabel(s.value,($("gpEnd")||{}).value);
 };
-window.gpCalBack=function(){var cal=document.getElementById("gpChgCal"),note=document.getElementById("gpChgNote");if(cal)cal.style.display="";if(note)note.style.display="none";gpRenderCal();};
+window.gpCalBack=function(){var cal=$("gpChgCal"),note=$("gpChgNote");if(cal)cal.style.display="";if(note)note.style.display="none";gpRenderCal();};
 window.gpToggleChange=function(){
-  var e=document.getElementById("gpChg");if(!e)return;e.classList.toggle("show");if(!e.classList.contains("show")){flushPending();return;}
-  var cal=document.getElementById("gpChgCal"),note=document.getElementById("gpChgNote");if(cal)cal.style.display="";if(note)note.style.display="none";
-  var g=_snap||{};var s=document.getElementById("gpStart"),en=document.getElementById("gpEnd");
+  var e=$("gpChg");if(!e)return;e.classList.toggle("show");if(!e.classList.contains("show")){flushPending();return;}
+  var cal=$("gpChgCal"),note=$("gpChgNote");if(cal)cal.style.display="";if(note)note.style.display="none";
+  var g=_snap||{};var s=$("gpStart"),en=$("gpEnd");
   if(s)s.value=g.start?iso(g.start):"";if(en)en.value=(g.end||g.start)?iso(g.end||g.start):"";
   _cur=g.start?new Date(new Date(g.start).getFullYear(),new Date(g.start).getMonth(),1):null;gpRenderCal();
 };
@@ -520,21 +535,21 @@ function writeWork(part,extra){
 }
 window.gpAck=function(){writeWork("ack");};
 window.gpRecordInstall=function(){
-  var note=((document.getElementById("gpWorkNote")||{}).value||"").trim().slice(0,300);
+  var note=(($("gpWorkNote")||{}).value||"").trim().slice(0,300);
   if(!note){toast("Add a note");return;}
   writeWork("installed",{note:note});
 };
 window.gpSendChange=function(){
-  var sv=(document.getElementById("gpStart")||{}).value,ev=(document.getElementById("gpEnd")||{}).value;
+  var sv=($("gpStart")||{}).value,ev=($("gpEnd")||{}).value;
   var st=sv?Date.parse(sv+"T12:00:00"):null;var en=ev?Date.parse(ev+"T12:00:00"):st;
-  var note=((document.getElementById("gpNote")||{}).value||"").slice(0,300);
+  var note=(($("gpNote")||{}).value||"").slice(0,300);
   if(!st){toast("Pick a start date");return;}
   writeResp({status:"change",start:st,end:en||st,note:note,t:Date.now()});
 };
-window.gpToggleAsk=function(){var e=document.getElementById("gpAsk");if(!e)return;e.classList.toggle("show");if(!e.classList.contains("show"))flushPending();};
-window.gpTogglePrefs=function(){var e=document.getElementById("gpPrefs");if(!e)return;try{var sel=document.getElementById("gpPrefCal");if(sel)sel.value=calPref();}catch(err){}e.classList.toggle("show");if(!e.classList.contains("show"))flushPending();};
+window.gpToggleAsk=function(){var e=$("gpAsk");if(!e)return;e.classList.toggle("show");if(!e.classList.contains("show"))flushPending();};
+window.gpTogglePrefs=function(){var e=$("gpPrefs");if(!e)return;try{var sel=$("gpPrefCal");if(sel)sel.value=calPref();}catch(err){}e.classList.toggle("show");if(!e.classList.contains("show"))flushPending();};
 window.gpSendQuestion=function(){
-  var txt=((document.getElementById("gpQText")||{}).value||"").trim().slice(0,300);
+  var txt=(($("gpQText")||{}).value||"").trim().slice(0,300);
   if(!txt){toast("Type the question");return;}
   var prev=_snap.q||[];
   _snap.q=prev.concat([{text:txt,t:Date.now()}]);
@@ -542,8 +557,8 @@ window.gpSendQuestion=function(){
   if(d&&TOKEN){try{d.collection("packets").doc(String(TOKEN)).update({q:_snap.q}).catch(function(){_snap.q=prev;paint();toast("Could not send \u2014 try again with a bar of signal");});}catch(e){_snap.q=prev;paint();toast("Could not send");}}
   paint();
 };
-/* #461: "I finished this" adds one line to punchDone; the builder checks and closes. Every try sends the same line (twice never
-   counts twice), kept on this phone until the server has it. The photo goes first, under a new name each try. */
+/* #461: "I finished this" adds one line to punchDone; the builder checks and closes. Every try sends the same line, kept on this
+   phone until the server has it. The photo goes first, under a new name each try. */
 var PD=pdLoad(),PD_WAIT=window.__pdWaitMs||15000;
 function pdKey(){return "plumb.pdone."+TOKEN;}
 function pdLoad(){try{return JSON.parse(localStorage.getItem(pdKey()))||{};}catch(e){return {};}}
@@ -554,29 +569,29 @@ function punchRow(id){return punchRows(_snap).filter(function(r){return String(r
 function punchSaid(r){return r.state==="ready"||(_snap.punchDone||[]).some(function(e){return e.itemId===String(r.id)&&e.t>(_snap.t||0);});}
 function punchHTML(r){
   var id=String(r.id),p=PD[id],B='<button class="btn btn-block btn-',tap='" onclick="gpDone',
-    h='<div class="row-main"><div class="row-title">'+esc(r.text)+'</div><div class="row-sub">'+[r.room,r.doneWhen&&"Done when: "+r.doneWhen].filter(Boolean).map(esc).join(" \u00b7 ")+"</div>";
-  if(p&&p.busy)return h+'<div class="ok" role="status"><b>Sending\u2026</b></div></div>';
-  if(p)return h+'<div class="ok warn" role="alert"><b>'+(p.pic?"The photo did not go.":"Not sent yet.")+'</b> It is saved on this phone.</div>'+B+"primary"+tap+"Send('"+id+"')\">Try again</button>"
-    +(p.pic?B+"secondary"+tap+"Send('"+id+"',1)\">Send without the photo</button>":"")+"</div>";
-  if(punchSaid(r))return h+'<div class="ok"><b>Sent.</b> Your builder checks it next.</div></div>';
-  if(r.sentBackNote)h+='<div class="ok warn"><b>'+(r.state==="back"?"Sent back.":"Still left.")+"</b> "+esc(r.sentBackNote)+"</div>";
-  return h+B+"secondary"+tap+"Open('"+id+"')\">I finished this</button><div class=\"chg pf\" id=\"pf_"+id+'"></div></div>';
+    h='<div class="row-main"><div class="row-title">'+esc(r.text)+'</div><div class="row-sub">'+[r.room,r.doneWhen&&T("Done when: ")+r.doneWhen].filter(Boolean).map(esc).join(" \u00b7 ")+"</div>";
+  if(p&&p.busy)return h+'<div class="ok" role="status"><b>'+T("Sending\u2026")+'</b></div></div>';
+  if(p)return h+'<div class="ok warn" role="alert"><b>'+T(p.pic?"The photo did not go.":"Not sent yet.")+'</b> '+T("It is saved on this phone.")+'</div>'+B+"primary"+tap+"Send('"+id+"')\">"+T("Try again")+"</button>"
+    +(p.pic?B+"secondary"+tap+"Send('"+id+"',1)\">"+T("Send without the photo")+"</button>":"")+"</div>";
+  if(punchSaid(r))return h+'<div class="ok"><b>'+T("Sent.")+'</b> '+T("Your builder checks it next.")+'</div></div>';
+  if(r.sentBackNote)h+='<div class="ok warn"><b>'+T(r.state==="back"?"Sent back.":"Still left.")+"</b> "+esc(r.sentBackNote)+"</div>";
+  return h+B+"secondary"+tap+"Open('"+id+"')\">"+T("I finished this")+"</button><div class=\"chg pf\" id=\"pf_"+id+'"></div></div>';
 }
-function punchPaint(id){var n=document.getElementById("pi_"+id),r=punchRow(id);if(n&&r)n.innerHTML=punchHTML(r);if(!busy())flushPending();}
+function punchPaint(id){var n=$("pi_"+id),r=punchRow(id);if(n&&r)n.innerHTML=punchHTML(r);if(!busy())flushPending();}
 window.gpDoneOpen=function(id){
-  var f=document.getElementById("pf_"+id);delete _pic[id];
+  var f=$("pf_"+id);delete _pic[id];
   if(!f.classList.toggle("show")){flushPending();return;}
   var nm;try{nm=localStorage.getItem("plumbGuestName");}catch(e){nm="";}
-  f.innerHTML='<div class="field"><label for="pn_'+id+'">Your name</label><input id="pn_'+id+'" maxlength="40" value="'+esc(nm)+'"></div>'
-    +'<div class="field"><label for="pt_'+id+'">Note <span class="meta">(optional)</span></label><textarea id="pt_'+id+'" rows="2" maxlength="440"></textarea></div>'
-    +'<div class="sub">A photo helps your builder check it sooner.</div><div id="pp_'+id+'"></div>'
-    +'<button class="btn btn-secondary btn-block" onclick="this.nextElementSibling.click()">Add a photo</button><input type="file" accept="image/*" hidden onchange="gpDonePic(\''+id+'\',this)">'
-    +'<button class="btn btn-primary btn-block" onclick="gpDone(\''+id+'\')">Send to '+esc(_snap.builder||"your builder")+"</button>";
+  f.innerHTML='<div class="field"><label for="pn_'+id+'">'+T("Your name")+'</label><input id="pn_'+id+'" maxlength="40" value="'+esc(nm)+'"></div>'
+    +'<div class="field"><label for="pt_'+id+'">'+T("Note")+' <span class="meta">'+T("(optional)")+'</span></label><textarea id="pt_'+id+'" rows="2" maxlength="440"></textarea></div>'
+    +'<div class="sub">'+T("A photo helps your builder check it sooner.")+'</div><div id="pp_'+id+'"></div>'
+    +'<button class="btn btn-secondary btn-block" onclick="this.nextElementSibling.click()">'+T("Add a photo")+'</button><input type="file" accept="image/*" hidden onchange="gpDonePic(\''+id+'\',this)">'
+    +'<button class="btn btn-primary btn-block" onclick="gpDone(\''+id+'\')">'+T("Send to ")+esc(_snap.builder||T("your builder"))+"</button>";
 };
-var _pic={};
+var _pic=window.GP_PIC={};
 window.gpDonePic=function(id,inp){
   var f=inp.files[0];if(!f)return;
-  shrink(f).then(function(b){_pic[id]=b;var box=document.getElementById("pp_"+id);if(box)box.innerHTML='<img alt="Your photo" src="'+URL.createObjectURL(b)+'">';},
+  shrink(f).then(function(b){_pic[id]=b;var box=$("pp_"+id);if(box)box.innerHTML='<img alt="'+T("Your photo")+'" src="'+URL.createObjectURL(b)+'">';},
     function(){toast("Could not read that photo");});
 };
 function shrink(f){return new Promise(function(ok,no){var u=URL.createObjectURL(f),im=new Image();im.onerror=no;im.onload=function(){
@@ -587,7 +602,7 @@ function storageSdk(){
   return new Promise(function(ok,no){var s=document.createElement("script");s.src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js";s.onload=ok;s.onerror=no;document.head.appendChild(s);});}
 function within(p,x){return Promise.race([p,new Promise(function(_,no){setTimeout(no,PD_WAIT*(x||1),"slow");})]);}
 window.gpDone=function(id){
-  var v=function(k){return document.getElementById(k+id).value.trim();},nm=v("pn_").slice(0,40),nt=v("pt_").slice(0,440);
+  var v=function(k){return $(k+id).value.trim();},nm=v("pn_").slice(0,40),nt=v("pt_").slice(0,440);
   try{localStorage.setItem("plumbGuestName",nm);}catch(e){console.warn(e);}
   PD[id]={e:{itemId:id,t:Math.max(Date.now(),(_snap.t||0)+1),note:[nm,nt].filter(Boolean).join(": ")},blob:_pic[id]||null};
   delete _pic[id];gpDoneSend(id);
@@ -613,8 +628,9 @@ window.addEventListener("online",pdAgain);
 function textHref(g){return "sms:"+accTel(((g.ctx||{}).access||{}).phone).slice(4)+"?&body="+encodeURIComponent("Hi, this is "+(g.sub||"your crew")+" about "+String(g.site||"").split(" \u00b7 ")[0]+": ");}
 /* step by calendar day, not 24 hours (the fall-back night is 25 hours long) */
 function addDays(ts,n){var x=new Date(ts);x.setDate(x.getDate()+n);return x.getTime();}
+function ymd(ts){var x=new Date(ts),p=function(v){return String(v).padStart(2,"0");};return x.getFullYear()+p(x.getMonth()+1)+p(x.getDate());}
 function ics(g){
-  var d=function(ts){var x=new Date(ts),p=function(v){return String(v).padStart(2,"0");};return x.getFullYear()+p(x.getMonth()+1)+p(x.getDate());};
+  var d=ymd;
   return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//SitePlumb//Packet//EN","BEGIN:VEVENT",
     "UID:"+(g.bookingId||"pk")+"@siteplumb.com","DTSTART;VALUE=DATE:"+d(g.start),"DTEND;VALUE=DATE:"+d(addDays(g.end||g.start,1)),
     "SUMMARY:"+String(g.tradeLabel||"")+" \u2014 "+String(g.site||"").split(" \u00b7 ")[0],
@@ -622,7 +638,7 @@ function ics(g){
 }
 function calPref(){try{return localStorage.getItem("plumbGuestCal")||"";}catch(e){return "";}}
 window.setCalPref=function(v){try{if(v)localStorage.setItem("plumbGuestCal",v);else localStorage.removeItem("plumbGuestCal");}catch(e){}};
-window.gpAddToCal=function(){var pref=calPref();if(pref==="device")return gpCalDevice();if(pref==="google")return gpCalGoogle();var e=document.getElementById("gpCalPick");if(e)e.classList.toggle("show");};
+window.gpAddToCal=function(){var pref=calPref();if(pref==="device")return gpCalDevice();if(pref==="google")return gpCalGoogle();var e=$("gpCalPick");if(e)e.classList.toggle("show");};
 window.gpCalDevice=function(remember){
   if(remember)setCalPref("device");
   try{var blob=new Blob([ics(_snap)],{type:"text/calendar;charset=utf-8"});var u=URL.createObjectURL(blob);var w=window.open(u,"_blank");
@@ -632,7 +648,7 @@ window.gpCalDevice=function(remember){
 };
 window.gpCalGoogle=function(remember){
   if(remember)setCalPref("google");
-  var g=_snap;var d=function(ts){var x=new Date(ts),p=function(v){return String(v).padStart(2,"0");};return x.getFullYear()+p(x.getMonth()+1)+p(x.getDate());};
+  var g=_snap,d=ymd;
   var u="https://calendar.google.com/calendar/render?action=TEMPLATE"
     +"&text="+encodeURIComponent((g.tradeLabel||"")+" \u2014 "+String(g.site||"").split(" \u00b7 ")[0])
     +"&dates="+d(g.start)+"/"+d(addDays(g.end||g.start,1))
@@ -657,10 +673,8 @@ function take(x){if(x&&x.exists&&!(x.metadata||{}).hasPendingWrites)apply(x.data
 function boot(){
   if(window.__packetFixture){apply(window.__packetFixture);return;}
   if(!TOKEN){if(window.__gpUrlPainted)return;fail("This link is missing its packet. Reply to the text you got and your builder will send a fresh one.");return;}
-  /* C6: the packet rules refuse a read both for a dead link and for a phone whose security check (App Check) has
-     not cleared yet, which iMessage often takes a few seconds to do. So a refused read alone never says the link is
-     gone: keep trying for the whole wait, and call it no longer available only once the security check has cleared
-     and the read is still refused. */
+  /* C6: the rules refuse a read for a dead link and also for a phone whose App Check has not cleared yet (iMessage takes seconds).
+     So a refused read alone never says the link is gone: keep trying the whole wait, and say so only once App Check has cleared. */
   var t0,tries,ck,refused,wait=window.__gpWaitMs||20000,gap=window.__gpRetryMs||400;
   function load(){t0=Date.now();tries=0;ck=0;refused=0;hintSoon();look();}
   function checkCleared(){

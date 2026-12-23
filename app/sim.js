@@ -12,7 +12,7 @@
  * Companion to subfilter.js (which guards sub display isolation at the
  * predicate level); sim.js drives the full rendered app.
  */
-const {JSDOM}=require('jsdom');
+const {JSDOM,requestInterceptor}=require('jsdom');
 const fs=require('fs');
 const path=require('path');
 
@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.701.0 - The look of the app moves to its own file';
+const SIM_VERSION='2.701.1 - The look of the app moves to its own file';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -4002,7 +4002,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.549.0 Example intro and exit fork: 48px buttons stacked full width, words and handlers unchanged', /#demoIntroScrim \.btn-primary,#exitDemoScrim \.btn-primary\{[^}]*min-height:48px/.test(E)&&/#exitDemoScrim \.btn-quiet\{[^}]*min-height:48px/.test(E)&&['Welcome to the example build','Four live houses, real numbers, nothing you can break.','Show me around · 2 min','Recommended','I’ll explore on my own','Done looking around?','Set up my own builds','Back to the website','Keep exploring'].every(x=>SRC.indexOf(x)>=0)&&/onclick="demoIntroTour\(\)"/.test(SRC)&&/onclick="exitDemoToApp\(\)"/.test(SRC)&&/onclick="exitDemoStay\(\)"/.test(SRC));
   t('2.549.0 guest packet: Refined Paper tokens (paper #EDE8DD, white panels, #D3CAB8 rules, #6B4F2B links, 14/15/16/18/24)', /--paper:#EDE8DD; --surface:#FFFFFF/.test(PHT)&&/--line:#D3CAB8/.test(PHT)&&/--oak-ink:#6B4F2B/.test(PHT)&&/--t-xs:14px; --t-sm:15px; --t-md:16px; --t-lg:18px; --t-xl:24px/.test(PHT)&&/name="theme-color" content="#EDE8DD"/.test(PHT));
   t('2.549.0 guest packet: 48px buttons with 12px corners, rows in a white panel, 24px serif section titles, 48px footer links', /--r-btn:12px/.test(PHT)&&/\.btn\{[^}]*min-height:var\(--tap\)[^}]*border-radius:var\(--r-btn\)/.test(PHT)&&/\.panel\{background:#fff;border:1px solid var\(--line\);border-radius:var\(--r\)/.test(PHT)&&/\.sec h2\{font-size:var\(--t-xl\);\}/.test(PHT)&&/\.foot a\{[^}]*padding:14px 4px/.test(PHT)&&/function gpPanels\(root\)/.test(PHT)&&/body\.innerHTML=h;\s*gpPanels\(body\);/.test(PHT));
-  t('2.549.0 guest packet: month arrows are line SVG (1.8 stroke), no text chevron glyphs', /\.cal-nav button svg\{[^}]*stroke-width:1\.8/.test(PHT)&&!/\\u2039|\\u203a|‹|›/.test(PHT)&&/aria-label="Previous month"><svg/.test(PHT)&&/aria-label="Next month"><svg/.test(PHT));
+  t('2.549.0 guest packet: month arrows are line SVG (1.8 stroke), no text chevron glyphs', /\.cal-nav button svg\{[^}]*stroke-width:1\.8/.test(PHT)&&!/\\u2039|\\u203a|‹|›/.test(PHT)&&/aria-label="(?:Previous month|'\+T\("Previous month"\)\+')"><svg/.test(PHT)&&/aria-label="(?:Next month|'\+T\("Next month"\)\+')"><svg/.test(PHT));  /* 2.701.0: the label goes through T, so it is Mes anterior / Mes siguiente in Spanish */
   t('2.549.0 guest packet: every word kept (hero, Getting in, This house, On site, Questions, offline, builders line)', ['These dates work','Suggest different dates','Getting in','This house','Install specs','Documents on file','On site','Questions','Ask a question','Preferences','Offline copy · saved on this phone','Builders: see how SitePlumb works','Terms','Remember my choice'].every(x=>PHT.indexOf(x)>=0)&&/function gpConfirm|window\.gpConfirm=function/.test(PHT)&&/function accessHTML\(g\)/.test(PHT));
 }
 /* ── 2.550.0 Install gate and guest preview: own scopes (gateScope, guestScope), never body.own or body.shell ── */
@@ -11279,8 +11279,8 @@ await (async function(){
     finally{Date.prototype.toLocaleDateString=keep[0];Date.prototype.toLocaleString=keep[1];Date.prototype.toLocaleTimeString=keep[2];}return o;})()`);
   t('Agency 10 · the footer date is "Mon D, YYYY": Dec 14, 2026 / Jan 3, 2027 / Jul 9, 2026, with the year, whatever the phone’s locale says',loc.a==='Dec 14, 2026'&&loc.b==='Jan 3, 2027'&&loc.c==='Jul 9, 2026'&&loc.bad==='',JSON.stringify(loc));
   t('Agency 10 · the packet preview footer reads "Sent with SitePlumb · this link expires Dec 14, 2026" even when toLocaleDateString says something else',/^Sent with SitePlumb · this link expires Dec 14, 2026/.test(loc.foot||''),JSON.stringify(loc.foot));
-  const fmtP=(()=>{try{const m=/function monDYText\(ms\)\{[^\n]*\}/.exec(PH);return m?new Function(m[0]+';return monDYText;')():null;}catch(e){return null;}})();
-  t('Agency 10 · app/p.html (the crew’s real page) has the same formatter and its footer uses it',!!fmtP&&fmtP(D1)==='Dec 14, 2026'&&fmtP(D2)==='Jan 3, 2027'&&/this link expires '\+monDYText\(g\.expires\|\|Date\.now\(\)\)/.test(PH)&&!/this link expires '\+new Date/.test(PH)&&!/this link expires '\+new Date/.test(SRC));
+  const fmtP=(()=>{try{const m=/function monDYText\(ms\)\{[^\n]*\}/.exec(PH);return m?new Function('var GL="en";function T(s){return s;}'+m[0]+';return monDYText;')():null;}catch(e){return null;}})();
+  t('Agency 10 · app/p.html (the crew’s real page) has the same formatter and its footer uses it',!!fmtP&&fmtP(D1)==='Dec 14, 2026'&&fmtP(D2)==='Jan 3, 2027'&&/this link expires (?:'|"\))\+monDYText\(g\.expires\|\|Date\.now\(\)\)/.test(PH)&&!/this link expires (?:'|"\))\+new Date/.test(PH)&&!/this link expires '\+new Date/.test(SRC));  /* 2.701.0: the footer words go through T */
 
   /* row 11 · one sentence for both */
   $("state.session={role:'client',site:'p3'};document.getElementById('iNote').value='';ideaPhotoId=null;try{submitIdea();}catch(e){}");const t11a=one();
@@ -11347,7 +11347,7 @@ await (async function(){
    t('#422 N3: the other chip words are untouched',/'Offline · saved here'/.test(SRC)&&/'Saved · live'/.test(SRC)&&/'Sign in again'/.test(SRC)&&/NOT_SAVED_PILL='Not saved'/.test(SRC));
    t('#422 N4: the jargon is plain words',$("QB_ENV_SANDBOX")==='Test company'&&$("QB_SANDBOX_SUB")==='Goes to your QuickBooks test company, not your real books.'&&SRC.indexOf("toast('Notifications aren\\u2019t on for this phone yet. Tap Turn on, then try again.')")>=0&&SRC.indexOf("'This phone couldn\\u2019t receive a test alert. Tap Turn on and try again.'")>=0&&SRC.indexOf('Homeowner links and templates are for your real houses. Leave the example build to set them up.')>=0);
    const P_SRC=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
-   t('#422 N5: the crew line is To be confirmed, in ink, never Awaiting builder in clay italics (plumb.html and p.html)',/To be confirmed: \$\{_mB\.map/.test(SRC)&&SRC.indexOf('Awaiting builder')<0&&/class="v gap">To be confirmed<\/span>/.test(P_SRC)&&/class="v gap">To be confirmed<\/span>/.test(SRC)&&!/awaiting '\+esc\(r\.gap\)/.test(P_SRC+SRC)&&/\.spec-kv \.gap\{color:var\(--ink-2\)\}/.test(P_SRC)&&/\.sro-miss\{[^}]*color:var\(--ink-2\)/.test(SRC));}
+   t('#422 N5: the crew line is To be confirmed, in ink, never Awaiting builder in clay italics (plumb.html and p.html)',/To be confirmed: \$\{_mB\.map/.test(SRC)&&SRC.indexOf('Awaiting builder')<0&&/class="v gap">(?:To be confirmed|'\+T\("To be confirmed"\)\+')<\/span>/.test(P_SRC)&&/class="v gap">To be confirmed<\/span>/.test(SRC)&&!/awaiting '\+esc\(r\.gap\)/.test(P_SRC+SRC)&&/\.spec-kv \.gap\{color:var\(--ink-2\)\}/.test(P_SRC)&&/\.sro-miss\{[^}]*color:var\(--ink-2\)/.test(SRC));}
   /* the calendar legend stays as it is (Peter 12/7, recommended option): its rows keep the 20px/27px layout; nothing in this PR touches it */
   t('run 5 · the calendar crew legend keeps its 2.578.0 layout (Peter 12/7: leave it; change it with the calendar redesign, then update this line)',SRC.indexOf('.cal-legend{display:flex;flex-wrap:wrap;gap:7px 12px;padding:var(--s-4) var(--s-1) var(--s-1);}')>=0&&SRC.indexOf('.cal-legend .li{display:flex;align-items:center;gap:6px;font-size:var(--t-xs);color:var(--ink-2);}')>=0);
 
@@ -13229,11 +13229,14 @@ await (async function(){
   const row=(id,text,o)=>Object.assign({id,room:'Primary Bath',text,doneWhen:'',state:'',sentBackNote:''},o||{});
   const pk=o=>Object.assign({v:1,t:now-1000,site:'9 Birch Ct · Ferndale',siteId:'h9',builder:'Dean Walsh',sub:'Clearwater Plumbing',tradeLabel:'Plumbing',start:now-40*DAY,end:now-38*DAY,expires:now+300*DAY,docs:[],q:[],specs:[],resp:null,
     ctx:{access:{phone:'(248) 555-0100'},punch:[row('2','Tighten the valve',{state:'back',sentBackNote:'Still drips <b>'}),row('1','Caulk the tub',{doneWhen:'No gaps'}),row('4','Drain is slow',{state:'partial',sentBackNote:'Snake it'}),row('5','A'),row('6','B'),row('7','C'),row('3','Set the ring',{state:'ready'})]}},o||{});
+  /* #466: the page asks for p-es.js (the Spanish words) only when ES is chosen. jsdom does not fetch scripts unless told how, so the real file
+     is served from disk here (es:1), or refused like a phone with no signal and no saved copy (es:2). Every other request gets an empty answer, so the Firebase scripts stay the stand-ins the checks set up. */
+  const esRes=mode=>({interceptors:[requestInterceptor(req=>/\/p-es\.js$/.test(req.url)?(mode===2?new Response('',{status:404}):new Response(fs.readFileSync(path.join(__dirname,'p-es.js')),{headers:{'Content-Type':'application/javascript; charset=utf-8'}})):new Response('',{headers:{'Content-Type':'text/plain'}}))]});
   const open=(tok,o)=>new Promise(res=>{o=o||{};const S={doc:o.doc||pk(),ups:[],puts:[],fail:0,upFail:0,h:null};
-    const dom=new JSDOM(PH,{runScripts:'dangerously',url:'https://sim.test/p.html?packet='+tok,pretendToBeVisual:true,beforeParse(w){
+    const dom=new JSDOM(PH,{runScripts:'dangerously',url:'https://sim.test/p.html?packet='+tok,pretendToBeVisual:true,resources:o.es?esRes(o.es):undefined,beforeParse(w){
       w.matchMedia=()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});w.__pdWaitMs=120;w.__gpWaitMs=400;
       Object.keys(o.store||{}).forEach(k=>w.localStorage.setItem(k,o.store[k]));
-      w.URL.createObjectURL=()=>'blob:x';w.URL.revokeObjectURL=()=>{};
+      w.URL.createObjectURL=()=>'blob:x';w.URL.revokeObjectURL=()=>{};w.scrollTo=()=>{};
       w.Image=function(){this.width=3200;this.height=2400;setTimeout(()=>this.onload(),0);};
       w.HTMLCanvasElement.prototype.getContext=()=>({drawImage(){}});w.HTMLCanvasElement.prototype.toBlob=function(cb,ty){S.size=[this.width,this.height];cb(new w.Blob(['jpg'],{type:ty}));};
       const cl=x=>JSON.parse(JSON.stringify(x));
@@ -13294,6 +13297,70 @@ await (async function(){
     const old=await open('pl3',{doc:pk({ctx:{openItems:['old words']},end:now+3*DAY,start:now+2*DAY})});
     t('#461 link: a packet sent before this version still shows its four lines and its dates question',/Old words/.test(txt(old))&&/These dates work/.test(txt(old))&&/^sms:\?&body=/.test(old.d.getElementById('gpText').getAttribute('href')));old.w.close();
   });
+  /* ── #466: EN / ES on the trade's page. The pill at the top changes every word the page itself writes; the builder's own words
+     (item titles, rooms, Done when, the sent-back reason, notes, names) are left exactly as typed. The choice is kept on the phone. ── */
+  const hasEs=(x,w)=>w.test(txt(x));
+  const pillOn=x=>[...x.d.querySelectorAll('.lang button')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.textContent).join();
+  const lang=async(x,l)=>{x.w.gpLang(l);await sleep(80);};
+  await group('language',async()=>{
+    const x=await open('pl4',{es:1});const hrefEn=x.d.getElementById('gpText').getAttribute('href');
+    t('#466 language: English is the default, a two button EN / ES pill sits in the top row, and nothing is saved until it is tapped',x.d.querySelectorAll('.brand .lang button').length===2&&pillOn(x)==='EN'&&x.d.documentElement.lang==='en'&&x.w.localStorage.getItem('plumbGuestLang')===null&&/I finished this/.test(cell(x,'1'))&&!x.d.querySelector('script[src="p-es.js"]'));
+    await lang(x,'es');
+    t('#466 language: tapping ES says every label in Spanish: I finished this, Text builder, Your open items, Sent',pillOn(x)==='ES'&&x.d.documentElement.lang==='es'&&['1','2','4','5','6','7'].every(i=>/Ya terminé esto/.test(cell(x,i)))&&x.d.getElementById('gpText').textContent==='Enviar texto al constructor'&&/Sus pendientes abiertos/.test(txt(x))&&/Enviado\. Su constructor lo revisa después/.test(cell(x,'3'))&&!/I finished this|Text builder|Your open items|Your builder checks/.test(txt(x)),txt(x).slice(0,300));
+    t('#466 language: the builder’s own words stay as typed (title, room, Done when, the sent-back reason)',/Caulk the tub/.test(cell(x,'1'))&&/Primary Bath/.test(cell(x,'1'))&&/Listo cuando: No gaps/.test(cell(x,'1'))&&/Tighten the valve/.test(cell(x,'2'))&&/Devuelto\. Still drips <b>/.test(cell(x,'2'))&&/Aún pendiente\. Snake it/.test(cell(x,'4'))&&/9 Birch Ct/.test(txt(x))&&/Dean Walsh/.test(txt(x)),cell(x,'2'));
+    t('#466 language: the choice is kept on this phone, and Text builder opens the very same text in both languages',x.w.localStorage.getItem('plumbGuestLang')==='es'&&x.d.getElementById('gpText').getAttribute('href')===hrefEn&&/^sms:2485550100\?&body=/.test(hrefEn));
+    say(x,'1','Luis','Recaulked it');
+    t('#466 language: the finished form is in Spanish, with the Add a photo button and the builder named',/Su nombre/.test(cell(x,'1'))&&/Nota \(opcional\)/.test(cell(x,'1'))&&/Agregar una foto/.test(cell(x,'1'))&&/Una foto ayuda a su constructor/.test(cell(x,'1'))&&/Enviar a Dean Walsh/.test(cell(x,'1')),cell(x,'1'));
+    x.w.gpDonePic('1',{files:[{}]});await sleep(30);
+    const img=x.d.querySelector('#pp_1 img');
+    t('#466 language: a photo can be added in Spanish and shows at once',!!img&&img.getAttribute('alt')==='Su foto'&&JSON.stringify(x.S.size)==='[1600,1200]');
+    x.w.gpDone('1');await sleep(60);
+    const e=(x.S.doc.punchDone||[])[0]||{};
+    t('#466 language: I finished this in Spanish sends the same one line as in English, photo first, and says Sent in Spanish',x.S.puts.length===1&&x.S.ups.length===1&&Object.keys(x.S.ups[0]).join()==='punchDone'&&e.itemId==='1'&&e.note==='Luis: Recaulked it'&&e.photoId&&x.S.puts[0][0]==='live/sites/h9/punch-proof/pl4/'+e.photoId&&Object.keys(e).every(k=>['itemId','t','note','photoId'].includes(k))&&/Enviado\. Su constructor lo revisa después/.test(cell(x,'1'))&&x.d.getElementById('toast').textContent==='Enviado a su constructor',JSON.stringify([x.S.ups,x.S.puts]));
+    say(x,'5','Ana','half done');x.w.gpDonePic('5',{files:[{}]});await sleep(30);
+    await lang(x,'en');
+    t('#466 language: back to EN in the middle of an item keeps the open form, what was typed and the photo, now in English',pillOn(x)==='EN'&&x.d.getElementById('pf_5').classList.contains('show')&&x.d.getElementById('pn_5').value==='Ana'&&x.d.getElementById('pt_5').value==='half done'&&x.d.querySelectorAll('#pp_5 img').length===1&&/Your name/.test(cell(x,'5'))&&/Add a photo/.test(cell(x,'5'))&&/I finished this/.test(cell(x,'6'))&&/Sent\. Your builder checks it next/.test(cell(x,'1'))&&x.w.localStorage.getItem('plumbGuestLang')==='en',cell(x,'5'));
+    await lang(x,'es');
+    x.w.gpDone('5');await sleep(60);
+    const e5=x.S.doc.punchDone[1]||{};
+    t('#466 language: the photo picked before the switch is the one that goes, and a switch never sends or changes anything by itself',x.S.puts.length===2&&e5.itemId==='5'&&e5.note==='Ana: half done'&&!!e5.photoId&&x.S.ups.length===2&&x.S.doc.punchDone.length===2);
+    x.S.fail=1;say(x,'6','Luis','Slow');x.w.gpDone('6');await sleep(40);
+    t('#466 language: a save that did not go says so in Spanish, with Intentar otra vez',/Todavía no se envía\. Quedó guardado en este teléfono/.test(cell(x,'6'))&&/Intentar otra vez/.test(cell(x,'6')),cell(x,'6'));
+    x.w.gpDoneSend('6');await sleep(40);
+    t('#466 language: Intentar otra vez sends the same line once and it says Enviado',x.S.doc.punchDone.length===3&&/Enviado\./.test(cell(x,'6')));
+    x.w.close();
+    const y=await open('pl5',{es:1,store:{plumbGuestLang:'es'}});
+    t('#466 language: a phone that chose ES opens the next link in Spanish, with ES pressed',pillOn(y)==='ES'&&y.d.documentElement.lang==='es'&&/Ya terminé esto/.test(cell(y,'1'))&&!/I finished this/.test(txt(y))&&/Caulk the tub/.test(cell(y,'1')));
+    y.w.close();
+    const z=await open('pl6',{es:2,store:{plumbGuestLang:'es'}});
+    t('#466 language: ES chosen but the Spanish file cannot load (no signal): the page still opens in English and still works',pillOn(z)==='ES'&&/I finished this/.test(cell(z,'1'))&&!!z.d.getElementById('gpText'));
+    z.w.close();
+    const q=await open('pl7',{es:1,doc:pk({stale:true,signed:true,ctx:{access:{phone:'(248) 555-0100',parking:'Street',gate:'1234'},ready:'Slab poured',readyOk:true,punch:[row('1','Caulk')]},specs:[{item:'Valve',cat:'Plumbing',room:'Bath',rows:[{k:'Finish',gap:true}]}],q:[{text:'Which valve?',t:now-DAY}]}),store:{plumbGuestLang:'es'}});
+    t('#466 language: the rest of the page reads in Spanish too (Getting in, On site, Install specs, Questions, the foot) with the builder’s words as typed',/Cómo entrar/.test(txt(q))&&/Dónde estacionarse/.test(txt(q))&&/Street/.test(txt(q))&&/Las especificaciones cambiaron/.test(txt(q))&&/Especificaciones de instalación/.test(txt(q))&&/Por confirmar/.test(txt(q))&&/Preguntas/.test(txt(q))&&/Which valve\?/.test(txt(q))&&/Enviado con SitePlumb/.test(txt(q))&&/Hacer una pregunta/.test(txt(q)),txt(q).slice(0,400));
+    q.w.close();
+    const r=await open('pl8',{es:1,doc:pk({revoked:true}),store:{plumbGuestLang:'es'}});
+    t('#466 language: a link that will not open says so in Spanish, keeps the pill, and the pill switches it back to English',pillOn(r)==='ES'&&/Este paquete no se puede abrir/.test(txt(r))&&/Esta casa ya no está en el libro/.test(txt(r))&&/Intentar otra vez/.test(txt(r)),txt(r).slice(0,200));
+    await lang(r,'en');
+    t('#466 language: and in English it is the old words',pillOn(r)==='EN'&&/This packet will not open/.test(txt(r))&&/This house is no longer on the book/.test(txt(r)));
+    r.w.close();
+  });
+  /* the words are one list: every phrase the page wraps has its Spanish, and nothing in the list is left over or empty */
+  (function(){
+    const ES={};new Function('window',fs.readFileSync(path.join(__dirname,'p-es.js'),'utf8'))(ES);const D=ES.GP_ES||{};
+    const main=PH.slice(PH.indexOf('var CFG='));const want=new Set();const un=x=>JSON.parse(x);
+    main.replace(/\b(?:T|H|F|toast|fail|AR)\(\s*("(?:[^"\\\n]|\\.)*")/g,(a,x)=>{want.add(un(x));return a;});
+    main.replace(/\bBT\("[a-z]+","[^"]*",("(?:[^"\\\n]|\\.)*")/g,(a,x)=>{want.add(un(x));return a;});
+    main.replace(/\bAR\([^,]+,\s*("(?:[^"\\\n]|\\.)*")/g,(a,x)=>{want.add(un(x));return a;});
+    main.replace(/T\([^"()]*\?("(?:[^"\\\n]|\\.)*"):("(?:[^"\\\n]|\\.)*")\)/g,(a,x,y)=>{want.add(un(x));want.add(un(y));return a;});
+    main.replace(/var (GP_[A-Z_]+)="((?:[^"\\\n]|\\.)*)"/g,(a,n,x)=>{want.add(un('"'+x+'"'));return a;});
+    const skip=new Set(['Google Calendar','Necesita señal · Needs a bar of signal']);
+    const miss=[...want].filter(k=>!D[k]&&!skip.has(k));
+    t('#466 language: every phrase the page wraps has its Spanish line ('+want.size+' phrases)',want.size>100&&miss.length===0,JSON.stringify(miss));
+    const keys=Object.keys(D);
+    const used=k=>PH.indexOf('"'+k+'"')>=0||PH.indexOf('"'+k.replace(/[^\x20-\x7e]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))+'"')>=0;
+    t('#466 language: the Spanish list has no empty line, no word left over and keeps each {} slot',keys.length>=100&&keys.every(k=>String(D[k]).trim()&&(k.split('{}').length===String(D[k]).split('{}').length))&&keys.filter(k=>!used(k)).length===0,JSON.stringify(keys.filter(k=>!used(k))));
+    t('#466 language: the Spanish file is shipped and cached for offline, and the pill buttons are 48px',/APP_FILES=\([^)]*\bp-es\.js\b/.test(require('fs').readFileSync(path.join(__dirname,'..','scripts','build-site.sh'),'utf8'))&&/SHELL = \[[^\]]*'p-es\.js'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&/\.lang button\{min-width:var\(--tap\);min-height:var\(--tap\)/.test(PH));
+  })();
   t('#461 link: the page may reach file storage for the photo, and every new button is a 48px one',/connect-src[^;]*https:\/\/firebasestorage\.googleapis\.com/.test(PH)&&/min-height:var\(--tap\)/.test(PH)&&/\.pl-photos \.btn\{min-height:48px/.test(SRC));
 })();
 
