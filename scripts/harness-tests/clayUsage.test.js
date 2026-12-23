@@ -5,7 +5,8 @@
  *
  * This is the clay-usage check. It reads the CSS (app/plumb.css) and the Money row in app/plumb.html and fails when
  *   - a normal-state selector (the list below: the book card count, rail and pill, the house sheet "still need you" strip and
- *     "Still open" head, the next-up aside, the crew Waiting pill) takes clay again, or goes missing from the CSS,
+ *     "Still open" head, the next-up aside, the crew Waiting pill, the "N open" count in the house switcher, the homeowner "needs your OK" heads and the
+ *     "N new" permit count) takes clay again, or goes missing from the CSS,
  *   - the Money "$ due" aside turns clay without an overdue invoice behind it,
  *   - the real alert selectors (.is-blocked, .is-overdue, and the overdue invoice chip and packet due line) lose their clay.
  * A new normal state that must stay out of clay goes in NORMAL. Pure Node, no network. Run: node scripts/harness-tests/clayUsage.test.js
@@ -38,6 +39,9 @@ const NORMAL = [
   'body.shell #clBody .pkt-open .h',
   'body.shell #svBody .pkt-open .h',
   'body.shell #clBody .cl-needs',
+  '.sw-open',
+  '.cl-needs .cn-h',
+  '.jc-new',
 ];
 /* Any rule whose selector holds one of these (and is not the sage "clean" variant) is a normal state wherever it is written. */
 const NORMAL_ANYWHERE = [/\.ov-open(?![\w-])(?!\.clean)/, /\.ov-hero(?![\w-])(?!\.clean)/, /\.ov-card\.attn/];

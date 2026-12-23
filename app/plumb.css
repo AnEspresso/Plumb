@@ -326,7 +326,7 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .spec-need{display:inline-block;font-size:var(--t-xs);font-weight:600;padding:var(--s-1) var(--s-2);border-radius:var(--r-sm);margin:var(--s-1) var(--s-1) 0 0;background:var(--surface-2);color:var(--ink-2);}
   .spec-need.homeowner{color:var(--oak-ink);background:rgba(176,137,90,.14);}
   .cl-needs{border:1px solid rgba(176,96,74,.3);background:rgba(176,96,74,.05);border-radius:var(--r);padding:var(--s-4);margin:var(--s-2) 0 var(--s-4);}
-  .cl-needs .cn-h{font-weight:700;color:var(--clay-ink);font-size:var(--t-sm);}
+  .cl-needs .cn-h{font-weight:700;color:var(--attn);font-size:var(--t-sm);}
   .cl-needs .cn-sub{font-size:var(--t-xs);color:var(--ink-2);margin:var(--s-1) 0 var(--s-2);}
   .cl-needs .cn-item{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--s-3);margin-bottom:var(--s-2);}
   .cl-needs .cn-t{font-weight:600;font-size:var(--t-sm);}
@@ -527,7 +527,7 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .sw-i{flex:1;min-width:0;}
   .sw-st{font-size:var(--t-lg);font-weight:700;letter-spacing:-.01em;line-height:1.25;}
   .sw-nm{font-size:var(--t-sm);color:var(--ink-3);margin-top:2px;}
-  .sw-open{color:var(--clay-ink);font-weight:600;}
+  .sw-open{color:var(--attn);font-weight:600;}
   .sw-check{flex:none;width:30px;height:30px;border-radius:50%;background:var(--sage);color:#fff;display:inline-flex;align-items:center;justify-content:center;}
   .sw-check svg{width:16px;height:16px;}
   .sw-none{padding:var(--s-6) var(--s-4);text-align:center;color:var(--ink-3);font-size:var(--t-sm);}
@@ -1719,7 +1719,7 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .jc-ht{min-width:0;}
   .jc-chev{width:18px;height:18px;color:var(--ink-3);transition:transform .25s;flex:0 0 auto;}
   .jc-chev.open{transform:rotate(180deg);}
-  .jc-new{color:var(--clay-ink);font-weight:700;}
+  .jc-new{color:var(--attn);font-weight:700;}
   .jc-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:var(--s-3);}
   .jc-city{font-family:'Source Serif 4',Georgia,serif;font-size:var(--t-md);font-weight:500;letter-spacing:-.01em;}
   .jc-sys{font-size:var(--t-xs);color:var(--oak-ink);font-weight:600;margin-top:var(--s-1);}
