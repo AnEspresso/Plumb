@@ -1,6 +1,6 @@
 /* Plumb service worker — caches the app shell for offline use.
    Bump CACHE when you ship a new build so clients update. */
-const CACHE = 'plumb-v2.701.2';
+const CACHE = 'plumb-v2.702.0';
 /* The page's styles. The page asks for plumb.css with its own release number on the end, and so does this list, so a new page
    always gets its own styles and the copy saved for offline is the one it asks for. Sim and appCss.test.js check they match. */
 const STYLES = 'plumb.css?v=' + CACHE.replace('plumb-v', '');

@@ -3743,3 +3743,28 @@ body.chrome-dark{background:#EDE8DD;}
   html body .row:has(> .row-aside:not([onclick]):not(#docList .row-aside):not(#guestScrim .row-aside)){flex-wrap:wrap;align-content:center;row-gap:2px;}
   html body .row > .row-aside:not([onclick]):not(#docList .row-aside):not(#guestScrim .row-aside){order:3;flex:0 0 100%;min-width:0;text-align:left;white-space:normal;font-size:var(--t-sm);}
 }
+
+/* #476: the punch sign-off sheet. It sits in the print view (#invPrintView), which is always black on white paper. */
+.po-btn{width:100%;min-height:48px;margin:0 0 var(--s-3);}
+#invPrintView .po-hint{max-width:640px;margin:0 auto;padding:var(--s-3) 20px 0;font-size:13px;color:#666;}
+#invPrintView .po-count{font-size:14px;margin:0;}
+#invPrintView .po-list{list-style:none;margin:0;padding:0;}
+#invPrintView .po-item{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #e7e2d8;font-size:14px;overflow-wrap:anywhere;}
+#invPrintView .po-box{flex:none;width:16px;height:16px;margin-top:2px;border:1.5px solid #333;border-radius:3px;}
+#invPrintView .po-signs{margin-top:28px;}
+#invPrintView .po-sign{display:flex;gap:20px;margin-top:40px;}
+#invPrintView .po-line{border-top:1px solid #333;padding-top:4px;font-size:12px;}
+#invPrintView .po-who{flex:2;}
+#invPrintView .po-date{flex:1;}
+@media print{
+  #invPrintView .po-hint{display:none;}
+  #invPrintView .po-item,#invPrintView .po-signs{break-inside:avoid;page-break-inside:avoid;}
+  #invPrintView .po-signs{padding-top:1px;}
+}
+/* #476: every print view (sign-off sheet, House record, invoice). At paper width the desktop frame centres the body, which cut off the
+   top of a long page, and its overlays (body::before and ::after) faded the words. */
+@media print{
+  html,body.printing{height:auto!important;}
+  body.printing{display:block!important;}
+  body.printing::before,body.printing::after{display:none!important;}
+}

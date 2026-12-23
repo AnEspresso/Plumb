@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.701.2 - Field Notes labels grouped as House log and Open items';
+const SIM_VERSION='2.702.0 - Print a punch sign-off sheet from Open items for closing day';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -9788,6 +9788,33 @@ t('12: the new words have no export, archive, payload, CSV file or JSON',!/expor
 t('12: the button, sheet and rows have none either',!/export|archive|payload|CSV file|JSON/i.test(hh.replace(/houseExport\w*/g,''))&&!/export|archive|payload|CSV file|JSON/i.test(ch));
 
 // put everything back
+// #476: the punch sign-off sheet for closing day
+$(`(function(){var n=Date.now();
+  state.session={role:'builder',name:'You'};
+  state.projects=[{id:'hx1',name:'Maple',street:'12 Maple Ln',city:'Ann Arbor',members:{},logs:[],selections:[],docs:[],
+    costs:[{id:'c1',payee:'SECRETCOST',amount:9999,t:n}],invoices:[{id:'i1',total:5000,title:'INVTITLE',items:[],payments:[]}],
+    bookings:[{id:'b1',trade:'Plumbing',phone:'(248) 555-0199'}],
+    items:[{id:1,cap:'caulk the tub',area:'Primary Bath',crew:'TRADENAME',issue:true,status:'open',fieldKind:'punch',doneWhen:'No gaps',photoId:'a',photos:['a','b'],t:n-9,
+        punch:{state:'back',note:'SENTBACKSECRET',at:n,by:'You',photos:['c'],left:[{text:'LEFTOVERSECRET'}]},edits:[{t:n,by:'You',changes:['Sent back: SENTBACKSECRET']}]},
+      {id:2,cap:'Touch up paint, $450 extra, call 248-555-0188',area:'Damage · Kitchen',issue:true,status:'open',fieldKind:'damage',t:n-8},
+      {id:3,cap:'Adjust the door',area:'Kitchen',issue:true,status:'done',verified:{at:new Date(2031,2,4).getTime(),by:'You'},t:n-7},
+      {id:4,cap:'Clean the gutters',area:'Whole House',issue:true,status:'open',t:n-6},
+      {id:5,cap:'PLAINNOTE framing up',area:'Kitchen',issue:false,t:n-5}]}];
+  state.activeId='hx1';renderIssues();return true;})()`);
+const poBtn=()=>$("document.getElementById('signoffBar').textContent");
+t('#476: a builder sees Print sign-off sheet in Open items',poBtn()==='Print sign-off sheet'&&/\.po-btn\{[^}]*min-height:48px/.test(pageSource()),poBtn());
+$("document.querySelector('#signoffBar button').click()");
+const PO=hxText(),poH=hxHTML();
+const poRooms=hxJ("[].map.call(document.querySelectorAll('#invPrintView h2'),function(h){return [h.textContent,[].map.call(h.nextElementSibling.querySelectorAll('.po-text'),function(x){return x.textContent;})];})");
+t('#476: items are grouped by room, untagged last under Whole house / General',poRooms.map(r=>r[0]).join('|')==='Kitchen|Primary Bath|Whole house / General'&&poRooms[0][1].length===2&&poRooms[0][1][1]==='Adjust the door'&&poRooms[2][1].join()==='Clean the gutters'&&PO.indexOf('PLAINNOTE')<0,JSON.stringify(poRooms));
+t('#476: header, counts, Done when, status, check date and photo count',/12 Maple Ln/.test(PO)&&/Ann Arbor/.test(PO)&&/Printed /.test(PO)&&/3 open · 1 closed/.test(PO)&&/Done when: No gaps/.test(PO)&&/In progress · 3 photos in SitePlumb/.test(PO)&&/Closed, verified Mar 4, 2031/.test(PO)&&$("document.querySelectorAll('#invPrintView .po-box').length")===4,PO);
+t('#476: Builder and Homeowner signature and date lines',/Builder signature\s*Date\s*Homeowner signature\s*Date/.test(PO),PO);
+t('#476: no send-back note, leftovers, trade, phone or money on the sheet',!/SENTBACKSECRET|LEFTOVERSECRET|TRADENAME|SECRETCOST|INVTITLE|9,?999|5,000|\$|450|555-01/.test(poH)&&/Touch up paint, \[removed\] extra, call \[removed\]/.test(PO),PO);
+t('#476: a long print view starts at the top of page one and is not washed out',/@media print\{\s*html,body\.printing\{height:auto!important;\}\s*body\.printing\{display:block!important;\}\s*body\.printing::before,body\.printing::after\{display:none!important;\}/.test(pageSource()));
+$("closePrintPreview();state.session={role:'client',name:'Ana'};renderIssues()");
+t('#476: a homeowner gets no button and cannot open the sheet',poBtn()===''&&$("punchSignoffPrint('hx1')")===false&&$("!document.getElementById('invPrintView')"));
+$("state.session={role:'builder',name:'You'}");
+
 $(`(function(){var s=window.__hxSave;closePrintPreview();state.projects=s.projects;state.session=s.session;state.activeId=s.ac;Sync.mode=s.mode;Sync.uid=s.uid;Sync._pulled=s.pulled;PaperTrail.on=s.pton;canGate=s.canGate;_csvShare=s.csv;window.print=s.print;CO._rows={};CO._err={};COH._rows={};COH._err={};return true;})()`);
 }
 
