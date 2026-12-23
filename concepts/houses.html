@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Concept A: pick the house</title>
+<link rel="icon" href="../icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&family=Source+Serif+4:opsz,wght@8..60,300..600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1B1916;--ink2:#4F4940;--rule:#CFC6B5;--m:clamp(20px,4.45vw,72px)}
+*{box-sizing:border-box}
+body{margin:0;background:#F2EEE6;color:var(--ink);font:400 17.5px/1.55 'Hanken Grotesk',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,p,dl,dd{margin:0}
+header{padding:clamp(30px,4vw,54px) var(--m) clamp(26px,3vw,40px);display:flex;justify-content:space-between;align-items:end;gap:20px 60px;flex-wrap:wrap}
+h1{font:330 clamp(38px,4.4vw,66px)/1.02 'Source Serif 4',Georgia,serif;letter-spacing:-.028em}
+header p{max-width:33em;color:var(--ink2)}
+article{padding:clamp(30px,3.4vw,52px) var(--m);border-top:1px solid var(--rule)}
+.sheet{display:block}
+.sheet img{display:block;width:100%;height:auto}
+.b{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) auto;gap:16px 48px;align-items:center;margin-top:22px}
+h2{font:500 clamp(25px,2.1vw,32px)/1.15 'Source Serif 4',Georgia,serif;letter-spacing:-.018em}
+.b p{color:var(--ink2);text-wrap:pretty}
+.b h2+p{margin-top:6px}
+.go{display:flex;align-items:center;justify-content:center;min-height:54px;padding:0 28px;border-radius:12px;background:var(--ink);color:#FBF9F4;font-weight:650;text-decoration:none;white-space:nowrap}
+.go:hover{background:#3A352D}
+:focus-visible{outline:3px solid #6B4F2B;outline-offset:4px;border-radius:4px}
+footer{border-top:1px solid var(--rule);margin:0 var(--m);padding:22px 0 48px;color:var(--ink2);font-size:16px}
+footer p{max-width:60em}
+footer a{color:inherit;display:inline-flex;align-items:center;min-height:48px}
+@media(max-width:900px){.b{grid-template-columns:minmax(0,1fr)}.sheet{margin:0 calc(var(--m)*-1)}.sheet img{aspect-ratio:2.3;object-fit:cover;object-position:71% 50%}}
+</style>
+</head>
+<body>
+<header><h1>Three houses, one page.</h1><p>Same words and same page in all three. Only the house changes. Every house is drawn at one scale, 12 pixels to the foot, so you can compare them side by side.</p></header>
+<main>
+<article><a class="sheet" href="concept-a-house-1.html" aria-label="Open house 1"><img src="screenshots/house-1-elevation.png" width="2880" height="960" alt="House 1: a tall board and batten gable, a timber porch with a metal roof, a stone chimney and a set-back garage."></a>
+<div class="b"><div><h2>1. Modern Transitional</h2><p>84 feet wide. Ridge at 33 feet.</p></div><p>Steep 12 in 12 gable that sweeps down on one side, timber porch on stone piers, standing-seam roof, ledgestone chimney, carriage doors under a timber pergola.</p><a class="go" href="concept-a-house-1.html">Open house 1</a></div></article>
+<article><a class="sheet" href="concept-a-house-2.html" aria-label="Open house 2"><img src="screenshots/house-2-elevation.png" width="2880" height="960" loading="lazy" alt="House 2: a long, low Prairie house with deep eaves, a two-story window wall and a tall concrete fireplace mass."></a>
+<div class="b"><div><h2>2. Contemporary Prairie</h2><p>86 feet wide. Ridge at 27 feet 1 inch.</p></div><p>Low 4 in 12 hips with 3 foot eaves, two-story window wall, board-formed concrete fireplace, cedar and limestone, a covered terrace.</p><a class="go" href="concept-a-house-2.html">Open house 2</a></div></article>
+<article><a class="sheet" href="concept-a-house-3.html" aria-label="Open house 3"><img src="screenshots/house-3-elevation.png" width="2880" height="960" loading="lazy" alt="House 3: a French country house in limestone with an oak-timbered gable, an arched entry, slate roofs and copper."></a>
+<div class="b"><div><h2>3. French Country Limestone</h2><p>78 feet wide. Ridge at 33 feet.</p></div><p>Oak truss in a 12 in 12 gable, arched stone entry with a paneled oak door, slate roofs, copper garden room and gutters, a hipped stone pavilion.</p><a class="go" href="concept-a-house-3.html">Open house 3</a></div></article>
+</main>
+<footer><p>The live site has not changed. The houses, names and numbers are made up.</p><p><a href="index.html">Back to the first three concepts</a></p></footer>
+</body>
+</html>
