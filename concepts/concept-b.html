@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>SitePlumb concept B: Precision Flagship</title>
+<meta name="description" content="One live book for every house you build. Dates, choices, crews and money line up, and each person sees only their part.">
+<meta name="theme-color" content="#16212A">
+<link rel="icon" href="../icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&family=Fraunces:opsz,wght@9,700&family=Hanken+Grotesk:wght@400..700&family=Source+Serif+4:opsz,wght@8..60,400..700&display=swap" rel="stylesheet">
+<style>
+:root{--sl:#16212A;--sl2:#1E2C37;--sl3:#2B3C49;--ln:#3A4D5B;--fg:#EEF2F3;--mu:#B2C0C8;--br:#DDA65E;--br2:#8A5B22;
+--sun:#F4F2EB;--ink:#16212A;--ink2:#45545F;--rule:#D3D3CA;--m:clamp(22px,6vw,96px);--ar:'Archivo',system-ui,sans-serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:70px}
+body{word-spacing:.045em;margin:0;background:var(--sl);color:var(--ink);font:400 18px/1.55 var(--ar);-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0}
+a{color:inherit}
+h1,h2{font-weight:560;font-stretch:112%;letter-spacing:-.04em;line-height:1;text-wrap:balance}
+h2{font-size:clamp(36px,4.7vw,70px)}
+.lead{font-size:clamp(18px,1.4vw,20.5px);line-height:1.52;max-width:33em;text-wrap:pretty}
+.lt .lead{color:var(--ink2)}.dk{background:var(--sl);color:var(--fg)}.dk .lead{color:var(--mu)}
+:focus-visible{outline:2.5px solid var(--br);outline-offset:3px;border-radius:6px}.lt :focus-visible{outline-color:#2F5D7C}
+.b1,.b2{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border-radius:12px;font-weight:620;font-size:16.5px;text-decoration:none;white-space:nowrap;transition:background .18s,border-color .18s}
+.b1{background:var(--br);color:#1A1509}.b1:hover{background:#EBBB7B}
+.b2{border:1px solid #5A6F7D;color:var(--fg)}.b2:hover{border-color:var(--fg)}
+.lt .b1{background:var(--ink);color:#fff}.lt .b1:hover{background:#2B3C49}.lt .b2{border-color:#97A2A8;color:var(--ink)}.lt .b2:hover{border-color:var(--ink)}
+.act{display:flex;gap:12px;flex-wrap:wrap}
+section{position:relative}
+.w{padding-left:var(--m);padding-right:var(--m);max-width:1560px;margin:0 auto;position:relative}
+
+nav.top{position:sticky;top:0;z-index:50;background:rgba(22,33,42,.93);backdrop-filter:blur(10px);color:var(--fg)}
+nav.top .w{display:flex;align-items:center;gap:30px;height:72px}
+.wm{font:700 24px/1 'Fraunces',Georgia,serif;letter-spacing:-.015em;text-decoration:none;display:flex;align-items:center;gap:11px;margin-right:auto;min-height:48px}
+.wm i{width:9px;height:9px;border-radius:50%;background:var(--br)}
+nav.top a.n{text-decoration:none;font-size:16px;color:var(--mu);min-height:48px;display:flex;align-items:center;min-width:48px;justify-content:center}nav.top a.n:hover{color:var(--fg)}
+nav.top .b1{min-height:48px;padding:0 19px;font-size:15.5px}
+nav.top .s{display:none}
+
+/* hero */
+.hero{overflow:hidden;padding-top:clamp(30px,5vh,56px)}
+.hero .hd3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,27em);gap:24px 150px;align-items:end}
+.hero h1{white-space:nowrap;font-size:clamp(50px,6.7vw,112px);line-height:.95;letter-spacing:-.05em}
+.hero h1 span{display:block}
+.hero .rt{display:grid;gap:22px;padding-bottom:6px}
+/* the plumb line: hangs from the bar, swings once, settles to true */
+.pl{position:absolute;top:-60px;left:calc(100% - var(--m) - 27em - 75px);width:0;transform-origin:0 0;z-index:3;font-size:18px}
+.pl .st{position:absolute;left:-.5px;top:0;width:1px;height:206px;background:linear-gradient(rgba(221,166,94,.25),#DDA65E)}
+.pl svg{position:absolute;top:204px;left:-17px;width:34px;height:92px;display:block}
+@keyframes sw{0%{transform:rotate(9deg)}16%{transform:rotate(-6.4deg)}32%{transform:rotate(4.3deg)}48%{transform:rotate(-2.7deg)}64%{transform:rotate(1.5deg)}80%{transform:rotate(-.6deg)}92%{transform:rotate(.15deg)}100%{transform:none}}
+.js .pl{animation:sw 5.2s cubic-bezier(.37,0,.63,1) .3s both}
+.stage{position:relative;margin-top:clamp(38px,6.4vh,66px)}
+.ap.win{font-size:clamp(9px,.93vw,14.6px);border-radius:1.2em 1.2em 0 0;overflow:hidden;box-shadow:0 0 0 1px #4A5E6C,0 -2em 6em -2em rgba(0,0,0,.4);position:relative}
+.ap.win .wh{display:flex;align-items:center;gap:.7em;padding:1.05em 1.7em;border-bottom:1px solid var(--l)}
+.ap.win .wh>div:first-child{margin-right:auto}
+.ap.win .wh b{font:700 1.85em/1 'Fraunces',Georgia,serif;letter-spacing:-.015em}
+.ap.win .wh small{display:block;font-size:.98em;color:var(--i2);margin-top:.45em;font-weight:500}
+.ap.win .wb{display:grid;grid-template-columns:37.5em 1fr;gap:2.6em;padding:1.5em 1.7em 2.6em}
+.ap.win .bt{font-size:1.04em}
+.ap.win .sec{font-size:1.72em;margin:0 0 .55em}.ap.win .cal i{font-size:.95em}.ap.win .sec small{font-size:.62em}
+.ap.win .rw{padding:1.05em 1.15em}.ap.win .n{font-size:1.17em}.ap.win .d{font-size:1.06em}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:.3em}
+.cal i{font-style:normal;text-align:center;font-weight:650;font-size:1em;color:var(--i2);padding-bottom:.3em}
+.cal div{background:#fff;border:1px solid var(--l);border-radius:.6em;height:3.9em;padding:.42em .5em;font-weight:600;font-size:1em;position:relative;overflow:hidden}
+.cal div.td{outline:2px solid var(--i);outline-offset:-1px}
+.cal u{position:absolute;left:-1px;right:-1px;height:.42em;top:1.95em;background:#C08D5B}.cal u+u{top:2.55em;background:#7E93A1}.cal u+u+u{top:3.15em;background:#8C9A6F}
+.cal u.a{left:.4em;border-radius:.2em 0 0 .2em}.cal u.z{right:.4em;border-radius:0 .2em .2em 0}
+.hero .phone{position:absolute;right:clamp(-52px,-3vw,-10px);top:6.2em;--ph:clamp(10px,.99vw,15.4px);font-size:var(--ph);z-index:4;box-shadow:0 0 0 1px #56636C,0 3em 5em -1em rgba(10,16,21,.62)}
+.cutoff{height:min(56vw,650px);overflow:hidden}
+
+/* sunlit sections: window light on the floor */
+.lt{background:var(--sun);color:var(--ink);overflow:hidden}
+.lt:before{content:"";position:absolute;pointer-events:none;width:820px;height:900px;top:-60px;right:6%;transform:skewX(-24deg);
+ background:linear-gradient(#FFFDF4,rgba(255,252,240,.25)) 0 0/calc(50% - 9px) calc(50% - 9px) no-repeat,linear-gradient(#FFFDF4,rgba(255,252,240,.25)) 100% 0/calc(50% - 9px) calc(50% - 9px) no-repeat,linear-gradient(#FFFDF6,rgba(255,252,240,0)) 0 100%/calc(50% - 9px) calc(50% - 9px) no-repeat,linear-gradient(#FFFDF6,rgba(255,252,240,0)) 100% 100%/calc(50% - 9px) calc(50% - 9px) no-repeat}
+.lt.lf:before{right:auto;left:2%;transform:skewX(22deg)}
+.pad{padding-top:clamp(84px,9.5vw,156px);padding-bottom:clamp(84px,9.5vw,156px)}
+
+/* three views */
+.views{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px 60px;align-items:center}
+.views .lc{display:grid;gap:30px}
+.sw{display:inline-grid;grid-template-columns:repeat(3,1fr);background:#E3E3DB;border-radius:14px;padding:4px;max-width:430px;width:100%;position:relative}
+.sw button{border:0;background:none;font:620 16.5px/1 var(--ar);color:var(--ink2);min-height:50px;border-radius:11px;cursor:pointer;position:relative;z-index:1;transition:color .2s}
+.sw button[aria-selected=true]{color:#fff}
+.sw .th{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);background:var(--ink);border-radius:11px;transition:transform .45s cubic-bezier(.3,.9,.3,1)}
+.rp{display:none}.rp.on{display:grid;gap:22px}
+.rp h3{font-size:clamp(23px,1.9vw,28px);line-height:1.18;font-weight:600;letter-spacing:-.022em;text-wrap:balance}
+.rp p{color:var(--ink2);max-width:31em}
+.rp dl{display:grid;grid-template-columns:7.4em 1fr;border-top:1px solid var(--ink);max-width:33em}
+.rp dt,.rp dd{padding:13px 0;border-bottom:1px solid var(--rule);font-size:16.5px;line-height:1.42}
+.rp dt{font-weight:640}.rp dd{color:var(--ink2)}
+.three{position:relative;height:690px}
+.three .phone{position:absolute;left:50%;top:0;margin-left:-11em;--ph:15.6px;transition:transform .7s cubic-bezier(.25,.9,.25,1),opacity .5s,filter .5s}
+.three .phone[data-pos="0"]{z-index:3}
+.three .phone[data-pos="1"]{transform:translateX(54%) scale(.8);z-index:2;filter:brightness(.8) saturate(.7)}
+.three .phone[data-pos="-1"]{transform:translateX(-54%) scale(.8);z-index:1;filter:brightness(.8) saturate(.7)}
+
+/* move one date */
+.mv{display:grid;gap:clamp(34px,4vw,58px)}
+.mv .hh{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px 60px;align-items:end}
+.board{background:var(--sl2);border:1px solid var(--ln);border-radius:16px;display:grid;grid-template-columns:minmax(0,1fr) 372px;overflow:hidden}
+.g{padding:24px 26px 28px;min-width:0}
+.gh,.gr{display:grid;grid-template-columns:172px 1fr;align-items:center}
+.gh{font-size:15px;color:var(--mu);padding-bottom:12px;border-bottom:1px solid var(--ln)}
+.days{display:grid;grid-template-columns:repeat(15,1fr);text-align:center;font-variant-numeric:tabular-nums}
+.gr{min-height:66px;border-bottom:1px solid #2A3945}
+.gr>div:first-child{font-size:16px;font-weight:600;line-height:1.3}.gr small{display:block;font-weight:400;font-size:14.5px;color:var(--mu)}
+.gr .mb{display:none}
+.lane{position:relative;height:66px;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/15 - 1px),#2A3945 calc(100%/15 - 1px) calc(100%/15))}
+.brk{position:absolute;top:14px;height:38px;border-radius:9px;background:#8FA7B5;color:#111B22;font-size:14.5px;font-weight:620;display:flex;align-items:center;padding:0 11px;white-space:nowrap;overflow:hidden;left:calc(var(--s)*100%/15 + 3px);width:calc(var(--n)*100%/15 - 6px);transition:left .9s cubic-bezier(.3,.9,.25,1),width .9s,background .4s}
+.brk.f{background:var(--br)}.brk.x{background:#E9A48D}
+.gho{position:absolute;top:14px;height:38px;border:1.5px dashed #90A4B0;border-radius:9px;left:calc(var(--s)*100%/15 + 3px);width:calc(var(--n)*100%/15 - 6px);transition:opacity .4s}
+.ask{border-left:1px solid var(--ln);padding:26px 26px 24px;background:#1A2731;display:flex;flex-direction:column;gap:15px}
+.ask h3{font-size:21px;font-weight:620;letter-spacing:-.015em;line-height:1.25}
+.ask p{font-size:16.5px;line-height:1.45;color:var(--mu)}
+.ask q{color:var(--fg);quotes:"“" "”"}
+.ask button{min-height:52px;border-radius:12px;border:0;background:var(--br);color:#1A1509;font:620 16.5px/1 var(--ar);cursor:pointer}.ask button:hover{background:#EBBB7B}
+.ask ul{list-style:none;display:grid;border-top:1px solid var(--ln);margin-top:auto}
+.ask li{padding:12px 0;border-bottom:1px solid #2A3945;font-size:16px;line-height:1.4;display:grid;grid-template-columns:20px 1fr;gap:11px;color:var(--mu)}
+.ask li:last-child{border:0;padding-bottom:0}
+.ask li b{color:var(--fg);font-weight:600}
+.ask li:before{content:"";width:9px;height:9px;border-radius:50%;border:1.6px solid #7F95A2;margin-top:7px;transition:.4s}
+.done .ask li:before{background:var(--br);border-color:var(--br)}
+.flag{display:flex;gap:14px;font-size:16.5px;line-height:1.45;color:var(--mu);max-width:54em}
+.flag:before{content:"";width:4px;background:#E9A48D;border-radius:2px;flex:none}
+.flag.br:before{background:var(--br)}
+.flag b{color:var(--fg);font-weight:620}
+
+/* no signal */
+.sig{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:44px 80px;align-items:center}
+.sig .lc{display:grid;gap:26px}
+.ob{background:#fff;border:1px solid var(--rule);border-radius:18px;box-shadow:0 30px 60px -34px rgba(22,33,42,.45);overflow:hidden}
+.ob .tp{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;border-bottom:1px solid var(--rule);font-weight:620;font-size:17px}
+.tg{display:flex;align-items:center;gap:13px;border:0;background:none;font:620 16.5px/1 var(--ar);color:var(--ink);min-height:48px;cursor:pointer;padding:0}
+.tg i{width:58px;height:34px;border-radius:17px;background:#C2C7C6;position:relative;transition:.3s}
+.tg i:before{content:"";position:absolute;left:4px;top:4px;width:26px;height:26px;border-radius:50%;background:#fff;transition:.3s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.tg[aria-checked=true] i{background:#4F6B45}.tg[aria-checked=true] i:before{transform:translateX(24px)}
+.ob li{list-style:none;display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;padding:17px 22px;border-top:1px solid #E6E6DE}
+.ob li:first-child{border:0}
+.ob li b{display:block;font-weight:620;font-size:17px;line-height:1.3}.ob li small{font-size:15px;color:var(--ink2)}
+.ob .stt{font-size:15px;font-weight:620;padding:6px 11px;border-radius:9px;background:#F4E7D2;color:#6B4311;transition:background .3s,color .3s;white-space:nowrap}
+.ob .stt.s{background:#E2EADB;color:#3B5231}
+.ob .wt .stt{background:#EBEBE5;color:#4A565E}
+
+/* money */
+.mny{display:grid;gap:clamp(36px,4vw,60px)}
+.mny .hh{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px 60px;align-items:end}
+.mg{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0 56px;align-items:start}
+.bars{border-top:1px solid var(--fg)}
+.bars .r{display:grid;grid-template-columns:8.4em 1fr 9.2em 10.4em;gap:22px;align-items:center;padding:19px 0;border-bottom:1px solid var(--sl3);font-variant-numeric:tabular-nums;font-size:17px}
+.bars .hdr{font-size:15px;color:var(--mu);padding:12px 0}
+.bars .r>:nth-child(3),.bars .r>:nth-child(4){text-align:right}
+.bars .r b{font-weight:600}
+.mt{height:14px;border-radius:4px;background:#2B3C49;position:relative;overflow:hidden}
+.mt i,.mt u{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.mt i{background:#6E8898}.mt u{background:var(--br)}.mt u.ov{background:#E9A48D}
+.key{display:flex;gap:26px;margin-top:18px;font-size:15px;color:var(--mu);flex-wrap:wrap}
+.key span{display:flex;align-items:center;gap:9px}.key span:before{content:"";width:16px;height:10px;border-radius:3px;background:var(--c)}
+.inv{background:#fff;color:#1B1916;border-radius:14px;padding:26px 26px 22px;font-size:15.5px;box-shadow:0 34px 60px -30px rgba(0,0,0,.7)}
+.inv h3{font:600 21px/1.2 'Source Serif 4',serif}.inv .m{font-size:14.5px;color:#4A443B;margin:5px 0 14px}
+.inv .kv{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid #E6DFD2;font-variant-numeric:tabular-nums}
+.inv .kv.t{font-weight:700;border-top-color:#1B1916}
+.inv .due{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;padding-top:14px;border-top:2px solid #1B1916;font-weight:650}
+.inv .due b{font:600 29px/1 'Source Serif 4',serif;letter-spacing:-.02em}
+.inv .q{margin-top:18px;font-size:14.5px;color:#4A443B;background:#F4F0E7;border-radius:9px;padding:11px 13px;line-height:1.4}
+
+/* the kit */
+.kit .hh{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px 60px;align-items:end;margin-bottom:clamp(36px,4vw,60px)}
+.kit dl{border-top:1.5px solid var(--ink);columns:2;column-gap:60px}
+.kit dl>div{break-inside:avoid;display:grid;grid-template-columns:11.2em 1fr;gap:22px;padding:19px 0 20px;border-bottom:1px solid var(--rule)}
+.kit dt{font-weight:640;font-size:18px;line-height:1.35;letter-spacing:-.01em}.kit dd{font-size:16.5px;line-height:1.48;color:var(--ink2)}
+.kit .not{margin-top:36px;font-size:17px;color:var(--ink2);max-width:46em}
+
+/* price */
+.prc{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:44px 80px;align-items:center}
+.prc .lc{display:grid;gap:26px}
+.pb{border:1px solid var(--ln);background:var(--sl2);border-radius:18px;padding:clamp(24px,2.8vw,42px)}
+.pb label{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;color:var(--mu)}
+.pb output{font-weight:640;color:var(--fg);font-size:22px;font-variant-numeric:tabular-nums}
+.pb input{appearance:none;-webkit-appearance:none;width:100%;height:48px;background:none;margin:6px 0 10px;cursor:pointer;display:block}
+.pb input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--br) var(--f,33%),#40535F var(--f,33%))}
+.pb input::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:var(--fg);margin-top:-14px;border:0;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+.pb input::-moz-range-track{height:6px;border-radius:3px;background:#40535F}.pb input::-moz-range-progress{height:6px;border-radius:3px;background:var(--br)}.pb input::-moz-range-thumb{width:34px;height:34px;border-radius:50%;background:var(--fg);border:0}
+.pb .big{font-size:clamp(84px,9.6vw,150px);font-weight:560;font-stretch:112%;letter-spacing:-.06em;line-height:.9;font-variant-numeric:lining-nums;display:flex;align-items:baseline;gap:14px}
+.pb .big small{font-size:20px;font-weight:450;font-stretch:100%;letter-spacing:-.01em;color:var(--mu)}
+.pb .why{min-height:3em;margin-top:18px;color:var(--mu);font-size:17px}
+.pb ul{list-style:none;border-top:1px solid var(--ln);margin-top:14px}.pb li{padding:12px 0;border-bottom:1px solid var(--sl3);font-size:16.5px}.pb li:last-child{border:0;padding-bottom:0}
+
+/* questions */
+.qa{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:30px 60px;align-items:start}
+.qa h2{font-size:clamp(32px,3.4vw,50px)}
+details{border-bottom:1px solid var(--rule)}details:first-child{border-top:1.5px solid var(--ink)}
+summary{list-style:none;cursor:pointer;min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:20px;font-weight:600;font-size:19.5px;letter-spacing:-.012em;line-height:1.3;padding:12px 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";width:11px;height:11px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg);flex:none;margin:-6px 6px 0 0;transition:transform .25s}
+details[open] summary:after{transform:rotate(-135deg);margin-top:6px}
+details p{padding:0 60px 24px 0;color:var(--ink2);max-width:42em}
+
+/* close */
+.end{overflow:hidden}
+.end .w{padding-top:clamp(200px,20vw,330px);padding-bottom:clamp(70px,7vw,110px);display:grid;justify-items:center;text-align:center;gap:26px}
+.end h2{font-size:clamp(50px,8.6vw,140px);letter-spacing:-.05em}
+.end .pl{left:50%;top:0}.js .end .pl{animation:none}.js .end.go .pl{animation:sw 5.2s cubic-bezier(.37,0,.63,1) both}
+.end .pl .st{height:clamp(70px,9vw,170px)}.end .pl svg{top:clamp(68px,calc(9vw - 2px),168px)}
+footer{border-top:1px solid var(--sl3);color:var(--mu);background:var(--sl)}
+footer .w{display:flex;gap:6px 30px;flex-wrap:wrap;align-items:center;padding-top:26px;padding-bottom:36px;font-size:16px}
+footer .wm{color:var(--fg)}footer a:not(.wm){min-height:48px;min-width:48px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}footer a:not(.wm):hover{color:var(--fg);text-decoration:underline;text-underline-offset:6px}
+
+/* the line in the margin: how far down the page you are */
+#mg{display:none}
+@media(min-width:1280px){#mg{display:block;position:fixed;left:40px;top:72px;z-index:40;opacity:0;transition:opacity .4s;pointer-events:none}#mg.on{opacity:1}
+#mg i{position:absolute;left:-.5px;top:0;width:1px;height:100vh;background:#B9843F;transform-origin:0 0;transform:scaleY(var(--y,0))}
+#mg svg{position:absolute;left:-9px;top:0;width:18px;height:49px;transform:translateY(calc(var(--y,0)*100vh))}}
+
+.js .rv{opacity:0;transform:translateY(20px);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1)}.js .rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .rv{opacity:1;transform:none;transition:none}.js .pl,.js .end.go .pl{animation:none}.brk,.three .phone,.sw .th{transition:none}}
+
+@media(max-width:1100px){
+  nav.top a.n{display:none}
+  .hero .hd3{grid-template-columns:1fr}.hero>.w>.pl,.hero .hd3 .pl{left:auto;right:var(--m)}
+  .views,.sig,.prc,.qa,.mv .hh,.mny .hh,.kit .hh,.mg{grid-template-columns:minmax(0,1fr)}
+  .board{grid-template-columns:1fr}.ask{border-left:0;border-top:1px solid var(--ln)}
+  .inv{margin-top:40px;max-width:420px}.kit dl{columns:1}
+}
+@media(max-width:760px){
+  body{font-size:17px}
+  nav.top .w{height:64px;gap:12px}nav.top .l{display:none}nav.top .s{display:inline}nav.top .b1{padding:0 16px}
+  .hero{padding-top:26px}
+  .hero h1{font-size:clamp(42px,12.5vw,70px);max-width:none}
+  .hero .hd3{gap:20px}.hero .rt{gap:18px}
+  .hero .pl{top:-26px;right:26px;left:auto}.hero .pl .st{height:58px}.hero .pl svg{top:56px;width:26px;left:-13px;height:70px}
+  .stage{margin-top:34px}
+  .ap.win{display:none}.cutoff{height:auto;overflow:visible}
+  .hero .phone{position:relative;right:auto;top:auto;margin:0 auto -150px;--ph:min(4.1vw,16px)}
+  .three{height:calc(44em*min(4.05vw,16px)/1em)}
+  .three{height:min(178vw,700px)}.three .phone{--ph:min(4.05vw,16px)}
+  .three .phone[data-pos="1"],.three .phone[data-pos="-1"]{opacity:0;pointer-events:none;visibility:hidden}
+  .rp dl{grid-template-columns:6em 1fr}
+  .g{padding:16px 14px 18px}.gh,.gr{grid-template-columns:1fr}.gh>span:first-child{display:none}
+  .gr{padding-top:12px}.gr>div:first-child{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.lane{height:50px;margin-top:8px}.brk,.gho{top:6px}.brk{font-size:0}.gr .mb{display:inline}.gr .ds{display:none}
+  .days span:nth-child(even){visibility:hidden}.gh{font-size:14.5px}
+  .bars .hdr{display:none}.bars .r{grid-template-columns:1fr auto;gap:9px 14px}.bars .r>:nth-child(2){grid-column:1/-1;grid-row:2}.bars .r>:nth-child(3){grid-row:1;grid-column:2}.bars .r>:nth-child(4){grid-row:3;grid-column:1/-1;text-align:left;color:var(--mu)}
+  .bars .r>:nth-child(4):after{content:" left"}.bars .r>.nl:after{content:"" !important}
+  .kit dl>div{grid-template-columns:1fr;gap:4px}
+  .ob li{padding:15px 16px}.ob .tp{padding:10px 16px}
+  details p{padding-right:0}
+  .act .b1,.act .b2{flex:1 1 auto}
+}
+/* App screens, drawn with the real app's tokens (app/plumb.css) so they match what a builder opens. Sized in em, so a phone scales as one piece. */
+.ap{--p:#EDE8DD;--l:#D3CAB8;--e:#B9AE98;--i:#1B1916;--i2:#4A443B;--i3:#5C554A;--ok:#6B4F2B;--cl:#A0533F;--sg:#5F6A4A;
+  background:var(--p);color:var(--i);font-family:'Hanken Grotesk',-apple-system,system-ui,sans-serif;font-weight:400;font-size:1em;line-height:1.42;letter-spacing:0;text-align:left}
+.ap *{box-sizing:border-box}
+.ap p,.ap h3,.ap h4,.ap ul{margin:0;padding:0}
+.ap .t{font-family:'Source Serif 4',Georgia,serif;font-weight:600;letter-spacing:-.01em;line-height:1.2}
+.phone{width:22em;font-size:var(--ph,15px);background:#1B1916;border-radius:3.1em;padding:.62em;box-shadow:0 .1em .2em rgba(27,25,22,.2),0 2.6em 4.6em -1.4em rgba(27,25,22,.42),inset 0 0 0 1px #4c463c;flex:none;max-width:100%}
+.phone .scr{border-radius:2.5em;overflow:hidden;position:relative;height:var(--h,42em);display:flex;flex-direction:column}
+.phone .scr>.bd{overflow:hidden}
+.phone .bar{display:flex;justify-content:space-between;align-items:center;padding:.85em 1.7em .2em;font-size:.8em;font-weight:650;flex:none}
+.phone .bar i{width:1.5em;height:.72em;border:1.4px solid var(--i);border-radius:.22em;position:relative;display:block}
+.phone .bar i:before{content:"";position:absolute;inset:1.4px 30% 1.4px 1.4px;background:var(--i);border-radius:1px}
+.ap .hd{display:flex;align-items:center;gap:.6em;padding:.75em 1.15em .7em;border-bottom:1px solid var(--l);flex:none}
+.ap .hd .dot{width:.55em;height:.55em;border-radius:50%;background:#B0895A;box-shadow:0 0 0 .28em rgba(176,137,90,.22);flex:none;margin-left:.2em}
+.ap .hd b{font-family:'Fraunces',Georgia,serif;font-size:1.3em;font-weight:700;letter-spacing:-.015em}
+.ap .hd span.whom{margin-left:auto;font-size:.8em;color:var(--i3);font-weight:500;text-align:right;line-height:1.25;white-space:nowrap}
+.ap .bd{padding:1em 1.05em;display:flex;flex-direction:column;gap:.75em;flex:1;min-height:0}
+.ap .bd>*{flex:none}
+.ap .st{font-size:1.32em;text-align:center;padding:.15em 0 .1em}
+.ap .sec{font-size:1.18em;margin:.15em 0 -.15em .1em;display:flex;justify-content:space-between;align-items:baseline}
+.ap .sec small{font:650 .72em 'Hanken Grotesk',sans-serif;color:var(--ok)}
+.ap .cd{background:#fff;border:1px solid var(--l);border-radius:1em;overflow:hidden}
+.ap .rw{padding:.8em .95em;border-top:1px solid var(--l);display:flex;gap:.7em;align-items:flex-start}
+.ap .rw:first-child{border-top:0}
+.ap .rw>div:first-child{flex:1;min-width:0}
+.ap .n{font-weight:650;font-size:.98em;line-height:1.28}
+.ap .d{font-size:.86em;color:var(--i2);line-height:1.38;margin-top:.12em}
+.ap .r{font-size:.9em;font-weight:650;white-space:nowrap}
+.ap .ch{width:.5em;height:.5em;border:solid var(--i2);border-width:1.7px 1.7px 0 0;transform:rotate(45deg);margin:.45em .2em 0 auto;flex:none}
+.ap .edge{border-left:.3em solid var(--i)}.ap .edge.c{border-left-color:var(--cl)}.ap .edge.g{border-left-color:#6F7B58}
+.ap .bt{display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-height:2.9em;padding:0 1.15em;border-radius:.78em;font:650 .92em/1 'Hanken Grotesk',sans-serif;border:1px solid var(--e);background:#fff;color:var(--i);text-align:center}
+.ap .bt.k{background:var(--i);color:#fff;border-color:var(--i)}
+.ap .bt.w{width:100%}
+.ap button.bt{min-height:max(48px,2.9em);cursor:pointer}
+.ap button.bt:hover{border-color:var(--i)}
+.ap .br{display:flex;gap:.55em;margin-top:.6em}
+.ap .chip{display:inline-block;font-size:.76em;font-weight:650;color:var(--ok);background:#F4EEE2;border-radius:.5em;padding:.14em .5em;white-space:nowrap}
+.ap .tag{font-size:.72em;font-weight:700;letter-spacing:.03em;color:var(--ok);background:#EFE4D2;border-radius:.45em;padding:.25em .55em;white-space:nowrap}
+.ap .tag.g{color:#4B5638;background:#E4E9DA}.ap .tag.c{color:#8F4632;background:#F6E4DE}
+.ap .trk{display:flex;align-items:center;margin:.55em 0 .1em;max-width:11em}
+.ap .trk i{width:.62em;height:.62em;border-radius:50%;background:#fff;border:1.4px solid var(--e);flex:none}
+.ap .trk i+i{margin-left:1.55em;position:relative}
+.ap .trk i+i:before{content:"";position:absolute;right:calc(100% + 1.4px);top:50%;width:1.55em;height:1.4px;background:var(--e);margin-top:-.7px}
+.ap .trk i.on{background:#6F7B58;border-color:#6F7B58}.ap .trk i.on:before{background:#6F7B58}
+.ap .trk i.now{background:#B0895A;border-color:#B0895A}
+.ap .seg{display:flex;background:#DFD7C7;border-radius:.8em;padding:.2em}
+.ap .seg>*{flex:1;text-align:center;font-size:.9em;font-weight:650;padding:.7em .2em;border-radius:.68em;color:var(--i2)}
+.ap .seg .on{background:var(--i);color:#fff}
+.ap .lang{margin-left:auto;display:inline-flex;border:1.5px solid var(--e);border-radius:.78em;overflow:hidden;background:#fff}
+.ap .lang button{min-width:48px;min-height:48px;border:0;background:transparent;font:700 14px/1 'Hanken Grotesk',sans-serif;color:var(--i2);cursor:pointer}
+.ap .lang button[aria-pressed=true]{background:var(--i);color:#fff}
+.ap .ft{margin-top:auto;padding:.7em 1.05em 1.15em;border-top:1px solid var(--l);background:var(--p);flex:none;position:relative}
+.ap .cam{display:flex;align-items:center;gap:.85em;background:var(--i);color:#fff;border-radius:1em;padding:.75em 1em;font-weight:650;line-height:1.25}
+.ap .cam small{display:block;color:#E8C083;font-weight:500;font-size:.84em}
+.ap svg.ic{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ap .money{font-size:1.75em}
+.ap .kv{display:flex;justify-content:space-between;gap:1em;font-size:.92em;padding:.34em 0}
+.ap .kv b{font-weight:650;font-variant-numeric:tabular-nums}
+.ap .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.55em}
+.ap .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.45em}
+.ap .opt{background:#fff;border:1px solid var(--e);border-radius:.75em;text-align:center;font-weight:650;font-size:.88em;padding:.85em .2em}
+.ap .opt.on{background:var(--i);color:#fff;border-color:var(--i)}
+.ap .lbl{font-size:.84em;font-weight:650;color:var(--i2)}
+.ap .fade{position:absolute;left:0;right:0;bottom:0;height:2.6em;background:linear-gradient(rgba(237,232,221,0),#EDE8DD);pointer-events:none}
+
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js')</script>
+<nav class="top" aria-label="Main"><div class="w">
+  <a class="wm" href="#top"><i></i>SitePlumb</a>
+  <a class="n" href="#views">Three views</a><a class="n" href="#money">Money</a><a class="n" href="#price">Price</a>
+  <a class="b1" href="https://siteplumb.com/app/?demo=1"><span class="l">Open the example build</span><span class="s">See example</span></a>
+</div></nav>
+<div id="mg" aria-hidden="true"><i></i><svg viewBox="0 0 34 92" aria-hidden="true"><defs><linearGradient id="bz0" x1="0" x2="1"><stop offset="0" stop-color="#7A4F1C"/><stop offset=".22" stop-color="#E9BC7C"/><stop offset=".36" stop-color="#FFEBC6"/><stop offset=".52" stop-color="#D49A4E"/><stop offset=".82" stop-color="#8E5D24"/><stop offset="1" stop-color="#5F3C13"/></linearGradient><linearGradient id="st0" x1="0" x2="1"><stop offset="0" stop-color="#5B6871"/><stop offset=".35" stop-color="#F2F6F7"/><stop offset="1" stop-color="#47535B"/></linearGradient></defs>
+<path fill="url(#bz0)" d="M14 0h6v7h-6zM11 7h12v3H11zM12.5 10h9l1 5h-11zM8 15h18v4H8z"/><path fill="url(#bz0)" d="M7 19h20c3.6 5 5 11 4 18-1.400 10-7 21-10.500 31h-7C10 58 4.400 47 3 37c-1-7 .4-13 4-18z"/><path fill="none" stroke="#5F3C13" stroke-opacity=".55" d="M3.200 30h27.600M3 33h28"/><path fill="url(#st0)" d="M13.500 68h7L17 92z"/></svg></div>
+<main id="top">
+<section class="dk hero"><div class="w">
+  <div class="pl" aria-hidden="true"><span class="st"></span><svg viewBox="0 0 34 92" aria-hidden="true"><defs><linearGradient id="bz1" x1="0" x2="1"><stop offset="0" stop-color="#7A4F1C"/><stop offset=".22" stop-color="#E9BC7C"/><stop offset=".36" stop-color="#FFEBC6"/><stop offset=".52" stop-color="#D49A4E"/><stop offset=".82" stop-color="#8E5D24"/><stop offset="1" stop-color="#5F3C13"/></linearGradient><linearGradient id="st1" x1="0" x2="1"><stop offset="0" stop-color="#5B6871"/><stop offset=".35" stop-color="#F2F6F7"/><stop offset="1" stop-color="#47535B"/></linearGradient></defs>
+<path fill="url(#bz1)" d="M14 0h6v7h-6zM11 7h12v3H11zM12.5 10h9l1 5h-11zM8 15h18v4H8z"/><path fill="url(#bz1)" d="M7 19h20c3.6 5 5 11 4 18-1.400 10-7 21-10.500 31h-7C10 58 4.400 47 3 37c-1-7 .4-13 4-18z"/><path fill="none" stroke="#5F3C13" stroke-opacity=".55" d="M3.200 30h27.600M3 33h28"/><path fill="url(#st1)" d="M13.500 68h7L17 92z"/></svg></div>
+  <div class="hd3">
+    <h1><span>Keep every</span><span>house plumb.</span></h1>
+    <div class="rt"><p class="lead">One live book for every house you build. Dates, choices, crews and money line up, and each person sees only their part.</p>
+      <div class="act"><a class="b1" href="https://siteplumb.com/app/?demo=1">Open the example build</a><a class="b2" href="mailto:hello@siteplumb.com?subject=Zoom%20onboarding">Book a setup call</a></div></div>
+  </div>
+  <div class="stage"><div class="cutoff"><div class="ap win" role="img" aria-label="The SitePlumb book on a computer: the month, what is coming up, and what needs the builder today"><div class="wh"><div><b>SitePlumb</b><small>Dean Walsh · Builder</small></div><span class="bt k"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9.4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.4" r="3.4"/></svg> Add a field note</span><span class="bt">Company</span><span class="bt">Settings</span></div><div class="wb"><div><div class="sec t">December</div><div class="cal"><i>M</i><i>T</i><i>W</i><i>T</i><i>F</i><i>S</i><i>S</i><div class="" style="color:#6F695C">30</div><div class="">1</div><div class="">2</div><div class="">3</div><div class="">4</div><div class="">5</div><div class="">6</div><div class="">7</div><div class="">8</div><div class="">9</div><div class="">10</div><div class="">11</div><div class="">12</div><div class="">13</div><div class="">14</div><div class="">15</div><div class="">16</div><div class="">17<u class="a"></u></div><div class="">18<u></u></div><div class="">19<u></u><u class="a"></u></div><div class="">20<u></u><u></u></div><div class="">21<u></u><u></u><u class="a"></u></div><div class="">22<u></u><u></u><u></u></div><div class="td">23<u></u><u></u><u></u></div><div class="">24<u class="z"></u><u></u><u></u></div><div class="">25<u class="a"></u><u></u><u class="z"></u></div><div class="">26<u></u><u></u><u class="a"></u></div><div class="">27<u></u><u class="z"></u><u></u></div><div class="">28<u></u><u class="a"></u><u></u></div><div class="">29<u></u><u></u><u class="z"></u></div><div class="">30<u></u><u></u></div><div class="">31<u class="z"></u><u></u></div><div class="" style="color:#6F695C">1</div><div class="" style="color:#6F695C">2</div><div class="" style="color:#6F695C">3</div></div><div class="sec t" style="margin-top:1em">Coming up</div><div class="cd "><div class="rw"><div><div class="n">Framing</div><div class="d">288 Calderwood Ln</div></div><span class="r">tomorrow</span></div><div class="rw"><div><div class="n">Finish Carpentry</div><div class="d">741 Whitaker Ave</div></div><span class="r">tomorrow</span></div><div class="rw"><div><div class="n">Drywall</div><div class="d">2209 Elmhurst Ave</div></div><span class="r">tomorrow</span></div></div></div><div><div class="sec t">Next packet</div><div class="cd "><div class="rw"><div><div class="n">Concrete / Masonry</div><div class="d">5120 Linden Ridge Ct<br>Finish the installation details.</div></div><span class="ch"></span></div></div><div class="sec t" style="margin-top:1.1em">Needs you</div><div class="cd "><div class="rw"><div><div class="n">Question</div><div class="d">288 Calderwood Ln · Timberline Framing asked a question</div><div class="br"><span class="bt k">Answer</span><span class="bt"><svg class="ic" style="width:1.15em;height:1.15em" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.4 1.6a12 12 0 0 0 4.8 4.8L15 13l5 2v4a1.6 1.6 0 0 1-1.7 1.6A15.5 15.5 0 0 1 3.4 5.7 1.6 1.6 0 0 1 5 4z"/></svg> Call</span></div></div><span class="ch"></span></div><div class="rw"><div><div class="n">Site not ready</div><div class="d">741 Whitaker Ave · Not ready for Finish Carpentry</div></div><span class="ch"></span></div><div class="rw"><div><div class="n">Date change</div><div class="d">288 Calderwood Ln · Timberline Framing asked for Dec 30 – Jan 3</div><div class="br"><span class="bt k">OK the new dates</span></div></div><span class="ch"></span></div></div></div></div></div></div><div class="phone " style="--h:41em" role="group" aria-label="One house on the builder’s phone"><div class="ap scr"><div class="bar" aria-hidden="true"><span>7:40</span><i></i></div><div class="bd"><div class="st t">288 Calderwood Ln</div><div class="cd edge"><div class="rw"><div><div class="n">11 still need you</div><div class="d">On deck · Rough-Ins (MEP)<br>Clearwater Plumbing · today<br>Paid $3,000.00 of $7,825.00</div></div></div></div><div class="cd "><div class="rw"><div><div class="n">Build brief</div><div class="d">A quiet retreat that is easy to keep. The oak at the drive stays.</div></div><span class="ch"></span></div></div><div class="cd "><div class="rw"><div><div class="n">Still open</div></div></div><div class="rw"><div><div class="n">Timberline Framing asked a question</div><div class="d">Framing</div><div class="br"><span class="bt k">Answer</span><span class="bt"><svg class="ic" style="width:1.15em;height:1.15em" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.4 1.6a12 12 0 0 0 4.8 4.8L15 13l5 2v4a1.6 1.6 0 0 1-1.7 1.6A15.5 15.5 0 0 1 3.4 5.7 1.6 1.6 0 0 1 5 4z"/></svg> Call</span></div></div><span class="ch"></span></div><div class="rw"><div><div class="n">Can we keep the existing oak tree at the drive?</div><div class="d">Homeowner</div></div><span class="ch"></span></div></div></div><div class="ft"><div class="cam"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9.4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.4" r="3.4"/></svg><div>Add a field note<small>Photo, note, or a problem</small></div></div></div></div></div></div>
+</div></section>
+
+<section class="lt" id="views"><div class="w pad views">
+  <div class="lc">
+    <h2 class="rv">Same house. Three ways in.</h2>
+    <div class="sw" role="tablist" aria-label="Whose view"><span class="th" aria-hidden="true"></span>
+      <button type="button" role="tab" id="t0" aria-selected="true" aria-controls="r0">Builder</button><button type="button" role="tab" id="t1" aria-selected="false" aria-controls="r1" tabindex="-1">Trade</button><button type="button" role="tab" id="t2" aria-selected="false" aria-controls="r2" tabindex="-1">Homeowner</button></div>
+    <div class="rp on" id="r0" role="tabpanel" aria-labelledby="t0"><h3>You open to the few things that need you today.</h3><p>Every house is on one screen. Answer the framer, move a crew, sign off a finish, all from the truck.</p>
+      <dl><dt>Gets in</dt><dd>Signs in on the phone or the office computer</dd><dt>Sees</dt><dd>Every house, every crew, every dollar</dd><dt>Decides</dt><dd>What the crews and the homeowner see</dd></dl></div>
+    <div class="rp" id="r1" role="tabpanel" aria-labelledby="t1"><h3>They tap a text and have what the job needs.</h3><p>Dates, the way in, and the specs for their trade. In English or Spanish, on the phone they already have.</p>
+      <dl><dt>Gets in</dt><dd>Taps your text. No login and no app store.</dd><dt>Sees</dt><dd>Their dates, their specs, their open items</dd><dt>Never sees</dt><dd>Prices, contracts or other crews</dd></dl></div>
+    <div class="rp" id="r2" role="tabpanel" aria-labelledby="t2"><h3>They know where their house stands, without asking.</h3><p>The photos you chose to share, the choices waiting on them, and what is still to pay. Calm, and only their house.</p>
+      <dl><dt>Gets in</dt><dd>Joins with the link and code you text them</dd><dt>Sees</dt><dd>Shared photos, their selections, their invoices</dd><dt>Never sees</dt><dd>What you pay your crews, your margin, or your notes</dd></dl></div>
+  </div>
+  <div class="three" id="three"><div class="phone " style="--h:42.5em" role="group" aria-label="The builder’s phone"><div class="ap scr"><div class="bar" aria-hidden="true"><span>7:40</span><i></i></div><div class="hd"><span class="dot"></span><b>SitePlumb</b><span class="whom">Dean Walsh<br>Builder</span></div><div class="bd"><div class="sec t">Needs you<small>All 27</small></div><div class="cd "><div class="rw"><div><div class="n">Question</div><div class="d">288 Calderwood Ln · Timberline Framing asked a question</div><div class="br"><span class="bt k">Answer</span><span class="bt"><svg class="ic" style="width:1.15em;height:1.15em" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.4 1.6a12 12 0 0 0 4.8 4.8L15 13l5 2v4a1.6 1.6 0 0 1-1.7 1.6A15.5 15.5 0 0 1 3.4 5.7 1.6 1.6 0 0 1 5 4z"/></svg> Call</span></div></div><span class="ch"></span></div><div class="rw"><div><div class="n">Date change</div><div class="d">288 Calderwood Ln · Timberline Framing asked for Dec 30 – Jan 3</div><div class="br"><span class="bt k">OK the new dates</span></div></div><span class="ch"></span></div></div><div class="sec t">Coming up<small>Schedule</small></div><div class="cd "><div class="rw"><div><div class="n">Framing</div><div class="d">288 Calderwood Ln</div></div><span class="r">tomorrow</span></div><div class="rw"><div><div class="n">Finish Carpentry</div><div class="d">741 Whitaker Ave</div></div><span class="r">tomorrow</span></div><div class="rw"><div><div class="n">Drywall</div><div class="d">2209 Elmhurst Ave</div></div><span class="r">tomorrow</span></div></div></div><div class="ft"><div class="cam"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9.4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.4" r="3.4"/></svg><div>Add a field note<small>Photo, note, or a problem</small></div></div></div></div></div><div class="phone " style="--h:42.5em" role="group" aria-label="The trade’s phone, opened from a text"><div class="ap scr"><div class="bar" aria-hidden="true"><span>10:15</span><i></i></div><div class="hd"><span class="dot"></span><b>SitePlumb</b><span class="whom"><span class="lang" style="font-size:1.1em"><span style="padding:.7em .8em;background:#1B1916;color:#fff;font-weight:700">EN</span><span style="padding:.7em .8em;font-weight:700">ES</span></span></span></div><div class="bd"><div class="cd"><div class="rw" style="display:block"><div class="t" style="font-size:1.5em">Dec 21 – Dec 24</div><div style="margin-top:.3em">288 Calderwood Ln · Ferndale</div><div class="d">Plumbing · Clearwater Plumbing</div></div></div><div class="cd edge g"><div class="rw"><div><b style="color:var(--sg)">Confirmed.</b> You said these dates work</div></div></div><span class="bt k w">Add to my calendar</span><span class="bt w">Suggest different dates</span><div class="sec t">Getting in</div><div class="cd "><div class="rw"><div><div class="n">Where to park</div><div class="d">Street only. Keep the drive clear for the oak.</div></div></div><div class="rw"><div><div class="n">Who to call on site</div><div class="d">Mike Torres, super</div></div></div></div><div class="sec t">Your open items</div><div class="cd "><div class="rw"><div><div class="n">Shower drain, 2 inches off center</div><div class="d">Primary Bath</div></div><span class="tag">I finished this</span></div></div></div><span class="fade"></span></div></div><div class="phone " style="--h:42.5em" role="group" aria-label="The homeowner’s phone"><div class="ap scr"><div class="bar" aria-hidden="true"><span>7:52</span><i></i></div><div class="hd"><span class="dot"></span><b>SitePlumb</b><span class="whom">Homeowner<br>288 Calderwood Ln</span></div><div class="bd"><div class="cd edge"><div class="rw"><div><div class="n">2 still need you</div><div class="d">Now building · Rough-Ins (MEP)</div></div></div></div><div class="sec t">Still open</div><div class="cd "><div class="rw"><div><div class="n">Fixture schedule</div><div class="d">Lighting · Whole House</div></div><span class="ch"></span></div><div class="rw"><div><div class="n">Direct-vent linear fireplace</div><div class="d">Great Room</div></div><span class="ch"></span></div></div><div class="sec t">You wrote us</div><div class="cd "><div class="rw"><div><div class="n">Can we keep the existing oak tree at the drive?</div><div class="d">Sent · waiting on your builder</div></div></div></div><div class="sec t">On this house</div><div class="grid2"><div class="cd"><div class="rw" style="display:block"><div class="n">Updates</div><div class="d">Photos and notes your builder shares</div></div></div><div class="cd"><div class="rw" style="display:block"><div class="n">Schedule</div><div class="d">Crews on this house</div></div></div><div class="cd"><div class="rw" style="display:block"><div class="n">Selections</div><div class="d">Your finishes</div></div></div><div class="cd"><div class="rw" style="display:block"><div class="n">Documents</div><div class="d">Drawings and PDFs</div></div></div></div></div><span class="fade"></span></div></div></div>
+</div></section>
+
+<section class="dk"><div class="w pad mv">
+  <div class="hh"><h2 class="rv">Move one date. The house stays in line.</h2><p class="lead rv">Your framer needs another week. Say yes once and the new dates are everywhere they need to be. Try it.</p></div>
+  <div class="board" id="board">
+    <div class="g">
+      <div class="gh"><span>288 Calderwood Ln</span><div class="days" aria-hidden="true"><span>21</span><span>22</span><span>23</span><span>24</span><span>25</span><span>26</span><span>27</span><span>28</span><span>29</span><span>30</span><span>31</span><span>1</span><span>2</span><span>3</span><span>4</span></div></div>
+      <div class="gr"><div>Clearwater Plumbing<small><span class="ds">Rough-in</span><span class="mb">Confirmed</span></small></div><div class="lane"><span class="brk" style="--s:0;--n:4">Confirmed</span></div></div>
+      <div class="gr"><div>Timberline Framing<small><span class="ds">Stair beam</span><span class="mb" id="frm2">Dec 24 – 27</span></small></div><div class="lane"><span class="gho" style="--s:9;--n:5" id="gho"></span><span class="brk f" style="--s:3;--n:4" id="frm">Dec 24 – 27</span></div></div>
+      <div class="gr"><div>Brightpath Electric<small><span class="ds">Rough-in</span><span class="mb">Two houses</span></small></div><div class="lane"><span class="brk x" style="--s:5;--n:3">Two houses</span></div></div>
+      <div class="gr"><div>Northwind Mechanical<small><span class="ds">HVAC rough-in</span><span class="mb">Asked</span></small></div><div class="lane"><span class="brk" style="--s:8;--n:3">Asked</span></div></div>
+    </div>
+    <div class="ask"><h3 id="askh">Timberline Framing asked for Dec&nbsp;30&nbsp;–&nbsp;Jan&nbsp;3</h3><p id="askp"><q>Crew is finishing another house</q></p>
+      <button type="button" id="okd">OK the new dates</button>
+      <ul aria-live="polite"><li><span><b>The framer</b> <span id="o1">is waiting on your answer</span></span></li><li><span><b>Your schedule</b> <span id="o2">still shows the old dates</span></span></li><li><span><b>The homeowner</b> <span id="o3">sees the crew days you choose to share</span></span></li></ul></div>
+  </div>
+  <p class="flag rv"><span><b>It also spots the crew you booked twice.</b> Brightpath Electric is on 288 Calderwood Ln and 741 Whitaker Ave this Saturday. You see both streets and the date while there is still time to move someone.</span></p>
+</div></section>
+
+<section class="lt lf"><div class="w pad sig">
+  <div class="lc"><h2 class="rv">No bars in the basement? Keep going.</h2><p class="lead rv">Notes, photos and dates save to the phone first. When the signal comes back, they send themselves. If two people change the same note, the book keeps both.</p><p class="lead rv">Invoices and approvals wait for a connection, so a yes is always a real yes.</p></div>
+  <div class="ob rv"><div class="tp"><span>288 Calderwood Ln</span><button type="button" class="tg" role="switch" aria-checked="false" id="sg"><span id="sgt">No signal</span><i></i></button></div>
+    <ul id="obl" aria-live="polite"><li><div><b>Leak, south corner</b><small>Basement · photo</small></div><span class="stt">Saved on this phone</span></li><li><div><b>Waste lines set</b><small>Note · 2 photos</small></div><span class="stt">Saved on this phone</span></li><li><div><b>Drywall moved to Jan 6</b><small>Schedule</small></div><span class="stt">Saved on this phone</span></li><li class="wt"><div><b>Invoice INV-002</b><small>Selections</small></div><span class="stt">Waits for signal</span></li></ul></div>
+</div></section>
+
+<section class="dk" id="money"><div class="w pad mny">
+  <div class="hh"><h2 class="rv">Every cent has a line.</h2><p class="lead rv">Budget, contracted, paid. You see which line is running over while you can still do something about it. Crews never see any of it.</p></div>
+  <div class="mg"><div><div class="bars" role="table" aria-label="Money on 288 Calderwood Ln"><div class="r hdr" role="row"><span role="columnheader">Trade</span><span role="columnheader">Against budget</span><span role="columnheader">Paid</span><span role="columnheader">Remaining</span></div><div class="r" role="row"><b role="rowheader">Foundation</b><span class="mt" role="cell" aria-label="$52,000.00 contracted of $52,000.00"><i style="width:93.9%"></i><u class="ov" style="width:100.0%"></u></span><span role="cell">$55,400.00</span><span role="cell" class="nl" style="color:#F0B5A1">$3,400.00 over</span></div><div class="r" role="row"><b role="rowheader">Framing</b><span class="mt" role="cell" aria-label="$118,800.00 contracted of $122,800.00"><i style="width:96.7%"></i><u class="" style="width:63.8%"></u></span><span role="cell">$78,400.00</span><span role="cell" class="">$4,000.00</span></div><div class="r" role="row"><b role="rowheader">Plumbing</b><span class="mt" role="cell" aria-label="$43,200.00 contracted of $44,000.00"><i style="width:98.2%"></i><u class="" style="width:29.3%"></u></span><span role="cell">$12,900.00</span><span role="cell" class="">$800.00</span></div><div class="r" role="row"><b role="rowheader">HVAC</b><span class="mt" role="cell" aria-label="$43,800.00 contracted of $44,000.00"><i style="width:99.5%"></i><u class="" style="width:49.8%"></u></span><span role="cell">$21,900.00</span><span role="cell" class="">$200.00</span></div><div class="r" role="row"><b role="rowheader">Electrical</b><span class="mt" role="cell" aria-label="$44,700.00 contracted of $45,000.00"><i style="width:99.3%"></i><u class="" style="width:0.0%"></u></span><span role="cell">$0.00</span><span role="cell" class="">$300.00</span></div></div><div class="key"><span style="--c:#DDA65E">Paid</span><span style="--c:#6E8898">Contracted</span><span style="--c:#2B3C49">Budget</span></div></div>
+  <div class="inv rv"><h3>INV-001</h3><p class="m">Selections, kitchen and baths<br>Due Dec 29</p>
+    <div class="kv"><span>Quartz countertops</span><span>$1,850.00</span></div><div class="kv"><span>Marble hex tile</span><span>$600.00</span></div><div class="kv"><span>Plumbing fixtures</span><span>$850.00</span></div><div class="kv"><span>Crown molding</span><span>$1,500.00</span></div><div class="kv t"><span>Total</span><span>$4,800.00</span></div><div class="kv"><span>Paid</span><span>−$3,000.00</span></div>
+    <div class="due"><span>Balance due</span><b>$1,800.00</b></div><p class="q">Every line here was approved by the homeowner first.</p></div></div>
+  <p class="flag br rv"><span><b>QuickBooks Online stays your books.</b> Send paid costs over when you are ready. What was already sent is not sent twice.</span></p>
+</div></section>
+
+<section class="lt kit"><div class="w pad">
+  <div class="hh"><h2 class="rv">Three places. Everything has a home.</h2><p class="lead rv">The book, the house and the office. Each house is one page, so there is nowhere to get lost.</p></div>
+  <dl>
+    <div><dt>Field Notes</dt><dd>A label, a few words, a photo. Filed to the house and the day.</dd></div>
+    <div><dt>Daily log</dt><dd>What happened on site, by date. Share a day with the homeowner in one tap.</dd></div>
+    <div><dt>Schedule</dt><dd>Every crew on every house. Double-bookings named by street.</dd></div>
+    <div><dt>Crew packets</dt><dd>One text with dates, access and specs. English or Spanish.</dd></div>
+    <div><dt>Selections</dt><dd>Allowance, real price and a dated yes for every finish.</dd></div>
+    <div><dt>Change orders</dt><dd>The work, the amount and the signature, before anyone orders.</dd></div>
+    <div><dt>Draws and invoices</dt><dd>Your payment stages, what is sent and what is still due.</dd></div>
+    <div><dt>Punch list</dt><dd>By room. Trades mark it finished, you check it, both sides sign the sheet.</dd></div>
+    <div><dt>Documents</dt><dd>Plans, permits and waivers, shown only to the people who need them.</dd></div>
+    <div><dt>House record</dt><dd>Download the whole house, any time. It is your data.</dd></div>
+  </dl>
+  <p class="not">It does not do estimating, takeoff or time tracking. SitePlumb starts once you have the job and sits beside the tools you already use for the rest.</p>
+</div></section>
+
+<section class="dk" id="price"><div class="w pad prc">
+  <div class="lc"><h2 class="rv">One price, however many houses.</h2><p class="lead rv">Your first house is free. After that it is $99 a month for you as the builder, and it stays there as you grow. Your crews and homeowners never pay.</p>
+  <div class="act rv"><a class="b1" href="https://siteplumb.com/app/?demo=1">Open the example build</a><a class="b2" href="mailto:hello@siteplumb.com?subject=Zoom%20onboarding">Book a setup call</a></div></div>
+  <div class="pb rv"><label for="hs"><span>Houses you have going</span><output id="hso" for="hs">6</output></label><input type="range" id="hs" min="1" max="15" value="6">
+    <div class="big"><span id="pv">$99</span><small>a month</small></div><p class="why" id="pw" aria-live="polite">That is $16.50 a house. No quote to wait for.</p>
+    <ul><li>Free video call to set up your first house</li><li>Cancel any time, and take your houses with you</li><li>Every crew and homeowner included</li></ul></div>
+</div></section>
+
+<section class="lt"><div class="w pad qa">
+  <h2>Fair questions</h2>
+  <div>
+    <details open><summary>I am leaving CoConstruct. What comes over?</summary><p>Selections, the homeowner login, daily notes with photos, and the budget all have a home here. There is no bulk import yet, so finish the jobs in flight where they are and put your next house in SitePlumb.</p></details>
+    <details><summary>Will my trades actually use it?</summary><p>There is nothing for them to join. They get a text from you and tap it. Some will still call you, and that is fine. The dates and specs are in the link when they need them.</p></details>
+    <details><summary>Will my homeowner see something I did not mean to share?</summary><p>They see what you share and their own choices and invoices. What you pay crews, your margin, your notes and your other houses stay with you. The server enforces that, not only the screen.</p></details>
+    <details><summary>Does it work on the office computer?</summary><p>Yes. The same book opens on an iPhone, an Android phone and a computer. There is nothing to install from a store. On a phone, add it to the home screen.</p></details>
+    <details><summary>Who answers when I need help?</summary><p>The person who builds it. SitePlumb is small on purpose. Email hello@siteplumb.com and you get a straight answer.</p></details>
+  </div>
+</div></section>
+
+<section class="dk end" id="end"><div class="w">
+  <div class="pl" aria-hidden="true"><span class="st"></span><svg viewBox="0 0 34 92" aria-hidden="true"><defs><linearGradient id="bz2" x1="0" x2="1"><stop offset="0" stop-color="#7A4F1C"/><stop offset=".22" stop-color="#E9BC7C"/><stop offset=".36" stop-color="#FFEBC6"/><stop offset=".52" stop-color="#D49A4E"/><stop offset=".82" stop-color="#8E5D24"/><stop offset="1" stop-color="#5F3C13"/></linearGradient><linearGradient id="st2" x1="0" x2="1"><stop offset="0" stop-color="#5B6871"/><stop offset=".35" stop-color="#F2F6F7"/><stop offset="1" stop-color="#47535B"/></linearGradient></defs>
+<path fill="url(#bz2)" d="M14 0h6v7h-6zM11 7h12v3H11zM12.5 10h9l1 5h-11zM8 15h18v4H8z"/><path fill="url(#bz2)" d="M7 19h20c3.6 5 5 11 4 18-1.400 10-7 21-10.500 31h-7C10 58 4.400 47 3 37c-1-7 .4-13 4-18z"/><path fill="none" stroke="#5F3C13" stroke-opacity=".55" d="M3.200 30h27.600M3 33h28"/><path fill="url(#st2)" d="M13.500 68h7L17 92z"/></svg></div>
+  <h2>True to the build.</h2>
+  <p class="lead">Walk through a house that is already under way. No sign-up.</p>
+  <div class="act"><a class="b1" href="https://siteplumb.com/app/?demo=1">Open the example build</a><a class="b2" href="mailto:hello@siteplumb.com?subject=Zoom%20onboarding">Book a setup call</a></div>
+</div></section>
+</main>
+<footer><div class="w"><a class="wm" href="#top"><i></i>SitePlumb</a><a href="https://siteplumb.com/homeowners.html">For homeowners</a><a href="https://siteplumb.com/switch.html">Leaving CoConstruct</a><a href="https://siteplumb.com/app/privacy.html">Privacy</a><a href="https://siteplumb.com/app/terms.html">Terms</a><span>© 2026</span></div></footer>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)},all=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+  var still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* whose view */
+  var tabs=all('.sw button'),phones=all('#three .phone'),th=document.querySelector('.sw .th');
+  function view(n,focus){
+    tabs.forEach(function(t,i){t.setAttribute('aria-selected',String(i===n));t.tabIndex=i===n?0:-1;$('r'+i).classList.toggle('on',i===n)});
+    th.style.transform='translateX('+n*100+'%)';
+    phones.forEach(function(p,i){var d=(i-n+3)%3;p.dataset.pos=d===0?'0':d===1?'1':'-1';p.inert=d!==0});
+    if(focus)tabs[n].focus();
+  }
+  tabs.forEach(function(t,i){t.addEventListener('click',function(){view(i)});t.addEventListener('keydown',function(e){if(e.key==='ArrowRight')view((i+1)%3,true);if(e.key==='ArrowLeft')view((i+2)%3,true)})});
+  phones.forEach(function(p,i){p.addEventListener('click',function(){if(p.dataset.pos!=='0')view(i)})});view(0);
+  /* one date moves */
+  var moved=false;
+  $('okd').addEventListener('click',function(){
+    moved=!moved;$('board').classList.toggle('done',moved);
+    $('frm').style.setProperty('--s',moved?9:3);$('frm').style.setProperty('--n',moved?5:4);$('frm2').textContent=$('frm').textContent=moved?'Dec 30 – Jan 3':'Dec 24 – 27';$('gho').style.opacity=moved?0:1;
+    $('askh').textContent=moved?'Timberline Framing is on for Dec\u00a030\u00a0–\u00a0Jan\u00a03':'Timberline Framing asked for Dec\u00a030\u00a0–\u00a0Jan\u00a03';
+    $('askp').innerHTML=moved?'You said yes once.':'<q>Crew is finishing another house</q>';
+    $('o1').textContent=moved?'sees the new dates on the same link':'is waiting on your answer';
+    $('o2').textContent=moved?'shows Dec 30 on every screen you use':'still shows the old dates';
+    $('o3').textContent=moved?'sees the new crew days, if you share them':'sees the crew days you choose to share';
+    this.textContent=moved?'Start over':'OK the new dates';
+  });
+  /* signal comes back and the waiting notes send, one after another */
+  $('sg').addEventListener('click',function(){
+    var on=this.getAttribute('aria-checked')!=='true';this.setAttribute('aria-checked',String(on));$('sgt').textContent=on?'Signal is back':'No signal';
+    all('#obl .stt').forEach(function(s,i){setTimeout(function(){if((s.closest('.wt')))s.textContent=on?'Ready to send':'Waits for signal';else s.textContent=on?'Sent':'Saved on this phone';s.classList.toggle('s',on)},on&&!still?350+i*420:0)});
+  });
+  /* houses and price */
+  function price(){var n=+$('hs').value;$('hso').textContent=n;$('hs').style.setProperty('--f',((n-1)/14*100)+'%');
+    $('pv').textContent=n===1?'$0':'$99';$('pw').textContent=n===1?'Your first house is free. Run a whole build and see if it earns its place.':'That is $'+(99/n).toFixed(2)+' a house. No quote to wait for.';}
+  $('hs').addEventListener('input',price);price();
+  /* the line in the margin */
+  var mg=$('mg'),busy=false;
+  function track(){busy=false;var y=scrollY,h=document.documentElement.scrollHeight-innerHeight;mg.style.setProperty('--y',Math.min(1,y/h)*(innerHeight-150)/innerHeight);mg.classList.toggle('on',y>innerHeight*.85&&y<h-innerHeight*.55)}
+  addEventListener('scroll',function(){if(!busy){busy=true;requestAnimationFrame(track)}},{passive:true});track();
+  var els=all('.rv');
+  if(!('IntersectionObserver' in window)||still){els.forEach(function(e){e.classList.add('in')});return;}
+  var io=new IntersectionObserver(function(a){a.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -8% 0px'});els.forEach(function(e){io.observe(e)});
+  new IntersectionObserver(function(a,o){a.forEach(function(e){if(e.isIntersecting){e.target.classList.add('go');o.disconnect()}})},{threshold:.3}).observe($('end'));
+})();
+</script>
+</body>
+</html>
