@@ -94,5 +94,10 @@ t('that limit is the one the server enforces (firestore.rules subsPublicOk)', ne
 /* ── every row of any file is on the preview ── */
 t('every row with anything in it has a line on the preview', ['crews', 'budget'].every((k) => { const csv = X.CSV_KINDS[k].head.join(',') + '\nA,B,1,2\n,,,\nTotal,,3,4\n,,x,\nA,B,1,2'; const pl = k === 'crews' ? crews(csv) : budget(csv); return pl.items.map((i) => i.row).join() === '2,4,5,6' && pl.items.every((i) => i.act === 'add' || i.notes.length); }));
 
+/* ── the words (#517): the button says "Choose file", so every message that sends a builder back to it says choose too ── */
+const sheet = (/\/\* csv-import:start \*\/([\s\S]*?)\nfunction csvSay\(/.exec(APP) || ['', ''])[1].replace(/\/\*[\s\S]*?\*\//g, '');
+const pick = (src) => (/'[^'\n]*\bpick(?:ed|ing)?\b[^'\n]*'/i.exec(src) || [])[0];
+t('no import message says pick while its button says Choose file', /'Choose file'/.test(APP) && sheet.length > 0 && !pick(sheet), pick(sheet));
+
 if (fails) { console.log('\n' + fails + ' check(s) failed'); process.exit(1); }
 console.log('\nall spreadsheet import checks passed');
