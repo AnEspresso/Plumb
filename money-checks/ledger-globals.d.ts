@@ -17,6 +17,9 @@ interface MoneyRead { ok: boolean; cents?: number | null; text?: string; why?: s
 /** One budget line's money (costLineRollup). */
 interface LineMoney { budget: number; committed: number; spent: number; exposure: number; projected: number; expect: number; overpaid: number; overflow: number; paidOver: boolean; remaining: number; over: boolean }
 
+/** The homeowner's money in whole cents (billCents): what clientLedger and billingSummary both read. */
+interface BillCents { ups: number; crs: number; net: number; billed: number; invPaid: number; paid: number; coB: number; drB: number; base: number; orphan: boolean; contract: number; owes: number; out: number; waiting: number }
+
 /* the page's other globals the ledger reads */
 declare var state: { session?: { role?: string } | null; projects: House[] };
 declare function P(): House;

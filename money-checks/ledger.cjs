@@ -18,11 +18,11 @@ const LEDGER = [
   /* whole cents, parse and print (M-1) */
   'toC', 'fromC', 'r2', 'sumC', 'invTotalOf', 'invSetTotal', 'fmtMoney', 'fmtPlain', 'parseMoney', 'csvMoney',
   /* one invoice: what is paid, what is left, what state it is in */
-  'payLive', 'invPaidAmt', 'invBalance', 'invState', 'invNeedsMerge', 'invMergeServer',
+  'payLive', 'invPaidAmt', 'invBalance', 'invOverpaid', 'invState', 'invNeedsMerge', 'invMergeServer',
   /* the house's money: received, owed, billed (every money screen reads these) */
-  'sitePaidTotal', 'voidInvPaid', '_siteExtraCharges', 'siteCharges', '_coBilled', '_orphanBilled', 'clientLedger', 'billingSummary', 'coLedger',
+  'sitePaidTotal', 'voidInvPaid', '_siteExtraCharges', 'siteCharges', '_coBilled', '_drawBilled', '_orphanBilled', 'billCents', 'clientLedger', 'billingSummary', 'coLedger',
   /* job costs: contracts, payments toward them, what is left on a line */
-  'budgetLeft', 'budgetOver', 'contractSigned', 'contractPaid', 'costLineRollup', 'costSummary', 'drawContractC',
+  'budgetLeft', 'budgetOver', 'contractSigned', 'contractPaid', 'costLineOf', 'costUnassigned', 'costShown', 'costRollup', 'costLineRollup', 'costSummary', 'drawContractC',
 ];
 
 /* every classic script in a file, with the line it starts on (1-based, in the file): a .js file is one script, and a page from before

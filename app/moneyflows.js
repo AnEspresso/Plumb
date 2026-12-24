@@ -15,6 +15,9 @@
    cost edit, change-order revision), sign-off (homeowner approves an invoice and a change order), a cleared field
    stays cleared after sync (contract total, a budget line's projected cost), export (cost CSV, cost report CSV, money
    CSV, house record, QuickBooks), and the paper-trail entries for each.
+   Edges (#508): credits and credit invoices, allowances over and under, part payments with a void, credit or charge, overpaid
+   and $0.00 invoices, draws, lines paid past their contract or budget, contracts that move, costs on no line, QuickBooks
+   totals, and 120 made-up houses whose every screen, phone and computer, must add up to the cent.
 
    Known money bugs are KNOWN checks: the check states the right behavior, it is expected to fail today, and it does not
    fail the run. When the bug is fixed the KNOWN check passes, which DOES fail the run ("fixed: make it a normal
@@ -669,8 +672,8 @@ async function run(opts) {
     ck('cost report CSV: Framing budget 40000.10, contracted 33000.00, paid 12000.30', /Framing/.test(jc) && jc.indexOf('40000.10') >= 0 && jc.indexOf('33000.00') >= 0 && jc.indexOf('12000.30') >= 0 && !/\d\.\d{3,}/.test(jc), jc.slice(0, 400));
     const mc = J(`houseMoneyCsv(${P})`);
     if (process.env.MONEY_DEBUG) console.log(mc);
-    ck('money CSV: INV-001 at 18324.95, paid 6000.07, balance 12324.88; INV-002 void; the live payments 6000.07 (check 1002) and 999.99 each on their own row',
-      /^[^,\n]*,Invoice,INV-001,Kitchen upgrades,18324\.95,6000\.07,12324\.88,/m.test(mc) && /^[^,\n]*,Invoice,INV-002,Deck,640\.40,0\.00,640\.40,Void/m.test(mc) && /,Payment,INV-001,[^\n]*,6000\.07,[^\n]*check 1002/.test(mc) && /,Payment,,Allowance top-up,999\.99,/.test(mc) && !/\d\.\d{3,}/.test(mc), mc);
+    ck('money CSV: INV-001 at 18324.95, paid 6000.07, balance 12324.88; INV-002 void, so nothing is due on it (#508: it said 640.40); the live payments 6000.07 (check 1002) and 999.99 each on their own row',
+      /^[^,\n]*,Invoice,INV-001,Kitchen upgrades,18324\.95,6000\.07,12324\.88,/m.test(mc) && /^[^,\n]*,Invoice,INV-002,Deck,640\.40,0\.00,0\.00,Void/m.test(mc) && /,Payment,INV-001,[^\n]*,6000\.07,[^\n]*check 1002/.test(mc) && /,Payment,,Allowance top-up,999\.99,/.test(mc) && !/\d\.\d{3,}/.test(mc), mc);
     ck('money CSV: voided payments are not rows (today they are only on the paper trail and the invoice page)', !/,5000\.00,|,18495\.05,,|,2500\.01,/.test(mc), mc);
     /* one number, every surface: Paid on Money, Payments, the house record, the homeowner's page, and the paper trail */
     const paidC = J(`toC(billingSummary(${P}).paid)`);
@@ -814,8 +817,288 @@ async function run(opts) {
     ck('paper trail: Voided (by Pat Lee) and one Payment line of 12000, outside invoices', kinds(L).filter(k => k === 'payment:12000').length === 1 && L.find(l => l.kind === 'payment').refType === 'pmt' && L.some(l => l.kind === 'voided' && l.byName === 'Pat Lee'), JSON.stringify(L));
   });
 
+  /* ── 13 to 21 · #508, the edges: every screen's rows add up to the cent, on the phone and on a computer ──
+     Each house here is a practice house (it never syncs), so the story above is untouched. What is expected is worked out in
+     this file in whole cents, by hand or from the made-up records, never by asking the app's own totals. */
+  await edgeChecks({ w, $, J, ck, guard, text, answerPrompt, tapsFree, toasts, db, srvColl, settle, SID });
+
   try { w.close(); } catch (e) { /* closed */ }
   return out;
+}
+
+async function edgeChecks(x) {
+  const { w, $, J, ck, guard, text, answerPrompt, tapsFree, toasts } = x;
+  const E = "state.projects.find(function(p){return p.id==='edge';})";
+  const house = o => $(`(function(){state.projects=state.projects.filter(function(p){return p.id!=='edge';});var p=Object.assign({id:'edge',sample:true,name:'1 Edge Ct',street:'1 Edge Ct',nextId:1,phase:'framing',
+    subs:[],items:[],logs:[],docs:[],bookings:[],stageDone:{},members:{},memberInfo:{},selections:[],invoices:[],payments:[],costs:[],draws:[]},${JSON.stringify(o || {})});state.projects.push(p);state.activeId='edge';return true;})()`);
+  /* a printed amount in cents: "$1,234.50", "−$0.10", "+$5.00"; NaN when there is no amount */
+  const m = s => { const r = /([\u2212+-]?)\$([\d,]+)\.(\d\d)/.exec(String(s)); return r ? (r[1] === '\u2212' || r[1] === '-' ? -1 : 1) * (Number(r[2].replace(/,/g, '')) * 100 + Number(r[3])) : NaN; };
+  /* what a card or sheet shows: { label: cents }, from its label and amount pairs, plus the text of the whole thing */
+  const shown = expr => { const L = J(`(function(){var d=document.createElement('div');d.innerHTML=${expr};return [].map.call(d.querySelectorAll('.lr,.ld-sub,.ld-tot,.sro,.bgt-cardgrid>div'),function(r){var s=r.querySelector('span:not(.v)'),b=r.querySelector('b,.v');return [s?s.textContent.trim():'',b?b.textContent.trim():''];});})()`);
+    const o = {}; L.forEach(([k, v]) => { if (k && !(k in o)) o[k] = m(v); }); return o; };
+  const LEDGER = `clientCostsHTML(${E}).ledger`;
+  const CARD = `(function(){renderSelections();return document.getElementById('selSummary').innerHTML;})()`;
+  const DETAIL = `ledgerDetailHTML(${E})`;
+  const LIST = `(function(){invMode='list';renderInvoices();return document.getElementById('invBody').innerHTML;})()`;
+  const RECORD = `(function(){return houseExportParts(${E},'builder').sections.find(function(s){return s.key==='invoices';}).rows.map(function(r){return '<div class="lr"><span>'+r.a+'</span><b>'+r.b+'</b></div>';}).join('');})()`;
+  const n = v => (Number.isFinite(v) ? v : 0);
+  /* the rows of the homeowner's page and the Selections card, added the way a person would add them */
+  const addsUp = r => {
+    const paid = 'Paid on invoices' in r ? r['Paid on invoices'] : n(r.Paid), short = 'Balance due' in r;
+    const bal = short ? r['Balance due'] : r['Balance due on invoices'];
+    const end = short ? bal : 'Your credit' in r ? -r['Your credit'] : 'Homeowner\u2019s credit' in r ? -r['Homeowner\u2019s credit'] : 'Still to pay' in r ? r['Still to pay'] : r['Still owed'];
+    return bal === Math.max(0, r.Invoiced + paid) && end === r.Invoiced + paid + n(r['Not yet invoiced']) + n(r['Paid outside invoices'])
+      && r.Invoiced + n(r['Not yet invoiced']) === r['Upgrades minus credits'] + n(r['Change orders']) + n(r['Payment stages']);
+  };
+  const csvCol = (csv, name) => { const L = csv.split('\r\n').map(l => { const c = []; l.replace(/("(?:[^"]|"")*"|[^,]*)(,|$)/g, (a, v, e) => { c.push(v.replace(/^"|"$/g, '')); return a && e ? '' : ''; }); return c; }); const k = L[0].indexOf(name); return L.slice(1).map(r => ({ name: r[0], kind: r[1], c: r[k] === '' || r[k] == null ? 0 : toCents(r[k]) })); };
+  const sum = a => a.reduce((s, v) => s + v, 0);
+
+  await guard('edge · one invoice holding an upgrade, a stage and change orders', async () => {
+    house({ selections: [{ id: 1, item: 'Range', cat: 'Appliances', status: 'selected', approved: true, price: 1000.10, invoicedIn: 'i1' }, { id: 2, item: 'Lights', cat: 'Lighting', status: 'selected', approved: true, price: -250.05 }],
+      invoices: [
+        { id: 'i1', no: 'INV-001', title: 'Slab', status: 'sent', t: 1, total: 45599.85, items: [{ label: 'Range', amount: 1000.10, selId: 1 }, { label: 'Slab poured', amount: 42000, drawId: 'd1' }, { label: 'CO-001', amount: 3000, coId: 'c1' }, { label: 'CO-002 credit', amount: -2400.25 + 2000, coId: 'c2' }], payments: [{ id: 'a', amount: 20000 }, { id: 'b', amount: 500, voidedAt: 5, voidReason: 'Bounced' }] },
+        { id: 'i2', no: '', title: 'Later', status: 'draft', t: 2, total: 500, items: [{ label: 'Extra outlet', amount: 500 }], payments: [] },
+        { id: 'i3', no: 'INV-002', title: 'Mistake', status: 'void', t: 3, total: 700, items: [{ label: 'Wrong house', amount: 700 }], payments: [] }],
+      payments: [{ id: 'l', label: 'Deposit', amount: 150 }] });
+    const want = { 'Upgrades & overages': 100010, 'Upgrades minus credits': 75005, 'Change orders': 259975, 'Payment stages': 4200000, Invoiced: 4559985, 'Paid on invoices': -2000000, 'Balance due on invoices': 2559985, 'Not yet invoiced': -25005, 'Paid outside invoices': -15000 };
+    const has = (r, extra) => Object.entries(Object.assign({}, want, extra)).every(([k, v]) => r[k] === v);
+    const ho = shown(LEDGER), sel = shown(CARD), det = shown(DETAIL);
+    ck('homeowner page: a payment stage and a change order are their own lines, never upgrades; every row is exact and Still to pay is $25,199.80', has(ho, { 'Still to pay': 2519980 }) && addsUp(ho), JSON.stringify(ho));
+    ck('the builder\'s Selections card shows the same rows, Still owed $25,199.80', has(sel, { 'Still owed': 2519980 }) && addsUp(sel), JSON.stringify(sel));
+    ck('the itemized ledger: totals match', det['Total upgrades & overages'] === 100010 && det['Total credits'] === -25005 && det['Upgrades minus credits'] === 75005 && det['Change orders'] === 259975 && det['Payment stages'] === 4200000 && det.Invoiced === 4559985 && det['Total received'] === -2015000 && det['Still owed'] === 2519980, JSON.stringify(det));
+    const items = J(`(function(){var d=document.createElement('div');d.innerHTML=${DETAIL};var o={},k='';[].forEach.call(d.children,function(r){if(r.className.indexOf('ld-sec')>=0){k=r.textContent;o[k]=[];}else if(r.className.indexOf('ld-li')>=0&&r.className.indexOf('ld-void')<0)o[k].push(r.querySelector('b').textContent);});return o;})()`);
+    ck('the itemized ledger: the rows in each section add up to its total (no draft, change order or stage among the upgrades)', sum(items['Upgrades & overages'].map(m)) === 100010 && sum(items.Credits.map(m)) === -25005 && sum(items['Payments received'].map(m)) === -2015000, JSON.stringify(items));
+    const list = shown(LIST);
+    ck('Invoices list: Balance due on invoices is Invoiced less Paid on invoices, and the deposit is on its own row', list.Invoiced === 4559985 && list['Paid on invoices'] === 2000000 && list['Paid outside invoices'] === 15000 && list['Balance due on invoices'] === 2559985 && !('Paid' in list), JSON.stringify(list));
+    const rec = shown(RECORD);
+    ck('house record: the same rows, and Paid is the two kinds of payment together', rec.Invoiced === 4559985 && rec['Paid on invoices'] === 2000000 && rec['Paid outside invoices'] === 15000 && rec.Paid === 2015000 && rec['Balance due on invoices'] === 2559985, JSON.stringify(rec));
+    const line = $(`houseMoneyLine(${E})`).replace(/\u00a0/g, ' ');
+    ck('house page: Paid $20,150.00 of $45,349.80 · owed $25,199.80 (paid and owed add up to the whole)', line === 'Paid $20,150.00 of $45,349.80 · owed $25,199.80', line);
+    const bc = $(`billingCardHTML(${E})`), card = shown(`billingCardHTML(${E})`);
+    ck('Money card: Still owed is Invoiced less Paid, with the credit not yet invoiced named on the card; the bar is 44%', card['Still owed'] === 2519980 && card.Invoiced === 4559985 && card.Paid === 2015000 && /\$250\.05 credit not yet invoiced/.test(bc) && /width:44%/.test(bc), text(bc));
+    const csv = csvCol(J(`houseMoneyCsv(${E})`), 'Balance');
+    ck('money spreadsheet: the Balance column adds up to Balance due on invoices (nothing due on a draft or a void invoice)', sum(csv.map(r => r.c)) === 2559985, JSON.stringify(csv));
+  });
+
+  await guard('edge · credits, a $0.00 invoice and an overpaid invoice', async () => {
+    const one = (o, more) => house(Object.assign({ invoices: [Object.assign({ id: 'i1', no: 'INV-001', title: 'Credit', status: 'sent', t: 1, due: '2026-01-02', payments: [] }, o)] }, more));
+    one({ total: -200.25, items: [{ label: 'Credit', amount: -200.25 }] });
+    let r = shown(LEDGER);
+    ck('a credit invoice reads Invoiced \u2212$200.25 and Your credit $200.25 (it said Invoiced $200.25, Balance due $0.00)', r.Invoiced === -20025 && r['Your credit'] === 20025 && r['Balance due on invoices'] === 0 && addsUp(r), JSON.stringify(r));
+    ck('and the itemized ledger agrees', shown(DETAIL).Invoiced === -20025 && shown(DETAIL)['Homeowner\u2019s credit'] === 20025, JSON.stringify(shown(DETAIL)));
+    ck('an old due date never makes a credit Past due', $(`invState(${E}.invoices[0])`) === 'sent' && !/past due/i.test(text($(LIST))), $(`invState(${E}.invoices[0])`));
+    one({ total: 0, items: [{ label: 'Work', amount: 300 }, { label: 'Credit', amount: -300, adj: true }] });
+    ck('nor an invoice a credit brought to $0.00', $(`invState(${E}.invoices[0])`) === 'sent', $(`invState(${E}.invoices[0])`));
+    one({ total: 500.10, items: [{ label: 'Work', amount: 500.10 }], payments: [{ id: 'a', amount: 500.10 }, { id: 'b', amount: 100 }] });
+    r = shown(LEDGER);
+    ck('two phones overpaid it by $100.00: Your credit $100.00 under a $0.00 balance', r['Paid on invoices'] === undefined && r.Paid === -60010 && r['Your credit'] === 10000 && addsUp(r), JSON.stringify(r));
+    const det = shown(`invDetailHTML(${E},${E}.invoices[0],'builder')`), txt = $(`invText(${E},${E}.invoices[0])`);
+    ck('the invoice says so too, on the page and in the shared text', det.Total === 50010 && det.Paid === -60010 && det['Balance due'] === 0 && det['Homeowner\u2019s credit'] === 10000 && /Balance due: \$0\.00\nYour credit: \$100\.00/.test(txt), JSON.stringify(det) + txt);
+    one({ total: 1000, items: [{ label: 'Work', amount: 1000 }], payments: [{ id: 'a', amount: 600.40 }] });
+    ck('a part-paid invoice past due says what is left in every list: $1,000.00 · $399.60 left', [LIST, `moneyBillHTML(${E})`].every(h => /\$1,000\.00 · \$399\.60 left/.test(text($(h)))), text($(`moneyBillHTML(${E})`)));
+  });
+
+  await guard('edge · change orders approved but not invoiced', async () => {
+    house({ invoices: [{ id: 'i1', no: 'INV-001', title: 'CO', status: 'sent', t: 1, total: 1850, items: [{ label: 'CO-001', amount: 1850, coId: 'c1' }], payments: [] }] });
+    const co = rows => J(`(function(){var a=CO.allowed,at=CO.attach,l=CO.list;CO.allowed=function(){return true;};CO.attach=function(){};CO.list=function(){return ${JSON.stringify(rows)};};try{var d=document.createElement('div');d.innerHTML=coLedgerHTML(billingSummary(${E}),function(v){return fmtMoney(Math.abs(v));});return d.textContent;}finally{CO.allowed=a;CO.attach=at;CO.list=l;}})()`);
+    const A = { id: 'c1', status: 'approved', amountC: 185000 };
+    ck('all invoiced: Change orders +$1,850.00 and nothing more', co([A]) === 'Change orders+$1,850.00', co([A]));
+    ck('one more approved: the card says $2,000.01 of it is not yet invoiced', co([A, { id: 'c2', status: 'approved', amountC: 200001 }]) === 'Change orders+$3,850.01$2,000.01 not yet invoiced', co([A, { id: 'c2', status: 'approved', amountC: 200001 }]));
+    ck('a credit change order: Change orders +$1,449.90, $400.10 credit not yet invoiced', co([A, { id: 'c3', status: 'approved', amountC: -40010 }]) === 'Change orders+$1,449.90$400.10 credit not yet invoiced', co([A, { id: 'c3', status: 'approved', amountC: -40010 }]));
+    ck('a phone that has not loaded the change orders still shows the invoiced one', co([]) === 'Change orders+$1,850.00' && addsUp(shown(LEDGER)), co([]));
+  });
+
+  await guard('edge · part payments, then a void, a credit and a charge', async () => {
+    house({ invoices: [{ id: 'i1', no: 'INV-001', title: 'Tile', status: 'sent', t: 1, total: 100.30, totalC: 10030, items: [{ label: 'Tile', amount: 100.30, amountC: 10030 }], payments: [] }] });
+    const I = `${E}.invoices[0]`, left = () => toCents($(`invBalance(${I})`));
+    const pay = (a, full) => { tapsFree(); $(`openInvoiceDetail('edge','i1','builder');document.getElementById('invPayAmt').value='${a}';invAddPayment('edge','i1',${!!full});true`); };
+    pay('100.20');
+    ck('$100.20 of $100.30 paid: $0.10 left, exactly', $(`invBalance(${I})`) === 0.1, $(`invBalance(${I})`));
+    pay('', true);
+    ck('Paid in full saves a payment of exactly 0.1, never 0.09999999999999432', $(`${I}.payments[1].amount`) === 0.1 && $(`${I}.status`) === 'paid', $(`${I}.payments[1].amount`));
+    answerPrompt(`invVoidPayment('edge','i1',0)`, 'Bounced');
+    ck('the first payment voided: $100.20 is due again and the invoice is open', left() === 10020 && $(`invState(${I})`) === 'partial', left());
+    toasts(); $(`document.getElementById('invAdjLabel').value='Damaged';document.getElementById('invAdjAmt').value='100.21';invAddAdjustment('edge','i1',-1);true`);
+    ck('a credit a cent over what is due is refused', left() === 10020 && /A credit can be at most \$100\.20/.test(toasts().join()), left());
+    $(`document.getElementById('invAdjAmt').value='50.05';invAddAdjustment('edge','i1',-1);document.getElementById('invAdjAmt').value='0.07';invAddAdjustment('edge','i1',1);true`);
+    ck('credit $50.05 and charge $0.07: total $50.32, $50.22 left', toCents($(`${I}.total`)) === 5032 && $(`${I}.totalC`) === 5032 && left() === 5022, J(I));
+    const r = shown(LEDGER);
+    ck('the homeowner page follows: Invoiced $50.32, Paid $0.10, Balance due $50.22', r.Invoiced === 5032 && r.Paid === -10 && r['Balance due'] === 5022 && addsUp(r), JSON.stringify(r));
+    toasts(); $(`invVoid('edge','i1');true`);
+    ck('an invoice with a live payment cannot be voided', $(`${I}.status`) !== 'void' && /Void its payments first/.test(toasts().join()));
+    answerPrompt(`invVoidPayment('edge','i1','id:'+${I}.payments[1].id)`, 'Wrong amount'); answerPrompt(`invVoid('edge','i1')`, 'Start over');
+    const z = shown(LEDGER);
+    ck('payments voided, then the invoice: nothing invoiced, paid or due anywhere', $(`${I}.status`) === 'void' && z.Invoiced === 0 && z['Balance due'] === 0 && $(`sitePaidTotal(${E})`) === 0 && sum(csvCol(J(`houseMoneyCsv(${E})`), 'Balance').map(c => c.c)) === 0, JSON.stringify(z));
+    $(`${I}.status='sent';${I}.payments.push({id:'z1',amount:0.1},{id:'z2',amount:0.2},{id:'z3',amount:'1254.9199999999998'});${E}.payments.push({id:'z4',amount:1.005},{id:'z5',amount:0.285});true`);
+    ck('older phones\' amounts (0.1 + 0.2, 1254.9199999999998, 1.005, 0.285) add up to $1,256.52 with no float noise', $(`sitePaidTotal(${E})`) === 1256.52 && $(`billingSummary(${E}).paid`) === 1256.52 && $(`clientLedger(${E}).paid`) === 1256.52, $(`sitePaidTotal(${E})`));
+  });
+
+  await guard('edge · draw schedule', async () => {
+    house({ contractC: 45000050, draws: [{ id: 'd1', order: 1, title: 'Slab poured', amountC: 4200010, status: 'open' }, { id: 'd2', order: 2, title: 'Framing up', amountC: 9000005, status: 'open' }] });
+    ck('the schedule line: two stages, $132,000.15, and $318,000.35 of the $450,000.50 contract not yet in one', $(`drawCompareLine(${E})`) === 'Contract $450,000.50 \u00b7 $318,000.35 not yet in a stage' && $(`drawSummaryLine(${E})`) === '2 stages \u00b7 $132,000.15', $(`drawCompareLine(${E})`));
+    $("drawBill('d1');document.getElementById('invExLabel').value='Extra gravel';document.getElementById('invExAmount').value='310.25';invSave(true);true");
+    const D = `${E}.invoices[0]`;
+    ck('the draft holds the stage and the custom line, $42,310.35', toCents($(`${D}.total`)) === 4231035 && J(`${D}.items`).length === 2, J(D));
+    $(`invCompose(${D}.id);true`);
+    ck('opened again, the draft still totals $42,310.35 (the stage was also read as the custom line, which doubled it and lost the gravel)', m(text($("document.getElementById('invTotalLive').textContent"))) === 4231035 && $("document.getElementById('invExLabel').value") === 'Extra gravel', $("document.getElementById('invTotalLive').textContent") + ' ' + $("document.getElementById('invExLabel').value"));
+    $('invSave(true);true');
+    ck('saved again: one stage line, one custom line, the same total', toCents($(`${D}.total`)) === 4231035 && JSON.stringify(J(`${D}.items.map(function(i){return toC(i.amount);})`)) === '[4200010,31025]', J(D));
+    $(`${D}.status='sent';${D}.no='INV-001';${D}.payments=[{id:'a',amount:42000.10}];true`);
+    const r = shown(LEDGER);
+    ck('sent and part paid: the homeowner sees Payment stages $42,000.10, the gravel as the only charge, Balance due $310.25', r['Payment stages'] === 4200010 && r['Upgrades & overages'] === 31025 && r['Balance due'] === 31025 && addsUp(r), JSON.stringify(r));
+    ck('the stage reads Billed until the invoice is paid, then Paid', $(`drawStatusText(${E},${E}.draws[0])`) === 'Billed \u00b7 INV-001' && $(`(function(){${D}.payments.push({id:'b',amount:310.25});return drawStatusText(${E},${E}.draws[0]);})()`) === 'Paid \u00b7 INV-001');
+    $(`${E}.contractC=13200014;true`);
+    ck('stages a cent over the contract say so', $(`drawCompareLine(${E})`) === 'Contract $132,000.14 \u00b7 $0.01 more than the contract', $(`drawCompareLine(${E})`));
+  });
+
+  await guard('edge · allowances over, under and right on', async () => {
+    const al = (allow, cost, credit) => J(`allowanceMath(${allow},${cost},${credit})`);
+    ck('$1,000.10 against $999.99 is $0.11 over, exactly', al(999.99, 1000.10, true).amount === 0.11 && al(999.99, 1000.10, true).over === 0.11, JSON.stringify(al(999.99, 1000.10, true)));
+    ck('under: $0.11 back, or nothing when the house does not credit; right on: nothing', al(1000.10, 999.99, true).amount === -0.11 && al(1000.10, 999.99, false).amount === 0 && al(1000.10, 999.99, false).under === 0.11 && al(500, 500, true).amount === 0);
+    house({ selections: [{ id: 1, item: 'Tile', cat: 'Tile', status: 'selected', approved: false, allowance: 999.99, cost: 1000.10, price: 0.11, costLineId: 'L' }, { id: 2, item: 'Sinks', cat: 'Plumbing Fixtures', status: 'selected', approved: false, allowance: 800.05, cost: 700.02, price: -100.03, costLineId: 'L' }],
+      costs: [{ rt: 'line', id: 'L', label: 'Finishes', budget: 1800.04 }] });
+    let r = shown(LEDGER);
+    ck('an overage waits for the homeowner and is in no total; the unused allowance is a credit at once', r['Upgrades & overages'] === 0 && r.Credits === -10003 && r['Your credit'] === 10003 && $(`billingSummary(${E}).waiting`) === 0.11 && addsUp(r), JSON.stringify(r));
+    $(`${E}.selections[0].approved=true;true`); r = shown(LEDGER);
+    ck('approved: it counts, $0.11, and both are not yet invoiced', r['Upgrades & overages'] === 11 && r['Upgrades minus credits'] === -9992 && r['Not yet invoiced'] === -9992 && addsUp(r), JSON.stringify(r));
+    ck('the budget line: Allowances: $1,700.12 of $1,800.04 used', /Allowances: \$1,700\.12 of \$1,800\.04 used/.test(text($(`moneyLineRowHTML(costLines(${E})[0],costLineRollup(${E},'L'))`))));
+    $(`${E}.selections[0].invoicedIn='i1';${E}.invoices=[{id:'i1',no:'INV-001',title:'Tile',status:'sent',t:1,total:0.11,items:[{label:'Tile',amount:0.11,selId:1}],payments:[]}];Object.assign(${E}.selections[0],{cost:900,price:-99.99});true`);
+    r = shown(LEDGER);
+    ck('invoiced at $0.11, then a cheaper pick at $900.00: only the $100.10 difference is left to credit', toCents($(`selUnbilledAmt(${E},${E}.selections[0])`)) === -10010 && $(`selUnbilledAmt(${E},${E}.selections[0])`) === -100.1 && r.Invoiced === 11 && r['Not yet invoiced'] === -20013 && addsUp(r), JSON.stringify(r));
+  });
+
+  /* what the Money sheet shows at a width: phone rows (used, budget, left) or the computer's table cells */
+  const at = width => { Object.defineProperty(w, 'innerWidth', { configurable: true, value: width }); $("document.getElementById('budgetScrim').classList.add('show');renderBudget();true"); return $("document.getElementById('budgetBody').innerHTML"); };
+  const phoneRows = () => { at(390); return J("[].map.call(document.querySelectorAll('#budgetBody .mn-line'),function(r){var a=r.querySelector('.row-aside');return [r.querySelector('.row-title').textContent,r.querySelector('.row-sub').textContent,a?a.textContent:''];})").map(([name, sub, aside]) => { const k = sub.match(/\$[\d,.]+/g).map(m); return { name, used: k[0], budget: k[1], left: aside ? (/over/.test(aside) ? -m(aside) : m(aside)) : 0 }; }); };
+  const tableRows = () => { at(1300); return J("[].map.call(document.querySelectorAll('#budgetBody tr[data-line]'),function(r){var c=r.querySelectorAll('td.n');return [r.querySelector('textarea').value,c[0].querySelector('input').value,c[1].textContent,c[2].textContent,c[3].textContent];})").map(c => ({ name: c[0], budget: m(c[1]), contracted: m(c[2]), paid: m(c[3]), left: /over/.test(c[4]) ? -m(c[4]) : m(c[4]) })); };
+  const report = () => J("(function(){renderJobCost();return [].map.call(document.querySelectorAll('#jcBody .jc-row'),function(r){return [r.querySelector('b').textContent].concat([].map.call(r.querySelectorAll('.jc-nums>div'),function(d){return d.textContent;}));});})()").map(c => ({ name: c[0], budget: n(m(c[1])), contracted: m(c[2]), paid: m(c[3]), projected: m(c[4]), vs: /over/.test(c[5]) ? m(c[5]) : /under/.test(c[5]) ? -m(c[5]) : 0 }));
+  /* the report's rows add up to Whole build, on the screen and in the file, and each row's vs budget is its own arithmetic */
+  const reportAdds = () => { const R = report(), T = R[R.length - 1], B = R.slice(0, -1); const csv = J(`jobCostCsv(${E})`);
+    const cols = [['budget', 'Current budget'], ['contracted', 'Contracted'], ['paid', 'Paid'], ['projected', 'Projected final'], ['vs', 'Vs budget']];
+    return T.name === 'Whole build' && R.every(r => r.vs === r.projected - r.budget && r.projected >= r.contracted && r.projected >= r.paid) && cols.every(([k, c]) => { const L = csvCol(csv, c), tot = L.pop(); return sum(B.map(r => r[k])) === T[k] && tot.c === T[k] && sum(L.map(r => r.c)) === T[k]; }); };
+
+  await guard('edge · over-budget lines, contracts that move, costs on no line', async () => {
+    const costs = [
+      { rt: 'line', id: 'A', label: 'Concrete', budget: 10000.10 }, { rt: 'line', id: 'B', label: 'Framing', budget: 20000 }, { rt: 'line', id: 'D', label: 'Roof', budget: 5000, expect: 4000 },
+      { rt: 'actual', id: 'c1', lineId: 'A', kind: 'committed', amount: 8000.05, payee: 'Bedrock' }, { rt: 'actual', id: 'p1', lineId: 'A', kind: 'spent', toward: 'c1', amount: 9000.07, payee: 'Bedrock' },
+      { rt: 'actual', id: 'c2', lineId: 'B', kind: 'committed', amount: 15000, adds: [{ amount: 1000.33 }], payee: 'Timber' }, { rt: 'actual', id: 'p2', lineId: 'A', kind: 'spent', toward: 'c2', amount: 4000.40, payee: 'Timber' },
+      { rt: 'actual', id: 'p3', lineId: 'D', kind: 'spent', amount: 6000.01, payee: 'Summit' },
+      { rt: 'actual', id: 'c3', lineId: '', kind: 'committed', amount: 1000, adds: [{ amount: 500.50 }], payee: 'Loose' }];
+    house({ costs });
+    const want = [['Concrete', 1000010, 800005, 900007, 100003], ['Framing', 2000000, 1600033, 400040, 399967], ['Roof', 500000, 0, 600001, -100001]];
+    const T = tableRows().sort((a, b) => a.name < b.name ? -1 : 1), Ph = phoneRows().sort((a, b) => a.name < b.name ? -1 : 1);
+    ck('computer: Budget, Contracted, Paid and Remaining are exact on a line paid past its contract, a line whose contract moved to it, and a line paid past its budget', JSON.stringify(T.map(r => [r.name, r.budget, r.contracted, r.paid, r.left])) === JSON.stringify(want), JSON.stringify(T));
+    ck('phone: the same lines, and {used} of {budget} less what is left is the same arithmetic', Ph.length === 3 && Ph.every((r, i) => r.left === T[i].left && r.budget === T[i].budget && r.budget - r.used === r.left), JSON.stringify(Ph));
+    ck('a payment toward a contract that moved is counted once, on the contract\'s line: the house has $2,499.19 left', toCents($(`costSummary(${E}).remaining`)) === 249919, $(`costSummary(${E}).remaining`));
+    ck('cost report, on the screen and as a file: every column adds up to Whole build, the costs on no line included', reportAdds(), J(`jobCostCsv(${E})`));
+    const un = report().find(r => r.name === 'Not assigned to a line');
+    ck('a contract on no line counts its signed changes: $1,500.50 contracted and projected', un && un.contracted === 150050 && un.projected === 150050 && /contract \$1,500\.50/.test(text(at(390))) && /contract \$1,500\.50/.test(text(at(1300))), JSON.stringify(un));
+    ck('a projection the builder set at $4,000.00 does not hide $6,000.01 already paid', report().find(r => r.name === 'Roof').projected === 600001);
+    const all = csvCol(J(`costsCsv(${E})`), 'Budget line'), csv = J(`costsCsv(${E})`);
+    ck('the accountant\'s file puts that payment on the contract\'s budget line', all.length === 6 && /Timber,Payment,4000\.40,Framing/.test(csv), csv);
+    $("openCostActual('p2');true");
+    ck('opened, that payment shows the contract\'s line and stays tied to it', $("document.getElementById('caLine').value") === 'B' && $("document.getElementById('caToward').value") === 'c2', $("document.getElementById('caLine').value"));
+    $('closeCostActual();Data.removeCost("A");true');
+    ck('deleting the old line does not take the payment with it', J(`${E}.costs.map(function(c){return c.id;})`).join() === 'B,D,c2,p2,p3,c3', J(`${E}.costs.map(function(c){return c.id;})`).join());
+    const hero = text($(`moneyTotHTML(${E})`)), line = $(`houseBudgetLine(costSummary(${E}))`).replace(/\u00a0/g, ' ');
+    house({ costs: [{ rt: 'line', id: 'A', label: 'Roof', budget: 9000, expect: 8000 }, { rt: 'actual', id: 'c', lineId: 'A', kind: 'committed', amount: 10000 }] });
+    const h2 = text($(`moneyTotHTML(${E})`)), l2 = $(`houseBudgetLine(costSummary(${E}))`).replace(/\u00a0/g, ' ');
+    ck('Money and the house page agree on the direction: $1,000.00 over (Money said under budget)', /^\$1,000\.00 Over budget, projected/.test(h2) && l2 === '$1,000.00 over budget', JSON.stringify([h2, l2, hero, line]));
+  });
+
+  await guard('edge · a budget changed in the computer\'s table', async () => {
+    house({ costs: [{ rt: 'line', id: 'A', label: 'Roof', budget: 9000.10 }, { rt: 'line', id: 'B', label: 'New' }] });
+    const cell = (id, v) => { at(1300); $(`(function(){var i=document.querySelector('#budgetBody tr[data-line="${id}"] input.num');i.value='${v}';bgtCellSave('${id}','budget',i);})();true`); };
+    cell('A', '12,000.25'); cell('B', '500');
+    const L = J(`jobCostCsv(${E})`).split('\r\n');
+    ck('the cost report keeps Original budget 9000.10 beside Current budget 12000.25, with the change listed', /^Roof,,,9000\.10,12000\.25,"?\d{4}-\d\d-\d\d \$9,000\.10 to \$12,000\.25/.test(L[1]), L[1]);
+    ck('the first budget a line gets is its original, not a change', /^New,,,500\.00,500\.00,,/.test(L[2]), L[2]);
+    cell('A', '12,000.25');
+    ck('the same amount again adds nothing to the history', J(`${E}.costs[0].revs`).length === 1);
+  });
+
+  await guard('edge · an amount with float noise opens as typed', async () => {
+    const X = 1254.9199999999998;
+    house({ costs: [{ rt: 'line', id: 'A', label: 'Roof', budget: X, expect: X }], selections: [{ id: 1, item: 'Tile', cat: 'Tile', status: 'selected', approved: false, allowance: X, cost: X, price: 0 }] });
+    const v = J("(function(){openCostLine('A');openEditSel(1);var o={};['clBudget','clExpect','selAllow','selCost'].forEach(function(i){o[i]=document.getElementById(i).value;});closeCostLine();closeAddSel();return o;})()");
+    ck('a budget, a projected cost, an allowance and an item price open as 1254.92, so Save takes them', Object.values(v).every(y => y === '1254.92'), JSON.stringify(v));
+  });
+
+  await guard('edge · QuickBooks gets what Money says was paid', async () => {
+    const rec = (id, o) => $(`__F.put('${x.SID}','costs','${id}',{data:Object.assign({id:'${id}',rt:'actual',lineId:'',t:1796800000000,payee:'Edge Supply'},${JSON.stringify(o)}),updatedAt:1,updatedBy:'dev_old',updatedByUid:'uB'});true`);
+    rec('q1', { kind: 'spent', amount: 0.1 }); rec('q2', { kind: 'spent', amount: 0.2 }); rec('q3', { kind: 'spent', amount: 1254.9199999999998 }); rec('q4', { kind: 'spent', amount: '1.005' }); rec('q5', { kind: 'spent', amount: 77.77, amountC: 7777, toward: 'q6' });
+    rec('q6', { kind: 'committed', amount: 900, adds: [{ amount: 100 }] }); rec('q7', { kind: 'spent', amount: 0 });
+    await x.settle();
+    const sent = []; const qbo = { freshTokens: async () => ({ realmId: 'R1', accessToken: 'T' }), ensureAccount: async (t, a) => a, ensureCustomer: async () => 'c', ensureVendor: async (t, a) => a, createPurchase: async (t, p) => { sent.push(p.amountC); return 'E' + sent.length; } };
+    const r = await xc.exportCosts(x.db, 'uB', x.SID, { qbo, now: () => T0 });
+    await x.settle();
+    ck('five payments go, in whole cents: 10, 20, 125492, 101 and 7777; the signed contract and the $0.00 payment do not', r.created === 5 && r.failures.length === 0 && JSON.stringify(sent.slice().sort((a, b) => a - b)) === '[10,20,101,7777,125492]', JSON.stringify({ r, sent }));
+    const app = J(`(function(){var p=state.projects.find(function(q){return String(q.id)==='${x.SID}';});return {paid:costSummary(p).spent,rows:(p.costs||[]).filter(function(c){return c.kind==='spent'&&c.qbId;}).length};})()`);
+    ck('with the $12,000.30 sent before, QuickBooks holds exactly what Money shows as Paid: $13,334.30', sum(sent) + 1200030 === toCents(app.paid) && app.paid === 13334.3 && app.rows === 6, JSON.stringify({ app, sent }));
+  });
+
+  await guard('edge · no money column is hidden at any width', async () => {
+    const css = J("[].map.call(document.querySelectorAll('style'),function(s){return s.textContent;}).join('\\n')").replace(/\/\*[\s\S]*?\*\//g, '');
+    const hides = (css.match(/[^{}]+\{[^{}]*\}/g) || []).filter(r => /(display:\s*none|visibility:\s*hidden)/.test(r) && /\.(bgt-(table|cardgrid|row|act|chip|c-)|jc-|mn-line|row-aside|sel-ledger\b(?!-)|ld-(li|sub|tot)|lr\b|sro\b|pay-(row|total)|inv-pay|hero-[nls])/.test(r.split('{')[0]) && !/\.set-row|:empty/.test(r.split('{')[0]));
+    ck('no style hides a budget, cost report, ledger, invoice or payment figure on a phone or a computer', hides.length === 0, hides.join(' '));
+  });
+
+  await guard('edge · 120 made-up houses add up on every screen', async () => {
+    let seed = 508; const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const int = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = a => a[int(0, a.length - 1)], many = (a, b, f) => Array.from({ length: int(a, b) }, (_, i) => f(i));
+    const cents = () => pick([int(1, 99), int(100, 99999), int(100000, 9999999)]);
+    /* dollars as a phone may hold them: a number, one with float noise, or text */
+    const D = c => pick([c / 100, c / 100, c / 100 + (c < 0 ? -1 : 1) * 1e-9, String(c / 100)]);
+    const bad = [];
+    for (let h = 0; h < 120 && bad.length < 3; h++) {
+      const b = { ups: 0, crs: 0, wait: 0, billed: 0, invPaid: 0, paid: 0, co: 0, draws: 0, due: 0 };
+      const add = c => { if (c > 0) b.ups += c; else b.crs += c; };
+      const invoices = many(0, 5, i => ({ id: 'i' + i, no: 'INV-' + i, title: 'T', t: i + 1, due: pick(['', '2026-01-02']), status: pick(['sent', 'sent', 'approved', 'draft', 'void']), items: [], c: 0, payments: [] }));
+      const put = (v, c, o) => { v.items.push(Object.assign({ label: 'x', amount: D(c) }, o)); v.c += c; };
+      const selections = many(0, 6, i => {
+        const s = { id: i + 1, item: 'S' + i, cat: 'Tile', status: 'selected', approved: rnd() < 0.5 };
+        let c = pick([1, 1, -1]) * cents();
+        if (rnd() < 0.4) { const a = cents(), k = cents(); Object.assign(s, { allowance: a / 100, cost: k / 100 }); c = k - a; }
+        s.price = c / 100;
+        const v = rnd() < 0.5 && !(s.allowance != null && c > 0 && !s.approved) && invoices.length ? pick(invoices) : null;
+        if (v && v.status !== 'void') { s.invoicedIn = v.id; put(v, c, { selId: s.id }); }
+        if (s.allowance != null && c > 0 && !s.approved && !s.invoicedIn) b.wait += c; else add(c);
+        return s; });
+      invoices.forEach(v => {
+        const live = v.status !== 'void' && v.status !== 'draft';
+        many(0, 3, () => { const c = pick([1, 1, 1, -1]) * cents(), k = pick(['', 'coId', 'drawId']), a = k === 'drawId' ? Math.abs(c) : c; put(v, a, k ? { [k]: 'k' + int(1, 99) } : {}); if (!live) return; if (k === 'coId') b.co += a; else if (k === 'drawId') b.draws += a; else add(a); });
+        v.total = D(v.c);
+        if (v.status !== 'draft') many(0, 3, i => { const c = cents(), dead = v.status === 'void' || rnd() < 0.25; v.payments.push(Object.assign({ id: v.id + 'p' + i, amount: D(c) }, dead ? { voidedAt: 1, voidReason: 'x' } : {})); if (!dead) { b.paid += c; b.invPaid += c; } });
+        if (live) b.billed += v.c; delete v.c; });
+      const payments = many(0, 3, i => { const c = cents(), dead = rnd() < 0.25; if (!dead) b.paid += c; return Object.assign({ id: 'l' + i, label: 'Deposit', amount: D(c) }, dead ? { voidedAt: 1 } : {}); });
+      const lines = many(1, 5, i => ({ rt: 'line', id: 'L' + i, label: 'L' + i, budget: D(cents()), expect: rnd() < 0.3 ? cents() / 100 : '' }));
+      const lid = () => pick(lines.map(l => l.id).concat('', 'gone'));
+      let con = 0, spent = 0;
+      const cons = many(0, 6, i => { const c = cents(), ad = many(0, 2, cents); con += c + sum(ad); return { rt: 'actual', id: 'C' + i, kind: 'committed', lineId: lid(), amount: D(c), adds: ad.map(a => ({ amount: D(a) })) }; });
+      const pays = many(0, 8, i => { const c = cents(); spent += c; return { rt: 'actual', id: 'P' + i, kind: 'spent', lineId: lid(), toward: cons.length && rnd() < 0.6 ? pick(cons).id : '', amount: D(c) }; });
+      house({ selections, invoices, payments, costs: lines.concat(cons, pays) });
+      const say = (what, d) => bad.push('house ' + h + ' ' + what + ' ' + JSON.stringify(d).slice(0, 400));
+      const net = b.ups + b.crs, owes = net + b.co + b.draws, out = owes - b.paid, loose = b.paid - b.invPaid;
+      const ho = shown(LEDGER), sel = shown(CARD), det = shown(DETAIL), li = shown(LIST), rec = shown(RECORD), card = shown(`billingCardHTML(${E})`);
+      [['homeowner page', ho], ['Selections card', sel]].forEach(([k, r]) => { if (selections.length === 0 && k !== 'homeowner page') return;
+        if (!addsUp(r) || r['Upgrades & overages'] !== b.ups || n(r.Credits) !== b.crs || r.Invoiced !== b.billed || n(r['Payment stages']) !== b.draws || n(r['Change orders']) !== b.co) say(k, [r, b]); });
+      const end = 'Homeowner\u2019s credit' in det ? -det['Homeowner\u2019s credit'] : det['Still owed'];
+      if (end !== out || det.Invoiced !== b.billed || det['Upgrades minus credits'] !== net || n(det['Waiting on the homeowner']) !== b.wait || n(det['Total received']) !== -b.paid) say('itemized ledger', [det, b]);
+      if ('Invoiced' in li && (li['Balance due on invoices'] !== Math.max(0, li.Invoiced - (loose ? li['Paid on invoices'] : li.Paid)) || li.Invoiced !== b.billed || n(li['Paid outside invoices']) !== loose)) say('Invoices list', [li, b]);
+      if (rec.Paid !== b.paid || rec.Invoiced !== b.billed || rec['Balance due on invoices'] !== Math.max(0, b.billed - b.invPaid)) say('house record', [rec, b]);
+      if ('Invoiced' in card && (('Still owed' in card ? card['Still owed'] : -card['Homeowner\u2019s credit']) !== out || card.Paid !== b.paid)) say('Money card', [card, b]);
+      const Ph = phoneRows(), Tb = tableRows(), by = {}; Tb.forEach(r => { by[r.name] = r; });
+      if (Ph.length !== lines.length || !Ph.every(r => r.budget - r.used === r.left && by[r.name].left === r.left && r.used >= by[r.name].contracted && r.used >= by[r.name].paid && r.used <= by[r.name].contracted + by[r.name].paid)) say('budget lines, phone against computer', [Ph, Tb]);
+      const R = report(), W = R[R.length - 1];
+      if (!reportAdds() || W.contracted !== con || W.paid !== spent) say('cost report', [R, con, spent]);
+      const nums = J(`[billingSummary(${E}),clientLedger(${E}),costSummary(${E})]`);
+      const noisy = nums.flatMap(o => Object.entries(o)).filter(([, v]) => typeof v === 'number' && v !== toCents(v) / 100);
+      if (noisy.length) say('float noise in a total', noisy);
+    }
+    ck('homeowner page, Selections card, itemized ledger, Invoices list, house record, Money card, budget lines and cost report', bad.length === 0, bad.join(' | '));
+  });
+
+  $("state.projects=state.projects.filter(function(p){return p.id!=='edge';});document.getElementById('budgetScrim').classList.remove('show');true");
 }
 function toCents(n) { const d = Number(n); const c = Math.floor(Math.abs(d) * 100 + 0.5 + 1e-7); return d < 0 ? -c : c; }
 

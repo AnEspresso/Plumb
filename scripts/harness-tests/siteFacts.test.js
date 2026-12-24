@@ -36,7 +36,10 @@ const line = (id) => {
   const budget = (costs.find((c) => c.id === id) || {}).budget, contracted = sum('committed'), paid = sum('spent');
   return { budget, contracted, paid, left: budget - Math.max(contracted, paid) }; /* the app: budgetLeft = budget - exposure */
 };
-t('the app still counts what is left as budget minus the larger of contracted or paid', /function budgetLeft\(r\)\{return \(Number\(r&&r\.budget\)\|\|0\)-\(Number\(r&&r\.exposure\)\|\|0\);\}/.test(APP) && /exposure\+=Math\.max\(s,pd\)/.test(APP));
+/* the app's own functions, run on two lines (contract larger, then paid larger), so the check holds whatever way they are written */
+const fn = (n) => (new RegExp('^function ' + n + '\\([^\\n]*\\}', 'm').exec(APP) || [''])[0];
+const left = new Function(['toC', 'fromC', 'budgetLeft'].map(fn).join('\n') + '\nreturn budgetLeft;')();
+t('the app still counts what is left as budget minus the larger of contracted or paid', left({ budget: 1000.1, exposure: 600.05 }) === 400.05 && left({ budget: 1000, exposure: 1200.5 }) === -200.5 && /exposure\+=Math\.max\(s,pd\)/.test(APP));
 
 const table = (/<section class="sp led">[\s\S]*?<\/section>/.exec(HOME) || [''])[0];
 const cells = (html, tag) => [...html.matchAll(new RegExp('<' + tag + '\\b([^>]*)>([\\s\\S]*?)</' + tag + '>', 'g'))].map((m) => ({ attr: m[1], text: m[2].replace(/<[^>]+>/g, '').trim() }));

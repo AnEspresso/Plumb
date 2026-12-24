@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.703.7 - Privacy page names Stripe and how long houses are kept';
+const SIM_VERSION='2.704.0 - Every money row adds up to the cent';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -6023,7 +6023,7 @@ S('budget-left');
   const all=JSON.parse($("JSON.stringify((function(){var bad=[],n=0;state.projects.forEach(function(p){var hold=state.activeId;state.activeId=p.id;var tb=budgetTableHTML(p);costLines(p).forEach(function(l){n++;var r=costLineRollup(p,l.id);var row=moneyLineRowHTML(l,r);var a=/row-aside[^\"]*\">([^<]*)</.exec(row);var re=new RegExp('id=\"bgtL-'+String(l.id).replace(/[^\\w-]/g,'')+'\">([^<]*)<');var m=re.exec(tb);var cell=m?m[1]:'?';var aside=a?a[1]:'';var want=aside===''?'$0':aside.replace(' left','');if(want!==cell)bad.push([p.id,l.id,aside,cell]);});state.activeId=hold;});return {n:n,bad:bad};})())"));
   t('every demo budget line: phone row left and desktop Remaining are the same number',all.n>=16&&all.bad.length===0,JSON.stringify(all.bad.slice(0,3)));
   /* one helper */
-  t('one helper: phone rows, desktop Remaining, cell refresh, Money card and house line all read budgetLeft',['moneyLineRowHTML','budgetTableHTML','bgtRefreshRow','budgetCardHTML','houseBudgetLine'].every(f=>$("String("+f+")").indexOf('budgetLeft(')>=0)&&$("String(houseMoneyLine)").indexOf('houseBudgetLine(cs)')>=0&&$("String(moneyLineRowHTML)").indexOf('r.budget-r.projected')<0&&$("String(costLineRollup)").indexOf('budgetLeft(')>=0&&$("String(costSummary)").indexOf('budgetLeft(')>=0);
+  t('one helper: phone rows, desktop Remaining, cell refresh, Money card and house line all read budgetLeft',['moneyLineRowHTML','budgetTableHTML','bgtRefreshRow','budgetCardHTML','houseBudgetLine'].every(f=>$("String("+f+")").indexOf('budgetLeft(')>=0)&&$("String(houseMoneyLine)").indexOf('houseBudgetLine(cs)')>=0&&$("String(moneyLineRowHTML)").indexOf('r.budget-r.projected')<0&&$("String(costRollup)").indexOf('budgetLeft(')>=0&&$("String(costLineRollup)").indexOf('costRollup(')>=0&&$("String(costSummary)").indexOf('budgetLeft(')>=0);
   t('projected stays on Projected, Tracking, vs budget and the CSV',$("String(renderJobCost)").indexOf('r.projected-r.budget')>=0&&$("String(jobCostCsv)").indexOf('r.projected-r.budget')>=0&&$("String(budgetCardHTML)").indexOf('cs.projected-cs.budget')>=0&&$("String(moneyTotHTML)").indexOf('cs.budget-cs.projected')>=0);
   t('no new words: the labels are the ones already there',SRC.indexOf('<span>${budgetOver(cs)?\'Over budget\':\'Remaining\'}</span>')>=0&&SRC.indexOf('<th class="n bgt-c-left">Remaining</th>')>=0);
 })();
@@ -6103,6 +6103,9 @@ await (async function(){
 
   /* 1 · money guard, as built */
   t('fixture is from 2.462.0 and covers 11 houses (10 examples + one using all five money keys), 1000+ figures',FX.version==='2.462.0'&&Object.keys(FX.houses).length===11&&nFig(FX.houses)>1000,FX.version+' '+nFig(FX.houses));
+  /* #508: the only figures added since: what is left of a part-paid invoice in Money's list, and the amount not yet invoiced on the
+     invoice card. Each is named with its house, screen, place and amount; every other figure must still be the 2.462.0 one. */
+  [['p1','money',68,'$600'],['p2','money',57,'$1,800'],['p2','billingCard',3,'$3,025'],['p5','billingCard',3,'$6,800'],['p6','money',55,'$2,400'],['p8','money',62,'$2,550'],['pa','money',57,'$1,800'],['pa','billingCard',3,'$580']].forEach(([h,k,at,fig])=>{FX.houses[h][k].splice(at,0,fig);});
   const m0=JSON.parse($2('__f2Money()'));const d0=cmp(m0,FX.houses);
   t('money guard (as built): every figure on builder, homeowner and crew screens = 2.462.0 ('+nFig(FX.houses)+' figures)',d0.length===0,d0[0]);
   $2("window.__demo=JSON.parse(JSON.stringify(state.projects));true");
