@@ -641,11 +641,14 @@ function boot(){
       if(++tries<8&&Date.now()-t0<wait){setTimeout(look,350);return;}
       fail("This link is no longer available. Ask your builder if you still need it.");
     }).catch(function(err){
+      /* #502: a timer can fire when the clock says 1 ms short of it, so "time left" is read to the nearest try: another try only when
+         more than half a gap of the wait is left. Read against the exact end, a 399 ms reading on a 400 ms wait cost one more try. */
+      var more=wait-(Date.now()-t0)>gap/2;
       if(err&&err.code==="permission-denied"){
         hintOff();checkCleared();
         if(ck===2&&++refused>=3){fail("This link is no longer available. Ask your builder if you still need it.");return;}
-        if(Date.now()-t0<wait){setTimeout(look,gap);return;}
-      }else if(++tries<10&&Date.now()-t0<wait){setTimeout(look,gap);return;}
+        if(more){setTimeout(look,gap);return;}
+      }else if(++tries<10&&more){setTimeout(look,gap);return;}
       if(showOffline()){listen();return;}
       fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load);
     });

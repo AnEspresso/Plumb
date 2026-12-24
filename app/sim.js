@@ -13310,10 +13310,11 @@ await (async function(){
   const esRes=mode=>({interceptors:[requestInterceptor(req=>/\/p-es\.js$/.test(req.url)?(mode===2?new Response('',{status:404}):new Response(fs.readFileSync(path.join(__dirname,'p-es.js')),{headers:{'Content-Type':'application/javascript; charset=utf-8'}})):new Response('',{headers:{'Content-Type':'text/plain'}}))]});
   /* #494: off (no signal) acts as the real library does: a plain save is never refused, it waits in the page and is gone when the page closes; a transaction is refused.
      tx:'hang' is one bar: the answer to the save never comes back; tx:'lost': the save lands and only the answer is lost. idb: a photo store that outlives the page. */
-  const open=(tok,o)=>new Promise(res=>{o=o||{};const S={doc:o.doc||pk(),ups:[],puts:[],fail:0,upFail:0,h:null,off:o.off||0,tx:0};
+  const open=(tok,o)=>new Promise(res=>{o=o||{};const S={doc:o.doc||pk(),ups:[],puts:[],fail:0,upFail:0,h:null,off:o.off||0,tx:0,gets:0};
     const dom=new JSDOM(PH,{runScripts:'dangerously',url:'https://sim.test/p.html?packet='+tok,pretendToBeVisual:true,resources:o.es?esRes(o.es):undefined,beforeParse(w){
       w.matchMedia=()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});w.__pdWaitMs=120;w.__gpWaitMs=400;
       Object.keys(o.store||{}).forEach(k=>w.localStorage.setItem(k,o.store[k]));
+      if(o.slow){const b=Date.now();w.Date.now=()=>b+Math.floor((Date.now()-b)*0.9);}
       if(o.noKeep)w.Storage.prototype.setItem=()=>{throw new Error('QuotaExceededError');};
       if(o.idb)w.indexedDB={open(){const q={};setTimeout(()=>{if(o.idb.broken){q.onerror();return;}
         q.result={createObjectStore(){},close(){},transaction(){const tx={objectStore:()=>({get:k=>({result:o.idb[k]}),put(v,k){o.idb[k]=v;return {};},delete(k){delete o.idb[k];return {};}})};setTimeout(()=>tx.oncomplete(),0);return tx;}};
@@ -13324,7 +13325,7 @@ await (async function(){
       const cl=x=>JSON.parse(JSON.stringify(x));
       const gone=()=>Object.assign(new Error('unavailable'),{code:'unavailable'});
       const land=d=>Object.keys(d).forEach(k=>{const e=d[k]&&d[k].__add,l=S.doc[k]||(S.doc[k]=[]);if(!e)S.doc[k]=cl(d[k]);else if(!l.some(x=>JSON.stringify(x)===JSON.stringify(e)))l.push(cl(e));});
-      const ref={get:()=>S.off?Promise.reject(gone()):Promise.resolve({exists:true,data:()=>cl(S.doc)}),onSnapshot(h){S.h=h;return()=>{};},
+      const ref={get:()=>++S.gets&&S.off?Promise.reject(gone()):Promise.resolve({exists:true,data:()=>cl(S.doc)}),onSnapshot(h){S.h=h;return()=>{};},
         update(d){if(S.off)return new Promise(()=>{});S.ups.push(cl(d));if(!d.punchDone){land(d);return Promise.resolve();}if(S.fail==='hang')return new Promise(()=>{});if(S.fail>0){S.fail--;return Promise.reject(Object.assign(new Error('unavailable'),{code:'unavailable'}));}
           const e=d.punchDone.__add,l=S.doc.punchDone||(S.doc.punchDone=[]);if(!l.some(x=>JSON.stringify(x)===JSON.stringify(e)))l.push(cl(e));return Promise.resolve();}};
       const fs2=()=>({collection:()=>({doc:()=>ref}),runTransaction(fn){if(S.off)return new Promise((_,no)=>setTimeout(()=>no(gone()),5));if(S.tx==='hang')return new Promise(()=>{});
@@ -13452,6 +13453,10 @@ await (async function(){
     ask(c,'Which day for the vent?');await sleep(40);
     t('#494 P0-1 the saved copy: the Offline copy line stays after a tap',c.d.querySelectorAll('#gpOffline').length===1&&/Which day for the vent/.test(txt(c))&&!CLAIMS.test(txt(c)));
     const store2=kept(c);c.w.close();
+    /* The CI flake on #502: a 400 ms timer can fire when the clock says 399 ms have passed (Node and phones both do it). The page then
+       took one more try, a whole gap past its wait, and the saved copy came 400 ms late. slow: the page clock runs behind its timers every time. */
+    const sl=await open('an1',{doc:x.S.doc,store,off:1,slow:1});await sleep(500);
+    t('#494 P0-1 the saved copy with a clock behind the timers: it shows when the wait is up, never one try past it',!!sl.d.getElementById('gpOffline')&&/Which side is the drain/.test(txt(sl))&&sl.S.gets===2,JSON.stringify({gets:sl.S.gets,text:txt(sl).slice(0,160)}));sl.w.close();
     const y=await open('an1',{doc:x.S.doc,store:store2});await sleep(60);const g=y.S.doc;
     t('#494 P0-1 opened again with signal: the dates, both questions and the work all reach the server by themselves',!!g.resp&&g.resp.status==='confirmed'&&g.q.map(q=>q.text).join('|')==='Which side is the drain?|Which day for the vent?'&&!!g.work&&g.work.fp==='sp1'&&!!g.work.ack.at&&g.work.installed.note==='Set the tub valve',JSON.stringify([g.resp,g.q,g.work]));
     t('#494 P0-1 ... one thing in each save, so the builder hears about each, and only the fields the rules take',y.S.ups.length===4&&y.S.ups.every(u=>Object.keys(u).length===1)&&g.q.every(q=>Object.keys(q).sort().join()==='t,text')&&Object.keys(g.work).sort().join()==='ack,fp,installed',JSON.stringify(y.S.ups));
