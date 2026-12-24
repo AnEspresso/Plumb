@@ -2013,6 +2013,21 @@ body.on-tour .tour-card{display:block;}
 .bgt-seg{display:flex;gap:6px;margin:var(--s-2) 0}
 .bgt-seg button{flex:1;padding:var(--s-2) var(--s-2);border-radius:var(--r-sm);border:1px solid var(--line);background:transparent;color:var(--ink-2);font-weight:600}
 .bgt-seg button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+/* #515: the check before a spreadsheet saves. The name wraps, an amount never does; a row that saves nothing is quiet; clay is only a row that stops the save. */
+.csv-steps{margin:0 0 var(--s-4);padding-left:var(--s-5);font-size:var(--t-md);line-height:var(--lh-body)}
+.csv-steps li{margin-bottom:var(--s-2)}
+.csv-stop{color:var(--clay-ink);font-size:var(--t-md);font-weight:700;line-height:var(--lh-body);margin-bottom:var(--s-3)}
+.csv-tot{grid-template-columns:auto 1fr 1fr}
+.csv-line{font-size:var(--t-sm);color:var(--ink-2);margin:0 0 var(--s-2);overflow-wrap:anywhere}
+.csv-table{width:100%;border-collapse:collapse;font-size:var(--t-sm);margin-top:var(--s-3)}
+.csv-table th{font-size:var(--t-xs);color:var(--ink-3);text-align:left;padding:var(--s-2) 0;border-bottom:1px solid var(--line)}
+.csv-table td{padding:var(--s-3) 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.csv-table td+td,.csv-table th+th{padding-left:var(--s-3)}
+.csv-table .n{text-align:right;white-space:nowrap;overflow-wrap:normal}
+.csv-table td b{display:block;font-size:var(--t-md)}
+.csv-table td span{display:block;color:var(--ink-2);font-size:var(--t-xs);line-height:var(--lh-body)}
+.csv-table td .csv-bad{color:var(--clay-ink);font-weight:700}
+.csv-table tr.off td,.csv-table tr.off b{color:var(--ink-3);font-weight:400}
 .bgt-grp{color:var(--ink-3);font-size:var(--t-xs);margin:var(--s-4) 0 var(--s-1);font-family:var(--f-serif);}
 .bgt-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:var(--s-2) 0;border-bottom:1px solid var(--line);cursor:pointer}
 .bgt-row .bgt-l b{display:block}

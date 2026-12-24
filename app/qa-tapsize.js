@@ -44,6 +44,9 @@ const TARGETS=[
   {name:'the house progress page: the booking rows',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');nyOpenHouse('p1');houseGoDesk('progress');true",sel:'.stage .meta.st-sched > .cur-p',min:2},
   {name:'the desktop book: Open calendar',setup:CLOSE+"demoRole('builder');showOverview();true",sel:'.ov-wk-nav .full',min:1,viewport:DESKTOP},
   {name:'the desktop Money: the cost chips',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');openBudget();true",sel:'.bgt-edit',min:3,viewport:DESKTOP},
+  /* #515: the spreadsheet import, before a file and with one checked */
+  {name:'the spreadsheet import: Cancel, Choose file and the template',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');openCsvImport('budget');true",sel:'#csvScrim .sheet-foot .btn,#csvTpl',min:3},
+  {name:'the spreadsheet import with a file checked: Save and Choose another file',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');openCsvImport('budget');csvLoad('b.csv',{text:'Line Name,Budget\\nTap test,100'});true",sel:'#csvGo,#csvBody .btn',min:2},
   {name:'the crew calendar: previous month, Today and next month',setup:"document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});demoRole('subs');openCal();true",sel:'#calview .cal-nav .btns button',min:3}
 ];
 async function measure(page,sel){

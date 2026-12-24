@@ -107,8 +107,21 @@ const keep = Number((/RETIRE_DAYS\s*=\s*(\d+)/.exec(read('functions/lib/houseRet
 t('the Privacy Policy gives the days a closed account\'s houses stay readable', keep > 0 && PRIV.includes(keep + ' days'), 'server keeps them ' + keep + ' days');
 
 /* ── one price, one set of pages ── */
-const price = (/The price is (\$\d+) a month per builder/.exec(read('app/terms.html')) || [])[1];
+const price = (/The price is (\$\d+) a month per company/.exec(read('app/terms.html')) || [])[1];
 PAGES.forEach((f) => { const wrong = [...words(read(f)).matchAll(/(\$\d+)(?=\s*(?:a month|\/month))/g)].filter((m) => m[1] !== price); t(f + ': any monthly price is the one in the Terms (' + price + ')', !!price && !wrong.length, wrong.map((m) => m[0]).join(' ')); });
+/* #515: the plan is for the whole company, as the Subscribe sheet says, so no page prices it per builder */
+const perBuilder = (h) => /(?:a month|one price|\$\d+) per builder/i.test(words(h));
+t('the app sells one plan for the whole company', /under:'For your whole company\.'/.test(APP));
+PAGES.concat('app/terms.html').forEach((f) => t(f + ': the price is per company, never per builder', !perBuilder(read(f))));
+t('that rule catches the line the pages had', perBuilder('<body><h2>$99 a month per builder. Your first house is free</h2></body>'));
+/* #515: what the pages say about moving in is what the app does: crews and budget lines from a spreadsheet, nothing else */
+const kinds = [...(/\nconst CSV_KINDS=\{([\s\S]*?)\nfunction /.exec(APP) || ['', ''])[1].matchAll(/^  (\w+):\{head:/gm)].map((m) => m[1]).join();
+t('the app imports crews and budget lines, and only those', kinds === 'crews,budget', kinds);
+const noImport = (h) => /no bulk import|bulk import\.? there is none/i.test(words(h));
+PAGES.concat('app/terms.html').forEach((f) => t(f + ': does not say there is no import', !noImport(read(f))));
+t('that rule catches the line the switch page had', noImport('<body><li><b>Bulk import.</b> There is none yet.</li></body>'));
+[['index.html', HOME], ['pitch-a.html', HOW], ['switch.html', SWITCH], ['app/terms.html', read('app/terms.html')]].forEach(([f, h]) =>
+  t(f + ': says crews and budget come from a spreadsheet, and jobs in flight by hand', /crew list and (?:your|a house) budget/i.test(words(h)) && /spreadsheet/i.test(words(h)) && /by hand/i.test(words(h))));
 /* #513: the Subscribe sheet and the home page make one promise. The sheet's price comes from the server (settings/billing). */
 const sheet = (/\n  sub:\{title:'Subscribe'[\s\S]*?\n  second:[^\n]*/.exec(APP) || [''])[0];
 t('the Subscribe sheet and the home page both say the first house is free, cancel any time, and crews and homeowners never pay', [sheet, words(HOME)].every((x) => /first house is free/i.test(x) && /cancel any time/i.test(x) && /homeowners never pay/i.test(x)));

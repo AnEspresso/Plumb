@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.706.0 - Every copy of the money matches the screen';
+const SIM_VERSION='2.707.0 - Bring your crews and your budget in from a spreadsheet';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1484,6 +1484,60 @@ t('p2 donor untouched', $("costLines(state.projects.find(x=>x.id==='p2')).length
 $('closeBudget()');
 $("state.projects.find(p=>p.id==='p4').costs=[]");
 t('cleanup', $("state.activeId==='p4'&&costLines(P()).length===0")===true);
+
+/* ════ 14f2 · SPREADSHEET IMPORT (#515): the sheet, the three crew lists, and every door to it ════
+   Reading and planning a file: scripts/harness-tests/csvImport.test.js. The budget on a live house: app/moneyflows.js. */
+S('spreadsheet import (#515)');
+{
+  asBuilder();$("state.activeId='p4'");
+  const snap=$("JSON.stringify({s:state,o:localStorage.getItem('plumb.orgPrefs')})");
+  const open=()=>el('csvScrim').classList.contains('show'),go=()=>el('csvGo').textContent,body=()=>el('csvBody').textContent;
+  const file=async txt=>{await $("csvPicked({files:[new File(["+JSON.stringify(txt)+"],'list.csv')],value:''})");};
+  /* the doors */
+  $("Data.active().costs=[];openBudget()");
+  t('an empty budget offers the import, beside its one primary',/openCsvImport\('budget'\)/.test(el('budgetBody').innerHTML)&&$("document.querySelectorAll('#budgetBody .btn-primary').length")===1);
+  $('moneyMore()');
+  $("Array.from(document.querySelectorAll('#choiceBody .row')).find(function(r){return /Import budget lines from a spreadsheet/.test(r.textContent);}).click()");
+  t('Money, More opens it: one main button, the template, and the columns it wants',open()&&!el('choiceScrim').classList.contains('show')&&go()==='Choose file'&&!!el('csvTpl')&&body().includes('Cost Code / Category, Line Name, Budget, Contracted')&&D.querySelectorAll('#csvScrim .btn-primary').length===1);
+  await file('PK\u0003\u0004zip');
+  t('an Excel file is refused in the sheet, with what to do',/Excel or Numbers file/.test(body())&&go()==='Choose file');
+  await file('Line Name,Budget,Contracted\n<b>Tile</b>,"$1,200.50",\n');
+  t('a file name or a line name is shown as text, never as page code',!D.querySelector('#csvBody td b b')&&body().includes('<b>Tile</b>'));
+  $("dismissScrim(document.getElementById('csvScrim'))");
+  t('closing the sheet saves nothing and forgets the file',!open()&&$("costLines(P()).length")===0&&$("_csv")===null);
+  $("closeBudget()");
+  /* the crews of one house */
+  $("P().subs=[{id:'x1',name:'Ridgeline Plumbing',specialty:'plumb',phone:'',cleared:123}]");
+  const LIST='Company,Trade,Contact Name,Phone,Email\n"Ridgeline Plumbing, LLC",Plumbing,Dana Cole,5555550142,\nBright Electric,Electrical,,5555550143,b@bright.test\n,,,,\n';
+  t('the house Crews page has the door',[...D.querySelectorAll('#buildSubs button')].some(b=>/Import from a spreadsheet/.test(b.textContent)&&/'crews','house'/.test(b.getAttribute('onclick'))));
+  $("openCsvImport('crews','house')");await file(LIST);
+  t('the check lists both crews, says one is already here, and counts the blank row',/1 to add · 1 to update/.test(body())&&/Adds the missing phone and contact/.test(body())&&/1 blank row skipped/.test(body())&&go()==='Save 2 crews',body());
+  $("document.getElementById('csvGo').onclick()");
+  const H=JSON.parse($("JSON.stringify(P().subs)"));
+  t('the house has the new crew, and the one it had keeps its id, name and Cleared and gains its phone',!open()&&H.length===2&&H[0].id==='x1'&&H[0].name==='Ridgeline Plumbing'&&H[0].cleared===123&&H[0].phone==='(555) 555-0142'&&H[1].name==='Bright Electric'&&H[1].specialty==='elec'&&H[1].email==='b@bright.test'&&!!H[1].id,JSON.stringify(H));
+  t('the new crew carries nothing that is not a crew detail',Object.keys(H[1]).sort().join()==='cleared,email,id,name,phone,specialty',Object.keys(H[1]).join());
+  t('a crew or homeowner phone would get only the public row',$("Object.keys(subPublic(P().subs[1])).sort().join()")==='cleared,id,name,specialty');
+  /* the company list, then a new house and a booking that use it */
+  $("localStorage.setItem('plumb.orgPrefs',JSON.stringify({company:'Hill',subRoster:[]}));window.__am=appMode;appMode=function(){return 'real';};openPeopleMode('subs')");
+  t('People, Crews has the door',/openCsvImport\('crews','company'\)/.test(el('peopleBody').innerHTML));
+  $("openCsvImport('crews','company')");await file(LIST);$("document.getElementById('csvGo').onclick()");
+  t('the company list holds both crews and shows them',$("orgPrefs().subRoster.map(function(r){return r.name+'|'+r.trade+'|'+r.phone;}).join('; ')")==='Ridgeline Plumbing, LLC|plumb|(555) 555-0142; Bright Electric|elec|(555) 555-0143'&&$("orgPrefs().company")==='Hill'&&/Bright Electric/.test(el('peopleBody').textContent));
+  await $("(async function(){openCsvImport('crews','company');await csvPicked({files:[new File(['Company\\nBad\\n'+Array.from({length:60},function(_,i){return 'C'+i;}).join('\\n')],'x.csv')],value:''});})()");
+  t('a list longer than a house can hold is stopped, with nothing saved',/up to 60 crews/.test(body())&&go()==='Choose file'&&$("orgPrefs().subRoster.length")===2);
+  $("closeCsvImport();closePeople();document.getElementById('nsStreet').value='9 Import Way';document.getElementById('nsName').value='';saveNewSite()");
+  t('a new house starts with those crews, phone and all (the phone used to be left behind)',$("(function(){var p=state.projects.find(function(x){return x.street==='9 Import Way';});return p.subs.map(function(s){return s.name+'|'+s.phone;}).join('; ');})()")==='Ridgeline Plumbing, LLC|(555) 555-0142; Bright Electric|(555) 555-0143');
+  t('scheduling a company crew onto another house brings its phone too',$("(function(){var p={id:'z',subs:[]};return bkAddSubToSite(p,'Bright Electric','elec').phone+'|'+bkAddSubToSite(p,'Walk In','').specialty;})()")==='(555) 555-0143|general');
+  /* first-time setup, step 3 of 4: the list stays in the draft until Finish */
+  $("localStorage.setItem('plumb.orgPrefs','{}');openSetup();setupStep=2;renderSetup();openCsvImport('crews','setup')");await file(LIST);$("document.getElementById('csvGo').onclick()");
+  t('first-time setup takes the list into its draft and shows it',$("setupDraft.subRoster.length")===2&&/Bright Electric/.test(el('setupBody').textContent)&&!$("orgPrefs().subRoster"));
+  $("closeSetup();openImportFor(state.activeId)");
+  t('Bring in a house has the door, and it asks crews or budget',!!el('impSheetBtn')&&($('impSheet()'),el('choiceBody').textContent.includes('Budget lines')&&el('choiceBody').textContent.includes('Crews')));
+  $("closeChoice();closeStart();state.session={role:'builder',name:'Lee',rpRole:'superintendent',gates:{moneyJob:0,moneyCo:0,people:0}}");
+  const lee=k=>{$("closeCsvImport();openCsvImport("+k+")");return open();};
+  t('a teammate without Money or People cannot open those imports; the house crews stay open to them, as Add a crew is',!lee("'budget'")&&!lee("'crews','company'")&&lee("'crews','house'"));
+  $("closeCsvImport();appMode=window.__am;(function(b){state=b.s;if(b.o==null)localStorage.removeItem('plumb.orgPrefs');else localStorage.setItem('plumb.orgPrefs',b.o);})(JSON.parse("+JSON.stringify(snap)+"));persist()");
+  $("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');})");
+}
 
 /* ════ 14g · UX POLISH SWEEP (one vocabulary, doors where hands expect them) ════ */
 S('ux polish');
@@ -4293,8 +4347,8 @@ t('start sheet says Add a house', $("String(renderStart)").indexOf("Add a house"
 t('scrim census is pinned', (function(){
   const ids=[];
   SRC.replace(/id="([^"]*Scrim)"/g,function(_,id){if(ids.indexOf(id)<0)ids.push(id);});
-  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim. 2.599.0: +1, qbScrim. 2.621.0: +1, binScrim (F4 Recently deleted). #461: +1, finScrim (a crew says I finished this) */
-  return ids.length===77&&ids.indexOf('finScrim')>=0&&ids.indexOf('binScrim')>=0&&leave.every(function(id){return ids.indexOf(id)>=0;});
+  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim. 2.599.0: +1, qbScrim. 2.621.0: +1, binScrim (F4 Recently deleted). #461: +1, finScrim (a crew says I finished this). #515: +1, csvScrim (crews or a budget from a spreadsheet) */
+  return ids.length===78&&ids.indexOf('csvScrim')>=0&&ids.indexOf('finScrim')>=0&&ids.indexOf('binScrim')>=0&&leave.every(function(id){return ids.indexOf(id)>=0;});
 })());
 t('chips center their label', SRC.indexOf('justify-content:center')>=0&&SRC.indexOf('#fieldKindChips .chip')>=0);
 t('pickers say house not site', SRC.indexOf("title:'Which house?'")>=0&&SRC.indexOf("title:'Which site?'")<0);
@@ -8864,7 +8918,7 @@ S('2.526.0 getting in and call');
   const SHIPPED=shipList('ROOT_FILES').concat(shipList('APP_FILES').map(function(f){return 'app/'+f;}));
   const phLeft=SHIPPED.map(function(f){return phFind(require('fs').readFileSync(require('path').join(__dirname,'..',f),'utf8')).map(function(p){return f+' '+p;});}).reduce(function(a,b){return a.concat(b);},[]);
   t('no shipped page still carries a bracketed copy placeholder (price, owner name, effective date)'+(phLeft.length?' (left: '+phLeft.slice(0,5).join(', ')+')':''),SHIPPED.length>=10&&SHIPPED.indexOf('app/terms.html')>=0&&SHIPPED.indexOf('index.html')>=0&&phLeft.length===0);
-  t('the Terms name the owner and the price, and say the first house is free',TERMS.indexOf('SitePlumb LLC, doing business as SitePlumb')>=0&&TERMS.indexOf('The price is $99 a month per builder')>=0&&TERMS.indexOf('Your first house is free.')>=0&&TERMS.indexOf('free while we work together')<0);
+  t('the Terms name the owner and the price, and say the first house is free',TERMS.indexOf('SitePlumb LLC, doing business as SitePlumb')>=0&&TERMS.indexOf('The price is $99 a month per company')>=0&&TERMS.indexOf('Your first house is free.')>=0&&TERMS.indexOf('free while we work together')<0);
   t('the notice is for live accounts only (none in the example build)',$("termsNoteDue()")===false&&$("termsNoteHTML()")==='');
   t('the three homes carry the notice',SRC.indexOf("let h=termsNoteHTML();")>=0&&SRC.indexOf("h+=termsNoteHTML();")>=0&&SRC.indexOf("Saved offline</span></div>'+termsNoteHTML()+'")>=0);
   /* sign in */
@@ -10431,7 +10485,7 @@ await (async function(){
   t('house doc: invoices, payments, payment stages, costs and mail never ride it',['invoices','payments','draws','costs','mailReview'].every(k=>!H.top[k]));
   t('house doc: the gate code and the homeowner phone never ride it (2.526.0)',!H.top.siteAccess&&!H.top.siteTeam);
   /* 3 · the builder's money and office sheets refuse a crew or homeowner session (no door leads there; breakit.js proves that) */
-  const GUARDED=['openBudget()','openJobCost()','openLedger()','openLedgerDetail()','openBilling()',"openBilling('payments')",'openPayments()','openMailReview()','openBudgetCopy()',"openCostLine((P().costs||[])[0]&&P().costs[0].id)",'openCostActual()'];
+  const GUARDED=['openBudget()','openJobCost()','openLedger()','openLedgerDetail()','openBilling()',"openBilling('payments')",'openPayments()','openMailReview()','openBudgetCopy()',"openCsvImport('budget')","openCsvImport('crews','house')","openCsvImport('crews','company')","openCostLine((P().costs||[])[0]&&P().costs[0].id)",'openCostActual()'];
   const shown=()=>$("[].slice.call(document.querySelectorAll('.show')).filter(function(e){return !/^(subview|clientview|overview|scrim|sheet)$/.test(e.id);}).map(function(e){return e.id||e.className;}).join(',')");
   const closeShown=()=>$("[].slice.call(document.querySelectorAll('.show')).forEach(function(e){if(!/^(subview|clientview|overview)$/.test(e.id))e.classList.remove('show');});true");
   for(const [who,set] of [['crew',"state.session={role:'subs',name:'Clearwater Plumbing'};state.activeId='p2';"],['homeowner',"state.session={role:'client',site:'p2'};state.activeId='p2';"]]){
