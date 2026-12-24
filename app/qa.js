@@ -847,6 +847,33 @@ async function tappable(page,sel){
   t('M1 desktop 1440px: each of those opens the house sheet or a house page',lg1440.opened.length===0&&lg1440.ran.length===7,lg1440.opened.join(', '));
   await desk.setViewport({width:1280,height:900});
 
+  /* ══ P1-1 (#493): on a computer a homeowner or crew sees one column. Nothing outside it is the builder's page. A grid of
+     points beside the column is hit-tested; only the page background and the Example bar may answer. The builder run first
+     proves the probe can see the builder's page. ══ */
+  for(const w of [900,1280]){
+    await desk.setViewport({width:w,height:900});
+    const probe=(role,view)=>desk.evaluate(async(role,view)=>{
+      demoRole(role);await new Promise(r=>setTimeout(r,400));
+      const col=view&&document.getElementById(view).getBoundingClientRect();
+      const bad=[];let n=0;
+      for(let x=4;x<innerWidth;x+=24)for(let y=4;y<innerHeight;y+=24){
+        if(col&&x>=col.left&&x<col.right)continue;
+        n++;const h=document.elementFromPoint(x,y);
+        if(h&&h.closest('.device > header,.device > main,.device > nav'))bad.push((h.id||h.className||h.tagName)+' @'+x+','+y);
+      }
+      return {n,bad:bad.length,first:bad[0]||'',open:!!col&&col.width>0};
+    },role,view);
+    for(const [who,role,view] of [['homeowner','client','clientview'],['crew','subs','subview']]){
+      await desk.evaluate(()=>{demoRole('builder');openSiteFromOverview('p1');});
+      const r=await probe(role,view);
+      t('P1-1 '+w+'px: beside the '+who+' column nothing of the builder page can be tapped',r.open&&r.n>0&&r.bad===0,JSON.stringify(r));
+    }
+  }
+  await desk.evaluate(()=>{demoRole('builder');openSiteFromOverview('p1');});
+  const seen=await desk.evaluate(()=>[[innerWidth/2,200],[innerWidth-200,300]].some(([x,y])=>{const h=document.elementFromPoint(x,y);return !!(h&&h.closest('.device > header,.device > main,.device > nav'));}));
+  t('P1-1 the probe does see the builder house page for the builder (so it can fail)',seen);
+  await desk.setViewport({width:1280,height:900});
+
   /* ══ TOUR TARGETS (Visual Wave 1, S7 part 1): every tour beat points at something that is really shown, in its role,
      on a phone and on a desktop. See qa-tourtargets.js. ══ */
   for(const [label,mobile] of [['phone',true],['desktop',false]]){
