@@ -49,6 +49,8 @@ const HAS_ST = fs.existsSync(ST_RULES) && fs.existsSync('storage.rules');
 const { applyClaimToSite } = require('./functions/lib/claimStamp.js');
 const { houseWriteMeta } = require('./scripts/lib/appHouseWrite.cjs');   /* issue 283: the house record as the app writes it */
 const { punchWrites } = require('./scripts/lib/appPunchWrite.cjs');   /* #461: the punch list writes as the app and the packet page make them */
+const { openPacketPage } = require('./scripts/lib/packetPage.cjs');   /* #494: the packet page itself, on the emulator */
+const { FieldValue } = require('firebase/compat/app').default.firestore;
 const PROJECT = 'demo-plumb-rules';
 const U = {
   builder:  'uid-builder-owner',
@@ -3239,6 +3241,75 @@ async function main() {
     await INV('#461 ... and the same try sent again changes nothing and is not refused', pkGo(() => updateDoc(doc(db.unauth, 'packets/' + PK), { punchDone: arrayUnion(W.line) })), true);
     await INV('#461 the builder\'s phone copies that line onto the item as the app does [gap today]', send(db.builder, U.builder, 4612, W.copy), true);
     if (HAS_ST) await INV('#461 the photo\'s name from the packet page is one Storage takes', pkGo(() => uploadBytes(ref(st.unauth, `live/sites/live461/punch-proof/${PK}/${W.line.photoId}`), Buffer.from('89504e470d0a1a0a', 'hex'), { contentType: 'image/jpeg' })), true);
+  }
+
+  /* ══════════ #494 (P1-2, audit 12/24/2026): a trade's next question never touches the builder's answers ══════════
+     q holds the trade's questions with the builder's answer on each. The page used to send the whole list back from what it
+     had on screen, so an answer that came in while the trade typed was wiped out. Now a link only adds one question on the end. */
+  {
+    const T2 = Date.now() - 864e5, asked = { text: 'Which valve?', t: T2 }, answered = Object.assign({ a: 'The Delta one', at: T2 + 5 }, asked);
+    const pk4 = (q) => ({ createdBy: U.builder, siteId: 'live494', expires: Date.now() + 30 * 864e5, resp: null, q, sub: 'Clearwater Plumbing', builder: 'Dean Walsh', site: '12 Elm', tradeLabel: 'Plumbing',
+      start: Date.now() + 2 * 864e5, end: Date.now() + 4 * 864e5, t: T2, signed: true, stale: false, specAt: 'sp1', docs: [], specs: [], ctx: {} });
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      const members = { [U.builder]: 'builder', [U.builder2]: 'builder', [U.sub]: 'sub', [U.client]: 'client' };
+      await setDoc(doc(sdb, 'sites/live494'), { mode: 'live', street: '12 Elm', members, memberUids: Object.keys(members), meta: {} });
+      await setDoc(doc(sdb, 'packets/pk494'), pk4([answered, { text: 'Gate?', t: T2 + 9 }]));
+      await setDoc(doc(sdb, 'packets/pk494none'), pk4([]));
+      const noList = pk4([]); delete noList.q; await setDoc(doc(sdb, 'packets/pk494old'), noList);
+      await setDoc(doc(sdb, 'packets/pk494full'), pk4(Array.from({ length: 9 }, (_, i) => ({ text: 'Q' + i, t: T2 + i }))));
+      await setDoc(doc(sdb, 'packets/pk494page'), pk4([asked]));
+    });
+    const putQ = (d, q, tok) => updateDoc(doc(d, 'packets/' + (tok || 'pk494')), { q }), next = { text: 'Which side is the drain?', t: T2 + 20 };
+    const two = [answered, { text: 'Gate?', t: T2 + 9 }], NOQ = (n, p) => INV_RULE('#494 guest DENIED ' + n, p);
+    await NOQ('wiping out the answer to an earlier question with a stale list and a new question [gap today]', putQ(db.unauth, [asked, two[1], next]));
+    await NOQ('changing an answer [gap today]', putQ(db.unauth, [Object.assign({}, answered, { a: 'Any one you like' }), two[1]]));
+    await NOQ('changing an answer while asking another [gap today]', putQ(db.unauth, [Object.assign({}, answered, { a: 'Any one you like' }), two[1], next]));
+    await NOQ('rewording an answered question [gap today]', putQ(db.unauth, [Object.assign({}, answered, { text: 'Can I skip the valve?' }), two[1]]));
+    await NOQ('answering for the builder [gap today]', putQ(db.unauth, [answered, Object.assign({ a: '4417', at: T2 + 10 }, two[1])]));
+    await NOQ('deleting an answered question [gap today]', putQ(db.unauth, [two[1]]));
+    await NOQ('emptying the list [gap today]', putQ(db.unauth, []));
+    await NOQ('deleting the list', putQ(db.unauth, deleteField()));
+    await NOQ('reordering the list [gap today]', putQ(db.unauth, [two[1], two[0]]));
+    await NOQ('a new question that comes with its own answer [gap today]', putQ(db.unauth, two.concat([Object.assign({ a: 'Yes, go ahead' }, next)])));
+    await NOQ('two questions in one save (the builder would hear only one) [gap today]', putQ(db.unauth, two.concat([next, { text: 'And the vent?', t: T2 + 21 }])));
+    await NOQ('an empty question [gap today]', putQ(db.unauth, two.concat([{ text: '', t: T2 }])));
+    await NOQ('a question over 300 letters [gap today]', putQ(db.unauth, two.concat([{ text: 'x'.repeat(301), t: T2 }])));
+    await NOQ('a question that is not text [gap today]', putQ(db.unauth, two.concat([{ text: 7, t: T2 }])));
+    await NOQ('something that is not a list [gap today]', putQ(db.unauth, { a: next }));
+    await INV('#494 a crew signed in to the app is held to the same on a link: DENIED changing an answer [gap today]', putQ(db.sub, [Object.assign({}, answered, { a: 'x' }), two[1]]), false);
+    await INV('#494 a homeowner DENIED changing an answer on a link [gap today]', putQ(db.client, [Object.assign({}, answered, { a: 'x' }), two[1]]), false);
+    await INV('#494 a stranger DENIED changing an answer on a link [gap today]', putQ(db.stranger, [Object.assign({}, answered, { a: 'x' }), two[1]]), false);
+    await INV('#494 guest asks another question, added on the end', putQ(db.unauth, arrayUnion(next)), true);
+    await INV('#494 ... the same question sent twice changes nothing and is not refused', putQ(db.unauth, arrayUnion(next)), true);
+    await INV('#494 ... and the answers are all still there', getDoc(doc(db.builder, 'packets/pk494')).then((s) => { const q = s.data().q; if (!(q.length === 3 && q[0].a === 'The Delta one' && q[2].text === next.text)) throw new Error(JSON.stringify(q)); }), true);
+    await INV('#494 a link page from before this change still asks (it sends the whole list, up to date)', putQ(db.unauth, two.concat([next, { text: 'Which day for the vent?', t: T2 + 30 }])), true);
+    await INV('#494 guest asks the first question on an empty list', putQ(db.unauth, arrayUnion(next), 'pk494none'), true);
+    await INV('#494 guest asks the first question on a packet with no list yet', putQ(db.unauth, arrayUnion(next), 'pk494old'), true);
+    await INV('#494 the 10th question goes', putQ(db.unauth, arrayUnion(next), 'pk494full'), true);
+    await NOQ('an 11th question', putQ(db.unauth, arrayUnion({ text: 'One more', t: T2 + 99 }), 'pk494full'));
+    await INV('#494 the builder who sent the link answers a question', putQ(db.builder, [answered, Object.assign({ a: '4417', at: T2 + 40 }, two[1])]), true);
+    await INV('#494 the other builder on the house answers one too', putQ(db.builder2, [answered, Object.assign({ a: 'Side gate', at: T2 + 41 }, two[1])]), true);
+
+    /* the page itself: the trade is typing a second question when the builder answers the first */
+    const readPage = () => getDoc(doc(db.builder, 'packets/pk494page')).then((s) => s.data());
+    const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+    let page = null, fail = null;
+    try {
+      page = await openPacketPage({ token: 'pk494page', db: testEnv.unauthenticatedContext().firestore(), FieldValue });
+      page.gpToggleAsk(); page.document.getElementById('gpQText').value = 'Which side is the drain?';
+      await putQ(db.builder, [answered], 'pk494page'); await nap(400);
+      page.gpSendQuestion();
+      for (let i = 0; i < 60 && (await readPage()).q.length < 2; i++) await nap(100);
+      page.gpAck();
+      for (let i = 0; i < 60 && !(await readPage()).work; i++) await nap(100);
+      page.gpConfirm();
+      for (let i = 0; i < 60 && !(await readPage()).resp; i++) await nap(100);
+    } catch (e) { fail = e; }
+    const onPacket = (why, ok) => INV('#494 the real page: ' + why, fail ? Promise.reject(fail) : readPage().then((g) => { if (!ok(g)) throw new Error(JSON.stringify({ q: g.q, work: g.work, resp: g.resp })); }), true);
+    await onPacket('the second question arrives and the answer to the first is still there [gap today]', (g) => g.q.length === 2 && g.q[0].a === 'The Delta one' && g.q[1].text === 'Which side is the drain?' && !('a' in g.q[1]));
+    await onPacket('its other answers are ones the rules take (the instructions and the dates)', (g) => !!(g.work && g.work.fp === 'sp1' && g.work.ack.at) && !!(g.resp && g.resp.status === 'confirmed'));
+    if (page) page.close();
   }
 
   /* ---------- report ---------- */

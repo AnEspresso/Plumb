@@ -28,7 +28,7 @@ const edited = (f) => Object.assign({}, f, { 'app/plumb.js': f['app/plumb.js'].r
 const APP_CHANGED = ['app/plumb.html', 'app/plumb.js', 'app/sw.js'];
 
 /* ---- which files count ---- */
-t('shipped app files are recognised', ['app/plumb.html', 'app/plumb.css', 'app/plumb.js', 'app/sw.js', 'app/p.html', 'app/p-es.js', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/tour-audio/a.mp3'].every(isShipped));
+t('shipped app files are recognised', ['app/plumb.html', 'app/plumb.css', 'app/plumb.js', 'app/sw.js', 'app/p.html', 'app/p.css', 'app/p-es.js', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/tour-audio/a.mp3'].every(isShipped));
 t('test and tooling files under app/ are not shipped', !['app/sim.js', 'app/qa.js', 'app/qa-smoke.js', 'app/breakit.js', 'app/moneyflows.js', 'app/dupdefs.js', 'app/subfilter.js', 'app/package.json', 'app/node_modules', 'app/qa-baseline/x.png', 'app/tour-kit/x.md', 'app/restore-2.319.0-full-site/plumb.html', 'scripts/a.js', 'README.md'].some(isShipped));
 
 t('app/index.html is not a shipped source file (the build makes it from plumb.html)', !isShipped('app/index.html'));

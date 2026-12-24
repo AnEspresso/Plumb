@@ -13,6 +13,7 @@ const SHELL = [
   STYLES,
   SCRIPT,
   'p.html',
+  'p.css',
   'p-es.js',
   '../tokens.css',
   'manifest.json',
@@ -74,14 +75,15 @@ self.addEventListener('fetch', e => {
   // never kept: a document's bytes or a download token must not sit on the phone for the next account.
   if (swNoCache(url)) return;
 
-  // Guest packet page is not the builder app shell. Never fall back to index.html.
-  if (url.origin === location.origin && url.pathname.endsWith('/p.html')) {
+  // Guest packet page (and its styles) is not the builder app shell. Never fall back to index.html.
+  const guest = url.origin === location.origin && ['p.html', 'p.css'].find(f => url.pathname.endsWith('/' + f));
+  if (guest) {
     e.respondWith(
       fetch(req, { cache: 'no-cache' }).then(res => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
         return res;
-      }).catch(async () => (await caches.match('p.html')) || new Response('This packet needs a connection.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }))
+      }).catch(async () => (await caches.match(guest)) || new Response('This packet needs a connection.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }))
     );
     return;
   }

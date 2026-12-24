@@ -11,14 +11,13 @@
      crew: the item record a signed-in crew's phone sends after I finished this (with a note and 3 photos)
      create, update: the packet a builder phone makes and later brings up to date, with 45 open items on the house
      line: the entry the packet page adds to punchDone, with a photo; copy: the item record a builder phone sends for it */
-const fs = require('fs');
-const path = require('path');
 const { JSDOM } = require('jsdom');
+const { packetSource } = require('../../app/appfile.js');
 const { boot, run } = require('./appclock.cjs');
 
 async function linePageWrites(packet, token) {
   let line = null;
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'p.html'), 'utf8');
+  const html = packetSource();
   const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'https://sim.test/p.html?packet=' + token, pretendToBeVisual: true,
     beforeParse(w) {
       w.matchMedia = () => ({ matches: false, addListener() {}, addEventListener() {} });
