@@ -13583,7 +13583,7 @@ function ledgerDetailHTML(p){
   if(bs.waiting>0.005)h+=`<div class="ld-sub"><span>Waiting on the homeowner</span><b>+${usd(bs.waiting)}</b></div>`;
   h+=`<div class="ld-sec">Credits</div>`;
   h+=credRows.length?credRows.map(liRow).join(''):`<div class="ld-empty">No credits on this build.</div>`;
-  h+=`<div class="ld-sub"><span>Total credits</span><b class="cr">${crs?'\u2212':''}${usd(crs)}</b></div>`;
+  h+=`<div class="ld-sub"><span>Total credits</span><b class="cr">\u2212${usd(crs)}</b></div>`;
   h+=`<div class="ld-tot"><span>Upgrades minus credits</span><b class="${net<0?'cr':''}">${net<0?'\u2212':''}${usd(net)}</b></div>`;
   h+=coLedgerHTML(bs,usd,'ld-sub')+drawLedgerHTML(bs,'ld-sub');
   h+=`<div class="ld-sub"><span>Invoiced</span><b>${fmtMoney(bs.billed)}</b></div>`;

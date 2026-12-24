@@ -6103,6 +6103,9 @@ await (async function(){
 
   /* 1 · money guard, as built */
   t('fixture is from 2.462.0 and covers 11 houses (10 examples + one using all five money keys), 1000+ figures',FX.version==='2.462.0'&&Object.keys(FX.houses).length===11&&nFig(FX.houses)>1000,FX.version+' '+nFig(FX.houses));
+  /* #508: the only figures added since: what is left of a part-paid invoice in Money's list, and the amount not yet invoiced on the
+     invoice card. Each is named with its house, screen, place and amount; every other figure must still be the 2.462.0 one. */
+  [['p1','money',68,'$600'],['p2','money',57,'$1,800'],['p2','billingCard',3,'$3,025'],['p5','billingCard',3,'$6,800'],['p6','money',55,'$2,400'],['p8','money',62,'$2,550'],['pa','money',57,'$1,800'],['pa','billingCard',3,'$580']].forEach(([h,k,at,fig])=>{FX.houses[h][k].splice(at,0,fig);});
   const m0=JSON.parse($2('__f2Money()'));const d0=cmp(m0,FX.houses);
   t('money guard (as built): every figure on builder, homeowner and crew screens = 2.462.0 ('+nFig(FX.houses)+' figures)',d0.length===0,d0[0]);
   $2("window.__demo=JSON.parse(JSON.stringify(state.projects));true");
