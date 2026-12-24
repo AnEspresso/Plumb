@@ -11,6 +11,8 @@
 'use strict';
 const { FieldValue } = require('firebase-admin/firestore');
 const { logWarning } = require('./logError');
+const qbo = require('./qbo');
+const { eraseHouseLinks } = require('./packetRetire');
 
 /* Live members map shape is members[uid]='builder'|'sub'|'client' (strings);
    an older object shape {role:...} is tolerated — same posture as requireBuilder. */
@@ -68,7 +70,7 @@ async function deleteCollectionDocs(db, collRef, pageSize) {
 /* Destroy one site the user builds: tombstone first (other live devices drop
    it through the existing deleted-flag pathway), then every subcollection
    (enumerated, not hardcoded — survives new record types), Storage files under
-   the site's prefix, then the doc itself. */
+   the site's prefix, its closed crew links (#519), then the doc itself. */
 async function cascadeSite(db, bucket, doc, onFail) {
   const fail = onFail || (() => {});
   const data = doc.data() || {};
@@ -81,6 +83,7 @@ async function cascadeSite(db, bucket, doc, onFail) {
     try { await bucket.deleteFiles({ prefix: (data.mode || 'live') + '/sites/' + doc.id + '/' }); }
     catch (e) { fail('storage files', e); /* best-effort: files without a live site doc are unreachable via rules */ }
   }
+  await eraseHouseLinks(db, doc.id);   /* a failure leaves the house doc, so the next run finishes it */
   await doc.ref.delete();
 }
 
@@ -113,6 +116,24 @@ async function companyQb(db, uid, siteDocs) {
     } catch (e) { logWarning('deleteAccount', 'company-quickbooks-lookup', { step: 'company' }); }   /* left as it is */
   }
   return out;
+}
+
+/* #519: end a QuickBooks connection the way Disconnect does: revoked at Intuit (best effort), then deleted either way.
+   Revoking ends every SitePlumb connection to that QuickBooks company, so when one that is not going (key not in `going`)
+   uses the same company, or that cannot be checked, the tokens are only deleted. */
+async function endQb(db, key, going) {
+  const ref = db.collection('qb').doc(key);
+  const s = await ref.get();
+  if (!s.exists) return;
+  const t = s.data() || {};
+  let shared = true;
+  try {
+    const same = await db.collection('qb').where('realmId', '==', String(t.realmId || '')).get();
+    shared = same.docs.some(d => !going.includes(d.id) && !!(d.data() || {}).refreshToken);
+  } catch (e) { logWarning('deleteAccount', 'quickbooks-shared-lookup'); }
+  if (shared) { await ref.delete(); return; }
+  const r = await qbo.disconnect(db, key);
+  if (t.refreshToken && !r.revoked) logWarning('deleteAccount', 'quickbooks-not-revoked');
 }
 
 async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, hooks) {
@@ -165,11 +186,23 @@ async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, ho
     await d.ref.update(stripPatch(uid));
   }
 
-  /* 3 · QuickBooks tokens: this login's own (from before MB9), and MB9 company connections (see companyQb) */
-  try { await db.collection('qb').doc(uid).delete(); } catch (e) { fail('quickbooks tokens')(e); }
+  /* 2b · #519: the crew list and team invites of a company this was the last builder of (read before step 3 takes them off
+          it). The record stays (without them): the rules let anyone create a missing company id, and that would open the
+          old company's Stripe page to them. */
+  try {
+    for (const d of (await db.collection('orgs').where('members.' + uid, '==', 'builder').get()).docs) {
+      const m = (d.data() || {}).members || {};
+      if (!Object.keys(m).some(u => u !== uid && m[u] === 'builder')) await d.ref.update({ prefs: FieldValue.delete(), teamInvites: FieldValue.delete() });
+    }
+  } catch (e) { fail('company crew list')(e); }
+
+  /* 3 · QuickBooks: this login's own connection (from before MB9), and MB9 company connections (see companyQb).
+        #519: revoked at Intuit too (endQb), not only forgotten here */
+  const qbGoing = [uid].concat(qbCo.filter(c => c.drop).map(c => c.orgId));
+  try { await endQb(db, uid, qbGoing); } catch (e) { fail('quickbooks tokens')(e); }
   for (const c of qbCo) {
     try {
-      if (c.drop) await db.collection('qb').doc(c.orgId).delete();
+      if (c.drop) await endQb(db, c.orgId, qbGoing);
       else if (c.mine) await db.collection('qb').doc(c.orgId).update({ connectedByUid: FieldValue.delete(), connectedByName: FieldValue.delete() });
     } catch (e) { fail('company quickbooks (' + c.orgId + ')')(e); }
     /* they leave the company record too, so the next person who leaves is counted right */

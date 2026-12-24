@@ -7,6 +7,8 @@
 'use strict';
 
 const WHY = 'deleted-house';
+/* #519: the house is kept read-only for 90 days, but its builder closed their account, so nobody could cancel its links */
+const WHY_LEFT = 'builder-left';
 
 function isTombstone(site) {
   return !!(site && (site.deleted || (site.meta && site.meta.deleted)));
@@ -27,20 +29,28 @@ function alreadyClosed(p, now) {
   return p.revoked === true && p.siteDeleted === true && typeof p.expires === 'number' && p.expires < now;
 }
 
-function closeFields(now) {
-  return { revoked: true, siteDeleted: true, expires: now - 1, retiredAt: now, retiredWhy: WHY };
+function closeFields(now, why) {
+  return { revoked: true, siteDeleted: true, expires: now - 1, retiredAt: now, retiredWhy: why || WHY };
 }
 
-async function closeHouseLinks(db, siteId, now) {
+async function closeHouseLinks(db, siteId, now, why) {
   const snap = await db.collection('packets').where('siteId', '==', String(siteId)).get();
   const out = { closed: 0, already: 0 };
   for (const d of snap.docs) {
     const p = d.data() || {};
     if (alreadyClosed(p, now)) { out.already++; continue; }
-    await d.ref.update(closeFields(now));
+    await d.ref.update(closeFields(now, why));
     out.closed++;
   }
   return out;
+}
+
+/* #519: the house is being erased for good, so its (already closed) links go too: they carry the address, the notes and
+   any gate code a builder put in them */
+async function eraseHouseLinks(db, siteId) {
+  const snap = await db.collection('packets').where('siteId', '==', String(siteId)).get();
+  for (const d of snap.docs) await d.ref.delete();
+  return snap.docs.length;
 }
 
 /* sites/{siteId} written: null unless this write deleted the house */
@@ -60,4 +70,4 @@ async function onPacketCreated(db, ref, packet, now) {
   return 'closed';
 }
 
-module.exports = { isTombstone, houseGone, houseJustDeleted, closeHouseLinks, onHouseWrite, onPacketCreated };
+module.exports = { WHY_LEFT, isTombstone, houseGone, houseJustDeleted, closeHouseLinks, eraseHouseLinks, onHouseWrite, onPacketCreated };

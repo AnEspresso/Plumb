@@ -106,6 +106,24 @@ t('the Privacy Policy names Stripe, which the server calls for plans', /api\.str
 const keep = Number((/RETIRE_DAYS\s*=\s*(\d+)/.exec(read('functions/lib/houseRetire.js')) || [])[1]);
 t('the Privacy Policy gives the days a closed account\'s houses stay readable', keep > 0 && PRIV.includes(keep + ' days'), 'server keeps them ' + keep + ' days');
 
+/* #519: the Terms and the Privacy Policy say what the code does. Each pair below reads the code first, then the page. */
+const TERMS = read('app/terms.html'), T = words(TERMS), P = words(PRIV), FN = read('functions/index.js');
+const effective = (h) => (/Effective ([A-Z][a-z]+ \d{1,2}, \d{4})/.exec(h) || [])[1];
+const noticeDay = (/function termsAt\(\)\{return '([\d-]+)';\}/.exec(APP) || [])[1];
+t('the Terms, the Privacy Policy and the in-app notice share one effective date', !!effective(T) && effective(T) === effective(P) && new Date(effective(T) + ' UTC').toISOString().slice(0, 10) === noticeDay, [effective(T), effective(P), noticeDay].join(' | '));
+t('the app has one notice for both, not a second one for privacy', !/PRIVACY_REV|privacyNoteS/.test(APP));
+const sender = (/RECEIPT_FROM \|\| 'SitePlumb <([^>]+)>'/.exec(FN) || [])[1];
+t('the Privacy Policy names who sends the server emails, and the address they come from', /resendSender\(/.test(FN) && /\bResend\b/.test(P) && !!sender && P.includes(sender), sender);
+[['clearbit.com', 'Clearbit'], ['r.jina.ai', 'Jina AI'], ['api.allorigins.win', 'AllOrigins'], ['places.googleapis.com', 'Google Places'], ['open-meteo.com', 'Open-Meteo']].forEach(([host, name]) =>
+  t('the Privacy Policy names ' + name + ' exactly while the app calls it', APP.includes(host) === P.includes(name), 'app calls it: ' + APP.includes(host)));
+const wrongLegal = (w) => [/no money moves|money never moves/i, /does not process payments/i, /always requires both/i, /never sees (?:your|the) card number/i, /permanently removes the job sites/i].filter((r) => r.test(w)).map(String);
+[['app/terms.html', T], ['app/privacy.html', P]].forEach(([f, w]) => t(f + ': no line the code contradicts', !wrongLegal(w).length, wrongLegal(w).join(' ')));
+t('that rule catches the lines the pages had', wrongLegal('SitePlumb does not process payments, no money moves through SitePlumb. Access always requires both a sign-in and membership. SitePlumb never sees the card number. It permanently removes the job sites they own.').length === 5);
+t('the Terms say the plan renews until canceled, and the way to cancel is the one the app shows', /renews automatically every month until you cancel/.test(T) && /cancel:'To cancel, email support@siteplumb\.com'/.test(APP) && /Email support@siteplumb\.com before your next billing date/.test(T) && T.includes('open Settings, then Your plan') && /row:'Your plan'/.test(APP));
+t('the Terms give the same days a closed account\'s houses stay readable', keep > 0 && T.includes(keep + ' days'));
+t('the Terms keep fees already owed alive after the end', T.includes('Sections 4, 8 (for amounts already owed), and 10 through 14 survive termination.'));
+t('a closed account\'s codes and links are shut on the server, as the Privacy Policy says', /await shutDoors\(/.test(read('functions/lib/houseRetire.js')) && /every crew link for those houses stops opening/.test(P));
+
 /* ── one price, one set of pages ── */
 const price = (/The price is (\$\d+) a month per company/.exec(read('app/terms.html')) || [])[1];
 PAGES.forEach((f) => { const wrong = [...words(read(f)).matchAll(/(\$\d+)(?=\s*(?:a month|\/month))/g)].filter((m) => m[1] !== price); t(f + ': any monthly price is the one in the Terms (' + price + ')', !!price && !wrong.length, wrong.map((m) => m[0]).join(' ')); });

@@ -5,6 +5,8 @@
        at, purgeAt }. The rules already lock every builder and crew write, every new code and every upload on a house
        whose bill says open false (Billing PR 1), and no phone can change bill. org is null, so a billing restamp
        (which only touches houses stamped for its own company) can never open it again.
+       #519: the saved gate or lockbox code (docs/site-access) is removed and every texted crew link of the house is
+       closed first. With the builder gone, nobody could change the code or cancel a link for the 90 days.
        A server-only record retired/{siteId} keeps the purge date and the builder's email (never on the house doc,
        which every member reads). No rule matches retired or retiredLinks, so phones can neither read nor write them.
      - sweepRetired (once a day): 30 and 7 days before the purge it emails the builder (PDF and JSON backup links)
@@ -34,14 +36,23 @@ function roleOf(members, uid) {
   return String(typeof m === 'string' ? m : (m.role || '')).toLowerCase();
 }
 
+/* #519: the whole Getting in record goes (codes are often typed in its note, and its phone number is usually the builder's),
+   and every texted link closes, whoever made it. Safe to run twice. */
+async function shutDoors(db, siteRef, siteId, now) {
+  const links = require('./packetRetire');
+  await siteRef.collection('docs').doc('site-access').delete();
+  await links.closeHouseLinks(db, siteId, now, links.WHY_LEFT);
+}
+
 /* ── account delete: keep the house, read-only, for 90 days ── */
 async function retireSite(db, doc, uid, info, now) {
   const { stripPatch } = require('./deleteAccount');
   const data = doc.data() || {};
   const purgeAt = now + RETIRE_DAYS * DAY_MS;
   const me = (((data.meta || {}).memberInfo) || {})[uid] || {};
+  await shutDoors(db, doc.ref, doc.id, now);   /* first: a failure stops the delete while the builder is still on the house, so the next try finds it */
   await db.collection(RETIRED).doc(doc.id).set({
-    siteId: doc.id, street: houseName(data, doc.id).slice(0, 200), at: now, purgeAt,
+    siteId: doc.id, street: houseName(data, doc.id).slice(0, 200), at: now, purgeAt, shutAt: now,
     builderUid: uid, builderEmail: String((info && info.email) || '').slice(0, 320), builderName: String(me.name || '').slice(0, 120),
   }, { merge: true });
   await doc.ref.update(Object.assign(stripPatch(uid), { bill: { org: null, open: false, retired: true, at: now, purgeAt } }));
@@ -308,11 +319,26 @@ async function purgeOne(db, d, r) {
   return erase;
 }
 
+/* #519: a house kept before shutDoors existed (its record has no shutAt) is closed up on the next daily check, once. */
+async function shutOld(db, d, now) {
+  const failed = [];
+  for (const r of (await db.collection(RETIRED).get()).docs) {
+    if ((r.data() || {}).shutAt) continue;
+    try {
+      const s = await db.collection('sites').doc(r.id).get();
+      if (!s.exists || !((s.data() || {}).bill || {}).retired) continue;
+      await shutDoors(db, s.ref, r.id, now);
+      await r.ref.update({ shutAt: now });
+    } catch (e) { failed.push(r.id); report(d, { siteId: r.id, step: 'close links and codes', error: errText(e) }); }
+  }
+  return failed;
+}
+
 /* Once a day. Every house is tried; a failure is reported at the end so the run is retried (claims stop repeats). */
 async function sweepRetired(db, deps, now) {
   const d = deps || {};
   const snap = await db.collection(RETIRED).where('purgeAt', '<=', now + REMIND_DAYS[0] * DAY_MS).get();
-  const out = { purged: [], reminded: [], failed: [] };
+  const out = { purged: [], reminded: [], failed: await shutOld(db, d, now) };
   for (const r of snap.docs) {
     const x = r.data() || {};
     try {
