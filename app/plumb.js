@@ -1898,7 +1898,8 @@ function renderLogBoard(){
   el.innerHTML=logBoardHTML(P(),false);
 }
 function renderDayLog(){renderLogBoard();}
-function renderAll(){if(!P()){try{updateHeader();}catch(e){}return;}renderLogBoard();renderPhotos();renderIssues();renderDocs();renderBuild();renderSelections();}
+/* #493: the house page in <main> is the builder's. A crew or homeowner has their own screens, so it is never painted for them. */
+function renderAll(){if(!P()){try{updateHeader();}catch(e){}return;}const role=(state.session||{}).role;if(role==='client'||role==='subs')return;renderLogBoard();renderPhotos();renderIssues();renderDocs();renderBuild();renderSelections();}
 let _nextExpanded=false,_nextCands=[],_nextPid=null,_nextSort='soonest',_nextForce=false;
 function openNextSite(pid){_nextExpanded=false;_nextForce=false;_nextPid=(pid!=null?pid:(P()&&P().id));renderNext();document.getElementById('nextScrim').classList.add('show');}
 function setNextSort(s){_nextSort=s;_nextExpanded=false;renderNext();}
@@ -5882,8 +5883,9 @@ function _nyIssues(projs){
       go:`nyBookSub('${o.pid}','${String(o.sub).replace(/'/g,'')}')`});
   });
   (projs||[]).forEach(function(p){
+    const unanswered=_nyHomeownerItems(p);   /* #493: already listed above as Homeowner wrote you, so not counted twice */
     (p.items||[]).forEach(function(it){
-      if(!it.issue||it.status==='done'||it.status==='closed')return;
+      if(!it.issue||it.status==='done'||it.status==='closed'||unanswered.indexOf(it)>=0)return;
       const kn=(typeof FIELD_KINDS!=='undefined'&&FIELD_KINDS.find(function(k){return k.id===it.fieldKind;}))||null;
       const kind=punchStateOf(it)==='ready'?'Ready for your check':(kn?kn.n:(it.area||'Open item'));   /* #456: a trade says it is finished */
       issues.push({kind:kind,pid:p.id,site:p.street||p.name||'',trade:'',pri:0,lvl:'warn',ts:it.t||today,

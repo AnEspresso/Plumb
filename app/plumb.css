@@ -3546,6 +3546,8 @@ body.shell .lgb .tag{font-size:var(--t-xs);font-weight:700;background:var(--ov-t
 body.shell .lgb .tag.area,body.shell .lgb .tag.ho{color:var(--oak-ink);}
 body.shell .lgb .tag.share{background:#fff;border-color:var(--ov-edge);padding:3px 9px;color:var(--ink-2);}
 body.shell .lgb .when,body.shell .lgb .status{font-size:var(--t-xs);}
+/* #493: the builder's header, house page and bottom bar are never part of a crew or homeowner screen, at any width. */
+body.shell .device > header,body.shell .device > main,body.shell .device > nav{display:none;}
 /* Visual Wave 1 (S13): on a desktop the crew, homeowner and calendar screens keep one readable column, centred, like the builder book and the packet page. A phone is unchanged. */
 @media(min-width:900px){
   body.shell #subview,body.shell #clientview,body.shell #calview{left:0;right:0;margin:0 auto;max-width:720px;width:100%;box-sizing:border-box;border-left:1px solid var(--line);border-right:1px solid var(--line);}
