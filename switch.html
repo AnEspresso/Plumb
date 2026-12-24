@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-<!-- NAME IS A VARIABLE: see the note at the top of index.html. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -19,173 +18,114 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,700&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Hanken+Grotesk:wght@400..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=how8">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,700&family=Hanken+Grotesk:wght@400..700&family=Source+Serif+4:ital,opsz,wght@0,8..60,300..700;1,8..60,300..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css?v=9">
 <style>
-  .prose{max-width:66ch;}
-  .prose p{color:var(--ink-2);font-size:17px;margin:0 0 20px;}
-  .prose h2{font-size:24px;margin:38px 0 12px;}
-  .prose ul{margin:0 0 20px;padding-left:22px;color:var(--ink-2);}
-  .prose li{margin:0 0 9px;}
-  .callout{
-    border-left:3px solid var(--oak);background:var(--surface);padding:20px 22px;
-    border-radius:0 var(--r-sm) var(--r-sm) 0;margin:0 0 26px;
-  }
-  .callout p{margin:0;font-size:16px;color:var(--ink-2);}
-  .cmp-title{font-size:24px;margin:38px 0 16px;}
-  .compare{width:100%;border-collapse:collapse;margin:4px 0 0;font-size:14.5px;line-height:1.3;}
-  .compare th,.compare td{text-align:left;padding:11px 10px 11px 0;border-bottom:1px solid var(--line);vertical-align:middle;}
-  .compare th{
-    position:sticky;top:66px;z-index:3;
-    background:var(--surface);
-    font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:700;
-    padding-top:12px;padding-bottom:10px;
-    box-shadow:0 1px 0 var(--line);
-  }
-  .compare th.sp{
-    text-transform:none;letter-spacing:-.015em;
-    font-family:'Fraunces',Georgia,serif;font-size:18px;font-weight:700;color:var(--ink);
-  }
-  .compare th.sp .dot{
-    display:inline-block;width:7px;height:7px;border-radius:50%;
-    background:var(--oak);margin-right:6px;vertical-align:middle;transform:translateY(-1px);
-  }
-  .compare td:first-child,.compare th:first-child{width:34%;font-weight:650;color:var(--ink);padding-right:12px;}
-  .compare td:nth-child(2),.compare td:nth-child(3){width:33%;}
-  .compare .yes{color:var(--sage-ink);font-weight:700;}
-  .compare .here{color:var(--ink);font-weight:600;}
-  .compare .there{color:var(--ink-2);font-weight:500;}
-  .compare .pain{color:var(--clay-ink);font-weight:600;}
-  .compare sup{font-size:10px;font-weight:700;}
-  .table-notes{display:grid;gap:6px;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line);}
-  .table-notes p{margin:0;font-size:12.5px;color:var(--ink-3);line-height:1.45;padding-left:1.1em;text-indent:-1.1em;}
-  .table-notes a{color:var(--ink-2);}
-  @media(max-width:640px){
-    .compare{font-size:13.5px;}
-    .compare th,.compare td{padding:9px 8px 9px 0;}
-    .compare td:first-child,.compare th:first-child{width:32%;}
-  }
+.prose{display:grid;gap:clamp(48px,5vw,76px)}
+.prose h3{font:400 clamp(26px,2.4vw,34px)/1.2 var(--f-serif);letter-spacing:-.018em}
+.prose p{color:#544E44;max-width:36em;margin-top:14px}
+.note{border-left:3px solid var(--oak);padding:4px 0 4px 22px}
+.note p{margin:0}
+/* side by side: a table on a desktop, one stacked block per line on a phone */
+.compare{width:100%;border-collapse:collapse;margin-top:clamp(36px,4.4vw,64px)}
+.compare thead td{padding:0;border-bottom:1.3px solid var(--ink)}
+.compare thead th{font:500 23px/1.2 var(--f-serif);text-align:left;padding:0 18px 16px 0;border-bottom:1.3px solid var(--ink);letter-spacing:-.01em}
+.compare tbody th{font-weight:600;text-align:left;font-size:17px;padding:16px 18px 16px 0;border-bottom:1px solid var(--rule);width:26%;line-height:1.4}
+.compare td{font-size:17px;line-height:1.4;padding:16px 18px 16px 0;border-bottom:1px solid var(--rule);width:37%;color:var(--ink-2)}
+.compare td.us{color:var(--ink)}
+.notes{display:grid;gap:8px;margin-top:26px;max-width:52em}
+.notes a{text-underline-offset:3px}
+@media(max-width:760px){
+  .compare,.compare tbody,.compare tr,.compare tbody th{display:block;width:auto}
+  .compare thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .compare tr{border-top:1.3px solid var(--ink);padding:16px 0 18px}
+  .compare tbody th{border:0;padding:0 0 8px;font:500 23px/1.25 var(--f-serif)}
+  .compare td{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px;border:0;padding:5px 0;width:auto}
+  .compare td:before{content:attr(data-r);color:var(--ink-2);font-size:16px}
+}
 </style>
 </head>
 <body>
-
-<header class="nav" id="nav">
-  <div class="wrap nav-in">
-    <a class="brand" href="/"><span class="dot"></span><b class="wm">SitePlumb</b><span class="tag">true to the build</span></a>
-    <a class="lnk hide-s" href="/">Home</a>
-    <a class="lnk hide-s" href="/homeowners.html">For homeowners</a>
-    <a class="btn sm" href="/app/">Open the app</a>
-  </div>
-</header>
+<script>document.documentElement.classList.add('js')</script>
+<header><div class="mast">
+  <a class="wm" href="/"><i></i>SitePlumb</a>
+  <a class="n" href="/#house">The house</a><a class="n" href="/#who">Who sees what</a><a class="n" href="/#price">Price</a><a class="n in" href="/app/">Sign in</a>
+  <a class="btn" href="/app/?demo=1"><span class="l">Open the example build</span><span class="s">See example</span></a>
+</div></header>
 <main id="main">
 
-<section class="s" style="padding-top:56px">
-  <div class="wrap">
-    <p class="eyebrow">If you are being moved off CoConstruct</p>
-    <h1 class="page-h" style="max-width:24ch;text-wrap:balance">Buildertrend is not the only option.</h1>
-    <p class="sub">
-      CoConstruct says its “transition to Buildertrend is entering its final phase” (coconstruct.com, as of October 2026). You picked CoConstruct because it was built for custom homes. The client picks every finish. That is still the job. This page is for builders who want to keep that, without a bigger suite.
-    </p>
-    <div class="hero-cta">
-      <a class="btn" href="/app/?demo=1">Open the example build</a>
-      <a class="btn ghost" href="#talk">Talk to me first</a>
+<section class="top">
+  <h1>Buildertrend is not the only option.</h1>
+  <p class="sub">CoConstruct says its “transition to Buildertrend is entering its final phase” (coconstruct.com, December 2026). You picked CoConstruct because it was built for custom homes, where the client picks every finish. That is still the job. This page is for builders who want to keep that, without a bigger suite.</p>
+  <div class="act"><a class="btn" href="/app/?demo=1">Open the example build</a><a class="lk" href="#talk">Talk to me first</a></div>
+</section>
+
+<section class="s-b stone">
+  <div class="prose">
+    <div class="note rv"><p>Buildertrend is a strong product. If you run thirty-plus homes with office staff, it may fit better. This page is for shops where that is too much.</p></div>
+    <div class="two">
+      <div class="rv"><h2>What carries over</h2>
+        <ul class="facts">
+          <li><b>Selections.</b> Allowance, real price, the difference, and a dated yes from the homeowner.</li>
+          <li><b>A real homeowner login.</b> The homeowner’s house only. Photos you chose. Decisions you need. Not a PDF.</li>
+          <li><b>Daily notes with photos</b> that file by date and house.</li>
+          <li><b>Budget, contracted, paid.</b> Invoices. Paid costs to QuickBooks Online when you want them there.</li>
+        </ul></div>
+      <div class="rv"><h2>What does not</h2>
+        <ul class="facts">
+          <li><b>Estimating and bidding.</b> SitePlumb leaves these to others. If you estimate in CoConstruct today, you will need another place for that.</li>
+          <li><b>Time tracking and payroll hours.</b> The same.</li>
+          <li><b>Bulk import.</b> There is none yet. Jobs in flight come over by hand. Email first and I will say if it is worth it.</li>
+        </ul></div>
     </div>
   </div>
 </section>
 
-<section class="s tint">
-  <div class="wrap">
-    <div class="prose">
-    <div class="callout">
-      <p>Buildertrend is a strong product. If you run thirty-plus homes with office staff, it may fit better. This page is for shops where that is too much.</p>
-    </div>
-
-    <h2>What usually goes wrong</h2>
-    <p>Two things. The price jumps once it is tied to how much you build. And the software is wider — more to set up, more to learn. That helps a big office. It taxes a small one.</p>
-    <p>If Buildertrend already fits, stay. Read this only if the quote hurt, or the tool feels heavier than the job.</p>
-
-    <h2>What carries over</h2>
-    <ul>
-      <li><b>Selections.</b> Allowance, real price, the upcharge, a dated yes from the client. This is treated with care here.</li>
-      <li><b>A real homeowner login.</b> The homeowner’s house only. Photos you chose. Decisions you need. Not a PDF.</li>
-      <li><b>Daily notes with photos</b> that file by date and area.</li>
-      <li><b>Budget, committed, spent.</b> Invoices. Paid costs to QuickBooks when you want them to.</li>
-    </ul>
-
-    <h2>What does not</h2>
-    <ul>
-      <li><b>Estimating and bidding.</b> Not yet. If you estimate in CoConstruct today, you will need another place for that.</li>
-      <li><b>Time tracking and payroll hours.</b> Not yet.</li>
-      <li><b>Bulk import.</b> Not yet. Jobs in flight come over by hand. Email first and I will say if it is worth it.</li>
-    </ul>
-
-    </div>
-    <h2 class="cmp-title">Side by side</h2>
-    <table class="compare">
-      <thead>
-        <tr><th>&nbsp;</th><th class="sp"><span class="dot"></span>SitePlumb</th><th>The big suites</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>Selections</td><td class="yes">Core feature</td><td class="there">Included</td></tr>
-        <tr><td>Homeowner login</td><td class="yes">Core feature</td><td class="there">Included</td></tr>
-        <tr><td>Field Notes</td><td class="yes">Core feature</td><td class="there">Daily logs</td></tr>
-        <tr><td>Notes and photos with no signal</td><td class="yes">Yes. Invoices and approvals wait for signal</td><td class="pain">Needs a connection</td></tr>
-        <tr><td>Estimating</td><td class="here">Not yet<sup>2</sup></td><td class="there">Often a higher quote</td></tr>
-        <tr><td>Time tracking</td><td class="here">Not yet<sup>3</sup></td><td class="there">Additional onboarding</td></tr>
-        <tr><td>Data import</td><td class="here">Next house by hand</td><td class="pain">Weeks of cleanup</td></tr>
-        <tr><td>Support</td><td class="yes">Someone answers</td><td class="pain">A ticket queue</td></tr>
-        <tr><td>Setup</td><td class="yes">One Zoom call</td><td class="pain">Weeks, then a bill</td></tr>
-        <tr><td>Price</td><td class="yes">$99/month per builder<sup>1</sup></td><td class="pain">Quoted on volume</td></tr>
-      </tbody>
-    </table>
-    <div class="table-notes">
-      <p><sup>1</sup> One price per builder, billed monthly. Your first house is free. Your crews and homeowners never pay. Cancel any time. Details in <a href="/app/terms.html">Terms</a>.</p>
-      <p><sup>2</sup> Estimating and takeoff are not built yet. Budgets start once you have the job. Details in <a href="/app/terms.html">Terms</a>.</p>
-      <p><sup>3</sup> Time tracking is not built yet. Other tools do this. Details in <a href="/app/terms.html">Terms</a>.</p>
-      <p>Buildertrend does not post a price. The company quotes on volume. Official page: <a href="https://buildertrend.com/pricing/" rel="noopener">buildertrend.com/pricing</a>.</p>
-    </div>
-
-    <div class="prose">
-    <h2>The honest recommendation</h2>
-    <p>Do not move a job that is halfway through. Put the next house in. Run both for a month. Keep the old system open until you stop checking it. If the homeowner side does not save you a talk a week, walk away.</p>
-    </div>
+<section class="s-b">
+  <h2 class="rv">Side by side</h2>
+  <table class="compare">
+    <thead><tr><td></td><th scope="col">SitePlumb</th><th scope="col">Buildertrend</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Selections</th><td class="us" data-r="SitePlumb">Core feature</td><td data-r="Buildertrend">Included</td></tr>
+      <tr><th scope="row">Homeowner login</th><td class="us" data-r="SitePlumb">Core feature</td><td data-r="Buildertrend">Included, as a client portal</td></tr>
+      <tr><th scope="row">Job notes</th><td class="us" data-r="SitePlumb">Field Notes, in three taps</td><td data-r="Buildertrend">Daily logs</td></tr>
+      <tr><th scope="row">Notes and photos with no signal</th><td class="us" data-r="SitePlumb">Yes. Invoices and approvals wait for signal</td><td data-r="Buildertrend">Daily logs and the time clock</td></tr>
+      <tr><th scope="row">Estimating</th><td class="us" data-r="SitePlumb">No. Keep the tool you use</td><td data-r="Buildertrend">Included</td></tr>
+      <tr><th scope="row">Time tracking</th><td class="us" data-r="SitePlumb">No. Keep the tool you use</td><td data-r="Buildertrend">Included</td></tr>
+      <tr><th scope="row">Moving your jobs</th><td class="us" data-r="SitePlumb">By hand, starting with your next house</td><td data-r="Buildertrend">Their team guides the move</td></tr>
+      <tr><th scope="row">Support</th><td class="us" data-r="SitePlumb">The person who builds it answers</td><td data-r="Buildertrend">Help center, training and an account manager</td></tr>
+      <tr><th scope="row">Setup</th><td class="us" data-r="SitePlumb">One free video call</td><td data-r="Buildertrend">Guided onboarding, about 12 weeks</td></tr>
+      <tr><th scope="row">Price</th><td class="us" data-r="SitePlumb">$99 a month per builder. First house free</td><td data-r="Buildertrend">By quote, after a call</td></tr>
+    </tbody>
+  </table>
+  <div class="notes">
+    <p class="fine">SitePlumb is one price per builder, billed monthly. Your crews and homeowners never pay. Cancel any time. Details in the <a href="/app/terms.html">Terms</a>.</p>
+    <p class="fine">Buildertrend details are from its own site and help center, December 2026. It does not post a price: see <a href="https://buildertrend.com/pricing/" rel="noopener">buildertrend.com/pricing</a>.</p>
   </div>
 </section>
 
-<section class="s" id="talk">
-  <div class="wrap">
-    <div class="cta-box">
-      <p class="eyebrow">Before you commit either way</p>
-      <h2>Tell me what you are moving.</h2>
-      <p>How many homes, how far along, and what you cannot live without. If this is the wrong fit I will say so.</p>
-      <div class="mailrow">
-        <a class="btn" href="mailto:hello@siteplumb.com?subject=Leaving%20CoConstruct">Email me</a>
-        <a class="btn ghost" href="/app/?demo=1">Open the example build</a>
-      </div>
-    </div>
-  </div>
+<section class="s-b stone">
+  <h2 class="rv">The honest recommendation</h2>
+  <p class="sub rv">Do not move a job that is halfway through. Put the next house in. Run both for a month. Keep the old system open until you stop checking it. If the homeowner side does not save you a talk a week, walk away.</p>
+</section>
+
+<section class="s-b" id="talk">
+  <h2 class="rv">Tell me what you are moving.</h2>
+  <p class="sub rv">How many homes, how far along, and what you cannot live without. If this is the wrong fit I will say so.</p>
+  <div class="act rv"><a class="btn" href="mailto:hello@siteplumb.com?subject=Leaving%20CoConstruct">Email me</a><a class="lk" href="/app/?demo=1">Open the example build</a></div>
 </section>
 </main>
-
-<footer>
-  <div class="wrap site-foot">
-    <nav class="foot-pills" aria-label="Site">
-      <a href="/">Home</a>
-      <a href="/homeowners.html">For homeowners</a>
-      <a href="/switch.html" aria-current="page">Leaving CoConstruct</a>
-    </nav>
-    <div class="foot-legal">
-      <a class="priv" href="/app/privacy.html">Privacy</a>
-      <a class="brand" href="/"><span class="dot"></span><b class="wm">SitePlumb</b></a>
-      <a class="terms" href="/app/terms.html">Terms</a>
-    </div>
-    <p class="foot-copy">© 2026</p>
-  </div>
-</footer>
-
+<footer><a class="wm" href="/"><i></i>SitePlumb</a><a href="/app/">Sign in</a><a href="/pitch-a.html">How it works</a><a href="/homeowners.html">For homeowners</a><a href="/switch.html" aria-current="page">Leaving CoConstruct</a><a href="/app/privacy.html">Privacy</a><a href="/app/terms.html">Terms</a><span>© 2026</span></footer>
 <script>
 (function(){try{if(window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true)location.replace('/app/');}catch(e){}})();
-(function(){var n=document.getElementById('nav');var f=function(){n.classList.toggle('stuck',window.scrollY>10);};addEventListener('scroll',f,{passive:true});f();})();
+</script>
+<script>
+(function(){
+  var els=[].slice.call(document.querySelectorAll('.rv'));
+  if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches){els.forEach(function(e){e.classList.add('in')});return;}
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -8% 0px'});
+  els.forEach(function(e){io.observe(e)});
+})();
 </script>
 </body>
 </html>

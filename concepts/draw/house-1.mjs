@@ -143,9 +143,9 @@ export default {
   ],
   parts: [
     { id: 'w', at: [204, 217], label: 'Windows', r: 'Whole House', c: 'Windows', i: 'Black-clad casement', pl: 'Price', p: '+$1,525.00', al: 'Homeowner', a: 'Approved', s: 'Installed', k: 5 },
-    { id: 'r', at: [535, 165], label: 'Porch roof', r: 'Front Porch', c: 'Roofer’s packet', i: 'Standing seam, 16 inch, matte bronze', pl: 'Dates', p: 'Jan 11 to 13', al: 'Roofer', a: 'Dates work', s: 'What the crew sees', t: 'Specs and dates. No prices.' },
+    { id: 'r', at: [535, 165], label: 'Porch roof', r: 'Front Porch', c: 'Roofer’s packet', i: 'Standing seam, 16 inch, matte bronze', pl: 'Dates', p: 'Jan 11 – Jan 13', when: '12:14', al: 'Roofer', a: 'Dates work', s: 'What the crew sees', t: 'Specs and dates. No prices.' },
     { id: 'd', at: [385, 40], label: 'Front door', r: 'Entry', c: 'Front door', i: 'White oak and glass, 8 foot', pl: 'Price', p: '+$2,850.00', al: 'Homeowner', a: 'Needs an answer', s: 'Selected', k: 2 },
-    { id: 'c', at: [687, 270], label: 'Chimney', r: 'Chimney', c: 'Field note', i: 'Flashing in, cap set, ready for photos', pl: 'Logged', p: 'Dec 18', al: 'Homeowner', a: 'Shared', s: 'Filed under', t: 'House log' },
+    { id: 'c', at: [687, 270], label: 'Chimney', r: 'Chimney', c: 'Field note', i: 'Flashing in, cap set, ready for photos', pl: 'Logged', p: 'Dec 18', when: '-4', al: 'Homeowner', a: 'Shared', s: 'Filed under', t: 'House log' },
     { id: 's', at: [118, 14], label: 'Exterior stone', r: 'Exterior', c: 'Stone', i: 'Ledgestone, buff blend', pl: 'Allowance', p: '$9,000.00', al: 'Picked', a: '$8,640.00', s: 'Ordered', k: 3 },
   ],
 };

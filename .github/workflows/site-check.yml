@@ -11,6 +11,8 @@ on:
     paths:
       - '*.html'
       - 'site.css'
+      - 'phone.css'
+      - 'dates.js'
       - 'tokens.css'
       - 'img/**'
       - 'app/p.html'
@@ -26,6 +28,8 @@ on:
     paths:
       - '*.html'
       - 'site.css'
+      - 'phone.css'
+      - 'dates.js'
       - 'tokens.css'
       - 'img/**'
       - 'app/p.html'
