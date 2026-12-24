@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.703.4 - Fix desktop role bleed and double-counted homeowner concern';
+const SIM_VERSION='2.703.5 - Invoice approval on a weak signal';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -5516,8 +5516,10 @@ await (async function(){
       {id:'inv_a2',no:'INV-002',title:'Selections \\u2014 October',due:'2026-10-18',items:[{label:'Marble hex \\u2014 Tile',amount:120,selId:7}],total:120,status:'sent',t:3,sentBy:'Dean',payments:[]},
       {id:'inv_a3',no:'INV-003',title:'Selections \\u2014 finals',due:'2026-10-25',items:[{label:'French doors',amount:900,selId:9}],total:900,status:'sent',t:4,sentBy:'Dean',payments:[]}];
     state.projects.push(p);state.session={role:'client',site:'ivl1',auth:{uid:'uH'}};
-    const w=path=>({set:(d,o)=>{__iv.path=path;__iv.writes.push({path:path,d:JSON.parse(JSON.stringify(d)),o:o});return new Promise((res,rej)=>{__iv.pend={res:res,rej:rej};});}});
-    Sync.db={collection:c=>({doc:sid=>Object.assign(w(c+'/'+sid),{collection:sub=>({doc:id=>w(c+'/'+sid+'/'+sub+'/'+id)})})})};
+    const w=path=>({get:()=>Promise.resolve({exists:true,data:()=>({})}),set:(d,o)=>{__iv.path=path;__iv.writes.push({path:path,d:JSON.parse(JSON.stringify(d)),o:o});return new Promise((res,rej)=>{__iv.pend={res:res,rej:rej};});}});
+    /* P1-5: the OK is a transaction; its write is sent when the function is done, and the pending answer below is its commit */
+    const mkTx=async fn=>{const ops=[];const out=await fn({get:r=>r.get(),set:(r,d,o)=>{ops.push(()=>r.set(d,o));}});for(const op of ops)await op();return out;};
+    Sync.db={collection:c=>({doc:sid=>Object.assign(w(c+'/'+sid),{collection:sub=>({doc:id=>w(c+'/'+sid+'/'+sub+'/'+id)})})}),runTransaction:mkTx};
     Object.assign(Sync,{on:true,mode:'live',deviceId:'devH',_sitesPulled:false});
     /* a phone that is in sync with the server */
     Sync._shadow={ivl1:{meta:_syncHash(JSON.stringify(metaOf(p))),mk:{invoices:_syncHash(JSON.stringify(p.invoices))},colls:{}}};
@@ -7932,7 +7934,7 @@ await (async function(){
   /* ---------- step 5: ready for Rules A2 (2.481.0); app side only, rules cases live in rulescheck.js ---------- */
   t('A2: the sync stamp carries the server time (M-7)',J("(function(){try{var s=Sync._stamp();return ('at' in s)&&typeof s.appV==='string'&&s.appV.split('.').length===3;}catch(e){return 'err '+e.message;}})()")===true);
   t('A2: every live money builder claims an invoice number, switch or not',SRC.indexOf("allowed(p){try{return !!(p&&typeof Sync")>=0&&SRC.indexOf("allowed(p){try{return !!(PaperTrail.on&&p")<0);
-  t('A2: the homeowner approval is stamped first and falls back to the A1 shape',SRC.indexOf("byUid:String(Sync.uid),at:ts,appV:CO.appV(),tappedAt:at")>=0&&SRC.indexOf("if(!(e1&&e1.code==='permission-denied'))throw e1;return ref.set(base,{merge:true});")>=0);   /* 2.528.0: the same fallback, inside put() */
+  t('A2: the homeowner approval is stamped first and falls back to the A1 shape',SRC.indexOf("byUid:String(Sync.uid),at:ts,appV:CO.appV(),tappedAt:at")>=0&&SRC.indexOf("if(!(e1&&e1.code==='permission-denied')||me.dead)throw e1;return once(base);}};")>=0&&SRC.indexOf("tx.set(ref,doc,{merge:true});")>=0);   /* 2.528.0: the same fallback, inside put(); P1-5: each try is a transaction, and none starts after the time limit */
   t('A2: voiding an invoice asks why and keeps the reason',SRC.indexOf("inv.status='void';inv.voidedAt=Date.now();inv.voidReason=why;")>=0&&SRC.indexOf("if(!why){toast('Add a reason first.');return;}")>=0);
   t('A2: a credit or charge is never removed from a sent invoice',SRC.indexOf("const canAdj=false;")>=0);
   t('2.495.0: InvNo.send writes amountC on every item, totalC on the invoice, and updatedByUid on the initial batch.set',
@@ -11059,9 +11061,43 @@ await (async function(){
   /* signal back: the second tap saves, as one transaction holding the sel and its selok proof */
   $4(`__toasts.length=0;__F.writes=[];clientTab='specs';renderClient();true`);await w4.$eval('_clientSignoffGo(30)');await settle();
   t('C4 selection OK: with signal back, Approve saves it with its proof, both written in a transaction',c4Srv().approved&&c4Srv().selok===1&&c4Out().length===2&&c4Out().every(x=>/ tx$/.test(x))&&J('__toasts').indexOf('Approved. Thank you.')>=0&&c4Btn()==='✓ Approved',JSON.stringify([c4Srv(),c4Out(),J('__toasts')]));
+  /* ── 10 · P1-5 (full simulation 2026-12-24): a homeowner's invoice OK on one bar of signal goes now or not at all ──
+     The same one bar as C4 above, through the real button on the invoice. Before this the OK was a plain merged write with no
+     time limit: the button sat on Saving… for good, and the write waited in the phone's queue and landed after a reload. */
+  seed('new');
+  $4(`(function(){__F.silent=false;__F.hung=[];__F.site('${SID}').colls.inv={vP:{data:{id:'vP',no:'INV-005',title:'Deck railing',due:'2031-06-01',items:[{label:'Deck railing',amount:640.4}],total:640.4,status:'sent',t:5,sentBy:'Dean',payments:[]},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};return true;})()`);
+  await phone('homeP15','uH',HO);
+  const p5Open=()=>$4(`openInvoiceDetail('${SID}','vP','client');true`);
+  const p5Btn=()=>$4(`(function(){var b=document.querySelector('#infoBody .inv-ok');return b?(b.textContent+(b.disabled?'|off':'')):'';})()`);
+  const p5Tap=()=>$4(`(function(){var b=document.querySelector('#infoBody .inv-ok');if(b)b.click();return !!b;})()`);
+  const p5Srv=()=>J(`(function(){var d=((__F.site('${SID}').colls.inv||{}).vP||{}).data||{};return {st:d.status,at:d.approvedAt||null,tot:d.approvedTotal||null,by:d.approvedBy||''};})()`);
+  const p5Here=()=>J(`(function(){var v=(${P4}.invoices||[]).find(function(x){return x.id==='vP';})||{};return {st:v.status,at:v.approvedAt||null,tot:v.approvedTotal||null};})()`);
+  const p5Out=()=>J(`__F.writes.filter(function(w){return /[/]inv[/]/.test(w.path);}).map(function(w){return w.path+(w.tx?' tx':'');})`);
+  p5Open();const p5b0=p5Btn();
+  $4(`__toasts.length=0;__F.writes=[];__F.silent=true;true`);p5Tap();await sleep(900);
+  const p5b1=p5Btn();
+  t('P1-5 invoice OK: within 1 second of Approve on one bar the button reads Saving… and is off',p5b0==='Approve $640.40'&&p5b1==='Saving…|off',p5b0+' -> '+p5b1+' '+$4('JSON.stringify(__toasts)'));
+  await sleep(11100);
+  const p5b2=p5Btn(),p5T=J('__toasts');
+  t('P1-5 invoice OK: by 12 seconds the homeowner is told once that it did not save, and Approve is back on',JSON.stringify(p5T)===JSON.stringify(['Could not save \u2014 try again with a bar of signal'])&&p5b2==='Approve $640.40'&&p5Here().st==='sent'&&p5Here().at===null,JSON.stringify([p5b2,p5T,p5Here()]));
+  const p5Held=J('__F.held.length');
+  $4(`__F.online();true`);await sleep(300);await settle();
+  t('P1-5 invoice OK: when the server answers later, the OK that ran out of time never lands',p5Held===0&&p5Srv().st==='sent'&&p5Srv().at===null&&p5Out().length===0&&J('__toasts').length===1,JSON.stringify([p5Held,p5Srv(),p5Out(),J('__toasts')]));
+  /* tapped on one bar, then the app is closed: nothing is left in the phone's queue to land hours later */
+  p5Open();$4('__F.silent=true;true');p5Tap();await sleep(200);
+  const p5Held2=J('__F.held.length');
+  $4(`__F.park();true`);await phone('homeP15b','uH',HO);$4(`__F.online();true`);await sleep(300);await settle();
+  t('P1-5 invoice OK: closed while it was saving and opened again with signal, the old tap never lands',p5Held2===0&&p5Srv().st==='sent'&&p5Srv().at===null,'held '+p5Held2+' '+JSON.stringify(p5Srv()));
+  /* the signal dies outright after the tap: the SDK refuses a transaction at once, and the same plain line shows */
+  $4(`delete _invOkBusy['${SID}:vP'];__toasts.length=0;__F.writes=[];true`);p5Open();
+  $4(`__F.silent=true;true`);p5Tap();await sleep(100);$4(`__F.net=false;__F.silent=false;__F.hung.splice(0).forEach(function(g){g();});true`);await sleep(300);
+  t('P1-5 invoice OK: signal lost between the read and the save gives the same line and Approve back, with nothing queued',J('__toasts').indexOf('Could not save \u2014 try again with a bar of signal')>=0&&p5Btn()==='Approve $640.40'&&J('__F.held.length')===0,JSON.stringify([J('__toasts'),p5Btn(),J('__F.held.length')]));
+  /* signal back: the next tap saves, once, in a transaction, with the total the homeowner saw */
+  $4(`__F.online();__toasts.length=0;__F.writes=[];true`);await settle();p5Open();p5Tap();await settle();
+  t('P1-5 invoice OK: with signal back, Approve saves it once, in a transaction, for the total the homeowner saw',p5Srv().st==='approved'&&p5Srv().tot===640.4&&p5Srv().by==='Ana Ruiz'&&p5Here().st==='approved'&&p5Here().tot===640.4&&JSON.stringify(p5Out())===JSON.stringify([SID+'/inv/vP tx'])&&J('__toasts').indexOf('INV-005 approved')>=0,JSON.stringify([p5Srv(),p5Here(),p5Out(),J('__toasts')]));
   /* the lever: a homeowner's money OK is never a plain write or batch that the phone could queue */
-  const okSrc=$4('String(_clientSignoffGo)')+$4('String(COH.decide)');
-  t('C4 lever: the selection OK and the change order OK write only inside a transaction (no plain set, no batch commit)',/runTransaction/.test($4('String(_clientSignoffGo)'))&&/runTransaction/.test($4('String(COH.decide)'))&&!/\.commit\(|\.batch\(|_sref\.set\(|ref\.set\(|\.update\(/.test(okSrc),okSrc.slice(0,200));
+  const okSrc=$4('String(_clientSignoffGo)')+$4('String(COH.decide)')+$4('String(invApprove)');
+  t('C4 and P1-5 lever: the selection OK, the change order OK and the invoice OK write only inside a transaction (no plain set, no batch commit)',/runTransaction/.test($4('String(_clientSignoffGo)'))&&/runTransaction/.test($4('String(COH.decide)'))&&/runTransaction/.test($4('String(invApprove)'))&&!/\.commit\(|\.batch\(|_sref\.set\(|ref\.set\(|\.update\(/.test(okSrc),okSrc.slice(0,200));
   function __toastsNo($){return !J('__toasts').some(x=>/Not saved/.test(x));}
 })();
 
