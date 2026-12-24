@@ -104,7 +104,7 @@ function adapt(db, who, W) {
     return prom.then(r => { e.ok = true; W.inflight--; W.last = Date.now(); return r; },
       err => { e.ok = false; e.err = String(err && (err.code || err.message)).slice(0, 120); W.inflight--; W.last = Date.now(); throw err; });
   };
-  const wDoc = (ref, p) => ({ id: ref.id,
+  const wDoc = (ref, p) => ({ id: ref.id, _ref: ref, _path: p,
     set: (d, o) => rec('set', p, d, o, o ? ref.set(toNode(d), o) : ref.set(toNode(d))),
     update: d => rec('update', p, d, null, ref.update(toNode(d))),
     delete: () => rec('delete', p, undefined, null, ref.delete()),
@@ -115,7 +115,11 @@ function adapt(db, who, W) {
   const snapErr = (p, a) => { const i = a.length - 1; if (typeof a[i] === 'function' && typeof a[i - 1] === 'function') { const f = a[i]; a = a.slice(); a[i] = e => { (W.denied || (W.denied = [])).push(p + ' ' + String(e && e.code)); return f(e); }; } return a; };
   const wQuery = (q, p) => ({ where: (...a) => wQuery(q.where(...a), p), onSnapshot: (...a) => q.onSnapshot(...snapErr(p, a)), get: () => q.get() });
   const wColl = (c, p) => Object.assign(wQuery(c, p), { doc: id => wDoc(c.doc(String(id)), p + '/' + id) });
-  return { collection: n => wColl(db.collection(n), n) };
+  /* P1-5: the homeowner's invoice OK is a transaction; each set in it is recorded with how the whole transaction ended */
+  const runTransaction = fn => { let sets = [];
+    const run = db.runTransaction(tx => { sets = []; return fn({ get: r => tx.get(r._ref), set: (r, d, o) => { sets.push([r._path, d, o]); if (o) tx.set(r._ref, toNode(d), o); else tx.set(r._ref, toNode(d)); } }); });
+    return run.finally(() => { sets.forEach(([p, d, o]) => { rec('set', p, d, o, run).catch(() => {}); }); }); };
+  return { collection: n => wColl(db.collection(n), n), runTransaction };
 }
 
 const SRC = require('./app/appfile.js').pageSource().replace('</body>', '<script>window.$eval=c=>eval(c);</script></body>');

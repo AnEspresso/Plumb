@@ -13430,7 +13430,7 @@ function _clRenderKeep(){const b=document.getElementById('clBody');const y=b?b.s
    - Taking an OK back asks first; once the builder has ordered it, the homeowner asks the builder instead.
    - The OK keeps when it was given (approvedAt) and who tapped (signed.name). Prices stay on the money record, never on sel. */
 const SEL_OK_LOCKED=['ordered','delivered','installed'];
-const SEL_OK_LIMIT_MS=10000;   /* C4: how long a homeowner's selection OK waits for the server before it says it did not save (COH.limitMs for change orders) */
+const SEL_OK_LIMIT_MS=10000;   /* C4: how long a homeowner's selection OK or invoice OK waits for the server before it says it did not save (COH.limitMs for change orders) */
 function clientSignoff(id){if(moneyUpdateGate())return;const p=clientProj();const s=p&&(p.selections||[]).find(x=>x.id===id);if(!s)return;
   if(s.status==='pending'){toast('Your builder is still preparing this option');return;}
   const nm=esc(s.item||'this selection');
@@ -14789,7 +14789,11 @@ function invDelAdjustment(projId,invId,idx){
    data.status sent -> approved plus data.approvedAt, nothing else (the rules'
    clientInvOk). Never the house doc: R2 refuses invoices there. Nothing
    changes here until the server answers, so a refusal leaves nothing queued.
-   Practice houses and demo stay local. No timeout: a queued write can still land. */
+   Practice houses and demo stay local.
+   P1-5 (full simulation 2026-12-24, as _clientSignoffGo for selections): the OK goes now or not at all. Each write is a
+   transaction that first reads the invoice from the server. Firestore never queues a transaction on the phone, so an OK
+   given on one bar cannot land hours later. After SEL_OK_LIMIT_MS with no answer the homeowner is told it did not save and
+   Approve comes back; that try is dropped, so if the server answers its read later it writes nothing. */
 const _invOkBusy={};
 function _invOkRender(p,inv){
   try{if(document.getElementById('infoScrim').classList.contains('show')&&document.getElementById('infoTitle').textContent==='Invoice')
@@ -14819,19 +14823,30 @@ async function invApprove(projId,invId){
   /* 2.528.0: the OK says what was agreed to: the total the homeowner saw (approvedTotal, the rules check it is the
      invoice's total) and the name the server stamped for them on this house (approvedBy). */
   const okTotal=Number(inv.total)||0,okBy=String((((p.memberInfo||{})[Sync.uid])||{}).name||'');
-  let okSaved=true;
+  let okSaved=true;const me={dead:false};let timer=null;
   try{const ref=Sync.db.collection('sites').doc(String(p.id)).collection('inv').doc(String(invId));
     /* 2.481.0: Rules A2 wants who, the server time and the app version (M-7, M-15); Rules A1 (live until A2 is published) refuses them, so try the A2 shape first and fall back once. */
     let ts=null;try{ts=Sync.uid?CO.ts():null;}catch(e){}
+    const once=doc=>Sync.db.runTransaction(async tx=>{await tx.get(ref);
+      if(me.dead)throw Object.assign(new Error('the time limit passed before the server answered'),{code:'inv-late'});
+      tx.set(ref,doc,{merge:true});});
     const put=async data=>{const base={data,updatedAt:at,updatedBy:Sync.deviceId};
-      if(!ts)return ref.set(base,{merge:true});
-      try{return await ref.set(Object.assign({},base,{byUid:String(Sync.uid),at:ts,appV:CO.appV(),tappedAt:at}),{merge:true});}
-      catch(e1){if(!(e1&&e1.code==='permission-denied'))throw e1;return ref.set(base,{merge:true});}};
+      if(!ts)return once(base);
+      try{return await once(Object.assign({},base,{byUid:String(Sync.uid),at:ts,appV:CO.appV(),tappedAt:at}));}
+      catch(e1){if(!(e1&&e1.code==='permission-denied')||me.dead)throw e1;return once(base);}};
     /* 2.528.0: the OK with what was agreed to first; the rules before 2.528.0 refuse the two new fields, so fall back once
        to status and approvedAt (the 2.528.0 rules refuse that one, so it never lands once they are published). */
-    try{await put({status:'approved',approvedAt:at,approvedTotal:okTotal,approvedBy:okBy});}
-    catch(e2){if(!(e2&&e2.code==='permission-denied'))throw e2;okSaved=false;await put({status:'approved',approvedAt:at});}}
-  catch(e){delete _invOkBusy[key];const denied=!!(e&&e.code==='permission-denied');
+    const run=Promise.resolve().then(async()=>{
+      try{await put({status:'approved',approvedAt:at,approvedTotal:okTotal,approvedBy:okBy});}
+      catch(e2){if(!(e2&&e2.code==='permission-denied')||me.dead)throw e2;okSaved=false;await put({status:'approved',approvedAt:at});}});
+    const limit=new Promise(res=>{timer=setTimeout(()=>res('late'),SEL_OK_LIMIT_MS);});   /* one limit for all the tries together */
+    const out=await Promise.race([run.then(()=>'ok'),limit]);clearTimeout(timer);
+    if(out==='late'){me.dead=true;delete _invOkBusy[key];
+      /* a late refusal is not shown (the homeowner was already told); a late success arrives through the inv listener */
+      run.catch(e=>{if(!(e&&e.code==='inv-late'))logEvent('invOkLateRefused',String((e&&e.code)||(e&&e.message)||e).slice(0,80));});
+      logEvent('invOkNoSignal',inv.no);
+      _invOkRender(p,inv);toast(SIGNAL);return;}}
+  catch(e){clearTimeout(timer);delete _invOkBusy[key];const denied=!!(e&&e.code==='permission-denied');
     trapError(denied?'rules':'caught','Invoice approve write '+(denied?'refused':'failed')+': '+String((e&&(e.code||e.message))||'').slice(0,100),'invApprove');
     _invOkRender(p,inv);toast(denied?'Not approved yet. Ask your builder to check your access.':SIGNAL);return;}
   delete _invOkBusy[key];
