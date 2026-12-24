@@ -66,6 +66,33 @@ function houseLabel(d) {
   return '';
 }
 
+/* Companies whose owner looks wrong (second full simulation P0-1, 12/24/2026): before 2.708.2 an invited teammate's phone
+   could make the company record with itself as the owner, and the builder could then never subscribe. The house says who its
+   owner is, as in the rules' isOwner(): a builder with no entry there, or one marked owner.
+     wrong-owner  the company has houses, and its owner is only a teammate on all of them (shouldBe: who owns those houses)
+     no-owner     a record from before owners were recorded
+     stray        no house names it, and its owner is a teammate on another company's house (started by mistake, never used) */
+function companyChecks(sites, orgs) {
+  const H = (sites || []).map(function (s) {
+    const d = s.data || {}; const meta = (d.meta && typeof d.meta === 'object') ? d.meta : {};
+    const m = (d.members && typeof d.members === 'object') ? d.members : {}; const info = (meta.memberInfo && typeof meta.memberInfo === 'object') ? meta.memberInfo : {};
+    const builders = Object.keys(m).filter(function (u) { return m[u] === 'builder'; });
+    return { id: s.id, company: str(meta.org), deleted: !!meta.deleted, builders: builders,
+      owners: builders.filter(function (u) { const i = info[u]; return !i || i.rpRole === 'owner' || i.owner === true; }) };
+  }).filter(function (h) { return !h.deleted; });
+  const out = [];
+  (orgs || []).forEach(function (o) {
+    const owner = str((o.data || {}).owner); const mine = H.filter(function (h) { return h.company === o.id; });
+    const should = Array.from(new Set([].concat.apply([], mine.map(function (h) { return h.owners; }))));
+    let why = '';
+    if (!owner) why = 'no-owner';
+    else if (mine.length && should.length && should.indexOf(owner) < 0) why = 'wrong-owner';
+    else if (!mine.length && H.some(function (h) { return h.builders.indexOf(owner) >= 0 && h.owners.indexOf(owner) < 0; })) why = 'stray';
+    if (why) out.push({ company: o.id, why: why, owner: owner, shouldBe: should, houses: mine.map(function (h) { return h.id; }) });
+  });
+  return out;
+}
+
 /* Build the report from plain docs: [{id, data}] for users, sites and orgs, plus
    an optional Auth list [{localId, email, phoneNumber, displayName, createdAt, lastLoginAt, providerUserInfo}]. */
 function build(users, sites, orgs, auth) {
@@ -113,13 +140,14 @@ function build(users, sites, orgs, auth) {
   });
   const logins = Object.keys(L).map(function (k) { return L[k]; })
     .sort(function (a, b) { return (a.created || '9').localeCompare(b.created || '9') || a.uid.localeCompare(b.uid); });
-  return { logins: logins, houses: houses, companies: (orgs || []).length };
+  return { logins: logins, houses: houses, companies: (orgs || []).length, companyChecks: companyChecks(sites, orgs) };
 }
 
 /* Counts only. This is the only thing that reaches the public log. */
 function summary(report, authStatus) {
   const r = report;
   const hist = {};
+  const checks = function (why) { return r.companyChecks.filter(function (c) { return c.why === why; }).length; };
   r.logins.forEach(function (x) {
     const n = x.houses.filter(function (h) { return h.canOpen && !h.deleted; }).length;
     const k = n >= 5 ? '5+' : String(n); hist[k] = (hist[k] || 0) + 1;
@@ -130,6 +158,7 @@ function summary(report, authStatus) {
     '  in the sign-in list: ' + (authStatus === 'ok' ? r.logins.filter(function (x) { return x.inAuth; }).length : 'not read (' + authStatus + ')'),
     'Houses: ' + r.houses.length + ' (deleted: ' + r.houses.filter(function (h) { return h.deleted; }).length + ')',
     'Companies: ' + r.companies,
+    '  with a teammate as the owner: ' + checks('wrong-owner') + ', with no owner: ' + checks('no-owner') + ', started by a teammate and unused: ' + checks('stray'),
     'Logins by how many open houses they can reach:'
   ];
   ['0', '1', '2', '3', '4', '5+'].forEach(function (k) { if (hist[k]) lines.push('  ' + k + ': ' + hist[k]); });
@@ -171,4 +200,4 @@ if (require.main === module) (async () => {
   console.log('Encrypted report written. Only the private key holder can open it.');
 })();
 
-module.exports = { val, plain, build, summary, readKey, seal, houseLabel };
+module.exports = { val, plain, build, companyChecks, summary, readKey, seal, houseLabel };

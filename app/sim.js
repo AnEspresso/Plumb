@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.708.1 - Sign-offs name the homeowner who approved';
+const SIM_VERSION='2.708.2 - The builder always owns the company they start';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -13777,6 +13777,131 @@ await (async function(){
   const exTxt=ex.pop();
   t('Example houses keep their couple and a date on every approval',ex.length===10&&ex.every(x=>x.ok&&JSON.stringify(x.b)===JSON.stringify(x.want))&&madeUp(exTxt).length===2&&exTxt.indexOf('Date not recorded')<0,exTxt);
   $("delete window.__ra;delete window.__raW;delete window.__raP;delete window.__raF;true");
+})();
+
+/* ════ THE COMPANY BELONGS TO THE BUILDER WHO STARTED IT (second full simulation P0-1, 12/24/2026) ════
+   A new builder who added the first house more than about 44 seconds after opening the app got no company record. The PM they
+   invited opened next, and that phone made the record with the PM as its owner: Subscribe then answered not-owner to the
+   builder for good. Each phone here is its own copy of the real app on a virtual clock, on one shared fake server; the PM is
+   put on the house by the real server stamp, and the answer to Subscribe comes from the real billingCheckout code. */
+S('company owner');
+await (async function(){
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const {applyClaimToSite}=require('../functions/lib/claimStamp.js'),pay=require('../functions/lib/billingPay.js'),qbCo=require('../functions/lib/qbCompany.js');
+  const DEAN={key:'A',uid:'uDean',sess:{role:'builder',name:'Dean',owner:true,rpRole:'owner',auth:{uid:'uDean'}}};
+  const mate=(key,uid,name,rpRole)=>({key,uid,sess:{role:'builder',name,owner:rpRole==='owner',rpRole,auth:{uid},member:{role:'team',rpRole}}});
+  const PAM=mate('B','uPam','Pam','pm');
+  /* the orgs collection, with the rules as published (firestore.rules match /orgs): who may read, make and change a record */
+  const ORGS=`(function(){var F=__F,L=[];var cl=function(x){return x==null?x:JSON.parse(JSON.stringify(x));};
+    var no=function(){return {code:'permission-denied',message:'refused by the fake'};},on=function(d,u){return !!(d&&d.members&&d.members[u]==='builder');};
+    var mayWrite=function(o,n){if(!on(n,F.uid))return false;if(!o)return n.owner===F.uid;if(!on(o,F.uid))return false;if(o.owner===F.uid)return n.owner===F.uid;
+      return Object.keys(Object.assign({},o,n)).every(function(k){return ['prefs','teamInvites','updatedAt','updatedBy'].indexOf(k)>=0||JSON.stringify(o[k])===JSON.stringify(n[k]);});};
+    var write=function(id,f){return new Promise(function(res,rej){var go=function(){var n=cl(f(F.orgs[id]));if(!mayWrite(F.orgs[id],n))return rej(no());if(!F.orgs[id]){var h=((F.srv[n.ownerSite]||{}).doc)||{},m=h.members||{},mi=((h.meta||{}).memberInfo||{})[F.uid];
+          F.made.push({by:F.uid,id:id,house:n.ownerSite||null,good:m[F.uid]==='builder'&&(!mi||mi.rpRole==='owner'||mi.owner===true||Object.keys(m).filter(function(u){return m[u]==='builder';}).length===1)});}F.orgs[id]=n;L.forEach(function(l){if(l.id===id)setTimeout(l.go,0);});res();};if(!F.net)F.held.push(go);else go();});};
+    var snap=function(id){var d=F.orgs[id];return {exists:!!d,data:function(){return cl(d);}};};
+    var may=function(id){return !F.orgs[id]||on(F.orgs[id],F.uid);};var oc=F.db.collection;
+    /* a new house: the netfake's rules only know houses that are there already */
+    var rc=F.rulesCheck;F.rulesCheck=function(sid,sub,id,b,a){return (!sub&&!b)?((a.members||{})[F.uid]==='builder'?null:'permission-denied'):rc(sid,sub,id,b,a);};
+    F.orgReads=0;F.db.collection=function(n){if(n!=='orgs')return oc.call(F.db,n);return {doc:function(id){return {
+      get:function(){F.orgReads++;if(!F.net)return Promise.reject({code:'unavailable'});return may(id)?Promise.resolve(snap(id)):Promise.reject(no());},
+      set:function(d){return write(id,function(){return d;});},update:function(d){return write(id,function(o){return Object.assign({},o,d);});},
+      onSnapshot:function(ok,bad){var l={id:id,go:function(){if(may(id))ok(snap(id));else if(bad)bad(no());}};L.push(l);setTimeout(l.go,0);return function(){L=L.filter(function(x){return x!==l;});};}};}};};
+    return true;})()`;
+  const MADE=[];   /* every company record made: did it name a house of its maker's? */
+  const server=()=>({srv:{},orgs:{},phones:{}});
+  const houses=sv=>Object.keys(sv.srv).filter(id=>sv.srv[id].doc);
+  let day=0;   /* each opening is on a later day */
+  /* open the app on a phone (a phone opened before keeps its houses and its saved company), 1.2 s later the company part starts, as Sync.init does */
+  const open=async(sv,who,o)=>{const w=clock.boot({start:Date.parse('2031-03-02T08:00:00Z')+(day++)*864e5+day*1000});await clock.run(w,1500);const $p=c=>w.$eval(c);const was=sv.phones[who.key];
+    w.localStorage.setItem('plumb.mode','real');if(was)Object.keys(was.ls).forEach(k=>w.localStorage.setItem(k,was.ls[k]));
+    $p(NET);$p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};true");
+    w.__F.srv=sv.srv;w.__F.orgs=sv.orgs;w.__F.made=MADE;$p(ORGS);if(was)w.__F.phones[who.key]=was.kept;if(o&&o.off)w.__F.net=false;
+    $p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)})`);
+    await clock.run(w,1200);$p('Org.init();true');await clock.run(w,6000);
+    const ph={w,$:$p,J:c=>JSON.parse($p('JSON.stringify('+c+')')===undefined?'null':$p('JSON.stringify('+c+')')),run:ms=>clock.run(w,ms),
+      addHouse:async street=>{$p(`document.getElementById('nsName').value='';document.getElementById('nsStreet').value=${JSON.stringify(street)};saveNewSite();true`);await clock.run(w,5000);},
+      close:()=>{const ls={};for(let i=0;i<w.localStorage.length;i++){const k=w.localStorage.key(i);if(/^plumb\.(org|team)/.test(k))ls[k]=w.localStorage.getItem(k);}
+        $p('__F.park();true');sv.phones[who.key]={ls,kept:w.__F.phones[who.key]};w.close();}};
+    return ph;};
+  /* the server puts an invited teammate on every house the inviter owns (onInviteClaim) */
+  const join=(sv,who,by)=>houses(sv).forEach(id=>{const doc=sv.srv[id].doc;
+    const p=applyClaimToSite(doc,{role:'team',code:'PB-T',createdBy:by.uid,rpRole:who.sess.rpRole,gates:{}},who.uid,{name:who.sess.name});if(p)sv.srv[id].doc=Object.assign({},doc,p);});
+  /* the builder's phone sees the join on its open invite (watchClaims) and answers it */
+  const sees=async(ph,who)=>{ph.$(`laSaveTeamInvites([{code:'PB-T',t:1,status:'open',rpRole:'${who.sess.rpRole}',gates:{}}]);approveClaim('PB-T','${who.uid}',{name:'${who.sess.name}'});true`);await ph.run(3000);};
+  const subscribe=async(sv,who)=>{const org=houses(sv).map(id=>(sv.srv[id].doc.meta||{}).org)[0]||'';const docs={'settings/billing':{mode:'live',stripePrice:'price_x'}};
+    const db={doc:p=>({get:async()=>{const d=p.indexOf('orgs/')===0?sv.orgs[p.slice(5)]:docs[p];return {exists:!!d,data:()=>d};},set:async(d)=>{docs[p]=Object.assign({},docs[p],d);}}),
+      runTransaction:async f=>f({get:r=>r.get(),set:(r,d)=>r.set(d)})};
+    const stripe={ready:true,get:async()=>({data:[]}),post:async p=>p==='customers'?{id:'cus_1'}:{id:'cs_1',url:'https://checkout.stripe.com/x'},del:async()=>({})};
+    const r=await pay.checkout(db,stripe,who.uid,org,{});return r.error||(r.url?'opens':'nothing');};
+  const owners=sv=>Object.keys(sv.orgs).map(k=>sv.orgs[k].owner).join();
+  const houseOrg=sv=>houses(sv).map(id=>(sv.srv[id].doc.meta||{}).org||'none');
+
+  /* 1. the audit's story */
+  {const sv=server();const a=await open(sv,DEAN);await a.run(60000);await a.addHouse('12 Late St');
+    t('a first house added a minute after signup starts the company, owned by the builder',owners(sv)==='uDean'&&houseOrg(sv).join()===Object.keys(sv.orgs).join(),JSON.stringify([sv.orgs,houseOrg(sv)]));
+    a.close();join(sv,PAM,DEAN);const b=await open(sv,PAM);await b.run(60000);
+    t('the PM they invite opens next and the builder still owns the only company',owners(sv)==='uDean',JSON.stringify(sv.orgs));
+    b.close();const a2=await open(sv,DEAN);await sees(a2,PAM);
+    t('Subscribe opens the payment page for the builder',await subscribe(sv,DEAN)==='opens',await subscribe(sv,DEAN));
+    t('Subscribe is refused to the PM',await subscribe(sv,PAM)==='not-owner',await subscribe(sv,PAM));
+    const org=sv.orgs[houseOrg(sv)[0]]||{};
+    t('and the PM, with no Money access, gets no QuickBooks sign-in',qbCo.companyMoneyOk(org,houseOrg(sv)[0],houses(sv).map(k=>sv.srv[k].doc),'uPam')===false,JSON.stringify(org));
+    t('the PM is on the company once the builder opens the app again',((sv.orgs[houseOrg(sv)[0]]||{}).members||{}).uPam==='builder',JSON.stringify(sv.orgs));a2.close();}
+
+  /* 2. the PM opens before the company lists them: their phone can't read the company, and used to start one of its own */
+  {const sv=server();const a=await open(sv,DEAN);await a.addHouse('14 Early St');const X=Object.keys(sv.orgs)[0];
+    t('a first house added at once is in the company from its first save',a.J("(__F.writes.find(function(x){return x.path.indexOf('sites/')===0;})||{data:{}}).data.meta.org")===X&&owners(sv)==='uDean',JSON.stringify(sv.orgs));
+    a.close();join(sv,PAM,DEAN);let b=await open(sv,PAM);
+    t('a PM the company does not list yet starts no company of their own',Object.keys(sv.orgs).join()===X,JSON.stringify(sv.orgs));
+    await b.addHouse('16 Pam St');
+    t('and a house the PM adds goes to the builder\u2019s company',houseOrg(sv).length===2&&houseOrg(sv).every(o=>o===X)&&Object.keys(sv.orgs).join()===X,JSON.stringify(houseOrg(sv)));
+    /* a PM phone on which an older app already started one */
+    b.close();sv.orgs.org_stray={id:'org_stray',owner:'uPam',members:{uPam:'builder'}};sv.phones.B.ls['plumb.orgId']='org_stray';
+    b=await open(sv,PAM);
+    t('a PM phone holding a company it started by mistake goes back to the builder\u2019s',b.J('Org.id()')===X&&sv.orgs[X].owner==='uDean',b.J('Org.id()'));b.close();}
+
+  /* 3. the house names a company whose record was never made (the app was closed in between): only the builder's phone makes it */
+  {const sv=server();const a=await open(sv,DEAN);await a.addHouse('18 Gap St');a.close();const X=Object.keys(sv.orgs)[0];delete sv.orgs[X];
+    const CO=mate('C','uCo','Cora','owner');join(sv,PAM,DEAN);join(sv,CO,DEAN);
+    let b=await open(sv,PAM);await b.run(20000);b.close();let c=await open(sv,CO);await c.run(20000);c.close();
+    t('neither a PM nor an invited co-owner makes the missing company',Object.keys(sv.orgs).length===0,JSON.stringify(sv.orgs));
+    const a2=await open(sv,DEAN);
+    t('the builder\u2019s next open makes it, under the id the house has',Object.keys(sv.orgs).join()===X&&owners(sv)==='uDean',JSON.stringify(sv.orgs));await sees(a2,PAM);await sees(a2,CO);
+    t('and it lists everyone on the team',Object.keys(sv.orgs[X].members).sort().join()==='uCo,uDean,uPam',JSON.stringify(sv.orgs[X]));a2.close();
+    c=await open(sv,CO);c.$("saveOrgPrefs({company:'Walsh'});true");await c.run(3000);
+    t('a co-owner\u2019s setup change reaches the company and never takes it over',sv.orgs[X].owner==='uDean'&&(sv.orgs[X].prefs||{}).company==='Walsh',JSON.stringify(sv.orgs));c.close();}
+
+  /* 4. no signal */
+  {const sv=server();const a=await open(sv,DEAN);await a.run(60000);a.$('__F.offline();true');await a.addHouse('20 Offline St');await a.run(60000);
+    t('a first house added with no signal: nothing is on the server yet',houses(sv).length===0&&Object.keys(sv.orgs).length===0);
+    a.$('__F.online();true');await a.run(20000);
+    t('signal back: the house goes up and then its company, once, owned by the builder',owners(sv)==='uDean'&&houseOrg(sv).join()===Object.keys(sv.orgs).join(),JSON.stringify([sv.orgs,houseOrg(sv)]));
+    a.close();const X=Object.keys(sv.orgs)[0];delete sv.orgs[X];
+    const a2=await open(sv,DEAN,{off:true});a2.$('__F.online();true');await a2.run(20000);
+    t('opened with no signal, then signal: a missing company is still made without opening the app again',owners(sv)==='uDean',JSON.stringify(sv.orgs));a2.close();}
+
+  /* 5. the builder's phone and computer both open while the first house goes in */
+  {const sv=server();const a=await open(sv,DEAN),d=await open(sv,Object.assign({},DEAN,{key:'D'}));await a.run(60000);await d.run(60000);
+    a.$("saveOrgPrefs({company:'Walsh'});true");
+    a.$("document.getElementById('nsStreet').value='22 Two St';saveNewSite();true");await a.run(660);const id=houses(sv)[0];
+    d.$('__F.putDoc('+JSON.stringify(id)+',__F.srv['+JSON.stringify(id)+'].doc);true');   /* the computer hears of the house before the record is there */
+    await Promise.all([a.run(10000),d.run(10000)]);
+    t('two screens of one builder make one company and keep its setup',Object.keys(sv.orgs).length===1&&owners(sv)==='uDean'&&d.J('Org.id()')===a.J('Org.id()')&&(sv.orgs[a.J('Org.id()')].prefs||{}).company==='Walsh',JSON.stringify([sv.orgs,d.J('Org.id()')]));a.close();d.close();}
+
+  /* 6. waiting costs nothing, and someone who signed up on their own as a Project Manager still gets a company for their house */
+  {const sv=server();const SOLO={key:'S',uid:'uSolo',sess:{role:'builder',name:'Sol',owner:false,rpRole:'pm',auth:{uid:'uSolo'}}};const s=await open(sv,SOLO);await s.run(120000);
+    t('with no house yet the company is never asked for',s.J('__F.orgReads')===0,s.J('__F.orgReads'));
+    await s.addHouse('24 Solo St');t('the only builder on a house starts its company',owners(sv)==='uSolo',JSON.stringify(sv.orgs));s.close();}
+
+  /* 6b. the last account on this phone left its company behind, which this login may not read */
+  {const sv=server();sv.orgs.org_other={id:'org_other',owner:'uElse',members:{uElse:'builder'}};sv.phones.A={ls:{'plumb.orgId':'org_other'},kept:undefined};
+    const a=await open(sv,DEAN);await a.run(60000);await a.addHouse('25 New St');const X=houseOrg(sv)[0];
+    t('a new builder on a phone someone else used gets their own company, never the old one',X!=='org_other'&&(sv.orgs[X]||{}).owner==='uDean'&&Object.keys(sv.orgs).length===2,JSON.stringify([sv.orgs,X]));a.close();}
+
+  /* 7. an imported house joins the company too, and every record made above names a house its owner holds (the next rules ask for it) */
+  {const sv=server();const a=await open(sv,DEAN);a.$("openImport();document.getElementById('impSite').value='26 Moved St';impCreateSite();true");await a.run(6000);
+    t('a house brought over from an old job starts the company the same way',owners(sv)==='uDean'&&houseOrg(sv).join()===Object.keys(sv.orgs).join(),JSON.stringify([sv.orgs,houseOrg(sv)]));a.close();}
+  t('every company record names a house on the server that its owner owns, or is the only builder on',MADE.length>=7&&MADE.every(m=>m.good),JSON.stringify(MADE));
 })();
 
 /* ════ REPORT ════ */
