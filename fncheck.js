@@ -149,6 +149,11 @@ const server = http.createServer((req, res) => {
   await db.collection('sites').doc('sE').set({ meta: { street: '44 Birch Rd' }, mode: 'live', members: { bZ: 'builder', dU: 'sub' }, memberUids: ['bZ', 'dU'], memberInfo: { bZ: {}, dU: { name: 'Del', trade: 'HVAC' } } });
   await db.collection('qb').doc('dU').set({ refreshToken: 'r', realmId: 'R1' });
   await db.collection('users').doc('dU').set({ name: 'Del', email: 'del@x.test' });
+  /* #519: a gate code and a texted link on the house they run alone, and their company's crew list */
+  await db.collection('sites').doc('sD').collection('docs').doc('site-access').set({ data: { id: 'site-access', aud: 'subs', gate: '4417' } });
+  await db.collection('packets').doc('tokD').set({ siteId: 'sD', createdBy: 'dU', expires: Date.now() + 864e5 });
+  await db.collection('packets').doc('tokE').set({ siteId: 'sE', createdBy: 'bZ', expires: Date.now() + 864e5 });
+  await db.collection('orgs').doc('oD').set({ owner: 'dU', members: { dU: 'builder' }, prefs: { subRoster: [{ name: 'Ace' }] } });
   await db.collection('telemetry').doc('devD').set({ uid: 'dU', device: 'devD' });
   await db.collection('telemetry').doc('devD').collection('events').add({ name: 'e', uid: 'dU', t: 1 });
   await db.collection('invites').doc('PB-1').collection('claims').doc('dU').set({ email: 'del@x.test', name: 'Del' });
@@ -181,6 +186,10 @@ const server = http.createServer((req, res) => {
   t('storage prefix cleared for the destroyed house only, the kept house keeps its files', bucketMock.prefixes.length === 1 && bucketMock.prefixes[0] === 'live/sites/sG/', JSON.stringify(bucketMock.prefixes));
   const sE = (await db.collection('sites').doc('sE').get()).data();
   t('membership stripped, project intact', !(sE.memberUids || []).includes('dU') && sE.members.dU === undefined && sE.memberInfo.dU === undefined && sE.members.bZ === 'builder' && sE.meta.street === '44 Birch Rd', JSON.stringify(sE));
+  const tD = (await db.collection('packets').doc('tokD').get()).data(), tE = (await db.collection('packets').doc('tokE').get()).data();
+  t('#519 the kept house loses its gate code and its texted links the same day, another house keeps its link', !(await db.collection('sites').doc('sD').collection('docs').doc('site-access').get()).exists && tD.revoked === true && tD.expires < Date.now() && tE.revoked === undefined, JSON.stringify([tD, tE]));
+  const oD = (await db.collection('orgs').doc('oD').get()).data();
+  t('#519 the crew list goes with the last builder, the company record stays', !!oD && oD.owner === 'dU' && !('prefs' in oD), JSON.stringify(oD));
   t('qb tokens gone', !(await db.collection('qb').doc('dU').get()).exists);
   t('profile doc gone', !(await db.collection('users').doc('dU').get()).exists);
   t('uid-stamped telemetry gone (doc + events)', !(await db.collection('telemetry').doc('devD').get()).exists && (await db.collection('telemetry').doc('devD').collection('events').get()).empty);

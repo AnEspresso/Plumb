@@ -243,6 +243,54 @@ const NOW = Date.UTC(2026, 11, 20, 15);
     assert.deepStrictEqual(seen, ['h1']);
   }
 
+  /* ── 5b. #519: with the builder gone nobody could change the gate code or cancel a texted link for 90 days, so both
+     go with the account, before the builder steps off, and the texted links are erased with the house ── */
+  {
+    const LINK = (siteId, o) => Object.assign({ siteId, createdBy: 'bob', site: '12 Oak Lane', expires: NOW + 60 * DAY, ctx: { access: { gate: '4417' } } }, o || {});
+    const withLinks = () => Object.assign(seed(), {
+      'sites/h1/docs/site-access': { data: { id: 'site-access', aud: 'subs', gate: '4417', gateInLinks: true, parking: 'Street', note: 'Lockbox 4417 on the side door' } },
+      'sites/h1/docs/plans': { data: { id: 'plans', aud: 'all', n: 'Plans' } },
+      'packets/t1': LINK('h1'), 'packets/t2': LINK('h1', { createdBy: 'old-teammate' }), 'packets/t3': LINK('other') });
+    const db7 = mem(withLinks(), 'bob'), a7 = auth();
+    await deleteAccount(db7, a7, bucketOf(), 'bob', true, 'bob@example.test', () => {}, { now: NOW });
+    assert.ok(!db7.docs.has('sites/h1/docs/site-access'), '#519 the gate or lockbox code is off the kept house the same day');
+    assert.ok(db7.docs.has('sites/h1/docs/plans'), '#519 the other documents stay for the 90 days');
+    for (const k of ['packets/t1', 'packets/t2']) {
+      const p = db7.docs.get(k);
+      assert.ok(p.revoked === true && p.siteDeleted === true && p.expires < NOW, '#519 every texted link of the kept house is closed, whoever made it: ' + k);
+      assert.strictEqual(p.retiredWhy, 'builder-left', '#519 and says why');
+    }
+    assert.ok(!db7.docs.get('packets/t3').revoked, '#519 a link of another house is left alone');
+    await R.sweepRetired(db7, deps, NOW + 90 * DAY + 1000);
+    assert.ok(!db7.docs.has('packets/t1') && !db7.docs.has('packets/t2') && db7.docs.has('packets/t3'), '#519 after 90 days the closed links (address, notes, code) are erased with the house');
+    /* a house kept before this release still has its code and links: the daily check closes them once, and leaves a reopened house alone */
+    {
+      const s9 = withLinks(); s9['sites/h1'].bill = { org: null, open: false, retired: true }; s9['retired/h1'] = { siteId: 'h1', purgeAt: NOW + 80 * DAY };
+      const db9 = mem(s9, 'bob');
+      await R.sweepRetired(db9, deps, NOW);
+      assert.ok(!db9.docs.has('sites/h1/docs/site-access') && db9.docs.get('packets/t1').revoked === true, '#519 an already kept house loses its code and links on the next daily check');
+      assert.strictEqual(db9.docs.get('retired/h1').shutAt, NOW, '#519 once');
+      const s10 = withLinks(); s10['sites/h1'].bill = { org: 'o9', open: true }; s10['retired/h1'] = { siteId: 'h1', purgeAt: NOW + 80 * DAY };
+      const db10 = mem(s10, 'bob'); await R.sweepRetired(db10, deps, NOW);
+      assert.ok(db10.docs.has('sites/h1/docs/site-access') && !db10.docs.get('packets/t1').revoked, '#519 a reopened house keeps both');
+    }
+    /* a link or a code that could not be closed stops the delete while the person can still try again */
+    for (const [what, coll] of [['links', 'packets'], ['code', 'sites/h1/docs']]) {
+      const db8 = mem(withLinks(), 'bob'), a8 = auth(), real = db8.collection;
+      const boom = async () => { throw new Error('write refused'); };
+      if (coll === 'packets') db8.collection = (c) => (c === 'packets' ? { where: () => ({ get: boom }) } : real(c));
+      else db8.collection = (c) => { const x = real(c); return c !== 'sites' ? x : Object.assign({}, x, { where: (...q) => ({ get: async () => { const s = await x.where(...q).get();
+        s.docs.forEach((d) => { const rc = d.ref.collection; d.ref.collection = (n) => (n === 'docs' ? { doc: () => ({ delete: boom }) } : rc(n)); }); return s; } }) }); };
+      await assert.rejects(deleteAccount(db8, a8, bucketOf(), 'bob', true, 'bob@example.test', () => {}, { now: NOW }), /write refused/, '#519 the delete stops: ' + what);
+      assert.ok(!db8.docs.has('retired/h1'), '#519 no erase date is set yet: ' + what);
+      assert.deepStrictEqual(a8.deleted, [], '#519 the sign-in is still there to try again: ' + what);
+      assert.strictEqual(db8.docs.get('sites/h1').members.bob, 'builder', '#519 and the builder is still on the house, so the next try finds it: ' + what);
+      db8.collection = real;
+      await deleteAccount(mem(Object.fromEntries(db8.docs), 'bob'), a8, bucketOf(), 'bob', true, 'bob@example.test', () => {}, { now: NOW });
+      assert.deepStrictEqual(a8.deleted, ['bob'], '#519 the second try finishes: ' + what);
+    }
+  }
+
   /* ── 6. index.js wiring: the daily check and the export link are served ── */
   const idx = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
   assert.ok(/exports\.houseRetireSweep\s*=\s*onSchedule\(/.test(idx), 'a scheduled server check runs every day');

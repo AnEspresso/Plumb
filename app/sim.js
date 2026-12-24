@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.707.0 - Bring your crews and your budget in from a spreadsheet';
+const SIM_VERSION='2.708.0 - Clearer Terms and Privacy, and closed accounts lock up';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -8907,7 +8907,14 @@ S('2.526.0 getting in and call');
   const TERMS=require('fs').readFileSync(require('path').join(__dirname,'terms.html'),'utf8');
   t('the Terms say SitePlumb, not the old name',!/\bPLUMB (IS|WILL)\b/.test(TERMS)&&(TERMS.match(/SITEPLUMB (IS|WILL)/g)||[]).length===3);
   t('the Terms cover shared links and gate codes',TERMS.indexOf('Shared links and site access.')>=0&&TERMS.indexOf('changing gate and lockbox codes when a job is done')>=0);
-  t('the in-app notice uses the same date as the Terms',TERMS.indexOf('Effective December 17, 2026')>=0&&$("termsAt()")==='2026-12-17');
+  const PRIVP=require('fs').readFileSync(require('path').join(__dirname,'privacy.html'),'utf8');
+  t('the in-app notice uses the same date as the Terms and the Privacy Policy',TERMS.indexOf('Effective December 24, 2026')>=0&&PRIVP.indexOf('Effective December 24, 2026')>=0&&$("termsAt()")==='2026-12-24');
+  /* #519: one notice covers both pages, crews and homeowners never read plan words in it, and Read them opens the sheet with both */
+  const tNote=JSON.parse($("(function(){const k=termsNoteDue,s=state.session;termsNoteDue=function(){return true;};try{return JSON.stringify(['builder','subs','client'].map(function(r){state.session={role:r};return termsNoteHTML();}));}finally{termsNoteDue=k;state.session=s;}})()"));
+  t('#519 one notice covers the Terms and the Privacy Policy',tNote.every(function(h){return h.indexOf('We updated our Terms and Privacy Policy.')>=0&&h.indexOf('Dec 24, 2026')>=0;})&&$("typeof privacyNoteSoon")==='undefined',JSON.stringify(tNote));
+  t('#519 only a builder reads about the plan in it',/plan/.test(tNote[0])&&!/plan/.test(tNote[1]+tNote[2]),JSON.stringify(tNote));
+  const tRead=JSON.parse($("(function(){const k='plumb.termsSeen.'+errUid(),was=localStorage.getItem(k);termsNoteRead();const r=[localStorage.getItem(k),document.getElementById('legalScrim').classList.contains('show'),document.getElementById('legalBody').textContent];closeLegal();if(was==null)localStorage.removeItem(k);else localStorage.setItem(k,was);return JSON.stringify(r);})()"));
+  t('#519 Read them opens both pages and the notice is done',tRead[0]==='2026-12-24'&&tRead[1]===true&&tRead[2].indexOf('Privacy Policy')>=0&&tRead[2].indexOf('Terms of Service')>=0,JSON.stringify(tRead));
   /* 12/17: no copy placeholder ever ships. Agency copy arrives with bracketed blanks (price, owner name, effective date) left for Peter to fill (draft #151).
      The list of shipped files is read from scripts/build-site.sh, so a page added to the site is checked without editing this line. */
   const PH_RE=/\[(?:[A-Z][A-Z0-9 ]{2,}|(?:EFFECTIVE|Effective|effective)[^\]]*)\]/g;

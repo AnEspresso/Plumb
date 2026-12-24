@@ -36,7 +36,7 @@ function mem(seed, me) {
     get: async () => ({ docs: kids(p).map(snap), empty: !kids(p).length, size: kids(p).length }),
     limit: () => ({ get: async () => { const k = kids(p).slice(0, 1); return { docs: k.map(snap), empty: !k.length, size: k.length }; } }),
     where: (f, op, v) => ({ get: async () => { const q = p === 'sites' ? [...docs.keys()].filter(k => /^sites\/[^/]+$/.test(k)).filter(k => (docs.get(k).memberUids || []).includes(me))
-      : kids(p).filter(k => op === '==' && (docs.get(k) || {})[f] === v); return { docs: q.map(snap), empty: !q.length, size: q.length }; } }) });
+      : kids(p).filter(k => op === '==' && f.split('.').reduce((o, x) => (o || {})[x], docs.get(k)) === v); return { docs: q.map(snap), empty: !q.length, size: q.length }; } }) });
   return { docs, collection: (c) => coll(c), batch: () => { const ops = []; return { delete: (r) => ops.push(r.path), commit: async () => { ops.forEach(p => docs.delete(p)); } }; }, collectionGroup: () => ({ where: () => ({ get: async () => ({ docs: [] }) }) }) };
 }
 const auth = () => ({ deleted: [], async deleteUser(u) { this.deleted.push(u); } });
@@ -95,6 +95,50 @@ const seed = () => ({ 'sites/team': TEAM_HOUSE(), 'sites/team/inv/i1': { data: {
   r = await deleteAccount(db, auth(), bucket, 'crew', true, '', () => {});
   assert.ok(!db.docs.has('reports/crew_fb1') && !db.docs.has('reports/crew_fb2'), 'the reports they sent are deleted with the account');
   assert.ok(db.docs.has('reports/ho_fb3'), 'another person\'s report is kept');
+
+  /* #519: QuickBooks is told to end the connection (revoked at Intuit), not only forgotten here. A connection to the same
+     QuickBooks company that somebody else still uses is never revoked: Intuit would end theirs too. */
+  {
+    process.env.QB_ENV = 'sandbox'; process.env.INTUIT_CLIENT_ID = 'cid'; process.env.INTUIT_CLIENT_SECRET = 'csec';
+    const QB = (o) => Object.assign({ realmId: 'R1', refreshToken: 'RT-own', accessToken: 'AT', env: 'sandbox' }, o || {});
+    const run = async (extra, uid, answer) => {
+      const sent = [], keep = global.fetch, d = mem(Object.assign(seed(), extra), uid), who = auth();
+      global.fetch = async (u, o) => { sent.push([String(u), JSON.parse(o.body).token]); if (answer) return answer(); return { ok: true, status: 200 }; };
+      try { return { out: await deleteAccount(d, who, bucket, uid, true, '', () => {}), docs: d.docs, sent, who }; } finally { global.fetch = keep; }
+    };
+    let q = await run({ 'qb/own': QB() }, 'own');
+    assert.deepStrictEqual(q.sent.map((x) => x[1]), ['RT-own'], '#519 this login\'s own connection is revoked at Intuit');
+    assert.ok(/\/tokens\/revoke$/.test(q.sent[0][0]) && !q.docs.has('qb/own'), '#519 and its tokens are deleted');
+    const org = (members) => ({ 'orgs/o1': { owner: 'own', members }, 'qb/o1': QB({ refreshToken: 'RT-co', connectedByUid: 'own', connectedByName: 'Olive' }) });
+    q = await run(org({ own: 'builder' }), 'own');
+    assert.deepStrictEqual(q.sent.map((x) => x[1]), ['RT-co'], '#519 the last builder leaves: the company connection is revoked');
+    assert.ok(!q.docs.has('qb/o1'));
+    q = await run(org({ own: 'builder', pm: 'builder' }), 'own');
+    assert.deepStrictEqual(q.sent, [], '#519 another builder stays: the company connection keeps working');
+    assert.ok(q.docs.get('qb/o1').refreshToken === 'RT-co' && !('connectedByName' in q.docs.get('qb/o1')));
+    q = await run(Object.assign({ 'qb/own': QB() }, org({ own: 'builder', pm: 'builder' })), 'own');
+    assert.deepStrictEqual(q.sent, [], '#519 an old login connection to the same QuickBooks company is deleted, not revoked');
+    assert.ok(!q.docs.has('qb/own') && q.docs.has('qb/o1'));
+    q = await run({ 'qb/own': QB() }, 'own', () => { throw new Error('Intuit is down'); });
+    assert.ok(!q.docs.has('qb/own') && q.who.deleted[0] === 'own', '#519 Intuit down: the tokens still go and the account is still deleted');
+  }
+
+  /* #519: the company record holds the crew list (other people's names and phones). With no builder left in the company nobody
+     can open or clear it, so the list and the team invites go. The record itself stays: a missing company id could be made
+     again by anyone, and would open the old company's Stripe page. */
+  {
+    const ORG = (members) => ({ owner: 'own', members, prefs: { company: 'Oak Homes', subRoster: [{ name: 'Ace', phone: '2485550123' }] }, teamInvites: [{ name: 'Pat' }] });
+    let d = mem(Object.assign(seed(), { 'orgs/o1': ORG({ own: 'builder' }) }), 'own');
+    await deleteAccount(d, auth(), bucket, 'own', true, '', () => {});
+    assert.deepStrictEqual(d.docs.get('orgs/o1').owner, 'own', '#519 the company record stays, so its id cannot be taken');
+    assert.ok(!('prefs' in d.docs.get('orgs/o1')) && !('teamInvites' in d.docs.get('orgs/o1')), '#519 the crew list goes with the last builder');
+    d = mem(Object.assign(seed(), { 'orgs/o1': ORG({ own: 'builder', pm: 'builder' }) }), 'own');
+    await deleteAccount(d, auth(), bucket, 'own', true, '', () => {});
+    assert.strictEqual(d.docs.get('orgs/o1').prefs.subRoster[0].name, 'Ace', '#519 another builder stays: the company keeps its crew list');
+    d = mem(Object.assign(seed(), { 'orgs/o1': ORG({ pm: 'builder' }) }), 'pm');   /* the owner left before */
+    await deleteAccount(d, auth(), bucket, 'pm', true, '', () => {});
+    assert.ok(!('prefs' in d.docs.get('orgs/o1')), '#519 the last builder is a teammate: the crew list goes then');
+  }
 
   console.log('deleteAccount: all checks passed (a teammate or a shared house is never erased, a sole owner\'s house is kept read-only for 90 days, every member copy is stripped, their problem reports go)');
 })().catch(e => { console.error(e); process.exit(1); });
