@@ -2,6 +2,8 @@
 /* No sideways scroll on a phone: build the public site, open every published page at 390px wide in real Chrome
  * (puppeteer, pinned in package.json) and fail if the page is wider than the screen.
  * The home page main button (.hero-cta .btn) must also end inside the first 390x844 screen (audit S12).
+ * The home page drawing must show whole on a phone and a desktop: the oak, the family and the house, with every number on it at
+ * least 48px to tap and changing the record below it (#490: the first phone version cut the family and both ends of the house off).
  * Run: node scripts/siteScroll.js        (CI: the browser job in qa.yml, where Chrome is installed by npm ci)
  *
  * Why: pitch-a.html scrolled 111px sideways on a 390px phone because a later 3-column rule in site.css beat the
@@ -48,6 +50,35 @@ function serve(dir) {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
+/* Runs in the page. Clipping inside the drawing never shows up as page width, so each part is measured against its frame.
+ * w2 and w3 are the outlines of the house; the texture inside them is clipped on purpose and is left out. */
+function measureDrawing() {
+  const bad = [], frame = document.querySelector('.hero .draw');
+  if (!frame) return ['the drawing is missing'];
+  const box = (els) => els.map((e) => e.getBoundingClientRect()).reduce((a, r) => ({ l: Math.min(a.l, r.left), t: Math.min(a.t, r.top), r: Math.max(a.r, r.right), b: Math.max(a.b, r.bottom) }), { l: 1e9, t: 1e9, r: -1e9, b: -1e9 });
+  const f = box([frame]), px = (o) => [o.l, o.t, o.r, o.b].map((n) => Math.round(n)).join(',');
+  const edge = { l: Math.max(f.l, 0), t: f.t, r: Math.min(f.r, document.documentElement.clientWidth), b: f.b };
+  for (const [name, sel] of [['oak', '.hero .oak circle,.hero .oak path'], ['house', '.hero .house .w2,.hero .house .w3'], ['family', '.hero .family .pe0,.hero .family .pe1,.hero .family .pe2,.hero .family .pe3']]) {
+    const els = [...document.querySelectorAll(sel)];
+    if (!els.length) { bad.push('no ' + name + ' in the drawing'); continue; }
+    const b = box(els);
+    if (b.l < edge.l || b.r > edge.r || b.t < edge.t || b.b > edge.b) bad.push('the ' + name + ' is cut off: ' + px(b) + ' in ' + px(edge));
+  }
+  const pins = [...document.querySelectorAll('.hero .pin')], record = () => document.getElementById('tb').textContent, seen = new Set();
+  if (!pins.length) bad.push('no numbers on the drawing');
+  for (const p of pins) {
+    const r = p.getBoundingClientRect(), name = p.getAttribute('aria-label');
+    if (r.width < 48 || r.height < 48) bad.push(name + ' is ' + r.width + 'x' + r.height + ', under 48px');
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!hit || hit.closest('.pin') !== p) { bad.push(name + ' cannot be tapped in the middle'); continue; }
+    p.click();
+    if (p.getAttribute('aria-pressed') !== 'true') bad.push(name + ' does not stay picked');
+    seen.add(record());
+  }
+  if (seen.size !== pins.length) bad.push('the ' + pins.length + ' numbers show ' + seen.size + ' different records');
+  return bad;
+}
+
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-scroll-'));
   const site = path.join(tmp, '_site');
@@ -65,6 +96,7 @@ function serve(dir) {
   try {
     for (const p of pages) {
       const page = await browser.newPage();
+      page.on('pageerror', (e) => { console.log('FAIL ' + p + ' script error: ' + (e && e.message)); fails++; });
       await page.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
       await page.goto(origin + '/' + p, { waitUntil: 'networkidle0', timeout: 30000 });
       const w = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -79,6 +111,11 @@ function serve(dir) {
           const inView = !!r && r.top >= 0 && r.bottom <= h;
           console.log((inView ? 'ok   ' : 'FAIL ') + 'index.html main button ' + (r ? 'ends at ' + r.bottom + 'px of a ' + w + 'x' + h + ' screen' : 'is missing'));
           if (!inView) fails++;
+          await page.evaluate(() => { const d = document.querySelector('.hero .draw'); if (d) d.scrollIntoView({ block: 'center', behavior: 'instant' }); });
+          const bad = await page.evaluate(measureDrawing);
+          console.log((bad.length ? 'FAIL ' : 'ok   ') + 'index.html drawing on a ' + w + 'x' + h + ' screen ' + (bad.length ? bad.join('; ') : 'shows the whole oak, family and house, and every number can be tapped'));
+          if (bad.length) fails++;
+          await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
         }
       }
       await page.close();

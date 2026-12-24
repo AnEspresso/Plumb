@@ -8,12 +8,16 @@ const HEAD1 = F1 + 96, HEAD2 = F2 + 96; /* 8'-0" heads on both floors */
 const G = { l: 0, r: 324, ridge: 204, plate: P2, t: 13, over: 14 };
 const under = (x) => G.plate + (G.r - G.ridge) - Math.abs(x - G.ridge); /* underside of the rafters */
 /* the main body: 10:12 roof, 16'-0" from wall to ridge, porch roof breaks to 3:12 at the wall */
-const B = { l: 324, r: 720, spring: F2 + 24, half: ft(16) };
+const B = { l: 324, r: 756, spring: F2 + 24, half: ft(16) };
 const RIDGE_B = B.spring + B.half * 10 / 12; /* 339 */
+const CH = { l: 657, r: 717 }; /* the chimney breast, 3'-3" in from the corner so the wall wraps around it */
 const PORCH = { l: 324, r: 657, deep: ft(8), over: 12, posts: [333, 437, 541, 645] };
 const beamTop = B.spring - PORCH.deep * 3 / 12 - 9; /* 146 */
-const GAR = { l: 720, r: 1008, floor: 6, plate: 6 + ft(10, 6), t: 12, over: 14 };
-const garUnder = (x) => GAR.plate + 120 - Math.abs(x - 864) * 10 / 12;
+
+/* The oak stands behind the left corner and the family stands on the lawn beside its trunk, so house, tree and people read as one
+ * group about 87'-0" wide. That is what lets a 390 px phone show all of it with nothing cut off. */
+const OAK = { at: -72, k: 0.78 }; /* trunk centre, and its size against the 32'-0" oak in the first concept */
+const FAMILY = -178;
 
 function rake(S, x0, x1, ridge, u, t, over) {
   const a = x0 - over, b = x1 + over;
@@ -30,14 +34,19 @@ const bracket = (S, x, y, dir, reach = 13, drop = 26) => { /* a knee brace: leg 
 const outlooker = (S, x, y) => { S.shade(S.box(x + 1, y - 27, 6, 24)).timber(S.box(x - 2.5, y - 26, 5, 22)).timber(S.box(x - 4, y - 9, 8, 9)); };
 
 function draw(S, oak) {
-  S.raw(oak(-88));
+  S.raw(oak(S.x0 + OAK.at - 212 * OAK.k, OAK.k));
+  S.raw('<g class="house">');
 
-  S.note('MAIN BODY: 33\'-0" wide. Shakes at 10:12, ridge 28\'-3" above grade, 16\'-0" from the wall line to the ridge');
+  S.note('MAIN BODY: 36\'-0" wide. Shakes at 10:12, ridge 28\'-3" above grade, 16\'-0" from the wall line to the ridge');
   S.rect('lp', B.l, 0, B.r - B.l, B.spring);
   S.boards(S.box(B.l, F1, B.r - B.l, B.spring - F1), { exposure: 6 });
   S.shingles([[B.l, B.spring], [B.r + 12, B.spring], [B.r + 12, RIDGE_B], [G.ridge, RIDGE_B]], { exposure: 10, pitch: 10, seed: 4, cls: 'sl' });
   S.rect('fa w1', G.ridge, RIDGE_B - 1, B.r + 12 - G.ridge, 4);
-  S.poly('w3', [[G.ridge, RIDGE_B + 3], [B.r + 12, RIDGE_B + 3], [B.r + 12, B.spring - 7]], false).rect('fa w2', 717, B.spring - 7, 15, 7);
+  S.poly('w3', [[G.ridge, RIDGE_B + 3], [B.r + 12, RIDGE_B + 3], [B.r + 12, B.spring - 8]], false);
+  S.rect('fa w1', B.r + 8.5, B.spring - 1, 3.5, B.half * 10 / 12 + 1);
+  S.stone(S.box(CH.r, 0, B.r - CH.r, F1), { seed: 14, courses: [6, 7, 8], len: [8, 17], rough: 1.1 }).rect('cp w2', CH.r, F1, B.r - CH.r + 1.5, 3.5);
+  S.rect('tr w1', B.r - 6, F1 + 3.5, 6, B.spring - F1 - 3.5).poly('w3', [[B.r, 0], [B.r, B.spring]], false);
+  S.shade(S.box(CH.r, B.spring - 24, B.r - CH.r, 16)).rect('fa w2', CH.r, B.spring - 8, B.r + 12 - CH.r, 8).rect('mt w1', CH.r, B.spring - 1, B.r + 13 - CH.r, 3);
   /* shade the tall gable throws on the roof beside it */
   S.shade([[G.r, B.spring], [G.r + 46, B.spring], [G.r - 4, RIDGE_B], [G.r - 60, RIDGE_B]]);
 
@@ -54,8 +63,9 @@ function draw(S, oak) {
 
   S.note('CHIMNEY: ledgestone, 5\'-0" wide breast, shoulders in to 3\'-8". Cap 2\'-8" above the ridge 16\'-0" behind it (IRC wants 2\'-0" within 10\'-0")');
   const ch = [[657, 0], [717, 0], [717, 176], [709, 200], [709, 358], [665, 358], [665, 200], [657, 176]];
-  S.shade([[709, 200], [709, 339], [732, 339], [732, 179], [717, 179]]);
+  S.shade([[709, 200], [709, 336], [740, 336], [740, 181], [717, 181]]);
   S.stone(ch, { seed: 21, courses: [5, 6, 8, 9], len: [8, 22], rough: 1.1 });
+  S.shade([[CH.r, 0], [CH.r + 16, 0], [CH.r + 16, 148], [CH.r, 164]]);
   S.shade([[700, 0], [717, 0], [717, 176], [709, 200], [709, 358], [697, 358], [697, 200], [702, 176]]);
   S.rect('cp w1', 662, 358, 50, 4).rect('cp w1', 659, 362, 56, 4).rect('cp w2', 656, 366, 62, 5);
   S.poly('cp w1', [[655, 176], [667, 200], [663, 203], [655, 180]]).poly('cp w1', [[719, 176], [707, 200], [711, 203], [719, 180]]);
@@ -97,35 +107,6 @@ function draw(S, oak) {
   S.rect('fa w2', PORCH.l, tip - 7, PORCH.r - PORCH.l, 7).rect('mt w1', PORCH.l, B.spring - 1, PORCH.r - PORCH.l, 3);
   S.shade([[G.r, tip], [G.r + 22, tip], [G.r + 48, B.spring], [G.r, B.spring]]);
 
-  S.note('GARAGE WING: 24\'-0" wide, set back 10\'-0", 10:12 gable, two 9\'-0" x 8\'-0" carriage doors between 2\'-0" piers');
-  const top = [[GAR.l, GAR.plate], [864, GAR.plate + 120], [GAR.r, GAR.plate]];
-  S.battens([[GAR.l, 0], ...top, [GAR.r, 0]], { oc: 12, from: GAR.l, cls: 'b2' });
-  for (const [x, w] of [[720, 24], [852, 24], [984, 24]]) S.stone(S.box(x, 0, w, 36), { seed: x, courses: [6, 7, 8], len: [9, 17], rough: 0.9 }).rect('cp w1', x - 1, 36, w + 2, 3);
-  for (const x of [744, 876]) {
-    S.rect('tbd w1', x - 4, GAR.floor, 116, 100).rect('dr w2', x, GAR.floor, 108, 96);
-    for (const h of [0, 1]) {
-      const a = x + 1 + h * 53.5, w = 52.5;
-      S.battens(S.box(a, GAR.floor + 1, w, 94), { oc: 6, from: a + 3, cls: 'tb' });
-      S.rect('tb w1', a, GAR.floor + 1, 6, 94).rect('tb w1', a + w - 6, GAR.floor + 1, 6, 94).rect('tb w1', a + 6, GAR.floor + 1, w - 12, 8).rect('tb w1', a + 6, GAR.floor + 56, w - 12, 6);
-      S.inside(S.box(a + 6, 15, w - 12, 47), () => S.poly('tb w1', h ? [[a + 2, 62], [a + 9, 65], [a + w - 2, 15], [a + w - 9, 12]] : [[a + 2, 15], [a + 9, 12], [a + w - 2, 62], [a + w - 9, 65]]));
-      S.window({ x: a + 6, y: GAR.floor + 63, w: w - 12, h: 25, units: 1, cols: 4, rows: 2, casing: 0, sill: false });
-      for (const y of [GAR.floor + 5, GAR.floor + 59]) S.d('w2', `M${S.p(h ? a + w - 1 : a + 1, y)}h${h ? -16 : 16}`);
-      S.d('w3', `M${S.p(x + (h ? 58 : 50), GAR.floor + 46)}v-9`);
-    }
-    S.shade(S.box(x, GAR.floor + 74, 108, 22));
-  }
-  S.window({ x: 840, y: 166, w: 48, h: 44, units: 2, cols: 2, rows: 3 });
-  S.note('Timber pergola: 4 x 12 beam on knee braces over the piers, 3 x 6 tails at 16" on center');
-  S.shade(S.box(726, 98, 276, 12));
-  for (const x of [732, 864, 996]) { S.timber(S.box(x - 3, 84, 6, 34)); for (const s of x === 732 ? [1] : x === 996 ? [-1] : [-1, 1]) S.timber([[x + s * 3, 90], [x + s * 3, 96], [x + s * 17, 110], [x + s * 21, 110]]); }
-  S.timber(S.box(724, 110, 280, 10)); S.segs('h1', [[724, 113.5, 1004, 113.5], [724, 116.5, 1004, 116.5]]);
-  for (let x = 728; x < 1002; x += 16) S.timber(S.box(x - 1.5, 119, 3, 6));
-  S.shade(S.box(GAR.l, 0, 12, GAR.plate));
-  S.poly('w2', [[GAR.l, 0], [GAR.l, GAR.plate]], false).poly('w3', [[GAR.r, 0], [GAR.r, GAR.plate]], false);
-  rake(S, GAR.l, GAR.r, 864, garUnder, GAR.t, GAR.over);
-  for (const s of [-1, 1]) outlooker(S, 864 + s * 72, garUnder(864 + s * 72) - 2);
-  S.rect('ir w1', 862, 131, 4, 5).poly('ir w1', [[857, 126], [871, 126], [868, 131], [860, 131]]).rect('li', 860, 124.5, 8, 1.6);
-
   S.note('TALL GABLE: 27\'-0" wide, 12:12 both sides. Ridge 33\'-0" above grade. 1\'-9" stone water table, rim band at the second floor');
   const wall = [[G.l, 0], [G.l, under(G.l)], [G.ridge, under(G.ridge)], [G.r, G.plate], [G.r, 0]];
   S.battens(wall, { oc: 14, from: 8 });
@@ -144,26 +125,27 @@ function draw(S, oak) {
   const R = rng(8);
   for (const [x, w, h] of [[-26, 40, 26], [10, 36, 20], [104, 34, 17], [132, 46, 22], [174, 42, 19], [212, 46, 23], [254, 40, 19]]) S.shrub(x, w, h, Math.floor(R() * 999));
   S.shrub(286, 34, 30, 77).grass(446, 34, 26, 4).grass(476, 30, 22, 5).shrub(500, 44, 17, 6).grass(546, 32, 27, 7).shrub(572, 46, 18, 8).grass(622, 30, 25, 9);
-  S.shrub(1006, 34, 30, 12).lawn(-S.x0, -20);
-  S.family(-110);
+  S.shrub(716, 34, 21, 12).shrub(744, 38, 29, 15);
+  S.raw('</g>').lawn(-S.x0, -20).lawn(784, 984);
+  S.raw('<g class="family">').family(FAMILY).raw('</g>');
 }
 
 export default {
-  name: 'Modern Transitional', x0: 300, bar: 40, draw,
-  stops: [0, 324, 720, 1008],
+  name: 'Modern Transitional', x0: 350, w: 1340, bar: 60, draw,
+  stops: [0, 324, 756],
   datums: [['T.O. RIDGE', 396, 222], ['2ND FL PLATE', P2], ['2ND FL', F2], ['1ST FL', F1], ['GRADE', 0]],
-  alt: 'Architect’s front elevation of House 1, drawn to scale: a tall 12 in 12 board and batten gable, a deep timber porch with a standing-seam metal roof, a stone chimney, and a set-back garage with two carriage doors. A family of three stands beside an oak.',
+  alt: 'Architect’s front elevation of House 1, drawn to scale: a tall 12 in 12 board and batten gable, a deep timber porch with a standing-seam metal roof, and a full-height ledgestone chimney. A family of three stands beside an oak.',
   schedule: [
     ['Stone water table', '1\'-9" (3 risers at 7")'], ['First floor', '1\'-9" above grade, 10\'-0" ceiling'], ['Rim band', '1\'-2"'],
     ['Second floor', '12\'-11" above grade, 9\'-0" ceiling, plate at 21\'-11"'], ['Window and door heads', '8\'-0" above each floor'],
     ['Tall gable', '27\'-0" wide, 12:12, top of ridge 33\'-0"'], ['Main roof', '10:12, ridge 28\'-3"'], ['Porch', '8\'-0" deep, 3:12 standing seam at 16"'],
-    ['Garage', '24\'-0" wide, 10:12, ridge 22\'-0"'], ['Chimney', 'cap 30\'-11", 2\'-8" above the main ridge'],
+    ['Chimney', 'cap 30\'-11", 2\'-8" above the main ridge'],
   ],
   parts: [
-    { id: 'w', at: [204, 217], look: 190, label: 'Windows', r: 'Whole House', c: 'Windows', i: 'Black-clad casement', pl: 'Price', p: '+$1,525.00', al: 'Homeowner', a: 'Approved', s: 'Installed', k: 5 },
-    { id: 'r', at: [541, 165], look: 500, label: 'Porch roof', r: 'Front Porch', c: 'Roofer’s packet', i: 'Standing seam, 16 inch, matte bronze', pl: 'Dates', p: 'Jan 11 to 13', al: 'Roofer', a: 'Dates work', s: 'What the crew sees', t: 'Specs and dates. No prices.' },
-    { id: 'd', at: [385, 40], look: 400, label: 'Front door', r: 'Entry', c: 'Front door', i: 'White oak and glass, 8 foot', pl: 'Price', p: '+$2,850.00', al: 'Homeowner', a: 'Needs an answer', s: 'Selected', k: 2 },
-    { id: 'c', at: [687, 270], look: 660, label: 'Chimney', r: 'Chimney', c: 'Field note', i: 'Flashing in, cap set, ready for photos', pl: 'Logged', p: 'Dec 18', al: 'Homeowner', a: 'Shared', s: 'Filed under', t: 'House log' },
-    { id: 'g', at: [864, 60], look: 850, label: 'Garage doors', r: 'Garage', c: 'Carriage doors', i: 'Cedar, two at 9 by 8', pl: 'Allowance', p: '$9,000.00', al: 'Picked', a: '$8,640.00', s: 'Ordered', k: 3 },
+    { id: 'w', at: [204, 217], label: 'Windows', r: 'Whole House', c: 'Windows', i: 'Black-clad casement', pl: 'Price', p: '+$1,525.00', al: 'Homeowner', a: 'Approved', s: 'Installed', k: 5 },
+    { id: 'r', at: [535, 165], label: 'Porch roof', r: 'Front Porch', c: 'Roofer’s packet', i: 'Standing seam, 16 inch, matte bronze', pl: 'Dates', p: 'Jan 11 to 13', al: 'Roofer', a: 'Dates work', s: 'What the crew sees', t: 'Specs and dates. No prices.' },
+    { id: 'd', at: [385, 40], label: 'Front door', r: 'Entry', c: 'Front door', i: 'White oak and glass, 8 foot', pl: 'Price', p: '+$2,850.00', al: 'Homeowner', a: 'Needs an answer', s: 'Selected', k: 2 },
+    { id: 'c', at: [687, 270], label: 'Chimney', r: 'Chimney', c: 'Field note', i: 'Flashing in, cap set, ready for photos', pl: 'Logged', p: 'Dec 18', al: 'Homeowner', a: 'Shared', s: 'Filed under', t: 'House log' },
+    { id: 's', at: [118, 14], label: 'Exterior stone', r: 'Exterior', c: 'Stone', i: 'Ledgestone, buff blend', pl: 'Allowance', p: '$9,000.00', al: 'Picked', a: '$8,640.00', s: 'Ordered', k: 3 },
   ],
 };
