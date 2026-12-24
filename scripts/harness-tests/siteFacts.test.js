@@ -121,7 +121,7 @@ const noImport = (h) => /no bulk import|bulk import\.? there is none/i.test(word
 PAGES.concat('app/terms.html').forEach((f) => t(f + ': does not say there is no import', !noImport(read(f))));
 t('that rule catches the line the switch page had', noImport('<body><li><b>Bulk import.</b> There is none yet.</li></body>'));
 [['index.html', HOME], ['pitch-a.html', HOW], ['switch.html', SWITCH], ['app/terms.html', read('app/terms.html')]].forEach(([f, h]) =>
-  t(f + ': says crews and budget come from a spreadsheet, and jobs in flight by hand', /crew list and (?:your|a house) budget/i.test(words(h)) && /spreadsheet/i.test(words(h)) && /by hand/i.test(words(h))));
+  t(f + ': says crews and budget come from a spreadsheet, and jobs already under way by hand', /crew list and (?:your|a house) budget/i.test(words(h)) && /spreadsheet/i.test(words(h)) && /by hand/i.test(words(h))));
 /* #513: the Subscribe sheet and the home page make one promise. The sheet's price comes from the server (settings/billing). */
 const sheet = (/\n  sub:\{title:'Subscribe'[\s\S]*?\n  second:[^\n]*/.exec(APP) || [''])[0];
 t('the Subscribe sheet and the home page both say the first house is free, cancel any time, and crews and homeowners never pay', [sheet, words(HOME)].every((x) => /first house is free/i.test(x) && /cancel any time/i.test(x) && /homeowners never pay/i.test(x)));
@@ -129,6 +129,17 @@ t('the app says one price for all your houses, never a price for each', /for all
 t('the second copy of the home page (pitch-b.html) is gone', !has('pitch-b.html') && !/pitch-b/.test(read('scripts/build-site.sh')));
 const links = (f) => [...(/<footer[\s\S]*?<\/footer>/.exec(read(f)) || [''])[0].matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => h !== '#top' && h !== '/');
 PAGES.forEach((f) => t(f + ': the footer has the same links as the home page', links(f).join(' ') === links('index.html').join(' '), links(f).join(' ')));
+
+/* ── the voice guide (#517): the words above are written from one place, and every run that writes copy is told to read it ── */
+const VOICE = read('docs/voice.md');
+const points = (c) => c.split('\n').some((l) => /`docs\/voice\.md`/.test(l) && /customer-facing copy/i.test(l) && /\bread\b/i.test(l));
+t('docs/voice.md is in the repo', VOICE.length > 0);
+t('CLAUDE.md tells a run that writes customer-facing copy to read docs/voice.md', points(read('CLAUDE.md')));
+t('that rule catches a CLAUDE.md without the line', !points('# Rules\n**Read `docs/north-star.md` before any product decision.**'));
+t('docs/voice.md gives the price in the Terms, for all houses and never for each one', !!price && VOICE.includes(price + ' a month per company') && /never a price for each house/i.test(VOICE));
+/* the guide's old words, on the pages: the schedule was "the calendar", and a job was "in flight" */
+const OLD_WORDS = /\bthe calendar\b|\btrades calendar\b|\broster\b|\bremaining\b|\bon this device\b|\bawaiting builder\b|\bjobs? in flight\b/i;
+PAGES.forEach((f) => { const m = OLD_WORDS.exec(words(read(f))); t(f + ': uses the words in docs/voice.md', !m, m && m[0]); });
 
 if (fails) { console.log('\n' + fails + ' check(s) failed'); process.exit(1); }
 console.log('\nall site fact checks passed');

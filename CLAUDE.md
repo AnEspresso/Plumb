@@ -4,6 +4,8 @@ SitePlumb is a phone-first app for custom homebuilders: one live book per house 
 
 **Read `docs/north-star.md` before any product decision, plan or recommendation:** the shared guardrails and the Pre-Recommendation Gate for every AI tool (Claude on GitHub, Claude Duet, Grok Bot).
 
+**Read `docs/voice.md` whenever your task adds or edits customer-facing copy** (website, in-app text, emails, notifications, exported reports or PDFs): the voice, the glossary, the product facts, and what needs Counsel first.
+
 **Read `PLATFORM.md` only when your task touches the harness, alerts, workflows or the Grok side:** how Grok Bot (PM), Claude runs and GitHub fit together, and every way a run stalls. A normal app feature or bug fix does not need it.
 
 ## Commands (repo root)
