@@ -1,6 +1,6 @@
 # Website redesign: who we are talking to, and three ways to say it
 
-Date: 2026-12-23. Issue: #486. The live site has not changed.
+Date: 2026-12-23. Issue: #486. When this was written the live site had not changed. Update 2026-12-24: Peter picked Concept A with house 1, and it became the live home page in #490. Change orders are left off that page because the app still starts with them switched off.
 
 **The short version.** Our builder is a careful owner in their late fifties whose next job comes from the last homeowner. "Fewer fights" tells that person we think they fight with customers. Say instead that the way they run a job can be as good as the work. My pick is **Concept A**, with two pieces borrowed from B and C (see the end).
 

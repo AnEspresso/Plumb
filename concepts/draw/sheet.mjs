@@ -277,7 +277,7 @@ export class Sheet {
     for (const [label, y, from, ...gaps] of list) {
       const Y = this.py(y);
       if (from !== undefined) dash += `M${this.px(from)} ${Y}${gaps.map(([a, b]) => `H${this.px(a)}M${this.px(b)} ${Y}`).join('')}H${x - 4}`;
-      line += `M${x} ${Y}H1436M${x + 0.5} ${Y}a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M${x + 5} ${r1(GRADE - y - 6.5)}v13`;
+      line += `M${x} ${Y}H${x + 90}M${x + 0.5} ${Y}a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M${x + 5} ${r1(GRADE - y - 6.5)}v13`;
       dot += `M${x + 5} ${Y}v-4.5a4.5 4.5 0 0 1 4.5 4.5ZM${x + 5} ${Y}v4.5a4.5 4.5 0 0 1 -4.5 -4.5Z`;
 const h = y ? feet(y).replace('"', '&quot;') : "0'-0&quot;", tx = (o, v) => `<text class="dimt" x="${x + 14}" y="${r1(GRADE - y + o)}">${v}</text>`;
       t += y > 40 ? tx(-4.5, label) + tx(11.5, h) : tx(y ? -4.5 : 11.5, `${label}&#160; ${h}`); /* the two lowest sit 1'-9" apart, so each takes one line */

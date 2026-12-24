@@ -1,7 +1,11 @@
-/* Draws the three Concept A houses and writes concepts/concept-a-house-{1,2,3}.html.
- *   node concepts/draw/build.mjs
- * The page around the drawing comes from concepts/concept-a.html, so the three stay in step with it. The house data (every
- * dimension, in inches) lives in house-1.mjs, house-2.mjs and house-3.mjs. Nothing here ships: scripts/build-site.sh never copies concepts/. */
+/* Draws the Concept A houses.
+ *   node concepts/draw/build.mjs      all three
+ *   node concepts/draw/build.mjs 1    house 1 only: the live home page
+ * House 1 is the live home page (#490): its drawing, line weights, pins and first record are written into the marked blocks of
+ * index.html, and the rest of that page is edited by hand. concepts/concept-a-house-1.html is kept as Peter picked it, with the
+ * garage wing, and is no longer rebuilt. Houses 2 and 3 are still whole concept pages around concepts/concept-a.html.
+ * The house data (every dimension, in inches) lives in house-1.mjs, house-2.mjs and house-3.mjs. scripts/build-site.sh never
+ * copies concepts/, so nothing in this folder is public. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { GRADE, feet, Sheet } from './sheet.mjs';
 
@@ -45,10 +49,11 @@ const dots = '<div class="trk" aria-hidden="true">' + '<i></i>'.repeat(5) + '</d
 const trackAt = (k) => { let n = 0; return dots.replace(/<i>/g, () => { n++; return k === 5 || n < k ? '<i class="on">' : n === k ? '<i class="now">' : '<i>'; }); }; /* part 1 always has a track */
 
 /* Concept A's own oak, moved along the grade line. */
-export const oak = (dx) => {
+export const oak = (dx, k = 1) => {
   const a = base.indexOf('<g class="oak">'), b = base.indexOf('</g>\n<g class="house">', a);
   if (a < 0 || b < 0) throw new Error('concept-a.html changed: no oak');
-  return `<!-- The oak at the drive: about 32'-0" tall --><g class="oak"><g transform="translate(${dx})">${base.slice(a + 15, b)}</g></g>`;
+  const move = k === 1 ? `translate(${dx})` : `translate(${+dx.toFixed(2)} ${+(GRADE * (1 - k)).toFixed(2)}) scale(${k})`;
+  return `<!-- The oak at the drive: about ${Math.round(32 * k)}'-0" tall --><g class="oak"><g transform="${move}">${base.slice(a + 15, b)}</g></g>`;
 };
 
 /* On a phone the drawing slides to the part you tap, and a number outside the view is hidden. Every number must be reachable from
@@ -66,12 +71,12 @@ function reachable(n, parts) {
   }
 }
 
-function page(n, house) {
-  reachable(n, house.parts);
+/* The drawing itself, its dimension marks and its scale note. */
+function drawing(n, house) {
   const S = new Sheet(house.x0, `h${n}`);
   house.draw(S, oak);
   const D = new Sheet(house.x0, `h${n}d`);
-  D.scalebar(house.bar ?? 40).dims(house.stops).datums(house.datums);
+  D.scalebar(house.bar ?? 40).dims(house.stops).datums(house.datums, (house.w ?? 1440) - 94);
   const art = `<!--
   FRONT ELEVATION, HOUSE ${n}: ${house.name}
   SCALE GRID: 12 px = 1'-0", so 1 px = 1 inch. Finished grade is y = ${GRADE}. Height above grade in inches = ${GRADE} - y.
@@ -79,6 +84,35 @@ ${house.schedule.map(([a, b]) => `  ${a.padEnd(26)}${b}`).join('\n')}
 -->
 <defs>${S.defs.join('')}</defs>
 ${S.out.join('\n')}`;
+  return { art, dims: D.out.join('') };
+}
+
+/* The live home page: only the text between the markers in index.html changes. */
+function home(house) {
+  const { art, dims } = drawing(1, house), W = house.w, top = 126, h = 588 - top; /* 34'-6" of sky, 4'-0" below grade */
+  const file = new URL('../index.html', dir);
+  let s = readFileSync(file, 'utf8');
+  const put = (name, open, close, text) => {
+    const a = `${open} ${name}:start ${close}`, b = `${open} ${name}:end ${close}`;
+    if (s.split(a).length !== 2 || s.split(b).length !== 2) throw new Error(`index.html needs exactly one ${name}:start and one ${name}:end`);
+    s = s.slice(0, s.indexOf(a) + a.length) + `\n${text}\n` + s.slice(s.indexOf(b));
+  };
+  put('elevation-css', '/*', '*/', `${css}.day{${vars({ ...DAY, ...house.day })}}\n.night{${vars({ ...NIGHT, ...house.night })}}`);
+  put('elevation', '<!--', '-->', `<svg viewBox="0 ${top} ${W} ${h}" role="img" aria-label="${house.alt}">
+<g id="elev">${art}</g>
+<path class="grade" d="M-900 ${GRADE}H2400"/>
+<g class="dims">${dims}</g>
+</svg>
+${house.parts.map((p, i) => `<button class="pin" type="button" data-id="${p.id}" style="left:${((house.x0 + p.at[0]) / W * 100).toFixed(2)}%;top:${((GRADE - p.at[1] - top) / h * 100).toFixed(2)}%" aria-pressed="${i === 0}" aria-label="${i + 1} ${p.label}"><span>${i + 1}</span></button>`).join('\n')}`);
+  const rec = Object.fromEntries(house.parts.map(({ id, at, look, label, ...r }) => [id, r]));
+  put('elevation-parts', '/*', '*/', `  var parts=${JSON.stringify(rec, null, 1).replace(/\n\s{2,}/g, '').replace(/\n\s?/g, '\n    ').replace(/\n {4}}$/, '\n  }')};`);
+  writeFileSync(file, s.replace(/[ \t]+$/gm, ''));
+  return s.length;
+}
+
+function page(n, house) {
+  reachable(n, house.parts);
+  const { art, dims } = drawing(n, house);
   let s = base;
   s = swap(s, '<title>SitePlumb concept A: Architectural Editorial</title>', `<title>SitePlumb concept A, house ${n}: ${house.name}</title>`);
   s = between(s, '#elev path{fill:none', '.grade{stroke', `${css}.day{${vars({ ...DAY, ...house.day })}}\n.night{${vars({ ...NIGHT, ...house.night })}}\n`);
@@ -86,7 +120,7 @@ ${S.out.join('\n')}`;
   s = between(s, '<svg id="cam"', '<button class="pin"', `<svg id="cam" viewBox="0 ${TOP} 1440 ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="${house.alt}">
         <g id="elev">${art}</g>
         <path class="grade" d="M-900 ${GRADE}H2400"/>
-        <g class="dims">${D.out.join('')}</g>
+        <g class="dims">${dims}</g>
       </svg>
       `);
   const pins = house.parts.map((p, i) => {
@@ -125,5 +159,5 @@ const only = process.argv[2];
 for (const n of [1, 2, 3]) {
   if (only && only !== String(n)) continue;
   const { default: house } = await import(`./house-${n}.mjs`);
-  console.log(`house ${n}: ${feet(house.stops.at(-1) - house.stops[0])} wide, ${Math.round(page(n, house) / 1024)} KB`);
+  console.log(`house ${n}: ${feet(house.stops.at(-1) - house.stops[0])} wide, ${Math.round((n === 1 ? home(house) : page(n, house)) / 1024)} KB`);
 }
