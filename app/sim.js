@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.708.0 - Clearer Terms and Privacy, and closed accounts lock up';
+const SIM_VERSION='2.708.1 - Sign-offs name the homeowner who approved';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -13697,6 +13697,86 @@ await (async function(){
     t('#466 language: the Spanish file is shipped and cached for offline, and the pill buttons are 48px',/APP_FILES=\([^)]*\bp-es\.js\b/.test(require('fs').readFileSync(path.join(__dirname,'..','scripts','build-site.sh'),'utf8'))&&/SHELL = \[[^\]]*'p-es\.js'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&/\.lang button\{min-width:var\(--tap\);min-height:var\(--tap\)/.test(PH));
   })();
   t('#461 link: the page may reach file storage for the photo, and every new button is a 48px one',/connect-src[^;]*https:\/\/firebasestorage\.googleapis\.com/.test(PH)&&/min-height:var\(--tap\)/.test(PH)&&/\.pl-photos \.btn\{min-height:48px/.test(SRC));
+})();
+
+/* ════ THE SIGN-OFF NAMES WHO REALLY APPROVED (second full simulation, 12/24/2026) ════
+   A homeowner approved a selection and the builder read a made-up couple from the Example houses as the signers, 3 of 3
+   times: load() gave every house stand-in buyers and a stand-in date, and the approval saved them. Every check here reads
+   the real path: a stored real house, load(), the homeowner's tap, the Signed sheet, the house record. */
+S('real approver');
+await (async function(){
+  const J=c=>JSON.parse($("JSON.stringify("+c+")"));
+  const POOL=[].concat(...J('BUYER_POOL'));
+  const madeUp=x=>POOL.filter(n=>String(typeof x==='string'?x:JSON.stringify(x)).indexOf(n)>=0);
+  $("window.__ra={sess:state.session,mode:localStorage.getItem('plumb.mode'),live:localStorage.getItem('plumb.liveAuth'),uid:Sync.uid,on:Sync.on,sm:Sync.mode,ready:Sync.ready,rows:SELOK._rows,unsub:SELOK._unsub,err:SELOK._err,sg:siteRoleFor,act:state.activeId,st:JSON.stringify(state)};true");
+  const T=Date.UTC(2026,10,3,17,0,0);   /* Nov 3 2026, midday in Michigan */
+  const OLD=J('BUYER_POOL[4]');
+  /* one stored real house, opened the way a phone opens it: written to the phone's store, then load() */
+  const open=(house,sess)=>{$(`(function(){localStorage.setItem('plumb.mode','real');localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uRA'}));
+    localStorage.setItem(storeKey(),JSON.stringify({projects:[${JSON.stringify(house)}],activeId:'ra1',session:${JSON.stringify(sess)}}));load();return true;})()`);};
+  const B={role:'builder',name:'Pat Builder',auth:{uid:'uRA'}},H={role:'client',name:'Amy Hart',site:'ra1',auth:{uid:'uRA'}},C={role:'subs',name:'Sim Crew',auth:{uid:'uRA'}};
+  const house=(over)=>Object.assign({id:'ra1',name:'Real house',street:'12 Real St',city:'Berkley',members:{},items:[],selections:[
+    {id:1,item:'Range',cat:'Appliances',room:'Kitchen',status:'selected',price:2400.10,approved:true,approvedAt:T,signed:{date:'2026-11-03',at:T,by:OLD,name:'Amy Hart'}},
+    {id:2,item:'Hood',cat:'Appliances',room:'Kitchen',status:'selected',price:0,approved:true,approvedAt:T,signed:{date:'2026-11-03',at:T,by:OLD}},
+    {id:3,item:'Sink',cat:'Plumbing Fixtures',room:'Kitchen',status:'selected',price:0,approved:true,signed:{date:'2026-10-02',by:OLD}},
+    {id:4,item:'Tile',cat:'Tile',room:'Bath',status:'selected',price:0,approved:true},
+    {id:5,item:'Paint',cat:'Paint',room:'Bath',status:'selected',price:0,approved:true,approvedAt:T,signed:{date:'2026-09-09',by:OLD}},
+    {id:6,item:'Doors',cat:'Interior Doors',room:'Bath',status:'selected',price:0,approved:false}]},over||{});
+  const sheet=id=>{$("openSignoffInfo("+id+")");const b=el('signBody');const rows={};b.querySelectorAll('.so-row').forEach(r=>{rows[r.children[0].textContent]=r.children[1].textContent;});
+    const out={rows,sigs:[...b.querySelectorAll('.so-nm')].map(x=>x.textContent),txt:b.textContent};$('closeSignoff()');return out;};
+
+  /* 1. opening a real house never makes anything up, on any phone (a made-up value here is pushed to the server) */
+  [['builder',B],['homeowner',H],['crew',C]].forEach(([who,sess])=>{
+    open(house({selections:[{id:4,item:'Tile',status:'selected',approved:true}]}),sess);
+    const p=J('state.projects[0]');
+    t('a '+who+' phone opening a real house adds no stand-in homeowner',p.buyers===undefined&&madeUp(p).length===0,JSON.stringify([p.buyers,madeUp(p)]));
+    t('a '+who+' phone opening a real house makes up no signature or date for an approval that has none',!p.selections[0].signed,JSON.stringify(p.selections[0]));
+  });
+
+  /* 2. approvals already saved with the wrong names read right, with nothing saved changed */
+  open(house({buyers:OLD}),B);
+  const before=J('state.projects[0].selections');
+  let s=sheet(1);
+  t('saved before the fix: the sheet names the homeowner who tapped Approve',s.rows.By==='Amy Hart'&&s.sigs.join()==='Amy Hart'&&madeUp(s.txt).length===0,JSON.stringify(s));
+  t('saved before the fix: and the day they approved',s.rows.Approved===$("fmtLogDate('2026-11-03')"),JSON.stringify(s.rows));
+  s=sheet(2);
+  t('no name saved: it says Homeowner, with the day, and draws no signature',s.rows.By==='Homeowner'&&s.sigs.length===0&&s.rows.Approved===$("fmtLogDate('2026-11-03')"),JSON.stringify(s));
+  s=sheet(3);
+  t('an old approval with no time saved: the day could be made up, so it says it is not recorded',s.rows.Approved==='Date not recorded'&&s.rows.By==='Homeowner'&&madeUp(s.txt).length===0,JSON.stringify(s));
+  s=sheet(4);
+  t('an approval with no sign-off details says so',s.rows.Approved==='Date not recorded'&&s.rows.By==='Homeowner'&&madeUp(s.txt).length===0,JSON.stringify(s));
+  s=sheet(5);
+  t('the time the approval was saved wins over a stand-in date',s.rows.Approved===$("fmtLogDate('2026-11-03')"),JSON.stringify(s.rows));
+  t('reading the sheet changes no saved record',JSON.stringify(J('state.projects[0].selections'))===JSON.stringify(before));
+  /* the server's own record of the approval has the last word on the name */
+  $("SELOK._rows={ra1:[{id:'1-"+T+"',selId:'1',tappedAt:"+T+",at:"+T+",priceC:240010,approvedBy:'Amy Q. Hart'}]};true");
+  s=sheet(1);
+  t('the name on the server record of the approval is the one shown',s.rows.By==='Amy Q. Hart'&&s.sigs.join()==='Amy Q. Hart'&&s.rows['Agreed price']==='$2,400.10',JSON.stringify(s));
+  $("SELOK._rows={};true");
+  /* the printed and shared copies */
+  ['builder','client'].forEach(who=>{
+    const x=JSON.stringify(J("houseExportParts(state.projects[0],'"+who+"')"));
+    t('house record ('+who+' copy): the real name, never a stand-in',x.indexOf('Approved by Amy Hart')>=0&&madeUp(x).length===0&&x.indexOf('Oct 2, 2026')<0&&x.indexOf('Sep 9, 2026')<0,JSON.stringify(madeUp(x)));
+  });
+
+  /* 3. a new approval from a homeowner phone that already holds the stand-in names */
+  open(house({buyers:OLD}),H);
+  $("window.__raW=null;Sync.db={collection:()=>({doc:()=>({collection:c=>({doc:id=>({c:c}),onSnapshot:()=>(function(){})})})}),runTransaction:fn=>Promise.resolve(fn({get:()=>Promise.resolve({}),set:(r,d)=>{if(r.c==='sel')window.__raW=JSON.parse(JSON.stringify(d));}}))};window.__raF=window.firebase;window.firebase={firestore:{FieldValue:{serverTimestamp:function(){return 'SERVER_TS';}}}};Sync.ready=function(){return true;};Sync.mode='live';Sync.uid='uRA';window.__raP=_clientSignoffGo(6);true");
+  await $('__raP');$("if(window.__raF)window.firebase=window.__raF;else delete window.firebase;true");
+  const w=J('window.__raW');
+  t('a new approval sends the real homeowner name and nothing made up',!!w&&w.data.approved===true&&w.data.signed.name==='Amy Hart'&&w.data.signed.by.join()==='Amy Hart'&&madeUp(w).length===0,JSON.stringify(w));
+  $("state.session="+JSON.stringify(B)+";true");s=sheet(6);
+  t('and the builder reads that name, today',s.rows.By==='Amy Hart'&&s.rows.Approved==='Today',JSON.stringify(s));
+
+  /* put the page back */
+  $(`(function(){const o=__ra;localStorage.removeItem(storeKey());if(o.mode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',o.mode);if(o.live==null)localStorage.removeItem('plumb.liveAuth');else localStorage.setItem('plumb.liveAuth',o.live);
+    Object.assign(Sync,{uid:o.uid,on:o.on,mode:o.sm,ready:o.ready,db:null});SELOK._rows=o.rows;SELOK._unsub=o.unsub;SELOK._err=o.err;state=JSON.parse(o.st);return true;})()`);
+
+  /* 4. Example houses keep their made-up couple and dates */
+  const ex=J("(function(){var was=state;state=sampleState();localStorage.setItem('__ra',localStorage.getItem(storeKey())||'');localStorage.setItem(storeKey(),JSON.stringify(state));load();var r=state.projects.filter(function(p){return p.sample;}).map(function(p){return {b:p.buyers,want:buyersFor(p),ok:p.selections.filter(function(s){return s.approved;}).every(function(s){return s.signed&&s.signed.date&&s.signed.by.join()===p.buyers.join();})};});state.activeId='p2';openSignoffInfo(1);r.push(document.getElementById('signBody').textContent);closeSignoff();var k=localStorage.getItem('__ra');if(k)localStorage.setItem(storeKey(),k);else localStorage.removeItem(storeKey());localStorage.removeItem('__ra');state=was;return r;})()");
+  const exTxt=ex.pop();
+  t('Example houses keep their couple and a date on every approval',ex.length===10&&ex.every(x=>x.ok&&JSON.stringify(x.b)===JSON.stringify(x.want))&&madeUp(exTxt).length===2&&exTxt.indexOf('Date not recorded')<0,exTxt);
+  $("delete window.__ra;delete window.__raW;delete window.__raP;delete window.__raF;true");
 })();
 
 /* ════ REPORT ════ */
