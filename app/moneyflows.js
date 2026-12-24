@@ -17,7 +17,7 @@
    CSV, house record, QuickBooks), and the paper-trail entries for each.
    Edges (#508): credits and credit invoices, allowances over and under, part payments with a void, credit or charge, overpaid
    and $0.00 invoices, draws, lines paid past their contract or budget, contracts that move, costs on no line, QuickBooks
-   totals, and 120 made-up houses whose every screen, phone and computer, must add up to the cent.
+   totals, an upgrade whose price moves after it was invoiced (#511), and 120 made-up houses whose every screen, phone and computer, must add up to the cent.
 
    Known money bugs are KNOWN checks: the check states the right behavior, it is expected to fail today, and it does not
    fail the run. When the bug is fixed the KNOWN check passes, which DOES fail the run ("fixed: make it a normal
@@ -965,6 +965,104 @@ async function edgeChecks(x) {
     $(`${E}.selections[0].invoicedIn='i1';${E}.invoices=[{id:'i1',no:'INV-001',title:'Tile',status:'sent',t:1,total:0.11,items:[{label:'Tile',amount:0.11,selId:1}],payments:[]}];Object.assign(${E}.selections[0],{cost:900,price:-99.99});true`);
     r = shown(LEDGER);
     ck('invoiced at $0.11, then a cheaper pick at $900.00: only the $100.10 difference is left to credit', toCents($(`selUnbilledAmt(${E},${E}.selections[0])`)) === -10010 && $(`selUnbilledAmt(${E},${E}.selections[0])`) === -100.1 && r.Invoiced === 11 && r['Not yet invoiced'] === -20013 && addsUp(r), JSON.stringify(r));
+  });
+
+  /* #511: a plain upgrade whose price moves after it was invoiced. Every step is the builder's own: change the price on the
+     selection, tick it on a new invoice, send, void, reopen a draft. pickRows is what the invoice sheet offers: [name, cents]. */
+  const reprice = (id, v) => { $(`openEditSel(${id});setSelMode(false);setSelPriceKind(${Number(v) < 0});document.getElementById('selPrice').value='${v === '' ? '' : Math.abs(v)}';saveSel();true`); };
+  const pickRows = id => { $(`invCompose(${id ? `'${id}'` : ''});true`); return J("[].map.call(document.querySelectorAll('#invBody .subrow[onclick^=\"invTogglePick\"]'),function(r){return [r.querySelector('.n').textContent.slice(2),r.querySelector('b').textContent];})").map(([k, v]) => [k, m(v)]); };
+  const bill = draft => { $(`invCompose();composeSelections(${E}).forEach(function(s){invTogglePick(s.id);});invSave(${!!draft});true`); return J(`${E}.invoices[${E}.invoices.length-1]`); };
+  const inv = i => J(`${E}.invoices[${i}]`);
+  const linesC = v => v.items.map(i => toCents(i.amount));
+
+  await guard('edge · #511 an upgrade priced up after it was invoiced', async () => {
+    house({ selections: [{ id: 1, item: 'Range', cat: 'Appliances', status: 'selected', approved: true, price: 1850.10 }, { id: 2, item: 'Lights', cat: 'Lighting', status: 'selected', approved: true, price: 400 }] });
+    bill(); $(`${E}.invoices[0].payments.push({id:'p1',amount:2250.10,amountC:225010,date:'2026-12-01'});true`);
+    const first = JSON.stringify(inv(0));
+    ck('both upgrades are on the first invoice, paid in full, and nothing is left to pick', inv(0).status === 'sent' && JSON.stringify(linesC(inv(0))) === '[185010,40000]' && pickRows().length === 0, first);
+    reprice(1, 2100.47);
+    let r = shown(LEDGER);
+    ck('the price goes up $250.37: that is Not yet invoiced', r['Not yet invoiced'] === 25037 && r.Invoiced === 225010 && addsUp(r), JSON.stringify(r));
+    ck('the next invoice offers the $250.37 difference, on that upgrade only', JSON.stringify(pickRows()) === '[["Range",25037]]', JSON.stringify(pickRows()));
+    const two = bill();
+    ck('the new invoice bills exactly $250.37 on one line, in dollars and in whole cents', two.status === 'sent' && two.no !== inv(0).no && toCents(two.total) === 25037 && two.items.length === 1 && two.items[0].amount === 250.37 && two.items[0].amountC === 25037 && two.items[0].selId === 1, JSON.stringify(two));
+    ck('the first invoice is exactly as it was sent', JSON.stringify(inv(0)) === first, JSON.stringify(inv(0)));
+    r = shown(LEDGER);
+    ck('the homeowner owes only the difference: Invoiced $2,500.47, Paid $2,250.10, Balance due $250.37', r.Invoiced === 250047 && r.Paid === -225010 && r['Balance due'] === 25037 && addsUp(r) && addsUp(shown(CARD)), JSON.stringify(r));
+    ck('nothing is left to pick, so nothing is billed twice', pickRows().length === 0, JSON.stringify(pickRows()));
+    answerPrompt(`invVoid('edge',${E}.invoices[1].id)`, 'Wrong date');
+    r = shown(LEDGER);
+    ck('the second invoice voided: only the difference is offered again, never the whole $2,100.47', JSON.stringify(pickRows()) === '[["Range",25037]]' && r['Not yet invoiced'] === 25037 && r.Invoiced === 225010 && addsUp(r), JSON.stringify([pickRows(), r]));
+    bill(); $(`${E}.invoices[0].payments=[];true`);
+    answerPrompt(`invVoid('edge',${E}.invoices[0].id)`, 'Start over');
+    r = shown(LEDGER);
+    ck('the first invoice voided instead: its $1,850.10 comes back and the $250.37 stays billed', JSON.stringify(pickRows()) === '[["Range",185010],["Lights",40000]]' && r.Invoiced === 25037 && r['Not yet invoiced'] === 225010 && addsUp(r), JSON.stringify([pickRows(), r]));
+  });
+
+  await guard('edge · #511 the difference on a draft', async () => {
+    house({ selections: [{ id: 1, item: 'Range', cat: 'Appliances', status: 'selected', approved: true, price: 1000 }] });
+    bill(); reprice(1, 1200.05);
+    const d = bill(true);
+    ck('the draft holds $200.05 and a second new invoice does not offer it again', d.status === 'draft' && toCents(d.total) === 20005 && pickRows().length === 0, JSON.stringify([d, pickRows()]));
+    ck('opened again, the draft still shows $200.05, not the whole price', JSON.stringify(pickRows(d.id)) === '[["Range",20005]]' && m($("document.getElementById('invTotalLive').textContent")) === 20005, JSON.stringify(pickRows(d.id)));
+    reprice(1, 1300.06);
+    ck('the price moves again before it is sent: the draft follows it to $300.06', JSON.stringify(pickRows(d.id)) === '[["Range",30006]]', JSON.stringify(pickRows(d.id)));
+    $('invSave(true);true');
+    $(`(function(){var o=confirmDelete;confirmDelete=function(x){x.onConfirm();};try{invDeleteDraft('${d.id}');}finally{confirmDelete=o;}})();true`);
+    ck('the draft deleted: only the difference comes back, the sent $1,000.00 stays billed', J(`${E}.invoices`).length === 1 && JSON.stringify(pickRows()) === '[["Range",30006]]', JSON.stringify(pickRows()));
+  });
+
+  await guard('edge · #511 an upgrade priced down after it was invoiced', async () => {
+    house({ selections: [{ id: 1, item: 'Range', cat: 'Appliances', status: 'selected', approved: true, price: 1850.10 }] });
+    bill(); const first = JSON.stringify(inv(0)); reprice(1, 1700);
+    ck('$150.10 less: the next invoice offers a $150.10 credit', JSON.stringify(pickRows()) === '[["Range",-15010]]', JSON.stringify(pickRows()));
+    const two = bill(); let r = shown(LEDGER);
+    ck('the credit is its own line on its own invoice, the first one is untouched, and Invoiced is $1,700.00', toCents(two.total) === -15010 && linesC(two).join() === '-15010' && JSON.stringify(inv(0)) === first && r.Invoiced === 170000 && !('Not yet invoiced' in r) && addsUp(r) && pickRows().length === 0, JSON.stringify([two, r]));
+    reprice(1, '');
+    ck('the price cleared: what is left on its invoices, $1,700.00, is the credit', JSON.stringify(pickRows()) === '[["Range",-170000]]', JSON.stringify(pickRows()));
+    bill(); r = shown(LEDGER);
+    ck('and once that is invoiced the upgrade is billed at $0.00', r.Invoiced === 0 && !('Not yet invoiced' in r) && addsUp(r) && pickRows().length === 0, JSON.stringify(r));
+    house({ selections: [{ id: 1, item: 'Plain sinks', cat: 'Plumbing Fixtures', status: 'selected', approved: true, price: -100.05 }] });
+    bill(); reprice(1, 49.96);
+    ck('a credit that became a charge bills the whole move, $150.01', JSON.stringify(pickRows()) === '[["Plain sinks",15001]]', JSON.stringify(pickRows()));
+  });
+
+  await guard('edge · #511 what is billed is read from the invoices', async () => {
+    const sel = o => ({ id: 1, item: 'Range', cat: 'Appliances', status: 'selected', approved: true, price: 1200, ...o });
+    const v = (id, amount, status) => ({ id, no: 'INV-' + id, title: 'Range', status: status || 'sent', t: 1, total: amount, items: [{ label: 'Range', amount, selId: 1 }], payments: [] });
+    house({ selections: [sel({ invoicedIn: null })], invoices: [v('i1', 1000), v('i2', 200, 'void')] });
+    ck('an older phone voided the second invoice and cleared the mark: $200.00 is offered, not $1,200.00 again', JSON.stringify(pickRows()) === '[["Range",20000]]', JSON.stringify(pickRows()));
+    house({ selections: [sel({ price: 1000, invoicedIn: 'i2' })], invoices: [v('i1', 1000), v('i2', 1000)] });
+    ck('two phones each billed the $1,000.00: the extra is offered as a credit', JSON.stringify(pickRows()) === '[["Range",-100000]]', JSON.stringify(pickRows()));
+    answerPrompt(`invVoid('edge','i2')`, 'Billed twice');
+    ck('or one of the two is voided, and the upgrade is still billed once', pickRows().length === 0 && shown(LEDGER).Invoiced === 100000 && addsUp(shown(LEDGER)), JSON.stringify(pickRows()));
+    house({ selections: [sel({ invoicedIn: 'old' })], invoices: [{ id: 'old', no: 'INV-1', title: 'Old', status: 'sent', t: 1, total: 1000, items: [{ label: 'Range', amount: 1000 }], payments: [] }] });
+    ck('an old invoice whose line does not name the upgrade counts as all of it: nothing is offered twice', pickRows().length === 0, JSON.stringify(pickRows()));
+    house({ selections: [sel({ price: 120, allowance: 450, cost: 570, invoicedIn: 'i1' })], invoices: [v('i1', 120)] });
+    reprice(1, 500.25);
+    ck('an invoiced allowance changed to a plain upgrade bills only what its invoice does not hold, $380.25', JSON.stringify(pickRows()) === '[["Range",38025]]', JSON.stringify(pickRows()));
+  });
+
+  await guard('edge · #511 300 random price changes, invoices, drafts and voids', async () => {
+    let seed = 511; const rnd = k => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return (seed >>> 8) % k; };
+    const bad = [];
+    const S = `${E}.selections[0]`;
+    house({ selections: [{ id: 1, item: 'Range', cat: 'Appliances', status: 'selected', approved: true, price: 100.10 }] });
+    for (let i = 0; i < 300 && bad.length < 3; i++) {
+      const was = J(`${E}.invoices`), op = rnd(5);
+      const some = was.filter(v => v.status === (op === 4 ? 'draft' : 'sent')), one = some.length ? some[rnd(some.length)] : null;
+      if (op === 0) reprice(1, (rnd(400000) - 100000) / 100);
+      else if (op === 1 || op === 2) { if (pickRows().length) bill(op === 2); }
+      else if (op === 3 && one) answerPrompt(`invVoid('edge','${one.id}')`, 'Mistake');
+      else if (op === 4 && one && pickRows(one.id).length) $(`invSave(${rnd(2) === 0});true`);
+      const now = J(`${E}.invoices`), price = toCents($(`${S}.price`));
+      const held = sum(now.filter(v => v.status !== 'void').map(v => toCents(v.total))), offer = sum(pickRows().map(x => x[1]));
+      if (held + offer !== price) bad.push('step ' + i + ' op ' + op + ': on invoices ' + held + ' + offered ' + offer + ' is not the price ' + price);
+      const sent = v => v.status === 'sent' && JSON.stringify(v.items) !== JSON.stringify((now.find(n => n.id === v.id) || {}).items);
+      if (was.some(sent)) bad.push('step ' + i + ' op ' + op + ': a sent invoice was rewritten');
+      if (!addsUp(shown(LEDGER))) bad.push('step ' + i + ' op ' + op + ': the homeowner page does not add up');
+    }
+    ck('after every step, what the invoices hold plus what is offered is the price, no sent line changes, and the page adds up', bad.length === 0 && J(`${E}.invoices`).length > 30, bad.join(' | ') || J(`${E}.invoices`).length);
   });
 
   /* what the Money sheet shows at a width: phone rows (used, budget, left) or the computer's table cells */

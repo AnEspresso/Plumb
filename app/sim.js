@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.704.0 - Every money row adds up to the cent';
+const SIM_VERSION='2.705.0 - Bill the price difference on an invoiced upgrade';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -5681,7 +5681,7 @@ S('allowances-3');
   t('(a) sheet: right at the allowance after an invoice',h5.t==='Right at the allowance. $250.00 is already invoiced. The other $250.00 goes on the next invoice as a credit.',JSON.stringify(h5));
   t('(a) a credit already invoiced is named as a credit',$("(function(){var p=P();var s={id:'x3',item:'x',allowance:450,cost:400,price:-50,approved:true,invoicedIn:'inv_x3'};p.invoices.push({id:'inv_x3',status:'sent',items:[{selId:'x3',amount:-50}],total:-50});var r=selReapproval(s,-50,p);p.invoices.pop();return JSON.stringify([r.billed,r.delta]);})()")==='[-50,0]'&&SRC.indexOf("'A '+fmtMoney(-b)+' credit':fmtMoney(b))+' is already invoiced.'")>=0);
   t('(a) a new selection never takes an id an invoice still names',$("(function(){var p=P();var hold=p.selections;var mx=hold.reduce(function(m,s){return Math.max(m,s.id);},0);p.invoices.push({id:'inv_idx',status:'void',items:[{selId:mx+5,amount:1}],total:1});openAddSel('Windows');document.getElementById('selItem').value='Sim3 id';document.getElementById('selPrice').value='10';saveSel();var s=p.selections.find(function(x){return x.item==='Sim3 id';});p.invoices.pop();return s&&s.id===mx+6;})()")===true);
-  /* (f) plain selections: the old once-only rule */
+  /* (f) plain selections: nothing more to bill while the price is what was invoiced (a price that moved since: app/moneyflows.js, #511) */
   const pf=JSON.parse($("JSON.stringify(state.projects.map(function(p){var leg=(p.selections||[]).filter(function(x){return Number(x.price)&&SEL_STATUS.indexOf(x.status)>=1&&!x.invoicedIn&&!selIsAllowance(x);}).map(function(x){return x.id;}).join(',');var now=unbilledSelections(p).filter(function(x){return !selIsAllowance(x);}).map(function(x){return x.id;}).join(',');var plainInv=(p.selections||[]).filter(function(x){return x.invoicedIn&&!selIsAllowance(x);}).every(function(x){var c=chargeState(selCharge(x,p));return c.state==='invoiced'&&c.locked&&c.billed===undefined&&selUnbilledAmt(p,x)===0;});return {id:p.id,ok:leg===now&&plainInv};}))"));
   t('(f) plain selections bill once, exactly as before, on every house',pf.length>=5&&pf.every(x=>x.ok),JSON.stringify(pf.filter(x=>!x.ok)));
   /* (d) allowance use on Money */
