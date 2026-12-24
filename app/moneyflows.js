@@ -12,7 +12,7 @@
    emails. Never an internal variable.
 
    Flows: create (invoice, payment, change order, cost), edit (credit, charge, payment void, invoice void, draft delete,
-   cost edit, change-order revision), sign-off (homeowner approves an invoice and a change order), a cleared field
+   cost edit, change-order revision), a budget from a spreadsheet (#515), sign-off (homeowner approves an invoice and a change order), a cleared field
    stays cleared after sync (contract total, a budget line's projected cost), export (cost CSV, cost report CSV, money
    CSV, house record, QuickBooks), and the paper-trail entries for each.
    Edges (#508): credits and credit invoices, allowances over and under, part payments with a void, credit or charge, overpaid
@@ -815,6 +815,50 @@ async function run(opts) {
     ck('Paid went up by exactly $120.00', J(`toC(billingSummary(${P}).paid)`) - paid0 === 12000, J(`toC(billingSummary(${P}).paid)`) - paid0);
     L = linesSince(h3);
     ck('paper trail: Voided (by Pat Lee) and one Payment line of 12000, outside invoices', kinds(L).filter(k => k === 'payment:12000').length === 1 && L.find(l => l.kind === 'payment').refType === 'pmt' && L.some(l => l.kind === 'voided' && l.byName === 'Pat Lee'), JSON.stringify(L));
+  });
+
+  /* ── 12b · CREATE: the budget from a spreadsheet (#515), on this house with its payments, contracts and invoices in place ── */
+  await guard('import · budget lines from a spreadsheet', async () => {
+    const file = async txt => { $("openCsvImport('budget');true"); await w.$eval(`csvPicked({files:[new File([${JSON.stringify(txt)}],'budget.csv')],value:''})`); return text($("document.getElementById('csvBody').innerHTML")); };
+    const goText = () => $("document.getElementById('csvGo').textContent"), go = () => $("document.getElementById('csvGo').onclick();true");
+    const money0 = () => JSON.stringify([srvColl('costs'), srvColl('inv'), srvColl('pmts')]);
+    const all0 = srvColl('costs'), before = money0(), h0 = histRows().length;
+    const paid = Object.values(all0).map(x => x.data).find(x => x.rt === 'line' && Object.values(all0).some(a => a.data.kind === 'spent' && a.data.lineId === x.id));
+    ck('the house already has a budget line with a payment on it', !!paid, JSON.stringify(Object.keys(all0)));
+    /* a file with one bad row saves nothing at all */
+    let seen = await file('Line Name,Budget,Contracted\nGood line,"$1,000.00",\nCredit line,-250,\n');
+    ck('a row below zero is named on the screen, with what to do', /1 row needs a fix\. Nothing is saved until every row is right/.test(seen) && /Budget is below zero: -250/.test(seen), seen);
+    ck('the button only offers another file, and the save itself refuses too', goText() === 'Choose file' && $("csvSave();true") && $("!!_csv") === true, goText());
+    await toServer();
+    ck('nothing of that file reached the phone or the server', money0() === before && J(`costLines(${P}).filter(function(l){return l.label==='Good line';}).length`) === 0);
+    /* the real file: two new lines (one signed), the paid line with other numbers, and a total row */
+    const cents = J(`toC(costSummary(${P}).budget)`), con0 = J(`toC(costSummary(${P}).committed)`), spent0 = J(`toC(costSummary(${P}).spent)`);
+    seen = await file('Cost Code,Line Name,Budget,Contracted\nInsulation,Batts and foam,"$18,250.10","$17,900.05"\n,' + '"' + paid.label + '"' + ',1,1\n,Closet shelving,"4,300.20",\nTotal,,"$22,551.30",\n');
+    ck('the check shows the file\'s own totals and the house budget before and after', /3 Lines in the file \$22,551\.30 Budget \$17,901\.05 Contracted/.test(seen) && seen.includes('goes from ' + money(cents) + ' to ' + money(cents + 2255030)), seen);
+    ck('each row says what happens to it: 2 to add, 1 already here, 1 left out', /2 to add · 1 already here · 1 left out/.test(seen) && /Already here with payments logged/.test(seen) && /A total row/.test(seen) && goText() === 'Save 2 lines', seen);
+    ck('nothing is saved while the builder is only looking', money0() === before);
+    go(); ck('it says what it saved, and a second tap has nothing to save', toasts().includes('2 budget lines saved') && $("csvSave();document.getElementById('csvScrim').classList.contains('show')") === false);
+    await toServer();
+    const now = srvColl('costs'), fresh = Object.keys(now).filter(id => !all0[id]).map(id => now[id].data);
+    const batts = fresh.find(x => x.label === 'Batts and foam'), con = fresh.find(x => x.kind === 'committed'), shelf = fresh.find(x => x.label === 'Closet shelving');
+    ck('the server holds two new lines in whole cents and one contract, on its own line', fresh.length === 3 && !!batts && !!con && !!shelf && C(batts, 'budget') === 1825010 && batts.trade === 'insul' && C(shelf, 'budget') === 430020 && C(con, 'amount') === 1790005 && con.lineId === batts.id, JSON.stringify(fresh));
+    ck('every cost, payment and invoice that was there is exactly as it was', Object.keys(all0).every(id => JSON.stringify(now[id]) === JSON.stringify(all0[id])) && JSON.stringify([srvColl('inv'), srvColl('pmts')]) === JSON.stringify(JSON.parse(before).slice(1)));
+    ck('budget and contracted go up by the file, paid does not move', J(`toC(costSummary(${P}).budget)`) - cents === 2255030 && J(`toC(costSummary(${P}).committed)`) - con0 === 1790005 && J(`toC(costSummary(${P}).spent)`) === spent0);
+    ck('the homeowner\'s money history gets no line from it', histRows().length === h0);
+    /* the file changes and comes in again: only the unpaid line moves, and the old budget is kept */
+    seen = await file('Category,Line Name,Budget,Contracted\nInsulation,Batts and foam,19000,20000\n,Closet shelving,4300.20,4100\n');
+    ck('a changed budget and a first contract are shown; a contract already there stays', /Budget goes from \$18,250\.10 to \$19,000\.00/.test(seen) && /Contracted stays at \$17,900\.05/.test(seen) && /Adds a contract for \$4,100\.00/.test(seen) && goText() === 'Save 2 lines', seen);
+    /* another phone changes the budget while this one is looking at the check: what is saved is always what was read */
+    $(`Data.updateCost('${shelf.id}',{budget:4000});true`); go();
+    ck('a budget that changed underneath is shown again before anything saves', toasts().includes('This list changed while you were looking. Check it again.') && text($("document.getElementById('csvBody').innerHTML")).includes('Budget goes from $4,000.00 to $4,300.20'));
+    go(); await toServer();
+    const b2 = srv('costs', batts.id).data, s2 = srv('costs', shelf.id).data;
+    ck('the server has the new budgets, each old amount kept in the line\'s history', C(b2, 'budget') === 1900000 && b2.revs.length === 1 && C(b2.revs[0], 'from') === 1825010 && b2.revs[0].note === 'From your spreadsheet' && C(s2, 'budget') === 430020 && s2.revs.length === 1, JSON.stringify([b2, s2]));
+    ck('one contract each, never a second', JSON.stringify(Object.values(srvColl('costs')).map(x => x.data).filter(x => x.kind === 'committed' && [batts.id, shelf.id].includes(x.lineId)).map(x => C(x, 'amount')).sort()) === '[1790005,410000]');
+    /* who may: a builder without Money, a crew and the homeowner never see the sheet */
+    const opens = ses => $(`(function(){var s=state.session;state.session=${JSON.stringify(ses)};try{openCsvImport('budget');return document.getElementById('csvScrim').classList.contains('show');}finally{state.session=s;}})()`);
+    ck('a builder with Money off, a crew and the homeowner cannot open it', ![{ role: 'builder', name: 'Lee', auth: { uid: 'uX' }, rpRole: 'superintendent', gates: { moneyJob: 0, moneyCo: 0 } }, { role: 'subs', name: 'Crew' }, ANA].some(opens));
+    toasts();
   });
 
   /* ── 13 to 21 · #508, the edges: every screen's rows add up to the cent, on the phone and on a computer ──

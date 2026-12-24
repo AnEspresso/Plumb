@@ -35,7 +35,7 @@ t('the project manager role is still where this test looks for it (ROLE_MACROS.p
 t('"Budget and job costs" says what a project manager sees by default', pmCell('Budget and job costs') === (gate('moneyJob') ? 'y' : 'no'), 'page: ' + pmCell('Budget and job costs') + ', app moneyJob: ' + gate('moneyJob'));
 t('"Invoices" says what a project manager sees by default', pmCell('Invoices') === (gate('moneyCo') ? 'y' : 'no'), 'page: ' + pmCell('Invoices') + ', app moneyCo: ' + gate('moneyCo'));
 
-const price = /The price is (\$\d+ a month per builder)/.exec(read('app/terms.html'));
+const price = /The price is (\$\d+ a month per company)/.exec(read('app/terms.html'));
 t('the price is the one in the Terms', !!price && TEXT.includes(price[1]), price && price[1]);
 t('the first house is free, as in the Terms', /first house is free/.test(read('app/terms.html')) && /first house is free/.test(TEXT));
 t('no "fewer fights" wording', !/fewer\s+(fights|redos)/i.test(HTML));
