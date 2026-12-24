@@ -1487,6 +1487,20 @@ service cloud.firestore {
               || mi.get(uid(), {}).get('rpRole', '') == 'owner'
               || mi.get(uid(), {}).get('owner', false) == true);
       }
+      /* Audit 2, P0-1 (Dec 24 2026): any builder's phone that found no company record could make it with itself as the owner.
+         An invited PM's phone did, and the builder could then never subscribe. The phone that makes the record now names a
+         house (ownerSite) it is a builder on, as its owner (the same test as isOwner()) or as its only builder. The house
+         need not carry the company id yet: a first house names it in a later save. This stops the mistake; it is no proof
+         against someone who makes a house just to name it (Break-it 3, S2). */
+      function startsWithHouse(sid) {
+        let s = get(/databases/$(database)/documents/sites/$(sid)).data;
+        let mi = s.get('meta', {}).get('memberInfo', {});
+        return s.get('members', {}).get(uid(), '') == 'builder'
+          && (!mi.keys().hasAny([uid()])
+              || mi.get(uid(), {}).get('rpRole', '') == 'owner'
+              || mi.get(uid(), {}).get('owner', false) == true
+              || s.members.values().removeAll(['client', 'sub']).size() == 1);
+      }
       function teammateOk() {
         return oOld().get('owner', '') != uid()
           && oNew().diff(oOld()).affectedKeys().hasOnly(['prefs', 'teamInvites', 'updatedAt', 'updatedBy'])
@@ -1495,7 +1509,9 @@ service cloud.firestore {
               || oNew().get('prefs', {}).get('_prov', {}).get('approved', true) == false);
       }
       allow create: if signedIn() && request.resource.data.members[uid()] == 'builder'
-        && request.resource.data.get('owner', '') == uid();
+        && request.resource.data.get('owner', '') == uid()
+        && oNew().get('ownerSite', '') is string && oNew().get('ownerSite', '') != ''
+        && startsWithHouse(oNew().get('ownerSite', ''));
       allow update: if signedIn()
         && oOld().members[uid()] == 'builder'
         && oNew().members[uid()] == 'builder'
