@@ -43,6 +43,16 @@ function serve(){
 }
 
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+/* The website parts S12 measures. scripts/harness-tests/qaWalkSite.test.js checks each one against index.html on every pull request,
+   because a website-only change (#491) does not start QA, and a stale selector here crashed the whole walk (#496). */
+const SITE={
+  header:'body > header',                  /* the sticky header bar */
+  cta:'body > header .mast a.btn',         /* its button: long words on a desktop, short words on a phone */
+  ctaDesk:'Open the example build',
+  ctaPhone:'See example',
+  heroBtn:'.hero .hero-cta a.btn',          /* the hero main button */
+  heroLabel:'Open the example build'
+};
 const BASE='http://localhost:'+PORT;
 
 async function walkCheck(browserType){
@@ -60,13 +70,13 @@ async function walkCheck(browserType){
     {
       const ctx=await browser.newContext(phoneOpts);const page=await ctx.newPage();
       await page.goto(BASE+'/index.html',{waitUntil:'load'});
-      const m=await page.evaluate(()=>{
-        const a=document.querySelector('header.nav .nav-cta'),h=document.getElementById('nav');
+      const m=await page.evaluate(S=>{
+        const a=document.querySelector(S.cta),h=document.querySelector(S.header);
         const vis=[...a.querySelectorAll('span')].filter(s=>getComputedStyle(s).display!=='none').map(s=>s.textContent).join('|');
         const r=a.getBoundingClientRect(),fs=parseFloat(getComputedStyle(a).fontSize),lh=parseFloat(getComputedStyle(a).lineHeight)||fs*1.4;
         return {text:a.innerText.trim(),vis,w:Math.round(r.width),h:Math.round(r.height),lines:Math.round((r.height-18)/lh),navH:Math.round(h.getBoundingClientRect().height),over:document.documentElement.scrollWidth>innerWidth+1};
-      });
-      add('website phone · the header button reads "See example"',m.text==='See example'&&m.vis==='See example',JSON.stringify(m));
+      },SITE);
+      add('website phone · the header button reads "'+SITE.ctaPhone+'"',m.text===SITE.ctaPhone&&m.vis===SITE.ctaPhone,JSON.stringify(m));
       add('website phone · the header button is one line and the header stays slim',m.lines<=1&&m.h<=52,JSON.stringify(m));
       add('website phone · the page does not slide sideways',!m.over,JSON.stringify(m));
       await ctx.close();
@@ -75,13 +85,13 @@ async function walkCheck(browserType){
       const ctx=await browser.newContext({viewport:{width:1440,height:900}});const page=await ctx.newPage();
       await page.goto(BASE+'/index.html',{waitUntil:'load'});
       await page.waitForTimeout(600);
-      const m=await page.evaluate(()=>{
-        const a=document.querySelector('header.nav .nav-cta');
-        const c=document.querySelector('.b-hero .hero-cta .btn');const r=c.getBoundingClientRect();
+      const m=await page.evaluate(S=>{
+        const a=document.querySelector(S.cta);
+        const c=document.querySelector(S.heroBtn);const r=c.getBoundingClientRect();
         return {text:a.innerText.trim(),ctaTop:Math.round(r.top+scrollY),ctaBottom:Math.round(r.bottom+scrollY),label:c.textContent.trim(),vh:innerHeight};
-      });
-      add('website desktop · the header button keeps "Open the example build" on one line',m.text==='Open the example build',JSON.stringify(m));
-      add('website desktop · the hero main button sits above the fold at 1440x900',m.ctaBottom<=m.vh&&/Email me/.test(m.label),JSON.stringify(m));
+      },SITE);
+      add('website desktop · the header button keeps "'+SITE.ctaDesk+'" on one line',m.text===SITE.ctaDesk,JSON.stringify(m));
+      add('website desktop · the hero main button sits above the fold at 1440x900',m.ctaBottom<=m.vh&&m.label===SITE.heroLabel,JSON.stringify(m));
       await ctx.close();
     }
 
@@ -325,7 +335,7 @@ async function walkCheck(browserType){
   srv.close();
   return {results};
 }
-module.exports={walkCheck};
+module.exports={walkCheck,SITE};
 
 if(require.main===module){
   (async()=>{
