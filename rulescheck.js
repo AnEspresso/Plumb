@@ -358,6 +358,16 @@ async function seed() {
     await setDoc(doc(db, 'orgs/orgS'), { id: 'orgS', members: { [U.builder]: 'builder' }, prefs: { a: 1 }, teamInvites: [] });
     await setDoc(doc(db, 'sites/liveOrgS'), { mode: 'live', street: 'Solo org house',
       members: { [U.builder]: 'builder' }, memberUids: [U.builder], meta: { org: 'orgS' } });
+    /* Audit 2, P0-1 (Dec 24 2026): houses whose company record was never made. liveNoOrg: the builder's, with a PM on it;
+       liveNewB: a new builder's own first house, before it names a company; liveSoloPm: someone who signed up as a Project
+       Manager, alone on their own house with a homeowner. */
+    await setDoc(doc(db, 'sites/liveNoOrg'), { mode: 'live', street: 'Late house',
+      members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, memberUids: [U.builder, U.builder2],
+      meta: { org: 'orgLate', memberInfo: { [U.builder]: { name: 'Dean', rpRole: 'owner' }, [U.builder2]: { name: 'Pat PM', rpRole: 'pm' } } } });
+    await setDoc(doc(db, 'sites/liveNewB'), { mode: 'live', street: 'First house',
+      members: { [U.stranger]: 'builder' }, memberUids: [U.stranger], meta: { memberInfo: { [U.stranger]: { name: 'New', rpRole: 'owner' } } } });
+    await setDoc(doc(db, 'sites/liveSoloPm'), { mode: 'live', street: 'Solo PM house',
+      members: { [U.builder2]: 'builder', [U.client]: 'client' }, memberUids: [U.builder2, U.client], meta: { memberInfo: { [U.builder2]: { name: 'Pat', rpRole: 'pm' } } } });
     await setDoc(doc(db, 'users/' + U.builder), { name: 'Owner', email: 'o@x.com' });
     await setDoc(doc(db, 'telemetry/deviceOfBuilder'), { owner: U.builder, hb: 1 });
     await setDoc(doc(db, 'telemetry/deviceOfBuilder/events/e1'), { ev: 'open' });
@@ -1703,8 +1713,26 @@ async function main() {
   await INV('orgs: member reads', getDoc(doc(db.builder, 'orgs/org1')), true);
   await INV('orgs: non-member DENIED read of existing', getDoc(doc(db.stranger, 'orgs/org1')), false);
   await INV('orgs: signed-in get of missing org allowed', getDoc(doc(db.stranger, 'orgs/orgDoesNotExist')), true);
-  await INV('orgs: create stamping self builder and owner allowed',
-    setDoc(doc(db.stranger, 'orgs/orgNew'), { members: { [U.stranger]: 'builder' }, owner: U.stranger }), true);
+  await INV('orgs: create stamping self builder and owner, naming their own house, allowed',
+    setDoc(doc(db.stranger, 'orgs/orgNew'), { members: { [U.stranger]: 'builder' }, owner: U.stranger, ownerSite: 'liveNewB' }), true);
+  /* Audit 2, P0-1: an invited PM's phone made the missing company record with the PM as owner, and the builder could never
+     subscribe. The phone that makes it now names a house it owns, or is the only builder on. */
+  await INV('AUDIT 2 (P0-1) orgs create: DENIED naming no house (every app before 2.708.2)',
+    setDoc(doc(db.builder2, 'orgs/orgLate'), { id: 'orgLate', members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, owner: U.builder2 }), false);
+  await INV('AUDIT 2 (P0-1) orgs create: DENIED to a PM naming the builder\'s house',
+    setDoc(doc(db.builder2, 'orgs/orgLate'), { id: 'orgLate', members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, owner: U.builder2, ownerSite: 'liveNoOrg' }), false);
+  await INV('AUDIT 2 (P0-1) orgs create: DENIED naming a house that is not there',
+    setDoc(doc(db.builder, 'orgs/orgLate'), { id: 'orgLate', members: { [U.builder]: 'builder' }, owner: U.builder, ownerSite: 'noSuchHouse' }), false);
+  await INV('AUDIT 2 (P0-1) orgs create: DENIED naming someone else\'s house',
+    setDoc(doc(db.stranger, 'orgs/orgLate'), { id: 'orgLate', members: { [U.stranger]: 'builder' }, owner: U.stranger, ownerSite: 'liveNoOrg' }), false);
+  await INV('AUDIT 2 (P0-1) orgs create: DENIED to the homeowner of the house',
+    setDoc(doc(db.client, 'orgs/orgHo'), { id: 'orgHo', members: { [U.client]: 'builder' }, owner: U.client, ownerSite: 'liveSoloPm' }), false);
+  await INV('AUDIT 2 (P0-1) orgs create: the builder makes it, naming their house, with the PM on it (the app\'s own write)',
+    setDoc(doc(db.builder, 'orgs/orgLate'), { id: 'orgLate', prefs: {}, teamInvites: [], members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, owner: U.builder, updatedAt: 1, updatedBy: 'devB', ownerSite: 'liveNoOrg' }), true);
+  await INV('AUDIT 2 (P0-1) orgs create: ... and saves it again later naming no house, as the owner',
+    setDoc(doc(db.builder, 'orgs/orgLate'), { id: 'orgLate', prefs: { a: 1 }, teamInvites: [], members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, owner: U.builder, updatedAt: 2, updatedBy: 'devB' }), true);
+  await INV('AUDIT 2 (P0-1) orgs create: the only builder on a house starts its company, whatever role they signed up with',
+    setDoc(doc(db.builder2, 'orgs/orgSolo'), { id: 'orgSolo', members: { [U.builder2]: 'builder' }, owner: U.builder2, ownerSite: 'liveSoloPm' }), true);
   await INV('orgs: 2.528.0 create without naming self as owner DENIED',
     setDoc(doc(db.stranger, 'orgs/orgNew3'), { members: { [U.stranger]: 'builder' } }), false);
   await INV('orgs: 2.528.0 create naming someone else as owner DENIED',
