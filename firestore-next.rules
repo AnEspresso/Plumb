@@ -1572,8 +1572,8 @@ service cloud.firestore {
             )
           );
       }
-      function guestWorkOk() {
-        return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['work'])
+      function guestWorkOk(changed) {
+        return !changed.hasAny(['work'])
           || (
             resource.data.signed == true
             && resource.data.stale != true
@@ -1644,9 +1644,9 @@ service cloud.firestore {
       /* punchDone: { itemId, t, note, photoId }, one entry per save, on the end. Every entry already there stays exactly as
          it is, at most 200, and only for an item on this packet. It rides alone, so the builder's push names it. photoId is
          the file in Storage under live/sites/{house}/punch-proof/{token}. */
-      function punchDoneOk() {
-        return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['punchDone'])
-          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['punchDone'])
+      function punchDoneOk(changed) {
+        return !changed.hasAny(['punchDone'])
+          || (changed.hasOnly(['punchDone'])
               && punchDoneGrewOk(request.resource.data.get('punchDone', null), resource.data.get('punchDone', [])));
       }
       function punchDoneGrewOk(n, o) {
@@ -1664,14 +1664,33 @@ service cloud.firestore {
               || e.itemId in punchIds(punchTen(p, 20)) || e.itemId in punchIds(punchTen(p, 30)));
       }
       function guestFieldsOk() {
-        return request.resource.data.diff(resource.data)
-                 .affectedKeys().hasOnly(['resp','q','work','punchDone'])
-          && guestWorkOk()
-          && punchDoneOk()   /* #458 */
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['resp'])
+        let changed = request.resource.data.diff(resource.data).affectedKeys();   /* worked out once: the whole update shares one 1,000-expression limit */
+        return changed.hasOnly(['resp','q','work','punchDone'])
+          && guestWorkOk(changed)
+          && punchDoneOk(changed)   /* #458 */
+          && (!changed.hasAny(['resp'])
                || request.resource.data.resp.status in ['confirmed','change'])
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['q'])
-               || request.resource.data.q.size() <= 10);
+          && guestQOk(changed);   /* #494 */
+      }
+      /* #494 (P1-2, audit 12/24/2026): q is the trade's questions, { text, t }, with the builder's answer put on each. The link
+         adds one question on the end per save, words and time only, at most 10. Every entry already there stays exactly as it
+         is, so a link can never change, remove or make up an answer. The other builders on the house answer through here too
+         (packetPublisher is only the one who sent it), so a builder on the house may write the list. */
+      function guestQOk(changed) {
+        return !changed.hasAny(['q'])
+          || questionAddedOk(request.resource.data.q, resource.data.get('q', []))
+          || (request.resource.data.q is list && request.resource.data.q.size() <= 10
+              && get(/databases/$(database)/documents/sites/$(resource.data.siteId)).data.members[uid()] == 'builder');
+      }
+      function questionAddedOk(n, o) {
+        return n is list && n.size() == o.size() + 1 && n.size() <= 10
+          && (o.size() == 0 || n[0:o.size()] == o)   /* an empty range is an error in rules */
+          && questionOk(n[o.size()]);
+      }
+      function questionOk(e) {
+        return e is map && e.keys().hasOnly(['text', 't']) && e.keys().hasAll(['text', 't'])
+          && e.t is int && e.t > 0
+          && e.text is string && e.text.size() > 0 && e.text.size() <= 300;
       }
       /* Break-it 3 (S5): an old link with no createdBy is taken over only by a signed-in (not anonymous) builder of
          the live house it names, as the app's republish does. Before, any session holding the link could claim it. */

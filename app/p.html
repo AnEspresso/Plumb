@@ -9,121 +9,7 @@
 <title>SitePlumb packet</title>
 <link rel="icon" type="image/png" href="../icon-192.png">
 <link rel="stylesheet" href="../tokens.css">
-<style>
-/* The Refined Paper palette, fonts, radii and shadows come from tokens.css. Here: a darker paper, white cards, a heavier ink-2 and bigger daylight type. */
-:root{
-  --paper:#EDE8DD; --surface:#FFFFFF; --surface-2:#F4F0E7;
-  --ink-2:#4A443B;
-  --line:#D3CAB8; --line-2:#D3CAB8; --ov-edge:#B9AE98; --ov-track:#E0D9CA;
-  --t-xs:14px; --t-sm:15px; --t-md:16px; --t-lg:18px; --t-xl:24px; --t-2xl:27px; --t-hero:24px;
-  --lh-tight:1.15; --lh-body:1.45;
-  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:20px; --s-6:24px; --s-7:32px; --s-8:48px;
-  --r-sm:12px;
-  --z-nav:100; --z-sheet:200; --z-sheet-2:210; --z-toast:300; --z-tour:400;
-}
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{-webkit-text-size-adjust:100%;}
-html,body{min-height:100%;}
-body{font-family:var(--f-sans);font-size:var(--t-md);line-height:var(--lh-body);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
-h1,h2,h3{font-family:var(--f-serif);font-weight:600;line-height:var(--lh-tight);letter-spacing:-.01em;margin:0;}
-.wordmark{font-family:var(--f-mark);font-weight:500;}
-.meta{font-size:var(--t-xs);color:var(--ink-3);}
-.sub{font-size:var(--t-sm);color:var(--ink-2);}
-:focus-visible{outline:2px solid var(--oak);outline-offset:2px;border-radius:var(--r-sm);}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
-.wrap{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + var(--s-6)) var(--s-5) calc(env(safe-area-inset-bottom) + 96px)}
-.brand{display:flex;align-items:center;gap:var(--s-2);font-size:var(--t-lg);margin-bottom:var(--s-4)}
-.brand .dot{width:7px;height:7px;border-radius:50%;background:var(--oak);box-shadow:0 0 0 4px rgba(176,137,90,.14)}
-.lang{margin-left:auto;display:inline-flex;background:#fff;border:1.5px solid var(--ov-edge);border-radius:var(--r-btn);overflow:hidden}
-.lang button{min-width:var(--tap);min-height:var(--tap);border:0;background:transparent;color:var(--ink-2);font:700 var(--t-sm)/1 var(--f-sans);cursor:pointer}
-.lang button[aria-pressed=true]{background:var(--ink);color:#fff}
-.updated,div.ok{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px var(--s-4) 14px 20px;margin:0 0 var(--s-3);font-size:var(--t-md);line-height:1.45}
-.updated{margin-bottom:var(--s-4)}
-.updated::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--sage)}
-.updated.warn::before{background:var(--clay)}
-.updated .when{font-size:var(--t-xs);color:var(--ink-3);margin-top:var(--s-1)}
-.sec{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s-3);margin:var(--s-6) 0 var(--s-3);}
-.sec h2{font-size:var(--t-xl);}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);
-min-height:var(--tap);padding:0 var(--s-5);border-radius:var(--r-btn);
-font-family:var(--f-sans);font-size:var(--t-md);font-weight:700;line-height:1;
-border:1.5px solid transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-.btn:active{transform:scale(.98);}
-.btn-primary{background:var(--ink);color:#fff;border-color:var(--ink);}
-.btn-secondary{background:#fff;color:var(--ink);border-color:var(--ov-edge);}
-.btn-quiet{background:transparent;color:var(--oak-ink);padding:0 var(--s-3);font-weight:700;}
-.btn-block{display:flex;width:100%;}
-.btn + .btn{margin-top:var(--s-2);}
-.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin:0 0 var(--s-4);}
-.row{display:flex;align-items:center;gap:var(--s-3);min-height:64px;
-  padding:14px var(--s-4);border-top:1px solid var(--line);}
-.panel > .row:first-child,.row:first-child{border-top:0;}
-.row-main{flex:1;min-width:0;}
-.row-title{font-size:var(--t-lg);font-weight:700;line-height:1.25;color:var(--ink);}
-.row-sub{font-size:var(--t-md);color:var(--ink-2);margin-top:3px;line-height:1.35;}
-.row-aside{flex:none;text-align:right;font-size:var(--t-sm);font-weight:700;padding:0;}
-.row-aside.warn{color:var(--clay-ink);}
-.row-aside.ok{color:var(--sage-ink);}
-.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px var(--s-4);margin:var(--s-4) 0;}
-.hero-n{font-family:var(--f-serif);font-size:var(--t-hero);font-weight:600;line-height:1;letter-spacing:-.02em;}
-.hero-l{font-size:var(--t-md);color:var(--ink-2);margin-top:var(--s-2);}
-.hero-s{font-size:var(--t-sm);color:var(--ink-3);margin-top:var(--s-3);line-height:1.5;}
-.field{display:block;margin-bottom:var(--s-4);}
-.field label{display:block;font-size:var(--t-sm);font-weight:700;color:var(--ink-2);margin-bottom:var(--s-1);}
-.field input,.field select,.field textarea{width:100%;min-height:var(--tap);padding:var(--s-3) var(--s-4);
-  border:1.5px solid var(--ov-edge);border-radius:var(--r-btn);background:#fff;
-  font-family:var(--f-sans);font-size:var(--t-md);color:var(--ink);}
-.field textarea{min-height:72px;}
-.empty{padding:var(--s-7) var(--s-4);text-align:center;color:var(--ink-3);font-size:var(--t-md);line-height:1.5;}
-.empty b{display:block;color:var(--ink);font-size:var(--t-lg);margin-bottom:var(--s-2);}
-.toast{position:fixed;left:50%;bottom:calc(var(--s-6) + env(safe-area-inset-bottom));transform:translateX(-50%);
-  z-index:var(--z-toast);max-width:min(92vw,420px);padding:var(--s-3) var(--s-5);
-  background:var(--ink);color:#fff;border-radius:var(--r-btn);font-size:var(--t-md);box-shadow:var(--shadow-lift);
-  opacity:0;pointer-events:none;transition:.2s}
-.toast.show{opacity:1;}
-.chg{display:none;margin-top:var(--s-3)}
-.chg.show{display:block}
-div.ok::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--sage)}
-div.ok.warn::before{background:var(--clay)}
-.ok b{color:var(--sage-ink)}
-.ok.warn b{color:var(--oak-ink)}
-.foot{font-size:var(--t-xs);color:var(--ink-3);margin-top:var(--s-7);text-align:center;line-height:1.6}
-.cal-nav{display:flex;align-items:center;justify-content:space-between;padding:var(--s-1) 0 var(--s-3)}
-.cal-nav .m{font-size:var(--t-lg);font-weight:600;font-family:var(--f-serif)}
-.cal-nav button svg{width:22px;height:22px;display:block;margin:0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.cal-nav button{min-width:var(--tap);min-height:var(--tap);border-radius:var(--r-btn);border:1.5px solid var(--ov-edge);background:#fff;font-size:var(--t-lg);cursor:pointer;color:var(--ink)}
-.cal-dow{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:var(--s-1)}
-.cal-dow span{text-align:center;font-size:var(--t-xs);font-weight:600;color:var(--ink-3);padding:var(--s-2) 0}
-.cal-grid{display:grid;grid-template-columns:repeat(7,1fr)}
-.gd{min-height:var(--tap);border:0;background:transparent;font:inherit;font-size:var(--t-sm);font-weight:600;color:var(--ink);cursor:pointer;padding:0}
-.gd.out{color:var(--ink-2);font-weight:400}   /* 2.645.0 (N6): 4.5:1, not faded to 1.93:1 */
-.gd.today span{box-shadow:0 0 0 1.5px var(--oak-ink);border-radius:50%}
-.gd.mid{background:rgba(176,137,90,.16)}
-.gd.start.mid-r{background:linear-gradient(90deg,transparent 50%,rgba(176,137,90,.16) 50%)}
-.gd.end.mid-l{background:linear-gradient(90deg,rgba(176,137,90,.16) 50%,transparent 50%)}
-.gd.start span,.gd.end span{background:var(--ink);color:#fff;box-shadow:none}
-.gd span{display:flex;align-items:center;justify-content:center;width:40px;height:40px;margin:0 auto;border-radius:50%}
-.cal-acts{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);margin-top:var(--s-3);padding-top:var(--s-3);border-top:1px solid var(--line);padding-bottom:calc(var(--s-8) + env(safe-area-inset-bottom));background:var(--paper);position:sticky;bottom:0}
-.cal-acts .btn{flex:1}
-.cal-acts .btn+.btn{margin-top:0}
-.chosen{display:block;width:100%;border:0;background:transparent;font-family:var(--f-serif);font-size:var(--t-xl);font-weight:600;color:var(--ink);text-align:center;padding:var(--s-2) 0 var(--s-4);cursor:pointer;min-height:var(--tap)}
-.spec-kv{display:flex;justify-content:space-between;gap:var(--s-3);font-size:var(--t-sm);padding:var(--s-1) 0}
-.spec-kv .k{color:var(--ink-3)}
-.spec-kv .v{font-weight:600;text-align:right}
-.spec-kv .gap{color:var(--ink-2)}
-.rem{display:flex;align-items:center;gap:var(--s-3);min-height:var(--tap);font-size:var(--t-sm);color:var(--ink-2)}
-.rem input{width:24px;height:24px;min-height:0;accent-color:#1B1916}
-.btn[disabled]{opacity:.45;pointer-events:none}
-.acc-acts{display:flex;gap:var(--s-2);margin:var(--s-3) 0 var(--s-4);}
-.acc-acts .btn{flex:1;}
-.acc-acts .btn+.btn{margin-top:0;}
-.row-main .btn,.row-main .ok{margin:var(--s-3) 0 0;}
-.row-main div.ok.warn::before{background:var(--oak);}
-.pf img{display:block;width:96px;margin-top:var(--s-3);}
-a.btn{text-decoration:none;}
-#gpText{margin:var(--s-3) 0;}
-.foot a{color:var(--oak-ink);font-weight:700;display:inline-block;padding:14px 4px;}
-</style>
+<link rel="stylesheet" href="p.css">
 </head>
 <body>
 <div class="wrap" id="body"><div class="empty">Opening your packet…</div></div>
@@ -175,14 +61,14 @@ function LC(){return GL==="es"?"es-US":undefined;}
 function pill(){return '<div class="lang">'+[["en","English"],["es","Espa\u00f1ol"]].map(function(l){return '<button type="button" lang="'+l[0]+'" aria-label="'+l[1]+'" aria-pressed="'+(GL===l[0])+'" onclick="gpLang(\''+l[0]+'\')">'+l[0].toUpperCase()+"</button>";}).join("")+"</div>";}
 function esLoad(){if(window.GP_ES||_esAsk)return;_esAsk=1;var e=document.createElement("script");e.src="p-es.js";e.charset="utf-8";
   e.onload=function(){(window.GP_SW||gpRepaint)();};e.onerror=function(){_esAsk=0;toast("Necesita se\u00f1al \u00b7 Needs a bar of signal");};document.head.appendChild(e);}
-window.gpRepaint=function(){if(_fl)fail(_fl[0],_fl[1]);else if(_snap)paint();else return;if(_offline)offNote();};
+window.gpRepaint=function(){if(_fl)fail(_fl[0],_fl[1]);else if(_snap)paint();};
 window.gpLang=function(l){GL=l==="es"?"es":"en";try{localStorage.setItem("plumbGuestLang",GL);}catch(e){console.warn(e);}document.documentElement.lang=GL;if(GL==="es"&&!window.GP_ES)esLoad();else(window.GP_SW||gpRepaint)();};
 if(GL==="es")gpLang("es");
 function busy(){
   if(["gpChg","gpAsk","gpPrefs","gpCalPick"].some(function(i){var n=$(i);return n&&n.classList.contains("show");}))return true;
   if(document.querySelector(".pf.show"))return true;
   var ae=document.activeElement;
-  return !!(ae&&(ae.id==="gpNote"||ae.id==="gpQText"||ae.id==="gpPrefCal"));
+  return !!ae&&["gpNote","gpQText","gpPrefCal","gpWorkNote"].indexOf(ae.id)>=0;
 }
 function sig(x){x=x||{};return JSON.stringify({resp:x.resp||null,q:x.q||[],docs:x.docs||[],specs:x.specs||[],note:x.note||"",start:x.start,end:x.end,ctx:x.ctx||null,lastChange:x.lastChange||"",signed:!!x.signed,stale:!!x.stale,work:x.work||null,brief:x.brief||null,specAt:x.specAt||"",done:x.punchDone||[]});}
 /* 2.533.0: offline copy of the last packet this phone loaded, under its token. Money keys are stripped before it is written. */
@@ -215,7 +101,7 @@ function snapLoad(){
 }
 function showOffline(){
   var g=snapLoad();if(!g)return false;
-  _snap=g;_offline=true;paint();offNote();
+  _snap=g;_offline=true;paint();
   return true;
 }
 function offNote(){
@@ -227,10 +113,11 @@ function apply(g){
   if(g.revoked||g.siteDeleted){fail("This house is no longer on the book. Ask your builder if you still need the packet.");return;}
   if((g.expires||0)<Date.now()){fail("This link has expired. Reply to the text you got and your builder will send a fresh one.");return;}
   if(!_offline&&_snap&&sig(g)===sig(_snap))return;
-  if(busy()){_pending=g;return;}
-  _offline=false;_snap=g;snapSave(g);pdSettle();paint();
+  _pending=g;redo();
 }
-function flushPending(){if(!_pending)return;var g=_pending;_pending=null;apply(g);}
+/* paint now, or once the trade is done typing. paint() always takes the newest packet with it. */
+function redo(){_redo=1;flushPending();}
+function flushPending(){if(_redo){if(busy())return;paint();}}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&"+"amp;","<":"&"+"lt;",">":"&"+"gt;",'"':"&"+"quot;","'":"&#39;"}[c];});}
 function toast(m){var t=$("toast");t.textContent=T(m);t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove("show");},2200);}
 /* 2.579.0 (Agency 12/7, row 10): "Dec 14, 2026" on every phone (same as monDYText in plumb.html). */
@@ -316,8 +203,9 @@ function gpPanels(root){
   flush();
 }
 function paint(){
-  hintOff();_fl=null;
-  var g=_snap,body=$("body");
+  hintOff();_fl=null;_redo=0;
+  if(_pending){_snap=_pending;_pending=null;_offline=false;snapSave(_snap);settle();}
+  var g=_snap,body=$("body"),wn=($("gpWorkNote")||{}).value;
   if(!g){fail("This link has expired or was replaced. Reply to the text you got and your builder will send a fresh one.");return;}
   var dates=fmtWin({start:(g.resp&&g.resp.start)||g.start,end:(g.resp&&g.resp.end)||g.end});
   var h="";
@@ -342,7 +230,10 @@ function paint(){
     if(gb.tradeoffs)h+=row(T("Tradeoffs"),esc(gb.tradeoffs),"","");
   }
   var pl=punchRows(g),past=pl.length&&(g.end||g.start||0)+864e5<Date.now();
-  if(past){/* #461: dates that passed ask nothing */}
+  var ar=ansAt("resp"),av=ar.v||{},asks=function(x){return T("You asked for ")+esc(fmtWin(x))+"."+(x.note?" \u201c"+esc(x.note)+"\u201d":"");};
+  if(!past)h+=oldHTML(ar);
+  if(ar.v&&!ar.old)h+=waitHTML(av.status==="change"?asks(av):T("You said these dates work")+".")+BT("secondary","gpToggleChange()","Suggest different dates")+chgHTML();
+  else if(past){/* #461: dates that passed ask nothing */}
   else if(g.resp&&g.resp.status==="confirmed"&&!g.stale){
     h+='<div class="ok"><b>'+T("Confirmed.")+'</b> '+T("You said these dates work")+(g.resp.t?(" \u00b7 "+new Date(g.resp.t).toLocaleDateString(LC())):"")+".</div>";
     h+=BT("primary","gpAddToCal()","Add to my calendar");
@@ -394,19 +285,23 @@ function paint(){
     h+=H("Documents on file");
     h+=g.docs.map(function(n){return row(n,T("Need a file? Reply to the text."),"","");}).join("");
   }
-  var gw=guestWorkOf(g);
+  var gw=guestWorkOf(g),aw=ansAt("work");
   var gAck=!!(gw.ack&&gw.ack.at), gInst=!!(gw.installed&&gw.installed.at), gVer=!!(gw.verified&&gw.verified.at);
   if(g.stale||g.signed===false){
     h+=H("On site");
     h+=row(T("Install"),T("Do not treat this as approved to install until your builder signs again."),T("Hold"),"warn");
   }else if(g.signed){
     h+=H("On site");
+    h+=oldHTML(aw);
+    if(aw.old)aw={};
     if(gVer){
       h+='<div class="ok"><b>'+T("Work matches these instructions.")+'</b> '+T("Your builder verified.")+'</div>';
+    }else if(aw.installed){
+      h+=waitHTML(esc(aw.installed.note));
     }else if(gInst){
       h+='<div class="ok"><b>'+T("Work recorded.")+'</b> '+T("Your builder reviews next.")+'</div>';
-    }else if(gAck){
-      h+='<div class="ok"><b>'+T("You have these instructions.")+'</b></div>';
+    }else if(gAck||aw.ack){
+      h+=gAck?'<div class="ok"><b>'+T("You have these instructions.")+'</b></div>':waitHTML(T("You have these instructions."));
       h+='<div class="field"><label>'+T("What was installed")+'</label><textarea id="gpWorkNote" rows="2" placeholder="'+T("What you put in, and what you checked")+'"></textarea></div>';
       h+=BT("secondary","gpRecordInstall()","Record what was installed");
     }else{
@@ -414,10 +309,11 @@ function paint(){
     }
   }
   h+=H("Questions");
-  var qs=g.q||[];
+  var wq=AN.filter(function(x){return x.k==="q";}).map(function(x){return {text:x.v.text,t:x.v.t,w:1};}),qs=(g.q||[]).concat(wq);
   h+=qs.length?qs.map(function(x){
-    return '<div class="row"><div class="row-main"><div class="row-title">'+esc(x.text)+'</div><div class="row-sub">'+esc(new Date(x.t).toLocaleDateString(LC()))+(x.a?(" \u00b7 "+esc(g.builder)+": "+esc(x.a)):F(" \u00b7 Sent \u2014 {} will get back to you.",esc(g.builder)))+"</div></div></div>";
+    return '<div class="row"><div class="row-main"><div class="row-title">'+esc(x.text)+'</div><div class="row-sub">'+esc(new Date(x.t).toLocaleDateString(LC()))+(x.w?"":x.a?(" \u00b7 "+esc(g.builder)+": "+esc(x.a)):F(" \u00b7 Sent \u2014 {} will get back to you.",esc(g.builder)))+"</div></div></div>";
   }).join(""):'<div class="sub">'+T("Nothing asked yet.")+'</div>';
+  if(wq.length)h+=waitHTML("");
   h+=BT("quiet","gpToggleAsk()","Ask a question");
   h+='<div class="chg" id="gpAsk"><div class="field"><label>'+T("Your question")+'</label><textarea id="gpQText" rows="2" placeholder="'+T("e.g. Is the water heater gas or electric?")+'"></textarea></div><button class="btn btn-secondary btn-block" onclick="gpSendQuestion()">'+T("Send to ")+esc(g.builder)+"</button></div>";
   h+=BT("quiet","gpTogglePrefs()","Preferences");
@@ -431,6 +327,8 @@ function paint(){
     +'<br><a href="https://siteplumb.com/?ref=packet" target="_blank" rel="noopener">Builders: see how SitePlumb works</a> \u00b7 <a href="https://siteplumb.com/app/terms.html" target="_blank" rel="noopener">'+T("Terms")+'</a></div>';
   body.innerHTML=h;
   gpPanels(body);
+  if(wn&&$("gpWorkNote"))$("gpWorkNote").value=wn;
+  if(_offline)offNote();
 }
 function chgHTML(){
   return '<div class="chg" id="gpChg"><input type="hidden" id="gpStart"><input type="hidden" id="gpEnd">'
@@ -501,14 +399,62 @@ window.gpToggleChange=function(){
   if(s)s.value=g.start?iso(g.start):"";if(en)en.value=(g.end||g.start)?iso(g.end||g.start):"";
   _cur=g.start?new Date(new Date(g.start).getFullYear(),new Date(g.start).getMonth(),1):null;gpRenderCal();
 };
-function writeResp(resp){
-  var prev=(_snap&&_snap.resp)||null;
-  _snap.resp=resp;
-  var d=db();
-  if(d&&TOKEN){try{d.collection("packets").doc(String(TOKEN)).update({resp:resp}).catch(function(){_snap.resp=prev;paint();toast("Could not save \u2014 try again with a bar of signal");});}catch(e){_snap.resp=prev;paint();toast("Could not save");}}
+/* #494 (P0-1): what the trade answers stays on this phone until the server has it, and the page never says Confirmed or Sent before that.
+   AN holds it: {k:"resp",v,on} (on: the dates it was for), {k:"work",fp,ack,installed} and {k:"q",v}, one save each, so the builder hears about
+   each. It goes in a transaction: that reads the packet from the server first and never waits inside the page, so an old Confirm cannot land on
+   dates the builder has moved. old: the builder changed it meanwhile, so it is not sent and the page asks again. */
+var AN=kept("pans",[]),_going=0,_redo=0,_tried=0,_noKeep={};
+function kept(k,d){try{return JSON.parse(localStorage.getItem("plumb."+k+"."+TOKEN))||d;}catch(e){return d;}}
+function keep(k,o){var n="plumb."+k+"."+TOKEN;try{if(Object.keys(o).length)localStorage.setItem(n,JSON.stringify(o));else localStorage.removeItem(n);_noKeep[k]=0;}catch(e){console.warn(e);_noKeep[k]=1;}}
+function ansAt(k){return AN.filter(function(x){return x.k===k;})[0]||{};}
+function daysOf(g){var r=g.resp&&g.resp.status==="confirmed"&&g.resp.start?g.resp:g;return iso(r.start||0)+iso(r.end||r.start||0);}
+/* what is left to save for x on packet g: null when g has it already, or when x is old */
+function ansLeft(x,g){
+  var r=g.resp||{},w=guestWorkOf(g),i=x.installed,p;
+  if(x.k==="q")return (g.q||[]).some(function(o){return o.t===x.v.t&&o.text===x.v.text;})?null:{q:x.v};
+  if(x.k==="resp"){
+    if(r.t>=x.v.t){x.old=0;return null;}
+    if(daysOf(g)!==x.on)x.old=1;
+    return x.old?null:{resp:x.v};
+  }
+  if(g.specAt!==x.fp||g.stale||g.signed===false)x.old=1;
+  if(x.old||w.verified||(w.ack&&(!i||(w.installed&&w.installed.at>=i.at))))return null;
+  p={fp:x.fp,ack:w.ack||x.ack};if(i)p.installed=i;
+  return {work:p};
+}
+function ansPut(p,g){return Object.assign(g,p,p.q?{q:(g.q||[]).concat([p.q])}:{});}
+function ansAdd(x){
+  if(!TOKEN||(window.__packetFixture&&!db()))ansPut(ansLeft(x,_snap)||{},_snap);   /* a made-up packet has no server */
+  else{AN=AN.filter(function(o){return x.k==="q"||o.k!==x.k;}).concat([x]);keep("pans",AN);ansGo();}
   paint();
 }
-window.gpConfirm=function(){writeResp({status:"confirmed",t:Date.now()});};
+function ansGo(){
+  var no=[];
+  function next(){
+    var d=db(),x=AN.filter(function(o){return !o.old&&no.indexOf(o)<0;})[0],ref,g;
+    if(!d||!x){_going=0;redo();return;}
+    ref=d.collection("packets").doc(String(TOKEN));
+    within(d.runTransaction(function(tx){return tx.get(ref).then(function(s){
+      g=s.data();
+      var p=AN.indexOf(x)<0?null:ansLeft(x,g);
+      if(p){tx.update(ref,p.q?{q:firebase.firestore.FieldValue.arrayUnion(p.q)}:p);ansPut(p,g);}
+    });})).then(function(){
+      if(!x.old){AN=AN.filter(function(o){return o!==x;});if(x.k==="work")toast(x.installed?"Work recorded":"Instructions confirmed");}
+      keep("pans",AN);apply(g);redo();next();
+    },function(e){console.warn(e);no.push(x);if(e&&e.code==="permission-denied")next();else{_going=0;redo();}});
+  }
+  if(_going||!AN.some(function(x){return !x.old;}))return;
+  _going=1;_tried=Date.now();redo();next();
+}
+window.gpSendAgain=ansGo;
+function savedLine(no){return T(no?"Keep this page open until it sends.":"It is saved on this phone.");}
+function waitHTML(t){
+  if(_going&&navigator.onLine!==false)return '<div class="ok warn" role="status"><b>'+T("Sending\u2026")+'</b> '+t+'</div>';
+  return '<div class="ok warn" role="status"><b>'+T("Not sent yet.")+'</b> '+savedLine(_noKeep.pans)+" "+t+(_noKeep.pans?"":" "+T("Keep this page open, or open it again when you have signal."))+'</div>'+BT("primary","gpSendAgain()","Try again");
+}
+function oldHTML(x){return x.old?'<div class="ok warn" role="status"><b>'+T("Your builder changed this before your answer went.")+'</b> '+T("Please answer again.")+'</div>':"";}
+function writeResp(r){r.t=Math.max(Date.now(),((_snap.resp||{}).t||0)+1);ansAdd({k:"resp",v:r,on:daysOf(_snap)});}
+window.gpConfirm=function(){writeResp({status:"confirmed"});};
 function guestWorkOf(g){
   var w=(g&&g.work)||{};
   if(!g||!g.specAt||!w.fp||String(w.fp)!==String(g.specAt))return {};
@@ -517,21 +463,11 @@ function guestWorkOf(g){
 }
 function writeWork(part,extra){
   if(!_snap||_snap.stale||_snap.signed===false||!_snap.specAt){toast("Sign-off no longer applies");return;}
-  var cur=guestWorkOf(_snap);
-  var w;
-  if(part==="ack")w={fp:_snap.specAt,ack:Object.assign({by:(_snap.sub||"Crew"),at:Date.now()},extra||{})};
-  else{
-    if(part==="installed"&&!(cur.ack&&cur.ack.at)){toast("Confirm the instructions first");return;}
-    w=Object.assign({},cur,{fp:_snap.specAt});
-    delete w.verified;
-    w[part]=Object.assign({by:(_snap.sub||"Crew"),at:Date.now()},extra||{});
-  }
-  var prev=_snap.work;
-  _snap.work=w;
-  var d=db();
-  if(d&&TOKEN){try{d.collection("packets").doc(String(TOKEN)).update({work:w}).then(function(){toast(part==="ack"?"Instructions confirmed":"Work recorded");}).catch(function(){_snap.work=prev;paint();toast("Could not save \u2014 try again with a bar of signal");});}catch(e){_snap.work=prev;paint();toast("Could not save");}}
-  else toast(part==="ack"?"Instructions confirmed":"Work recorded");
-  paint();
+  var was=ansAt("work"),x={k:"work",fp:_snap.specAt};
+  if(!was.old&&was.ack)x.ack=was.ack;
+  if(part==="installed"&&!x.ack&&!guestWorkOf(_snap).ack){toast("Confirm the instructions first");return;}
+  x[part]=Object.assign({by:(_snap.sub||"Crew"),at:Date.now()},extra||{});
+  ansAdd(x);
 }
 window.gpAck=function(){writeWork("ack");};
 window.gpRecordInstall=function(){
@@ -544,39 +480,44 @@ window.gpSendChange=function(){
   var st=sv?Date.parse(sv+"T12:00:00"):null;var en=ev?Date.parse(ev+"T12:00:00"):st;
   var note=(($("gpNote")||{}).value||"").slice(0,300);
   if(!st){toast("Pick a start date");return;}
-  writeResp({status:"change",start:st,end:en||st,note:note,t:Date.now()});
+  writeResp({status:"change",start:st,end:en||st,note:note});
 };
 window.gpToggleAsk=function(){var e=$("gpAsk");if(!e)return;e.classList.toggle("show");if(!e.classList.contains("show"))flushPending();};
 window.gpTogglePrefs=function(){var e=$("gpPrefs");if(!e)return;try{var sel=$("gpPrefCal");if(sel)sel.value=calPref();}catch(err){}e.classList.toggle("show");if(!e.classList.contains("show"))flushPending();};
 window.gpSendQuestion=function(){
   var txt=(($("gpQText")||{}).value||"").trim().slice(0,300);
   if(!txt){toast("Type the question");return;}
-  var prev=_snap.q||[];
-  _snap.q=prev.concat([{text:txt,t:Date.now()}]);
-  var d=db();
-  if(d&&TOKEN){try{d.collection("packets").doc(String(TOKEN)).update({q:_snap.q}).catch(function(){_snap.q=prev;paint();toast("Could not send \u2014 try again with a bar of signal");});}catch(e){_snap.q=prev;paint();toast("Could not send");}}
-  paint();
+  if((_snap.q||[]).concat(AN.filter(function(x){return x.k==="q";})).length>9){toast("This link holds 10 questions. Text your builder.");return;}
+  ansAdd({k:"q",v:{text:txt,t:Date.now()}});
 };
 /* #461: "I finished this" adds one line to punchDone; the builder checks and closes. Every try sends the same line, kept on this
-   phone until the server has it. The photo goes first, under a new name each try. */
-var PD=pdLoad(),PD_WAIT=window.__pdWaitMs||15000;
-function pdKey(){return "plumb.pdone."+TOKEN;}
-function pdLoad(){try{return JSON.parse(localStorage.getItem(pdKey()))||{};}catch(e){return {};}}
-function pdSave(){try{var o={},k;for(k in PD)o[k]={e:PD[k].e};
-  if(k)localStorage.setItem(pdKey(),JSON.stringify(o));else localStorage.removeItem(pdKey());}catch(e){console.warn(e);}}
+   phone until the server has it. The photo goes first, under a new name each try. ph (#494, P1-3): the line has a photo that has not gone up,
+   1 while only this page holds it, 2 once it is in IndexedDB. A line whose photo is lost waits for the trade: it never goes without it by itself. */
+var PD=kept("pdone",{}),PD_WAIT=window.__pdWaitMs||15000;
+function pdSave(){var o={},k;for(k in PD)o[k]={e:PD[k].e,ph:PD[k].ph};keep("pdone",o);}
+function pdLost(p){return !p.blob&&(p.ph===1||p.gone);}
+/* v: keep it, null: remove it, left out: read it */
+function pics(id,v){return within(new Promise(function(ok,no){
+  var o=indexedDB.open("plumb-packet",1);o.onerror=no;o.onupgradeneeded=function(){o.result.createObjectStore("p");};
+  o.onsuccess=function(){var k=TOKEN+"/"+id,t=o.result.transaction("p",v===undefined?"readonly":"readwrite"),s=t.objectStore("p"),q=v?s.put(v,k):v===null?s.delete(k):s.get(k);
+    t.oncomplete=function(){o.result.close();ok(q.result);};t.onerror=t.onabort=no;};}));}
+function picGone(id){pics(id,null).catch(function(e){console.warn(e);});}
+function picKeep(id,p,b){p.blob=b;p.ph=1;pics(id,{t:p.e.t,b:b}).then(function(){if(PD[id]!==p||!p.ph)return picGone(id);p.ph=2;pdSave();if(!p.busy)punchPaint(id);},function(e){console.warn(e);});}
 function punchRows(g){return ((g&&g.ctx&&g.ctx.punch)||[]).filter(function(r){return r&&/^[\w-]{1,64}$/.test(String(r.id));});}
 function punchRow(id){return punchRows(_snap).filter(function(r){return String(r.id)===id;})[0];}
 function punchSaid(r){return r.state==="ready"||(_snap.punchDone||[]).some(function(e){return e.itemId===String(r.id)&&e.t>(_snap.t||0);});}
 function punchHTML(r){
   var id=String(r.id),p=PD[id],B='<button class="btn btn-block btn-',tap='" onclick="gpDone',
     h='<div class="row-main"><div class="row-title">'+esc(r.text)+'</div><div class="row-sub">'+[r.room,r.doneWhen&&T("Done when: ")+r.doneWhen].filter(Boolean).map(esc).join(" \u00b7 ")+"</div>";
-  if(p&&p.busy)return h+'<div class="ok" role="status"><b>'+T("Sending\u2026")+'</b></div></div>';
-  if(p)return h+'<div class="ok warn" role="alert"><b>'+T(p.pic?"The photo did not go.":"Not sent yet.")+'</b> '+T("It is saved on this phone.")+'</div>'+B+"primary"+tap+"Send('"+id+"')\">"+T("Try again")+"</button>"
-    +(p.pic?B+"secondary"+tap+"Send('"+id+"',1)\">"+T("Send without the photo")+"</button>":"")+"</div>";
+  if(p&&p.busy&&navigator.onLine!==false)return h+'<div class="ok" role="status"><b>'+T("Sending\u2026")+'</b></div></div>';
+  if(p)return h+'<div class="ok warn" role="alert"><b>'+T(p.pic||pdLost(p)?"The photo did not go.":"Not sent yet.")+'</b> '+(pdLost(p)?"":savedLine(p.ph===1||_noKeep.pdone))+'</div>'
+    +(pdLost(p)?B+'primary" onclick="this.nextElementSibling.click()">'+T("Add it again")+"</button>"+picIn(id):B+"primary"+tap+"Send('"+id+"')\">"+T("Try again")+"</button>")
+    +(p.pic||pdLost(p)?B+"secondary"+tap+"Send('"+id+"',1)\">"+T("Send without the photo")+"</button>":"")+"</div>";
   if(punchSaid(r))return h+'<div class="ok"><b>'+T("Sent.")+'</b> '+T("Your builder checks it next.")+'</div></div>';
   if(r.sentBackNote)h+='<div class="ok warn"><b>'+T(r.state==="back"?"Sent back.":"Still left.")+"</b> "+esc(r.sentBackNote)+"</div>";
   return h+B+"secondary"+tap+"Open('"+id+"')\">"+T("I finished this")+"</button><div class=\"chg pf\" id=\"pf_"+id+'"></div></div>';
 }
+function picIn(id){return '<input type="file" accept="image/*" hidden onchange="gpDonePic(\''+id+'\',this)">';}
 function punchPaint(id){var n=$("pi_"+id),r=punchRow(id);if(n&&r)n.innerHTML=punchHTML(r);if(!busy())flushPending();}
 window.gpDoneOpen=function(id){
   var f=$("pf_"+id);delete _pic[id];
@@ -585,13 +526,14 @@ window.gpDoneOpen=function(id){
   f.innerHTML='<div class="field"><label for="pn_'+id+'">'+T("Your name")+'</label><input id="pn_'+id+'" maxlength="40" value="'+esc(nm)+'"></div>'
     +'<div class="field"><label for="pt_'+id+'">'+T("Note")+' <span class="meta">'+T("(optional)")+'</span></label><textarea id="pt_'+id+'" rows="2" maxlength="440"></textarea></div>'
     +'<div class="sub">'+T("A photo helps your builder check it sooner.")+'</div><div id="pp_'+id+'"></div>'
-    +'<button class="btn btn-secondary btn-block" onclick="this.nextElementSibling.click()">'+T("Add a photo")+'</button><input type="file" accept="image/*" hidden onchange="gpDonePic(\''+id+'\',this)">'
+    +'<button class="btn btn-secondary btn-block" onclick="this.nextElementSibling.click()">'+T("Add a photo")+'</button>'+picIn(id)
     +'<button class="btn btn-primary btn-block" onclick="gpDone(\''+id+'\')">'+T("Send to ")+esc(_snap.builder||T("your builder"))+"</button>";
 };
 var _pic=window.GP_PIC={};
 window.gpDonePic=function(id,inp){
   var f=inp.files[0];if(!f)return;
-  shrink(f).then(function(b){_pic[id]=b;var box=$("pp_"+id);if(box)box.innerHTML='<img alt="'+T("Your photo")+'" src="'+URL.createObjectURL(b)+'">';},
+  shrink(f).then(function(b){if(PD[id]){picKeep(id,PD[id],b);gpDoneSend(id);return;}
+    _pic[id]=b;var box=$("pp_"+id);if(box)box.innerHTML='<img alt="'+T("Your photo")+'" src="'+URL.createObjectURL(b)+'">';},
     function(){toast("Could not read that photo");});
 };
 function shrink(f){return new Promise(function(ok,no){var u=URL.createObjectURL(f),im=new Image();im.onerror=no;im.onload=function(){
@@ -604,27 +546,31 @@ function within(p,x){return Promise.race([p,new Promise(function(_,no){setTimeou
 window.gpDone=function(id){
   var v=function(k){return $(k+id).value.trim();},nm=v("pn_").slice(0,40),nt=v("pt_").slice(0,440);
   try{localStorage.setItem("plumbGuestName",nm);}catch(e){console.warn(e);}
-  PD[id]={e:{itemId:id,t:Math.max(Date.now(),(_snap.t||0)+1),note:[nm,nt].filter(Boolean).join(": ")},blob:_pic[id]||null};
+  PD[id]={e:{itemId:id,t:Math.max(Date.now(),(_snap.t||0)+1),note:[nm,nt].filter(Boolean).join(": ")}};
+  if(_pic[id])picKeep(id,PD[id],_pic[id]);
   delete _pic[id];gpDoneSend(id);
 };
 window.gpDoneSend=function(id,noPic){
   var p=PD[id],d=db(),up=Promise.resolve();if(!p||p.busy)return;
-  if(noPic){p.blob=null;delete p.e.photoId;}
+  if(noPic){p.blob=null;p.ph=p.gone=0;delete p.e.photoId;picGone(id);}
   p.busy=1;p.pic=0;pdSave();punchPaint(id);
-  if(!TOKEN||!d)up=Promise.reject("no connection");
-  else if(p.blob&&!p.up)up=within(storageSdk()).then(function(){
+  if(p.ph===2&&!p.blob)up=pics(id).then(function(v){if(!v||v.t!==p.e.t)throw "the photo is not on this phone";p.blob=v.b;}).catch(function(e){p.gone=1;throw e;});
+  if(!TOKEN||!d)up=up.then(function(){throw "no connection";});
+  else if(p.ph)up=up.then(function(){return within(storageSdk());}).then(function(){
     var n="pp"+Date.now()+Math.random().toString(36).slice(2,8);
-    return within(firebase.storage().ref("live/sites/"+_snap.siteId+"/punch-proof/"+TOKEN+"/"+n).put(p.blob,{contentType:"image/jpeg"}),4).then(function(){p.up=1;p.e.photoId=n;pdSave();});
+    return within(firebase.storage().ref("live/sites/"+_snap.siteId+"/punch-proof/"+TOKEN+"/"+n).put(p.blob,{contentType:"image/jpeg"}),4).then(function(){p.ph=0;p.e.photoId=n;pdSave();picGone(id);});
   }).catch(function(e){p.pic=1;throw e;});
   up.then(function(){return within(d.collection("packets").doc(String(TOKEN)).update({punchDone:firebase.firestore.FieldValue.arrayUnion(p.e)}));})
     .then(function(){delete PD[id];pdSave();if(!pdHas(p.e))_snap.punchDone=(_snap.punchDone||[]).concat([p.e]);snapSave(_snap);punchPaint(id);toast("Sent to your builder");},
       function(e){console.warn(e);p.busy=0;punchPaint(id);});
 };
-function pdSettle(){Object.keys(PD).forEach(function(id){var p=PD[id];
-  if(pdHas(p.e)||!punchRow(id))delete PD[id];});pdSave();}
+function settle(){Object.keys(PD).forEach(function(id){var p=PD[id];
+  if(pdHas(p.e)||!punchRow(id)){if(p.ph)picGone(id);delete PD[id];}});pdSave();
+  AN=AN.filter(function(x){return ansLeft(x,_snap)||x.old;});keep("pans",AN);}
 function pdHas(x){return (_snap.punchDone||[]).some(function(e){return e.itemId===x.itemId&&e.t===x.t;});}
-function pdAgain(){if(_snap)Object.keys(PD).forEach(function(id){gpDoneSend(id);});}
-window.addEventListener("online",pdAgain);
+/* soft: signal looks fine, so a photo that was refused is not sent again and again */
+function goAll(soft){if(!_snap)return;_tried=Date.now();Object.keys(PD).forEach(function(id){var p=PD[id];if(!pdLost(p)&&!(soft&&p.pic))gpDoneSend(id);});ansGo();}
+window.addEventListener("online",function(){goAll();});
 function textHref(g){return "sms:"+accTel(((g.ctx||{}).access||{}).phone).slice(4)+"?&body="+encodeURIComponent("Hi, this is "+(g.sub||"your crew")+" about "+String(g.site||"").split(" \u00b7 ")[0]+": ");}
 /* step by calendar day, not 24 hours (the fall-back night is 25 hours long) */
 function addDays(ts,n){var x=new Date(ts);x.setDate(x.getDate()+n);return x.getTime();}
@@ -664,12 +610,13 @@ function listen(){
   if(!_tick)_tick=setInterval(function(){
     if(document.visibilityState!=="visible")return;
     if(busy())return;
+    flushPending();
     var d2=db();if(!d2)return;
     d2.collection("packets").doc(String(TOKEN)).get().then(take).catch(function(){});
   },4000);
 }
-/* #461: a save still on its way is no answer */
-function take(x){if(x&&x.exists&&!(x.metadata||{}).hasPendingWrites)apply(x.data());}
+/* #461: a save still on its way is no answer. #494: an answer from the server is signal, so what waits here goes too (phones do not always say "online"). */
+function take(x){var m=(x&&x.metadata)||{};if(!x||!x.exists||m.hasPendingWrites)return;apply(x.data());if(!m.fromCache&&Date.now()-_tried>3e4)goAll(1);}
 function boot(){
   if(window.__packetFixture){apply(window.__packetFixture);return;}
   if(!TOKEN){if(window.__gpUrlPainted)return;fail("This link is missing its packet. Reply to the text you got and your builder will send a fresh one.");return;}
@@ -690,15 +637,18 @@ function boot(){
     if(!d){if(el>=Math.min(wait,4000)&&showOffline()){listen();return;}if(el<wait){setTimeout(look,150);return;}fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load);return;}
     d.collection("packets").doc(String(TOKEN)).get().then(function(x){
       hintOff();
-      if(x&&x.exists){_snap=x.data();if(_snap.revoked||_snap.siteDeleted){fail("This house is no longer on the book. Ask your builder if you still need the packet.");return;}if((_snap.expires||0)<Date.now()){fail("This link has expired. Reply to the text you got and your builder will send a fresh one.");return;}snapSave(_snap);pdSettle();paint();listen();pdAgain();return;}
+      if(x&&x.exists){_snap=x.data();if(_snap.revoked||_snap.siteDeleted){fail("This house is no longer on the book. Ask your builder if you still need the packet.");return;}if((_snap.expires||0)<Date.now()){fail("This link has expired. Reply to the text you got and your builder will send a fresh one.");return;}snapSave(_snap);settle();paint();listen();goAll();return;}
       if(++tries<8&&Date.now()-t0<wait){setTimeout(look,350);return;}
       fail("This link is no longer available. Ask your builder if you still need it.");
     }).catch(function(err){
+      /* #502: a timer can fire when the clock says 1 ms short of it, so "time left" is read to the nearest try: another try only when
+         more than half a gap of the wait is left. Read against the exact end, a 399 ms reading on a 400 ms wait cost one more try. */
+      var more=wait-(Date.now()-t0)>gap/2;
       if(err&&err.code==="permission-denied"){
         hintOff();checkCleared();
         if(ck===2&&++refused>=3){fail("This link is no longer available. Ask your builder if you still need it.");return;}
-        if(Date.now()-t0<wait){setTimeout(look,gap);return;}
-      }else if(++tries<10&&Date.now()-t0<wait){setTimeout(look,gap);return;}
+        if(more){setTimeout(look,gap);return;}
+      }else if(++tries<10&&more){setTimeout(look,gap);return;}
       if(showOffline()){listen();return;}
       fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load);
     });

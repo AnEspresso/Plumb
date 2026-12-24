@@ -36,19 +36,19 @@ t('tokens.css holds the Refined Paper palette', ['paper', 'surface', 'surface-2'
 const BACKS = { paper: '#F2EEE6', surface: '#FBF9F4', 'surface-2': '#F7F3EB', 'packet paper': '#EDE8DD', 'clay chip': '#F8EEEA', 'oak note': '#FBF6EE' };
 ['ink', 'ink-2', 'ink-3', 'oak-ink', 'clay-ink', 'sage-ink'].forEach((n) => {
   const worst = Object.entries(BACKS).map(([b, hex]) => [b, ratio(tok(n), hex)]).sort((a, b) => a[1] - b[1])[0];
-  /* --ink-2 is darker still in p.html (#4A443B); the site value is the lighter one, so it is the one held here */
+  /* --ink-2 is darker still in p.css (#4A443B); the site value is the lighter one, so it is the one held here */
   t('text colour --' + n + ' is 4.5:1 or better on every paper (worst: ' + worst[0] + ' ' + worst[1].toFixed(2) + ')', worst[1] >= 4.5);
 });
 t('--ink-3 is the app text grey, no longer the 2.91:1 #928B7E', tok('ink-3').toUpperCase() === '#5C554A');
 
-const SHEETS = ['site.css', 'index.html', 'homeowners.html', 'switch.html', 'pitch-a.html', 'app/privacy.html', 'app/terms.html', 'app/p.html'];
+const SHEETS = ['site.css', 'index.html', 'homeowners.html', 'switch.html', 'pitch-a.html', 'app/privacy.html', 'app/terms.html', 'app/p.html', 'app/p.css'];
 SHEETS.forEach((f) => {
   const s = read(f);
   const bad = [...s.matchAll(/[^-\w]color:\s*(var\(--(oak|clay|sage)\)|#B0895A|#B0604A|#6F7B58|#928B7E|var\(--oak-soft\))/gi)]
     /* --oak-soft is a text colour only on the dark ink sections, where it is 8.8:1 */
     .filter((m) => !/oak-soft/.test(m[0]) || !/section\.s\.ink/.test(s.slice(Math.max(0, m.index - 80), m.index)));
   t(f + ': no text set to --oak, --clay, --sage or a failing hex', bad.length === 0, bad.map((m) => m[0]).join(' | '));
-  t(f + ': no second copy of the palette (--ink-3 or --oak defined here)', !/--(ink-3|oak|oak-ink|paper):\s*#/.test(f === 'app/p.html' ? s.replace(/--paper:#EDE8DD;/, '') : s), 'tokens.css is the one place');
+  t(f + ': no second copy of the palette (--ink-3 or --oak defined here)', !/--(ink-3|oak|oak-ink|paper):\s*#/.test(f === 'app/p.css' ? s.replace(/--paper:#EDE8DD;/, '') : s), 'tokens.css is the one place');
 });
 t('pages with an inline fill on text avoid the brand oak (pitch-a Field Notes label)', !/<text[^>]*fill="#B0895A"/.test(read('pitch-a.html')));
 

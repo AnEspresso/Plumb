@@ -53,6 +53,14 @@ function pageSource(file) {
   return html;
 }
 
+/* The trade's page with its styles (app/p.css) back inside it, for the tests that read it as text or boot it in jsdom. */
+const PACKET_STYLES = '<link rel="stylesheet" href="p.css">';
+function packetSource() {
+  const html = fs.readFileSync(path.join(__dirname, 'p.html'), 'utf8');
+  if (!html.includes(PACKET_STYLES)) throw new Error('app/p.html no longer links p.css');
+  return html.replace(PACKET_STYLES, () => '<style>\n' + fs.readFileSync(path.join(__dirname, 'p.css'), 'utf8') + '</style>');
+}
+
 /* The Content-Type the test servers send. A stylesheet sent as text/html is thrown away by the browser, so .css must say so. */
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const contentType = (f) => TYPES[path.extname(f)] || 'text/html';
@@ -66,4 +74,4 @@ function servedFile(dir, rel) {
   return f === path.join(dir, 'index.html') && fs.existsSync(plumb) ? plumb : f;
 }
 
-module.exports = { PAGE, STYLES, STYLES_LINK, SCRIPT, SCRIPT_TAG, codeFile, pageSource, contentType, servedFile };
+module.exports = { PAGE, STYLES, STYLES_LINK, SCRIPT, SCRIPT_TAG, codeFile, pageSource, packetSource, contentType, servedFile };

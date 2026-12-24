@@ -98,7 +98,7 @@ Roll back in one step: `gh workflow disable claude-queue.yml`. Single items by h
 
 ## Releasing an app change: `npm run bump`
 
-Any change to a file the phone downloads (`app/plumb.html`, `plumb.css`, `plumb.js`, `sw.js`, `p.html`, `privacy.html`, `terms.html`, `manifest.json`, `tour-audio/`) needs the release edits. Do them with one command, not by hand:
+Any change to a file the phone downloads (`app/plumb.html`, `plumb.css`, `plumb.js`, `sw.js`, `p.html`, `p.css`, `p-es.js`, `privacy.html`, `terms.html`, `manifest.json`, `tour-audio/`) needs the release edits. Do them with one command, not by hand:
 
 `npm run bump -- 2.591.0 "Short subtitle" "One line for the changelog"`
 

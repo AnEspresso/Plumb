@@ -17,7 +17,7 @@ const fs=require('fs');
 const path=require('path');
 
 /* the page with its styles (app/plumb.css) and its code (app/plumb.js) back inside it, so jsdom runs it and the checks below can read it */
-const {pageSource}=require('./appfile.js');
+const {pageSource,packetSource}=require('./appfile.js');
 const SRC=pageSource()
   .replace('</body>','<script>window.$eval=c=>eval(c);</script></body>');
 
@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.703.5 - Invoice approval on a weak signal';
+const SIM_VERSION='2.703.6 - Packet answers, photos and questions survive a weak signal';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -2070,8 +2070,10 @@ t('new packet links point at the light page', SRC.indexOf('app/p.html?packet=')>
 t('packet link carries house and dates', $("String(_sharePacketLink)").indexOf('pkLinkUrl(snap,token)')>=0&&$("String(pkLinkUrl)").indexOf('&h=')>=0&&$("String(pkLinkUrl)").indexOf('&s=')>=0);
 t('old packet arrival still works', SRC.indexOf('_PACKET_ON_ARRIVAL')>=0);
 t('guest packet page is under 50 KB', fs.statSync(path.join(__dirname,'p.html')).size<50000);
+t('guest packet page and its styles are under 58 KB together (#494 moved the styles out, not the limit)', fs.statSync(path.join(__dirname,'p.html')).size+fs.statSync(path.join(__dirname,'p.css')).size<58000);
+t('guest packet styles ship with the page: in the site build, saved for offline, and fetched newest first like the page', /APP_FILES=\([^)]*\bp\.css\b/.test(fs.readFileSync(path.join(__dirname,'..','scripts','build-site.sh'),'utf8'))&&/SHELL = \[[^\]]*'p\.css'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&/\['p\.html', 'p\.css'\]\.find\([\s\S]{0,120}if \(guest\) \{\s*e\.respondWith\(\s*fetch\(req, \{ cache: 'no-cache' \}\)/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
 (function(){
-  const PHTML=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
+  const PHTML=packetSource();
   t('guest packet has no eyebrow', !/class="[^"]*\beyebrow\b/.test(PHTML));
   t('guest packet has no lbl', !/class="[^"]*\blbl\b/.test(PHTML));
   t('guest packet uses rows', PHTML.indexOf('row-title')>=0&&PHTML.indexOf('class="sec"')>=0);
@@ -3284,8 +3286,8 @@ t('second crew of the same trade can confirm', $("(function(){const p=state.proj
 t('packet Text this link keeps the selected crew', $("(function(){state.session={role:'builder',name:'You'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');const extra={id:'ink-crew-2',name:'INK Test Plumbing 2421',specialty:'plumb'};const hold=(p.subs||[]).slice();p.subs=(p.subs||[]).concat([extra]);openPacket(extra.id);const html=document.getElementById('infoBody').innerHTML;let keep=html.indexOf(\"pktTextLink('p2')\")>=0&&html.indexOf('INK Test Plumbing 2421')>=0&&String(_pktCtx.subId)==='ink-crew-2'&&String(packetMore).indexOf('pktGoBook(p.id,sb.name)')>=0;pktTextLink('p2');keep=keep&&document.getElementById('promptTitle').textContent.indexOf('INK Test Plumbing 2421')>=0;closePrompt();p.subs=hold;closeInfo();return keep;})()")===true);
 t('unbooked Text this link books pending then previews', $("(function(){state.session={role:'builder',name:'You'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');const sb=(p.subs||[]).find(x=>x.name==='Summit Roofing');if(!sb)return 'no crew';const holdB=JSON.stringify(p.bookings||[]);openPacket(sb.id);pktTextLink('p2');document.getElementById('promptInput').value=dayKey(Date.now()+5*864e5);confirmPrompt();const nb=(p.bookings||[]).filter(b=>b.subName==='Summit Roofing'&&b.trade==='roofing'&&b.status==='pending'&&dayStart(b.start)===dayStart(Date.now()+5*864e5));const ok=nb.length===1&&_gpPendingSend&&_gpPendingSend.bid===nb[0].id;try{closeGuestPreview();}catch(e){}_gpPendingSend=null;p.bookings=JSON.parse(holdB);closeInfo();return ok;})()")===true);
 t('deleting a house retires its guest packets', $("String(deleteSite)").indexOf('revoked:true')>=0&&$("String(deleteSite)").indexOf('siteDeleted:true')>=0);
-t('guest page names a removed house', (function(){try{const P=require('fs').readFileSync(require('path').join(__dirname,'p.html'),'utf8');return P.indexOf('This house is no longer on the book')>=0&&P.indexOf('This link is no longer available')>=0;}catch(e){return false;}})());
-t('standalone guest refresh signature includes specAt and brief', (function(){try{const P=require('fs').readFileSync(require('path').join(__dirname,'p.html'),'utf8');return P.indexOf('specAt:x.specAt')>=0&&P.indexOf('brief:x.brief')>=0&&P.indexOf('function guestWorkOf')>=0;}catch(e){return false;}})());
+t('guest page names a removed house', (function(){try{const P=packetSource();return P.indexOf('This house is no longer on the book')>=0&&P.indexOf('This link is no longer available')>=0;}catch(e){return false;}})());
+t('standalone guest refresh signature includes specAt and brief', (function(){try{const P=packetSource();return P.indexOf('specAt:x.specAt')>=0&&P.indexOf('brief:x.brief')>=0&&P.indexOf('function guestWorkOf')>=0;}catch(e){return false;}})());
 t('confirm sits above the sheet that asked', SRC.indexOf('#confirmDelScrim,#confirmScrim{z-index:var(--z-toast);}')>=0);
 t('Needs You list restores after a question', SRC.indexOf('function inbHold')>=0&&$("String(nyAskClose)").indexOf('inbBackGo')>=0&&$("String(inbDraw)").indexOf('inbHold()')>=0);
 t('booking from the list restores the list', $("String(closeBk)").indexOf('inbBackGo')>=0&&$("String(openBk)").indexOf('_bkBack')>=0);
@@ -4005,7 +4007,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
 {
   const E=(SRC.match(/<style id="entryScope">([\s\S]*?)<\/style>/)||[])[1]||'';
   /* M5: the packet page takes its palette, radii and tap size from the shared ../tokens.css, so the token checks read both files. */
-  const PHT=fs.readFileSync(path.join(__dirname,'p.html'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'..','tokens.css'),'utf8');
+  const PHT=packetSource()+'\n'+fs.readFileSync(path.join(__dirname,'..','tokens.css'),'utf8');
   t('2.549.0 entry scope: sign-in, Welcome fork and Example intro live in their own style block (#login tokens), never body.own or body.shell', E.length>1000&&onScreenPalette('#login')&&!/body\.own|body\.shell/.test(E.replace(/\/\*[\s\S]*?\*\//g,'')));
   t('2.549.0 sign-in: the splash is paper (#EDE8DD), not the old night; the iOS bar colour follows', /#login\{[^}]*background:#EDE8DD/.test(E)&&/body\.chrome-dark\{background:#EDE8DD;\}/.test(E)&&/dark\?'#EDE8DD':'#F2EEE6'/.test(SRC));
   t('2.549.0 sign-in: the login element never takes the owner or shell scope class', /<div class="login" id="login">/.test(SRC)&&!/body\.(own|shell) #login/.test(SRC));
@@ -4944,7 +4946,7 @@ await new Promise(r=>setTimeout(r,0));
 await new Promise(r=>setTimeout(r,0));
 t('stack: closing the sheet drops its lift',$("document.getElementById('legalScrim').style.zIndex===''&&!document.getElementById('legalScrim').dataset.zStack"));
 (function(){
-  const PH=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
+  const PH=packetSource();
   t('guest no signal: the words live in one place',(PH.match(/Your answer didn’t go through/g)||[]).length===1&&PH.indexOf('var GP_TRY_AGAIN="Try again"')>=0);
   t('guest no signal: Try again re-runs the same load',PH.indexOf('function noSignal(retry)')>=0&&PH.indexOf('fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load)')>=0);
 })();
@@ -8773,7 +8775,7 @@ S('2.526.0 getting in and call');
   t('the crew page shows the code with when the link stops working, Directions and Call Mike',gp.indexOf('4417')>=0&&gp.indexOf('this link stops working')>=0&&gp.indexOf('Directions')>=0&&gp.indexOf('Call Mike')>=0&&gp.indexOf('tel:2485550142')>=0,gp.slice(0,300));
   t('the builder preview says when the code is left out of texted links',$("_gpAccessHTML({siteId:'acc1',expires:Date.now()+864e5,ctx:{access:{parking:'Street',dest:'1 A St'}}},true)").indexOf('The gate code is left out of texted links.')>=0&&$("_gpAccessHTML({siteId:'acc1',expires:Date.now()+864e5,ctx:{access:{parking:'Street',dest:'1 A St'}}},false)").indexOf('left out')<0);
   t('on the crew card, Directions and Call come first',$("accessCardHTML("+P2+",'crew')").indexOf('acc-acts')<$("accessCardHTML("+P2+",'crew')").indexOf('Gate or lockbox code'));
-  const PH=require('fs').readFileSync(require('path').join(__dirname,'p.html'),'utf8');
+  const PH=packetSource();
   t('the texted page (p.html) shows Getting in the same way, and the quiet builders line',PH.indexOf('function accessHTML(g)')>=0&&PH.indexOf('h+=accessHTML(g);')>=0&&PH.indexOf('this link stops working')>=0&&PH.indexOf('https://siteplumb.com/?ref=packet')>=0&&PH.indexOf('app/terms.html')>=0);
   /* the crew house screen */
   asSub('Timberline Framing');$("subSel='acc1';subTab='todo';renderSubView()");
@@ -10219,7 +10221,7 @@ await (async function(){
 
 /* 2. offline crew packet (the real p.html in its own jsdom) */
 await (async function(){
-  const PH=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
+  const PH=packetSource();
   const fut=Date.now()+86400000*5;
   const mk=over=>Object.assign({site:'1 Polish Ln',builder:'Sim Builder',sub:'Sim Crew',tradeLabel:'Plumbing',start:Date.now(),end:Date.now()+86400000,expires:fut,docs:[],q:[],specs:[{label:'Faucet',value:'Delta 9159',price:'$1,234.56',amountC:123456,cost:777}],ctx:{},price:'9999.99',contractTotal:55555500,invoices:[{total:4242}],draws:[{amountC:3131}]},over||{});
   const open=(tok,opts)=>new Promise(res=>{opts=opts||{};
@@ -10311,7 +10313,7 @@ await (async function(){
    has not cleared yet, so a refused read alone never proves the link is gone. The real p.html in its own jsdom,
    with a stand-in Firebase whose reads are refused until the security check clears. */
 await (async function(){
-  const PH=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
+  const PH=packetSource();
   const fut=Date.now()+86400000*5;
   const pk={site:'6 Slow Check Ln',builder:'Sim Builder',sub:'Sim Crew',tradeLabel:'Plumbing',start:Date.now(),end:Date.now()+86400000,expires:fut,docs:[],q:[],specs:[{label:'Faucet',value:'Delta 9159'}],ctx:{}};
   /* denyReads: how many reads are refused before one works (Infinity: never works).
@@ -11126,7 +11128,7 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
     vis.forEach(x=>{if(!/Workbench|dev-|fcm|firebase/i.test(x))straight.push((i+1)+': '+x.slice(0,70));});});return straight;};
   const straight=straightIn(SRC,false);
   const straightWide=straightIn(SRC,true);
-  const straightP=straightIn(fs.readFileSync(path.join(__dirname,'p.html'),'utf8'),true);
+  const straightP=straightIn(packetSource(),true);
   t('run 5 · on-screen words keep the curly apostrophe (no straight one in a visible sentence)',straight.length===0,straight.slice(0,4).join(' | '));
   t('C12 words kept in quoted strings keep the curly apostrophe too (escaped straight ones in plumb.html)',straightWide.length===0,straightWide.slice(0,4).join(' | '));
   t('C12 the crew packet page (p.html) keeps the curly apostrophe',straightP.length===0,straightP.slice(0,4).join(' | '));
@@ -11257,7 +11259,7 @@ await (async function(){
      one (the run 5 rule: no straight apostrophe on screen), so the comparison folds the two and nothing else. */
   const J=c=>JSON.parse($("JSON.stringify((function(){try{return "+c+";}catch(e){return {err:String(e&&e.message)};}})())"));
   const fold=x=>String(x).replace(/’/g,"'");
-  const PH=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
+  const PH=packetSource();
   const sesSnap=$("JSON.stringify(state.session)"),actSnap=$("JSON.stringify(state.activeId)");
   $("window.__cpT=[];window.__cpO=window.toast;window.toast=function(m){window.__cpT.push(String(m));};true");
   const toasts=()=>J("__cpT.splice(0)");
@@ -11427,7 +11429,7 @@ await (async function(){
    t('#422 N3: a signed-in builder whose work is not syncing still sees Saved offline, even with a signal; no account to sync to stays quiet',chip2.unsynced.shown===true&&chip2.unsynced.hdr==='Saved offline'&&chip2.noAccount.shown===false,JSON.stringify(chip2));
    t('#422 N3: the other chip words are untouched',/'Offline · saved here'/.test(SRC)&&/'Saved · live'/.test(SRC)&&/'Sign in again'/.test(SRC)&&/NOT_SAVED_PILL='Not saved'/.test(SRC));
    t('#422 N4: the jargon is plain words',$("QB_ENV_SANDBOX")==='Test company'&&$("QB_SANDBOX_SUB")==='Goes to your QuickBooks test company, not your real books.'&&SRC.indexOf("toast('Notifications aren\\u2019t on for this phone yet. Tap Turn on, then try again.')")>=0&&SRC.indexOf("'This phone couldn\\u2019t receive a test alert. Tap Turn on and try again.'")>=0&&SRC.indexOf('Homeowner links and templates are for your real houses. Leave the example build to set them up.')>=0);
-   const P_SRC=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
+   const P_SRC=packetSource();
    t('#422 N5: the crew line is To be confirmed, in ink, never Awaiting builder in clay italics (plumb.html and p.html)',/To be confirmed: \$\{_mB\.map/.test(SRC)&&SRC.indexOf('Awaiting builder')<0&&/class="v gap">(?:To be confirmed|'\+T\("To be confirmed"\)\+')<\/span>/.test(P_SRC)&&/class="v gap">To be confirmed<\/span>/.test(SRC)&&!/awaiting '\+esc\(r\.gap\)/.test(P_SRC+SRC)&&/\.spec-kv \.gap\{color:var\(--ink-2\)\}/.test(P_SRC)&&/\.sro-miss\{[^}]*color:var\(--ink-2\)/.test(SRC));}
   /* the calendar legend stays as it is (Peter 12/7, recommended option): its rows keep the 20px/27px layout; nothing in this PR touches it */
   t('run 5 · the calendar crew legend keeps its 2.578.0 layout (Peter 12/7: leave it; change it with the calendar redesign, then update this line)',SRC.indexOf('.cal-legend{display:flex;flex-wrap:wrap;gap:7px 12px;padding:var(--s-4) var(--s-1) var(--s-1);}')>=0&&SRC.indexOf('.cal-legend .li{display:flex;align-items:center;gap:6px;font-size:var(--t-xs);color:var(--ink-2);}')>=0);
@@ -13352,25 +13354,35 @@ await (async function(){
   await sleep(20);w9.close();
 
   /* ── 8 · the trade's page with no login (the real app/p.html in its own jsdom) ── */
-  const PH=fs.readFileSync(path.join(__dirname,'p.html'),'utf8');
+  const PH=packetSource();
   const row=(id,text,o)=>Object.assign({id,room:'Primary Bath',text,doneWhen:'',state:'',sentBackNote:''},o||{});
   const pk=o=>Object.assign({v:1,t:now-1000,site:'9 Birch Ct · Ferndale',siteId:'h9',builder:'Dean Walsh',sub:'Clearwater Plumbing',tradeLabel:'Plumbing',start:now-40*DAY,end:now-38*DAY,expires:now+300*DAY,docs:[],q:[],specs:[],resp:null,
     ctx:{access:{phone:'(248) 555-0100'},punch:[row('2','Tighten the valve',{state:'back',sentBackNote:'Still drips <b>'}),row('1','Caulk the tub',{doneWhen:'No gaps'}),row('4','Drain is slow',{state:'partial',sentBackNote:'Snake it'}),row('5','A'),row('6','B'),row('7','C'),row('3','Set the ring',{state:'ready'})]}},o||{});
   /* #466: the page asks for p-es.js (the Spanish words) only when ES is chosen. jsdom does not fetch scripts unless told how, so the real file
      is served from disk here (es:1), or refused like a phone with no signal and no saved copy (es:2). Every other request gets an empty answer, so the Firebase scripts stay the stand-ins the checks set up. */
   const esRes=mode=>({interceptors:[requestInterceptor(req=>/\/p-es\.js$/.test(req.url)?(mode===2?new Response('',{status:404}):new Response(fs.readFileSync(path.join(__dirname,'p-es.js')),{headers:{'Content-Type':'application/javascript; charset=utf-8'}})):new Response('',{headers:{'Content-Type':'text/plain'}}))]});
-  const open=(tok,o)=>new Promise(res=>{o=o||{};const S={doc:o.doc||pk(),ups:[],puts:[],fail:0,upFail:0,h:null};
+  /* #494: off (no signal) acts as the real library does: a plain save is never refused, it waits in the page and is gone when the page closes; a transaction is refused.
+     tx:'hang' is one bar: the answer to the save never comes back; tx:'lost': the save lands and only the answer is lost. idb: a photo store that outlives the page. */
+  const open=(tok,o)=>new Promise(res=>{o=o||{};const S={doc:o.doc||pk(),ups:[],puts:[],fail:0,upFail:0,h:null,off:o.off||0,tx:0,gets:0};
     const dom=new JSDOM(PH,{runScripts:'dangerously',url:'https://sim.test/p.html?packet='+tok,pretendToBeVisual:true,resources:o.es?esRes(o.es):undefined,beforeParse(w){
       w.matchMedia=()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});w.__pdWaitMs=120;w.__gpWaitMs=400;
       Object.keys(o.store||{}).forEach(k=>w.localStorage.setItem(k,o.store[k]));
+      if(o.slow){const b=Date.now();w.Date.now=()=>b+Math.floor((Date.now()-b)*0.9);}
+      if(o.noKeep)w.Storage.prototype.setItem=()=>{throw new Error('QuotaExceededError');};
+      if(o.idb)w.indexedDB={open(){const q={};setTimeout(()=>{if(o.idb.broken){q.onerror();return;}
+        q.result={createObjectStore(){},close(){},transaction(){const tx={objectStore:()=>({get:k=>({result:o.idb[k]}),put(v,k){o.idb[k]=v;return {};},delete(k){delete o.idb[k];return {};}})};setTimeout(()=>tx.oncomplete(),0);return tx;}};
+        q.onupgradeneeded();q.onsuccess();},0);return q;}};
       w.URL.createObjectURL=()=>'blob:x';w.URL.revokeObjectURL=()=>{};w.scrollTo=()=>{};
       w.Image=function(){this.width=3200;this.height=2400;setTimeout(()=>this.onload(),0);};
       w.HTMLCanvasElement.prototype.getContext=()=>({drawImage(){}});w.HTMLCanvasElement.prototype.toBlob=function(cb,ty){S.size=[this.width,this.height];cb(new w.Blob(['jpg'],{type:ty}));};
       const cl=x=>JSON.parse(JSON.stringify(x));
-      const ref={get:()=>Promise.resolve({exists:true,data:()=>cl(S.doc)}),onSnapshot(h){S.h=h;return()=>{};},
-        update(d){S.ups.push(cl(d));if(S.fail==='hang')return new Promise(()=>{});if(S.fail>0){S.fail--;return Promise.reject(Object.assign(new Error('unavailable'),{code:'unavailable'}));}
+      const gone=()=>Object.assign(new Error('unavailable'),{code:'unavailable'});
+      const land=d=>Object.keys(d).forEach(k=>{const e=d[k]&&d[k].__add,l=S.doc[k]||(S.doc[k]=[]);if(!e)S.doc[k]=cl(d[k]);else if(!l.some(x=>JSON.stringify(x)===JSON.stringify(e)))l.push(cl(e));});
+      const ref={get:()=>++S.gets&&S.off?Promise.reject(gone()):Promise.resolve({exists:true,data:()=>cl(S.doc)}),onSnapshot(h){S.h=h;return()=>{};},
+        update(d){if(S.off)return new Promise(()=>{});S.ups.push(cl(d));if(!d.punchDone){land(d);return Promise.resolve();}if(S.fail==='hang')return new Promise(()=>{});if(S.fail>0){S.fail--;return Promise.reject(Object.assign(new Error('unavailable'),{code:'unavailable'}));}
           const e=d.punchDone.__add,l=S.doc.punchDone||(S.doc.punchDone=[]);if(!l.some(x=>JSON.stringify(x)===JSON.stringify(e)))l.push(cl(e));return Promise.resolve();}};
-      const fs2=()=>({collection:()=>({doc:()=>ref})});fs2.FieldValue={arrayUnion:x=>({__add:x})};
+      const fs2=()=>({collection:()=>({doc:()=>ref}),runTransaction(fn){if(S.off)return new Promise((_,no)=>setTimeout(()=>no(gone()),5));if(S.tx==='hang')return new Promise(()=>{});
+        const w2=[];return Promise.resolve(fn({get:()=>ref.get(),update(_,d){w2.push(d);}})).then(()=>{w2.forEach(d=>{S.ups.push(cl(d));land(d);});return S.tx==='lost'?new Promise(()=>{}):undefined;});}});fs2.FieldValue={arrayUnion:x=>({__add:x})};
       w.firebase={apps:[1],firestore:fs2,storage:()=>({ref:p=>({put(b,m){S.puts.push([p,m.contentType]);if(S.upFail>0){S.upFail--;return Promise.reject(new Error('no'));}return Promise.resolve();}})}),appCheck:()=>({activate(){},getToken:()=>Promise.resolve({token:'x'})})};
     }});setTimeout(()=>res({w:dom.window,d:dom.window.document,S}),250);});
   const txt=x=>x.d.getElementById('body').textContent.replace(/\s+/g,' '),cell=(x,id)=>x.d.getElementById('pi_'+id).textContent.replace(/\s+/g,' ');
@@ -13470,6 +13482,122 @@ await (async function(){
     await lang(r,'en');
     t('#466 language: and in English it is the old words',pillOn(r)==='EN'&&/This packet will not open/.test(txt(r))&&/This house is no longer on the book/.test(txt(r)));
     r.w.close();
+  });
+  /* ── #494 (P0-1, P1-2, P1-3 of the Dec 24 audit): what a trade answers with no signal is kept on the phone and sent later. The page never says
+     Confirmed or Sent before the server has it. ── */
+  const kept=x=>{const o={};for(let i=0;i<x.w.localStorage.length;i++){const k=x.w.localStorage.key(i);o[k]=x.w.localStorage.getItem(k);}return o;};
+  const dated=o=>pk(Object.assign({start:now+2*DAY,end:now+4*DAY,signed:true,stale:false,specAt:'sp1',ctx:{}},o||{}));
+  const ask=(x,q)=>{x.w.gpToggleAsk();x.d.getElementById('gpQText').value=q;x.w.gpSendQuestion();};
+  const WAITS=/Not sent yet\. It is saved on this phone\./,CLAIMS=/Confirmed\.|Sent —|Work recorded|Change requested/;
+  await group('#494 no signal',async()=>{
+    const x=await open('an1',{doc:dated()});x.S.off=1;
+    x.w.gpConfirm();const at0=txt(x);await sleep(40);
+    t('#494 P0-1 no signal, These dates work: the page never says Confirmed, it says Not sent yet and saved on this phone',!CLAIMS.test(at0)&&!CLAIMS.test(txt(x))&&WAITS.test(txt(x))&&/You said these dates work/.test(txt(x))&&/Try again/.test(txt(x)),txt(x).slice(0,500));
+    t('#494 P0-1 no signal: it says what to do next (keep the page open, or open it again with signal)',/Keep this page open, or open it again when you have signal/.test(txt(x)));
+    ask(x,'Which side is the drain?');await sleep(40);
+    t('#494 P0-1 no signal, a question: it is on the page and it never says Sent',/Which side is the drain\?/.test(txt(x))&&!CLAIMS.test(txt(x)));
+    x.w.gpAck();await sleep(40);x.d.getElementById('gpWorkNote').value='Set the tub valve';x.w.gpRecordInstall();await sleep(40);
+    t('#494 P0-1 no signal, the instructions and what was installed: kept too, never Work recorded',!CLAIMS.test(txt(x))&&/Set the tub valve/.test(txt(x))&&!/Instructions confirmed|Work recorded/.test(x.d.getElementById('toast').textContent),txt(x).slice(0,900));
+    t('#494 P0-1 no signal: nothing reached the server',!x.S.doc.resp&&!x.S.doc.q.length&&!x.S.doc.work&&x.S.ups.length===0,JSON.stringify(x.S.doc.resp));
+    const store=kept(x);x.w.close();
+    /* closed, and opened again still with no signal: the saved copy */
+    const c=await open('an1',{doc:x.S.doc,store,off:1});await sleep(500);
+    t('#494 P0-1 the saved copy, still no signal: the answers are there, still not sent, under the Offline copy line',!!c.d.getElementById('gpOffline')&&WAITS.test(txt(c))&&/Which side is the drain/.test(txt(c))&&!CLAIMS.test(txt(c)),txt(c).slice(0,500));
+    ask(c,'Which day for the vent?');await sleep(40);
+    t('#494 P0-1 the saved copy: the Offline copy line stays after a tap',c.d.querySelectorAll('#gpOffline').length===1&&/Which day for the vent/.test(txt(c))&&!CLAIMS.test(txt(c)));
+    const store2=kept(c);c.w.close();
+    /* The CI flake on #502: a 400 ms timer can fire when the clock says 399 ms have passed (Node and phones both do it). The page then
+       took one more try, a whole gap past its wait, and the saved copy came 400 ms late. slow: the page clock runs behind its timers every time. */
+    const sl=await open('an1',{doc:x.S.doc,store,off:1,slow:1});await sleep(500);
+    t('#494 P0-1 the saved copy with a clock behind the timers: it shows when the wait is up, never one try past it',!!sl.d.getElementById('gpOffline')&&/Which side is the drain/.test(txt(sl))&&sl.S.gets===2,JSON.stringify({gets:sl.S.gets,text:txt(sl).slice(0,160)}));sl.w.close();
+    const y=await open('an1',{doc:x.S.doc,store:store2});await sleep(60);const g=y.S.doc;
+    t('#494 P0-1 opened again with signal: the dates, both questions and the work all reach the server by themselves',!!g.resp&&g.resp.status==='confirmed'&&g.q.map(q=>q.text).join('|')==='Which side is the drain?|Which day for the vent?'&&!!g.work&&g.work.fp==='sp1'&&!!g.work.ack.at&&g.work.installed.note==='Set the tub valve',JSON.stringify([g.resp,g.q,g.work]));
+    t('#494 P0-1 ... one thing in each save, so the builder hears about each, and only the fields the rules take',y.S.ups.length===4&&y.S.ups.every(u=>Object.keys(u).length===1)&&g.q.every(q=>Object.keys(q).sort().join()==='t,text')&&Object.keys(g.work).sort().join()==='ack,fp,installed',JSON.stringify(y.S.ups));
+    t('#494 P0-1 ... and only now the page says Confirmed and Sent, with nothing left on the phone',/Confirmed\./.test(txt(y))&&(txt(y).match(/Sent — Dean Walsh will get back to you/g)||[]).length===2&&/Work recorded/.test(txt(y))&&!/Not sent yet/.test(txt(y))&&!y.w.localStorage.getItem('plumb.pans.an1'),txt(y).slice(0,500));
+    y.w.close();
+  });
+  await group('#494 signal comes back',async()=>{
+    const x=await open('an2',{doc:dated()});x.S.off=1;x.w.gpConfirm();await sleep(40);
+    x.S.off=0;x.w.dispatchEvent(new x.w.Event('online'));await sleep(40);
+    t('#494 P0-1 the page left open: it sends by itself when signal returns, then says Confirmed',!!x.S.doc.resp&&/Confirmed\./.test(txt(x))&&!/Not sent yet/.test(txt(x)));
+    x.S.tx='hang';ask(x,'One bar?');await sleep(20);
+    t('#494 P0-1 one bar: while it is going it says Sending, never Sent',/Sending…/.test(txt(x))&&!/Sent —/.test(txt(x)));
+    await sleep(160);
+    t('#494 P0-1 one bar, no answer: Not sent yet, with Try again',WAITS.test(txt(x))&&!/Sent —/.test(txt(x)));
+    x.S.tx='lost';x.w.gpSendAgain();await sleep(160);
+    t('#494 P0-1 the save landed but the phone never heard: still not called Sent',x.S.doc.q.length===1&&/Not sent yet/.test(txt(x)));
+    x.S.doc.q[0].a='Yes';x.S.doc.q[0].at=now;x.S.tx=0;x.w.gpSendAgain();await sleep(40);
+    t('#494 P0-1 ... and by then the builder has answered it: Try again asks once, not twice, and the answer stays',x.S.doc.q.length===1&&x.S.doc.q[0].a==='Yes'&&/Dean Walsh: Yes/.test(txt(x))&&!/Not sent yet/.test(txt(x)),JSON.stringify(x.S.doc.q));
+    x.S.off=1;x.w.gpToggleChange();x.d.getElementById('gpStart').value='2030-05-06';x.d.getElementById('gpEnd').value='2030-05-08';x.d.getElementById('gpNote').value='Crew is away';x.w.gpSendChange();await sleep(40);
+    t('#494 P0-1 no signal, different dates: the page says it is not sent and repeats the dates and the note, never Change requested',WAITS.test(txt(x))&&/You asked for May 6 – May 8/.test(txt(x))&&/Crew is away/.test(txt(x))&&!/Change requested|Your builder has this/.test(txt(x)),txt(x).slice(0,500));
+    x.w.gpToggleAsk();x.d.getElementById('gpQText').value='half typed';x.S.off=0;x.w.dispatchEvent(new x.w.Event('online'));await sleep(40);
+    t('#494 P0-1 it sends while the trade is typing, and what they typed stays',x.S.doc.resp.status==='change'&&x.d.getElementById('gpQText').value==='half typed');
+    x.w.gpAck();
+    t('#494 P0-1 ... another tap while the form is open shows what already went, never the old question again',/Change requested/.test(txt(x))&&!/These dates work/.test(txt(x)),txt(x).slice(0,300));await sleep(40);
+    x.w.gpToggleAsk();x.w.gpToggleAsk();
+    t('#494 P0-1 ... and the page says so once they are done',/Change requested/.test(txt(x))&&!/Not sent yet/.test(txt(x)));
+    x.w.close();
+    const n=await open('an3',{doc:dated(),noKeep:1});n.S.off=1;n.w.gpConfirm();await sleep(40);
+    t('#494 P0-1 a phone that cannot save anything never says it is saved: keep this page open until it sends',/Not sent yet\./.test(txt(n))&&!/saved on this phone/i.test(txt(n).replace('Saved on this phone.',''))&&/Keep this page open until it sends/.test(txt(n)),txt(n).slice(0,400));
+    n.w.close();
+  });
+  await group('#494 overtaken',async()=>{
+    const off=async(tok,doc,fn)=>{const x=await open(tok,{doc});x.S.off=1;fn(x);await sleep(40);const s=kept(x);x.w.close();return s;};
+    const s1=await off('an4',dated(),x=>x.w.gpConfirm());
+    const a=await open('an4',{doc:dated({start:now+9*DAY,end:now+10*DAY}),store:s1});await sleep(60);
+    t('#494 P0-1 the builder moved the dates meanwhile: the old Confirm is not sent, the page says so and asks again',!a.S.doc.resp&&a.S.ups.length===0&&/changed this before your answer went/.test(txt(a))&&/Please answer again/.test(txt(a))&&/These dates work/.test(txt(a))&&!/Confirmed\./.test(txt(a)),txt(a).slice(0,400));
+    a.w.gpConfirm();await sleep(40);
+    t('#494 P0-1 ... and the new answer goes, and the line goes',!!a.S.doc.resp&&/Confirmed\./.test(txt(a))&&!/before your answer went/.test(txt(a))&&!a.w.localStorage.getItem('plumb.pans.an4'));a.w.close();
+    /* the page never closed: signal returns, and the dates moved while it was gone. The phone still shows the old ones. */
+    const b=await open('an5',{doc:dated()});b.S.off=1;b.w.gpConfirm();await sleep(40);b.S.doc.start=now+9*DAY;b.S.doc.end=now+10*DAY;b.S.off=0;b.w.dispatchEvent(new b.w.Event('online'));await sleep(40);
+    t('#494 P0-1 ... the same when the page stayed open: the dates are read from the server before the Confirm goes, and the new dates show',!b.S.doc.resp&&/Please answer again/.test(txt(b))&&txt(b).indexOf(new Date(now+9*DAY).toLocaleDateString(undefined,{month:'short',day:'numeric'}))>=0,txt(b).slice(0,300));b.w.close();
+    const s2=await off('an6',dated(),x=>x.w.gpConfirm());
+    const c=await open('an6',{doc:dated({resp:{status:'change',start:now+6*DAY,end:now+7*DAY,note:'',t:Date.now()+5000}}),store:s2});await sleep(60);
+    t('#494 P0-1 a newer answer from another phone is never put back to the old one',c.S.doc.resp.status==='change'&&c.S.ups.length===0&&/Change requested/.test(txt(c)));c.w.close();
+    const s3=await off('an7',dated(),x=>x.w.gpAck());
+    const e=await open('an7',{doc:dated({specAt:'sp2'}),store:s3});await sleep(60);
+    t('#494 P0-1 new instructions meanwhile: the old "I have these instructions" does not count for them',!e.S.doc.work&&/Please answer again/.test(txt(e))&&/I have these instructions/.test(txt(e)),txt(e).slice(0,600));e.w.close();
+    const f=await open('an8',{doc:dated({q:Array.from({length:10},(_,i)=>({text:'Q'+i,t:now-i}))})});ask(f,'One too many');await sleep(40);
+    t('#494 the 11th question is not taken and left waiting forever: it says to text the builder and keeps the words',f.S.ups.length===0&&!f.w.localStorage.getItem('plumb.pans.an8')&&/Text your builder/.test(f.d.getElementById('toast').textContent)&&f.d.getElementById('gpQText').value==='One too many');f.w.close();
+  });
+  await group('#494 second question',async()=>{
+    const x=await open('an9',{doc:dated({q:[{text:'Which valve?',t:now-DAY}]})});
+    x.w.gpToggleAsk();x.d.getElementById('gpQText').value='Which side is the drain?';
+    x.S.doc.q[0].a='The Delta one';x.S.doc.q[0].at=now;x.S.h({exists:true,data:()=>JSON.parse(JSON.stringify(x.S.doc))});
+    x.w.gpSendQuestion();await sleep(40);
+    t('#494 P1-2 the builder answers the first question while the trade types the second: both are there, with the answer',x.S.doc.q.length===2&&x.S.doc.q[0].a==='The Delta one'&&x.S.doc.q[1].text==='Which side is the drain?',JSON.stringify(x.S.doc.q));
+    t('#494 P1-2 the save adds the one new question, never the whole list',x.S.ups.length===1&&!!x.S.ups[0].q.__add&&/Dean Walsh: The Delta one/.test(txt(x)),JSON.stringify(x.S.ups));x.w.close();
+  });
+  await group('#494 photo',async()=>{
+    const idb={},x=await open('ph1',{idb});x.S.off=1;x.S.upFail=9;
+    say(x,'1','Luis','Recaulked it');x.w.gpDonePic('1',{files:[{}]});await sleep(30);x.w.gpDone('1');await sleep(60);
+    t('#494 P1-3 no signal, finished with a photo: it says the photo did not go and is saved on this phone',/The photo did not go/.test(cell(x,'1'))&&/It is saved on this phone/.test(cell(x,'1')),cell(x,'1'));
+    const store=kept(x);x.w.close();
+    const y=await open('ph1',{idb,store});await sleep(80);const e=(y.S.doc.punchDone||[])[0]||{};
+    t('#494 P1-3 the page was closed: opened again with signal, the photo goes first and the line names it',y.S.puts.length===1&&!!e.photoId&&y.S.puts[0][0]==='live/sites/h9/punch-proof/ph1/'+e.photoId&&e.note==='Luis: Recaulked it'&&/Sent\./.test(cell(y,'1')),JSON.stringify([y.S.puts,y.S.doc.punchDone]));
+    t('#494 P1-3 ... and the photo is off the phone once it has gone',Object.keys(idb).length===0&&!y.w.localStorage.getItem('plumb.pdone.ph1'),JSON.stringify(Object.keys(idb)));y.w.close();
+    /* the phone could not keep the photo */
+    const no={broken:1},p=await open('ph2',{idb:no});p.S.off=1;p.S.upFail=9;
+    say(p,'1','Luis','Done');p.w.gpDonePic('1',{files:[{}]});await sleep(30);p.w.gpDone('1');await sleep(60);
+    t('#494 P1-3 a phone that cannot keep the photo never says it is saved: keep this page open',/The photo did not go/.test(cell(p,'1'))&&!/It is saved on this phone/.test(cell(p,'1'))&&/Keep this page open until it sends/.test(cell(p,'1')),cell(p,'1'));
+    const s2=kept(p);p.w.close();
+    const q=await open('ph2',{idb:no,store:s2});await sleep(80);
+    t('#494 P1-3 ... closed and opened with signal: nothing is sent without the photo; it says so and offers Add it again',!(q.S.doc.punchDone||[]).length&&q.S.ups.length===0&&/The photo did not go/.test(cell(q,'1'))&&/Add it again/.test(cell(q,'1'))&&/Send without the photo/.test(cell(q,'1')),cell(q,'1'));
+    q.w.gpDonePic('1',{files:[{}]});await sleep(80);const e2=(q.S.doc.punchDone||[])[0]||{};
+    t('#494 P1-3 ... Add it again sends the same line with the photo',q.S.puts.length===1&&!!e2.photoId&&e2.note==='Luis: Done'&&/Sent\./.test(cell(q,'1')),JSON.stringify([q.S.puts,e2]));q.w.close();
+    const r2=await open('ph2',{idb:no,store:s2});await sleep(60);r2.w.gpDoneSend('1',1);await sleep(40);
+    t('#494 P1-3 ... or Send without the photo sends the words alone, because the trade said so',r2.S.puts.length===0&&(r2.S.doc.punchDone||[]).length===1&&!('photoId' in r2.S.doc.punchDone[0]));r2.w.close();
+    /* the photo store was cleared by the phone, or will not open just now */
+    const s3={'plumb.pdone.ph4':JSON.stringify({1:{e:{itemId:'1',t:now+5,note:'Luis: ok'},ph:2}})};
+    const m=await open('ph4',{idb:{},store:s3});await sleep(80);
+    t('#494 P1-3 a photo the phone has since cleared: nothing goes without it, and it says so',m.S.ups.length===0&&/The photo did not go/.test(cell(m,'1'))&&/Add it again/.test(cell(m,'1')),cell(m,'1'));m.w.close();
+    /* what an older page left on the phone has no photo mark, and still goes */
+    const old=await open('ph3',{store:{'plumb.pdone.ph3':JSON.stringify({1:{e:{itemId:'1',t:now+5,note:'Luis: ok'}}})}});await sleep(40);
+    t('#494 a line an older page left on the phone still goes',(old.S.doc.punchDone||[]).length===1&&/Sent\./.test(cell(old,'1')));old.w.close();
+  });
+  await group('#494 language',async()=>{
+    const x=await open('an10',{es:1,doc:dated(),store:{plumbGuestLang:'es'}});x.S.off=1;x.w.gpConfirm();await sleep(40);
+    t('#494 in Spanish: not sent yet, saved on this phone, and what to do next',/Todavía no se envía\. Quedó guardado en este teléfono/.test(txt(x))&&/Deje esta página abierta/.test(txt(x))&&!/Confirmado\.|Keep this page/.test(txt(x)),txt(x).slice(0,400));x.w.close();
   });
   /* the words are one list: every phrase the page wraps has its Spanish, and nothing in the list is left over or empty */
   (function(){
