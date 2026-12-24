@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.703.3 - Tour steps 6 to 9 copy';
+const SIM_VERSION='2.703.4 - Fix desktop role bleed and double-counted homeowner concern';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1200,7 +1200,24 @@ asClient('p1');$("state.activeId='p1'");$('renderClient()');
 const nIt0=$("state.projects[0].items.length");
 $('openConcern()');setVal('cNote','');$('concernPhotoId=null');$('submitConcern()');
 t('empty concern rejected', $("state.projects[0].items.length")===nIt0);
+/* P1-4 (#493): one homeowner concern is both a message and an open item. "Still need you" counts it once. */
+const nyP1=()=>JSON.parse($("JSON.stringify(nyForHouse(state.projects[0]).map(function(i){return [i.kind,i.line];}))"));
+const nyBefore=nyP1().length;
 $('openConcern()');setVal('cNote','Water pooling by the garage slab');$('submitConcern()');
+const nyAfter=nyP1(),nySlab=nyAfter.filter(x=>/garage slab/i.test(x[1]));
+t('P1-4 one concern adds one to still need you', nyAfter.length===nyBefore+1, nyBefore+' to '+nyAfter.length);
+t('P1-4 the concern is listed once, as the homeowner writing', nySlab.length===1&&nySlab[0][0]==='Homeowner wrote you', JSON.stringify(nySlab));
+$("state.projects[0].items.find(i=>/garage slab/.test(i.cap||'')).reply='On it'");
+const nyReplied=nyP1().filter(x=>/garage slab/i.test(x[1]));
+t('P1-4 once the builder replies, the concern shows once as an ordinary open item', nyReplied.length===1&&nyReplied[0][0]!=='Homeowner wrote you', JSON.stringify(nyReplied));
+$("delete state.projects[0].items.find(i=>/garage slab/.test(i.cap||'')).reply");
+/* P1-1 (#493): renderAll() paints the builder's house page for the builder only. */
+const keepSession=$("JSON.stringify(state.session)");
+const paintedFor=role=>{$("state.session="+role);$("['logBoard','photoGroups'].forEach(function(id){document.getElementById(id).innerHTML='';})");$('renderAll()');return el('logBoard').innerHTML.length+el('photoGroups').innerHTML.length;};
+t('P1-1 renderAll paints the house page for the builder', paintedFor("{role:'builder',name:'You'}")>0);
+t('P1-1 renderAll skips the builder house page for a homeowner', paintedFor("{role:'client',site:'p1'}")===0);
+t('P1-1 renderAll skips the builder house page for a crew', paintedFor("{role:'subs',name:'Clearwater Plumbing'}")===0);
+$("state.session="+keepSession);asBuilder();$('renderAll()');asClient('p1');
 t('concern lands as flagged open issue',
   $("JSON.stringify((r=>r?[r.client,r.issue,r.status]:null)(state.projects[0].items.find(i=>i.cap==='Water pooling by the garage slab')))")
   ===JSON.stringify([true,true,'open']));
