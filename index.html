@@ -40,9 +40,9 @@ try{
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,700&family=Hanken+Grotesk:wght@400..700&family=Source+Serif+4:ital,opsz,wght@0,8..60,300..700;1,8..60,300..500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="phone.css?v=1">
 <style>
-/* The palette and type come from tokens.css. Only the stone band, the hairline and the page margin are this page's own. */
-:root{--stone:#E2DACB;--rule:#CFC6B5;--m:clamp(22px,4.45vw,72px)}
+/* The palette, type and page margin come from tokens.css. The phone pictures come from phone.css. */
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:84px}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.6 var(--f-sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
@@ -171,11 +171,12 @@ footer a,.mast a.n{min-width:48px;justify-content:center}
 .led .top h2{grid-column:1/7}.led .top p{grid-column:8/13}
 .led table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums lining-nums}
 .led th{font:500 15.5px/1.3 var(--f-sans);color:#CFC6B5;text-align:right;padding:0 0 14px;border-bottom:1.3px solid #F1EADC}
-.led th:first-child,.led td:first-child{text-align:left}
+.led th:first-child{text-align:left}
 .led td{font:380 clamp(18px,1.95vw,29px)/1.2 var(--f-serif);text-align:right;padding:17px 0;border-bottom:1px solid #423C32;letter-spacing:-.012em}
-.led td small{display:none}
+/* the line name is a row heading, set like the figures */
+.led tbody th{font:380 clamp(18px,1.95vw,29px)/1.2 var(--f-serif);color:inherit;padding:17px 0;border-bottom:1px solid #423C32;letter-spacing:-.012em}
+.led .how{margin-top:22px;font-size:16.5px;color:#CFC6B5}
 .led td.ov{color:#F0A990}
-.led tr.tot td{border-bottom:0;padding-top:24px;font-weight:560}
 .led .fine{display:flex;justify-content:space-between;gap:30px 60px;margin-top:40px;font-size:16.5px;flex-wrap:wrap}
 .led .fine p{max-width:31em}
 
@@ -190,7 +191,6 @@ footer a,.mast a.n{min-width:48px;justify-content:center}
 .doc li{list-style:none;display:grid;grid-template-columns:20px 1fr;gap:14px;padding:12px 0;border-bottom:1px solid #E4DDD0;font-size:16px;line-height:1.45}
 .doc li small{display:block;font-size:14.5px;color:var(--ink-2)}
 .doc .bx{width:18px;height:18px;border:1.3px solid var(--ink);margin-top:3px;display:grid;place-items:center}
-.doc .bx svg{width:13px;height:13px;fill:none;stroke:var(--ink);stroke-width:2.2}
 .sign{display:grid;grid-template-columns:1fr 1fr;gap:16px 30px;margin-top:54px}
 .sign div{border-top:1.3px solid var(--ink);padding-top:8px;font-size:14.5px;color:var(--ink-2);display:flex;justify-content:space-between}
 
@@ -249,13 +249,13 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   .tb{grid-template-columns:1fr 1.5fr 1fr}.tb>div:nth-child(4),.tb .full{border-top:1px solid var(--rule)}.tb>div:nth-child(4){border-left:0;grid-column:1/2}.tb .full{grid-column:2/4}
   .yes .tx,.txt .tx,.cl .tx{grid-column:1/-1}.yes .ph{grid-column:1/8}.yes .slip{grid-column:8/13;margin-left:-20px}
   .txt .ph{grid-column:1/-1;order:2}.cl .doc{grid-column:1/-1}.dia{grid-column:1/-1}.log .ph{grid-column:1/-1;justify-self:center}
-  footer a,.mast a.n{min-width:48px;justify-content:center}
-.mast a.n{display:none}
+  .mast{gap:22px}.mast a.n:not(.in){display:none}
 }
-@media(max-width:400px){.phone{--ph:min(15px,3.95vw) !important}}
+/* a very narrow phone keeps Sign in; the main button right below is the same link as See example */
+@media(max-width:374px){.mast .btn{display:none}}
 @media(max-width:760px){
   body{font-size:17px}
-  .mast{height:66px;gap:14px}.mast .l{display:none}.mast .s{display:inline}.mast .btn{padding:0 17px}
+  .mast{height:66px;gap:10px}.mast .wm{font-size:23px;gap:9px}.mast a.in{white-space:nowrap;color:var(--ink)}.mast .l{display:none}.mast .s{display:inline}.mast .btn{padding:0 15px}
   .hero{padding-top:18px}.hero h1{font-size:clamp(43px,12.9vw,60px);line-height:.97}
   .hd2{grid-template-columns:1fr;gap:18px}.under{gap:16px;padding:0}
   .under .act{flex-wrap:wrap;gap:4px 22px}.under .lead{font-size:18px;line-height:1.5}
@@ -274,7 +274,15 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   .yes .ph,.yes .slip{grid-column:1/-1;margin:0;justify-self:stretch}.yes .ph{justify-self:center}
   .log .top h2,.log .top p,.led .top h2,.led .top p,.who .top h2,.who .top p,.org blockquote,.org div,.pr .l,.pr .r{grid-column:1/-1}
   .dia li{grid-template-columns:1fr;gap:6px}.dia .w small{display:inline;margin-left:8px}
-  .led .hide{display:none}.led td small{display:block;font:400 14.5px/1.4 var(--f-sans);letter-spacing:0;color:#CFC6B5}.led td{font-size:17px;padding:15px 0}.led th{font-size:14.5px}
+  /* each line stacks, so a phone shows the same four figures as a desktop, in the order the sum is read */
+  .led table,.led tbody,.led tr,.led tbody th{display:block}
+  .led thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .led tr{border-top:1px solid #6B6353;padding:18px 0 16px}
+  .led tbody th{border:0;padding:0 0 8px;font-size:23px;line-height:1.25}
+  .led td{border:0;padding:5px 0;display:flex;justify-content:space-between;gap:16px;align-items:baseline;font-size:19px}
+  .led td:before{content:attr(data-l);font:400 16px/1.4 var(--f-sans);letter-spacing:0;color:#CFC6B5}
+  .led td:last-child{border-top:1px solid #423C32;margin-top:6px;padding-top:10px;font-weight:560}
+  .led td:last-child:before{color:#F1EADC;font-weight:600}
   .who table,.who tbody,.who tr,.who td,.who tbody th{display:block;width:auto}
   .who thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .who tr{border-top:1.3px solid var(--ink);padding:16px 0 20px}
@@ -285,78 +293,13 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   .eve .draw{margin-top:26px}
   .pr .act,.eve .act{gap:6px 22px}
 }
-/* App screens, drawn with the real app's tokens (app/plumb.css) so they match what a builder opens. Sized in em, so a phone scales as one piece. */
-.ap{--p:#EDE8DD;--l:#D3CAB8;--e:#B9AE98;--i:#1B1916;--i2:#4A443B;--i3:#5C554A;--ok:#6B4F2B;--cl:#A0533F;--sg:#5F6A4A;
-  background:var(--p);color:var(--i);font-family:var(--f-sans);font-weight:400;font-size:1em;line-height:1.42;letter-spacing:0;text-align:left}
-.ap *{box-sizing:border-box}
-.ap p,.ap h3,.ap h4,.ap ul{margin:0;padding:0}
-.ap .t{font-family:var(--f-serif);font-weight:600;letter-spacing:-.01em;line-height:1.2}
-.phone{width:22em;font-size:var(--ph,15px);background:#1B1916;border-radius:3.1em;padding:.62em;box-shadow:0 .1em .2em rgba(27,25,22,.2),0 2.6em 4.6em -1.4em rgba(27,25,22,.42),inset 0 0 0 1px #4c463c;flex:none;max-width:100%}
-.phone .scr{border-radius:2.5em;overflow:hidden;position:relative;height:var(--h,42em);display:flex;flex-direction:column}
-.phone .scr>.bd{overflow:hidden}
-.phone .bar{display:flex;justify-content:space-between;align-items:center;padding:.85em 1.7em .2em;font-size:.8em;font-weight:650;flex:none}
-.phone .bar i{width:1.5em;height:.72em;border:1.4px solid var(--i);border-radius:.22em;position:relative;display:block}
-.phone .bar i:before{content:"";position:absolute;inset:1.4px 30% 1.4px 1.4px;background:var(--i);border-radius:1px}
-.ap .hd{display:flex;align-items:center;gap:.6em;padding:.75em 1.15em .7em;border-bottom:1px solid var(--l);flex:none}
-.ap .hd .dot{width:.55em;height:.55em;border-radius:50%;background:var(--oak);box-shadow:0 0 0 .28em rgba(176,137,90,.22);flex:none;margin-left:.2em}
-.ap .hd b{font-family:var(--f-mark);font-size:1.3em;font-weight:700;letter-spacing:-.015em}
-.ap .hd span.whom{margin-left:auto;font-size:.8em;color:var(--i3);font-weight:500;text-align:right;line-height:1.25;white-space:nowrap}
-.ap .bd{padding:1em 1.05em;display:flex;flex-direction:column;gap:.75em;flex:1;min-height:0}
-.ap .bd>*{flex:none}
-.ap .st{font-size:1.32em;text-align:center;padding:.15em 0 .1em}
-.ap .sec{font-size:1.18em;margin:.15em 0 -.15em .1em;display:flex;justify-content:space-between;align-items:baseline}
-.ap .sec small{font:650 .72em var(--f-sans);color:var(--ok)}
-.ap .cd{background:#fff;border:1px solid var(--l);border-radius:1em;overflow:hidden}
-.ap .rw{padding:.8em .95em;border-top:1px solid var(--l);display:flex;gap:.7em;align-items:flex-start}
-.ap .rw:first-child{border-top:0}
-.ap .rw>div:first-child{flex:1;min-width:0}
-.ap .n{font-weight:650;font-size:.98em;line-height:1.28}
-.ap .d{font-size:.86em;color:var(--i2);line-height:1.38;margin-top:.12em}
-.ap .r{font-size:.9em;font-weight:650;white-space:nowrap}
-.ap .ch{width:.5em;height:.5em;border:solid var(--i2);border-width:1.7px 1.7px 0 0;transform:rotate(45deg);margin:.45em .2em 0 auto;flex:none}
-.ap .edge{border-left:.3em solid var(--i)}.ap .edge.c{border-left-color:var(--cl)}.ap .edge.g{border-left-color:#6F7B58}
-.ap .bt{display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-height:2.9em;padding:0 1.15em;border-radius:.78em;font:650 .92em/1 var(--f-sans);border:1px solid var(--e);background:#fff;color:var(--i);text-align:center}
-.ap .bt.k{background:var(--i);color:#fff;border-color:var(--i)}
-.ap .bt.w{width:100%}
-.ap button.bt{min-height:max(48px,2.9em);cursor:pointer}
-.ap button.bt:hover{border-color:var(--i)}
-.ap .br{display:flex;gap:.55em;margin-top:.6em}
-.ap .chip{display:inline-block;font-size:.76em;font-weight:650;color:var(--ok);background:#F4EEE2;border-radius:.5em;padding:.14em .5em;white-space:nowrap}
-.ap .tag{font-size:.72em;font-weight:700;letter-spacing:.03em;color:var(--ok);background:#EFE4D2;border-radius:.45em;padding:.25em .55em;white-space:nowrap}
-.ap .tag.g{color:#4B5638;background:#E4E9DA}.ap .tag.c{color:#8F4632;background:#F6E4DE}
-.ap .trk{display:flex;align-items:center;margin:.55em 0 .1em;max-width:11em}
-.ap .trk i{width:.62em;height:.62em;border-radius:50%;background:#fff;border:1.4px solid var(--e);flex:none}
-.ap .trk i+i{margin-left:1.55em;position:relative}
-.ap .trk i+i:before{content:"";position:absolute;right:calc(100% + 1.4px);top:50%;width:1.55em;height:1.4px;background:var(--e);margin-top:-.7px}
-.ap .trk i.on{background:#6F7B58;border-color:#6F7B58}.ap .trk i.on:before{background:#6F7B58}
-.ap .trk i.now{background:var(--oak);border-color:var(--oak)}
-.ap .seg{display:flex;background:#DFD7C7;border-radius:.8em;padding:.2em}
-.ap .seg>*{flex:1;text-align:center;font-size:.9em;font-weight:650;padding:.7em .2em;border-radius:.68em;color:var(--i2)}
-.ap .seg .on{background:var(--i);color:#fff}
-.ap .lang{margin-left:auto;display:inline-flex;border:1.5px solid var(--e);border-radius:.78em;overflow:hidden;background:#fff}
-.ap .lang button{min-width:48px;min-height:var(--tap);border:0;background:transparent;font:700 14px/1 var(--f-sans);color:var(--i2);cursor:pointer}
-.ap .lang button[aria-pressed=true]{background:var(--i);color:#fff}
-.ap .ft{margin-top:auto;padding:.7em 1.05em 1.15em;border-top:1px solid var(--l);background:var(--p);flex:none;position:relative}
-.ap .cam{display:flex;align-items:center;gap:.85em;background:var(--i);color:#fff;border-radius:1em;padding:.75em 1em;font-weight:650;line-height:1.25}
-.ap .cam small{display:block;color:#E8C083;font-weight:500;font-size:.84em}
-.ap svg.ic{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.ap .money{font-size:1.75em}
-.ap .kv{display:flex;justify-content:space-between;gap:1em;font-size:.92em;padding:.34em 0}
-.ap .kv b{font-weight:650;font-variant-numeric:tabular-nums}
-.ap .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.55em}
-.ap .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.45em}
-.ap .opt{background:#fff;border:1px solid var(--e);border-radius:.75em;text-align:center;font-weight:650;font-size:.88em;padding:.85em .2em}
-.ap .opt.on{background:var(--i);color:#fff;border-color:var(--i)}
-.ap .lbl{font-size:.84em;font-weight:650;color:var(--i2)}
-.ap .fade{position:absolute;left:0;right:0;bottom:0;height:2.6em;background:linear-gradient(rgba(237,232,221,0),#EDE8DD);pointer-events:none}
-
 </style>
 </head>
 <body>
 <script>document.documentElement.classList.add('js')</script>
 <header><div class="mast">
   <a class="wm" href="#top"><i></i>SitePlumb</a>
-  <a class="n" href="#house">The house</a><a class="n" href="#who">Who sees what</a><a class="n" href="#price">Price</a><a class="n" href="/app/">Sign in</a>
+  <a class="n" href="#house">The house</a><a class="n" href="#who">Who sees what</a><a class="n" href="#price">Price</a><a class="n in" href="/app/">Sign in</a>
   <a class="btn" href="/app/?demo=1"><span class="l">Open the example build</span><span class="s">See example</span></a>
 </div></header>
 
@@ -902,7 +845,7 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   <div class="tx rv">
     <h2 class="dsp">The yes is in writing.</h2>
     <p class="lead">Every finish has an allowance, a price and a date. Your homeowner sees what it costs, picks it and taps Approve. The book keeps the amount, the name and the time.</p>
-    <ul class="facts"><li>Selections and allowances, room by room</li><li>Each yes keeps the agreed price, the name and the time</li><li>If the price changes later, a new yes adds a line. The earlier one stays on record.</li></ul>
+    <ul class="facts"><li>Selections and allowances, with the room on each one</li><li>Each yes keeps the agreed price, the name and the time</li><li>If the price changes later, a new yes adds a line. The earlier one stays on record.</li></ul>
   </div>
   <div class="ph"><div class="phone " style="--h:41em" role="group" aria-label="The homeowner’s selections on a phone"><div class="ap scr"><div class="bar" aria-hidden="true"><span>7:52</span><i></i></div><div class="hd"><span class="dot"></span><b>SitePlumb</b><span class="whom">Homeowner<br>288 Calderwood Ln</span></div><div class="bd"><div class="sec t">Your selections</div><div class="lbl">Fireplace</div><div class="cd edge"><div class="rw"><div><div class="n">Direct-vent linear fireplace <span class="chip">+$2,200.00</span></div><div class="d" id="apd">Great Room · Your builder needs an answer by Friday</div><div style="margin-top:.7em"><button type="button" class="bt k w" id="ap">Approve</button></div></div></div></div><div class="lbl">Countertops</div><div class="cd "><div class="rw"><div><div class="n">Quartz, Calacatta look <span class="chip">+$1,850.00</span></div><div class="d">Kitchen</div><div class="trk" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="now"></i><i class=""></i></div></div><span class="tag g">✓ Approved</span></div></div><div class="lbl">Tile</div><div class="cd "><div class="rw"><div><div class="n">Marble hex <span class="chip">+$600.00</span></div><div class="d">Primary Bath</div><div class="trk" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="now"></i><i class=""></i><i class=""></i></div></div><span class="tag g">✓ Approved</span></div></div><div class="lbl">Cabinets</div><div class="cd "><div class="rw"><div><div class="n">Inset Shaker, Dove White <span class="chip">Included</span></div><div class="d">Kitchen</div><div class="trk" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="now"></i><i class=""></i><i class=""></i></div></div><span class="tag g">✓ Approved</span></div></div></div><span class="fade"></span></div></div></div>
   <div class="slip" aria-live="polite">
@@ -918,9 +861,9 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   <div class="bk">
     <ul class="dia">
       <li><div class="w">Today</div><div class="e">Plumber and electrician on site. HVAC trunk lines roughed, waste lines set. Framing and rough-in inspection requested. Overcast, 64°.<small>Shared with homeowner</small></div></li>
-      <li><div class="w">Mon, Dec 21</div><div class="e">HVAC trunk and stair beam conflict found. Coordinating the drop with the framer. South elevation windows installed.</div></li>
-      <li><div class="w">Fri, Dec 18</div><div class="e">Roof dried-in, exterior doors hung. House is weather-tight.</div></li>
-      <li><div class="w">Tue, Dec 15</div><div class="e">Framing topped out, trusses set and braced. Crane day went smooth.</div></li>
+      <li><div class="w" data-when="-2" data-as="day">Tue, Dec 22</div><div class="e">HVAC trunk and stair beam conflict found. Coordinating the drop with the framer. South elevation windows installed.</div></li>
+      <li><div class="w" data-when="-4" data-as="day">Fri, Dec 18</div><div class="e">Roof dried-in, exterior doors hung. House is weather-tight.</div></li>
+      <li><div class="w" data-when="-7" data-as="day">Tue, Dec 15</div><div class="e">Framing topped out, trusses set and braced. Crane day went smooth.</div></li>
       <li><div class="w">No signal? <small>Keep going.</small></div><div class="e">Notes, photos and dates save to the phone first and send when the signal comes back. Invoices and approvals wait for a connection.</div></li>
     </ul>
     <div class="ph"><div class="phone " style="--h:44em" role="group" aria-label="Field Notes on a phone"><div class="ap scr"><div class="bar" aria-hidden="true"><span>2:14</span><i></i></div><div class="bd"><div class="st t">Field Notes</div><div class="t" style="text-align:center;font-size:1.02em;margin-top:-.5em">288 Calderwood Ln</div><div class="lbl">House log</div><div class="grid2"><span class="opt on">Note</span><span class="opt">Decision</span></div><div class="lbl">Open items</div><div class="grid3"><span class="opt">Leak</span><span class="opt">Damage</span><span class="opt">Punch</span></div><div class="lbl">Note · optional</div><div class="cd" style="padding:.8em .9em;font-size:.95em;min-height:5.2em">South windows are in. Trim starts Thursday.</div><div class="cd" style="aspect-ratio:1.9;border-radius:1em"><svg class="day" viewBox="466 402 176 93" style="width:100%;height:100%;display:block" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#elev"/></svg></div></div><div class="ft"><div class="grid2"><span class="bt">Cancel</span><span class="bt k">Send</span></div></div></div></div></div>
@@ -928,11 +871,11 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
 </section>
 
 <section class="sp stone txt">
-  <div class="ph"><div class="phone " style="--h:43em" role="group" aria-label="The crew packet on the plumber’s phone"><div class="ap scr"><div class="bar" aria-hidden="true"><span>10:15</span><i></i></div><div class="hd"><span class="dot"></span><b>SitePlumb</b><div class="lang"><button type="button" lang="en" aria-pressed="true">EN</button><button type="button" lang="es" aria-pressed="false">ES</button></div></div><div class="bd"><div class="cd"><div class="rw" style="display:block"><div class="t" style="font-size:1.5em"><span data-t="Dec 21 – Dec 24">Dec 21 – Dec 24</span></div><div style="margin-top:.3em">288 Calderwood Ln · Ferndale</div><div class="d">Plumbing · Clearwater Plumbing · <span data-t="from Walsh Homes">from Walsh Homes</span></div></div></div><div class="cd edge g"><div class="rw"><div><b style="color:var(--sg)"><span data-t="Confirmed.">Confirmed.</span></b> <span data-t="You said these dates work">You said these dates work</span></div></div></div><span class="bt w"><span data-t="Suggest different dates">Suggest different dates</span></span><div class="sec t"><span data-t="Getting in">Getting in</span></div><div class="cd"><div class="rw"><div><div class="n"><span data-t="Where to park">Where to park</span></div><div class="d">Street only. Keep the drive clear for the oak.</div></div></div><div class="rw"><div><div class="n"><span data-t="Power and water">Power and water</span></div><div class="d">Temp pole at the drive. Hose bib on the north side.</div></div></div></div><div class="sec t"><span data-t="Install specs">Install specs</span></div><div class="cd"><div class="rw"><div><div class="n">Shower valve</div><div class="d">Rough at 48&quot; to center</div></div></div><div class="rw"><div><div class="n">Free-standing tub</div><div class="d">Drain per plan, 12&quot; off the wall</div></div></div></div></div><span class="fade"></span></div></div></div>
+  <div class="ph"><div class="phone " style="--h:43em" role="group" aria-label="The crew packet on the plumber’s phone"><div class="ap scr"><div class="bar" aria-hidden="true"><span>10:15</span><i></i></div><div class="hd"><span class="dot"></span><b>SitePlumb</b><div class="lang"><button type="button" lang="en" aria-pressed="true">EN</button><button type="button" lang="es" aria-pressed="false">ES</button></div></div><div class="bd"><div class="cd"><div class="rw" style="display:block"><div class="t" style="font-size:1.5em"><span data-when="-3:0">Dec 21 – Dec 24</span></div><div style="margin-top:.3em">288 Calderwood Ln · Ferndale</div><div class="d">Plumbing · Clearwater Plumbing · <span data-t="from Walsh Homes">from Walsh Homes</span></div></div></div><div class="cd edge g"><div class="rw"><div><b style="color:var(--sg)"><span data-t="Confirmed.">Confirmed.</span></b> <span data-t="You said these dates work">You said these dates work</span></div></div></div><span class="bt w"><span data-t="Suggest different dates">Suggest different dates</span></span><div class="sec t"><span data-t="Getting in">Getting in</span></div><div class="cd"><div class="rw"><div><div class="n"><span data-t="Where to park">Where to park</span></div><div class="d">Street only. Keep the drive clear for the oak.</div></div></div><div class="rw"><div><div class="n"><span data-t="Power and water">Power and water</span></div><div class="d">Temp pole at the drive. Hose bib on the north side.</div></div></div></div><div class="sec t"><span data-t="Install specs">Install specs</span></div><div class="cd"><div class="rw"><div><div class="n">Shower valve</div><div class="d">Rough at 48&quot; to center</div></div></div><div class="rw"><div><div class="n">Free-standing tub</div><div class="d">Drain per plan, 12&quot; off the wall</div></div></div></div></div><span class="fade"></span></div></div></div>
   <div class="tx rv">
     <h2 class="dsp">One text, and the crew is ready.</h2>
     <p class="lead">Send the plumber a link. It opens to the dates, the way in, and the specs for that trade. There is no app to download and no login to remember. They tap that the dates work, or suggest better ones.</p>
-    <div class="smsw"><div class="sms">Hi — Dec 21 – Dec 24 at 288 Calderwood Ln. Dates, scope and specs — one tap to confirm: <u>siteplumb.com/app/p</u></div><small>You press Send from your own phone.</small></div>
+    <div class="smsw"><div class="sms">Hi — <span data-when="-3:0">Dec 21 – Dec 24</span> at 288 Calderwood Ln. Dates, scope and specs — one tap to confirm: <u>siteplumb.com/app/p</u></div><small>You press Send from your own phone.</small></div>
     <ul class="facts"><li>English or Spanish, one tap. Try it on the phone.</li><li>Change the spec and the same link shows the new one</li><li>Never a price, a contract or another crew</li></ul>
   </div>
 </section>
@@ -940,15 +883,16 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
 <section class="sp led">
   <div class="top"><h2 class="dsp rv">The money, to the cent.</h2><p class="lead rv">What you planned, what you signed for and what you have paid, line by line. If a line runs over, you see it the day you log it.</p></div>
   <table>
-    <thead><tr><th scope="col">288 Calderwood Ln</th><th scope="col" class="hide">Budget</th><th scope="col" class="hide">Contracted</th><th scope="col">Paid</th><th scope="col">Remaining</th></tr></thead>
+    <thead><tr><th scope="col">288 Calderwood Ln</th><th scope="col">Budget</th><th scope="col">Contracted</th><th scope="col">Paid</th><th scope="col">Budget left</th></tr></thead>
     <tbody>
-      <tr><td>Foundation<small>of $52,000.00</small></td><td class="hide">$52,000.00</td><td class="hide">$52,000.00</td><td>$55,400.00</td><td class="ov">$3,400.00 over</td></tr>
-      <tr><td>Framing<small>of $122,800.00</small></td><td class="hide">$122,800.00</td><td class="hide">$118,800.00</td><td>$78,400.00</td><td>$4,000.00</td></tr>
-      <tr><td>Plumbing<small>of $44,000.00</small></td><td class="hide">$44,000.00</td><td class="hide">$43,200.00</td><td>$12,900.00</td><td>$800.00</td></tr>
-      <tr><td>HVAC<small>of $44,000.00</small></td><td class="hide">$44,000.00</td><td class="hide">$43,800.00</td><td>$21,900.00</td><td>$200.00</td></tr>
-      <tr><td>Electrical<small>of $45,000.00</small></td><td class="hide">$45,000.00</td><td class="hide">$44,700.00</td><td>$0.00</td><td>$300.00</td></tr>
+      <tr><th scope="row">Foundation</th><td data-l="Budget">$52,000.00</td><td data-l="Contracted">$52,000.00</td><td data-l="Paid">$55,400.00</td><td data-l="Budget left" class="ov">$3,400.00 over</td></tr>
+      <tr><th scope="row">Framing</th><td data-l="Budget">$122,800.00</td><td data-l="Contracted">$118,800.00</td><td data-l="Paid">$78,400.00</td><td data-l="Budget left">$4,000.00</td></tr>
+      <tr><th scope="row">Plumbing</th><td data-l="Budget">$44,000.00</td><td data-l="Contracted">$43,200.00</td><td data-l="Paid">$12,900.00</td><td data-l="Budget left">$800.00</td></tr>
+      <tr><th scope="row">HVAC</th><td data-l="Budget">$44,000.00</td><td data-l="Contracted">$43,800.00</td><td data-l="Paid">$21,900.00</td><td data-l="Budget left">$200.00</td></tr>
+      <tr><th scope="row">Electrical</th><td data-l="Budget">$45,000.00</td><td data-l="Contracted">$44,700.00</td><td data-l="Paid">$0.00</td><td data-l="Budget left">$300.00</td></tr>
     </tbody>
   </table>
+  <p class="how">Budget left is the budget minus what you signed for. If you paid more than you signed for, it counts what you paid.</p>
   <div class="fine"><p>Set up your draw schedule once and bill each stage from it. Send invoices with the balance due already worked out.</p><p>Already on QuickBooks Online? Send your paid costs over when you are ready. SitePlumb sits beside your books and your estimating tool.</p></div>
 </section>
 
@@ -959,11 +903,11 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
     <p class="lead">Your homeowner can download the record of their house and keep it.</p>
   </div>
   <div class="doc rv">
-    <h3>741 Whitaker Ave</h3><p class="m">Birmingham · Printed Dec 23</p>
+    <h3>741 Whitaker Ave</h3><p class="m">Birmingham · Printed <span data-when="0" data-as="year">Dec 24, 2026</span></p>
     <p class="c"><b>Punch sign-off sheet</b> · 1 open · 3 closed</p>
     <h4>Kitchen</h4><ul><li><span class="bx"></span><div>Set the last undercabinet light<small>Open · Done when: all six lights work from the switch</small></div></li></ul>
-    <h4>Primary Bath</h4><ul><li><span class="bx"><svg viewBox="0 0 14 14"><path d="M2 7.5l3.4 3.4L12 3.2"/></svg></span><div>Cabinet door misaligned, adjust hinge<small>Closed, verified Dec 22 · 1 photo in SitePlumb</small></div></li></ul>
-    <h4>Whole house</h4><ul><li><span class="bx"><svg viewBox="0 0 14 14"><path d="M2 7.5l3.4 3.4L12 3.2"/></svg></span><div>Touch-up paint at stair wall<small>Closed, verified Dec 22</small></div></li><li><span class="bx"><svg viewBox="0 0 14 14"><path d="M2 7.5l3.4 3.4L12 3.2"/></svg></span><div>Regrade low spot at the northwest downspout<small>Closed, verified Dec 20 · 2 photos in SitePlumb</small></div></li></ul>
+    <h4>Primary Bath</h4><ul><li><span class="bx"></span><div>Cabinet door misaligned, adjust hinge<small>Closed, verified <span data-when="-1" data-as="year">Dec 23, 2026</span> · 1 photo in SitePlumb</small></div></li></ul>
+    <h4>Whole house / General</h4><ul><li><span class="bx"></span><div>Touch-up paint at stair wall<small>Closed, verified <span data-when="-1" data-as="year">Dec 23, 2026</span></small></div></li><li><span class="bx"></span><div>Regrade low spot at the northwest downspout<small>Closed, verified <span data-when="-3" data-as="year">Dec 21, 2026</span> · 2 photos in SitePlumb</small></div></li></ul>
     <div class="sign"><div><span>Builder signature</span><span>Date</span></div><div><span>Homeowner signature</span><span>Date</span></div></div>
   </div>
 </section>
@@ -997,6 +941,7 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
 </section>
 </main>
 <footer><a class="wm" href="#top"><i></i>SitePlumb</a><a href="/app/">Sign in</a><a href="/pitch-a.html">How it works</a><a href="/homeowners.html">For homeowners</a><a href="/switch.html">Leaving CoConstruct</a><a href="/app/privacy.html">Privacy</a><a href="/app/terms.html">Terms</a><span>© 2026</span></footer>
+<script src="dates.js?v=1"></script>
 <script>
 (function(){
   var $=function(i){return document.getElementById(i)};
@@ -1006,11 +951,11 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   var parts={
     "w": {"r": "Whole House","c": "Windows","i": "Black-clad casement","pl": "Price","p": "+$1,525.00","al": "Homeowner","a": "Approved","s": "Installed","k": 5
     },
-    "r": {"r": "Front Porch","c": "Roofer’s packet","i": "Standing seam, 16 inch, matte bronze","pl": "Dates","p": "Jan 11 to 13","al": "Roofer","a": "Dates work","s": "What the crew sees","t": "Specs and dates. No prices."
+    "r": {"r": "Front Porch","c": "Roofer’s packet","i": "Standing seam, 16 inch, matte bronze","pl": "Dates","p": "Jan 11 – Jan 13","when": "12:14","al": "Roofer","a": "Dates work","s": "What the crew sees","t": "Specs and dates. No prices."
     },
     "d": {"r": "Entry","c": "Front door","i": "White oak and glass, 8 foot","pl": "Price","p": "+$2,850.00","al": "Homeowner","a": "Needs an answer","s": "Selected","k": 2
     },
-    "c": {"r": "Chimney","c": "Field note","i": "Flashing in, cap set, ready for photos","pl": "Logged","p": "Dec 18","al": "Homeowner","a": "Shared","s": "Filed under","t": "House log"
+    "c": {"r": "Chimney","c": "Field note","i": "Flashing in, cap set, ready for photos","pl": "Logged","p": "Dec 18","when": "-4","al": "Homeowner","a": "Shared","s": "Filed under","t": "House log"
     },
     "s": {"r": "Exterior","c": "Stone","i": "Ledgestone, buff blend","pl": "Allowance","p": "$9,000.00","al": "Picked","a": "$8,640.00","s": "Ordered","k": 3
     }
@@ -1019,7 +964,7 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   var dots='<div class="trk" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>';
   var pins=[].slice.call(document.querySelectorAll('.pin'));
   function pick(id){
-    var d=parts[id];
+    var d=parts[id];if(d.when)d.p=SiteDates.text(d.when);
     pins.forEach(function(p){p.setAttribute('aria-pressed',String(p.dataset.id===id))});
     $('tb-r').textContent=d.r;$('tb-c').textContent=d.c;$('tb-i').textContent=d.i;$('tb-pl').textContent=d.pl;$('tb-p').textContent=d.p;$('tb-al').textContent=d.al;$('tb-a').textContent=d.a;$('tb-s').textContent=d.s;
     if(!d.k){$('tb-t').textContent=d.t;}else{$('tb-t').innerHTML=dots;
@@ -1033,11 +978,12 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
     $('sg').innerHTML='<b>Approved by the homeowner</b><br>Today, '+t+'<br>Agreed price: $2,200.00';
   });
   /* the crew page in English or Spanish. The Spanish is the app's own (app/p-es.js). */
-  var es={'Confirmed.':'Confirmado.','You said these dates work':'Usted dijo que estas fechas le sirven','These dates work':'Estas fechas me sirven','Suggest different dates':'Sugerir otras fechas','Getting in':'Cómo entrar','Where to park':'Dónde estacionarse','Power and water':'Luz y agua','Install specs':'Especificaciones de instalación','Ask a question':'Hacer una pregunta','Dec 21 – Dec 24':'21 dic – 24 dic','from Walsh Homes':'de Walsh Homes'};
+  var es={'Confirmed.':'Confirmado.','You said these dates work':'Usted dijo que estas fechas le sirven','These dates work':'Estas fechas me sirven','Suggest different dates':'Sugerir otras fechas','Getting in':'Cómo entrar','Where to park':'Dónde estacionarse','Power and water':'Luz y agua','Install specs':'Especificaciones de instalación','Ask a question':'Hacer una pregunta','from Walsh Homes':'de Walsh Homes'};
   document.querySelectorAll('.lang button').forEach(function(b){b.addEventListener('click',function(){
     var on=b.lang==='es';
     b.parentNode.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});
     document.querySelectorAll('[data-t]').forEach(function(n){n.textContent=on?es[n.dataset.t]:n.dataset.t;n.lang=on?'es':'en'});
+    SiteDates.fill(b.closest('.phone'),on?'es':'en');
   })});
   var els=[].slice.call(document.querySelectorAll('.rv'));
   if(!('IntersectionObserver' in window)||still){els.forEach(function(e){e.classList.add('in')});return;}

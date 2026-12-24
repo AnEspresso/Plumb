@@ -41,7 +41,7 @@ const BACKS = { paper: '#F2EEE6', surface: '#FBF9F4', 'surface-2': '#F7F3EB', 'p
 });
 t('--ink-3 is the app text grey, no longer the 2.91:1 #928B7E', tok('ink-3').toUpperCase() === '#5C554A');
 
-const SHEETS = ['site.css', 'index.html', 'homeowners.html', 'switch.html', 'pitch-a.html', 'app/privacy.html', 'app/terms.html', 'app/p.html', 'app/p.css'];
+const SHEETS = ['site.css', 'phone.css', 'index.html', 'homeowners.html', 'switch.html', 'pitch-a.html', 'app/privacy.html', 'app/terms.html', 'app/p.html', 'app/p.css'];
 SHEETS.forEach((f) => {
   const s = read(f);
   const bad = [...s.matchAll(/[^-\w]color:\s*(var\(--(oak|clay|sage)\)|#B0895A|#B0604A|#6F7B58|#928B7E|var\(--oak-soft\))/gi)]

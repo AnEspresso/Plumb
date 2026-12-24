@@ -1,0 +1,65 @@
+/* Shared by the home page and How it works. App screens, drawn with the real app's tokens (app/plumb.css) so they match what a builder opens. Sized in em, so a phone scales as one piece. */
+.ap{--p:#EDE8DD;--l:#D3CAB8;--e:#B9AE98;--i:#1B1916;--i2:#4A443B;--i3:#5C554A;--ok:#6B4F2B;--cl:#A0533F;--sg:#5F6A4A;
+  background:var(--p);color:var(--i);font-family:var(--f-sans);font-weight:400;font-size:1em;line-height:1.42;letter-spacing:0;text-align:left}
+.ap *{box-sizing:border-box}
+.ap p,.ap h3,.ap h4,.ap ul{margin:0;padding:0}
+.ap .t{font-family:var(--f-serif);font-weight:600;letter-spacing:-.01em;line-height:1.2}
+.phone{width:22em;font-size:var(--ph,15px);background:#1B1916;border-radius:3.1em;padding:.62em;box-shadow:0 .1em .2em rgba(27,25,22,.2),0 2.6em 4.6em -1.4em rgba(27,25,22,.42),inset 0 0 0 1px #4c463c;flex:none;max-width:100%}
+.phone .scr{border-radius:2.5em;overflow:hidden;position:relative;height:var(--h,42em);display:flex;flex-direction:column}
+.phone .scr>.bd{overflow:hidden}
+.phone .bar{display:flex;justify-content:space-between;align-items:center;padding:.85em 1.7em .2em;font-size:.8em;font-weight:650;flex:none}
+.phone .bar i{width:1.5em;height:.72em;border:1.4px solid var(--i);border-radius:.22em;position:relative;display:block}
+.phone .bar i:before{content:"";position:absolute;inset:1.4px 30% 1.4px 1.4px;background:var(--i);border-radius:1px}
+.ap .hd{display:flex;align-items:center;gap:.6em;padding:.75em 1.15em .7em;border-bottom:1px solid var(--l);flex:none}
+.ap .hd .dot{width:.55em;height:.55em;border-radius:50%;background:var(--oak);box-shadow:0 0 0 .28em rgba(176,137,90,.22);flex:none;margin-left:.2em}
+.ap .hd b{font-family:var(--f-mark);font-size:1.3em;font-weight:700;letter-spacing:-.015em}
+.ap .hd span.whom{margin-left:auto;font-size:.8em;color:var(--i3);font-weight:500;text-align:right;line-height:1.25;white-space:nowrap}
+.ap .bd{padding:1em 1.05em;display:flex;flex-direction:column;gap:.75em;flex:1;min-height:0}
+.ap .bd>*{flex:none}
+.ap .st{font-size:1.32em;text-align:center;padding:.15em 0 .1em}
+.ap .sec{font-size:1.18em;margin:.15em 0 -.15em .1em;display:flex;justify-content:space-between;align-items:baseline}
+.ap .sec small{font:650 .72em var(--f-sans);color:var(--ok)}
+.ap .cd{background:#fff;border:1px solid var(--l);border-radius:1em;overflow:hidden}
+.ap .rw{padding:.8em .95em;border-top:1px solid var(--l);display:flex;gap:.7em;align-items:flex-start}
+.ap .rw:first-child{border-top:0}
+.ap .rw>div:first-child{flex:1;min-width:0}
+.ap .n{font-weight:650;font-size:.98em;line-height:1.28}
+.ap .d{font-size:.86em;color:var(--i2);line-height:1.38;margin-top:.12em}
+.ap .r{font-size:.9em;font-weight:650;white-space:nowrap}
+.ap .ch{width:.5em;height:.5em;border:solid var(--i2);border-width:1.7px 1.7px 0 0;transform:rotate(45deg);margin:.45em .2em 0 auto;flex:none}
+.ap .edge{border-left:.3em solid var(--i)}.ap .edge.c{border-left-color:var(--cl)}.ap .edge.g{border-left-color:#6F7B58}
+.ap .bt{display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-height:2.9em;padding:0 1.15em;border-radius:.78em;font:650 .92em/1 var(--f-sans);border:1px solid var(--e);background:#fff;color:var(--i);text-align:center}
+.ap .bt.k{background:var(--i);color:#fff;border-color:var(--i)}
+.ap .bt.w{width:100%}
+.ap button.bt{min-height:max(48px,2.9em);cursor:pointer}
+.ap button.bt:hover{border-color:var(--i)}
+.ap .br{display:flex;gap:.55em;margin-top:.6em}
+.ap .chip{display:inline-block;font-size:.76em;font-weight:650;color:var(--ok);background:#F4EEE2;border-radius:.5em;padding:.14em .5em;white-space:nowrap}
+.ap .tag{font-size:.72em;font-weight:700;letter-spacing:.03em;color:var(--ok);background:#EFE4D2;border-radius:.45em;padding:.25em .55em;white-space:nowrap}
+.ap .tag.g{color:#4B5638;background:#E4E9DA}.ap .tag.c{color:#8F4632;background:#F6E4DE}
+.ap .trk{display:flex;align-items:center;margin:.55em 0 .1em;max-width:11em}
+.ap .trk i{width:.62em;height:.62em;border-radius:50%;background:#fff;border:1.4px solid var(--e);flex:none}
+.ap .trk i+i{margin-left:1.55em;position:relative}
+.ap .trk i+i:before{content:"";position:absolute;right:calc(100% + 1.4px);top:50%;width:1.55em;height:1.4px;background:var(--e);margin-top:-.7px}
+.ap .trk i.on{background:#6F7B58;border-color:#6F7B58}.ap .trk i.on:before{background:#6F7B58}
+.ap .trk i.now{background:var(--oak);border-color:var(--oak)}
+.ap .seg{display:flex;background:#DFD7C7;border-radius:.8em;padding:.2em}
+.ap .seg>*{flex:1;text-align:center;font-size:.9em;font-weight:650;padding:.7em .2em;border-radius:.68em;color:var(--i2)}
+.ap .seg .on{background:var(--i);color:#fff}
+.ap .lang{margin-left:auto;display:inline-flex;border:1.5px solid var(--e);border-radius:.78em;overflow:hidden;background:#fff}
+.ap .lang button{min-width:48px;min-height:var(--tap);border:0;background:transparent;font:700 14px/1 var(--f-sans);color:var(--i2);cursor:pointer}
+.ap .lang button[aria-pressed=true]{background:var(--i);color:#fff}
+.ap .ft{margin-top:auto;padding:.7em 1.05em 1.15em;border-top:1px solid var(--l);background:var(--p);flex:none;position:relative}
+.ap .cam{display:flex;align-items:center;gap:.85em;background:var(--i);color:#fff;border-radius:1em;padding:.75em 1em;font-weight:650;line-height:1.25}
+.ap .cam small{display:block;color:#E8C083;font-weight:500;font-size:.84em}
+.ap svg.ic{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ap .money{font-size:1.75em}
+.ap .kv{display:flex;justify-content:space-between;gap:1em;font-size:.92em;padding:.34em 0}
+.ap .kv b{font-weight:650;font-variant-numeric:tabular-nums}
+.ap .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.55em}
+.ap .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.45em}
+.ap .opt{background:#fff;border:1px solid var(--e);border-radius:.75em;text-align:center;font-weight:650;font-size:.88em;padding:.85em .2em}
+.ap .opt.on{background:var(--i);color:#fff;border-color:var(--i)}
+.ap .lbl{font-size:.84em;font-weight:650;color:var(--i2)}
+.ap .fade{position:absolute;left:0;right:0;bottom:0;height:2.6em;background:linear-gradient(rgba(237,232,221,0),#EDE8DD);pointer-events:none}
+@media(max-width:400px){.phone{--ph:min(15px,3.95vw)}}
