@@ -17,7 +17,7 @@ function world(site, costs) {
   /* transactions run one at a time, like Firestore's serialized commits on the same documents */
   let chain = Promise.resolve();
   const db = { store, collection: (c) => ({ doc: (id) => ref(c + '/' + id) }),
-    runTransaction: (fn) => { const run = chain.then(async () => { const writes = []; const out = await fn({ get: (r) => r.get(), set: (r, v) => writes.push([r, v]), delete: (r) => writes.push([r, undefined]) }); for (const [r, v] of writes) { if (v === undefined) await r.delete(); else await r.set(v); } return out; }); chain = run.catch(() => {}); return run; } };
+    runTransaction: (fn) => { const run = chain.then(async () => { const writes = []; const out = await fn({ get: (r) => r.get(), set: (r, v, o) => writes.push([r, v, o]), delete: (r) => writes.push([r, undefined]) }); for (const [r, v, o] of writes) { if (v === undefined) await r.delete(); else await r.set(v, o); } return out; }); chain = run.catch(() => {}); return run; } };
   return db;
 }
 function fakeQbo(opts) {
@@ -157,5 +157,49 @@ const COST = (id, o) => Object.assign({ id, rt: 'actual', kind: 'spent', amount:
     assert.deepStrictEqual(await X.exportCosts(db, 'uPM', 's1', { qbo: q.qbo }), { ok: false, reason: 'not-your-company' }, 'MB9 outside the company record: refused');
     assert.strictEqual(q.purchases.length, 0);
   }
-  console.log('exportCosts: all checks passed (MB9 company connection, #13 money gate, one purchase per cost under concurrency, stale claim, requestid, MB7 time limit, MB10 cents and dates)');
+  /* #513: a run can take minutes and a phone can edit meanwhile. What is sent is the cost as it is when it is claimed, and the
+     cost keeps what QuickBooks was told (qbC, qbPayee, qbT), so the app can see when the two stop matching. */
+  {
+    const slow = (at) => { const f = fakeQbo(); const make = f.qbo.createPurchase; f.qbo.createPurchase = async (t, p) => { if (at[f.purchases.length]) at[f.purchases.length](); return make(t, p); }; return f; };
+    /* the first send is under way when a phone edits c2, deletes c3 and turns c4 into a contract */
+    db = world(SITE, { c1: COST('c1', { payee: 'One' }), c2: COST('c2', { payee: 'Two', amount: 100 }), c3: COST('c3', { payee: 'Three' }), c4: COST('c4', { payee: 'Four' }) });
+    q = slow([() => { db.store['sites/s1/costs/c2'].data.amount = 140.55; delete db.store['sites/s1/costs/c3']; db.store['sites/s1/costs/c4'].data.kind = 'committed'; }]);
+    r = await X.exportCosts(db, 'uB', 's1', { qbo: q.qbo });
+    assert.deepStrictEqual(q.purchases.map(p => p.vendorId + ' ' + p.amountC), ['v:One 12000', 'v:Two 14055'], '#513 the edited amount is sent, and the deleted cost and the contract are not: ' + JSON.stringify(q.purchases));
+    assert.strictEqual(db.store['sites/s1/costs/c3'], undefined, '#513 a deleted cost never comes back as an empty record');
+    assert.strictEqual(db.store['qbExports/s1__c3'], undefined, '#513 and holds no claim');
+    const d2 = db.store['sites/s1/costs/c2'].data;
+    assert.deepStrictEqual([d2.qbC, d2.qbPayee, d2.qbT, d2.qbKind], [14055, 'Two', 1792400000000, 'spent'], '#513 the cost keeps what QuickBooks was told: ' + JSON.stringify(d2));
+
+    /* edited or deleted between the claim and the mark */
+    db = world(SITE, { c1: COST('c1', { payee: 'One', amount: 100 }), c2: COST('c2', { payee: 'Two', amount: 80 }) });
+    q = slow([() => { db.store['sites/s1/costs/c1'].data.amount = 125; }, () => { delete db.store['sites/s1/costs/c2']; }]);
+    r = await X.exportCosts(db, 'uB', 's1', { qbo: q.qbo });
+    assert.deepStrictEqual([db.store['sites/s1/costs/c1'].data.amount, db.store['sites/s1/costs/c1'].data.qbC], [125, 10000], '#513 edited while it was on its way: the cost says $125.00 and that QuickBooks has $100.00');
+    assert.strictEqual(db.store['sites/s1/costs/c2'], undefined, '#513 deleted while it was on its way: not brought back');
+    assert.deepStrictEqual(r.gone, [{ payee: 'Two', amountC: 8000 }], '#513 and the builder is told QuickBooks has it: ' + JSON.stringify(r));
+
+    /* the first try got no answer but went through; the cost is edited; the next try gets the first purchase back */
+    db = world(SITE, { c1: COST('c1', { payee: 'One', amount: 100 }) });
+    const qbFirst = {}; const answers = { fail: true };
+    q = fakeQbo(); q.qbo.createPurchase = async (t, p) => {
+      if (!qbFirst[p.requestId]) { qbFirst[p.requestId] = { id: 'P1', amountC: p.amountC, vendorId: p.vendorId, dateISO: p.dateISO }; if (answers.fail) throw new Error('socket hang up'); }
+      return qbFirst[p.requestId]; };
+    await X.exportCosts(db, 'uB', 's1', { qbo: q.qbo, now: () => 1000 });
+    db.store['sites/s1/costs/c1'].data.amount = 175;
+    r = await X.exportCosts(db, 'uB', 's1', { qbo: q.qbo, now: () => 1000 + X.LOCK_MS + 1 });
+    let d1 = db.store['sites/s1/costs/c1'].data;
+    assert.deepStrictEqual([r.created, d1.qbId, d1.amount, d1.qbC, d1.qbPayee], [1, 'P1', 175, 10000, 'One'], '#513 the retry made no second purchase, and the cost says QuickBooks has the first amount: ' + JSON.stringify(d1));
+    /* a mark an app lost comes back with what was sent */
+    ['qbId', 'qbC', 'qbPayee', 'qbT', 'qbKind'].forEach(k => delete d1[k]); d1.amount = 200;
+    await X.exportCosts(db, 'uB', 's1', { qbo: q.qbo, now: () => 1e9 });
+    d1 = db.store['sites/s1/costs/c1'].data;
+    assert.deepStrictEqual([d1.qbId, d1.qbC], ['P1', 10000], '#513 a healed mark keeps what QuickBooks has');
+
+    /* createPurchase reads QuickBooks' answer, not its own question */
+    const f0 = global.fetch; global.fetch = async () => ({ ok: true, json: async () => ({ Purchase: { Id: '9', TotalAmt: 100.1, TxnDate: '2026-12-01', EntityRef: { value: 'v1' } } }) });
+    try { assert.deepStrictEqual(await qb.createPurchase({ realmId: 'R1', accessToken: 'T' }, { payAccountId: 'a', expenseAccountId: 'b', vendorId: 'v', customerId: 'c', amountC: 17500, dateISO: '2026-12-16', note: 'n', requestId: 'p' }), { id: '9', amountC: 10010, vendorId: 'v1', dateISO: '2026-12-01' }); }
+    finally { global.fetch = f0; }
+  }
+  console.log('exportCosts: all checks passed (#513 costs edited or deleted while they are sent, MB9 company connection, #13 money gate, one purchase per cost under concurrency, stale claim, requestid, MB7 time limit, MB10 cents and dates)');
 })().catch(e => { console.error(e); process.exit(1); });

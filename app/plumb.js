@@ -4,7 +4,7 @@
  * as plain text in here: write <\/script>. */
 /* @block app */
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.705.0 - Bill the price difference on an invoiced upgrade';   /* 12/24: 2.705.0: Invoices (#511): when the price of an upgrade changes after it was invoiced, the difference can now go on the next invoice. Only the difference is billed, a lower price goes on as a credit, and the invoice already sent never changes. Voiding one of the two invoices frees only its own amount.. 12/24: 2.704.0: Money check (#508): a saved payment stage no longer doubles when its draft is opened again, payment stages and change orders are never counted as upgrades, a payment follows its contract to another budget line, costs on no line are in the cost report file, credits and overpaid invoices read as credits, and every total is added in whole cents. 12/24: 2.703.7: Privacy page names Stripe and how long houses are kept. 12/24: 2.703.6: Packet answers, photos and questions survive a weak signal. 12/24: 2.703.5: Approving an invoice on a weak signal no longer stays stuck on Saving. 12/24: 2.703.4: Fix desktop role bleed and double-counted homeowner concern. 12/23: 2.703.3: The guided tour text for the doors, the packet, the rest of this house and Company now matches the approved wording. 12/23: 2.703.2: Open counts and needs-your-OK heads read in ink, clay stays for blocked or overdue. 12/23: 2.703.1: The app code now sits in its own file next to the page and is saved for offline with it, so the app works the same as before and changes land faster. 12/23: 2.703.0: Remind trade: one tap texts a trade their open items. 12/23: 2.702.0: Print a punch sign-off sheet from Open items for closing day. 12/23: 2.701.2: Field Notes labels grouped as House log and Open items. 12/23: 2.701.1: The colors, type and corners of the app now sit in one file and are written once, so the screens look the same as before and changes land faster. 12/23: 2.701.0: Trades can switch their punch list page between English and Spanish. 12/23: 2.700.0: One photo control for Field Notes, and Leak and Damage get Done when and 3 photos. 12/22: 2.651.0: Trades mark punch items finished from their link or the app, and builders share a trade list. 12/22: 2.650.0: Punch list close-out in Field Notes, House issues, Needs you and the House Record. 12/22: 2.649.3: On the Example build, the top bar is one slim row on a phone with rounded square buttons, so more of the page shows. The Zoom setup link is in Settings. In the installed app, the strip behind the clock keeps the paper color.. 12/22: 2.649.2: On the Example build, the top bar now fits wider phones, so the Exit button is no longer cut off. 12/22: 2.649.1: Top of the installed app sits right under the status bar. 12/22: 2.649.0: A crew packet link with no signal says so in about 4 seconds instead of 20. 12/22: 2.648.0: Money table on a computer shows every line in full. 12/22: 2.647.0: Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons. 12/22: 2.646.0: The release note says Schedule, the one word the app uses. 12/22: 2.645.0: Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap. 12/22: 2.644.0: The status line comes and goes with the signal by itself, and a signed-in builder whose work is not syncing still sees Saved offline. 12/22: 2.643.0: One set of words for Schedule, Crews and Done, the status line shows only with no signal, plainer notification and QuickBooks words, crew selections say To be confirmed. 12/22: 2.642.0: Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone. 12/22: 2.641.0: Guided tour steps 6 to 9 say what the house sheet shows. 12/22: 2.640.0: Money More is grouped: Actions, Reports and This house, with a real switch. 12/22: 2.639.0: Clay is kept for blocked or overdue items, counts and waiting pills read in ink. 12/22: 2.638.0: Builders open every house on the house sheet, never the old four tab view. 12/21: 2.637.0: Cost report shows two figures across on a phone and the layout check catches anything cut off. 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.706.0 - Every copy of the money matches the screen';   /* 12/24: 2.706.0: Printed, shared and downloaded money now matches the screen to the cent, credits read as credits, and a cost changed after it went to QuickBooks is marked. 12/24: 2.705.0: Invoices (#511): when the price of an upgrade changes after it was invoiced, the difference can now go on the next invoice. Only the difference is billed, a lower price goes on as a credit, and the invoice already sent never changes. Voiding one of the two invoices frees only its own amount.. 12/24: 2.704.0: Money check (#508): a saved payment stage no longer doubles when its draft is opened again, payment stages and change orders are never counted as upgrades, a payment follows its contract to another budget line, costs on no line are in the cost report file, credits and overpaid invoices read as credits, and every total is added in whole cents. 12/24: 2.703.7: Privacy page names Stripe and how long houses are kept. 12/24: 2.703.6: Packet answers, photos and questions survive a weak signal. 12/24: 2.703.5: Approving an invoice on a weak signal no longer stays stuck on Saving. 12/24: 2.703.4: Fix desktop role bleed and double-counted homeowner concern. 12/23: 2.703.3: The guided tour text for the doors, the packet, the rest of this house and Company now matches the approved wording. 12/23: 2.703.2: Open counts and needs-your-OK heads read in ink, clay stays for blocked or overdue. 12/23: 2.703.1: The app code now sits in its own file next to the page and is saved for offline with it, so the app works the same as before and changes land faster. 12/23: 2.703.0: Remind trade: one tap texts a trade their open items. 12/23: 2.702.0: Print a punch sign-off sheet from Open items for closing day. 12/23: 2.701.2: Field Notes labels grouped as House log and Open items. 12/23: 2.701.1: The colors, type and corners of the app now sit in one file and are written once, so the screens look the same as before and changes land faster. 12/23: 2.701.0: Trades can switch their punch list page between English and Spanish. 12/23: 2.700.0: One photo control for Field Notes, and Leak and Damage get Done when and 3 photos. 12/22: 2.651.0: Trades mark punch items finished from their link or the app, and builders share a trade list. 12/22: 2.650.0: Punch list close-out in Field Notes, House issues, Needs you and the House Record. 12/22: 2.649.3: On the Example build, the top bar is one slim row on a phone with rounded square buttons, so more of the page shows. The Zoom setup link is in Settings. In the installed app, the strip behind the clock keeps the paper color.. 12/22: 2.649.2: On the Example build, the top bar now fits wider phones, so the Exit button is no longer cut off. 12/22: 2.649.1: Top of the installed app sits right under the status bar. 12/22: 2.649.0: A crew packet link with no signal says so in about 4 seconds instead of 20. 12/22: 2.648.0: Money table on a computer shows every line in full. 12/22: 2.647.0: Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons. 12/22: 2.646.0: The release note says Schedule, the one word the app uses. 12/22: 2.645.0: Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap. 12/22: 2.644.0: The status line comes and goes with the signal by itself, and a signed-in builder whose work is not syncing still sees Saved offline. 12/22: 2.643.0: One set of words for Schedule, Crews and Done, the status line shows only with no signal, plainer notification and QuickBooks words, crew selections say To be confirmed. 12/22: 2.642.0: Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone. 12/22: 2.641.0: Guided tour steps 6 to 9 say what the house sheet shows. 12/22: 2.640.0: Money More is grouped: Actions, Reports and This house, with a real switch. 12/22: 2.639.0: Clay is kept for blocked or overdue items, counts and waiting pills read in ink. 12/22: 2.638.0: Builders open every house on the house sheet, never the old four tab view. 12/21: 2.637.0: Cost report shows two figures across on a phone and the layout check catches anything cut off. 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -24,8 +24,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800457200000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.705.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800460800000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.706.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -3012,17 +3012,19 @@ Object.assign(BILL_WORDS,{
     cancelled:function(d){return 'Ends '+d+'. Houses stay open until then.';},
     ended:'Plan ended. Your first house stays free. Tap to subscribe.',
     subscribe:'Subscribe',card:'Card and invoices',cancel:'To cancel, email support@siteplumb.com',
+    ifCancel:'If you cancel, your plan runs to the end of the month you paid for. You are not charged again. After that your first house stays free, and your other houses are read-only: you can still read them and download them.',
+    afterCancel:'You will not be charged again. After that date your first house stays free, and your other houses are read-only: you can still read them and download them. Nothing is deleted.',
     cancelSubject:'Cancel my SitePlumb plan',cancelBody:function(c){return 'Company: '+c;}},
   sub:{title:'Subscribe',big:function(p){return p+' a month';},under:'For your whole company.',
     inc1:'Every house.',inc2:'Every teammate.',inc3:'Crews and homeowners never pay.',
-    fine:'Billed monthly by card. To cancel, email support@siteplumb.com. Your plan runs to the end of the month you paid for. No refund for the current month.',
+    fine:'Billed monthly by card. Cancel any time by email to support@siteplumb.com. Your plan runs to the end of the month you paid for, with no refund for that month, and you are not charged again. After that your first house stays free, and your other houses are read-only: you can still read them and download them.',
     tax:'Sales tax is added where it applies.',above:'Your first house is free. Subscribing opens all your houses.',button:'Subscribe',
     secure:'You pay on Stripe’s secure page. SitePlumb never sees your card.',notNow:'Not now',
     foundingBig:function(fp){return 'Founding price: '+fp+' a month';},
     foundingUnder:function(fe,p){return 'You’re one of our first 20 builders. Locked until '+fe+'. After that, '+p+' a month. We email you 30 days before.';},
     paid:'You’re subscribed. Every house is open.',checking:'Checking your payment...',
     slow:'Still checking. This can take a minute. Your houses open when it clears.',closed:'No charge was made.'},
-  second:{title:'Add a second house?',body:function(p){return 'Your first house is free. Each house after that needs a plan, '+p+' a month.';},
+  second:{title:'Add a second house?',body:function(p){return 'Your first house is free. To add more, the plan is '+p+' a month for all your houses, not for each one.';},
     subscribe:'Subscribe',notNow:'Not now',mateTitle:'A second house needs a plan.',
     mateBody:function(o){return 'Ask '+o+' to subscribe.';},ok:'OK'},
   failing:{title:'Your payment didn’t go through',
@@ -3127,9 +3129,11 @@ function openBillPlan(){if(!billOwner())return;const W=BILL_WORDS.plan;const b=B
   if(k==='startedFree'){T.textContent=W.freeTitle;h='<p class="fs-sm lh-15 c-ink-2 mt-0 ml-1 mr-1 mb-3">'+esc(W.startedBody)+'</p>';}   /* no rows, no Subscribe until a notice date is set */
   if(k==='free'||k==='ended')h+=SET_LIST_ROW(W.subscribe,'','closeBillPlan();openBillSub()');
   if(k==='subscribed'||k==='founding'||k==='failing')h+=SET_LIST_ROW(W.card,'','billPortal()');
+  if(k==='cancelled')h+='<p class="fs-sm lh-15 c-ink-2 m-0 py-3 px-4">'+esc(W.afterCancel)+'</p>';   /* #513: the screen was empty */
   if(k==='subscribed'||k==='founding'){
     const co=String((orgPrefs()||{}).company||'');
-    h+=SET_LINK_ROW(W.cancel,'','mailto:support@siteplumb.com?subject='+encodeURIComponent(W.cancelSubject)+'&body='+encodeURIComponent(W.cancelBody(co)));}
+    h+=SET_LINK_ROW(W.cancel,'','mailto:support@siteplumb.com?subject='+encodeURIComponent(W.cancelSubject)+'&body='+encodeURIComponent(W.cancelBody(co)));
+    h+='<p class="fs-sm lh-15 c-ink-2 m-0 py-3 px-4">'+esc(W.ifCancel)+'</p>';}
   B.innerHTML=h;document.getElementById('bpScrim').classList.add('show');logEvent('billPlanOpened',k);}
 function closeBillPlan(){const s=document.getElementById('bpScrim');if(s)s.classList.remove('show');}
 /* The Subscribe screen. Its button and Card and invoices go to Stripe through billingCheckout and billingPortal
@@ -7407,7 +7411,7 @@ const PAST={_sites:{},_data:{},_err:{},_open:null,
     if(!d)b+='<div class="empty">These records are not available right now. Try again later.</div>';
     else{
       const sec=(t,rows)=>rows.length?'<div class="sec"><h2>'+t+'</h2></div>'+rows.join(''):'';
-      b+=sec('Invoices',d.inv.filter(v=>v.status&&v.status!=='draft').map(v=>'<div class="subrow"><div class="si"><div class="n">'+esc(invNoText(v))+' \u00b7 '+esc(v.title||'')+'</div><div class="d">'+esc(fmtMoney(Number(v.total)||0))+' \u00b7 '+esc(v.status)+'</div></div></div>'));
+      b+=sec('Invoices',d.inv.filter(v=>v.status&&v.status!=='draft').map(v=>'<div class="subrow"><div class="si"><div class="n">'+esc(invNoText(v))+' \u00b7 '+esc(v.title||'')+'</div><div class="d">'+esc([invTotalText(v),_HX_INV_WORD[invState(v)]||v.status].concat(invOwedBits(v,'Your credit')).join(' \u00b7 '))+'</div></div></div>'));
       b+=sec('Change orders',d.co.map(r=>'<div class="subrow"><div class="si"><div class="n">'+esc(CO.label(r.no))+' \u00b7 '+esc(r.title||'')+'</div><div class="d">'+esc(CO.amountText(r.amountC))+' \u00b7 '+esc(r.status||'')+'</div></div></div>'));
       b+=sec('Payments',d.pmts.map(x=>'<div class="subrow"><div class="si"><div class="n">'+esc(x.label||'Payment')+'</div><div class="d">'+esc(fmtMoney(Number(x.amount)||0))+(x.voidedAt?' \u00b7 Voided':'')+'</div></div></div>'));
       const hl=d.hist.slice().sort((a,c)=>(HIST.ms(c.at)-HIST.ms(a.at))||((c.seq||0)-(a.seq||0)));
@@ -7417,7 +7421,7 @@ const PAST={_sites:{},_data:{},_err:{},_open:null,
     showInfo(h?h.street:'Past house',b,true);},
   text(sid){const h=this._sites[sid]||{};const d=this._data[sid];if(!d)return '';const L=[];
     L.push('SitePlumb \u2014 money records for '+(h.street||sid));L.push('Closed: '+(h.archivedAt?new Date(h.archivedAt).toISOString():'')+(h.retainUntil?'  Kept until: '+new Date(h.retainUntil).toISOString():''));L.push('');
-    L.push('INVOICES');d.inv.filter(v=>v.status&&v.status!=='draft').forEach(v=>{L.push(invNoText(v)+'  '+(v.title||'')+'  '+fmtMoney(Number(v.total)||0)+'  '+v.status);(v.items||[]).forEach(it=>L.push('    '+(it.label||'')+'  '+fmtMoney(Number(it.amount)||0)));(v.payments||[]).forEach(pm=>L.push('    payment '+fmtMoney(Number(pm.amount)||0)+' '+(pm.date||'')+(pm.voidedAt?' (voided)':'')));});
+    L.push('INVOICES');d.inv.filter(v=>v.status&&v.status!=='draft').forEach(v=>{L.push(invNoText(v)+'  '+(v.title||'')+'  '+[invTotalText(v),_HX_INV_WORD[invState(v)]||v.status].concat(invOwedBits(v,'Your credit')).join('  '));(v.items||[]).forEach(it=>L.push('    '+(it.label||'')+'  '+fmtMoney(Number(it.amount)||0)));(v.payments||[]).forEach(pm=>L.push('    payment '+fmtMoney(Number(pm.amount)||0)+' '+(pm.date||'')+(pm.voidedAt?' (voided)':'')));});
     L.push('');L.push('CHANGE ORDERS');d.co.forEach(r=>L.push(CO.label(r.no)+'  '+(r.title||'')+'  '+CO.amountText(r.amountC)+'  '+r.status+(r.sentence?'  "'+r.sentence+'"':'')+(r.decidedName?'  signed by '+r.decidedName:'')+(r.approvedVia==='paper'?'  signed on paper':'')));
     L.push('');L.push('PAYMENTS');d.pmts.forEach(x=>L.push((x.label||'Payment')+'  '+fmtMoney(Number(x.amount)||0)+'  '+(x.date||'')+(x.voidedAt?'  (voided: '+(x.voidReason||'')+')':'')));
     L.push('');L.push('HISTORY');d.hist.slice().sort((a,c)=>(HIST.ms(a.at)-HIST.ms(c.at))||((a.seq||0)-(c.seq||0))).forEach(r=>{const ms=HIST.ms(r.at);L.push((ms?new Date(ms).toISOString():'')+'  '+HIST.label(r)+'  '+HIST.what(r)+(Number.isInteger(r.amountC)&&r.kind!=='opened'?'  '+HIST.amt(r):'')+(r.byName?'  '+r.byName:'')+(r.sentence?'  "'+r.sentence+'"':'')+(r.note?'  '+r.note:''));});
@@ -8540,6 +8544,8 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
               if(isSel&&rec&&selMoneyKeyed(rec)&&syncWrites(p,'selm')){const i0=p[c.f].findIndex(r=>c.key(r)===key);
                 if(i0>=0&&!selHasMoney(p[c.f][i0])&&!(this._selm[sid]||{})[key]){p[c.f][i0]=selPutMoney(p[c.f][i0],rec);changed=true;}
                 prev[key]='f2-move';this._held[sid]=p;}
+              else if(c.sub==='costs'&&rec&&rec.qbId){   /* #513: this phone's own save came back carrying the QuickBooks mark, which it has not heard of */
+                const i1=p[c.f].findIndex(r=>c.key(r)===key);if(i1>=0&&!p[c.f][i1].qbId){const L=p[c.f][i1],m={};QB_KEYS.forEach(k=>{if(rec[k]!=null)m[k]=rec[k];});p[c.f][i1]=Object.assign({},L,m);changed=true;qbPullTell(rec,L,p[c.f][i1]);}}
               else this._ackEcho(p,c,key,rec,prev,ch.doc);   /* K3: the server's copy of this phone's save is the answer a lost ack never brought */
               return;}
             if(rec==null)return;const idx=p[c.f].findIndex(r=>c.key(r)===key);
@@ -8573,6 +8579,11 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
             if(c.sub==='inv'&&idx>=0&&syncWrites(p,'inv')&&invNeedsMerge(rec)&&invNeedsMerge(p[c.f][idx])){   /* only a phone that sends invoices; any other takes the server's */const _li=p[c.f][idx];const _lih=_syncHash(JSON.stringify(_li));
               if(_lih!==rh&&(prev[key]===undefined||_lih!==prev[key])){const _st=[];nr=invMergeServer(_li,rec,_st);
                 if(_st.length&&invKeepLoose(p,rec,_st))this._held[sid]=p;}}   /* 2.578.0 (R1): voided on the server: kept as loose payments, sent with the flush below */
+            /* #513: a cost edited here with no signal, while another phone sent it to QuickBooks. The server's mark used to replace
+               the edit: the new amount was gone and nobody was told. The edit stays, with the mark, and goes up after the pull. */
+            if(c.sub==='costs'&&idx>=0&&syncWrites(p,'costs')){const _lc=p[c.f][idx];const _lch=_syncHash(JSON.stringify(_lc));
+              if(_lch!==rh&&prev[key]!==undefined&&_lch!==prev[key]){const _qm=qbPullMerge(rec,_lc,prev[key]);
+                if(_qm){nr=_qm;this._held[sid]=p;}qbPullTell(rec,_lc,_qm);}}
             if(idx>=0){const _o=p[c.f][idx];p[c.f][idx]=nr;if(c.sub==='items'&&role0==='builder'&&this._notifReady[sid+c.sub]&&punchStateOf(nr)==='ready'&&punchStateOf(_o)!=='ready')punchNotify(p,nr);if(c.sub==='sel'&&this._notifReady[sid+c.sub]){this._selNote(sid,key,_o,old=>{const cur=(p.selections||[]).find(x=>c.key(x)===key);if(cur&&old)Notify.selChanged(p,old,cur);});}}else{p[c.f].push(nr);if(c.sub==='items'&&!binDeleted(rec)&&this._notifReady[sid+c.sub]){try{Notify.newItem(p,rec);}catch(e){}}}prev[key]=rh;changed=true;
             /* F-2 migration (correction 2): money still on this sel record moves to
                selm and is deleted from sel on this builder's next push. */
@@ -8856,8 +8867,8 @@ const Notify={
       else if(o&&o.status!==i.status&&i.status==='paid')out.push({key:'inv:'+i.id+':paid',aud:'client',title:'Invoice marked paid',body:i.no+' · '+i.title});
       else if(o&&o.status!=='void'&&i.status==='void'&&o.status!=='draft')out.push({key:'inv:'+i.id+':void',aud:'client',title:'Invoice canceled — '+site,body:i.no+(i.voidReason?' · '+String(i.voidReason).slice(0,140):'')+' · you don\u2019t owe this one'});   /* 2.482.0 G2 */
       else if(o&&i.status!=='void'&&i.status!=='draft'&&(i.items||[]).length>(o.items||[]).length&&(i.items||[])[(i.items||[]).length-1]&&(i.items||[])[(i.items||[]).length-1].adj){const it=i.items[i.items.length-1];   /* 2.482.0 G1: say what changed */
-        out.push({key:'inv:'+i.id+':adj:'+i.items.length,aud:'client',title:((+it.amount||0)<0?'Credit added to your invoice — ':'Charge added to your invoice — ')+site,body:i.no+' · '+(it.label||'')+' '+fmtMoney(Math.abs(+it.amount||0))+' · now '+fmtMoney(i.total)});}
-      else if(o&&Math.abs((+o.total||0)-(+i.total||0))>0.005&&i.status!=='void'&&i.status!=='draft')out.push({key:'inv:'+i.id+':upd:'+i.total,aud:'client',title:'Invoice updated — '+site,body:i.no+' · now '+fmtMoney(i.total)});
+        out.push({key:'inv:'+i.id+':adj:'+i.items.length,aud:'client',title:((+it.amount||0)<0?'Credit added to your invoice — ':'Charge added to your invoice — ')+site,body:i.no+' · '+(it.label||'')+' '+fmtMoney(Math.abs(+it.amount||0))+' · now '+invTotalText(i)});}
+      else if(o&&Math.abs((+o.total||0)-(+i.total||0))>0.005&&i.status!=='void'&&i.status!=='draft')out.push({key:'inv:'+i.id+':upd:'+i.total,aud:'client',title:'Invoice updated — '+site,body:i.no+' · now '+invTotalText(i)});
       /* 2.482.0 G3: a payment voided on an invoice */
       if(o&&i.status!=='draft'){const op={};(o.payments||[]).forEach(x=>{if(x&&x.id)op[x.id]=x;});
         (i.payments||[]).forEach(x=>{if(x&&x.voidedAt&&x.id&&op[x.id]&&!op[x.id].voidedAt)out.push({key:'pmv:'+x.id,aud:'client',title:'Payment no longer counted — '+site,body:fmtMoney(x.amount)+' on '+i.no+(x.voidReason?' · '+String(x.voidReason).slice(0,140):'')});});}});
@@ -10204,7 +10215,7 @@ function clientCostsHTML(p){
   let invoices='';
   if(invs.length){
     invoices='<div class="sec"><h2>Invoices</h2></div>';
-    invoices+=invs.map(function(inv){const st=invState(inv);return '<div class="subrow cur-p" onclick="openInvoiceDetail(\''+p.id+'\',\''+inv.id+'\',\'client\')"><div class="si"><div class="n">'+esc(inv.no)+' \u00b7 '+esc(inv.title)+'</div><div class="d">'+fmtMoney(inv.total)+((st==='partial'||st==='overdue')?' \u00b7 '+fmtMoney(invBalance(inv))+' left':'')+(inv.due&&st!=='paid'?(st==='overdue'?' \u00b7 <b style="color:var(--clay-ink)">past due '+esc(invDueText(inv.due))+'</b>':' \u00b7 due '+esc(invDueText(inv.due))):'')+(st==='sent'?' \u00b7 <b style="color:var(--clay-ink)">needs your OK</b>':'')+'</div></div>'+invStatusChip(st)+'</div>';}).join('');
+    invoices+=invs.map(function(inv){const st=invState(inv);return '<div class="subrow cur-p" onclick="openInvoiceDetail(\''+p.id+'\',\''+inv.id+'\',\'client\')"><div class="si"><div class="n">'+esc(inv.no)+' \u00b7 '+esc(inv.title)+'</div><div class="d">'+invTotalText(inv)+((st==='partial'||st==='overdue')?' \u00b7 '+fmtMoney(invBalance(inv))+' left':'')+(inv.due&&st!=='paid'&&toC(inv.total)>0?(st==='overdue'?' \u00b7 <b style="color:var(--clay-ink)">past due '+esc(invDueText(inv.due))+'</b>':' \u00b7 due '+esc(invDueText(inv.due))):'')+(st==='sent'?' \u00b7 <b style="color:var(--clay-ink)">needs your OK</b>':'')+'</div></div>'+invStatusChip(st)+'</div>';}).join('');
   }
   try{invoices+=COH.cardHTML(p);}catch(e){}
   try{invoices+=PAST.rowHTML();}catch(e){}
@@ -10292,6 +10303,10 @@ function selReapproval(s,next,p){
   const b=selIsAllowance(s)?selBilled(p,s):null;
   if(b!=null){const n=Number(next)||0;const d=chargeAfterEdit({amount:b,invoicedIn:'billed'},n).delta;const changed=Math.abs(n-(Number(s.price)||0))>0.005;
     return {reset:!!s.approved&&d>0.005&&changed,kept:!!s.approved&&d>0.005&&!changed,was:Number(s.price)||0,billed:b,delta:d};}
+  /* #513: since #511 a higher price on an invoiced upgrade goes on the next invoice, so the homeowner has to OK the new price.
+     A lower one is a credit and keeps the OK. */
+  if(s&&s.approved&&s.invoicedIn&&!selIsAllowance(s)){const n=Number(next)||0,was=Number(s.price)||0,b=selBilled(p,s);
+    const reset=toC(n)>toC(was)&&toC(n)>toC(b==null?was:b);return {reset,kept:!reset,was};}
   if(!s||!s.approved||s.invoicedIn)return {reset:false,kept:!!(s&&s.approved&&!s.invoicedIn),was:s?Number(s.price)||0:0};
   const was=selCharge(s);const n=Number(next)||0;
   const reset=selIsAllowance(s)?chargeAfterEdit(was,n).resetApproval:n>0.005;
@@ -10485,7 +10500,7 @@ function costsCsv(p){
     const amt=costShown(a);
     rows.push([ds,a.payee||'',a.kind==='spent'?'Payment':'Contract',csvMoney(amt),
       l?(l.label||''):'(not assigned)',l&&l.trade?specLabel(l.trade):'',l&&l.stage?stageName(l.stage):'',
-      c?(c.payee||'contract'):'',a.qbId?(a.qbEdited?'edited after export':'exported'):'',a.note||'']);
+      c?(c.payee||'contract'):'',a.qbId?(qbOff(a)?'edited after export':'exported'):'',a.note||'']);
   });
   return rows.map(r=>r.map(_csvCell).join(',')).join('\r\n');
 }
@@ -10536,9 +10551,37 @@ async function _csvShare(fname,txt,doneMsg){
   try{window.location.href='data:text/csv;charset=utf-8,'+encodeURIComponent(txt);toast(doneMsg);return true;}
   catch(e){toast('Export failed on this device');return false;}
 }
+/* #513: does this cost still say what QuickBooks holds? The export stamps what it sent (qbC whole cents, qbPayee, qbT) and
+   this compares, so a cost edited on a phone that had not heard of the export yet is marked too, and one put back the way it
+   was is not. A cost exported before the stamp goes by the old edit mark (qbEdited). */
+function qbOff(a){if(!a||!a.qbId)return false;if(a.qbC==null)return !!a.qbEdited;
+  return toC(a.amount)!==Number(a.qbC)||String(a.payee||'')!==String(a.qbPayee||'')||String(a.kind||'')!==String(a.qbKind||'spent')
+    ||(a.qbT!=null&&dayStart(Number(a.t)||0)!==dayStart(Number(a.qbT)||0));}
+function qbStampOf(a){return {qbC:toC(a.amount),qbPayee:String(a.payee||''),qbT:Number(a.t)||0,qbKind:String(a.kind||'spent')};}
+/* #513: the server's copy of a cost (rec) against this phone's unsent edit of it (loc). When all the server has new is the
+   QuickBooks mark, the edit is kept and the mark goes on it; null when another phone changed the cost itself. The sync base
+   is only a fingerprint (base), and the server hands its keys back in its own order, so both orders are tried. */
+const QB_KEYS=['qbId','qbC','qbPayee','qbT','qbKind'];
+function qbPullMerge(rec,loc,base){
+  if(!rec||!loc||!rec.qbId||loc.qbId)return null;
+  const bare={},asHere={},mark={};Object.keys(rec).forEach(k=>{(QB_KEYS.indexOf(k)>=0?mark:bare)[k]=rec[k];});
+  if(mark.qbC==null)Object.assign(mark,qbStampOf(rec));   /* a server from before the stamp: what it held is what it sent */
+  Object.keys(loc).concat(Object.keys(bare)).forEach(k=>{if(k in bare)asHere[k]=bare[k];});
+  return [bare,asHere].some(x=>_syncHash(JSON.stringify(x))===base)?Object.assign({},loc,mark):null;}
+function qbPullTell(rec,loc,kept){
+  if(kept){if(qbOff(kept))toast(QB_COST_WORDS.late(loc.payee||'A cost',fmtMoney(fromC(kept.qbC)),fmtMoney(loc.amount)));return;}
+  if(toC(rec.amount)!==toC(loc.amount))toast(QB_COST_WORDS.other(loc.payee||'A cost',fmtMoney(rec.amount),fmtMoney(loc.amount)));}
+function qbFlagHTML(a){if(!a||!a.qbId)return '';
+  if(!qbOff(a))return '<div class="fld-hint mt-2 c-clay">'+QB_COST_WORDS.same+'</div>';
+  const was=a.qbC!=null?fmtMoney(fromC(a.qbC))+(a.qbPayee?' to '+a.qbPayee:'')+(a.qbT?', '+_hxDay(a.qbT):''):'';
+  return '<div class="fld-hint mt-2 c-clay">'+esc(QB_COST_WORDS.off(was))+'</div><button type="button" class="add-sub-btn mt-2 btn btn-secondary" onclick="qbMarkFixed()">'+QB_COST_WORDS.fixed+'</button>';}
+/* the mark comes off only when the builder says QuickBooks was changed to match; SitePlumb cannot see it */
+function qbMarkFixed(){const a=(P().costs||[]).find(x=>String(x.id)===String(_caEditId));if(!a||!a.qbId)return;
+  Data.updateCost(a.id,Object.assign(qbStampOf(a),{qbEdited:null}));document.getElementById('caQbFlag').innerHTML=qbFlagHTML(a);
+  renderBudget();try{renderBuild();}catch(e){trapError('caught',e&&e.message,'qbMarkFixed');}toast(QB_COST_WORDS.fixedToast);}
 function qbBadge(a){
   if(!a.qbId)return '';
-  if(a.qbEdited)return ' <b class="c-clay u-m22">QB edited</b>';
+  if(qbOff(a))return ' <b class="c-clay u-m22">QB edited</b>';
   return ' <b class="c-sage u-m22">QB✓</b>';
 }
 function towardLabel(p,a){
@@ -11280,8 +11323,7 @@ function openCostActual(id,presetLineId){if(crewOrHomeSession())return;
   window._caPayeeManual=!!(a&&a.kind==='spent'&&a.toward&&(function(){const c=(p.costs||[]).find(x=>String(x.id)===String(a.toward));return c&&String(a.payee||'')!==String(c.payee||'');})());
   setCaKind(a?a.kind:'committed');
   caPayeeSync();
-  document.getElementById('caQbFlag').innerHTML=(a&&a.qbId)?
-    `<div class="fld-hint mt-2 c-clay">Already in QuickBooks${a.qbEdited?' · edited here after export — make sure QuickBooks matches':''}. SitePlumb can’t change the QuickBooks copy.</div>`:'';
+  document.getElementById('caQbFlag').innerHTML=qbFlagHTML(a);
   document.getElementById('caDelete').style.display=a?'block':'none';
   document.getElementById('costActualScrim').classList.add('show');
 }
@@ -11295,15 +11337,22 @@ function saveCostActual(){
   const patch={amount,kind:_caKind,lineId:document.getElementById('caLine').value||'',payee,note:document.getElementById('caNote').value.trim()};
   patch.t=_caDateGet(a?a.t:0);
   patch.toward=(_caKind==='spent'&&document.getElementById('caTowardWrap').style.display!=='none')?(document.getElementById('caToward').value||''):'';
+  /* #513: a double tap on Save logged the payment twice, and QuickBooks got both. The same new cost within a second is one. */
+  const tapKey='cost:'+p.id+':'+JSON.stringify([patch.amount,patch.kind,patch.lineId,patch.payee,patch.note,patch.toward]);
+  if(!_caEditId&&moneyTapBusy(tapKey))return;
   const apply=()=>{
+    if(!_caEditId)moneyTapDone(tapKey);
     if(_caEditId)Data.updateCost(_caEditId,patch);
     else Data.addCostActual(Object.assign({id:'ca'+Date.now().toString(36)+Math.floor(Math.random()*1e4)},patch));
     closeCostActual();renderBudget();try{renderBuild();}catch(e){}toast(_caEditId?'Cost updated':'Cost logged');};
   /* 2.574.0: compared in whole cents (an old 1254.9199999999998 saved as 1254.92 is not an edit), and a payment turned into a contract is an edit */
   if(a&&a.qbId&&(toC(a.amount)!==toC(amount)||String(a.payee||'')!==payee||a.t!==patch.t||(a.kind||'')!==patch.kind)){
-    patch.qbEdited=Date.now();
+    if(a.qbC==null&&!a.qbEdited)Object.assign(patch,qbStampOf(a));   /* exported before the stamp: what it says now is what QuickBooks has */
+    const off=qbOff(Object.assign({},a,patch));
+    patch.qbEdited=off?Date.now():null;
+    if(!off){apply();return;}   /* #513: put back to what QuickBooks has */
     openConfirm({title:'Already in QuickBooks',okLabel:'Save here anyway',
-      body:'This cost was exported. SitePlumb can’t change the QuickBooks copy — saving here means the two won’t match until you fix it in QuickBooks. It will stay flagged until then.',
+      body:esc(QB_COST_WORDS.ask(patch.qbC!=null||a.qbC!=null?fmtMoney(fromC(patch.qbC!=null?patch.qbC:a.qbC)):'')),
       onConfirm:apply});
     return;
   }
@@ -11355,7 +11404,7 @@ function budgetTableHTML(p){
   });
   const un=costUnassigned(p);
   let unh='';
-  if(un.length){unh=`<div class="bgt-grp c-clay">Not assigned to a line</div>`+un.map(a=>`<div class="bgt-act" onclick="openCostActual('${esc(String(a.id))}')"><span>${esc(a.payee||'Cost')}${a.qbId?' <b style=\"color:var(--sage-ink);font-size:.72em\">QB✓</b>':''}</span><i>${a.kind==='spent'?'paid':'contract'} ${fmtMoney(costShown(a))}</i></div>`).join('');}
+  if(un.length){unh=`<div class="bgt-grp c-clay">Not assigned to a line</div>`+un.map(a=>`<div class="bgt-act" onclick="openCostActual('${esc(String(a.id))}')"><span>${esc(a.payee||'Cost')}${qbBadge(a)}</span><i>${a.kind==='spent'?'paid':'contract'} ${fmtMoney(costShown(a))}</i></div>`).join('');}
   const qaTrade=`<select id="bgtQaTrade" aria-label="Trade"><option value="">${full?'—':'Trade'}</option>${tradesAZ().map(o=>`<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('')}</select>`;
   const qaStage=`<select id="bgtQaStage" aria-label="Stage"><option value="">${full?'—':'Stage'}</option>${STAGES.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select>`;
   return `<table class="bgt-table${full?'':' slim'}"><thead><tr>
@@ -11562,11 +11611,14 @@ async function qbExportNow(){
   try{
     toast('Sending costs to QuickBooks…');
     const r=await fnCall('qbExportCosts',{siteId:String(state.activeId),tz:qbPhoneZone()});   /* MB10: each cost keeps the day this phone shows */
-    if(!r.ok){if(r.reason==='not-connected'){_qbState=null;qbRefreshStatus();}toast(r.reason==='not-connected'?(r.ended?QB_ENDED_TOAST:QB_NOT_CONNECTED):qbRefusedReason(r)?QB_NO_MONEY:'Export refused: '+r.reason);return;}
+    if(!r.ok){if(r.reason==='not-connected'){_qbState=null;qbRefreshStatus();}toast(r.reason==='not-connected'?(r.ended?QB_ENDED_TOAST:QB_NOT_CONNECTED):qbRefusedReason(r)?QB_NO_MONEY:QB_COST_WORDS.refused);return;}
     let msg=r.created+' sent'+(r.skipped?' · '+r.skipped+' already in QuickBooks':'')+(r.busy?' · '+r.busy+' '+QB_BUSY:'');
     if(r.failures&&r.failures.length)msg+=' · '+r.failures.length+' failed';
+    /* #513: deleted or changed on a phone while it was being sent: QuickBooks has it, so say which ones to look at */
+    const gone=(r.gone||[]).map(g=>fmtMoney(fromC(g.amountC))+(g.payee?' to '+g.payee:''));
+    if(gone.length)showInfo(QB_WORDS.row,'<p>'+esc(QB_COST_WORDS.gone)+'</p><p>'+gone.map(esc).join('<br>')+'</p>');
     toast(msg);try{renderBudget();}catch(e){}
-  }catch(e){toast('Export failed: '+e.message);}finally{_qbBusy=false;}
+  }catch(e){trapError('caught',e&&e.message,'qbExportNow');toast(QB_COST_WORDS.noAnswer);}finally{_qbBusy=false;}
 }
 /* F8 (launch audit 2026-12-16, security F8 / L5): a QuickBooks sign-in link one login started could be finished in someone
    else's browser and save their QuickBooks company to the first login. The server no longer connects in its QuickBooks
@@ -13444,15 +13496,16 @@ function clientSaveSpec(id){const p=clientProj();const s=(p.selections||[]).find
   try{invalidatePacketSignaturesForCat(p,s.cat);}catch(e){}}
 /* R-1 PR 2: the homeowner's view of an allowance: the allowance, their item
    price and the difference. Builder cost never lives on a selection. */
-function clientAllowanceLine(s,p){
-  const m=allowanceMath(s.allowance,s.cost,houseCreditsAllowances(p));
-  const parts=[esc('Allowance '+fmtMoney(s.allowance))];
+/* #513: allowance, price and the difference, always all three, for the homeowner's card, the Approve sheet and the house record.
+   Before, no price yet, a price right at the allowance, and an unused part this house does not credit said nothing about it. */
+function allowanceParts(s,p){
+  const m=allowanceMath(s.allowance,s.cost,houseCreditsAllowances(p)),parts=['Allowance '+fmtMoney(s.allowance)];
+  if(!m.priced)return parts.concat('no price yet');
   /* The difference is the stored charge, so it matches what gets invoiced. */
   const amt=Number(s.price)||0;
-  if(m.priced){parts.push(esc('price '+fmtMoney(s.cost)));
-    if(amt>0.005)parts.push(esc(fmtMoney(amt)+' over'));
-    else if(amt<-0.005)parts.push(esc(fmtMoney(-amt)+' credit'));
-    else if(m.under>0.005)parts.push(esc(fmtMoney(m.under)+' under'));}
+  return parts.concat('price '+fmtMoney(s.cost),amt>0.005?fmtMoney(amt)+' over':amt<-0.005?fmtMoney(-amt)+' credit':m.under>0.005?fmtMoney(m.under)+' under, no credit':'nothing extra');}
+function clientAllowanceLine(s,p){
+  const parts=allowanceParts(s,p).map(x=>esc(x));
   const st=chargeState(selCharge(s,p));
   if(st.state==='waiting')parts.push('<span class="c-clay">needs your OK</span>');
   /* Each piece stays whole and keeps its " · " at the end of its own line, so
@@ -13486,8 +13539,9 @@ function clientSignoff(id){if(moneyUpdateGate())return;const p=clientProj();cons
     return;}
   const al=selIsAllowance(s);const amt=Number(s.price)||0;
   if(!moneyHidden('selm')&&(al||Math.abs(amt)>0.005)){
-    const line=al?clientAllowanceLine(s,p):'<b>'+esc(selMoney(amt))+'</b>'+(amt<0?' credit':'');
-    openConfirm({title:'Approve '+(s.item||'this selection')+'?',body:'<div class="mb-2">'+line+'</div>Your OK is saved with today\u2019s date and this price. Your builder orders from it.',okLabel:'Approve',cancelLabel:'Not yet',onConfirm:function(){return _clientSignoffGo(id);}});
+    const line=al?clientAllowanceLine(s,p):'<b>'+(amt<0?esc(fmtMoney(-amt))+' credit':esc(selMoney(amt)))+'</b>';
+    const noPrice=al&&!allowanceMath(s.allowance,s.cost,true).priced;
+    openConfirm({title:'Approve '+(s.item||'this selection')+'?',body:'<div class="mb-2">'+line+'</div>'+(noPrice?'There is no price yet. If it comes in over the allowance, you are asked again before you owe anything.':'Your OK is saved with today\u2019s date and this price. Your builder orders from it.'),okLabel:'Approve',cancelLabel:'Not yet',onConfirm:function(){return _clientSignoffGo(id);}});
     return;}
   _clientSignoffGo(id);}
 async function _clientSignoffGo(id){if(moneyUpdateGate())return;const p=clientProj();const s=(p.selections||[]).find(x=>x.id===id);if(!s)return;
@@ -14319,9 +14373,9 @@ function saveSel(){const room=selRoomValue(),cat=document.getElementById('selCat
     money={allowance:null,cost:null,costLineId:null};
   }
   /* 2.524.0: an approved upgrade whose price changes goes back to the homeowner. What they approved is what they pay.
-     Credits, $0, and anything already invoiced keep their OK (selReapproval). */
+     Credits and $0 keep their OK (selReapproval). #513: so does an invoiced one, unless its price goes up. */
   let _reOk=null;
-  if(!_selModeAllow&&existingSel&&!selIsAllowance(existingSel)&&existingSel.approved&&!existingSel.invoicedIn&&price!=null
+  if(!_selModeAllow&&existingSel&&!selIsAllowance(existingSel)&&existingSel.approved&&price!=null
      &&Math.abs((Number(price)||0)-(Number(existingSel.price)||0))>0.005&&selReapproval(existingSel,price,P()).reset){
     money=Object.assign(money||{},{approved:false,approvedAt:null,signed:null});_reOk={was:Number(existingSel.price)||0,now:Number(price)||0};
     logEvent('upgradeReapprove',item+' · '+fmtMoney(_reOk.was)+' \u2192 '+fmtMoney(_reOk.now));
@@ -14533,6 +14587,13 @@ function invBalance(inv){return fromC(Math.max(0,toC(inv.total)-toC(invPaidAmt(i
 /* #508: what was paid over the total (two phones each took the last payment): the homeowner's credit, never hidden behind a $0.00 balance. */
 /** @param {Invoice} inv @returns {number} */
 function invOverpaid(inv){return fromC(Math.max(0,toC(invPaidAmt(inv))-Math.max(0,toC(inv.total))));}
+/* #513: an invoice that gives money back reads as a credit wherever its total stands alone, never as a minus to pay. */
+/** @param {Invoice} inv @returns {string} */
+function invTotalText(inv){const c=toC(inv&&inv.total);return c<0?fmtMoney(fromC(-c))+' credit':fmtMoney(fromC(c));}
+/* #513: paid, what is left and any credit on one invoice, for every list and record that shows them on one line */
+/** @param {Invoice} inv @param {string} credit @returns {string[]} */
+function invOwedBits(inv,credit){if(!inv||inv.status==='void'||inv.status==='draft')return [];const paid=invPaidAmt(inv),over=invOverpaid(inv);
+  return [paid>0?'Paid '+fmtMoney(paid):'',paid>0?'Balance '+fmtMoney(invBalance(inv)):'',over>0?credit+' '+fmtMoney(over):''].filter(Boolean);}
 function invDueTs(due){if(!due)return null;const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(due).trim());return m?new Date(+m[1],+m[2]-1,+m[3]).getTime():null;}
 function invOverdue(inv){if(!inv||inv.status==='void'||inv.status==='draft')return false;if(invBalance(inv)<=0.005)return false;const d=invDueTs(inv.due);return d!=null&&d<dayStart(Date.now());}
 /** @param {Invoice} inv @returns {string} */
@@ -14773,8 +14834,8 @@ function invDetailHTML(p,inv,viewer){
   // client approve
   if(viewer==='client'&&invNeedsOK(inv))
     h+=(_invOkBusy[p.id+':'+inv.id]?`<button class="b1 b-go w-full mt-3 btn btn-primary inv-ok" disabled aria-busy="true">Saving…</button>`
-      :`<button class="b1 b-go w-full mt-3 btn btn-primary inv-ok" onclick="invApprove('${p.id}','${inv.id}')">Approve ${esc(fmtMoney(inv.total))}</button>`)+`
-      <p class="mt-2 ml-0 mr-0 mb-0 c-ink-3 fs-xs">Approving tells your builder that ${esc(invNoText(inv)||'this invoice')} for ${esc(fmtMoney(inv.total))}${inv.due?', due '+esc(invDueText(inv.due)):''} looks right. Your builder sees that you approved this amount. Payment itself happens however you two normally settle up.</p>`;
+      :`<button class="b1 b-go w-full mt-3 btn btn-primary inv-ok" onclick="invApprove('${p.id}','${inv.id}')">Approve ${esc(invTotalText(inv))}</button>`)+`
+      <p class="mt-2 ml-0 mr-0 mb-0 c-ink-3 fs-xs">Approving tells your builder that ${esc(invNoText(inv)||'this invoice')} for ${toC(inv.total)<0?'a ':''}${esc(invTotalText(inv))}${inv.due&&toC(inv.total)>0?', due '+esc(invDueText(inv.due)):''} looks right. Your builder sees that you approved this amount. Payment itself happens however you two normally settle up.</p>`;
   // builder: record payment (partial or full) while a balance remains
   if(viewer==='builder'&&st!=='void'&&bal>0){
     h+=`<div class="sec"><h2>Record a payment</h2></div>
@@ -15042,11 +15103,12 @@ function invVoid(projId,invId){
       try{closeInfo();}catch(e){}renderInvoices();try{renderSelections();}catch(e){}
     }});
 }
+function invHeadText(inv){return [invNoText(inv),inv.title].filter(Boolean).join(' — ');}
 function invText(p,inv){
   const st=invState(inv);const lines=[];
-  lines.push(inv.no+' — '+inv.title);
+  lines.push(invHeadText(inv));   /* #513: a draft has no number yet and read "undefined" */
   lines.push((p.street||p.name));
-  if(inv.due)lines.push('Due: '+inv.due);
+  if(inv.due)lines.push('Due: '+invDueText(inv.due));   /* #513: the day as every screen says it, not 2026-12-31 */
   lines.push('');
   inv.items.forEach(it=>lines.push('• '+it.label+'  '+fmtMoney(it.amount)+(it.note?' ('+it.note+')':'')));
   lines.push('');
@@ -15061,7 +15123,7 @@ async function invShare(projId,invId){
   const p=state.projects.find(x=>String(x.id)===String(projId));if(!p)return;
   const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv)return;
   const text=invText(p,inv);
-  try{if(navigator.share){await navigator.share({title:inv.no+' — '+inv.title,text});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  try{if(navigator.share){await navigator.share({title:invHeadText(inv),text});return;}}catch(e){if(e&&e.name==='AbortError')return;}
   copyTextNow(text).then(function(){toast('Invoice copied — paste it into a text or email');},function(){toast('Could not share on this device');});
 }
 /* In-app print preview. We never window.open() — in a standalone iOS PWA that
@@ -15108,7 +15170,7 @@ function invPrint(projId,invId){
   const p=state.projects.find(x=>String(x.id)===String(projId));if(!p)return;
   const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv)return;
   const st=invState(inv);const paid=invPaidAmt(inv);
-  const rows=inv.items.map(it=>`<tr><td>${esc(it.label)}</td><td class="ta-r">${fmtMoney(it.amount)}</td></tr>`).join('');
+  const rows=inv.items.map(it=>`<tr><td>${esc(it.label)}${it.note?`<div class="pv-s">${esc(it.note)}</div>`:''}</td><td class="ta-r">${fmtMoney(it.amount)}</td></tr>`).join('');
   const totals=`<tr class="tot"><td>Total</td><td class="ta-r">${fmtMoney(inv.total)}</td></tr>`
     +(paid>0?`<tr><td>Paid</td><td class="ta-r">−${fmtMoney(paid)}</td></tr><tr class="tot"><td>Balance due</td><td class="ta-r">${fmtMoney(invBalance(inv))}</td></tr>`:'')
     +(invOverpaid(inv)>0?`<tr class="tot"><td>Your credit</td><td class="ta-r">${fmtMoney(invOverpaid(inv))}</td></tr>`:'');
@@ -15120,7 +15182,7 @@ function invPrint(projId,invId){
       <button class="pv-print" onclick="doPrintPreview()">Print / Save as PDF</button>
     </div>
     <div class="pv-doc">
-      <h1>${esc(invNoText(inv))} — ${esc(inv.title)}</h1>
+      <h1>${esc(invHeadText(inv))}</h1>
       <div class="pv-sub">${esc(p.street||p.name)}${inv.due?' · Due '+esc(invDueText(inv.due)):''}${inv.sentBy?' · From '+esc(inv.sentBy):''}</div>
       <table>${rows}${totals}</table>
       ${st==='void'?'<div class="pv-void">VOID</div>':''}
@@ -15166,10 +15228,7 @@ function _hxWaiting(p){try{return (_hxCoRows(p)===null&&!(_hxBuilderPhone(p)?CO:
 /* 2.532.0: the agreed prices arrive on a live list; waiting means it is allowed here and has neither loaded nor been refused */
 function _hxSelokWaiting(p){try{return _hxLive()&&SELOK.allowed(p)&&!SELOK.loaded(p.id)&&!SELOK.failed(p.id);}catch(e){return false;}}
 function _hxSelMoney(s,p){
-  if(selIsAllowance(s)){const m=allowanceMath(s.allowance,s.cost,houseCreditsAllowances(p));const a=['Allowance '+fmtMoney(s.allowance)];
-    if(m.priced){a.push('price '+fmtMoney(s.cost));const amt=Number(s.price)||0;
-      if(amt>0.005)a.push(fmtMoney(amt)+' over');else if(amt<-0.005)a.push(fmtMoney(-amt)+' credit');else if(m.under>0.005)a.push(fmtMoney(m.under)+' under');}
-    return a.join(' · ');}
+  if(selIsAllowance(s))return allowanceParts(s,p).join(' · ');
   return selMoney(s.price);
 }
 /* #456: the punch items for the House Record, room, trade, Done when, status, photo references and the builder's check date.
@@ -15223,12 +15282,12 @@ function houseExportParts(p,who){
         ({a:CO.label(r.no)+' · '+(r.title||''),b:CO.amountText(r.amountC),sub:[r.days?CO.daysText(r.days):'',CO.statusText(r)].filter(Boolean).join(' · ')}));
       add('co','Change orders',{rows:rows,empty:bld?'No change orders.':'No approved change orders.'});}}
   // Invoices and payments
-  {const sx=add('invoices','Invoices and payments');
+  {const sx=add('invoices','Invoices and payments');const credit=bld?'Homeowner\u2019s credit':'Your credit';
     if(live&&!(Sync._pulled[sid]||{}).inv)sx.notice=msg('Invoices');
     const invs=(p.invoices||[]).filter(v=>v&&(bld||(invState(v)!=='void'&&invState(v)!=='draft')));
     const hidden=invs.filter(v=>{const s=invState(v);return s==='draft'||s==='void';});
-    invs.filter(v=>hidden.indexOf(v)<0).forEach(v=>{const st=invState(v),paid=invPaidAmt(v);
-      sx.rows.push({a:invNoText(v)+' · '+(v.title||''),b:fmtMoney(v.total),sub:[_HX_INV_WORD[st]||st,paid>0?'Paid '+fmtMoney(paid):'',paid>0?'Balance '+fmtMoney(invBalance(v)):'',v.due?'Due '+(_hxDay(v.due)||v.due):''].filter(Boolean).join(' · ')});
+    invs.filter(v=>hidden.indexOf(v)<0).forEach(v=>{const st=invState(v);
+      sx.rows.push({a:invNoText(v)+' · '+(v.title||''),b:invTotalText(v),sub:[_HX_INV_WORD[st]||st].concat(invOwedBits(v,credit)).concat([v.due&&toC(v.total)>0?'Due '+(_hxDay(v.due)||v.due):'']).filter(Boolean).join(' · ')});
       (v.payments||[]).filter(payLive).forEach(pm=>{sx.rows.push({a:'Payment · '+(_hxDay(pm.date||pm.t)||'no date'),b:fmtMoney(pm.amount),sub:pm.note||pm.label||'',ind:true});});});
     hidden.forEach(v=>{sx.rows.push({a:(v.no||'Draft')+' · '+(v.title||''),b:invState(v)==='void'?'Void':'Draft'});});
     /* 2.578.0 (R1): a live payment on a void invoice still counts in Paid, so it is listed in both copies of the record */
@@ -15237,7 +15296,13 @@ function houseExportParts(p,who){
     loose.forEach(pm=>{sx.rows.push({a:'Payment outside invoices · '+(_hxDay(pm.date||pm.t)||'no date'),b:fmtMoney(pm.amount),sub:pm.label||pm.note||''});});
     try{const bs=billingSummary(p);sx.rows.push({a:'Invoiced',b:fmtMoney(bs.billed),tot:true});
       const loose=fromC(toC(bs.paid)-toC(bs.invPaid));if(loose>0.005)sx.rows.push({a:'Paid on invoices',b:fmtMoney(bs.invPaid)},{a:'Paid outside invoices',b:fmtMoney(loose)});
-      sx.rows.push({a:'Paid',b:fmtMoney(bs.paid)},{a:'Balance due on invoices',b:fmtMoney(bs.balanceDue)});}catch(e){trapError('caught',e&&e.message,'houseRecordMoney');}
+      sx.rows.push({a:'Paid',b:fmtMoney(bs.paid)},{a:'Balance due on invoices',b:fmtMoney(bs.balanceDue)});
+      /* #513: on down to what the homeowner's page ends on. The record stopped at the invoices, so a credit not yet on one, or
+         money paid over, was on the screen and missing from the copy they keep. */
+      const signed=n=>(n<0?'\u2212':'+')+fmtMoney(Math.abs(n));
+      if(Math.abs(bs.unbilled)>0.005)sx.rows.push({a:'Not yet invoiced',b:signed(bs.unbilled)});
+      if(toC(bs.out)!==toC(bs.balanceDue))sx.rows.push(bs.out<-0.005?{a:credit,b:fmtMoney(-bs.out),tot:true}:{a:bld?'Still owed':'Still to pay',b:fmtMoney(bs.out),tot:true});
+      if(Math.abs(bs.coUnbilled)>0.005)sx.rows.push({a:'Approved change orders not yet invoiced',b:signed(bs.coUnbilled)});}catch(e){trapError('caught',e&&e.message,'houseRecordMoney');}
     if(!invs.length&&!loose.length&&!sx.notice)sx.empty='No invoices yet.';}
   // Payment stages (builder only)
   if(bld&&drawsOn(p)){const L=drawList(p);
@@ -15297,11 +15362,12 @@ function houseExportPrint(pid,who){
   });
   return true;
 }
-/* #508: nothing is due on a void invoice or an unsent draft, so the Balance column adds up to Balance due on invoices. */
+/* #508: nothing is due on a void invoice or an unsent draft, so the Balance column adds up to Balance due on invoices.
+   #513: a credit invoice, or one paid over, is a minus there. At 0.00 the column came to more than the homeowner owes. */
 function houseMoneyCsv(p){
   const n2=csvMoney;const rows=[['Date','Kind','Number','Title','Amount','Paid','Balance','Status','Note']];
   (p.invoices||[]).filter(v=>v).forEach(v=>{const st=invState(v);
-    rows.push([_hxIso(v.t),'Invoice',v.no||'Draft',v.title||'',n2(v.total),n2(invPaidAmt(v)),n2(st==='void'||st==='draft'?0:invBalance(v)),_HX_INV_WORD[st]||st,v.due?'Due '+v.due:'']);
+    rows.push([_hxIso(v.t),'Invoice',v.no||'Draft',v.title||'',n2(v.total),n2(invPaidAmt(v)),n2(st==='void'||st==='draft'?0:fromC(toC(v.total)-toC(invPaidAmt(v)))),_HX_INV_WORD[st]||st,v.due?'Due '+v.due:'']);
     (v.payments||[]).filter(payLive).forEach(pm=>{rows.push([_hxIso(pm.date||pm.t),'Payment',v.no||'Draft',v.title||'',n2(pm.amount),'','','Received',pm.note||pm.label||'']);});});
   (p.payments||[]).filter(payLive).forEach(pm=>{rows.push([_hxIso(pm.date||pm.t),'Payment','',pm.label||'',n2(pm.amount),'','','Received','Outside invoices'+(pm.note?' · '+pm.note:'')]);});
   const co=_hxCoRows(p);
@@ -15331,8 +15397,8 @@ function houseExportMenu(pid){
    room, the words of the item, Done when, status, the check date and a photo count. It never reads the send-back or
    finished notes, leftovers, history, trade, phone numbers or any money. A dollar amount or phone number typed into an
    item is taken out of the printed words. */
-function _poClean(v){return String(v||'')
-  .replace(/\$\s?\d[\d,]*(?:\.\d+)?(?:\s?[km]\b)?|\b\d[\d,]*(?:\.\d+)?\s?(?:dollars|bucks)\b/gi,'[removed]')
+function _noDollars(v){return String(v||'').replace(/\$\s?\d+(?:,\d+)*(?:\.\d+)?(?:\s?[km]\b)?|\b\d+(?:,\d+)*(?:\.\d+)?\s?(?:dollars|bucks)\b/gi,'[removed]');}
+function _poClean(v){return _noDollars(v)
   .replace(/(?:\+?1[\s.-]?)?(?:\(\d{3}\)\s?|\b\d{3}[\s.-]?)\d{3}[\s.-]?\d{4}\b|\b\d{3}[.-]\d{4}\b/g,'[removed]');}
 const PO_GENERAL='Whole house / General';
 function punchSignoffData(p){
@@ -18429,8 +18495,17 @@ function punchLinkOf(p,trade){if(!trade)return null;
   return ((p&&p.bookings)||[]).filter(b=>b&&b.trade===trade&&b.pkToken&&bkStatus(b)!=='declined').sort((a,b)=>((b.pkSent||0)-(a.pkSent||0))||((b.start||0)-(a.start||0)))[0]||null;}
 /* true for the one link that stays open for a trade's items; the builder's phones keep watching it past the booking */
 function punchStanding(p,b){return !!(b&&b.pkToken)&&punchLinkOf(p,b.trade)===b&&punchOpenFor(p,b.trade).length>0;}
+/* #513: crews never see money. Prices are not in a packet, but a note, a log line or a file name can have one typed in it, and
+   the link carries those words out of the house. Every string on the page is cleaned, whatever field it is in; the ones left
+   alone are ids and marks the page compares, never shows (specAt is a fingerprint, work holds one). */
+const PK_KEEP=['specAt','work','siteId','bookingId','id','trade','phone','dest','gate'];
+function _pkNoMoney(v,k){if(PK_KEEP.indexOf(k)>=0)return v;
+  if(typeof v==='string')return _noDollars(v);if(Array.isArray(v))return v.map(x=>_pkNoMoney(x));
+  if(v&&typeof v==='object'){const o={};Object.keys(v).forEach(x=>{o[x]=_pkNoMoney(v[x],x);});return o;}
+  return v;}
 /* fresh: this snapshot is for a link being sent now, so it is the trade's latest whatever was sent before */
-function packetSnapshot(p,b,fresh){
+function packetSnapshot(p,b,fresh){return _pkNoMoney(_packetParts(p,b,fresh));}
+function _packetParts(p,b,fresh){
   const trade=b.trade||'';
   const punch=punchOpenFor(p,trade).slice(0,PUNCH_LINK_MAX).map(punchRowOf);
   const usual=Math.max((b.end||Date.now())+3*864e5,Date.now()+7*864e5);
@@ -20467,6 +20542,16 @@ const UPLOAD_FAILED='Didn\u2019t upload. Tap to try again.';   /* #11 badge */
 const UPLOAD_RETRYING='Trying the upload again';   /* #11 toast */
 const DOC_TYPE_NO='We can’t add that kind of file. Use a PDF, photo, Word, or Excel file.';   /* #11 */
 const QB_NO_MONEY='Only builders with money access can send costs to QuickBooks.';   /* #13 */
+/* #513: a cost that is already in QuickBooks. New words, for Agency. */
+const QB_COST_WORDS={same:'Already in QuickBooks. SitePlumb can\u2019t change the QuickBooks copy.',
+  off:was=>'Already in QuickBooks'+(was?' as '+was:'')+'. This cost says something different now. SitePlumb can\u2019t change the QuickBooks copy, so change it there too.',
+  ask:amt=>(amt?'QuickBooks has this cost as '+amt+'.':'QuickBooks already has this cost.')+' SitePlumb can\u2019t change the QuickBooks copy, so change it there too. It stays marked here until you say QuickBooks is fixed.',
+  fixed:'I fixed it in QuickBooks',fixedToast:'Marked as matching QuickBooks',
+  gone:'These were deleted here while they were being sent. QuickBooks has them, so delete them there too.',
+  late:(who,qb,here)=>who+' went to QuickBooks as '+qb+' before your change to '+here+' got through. Change it in QuickBooks too.',
+  other:(who,theirs,mine)=>'Someone else changed '+who+' too. It is '+theirs+' now, not your '+mine+'. Check it in Money.',
+  refused:'Nothing was sent. Try again with a bar of signal.',
+  noAnswer:'No answer yet. Some costs may already be in QuickBooks. Try again in a few minutes. Nothing is sent twice.'};
 const QB_BUSY='already sending';   /* #13 toast piece: "· 2 already sending" */
 /* 2.599.0 (MB1): a paying builder cannot open the Workbench, so the QuickBooks line now also lives in Settings, under Company, in a QuickBooks sheet. The old toast and the server page named the Workbench. PLACEHOLDER WORDS, Agency to rewrite. */
 const QB_NOT_CONNECTED='Connect QuickBooks first (Settings → QuickBooks)';

@@ -1,4 +1,5 @@
 'use strict';
+const { centsOf, fmtCents } = require('./paperTrail');
 
 function builderUids(site) {
   const out = [];
@@ -150,7 +151,11 @@ function moneyBuilderUids(site) {
 }
 /* who gets a notice: 'client' = homeowners, 'builder' = money builders only (M-5: crew and non-money builders never hear money) */
 function audUids(site, aud) { return aud === 'client' ? roleUids(site, 'client') : moneyBuilderUids(site); }
-const money = (n) => { const v = Math.abs(Number(n) || 0); return '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+/* #513: the paper trail's own cents and format, so a push says the same amount as the invoice. This used to drop the minus, so a
+   credit invoice of -$200.00 with a $50.00 charge read "now $150.00", as if the homeowner owed it. */
+const cents = (rec, key) => centsOf(rec || {}, key) || 0;
+const money = (rec, key) => fmtCents(Math.abs(cents(rec, key)));
+const totalText = (inv) => money(inv, 'total') + (cents(inv, 'total') < 0 ? ' credit' : '');
 const cut = (t, n) => String(t || '').slice(0, n || 140);
 function streetOf(site, id) { return String((site && (site.street || (site.meta && site.meta.street) || site.name)) || id || 'your house').split(' · ')[0]; }
 
@@ -165,14 +170,14 @@ function moneyNotices(coll, before, after, street) {
     else if (o.status !== i.status && i.status === 'approved') out.push({ aud: 'builder', key: 'inv:' + i.id + ':ok', title: 'Invoice approved — ' + street, body: i.no + ' approved by the homeowner' });
     else if (i.status !== 'void' && i.status !== 'draft' && (i.items || []).length > (o.items || []).length) {
       const it = i.items[i.items.length - 1];
-      if (it && it.adj) out.push({ aud: 'client', key: 'inv:' + i.id + ':adj:' + i.items.length, title: ((Number(it.amount) || 0) < 0 ? 'Credit added to your invoice — ' : 'Charge added to your invoice — ') + street, body: i.no + ' · ' + (it.label || '') + ' ' + money(it.amount) + ' · now ' + money(i.total) });
+      if (it && it.adj) out.push({ aud: 'client', key: 'inv:' + i.id + ':adj:' + i.items.length, title: ((Number(it.amount) || 0) < 0 ? 'Credit added to your invoice — ' : 'Charge added to your invoice — ') + street, body: i.no + ' · ' + (it.label || '') + ' ' + money(it, 'amount') + ' · now ' + totalText(i) });
     }
     if (i.status !== 'draft') {
       const op = {}; (o.payments || []).forEach(x => { if (x && x.id) op[x.id] = x; });
-      (i.payments || []).forEach(x => { if (x && x.voidedAt && x.id && op[x.id] && !op[x.id].voidedAt) out.push({ aud: 'client', key: 'pmv:' + x.id, title: 'Payment no longer counted — ' + street, body: money(x.amount) + ' on ' + i.no + (x.voidReason ? ' · ' + cut(x.voidReason) : '') }); });
+      (i.payments || []).forEach(x => { if (x && x.voidedAt && x.id && op[x.id] && !op[x.id].voidedAt) out.push({ aud: 'client', key: 'pmv:' + x.id, title: 'Payment no longer counted — ' + street, body: money(x, 'amount') + ' on ' + i.no + (x.voidReason ? ' · ' + cut(x.voidReason) : '') }); });
     }
   }
-  if (coll === 'pmts' && o && i.voidedAt && !o.voidedAt) out.push({ aud: 'client', key: 'pmv:' + i.id, title: 'Payment no longer counted — ' + street, body: money(i.amount) + (i.label ? ' · ' + i.label : '') + (i.voidReason ? ' · ' + cut(i.voidReason) : '') });
+  if (coll === 'pmts' && o && i.voidedAt && !o.voidedAt) out.push({ aud: 'client', key: 'pmv:' + i.id, title: 'Payment no longer counted — ' + street, body: money(i, 'amount') + (i.label ? ' · ' + i.label : '') + (i.voidReason ? ' · ' + cut(i.voidReason) : '') });
   return out;
 }
 

@@ -15,6 +15,7 @@
        cents, plus the photo file paths, for a later re-import) and a plain PDF history of the house.
    Plain node: db, bucket and the email sender are injected, so it is tested without a network (houseRetire.test.js). */
 const crypto = require('crypto');
+const { centsOf } = require('./paperTrail');
 
 const DAY_MS = 864e5;
 const RETIRE_DAYS = 90;
@@ -97,25 +98,50 @@ const TITLES = [['sel', 'Selections'], ['selm', 'Selection prices'], ['selok', '
   ['inv', 'Invoices'], ['pmts', 'Payments'], ['draws', 'Payment stages'], ['costs', 'Costs'], ['items', 'Notes and photos'],
   ['logs', 'Daily logs'], ['bk', 'Bookings'], ['docs', 'Documents'], ['hist', 'Money history']];
 const SKIP = ['bkho', 'itemho', 'claims', 'mail'];   /* copies and internals: in the JSON, not the reading copy */
-function rowText(rec) {
+/* #513: the amount on a row, read the way the app reads it: the cents twin when there is one, else the dollars. Whole-cents twins
+   are off by default, so this PDF listed most invoices and payments with no amount at all, a voided payment looked like a
+   live one, and a contract left out its signed changes. */
+const live = (p) => !!p && !p.voidedAt;
+const sum = (list, key) => (list || []).reduce((n, x) => n + (centsOf(x || {}, key) || 0), 0);
+const signed = (c) => (c < 0 ? fmtCents(-c) + ' credit' : fmtCents(c));
+function moneyText(coll, x) {
+  if (coll === 'inv') {
+    const total = centsOf(x, 'total'); if (!Number.isInteger(total)) return '';
+    const paid = sum((x.payments || []).filter(live), 'amount'), over = paid - Math.max(0, total);
+    if (x.status === 'void' || x.status === 'draft' || !paid) return signed(total);
+    return [signed(total), 'paid ' + fmtCents(paid), 'balance ' + fmtCents(Math.max(0, total - paid)), over > 0 ? 'homeowner credit ' + fmtCents(over) : ''].filter(Boolean).join(', ');
+  }
+  if (coll === 'costs') {
+    if (x.rt === 'line') return 'budget ' + fmtCents(centsOf(x, 'budget') || 0);
+    const c = centsOf(x, 'amount') || 0;
+    return x.kind === 'spent' ? 'paid ' + fmtCents(c) : 'contract ' + fmtCents(c + sum(x.adds, 'amount'));
+  }
+  if (coll === 'hist') return Number.isInteger(x.amountC) ? signed(x.amountC) : '';
+  const k = ['amount', 'price', 'total'].find(n => Number.isInteger(x[n + 'C']) || (x[n] != null && x[n] !== '' && isFinite(Number(x[n]))));
+  return k ? signed(centsOf(x, k)) : '';
+}
+function rowText(rec, coll) {
   const x = rec && rec.data && typeof rec.data === 'object' ? (rec.data.data && typeof rec.data.data === 'object' ? rec.data.data : rec.data) : {};
   const name = [x.title, x.item, x.cap, x.text, x.n, x.name, x.label, x.trade, x.kind].find(v => typeof v === 'string' && v.trim()) || '';
   const label = [x.no != null && x.no !== '' ? String(x.no) : '', name].filter(Boolean).join(' ') || rec.id;
-  const money = ['amountC', 'totalC', 'priceC', 'paidC'].filter(k => Number.isInteger(x[k])).map(k => fmtCents(x[k]))[0] || '';
+  const money = moneyText(coll, x);
   const when = dayOf(x.date) || dayOf(x.t) || dayOf(x.at) || dayOf(x.decidedAt) || '';
-  return [when, String(label), x.status ? String(x.status) : '', money, x.approvedBy ? 'by ' + x.approvedBy : ''].filter(Boolean).join(' - ');
+  return [when, String(label), x.status ? String(x.status) : '', coll === 'costs' && x.payee ? String(x.payee) : '', money, x.voidedAt && x.status !== 'void' ? 'voided, not counted' : '', x.approvedBy ? 'by ' + x.approvedBy : ''].filter(Boolean).join(' - ');
 }
 function historyLines(site, records, photos, now) {
   const m = site.meta || {}; const L = [];
   L.push([m.city, 'Made ' + dayOf(now)].filter(Boolean).join(' - '));
   L.push('Builder copy. Everything on this house, with the money. Not for the homeowner.');
-  if (Number.isInteger(m.contractC)) L.push('Contract: ' + fmtCents(m.contractC));
+  /* the contract total lives in the builders-only site-private record since 2.581.0, no longer on the house */
+  const priv = ((records.docs || []).find(r => r.id === 'site-private') || { data: {} }).data || {};
+  const contract = [(priv.data || {}).contractC, m.contractC].find(Number.isInteger);
+  if (contract != null) L.push('Contract: ' + fmtCents(contract));
   const order = TITLES.map(t => t[0]).concat(Object.keys(records).filter(c => !TITLES.some(t => t[0] === c) && SKIP.indexOf(c) < 0).sort());
   order.forEach(c => {
     const rows = records[c]; if (!rows || !rows.length) return;
     const t = (TITLES.find(x => x[0] === c) || [c, c])[1];
     L.push(''); L.push('## ' + t + ' (' + rows.length + ')');
-    rows.forEach(r => L.push(rowText(r)));
+    rows.forEach(r => L.push(rowText(r, c)));
   });
   L.push(''); L.push('## Photos and files (' + photos.length + ')');
   L.push('The files themselves are not in this PDF. Their names are in the backup file.');

@@ -241,7 +241,10 @@ async function createPurchase(t, { payAccountId, expenseAccountId, vendorId, cus
       },
     }],
   }, requestId);
-  return j.Purchase.Id;
+  /* #513: what QuickBooks holds, read from its answer: a repeated requestid returns the first purchase, whatever this call asked */
+  const P = j.Purchase, total = Number(P.TotalAmt);
+  return { id: P.Id, amountC: P.TotalAmt != null && isFinite(total) ? Math.round(total * 100) : null,
+    vendorId: (P.EntityRef && P.EntityRef.value) || null, dateISO: P.TxnDate || null };
 }
 
 async function companyName(t) {

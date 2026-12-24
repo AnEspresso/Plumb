@@ -121,7 +121,7 @@ const to = (H, who) => H.emails.filter(m => m.to === who).map(m => m.text.split(
     const L = H.hist();
     assert.deepStrictEqual(kinds(L), ['sent:-40000', 'declined', 'sent:99', 'withdrawn'], JSON.stringify(kinds(L)));
     assert.strictEqual(L[1].note, 'Not this one'); assert.strictEqual(L[1].by, 'uH'); assert.strictEqual(L[1].byName, 'Ana Ruiz');
-    assert.deepStrictEqual(to(H, 'dean@b.test'), ['Dean Walsh sent change order 3 for −$400.00 on 12 Oak St.', 'Ana Ruiz declined change order 3 on 12 Oak St.', 'Dean Walsh sent change order 4 for $0.99 on 12 Oak St.', 'Dean Walsh withdrawn change order 4 on 12 Oak St.']);
+    assert.deepStrictEqual(to(H, 'dean@b.test'), ['Dean Walsh sent change order 3 for a $400.00 credit on 12 Oak St.', 'Ana Ruiz declined change order 3 on 12 Oak St.', 'Dean Walsh sent change order 4 for $0.99 on 12 Oak St.', 'Dean Walsh withdrawn change order 4 on 12 Oak St.']);
   }
   /* ── 4 · a change order whose amount does not match its kind: never checked, a "needs a check" line, no receipt ── */
   {
