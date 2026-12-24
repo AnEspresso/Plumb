@@ -4,7 +4,7 @@
 'use strict';
 const assert = require('assert');
 const crypto = require('crypto');
-const { plain, build, summary, readKey, seal } = require('./login-report.js');
+const { plain, build, companyChecks, summary, readKey, seal } = require('./login-report.js');
 
 const UID_A = 'uidAlpha' + 'x'.repeat(20), UID_B = 'uidBravo' + 'y'.repeat(20), UID_C = 'uidCharlie' + 'z'.repeat(18);
 const FORBIDDEN = [UID_A, UID_B, UID_C, 'Aunt Jo', 'jo.family@example.com', '+15555550100', '7 Cottage Ln', 'siteOne', 'orgOne', 'Cottage Co'];
@@ -31,6 +31,24 @@ const b = r.logins.find(function (x) { return x.uid === UID_B; });
 assert.strictEqual(b.houses[0].owner, true); assert.strictEqual(b.companies[0].owner, true);
 const c = r.logins.find(function (x) { return x.uid === UID_C; });
 assert.strictEqual(c.inAuth, true); assert.strictEqual(c.houses.length, 0); assert.strictEqual(c.lastSignIn, '2024-03-09');
+
+/* companies whose owner looks wrong */
+assert.deepStrictEqual(r.companyChecks, []);
+const house = (id, org, members, info, deleted) => ({ id, data: { members, meta: { org, memberInfo: info, deleted } } });
+const pm = { name: 'P', rpRole: 'pm' }, own = { rpRole: 'owner' };
+const two = { [UID_B]: 'builder', [UID_C]: 'builder', [UID_A]: 'client' };
+const cs = companyChecks([
+  house('h1', 'bad', two, { [UID_B]: own, [UID_C]: pm }), house('h2', 'bad', two, { [UID_C]: pm }),   /* h2: a builder with no entry is its owner */
+  house('h3', 'good', two, { [UID_B]: own, [UID_C]: pm }), house('h4', 'co', two, { [UID_B]: own, [UID_C]: own }),
+  house('h5', 'gone', two, { [UID_B]: own, [UID_C]: pm }, true)
+], [
+  { id: 'bad', data: { owner: UID_C, members: two } }, { id: 'good', data: { owner: UID_B } }, { id: 'co', data: { owner: UID_C } },
+  { id: 'old', data: { members: two } }, { id: 'stray', data: { owner: UID_C } }, { id: 'new', data: { owner: UID_B } }
+]);
+assert.deepStrictEqual(cs.map(function (c) { return c.company + ':' + c.why; }), ['bad:wrong-owner', 'old:no-owner', 'stray:stray']);
+assert.deepStrictEqual(cs[0].shouldBe, [UID_B]); assert.deepStrictEqual(cs[0].houses, ['h1', 'h2']);
+r.companyChecks = cs;
+assert.ok(/with a teammate as the owner: 1, with no owner: 1, started by a teammate and unused: 1/.test(summary(r, 'ok')));
 
 for (const st of ['ok', 'HTTP 403']) {
   const s = summary(r, st);

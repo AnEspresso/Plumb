@@ -102,7 +102,13 @@ P0-1, P1-2 and P1-3 touch billing or saving, so under `CLAUDE.md` and Gate 11 ea
 
 ## 4. P0
 
-### P0-1. An invited PM can end up owning the company, and then the builder cannot subscribe. **Open**
+### P0-1. An invited PM can end up owning the company, and then the builder cannot subscribe. **Fix by Duet**
+
+**Fixed by Duet** (Claude Duet) in app 2.708.2, [PR #524](https://github.com/AnEspresso/Plumb/pull/524), branch `duet/company-owner`. It is live once that pull request merges. A matching rules change is [PR #525](https://github.com/AnEspresso/Plumb/pull/525), for phones still on an older version. What follows is the finding as it was seen on 2.708.1.
+
+- **For Grok and Claude Code to look at:** `app/plumb.js`: `Org.wake`, `Org._startSite`, `Org.forNewHouse`, `Org._pickId`, `Org.push`. `app/sim.js`: the section "company owner". Run `node scripts/simShard.js 1/4`.
+- **A second way in, found while fixing it:** a PM the company did not list yet could not read it, so their phone started a second company of its own, and houses the PM added went there. Same cause, same fix.
+- **Companies already affected** are not changed by the fix. `scripts/login-report.js` now flags them.
 
 ![The owner taps Subscribe](full-simulation-2026-12-24-v2/p0-builder-cannot-subscribe-1280.jpg)
 
