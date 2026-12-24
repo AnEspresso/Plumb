@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+/* The public pages state facts the app can prove (#507).
+ *
+ * Why: on a phone the budget table hid the Contracted column, so "Paid $0.00, Remaining $300.00" read like broken math. The same
+ * audit found pages that disagreed with the app and with each other: "How it works" said a homeowner sees no invoices, the
+ * homeowner page showed a 7 character code (real ones have 10) and promised photo alerts the app does not send, and the pictures
+ * carried typed-in dates that go stale. A fact written on a page has no link to the code that makes it true, so nothing complained.
+ * Each check here reads the fact from the app or server source and asks the page to match it.
+ *
+ * What a visitor can see at 390px and 1280px (all four figures, Sign in, no sideways scroll) is measured in scripts/siteScroll.js.
+ * Run: node scripts/harness-tests/siteFacts.test.js
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..');
+const has = (f) => fs.existsSync(path.join(ROOT, f));
+const read = (f) => (has(f) ? fs.readFileSync(path.join(ROOT, f), 'utf8') : '');
+let fails = 0;
+const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) { fails++; if (extra) console.log('       ' + extra); } };
+
+const strip = (h) => h.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>|<svg[\s\S]*?<\/svg>/g, '');
+const words = (h) => strip(h).replace(/<head>[\s\S]*?<\/head>/, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+const APP = read('app/plumb.js');
+const HOME = read('index.html'), HOW = read('pitch-a.html'), HO = read('homeowners.html'), SWITCH = read('switch.html'), PRIV = read('app/privacy.html');
+const PAGES = ['index.html', 'pitch-a.html', 'homeowners.html', 'switch.html', '404.html'];
+
+/* ── money: the pictures use the Example house, so every figure comes from the Example's own cost lines ── */
+const block = /\n    p2:\[\n([\s\S]*?)\n    \],/.exec(APP);
+t('the Example budget for 288 Calderwood Ln is where this test looks for it (app/plumb.js costs p2)', !!block);
+const costs = block ? new Function('D', 'return [' + block[1] + '\n]')(864e5) : [];
+const usd = (n) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const line = (id) => {
+  const sum = (kind) => costs.filter((c) => c.rt === 'actual' && c.lineId === id && c.kind === kind).reduce((n, c) => n + c.amount, 0);
+  const budget = (costs.find((c) => c.id === id) || {}).budget, contracted = sum('committed'), paid = sum('spent');
+  return { budget, contracted, paid, left: budget - Math.max(contracted, paid) }; /* the app: budgetLeft = budget - exposure */
+};
+/* the app's own functions, run on two lines (contract larger, then paid larger), so the check holds whatever way they are written */
+const fn = (n) => (new RegExp('^function ' + n + '\\([^\\n]*\\}', 'm').exec(APP) || [''])[0];
+const left = new Function(['toC', 'fromC', 'budgetLeft'].map(fn).join('\n') + '\nreturn budgetLeft;')();
+t('the app still counts what is left as budget minus the larger of contracted or paid', left({ budget: 1000.1, exposure: 600.05 }) === 400.05 && left({ budget: 1000, exposure: 1200.5 }) === -200.5 && /exposure\+=Math\.max\(s,pd\)/.test(APP));
+
+const table = (/<section class="sp led">[\s\S]*?<\/section>/.exec(HOME) || [''])[0];
+const cells = (html, tag) => [...html.matchAll(new RegExp('<' + tag + '\\b([^>]*)>([\\s\\S]*?)</' + tag + '>', 'g'))].map((m) => ({ attr: m[1], text: m[2].replace(/<[^>]+>/g, '').trim() }));
+const heads = cells(table, 'th').map((c) => c.text);
+t('the budget table heads are Budget, Contracted, Paid, Budget left', ['Budget', 'Contracted', 'Paid', 'Budget left'].every((h) => heads.includes(h)) && !heads.includes('Remaining'), heads.join(' | '));
+const rows = [...table.matchAll(/<tr>((?:(?!<\/tr>)[\s\S])*?<td[\s\S]*?)<\/tr>/g)].map((m) => cells(m[1], 'td').concat(cells(m[1], 'th').map((c) => Object.assign(c, { name: 1 }))));
+const LINES = { Foundation: 'b3', Framing: 'b4', Plumbing: 'b8', HVAC: 'b10', Electrical: 'b9' };
+t('the budget table has the five lines', rows.length === 5, String(rows.length));
+rows.forEach((r) => {
+  const name = (r.find((c) => c.name) || r[0]).text, x = line(LINES[name]);
+  const want = x.budget == null ? [] : [usd(x.budget), usd(x.contracted), usd(x.paid), x.left < 0 ? usd(-x.left) + ' over' : usd(x.left)];
+  const got = r.filter((c) => !c.name && c.text !== name).map((c) => c.text);
+  t('table: ' + name + ' shows the Example figures and they add up', got.join(' ') === want.join(' '), 'page ' + got.join(' ') + ' / app ' + want.join(' '));
+  const labels = r.filter((c) => !c.name).map((c) => (/data-l="([^"]+)"/.exec(c.attr) || [])[1]);
+  t('table: ' + name + ' names each figure for a phone, and hides none', labels.join('|') === 'Budget|Contracted|Paid|Budget left' && !r.some((c) => /\bhide\b/.test(c.attr)), labels.join('|'));
+});
+
+const total = (kind) => costs.filter((c) => c.kind === kind).reduce((n, c) => n + c.amount, 0);
+const budget = costs.filter((c) => c.rt === 'line').reduce((n, c) => n + c.budget, 0);
+const inv = /id:'inv_p2_1'[\s\S]*?total:(\d+)[\s\S]*?payments:\[([^\]]*)\]/.exec(APP) || ['', '0', ''];
+const paidInv = [...inv[2].matchAll(/amount:(\d+)/g)].reduce((n, m) => n + Number(m[1]), 0);
+const howText = words(HOW);
+[['budget', budget], ['contracted', total('committed')], ['paid out', total('spent')], ['invoiced', Number(inv[1])], ['paid on invoices', paidInv], ['due', Number(inv[1]) - paidInv]].forEach(([k, n]) =>
+  t('How it works: the money picture shows the Example\'s ' + k + ' (' + usd(n) + ')', new RegExp(usd(n).replace(/[$.]/g, '\\$&') + ' ' + k).test(howText)));
+
+/* ── dates: none is typed into a picture. Each carries data-when, workdays from today, and dates.js fills it in ── */
+const DAY = /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}\b(?!:)/;
+const loose = (html) => { const m = DAY.exec(words(html.replace(/<(\w+)\b[^>]*\bdata-when="[^"]*"[^>]*>[^<]*<\/\1>/g, ' '))); return m && m[0]; };
+['index.html', 'pitch-a.html', 'homeowners.html'].forEach((f) => t(f + ': no typed-in calendar date outside data-when', !loose(read(f)), loose(read(f)) || ''));
+t('that rule catches the line the page had', loose('<body><p>Birmingham · Printed Dec 23</p></body>') === 'Dec 23');
+const parts = /elevation-parts:start \*\/([\s\S]*?)\/\* elevation-parts:end/.exec(HOME);
+const rec = parts ? new Function(parts[1] + '\nreturn parts')() : {};
+const typed = Object.values(rec).filter((r) => Object.values(r).some((v) => DAY.test(String(v))) && !r.when);
+t('the record under the drawing gives its dates as workdays from today', Object.keys(rec).length === 5 && !typed.length, JSON.stringify(typed.map((r) => r.c)));
+t('dates.js is in the repo and in the site build', has('dates.js') && /ROOT_FILES=\([^)]*\bdates\.js\b/.test(read('scripts/build-site.sh')));
+if (has('dates.js')) {
+  const D = require('../../dates.js');
+  const thu = new Date(2026, 11, 24, 9), mon = new Date(2027, 0, 4, 9), sat = new Date(2027, 0, 2, 9);
+  t('dates.js: today, and a run of workdays that skips the weekend', D.text('0', '', thu) === 'Dec 24' && D.text('-3:0', '', thu) === 'Dec 21 – Dec 24' && D.text('12:14', '', thu) === 'Jan 11 – Jan 13');
+  t('dates.js: the first Monday of January reaches back into December', D.text('-2', '', mon) === 'Dec 31' && D.text('-2', 'day', mon) === 'Thu, Dec 31');
+  t('dates.js: opened on a Saturday, yesterday\'s work is Friday', D.text('-1', '', sat) === 'Jan 1' && D.text('1', '', sat) === 'Jan 4');
+  t('dates.js: a printed sheet carries the year, as the app prints it', D.text('0', 'year', mon) === 'Jan 4, 2027');
+  t('dates.js: Spanish puts the day first, as the packet page does', D.text('-3:0', '', thu, 'es') === '21 dic – 24 dic');
+}
+['index.html', 'pitch-a.html'].forEach((f) => t(f + ' loads dates.js', /<script src="\/?dates\.js/.test(read(f))));
+
+/* ── who sees what: How it works and the home page tell one story, the app's ── */
+const view = (role) => { const m = new RegExp('<h3>' + role + '</h3>([\\s\\S]*?)</div>').exec(HOW); return m ? words('<body>' + m[1] + '</body>') : ''; };
+const pm = (/\n\s*pm:\{([^}]*)\}/.exec(APP) || ['', ''])[1];
+t('How it works: a homeowner sees their own invoices (the app shows them)', /clientCostsHTML/.test(APP) && /own invoices/i.test(view('Homeowner')) && !/No invoices/i.test(view('Homeowner')), view('Homeowner'));
+t('How it works: a project manager sees budget and costs, not invoices, by default', /moneyJob:1/.test(pm) && /moneyCo:0/.test(pm) && /budget/i.test(view('Project manager')) && !/Not the money/i.test(view('Project manager')), view('Project manager'));
+t('How it works no longer sells early access', !/early access/i.test(HOW));
+
+/* ── the homeowner page ── */
+const codeLen = Number((/function genInviteCode\(\)\{const a=new Uint8Array\((\d+)\)/.exec(APP) || [])[1]);
+t('the invite code on the homeowner page is as long as a real one', codeLen > 0 && new RegExp('PB-X{' + codeLen + '}(?!X)').test(HO), 'real codes have ' + codeLen);
+t('the homeowner page promises only alerts the app sends (no photo alert exists)', !/New photos/i.test(words(HO)) && !/aud:'client',title:'New photo/i.test(APP));
+
+/* ── the switch page: nothing about Buildertrend that its own help pages contradict ── */
+t('the switch page does not say Buildertrend needs a connection (its help pages say daily logs and the time clock work offline)', !/Needs a connection/i.test(words(SWITCH)));
+
+/* ── privacy: outside companies and how long a closed account\'s houses stay ── */
+t('the Privacy Policy names Stripe, which the server calls for plans', /api\.stripe\.com/.test(read('functions/lib/stripe.js')) && /\bStripe\b/.test(PRIV));
+const keep = Number((/RETIRE_DAYS\s*=\s*(\d+)/.exec(read('functions/lib/houseRetire.js')) || [])[1]);
+t('the Privacy Policy gives the days a closed account\'s houses stay readable', keep > 0 && PRIV.includes(keep + ' days'), 'server keeps them ' + keep + ' days');
+
+/* ── one price, one set of pages ── */
+const price = (/The price is (\$\d+) a month per builder/.exec(read('app/terms.html')) || [])[1];
+PAGES.forEach((f) => { const wrong = [...words(read(f)).matchAll(/(\$\d+)(?=\s*(?:a month|\/month))/g)].filter((m) => m[1] !== price); t(f + ': any monthly price is the one in the Terms (' + price + ')', !!price && !wrong.length, wrong.map((m) => m[0]).join(' ')); });
+t('the second copy of the home page (pitch-b.html) is gone', !has('pitch-b.html') && !/pitch-b/.test(read('scripts/build-site.sh')));
+const links = (f) => [...(/<footer[\s\S]*?<\/footer>/.exec(read(f)) || [''])[0].matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => h !== '#top' && h !== '/');
+PAGES.forEach((f) => t(f + ': the footer has the same links as the home page', links(f).join(' ') === links('index.html').join(' '), links(f).join(' ')));
+
+if (fails) { console.log('\n' + fails + ' check(s) failed'); process.exit(1); }
+console.log('\nall site fact checks passed');

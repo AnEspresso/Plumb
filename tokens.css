@@ -10,6 +10,8 @@
   --paper:#F2EEE6; --surface:#FBF9F4; --surface-2:#F7F3EB;
   --ink:#1B1916; --ink-2:#5C564C; --ink-3:#5C554A;
   --line:#E4DDD0; --line-2:#EDE7DB;
+  /* The website's stone band and hairline (the home page and the pages around it) */
+  --stone:#E2DACB; --rule:#CFC6B5;
   /* Brand accents: fills and borders only */
   --oak:#B0895A; --oak-soft:#CDB48C; --clay:#B0604A; --sage:#6F7B58;
   /* Text versions of the accents, 4.5:1 or better on paper and on the packet page paper */
@@ -23,6 +25,7 @@
   /* Shape and touch */
   --r-sm:10px; --r:16px; --r-lg:24px; --r-btn:12px;
   --tap:48px;
+  --m:clamp(22px,4.45vw,72px); /* the website's page margin */
 
   /* Elevation */
   --shadow:0 1px 2px rgba(27,25,22,.04),0 8px 24px rgba(27,25,22,.05);

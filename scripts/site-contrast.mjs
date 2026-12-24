@@ -96,9 +96,7 @@ async function main() {
   for (const p of pages) {
     const sheets = localSheets(fs.readFileSync(path.join(dir, p), 'utf8'), p, dir);
     for (const s of sheets) if (!fs.existsSync(path.join(dir, s))) fail(p + ' links ' + s + ' but the build did not copy it');
-    /* the one redirect-only page has no styles */
-    const own = p === '/pitch-b.html';
-    if (!own && !sheets.includes('/tokens.css')) fail(p + ' does not reach /tokens.css (link it, or load site.css, which imports it)');
+    if (!sheets.includes('/tokens.css')) fail(p + ' does not reach /tokens.css (link it, or load site.css, which imports it)');
   }
 
   const puppeteer = require('puppeteer');

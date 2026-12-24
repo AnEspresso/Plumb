@@ -10,7 +10,7 @@ SitePlumb is live at [siteplumb.com](https://siteplumb.com), with the app at [si
 
 ## What's in this repo
 
-- `index.html`, `homeowners.html`, `switch.html`, `pitch-a.html`, `site.css`, `img/` are the marketing site.
+- `index.html`, `homeowners.html`, `switch.html`, `pitch-a.html`, `404.html`, `site.css`, `phone.css` (the phone pictures), `dates.js` (the dates in the pictures, worked out from today) and `img/` are the marketing site.
 - `app/` is the app: a single page, `plumb.html` (the site build serves it as `/app/index.html`; there is no committed copy), its styles `plumb.css`, its code `plumb.js`, the guest packet page `p.html`, `sw.js`, `manifest.json`, privacy and terms, and tour audio. `sim.js` and `qa.js` are its tests.
 - `functions/` holds the Cloud Functions; `firestore.rules` and `storage.rules` are the security rules.
 - `scripts/` holds walk, QA and maintenance scripts. `.github/workflows/` holds CI.

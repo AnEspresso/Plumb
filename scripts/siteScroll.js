@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-/* No sideways scroll on a phone: build the public site, open every published page at 390px wide in real Chrome
- * (puppeteer, pinned in package.json) and fail if the page is wider than the screen.
+/* No sideways scroll: build the public site, open every published page in real Chrome (puppeteer, pinned in package.json)
+ * at 390px (a phone) and 1280px (a desktop) and fail if the page is wider than the screen.
+ * Every website page must show Sign in at the top at both sizes, big enough to tap (#507: a phone had it only in the footer).
+ * The home page budget table must show all four figures of every line at both sizes, each with its name in view on a phone, and
+ * none cut off (#507: a phone hid Contracted, so Paid $0.00 beside Remaining $300.00 read like broken math).
  * The home page main button (.hero-cta .btn) must also end inside the first 390x844 screen (audit S12).
  * The home page drawing must show whole on a phone and a desktop: the oak, the family and the house, with every number on it at
  * least 48px to tap and changing the record below it (#490: the first phone version cut the family and both ends of the house off).
@@ -23,6 +26,7 @@ const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const WIDTH = 390;
 const HEIGHT = 844;
+const DESKTOP = [1280, 800];
 const SKIP = new Set(['app/index.html', 'app/plumb.html', 'app/p.html']);
 
 function pagesIn(dir, base) {
@@ -79,6 +83,34 @@ function measureDrawing() {
   return bad;
 }
 
+/* Runs in the page: can a visitor see and tap Sign in at the top without scrolling? */
+function measureSignIn() {
+  const seen = [...document.querySelectorAll('header a[href="/app/"]')].filter((a) => /sign in/i.test(a.textContent) && a.getClientRects().length).map((a) => a.getBoundingClientRect());
+  if (!seen.length) return 'no Sign in at the top';
+  const r = seen[0], hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return 'Sign in is off the screen';
+  if (r.width < 48 || r.height < 48) return 'Sign in is ' + Math.round(r.width) + 'x' + Math.round(r.height) + ', under 48px';
+  return hit && hit.closest('a[href="/app/"]') ? '' : 'Sign in is covered';
+}
+
+/* Runs in the page: what a visitor sees of the budget table, and whether budget minus the larger of contracted or paid is what is left. */
+function measureMoney() {
+  const bad = [], cents = (s) => Math.round(Number(s.replace(/[^0-9.]/g, '')) * 100);
+  const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && r.left >= 0 && r.right <= document.documentElement.clientWidth && getComputedStyle(e).visibility !== 'hidden'; };
+  const heads = [...document.querySelectorAll('.led thead th')], rows = [...document.querySelectorAll('.led tbody tr')];
+  if (!rows.length) return ['the budget table is missing'];
+  const headed = heads.length > 1 && heads.every(shown);
+  for (const tr of rows) {
+    const name = tr.children[0].firstChild.textContent, td = [...tr.children].slice(1);
+    const hidden = td.filter((e) => !shown(e)).length;
+    if (td.length !== 4 || hidden) { bad.push(name + ' shows ' + (td.length - hidden) + ' of 4 figures'); continue; }
+    if (!headed) td.forEach((e) => { const l = getComputedStyle(e, '::before').content; if (!/Budget|Contracted|Paid/.test(l)) bad.push(name + ': ' + e.textContent + ' has no name beside it'); });
+    const [budget, contracted, paid] = td.map((e) => cents(e.textContent)), last = td[3].textContent, left = /over/.test(last) ? -cents(last) : cents(last);
+    if (left !== budget - Math.max(contracted, paid)) bad.push(name + ' does not add up');
+  }
+  return bad;
+}
+
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-scroll-'));
   const site = path.join(tmp, '_site');
@@ -103,6 +135,14 @@ function measureDrawing() {
       const ok = w <= WIDTH;
       console.log((ok ? 'ok   ' : 'FAIL ') + p + ' is ' + w + 'px wide at ' + WIDTH + 'px' + (ok ? '' : ' (' + (w - WIDTH) + 'px of sideways scroll)'));
       if (!ok) fails++;
+      const say = (good, line) => { console.log((good ? 'ok   ' : 'FAIL ') + p + ' ' + line); if (!good) fails++; };
+      for (const [vw, vh, mobile] of [[...DESKTOP, false], [WIDTH, HEIGHT, true]]) {
+        await page.setViewport({ width: vw, height: vh, deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile });
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+        say(wide <= vw, 'is ' + wide + 'px wide on a ' + vw + 'x' + vh + ' screen');
+        if (!p.startsWith('app/')) { const m = await page.evaluate(measureSignIn); say(!m, (m || 'shows Sign in at the top') + ' on a ' + vw + 'x' + vh + ' screen'); }
+        if (p === 'index.html') { const m = await page.evaluate(measureMoney); say(!m.length, 'budget table on a ' + vw + 'x' + vh + ' screen ' + (m.length ? m.join('; ') : 'shows every figure with its name, and they add up')); }
+      }
       if (p === 'index.html') {
         /* S12: the main button of the home page sits inside the first screen, no scrolling: a 390x844 phone and a 1440x900 desktop */
         for (const [w, h, mobile] of [[WIDTH, HEIGHT, true], [1440, 900, false]]) {
@@ -125,6 +165,6 @@ function measureDrawing() {
     server.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
-  if (fails) { console.log('\n' + fails + ' page(s) scroll sideways at ' + WIDTH + 'px'); process.exit(1); }
-  console.log('\nall ' + pages.length + ' pages fit a ' + WIDTH + 'px phone');
+  if (fails) { console.log('\n' + fails + ' check(s) failed'); process.exit(1); }
+  console.log('\nall ' + pages.length + ' pages fit a ' + WIDTH + 'px phone and a ' + DESKTOP[0] + 'px desktop');
 })().catch((e) => { console.log('FAIL ' + (e && e.message)); process.exit(1); });
