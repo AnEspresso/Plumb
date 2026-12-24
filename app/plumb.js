@@ -4,7 +4,7 @@
  * as plain text in here: write <\/script>. */
 /* @block app */
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.703.6 - Packet answers, photos and questions survive a weak signal';   /* 12/24: 2.703.6: Packet answers, photos and questions survive a weak signal. 12/24: 2.703.5: Approving an invoice on a weak signal no longer stays stuck on Saving. 12/24: 2.703.4: Fix desktop role bleed and double-counted homeowner concern. 12/23: 2.703.3: The guided tour text for the doors, the packet, the rest of this house and Company now matches the approved wording. 12/23: 2.703.2: Open counts and needs-your-OK heads read in ink, clay stays for blocked or overdue. 12/23: 2.703.1: The app code now sits in its own file next to the page and is saved for offline with it, so the app works the same as before and changes land faster. 12/23: 2.703.0: Remind trade: one tap texts a trade their open items. 12/23: 2.702.0: Print a punch sign-off sheet from Open items for closing day. 12/23: 2.701.2: Field Notes labels grouped as House log and Open items. 12/23: 2.701.1: The colors, type and corners of the app now sit in one file and are written once, so the screens look the same as before and changes land faster. 12/23: 2.701.0: Trades can switch their punch list page between English and Spanish. 12/23: 2.700.0: One photo control for Field Notes, and Leak and Damage get Done when and 3 photos. 12/22: 2.651.0: Trades mark punch items finished from their link or the app, and builders share a trade list. 12/22: 2.650.0: Punch list close-out in Field Notes, House issues, Needs you and the House Record. 12/22: 2.649.3: On the Example build, the top bar is one slim row on a phone with rounded square buttons, so more of the page shows. The Zoom setup link is in Settings. In the installed app, the strip behind the clock keeps the paper color.. 12/22: 2.649.2: On the Example build, the top bar now fits wider phones, so the Exit button is no longer cut off. 12/22: 2.649.1: Top of the installed app sits right under the status bar. 12/22: 2.649.0: A crew packet link with no signal says so in about 4 seconds instead of 20. 12/22: 2.648.0: Money table on a computer shows every line in full. 12/22: 2.647.0: Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons. 12/22: 2.646.0: The release note says Schedule, the one word the app uses. 12/22: 2.645.0: Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap. 12/22: 2.644.0: The status line comes and goes with the signal by itself, and a signed-in builder whose work is not syncing still sees Saved offline. 12/22: 2.643.0: One set of words for Schedule, Crews and Done, the status line shows only with no signal, plainer notification and QuickBooks words, crew selections say To be confirmed. 12/22: 2.642.0: Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone. 12/22: 2.641.0: Guided tour steps 6 to 9 say what the house sheet shows. 12/22: 2.640.0: Money More is grouped: Actions, Reports and This house, with a real switch. 12/22: 2.639.0: Clay is kept for blocked or overdue items, counts and waiting pills read in ink. 12/22: 2.638.0: Builders open every house on the house sheet, never the old four tab view. 12/21: 2.637.0: Cost report shows two figures across on a phone and the layout check catches anything cut off. 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.703.7 - Every money row adds up to the cent';   /* 12/24: 2.703.7: Money check (#508): a saved payment stage no longer doubles when its draft is opened again, payment stages and change orders are never counted as upgrades, a payment follows its contract to another budget line, costs on no line are in the cost report file, credits and overpaid invoices read as credits, and every total is added in whole cents. 12/24: 2.703.6: Packet answers, photos and questions survive a weak signal. 12/24: 2.703.5: Approving an invoice on a weak signal no longer stays stuck on Saving. 12/24: 2.703.4: Fix desktop role bleed and double-counted homeowner concern. 12/23: 2.703.3: The guided tour text for the doors, the packet, the rest of this house and Company now matches the approved wording. 12/23: 2.703.2: Open counts and needs-your-OK heads read in ink, clay stays for blocked or overdue. 12/23: 2.703.1: The app code now sits in its own file next to the page and is saved for offline with it, so the app works the same as before and changes land faster. 12/23: 2.703.0: Remind trade: one tap texts a trade their open items. 12/23: 2.702.0: Print a punch sign-off sheet from Open items for closing day. 12/23: 2.701.2: Field Notes labels grouped as House log and Open items. 12/23: 2.701.1: The colors, type and corners of the app now sit in one file and are written once, so the screens look the same as before and changes land faster. 12/23: 2.701.0: Trades can switch their punch list page between English and Spanish. 12/23: 2.700.0: One photo control for Field Notes, and Leak and Damage get Done when and 3 photos. 12/22: 2.651.0: Trades mark punch items finished from their link or the app, and builders share a trade list. 12/22: 2.650.0: Punch list close-out in Field Notes, House issues, Needs you and the House Record. 12/22: 2.649.3: On the Example build, the top bar is one slim row on a phone with rounded square buttons, so more of the page shows. The Zoom setup link is in Settings. In the installed app, the strip behind the clock keeps the paper color.. 12/22: 2.649.2: On the Example build, the top bar now fits wider phones, so the Exit button is no longer cut off. 12/22: 2.649.1: Top of the installed app sits right under the status bar. 12/22: 2.649.0: A crew packet link with no signal says so in about 4 seconds instead of 20. 12/22: 2.648.0: Money table on a computer shows every line in full. 12/22: 2.647.0: Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons. 12/22: 2.646.0: The release note says Schedule, the one word the app uses. 12/22: 2.645.0: Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap. 12/22: 2.644.0: The status line comes and goes with the signal by itself, and a signed-in builder whose work is not syncing still sees Saved offline. 12/22: 2.643.0: One set of words for Schedule, Crews and Done, the status line shows only with no signal, plainer notification and QuickBooks words, crew selections say To be confirmed. 12/22: 2.642.0: Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone. 12/22: 2.641.0: Guided tour steps 6 to 9 say what the house sheet shows. 12/22: 2.640.0: Money More is grouped: Actions, Reports and This house, with a real switch. 12/22: 2.639.0: Clay is kept for blocked or overdue items, counts and waiting pills read in ink. 12/22: 2.638.0: Builders open every house on the house sheet, never the old four tab view. 12/21: 2.637.0: Cost report shows two figures across on a phone and the layout check catches anything cut off. 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -24,8 +24,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800446400000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.703.6';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800450000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.703.7';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -1206,7 +1206,7 @@ const Data = {
   addCostActual(a){ const p=P(); p.costs=p.costs||[]; a.rt='actual'; p.costs.push(a); this.commit(); return a; },
   updateCost(id,patch){ const p=P(); const r=(p.costs||[]).find(x=>x.id===id); if(r){Object.assign(r,patch);costSetTwins(p,r,patch);} this.commit(); return r; },   // K2: the twins move with the amounts
   removeCost(id){ const p=P(); const r=(p.costs||[]).find(x=>x.id===id);
-    const gone=x=>x.id===id||!!(r&&r.rt==='line'&&x.rt==='actual'&&x.lineId===id);
+    const mine=r&&r.rt==='line'?costActuals(p,id):[];const gone=x=>x.id===id||mine.indexOf(x)>=0;   /* #508: the costs the line counts, the ones the confirm box named */
     try{(p.costs||[]).filter(gone).forEach(dropLocalPhotos);}catch(e){}
     p.costs=(p.costs||[]).filter(x=>!gone(x));
     this.commit(); },
@@ -6084,7 +6084,7 @@ function houseBudgetLine(cs){
 function houseMoneyLine(p){
   try{
     const b=billingSummary(p);
-    const contract=Number(b.contract)||0;   /* 2.487.0: max(selections, invoiced) when invoices bill missing items */
+    const contract=Number(b.owes)||0;   /* 2.487.0: max(selections, invoiced) when invoices bill missing items. #508: with invoiced change orders and stages, which owed and Paid already count (it read Paid $44,000.00 of $42,000.00 · owed $1,000.00) */
     const paid=Number(b.paid)||0;
     const left=Math.max(0,Number(b.out)||0);
     /* F-2: a builder without Invoices does not hold invoices: no Paid/owed line */
@@ -8914,7 +8914,7 @@ const Notify={
         const body=gaps.length+' answer'+(gaps.length===1?'':'s')+' still missing · '+d.label.toLowerCase();
         if(sx.role==='builder')this.push('swB:'+p.id+':'+sb.id+':'+day,'Specs '+(d.overdue?'overdue':'due soon')+' — '+site,sb.name+' · '+body,{pid:p.id,view:'schedule'});
         if(sx.role==='subs'&&sx.name===sb.name)this.push('swS:'+p.id+':'+sb.id+':'+day,'Your specs '+(d.overdue?'are overdue':'are due soon')+' — '+site,body,{pid:p.id,view:'schedule'});});
-      (p.invoices||[]).forEach(i=>{if(invOverdue(i)&&this._audMatch('biller',p))this.push('inv:'+i.id+':overdue','Invoice past due · '+site,i.no+' · '+fmtMoney(i.total)+' — past due '+invDueText(i.due),{pid:p.id,view:'invoices',id:i.id});});
+      (p.invoices||[]).forEach(i=>{if(invOverdue(i)&&this._audMatch('biller',p))this.push('inv:'+i.id+':overdue','Invoice past due · '+site,i.no+' · '+fmtMoney(i.total)+invLeftText(i)+' — past due '+invDueText(i.due),{pid:p.id,view:'invoices',id:i.id});});
       if(sx.role==='client'&&String(sx.site||'')===String(p.id)){
         (p.selections||[]).forEach(sl=>{
           if(sl.status==='installed')return;const hp=specStatus(sl).homeownerPending;if(!hp.length)return;
@@ -10191,24 +10191,12 @@ function openClientMoney(){_clientMoneyOpen=true;clientGo('specs');
 function clientStillToPayLine(n){n=Number(n)||0;return fmtMoney(Math.abs(n))+(n<-0.005?' credit':' still to pay');}
 function clientCostsHTML(p){
   const bs=billingSummary(p);const usd=n=>fmtMoney(Math.abs(n));
-  const loose=bs.paid-bs.invPaid;
   let ledger='<div class="sel-ledger">';
   ledger+='<div class="lr"><span>Upgrades &amp; overages</span><b class="up">+'+usd(bs.ups)+'</b></div>';
   if(bs.crs)ledger+='<div class="lr"><span>Credits</span><b class="cr">\u2212'+usd(bs.crs)+'</b></div>';
   ledger+='<div class="lr net"><span>Upgrades minus credits</span><b class="'+(bs.net<0?'cr':'')+'">'+(bs.net<0?'\u2212':'')+usd(bs.net)+'</b></div>';
-  ledger+=coLedgerHTML(bs,usd);
-  ledger+='<div class="lr"><span>Invoiced</span><b>'+usd(bs.billed)+'</b></div>';
-  if(bs.invPaid>0.005)ledger+='<div class="lr"><span>'+(loose>0.005?'Paid on invoices':'Paid')+'</span><b class="cr">\u2212'+usd(bs.invPaid)+'</b></div>';
-  if(Math.abs(bs.unbilled)>0.005||loose>0.005){
-    ledger+='<div class="lr"><span>Balance due on invoices</span><b>'+usd(bs.balanceDue)+'</b></div>';
-    if(Math.abs(bs.unbilled)>0.005)ledger+='<div class="lr"><span>Not yet invoiced</span><b class="'+(bs.unbilled<0?'cr':'up')+'">'+(bs.unbilled<0?'\u2212':'+')+usd(bs.unbilled)+'</b></div>';
-    if(loose>0.005)ledger+='<div class="lr"><span>Paid outside invoices</span><b class="cr">\u2212'+usd(loose)+'</b></div>';
-    /* Below $0 it is the homeowner's credit, shown as a positive amount (Agency 10/4). */
-    ledger+=bs.out<-0.005?'<div class="lr out"><span>Your credit</span><b class="cr">'+usd(bs.out)+'</b></div>'
-      :'<div class="lr out"><span>Still to pay</span><b>'+usd(bs.out)+'</b></div>';
-  }else{
-    ledger+='<div class="lr out"><span>Balance due</span><b class="'+(bs.balanceDue>0?'':'cr')+'">'+usd(bs.balanceDue)+'</b></div>';
-  }
+  ledger+=coLedgerHTML(bs,usd)+drawLedgerHTML(bs);
+  ledger+=owedRowsHTML(bs,{credit:'Your credit',owed:'Still to pay'});
   ledger+=orphanNoteHTML(bs);
   ledger+='</div>';
   try{ledger+=HIST.rowHTML(p);}catch(e){}   /* 2.498.0: History is one row right under the money card */
@@ -10238,7 +10226,7 @@ function clientCostsHTML(p){
 function allowanceMath(allowance,itemPrice,creditOn){
   const a=Number(allowance),c=(itemPrice==null||itemPrice==='')?NaN:Number(itemPrice);
   if(allowance==null||allowance===''||!isFinite(a)||!isFinite(c))return {over:0,under:0,credit:0,amount:0,priced:false};
-  const over=Math.max(0,c-a),under=Math.max(0,a-c),credit=creditOn===false?0:under;
+  const d=toC(c)-toC(a),over=fromC(Math.max(0,d)),under=fromC(Math.max(0,-d)),credit=creditOn===false?0:under;   /* #508: whole cents. 1000.10 less 999.99 was saved as 0.11000000000001364 */
   return {over,under,credit,amount:over>0?over:(credit>0?-credit:0),priced:true};
 }
 function chargeState(c){
@@ -10246,10 +10234,10 @@ function chargeState(c){
   /* R-1 PR 3: an invoiced allowance carries billed (what its invoices hold).
      The billed part always counts and is never re-billed; only the difference
      can wait (a positive one, until approved) or go on the next invoice. */
-  if(c.billed!=null&&c.gated){const billed=Number(c.billed)||0,delta=amount-billed;
+  if(c.billed!=null&&c.gated){const billed=Number(c.billed)||0,delta=fromC(toC(amount)-toC(billed));
     const waiting=delta>0.005&&!c.approved?delta:0;
     const state=waiting?'waiting':Math.abs(delta)<=0.005?'invoiced':delta<0?'credit':'approved';
-    return {amount,state,counts:!waiting,waiting,locked:false,counted:amount-waiting,billed,delta};}
+    return {amount,state,counts:!waiting,waiting,locked:false,counted:fromC(toC(amount)-toC(waiting)),billed,delta};}
   const invoiced=!!c.invoicedIn;
   const waiting=amount>0.005&&!!c.gated&&!c.approved&&!invoiced;
   const state=invoiced?'invoiced':waiting?'waiting':amount>0.005?(c.gated?'approved':'charge'):amount<-0.005?'credit':'none';
@@ -10261,7 +10249,7 @@ function chargeState(c){
    waiting; a credit or nothing never needs approval. */
 function chargeAfterEdit(c,nextAmount){
   const st=chargeState(c);const next=Number(nextAmount)||0;
-  if(st.locked)return {locked:true,amount:st.amount,delta:next-st.amount,resetApproval:false};
+  if(st.locked)return {locked:true,amount:st.amount,delta:fromC(toC(next)-toC(st.amount)),resetApproval:false};
   return {locked:false,amount:next,delta:0,resetApproval:!!(c&&c.gated)&&next>0.005&&Math.abs(next-st.amount)>0.005};
 }
 /* Selections: an allowance selection stores allowance, cost (the chosen item's
@@ -10275,8 +10263,8 @@ function selCharge(s,p,skipInv){const c={amount:Number(s&&s.price)||0,gated:selI
    whole price, so nothing is ever billed twice. */
 function selBilled(p,s,skipInv){
   if(!s||!s.invoicedIn)return null;let n=0,any=false;
-  ((p&&p.invoices)||[]).forEach(v=>{if(!v||v.status==='void'||(skipInv&&v.id===skipInv))return;(v.items||[]).forEach(it=>{if(it.selId!=null&&String(it.selId)===String(s.id)){n+=Number(it.amount)||0;any=true;}});});
-  if(any)return n;
+  ((p&&p.invoices)||[]).forEach(v=>{if(!v||v.status==='void'||(skipInv&&v.id===skipInv))return;(v.items||[]).forEach(it=>{if(it.selId!=null&&String(it.selId)===String(s.id)){n+=toC(it.amount);any=true;}});});
+  if(any)return fromC(n);
   return s.invoicedIn!==skipInv?(Number(s.price)||0):null;
 }
 /* An allowance can sit on more than one invoice (its charge, then each
@@ -10310,7 +10298,7 @@ function selReapproval(s,next,p){
 }
 function repriceAllowances(p){(p&&p.selections||[]).forEach(s=>{if(selIsAllowance(s)&&!s.invoicedIn&&!s.approved)s.price=selAllowanceAmount(s,p);});}
 /** @param {House} p @returns {{ups: number, crs: number}} */
-function _siteExtraCharges(p){let ups=0,crs=0;(p.invoices||[]).forEach(v=>{if(v&&(v.status==='void'||v.status==='draft'))return;((v&&v.items)||[]).forEach(it=>{if(it.selId||it.coId)return;const n=Number(it.amount)||0;if(n>0)ups+=n;else if(n<0)crs+=n;});});return {ups,crs};}   /* C-4: a line billing a change order (coId) is counted on the Change orders line, never in Upgrades & credits */
+function _siteExtraCharges(p){let ups=0,crs=0;(p.invoices||[]).forEach(v=>{if(v&&(v.status==='void'||v.status==='draft'))return;((v&&v.items)||[]).forEach(it=>{if(it.selId||it.coId||it.drawId)return;const n=toC(it.amount);if(n>0)ups+=n;else if(n<0)crs+=n;});});return {ups:fromC(ups),crs:fromC(crs)};}   /* C-4: a line billing a change order (coId) is counted on the Change orders line, never in Upgrades & credits. #508: nor is a payment stage (drawId): part of the contract is not an upgrade */
 /* C-4 (2.473.0): change orders are their own ledger line. Approved ones count once, here only;
    sent ones are "waiting on the homeowner" and count nowhere. Off (all zero, nothing read) unless the
    paper-trail switch is on and this phone may see change orders (builder with money, or the homeowner). */
@@ -10321,21 +10309,51 @@ function coLedger(p){const z={on:false,c:0,n:0,waiting:0};
     const M=cl?COH:CO;M.attach(p);z.on=true;
     M.list(p.id).forEach(r=>{const c=Number(r.amountC);if(r.status==='approved'&&Number.isInteger(c)){z.c+=c;z.n++;}else if(r.status==='sent')z.waiting++;});
   }catch(e){return {on:false,c:0,n:0,waiting:0};}return z;}
-function coLedgerHTML(bs,usd){if(!bs.coOn||!(bs.coN||bs.coWaiting))return '';
-  return '<div class="lr"><span>Change orders</span><b class="'+(bs.co<0?'cr':'up')+'">'+(bs.co<0?'\u2212':'+')+usd(bs.co)+'</b></div>'
-    +(bs.coWaiting?'<div class="lr"><span class="meta">'+bs.coWaiting+' waiting on the homeowner</span><b></b></div>':'');}
+function coLedgerHTML(bs,usd,cls){cls=cls||'lr';if(!(bs.coOn&&(bs.coN||bs.coWaiting))&&!bs.coBilled)return '';
+  const co=bs.coOn&&bs.coN?bs.co:bs.coBilled;   /* #508: the list is not on this phone (or not yet): what the invoices bill for them still shows */
+  return '<div class="'+cls+'"><span>Change orders</span><b class="'+(co<0?'cr':'up')+'">'+(co<0?'\u2212':'+')+usd(co)+'</b></div>'
+    /* #508: an approved change order is in no other figure until it is invoiced, so the card says how much is still to come */
+    +(Math.abs(bs.coUnbilled)>0.005?'<div class="'+cls+'"><span class="meta">'+notInvoicedText(bs.coUnbilled)+'</span><b></b></div>':'')
+    +(bs.coWaiting?'<div class="'+cls+'"><span class="meta">'+bs.coWaiting+' waiting on the homeowner</span><b></b></div>':'');}
+function notInvoicedText(n){return n<0?fmtMoney(-n)+' credit not yet invoiced':fmtMoney(n)+' not yet invoiced';}
+/* #508: payment stages on sent invoices, their own line under Upgrades minus credits so Invoiced can be added up. */
+function drawLedgerHTML(bs,cls){return bs.drawBilled>0.005?'<div class="'+(cls||'lr')+'"><span>Payment stages</span><b class="up">+'+fmtMoney(bs.drawBilled)+'</b></div>':'';}
+/* #508: from Invoiced down to what is owed, one set of rows for the homeowner's page and the builder's Selections card, so they
+   cannot drift. Each row is the one above it plus or minus its own amount. The short form (Paid, Balance due) is only for a
+   house where the balance due is all there is; money paid over an invoice, or a credit invoice, needs the long one. */
+function owedRowsHTML(bs,words){
+  const loose=fromC(toC(bs.paid)-toC(bs.invPaid)),un=bs.unbilled;const row=(l,v,c)=>'<div class="lr"><span>'+l+'</span><b class="'+(c||'')+'">'+v+'</b></div>';
+  let h=row('Invoiced',fmtMoney(bs.billed));
+  if(bs.invPaid>0.005)h+=row(loose>0.005?'Paid on invoices':'Paid','\u2212'+fmtMoney(bs.invPaid),'cr');
+  if(Math.abs(un)<=0.005&&loose<=0.005&&toC(bs.out)===toC(bs.balanceDue))
+    return h+'<div class="lr out"><span>Balance due</span><b class="'+(bs.balanceDue>0?'':'cr')+'">'+fmtMoney(bs.balanceDue)+'</b></div>';
+  h+=row('Balance due on invoices',fmtMoney(bs.balanceDue));
+  if(Math.abs(un)>0.005)h+=row('Not yet invoiced',(un<0?'\u2212':'+')+fmtMoney(Math.abs(un)),un<0?'cr':'up');
+  if(loose>0.005)h+=row('Paid outside invoices','\u2212'+fmtMoney(loose),'cr');
+  /* Below $0 it is the homeowner's credit, shown as a positive amount (Agency 10/4). */
+  return h+(bs.out<-0.005?'<div class="lr out"><span>'+words.credit+'</span><b class="cr">'+fmtMoney(-bs.out)+'</b></div>'
+    :'<div class="lr out"><span>'+words.owed+'</span><b>'+fmtMoney(bs.out)+'</b></div>');}
 /** @param {House} p @returns {{ups: number, crs: number, waiting: number}} */
-function siteCharges(p){let ups=0,crs=0,waiting=0;(p.selections||[]).forEach(s=>{const c=chargeState(selCharge(s,p));waiting+=c.waiting;const n=c.counted;if(n>0)ups+=n;else if(n<0)crs+=n;});const ex=_siteExtraCharges(p);return {ups:ups+ex.ups,crs:crs+ex.crs,waiting};}
+function siteCharges(p){let ups=0,crs=0,waiting=0;(p.selections||[]).forEach(s=>{const c=chargeState(selCharge(s,p));waiting+=toC(c.waiting);const n=toC(c.counted);if(n>0)ups+=n;else if(n<0)crs+=n;});const ex=_siteExtraCharges(p);return {ups:fromC(ups+toC(ex.ups)),crs:fromC(crs+toC(ex.crs)),waiting:fromC(waiting)};}
 /* 2.578.0 (break-it run 2, R1): a homeowner's money never disappears. A live payment on an invoice that was voided still
    counts as received (Paid, Total received, the homeowner's owed, the house record), and lists as "on void INV-001". */
 /** @param {House} p @returns {number} */
-function sitePaidTotal(p){const loose=fromC(sumC((p.payments||[]).filter(payLive).map(x=>Number(x.amount)||0)));const inv=(p.invoices||[]).filter(v=>!!v).reduce((a,v)=>a+invPaidAmt(v),0);return loose+inv;}
+function sitePaidTotal(p){return fromC(sumC((p.payments||[]).filter(payLive).map(x=>x.amount))+sumC((p.invoices||[]).filter(v=>!!v).map(invPaidAmt)));}
 /** @param {House} p @returns {number} */
 function voidInvPaid(p){return fromC(sumC((p&&p.invoices||[]).filter(v=>v&&v.status==='void').map(v=>toC(invPaidAmt(v)))));}
 function invPayOn(v){return (v&&v.status==='void'?'on void ':'')+((v&&(v.no||v.title))||'');}
+/* #508: the homeowner's money, added up once and in whole cents (integers, so no float noise in any sum). clientLedger and
+   billingSummary both read this; each used to add its own dollars. owes is everything the homeowner has been charged so far:
+   upgrades minus credits, plus invoiced change orders and payment stages. Paid of owes, less paid, is what is still owed.
+   2.487.0: invoices that bill selections no longer on the house are not a credit: the contract is the larger figure. */
+/** @param {House} p @returns {BillCents} */
+function billCents(p){
+  const live=(p.invoices||[]).filter(v=>v&&v.status!=='void'&&v.status!=='draft');const c=siteCharges(p);
+  const ups=toC(c.ups),crs=toC(c.crs),net=ups+crs,billed=sumC(live.map(v=>v.total)),invPaid=sumC(live.map(invPaidAmt)),paid=toC(sitePaidTotal(p));
+  const coB=toC(_coBilled(p)),drB=toC(_drawBilled(p)),base=billed-coB-drB,orphan=net<base&&_orphanBilled(p)>0,contract=orphan?base:net,owes=contract+coB+drB;
+  return {ups,crs,net,billed,invPaid,paid,coB,drB,base,orphan,contract,owes,out:owes-paid,waiting:toC(c.waiting)};}
 /** @param {House} p @returns {{ups: number, crs: number, net: number, paid: number, out: number}} */
-function clientLedger(p){const c=siteCharges(p);const net=c.ups+c.crs;const paid=sitePaidTotal(p);const coB=_coBilled(p);const base=(p.invoices||[]).filter(v=>v&&v.status!=='void'&&v.status!=='draft').reduce((a,v)=>a+(Number(v.total)||0),0)-coB;
-  const contract=(net-base<-0.005&&_orphanBilled(p)>0)?Math.max(net,base):net;return {ups:c.ups,crs:c.crs,net,paid,out:contract+coB-paid};}   /* 2.487.0: the same orphan-invoice rule as billingSummary (no change-order attach here) */
+function clientLedger(p){const b=billCents(p);return {ups:fromC(b.ups),crs:fromC(b.crs),net:fromC(b.net),paid:fromC(b.paid),out:fromC(b.out)};}   /* no change-order attach here */
 /* 2.487.0: live invoice lines that bill a selection no longer on this house. */
 /** @param {House} p @returns {number} */
 function _orphanBilled(p){const have={};(p.selections||[]).forEach(s=>{if(s&&s.id!=null)have[String(s.id)]=1;});let n=0;
@@ -10343,8 +10361,11 @@ function _orphanBilled(p){const have={};(p.selections||[]).forEach(s=>{if(s&&s.i
 const ORPHAN_INV_NOTE='Some invoices bill for items that were taken off this house.';   /* Agency's final words (10/22) */
 function orphanNoteHTML(bs,cls){return bs&&bs.orphan?'<div class="'+(cls||'lr')+' inv-orphan"><span>'+esc(ORPHAN_INV_NOTE)+'</span></div>':'';}
 /* 4c-2: the sum of invoice lines that bill a change order (coId) on live (sent, not void or draft) invoices, exact in cents. */
+/** @param {House} p @param {'coId'|'drawId'} [key] @returns {number} */
+function _coBilled(p,key){const k=key||'coId';return fromC(sumC([].concat.apply([],(p.invoices||[]).filter(v=>v&&v.status!=='void'&&v.status!=='draft').map(v=>(v.items||[]).filter(it=>it&&it[k]).map(it=>Number(it.amount)||0)))));}
+/* #508: the same for invoice lines that bill a payment stage (drawId). */
 /** @param {House} p @returns {number} */
-function _coBilled(p){return fromC(sumC([].concat.apply([],(p.invoices||[]).filter(v=>v&&v.status!=='void'&&v.status!=='draft').map(v=>(v.items||[]).filter(it=>it&&it.coId).map(it=>Number(it.amount)||0)))));}
+function _drawBilled(p){return _coBilled(p,'drawId');}
 /* 4c-2: approved change orders a builder can put on an invoice: each once, at its exact amount (credits negative).
    A change order already on another non-void invoice (draft included) is not offered again. Off with the switch. */
 function coBillable(p,editId){try{if(!p||(state.session||{}).role!=='builder'||!coLedger(p).on)return [];
@@ -10355,23 +10376,19 @@ function invToggleCo(id){_invDraft.coPicks=_invDraft.coPicks||{};_invDraft.coPic
    surfaces (selections ledger, ledger detail, Invoices modal, homeowner view)
    derive from this so they can never disagree. Vocabulary, fixed:
      Upgrades / Credits / Net change — what the upgrades cost
-     Invoiced / Not yet invoiced     — Net split by whether it's on an invoice (always: Net = Invoiced + Not-yet-invoiced)
-     Paid                            — everything received (loose payments + every non-void invoice payment)
+     Change orders / Payment stages  — invoiced ones are owed, on their own lines, never in Upgrades
+     Invoiced / Not yet invoiced     — always: Net + invoiced change orders + invoiced stages = Invoiced + Not yet invoiced
+     Paid                            — everything received (loose payments + every invoice payment)
      Balance due                     — unpaid balance on issued invoices (Invoiced − paid-on-invoices)
-     Outstanding                     — total still owed for upgrades (Net − Paid) ── */
+     Still owed / Still to pay       — Invoiced + Not yet invoiced − Paid ── */
 /** @param {House} p */
 function billingSummary(p){
-  const c=siteCharges(p);
-  const net=c.ups+c.crs;
-  const live=(p.invoices||[]).filter(v=>v&&v.status!=='void'&&v.status!=='draft');
-  const billed=live.reduce((a,v)=>a+(Number(v.total)||0),0);
-  const invPaid=live.reduce((a,v)=>a+invPaidAmt(v),0);
-  const paid=sitePaidTotal(p);
+  const b=billCents(p);
   const co=coLedger(p);   /* C-4: its own component; every existing figure above is untouched */
-  const coB=_coBilled(p);   /* 4c-2: invoiced change-order lines are owed, but are not "not yet invoiced" upgrades. Zero when no line has a coId. */
-  /* 2.487.0: invoices that bill selections no longer on the house are not a credit: no negative not-yet-invoiced, and the contract is the larger figure. */
-  const base=billed-coB;const orphan=net-base<-0.005&&_orphanBilled(p)>0;const contract=orphan?Math.max(net,base):net;
-  return {ups:c.ups,crs:c.crs,net,contract,orphan,billed,unbilled:orphan?0:net-base,invPaid,voidPaid:voidInvPaid(p),paid,balanceDue:Math.max(0,billed-invPaid),out:contract+coB-paid,coBilled:coB,waiting:c.waiting,coOn:co.on,co:fromC(co.c),coN:co.n,coWaiting:co.waiting};
+  /* 4c-2: invoiced change-order lines are owed, but are not "not yet invoiced" upgrades. Zero when no line has a coId. #508: payment stages (drawId) the same way. */
+  return {ups:fromC(b.ups),crs:fromC(b.crs),net:fromC(b.net),contract:fromC(b.contract),orphan:b.orphan,billed:fromC(b.billed),unbilled:b.orphan?0:fromC(b.net-b.base),
+    invPaid:fromC(b.invPaid),voidPaid:voidInvPaid(p),paid:fromC(b.paid),balanceDue:fromC(Math.max(0,b.billed-b.invPaid)),out:fromC(b.out),owes:fromC(b.owes),coBilled:fromC(b.coB),drawBilled:fromC(b.drB),
+    waiting:fromC(b.waiting),coOn:co.on,co:fromC(co.c),coN:co.n,coUnbilled:co.on&&co.n?fromC(co.c-b.coB):0,coWaiting:co.waiting};
 }
 
 /* ── Job costing rollups (builder-private; separate ledger from homeowner billing).
@@ -10388,50 +10405,64 @@ function billingSummary(p){
    cost is a forecast (it assumes the whole budget gets spent unless the
    builder sets one), so it stays on Projected, Tracking and vs budget. */
 /** @param {{budget?: unknown, exposure?: unknown}|null|undefined} r @returns {number} */
-function budgetLeft(r){return (Number(r&&r.budget)||0)-(Number(r&&r.exposure)||0);}
+function budgetLeft(r){return fromC(toC(r&&r.budget)-toC(r&&r.exposure));}
 /** @param {{budget?: unknown, exposure?: unknown}} r @returns {boolean} */
 function budgetOver(r){return budgetLeft(r)<-0.005;}
 function costLines(p){return (p.costs||[]).filter(r=>r.rt==='line');}
-function costActuals(p,lineId){return (p.costs||[]).filter(r=>r.rt==='actual'&&(lineId===undefined||r.lineId===lineId));}
+/* #508: the budget line a cost counts on. A payment toward a contract counts on that contract's line, always: when a contract
+   moved to another line its payments stayed behind, so the house counted the same money twice (once inside the contract, once
+   as spending of its own on the old line). Every rollup, list and CSV asks this, never a payment's own lineId. */
+/** @param {House} p @returns {(a: Cost) => string} */
+function costLineOf(p){const con={};(p.costs||[]).forEach(r=>{if(r.rt==='actual'&&r.kind!=='spent')con[String(r.id)]=r;});
+  return a=>{const c=a.kind==='spent'&&a.toward?con[String(a.toward)]:null;return String((c||a).lineId||'');};}
+function costActuals(p,lineId){const L=(p.costs||[]).filter(r=>r.rt==='actual');if(lineId===undefined)return L;const at=costLineOf(p);return L.filter(r=>at(r)===String(lineId));}
+/* Costs that count on no budget line of this house. */
+/** @param {House} p @returns {Cost[]} */
+function costUnassigned(p){const ids={};costLines(p).forEach(l=>{ids[String(l.id)]=1;});const at=costLineOf(p);return costActuals(p).filter(a=>!ids[at(a)]);}
 function costContracts(p,lineId){return costActuals(p,lineId).filter(a=>a.kind!=='spent');}
 /** @param {Cost} c @returns {number} */
-function contractSigned(c){let n=Number(c.amount)||0;(c.adds||[]).forEach(x=>{n+=Number(x.amount)||0;});return n;}
+function contractSigned(c){return fromC(toC(c.amount)+sumC((c.adds||[]).map(x=>x.amount)));}
 /** @param {House} p @param {string|number} cid @returns {number} */
-function contractPaid(p,cid){let n=0;(p.costs||[]).forEach(a=>{if(a.rt==='actual'&&a.kind==='spent'&&String(a.toward||'')===String(cid))n+=Number(a.amount)||0;});return n;}
+function contractPaid(p,cid){return fromC(sumC((p.costs||[]).filter(a=>a.rt==='actual'&&a.kind==='spent'&&String(a.toward||'')===String(cid)).map(a=>a.amount)));}
+/* What one cost shows as: a payment's amount, a contract's signed total with its changes. */
+/** @param {Cost} a @returns {number} */
+function costShown(a){return a.kind==='spent'?fromC(toC(a.amount)):contractSigned(a);}
 /* Spoken-for per line: every contract counts at max(signed, paid-against-it);
    payments not tied to a contract soak into the line's unpaid contract capacity
    first, and only the overflow adds on top. With nothing linked this reduces to
    the historic max(signed,paid) exactly - no stored numbers move on upgrade. */
-/** @param {House} p @param {string} lineId @returns {LineMoney} */
-function costLineRollup(p,lineId){
-  const line=costLines(p).find(l=>l.id===lineId)||{};
-  const cons=costContracts(p,lineId);
+/* #508: one roll-up, in whole cents, for a line and for the costs on no line. Those used to be added up separately, by their
+   first amount only, so a contract with no line lost its signed changes from Contracted, Projected and Remaining. */
+/** @param {House} p @param {{budget?: any, expect?: any}} line @param {Cost[]} acts @returns {LineMoney} */
+function costRollup(p,line,acts){
+  const cons=acts.filter(a=>a.kind!=='spent');
   let committed=0,spent=0,exposure=0,overpaid=0,capacity=0,unlinked=0;
-  cons.forEach(c=>{const s=contractSigned(c);const pd=contractPaid(p,c.id);
-    committed+=s;exposure+=Math.max(s,pd);if(pd-s>0.005)overpaid++;capacity+=Math.max(s-pd,0);});
-  costActuals(p,lineId).forEach(a=>{if(a.kind==='spent'){const n=Number(a.amount)||0;spent+=n;
+  cons.forEach(c=>{const s=toC(contractSigned(c)),pd=toC(contractPaid(p,String(c.id)));
+    committed+=s;exposure+=Math.max(s,pd);if(pd>s)overpaid++;capacity+=Math.max(s-pd,0);});
+  acts.forEach(a=>{if(a.kind==='spent'){const n=toC(a.amount);spent+=n;
     if(!a.toward||!cons.some(c=>String(c.id)===String(a.toward)))unlinked+=n;}});
   const overflow=Math.max(0,unlinked-capacity);
   exposure+=overflow;
   /* Amber means one thing only: a contract exists and payments passed it.
      Direct spending with nothing signed is normal, not an overpayment. */
-  const paidOver=overpaid>0||(cons.length>0&&overflow>0.005);
-  const budget=Number(line.budget)||0;
-  const expect=Number(line.expect)||0;
-  const projected=expect>0?expect:Math.max(budget,exposure);
-  return {budget,committed,spent,exposure,projected,expect,overpaid,overflow,paidOver,
-    remaining:budgetLeft({budget,exposure}),over:budgetOver({budget,exposure})};
+  const paidOver=overpaid>0||(cons.length>0&&overflow>0);
+  const budget=toC(line.budget),expect=Math.max(0,toC(line.expect));
+  /* #508: the builder's own projection replaces the budget, but a final cost is never under what is already signed or paid:
+     an old projection of $8,000 beside $12,000 paid read as under budget on Money while the house page said over. */
+  const projected=Math.max(expect>0?expect:budget,exposure);
+  const m={budget:fromC(budget),exposure:fromC(exposure)};
+  return {budget:m.budget,committed:fromC(committed),spent:fromC(spent),exposure:m.exposure,projected:fromC(projected),expect:fromC(expect),overpaid,overflow:fromC(overflow),paidOver,
+    remaining:budgetLeft(m),over:budgetOver(m)};
 }
+/** @param {House} p @param {string} lineId @returns {LineMoney} */
+function costLineRollup(p,lineId){return costRollup(p,costLines(p).find(l=>String(l.id)===String(lineId))||{},costActuals(p,lineId));}
 /** @param {House} p */
 function costSummary(p){
-  const lines=costLines(p);const ids={};lines.forEach(l=>{ids[l.id]=1;});
-  let budget=0,committed=0,spent=0,exposure=0,overLines=0;
-  lines.forEach(l=>{const r=costLineRollup(p,l.id);budget+=r.budget;committed+=r.committed;spent+=r.spent;exposure+=r.exposure;if(budgetOver(r))overLines++;});
-  let uc=0,us=0,un=0,projected=0;
-  lines.forEach(l=>{projected+=costLineRollup(p,l.id).projected;});
-  (p.costs||[]).forEach(r=>{if(r.rt==='actual'&&!ids[r.lineId]){un++;const n=Number(r.amount)||0;if(r.kind==='spent')us+=n;else uc+=n;}});
-  committed+=uc;spent+=us;exposure+=Math.max(uc,us);projected+=Math.max(uc,us);
-  return {budget,committed,spent,exposure,projected,remaining:budgetLeft({budget,exposure}),over:budgetOver({budget,exposure}),lines:lines.length,overLines,unassigned:un};
+  const lines=costLines(p),un=costUnassigned(p);
+  const rolls=lines.map(l=>costLineRollup(p,l.id)),all=rolls.concat(costRollup(p,{},un));
+  const add=k=>fromC(sumC(all.map(r=>r[k])));
+  const m={budget:add('budget'),exposure:add('exposure')};
+  return {budget:m.budget,committed:add('committed'),spent:add('spent'),exposure:m.exposure,projected:add('projected'),remaining:budgetLeft(m),over:budgetOver(m),lines:lines.length,overLines:rolls.filter(r=>r.over).length,unassigned:un.length};
 }
 
 /* ── Accountant export: one flat CSV of every logged cost with its line context. ── */
@@ -10444,12 +10475,13 @@ function _csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replac
 function costsCsv(p){
   const lines=costLines(p);const byId={};lines.forEach(l=>{byId[l.id]=l;});
   const rows=[['Date','Paid to','Type','Amount','Budget line','Trade','Stage','Toward contract','QuickBooks','Note']];
+  const at=costLineOf(p);
   costActuals(p).slice().sort((a,b)=>(a.t||0)-(b.t||0)).forEach(a=>{
-    const l=byId[a.lineId]||null;
+    const l=byId[at(a)]||null;
     const d=a.t?new Date(a.t):null;
     const ds=d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
     const c=a.toward?(p.costs||[]).find(x=>String(x.id)===String(a.toward)):null;
-    const amt=a.kind==='spent'?(Number(a.amount)||0):contractSigned(a);
+    const amt=costShown(a);
     rows.push([ds,a.payee||'',a.kind==='spent'?'Payment':'Contract',csvMoney(amt),
       l?(l.label||''):'(not assigned)',l&&l.trade?specLabel(l.trade):'',l&&l.stage?stageName(l.stage):'',
       c?(c.payee||'contract'):'',a.qbId?(a.qbEdited?'edited after export':'exported'):'',a.note||'']);
@@ -10469,17 +10501,17 @@ function costLineMargin(p,lineId){
      (costLineId) count too, so the margin is item prices vs the line's cost. */
   const sels=(p.selections||[]).filter(s=>(l.selId!=null&&String(s.id)===String(l.selId))||(selIsAllowance(s)&&s.costLineId!=null&&String(s.costLineId)===String(l.id)));
   if(!sels.length)return null;
-  const pays=s=>selIsAllowance(s)&&s.cost!=null&&s.cost!==''?Number(s.cost)||0:Number(s.price)||0;
-  const price=sels.reduce((a,s)=>a+pays(s),0);const cost=costLineRollup(p,lineId).exposure;
-  return {item:sels[0].item||'Selection',price,cost,margin:price-cost};
+  const pays=s=>selIsAllowance(s)&&s.cost!=null&&s.cost!==''?s.cost:s.price;
+  const price=sumC(sels.map(pays)),cost=toC(costLineRollup(p,lineId).exposure);
+  return {item:sels[0].item||'Selection',price:fromC(price),cost:fromC(cost),margin:fromC(price-cost)};
 }
 /* R-1 PR 3: allowance use on a budget line: the allowances that draw from it
    and the item prices picked so far (builder-only Money). */
 function allowanceRollup(p,lineId){
   let n=0,allowance=0,used=0;
   ((p&&p.selections)||[]).forEach(s=>{if(!selIsAllowance(s)||s.costLineId==null||String(s.costLineId)!==String(lineId))return;
-    n++;allowance+=Number(s.allowance)||0;if(s.cost!=null&&s.cost!=='')used+=Number(s.cost)||0;});
-  return {n,allowance,used};
+    n++;allowance+=toC(s.allowance);used+=toC(s.cost);});
+  return {n,allowance:fromC(allowance),used:fromC(used)};
 }
 
 /* CSV delivery: iOS PWAs silently drop data-URL navigation, so touch devices
@@ -10534,11 +10566,11 @@ function renderJobCost(){
       +cell(fmtMoney(r.projected)+'<span>projected</span>')
       +cell(Math.abs(varn)<=0.005?'even<span>vs budget</span>':(varn>0?'<b class="jc-ov">'+fmtMoney(varn)+' over</b>':'<b class="jc-un">'+fmtMoney(-varn)+' under</b>')+'<span>vs budget</span>')
       +'</div></div>';});
-  const un=costActuals(p).filter(a=>!lines.some(l=>l.id===a.lineId));
-  if(un.length){let uc=0,us=0;un.forEach(a=>{const n=Number(a.amount)||0;if(a.kind==='spent')us+=n;else uc+=n;});
+  const un=costUnassigned(p);
+  if(un.length){const u=costRollup(p,{},un);   /* #508: no budget, so all of it is over: the lines and this row add up to Whole build */
     h+='<div class="jc-row"><div class="jc-name"><b>Not assigned to a line</b><i>'+un.length+' cost'+(un.length===1?'':'s')+'</i></div>'
-      +'<div class="jc-nums">'+cell('—<span>budget</span>')+cell(fmtMoney(uc)+'<span>contracted</span>')+cell(fmtMoney(us)+'<span>paid</span>')
-      +cell(fmtMoney(Math.max(uc,us))+'<span>projected</span>')+cell('—<span>vs budget</span>')+'</div></div>';}
+      +'<div class="jc-nums">'+cell('—<span>budget</span>')+cell(fmtMoney(u.committed)+'<span>contracted</span>')+cell(fmtMoney(u.spent)+'<span>paid</span>')
+      +cell(fmtMoney(u.projected)+'<span>projected</span>')+cell((u.projected>0.005?'<b class="jc-ov">'+fmtMoney(u.projected)+' over</b>':'even')+'<span>vs budget</span>')+'</div></div>';}
   const tvar=cs.projected-cs.budget;
   h+='<div class="jc-row jc-total"><div class="jc-name"><b>Whole build</b></div><div class="jc-nums">'
     +cell(fmtMoney(cs.budget)+'<span>budget</span>')
@@ -10557,9 +10589,12 @@ function jobCostCsv(p){
     const revTxt=revs.map(x=>{const d=x.t?new Date(x.t):null;
       const ds=d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
       return ds+' '+fmtMoney(x.from)+' to '+fmtMoney(x.to)+(x.note?' ('+x.note+')':'');}).join('; ');
-    const notes=[r.paidOver?'paid over the contract':'',r.expect>0?'projection set by builder':''].filter(Boolean).join('; ');
+    const notes=[r.paidOver?'paid over the contract':'',r.expect>0&&r.projected===r.expect?'projection set by builder':''].filter(Boolean).join('; ');
     rows.push([l.label||'',l.trade?specLabel(l.trade):'',l.stage?stageName(l.stage):'',csvMoney(orig),csvMoney(r.budget),revTxt,csvMoney(r.committed),csvMoney(r.spent),csvMoney(r.projected),
       csvMoney(r.projected-r.budget),notes]);});
+  const un=costUnassigned(p);
+  if(un.length){const u=costRollup(p,{},un);   /* #508: without this row the columns did not add up to TOTAL */
+    rows.push(['Not assigned to a line','','','','0.00','',csvMoney(u.committed),csvMoney(u.spent),csvMoney(u.projected),csvMoney(u.projected),un.length+' cost'+(un.length===1?'':'s')]);}
   const cs=costSummary(p);
   rows.push(['TOTAL','','','',csvMoney(cs.budget),'',csvMoney(cs.committed),csvMoney(cs.spent),csvMoney(cs.projected),csvMoney(cs.projected-cs.budget),'']);
   return rows.map(r=>r.map(_csvCell).join(',')).join('\r\n');
@@ -10573,7 +10608,7 @@ function downloadJobCost(){
    Logged costs and selection links never travel — those belong to their site. ── */
 function budgetSources(){
   return state.projects.filter(x=>String(x.id)!==String(state.activeId)&&costLines(x).length>0)
-    .map(x=>({id:x.id,street:x.street||'Site',n:costLines(x).length,budget:costLines(x).reduce((t,l)=>t+(Number(l.budget)||0),0)}));
+    .map(x=>({id:x.id,street:x.street||'Site',n:costLines(x).length,budget:fromC(sumC(costLines(x).map(l=>l.budget)))}));
 }
 function openBudgetCopy(){if(crewOrHomeSession())return;
   const srcs=budgetSources();
@@ -10611,7 +10646,7 @@ function billingCardHTML(p){
     return `<div class="overall bgt-tap" onclick="openInvoices()">
         <div class="top"><span class="meta">No homeowner invoices on this house yet. Invoices live here</span><span class="bgt-chev">›</span></div></div>`;
   const okN=(p.invoices||[]).filter(invNeedsOK).length;
-  const pct=b.contract>0?Math.min(100,Math.round(b.paid/b.contract*100)):0;
+  const pct=b.owes>0?Math.min(100,Math.round(b.paid/b.owes*100)):0;
   return `<div class="overall bgt-tap" onclick="openInvoices()">
       <div class="bgt-cardgrid">
         ${b.out<-0.005?`<div><b>${fmtMoney(-b.out)}</b><span>Homeowner’s credit</span></div>`:`<div><b>${fmtMoney(b.out)}</b><span>Still owed</span></div>`}
@@ -10619,6 +10654,7 @@ function billingCardHTML(p){
         <div><b>${fmtMoney(b.billed)}</b><span>Invoiced</span></div>
         <div><b>${fmtMoney(b.paid)}</b><span>Paid</span></div>
       </div>
+      ${Math.abs(b.unbilled)>0.005?`<div class="meta mb-2">${notInvoicedText(b.unbilled)}</div>`:''}
       <div class="pbar"><i style="width:${pct}%"></i></div>
       ${orphanNoteHTML(b,'meta')}
       <div class="bgt-open">View invoices<span class="bgt-chev">›</span></div>
@@ -10823,11 +10859,11 @@ function renderBudget(){
       h+=moneyLineRowHTML(l,r);});
     h+='</div>';
   });
-  const un=costActuals(p).filter(a=>!lines.some(l=>l.id===a.lineId));
+  const un=costUnassigned(p);
   if(un.length){
     h+=`<div class="bgt-grp c-clay">Not assigned to a line</div>`;
     h+='<div class="own-panel">';
-    un.forEach(a=>{h+=`<div class="bgt-act" onclick="openCostActual('${esc(String(a.id))}')"><span>${esc(a.payee||'Cost')}${qbBadge(a)}</span><i>${a.kind==='spent'?'paid':'contract'} ${fmtMoney(a.amount)}</i></div>`;});
+    un.forEach(a=>{h+=`<div class="bgt-act" onclick="openCostActual('${esc(String(a.id))}')"><span>${esc(a.payee||'Cost')}${qbBadge(a)}</span><i>${a.kind==='spent'?'paid':'contract'} ${fmtMoney(costShown(a))}</i></div>`;});
     h+='</div>';
   }
   document.getElementById('budgetBody').innerHTML=h+moneyBillHTML(p);
@@ -10848,7 +10884,7 @@ function moneyBillHTML(p){
       const st=invState(inv);
       h+='<div class="bgt-row" onclick="moneyOpenInvoice(\''+String(inv.id).replace(/'/g,'')+'\')">'
         +'<div class="bgt-l"><b>'+(inv.no?esc(inv.no)+' \u00b7 ':'')+esc(inv.title||'Invoice')+'</b>'
-        +'<i>'+(inv.items||[]).length+' line'+((inv.items||[]).length===1?'':'s')+' \u00b7 '+fmtMoney(inv.total)
+        +'<i>'+(inv.items||[]).length+' line'+((inv.items||[]).length===1?'':'s')+' \u00b7 '+fmtMoney(inv.total)+invLeftText(inv)
         +(st==='draft'?' \u00b7 draft':st==='overdue'?' \u00b7 past due':'')+'</i></div>'
         +'<div class="bgt-chip'+(st==='overdue'?' over':'')+'">'+(stLbl[st]||st)+'</div></div>';
     });
@@ -11024,11 +11060,11 @@ function openCostLine(id){if(crewOrHomeSession())return;
   _clEditId=id||null;const p=P();const l=id?costLines(p).find(x=>String(x.id)===String(id)):null;
   document.getElementById('clHead').textContent=l?'Edit budget line':'New budget line';
   document.getElementById('clLabel').value=l?(l.label||''):'';
-  document.getElementById('clBudget').value=l?(l.budget||''):'';
+  document.getElementById('clBudget').value=l&&toC(l.budget)?fmtPlain(l.budget):'';   /* #508: as caAmount since 2.574.0: never 1254.9199999999998, which Save refused */
   window._clOrigBudget=l?(Number(l.budget)||0):null;
   document.getElementById('clRevWrap').style.display='none';
   document.getElementById('clRevNote').value='';
-  document.getElementById('clExpect').value=l&&Number(l.expect)>0?l.expect:'';
+  document.getElementById('clExpect').value=l&&toC(l.expect)>0?fmtPlain(l.expect):'';
   _costSel('clTrade',tradesAZ(),l&&l.trade,'No trade tag');
   _costSel('clStage',STAGES.map(s=>({id:s.id,label:s.name})),l&&l.stage,'No stage tag');
   _costSel('clSel',(p.selections||[]).map(s=>({id:s.id,label:(s.item||'Selection')+(Number(s.price)>0?' — '+fmtMoney(s.price):'')})),l&&l.selId,'Not tied to a selection');
@@ -11060,6 +11096,10 @@ function clBudgetChanged(){
   document.getElementById('clRevWrap').style.display=(Math.abs(v-window._clOrigBudget)>0.005)?'block':'none';
 }
 function closeCostLine(){document.getElementById('costLineScrim').classList.remove('show');}
+/* A changed budget is kept in the line's history, whichever screen changed it. #508: the desktop table saved the new amount and
+   no history, so the cost report's Original budget was the new one. null when the budget did not change, or had none before. */
+function costRevs(l,budget,note){const was=toC(l&&l.budget),now=toC(budget);if(!l||was===now||!was)return null;
+  return (l.revs||[]).concat([{t:Date.now(),from:fromC(was),to:fromC(now),note:note||''}]);}
 function saveCostLine(){
   const label=document.getElementById('clLabel').value.trim();
   if(!label){toast('Give the line a name');return;}
@@ -11068,9 +11108,7 @@ function saveCostLine(){
   const patch={label,budget,expect:expect>0?expect:'',trade:document.getElementById('clTrade').value||'',stage:document.getElementById('clStage').value||'',selId:document.getElementById('clSel').value||''};
   if(_clEditId){
     const p=P();const l=costLines(p).find(x=>String(x.id)===String(_clEditId));
-    if(l&&Math.abs((Number(l.budget)||0)-budget)>0.005){
-      patch.revs=(l.revs||[]).concat([{t:Date.now(),from:Number(l.budget)||0,to:budget,note:document.getElementById('clRevNote').value.trim()}]);
-    }
+    const revs=costRevs(l,budget,document.getElementById('clRevNote').value.trim());if(revs)patch.revs=revs;
     Data.updateCost(_clEditId,patch);
   }
   else Data.addCostLine(Object.assign({id:'cl'+Date.now().toString(36)+Math.floor(Math.random()*1e4)},patch));
@@ -11237,7 +11275,7 @@ function openCostActual(id,presetLineId){if(crewOrHomeSession())return;
   document.getElementById('caPayee').style.display=(_sel.value==='__other')?'block':'none';
   document.getElementById('caPayee').value=a?(a.payee||''):'';
   document.getElementById('caNote').value=a?(a.note||''):'';
-  _costSel('caLine',costLines(p).map(l=>({id:l.id,label:l.label})),a?a.lineId:(presetLineId||''),'Pick a budget line');
+  _costSel('caLine',costLines(p).map(l=>({id:l.id,label:l.label})),a?costLineOf(p)(a):(presetLineId||''),'Pick a budget line');
   window._caPayeeManual=!!(a&&a.kind==='spent'&&a.toward&&(function(){const c=(p.costs||[]).find(x=>String(x.id)===String(a.toward));return c&&String(a.payee||'')!==String(c.payee||'');})());
   setCaKind(a?a.kind:'committed');
   caPayeeSync();
@@ -11314,9 +11352,9 @@ function budgetTableHTML(p){
         <td class="n"><button class="bgt-edit" onclick="openCostLine('${esc(String(l.id))}')"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>${nActs} cost${nActs===1?'':'s'}</button></td>
       </tr>`;});
   });
-  const un=costActuals(p).filter(a=>!lines.some(l=>l.id===a.lineId));
+  const un=costUnassigned(p);
   let unh='';
-  if(un.length){unh=`<div class="bgt-grp c-clay">Not assigned to a line</div>`+un.map(a=>`<div class="bgt-act" onclick="openCostActual('${esc(String(a.id))}')"><span>${esc(a.payee||'Cost')}${a.qbId?' <b style=\"color:var(--sage-ink);font-size:.72em\">QB✓</b>':''}</span><i>${a.kind==='spent'?'paid':'contract'} ${fmtMoney(a.amount)}</i></div>`).join('');}
+  if(un.length){unh=`<div class="bgt-grp c-clay">Not assigned to a line</div>`+un.map(a=>`<div class="bgt-act" onclick="openCostActual('${esc(String(a.id))}')"><span>${esc(a.payee||'Cost')}${a.qbId?' <b style=\"color:var(--sage-ink);font-size:.72em\">QB✓</b>':''}</span><i>${a.kind==='spent'?'paid':'contract'} ${fmtMoney(costShown(a))}</i></div>`).join('');}
   const qaTrade=`<select id="bgtQaTrade" aria-label="Trade"><option value="">${full?'—':'Trade'}</option>${tradesAZ().map(o=>`<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('')}</select>`;
   const qaStage=`<select id="bgtQaStage" aria-label="Stage"><option value="">${full?'—':'Stage'}</option>${STAGES.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select>`;
   return `<table class="bgt-table${full?'':' slim'}"><thead><tr>
@@ -11339,7 +11377,9 @@ function bgtCellSave(id,field,el){
   if(field==='budget'){const _r=parseMoney(el.value,{});
     if(!_r.ok&&!_r.blank){const l=costLines(P()).find(x=>String(x.id)===String(id));el.value=bgtShown(el,l&&l.budget);toast(MONEY_WHY[_r.why]||'Check the amount');return;}
     val=_r.ok?_r.cents/100:0;el.value=bgtShown(el,val);}
-  Data.updateCost(id,{[field]:val});
+  const patch={[field]:val};
+  if(field==='budget'){const revs=costRevs(costLines(P()).find(x=>String(x.id)===String(id)),val);if(revs)patch.revs=revs;}
+  Data.updateCost(id,patch);
   if(field==='trade'||field==='stage'){renderBudget();return;}   // row may regroup
   bgtRefreshRow(id);bgtRefreshTotals();
 }
@@ -13528,10 +13568,10 @@ function ledgerDetailHTML(p){
   const sels=(p.selections||[]);const usd=n=>fmtMoney(Math.abs(Number(n)||0));
   const led=clientLedger(p);const ups=led.ups,crs=led.crs,net=led.net,paid=led.paid,out=led.out;
   const bs=billingSummary(p);const loose=bs.paid-bs.invPaid-bs.voidPaid;   /* 2.578.0 (R1): money on a void invoice is not "outside invoices" */
-  const invs=(p.invoices||[]).filter(v=>v&&v.status!=='void');
+  const invs=(p.invoices||[]).filter(v=>v&&v.status!=='void'&&v.status!=='draft');   /* #508: the rows are what the totals count: no drafts, and change orders and stages on their own lines */
   const overRows=[],credRows=[];
   sels.forEach(s=>{const n=chargeState(selCharge(s,p)).counted;if(!n)return;const m=(s.cat||'')+(s.room&&s.room!=='\u2014'&&s.room!=='N/A'?' \u00b7 '+s.room:'')+(s.approved?' \u00b7 approved':'');if(n>0)overRows.push({n:s.item||'(unspecified)',m,amt:n});else if(n<0)credRows.push({n:s.item||'(unspecified)',m,amt:n});});
-  invs.forEach(v=>(v.items||[]).forEach(it=>{if(it.selId)return;const n=Number(it.amount)||0;if(n>0)overRows.push({n:it.label||'Invoice charge',m:esc(v.no||'Invoice'),amt:n});else if(n<0)credRows.push({n:it.label||'Invoice credit',m:esc(v.no||'Invoice'),amt:n});}));
+  invs.forEach(v=>(v.items||[]).forEach(it=>{if(it.selId||it.coId||it.drawId)return;const n=Number(it.amount)||0;if(n>0)overRows.push({n:it.label||'Invoice charge',m:esc(v.no||'Invoice'),amt:n});else if(n<0)credRows.push({n:it.label||'Invoice credit',m:esc(v.no||'Invoice'),amt:n});}));
   const payRows=[];
   (p.payments||[]).forEach(x=>payRows.push({n:x.label||'Payment',m:(x.date?fmtLogDate(x.date):'')+(x.voidedAt?' \u00b7 Voided'+(x.voidReason?': '+x.voidReason:''):''),amt:Number(x.amount)||0,v:!!x.voidedAt}));
   (p.invoices||[]).filter(v=>v&&(v.status!=='void'||(v.payments||[]).some(payLive))).forEach(v=>(v.payments||[]).forEach(pm=>payRows.push({n:(pm.note||'Payment')+' \u00b7 '+invPayOn(v),m:(pm.date?fmtLogDate(pm.date):'')+(pm.voidedAt?' \u00b7 Voided'+(pm.voidReason?': '+pm.voidReason:''):''),amt:Number(pm.amount)||0,v:!!pm.voidedAt})));
@@ -13543,9 +13583,10 @@ function ledgerDetailHTML(p){
   if(bs.waiting>0.005)h+=`<div class="ld-sub"><span>Waiting on the homeowner</span><b>+${usd(bs.waiting)}</b></div>`;
   h+=`<div class="ld-sec">Credits</div>`;
   h+=credRows.length?credRows.map(liRow).join(''):`<div class="ld-empty">No credits on this build.</div>`;
-  h+=`<div class="ld-sub"><span>Total credits</span><b class="cr">\u2212${usd(crs)}</b></div>`;
+  h+=`<div class="ld-sub"><span>Total credits</span><b class="cr">${crs?'\u2212':''}${usd(crs)}</b></div>`;
   h+=`<div class="ld-tot"><span>Upgrades minus credits</span><b class="${net<0?'cr':''}">${net<0?'\u2212':''}${usd(net)}</b></div>`;
-  h+=`<div class="ld-sub"><span>Invoiced</span><b>${usd(bs.billed)}</b></div>`;
+  h+=coLedgerHTML(bs,usd,'ld-sub')+drawLedgerHTML(bs,'ld-sub');
+  h+=`<div class="ld-sub"><span>Invoiced</span><b>${fmtMoney(bs.billed)}</b></div>`;
   h+=orphanNoteHTML(bs,'ld-sub');
   if(Math.abs(bs.unbilled)>0.005)h+=`<div class="ld-sub"><span>Not yet invoiced</span><b class="${bs.unbilled<0?'cr':'up'}">${bs.unbilled<0?'−':'+'}${usd(bs.unbilled)}</b></div>`;
   h+=`<div class="ld-sec">Payments received</div>`;
@@ -14070,7 +14111,7 @@ function renderSelections(){
   // upcharge ledger (overages / credits / net / payments / outstanding)
   const sum=document.getElementById('selSummary');
   if(sels.length&&!moneyHidden('inv')&&!moneyHidden('selm')){   // F-2: never a $0 ledger on a phone without the money
-    const bs=billingSummary(P());const ups=bs.ups,crs=bs.crs,net=bs.net;const loose=bs.paid-bs.invPaid;
+    const bs=billingSummary(P());const ups=bs.ups,crs=bs.crs,net=bs.net;
     const usd=n=>fmtMoney(Math.abs(n));
     /* 2.554.0: one tap per card; Invoices and Payments are their own buttons above the ledger, the card opens the breakdown */
     sum.innerHTML=`<div class="sel-ledger-acts"><button class="lpay btn btn-quiet" onclick="openInvoices()">Invoices</button><button class="lpay btn btn-quiet" onclick="openBilling('payments')">Payments</button></div><div class="sel-ledger tappable" onclick="openLedger()">
@@ -14078,15 +14119,8 @@ function renderSelections(){
       <div class="lr"><span>Upgrades &amp; overages</span><b class="up">+${usd(ups)}</b></div>
       ${crs?`<div class="lr"><span>Credits</span><b class="cr">−${usd(crs)}</b></div>`:''}
       <div class="lr net"><span>Upgrades minus credits</span><b class="${net<0?'cr':''}">${net<0?'−':''}${usd(net)}</b></div>
-      ${coLedgerHTML(bs,usd)}
-      <div class="lr"><span>Invoiced</span><b>${usd(bs.billed)}</b></div>
-      ${bs.invPaid>0.005?`<div class="lr"><span>${loose>0.005?'Paid on invoices':'Paid'}</span><b class="cr">−${usd(bs.invPaid)}</b></div>`:''}
-      ${(Math.abs(bs.unbilled)>0.005||loose>0.005)
-        ?`<div class="lr"><span>Balance due on invoices</span><b>${usd(bs.balanceDue)}</b></div>
-          ${Math.abs(bs.unbilled)>0.005?`<div class="lr"><span>Not yet invoiced</span><b class="${bs.unbilled<0?'cr':'up'}">${bs.unbilled<0?'−':'+'}${usd(bs.unbilled)}</b></div>`:''}
-          ${loose>0.005?`<div class="lr"><span>Paid outside invoices</span><b class="cr">−${usd(loose)}</b></div>`:''}
-          ${bs.out<-0.005?`<div class="lr out"><span>Homeowner’s credit</span><b class="cr">${usd(bs.out)}</b></div>`:`<div class="lr out"><span>Still owed</span><b>${usd(bs.out)}</b></div>`}`
-        :`<div class="lr out"><span>Balance due</span><b class="${bs.balanceDue>0?'':'cr'}">${usd(bs.balanceDue)}</b></div>`}
+      ${coLedgerHTML(bs,usd)}${drawLedgerHTML(bs)}
+      ${owedRowsHTML(bs,{credit:'Homeowner\u2019s credit',owed:'Still owed'})}
       ${orphanNoteHTML(bs)}
       <div class="ldr-hint">Tap for itemized breakdown ${ICON.chev}</div>
     </div>`;
@@ -14193,8 +14227,8 @@ function _selNum(id){const r=parseMoney((document.getElementById(id)||{}).value,
 function fillSelAllow(s){
   /* R-1 PR 3: an invoiced allowance stays editable; the difference bills on its own. */
   const p=P();const a=selIsAllowance(s);
-  document.getElementById('selAllow').value=a?s.allowance:'';
-  document.getElementById('selCost').value=a&&s.cost!=null?s.cost:'';
+  document.getElementById('selAllow').value=a?fmtPlain(s.allowance):'';
+  document.getElementById('selCost').value=a&&s.cost!=null&&s.cost!==''?fmtPlain(s.cost):'';
   ['selAllow','selCost'].forEach(id=>{document.getElementById(id).readOnly=false;});
   _costSel('selLine',costLines(p).map(l=>({id:l.id,label:l.label})),a?(s.costLineId||''):'','No budget line');
   setSelMode(a);   /* new items start on Upgrade or credit; an allowance item opens on Allowance */
@@ -14494,9 +14528,12 @@ function payLive(x){return !!x&&!x.voidedAt;}
 /** @param {Invoice} inv @returns {number} */
 function invPaidAmt(inv){return fromC(sumC((inv.payments||[]).filter(payLive).map(p=>Number(p.amount)||0)));}
 /** @param {Invoice} inv @returns {number} */
-function invBalance(inv){return Math.max(0,(Number(inv.total)||0)-invPaidAmt(inv));}
+function invBalance(inv){return fromC(Math.max(0,toC(inv.total)-toC(invPaidAmt(inv))));}   /* #508: whole cents. Paid in full on 100.30 less 100.20 saved a payment of 0.09999999999999432 */
+/* #508: what was paid over the total (two phones each took the last payment): the homeowner's credit, never hidden behind a $0.00 balance. */
+/** @param {Invoice} inv @returns {number} */
+function invOverpaid(inv){return fromC(Math.max(0,toC(invPaidAmt(inv))-Math.max(0,toC(inv.total))));}
 function invDueTs(due){if(!due)return null;const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(due).trim());return m?new Date(+m[1],+m[2]-1,+m[3]).getTime():null;}
-function invOverdue(inv){if(!inv||inv.status==='void'||inv.status==='draft')return false;const tot=Number(inv.total)||0,paid=invPaidAmt(inv);if(tot>0&&paid>=tot-0.005)return false;const d=invDueTs(inv.due);return d!=null&&d<dayStart(Date.now());}
+function invOverdue(inv){if(!inv||inv.status==='void'||inv.status==='draft')return false;if(invBalance(inv)<=0.005)return false;const d=invDueTs(inv.due);return d!=null&&d<dayStart(Date.now());}
 /** @param {Invoice} inv @returns {string} */
 function invState(inv){
   if(inv.status==='void')return 'void';
@@ -14597,7 +14634,8 @@ function closeInvoices(){document.getElementById('invScrim').classList.remove('s
 function invCompose(editId){
   if(editId){const p=P();const inv=(p.invoices||[]).find(v=>v.id===editId);
     if(inv){const picks={},coPicks={};let exL='',exA='',exC=false;
-      (inv.items||[]).forEach(it=>{if(it.selId)picks[it.selId]=true;else if(it.coId)coPicks[it.coId]=true;else if(!exL){exL=it.label||'';exA=(it.amount!=null?fmtPlain(Math.abs(it.amount)):'');exC=Number(it.amount)<0;}});
+      (inv.items||[]).forEach(it=>{if(it.selId)picks[it.selId]=true;else if(it.coId)coPicks[it.coId]=true;else if(it.drawId)return;   /* #508: its stage is picked below. It was also read as the custom line, so a saved $42,000 stage was sent as $84,000 */
+        else if(!exL){exL=it.label||'';exA=(it.amount!=null?fmtPlain(Math.abs(it.amount)):'');exC=Number(it.amount)<0;}});
       _invDraft={title:inv.title||'',due:inv.due||'',picks,coPicks,exLabel:exL,exAmount:exA,exCredit:exC,editId};}
     else _invDraft={title:_invDefaultTitle(),due:'',picks:{},exLabel:'',exAmount:'',editId:null};}
   else _invDraft={title:_invDefaultTitle(),due:'',picks:{},exLabel:'',exAmount:'',editId:null};
@@ -14699,6 +14737,8 @@ function clearBillers(){const p=P();p.billers=[];delete p.billingOwner;persist()
    holds none) and offered New invoice. Same gate as openInvoices. */
 function openBillingPicker(){if(!canGate('moneyCo')){toast('Invoices are off for this role');return;}invMode='owner';renderInvoices();const sc=document.getElementById('invScrim');if(sc)sc.classList.add('show');}
 function billersSummaryLine(){try{const p=P();if(!p)return 'Choose who gets invoice & past-due alerts';const set=billersOf(p);const site=p.street||p.name||'this house';return (set.length?(set.length<=2?set.join(', '):set.length+' people'):'Whole team')+' · '+site;}catch(e){return 'Choose who gets invoice & past-due alerts';}}
+/* #508: every list that shows a part-paid invoice's total says what is left of it, past due or not. */
+function invLeftText(inv){const st=invState(inv);return (st==='partial'||st==='overdue')&&invPaidAmt(inv)>0.005?' \u00b7 '+fmtMoney(invBalance(inv))+' left':'';}
 /* 2.528.0: what the homeowner approved, and when a credit or charge has changed the total since. */
 function invOkText(inv){if(!inv||inv.approvedTotal==null)return '';const a=Number(inv.approvedTotal)||0,t=Number(inv.total)||0;
   return ' for '+esc(fmtMoney(a))+(Math.abs(a-t)>0.005?' (a credit or charge since: total now '+esc(fmtMoney(t))+')':'');}
@@ -14713,6 +14753,7 @@ function invDetailHTML(p,inv,viewer){
       :`<div class="sro"><span class="k">${esc(it.label)}${it.note?`<br><span class="fs-xs c-ink-3">${esc(it.note)}</span>`:''}</span><span class="v">${fmtMoney(it.amount)}</span></div>`).join('')
     +`<div class="sro fw-7"><span class="k">Total</span><span class="v">${fmtMoney(inv.total)}</span></div>`
     +(paid>0?`<div class="sro"><span class="k">Paid</span><span class="v">−${fmtMoney(paid)}</span></div><div class="sro fw-7"><span class="k">Balance due</span><span class="v">${fmtMoney(bal)}</span></div>`:'')
+    +(invOverpaid(inv)>0?`<div class="sro fw-7"><span class="k">${viewer==='client'?'Your credit':'Homeowner\u2019s credit'}</span><span class="v">${fmtMoney(invOverpaid(inv))}</span></div>`:'')
     +`</div>`;
   h+=`<div class="mt-2">${invStatusChip(st)}${st==='overdue'?` <span class="fs-xs c-clay">past due ${esc(invDueText(inv.due))}</span>`:''}${inv.approvedAt?` <span class="fs-xs c-ink-3">approved ${timeAgo(inv.approvedAt)}${invOkText(inv)}</span>`:''}${st==='paid'&&inv.paidAt?` <span class="fs-xs c-ink-3">paid ${timeAgo(inv.paidAt)}</span>`:''}${st==='void'&&inv.voidedAt?` <span class="fs-xs c-ink-3">voided ${timeAgo(inv.voidedAt)}</span>`:''}</div>`;
   h+=HIST.slotHTML(p,inv.id,'inv');
@@ -15011,6 +15052,7 @@ function invText(p,inv){
   lines.push('Total: '+fmtMoney(inv.total));
   const paid=invPaidAmt(inv);
   if(paid>0){lines.push('Paid: '+fmtMoney(paid));lines.push('Balance due: '+fmtMoney(invBalance(inv)));}
+  if(invOverpaid(inv)>0)lines.push('Your credit: '+fmtMoney(invOverpaid(inv)));
   if(st==='void')lines.push('(VOID)');
   return lines.join('\n');
 }
@@ -15067,7 +15109,8 @@ function invPrint(projId,invId){
   const st=invState(inv);const paid=invPaidAmt(inv);
   const rows=inv.items.map(it=>`<tr><td>${esc(it.label)}</td><td class="ta-r">${fmtMoney(it.amount)}</td></tr>`).join('');
   const totals=`<tr class="tot"><td>Total</td><td class="ta-r">${fmtMoney(inv.total)}</td></tr>`
-    +(paid>0?`<tr><td>Paid</td><td class="ta-r">−${fmtMoney(paid)}</td></tr><tr class="tot"><td>Balance due</td><td class="ta-r">${fmtMoney(invBalance(inv))}</td></tr>`:'');
+    +(paid>0?`<tr><td>Paid</td><td class="ta-r">−${fmtMoney(paid)}</td></tr><tr class="tot"><td>Balance due</td><td class="ta-r">${fmtMoney(invBalance(inv))}</td></tr>`:'')
+    +(invOverpaid(inv)>0?`<tr class="tot"><td>Your credit</td><td class="ta-r">${fmtMoney(invOverpaid(inv))}</td></tr>`:'');
   _pvEnsureStyle();
   closePrintPreview();
   const v=document.createElement('div');v.id='invPrintView';
@@ -15191,7 +15234,9 @@ function houseExportParts(p,who){
     (p.invoices||[]).filter(v=>v&&invState(v)==='void').forEach(v=>(v.payments||[]).filter(payLive).forEach(pm=>{sx.rows.push({a:'Payment · '+(_hxDay(pm.date||pm.t)||'no date'),b:fmtMoney(pm.amount),sub:[invPayOn(v),pm.note||pm.label||''].filter(Boolean).join(' · '),ind:bld});}));
     const loose=(p.payments||[]).filter(payLive);
     loose.forEach(pm=>{sx.rows.push({a:'Payment outside invoices · '+(_hxDay(pm.date||pm.t)||'no date'),b:fmtMoney(pm.amount),sub:pm.label||pm.note||''});});
-    try{const bs=billingSummary(p);sx.rows.push({a:'Invoiced',b:fmtMoney(bs.billed),tot:true},{a:'Paid',b:fmtMoney(bs.paid)},{a:'Balance due on invoices',b:fmtMoney(bs.balanceDue)});}catch(e){}
+    try{const bs=billingSummary(p);sx.rows.push({a:'Invoiced',b:fmtMoney(bs.billed),tot:true});
+      const loose=fromC(toC(bs.paid)-toC(bs.invPaid));if(loose>0.005)sx.rows.push({a:'Paid on invoices',b:fmtMoney(bs.invPaid)},{a:'Paid outside invoices',b:fmtMoney(loose)});
+      sx.rows.push({a:'Paid',b:fmtMoney(bs.paid)},{a:'Balance due on invoices',b:fmtMoney(bs.balanceDue)});}catch(e){trapError('caught',e&&e.message,'houseRecordMoney');}
     if(!invs.length&&!loose.length&&!sx.notice)sx.empty='No invoices yet.';}
   // Payment stages (builder only)
   if(bld&&drawsOn(p)){const L=drawList(p);
@@ -15251,10 +15296,11 @@ function houseExportPrint(pid,who){
   });
   return true;
 }
+/* #508: nothing is due on a void invoice or an unsent draft, so the Balance column adds up to Balance due on invoices. */
 function houseMoneyCsv(p){
   const n2=csvMoney;const rows=[['Date','Kind','Number','Title','Amount','Paid','Balance','Status','Note']];
   (p.invoices||[]).filter(v=>v).forEach(v=>{const st=invState(v);
-    rows.push([_hxIso(v.t),'Invoice',v.no||'Draft',v.title||'',n2(v.total),n2(invPaidAmt(v)),n2(invBalance(v)),_HX_INV_WORD[st]||st,v.due?'Due '+v.due:'']);
+    rows.push([_hxIso(v.t),'Invoice',v.no||'Draft',v.title||'',n2(v.total),n2(invPaidAmt(v)),n2(st==='void'||st==='draft'?0:invBalance(v)),_HX_INV_WORD[st]||st,v.due?'Due '+v.due:'']);
     (v.payments||[]).filter(payLive).forEach(pm=>{rows.push([_hxIso(pm.date||pm.t),'Payment',v.no||'Draft',v.title||'',n2(pm.amount),'','','Received',pm.note||pm.label||'']);});});
   (p.payments||[]).filter(payLive).forEach(pm=>{rows.push([_hxIso(pm.date||pm.t),'Payment','',pm.label||'',n2(pm.amount),'','','Received','Outside invoices'+(pm.note?' · '+pm.note:'')]);});
   const co=_hxCoRows(p);
@@ -15388,18 +15434,19 @@ function renderInvoices(){
     return;}
   const list=(p.invoices||[]).slice().reverse();
   const live=(p.invoices||[]).filter(i=>invState(i)!=='void');
-  const bs=billingSummary(p);
+  const bs=billingSummary(p);const loose=fromC(toC(bs.paid)-toC(bs.invPaid));   /* #508: Balance due is Invoiced less Paid on invoices, so money paid outside them gets its own row */
   const summary=(live.length||Math.abs(bs.unbilled)>0.005?`<div class="sel-ledger mb-3">
       <div class="lr"><span>Invoiced</span><b>${fmtMoney(bs.billed)}</b></div>
       ${Math.abs(bs.unbilled)>0.005?`<div class="lr"><span>Not yet invoiced</span><b class="${bs.unbilled<0?'cr':'up'}">${bs.unbilled<0?'':'+'}${fmtMoney(bs.unbilled)}</b></div>`:''}
-      <div class="lr"><span>Paid</span><b>${fmtMoney(bs.paid)}</b></div>
+      <div class="lr"><span>${loose>0.005?'Paid on invoices':'Paid'}</span><b>${fmtMoney(bs.invPaid)}</b></div>
+      ${loose>0.005?`<div class="lr"><span>Paid outside invoices</span><b>${fmtMoney(loose)}</b></div>`:''}
       <div class="lr out"><span>Balance due on invoices</span><b class="${bs.balanceDue>0?'up':''}">${fmtMoney(bs.balanceDue)}</b></div>
       ${orphanNoteHTML(bs)}
     </div>`:'');
   const _bset=billersOf(p);const _bsub=_bset.length?(_bset.length<=2?_bset.join(', '):_bset.length+' teammates')+' get alerts':'Whole team gets alerts';
   const ownerRow=`<div class="subrow cur-p mb-2" onclick="invMode='owner';renderInvoices()"><div class="si"><div class="n">Invoice alerts</div><div class="d">${esc(_bsub)}</div></div><span class="ed">Change</span></div>`;
-  el.innerHTML=(_invAnyHouse?houseSwitchHTML(p,'invChangeHouse'):'')+seg+summary+ownerRow+(list.length?list.map(inv=>{const st=invState(inv);const bal=invBalance(inv);
-    return `<div class="subrow" style="cursor:pointer${st==='void'?';opacity:.6':''}" onclick="${st==='draft'?`invCompose('${inv.id}')`:`openInvoiceDetail('${p.id}','${inv.id}','builder')`}"><div class="si"><div class="n">${invNoText(inv)?esc(invNoText(inv))+' · ':''}${esc(inv.title)}</div><div class="d">${inv.items.length} line${inv.items.length===1?'':'s'} · ${fmtMoney(inv.total)}${st==='partial'?' · '+fmtMoney(bal)+' left':''}${st==='draft'?' · not sent yet':st==='overdue'?' · <b class="c-clay">past due '+esc(invDueText(inv.due))+'</b>':(inv.due&&st!=='paid'&&st!=='void'?' · due '+esc(invDueText(inv.due)):'')}</div></div>${invStatusChip(st)}</div>`;}).join('')
+  el.innerHTML=(_invAnyHouse?houseSwitchHTML(p,'invChangeHouse'):'')+seg+summary+ownerRow+(list.length?list.map(inv=>{const st=invState(inv);
+    return `<div class="subrow" style="cursor:pointer${st==='void'?';opacity:.6':''}" onclick="${st==='draft'?`invCompose('${inv.id}')`:`openInvoiceDetail('${p.id}','${inv.id}','builder')`}"><div class="si"><div class="n">${invNoText(inv)?esc(invNoText(inv))+' · ':''}${esc(inv.title)}</div><div class="d">${inv.items.length} line${inv.items.length===1?'':'s'} · ${fmtMoney(inv.total)}${invLeftText(inv)}${st==='draft'?' · not sent yet':st==='overdue'?' · <b class="c-clay">past due '+esc(invDueText(inv.due))+'</b>':(inv.due&&st!=='paid'&&st!=='void'?' · due '+esc(invDueText(inv.due)):'')}</div></div>${invStatusChip(st)}</div>`;}).join('')
     :'<div class="empty py-2 px-0">No invoices yet. Bill the homeowner for upgrades and changes here.</div>')
     +`<button class="add-sub-btn mt-2 btn btn-secondary" onclick="invCompose()">New invoice…</button>`;}
 function openPayments(){if(crewOrHomeSession())return;renderPaymentsList();document.getElementById('payLabel').value='';document.getElementById('payAmount').value='';document.getElementById('payDate').value=todayStr();document.getElementById('payScrim').classList.add('show');}
