@@ -112,6 +112,19 @@ const NOW = Date.UTC(2026, 11, 20, 15);
   const pdf = ex.pdf.toString('latin1');
   assert.ok(/^%PDF-1\.4/.test(pdf) && /%%EOF\s*$/.test(pdf), 'a real PDF');
   for (const w of ['12 Oak Lane', 'Kitchen tile', 'Add a window', '\\$987.65', 'INV-1', '\\$10,000.01', 'Footings poured', 'Rain day']) assert.ok(new RegExp(w).test(pdf), 'builder PDF shows ' + w);
+  /* #513: every amount is on the page, twins or not (whole-cents twins are off by default), and says what still counts */
+  {
+    const s2 = seed(); delete s2['sites/h1'].meta.contractC;
+    Object.assign(s2, { 'sites/h1/docs/site-private': { data: { contractC: 45050050 } },
+      'sites/h1/inv/i2': { data: { id: 'i2', no: 'INV-2', title: 'Tile', status: 'sent', total: 1000.1, payments: [{ id: 'a', amount: 1100.1 }, { id: 'b', amount: 5, voidedAt: 9 }] } },
+      'sites/h1/inv/i3': { data: { id: 'i3', no: 'INV-3', title: 'Refund', status: 'sent', total: -20.3 } },
+      'sites/h1/pmts/p1': { data: { id: 'p1', label: 'Deposit', amount: 250, voidedAt: 9 } }, 'sites/h1/pmts/p2': { data: { id: 'p2', label: 'Second deposit', amount: 75.5 } },
+      'sites/h1/costs/k2': { data: { id: 'k2', rt: 'actual', kind: 'committed', payee: 'Oak Framing', amount: 100, adds: [{ amount: 50.25 }] } },
+      'sites/h1/costs/k3': { data: { id: 'k3', rt: 'actual', kind: 'spent', payee: 'Oak Framing', amount: 40 } }, 'sites/h1/costs/k4': { data: { id: 'k4', rt: 'line', label: 'Framing', budget: 200 } } });
+    const p2 = (await R.buildExport(mem(s2, 'bob'), bucketOf(), 'h1', { now: NOW })).pdf.toString('latin1');
+    for (const w of ['Contract: $450,500.50', 'INV-2 Tile - sent - $1,000.10, paid $1,100.10, balance $0.00, homeowner credit $100.00', 'INV-3 Refund - sent - $20.30 credit', 'Deposit - $250.00 - voided, not counted', 'Second deposit - $75.50',
+      'Oak Framing - contract $150.25', 'Oak Framing - paid $40.00', 'Framing - budget $200.00']) assert.ok(p2.includes(w), '#513 the closed-house PDF shows "' + w + '"\n' + (p2.match(/\((.*)\) Tj/g) || []).join('\n'));
+  }
   assert.ok(/\/Count [2-9]/.test(R.buildPdf('T', Array.from({ length: 200 }, (_, i) => 'line ' + i)).toString('latin1')), 'a long history runs to more pages, nothing cut off');
 
   /* the signed-in builder's own backup from the app: a builder who may see the money, nobody else */

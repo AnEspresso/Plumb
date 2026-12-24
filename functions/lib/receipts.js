@@ -98,11 +98,14 @@ function paymentWords(line, house, who) {
   if (line.kind === 'payment') return { text: nm + ' recorded a ' + amt + 'payment at ' + house + '.', subject: 'SitePlumb receipt: ' + amt + 'payment, ' + house };
   return { text: nm + ' voided a ' + amt + 'payment at ' + house + '.', subject: 'SitePlumb receipt: ' + amt + 'payment voided, ' + house };
 }
+/* #513: a credit is named as one. "sent change order 2 for −$500.00" read like a charge with a typo. */
+/** @param {number} c whole cents @returns {string} */
+function amtText(c) { return c < 0 ? fmtCents(-c) + ' credit' : fmtCents(c); }
 /** The receipt's first sentence. @param {Line} line @param {string} house @param {string|undefined} who @returns {string} */
 function describe(line, house, who) {
   const pw = paymentWords(line, house, who);
   if (pw) return pw.text;
-  const amt = Number.isInteger(line.amountC) ? ' for ' + fmtCents(line.amountC) : '';
+  const amt = Number.isInteger(line.amountC) ? ' for ' + (line.amountC < 0 ? 'a ' : '') + amtText(line.amountC) : '';
   const nm = who || 'Someone';
   const via = line.via === 'paper' ? ' (signed on paper)' : '';
   return nm + ' ' + (KIND_WORDS[line.kind] || line.kind) + ' ' + whatOf(line) + amt + ' on ' + house + via + '.';
@@ -111,7 +114,7 @@ function describe(line, house, who) {
 function subjectOf(line, house) {
   const pw = paymentWords(line, house, line.byName);
   if (pw) return pw.subject;
-  return 'SitePlumb receipt: ' + (KIND_WORDS[line.kind] || line.kind) + ' ' + whatOf(line) + (Number.isInteger(line.amountC) ? ' ' + fmtCents(line.amountC) : '');
+  return 'SitePlumb receipt: ' + (KIND_WORDS[line.kind] || line.kind) + ' ' + whatOf(line) + (Number.isInteger(line.amountC) ? ' ' + amtText(line.amountC) : '');
 }
 /* The snapshot is exactly the line, the record it points to, and the sentence shown: nothing else. */
 /** @param {string} siteId @param {string} house @param {string} lineId @param {Line} line @param {number} atMs @param {any} record @returns {Snapshot} */
@@ -140,7 +143,7 @@ function pdfFor(snap) {
     'Event: ' + (KIND_WORDS[l.kind] || l.kind) + ' ' + whatOf(l),
     'Server time: ' + snap.at,
     l.rev != null ? 'Revision: ' + l.rev : null,
-    Number.isInteger(l.amountC) ? 'Amount: ' + fmtCents(l.amountC) : null,
+    Number.isInteger(l.amountC) ? 'Amount: ' + amtText(l.amountC) : null,
     l.sentence ? 'What was shown above the button: ' + l.sentence : null,
     l.signedName ? 'Signed by: ' + l.signedName : (l.byName ? 'By: ' + l.byName : null),
     l.note ? 'Note: ' + l.note : null,

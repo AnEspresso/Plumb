@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.705.0 - Bill the price difference on an invoiced upgrade';
+const SIM_VERSION='2.706.0 - Every copy of the money matches the screen';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1675,6 +1675,14 @@ const snap=JSON.parse($("JSON.stringify(packetSnapshot(state.projects[1],(state.
 t('snapshot carries site, dates, sub and trade', !!snap.site&&!!snap.start&&snap.sub==='Clearwater Plumbing'&&snap.trade==='plumb');
 t('snapshot specs are trade-filtered only', (snap.specs||[]).every(x=>['Plumbing Fixtures'].includes(x.cat)));
 t('snapshot carries no prices or budget data', JSON.stringify(snap).indexOf('price')<0&&JSON.stringify(snap).indexOf('budget')<0&&JSON.stringify(snap).indexOf('amount')<0);
+/* #513: crews never see money, typed amounts included. Every string the link carries out of the house, whatever field it is in. */
+{const dl=JSON.parse($("(function(){var p=JSON.parse(JSON.stringify(state.projects[1]));var b=p.bookings.find(function(x){return x.trade==='plumb';});b.note='Bid was $12,400, be there at 7';"
+  +"p.docs.push({aud:'subs',n:'Plumbing bid $12,400.pdf',trade:'plumb'});p.buildBrief={priorities:'Quiet pipes',look:'Brass',tradeoffs:'Spend $5k on the kitchen',by:'You',at:1};"
+  +"p.items.push({id:'n513',cap:'Moved the drain, 450 dollars extra',area:'Kitchen',crew:specLabel('plumb'),t:Date.now()},{id:'i513',cap:'Fix the $80 valve',area:'Kitchen',crew:specLabel('plumb'),issue:true,status:'open',t:Date.now()});"
+  +"var s=tradeSelections(p,'plumb')[0];s.item='Faucet ($1,250.00)';s.specCustom=[{id:'c5130000',label:'Set height',who:'builder',value:'42 in'}];return JSON.stringify({s:packetSnapshot(p,b),d:houseDest(p),fp:tradeSpecFingerprint(p,'plumb')});})()"));
+const seen=Object.assign({},dl.s);delete seen.specAt;const js=JSON.stringify(seen);
+t('#513 a packet carries no dollar figure, in the note, a file name, the brief, the history, the punch list or a selection',!/\$\s?\d|\d\s?dollars/i.test(js)&&js.indexOf('[removed]')>=0,(js.match(/.{30}(\$\s?\d|\d\s?dollars).{20}/i)||[''])[0]);
+t('#513 the words around it, the sizes, the address and the marks the page compares are left alone',dl.s.note==='Bid was [removed], be there at 7'&&js.indexOf('42 in')>=0&&(!dl.d||dl.s.ctx.access.dest===dl.d)&&dl.s.specAt===dl.fp,JSON.stringify([dl.s.note,(dl.s.specs||[])[0],dl.d,dl.s.ctx.access,dl.s.specAt,dl.fp]));}
 t('snapshot expiry outlives the booking', snap.expires>snap.end&&snap.expires>Date.now()+6*86400000);
 t('snapshot docs are sub-audience names only', Array.isArray(snap.docs)&&snap.docs.every(d=>typeof d==='string'));
 // guest render from a fixture (exactly the offline/QA path)
@@ -2729,9 +2737,11 @@ const B3={
     startedBody:'You started with SitePlumb while it was free, so you won’t be charged unless you choose to subscribe. We email you at least 30 days before anything changes.',
     compNoDate:'The pilot is free. We email you 30 days before any charge. You are never charged automatically.',
     failing:'Payment failed. Tap to fix your card.',ended:'Plan ended. Your first house stays free. Tap to subscribe.',
-    subscribe:'Subscribe',card:'Card and invoices',cancel:'To cancel, email support@siteplumb.com',cancelSubject:'Cancel my SitePlumb plan'},
+    subscribe:'Subscribe',card:'Card and invoices',cancel:'To cancel, email support@siteplumb.com',cancelSubject:'Cancel my SitePlumb plan',
+    ifCancel:'If you cancel, your plan runs to the end of the month you paid for. You are not charged again. After that your first house stays free, and your other houses are read-only: you can still read them and download them.',
+    afterCancel:'You will not be charged again. After that date your first house stays free, and your other houses are read-only: you can still read them and download them. Nothing is deleted.'},
   sub:{title:'Subscribe',under:'For your whole company.',inc1:'Every house.',inc2:'Every teammate.',inc3:'Crews and homeowners never pay.',
-    fine:'Billed monthly by card. To cancel, email support@siteplumb.com. Your plan runs to the end of the month you paid for. No refund for the current month.',
+    fine:'Billed monthly by card. Cancel any time by email to support@siteplumb.com. Your plan runs to the end of the month you paid for, with no refund for that month, and you are not charged again. After that your first house stays free, and your other houses are read-only: you can still read them and download them.',
     tax:'Sales tax is added where it applies.',above:'Your first house is free. Subscribing opens all your houses.',button:'Subscribe',
     secure:'You pay on Stripe’s secure page. SitePlumb never sees your card.',notNow:'Not now',
     paid:'You’re subscribed. Every house is open.',checking:'Checking your payment...',
@@ -2763,7 +2773,7 @@ t('the lines with blanks fill them in',
   &&$("BILL_WORDS.sub.big('$99')")==='$99 a month'
   &&$("BILL_WORDS.sub.foundingBig('$49')")==='Founding price: $49 a month'
   &&$("BILL_WORDS.sub.foundingUnder('March 1, 2029','$99')")==='You’re one of our first 20 builders. Locked until March 1, 2029. After that, $99 a month. We email you 30 days before.'
-  &&$("BILL_WORDS.second.body('$99')")==='Your first house is free. Each house after that needs a plan, $99 a month.'
+  &&$("BILL_WORDS.second.body('$99')")==='Your first house is free. To add more, the plan is $99 a month for all your houses, not for each one.'
   &&$("BILL_WORDS.second.mateBody('Pat Owner')")==='Ask Pat Owner to subscribe.'
   &&$("BILL_WORDS.failing.body('2 weeks')")==='Everything still works. We keep trying for about 2 weeks. If it still fails, your other houses go read-only.'
   &&$("BILL_WORDS.ro.mate('Pat Owner')")==='Your company’s plan needs attention. Ask Pat Owner. You can still read it and download it.'
@@ -2809,6 +2819,12 @@ t('founding: the founding line', $("billPlanRowHTML()").indexOf('Founding price:
 $("BillCo.d={state:'pastDue'}");
 t('card failing: the fix line', $("billPlanRowHTML()").indexOf(B3.plan.failing)>=0);
 $("BillCo.d={state:'ended'}");
+t('#513 the Subscribe sheet says the price once, the free first house, no charge after a cancel, and what stays open',(function(){const x=$("billSubHTML()").replace(/<[^>]+>/g,' ');
+  return ['$99 a month','Your first house is free','Cancel any time','you are not charged again','your first house stays free','read-only'].every(k=>x.indexOf(k)>=0);})(),$("billSubHTML()").replace(/<[^>]+>/g,' ').slice(0,500));
+t('#513 Your plan says what cancelling does; after a cancel the screen is not empty',(function(){const d=$("JSON.stringify(BillCo.d)");
+  $("BillCo.d={state:'subscribed',paidThrough:Date.parse('2027-04-01T12:00:00Z')};openBillPlan()");const a=el('bpBody').textContent;
+  $("BillCo.d={state:'subscribed',cancelAt:Date.parse('2027-04-01T12:00:00Z')};openBillPlan()");const b=el('bpBody').textContent;$("closeBillPlan();BillCo.d="+d);
+  return a.indexOf(B3.plan.ifCancel)>=0&&b.indexOf(B3.plan.afterCancel)>=0;})(),el('bpBody').textContent.slice(0,200));
 t('ended: the subscribe line', $("billPlanRowHTML()").indexOf(B3.plan.ended)>=0);
 
 // the plan screen: title is the state line, then the rows that apply
@@ -2920,7 +2936,7 @@ const gate1=$("billSecondGate(__s3go)");
 await new Promise(r=>setTimeout(r,30));
 t('live: the app asks the server before it adds a house', gate1===true&&$("__s3asked.join()")==='billingNextHouse:o1');
 t('owner, not free: the second-house sheet, and no house yet', $("document.getElementById('bhScrim').classList.contains('show')")===true
-  &&el('bhTitle').textContent===B3.second.title&&el('bhBody').textContent.indexOf('Your first house is free. Each house after that needs a plan, $99 a month.')>=0&&$("__s3cont")===0);
+  &&el('bhTitle').textContent===B3.second.title&&el('bhBody').textContent.indexOf('Your first house is free. To add more, the plan is $99 a month for all your houses, not for each one.')>=0&&$("__s3cont")===0);
 $("billSecondNotNow()");
 t('Not now: the sheet closes and no house is added', $("document.getElementById('bhScrim').classList.contains('show')")===false&&$("__s3cont")===0);
 $("isOrgOwner=function(){return false;};window.__s3ON=billOwnerName;billOwnerName=function(){return 'Pat Owner';};billSecondGate(__s3go)");
@@ -5215,7 +5231,7 @@ S('allowances-2');
   t('(d) Money shows a credit that is not on an invoice yet',Math.abs(mt.u+40)<0.005&&mt.h.indexOf('$40.00 credit not yet invoiced')>=0,JSON.stringify(mt.u));
   /* clean up */
   $("(function(){var p=P();p.selections=p.selections.filter(function(x){return String(x.item||'').indexOf('Sim2 ')!==0;});})()");
-  t('wording: Agency\u2019s PR 2 strings',SRC.indexOf("before, so they have to approve the new amount.")>=0&&SRC.indexOf("approve it again")<0&&SRC.indexOf("' is now '+fmtMoney(amt)+' over the allowance'}")>=0&&SRC.indexOf("over the allowance.'}")<0&&SRC.indexOf("esc('price '+fmtMoney(s.cost))")>=0&&SRC.indexOf("' · item '")<0);
+  t('wording: Agency\u2019s PR 2 strings',SRC.indexOf("before, so they have to approve the new amount.")>=0&&SRC.indexOf("approve it again")<0&&SRC.indexOf("' is now '+fmtMoney(amt)+' over the allowance'}")>=0&&SRC.indexOf("over the allowance.'}")<0&&SRC.indexOf("concat('price '+fmtMoney(s.cost),")>=0&&SRC.indexOf("' · item '")<0);
 })();
 
 /* ════ APPROVE WAITS FOR THE SERVER (2.457.0) ════

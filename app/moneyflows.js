@@ -17,7 +17,7 @@
    CSV, house record, QuickBooks), and the paper-trail entries for each.
    Edges (#508): credits and credit invoices, allowances over and under, part payments with a void, credit or charge, overpaid
    and $0.00 invoices, draws, lines paid past their contract or budget, contracts that move, costs on no line, QuickBooks
-   totals, an upgrade whose price moves after it was invoiced (#511), and 120 made-up houses whose every screen, phone and computer, must add up to the cent.
+   totals and costs changed after they were sent (#513), printed, shared and downloaded copies (#513), an upgrade whose price moves after it was invoiced (#511), and 120 made-up houses whose every screen, phone and computer, must add up to the cent.
 
    Known money bugs are KNOWN checks: the check states the right behavior, it is expected to fail today, and it does not
    fail the run. When the bug is fixed the KNOWN check passes, which DOES fail the run ("fixed: make it a normal
@@ -1135,6 +1135,117 @@ async function edgeChecks(x) {
     ck('with the $12,000.30 sent before, QuickBooks holds exactly what Money shows as Paid: $13,334.30', sum(sent) + 1200030 === toCents(app.paid) && app.paid === 13334.3 && app.rows === 6, JSON.stringify({ app, sent }));
   });
 
+  /* ── #513: what leaves the screens. Printed, shared and downloaded copies, the Approve sheet, and costs QuickBooks already has. ── */
+  const PRINT = id => { $(`invPrint('edge','${id}')`); const h = $("document.querySelector('#invPrintView .pv-doc').innerHTML"); $('closePrintPreview();true'); return h; };
+  const printed = id => { const h = PRINT(id), o = {}; (h.match(/<tr[\s\S]*?<\/tr>/g) || []).forEach(r => { const c = r.match(/<td[\s\S]*?<\/td>/g).map(text); if (!(c[0] in o)) o[c[0]] = m(c[1]); }); return o; };
+  const RECORD_HO = RECORD.replace("'builder'", "'client'");
+  const recRows = who => J(`houseExportParts(${E},'${who}').sections.find(function(s){return s.key==='invoices';}).rows`);
+
+  await guard('edge · #513 a printed, shared or downloaded copy says what the screen says', async () => {
+    house({ selections: [{ id: 1, item: 'Range', cat: 'Appliances', status: 'selected', approved: true, price: 1000.10, invoicedIn: 'i1' }, { id: 2, item: 'Lights', cat: 'Lighting', status: 'selected', approved: true, price: -250.05 }],
+      invoices: [{ id: 'i1', no: 'INV-001', title: 'Range', status: 'sent', t: 1, due: '2027-01-15', total: 1000.10, items: [{ label: 'Range', amount: 1000.10, selId: 1, note: 'Due when it is set' }], payments: [{ id: 'a', amount: 1100.10, date: '2026-12-01' }] },
+        { id: 'i2', no: 'INV-002', title: 'Slab', status: 'sent', t: 2, total: 300, items: [{ label: 'Slab', amount: 300 }], payments: [] },
+        { id: 'i3', no: 'INV-003', title: 'Refund', status: 'sent', t: 3, due: '2027-01-15', total: -20.30, items: [{ label: 'Refund', amount: -20.30 }], payments: [] },
+        { id: 'i4', title: 'Later', status: 'draft', t: 4, total: 5, items: [{ label: 'Later', amount: 5 }], payments: [] }] });
+    const live = shown(LEDGER), page = $(`invDetailHTML(${E},${E}.invoices[0],'client')`);
+    ck('(the homeowner page: $70.35 credit)', live['Your credit'] === 7035 && addsUp(live), JSON.stringify(live));
+    const rec = shown(RECORD_HO), recB = shown(RECORD);
+    ck('the homeowner\'s house record goes down to the same credit as their page, with the credit not yet invoiced on its own row (it stopped at Balance due on invoices)', rec['Not yet invoiced'] === live['Not yet invoiced'] && rec['Your credit'] === 7035 && recB['Homeowner’s credit'] === 7035, JSON.stringify([rec, recB]));
+    const row = a => (recRows('client').find(r => r.a.indexOf(a) === 0) || {}).sub || '';
+    ck('an invoice paid over says so on its record row: Your credit $100.00', /Paid \$1,100\.10 · Balance \$0\.00 · Your credit \$100\.00/.test(row('INV-001')), row('INV-001'));
+    const cr = recRows('client').find(r => r.a.indexOf('INV-003') === 0);
+    ck('a credit invoice is a credit on its record row, with no due date', cr.b === '$20.30 credit' && !/Due/.test(cr.sub), JSON.stringify(cr));
+    const csv = csvCol(J(`houseMoneyCsv(${E})`), 'Balance');
+    ck('money spreadsheet: the Balance column adds up to Invoiced less Paid on invoices, $179.70, with a credit as a minus (it came to $300.00)', sum(csv.map(r => r.c)) === 17970 && live['Balance due on invoices'] === 17970, JSON.stringify(csv));
+    const t1 = $(`invText(${E},${E}.invoices[0])`), t4 = $(`invText(${E},${E}.invoices[3])`);
+    ck('the shared text gives the due date as the screen does, Jan 15, 2027', page.indexOf('due ' + $("invDueText('2027-01-15')")) >= 0 && t1.indexOf('Due: ' + $("invDueText('2027-01-15')")) >= 0 && t1.indexOf('2027-01-15') < 0, t1);
+    ck('the shared text of a draft never starts with "undefined"', !/null|undefined/.test(t4) && /Later/.test(t4.split('\n')[0]), t4);
+    const p1 = printed('i1');
+    ck('the printed invoice: total, paid, balance and credit as on the page, and the line note too', p1.Total === 100010 && p1.Paid === -110010 && p1['Balance due'] === 0 && p1['Your credit'] === 10000 && /Due when it is set/.test(PRINT('i1')), JSON.stringify(p1));
+    $("PAST._sites.edge={id:'edge',street:'1 Edge Ct',archivedAt:1};PAST._data.edge={inv:JSON.parse(JSON.stringify(" + E + ".invoices)),pmts:[],co:[],hist:[]};true");
+    const past = $("PAST.text('edge')"); $("PAST.drawHouse('edge');true"); const pastPage = text($("document.getElementById('infoBody').innerHTML")); $('closeInfo();delete PAST._sites.edge;delete PAST._data.edge;true');
+    ck('a closed house, on the page and in the download: each invoice says paid, balance and credit, in the words the homeowner knows', [past.replace(/ {2}/g, ' · '), pastPage].every(z => /\$1,000\.10 · Paid · Paid \$1,100\.10 · Balance \$0\.00 · Your credit \$100\.00/.test(z) && /\$300\.00 · Sent/.test(z) && /\$20\.30 credit · Sent/.test(z)), past + pastPage);
+  });
+
+  await guard('edge · #513 the homeowner sees a credit as a credit, and every part of an allowance, before Approve', async () => {
+    house({ invoices: [{ id: 'i1', no: 'INV-001', title: 'Refund', status: 'sent', t: 1, due: '2027-01-15', total: -200.25, items: [{ label: 'Refund', amount: -200.25 }], payments: [] }] });
+    const h = text($(`invDetailHTML(${E},${E}.invoices[0],'client')`));
+    ck('a credit invoice: the button is Approve $200.25 credit and nothing is due (it read Approve −$200.25, due Jan 15)', /Approve \$200\.25 credit/.test(h) && /INV-001 for a \$200\.25 credit looks right/.test(h), h);
+    const l = text($(`clientCostsHTML(${E}).invoices`));
+    ck('and in their list of invoices', /\$200\.25 credit/.test(l) && !/due/.test(l), l);
+    house({ allowanceCredit: true, selections: [
+      { id: 1, item: 'Over', cat: 'Tile', status: 'selected', approved: false, allowance: 1000, cost: 1250.5, price: 250.5 }, { id: 2, item: 'Under', cat: 'Tile', status: 'selected', approved: false, allowance: 1000, cost: 900, price: -100 },
+      { id: 3, item: 'Right on', cat: 'Tile', status: 'selected', approved: false, allowance: 1000, cost: 1000, price: 0 }, { id: 4, item: 'Not priced', cat: 'Tile', status: 'selected', approved: false, allowance: 1000, cost: null, price: 0 }] });
+    const al = i => text($(`clientAllowanceLine(${E}.selections[${i}],${E})`)), hx = i => $(`_hxSelMoney(${E}.selections[${i}],${E})`);
+    const want = ['Allowance $1,000.00 · price $1,250.50 · $250.50 over', 'Allowance $1,000.00 · price $900.00 · $100.00 credit', 'Allowance $1,000.00 · price $1,000.00 · nothing extra', 'Allowance $1,000.00 · no price yet'];
+    ck('allowance, price and the difference, always all three; a missing price is said, never left out', want.every((x, i) => al(i).indexOf(x) === 0), JSON.stringify([0, 1, 2, 3].map(al)));
+    ck('the house record says the same words', want.every((x, i) => hx(i) === x), JSON.stringify([0, 1, 2, 3].map(hx)));
+    $(`${E}.allowanceCredit=false;Object.assign(${E}.selections[1],{price:0});true`);
+    ck('a house that does not credit the unused part says so: $100.00 under, no credit', al(1) === 'Allowance $1,000.00 · price $900.00 · $100.00 under, no credit', al(1));
+    const ask = id => J(`(function(){var o=openConfirm,cp=clientProj,b='';openConfirm=function(x){b=x.body;};clientProj=function(){return ${E};};try{clientSignoff(${id});}finally{openConfirm=o;clientProj=cp;}return b;})()`);
+    ck('the Approve sheet for one with no price promises to ask again, and never says "this price"', /no price yet/.test(ask(4)) && /asked again/.test(ask(4)) && !/this price/.test(ask(4)) && /this price/.test(ask(1)), ask(4));
+    $(`Object.assign(${E}.selections[0],{allowance:null,cost:null,price:-450});true`);
+    ck('a plain credit reads $450.00 credit on the Approve sheet, with no minus', /\$450\.00 credit/.test(text(ask(1))) && !/−/.test(ask(1)), text(ask(1)));
+  });
+
+  await guard('edge · #513 an approved upgrade that went up after it was invoiced needs a new OK', async () => {
+    const ok = () => J(`${E}.selections[0].approved`);
+    house({ selections: [{ id: 1, item: 'Range', cat: 'Appliances', status: 'selected', approved: true, approvedAt: 5, signed: { name: 'Ana' }, price: 1000 }] });
+    bill(); reprice(1, 900);
+    ck('a lower price is a credit: the OK stays', ok() === true);
+    reprice(1, 1000);
+    ck('back to what was invoiced: the OK stays', ok() === true);
+    toasts(); reprice(1, 1200.05);
+    ck('higher: the homeowner approved $1,000.00, so the card goes back to Waiting (it stayed Approved at a price nobody approved)', ok() === false && toasts().some(x => /approved \$1,000\.00.*asked to approve \$1,200\.05/.test(x)), JSON.stringify(ok()));
+    ck('and no total moves', shown(LEDGER)['Not yet invoiced'] === 20005 && addsUp(shown(LEDGER)), JSON.stringify(shown(LEDGER)));
+  });
+
+  await guard('edge · #513 a cost QuickBooks already has', async () => {
+    const S = `state.projects.find(function(q){return String(q.id)==='${x.SID}';})`, cost = id => J(`(${S}.costs||[]).find(function(c){return c.id==='${id}';})||null`);
+    const rec = (id, o) => $(`__F.put('${x.SID}','costs','${id}',{data:Object.assign({id:'${id}',rt:'actual',kind:'spent',lineId:'',t:1796800000000,payee:'Edge Supply'},${JSON.stringify(o)}),updatedAt:1,updatedBy:'dev_old',updatedByUid:'uB'});true`);
+    const sent = []; const qbo = { freshTokens: async () => ({ realmId: 'R1', accessToken: 'T' }), ensureAccount: async (t, a) => a, ensureCustomer: async () => 'c', ensureVendor: async (t, a) => a, createPurchase: async (t, p) => { sent.push(p.amountC); return { id: 'F' + sent.length, amountC: p.amountC }; } };
+    const send = () => xc.exportCosts(x.db, 'uB', x.SID, { qbo, now: () => T0 });
+    $(`state.activeId='${x.SID}';true`);
+    const pushErrs = [], push = () => w.$eval(`Sync._pushOne(${S})`).catch(e => { pushErrs.push(String((e && e.message) || e)); });
+    const badge = id => text($(`qbBadge(${S}.costs.find(function(c){return c.id==='${id}';}))`));
+    const save = (id, v) => J(`(function(){var o=openConfirm,b='';openConfirm=function(c){b=c.body;c.onConfirm();};try{openCostActual('${id}');document.getElementById('caAmount').value='${v}';saveCostActual();}finally{openConfirm=o;}return b;})()`);
+    /* weak signal: edited here while another phone sends it. The save here could not ask, so the mark has to come from what was sent */
+    rec('w1', { amount: 100, amountC: 10000 }); await x.settle();
+    $('__F.offline();true'); const b0 = save('w1', '120'); toasts();
+    await send(); $("__F.online();window.dispatchEvent(new Event('online'));true"); await new Promise(r => setTimeout(r, 300)); await x.settle();
+    await push(); await x.settle();
+    ck('edited with no signal while it was being sent: QuickBooks has $100.00, the phone says $120.00, and the cost is marked QB edited (it showed QB✓)', b0 === '' && JSON.stringify(sent) === '[10000]' && cost('w1').amount === 120 && !!cost('w1').qbId && badge('w1') === 'QB edited', JSON.stringify([cost('w1'), sent, badge('w1')]));
+    const told = toasts();
+    ck('and the builder is told once signal is back: QuickBooks has $100.00, change it there too', told.some(z => /Edge Supply went to QuickBooks as \$100\.00 before your change to \$120\.00/.test(z)), JSON.stringify(told));
+    /* another phone changed the same cost: the server's stays, and this phone says so instead of dropping its amount in silence */
+    rec('w2', { amount: 50, amountC: 5000, qbId: 'old' }); await x.settle();
+    $('__F.offline();true'); save('w2', '60'); rec('w2', { amount: 55, amountC: 5500, qbId: 'old' }); toasts();
+    $("__F.online();window.dispatchEvent(new Event('online'));true"); await new Promise(r => setTimeout(r, 300)); await x.settle(); const told2 = toasts();
+    ck('two phones changed one cost: this phone says which amount stands', cost('w2').amount === 55 && told2.some(z => /Someone else changed Edge Supply too\. It is \$55\.00 now, not your \$60\.00/.test(z)), JSON.stringify([cost('w2'), told2]));
+    /* the edit reached the server first, so the mark comes back inside this phone's own save, which it used to skip as its own */
+    rec('w3', { amount: 70, amountC: 7000 }); await x.settle(); toasts();
+    $(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${x.SID}').colls.costs.w3));Object.assign(d.data,{qbId:'F9',qbC:6500,qbPayee:'Edge Supply',qbT:1796800000000,qbKind:'spent'});d.updatedBy=Sync.deviceId;d.updatedByUid='uB';__F.put('${x.SID}','costs','w3',d);return true;})()`); await x.settle();
+    ck('the mark is taken from this phone\'s own save too, and the builder is told', badge('w3') === 'QB edited' && toasts().some(z => /as \$65\.00 before your change to \$70\.00/.test(z)), JSON.stringify(cost('w3')));
+    /* the server hands a record back with its keys in its own order; that is not a change by another phone */
+    ck('the edit is kept whatever order the server gives the keys in, and never over another phone\'s change', J("(function(){var b={id:'k',rt:'actual',kind:'spent',amount:10,payee:'A',note:''},h=_syncHash(JSON.stringify(b)),l=Object.assign({},b,{amount:12}),s={};Object.keys(b).sort().forEach(function(k){s[k]=b[k];});var m=qbPullMerge(Object.assign({qbId:'1'},s),l,h),o=qbPullMerge(Object.assign({qbId:'1'},s,{amount:11}),l,h);return [m&&m.amount,m&&m.qbC,o];})()").join() === '12,1000,');
+    const flag = id => text($(`(function(){openCostActual('${id}');var h=document.getElementById('caQbFlag').innerHTML;closeCostActual();return h;})()`));
+    ck('opened, it says what QuickBooks has and offers a way to clear the mark', /Already in QuickBooks as \$100\.00 to Edge Supply/.test(flag('w1')) && /I fixed it in QuickBooks/.test(flag('w1')), flag('w1'));
+    const again = await send();
+    ck('sending again sends nothing', again.created === 0 && sent.length === 1, JSON.stringify(again));
+    ck('put back to $100.00 it matches again, with no question asked', save('w1', '100') === '' && badge('w1') === 'QB✓', badge('w1'));
+    const b1 = save('w1', '130.55');
+    ck('changed after it was sent: the builder is told QuickBooks has $100.00 before it saves', /QuickBooks has this cost as \$100\.00/.test(b1) && badge('w1') === 'QB edited', b1);
+    ck('the accountant\'s file says so too', /Edge Supply,Payment,130\.55,[^\n]*edited after export/.test(J(`costsCsv(${S})`)), J(`costsCsv(${S})`));
+    $("openCostActual('w1');qbMarkFixed();closeCostActual();true");
+    ck('the builder says it is fixed in QuickBooks: the mark comes off', badge('w1') === 'QB✓' && cost('w1').qbC === 13055, JSON.stringify(cost('w1')));
+    /* a double tap on Save */
+    const n0 = J(`${S}.costs.length`); tapsFree();
+    $("openCostActual();setCaKind('spent');document.getElementById('caPayeeSel').value='__other';document.getElementById('caPayee').value='Double Tap Co';document.getElementById('caAmount').value='45.10';saveCostActual();saveCostActual();true");
+    await x.settle(); await push(); await x.settle();
+    sent.length = 0; await send(); await x.settle();
+    ck('a double tap on Save logs one payment and QuickBooks gets one', J(`${S}.costs.length`) === n0 + 1 && JSON.stringify(sent) === '[4510]' && pushErrs.length === 0, JSON.stringify([sent, pushErrs]));
+  });
+
   await guard('edge · no money column is hidden at any width', async () => {
     const css = J("[].map.call(document.querySelectorAll('style'),function(s){return s.textContent;}).join('\\n')").replace(/\/\*[\s\S]*?\*\//g, '');
     const hides = (css.match(/[^{}]+\{[^{}]*\}/g) || []).filter(r => /(display:\s*none|visibility:\s*hidden)/.test(r) && /\.(bgt-(table|cardgrid|row|act|chip|c-)|jc-|mn-line|row-aside|sel-ledger\b(?!-)|ld-(li|sub|tot)|lr\b|sro\b|pay-(row|total)|inv-pay|hero-[nls])/.test(r.split('{')[0]) && !/\.set-row|:empty/.test(r.split('{')[0]));
@@ -1184,6 +1295,15 @@ async function edgeChecks(x) {
       if (end !== out || det.Invoiced !== b.billed || det['Upgrades minus credits'] !== net || n(det['Waiting on the homeowner']) !== b.wait || n(det['Total received']) !== -b.paid) say('itemized ledger', [det, b]);
       if ('Invoiced' in li && (li['Balance due on invoices'] !== Math.max(0, li.Invoiced - (loose ? li['Paid on invoices'] : li.Paid)) || li.Invoiced !== b.billed || n(li['Paid outside invoices']) !== loose)) say('Invoices list', [li, b]);
       if (rec.Paid !== b.paid || rec.Invoiced !== b.billed || rec['Balance due on invoices'] !== Math.max(0, b.billed - b.invPaid)) say('house record', [rec, b]);
+      const recHo = shown(RECORD_HO), recEnd = r => ('Your credit' in r ? -r['Your credit'] : 'Homeowner’s credit' in r ? -r['Homeowner’s credit'] : 'Still to pay' in r ? r['Still to pay'] : 'Still owed' in r ? r['Still owed'] : r['Balance due on invoices']);
+      if (recEnd(rec) !== out || recEnd(recHo) !== out || recHo.Paid !== b.paid || recHo.Invoiced !== b.billed) say('house record, both copies, against the homeowner page', [recEnd(rec), recEnd(recHo), b]);
+      const balCol = sum(csvCol(J(`houseMoneyCsv(${E})`), 'Balance').map(z => z.c));
+      if (balCol !== b.billed - b.invPaid) say('money spreadsheet Balance column', [balCol, b]);
+      invoices.filter(v => v.status !== 'void' && v.status !== 'draft').forEach((v, i) => {
+        const T = toCents(v.total), pd = sum(v.payments.filter(z => !z.voidedAt).map(z => toCents(z.amount))), at = `${E}.invoices.find(function(z){return z.id==='${v.id}';})`;
+        const pg = shown(`invDetailHTML(${E},${at},'client')`), pr = printed(v.id), tx = {}; $(`invText(${E},${at})`).split('\n').forEach(z => { const k = /^(Total|Paid|Balance due|Your credit): (.*)$/.exec(z); if (k) tx[k[1]] = m(k[2]); });
+        const good = (r, sign) => r.Total === T && (pd ? r.Paid === sign * pd && r['Balance due'] === Math.max(0, T - pd) : !('Paid' in r)) && n(r['Your credit']) === Math.max(0, pd - Math.max(0, T));
+        if (!good(pg, -1) || !good(pr, -1) || !good(tx, 1)) say('invoice ' + v.id + ' on the page, printed and shared', [pg, pr, tx, T, pd]); });
       if ('Invoiced' in card && (('Still owed' in card ? card['Still owed'] : -card['Homeowner\u2019s credit']) !== out || card.Paid !== b.paid)) say('Money card', [card, b]);
       const Ph = phoneRows(), Tb = tableRows(), by = {}; Tb.forEach(r => { by[r.name] = r; });
       if (Ph.length !== lines.length || !Ph.every(r => r.budget - r.used === r.left && by[r.name].left === r.left && r.used >= by[r.name].contracted && r.used >= by[r.name].paid && r.used <= by[r.name].contracted + by[r.name].paid)) say('budget lines, phone against computer', [Ph, Tb]);
@@ -1193,7 +1313,7 @@ async function edgeChecks(x) {
       const noisy = nums.flatMap(o => Object.entries(o)).filter(([, v]) => typeof v === 'number' && v !== toCents(v) / 100);
       if (noisy.length) say('float noise in a total', noisy);
     }
-    ck('homeowner page, Selections card, itemized ledger, Invoices list, house record, Money card, budget lines and cost report', bad.length === 0, bad.join(' | '));
+    ck('homeowner page, Selections card, itemized ledger, Invoices list, house record (both copies), money spreadsheet, printed and shared invoices, Money card, budget lines and cost report', bad.length === 0, bad.join(' | '));
   });
 
   $("state.projects=state.projects.filter(function(p){return p.id!=='edge';});document.getElementById('budgetScrim').classList.remove('show');true");

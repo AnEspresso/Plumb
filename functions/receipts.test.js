@@ -16,6 +16,13 @@ assert.strictEqual(txt.slice(sx, sx + 4), 'xref', 'startxref points at the xref 
 const rows = txt.slice(sx).split('\n').filter(l => /^\d{10} 00000 n $/.test(l));
 rows.forEach((r, i) => assert.ok(new RegExp('^' + (i + 1) + ' 0 obj').test(txt.slice(parseInt(r, 10), parseInt(r, 10) + 12)), 'object ' + (i + 1) + ' offset'));
 assert.ok(txt.includes('Dean Walsh sent change order 3 for $1,850.00 on 12 Oak \\(a\\) \\\\ b.'));
+/* #513: a credit is named, never a minus after "for" */
+{
+  const cr = { kind: 'sent', refType: 'co', no: 2, amountC: -50000, byName: 'Dean Walsh' };
+  assert.strictEqual(R.describe(cr, '7 Ledger Ln', 'Dean Walsh'), 'Dean Walsh sent change order 2 for a $500.00 credit on 7 Ledger Ln.');
+  assert.strictEqual(R.subjectOf(cr, '7 Ledger Ln'), 'SitePlumb receipt: sent change order 2 $500.00 credit');
+  assert.ok(R.pdfFor(R.snapshotOf('s', '7 Ledger Ln', 'l1', cr, 0, null)).toString('latin1').includes('Amount: $500.00 credit'), '#513 the PDF says credit too');
+}
 assert.ok(!R.buildPdf('t', ['\u2212$400.00 \u201cq\u201d']).toString('latin1').includes('\u2212'), 'non-latin text is mapped, never written raw');
 try { const { spawnSync } = require('child_process'); const r = spawnSync('pdftotext', ['-', '-'], { input: p1 }); if (r.status === 0) assert.ok(/Dean Walsh sent change order 3/.test(r.stdout.toString()), 'pdftotext reads it'); } catch (e) { /* poppler not installed: structure check above stands */ }
 

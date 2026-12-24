@@ -13,6 +13,11 @@ let n = P.moneyNotices('inv', R(iv()), R(iv({ items: iv().items.concat([{ label:
 assert.deepStrictEqual(n.map(x => [x.aud, x.key]), [['client', 'inv:i1:adj:2']]); assert.ok(n[0].title.startsWith('Credit added to your invoice') && n[0].body.includes('$50.00') && n[0].body.includes('now $200.00'));
 n = P.moneyNotices('inv', R(iv()), R(iv({ items: iv().items.concat([{ label: 'Trim', amount: 80, adj: true }]), total: 330 })), '12 Elm');
 assert.ok(n[0].title.startsWith('Charge added to your invoice'));
+/* #513: the total keeps its direction and its exact cents, the same words as the app's own notice */
+n = P.moneyNotices('inv', R(iv({ total: -200, items: [{ label: 'Refund', amount: -200 }] })), R(iv({ total: -150, items: [{ label: 'Refund', amount: -200 }, { label: 'Trim', amount: 50, adj: true }] })), '12 Elm');
+assert.ok(n[0].body.endsWith('Trim $50.00 · now $150.00 credit'), '#513 a credit invoice never reads as money owed: ' + n[0].body);
+n = P.moneyNotices('inv', R(iv()), R(iv({ items: iv().items.concat([{ label: 'Trim', amount: 1.005, amountC: 101, adj: true }]), total: 1251.005, totalC: 125101 })), '12 Elm');
+assert.ok(n[0].body.endsWith('Trim $1.01 · now $1,251.01'), '#513 whole cents, rounded as the invoice shows them: ' + n[0].body);
 n = P.moneyNotices('inv', R(iv()), R(iv({ status: 'void', voidReason: 'Wrong house' })), '12 Elm');
 assert.deepStrictEqual(n.map(x => [x.aud, x.key]), [['client', 'inv:i1:void']]); assert.ok(n[0].body.includes('Wrong house'));
 assert.deepStrictEqual(P.moneyNotices('inv', R(iv({ status: 'draft' })), R(iv({ status: 'void' })), 'x'), [], 'a draft voided tells nobody');

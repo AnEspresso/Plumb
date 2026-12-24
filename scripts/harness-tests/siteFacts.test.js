@@ -109,6 +109,10 @@ t('the Privacy Policy gives the days a closed account\'s houses stay readable', 
 /* ── one price, one set of pages ── */
 const price = (/The price is (\$\d+) a month per builder/.exec(read('app/terms.html')) || [])[1];
 PAGES.forEach((f) => { const wrong = [...words(read(f)).matchAll(/(\$\d+)(?=\s*(?:a month|\/month))/g)].filter((m) => m[1] !== price); t(f + ': any monthly price is the one in the Terms (' + price + ')', !!price && !wrong.length, wrong.map((m) => m[0]).join(' ')); });
+/* #513: the Subscribe sheet and the home page make one promise. The sheet's price comes from the server (settings/billing). */
+const sheet = (/\n  sub:\{title:'Subscribe'[\s\S]*?\n  second:[^\n]*/.exec(APP) || [''])[0];
+t('the Subscribe sheet and the home page both say the first house is free, cancel any time, and crews and homeowners never pay', [sheet, words(HOME)].every((x) => /first house is free/i.test(x) && /cancel any time/i.test(x) && /homeowners never pay/i.test(x)));
+t('the app says one price for all your houses, never a price for each', /for all your houses, not for each one/.test(sheet) && !/Each house after that/.test(APP));
 t('the second copy of the home page (pitch-b.html) is gone', !has('pitch-b.html') && !/pitch-b/.test(read('scripts/build-site.sh')));
 const links = (f) => [...(/<footer[\s\S]*?<\/footer>/.exec(read(f)) || [''])[0].matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => h !== '#top' && h !== '/');
 PAGES.forEach((f) => t(f + ': the footer has the same links as the home page', links(f).join(' ') === links('index.html').join(' '), links(f).join(' ')));
