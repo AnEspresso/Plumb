@@ -730,7 +730,7 @@ async function tappable(page,sel){
     if(req.resourceType()==='document')req.continue();
     else req.abort();
   });
-  await pFast.goto('http://localhost:'+PORT+'/p.html?h=288%20Calderwood%20Ln&t=Excavation&s=1757376000000&e=1757980800000',{waitUntil:'domcontentloaded'});
+  await pFast.goto('http://localhost:'+PORT+'/p.html?packet=qa-fast&h=288%20Calderwood%20Ln&t=Excavation&s=1757376000000&e=1757980800000',{waitUntil:'domcontentloaded'});
   const urlPaint=await pFast.evaluate(()=>{
     const n=document.querySelector('.hero-n');
     const l=document.querySelector('.hero-l');
