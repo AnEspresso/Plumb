@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.712.0 - Crew schedule answers always read as real dates';
+const SIM_VERSION='2.713.0 - Bookings always read with real dates, a known status and a plain note';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -8698,7 +8698,7 @@ await (async function(){
     t('2.561.0: the owner\'s phone moves a booking: the PM phone takes the new dates and writes nothing back (not the booking, not its copy), and stays quiet',
       pmMv&&pmMv.start===mv.start&&bkW().length===0&&quietOk(k3),JSON.stringify({w:bkW(),start:pmMv&&pmMv.start,want:mv.start,s:k3.lastSaving,q:k3.queued}));
     /* 3 · a crew moves its booking (bk only: a crew never writes the copy): the copy is now stale, so a builder phone sends it, once */
-    const cm=J(`(function(){var s=__F.srv.pk3,k=Object.keys(s.colls.bk)[0],b=JSON.parse(JSON.stringify(s.colls.bk[k].data));b.start+=172800000;b.end+=172800000;b.status='change';
+    const cm=J(`(function(){var s=__F.srv.pk3,k=Object.keys(s.colls.bk)[0],b=JSON.parse(JSON.stringify(s.colls.bk[k].data));b.start+=172800000;b.end+=172800000;b.status='modified';
       __F.db.collection('sites').doc('pk3').collection('bk').doc(k).set({data:b,updatedAt:Date.now(),updatedBy:'dev_crew1',updatedByUid:'uS'},{merge:true});__F.writes=[];return {k:k,ho:bkHoRow(b)};})()`);
     const k4=await syncQuiet("true");
     const srvCm=J(`((__F.srv.pk3.colls.bkho||{})[${JSON.stringify(cm.k)}]||{}).data||null`);
@@ -11088,24 +11088,25 @@ await (async function(){
   t('update: waits while words are typed in the open sheet or a box, reloads once nothing is being typed',sw.typed===true&&sw.prompt===true&&sw.empty===false&&sw.closed===false,JSON.stringify(sw));
   t('update: the reload after a new version goes through that wait (swGo), never straight to location.reload',/reloading = true;\s*\(function swGo\(\)\{ try\{ if\(swTypingOpen\(\)\)/.test(src)&&!/reloading = true; location\.reload\(\)/.test(src),'controllerchange handler');
   /* ── 8 · GAP for Peter (B1): a booking changed on two phones is last-write-wins today (no keep-both for bookings) ── */
+  const BKD=s=>Date.parse(s+'T00:00:00');   /* a booking keeps its days as numbers */
   seed('new');
-  $4(`(function(){__F.site('${SID}').colls.bk={b1:{data:{id:'b1',subName:'Clearwater Plumbing',trade:'plumb',start:'2031-05-01',end:'2031-05-02',status:'requested'},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};return true;})()`);
+  $4(`(function(){__F.site('${SID}').colls.bk={b1:{data:{id:'b1',subName:'Clearwater Plumbing',trade:'plumb',start:${BKD('2031-05-01')},end:${BKD('2031-05-02')},status:'pending'},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};return true;})()`);
   await phone('builderK','uB',BU);
   $4('__F.offline();true');
-  $4(`(function(){var b=${P4}.bookings.find(function(x){return x.id==='b1';});b.start='2031-05-08';b.end='2031-05-09';persist();return true;})()`);
+  $4(`(function(){var b=${P4}.bookings.find(function(x){return x.id==='b1';});b.start=${BKD('2031-05-08')};b.end=${BKD('2031-05-09')};persist();return true;})()`);
   $4(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.bk.b1));d.data.status='confirmed';d.data.note='See you the 1st';d.updatedBy='dev_crew';d.updatedByUid='uS';__F.put('${SID}','bk','b1',d);return true;})()`);
   $4("__toasts.length=0;__F.online();window.dispatchEvent(new Event('online'));true");await sleep(900);await settle();await push();
   const bkL=J(`${P4}.bookings.find(function(x){return x.id==='b1';})`),bkS=(J(`__F.site('${SID}').colls.bk`).b1||{}).data||{};
   /* FIXED (B1, 2.578.0; was a GAP pinned in 2.576.0): the server's copy still wins, and this phone's dates are kept as a builders-only Field Note */
-  const bkNote=srvItem('Your version: Clearwater Plumbing May 8, 2031 to May 9, 2031 \u00b7 requested');
-  t('FIXED (B1): a booking’s new dates set with no signal, while the crew confirmed it: the server copy stays, the phone’s dates are saved as a builders-only Field Note, with the toast',bkL.start==='2031-05-01'&&bkS.start==='2031-05-01'&&bkS.status==='confirmed'
+  const bkNote=srvItem('Your version: Clearwater Plumbing May 8, 2031 to May 9, 2031 \u00b7 pending');
+  t('FIXED (B1): a booking’s new dates set with no signal, while the crew confirmed it: the server copy stays, the phone’s dates are saved as a builders-only Field Note, with the toast',bkL.start===BKD('2031-05-01')&&bkS.start===BKD('2031-05-01')&&bkS.status==='confirmed'
       &&J(`${P4}.items.filter(function(i){return /^Your version: Clearwater Plumbing May 8, 2031 to May 9, 2031/.test(i.cap);}).length`)===1
       &&bkNote.length===1&&JSON.stringify(bkNote[0].d.see)==='[]'&&!bkNote[0].d.share
       &&J('__toasts').filter(x=>x==='Someone else changed this booking too. Your dates are saved in Field Notes.').length===1,JSON.stringify({bkL,bkS,bkNote,toasts:J('__toasts')}));
-  t('B1: nothing was refused and the booking itself went back to the server’s copy (no write over the crew’s confirm)',J('__F.refusals').length===0&&!J('__F.writes').some(w=>/\/bk\/b1$/.test(w.path)&&!w.refused&&w.data&&w.data.data&&w.data.data.start==='2031-05-08'),JSON.stringify(J('__F.writes').map(w=>w.path)));
+  t('B1: nothing was refused and the booking itself went back to the server’s copy (no write over the crew’s confirm)',J('__F.refusals').length===0&&!J('__F.writes').some(w=>/\/bk\/b1$/.test(w.path)&&!w.refused&&w.data&&w.data.data&&w.data.data.start===BKD('2031-05-08')),JSON.stringify(J('__F.writes').map(w=>w.path)));
   /* only dates count: another phone changing the same booking while this phone changed nothing of it adds no note */
   seed('new');
-  $4(`(function(){__F.site('${SID}').colls.bk={b2:{data:{id:'b2',subName:'Clearwater Plumbing',trade:'plumb',start:'2031-07-01',end:'2031-07-02',status:'requested'},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};return true;})()`);
+  $4(`(function(){__F.site('${SID}').colls.bk={b2:{data:{id:'b2',subName:'Clearwater Plumbing',trade:'plumb',start:${BKD('2031-07-01')},end:${BKD('2031-07-02')},status:'pending'},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};return true;})()`);
   await phone('builderK2','uB',BU);
   $4(`(function(){__toasts.length=0;var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.bk.b2));d.data.status='confirmed';d.updatedBy='dev_crew';d.updatedByUid='uS';__F.put('${SID}','bk','b2',d);return true;})()`);await sleep(300);await settle();
   t('B1: a booking only the other phone changed is replaced quietly (no note, no toast)',J(`${P4}.items.filter(function(i){return /^Your version/.test(i.cap);}).length`)===0&&J('__toasts').length===0&&J(`${P4}.bookings.find(function(x){return x.id==='b2';}).status`)==='confirmed',JSON.stringify(J('__toasts')));
@@ -14225,6 +14226,68 @@ await (async function(){
     t('a phone that could not keep it never says it is saved',a.J('__toasts').some(x=>/Not sent yet\. Keep the app open until it sends/.test(x))&&!a.J('__toasts').some(x=>SAYS.test(x))&&!SAYS.test(sheet(a)),JSON.stringify([a.J('__toasts'),sheet(a)]));a.$('Storage.prototype.setItem=__set;true');a.close();
   });
 
+  /* 5. a booking whose dates, status or note are not what this app writes */
+  await group('odd booking fields',async()=>{
+    const D=s=>Date.parse(s+'T00:00:00'),d1=D('2031-03-12'),d2=D('2031-03-13'),RAW={start:d1,end:d2,status:'pending',note:'Side door'};
+    /* id: [what the server holds, what the app reads] */
+    const ODD={
+      w1:[{start:'next week',end:{seconds:1900000000}},{start:null,end:null}],
+      w2:[{start:String(d1),end:'later'},{end:d1}],
+      w3:[{note:{a:1},status:{b:1}},{note:'',status:'pending'}],
+      w4:[{note:['x'],status:'constructor'},{note:'',status:'pending'}],
+      w5:[{start:true,end:[1],note:5,status:'waiting'},{start:null,end:null,note:'',status:'pending'}],
+      w6:[{start:'2031-03-12',end:'2031-03-13'},{}],
+      n1:[{},{}],n2:[{},{}],n3:[{status:'confirmed'},{status:'confirmed'}]};
+    const IDS=Object.keys(ODD),HOK=['id','subName','trade','start','end','status'],HOME=Object.assign({},HO);
+    const house=()=>{const sv=answered(),c=sv.srv.h1.colls;c.bk={};c.bkho={};const doc=d=>({data:d,updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uDean'});
+      IDS.forEach(k=>{const b=Object.assign({id:k,subName:CREW,trade:'plumb',t:T0,by:'Dean'},RAW,ODD[k][0]);c.bk[k]=doc(b);c.bkho[k]=doc(HOK.reduce((o,x)=>(o[x]=b[x],o),{}));});return sv;};
+    const held=(ph,ho)=>IDS.filter(k=>{const b=ph.J(`state.projects[0].bookings.filter(function(x){return x.id==='${k}';})`),want=Object.assign({},RAW,ODD[k][1]);
+      return !(b.length===1&&(ho?['start','end','status']:Object.keys(want)).every(f=>(b[0][f]===undefined?null:b[0][f])===want[f]));});
+    const look=ph=>JSON.parse(ph.$(`JSON.stringify((function(){var bad=[],role=state.session.role,see=function(n,f){try{var x=String(f());if(!x.trim()||/Invalid Date|NaN|object Object|undefined|1969|1970|Dec 31/.test(x))bad.push(n+': '+x.slice(0,300));}catch(e){bad.push(n+' threw '+(e&&e.message));}};
+      var txt=function(id){return document.getElementById(id).textContent.replace(/\\s+/g,' ');};
+      see('month',function(){calMonth=new Date(2031,2,1);openCal();return txt('calview');});see('day',function(){openDay(${d1});return txt('dayBody');});closeDay();closeCal();
+      if(role==='client')see('home',function(){renderClient();return txt('clientview');});
+      if(role==='subs')see('crew home',function(){renderSubView();return txt('subview');});
+      if(role==='builder'){see('overview',function(){renderOverview();return txt('overview');});see('needs you',function(){return JSON.stringify(_nyIssues(state.projects))+' ';});
+        see('stages',function(){state.stageFilter=null;renderBuild();var x=[].slice.call(document.querySelectorAll('.st-sched [onclick*="openCalOn"]'));var want=state.projects[0].bookings.filter(function(b){return b.status!=='declined';}).length;if(!want||x.length!==want)return 'undefined rows '+x.length;
+          x.forEach(function(e){(new Function('event',e.getAttribute('onclick')))({stopPropagation:function(){}});if(!isFinite(calMonth.getTime()))throw new Error('no month');closeCal();});return x.map(function(e){return e.textContent;}).join(' | ');});
+        state.projects[0].bookings.forEach(function(b){see('booking '+b.id,function(){openBk('h1|'+b.id);var r=['bkStart','bkEnd','bkNote'].map(function(i){return document.getElementById(i).value;}).join('|')+' '+txt('bkScrim');closeBk();return r;});});}
+      return bad;})())`));
+    /* every role, opened twice: the second time from what the phone kept */
+    for(const who of [DEAN,SUB,HOME]){const sv=house(),name=who.sess.role;
+      for(const n of ['first','second']){const ph=await open(sv,who);await ph.run(20000);const miss=held(ph,who===HOME),bad=look(ph);await ph.run(20000);
+        t('odd booking fields, '+name+' phone, '+n+' open: every booking is there with fields the app can show',miss.length===0,JSON.stringify([miss,ph.J('state.projects[0].bookings')]));
+        t('odd booking fields, '+name+' phone, '+n+' open: every screen draws',bad.length===0,JSON.stringify(bad));
+        t('odd booking fields, '+name+' phone, '+n+' open: nothing is written back and nothing waits to go',!quiet(ph).some(x=>/\/bk|Not saved/.test(x))&&ph.J('Sync.unsentHouses()').length===0,JSON.stringify(quiet(ph)));ph.close();}}
+    /* a phone that kept them as they came (2.711.0 did), its own save the last one on each */
+    { const sv=house();let a=await open(sv,DEAN);await a.run(8000);
+      a.$("(function(){var c=__F.srv.h1.colls.bk,s=Sync._shadow.h1.colls.bk;state.projects[0].bookings=Object.keys(c).map(function(k){c[k].updatedBy='dev_A';var b=JSON.parse(JSON.stringify(c[k].data));s[k]=_syncHash(JSON.stringify(b));return b;});})();true");
+      a.close();a=await open(sv,DEAN);await a.run(20000);const miss=held(a),bad=look(a);
+      t('bookings a phone on 2.711.0 kept as they came read right after the update, and every screen draws',miss.length===0&&bad.length===0,JSON.stringify([miss,bad]));
+      t('and that phone writes nothing back',!quiet(a).some(x=>/\/bk/.test(x))&&a.J('Sync.unsentHouses()').length===0,JSON.stringify(quiet(a)));a.close(); }
+    /* the crew answers in the app: confirm, cannot make it, new dates; then the builder and the homeowner see it */
+    { const sv=house(),srv=k=>sv.srv.h1.colls.bk[k].data;let ph=await open(sv,SUB);await ph.run(8000);
+      ph.$("bkConfirm('h1','w3');bkConfirm('h1','n1');bkDecline('h1','w4');ocConfirm();bkDecline('h1','n2');ocConfirm();true");await ph.run(3000);
+      t('the crew confirms and declines, an odd booking and an ordinary one alike',['w3','n1'].every(k=>srv(k).status==='confirmed')&&['w4','n2'].every(k=>srv(k).status==='declined'),JSON.stringify(['w3','n1','w4','n2'].map(srv)));
+      const move=k=>JSON.parse(ph.$(`JSON.stringify((function(){svBkModify('h1','${k}');var v=function(i){return document.getElementById(i);},was=[v('bkStart').value,v('bkEnd').value,v('bkNote').value];v('bkStart').value='2031-03-20';v('bkEnd').value='2031-03-21';bkSave();return was;})())`));
+      const f1=move('w1'),f3=move('n3');await ph.run(3000);
+      t('new dates: a booking with no dates opens blank, an ordinary one opens on its own',f1.join('|')==='||Side door'&&f3.join('|')==='2031-03-12|2031-03-13|Side door',JSON.stringify([f1,f3]));
+      t('new dates go up as numbers, with the note kept',['w1','n3'].every(k=>srv(k).status==='modified'&&srv(k).start===D('2031-03-20')&&srv(k).end===D('2031-03-21')&&srv(k).note==='Side door'),JSON.stringify(['w1','n3'].map(srv)));
+      t('and the crew never sees Not saved',!quiet(ph).some(x=>/REFUSED|Not saved/.test(x)),JSON.stringify(quiet(ph)));ph.close();
+      ph=await open(sv,DEAN);await ph.run(20000);const got=k=>ph.J(`state.projects[0].bookings.find(function(x){return x.id==='${k}';})`);
+      t('the builder phone shows what the crew answered',got('w3').status==='confirmed'&&got('n2').status==='declined'&&got('w1').status==='modified'&&got('w1').start===D('2031-03-20')&&look(ph).length===0,JSON.stringify([got('w3'),got('n2'),got('w1'),look(ph)]));
+      t('and sends the homeowner copies once, then is quiet',ph.J('Sync.unsentHouses()').length===0&&quiet(ph).filter(x=>/\/bkho\/w1 /.test(x)).length===1&&sv.srv.h1.colls.bkho.w1.data.start===D('2031-03-20'),JSON.stringify(quiet(ph)));
+      ph.$("openBk('h1|w5');document.getElementById('bkStart').value='2031-03-25';document.getElementById('bkEnd').value='2031-03-26';bkSave();if(document.getElementById('confirmScrim')&&document.getElementById('confirmScrim').classList.contains('show'))ocConfirm();true");await ph.run(3000);
+      t('the builder gives a booking with no dates its dates',srv('w5').start===D('2031-03-25')&&srv('w5').end===D('2031-03-26')&&srv('w5').status==='pending'&&srv('w5').note==='',JSON.stringify(srv('w5')));
+      /* one field each */
+      t('a booking in the shape the app writes is taken as it is',ph.J(`(function(){var b=${JSON.stringify(Object.assign({id:'z',subName:CREW},RAW))};return ['pending','confirmed','declined','modified',undefined,''].every(function(s){b.status=s;return bkRecSafe(b)===b;})&&Object.keys(BK_STATUS).join()==='pending,confirmed,declined,modified';})()`)===true);
+      t('a date thousands of years off is no date, so the schedule never counts through it',ph.J("(function(){var b=bkRecSafe({id:'z',start:1,end:8e15});return [b.start,b.end];})()").join()===',');
+      t('the schedule opens on this month when a booking has no date it can use, and on its own month when it has',ph.J(`['next week',{},null,undefined,'',NaN,1e300].every(function(v){calMonth=null;openCalOn(v,'h1');return dayKey(calMonth)==='2031-03-01';})&&(openCalOn(${D('2031-05-09')},'h1'),dayKey(calMonth)==='2031-05-01')`)===true);
+      t('questions of the wrong type keep their place, with text that is text and a time that is a number',ph.J("[pkQsOf([null,{text:{a:1},t:'7',a:['x']},{text:'Gas?',t:'soon'}]),pkQsOf('x'),pkQsOf(null)]").map(x=>JSON.stringify(x)).join('|')==='[{"text":"","t":0,"a":""},{"text":"","t":7,"a":""},{"text":"Gas?","t":0,"a":""}]|[]|[]');
+      ph.close(); }
+    { const sv=answered({pkQs:[{text:'Gas?',t:'7',a:''}]});sv.packets.pkA.q=[{text:'Gas?',t:'7'}];const a=await open(sv,DEAN);await a.run(6000);typed['the answer sheet'](a,'Gas');await a.run(1000);
+      t('an answer still finds its question when the time came as text',qs(sv)[0][1]==='Gas'&&booking(a).pkQs[0].a==='Gas',JSON.stringify([qs(sv),booking(a).pkQs]));a.close(); }
+  });
 })();
 
 /* ════ REPORT ════ */
