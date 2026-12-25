@@ -7,7 +7,9 @@
  */
 'use strict';
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const parallel = require('../simParallel.js');
 const shard = require('../simShard.js');
 const gate = require('../simShardGate.js');
 
@@ -35,16 +37,39 @@ threw = '';
 try { shard.split(['const promptOK=1;', 'await (async function(){', '/* ════ REPORT ════ */'].join('\n')); } catch (e) { threw = e.message; }
 t('a block with no closing line is refused', /no closing line/.test(threw), threw);
 
-/* ---- the plan: each block goes to exactly one shard, for any count, and for blocks added later ---- */
-for (const n of [3, 17, 20, 40]) {
-  for (const total of [1, 4]) {
-    const who = shard.assign(n, total);
-    t(n + ' blocks over ' + total + ' shard(s): each block has one shard in range', who.length === n && who.every((w) => w >= 1 && w <= total));
-  }
+/* ---- the plan: blocks are named by their section, never by position ---- */
+const real = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'sim.js'), 'utf8');
+const realPlan = shard.PLAN[4], realPart1 = shard.PART1.slice();
+/* a plan for the small sim: block k sits under S('before block k'); block 2 must stay in shard 1 */
+const fakePlan = {};
+[3, 9, 12].forEach((k, i) => { fakePlan['before block ' + k] = i + 2; });
+shard.PLAN[4] = fakePlan;
+shard.PART1.splice(0, shard.PART1.length, 'before block 2');
+const namesOf = (src) => { const x = shard.split(src); return shard.names(x.lines, x.blocks); };
+const shardOf = (src, name) => { const n = namesOf(src); return shard.assign(n, 4)[n.indexOf(name)]; };
+const thrown = (fn) => { try { fn(); } catch (e) { return e.message; } return ''; };
+t('each block is named by the section it sits under', namesOf(s17).join('|') === Array.from({ length: 17 }, (_, k) => 'before block ' + k).join('|'));
+for (const total of [1, 4]) {
+  const who = shard.assign(namesOf(s17), total);
+  t('17 blocks over ' + total + ' shard(s): each block has one shard in range', who.length === 17 && who.every((w) => w >= 1 && w <= total));
 }
-t('a block added after the table is tuned stays in shard 1 (it sees what it saw before the split)', shard.assign(20, 4).slice(17).every((w) => w === 1));
-t('blocks 5 and 6 (they read the page the shared sections built) are in shard 1', shard.assign(17, 4)[5] === 1 && shard.assign(17, 4)[6] === 1);
-let threwPlan = ''; try { shard.assign(17, 3); } catch (e) { threwPlan = e.message; }
+t('a block the plan does not name goes to shard 1', shardOf(s17, 'before block 5') === 1 && shardOf(s17, 'before block 9') === 3);
+const added = (at, lines) => { const L = s17.split('\n'); L.splice(L.indexOf(at), 0, ...lines); return L.join('\n'); };
+const newBlock = ['await (async function(){', "  t('new check',true);", '})();'];
+const early = added("S('before block 0');", ["S('new near the top');", ...newBlock]);
+t('a block added near the top (the #313 shape) moves no other block: it goes to shard 1 and the rest stay put',
+  shardOf(early, 'new near the top') === 1 && [2, 3, 9, 12].every((k) => shardOf(early, 'before block ' + k) === shardOf(s17, 'before block ' + k)));
+const twice = added("S('before block 4');", newBlock);
+t('a second block under a planned section is refused, not moved with it or in its place', /'before block 3', which 2 blocks sit under/.test(thrown(() => shard.build(twice, 1, 4))), thrown(() => shard.build(twice, 1, 4)));
+const renamed = s17.replace("S('before block 9');", "S('renamed');");
+t('a renamed section that the plan names is refused', /'before block 9', which no block sits under/.test(thrown(() => shard.build(renamed, 1, 4))), thrown(() => shard.build(renamed, 1, 4)));
+t('the verify proof reports it too, so the guard job fails', shard.verify(renamed).problems.some((p) => /before block 9/.test(p)));
+const lost = s17.replace("S('before block 2');", "S('renamed');");
+t('a section that must be in shard 1 and is gone is refused', /'before block 2', which no block sits under/.test(thrown(() => shard.build(lost, 1, 4))));
+fakePlan['before block 2'] = 2;
+t('a plan that moves a shard 1 block out of shard 1 is refused', /must run in shard 1/.test(thrown(() => shard.build(s17, 1, 4))));
+delete fakePlan['before block 2'];
+let threwPlan = thrown(() => shard.assign(namesOf(s17), 3));
 t('a shard count with no plan is refused, not guessed', /no plan for 3 shards/.test(threwPlan), threwPlan);
 
 /* ---- coverage: every line of the body (every check, every seed) is in the shard texts exactly once ---- */
@@ -64,17 +89,18 @@ for (const total of [4]) {
 }
 t('one shard is the whole sim (every line, in order)', shard.build(s17, 1, 1).text.replace(/^if\(process\.env\.SIM_LABELS\).*\n/m, '') === s17);
 
-/* the proof catches a plan that loses or doubles a block */
-const keep = shard.TABLE[4].slice();
-shard.TABLE[4][3] = 9;
-t('a block sent to a shard that does not exist is caught', shard.verify(s17).problems.some((p) => /goes to shard 9|has no block|is in 0 shards/.test(p)));
-shard.TABLE[4] = keep.map((w) => (w === 4 ? 3 : w));
+/* the proof catches a plan that loses a block */
+fakePlan['before block 3'] = 9;
+t('a block sent to a shard that does not exist is caught', shard.verify(s17).problems.some((p) => /goes to shard 9/.test(p)));
+fakePlan['before block 3'] = 2;
+Object.keys(fakePlan).forEach((k) => { if (fakePlan[k] === 4) fakePlan[k] = 3; });
 t('a plan that leaves a shard empty is caught', shard.verify(s17).problems.some((p) => /shard 4 has no block/.test(p)));
-shard.TABLE[4] = keep;
-t('the table is back to normal after those cases', shard.verify(s17).problems.length === 0);
+fakePlan['before block 12'] = 4;
+t('the plan is back to normal after those cases', shard.verify(s17).problems.length === 0);
+shard.PLAN[4] = realPlan;
+shard.PART1.splice(0, shard.PART1.length, ...realPart1);
 
 /* ---- the real sim ---- */
-const real = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'sim.js'), 'utf8');
 const rv = shard.verify(real);
 t('app/sim.js: ' + rv.blocks + ' blocks, each in exactly one shard, every line of it run once, for 1 and 4 shards', rv.problems.length === 0 && rv.blocks >= 10, rv.problems.slice(0, 3).join(' | '));
 {
@@ -87,6 +113,14 @@ t('app/sim.js: ' + rv.blocks + ' blocks, each in exactly one shard, every line o
   const tCalls = (x) => (x.match(/\bt\(/g) || []).length;
   const prelude = tCalls(real.split('\n').slice(0, sp2.pre + 1).join('\n')) + tCalls(real.split('\n').slice(sp2.rep).join('\n'));
   t('app/sim.js: the t( calls in the 4 shards add up to the sim\'s (the prelude and report are in each shard)', tCalls(all) - prelude * 3 === tCalls(real), tCalls(all) + ' / ' + tCalls(real));
+}
+
+/* ---- the privacy check of the house record stays in part 1 (#313 pushed it into part 3, 10 houses instead of 16, all green) ---- */
+{
+  const mark = "t('house doc: every example house checked with every money and private field set";
+  const inPart = [1, 2, 3, 4].filter((i) => shard.build(real, i, 4).text.includes(mark));
+  t('app/sim.js: the privacy check of the house record runs in part 1, after the sections that add the example houses', inPart.join() === '1', 'it runs in part ' + inPart.join());
+  t('app/sim.js: the privacy check asks for all 16 houses, so a part with fewer houses fails instead of passing quietly', /money and private field set[^\n]*H\.houses>=16\)/.test(real));
 }
 
 /* ---- the gate ---- */
@@ -104,5 +138,38 @@ t('gate: a shard that ran no checks is caught', gate.check([f(1, 4, 5, 17), f(2,
 t('gate: files from a different shard count are caught', gate.check([f(1, 3, 5, 17), f(2, 3, 4, 17), f(3, 3, 4, 17), f(4, 3, 4, 17)], 4).some((p) => /there were 3 shards/.test(p)));
 t('gate: shards that disagree about the sim size are caught', gate.check([f(1, 4, 5, 17), f(2, 4, 4, 16), f(3, 4, 4, 17), f(4, 4, 4, 17)], 4).some((p) => /disagree/.test(p)));
 
-console.log(fails ? '\nsimShard tests: FAIL (' + fails + ')' : '\nsimShard tests: PASS');
-process.exit(fails ? 1 : 0);
+/* ---- npm run sim: the parts side by side, then the same gate (scripts/simParallel.js) ---- */
+/* A stand-in part. It leaves a mark and waits for every other part's mark, so it can only finish when all of them run at
+   the same time, then writes its check list the way a real part does. */
+const FAKE_PART = `
+const fs = require('fs'), path = require('path');
+const [, marks, i, total, fault] = process.argv.map((x, k) => (k === 2 || k === 3 ? Number(x) : x));
+fs.writeFileSync(path.join(marks, String(i)), '');
+const until = Date.now() + 20000;
+(function wait() {
+  if (fs.readdirSync(marks).length < total) { if (Date.now() > until) { console.log('the other parts never started'); process.exit(3); } return setTimeout(wait, 20); }
+  console.log('part ' + i + ' says hello');
+  if (!(fault === 'nolist' && i === 2)) fs.writeFileSync(process.env.SIM_LABELS, JSON.stringify({ shard: i, total, main: i === 1, blocks: 1, of: total, passes: ['a'], failures: fault === 'fails' && i === 3 ? ['x broke'] : [] }));
+  process.exit(fault === 'exit' && i === 4 ? 1 : 0);
+})();`;
+async function sideBySide(fault) {
+  const marks = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-marks-'));
+  const lines = [];
+  const code = await parallel.run({ total: 4, command: (i, n) => ['-e', FAKE_PART, marks, String(i), String(n), fault || ''], log: (x) => lines.push(x) });
+  fs.rmSync(marks, { recursive: true, force: true });
+  return { code, out: lines.join('\n') };
+}
+
+(async () => {
+  const good = await sideBySide();
+  t('npm run sim: the 4 parts run at the same time, the gate passes and every part\'s output is printed', good.code === 0 && [1, 2, 3, 4].every((i) => good.out.includes('part ' + i + ' says hello')), good.out);
+  const bad = await sideBySide('fails');
+  t('npm run sim: a failed check in one part fails the run', bad.code === 1 && /1 failed check/.test(bad.out), bad.out);
+  const died = await sideBySide('exit');
+  t('npm run sim: a part that ends with an error fails the run, even with a clean check list', died.code === 1 && /part 4 ended with exit code 1/.test(died.out), died.out);
+  const silent = await sideBySide('nolist');
+  t('npm run sim: a part that leaves no check list fails the run', silent.code === 1 && /shard 2 is missing/.test(silent.out), silent.out);
+
+  console.log(fails ? '\nsimShard tests: FAIL (' + fails + ')' : '\nsimShard tests: PASS');
+  process.exit(fails ? 1 : 0);
+})();

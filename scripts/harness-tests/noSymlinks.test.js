@@ -63,7 +63,8 @@ t('.gitignore has node_modules with no trailing slash, so a symlink is ignored t
 
 /* ---- root package.json: one command runs the sim, and CI's test deps are pinned ---- */
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-t('npm run sim runs app/sim.js', pkg.scripts && pkg.scripts.sim === 'node app/sim.js');
+t('npm run sim runs every part of app/sim.js', pkg.scripts && pkg.scripts.sim === 'node scripts/simParallel.js'
+  && /path\.join\(__dirname, 'simShard\.js'\)/.test(fs.readFileSync(path.join(root, 'scripts', 'simParallel.js'), 'utf8')));
 const need = ['jsdom', 'puppeteer', 'pixelmatch', 'pngjs', 'axe-core', '@fontsource/fraunces', '@fontsource/source-serif-4', '@fontsource/hanken-grotesk'];
 for (const d of need) t('devDependency ' + d + ' is pinned to an exact version', /^\d+\.\d+\.\d+$/.test(((pkg.devDependencies || {})[d]) || ''), String((pkg.devDependencies || {})[d]));
 

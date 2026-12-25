@@ -10477,7 +10477,7 @@ await (async function(){
         walk(v,(path?path+'.':'')+(nm||'[]'),d+1);});})(m,'',0);});
     return out;})()`);
   const found=Object.keys(H.keys).sort();
-  t('house doc: every example house checked with every money and private field set ('+H.houses+' houses)',H.houses>=10);
+  t('house doc: every example house checked with every money and private field set ('+H.houses+' houses)',H.houses>=16);
   t('house doc: carries no money and no private contact key at any depth, except the known ones waiting on Peter ('+KNOWN_FOR_PETER.join(', ')+')',found.every(k=>KNOWN_FOR_PETER.indexOf(k)>=0),found.join(', '));
   t('house doc: each known one is still there (when it moves off the house doc, take it out of KNOWN_FOR_PETER)',KNOWN_FOR_PETER.every(k=>found.indexOf(k)>=0),found.join(', '));
   t('house doc: no dollar figure in any text on it',H.dollars.length===0,H.dollars.slice(0,2).join(' | '));
@@ -12269,6 +12269,7 @@ await (async function(){
     t('money flows: ran to the end with no failed check ('+r.pass.length+' checks, '+r.known.length+' known money bugs)',r.fail.length===0&&r.fixed.length===0,r.fail.concat(r.fixed).slice(0,2).join(' | '));}
 })();
 
+S('C5 first open with no signal');
 await (async function(){
   /* C5 (#266): the first open with no signal and the signal coming back: the worker keeps the sign-in and sync scripts,
      a signed-in account reads Offline · saved here, the signal coming back reloads once (after typing), and the real app
