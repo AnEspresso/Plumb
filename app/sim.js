@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.715.0 - Item costs and budget lines stay with the builder';
+const SIM_VERSION='2.716.0 - The All houses screen checks for double bookings once per redraw';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -4219,6 +4219,27 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.545.0 counts: only On deck rows, not booked: the hero says N need you now and names the top row, not Nothing urgent',F.kinds.length>=3&&F.kinds.every(function(k){return k==='On deck, not booked';})&&F.heroLine===F.heroN+' need you now'&&F.heroN===F.needs&&F.needs===F.sum&&/^On deck, not booked \u00b7 /.test(F.hot),JSON.stringify(F));
   t('2.545.0 counts: the Needs you inbox smart tab is not empty when only On deck rows exist',F.smart>0,JSON.stringify(F.smart));
   t('2.545.0 counts: the overflow row uses Agency words, no plus sign',(function(s){return /1 more needs you/.test(s)&&/\)\+' more need you'/.test(s)&&s.indexOf('[+')<0;})($("String(nyCardBits)")));
+  /* the double-booking check ran 47 times in one All houses redraw at 5 houses (audit F1). It must run once per redraw. */
+  const BC=JSON.parse($(`JSON.stringify((function(){
+    var keepP=state.projects,keepB=bookingConflicts,n=0,before,after,again;
+    try{
+      var live=keepP.filter(function(p){return !isOffBook(p);});var m=live.find(function(p){return /92 Maple/.test(p.street||'');})||live[0];
+      var five=[];for(var i=0;i<5;i++){var c=JSON.parse(JSON.stringify(m));c.id='bcx'+i;c.street=(200+i)+' Count St';var d0=dayStart(Date.now());c.bookings=[{id:'bcb'+i,subName:'Count Crew',trade:'Framing',start:d0+i*864e5,end:d0+(i+3)*864e5,status:'confirmed'}];five.push(c);}
+      state.projects=five;
+      bookingConflicts=function(){n++;return keepB.apply(this,arguments);};
+      n=0;renderOverview();after=n;
+      var html=document.getElementById('ovCards').innerHTML;
+      n=0;renderOverview();again=n;
+      var html2=document.getElementById('ovCards').innerHTML;
+      n=0;_nySplit(liveProjects());var split=n;
+      bookingConflicts=keepB;
+      return {houses:liveProjects().length,after:after,again:again,split:split,same:html===html2,bookings:five.reduce(function(a,p){return a+(p.bookings||[]).length;},0)};
+    }finally{state.projects=keepP;bookingConflicts=keepB;try{renderOverview();}catch(e){}}
+  })())`));
+  t('F1 redraw: five houses with bookings are on screen for the count',BC.houses===5&&BC.bookings>=5,JSON.stringify(BC));
+  t('F1 redraw: one All houses redraw runs the double-booking check at most twice (was 47 at 5 houses)',BC.after>=1&&BC.after<=2,JSON.stringify(BC));
+  t('F1 redraw: a second redraw also runs it at most twice and draws the same cards',BC.again<=2&&BC.same===true,JSON.stringify(BC));
+  t('F1 redraw: the book-wide needs you list runs it at most twice',BC.split<=2,JSON.stringify(BC));
 }
 t('calendar House back is bottom row', SRC.indexOf('id="calFoot"')>=0&&SRC.indexOf('id="calDoneBtn" onclick="closeCal()"')>=0&&SRC.split('id="calview"')[1].split('id="calBody"')[0].indexOf('id="calDoneBtn"')<0);
 t('progress House sits on a paper bar', SRC.indexOf('id="deskBar"')>=0&&SRC.indexOf('id="deskBack"')>=0&&SRC.indexOf('body.on-house-desk #deskBar')>=0);
