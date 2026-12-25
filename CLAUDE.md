@@ -10,7 +10,7 @@ SitePlumb is a phone-first app for custom homebuilders: one live book per house 
 
 ## Commands (repo root)
 - `npm ci`: install the pinned test packages. A fresh worktree needs only this and the next line.
-- `npm run sim`: the main logic check (jsdom, about 9 minutes). Run it before any app PR.
+- `npm run sim`: the main logic check (jsdom, about 9 minutes).
 - `npm run bump -- <version> "<subtitle>"`: the release edits (version, `app/sw.js` cache, the sim pin, changelog). Never by hand.
 - `npm run rebump`: after `git merge origin/main` stops on the version lines, it takes main's and bumps again above main. It leaves any real conflict to you.
 - `npm run releasecheck`: the pre-merge version check CI runs. Pass `-- --base main`.
@@ -39,3 +39,4 @@ SitePlumb is a phone-first app for custom homebuilders: one live book per house 
 - One small PR against `main`. App PRs run `npm run bump` and pass `npm run sim`. No version number in the PR title: `rebump` can change it.
 - The body answers "Is this how Lauren Tan would fix it?": root cause, the check that now catches it, proof it works, and a lever rather than a workaround.
 - A Grok-side change (a new routine, ping, bot role or box job) ships as a small Claude PR that updates the Grok Bot section of `PLATFORM.md` in the same change.
+- If you notice other work worth doing, list it at the end and leave it alone.
