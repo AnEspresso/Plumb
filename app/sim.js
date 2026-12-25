@@ -4234,7 +4234,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
       n=0;_nySplit(liveProjects());var split=n;
       bookingConflicts=keepB;
       return {houses:liveProjects().length,after:after,again:again,split:split,same:html===html2,bookings:five.reduce(function(a,p){return a+(p.bookings||[]).length;},0)};
-    }finally{state.projects=keepP;bookingConflicts=keepB;try{renderOverview();}catch(e){}}
+    }finally{state.projects=keepP;bookingConflicts=keepB;renderOverview();}
   })())`));
   t('F1 redraw: five houses with bookings are on screen for the count',BC.houses===5&&BC.bookings>=5,JSON.stringify(BC));
   t('F1 redraw: one All houses redraw runs the double-booking check at most twice (was 47 at 5 houses)',BC.after>=1&&BC.after<=2,JSON.stringify(BC));
