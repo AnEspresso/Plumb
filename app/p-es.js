@@ -125,7 +125,9 @@ window.GP_ES={
 "This link has expired. Reply to the text you got and your builder will send a fresh one.":"Este enlace venció. Responda al texto que recibió y su constructor le enviará uno nuevo.",
 "This link has expired or was replaced. Reply to the text you got and your builder will send a fresh one.":"Este enlace venció o fue reemplazado. Responda al texto que recibió y su constructor le enviará uno nuevo.",
 "This link is missing its packet. Reply to the text you got and your builder will send a fresh one.":"A este enlace le falta su paquete. Responda al texto que recibió y su constructor le enviará uno nuevo.",
-"This link is no longer available. Ask your builder if you still need it.":"Este enlace ya no está disponible. Pregunte a su constructor si todavía lo necesita.",
+"This link is no longer available":"Este enlace ya no está disponible",
+"Ask your builder if you still need it.":"Pregunte a su constructor si todavía lo necesita.",
+"Reply to the text you got, or call your builder.":"Responda al texto que recibió o llame a su constructor.",
 "This link needs a connection to open. Get a bar of signal and tap Try again.":"Este enlace necesita conexión para abrirse. Busque señal y toque Intentar otra vez."
 };
 /* A language change paints the page again (gpRepaint in p.html). What was half typed, what was open, a photo already picked and the
