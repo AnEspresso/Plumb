@@ -3342,6 +3342,58 @@ async function main() {
     if (page) page.close();
   }
 
+  /* ══════════ The schedule answer on a link (resp): field types ══════════
+     resp is { status, start, end, note, t }: whole-number dates and a note of at most 300 letters, as the packet page sends it. */
+  {
+    const T3 = Date.now(), D1 = T3 + 3 * 864e5, D2 = T3 + 5 * 864e5;
+    const pkR = () => ({ createdBy: U.builder, siteId: 'liveResp', expires: T3 + 30 * 864e5, resp: null, q: [], sub: 'Clearwater Plumbing', builder: 'Dean Walsh', site: '12 Elm', tradeLabel: 'Plumbing',
+      start: T3 + 2 * 864e5, end: T3 + 4 * 864e5, t: T3 - 864e5, signed: true, stale: false, specAt: 'sp1', docs: [], specs: [], ctx: {} });
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore(), members = { [U.builder]: 'builder', [U.builder2]: 'builder', [U.sub]: 'sub' };
+      await setDoc(doc(sdb, 'sites/liveResp'), { mode: 'live', street: '12 Elm', members, memberUids: Object.keys(members), meta: {} });
+      for (const k of ['pkResp', 'pkRespPage']) await setDoc(doc(sdb, 'packets/' + k), pkR());
+    });
+    const change = (over) => Object.assign({ status: 'change', start: D1, end: D2, note: 'Crew frees up Tuesday', t: T3 }, over || {});
+    const putR = (d, resp) => updateDoc(doc(d, 'packets/pkResp'), { resp });
+    const NOR = (n, resp) => INV_RULE('resp: DENIED ' + n, putR(db.unauth, resp));
+    await NOR('an unknown field [gap today]', change({ extra: 1 }));
+    await NOR('an unknown field on a confirm [gap today]', { status: 'confirmed', t: T3, by: 'Dean Walsh' });
+    for (const k of ['start', 'end', 't']) {
+      await NOR(k + ' as text [gap today]', change({ [k]: '2026-12-28' }));
+      await NOR(k + ' with a fraction [gap today]', change({ [k]: D1 + 0.5 }));
+      await NOR(k + ' as a map [gap today]', change({ [k]: { a: 1 } }));
+      await NOR(k + ' as a list [gap today]', change({ [k]: [D1] }));
+      await NOR(k + ' as null [gap today]', change({ [k]: null }));
+    }
+    await NOR('a note over 300 letters [gap today]', change({ note: 'x'.repeat(301) }));
+    await NOR('a note that is not text [gap today]', change({ note: { a: 1 } }));
+    await NOR('a status the app does not use', change({ status: 'done' }));
+    await NOR('no status', { start: D1, end: D2, t: T3 });
+    await NOR('an answer that is not a map', 'confirmed');
+    await NOR('deleting the answer', deleteField());
+    await INV('resp: a crew signed in to the app is held to the same: DENIED a date as text [gap today]', putR(db.sub, change({ start: 'Tuesday' })), false);
+    await INV('resp: the crew confirms the dates', putR(db.unauth, { status: 'confirmed', t: T3 }), true);
+    await INV('resp: the crew asks for other dates with a note', putR(db.unauth, change()), true);
+    await INV('resp: the crew asks for other dates with an empty note', putR(db.unauth, change({ note: '', t: T3 + 1 })), true);
+    await INV('resp: a note of 300 accented letters', putR(db.unauth, change({ note: 'é'.repeat(300), t: T3 + 2 })), true);
+    await INV('resp: the other builder on the house confirms the new dates', putR(db.builder2, { status: 'confirmed', start: D1, end: D2, t: T3 + 3 }), true);
+
+    /* the page itself asks for other dates */
+    const readR = () => getDoc(doc(db.builder, 'packets/pkRespPage')).then((s) => s.data().resp);
+    let page = null;
+    const asks = (async () => {
+      page = await openPacketPage({ token: 'pkRespPage', db: testEnv.unauthenticatedContext().firestore(), FieldValue });
+      const el = (id) => page.document.getElementById(id);
+      el('gpStart').value = '2027-01-11'; el('gpEnd').value = '2027-01-12'; el('gpNote').value = 'x'.repeat(400);
+      page.gpSendChange();
+      let r = null;
+      for (let i = 0; i < 60 && !(r = await readR()); i++) await new Promise((ok) => setTimeout(ok, 100));
+      if (!(r && r.status === 'change' && Number.isInteger(r.start) && r.end > r.start && r.note.length === 300)) throw new Error(JSON.stringify(r));
+    })();
+    await INV('resp: the real page asks for other dates and the rules take it', asks, true);
+    if (page) page.close();
+  }
+
   /* ---------- report ---------- */
   await testEnv.cleanup();
   const bad = results.filter(r => !r.ok);
