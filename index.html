@@ -13,7 +13,7 @@ try{
   var code=(q.get('oobCode')||'').trim();
   if(code&&(mode==='resetPassword'||mode==='verifyEmail'||mode==='recoverEmail'||mode==='signIn'))
     location.replace('/app/'+location.search+location.hash);
-  else if(window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true)
+  else if(q.get('site')!=='1'&&(window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true))
     location.replace('/app/');
 }catch(e){}
 </script>
