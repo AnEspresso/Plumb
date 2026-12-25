@@ -3394,6 +3394,72 @@ async function main() {
     if (page) page.close();
   }
 
+  /* ══════════ Bookings: field types on a crew's answer (bk) and on the homeowner's copy (bkho) ══════════
+     Only a changed field is checked: start and end are whole numbers, status is one the app uses, a note is text of at
+     most 500 letters. Each write is the whole record, merged, as the app sends it. */
+  {
+    const D1 = Date.now() + 3 * 864e5, D2 = D1 + 2 * 864e5, LONG = 'x'.repeat(600);
+    const base = { id: 'bNew', subName: 'Clearwater Plumbing', trade: 'plumb', start: D1, end: D2, note: 'Rough-in', status: 'pending', t: 1, by: 'Dean Walsh' };
+    const less = (r, ...ks) => { const o = Object.assign({}, r); ks.forEach((k) => delete o[k]); return o; };
+    /* older bookings: no dates or status, dates and a status in other shapes, and a long note from the builder */
+    const recs = {
+      bNew: base,
+      bBare: less(base, 'start', 'end', 'status', 'note'),
+      bOdd: Object.assign({}, base, { start: '2024-05-01', end: D2 + 0.5, status: 'requested' }),
+      bNull: Object.assign({}, base, { start: null, end: null, note: null }),
+      bLong: Object.assign({}, base, { note: LONG }),
+    };
+    const ho = (r) => less(r, 'note', 't', 'by');
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore(), members = { [U.builder]: 'builder', [U.sub]: 'sub', [U.client]: 'client' };
+      await setDoc(doc(sdb, 'sites/liveBk'), { mode: 'live', street: '12 Elm', members, memberUids: Object.keys(members),
+        meta: { memberInfo: { [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' }, [U.client]: { name: 'Ana Ruiz' } } } });
+      for (const id of Object.keys(recs)) {
+        recs[id] = Object.assign({}, recs[id], { id });
+        await setDoc(doc(sdb, 'sites/liveBk/bk/' + id), { data: recs[id], updatedAt: 1, updatedBy: 'seed' });
+        if (id !== 'bLong' && id !== 'bNull') await setDoc(doc(sdb, 'sites/liveBk/bkho/' + id), { data: ho(recs[id]), updatedAt: 1, updatedBy: 'seed' });
+      }
+    });
+    const put = (d, u, sub, id, data) => setDoc(doc(d, `sites/liveBk/${sub}/${id}`), { data, updatedAt: 2, updatedBy: 'dev', updatedByUid: u }, { merge: true });
+    const crew = (id, over) => put(db.sub, U.sub, 'bk', id, Object.assign({}, recs[id], over));
+    const copy = (id, over) => put(db.builder, U.builder, 'bkho', id, Object.assign({}, ho(recs[id] || Object.assign({}, base, { id })), over));
+    const NOT_DAY = [['text', '2026-12-28'], ['a fraction', D1 + 0.5], ['a map', { a: 1 }], ['a list', [D1]], ['null', null], ['true', true], ['removed', deleteField()]];
+    const NOT_STATUS = [['one the app does not use', 'done'], ['the packet word for new dates', 'change'], ['empty', ''], ['a number', 1], ['a map', { a: 1 }], ['null', null], ['removed', deleteField()]];
+
+    for (const k of ['start', 'end']) for (const [n, v] of NOT_DAY) {
+      await INV_RULE(`bk types: crew DENIED ${k} as ${n} [gap today]`, crew('bNew', { status: 'modified', [k]: v }));
+      await INV_RULE(`bkho types: builder DENIED ${k} as ${n} [gap today]`, copy('bNew', { [k]: v }));
+    }
+    for (const [n, v] of NOT_STATUS) {
+      await INV_RULE(`bk types: crew DENIED a status that is ${n} [gap today]`, crew('bNew', { status: v }));
+      await INV_RULE(`bkho types: builder DENIED a status that is ${n} [gap today]`, copy('bNew', { status: v }));
+    }
+    for (const [n, v] of [['501 letters', 'x'.repeat(501)], ['a map', { a: 1 }], ['a number', 5], ['null', null], ['removed', deleteField()]])
+      await INV_RULE(`bk types: crew DENIED a note that is ${n} [gap today]`, crew('bNew', { status: 'modified', note: v }));
+    await INV_RULE('bk types: crew DENIED swapping one odd date for another on an older booking [gap today]', crew('bOdd', { start: '2024-05-02' }));
+    await INV_RULE('bkho types: builder DENIED a new copy with a date as text [gap today]', copy('bFresh', { start: '2026-12-28' }));
+    await INV_RULE('bkho types: builder DENIED a new copy with a status the app does not use [gap today]', copy('bFresh', { status: 'done' }));
+
+    await INV('bk types: crew confirms', crew('bNew', { status: 'confirmed' }), true);
+    await INV('bk types: crew declines', crew('bNew', { status: 'declined' }), true);
+    await INV('bk types: crew proposes new dates with a note', crew('bNew', { status: 'modified', start: D1 + 864e5, end: D2 + 864e5, note: 'Crew frees up Tuesday' }), true);
+    await INV('bk types: crew proposes new dates and clears the note', crew('bNew', { status: 'modified', note: '' }), true);
+    await INV('bk types: crew sends a note of 500 accented letters', crew('bNew', { status: 'modified', note: 'é'.repeat(500) }), true);
+    await INV('bk types: crew moves its booking on the calendar (pending)', crew('bNew', { status: 'pending', start: D1 + 2 * 864e5, end: D2 + 2 * 864e5 }), true);
+    for (const id of ['bBare', 'bOdd', 'bNull', 'bLong']) {
+      await INV(`bk types: older booking ${id}: crew confirms`, crew(id, { status: 'confirmed' }), true);
+      await INV(`bk types: older booking ${id}: crew declines`, crew(id, { status: 'declined' }), true);
+      await INV(`bk types: older booking ${id}: crew proposes new dates`, crew(id, { status: 'modified', start: D1, end: D2 }), true);
+    }
+    for (const st of ['pending', 'confirmed', 'declined', 'modified'])
+      await INV(`bkho types: builder sends the copy as ${st}`, copy('bNew', { status: st }), true);
+    await INV('bkho types: builder sends the copy with new dates', copy('bNew', { start: D1 + 864e5, end: D2 + 864e5 }), true);
+    await INV('bkho types: builder sends a new copy', copy('bFresh', {}), true);
+    await INV('bkho types: builder sends a new copy with no dates or status', copy('bFresh2', { start: deleteField(), end: deleteField(), status: deleteField() }), true);
+    for (const id of ['bBare', 'bOdd'])
+      await INV(`bkho types: older copy ${id}: builder sends the crew's answer`, copy(id, { status: 'confirmed' }), true);
+  }
+
   /* ---------- report ---------- */
   await testEnv.cleanup();
   const bad = results.filter(r => !r.ok);
