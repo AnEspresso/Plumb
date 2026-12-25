@@ -625,7 +625,7 @@ service cloud.firestore {
             || verNum(request.resource.data.appV) >= get(/databases/$(database)/documents/settings/money).data.get('minAppV', 0);
         }
         /* M-7: a real person and the server clock on every write to inv, selm, pmts, costs (co is A1). */
-        function a2Coll() { return recordColl in ['inv', 'selm', 'pmts', 'costs', 'draws']; }   /* 2.529.0: draws (payment stages) carry the same stamp */
+        function a2Coll() { return recordColl.matches('inv|selm|selmPriv|pmts|costs|draws'); }   /* 2.529.0: draws (payment stages) carry the same stamp. The whole name has to match; one pattern costs fewer expressions than a list (MB6) */
         function moneyStampOk() { return !a2Coll() || stampOk(); }
         /* M-3 + #71 gaps: a sent invoice is locked. Number, title and the original lines never change; it never goes back
            to draft (gap 2: a stale sync can't write an old draft over a sent invoice); void needs a reason and stays void;
@@ -909,7 +909,7 @@ service cloud.firestore {
         /* F-2 R: inv (invoices, off the house doc) and selm (a selection's
            money, doc id = the selection id) are money collections: only a
            builder who passes moneyOk() creates, updates or deletes them. */
-        function moneyColl() { return recordColl in ['costs', 'mail', 'inv', 'selm', 'pmts', 'draws']; }   /* A2 M-5: pmts joins the money gate */
+        function moneyColl() { return recordColl.matches('costs|mail|inv|selm|selmPriv|pmts|draws'); }   /* A2 M-5: pmts joins the money gate */
         /* PR 0 (R-1 prep): a homeowner's selection write is an allowlist.
            The app writes a whole record as {data, updatedAt, updatedBy}. A
            homeowner Approves (data.approved + data.signed, clientSignoff) and
@@ -1189,10 +1189,16 @@ service cloud.firestore {
             && n.get('note', '') is string && n.get('note', '').size() <= 1000;
         }
         /* F-2 R2: money keys never live on sel (even at $0). They live on
-           selm. Create and update of a sel record refuse any of the five. */
-        function selNoMoney() {
-          return recordColl != 'sel'
-            || !recNew().keys().hasAny(['price', 'allowance', 'cost', 'costLineId', 'invoicedIn']);
+           selm. Create and update of a sel record refuse any of the five.
+           Peter 12/25: the homeowner reads selm, so the builder's own half of a selection's money (cost, costC, costLineId)
+           lives in selmPriv/{selection id} instead: builders with money only, those keys only. A selm write that carries
+           any of them is refused. One test of the collection first, so any other record pays for nothing more (rulescheck
+           MB6 (8): the heaviest invoice save has no expressions to spare). */
+        function selNoMoney() { return !recordColl.matches('sel.*') || selKeysOk(recNew().keys()); }
+        function selKeysOk(k) {
+          return recordColl == 'sel' ? !k.hasAny(['price', 'allowance', 'cost', 'costLineId', 'invoicedIn'])
+            : recordColl == 'selm' ? !k.hasAny(['cost', 'costC', 'costLineId'])
+            : (recordColl != 'selmPriv' || k.hasOnly(['id', 'cost', 'costC', 'costLineId']));
         }
         /* F-1 (in R2): homeowner Approves one invoice record. Outer keys
            only data/updatedAt/updatedBy; inside data only status and
@@ -1244,7 +1250,7 @@ service cloud.firestore {
            clientInvOk (Approve); create/delete stay builder-only. */
         allow read: if signedIn() && sScoped() && !newColl()
           && (recordColl == 'pmts' ? moneyOk() || sRole() == 'client'
-              : recordColl in ['mail','costs','draws'] ? moneyOk()   /* 2.529.0: payment stages are builder-with-money only */
+              : recordColl in ['mail','costs','draws','selmPriv'] ? moneyOk()   /* 2.529.0: payment stages are builder-with-money only */
               : recordColl == 'inv' ? moneyOk() || (sRole() == 'client' && invSeen())   /* #6: never a draft */
               : recordColl == 'selm' ? moneyOk() || sRole() == 'client'
               : recordColl == 'bk' ? (sRole() == 'sub' ? crewOwnBk() : (sMember() && sRole() != 'client'))   /* 2.527.0: the homeowner reads bkho */
