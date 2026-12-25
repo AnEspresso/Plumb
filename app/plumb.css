@@ -3662,7 +3662,7 @@ body.chrome-dark{background:#EDE8DD;}
 #installGate .ig-t{flex:1;min-width:0;display:block;}
 #installGate .ig-t b,#installGate .ig-t svg{margin-left:0;margin-right:0;}
 #installGate #igStepDots .ig-t b{margin-left:4px;margin-right:4px;}
-#installGate #igStepShare .ig-t svg{margin:0 4px;}
+#installGate #igStepShare .ig-t svg,#installGate #igStepMenu .ig-t svg{margin:0 4px;}
 #installGate #igGeneric .ig-t b{display:inline-block;padding:3px var(--s-3);border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--oak-ink);font-size:var(--t-sm);margin-left:var(--s-1);white-space:nowrap;}
 #installGate .ig-step svg{stroke-width:1.8;width:18px;height:18px;color:var(--ink);vertical-align:-3px;}
 #installGate .ig-hint{max-width:none;margin:0;padding:12px 16px;border-top:1px solid var(--line);background:var(--surface-2);font-size:var(--t-xs);line-height:1.45;color:var(--ink-3);text-align:left;}
