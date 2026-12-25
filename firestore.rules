@@ -996,11 +996,21 @@ service cloud.firestore {
             && rec().get('subName', '') == sInfo().get('name', '')
             && rec().get('subName', '') != '';
         }
+        /* A booking's own fields, on a crew's answer (bk) and on the homeowner's copy (bkho): the days are whole numbers, the
+           status is one of the app's four (BK_STATUS in plumb.js) and the note is text of at most 500 letters. Only a field
+           in ch (what this write changes) is checked, so an older booking with no dates, or odd ones, can still be answered. */
+        function bkTypesOk(n, ch) {
+          return (!ch.hasAny(['start']) || n.get('start', null) is int)
+            && (!ch.hasAny(['end']) || n.get('end', null) is int)
+            && (!ch.hasAny(['status']) || n.get('status', null) in ['pending', 'confirmed', 'declined', 'modified'])
+            && (!ch.hasAny(['note']) || (n.get('note', null) is string && n.note.size() <= 500));
+        }
         function crewBkRespOk() {
           return crewOwnBk()
             && recNew().get('subName', '') == rec().get('subName', '')
             && recNew().get('trade', rec().get('trade', '')) == rec().get('trade', '')
-            && recNew().diff(rec()).affectedKeys().hasOnly(['status', 'start', 'end', 'note']);
+            && recNew().diff(rec()).affectedKeys().hasOnly(['status', 'start', 'end', 'note'])
+            && bkTypesOk(recNew(), recNew().diff(rec()).affectedKeys());
         }
         /* #15 (batch 3): a homeowner adds a note as themselves (by = the name
            the server stamped on this house for them) and edits only their own.
@@ -1157,7 +1167,8 @@ service cloud.firestore {
         function bkhoWriteOk() {
           return recordColl == 'bkho' && sRole() == 'builder'
             && request.resource.data.keys().hasOnly(['data', 'updatedAt', 'updatedBy', 'updatedByUid'])
-            && recNew().keys().hasOnly(['id', 'subName', 'trade', 'start', 'end', 'status']);
+            && recNew().keys().hasOnly(['id', 'subName', 'trade', 'start', 'end', 'status'])
+            && bkTypesOk(recNew(), recNew().diff(resource == null ? {} : rec()).affectedKeys());   /* a new copy: every field it carries */
         }
         /* 2.582.0 (Peter 12/9/2026): crew time off. A crew blocks its own time from its Calendar; its builders see it on
            theirs. crewoff/{id} is one entry, written only by the crew it belongs to: data.byUid is their uid, subName the
