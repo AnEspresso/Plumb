@@ -148,24 +148,44 @@ async function walkLane(name,browserType){
   r.results.forEach(x=>t(name,'walk \u00b7 '+x.name,x.ok,x.detail));
 }
 
-/* QA_ONLY=webkit,iphone,offline limits the lanes (a box with no Firefox, or a quick local look); CI runs them all. */
+/* The lanes, in the order one machine runs them. CI runs them in jobs side by side (qa.yml, engine-lanes), each with its
+   own QA_ONLY. scripts/engineGate.js then fails unless every key here ran in exactly one job, each ran at least one check
+   and the checks add up to the floor. So a new lane needs a key here and in the qa.yml matrix (workflowGuard.test.js). */
+const LANES=[
+  ['webkit',()=>lane('WEBKIT',webkit)],
+  ['firefox',()=>lane('FIREFOX',firefox)],
+  ['webkit',()=>stepLineLane('WEBKIT',webkit)],
+  ['firefox',()=>stepLineLane('FIREFOX',firefox)],
+  ['webkit',()=>tapSizeLane('WEBKIT',webkit)],
+  ['firefox',()=>tapSizeLane('FIREFOX',firefox)],
+  ['webkit',()=>copyPolishLane('WEBKIT',webkit)],
+  ['firefox',()=>copyPolishLane('FIREFOX',firefox)],
+  ['iphone',()=>iphoneLane('WEBKIT',webkit)],
+  ['offline',()=>offlineLane('WEBKIT',webkit)],
+  ['walk',()=>walkLane('WEBKIT',webkit)],
+];
+const KEYS=[...new Set(LANES.map(l=>l[0]))];
+
+/* QA_ONLY=webkit,iphone,offline limits the lanes (a CI job, a box with no Firefox, or a quick local look).
+   QA_COUNTS=file.json also writes how many checks each key ran, for the gate. */
 const only=(process.env.QA_ONLY||'').split(',').filter(Boolean);
 const want=k=>!only.length||only.indexOf(k)>=0;
 
 (async()=>{
+  const unknown=only.filter(k=>KEYS.indexOf(k)<0);
+  if(unknown.length)throw new Error('QA_ONLY names no lane: '+unknown.join(', ')+' (the lanes are '+KEYS.join(', ')+')');
   const srv=await serve();
-  if(want('webkit'))await lane('WEBKIT',webkit);
-  if(want('firefox'))await lane('FIREFOX',firefox);
-  if(want('webkit'))await stepLineLane('WEBKIT',webkit);
-  if(want('firefox'))await stepLineLane('FIREFOX',firefox);
-  if(want('webkit'))await tapSizeLane('WEBKIT',webkit);
-  if(want('firefox'))await tapSizeLane('FIREFOX',firefox);
-  if(want('webkit'))await copyPolishLane('WEBKIT',webkit);
-  if(want('firefox'))await copyPolishLane('FIREFOX',firefox);
-  if(want('iphone'))await iphoneLane('WEBKIT',webkit);
-  if(want('offline'))await offlineLane('WEBKIT',webkit);
-  if(want('webkit'))await walkLane('WEBKIT',webkit);
+  const counts={},secs={};
+  for(const [key,go] of LANES){
+    if(!want(key))continue;
+    const n=passes.length+failures.length,t0=Date.now();
+    await go();
+    counts[key]=(counts[key]||0)+passes.length+failures.length-n;
+    secs[key]=(secs[key]||0)+(Date.now()-t0)/1000;
+  }
   srv.close();
+  if(process.env.QA_COUNTS)fs.writeFileSync(process.env.QA_COUNTS,JSON.stringify({keys:KEYS,counts,failures}));
+  Object.keys(counts).forEach(k=>console.log('lane '+k+': '+counts[k]+' checks, '+secs[k].toFixed(1)+' s'));
   const v=fs.readFileSync(path.join(__dirname,'plumb.js'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
   console.log('qa-smoke [plumb.html '+v+']: '+(passes.length+failures.length)+' checks across WebKit + Firefox (incl. the iPhone layout check)');
   if(failures.length){console.log('FAIL ('+failures.length+'):');failures.forEach(f=>console.log('  x '+f));process.exit(1);}

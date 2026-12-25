@@ -909,8 +909,29 @@ function checkMoney(src) {
 
 /* qa.yml and the sim (issues 249 and 250): the sim runs once per push, in parallel shards that together run every block,
    and the job named `ritual` (a required check) only passes when every shard and the browser job passed. Also
-   claude-run.yml tells a run not to run the full sim a second time. */
-function checkQa(src, crSrc, otherSims) {
+   claude-run.yml tells a run not to run the full sim a second time. The job named `engines` is a gate too: it only passes
+   when every engine lane job passed, the lane jobs between them run every lane of app/qa-smoke.js once, and the checks add
+   up to ENGINE_FLOOR or more. */
+const ENGINE_FLOOR = 457;   // checks the one engines job ran before it was split (12/25/2026)
+const QA_SMOKE = fs.readFileSync(path.join(__dirname, '..', 'app', 'qa-smoke.js'), 'utf8');
+const laneKeys = (smoke) => [...new Set([...smoke.matchAll(/^\s*\['([a-z]+)',\s*\(\)=>/gm)].map((m) => m[1]))];
+function checkEngines(body, smoke) {
+  const problems = [];
+  const lanes = body('engine-lanes');
+  const gate = body('engines');
+  if (!/fail-fast:\s*false/.test(lanes)) problems.push('the engine lane matrix needs fail-fast: false, so one failed lane does not cancel the others');
+  if (!/\bnode qa-smoke\.js\b/.test(lanes) || !/QA_ONLY:\s*\$\{\{\s*matrix\.only\s*\}\}/.test(lanes) || !/QA_COUNTS:/.test(lanes) || !/if-no-files-found:\s*error/.test(lanes)) problems.push('each engine lane job must run node qa-smoke.js with QA_ONLY: ${{ matrix.only }} and upload its QA_COUNTS file');
+  const want = laneKeys(smoke);
+  const got = [...lanes.matchAll(/\bonly:\s*'([^']*)'/g)].flatMap((m) => m[1].split(',').map((x) => x.trim()));
+  if (!want.length || got.slice().sort().join() !== want.slice().sort().join()) problems.push(`the engine lane matrix must run every lane of app/qa-smoke.js exactly once (smoke: ${want.join(',') || 'none'}; matrix: ${got.join(',') || 'none'})`);
+  if (!/needs:\s*\[\s*engine-lanes\s*\]/.test(gate)) problems.push('the engines job must need engine-lanes');
+  if (!/if:\s*(\$\{\{\s*always\(\)\s*\}\}|always\(\))/.test(gate)) problems.push('the engines job must use if: always(), so a failed lane is reported as a failure, not skipped');
+  if (!/needs\.engine-lanes\.result/.test(gate) || !/test "\$LANES" = success/.test(gate)) problems.push('the engines job must check that every engine lane finished with success');
+  const floor = /engineGate\.js engine-counts (\d+)/.exec(gate);
+  if (!floor || Number(floor[1]) < ENGINE_FLOOR) problems.push(`the engines gate must count the checks with a floor of ${ENGINE_FLOOR} or more (found: ${floor ? floor[1] : 'none'})`);
+  return problems;
+}
+function checkQa(src, crSrc, otherSims, smoke = QA_SMOKE) {
   const lines = src.replace(/\r\n/g, '\n').split('\n');
   const code = lines.filter((l) => !isBlankOrComment(l)).map(stripComment);
   const text = code.join('\n');
@@ -919,7 +940,8 @@ function checkQa(src, crSrc, otherSims) {
   const jobs = jobsBlock ? children(jobsBlock.body) : [];
   const job = (k) => jobs.find((j) => j.key === k);
   const body = (k) => (job(k) ? job(k).body.filter((l) => !isBlankOrComment(l)).map(stripComment).join('\n') : '');
-  ['sim', 'browser', 'ritual', 'engines'].forEach((k) => { if (!job(k)) problems.push(`qa.yml needs a ${k} job (ritual and engines are required checks, so their names cannot change)`); });
+  ['sim', 'browser', 'ritual', 'engine-lanes', 'engines'].forEach((k) => { if (!job(k)) problems.push(`qa.yml needs a ${k} job (ritual and engines are required checks, so their names cannot change)`); });
+  checkEngines(body, smoke).forEach((p) => problems.push(p));
   ['ritual', 'engines'].forEach((k) => { if (job(k) && /^\s{4}name:/m.test(body(k))) problems.push(`the ${k} job must not have a name: line, so its check name stays "${k}"`); });
   // the sim runs once: exactly one run: line mentions the sim, and it is the shard runner
   const simRuns = code.filter((l) => /\brun:/.test(l) && /sim\.js|npm run sim|simShard\.js/.test(l));
@@ -1571,6 +1593,17 @@ t('self-test: the shard runner and the matrix disagreeing is caught',
   qaBreak('simShard.js ${{ matrix.shard }}/4', 'simShard.js ${{ matrix.shard }}/3').some((p) => /same N as the matrix/.test(p)));
 t('self-test: dropping the npm cache from the sim job is caught',
   qaBreak("with: { node-version: '22', cache: 'npm' }\n\n      # The sim needs", "with: { node-version: '22' }\n\n      # The sim needs").some((p) => /npm cache/.test(p)));
+
+t('self-test: an engine lane left out of the matrix is caught', qaBreak("          - { lane: walk, only: 'walk' }\n", '').some((p) => /every lane of app\/qa-smoke\.js exactly once/.test(p)));
+t('self-test: a lane run twice is caught', qaBreak("only: 'iphone,offline'", "only: 'iphone,offline,walk'").some((p) => /exactly once/.test(p)));
+t('self-test: a new lane in qa-smoke.js that no job runs is caught', checkQa(qaSrc, crSrcForQa, [], QA_SMOKE.replace("  ['walk',", "  ['tablet',()=>0],\n  ['walk',")).some((p) => /exactly once/.test(p)));
+t('self-test: an engines gate that does not need the lanes is caught', qaBreak('needs: [engine-lanes]', 'needs: [sim]').some((p) => /must need engine-lanes/.test(p)));
+t('self-test: an engines gate that can be skipped (no always) is caught', qaBreak(/(\n  engines:[\s\S]*?if: )\$\{\{ always\(\) \}\}/, '$1${{ success() }}').some((p) => /engines job must use if: always/.test(p)));
+t('self-test: an engines gate that ignores the lane result is caught', qaBreak('LANES: ${{ needs.engine-lanes.result }}', 'LANES: success').some((p) => /every engine lane finished with success/.test(p)));
+t('self-test: a lower floor of engine checks is caught', qaBreak('engineGate.js engine-counts 457', 'engineGate.js engine-counts 1').some((p) => /floor of 457 or more/.test(p)));
+t('self-test: an engines gate that stops counting is caught', qaBreak('run: node scripts/engineGate.js engine-counts 457', 'run: echo ok').some((p) => /floor of 457/.test(p)));
+t('self-test: renaming the engines check is caught', qaBreak('  engines:\n', '  engines:\n    name: Engines gate\n').some((p) => /check name stays "engines"/.test(p)));
+t('self-test: an engine matrix without fail-fast: false is caught', qaBreak(/(\n  engine-lanes:[\s\S]*?)\n      fail-fast: false/, '$1').some((p) => /fail-fast: false, so one failed lane/.test(p)));
 
 /* qa.yml concurrency (issue 465): superseded branch runs are cancelled; a main run is never cancelled or dropped. */
 const qaQueueOk = (src) => /^concurrency:\n  group: qa-\$\{\{ github\.ref == 'refs\/heads\/main' && github\.run_id \|\| github\.ref \}\}\n  cancel-in-progress: \$\{\{ github\.ref != 'refs\/heads\/main' \}\}$/m.test(src.replace(/\r\n/g, '\n'));

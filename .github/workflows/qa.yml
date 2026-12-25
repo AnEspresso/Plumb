@@ -14,11 +14,14 @@ name: SitePlumb QA
 #             when sim (all 4 shards, every block run once) and browser both
 #             passed. Nothing was removed from the suite: it is split in two
 #             jobs that run side by side, and this job joins them.
-#   engines - Playwright smoke in real WebKit (the Safari engine) and Firefox,
+#   engine-lanes - Playwright smoke in real WebKit (the Safari engine) and Firefox,
 #             plus the iPhone layout check (qa-iphone.js: every main screen and
 #             sheet of builder, crew and homeowner on a notched 390x844 iPhone in
-#             WebKit; scroll, sheets, status bar, home indicator).
-#             Blocking: engines went green on run 3, so failures now gate.
+#             WebKit; scroll, sheets, status bar, home indicator). Four jobs side
+#             by side, one for each set of lanes in app/qa-smoke.js.
+#   engines - the gate, under the name of the old single job. It passes only when
+#             every lane job passed, every lane ran and the checks add up
+#             (scripts/engineGate.js). Blocking: failures gate.
 # * Pixel baselines: the runner has no qa-baseline/ directory, so qa.js
 #   auto-blesses on each run there - pixel regression stays a local-ritual
 #   feature; every other qa.js check is fully active in CI.
@@ -167,9 +170,18 @@ jobs:
       - name: The shards ran every block of the sim exactly once
         run: node scripts/simShardGate.js sim-labels 4
 
-  engines:
+  engine-lanes:
+    name: Engine lanes (${{ matrix.lane }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { lane: webkit, only: 'webkit' }
+          - { lane: firefox, only: 'firefox' }
+          - { lane: iphone, only: 'iphone,offline' }
+          - { lane: walk, only: 'walk' }
     # Browsers + their OS libraries come baked into Playwright's own image, so
     # this job never runs apt. `playwright install --with-deps` on the bare
     # runner failed on main (run 48558610198) when a worker came up with no
@@ -183,9 +195,11 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
-      - name: Playwright WebKit + Firefox smoke, and the iPhone layout check
+      - name: Playwright WebKit + Firefox smoke, and the iPhone layout check (${{ matrix.lane }})
         env:
           HOME: /root   # Firefox refuses to start as root with a HOME it does not own
+          QA_ONLY: ${{ matrix.only }}
+          QA_COUNTS: engine-${{ matrix.lane }}.json
         run: |
           PW=$(grep -oP 'mcr\.microsoft\.com/playwright:v\K[0-9.]+' ../.github/workflows/qa.yml)
           test -n "$PW" || { echo "could not read the Playwright image pin"; exit 1; }
@@ -193,6 +207,43 @@ jobs:
           npm i --no-audit --no-fund "playwright@$PW" >/dev/null
           echo "playwright $(npx playwright --version) in image v$PW"
           node qa-smoke.js
+
+      # overwrite: a re-run of one lane replaces its first try's file, so the gate never reads an old one.
+      - name: Keep the lane's check counts for the gate
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: engine-counts-${{ matrix.lane }}
+          path: app/engine-${{ matrix.lane }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  engines:
+    # Joins the engine lanes. `always()` makes it report when a lane failed. 457 is the number of checks the one job ran
+    # before it was split (12/25/2026): a lane that quietly runs less fails here. Raise it as checks are added.
+    needs: [engine-lanes]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every engine lane passed
+        env:
+          LANES: ${{ needs.engine-lanes.result }}
+        run: |
+          echo "engine lanes: $LANES"
+          test "$LANES" = success
+
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: engine-counts-*
+          path: engine-counts
+          merge-multiple: true
+      - name: Every lane ran, and the checks add up
+        run: node scripts/engineGate.js engine-counts 457
 
   verify-live:
     # Is the LIVE site complete and self-consistent, and at least as new as the
