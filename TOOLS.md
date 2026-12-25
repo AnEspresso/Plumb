@@ -5,9 +5,9 @@ No Figma-as-source. No Storybook. The live app is the canvas.
 ## Every change (blocking)
 
 ```bash
-# Logic (jsdom) — run this first. A fresh worktree needs only these two lines (about 9 minutes, 3,600+ checks):
+# Logic (jsdom) — run this first. A fresh worktree needs only these two lines (about 3 minutes, 4,600+ checks):
 npm ci          # repo root: the same pinned jsdom, puppeteer and fonts CI uses
-npm run sim     # node app/sim.js
+npm run sim     # the 4 parts of app/sim.js side by side, then the gate (one process: node app/sim.js)
 
 # One black action, pills on one line, no overflow
 node scripts/sheet-contract.mjs
@@ -216,7 +216,7 @@ Every stop of a Claude run or pull request buzzes Peter's phone through ntfy, ri
 - **Merging main.** Claude may run `git fetch origin main` and `git merge origin/main` (and `git merge --abort`, `git switch`) to clear a conflict. Rebase and force push stay denied.
 - **One retry.** When the Claude job fails, or ends with no pull request and no first line starting `Blocked:`, the `retry` job in `claude-run.yml` (read-only, no secret) leaves a request, and `claude-resume.yml` starts the same brief once with `retry=true`. A run with `retry=true`, a timeout and a run a person cancelled are never retried.
 - **Usage limit or sign-in error.** Never retried. A usage limit leaves a "blocked until T" request (kept 10 days); `claude-resume.yml` runs hourly and starts it after T. Peter hears the reset time.
-- **Nightly mutation.** The report-only Money mutation job runs at 2:23 AM Detroit and by Run workflow, not on every push.
+- **Nightly mutation.** The report-only Money mutation job runs at 2:23 AM Detroit and by Run workflow, not on every push. The ledger part runs as four slices side by side (`money-checks/ledger.cjs`), then the `mutation` job joins them.
 - **Try it.** Actions, Claude resume, Run workflow, mode `dry` lists what would start and starts nothing. Roll back: `gh workflow disable claude-resume.yml`.
 - **Read when it applies:** `PLATFORM.md` explains the whole Grok Bot, Claude and GitHub flow. Read it only when the task touches the harness, alerts, workflows or the Grok side.
 

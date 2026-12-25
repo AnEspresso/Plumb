@@ -7,10 +7,12 @@
 'use strict';
 
 const REPORT_ONLY = ['mutation'];
+/* The nightly run's slices (money.yml). A skipped matrix job keeps its unfilled name, so the number can be any text. */
+const REPORT_ONLY_SLICE = /^mutation slice .+ of \d+$/;
 
 const isReportOnly = (name) => {
   const n = String(name || '').trim().toLowerCase();
-  return REPORT_ONLY.some((r) => n === r || n.endsWith(' / ' + r));
+  return REPORT_ONLY.some((r) => n === r || n.endsWith(' / ' + r)) || REPORT_ONLY_SLICE.test(n.slice(n.lastIndexOf(' / ') < 0 ? 0 : n.lastIndexOf(' / ') + 3));
 };
 
 /* Keep only the required checks. Works on any list of objects with a `name`. */

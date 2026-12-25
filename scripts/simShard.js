@@ -14,8 +14,9 @@
  *   - REPORT   the closing lines that print the totals and set the exit code.
  *
  * Shard 1 runs MAIN plus the BLOCKS assigned to it. Every other shard runs PRELUDE, its BLOCKS and REPORT.
- * Every block is assigned to exactly one shard (the table below; a block added later stays in shard 1 until it is
- * moved on purpose), so the shards together run each check once. `node scripts/simShard.js --verify` proves it without
+ * Every block is assigned to exactly one shard by the NAME of the section it sits under (the plan below; a block the
+ * plan does not name, such as one added later, stays in shard 1 until it is moved on purpose), so the shards together
+ * run each check once. `node scripts/simShard.js --verify` proves it without
  * running the sim; on every run scripts/simShardGate.js reads each shard's own file and fails unless all shards ran, no check failed and the blocks add up to the sim's.
  *
  * Use:
@@ -23,7 +24,8 @@
  *   node scripts/simShard.js --plan 4   show which block lands in which shard
  *   node scripts/simShard.js --verify   static proof that the shards cover every block exactly once
  *   SIM_LABELS=file.json                also write the passing and failing check labels to that file
- * `npm run sim` still runs the whole sim in one process.
+ * `npm run sim` runs the 4 shards side by side and then the gate (scripts/simParallel.js); `node app/sim.js` runs the
+ * whole sim in one process.
  */
 'use strict';
 const fs = require('fs');
@@ -36,16 +38,40 @@ const BLOCK_END = /^\}\)\(\);/;
 const PRELUDE_END = /^const promptOK=/;
 const REPORT_START = /^\/\* ═+ REPORT ═+ \*\//m;
 
-/* Which shard each block goes to, by its position among the blocks (0 based), for 4 shards. Shard 1 is the
-   shard that also runs MAIN, so it takes only the small blocks. A block that reads the page the shared sections
-   built (blocks 5 and 6, the break-it run 1 that looks at every example house, count 16 houses there and only 10
-   on a fresh page) MUST stay in shard 1. A block added later is put in shard 1 too, which is always safe: it sees
-   what it saw before the sim was split. Move it out only after comparing the checks, as in the PR for issue 250. Tuned from a timed run of the sim:
-   blocks 3, 9, 12 and 13 (the money flows, the break-it runs and the offline checks) each take about a minute
-   or more and wait on real timers, so each leads a shard. Measured: whole sim 8m30s, longest shard 2m30s. */
-const TABLE = {
-  4: [1, 1, 1, 2, 1, 1, 1, 3, 3, 4, 2, 2, 4, 3, 3, 3, 2],
+/* Which shard each block goes to, for 4 shards. A block is named by the section in force where it starts: the text of
+   the last column-0 S('...') line above it. A block the plan does not name goes to shard 1, the shard that also runs
+   MAIN, which is always safe: it sees what it saw before the sim was split. Move a block out only after comparing the
+   checks, as in the PR for issue 250.
+
+   Never by position. The plan once was a list by position, and a block added near the top of the sim (#313) moved every
+   later block onto its neighbor's shard: the privacy check of the house record ran on a fresh page with 10 example
+   houses instead of 16, and every check stayed green. So a name here, or in PART1, must belong to exactly one block:
+   renaming a section, or adding a second block under it, fails the plan instead of moving a block quietly.
+
+   Timed one block at a time on 4 cores (12/25/2026). The whole sim is about 630 s, of which about 110 s is MAIN. The big
+   waits are the money flows on the server copy loop, the offline break-it run and the keep-both checks (about 100 s
+   each), then dedupe (50 s), so each of shards 2 to 4 leads with one. Every shard is about 140 to 170 s. */
+const PLAN = {
+  4: {
+    'f2-money-off-crew': 2,
+    'break-it fixes A (2.578.0)': 2,
+    'dedupe and clear (2.580.0)': 2,
+    'crew time off (2.582.0)': 2,
+    'break-it run 2: money (2.574.0)': 3,
+    'house keep-both and re-sign (2.580.0 pass 2)': 3,
+    'site-private (2.581.0)': 3,
+    'Punch list 3 (#461)': 3,
+    'false not saved, offline answer': 3,
+    'break-it run 3: who is on a house, and notes signed by account (2.575.0)': 4,
+    'break-it run 4: offline and a bad signal (2.576.0)': 4,
+    'copy and polish (2.579.0)': 4,
+    'money flows (behavior)': 4,
+    'company owner': 4,
+  },
 };
+/* Blocks that read the page the shared sections built, so they MUST run in shard 1. The privacy check of the house record
+   looks at every example house: 16 there, 10 on a fresh page (app/sim.js asks for all 16). */
+const PART1 = ['break-it run 1: privacy by role (2.573.0)'];
 
 function split(src) {
   const lines = src.split('\n');
@@ -77,19 +103,29 @@ function sectionLine(lines, start) {
   return '';
 }
 
-/* shard (1 based) of every block */
-function assign(nBlocks, total) {
-  if (total === 1) return new Array(nBlocks).fill(1);
-  const t = TABLE[total];
-  if (!t) throw new Error('no plan for ' + total + ' shards; the plans are for ' + ['1'].concat(Object.keys(TABLE)).join(' and '));
-  const out = [];
-  for (let k = 0; k < nBlocks; k++) out.push(k < t.length ? t[k] : 1);
-  return out;
+/* The name of every block, for the plan: the text inside that S('...') line. */
+function names(lines, blocks) {
+  return blocks.map(([a]) => { const m = /^S\('((?:[^'\\]|\\.)*)'\)/.exec(sectionLine(lines, a)); return m ? m[1] : ''; });
+}
+
+/* shard (1 based) of every block, from the blocks' names */
+function assign(blockNames, total) {
+  if (total === 1) return blockNames.map(() => 1);
+  const plan = PLAN[total];
+  if (!plan) throw new Error('no plan for ' + total + ' shards; the plans are for ' + ['1'].concat(Object.keys(PLAN)).join(' and '));
+  const bad = [];
+  for (const name of new Set(Object.keys(plan).concat(PART1))) {
+    const n = blockNames.filter((x) => x === name).length;
+    if (n !== 1) bad.push("the plan names '" + name + "', which " + (n ? n + ' blocks sit under (give each its own S line)' : 'no block sits under (renamed or removed?)'));
+  }
+  for (const name of PART1) if (name in plan && plan[name] !== 1) bad.push("'" + name + "' must run in shard 1, the plan sends it to shard " + plan[name]);
+  if (bad.length) throw new Error('sim shard plan: ' + bad.join('; '));
+  return blockNames.map((x) => (Object.prototype.hasOwnProperty.call(plan, x) ? plan[x] : 1));
 }
 
 function build(src, index, total) {
   const { lines, pre, rep, blocks } = split(src);
-  const who = assign(blocks.length, total);
+  const who = assign(names(lines, blocks), total);
   const mine = blocks.filter((_, k) => who[k] === index);
   const skip = new Set();
   blocks.forEach(([a, b], k) => { if (who[k] !== index) for (let i = a; i <= b; i++) skip.add(i); });
@@ -122,8 +158,9 @@ function verify(src) {
   const { lines, pre, rep, blocks } = split(src);
   const problems = [];
   if (!blocks.length) problems.push('no blocks found in app/sim.js');
-  for (const total of [1].concat(Object.keys(TABLE).map(Number))) {
-    const who = assign(blocks.length, total);
+  for (const total of [1].concat(Object.keys(PLAN).map(Number))) {
+    let who;
+    try { who = assign(names(lines, blocks), total); } catch (e) { problems.push(e.message); continue; }
     const seen = new Array(blocks.length).fill(0);
     for (let s = 1; s <= total; s++) who.forEach((w, k) => { if (w === s) seen[k]++; });
     seen.forEach((n, k) => { if (n !== 1) problems.push(total + ' shards: block ' + k + ' is in ' + n + ' shards'); });
@@ -137,6 +174,7 @@ function verify(src) {
     const main = lines.length - inBlocks - (pre + 1) - (lines.length - rep);
     const ran = (pre + 1) + main + inBlocks + (lines.length - rep);
     if (ran !== lines.length) problems.push(total + ' shards: pieces add up to ' + ran + ' lines, the file has ' + lines.length);
+    if (who.some((w) => !(w >= 1 && w <= total))) continue;   // already reported; such a plan cannot be cut
     // every line of the sim body (every t( check, every seed) is in the shard texts exactly as often as in the file
     {
       const bodyOf = (text, n) => text.split('\n').slice(pre + 1, text.split('\n').length - (n - rep) - 1);
@@ -185,12 +223,13 @@ if (require.main === module) {
   if (a[0] === '--verify') {
     const r = verify(fs.readFileSync(SIM, 'utf8'));
     if (r.problems.length) { r.problems.forEach((p) => console.log('x ' + p)); process.exit(1); }
-    console.log('ok: ' + r.blocks + ' blocks, each in exactly one shard for ' + [1].concat(Object.keys(TABLE)).join(' and ') + ' shards');
+    console.log('ok: ' + r.blocks + ' blocks, each in exactly one shard for ' + [1].concat(Object.keys(PLAN)).join(' and ') + ' shards');
   } else if (a[0] === '--plan') {
     const total = Number(a[1] || 4);
     const { blocks, lines } = split(fs.readFileSync(SIM, 'utf8'));
-    const who = assign(blocks.length, total);
-    blocks.forEach(([s, e], k) => console.log('block ' + k + ' lines ' + (s + 1) + '-' + (e + 1) + ' -> shard ' + who[k]));
+    const named = names(lines, blocks);
+    const who = assign(named, total);
+    blocks.forEach(([s, e], k) => console.log('block ' + k + ' lines ' + (s + 1) + '-' + (e + 1) + ' -> shard ' + who[k] + '  ' + named[k]));
     console.log('everything else (the shared-page sections) -> shard 1');
   } else if (a[0] === '--blocks') {
     run(0, 0, a[1].split(',').map(Number));
@@ -201,4 +240,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { split, assign, build, buildBlocks, verify, TABLE };
+module.exports = { split, names, assign, build, buildBlocks, verify, PLAN, PART1 };

@@ -7,7 +7,8 @@ name: Money checks
 #              Known money bugs are KNOWN checks: listed in the log, not failing; one that starts passing fails the job.
 #   types    - BLOCKING. tsc --noEmit on the money code (money-checks/types.cjs): functions/lib/paperTrail.js and
 #              receipts.js (strict), and the app's ledger functions out of app/plumb.js.
-#   mutation - REPORT ONLY, and NIGHTLY (a schedule plus Run workflow), never on a push: it took about 37 minutes a run, two thirds
+#   mutation - REPORT ONLY, and NIGHTLY (a schedule plus Run workflow), never on a push: the ledger part runs as four slices
+#              side by side (jobs "mutation slice"), and the mutation job joins them. In one job it took about 37 minutes a run, two thirds
 #              of all CI time (Claude speed audit, 12/15). Same thresholds. (a low score does not fail it). Stryker plants one bug at a time in the paper trail
 #              (functions/lib/paperTrail.js) and in the app's ledger (money-checks/ledger.cjs lists the functions), and
 #              runs the tests above. The score and every planted bug that survived are printed in the log and in the
@@ -65,24 +66,67 @@ jobs:
       - name: tsc --noEmit on the money code
         run: node money-checks/types.cjs
 
-  mutation:
+  mutation-slice:
     # Nightly and by hand only. flows and types stay on every push because they block.
+    # The ledger run took 55 minutes in one job, so it is cut into four slices side by side (money-checks/ledger.cjs).
+    # Every slice uses the same config, so the thresholds are the same and no slice is scored alone: the mutation job
+    # below joins them into one report. Report only, like that job (scripts/lib/reportOnly.js).
+    name: mutation slice ${{ matrix.slice }} of 4
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: [1, 2, 3, 4]
     env:
       MONEY_REPORTS: /tmp/money-mutation
       MONEY_MUTATION_CONCURRENCY: '4'
+      MONEY_LEDGER_SLICE: ${{ matrix.slice }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: '24', cache: 'npm' }
       - name: Install (exactly what package-lock.json pins)
         run: npm ci --no-audit --no-fund
+      # About a minute, so it rides with one slice.
       - name: Mutation test, server paper trail (functions/lib/paperTrail.js)
+        if: matrix.slice == 4
         run: npx stryker run money-checks/stryker.paper.mjs
-      - name: Mutation test, app ledger (app/plumb.js, the functions in money-checks/ledger.cjs)
+      - name: Mutation test, app ledger (app/plumb.js, slice ${{ matrix.slice }} of the functions in money-checks/ledger.cjs)
         run: npx stryker run money-checks/stryker.ledger.mjs
+      - name: Keep this slice's report for the mutation job
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: money-mutation-slice-${{ matrix.slice }}
+          path: |
+            /tmp/money-mutation/*.json
+          overwrite: true
+          retention-days: 14
+
+  mutation:
+    # Joins the four slices and prints the one score. It runs even when a slice failed, and then fails: a report with a
+    # slice missing is never printed as the ledger's score.
+    needs: [mutation-slice]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MONEY_REPORTS: /tmp/money-mutation
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24', cache: 'npm' }
+      - name: Install (exactly what package-lock.json pins)
+        run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: money-mutation-slice-*
+          path: /tmp/money-mutation
+          merge-multiple: true
+      - name: Join the ledger slices (fails unless every planted bug ran in exactly one)
+        run: node money-checks/mutation-merge.mjs "$MONEY_REPORTS"
       - name: Score and surviving planted bugs (report only)
         if: always()
         run: node money-checks/mutation-report.cjs "$MONEY_REPORTS/paper.json" "$MONEY_REPORTS/ledger.json"
