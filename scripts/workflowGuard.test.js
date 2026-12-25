@@ -32,6 +32,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { isReportOnly } = require('./lib/reportOnly.js');
 
 const MAIN_GATE = /github\.ref\s*==\s*'refs\/heads\/main'/;
 // Triggers that can only ever start a run on the default branch (main).
@@ -878,8 +879,10 @@ function checkRunStarters(workflowsRaw, scriptsRaw) {
   return problems;
 }
 
-/* money.yml (notify-build-2, item 14): the report-only mutation job (the Stryker ledger step, about 37 minutes a run and
- * two-thirds of all CI time) runs nightly and by hand, never on a push. Same thresholds, still report only. */
+/* money.yml (notify-build-2, item 14): the report-only mutation run (the Stryker ledger step, about 55 minutes in one job)
+ * runs nightly and by hand, never on a push. Same thresholds, still report only. The ledger part is cut into the slices of
+ * money-checks/ledger.cjs, one job each (mutation-slice), and the mutation job joins them and fails when one is missing. */
+const LEDGER_SLICES = require('../money-checks/ledger.cjs').SLICES.length;
 function checkMoney(src) {
   const lines = src.replace(/\r\n/g, '\n').split('\n');
   const code = lines.filter((l) => !isBlankOrComment(l)).map(stripComment);
@@ -892,18 +895,35 @@ function checkMoney(src) {
   if (crons.length !== 1 || !/^[0-5]?\d ([0-9]|1\d|2[0-3]) \* \* \*$/.test(crons[0] || '')) problems.push(`mutation must run once a night, one cron like '23 7 * * *' (found: ${crons.join(' | ') || 'none'})`);
   const jobsBlock = topBlock(lines, 'jobs');
   const jobs = jobsBlock ? children(jobsBlock.body) : [];
-  const mut = jobs.find((j) => j.key === 'mutation');
-  if (!mut) { problems.push('has no mutation job'); return problems; }
-  const cond = (children(mut.body).find((c) => c.key === 'if') || { value: '' }).value;
-  if (!/github\.event_name\s*==\s*'schedule'/.test(cond) || !/github\.event_name\s*==\s*'workflow_dispatch'/.test(cond) || /push/.test(cond)) problems.push("the mutation job must run only on schedule or workflow_dispatch (if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'), never on a push");
+  const jobOf = (k) => jobs.find((j) => j.key === k);
+  const textOf = (j) => j.body.filter((l) => !isBlankOrComment(l)).map(stripComment).join('\n');
+  ['mutation-slice', 'mutation'].forEach((n) => {
+    const j = jobOf(n);
+    if (!j) { problems.push(`has no ${n} job`); return; }
+    const cond = (children(j.body).find((c) => c.key === 'if') || { value: '' }).value;
+    if (!/github\.event_name\s*==\s*'schedule'/.test(cond) || !/github\.event_name\s*==\s*'workflow_dispatch'/.test(cond) || /push/.test(cond)) problems.push(`the ${n} job must run only on schedule or workflow_dispatch (if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'), never on a push`);
+    if (/continue-on-error:\s*false/.test(textOf(j))) problems.push('mutation must stay report only');
+  });
   ['flows', 'types'].forEach((n) => {
-    const j = jobs.find((x) => x.key === n);
+    const j = jobOf(n);
     if (!j) problems.push(`the ${n} job is missing`);
     else if (/github\.event_name/.test(((children(j.body).find((c) => c.key === 'if') || { value: '' }).value))) problems.push(`the ${n} job must keep running on every push (it is blocking); only mutation moves`);
   });
-  const mt = mut.body.filter((l) => !isBlankOrComment(l)).map(stripComment).join('\n');
-  if (/continue-on-error:\s*false/.test(mt)) problems.push('mutation must stay report only');
-  if (!/node money-checks\/mutation-report\.cjs/.test(mt) || !/stryker run money-checks\/stryker\.paper\.mjs/.test(mt) || !/stryker run money-checks\/stryker\.ledger\.mjs/.test(mt)) problems.push('mutation must still run both Stryker configs and print the report (same thresholds)');
+  const mut = jobOf('mutation');
+  const cut = jobOf('mutation-slice');
+  if (!mut || !cut) return problems;
+  const st = textOf(cut);
+  const mt = textOf(mut);
+  const list = ((/slice:\s*\[([^\]]*)\]/.exec(st) || [, ''])[1]).split(',').map((x) => x.trim()).filter(Boolean);
+  const want = Array.from({ length: LEDGER_SLICES }, (_, k) => String(k + 1));
+  if (list.join() !== want.join()) problems.push(`the slice matrix must be every slice of money-checks/ledger.cjs, 1 to ${LEDGER_SLICES} (found: ${list.join(',') || 'none'})`);
+  if (!/fail-fast:\s*false/.test(st)) problems.push('the slice matrix needs fail-fast: false, so one failed slice does not cancel the others');
+  if (!/MONEY_LEDGER_SLICE:\s*\$\{\{\s*matrix\.slice\s*\}\}/.test(st)) problems.push('the slice job must pass MONEY_LEDGER_SLICE: ${{ matrix.slice }} to Stryker');
+  const paperAt = /if:\s*matrix\.slice == (\d+)\s*\n\s*run:\s*npx stryker run money-checks\/stryker\.paper\.mjs/.exec(st);
+  if (!paperAt || !want.includes(paperAt[1]) || !/stryker run money-checks\/stryker\.ledger\.mjs/.test(st)) problems.push('mutation must still run both Stryker configs: the paper trail in one slice (if: matrix.slice == N) and the ledger in every slice');
+  if (!/needs:\s*\[\s*mutation-slice\s*\]/.test(mt) || !/!cancelled\(\)/.test(mt)) problems.push('the mutation job must need mutation-slice and still run (!cancelled()) when a slice failed, so the night is red and not skipped');
+  if (!/node money-checks\/mutation-merge\.mjs/.test(mt) || !/node money-checks\/mutation-report\.cjs "\$MONEY_REPORTS\/paper\.json" "\$MONEY_REPORTS\/ledger\.json"/.test(mt)) problems.push('the mutation job must join the slices and print the report of both runs (same thresholds)');
+  if (!isReportOnly('mutation') || !isReportOnly('mutation slice 1 of ' + LEDGER_SLICES) || !/name: mutation slice \$\{\{ matrix\.slice \}\} of /.test(st)) problems.push('the mutation jobs must be named so scripts/lib/reportOnly.js knows them as report only');
   return problems;
 }
 
@@ -1544,9 +1564,16 @@ t('self-test: mutation with no schedule is caught',
 t('self-test: mutation without workflow_dispatch is caught',
   moneyBreak('  workflow_dispatch:\n', '').some((p) => /workflow_dispatch/.test(p)));
 t('self-test: mutation running on every push again is caught',
-  moneyBreak(/    if: github\.event_name == 'schedule'[^\n]*\n/, '').some((p) => /must run only on schedule or workflow_dispatch/.test(p)));
+  moneyBreak(/    if: github\.event_name == 'schedule'[^\n]*\n/, '').some((p) => /mutation-slice job must run only on schedule or workflow_dispatch/.test(p)));
 t('self-test: mutation allowed on push is caught',
   moneyBreak("github.event_name == 'workflow_dispatch'", "github.event_name == 'push'").some((p) => /must run only on schedule or workflow_dispatch/.test(p)));
+t('self-test: a slice left out of the matrix is caught', moneyBreak('slice: [1, 2, 3, 4]', 'slice: [1, 2, 3]').some((p) => /every slice of money-checks\/ledger\.cjs/.test(p)));
+t('self-test: the paper-trail run dropped is caught', moneyBreak('run: npx stryker run money-checks/stryker.paper.mjs', 'run: echo skipped').some((p) => /both Stryker configs/.test(p)));
+t('self-test: the paper-trail run tied to a slice that does not exist is caught', moneyBreak('if: matrix.slice == 4', 'if: matrix.slice == 9').some((p) => /both Stryker configs/.test(p)));
+t('self-test: slices that all run the whole ledger (no slice passed on) are caught', moneyBreak('MONEY_LEDGER_SLICE: ${{ matrix.slice }}', 'OTHER: x').some((p) => /MONEY_LEDGER_SLICE/.test(p)));
+t('self-test: a mutation job that skips the join is caught', moneyBreak('node money-checks/mutation-merge.mjs', 'echo').some((p) => /join the slices/.test(p)));
+t('self-test: a mutation job skipped when a slice fails is caught', moneyBreak('!cancelled() && ', '').some((p) => /still run/.test(p)));
+t('self-test: a slice name the phone alerts would treat as blocking is caught', moneyBreak('name: mutation slice ${{ matrix.slice }} of 4', 'name: ledger ${{ matrix.slice }}').some((p) => /reportOnly/.test(p)));
 t('self-test: a mutation schedule every few minutes is caught',
   moneyBreak(/cron: '[^']*'/, "cron: '*/5 * * * *'").some((p) => /once a night/.test(p)));
 t('self-test: the blocking flows job being moved off push is caught',

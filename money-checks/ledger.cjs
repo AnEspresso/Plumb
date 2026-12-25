@@ -10,20 +10,47 @@
    A name that is missing (renamed or deleted) throws, so neither check can quietly shrink. */
 const fs = require('fs');
 const path = require('path');
-const ts = require('typescript');
 
 const { PAGE, codeFile } = require('../app/appfile.js');
 
-const LEDGER = [
-  /* whole cents, parse and print (M-1) */
-  'toC', 'fromC', 'r2', 'sumC', 'invTotalOf', 'invSetTotal', 'fmtMoney', 'fmtPlain', 'parseMoney', 'csvMoney',
-  /* one invoice: what is paid, what is left, what state it is in */
-  'payLive', 'invPaidAmt', 'invBalance', 'invOverpaid', 'invState', 'invNeedsMerge', 'invMergeServer',
-  /* the house's money: received, owed, billed (every money screen reads these) */
-  'sitePaidTotal', 'voidInvPaid', '_siteExtraCharges', 'siteCharges', '_coBilled', '_drawBilled', '_orphanBilled', 'billCents', 'clientLedger', 'billingSummary', 'coLedger',
-  /* job costs: contracts, payments toward them, what is left on a line */
-  'budgetLeft', 'budgetOver', 'contractSigned', 'contractPaid', 'costLineOf', 'costUnassigned', 'costShown', 'costRollup', 'costLineRollup', 'costSummary', 'drawContractC',
+/* The ledger, in the four slices the nightly mutation run tests side by side (money.yml, one job each). The list IS the
+   slices, so a new ledger function goes into one of them and cannot be left out of the run. The names, not line numbers,
+   because lines move. Balanced by planted bugs on 12/25/2026: the payment merge alone takes about 14 of the 55 minutes,
+   so it has slice 1 to itself, and the other three hold about 222 scored bugs each. Where a function sits changes only
+   how long a slice takes, never what is tested: money-checks/mutation-merge.mjs fails unless the four slices together
+   planted exactly the bugs one run over the whole list plants. */
+const SLICES = [
+  /* 1: the merge that keeps payments when two phones write one invoice */
+  ['invMergeServer'],
+  /* 2: whole cents, parse and print (M-1), and one invoice: what is paid and what is left */
+  ['toC', 'fromC', 'r2', 'sumC', 'invTotalOf', 'invSetTotal', 'fmtMoney', 'fmtPlain', 'parseMoney', 'csvMoney',
+    'payLive', 'invPaidAmt', 'invBalance', 'invOverpaid', 'invNeedsMerge'],
+  /* 3: the house's money: received, owed, billed (every money screen reads these) */
+  ['sitePaidTotal', 'voidInvPaid', '_siteExtraCharges', '_coBilled', '_drawBilled', '_orphanBilled', 'billCents', 'coLedger'],
+  /* 4: job costs (contracts, payments toward them, what is left on a line), an invoice's state and the billing totals */
+  ['budgetLeft', 'budgetOver', 'contractSigned', 'contractPaid', 'costLineOf', 'costUnassigned', 'costShown', 'costRollup', 'costLineRollup', 'costSummary', 'drawContractC',
+    'invState', 'siteCharges', 'clientLedger', 'billingSummary'],
 ];
+const LEDGER = [].concat(...SLICES);
+if (new Set(LEDGER).size !== LEDGER.length) throw new Error('ledger: a function is in two slices, or twice in one');
+
+/* The functions one run plants bugs in: MONEY_LEDGER_SLICE=1..4, or MONEY_LEDGER_ONLY=name,name, or (neither) all.
+   A slice or a name that does not exist throws, so a typo can never plant nothing and report a score. */
+function pickedNames(env) {
+  const slice = env.MONEY_LEDGER_SLICE, only = env.MONEY_LEDGER_ONLY;
+  if (slice && only) throw new Error('ledger: set MONEY_LEDGER_SLICE or MONEY_LEDGER_ONLY, not both');
+  if (slice) {
+    if (!/^[1-9]\d*$/.test(slice) || !SLICES[slice - 1]) throw new Error('ledger: there is no slice ' + slice + ' (1 to ' + SLICES.length + ')');
+    return SLICES[slice - 1];
+  }
+  if (only) {
+    const names = only.split(',').map(n => n.trim());
+    const unknown = names.filter(n => !LEDGER.includes(n));
+    if (unknown.length) throw new Error('ledger: MONEY_LEDGER_ONLY names no ledger function: ' + unknown.join(', '));
+    return names;
+  }
+  return LEDGER;
+}
 
 /* every classic script in a file, with the line it starts on (1-based, in the file): a .js file is one script, and a page from before
    the code moved out of it (APP_HTML, an old app) has its inline ones */
@@ -42,6 +69,7 @@ function scriptsOf(file) {
 
 /* [{name, startLine, endLine, text}] in LEDGER order; text includes the JSDoc comment right above the function */
 function ledgerSpans(file, names) {
+  const ts = require('typescript');   // loaded here, so the slice list can be read with no npm ci (workflowGuard.test.js)
   names = names || LEDGER;
   const code = codeFile(file);
   const found = {};
@@ -62,9 +90,9 @@ function ledgerSpans(file, names) {
 }
 
 /* Stryker mutate entries: one range per function, "app/plumb.js:12-14". */
-const mutateRanges = () => ledgerSpans().map(s => 'app/plumb.js:' + s.startLine + '-' + s.endLine);
+const mutateRanges = (names) => ledgerSpans(undefined, names).map(s => 'app/plumb.js:' + s.startLine + '-' + s.endLine);
 
-module.exports = { LEDGER, PAGE, scriptsOf, ledgerSpans, mutateRanges };
+module.exports = { LEDGER, SLICES, PAGE, scriptsOf, ledgerSpans, mutateRanges, pickedNames };
 
 if (require.main === module) {
   ledgerSpans().forEach(s => console.log(s.name.padEnd(18) + ' app/plumb.js:' + s.startLine + '-' + s.endLine));
