@@ -5,6 +5,7 @@
    MB2 (Dec 16): checkout keeps the open payment page in billingPrivate/{org}.checkout and hands it out again.
    MB4 (Dec 16): only a paying plan blocks Subscribe; a first payment left waiting more than a day is ended first.
    Item 18 (Peter, Dec 19): an old plan Stripe left unpaid is ended too, so the card page shows one plan.
+   #526 (Peter, Dec 24): a stored customer Stripe does not have (made with the test key) is replaced, not a dead end.
    Stripe ids live only in billingPrivate/{org}, which no phone can read. The company's plan state (billing/{org}) is
    set by the Stripe webhook (a later PR); here only "ended on delete" is written. */
 'use strict';
@@ -72,6 +73,50 @@ async function blocksNewPlan(db, stripe, orgId, customerId, now) {
   return false;
 }
 
+async function makeCustomer(stripe, uid, orgId, org, opt, idem) {
+  let email = null;
+  try { email = opt.identityOf ? ((await opt.identityOf(uid)) || {}).email || null : null; } catch (_) { email = null; }
+  const c = await stripe.post('customers', { email: email || undefined, name: org.company || org.name || undefined,
+    metadata: { org: orgId, uid } }, idem);
+  return c.id;
+}
+
+/* #526: Stripe says it has no such customer. The code alone is not enough (a missing price has it too), nor is the status
+   (400 when the customer is named in the request, 404 when it is in the address). A live customer asked for with the test
+   key is a wrong key on the server, not a missing customer: replacing it would lose a paying builder's plan. */
+const customerGone = (e) => !!e && e.stripeCode === 'resource_missing' && /No such customer/i.test(e.message) && !/exists in live mode/i.test(e.message);
+
+/* #526: make a new customer in place of the missing one, and drop the plan and payment page that went with it. The retry
+   key names the missing customer, so it is never the first customer's key, and two taps at once (or a retry after a
+   timeout) still make one customer. Only the call that finds the missing one still stored writes, so a slower call never
+   clears the plan or page of the new one. The page count stays, so a page key is never used twice. */
+async function replaceCustomer(db, stripe, uid, orgId, org, opt, now, goneId) {
+  const ref = db.doc('billingPrivate/' + orgId);
+  if ((((await ref.get()).data()) || {}).customerId !== goneId) return;
+  const customerId = await makeCustomer(stripe, uid, orgId, org, opt, 'siteplumb-customer-' + orgId + '-after-' + goneId);
+  await db.runTransaction(async (tx) => {
+    const cur = ((await tx.get(ref)).data()) || {};
+    if (cur.customerId !== goneId) return;
+    const next = { customerId, customerAt: now, replacedCustomer: goneId, subscriptionId: null, status: null };
+    /* each field by name: a merge keeps any field of the old page left out here */
+    if (cur.checkout) next.checkout = { gen: cur.checkout.gen || 0, claimedAt: null, expiresAt: null, id: null, url: null };
+    tx.set(ref, next, { merge: true });
+  });
+}
+
+/* Run fn with the company's stored Stripe record. When Stripe does not have the stored customer, replace it and run fn
+   once more; any other failure, or a second one, is thrown as it is. */
+async function withCustomer(db, stripe, uid, orgId, org, opt, now, fn) {
+  const read = async () => (await data(db, 'billingPrivate/' + orgId)) || {};
+  const priv = await read();
+  try { return await fn(priv); }
+  catch (e) {
+    if (!priv.customerId || !customerGone(e)) throw e;
+    await replaceCustomer(db, stripe, uid, orgId, org, opt, now, priv.customerId);
+    return fn(await read());
+  }
+}
+
 async function checkout(db, stripe, uid, orgId, o) {
   const opt = o || {}; const now = opt.now || Date.now();
   if (!uid) return { error: 'no-user' };
@@ -85,19 +130,17 @@ async function checkout(db, stripe, uid, orgId, o) {
   const price = founding ? bill.foundingStripePrice : st.stripePrice;
   if (!isPrice(price)) return { error: 'no-price' };
 
-  const priv = (await data(db, 'billingPrivate/' + orgId)) || {};
+  return withCustomer(db, stripe, uid, orgId, own.org, opt, now, (priv) => openPage(db, stripe, uid, orgId, own.org, opt, now, st, price, priv));
+}
+
+/* the payment page for this price: the company's customer, no plan in the way, then one page at a time */
+async function openPage(db, stripe, uid, orgId, org, opt, now, st, price, priv) {
   let customerId = priv.customerId || null;
-  if (customerId) {
-    if (await blocksNewPlan(db, stripe, orgId, customerId, now)) return { error: 'already-subscribed' };
-  } else {
-    let email = null;
-    try { email = opt.identityOf ? ((await opt.identityOf(uid)) || {}).email || null : null; } catch (_) { email = null; }
-    const c = await stripe.post('customers', { email: email || undefined, name: own.org.company || own.org.name || undefined,
-      metadata: { org: orgId, uid } }, 'siteplumb-customer-' + orgId);
-    customerId = c.id;
+  if (!customerId) {
+    customerId = await makeCustomer(stripe, uid, orgId, org, opt, 'siteplumb-customer-' + orgId);
     await db.doc('billingPrivate/' + orgId).set({ customerId, customerAt: now }, { merge: true });
-    if (await blocksNewPlan(db, stripe, orgId, customerId, now)) return { error: 'already-subscribed' };
   }
+  if (await blocksNewPlan(db, stripe, orgId, customerId, now)) return { error: 'already-subscribed' };
 
   /* MB2: one payment page per company at a time. Two Subscribe taps (two screens, or a retry) get the same page while
      Stripe still has it open, so a builder can never pay two pages and start two plans. */
@@ -136,13 +179,15 @@ async function checkout(db, stripe, uid, orgId, o) {
 }
 
 async function portal(db, stripe, uid, orgId, o) {
+  const opt = o || {}; const now = opt.now || Date.now();
   if (!uid) return { error: 'no-user' };
   if (!stripe || !stripe.ready) return { error: 'stripe-not-set' };
   const own = await ownerCheck(db, uid, orgId); if (own.error) return own;
-  const priv = (await data(db, 'billingPrivate/' + orgId)) || {};
-  if (!priv.customerId) return { error: 'no-customer' };
-  const ps = await stripe.post('billing_portal/sessions', { customer: priv.customerId, return_url: appUrlOf(o) });
-  return { url: ps.url };
+  return withCustomer(db, stripe, uid, orgId, own.org, opt, now, async (priv) => {
+    if (!priv.customerId) return { error: 'no-customer' };
+    const ps = await stripe.post('billing_portal/sessions', { customer: priv.customerId, return_url: appUrlOf(opt) });
+    return { url: ps.url };
+  });
 }
 
 /* the delete sheet's line: any company this owner runs still has a plan */

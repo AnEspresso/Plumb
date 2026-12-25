@@ -15,10 +15,13 @@ const P = require('./lib/billingPay');
 const { deleteAccount } = require('./lib/deleteAccount');
 
 /* A Firestore-like db. runTransaction behaves like Firestore's: reads are checked at commit and the whole function
-   runs again when a doc it read was written meanwhile, so two calls at the same moment really race here. */
+   runs again when a doc it read was written meanwhile, so two calls at the same moment really race here. A merge goes
+   into nested maps, as Firestore's does: a field left out of a map stays. */
+const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const deep = (a, b) => { const out = Object.assign({}, a); for (const k of Object.keys(b)) out[k] = isMap(b[k]) && isMap(out[k]) ? deep(out[k], b[k]) : b[k]; return out; };
 function mem(seed) {
   const docs = new Map(Object.entries(seed || {})); const log = []; const ver = new Map();
-  const put = (p, v, o) => { docs.set(p, o && o.merge ? Object.assign({}, docs.get(p) || {}, JSON.parse(JSON.stringify(v))) : JSON.parse(JSON.stringify(v))); ver.set(p, (ver.get(p) || 0) + 1); log.push(['set', p]); };
+  const put = (p, v, o) => { docs.set(p, o && o.merge ? deep(docs.get(p) || {}, JSON.parse(JSON.stringify(v))) : JSON.parse(JSON.stringify(v))); ver.set(p, (ver.get(p) || 0) + 1); log.push(['set', p]); };
   const snap = (p) => ({ id: p.split('/').pop(), exists: docs.has(p), data: () => (docs.has(p) ? JSON.parse(JSON.stringify(docs.get(p))) : undefined) });
   const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p), set: async (v, o) => put(p, v, o) });
   const runTransaction = async (fn) => {
@@ -394,6 +397,153 @@ const opt = (o) => Object.assign({ now: NOW, appUrl: APP, identityOf: async () =
     const db2 = mem(base()); const st2 = fakeStripe(OK);
     assert.deepStrictEqual(await P.portal(db2, st2, 'uOwner', 'o1', opt()), { error: 'no-customer' }, 'no customer yet: nothing to show');
     assert.strictEqual(st2.calls.length, 0);
+  }
+
+  /* ---------- #526 (Peter, Dec 24): the stored customer was made with Stripe's test key and the live key does not know it ---------- */
+  {
+    /* Stripe's own words, through the real client: a missing customer named in a request is a 400, or a 404 when it is in
+       the address. The code resource_missing alone is not enough: a missing price has it too. */
+    const gone = (id, status) => Object.assign(new Error('stripe ' + (status || 400) + ' on GET subscriptions: No such customer: \'' + id
+      + '\'; a similar object exists in test mode, but a live mode key was used to make this request.'), { status: status || 400, stripeCode: 'resource_missing' });
+    /* a live Stripe that only knows the customers it made; a page, a plan list or a card page for any other is refused */
+    const liveStripe = (o) => {
+      const st = pagesStripe(o); const call = { post: st.post, get: st.get }; const known = new Map(), byKey = new Map();
+      const check = (id) => { if (id !== undefined && !known.has(id)) throw gone(id, o && o.status); };
+      st.known = known; st.mode = 'live';
+      st.get = async (p, params) => { if (p === 'subscriptions') { st.calls.push({ method: 'GET', path: p, params }); await null; check(params.customer); return { data: [] }; } return call.get(p, params); };
+      st.post = async (p, params, idem) => {
+        if (p === 'checkout/sessions') { check(params.customer); return call.post(p, params, idem); }
+        st.calls.push({ method: 'POST', path: p, params, idem: idem || null }); await null;
+        if (p === 'customers') { if (!byKey.has(idem)) { const id = 'cus_live' + (known.size + 1); byKey.set(idem, id); known.set(id, params); } return { id: byKey.get(idem) }; }
+        if (p === 'billing_portal/sessions') { check(params.customer); return { url: 'https://billing.stripe.com/p/session/' + params.customer }; }
+        throw new Error('unexpected POST ' + p);
+      };
+      return st;
+    };
+    const TEST = { customerId: 'cus_test', customerAt: NOW - 9 * D, subscriptionId: 'sub_test', status: 'canceled',
+      checkout: { gen: 4, claimedAt: NOW - 60e3, expiresAt: NOW + 30 * 60e3, id: 'cs_test', url: 'https://checkout.stripe.com/c/pay/cs_test' } };
+    const custs = (st) => st.calls.filter((c) => c.method === 'POST' && c.path === 'customers');
+    const seed = () => mem(base({ 'billingPrivate/o1': TEST }));
+
+    for (const status of [400, 404]) {
+      const db = seed(); const st = liveStripe({ status });
+      const r = await P.checkout(db, st, 'uOwner', 'o1', opt());
+      assert.deepStrictEqual(r, { url: 'https://checkout.stripe.com/c/pay/cs_1' }, status + ': Subscribe opens the payment page (it said "didn\'t open" every time)');
+      assert.strictEqual(custs(st).length, 1, 'one new customer');
+      const cust = custs(st)[0];
+      assert.ok(cust.idem && cust.idem !== 'siteplumb-customer-o1', 'with a new retry key: the first one would replay the old customer');
+      assert.deepStrictEqual(cust.params, { email: 'owner@example.com', name: 'Hilltop Homes', metadata: { org: 'o1', uid: 'uOwner' } }, 'made like the first one');
+      const priv = db.docs.get('billingPrivate/o1');
+      assert.strictEqual(priv.customerId, 'cus_live1', 'the new customer is stored, so the webhook matches it');
+      assert.strictEqual(priv.customerAt, NOW);
+      assert.strictEqual(priv.subscriptionId, null, 'the old plan is no longer the company\'s');
+      assert.strictEqual(priv.status, null);
+      assert.strictEqual(priv.replacedCustomer, 'cus_test', 'the old id is kept for a look back');
+      assert.strictEqual(priv.checkout.id, 'cs_1', 'the old payment page is replaced');
+      assert.strictEqual(made(st)[0].params.customer, 'cus_live1');
+      assert.strictEqual(made(st)[0].idem, 'siteplumb-checkout-o1-5', 'page keys keep counting up, so an old page is never replayed');
+      assert.ok(!st.calls.some((c) => c.path === 'checkout/sessions/cs_test'), 'the old page is not asked about');
+      st.calls.length = 0;
+      assert.deepStrictEqual(await P.checkout(db, st, 'uOwner', 'o1', opt({ now: NOW + 60e3 })), r, 'Subscribe again: the same page');
+      assert.strictEqual(custs(st).length, 0, 'and no third customer');
+    }
+    for (const status of [400, 404]) {
+      const db = seed(); const st = liveStripe({ status });
+      assert.deepStrictEqual(await P.portal(db, st, 'uOwner', 'o1', opt()), { url: 'https://billing.stripe.com/p/session/cus_live1' }, status + ': the card page opens');
+      assert.strictEqual(custs(st).length, 1);
+      assert.ok(custs(st)[0].idem && custs(st)[0].idem !== 'siteplumb-customer-o1', 'with a new retry key');
+      const priv = db.docs.get('billingPrivate/o1');
+      assert.strictEqual(priv.customerId, 'cus_live1');
+      assert.strictEqual(priv.subscriptionId, null);
+      assert.deepStrictEqual(priv.checkout, { gen: 4, claimedAt: null, expiresAt: null, id: null, url: null }, 'the old payment page is cleared; only the count stays');
+      assert.strictEqual((await P.checkout(db, st, 'uOwner', 'o1', opt())).url, 'https://checkout.stripe.com/c/pay/cs_1', 'Subscribe after it makes a new page');
+      assert.strictEqual(custs(st).length, 1, 'with the same new customer');
+      assert.strictEqual(made(st)[0].idem, 'siteplumb-checkout-o1-5');
+    }
+    {
+      /* no plan and no page stored yet: nothing is made up for them */
+      const db = mem(base({ 'billingPrivate/o1': { customerId: 'cus_test' } })); const st = liveStripe();
+      assert.ok((await P.portal(db, st, 'uOwner', 'o1', opt())).url);
+      assert.ok(!db.docs.get('billingPrivate/o1').checkout, 'no page: none recorded');
+    }
+    {
+      /* two screens at once: one new customer, and the second never clears the page the first just made */
+      const db = seed(); const st = liveStripe();
+      const [a, b, c] = await Promise.all([P.checkout(db, st, 'uOwner', 'o1', opt()), P.checkout(db, st, 'uOwner', 'o1', opt()), P.portal(db, st, 'uOwner', 'o1', opt())]);
+      assert.ok(a.url && a.url === b.url, 'one payment page: ' + a.url + ' and ' + b.url);
+      assert.ok(c.url, 'and the card page');
+      assert.strictEqual(st.known.size, 1, 'Stripe made one customer');
+      assert.strictEqual(Object.keys(st.pages).length, 1, 'and one payment page');
+      assert.strictEqual(db.docs.get('billingPrivate/o1').checkout.url, a.url, 'which stays stored');
+    }
+    {
+      /* a slow call finds the customer already replaced: it uses that one and leaves the new plan and page alone */
+      const db = seed(); const st = liveStripe(); const get = st.get; let first = true;
+      const now = { customerId: 'cus_live9', subscriptionId: 'sub_live', status: 'active' };
+      st.known.set('cus_live9', {});
+      st.get = async (p, params) => { if (p === 'subscriptions' && first) { first = false; db.docs.set('billingPrivate/o1', now); throw gone(params.customer); } return get(p, params); };
+      assert.ok((await P.checkout(db, st, 'uOwner', 'o1', opt())).url);
+      assert.strictEqual(db.docs.get('billingPrivate/o1').customerId, 'cus_live9');
+      assert.strictEqual(db.docs.get('billingPrivate/o1').subscriptionId, 'sub_live');
+      assert.strictEqual(custs(st).length, 0, 'no stray customer is made');
+    }
+    {
+      /* the plan list answers but the payment page is refused (a customer deleted in Stripe): the same recovery */
+      const db = seed(); const st = liveStripe(); const get = st.get;
+      st.get = async (p, params) => (p === 'subscriptions' && params.customer === 'cus_test' ? { data: [] } : get(p, params));
+      assert.ok((await P.checkout(db, st, 'uOwner', 'o1', opt())).url, 'a deleted customer is not a dead end either');
+      assert.strictEqual(db.docs.get('billingPrivate/o1').customerId, 'cus_live1');
+    }
+    /* every other failure is as loud as before, and changes nothing */
+    const loud = [
+      ['network', new Error('fetch failed'), /fetch failed/],
+      ['auth', Object.assign(new Error('stripe 401 on GET subscriptions: Invalid API Key provided'), { status: 401 }), /401/],
+      ['server', Object.assign(new Error('stripe 500 on GET subscriptions: No such customer'), { status: 500, stripeCode: null }), /500/],
+      ['price', Object.assign(new Error('stripe 400 on POST checkout/sessions: No such price: \'price_std\''), { status: 400, stripeCode: 'resource_missing' }), /No such price/],
+      ['bare 404', Object.assign(new Error('stripe 404 on GET subscriptions: no message'), { status: 404, stripeCode: null }), /404/],
+      /* the server went back to the test key by mistake: a paying builder's live customer must never be replaced */
+      ['live customer, test key', Object.assign(new Error('stripe 400 on GET subscriptions: No such customer: \'cus_test\'; a similar object exists in live mode, but a test mode key was used to make this request.'),
+        { status: 400, stripeCode: 'resource_missing' }), /exists in live mode/],
+    ];
+    for (const [name, err, want] of loud) {
+      const paths = name === 'price' ? ['POST checkout/sessions'] : ['GET subscriptions'];
+      for (const at of paths) {
+        const db = seed(); if (name === 'price') db.docs.set('billingPrivate/o1', { customerId: 'cus_test', subscriptionId: 'sub_test' });
+        const st = fakeStripe(Object.assign({}, OK, { [at]: err }));
+        await assert.rejects(P.checkout(db, st, 'uOwner', 'o1', opt()), want, name + ': Subscribe still fails out loud');
+        assert.strictEqual(custs(st).length, 0, name + ': no new customer');
+        assert.strictEqual(db.docs.get('billingPrivate/o1').customerId, 'cus_test', name + ': the stored customer stays');
+        assert.strictEqual(db.docs.get('billingPrivate/o1').subscriptionId, 'sub_test');
+      }
+      const db = seed(); const st = fakeStripe(Object.assign({}, OK, { 'POST billing_portal/sessions': err }));
+      await assert.rejects(P.portal(db, st, 'uOwner', 'o1', opt()), want, name + ': the card page still fails out loud');
+      assert.strictEqual(custs(st).length, 0);
+      assert.deepStrictEqual(db.docs.get('billingPrivate/o1'), TEST, name + ': nothing is changed');
+    }
+    {
+      /* a new customer Stripe also says is missing is a real failure, never a loop */
+      const db = seed(); const st = fakeStripe(Object.assign({}, OK, { 'GET subscriptions': gone('cus_1') }));
+      await assert.rejects(P.checkout(db, st, 'uOwner', 'o1', opt()), /No such customer/);
+      assert.strictEqual(custs(st).length, 1, 'tried once');
+      /* and when the new customer can't be made, the old record is left for the next try */
+      const db2 = seed(); const st2 = fakeStripe(Object.assign({}, OK, { 'GET subscriptions': gone('cus_test'), 'POST customers': new Error('stripe 503') }));
+      await assert.rejects(P.checkout(db2, st2, 'uOwner', 'o1', opt()), /503/);
+      assert.deepStrictEqual(db2.docs.get('billingPrivate/o1'), TEST);
+    }
+    {
+      /* the real client carries Stripe's code and words through to the recovery */
+      const sent = [];
+      const reply = (status, j) => ({ ok: status < 300, status, json: async () => j });
+      const st = S.makeStripe({ key: 'sk_live_x', fetch: async (url, init) => {
+        sent.push([url, init]); const u = decodeURIComponent(url + ' ' + (init.body || ''));
+        if (/cus_test/.test(u)) return reply(400, { error: { type: 'invalid_request_error', code: 'resource_missing', param: 'customer', message: 'No such customer: \'cus_test\'; a similar object exists in test mode, but a live mode key was used to make this request.' } });
+        if (/v1\/customers/.test(u)) return reply(200, { id: 'cus_live1' });
+        return reply(200, { url: 'https://billing.stripe.com/p/session/x' });
+      } });
+      const db = seed();
+      assert.deepStrictEqual(await P.portal(db, st, 'uOwner', 'o1', opt()), { url: 'https://billing.stripe.com/p/session/x' });
+      assert.strictEqual(sent.length, 3, 'refused, a new customer, then the card page');
+    }
   }
 
   /* ---------- deleting the owner's account ends the plan ---------- */
