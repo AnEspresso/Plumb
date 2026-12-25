@@ -111,6 +111,9 @@ function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":
 function toast(m){var t=$("toast");t.textContent=T(m);t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove("show");},2200);}
 /* 2.579.0 (Agency 12/7, row 10): "Dec 14, 2026" on every phone (same as monDYText in plumb.html). */
 function monDYText(ms){var d=new Date(ms);if(!isFinite(d.getTime()))return "";var m=T("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec").split(" ")[d.getMonth()];return GL==="es"?d.getDate()+" "+m+" "+d.getFullYear():m+" "+d.getDate()+", "+d.getFullYear();}
+/* the answer on packet g: its dates are numbers or null and its note is text (same as pkMs and pkRespOf in plumb.js) */
+function ms(v){var n=typeof v==="number"||typeof v==="string"?Number(v):0;return n&&isFinite(new Date(n).getTime())?n:null;}
+function respOf(g){var r=(g&&g.resp)||{};return {status:r.status,start:ms(r.start),end:ms(r.end),note:typeof r.note==="string"?r.note:"",t:ms(r.t)||0};}
 function iso(ts){var d=new Date(Number(ts)),p=function(v){return String(v).padStart(2,"0");};return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
 function fmtWin(w){if(!w)return "";var o={month:"short",day:"numeric"};var a=new Date(w.start).toLocaleDateString(LC(),o);var b=new Date(w.end!=null?w.end:w.start).toLocaleDateString(LC(),o);return a===b?a:a+" \u2013 "+b;}
 function rangeLabel(sv,ev){if(!sv)return "Choose dates";var a=new Date(sv+"T12:00:00"),b=new Date((ev||sv)+"T12:00:00");var f=function(d){return d.toLocaleDateString(LC(),{month:"short",day:"numeric"});};return sv===(ev||sv)?f(a):f(a)+" \u2013 "+f(b);}
@@ -226,7 +229,7 @@ function paint(){
   if(_pending){_snap=_pending;_pending=null;_offline=false;snapSave(_snap);settle();}
   var g=_snap,body=$("body"),wn=($("gpWorkNote")||{}).value;
   if(!g){fail("This link has expired or was replaced. Reply to the text you got and your builder will send a fresh one.");return;}
-  var dates=fmtWin({start:(g.resp&&g.resp.start)||g.start,end:(g.resp&&g.resp.end)||g.end});
+  var r=respOf(g),dates=fmtWin({start:r.start||g.start,end:r.end||g.end});
   var h="";
   h+='<div class="brand wordmark"><span class="dot"></span>SitePlumb'+pill()+'</div>';
   if(g.stale){
@@ -253,8 +256,8 @@ function paint(){
   if(!past)h+=oldHTML(ar);
   if(ar.v&&!ar.old)h+=waitHTML(av.status==="change"?asks(av):T("You said these dates work")+".")+BT("secondary","gpToggleChange()","Suggest different dates")+chgHTML();
   else if(past){/* #461: dates that passed ask nothing */}
-  else if(g.resp&&g.resp.status==="confirmed"&&!g.stale){
-    h+='<div class="ok"><b>'+T("Confirmed.")+'</b> '+T("You said these dates work")+(g.resp.t?(" \u00b7 "+new Date(g.resp.t).toLocaleDateString(LC())):"")+".</div>";
+  else if(r.status==="confirmed"&&!g.stale){
+    h+='<div class="ok"><b>'+T("Confirmed.")+'</b> '+T("You said these dates work")+(r.t?(" \u00b7 "+new Date(r.t).toLocaleDateString(LC())):"")+".</div>";
     h+=BT("primary","gpAddToCal()","Add to my calendar");
     h+=BT("secondary","gpToggleChange()","Suggest different dates");
     h+=chgHTML();
@@ -264,9 +267,9 @@ function paint(){
       +'<button class="btn btn-secondary btn-block" onclick="gpCalGoogle(document.getElementById(\'gpCalRem\').checked)">Google Calendar</button>'
       +'<label class="rem"><input type="checkbox" id="gpCalRem" checked> '+T("Remember my choice")+'</label>'
       +'<div class="sub">'+F("On iPhone the calendar opens its own screen \u2014 tap {} at the bottom of it.","<b>"+T("Add To Calendar")+"</b>")+'</div></div>';
-  }else if(g.resp&&g.resp.status==="change"){
-    var asked=g.resp.start?fmtWin({start:g.resp.start,end:g.resp.end||g.resp.start}):"";
-    h+='<div class="ok warn"><b>'+T("Change requested.")+'</b> '+(asked?(T("You asked for ")+esc(asked)+". "):"")+T("Your builder has this")+(g.resp.note?(" \u2014 \u201c"+esc(g.resp.note)+"\u201d"):"")+".</div>";
+  }else if(r.status==="change"){
+    var asked=r.start?fmtWin({start:r.start,end:r.end||r.start}):"";
+    h+='<div class="ok warn"><b>'+T("Change requested.")+'</b> '+(asked?(T("You asked for ")+esc(asked)+". "):"")+T("Your builder has this")+(r.note?(" \u2014 \u201c"+esc(r.note)+"\u201d"):"")+".</div>";
     h+=BT("secondary","gpToggleChange()","Suggest different dates");
     h+=chgHTML();
   }else{
@@ -426,10 +429,10 @@ var AN=kept("pans",[]),_going=0,_redo=0,_tried=0,_noKeep={};
 function kept(k,d){try{return JSON.parse(localStorage.getItem("plumb."+k+"."+TOKEN))||d;}catch(e){return d;}}
 function keep(k,o){var n="plumb."+k+"."+TOKEN;try{if(Object.keys(o).length)localStorage.setItem(n,JSON.stringify(o));else localStorage.removeItem(n);_noKeep[k]=0;}catch(e){console.warn(e);_noKeep[k]=1;}}
 function ansAt(k){return AN.filter(function(x){return x.k===k;})[0]||{};}
-function daysOf(g){var r=g.resp&&g.resp.status==="confirmed"&&g.resp.start?g.resp:g;return iso(r.start||0)+iso(r.end||r.start||0);}
+function daysOf(g){var r=respOf(g);if(r.status!=="confirmed"||!r.start)r=g;return iso(r.start||0)+iso(r.end||r.start||0);}
 /* what is left to save for x on packet g: null when g has it already, or when x is old */
 function ansLeft(x,g){
-  var r=g.resp||{},w=guestWorkOf(g),i=x.installed,p;
+  var r=respOf(g),w=guestWorkOf(g),i=x.installed,p;
   if(x.k==="q")return (g.q||[]).some(function(o){return o.t===x.v.t&&o.text===x.v.text;})?null:{q:x.v};
   if(x.k==="resp"){
     if(r.t>=x.v.t){x.old=0;return null;}
@@ -472,7 +475,7 @@ function waitHTML(t){
   return '<div class="ok warn" role="status"><b>'+T("Not sent yet.")+'</b> '+savedLine(_noKeep.pans)+" "+t+(_noKeep.pans?"":" "+T("Keep this page open, or open it again when you have signal."))+'</div>'+BT("primary","gpSendAgain()","Try again");
 }
 function oldHTML(x){return x.old?'<div class="ok warn" role="status"><b>'+T("Your builder changed this before your answer went.")+'</b> '+T("Please answer again.")+'</div>':"";}
-function writeResp(r){r.t=Math.max(Date.now(),((_snap.resp||{}).t||0)+1);ansAdd({k:"resp",v:r,on:daysOf(_snap)});}
+function writeResp(r){r.t=Math.max(Date.now(),respOf(_snap).t+1);ansAdd({k:"resp",v:r,on:daysOf(_snap)});}
 window.gpConfirm=function(){writeResp({status:"confirmed"});};
 function guestWorkOf(g){
   var w=(g&&g.work)||{};
