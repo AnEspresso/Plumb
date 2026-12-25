@@ -49,6 +49,20 @@ Show money to the cent: `$2,200.00`. A plan price is a round figure: `$99 a mont
 | `To be confirmed: …` | A detail the builder has not filled in | Awaiting builder: … |
 | `Test company` | A QuickBooks practice company | Sandbox (test company) |
 
+## Live-screen examples
+The "Do" column is wording from the app today. Figures are made up.
+
+| Screen | Don't | Do |
+|---|---|---|
+| Invoice button | `Submit` | `Send invoice` |
+| Crew link button | `Share packet` | `Text this link` |
+| Send refused | `Sync error: write failed` | `Not sent — saved as a draft. Try again with a bar of signal` |
+| Payment page error | `Checkout session failed` | `The payment page didn’t open` then `No charge was made. Check your connection and try again.` |
+| Budget line | `Remaining: -$2,200` | `$2,200.00 over budget` |
+| Change order credit | `Balance adjustment: -$450` | `This credits $450.00.` |
+| Offline status | `Offline: on this device` | `Saved offline` |
+| Save with no connection | `Cloud sync pending` | `Saved here. It sends when you are back online.` |
+
 ## Facts to get right
 - **Site:** `https://siteplumb.com`. The example house is `Calderwood` (288 Calderwood Ln).
 - **Price:** the first house is free. After that it is `$99 a month per company`. That is one price for all the company's houses, never a price for each house. Crews and homeowners never pay. The Zoom setup call is free.

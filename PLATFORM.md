@@ -167,6 +167,28 @@ This section is the one place the Grok side is written down. PM and dr eggbot ke
 
 Peter's single voice and the coordinator. It writes briefs, launches runs, takes done pings, chains single items, relays merge OKs and decisions, and writes the run log and the problem file. **For a long run (12/16)** it proposes the items, order, window and reason for each, writes the issues, runs `claude-queue.yml` (plan only first when Peter wants to see it), and then does nothing until the digest. While a long run is open it launches no other Claude run without telling Peter. It writes no code; code is always a Claude run. Its turns cost Grok usage, so it does as little as possible (see "Who does what"). It is no longer the only listener for a done ping: the routine below reaches Peter on its own. A long run is chained by GitHub and not by PM.
 
+**Run log columns (12/25/2026).** The run log, `/workspace/claude-run-log.csv`, now also logs `ci_wait_min` and `guard_wait_sec`.
+
+**Model test closed (12/25/2026).** The Claude 5.5 against 5.6 test planned for Dec 21 to Jan 2 (the holiday 2-arm test in "How a run is started, and the done ping") closed early on 12/25/2026 as inconclusive, and the harness is unfrozen.
+
+### PM ↔ Counsel handoff (12/25/2026)
+
+**Which pull requests.** A green pull request that touches any of these:
+
+- `app/terms.html` or `app/privacy.html`;
+- data retention, deletion or ownership;
+- billing, refund, LLC or IP notices;
+- competitor claims;
+- customer legal or takedown requests.
+
+**What happens.**
+
+1. PM includes a "Send to Counsel first" option on Peter's merge card.
+2. Only when Peter picks it, PM sends Counsel one compact 1-shot message with the diff or excerpt and the exact legal question.
+3. Counsel replies once, directly to PM.
+
+Nobody auto-pings Counsel, and the exchange never loops.
+
 ### dr eggbot v2
 
 Designs and tunes the bots (their roles, prompts and routines). When Peter is in its chat it relays his requests to PM, so Peter still has one voice.
