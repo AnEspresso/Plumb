@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.713.0 - Bookings always read with real dates, a known status and a plain note';
+const SIM_VERSION='2.714.0 - Every photo you add while another is sending goes up too';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -9414,7 +9414,7 @@ t('C1: Sign out asks first while a photo is still waiting to send',c1so.ask===tr
 t('C1: the Sign out question mentions the waiting photo, with Stay signed in and Sign out anyway',/1 photo has not been sent yet/.test(c1so.body||'')&&c1so.stay==='Stay signed in'&&c1so.go==='Sign out anyway'&&JSON.stringify(c1so.anyway)==='["sure"]',JSON.stringify(c1so));
 // Sign out anyway keeps the photo: nothing deletes the blob or its place in the queue, and the same account sends it after signing back in
 const c1out=JSON.parse(await $(`(async function(){var o={dels:[],wait:CloudFiles._q().filter(function(e){return !e.done;}).map(function(e){return e.id;}).sort()};var k={ik:idbKeys,idk:idbDocKeys,del:idbDel,clr:idbClear,dd:idbDelDoc,ld:window.load,sp:window.showSplash,ss:Data.setSession,ft:Notify.forgetToken,db:Sync.db,rm:localStorage.removeItem};
-  try{var held=o.wait.concat(['phC1gone']);   /* the photo store holds every waiting key plus one file that is not waiting */
+  try{var held=o.wait.concat(['phC1gone']);CloudFiles.onServer('phC1gone');   /* the photo store holds every waiting key plus one file that is not waiting: it is on the server */
     idbKeys=function(){return Promise.resolve(held.slice());};idbDocKeys=function(){return Promise.resolve([]);};
     idbDel=function(x){o.dels.push('idbDel '+x);return Promise.resolve();};idbClear=function(){o.dels.push('idbClear');return Promise.resolve();};idbDelDoc=function(x){o.dels.push('idbDelDoc '+x);return Promise.resolve();};
     window.load=function(){};window.showSplash=function(){};Data.setSession=function(){};Notify.forgetToken=function(){return Promise.resolve();};
@@ -9466,7 +9466,7 @@ $(`(function(){var c=window.__c1;if(c.st)window.firebase.storage=c.st;else if(wi
    liveSignOut left the whole photo store on the phone, so a shared truck phone kept the last login's photos. Now the
    back-fill takes only the houses opened on this phone in the last 14 days plus the house on screen (only that one on a
    slow or data saver connection), and Sign out deletes every stored photo and document except the ones still waiting to
-   send (C1: those stay for their own account). */
+   send (C1: those stay for their own account) and, since S1, any the server is not known to have. */
 await $("__bs.boot(['bsA','bsB'])");
 const C10_ON=`(function(){window.__c10={f:window.fetch,st:window.firebase&&window.firebase.storage,q:localStorage.getItem(CloudFiles.KEY),pr:state.projects,ac:state.activeId,db:db,urls:Object.assign({},photoURLs)};
   if(window.firebase)delete window.firebase.storage;clearTimeout(_bf.timer);_bf.timer=null;
@@ -9498,6 +9498,7 @@ const c10out=JSON.parse(await $(`(async function(){var o={};var k={ld:window.loa
   CloudFiles._save([{kind:'photos',siteId:'c10h0',id:'phWait',mode:'live',tries:0,uid:'uBS'},{kind:'photos',siteId:'c10h0',id:'phStopped',mode:'live',tries:5,failed:true,uid:'uBS'},
     {kind:'photos',siteId:'c10h3',id:'phOtherAcct',mode:'live',tries:0,uid:'uSomeoneElse'},{kind:'photos',siteId:'c10h0',id:'phUpNotStamped',mode:'live',tries:0,done:1,uid:'uBS'},
     {kind:'docs-subs',siteId:'c10h0',id:'docWait',mode:'live',tries:0,uid:'uBS'}]);
+  CloudFiles.onServer('phOld');CloudFiles.onServer('docUp');   /* S1: up from an earlier day. phC10_0 and phC10_1 came down with the back-fill above */
   photoURLs.phOld='blob:old';photoURLs.phWait='blob:wait';
   o.waitBefore=CloudFiles._q().filter(function(e){return !e.done;}).map(function(e){return e.id;}).sort();
   try{window.load=function(){};window.showSplash=function(){};Data.setSession=function(){};Notify.forgetToken=function(){return Promise.resolve();};
@@ -9517,6 +9518,81 @@ $(`(function(){var c=window.__c10;window.fetch=c.f;if(c.st)window.firebase.stora
   if(c.q==null)localStorage.removeItem(CloudFiles.KEY);else localStorage.setItem(CloudFiles.KEY,c.q);db=c.db;state.projects=c.pr;state.activeId=c.ac;
   Object.keys(photoURLs).forEach(function(x){delete photoURLs[x];});Object.assign(photoURLs,c.urls);delete window.navigator.connection;clearTimeout(_bf.timer);_bf.timer=null;
   delete window.__c10;delete window.__c10asked;delete window.__c10net;return true;})()`);
+
+/* ── 11. S1 (iPhone offline and sync audit 12/25): photos and documents added while another is on its way ──
+   Before, an upload pass worked from its own copy of the upload list and saved that copy back when it ended. A photo added
+   in between fell off the list: it was never sent, the pill said Saved · live, and Sign out deleted the only copy. The
+   stand-in storage below holds every upload until the test lets it go, so each step happens in the middle of a real pass. */
+await $("__bs.boot(['bsA','bsB'])");
+$(`(function(){var S={photos:{},docs:{}},H=[],puts=[],srv={};
+  var x=window.__s1={S:S,H:H,puts:puts,srv:srv,keep:{db:db,st:window.firebase&&window.firebase.storage,q:localStorage.getItem(CloudFiles.KEY),up:localStorage.getItem('plumb.filesOnServer'),no:localStorage.getItem(CloudFiles.TEAM_NO),items:P().items,docs:P().docs,ac:state.activeId,urls:Object.assign({},photoURLs)}};
+  var rq=function(f){var r={};setTimeout(function(){r.result=f();if(r.onsuccess)r.onsuccess();},0);return r;};
+  db={transaction:function(){var t={objectStore:function(n){return {get:function(k){return rq(function(){return S[n][k];});},getAllKeys:function(){return rq(function(){return Object.keys(S[n]);});},
+    put:function(v,k){S[n][k]=v;},delete:function(k){delete S[n][k];},clear:function(){S[n]={};}};}};setTimeout(function(){if(t.oncomplete)t.oncomplete();},2);return t;}};
+  window.firebase=window.firebase||{};window.firebase.storage=function(){return {ref:function(p){return {
+    put:function(){puts.push(p);return new Promise(function(res,rej){H.push({p:p,ok:function(){srv[p]=1;res();},no:function(){rej({code:'storage/retry-limit-exceeded'});}});});},
+    getMetadata:function(){return srv[p]?Promise.resolve({}):Promise.reject({code:'storage/object-not-found'});},
+    delete:function(){delete srv[p];return Promise.resolve();}};}};};
+  x.wait=async function(f){for(var i=0;i<300;i++){if(f())return true;await new Promise(function(r){setTimeout(r,10);});}return false;};
+  x.ids=function(){return CloudFiles._q().map(function(e){return e.id;});};
+  x.reset=async function(){H.splice(0).forEach(function(h){h.ok();});await x.wait(function(){return !CloudFiles._flushing;});clearTimeout(CloudFiles._retryT);puts.length=0;Object.keys(srv).forEach(function(k){delete srv[k];});
+    S.photos={};S.docs={};CloudFiles._save([]);localStorage.removeItem('plumb.filesOnServer');localStorage.removeItem(CloudFiles.TEAM_NO);};
+  /* a photo on a note of this house, or a document, saved to the phone the way the app does it */
+  x.photo=function(id){S.photos[id]=new Blob(['x'],{type:'image/jpeg'});P().items.push({id:'n-'+id,cap:id,photoId:id,area:'Basement',crew:'',issue:false,sw:'dove',t:40,day:0,share:false,by:'Mike'});CloudFiles.queue('photos-team',String(P().id),id);};
+  x.doc=function(id){S.docs[id]=new Blob(['x'],{type:'application/pdf'});P().docs=(P().docs||[]).concat([{n:id+'.pdf',m:'Uploaded',k:'pdf',trade:'',aud:'subs',fileId:id,mime:'application/pdf'}]);CloudFiles.queue('docs-subs',String(P().id),id);};
+  state.activeId='bsA';P().items=P().items.slice();return true;})()`);
+const s1run=async body=>JSON.parse(await $(`(async function(){var o={},x=window.__s1;try{await x.reset();${body}}catch(e){o.err=String(e&&e.message);}return JSON.stringify(o);})()`));
+const s1add=await s1run(`
+  x.photo('phS1');o.first=await x.wait(function(){return x.H.length===1;});
+  x.photo('phS2');x.photo('phS3');x.doc('docS4');CloudFiles.forget('phS3');   /* two more photos and a document join, one photo is thrown away */
+  x.H.shift().ok();await x.wait(function(){return !CloudFiles._flushing;});
+  o.left=x.ids();o.pending=CloudFiles.pendingMine();
+  for(var i=0;i<2;i++){if(!await x.wait(function(){return x.H.length>0;}))break;x.H.shift().ok();}
+  await x.wait(function(){return !CloudFiles._flushing&&!x.ids().length;});
+  o.puts=x.puts.slice();o.end=x.ids();`);
+t('S1: a photo and a document added while another photo is on its way stay on the upload list, and one taken off stays off',!s1add.err&&s1add.first===true&&JSON.stringify(s1add.left)==='["phS2","docS4"]'&&s1add.pending===2,JSON.stringify(s1add));
+t('S1: every one of them is then sent, once each, by itself, and the list ends empty',!s1add.err&&JSON.stringify(s1add.puts)==='["live/sites/bsA/photos-team/phS1","live/sites/bsA/photos-team/phS2","live/sites/bsA/docs-subs/docS4"]'&&s1add.end.length===0,JSON.stringify(s1add));
+const s1off=await s1run(`
+  CloudFiles._flushing=true;x.photo('phO1');x.photo('phO2');CloudFiles._flushing=false;CloudFiles.flush();
+  await x.wait(function(){return x.H.length===1;});CloudFiles.forget('phO1');CloudFiles.forget('phO2');   /* one is on its way, one has not started */
+  x.H.shift().ok();await x.wait(function(){return !CloudFiles._flushing||x.H.length>0;});
+  o.left=x.ids();o.puts=x.puts.slice();`);
+t('S1: a photo taken off the list during a pass never starts, and the pass does not put it back',!s1off.err&&s1off.left.length===0&&JSON.stringify(s1off.puts)==='["live/sites/bsA/photos-team/phO1"]',JSON.stringify(s1off));
+const s1fail=await s1run(`
+  CloudFiles._flushing=true;x.photo('phF1');x.photo('phF2');CloudFiles._flushing=false;
+  var q=CloudFiles._q();q[1].failed=true;q[1].tries=5;CloudFiles._save(q);CloudFiles.flush();
+  await x.wait(function(){return x.H.length===1;});CloudFiles.retry('phF2');x.photo('phF3');   /* a stopped photo is tapped to try again while another is on its way */
+  x.H.shift().no();await x.wait(function(){return !CloudFiles._flushing||x.H.length>0;});
+  o.q=CloudFiles._q().map(function(e){return [e.id,e.tries,!!e.failed];});`);
+t('S1: a refused upload counts its own try only, and a retry tap or a new photo during the pass is kept',!s1fail.err&&JSON.stringify(s1fail.q)==='[["phF1",1,false],["phF2",0,false],["phF3",0,false]]',JSON.stringify(s1fail));
+const s1move=await s1run(`
+  x.photo('phM1');await x.wait(function(){return x.H.length===1;});
+  P().items.find(function(i){return i.photoId==='phM1';}).share=true;CloudFiles.queue('photos','bsA','phM1');   /* the note is shared while its photo is still going to the builders-only folder */
+  x.H.shift().ok();await x.wait(function(){return !CloudFiles._flushing;});
+  o.q=CloudFiles._q().map(function(e){return [e.kind,e.from||'',!!e.done];});
+  if(await x.wait(function(){return x.H.length>0;}))x.H.shift().ok();
+  await x.wait(function(){return !CloudFiles._flushing&&!x.ids().length;});
+  o.srv=Object.keys(x.srv);o.aud=P().items.find(function(i){return i.photoId==='phM1';}).photoAud;o.end=x.ids();`);
+t('S1: a photo whose folder changed while it was on its way moves to the new folder, with no copy left in the old one',!s1move.err&&JSON.stringify(s1move.q)==='[["photos","live/sites/bsA/photos-team/phM1",false]]'&&JSON.stringify(s1move.srv)==='["live/sites/bsA/photos/phM1"]'&&s1move.aud==='all'&&s1move.end.length===0,JSON.stringify(s1move));
+/* Sign out deletes only what the server is known to have. phLost and docLost are on the phone and on no list, the way S1 left
+   them. phUp and docUp went up in this run. */
+const s1out=await s1run(`var k={ld:window.load,sp:window.showSplash,ss:Data.setSession,ft:Notify.forgetToken,sdb:Sync.db};
+  x.photo('phUp');await x.wait(function(){return x.H.length===1;});x.H.shift().ok();await x.wait(function(){return !CloudFiles._flushing;});
+  x.doc('docUp');await x.wait(function(){return x.H.length===1;});x.H.shift().ok();await x.wait(function(){return !CloudFiles._flushing;});
+  x.S.photos.phLost=new Blob(['x']);x.S.docs.docLost=new Blob(['x']);
+  x.photo('phGoing');await x.wait(function(){return x.H.length===1;});x.photo('phNext');   /* one on its way, one behind it */
+  o.asks=signOutPhotos();
+  try{window.load=function(){};window.showSplash=function(){};Data.setSession=function(){};Notify.forgetToken=function(){return Promise.resolve();};
+    await liveSignOut(true);await new Promise(function(r){setTimeout(r,50);});
+    o.photos=Object.keys(x.S.photos).sort();o.docs=Object.keys(x.S.docs).sort();o.q=x.ids();}
+  finally{window.load=k.ld;window.showSplash=k.sp;Data.setSession=k.ss;Notify.forgetToken=k.ft;Sync.db=k.sdb;}`);
+t('S1: Sign out keeps every photo and document the server is not known to have, on the upload list or not',!s1out.err&&['phLost','phGoing','phNext'].every(function(i){return s1out.photos.indexOf(i)>=0;})&&s1out.docs.indexOf('docLost')>=0,JSON.stringify(s1out));
+t('S1: Sign out still deletes the photos and documents that are on the server',!s1out.err&&s1out.photos.indexOf('phUp')<0&&s1out.docs.indexOf('docUp')<0,JSON.stringify(s1out));
+t('S1: Sign out asks about the photo on its way and the one behind it, and leaves both on the list',!s1out.err&&s1out.asks===2&&JSON.stringify(s1out.q)==='["phGoing","phNext"]',JSON.stringify(s1out));
+await $("__s1.reset().then(function(){return true;})");
+$(`(function(){var k=window.__s1.keep;db=k.db;if(k.st)window.firebase.storage=k.st;else if(window.firebase)delete window.firebase.storage;
+  [[CloudFiles.KEY,k.q],['plumb.filesOnServer',k.up],[CloudFiles.TEAM_NO,k.no]].forEach(function(a){if(a[1]==null)localStorage.removeItem(a[0]);else localStorage.setItem(a[0],a[1]);});
+  state.activeId='bsA';P().items=k.items;P().docs=k.docs;state.activeId=k.ac;Object.keys(photoURLs).forEach(function(u){delete photoURLs[u];});Object.assign(photoURLs,k.urls);delete window.__s1;return true;})()`);
 
 /* ── F1: a note or day log written straight to the server with script in it is not taken into the phone ── */
 S('F1 script in records: the pull');
