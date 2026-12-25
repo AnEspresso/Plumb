@@ -730,14 +730,14 @@ async function tappable(page,sel){
     if(req.resourceType()==='document')req.continue();
     else req.abort();
   });
-  await pFast.goto('http://localhost:'+PORT+'/p.html?h=288%20Calderwood%20Ln&t=Excavation&s=1757376000000&e=1757980800000',{waitUntil:'domcontentloaded'});
+  await pFast.goto('http://localhost:'+PORT+'/p.html?packet=qa-fast&h=288%20Calderwood%20Ln&t=Excavation&s=1757376000000&e=1757980800000',{waitUntil:'domcontentloaded'});
   const urlPaint=await pFast.evaluate(()=>{
     const n=document.querySelector('.hero-n');
     const l=document.querySelector('.hero-l');
     return {dates:(n&&n.textContent||'').trim(),house:(l&&l.textContent||'').trim(),at:window.__gpPaintedAt||0,painted:!!window.__gpUrlPainted};
   });
-  t('p.html paints dates from the URL with network blocked', !!(urlPaint.painted&&/Sep|Sept|9/.test(urlPaint.dates)&&urlPaint.house.indexOf('Calderwood')>=0), JSON.stringify(urlPaint));
-  t('p.html dates on screen under 300ms', urlPaint.at>0&&urlPaint.at<=300, String(urlPaint.at));
+  t('p.html paints the house from the URL with network blocked, and never the dates in the address', !!(urlPaint.painted&&urlPaint.dates==='Checking for the latest dates'&&urlPaint.house.indexOf('Calderwood')>=0), JSON.stringify(urlPaint));
+  t('p.html first words on screen under 300ms', urlPaint.at>0&&urlPaint.at<=300, String(urlPaint.at));
 
   /* ══ P2-2: p.html with NO SIGNAL. The Firebase SDK never arrives, so after the
      wait the crew gets a LASTING line and a real Try again (not a 2.2s toast and a
