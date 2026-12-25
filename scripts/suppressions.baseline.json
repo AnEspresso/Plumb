@@ -1,7 +1,7 @@
 {
   "_about": "Frozen counts for scripts/suppressions.js. Counts may only go down: run npm run suppressions -- --update after removing one and commit the lowered file. Never raise a number; CI fails a pull request that does.",
   "counts": {
-    "emptyCatch": 1862,
+    "emptyCatch": 1849,
     "emptyPromiseCatch": 38,
     "eslintDisable": 0,
     "tsIgnore": 0,

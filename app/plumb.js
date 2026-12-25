@@ -4,7 +4,7 @@
  * as plain text in here: write <\/script>. */
 /* @block app */
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.708.2 - The builder always owns the company they start';   /* 12/24: 2.708.2: The builder always owns the company they start. A teammate who opened the app first could end up as its owner, and Subscribe then never opened for the builder. 12/24: 2.708.1: The sign-off sheet on a real house shows the homeowner who tapped Approve and the day they did, never a stand-in name or date from the Example houses. Approvals saved earlier read right too. 12/24: 2.708.0: The Terms and Privacy Policy say plainly how a plan renews and cancels and what happens when a builder deletes their account. Deleting an account now removes gate codes and closes crew links on houses that builder ran alone.. 12/24: 2.707.1: Import messages use the same words as the button. 12/24: 2.707.0: Crews and budget lines now come in from a spreadsheet, with a template to download and every row shown before anything saves, and a new house now gets the phone and contact of each company crew. 12/24: 2.706.0: Printed, shared and downloaded money now matches the screen to the cent, credits read as credits, and a cost changed after it went to QuickBooks is marked. 12/24: 2.705.0: Invoices (#511): when the price of an upgrade changes after it was invoiced, the difference can now go on the next invoice. Only the difference is billed, a lower price goes on as a credit, and the invoice already sent never changes. Voiding one of the two invoices frees only its own amount.. 12/24: 2.704.0: Money check (#508): a saved payment stage no longer doubles when its draft is opened again, payment stages and change orders are never counted as upgrades, a payment follows its contract to another budget line, costs on no line are in the cost report file, credits and overpaid invoices read as credits, and every total is added in whole cents. 12/24: 2.703.7: Privacy page names Stripe and how long houses are kept. 12/24: 2.703.6: Packet answers, photos and questions survive a weak signal. 12/24: 2.703.5: Approving an invoice on a weak signal no longer stays stuck on Saving. 12/24: 2.703.4: Fix desktop role bleed and double-counted homeowner concern. 12/23: 2.703.3: The guided tour text for the doors, the packet, the rest of this house and Company now matches the approved wording. 12/23: 2.703.2: Open counts and needs-your-OK heads read in ink, clay stays for blocked or overdue. 12/23: 2.703.1: The app code now sits in its own file next to the page and is saved for offline with it, so the app works the same as before and changes land faster. 12/23: 2.703.0: Remind trade: one tap texts a trade their open items. 12/23: 2.702.0: Print a punch sign-off sheet from Open items for closing day. 12/23: 2.701.2: Field Notes labels grouped as House log and Open items. 12/23: 2.701.1: The colors, type and corners of the app now sit in one file and are written once, so the screens look the same as before and changes land faster. 12/23: 2.701.0: Trades can switch their punch list page between English and Spanish. 12/23: 2.700.0: One photo control for Field Notes, and Leak and Damage get Done when and 3 photos. 12/22: 2.651.0: Trades mark punch items finished from their link or the app, and builders share a trade list. 12/22: 2.650.0: Punch list close-out in Field Notes, House issues, Needs you and the House Record. 12/22: 2.649.3: On the Example build, the top bar is one slim row on a phone with rounded square buttons, so more of the page shows. The Zoom setup link is in Settings. In the installed app, the strip behind the clock keeps the paper color.. 12/22: 2.649.2: On the Example build, the top bar now fits wider phones, so the Exit button is no longer cut off. 12/22: 2.649.1: Top of the installed app sits right under the status bar. 12/22: 2.649.0: A crew packet link with no signal says so in about 4 seconds instead of 20. 12/22: 2.648.0: Money table on a computer shows every line in full. 12/22: 2.647.0: Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons. 12/22: 2.646.0: The release note says Schedule, the one word the app uses. 12/22: 2.645.0: Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap. 12/22: 2.644.0: The status line comes and goes with the signal by itself, and a signed-in builder whose work is not syncing still sees Saved offline. 12/22: 2.643.0: One set of words for Schedule, Crews and Done, the status line shows only with no signal, plainer notification and QuickBooks words, crew selections say To be confirmed. 12/22: 2.642.0: Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone. 12/22: 2.641.0: Guided tour steps 6 to 9 say what the house sheet shows. 12/22: 2.640.0: Money More is grouped: Actions, Reports and This house, with a real switch. 12/22: 2.639.0: Clay is kept for blocked or overdue items, counts and waiting pills read in ink. 12/22: 2.638.0: Builders open every house on the house sheet, never the old four tab view. 12/21: 2.637.0: Cost report shows two figures across on a phone and the layout check catches anything cut off. 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.708.3 - No false Not saved, and a crew question is never lost';   /* 12/25: 2.708.3: Homeowners and crews no longer see a red Not saved for changes they never made. Two builder phones no longer undo each other on a booking, and a kept date note shows the day. An answer to a crew typed with no signal says Not sent yet, sends by itself when signal is back, and never erases a question the crew asked meanwhile.. 12/24: 2.708.2: The builder always owns the company they start. A teammate who opened the app first could end up as its owner, and Subscribe then never opened for the builder. 12/24: 2.708.1: The sign-off sheet on a real house shows the homeowner who tapped Approve and the day they did, never a stand-in name or date from the Example houses. Approvals saved earlier read right too. 12/24: 2.708.0: The Terms and Privacy Policy say plainly how a plan renews and cancels and what happens when a builder deletes their account. Deleting an account now removes gate codes and closes crew links on houses that builder ran alone.. 12/24: 2.707.1: Import messages use the same words as the button. 12/24: 2.707.0: Crews and budget lines now come in from a spreadsheet, with a template to download and every row shown before anything saves, and a new house now gets the phone and contact of each company crew. 12/24: 2.706.0: Printed, shared and downloaded money now matches the screen to the cent, credits read as credits, and a cost changed after it went to QuickBooks is marked. 12/24: 2.705.0: Invoices (#511): when the price of an upgrade changes after it was invoiced, the difference can now go on the next invoice. Only the difference is billed, a lower price goes on as a credit, and the invoice already sent never changes. Voiding one of the two invoices frees only its own amount.. 12/24: 2.704.0: Money check (#508): a saved payment stage no longer doubles when its draft is opened again, payment stages and change orders are never counted as upgrades, a payment follows its contract to another budget line, costs on no line are in the cost report file, credits and overpaid invoices read as credits, and every total is added in whole cents. 12/24: 2.703.7: Privacy page names Stripe and how long houses are kept. 12/24: 2.703.6: Packet answers, photos and questions survive a weak signal. 12/24: 2.703.5: Approving an invoice on a weak signal no longer stays stuck on Saving. 12/24: 2.703.4: Fix desktop role bleed and double-counted homeowner concern. 12/23: 2.703.3: The guided tour text for the doors, the packet, the rest of this house and Company now matches the approved wording. 12/23: 2.703.2: Open counts and needs-your-OK heads read in ink, clay stays for blocked or overdue. 12/23: 2.703.1: The app code now sits in its own file next to the page and is saved for offline with it, so the app works the same as before and changes land faster. 12/23: 2.703.0: Remind trade: one tap texts a trade their open items. 12/23: 2.702.0: Print a punch sign-off sheet from Open items for closing day. 12/23: 2.701.2: Field Notes labels grouped as House log and Open items. 12/23: 2.701.1: The colors, type and corners of the app now sit in one file and are written once, so the screens look the same as before and changes land faster. 12/23: 2.701.0: Trades can switch their punch list page between English and Spanish. 12/23: 2.700.0: One photo control for Field Notes, and Leak and Damage get Done when and 3 photos. 12/22: 2.651.0: Trades mark punch items finished from their link or the app, and builders share a trade list. 12/22: 2.650.0: Punch list close-out in Field Notes, House issues, Needs you and the House Record. 12/22: 2.649.3: On the Example build, the top bar is one slim row on a phone with rounded square buttons, so more of the page shows. The Zoom setup link is in Settings. In the installed app, the strip behind the clock keeps the paper color.. 12/22: 2.649.2: On the Example build, the top bar now fits wider phones, so the Exit button is no longer cut off. 12/22: 2.649.1: Top of the installed app sits right under the status bar. 12/22: 2.649.0: A crew packet link with no signal says so in about 4 seconds instead of 20. 12/22: 2.648.0: Money table on a computer shows every line in full. 12/22: 2.647.0: Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons. 12/22: 2.646.0: The release note says Schedule, the one word the app uses. 12/22: 2.645.0: Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap. 12/22: 2.644.0: The status line comes and goes with the signal by itself, and a signed-in builder whose work is not syncing still sees Saved offline. 12/22: 2.643.0: One set of words for Schedule, Crews and Done, the status line shows only with no signal, plainer notification and QuickBooks words, crew selections say To be confirmed. 12/22: 2.642.0: Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone. 12/22: 2.641.0: Guided tour steps 6 to 9 say what the house sheet shows. 12/22: 2.640.0: Money More is grouped: Actions, Reports and This house, with a real switch. 12/22: 2.639.0: Clay is kept for blocked or overdue items, counts and waiting pills read in ink. 12/22: 2.638.0: Builders open every house on the house sheet, never the old four tab view. 12/21: 2.637.0: Cost report shows two figures across on a phone and the layout check catches anything cut off. 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -24,8 +24,8 @@ const ICON={trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const PLUMB_BUILD='2026-06-08';
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800478800000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.708.2';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800482400000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.708.3';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -156,6 +156,11 @@ const DEFAULT_PERMITS=['Zoning / Plan Review','Building Permit','Demolition Perm
 const LEGACY_INSP_PERMITS=new Set(['Footing / Foundation Inspection','Rough-In Inspection','Insulation Inspection','Final MEP Inspection','Final Building / Certificate of Occupancy']);
 function permitStatusFor(i,n,r){const phase=n>1?i/(n-1):0;if(r>=phase+0.15)return'Closed';if(r>=phase)return'Issued';if(r>=phase-0.08)return'Approved';if(r>=phase-0.16)return'Applied';return'Not started';}
 function normalizePermits(p){if(p.permits)p.permits=p.permits.filter(pm=>!LEGACY_INSP_PERMITS.has(pm.name));if(p._permitsSeeded)return;const SS=stagesFor(p);const done=SS.filter(s=>p.stageDone&&p.stageDone[s.id]).length;const r=done/SS.length;const ex={};(p.permits||[]).forEach(pm=>{ex[pm.name]=pm.status;});p.permits=DEFAULT_PERMITS.map((name,i)=>({name,status:ex[name]||(done===0?'Not started':permitStatusFor(i,DEFAULT_PERMITS.length,r))}));p._permitsSeeded=true;}
+/* #528 (P1-2): the starting permits and inspections of a house. The builder fills them in: when the house is made
+   (Data.addProject), and on opening the app for a house from before that (load()). A crew's or homeowner's phone never does,
+   and never sends them (HOUSE_FILLED, metaKeyOurs): the rules refuse them there, and that showed a false Not saved. */
+const HOUSE_FILLED=['permits','_permitsSeeded','inspections'];
+function houseFill(p){normalizePermits(p);normalizeInspections(p);}
 const SW={oak:'#C7A878,#9A7544',slate:'#8C9AA6,#5E6B78',dove:'#E4DFD5,#C9C2B4',clay:'#C08068,#9A5A44',sage:'#9AA47E,#717C55',dark:'#54504A,#33302B'};
 
 const SEED_VERSION=23; // bump whenever bundled demo data changes -> demo devices auto-refresh on next load
@@ -1174,7 +1179,7 @@ const Data = {
   active(){ return P(); },
   /* project lifecycle */
   setActive(id){ state.activeId=id; houseOpenedMark(id); this.commit(); },   /* C10 (#266): the photo back-fill follows the houses opened here */
-  addProject(p){ if(p&&!p.org){const o=Org.forNewHouse();if(o)p.org=o;} state.projects.push(p); this.commit(); return p; },   /* 2.708.2: the company is on the house from its first save */
+  addProject(p){ if(p&&!p.org){const o=Org.forNewHouse();if(o)p.org=o;} houseFill(p); state.projects.push(p); this.commit(); return p; },   /* 2.708.2: the company is on the house from its first save */
   /* items (records + flagged issues) */
   addItem(it){ if(it&&!it.by)it.by=noteByName(P()); const p=P(); ownRecStamp(p,it); p.items.unshift(it); this.commit(); return it; },   /* 2.575.0: a crew's or homeowner's note carries their uid (byUid) */
   updateItem(projId,id,patch){ const p=this.project(projId)||P(); const it=p.items.find(i=>i.id===id); if(it&&!noteMine(p,it)){toast(NOTE_EDIT_OWN_ONLY);return it;} if(it){Object.assign(it,patch);} this.commit(); return it; },
@@ -1283,7 +1288,7 @@ function load(){
   if(state.projects.length && !state.projects.find(p=>p.id===state.activeId)) state.activeId=state.projects[0].id;
   state.projects.forEach(p=>{p.items=p.items||[];binSplit(p);p.docs=(p.docs||[]).filter(d=>!(d&&siteRecOf(d.id)));p.subs=p.subs||[];p.stageDone=p.stageDone||{};p.permits=p.permits||[];p.inspections=p.inspections||{};p.selections=p.selections||[];p.selNotes=p.selNotes||'';p.payments=p.payments||[];if(appMode()==='real'&&siteRoleFor(p)!=='builder')sitePrivDrop(p);else{if(!p.inboxToken)p.inboxToken=genInboxToken();p.jurisdiction=p.jurisdiction||{city:'',system:'',portalUrl:'',inbox:slug(p.street||p.id)+'@inbox.plumb.app',feed:[]};if(!p.jurisdiction.feed)p.jurisdiction.feed=[];}   /* 2.581.0: a crew or homeowner phone never makes or keeps the builders' details */
     p.logs=(p.logs||[]).map(l=>l.date?l:{date:dateStrFrom(l.t||(Date.now()-(l.day||0)*864e5)),t:l.t||(Date.now()-(l.day||0)*864e5),text:l.text||''});
-    if(!p.nextId)p.nextId=100;normalizePermits(p);normalizeInspections(p);
+    if(!p.nextId)p.nextId=100;if(appMode()!=='real'||siteRoleFor(p)==='builder')houseFill(p);
     /* Example houses only: a stand-in couple and a stand-in day for their approvals. Until 12/24/2026 every house got them,
        so a real homeowner's approval was saved and shown under made-up names (selOkInfo reads those right). */
     if(p.sample){if(!p.buyers)p.buyers=buyersFor(p);
@@ -3515,7 +3520,7 @@ const SIGN_OUT_UNSENT={title:'Sign out?',body:'Some changes on this phone haven\
    in this phone's photo store and the upload list keeps its owner (CloudFiles._others), so it goes up when this same account
    signs in here again, and never under another account. */
 function signOutPhotosLine(n){return n===1?'1 photo has not been sent yet. It stays on this phone and sends when you sign in here again.':n+' photos have not been sent yet. They stay on this phone and send when you sign in here again.';}
-function signOutHouses(){try{return typeof Sync!=='undefined'&&Sync.unsentHouses().length>0;}catch(e){return false;}}
+function signOutHouses(){try{return typeof Sync!=='undefined'&&(Sync.unsentHouses().length>0||(state.pkAns||[]).length>0);}catch(e){return false;}}   /* #528: an answer to a crew that has not gone counts too */
 function signOutPhotos(){try{return CloudFiles.pendingMine(true);}catch(e){return 0;}}
 function signOutUnsent(){return signOutHouses()||signOutPhotos()>0;}
 /* C10 (#266): Sign out deletes the photos and documents this phone holds, so a shared truck phone does not keep the last
@@ -4087,6 +4092,7 @@ function impSetStage(){
   const cut=val==='__done'?SS.length:SS.findIndex(s=>s.id===val);
   p.stageDone={};
   SS.forEach((s,i)=>{if(i<cut)p.stageDone[s.id]=true;});
+  p.permits=(p.permits||[]).filter(pm=>pm.status!=='Not started'||!DEFAULT_PERMITS.includes(pm.name));   /* #528: a new house has them all as Not started: those take their status from the stage */
   p._permitsSeeded=false;try{normalizePermits(p);}catch(e){}
   persist();try{Sync.pushAll();}catch(e){trapError('caught',e&&e.message,'Sync.pushAll');}renderAll();
 }
@@ -5807,7 +5813,7 @@ function _siteWhisper(p){
     }else if((b.status||'')==='declined'){
       if(!best)best={kind:'declined',bid:b.id,text:(b.subName||'The crew')+' declined'};
     }else if((b.pkQOpen||0)>0){
-      if(!best)best={kind:'q',bid:b.id,text:(b.subName||'The crew')+' asked a question'};
+      if(!best)best={kind:'q',bid:b.id,text:pkQLine(b)};
     }
   });
   if(!best&&isIdleSite(p)){
@@ -5828,9 +5834,9 @@ function _nyIssues(projs){
           line:(b.subName||'The crew')+' asked for '+ask,go:`openBk('${p.id}|${b.id}','change')`});
       }
       if((b.pkQOpen||0)>0){
-        const qs=b.pkQs||[];const qi=qs.findIndex(function(x){return !x.a;});
-        issues.push({kind:'Question',pid:p.id,site:site,trade:trade,bid:b.id,qi:qi<0?0:qi,pri:0,lvl:'msg',ts:b.start,
-          line:(b.subName||'The crew')+' asked a question',go:`nyOpenAsk('${p.id}','${b.id}',${qi<0?0:qi})`});
+        const qi=pkQNext(b);
+        issues.push({kind:'Question',pid:p.id,site:site,trade:trade,bid:b.id,qi:qi,pri:0,lvl:'msg',ts:b.start,
+          line:pkQLine(b),go:`nyOpenAsk('${p.id}','${b.id}',${qi})`});
       }
       if(_nyDeclined(b,today)){
         issues.push({kind:'The crew declined',pid:p.id,site:site,trade:trade,bid:b.id,pri:0,lvl:'warn',ts:b.t||b.start,
@@ -8354,7 +8360,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
                new to it (_sitePrivOld); otherwise its own (from site-private) stay. */
             const rawSubs=meta.subs,pm=housePublic(meta),mo=metaOf(p),bld=siteRoleFor(p)==='builder';const takeOld=bld?this._sitePrivOld(p,meta,sh):false;
             Object.keys(pm).forEach(k=>{if(SYNC_COLLS.some(c=>c.f===k))return;const meta=pm;
-              if(k==='nextId'&&noteOwnRange(p)){p[k]=meta[k];return;}   /* 2.576.0: the builders' house counter; a crew's or homeowner's phone never keeps its own */
+              if(houseBuildersOnly(p,k)){p[k]=meta[k];return;}   /* 2.576.0: the builders' house counter; #528: and their permits and inspections. A crew's or homeowner's phone never keeps its own */
               /* server field unchanged since this phone last synced, but edited here: keep the phone's edit (pushed after the pull) */
               const bk=base[k];if(bk!==undefined&&_mhSame(meta[k],bk)&&!_mhSame(metaKeyOurs(p,k)?mo[k]:p[k],bk)){kept=true;return;}   /* 2.581.0: what this phone would send (metaOf); a field it never sends (an old copy of a docs record) as it holds it */
               /* K1, both phones (sync props): a field the server did not have at the last sync, set here since, is compared
@@ -8484,7 +8490,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
       const n=JSON.parse(JSON.stringify(loc));n.id=nid;if(!n.byUid)ownRecStamp(p,n);conf.add.push(n);conf.renum=true;return;}
     /* 2.578.0 (break-it run 4, B1): a booking whose dates this phone changed and had not sent, and another phone changed the
        same booking: the server's copy stays, and this phone's dates are saved as a builders-only Field Note (as selections). */
-    if(c.sub==='bk'){const d=x=>x?invDueText(x):'';
+    if(c.sub==='bk'){const d=keepDay;
       conf.add.push(keepNote(p,String(loc.subName||'Booking')+' '+d(loc.start)+(loc.end&&loc.end!==loc.start?' to '+d(loc.end):'')+(loc.status?' \u00b7 '+loc.status:''),conf.add.concat([srv])));conf.bk=true;return;}
     if(c.sub==='items'){const n=JSON.parse(JSON.stringify(loc));n.id=nid;n.t=Date.now();n.edits=[];
       n.by=who;delete n.byUid;ownRecStamp(p,n);   /* 2.575.0: the copy is a new note; it is this phone's (crew, homeowner) or the builders' */
@@ -9316,8 +9322,10 @@ function stripForSync(p){try{const c=JSON.parse(JSON.stringify(p));return c;}cat
    pass 2) all come here; a copy of a whole note (_keepBoth's items) keeps that note's own shape. */
 function keepNote(p,cap,more){const who=(typeof noteByName==='function')?noteByName(p):'';
   return ownRecStamp(p,{id:noteNewId(p,more),cap:'Your version: '+cap,area:'Whole House',crew:'',issue:false,sw:'dove',t:Date.now(),day:0,share:false,by:who});}
-/* a stage window's dates are times (setStageWindow: ms); 2.578.0 printed them raw ("1938412800000"). dayKey gives the day. */
-function schedKeepCap(p,stageId,l){const st=stagesFor(p).find(s=>s.id===stageId);const d=x=>x?invDueText(typeof x==='number'?dayKey(x):x):'';
+/* a stage window's dates are times (setStageWindow: ms); 2.578.0 printed them raw ("1938412800000"). dayKey gives the day.
+   #528 (P2-1): a booking's dates are times too, and its note still printed them raw. One function for both. */
+function keepDay(x){return x?invDueText(typeof x==='number'?dayKey(x):x):'';}
+function schedKeepCap(p,stageId,l){const st=stagesFor(p).find(s=>s.id===stageId);const d=keepDay;
   return String((st&&st.name)||'Stage')+' '+d(l.start)+(l.end&&l.end!==l.start?' to '+d(l.end):'');}
 /* 2.580.0 pass 2 (Peter 12/8, 4:03 PM): a house field one phone CLEARED while another phone CHANGED it with no signal. The
    server's copy stays, so the house shows one value; the losing side, this phone's (its edit, or its clear), is kept as the
@@ -9723,8 +9731,10 @@ function metaOf(p){const m=JSON.parse(JSON.stringify(p));Object.keys(m).forEach(
 function metaKeyOurs(p,k){if(SYNC_COLLS.some(c=>c.f===k)||siteRecList().some(R=>R.f===k))return false;
   if(k==='bin')return false;   /* F4 (2.616.0): Recently deleted is notes (their own documents), never the house record */
   {const K=sitePrivKeys();if(K.top.indexOf(k)>=0||K.local.indexOf(k)>=0)return false;}   /* 2.581.0: the site-private record's */
-  if(k==='nextId'){try{if(noteOwnRange(p))return false;}catch(e){}}
-  return true;}
+  return !houseBuildersOnly(p,k);}
+/* the house fields a crew's or homeowner's phone only reads, though its own copy may differ: the house counter (2.576.0) and
+   what load() fills in (#528) */
+function houseBuildersOnly(p,k){return (k==='nextId'||HOUSE_FILLED.includes(k))&&noteOwnRange(p);}
 /* ── 2.580.0: ONE path for a cleared house field ──
    A house save is a merge (set, merge: true), and a merge never removes a key: a field taken off the house here (the
    contract total, a stage window, the old billing owner, a sign-off, a crew's acknowledgment after the specs changed ...)
@@ -18651,8 +18661,9 @@ function packetHTML(p,tradeId,subId){
     h+='<div class="sec"><h2>Questions</h2></div>';
     qBks.forEach(function(b){
       (b.pkQs||[]).forEach(function(x,i){
-        const sub=(b.subName?b.subName+' \u00b7 ':'')+(x.a?('You: '+x.a):'Needs an answer');
-        h+=row(x.text||'Question',sub,x.a?'Answered':'Open','nyOpenAsk(\''+String(p.id)+'\',\''+String(b.id)+'\','+i+')','',x.a?'ok':'warn');
+        const wait=pkAnsOf(b,x),said=wait?wait.v:x.a;
+        const sub=(b.subName?b.subName+' \u00b7 ':'')+(said?('You: '+said):'Needs an answer');
+        h+=row(x.text||'Question',sub,wait?'Not sent yet':x.a?'Answered':'Open','nyOpenAsk(\''+String(p.id)+'\',\''+String(b.id)+'\','+i+')','',x.a&&!wait?'ok':'warn');
       });
     });
   }
@@ -19666,8 +19677,10 @@ function _bkQHTML(p,b,g){
   let h='<div class="mt-2">';
   qs.forEach(function(x,i){
     h+='<div class="pkt-sel mt-1"><div class="ps-h"><b>'+esc(x.text)+'</b><span class="ps-c">'+esc(g.sub)+' \u00b7 '+new Date(x.t).toLocaleDateString()+'</span></div>';
-    if(x.a)h+='<div class="spec-ro"><div class="sro"><span class="k">You</span><span class="v">'+esc(x.a)+'</span></div></div>';
-    else h+='<div class="d-flex gap-2 mt-1"><button class="add-sub-btn m-0 btn btn-secondary" onclick="bkAnswerQ(\''+String(p.id)+'\',\''+String(b.id)+'\','+i+')">Answer\u2026</button>'
+    const wait=pkAnsOf(b,x),said=wait?wait.v:x.a;
+    if(said)h+='<div class="spec-ro"><div class="sro"><span class="k">You</span><span class="v">'+esc(said)+'</span></div></div>';
+    if(wait)h+='<div class="gp-sub mt-1 ml-0 mr-0 mb-0" role="status">'+esc(pkAnsSays(wait))+'</div><div class="d-flex gap-2 mt-1"><button class="add-sub-btn m-0 btn btn-secondary" onclick="bkAnswerQ(\''+String(p.id)+'\',\''+String(b.id)+'\','+i+')">Try again</button></div>';
+    else if(!x.a)h+='<div class="d-flex gap-2 mt-1"><button class="add-sub-btn m-0 btn btn-secondary" onclick="bkAnswerQ(\''+String(p.id)+'\',\''+String(b.id)+'\','+i+')">Answer\u2026</button>'
       +'<button class="add-sub-btn m-0 btn btn-secondary" onclick="bkShareQ(\''+String(p.id)+'\',\''+String(b.id)+'\','+i+')">Share with homeowner\u2026</button></div>';
     h+='</div>';
   });
@@ -19680,16 +19693,111 @@ function _bkPacketDoc(b,cb){
 function bkAnswerQ(pid,bid,qi){
   const p=state.projects.find(x=>String(x.id)===String(pid));if(!p)return;
   const b=(p.bookings||[]).find(x=>String(x.id)===String(bid));if(!b||!b.pkToken)return;
-  openPrompt({title:'Answer the question',placeholder:'Your answer \u2014 shows on their packet page',okLabel:'Send answer',onOk:function(v){
-    if(!v)return;
-    _bkPacketDoc(b,function(g){if(!g)return;
-      const q=(g.q||[]);if(!q[qi])return;
-      q[qi].a=v.slice(0,300);q[qi].at=Date.now();
-      const db=_pkDb();if(!db)return;
-      try{db.collection('packets').doc(String(b.pkToken)).update({q:q}).then(function(){
-        toast('Answered \u2014 it appears on their packet now');
-        bkRenderGuestRow(p,b);});}catch(e){}
-    });}});
+  const q=(b.pkQs||[])[qi];if(!q)return;const wait=pkAnsOf(b,q);
+  openPrompt({title:'Answer the question',placeholder:'Your answer \u2014 shows on their packet page',value:wait?wait.v:'',okLabel:'Send answer',onOk:function(v){
+    if(v)pkAnsAdd(p,b,q,v);}});
+}
+/* ── #528 (P1-3, P2-7): the builder's answers to a crew's questions ──
+   An answer used to go up as the whole question list this phone held. With no signal that list waited in the phone's queue
+   and landed later over the server's, and a question the crew had asked meanwhile was gone. Now the answer alone is kept on
+   this phone (state.pkAns, in this account's own store) until the server has it. It goes in a transaction, as p.html's do
+   (#494): that reads the list from the server first, is never queued, finds the one question by its time and words, and
+   puts the answer on that. An entry: {tok,pid,bid,t,text (the question),v,at (the answer),was (the answers it may replace:
+   what the builder saw, and what this phone sent before),no,noAt (times refused)}. */
+/* Words for Agency: the first follows p.html, the others the keep-both toasts */
+const PK_ANS_WORDS={
+  wait:'Not sent yet. It is saved on this phone. Keep the app open, or open it again when you have signal.',
+  noRoom:'Not sent yet. Keep the app open until it sends.',
+  sending:'Sending\u2026',
+  theirs:'Someone else answered this question too. Your answer is saved in Field Notes.',
+  gone:'Not sent. This question is no longer on their link. Your answer is saved in Field Notes.'
+};
+const PK_ANS_EVERY_MS=15000,PK_ANS_REFUSED_MS=600000;
+let _pkAnsRun=null,_pkAnsAgain=false,_pkAnsAt=0;
+function pkAnsSame(a,b){return (a.t||0)===(b.t||0)&&String(a.text||'')===String(b.text||'');}
+/* the answer on this phone that the server does not have yet, for question q of booking b */
+function pkAnsOf(b,q){return (state.pkAns||[]).find(e=>e.tok===String((b&&b.pkToken)||'')&&pkAnsSame(e,q||{}))||null;}
+function pkAnsSays(e){return _pkAnsRun?PK_ANS_WORDS.sending:e.lost?PK_ANS_WORDS.noRoom:PK_ANS_WORDS.wait;}
+/* the open question to show first: one with no answer at all, before one whose answer is waiting to go */
+function pkQNext(b){const qs=b.pkQs||[],i=qs.findIndex(x=>!x.a&&!pkAnsOf(b,x));return i>=0?i:Math.max(0,qs.findIndex(x=>!x.a));}
+function pkQLine(b){const q=(b.pkQs||[])[pkQNext(b)];
+  return q&&pkAnsOf(b,q)?'Your answer to '+(b.subName||'the crew')+' is not sent yet':(b.subName||'The crew')+' asked a question';}
+function pkAnsAdd(p,b,q,v){
+  v=String(v).slice(0,300);const old=pkAnsOf(b,q);
+  if(old&&old.v===v&&_pkAnsRun)return;   /* a second tap while it is on its way */
+  const e={tok:String(b.pkToken),pid:String(p.id),bid:String(b.id),t:q.t||0,text:String(q.text||''),v:v,at:Date.now(),was:old?old.was.concat([old.v]):[q.a||'']};
+  state.pkAns=(state.pkAns||[]).filter(x=>x!==old).concat([e]);
+  persist();pkAnsKept(e);
+  const run=pkAnsFlush(true);pkAnsPaint(p,b);
+  Promise.resolve(run).then(function(){if((state.pkAns||[]).indexOf(e)<0)return;toast(pkAnsSays(e));pkAnsPaint(p,b);});
+}
+/* persist() cannot say whether the phone had room for it, and the words must not promise what is not so */
+function pkAnsKept(e){let ok=false;
+  try{ok=(JSON.parse(localStorage.getItem(storeKey())||'{}').pkAns||[]).some(x=>x.tok===e.tok&&x.v===e.v&&pkAnsSame(x,e));}catch(err){trapError('caught',err&&err.message,'pkAnsKept');}
+  if(ok)delete e.lost;else e.lost=1;}
+/* Send what is waiting. now: a tap, or the signal just came back; else (the packet watch, every few seconds) at most every 15 seconds */
+function pkAnsFlush(now){
+  if(_pkAnsRun){if(now)_pkAnsAgain=true;return _pkAnsRun;}
+  if(!(state.pkAns||[]).length||appMode()!=='real'||(typeof navigator!=='undefined'&&navigator.onLine===false)||!Sync.ready()||Sync.mode!=='live')return null;
+  if(!now&&Date.now()-_pkAnsAt<PK_ANS_EVERY_MS)return null;
+  _pkAnsRun=(async function(){
+    do{_pkAnsAgain=false;_pkAnsAt=Date.now();
+      for(const e of (state.pkAns||[]).slice())if(!(await pkAnsTry(e)))break;}while(_pkAnsAgain);
+  })().catch(function(err){trapError('caught',err&&err.message,'pkAnsFlush');}).then(function(){_pkAnsRun=null;pkAnsPaint();});
+  return _pkAnsRun;
+}
+function pkAnsTx(e){
+  const db=_pkDb();if(!db)return Promise.reject(Object.assign(new Error('not connected yet'),{code:'unavailable'}));
+  const ref=db.collection('packets').doc(e.tok);
+  return db.runTransaction(async function(tx){
+    const d=await tx.get(ref),g=d.exists?d.data():{},q=(g.q||[]).slice(),i=q.findIndex(x=>pkAnsSame(x,e));
+    if(i<0)return {gone:true};
+    const has=String(q[i].a||'');
+    if(has!==e.v){   /* the same words there already: it landed before, and the phone never heard */
+      if(has&&e.was.indexOf(has)<0)return {theirs:true,g:g};
+      q[i]=Object.assign({},q[i],{a:e.v,at:e.at});tx.update(ref,{q:q});}
+    return {g:Object.assign({},g,{q:q})};});
+}
+/* one answer. false: there is no signal, so the rest wait too */
+async function pkAnsTry(e){
+  let r,timer;
+  try{r=await Promise.race([pkAnsTx(e),new Promise(function(_,no){timer=setTimeout(function(){no(Object.assign(new Error('no answer from the server'),{code:'unavailable'}));},SEL_OK_LIMIT_MS);})]);}
+  catch(err){
+    if(!err||err.code!=='permission-denied')return false;
+    /* a phone that was just opened can be refused once or twice (App Check), so it is tried again; a link that has run out is refused for good */
+    e.no=(e.no||0)+1;e.noAt=e.noAt||Date.now();
+    if(e.no<3||Date.now()-e.noAt<PK_ANS_REFUSED_MS){persistLocalOnly();return true;}
+    r={gone:true};}
+  finally{clearTimeout(timer);}
+  if((state.pkAns||[]).indexOf(e)<0)return true;   /* answered again meanwhile (that one goes next), or signed out */
+  state.pkAns=state.pkAns.filter(x=>x!==e);
+  const p=state.projects.find(x=>String(x.id)===e.pid),b=p&&(p.bookings||[]).find(x=>String(x.id)===e.bid);
+  if(p&&(r.gone||r.theirs)){   /* never dropped: a builders-only Field Note, as every other keep-both */
+    p.items=p.items||[];p.items.unshift(keepNote(p,'Answer to '+((b&&b.subName)||'the crew')+', \u201c'+e.text+'\u201d \u00b7 '+e.v));
+    _syncDirty.add(e.pid);toast(r.gone?PK_ANS_WORDS.gone:PK_ANS_WORDS.theirs);}
+  persist();
+  if(!b)return true;
+  if(r.g&&e.tok===String(b.pkToken)){_syncDirty.add(e.pid);_pkStamp(p,b,r.g);}
+  if(!r.gone&&!r.theirs)pkAnsDone(p,b,(b.pkQs||[]).findIndex(x=>pkAnsSame(x,e)),e.text,e.v);
+  else pkAnsPaint(p,b);
+  return true;
+}
+/* the answer is with the crew: the Decisions line, the words, and every screen that shows the question */
+function pkAnsDone(p,b,qi,text,v){
+  pkLogAdd({kind:'answer',who:b.subName||'Crew',pid:p.id,bid:b.id,qi:Math.max(0,qi),site:p.street||p.name||'',detail:'\u201c'+(text||'Question')+'\u201d \u2192 '+v});
+  toast('Answered '+(b.subName||'the crew')+' at '+(p.street||p.name||'the site'));
+  pkAnsPaint(p,b,v);
+}
+/* v: the answer that just went; the open answer sheet is drawn again only while the box still holds it */
+function pkAnsPaint(p,b,v){
+  try{
+    renderToday();renderOvCards();if(navPacketStillOpen())refreshPacket();
+    if(p&&b&&_bkEdit&&String(_bkEdit.bid)===String(b.id))bkRenderGuestRow(p,b);
+    if(!_nyAsk)return;
+    const box=document.getElementById('nyAskText');
+    if(v!==undefined&&_nyAsk.pid===String(p.id)&&_nyAsk.bid===String(b.id)&&box.value.trim()===v)nyOpenAsk(p.id,b.id,_nyAsk.qi);
+    else nyAskPaint();
+  }catch(e){trapError('caught',e&&e.message,'pkAnsPaint');}
 }
 function bkShareQ(pid,bid,qi){
   const p=state.projects.find(x=>String(x.id)===String(pid));if(!p)return;
@@ -19726,18 +19834,24 @@ function _bkArmSpecs(p,trade,startTs){
 /* Stamp what the packet doc says onto the synced booking record, so every
    surface (overview, calendar, other devices) can see replies and questions
    without its own fetch. */
+/* #528 (P1-2, P2-1): the answer and the questions as the booking keeps them, always the same fields in the same order. The
+   server lists a map's fields by name, so comparing the text as it came made an old answer look new, and the phone wrote the
+   whole booking back: refused on a crew's phone (Not saved), and over a teammate's new dates on a builder's. */
+function pkRespOf(r){return r?{status:r.status,start:r.start||null,end:r.end||null,note:r.note||'',t:r.t||0}:null;}
+function pkQsOf(q){return (q||[]).map(function(x){return {text:x.text||'',t:x.t||0,a:x.a||''};});}
 function _pkStamp(p,b,g){
+  if(siteRoleFor(p)!=='builder')return;   /* only a builder's phone keeps the booking; the others get it from there */
   try{punchCopyDone(p,b,g);}catch(e){trapError('caught',e&&e.message,'punchCopyDone');}
   try{
     /* #461: pkKeep: this link replaced one that had run out, and starts with no answers of its own; the booking keeps the ones it had */
     const kept=!!b.pkKeep&&b.pkKeep===b.pkToken;
-    const r=(g&&g.resp)||(kept?b.pkResp:null)||null;
-    const qs=(kept&&!((g&&g.q)||[]).length)?(b.pkQs||[]):((g&&g.q)||[]).map(function(x){return {text:x.text||'',t:x.t||0,a:x.a||''};});
+    const r=pkRespOf((g&&g.resp)||(kept?b.pkResp:null));
+    const qs=pkQsOf((kept&&!((g&&g.q)||[]).length)?b.pkQs:(g&&g.q));
     const qOpen=qs.filter(x=>!x.a).length;
     const prevResp=b.pkResp||null;
     const prevQs=b.pkQs||[];
-    const cur=JSON.stringify(prevResp)+'|'+(b.pkQOpen||0)+'|'+JSON.stringify(prevQs);
-    const next=JSON.stringify(r?{status:r.status,start:r.start||null,end:r.end||null,note:r.note||'',t:r.t||0}:null)+'|'+qOpen+'|'+JSON.stringify(qs);
+    const cur=JSON.stringify([pkRespOf(prevResp),b.pkQOpen||0,pkQsOf(prevQs)]);
+    const next=JSON.stringify([r,qOpen,qs]);
     if(cur!==next){
       try{
         if((state.session||{}).role==='builder'&&typeof Notify!=='undefined'){
@@ -19752,7 +19866,7 @@ function _pkStamp(p,b,g){
           }
         }
       }catch(e){}
-      updateBooking(p,b.id,{pkResp:r?{status:r.status,start:r.start||null,end:r.end||null,note:r.note||'',t:r.t||0}:null,pkQOpen:qOpen,pkQs:qs,pkStamp:Date.now()});try{renderOvCards();}catch(e){}
+      updateBooking(p,b.id,{pkResp:r,pkQOpen:qOpen,pkQs:qs,pkStamp:Date.now()});try{renderOvCards();}catch(e){}
     }
     else _pkSeen[String(b.id)]=Date.now();   /* 2.557.0: nothing changed: remember the look on this phone only. It used to write pkStamp into the booking at every app open (a booking save per packet, and a bookingEdited line each time) */
     const tw=(g&&g.work)||null;
@@ -19816,9 +19930,11 @@ function pkPublishSoon(){
   if(_pkPubTimer)clearTimeout(_pkPubTimer);
   _pkPubTimer=setTimeout(function(){try{pkPublishNow();}catch(e){}},350);
 }
+/* #528: only a builder's phone reads what came back on a link, or writes one */
+function pkHouses(){return (visibleProjects()||[]).filter(function(p){return siteRoleFor(p)==='builder';});}
 function pkPublishNow(){
   if(appMode()!=='real')return;
-  (visibleProjects()||[]).forEach(function(p){
+  pkHouses().forEach(function(p){
     (p.bookings||[]).forEach(function(b){if(b.pkToken)pkPublishOne(p,b,null,true);});
   });
 }
@@ -19936,7 +20052,7 @@ function _pkListenAll(){
     const db=_pkDb();if(!db)return;
     const today=dayStart(Date.now());
     const want=[];
-    visibleProjects().forEach(function(p){(p.bookings||[]).forEach(function(b){
+    pkHouses().forEach(function(p){(p.bookings||[]).forEach(function(b){
       if(!b.pkToken)return;
       const stands=punchStanding(p,b);   /* #461: a trade with open items is watched for as long as it has them */
       if((b.end||0)<today-14*864e5&&!stands)return;
@@ -19976,7 +20092,7 @@ function pkSweep(force){
     _pkSweepAt=Date.now();
     const today=dayStart(Date.now());
     let n=0;
-    visibleProjects().forEach(p=>(p.bookings||[]).forEach(b=>{
+    pkHouses().forEach(p=>(p.bookings||[]).forEach(b=>{
       if(n>=8)return;
       if(!b.pkToken)return;
       if((b.end||0)<today-7*864e5&&!punchStanding(p,b))return;   /* #461 */
@@ -19993,6 +20109,7 @@ function _pkWake(){
   _pkSweepAt=0;
   try{_pkListenAll();}catch(e){}
   try{pkSweep(true);}catch(e){}
+  pkAnsFlush(true);
   try{renderToday();}catch(e){}
 }
 function _pkWatch(){
@@ -20001,6 +20118,7 @@ function _pkWatch(){
     try{_pkListenAll();}catch(e){}
     if(typeof document!=='undefined'&&document.visibilityState!=='visible')return;
     try{pkSweep();}catch(e){}
+    pkAnsFlush();
   },4000);
 }
 try{if(typeof window!=='undefined'){
@@ -20142,7 +20260,7 @@ function nyOpenHomeowner(pid,rid){
   const p=state.projects.find(function(x){return String(x.id)===String(pid);});if(!p)return;
   const it=(p.items||[]).find(function(x){return String(x.id)===String(rid);});if(!it)return;
   if(_inbBack){_askBack=_inbBack;_inbBack=null;}
-  _nyHo={pid:String(p.id),rid:it.id};_nyAsk=null;
+  _nyHo={pid:String(p.id),rid:it.id};_nyAsk=null;nyAskPaint();
   const kind=it.kind==='idea'?'Idea':'Concern';
   document.getElementById('nyAskTitle').textContent='Homeowner';
   document.getElementById('nyAskWho').textContent=(p.street||p.name||'')+' \u00b7 '+kind+(it.area?(' \u00b7 '+areaText(it.area)):'');
@@ -20177,10 +20295,17 @@ function nyOpenAsk(pid,bid,qi){
   document.getElementById('nyAskText').placeholder=q.a?'Add more or change this':'Your answer';
   document.getElementById('nyAskWho').textContent=(b.subName||'Crew')+' \u00b7 '+(p.street||p.name||'');
   document.getElementById('nyAskQ').textContent=q.text?('\u201c'+q.text+'\u201d'):'This crew asked a question.';
-  document.getElementById('nyAskText').value=q.a||'';
-  const go=document.getElementById('nyAskGo');if(go)go.textContent=q.a?'Update':'Send';
+  const wait=pkAnsOf(b,q);
+  document.getElementById('nyAskText').value=wait?wait.v:q.a||'';nyAskPaint();
   document.getElementById('nyAskScrim').classList.add('show');
-  if(!q.a)setTimeout(function(){try{document.getElementById('nyAskText').focus();}catch(e){}},80);
+  if(!q.a&&!wait)setTimeout(function(){try{document.getElementById('nyAskText').focus();}catch(e){}},80);
+}
+/* #528: the answer sheet's button, and the line that says the answer is still on this phone */
+function nyAskPaint(){
+  const a=_nyAsk,p=a&&state.projects.find(x=>String(x.id)===a.pid),b=p&&(p.bookings||[]).find(x=>String(x.id)===a.bid);
+  const q=(b&&(b.pkQs||[])[a.qi])||{},wait=b?pkAnsOf(b,q):null;
+  document.getElementById('nyAskWait').textContent=wait?pkAnsSays(wait):'';
+  document.getElementById('nyAskGo').textContent=wait?'Try again':q.a?'Update':'Send';
 }
 /* 2.564.0: ONE keyboard rule for every sheet (it replaces the answer-sheet-only lift that used to live here).
    The keyboard shrinks the visual viewport but not the page, so kbSync reads the gap (page height minus what is visible) and publishes it
@@ -20281,28 +20406,13 @@ function nySendAnswer(pid,bid,qi){
   if(!v){toast('Type the answer');return;}
   const p=state.projects.find(x=>String(x.id)===String(pid));if(!p)return;
   const b=(p.bookings||[]).find(x=>String(x.id)===String(bid));if(!b)return;
-  const finish=function(qs){
-    const q=(qs||[]).map(function(x){return {text:x.text||'',t:x.t||0,a:x.a||''};});
-    if(!q[qi])q[qi]={text:'',t:Date.now(),a:''};
-    q[qi].a=v;q[qi].at=Date.now();
-    _pkStamp(p,b,{resp:b.pkResp||null,q:q});
-    _nyQKey='';
-    try{pkLogAdd({kind:'answer',who:b.subName||'Crew',pid:p.id,bid:b.id,qi:qi,site:p.street||p.name||'',detail:'\u201c'+(q[qi].text||'Question')+'\u201d \u2192 '+v});}catch(e){}
-    toast('Answered '+(b.subName||'the crew')+' at '+(p.street||p.name||'the site'));
-    try{bkRenderGuestRow(p,b);}catch(e){}
-    try{renderToday();}catch(e){}
-    try{renderOvCards();}catch(e){}
-    try{if(navPacketStillOpen())refreshPacket();}catch(e){}
-    try{if(_nyAsk&&String(_nyAsk.pid)===String(p.id)&&String(_nyAsk.bid)===String(b.id))nyOpenAsk(p.id,b.id,qi);}catch(e){}
-  };
-  if(appMode()==='real'&&b.pkToken&&_pkDb()){
-    _bkPacketDoc(b,function(g){if(!g){toast('Could not reach the packet');return;}
-      const q=(g.q||[]);if(!q[qi])return;
-      q[qi].a=v;q[qi].at=Date.now();
-      try{_pkDb().collection('packets').doc(String(b.pkToken)).update({q:q}).then(function(){finish(q);}).catch(function(){toast('Could not send the answer');});}catch(e){}});
-    return;
-  }
-  finish(b.pkQs||[]);
+  const qs=pkQsOf(b.pkQs);
+  if(appMode()==='real'&&b.pkToken){if(qs[qi])pkAnsAdd(p,b,qs[qi],v);return;}
+  /* the Example, or a booking with no link: there is no server to wait for */
+  if(!qs[qi])qs[qi]={text:'',t:Date.now(),a:''};
+  qs[qi].a=v;_nyQKey='';
+  _pkStamp(p,b,{resp:b.pkResp||null,q:qs});
+  pkAnsDone(p,b,qi,qs[qi].text,v);
 }
 function bkAcceptChange(pid,bid,start,end){
   const p=state.projects.find(x=>String(x.id)===String(pid));if(!p)return;
