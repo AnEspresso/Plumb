@@ -160,6 +160,8 @@ P0-1, P1-2 and P1-3 touch billing or saving, so under `CLAUDE.md` and Gate 11 ea
 
 ### P1-2. Homeowners and crews see a red "Not saved" when they did nothing
 
+**Fixed** in app 2.709.0 (issue #528), with P2-1. What follows is the finding as it was seen on 2.708.1.
+
 ![A crew's phone right after opening](full-simulation-2026-12-24-v2/p1-crew-false-not-saved-390.jpg)
 
 **Repro A, a new house:** builder adds a house and invites a homeowner and a crew. Each joins, closes and reopens the app. Both see "Not saved. You don't have access to change this."
@@ -173,6 +175,8 @@ P0-1, P1-2 and P1-3 touch billing or saving, so under `CLAUDE.md` and Gate 11 ea
 **Fix:** A: fill those in when the house is made, and never save them from a homeowner's or crew's phone. B: compare field by field, and return early unless the role is builder.
 
 ### P1-3. A builder's answer made with no signal can erase a crew's new question
+
+**Fixed** in app 2.709.0 (issue #528), with P2-7. What follows is the finding as it was seen on 2.708.1.
 
 **Repro**
 1. A trade asks a question on their link. The builder opens it, loses signal, types an answer and taps Send.
@@ -207,13 +211,13 @@ Seen twice, from two different builder phones. #506 calls this a risk only at th
 
 | # | What | Smallest fix |
 |---|---|---|
-| P2-1 | **Two builder phones fight over a booking.** With a PM's app open, a second date change within about 2 seconds can snap back. The builder is told, but the saved note reads "Your version: Hale & Sons, LLC 1809561600000", a raw number. `plumb.js:19726`, `:8470` | Same fix as P1-2 B. Print the date with `dayKey`, as `schedKeepCap` (`:9291`) does. |
+| P2-1 | Fixed in 2.709.0 (#528). **Two builder phones fight over a booking.** With a PM's app open, a second date change within about 2 seconds can snap back. The builder is told, but the saved note reads "Your version: Hale & Sons, LLC 1809561600000", a raw number. `plumb.js:19726`, `:8470` | Same fix as P1-2 B. Print the date with `dayKey`, as `schedKeepCap` (`:9291`) does. |
 | P2-2 | **The only owner can delete their account and leave nobody able to open the money.** The PM left behind had no Money access, so could not see the house's 2 invoices, and nobody is marked as its owner. The sheet does not warn. `plumb.js:3639`, `functions/lib/deleteAccount.js` | Ask who takes over first, and give that person the owner's access. |
 | P2-3 | The Terms and Privacy notice shows to accounts made the same day. `termsNoteDue`, `plumb.js:6550` | Wait until sign-in finishes before checking the account's age. |
 | P2-4 | A crew link says the gate code "stops working Jan 23" when the year is 2028. `p.html:188` | Use the date with the year, as the footer does. |
 | P2-5 | Known gap: an old `plumb.html?packet=` link says "Sent" with no signal, then loses it. `plumb.js:19452`, `:19499` | Send those links straight to `p.html`. |
 | P2-6 | After a link closes, the trade's phone still holds its last copy, gate code included. | Clear the copy when the server says the link is closed. |
-| P2-7 | A builder who answers a question with no signal gets no message at all. | Part of P1-3. |
+| P2-7 | Fixed in 2.709.0 (#528). A builder who answers a question with no signal gets no message at all. | Part of P1-3. |
 | P2-8 | The delete account sheet does not say that crew links stop working and gate codes are removed. The Privacy Policy does. | One line, and "Change the codes at the house too." |
 | P2-9 | **A printed invoice looks unfinished.** No company name, invoice date or "bill to". `invPrint`, `plumb.js:15435` | Add all three. A bank or homeowner will expect them. |
 | P2-10 | A price change adds a line with the same name as the first, so an invoice shows "Range" twice. | "Range, price change". |

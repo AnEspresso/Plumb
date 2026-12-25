@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.708.3 - Totals, closed links and crew notes';
+const SIM_VERSION='2.709.0 - No false Not saved, and a crew question is never lost';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -879,18 +879,19 @@ setVal('nsName','Sim Test Build');setVal('nsStreet','12 Harbor Ln');setVal('nsCi
 $('saveNewSite()');
 t('site created', $('state.projects.length')===nProj0+1, $('state.projects.length'));
 const newPid=$('state.projects[state.projects.length-1].id');
-t('fresh scaffolding (street, no permits/sel, nextId 100)',
-  $("JSON.stringify((p=>[p.street,(p.permits||[]).length,(p.selections||[]).length,p.nextId])(state.projects.find(x=>x.id==='"+newPid+"')))")
-  ===JSON.stringify(['12 Harbor Ln',0,0,100]));
+/* #528: a new house has the whole permit list and every inspection from its first save (it used to get them only when the app was next opened) */
+t('fresh scaffolding (street, every permit Not started, every inspection pending, no selections, nextId 100)',
+  $("JSON.stringify((p=>[p.street,p.permits.map(x=>x.name+' '+x.status),p.inspections,(p.selections||[]).length,p.nextId])(state.projects.find(x=>x.id==='"+newPid+"')))")
+  ===$("JSON.stringify(['12 Harbor Ln',DEFAULT_PERMITS.map(n=>n+' Not started'),Object.keys(STAGE_INSPECTIONS).reduce((o,k)=>{STAGE_INSPECTIONS[k].forEach(i=>{o[i.id]='pending';});return o;},{}),0,100])")&&$('DEFAULT_PERMITS.length')===14);
 t('wizard navigates to the new site', $('state.activeId')===newPid, $('state.activeId'));
 
 /* ════ 9 · PERMITS LIFECYCLE (prompt-driven add + status walk on the wizard site) ════ */
 S('permits');
 $('addPermit()');
 t('add-permit prompt opens', el('promptScrim').classList.contains('show'));
-promptOK('Electrical Permit');
-t('permit added as Not started',
-  $("JSON.stringify((P().permits||[]).map(x=>[x.name,x.status]))")===JSON.stringify([['Electrical Permit','Not started']]));
+promptOK('Pool Permit');
+t('permit added as Not started, after the ones the house came with',
+  $("JSON.stringify((P().permits||[]).map(x=>[x.name,x.status]))")===$("JSON.stringify(DEFAULT_PERMITS.concat(['Pool Permit']).map(n=>[n,'Not started']))"));
 for(const st of ['Applied','Approved','Issued','Closed']){
   $("setPermit(0,'"+st+"')");
   t('permit → '+st, $("P().permits[0].status")===st, $("P().permits[0].status"));
@@ -1842,9 +1843,9 @@ t('inspection date on the packet is short', (function(){
   return typeof c.insp==='string'&&!/\d{4}-\d{2}-\d{2}/.test(c.insp);
 })());
 t('answer sheet lifts for the keyboard (2.564.0: through the one shared kbSync rule, not its own code)', SRC.indexOf('function kbSync')>=0&&SRC.indexOf('visualViewport')>=0&&SRC.indexOf('nyAskKb')<0);
-t('answer sheet stays after send', $("String(nyAskSend)").indexOf('nyAskClose()')<0&&$("String(nySendAnswer)").indexOf('nyOpenAsk')>=0);
+t('answer sheet stays after send', $("String(nyAskSend)").indexOf('nyAskClose()')<0&&$("String(nySendAnswer)").indexOf('nyAskClose()')<0&&$("String(pkAnsPaint)").indexOf('nyOpenAsk')>=0);
 t('install packet lists questions', $("String(packetHTML)").indexOf('Questions')>=0&&$("String(packetHTML)").indexOf('nyOpenAsk')>=0);
-t('decisions reopen an answer', $("String(inbDraw)").indexOf('nyOpenAsk')>=0&&$("String(nySendAnswer)").indexOf('bid:b.id')>=0);
+t('decisions reopen an answer', $("String(inbDraw)").indexOf('nyOpenAsk')>=0&&$("String(pkAnsDone)").indexOf('bid:b.id')>=0);
 t('edit a house Done returns home', $("String(impDoneEdit)").indexOf('showOverview')>=0&&$("String(impDoneEdit)").indexOf('openSiteFromOverview')<0);
 t('edit houses cards stack', $("String(renderEditSites)").indexOf('es-card')>=0&&$("String(renderEditSites)").indexOf('es-acts')>=0);
 t('briefcase opens Decisions', $("String(renderCompany)").indexOf('openPkLog')>=0);
@@ -14000,6 +14001,195 @@ await (async function(){
   t('import preview: the builder keeps the row, and can leave it out again',mid==='Save 3 lines'&&lbl==='Leave it out'&&txt('csvGo')==='Save 2 lines',[mid,lbl,txt('csvGo')].join(' | '));
   $("closeCsvImport()");
   $("state.session=JSON.parse("+JSON.stringify(sesSnap)+");state.projects=JSON.parse("+JSON.stringify(prjSnap)+");state.activeId=JSON.parse("+JSON.stringify(actSnap)+");true");
+})();
+
+/* ════ FALSE "NOT SAVED", AND A CREW'S QUESTION LOST TO AN OFFLINE ANSWER (second full simulation P1-2, P2-1, P1-3, P2-7, #528) ════
+   Homeowners and crews saw a red "Not saved" for changes they never made: their phones filled in the house's permits and
+   inspections, and wrote a crew's answer back onto the booking because the server lists its fields in another order. And a
+   builder's answer typed with no signal put the phone's old question list over the server's, so a question the crew asked
+   meanwhile was gone. Each phone is its own copy of the real app on a virtual clock, on one shared fake server that lists
+   every map's fields by name, as Firestore does. A phone is closed and opened through the app's own load(). */
+S('false not saved, offline answer');
+await (async function(){
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const {applyClaimToSite}=require('../functions/lib/claimStamp.js');
+  const CREW='Clearwater Plumbing',DAY=864e5,T0=Date.parse('2031-03-02T08:00:00Z'),dayAt=n=>Date.parse('2031-03-02T00:00:00')+n*DAY;
+  const DEAN={key:'A',uid:'uDean',sess:{role:'builder',name:'Dean',owner:true,rpRole:'owner',auth:{uid:'uDean'}}};
+  const PAM={key:'B',uid:'uPam',sess:{role:'builder',name:'Pam',owner:false,rpRole:'pm',auth:{uid:'uPam'},member:{role:'team',rpRole:'pm'}}};
+  const HO={key:'H',uid:'uHo',sess:{role:'client',name:'Ana Ruiz',site:'h1',auth:{uid:'uHo'}}},SUB={key:'S',uid:'uSub',sess:{role:'subs',name:CREW,auth:{uid:'uSub'}}};
+  const byName=v=>Array.isArray(v)?v.map(byName):v&&typeof v==='object'?Object.keys(v).sort().reduce((o,k)=>{o[k]=byName(v[k]);return o;},{}):v;
+  const cl=x=>JSON.parse(JSON.stringify(x)),NOT='Not saved. You don’t have access to change this.';
+  /* the packets collection, as the SDK and the published rules treat it: a read with no signal gives the last copy this phone had,
+     a plain update waits in the phone's queue and lands when the signal is back, a transaction is refused at once */
+  const PACKETS=`(function(){var F=__F,no=function(){return Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});},off=function(){return Object.assign(new Error('Failed to get document because the client is offline.'),{code:'unavailable'});};
+    F.pk={seen:{},L:[],ups:0,gets:0};var cl=function(x){return JSON.parse(JSON.stringify(x));};
+    var snap=function(id){var d=F.net?F.packets[id]:F.pk.seen[id];if(F.net&&d)F.pk.seen[id]=cl(d);return {exists:!!d,data:function(){return cl(d);}};};
+    var land=function(id,d){return new Promise(function(res,rej){if(d.q)F.pk.ups++;if(F.refusePk||!F.packets[id])return rej(no());Object.assign(F.packets[id],cl(d));F.pkSay(id);if(F.lostPk){F.lostPk=0;return rej(off());}res();});};
+    F.pkSay=function(id){F.pk.L.forEach(function(l){if(l.id===id&&F.net)setTimeout(function(){l.h(snap(id));},0);});};
+    var oc=F.db.collection,ot=F.db.runTransaction;
+    F.db.collection=function(n){if(n!=='packets')return oc.call(F.db,n);return {doc:function(id){return {
+      get:function(o){F.pk.gets++;if(!F.net)return (o&&o.source==='server')||!F.pk.seen[id]?Promise.reject(off()):Promise.resolve(snap(id));if(F.silent)return new Promise(function(r){F.hung.push(function(){r(snap(id));});});return Promise.resolve(snap(id));},
+      _txGet:function(){return F.net?this.get():Promise.reject(off());},
+      update:function(d){if(!F.net||F.silent)return new Promise(function(a,b){F.held.push(function(){land(id,d).then(a,b);});});return land(id,d);},
+      _txUpdate:function(d){return F.net?land(id,d):Promise.reject(off());},
+      onSnapshot:function(h){var l={id:id,h:h};F.pk.L.push(l);if(F.net)setTimeout(function(){h(snap(id));},0);return function(){F.pk.L=F.pk.L.filter(function(x){return x!==l;});};}};}};};
+    F.db.runTransaction=function(fn){var ps=[],mine=false;return ot.call(F.db,function(tx){return fn({get:function(r){if(!r._txGet)return tx.get(r);mine=true;return r._txGet();},set:tx.set,update:function(r,d){ps.push(function(){return r._txUpdate(d);});}});})
+      .then(function(v){return ps.reduce(function(a,f){return a.then(f);},Promise.resolve()).then(function(){return v;});});};
+    _pkDb=function(){return F.db;};
+    /* a crew changes only these on its own booking, a homeowner none of it (firestore.rules crewBkRespOk) */
+    var rc=F.rulesCheck;F.rulesCheck=function(sid,sub,id,b,a){var m=(F.srv[sid]&&F.srv[sid].doc&&F.srv[sid].doc.members)||(a&&a.members)||{},r=m[F.uid];if(!sub&&!b)return r==='builder'?null:'permission-denied';
+      if(sub==='bk'&&r!=='builder'){var o=(b&&b.data)||{},n=(a&&a.data)||{};return r==='sub'&&Object.keys(Object.assign({},o,n)).every(function(k){return ['status','start','end','note'].indexOf(k)>=0||JSON.stringify(o[k])===JSON.stringify(n[k]);})?null:'permission-denied';}
+      return rc(sid,sub,id,b,a);};
+    return true;})()`;
+  const server=()=>({srv:{},packets:{},phones:{}});let day=0;
+  /* open the app on a phone. A phone opened before comes back through load(), which is where the filling in happened */
+  const open=async(sv,who)=>{Object.keys(sv.srv).forEach(k=>{sv.srv[k]=byName(sv.srv[k]);});Object.keys(sv.packets).forEach(k=>{sv.packets[k]=byName(sv.packets[k]);});
+    const w=clock.boot({start:T0+(day++)*60000});await clock.run(w,1500);const $p=c=>w.$eval(c);const was=sv.phones[who.key];
+    w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:who.uid}));
+    $p(NET);w.__F.srv=sv.srv;w.__F.packets=sv.packets;$p(PACKETS);
+    Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>w.__F.os!==undefined?!!w.__F.os:!!w.__F.net});
+    $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};true");
+    if(was)w.__F.phones[who.key]=was;
+    $p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)});localStorage.setItem(storeKey(),JSON.stringify(state));load();true`);
+    await clock.run(w,3000);$p('if(state.projects.length)state.activeId=state.projects[0].id;syncOnResume();true');await clock.run(w,6000);   /* the app back on screen sends whatever this phone thinks it changed */
+    return {w,$:$p,J:c=>JSON.parse($p('JSON.stringify('+c+')')===undefined?'null':$p('JSON.stringify('+c+')')),run:ms=>clock.run(w,ms),
+      close:()=>{$p('__F.park();true');sv.phones[who.key]=w.__F.phones[who.key];w.close();}};};
+  const quiet=ph=>ph.J('__F.writes.map(function(x){return x.path+(x.refused?" REFUSED":"")+" "+JSON.stringify(x.data).slice(0,200);})').concat(ph.J('__toasts').filter(x=>/^Not saved/.test(x)));
+  const join=(sv,id,who,role)=>{const doc=sv.srv[id].doc,p=applyClaimToSite(doc,{role,code:'PB-T',createdBy:'uDean',siteId:id,name:role==='sub'?CREW:'',trade:'plumb',subId:'s1'},who.uid,{name:who.sess.name});
+    if(p)sv.srv[id].doc=Object.assign({},doc,p);return sv.srv[id].doc.members[who.uid];};
+  const group=async(name,fn)=>{try{await fn();}catch(e){t(name+' (the checks ran)',false,e&&(e.message+' '+String(e.stack).split('\n').slice(1,3).join(' ')));}};
+
+  /* 1. a new house: the builder's phone fills in the permits and inspections, the others never do */
+  await group('new house',async()=>{
+    for(const how of ['New house','Move a house in']){
+      const sv=server();const a=await open(sv,DEAN);
+      a.$(how==='New house'?"document.getElementById('nsStreet').value='12 Birch Ct';saveNewSite();true":"openImport();document.getElementById('impSite').value='12 Birch Ct';impCreateSite();true");await a.run(5000);
+      const id=Object.keys(sv.srv)[0],m=sv.srv[id].doc.meta;
+      t(how+': the first save carries every permit and inspection',(m.permits||[]).length===a.J('DEFAULT_PERMITS.length')&&m.permits.every(x=>x.status==='Not started')&&m._permitsSeeded===true&&Object.keys(m.inspections||{}).length===a.J("Object.keys(INSP_LABEL).length"),JSON.stringify([m.permits,m.inspections]));
+      if(how!=='New house'){a.$("(function(){var s=document.getElementById('impStage');s.value='drywall';impSetStage();})();true");await a.run(3000);
+        const st=(sv.srv[id].doc.meta.permits||[]).map(x=>x.status);
+        t('a house moved in partway still gets its permits from the stage it is at',st.length===14&&st[0]==='Closed'&&st.some(x=>x==='Not started'||x==='Issued'),JSON.stringify(st));}
+      a.close();
+      /* the house as it is now, and one made by an older version, with nothing filled in yet */
+      for(const old of [false,true]){
+        if(old)Object.assign(sv.srv[id].doc.meta,{permits:[],inspections:{}}),delete sv.srv[id].doc.meta._permitsSeeded;
+        for(const [who,role,label] of [[HO,'client','homeowner'],[SUB,'sub','crew']]){
+          const me=Object.assign({},who,{sess:Object.assign({},who.sess,who===HO?{site:id}:{})});sv.phones[who.key]=undefined;
+          const got=join(sv,id,me,role);let ph=await open(sv,me);const held=ph.J('state.projects.length');await ph.run(20000);const q1=quiet(ph);ph.close();
+          ph=await open(sv,me);await ph.run(30000);const q2=quiet(ph);
+          t(how+(old?' (made before this fix)':'')+': a '+label+' who joins, closes and opens the app again writes nothing and sees no Not saved',got===role&&held===1&&q1.length===0&&q2.length===0,JSON.stringify([got,held,q1,q2]));
+          t(how+(old?' (made before this fix)':'')+': and the '+label+' phone has nothing waiting to go',ph.J('Sync.refusedCount()')===0&&ph.J('Sync.unsentHouses()').length===0,JSON.stringify(ph.J('Sync.unsentHouses()')));
+          ph.close();}}
+      if(how==='New house'){const me=Object.assign({},HO,{sess:Object.assign({},HO.sess,{site:id})});const ph=await open(sv,me);
+        ph.$("state.projects[0].buildBrief={must:'Keep the old oak',at:5};persist();true");await ph.run(3000);
+        t('what a homeowner may change still goes up',(sv.srv[id].doc.meta.buildBrief||{}).must==='Keep the old oak'&&!quiet(ph).some(x=>/REFUSED|Not saved/.test(x)),JSON.stringify(quiet(ph)));ph.close();}
+    }});
+
+  /* a house with one booking whose crew has answered on their link */
+  const answered=(o)=>{const sv=server();const mem={uDean:'builder',uPam:'builder',uSub:'sub',uHo:'client'};
+    const bk=Object.assign({id:'b1',subName:CREW,trade:'plumb',start:dayAt(10),end:dayAt(12),status:'confirmed',note:'',pkToken:'pkA',pkSent:T0-DAY,pkResp:{status:'confirmed',start:null,end:null,note:'',t:5},pkQOpen:1,pkQs:[{text:'Gas or electric?',t:7,a:''}],pkStamp:T0-DAY},o||{});
+    sv.srv.h1={doc:{mode:'live',id:'h1',members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uDean',
+      meta:{id:'h1',name:'9 Birch Ct',street:'9 Birch Ct',nextId:10,t:1,subs:[{id:'s1',name:CREW,specialty:'plumb',cleared:null}],stageDone:{},permits:[],inspections:{},selNotes:'',members:mem,
+        memberInfo:{uDean:{name:'Dean',rpRole:'owner'},uPam:{name:'Pam',rpRole:'pm'},uSub:{name:CREW,trade:'plumb',subId:'s1'},uHo:{name:'Ana Ruiz'}}}},colls:{bk:{b1:{data:bk,updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uDean'}}}};
+    sv.packets.pkA={siteId:'h1',sub:CREW,createdBy:'uDean',expires:T0+300*DAY,resp:{status:'confirmed',t:5},q:[{text:'Gas or electric?',t:7}]};return sv;};
+  const booking=ph=>ph.J("state.projects[0].bookings.find(function(x){return x.id==='b1';})");
+
+  /* 2. an answered link */
+  await group('answered link',async()=>{
+    const sv=answered();
+    for(const who of [SUB,HO]){let n=[];for(let i=0;i<2;i++){const ph=await open(sv,who);if(i)sv.srv.h1.colls.bk.b1.data.start=dayAt(11);await ph.run(30000);n=n.concat(quiet(ph));
+        if(who===SUB&&i)t('a crew phone asks for no packet it cannot write',ph.J('__F.pk.gets')===0&&ph.J('__F.pk.L.length')===0,ph.J('__F.pk.gets'));ph.close();}
+      t('a '+(who===SUB?'crew':'homeowner')+' opening the app on an answered link twice, the dates moved in between, writes nothing and sees no Not saved',n.length===0,JSON.stringify(n));}
+    const a=await open(sv,DEAN);a.$('__F.writes=[];true');await a.run(20000);
+    t('the same answer with its fields in another order is not news on a builder phone',!a.J('__F.writes').some(x=>/\/bk\//.test(x.path)),JSON.stringify(quiet(a)));
+    const one=(g,b)=>a.J(`(function(){var p=state.projects[0],b=Object.assign({id:'bx',subName:'X'},${JSON.stringify(b)});p.bookings.push(b);var o=JSON.stringify(b);_pkStamp(p,b,${JSON.stringify(g)});var r=JSON.stringify(b)!==o;p.bookings.pop();return r;})()`);
+    const R={status:'change',start:dayAt(3),end:dayAt(4),note:'later',t:9},Q=[{text:'a',t:1,a:'x'}],B={pkResp:byName(R),pkQs:Q.map(byName),pkQOpen:0};
+    t('every field counts, its order does not',!one({resp:R,q:Q},B)&&!one({resp:{t:9,status:'confirmed'},q:[]},{pkResp:{status:'confirmed',t:9},pkQOpen:0})
+      &&['status','start','end','note','t'].every(k=>one({resp:Object.assign({},R,{[k]:k==='status'?'confirmed':k==='note'?'other':1}),q:Q},B))&&['text','t','a'].every(k=>one({resp:R,q:[Object.assign({},Q[0],{[k]:k==='t'?2:'z'})]},B))&&one({resp:null,q:Q},B)&&one({resp:R,q:Q.concat([{text:'b',t:2}])},B));
+    for(const s of [HO,SUB])t('an answer never changes the booking from a '+s.sess.role+' phone',a.J(`(function(){var was=state.session;state.session=${JSON.stringify(s.sess)};var p=state.projects[0],b=p.bookings[0],o=JSON.stringify(p);_pkStamp(p,b,{resp:{status:'change',start:1,end:2,t:99},q:[]});state.session=was;return JSON.stringify(p)===o;})()`));
+    a.close();
+  });
+
+  /* 3. two builder phones and one booking */
+  await group('two builders',async()=>{
+    const sv=answered({subName:'Hale & Sons, LLC'});sv.phones={};const a=await open(sv,DEAN),b=await open(sv,PAM);await b.run(8000);b.$('__F.writes=[];true');
+    const move=async n=>{a.$(`updateBooking(state.projects[0],'b1',{start:${dayAt(n)},end:${dayAt(n+2)}});true`);await a.run(900);
+      b.w.__P1=byName(sv.srv.h1.colls.bk.b1);b.$("__F.put('h1','bk','b1',__P1);__F.pkSay('pkA');true");await b.run(400);};
+    await move(20);await move(30);await b.run(9000);
+    t('a second date change with another builder phone open does not snap back',sv.srv.h1.colls.bk.b1.data.start===dayAt(30)&&booking(a).start===dayAt(30)&&booking(b).start===dayAt(30)&&!b.J('__F.writes').some(x=>/\/bk\//.test(x.path)),JSON.stringify([sv.srv.h1.colls.bk.b1.data.start,quiet(b)]));
+    /* both change it with no signal in between: the note names the days */
+    b.$('__F.offline();true');b.$(`updateBooking(state.projects[0],'b1',{start:${dayAt(40)},end:${dayAt(42)}});true`);await b.run(2000);
+    await (async()=>{a.$(`updateBooking(state.projects[0],'b1',{start:${dayAt(50)},end:${dayAt(51)}});true`);await a.run(3000);})();
+    b.w.__P1=byName(sv.srv.h1.colls.bk.b1);b.$("__F.put('h1','bk','b1',__P1);__F.online();window.dispatchEvent(new Event('online'));true");await b.run(9000);
+    const cap=b.J("(state.projects[0].items||[]).map(function(i){return i.cap;})");const say=n=>a.J(`invDueText(dayKey(${dayAt(n)}))`);
+    t('the kept note says the days a builder would, never a raw number',cap.length===1&&cap[0]==='Your version: Hale & Sons, LLC '+say(40)+' to '+say(42)+' · confirmed'&&!/\d{9}/.test(cap[0]),JSON.stringify(cap));
+    a.close();b.close();});
+
+  /* 4. the builder answers a crew's question with no signal */
+  const Q1='Gas or electric?',Q2='Which side is the valve?';
+  const typed={
+    'the answer sheet':(ph,v)=>ph.$(`nyOpenAsk('h1','b1',0);document.getElementById('nyAskText').value=${JSON.stringify(v)};nyAskSend();true`),
+    'the booking':(ph,v)=>ph.$(`bkAnswerQ('h1','b1',0);document.getElementById('promptInput').value=${JSON.stringify(v)};confirmPrompt();true`)};
+  const asks=(sv,text,tt)=>{sv.packets.pkA.q=sv.packets.pkA.q.concat([{t:tt,text}]);};
+  const qs=sv=>(sv.packets.pkA.q||[]).map(x=>[x.text,x.a||'']);
+  const back=async(ph,o)=>{ph.$(`__F.online(${JSON.stringify(o||null)});window.dispatchEvent(new Event('online'));true`);await ph.run(20000);};
+  const sheet=ph=>ph.$("document.getElementById('nyAskScrim').textContent").replace(/\s+/g,' ');
+  const SAYS=/Not sent yet\. It is saved on this phone\./;
+  for(const how of Object.keys(typed))await group('offline answer, '+how,async()=>{
+    const sv=answered();let a=await open(sv,DEAN);await a.run(6000);a.$('__toasts.length=0;__F.offline();true');
+    typed[how](a,'Gas, 3/4 line');await a.run(1000);
+    t(how+': answered with no signal, the phone says Not sent yet, and never Answered',a.J('__toasts').some(x=>SAYS.test(x))&&!a.J('__toasts').some(x=>/^Answered/.test(x)),JSON.stringify(a.J('__toasts')));
+    a.$("nyOpenAsk('h1','b1',0);true");
+    t(how+': the question still shows the answer, Not sent yet, with Try again',SAYS.test(sheet(a))&&a.$("document.getElementById('nyAskText').value")==='Gas, 3/4 line'&&a.$("document.getElementById('nyAskGo').textContent")==='Try again',sheet(a));
+    t(how+': Needs you says so too, and signing out would ask first',a.J('_nyIssues(state.projects)').some(i=>i.kind==='Question'&&/not sent yet/i.test(i.line))&&a.J('signOutUnsent()')===true,JSON.stringify(a.J('_nyIssues(state.projects)').map(i=>i.line)));
+    asks(sv,Q2,11);
+    await back(a);
+    t(how+': the crew asked again meanwhile: with signal back both questions are on their link, the first one answered',JSON.stringify(qs(sv))===JSON.stringify([[Q1,'Gas, 3/4 line'],[Q2,'']]),JSON.stringify(qs(sv)));
+    const b=booking(a);
+    t(how+': and on the builder phone, which now says Answered',(b.pkQs||[]).length===2&&b.pkQs[0].a==='Gas, 3/4 line'&&b.pkQs[1].text===Q2&&b.pkQOpen===1&&a.J('__toasts').filter(x=>/^Answered/.test(x)).length===1&&!SAYS.test(sheet(a))&&a.J('signOutUnsent()')===false,JSON.stringify([b,a.J('__toasts')]));
+    t(how+': the answer is sent once',a.J('__F.pk.ups')===1,a.J('__F.pk.ups'));a.close();});
+
+  await group('offline answer, the rest',async()=>{
+    /* the app closed before the signal returned, with the answer changed once more */
+    let sv=answered(),a=await open(sv,DEAN);await a.run(6000);a.$('__F.offline();true');typed['the answer sheet'](a,'Gas');await a.run(500);typed['the answer sheet'](a,'Electric');await a.run(500);a.close();asks(sv,Q2,11);
+    a=await open(sv,DEAN);await a.run(20000);
+    t('the app closed and opened again with signal: the last answer goes by itself, and both questions stay',JSON.stringify(qs(sv))===JSON.stringify([[Q1,'Electric'],[Q2,'']])&&a.J('__F.pk.ups')===1,JSON.stringify(qs(sv)));a.close();
+    /* one bar: the phone shows signal and the server never answers */
+    sv=answered();a=await open(sv,DEAN);await a.run(6000);a.$('__toasts.length=0;__F.silent=true;true');typed['the answer sheet'](a,'Gas');await a.run(500);
+    t('one bar: the sheet says it is sending, not that it was sent',/Sending…/.test(sheet(a))&&a.J('__toasts').length===0,sheet(a)+JSON.stringify(a.J('__toasts')));
+    await a.run(12000);
+    t('one bar, no answer from the server: Not sent yet',a.J('__toasts').filter(x=>SAYS.test(x)).length===1&&SAYS.test(sheet(a)),JSON.stringify([a.J('__toasts'),sheet(a)]));
+    asks(sv,Q2,11);await back(a);
+    t('and once there is signal it lands, with the new question kept',JSON.stringify(qs(sv))===JSON.stringify([[Q1,'Gas'],[Q2,'']]),JSON.stringify(qs(sv)));a.close();
+    /* the save landed, only the reply was lost */
+    sv=answered();a=await open(sv,DEAN);await a.run(6000);a.$('__toasts.length=0;__F.lostPk=1;true');typed['the answer sheet'](a,'Gas');await a.run(1000);const said=a.J('__toasts');await a.run(30000);
+    t('the save landed and the phone never heard: it asks again, finds it there and writes nothing twice',said.some(x=>SAYS.test(x))&&a.J('__F.pk.ups')===1&&a.J('__toasts').some(x=>/^Answered/.test(x))&&!a.J('signOutUnsent()'),JSON.stringify([said,a.J('__toasts'),a.J('__F.pk.ups')]));a.close();
+    /* another builder answered it first */
+    sv=answered();a=await open(sv,DEAN);await a.run(6000);a.$('__toasts.length=0;__F.offline();true');typed['the answer sheet'](a,'Gas');await a.run(500);sv.packets.pkA.q[0].a='Electric, says Pam';await back(a);
+    let caps=a.J('(state.projects[0].items||[]).map(function(i){return [i.cap,!!i.share];})');
+    t('another builder answered it meanwhile: theirs stays, and this one is kept as a builders-only Field Note',qs(sv)[0][1]==='Electric, says Pam'&&caps.length===1&&/^Your version: /.test(caps[0][0])&&caps[0][0].indexOf(Q1)>0&&/Gas/.test(caps[0][0])&&caps[0][1]===false&&a.J('__toasts').includes('Someone else answered this question too. Your answer is saved in Field Notes.'),JSON.stringify([qs(sv),caps,a.J('__toasts')]));a.close();
+    /* the question is not on the link any more */
+    sv=answered();a=await open(sv,DEAN);await a.run(6000);a.$('__toasts.length=0;__F.offline();true');typed['the answer sheet'](a,'Gas');await a.run(500);sv.packets.pkA.q=[];await back(a);
+    caps=a.J('(state.projects[0].items||[]).map(function(i){return i.cap;})');
+    t('a question no longer on their link: it says it was not sent, and keeps the answer in Field Notes',qs(sv).length===0&&caps.length===1&&/Gas/.test(caps[0])&&a.J('__toasts').some(x=>/^Not sent\. /.test(x))&&!a.J('signOutUnsent()'),JSON.stringify([caps,a.J('__toasts')]));a.close();
+    /* a refused save is tried again (a phone just opened can be refused once), then kept as a note */
+    sv=answered();a=await open(sv,DEAN);await a.run(6000);a.$('__F.refusePk=true;true');typed['the answer sheet'](a,'Gas');await a.run(60000);
+    const held=a.J('signOutUnsent()');await a.run(900000);caps=a.J('(state.projects[0].items||[]).map(function(i){return i.cap;})');
+    t('refused for a minute: still on the phone. Refused for over 10 minutes: kept in Field Notes',held===true&&caps.length===1&&/Gas/.test(caps[0])&&a.J('signOutUnsent()')===false,JSON.stringify([held,caps]));a.close();
+    /* with signal, a second answer to the same question */
+    sv=answered();a=await open(sv,DEAN);await a.run(6000);a.$('__toasts.length=0;true');typed['the answer sheet'](a,'Gas');await a.run(1000);
+    t('with signal the answer goes at once',qs(sv)[0][1]==='Gas'&&a.J('__toasts').join()==='Answered '+CREW+' at 9 Birch Ct'&&/Update/.test(a.$("document.getElementById('nyAskGo').textContent")),JSON.stringify([qs(sv),a.J('__toasts')]));
+    t('the answer sheet stays open on it, and Decisions has the line that opens it again',a.$("document.getElementById('nyAskScrim').classList.contains('show')")===true&&a.J('state.pkLog.filter(function(x){return x.kind==="answer"&&x.bid==="b1"&&x.qi===0;})').length===1,JSON.stringify(a.J('state.pkLog')));
+    /* the Example has no server to wait for */
+    t('in the Example an answer is said and kept at once',a.J(`(function(){var was=state,m=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','demo');state=sampleState();state.session={role:'builder',name:'You'};var p=state.projects.find(function(x){return (x.bookings||[]).some(function(b){return b.pkQOpen;});}),b=p.bookings.find(function(b){return b.pkQOpen;});
+      __toasts.length=0;nyOpenAsk(p.id,b.id,0);document.getElementById('nyAskText').value='Yes, it is locked';nyAskSend();var r=[b.pkQs[0].a,b.pkQOpen,(state.pkAns||[]).length,__toasts.join()];state=was;localStorage.setItem('plumb.mode',m);return r;})()`).slice(0,3).join('|')==='Yes, it is locked|0|0');
+    typed['the answer sheet'](a,'Gas, 1 inch');await a.run(1000);
+    t('and Update changes it',qs(sv)[0][1]==='Gas, 1 inch'&&a.J('(state.projects[0].items||[]).length')===0,JSON.stringify(qs(sv)));a.close();
+    /* a phone with no room left cannot promise it is saved */
+    sv=answered();a=await open(sv,DEAN);await a.run(6000);a.$("__toasts.length=0;__F.offline();window.__set=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw new Error('QuotaExceededError');};true");typed['the answer sheet'](a,'Gas');await a.run(500);
+    t('a phone that could not keep it never says it is saved',a.J('__toasts').some(x=>/Not sent yet\. Keep the app open until it sends/.test(x))&&!a.J('__toasts').some(x=>SAYS.test(x))&&!SAYS.test(sheet(a)),JSON.stringify([a.J('__toasts'),sheet(a)]));a.$('Storage.prototype.setItem=__set;true');a.close();
+  });
+
 })();
 
 /* ════ REPORT ════ */
