@@ -707,7 +707,7 @@ exports.paperTrailSiteTombstone = onDocumentUpdated('sites/{siteId}', async (eve
   return archiveSite.onSiteTombstone(db, admin.storage().bucket(process.env.ARCHIVE_BUCKET || 'plumb-467a0-money-archive'), b, a, event.params.siteId, event.data.after.ref);
 });
 /* F9 (launch audit, Dec 16): a deleted house closes every crew link it has, whoever made it. The app's own close is the
-   fast path, but the rules let only a link's maker change it, so a teammate's link stayed open. Idempotent and retried;
+   fast path, but it misses a link made or deleted without a signal, so the server closes them all. Idempotent and retried;
    an everyday house save returns before any read. A link made later for a gone house closes as it lands. */
 const packetRetire = require('./lib/packetRetire');
 exports.closeLinksOnHouseDelete = onDocumentWritten({ document: 'sites/{siteId}', retry: true }, async (event) => {
@@ -718,6 +718,15 @@ exports.closeLinksOnHouseDelete = onDocumentWritten({ document: 'sites/{siteId}'
     const r = await packetRetire.onHouseWrite(db, siteId, b, a, Date.now());
     if (r) console.log(JSON.stringify({ severity: 'INFO', message: 'closeLinksOnHouseDelete', siteId, closed: r.closed, already: r.already }));
   } catch (e) { logError('closeLinksOnHouseDelete', e, { siteId }); throw e; }
+});
+/* Peter, 12/25/2026: someone taken off a house (by the owner, or by deleting their account) has the crew links they made for
+   it closed. Idempotent and retried; a save that takes nobody off returns before any read. */
+exports.closeLinksOnMemberRemoved = onDocumentUpdated({ document: 'sites/{siteId}', retry: true }, async (event) => {
+  const siteId = event.params.siteId;
+  try {
+    const r = await packetRetire.onMembersRemoved(db, siteId, event.data.before.data() || null, event.data.after.data() || null, Date.now());
+    if (r) console.log(JSON.stringify({ severity: 'INFO', message: 'closeLinksOnMemberRemoved', siteId, closed: r.closed, already: r.already }));
+  } catch (e) { logError('closeLinksOnMemberRemoved', e, { siteId }); throw e; }
 });
 exports.closeLinkOnDeletedHouse = onDocumentCreated({ document: 'packets/{token}', retry: true }, async (event) => {
   const p = (event.data && event.data.data()) || {};

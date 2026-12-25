@@ -1,6 +1,7 @@
 /* F9 (launch security audit, Dec 16): close every crew link of a deleted house, whoever made it.
-   The app closes the links its own user made as a fast path, but the rules let only a link's maker change it, so a
-   link a teammate made stayed open (up to 400 days). These run with the Admin SDK, which the rules do not limit.
+   The app closes the links it knows of as a fast path; offline, or for a link it never heard of, nothing closed it, so it
+   stayed open (up to 400 days). Peter, 12/25/2026: the links a person made for a house also close when they are taken off
+   it. These run with the Admin SDK, which the rules do not limit.
    A closed link gets the same fields the one-time retire-deleted-packets script writes, and nothing else: the crew page
    (app/p.html) and the rules (packetLive) already treat revoked or siteDeleted as gone. Idempotent, so safe to retry.
    Never logs a token. */
@@ -9,6 +10,7 @@
 const WHY = 'deleted-house';
 /* #519: the house is kept read-only for 90 days, but its builder closed their account, so nobody could cancel its links */
 const WHY_LEFT = 'builder-left';
+const WHY_REMOVED = 'member-removed';
 
 function isTombstone(site) {
   return !!(site && (site.deleted || (site.meta && site.meta.deleted)));
@@ -59,6 +61,39 @@ async function onHouseWrite(db, siteId, before, after, now) {
   return closeHouseLinks(db, siteId, now);
 }
 
+/* The people this write took off the house. members decides, as it does in the rules: a phone that is behind can save a
+   memberUids without a new teammate while members still has them, and that person is still on the house. */
+function membersRemoved(before, after) {
+  const b = before || {}, a = after || {};
+  const on = (site, u) => (site.members || {})[u] != null;
+  const left = Object.keys(b.members || {}).filter((u) => on(b, u))
+    .concat((b.memberUids || []).filter((u) => !(a.memberUids || []).includes(u)));
+  return [...new Set(left)].filter((u) => !on(a, u));
+}
+
+/* sites/{siteId} updated: null unless this write took someone off a house that is still there. The house is not deleted, so
+   siteDeleted stays off. The house is read again because a retried event can run after the person is back on it. */
+async function onMembersRemoved(db, siteId, before, after, now) {
+  if (!before || houseGone(after)) return null;
+  const gone = membersRemoved(before, after);
+  if (!gone.length) return null;
+  const site = await db.collection('sites').doc(String(siteId)).get();
+  const cur = site.exists ? site.data() : null;
+  if (houseGone(cur)) return null;   /* deleted since: onHouseWrite closes every link */
+  const still = gone.filter((u) => (cur.members || {})[u] == null);
+  if (!still.length) return null;
+  const snap = await db.collection('packets').where('siteId', '==', String(siteId)).get();
+  const out = { closed: 0, already: 0 };
+  for (const d of snap.docs) {
+    const p = d.data() || {};
+    if (!still.includes(p.createdBy)) continue;
+    if (p.revoked === true && typeof p.expires === 'number' && p.expires < now) { out.already++; continue; }
+    await d.ref.update({ revoked: true, expires: now - 1, retiredAt: now, retiredWhy: WHY_REMOVED });
+    out.closed++;
+  }
+  return out;
+}
+
 /* packets/{token} created: a link made for a house that is already gone (a teammate's phone that was offline) */
 async function onPacketCreated(db, ref, packet, now) {
   const sid = packet && packet.siteId;
@@ -70,4 +105,4 @@ async function onPacketCreated(db, ref, packet, now) {
   return 'closed';
 }
 
-module.exports = { WHY_LEFT, isTombstone, houseGone, houseJustDeleted, closeHouseLinks, eraseHouseLinks, onHouseWrite, onPacketCreated };
+module.exports = { WHY_LEFT, isTombstone, houseGone, houseJustDeleted, closeHouseLinks, eraseHouseLinks, onHouseWrite, membersRemoved, onMembersRemoved, onPacketCreated };

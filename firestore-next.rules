@@ -1727,22 +1727,41 @@ service cloud.firestore {
           && e.text is string && e.text.size() > 0 && e.text.size() <= 300;
       }
       /* Break-it 3 (S5): an old link with no createdBy is taken over only by a signed-in (not anonymous) builder of
-         the live house it names, as the app's republish does. Before, any session holding the link could claim it. */
+         the live house it names, as the app's republish does. Before, any session holding the link could claim it.
+         Peter, 12/25/2026: the maker must still be a builder on the house, so someone taken off it cannot change its links.
+         An older link that names no house has none to check, so its maker keeps it; the house on a link never changes. */
       function packetPublisher() {
         return signedIn()
-          && (
-            (resource.data.createdBy == uid()
-              && request.resource.data.createdBy == resource.data.createdBy)
-            || (!resource.data.keys().hasAny(['createdBy'])
-              && request.resource.data.createdBy == uid()
-              && request.auth.token.firebase.sign_in_provider != 'anonymous'
-              && packetSiteOk(resource.data.get('siteId', null)))
-          );
+          && request.resource.data.createdBy == uid()
+          && (!('createdBy' in resource.data)
+            ? (request.auth.token.firebase.sign_in_provider != 'anonymous' && packetSiteOk(resource.data.get('siteId', null)))
+            : (resource.data.createdBy == uid()
+              && (resource.data.get('siteId', null) == null ? true : packetSiteOk(resource.data.siteId))));
       }
       /* Break-it 3 (S5): a link lasts at most 400 days from now. The app sets max(booking end + 3 days, now + 7 days). */
       function expiresCapOk() {
         return request.resource.data.expires is int
           && request.resource.data.expires < request.time.toMillis() + 400 * 86400000;
+      }
+      /* Peter, 12/25/2026: the owner closes any crew link on their house, whoever made it: revoked, siteDeleted and expires,
+         nothing else. The owner is who isOwner() says it is on the house itself. */
+      function packetCloseOnly() {
+        return signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked', 'siteDeleted', 'expires']);
+      }
+      function packetOwnerCloseOk() {
+        return request.resource.data.get('revoked', false) is bool
+          && request.resource.data.get('siteDeleted', false) is bool
+          && resource.data.expires is int
+          && resource.data.expires > request.time.toMillis()   /* a link that is over stays over */
+          && expiresCapOk()
+          && request.auth.token.firebase.sign_in_provider != 'anonymous'
+          && packetSiteOk(resource.data.get('siteId', null))
+          && packetOwnerCard(get(/databases/$(database)/documents/sites/$(resource.data.siteId)).data.get('meta', {}).get('memberInfo', {}));
+      }
+      function packetOwnerCard(info) {
+        return !info.keys().hasAny([uid()])
+          || info[uid()].get('rpRole', '') == 'owner'
+          || info[uid()].get('owner', false) == true;
       }
       function packetLive() {
         return resource.data.expires is int
@@ -1775,7 +1794,8 @@ service cloud.firestore {
                      && resource.data.expires is int
                      && resource.data.expires > request.time.toMillis()
                      && expiresCapOk()
-                     && publisherPunchOk());   /* #458 */
+                     && publisherPunchOk())   /* #458 */
+                 || (packetCloseOnly() ? packetOwnerCloseOk() : false);   /* "? :" and not "&&": every other save skips the owner's part and stays under the 1,000-expression limit */
       allow delete: if signedIn() && resource.data.createdBy == uid();
     }
   }
