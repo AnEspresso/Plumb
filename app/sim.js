@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.711.0 - Add to Home Screen steps match your iPhone, iPad or Mac';
+const SIM_VERSION='2.712.0 - Crew schedule answers always read as real dates';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1823,6 +1823,29 @@ t('NEEDS YOU surfaces the suggested dates and the question', (function(){
   const kinds=$("JSON.stringify(_nyIssues(visibleProjects()).map(function(i){return i.kind;}))");
   return kinds.indexOf('Date change')>=0&&kinds.indexOf('Question')>=0;})());
 $("(function(){var b=state.projects[1].bookings[0];delete b.pkResp;delete b.pkQOpen;delete b.pkStamp;renderToday();})()");
+/* a schedule answer's dates are numbers or null wherever they are kept or shown, and so are the ones a booking already holds */
+{ const at=(v,o)=>$("(function(){var p=state.projects[1],b=p.bookings[0],was=JSON.stringify(b),V="+v+",out={};"
+    +"var R=Object.assign({status:'change',start:V,end:V,note:'wk later',t:5},"+JSON.stringify(o||{})+");"
+    +"try{b.pkResp=R;out.saved=_bkGuestStatusHTML(p,b,null);out.live=_bkGuestStatusHTML(p,b,{resp:R});"
+    +"out.lines=_nyIssues([p]).filter(function(i){return i.kind==='Date change'&&i.bid===b.id;}).map(function(i){return i.line+' '+i.ts;}).concat([(_siteWhisper(p)||{}).text||'']);"
+    +"out.acts=nyActs({pid:p.id,bid:b.id,kind:'Date change'},'home');"
+    +"out.guest=(function(){var s=_gpSnap,k=_gpToken;_gpToken='fixture-x';_gpSnap=Object.assign({},s,{resp:R});_gpRender();var x=document.getElementById('gpBody').textContent;_gpSnap=s;_gpToken=k;return x;})();"
+    +"b.pkResp=null;_pkStamp(p,b,{resp:R,q:[]});out.kept=b.pkResp;}catch(e){out.err=String(e&&e.message);}"
+    +"Object.keys(b).forEach(function(k){delete b[k];});Object.assign(b,JSON.parse(was));return JSON.stringify(out);})()");
+  const args=h=>[...h.matchAll(/nyReviewDates\('[^']*','[^']*',([^)]*)\)/g)].map(m=>m[1]);
+  const okNum=v=>v===null||(typeof v==='number'&&isFinite(v));
+  for(const v of ["'next week'","'1900000000000,1'","{seconds:1900000000}","[1900000000000]","true","NaN","Infinity","1e300"]){
+    const r=JSON.parse(at(v)),all=[r.saved,r.live,r.guest,r.acts].concat(r.lines||[]).join(' ');
+    t('a schedule answer whose dates are '+v+' is kept with no dates',!r.err&&!!r.kept&&r.kept.start===null&&r.kept.end===null&&r.kept.note==='wk later',JSON.stringify([r.err,r.kept]));
+    t('a schedule answer whose dates are '+v+' reads as new dates, with nothing to confirm',!r.err&&/new dates/.test(r.saved)&&/new dates/.test(r.live)&&!args(r.saved+r.live).length&&!/nyOkDates/.test(r.acts)&&!/Invalid Date|NaN/.test(all),JSON.stringify([r.err,r.saved,r.acts,r.lines]));
+  }
+  { const r=JSON.parse(at("'1900000000000'"));
+    t('a date that came as text digits is kept and passed on as a number',!r.err&&r.kept.start===1900000000000&&r.kept.end===1900000000000&&args(r.saved+r.live).join('|')==='1900000000000,1900000000000|1900000000000,1900000000000'&&!/Invalid Date/.test(r.saved+r.guest+r.lines.join()),JSON.stringify([r.err,r.kept,args(r.saved||'')])); }
+  { const r=JSON.parse(at("1900000000000",{end:'later',note:{a:1},t:'x'}));
+    t('a good start with an end, a note and a time of the wrong type: one day, no note, no time',!r.err&&r.kept.start===1900000000000&&r.kept.end===null&&r.kept.note===''&&r.kept.t===0&&args(r.saved).join()==='1900000000000,1900000000000'&&!/Invalid Date|NaN|object Object/.test(r.saved+r.live+r.guest+r.lines.join()),JSON.stringify([r.err,r.kept,r.saved,r.lines])); }
+  { const r=JSON.parse(at("1900000000000",{status:'confirmed',end:1900086400000}));
+    t('an ordinary answer is kept as it came',!r.err&&okNum(r.kept.start)&&JSON.stringify(r.kept)===JSON.stringify({status:'confirmed',start:1900000000000,end:1900086400000,note:'wk later',t:5}),JSON.stringify([r.err,r.kept])); }
+}
 // v2.210: the regressions Peter caught become permanent checks
 t('openConfirm fires its onConfirm callback', (function(){
   $("window.__ocTest=0;openConfirm({title:'t',onConfirm:function(){window.__ocTest=1;}});ocConfirm()");
@@ -13640,6 +13663,17 @@ await (async function(){
     t('#494 P0-1 new instructions meanwhile: the old "I have these instructions" does not count for them',!e.S.doc.work&&/Please answer again/.test(txt(e))&&/I have these instructions/.test(txt(e)),txt(e).slice(0,600));e.w.close();
     const f=await open('an8',{doc:dated({q:Array.from({length:10},(_,i)=>({text:'Q'+i,t:now-i}))})});ask(f,'One too many');await sleep(40);
     t('#494 the 11th question is not taken and left waiting forever: it says to text the builder and keeps the words',f.S.ups.length===0&&!f.w.localStorage.getItem('plumb.pans.an8')&&/Text your builder/.test(f.d.getElementById('toast').textContent)&&f.d.getElementById('gpQText').value==='One too many');f.w.close();
+  });
+  await group('answer dates of the wrong type',async()=>{
+    const day=ms=>new Date(ms).toLocaleDateString(undefined,{month:'short',day:'numeric'}),bad=['next week',{seconds:1900000000},true,1e300];
+    for(const [i,v] of bad.entries()){
+      const x=await open('dt'+i,{doc:dated({resp:{status:'change',start:v,end:v,note:{a:1},t:'x'}})});
+      t('crew page: an answer whose dates are '+JSON.stringify(v)+' shows the dates of the booking',txt(x).indexOf(day(now+2*DAY))>=0&&/Change requested\./.test(txt(x))&&!/Invalid Date|NaN|object Object|You asked for/.test(txt(x)),txt(x).slice(0,300));
+      x.w.gpConfirm();await sleep(40);
+      t('crew page: after '+JSON.stringify(v)+' the next answer still goes, with a time that is a number',x.S.ups.length===1&&x.S.doc.resp.status==='confirmed'&&Number.isInteger(x.S.doc.resp.t)&&/Confirmed\./.test(txt(x)),JSON.stringify([x.S.ups,txt(x).slice(0,200)]));x.w.close();
+    }
+    const y=await open('dt9',{doc:dated({resp:{status:'confirmed',start:String(now+6*DAY),end:String(now+7*DAY),t:now}})});
+    t('crew page: a date that came as text digits is read as that day',txt(y).indexOf(day(now+6*DAY)+' – '+day(now+7*DAY))>=0&&!/Invalid Date/.test(txt(y)),txt(y).slice(0,200));y.w.close();
   });
   await group('#494 second question',async()=>{
     const x=await open('an9',{doc:dated({q:[{text:'Which valve?',t:now-DAY}]})});
