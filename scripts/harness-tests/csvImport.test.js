@@ -78,6 +78,21 @@ t('a line already here: new budget and first contract; no second contract; one w
 t('the house budget before and after is exact', p.beforeC === 6000100 && p.afterC === 6200600, [p.beforeC, p.afterC]);
 t('the same file again changes nothing', (() => { const q = budget('Line Name,Budget,Contracted\nFraming,10000,\nRoofing,20000,19000', have); return acts(q) === 'same same' && q.save === 0; })());
 
+/* ── total rows (v2 audit P1-1): $23,200 came in as $64,600 from "Total Hard Costs" and "Total Project Cost" ── */
+p = budget('Line Name,Budget,Contracted\nFraming,12000,9000\nRoofing,6200,5500\nTotal Hard Costs,18200,14500\nPermits,5000,\nSoft Costs Subtotal,5000,\nTOTAL PROJECT COST,23200,14500\nFraming Sub-Total:,12000,');
+t('a row whose name starts or ends with total or subtotal is left out and said, so $23,200 stays $23,200', acts(p) === 'add add skip add skip skip skip' && p.budgetC === 2320000 && p.contractC === 1450000 && [2, 4, 5, 6].every((n) => /counted twice/.test(notes(p, n))), [acts(p), p.budgetC]);
+p = budget('Category,Line Name,Budget\nTotal Hard Costs,,100\nSubtotal - Sitework,,100\nSite,Totalizer meter,100\nSite,Subtotals,100');
+t('the word total has to be a whole word, in either column', acts(p) === 'skip skip add skip', acts(p));
+const SUMS = 'Line Name,Budget\nFraming,100\nRoofing,200\nHard Costs,300\nDesign,400\nPermits,500\nSoft Costs,900\nEverything,1200';
+p = budget(SUMS);
+t('a row that equals the rows above it (all of them, or those since the last total) is flagged and left out until the builder keeps it', acts(p) === 'add add skip add add skip skip' && p.budgetC === 120000 && [2, 5, 6].every((n) => p.items[n].sum === true && /adds up to the rows above/.test(notes(p, n))), [acts(p), p.budgetC]);
+const kept = X.csvBudgetPlan(X.csvTable(SUMS, 'budget'), [], { [p.items[2].row]: true });
+t('a row the builder keeps comes in, still marked so it can be left out again', kept.items[2].act === 'add' && kept.items[2].sum === true && /You chose to keep it/.test(notes(kept, 2)) && kept.budgetC === 150000, [acts(kept), kept.budgetC]);
+p = budget('Line Name,Budget\nCabinets,500\nCounters,500\nTile,0\nNothing,0');
+t('one row matching the row before it, or a zero, is never flagged', acts(p) === 'add add add add', acts(p));
+p = budget('Line Name,Contracted\nA,100\nB,200\nC,300');
+t('a file with only contracted amounts is checked the same way', acts(p) === 'add add skip', acts(p));
+
 /* ── the crews ── */
 p = crews('Vendor,Trade/Scope,Contact,Phone,Email\n"Ridgeline Plumbing, LLC",Plumber,Dana Cole,5555550142,dana@ridge.test\nBright Electric,Electrical,,555.555.0143 x2,nope\nOdd Shop,Widgets,,12,\nBlank Trade,,,,\nridgeline plumbing,Plumbing,,,\n,Paint,Sam Hill,,\n,Paint,,,x@y.co', []);
 t('trades match, a second row for one company is not added twice, a contact stands in for a missing company, and a row with no name blocks the save', acts(p) === 'add add add add same add bad' && p.items.map((i) => i.trade).join() === 'plumb,elec,general,general,plumb,paint,paint' && /row 2/.test(notes(p, 4)) && p.items[5].name === 'Sam Hill' && p.bad === 1, p.items);

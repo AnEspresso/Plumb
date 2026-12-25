@@ -19,24 +19,14 @@
   var q=new URLSearchParams(location.search||"");
   var house=(q.get("h")||"").trim();
   var trade=(q.get("t")||"").trim();
-  var s=Number(q.get("s")||0);
-  var e=Number(q.get("e")||0);
-  if(!house&&!trade&&!s)return;
+  if(!house&&!trade&&!q.get("s"))return;
   function esc(x){return String(x||"").replace(/[&<>"']/g,function(c){return {"&":"&"+"amp;","<":"&"+"lt;",">":"&"+"gt;",'"':"&"+"quot;","'":"&#39;"}[c];});}
-  function dates(a,b){
-    if(!a)return "Dates coming";
-    var o={month:"short",day:"numeric"};
-    var A=new Date(Number(a)).toLocaleDateString(undefined,o);
-    var B=new Date(Number(b||a)).toLocaleDateString(undefined,o);
-    return A===B?A:A+" \u2013 "+B;
-  }
   var el=document.getElementById("body");if(!el)return;
   el.innerHTML='<div class="brand wordmark"><span class="dot"></span>SitePlumb</div>'
-    +'<div class="card"><div class="hero-n">'+esc(dates(s,e))+'</div>'
+    +'<div class="card"><div class="hero-n">Checking for the latest dates</div>'
     +'<div class="hero-l">'+esc(house)+'</div>'
     +(trade?('<div class="hero-s">'+esc(trade)+'</div>'):'')
-    +'</div>'
-    +'<button class="btn btn-primary btn-block" disabled>These dates work</button>';
+    +'</div>';
   window.__gpUrlPainted=true;
   window.__gpPaintedAt=performance.now();
 })();
@@ -50,7 +40,7 @@ var CFG={apiKey:"AIzaSyBSu0L0yqURyQOx57LZnj4EdS_9rhWxrwo",authDomain:"plumb-467a
 var SITEKEY="6Ld2CBEtAAAAAILz47udzE6taSP4lLYT0CDNnfHK";
 var TOKEN=(function(){try{return (new URLSearchParams(location.search||"").get("packet")||"").trim();}catch(e){return "";}})();
 function $(i){return document.getElementById(i);}
-var _ck=false,_snap=null,_unsub=null,_cur=null,_tick=null,_pending=null,_fl=null,_esAsk=0;
+var _ck=false,_shut="",ck=0,refused=0,_snap=null,_unsub=null,_cur=null,_tick=null,_pending=null,_fl=null,_esAsk=0;
 /* EN / ES: Spanish is in p-es.js, loaded only for ES (keeps this page under 50 KB). Builder-typed words never go through T. */
 var GL=(function(){try{return localStorage.getItem("plumbGuestLang")==="es"?"es":"en";}catch(e){return "en";}})();
 function T(s){var d=window.GP_ES;return (GL==="es"&&d&&d[s])||s;}
@@ -61,7 +51,7 @@ function LC(){return GL==="es"?"es-US":undefined;}
 function pill(){return '<div class="lang">'+[["en","English"],["es","Espa\u00f1ol"]].map(function(l){return '<button type="button" lang="'+l[0]+'" aria-label="'+l[1]+'" aria-pressed="'+(GL===l[0])+'" onclick="gpLang(\''+l[0]+'\')">'+l[0].toUpperCase()+"</button>";}).join("")+"</div>";}
 function esLoad(){if(window.GP_ES||_esAsk)return;_esAsk=1;var e=document.createElement("script");e.src="p-es.js";e.charset="utf-8";
   e.onload=function(){(window.GP_SW||gpRepaint)();};e.onerror=function(){_esAsk=0;toast("Necesita se\u00f1al \u00b7 Needs a bar of signal");};document.head.appendChild(e);}
-window.gpRepaint=function(){if(_fl)fail(_fl[0],_fl[1]);else if(_snap)paint();};
+window.gpRepaint=function(){if(_shut)closed(_shut);else if(_fl)fail(_fl[0],_fl[1]);else if(_snap)paint();};
 window.gpLang=function(l){GL=l==="es"?"es":"en";try{localStorage.setItem("plumbGuestLang",GL);}catch(e){console.warn(e);}document.documentElement.lang=GL;if(GL==="es"&&!window.GP_ES)esLoad();else(window.GP_SW||gpRepaint)();};
 if(GL==="es")gpLang("es");
 function busy(){
@@ -110,8 +100,7 @@ function offNote(){
 }
 function apply(g){
   if(!g)return;
-  if(g.revoked||g.siteDeleted){fail("This house is no longer on the book. Ask your builder if you still need the packet.");return;}
-  if((g.expires||0)<Date.now()){fail("This link has expired. Reply to the text you got and your builder will send a fresh one.");return;}
+  if(_shut||over(g))return;
   if(!_offline&&_snap&&sig(g)===sig(_snap))return;
   _pending=g;redo();
 }
@@ -155,7 +144,6 @@ function noSignal(retry){
   if(!box){
     box=document.createElement("div");box.id="gpNoSig";box.className="ok warn";box.setAttribute("role","alert");
     var line=document.createElement("b");line.id="gpNoSigLine";box.appendChild(line);
-    var dis=body.querySelector(".btn-primary[disabled]");if(dis)dis.style.display="none";
     body.appendChild(box);
   }
   $("gpNoSigLine").textContent=T(GP_NO_SIGNAL_LINE);
@@ -166,13 +154,43 @@ function noSignal(retry){
 }
 function fail(msg,retry){
   hintOff();
-  if(window.__gpUrlPainted){
-    if(retry){_fl=[msg,retry];noSignal(retry);return;}
-    toast(msg);
-    return;
-  }
   _fl=[msg,retry];
+  if(retry&&window.__gpUrlPainted){noSignal(retry);return;}
   $("body").innerHTML='<div class="brand wordmark"><span class="dot"></span>SitePlumb'+pill()+'</div><div class="empty"><b>'+T("This packet will not open")+'</b>'+T(msg)+'</div><button class="btn btn-primary btn-block" onclick="location.reload()">'+T("Try again")+'</button>';
+}
+/* A closed link: the whole page goes, and so does the copy on this phone, gate code included. Only the number to call is kept. */
+function closed(msg){
+  _shut=msg;hintOff();clearInterval(_tick);if(_unsub)_unsub();
+  var c=kept("call",{}),g=_snap;
+  try{g=g||JSON.parse(localStorage.getItem(snapKey())).g;}catch(e){}
+  var a=(g&&g.ctx&&g.ctx.access)||{};
+  if(accTel(a.phone))c={p:a.phone,n:a.contact};
+  keep("call",c);_snap=_pending=null;
+  try{localStorage.removeItem(snapKey());}catch(e){console.warn(e);}
+  var nm=String(c.n||"").trim().split(/[\s,]+/)[0];
+  $("body").innerHTML='<div class="brand wordmark"><span class="dot"></span>SitePlumb'+pill()+'</div><div class="empty"><b>'+T("This link is no longer available")+'</b>'+T(msg)+'</div>'
+    +(c.p?'<a class="btn btn-primary btn-block" href="'+esc(accTel(c.p))+'">'+esc(nm?T("Call ")+nm:T("Call"))+"</a>":'<div class="empty">'+T("Reply to the text you got, or call your builder.")+"</div>");
+}
+/* true when the packet itself says the link is closed */
+function over(g){
+  var m=g.revoked||g.siteDeleted?"This house is no longer on the book. Ask your builder if you still need the packet.":(g.expires||0)<Date.now()?"This link has expired. Reply to the text you got and your builder will send a fresh one.":"";
+  if(m){_snap=g;closed(m);}
+  return !!m;
+}
+/* C6: a refused read alone never says the link is gone. Three refusals after App Check has cleared do. */
+function checkCleared(){
+  if(ck===1||ck===2)return;
+  var a=null;try{a=firebase.appCheck&&firebase.appCheck();}catch(e){a=null;}
+  if(!a||typeof a.getToken!=="function"){ck=3;return;}
+  ck=1;
+  try{a.getToken(false).then(function(r){ck=(r&&r.token)?2:3;},function(){ck=3;});}catch(e){ck=3;}
+}
+var GONE="Ask your builder if you still need it.";
+function shutOn(err){
+  if(!err||err.code!=="permission-denied")return false;
+  checkCleared();
+  if(ck!==2||++refused<3)return false;
+  closed(GONE);return true;
 }
 function row(title,sub,aside,asideCls){
   return '<div class="row"><div class="row-main"><div class="row-title">'+esc(title)+'</div>'+(sub?('<div class="row-sub">'+sub+'</div>'):'')+'</div>'+(aside?('<span class="row-aside'+(asideCls?(' '+asideCls):'')+'">'+esc(aside)+'</span>'):'')+'</div>';
@@ -203,6 +221,7 @@ function gpPanels(root){
   flush();
 }
 function paint(){
+  if(_shut)return;
   hintOff();_fl=null;_redo=0;
   if(_pending){_snap=_pending;_pending=null;_offline=false;snapSave(_snap);settle();}
   var g=_snap,body=$("body"),wn=($("gpWorkNote")||{}).value;
@@ -602,51 +621,45 @@ window.gpCalGoogle=function(remember){
   try{window.open(u,"_blank");}catch(e){}
 };
 function listen(){
+  if(_shut)return;
   try{if(_unsub){_unsub();}}catch(e){}
   _unsub=null;
   if(!TOKEN)return;
   var d=db();
-  if(d){try{_unsub=d.collection("packets").doc(String(TOKEN)).onSnapshot(take);}catch(e){}}
+  if(d){try{_unsub=d.collection("packets").doc(String(TOKEN)).onSnapshot(take,shutOn);}catch(e){}}
   if(!_tick)_tick=setInterval(function(){
     if(document.visibilityState!=="visible")return;
     if(busy())return;
     flushPending();
     var d2=db();if(!d2)return;
-    d2.collection("packets").doc(String(TOKEN)).get().then(take).catch(function(){});
+    d2.collection("packets").doc(String(TOKEN)).get().then(take).catch(shutOn);
   },4000);
 }
 /* #461: a save still on its way is no answer. #494: an answer from the server is signal, so what waits here goes too (phones do not always say "online"). */
-function take(x){var m=(x&&x.metadata)||{};if(!x||!x.exists||m.hasPendingWrites)return;apply(x.data());if(!m.fromCache&&Date.now()-_tried>3e4)goAll(1);}
+function take(x){var m=(x&&x.metadata)||{};if(!x||!x.exists||m.hasPendingWrites)return;if(!m.fromCache)refused=0;apply(x.data());if(!m.fromCache&&Date.now()-_tried>3e4)goAll(1);}
 function boot(){
   if(window.__packetFixture){apply(window.__packetFixture);return;}
-  if(!TOKEN){if(window.__gpUrlPainted)return;fail("This link is missing its packet. Reply to the text you got and your builder will send a fresh one.");return;}
+  if(!TOKEN){fail("This link is missing its packet. Reply to the text you got and your builder will send a fresh one.");return;}
   /* C6: the rules refuse a read for a dead link and also for a phone whose App Check has not cleared yet (iMessage takes seconds).
      So a refused read alone never says the link is gone: keep trying the whole wait, and say so only once App Check has cleared. */
-  var t0,tries,ck,refused,wait=window.__gpWaitMs||20000,gap=window.__gpRetryMs||400;
+  var t0,tries,wait=window.__gpWaitMs||20000,gap=window.__gpRetryMs||400;
   function load(){t0=Date.now();tries=0;ck=0;refused=0;hintSoon();look();}
-  function checkCleared(){
-    if(ck===1||ck===2)return;
-    var a=null;try{a=firebase.appCheck&&firebase.appCheck();}catch(e){a=null;}
-    if(!a||typeof a.getToken!=="function"){ck=3;return;}
-    ck=1;
-    try{a.getToken(false).then(function(r){ck=(r&&r.token)?2:3;},function(){ck=3;});}catch(e){ck=3;}
-  }
   function look(){
     /* 2.624.1: one clock read per look. Two reads let a turning millisecond skip the saved copy and say the packet will not open. */
     var d=db(),el=Date.now()-t0;
     if(!d){if(el>=Math.min(wait,4000)&&showOffline()){listen();return;}if(el<wait){setTimeout(look,150);return;}fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load);return;}
     d.collection("packets").doc(String(TOKEN)).get().then(function(x){
       hintOff();
-      if(x&&x.exists){_snap=x.data();if(_snap.revoked||_snap.siteDeleted){fail("This house is no longer on the book. Ask your builder if you still need the packet.");return;}if((_snap.expires||0)<Date.now()){fail("This link has expired. Reply to the text you got and your builder will send a fresh one.");return;}snapSave(_snap);settle();paint();listen();goAll();return;}
+      if(x&&x.exists){if(over(x.data()))return;_snap=x.data();snapSave(_snap);settle();paint();listen();goAll();return;}
       if(++tries<8&&Date.now()-t0<wait){setTimeout(look,350);return;}
-      fail("This link is no longer available. Ask your builder if you still need it.");
+      closed(GONE);
     }).catch(function(err){
       /* #502: a timer can fire when the clock says 1 ms short of it, so "time left" is read to the nearest try: another try only when
          more than half a gap of the wait is left. Read against the exact end, a 399 ms reading on a 400 ms wait cost one more try. */
       var more=wait-(Date.now()-t0)>gap/2;
       if(err&&err.code==="permission-denied"){
-        hintOff();checkCleared();
-        if(ck===2&&++refused>=3){fail("This link is no longer available. Ask your builder if you still need it.");return;}
+        hintOff();
+        if(shutOn(err))return;
         if(more){setTimeout(look,gap);return;}
       }else if(++tries<10&&more){setTimeout(look,gap);return;}
       if(showOffline()){listen();return;}

@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.708.2 - The builder always owns the company they start';
+const SIM_VERSION='2.708.3 - Totals, closed links and crew notes';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -13558,9 +13558,9 @@ await (async function(){
     t('#466 language: the rest of the page reads in Spanish too (Getting in, On site, Install specs, Questions, the foot) with the builder’s words as typed',/Cómo entrar/.test(txt(q))&&/Dónde estacionarse/.test(txt(q))&&/Street/.test(txt(q))&&/Las especificaciones cambiaron/.test(txt(q))&&/Especificaciones de instalación/.test(txt(q))&&/Por confirmar/.test(txt(q))&&/Preguntas/.test(txt(q))&&/Which valve\?/.test(txt(q))&&/Enviado con SitePlumb/.test(txt(q))&&/Hacer una pregunta/.test(txt(q)),txt(q).slice(0,400));
     q.w.close();
     const r=await open('pl8',{es:1,doc:pk({revoked:true}),store:{plumbGuestLang:'es'}});
-    t('#466 language: a link that will not open says so in Spanish, keeps the pill, and the pill switches it back to English',pillOn(r)==='ES'&&/Este paquete no se puede abrir/.test(txt(r))&&/Esta casa ya no está en el libro/.test(txt(r))&&/Intentar otra vez/.test(txt(r)),txt(r).slice(0,200));
+    t('#466 language: a link that will not open says so in Spanish, keeps the pill, and the pill switches it back to English',pillOn(r)==='ES'&&/Este enlace ya no está disponible/.test(txt(r))&&/Esta casa ya no está en el libro/.test(txt(r))&&/Llamar/.test(txt(r))&&!!r.d.querySelector('#body a[href="tel:2485550100"]'),txt(r).slice(0,200));
     await lang(r,'en');
-    t('#466 language: and in English it is the old words',pillOn(r)==='EN'&&/This packet will not open/.test(txt(r))&&/This house is no longer on the book/.test(txt(r)));
+    t('#466 language: and in English it is the old words',pillOn(r)==='EN'&&/This link is no longer available/.test(txt(r))&&/This house is no longer on the book/.test(txt(r))&&/Call/.test(txt(r)));
     r.w.close();
   });
   /* ── #494 (P0-1, P1-2, P1-3 of the Dec 24 audit): what a trade answers with no signal is kept on the phone and sent later. The page never says
@@ -13902,6 +13902,104 @@ await (async function(){
   {const sv=server();const a=await open(sv,DEAN);a.$("openImport();document.getElementById('impSite').value='26 Moved St';impCreateSite();true");await a.run(6000);
     t('a house brought over from an old job starts the company the same way',owners(sv)==='uDean'&&houseOrg(sv).join()===Object.keys(sv.orgs).join(),JSON.stringify([sv.orgs,houseOrg(sv)]));a.close();}
   t('every company record names a house on the server that its owner owns, or is the only builder on',MADE.length>=7&&MADE.every(m=>m.good),JSON.stringify(MADE));
+})();
+
+/* ════ v2 audit P1-1 (import preview), P1-4 + P2-6 (closed crew link), P1-5 (dollar amounts on crew screens) ════ */
+S('v2 audit: closed links and crew dollars');
+await (async function(){
+  /* 1 · the trade's page */
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const PH=packetSource(),day=86400000,now=Date.now();
+  const pk={site:'9 Closed Ct',builder:'Sim Builder',sub:'Sim Crew',tradeLabel:'Plumbing',start:now+30*day,end:now+31*day,expires:now+90*day,docs:[],q:[],specs:[],ctx:{access:{gate:'7731',contact:'Mike Torres',phone:'(248) 555-0100'}}};
+  const q='&h=9%20Closed%20Ct&t=Plumbing&s='+new Date(2027,0,7,12).getTime()+'&e='+new Date(2027,0,9,12).getTime();
+  const saved=tok=>({['plumb.packet.'+tok]:JSON.stringify({v:1,tok,savedAt:now,g:pk})});
+  const denied=()=>Promise.reject(Object.assign(new Error('denied'),{code:'permission-denied'}));
+  const open=(tok,o)=>new Promise(res=>{const S0={shut:false};
+    const dom=new JSDOM(PH,{runScripts:'dangerously',url:'https://sim.test/p.html?packet='+tok+q,pretendToBeVisual:true,beforeParse(w){
+      w.matchMedia=()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
+      w.__gpWaitMs=o.wait||400;w.__gpRetryMs=20;const si=w.setInterval.bind(w);w.setInterval=(f,ms)=>si(f,ms/100);
+      Object.keys(o.store||{}).forEach(k=>w.localStorage.setItem(k,o.store[k]));
+      const doc={get:()=>S0.shut?denied():o.get(),onSnapshot:()=>()=>{}};
+      w.firebase={apps:[1],firestore:()=>({collection:()=>({doc:()=>doc})}),appCheck:()=>({activate(){},getToken:()=>Promise.resolve({token:'x'})})};
+    }});
+    setTimeout(()=>res({w:dom.window,S:S0}),o.ms||400);});
+  const body=x=>x.w.document.getElementById('body').textContent;
+  const keys=x=>Object.keys(x.w.localStorage).map(k=>x.w.localStorage.getItem(k)).join(' ');
+  const answer=g=>()=>Promise.resolve({exists:true,data:()=>JSON.parse(JSON.stringify(g||pk))});
+  const slow=await open('v2slow',{get:()=>new Promise(()=>{}),wait:20000});
+  t('a link that is still loading says Checking for the latest dates, with none of the dates in its address',/Checking for the latest dates/.test(body(slow))&&/9 Closed Ct/.test(body(slow))&&!/Jan|These dates work/.test(body(slow)),body(slow).slice(0,160));
+  const shut=(x,tok)=>/This link is no longer available/.test(body(x))&&!/Checking for|Jan |These dates work|7731|9 Closed Ct/.test(body(x))&&!x.w.document.querySelector('#body [disabled]')&&!x.w.localStorage.getItem('plumb.packet.'+tok)&&!/7731/.test(keys(x));
+  const call=x=>{const a=x.w.document.querySelector('#body a[href^="tel:"]');return a?a.getAttribute('href')+' '+a.textContent:'';};
+  const dead=await open('v2dead',{get:denied,store:saved('v2dead'),ms:900});
+  t('a closed link replaces the whole page and clears the copy and gate code on the phone',shut(dead,'v2dead'),body(dead).slice(0,200));
+  t('the closed page calls the builder contact this phone had',call(dead)==='tel:2485550100 Call Mike',call(dead));
+  const again={};Object.keys(dead.w.localStorage).forEach(k=>again[k]=dead.w.localStorage.getItem(k));
+  const dead2=await open('v2dead',{get:denied,store:again,ms:900});
+  t('opened again, the closed page still has the number to call and nothing else',shut(dead2,'v2dead')&&call(dead2)==='tel:2485550100 Call Mike',body(dead2).slice(0,200));
+  const bare=await open('v2bare',{get:denied,ms:900});
+  t('a phone that never had the number is told to call the builder',shut(bare,'v2bare')&&/call your builder/.test(body(bare))&&call(bare)==='',body(bare).slice(0,200));
+  for(const [tok,over,why] of [['v2rev',{revoked:true},'removed house'],['v2exp',{expires:now-1000},'expired link']]){
+    const x=await open(tok,{get:answer(Object.assign({},pk,over)),store:saved(tok)});
+    t(why+': the whole page is replaced and the copy is cleared',shut(x,tok)&&call(x)==='tel:2485550100 Call Mike',body(x).slice(0,200));
+  }
+  const live=await open('v2live',{get:answer()});
+  const had=/7731/.test(body(live))&&!!live.w.localStorage.getItem('plumb.packet.v2live');
+  live.S.shut=true;await sleep(600);
+  t('a link closed while the page is open is taken down too, gate code and all',had&&shut(live,'v2live'),body(live).slice(0,200));
+  [slow,dead,dead2,bare,live].forEach(x=>x.w.close());
+
+  /* 2 · signed-in crew screens */
+  const sesSnap=$("JSON.stringify(state.session)"),prjSnap=$("JSON.stringify(state.projects)"),actSnap=$("JSON.stringify(state.activeId)");
+  $(`(function(){state.session={role:'builder',name:'You'};state.activeId='p2';var p=state.projects.find(function(x){return x.id==='p2';}),d=Date.now()+2*864e5,tl=specLabel('framing');
+    p.bookings=[{id:'v2bk',subName:'Timberline Framing',trade:'framing',start:d,end:d,status:'confirmed',note:'bid was $4,800.00'}];
+    var mk=function(id,cap,o){return Object.assign({id:id,cap:cap,area:'Kitchen',crew:tl,issue:true,status:'open',sw:'dove',t:Date.now()-1000,fieldKind:'punch',by:'You'},o||{});};
+    p.items=[mk(9001,'owe $250 on the header',{doneWhen:'before the $75 fee',punch:{state:'back',at:Date.now(),by:'You',note:'costs $60 to redo',photos:[],left:[]}}),mk(9002,'paid 300 dollars cash',{status:'done'})];
+    p.buildBrief={priorities:'Keep it under $900k',look:'',tradeoffs:'',by:'You',at:1};
+    p.logs=[{date:todayStr(),text:'lumber was $1,111',t:Date.now()}];p.packetPins={framing:{items:['9002'],logs:[todayStr()]}};
+    return true;})()`);
+  const MONEY=/\$\s?\d|\b300 dollars/;
+  const txt=id=>String(el(id).textContent);
+  asSub('Timberline Framing');$("subSel='p2';subTab='todo';renderSubView()");
+  t('crew house page: booking note and open items carry no dollar amount',/bid was \[removed\]/.test(txt('svBody'))&&/owe \[removed\] on the header/.test(txt('svBody'))&&!MONEY.test(el('svBody').innerHTML),txt('svBody').slice(0,300));
+  $("openSubPacket('p2','framing')");
+  t('crew packet: no dollar amount from a note, item or log',/owe \[removed\]/i.test(txt('svBody'))&&!MONEY.test(el('svBody').innerHTML),txt('svBody').slice(0,300));
+  $("openFin('p2',9001)");t('crew finish sheet: no dollar amount',/\[removed\]/.test(txt('finWhat'))&&!MONEY.test(txt('finWhat')),txt('finWhat'));$("closeFin()");
+  $("openBuildBrief('p2')");t('crew build brief: no dollar amount',!MONEY.test(txt('briefPrioritiesRead')),txt('briefPrioritiesRead'));$("closeBuildBrief()");
+  $("calDay=dayStart(Date.now()+2*864e5);calSiteFilter='all';calCrewFilter=null;renderDay()");
+  t('crew schedule day: no dollar amount',/\[removed\]/.test(txt('dayBody'))&&!MONEY.test(txt('dayBody')),txt('dayBody').slice(0,200));
+  t('crew calendar file: no dollar amount',!MONEY.test($("icsForBookings(state.projects.find(x=>x.id==='p2').bookings,'x')")));
+  $("Notify.push('bk:v2bk:money','Scheduled','Fri · bid was $4,800.00',{pid:'p2'},'sub:Timberline Framing');Notify._save(Notify.list().concat([{key:'bk:v2old',title:'Scheduled',body:'owe $250',t:1,aud:'sub:Timberline Framing',nav:{pid:'p2'}}]))");
+  t('crew notices, new and already saved: no dollar amount',!MONEY.test($("noticeRecentHTML()"))&&/\[removed\]/.test($("noticeRecentHTML()")));
+  $("openRecord(9002)");
+  const rv=el('recNote').value;$("saveRecord()");
+  t('crew item sheet: no dollar amount, and saving it never rewrites the builder words',!MONEY.test(rv)&&/\[removed\]/.test(rv)&&$("P().items.find(x=>x.id===9002).cap")==='paid 300 dollars cash',rv);
+  $("bkSubModify('p2','v2bk')");const nv=el('bkNote').value;$("bkSave()");
+  t('crew proposing dates: the note shows no amount and the builder note is kept as typed',!MONEY.test(nv)&&$("state.projects.find(x=>x.id==='p2').bookings[0].note")==='bid was $4,800.00',nv);
+
+  /* 3 · the builder is told while typing */
+  asBuilder();$("state.activeId='p2'");
+  const type=(id,v)=>{el(id).value=v;el(id).dispatchEvent(new w.Event('input',{bubbles:true}));};
+  const warned=id=>{const n=el(id+'Warn');return !!n&&!n.classList.contains('hide')&&/A crew can read this note\. Leave dollar amounts out\./.test(n.textContent);};
+  $("openBk(null)");type('bkNote','bid was $4,800');const w1=warned('bkNote');type('bkNote','bring the long ladder');
+  t('builder booking note: a dollar amount shows the warning, plain words take it away',w1&&!warned('bkNote'));$("closeBk()");
+  $("openBk('p2|v2bk')");t('a saved note that already has an amount warns when the booking opens',warned('bkNote'));$("closeBk()");
+  $("openRecord(9001)");t('builder item with a crew: the saved amount warns',warned('recNote'));
+  el('recCrew').value='';el('recCrew').dispatchEvent(new w.Event('change',{bubbles:true}));
+  t('a note no crew is on gives no warning',!warned('recNote'));$("closeRecord()");
+  $("punchAskBack(9001)");type('promptInput','costs $60');const w2=warned('promptInput');$("closePrompt()");
+  $("openPrompt({title:'Add permit'})");type('promptInput','$60');
+  t('sending an item back warns about an amount, and other prompts do not',w2&&!warned('promptInput'));$("closePrompt()");
+
+  /* 4 · the import preview */
+  $("openCsvImport('budget')");
+  $("csvLoad('b.csv',{text:'Line Name,Budget\\nZed one,100\\nZed two,200\\nZed rollup,300'})");
+  const before=txt('csvGo'),btn=()=>el('csvBody').querySelector('button[onclick^="csvKeep"]');
+  t('import preview: a row that adds up the rows above is left out, with Keep this line',before==='Save 2 lines'&&!!btn()&&btn().textContent==='Keep this line'&&/adds up to the rows above/.test(txt('csvBody')),before);
+  if(btn())btn().click();
+  const mid=txt('csvGo'),lbl=btn()?btn().textContent:'';if(btn())btn().click();
+  t('import preview: the builder keeps the row, and can leave it out again',mid==='Save 3 lines'&&lbl==='Leave it out'&&txt('csvGo')==='Save 2 lines',[mid,lbl,txt('csvGo')].join(' | '));
+  $("closeCsvImport()");
+  $("state.session=JSON.parse("+JSON.stringify(sesSnap)+");state.projects=JSON.parse("+JSON.stringify(prjSnap)+");state.activeId=JSON.parse("+JSON.stringify(actSnap)+");true");
 })();
 
 /* ════ REPORT ════ */
