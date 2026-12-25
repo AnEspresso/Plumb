@@ -8810,7 +8810,6 @@ const CloudFiles={
   async _sendOne(e){
     try{
       if(!e.done&&!e.url){
-        if(!this.ready())throw new Error('not-connected');
         const isPh=photoKind(e.kind);                         /* #282: photos-team is a photo too (the photo store, not the documents one) */
         let blob=isPh?await idbGet(e.id):await idbGetDoc(e.id);
         if(!blob&&e.from){try{const r=await fetch(await FileURL.get(e.from));if(r&&r.ok){blob=await r.blob();try{await (isPh?idbPut(e.id,blob):idbPutDoc(e.id,blob));}catch(x){}}}catch(x){}}
@@ -8834,8 +8833,8 @@ const CloudFiles={
         this.teamOff(true);
         if(e.from)return false;                              // a move: the photo stays in the folder its note names
         e.kind='photos';return true;}                        // a new photo: it goes to photos, as before this change
-      if(!(err&&err.message==='not-connected')){e.tries=(Number(e.tries)||0)+1;
-        if(e.tries>=this.MAX){e.failed=true;try{logEvent('fileUploadFailed',e.kind+'/'+e.id+' '+String((err&&(err.code||err.message))||'').slice(0,60));}catch(x){}}}
+      e.tries=(Number(e.tries)||0)+1;
+      if(e.tries>=this.MAX){e.failed=true;try{logEvent('fileUploadFailed',e.kind+'/'+e.id+' '+String((err&&(err.code||err.message))||'').slice(0,60));}catch(x){}}
       return true;}
   },
   async flush(){
@@ -8848,6 +8847,7 @@ const CloudFiles={
       for(const id of new Set(q.map(e=>e.id))){
         const e=this._q().find(x=>x.id===id);
         if(!e||e.failed||this._others(e)||this._roWait(e))continue;    // taken off the list; stopped: waits for a retry tap; 2.576.0: or another account's, waits for it; MB5: or its house is read-only
+        if(!e.done&&!e.url&&!this.ready())continue;                     // not connected: waits, with no try counted
         const was=this._at(e);handled.add(was);
         this._settle(e,was,await this._sendOne(e));
         if(e.failed)newlyFailed=true;
