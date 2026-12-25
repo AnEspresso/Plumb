@@ -29,7 +29,7 @@ const { initializeTestEnvironment, assertSucceeds, assertFails } =
   require('@firebase/rules-unit-testing');
 const {
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collection,
-  query, where, onSnapshot, writeBatch, serverTimestamp, arrayUnion,
+  query, where, onSnapshot, writeBatch, serverTimestamp, arrayUnion, arrayRemove,
 } = require('firebase/firestore');
 const { ref, uploadBytes, getBytes, deleteObject, listAll } = require('firebase/storage');
 
@@ -3458,6 +3458,69 @@ async function main() {
     await INV('bkho types: builder sends a new copy with no dates or status', copy('bFresh2', { start: deleteField(), end: deleteField(), status: deleteField() }), true);
     for (const id of ['bBare', 'bOdd'])
       await INV(`bkho types: older copy ${id}: builder sends the crew's answer`, copy(id, { status: 'confirmed' }), true);
+  }
+
+  /* ══════════ Crew links follow who is on the house now (Peter, 12/25/2026) ══════════
+     The maker of a link kept changing it after the owner took them off the house, and the owner could not close it. */
+  {
+    const day = 864e5, soon = () => Date.now() + 30 * day;
+    const link = (by, over) => { const o = Object.assign({ createdBy: by, siteId: 'liveLk', expires: soon(), resp: null, q: [], sub: 'Clearwater Plumbing', site: '9 Ash', signed: true }, over || {});
+      Object.keys(o).forEach((k) => { if (o[k] === undefined) delete o[k]; }); return o; };
+    const row = (i) => ({ id: 'p' + i, room: 'Hall', text: 'Item ' + i, doneWhen: 'Painted', state: 'open', sentBackNote: '' });
+    const rows = (from) => Array.from({ length: 40 }, (_, i) => row(from + i));
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      const members = { [U.builder]: 'builder', [U.builder2]: 'builder', [U.otherBuilder]: 'builder', [U.sub]: 'sub', [U.client]: 'client' };
+      const meta = { memberInfo: { [U.builder2]: { name: 'Pat PM', rpRole: 'pm' }, [U.otherBuilder]: { name: 'Lee', rpRole: 'superintendent' }, [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' }, [U.client]: { name: 'Ana Ruiz' } } };
+      await setDoc(doc(sdb, 'sites/liveLk'), { mode: 'live', street: '9 Ash', members, memberUids: Object.keys(members), meta });
+      await setDoc(doc(sdb, 'sites/liveLkRp'), { mode: 'live', street: '11 Ash', members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, memberUids: [U.builder, U.builder2],
+        meta: { memberInfo: { [U.builder]: { rpRole: 'pm' }, [U.builder2]: { rpRole: 'owner' } } } });
+      for (const [k, v] of Object.entries({
+        lkGone: link(U.otherBuilder), lkGone2: link(U.otherBuilder), lkGone3: link(U.otherBuilder), lkPm: link(U.builder2), lkMine: link(U.builder),
+        lkBig: link(U.builder2, { ctx: { punch: rows(0) } }), lkRp: link(U.builder, { siteId: 'liveLkRp' }),
+        lkNoBy: link(undefined), lkOld: link(U.builder2, { siteId: undefined }), lkOldNull: link(U.builder2, { siteId: null }), lkOldBare: link(undefined, { siteId: undefined }),
+        lkOver: link(U.builder2, { expires: Date.now() - day, revoked: true }), lkElse: link(U.stranger, { siteId: 'liveB' }),
+      })) await setDoc(doc(sdb, 'packets/' + k), v);
+    });
+    const put = (d, k, v) => updateDoc(doc(d, 'packets/' + k), v);
+    const shut = () => ({ expires: Date.now() - 1, revoked: true, siteDeleted: true });   /* what deleteSite sends */
+
+    /* (1) the maker, while on the house and after */
+    await INV('crew links: a builder on the house changes the link they made', put(db.otherBuilder, 'lkGone', { note: 'Bring the ladder', expires: soon() }), true);
+    await INV('crew links: the owner takes that builder off the house', updateDoc(doc(db.builder, 'sites/liveLk'), {
+      ['members.' + U.otherBuilder]: deleteField(), memberUids: arrayRemove(U.otherBuilder), ['meta.memberInfo.' + U.otherBuilder]: deleteField() }), true);
+    await INV_LOGIC('crew links: the removed builder DENIED changing the link they made [gap today]', put(db.otherBuilder, 'lkGone', { note: 'Call me instead' }));
+    await INV_LOGIC('crew links: ... DENIED making it last longer [gap today]', put(db.otherBuilder, 'lkGone', { expires: soon() }));
+    await INV_LOGIC('crew links: ... DENIED taking the house off it', put(db.otherBuilder, 'lkGone', { siteId: deleteField() }));
+    await INV_LOGIC('crew links: ... DENIED closing it as the owner does [gap today]', put(db.otherBuilder, 'lkGone', { revoked: true }));
+    await INV('crew links: a builder still on the house brings a link with 40 punch items up to date', put(db.builder2, 'lkBig', Object.assign(link(U.builder2, { siteId: undefined, resp: undefined, q: undefined }), { ctx: { punch: rows(100) }, note: 'n', t: 2 })), true);
+    await INV('crew links: the trade still answers on an open link', put(db.unauth, 'lkGone', { resp: { status: 'confirmed', t: 1 } }), true);
+
+    /* (2) links from before a link named its house */
+    await INV('crew links: an older link that names no house: its maker still changes it', put(db.builder2, 'lkOld', { note: 'Side door', expires: soon() }), true);
+    await INV('crew links: ... and one whose house is null', put(db.builder2, 'lkOldNull', { note: 'Side door' }), true);
+    await INV('crew links: ... and its maker still closes it', put(db.builder2, 'lkOld', { revoked: true }), true);
+    await INV_LOGIC('crew links: ... another builder DENIED changing it', put(db.builder, 'lkOldNull', { note: 'x' }));
+    await INV_LOGIC('crew links: ... the owner DENIED closing it (it names no house)', put(db.builder, 'lkOldNull', { revoked: true }));
+    await INV_RULE('crew links: an older link with no maker and no house DENIED to everyone', put(db.builder, 'lkOldBare', { createdBy: U.builder }));
+
+    /* (3) the owner closes any link on their house, and changes nothing else on it */
+    await INV('crew links: the owner closes the removed builder\'s link [gap today]', put(db.builder, 'lkGone', { revoked: true }), true);
+    await INV('crew links: the owner ends a teammate\'s link by its date alone [gap today]', put(db.builder, 'lkGone2', { expires: Date.now() - 1 }), true);
+    await INV('crew links: the owner closes a teammate\'s link as deleting the house does [gap today]', put(db.builder, 'lkPm', shut()), true);
+    await INV('crew links: the owner closes an older link with no maker [gap today]', put(db.builder, 'lkNoBy', { siteDeleted: true }), true);
+    await INV('crew links: an owner by their role on the house closes a teammate\'s link [gap today]', put(db.builder2, 'lkRp', shut()), true);
+    await INV_LOGIC('crew links: the owner DENIED any other change on a teammate\'s link', put(db.builder, 'lkBig', { revoked: true, note: 'x' }));
+    await INV_LOGIC('crew links: the owner DENIED moving a teammate\'s link to another house', put(db.builder, 'lkBig', { siteId: 'liveLkRp' }));
+    await INV_LOGIC('crew links: the owner DENIED taking over a teammate\'s link', put(db.builder, 'lkBig', { createdBy: U.builder, revoked: true }));
+    await INV_LOGIC('crew links: the owner DENIED a link past 400 days', put(db.builder, 'lkBig', { expires: Date.now() + 500 * day }));
+    await INV_LOGIC('crew links: the owner DENIED a revoked that is not yes or no', put(db.builder, 'lkBig', { revoked: 'yes' }));
+    await INV_LOGIC('crew links: the owner DENIED opening a link that is over', put(db.builder, 'lkOver', { expires: soon(), revoked: false }));
+    await INV_LOGIC('crew links: the owner DENIED closing a link on a house that is not theirs', put(db.builder, 'lkElse', { revoked: true }));
+    for (const [who, d] of [['a builder who is not the owner', db.builder2], ['the crew', db.sub], ['the homeowner', db.client], ['a stranger', db.stranger], ['someone with no login', db.unauth]])
+      await INV_LOGIC(`crew links: ${who} DENIED closing a link they did not make`, put(d, 'lkGone3', { revoked: true }));
+    const anonOwner = testEnv.authenticatedContext(U.builder, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+    await INV_LOGIC('crew links: an anonymous session DENIED closing a link even with the owner\'s uid', put(anonOwner, 'lkGone3', { revoked: true }));
   }
 
   /* ---------- report ---------- */
