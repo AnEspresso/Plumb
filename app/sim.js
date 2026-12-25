@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.714.0 - Every photo you add while another is sending goes up too';
+const SIM_VERSION='2.715.0 - Item costs and budget lines stay with the builder';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -134,10 +134,10 @@ t('five z tokens are declared', SRC.indexOf('--z-nav:100')>=0&&SRC.indexOf('--z-
 
 /* ════ 1b · ROLE-AWARE SYNC SCOPING (functions live in app; Sync stays inert here) ════ */
 S('sync-scope');
-t('builder gets all thirteen colls (2.512.0: docs and invs; 2.529.0: draws; 2.582.0: crew time off)', $("syncCollsFor('builder').map(c=>c.sub).join()") === 'items,bk,crewoff,sel,logs,pmts,mail,costs,draws,inv,selm,docs,invs');
-t('sub skips pmts+mail+costs+inv+selm+invs, reads docs (2.582.0: and its own time off)', $("syncCollsFor('sub').map(c=>c.sub).join()") === 'items,bk,crewoff,sel,logs,docs');
-t('client skips mail+costs+invs, keeps inv+selm+docs; 2.527.0: reads the schedule copy (bkho), never the bookings', $("syncCollsFor('client').map(c=>c.sub).join()") === 'items,bkho,sel,logs,pmts,inv,selm,docs');
-t('unknown role defaults to all', $("syncCollsFor(null).map(c=>c.sub).join()") === 'items,bk,crewoff,sel,logs,pmts,mail,costs,draws,inv,selm,docs,invs');
+t('builder gets all fourteen colls (2.512.0: docs and invs; 2.529.0: draws; 2.582.0: crew time off; 2.715.0: selmPriv)', $("syncCollsFor('builder').map(c=>c.sub).join()") === 'items,bk,crewoff,sel,logs,pmts,mail,costs,draws,inv,selmPriv,selm,docs,invs');
+t('sub skips pmts+mail+costs+inv+selm+selmPriv+invs, reads docs (2.582.0: and its own time off)', $("syncCollsFor('sub').map(c=>c.sub).join()") === 'items,bk,crewoff,sel,logs,docs');
+t('client skips mail+costs+selmPriv+invs, keeps inv+selm+docs; 2.527.0: reads the schedule copy (bkho), never the bookings', $("syncCollsFor('client').map(c=>c.sub).join()") === 'items,bkho,sel,logs,pmts,inv,selm,docs');
+t('unknown role defaults to all', $("syncCollsFor(null).map(c=>c.sub).join()") === 'items,bk,crewoff,sel,logs,pmts,mail,costs,draws,inv,selmPriv,selm,docs,invs');
 /* v2.211: bookings must merge per record, never ride the whole-site meta blob.
    The old behavior let a second device silently wipe bookings it had not seen. */
 t('bookings are a synced record collection', $("SYNC_COLLS.some(c=>c.f==='bookings'&&c.sub==='bk')")===true);
@@ -209,7 +209,7 @@ $("__g.gets=0;__g.attached=[];Sync.db=__mkdb(2);Sync._subSite('gateA');true");
 t('no listeners attach synchronously', $("__g.attached.length")===0);
 await new Promise(r=>setTimeout(r,250));
 t('gate retried through the ladder', $("__g.gets")===3);
-t('all thirteen colls attach once doc lands (2.561.0: then the homeowner copy, read by a live builder for its sync base only; 2.582.0: crew time off)', $("__g.attached.join()")==='items,bk,crewoff,sel,logs,pmts,mail,costs,draws,inv,selm,docs,invs,bkho');
+t('all fourteen colls attach once doc lands (2.561.0: then the homeowner copy, read by a live builder for its sync base only; 2.582.0: crew time off)', $("__g.attached.join()")==='items,bk,crewoff,sel,logs,pmts,mail,costs,draws,inv,selmPriv,selm,docs,invs,bkho');
 t('site marked listening after attach', $("!!Sync._listening['gateA']")===true);
 // (2) doc never lands: give up quietly, _listening cleared so a later docChange re-gates
 $("__g.gets=0;__g.attached=[];Sync.db=__mkdb(99);Sync._subSite('gateB');true");
@@ -220,20 +220,20 @@ t('give-up clears _listening (re-gate possible)', $("!Sync._listening['gateB']")
 // (3) offline: unavailable attaches immediately on cache
 $("__g.gets=0;__g.attached=[];Sync.db={collection:()=>({doc:()=>({get:()=>{__g.gets++;return Promise.reject({code:'unavailable'});},collection:sub=>({onSnapshot:(o,h,e)=>{if(typeof o==='function'){e=h;h=o;}__g.attached.push(sub);__g.errCbs[sub]=e;return ()=>{};}})})})};Sync._subSite('gateC');true");
 await new Promise(r=>setTimeout(r,80));
-t('offline attaches without retry ladder (2.561.0: 12 + the homeowner copy; 2.582.0: 13 + it)', $("__g.gets")===1&&$("__g.attached.length")===14);
+t('offline attaches without retry ladder (2.561.0: 12 + the homeowner copy; 2.582.0: 13 + it; 2.715.0: 14 + it)', $("__g.gets")===1&&$("__g.attached.length")===15);
 // (4) demo mode: gate is a no-op passthrough
 $("__g.gets=0;__g.attached=[];Sync.mode='demo';Sync.db=__mkdb(99);Sync._subSite('gateD');true");
 await new Promise(r=>setTimeout(r,60));
-t('demo attaches without any server get (2.561.0: demo does not read the homeowner copy, it never syncs; 2.582.0: 13)', $("__g.attached.length")===13&&$("__g.gets")===0);
+t('demo attaches without any server get (2.561.0: demo does not read the homeowner copy, it never syncs; 2.582.0: 13; 2.715.0: 14)', $("__g.attached.length")===14&&$("__g.gets")===0);
 $("Sync.mode='live';true");
 // (5) belt: first-generation denial is forgiven silently and re-attaches once
 $("localStorage.removeItem('plumb.errors');__g.gets=99;__g.attached=[];Sync.db=__mkdb(0);Sync._subSite('gateE');true");
 await new Promise(r=>setTimeout(r,80));
-t('gateE attached gen-1 (2.561.0: 12 + the homeowner copy; 2.582.0: 13 + it)', $("__g.attached.length")===14);
+t('gateE attached gen-1 (2.561.0: 12 + the homeowner copy; 2.582.0: 13 + it; 2.715.0: 14 + it)', $("__g.attached.length")===15);
 $("__g.attached=[];__g.errCbs['items']({code:'permission-denied'});true");
 t('gen-1 denial logs no rules alarm', $("devErrors().length")===0);
 await new Promise(r=>setTimeout(r,200));
-t('belt re-attached a second generation (2.561.0: 12 + the homeowner copy; 2.582.0: 13 + it)', $("__g.attached.length")===14);
+t('belt re-attached a second generation (2.561.0: 12 + the homeowner copy; 2.582.0: 13 + it; 2.715.0: 14 + it)', $("__g.attached.length")===15);
 t('re-arm consumed', $("Sync._reArmed['gateE']")===true);
 // (6) second-generation denial raises the real alarm
 $("__g.errCbs['items']({code:'permission-denied'});true");
@@ -312,7 +312,7 @@ const setup=(uid,locals)=>$(`(function(){window.__q={att:[],h:{}};
 const site=(id,o)=>Object.assign({mode:'live',members:{uO:'builder',uT:'builder'},memberUids:['uO','uT'],updatedBy:'devS',updatedByUid:'uO',
   meta:{id:id,street:'S '+id,members:{uO:'builder',uT:'builder'},memberInfo:{uO:{rpRole:'owner'},uT:{rpRole:'pm',name:'Alex'}}}},o||{});
 const fire=docs=>$(`(function(){var D=${JSON.stringify(docs)};__q.h.sites({metadata:{fromCache:false},docs:D.map(function(d){return {id:d.meta.id};}),docChanges:function(){return D.map(function(d){return {type:'added',doc:{id:d.meta.id,data:function(){return d;}}};});}});return true;})()`);
-const MC=['costs','selm','pmts','mail','inv'];
+const MC=['costs','selm','selmPriv','pmts','mail','inv'];
 // (a) same device, different account: the owner's writes from this browser load for the team login
 setup('uT',[{id:'c7',street:'7 Cottage',members:{uO:'builder'},items:[],bookings:[],selections:[],logs:[],payments:[],mailReview:[],costs:[]}]);
 fire([site('h1'),site('h2'),site('c7')]);
@@ -354,7 +354,7 @@ $("window.__o2={p:state.projects,s:state.session,sp:Sync._sitesPulled,os:Sync._o
 t('2.489.0: sign-in role comes from users/{uid}.rpRole, not the form',$("[signInRole({rpRole:'pm'},'owner'),signInRole({rpRole:'owner'},''),signInRole({},'pm'),signInRole({},''),signInRole(null,'')].join()")==='pm,owner,pm,,');
 t('2.489.0: a sign-in never falls back to the form default role',SRC.indexOf("laProfile().rpRole)||rpRole)")<0&&SRC.indexOf("laProfile().email===email&&laProfile().rpRole)||'')}")>=0&&SRC.indexOf("prof.rpRole=signInRole(ud,prof.rpRole)")>=0);
 // fix 2
-const R=JSON.parse($(`JSON.stringify((function(){var MC=['costs','selm','pmts','mail','inv'];
+const R=JSON.parse($(`JSON.stringify((function(){var MC=['costs','selm','selmPriv','pmts','mail','inv'];
   function run(sess,mi,pulled){state.session=sess;Sync.uid=sess.auth.uid;state.projects=[{id:'b8',members:{uT:'builder',uO:'builder'},memberUids:['uT','uO'],memberInfo:mi}];Sync._sitesPulled=pulled;Sync._onServer=pulled?{b8:true}:{};
     var c=syncCollsFor('builder').map(function(x){return x.sub;});return {owner:isOrgOwner(),co:canGate('moneyCo'),invHid:moneyHidden('inv'),money:MC.filter(function(m){return c.indexOf(m)>=0;}).length,biller:Notify._audMatch('biller',state.projects[0])};}
   var team={role:'builder',name:'Alex',rpRole:'owner',owner:true,auth:{uid:'uT'}};
@@ -364,8 +364,8 @@ const R=JSON.parse($(`JSON.stringify((function(){var MC=['costs','selm','pmts','
     legacy:run({role:'builder',name:'Peter',rpRole:'owner',owner:true,auth:{uid:'uO'}},{uT:{rpRole:'pm'}},true),
     pmTeam:run({role:'builder',name:'Alex',rpRole:'pm',auth:{uid:'uT'}},{uO:{rpRole:'owner'},uT:{rpRole:'pm'}},true)};})())`));
 t('2.489.0: once houses are pulled, a stale owner flag loses to the house entry (no owner, no money listeners, invoices hidden)',!R.leak.owner&&!R.leak.co&&R.leak.invHid&&R.leak.money===0,JSON.stringify(R.leak));
-t('2.489.0: the real owner (entry rpRole owner) still gets money and every money listener',R.own.owner&&R.own.co&&!R.own.invHid&&R.own.money===5&&R.own.biller,JSON.stringify(R.own));
-t('2.489.0: a legacy owner with no entry on a pulled house keeps money (rules: no entry = owner)',R.legacy.owner&&R.legacy.money===5,JSON.stringify(R.legacy));
+t('2.489.0: the real owner (entry rpRole owner) still gets money and every money listener',R.own.owner&&R.own.co&&!R.own.invHid&&R.own.money===6&&R.own.biller,JSON.stringify(R.own));
+t('2.489.0: a legacy owner with no entry on a pulled house keeps money (rules: no entry = owner)',R.legacy.owner&&R.legacy.money===6,JSON.stringify(R.legacy));
 t('2.489.0: a pm team member with rpRole from the server gets no money',!R.pmTeam.owner&&R.pmTeam.money===0&&R.pmTeam.invHid,JSON.stringify(R.pmTeam));
 // fix 4
 t('2.489.0: invoice notices (past due, approved) skip a builder without Invoices',R.leak.biller===false&&R.pmTeam.biller===false&&R.own.biller===true,JSON.stringify([R.leak.biller,R.pmTeam.biller,R.own.biller]));
@@ -2124,7 +2124,7 @@ t('the crew bookings listener uses crewBkName', SRC.split('_attachColls(sid){')[
 t('saving one house does not upload the book', SRC.split('function queueSync')[1].slice(0,1200).indexOf('_syncDirty')>=0&&SRC.split('function queueSync')[1].slice(0,1200).indexOf('_pushOne')>=0);
 t('homeowner hat survives sign out', SRC.indexOf('function laSaveHat')>=0&&SRC.indexOf("localStorage.getItem('plumb.hats')")>=0&&SRC.split('function liveSignOut')[1].slice(0,700).indexOf('plumb.hats')<0);
 t('joined invites are stamped back onto the house', SRC.indexOf('function backfillJoinedInvites')>=0&&SRC.split('function backfillMemberships')[1].slice(0,500).indexOf('backfillJoinedInvites')>=0);
-t('a homeowner write does not stamp them builder', SRC.split('async _pushOne')[1].slice(0,4200).indexOf("sessRole==='builder'&&!mem[myUid]")>=0);   /* 2.510.0: window widened for the per-save refusal guard */
+t('a homeowner write does not stamp them builder', $("String(Sync._pushOne)").indexOf("sessRole==='builder'&&!mem[myUid]")>=0);   /* the whole method, not a count of characters: a line added above the stamp must not fail this. What the write does is checked under S1 */
 t('homeowner listens stay homeowner', SRC.split('function siteRoleFor')[1].slice(0,400).indexOf("if(r==='client')return 'client'")>=0);
 t('homeowner settings hide company', SRC.split('function renderSettings')[1].slice(0,500).indexOf("hat!=='client'")>=0);
 t('selections keep the house', SRC.indexOf('let _clientHold=null')>=0&&SRC.indexOf('function clientRetryHouse')>=0);
@@ -5309,7 +5309,7 @@ S('allowances-2');
   t('(d) Money shows a credit that is not on an invoice yet',Math.abs(mt.u+40)<0.005&&mt.h.indexOf('$40.00 credit not yet invoiced')>=0,JSON.stringify(mt.u));
   /* clean up */
   $("(function(){var p=P();p.selections=p.selections.filter(function(x){return String(x.item||'').indexOf('Sim2 ')!==0;});})()");
-  t('wording: Agency\u2019s PR 2 strings',SRC.indexOf("before, so they have to approve the new amount.")>=0&&SRC.indexOf("approve it again")<0&&SRC.indexOf("' is now '+fmtMoney(amt)+' over the allowance'}")>=0&&SRC.indexOf("over the allowance.'}")<0&&SRC.indexOf("concat('price '+fmtMoney(s.cost),")>=0&&SRC.indexOf("' · item '")<0);
+  t('wording: Agency\u2019s PR 2 strings',SRC.indexOf("before, so they have to approve the new amount.")>=0&&SRC.indexOf("approve it again")<0&&SRC.indexOf("' is now '+fmtMoney(amt)+' over the allowance'}")>=0&&SRC.indexOf("over the allowance.'}")<0&&SRC.indexOf("concat('price '+fmtMoney(spent),")>=0&&SRC.indexOf("' · item '")<0);
 })();
 
 /* ════ APPROVE WAITS FOR THE SERVER (2.457.0) ════
@@ -6188,7 +6188,7 @@ await (async function(){
   const FX=require('./qa-baseline/f2-money-2.462.0.json');
   const {EXTRACT,ALLOWANCE_HOUSE}=require('../scripts/f2-money-fixture.cjs');
   $2(EXTRACT);$2(ALLOWANCE_HOUSE);$2('__f2AddAllowanceHouse()');
-  const MONEY=['price','allowance','cost','costLineId','invoicedIn','priceC','allowanceC','costC'];
+  const MONEY=['price','allowance','cost','costLineId','invoicedIn','priceC','allowanceC','costC','unusedC'],OWN=['cost','costLineId','costC'];   /* OWN (2.715.0): the builder's half, in selmPriv */
   const nFig=o=>(JSON.stringify(o).match(/\$|Included/g)||[]).length;
   const cmp=(got,want,fields)=>{const bad=[];Object.keys(want).forEach(h=>{(fields||Object.keys(want[h])).forEach(k=>{
       const NZ=v=>typeof v==='string'?v.replace(/(\$[\d,]+)\.00(?!\d)/g,'$1'):Array.isArray(v)?v.map(NZ):(v&&typeof v==='object')?Object.keys(v).reduce((o,x)=>(o[x]=NZ(v[x]),o),{}):v;   /* 2.468.0: same figures, now with two decimals */
@@ -6208,30 +6208,31 @@ await (async function(){
   const proj=J(`(function(){state.session={role:'builder',name:'You',auth:{uid:'uB'}};return __demo.map(function(p0){var p=JSON.parse(JSON.stringify(p0));delete p.sample;p.members={uB:'builder'};
     return {id:p.id,nMoney:p.selections.filter(selHasMoney).length,nSel:p.selections.length,nInv:(p.invoices||[]).length,
       ops:diffSiteOps({meta:'',colls:{}},p).map(function(o){return {kind:o.kind,sub:o.sub||'',id:o.id||'',keys:o.data?Object.keys(o.data):[]};})};});})()`);
-  let selOps=0,selmOps=0,bad=[];
+  let selOps=0,selmOps=0,ownOps=0,bad=[];
   proj.forEach(h=>{const sel=h.ops.filter(o=>o.sub==='sel'),sm=h.ops.filter(o=>o.sub==='selm'),inv=h.ops.filter(o=>o.sub==='inv'),meta=h.ops.filter(o=>o.kind==='meta');
     selOps+=sel.length;selmOps+=sm.length;
     sel.forEach(o=>{if(o.keys.some(k=>MONEY.indexOf(k)>=0))bad.push(h.id+' sel/'+o.id+' has '+o.keys.filter(k=>MONEY.indexOf(k)>=0));});
-    sm.forEach(o=>{if(o.keys[0]!=='id'||o.keys.length<2||o.keys.slice(1).some(k=>MONEY.indexOf(k)<0))bad.push(h.id+' selm/'+o.id+' keys '+o.keys);
+    sm.forEach(o=>{if(o.keys[0]!=='id'||o.keys.length<2||o.keys.slice(1).some(k=>MONEY.indexOf(k)<0||OWN.indexOf(k)>=0))bad.push(h.id+' selm/'+o.id+' keys '+o.keys);
       if(!sel.some(s=>s.id===o.id))bad.push(h.id+' selm/'+o.id+' has no sel');});
+    h.ops.filter(o=>o.sub==='selmPriv').forEach(o=>{ownOps++;if(o.keys[0]!=='id'||o.keys.length<2||o.keys.slice(1).some(k=>OWN.indexOf(k)<0))bad.push(h.id+' selmPriv/'+o.id+' keys '+o.keys);});
     if(sm.length!==h.nMoney||sel.length!==h.nSel)bad.push(h.id+' counts sel '+sel.length+'/'+h.nSel+' selm '+sm.length+'/'+h.nMoney);
     if(inv.length!==h.nInv)bad.push(h.id+' inv '+inv.length+'/'+h.nInv);
     if(meta.some(o=>o.keys.indexOf('invoices')>=0))bad.push(h.id+' meta carries invoices');});
-  t('projection: no sel push carries a money key; every selm push is {id,+money keys only}; meta has no invoices ('+selOps+' sel, '+selmOps+' selm ops)',bad.length===0&&selOps>50&&selmOps>50,bad[0]);
+  t('projection: no sel push carries a money key; every selm push is {id,+what the homeowner is charged and shown}, every selmPriv push {id,+the builder\u2019s half}; meta has no invoices ('+selOps+' sel, '+selmOps+' selm, '+ownOps+' selmPriv ops)',bad.length===0&&selOps>50&&selmOps>50&&ownOps>0,bad[0]);
   const fz=J(`(function(){var seed=4632;var r=function(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
     var vals=[undefined,null,'',0,1,1250.5,-130,'cl_9','inv_3'];var bad=0,lazy=0,msg='';
     var srt=function(o){return JSON.stringify(Object.keys(o).sort().map(function(k){return [k,o[k]];}));};
     for(var i=0;i<3000;i++){var s={id:r()<.5?'f'+i:i,label:'X'+i,status:SEL_STATUS[Math.floor(r()*SEL_STATUS.length)],approved:r()<.5};
       SEL_MONEY_KEYS.forEach(function(k){var v=vals[Math.floor(r()*vals.length)];if(v!==undefined)s[k]=v;});if(r()<.3)s.note='n'+i;
-      var a=selNoMoney(s),m=selmRow(s);
+      var a=selNoMoney(s),m=selmRow(s),c=selCostRow(s);
       if(SEL_MONEY_KEYS.some(function(k){return k in a;})){bad++;msg='sel keeps money';}
-      if(m){if(m.id!==s.id||Object.keys(m).some(function(k){return k!=='id'&&SEL_MONEY_KEYS.indexOf(k)<0;})){bad++;msg='selm key '+JSON.stringify(m);}}
+      if(m){if(m.id!==s.id||Object.keys(m).some(function(k){return k!=='id'&&(SEL_MONEY_KEYS.indexOf(k)<0||/^cost/.test(k));})){bad++;msg='selm key '+JSON.stringify(m);}}
       else lazy++;
-      var want={};Object.keys(s).forEach(function(k){if(SEL_MONEY_KEYS.indexOf(k)>=0&&(s[k]==null||s[k]===''))return;want[k]=s[k];});
-      if(srt(selPutMoney(a,m))!==srt(want)){bad++;msg='round trip '+JSON.stringify(s);}}
+      var want={};Object.keys(s).forEach(function(k){if(SEL_MONEY_KEYS.indexOf(k)>=0&&(s[k]==null||s[k]===''))return;want[k]=s[k];});var u=selUnusedC(s);if(u!=null&&u!=='')want.unusedC=u;
+      if(srt(selPutMoney(selPutMoney(a,m,SELM_KEYS),c,SEL_COST_KEYS))!==srt(want)||srt(selPutMoney(selPutMoney(a,c,SEL_COST_KEYS),m,SELM_KEYS))!==srt(want)){bad++;msg='round trip '+JSON.stringify(s);}}
     return {bad:bad,lazy:lazy,msg:msg};})()`);
-  t('projection fuzz: 3000 random selections split into sel (no money) + selm (money only) and join back exactly',fz.bad===0&&fz.lazy>0,fz.msg);
-  t('the money keys are the five (price, allowance, cost, costLineId, invoicedIn) plus their three cents twins',$2("SEL_MONEY_KEYS.join()")===MONEY.join());
+  t('projection fuzz: 3000 random selections split into sel (no money) + selm + selmPriv and join back exactly, whichever half arrives first',fz.bad===0&&fz.lazy>0,fz.msg);
+  t('the money keys are the five (price, allowance, cost, costLineId, invoicedIn) plus their three cents twins and what is left of an allowance (unusedC)',$2("SEL_MONEY_KEYS.join()")===MONEY.join());
 
   /* 3 · lazy selm: a selection with no selm shows no money and leaves totals alone */
   const lz=J(`(function(){state.session={role:'builder',name:'You',auth:{uid:'uB'}};var p=state.projects.find(function(x){return x.id==='p1';});
@@ -6276,7 +6277,7 @@ await (async function(){
   t('homeowner phone: never an inv or selm write, no invoices in meta, no money on sel',who.client.inv===0&&who.client.selm===0&&!who.client.metaInv&&!who.client.selMoney,JSON.stringify(who.client));
   t('crew phone: does not listen to inv or selm and writes neither',who.crew.colls==='items,bk,crewoff,sel,logs,docs'&&who.crew.inv+who.crew.selm===0&&!who.crew.metaInv&&!who.crew.selMoney,JSON.stringify(who.crew));
   t('builder without Money (super): no costs, inv, selm or mail (2.484.0); writes none',who.super.colls==='items,bk,crewoff,sel,logs,docs'&&who.super.inv+who.super.selm===0&&!who.super.selMoney,JSON.stringify(who.super));
-  t('Money-only builder (PM): selm yes, inv no (Claude lock Q3)',who.pm.colls==='items,bk,crewoff,sel,logs,pmts,mail,costs,draws,selm,docs,invs'&&who.pm.inv===0&&who.pm.selm>0,JSON.stringify(who.pm));
+  t('Money-only builder (PM): selm yes, inv no (Claude lock Q3)',who.pm.colls==='items,bk,crewoff,sel,logs,pmts,mail,costs,draws,selmPriv,selm,docs,invs'&&who.pm.inv===0&&who.pm.selm>0,JSON.stringify(who.pm));
 
   /* 5 · a fake Firestore that applies set/merge/deleteField like the server */
   $2(`(function(){
@@ -6442,7 +6443,7 @@ await (async function(){
   await phone('uS',{role:'subs',name:'Timberline Framing',auth:{uid:'uS'}},'devS2');
   const c2=JSON.parse($2('__f2Money()'));const dC2=cmp(c2,FX.houses,C_F);
   t('money guard after the round trip, crew: same (no) figures, no money on the phone, zero writes',dC2.length===0&&noMoneyHeld().length===0&&W().length===0,dC2[0]||noMoneyHeld()[0]);
-  t('crew phone does not listen to inv or selm',J("__F.L.filter(function(l){return !l.dead&&/\\/(inv|selm)$/.test(l.path);}).length")===0);
+  t('crew phone does not listen to inv, selm or selmPriv',J("__F.L.filter(function(l){return !l.dead&&/\\/(inv|selm|selmPriv)$/.test(l.path);}).length")===0);
   await phone('uP',PM,'devP2');
   t('Money-only builder after migration: writes nothing',W().length===0,JSON.stringify(W().slice(0,2)));
   const pmM=JSON.parse($2('__f2Money(null,'+JSON.stringify(PM)+')'));
@@ -6496,7 +6497,7 @@ await (async function(){
   const srvP3=J('__F.srv');const tagOnlyP=tagOnlyOf(srvP3);
   await phone('uP',PM,'devP3');
   const pW=W();const pS=srvMoney();
-  t('PM first: moves selection money only (selm, then sel with explicit deletes); no inv, no house doc write (2.581.0: but the move of the builders’ details)',pW.length>0&&pW.every(x=>/^f2p\/(selm|sel|docs|invs)\//.test(x.path)||docClear(x)||tagOnlyP(x)||hoCopy(x)||privMove(x))&&pW.filter(x=>/\/sel\//.test(x.path)).every(x=>MONEY.every(k=>x.dels.indexOf(k)>=0))&&pS.selMoney.length===0&&pS.metaInv.length===1,JSON.stringify(pW.filter(x=>!/\/(selm|sel)\//.test(x.path)).slice(0,1))+JSON.stringify(pS));
+  t('PM first: moves selection money only (selm, then sel with explicit deletes); no inv, no house doc write (2.581.0: but the move of the builders’ details)',pW.length>0&&pW.every(x=>/^f2p\/(selm|selmPriv|sel|docs|invs)\//.test(x.path)||docClear(x)||tagOnlyP(x)||hoCopy(x)||privMove(x))&&pW.filter(x=>/\/sel\//.test(x.path)).every(x=>MONEY.every(k=>x.dels.indexOf(k)>=0))&&pS.selMoney.length===0&&pS.metaInv.length===1,JSON.stringify(pW.filter(x=>!/\/(selm|sel)\//.test(x.path)).slice(0,1))+JSON.stringify(pS));
   await phone('uB',B,'devB5');
   const pS2=srvMoney();const pInv=J("Object.keys(__F.srv.f2p.colls.inv||{}).length===__pmH.invoices.length");
   t('PM first, then the owner: invoices absorbed, meta.invoices cleared, nothing left on sel',pS2.metaInv.length===0&&pS2.selMoney.length===0&&pS2.orphan.length===0&&pInv===true&&W().every(x=>!/\/sel\//.test(x.path)),JSON.stringify(pS2));
@@ -6535,6 +6536,48 @@ await (async function(){
   t('homeowner after migration: zero writes',W().length===0);
   await phone('uS',{role:'subs',name:'Timberline Framing',auth:{uid:'uS'}},'devS3');
   t('crew after migration: house doc has no invoices, sel has no money, nothing on the phone',noMoneyHeld().length===0&&W().length===0&&J("(__F.srv.f2a.doc.meta.invoices||[]).length")===0);
+  /* 7a · 2.715.0 (Peter 12/25): the homeowner reads selm, so an item's own amount and its budget line leave it for selmPriv
+     (builders with money only). One house whose allowances cover over, under with and without a credit, right at it, and no price
+     yet, saved the 2.714.0 way: all of it in selm. */
+  {const own=()=>J(`(function(){var c=__F.srv.f2c.colls,o={selm:[],priv:{},sel:[]};Object.keys(c.selm||{}).forEach(function(k){var d=c.selm[k].data;if(['cost','costC','costLineId'].some(function(x){return x in d;}))o.selm.push(k+' '+Object.keys(d).join());});
+    Object.keys(c.selmPriv||{}).forEach(function(k){o.priv[k]=c.selmPriv[k].data;});Object.keys(c.sel||{}).forEach(function(k){if(SEL_MONEY_KEYS.some(function(m){return m in c.sel[k].data;}))o.sel.push(k);});return o;})()`);
+  const seedC=credit=>$2(`(function(){__F.srv={};var p=JSON.parse(JSON.stringify(__demo.find(function(x){return x.id==='pa';})));p.id='f2c';p.allowanceCredit=${credit};
+    var s=p.selections.slice(0,5);p.selections=s;var L=(costLines(p)[0]||{}).id;
+    var rows=[{allowance:450,cost:570.25,price:120.25,costLineId:L},{allowance:450,cost:400,price:${credit}?-50:0,costLineId:L},{allowance:1000,price:0},{price:300},{allowance:800,cost:800,price:0}];
+    s.forEach(function(x,i){SEL_MONEY_KEYS.concat(['unusedC']).forEach(function(k){delete x[k];});x.approved=false;x.status='selected';x.id=i+1;});p.invoices=[];
+    __F.seedOld(p,${JSON.stringify(MEM)},{uS:{name:'Timberline Framing'}});var c=__F.srv.f2c.colls;c.selm={};
+    s.forEach(function(x,i){c.selm[String(i+1)]={data:Object.assign({id:i+1},rows[i]),updatedAt:1791100000000,updatedBy:'devOld',updatedByUid:'uB'};});
+    window.__f2cL=L;return true;})()`);
+  const HC={role:'client',site:'f2c',auth:{uid:'uH'}};
+  const said=()=>J("[1,2,3,5].map(function(i){var p=state.projects[0];return allowanceParts(p.selections.find(function(s){return s.id===i;}),p).join(' · ');})");
+  const heldOwn=()=>J("state.projects[0].selections.filter(function(s){return ['cost','costC','costLineId'].some(function(k){return k in s;});}).length");
+  for(const credit of [true,false]){const tag=credit?' (unused allowance credited)':' (unused allowance not credited)';
+    const WANT=['Allowance $450.00 · price $570.25 · $120.25 over','Allowance $450.00 · price $400.00 · '+(credit?'$50.00 credit':'$50.00 under, no credit'),'Allowance $1,000.00 · no price yet','Allowance $800.00 · price $800.00 · nothing extra'];
+    seedC(credit);await phone('uH',HC,'devHc1');
+    t('selm split: a homeowner who opens first sees every allowance, what was spent and the difference, holds none of the builder\u2019s half, writes nothing'+tag,JSON.stringify(said())===JSON.stringify(WANT)&&heldOwn()===0&&W().length===0,JSON.stringify([said(),heldOwn(),W().length]));
+    await phone('uB',B,'devBc1');const o1=own();
+    t('selm split: after the builder opens it, no selm record the homeowner reads has a cost, costC or costLineId key'+tag,o1.selm.length===0&&o1.sel.length===0&&J("Object.keys(__F.srv.f2c.colls.selm).length")===5,JSON.stringify(o1));
+    t('selm split: they are in selmPriv, exactly, each written before its selm drops it'+tag,JSON.stringify(o1.priv)===JSON.stringify({1:{id:1,cost:570.25,costLineId:J('__f2cL')},2:{id:2,cost:400,costLineId:J('__f2cL')},5:{id:5,cost:800}})
+      &&W().every((x,i,a)=>!/\/selmPriv\//.test(x.path)||a.findIndex(y=>y.path===x.path.replace('selmPriv','selm'))>i),JSON.stringify(o1.priv)+' '+W().map(x=>x.path).join());
+    await phone('uB',B,'devBc2');
+    const bl=J("(function(){var p=state.projects[0];return {r:allowanceRollup(p,__f2cL),m:costLineMargin(p,__f2cL).price,c:p.selections.map(function(s){return s.cost==null?null:s.cost;})};})()");
+    t('selm split: a new builder phone reads it all back (amounts, budget line, margin) and writes nothing'+tag,JSON.stringify(bl)===JSON.stringify({r:{n:2,allowance:900,used:970.25},m:970.25,c:[570.25,400,null,null,800]})&&JSON.stringify(said())===JSON.stringify(WANT)&&W().length===0,JSON.stringify(bl)+' '+W().map(x=>x.path).join());
+    /* the builder prices the unpriced one and clears another, on the real sheet */
+    $2("state.activeId='f2c';openEditSel(3);document.getElementById('selCost').value='640.10';document.getElementById('selLine').value=__f2cL;saveSel();openEditSel(1);document.getElementById('selCost').value='';saveSel();Sync._pushOne(state.projects[0]);true");await settle();
+    const o2=own();
+    t('selm split: a price saved on the selection sheet goes up the same way, and a cleared one leaves the server'+tag,o2.selm.length===0&&JSON.stringify(o2.priv[3])===JSON.stringify({id:3,cost:640.1,costLineId:J('__f2cL'),costC:64010})&&!('cost' in (o2.priv[1]||{}))&&J("!('unusedC' in __F.srv.f2c.colls.selm['1'].data)&&__F.srv.f2c.colls.selm['3'].data.unusedC")===35990,JSON.stringify(o2)+J('JSON.stringify(__F.srv.f2c.colls.selm)'));
+    await phone('uH',HC,'devHc2');
+    WANT[0]='Allowance $450.00 · no price yet';WANT[2]='Allowance $1,000.00 · price $640.10 · '+(credit?'$359.90 credit':'$359.90 under, no credit');
+    t('selm split: the homeowner sees the new amounts, still without the builder\u2019s half, and does not listen for it'+tag,JSON.stringify(said())===JSON.stringify(WANT)&&heldOwn()===0&&W().length===0&&J("__F.L.filter(function(l){return !l.dead&&/\\/selmPriv$/.test(l.path);}).length")===0,JSON.stringify([said(),heldOwn()]));}
+  /* the new record does not save (refused): the old copy of the amount stays where it is until it does */
+  seedC(true);$2("__F.refuse=function(path){return /\\/selmPriv\\//.test(path)?'permission-denied':null;};true");await phone('uB',B,'devBc4');
+  {const n=own();$2("__F.refuse=null;true");await phone('uB',B,'devBc5');const y=own();
+    t('selm split: if the builder\u2019s half cannot be saved, selm keeps its copy; the next try moves it',n.selm.length===3&&Object.keys(n.priv).length===0&&y.selm.length===0&&Object.keys(y.priv).join()==='1,2,5'&&y.priv[1].cost===570.25,JSON.stringify([n,y]));}
+  await phone('uB',B,'devBc3');
+  $2("(function(){var p=state.projects[0];p.selections=p.selections.filter(function(x){return x.id!==2;});Sync._pushOne(p);return true;})()");await settle();
+  {const dp=W().map(x=>x.kind+' '+x.path);t('selm split: deleting a selection deletes both halves of its money before it',dp.indexOf('del f2c/selmPriv/2')>=0&&dp.indexOf('del f2c/selm/2')>=0&&dp.indexOf('del f2c/sel/2')>Math.max(dp.indexOf('del f2c/selm/2'),dp.indexOf('del f2c/selmPriv/2')),dp.join());}
+  await phone('uX',SUP,'devXc1');
+  t('selm split: a builder without Money does not listen for it and holds none of it',heldOwn()===0&&J("__F.L.filter(function(l){return !l.dead&&/\\/selmPriv$/.test(l.path);}).length")===0&&W().length===0);}
   /* 7b · F-1 (R2 live): the builder's own upgraded phone has a house edit waiting
      on a house that still holds meta.invoices. R2 refuses any house write that
      leaves invoices there. 2.464.0 sends the invoices to inv first, then the
@@ -7169,7 +7212,7 @@ await (async function(){
       o.own=run({role:'builder',name:'Olly',rpRole:'owner',auth:{uid:'uO'}},{uO:{rpRole:'owner'},uT:{rpRole:'pm'}});
       o.ownFlag=run({role:'builder',name:'Olly',rpRole:'',auth:{uid:'uO'}},{uO:{owner:true},uT:{rpRole:'pm'}});
     }finally{state.session=ss;state.projects=sp;}return o;})()`);
-  const TMC=['costs','selm','pmts','mail','inv'];
+  const TMC=['costs','selm','selmPriv','pmts','mail','inv'];
   t('2.486.0: a builder with empty hatRole, rpRole pm and no gates gets no money listeners and no money UI',TMC.every(function(c){return TM.team.colls.indexOf(c)<0;})&&!TM.team.job&&!TM.team.co&&TM.team.blind&&TM.team.selHid&&TM.team.invHid&&!TM.team.owner&&TM.team.field,JSON.stringify(TM.team));
   t('2.486.0: a builder gated on the house entry gets money',TMC.every(function(c){return TM.gated.colls.indexOf(c)>=0;})&&TM.gated.job&&TM.gated.co&&!TM.gated.blind,JSON.stringify(TM.gated));
   t('2.486.0: the owner (rpRole owner or owner flag) is unchanged',[TM.own,TM.ownFlag].every(function(x){return x.owner&&x.job&&x.co&&!x.blind&&TMC.every(function(c){return x.colls.indexOf(c)>=0;});}),JSON.stringify([TM.own,TM.ownFlag]));
@@ -10883,7 +10926,7 @@ await (async function(){
   /* S1: the house write (the only phone write of members) never adds a crew or homeowner and never changes a role the
      server holds; people leaving and a teammate joining go up as two writes (the rules cannot tell what an added entry is
      when entries also left). Run on the real Sync._pushOne with a recording database. */
-  const s1run=async(cloud,shMem,local)=>{
+  const s1run=async(cloud,shMem,local,ses)=>{
     $(`(function(){var K=window.__s1={W:[],keep:{db:Sync.db,ready:Sync.ready,can:Sync._canPush,mode:Sync.mode,kind:Sync.authKind,dev:Sync.deviceId,uid:Sync.uid,fb:window.firebase,cm:Sync._cloudMembers['s1h'],sh:Sync._shadow['s1h']}};
       var DEL={__s1del:1};window.firebase=Object.assign({},window.firebase||{},{firestore:{FieldValue:{delete:function(){return DEL;},serverTimestamp:function(){return {__ts:1};}}}});
       var show=function(d){return JSON.parse(JSON.stringify(d,function(k,v){return (v&&typeof v==='object'&&(v.__s1del||(v.constructor&&/FieldValue/.test(v.constructor.name))))?'<del>':v;}));};
@@ -10893,7 +10936,7 @@ await (async function(){
       Sync.ready=function(){return true;};Sync._canPush=function(){return true;};Sync.mode='live';Sync.authKind='account';Sync.deviceId='devS1';Sync.uid='uB';
       Sync._cloudMembers['s1h']=${JSON.stringify(cloud)};Sync._shadow['s1h']={meta:'',colls:{},mem:${JSON.stringify(shMem)}};
       window.__s1p={id:'s1h',street:'S1 St',name:'S1 St',items:[],logs:[],bookings:[],selections:[],payments:[],docs:[],invites:[],subs:[],members:${JSON.stringify(local)},memberInfo:{}};
-      state.session=${BUILD};return true;})()`);
+      state.session=${ses||BUILD};return true;})()`);
     await $("Sync._pushOne(window.__s1p).then(function(){return true;},function(e){window.__s1.err=String(e&&e.message);return true;})");
     const out=J("{W:__s1.W.filter(function(w){return w.path==='sites/s1h';}).map(function(w){return {members:w.d.members,memberUids:w.d.memberUids};}),err:__s1.err||null}");
     $(`(function(){var k=__s1.keep;Sync.db=k.db;Sync.ready=k.ready;Sync._canPush=k.can;Sync.mode=k.mode;Sync.authKind=k.kind;Sync.deviceId=k.dev;Sync.uid=k.uid;window.firebase=k.fb;
@@ -10910,6 +10953,11 @@ await (async function(){
     &&JSON.stringify(a2.W[0].memberUids)==='["uB","uH"]'&&a2.W[1].members.uT==='builder'&&a2.W[1].members.uS==='<del>',JSON.stringify(a2));
   const a3=await s1run(SRV,SRV,{uB:'builder',uS:'sub'});
   t('S1: the homeowner leaving alone is one write, as before',a3.W.length===1&&a3.W[0].members.uH==='<del>'&&JSON.stringify(a3.W[0].memberUids)==='["uB","uS"]',JSON.stringify(a3));
+  /* the owner stamp (a new house goes up with its builder on it) is for a builder session only */
+  const a4=await s1run({},{},{},HOME),a5=await s1run({},{},{});
+  const stamped=a=>a.W.some(w=>Object.values(w.members||{}).indexOf('builder')>=0||(w.memberUids||[]).length>0);
+  t('S1: a homeowner write never stamps the homeowner as builder',!a4.err&&!stamped(a4),JSON.stringify(a4));
+  t('S1: a builder write to a new house still stamps the builder',!a5.err&&a5.W.length===1&&a5.W[0].members.uB==='builder',JSON.stringify(a5));
   /* the teammate roster never turns a crew or homeowner into a builder (ensureTeam), the same as the server's claim */
   const et=J(`(function(){var keep=state.projects;try{state.projects=[{id:'e1',members:{uB:'builder',uT:'builder'},memberInfo:{uT:{name:'Pat'}}},{id:'e2',members:{uB:'builder',uT:'sub'},memberInfo:{}},{id:'e3',members:{uB:'builder'},memberInfo:{}}];
       var r=state.projects.map(function(p){ensureTeam(p);return p.members.uT||null;});return r;}finally{state.projects=keep;}})()`);
@@ -14088,6 +14136,15 @@ await (async function(){
   t('crew item sheet: no dollar amount, and saving it never rewrites the builder words',!MONEY.test(rv)&&/\[removed\]/.test(rv)&&$("P().items.find(x=>x.id===9002).cap")==='paid 300 dollars cash',rv);
   $("bkSubModify('p2','v2bk')");const nv=el('bkNote').value;$("bkSave()");
   t('crew proposing dates: the note shows no amount and the builder note is kept as typed',!MONEY.test(nv)&&$("state.projects.find(x=>x.id==='p2').bookings[0].note")==='bid was $4,800.00',nv);
+  /* 2.715.0: the rules refuse a booking note over 500 letters (#548), so the box stops there and so does the save */
+  {const bnote=()=>$("state.projects.find(x=>x.id==='p2').bookings[0].note"),put=n=>{el('bkNote').value='x'.repeat(n);};
+    t('the booking note box takes at most 500 letters',el('bkNote').maxLength===500,el('bkNote').maxLength);
+    $("bkSubModify('p2','v2bk')");put(620);$("bkSave()");
+    t('a crew\u2019s longer note (voice, paste by the app) is saved at 500, so the rules take it',bnote().length===500,bnote().length);
+    $("bkSubModify('p2','v2bk')");put(500);$("bkSave()");t('exactly 500 letters is kept whole',bnote()==='x'.repeat(500));
+    asBuilder();$("openBk('p2|v2bk')");put(620);$("bkSave();if(document.getElementById('confirmScrim').classList.contains('show'))ocConfirm()");
+    t('the builder\u2019s booking note stops at 500 too',bnote().length===500&&$("state.projects.find(x=>x.id==='p2').bookings[0].status")==='pending',bnote().length);
+    $("state.projects.find(x=>x.id==='p2').bookings[0].note='bid was $4,800.00'");asSub('Timberline Framing');}
 
   /* 3 · the builder is told while typing */
   asBuilder();$("state.activeId='p2'");

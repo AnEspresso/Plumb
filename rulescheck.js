@@ -157,8 +157,10 @@ function signPlumb(d, site, nSigned, tamper) {
    app writes a record ({data, updatedAt, updatedBy}). */
 const INV_DOC = (over) => ({ data: Object.assign({ id: 'inv_r1', num: 3, status: 'sent', amount: 18500, total: 18500,
   lines: [{ label: 'Draw 3: framing', amount: 18500 }] }, over || {}), updatedAt: 1, updatedBy: 'dev-builder' });
-const SELM_DOC = (over) => ({ data: Object.assign({ selId: 's9a', price: 850, allowance: 1200, cost: 640,
-  costLineId: 'cl_plumb_fix', invoicedIn: 'inv_r1' }, over || {}), updatedAt: 1, updatedBy: 'dev-builder' });
+const SELM_DOC = (over) => ({ data: Object.assign({ selId: 's9a', price: 850, allowance: 1200, unusedC: 56000,
+  invoicedIn: 'inv_r1' }, over || {}), updatedAt: 1, updatedBy: 'dev-builder' });
+/* Peter 12/25: the builder's half of a selection's money, sites/{id}/selmPriv/{selId}. The homeowner reads selm, so it is not there. */
+const SELP_DOC = (over) => ({ data: Object.assign({ id: 's9a', cost: 640, costLineId: 'cl_plumb_fix' }, over || {}), updatedAt: 1, updatedBy: 'dev-builder' });
 
 /* Rules A2: what 2.481.0 writes beside data on every money record (the sync's Sync._stamp). */
 const A2V = '2.481.0';
@@ -817,6 +819,42 @@ async function main() {
     await INV(`${c}: other house's builder DENIED write`, setDoc(at(db.otherBuilder, 'liveA', 'n7'), mk()), false);
     await INV(`${c}: unauth DENIED read`, getDoc(at(db.unauth, 'liveA')), false);
   }
+  /* ══════════ Peter 12/25: the builder's half of a selection's money (selmPriv) ══════════
+     What an item costs against its allowance (cost, costC) and its budget line (costLineId) are the builder's. selm is read by
+     the homeowner, so a selm write that carries any of them is refused, and selmPriv is read and written only by a builder
+     with money, with those keys and no other. */
+  {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      for (const site of ['liveA', 'liveGate', 'liveGateJ']) await setDoc(doc(ctx.firestore(), `sites/${site}/selmPriv/s9a`), SELP_DOC());
+    });
+    const at = (d, site, id) => doc(d, `sites/${site}/selmPriv/${id || 's9a'}`);
+    const own = (uid, over) => Object.assign(SELP_DOC(over), A2S(uid));
+    for (const [k, v] of [['cost', 640], ['cost', null], ['costC', 64000], ['costLineId', 'cl_x']]) {
+      await INV_RULE(`selm split: builder creates selm with ${k} (${v}) - DENIED`,
+        setDoc(doc(db.builder, `sites/liveA/selm/sp_${k}`), Object.assign(SELM_DOC({ [k]: v }), A2S(U.builder))));
+      await INV_RULE(`selm split: builder updates selm with ${k} (${v}) - DENIED`,
+        setDoc(doc(db.builder, 'sites/liveA/selm/s9a'), Object.assign(SELM_DOC({ [k]: v }), A2S(U.builder))));
+    }
+    await INV('selm split: builder replaces selm with what the homeowner is charged and shown - ALLOWED',
+      setDoc(doc(db.builder, 'sites/liveA/selm/s9a'), Object.assign(SELM_DOC(), A2S(U.builder))), true);
+    await INV('selm split: homeowner still reads selm', getDoc(doc(db.client, 'sites/liveA/selm/s9a')), true);
+    await INV('selmPriv: builder (owner) reads and lists', Promise.all([getDoc(at(db.builder, 'liveA')), getDocs(collection(db.builder, 'sites/liveA/selmPriv'))]), true);
+    await INV('selmPriv: builder (owner) creates', setDoc(at(db.builder, 'liveA', 'n1'), own(U.builder, { id: 'n1', costC: 64000 })), true);
+    await INV('selmPriv: builder (owner) updates', setDoc(at(db.builder, 'liveA', 'n1'), own(U.builder, { id: 'n1', cost: 700 })), true);
+    await INV('selmPriv: builder (owner) deletes', deleteDoc(at(db.builder, 'liveA', 'n1')), true);
+    await INV('selmPriv: builder with moneyJob reads and writes', Promise.all([getDoc(at(db.builder2, 'liveGateJ')), setDoc(at(db.builder2, 'liveGateJ', 'n2'), own(U.builder2))]), true);
+    await INV_RULE('selmPriv: a key that is not the builder half (price) - DENIED', setDoc(at(db.builder, 'liveA', 'n3'), own(U.builder, { price: 850 })));
+    await INV_RULE('selmPriv: a write with no person or server time on it - DENIED', setDoc(at(db.builder, 'liveA', 'n4'), SELP_DOC()));
+    for (const [who, d, uid, site] of [['homeowner', db.client, U.client, 'liveA'], ['crew', db.sub, U.sub, 'liveA'], ['builder without the money gate', db.builder2, U.builder2, 'liveGate'],
+      ['stranger', db.stranger, U.stranger, 'liveA'], ['other house\'s builder', db.otherBuilder, U.otherBuilder, 'liveA']]) {
+      await INV(`selmPriv: ${who} DENIED read`, getDoc(at(d, site)), false);
+      await INV(`selmPriv: ${who} DENIED list`, getDocs(collection(d, `sites/${site}/selmPriv`)), false);
+      await INV(`selmPriv: ${who} DENIED create`, setDoc(at(d, site, 'n5'), own(uid || 'x')), false);
+      await INV(`selmPriv: ${who} DENIED update`, setDoc(at(d, site), own(uid || 'x', { cost: 1 })), false);
+      await INV(`selmPriv: ${who} DENIED delete`, deleteDoc(at(d, site)), false);
+    }
+    await INV('selmPriv: signed out DENIED read', getDoc(at(db.unauth, 'liveA')), false);
+  }
   /* ══════════ 2.529.0 SIMPLE DRAWS: payment stages (draws) ══════════
      One record per stage, {data, updatedAt, updatedBy} plus the money stamp (byUid, at, appV, tappedAt). Only a builder who
      passes moneyOk() reads or writes them; crews, the homeowner and strangers get nothing. Amount is whole cents, above zero.
@@ -945,8 +983,8 @@ async function main() {
   await INV('step 1: builder writes an invoice with totalC, line amountC, payment amountC and the stamp - ALLOWED',
     setDoc(doc(db.builder, 'sites/liveA/inv/inv_c1'), twinDoc({ id: 'inv_c1', status: 'draft', total: 5.86, totalC: 586,
       items: [{ label: 'a', amount: 5.86, amountC: 586 }], payments: [{ id: 'pm_1', amount: 1, amountC: 100 }] })), true);
-  await INV('step 1: builder writes selm with priceC, allowanceC, costC and the stamp - ALLOWED',
-    setDoc(doc(db.builder, 'sites/liveA/selm/s9a'), twinDoc({ id: 's9a', price: 850, priceC: 85000, allowance: 1200, allowanceC: 120000, cost: 640, costC: 64000 }), { merge: true }), true);
+  await INV('step 1: builder writes selm with priceC, allowanceC and the stamp - ALLOWED',
+    setDoc(doc(db.builder, 'sites/liveA/selm/s9a'), twinDoc({ id: 's9a', price: 850, priceC: 85000, allowance: 1200, allowanceC: 120000 }), { merge: true }), true);
   await INV('step 1: builder writes a payment (pmts) with amountC and the stamp - ALLOWED',
     setDoc(doc(db.builder, 'sites/liveA/pmts/pm_c1'), twinDoc({ id: 'pm_c1', label: 'Deposit', amount: 2000, amountC: 200000 })), true);
   await INV('step 1: builder writes a cost with amountC, budgetC and the stamp - ALLOWED',
@@ -2892,7 +2930,7 @@ async function main() {
     const draft7 = (over) => Object.assign({ id: 'inv_d1', title: 'Next draw', items: [], total: 0, status: 'draft' }, over || {});
     const stage7 = (over) => Object.assign({ id: 'dr_b', order: 1, title: 'Framing', amountC: 85000, note: '', status: 'billed',
       invoiceId: 'inv_v1', billedAt: 1 }, over || {});
-    const selm7 = (over) => Object.assign({ selId: 'k1', price: 850, allowance: 1200, cost: 640, costLineId: 'cl_tile', invoicedIn: 'inv_v1' }, over || {});
+    const selm7 = (over) => Object.assign({ selId: 'k1', price: 850, allowance: 1200, unusedC: 56000, invoicedIn: 'inv_v1' }, over || {});
     const loose7 = (over) => Object.assign({ id: 'pm_l1', label: 'Deposit', amount: 2000, amountC: 200000, date: '2031-06-03' }, over || {});
     const P1 = { id: 'pm_1', amount: 5000, amountC: 500000, date: '2031-06-03', note: 'Check 1042' };
     const P2 = { id: 'pm_2', amount: 13500, amountC: 1350000, date: '2031-06-04', note: '' };
