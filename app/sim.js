@@ -2124,7 +2124,7 @@ t('the crew bookings listener uses crewBkName', SRC.split('_attachColls(sid){')[
 t('saving one house does not upload the book', SRC.split('function queueSync')[1].slice(0,1200).indexOf('_syncDirty')>=0&&SRC.split('function queueSync')[1].slice(0,1200).indexOf('_pushOne')>=0);
 t('homeowner hat survives sign out', SRC.indexOf('function laSaveHat')>=0&&SRC.indexOf("localStorage.getItem('plumb.hats')")>=0&&SRC.split('function liveSignOut')[1].slice(0,700).indexOf('plumb.hats')<0);
 t('joined invites are stamped back onto the house', SRC.indexOf('function backfillJoinedInvites')>=0&&SRC.split('function backfillMemberships')[1].slice(0,500).indexOf('backfillJoinedInvites')>=0);
-t('a homeowner write does not stamp them builder', SRC.split('async _pushOne')[1].slice(0,4200).indexOf("sessRole==='builder'&&!mem[myUid]")>=0);   /* 2.510.0: window widened for the per-save refusal guard */
+t('a homeowner write does not stamp them builder', $("String(Sync._pushOne)").indexOf("sessRole==='builder'&&!mem[myUid]")>=0);   /* the whole method, not a count of characters: a line added above the stamp must not fail this. What the write does is checked under S1 */
 t('homeowner listens stay homeowner', SRC.split('function siteRoleFor')[1].slice(0,400).indexOf("if(r==='client')return 'client'")>=0);
 t('homeowner settings hide company', SRC.split('function renderSettings')[1].slice(0,500).indexOf("hat!=='client'")>=0);
 t('selections keep the house', SRC.indexOf('let _clientHold=null')>=0&&SRC.indexOf('function clientRetryHouse')>=0);
@@ -10926,7 +10926,7 @@ await (async function(){
   /* S1: the house write (the only phone write of members) never adds a crew or homeowner and never changes a role the
      server holds; people leaving and a teammate joining go up as two writes (the rules cannot tell what an added entry is
      when entries also left). Run on the real Sync._pushOne with a recording database. */
-  const s1run=async(cloud,shMem,local)=>{
+  const s1run=async(cloud,shMem,local,ses)=>{
     $(`(function(){var K=window.__s1={W:[],keep:{db:Sync.db,ready:Sync.ready,can:Sync._canPush,mode:Sync.mode,kind:Sync.authKind,dev:Sync.deviceId,uid:Sync.uid,fb:window.firebase,cm:Sync._cloudMembers['s1h'],sh:Sync._shadow['s1h']}};
       var DEL={__s1del:1};window.firebase=Object.assign({},window.firebase||{},{firestore:{FieldValue:{delete:function(){return DEL;},serverTimestamp:function(){return {__ts:1};}}}});
       var show=function(d){return JSON.parse(JSON.stringify(d,function(k,v){return (v&&typeof v==='object'&&(v.__s1del||(v.constructor&&/FieldValue/.test(v.constructor.name))))?'<del>':v;}));};
@@ -10936,7 +10936,7 @@ await (async function(){
       Sync.ready=function(){return true;};Sync._canPush=function(){return true;};Sync.mode='live';Sync.authKind='account';Sync.deviceId='devS1';Sync.uid='uB';
       Sync._cloudMembers['s1h']=${JSON.stringify(cloud)};Sync._shadow['s1h']={meta:'',colls:{},mem:${JSON.stringify(shMem)}};
       window.__s1p={id:'s1h',street:'S1 St',name:'S1 St',items:[],logs:[],bookings:[],selections:[],payments:[],docs:[],invites:[],subs:[],members:${JSON.stringify(local)},memberInfo:{}};
-      state.session=${BUILD};return true;})()`);
+      state.session=${ses||BUILD};return true;})()`);
     await $("Sync._pushOne(window.__s1p).then(function(){return true;},function(e){window.__s1.err=String(e&&e.message);return true;})");
     const out=J("{W:__s1.W.filter(function(w){return w.path==='sites/s1h';}).map(function(w){return {members:w.d.members,memberUids:w.d.memberUids};}),err:__s1.err||null}");
     $(`(function(){var k=__s1.keep;Sync.db=k.db;Sync.ready=k.ready;Sync._canPush=k.can;Sync.mode=k.mode;Sync.authKind=k.kind;Sync.deviceId=k.dev;Sync.uid=k.uid;window.firebase=k.fb;
@@ -10953,6 +10953,11 @@ await (async function(){
     &&JSON.stringify(a2.W[0].memberUids)==='["uB","uH"]'&&a2.W[1].members.uT==='builder'&&a2.W[1].members.uS==='<del>',JSON.stringify(a2));
   const a3=await s1run(SRV,SRV,{uB:'builder',uS:'sub'});
   t('S1: the homeowner leaving alone is one write, as before',a3.W.length===1&&a3.W[0].members.uH==='<del>'&&JSON.stringify(a3.W[0].memberUids)==='["uB","uS"]',JSON.stringify(a3));
+  /* the owner stamp (a new house goes up with its builder on it) is for a builder session only */
+  const a4=await s1run({},{},{},HOME),a5=await s1run({},{},{});
+  const stamped=a=>a.W.some(w=>Object.values(w.members||{}).indexOf('builder')>=0||(w.memberUids||[]).length>0);
+  t('S1: a homeowner write never stamps the homeowner as builder',!a4.err&&!stamped(a4),JSON.stringify(a4));
+  t('S1: a builder write to a new house still stamps the builder',!a5.err&&a5.W.length===1&&a5.W[0].members.uB==='builder',JSON.stringify(a5));
   /* the teammate roster never turns a crew or homeowner into a builder (ensureTeam), the same as the server's claim */
   const et=J(`(function(){var keep=state.projects;try{state.projects=[{id:'e1',members:{uB:'builder',uT:'builder'},memberInfo:{uT:{name:'Pat'}}},{id:'e2',members:{uB:'builder',uT:'sub'},memberInfo:{}},{id:'e3',members:{uB:'builder'},memberInfo:{}}];
       var r=state.projects.map(function(p){ensureTeam(p);return p.members.uT||null;});return r;}finally{state.projects=keep;}})()`);
