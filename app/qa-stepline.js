@@ -37,7 +37,21 @@ async function stableShot(page,clip){
 /* a tracker that moves between the two shots (a late re-render or scroll) is measured again, up to 4 times; only then does it fail */
 async function checkTrack(page,n,label){
   let r=null;
-  for(let i=0;i<4;i++){r=await checkTrackOnce(page,n,label);if(!r||!r.moved)return r;await wait(400);}
+  for(let i=0;i<4;i++){r=await checkTrackOnce(page,n,label);if(r)r.tries=i+1;if(!r||!r.moved)return r;await wait(400);}
+  return r;
+}
+/* The check on the check: 66px above the page folds away at the worst moment, after both shots and before the circles are
+   read (the shots are being decoded). That is what the one-time switch-house tip did to main in run 51848330267: the circles
+   were read 66px from where the picture was taken, and the line was blamed. The tracker must be measured again instead. */
+async function checkTrackMoved(page,n,label){
+  await page.evaluate(()=>{
+    const gap=document.createElement('div');gap.id='__qaGap';gap.style.cssText='flex:0 0 auto;height:66px';
+    const m=document.querySelector('main');m.parentNode.insertBefore(gap,m);
+    const P=HTMLImageElement.prototype,decode=P.decode;
+    P.decode=function(){P.decode=decode;gap.remove();return decode.call(this);};
+  });
+  const r=await checkTrack(page,n,label);
+  if(r)r.folded=await page.evaluate(()=>!document.getElementById('__qaGap'));
   return r;
 }
 async function checkTrackOnce(page,n,label){
@@ -58,9 +72,10 @@ async function checkTrackOnce(page,n,label){
   if(!box)return null;
   /* wait until the tracker stops moving (scroll restore, the view's rise animation), then shoot exactly there.
      The position carries every frame's scroll offset too, so a frame that scrolls (even back to where it was) counts as a move. */
-  const rectOf=()=>page.evaluate(({n})=>{const t=[...document.querySelectorAll('.tl')].filter(e=>e.offsetParent)[n];const r=t.getBoundingClientRect();
+  await page.evaluate(()=>{window.__qaWhere=n=>{const t=[...document.querySelectorAll('.tl')].filter(e=>e.offsetParent)[n];if(!t)return 'gone';const r=t.getBoundingClientRect();
     const sc=[];for(let p=t.parentElement;p;p=p.parentElement)if(p.scrollTop||p.scrollLeft)sc.push((p.id||p.className||p.tagName)+':'+p.scrollLeft+'/'+p.scrollTop);
-    return [r.left,r.top,r.width,r.height].join(',')+' scroll '+sc.join(' ');},{n});
+    return [r.left,r.top,r.width,r.height].join(',')+' scroll '+sc.join(' ');};});
+  const rectOf=()=>page.evaluate(({n})=>window.__qaWhere(n),{n});
   let last=await rectOf();
   for(let i=0;i<30;i++){await wait(120);const now=await rectOf();if(now===last)break;last=now;}
   const [L,T,W,H]=last.split(' ')[0].split(',').map(Number);
@@ -69,11 +84,14 @@ async function checkTrackOnce(page,n,label){
   await setStyle(page,'__qaLineOff',LINE_OFF);await wait(80);
   const off=await stableShot(page,clip);
   await setStyle(page,'__qaLineOff','');await wait(40);
-  const after=await rectOf();
-  if(after!==last)return {label,moved:last+' -> '+after,circles:[],lines:[],kinds:{done:0,cur:0,up:0}};
-  return page.evaluate(async({n,clip,on,off,label})=>{
+  return page.evaluate(async({n,clip,on,off,label,last})=>{
     const load=async s=>{const im=new Image();im.src='data:image/png;base64,'+s;await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);return {w:c.width,h:c.height,d:g.getImageData(0,0,c.width,c.height).data};};
     const A=await load(on),B=await load(off);const k=A.w/clip.width;
+    /* Is the tracker still where it was shot? Asked here, after the last await: from this line on nothing else can run in the
+       page, so the circles and the hit-test below are read at the very place the picture shows. Asked in a call of its own
+       before the shots were decoded, it left a gap for the page to move in (main, run 51848330267). Keep awaits above it. */
+    const now=window.__qaWhere(n);
+    if(now!==last)return {label,moved:last+' -> '+now,circles:[],lines:[],kinds:{done:0,cur:0,up:0}};
     const px=(I,x,y)=>{x=Math.round(x);y=Math.round(y);const o=(y*I.w+x)*4;return [I.d[o],I.d[o+1],I.d[o+2]];};
     const dist=(p,q)=>Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])+Math.abs(p[2]-q[2]);
     const rgb=s=>{const m=String(s).match(/[\d.]+/g)||[0,0,0];return [+m[0],+m[1],+m[2]];};
@@ -112,7 +130,7 @@ async function checkTrackOnce(page,n,label){
       for(const [c0,c1] of cols)for(let x=Math.max(0,c0);x<=c1;x++)for(let y=0;y<A.h;y++){if(band(y)&&dist(px(A,x,y),px(B,x,y))>24){stray++;break;}}
       out.strayCols=stray;}
     return out;
-  },{n,clip,on,off,label});
+  },{n,clip,on,off,label,last});
 }
 
 async function stepLineCheck(page,opts){
@@ -141,6 +159,9 @@ async function stepLineCheck(page,opts){
     for(let n=0;n<2;n++){const r=await checkTrack(page,n,'Selections tracker '+(n+1)+' ('+mode+')');if(r)all.push(r);}
   }
   await setStyle(page,'__qaOwnLayer','');
+  const mv=await checkTrackMoved(page,1,'Selections tracker 2 (the page moves while it is measured)');
+  add('step line: a tracker that moves after the shots is measured again',mv&&mv.folded&&mv.tries>1&&!mv.moved,JSON.stringify(mv&&{folded:mv.folded,tries:mv.tries,moved:mv.moved}));
+  if(mv)all.push(mv);
   /* the homeowner page shows the same tracker read-only (body.shell), with the current step's label under it */
   await ev("demoRole('client')");await wait(900);await shut();await ev("clientGo('specs')");await wait(700);await shut();
   for(const mode of ['as built','every step on its own layer']){
