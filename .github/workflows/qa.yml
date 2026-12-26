@@ -29,9 +29,11 @@ name: SitePlumb QA
 #   engines - the gate, under the name of the old single job. It passes only when
 #             every lane job passed, every lane ran and the checks add up
 #             (scripts/engineGate.js). Blocking: failures gate.
-# * Pixel baselines: the runner has no qa-baseline/ directory, so qa.js
-#   auto-blesses on each run there - pixel regression stays a local-ritual
-#   feature; every other qa.js check is fully active in CI.
+# * Pixel baselines: app/qa-baseline/ commits some of the pictures (the cost report,
+#   the guest packet, the packet in Spanish and a few more). qa.js compares each of
+#   those on the runner and fails past 0.6% of pixels changed. A picture with no
+#   committed baseline is blessed on the run and cannot fail. A Claude run compares
+#   the committed ones before the push too (npm run guard, on a runner only).
 
 on:
   push:
