@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.728.0 - House cards rise in once when All houses opens';
+const SIM_VERSION='2.729.0 - Keep a waiting photo on the upload list when the photo store cannot open (S7)';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -9705,6 +9705,44 @@ const s1move=await s1run(`
   await x.wait(function(){return !CloudFiles._flushing&&!x.ids().length;});
   o.srv=Object.keys(x.srv);o.aud=P().items.find(function(i){return i.photoId==='phM1';}).photoAud;o.end=x.ids();`);
 t('S1: a photo whose folder changed while it was on its way moves to the new folder, with no copy left in the old one',!s1move.err&&JSON.stringify(s1move.q)==='[["photos","live/sites/bsA/photos-team/phM1",false]]'&&JSON.stringify(s1move.srv)==='["live/sites/bsA/photos/phM1"]'&&s1move.aud==='all'&&s1move.end.length===0,JSON.stringify(s1move));
+/* ── S7 (iPhone offline and sync audit 12/25): the photo store fails to open once, or closes after time in the background ──
+   Before, a failed open was ignored at start-up, idbGet then answered "no photo", and the upload pass took that as gone and
+   dropped the waiting photo from the list for good. Now a store that is not open is "try later", and only a read of an open
+   store that finds nothing drops an entry. The store opens again by itself, and the photo goes up when it does.
+   The open stand-in fails the first open it is asked for (when fail is set), then hands out a connection to the same saved photos.
+   A connection that has been closed throws InvalidStateError on every transaction, the way a real one does. */
+const s7setup=`var fake=x.keep.s7||(x.keep.s7=db),conns=[];x.opens=0;x.conns=conns;
+  x.conn=function(){var c={closed:false,closes:0,transaction:function(n,m){if(c.closed){var er=new Error('The database connection is closing.');er.name='InvalidStateError';throw er;}return fake.transaction(n,m);},close:function(){c.closed=true;c.closes++;}};conns.push(c);return c;};
+  x.open=function(fail){x.keep.idx=x.keep.idx||window.indexedDB;window.indexedDB={open:function(){x.opens++;var r={},bad=fail&&x.opens===1;setTimeout(function(){if(bad){r.error=new Error('UnknownError');if(r.onerror)r.onerror();return;}r.result=x.conn();if(r.onsuccess)r.onsuccess({target:r});},0);return r;}};};`;
+const s7fail=await s1run(`${s7setup}
+  x.open(true);db=null;try{db=await idb();o.opened=true;}catch(e){o.opened=false;}   /* start-up: the store fails to open once */
+  CloudFiles._flushing=true;x.photo('phS7');CloudFiles._flushing=false;
+  await CloudFiles.flush();   /* the pass runs while the store is not open */
+  o.mid=CloudFiles._q().map(function(e){return [e.id,e.tries||0,!!e.failed];});o.midPuts=x.puts.length;
+  o.up=await x.wait(function(){return x.H.length===1;});if(o.up)x.H.shift().ok();   /* no tap and no new photo: it opens again and sends by itself */
+  await x.wait(function(){return !CloudFiles._flushing&&!x.ids().length;});
+  o.puts=x.puts.slice();o.end=x.ids();o.opens=x.opens;o.db=!!db;`);
+t('S7: the photo store fails to open once: the waiting photo stays on the upload list, with no try counted',!s7fail.err&&s7fail.opened===false&&JSON.stringify(s7fail.mid)==='[["phS7",0,false]]'&&s7fail.midPuts===0,JSON.stringify(s7fail));
+t('S7: the store opens again by itself and the photo goes up once, and the list ends empty',!s7fail.err&&s7fail.up===true&&JSON.stringify(s7fail.puts)==='["live/sites/bsA/photos-team/phS7"]'&&s7fail.end.length===0&&s7fail.opens===2&&s7fail.db===true,JSON.stringify(s7fail));
+const s7close=await s1run(`${s7setup}
+  x.open(false);db=null;db=await idb();var first=x.conns[0];
+  first.closed=true;   /* iOS closed the connection while the app sat in the background, and said nothing */
+  x.photo('phS7c');o.up=await x.wait(function(){return x.H.length===1;});
+  o.mid=CloudFiles._q().map(function(e){return [e.id,e.tries||0,!!e.failed];});if(o.up)x.H.shift().ok();
+  await x.wait(function(){return !CloudFiles._flushing&&!x.ids().length;});
+  o.puts=x.puts.slice();o.end=x.ids();o.opens=x.opens;o.fresh=db!==first&&!!db;
+  first=db;if(typeof first.onclose==='function')first.onclose();o.afterClose=db===null;   /* the browser says it closed */
+  x.photo('phS7d');o.up2=await x.wait(function(){return x.H.length===1;});if(o.up2)x.H.shift().ok();
+  await x.wait(function(){return !CloudFiles._flushing&&!x.ids().length;});
+  first=db;if(typeof first.onversionchange==='function')first.onversionchange();o.vc=[first.closes,db===null];   /* a newer copy of the app wants the store */
+  o.got=await idbGet('phS7d').then(function(b){return b?'blob':'none';},function(e){return 'later:'+(e&&e.code);});
+  await x.wait(function(){return !!db;});o.got2=await idbGet('phS7d').then(function(b){return b?'blob':'none';},function(e){return 'later:'+(e&&e.code);});
+  o.miss=await idbGet('phNotHere').then(function(b){return b?'blob':'none';},function(){return 'later';});
+  o.puts2=x.puts.slice();o.end2=x.ids();o.opens2=x.opens;`);
+t('S7: a connection that closed in the background is opened again, and the waiting photo goes up with no try counted',!s7close.err&&s7close.up===true&&JSON.stringify(s7close.mid)==='[["phS7c",0,false]]'&&s7close.fresh===true&&s7close.end.length===0&&s7close.opens===2,JSON.stringify(s7close));
+t('S7: when the browser says the store closed, the app lets that connection go and the next photo still goes up',!s7close.err&&s7close.afterClose===true&&s7close.up2===true&&JSON.stringify(s7close.puts2)==='["live/sites/bsA/photos-team/phS7c","live/sites/bsA/photos-team/phS7d"]'&&s7close.end2.length===0,JSON.stringify(s7close));
+t('S7: a newer copy of the app asking for the store gets it (the old connection is closed), and a read meanwhile is "try later", never "no photo"',!s7close.err&&JSON.stringify(s7close.vc)==='[1,true]'&&s7close.got==='later:idb-down'&&s7close.got2==='blob'&&s7close.miss==='none'&&s7close.opens2===4,JSON.stringify(s7close));
+await $(`(function(){var k=window.__s1.keep;if(k.s7)db=k.s7;if(k.idx)window.indexedDB=k.idx;return true;})()`);
 /* Sign out deletes only what the server is known to have. phLost and docLost are on the phone and on no list, the way S1 left
    them. phUp and docUp went up in this run. */
 const s1out=await s1run(`var k={ld:window.load,sp:window.showSplash,ss:Data.setSession,ft:Notify.forgetToken,sdb:Sync.db};
