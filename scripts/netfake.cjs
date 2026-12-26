@@ -11,7 +11,10 @@
    C4 (2.626.0): F.silent=true is one bar of signal: the phone and Firestore think they are connected, but the server never
    answers. A read waits (F.hung), a plain write waits in the outbox (F.held, kept across F.phone like the SDK's saved queue),
    and F.online() answers them all. A transaction is never queued, as in the SDK: with no network it fails 'unavailable', on
-   one bar its read and its commit wait in F.hung, and closing the app (F.park) drops them. Its writes are marked tx:true. */
+   one bar its read and its commit wait in F.hung, and closing the app (F.park) drops them. Its writes are marked tx:true.
+   S2 (audit 2026-12-25): F.later(fn) runs another phone's write (F.put, F.putDoc) that this phone, on one bar, hears only
+   when the signal returns. A record change that waited arrives as the server has it THEN, as house docs already did: the
+   SDK never hands a listener an older copy after a newer write, so a queued write that landed first is all it sees. */
 module.exports = `(function(){
   var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;},serverTimestamp:function(){return 'SERVER_TS';}}}};   /* C4: a selection OK's proof carries the server time */
   var F=window.__F={srv:{},writes:[],L:[],uid:null,net:true,held:[],hung:[],silent:false,lostAck:0,dup:0,rules:'new',refusals:[]};
@@ -35,8 +38,9 @@ module.exports = `(function(){
     var ty=(type!=='removed'&&!fok(l.flt,d))?'removed':type;
     var go=function(){if(!l.dead)l.h(snap([{type:ty,doc:ds(id,ty==='removed'?null:d)}],path==='sites'?siteDocs():fdocs(l,collDocs(l.sid,l.sub))));};
     /* with no signal the change waits, and arrives when it returns; a house doc arrives as the server has it THEN (the SDK
-       never hands a listener an older copy after a newer write, 2.580.0 pass 2) */
-    if(!F.net){F.waitNet.push(path==='sites'?function(){d=F.site(id).doc;go();}:go);return;}setTimeout(go,0);});};
+       never hands a listener an older copy after a newer write, 2.580.0 pass 2), and so does a record (S2) */
+    var now=function(){d=(F.site(l.sid).colls[l.sub]||{})[id]||null;ty=!d?'removed':fok(l.flt,d)?(type==='removed'?'added':type):'removed';go();};
+    if(!F.net){F.waitNet.push(path==='sites'?function(){d=F.site(id).doc;go();}:now);return;}setTimeout(go,0);});};
   var listen=function(path,sid,sub,o,h,flt){if(typeof o==='function')h=o;var l={path:path,sid:sid,sub:sub,h:h,flt:flt||null};F.L.push(l);
     var first=function(){if(l.dead)return;if(!F.net){F.waitNet.push(first);return;}var dd=path==='sites'?siteDocs():fdocs(l,collDocs(sid,sub));l.h(snap(dd.map(function(d){return {type:'added',doc:d};}),dd));};
     setTimeout(first,0);return function(){l.dead=true;};};
@@ -96,6 +100,8 @@ module.exports = `(function(){
   /* another phone's write, straight to the server (no rules): the listeners hear it now, or when the signal returns */
   F.put=function(sid,sub,id,doc){var c=F.site(sid).colls[sub]||(F.site(sid).colls[sub]={});var t=c[id]?'modified':'added';c[id]=cl(doc);fire(sid+'/'+sub,t,id,c[id]);};
   F.offline=function(){F.net=false;meta(true);};
+  /* S2: another phone's write while this phone is on one bar: this phone's listeners hear it only when the signal returns */
+  F.later=function(fn){var n=F.net;F.net=false;try{fn();}finally{F.net=n;}return true;};
   var docRef=function(sid,sub,id){var path=sub?sid+'/'+sub+'/'+id:'sites/'+sid;return {id:id||sid,_p:path,
     get:function(){if(!F.net)return Promise.reject({code:'unavailable'});var rd=function(){var v=sub?(F.site(sid).colls[sub]||{})[id]:F.site(sid).doc;return ds(id||sid,v||null);};
       if(F.silent)return new Promise(function(res){F.hung.push(function(){res(rd());});});return Promise.resolve(rd());},

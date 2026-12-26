@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.717.0 - A full phone never sends old notes back, and opening saves the book once';
+const SIM_VERSION='2.718.0 - A save on weak signal never replaces a newer edit from another phone';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -7348,9 +7348,10 @@ await (async function(){
     X.stale=function(n){staleNums=n;};X.fire=fire;X.role='builder';X.calls=[];X.saved.fn=window.fnCall;window.fnCall=function(n,d){X.calls.push([n,d]);return Promise.resolve({});};
     Sync.db={collection:function(c){return {doc:function(id){var r=docRef(c+'/'+id);r.collection=function(cc){return colRef(c+'/'+id+'/'+cc);};return r;}};},batch:function(){var b={ops:[],id:++batchN};return {set:function(r,v,o){var op={k:'set',p:r.path,v:v,merge:!!(o&&o.merge),b:b.id};b.ops.push(op);},commit:function(){try{apply(b.ops);return Promise.resolve();}catch(e){return Promise.reject(e);}}};},
       /* C4 (#289): a transaction reads from the server (held X.hold ms on one bar), then writes all at once. It is never queued. Its writes log as "btx". */
-      runTransaction:function(fn){X.txN=(X.txN||0)+1;var ops=[],hd=X.hold||0;
-        var tx={get:function(r){reads.push(r.path);var go=function(){var v=store[r.path];return {exists:!!v,data:function(){return v?JSON.parse(JSON.stringify(v)):undefined;}};};
-            return hd?new Promise(function(res){setTimeout(function(){res(go());},hd);}):Promise.resolve(go());},
+      /* S2: every record and house save is a transaction too, so X.coTxN counts the ones that read a change order */
+      runTransaction:function(fn){X.txN=(X.txN||0)+1;var ops=[],hd=X.hold||0,co=false;
+        var tx={get:function(r){reads.push(r.path);if(!co&&r.path.indexOf('/co/')>=0){co=true;X.coTxN=(X.coTxN||0)+1;}var go=function(){var v=store[r.path];return {exists:!!v,data:function(){return v?JSON.parse(JSON.stringify(v)):undefined;}};};
+            return (hd&&r.path.indexOf('/co/')>=0)?new Promise(function(res){setTimeout(function(){res(go());},hd);}):Promise.resolve(go());},   /* the one bar is the change order's, as for its set (S2: record saves are transactions too) */
           set:function(r,v,o){ops.push({k:'set',p:r.path,v:v,merge:!!(o&&o.merge),b:'tx'});return tx;}};
         return Promise.resolve().then(function(){return fn(tx);}).then(function(out){if(ops.length)apply(ops);return out;});}};
     Sync.on=true;Sync.mode='live';Sync.uid='uB';Sync.deviceId='devB';
@@ -7513,10 +7514,10 @@ await (async function(){
      after a reload too, from the outbox). Now: "Sending your OK…" at once, a clear line at 10 seconds, the button back on, and
      the attempt that ran out of time writes nothing. */
   const C4W=J(`typeof COH_SENDING_OK==='string'?[COH_SENDING_OK,COH_NO_SIGNAL_OK,COH_SENDING_NO,COH_NO_SIGNAL_NO]:['Sending your OK\\u2026','No signal right now. Your OK has not gone yet. Try again with a bar of signal.','Sending your answer\\u2026','No signal right now. Your answer has not gone yet. Try again with a bar of signal.']`);
-  const C4B=()=>J(`(function(){var r=document.getElementById('cohRoot');var b=r&&r.querySelector('.btn-primary');var d=r&&Array.prototype.find.call(r.querySelectorAll('button'),function(x){return /Decline|answer/.test(x.textContent);});return {txt:b?b.textContent:'',dis:!!(b&&b.disabled),dec:d?d.textContent:'',decDis:!!(d&&d.disabled),sheet:r?r.textContent:'',w:__co.writes.length,tx:__co.txN||0,st:__co.store[__co.pre+'co/h_slow'].data.status};})()`);
+  const C4B=()=>J(`(function(){var r=document.getElementById('cohRoot');var b=r&&r.querySelector('.btn-primary');var d=r&&Array.prototype.find.call(r.querySelectorAll('button'),function(x){return /Decline|answer/.test(x.textContent);});return {txt:b?b.textContent:'',dis:!!(b&&b.disabled),dec:d?d.textContent:'',decDis:!!(d&&d.disabled),sheet:r?r.textContent:'',w:__co.writes.length,tx:__co.coTxN||0,st:__co.store[__co.pre+'co/h_slow'].data.status};})()`);
   $2(`(function(){var X=__co;X.store[X.pre+'co/h_slow']={data:{id:'h_slow',title:'C4 attic fan',amountC:2500,kind:'change',status:'sent',no:17,rev:1,verifiedRev:1,verifiedTotal:2500},byUid:'uB',at:'__TS__',appV:'x'};X.fire();return true;})()`);
   await sleep(20);$2("COH.openDetail('h_slow');true");
-  $2(`(function(){__co.writes.length=0;__co.txN=0;__co.hold=15000;return true;})()`);
+  $2(`(function(){__co.writes.length=0;__co.txN=0;__co.coTxN=0;__co.hold=15000;return true;})()`);
   $2(TOAST_ON);$2("COH.approve('h_slow');true");await sleep(700);
   const C41=C4B();
   t('C4: within 1 second of Approve on one bar the button reads "Sending your OK…" and is off',C41.txt===C4W[0]&&C41.dis&&C41.decDis,JSON.stringify(C41));
@@ -11351,6 +11352,176 @@ await (async function(){
   const okSrc=$4('String(_clientSignoffGo)')+$4('String(COH.decide)')+$4('String(invApprove)');
   t('C4 and P1-5 lever: the selection OK, the change order OK and the invoice OK write only inside a transaction (no plain set, no batch commit)',/runTransaction/.test($4('String(_clientSignoffGo)'))&&/runTransaction/.test($4('String(COH.decide)'))&&/runTransaction/.test($4('String(invApprove)'))&&!/\.commit\(|\.batch\(|_sref\.set\(|ref\.set\(|\.update\(/.test(okSrc),okSrc.slice(0,200));
   function __toastsNo($){return !J('__toasts').some(x=>/Not saved/.test(x));}
+})();
+
+/* ════ S2: a save on one bar never replaces a newer edit (audit 2026-12-25) ════ */
+S('S2: a save on one bar never replaces a newer edit');
+await (async function(){
+  /* S2 (docs/audits/2026-12-25-ios-safari-offline-sync.md, Peter 12/25). Dean's phone shows one bar: the phone and Firestore
+     think they are connected, but the server never answers (F.silent). Dean saves; Pat, online, saves a newer version of the
+     same record; Dean's signal returns. Before, Dean's save was a plain write: it waited in Firestore's own queue on the phone
+     and landed first when the signal came back (a slow tower, writesFirst), so Pat's version was gone from the server and
+     from both phones, no "Your version" note, and both said Saved. Now every record and house save is a transaction that
+     reads the server's copy first (Sync._txSave): another device changed it since this phone last saw it, so the save stops,
+     the pull decides (the keep-both code that already runs in airplane mode), and the newer edit stays. One case per record
+     type, then the two other orders (the save's read answers before the listener; the app closed while it waited), then the
+     time limit. Every case catches its own error, so the old code fails checks, not the sim. */
+  const w7=await boot();const $7=c=>w7.$eval(c);
+  const J=c=>{try{return JSON.parse($7("JSON.stringify((function(){try{return "+c+";}catch(e){return {err:String(e&&e.message)};}})())"));}catch(e){return {err:String(e&&e.message)};}};
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  w7.localStorage.setItem('plumb.mode','real');
+  $7(require(path.join(__dirname,'../scripts/netfake.cjs')));
+  Object.defineProperty(w7.navigator,'onLine',{configurable:true,get:()=>w7.__F.os!==undefined?!!w7.__F.os:!!w7.__F.net});
+  $7("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
+  const settle=async()=>{let last='',same=0;for(let i=0;i<400&&same<8;i++){await sleep(50);let n='';try{n=$7("__F.writes.length+':'+Object.keys(Sync._pushing).length+':'+Object.keys(Sync._pushAgain).length+':'+Object.keys(Sync._held).length+':'+__F.held.length+':'+__F.hung.length+':'+_syncBusy+':'+state.projects.length");}catch(e){n='x';}if(n===last)same++;else{same=0;last=n;}}};
+  const SID='h7';const P7=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const TS=Date.parse('2031-06-02T08:00:00'),DAY=864e5,BKD=s=>Date.parse(s+'T00:00:00');
+  const BU={role:'builder',name:'Dean Walsh',owner:true,auth:{uid:'uB'}};
+  const STAMP={updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+  const seed=()=>$7(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.rules='new';F.net=true;F.silent=false;F.os=undefined;F.held=[];F.hung=[];F.waitNet=[];F.lostAck=0;F.dup=0;F.refuse=null;
+    var mem={uB:'builder',uB2:'builder',uS:'sub',uH:'client'};var st=${JSON.stringify(STAMP)};var rec=function(d){return Object.assign({data:d},st);};
+    F.site('${SID}').doc={mode:'live',id:'${SID}',meta:{id:'${SID}',name:'7 One Bar Rd',street:'7 One Bar Rd',nextId:10,t:1,phase:'framing',subs:[{id:'s1',name:'Clearwater Plumbing',specialty:'plumb'}],
+      stageDone:{site:true},schedule:{framing:{start:${TS},end:${TS+4*DAY}},roughin:{start:${TS+7*DAY},end:${TS+11*DAY}}},
+      members:mem,memberInfo:{uS:{name:'Clearwater Plumbing',trade:'plumb',subId:'s1'},uH:{name:'Ana Ruiz'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}}}},
+      members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+    var c=F.site('${SID}').colls;
+    c.items={'3':rec({id:3,cap:'old note 3',area:'Whole House',crew:'',issue:false,t:3,day:0,by:'Dean Walsh',share:true,see:['ho','crew:Clearwater Plumbing']})};
+    c.logs={};
+    c.bk={b1:rec({id:'b1',subName:'Clearwater Plumbing',trade:'plumb',start:${BKD('2031-05-01')},end:${BKD('2031-05-02')},status:'pending'})};
+    c.sel={'30':rec({id:30,item:'Door hardware',cat:'Hardware',room:'Front door',status:'selected',approved:false})};
+    c.costs={c1:rec({id:'c1',rt:'actual',kind:'spent',amount:1200,amountC:120000,payee:'Acme Lumber',t:1})};
+    c.docs={'site-private':rec({id:'site-private',kind:'house',aud:'team',n:'Builder only details',crew:{},contractC:45000000})};
+    return true;})()`);
+  /* a push that ends unsent (the save stopped for the pull, or no signal) throws, as Sync._pushOne does; the checks read the server */
+  const push=async()=>{try{await w7.$eval(`Sync._pushOne(${P7}).then(function(){return '';},function(e){return String((e&&e.code)||e);})`);}catch(e){t('S2 push: the page answered',false,String(e&&e.message));}await settle();};
+  /* Dean's phone, opened and in step with the server (what it tidies on open has gone up), so the one-bar save is the record's alone */
+  const phone=async(k)=>{$7(`__F.phone(${JSON.stringify(k)},'uB',${JSON.stringify(BU)});__toasts.length=0;true`);await settle();$7(`state.activeId='${SID}';true`);await push();$7('__F.writes=[];__toasts.length=0;true');};
+  /* Pat's newer version of one record, straight to the server; Dean's phone on one bar hears it only when the signal returns */
+  const theirs=(sub,id,body)=>$7(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls['${sub}']['${id}']));(function(r){${body}})(d.data);
+    d.updatedAt=Date.now();d.updatedBy='dev_pat';d.updatedByUid='uB2';__F.later(function(){__F.put('${SID}','${sub}','${id}',d);});return true;})()`);
+  const theirsHouse=body=>$7(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').doc));(function(m){${body}})(d.meta);
+    d.updatedAt=Date.now();d.updatedBy='dev_pat';d.updatedByUid='uB2';__F.later(function(){__F.putDoc('${SID}',d);});return true;})()`);
+  const srv=(sub,id)=>J(`((__F.site('${SID}').colls['${sub}']||{})['${id}']||{data:null}).data`);
+  const srvNotes=re=>J(`(function(){var c=__F.site('${SID}').colls.items||{};return Object.keys(c).map(function(k){return c[k].data;}).filter(function(d){return d&&${re}.test(d.cap||'');});})()`);
+  const refused=()=>J('__F.refusals.length')+J('Sync.refusedCount()');
+  /* one bar: Dean's save starts (the app's own sync, and a push now so a sync still busy from the last case cannot delay it) and its answer never comes */
+  const oneBar=async(label,js)=>{$7('__F.silent=true;true');$7(js);$7(`Promise.resolve(Sync._pushOne(${P7})).catch(function(e){window.__s2Unsent=String((e&&e.code)||e);});true`);await sleep(1200);
+    t('S2 '+label+' (setup): the one-bar save has started and waits for the server',J(`!!Sync._pushing['${SID}']&&(__F.held.length+__F.hung.length)>0`)===true,JSON.stringify(J(`{held:__F.held.length,hung:__F.hung.length}`)));};
+  /* the signal returns on a slow tower: what waited in Firestore's queue reaches the server before the listeners catch up */
+  const back=async()=>{$7('__toasts.length=0;__F.online({writesFirst:true});true');await sleep(900);await settle();await push();await sleep(300);await push();};
+  const run=async(label,fn)=>{try{await fn();}catch(e){t('S2 '+label+': ran without an error',false,String(e&&e.stack||e).slice(0,300));}};
+
+  /* ── 1 · each record type, the order a real phone saw (the queued write would land first) ── */
+  await run('note',async()=>{
+    seed();await phone('deanN');
+    await oneBar('note',`Data.updateItem('${SID}',3,{cap:'needs 3 new outlets'});true`);
+    theirs('items','3',"r.cap='electrician booked Tuesday';r.t=Date.now();");
+    await back();
+    const s=srv('items','3')||{},kept=srvNotes('/^Your version: needs 3 new outlets/');
+    t('S2 note: Pat’s newer text stays on the server, and Dean’s is kept as a "Your version" note, with the toast',s.cap==='electrician booked Tuesday'&&kept.length===1
+      &&J('__toasts').indexOf('Someone else changed this note too. Your version is saved in Field Notes.')>=0&&refused()===0,JSON.stringify({s:s.cap,kept:kept.map(k=>k.cap),toasts:J('__toasts')}));
+    t('S2 note: both phones end with both texts (Dean’s phone holds Pat’s note and its own copy)',J(`${P7}.items.filter(function(i){return i.cap==='electrician booked Tuesday'||/^Your version: needs 3 new outlets/.test(i.cap);}).length`)===2);
+  });
+  await run('day log',async()=>{
+    seed();await phone('deanL');
+    $7(`state.activeId='${SID}';Data.saveLog('2031-03-04','Framing crew on site');true`);await sleep(900);await settle();await push();
+    const k=J(`Object.keys(__F.site('${SID}').colls.logs||{})[0]`)||'';
+    await oneBar('day log',`state.activeId='${SID}';Data.saveLog('2031-03-04','Dean: needs 3 new outlets');true`);
+    theirs('logs',k,"r.text='Pat: inspector failed the footing, recheck Friday';");
+    await back();
+    const s=srv('logs',k)||{};
+    t('S2 day log: Pat’s newer text stays in the day’s log and Dean’s is added to it (both kept), with the toast',/inspector failed the footing, recheck Friday/.test(s.text||'')&&/needs 3 new outlets/.test(s.text||'')
+      &&J('__toasts').indexOf('Two phones wrote this day’s log. Both are kept.')>=0&&refused()===0,JSON.stringify({k,s:s.text,toasts:J('__toasts')}));
+  });
+  await run('booking',async()=>{
+    seed();await phone('deanB');
+    await oneBar('booking',`(function(){var b=${P7}.bookings.find(function(x){return x.id==='b1';});b.start=${BKD('2031-05-08')};b.end=${BKD('2031-05-09')};persist();return true;})()`);
+    theirs('bk','b1',"r.status='confirmed';r.note='See you the 1st';");
+    await back();
+    const s=srv('bk','b1')||{},kept=srvNotes('/^Your version: Clearwater Plumbing May 8, 2031 to May 9, 2031/');
+    t('S2 booking: the crew’s confirm on the server stays (its dates too), and Dean’s new dates are kept as a builders-only note, with the toast',s.status==='confirmed'&&s.start===BKD('2031-05-01')&&kept.length===1
+      &&JSON.stringify(kept[0].see)==='[]'&&J('__toasts').indexOf('Someone else changed this booking too. Your dates are saved in Field Notes.')>=0&&refused()===0,JSON.stringify({s,kept:kept.map(k=>k.cap),toasts:J('__toasts')}));
+  });
+  await run('selection',async()=>{
+    seed();await phone('deanS');
+    await oneBar('selection',`(function(){var s=${P7}.selections.find(function(x){return x.id===30;});s.item='Satin brass levers';persist();return true;})()`);
+    theirs('sel','30',"r.item='Matte black levers';");
+    await back();
+    const s=srv('sel','30')||{},kept=srvNotes('/^Your version: Front door/');
+    t('S2 selection: Pat’s newer choice stays on the server, and Dean’s is kept as a note naming the room and the item, with the toast',s.item==='Matte black levers'&&kept.length===1&&/Satin brass levers/.test(kept[0].cap)
+      &&J('__toasts').indexOf('Someone else changed this selection too. Your version is saved in Field Notes.')>=0&&refused()===0,JSON.stringify({s:s.item,kept:kept.map(k=>k.cap),toasts:J('__toasts')}));
+  });
+  await run('cost',async()=>{
+    seed();await phone('deanC');
+    await oneBar('cost',`(function(){var c=(${P7}.costs||[]).find(function(x){return x.id==='c1';});c.payee='Acme Lumber, 2 loads';persist();return true;})()`);
+    theirs('costs','c1',"r.amount=1350;r.amountC=135000;");
+    await back();
+    const s=srv('costs','c1')||{};
+    /* a cost has no keep-both yet (S4, Peter's choices): the server's copy wins here as it does in airplane mode, never the other way */
+    t('S2 cost: Pat’s newer amount stays on the server (Dean’s held save never lands over it)',s.amountC===135000&&s.amount===1350&&refused()===0,JSON.stringify(s));
+  });
+  await run('private details',async()=>{
+    seed();await phone('deanP');
+    await oneBar('private details',`(function(){openDraws();document.getElementById('dwContract').value='500000';drawContractSave();return true;})()`);
+    /* Pat clears it (the keep-both case the builders-only details have; both changing it is S4, Peter's choice) */
+    theirs('docs','site-private',"delete r.contractC;");
+    await back();
+    const s=srv('docs','site-private')||{},kept=srvNotes('/^Your version: House contract total \\$500,000\\.00/');
+    t('S2 private details: Pat’s newer change (the contract total cleared) stays, and Dean’s $500,000 is kept as the builders-only note',!('contractC' in s)&&s.id==='site-private'&&kept.length===1&&JSON.stringify(kept[0].see)==='[]'&&refused()===0,JSON.stringify({c:s.contractC,kept:kept.map(k=>k.cap)}));
+  });
+  await run('house details',async()=>{
+    seed();await phone('deanH');
+    await oneBar('house details',`(function(){var p=${P7};p.schedule.framing={start:${TS+3*DAY},end:${TS+5*DAY}};persist();return true;})()`);
+    theirsHouse(`m.schedule.framing={start:${TS+2*DAY},end:${TS+6*DAY}};`);
+    await back();
+    const m=J(`__F.site('${SID}').doc.meta`)||{},f=(m.schedule||{}).framing||{},kept=srvNotes('/^Your version: Framing & Dry-In Jun 5, 2031 to Jun 7, 2031/');
+    t('S2 house details: Pat’s newer Framing window stays on the house, and Dean’s is kept as the builders-only note',f.start===TS+2*DAY&&f.end===TS+6*DAY&&kept.length===1&&refused()===0,JSON.stringify({f,kept:kept.map(k=>k.cap)}));
+  });
+
+  /* ── 2 · the other orders ── */
+  await run('note, the save reads first',async()=>{
+    /* the save's read answers before the listener has heard Pat: the save itself pulls the record, and the keep-both code decides */
+    seed();await phone('deanR');
+    await oneBar('note, the save reads first',`Data.updateItem('${SID}',3,{cap:'needs 3 new outlets'});true`);
+    theirs('items','3',"r.cap='electrician booked Tuesday';r.t=Date.now();");
+    $7('__toasts.length=0;__F.silent=false;__F.hung.splice(0).forEach(function(g){g();});true');await sleep(600);await settle();
+    const s0=(srv('items','3')||{}).cap;
+    await push();$7('__F.online();true');await sleep(600);await settle();await push();
+    const kept=srvNotes('/^Your version: needs 3 new outlets/');
+    t('S2 note, the save reads first: nothing is written over Pat’s text, and Dean’s is kept once as "Your version"',s0==='electrician booked Tuesday'&&(srv('items','3')||{}).cap==='electrician booked Tuesday'&&kept.length===1&&refused()===0,JSON.stringify({s0,s:(srv('items','3')||{}).cap,kept:kept.map(k=>k.cap)}));
+  });
+  await run('note, app closed while it waited',async()=>{
+    seed();await phone('deanX');
+    await oneBar('note, app closed while it waited',`Data.updateItem('${SID}',3,{cap:'needs 3 new outlets'});true`);
+    theirs('items','3',"r.cap='electrician booked Tuesday';r.t=Date.now();");
+    $7('__F.park();true');                                   /* iOS closes the app while the save waits */
+    $7('__F.online({writesFirst:true});true');await sleep(300);
+    const s0=(srv('items','3')||{}).cap;
+    await phone('deanX');await push();await sleep(300);await push();
+    const kept=srvNotes('/^Your version: needs 3 new outlets/');
+    t('S2 note, app closed while it waited: nothing was left in Firestore’s queue to land later; reopened, Pat’s text stays and Dean’s is kept as "Your version"',s0==='electrician booked Tuesday'&&(srv('items','3')||{}).cap==='electrician booked Tuesday'&&kept.length===1&&refused()===0,JSON.stringify({s0,s:(srv('items','3')||{}).cap,kept:kept.map(k=>k.cap)}));
+  });
+
+  /* ── 3 · the time limit: no answer means unsent, and a late answer writes nothing ── */
+  await run('time limit',async()=>{
+    seed();await phone('deanT');
+    $7('Sync._txMs=1500;true');
+    await oneBar('time limit',`Data.updateItem('${SID}',3,{cap:'needs 3 new outlets'});true`);
+    await sleep(1500);await settle();
+    const st=J(`{unsent:Sync.unsentHouses().indexOf('${SID}')>=0,pushing:!!Sync._pushing['${SID}'],held:__F.held.length}`);
+    t('S2 time limit: with no answer the save gives up and the house counts as unsent (nothing waits in Firestore’s own queue)',st.unsent===true&&st.pushing===false&&st.held===0,JSON.stringify(st));
+    theirs('items','3',"r.cap='electrician booked Tuesday';r.t=Date.now();");
+    $7('__F.silent=false;__F.hung.splice(0).forEach(function(g){g();});true');await sleep(300);
+    const s0=(srv('items','3')||{}).cap;
+    $7('__F.online();Sync._txMs=20000;true');await sleep(600);await settle();await push();await sleep(300);await push();
+    t('S2 time limit: the late answer to the dropped try writes nothing; the next save keeps both',s0==='electrician booked Tuesday'&&(srv('items','3')||{}).cap==='electrician booked Tuesday'&&srvNotes('/^Your version: needs 3 new outlets/').length===1,JSON.stringify({s0,s:(srv('items','3')||{}).cap}));
+  });
+
+  /* ── 4 · the lever: no record or house save in Sync._pushOne is a plain write Firestore could queue ── */
+  const po=$7('String(Sync._pushOne)');
+  t('S2 lever: every note, log, booking, selection, cost, private details and house save in Sync._pushOne goes through Sync._txSave (no plain ref.set or house .set left there, outside the money records S4 and C2 cover)',
+    /_txSave\(/.test(po)&&!/doc\(id\)\.set\(/.test(po)&&!/await ref\.set\(\{data:data/.test(po)&&!/const put=d=>ref\.set\(/.test(po),po.length);
+  t('S2 lever: a save that reads the server first is a transaction with a time limit (Sync._txSave), and the money save that already merged in one (invoices) still does',/runTransaction/.test($7('String(Sync._txSave)'))&&/_txMs/.test($7('String(Sync._txSave)'))&&/runTransaction/.test($7('String(Sync._invMergeWrite)')));
 })();
 
 
