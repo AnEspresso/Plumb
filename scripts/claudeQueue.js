@@ -121,6 +121,11 @@ function retryPrompt(brief, failure) {
   return `${brief}\n\n--- the first try did not work ---\n${String(failure || 'It failed.').slice(0, 3000)}\nThis is the second and last try. Start from the saved work on this branch, fix what failed, and do not start over.`;
 }
 
+/* The label gate's brief check (a brief that says not to bump but changes a file phones download), with the text of
+ * any issue the brief says to implement. '' when it may start. The digest swaps any line that names a command for
+ * "open the pull request to read it", and there is none for an item that never started, so the command is put in words. */
+const bumpWhy = (d, repo, number, issue) => gate.bumpRefusal(`${issue.title || ''}\n${issue.body || ''}`, gate.issueTexts({ gh: d.gh, repo, brief: issue.body, self: number, log: (m) => d.log(m) })).replace('npm run bump', 'the bump step');
+
 /* ---------------- the pure decision ---------------- */
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const plainMin = (ms) => Math.max(0, Math.floor(ms / MIN));
@@ -384,6 +389,7 @@ async function startForm(env, d, api, repo, ledgers) {
       const names = (issue.labels || []).map((l) => String(l && l.name || l).toLowerCase());
       if (missing.length) why = `The brief is missing: ${missing.join(', ')}.`;
       else if (names.some((x) => RISKY_LABELS.includes(x)) && !APPROVED.test(issue.body || '')) why = 'It touches money, sync, security rules, auth or offline, which need a brief from Peter. Add the line "brief approved by Peter" to the issue.';
+      else why = bumpWhy(d, repo, number, issue);
     }
     if (issue) base.title = String(issue.title || base.title).replace(/\s+/g, ' ').slice(0, 200);
     if (!why) {
@@ -488,6 +494,8 @@ async function startItem(ctx, a) {
   const missing = gate.missingSections(issue.body);
   if (missing.length) { it.state = 'not_started'; it.reason = `The brief is missing: ${missing.join(', ')}.`; d.log(`queue: item ${it.n}: ${it.reason}`); return true; }
   if (names.some((x) => RISKY_LABELS.includes(x)) && !APPROVED.test(issue.body || '')) { it.state = 'not_started'; it.reason = 'It touches money, sync, security rules, auth or offline, which need a brief from Peter.'; return true; }
+  const bump = bumpWhy(d, repo, it.issue, issue);
+  if (bump) { it.state = 'not_started'; it.reason = bump; d.log(`queue: item ${it.n}: ${it.reason}`); return true; }
   // The stack guardrail again, on the brief as it is now (a label may have been added since the form was read): a
   // standalone item never starts on top of another item's branch, and its first try starts from main.
   const solo = standaloneWhy(issue);

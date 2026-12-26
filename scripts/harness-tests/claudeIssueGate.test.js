@@ -160,5 +160,65 @@ const decide = (labels, starts, extra) => gate.decide(Object.assign({ now: NOW, 
   })());
 }
 
+/* ---- a brief that contradicts the release check (audit E4) ---- */
+/* The Files sections and the sentences are the ones in the issues behind #496 (#493), #497 (#495) and #500 (#494). The
+ * briefs behind #498 and #499 were typed into the run form and are not saved anywhere a test can read, so those two are
+ * follow-ups of the same shape: they name the issue and repeat its line. */
+const issue = (noBumpLine, files) => ['Tier: normal', '', '## Goal and why', 'Fix two real bugs.', noBumpLine, '', '## Files',
+  '- `docs/audits/full-simulation-2026-12-24.md` (source spec)', ...files.map((f) => `- \`${f}\``), '- Relevant sim test files', '', '## Done check', '- `npm run sim` passes.'].join('\n');
+const I493 = issue('Note: stop if this touches billing. Do not bump app version or publish rules. If blocked, write one line.', ['app/plumb.css', 'app/plumb.js']);
+const I494 = issue('Do not bump app version or publish Firestore rules yourself (note clearly in the PR that Peter must publish).', ['app/p.html', 'firestore.rules']);
+const I495 = issue('Do not bump app version or publish rules. If blocked, write one dated line and stop.', ['app/plumb.js']);
+{
+  const why = (brief, issues) => gate.bumpRefusal(brief, issues);
+  t('bump: the brief behind #496 (issue #493) is refused', why(I493).includes('app/plumb.css and app/plumb.js'), why(I493));
+  t('bump: the brief behind #497 (issue #495) is refused, with the audit message', why(I495) === 'This brief says not to bump the version, but it changes app/plumb.js. The release check fails every app change without a bump. Take that line out: npm run bump picks the number, and Peter still approves the merge.', why(I495));
+  t('bump: the brief behind #500 (issue #494) is refused', why(I494).includes('app/p.html'), why(I494));
+  const f498 = 'Implement issue #493 on the branch of PR #496 and make the engines check pass. Do not bump the app version.';
+  const f499 = 'Fix the red guard check on PR #498, which closes #493. Don\'t bump the version.';
+  t('bump: a follow-up that repeats the line and names the issue (#498) is refused', /app\/plumb\.js/.test(why(f498, [I493])), why(f498, [I493]));
+  t('bump: a follow-up of a follow-up (#499) is refused', /app\/plumb\.js/.test(why(f499, [I493])), why(f499, [I493]));
+  t('bump: the line in the issue alone is enough when the brief only says to implement it', why('Implement issue #495.', [I495]) !== '');
+  /* the briefs the audit says must pass */
+  for (const [n, brief, old] of [
+    ['#501', 'Title: Release bump for role bleed and concern double-count fixes\n\nCloses #493. Peter approved the version bump: npm run bump.', I493],
+    ['#502', 'Implement issue #494. Bump the app version with npm run bump, this replaces the line in the issue.', I494],
+    ['#503', 'Redo issue #495 on a clean branch and bump the version.', I495],
+    ['#504', 'Implement issue #495. Merge origin/main and run npm run rebump.', I495],
+    ['#506', 'Do issue #494. The old brief said do not bump the version; this one asks for a version bump: run npm run rebump.', I494],
+  ]) t(`bump: the brief behind ${n} asks for a bump, so it passes although the issue still says not to`, why(brief, [old]) === '', why(brief, [old]));
+  t('bump: #537 (no version bump needed, documents only) passes', why('## Goal and why\nTidy the rules. No version bump needed.\n## Files\nCLAUDE.md, docs/voice.md\n## Done check\nguard') === '');
+  t('bump: the line with no file phones download in Files passes (documents, tooling, tests)', why(issue('Do not bump the app version.', ['app/sim.js', 'scripts/bump.js', 'firestore.rules'])) === '');
+  t('bump: an app file named outside Files does not count', why('## Goal and why\nDo not bump the version. app/plumb.js is not to be touched.\n## Files\ndocs/a.md\n## Done check\nguard') === '');
+  t('bump: plain labels work like headings, and a bare plumb.js is the app file', why('Goal and why: a fix\nDo not bump.\nFiles to touch: plumb.js\nDone check: sim').includes('app/plumb.js'));
+  t('bump: asking with words that turn it down is not asking', why(issue('Do not bump the version. Do not run npm run bump.', ['app/plumb.js'])) !== '');
+  t('bump: not bumping something else, or not by hand, is not the line', ['Do not bump Playwright.', 'Never bump the coverage threshold.', 'Never bump the version by hand.'].every((l) => why(issue(l, ['app/plumb.js'])) === ''));
+  t('bump: a line inside an HTML comment does not count', why(issue('<!-- Do not bump the version. -->', ['app/plumb.js'])) === '');
+  t('bump: only an issue the brief says to implement is read, not one it mentions', gate.issuesToImplement('Implement issue #493. Closes #495. See issue #455 and PR #496.').join() === '493,495');
+}
+{
+  const calls = [];
+  const logs = [];
+  const gh = (args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'view' && args[2] === '495') return JSON.stringify({ body: I495 });
+    if (args[0] === 'issue' && args[1] === 'view') throw new Error('not found');
+    if (/actions\/workflows/.test(args.join(' '))) return JSON.stringify({ workflow_runs: [] });
+    return '';
+  };
+  const check = (PROMPT) => gate.checkBrief({ REPO: 'o/r', PROMPT }, { gh, log: (m) => logs.push(m) });
+  t('brief step: a contradicting brief stops the run with the message as an error', check('Implement issue #495.') === 1 && logs.some((m) => /^::error::This brief says not to bump.*app\/plumb\.js/.test(m)));
+  t('brief step: a brief with no contradiction starts', check(GOOD) === 0);
+  logs.length = 0;
+  t('brief step: an issue that cannot be read is said out loud, and the brief itself is still checked', check('Implement issue #7.') === 0 && logs.some((m) => /::warning::.*#7/.test(m)));
+  const out = [];
+  calls.length = 0;
+  gate.main({ REPO: 'o/r', RUN_ID: '9', ISSUE_NUMBER: '42', ISSUE_TITLE: 'x', ISSUE_BODY: I493, ISSUE_AUTHOR: 'o', OWNER: 'o', ISSUE_LABELS: '[]', NOW: String(NOW) }, { gh, write: (k, v) => out.push([k, v]), log: () => {} });
+  t('label gate: a contradicting brief does not go, comments the message and takes the label off', Object.fromEntries(out).go === 'false' && /says not to bump/.test(Object.fromEntries(out).reason) && calls.some((c) => /issue comment 42/.test(c)) && calls.some((c) => /--remove-label claude/.test(c)));
+  const yml = fs.readFileSync(path.join(__dirname, '..', '..', '.github', 'workflows', 'claude-run.yml'), 'utf8');
+  const at = yml.indexOf('claudeIssueGate.js" --brief');
+  t('claude-run.yml checks main\'s copy of the gate against the brief before Claude starts', at > 0 && at < yml.indexOf('anthropics/claude-code-action@') && /git archive origin\/main scripts/.test(yml) && /PROMPT: \$\{\{ inputs\.prompt \}\}/.test(yml.slice(0, at)));
+}
+
 console.log(fails ? `\nclaudeIssueGate: FAIL (${fails})` : '\nclaudeIssueGate: PASS');
 process.exit(fails ? 1 : 0);

@@ -249,6 +249,23 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   t('B22b "Do NOT touch app/" in a later label line is not read as app work', /issue 202 [^\n]*not an app item/.test(r.text), r.text);
   t('B22c a plain-label brief naming firestore.rules stands alone', /issue 203 [^\n]*standalone, starts from main: It changes the Firestore or Storage rules/.test(r.text), r.text);
 
+  /* ---- a brief that contradicts the release check (audit E4) ---- */
+  w = world();
+  w.addIssue(201, { body: brief('app/plumb.js') + '\n\nDo not bump the version.' });
+  w.addIssue(202, { body: brief('docs/x.md') + '\n\nImplement issue #250.' }); w.addIssue(250, { body: brief('app/plumb.css') + '\n\nDo not bump the version.' });
+  w.addIssue(203, { body: brief('docs/y.md') });
+  await go(w, ENV({ ITEMS: '201, 202, 203' }));
+  let items = ledgerOf(w).items;
+  t('B23 a brief that says not to bump but changes a phone file is not started, and the chain goes on', items[0].state === 'not_started' && /says not to bump.*app\/plumb\.js/.test(items[0].reason) && items[1].state === 'not_started' && /app\/plumb\.css/.test(items[1].reason) && w.dispatched.length === 1 && /^lr300-i203-/.test(w.dispatched[0].label), JSON.stringify(items.map((i) => i.state + ':' + i.reason)));
+  t('B23c the reason reaches the digest as written, not as "open the pull request to read it"', !require('../longRunDigest.js').plainLine(items[0].reason).replaced, items[0].reason);
+  w = world(); w.addIssue(201, { body: brief('docs/x.md') }); w.addIssue(202, { body: brief('app/plumb.js') });
+  await go(w, ENV());
+  w.issues[202].body += '\n\nDo not bump the version.';   // edited after the list was read
+  w.now += 20 * MIN; w.finish('lr300-i201-a1-sonnet', { pr: { number: 601, files: ['docs/x.md'] } });
+  await go(w, ENV({ EVENT_NAME: 'workflow_run' }));
+  items = ledgerOf(w).items;
+  t('B23b the line added after the list was read is caught just before the item starts', items[1].state === 'not_started' && /says not to bump/.test(items[1].reason) && w.dispatched.length === 1, JSON.stringify(items.map((i) => i.state + ':' + i.reason)));
+
   console.log(fails ? `\nclaudeQueueRun: FAIL (${fails})` : '\nclaudeQueueRun: PASS');
   process.exit(fails ? 1 : 0);
 })();
