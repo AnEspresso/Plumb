@@ -241,6 +241,22 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   t('B21b the dispatch token is never printed', !logs21.join('\n').includes(SECRET) && !JSON.stringify(w.calls).includes(SECRET));
   t('B21c the dispatch token replaces GH_TOKEN for that one call only; unset it and GH_TOKEN stays', q.ghEnv({ GH_TOKEN: 'job', X: '1' }, 'narrow').GH_TOKEN === 'narrow' && q.ghEnv({ GH_TOKEN: 'job', X: '1' }, 'narrow').X === '1' && q.ghEnv({ GH_TOKEN: 'job' }, '').GH_TOKEN === 'job' && q.ghEnv({ GH_TOKEN: 'job' }, undefined).GH_TOKEN === 'job');
 
+  /* ---- a brief that contradicts the release check (audit E4) ---- */
+  w = world();
+  w.addIssue(201, { body: brief('app/plumb.js') + '\n\nDo not bump the version.' });
+  w.addIssue(202, { body: brief('docs/x.md') + '\n\nImplement issue #250.' }); w.addIssue(250, { body: brief('app/plumb.css') + '\n\nDo not bump the version.' });
+  w.addIssue(203, { body: brief('docs/y.md') });
+  await go(w, ENV({ ITEMS: '201, 202, 203' }));
+  let items = ledgerOf(w).items;
+  t('B22 a brief that says not to bump but changes a phone file is not started, and the chain goes on', items[0].state === 'not_started' && /says not to bump.*app\/plumb\.js/.test(items[0].reason) && items[1].state === 'not_started' && /app\/plumb\.css/.test(items[1].reason) && w.dispatched.length === 1 && /^lr300-i203-/.test(w.dispatched[0].label), JSON.stringify(items.map((i) => i.state + ':' + i.reason)));
+  w = world(); w.addIssue(201, { body: brief('docs/x.md') }); w.addIssue(202, { body: brief('app/plumb.js') });
+  await go(w, ENV());
+  w.issues[202].body += '\n\nDo not bump the version.';   // edited after the list was read
+  w.now += 20 * MIN; w.finish('lr300-i201-a1-sonnet', { pr: { number: 601, files: ['docs/x.md'] } });
+  await go(w, ENV({ EVENT_NAME: 'workflow_run' }));
+  items = ledgerOf(w).items;
+  t('B22b the line added after the list was read is caught just before the item starts', items[1].state === 'not_started' && /says not to bump/.test(items[1].reason) && w.dispatched.length === 1, JSON.stringify(items.map((i) => i.state + ':' + i.reason)));
+
   console.log(fails ? `\nclaudeQueueRun: FAIL (${fails})` : '\nclaudeQueueRun: PASS');
   process.exit(fails ? 1 : 0);
 })();

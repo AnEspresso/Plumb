@@ -152,6 +152,21 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # A brief that says not to bump the version but changes a file phones download cannot make a green pull request
+      # (#496 to #500), so it stops here, before the installs and before Claude starts. The label gate and the queue
+      # ask the same question earlier; this also covers a brief typed into the run form. It runs main's copy of the
+      # scripts, since the branch the work starts from may be older.
+      - name: Check the brief against the release check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PROMPT: ${{ inputs.prompt }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/brief-check"
+          git archive origin/main scripts | tar -x -C "$RUNNER_TEMP/brief-check"
+          node "$RUNNER_TEMP/brief-check/scripts/claudeIssueGate.js" --brief
+
       # Node 24, the Node the functions run on (functions/package.json engines) and one the root test packages support: the
       # functions packages below are installed so npm run test:rules and npm run fncheck work in the run
       # (scripts/harness-tests/workflowNodeEngines.test.js refuses a Node the lock files do not support).
@@ -285,9 +300,10 @@ jobs:
             - If you touch an interactive control (a button, a tap row, an Exit or Close), keep its tap target at least
               48px high and wide (44px only in tight grids like calendar days). The engines check failed #344 on a
               47x48 Exit button.
-            - Keep every app/** change on the run branch you push. QA (the sim, browsers and engines) starts only when
-              the push changes a file under app/, package.json or its own workflow; #337 changed no app file, so QA
-              never ran on it. Do not push a branch that leaves out the app files the pull request is about.
+            - Keep every app/** change on the run branch you push. QA (the sim, browsers and engines) is decided from
+              the whole branch against main (scripts/qaScope.js): it runs when any file in it is one QA covers, and #337
+              left its app files off the branch, so QA never ran on it. Do not push a branch that leaves out the app
+              files the pull request is about.
             - To test firestore.rules, run npm run test:rules (the same rules suite CI runs, on the local emulator).
               The firebase command itself stays denied. Never deploy, never publish rules, and a rules change needs a
               brief from Peter and its own pull request.

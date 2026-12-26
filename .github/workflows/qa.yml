@@ -1,6 +1,10 @@
 name: SitePlumb QA
-# Runs the full QA suite on every push that touches the app.
+# Runs the full QA suite on a push when any file in the whole branch is one QA covers (scripts/qaScope.js), not only
+# when the newest commit is. That list is the app, the website, the rules and server files the sim reads and the
+# scripts QA runs; scripts/harness-tests/qaScope.test.js fails when a QA script opens a file that is not on it.
+# A branch of documents or other tooling skips the suite, and the two gates say so and pass.
 # Jobs:
+#   scope   - asks scripts/qaScope.js. If it cannot answer, the suite runs.
 #   sim     - the sim (jsdom, full app) in 4 parallel shards (scripts/simShard.js).
 #             The sim runs here and nowhere else: once per push, split over the
 #             shards, which together run every check and every seed (proved by
@@ -29,11 +33,6 @@ name: SitePlumb QA
 on:
   push:
     branches-ignore: ['claude/wip-**']
-    paths:
-      - 'app/**'
-      - '.github/workflows/qa.yml'
-      - 'package.json'
-      - 'package-lock.json'
   workflow_dispatch:
 
 # A newer push to a branch cancels that branch's older run. Each main run gets its own group (the run id), because
@@ -43,7 +42,25 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  scope:
+    # Does any file in the whole branch need QA? On main it compares with the commit main was at before the push.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - id: scope
+        env:
+          QA_BEFORE: ${{ github.event.before }}
+        run: node scripts/qaScope.js
+
   sim:
+    needs: [scope]
+    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}
     name: Sim (shard ${{ matrix.shard }} of 4)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -77,6 +94,8 @@ jobs:
           retention-days: 7
 
   browser:
+    needs: [scope]
+    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults: { run: { working-directory: app } }
@@ -145,32 +164,50 @@ jobs:
   ritual:
     # The required check. It joins the sim shards and the browser job: if either failed or was skipped, or the shards
     # did not between them run every block of the sim once, this job fails. `always()` makes it report even when a
-    # job before it failed (a skipped required check can look like a pass to some merge rules).
+    # job before it failed (a skipped required check can look like a pass to some merge rules). The one pass without
+    # the suite: both were skipped AND qaScope.js, asked again here, says nothing in this branch needs it.
     needs: [sim, browser]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Sim and browser jobs both passed
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - id: scope
+        env:
+          QA_BEFORE: ${{ github.event.before }}
+        run: node scripts/qaScope.js
+
+      - name: Sim and browser jobs both passed, or this branch needs no QA
+        id: gate
         env:
           SIM: ${{ needs.sim.result }}
           BROWSER: ${{ needs.browser.result }}
+          SCOPE: ${{ steps.scope.outputs.run }}
         run: |
-          echo "sim: $SIM, browser: $BROWSER"
+          echo "sim: $SIM, browser: $BROWSER, QA needed: $SCOPE"
+          if [ "$SCOPE" = false ] && [ "$SIM" = skipped ] && [ "$BROWSER" = skipped ]; then
+            echo "No file in this branch is one QA covers, so there was nothing to test."
+            echo "suite=skipped" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           test "$SIM" = success && test "$BROWSER" = success
 
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: '22' }
       - uses: actions/download-artifact@v5
+        if: steps.gate.outputs.suite != 'skipped'
         with:
           pattern: sim-labels-*
           path: sim-labels
           merge-multiple: true
       - name: The shards ran every block of the sim exactly once
+        if: steps.gate.outputs.suite != 'skipped'
         run: node scripts/simShardGate.js sim-labels 4
 
   engine-lanes:
+    needs: [scope]
+    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}
     name: Engine lanes (${{ matrix.lane }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -221,28 +258,44 @@ jobs:
 
   engines:
     # Joins the engine lanes. `always()` makes it report when a lane failed. 457 is the number of checks the one job ran
-    # before it was split (12/25/2026): a lane that quietly runs less fails here. Raise it as checks are added.
+    # before it was split (12/25/2026): a lane that quietly runs less fails here. Raise it as checks are added. As in
+    # ritual, skipped lanes pass only when qaScope.js, asked again here, says nothing in this branch needs them.
     needs: [engine-lanes]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Every engine lane passed
-        env:
-          LANES: ${{ needs.engine-lanes.result }}
-        run: |
-          echo "engine lanes: $LANES"
-          test "$LANES" = success
-
       - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
+      - id: scope
+        env:
+          QA_BEFORE: ${{ github.event.before }}
+        run: node scripts/qaScope.js
+
+      - name: Every engine lane passed, or this branch needs no QA
+        id: gate
+        env:
+          LANES: ${{ needs.engine-lanes.result }}
+          SCOPE: ${{ steps.scope.outputs.run }}
+        run: |
+          echo "engine lanes: $LANES, QA needed: $SCOPE"
+          if [ "$SCOPE" = false ] && [ "$LANES" = skipped ]; then
+            echo "No file in this branch is one QA covers, so there was nothing to test."
+            echo "suite=skipped" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          test "$LANES" = success
+
       - uses: actions/download-artifact@v5
+        if: steps.gate.outputs.suite != 'skipped'
         with:
           pattern: engine-counts-*
           path: engine-counts
           merge-multiple: true
       - name: Every lane ran, and the checks add up
+        if: steps.gate.outputs.suite != 'skipped'
         run: node scripts/engineGate.js engine-counts 457
 
   verify-live:
