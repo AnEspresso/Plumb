@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.727.0 - Remove unused styles and dead code so the app downloads less';
+const SIM_VERSION='2.728.0 - House cards rise in once when All houses opens';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -4290,6 +4290,22 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('F1 redraw: one All houses redraw runs the double-booking check at most twice (was 47 at 5 houses)',BC.after>=1&&BC.after<=2,JSON.stringify(BC));
   t('F1 redraw: a second redraw also runs it at most twice and draws the same cards',BC.again<=2&&BC.same===true,JSON.stringify(BC));
   t('F1 redraw: the book-wide needs you list runs it at most twice',BC.split<=2,JSON.stringify(BC));
+  /* CI run 51884050474: the cards rose in on every redraw in the first 900 ms after All houses opened, so two redraws on either side of
+     that moment drew different cards, and a sync just after opening faded them out and in again. The clock is held here, so the speed
+     of the computer does not matter. */
+  const EN=JSON.parse($(`JSON.stringify((function(){
+    var real=Date.now,base=real(),now=base,cards=document.getElementById('ovCards');Date.now=function(){return now;};
+    var rising=function(){return cards.querySelectorAll('.ov-card.enter').length;};
+    try{
+      showOverview();var total=cards.querySelectorAll('.ov-card').length,open=rising();
+      now=base+899;renderOverview();var before=rising(),html=cards.innerHTML;
+      now=base+900;renderOverview();var after=rising(),same=html===cards.innerHTML;
+      showOverview();var reopen=rising();
+      return {total:total,open:open,before:before,after:after,same:same,reopen:reopen};
+    }finally{Date.now=real;}
+  })())`));
+  t('F1 redraw: the cards rise in each time All houses opens',EN.total>1&&EN.open===EN.total&&EN.reopen===EN.total,JSON.stringify(EN));
+  t('F1 redraw: a redraw never plays the rise again, so redraws just before and just after 900 ms draw the same cards',EN.before===0&&EN.after===0&&EN.same===true,JSON.stringify(EN));
 }
 t('calendar House back is bottom row', SRC.indexOf('id="calFoot"')>=0&&SRC.indexOf('id="calDoneBtn" onclick="closeCal()"')>=0&&SRC.split('id="calview"')[1].split('id="calBody"')[0].indexOf('id="calDoneBtn"')<0);
 t('progress House sits on a paper bar', SRC.indexOf('id="deskBar"')>=0&&SRC.indexOf('id="deskBack"')>=0&&SRC.indexOf('body.on-house-desk #deskBar')>=0);
