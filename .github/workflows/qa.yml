@@ -64,15 +64,16 @@ jobs:
 
       - name: Sim shard ${{ matrix.shard }} of 4 (jsdom, full app)
         env:
-          SIM_LABELS: ${{ runner.temp }}/sim-shard-${{ matrix.shard }}.json
+          SIM_LABELS: ${{ runner.temp }}/sim-shard-${{ matrix.shard }}-${{ github.run_attempt }}.json
         run: node scripts/simShard.js ${{ matrix.shard }}/4
 
+      # The attempt number is in the names, so a re-run adds its file beside the first try's and the gate reads the newest.
       - name: Keep the shard's check list for the gate
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: sim-labels-${{ matrix.shard }}
-          path: ${{ runner.temp }}/sim-shard-${{ matrix.shard }}.json
+          name: sim-labels-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sim-shard-${{ matrix.shard }}-${{ github.run_attempt }}.json
           if-no-files-found: error
           retention-days: 7
 
