@@ -26,7 +26,7 @@
    Runs three ways:
    - from sim.js (section 'money flows (behavior)'), so the deploy ritual runs it;
    - alone: `node app/moneyflows.js` (exit 1 on any failure), used by .github/workflows/money.yml;
-   - once per planted bug by Stryker (mutation/stryker.ledger.json), which mutates the ledger code in plumb.js.
+   - once per planted bug by Stryker (money-checks/stryker.ledger.mjs), which mutates the ledger code in plumb.js.
    MONEY_APP=<file> picks the page (default app/plumb.html; sim.js passes plumb.html too). */
 const path = require('path');
 const { pageSource } = require('./appfile.js');
@@ -1368,9 +1368,6 @@ module.exports = { run };
 
 if (require.main === module) {
   const t0 = Date.now();
-  /* MONEY_DEADLINE_MS (Stryker): a normal run takes about 10 s; a planted bug that makes the app spin or hang is caught here
-     instead of waiting out Stryker's timeout */
-  if (process.env.MONEY_DEADLINE_MS) setTimeout(() => { console.log('moneyflows: FAIL, still running after ' + process.env.MONEY_DEADLINE_MS + ' ms'); process.exit(1); }, Number(process.env.MONEY_DEADLINE_MS)).unref();
   run().then(r => {
     r.known.forEach(x => console.log('KNOWN (expected to fail, does not fail the run): ' + x));
     r.fixed.forEach(x => console.log('FIXED? ' + x));

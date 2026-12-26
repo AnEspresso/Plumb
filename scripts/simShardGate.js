@@ -2,8 +2,8 @@
 /* The gate after the sharded sim (issue 250). Each shard writes a small file (scripts/simShard.js, SIM_LABELS) naming
  * which shard it was, which attempt of the run, how many shards there were, how many blocks it ran of how many the sim has, and every check
  * that passed or failed. This script reads the files of all the shards and fails unless the sim ran exactly once:
- *   - no attempt reports a shard twice. A re-run ("Re-run failed jobs") leaves the earlier attempt's files beside the new
- *     ones, so after that check only the newest attempt of each shard is read;
+ *   - no attempt reports a shard twice. After that check only the newest attempt of each shard is read, so files from
+ *     an earlier attempt never count. In CI a re-run also replaces the one sim-labels artifact (overwrite: true);
  *   - one file for each shard 1..N, none missing, all from the same N;
  *   - the shards ran every block of the sim between them, once (the blocks add up to the sim's block count);
  *   - the shared-page sections (the main part) ran in shard 1 and nowhere else;

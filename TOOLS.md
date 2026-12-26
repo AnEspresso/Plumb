@@ -7,7 +7,7 @@ No Figma-as-source. No Storybook. The live app is the canvas.
 ```bash
 # Logic (jsdom) — run this first. A fresh worktree needs only these two lines (about 3 minutes, 4,600+ checks):
 npm ci          # repo root: the same pinned jsdom, puppeteer and fonts CI uses
-npm run sim     # the 4 parts of app/sim.js side by side, then the gate (one process: node app/sim.js)
+npm run sim     # the 7 parts of app/sim.js side by side on one machine, then the gate (one process: node app/sim.js)
 
 # One black action, pills on one line, no overflow
 node scripts/sheet-contract.mjs

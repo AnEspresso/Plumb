@@ -20,12 +20,12 @@
  * running the sim; on every run scripts/simShardGate.js reads each shard's own file and fails unless all shards ran, no check failed and the blocks add up to the sim's.
  *
  * Use:
- *   node scripts/simShard.js 2/4        run shard 2 of 4 (exit 0 only when every check in it passes)
- *   node scripts/simShard.js --plan 4   show which block lands in which shard
+ *   node scripts/simShard.js 2/7        run shard 2 of 7 (exit 0 only when every check in it passes; 4 works too)
+ *   node scripts/simShard.js --plan 7   show which block lands in which shard
  *   node scripts/simShard.js --verify   static proof that the shards cover every block exactly once
  *   SIM_LABELS=file.json                also write the passing and failing check labels to that file
- * `npm run sim` runs the 4 shards side by side and then the gate (scripts/simParallel.js); `node app/sim.js` runs the
- * whole sim in one process.
+ * `npm run sim` runs the 7 shards side by side on one machine and then the gate (scripts/simParallel.js), here and in CI;
+ * `node app/sim.js` runs the whole sim in one process.
  */
 'use strict';
 const fs = require('fs');
@@ -38,7 +38,7 @@ const BLOCK_END = /^\}\)\(\);/;
 const PRELUDE_END = /^const promptOK=/;
 const REPORT_START = /^\/\* ═+ REPORT ═+ \*\//m;
 
-/* Which shard each block goes to, for 4 shards. A block is named by the section in force where it starts: the text of
+/* Which shard each block goes to, for 4 shards and for 7. A block is named by the section in force where it starts: the text of
    the last column-0 S('...') line above it. A block the plan does not name goes to shard 1, the shard that also runs
    MAIN, which is always safe: it sees what it saw before the sim was split. Move a block out only after comparing the
    checks, as in the PR for issue 250.
@@ -50,7 +50,16 @@ const REPORT_START = /^\/\* ═+ REPORT ═+ \*\//m;
 
    Timed one block at a time on 4 cores (12/25/2026). The whole sim is about 630 s, of which about 110 s is MAIN. The big
    waits are the money flows on the server copy loop, the offline break-it run and the keep-both checks (about 100 s
-   each), then dedupe (50 s), so each of shards 2 to 4 leads with one. Every shard is about 140 to 170 s. */
+   each), then dedupe (50 s), so each of shards 2 to 4 leads with one. Every shard is about 140 to 170 s.
+
+   The plan for 7 is the one CI and `npm run sim` run (DEFAULT_PARTS), all on one machine: a part is mostly waiting on
+   timers, so seven side by side finish sooner than four on four machines (docs/audits/2026-12-25-compute-and-wait-wins.md,
+   win 1: 4,662 checks in 2m43s to 2m46s on 4 cores). Shard 1 is the longest part: the shared page (about 110 s), the
+   privacy check, blocks 0 to 2 and the few blocks that cannot be named (three share one section name, two another).
+   Every named block was timed alone on 4 cores (12/26/2026) and shards 2 to 7 hold about 105 s each: the offline
+   break-it run (107 s) alone, keep-both (96 s), the money server loop (81 s), then the mid-size blocks. Two checks
+   read the clock (the push-token block, under 300 ms and under 2.5 s): if one flakes on a busy machine, move its block
+   to the emptiest part. Never loosen the number. */
 const PLAN = {
   4: {
     'f2-money-off-crew': 2,
@@ -68,7 +77,38 @@ const PLAN = {
     'money flows (behavior)': 4,
     'company owner': 4,
   },
+  7: {
+    'break-it run 4: offline and a bad signal (2.576.0)': 2,
+    'house keep-both and re-sign (2.580.0 pass 2)': 3,
+    'Punch list 1 (#456)': 3,
+    'S8 crew Field Notes and the one shared chip (#436)': 3,
+    'break-it fixes A (2.578.0)': 3,
+    'f2-money-off-crew': 4,
+    'false not saved, offline answer': 4,
+    'C5 first open with no signal': 4,
+    'break-it run 3: who is on a house, and notes signed by account (2.575.0)': 4,
+    'S2: a save on one bar never replaces a newer edit': 5,
+    'F3 a crew with only a link opens it with no signal': 5,
+    'crew time off (2.582.0)': 5,
+    'v2 audit: closed links and crew dollars': 5,
+    'company owner': 5,
+    'full phone, one save per open': 5,
+    'dedupe and clear (2.580.0)': 6,
+    'Punch list 3 (#461)': 6,
+    'S8: losing the sign-in during a save keeps the unsent edits': 6,
+    'C8 Back closes the top sheet': 6,
+    'copy and polish (2.579.0)': 6,
+    'money flows (behavior)': 7,
+    'site-private (2.581.0)': 7,
+    'S6 a half-written Field Note and its photo survive the app closing and an update': 7,
+    'A8 a half-typed Field Note survives Back and a tap outside': 7,
+    'C9 a notification tap opens what it is about': 7,
+    'break-it run 2: money (2.574.0)': 7,
+  },
 };
+/* How many parts `npm run sim` and CI run. The ritual gate in .github/workflows/qa.yml counts the same number
+   (scripts/workflowGuard.test.js fails when the two differ). */
+const DEFAULT_PARTS = 7;
 /* Blocks that read the page the shared sections built, so they MUST run in shard 1. The privacy check of the house record
    looks at every example house: 16 there, 10 on a fresh page (app/sim.js asks for all 16). */
 const PART1 = ['break-it run 1: privacy by role (2.573.0)'];
@@ -226,7 +266,7 @@ if (require.main === module) {
     if (r.problems.length) { r.problems.forEach((p) => console.log('x ' + p)); process.exit(1); }
     console.log('ok: ' + r.blocks + ' blocks, each in exactly one shard for ' + [1].concat(Object.keys(PLAN)).join(' and ') + ' shards');
   } else if (a[0] === '--plan') {
-    const total = Number(a[1] || 4);
+    const total = Number(a[1] || DEFAULT_PARTS);
     const { blocks, lines } = split(fs.readFileSync(SIM, 'utf8'));
     const named = names(lines, blocks);
     const who = assign(named, total);
@@ -241,4 +281,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { split, names, assign, build, buildBlocks, verify, PLAN, PART1 };
+module.exports = { split, names, assign, build, buildBlocks, verify, PLAN, PART1, DEFAULT_PARTS };
