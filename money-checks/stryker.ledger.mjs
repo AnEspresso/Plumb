@@ -10,13 +10,15 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const { mutateRanges, pickedNames } = require('./ledger.cjs');
 const out = process.env.MONEY_REPORTS || path.join(os.tmpdir(), 'money-mutation');
+const workers = Number(process.env.MONEY_MUTATION_CONCURRENCY || Math.max(1, Math.min(4, os.cpus().length - 1)));
 export default {
   testRunner: 'command',
-  /* short quiet windows, stop at the first failed check, and a run that spins or hangs past 45 s counts as caught:
-     about 10 s a run instead of 20, and no 45 s Stryker timeouts */
-  commandRunner: { command: 'MONEY_TICK=5 MONEY_QUIET=5 MONEY_SETTLE_MAX=600 MONEY_BAIL=1 MONEY_DEADLINE_MS=45000 node app/moneyflows.js' },
+  /* short quiet windows, and stop at the first failed check. ledger-replay.cjs times the first replay on this machine and
+     counts a run that spins or hangs past three times that as caught. It fails the first run, and so the job, unless correct
+     replays pass that limit side by side: four of them, or as many as there are workers if that is more. */
+  commandRunner: { command: 'MONEY_TICK=5 MONEY_QUIET=5 MONEY_SETTLE_MAX=600 MONEY_BAIL=1 node money-checks/ledger-replay.cjs ' + Math.max(4, workers) },
   mutate: mutateRanges(pickedNames(process.env)),
-  ignorePatterns: ['**', '!app/plumb.html', '!app/plumb.css', '!app/plumb.js', '!app/appfile.js', '!app/moneyflows.js', '!scripts/netfake.cjs', '!functions/lib/**', '!package.json'],
+  ignorePatterns: ['**', '!app/plumb.html', '!app/plumb.css', '!app/plumb.js', '!app/appfile.js', '!app/moneyflows.js', '!money-checks/ledger-replay.cjs', '!scripts/netfake.cjs', '!functions/lib/**', '!package.json'],
   /* text in these functions is screen wording, which the copy checks own; the money is in the numbers and the logic */
   mutator: { excludedMutations: ['StringLiteral'] },
   coverageAnalysis: 'off',
@@ -25,9 +27,11 @@ export default {
   jsonReporter: { fileName: path.join(out, process.env.MONEY_LEDGER_SLICE ? 'ledger-' + process.env.MONEY_LEDGER_SLICE + '.json' : 'ledger.json') },
   clearTextReporter: { allowColor: false, logTests: false, maxTestsToLog: 0 },
   thresholds: { high: 90, low: 75, break: null },
-  concurrency: Number(process.env.MONEY_MUTATION_CONCURRENCY || Math.max(1, Math.min(4, os.cpus().length - 1))),
+  concurrency: workers,
   tempDirName: path.join(out, 'sandbox-ledger'),
   cleanTempDir: 'always',
+  /* only a backstop: Stryker adds 1.5 times the whole first run (the timed replay and the ones side by side), so its own limit is
+     past the measured one */
   timeoutMS: 30000,
   dryRunTimeoutMinutes: 3,
 };
