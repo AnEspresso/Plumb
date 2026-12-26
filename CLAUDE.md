@@ -10,7 +10,7 @@ SitePlumb is a phone-first app for custom homebuilders: one live book per house 
 
 ## Commands (repo root)
 - `npm ci`: install the pinned test packages. A fresh worktree needs only this and the next line.
-- `npm run sim`: the main logic check (jsdom, four parts side by side, about 3 minutes).
+- `npm run sim`: the main logic check (jsdom, seven parts side by side, about 3 minutes).
 - `npm run bump -- <version> "<subtitle>"`: the release edits (version, `app/sw.js` cache, the sim pin, changelog). Never by hand.
 - `npm run rebump`: after `git merge origin/main` stops on the version lines, it takes main's and bumps again above main. It leaves any real conflict to you.
 - `npm run releasecheck`: the pre-merge version check CI runs. Pass `-- --base main`.

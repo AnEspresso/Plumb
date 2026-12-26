@@ -1,19 +1,26 @@
 name: SitePlumb QA
 # Runs the full QA suite on every push that touches the app.
 # Jobs:
-#   sim     - the sim (jsdom, full app) in 4 parallel shards (scripts/simShard.js).
-#             The sim runs here and nowhere else: once per push, split over the
-#             shards, which together run every check and every seed (proved by
-#             scripts/harness-tests/simShard.test.js and, on every run, by the
-#             gate in the ritual job). A Claude run does not run it as well.
-#   browser - the rest of the proven suite: syntax, parity, scans, subfilter,
-#             breakit.js (jsdom: every door a crew or homeowner can reach, two
-#             taps deep, shows no money / builder-only line / other house),
-#             qa.js (real Chrome: hit-tests, fonts, pixel baselines*).
+#   sim     - the sim (jsdom, full app) as 7 parts run side by side on ONE machine
+#             (npm run sim, scripts/simParallel.js and scripts/simShard.js). Most of a
+#             part is waiting on timers, so seven fit on four cores and finish sooner than
+#             four machines did. The sim runs here and nowhere else: once per push, split
+#             over the parts, which together run every check and every seed (proved by
+#             scripts/harness-tests/simShard.test.js and, on every run, by the gate in the
+#             ritual job). A Claude run does not run it as well.
+#   browser - the rest of the proven suite, in two legs side by side (a and b):
+#             leg a: syntax, parity, scans, subfilter and the first half of qa.js
+#               (real Chrome: hit-tests, fonts, pixel baselines*);
+#             leg b: breakit.js (jsdom: every door a crew or homeowner can reach, two
+#               taps deep, shows no money / builder-only line / other house), then the
+#               second half of qa.js (the tap crawler and the random taps) and the
+#               website scroll check.
+#             The halves of qa.js are its QA_ONLY keys main and crawl (app/qa.js).
 #   ritual  - the gate, and the name branch protection requires. It passes only
-#             when sim (all 4 shards, every block run once) and browser both
-#             passed. Nothing was removed from the suite: it is split in two
-#             jobs that run side by side, and this job joins them.
+#             when sim (all 7 parts, every block run once) and browser (both legs, and
+#             the legs between them at least 172 qa.js checks) both passed. Nothing
+#             was removed from the suite: it is split in jobs that run side by side,
+#             and this job joins them.
 #   engine-lanes - Playwright smoke in real WebKit (the Safari engine) and Firefox,
 #             plus the iPhone layout check (qa-iphone.js: every main screen and
 #             sheet of builder, crew and homeowner on a notched 390x844 iPhone in
@@ -44,13 +51,9 @@ concurrency:
 
 jobs:
   sim:
-    name: Sim (shard ${{ matrix.shard }} of 4)
+    name: Sim (every part, one machine)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -62,23 +65,35 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: '1'
         run: npm ci --no-audit --no-fund
 
-      - name: Sim shard ${{ matrix.shard }} of 4 (jsdom, full app)
+      # npm run sim starts every part at once, then runs the gate over the parts' own check lists.
+      # SIM_KEEP leaves those lists in a folder so the ritual job can run the gate again on them.
+      - name: Sim, every part side by side (jsdom, full app)
         env:
-          SIM_LABELS: ${{ runner.temp }}/sim-shard-${{ matrix.shard }}.json
-        run: node scripts/simShard.js ${{ matrix.shard }}/4
+          SIM_KEEP: ${{ runner.temp }}/sim-labels
+        run: npm run sim
 
-      - name: Keep the shard's check list for the gate
+      - name: Keep the parts' check lists for the gate
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: sim-labels-${{ matrix.shard }}
-          path: ${{ runner.temp }}/sim-shard-${{ matrix.shard }}.json
+          name: sim-labels
+          path: ${{ runner.temp }}/sim-labels/
           if-no-files-found: error
+          overwrite: true
           retention-days: 7
 
   browser:
+    name: Browser (leg ${{ matrix.leg }} of 2)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # Two even legs, side by side. Each runs the halves of qa.js named in `only` (QA_ONLY in app/qa.js): leg a the
+      # first half, leg b the tap crawler and the random taps. Steps marked `if: matrix.leg == ...` run in one leg only.
+      matrix:
+        include:
+          - { leg: a, only: 'main' }
+          - { leg: b, only: 'crawl' }
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v5
@@ -96,12 +111,14 @@ jobs:
       # app/index.html is not committed: the site build makes it from plumb.html and fails if the two differ.
       # Build into a temp folder here so a build that cannot make the served page fails before merge, not on main.
       - name: Site build (served app/index.html == plumb.html)
+        if: matrix.leg == 'a'
         working-directory: .
         run: |
           bash scripts/build-site.sh "$RUNNER_TEMP/_site"
           cmp "$RUNNER_TEMP/_site/app/index.html" app/plumb.html
 
       - name: Syntax + scans
+        if: matrix.leg == 'a'
         run: |
           node -e "
             const fs=require('fs');
@@ -114,6 +131,7 @@ jobs:
           node --check plumb.js
 
       - name: Subfilter (isolation)
+        if: matrix.leg == 'a'
         run: node subfilter.js
 
       # Test packages come from the root package.json and package-lock.json, the same pinned versions anyone gets
@@ -124,27 +142,46 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Break-it (privacy by role, every door a crew or homeowner can reach)
+        if: matrix.leg == 'b'
         run: node breakit.js
 
-      - name: QA (real Chrome)
+      # Each leg writes how many checks its half ran (QA_COUNTS) and the ritual job adds them up.
+      - name: QA, ${{ matrix.only }} half (real Chrome)
+        env:
+          QA_ONLY: ${{ matrix.only }}
+          QA_COUNTS: qa-${{ matrix.only }}.json
         run: node qa.js
 
       # Every published website page, opened at 390px in real Chrome: none may scroll sideways (pitch-a.html did, M6).
       - name: Website pages do not scroll sideways at 390px
+        if: matrix.leg == 'b'
         working-directory: .
         run: node scripts/siteScroll.js
+
+      # overwrite: a re-run of one leg replaces its first try's file, so the gate never reads an old one.
+      - name: Keep the leg's check counts for the gate
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: qa-counts-${{ matrix.only }}
+          path: app/qa-${{ matrix.only }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
 
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: qa-shots
+          name: qa-shots-${{ matrix.leg }}
           path: app/qa-shots/
+          overwrite: true
           retention-days: 14
 
   ritual:
-    # The required check. It joins the sim shards and the browser job: if either failed or was skipped, or the shards
-    # did not between them run every block of the sim once, this job fails. `always()` makes it report even when a
+    # The required check. It joins the sim job and the browser legs: if either failed or was skipped, or the sim parts
+    # did not between them run every block of the sim once, or the two browser legs ran fewer than 172 qa.js checks
+    # (what the one job ran before it was split, 12/26/2026; raise it as checks are added), this job fails. `always()` makes it report even when a
     # job before it failed (a skipped required check can look like a pass to some merge rules).
     needs: [sim, browser]
     if: ${{ always() }}
@@ -164,11 +201,18 @@ jobs:
         with: { node-version: '22' }
       - uses: actions/download-artifact@v5
         with:
-          pattern: sim-labels-*
+          name: sim-labels
           path: sim-labels
+      - name: The sim parts ran every block of the sim exactly once
+        run: node scripts/simShardGate.js sim-labels 7
+
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: qa-counts-*
+          path: qa-counts
           merge-multiple: true
-      - name: The shards ran every block of the sim exactly once
-        run: node scripts/simShardGate.js sim-labels 4
+      - name: Both qa.js halves ran, and the checks add up
+        run: node scripts/engineGate.js qa-counts 172
 
   engine-lanes:
     name: Engine lanes (${{ matrix.lane }})
