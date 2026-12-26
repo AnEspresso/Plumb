@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.716.0 - The All houses screen checks for double bookings once per redraw';
+const SIM_VERSION='2.717.0 - A full phone never sends old notes back, and opening saves the book once';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1571,7 +1571,7 @@ t('crew packet is a House door', $("String(openSubPacket).indexOf(\"subTab='pack
 t('McCarver shows results or nothing found', $("String(webCompanyPick).indexOf('Nothing found')")>=0&&$("String(webCompanyPick).indexOf('list.length===1')")<0);
 t('money copy dropped spoken for', $("String(renderBudget).indexOf('spoken for')")<0);
 t('packet copy names the crew', $("String(packetHTML).indexOf('go to the sub')")<0);
-t('save-fail toast names the house list', $("String(persist).indexOf('house list is too big')")>=0);
+t('save-fail toast names the house list', $("String(persist).indexOf('toast(OUT_OF_SPACE)')>=0&&String(Sync._flushLocal).indexOf('toast(OUT_OF_SPACE)')>=0&&OUT_OF_SPACE.indexOf('house list is too big')>=0")===true);   /* S3: one message for both saves */
 // sub side
 // sub side
 t('sub docs drop the technical fine print', !subSiteHTML('Clearwater Plumbing','p2').includes('no file yet'));
@@ -2296,7 +2296,7 @@ t('decision card kind sits above the fact', $("String(pkCardBits)").indexOf('ov-
 t('house doors and Coming up are 16px dark', $("document.documentElement.innerHTML.indexOf('.hs-door .k{font-size:var(--t-md)')>=0&&document.documentElement.innerHTML.indexOf('.td-soontx{flex:1;font-size:var(--t-md);color:var(--ink)')>=0&&document.documentElement.innerHTML.indexOf('.pkt-or .k{font-weight:650;font-size:var(--t-md)')>=0")===true);
 t('empty search says No house matches before All clear', $("String(renderOvCards)").indexOf("q&&!list.length&&!finished.length")>=0&&$("String(renderOvCards)").indexOf('No house matches')<$("String(renderOvCards)").indexOf('All clear'));
 t('card need you is 14px dark', $("document.documentElement.innerHTML.indexOf('.ov-hero .hl{font-size:var(--t-sm)')>=0&&document.documentElement.innerHTML.indexOf('.ov-hero .hl{font-size:var(--t-sm);font-weight:650;letter-spacing:.02em;color:var(--ink)')>=0")===true);
-t('demo persist does not toast quota', $("String(persist)").indexOf("appMode()!=='real'")>=0&&$("String(persist)").indexOf('house list is too big')>=0);
+t('demo persist does not toast quota', $("String(persist)").indexOf("appMode()!=='real'")>=0&&$("String(persist)").indexOf('toast(OUT_OF_SPACE)')>=0&&$("String(Sync._flushLocal)").indexOf("appMode()==='real'&&")>=0&&$("OUT_OF_SPACE").indexOf('house list is too big')>=0);
 t('tour closes Field Notes when leaving the slide', $("String(tourCloseFieldNote)").indexOf('closeLogPick')>=0 && $("String(tourStep)").indexOf('tourCloseFieldNote')>=0);
 t('rest of house gold is that band only', $("String(tourSceneRect)").indexOf('nextElementSibling')>=0);
 t('company gold is the whole modal', $("String(tourSceneRect)").indexOf("scr.querySelector('.pmodal')")>=0);
@@ -14442,6 +14442,100 @@ await (async function(){
     { const sv=answered({pkQs:[{text:'Gas?',t:'7',a:''}]});sv.packets.pkA.q=[{text:'Gas?',t:'7'}];const a=await open(sv,DEAN);await a.run(6000);typed['the answer sheet'](a,'Gas');await a.run(1000);
       t('an answer still finds its question when the time came as text',qs(sv)[0][1]==='Gas'&&booking(a).pkQs[0].a==='Gas',JSON.stringify([qs(sv),booking(a).pkQs]));a.close(); }
   });
+})();
+
+/* ════ A FULL PHONE NEVER PUTS OLD NOTES BACK, AND OPENING SAVES THE BOOK ONCE (S3 of the iPhone offline audit, F5 of the
+   offline speed audit, 12/25/2026) ════
+   The phone keeps two things: the house list, and small sync notes that say what the server last had. When the phone's
+   storage was full the big house list failed to save in silence and the small sync notes still saved, so at the next open
+   the old notes in the house list read as edits made on this phone and went back over a teammate's newer ones. And opening
+   redrew the page and saved the whole book once per record list, about 7 times per house. Each phone here is its own copy
+   of the real app on a virtual clock, on one shared fake server, and is closed and opened through its own storage only:
+   the house list through load(), the sync notes through Sync._loadBase(). */
+S('full phone, one save per open');
+await (async function(){
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const T0=Date.parse('2031-03-02T08:00:00Z');
+  const DEAN={key:'A',uid:'uDean',sess:{role:'builder',name:'Dean',owner:true,rpRole:'owner',auth:{uid:'uDean'}}};
+  const mem={uDean:'builder',uPam:'builder'};
+  const house=(id,street)=>({doc:{mode:'live',id,members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uDean',
+    meta:{id,name:street,street,nextId:10,t:1,subs:[],stageDone:{},permits:[],inspections:{},selNotes:'',members:mem,memberInfo:{uDean:{name:'Dean',rpRole:'owner'},uPam:{name:'Pam',rpRole:'pm'}}}},colls:{}});
+  const server=n=>{const sv={srv:{},ls:{}};for(let i=1;i<=n;i++)sv.srv['h'+i]=house('h'+i,i+' Birch Ct');return sv;};
+  let day=0;
+  /* what the phone saves, counted: every redraw, every save of the house list, and every save of the sync notes. A save of the
+     sync notes made while the house list on the phone is not the one in memory is the S3 hole, and is listed. */
+  const COUNT=`(function(){window.__n={draw:0,list:0,base:0,bad:[]};var rc=rerenderCurrent;rerenderCurrent=function(){__n.draw++;return rc.apply(this,arguments);};
+    var si=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){
+      if(String(k).indexOf('plumb.state.')===0){if(window.__full){if(window.__full!=='always')window.__full=0;var e=new Error('The quota has been exceeded.');e.name='QuotaExceededError';throw e;}__n.list++;}
+      if(k===Sync._baseKey()){__n.base++;if(localStorage.getItem(storeKey())!==JSON.stringify(state))__n.bad.push(new Date().toISOString());}
+      return si.call(this,k,v);};return true;})()`;
+  /* open the app: the house list and the sync notes come only from this phone's own storage */
+  const open=async(sv,who)=>{const w=clock.boot({start:T0+(day++)*60000});await clock.run(w,1500);const $p=c=>w.$eval(c);
+    const ls=sv.ls[who.key]||{};Object.keys(ls).forEach(k=>w.localStorage.setItem(k,ls[k]));
+    w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:who.uid}));
+    $p(NET);w.__F.srv=sv.srv;
+    Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>!!w.__F.net});
+    $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};true");
+    $p(COUNT);
+    $p(`(function(){var F=__F;F.cur=${JSON.stringify(who.key)};F.uid=${JSON.stringify(who.uid)};load();state.session=${JSON.stringify(who.sess)};_syncDirty.clear();
+      Object.assign(Sync,{db:F.db,mode:'live',uid:${JSON.stringify(who.uid)},authKind:'account',deviceId:'dev_'+F.cur,on:true,_listening:{},_collGen:{},_reArmed:{},_notifReady:{},unsub:[],_held:{},_gateDelays:[0],_shadow:{},_selNoteMs:0,_refused:{},_pushing:{},_pushAgain:{}});
+      Sync._loadBase();Sync.subscribe();return true;})()`);
+    await clock.run(w,3000);$p('if(state.projects.length&&!P())state.activeId=state.projects[0].id;syncOnResume();true');await clock.run(w,6000);   /* the app back on screen sends whatever this phone thinks it changed */
+    return {w,$:$p,J:c=>{const r=$p('JSON.stringify('+c+')');return r===undefined?null:JSON.parse(r);},run:ms=>clock.run(w,ms),
+      /* closed by iOS: no goodbye, only what is in the phone's storage now is kept */
+      close:()=>{const out={};for(let i=0;i<w.localStorage.length;i++){const k=w.localStorage.key(i);if(/^plumb\./.test(k))out[k]=w.localStorage.getItem(k);}
+        sv.ls[who.key]=out;$p('__F.stop();true');w.close();}};};
+  const writes=ph=>ph.J('__F.writes.map(function(x){return x.path+" "+JSON.stringify(x.data).slice(0,160);})');
+  const notes=(sv,id)=>Object.keys((sv.srv[id].colls||{}).items||{}).map(k=>sv.srv[id].colls.items[k].data.cap).sort();
+  /* another phone (Pam's) rewrites every note on the house, straight on the server */
+  const pamRewrites=(ph,sid,tag)=>ph.$(`(function(){var c=__F.srv['${sid}'].colls.items||{};Object.keys(c).forEach(function(k){var d=JSON.parse(JSON.stringify(c[k]));
+      d.data.cap=d.data.cap.split(' (')[0]+' (${tag})';d.updatedBy='dev_B';d.updatedByUid='uPam';d.updatedAt=Date.now();__F.put('${sid}','items',k,d);});return true;})()`);
+  /* Pam's records in five lists: notes, a day log, a selection, a budget line, a crew */
+  const addMore=async(ph,sid)=>{ph.$(`(function(){state.activeId='${sid}';Data.saveLog('2031-03-01','Framing walls on ${sid}');Data.addSelection({id:'sel_${sid}',cat:'Tile',item:'Backsplash'});
+      Data.addCostLine({id:'cl_${sid}',label:'Framing',trade:'frame',stage:'framing',budget:5000});Data.addSub({id:'sub_${sid}',name:'Clearwater Plumbing',specialty:'plumb',cleared:null});return true;})()`);await ph.run(6000);};
+  /* a phone opened twice first: the first open on a house fills in what a builder phone fills in (permits, the builders' own
+     details) and sends it, so what follows starts from a quiet phone */
+  const settled=async(sv,who)=>{let ph=await open(sv,who);ph.close();ph=await open(sv,who);await ph.run(5000);ph.close();return open(sv,who);};
+  const addNotes=async(ph,sid,n)=>{ph.$(`(function(){state.activeId='${sid}';var p=P();for(var i=1;i<=${n};i++)Data.addItem({id:noteNewId(p),cap:'Note '+i+' on ${sid}',area:'Whole House',crew:'',t:Date.now()});return true;})()`);await ph.run(6000);};
+  const group=async(name,fn)=>{try{await fn();}catch(e){t(name+' (the checks ran)',false,e&&(e.message+' '+String(e.stack).split('\n').slice(1,3).join(' ')));}};
+  const OUT='Could not save. This phone is out of space. The house list is too big for this device.';
+
+  /* 1. S3: the house list cannot be saved (storage full until the app closes, or one save refused), Pam rewrites the notes while
+     Dean's phone is open, Dean's app is closed and opened again with nothing touched: nothing goes to the server */
+  for(const how of ['always','once'])await group('S3 '+how,async()=>{
+    const sv=server(1);let a=await settled(sv,DEAN);await addNotes(a,'h1',3);
+    t('S3 ('+how+'): the notes are on the server',notes(sv,'h1').length===3,JSON.stringify(notes(sv,'h1')));
+    a.$(`window.__full=${JSON.stringify(how)};__n.bad=[];__toasts.length=0;true`);pamRewrites(a,'h1','Pam');await a.run(3000);
+    t('S3 ('+how+'): Dean’s open phone shows Pam’s notes',a.J("P().items.map(function(x){return x.cap;}).sort()").join()===notes(sv,'h1').join()&&notes(sv,'h1').every(x=>/\(Pam\)$/.test(x)),JSON.stringify(a.J("P().items.map(function(x){return x.cap;})")));
+    t('S3 ('+how+'): the sync notes are never saved over a house list that did not save',a.J('__n.bad').length===0,JSON.stringify(a.J('__n')));
+    t('S3 ('+how+'): the phone says it is out of space, in the words a save already uses',a.J('__toasts').indexOf(OUT)>=0,JSON.stringify(a.J('__toasts')));
+    a.close();a=await open(sv,DEAN);await a.run(30000);
+    t('S3 ('+how+'): closed and opened again, the phone writes nothing',writes(a).length===0,JSON.stringify(writes(a)));
+    t('S3 ('+how+'): Pam’s notes stay on the server and reach the phone',notes(sv,'h1').every(x=>/\(Pam\)$/.test(x))&&a.J("P().items.map(function(x){return x.cap;}).sort()").join()===notes(sv,'h1').join(),JSON.stringify([notes(sv,'h1'),a.J("P().items.map(function(x){return x.cap;})")]));
+    a.close();});
+
+  /* 2. F5: three houses whose notes another phone wrote. Opening redraws and saves the book once or twice, not once per list */
+  await group('F5',async()=>{
+    const sv=server(3);const PAM={key:'B',uid:'uPam',sess:{role:'builder',name:'Pam',owner:false,rpRole:'pm',auth:{uid:'uPam'},member:{role:'team',rpRole:'pm'}}};
+    const b=await settled(sv,PAM);for(const id of ['h1','h2','h3']){await addNotes(b,id,2);await addMore(b,id);}b.close();
+    let a=await settled(sv,DEAN);a.close();
+    a=await open(sv,DEAN);const n=a.J('__n');
+    t('F5: opening with three houses another phone wrote redraws at most twice',n.draw<=2,JSON.stringify(n));
+    t('F5: and saves the house list at most twice',n.list<=2,JSON.stringify(n));
+    t('F5: the sync notes are saved only while the house list on the phone is the one in memory',n.base>=1&&n.bad.length===0,JSON.stringify(n));
+    t('F5: and the phone writes nothing back',writes(a).length===0,JSON.stringify(writes(a)));
+    /* hidden before the joined save comes due: the house list first, the sync notes last, both at once */
+    const onDisk=()=>a.J(`(function(){var out={};(state.projects||[]).forEach(function(p){var id=String(p.id);if(Sync._shadow[id])out[id]=Sync._shadow[id];});
+      return {list:localStorage.getItem(storeKey())===JSON.stringify(state),base:localStorage.getItem(Sync._baseKey())===JSON.stringify(out)};})()`);
+    for(const ev of ['visibilitychange','pagehide']){
+      pamRewrites(a,'h2',ev+' 1');await a.run(5);pamRewrites(a,'h2',ev+' 2');await a.run(5);
+      const was=onDisk();
+      a.$(ev==='visibilitychange'?"Object.defineProperty(document,'visibilityState',{configurable:true,get:function(){return 'hidden';}});Object.defineProperty(document,'hidden',{configurable:true,get:function(){return true;}});document.dispatchEvent(new Event('visibilitychange'));true":"window.dispatchEvent(new Event('pagehide'));true");
+      const got=onDisk();
+      t('F5: a '+ev+' saves at once the house list and then the sync notes, so nothing pulled is lost',got.list&&got.base,JSON.stringify([was,got]));
+      a.$("delete document.visibilityState;delete document.hidden;true");await a.run(3000);}
+    t('F5: Pam’s last notes are on the phone',a.J("state.projects.find(function(p){return p.id==='h2';}).items.every(function(x){return / \\(pagehide 2\\)$/.test(x.cap);})")===true,JSON.stringify(a.J("state.projects.find(function(p){return p.id==='h2';}).items.map(function(x){return x.cap;})")));
+    a.close();});
 })();
 
 /* ════ REPORT ════ */
