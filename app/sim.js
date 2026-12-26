@@ -12,7 +12,7 @@
  * Companion to subfilter.js (which guards sub display isolation at the
  * predicate level); sim.js drives the full rendered app.
  */
-const {JSDOM,requestInterceptor}=require('jsdom');
+const {JSDOM,VirtualConsole,requestInterceptor}=require('jsdom');
 const fs=require('fs');
 const path=require('path');
 
@@ -29,17 +29,22 @@ function t(name,cond,detail){
   else failures.push(label+(detail!==undefined?('  ['+String(detail).slice(0,140)+']'):''));
 }
 
-function boot(){
+/* boot(store, opt): store is what the phone already has saved (localStorage, key to text), so a fresh page opened with the last
+   page's storage is the app closed by the phone and opened again. opt.sw(w) gives the page its own service worker stand-in and
+   opt.virtualConsole its own console (S6: the update check counts reloads through it). */
+function boot(store,opt){
+  opt=opt||{};
   return new Promise(res=>{
-    const dom=new JSDOM(SRC,{runScripts:'dangerously',url:'https://sim.test/',pretendToBeVisual:true,
+    const dom=new JSDOM(SRC,Object.assign({runScripts:'dangerously',url:'https://sim.test/',pretendToBeVisual:true,
       beforeParse(w){
+        Object.keys(store||{}).forEach(k=>w.localStorage.setItem(k,store[k]));
         w.indexedDB={open:()=>({})};
         w.matchMedia=q=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
-        w.navigator.serviceWorker={register:()=>Promise.resolve({}),getRegistration:()=>Promise.resolve(null),addEventListener(){}};
+        w.navigator.serviceWorker=opt.sw?opt.sw(w):{register:()=>Promise.resolve({}),getRegistration:()=>Promise.resolve(null),addEventListener(){}};
         w.scrollTo=()=>{};
         w.__thrown=[];
         w.addEventListener('error',e=>{w.__thrown.push(String(e.message||e.error));});
-      }});
+      }},opt.virtualConsole?{virtualConsole:opt.virtualConsole}:{}));
     setTimeout(()=>res(dom.window),700);
   });
 }
@@ -63,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.719.0 - Builder only details keep merging after the app is closed';
+const SIM_VERSION='2.720.0 - A half written Field Note and its photo survive a close or an update';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -11232,7 +11237,7 @@ await (async function(){
     var cap=document.getElementById('caption');cap.value='half a sentence about the';cap.dispatchEvent(new Event('input',{bubbles:true}));o.typed=swTypingOpen();closeSheet();o.closed=swTypingOpen();
     openPrompt({title:'Void payment',placeholder:'Why is it void?',onOk:function(){}});var pi=document.getElementById('promptInput');pi.value='Bounc';pi.dispatchEvent(new Event('input',{bubbles:true}));o.prompt=swTypingOpen();closePrompt();}catch(e){o.err=String(e&&e.message);}return o;})()`);
   t('update: waits while words are typed in the open sheet or a box, reloads once nothing is being typed',sw.typed===true&&sw.prompt===true&&sw.empty===false&&sw.closed===false,JSON.stringify(sw));
-  t('update: the reload after a new version goes through that wait (swGo), never straight to location.reload',/reloading = true;\s*\(function swGo\(\)\{ try\{ if\(swTypingOpen\(\)\)/.test(src)&&!/reloading = true; location\.reload\(\)/.test(src),'controllerchange handler');
+  t('update: the reload after a new version goes through that wait (swGo: words typed or, S6, a photo picked), never straight to location.reload',/reloading = true;\s*\(function swGo\(\)\{ try\{ if\(swTypingOpen\(\)\|\|swPhotoOpen\(\)\)/.test(src)&&!/reloading = true; location\.reload\(\)/.test(src),'controllerchange handler');
   /* ── 8 · GAP for Peter (B1): a booking changed on two phones is last-write-wins today (no keep-both for bookings) ── */
   const BKD=s=>Date.parse(s+'T00:00:00');   /* a booking keeps its days as numbers */
   seed('new');
@@ -12925,6 +12930,121 @@ await (async function(){
   t('A8 clearing the draft (sign out) opens Field Notes clean',cap()==='',cap());
   $("closeSheet()");await wait(450);
   t('A8 the draft code did not throw',$("__thrown.length")===0||!$("__thrown.join('|')").match(/fnDraft|closeSheet|openFieldNote/),$("__thrown.slice(-3).join('|')"));
+})();
+
+S('S6 a half-written Field Note and its photo survive the app closing and an update');
+await (async function(){
+  /* iOS offline audit 2026-12-25, S6 (Peter 12/25). The Field Notes draft lived in memory only and held words, not photos, and an
+     update reloaded the page at once unless words were typed. Repro 1: a photo and "Beam over the stairs is cut 2 inches short",
+     not sent, and iOS closes the app in the background: opened again, the sheet was empty. Repro 2: a photo picked and no words
+     yet, and a new version arrives (coming back from the camera is when the app looks for one): the page reloaded at once.
+     Each phone below is a fresh page opened with the last page's saved storage, the way iOS opens a closed app. The draft
+     belongs to the login that wrote it, and Send and Sign out clear it. */
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const WORDS='Beam over the stairs is cut 2 inches short';
+  const thrown=[];   /* what each page threw, read before it closes */
+  const HOUSE=(id,street)=>({id,name:street,street,items:[],logs:[],stageDone:{},subs:[],selections:[],costs:[],permits:[],invoices:[],payments:[],nextId:1});
+  const saved=pg=>{const o={};for(let i=0;i<pg.localStorage.length;i++){const k=pg.localStorage.key(i);o[k]=pg.localStorage.getItem(k);}return o;};
+  /* a phone signed in as uid: the sync off, a photo pick that needs no camera, two houses on a login that has none yet */
+  const phone=async(store,uid,name)=>{
+    const vc=new VirtualConsole();let reloads=0;
+    vc.on('jsdomError',e=>{if(/navigation/i.test(String(e&&e.message)))reloads++;});
+    const pg=await boot(Object.assign({},store,{'plumb.mode':'real','plumb.liveAuth':JSON.stringify({provider:'firebase',uid})}),{virtualConsole:vc,
+      sw:w=>({controller:{},register:()=>Promise.resolve({addEventListener(){},update(){return Promise.resolve();}}),getRegistration:()=>Promise.resolve(null),
+        addEventListener(type,fn){if(type==='controllerchange')w.__swChange=fn;}})});
+    const $p=c=>pg.$eval(c);
+    $p(`(function(){clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};
+      window.__ph=0;processPhoto=function(){var id='ph'+(++window.__ph)+'${uid}';photoURLs[id]='blob:sim/'+id;return Promise.resolve(id);};
+      state.session={role:'builder',name:${JSON.stringify(name)},auth:{uid:'${uid}'}};
+      if(!(state.projects||[]).length){Data.addProject(${JSON.stringify(HOUSE('s6a','4 Alder Ct'))});Data.addProject(${JSON.stringify(HOUSE('s6b','9 Birch Rd'))});}
+      Data.setActive('s6b');try{renderAll();}catch(e){__thrown.push('renderAll '+e.message);}return true;})()`);
+    return {pg,$:$p,reloads:()=>reloads,close:()=>{thrown.push(...pg.__thrown);pg.close();}};};
+  const typeIn=(ph,id,v)=>ph.$(`(function(){var c=document.getElementById('${id}');c.value=${JSON.stringify(v)};c.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
+  /* the photo control's own file box, as the phone hands back a picked photo */
+  const pick=async(ph,id)=>{ph.$(`(function(){var i=document.getElementById('${id||'file'}');Object.defineProperty(i,'files',{value:[{size:2048,type:'image/jpeg'}]});i.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);await wait(40);};
+  const tap=(ph,sel)=>ph.$(`(function(){var b=document.querySelector(${JSON.stringify(sel)});if(!b)return false;b.click();return true;})()`);
+  const fieldNotes=async ph=>{ph.$("openFieldNote();true");await wait(80);};
+  const sheet=ph=>JSON.parse(ph.$(`JSON.stringify({open:document.getElementById('sheet').classList.contains('show'),fn:_fieldNote,cap:document.getElementById('caption').value,
+    kind:(document.querySelector('#fieldKindChips .chip.on')||{dataset:{}}).dataset.k||'',house:String((P()||{}).id),rooms:[].map.call(document.querySelectorAll('#areaChips .chip.on'),function(c){return c.dataset.area;}),
+    photos:punchPhotoIds(),one:pendingPhotoId||null})`));
+  const holds=pg=>Object.keys(saved(pg)).filter(k=>String(pg.localStorage.getItem(k)).indexOf(WORDS)>=0);
+
+  /* ── Repro 1: a photo and words on 4 Alder Ct, a Punch in the Kitchen, not sent. iOS closes the app. ── */
+  const A=await phone({},'uA','Dean');
+  A.$("Data.setActive('s6a');true");
+  await fieldNotes(A);
+  tap(A,'#fieldKindChips .chip[data-k="punch"]');
+  typeIn(A,'caption',WORDS);
+  tap(A,'#areaChips .chip[data-area="Kitchen"]');
+  await pick(A);await pick(A);
+  const a0=sheet(A);
+  t('S6 the draft on the first phone: words, Punch, Kitchen and two photos on 4 Alder Ct',a0.open&&a0.cap===WORDS&&a0.kind==='punch'&&a0.house==='s6a'&&a0.rooms.join()==='Kitchen'&&a0.photos.join()==='ph1uA,ph2uA',JSON.stringify(a0));
+  const closedA=saved(A.pg);A.close();   /* iOS closes the app in the background: no Back, no Send, nothing runs */
+  const A2=await phone(closedA,'uA','Dean');   /* opened again, on the other house */
+  await fieldNotes(A2);
+  const a2=sheet(A2);
+  t('S6 repro 1: opened again after iOS closed it, Field Notes has the words back',a2.cap===WORDS,JSON.stringify(a2));
+  t('S6 repro 1: the label and the room come back (Punch, Kitchen)',a2.kind==='punch'&&a2.rooms.join()==='Kitchen',JSON.stringify(a2));
+  t('S6 repro 1: both photos come back, so the note still names them',a2.photos.join()==='ph1uA,ph2uA',JSON.stringify(a2));
+  t('S6 repro 1: the draft goes back to the house it was written on (4 Alder Ct), not the house open now',a2.house==='s6a',JSON.stringify(a2));
+  /* another login on the same phone never sees it */
+  const B=await phone(closedA,'uB','Pat');
+  await fieldNotes(B);
+  const b0=sheet(B);
+  t('S6 another login on this phone opens Field Notes clean: not the words, not the photos',b0.open&&b0.cap===''&&b0.photos.length===0&&b0.one===null,JSON.stringify(b0));
+  B.close();
+  /* Send files the note and clears the draft, also after the next close */
+  A2.$("save();true");await wait(450);
+  const sent=JSON.parse(A2.$(`JSON.stringify((Data.project('s6a').items||[]).filter(function(i){return i.cap===${JSON.stringify(WORDS)};}).map(function(i){return {photos:i.photos||[],area:i.area,kind:i.fieldKind};}))`));
+  t('S6 Send from the restored draft files one Punch on 4 Alder Ct with its room and both photos',sent.length===1&&sent[0].kind==='punch'&&sent[0].area==='Kitchen'&&sent[0].photos.join()==='ph1uA,ph2uA',JSON.stringify(sent));
+  t('S6 after Send nothing on the phone holds the draft words except the note itself',holds(A2.pg).every(k=>/^plumb\.state\./.test(k)),JSON.stringify(holds(A2.pg)));
+  const afterSend=saved(A2.pg);A2.close();
+  const A3=await phone(afterSend,'uA','Dean');
+  await fieldNotes(A3);
+  const a3=sheet(A3);
+  t('S6 after Send and a close, Field Notes opens clean',a3.cap===''&&a3.photos.length===0&&a3.one===null,JSON.stringify(a3));
+  A3.close();
+  /* Sign out clears it */
+  const A4=await phone(closedA,'uA','Dean');
+  await A4.pg.$eval("liveSignOut(true).then(function(){return true;},function(e){__thrown.push('signout '+e.message);return true;})");await wait(100);
+  t('S6 Sign out leaves no copy of the draft on the phone',holds(A4.pg).length===0,JSON.stringify(holds(A4.pg)));
+  const afterOut=saved(A4.pg);A4.close();
+  const A5=await phone(afterOut,'uA','Dean');   /* the same person signs in again */
+  await fieldNotes(A5);
+  const a5=sheet(A5);
+  t('S6 after Sign out and signing in again, Field Notes opens clean',a5.cap===''&&a5.photos.length===0&&a5.one===null,JSON.stringify(a5));
+  A5.close();
+
+  /* ── Repro 2: a photo picked and no words yet, and a new version arrives ── */
+  const U=await phone({},'uU','Dean');
+  await fieldNotes(U);
+  await pick(U);
+  const u0=sheet(U);
+  t('S6 repro 2 setup: one photo on the sheet, no words',u0.open&&u0.one==='ph1uU'&&u0.cap==='',JSON.stringify(u0));
+  t('S6 repro 2 setup: the page has the update handler',U.$("typeof window.__swChange")==='function');
+  U.$("window.__swChange&&window.__swChange();true");await wait(300);
+  t('S6 repro 2: a new version arriving with a photo on the open sheet does not reload the page',U.reloads()===0,'reloads '+U.reloads());
+  await wait(2300);
+  t('S6 repro 2: still no reload while the sheet with the photo is open',U.reloads()===0,'reloads '+U.reloads());
+  /* if the phone reloads anyway (iOS closes it), the photo is already kept */
+  const U2=await phone(saved(U.pg),'uU','Dean');
+  await fieldNotes(U2);
+  const u2=sheet(U2);
+  t('S6 a photo with no words is kept too: opened again, Field Notes has the photo',u2.one==='ph1uU'&&u2.cap==='',JSON.stringify(u2));
+  U.$("save();true");await wait(2400);
+  t('S6 repro 2: once the note is sent, the update reloads the page',U.reloads()===1,'reloads '+U.reloads());
+  t('S6 repro 2: the photo went out as a Field Note',JSON.parse(U.$("JSON.stringify((Data.project('s6b').items||[]).filter(function(i){return i.photoId==='ph1uU';}).length)"))===1);
+  U.close();
+  /* any box with a photo picked holds it: the homeowner's Flag a concern */
+  U2.$("closeSheet();true");await wait(400);
+  U2.$("openConcern();true");await pick(U2,'cFile');
+  U2.$("window.__swChange&&window.__swChange();true");await wait(300);
+  t('S6 a photo picked in another box (Flag a concern) holds the update too',U2.reloads()===0,'reloads '+U2.reloads());
+  U2.$("closeConcern();true");await wait(2300);
+  t('S6 once that box is closed, the update reloads',U2.reloads()===1,'reloads '+U2.reloads());
+  U2.close();
+  const ours=thrown.filter(m=>/fnDraft|closeSheet|openFieldNote|swPhoto|swTyping|handlePhotoFile|save/.test(m));
+  t('S6 the draft and update code did not throw',ours.length===0,ours.slice(-3).join('|'));
 })();
 
 S('MB8 an ended QuickBooks connection asks to connect again');
