@@ -250,7 +250,18 @@ exports.telemetryBeat = onRequest(async (req, res) => {
     name: String(b.name || '').slice(0, 60), v: String(b.v || '').slice(0, 20),
     ua: String(b.ua || '').slice(0, 200), t: Date.now(),
   }, { merge: true });
-  res.json({ result: { ok: true } });
+  /* C9 (#564): taps logged since the last ping ride this one (up to 20), so a tap no longer costs a call of its own.
+     The reply says how many were kept, so an app that sent them to an older server can send them one by one. */
+  const evs = (Array.isArray(b.events) ? b.events : []).slice(0, 20);
+  const col = db.collection('telemetry').doc(deviceId).collection('events');
+  for (const e of evs) {
+    const x = e || {};
+    await col.add({
+      name: String(x.name || '').slice(0, 60), detail: String(x.detail || '').slice(0, 200),
+      role: String(x.role || '').slice(0, 12), uid: user.uid, t: Date.now(),
+    });
+  }
+  res.json({ result: { ok: true, events: evs.length } });
 });
 
 exports.telemetryEvent = onRequest(async (req, res) => {

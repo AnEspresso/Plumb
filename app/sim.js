@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.721.0 - House cards rise in once when All houses opens';
+const SIM_VERSION='2.728.0 - House cards rise in once when All houses opens';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -829,13 +829,13 @@ t('2.516.0 Word and Excel files save with their name, PDFs still open',$("docSav
     fetch:()=>Promise.resolve({clone(){return this;}}),importScripts(){},setTimeout,console:{log(){},warn(){},error(){}},firebase:undefined,location:sw.location};
   ctx.self=Object.assign(sw,{});vm.createContext(ctx);
   try{vm.runInContext(swSrc,ctx);}catch(e){}
-  const hit=u=>{let used=false;L.fetch({request:{method:'GET',url:u,mode:'cors'},respondWith(){used=true;}});return used;};
+  const hit=u=>{let used=false;L.fetch({request:{method:'GET',url:u,mode:'cors'},respondWith(){used=true;},waitUntil(){}});return used;};
   const store=['https://firebasestorage.googleapis.com/v0/b/plumb-467a0.firebasestorage.app/o/live%2Fsites%2Fx%2Fdocs-subs%2Fdoc_a?alt=media&token=t',
     'https://firebasestorage.googleapis.com/v0/b/plumb-467a0.firebasestorage.app/o/live%2Fsites%2Fx%2Fdocs-subs%2Fdoc_a',
     'https://plumb-467a0.firebasestorage.app/x','https://securetoken.googleapis.com/v1/token?key=k','https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/channel?x=1'];
   t('2.519.0 sw.js: storage files, download links and Firebase token/data calls are never cached (no respondWith)',!!L.fetch&&store.every(u=>!hit(u)),store.map(hit).join());
   t('2.519.0 sw.js: everything else is unchanged (fonts, the app shell, same-origin assets still go through the cache)',!!L.fetch&&hit('https://fonts.googleapis.com/css2?family=X')&&hit('https://siteplumb.com/app/index.html')&&hit('https://siteplumb.com/app/manifest.json')&&hit('https://siteplumb.com/app/p.html?token=abc'));
-  t('2.519.0 sw.js: a new CACHE drops the old one (and the storage entries it held) on activate',/const CACHE = 'plumb-v\d+\.\d+\.\d+';/.test(swSrc)&&swSrc.indexOf("keys.filter(k => k !== CACHE).map(k => caches.delete(k))")>=0);
+  t('2.519.0 sw.js: a new CACHE drops the old one (and the storage entries it held) on activate',/const CACHE = 'plumb-v\d+\.\d+\.\d+';/.test(swSrc)&&swSrc.indexOf("keys.filter(k => k !== CACHE && k.indexOf('plumb-packet-') !== 0).map(k => caches.delete(k))")>=0);
 }
 $(`(function(){var p=state.projects.find(function(p){return p.id==='p3';});p.docs=p.docs.filter(function(d){return !/^CD /.test(d.n);});p.docHidden['${CD_TR}']=(p.docHidden['${CD_TR}']||[]).filter(function(n){return n!=='CD hidden.pdf';});return true;})()`);
 
@@ -1645,11 +1645,55 @@ t('2.528.2 sample selections: no note reads like a cost note', $("(function(){va
 t('2.528.2 sample Beaumont Tile note is homeowner safe', $("(function(){var p=state.projects.find(x=>x.id==='p8');var s=p.selections.find(x=>x.cat==='Tile');return /overage|job cost|homeowner notified/i.test(s.note||'');})()")===false);
 /* 2.528.1: signed out (an anonymous sign-in), the usage ping is not sent at all: the server would answer 403 every minute */
 t('2.528.1 telemetry: no ping from an anonymous sign-in, one from an account', await $(`(async function(){var calls=[];var hadFb=typeof window.firebase!=='undefined';if(!hadFb)window.firebase={};var sv={fn:fnCall,on:Sync.on,db:Sync.db,fa:window.firebase.auth};
-  fnCall=function(n){calls.push(n);return Promise.resolve({});};Sync.on=true;Sync.db=Sync.db||{};
+  fnCall=function(n,d){calls.push(n);return Promise.resolve({events:(d&&d.events&&d.events.length)||0});};Sync.on=true;Sync.db=Sync.db||{};Sync._evQ=[];
   try{window.firebase.auth=function(){return {currentUser:{isAnonymous:true,uid:'anon1'}};};await Sync.beat();await Sync.event('x','y');var anon=calls.length;
-    window.firebase.auth=function(){return {currentUser:{isAnonymous:false,uid:'u1'}};};await Sync.beat();await Sync.event('x','y');
-    return anon===0&&calls.join()==='telemetryBeat,telemetryEvent';}
+    window.firebase.auth=function(){return {currentUser:{isAnonymous:false,uid:'u1'}};};await Sync.event('x','y');await Sync.beat();
+    return anon===0&&calls.join()==='telemetryBeat';}
   finally{fnCall=sv.fn;Sync.on=sv.on;Sync.db=sv.db;if(hadFb)window.firebase.auth=sv.fa;else delete window.firebase;}})()`)===true);
+/* C9 (#564, audit F9): the usage ping was every 60 seconds even from a hidden tab, and every logged tap made its own server call.
+   Now: a ping on open and every 15 minutes while the page is visible, taps ride the ping, an error report still goes at once. */
+t('C9 usage ping: hidden tab silent, visible tab on open and every 15 minutes, taps ride the ping, an error goes at once', await $(`(async function(){
+  var calls=[];var hadFb=typeof window.firebase!=='undefined';if(!hadFb)window.firebase={};
+  var sv={fn:fnCall,on:Sync.on,db:Sync.db,fa:window.firebase.auth,si:window.setInterval,ci:window.clearInterval,hb:Sync._hb,vs:Object.getOwnPropertyDescriptor(document,'visibilityState')};
+  var timers=[];var vis='visible';
+  fnCall=function(n,d){calls.push({n:n,d:d});return Promise.resolve(n==='telemetryBeat'?{ok:true,events:(d&&d.events&&d.events.length)||0}:{});};
+  Sync.on=true;Sync.db=Sync.db||{};Sync._evQ=[];
+  window.firebase.auth=function(){return {currentUser:{isAnonymous:false,uid:'u1'}};};
+  Object.defineProperty(document,'visibilityState',{configurable:true,get:function(){return vis;}});
+  window.setInterval=function(f,ms){timers.push({f:f,ms:ms});return timers.length;};window.clearInterval=function(){};
+  setInterval=window.setInterval;clearInterval=window.clearInterval;
+  var names=function(){return calls.map(function(c){return c.n;}).join();};
+  try{
+    Sync.startHeartbeat();await Promise.resolve();await Promise.resolve();
+    var onOpen=names()==='telemetryBeat';
+    var every15=timers.length===1&&timers[0].ms===900000;
+    vis='hidden';calls.length=0;
+    for(var i=0;i<4;i++){timers[0].f();await Promise.resolve();await Promise.resolve();}
+    var hiddenSilent=calls.length===0;
+    vis='visible';calls.length=0;
+    logEvent('docAdded','a');logEvent('docAdded','b');logEvent('docAdded','c');
+    await Promise.resolve();
+    var tapsHeld=calls.length===0;
+    timers[0].f();await new Promise(function(r){setTimeout(r,20);});
+    var one=calls.length===1&&calls[0].n==='telemetryBeat'&&calls[0].d.events&&calls[0].d.events.length===3&&calls[0].d.events[0].name==='docAdded';
+    calls.length=0;timers[0].f();await new Promise(function(r){setTimeout(r,20);});
+    var noRepeat=calls.length===1&&!(calls[0].d.events&&calls[0].d.events.length);
+    calls.length=0;trapError('error','c9 boom','x:1');await Promise.resolve();
+    var errNow=calls.length===1&&calls[0].n==='telemetryEvent'&&calls[0].d.name==='clientError';
+    return onOpen&&every15&&hiddenSilent&&tapsHeld&&one&&noRepeat&&errNow;}
+  finally{fnCall=sv.fn;Sync.on=sv.on;Sync.db=sv.db;window.setInterval=sv.si;window.clearInterval=sv.ci;setInterval=sv.si;clearInterval=sv.ci;Sync._hb=sv.hb;Sync._evQ=[];
+    if(sv.vs)Object.defineProperty(document,'visibilityState',sv.vs);else delete document.visibilityState;
+    if(hadFb)window.firebase.auth=sv.fa;else delete window.firebase;}})()`)===true);
+/* C9: a server that does not yet say it kept the taps (an older one) gets them one by one, and a failed ping keeps them for the next */
+t('C9 usage ping: an older server gets the taps one by one, a failed ping keeps them', await $(`(async function(){
+  var calls=[];var hadFb=typeof window.firebase!=='undefined';if(!hadFb)window.firebase={};
+  var sv={fn:fnCall,on:Sync.on,db:Sync.db,fa:window.firebase.auth};var fail=false;
+  fnCall=function(n,d){calls.push(n);if(fail)return Promise.reject(new Error('x'));return Promise.resolve({ok:true});};
+  Sync.on=true;Sync.db=Sync.db||{};Sync._evQ=[];window.firebase.auth=function(){return {currentUser:{isAnonymous:false,uid:'u1'}};};
+  try{await Sync.event('a','1');await Sync.event('b','2');await Sync.beat();var old=calls.join()==='telemetryBeat,telemetryEvent,telemetryEvent'&&Sync._evQ.length===0;
+    calls.length=0;fail=true;await Sync.event('c','3');await Sync.beat();var kept=Sync._evQ.length===1;
+    return old&&kept;}
+  finally{fnCall=sv.fn;Sync.on=sv.on;Sync.db=sv.db;Sync._evQ=[];if(hadFb)window.firebase.auth=sv.fa;else delete window.firebase;}})()`)===true);
 $('closeBudget()');
 
 /* ════ 14k · ONBOARDING: splash, welcome fork, grand tour, excursions ════ */
@@ -1952,13 +1996,14 @@ $("bkPickDay('2026-08-20')");
 $("bkCalDone()");
 t('check writes the range onto the schedule sheet', el('bkStart').value==='2026-08-17'&&el('bkEnd').value==='2026-08-20'&&el('bkCal').style.display==='none'&&el('bkRangeLabel').textContent.indexOf('17')>=0);
 $("closeBk()");
-t('waiting packets refresh after 3s, not half an hour', (function(){
+t('F4 (#560): a packet with no live listener is reread about once a minute, waiting or answered, never every few seconds', (function(){
   const now=2000000000000;
-  return $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-20000)+"},"+now+")")===true
+  return $("_pkNeedsRefresh({pkToken:'x'},"+now+")")===true
     && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-1000)+",pkResp:null},"+now+")")===false
-    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-4000)+",pkResp:null},"+now+")")===true
-    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-4000)+",pkResp:{status:'confirmed'}},"+now+")")===false
-    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-20000)+",pkResp:{status:'confirmed'}},"+now+")")===true;
+    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-4000)+",pkResp:null},"+now+")")===false
+    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-20000)+",pkResp:{status:'confirmed'}},"+now+")")===false
+    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-61000)+",pkResp:null},"+now+")")===true
+    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-61000)+",pkResp:{status:'confirmed'}},"+now+")")===true;
 })());
 t('Needs You listens to packet docs instead of waiting for a reopen', $("typeof _pkListenAll")==='function'&&$("String(_pkListenAll)").indexOf('onSnapshot')>=0);
 t('coming back to the app wakes Needs You', $("typeof _pkWake")==='function'&&$("String(_pkWake)").indexOf('pkSweep')>=0);
@@ -2162,7 +2207,7 @@ t('packet link carries house and dates', $("String(_sharePacketLink)").indexOf('
 t('old packet arrival still works', SRC.indexOf('_PACKET_ON_ARRIVAL')>=0);
 t('guest packet page is under 50 KB', fs.statSync(path.join(__dirname,'p.html')).size<50000);
 t('guest packet page and its styles are under 58 KB together (#494 moved the styles out, not the limit)', fs.statSync(path.join(__dirname,'p.html')).size+fs.statSync(path.join(__dirname,'p.css')).size<58000);
-t('guest packet styles ship with the page: in the site build, saved for offline, and fetched newest first like the page', /APP_FILES=\([^)]*\bp\.css\b/.test(fs.readFileSync(path.join(__dirname,'..','scripts','build-site.sh'),'utf8'))&&/SHELL = \[[^\]]*'p\.css'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&/\['p\.html', 'p\.css'\]\.find\([\s\S]{0,120}if \(guest\) \{\s*e\.respondWith\(\s*fetch\(req, \{ cache: 'no-cache' \}\)/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+t('guest packet styles ship with the page: in the site build, saved for offline, and fetched newest first like the page', /APP_FILES=\([^)]*\bp\.css\b/.test(fs.readFileSync(path.join(__dirname,'..','scripts','build-site.sh'),'utf8'))&&/SHELL = \[[^\]]*'p\.css'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&/\['p\.html', 'p\.css'\]\.find\([\s\S]{0,120}if \(guest\) \{\s*const key = url\.origin \+ url\.pathname;\s*const net = fetch\(req, \{ cache: 'no-cache' \}\);/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
 (function(){
   const PHTML=packetSource();
   t('guest packet has no eyebrow', !/class="[^"]*\beyebrow\b/.test(PHTML));
@@ -11545,6 +11590,90 @@ await (async function(){
   t('S2 lever: a save that reads the server first is a transaction with a time limit (Sync._txSave), and the money save that already merged in one (invoices) still does',/runTransaction/.test($7('String(Sync._txSave)'))&&/_txMs/.test($7('String(Sync._txSave)'))&&/runTransaction/.test($7('String(Sync._invMergeWrite)')));
 })();
 
+/* ════ S8: losing the sign-in during a save keeps the unsent edits (audit 2026-12-25) ════ */
+S('S8: losing the sign-in during a save keeps the unsent edits');
+await (async function(){
+  /* S8 (docs/audits/2026-12-25-ios-safari-offline-sync.md, Peter 12/25). Dean changes the street and finishes a stage on one
+     bar; the save is on its way when Firebase drops the sign-in (Sync.disconnect, as the auth watcher does). disconnect clears
+     the sync notes in memory and did not stop the save waiting to write them, and the late answer saved the notes of every
+     house still on the phone as {}. Signed in again, the phone had no record of what the server last had, so the server's
+     older copy won: the street went back and the stage was undone. Every case catches its own error, so the old code fails
+     checks, not the sim. */
+  const w9=await boot();const $9=c=>w9.$eval(c);
+  const J=c=>{try{return JSON.parse($9("JSON.stringify((function(){try{return "+c+";}catch(e){return {err:String(e&&e.message)};}})())"));}catch(e){return {err:String(e&&e.message)};}};
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  w9.localStorage.setItem('plumb.mode','real');
+  $9(require(path.join(__dirname,'../scripts/netfake.cjs')));
+  Object.defineProperty(w9.navigator,'onLine',{configurable:true,get:()=>w9.__F.os!==undefined?!!w9.__F.os:!!w9.__F.net});
+  $9("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
+  const settle=async()=>{let last='',same=0;for(let i=0;i<400&&same<8;i++){await sleep(50);let n='';try{n=$9("__F.writes.length+':'+Object.keys(Sync._pushing).length+':'+Object.keys(Sync._pushAgain).length+':'+Object.keys(Sync._held).length+':'+__F.held.length+':'+__F.hung.length+':'+_syncBusy+':'+state.projects.length");}catch(e){n='x';}if(n===last)same++;else{same=0;last=n;}}};
+  const SID='h9';const P9=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const TS=Date.parse('2031-06-02T08:00:00'),DAY=864e5;
+  const BU={role:'builder',name:'Dean Walsh',owner:true,auth:{uid:'uB'}};
+  const seed=()=>$9(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.rules='new';F.net=true;F.silent=false;F.os=undefined;F.held=[];F.hung=[];F.waitNet=[];F.lostAck=0;F.dup=0;F.refuse=null;
+    var mem={uB:'builder'};
+    F.site('${SID}').doc={mode:'live',id:'${SID}',meta:{id:'${SID}',name:'7 Lab Ln',street:'7 Lab Ln',nextId:10,t:1,phase:'framing',subs:[],
+      stageDone:{site:true},schedule:{framing:{start:${TS},end:${TS+4*DAY}}},members:mem,memberInfo:{}},
+      members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+    F.site('${SID}').colls.items={};F.site('${SID}').colls.logs={};return true;})()`);
+  const push=async()=>{try{await w9.$eval(`Sync._pushOne(${P9}).then(function(){return '';},function(e){return String((e&&e.code)||e);})`);}catch(e){t('S8 push: the page answered',false,String(e&&e.message));}await settle();};
+  const phone=async(k)=>{$9(`__F.phone(${JSON.stringify(k)},'uB',${JSON.stringify(BU)});__toasts.length=0;true`);await settle();$9(`state.activeId='${SID}';true`);await push();$9('Sync.flushNow();__F.writes=[];__toasts.length=0;true');};
+  /* the saved sync notes for this house, as the next open reads them */
+  const saved=()=>J(`(function(){var raw=localStorage.getItem(Sync._baseKey());var b={};try{b=JSON.parse(raw||'{}')||{};}catch(e){b={};}var sh=b['${SID}']||null;return {raw:raw,has:!!sh&&!!sh.meta,meta:sh?sh.meta:''};})()`);
+  /* signed in again: what Sync.init does once the account is back (the notes come from the phone's saved copy) */
+  const signIn=async()=>{$9(`(function(){__F.refuse=null;__F.net=true;__F.silent=false;Sync.disconnect();Object.assign(Sync,{db:__F.db,mode:'live',uid:'uB',on:true,_refused:{}});Sync._loadBase();Sync.subscribe();return true;})()`);
+    await sleep(600);await settle();await push();await sleep(300);await push();};
+  const here=()=>J(`(function(){var p=${P9}||{};return {street:p.street,framing:!!(p.stageDone||{}).framing};})()`);
+  const there=()=>J(`(function(){var m=(__F.site('${SID}').doc||{}).meta||{};return {street:m.street,framing:!!(m.stageDone||{}).framing};})()`);
+  const run=async(label,fn)=>{try{await fn();}catch(e){t('S8 '+label+': ran without an error',false,String(e&&e.stack||e).slice(0,300));}};
+
+  /* ── 1 · the repro: the sign-in drops while the answer to the save is on its way ── */
+  await run('answer on its way',async()=>{
+    seed();await phone('deanS8');
+    const s0=saved();
+    t('S8 (setup): the phone has saved sync notes for the house before the edits',s0.has===true,JSON.stringify(s0));
+    $9('__F.silent=true;true');   /* one bar: the save starts and its answer has not come yet */
+    $9(`(function(){var p=${P9};p.street='9 New St';p.name='9 New St';p.stageDone=Object.assign({},p.stageDone,{framing:true});persist();return true;})()`);
+    $9(`Promise.resolve(Sync._pushOne(${P9})).catch(function(e){window.__s8Unsent=String((e&&e.code)||e);});true`);await sleep(600);
+    t('S8 (setup): the save is on its way and the server still has the old street',J(`!!Sync._pushing['${SID}']&&__F.hung.length>0`)===true&&there().street==='7 Lab Ln',JSON.stringify({hung:J('__F.hung.length'),there:there()}));
+    $9('Sync.disconnect();true');   /* Firebase drops the sign-in (the auth watcher) */
+    $9(`__F.refuse=function(){return 'unavailable';};__F.online();true`);   /* the answer arrives: not saved */
+    await sleep(600);await settle();
+    const s1=saved();
+    t('S8: the sign-in dropped while the save was on its way: the saved sync notes are not {} and still describe the house',s1.raw!=='{}'&&s1.has===true&&s1.meta===s0.meta,JSON.stringify({before:s0.meta,after:s1}));
+    await signIn();
+    const h=here(),sv=there(),s2=saved();
+    t('S8: signed in again, the new street and the finished stage are still on the phone and reach the server',h.street==='9 New St'&&h.framing===true&&sv.street==='9 New St'&&sv.framing===true,JSON.stringify({here:h,there:sv}));
+    t('S8: signed in again, the saved sync notes are not {}',s2.raw!=='{}'&&s2.has===true,JSON.stringify(s2));
+  });
+
+  /* ── 2 · the save of the sync notes is still waiting when the sign-in drops ── */
+  await run('wait stopped',async()=>{
+    seed();await phone('deanW');
+    const s0=saved();
+    $9(`(function(){var p=${P9};p.street='9 New St';p.name='9 New St';persist();Sync._flushAt=0;Sync._saveBase();Sync._saveBase();return true;})()`);   /* the second save waits its turn */
+    const pend=J('!!Sync._pend&&Sync._baseT!=null');
+    $9('Sync.disconnect();true');
+    const after=J('{pend:!!Sync._pend,t:Sync._baseT==null}');
+    await sleep(1300);
+    const s1=saved();
+    t('S8: a save of the sync notes still waiting when the sign-in drops is done at once by disconnect, never later with the notes cleared',pend===true&&after.pend===false&&after.t===true&&s1.raw!=='{}'&&s1.has===true&&s1.meta===s0.meta,JSON.stringify({pend,after,before:s0.meta,s1}));
+    await signIn();
+    const h=here(),sv=there();
+    t('S8: signed in again, the street changed just before is kept and sent',h.street==='9 New St'&&sv.street==='9 New St',JSON.stringify({here:h,there:sv}));
+  });
+
+  /* ── 3 · the lever: a save while the notes in memory are cleared never empties the saved notes of a house on the phone ── */
+  await run('lever',async()=>{
+    seed();await phone('deanZ');
+    const s0=saved();
+    $9('Sync._shadow={};Sync._wantBase=true;Sync._flushLocal();true');
+    const s1=saved();
+    t('S8 lever: the sync notes are saved only for houses the phone has notes for, and a house on the phone with none in memory keeps its saved ones',s0.has===true&&s1.has===true&&s1.meta===s0.meta,JSON.stringify({before:s0.meta,s1}));
+  });
+  try{$9('__F.stop();true');}catch(e){t('S8: the fake network stops cleanly',false,String(e&&e.message));}
+})();
+
 
 /* ════ break-it run 5: the customer-facing sweep (2.577.0) ════ */
 S('break-it run 5: the customer-facing sweep (2.577.0)');
@@ -11892,7 +12021,8 @@ await (async function(){
     const rep=r&&!r.err?D.report(f,r):String(r&&r.err);
     t('dupdefs · '+f+': no top-level name is declared twice (function, class, const, let or var, in any mix, across the page’s scripts)',!!r&&!r.err&&r.dups.length===0,rep);
     t('dupdefs · '+f+': the tokenizer and V8 (every script compiled as one strict block) agree, and V8 compiled it',!!r&&!r.err&&!r.disagree.length&&!r.v8.error,rep);
-    t('dupdefs · '+f+': no NEW top-level function that nothing names (the 27 from 2.579.0 are listed for Peter and only warn; a new one fails)',!!r&&!r.err&&r.newUnused.length===0&&r.unused.length<=27,rep);
+    t('dupdefs · '+f+': no NEW top-level function that nothing names (the 10 left from 2.579.0 are listed for Peter and only warn; a new one fails)',!!r&&!r.err&&r.newUnused.length===0&&r.unused.length<=10,rep);
+    t('dupdefs · '+f+': every class and id in plumb.css is named in the page or its code (a short allowed list for the ones a check reads or code builds), and no allowed name is stale',!!r&&!r.err&&Array.isArray(r.newDeadStyles)&&r.newDeadStyles.length===0&&r.staleAllowed.length===0,rep);
   }
   /* the check bites on each kind, and leaves expressions, methods and nested functions alone */
   const dupCase=(html,name)=>{try{const r=D.scan(html);return r.dups.some(a=>a[0].name===name)&&!r.disagree.length;}catch(e){return false;}};
@@ -11907,6 +12037,14 @@ await (async function(){
   t('dupdefs: function expressions, methods, nested functions, a regex holding braces and nested templates are not duplicates',!!cl&&cl.dups.length===0&&!cl.disagree.length&&!cl.v8.error&&cl.decls.map(d=>d.name).sort().join()==='o,outer,q,re,s,u',cl&&JSON.stringify(cl.decls.map(d=>d.name)));
   let un=null;try{un=D.scan('<script>function used(){} function dead(){} used();</script><button onclick="clicked()">x</button><script>function clicked(){}</script>');}catch(e){}
   t('dupdefs: a new top-level function nothing names fails; one named only by markup (onclick) does not',!!un&&un.unused.map(d=>d.name).join()==='dead'&&un.newUnused.map(d=>d.name).join()==='dead',un&&JSON.stringify(un.unused.map(d=>d.name)));
+  /* the unused-style check bites: a dead class is named, a class the page or its code names is not, and a stale allowance fails */
+  const styleCase=(html)=>{try{const r=D.scan(html);return r;}catch(e){return null;}};
+  const sc=styleCase('<style>.live{color:red}.dead{color:blue}.viaJs{top:0}#deadId{top:0}@media (min-width:600px){.deadInMedia{top:0}.live2{top:0}}.dead.live{top:1px}.keep:hover,.deadSibling{top:2px}.bg{background:url(a.svg);margin:0.5em;content:"}.fake{"}.dead2{top:3px}.inHtmlComment{top:4px}.inJsComment{top:5px}</style><div class="live live2 bg"></div><!-- inHtmlComment --><script>var x=\'viaJs\'; /* inJsComment */ x; var y=`a keep b`; y;</script>');
+  const scNames=sc&&sc.newDeadStyles?sc.newDeadStyles.map(d=>d.name).sort().join():'(no unused-style check)';
+  t('dupdefs bites: a class or id nothing names is reported, alone and when it shares a rule or a media block with a used one, and a name in a comment does not count',!!sc&&scNames==='dead,dead2,deadId,deadInMedia,deadSibling,inHtmlComment,inJsComment',scNames);
+  t('dupdefs bites: a name in the markup, in a string or in a template counts as used, and a number, a file name or text inside a rule is not read as a class',!!sc&&!/(^|,)(live|live2|viaJs|keep|bg|fake|svg|5em)(,|$)/.test(scNames),scNames);
+  const sa=styleCase('<style>.is-blocked{color:red}.st-done{top:0}.mb-6{top:0}</style><p></p>');
+  t('dupdefs: the allowed names (a check reads them, code builds them, or they are the spacing scale) are not reported',!!sa&&!!sa.newDeadStyles&&sa.newDeadStyles.length===0&&sa.staleAllowed.indexOf('sel-rm')>=0,sa&&JSON.stringify(sa.newDeadStyles));
   const once=n=>(SRC.match(new RegExp('\\nfunction '+n+'\\(','g'))||[]).length;
   t('updateHeader, refreshWx and wxPaint are declared once each, and the live updateHeader repaints the house switcher (swPaintHeader, swPaintSheets)',
     once('updateHeader')===1&&once('refreshWx')===1&&once('wxPaint')===1&&/swPaintHeader\(\);swPaintSheets\(\)/.test($('String(updateHeader)')),[once('updateHeader'),once('refreshWx'),once('wxPaint')].join());
@@ -12662,6 +12800,17 @@ await (async function(){
      qa-offline.js in the engines job. */
   let OB=null;try{OB=require(path.join(__dirname,'offlineboot.js'));}catch(e){t('app/offlineboot.js loads',false,e&&e.message);}
   if(OB)await OB.run({file:path.join(__dirname,'plumb.html'),t:t});
+})();
+
+S('F3 a crew with only a link opens it with no signal');
+await (async function(){
+  /* F3 (#563): p.html kept the last packet on the phone, but nothing kept p.html itself, so a crew who had only tapped texted links
+     could not open the link again with no signal. The page now has its own small worker (p-sw.js). app/packetoffline.js runs the real
+     page and the real workers on one pretend phone: open once with signal, then with none, the 3.5 second limit, the token never
+     saved, saved answers and photos still read, a closed link cleared, no reload, and the app worker and the packet worker keeping
+     each other's copies. */
+  let PO=null;try{PO=require(path.join(__dirname,'packetoffline.js'));}catch(e){t('app/packetoffline.js loads',false,e&&e.message);}
+  if(PO)await PO.run({t:t,dir:__dirname});
 })();
 
 S('C11 keep phone data');
@@ -13456,7 +13605,6 @@ await (async function(){
     state.projects=[h];state.activeId='plH';state.showSamples=true;
     state.session={role:'builder',name:'Mike',auth:{uid:'uPL'}};return true;})()`.replace('DAY_',String(DAY)));
   const item=id=>JSON.parse($("JSON.stringify(P().items.find(function(x){return x.id==="+JSON.stringify(id)+"})||null)"));
-  const grab=()=>{$("window.__plClean=function(){closeRecord&&closeRecord();return true;}");};
   let thrown=null;
   try{
     /* (a) Field Notes Punch keeps the room, the trade, Done when, and up to 3 photos */
@@ -13631,9 +13779,13 @@ await (async function(){
   Object.defineProperty(w9.navigator,'onLine',{configurable:true,get:()=>!!w9.__F.net});
   $9("clearTimeout(Sync._retryT);clearInterval(_pkTick);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
   /* ── a stand-in packets collection with the server's say (firestore.rules #460): only its maker updates a packet, not once it has run out ── */
-  $9(`window.__P={docs:{},log:[],subs:{},gets:[],refuse:null};
-    _pkDb=function(){return {collection:function(c){return {doc:function(id){var no=function(){return Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});};
-      return {get:function(){__P.gets.push(id);var d=__P.docs[id];return d&&d.expires>Date.now()?Promise.resolve({exists:true,data:function(){return JSON.parse(JSON.stringify(d));}}):Promise.reject(no());},
+  /* F2 (#561): a builder phone writes a link in a transaction that reads it first; those reads are __P.txGets, not the sweep's __P.gets */
+  $9(`window.__P={docs:{},log:[],subs:{},gets:[],txGets:[],refuse:null};
+    _pkDb=function(){return {runTransaction:function(fn){var ups=[];return Promise.resolve(fn({get:function(r){__P.txGets.push(r.id);var d=__P.docs[r.id];
+        return d&&d.expires>Date.now()?Promise.resolve({exists:true,data:function(){return JSON.parse(JSON.stringify(d));}}):Promise.reject(Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'}));},
+        update:function(r,d){ups.push(function(){return r.update(d);});}})).then(function(v){return ups.reduce(function(a,f){return a.then(f);},Promise.resolve()).then(function(){return v;});});},
+      collection:function(c){return {doc:function(id){var no=function(){return Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});};
+      return {id:id,get:function(){__P.gets.push(id);var d=__P.docs[id];return d&&d.expires>Date.now()?Promise.resolve({exists:true,data:function(){return JSON.parse(JSON.stringify(d));}}):Promise.reject(no());},
         onSnapshot:function(h){__P.subs[id]=h;return function(){delete __P.subs[id];};},
         set:function(d){__P.log.push({op:'set',id:id,d:JSON.parse(JSON.stringify(d))});__P.docs[id]=JSON.parse(JSON.stringify(d));return Promise.resolve();},
         update:function(d){__P.log.push({op:'update',id:id,d:JSON.parse(JSON.stringify(d))});var o=__P.docs[id];
@@ -13647,7 +13799,7 @@ await (async function(){
     items,bookings,logs:[],selections:[],payments:[],mailReview:[],costs:[],docs:[],invites:[],invoices:[],draws:[]});
   const bk=(id,o)=>Object.assign({id,subName:'Clearwater Plumbing',trade:'plumb',start:now-40*DAY,end:now-38*DAY,status:'confirmed',note:''},o||{});
   const local=(items,bookings,sess)=>$9(`(function(){Sync.mode=null;Sync.on=false;Sync.db=null;state.projects=[${JSON.stringify(house(items,bookings))}];state.activeId='h9';state.showSamples=true;state.session=${JSON.stringify(sess||B)};
-    __P.docs={};__P.log=[];__P.gets=[];__P.subs={};_pkSubs={};_pkSeen={};_pkPubLast={};_pkSweepAt=0;__toasts.length=0;return true;})()`);
+    __P.docs={};__P.log=[];__P.gets=[];__P.txGets=[];__P.subs={};_pkSubs={};_pkSeen={};_pkPubLast={};_pkSrv={};_pkPubBusy={};_pkSweepAt=0;__toasts.length=0;return true;})()`);
   const item=id=>J(`P().items.find(function(x){return String(x.id)==='${id}';})||null`);
   const snap=(i,fresh)=>J(`packetSnapshot(P(),P().bookings[${i||0}],${!!fresh})`);
   const back={state:'back',at:now-DAY,by:'Dean Walsh',note:'Caulk line is wavy',photos:[],left:[]};
@@ -13692,6 +13844,20 @@ await (async function(){
     t('#461 publish: a standing link nobody has changed is renewed before it runs out',(J('__P.docs.pkA.expires')-Date.now())/DAY>300,(J('__P.docs.pkA.expires')-Date.now())/DAY);
     $9("__P.log=[];pkPublishOne(P(),P().bookings[0],__P.docs.pkA,false);true");await sleep(10);
     t('#461 publish: and not again on the next look',J('__P.log.length')===0,JSON.stringify(J('__P.log')).slice(0,120));
+    /* F2 (#561): the first look compares with the server's copy, whatever order it lists the fields in */
+    const look=async(g)=>{$9("__P.log=[];_pkPubLast={};_pkSrv={};pkPublishOne(P(),P().bookings[0],"+g+",false);true");await sleep(10);};
+    await look("(function(){var r=function(x){return Array.isArray(x)?x.map(r):(x&&typeof x==='object')?Object.keys(x).reverse().reduce(function(o,k){o[k]=r(x[k]);return o;},{}):x;};return r(__P.docs.pkA);})()");
+    t('F2: a server copy with its fields in another order is not a change',J('__P.log.length')===0,JSON.stringify(J('__P.log')).slice(0,160));
+    $9("__P.docs.pkA.work={fp:'f',ack:{at:5}};true");await look("JSON.parse(JSON.stringify(__P.docs.pkA))");
+    t('F2: a sign-off the crew made on its own link is not a reason to write over it',J('__P.log.length')===0&&J('__P.docs.pkA.work.ack.at')===5,JSON.stringify(J('__P.log')).slice(0,160));
+    $9("__P.docs.pkA.work={};P().packetWork={plumb:{fp:tradeSpecFingerprint(P(),'plumb'),ack:{at:7,by:'Clearwater Plumbing'}}};true");await look("JSON.parse(JSON.stringify(__P.docs.pkA))");
+    t('F2: a sign-off the house has and the link does not goes up',J('__P.log.length')===1&&J('__P.docs.pkA.work.ack.at')===7,JSON.stringify(J('__P.log')).slice(0,160));
+    $9("P().packetWork={};__P.docs.pkA.work={};true");
+    $9("__P.docs.pkA.expires=Date.now()-1;__P.txGets=[];__P.log=[];_pkPubLast={};_pkSrv={};P().bookings[0].note='Use the side door';pkPublishOne(P(),P().bookings[0],null,false);true");await sleep(10);
+    $9("pkPublishOne(P(),P().bookings[0],null,false);true");await sleep(10);
+    t('F2: a link that ran out is asked once, not at every look',J('__P.txGets.length')===1&&J('__P.log.length')===0,JSON.stringify(J('__P.txGets')));
+    $9("__P.docs.pkA.expires=Date.now()+300*864e5;P().items.forEach(function(i){i.status='done';});true");await look("null");
+    t('F2: closing the last open item ends the link sooner, as before',J('__P.log.length')===1&&'expires' in J('__P.log[0].d')&&(J('__P.docs.pkA.expires')-Date.now())/DAY<8,JSON.stringify(J('__P.log')).slice(0,160));
   });
 
   /* ── 3 · Share this trade's list ── */
@@ -13803,6 +13969,43 @@ await (async function(){
     t('#461 sweep: a link that ran out is left alone after three refusals, not asked for every few seconds for months',J('__P.gets').filter(x=>x==='pkA').length===6,J('__P.gets').join());   /* each look asks the server, then the phone's copy */
     $9("state.session={role:'subs',name:'Clearwater Plumbing',auth:{uid:'uS'}};true");
     t('#461 copy: a crew’s phone never copies',J('punchCopyDone(P(),P().bookings[0],{sub:"x",punchDone:[{itemId:"4",t:5}]})')===0);
+  });
+
+  /* ── F4 (#560): an idle screen does not reread crew links that have a working listener, and does not redraw All houses when nothing changed ── */
+  await group('f4 idle',async()=>{
+    const toks=['f1','f2','f3','f4','f5','f6','f7','f8','f9'];
+    const bks=toks.map((tk,i)=>bk('b'+(i+1),{pkToken:tk,pkSent:now-DAY,start:now+DAY,end:now+2*DAY,pkResp:{status:'confirmed',start:now+DAY,end:now+2*DAY,note:'',t:now-DAY},pkQOpen:0,pkQs:[],pkStamp:now-DAY}));
+    local([],bks);
+    $9(`toks=${JSON.stringify(toks)};toks.forEach(function(tk,i){__P.docs[tk]={createdBy:'uB',sub:'Clearwater Plumbing',expires:Date.now()+300*864e5,resp:{status:'confirmed',start:${now}+${DAY},end:${now}+${2*DAY},note:'',t:${now}-${DAY}},q:[],ctx:{punch:[]}};});
+      window.__sk=0;window.__dn=Date.now;Date.now=function(){return __dn.call(Date)+__sk;};
+      document.getElementById('overview').classList.add('show');window.__rt=0;window.__ro=renderToday;renderToday=function(){__rt++;return __ro.apply(this,arguments);};
+      window.__give=function(id){__P.subs[id]({exists:true,data:function(){return JSON.parse(JSON.stringify(__P.docs[id]));}});};
+      _pkListenAll();toks.forEach(__give);__rt=0;__P.gets=[];true`);
+    t('F4: nine answered links each have a listener',J('Object.keys(__P.subs).length')===9);
+    for(let i=0;i<15;i++){$9('__sk+=4000;_pkTickOnce();true');await sleep(12);}
+    t('F4: 60 idle seconds with 9 answered links redraws the home list 0 times',J('__rt')===0,'redraws '+J('__rt'));
+    t('F4: and rereads no link that has a working listener',J('__P.gets').length===0,JSON.stringify(J('__P.gets')));
+    /* a change on a listener shows, once */
+    $9("__P.docs.f3.resp={status:'change',start:Date.now(),end:Date.now()+864e5,note:'Can we do Tuesday',t:Date.now()};__give('f3');true");
+    t('F4: a changed answer from a listener still shows, with one redraw',J('__rt')===1&&J("P().bookings[2].pkResp.status")==='change',J('__rt')+' '+J("P().bookings[2].pkResp.status"));
+    $9("__give('f3');__give('f4');true");
+    t('F4: the same answer again is not a redraw',J('__rt')===1,'redraws '+J('__rt'));
+    /* All houses is not on screen: the booking updates, the list is not drawn */
+    $9("document.getElementById('overview').classList.remove('show');__rt=0;__P.docs.f5.q=[{text:'Which door?',t:Date.now(),a:''}];__give('f5');true");
+    t('F4: a change while All houses is off screen updates the booking and draws nothing',J('__rt')===0&&J("P().bookings[4].pkQOpen")===1,J('__rt')+' '+J("P().bookings[4].pkQOpen"));
+    $9("document.getElementById('overview').classList.add('show');__rt=0;true");
+    /* a link with no working listener is reread about once a minute, not every few seconds */
+    $9("_pkSubs={};__P.subs={};_pkSeen={};_pkListenAll=function(){};__P.gets=[];true");   /* the listeners are gone: only the sweep is left */
+    for(let i=0;i<15;i++){$9('__sk+=4000;_pkTickOnce();true');await sleep(12);}
+    const g=J('__P.gets');
+    t('F4: links with no listener are reread about once a minute (9 links, 60 seconds: one look each, two at most)',g.length>=9&&g.length<=18,'gets '+g.length);
+    t('F4: and still no redraw when those answers are the same',J('__rt')===0,'redraws '+J('__rt'));
+    /* focus and signal back reread at once, and a change shows */
+    $9("__P.docs.f7.resp={status:'change',start:Date.now(),end:Date.now()+864e5,note:'Moved',t:Date.now()};__rt=0;__P.gets=[];window.dispatchEvent(new Event('focus'));true");await sleep(80);
+    t('F4: on focus a change that arrived shows',J("P().bookings[6].pkResp.status")==='change'&&J('__rt')>=1,J("P().bookings[6].pkResp.status")+' '+J('__rt'));
+    $9("__P.docs.f8.resp={status:'change',start:Date.now(),end:Date.now()+864e5,note:'Moved again',t:Date.now()};__rt=0;__P.gets=[];window.dispatchEvent(new Event('online'));true");await sleep(80);
+    t('F4: when signal returns a change that arrived shows',J("P().bookings[7].pkResp.status")==='change'&&J('__rt')>=1,J("P().bookings[7].pkResp.status")+' '+J('__rt'));
+    $9("Date.now=__dn;renderToday=__ro;true");
   });
 
   /* ── 5 · a signed-in crew, on the fake server with the #460 rule ── */
@@ -14020,7 +14223,6 @@ await (async function(){
   });
   /* ── #466: EN / ES on the trade's page. The pill at the top changes every word the page itself writes; the builder's own words
      (item titles, rooms, Done when, the sent-back reason, notes, names) are left exactly as typed. The choice is kept on the phone. ── */
-  const hasEs=(x,w)=>w.test(txt(x));
   const pillOn=x=>[...x.d.querySelectorAll('.lang button')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.textContent).join();
   const lang=async(x,l)=>{x.w.gpLang(l);await sleep(80);};
   await group('language',async()=>{
@@ -14539,20 +14741,19 @@ await (async function(){
   const PAM={key:'B',uid:'uPam',sess:{role:'builder',name:'Pam',owner:false,rpRole:'pm',auth:{uid:'uPam'},member:{role:'team',rpRole:'pm'}}};
   const HO={key:'H',uid:'uHo',sess:{role:'client',name:'Ana Ruiz',site:'h1',auth:{uid:'uHo'}}},SUB={key:'S',uid:'uSub',sess:{role:'subs',name:CREW,auth:{uid:'uSub'}}};
   const byName=v=>Array.isArray(v)?v.map(byName):v&&typeof v==='object'?Object.keys(v).sort().reduce((o,k)=>{o[k]=byName(v[k]);return o;},{}):v;
-  const cl=x=>JSON.parse(JSON.stringify(x)),NOT='Not saved. You don’t have access to change this.';
   /* the packets collection, as the SDK and the published rules treat it: a read with no signal gives the last copy this phone had,
      a plain update waits in the phone's queue and lands when the signal is back, a transaction is refused at once */
   const PACKETS=`(function(){var F=__F,no=function(){return Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});},off=function(){return Object.assign(new Error('Failed to get document because the client is offline.'),{code:'unavailable'});};
-    F.pk={seen:{},L:[],ups:0,gets:0};var cl=function(x){return JSON.parse(JSON.stringify(x));};
+    F.pk={seen:{},L:[],ups:0,gets:0,W:[],landed:[]};var cl=function(x){return JSON.parse(JSON.stringify(x));};   /* F2 (#561): W every link write the phone starts (tx: as a transaction), landed what reached the server */
     var snap=function(id){var d=F.net?F.packets[id]:F.pk.seen[id];if(F.net&&d)F.pk.seen[id]=cl(d);return {exists:!!d,data:function(){return cl(d);}};};
-    var land=function(id,d){return new Promise(function(res,rej){if(d.q)F.pk.ups++;if(F.refusePk||!F.packets[id])return rej(no());Object.assign(F.packets[id],cl(d));F.pkSay(id);if(F.lostPk){F.lostPk=0;return rej(off());}res();});};
+    var land=function(id,d){return new Promise(function(res,rej){if(d.q)F.pk.ups++;if(F.refusePk||!F.packets[id])return rej(no());F.pk.landed.push({id:id,d:cl(d)});Object.assign(F.packets[id],cl(d));F.pkSay(id);if(F.lostPk){F.lostPk=0;return rej(off());}res();});};
     F.pkSay=function(id){F.pk.L.forEach(function(l){if(l.id===id&&F.net)setTimeout(function(){l.h(snap(id));},0);});};
     var oc=F.db.collection,ot=F.db.runTransaction;
     F.db.collection=function(n){if(n!=='packets')return oc.call(F.db,n);return {doc:function(id){return {
       get:function(o){F.pk.gets++;if(!F.net)return (o&&o.source==='server')||!F.pk.seen[id]?Promise.reject(off()):Promise.resolve(snap(id));if(F.silent)return new Promise(function(r){F.hung.push(function(){r(snap(id));});});return Promise.resolve(snap(id));},
       _txGet:function(){return F.net?this.get():Promise.reject(off());},
-      update:function(d){if(!F.net||F.silent)return new Promise(function(a,b){F.held.push(function(){land(id,d).then(a,b);});});return land(id,d);},
-      _txUpdate:function(d){return F.net?land(id,d):Promise.reject(off());},
+      update:function(d){F.pk.W.push({id:id,tx:false,d:cl(d)});if(!F.net||F.silent)return new Promise(function(a,b){F.held.push(function(){land(id,d).then(a,b);});});return land(id,d);},
+      _txUpdate:function(d){F.pk.W.push({id:id,tx:true,d:cl(d)});return F.net?land(id,d):Promise.reject(off());},
       onSnapshot:function(h){var l={id:id,h:h};F.pk.L.push(l);if(F.net)setTimeout(function(){h(snap(id));},0);return function(){F.pk.L=F.pk.L.filter(function(x){return x!==l;});};}};}};};
     F.db.runTransaction=function(fn){var ps=[],mine=false;return ot.call(F.db,function(tx){return fn({get:function(r){if(!r._txGet)return tx.get(r);mine=true;return r._txGet();},set:tx.set,update:function(r,d){ps.push(function(){return r._txUpdate(d);});}});})
       .then(function(v){return ps.reduce(function(a,f){return a.then(f);},Promise.resolve()).then(function(){return v;});});};
@@ -14564,14 +14765,17 @@ await (async function(){
     return true;})()`;
   const server=()=>({srv:{},packets:{},phones:{}});let day=0;
   /* open the app on a phone. A phone opened before comes back through load(), which is where the filling in happened */
-  const open=async(sv,who)=>{Object.keys(sv.srv).forEach(k=>{sv.srv[k]=byName(sv.srv[k]);});Object.keys(sv.packets).forEach(k=>{sv.packets[k]=byName(sv.packets[k]);});
+  /* o.offline: the phone opens with no signal (__F.online() brings it back); o.first: app code run right after the app opens */
+  const open=async(sv,who,o)=>{Object.keys(sv.srv).forEach(k=>{sv.srv[k]=byName(sv.srv[k]);});Object.keys(sv.packets).forEach(k=>{sv.packets[k]=byName(sv.packets[k]);});
     const w=clock.boot({start:T0+(day++)*60000});await clock.run(w,1500);const $p=c=>w.$eval(c);const was=sv.phones[who.key];
     w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:who.uid}));
     $p(NET);w.__F.srv=sv.srv;w.__F.packets=sv.packets;$p(PACKETS);
     Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>w.__F.os!==undefined?!!w.__F.os:!!w.__F.net});
     $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};true");
     if(was)w.__F.phones[who.key]=was;
+    if(o&&o.offline)$p('__F.net=false;true');
     $p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)});localStorage.setItem(storeKey(),JSON.stringify(state));load();true`);
+    if(o&&o.first)$p(o.first);
     await clock.run(w,3000);$p('if(state.projects.length)state.activeId=state.projects[0].id;syncOnResume();true');await clock.run(w,6000);   /* the app back on screen sends whatever this phone thinks it changed */
     return {w,$:$p,J:c=>JSON.parse($p('JSON.stringify('+c+')')===undefined?'null':$p('JSON.stringify('+c+')')),run:ms=>clock.run(w,ms),
       close:()=>{$p('__F.park();true');sv.phones[who.key]=w.__F.phones[who.key];w.close();}};};
@@ -14629,6 +14833,50 @@ await (async function(){
       &&['status','start','end','note','t'].every(k=>one({resp:Object.assign({},R,{[k]:k==='status'?'confirmed':k==='note'?'other':1}),q:Q},B))&&['text','t','a'].every(k=>one({resp:R,q:[Object.assign({},Q[0],{[k]:k==='t'?2:'z'})]},B))&&one({resp:null,q:Q},B)&&one({resp:R,q:Q.concat([{text:'b',t:2}])},B));
     for(const s of [HO,SUB])t('an answer never changes the booking from a '+s.sess.role+' phone',a.J(`(function(){var was=state.session;state.session=${JSON.stringify(s.sess)};var p=state.projects[0],b=p.bookings[0],o=JSON.stringify(p);_pkStamp(p,b,{resp:{status:'change',start:1,end:2,t:99},q:[]});state.session=was;return JSON.stringify(p)===o;})()`));
     a.close();
+  });
+
+  /* F2 (#561): opening the app never rewrites a crew link from the phone's own copy. A link waits until its house has caught up,
+     is compared with the server's copy, and is written only when something a crew sees is different, as a transaction. */
+  await group('F2 crew links at open',async()=>{
+    /* the app as it opens for real: connecting logs an event (Sync.init, which the fake skips), and that save is what started the rewrite */
+    const go=(sv,who,o)=>open(sv,who,Object.assign({},o,{first:"logEvent('syncConnected','live');"+((o&&o.first)||'true')}));
+    const W=ph=>ph.J('__F.pk.W'),S=w=>JSON.stringify(w.map(x=>[x.tx?'tx':'plain',x.d.start,x.d.note,x.d.lastChange])).slice(0,300);
+    /* A. nothing changed */
+    let sv=answered(),a=await go(sv,DEAN);await a.run(20000);
+    t('F2: a link missing what the crew needs is filled in on the first open',sv.packets.pkA.start===dayAt(10)&&sv.packets.pkA.site==='9 Birch Ct',JSON.stringify(sv.packets.pkA).slice(0,200));
+    a.close();a=await go(sv,DEAN);await a.run(20000);
+    t('F2: a real change on the next open still goes onto the link (the phone filled in the permits)',W(a).length===1&&/Plumbing Permit/.test(JSON.stringify(sv.packets.pkA.ctx)),S(W(a)));
+    a.close();a=await go(sv,DEAN);await a.run(30000);
+    t('F2: reopen with nothing changed writes the crew link 0 times',W(a).length===0,S(W(a)));a.close();
+    a=await go(sv,DEAN,{offline:true});await a.run(5000);const offW=W(a).length;a.$("__F.online();window.dispatchEvent(new Event('online'));true");await a.run(30000);
+    t('F2: reopen with no signal, then signal back: still 0 link writes, none waiting',offW===0&&W(a).length===0,offW+' '+S(W(a)));a.close();
+    /* B. the office moved the job; this phone opens with its older copy */
+    const settled=async()=>{const v=answered();for(let i=0;i<2;i++){const x=await go(v,DEAN);await x.run(20000);x.close();}return v;};
+    sv=await settled();
+    const OFFICE={key:'O',uid:'uDean',sess:DEAN.sess};let o=await go(sv,OFFICE);await o.run(5000);
+    o.$(`updateBooking(state.projects[0],'b1',{start:${dayAt(40)},end:${dayAt(42)}});true`);await o.run(20000);
+    t('F2: the office computer moved the job and its crew link',sv.srv.h1.colls.bk.b1.data.start===dayAt(40)&&sv.packets.pkA.start===dayAt(40),JSON.stringify([sv.srv.h1.colls.bk.b1.data.start,sv.packets.pkA.start]));o.close();
+    a=await go(sv,DEAN,{offline:true});await a.run(3000);const offB=W(a).length;
+    a.$("__F.online();window.dispatchEvent(new Event('online'));true");await a.run(30000);
+    const old=a.J('__F.pk.landed').filter(x=>x.d.start===dayAt(10));
+    t('F2: a phone opened with an older copy and no signal has no link write waiting',offB===0,S(W(a)));
+    t('F2: when it catches up the link keeps the newer date, and the old one never reached the server',sv.packets.pkA.start===dayAt(40)&&sv.packets.pkA.end===dayAt(42)&&old.length===0&&booking(a).start===dayAt(40),JSON.stringify([sv.packets.pkA.start,old.length,booking(a).start]));
+    t('F2: and it writes nothing, so no false Dates changed',W(a).length===0,S(W(a)));a.close();
+    /* C. an edit made with no signal, the app closed before the signal returns */
+    sv=await settled();a=await go(sv,DEAN);await a.run(20000);
+    a.$("__F.pk.W=[];__F.offline();updateBooking(state.projects[0],'b1',{note:'Bring the long ladder'});true");await a.run(5000);const offC=W(a).length;a.close();
+    a=await go(sv,DEAN);await a.run(30000);
+    t('F2: an edit made with no signal never waits in a link write',offC===0,offC);
+    t('F2: it reaches the crew link once the app is opened with signal, once, as a transaction',sv.packets.pkA.note==='Bring the long ladder'&&W(a).length===1&&W(a)[0].tx&&sv.packets.pkA.lastChange==='Note updated',S(W(a))+' '+sv.packets.pkA.note);
+    t('F2: a note change leaves the end of the link alone',!('expires' in W(a)[0].d),JSON.stringify(W(a)[0]&&W(a)[0].d.expires));a.close();
+    /* D. an edit made just after opening */
+    a=await go(sv,DEAN,{first:"updateBooking(state.projects[0],'b1',{note:'Gate is on the north side'});true"});await a.run(20000);
+    t('F2: an edit made just after opening reaches the crew link',sv.packets.pkA.note==='Gate is on the north side'&&W(a).length>=1&&W(a).every(x=>x.tx),S(W(a))+' '+sv.packets.pkA.note);
+    /* E. one bar: the write goes now or not at all, never into the phone's queue to land later */
+    a.$("__F.pk.W=[];__F.silent=true;updateBooking(state.projects[0],'b1',{start:"+dayAt(20)+",end:"+dayAt(22)+"});true");await a.run(30000);
+    t('F2: on one bar a link write never waits in the phone’s queue',W(a).length===0,S(W(a)));
+    a.$("__F.online();window.dispatchEvent(new Event('online'));true");await a.run(30000);
+    t('F2: when the signal is back the new dates reach the link once, with a new end',sv.packets.pkA.start===dayAt(20)&&W(a).length===1&&W(a)[0].tx&&'expires' in W(a)[0].d&&sv.packets.pkA.lastChange==='Dates changed',S(W(a)));a.close();
   });
 
   /* 3. two builder phones and one booking */

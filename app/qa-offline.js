@@ -94,7 +94,7 @@ module.exports={offlineBootCheck};
 
 /* alone, locally: node qa-offline.js */
 if(require.main===module){
-  const http=require('http'),fs=require('fs'),path=require('path');
+  const http=require('http'),fs=require('fs');
   const {servedFile,contentType}=require('./appfile.js');
   const PORT=8133;
   const DIR=process.env.QA_OFFLINE_DIR||__dirname;

@@ -104,6 +104,7 @@ function fakeDb() {
   assert.ok(fn.indexOf('packetCreatorOk(') > 0 && fn.indexOf('packetCreatorOk(') < fn.indexOf('sendPush('), 'onPacketReply checks the creator before it pushes');
   const tsrc = src.slice(src.indexOf('exports.telemetryBeat'), src.indexOf('exports.telemetryUsage'));
   assert.ok((tsrc.match(/telemetryWriter\(req, res\)/g) || []).length === 2, 'both telemetry writes go through the gate');
+  assert.ok(/Array\.isArray\(b\.events\)[^\n]*\.slice\(0, 20\)/.test(tsrc) && /events: evs\.length/.test(tsrc), 'a ping takes at most 20 taps and says how many it kept (C9 #564)');
   assert.ok(src.indexOf("db.collection('telemetry').get()") < 0, 'no unbounded telemetry read is left');
   console.log('telemetry: all checks passed (no anonymous writes, rate limit, bounded owner reads, packet creator check)');
 })().catch((e) => { console.error(e); process.exit(1); });
