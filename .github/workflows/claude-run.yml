@@ -174,14 +174,38 @@ jobs:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-15.31.0
 
+      # Puppeteer's own Chrome, for the saved-picture step of npm run guard (node app/qa.js, scripts/prePush.js). Kept between runs under the
+      # same key qa.yml uses, so a run with the same pinned packages does not download it again.
+      - name: Cache puppeteer's Chrome
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/puppeteer
+          key: puppeteer-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       # One install step for both package sets, from their lock files, so npm run test:rules, npm run fncheck and npm run guard
-      # work at once. puppeteer's browser download is skipped: the rules suite never opens Chrome.
+      # work at once. puppeteer downloads its Chrome here (npm run guard compares the saved pictures on a runner, and a missing
+      # Chrome is a failure there, not a skip).
       - name: Install the packages (root test packages and the functions packages, once)
-        env:
-          PUPPETEER_SKIP_DOWNLOAD: '1'
         run: |
           npm ci --no-audit --no-fund
           (cd functions && npm ci --no-audit --no-fund)
+
+      # The secret scan of npm run guard: the same gitleaks version secret-scan.yml installs. The download is checked against a fixed
+      # checksum (the one in the release's gitleaks_8.28.0_checksums.txt), so a changed file stops the run. A missing scanner
+      # fails the guard step on a runner. Change the version here and in secret-scan.yml together.
+      - name: Install gitleaks (checked against a fixed checksum)
+        env:
+          GITLEAKS_VERSION: '8.28.0'
+          GITLEAKS_SHA256: a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
+        run: |
+          set -eu
+          dir=$(mktemp -d)
+          curl -sSL --fail -o "$dir/gl.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $dir/gl.tgz" | sha256sum -c -
+          tar xzf "$dir/gl.tgz" -C "$dir" gitleaks
+          sudo install -m 0755 "$dir/gitleaks" /usr/local/bin/gitleaks
+          rm -rf "$dir"
+          gitleaks version
 
       - name: Remember where main is, and start the run branch
         id: start
@@ -281,7 +305,10 @@ jobs:
               symlinks, every harness test, release check, suppression ratchet, fix needs a check), plus npm run fncheck
               when a file under functions/ changed and npm run test:rules when a rules file or rulescheck.js changed.
               Also run the targeted checks for the files you touched (the test for each script you edited). A push that
-              fails guard costs a whole retry run, so push only when it passes.
+              fails guard costs a whole retry run, so push only when it passes. Guard also runs gitleaks over every commit
+              you made, and it compares the saved pictures when an app page or style changed. If gitleaks finds key-shaped
+              text, removing it in a new commit does not clear it: build the fake key at run time, then join your unpushed
+              commits into one with git reset --soft origin/main and a new git commit, before you push.
             - If you touch an interactive control (a button, a tap row, an Exit or Close), keep its tap target at least
               48px high and wide (44px only in tight grids like calendar days). The engines check failed #344 on a
               47x48 Exit button.
@@ -323,7 +350,7 @@ jobs:
             --model ${{ steps.plan.outputs.model }}
             --effort ${{ steps.plan.outputs.effort }}
             --max-turns 200
-            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ steps.plan.outputs.name }}),Bash(git push -u origin ${{ steps.plan.outputs.name }}),Bash(git fetch origin main),Bash(git merge origin/main:*),Bash(git merge --abort),Bash(git switch:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(node:*),Bash(npm ci:*),Bash(npm test:*),Bash(npm run:*)"
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin ${{ steps.plan.outputs.name }}),Bash(git push -u origin ${{ steps.plan.outputs.name }}),Bash(git fetch origin main),Bash(git merge origin/main:*),Bash(git merge --abort),Bash(git switch:*),Bash(git reset --soft origin/main),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(node:*),Bash(npm ci:*),Bash(npm test:*),Bash(npm run:*)"
             --disallowedTools "BashOutput,KillShell,KillBash,Monitor,TaskOutput,TaskStop,Bash(git push origin main:*),Bash(git push origin HEAD:main:*),Bash(git push origin HEAD:refs/heads/main:*),Bash(git push origin :main:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push --delete:*),Bash(git push --mirror:*),Bash(git push --all:*),Bash(git push --tags:*),Bash(git rebase:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh workflow:*),Bash(gh run:*),Bash(gh api:*),Bash(gh secret:*),Bash(firebase:*),Bash(gcloud:*)"
 
       # What Claude ended with, so a run that ends "success" with no push can be explained from the step summary.
