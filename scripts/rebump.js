@@ -22,6 +22,8 @@
  *      version when it is still above main's (the pull request title names it), else main's next minor version, with this branch's subtitle and changelog note (and the notes of any of this branch's releases main does
  *      not have yet, so a stack keeps every line), and stages the four files. Then: npm run releasecheck -- --base
  *      origin/main, and git commit to finish the merge.
+ * "Nothing to bump" is only true when no file phones download differs from main. A branch that changes the app and never
+ * bumped exits 1 with the command to run, because the release check would fail it. (audit E6)
  * It never commits, pushes, aborts a merge or touches any file other than the four release files. Exit 0 done or
  * nothing to do, 1 refused or conflicts left, 2 cannot run (not a git repo, no main to compare with).
  * REBUMP_THEIRS=<ref> compares with another ref when no merge is in progress (default origin/main); the tests use it.
@@ -33,6 +35,7 @@ const fs = require('fs');
 const path = require('path');
 const { bump, validateText } = require('./bump.js');
 const { VERSION_RE, PLUMB_VERSION_RE, cmpVersion, plumbVersion, versionSource } = require('./lib/release.js');
+const { isShipped } = require('./releaseCheck.js');
 
 const RELEASE_FILES = ['app/plumb.html', 'app/plumb.js', 'app/sw.js', 'app/sim.js'];
 /* The lines npm run bump owns. A conflict block that differs only on these is bookkeeping, never real work. */
@@ -190,6 +193,15 @@ function main(argv, env, log) {
   if (p.nothing) {
     // Whichever side stands, it stands in full, including when a merge was clean and nothing conflicted.
     takeReleaseLines(root, p.keep === 'ours' ? 'HEAD' : theirsRef);
+    // Main's release lines standing means the version equals main's. If a file phones download still differs from main, the
+    // branch changes the app and never bumped, and the release check would fail it: say so, never "nothing to bump".
+    if (p.keep === 'theirs') {
+      const changed = (git(root, ['diff', '--name-only', '--no-renames', theirsRef], true) || '').split('\n').map((x) => x.trim()).filter(isShipped);
+      if (changed.length) {
+        log(`This branch changes ${changed.join(', ')} but never bumped. Run: npm run bump -- <new version> "<short subtitle>"`);
+        return 1;
+      }
+    }
     log(`rebump: nothing to bump: ${p.why}.`);
     return 0;
   }

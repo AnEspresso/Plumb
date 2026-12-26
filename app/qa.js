@@ -15,6 +15,10 @@
  *   spoofed-standalone launch must redirect to /app/.
  * - Monkey: 12 seconds of random taps in the demo; any page error fails.
  *
+ * - Two halves: QA_ONLY=main runs everything before the tap crawler (and the site pages), QA_ONLY=crawl runs the tap
+ *   crawler and the random taps. CI runs them in two jobs side by side (qa.yml, job browser); with no QA_ONLY one
+ *   machine runs both, as before. QA_COUNTS=file.json also writes how many checks each half ran, for the ritual gate.
+ *
  * Out of scope forever (on-device QA): true iOS standalone behavior,
  * service-worker update cycles on a real device, live Firebase.
  * `node qa.js` must exit 0 as part of the deploy ritual.
@@ -38,6 +42,16 @@ function t(name,cond,detail){
   if(cond)passes.push(name);
   else failures.push(name+(detail!==undefined?('  ['+String(detail).slice(0,160)+']'):''));
 }
+
+/* QA_ONLY=main or QA_ONLY=crawl runs one half (a CI job, or a quick local look); no QA_ONLY runs both, in order.
+   The two halves open their own pages and share nothing, so each can run alone and the checks are the same.
+   QA_COUNTS=file.json writes how many checks each half ran; scripts/engineGate.js (the ritual job) fails unless
+   both halves ran once and the checks add up to the floor named in qa.yml. A new half needs a key here and a leg there. */
+const KEYS=['main','crawl'];
+const only=(process.env.QA_ONLY||'').split(',').filter(Boolean);
+const want=k=>!only.length||only.indexOf(k)>=0;
+const counts={};let counted=0;
+function tally(key){const n=passes.length+failures.length;counts[key]=(counts[key]||0)+n-counted;counted=n;}
 
 /* ── static servers: app dir (with /qa-fonts/) and site dir ── */
 const FONTS={
@@ -188,6 +202,8 @@ async function tappable(page,sel){
 }
 
 (async()=>{
+  const unknown=only.filter(k=>KEYS.indexOf(k)<0);
+  if(unknown.length)throw new Error('QA_ONLY names no half: '+unknown.join(', ')+' (the halves are '+KEYS.join(', ')+')');
   if(!fs.existsSync(SHOTS))fs.mkdirSync(SHOTS);
   if(!fs.existsSync(BASE))fs.mkdirSync(BASE);
   fs.readdirSync(SHOTS).filter(f=>f.endsWith('.DIFF.png')).forEach(f=>fs.unlinkSync(path.join(SHOTS,f)));
@@ -196,6 +212,8 @@ async function tappable(page,sel){
   const siteSrv=fs.existsSync(siteRoot)?await serve(siteRoot,SITE_PORT):null;
   const browser=await puppeteer.launch({args:['--no-sandbox','--disable-dev-shm-usage']});
 
+  /* The block below (not indented, to keep the change small) is the first half: everything before the tap crawler. */
+  if(want('main')){
   /* ══ APP · PHONE ══ */
   const page=await prepPage(browser);
   await page.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});
@@ -886,6 +904,11 @@ async function tappable(page,sel){
     await tp.close();
   }
 
+  tally('main');
+  }
+
+  /* The second half: the tap crawler and the random taps. */
+  if(want('crawl')){
   /* ══ TAP CRAWLER (P2-1): every visible tappable on the main screens and in
      opened sheets - including a sheet opened over another sheet - must own the
      point at its center (document.elementFromPoint is the button or inside it).
@@ -984,9 +1007,11 @@ async function tappable(page,sel){
     await new Promise(r=>setTimeout(r,60));
   }
   t('monkey sweep: 12s of random taps, no page errors', failures.length===errsBefore);
+  tally('crawl');
+  }
 
   /* ══ SITE ══ */
-  if(siteSrv){
+  if(siteSrv&&want('main')){
     const site=await prepPage(browser);
     await site.goto('http://localhost:'+SITE_PORT+'/index.html',{waitUntil:'load'});
     await new Promise(r=>setTimeout(r,5200));
@@ -1000,11 +1025,14 @@ async function tappable(page,sel){
     await sa.goto('http://localhost:'+SITE_PORT+'/index.html',{waitUntil:'load'});
     await new Promise(r=>setTimeout(r,400));
     t('standalone launch of the site redirects to /app/', sa.url().indexOf('/app/')>=0, sa.url());
+    tally('main');
   }
 
   await browser.close();appSrv.close();if(siteSrv)siteSrv.close();
   const v=fs.readFileSync(path.join(__dirname,'plumb.js'),'utf8').match(/PLUMB_VERSION='([\d.]+)/)[1];
   const total=passes.length+failures.length;
+  if(process.env.QA_COUNTS)fs.writeFileSync(process.env.QA_COUNTS,JSON.stringify({keys:KEYS,counts,failures}));
+  KEYS.filter(k=>k in counts).forEach(k=>console.log('qa half '+k+': '+counts[k]+' checks'));
   console.log('qa [plumb.html '+v+']: '+total+' checks, '+fs.readdirSync(SHOTS).filter(f=>!f.includes('DIFF')).length+' screenshots'+(blessed?(', '+blessed+' baseline(s) blessed'):''));
   if(failures.length){console.log('FAIL ('+failures.length+'):');failures.forEach(f=>console.log('  x '+f));process.exit(1);}
   console.log('PASS: layout, stacking, fonts, pixels and flows hold in real Chrome.');

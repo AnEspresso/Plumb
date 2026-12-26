@@ -1,12 +1,16 @@
 #!/usr/bin/env node
-/* `npm run sim`: the whole sim on this computer, with its 4 parts side by side instead of one after another.
+/* `npm run sim`: the whole sim on this computer, with its 7 parts side by side instead of one after another.
  *
- * It runs the same two things CI runs (.github/workflows/qa.yml): scripts/simShard.js for each part, then
+ * It is the one sim step of CI (.github/workflows/qa.yml, job sim): scripts/simShard.js for each part, then
  * scripts/simShardGate.js over the parts' own check lists. So it passes only when every part exits 0, every block of the
- * sim ran once and no check failed. About 3 minutes on 4 cores, where one process takes over 10.
+ * sim ran once and no check failed. About 3 minutes on 4 cores, where one process takes over 10. Most of a part is
+ * spent waiting on timers, so seven parts fit on one machine.
+ *
+ * SIM_KEEP=folder keeps the parts' check lists in that folder (CI uploads them, and the ritual job runs the gate over
+ * them again, so a job that quietly ran fewer parts still fails). Without it they are deleted when the run ends.
  *
  * Each part's output is printed whole when that part ends, so the lines of two parts never mix.
- * One part alone:       node scripts/simShard.js 2/4
+ * One part alone:       node scripts/simShard.js 2/7
  * The whole sim, one process (to compare check labels):   node app/sim.js
  */
 'use strict';
@@ -15,7 +19,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const gate = require('./simShardGate.js');
-const { PLAN } = require('./simShard.js');
+const { DEFAULT_PARTS } = require('./simShard.js');
 
 const SHARD = path.join(__dirname, 'simShard.js');
 
@@ -32,11 +36,16 @@ function runPart(args, env) {
 }
 
 /* Runs every part at once. o.command(i, total) is the node arguments for part i (the test stands in small scripts).
-   Resolves with the exit code: 0 only when every part and the gate passed. */
+   o.keep is a folder to leave the parts' check lists in. Resolves with the exit code: 0 only when every part and the gate passed. */
 async function run(o) {
   const total = o.total;
   const log = o.log || console.log;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-parts-'));   // fresh each time, so no old list can pass for a new one
+  // fresh each time, so no old list can pass for a new one
+  const dir = o.keep || fs.mkdtempSync(path.join(os.tmpdir(), 'sim-parts-'));
+  if (o.keep) {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.readdirSync(dir).filter((f) => /^sim-shard-\d+\.json$/.test(f)).forEach((f) => fs.rmSync(path.join(dir, f)));
+  }
   try {
     const parts = [];
     for (let i = 1; i <= total; i++) {
@@ -52,13 +61,13 @@ async function run(o) {
     log('ok: ' + total + ' parts, ' + checks + ' checks passed, every block ran once, nothing failed');
     return 0;
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    if (!o.keep) fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
 if (require.main === module) {
-  if (process.argv.length > 2) { console.error('npm run sim takes no arguments. One part alone: node scripts/simShard.js 2/4'); process.exit(2); }
-  run({ total: Number(Object.keys(PLAN)[0]), command: (i, n) => [SHARD, i + '/' + n] }).then((code) => process.exit(code), (e) => { console.error(e.stack || e.message); process.exit(1); });
+  if (process.argv.length > 2) { console.error('npm run sim takes no arguments. One part alone: node scripts/simShard.js 2/7'); process.exit(2); }
+  run({ total: DEFAULT_PARTS, keep: process.env.SIM_KEEP || '', command: (i, n) => [SHARD, i + '/' + n] }).then((code) => process.exit(code), (e) => { console.error(e.stack || e.message); process.exit(1); });
 }
 
 module.exports = { run };

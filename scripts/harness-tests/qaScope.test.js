@@ -104,8 +104,11 @@ process.env = armed;
 const tracked = new Set(cp.execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, env: ENV, encoding: 'utf8', maxBuffer: 1 << 26 }).split('\0').filter(Boolean));
 const find = (name, dirs) => dirs.map((d) => path.posix.normalize(path.posix.join(d, name))).find((f) => tracked.has(f));
 
-/* The scripts qa.yml runs, from the repo root or from app/. */
-const entries = [...new Set([...QA_YML.matchAll(/\b(?:node|bash)\s+(?:--check\s+)?"?([\w./-]+\.(?:c?js|mjs|sh))/g)].map((m) => find(m[1], ['', 'app'])).filter(Boolean))];
+/* The scripts qa.yml runs, from the repo root or from app/. A step that says `npm run x` runs what package.json names
+ * under x (the sim job is `npm run sim`), so those commands are read too. */
+const NPM = JSON.parse(read('package.json')).scripts;
+const viaNpm = QA_YML.split('\n').filter((l) => !/^\s*#/.test(l)).flatMap((l) => [...l.matchAll(/\bnpm run ([\w:-]+)/g)].map((m) => NPM[m[1]] || ''));
+const entries = [...new Set([...[QA_YML, ...viaNpm].join('\n').matchAll(/\b(?:node|bash)\s+(?:--check\s+)?"?([\w./-]+\.(?:c?js|mjs|sh))/g)].map((m) => find(m[1], ['', 'app'])).filter(Boolean))];
 
 /* The files a script's text names. A shell script names them as bare words; a JavaScript one in require() and import
  * specifiers, in path.join(__dirname or ROOT, 'a', 'b') and in quoted text. */
@@ -163,8 +166,8 @@ function opened() {
 const uncovered = (list) => opened().filter(([f]) => !covers(f, list)).map(([f, by]) => `${by} opens ${f}, but qaScope.js does not cover it, so a change to it would skip QA.`);
 {
   const files = opened().map(([f]) => f);
-  t('the QA scripts are read from qa.yml', ['app/subfilter.js', 'app/breakit.js', 'app/qa.js', 'app/qa-smoke.js', 'scripts/simShard.js', 'scripts/build-site.sh', 'scripts/siteScroll.js', 'scripts/engineGate.js', 'scripts/qaScope.js'].every((f) => entries.includes(f)), entries.join(', '));
-  t('the scan sees what they open (the rules, the server, the website, a script a shell script runs)', ['firestore.rules', 'functions/index.js', 'functions/lib/qbo.js', 'tokens.css', 'index.html', 'scripts/stripApp.js', 'scripts/netfake.cjs'].every((f) => files.includes(f)), files.join(', '));
+  t('the QA scripts are read from qa.yml', ['app/subfilter.js', 'app/breakit.js', 'app/qa.js', 'app/qa-smoke.js', 'scripts/simParallel.js', 'scripts/build-site.sh', 'scripts/siteScroll.js', 'scripts/engineGate.js', 'scripts/qaScope.js'].every((f) => entries.includes(f)), entries.join(', '));
+  t('the scan sees what they open (the rules, the server, the website, a script a shell script runs)', ['firestore.rules', 'functions/index.js', 'functions/lib/qbo.js', 'tokens.css', 'index.html', 'scripts/stripApp.js', 'scripts/netfake.cjs', 'scripts/simShard.js'].every((f) => files.includes(f)), files.join(', '));
   const bad = uncovered(COVERED);
   t('every file outside app/ that a QA script opens is covered', bad.length === 0, bad.join('\n       '));
   t('every path named by hand is a file in the repo', BY_VARIABLE.every(([s, fs_]) => tracked.has(s) && fs_.every((f) => tracked.has(f))));
@@ -185,7 +188,9 @@ const job = (k) => (new RegExp(`\\n  ${k}:\\n([\\s\\S]*?)(?=\\n  [\\w-]+:\\n|$)`
       /needs:\s*\[scope\]/.test(job(k)) && /\n    if:\s*\$\{\{ !cancelled\(\) && needs\.scope\.outputs\.run != 'false' \}\}/.test('\n' + job(k)));
   });
 }
-/* The two gates keep their names and report on every run. Their first test is run here for real. */
+/* The two gates keep their names and report on every run. Their first test is run here for real.
+ * ritual: the sim lists and their gate, the qa.js counts and their gate. engines: the lane counts and their gate. */
+const COUNTING_STEPS = { ritual: 4, engines: 2 };
 for (const [k, vars] of [['ritual', ['SIM', 'BROWSER']], ['engines', ['LANES']]]) {
   const body = job(k);
   t(`qa.yml: the ${k} gate asks qaScope.js itself`, /fetch-depth:\s*0/.test(body) && /id:\s*scope/.test(body) && /run:\s*node scripts\/qaScope\.js/.test(body) && /SCOPE:\s*\$\{\{ steps\.scope\.outputs\.run \}\}/.test(body));
@@ -198,8 +203,9 @@ for (const [k, vars] of [['ritual', ['SIM', 'BROWSER']], ['engines', ['LANES']]]
   t(`${k}: passes when the suite passed`, gate('success', 'true') === 0);
   if (vars.length > 1) t(`${k}: fails when only one half was skipped`, cp.spawnSync('bash', ['-e', '-c', script], { env: { PATH: process.env.PATH, SCOPE: 'false', GITHUB_OUTPUT: '/dev/null', SIM: 'skipped', BROWSER: 'failure' } }).status !== 0);
   // The counting steps are left out only on the skip path above, never because a job failed to report.
+  const after = body.slice(body.indexOf('id: gate')).split(/\n      - /).slice(1);
   t(`qa.yml: the ${k} gate counts its checks unless its own first test said the suite was skipped`,
-    (body.match(/if:\s*steps\.gate\.outputs\.suite != 'skipped'/g) || []).length === 2 && (script.match(/suite=skipped/g) || []).length === 1 && /suite=skipped[^\n]*\n\s*exit 0\n\s*fi/.test(script));
+    after.length === COUNTING_STEPS[k] && after.every((s) => /if:\s*steps\.gate\.outputs\.suite != 'skipped'\n/.test(s + '\n')) && (script.match(/suite=skipped/g) || []).length === 1 && /suite=skipped[^\n]*\n\s*exit 0\n\s*fi/.test(script));
 }
 
 tmps.forEach((d) => fs.rmSync(d, { recursive: true, force: true }));

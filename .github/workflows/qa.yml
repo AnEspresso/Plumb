@@ -5,19 +5,26 @@ name: SitePlumb QA
 # A branch of documents or other tooling skips the suite, and the two gates say so and pass.
 # Jobs:
 #   scope   - asks scripts/qaScope.js. If it cannot answer, the suite runs.
-#   sim     - the sim (jsdom, full app) in 4 parallel shards (scripts/simShard.js).
-#             The sim runs here and nowhere else: once per push, split over the
-#             shards, which together run every check and every seed (proved by
-#             scripts/harness-tests/simShard.test.js and, on every run, by the
-#             gate in the ritual job). A Claude run does not run it as well.
-#   browser - the rest of the proven suite: syntax, parity, scans, subfilter,
-#             breakit.js (jsdom: every door a crew or homeowner can reach, two
-#             taps deep, shows no money / builder-only line / other house),
-#             qa.js (real Chrome: hit-tests, fonts, pixel baselines*).
+#   sim     - the sim (jsdom, full app) as 7 parts run side by side on ONE machine
+#             (npm run sim, scripts/simParallel.js and scripts/simShard.js). Most of a
+#             part is waiting on timers, so seven fit on four cores and finish sooner than
+#             four machines did. The sim runs here and nowhere else: once per push, split
+#             over the parts, which together run every check and every seed (proved by
+#             scripts/harness-tests/simShard.test.js and, on every run, by the gate in the
+#             ritual job). A Claude run does not run it as well.
+#   browser - the rest of the proven suite, in two legs side by side (a and b):
+#             leg a: syntax, parity, scans, subfilter and the first half of qa.js
+#               (real Chrome: hit-tests, fonts, pixel baselines*);
+#             leg b: breakit.js (jsdom: every door a crew or homeowner can reach, two
+#               taps deep, shows no money / builder-only line / other house), then the
+#               second half of qa.js (the tap crawler and the random taps) and the
+#               website scroll check.
+#             The halves of qa.js are its QA_ONLY keys main and crawl (app/qa.js).
 #   ritual  - the gate, and the name branch protection requires. It passes only
-#             when sim (all 4 shards, every block run once) and browser both
-#             passed. Nothing was removed from the suite: it is split in two
-#             jobs that run side by side, and this job joins them.
+#             when sim (all 7 parts, every block run once) and browser (both legs, and
+#             the legs between them at least 172 qa.js checks) both passed. Nothing
+#             was removed from the suite: it is split in jobs that run side by side,
+#             and this job joins them.
 #   engine-lanes - Playwright smoke in real WebKit (the Safari engine) and Firefox,
 #             plus the iPhone layout check (qa-iphone.js: every main screen and
 #             sheet of builder, crew and homeowner on a notched 390x844 iPhone in
@@ -26,9 +33,11 @@ name: SitePlumb QA
 #   engines - the gate, under the name of the old single job. It passes only when
 #             every lane job passed, every lane ran and the checks add up
 #             (scripts/engineGate.js). Blocking: failures gate.
-# * Pixel baselines: the runner has no qa-baseline/ directory, so qa.js
-#   auto-blesses on each run there - pixel regression stays a local-ritual
-#   feature; every other qa.js check is fully active in CI.
+# * Pixel baselines: app/qa-baseline/ commits some of the pictures (the cost report,
+#   the guest packet, the packet in Spanish and a few more). qa.js compares each of
+#   those on the runner and fails past 0.6% of pixels changed. A picture with no
+#   committed baseline is blessed on the run and cannot fail. A Claude run compares
+#   the committed ones before the push too (npm run guard, on a runner only).
 
 on:
   push:
@@ -61,13 +70,9 @@ jobs:
   sim:
     needs: [scope]
     if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}
-    name: Sim (shard ${{ matrix.shard }} of 4)
+    name: Sim (every part, one machine)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -79,25 +84,37 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: '1'
         run: npm ci --no-audit --no-fund
 
-      - name: Sim shard ${{ matrix.shard }} of 4 (jsdom, full app)
+      # npm run sim starts every part at once, then runs the gate over the parts' own check lists.
+      # SIM_KEEP leaves those lists in a folder so the ritual job can run the gate again on them.
+      - name: Sim, every part side by side (jsdom, full app)
         env:
-          SIM_LABELS: ${{ runner.temp }}/sim-shard-${{ matrix.shard }}.json
-        run: node scripts/simShard.js ${{ matrix.shard }}/4
+          SIM_KEEP: ${{ runner.temp }}/sim-labels
+        run: npm run sim
 
-      - name: Keep the shard's check list for the gate
+      - name: Keep the parts' check lists for the gate
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: sim-labels-${{ matrix.shard }}
-          path: ${{ runner.temp }}/sim-shard-${{ matrix.shard }}.json
+          name: sim-labels
+          path: ${{ runner.temp }}/sim-labels/
           if-no-files-found: error
+          overwrite: true
           retention-days: 7
 
   browser:
     needs: [scope]
     if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}
+    name: Browser (leg ${{ matrix.leg }} of 2)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # Two even legs, side by side. Each runs the halves of qa.js named in `only` (QA_ONLY in app/qa.js): leg a the
+      # first half, leg b the tap crawler and the random taps. Steps marked `if: matrix.leg == ...` run in one leg only.
+      matrix:
+        include:
+          - { leg: a, only: 'main' }
+          - { leg: b, only: 'crawl' }
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v5
@@ -115,12 +132,14 @@ jobs:
       # app/index.html is not committed: the site build makes it from plumb.html and fails if the two differ.
       # Build into a temp folder here so a build that cannot make the served page fails before merge, not on main.
       - name: Site build (served app/index.html == plumb.html)
+        if: matrix.leg == 'a'
         working-directory: .
         run: |
           bash scripts/build-site.sh "$RUNNER_TEMP/_site"
           cmp "$RUNNER_TEMP/_site/app/index.html" app/plumb.html
 
       - name: Syntax + scans
+        if: matrix.leg == 'a'
         run: |
           node -e "
             const fs=require('fs');
@@ -133,6 +152,7 @@ jobs:
           node --check plumb.js
 
       - name: Subfilter (isolation)
+        if: matrix.leg == 'a'
         run: node subfilter.js
 
       # Test packages come from the root package.json and package-lock.json, the same pinned versions anyone gets
@@ -143,29 +163,49 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Break-it (privacy by role, every door a crew or homeowner can reach)
+        if: matrix.leg == 'b'
         run: node breakit.js
 
-      - name: QA (real Chrome)
+      # Each leg writes how many checks its half ran (QA_COUNTS) and the ritual job adds them up.
+      - name: QA, ${{ matrix.only }} half (real Chrome)
+        env:
+          QA_ONLY: ${{ matrix.only }}
+          QA_COUNTS: qa-${{ matrix.only }}.json
         run: node qa.js
 
       # Every published website page, opened at 390px in real Chrome: none may scroll sideways (pitch-a.html did, M6).
       - name: Website pages do not scroll sideways at 390px
+        if: matrix.leg == 'b'
         working-directory: .
         run: node scripts/siteScroll.js
+
+      # overwrite: a re-run of one leg replaces its first try's file, so the gate never reads an old one.
+      - name: Keep the leg's check counts for the gate
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: qa-counts-${{ matrix.only }}
+          path: app/qa-${{ matrix.only }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
 
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: qa-shots
+          name: qa-shots-${{ matrix.leg }}
           path: app/qa-shots/
+          overwrite: true
           retention-days: 14
 
   ritual:
-    # The required check. It joins the sim shards and the browser job: if either failed or was skipped, or the shards
-    # did not between them run every block of the sim once, this job fails. `always()` makes it report even when a
-    # job before it failed (a skipped required check can look like a pass to some merge rules). The one pass without
-    # the suite: both were skipped AND qaScope.js, asked again here, says nothing in this branch needs it.
+    # The required check. It joins the sim job and the browser legs: if either failed or was skipped, or the sim parts
+    # did not between them run every block of the sim once, or the two browser legs ran fewer than 172 qa.js checks
+    # (what the one job ran before it was split, 12/26/2026; raise it as checks are added), this job fails. `always()`
+    # makes it report even when a job before it failed (a skipped required check can look like a pass to some merge
+    # rules). The one pass without the suite: both were skipped AND qaScope.js, asked again here, says nothing in this
+    # branch needs it.
     needs: [sim, browser]
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -198,12 +238,21 @@ jobs:
       - uses: actions/download-artifact@v5
         if: steps.gate.outputs.suite != 'skipped'
         with:
-          pattern: sim-labels-*
+          name: sim-labels
           path: sim-labels
-          merge-multiple: true
-      - name: The shards ran every block of the sim exactly once
+      - name: The sim parts ran every block of the sim exactly once
         if: steps.gate.outputs.suite != 'skipped'
-        run: node scripts/simShardGate.js sim-labels 4
+        run: node scripts/simShardGate.js sim-labels 7
+
+      - uses: actions/download-artifact@v5
+        if: steps.gate.outputs.suite != 'skipped'
+        with:
+          pattern: qa-counts-*
+          path: qa-counts
+          merge-multiple: true
+      - name: Both qa.js halves ran, and the checks add up
+        if: steps.gate.outputs.suite != 'skipped'
+        run: node scripts/engineGate.js qa-counts 172
 
   engine-lanes:
     needs: [scope]
@@ -308,11 +357,12 @@ jobs:
     #   3. live sw.js cache tag == live app version, and the plumb.js the page asks for is that version (no half-uploaded batch)
     #   4. key pages answer 200                        (nothing missing)
     # Main only: on a branch push live is still the previous release, so this
-    # could never pass before merge.
+    # could never pass before merge. It uses nothing QA made and waits by itself for
+    # the new version, so it does not wait for the QA run (win 4 of
+    # docs/audits/2026-12-25-compute-and-wait-wins.md) and it also runs when QA is red.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: ritual
     steps:
       - uses: actions/checkout@v5
       - name: Wait for Pages, then verify the live site

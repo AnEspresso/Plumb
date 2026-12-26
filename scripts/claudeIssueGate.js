@@ -52,7 +52,7 @@ function readBrief(body) {
 }
 
 const isSection = (head, name, re) => (head.plain ? head.title === name : re.test(head.title));
-function sectionText({ lines, heads }, head) {
+function headText({ lines, heads }, head) {
   const next = heads.find((x) => x.i > head.i);
   return head.rest + '\n' + lines.slice(head.i + 1, next ? next.i : undefined).join('\n');
 }
@@ -62,8 +62,36 @@ function missingSections(body) {
   const brief = readBrief(body);
   return SECTIONS.filter(([name, re]) => {
     const h = brief.heads.find((x) => isSection(x, name, re));
-    return !h || sectionText(brief, h).replace(/\s+/g, '').length < 3;
+    return !h || headText(brief, h).replace(/\s+/g, '').length < 3;
   }).map(([name]) => name);
+}
+
+/* A plain label line of any name ("Scope & guardrails:", "Done check:", "Tier: normal"): a short run of words at the start
+ * of a line, then a colon. Words only, so a file line such as "scripts/x.js: change it" or "- app/plumb.js: fix" is not one.
+ * This is what ends a section, so a later label line ("Scope: do NOT touch app/") is never read as part of Files. */
+const LABEL_LINE = /^\s{0,3}(?:\*\*|__)?([A-Za-z][A-Za-z0-9 &'-]{0,29}?)\s*(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(.*)$/;
+
+/* The text of one part of a brief: 'Goal and why', 'Files' or 'Done check'. The one reader for every script that needs a part
+ * of a brief (the queue's app or not kind, the stack guardrail), so they cannot disagree about where Files ends.
+ * A section starts at a markdown heading (## Files) or at a plain label line (Files to touch:) and ends at the next heading or
+ * the next label line of any name. HTML comments are ignored. Returns '' when the part is not in the brief; for a plain label
+ * it starts with the words on the label line itself. */
+function sectionText(body, name) {
+  const found = SECTIONS.find(([n]) => n === name);
+  if (!found) return '';
+  const lines = String(body == null ? '' : body).replace(/<!--[\s\S]*?-->/g, '').replace(/\r\n/g, '\n').split('\n');
+  const bounds = [];
+  lines.forEach((l, i) => {
+    const h = l.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/);
+    if (h) { bounds.push({ i, title: h[1].trim(), rest: '' }); return; }
+    const p = l.match(LABEL_LINE);
+    if (p) bounds.push({ i, title: p[1].trim(), rest: p[2], plain: true });
+  });
+  const plainRe = PLAIN.find(([n]) => n === name)[1];
+  const start = bounds.find((b) => (b.plain ? plainRe.test(b.title) : found[1].test(b.title)));
+  if (!start) return '';
+  const next = bounds.find((b) => b.i > start.i);
+  return (start.rest ? start.rest + '\n' : '') + lines.slice(start.i + 1, next ? next.i : undefined).join('\n');
 }
 
 /* ---- a brief that contradicts the release check (docs/audits/2026-12-25-failure-evals.md, E4) ----
@@ -79,7 +107,7 @@ const APP_PATH = /\bapp\/[\w./-]+|(?<![\w./-])(?:plumb\.(?:html|css|js)|p\.(?:ht
 function shippedFilesNamed(text) {
   const brief = readBrief(text);
   const [name, re] = SECTIONS[1];
-  const named = brief.heads.filter((h) => isSection(h, name, re)).flatMap((h) => sectionText(brief, h).match(APP_PATH) || []);
+  const named = brief.heads.filter((h) => isSection(h, name, re)).flatMap((h) => headText(brief, h).match(APP_PATH) || []);
   return [...new Set(named.map((f) => f.replace(/\.+$/, '')).map((f) => (f.startsWith('app/') ? f : 'app/' + f)).filter(isShipped))];
 }
 
@@ -219,4 +247,4 @@ if (require.main === module) {
   try { code = process.argv[2] === '--brief' ? checkBrief(process.env) : main(process.env); } catch (e) { console.log('gate: failed unexpectedly: ' + String(e && e.message || e)); }
   process.exit(code);
 }
-module.exports = { missingSections, bumpRefusal, issuesToImplement, issueTexts, decide, recentStarts, main, checkBrief };
+module.exports = { missingSections, sectionText, bumpRefusal, issuesToImplement, issueTexts, decide, recentStarts, main, checkBrief };
