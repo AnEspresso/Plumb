@@ -103,7 +103,7 @@ t('onRunner is true only for GITHUB_ACTIONS=true', P.onRunner({ GITHUB_ACTIONS: 
 
 const quiet = (fn) => { const log = console.log; const lines = []; console.log = (...a) => lines.push(a.join(' ')); try { return { r: fn(), said: lines.join('\n') }; } finally { console.log = log; } };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prepush-test-'));
-const picDeps = (o) => Object.assign({ head: () => 'abc123def4567890', clean: () => true, shotsClean: () => true, restoreShots: () => {}, restoreBaselines: () => {}, tmp, chrome: () => true, capture: () => ({ code: 0, out: 'PASS' }) }, o || {});
+const picDeps = (o) => Object.assign({ head: () => 'abc123def4567890', clean: () => true, snapshot: () => ({ untracked: [], modified: [] }), putBack: () => {}, tmp, chrome: () => true, capture: () => ({ code: 0, out: 'PASS' }) }, o || {});
 const PICSTEP = { pictures: true, cmd: ['node', 'qa.js'] };
 {
   let ran = 0;
@@ -126,12 +126,22 @@ const PICSTEP = { pictures: true, cmd: ['node', 'qa.js'] };
   t('uncommitted changes to the page files ignore the memory and write none', dirty.code === 0 && !dirty.skipped && calls === 3 && !fs.existsSync(P.pictureMemory('dirtyhead', tmp)));
   const d2 = P.runPictures(PICSTEP, picDeps({ head: () => 'dirtyhead', clean: () => false }));
   t('a pass on a dirty tree is not remembered', d2.code === 0 && !fs.existsSync(P.pictureMemory('dirtyhead', tmp)));
-  let restored = 0;
-  P.runPictures(PICSTEP, picDeps({ head: () => 'restore1', restoreShots: () => restored++, restoreBaselines: () => restored++ }));
-  t('qa-shots and blessed baselines are put back after a run, so the run does not commit them', restored === 2);
-  let restored2 = 0;
-  P.runPictures(PICSTEP, picDeps({ head: () => 'restore2', shotsClean: () => false, clean: () => false, restoreShots: () => restored2++, restoreBaselines: () => restored2++ }));
-  t('files the run itself changed in qa-shots or qa-baseline are not thrown away', restored2 === 0);
+  const seen = [];
+  P.runPictures(PICSTEP, picDeps({ head: () => 'restore1', snapshot: () => ({ untracked: ['app/qa-baseline/x.png'], modified: [] }), putBack: (before) => seen.push(before) }));
+  t('what the folders looked like before the run is taken first and handed back to the cleanup after it, so the run\'s own files are put back and nobody else\'s', seen.length === 1 && seen[0].untracked[0] === 'app/qa-baseline/x.png');
+  // The real cleanup, on this repository's two picture folders, with a qa.js that is faked: it redraws a committed picture, blesses a new baseline and leaves a DIFF.
+  const shots = path.join(ROOT, 'app', 'qa-shots'), base = path.join(ROOT, 'app', 'qa-baseline');
+  const tracked = path.join(shots, '02-exit-fork.png'), original = fs.readFileSync(tracked);
+  const mine = path.join(base, 'zz-prepush-test-mine.png'), blessed = path.join(base, 'zz-prepush-test-blessed.png'), diff = path.join(shots, 'zz-prepush-test.DIFF.png');
+  const dirtyNow = () => (spawnSync('git', ['status', '--porcelain', '--', 'app/qa-shots/02-exit-fork.png'], { cwd: ROOT, encoding: 'utf8', env: cleanGitEnv() }).stdout || '').trim() !== '';
+  try {
+    fs.writeFileSync(mine, 'mine');
+    quiet(() => P.runPictures(PICSTEP, { head: () => 'realcleanup1', clean: () => true, tmp, chrome: () => true, capture: () => { fs.appendFileSync(tracked, 'x'); fs.writeFileSync(blessed, 'b'); fs.writeFileSync(diff, 'd'); return { code: 1, out: '' }; } }));
+    t('after a run the redrawn committed picture is restored and the newly blessed baseline is removed', !dirtyNow() && !fs.existsSync(blessed));
+    t('a DIFF picture stays to be looked at, and a file that was there before the run is not touched', fs.existsSync(diff) && fs.existsSync(mine));
+  } finally {
+    fs.rmSync(mine, { force: true }); fs.rmSync(blessed, { force: true }); fs.rmSync(diff, { force: true }); fs.writeFileSync(tracked, original);
+  }
 }
 const chromeSrc = fs.readFileSync(CHROME, 'utf8');
 t('the Chrome probe waits for puppeteer\'s executablePath() (puppeteer 26 returns a promise) and lives in its own file, so prePush.js needs no package',

@@ -169,13 +169,26 @@ function chromeThere() {
   return spawnSync('node', [path.join(ROOT, 'scripts', 'lib', 'chromePath.js')], { cwd: ROOT, stdio: 'ignore' }).status === 0;
 }
 
-/* The saved pictures step. deps (for the test): { chrome(), capture(cmd, o), head(), clean(), tmp }. Returns { code, skipped?, note? }. */
+/* What differs from the commit in the two picture folders: files git does not know, and tracked files that were changed. */
+function pictureFolders() {
+  const list = (args) => git(args).out.split('\n').filter(Boolean);
+  return { untracked: list(['ls-files', '--others', '--exclude-standard', '--', 'app/qa-shots', 'app/qa-baseline']), modified: list(['diff', '--name-only', '--', 'app/qa-shots', 'app/qa-baseline']) };
+}
+/* Undo what a qa.js run did to those folders, and only that: a file that already differed before the run is left alone. */
+function putBack(before) {
+  const now = pictureFolders();
+  now.untracked.filter((f) => !before.untracked.includes(f) && !/\.DIFF\.png$/.test(f)).forEach((f) => fs.rmSync(path.join(ROOT, f), { force: true }));
+  const redrawn = now.modified.filter((f) => !before.modified.includes(f));
+  if (redrawn.length) git(['checkout', '--'].concat(redrawn));
+}
+
+/* The saved pictures step. deps (for the test): { chrome(), capture(cmd, o), head(), clean(), snapshot(), putBack(before), tmp }. Returns { code, skipped?, note? }. */
 function runPictures(step, deps) {
   const d = deps || {};
   const head = (d.head || (() => git(['rev-parse', 'HEAD']).out.trim()))();
   // Clean means the files that decide a picture are as committed. app/qa-shots is not one of them: qa.js rewrites it on every run.
   const clean = (d.clean || (() => git(['status', '--porcelain', '--', 'app/plumb.html', 'app/plumb.css', 'app/plumb.js', 'app/p.html', 'app/p.css', 'app/p-es.js', 'app/tokens.css', 'app/qa.js', 'app/qa-baseline']).out.trim() === ''))();
-  const shotsClean = (d.shotsClean || (() => git(['status', '--porcelain', '--', 'app/qa-shots']).out.trim() === ''))();
+  const before = (d.snapshot || pictureFolders)();
   const mem = head ? pictureMemory(head, d.tmp) : null;
   if (mem && clean && fs.existsSync(mem)) return { code: 0, skipped: true, note: `the pictures already passed for commit ${head.slice(0, 12)}` };
   if (!(d.chrome || chromeThere)()) {
@@ -185,8 +198,7 @@ function runPictures(step, deps) {
   const r = (d.capture || capture)(step.cmd, { cwd: path.join(ROOT, 'app') });
   // qa.js redraws the committed pictures in app/qa-shots and blesses a picture that has no baseline yet (it writes it into app/qa-baseline).
   // Put the folders back as they were, so the run does not commit them by accident. A DIFF picture is new in qa-shots and stays to be looked at.
-  if (shotsClean) (d.restoreShots || (() => { git(['checkout', '--', 'app/qa-shots']); git(['clean', '-fdq', '--', 'app/qa-shots', ':(exclude)app/qa-shots/*.DIFF.png']); }))();
-  if (clean) (d.restoreBaselines || (() => git(['clean', '-fdq', '--', 'app/qa-baseline'])))();
+  (d.putBack || putBack)(before);
   if (r.code !== 0) {
     let said = 0;
     for (const m of r.out.matchAll(/pixel baseline: (\S+)\s+\[(?:([\d.]+)% pixels changed|([^\]]*))/g)) {
