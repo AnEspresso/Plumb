@@ -13,7 +13,7 @@
  * (tested by scripts/harness-tests/buildSite.test.js), so there is no copy here to compare.
  *
  * "Anything the phone downloads" is the same list scripts/build-site.sh copies into the site: the app pages, plumb.css, plumb.js, p.css (the styles of p.html) and p-es.js (its Spanish words),
- * manifest.json, sw.js and app/tour-audio/. Test and tooling files that live under app/ (sim.js, qa*.js,
+ * manifest.json, sw.js, p-sw.js (the packet page's own worker) and app/tour-audio/. Test and tooling files that live under app/ (sim.js, qa*.js,
  * breakit.js, moneyflows.js, dupdefs.js, subfilter.js, qa-baseline/, tour-kit/, restore-*, package.json)
  * never reach a phone, so a change to only those is skipped and passes.
  *
@@ -25,7 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const { cmpVersion, plumbVersion, swCache, swExpected, stylesVersion, scriptVersion, versionSource } = require('./lib/release.js');
 
-const SHIPPED_FILES = new Set(['app/plumb.html', 'app/plumb.css', 'app/plumb.js', 'app/p.html', 'app/p.css', 'app/p-es.js', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/sw.js']);
+const SHIPPED_FILES = new Set(['app/plumb.html', 'app/plumb.css', 'app/plumb.js', 'app/p.html', 'app/p.css', 'app/p-es.js', 'app/privacy.html', 'app/terms.html', 'app/manifest.json', 'app/sw.js', 'app/p-sw.js']);
 const isShipped = (f) => SHIPPED_FILES.has(String(f || '')) || String(f || '').startsWith('app/tour-audio/');
 
 const FIX = ' Run: npm run bump -- <new version> "<short subtitle>" and commit the files it changes.';

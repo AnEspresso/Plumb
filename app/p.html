@@ -90,6 +90,7 @@ function snapLoad(){
   }catch(e){return null;}
 }
 function showOffline(){
+  if(_offline)return true;   /* already up: a second paint would wipe what the crew is typing */
   var g=snapLoad();if(!g)return false;
   _snap=g;_offline=true;paint();
   return true;
@@ -643,17 +644,21 @@ function take(x){var m=(x&&x.metadata)||{};if(!x||!x.exists||m.hasPendingWrites)
 function boot(){
   if(window.__packetFixture){apply(window.__packetFixture);return;}
   if(!TOKEN){fail("This link is missing its packet. Reply to the text you got and your builder will send a fresh one.");return;}
+  /* F3 (#563): this page's own small worker (never the app's) keeps the page, its styles and scripts on the phone, so the link opens again with no signal */
+  try{if(navigator.serviceWorker)navigator.serviceWorker.register("p-sw.js",{scope:"./p.html"}).catch(function(e){console.warn("packet page not saved for offline yet",e&&e.message);});}catch(e){console.warn(e);}
   /* C6: the rules refuse a read for a dead link and also for a phone whose App Check has not cleared yet (iMessage takes seconds).
      So a refused read alone never says the link is gone: keep trying the whole wait, and say so only once App Check has cleared. */
-  var t0,tries,wait=window.__gpWaitMs||20000,gap=window.__gpRetryMs||400;
-  function load(){t0=Date.now();tries=0;ck=0;refused=0;hintSoon();look();}
+  var t0,tries,wait=window.__gpWaitMs||20000,gap=window.__gpRetryMs||400,_early=0;
+  /* F3 (#563): with the scripts saved on the phone, Firestore takes about 10 seconds a read to say there is no signal. The saved copy
+     shows at 4 seconds anyway, while the read carries on (as with no scripts at all), and the live packet replaces it after typing. */
+  function load(){t0=Date.now();tries=0;ck=0;refused=0;hintSoon();clearTimeout(_early);_early=setTimeout(function(){if(!_shut&&!_snap&&showOffline())listen();},Math.min(wait,4000));look();}
   function look(){
     /* 2.624.1: one clock read per look. Two reads let a turning millisecond skip the saved copy and say the packet will not open. */
     var d=db(),el=Date.now()-t0;
     if(!d){if(el>=Math.min(wait,4000)&&showOffline()){listen();return;}if(el<wait){setTimeout(look,150);return;}fail("This link needs a connection to open. Get a bar of signal and tap Try again.",load);return;}
     d.collection("packets").doc(String(TOKEN)).get().then(function(x){
       hintOff();
-      if(x&&x.exists){if(over(x.data()))return;_snap=x.data();snapSave(_snap);settle();paint();listen();goAll();return;}
+      if(x&&x.exists){clearTimeout(_early);if(over(x.data()))return;if(_offline)apply(x.data());else{_snap=x.data();snapSave(_snap);settle();paint();}listen();goAll();return;}
       if(++tries<8&&Date.now()-t0<wait){setTimeout(look,350);return;}
       closed(GONE);
     }).catch(function(err){

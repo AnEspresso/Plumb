@@ -1,6 +1,6 @@
 /* Plumb service worker — caches the app shell for offline use.
    Bump CACHE when you ship a new build so clients update. */
-const CACHE = 'plumb-v2.724.0';
+const CACHE = 'plumb-v2.725.0';
 /* The page's styles and its code. The page asks for plumb.css and plumb.js with its own release number on the end, and so does this
    list, so a new page always gets its own styles and code, and the copies saved for offline are the ones it asks for.
    appCss.test.js and appJs.test.js check they match. */
@@ -53,7 +53,8 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+      /* F3 (#563): the packet page's own copies (plumb-packet-...) belong to its worker, p-sw.js, and stay */
+      Promise.all(keys.filter(k => k !== CACHE && k.indexOf('plumb-packet-') !== 0).map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -80,15 +81,28 @@ self.addEventListener('fetch', e => {
   if (swNoCache(url)) return;
 
   // Guest packet page (and its styles) is not the builder app shell. Never fall back to index.html.
+  /* F3 (#563): newest first, but a network that never answers gets the saved copy after 3.5 seconds, the same limit as the app's other
+     pages (it used to wait with no limit). The copy is kept under the plain address: the link's own address carries its token, the key
+     to the packet, so it is never saved. A failed answer never replaces it. Once p.html has its own worker (p-sw.js) that worker serves
+     the page; this is the first open, and a phone where it is not in yet. */
   const guest = url.origin === location.origin && ['p.html', 'p.css'].find(f => url.pathname.endsWith('/' + f));
   if (guest) {
-    e.respondWith(
-      fetch(req, { cache: 'no-cache' }).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
-        return res;
-      }).catch(async () => (await caches.match(guest)) || new Response('This packet needs a connection.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }))
-    );
+    const key = url.origin + url.pathname;
+    const net = fetch(req, { cache: 'no-cache' });
+    const copy = net.then(res => (res.ok ? res.clone() : null));
+    e.waitUntil(copy.then(c => c && caches.open(CACHE).then(s => s.put(key, c))).catch(err => console.warn('[SitePlumb] ' + guest + ' not saved for offline yet', err && err.message)));
+    e.respondWith((async () => {
+      const saved = await caches.match(key, { cacheName: CACHE });
+      const none = () => saved || new Response('This packet needs a connection.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      if (!saved) return net.catch(none);
+      try {
+        const res = await Promise.race([net, new Promise(r => setTimeout(() => r(saved), 3500))]);
+        return res.ok ? res : saved;
+      } catch (err) {
+        console.warn('[SitePlumb] using the saved ' + guest, err && err.message);
+        return none();
+      }
+    })());
     return;
   }
 

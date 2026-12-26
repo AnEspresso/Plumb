@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.724.0 - Open the app at once from the copy saved on the phone (F6)';
+const SIM_VERSION='2.725.0 - Open a crew link with no signal (F3)';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -835,7 +835,7 @@ t('2.516.0 Word and Excel files save with their name, PDFs still open',$("docSav
     'https://plumb-467a0.firebasestorage.app/x','https://securetoken.googleapis.com/v1/token?key=k','https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/channel?x=1'];
   t('2.519.0 sw.js: storage files, download links and Firebase token/data calls are never cached (no respondWith)',!!L.fetch&&store.every(u=>!hit(u)),store.map(hit).join());
   t('2.519.0 sw.js: everything else is unchanged (fonts, the app shell, same-origin assets still go through the cache)',!!L.fetch&&hit('https://fonts.googleapis.com/css2?family=X')&&hit('https://siteplumb.com/app/index.html')&&hit('https://siteplumb.com/app/manifest.json')&&hit('https://siteplumb.com/app/p.html?token=abc'));
-  t('2.519.0 sw.js: a new CACHE drops the old one (and the storage entries it held) on activate',/const CACHE = 'plumb-v\d+\.\d+\.\d+';/.test(swSrc)&&swSrc.indexOf("keys.filter(k => k !== CACHE).map(k => caches.delete(k))")>=0);
+  t('2.519.0 sw.js: a new CACHE drops the old one (and the storage entries it held) on activate',/const CACHE = 'plumb-v\d+\.\d+\.\d+';/.test(swSrc)&&swSrc.indexOf("keys.filter(k => k !== CACHE && k.indexOf('plumb-packet-') !== 0).map(k => caches.delete(k))")>=0);
 }
 $(`(function(){var p=state.projects.find(function(p){return p.id==='p3';});p.docs=p.docs.filter(function(d){return !/^CD /.test(d.n);});p.docHidden['${CD_TR}']=(p.docHidden['${CD_TR}']||[]).filter(function(n){return n!=='CD hidden.pdf';});return true;})()`);
 
@@ -2163,7 +2163,7 @@ t('packet link carries house and dates', $("String(_sharePacketLink)").indexOf('
 t('old packet arrival still works', SRC.indexOf('_PACKET_ON_ARRIVAL')>=0);
 t('guest packet page is under 50 KB', fs.statSync(path.join(__dirname,'p.html')).size<50000);
 t('guest packet page and its styles are under 58 KB together (#494 moved the styles out, not the limit)', fs.statSync(path.join(__dirname,'p.html')).size+fs.statSync(path.join(__dirname,'p.css')).size<58000);
-t('guest packet styles ship with the page: in the site build, saved for offline, and fetched newest first like the page', /APP_FILES=\([^)]*\bp\.css\b/.test(fs.readFileSync(path.join(__dirname,'..','scripts','build-site.sh'),'utf8'))&&/SHELL = \[[^\]]*'p\.css'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&/\['p\.html', 'p\.css'\]\.find\([\s\S]{0,120}if \(guest\) \{\s*e\.respondWith\(\s*fetch\(req, \{ cache: 'no-cache' \}\)/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+t('guest packet styles ship with the page: in the site build, saved for offline, and fetched newest first like the page', /APP_FILES=\([^)]*\bp\.css\b/.test(fs.readFileSync(path.join(__dirname,'..','scripts','build-site.sh'),'utf8'))&&/SHELL = \[[^\]]*'p\.css'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&/\['p\.html', 'p\.css'\]\.find\([\s\S]{0,120}if \(guest\) \{\s*const key = url\.origin \+ url\.pathname;\s*const net = fetch\(req, \{ cache: 'no-cache' \}\);/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
 (function(){
   const PHTML=packetSource();
   t('guest packet has no eyebrow', !/class="[^"]*\beyebrow\b/.test(PHTML));
@@ -12731,6 +12731,17 @@ await (async function(){
      qa-offline.js in the engines job. */
   let OB=null;try{OB=require(path.join(__dirname,'offlineboot.js'));}catch(e){t('app/offlineboot.js loads',false,e&&e.message);}
   if(OB)await OB.run({file:path.join(__dirname,'plumb.html'),t:t});
+})();
+
+S('F3 a crew with only a link opens it with no signal');
+await (async function(){
+  /* F3 (#563): p.html kept the last packet on the phone, but nothing kept p.html itself, so a crew who had only tapped texted links
+     could not open the link again with no signal. The page now has its own small worker (p-sw.js). app/packetoffline.js runs the real
+     page and the real workers on one pretend phone: open once with signal, then with none, the 3.5 second limit, the token never
+     saved, saved answers and photos still read, a closed link cleared, no reload, and the app worker and the packet worker keeping
+     each other's copies. */
+  let PO=null;try{PO=require(path.join(__dirname,'packetoffline.js'));}catch(e){t('app/packetoffline.js loads',false,e&&e.message);}
+  if(PO)await PO.run({t:t,dir:__dirname});
 })();
 
 S('C11 keep phone data');
