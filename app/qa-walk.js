@@ -42,7 +42,6 @@ function serve(){
   });
 }
 
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
 /* The website parts S12 measures. scripts/harness-tests/qaWalkSite.test.js checks each one against index.html on every pull request,
    because a website-only change (#491) does not start QA, and a stale selector here crashed the whole walk (#496). */
 const SITE={

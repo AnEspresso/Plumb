@@ -48,7 +48,7 @@ async function run(opts){
   t('C5 worker: the install list holds all '+want.length+' sign-in and sync scripts the page loads, and the font stylesheet',
     want.length===6&&!!font&&missing.length===0,missing.join(' ')||(want.length+' scripts, font '+!!font));
   t('C5 worker: those are saved at install (best effort, after the app files), so a first open with no signal has them',
-    /c\.addAll\(SHELL\)\.then\(\(\) => Promise\.all\(CDN\.map\(u => c\.add\(u\)\.catch\(err => console\.warn\(/.test(SW));
+    /c\.addAll\(SHELL\.map\(fresh\)\)\.then\(\(\) => Promise\.all\(CDN\.map\(u => c\.add\(u\)\.catch\(err => console\.warn\(/.test(SW));
 
   /* boot the real page as a signed-in crew whose scripts did not load (no window.firebase at all) */
   const html=SRC.replace('</body>','<script>window.$eval=c=>eval(c);</script></body>');

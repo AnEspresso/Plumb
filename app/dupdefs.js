@@ -7,8 +7,11 @@
  *   - a top-level name is declared twice by function / async function / class / const / let / var, in any mix
  *     (function + var included: the var's value replaces the function);
  * and WARNS on a top-level function that no code, string or markup in the page names anywhere else (dead code). The 27
- * there on 2.579.0 are listed for Peter (KNOWN_UNREFERENCED, RESULTS-2.580.0-DEDUPE-AND-CLEAR.md) and only warn; a NEW one
- * FAILS (a ratchet: delete it, call it, or add it here with a reason). --warn-unused never fails on them.
+ * there on 2.579.0 are listed for Peter (KNOWN_UNREFERENCED, RESULTS-2.580.0-DEDUPE-AND-CLEAR.md; 17 were deleted since, 10 are left)
+ * and only warn; a NEW one FAILS (a ratchet: delete it, call it, or add it here with a reason). --warn-unused never fails on them.
+ * The same ratchet runs on the styles: a class or id in plumb.css that the page markup, a string or a template of its code never
+ * names FAILS, unless it is on ALLOWED_STYLES (read by a check, built in code from a prefix, or a step of the spacing scale). An
+ * allowed name that plumb.css no longer has FAILS too, so the list can only get shorter.
  * Two independent readers must agree, so a gap in one cannot hide a duplicate:
  *   1. a small tokenizer (strings, templates, regex, comments) that lists every top-level declaration;
  *   2. V8 itself: the scripts compiled as ONE strict block ("use strict"; { ... }), where a repeated function, class,
@@ -18,7 +21,6 @@
  *   node dupdefs.js [file ...]          default: plumb.html next to this file, with its code (plumb.js) back inside it
  * Exit 1 on a duplicate (or when the two readers disagree). */
 'use strict';
-const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { pageSource } = require('./appfile.js');
@@ -205,6 +207,72 @@ function v8Dups(scripts) {
   return { found, error: 'too many duplicates' };
 }
 
+/* The names plumb.css lets a rule start from: every .class and #id in a selector, as {name, kind}. Comments, strings, url( ) and the inside of
+ * a declaration block are skipped, so 0.5em, a file name or text in content:"" is never read as a class. @media and @supports are read into;
+ * @keyframes, @font-face and the like are skipped whole. */
+function styleNames(css) {
+  const src = css.replace(/\/\*[\s\S]*?\*\//g, ' ');
+  const n = src.length;
+  const names = new Map();
+  const skipString = (i) => { const q = src[i]; i++; while (i < n && src[i] !== q) { if (src[i] === '\\') i++; i++; } return i + 1; };
+  const skipBlock = (i) => {   // i is just after a {; returns the index after its matching }
+    let d = 1;
+    while (i < n && d) {
+      const c = src[i];
+      if (c === '"' || c === "'") { i = skipString(i); continue; }
+      if (c === '{') d++; else if (c === '}') d--;
+      i++;
+    }
+    return i;
+  };
+  let i = 0, from = 0;
+  while (i < n) {
+    const c = src[i];
+    if (c === '"' || c === "'") { i = skipString(i); continue; }
+    if (c === '{') {
+      const prelude = src.slice(from, i).trim();
+      if (prelude[0] === '@') {
+        if (/^@(media|supports)\b/.test(prelude)) { i++; from = i; continue; }
+        i = skipBlock(i + 1); from = i; continue;
+      }
+      prelude.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\[[^\]]*\]/g, ' ').replace(/([.#])(-?[_a-zA-Z][\w-]*)/g, (m, k, nm) => { if (!names.has(nm)) names.set(nm, k); return m; });
+      i = skipBlock(i + 1); from = i; continue;
+    }
+    if (c === '}' || c === ';') { i++; from = i; continue; }
+    i++;
+  }
+  return names;
+}
+
+/* Styles that may stay although nothing in the page or its code names them. Every exact name needs its reason, and goes the day plumb.css drops it. */
+const ALLOWED_STYLES = {
+  'sel-rm': 'a check reads it (sim.js)', 'sel-money': 'a check reads it (sim.js)', 'td-soontx': 'a check reads it (sim.js)',
+  'pkt-ho': 'a check reads it (sim.js)', 'pkt-due': 'a check reads it (sim.js)', 'is-blocked': 'a check reads it, and the clay role comment names it',
+  'loginSelect__ss': 'an id the code builds from a prefix (loginSelect + __ss)',
+  'st-done': 'built as st-${status}', 'st-prog': 'built as st-${status}', 'st-next': 'built as st-${status}', 'st-idle': 'built as st-${status}',
+  'bg-ink': 'a step of the colour scale', 'bg-paper': 'a step of the colour scale', 'c-cream': 'a step of the colour scale', 'c-paper': 'a step of the colour scale',
+  'd-grid': 'a step of the display scale', 'd-ib': 'a step of the display scale', 'd-inline': 'a step of the display scale', 'r-lg': 'a step of the corner scale'
+};
+/* the spacing, gap, opacity and line-height scales (mb-6, px-7, gap-4, op-45, lh-16): a full scale on purpose */
+const ALLOWED_STYLE_PATTERN = /^(?:[mp][trblxy]?-n?\d+|gap-\d+|op-\d+|lh-\d+)$/;
+
+/* css: the text of the page's <style> blocks; rest: the page without them. A name is used when the markup (comments left out) or a string
+ * or template of the code holds it as a whole word (letters, digits, - and _). */
+function styleReport(css, rest, codeTokens) {
+  const used = new Set();
+  const words = (t) => { (t.match(/[A-Za-z0-9_-]+/g) || []).forEach(w => used.add(w)); };
+  words(rest.replace(/<!--[\s\S]*?-->/g, ' '));
+  codeTokens.forEach(t => { if (t.t === 'str' || t.t === 'tpl') words(t.v); });
+  const names = styleNames(css);
+  const dead = [...names].filter(([nm]) => !used.has(nm)).map(([name, kind]) => ({ name, kind }));
+  const allowed = (nm) => Object.prototype.hasOwnProperty.call(ALLOWED_STYLES, nm) || ALLOWED_STYLE_PATTERN.test(nm);
+  return {
+    deadStyles: dead,
+    newDeadStyles: dead.filter(d => !allowed(d.name)),
+    staleAllowed: Object.keys(ALLOWED_STYLES).filter(nm => !names.has(nm))
+  };
+}
+
 function scan(html) {
   const scripts = inlineScripts(html);
   const decls = [];
@@ -212,9 +280,13 @@ function scan(html) {
   const bump = (w, by) => refs.set(w, (refs.get(w) || 0) + (by || 1));
   let markup = html;
   scripts.slice().reverse().forEach(s => { markup = markup.slice(0, s.start) + markup.slice(s.start + s.code.length); });
+  const codeTokens = [];
+  const sheets = [];
+  const rest = markup.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (m, c) => { sheets.push(c); return ' '; });
   (markup.match(/[A-Za-z_$][\w$]*/g) || []).forEach(w => bump(w));
   scripts.forEach((s, si) => {
     const r = topDecls(s.code);
+    r.toks.forEach(t => codeTokens.push(t));
     const declTok = new Set(r.decls.map(d => d.tok));
     r.toks.forEach((t, k) => {
       if (t.t === 'id' && !declTok.has(k)) bump(t.v);
@@ -235,7 +307,8 @@ function scan(html) {
   const disagree = [...new Set([...lexDup, ...v8Set])].filter(nm => lexDup.has(nm) !== v8Set.has(nm));
   const unused = decls.filter(d => /function/.test(d.kind) && !refs.get(d.name));
   const newUnused = unused.filter(d => KNOWN_UNREFERENCED.indexOf(d.name) < 0);
-  return { scripts: scripts.length, decls, dups, v8, disagree, unused, newUnused };
+  const styles = styleReport(sheets.join('\n'), rest, codeTokens);
+  return { scripts: scripts.length, decls, dups, v8, disagree, unused, newUnused, deadStyles: styles.deadStyles, newDeadStyles: styles.newDeadStyles, staleAllowed: styles.staleAllowed };
 }
 
 function report(file, r) {
@@ -248,13 +321,15 @@ function report(file, r) {
   if (r.v8.error) lines.push('V8 PROBE ERROR: ' + r.v8.error);
   if (r.disagree.length) lines.push('READERS DISAGREE on: ' + r.disagree.join(', ') + ' (tokenizer vs V8)');
   r.unused.forEach(d => lines.push((r.newUnused.indexOf(d) >= 0 ? 'NEW UNREFERENCED' : 'warning: unreferenced (known)') + ' top-level function ' + d.name + ' (line ' + d.line + '): nothing in the page calls or names it'));
+  r.newDeadStyles.forEach(d => lines.push('NEW UNUSED STYLE ' + (d.kind === '#' ? '#' : '.') + d.name + ' in plumb.css: nothing in the page or its code names it (delete the rule, or add the name to ALLOWED_STYLES with its reason)'));
+  r.staleAllowed.forEach(nm => lines.push('STALE ALLOWED STYLE ' + nm + ': plumb.css no longer has it, so take it off ALLOWED_STYLES'));
   return lines.join('\n');
 }
 
-/* 2.579.0's unreferenced top-level functions, listed for Peter; not deleted in 2.580.0 (only the three duplicates were) */
-const KNOWN_UNREFERENCED = ['jumpToSubs', 'tourWhy', 'subsFromOverview', 'onDeckGo', 'pickHouseThen', 'openIdleSites', 'nyOpenQ', 'houseGoSite', 'todayGoRecord', 'toggleSoon', 'stripForSync', 'pushToBackend', 'subscribeBackend', 'clientRetryHouse', 'repriceAllowances', 'tourResumeIfNeeded', 'tourWaitReady', 'tourBeat', 'openLedgerDetail', 'unbilledSelections', 'cycleInspection', 'jumpTo', 'closePick', 'openSchedule', 'gpChgNext', 'nyConfirm', 'pickFileRoom'];
+/* 2.579.0's unreferenced top-level functions, listed for Peter; 2.580.0 deleted only the three duplicates and the slop cut (F1-F3) deleted 17 of the 27, so 10 are left */
+const KNOWN_UNREFERENCED = ['tourWhy', 'openIdleSites', 'houseGoSite', 'todayGoRecord', 'clientRetryHouse', 'openLedgerDetail', 'unbilledSelections', 'cycleInspection', 'openSchedule', 'nyConfirm'];
 
-module.exports = { KNOWN_UNREFERENCED, scan, inlineScripts, topDecls, tokenize, v8Dups, report };
+module.exports = { KNOWN_UNREFERENCED, ALLOWED_STYLES, styleNames, scan, inlineScripts, topDecls, tokenize, v8Dups, report };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -265,7 +340,7 @@ if (require.main === module) {
   list.forEach(f => {
     const r = scan(pageSource(f));
     console.log(report(path.relative(process.cwd(), f) || f, r));
-    if (r.dups.length || r.disagree.length || r.v8.error || (!warnUnused && r.newUnused.length)) bad = true;
+    if (r.dups.length || r.disagree.length || r.v8.error || r.newDeadStyles.length || r.staleAllowed.length || (!warnUnused && r.newUnused.length)) bad = true;
   });
   console.log(bad ? 'dupdefs: FAIL' : 'dupdefs: PASS');
   process.exit(bad ? 1 : 0);
