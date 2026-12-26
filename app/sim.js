@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.725.0 - Open a crew link with no signal (F3)';
+const SIM_VERSION='2.726.0 - The usage ping now goes every 15 minutes, only while the app is on screen (C9)';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1645,11 +1645,55 @@ t('2.528.2 sample selections: no note reads like a cost note', $("(function(){va
 t('2.528.2 sample Beaumont Tile note is homeowner safe', $("(function(){var p=state.projects.find(x=>x.id==='p8');var s=p.selections.find(x=>x.cat==='Tile');return /overage|job cost|homeowner notified/i.test(s.note||'');})()")===false);
 /* 2.528.1: signed out (an anonymous sign-in), the usage ping is not sent at all: the server would answer 403 every minute */
 t('2.528.1 telemetry: no ping from an anonymous sign-in, one from an account', await $(`(async function(){var calls=[];var hadFb=typeof window.firebase!=='undefined';if(!hadFb)window.firebase={};var sv={fn:fnCall,on:Sync.on,db:Sync.db,fa:window.firebase.auth};
-  fnCall=function(n){calls.push(n);return Promise.resolve({});};Sync.on=true;Sync.db=Sync.db||{};
+  fnCall=function(n,d){calls.push(n);return Promise.resolve({events:(d&&d.events&&d.events.length)||0});};Sync.on=true;Sync.db=Sync.db||{};Sync._evQ=[];
   try{window.firebase.auth=function(){return {currentUser:{isAnonymous:true,uid:'anon1'}};};await Sync.beat();await Sync.event('x','y');var anon=calls.length;
-    window.firebase.auth=function(){return {currentUser:{isAnonymous:false,uid:'u1'}};};await Sync.beat();await Sync.event('x','y');
-    return anon===0&&calls.join()==='telemetryBeat,telemetryEvent';}
+    window.firebase.auth=function(){return {currentUser:{isAnonymous:false,uid:'u1'}};};await Sync.event('x','y');await Sync.beat();
+    return anon===0&&calls.join()==='telemetryBeat';}
   finally{fnCall=sv.fn;Sync.on=sv.on;Sync.db=sv.db;if(hadFb)window.firebase.auth=sv.fa;else delete window.firebase;}})()`)===true);
+/* C9 (#564, audit F9): the usage ping was every 60 seconds even from a hidden tab, and every logged tap made its own server call.
+   Now: a ping on open and every 15 minutes while the page is visible, taps ride the ping, an error report still goes at once. */
+t('C9 usage ping: hidden tab silent, visible tab on open and every 15 minutes, taps ride the ping, an error goes at once', await $(`(async function(){
+  var calls=[];var hadFb=typeof window.firebase!=='undefined';if(!hadFb)window.firebase={};
+  var sv={fn:fnCall,on:Sync.on,db:Sync.db,fa:window.firebase.auth,si:window.setInterval,ci:window.clearInterval,hb:Sync._hb,vs:Object.getOwnPropertyDescriptor(document,'visibilityState')};
+  var timers=[];var vis='visible';
+  fnCall=function(n,d){calls.push({n:n,d:d});return Promise.resolve(n==='telemetryBeat'?{ok:true,events:(d&&d.events&&d.events.length)||0}:{});};
+  Sync.on=true;Sync.db=Sync.db||{};Sync._evQ=[];
+  window.firebase.auth=function(){return {currentUser:{isAnonymous:false,uid:'u1'}};};
+  Object.defineProperty(document,'visibilityState',{configurable:true,get:function(){return vis;}});
+  window.setInterval=function(f,ms){timers.push({f:f,ms:ms});return timers.length;};window.clearInterval=function(){};
+  setInterval=window.setInterval;clearInterval=window.clearInterval;
+  var names=function(){return calls.map(function(c){return c.n;}).join();};
+  try{
+    Sync.startHeartbeat();await Promise.resolve();await Promise.resolve();
+    var onOpen=names()==='telemetryBeat';
+    var every15=timers.length===1&&timers[0].ms===900000;
+    vis='hidden';calls.length=0;
+    for(var i=0;i<4;i++){timers[0].f();await Promise.resolve();await Promise.resolve();}
+    var hiddenSilent=calls.length===0;
+    vis='visible';calls.length=0;
+    logEvent('docAdded','a');logEvent('docAdded','b');logEvent('docAdded','c');
+    await Promise.resolve();
+    var tapsHeld=calls.length===0;
+    timers[0].f();await new Promise(function(r){setTimeout(r,20);});
+    var one=calls.length===1&&calls[0].n==='telemetryBeat'&&calls[0].d.events&&calls[0].d.events.length===3&&calls[0].d.events[0].name==='docAdded';
+    calls.length=0;timers[0].f();await new Promise(function(r){setTimeout(r,20);});
+    var noRepeat=calls.length===1&&!(calls[0].d.events&&calls[0].d.events.length);
+    calls.length=0;trapError('error','c9 boom','x:1');await Promise.resolve();
+    var errNow=calls.length===1&&calls[0].n==='telemetryEvent'&&calls[0].d.name==='clientError';
+    return onOpen&&every15&&hiddenSilent&&tapsHeld&&one&&noRepeat&&errNow;}
+  finally{fnCall=sv.fn;Sync.on=sv.on;Sync.db=sv.db;window.setInterval=sv.si;window.clearInterval=sv.ci;setInterval=sv.si;clearInterval=sv.ci;Sync._hb=sv.hb;Sync._evQ=[];
+    if(sv.vs)Object.defineProperty(document,'visibilityState',sv.vs);else delete document.visibilityState;
+    if(hadFb)window.firebase.auth=sv.fa;else delete window.firebase;}})()`)===true);
+/* C9: a server that does not yet say it kept the taps (an older one) gets them one by one, and a failed ping keeps them for the next */
+t('C9 usage ping: an older server gets the taps one by one, a failed ping keeps them', await $(`(async function(){
+  var calls=[];var hadFb=typeof window.firebase!=='undefined';if(!hadFb)window.firebase={};
+  var sv={fn:fnCall,on:Sync.on,db:Sync.db,fa:window.firebase.auth};var fail=false;
+  fnCall=function(n,d){calls.push(n);if(fail)return Promise.reject(new Error('x'));return Promise.resolve({ok:true});};
+  Sync.on=true;Sync.db=Sync.db||{};Sync._evQ=[];window.firebase.auth=function(){return {currentUser:{isAnonymous:false,uid:'u1'}};};
+  try{await Sync.event('a','1');await Sync.event('b','2');await Sync.beat();var old=calls.join()==='telemetryBeat,telemetryEvent,telemetryEvent'&&Sync._evQ.length===0;
+    calls.length=0;fail=true;await Sync.event('c','3');await Sync.beat();var kept=Sync._evQ.length===1;
+    return old&&kept;}
+  finally{fnCall=sv.fn;Sync.on=sv.on;Sync.db=sv.db;Sync._evQ=[];if(hadFb)window.firebase.auth=sv.fa;else delete window.firebase;}})()`)===true);
 $('closeBudget()');
 
 /* ════ 14k · ONBOARDING: splash, welcome fork, grand tour, excursions ════ */
