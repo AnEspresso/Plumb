@@ -14,7 +14,8 @@
    one bar its read and its commit wait in F.hung, and closing the app (F.park) drops them. Its writes are marked tx:true.
    S2 (audit 2026-12-25): F.later(fn) runs another phone's write (F.put, F.putDoc) that this phone, on one bar, hears only
    when the signal returns. A record change that waited arrives as the server has it THEN, as house docs already did: the
-   SDK never hands a listener an older copy after a newer write, so a queued write that landed first is all it sees. */
+   SDK never hands a listener an older copy after a newer write, so a queued write that landed first is all it sees.
+   S5 (audit 2026-12-25): F.phone opens a closed phone's sync notes through Sync._loadBase, from its saved copy. */
 module.exports = `(function(){
   var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;},serverTimestamp:function(){return 'SERVER_TS';}}}};   /* C4: a selection OK's proof carries the server time */
   var F=window.__F={srv:{},writes:[],L:[],uid:null,net:true,held:[],hung:[],silent:false,lostAck:0,dup:0,rules:'new',refusals:[]};
@@ -128,6 +129,9 @@ module.exports = `(function(){
     if(saved){state=JSON.parse(saved.state);}else{state.projects=[];state.activeId=null;}
     state.session=sess;try{_syncDirty.clear();}catch(e){}
     Object.assign(Sync,{db:F.db,mode:'live',uid:uid,authKind:'account',deviceId:'dev_'+key,on:true,_listening:{},_collGen:{},_reArmed:{},_notifReady:{},unsub:[],_held:{},_gateDelays:[0],_shadow:{},_selNoteMs:0,_refused:{},_pushing:{},_pushAgain:{}});
-    Sync._shadow={};if(saved){var b=JSON.parse(saved.base);Object.keys(b).forEach(function(id){Sync._shadow[id]=b[id];});}
+    /* S5 (audit 2026-12-25): the sync notes come back the way the app opens them, from its saved copy through Sync._loadBase,
+       never copied back whole (that hid a load that dropped pp, mkp and gone). A phone with none starts with none. */
+    if(saved)localStorage.setItem(Sync._baseKey(),saved.base);else localStorage.removeItem(Sync._baseKey());
+    Sync._shadow={};Sync._loadBase();
     Sync.subscribe();return true;};
   return true;})()`;
