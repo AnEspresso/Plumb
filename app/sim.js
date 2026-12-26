@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.726.0 - The usage ping now goes every 15 minutes, only while the app is on screen (C9)';
+const SIM_VERSION='2.727.0 - Remove unused styles and dead code so the app downloads less';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -12005,7 +12005,8 @@ await (async function(){
     const rep=r&&!r.err?D.report(f,r):String(r&&r.err);
     t('dupdefs · '+f+': no top-level name is declared twice (function, class, const, let or var, in any mix, across the page’s scripts)',!!r&&!r.err&&r.dups.length===0,rep);
     t('dupdefs · '+f+': the tokenizer and V8 (every script compiled as one strict block) agree, and V8 compiled it',!!r&&!r.err&&!r.disagree.length&&!r.v8.error,rep);
-    t('dupdefs · '+f+': no NEW top-level function that nothing names (the 27 from 2.579.0 are listed for Peter and only warn; a new one fails)',!!r&&!r.err&&r.newUnused.length===0&&r.unused.length<=27,rep);
+    t('dupdefs · '+f+': no NEW top-level function that nothing names (the 10 left from 2.579.0 are listed for Peter and only warn; a new one fails)',!!r&&!r.err&&r.newUnused.length===0&&r.unused.length<=10,rep);
+    t('dupdefs · '+f+': every class and id in plumb.css is named in the page or its code (a short allowed list for the ones a check reads or code builds), and no allowed name is stale',!!r&&!r.err&&Array.isArray(r.newDeadStyles)&&r.newDeadStyles.length===0&&r.staleAllowed.length===0,rep);
   }
   /* the check bites on each kind, and leaves expressions, methods and nested functions alone */
   const dupCase=(html,name)=>{try{const r=D.scan(html);return r.dups.some(a=>a[0].name===name)&&!r.disagree.length;}catch(e){return false;}};
@@ -12020,6 +12021,14 @@ await (async function(){
   t('dupdefs: function expressions, methods, nested functions, a regex holding braces and nested templates are not duplicates',!!cl&&cl.dups.length===0&&!cl.disagree.length&&!cl.v8.error&&cl.decls.map(d=>d.name).sort().join()==='o,outer,q,re,s,u',cl&&JSON.stringify(cl.decls.map(d=>d.name)));
   let un=null;try{un=D.scan('<script>function used(){} function dead(){} used();</script><button onclick="clicked()">x</button><script>function clicked(){}</script>');}catch(e){}
   t('dupdefs: a new top-level function nothing names fails; one named only by markup (onclick) does not',!!un&&un.unused.map(d=>d.name).join()==='dead'&&un.newUnused.map(d=>d.name).join()==='dead',un&&JSON.stringify(un.unused.map(d=>d.name)));
+  /* the unused-style check bites: a dead class is named, a class the page or its code names is not, and a stale allowance fails */
+  const styleCase=(html)=>{try{const r=D.scan(html);return r;}catch(e){return null;}};
+  const sc=styleCase('<style>.live{color:red}.dead{color:blue}.viaJs{top:0}#deadId{top:0}@media (min-width:600px){.deadInMedia{top:0}.live2{top:0}}.dead.live{top:1px}.keep:hover,.deadSibling{top:2px}.bg{background:url(a.svg);margin:0.5em;content:"}.fake{"}.dead2{top:3px}.inHtmlComment{top:4px}.inJsComment{top:5px}</style><div class="live live2 bg"></div><!-- inHtmlComment --><script>var x=\'viaJs\'; /* inJsComment */ x; var y=`a keep b`; y;</script>');
+  const scNames=sc&&sc.newDeadStyles?sc.newDeadStyles.map(d=>d.name).sort().join():'(no unused-style check)';
+  t('dupdefs bites: a class or id nothing names is reported, alone and when it shares a rule or a media block with a used one, and a name in a comment does not count',!!sc&&scNames==='dead,dead2,deadId,deadInMedia,deadSibling,inHtmlComment,inJsComment',scNames);
+  t('dupdefs bites: a name in the markup, in a string or in a template counts as used, and a number, a file name or text inside a rule is not read as a class',!!sc&&!/(^|,)(live|live2|viaJs|keep|bg|fake|svg|5em)(,|$)/.test(scNames),scNames);
+  const sa=styleCase('<style>.is-blocked{color:red}.st-done{top:0}.mb-6{top:0}</style><p></p>');
+  t('dupdefs: the allowed names (a check reads them, code builds them, or they are the spacing scale) are not reported',!!sa&&!!sa.newDeadStyles&&sa.newDeadStyles.length===0&&sa.staleAllowed.indexOf('sel-rm')>=0,sa&&JSON.stringify(sa.newDeadStyles));
   const once=n=>(SRC.match(new RegExp('\\nfunction '+n+'\\(','g'))||[]).length;
   t('updateHeader, refreshWx and wxPaint are declared once each, and the live updateHeader repaints the house switcher (swPaintHeader, swPaintSheets)',
     once('updateHeader')===1&&once('refreshWx')===1&&once('wxPaint')===1&&/swPaintHeader\(\);swPaintSheets\(\)/.test($('String(updateHeader)')),[once('updateHeader'),once('refreshWx'),once('wxPaint')].join());
@@ -13580,7 +13589,6 @@ await (async function(){
     state.projects=[h];state.activeId='plH';state.showSamples=true;
     state.session={role:'builder',name:'Mike',auth:{uid:'uPL'}};return true;})()`.replace('DAY_',String(DAY)));
   const item=id=>JSON.parse($("JSON.stringify(P().items.find(function(x){return x.id==="+JSON.stringify(id)+"})||null)"));
-  const grab=()=>{$("window.__plClean=function(){closeRecord&&closeRecord();return true;}");};
   let thrown=null;
   try{
     /* (a) Field Notes Punch keeps the room, the trade, Done when, and up to 3 photos */
@@ -14199,7 +14207,6 @@ await (async function(){
   });
   /* ── #466: EN / ES on the trade's page. The pill at the top changes every word the page itself writes; the builder's own words
      (item titles, rooms, Done when, the sent-back reason, notes, names) are left exactly as typed. The choice is kept on the phone. ── */
-  const hasEs=(x,w)=>w.test(txt(x));
   const pillOn=x=>[...x.d.querySelectorAll('.lang button')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.textContent).join();
   const lang=async(x,l)=>{x.w.gpLang(l);await sleep(80);};
   await group('language',async()=>{
@@ -14718,7 +14725,6 @@ await (async function(){
   const PAM={key:'B',uid:'uPam',sess:{role:'builder',name:'Pam',owner:false,rpRole:'pm',auth:{uid:'uPam'},member:{role:'team',rpRole:'pm'}}};
   const HO={key:'H',uid:'uHo',sess:{role:'client',name:'Ana Ruiz',site:'h1',auth:{uid:'uHo'}}},SUB={key:'S',uid:'uSub',sess:{role:'subs',name:CREW,auth:{uid:'uSub'}}};
   const byName=v=>Array.isArray(v)?v.map(byName):v&&typeof v==='object'?Object.keys(v).sort().reduce((o,k)=>{o[k]=byName(v[k]);return o;},{}):v;
-  const cl=x=>JSON.parse(JSON.stringify(x)),NOT='Not saved. You don’t have access to change this.';
   /* the packets collection, as the SDK and the published rules treat it: a read with no signal gives the last copy this phone had,
      a plain update waits in the phone's queue and lands when the signal is back, a transaction is refused at once */
   const PACKETS=`(function(){var F=__F,no=function(){return Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});},off=function(){return Object.assign(new Error('Failed to get document because the client is offline.'),{code:'unavailable'});};
