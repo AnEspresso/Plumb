@@ -607,7 +607,7 @@ const NOTIFY_SECRETS_OK = ['NTFY_TOPIC', 'SITEPLUMB_WORK_READY_SECRET'];
  * that failed woke nobody. A check that only reads the text cannot see that; this one starts the event. Returns undefined if
  * the expression uses anything else, so a new function cannot pass by being unreadable. */
 function evalActionsExpr(expr, ev) {
-  const ctx = { 'github.ref': ev.ref || 'refs/heads/main', 'github.event_name': ev.event || 'workflow_run', 'github.repository': ev.repo || 'o/r', 'github.event.workflow_run.name': ev.name, 'github.event.workflow_run.id': ev.id || 1001, 'github.event.workflow_run.run_attempt': ev.attempt || 1, 'github.event.workflow_run.head_branch': ev.branch || 'main', 'github.event.workflow_run.head_sha': ev.sha || 'c3'.repeat(20), 'github.event.workflow_run.head_repository.full_name': ev.headRepo || 'o/r' };
+  const ctx = { 'github.ref': ev.ref || 'refs/heads/main', 'github.event_name': ev.event || 'workflow_run', 'github.repository': ev.repo || 'o/r', 'github.event.workflow_run.name': ev.name, 'github.event.workflow_run.id': ev.id || 1001, 'github.event.workflow_run.run_attempt': ev.attempt || 1, 'github.event.workflow_run.conclusion': ev.conclusion || 'success', 'github.event.workflow_run.head_branch': ev.branch || 'main', 'github.event.workflow_run.head_sha': ev.sha || 'c3'.repeat(20), 'github.event.workflow_run.head_repository.full_name': ev.headRepo || 'o/r' };
   let js = String(expr).replace(/^\s*\$\{\{|\}\}\s*$/g, '');
   const lits = [];
   js = js.replace(/'((?:[^']|'')*)'/g, (m, x) => { lits.push(x.replace(/''/g, "'")); return `__s${lits.length - 1}__`; });
@@ -677,6 +677,12 @@ function checkClaudeNotify(src, amSrc) {
     if (r === undefined) problems.push(`the job if: could not be read as a plain Actions expression, so "${name}" cannot be checked (use only contains, startsWith, format, fromJSON, ==, !=, !, &&)`);
     else if (!r) problems.push(`the job if: does not start for ${what} ("${name}"), so that run's alert and coordinator wake would never be sent`);
   });
+  // An auto-merge run that did not end in success (skipped, replaced, failed) must start nothing: the script returns at once for it.
+  ['skipped', 'cancelled', 'failure'].forEach((conclusion) => {
+    if (evalActionsExpr(jobIf, { name: 'Claude auto-merge', conclusion }) === true) problems.push(`the job if: starts for an auto-merge run that ended ${conclusion}, which only wastes a notifier job`);
+  });
+  if (evalActionsExpr(jobIf, { name: 'Claude run', conclusion: 'failure' }) === false) problems.push('the job if: does not start for a Claude run that failed, so its alert would never be sent');
+  if (evalActionsExpr(jobIf, { name: 'Claude run', conclusion: 'skipped' }) === false) problems.push('the job if: does not start for a Claude run that was skipped');
   if (evalActionsExpr(jobIf, { name: 'Claude run label', ref: 'refs/heads/other' }) === true) problems.push('the job if: starts off main');
   if (evalActionsExpr(jobIf, { name: 'Some other workflow', branch: 'main' }) === true) problems.push('the job if: starts for a workflow that is neither a Claude workflow nor a check on a claude/ branch');
   // Each ended Claude run attempt has its own concurrency group: a labeled run in a shared group would replace a waiting alert (cancel-in-progress false still drops a pending run).
@@ -1494,6 +1500,11 @@ t('self-test: the job if: listing run names exactly (a labeled run or a queue ru
   cnBreak(/!startsWith\(github\.event\.workflow_run\.name, 'Claude run'\) && !startsWith\(github\.event\.workflow_run\.name, 'Claude issue'\) && !startsWith\(github\.event\.workflow_run\.name, 'Claude queue'\) && github\.event\.workflow_run\.name != 'Claude auto-merge'/, "!contains(fromJSON('[\"Claude run\",\"Claude issue\",\"Claude auto-merge\",\"Claude queue\"]'), github.event.workflow_run.name)").some((p) => /does not start for a labeled Claude run/.test(p)) && cnBreak(/!startsWith\(github\.event\.workflow_run\.name, 'Claude queue'\) && /, '').some((p) => /does not start for a long-run engine pass/.test(p)));
 t('self-test: a job if: that drops the auto-merge name or a Claude prefix is caught',
   cnBreak(/ && github\.event\.workflow_run\.name != 'Claude auto-merge'/, '').some((p) => /does not start for an auto-merge run/.test(p)) && cnBreak(/!startsWith\(github\.event\.workflow_run\.name, 'Claude run'\) && /, '').some((p) => /does not start for a labeled Claude run/.test(p)));
+const amClause = / && !\(github\.event_name == 'workflow_run' && github\.event\.workflow_run\.name == 'Claude auto-merge' && github\.event\.workflow_run\.conclusion != 'success'\)/;
+t('self-test: a notify job if: that starts for a skipped auto-merge is caught',
+  amClause.test(cnSrc) && cnBreak(amClause, '').some((p) => /auto-merge run that ended skipped/.test(p)));
+t('self-test: a notify job if: that no longer starts for a successful auto-merge is caught',
+  cnBreak("workflow_run.conclusion != 'success')", "workflow_run.conclusion == 'success')").some((p) => /does not start for an auto-merge run/.test(p)));
 t('self-test: a concurrency group shared by labeled runs is caught',
   cnBreak("(startsWith(github.event.workflow_run.name, 'Claude run') || startsWith(github.event.workflow_run.name, 'Claude issue') || startsWith(github.event.workflow_run.name, 'Claude queue'))", "contains(fromJSON('[\"Claude run\",\"Claude issue\",\"Claude queue\"]'), github.event.workflow_run.name)").some((p) => /not one per ended Claude run attempt/.test(p)));
 t('self-test: notify with an unpinned action is caught',
