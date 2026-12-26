@@ -122,8 +122,9 @@ function retryPrompt(brief, failure) {
 }
 
 /* The label gate's brief check (a brief that says not to bump but changes a file phones download), with the text of
- * any issue the brief says to implement. '' when it may start. */
-const bumpWhy = (d, repo, number, issue) => gate.bumpRefusal(`${issue.title || ''}\n${issue.body || ''}`, gate.issueTexts({ gh: d.gh, repo, brief: issue.body, self: number, log: (m) => d.log(m) }));
+ * any issue the brief says to implement. '' when it may start. The digest swaps any line that names a command for
+ * "open the pull request to read it", and there is none for an item that never started, so the command is put in words. */
+const bumpWhy = (d, repo, number, issue) => gate.bumpRefusal(`${issue.title || ''}\n${issue.body || ''}`, gate.issueTexts({ gh: d.gh, repo, brief: issue.body, self: number, log: (m) => d.log(m) })).replace('npm run bump', 'the bump step');
 
 /* ---------------- the pure decision ---------------- */
 const clone = (x) => JSON.parse(JSON.stringify(x));
