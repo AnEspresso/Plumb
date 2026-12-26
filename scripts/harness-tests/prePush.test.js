@@ -29,6 +29,8 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const P = require('../prePush.js');
+const { cleanGitEnv } = require('../lib/cleanGitEnv.js');
+const CHROME = path.join(__dirname, '..', 'lib', 'chromePath.js');
 
 let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label + (ok || extra === undefined ? '' : '  -> ' + extra)); if (!ok) fails++; };
@@ -131,7 +133,10 @@ const PICSTEP = { pictures: true, cmd: ['node', 'qa.js'] };
   P.runPictures(PICSTEP, picDeps({ head: () => 'restore2', shotsClean: () => false, clean: () => false, restoreShots: () => restored2++, restoreBaselines: () => restored2++ }));
   t('files the run itself changed in qa-shots or qa-baseline are not thrown away', restored2 === 0);
 }
-t('prePush.js asks puppeteer for its Chrome path as a promise (puppeteer 26 returns one)', /Promise\.resolve\(require\('puppeteer'\)\.executablePath\(\)\)/.test(pre));
+const chromeSrc = fs.readFileSync(CHROME, 'utf8');
+t('the Chrome probe waits for puppeteer\'s executablePath() (puppeteer 26 returns a promise) and lives in its own file, so prePush.js needs no package',
+  /Promise\.resolve\(\)\s*\.then\(\(\) => require\('puppeteer'\)\.executablePath\(\)\)/.test(chromeSrc) && !/puppeteer'\)/.test(pre) && /lib', 'chromePath\.js/.test(pre));
+t('the Chrome probe exits 0 when Chrome is there and 3 when it is not (this computer: ' + (spawnSync('node', [CHROME]).status === 0 ? 'there' : 'missing') + ')', [0, 3].includes(spawnSync('node', [CHROME]).status));
 
 // 7. The secret scan (E8).
 const scan = read('.github/workflows/secret-scan.yml');
@@ -162,7 +167,7 @@ const realBin = (() => { const e = process.env; const c = [e.GITLEAKS_BIN, 'gitl
 if (!realBin) console.log('skip  real gitleaks on a real repository (gitleaks is not installed on this computer; a GitHub runner has it)');
 else {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'prepush-gl-'));
-  const g = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false'].concat(a), { cwd: repo, encoding: 'utf8' });
+  const g = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false'].concat(a), { cwd: repo, encoding: 'utf8', env: cleanGitEnv() });
   g('init', '-q', '-b', 'main');
   fs.copyFileSync(path.join(ROOT, '.gitleaks.toml'), path.join(repo, '.gitleaks.toml'));
   fs.writeFileSync(path.join(repo, 'a.txt'), 'hello\n');

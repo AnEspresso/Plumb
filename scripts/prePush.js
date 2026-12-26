@@ -164,10 +164,9 @@ function runGitleaks(step, deps) {
 /* The remembered pass for the saved pictures: one file per commit, in the temp folder, so the Stop hook after a passing run does not pay twice. */
 function pictureMemory(head, tmp) { return path.join(tmp || os.tmpdir(), `prepush-pictures-${head}.pass`); }
 
-/* Is real Chrome there, the one Puppeteer installs? */
+/* Is real Chrome there, the one Puppeteer installs? A child process asks, so this file needs no package. */
 function chromeThere() {
-  const code = "Promise.resolve(require('puppeteer').executablePath()).then((e)=>process.exit(require('fs').existsSync(e)?0:3),()=>process.exit(3))";
-  return spawnSync('node', ['-e', code], { cwd: ROOT, stdio: 'ignore' }).status === 0;
+  return spawnSync('node', [path.join(ROOT, 'scripts', 'lib', 'chromePath.js')], { cwd: ROOT, stdio: 'ignore' }).status === 0;
 }
 
 /* The saved pictures step. deps (for the test): { chrome(), capture(cmd, o), head(), clean(), tmp }. Returns { code, skipped?, note? }. */
