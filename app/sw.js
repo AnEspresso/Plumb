@@ -1,6 +1,6 @@
 /* Plumb service worker — caches the app shell for offline use.
    Bump CACHE when you ship a new build so clients update. */
-const CACHE = 'plumb-v2.723.0';
+const CACHE = 'plumb-v2.724.0';
 /* The page's styles and its code. The page asks for plumb.css and plumb.js with its own release number on the end, and so does this
    list, so a new page always gets its own styles and code, and the copies saved for offline are the ones it asks for.
    appCss.test.js and appJs.test.js check they match. */
@@ -38,10 +38,14 @@ const CDN = [
   'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,500&family=Source+Serif+4:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap'
 ];
 
+/* F6 (#562): the app opens from the page saved here, for the whole release, so install asks past the phone's ordinary web cache for
+   every file it saves. Otherwise a page the phone kept from the last release could become this release's saved page. */
+const fresh = u => new Request(u, { cache: 'reload' });
+
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(SHELL).then(() => Promise.all(CDN.map(u => c.add(u).catch(err => console.warn('[SitePlumb] not saved for offline yet', u, err && err.message))))))
+      .then(c => c.addAll(SHELL.map(fresh)).then(() => Promise.all(CDN.map(u => c.add(u).catch(err => console.warn('[SitePlumb] not saved for offline yet', u, err && err.message))))))
       .then(() => self.skipWaiting())
   );
 });
@@ -88,9 +92,32 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // The app shell itself: NETWORK-FIRST with a short timeout, cache fallback.
-  // New builds appear on the next launch; offline still works from cache.
   const isShell = req.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
+
+  /* F6 (#562): the app page is the copy this release saved, at once. It used to be network first with a 3.5 second limit, so on
+     bars with no data every open sat on a blank screen for a page the phone already had. A new release does not come through
+     here: the app asks for a new worker (register and update()), the new worker saves its own page and code at install, takes
+     over, and the app reloads once nobody is typing or has a photo open (S6). Behind the saved page the network copy is still
+     asked for. The same release refreshes the saved copy. A newer one is never kept here, because the code it asks for is not in
+     this release's saved copies, and it has the worker look for the new release at once. With no saved page (the first open)
+     the page comes from the network. */
+  if (url.origin === location.origin && isShell && /\/(index\.html)?$/.test(url.pathname)) {
+    const key = url.origin + url.pathname;
+    const net = fetch(req, { cache: 'no-cache' });
+    e.waitUntil(net.then(res => res.clone()).then(async res => {
+      if (!res.ok) return;
+      if ((await res.clone().text()).indexOf('"' + SCRIPT + '"') >= 0) return (await caches.open(CACHE)).put(key, res);
+      return self.registration.update();
+    }).catch(err => console.warn('[SitePlumb] the app page was not checked for a new copy', err && err.message)));
+    e.respondWith((async () => {
+      const saved = (await caches.match(req, { ignoreSearch: true, ignoreVary: true, cacheName: CACHE })) || (await caches.match('index.html', { ignoreVary: true, cacheName: CACHE }));
+      if (saved) return saved;
+      return net.catch(async err => (await caches.match('index.html')) || Promise.reject(err));
+    })());
+    return;
+  }
+
+  // Any other page in the app folder (privacy, terms): NETWORK-FIRST with a short timeout, cache fallback.
   if (url.origin === location.origin && isShell) {
     e.respondWith((async () => {
       try {
@@ -109,7 +136,7 @@ self.addEventListener('fetch', e => {
   }
 
   // The page's styles and its code: the saved copy of this release, else the network. If the network fails, or is still silent after
-  // the same 3.5 seconds the page itself gets, the last saved copy is far better than a blank page or an app that does nothing, and
+  // 3.5 seconds, the last saved copy is far better than a blank page or an app that does nothing, and
   // never index.html. A failed answer (a 404 while a release is going out) is never kept.
   if (url.origin === location.origin && /\/plumb\.(css|js)$/.test(url.pathname)) {
     const what = url.pathname.split('/').pop();

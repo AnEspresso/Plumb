@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.723.0 - Crew links stop going back to old dates when the app opens';
+const SIM_VERSION='2.724.0 - Open the app at once from the copy saved on the phone (F6)';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -829,7 +829,7 @@ t('2.516.0 Word and Excel files save with their name, PDFs still open',$("docSav
     fetch:()=>Promise.resolve({clone(){return this;}}),importScripts(){},setTimeout,console:{log(){},warn(){},error(){}},firebase:undefined,location:sw.location};
   ctx.self=Object.assign(sw,{});vm.createContext(ctx);
   try{vm.runInContext(swSrc,ctx);}catch(e){}
-  const hit=u=>{let used=false;L.fetch({request:{method:'GET',url:u,mode:'cors'},respondWith(){used=true;}});return used;};
+  const hit=u=>{let used=false;L.fetch({request:{method:'GET',url:u,mode:'cors'},respondWith(){used=true;},waitUntil(){}});return used;};
   const store=['https://firebasestorage.googleapis.com/v0/b/plumb-467a0.firebasestorage.app/o/live%2Fsites%2Fx%2Fdocs-subs%2Fdoc_a?alt=media&token=t',
     'https://firebasestorage.googleapis.com/v0/b/plumb-467a0.firebasestorage.app/o/live%2Fsites%2Fx%2Fdocs-subs%2Fdoc_a',
     'https://plumb-467a0.firebasestorage.app/x','https://securetoken.googleapis.com/v1/token?key=k','https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/channel?x=1'];
