@@ -927,12 +927,17 @@ function checkMoney(src) {
   return problems;
 }
 
-/* qa.yml and the sim (issues 249 and 250): the sim runs once per push, in parallel shards that together run every block,
-   and the job named `ritual` (a required check) only passes when every shard and the browser job passed. Also
+/* qa.yml and the sim (issues 249, 250 and 584): the sim runs once per push, as parts side by side on one machine that
+   together run every block, and the job named `ritual` (a required check) only passes when the sim and both browser legs
+   passed, the gate saw every part, and the legs between them ran QA_FLOOR qa.js checks. Also
    claude-run.yml tells a run not to run the full sim a second time. The job named `engines` is a gate too: it only passes
    when every engine lane job passed, the lane jobs between them run every lane of app/qa-smoke.js once, and the checks add
    up to ENGINE_FLOOR or more. */
 const ENGINE_FLOOR = 457;   // checks the one engines job ran before it was split (12/25/2026)
+const QA_FLOOR = 172;   // checks the one qa.js run had before the browser job was split in two legs (12/26/2026)
+const SIM_PARTS = require('./simShard.js').DEFAULT_PARTS;   // how many parts `npm run sim` runs, here and in CI
+const QA_SRC = fs.readFileSync(path.join(__dirname, '..', 'app', 'qa.js'), 'utf8');
+const qaHalves = (src) => { const m = /^const KEYS=\[([^\]]*)\];/m.exec(src); return m ? [...m[1].matchAll(/'([a-z]+)'/g)].map((x) => x[1]) : []; };
 const QA_SMOKE = fs.readFileSync(path.join(__dirname, '..', 'app', 'qa-smoke.js'), 'utf8');
 const laneKeys = (smoke) => [...new Set([...smoke.matchAll(/^\s*\['([a-z]+)',\s*\(\)=>/gm)].map((m) => m[1]))];
 function checkEngines(body, smoke) {
@@ -951,7 +956,7 @@ function checkEngines(body, smoke) {
   if (!floor || Number(floor[1]) < ENGINE_FLOOR) problems.push(`the engines gate must count the checks with a floor of ${ENGINE_FLOOR} or more (found: ${floor ? floor[1] : 'none'})`);
   return problems;
 }
-function checkQa(src, crSrc, otherSims, smoke = QA_SMOKE) {
+function checkQa(src, crSrc, otherSims, smoke = QA_SMOKE, qaSrc = QA_SRC) {
   const lines = src.replace(/\r\n/g, '\n').split('\n');
   const code = lines.filter((l) => !isBlankOrComment(l)).map(stripComment);
   const text = code.join('\n');
@@ -963,22 +968,38 @@ function checkQa(src, crSrc, otherSims, smoke = QA_SMOKE) {
   ['sim', 'browser', 'ritual', 'engine-lanes', 'engines'].forEach((k) => { if (!job(k)) problems.push(`qa.yml needs a ${k} job (ritual and engines are required checks, so their names cannot change)`); });
   checkEngines(body, smoke).forEach((p) => problems.push(p));
   ['ritual', 'engines'].forEach((k) => { if (job(k) && /^\s{4}name:/m.test(body(k))) problems.push(`the ${k} job must not have a name: line, so its check name stays "${k}"`); });
-  // the sim runs once: exactly one run: line mentions the sim, and it is the shard runner
+  // the sim runs once: exactly one run: line mentions the sim, and it is `npm run sim` (every part side by side, then the gate)
   const simRuns = code.filter((l) => /\brun:/.test(l) && /sim\.js|npm run sim|simShard\.js/.test(l));
-  const shardRuns = code.filter((l) => /\brun:\s*node scripts\/simShard\.js \$\{\{ matrix\.shard \}\}\/\d+\s*$/.test(l));
-  if (simRuns.length !== 1 || shardRuns.length !== 1) problems.push(`the sim must run in exactly one step, "node scripts/simShard.js \${{ matrix.shard }}/N" (found ${simRuns.length} sim steps)`);
-  if (!/simShard\.js/.test(body('sim'))) problems.push('the sim step must be in the sim job');
+  const simStep = code.filter((l) => /\brun:\s*npm run sim\s*$/.test(l));
+  if (simRuns.length !== 1 || simStep.length !== 1) problems.push(`the sim must run in exactly one step, "npm run sim" (found ${simRuns.length} sim steps)`);
+  if (!/\brun:\s*npm run sim\s*$/m.test(body('sim'))) problems.push('the sim step must be in the sim job');
   if (/sim\.js|npm run sim/.test(body('browser')) || /sim\.js|npm run sim/.test(body('ritual'))) problems.push('the sim must not also run in the browser or ritual job');
-  // shard count: the matrix list, the runner argument, and the gate argument all agree
-  const m = /matrix:\s*\n\s+shard:\s*\[([^\]]*)\]/.exec(body('sim'));
-  const list = m ? m[1].split(',').map((x) => x.trim()).filter(Boolean).map(Number) : [];
-  const n = list.length;
-  if (!n || list.some((v, i) => v !== i + 1)) problems.push(`the sim matrix must list the shards 1..N in order (found: ${list.join(',') || 'none'})`);
-  const arg = /simShard\.js \$\{\{ matrix\.shard \}\}\/(\d+)/.exec(text);
-  if (!arg || Number(arg[1]) !== n) problems.push(`the shard runner must be given the same N as the matrix has shards (matrix ${n}, runner ${arg ? arg[1] : 'none'})`);
+  // every part on one machine: no matrix in the sim job, its check lists are kept and uploaded, and the gate counts the parts
+  if (/\bmatrix:/.test(body('sim'))) problems.push('the sim runs every part on one machine, so the sim job must have no matrix');
+  if (!/SIM_KEEP:\s*\S+/.test(body('sim')) || !/upload-artifact/.test(body('sim')) || !/name:\s*sim-labels\s*$/m.test(body('sim')) || !/if-no-files-found:\s*error/.test(body('sim'))) problems.push("the sim job must keep the parts' check lists (SIM_KEEP) and upload them as sim-labels, or the ritual gate has nothing to read");
   const gate = /simShardGate\.js sim-labels (\d+)/.exec(body('ritual'));
-  if (!gate || Number(gate[1]) !== n) problems.push(`the ritual gate must check the same N shards the matrix has (matrix ${n}, gate ${gate ? gate[1] : 'none'})`);
-  if (!/fail-fast:\s*false/.test(body('sim'))) problems.push('the sim matrix needs fail-fast: false, so one slow shard does not hide the others');
+  if (!gate || Number(gate[1]) !== SIM_PARTS) problems.push(`the ritual gate must check the same N parts that npm run sim runs (scripts/simShard.js says ${SIM_PARTS}, gate ${gate ? gate[1] : 'none'})`);
+  if (!/name:\s*sim-labels\s*$/m.test(body('ritual'))) problems.push('the ritual job must download the sim-labels artifact before it runs the gate');
+  // the browser job: two legs side by side; the halves of app/qa.js run once each, and the legs add up to the floor
+  const bb = body('browser');
+  const halves = qaHalves(qaSrc);
+  const only = [...bb.matchAll(/\bonly:\s*'([^']*)'/g)].flatMap((x) => x[1].split(',').map((v) => v.trim()));
+  const legs = [...bb.matchAll(/\bleg:\s*([a-z]+)\b/g)].map((x) => x[1]);
+  if (!/fail-fast:\s*false/.test(bb)) problems.push('the browser matrix needs fail-fast: false, so one failed leg does not hide the other');
+  if (legs.length !== 2 || new Set(legs).size !== 2) problems.push(`the browser job must run in exactly two legs (found: ${legs.join(',') || 'none'})`);
+  if (!halves.length || only.slice().sort().join() !== halves.slice().sort().join()) problems.push(`the browser legs must run every half of app/qa.js exactly once (qa.js: ${halves.join(',') || 'none'}; legs: ${only.join(',') || 'none'})`);
+  if (!/QA_ONLY:\s*\$\{\{\s*matrix\.only\s*\}\}/.test(bb) || !/QA_COUNTS:\s*qa-\$\{\{\s*matrix\.only\s*\}\}\.json/.test(bb) || !/\bnode qa\.js\b/.test(bb) || !/path:\s*app\/qa-\$\{\{\s*matrix\.only\s*\}\}\.json/.test(bb) || !/name:\s*qa-counts-\$\{\{\s*matrix\.only\s*\}\}/.test(bb) || !/if-no-files-found:\s*error/.test(bb)) problems.push('each browser leg must run node qa.js with QA_ONLY: ${{ matrix.only }} and upload its QA_COUNTS file');
+  if (!/name:\s*qa-shots-\$\{\{\s*matrix\.leg\s*\}\}/.test(bb)) problems.push('each browser leg must upload its screenshots under its own name (qa-shots-${{ matrix.leg }}); one name for both legs fails the second upload');
+  // the steps that must run once, not in both legs (and not in neither): each has an if: for exactly one leg
+  const bsteps = bb.split(/\n(?=      - )/);
+  [['node breakit.js', 'b'], ['node subfilter.js', 'a'], ['node scripts/siteScroll.js', 'b'], ['node --check plumb.js', 'a'], ['scripts/build-site.sh', 'a']].forEach(([cmd, leg]) => {
+    const st = bsteps.filter((x) => x.includes(cmd));
+    if (st.length !== 1 || !new RegExp(`\\bif:\\s*matrix\\.leg == '${leg}'`).test(st[0])) problems.push(`the browser step that runs "${cmd}" must run once, in leg ${leg} only (if: matrix.leg == '${leg}')`);
+  });
+  // the ritual gate adds the legs' counts up
+  const qaGate = /engineGate\.js qa-counts (\d+)/.exec(body('ritual'));
+  if (!qaGate || Number(qaGate[1]) < QA_FLOOR) problems.push(`the ritual job must fail when the two legs ran fewer than ${QA_FLOOR} qa.js checks (engineGate.js qa-counts N, found: ${qaGate ? qaGate[1] : 'none'})`);
+  if (!/pattern:\s*qa-counts-\*/.test(body('ritual'))) problems.push('the ritual job must download the legs\' qa-counts-* files before it counts them');
   // the ritual job joins everything
   const rb = body('ritual');
   if (!/needs:\s*\[\s*(sim\s*,\s*browser|browser\s*,\s*sim)\s*\]/.test(rb)) problems.push('the ritual job must need both sim and browser');
@@ -1593,12 +1614,44 @@ t('qa.yml: the sim runs once in parallel shards that cover every block, and ritu
 qaProblems.forEach((p) => console.log('       - ' + p));
 t('self-test: the sim run a second time in the browser job is caught',
   qaBreak('        run: node subfilter.js', '        run: node subfilter.js\n      - name: Sim again\n        run: node sim.js').some((p) => /exactly one step|not also run/.test(p)));
-t('self-test: a shard list that skips a shard is caught',
-  qaBreak('shard: [1, 2, 3, 4]', 'shard: [1, 2, 4]').some((p) => /1\.\.N in order/.test(p)));
-t('self-test: a sim matrix with more shards than the runner is told about is caught',
-  qaBreak('shard: [1, 2, 3, 4]', 'shard: [1, 2, 3, 4, 5]').some((p) => /same N/.test(p)));
-t('self-test: a gate that checks fewer shards than ran is caught',
-  qaBreak('simShardGate.js sim-labels 4', 'simShardGate.js sim-labels 3').some((p) => /gate must check the same N/.test(p)));
+t('self-test: a sim job that goes back to a matrix of machines is caught',
+  qaBreak('    timeout-minutes: 30\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v5\n        with: { node-version: \'22\', cache: \'npm\' }\n\n      # The sim needs', '    timeout-minutes: 30\n    strategy:\n      matrix:\n        shard: [1, 2]\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v5\n        with: { node-version: \'22\', cache: \'npm\' }\n\n      # The sim needs').some((p) => /no matrix/.test(p)));
+t('self-test: a gate that checks fewer parts than npm run sim runs is caught',
+  qaBreak('simShardGate.js sim-labels 7', 'simShardGate.js sim-labels 4').some((p) => /gate must check the same N/.test(p)));
+t('self-test: a gate that checks more parts than npm run sim runs is caught',
+  qaBreak('simShardGate.js sim-labels 7', 'simShardGate.js sim-labels 8').some((p) => /gate must check the same N/.test(p)));
+t('self-test: a ritual job that never runs the sim gate is caught',
+  qaBreak('run: node scripts/simShardGate.js sim-labels 7', 'run: echo ok').some((p) => /gate must check the same N/.test(p)));
+t('self-test: a sim job that does not keep the parts check lists is caught',
+  qaBreak('SIM_KEEP: ${{ runner.temp }}/sim-labels', 'OTHER: x').some((p) => /keep the parts' check lists/.test(p)));
+t('self-test: a sim job that does not upload the check lists is caught',
+  qaBreak('          name: sim-labels\n          path: ${{ runner.temp }}/sim-labels/\n          if-no-files-found: error', '          name: other\n          path: ${{ runner.temp }}/sim-labels/').some((p) => /keep the parts' check lists/.test(p)));
+t('self-test: a ritual job that does not download the check lists is caught',
+  qaBreak('          name: sim-labels\n          path: sim-labels', '          name: other\n          path: sim-labels').some((p) => /download the sim-labels artifact/.test(p)));
+t('self-test: the sim run as the old shard command is caught',
+  qaBreak('run: npm run sim', 'run: node scripts/simShard.js 1/7').some((p) => /exactly one step|sim step must be in the sim job/.test(p)));
+t('self-test: the sim step dropped is caught',
+  qaBreak('run: npm run sim', 'run: echo skipped').some((p) => /exactly one step/.test(p)));
+t('self-test: the sim run a second time in the ritual job is caught',
+  qaBreak('        run: node scripts/simShardGate.js sim-labels 7', '        run: npm run sim').some((p) => /exactly one step|not also run/.test(p)));
+
+/* the browser job in two legs (issue 584) */
+t('self-test: a browser job with a third leg is caught', qaBreak("          - { leg: b, only: 'crawl' }\n", "          - { leg: b, only: 'crawl' }\n          - { leg: c, only: 'crawl' }\n").some((p) => /exactly two legs|exactly once/.test(p)));
+t('self-test: a browser job with one leg is caught', qaBreak("          - { leg: b, only: 'crawl' }\n", '').some((p) => /exactly two legs|exactly once/.test(p)));
+t('self-test: a half of qa.js that no leg runs is caught', qaBreak("only: 'crawl'", "only: 'main'").some((p) => /every half of app\/qa\.js exactly once/.test(p)));
+t('self-test: a new half in qa.js that no leg runs is caught', checkQa(qaSrc, crSrcForQa, [], QA_SMOKE, QA_SRC.replace("const KEYS=['main','crawl'];", "const KEYS=['main','crawl','extra'];")).some((p) => /exactly once/.test(p)));
+t('self-test: a browser matrix without fail-fast: false is caught', qaBreak(/(\n  browser:[\s\S]*?)\n      fail-fast: false/, '$1').some((p) => /fail-fast: false, so one failed leg/.test(p)));
+t('self-test: a leg that runs qa.js without QA_ONLY is caught', qaBreak('QA_ONLY: ${{ matrix.only }}\n          QA_COUNTS: qa-', 'OTHER: ${{ matrix.only }}\n          QA_COUNTS: qa-').some((p) => /QA_ONLY/.test(p)));
+t('self-test: a leg that does not write its counts is caught', qaBreak('QA_COUNTS: qa-${{ matrix.only }}.json', 'OTHER: x').some((p) => /QA_COUNTS/.test(p)));
+t('self-test: both legs uploading screenshots under one name is caught', qaBreak('name: qa-shots-${{ matrix.leg }}', 'name: qa-shots').some((p) => /own name/.test(p)));
+t('self-test: break-it running in both legs is caught', qaBreak("      - name: Break-it (privacy by role, every door a crew or homeowner can reach)\n        if: matrix.leg == 'b'\n", '      - name: Break-it (privacy by role, every door a crew or homeowner can reach)\n').some((p) => /"node breakit\.js" must run once, in leg b only/.test(p)));
+t('self-test: break-it moved to the wrong leg is caught', qaBreak("        if: matrix.leg == 'b'\n        run: node breakit.js", "        if: matrix.leg == 'a'\n        run: node breakit.js").some((p) => /"node breakit\.js" must run once/.test(p)));
+t('self-test: the website scroll check running in both legs is caught', qaBreak("        if: matrix.leg == 'b'\n        working-directory: .\n        run: node scripts/siteScroll.js", "        working-directory: .\n        run: node scripts/siteScroll.js").some((p) => /siteScroll\.js" must run once/.test(p)));
+t('self-test: subfilter running in both legs is caught', qaBreak("        if: matrix.leg == 'a'\n        run: node subfilter.js", '        run: node subfilter.js').some((p) => /subfilter\.js" must run once/.test(p)));
+t('self-test: a ritual job with a lower qa.js floor is caught', qaBreak('engineGate.js qa-counts 172', 'engineGate.js qa-counts 100').some((p) => /fewer than 172 qa\.js checks/.test(p)));
+t('self-test: a ritual job that stops counting the qa.js checks is caught', qaBreak('run: node scripts/engineGate.js qa-counts 172', 'run: echo ok').some((p) => /fewer than 172 qa\.js checks/.test(p)));
+t('self-test: a ritual job that does not download the legs counts is caught', qaBreak('pattern: qa-counts-*', 'pattern: other-*').some((p) => /qa-counts-\* files/.test(p)));
+t('self-test: the sim part count in the gate matches simShard.js (' + SIM_PARTS + ')', SIM_PARTS === 7 && /simShardGate\.js sim-labels 7\b/.test(qaSrc));
 t('self-test: a ritual job that does not need the sim is caught',
   qaBreak('needs: [sim, browser]', 'needs: [browser]').some((p) => /need both sim and browser/.test(p)));
 t('self-test: a ritual job that can be skipped (no always) is caught',
@@ -1616,8 +1669,6 @@ t('self-test: continue-on-error is caught',
 t('self-test: a second workflow running the sim is caught', checkQa(qaSrc, crSrcForQa, ['other.yml']).some((p) => /runs the sim too/.test(p)));
 t('self-test: claude-run.yml no longer telling a run to skip the full sim is caught',
   checkQa(qaSrc, crSrcForQa.replace(/do not run it\s+yourself/, 'run it too'), []).some((p) => /not to run the full sim/.test(p)));
-t('self-test: the shard runner and the matrix disagreeing is caught',
-  qaBreak('simShard.js ${{ matrix.shard }}/4', 'simShard.js ${{ matrix.shard }}/3').some((p) => /same N as the matrix/.test(p)));
 t('self-test: dropping the npm cache from the sim job is caught',
   qaBreak("with: { node-version: '22', cache: 'npm' }\n\n      # The sim needs", "with: { node-version: '22' }\n\n      # The sim needs").some((p) => /npm cache/.test(p)));
 
