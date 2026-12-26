@@ -138,6 +138,33 @@ t('gate: a shard that ran no checks is caught', gate.check([f(1, 4, 5, 17), f(2,
 t('gate: files from a different shard count are caught', gate.check([f(1, 3, 5, 17), f(2, 3, 4, 17), f(3, 3, 4, 17), f(4, 3, 4, 17)], 4).some((p) => /there were 3 shards/.test(p)));
 t('gate: shards that disagree about the sim size are caught', gate.check([f(1, 4, 5, 17), f(2, 4, 4, 16), f(3, 4, 4, 17), f(4, 4, 4, 17)], 4).some((p) => /disagree/.test(p)));
 
+/* ---- a re-run: the earlier attempt's files stay beside the new ones, and the newest attempt of each part counts ---- */
+{
+  const a = (n, file) => Object.assign({}, file, { attempt: n });
+  const failed = f(1, 4, 5, 17, { failures: ['x · broke'] });
+  const rerun = [a(1, failed), a(2, good[0]), a(1, good[1]), a(1, good[2]), a(1, good[3])];
+  t('gate: a re-run of one part passes on its newest attempt, whatever order the files are read in', gate.check(rerun, 4).length === 0 && gate.check(rerun.slice().reverse(), 4).length === 0, gate.check(rerun, 4).join(' | '));
+  const worse = [a(1, good[0]), a(2, failed), a(1, good[1]), a(1, good[2]), a(1, good[3])];
+  t('gate: a newest attempt that failed is caught, an older pass does not hide it', gate.check(worse, 4).some((p) => /failed check/.test(p)), gate.check(worse, 4).join(' | '));
+  const doubled = [a(1, good[0]), a(1, good[1]), a(1, good[2]), a(1, good[2]), a(1, good[3])];
+  t('gate: one attempt that reports a part twice is caught', gate.check(doubled, 4).some((p) => /shard 3 reported twice in attempt 1/.test(p)), gate.check(doubled, 4).join(' | '));
+  const oldDoubled = doubled.concat(a(2, good[2]));
+  t('gate: a part reported twice by one attempt is still caught when a later attempt exists', gate.check(oldDoubled, 4).some((p) => /shard 3 reported twice in attempt 1/.test(p)), gate.check(oldDoubled, 4).join(' | '));
+
+  /* the command the ritual job runs, over files in a folder: it counts only the newest attempt's checks */
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-attempts-'));
+  rerun.forEach((x) => fs.writeFileSync(path.join(dir, 'sim-shard-' + x.shard + '-' + x.attempt + '.json'), JSON.stringify(x)));
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'simShardGate.js'), dir, '4'], { encoding: 'utf8' });
+  t('gate: the command passes a re-run and counts 8 checks, not the 10 in the folder', r.status === 0 && /, 8 checks passed/.test(r.stdout), r.stdout + r.stderr);
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  /* each part writes its attempt number into its own file (GitHub sets GITHUB_RUN_ATTEMPT on every step) */
+  const line = shard.build(s17, 1, 1).text.split('\n').find((l) => l.startsWith('if(process.env.SIM_LABELS)'));
+  const wrote = (env) => { let out; new Function('process', 'fs', 'passes', 'failures', line)({ env }, { writeFileSync: (_, x) => { out = JSON.parse(x); } }, ['a'], []); return out; };
+  t('a part writes the attempt number of the run into its file', wrote({ SIM_LABELS: 'x', GITHUB_RUN_ATTEMPT: '3' }).attempt === 3);
+  t('a part run on a computer, with no attempt number, writes attempt 1', wrote({ SIM_LABELS: 'x' }).attempt === 1);
+}
+
 /* ---- npm run sim: the parts side by side, then the same gate (scripts/simParallel.js) ---- */
 /* A stand-in part. It leaves a mark and waits for every other part's mark, so it can only finish when all of them run at
    the same time, then writes its check list the way a real part does. */

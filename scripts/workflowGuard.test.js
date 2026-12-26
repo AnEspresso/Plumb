@@ -879,6 +879,10 @@ function checkRunStarters(workflowsRaw, scriptsRaw) {
   return problems;
 }
 
+/* A newer push cancels the branch's older run; each main run gets its own group, so none is cancelled or dropped. qa.yml
+ * (issue 465) and money.yml (issue 588) use the same block. */
+const queueOk = (src, prefix) => new RegExp("^concurrency:\\n  group: " + prefix + "-\\$\\{\\{ github\\.ref == 'refs/heads/main' && github\\.run_id \\|\\| github\\.ref \\}\\}\\n  cancel-in-progress: \\$\\{\\{ github\\.ref != 'refs/heads/main' \\}\\}$", 'm').test(src.replace(/\r\n/g, '\n'));
+
 /* money.yml (notify-build-2, item 14): the report-only mutation run (the Stryker ledger step, about 55 minutes in one job)
  * runs nightly and by hand, never on a push. Same thresholds, still report only. The ledger part is cut into the slices of
  * money-checks/ledger.cjs, one job each (mutation-slice), and the mutation job joins them and fails when one is missing. */
@@ -909,6 +913,15 @@ function checkMoney(src) {
     if (!j) problems.push(`the ${n} job is missing`);
     else if (/github\.event_name/.test(((children(j.body).find((c) => c.key === 'if') || { value: '' }).value))) problems.push(`the ${n} job must keep running on every push (it is blocking); only mutation moves`);
   });
+  /* issue 588 */
+  if (!queueOk(src, 'money')) problems.push('money.yml needs the concurrency block of qa.yml (group money-...): older runs of a branch are cancelled, a main run never');
+  const env = topBlock(lines, 'env');
+  if (!env || !env.body.some((l) => /^\s+PUPPETEER_SKIP_DOWNLOAD:\s*'1'/.test(l))) problems.push("money.yml must set PUPPETEER_SKIP_DOWNLOAD: '1' for every job (top-level env): none of them opens Chrome");
+  const flows = jobOf('flows');
+  if (!flows || !/run:\s*node scripts\/ledger-props\.test\.js\s*$/m.test(textOf(flows))) problems.push('the flows job must run node scripts/ledger-props.test.js');
+  const props = jobOf('sync-props');
+  if (!props || !/run:\s*node scripts\/sync-props\.test\.js\s*$/m.test(textOf(props))) problems.push('the nightly sync-props job must run node scripts/sync-props.test.js');
+  else if ((children(props.body).find((c) => c.key === 'if') || { value: '' }).value !== "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'" || /continue-on-error|PROPS_RUNS/.test(textOf(props))) problems.push('the sync-props job must run nightly and by hand, with all its sequences, and fail when one breaks a promise');
   const mut = jobOf('mutation');
   const cut = jobOf('mutation-slice');
   if (!mut || !cut) return problems;
@@ -979,6 +992,9 @@ function checkQa(src, crSrc, otherSims, smoke = QA_SMOKE) {
   const gate = /simShardGate\.js sim-labels (\d+)/.exec(body('ritual'));
   if (!gate || Number(gate[1]) !== n) problems.push(`the ritual gate must check the same N shards the matrix has (matrix ${n}, gate ${gate ? gate[1] : 'none'})`);
   if (!/fail-fast:\s*false/.test(body('sim'))) problems.push('the sim matrix needs fail-fast: false, so one slow shard does not hide the others');
+  // a re-run keeps the earlier attempts' files, so each part's file and artifact name carry the attempt number (issue 588)
+  const partNames = body('sim').split('\n').filter((l) => /sim-shard-|sim-labels-/.test(l));
+  if (partNames.length < 3 || !partNames.every((l) => l.includes('${{ matrix.shard }}-${{ github.run_attempt }}'))) problems.push('the sim label file and its artifact must be named by shard and ${{ github.run_attempt }}, so the gate can keep the newest attempt of each part');
   // the ritual job joins everything
   const rb = body('ritual');
   if (!/needs:\s*\[\s*(sim\s*,\s*browser|browser\s*,\s*sim)\s*\]/.test(rb)) problems.push('the ritual job must need both sim and browser');
@@ -1580,6 +1596,12 @@ t('self-test: the blocking flows job being moved off push is caught',
   moneyBreak(/(  flows:\n)/, "$1    if: github.event_name == 'schedule'\n").some((p) => /flows job must keep running/.test(p)));
 t('self-test: dropping the mutation report step is caught',
   moneyBreak('node money-checks/mutation-report.cjs', 'node money-checks/other.cjs').some((p) => /same thresholds/.test(p)));
+t('self-test: a money.yml that cancels main runs is caught', moneyBreak("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}", 'cancel-in-progress: true').some((p) => /concurrency block/.test(p)));
+t('self-test: a money.yml where main runs share one group is caught', moneyBreak("github.ref == 'refs/heads/main' && github.run_id || ", '').some((p) => /concurrency block/.test(p)));
+t('self-test: a money.yml that downloads Chrome again is caught', moneyBreak("PUPPETEER_SKIP_DOWNLOAD: '1'", "OTHER: '1'").some((p) => /PUPPETEER_SKIP_DOWNLOAD/.test(p)));
+t('self-test: the ledger property test dropped from flows is caught', moneyBreak('run: node scripts/ledger-props.test.js', 'run: echo skipped').some((p) => /flows job must run node scripts\/ledger-props/.test(p)));
+t('self-test: the sync property test dropped from the night is caught', moneyBreak('run: node scripts/sync-props.test.js', 'run: echo skipped').some((p) => /must run node scripts\/sync-props/.test(p)));
+t('self-test: the sync property test cut to a few sequences is caught', moneyBreak('run: node scripts/sync-props.test.js', 'env: { PROPS_RUNS: 1 }\n        run: node scripts/sync-props.test.js').some((p) => /all its sequences/.test(p)));
 
 /* qa.yml: the sim runs once, in shards that cover every block; the required check names stay (issues 249, 250). */
 const qaPath = path.join(dir, 'qa.yml');
@@ -1613,6 +1635,8 @@ t('self-test: dropping break-it is caught',
   qaBreak('run: node breakit.js', 'run: echo skipped').some((p) => /no longer runs "node breakit.js"/.test(p)));
 t('self-test: continue-on-error is caught',
   qaBreak('    timeout-minutes: 30\n    strategy:', '    timeout-minutes: 30\n    continue-on-error: true\n    strategy:').some((p) => /continue-on-error/.test(p)));
+t('self-test: a sim artifact name without the attempt number is caught',
+  qaBreak('name: sim-labels-${{ matrix.shard }}-${{ github.run_attempt }}', 'name: sim-labels-${{ matrix.shard }}').some((p) => /newest attempt/.test(p)));
 t('self-test: a second workflow running the sim is caught', checkQa(qaSrc, crSrcForQa, ['other.yml']).some((p) => /runs the sim too/.test(p)));
 t('self-test: claude-run.yml no longer telling a run to skip the full sim is caught',
   checkQa(qaSrc, crSrcForQa.replace(/do not run it\s+yourself/, 'run it too'), []).some((p) => /not to run the full sim/.test(p)));
@@ -1633,7 +1657,7 @@ t('self-test: renaming the engines check is caught', qaBreak('  engines:\n', '  
 t('self-test: an engine matrix without fail-fast: false is caught', qaBreak(/(\n  engine-lanes:[\s\S]*?)\n      fail-fast: false/, '$1').some((p) => /fail-fast: false, so one failed lane/.test(p)));
 
 /* qa.yml concurrency (issue 465): superseded branch runs are cancelled; a main run is never cancelled or dropped. */
-const qaQueueOk = (src) => /^concurrency:\n  group: qa-\$\{\{ github\.ref == 'refs\/heads\/main' && github\.run_id \|\| github\.ref \}\}\n  cancel-in-progress: \$\{\{ github\.ref != 'refs\/heads\/main' \}\}$/m.test(src.replace(/\r\n/g, '\n'));
+const qaQueueOk = (src) => queueOk(src, 'qa');
 t('qa.yml cancels superseded branch runs and never cancels or drops a main run', qaQueueOk(qaSrc));
 t('self-test: a qa.yml that cancels main runs is caught', !qaQueueOk(qaSrc.replace("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}", 'cancel-in-progress: true')));
 t('self-test: a qa.yml where main runs share one group is caught', !qaQueueOk(qaSrc.replace("github.ref == 'refs/heads/main' && github.run_id || ", '')));
