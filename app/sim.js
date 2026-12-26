@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.720.0 - A half written Field Note and its photo survive a close or an update';
+const SIM_VERSION='2.721.0 - Unsent edits stay when the sign-in drops during a save';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -11527,6 +11527,90 @@ await (async function(){
   t('S2 lever: every note, log, booking, selection, cost, private details and house save in Sync._pushOne goes through Sync._txSave (no plain ref.set or house .set left there, outside the money records S4 and C2 cover)',
     /_txSave\(/.test(po)&&!/doc\(id\)\.set\(/.test(po)&&!/await ref\.set\(\{data:data/.test(po)&&!/const put=d=>ref\.set\(/.test(po),po.length);
   t('S2 lever: a save that reads the server first is a transaction with a time limit (Sync._txSave), and the money save that already merged in one (invoices) still does',/runTransaction/.test($7('String(Sync._txSave)'))&&/_txMs/.test($7('String(Sync._txSave)'))&&/runTransaction/.test($7('String(Sync._invMergeWrite)')));
+})();
+
+/* ════ S8: losing the sign-in during a save keeps the unsent edits (audit 2026-12-25) ════ */
+S('S8: losing the sign-in during a save keeps the unsent edits');
+await (async function(){
+  /* S8 (docs/audits/2026-12-25-ios-safari-offline-sync.md, Peter 12/25). Dean changes the street and finishes a stage on one
+     bar; the save is on its way when Firebase drops the sign-in (Sync.disconnect, as the auth watcher does). disconnect clears
+     the sync notes in memory and did not stop the save waiting to write them, and the late answer saved the notes of every
+     house still on the phone as {}. Signed in again, the phone had no record of what the server last had, so the server's
+     older copy won: the street went back and the stage was undone. Every case catches its own error, so the old code fails
+     checks, not the sim. */
+  const w9=await boot();const $9=c=>w9.$eval(c);
+  const J=c=>{try{return JSON.parse($9("JSON.stringify((function(){try{return "+c+";}catch(e){return {err:String(e&&e.message)};}})())"));}catch(e){return {err:String(e&&e.message)};}};
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  w9.localStorage.setItem('plumb.mode','real');
+  $9(require(path.join(__dirname,'../scripts/netfake.cjs')));
+  Object.defineProperty(w9.navigator,'onLine',{configurable:true,get:()=>w9.__F.os!==undefined?!!w9.__F.os:!!w9.__F.net});
+  $9("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
+  const settle=async()=>{let last='',same=0;for(let i=0;i<400&&same<8;i++){await sleep(50);let n='';try{n=$9("__F.writes.length+':'+Object.keys(Sync._pushing).length+':'+Object.keys(Sync._pushAgain).length+':'+Object.keys(Sync._held).length+':'+__F.held.length+':'+__F.hung.length+':'+_syncBusy+':'+state.projects.length");}catch(e){n='x';}if(n===last)same++;else{same=0;last=n;}}};
+  const SID='h9';const P9=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const TS=Date.parse('2031-06-02T08:00:00'),DAY=864e5;
+  const BU={role:'builder',name:'Dean Walsh',owner:true,auth:{uid:'uB'}};
+  const seed=()=>$9(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.rules='new';F.net=true;F.silent=false;F.os=undefined;F.held=[];F.hung=[];F.waitNet=[];F.lostAck=0;F.dup=0;F.refuse=null;
+    var mem={uB:'builder'};
+    F.site('${SID}').doc={mode:'live',id:'${SID}',meta:{id:'${SID}',name:'7 Lab Ln',street:'7 Lab Ln',nextId:10,t:1,phase:'framing',subs:[],
+      stageDone:{site:true},schedule:{framing:{start:${TS},end:${TS+4*DAY}}},members:mem,memberInfo:{}},
+      members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+    F.site('${SID}').colls.items={};F.site('${SID}').colls.logs={};return true;})()`);
+  const push=async()=>{try{await w9.$eval(`Sync._pushOne(${P9}).then(function(){return '';},function(e){return String((e&&e.code)||e);})`);}catch(e){t('S8 push: the page answered',false,String(e&&e.message));}await settle();};
+  const phone=async(k)=>{$9(`__F.phone(${JSON.stringify(k)},'uB',${JSON.stringify(BU)});__toasts.length=0;true`);await settle();$9(`state.activeId='${SID}';true`);await push();$9('Sync.flushNow();__F.writes=[];__toasts.length=0;true');};
+  /* the saved sync notes for this house, as the next open reads them */
+  const saved=()=>J(`(function(){var raw=localStorage.getItem(Sync._baseKey());var b={};try{b=JSON.parse(raw||'{}')||{};}catch(e){b={};}var sh=b['${SID}']||null;return {raw:raw,has:!!sh&&!!sh.meta,meta:sh?sh.meta:''};})()`);
+  /* signed in again: what Sync.init does once the account is back (the notes come from the phone's saved copy) */
+  const signIn=async()=>{$9(`(function(){__F.refuse=null;__F.net=true;__F.silent=false;Sync.disconnect();Object.assign(Sync,{db:__F.db,mode:'live',uid:'uB',on:true,_refused:{}});Sync._loadBase();Sync.subscribe();return true;})()`);
+    await sleep(600);await settle();await push();await sleep(300);await push();};
+  const here=()=>J(`(function(){var p=${P9}||{};return {street:p.street,framing:!!(p.stageDone||{}).framing};})()`);
+  const there=()=>J(`(function(){var m=(__F.site('${SID}').doc||{}).meta||{};return {street:m.street,framing:!!(m.stageDone||{}).framing};})()`);
+  const run=async(label,fn)=>{try{await fn();}catch(e){t('S8 '+label+': ran without an error',false,String(e&&e.stack||e).slice(0,300));}};
+
+  /* ── 1 · the repro: the sign-in drops while the answer to the save is on its way ── */
+  await run('answer on its way',async()=>{
+    seed();await phone('deanS8');
+    const s0=saved();
+    t('S8 (setup): the phone has saved sync notes for the house before the edits',s0.has===true,JSON.stringify(s0));
+    $9('__F.silent=true;true');   /* one bar: the save starts and its answer has not come yet */
+    $9(`(function(){var p=${P9};p.street='9 New St';p.name='9 New St';p.stageDone=Object.assign({},p.stageDone,{framing:true});persist();return true;})()`);
+    $9(`Promise.resolve(Sync._pushOne(${P9})).catch(function(e){window.__s8Unsent=String((e&&e.code)||e);});true`);await sleep(600);
+    t('S8 (setup): the save is on its way and the server still has the old street',J(`!!Sync._pushing['${SID}']&&__F.hung.length>0`)===true&&there().street==='7 Lab Ln',JSON.stringify({hung:J('__F.hung.length'),there:there()}));
+    $9('Sync.disconnect();true');   /* Firebase drops the sign-in (the auth watcher) */
+    $9(`__F.refuse=function(){return 'unavailable';};__F.online();true`);   /* the answer arrives: not saved */
+    await sleep(600);await settle();
+    const s1=saved();
+    t('S8: the sign-in dropped while the save was on its way: the saved sync notes are not {} and still describe the house',s1.raw!=='{}'&&s1.has===true&&s1.meta===s0.meta,JSON.stringify({before:s0.meta,after:s1}));
+    await signIn();
+    const h=here(),sv=there(),s2=saved();
+    t('S8: signed in again, the new street and the finished stage are still on the phone and reach the server',h.street==='9 New St'&&h.framing===true&&sv.street==='9 New St'&&sv.framing===true,JSON.stringify({here:h,there:sv}));
+    t('S8: signed in again, the saved sync notes are not {}',s2.raw!=='{}'&&s2.has===true,JSON.stringify(s2));
+  });
+
+  /* ── 2 · the save of the sync notes is still waiting when the sign-in drops ── */
+  await run('wait stopped',async()=>{
+    seed();await phone('deanW');
+    const s0=saved();
+    $9(`(function(){var p=${P9};p.street='9 New St';p.name='9 New St';persist();Sync._flushAt=0;Sync._saveBase();Sync._saveBase();return true;})()`);   /* the second save waits its turn */
+    const pend=J('!!Sync._pend&&Sync._baseT!=null');
+    $9('Sync.disconnect();true');
+    const after=J('{pend:!!Sync._pend,t:Sync._baseT==null}');
+    await sleep(1300);
+    const s1=saved();
+    t('S8: a save of the sync notes still waiting when the sign-in drops is done at once by disconnect, never later with the notes cleared',pend===true&&after.pend===false&&after.t===true&&s1.raw!=='{}'&&s1.has===true&&s1.meta===s0.meta,JSON.stringify({pend,after,before:s0.meta,s1}));
+    await signIn();
+    const h=here(),sv=there();
+    t('S8: signed in again, the street changed just before is kept and sent',h.street==='9 New St'&&sv.street==='9 New St',JSON.stringify({here:h,there:sv}));
+  });
+
+  /* ── 3 · the lever: a save while the notes in memory are cleared never empties the saved notes of a house on the phone ── */
+  await run('lever',async()=>{
+    seed();await phone('deanZ');
+    const s0=saved();
+    $9('Sync._shadow={};Sync._wantBase=true;Sync._flushLocal();true');
+    const s1=saved();
+    t('S8 lever: the sync notes are saved only for houses the phone has notes for, and a house on the phone with none in memory keeps its saved ones',s0.has===true&&s1.has===true&&s1.meta===s0.meta,JSON.stringify({before:s0.meta,s1}));
+  });
+  try{$9('__F.stop();true');}catch(e){t('S8: the fake network stops cleanly',false,String(e&&e.message));}
 })();
 
 
