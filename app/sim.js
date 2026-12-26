@@ -63,7 +63,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.718.0 - A save on weak signal never replaces a newer edit from another phone';
+const SIM_VERSION='2.719.0 - Builder only details keep merging after the app is closed';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -12459,6 +12459,30 @@ await (async function(){
   {let Y='',SC='';try{Y=fs.readFileSync(path.join(__dirname,'../.github/workflows/strip-member-emails.yml'),'utf8');SC=fs.readFileSync(path.join(__dirname,'../scripts/strip-member-emails.mjs'),'utf8');}catch(e){}
     t('step 8: strip-member-emails.yml runs only by hand, is a dry run unless WRITE is typed, self-checks first, and the script loads the money guard and never prints an email',
       /^on:\n  workflow_dispatch:/m.test(Y)&&!/\n  (push|pull_request|schedule):/.test(Y)&&/STRIP_CONFIRM: \$\{\{ github\.event\.inputs\.write == 'WRITE' && '1' \|\| '0' \}\}/.test(Y)&&/--self-test/.test(Y)&&/installMoneyGuard\(firestoreModule\)/.test(SC)&&/process\.env\.STRIP_CONFIRM === '1'/.test(SC));}
+  /* ── S5 (audit 2026-12-25): builder-only details keep merging after the app is closed and opened. _loadBase brought back six of
+        the saved sync notes and left out pp (the fingerprint per detail that _sitePrivSnap merges by), mkp and gone, so a crew
+        phone number changed with no signal on one builder phone was lost once that phone was closed, when another builder
+        phone changed the contract total meanwhile. F.phone opens the notes through _loadBase, as the app does. ── */
+  seed();
+  await phone('deanS5','uB',BU);await push();   /* the move: the details go to site-private */
+  await phone('patS5','uB2',B2);await push();
+  await phone('deanS5','uB',BU);await push();
+  $7('__F.offline();true');
+  $7(`(function(){Data.updateSub('s1',{phone:'(248) 555-0177'});return true;})()`);await sleep(700);await settle();
+  const s5held=J(`Sync.unsentHouses().indexOf('${SID}')>=0`);
+  $7('__F.park();__F.net=true;__F.held=[];true');   /* iOS closes the app in the background */
+  await phone('patS5','uB2',B2);$7(`(function(){var p=${P7};p.contractC=47000000;persist();return true;})()`);await sleep(700);await settle();await push();
+  await phone('deanS5','uB',BU);await push();
+  const s5r=rec()||{},s5l=J(`(function(){var p=${P7};var s=(p.subs||[]).filter(function(x){return x.id==='s1';})[0]||{};return {phone:s.phone,c:p.contractC};})()`);
+  t('S5: a crew phone number changed with no signal, the app closed and opened, another builder phone changed the contract total: both changes survive, on the server and on this phone',
+    s5held===true&&!!s5r.crew&&!!s5r.crew.s1&&s5r.crew.s1.phone==='(248) 555-0177'&&s5r.contractC===47000000&&s5l.phone==='(248) 555-0177'&&s5l.c===47000000&&J('__F.refusals.length')===0,JSON.stringify({held:s5held,srv:{phone:s5r.crew&&s5r.crew.s1&&s5r.crew.s1.phone,c:s5r.contractC},here:s5l}));
+  /* the lever: _loadBase brings back every field _flushLocal saved (pp, mkp, gone, and any field added later), so the two cannot drift */
+  const s5rt=J(`(function(){var id='${SID}';var keep=Sync._shadow[id];
+    var full={meta:'m1',mk:{a:'h1'},mk2:{schedule:{framing:'h2'}},mkt:{a:1},mem:{uB:'builder'},colls:{docs:{'site-private':'h3'}},pp:{t:{billers:'h4'},c:{s1:'h5'}},mkp:{avail:'h6'},gone:{docs:{'d9':123}},zNewField:{x:1}};
+    Sync._shadow[id]=JSON.parse(JSON.stringify(full));Sync._wantBase=true;Sync._flushLocal();Sync._shadow={};Sync._loadBase();
+    var back=Sync._shadow[id];Sync._shadow[id]=keep;Sync._saveBase();Sync.flushNow();
+    return {same:_stable(back)===_stable(full),back:back};})()`);
+  t('S5 lever: every saved sync note comes back on open (pp, mkp, gone, and a field added later), exactly as it was saved',!!s5rt&&s5rt.same===true,JSON.stringify(s5rt));
   try{$7('__F.stop();true');}catch(e){}
 })();
 
