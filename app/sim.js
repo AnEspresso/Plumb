@@ -10113,7 +10113,12 @@ S('2.569.0 Field Notes info icon');
 // the "What is it?" label, not a tile (no fill, no border, no round ring), and the kind chips use the shared chips gap (no tighter override).
 // It fails if the i goes back to a text letter, gets a white/outlined tile again, shrinks under a 48px tap, or the chip row gets its own tight gap.
 try{
-  const cssRules=(sel)=>{const out=[];const re=/([^{}@]+)\{([^{}]*)\}/g;let m;while((m=re.exec(SRC))){const sels=m[1].replace(/\/\*[\s\S]*?\*\//g,'').split(',').map(x=>x.trim().replace(/\s+/g,' '));if(sels.indexOf(sel)>=0)out.push(m[2]);}return out;};
+  // only the page's <style> text (about 0.3 MB), never the whole page with plumb.js in it (2.2 MB): on code that pattern restarts at almost every character
+  const STYLE_TEXT=[...SRC.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m=>m[1]).join('\n');
+  const cssRules=(sel,css=STYLE_TEXT)=>{const out=[];const re=/([^{}@]+)\{([^{}]*)\}/g;let m;while((m=re.exec(css))){const sels=m[1].replace(/\/\*[\s\S]*?\*\//g,'').split(',').map(x=>x.trim().replace(/\s+/g,' '));if(sels.indexOf(sel)>=0)out.push(m[2]);}return out;};
+  // the lookup reads only the text it is given, never the page code around it, and the style text it reads by default is not empty
+  t('2.569.0 Field Notes i: the CSS lookup reads only the style text it is given',cssRules('.zz-probe','.zz-probe{a:b}').join()==='a:b'&&cssRules('.fn-i','.other{a:b}').length===0);
+  t('2.569.0 Field Notes i: the style text the CSS lookups read is not empty (so they cannot pass on nothing)',typeof STYLE_TEXT==='string'&&STYLE_TEXT.length>100000&&STYLE_TEXT.length<SRC.length/3&&/\.fn-i\{/.test(STYLE_TEXT));
   const btn=D.querySelector('#fieldKindLbl .fn-i');
   t('2.569.0 Field Notes i: it is still a button inside the What is it? label row, with its words and tap handler',!!btn&&btn.tagName==='BUTTON'&&btn.parentElement.id==='fieldKindLbl'&&/^\s*What is it\?\s*$/.test(btn.parentElement.textContent)&&btn.getAttribute('aria-label')==='What these labels mean'&&/toggleFieldHint\(event\)/.test(btn.getAttribute('onclick')||''));
   const svg=btn&&btn.querySelector('svg');
