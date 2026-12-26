@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.721.0 - Unsent edits stay when the sign-in drops during a save';
+const SIM_VERSION='2.722.0 - Home list stops redrawing every few seconds when nothing changed';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1952,13 +1952,14 @@ $("bkPickDay('2026-08-20')");
 $("bkCalDone()");
 t('check writes the range onto the schedule sheet', el('bkStart').value==='2026-08-17'&&el('bkEnd').value==='2026-08-20'&&el('bkCal').style.display==='none'&&el('bkRangeLabel').textContent.indexOf('17')>=0);
 $("closeBk()");
-t('waiting packets refresh after 3s, not half an hour', (function(){
+t('F4 (#560): a packet with no live listener is reread about once a minute, waiting or answered, never every few seconds', (function(){
   const now=2000000000000;
-  return $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-20000)+"},"+now+")")===true
+  return $("_pkNeedsRefresh({pkToken:'x'},"+now+")")===true
     && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-1000)+",pkResp:null},"+now+")")===false
-    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-4000)+",pkResp:null},"+now+")")===true
-    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-4000)+",pkResp:{status:'confirmed'}},"+now+")")===false
-    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-20000)+",pkResp:{status:'confirmed'}},"+now+")")===true;
+    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-4000)+",pkResp:null},"+now+")")===false
+    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-20000)+",pkResp:{status:'confirmed'}},"+now+")")===false
+    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-61000)+",pkResp:null},"+now+")")===true
+    && $("_pkNeedsRefresh({pkToken:'x',pkStamp:"+(now-61000)+",pkResp:{status:'confirmed'}},"+now+")")===true;
 })());
 t('Needs You listens to packet docs instead of waiting for a reopen', $("typeof _pkListenAll")==='function'&&$("String(_pkListenAll)").indexOf('onSnapshot')>=0);
 t('coming back to the app wakes Needs You', $("typeof _pkWake")==='function'&&$("String(_pkWake)").indexOf('pkSweep')>=0);
@@ -13871,6 +13872,43 @@ await (async function(){
     t('#461 sweep: a link that ran out is left alone after three refusals, not asked for every few seconds for months',J('__P.gets').filter(x=>x==='pkA').length===6,J('__P.gets').join());   /* each look asks the server, then the phone's copy */
     $9("state.session={role:'subs',name:'Clearwater Plumbing',auth:{uid:'uS'}};true");
     t('#461 copy: a crew’s phone never copies',J('punchCopyDone(P(),P().bookings[0],{sub:"x",punchDone:[{itemId:"4",t:5}]})')===0);
+  });
+
+  /* ── F4 (#560): an idle screen does not reread crew links that have a working listener, and does not redraw All houses when nothing changed ── */
+  await group('f4 idle',async()=>{
+    const toks=['f1','f2','f3','f4','f5','f6','f7','f8','f9'];
+    const bks=toks.map((tk,i)=>bk('b'+(i+1),{pkToken:tk,pkSent:now-DAY,start:now+DAY,end:now+2*DAY,pkResp:{status:'confirmed',start:now+DAY,end:now+2*DAY,note:'',t:now-DAY},pkQOpen:0,pkQs:[],pkStamp:now-DAY}));
+    local([],bks);
+    $9(`toks=${JSON.stringify(toks)};toks.forEach(function(tk,i){__P.docs[tk]={createdBy:'uB',sub:'Clearwater Plumbing',expires:Date.now()+300*864e5,resp:{status:'confirmed',start:${now}+${DAY},end:${now}+${2*DAY},note:'',t:${now}-${DAY}},q:[],ctx:{punch:[]}};});
+      window.__sk=0;window.__dn=Date.now;Date.now=function(){return __dn.call(Date)+__sk;};
+      document.getElementById('overview').classList.add('show');window.__rt=0;window.__ro=renderToday;renderToday=function(){__rt++;return __ro.apply(this,arguments);};
+      window.__give=function(id){__P.subs[id]({exists:true,data:function(){return JSON.parse(JSON.stringify(__P.docs[id]));}});};
+      _pkListenAll();toks.forEach(__give);__rt=0;__P.gets=[];true`);
+    t('F4: nine answered links each have a listener',J('Object.keys(__P.subs).length')===9);
+    for(let i=0;i<15;i++){$9('__sk+=4000;_pkTickOnce();true');await sleep(12);}
+    t('F4: 60 idle seconds with 9 answered links redraws the home list 0 times',J('__rt')===0,'redraws '+J('__rt'));
+    t('F4: and rereads no link that has a working listener',J('__P.gets').length===0,JSON.stringify(J('__P.gets')));
+    /* a change on a listener shows, once */
+    $9("__P.docs.f3.resp={status:'change',start:Date.now(),end:Date.now()+864e5,note:'Can we do Tuesday',t:Date.now()};__give('f3');true");
+    t('F4: a changed answer from a listener still shows, with one redraw',J('__rt')===1&&J("P().bookings[2].pkResp.status")==='change',J('__rt')+' '+J("P().bookings[2].pkResp.status"));
+    $9("__give('f3');__give('f4');true");
+    t('F4: the same answer again is not a redraw',J('__rt')===1,'redraws '+J('__rt'));
+    /* All houses is not on screen: the booking updates, the list is not drawn */
+    $9("document.getElementById('overview').classList.remove('show');__rt=0;__P.docs.f5.q=[{text:'Which door?',t:Date.now(),a:''}];__give('f5');true");
+    t('F4: a change while All houses is off screen updates the booking and draws nothing',J('__rt')===0&&J("P().bookings[4].pkQOpen")===1,J('__rt')+' '+J("P().bookings[4].pkQOpen"));
+    $9("document.getElementById('overview').classList.add('show');__rt=0;true");
+    /* a link with no working listener is reread about once a minute, not every few seconds */
+    $9("_pkSubs={};__P.subs={};_pkSeen={};_pkListenAll=function(){};__P.gets=[];true");   /* the listeners are gone: only the sweep is left */
+    for(let i=0;i<15;i++){$9('__sk+=4000;_pkTickOnce();true');await sleep(12);}
+    const g=J('__P.gets');
+    t('F4: links with no listener are reread about once a minute (9 links, 60 seconds: one look each, two at most)',g.length>=9&&g.length<=18,'gets '+g.length);
+    t('F4: and still no redraw when those answers are the same',J('__rt')===0,'redraws '+J('__rt'));
+    /* focus and signal back reread at once, and a change shows */
+    $9("__P.docs.f7.resp={status:'change',start:Date.now(),end:Date.now()+864e5,note:'Moved',t:Date.now()};__rt=0;__P.gets=[];window.dispatchEvent(new Event('focus'));true");await sleep(80);
+    t('F4: on focus a change that arrived shows',J("P().bookings[6].pkResp.status")==='change'&&J('__rt')>=1,J("P().bookings[6].pkResp.status")+' '+J('__rt'));
+    $9("__P.docs.f8.resp={status:'change',start:Date.now(),end:Date.now()+864e5,note:'Moved again',t:Date.now()};__rt=0;__P.gets=[];window.dispatchEvent(new Event('online'));true");await sleep(80);
+    t('F4: when signal returns a change that arrived shows',J("P().bookings[7].pkResp.status")==='change'&&J('__rt')>=1,J("P().bookings[7].pkResp.status")+' '+J('__rt'));
+    $9("Date.now=__dn;renderToday=__ro;true");
   });
 
   /* ── 5 · a signed-in crew, on the fake server with the #460 rule ── */
