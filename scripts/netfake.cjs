@@ -131,7 +131,7 @@ module.exports = `(function(){
     Object.assign(Sync,{db:F.db,mode:'live',uid:uid,authKind:'account',deviceId:'dev_'+key,on:true,_listening:{},_collGen:{},_reArmed:{},_notifReady:{},unsub:[],_held:{},_gateDelays:[0],_shadow:{},_selNoteMs:0,_refused:{},_pushing:{},_pushAgain:{}});
     /* S5 (audit 2026-12-25): the sync notes come back the way the app opens them, from its saved copy through Sync._loadBase,
        never copied back whole (that hid a load that dropped pp, mkp and gone). A phone with none starts with none. */
-    try{if(saved)localStorage.setItem(Sync._baseKey(),saved.base);else localStorage.removeItem(Sync._baseKey());}catch(e){}
+    if(saved)localStorage.setItem(Sync._baseKey(),saved.base);else localStorage.removeItem(Sync._baseKey());
     Sync._shadow={};Sync._loadBase();
     Sync.subscribe();return true;};
   return true;})()`;
