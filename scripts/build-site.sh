@@ -6,7 +6,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:-_site}"
-rm -rf "$OUT"; mkdir -p "$OUT/app"
+# Source maps for the stripped app code and styles are kept BESIDE the site, never in it (the Pages artifact is only $OUT).
+MAPS="${OUT%/}.maps"
+rm -rf "$OUT" "$MAPS"; mkdir -p "$OUT/app"
 
 # Marketing site (root). sw.js here only retires the old root service worker.
 ROOT_FILES=(index.html homeowners.html switch.html pitch-a.html 404.html
@@ -25,9 +27,16 @@ for f in "${APP_FILES[@]}"; do cp "app/$f" "$OUT/app/"; done
 for d in "${APP_DIRS[@]}"; do cp -R "app/$d" "$OUT/app/"; done
 cp app/plumb.html "$OUT/app/index.html"
 
+# Ship the app code and styles without comments and spacing (audit F10, about 150 KB less on a first open and on every release).
+# Only the built copy changes: app/plumb.js and app/plumb.css stay as written, so the sim and the tests read the commented source.
+# Names are kept. scripts/stripApp.js checks its own output and fails the build if it does not read back as the source.
+# The line maps go to $MAPS, not into the site, so a line number in an error report can be traced to the source.
+node scripts/stripApp.js js app/plumb.js "$OUT/app/plumb.js" "$MAPS/app/plumb.js.map"
+node scripts/stripApp.js css app/plumb.css "$OUT/app/plumb.css" "$MAPS/app/plumb.css.map"
+
 # Guards: parity must hold, and nothing private may slip in.
 cmp "$OUT/app/index.html" "$OUT/app/plumb.html"
 bad=$(cd "$OUT" && find . -type f \( -name '*.md' -o -name '*.mjs' -o -name '*.py' -o -name '*.rules' \
-  -o -name 'sim.js' -o -name 'qa*.js' -o -name 'package*.json' -o -name '*.zip' -o -name '*.bin' \) | sort)
+  -o -name '*.map' -o -name 'sim.js' -o -name 'qa*.js' -o -name 'package*.json' -o -name '*.zip' -o -name '*.bin' \) | sort)
 if [ -n "$bad" ]; then echo "Private files in the site build:"; echo "$bad"; exit 1; fi
 echo "Site built in $OUT: $(find "$OUT" -type f | wc -l) files, $(du -sh "$OUT" | cut -f1)"

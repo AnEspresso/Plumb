@@ -11,3 +11,6 @@ ui-debug.log
 
 # Built from app/plumb.html by scripts/build-site.sh. Never commit a copy.
 /app/index.html
+
+# Line maps for the stripped app code, kept beside the site build and never served (scripts/build-site.sh).
+/_site.maps/

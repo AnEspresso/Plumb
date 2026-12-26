@@ -32,9 +32,11 @@ t('the built app/index.html exists', fs.existsSync(built));
 t('the built app/index.html is byte for byte app/plumb.html', fs.existsSync(built) && Buffer.compare(fs.readFileSync(built), fs.readFileSync(src)) === 0);
 t('the built app/plumb.html is still served too', fs.existsSync(path.join(out, 'app', 'plumb.html')) && Buffer.compare(fs.readFileSync(path.join(out, 'app', 'plumb.html')), fs.readFileSync(src)) === 0);
 
-t('the built site serves the app styles (app/plumb.css), byte for byte', fs.existsSync(path.join(out, 'app', 'plumb.css')) && Buffer.compare(fs.readFileSync(path.join(out, 'app', 'plumb.css')), fs.readFileSync(path.join(ROOT, 'app', 'plumb.css'))) === 0);
+/* plumb.css and plumb.js are served without comments and spacing (#565, scripts/stripApp.js); scripts/harness-tests/stripApp.test.js holds the detail */
+const served = (f) => path.join(out, 'app', f);
+t('the built site serves the app styles (app/plumb.css), smaller than the source', fs.existsSync(served('plumb.css')) && fs.statSync(served('plumb.css')).size > 0 && fs.statSync(served('plumb.css')).size < fs.statSync(path.join(ROOT, 'app', 'plumb.css')).size);
 
-t('the built site serves the app code (app/plumb.js), byte for byte', fs.existsSync(path.join(out, 'app', 'plumb.js')) && Buffer.compare(fs.readFileSync(path.join(out, 'app', 'plumb.js')), fs.readFileSync(path.join(ROOT, 'app', 'plumb.js'))) === 0);
+t('the built site serves the app code (app/plumb.js), smaller than the source', fs.existsSync(served('plumb.js')) && fs.statSync(served('plumb.js')).size > 0 && fs.statSync(served('plumb.js')).size < fs.statSync(path.join(ROOT, 'app', 'plumb.js')).size);
 
 /* every path the Publish site live check expects to answer 200 maps to a built file (a folder URL serves its index.html) */
 const pages = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'pages.yml'), 'utf8');
