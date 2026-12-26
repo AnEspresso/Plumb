@@ -97,7 +97,7 @@ They are picked up by `functions/runtests.js`, so they also run before every Fun
 - **`money-checks/stryker.ledger.mjs`:** mutates only the 31 ledger functions inside `app/plumb.html` (mutate ranges from `ledger.cjs`) and runs `app/moneyflows.js`.
   - The text inside those functions is screen wording, so `StringLiteral` mutants are excluded.
   - Stryker 10 reads a range in an `.html` file as lines of its `<script>` block. `ledger.cjs` converts, and fails if another block could share the range.
-  - In mutation mode the flows stop at the first failed check. A run that never goes quiet, or passes 45 s, counts as caught (a normal run is about 13 to 20 s).
+  - In mutation mode the flows stop at the first failed check. A run that never goes quiet, or runs past three times the first replay's own time, counts as caught (`money-checks/ledger-replay.cjs`, #589; it was a fixed 45 s). The job fails first if four correct replays side by side do not pass that limit.
 - **`money-checks/mutation-report.cjs`:** prints each score, the survivors by function, and every surviving planted bug (file:line, function, what was changed). In CI it writes the same to the job summary. It exits 0 whatever the score.
 
 **Scores on this box:**

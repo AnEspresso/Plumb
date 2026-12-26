@@ -54,6 +54,13 @@ t('no input at all is not standalone and does not throw', S.standaloneWhy() === 
 t('a label reason still wins over the body line', /payments or billing/.test(S.standaloneWhy({ body: brief('app/plumb.html', 'Standalone: yes'), labels: lab('billing') })));
 t('canStack honors the body line', S.canStack([plain, { body: brief('docs/x.md', 'Standalone: yes') }]).ok === false);
 
+/* A brief written with plain label lines (no markdown headings), as #359 to #361 were. */
+const labelBrief = (files, scope) => `Goal & why:\nMake the house page better.\n\nFiles to touch:\n${files}\n\n${scope ? 'Scope & guardrails:\n' + scope + '\n\n' : ''}Done check:\n- A new check fails before and passes after.`;
+t('a plain-label brief naming firestore.rules stands alone', /Firestore or Storage rules/.test(S.standaloneWhy({ body: labelBrief('- `firestore.rules`'), labels: [] })), S.standaloneWhy({ body: labelBrief('- `firestore.rules`') }));
+t('a plain-label brief naming auth or billing files stands alone', /sign-in/.test(S.standaloneWhy({ body: labelBrief('- functions/lib/auth.js'), labels: [] })) && /payments or billing/.test(S.standaloneWhy({ body: labelBrief('- functions/billingPay.js'), labels: [] })));
+t('a plain-label brief for ordinary files may stack, and a later "do NOT touch" line is not read as its Files', S.standaloneWhy({ body: labelBrief('- scripts/a.js', '- Do NOT touch firestore.rules, functions/lib/auth.js or functions/billingPay.js.'), labels: [] }) === '');
+t('a plain-label brief ends Files at a label line of any name, not only the three template names', S.standaloneWhy({ body: 'Files:\n- scripts/a.js\n\nTier: normal\nOff limits: firestore.rules\n\nDone check:\n- x', labels: [] }) === '');
+
 /* ---------------- 2. canStack ---------------- */
 t('two plain items may be stacked or combined', S.canStack([plain, { body: brief('docs/x.md') }]).ok === true);
 t('one billing item on its own is fine (it is its own pull request)', S.canStack([{ body: brief('app/plumb.html'), labels: lab('billing') }]).ok === true);

@@ -17,9 +17,13 @@
  *   body line    "Standalone: yes" or "Standalone: <reason>" (any case, at the start of a line), for an item with no
  *                label or path that says so. "no", "false", "none" or nothing after the colon does not count, and neither
  *                does a line inside an HTML comment. The typed reason is not repeated in the ledger or the digest.
+ * The Files part comes from the one brief reader, sectionText in scripts/claudeIssueGate.js: a heading or a plain label line
+ * starts it, and the next heading or label line of any name ends it.
  * Plain Node, no packages.
  */
 'use strict';
+
+const { sectionText } = require('../claudeIssueGate.js');
 
 const COPY_APPROVED = /copy approved by peter/i;
 const CATEGORIES = [
@@ -32,9 +36,7 @@ const STANDALONE_LINE = /^Standalone:[ \t]*(?!(?:no|false|none|n\/a)\b)\S/im;
 const PATH_RE = /[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+|[A-Za-z0-9_-]+\.rules\b/g;
 
 const labelNames = (labels) => (Array.isArray(labels) ? labels : []).map((l) => String(l && typeof l === 'object' ? l.name : l).trim().toLowerCase()).filter(Boolean);
-function filesPart(body) {
-  return String(String(body == null ? '' : body).split(/^#{1,6}\s+/m).find((x) => /^files?\b/i.test(x)) || '').replace(/^files?\b[^\n]*\n?/i, '');
-}
+const filesPart = (body) => sectionText(body, 'Files');
 
 /* '' or the reason, for one item: { title, body, labels }. The first matching category wins (billing, auth, rules, copy),
  * then the body line. */

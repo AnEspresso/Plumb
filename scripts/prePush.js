@@ -15,8 +15,10 @@
  * script this one does not run):
  *   workflow guard, no tracked symlinks, every harness test, release check, suppression ratchet, fix needs a check
  *   secret scan: the same gitleaks command secret-scan.yml runs, over every commit in <base>..HEAD, with .gitleaks.toml
+ * The harness tests run the way CI runs them: no installed packages (scripts/lib/noPackages.cjs refuses any module inside
+ * node_modules) and the push address pointed at an empty repository that must still be empty at the end.
  * Then, only when the branch changed them:
- *   functions/**                                   npm run fncheck (the emulator check of the server functions)
+ *   functions/**                                   node functions/runtests.js the same way, then npm run fncheck (the emulator check)
  *   firestore.rules, storage.rules, rulescheck.js  npm run test:rules (the rules suite on the local emulator)
  *   the app pages and styles (PICTURE_FILES)       node app/qa.js, the saved pictures and the real-Chrome checks, on a GitHub runner only
  * Reminders, printed and never run: app/** (the sim shard that holds your check, tap targets of at least 48px, npm run bump).
@@ -60,7 +62,7 @@ function plan(changed, o) {
   const steps = [
     { name: 'Workflow guard (secrets and deploys run only on main)', cmd: ['node', 'scripts/workflowGuard.test.js'] },
     { name: 'No tracked symlinks', cmd: ['node', 'scripts/noSymlinks.js'] },
-    { name: 'Harness tests (every scripts/harness-tests/*.test.js)', harness: true },
+    { name: 'Harness tests (every scripts/harness-tests/*.test.js), with no installed packages', harness: true, noPackages: true },
     { name: 'Release check (version bumped, sw.js in step)', cmd: ['node', 'scripts/releaseCheck.js', '--base', base] },
     { name: 'Suppression ratchet (no new empty catch or suppression)', cmd: ['node', 'scripts/suppressions.js', '--base', base] },
   ];
@@ -76,6 +78,9 @@ function plan(changed, o) {
       ? { name: 'Saved pictures and real-Chrome checks (node app/qa.js)', pictures: true, cmd: ['node', 'qa.js'] }
       : { name: 'Saved pictures and real-Chrome checks (node app/qa.js)', skip: 'this is not a GitHub runner, where text is drawn a little differently: clean main failed picture 13 on another computer (0.85% against the 0.6% limit). The QA workflow compares the pictures on the push' })
     : { name: 'Saved pictures and real-Chrome checks (node app/qa.js)', skip: 'no app page, style, script or qa.js changed' });
+  steps.push(files.some((f) => /^functions\//.test(f))
+    ? { name: 'Server functions tests, with no installed packages (functions/ changed)', cmd: ['node', 'functions/runtests.js'], noPackages: true }
+    : { name: 'Server functions tests, with no installed packages', skip: 'no file under functions/ changed' });
   steps.push(files.some((f) => /^functions\//.test(f))
     ? { name: 'Server functions on the emulator (functions/ changed)', cmd: ['npm', 'run', 'fncheck'] }
     : { name: 'Server functions on the emulator', skip: 'no file under functions/ changed' });
@@ -110,12 +115,51 @@ function run(cmd, o) {
   const r = spawnSync(cmd[0], cmd.slice(1), Object.assign({ cwd: ROOT, stdio: 'inherit' }, o || {}));
   return r.error ? (console.log('could not start: ' + r.error.message), 1) : (r.status === null ? 1 : r.status);
 }
-function runHarness() {
+
+/* The way CI tests (audit E1). The guard jobs run the harness and functions tests with no npm ci, and with the push token
+ * armed. A test that passes here only because node_modules is installed, or that pushes to the real repository address, then
+ * fails in CI and costs a retry run. So a test runs with:
+ *   NODE_OPTIONS=--require scripts/lib/noPackages.cjs   (refuses any module inside node_modules, in every program it starts)
+ *   remote.origin.pushurl = an empty local repository   (anything that lands in it is a test pushing to the real address)
+ * The push address travels as GIT_CONFIG_COUNT/KEY/VALUE, so no git config file is touched. A test that cleans its git
+ * environment (scripts/lib/cleanGitEnv.js) never sees it. Pure: returns the environment and the decoy folder. */
+function noPackagesEnv(base) {
+  const env = Object.assign({}, base || process.env);
+  const hook = path.join(__dirname, 'lib', 'noPackages.cjs');
+  env.NODE_OPTIONS = ((env.NODE_OPTIONS || '') + ' --require ' + JSON.stringify(hook)).trim();
+  const decoy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nopkg-')), 'real-repository.git');
+  const init = spawnSync('git', ['init', '-q', '--bare', decoy], { encoding: 'utf8' });
+  if (init.status !== 0) throw new Error('could not make the empty repository: ' + (init.stderr || init.error));
+  const n = parseInt(env.GIT_CONFIG_COUNT, 10) || 0;
+  env.GIT_CONFIG_COUNT = String(n + 1);
+  env['GIT_CONFIG_KEY_' + n] = 'remote.origin.pushurl';
+  env['GIT_CONFIG_VALUE_' + n] = decoy;
+  return { env, decoy };
+}
+/* The branches that reached the decoy. Empty when no test pushed. --git-dir names the repository outright, because a bare
+ * repository found only by folder is refused where safe.bareRepository is "explicit". When git cannot read it, that is a
+ * failure and not "nothing was pushed": a check that cannot look must not pass. */
+function pushedTo(decoy) {
+  const r = spawnSync('git', ['--git-dir', decoy, 'for-each-ref', '--format=%(refname:short)'], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error('could not read the empty repository ' + decoy + ': ' + (r.stderr || r.error));
+  return r.stdout.split('\n').map((s) => s.trim()).filter(Boolean);
+}
+/* Run a command the way CI tests; fail it when anything was pushed to the real repository address. */
+function runNoPackages(fn) {
+  const { env, decoy } = noPackagesEnv();
+  let code = fn(env);
+  let pushed = [];
+  try { pushed = pushedTo(decoy); } catch (e) { console.log('prepush: ' + e.message); code = 1; }
+  pushed.forEach((b) => { console.log('A test pushed to the real repository address: ' + b); code = 1; });
+  try { fs.rmSync(path.dirname(decoy), { recursive: true, force: true }); } catch (e) { console.log('prepush: could not remove ' + path.dirname(decoy)); }
+  return code;
+}
+function runHarness(env) {
   const dir = path.join(ROOT, 'scripts', 'harness-tests');
   let bad = 0;
   for (const f of fs.readdirSync(dir).filter((x) => /\.test\.js$/.test(x)).sort()) {
     console.log('== ' + f);
-    if (run(['node', path.join('scripts', 'harness-tests', f)]) !== 0) bad++;
+    if (run(['node', path.join('scripts', 'harness-tests', f)], { env }) !== 0) bad++;
   }
   return bad ? 1 : 0;
 }
@@ -242,7 +286,8 @@ function main(argv) {
       const r = s.gitleaks ? runGitleaks(s) : runPictures(s);
       if (r.skipped) { console.log(`-- skipped: ${s.name} (${r.note})`); results.push({ s, code: 0, skipped: true }); continue; }
       code = r.code;
-    } else if (s.harness) code = runHarness();
+    } else if (s.harness) code = runNoPackages((env) => runHarness(env));
+    else if (s.noPackages) code = runNoPackages((env) => run(s.cmd, { env }));
     else if (s.fixCheck) {
       // The pull request's unified diff against the base, as the guard job builds it; the title only ever travels as an argument.
       const d = git(['diff', '--no-color', '--no-ext-diff', '--no-renames', base, 'HEAD']);
@@ -261,4 +306,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { plan, reminders, RULES_FILES, PICTURE_FILES, gitleaksArgs, runGitleaks, runPictures, pictureMemory, firstFinding, onRunner };
+module.exports = { plan, reminders, RULES_FILES, PICTURE_FILES, gitleaksArgs, runGitleaks, runPictures, pictureMemory, firstFinding, onRunner, noPackagesEnv, pushedTo };

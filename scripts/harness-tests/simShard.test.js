@@ -14,6 +14,7 @@ const shard = require('../simShard.js');
 const gate = require('../simShardGate.js');
 
 let fails = 0;
+const count = (arr) => { const m = {}; for (const l of arr) m[l] = (m[l] || 0) + 1; return m; };
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) { fails++; if (extra) console.log('       ' + extra); } };
 
 /* A small sim with the same shape: a prelude, a shared-page part, a number of blocks, and the report. */
@@ -39,7 +40,8 @@ t('a block with no closing line is refused', /no closing line/.test(threw), thre
 
 /* ---- the plan: blocks are named by their section, never by position ---- */
 const real = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'sim.js'), 'utf8');
-const realPlan = shard.PLAN[4], realPart1 = shard.PART1.slice();
+const realPlan = shard.PLAN[4], realPlan7 = shard.PLAN[7], realPart1 = shard.PART1.slice();
+delete shard.PLAN[7];   // the seven-part plan names real sections; the small sim below has its own plan for 4
 /* a plan for the small sim: block k sits under S('before block k'); block 2 must stay in shard 1 */
 const fakePlan = {};
 [3, 9, 12].forEach((k, i) => { fakePlan['before block ' + k] = i + 2; });
@@ -98,34 +100,46 @@ t('a plan that leaves a shard empty is caught', shard.verify(s17).problems.some(
 fakePlan['before block 12'] = 4;
 t('the plan is back to normal after those cases', shard.verify(s17).problems.length === 0);
 shard.PLAN[4] = realPlan;
+shard.PLAN[7] = realPlan7;
 shard.PART1.splice(0, shard.PART1.length, ...realPart1);
 
 /* ---- the real sim ---- */
 const rv = shard.verify(real);
-t('app/sim.js: ' + rv.blocks + ' blocks, each in exactly one shard, every line of it run once, for 1 and 4 shards', rv.problems.length === 0 && rv.blocks >= 10, rv.problems.slice(0, 3).join(' | '));
-{
+t('app/sim.js: ' + rv.blocks + ' blocks, each in exactly one shard, every line of it run once, for 1, 4 and 7 shards', rv.problems.length === 0 && rv.blocks >= 10, rv.problems.slice(0, 3).join(' | '));
+t('the sim runs as ' + shard.DEFAULT_PARTS + ' parts (npm run sim and CI), and the plan for that count exists', shard.DEFAULT_PARTS === 7 && !!shard.PLAN[shard.DEFAULT_PARTS]);
+for (const total of [4, 7]) {
   const sp2 = shard.split(real);
-  const texts = []; for (let i = 1; i <= 4; i++) texts.push(shard.build(real, i, 4).text);
+  const texts = []; for (let i = 1; i <= total; i++) texts.push(shard.build(real, i, total).text);
   const all = texts.join('\n');
   const seeds = real.split('\n').slice(sp2.pre + 1, sp2.rep).join('\n').match(/\bseed\s*=\s*\d+|mulberry32\([^)]*\)|\bfor\(let seed=[^;]*/g) || [];
   const seedOnce = seeds.length >= 3 && seeds.every((s) => all.split(s).length - 1 === real.split(s).length - 1);
-  t('app/sim.js: every seed (' + seeds.length + ' found) appears in the 4 shards as often as in the sim, none reseeded or dropped', seedOnce);
+  t('app/sim.js: every seed (' + seeds.length + ' found) appears in the ' + total + ' shards as often as in the sim, none reseeded or dropped', seedOnce);
   const tCalls = (x) => (x.match(/\bt\(/g) || []).length;
   const prelude = tCalls(real.split('\n').slice(0, sp2.pre + 1).join('\n')) + tCalls(real.split('\n').slice(sp2.rep).join('\n'));
-  t('app/sim.js: the t( calls in the 4 shards add up to the sim\'s (the prelude and report are in each shard)', tCalls(all) - prelude * 3 === tCalls(real), tCalls(all) + ' / ' + tCalls(real));
+  t('app/sim.js: the t( calls in the ' + total + ' shards add up to the sim\'s (the prelude and report are in each shard)', tCalls(all) - prelude * (total - 1) === tCalls(real), tCalls(all) + ' / ' + tCalls(real));
+  const labels = (x) => (x.match(/\bt\('[^\n]*/g) || []);
+  const wantLabels = count(labels(real.split('\n').slice(sp2.pre + 1, sp2.rep).join('\n')));
+  const gotLabels = count(labels(texts.map((x) => x.split('\n').slice(sp2.pre + 1, x.split('\n').length - (real.split('\n').length - sp2.rep) - 1).join('\n')).join('\n')));
+  t('app/sim.js: every check line of the sim is in the ' + total + ' shards exactly as often as in the sim', Object.keys(wantLabels).every((l) => gotLabels[l] === wantLabels[l]) && Object.keys(gotLabels).every((l) => wantLabels[l] === gotLabels[l]));
 }
 
 /* ---- the privacy check of the house record stays in part 1 (#313 pushed it into part 3, 10 houses instead of 16, all green) ---- */
 {
   const mark = "t('house doc: every example house checked with every money and private field set";
-  const inPart = [1, 2, 3, 4].filter((i) => shard.build(real, i, 4).text.includes(mark));
-  t('app/sim.js: the privacy check of the house record runs in part 1, after the sections that add the example houses', inPart.join() === '1', 'it runs in part ' + inPart.join());
+  for (const total of [4, 7]) {
+    const inPart = Array.from({ length: total }, (_, k) => k + 1).filter((i) => shard.build(real, i, total).text.includes(mark));
+    t('app/sim.js: in ' + total + ' parts the privacy check of the house record runs in part 1, after the sections that add the example houses', inPart.join() === '1', 'it runs in part ' + inPart.join());
+  }
   t('app/sim.js: the privacy check asks for all 16 houses, so a part with fewer houses fails instead of passing quietly', /money and private field set[^\n]*H\.houses>=16\)/.test(real));
 }
 
 /* ---- the gate ---- */
 const f = (shardNo, total, blocks, of, extra) => Object.assign({ shard: shardNo, total, main: shardNo === 1, blocks, of, passes: ['a', 'b'], failures: [] }, extra || {});
 const good = [f(1, 4, 5, 17), f(2, 4, 4, 17), f(3, 4, 4, 17), f(4, 4, 4, 17)];
+const good7 = [f(1, 7, 6, 41), f(2, 7, 5, 41), f(3, 7, 5, 41), f(4, 7, 5, 41), f(5, 7, 6, 41), f(6, 7, 7, 41), f(7, 7, 7, 41)];
+t('gate: seven good shard files pass', gate.check(good7, 7).length === 0, gate.check(good7, 7).join(' | '));
+t('gate: seven parts that were asked for and only six ran are caught', gate.check(good7.slice(0, 6), 7).some((p) => /expected 7 shard files|shard 7 is missing/.test(p)));
+t('gate: four parts checked as if there were seven are caught', gate.check(good, 7).some((p) => /expected 7 shard files/.test(p)));
 t('gate: four good shard files pass', gate.check(good, 4).length === 0, gate.check(good, 4).join(' | '));
 t('gate: a missing shard is caught', gate.check(good.slice(0, 3), 4).some((p) => /expected 4|shard 4 is missing/.test(p)));
 t('gate: a shard reported twice is caught', gate.check([good[0], good[1], good[2], good[2]], 4).some((p) => /reported twice/.test(p)));
@@ -152,10 +166,10 @@ const until = Date.now() + 20000;
   if (!(fault === 'nolist' && i === 2)) fs.writeFileSync(process.env.SIM_LABELS, JSON.stringify({ shard: i, total, main: i === 1, blocks: 1, of: total, passes: ['a'], failures: fault === 'fails' && i === 3 ? ['x broke'] : [] }));
   process.exit(fault === 'exit' && i === 4 ? 1 : 0);
 })();`;
-async function sideBySide(fault) {
+async function sideBySide(fault, total, keep) {
   const marks = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-marks-'));
   const lines = [];
-  const code = await parallel.run({ total: 4, command: (i, n) => ['-e', FAKE_PART, marks, String(i), String(n), fault || ''], log: (x) => lines.push(x) });
+  const code = await parallel.run({ total: total || 4, keep, command: (i, n) => ['-e', FAKE_PART, marks, String(i), String(n), fault || ''], log: (x) => lines.push(x) });
   fs.rmSync(marks, { recursive: true, force: true });
   return { code, out: lines.join('\n') };
 }
@@ -169,6 +183,18 @@ async function sideBySide(fault) {
   t('npm run sim: a part that ends with an error fails the run, even with a clean check list', died.code === 1 && /part 4 ended with exit code 1/.test(died.out), died.out);
   const silent = await sideBySide('nolist');
   t('npm run sim: a part that leaves no check list fails the run', silent.code === 1 && /shard 2 is missing/.test(silent.out), silent.out);
+
+  /* seven at once, and the check lists kept for the ritual job (CI uploads them): all seven, and no list from an older run */
+  const keep = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-keep-'));
+  fs.writeFileSync(path.join(keep, 'sim-shard-9.json'), '{}');
+  const seven = await sideBySide('', 7, keep);
+  const kept = fs.readdirSync(keep).sort();
+  t('npm run sim: all 7 parts run at the same time and the gate passes', seven.code === 0 && /ok: 7 parts/.test(seven.out) && [1, 2, 3, 4, 5, 6, 7].every((i) => seven.out.includes('part ' + i + ' says hello')), seven.out);
+  t('npm run sim: with SIM_KEEP the 7 check lists stay in the folder, and an old list is cleared', kept.join() === [1, 2, 3, 4, 5, 6, 7].map((i) => 'sim-shard-' + i + '.json').join() && gate.check(gate.readDir(keep), 7).length === 0, kept.join());
+  fs.rmSync(keep, { recursive: true, force: true });
+  const before = fs.readdirSync(os.tmpdir()).filter((x) => x.startsWith('sim-parts-')).length;
+  await sideBySide('', 4);
+  t('npm run sim: without SIM_KEEP no check list is left behind', fs.readdirSync(os.tmpdir()).filter((x) => x.startsWith('sim-parts-')).length === before);
 
   console.log(fails ? '\nsimShard tests: FAIL (' + fails + ')' : '\nsimShard tests: PASS');
   process.exit(fails ? 1 : 0);

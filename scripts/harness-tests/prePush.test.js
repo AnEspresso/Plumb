@@ -14,12 +14,15 @@
  *   4. claude-run.yml tells the run to do it before git push, still denies the raw firebase command, allows npm run, and sets up
  *      Java, the emulator cache and the functions packages that npm run test:rules needs;
  *   5. npm run test:rules runs the same suite as npm run rules;
- *   6. the saved-picture step (E2 of docs/audits/2026-12-25-failure-evals.md): it is planned only when an app page, style or qa.js
+ *   6. the harness and the functions tests run the way CI runs them (audit E1): a test that loads an installed package fails
+ *      under scripts/lib/noPackages.cjs with the audit's message, a test that pushes to the real repository address is caught
+ *      in the empty repository the push address points at, and a test that cleans its git environment never reaches it;
+ *   7. the saved-picture step (E2 of docs/audits/2026-12-25-failure-evals.md): it is planned only when an app page, style or qa.js
  *      changed, runs only on a GitHub runner (anywhere else it prints skip and why), fails on a runner when Chrome is missing or a
  *      picture is past the limit, and remembers a pass by commit so the Stop hook does not pay twice;
- *   7. the secret-scan step (E8): the same gitleaks command secret-scan.yml runs, over origin/main..HEAD; a missing scanner fails on a
+ *   8. the secret-scan step (E8): the same gitleaks command secret-scan.yml runs, over origin/main..HEAD; a missing scanner fails on a
  *      runner and skips elsewhere; a key-shaped text in a commit fails, with the message that says to join the commits;
- *   8. claude-run.yml keeps puppeteer's Chrome under qa.yml's cache key, installs the gitleaks version secret-scan.yml uses against a
+ *   9. claude-run.yml keeps puppeteer's Chrome under qa.yml's cache key, installs the gitleaks version secret-scan.yml uses against a
  *      fixed checksum, and lets the run join its unpushed commits (git reset --soft origin/main, and nothing wider).
  * Pure Node, no network, no git. Run: node scripts/harness-tests/prePush.test.js
  */
@@ -27,7 +30,8 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const cp = require('child_process');
+const { spawnSync } = cp;
 const P = require('../prePush.js');
 const { cleanGitEnv } = require('../lib/cleanGitEnv.js');
 const CHROME = path.join(__dirname, '..', 'lib', 'chromePath.js');
@@ -90,7 +94,54 @@ t('npm run test:rules runs the same suite as npm run rules', pkg.scripts['test:r
 t('npm run guard (and its old name npm run prepush) runs scripts/prePush.js', pkg.scripts.guard === 'node scripts/prePush.js' && pkg.scripts.prepush === 'node scripts/prePush.js', String(pkg.scripts.guard));
 t('no script in package.json deploys or publishes rules', !Object.entries(pkg.scripts).some(([k, v]) => /deploy|publish/.test(k) || /firebase deploy|--only (firestore|storage):rules/.test(v)));
 
-// 6. The saved pictures (E2).
+// 6. Test the way CI tests: no installed packages, and no push to the real address.
+t('the harness step runs with no installed packages', P.plan([], {}).some((s) => s.harness && s.noPackages));
+t('a change under functions/ adds node functions/runtests.js with no installed packages',
+  P.plan(['functions/index.js'], {}).some((s) => cmdText(s) === 'node functions/runtests.js' && s.noPackages) && !ran(P.plan(['PLATFORM.md'], {})).includes('node functions/runtests.js'));
+t('a change under functions/ still runs the emulator check as well', ran(P.plan(['functions/index.js'], {})).includes('npm run fncheck'));
+{
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'prepush-test-'));
+  const { env, decoy } = P.noPackagesEnv({ PATH: process.env.PATH, HOME: process.env.HOME || work, NODE_OPTIONS: '--no-warnings' });
+  t('the hook is loaded with NODE_OPTIONS, beside what was already set', /--no-warnings/.test(env.NODE_OPTIONS) && /--require .*noPackages\.cjs/.test(env.NODE_OPTIONS), env.NODE_OPTIONS);
+  // Any package that is installed here (CI has none). Its name is read from the folder, so this file itself needs no package.
+  const nm = path.join(ROOT, 'node_modules');
+  const pkg = fs.existsSync(nm) ? fs.readdirSync(nm).find((n) => /^[a-z]/.test(n) && fs.existsSync(path.join(nm, n, 'package.json'))) : null;
+  if (pkg) {
+    const load = ['-e', 'require(process.argv[1])', pkg];
+    const loads = cp.spawnSync('node', load, { cwd: ROOT, env, encoding: 'utf8' });
+    t('a test that loads an installed package fails with the audit message',
+      loads.status !== 0 && loads.stderr.includes(`Cannot find module '${pkg}' (this test runs in a CI job with no installed packages)`), loads.stderr.slice(0, 300));
+    const free = Object.assign({}, process.env); delete free.NODE_OPTIONS;
+    const plain = cp.spawnSync('node', load, { cwd: ROOT, env: free, encoding: 'utf8' });
+    t('the same load works without the hook (so the hook is what refused it)', plain.status === 0, plain.stderr.slice(0, 200));
+    const child = cp.spawnSync('node', ['-e', "require('child_process').execFileSync('node',['-e','require(process.argv[1])',process.argv[1]],{stdio:'inherit'})", pkg], { cwd: ROOT, env, encoding: 'utf8' });
+    t('a program the test starts is held to it as well', child.status !== 0 && /no installed packages/.test(child.stderr), child.stderr.slice(0, 200));
+  } else console.log('skip  no installed package here, so the package-refusal check has nothing to refuse (CI has none, as intended)');
+  const fine = cp.spawnSync('node', ['-e', "require('fs');require('node:path');require('./scripts/bump.js')"], { cwd: ROOT, env, encoding: 'utf8' });
+  t('built-in modules and the repo\'s own scripts still load under the hook', fine.status === 0, fine.stderr.slice(0, 300));
+
+  // A repository with a real-looking origin, and a test that pushes without cleaning its git environment.
+  const repo = path.join(work, 'repo');
+  const git = (args, e) => cp.spawnSync('git', args, { cwd: repo, env: e || cleanGitEnv(), encoding: 'utf8' });
+  fs.mkdirSync(repo);
+  git(['init', '-q', '-b', 'claude/some-branch']);
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'x');
+  git(['add', '.']);
+  git(['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'one']);
+  const realLooking = path.join(work, 'github-real.git');
+  git(['init', '-q', '--bare', realLooking]);
+  git(['remote', 'add', 'origin', realLooking]);
+  t('nothing is in the empty repository before any test runs', P.pushedTo(decoy).length === 0);
+  const cleanPush = git(['push', 'origin', 'claude/some-branch'], cleanGitEnv());
+  t('a test that cleans its git environment reaches only its own origin, never the push address', cleanPush.status === 0 && P.pushedTo(decoy).length === 0, cleanPush.stderr);
+  const leakyPush = git(['push', 'origin', 'claude/some-branch:refs/heads/claude/leaked'], Object.assign({}, env, { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' }));
+  t('a test that pushes without cleaning lands in the empty repository, and the check sees the branch', leakyPush.status === 0 && P.pushedTo(decoy).includes('claude/leaked'), leakyPush.stderr + JSON.stringify(P.pushedTo(decoy)));
+  const armed = P.noPackagesEnv({ PATH: process.env.PATH, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'credential.helper', GIT_CONFIG_VALUE_0: 'x' }).env;
+  t('a push address is added after the git settings already armed, not over them', armed.GIT_CONFIG_COUNT === '2' && armed.GIT_CONFIG_KEY_0 === 'credential.helper' && armed.GIT_CONFIG_KEY_1 === 'remote.origin.pushurl', JSON.stringify(armed));
+  fs.rmSync(work, { recursive: true, force: true });
+}
+
+// 7. The saved pictures (E2).
 const PIC = 'Saved pictures and real-Chrome checks (node app/qa.js)';
 const picStep = (files, runner) => P.plan(files, { runner }).find((s) => s.name === PIC);
 ['plumb.html', 'plumb.css', 'plumb.js', 'p.html', 'p.css', 'p-es.js', 'tokens.css', 'qa.js'].forEach((f) => {
@@ -148,7 +199,7 @@ t('the Chrome probe waits for puppeteer\'s executablePath() (puppeteer 26 return
   /Promise\.resolve\(\)\s*\.then\(\(\) => require\('puppeteer'\)\.executablePath\(\)\)/.test(chromeSrc) && !/puppeteer'\)/.test(pre) && /lib', 'chromePath\.js/.test(pre));
 t('the Chrome probe exits 0 when Chrome is there and 3 when it is not (this computer: ' + (spawnSync('node', [CHROME]).status === 0 ? 'there' : 'missing') + ')', [0, 3].includes(spawnSync('node', [CHROME]).status));
 
-// 7. The secret scan (E8).
+// 8. The secret scan (E8).
 const scan = read('.github/workflows/secret-scan.yml');
 const SCAN = P.plan([], { base: 'origin/main' }).find((s) => s.gitleaks);
 t('the secret scan step is always planned, over origin/main..HEAD', !!SCAN && !SCAN.skip && /origin\/main\.\.HEAD/.test(SCAN.name) && SCAN.base === 'origin/main');
@@ -203,7 +254,7 @@ else {
   t('real gitleaks: after the commits are joined into one, the scan passes', joined.r.code === 0, joined.said);
 }
 
-// 8. claude-run.yml and qa.yml.
+// 9. claude-run.yml and qa.yml.
 const qa = read('.github/workflows/qa.yml');
 const qaKey = (qa.match(/key:\s*(puppeteer-\$\{\{[^}]*\}\}-\$\{\{[^}]*\}\})/) || [])[1];
 t('claude-run.yml caches puppeteer\'s Chrome under ~/.cache/puppeteer with the key qa.yml uses', !!qaKey && run.includes(qaKey) && run.includes('~/.cache/puppeteer'), String(qaKey));

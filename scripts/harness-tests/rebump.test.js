@@ -174,6 +174,35 @@ const markers = (s) => /^(<<<<<<<|=======|>>>>>>>)/m.test(s);
   t('a branch that never bumped keeps main\'s release lines and bumps nothing', m.status === 0 && out.status === 0 && /never bumped/.test(out.stdout) && verOf(r.read('app/plumb.js')) === '2.622.0 - Main thing', out.stdout + out.stderr);
 }
 
+/* ---- 5b. a branch that changes the app and never bumped must not hear "nothing to bump" (audit E6) ---- */
+{
+  const setup = () => {
+    const r = repo();
+    r.g(['switch', '-q', '-c', 'feature']);
+    r.edit('app/plumb.js', 'work B = 1', 'work B = 2'); r.commit('app work, no bump');
+    r.g(['switch', '-q', 'main']); r.doBump('2.622.0', 'Main thing'); r.commit('main');
+    r.g(['switch', '-q', 'feature']);
+    return r;
+  };
+  let r = setup();
+  const m = r.g(['merge', '--no-edit', 'main'], true);
+  let out = r.rebump([], { REBUMP_THEIRS: 'main' });
+  t('E6: an app change that never bumped exits 1, not 0', m.status === 0 && out.status === 1, out.status + ' ' + out.stdout + out.stderr);
+  t('E6: it names the file and the command to run, in the audit words', /This branch changes app\/plumb\.js but never bumped\. Run: npm run bump -- <new version> "<short subtitle>"/.test(out.stdout), out.stdout);
+  t('E6: it does not also say "nothing to bump"', !/nothing to bump/.test(out.stdout), out.stdout);
+  t('E6: the real work is still in the file, and main\'s release lines stand', r.read('app/plumb.js').includes('work B = 2') && verOf(r.read('app/plumb.js')) === '2.622.0 - Main thing');
+  r.doBump('2.623.0', 'Feature thing'); r.commit('bump');
+  out = r.rebump([], { REBUMP_THEIRS: 'main' });
+  t('E6: once the bump was made, the same branch passes', out.status === 0 && !/never bumped/.test(out.stdout) && verOf(r.read('app/plumb.js')) === '2.623.0 - Feature thing', out.stdout + out.stderr);
+  r = repo();
+  r.g(['switch', '-q', '-c', 'feature']);
+  r.write('app/sim.js', r.read('app/sim.js') + '// a sim-only check\n'); r.commit('sim only');
+  r.g(['switch', '-q', 'main']); r.doBump('2.622.0', 'Main thing'); r.commit('main');
+  r.g(['switch', '-q', 'feature']); r.g(['merge', '--no-edit', 'main'], true);
+  out = r.rebump([], { REBUMP_THEIRS: 'main' });
+  t('E6: a change only to a file no phone downloads (app/sim.js) is still nothing to bump', out.status === 0 && /nothing to bump/.test(out.stdout), out.stdout + out.stderr);
+}
+
 /* ---- 6. main still has its code inside the page (the pull request that moved it, or an older main) ---- */
 {
   const r = repo();

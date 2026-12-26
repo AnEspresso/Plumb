@@ -143,6 +143,16 @@ const decide = (labels, starts, extra) => gate.decide(Object.assign({ now: NOW, 
   code = run(env({ ISSUE_NUMBER: 'x; rm -rf /' }), mk([], {}));
   t('main: a bad issue number fails the step', code !== 0 && !calls.some((c) => /rm -rf/.test(c)));
 
+  // E5: the one reader for the parts of a brief (sectionText), used by the queue and the stack guardrail.
+  const PLAINBRIEF = 'Source plan: docs/x.md.\n\nGoal & why:\nMake the page better.\n\nFiles to touch:\n- `app/plumb.html`\n- scripts/a.js: tidy it\n\nScope & guardrails:\n- Do NOT touch `app/*` or firestore.rules.\n\nDone check:\n- A new check fails first.';
+  t('sectionText: a heading section ends at the next heading', gate.sectionText('## Goal and why\nG\n\n## Files\napp/a.js\n\n## Done check\nD', 'Files').trim() === 'app/a.js');
+  t('sectionText: a plain label section starts at the label and keeps the words after it', gate.sectionText('Files: app/a.js\n\nDone check: x', 'Files').trim() === 'app/a.js');
+  t('sectionText: a plain label section ends at the next label of ANY name (Scope & guardrails)', (() => { const f = gate.sectionText(PLAINBRIEF, 'Files'); return /app\/plumb\.html/.test(f) && /scripts\/a\.js/.test(f) && !/Do NOT touch|firestore\.rules/.test(f); })(), gate.sectionText(PLAINBRIEF, 'Files'));
+  t('sectionText: a file line with a colon ("scripts/a.js: tidy it") is not a label, so it does not end the section', /scripts\/a\.js: tidy it/.test(gate.sectionText(PLAINBRIEF, 'Files')));
+  t('sectionText: Goal and Done check are read the same way', /Make the page better/.test(gate.sectionText(PLAINBRIEF, 'Goal and why')) && /fails first/.test(gate.sectionText(PLAINBRIEF, 'Done check')));
+  t('sectionText: HTML comments are ignored, a missing part and an unknown name are empty', gate.sectionText('## Files\n<!-- app/x.js -->\n', 'Files').trim() === '' && gate.sectionText('Goal & why: x', 'Files') === '' && gate.sectionText(PLAINBRIEF, 'Nope') === '' && gate.sectionText(null, 'Files') === '');
+  t('sectionText: the same words in a sentence do not start a section', gate.sectionText('We change the files app/x.js in this one.\n\n## Goal and why\nx', 'Files') === '');
+
   t('main: the comment text never contains the issue body (nothing to inject into a later step)', (() => {
     calls.length = 0; out.length = 0;
     run(env({ ISSUE_BODY: 'IMPORTANT-BODY-TEXT $(id)' }), mk([], {}));
