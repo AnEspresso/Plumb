@@ -13,13 +13,19 @@
  *   3. the app reminders (48px, keep app/** on the branch, the sim shard) appear only for app changes;
  *   4. claude-run.yml tells the run to do it before git push, still denies the raw firebase command, allows npm run, and sets up
  *      Java, the emulator cache and the functions packages that npm run test:rules needs;
- *   5. npm run test:rules runs the same suite as npm run rules.
+ *   5. npm run test:rules runs the same suite as npm run rules;
+ *   6. the harness and the functions tests run the way CI runs them (audit E1): a test that loads an installed package fails
+ *      under scripts/lib/noPackages.cjs with the audit's message, a test that pushes to the real repository address is caught
+ *      in the empty repository the push address points at, and a test that cleans its git environment never reaches it.
  * Pure Node, no network, no git. Run: node scripts/harness-tests/prePush.test.js
  */
 'use strict';
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const cp = require('child_process');
 const P = require('../prePush.js');
+const { cleanGitEnv } = require('../lib/cleanGitEnv.js');
 
 let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label + (ok || extra === undefined ? '' : '  -> ' + extra)); if (!ok) fails++; };
@@ -78,6 +84,53 @@ const pkg = JSON.parse(read('package.json'));
 t('npm run test:rules runs the same suite as npm run rules', pkg.scripts['test:rules'] === pkg.scripts.rules && /scripts\/rules\.mjs/.test(pkg.scripts['test:rules']), String(pkg.scripts['test:rules']));
 t('npm run guard (and its old name npm run prepush) runs scripts/prePush.js', pkg.scripts.guard === 'node scripts/prePush.js' && pkg.scripts.prepush === 'node scripts/prePush.js', String(pkg.scripts.guard));
 t('no script in package.json deploys or publishes rules', !Object.entries(pkg.scripts).some(([k, v]) => /deploy|publish/.test(k) || /firebase deploy|--only (firestore|storage):rules/.test(v)));
+
+// 6. Test the way CI tests: no installed packages, and no push to the real address.
+t('the harness step runs with no installed packages', P.plan([], {}).some((s) => s.harness && s.noPackages));
+t('a change under functions/ adds node functions/runtests.js with no installed packages',
+  P.plan(['functions/index.js'], {}).some((s) => cmdText(s) === 'node functions/runtests.js' && s.noPackages) && !ran(P.plan(['PLATFORM.md'], {})).includes('node functions/runtests.js'));
+t('a change under functions/ still runs the emulator check as well', ran(P.plan(['functions/index.js'], {})).includes('npm run fncheck'));
+{
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'prepush-test-'));
+  const { env, decoy } = P.noPackagesEnv({ PATH: process.env.PATH, HOME: process.env.HOME || work, NODE_OPTIONS: '--no-warnings' });
+  t('the hook is loaded with NODE_OPTIONS, beside what was already set', /--no-warnings/.test(env.NODE_OPTIONS) && /--require .*noPackages\.cjs/.test(env.NODE_OPTIONS), env.NODE_OPTIONS);
+  // Any package that is installed here (CI has none). Its name is read from the folder, so this file itself needs no package.
+  const nm = path.join(ROOT, 'node_modules');
+  const pkg = fs.existsSync(nm) ? fs.readdirSync(nm).find((n) => /^[a-z]/.test(n) && fs.existsSync(path.join(nm, n, 'package.json'))) : null;
+  if (pkg) {
+    const load = ['-e', 'require(process.argv[1])', pkg];
+    const loads = cp.spawnSync('node', load, { cwd: ROOT, env, encoding: 'utf8' });
+    t('a test that loads an installed package fails with the audit message',
+      loads.status !== 0 && loads.stderr.includes(`Cannot find module '${pkg}' (this test runs in a CI job with no installed packages)`), loads.stderr.slice(0, 300));
+    const free = Object.assign({}, process.env); delete free.NODE_OPTIONS;
+    const plain = cp.spawnSync('node', load, { cwd: ROOT, env: free, encoding: 'utf8' });
+    t('the same load works without the hook (so the hook is what refused it)', plain.status === 0, plain.stderr.slice(0, 200));
+    const child = cp.spawnSync('node', ['-e', "require('child_process').execFileSync('node',['-e','require(process.argv[1])',process.argv[1]],{stdio:'inherit'})", pkg], { cwd: ROOT, env, encoding: 'utf8' });
+    t('a program the test starts is held to it as well', child.status !== 0 && /no installed packages/.test(child.stderr), child.stderr.slice(0, 200));
+  } else console.log('skip  no installed package here, so the package-refusal check has nothing to refuse (CI has none, as intended)');
+  const fine = cp.spawnSync('node', ['-e', "require('fs');require('node:path');require('./scripts/bump.js')"], { cwd: ROOT, env, encoding: 'utf8' });
+  t('built-in modules and the repo\'s own scripts still load under the hook', fine.status === 0, fine.stderr.slice(0, 300));
+
+  // A repository with a real-looking origin, and a test that pushes without cleaning its git environment.
+  const repo = path.join(work, 'repo');
+  const git = (args, e) => cp.spawnSync('git', args, { cwd: repo, env: e || cleanGitEnv(), encoding: 'utf8' });
+  fs.mkdirSync(repo);
+  git(['init', '-q', '-b', 'claude/some-branch']);
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'x');
+  git(['add', '.']);
+  git(['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'one']);
+  const realLooking = path.join(work, 'github-real.git');
+  git(['init', '-q', '--bare', realLooking]);
+  git(['remote', 'add', 'origin', realLooking]);
+  t('nothing is in the empty repository before any test runs', P.pushedTo(decoy).length === 0);
+  const cleanPush = git(['push', 'origin', 'claude/some-branch'], cleanGitEnv());
+  t('a test that cleans its git environment reaches only its own origin, never the push address', cleanPush.status === 0 && P.pushedTo(decoy).length === 0, cleanPush.stderr);
+  const leakyPush = git(['push', 'origin', 'claude/some-branch:refs/heads/claude/leaked'], Object.assign({}, env, { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' }));
+  t('a test that pushes without cleaning lands in the empty repository, and the check sees the branch', leakyPush.status === 0 && P.pushedTo(decoy).includes('claude/leaked'), leakyPush.stderr + JSON.stringify(P.pushedTo(decoy)));
+  const armed = P.noPackagesEnv({ PATH: process.env.PATH, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'credential.helper', GIT_CONFIG_VALUE_0: 'x' }).env;
+  t('a push address is added after the git settings already armed, not over them', armed.GIT_CONFIG_COUNT === '2' && armed.GIT_CONFIG_KEY_0 === 'credential.helper' && armed.GIT_CONFIG_KEY_1 === 'remote.origin.pushurl', JSON.stringify(armed));
+  fs.rmSync(work, { recursive: true, force: true });
+}
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

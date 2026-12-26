@@ -389,7 +389,7 @@ async function startForm(env, d, api, repo, ledgers) {
     if (!why) {
       const p = planner.plan({ number, title: issue.title, body: issue.body, labels: issue.labels });
       base.model = p.model; base.effort = p.effort;
-      const filesPart = (String(issue.body || '').split(/^#{1,6}\s+/m).find((x) => /^files?\b/i.test(x)) || '');
+      const filesPart = gate.sectionText(issue.body, 'Files');
       base.kind = /(^|[\s`'"(,])app\//.test(filesPart) ? 'app' : 'other';
       const solo = standaloneWhy(issue); if (solo) base.standalone = solo;
       prompts[number] = filesPart;

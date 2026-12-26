@@ -241,6 +241,14 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   t('B21b the dispatch token is never printed', !logs21.join('\n').includes(SECRET) && !JSON.stringify(w.calls).includes(SECRET));
   t('B21c the dispatch token replaces GH_TOKEN for that one call only; unset it and GH_TOKEN stays', q.ghEnv({ GH_TOKEN: 'job', X: '1' }, 'narrow').GH_TOKEN === 'narrow' && q.ghEnv({ GH_TOKEN: 'job', X: '1' }, 'narrow').X === '1' && q.ghEnv({ GH_TOKEN: 'job' }, '').GH_TOKEN === 'job' && q.ghEnv({ GH_TOKEN: 'job' }, undefined).GH_TOKEN === 'job');
 
+  /* ---- E5: a brief written with plain label lines is read like one with headings ---- */
+  const labelBrief = (files, scope) => `Goal & why:\nMake it better for the builder.\n\nFiles to touch:\n${files}\n\n${scope ? 'Scope & guardrails:\n' + scope + '\n\n' : ''}Done check:\n- A new check fails before and passes after.`;
+  w = world(); w.addIssue(201, { body: labelBrief('- `app/plumb.html`', '- Keep it small.') }); w.addIssue(202, { body: labelBrief('- scripts/x.js', '- Do NOT touch `app/*`, sw.js or any app version.') }); w.addIssue(203, { body: labelBrief('- `firestore.rules`') });
+  r = await go(w, ENV({ ITEMS: '201, 202, 203', MODE: 'plan only' }));
+  t('B22 a plain-label brief naming app/ is an app item', /issue 201 [^\n]*high, app item \(stacks on the one before it\)/.test(r.text), r.text);
+  t('B22b "Do NOT touch app/" in a later label line is not read as app work', /issue 202 [^\n]*not an app item/.test(r.text), r.text);
+  t('B22c a plain-label brief naming firestore.rules stands alone', /issue 203 [^\n]*standalone, starts from main: It changes the Firestore or Storage rules/.test(r.text), r.text);
+
   console.log(fails ? `\nclaudeQueueRun: FAIL (${fails})` : '\nclaudeQueueRun: PASS');
   process.exit(fails ? 1 : 0);
 })();
