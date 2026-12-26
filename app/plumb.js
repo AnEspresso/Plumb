@@ -1133,16 +1133,17 @@ function idbDown(){return Object.assign(new Error('The photo store is not open')
 function idb(){const p=new Promise((res,rej)=>{let r;try{r=indexedDB.open('plumb-photos',2);}catch(e){rej(e);return;}
   r.onupgradeneeded=e=>{const d=e.target.result;if(!d.objectStoreNames.contains('photos'))d.createObjectStore('photos');if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs');};
   r.onsuccess=e=>{const d=e.target.result;
-    if(db&&db!==d){try{d.close();}catch(x){}res(db);return;}                      // another open got there first: keep that one
+    if(db&&db!==d){idbClose(d);res(db);return;}                                   // another open got there first: keep that one
     d.onclose=()=>{if(db===d)db=null;};                                            // closed by the browser: the next use opens it again
-    d.onversionchange=()=>{try{d.close();}catch(x){}if(db===d)db=null;};          // a newer copy of the app needs it: let it go
+    d.onversionchange=()=>{idbClose(d);if(db===d)db=null;};                       // a newer copy of the app needs it: let it go
     db=d;res(d);};
   r.onerror=()=>rej(r.error||idbDown());});
   _idbP=p;_idbAt=Date.now();
   const done=()=>{if(_idbP===p)_idbP=null;};
-  p.then(()=>{done();if(_idbWant){_idbWant=false;setTimeout(()=>{try{if(typeof CloudFiles!=='undefined')CloudFiles.flush();}catch(e){}},0);}},done);
+  p.then(()=>{done();if(_idbWant){_idbWant=false;setTimeout(()=>{Promise.resolve().then(()=>CloudFiles.flush()).catch(e=>trapError('caught',e&&e.message,'idb wake'));},0);}},done);
   return p;}
-function idbNow(){if(db)return db;_idbWant=true;if(!_idbP||Date.now()-_idbAt>IDB_STALE){try{idb();}catch(e){}}return null;}
+function idbNow(){if(db)return db;_idbWant=true;if(!_idbP||Date.now()-_idbAt>IDB_STALE)idb();return null;}   /* idb never throws: a failed open is its own rejection */
+function idbClose(d){try{d.close();}catch(e){trapError('caught',e&&e.message,'idbClose');}}
 /* a transaction on the open store; a connection that was closed with no word (InvalidStateError) is let go and opened again */
 function idbTx(n,m){const d=idbNow();if(!d)throw idbDown();
   try{return d.transaction(n,m);}catch(e){if(e&&e.name==='InvalidStateError'){if(db===d)db=null;idbNow();throw idbDown();}throw e;}}
