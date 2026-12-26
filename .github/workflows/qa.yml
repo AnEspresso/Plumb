@@ -299,11 +299,12 @@ jobs:
     #   3. live sw.js cache tag == live app version, and the plumb.js the page asks for is that version (no half-uploaded batch)
     #   4. key pages answer 200                        (nothing missing)
     # Main only: on a branch push live is still the previous release, so this
-    # could never pass before merge.
+    # could never pass before merge. It uses nothing QA made and waits by itself for
+    # the new version, so it does not wait for the QA run (win 4 of
+    # docs/audits/2026-12-25-compute-and-wait-wins.md) and it also runs when QA is red.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: ritual
     steps:
       - uses: actions/checkout@v5
       - name: Wait for Pages, then verify the live site
