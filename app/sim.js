@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.722.0 - Home list stops redrawing every few seconds when nothing changed';
+const SIM_VERSION='2.723.0 - Crew links stop going back to old dates when the app opens';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -13700,9 +13700,13 @@ await (async function(){
   Object.defineProperty(w9.navigator,'onLine',{configurable:true,get:()=>!!w9.__F.net});
   $9("clearTimeout(Sync._retryT);clearInterval(_pkTick);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
   /* ── a stand-in packets collection with the server's say (firestore.rules #460): only its maker updates a packet, not once it has run out ── */
-  $9(`window.__P={docs:{},log:[],subs:{},gets:[],refuse:null};
-    _pkDb=function(){return {collection:function(c){return {doc:function(id){var no=function(){return Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});};
-      return {get:function(){__P.gets.push(id);var d=__P.docs[id];return d&&d.expires>Date.now()?Promise.resolve({exists:true,data:function(){return JSON.parse(JSON.stringify(d));}}):Promise.reject(no());},
+  /* F2 (#561): a builder phone writes a link in a transaction that reads it first; those reads are __P.txGets, not the sweep's __P.gets */
+  $9(`window.__P={docs:{},log:[],subs:{},gets:[],txGets:[],refuse:null};
+    _pkDb=function(){return {runTransaction:function(fn){var ups=[];return Promise.resolve(fn({get:function(r){__P.txGets.push(r.id);var d=__P.docs[r.id];
+        return d&&d.expires>Date.now()?Promise.resolve({exists:true,data:function(){return JSON.parse(JSON.stringify(d));}}):Promise.reject(Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'}));},
+        update:function(r,d){ups.push(function(){return r.update(d);});}})).then(function(v){return ups.reduce(function(a,f){return a.then(f);},Promise.resolve()).then(function(){return v;});});},
+      collection:function(c){return {doc:function(id){var no=function(){return Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});};
+      return {id:id,get:function(){__P.gets.push(id);var d=__P.docs[id];return d&&d.expires>Date.now()?Promise.resolve({exists:true,data:function(){return JSON.parse(JSON.stringify(d));}}):Promise.reject(no());},
         onSnapshot:function(h){__P.subs[id]=h;return function(){delete __P.subs[id];};},
         set:function(d){__P.log.push({op:'set',id:id,d:JSON.parse(JSON.stringify(d))});__P.docs[id]=JSON.parse(JSON.stringify(d));return Promise.resolve();},
         update:function(d){__P.log.push({op:'update',id:id,d:JSON.parse(JSON.stringify(d))});var o=__P.docs[id];
@@ -13716,7 +13720,7 @@ await (async function(){
     items,bookings,logs:[],selections:[],payments:[],mailReview:[],costs:[],docs:[],invites:[],invoices:[],draws:[]});
   const bk=(id,o)=>Object.assign({id,subName:'Clearwater Plumbing',trade:'plumb',start:now-40*DAY,end:now-38*DAY,status:'confirmed',note:''},o||{});
   const local=(items,bookings,sess)=>$9(`(function(){Sync.mode=null;Sync.on=false;Sync.db=null;state.projects=[${JSON.stringify(house(items,bookings))}];state.activeId='h9';state.showSamples=true;state.session=${JSON.stringify(sess||B)};
-    __P.docs={};__P.log=[];__P.gets=[];__P.subs={};_pkSubs={};_pkSeen={};_pkPubLast={};_pkSweepAt=0;__toasts.length=0;return true;})()`);
+    __P.docs={};__P.log=[];__P.gets=[];__P.txGets=[];__P.subs={};_pkSubs={};_pkSeen={};_pkPubLast={};_pkSrv={};_pkPubBusy={};_pkSweepAt=0;__toasts.length=0;return true;})()`);
   const item=id=>J(`P().items.find(function(x){return String(x.id)==='${id}';})||null`);
   const snap=(i,fresh)=>J(`packetSnapshot(P(),P().bookings[${i||0}],${!!fresh})`);
   const back={state:'back',at:now-DAY,by:'Dean Walsh',note:'Caulk line is wavy',photos:[],left:[]};
@@ -13761,6 +13765,20 @@ await (async function(){
     t('#461 publish: a standing link nobody has changed is renewed before it runs out',(J('__P.docs.pkA.expires')-Date.now())/DAY>300,(J('__P.docs.pkA.expires')-Date.now())/DAY);
     $9("__P.log=[];pkPublishOne(P(),P().bookings[0],__P.docs.pkA,false);true");await sleep(10);
     t('#461 publish: and not again on the next look',J('__P.log.length')===0,JSON.stringify(J('__P.log')).slice(0,120));
+    /* F2 (#561): the first look compares with the server's copy, whatever order it lists the fields in */
+    const look=async(g)=>{$9("__P.log=[];_pkPubLast={};_pkSrv={};pkPublishOne(P(),P().bookings[0],"+g+",false);true");await sleep(10);};
+    await look("(function(){var r=function(x){return Array.isArray(x)?x.map(r):(x&&typeof x==='object')?Object.keys(x).reverse().reduce(function(o,k){o[k]=r(x[k]);return o;},{}):x;};return r(__P.docs.pkA);})()");
+    t('F2: a server copy with its fields in another order is not a change',J('__P.log.length')===0,JSON.stringify(J('__P.log')).slice(0,160));
+    $9("__P.docs.pkA.work={fp:'f',ack:{at:5}};true");await look("JSON.parse(JSON.stringify(__P.docs.pkA))");
+    t('F2: a sign-off the crew made on its own link is not a reason to write over it',J('__P.log.length')===0&&J('__P.docs.pkA.work.ack.at')===5,JSON.stringify(J('__P.log')).slice(0,160));
+    $9("__P.docs.pkA.work={};P().packetWork={plumb:{fp:tradeSpecFingerprint(P(),'plumb'),ack:{at:7,by:'Clearwater Plumbing'}}};true");await look("JSON.parse(JSON.stringify(__P.docs.pkA))");
+    t('F2: a sign-off the house has and the link does not goes up',J('__P.log.length')===1&&J('__P.docs.pkA.work.ack.at')===7,JSON.stringify(J('__P.log')).slice(0,160));
+    $9("P().packetWork={};__P.docs.pkA.work={};true");
+    $9("__P.docs.pkA.expires=Date.now()-1;__P.txGets=[];__P.log=[];_pkPubLast={};_pkSrv={};P().bookings[0].note='Use the side door';pkPublishOne(P(),P().bookings[0],null,false);true");await sleep(10);
+    $9("pkPublishOne(P(),P().bookings[0],null,false);true");await sleep(10);
+    t('F2: a link that ran out is asked once, not at every look',J('__P.txGets.length')===1&&J('__P.log.length')===0,JSON.stringify(J('__P.txGets')));
+    $9("__P.docs.pkA.expires=Date.now()+300*864e5;P().items.forEach(function(i){i.status='done';});true");await look("null");
+    t('F2: closing the last open item ends the link sooner, as before',J('__P.log.length')===1&&'expires' in J('__P.log[0].d')&&(J('__P.docs.pkA.expires')-Date.now())/DAY<8,JSON.stringify(J('__P.log')).slice(0,160));
   });
 
   /* ── 3 · Share this trade's list ── */
@@ -14649,16 +14667,16 @@ await (async function(){
   /* the packets collection, as the SDK and the published rules treat it: a read with no signal gives the last copy this phone had,
      a plain update waits in the phone's queue and lands when the signal is back, a transaction is refused at once */
   const PACKETS=`(function(){var F=__F,no=function(){return Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});},off=function(){return Object.assign(new Error('Failed to get document because the client is offline.'),{code:'unavailable'});};
-    F.pk={seen:{},L:[],ups:0,gets:0};var cl=function(x){return JSON.parse(JSON.stringify(x));};
+    F.pk={seen:{},L:[],ups:0,gets:0,W:[],landed:[]};var cl=function(x){return JSON.parse(JSON.stringify(x));};   /* F2 (#561): W every link write the phone starts (tx: as a transaction), landed what reached the server */
     var snap=function(id){var d=F.net?F.packets[id]:F.pk.seen[id];if(F.net&&d)F.pk.seen[id]=cl(d);return {exists:!!d,data:function(){return cl(d);}};};
-    var land=function(id,d){return new Promise(function(res,rej){if(d.q)F.pk.ups++;if(F.refusePk||!F.packets[id])return rej(no());Object.assign(F.packets[id],cl(d));F.pkSay(id);if(F.lostPk){F.lostPk=0;return rej(off());}res();});};
+    var land=function(id,d){return new Promise(function(res,rej){if(d.q)F.pk.ups++;if(F.refusePk||!F.packets[id])return rej(no());F.pk.landed.push({id:id,d:cl(d)});Object.assign(F.packets[id],cl(d));F.pkSay(id);if(F.lostPk){F.lostPk=0;return rej(off());}res();});};
     F.pkSay=function(id){F.pk.L.forEach(function(l){if(l.id===id&&F.net)setTimeout(function(){l.h(snap(id));},0);});};
     var oc=F.db.collection,ot=F.db.runTransaction;
     F.db.collection=function(n){if(n!=='packets')return oc.call(F.db,n);return {doc:function(id){return {
       get:function(o){F.pk.gets++;if(!F.net)return (o&&o.source==='server')||!F.pk.seen[id]?Promise.reject(off()):Promise.resolve(snap(id));if(F.silent)return new Promise(function(r){F.hung.push(function(){r(snap(id));});});return Promise.resolve(snap(id));},
       _txGet:function(){return F.net?this.get():Promise.reject(off());},
-      update:function(d){if(!F.net||F.silent)return new Promise(function(a,b){F.held.push(function(){land(id,d).then(a,b);});});return land(id,d);},
-      _txUpdate:function(d){return F.net?land(id,d):Promise.reject(off());},
+      update:function(d){F.pk.W.push({id:id,tx:false,d:cl(d)});if(!F.net||F.silent)return new Promise(function(a,b){F.held.push(function(){land(id,d).then(a,b);});});return land(id,d);},
+      _txUpdate:function(d){F.pk.W.push({id:id,tx:true,d:cl(d)});return F.net?land(id,d):Promise.reject(off());},
       onSnapshot:function(h){var l={id:id,h:h};F.pk.L.push(l);if(F.net)setTimeout(function(){h(snap(id));},0);return function(){F.pk.L=F.pk.L.filter(function(x){return x!==l;});};}};}};};
     F.db.runTransaction=function(fn){var ps=[],mine=false;return ot.call(F.db,function(tx){return fn({get:function(r){if(!r._txGet)return tx.get(r);mine=true;return r._txGet();},set:tx.set,update:function(r,d){ps.push(function(){return r._txUpdate(d);});}});})
       .then(function(v){return ps.reduce(function(a,f){return a.then(f);},Promise.resolve()).then(function(){return v;});});};
@@ -14670,14 +14688,17 @@ await (async function(){
     return true;})()`;
   const server=()=>({srv:{},packets:{},phones:{}});let day=0;
   /* open the app on a phone. A phone opened before comes back through load(), which is where the filling in happened */
-  const open=async(sv,who)=>{Object.keys(sv.srv).forEach(k=>{sv.srv[k]=byName(sv.srv[k]);});Object.keys(sv.packets).forEach(k=>{sv.packets[k]=byName(sv.packets[k]);});
+  /* o.offline: the phone opens with no signal (__F.online() brings it back); o.first: app code run right after the app opens */
+  const open=async(sv,who,o)=>{Object.keys(sv.srv).forEach(k=>{sv.srv[k]=byName(sv.srv[k]);});Object.keys(sv.packets).forEach(k=>{sv.packets[k]=byName(sv.packets[k]);});
     const w=clock.boot({start:T0+(day++)*60000});await clock.run(w,1500);const $p=c=>w.$eval(c);const was=sv.phones[who.key];
     w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:who.uid}));
     $p(NET);w.__F.srv=sv.srv;w.__F.packets=sv.packets;$p(PACKETS);
     Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>w.__F.os!==undefined?!!w.__F.os:!!w.__F.net});
     $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};true");
     if(was)w.__F.phones[who.key]=was;
+    if(o&&o.offline)$p('__F.net=false;true');
     $p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)});localStorage.setItem(storeKey(),JSON.stringify(state));load();true`);
+    if(o&&o.first)$p(o.first);
     await clock.run(w,3000);$p('if(state.projects.length)state.activeId=state.projects[0].id;syncOnResume();true');await clock.run(w,6000);   /* the app back on screen sends whatever this phone thinks it changed */
     return {w,$:$p,J:c=>JSON.parse($p('JSON.stringify('+c+')')===undefined?'null':$p('JSON.stringify('+c+')')),run:ms=>clock.run(w,ms),
       close:()=>{$p('__F.park();true');sv.phones[who.key]=w.__F.phones[who.key];w.close();}};};
@@ -14735,6 +14756,50 @@ await (async function(){
       &&['status','start','end','note','t'].every(k=>one({resp:Object.assign({},R,{[k]:k==='status'?'confirmed':k==='note'?'other':1}),q:Q},B))&&['text','t','a'].every(k=>one({resp:R,q:[Object.assign({},Q[0],{[k]:k==='t'?2:'z'})]},B))&&one({resp:null,q:Q},B)&&one({resp:R,q:Q.concat([{text:'b',t:2}])},B));
     for(const s of [HO,SUB])t('an answer never changes the booking from a '+s.sess.role+' phone',a.J(`(function(){var was=state.session;state.session=${JSON.stringify(s.sess)};var p=state.projects[0],b=p.bookings[0],o=JSON.stringify(p);_pkStamp(p,b,{resp:{status:'change',start:1,end:2,t:99},q:[]});state.session=was;return JSON.stringify(p)===o;})()`));
     a.close();
+  });
+
+  /* F2 (#561): opening the app never rewrites a crew link from the phone's own copy. A link waits until its house has caught up,
+     is compared with the server's copy, and is written only when something a crew sees is different, as a transaction. */
+  await group('F2 crew links at open',async()=>{
+    /* the app as it opens for real: connecting logs an event (Sync.init, which the fake skips), and that save is what started the rewrite */
+    const go=(sv,who,o)=>open(sv,who,Object.assign({},o,{first:"logEvent('syncConnected','live');"+((o&&o.first)||'true')}));
+    const W=ph=>ph.J('__F.pk.W'),S=w=>JSON.stringify(w.map(x=>[x.tx?'tx':'plain',x.d.start,x.d.note,x.d.lastChange])).slice(0,300);
+    /* A. nothing changed */
+    let sv=answered(),a=await go(sv,DEAN);await a.run(20000);
+    t('F2: a link missing what the crew needs is filled in on the first open',sv.packets.pkA.start===dayAt(10)&&sv.packets.pkA.site==='9 Birch Ct',JSON.stringify(sv.packets.pkA).slice(0,200));
+    a.close();a=await go(sv,DEAN);await a.run(20000);
+    t('F2: a real change on the next open still goes onto the link (the phone filled in the permits)',W(a).length===1&&/Plumbing Permit/.test(JSON.stringify(sv.packets.pkA.ctx)),S(W(a)));
+    a.close();a=await go(sv,DEAN);await a.run(30000);
+    t('F2: reopen with nothing changed writes the crew link 0 times',W(a).length===0,S(W(a)));a.close();
+    a=await go(sv,DEAN,{offline:true});await a.run(5000);const offW=W(a).length;a.$("__F.online();window.dispatchEvent(new Event('online'));true");await a.run(30000);
+    t('F2: reopen with no signal, then signal back: still 0 link writes, none waiting',offW===0&&W(a).length===0,offW+' '+S(W(a)));a.close();
+    /* B. the office moved the job; this phone opens with its older copy */
+    const settled=async()=>{const v=answered();for(let i=0;i<2;i++){const x=await go(v,DEAN);await x.run(20000);x.close();}return v;};
+    sv=await settled();
+    const OFFICE={key:'O',uid:'uDean',sess:DEAN.sess};let o=await go(sv,OFFICE);await o.run(5000);
+    o.$(`updateBooking(state.projects[0],'b1',{start:${dayAt(40)},end:${dayAt(42)}});true`);await o.run(20000);
+    t('F2: the office computer moved the job and its crew link',sv.srv.h1.colls.bk.b1.data.start===dayAt(40)&&sv.packets.pkA.start===dayAt(40),JSON.stringify([sv.srv.h1.colls.bk.b1.data.start,sv.packets.pkA.start]));o.close();
+    a=await go(sv,DEAN,{offline:true});await a.run(3000);const offB=W(a).length;
+    a.$("__F.online();window.dispatchEvent(new Event('online'));true");await a.run(30000);
+    const old=a.J('__F.pk.landed').filter(x=>x.d.start===dayAt(10));
+    t('F2: a phone opened with an older copy and no signal has no link write waiting',offB===0,S(W(a)));
+    t('F2: when it catches up the link keeps the newer date, and the old one never reached the server',sv.packets.pkA.start===dayAt(40)&&sv.packets.pkA.end===dayAt(42)&&old.length===0&&booking(a).start===dayAt(40),JSON.stringify([sv.packets.pkA.start,old.length,booking(a).start]));
+    t('F2: and it writes nothing, so no false Dates changed',W(a).length===0,S(W(a)));a.close();
+    /* C. an edit made with no signal, the app closed before the signal returns */
+    sv=await settled();a=await go(sv,DEAN);await a.run(20000);
+    a.$("__F.pk.W=[];__F.offline();updateBooking(state.projects[0],'b1',{note:'Bring the long ladder'});true");await a.run(5000);const offC=W(a).length;a.close();
+    a=await go(sv,DEAN);await a.run(30000);
+    t('F2: an edit made with no signal never waits in a link write',offC===0,offC);
+    t('F2: it reaches the crew link once the app is opened with signal, once, as a transaction',sv.packets.pkA.note==='Bring the long ladder'&&W(a).length===1&&W(a)[0].tx&&sv.packets.pkA.lastChange==='Note updated',S(W(a))+' '+sv.packets.pkA.note);
+    t('F2: a note change leaves the end of the link alone',!('expires' in W(a)[0].d),JSON.stringify(W(a)[0]&&W(a)[0].d.expires));a.close();
+    /* D. an edit made just after opening */
+    a=await go(sv,DEAN,{first:"updateBooking(state.projects[0],'b1',{note:'Gate is on the north side'});true"});await a.run(20000);
+    t('F2: an edit made just after opening reaches the crew link',sv.packets.pkA.note==='Gate is on the north side'&&W(a).length>=1&&W(a).every(x=>x.tx),S(W(a))+' '+sv.packets.pkA.note);
+    /* E. one bar: the write goes now or not at all, never into the phone's queue to land later */
+    a.$("__F.pk.W=[];__F.silent=true;updateBooking(state.projects[0],'b1',{start:"+dayAt(20)+",end:"+dayAt(22)+"});true");await a.run(30000);
+    t('F2: on one bar a link write never waits in the phone’s queue',W(a).length===0,S(W(a)));
+    a.$("__F.online();window.dispatchEvent(new Event('online'));true");await a.run(30000);
+    t('F2: when the signal is back the new dates reach the link once, with a new end',sv.packets.pkA.start===dayAt(20)&&W(a).length===1&&W(a)[0].tx&&'expires' in W(a)[0].d&&sv.packets.pkA.lastChange==='Dates changed',S(W(a)));a.close();
   });
 
   /* 3. two builder phones and one booking */
