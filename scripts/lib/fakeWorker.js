@@ -38,8 +38,8 @@ function worker(saved, net, opts) {
   vm.runInContext(fs.readFileSync(SW, 'utf8'), ctx);
   return { store, installedFresh: fresh, updates: () => updates,
     install: async () => { let p; on.install({ waitUntil: (x) => { p = x; } }); await p; return added; },
-    behind: async () => { await Promise.all(behind.splice(0)); await new Promise((d) => setImmediate(d)); },
-    get: async (u, mode) => { let p; on.fetch({ request: { url: page(u), method: 'GET', mode: mode || 'no-cors' }, respondWith: (x) => { p = x; }, waitUntil: (x) => { behind.push(Promise.resolve(x).catch(() => {})); } }); const r = await p.catch((e) => res('network error: ' + e.message, 599)); await new Promise((d) => setImmediate(d)); return r; } };
+    behind: async () => { const done = await Promise.allSettled(behind.splice(0)); await new Promise((d) => setImmediate(d)); return done; },
+    get: async (u, mode) => { let p; on.fetch({ request: { url: page(u), method: 'GET', mode: mode || 'no-cors' }, respondWith: (x) => { p = x; }, waitUntil: (x) => { behind.push(Promise.resolve(x)); } }); const r = await p.catch((e) => res('network error: ' + e.message, 599)); await new Promise((d) => setImmediate(d)); return r; } };
 }
 const offline = () => { throw new Error('no signal'); };
 
