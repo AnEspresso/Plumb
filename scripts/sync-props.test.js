@@ -24,7 +24,7 @@
    Real app bugs these properties found on main are listed in KNOWN below (none now: K1, K2, K3 and K4 are fixed and
    their checks are back in the main property): each run replays them, says so, and fails on purpose once one is fixed, so the
    entry is removed and its check goes back into the main property.
-   1,000 sequences take about 12 minutes (npm run props:sync). Not in CI yet (it needs a workflow step, a separate PR).
+   1,000 sequences take several minutes (npm run props:sync). CI runs them nightly (money.yml, job sync-props).
 
    When a property fails, fast-check shrinks the sequence to a short one and prints it with the seed to replay it:
      PROPS_RUNS=200 PROPS_SEED=123 node scripts/sync-props.test.js

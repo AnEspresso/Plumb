@@ -91,6 +91,7 @@ jobs:
           SIM_KEEP: ${{ runner.temp }}/sim-labels
         run: npm run sim
 
+      # overwrite: a re-run replaces the first try's lists, so the gate judges the newest attempt.
       - name: Keep the parts' check lists for the gate
         if: always()
         uses: actions/upload-artifact@v5
