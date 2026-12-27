@@ -17,6 +17,9 @@
  *   checks    a check workflow completed on a claude/ branch: once every check on the head commit is done
  *             (or one failed), "Ready to approve" or "Checks failed". A marker comment on the pull request,
  *             written only after the push was accepted, keeps it to one push per commit and verdict.
+ *   fix/      a check workflow completed on a fix/ branch (a run outside GitHub): once the checks reach pass or fail, the
+ *             coordinator is woken with the pull request number, title and verdict ONLY, once per commit and verdict (the same
+ *             marker comments). No phone push unless that wake is refused.
  *   merged    "Claude auto-merge" completed: "Merged" (low) for a claude/ pull request it merged.
  *   sweep     hourly (schedule): "Claude is idle" (the only sender, 20 quiet minutes, see idlePush) and what the paths
  *             above missed. A run end whose notify run did not
@@ -742,6 +745,33 @@ async function notify(env, deps) {
     await idleCheck(null, { wake: true });
   }
 
+  /* A fix/ pull request: a run outside GitHub reports as soon as it ends, usually before the checks do, so GitHub says when
+   * they finish. The body is number, title and verdict and nothing else: no branch, files, body or summary. Drafts count,
+   * because nothing else reports them. The old ping marker goes with ours, so the box sweep does not ping again. */
+  async function fixChecks(pr, sha) {
+    const runs = a.checkRuns(sha);
+    if (!runs) { d.log(`#${pr.number}: could not read the checks`); res.code = 1; return; }
+    const verdict = checksOf(runs);
+    if (verdict !== 'pass' && verdict !== 'fail') { d.log(`#${pr.number}: checks ${verdict}, nothing to send yet`); return; }
+    const mark = MARKER(sha, verdict);
+    if (a.comments(pr.number).some((c) => String(c && c.body || '').includes(mark))) { d.log(`#${pr.number}: already sent (checks ${verdict})`); return; }
+    const body = { number: pr.number, title: cut(pr.title, 200), checks: verdict };
+    const rec = { status: 'checks', item: `#${pr.number}`, body, sent: false };
+    res.wakes.push(rec);
+    if (dry) { d.log(`wake: checks ${verdict} (would send) ${JSON.stringify(body)}`); return; }
+    const r = await d.webhook(body);
+    if (r && r.ok) {
+      rec.sent = true;
+      d.log(`wake: checks ${verdict} on #${pr.number} sent to the coordinator (HTTP ${r.code})`);
+      try { a.comment(pr.number, `${mark}\n${ping.MARKER(sha)}\nCoordinator woken (checks ${verdict}).`); } catch (e) { d.log(`#${pr.number}: sent, but the marker comment could not be written, so it may be sent again`); }
+      return;
+    }
+    const why = r && r.code ? 'HTTP ' + r.code : (r && r.why) || 'unknown';
+    res.code = 1;
+    d.log(`wake: checks ${verdict} on #${pr.number} NOT delivered to the coordinator (${why}); the phone is told and the job turns red`);
+    await deliver({ title: `Coordinator wake failed: #${pr.number}`, message: `The checks on #${pr.number} ended (${verdict}) and the coordinator bot was not told (${why}).`, level: HIGH, click: pr.url, tags: ['warning'] }, 'wake_failed');
+  }
+
   /* ---- long runs: the digest, "started", "stalled" ---- */
   const hasMarker = (n, marker) => a.comments(n).some((c) => String(c && c.body || '').includes(marker));
   const writeMarker = (n, text) => { if (dry) return; try { a.issueComment(n, text); } catch (e) { d.log(`#${n}: sent, but the marker comment could not be written, so it may be sent again`); } };
@@ -847,11 +877,13 @@ async function notify(env, deps) {
     } else {
       const branch = env.WF_HEAD_BRANCH || '';
       const sha = env.WF_HEAD_SHA || '';
-      if (!/^claude\//.test(branch) || !BRANCH_OK.test(branch) || !SHA_OK.test(sha)) { d.log('not a claude/ branch commit; nothing to report'); return res; }
+      const fix = /^fix\//.test(branch);
+      if (!(fix || /^claude\//.test(branch)) || !BRANCH_OK.test(branch) || !SHA_OK.test(sha)) { d.log('not a claude/ or fix/ branch commit; nothing to report'); return res; }
       const pr = a.prForBranch(branch, 'open');
-      if (!pr) { d.log(`${branch}: no open pull request; nothing to report`); return res; }
+      if (!pr) { d.log(`${fix ? 'a fix/ branch' : branch}: no open pull request; nothing to report`); return res; }
       if (pr.headRefOid !== sha) { d.log(`#${pr.number}: these checks are for an older commit; nothing to report`); return res; }
-      await checksFor(pr, sha, false);
+      if (fix) await fixChecks(pr, sha);
+      else await checksFor(pr, sha, false);
     }
   } else if (event === 'schedule' || mode === 'sweep' || mode === 'sweep-dry') {
     await sweep();

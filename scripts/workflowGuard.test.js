@@ -685,6 +685,13 @@ function checkClaudeNotify(src, amSrc) {
   if (evalActionsExpr(jobIf, { name: 'Claude run', conclusion: 'skipped' }) === false) problems.push('the job if: does not start for a Claude run that was skipped');
   if (evalActionsExpr(jobIf, { name: 'Claude run label', ref: 'refs/heads/other' }) === true) problems.push('the job if: starts off main');
   if (evalActionsExpr(jobIf, { name: 'Some other workflow', branch: 'main' }) === true) problems.push('the job if: starts for a workflow that is neither a Claude workflow nor a check on a claude/ branch');
+  // A check on a claude/ or fix/ branch of this repository starts the notifier; a fork's branch and any other branch do not.
+  ['claude/', 'fix/'].forEach((prefix) => {
+    const check = { name: 'Workflow guard', branch: prefix + 'x' };
+    if (evalActionsExpr(jobIf, check) !== true) problems.push(`the job if: does not start for a check on a ${prefix} branch, so its finished checks would wake nobody`);
+    if (evalActionsExpr(jobIf, Object.assign({ headRepo: 'someone/fork' }, check)) !== false) problems.push(`the job if: starts for a fork's ${prefix} branch`);
+  });
+  if (evalActionsExpr(jobIf, { name: 'Workflow guard', branch: 'chore/x' }) !== false) problems.push('the job if: starts for a check on a branch that is neither claude/ nor fix/');
   // Each ended Claude run attempt has its own concurrency group: a labeled run in a shared group would replace a waiting alert (cancel-in-progress false still drops a pending run).
   const groupLine = (((text.match(/^\s*group:\s*(.+)$/m) || [])[1] || '').match(/\$\{\{(.*)\}\}/) || [])[1] || '';
   const grp = (name, id, sha) => evalActionsExpr(groupLine, { name, id, sha });
@@ -1541,6 +1548,11 @@ t('self-test: a notify job if: that starts for a skipped auto-merge is caught',
   amClause.test(cnSrc) && cnBreak(amClause, '').some((p) => /auto-merge run that ended skipped/.test(p)));
 t('self-test: a notify job if: that no longer starts for a successful auto-merge is caught',
   cnBreak("workflow_run.conclusion != 'success')", "workflow_run.conclusion == 'success')").some((p) => /does not start for an auto-merge run/.test(p)));
+const fixClause = / && !\(startsWith\(github\.event\.workflow_run\.head_branch, 'fix\/'\) && github\.event\.workflow_run\.head_repository\.full_name == github\.repository\)/;
+t('self-test: a notify job if: that no longer starts for a check on a fix/ branch is caught',
+  fixClause.test(cnSrc) && cnBreak(fixClause, '').some((p) => /does not start for a check on a fix\/ branch/.test(p)));
+t('self-test: a notify job if: that starts for a fork\'s fix/ branch is caught',
+  cnBreak("startsWith(github.event.workflow_run.head_branch, 'fix/') && github.event.workflow_run.head_repository.full_name == github.repository", "startsWith(github.event.workflow_run.head_branch, 'fix/')").some((p) => /starts for a fork's fix\/ branch/.test(p)));
 t('self-test: a concurrency group shared by labeled runs is caught',
   cnBreak("(startsWith(github.event.workflow_run.name, 'Claude run') || startsWith(github.event.workflow_run.name, 'Claude issue') || startsWith(github.event.workflow_run.name, 'Claude queue'))", "contains(fromJSON('[\"Claude run\",\"Claude issue\",\"Claude queue\"]'), github.event.workflow_run.name)").some((p) => /not one per ended Claude run attempt/.test(p)));
 t('self-test: notify with an unpinned action is caught',

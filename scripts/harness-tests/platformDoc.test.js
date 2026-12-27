@@ -75,6 +75,10 @@ const FACTS = [
   ['the run telemetry: model, tokens and duration', /Run telemetry[\s\S]*resolved_model[\s\S]*duration_ms/],
   ['Workflow guard wakes the queue', /Workflow guard[^\n]*(wakes?|wake)[^\n]*queue|queue[^\n]*Workflow guard/i],
   ['the box machinery to retire outside the repo is listed', /keep-alive[\s\S]*idle-on-box/i],
+  ['box runs push no work in progress unless asked', /CLAUDE_LAUNCH_WIP_PUSH=1/],
+  ['the box keep-awake script is read only and runs every 5 minutes', /read-only keep-awake script[^\n]*every 5 minutes/i],
+  ['a box finish ping says ready only when the checks passed', /`ready` only when the checks passed/],
+  ['a fix/ wake carries the number, title and verdict only', /carries only the pull request number, title and check verdict/i],
 ];
 /* Names only: the secrets and variables a reader needs to know exist. */
 const SECRET_NAMES = ['CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_PUSH_TOKEN', 'NTFY_TOPIC', 'SITEPLUMB_WORK_READY_SECRET', 'SITEPLUMB_WORK_READY_URL'];
