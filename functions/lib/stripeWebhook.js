@@ -4,13 +4,16 @@
    Only state, paidThrough, cancelAt and endedAt are written to billing/{org}; Stripe ids stay in billingPrivate/{org}.
    MB2 (Dec 16): a second running plan for one company is ended, its first payment refunded, and a billingFlags record
    (server-only, like billingPrivate) tells Peter. It never becomes the stored plan.
-   MB4 (Dec 16): an ended notice changes the company only for its stored plan. */
+   MB4 (Dec 16): an ended notice changes the company only for its stored plan.
+   Dec 27: a refund or a dispute writes one billingFlags record. The plan never changes from here: what happens next is
+   Peter's to decide. */
 'use strict';
 const crypto = require('crypto');
 const TOLERANCE_S = 300;
 const PLAN_TYPES = ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted',
   'customer.subscription.paused', 'customer.subscription.resumed'];
 const INVOICE_TYPES = ['invoice.paid', 'invoice.payment_succeeded', 'invoice.payment_failed'];
+const FLAG_TYPES = { 'charge.refunded': 'refund', 'charge.dispute.created': 'dispute-created', 'charge.dispute.closed': 'dispute-closed' };
 const ORG_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 function verify(raw, header, secret, nowSec) {
@@ -115,6 +118,45 @@ async function readSub(stripe, id) {
   return stripe.get('subscriptions/' + id);
 }
 
+const idOf = (v) => (typeof v === 'string' ? v : (v && v.id) || null);   /* Stripe sends an id, or the whole object */
+
+/* A refund or a dispute: billingFlags/stripe_{event id}, so a notice Stripe sends again never makes a second flag or
+   reopens one Peter has handled. The flag is written first. A dispute does not carry its customer, so that is read from
+   its charge; if it can't be read, or no single company has that customer, the flag stands with those left blank.
+   status is Peter's (open until he handles it); stripeStatus is Stripe's. */
+async function flagPayment(db, stripe, e, now) {
+  const obj = (e.data && e.data.object) || {};
+  const kind = FLAG_TYPES[e.type], refund = kind === 'refund';
+  const charge = refund ? idOf(obj) : idOf(obj.charge);
+  const ref = db.doc('billingFlags/stripe_' + e.id);
+  if (!(await ref.get()).exists) {
+    const flag = { org: null, kind, type: e.type, event: e.id, charge, dispute: refund ? null : idOf(obj), payment: idOf(obj.payment_intent),
+      customer: idOf(obj.customer), amount: obj.amount || 0, currency: obj.currency || null, reason: obj.reason || null,
+      stripeStatus: obj.status || null, eventAt: ms(e.created), at: now, status: 'open' };
+    if (refund) {
+      /* the charge carries the total given back so far; what it was before this notice gives this refund's own amount */
+      const before = (e.data.previous_attributes && e.data.previous_attributes.amount_refunded) || 0;
+      flag.refundedTotal = obj.amount_refunded || 0;
+      flag.amount = flag.refundedTotal - before;
+      flag.reason = (((obj.refunds && obj.refunds.data) || [])[0] || {}).reason || null;
+    }
+    await ref.set(flag);
+  }
+  const found = { customer: idOf(obj.customer), org: null };
+  if (!found.customer && !refund && charge) {
+    try {
+      if (!stripe || !stripe.ready) throw new Error('stripe-not-set');
+      found.customer = idOf((await stripe.get('charges/' + charge)).customer);
+    } catch (err) { found.lookupError = String(err.message || err).slice(0, 200); }   /* kept on the flag: Peter finds it by the dispute id */
+  }
+  if (found.customer) {
+    const orgs = (await db.collection('billingPrivate').where('customerId', '==', found.customer).get()).docs;
+    if (orgs.length === 1) found.org = orgs[0].id;
+  }
+  await ref.set(found, { merge: true });
+  return { skipped: kind, org: found.org };   /* skipped: the plan is not touched */
+}
+
 async function route(db, stripe, e, o) {
   const obj = (e.data && e.data.object) || {};
   if (e.type === 'checkout.session.completed') {
@@ -132,6 +174,7 @@ async function route(db, stripe, e, o) {
     if (!id) return { skipped: 'no-subscription' };
     return applySub(db, stripe, await readSub(stripe, typeof id === 'string' ? id : id.id), o);
   }
+  if (Object.prototype.hasOwnProperty.call(FLAG_TYPES, e.type)) return flagPayment(db, stripe, e, o.now || Date.now());
   return { skipped: 'ignored-type' };
 }
 
