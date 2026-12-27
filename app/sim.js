@@ -11491,10 +11491,10 @@ await (async function(){
   const BU={role:'builder',name:'Dean Walsh',owner:true,auth:{uid:'uB'}};
   const STAMP={updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
   const seed=()=>$7(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.rules='new';F.net=true;F.silent=false;F.os=undefined;F.held=[];F.hung=[];F.waitNet=[];F.lostAck=0;F.dup=0;F.refuse=null;
-    var mem={uB:'builder',uB2:'builder',uS:'sub',uH:'client'};var st=${JSON.stringify(STAMP)};var rec=function(d){return Object.assign({data:d},st);};
+    var mem={uB:'builder',uB2:'builder',uB3:'builder',uB4:'builder',uS:'sub',uH:'client'};var st=${JSON.stringify(STAMP)};var rec=function(d){return Object.assign({data:d},st);};
     F.site('${SID}').doc={mode:'live',id:'${SID}',meta:{id:'${SID}',name:'7 One Bar Rd',street:'7 One Bar Rd',nextId:10,t:1,phase:'framing',subs:[{id:'s1',name:'Clearwater Plumbing',specialty:'plumb'}],
       stageDone:{site:true},schedule:{framing:{start:${TS},end:${TS+4*DAY}},roughin:{start:${TS+7*DAY},end:${TS+11*DAY}}},
-      members:mem,memberInfo:{uS:{name:'Clearwater Plumbing',trade:'plumb',subId:'s1'},uH:{name:'Ana Ruiz'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}}}},
+      members:mem,memberInfo:{uS:{name:'Clearwater Plumbing',trade:'plumb',subId:'s1'},uH:{name:'Ana Ruiz'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}},uB3:{name:'Sam',rpRole:'superintendent',gates:{moneyCo:false,moneyJob:false}},uB4:{name:'Lee',rpRole:'pm',gates:{moneyCo:false,moneyJob:true}}}},
       members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
     var c=F.site('${SID}').colls;
     c.items={'3':rec({id:3,cap:'old note 3',area:'Whole House',crew:'',issue:false,t:3,day:0,by:'Dean Walsh',share:true,see:['ho','crew:Clearwater Plumbing']})};
@@ -11515,6 +11515,8 @@ await (async function(){
     d.updatedAt=Date.now();d.updatedBy='dev_pat';d.updatedByUid='uB2';__F.later(function(){__F.putDoc('${SID}',d);});return true;})()`);
   const srv=(sub,id)=>J(`((__F.site('${SID}').colls['${sub}']||{})['${id}']||{data:null}).data`);
   const srvNotes=re=>J(`(function(){var c=__F.site('${SID}').colls.items||{};return Object.keys(c).map(function(k){return c[k].data;}).filter(function(d){return d&&${re}.test(d.cap||'');});})()`);
+  /* the kept version of a money record: in the Money list (kind kept), never a Field Note */
+  const srvKept=re=>J(`(function(){var c=__F.site('${SID}').colls.mail||{};return Object.keys(c).map(function(k){return c[k].data;}).filter(function(d){return d&&d.kind==='kept'&&${re}.test(d.cap||'');});})()`)||[];
   const refused=()=>J('__F.refusals.length')+J('Sync.refusedCount()');
   /* one bar: Dean's save starts (the app's own sync, and a push now so a sync still busy from the last case cannot delay it) and its answer never comes */
   const oneBar=async(label,js)=>{$7('__F.silent=true;true');$7(js);$7(`Promise.resolve(Sync._pushOne(${P7})).catch(function(e){window.__s2Unsent=String((e&&e.code)||e);});true`);await sleep(1200);
@@ -11578,7 +11580,7 @@ await (async function(){
     /* Pat clears it (the keep-both case the builders-only details have; both changing it is S4, Peter's choice) */
     theirs('docs','site-private',"delete r.contractC;");
     await back();
-    const s=srv('docs','site-private')||{},kept=srvNotes('/^Your version: House contract total \\$500,000\\.00/');
+    const s=srv('docs','site-private')||{},kept=srvKept('/^Your version: House contract total \\$500,000\\.00/');
     t('S2 private details: Pat’s newer change (the contract total cleared) stays, and Dean’s $500,000 is kept as the builders-only note',!('contractC' in s)&&s.id==='site-private'&&kept.length===1&&JSON.stringify(kept[0].see)==='[]'&&refused()===0,JSON.stringify({c:s.contractC,kept:kept.map(k=>k.cap)}));
   });
   await run('house details',async()=>{
@@ -11645,39 +11647,41 @@ await (async function(){
   const here=(list,id)=>J(`(${P7}['${list}']||[]).find(function(x){return x&&String(x.id)==='${id}';})||null`);
   const dbg=(sub,id,kept)=>JSON.stringify({srv:srv(sub,id),kept:(kept||[]).map(k=>k.cap),toasts:J('__toasts'),refused:refused()});
   const onlyBuilders=k=>k.length===1&&JSON.stringify(k[0].see)==='[]';
-  const MONEYTOAST='Someone else changed this amount too. Your version is saved in Field Notes.',DELTOAST='Someone else changed what you deleted, so it was kept.';
+  /* kept once, in the Money list, and nothing about it in Field Notes, on the server or on this phone */
+  const onlyMoney=k=>k.length===1&&srvNotes('/^Your version/').length===0&&J(`(${P7}.items||[]).filter(function(i){return /^Your version/.test(i.cap);}).length`)===0;
+  const MONEYTOAST='Someone else changed this amount too. Your version is saved in Money.',DELTOAST='Someone else changed what you deleted, so it was kept.';
 
   await run('draft invoice',async()=>{
     seedMoney();await phone('deanMI');
     await oneBar('draft invoice',`(function(){var v=${P7}.invoices.find(function(x){return x.id==='v1';});v.items=[{label:'Cabinets',amount:900}];v.total=900;persist();return true;})()`);
     theirs('inv','v1',"r.items=[{label:'Cabinets',amount:650}];r.total=650;");
-    const s0=await reopened('deanMI','inv','v1'),s=srv('inv','v1')||{},kept=srvNotes('/^Your version: Draft invoice Cabinet deposit/');
-    t('S2 draft invoice: Pat’s newer total stays on the server and on Dean’s phone, and Dean’s is kept once as a builders-only note with its amounts',!!s0&&s0.total===650&&s.total===650&&(here('invoices','v1')||{}).total===650
-      &&onlyBuilders(kept)&&/\$900\.00/.test(kept[0].cap)&&J('__toasts').indexOf(MONEYTOAST)>=0&&refused()===0,dbg('inv','v1',kept));
+    const s0=await reopened('deanMI','inv','v1'),s=srv('inv','v1')||{},kept=srvKept('/^Your version: Draft invoice Cabinet deposit/');
+    t('S2 draft invoice: Pat’s newer total stays on the server and on Dean’s phone, and Dean’s is kept once in Money with its amounts',!!s0&&s0.total===650&&s.total===650&&(here('invoices','v1')||{}).total===650
+      &&onlyMoney(kept)&&/\$900\.00/.test(kept[0].cap)&&J('__toasts').indexOf(MONEYTOAST)>=0&&refused()===0,dbg('inv','v1',kept));
   });
   await run('selection price',async()=>{
     seedMoney();await phone('deanMS');
     await oneBar('selection price',`Data.updateSelection(30,{price:900});true`);
     theirs('selm','30',"r.price=650;");
-    const s0=await reopened('deanMS','selm','30'),s=srv('selm','30')||{},kept=srvNotes('/^Your version: Front door · Door hardware/');
-    t('S2 selection price: Pat’s newer price stays on the server and on Dean’s phone, and Dean’s is kept once as a builders-only note with its amount',!!s0&&s0.price===650&&s.price===650&&(here('selections','30')||{}).price===650
-      &&onlyBuilders(kept)&&/\$900\.00/.test(kept[0].cap)&&J('__toasts').indexOf(MONEYTOAST)>=0&&refused()===0,dbg('selm','30',kept));
+    const s0=await reopened('deanMS','selm','30'),s=srv('selm','30')||{},kept=srvKept('/^Your version: Front door · Door hardware/');
+    t('S2 selection price: Pat’s newer price stays on the server and on Dean’s phone, and Dean’s is kept once in Money with its amount',!!s0&&s0.price===650&&s.price===650&&(here('selections','30')||{}).price===650
+      &&onlyMoney(kept)&&/\$900\.00/.test(kept[0].cap)&&J('__toasts').indexOf(MONEYTOAST)>=0&&refused()===0,dbg('selm','30',kept));
   });
   await run('selection item amount',async()=>{
     seedMoney();await phone('deanMP');
     await oneBar('selection item amount',`Data.updateSelection(31,{cost:900});true`);
     theirs('selmPriv','31',"r.cost=650;");theirs('selm','31',"r.unusedC=35000;");
-    const s0=await reopened('deanMP','selmPriv','31'),s=srv('selmPriv','31')||{},m=srv('selm','31')||{},kept=srvNotes('/^Your version: Kitchen · Faucet/');
-    t('S2 selection item amount: Pat’s newer amount stays in both of its records and on Dean’s phone, and Dean’s is kept as one builders-only note, not one for each record',!!s0&&s0.cost===650&&s.cost===650&&m.unusedC===35000&&(here('selections','31')||{}).cost===650
-      &&onlyBuilders(kept)&&/\$900\.00/.test(kept[0].cap)&&/Plumbing fixtures/.test(kept[0].cap)&&refused()===0,dbg('selmPriv','31',kept));
+    const s0=await reopened('deanMP','selmPriv','31'),s=srv('selmPriv','31')||{},m=srv('selm','31')||{},kept=srvKept('/^Your version: Kitchen · Faucet/');
+    t('S2 selection item amount: Pat’s newer amount stays in both of its records and on Dean’s phone, and Dean’s is kept once in Money, not once for each record',!!s0&&s0.cost===650&&s.cost===650&&m.unusedC===35000&&(here('selections','31')||{}).cost===650
+      &&onlyMoney(kept)&&/\$900\.00/.test(kept[0].cap)&&/Plumbing fixtures/.test(kept[0].cap)&&refused()===0,dbg('selmPriv','31',kept));
   });
   await run('payment stage',async()=>{
     seedMoney();await phone('deanMD');
     await oneBar('payment stage',`(function(){openDraws();drawEdit('d1');document.getElementById('dwAmt').value='29000';drawSave();return true;})()`);
     theirs('draws','d1',"r.amountC=2600000;");
-    const s0=await reopened('deanMD','draws','d1'),s=srv('draws','d1')||{},kept=srvNotes('/^Your version: Payment stage Foundation poured/');
-    t('S2 payment stage: Pat’s newer amount stays on the server and on Dean’s phone, and Dean’s is kept once as a builders-only note with its amount',!!s0&&s0.amountC===2600000&&s.amountC===2600000&&(here('draws','d1')||{}).amountC===2600000
-      &&onlyBuilders(kept)&&/\$29,000\.00/.test(kept[0].cap)&&J('__toasts').indexOf(MONEYTOAST)>=0&&refused()===0,dbg('draws','d1',kept));
+    const s0=await reopened('deanMD','draws','d1'),s=srv('draws','d1')||{},kept=srvKept('/^Your version: Payment stage Foundation poured/');
+    t('S2 payment stage: Pat’s newer amount stays on the server and on Dean’s phone, and Dean’s is kept once in Money with its amount',!!s0&&s0.amountC===2600000&&s.amountC===2600000&&(here('draws','d1')||{}).amountC===2600000
+      &&onlyMoney(kept)&&/\$29,000\.00/.test(kept[0].cap)&&J('__toasts').indexOf(MONEYTOAST)>=0&&refused()===0,dbg('draws','d1',kept));
   });
   /* the save's read answers before the listener has heard Pat: the save itself pulls the record (as for a note, above) */
   for(const [label,js,sub,id,body,ok,re] of [
@@ -11689,15 +11693,15 @@ await (async function(){
       $7('__F.silent=false;__F.hung.splice(0).forEach(function(g){g();});__F.held.splice(0).forEach(function(g){g();});true');await sleep(600);await settle();
       const s0=srv(sub,id)||{};
       await push();$7('__F.online();true');await sleep(600);await settle();await push();
-      const kept=srvNotes(re);
-      t('S2 '+label+', the save reads first: nothing is written over Pat’s amount, and Dean’s is kept once',ok(s0)&&ok(srv(sub,id)||{})&&kept.length===1&&refused()===0,dbg(sub,id,kept));
+      const kept=srvKept(re);
+      t('S2 '+label+', the save reads first: nothing is written over Pat’s amount, and Dean’s is kept once',ok(s0)&&ok(srv(sub,id)||{})&&onlyMoney(kept)&&refused()===0,dbg(sub,id,kept));
     });
   await run('price cleared',async()=>{
     seedMoney();await phone('deanMC');
     await oneBar('price cleared',`Data.updateSelection(30,{price:900});true`);
     $7(`__F.later(function(){delete __F.site('${SID}').colls.selm['30'];});true`);   /* Pat takes the price off */
-    await reopened('deanMC','selm','30');const kept=srvNotes('/^Your version: Front door · Door hardware/');
-    t('S2 price cleared: Pat took the price off, Dean’s newer amount is not put back over it, and it is kept as a note',srv('selm','30')===null&&kept.length===1&&/\$900\.00/.test(kept[0].cap)&&refused()===0,dbg('selm','30',kept));
+    await reopened('deanMC','selm','30');const kept=srvKept('/^Your version: Front door · Door hardware/');
+    t('S2 price cleared: Pat took the price off, Dean’s newer amount is not put back over it, and it is kept in Money',srv('selm','30')===null&&onlyMoney(kept)&&/\$900\.00/.test(kept[0].cap)&&refused()===0,dbg('selm','30',kept));
   });
   await run('lost answer',async()=>{
     /* the save lands and only its answer is lost; then Pat, who saw it, changes the amount: Dean's was never unsent, so no note */
@@ -11705,24 +11709,24 @@ await (async function(){
     $7(`__F.lostAck=1;Data.updateSelection(30,{price:900});true`);await push();await sleep(300);await settle();await push();
     const s0=srv('selm','30')||{};
     $7(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.selm['30']));d.data.price=650;d.updatedBy='dev_pat';d.updatedByUid='uB2';__F.put('${SID}','selm','30',d);return true;})()`);await sleep(300);await settle();await push();
-    t('S2 lost answer: a price that reached the server is not kept again as a note when Pat changes it next',s0.price===900&&(srv('selm','30')||{}).price===650&&(here('selections','30')||{}).price===650&&srvNotes('/^Your version/').length===0,dbg('selm','30',srvNotes('/^Your version/')));
+    t('S2 lost answer: a price that reached the server is not kept again as a note when Pat changes it next',s0.price===900&&(srv('selm','30')||{}).price===650&&(here('selections','30')||{}).price===650&&srvNotes('/^Your version/').length===0&&srvKept('/^Your version/').length===0,dbg('selm','30',srvNotes('/^Your version/')));
   });
 
   /* deletes: one goes only when the server's copy is what this phone last saw */
   const DELS=[
-    ['draft invoice',`${P7}.invoices=${P7}.invoices.filter(function(x){return x.id!=='v1';});persist();true`,'inv','v1',"r.items=[{label:'Cabinets',amount:650}];r.total=650;",s=>s.total===650,'invoices','/^Your version: Draft invoice Cabinet deposit, deleted/'],
-    ['payment stage',`${P7}.draws=${P7}.draws.filter(function(x){return x.id!=='d2';});persist();true`,'draws','d2',"r.amountC=3500000;",s=>s.amountC===3500000,'draws','/^Your version: Payment stage Framing done, deleted/'],
+    ['draft invoice',`${P7}.invoices=${P7}.invoices.filter(function(x){return x.id!=='v1';});persist();true`,'inv','v1',"r.items=[{label:'Cabinets',amount:650}];r.total=650;",s=>s.total===650,'invoices','/^Your version: Draft invoice Cabinet deposit, deleted/',true],
+    ['payment stage',`${P7}.draws=${P7}.draws.filter(function(x){return x.id!=='d2';});persist();true`,'draws','d2',"r.amountC=3500000;",s=>s.amountC===3500000,'draws','/^Your version: Payment stage Framing done, deleted/',true],
     ['booking',`${P7}.bookings=${P7}.bookings.filter(function(x){return x.id!=='b1';});persist();true`,'bk','b1',"r.status='confirmed';",s=>s.status==='confirmed','bookings','/^Your version: Clearwater Plumbing.*deleted/'],
-    ['cost',`Data.removeCost('c1');true`,'costs','c1',"r.amount=1350;r.amountC=135000;",s=>s.amount===1350,'costs','/^Your version: Acme Lumber, deleted/'],
+    ['cost',`Data.removeCost('c1');true`,'costs','c1',"r.amount=1350;r.amountC=135000;",s=>s.amount===1350,'costs','/^Your version: Acme Lumber, deleted/',true],
     ['selection with a new price',`Data.removeSelection(30);true`,'selm','30',"r.price=650;",s=>s.price===650,'selections','/^Your version: Front door · Door hardware, deleted/'],
     ['selection with a new item',`Data.removeSelection(30);true`,'sel','30',"r.item='Matte black levers';",s=>s.item==='Matte black levers','selections','/^Your version: Front door · Matte black levers, deleted/']];
-  for(const [label,js,sub,id,body,ok,list,re] of DELS){
+  for(const [label,js,sub,id,body,ok,list,re,money] of DELS){
     await run(label+' deleted',async()=>{
       seedMoney();await phone('deanD'+sub);
       await oneBar(label+' deleted',js);theirs(sub,id,body);
-      const s0=await reopened('deanD'+sub,sub,id),kept=srvNotes(re);
-      t('S2 delete, '+label+': Pat’s newer version stays on the server and comes back on Dean’s phone, and one builders-only note says the delete did not go',ok(s0||{})&&ok(srv(sub,id)||{})&&!!here(list,id)
-        &&onlyBuilders(kept)&&J('__toasts').indexOf(DELTOAST)>=0&&refused()===0,dbg(sub,id,kept));
+      const s0=await reopened('deanD'+sub,sub,id),kept=money?srvKept(re):srvNotes(re);
+      t('S2 delete, '+label+': Pat’s newer version stays on the server and comes back on Dean’s phone, and one kept line says the delete did not go: '+(money?'in Money':'a builders-only Field Note'),ok(s0||{})&&ok(srv(sub,id)||{})&&!!here(list,id)
+        &&(money?onlyMoney(kept):onlyBuilders(kept)&&srvKept('/^Your version/').length===0)&&J('__toasts').indexOf(DELTOAST)>=0&&refused()===0,dbg(sub,id,kept));
       if(list==='selections')t('S2 delete, '+label+': the selection and its price are kept together',!!srv('sel','30')&&(srv('selm','30')||{}).price===(sub==='selm'?650:500)&&(here('selections','30')||{}).price===(sub==='selm'?650:500),JSON.stringify({sel:srv('sel','30'),selm:srv('selm','30'),here:here('selections','30')}));
     });
     await run(label+' deleted, nothing newer',async()=>{
@@ -11733,6 +11737,97 @@ await (async function(){
         &&(list!=='selections'||(srv('sel','30')===null&&srv('selm','30')===null)),dbg(sub,id,srvNotes('/^Your version/')));
     });
   }
+
+  /* ── 4b · who sees a kept amount: a builder whose access covers the record it came from, and nobody else ── */
+  const SAM={role:'builder',name:'Sam',rpRole:'superintendent',auth:{uid:'uB3'}},LEE={role:'builder',name:'Lee',rpRole:'pm',auth:{uid:'uB4'}};
+  const other=async(k,uid,s)=>{$7(`__F.phone(${JSON.stringify(k)},${JSON.stringify(uid)},${JSON.stringify(s)});__toasts.length=0;true`);await settle();$7(`state.activeId='${SID}';true`);await push();};
+  /* everything this phone holds on the house about a kept version, in its notes, Recently deleted or Money */
+  const holds=()=>J(`(function(){var p=${P7};return (p.items||[]).concat(p.bin||[],p.mailReview||[]).filter(function(r){return /Your version/.test(JSON.stringify(r))&&/\\$[\\d,]+\\.\\d\\d|Draft invoice|Payment stage|House contract total|Acme Lumber/.test(JSON.stringify(r));}).map(function(r){return r.cap;});})()`)||[];
+  const itemsText=()=>J(`JSON.stringify(__F.site('${SID}').colls.items||{})`)||'';
+  const AMT=/\$[\d,]+\.\d\d/;
+  /* every kind at once, as the phone that wrote them left them */
+  const KINDS=[['inv','Draft invoice Cabinet deposit · $900.00 · Cabinets $900.00'],['selm','Front door · Door hardware · Upgrade $900.00'],['selmPriv','Kitchen · Faucet · Allowance $1,000.00 · Price $900.00'],
+    ['draws','Payment stage Foundation poured · $29,000.00'],['contractC','House contract total $500,000.00'],['inv','Draft invoice Cabinet deposit, deleted. Someone else changed it, so it was kept.'],['costs','Acme Lumber, deleted. Someone else changed it, so it was kept.']];
+  await run('who sees it',async()=>{
+    seedMoney();await phone('deanWho');
+    $7(`(function(){var p=${P7};${JSON.stringify(KINDS)}.forEach(function(k){keepPut(p,keepNote(p,k[0],k[1]));});persist();return true;})()`);await push();await sleep(300);await settle();
+    t('kept amounts: each kind (draft invoice, selection, payment stage, contract total, a delete that did not go, a cost) is in the Money list on the server, and none is a Field Note',srvKept('/^Your version/').length===KINDS.length&&!AMT.test(itemsText())&&refused()===0,JSON.stringify({kept:srvKept('/./').map(k=>k.cap)}));
+    const dean=J(`keptList(${P7}).map(function(r){return r.cap;})`)||[];
+    t('kept amounts: Dean, with Money and Invoices, sees all of them under Money',KINDS.every(k=>dean.indexOf('Your version: '+k[1])>=0),JSON.stringify(dean));
+    await other('samWho','uB3',SAM);
+    t('kept amounts: Sam, a teammate without Money, holds none of them: not in Field Notes, not in Recently deleted, not on the phone',holds().length===0&&(J(`keptList(${P7}).length`))===0&&J(`keptRowHTML(${P7})`)==='',JSON.stringify(holds()));
+    t('kept amounts: Sam’s phone never asks for the Money list',J(`syncListensFor(${P7}).some(function(c){return c.sub==='mail';})`)===false&&refused()===0);
+    await other('leeWho','uB4',LEE);const lee=J(`keptList(${P7}).map(function(r){return r.of;}).sort().join()`);
+    t('kept amounts: Lee, with Money but not Invoices, sees the selection, stage, contract and cost ones, and never holds an invoice’s',lee==='contractC,costs,draws,selm,selmPriv'&&!holds().some(c=>/Draft invoice/.test(c))&&J(`(${P7}.mailReview||[]).some(function(r){return r.of==='inv';})`)===false,JSON.stringify({lee,h:holds()}));
+    t('kept amounts: a phone that sees fewer of them takes none off the server',srvKept('/^Your version/').length===KINDS.length&&refused()===0,JSON.stringify(srvKept('/./').map(k=>k.cap)));
+  });
+  await run('Money screen',async()=>{
+    seedMoney();await phone('deanScr');
+    t('Kept versions: with nothing kept there is no row in Money',J(`keptRowHTML(${P7})`)===''&&J(`moneyBillHTML(${P7})`).indexOf('Kept versions')<0);
+    $7(`(function(){var p=${P7};keepPut(p,keepNote(p,'inv','Draft invoice Cabinet deposit · $900.00'));keepPut(p,keepNote(p,'draws','Payment stage <b>x</b> · $29,000.00'));persist();return true;})()`);await push();
+    t('Kept versions: Money shows one row that opens the list',/Kept versions/.test(J(`moneyBillHTML(${P7})`))&&/openKept\(\)/.test(J(`moneyBillHTML(${P7})`)));
+    $7('openKept();true');const h=$7("document.getElementById('infoBody').innerHTML");
+    t('Kept versions: the list names each one, its amount and who made it, and draws the words as text',/Draft invoice Cabinet deposit · \$900\.00/.test(h)&&/\$29,000\.00/.test(h)&&/Dean Walsh/.test(h)&&h.indexOf('<b>x</b>')<0&&/&lt;b&gt;x/.test(h),h.slice(0,300));
+    const id=J(`keptList(${P7}).find(function(r){return r.of==='inv';}).id`);
+    $7(`keptDelete(${JSON.stringify(id)});document.getElementById('cdInput').value='DELETE';cdSync();document.getElementById('cdGo').click();true`);await push();
+    t('Kept versions: Delete takes one off after the usual confirm, on the server too, and leaves the other',J(`keptList(${P7}).length`)===1&&srvKept('/^Your version/').length===1&&/Payment stage/.test(srvKept('/./')[0].cap)&&refused()===0,JSON.stringify(srvKept('/./')));
+    $7('closeInfo();true');
+    t('Kept versions: forwarded mail to review is not mixed with them',J(`(function(){var p=${P7};p.mailReview.push({id:'m1',status:'review',subject:'Plans',t:1});renderMailReview();var h=document.getElementById('mailReviewBody').innerHTML;p.mailReview=p.mailReview.filter(function(m){return m.id!=='m1';});return h.indexOf('Plans')>=0&&h.indexOf('Your version')<0;})()`)===true);
+    $7(`state.session=${JSON.stringify(SAM)};true`);$7('closeInfo();openKept();true');
+    t('Kept versions: the list does not open for a teammate without Money',$7("document.getElementById('infoScrim').classList.contains('show')")===false);
+  });
+
+  /* ── 4c · the ones already saved as Field Notes (2.580.0 contract total, 2.735.0 amounts): a Money builder's phone moves them ── */
+  const oldNote=(id,cap,more)=>Object.assign({id,cap:'Your version: '+cap,area:'Whole House',crew:'',issue:false,sw:'dove',t:1700000000000+id,day:0,share:false,see:[],by:'Dean Walsh'},more||{});
+  const OLD=[oldNote(201,'Draft invoice Cabinet deposit · $900.00 · Cabinets $900.00'),oldNote(202,'Front door · Door hardware · Upgrade $900.00'),oldNote(203,'Payment stage Foundation poured · $29,000.00'),oldNote(204,'House contract total $500,000.00'),
+    oldNote(205,'Draft invoice Cabinet deposit, deleted. Someone else changed it, so it was kept.'),oldNote(206,'Invoice INV-004 Trim · $50.00 credit'),
+    oldNote(207,'checked with Dean',{edits:[{t:1,by:'Dean Walsh',changes:['Note'],snap:{cap:'Your version: Payment stage Framing done · $30,000.00',area:'Whole House',crew:''}}]}),
+    oldNote(208,'Payment stage Roof on · $8,000.00',{deletedAt:Date.now()-864e5,deletedBy:'Dean Walsh'})];
+  const PLAIN=[oldNote(301,'Clearwater Plumbing May 8, 2031 to May 9, 2031 · pending'),oldNote(302,'needs 3 new outlets'),oldNote(303,'Framing & Dry-In · Window cleared'),oldNote(304,'Front door · Matte black levers, deleted. Someone else changed it, so it was kept.'),
+    {id:305,cap:'Paid the inspector $45.00 at the door',area:'Whole House',crew:'',issue:false,t:5,day:0,share:false,see:[],by:'Dean Walsh'},oldNote(306,'Invoice the homeowner for the $450.00 change')];
+  const seedOld=()=>{seedMoney();$7(`(function(){var c=__F.site('${SID}').colls,st=${JSON.stringify(STAMP)};${JSON.stringify(OLD.concat(PLAIN))}.forEach(function(d){c.items[d.id]=Object.assign({data:d},st);});return true;})()`);};
+  await run('older notes',async()=>{
+    seedOld();await other('samOld','uB3',SAM);
+    t('older notes: before anyone moves them, Sam’s phone (no Money) shows and holds none of the amounts, and keeps every other note',holds().length===0&&PLAIN.every(n=>J(`${P7}.items.some(function(i){return i.id===${n.id};})`)===true),JSON.stringify(holds()));
+    t('older notes: Sam’s phone changes nothing on the server',J('__F.writes.filter(function(w){return /\\/items\\//.test(w.path);}).length')===0&&refused()===0&&OLD.every(n=>(srv('items',n.id)||{}).cap===n.cap));
+    await other('leeOld','uB4',LEE);await push();
+    t('older notes: Lee (no Invoices) moves the ones Lee may see and leaves the invoice ones for somebody who may',srvKept('/^Your version/').every(k=>k.of!=='inv')&&[201,205,206].every(i=>(srv('items',i)||{}).cap===OLD.find(n=>n.id===i).cap)&&[202,203,204].every(i=>!AMT.test(JSON.stringify(srv('items',i))))&&!holds().some(c=>/nvoice/.test(c))&&refused()===0,JSON.stringify({kept:srvKept('/./').map(k=>k.cap),r:J('__F.refusals')}));
+    await phone('deanOld');await push();await sleep(300);await push();
+    const kept=srvKept('/./');
+    t('older notes: Dean’s phone moves the rest: every one is in the Money list once, with its words, who and when',kept.length===OLD.length&&OLD.every(n=>kept.filter(k=>k.cap===n.cap&&k.by==='Dean Walsh'&&k.t===n.t).length===1),JSON.stringify(kept.map(k=>k.cap)));
+    t('older notes: no amount is left in the house’s notes on the server, not in a note’s history or in Recently deleted',OLD.every(n=>{const d=srv('items',n.id);return !!d&&!AMT.test(JSON.stringify(d))&&!/invoice/i.test(JSON.stringify(d));}),JSON.stringify(OLD.map(n=>srv('items',n.id))));
+    t('older notes: every other note, one that mentions a price included, stays exactly as it was',PLAIN.every(n=>JSON.stringify(srv('items',n.id))===JSON.stringify(n))&&PLAIN.every(n=>J(`${P7}.items.some(function(i){return i.id===${n.id};})`)===true));
+    t('older notes: Dean sees them all under Money and no leftover line in Field Notes or Recently deleted',J(`keptList(${P7}).length`)===OLD.length&&J(`${P7}.items.filter(function(i){return i.id>200&&i.id<300;}).length`)===0&&J(`binLive(${P7}).length`)===0&&refused()===0);
+    await phone('patOld2');await push();await phone('deanOld');await push();
+    t('older notes: opened again on two phones, nothing moves twice',srvKept('/./').length===OLD.length&&J('__F.writes.length')===0&&refused()===0,JSON.stringify(J('__F.writes')));
+  });
+  await run('older notes, this phone’s copy',async()=>{
+    seedOld();await phone('deanLoc');
+    /* a phone closed on the last version still holds them in its own notes, one of them never sent */
+    $7(`(function(){var p=${P7};p.mailReview=[];__F.site('${SID}').colls.mail={};p.items=${JSON.stringify(OLD.slice(0,4).concat([oldNote(209,'Payment stage Drywall · $7,000.00')]))}.concat(p.items);
+      var c=__F.site('${SID}').colls,st=${JSON.stringify(STAMP)};${JSON.stringify(OLD.slice(0,4))}.forEach(function(d){c.items[d.id]=Object.assign({data:d},st);Sync._shadow['${SID}'].colls.items[String(d.id)]=_syncHash(JSON.stringify(d));});return true;})()`);
+    await phone('deanLoc');await push();await sleep(300);await push();
+    t('older notes: the copies on Dean’s own phone move too, and one not sent yet goes to Money, never to the notes',srvKept('/Drywall/').length===1&&srv('items','209')===null&&J(`${P7}.items.some(function(i){return /\\$/.test(i.cap)&&/^Your version: (Draft|Payment|House|Front door)/.test(i.cap);})`)===false&&OLD.slice(0,4).every(n=>srvKept('/./').filter(k=>k.cap===n.cap).length===1)&&refused()===0,JSON.stringify({k:srvKept('/./').map(k=>k.cap),r:J('__F.refusals')}));
+  });
+  await run('older notes, no signal',async()=>{
+    seedOld();await phone('deanOff');$7(`(function(){var c=__F.site('${SID}').colls,st=${JSON.stringify(STAMP)};c.items['210']=Object.assign({data:${JSON.stringify(oldNote(210,'Payment stage Paint · $6,000.00'))}},st);return true;})()`);
+    $7(`__F.refuse=function(path){return /\\/mail\\//.test(path)?'unavailable':null;};true`);await phone('deanOff');await push();
+    const mid=srv('items','210')||{};
+    $7('__F.refuse=null;true');await push();await sleep(300);await push();
+    t('older notes: one leaves the notes only once Money has it',/\$6,000\.00/.test(mid.cap||'')&&srvKept('/Paint/').length===1&&!AMT.test(JSON.stringify(srv('items','210'))),JSON.stringify({mid,k:srvKept('/Paint/')}));
+  });
+  await run('older note with a photo',async()=>{
+    seedMoney();$7(`(function(){__F.site('${SID}').colls.items['211']=Object.assign({data:${JSON.stringify(oldNote(211,'Payment stage Tile · $5,000.00',{photoId:'phT1',photoAud:'team'}))}},${JSON.stringify(STAMP)});return true;})()`);
+    await phone('deanPh');await push();await push();const n=srv('items','211')||{};
+    t('older notes: one with a photo keeps the photo in Field Notes, without the amount',n.photoId==='phT1'&&n.photoAud==='team'&&!n.deletedAt&&!AMT.test(JSON.stringify(n))&&srvKept('/Tile/').length===1,JSON.stringify(n));
+  });
+
+  /* ── 4d · the lever: a list or a house field a builder without Money does not read can never be kept as a Field Note ── */
+  const lane=J(`(function(){var g=canGate,s=state.session;try{state.session={role:'builder',name:'x',auth:{uid:'uB'}};canGate=function(){return false;};var none=syncCollsFor('builder').map(function(c){return c.sub;});
+    var all=SYNC_COLLS.map(function(c){return c.sub;});return {hidden:all.filter(function(x){return none.indexOf(x)<0&&x!=='bkho'&&x!=='invs';}),none:none,notes:KEEP_NOTES.slice(),house:Object.keys(HOUSE_KEEP)};}finally{canGate=g;state.session=s;}})()`);
+  t('lever: no list hidden from a builder without Money is in the Field Notes lane (KEEP_NOTES), and an unknown one goes to Money',Array.isArray(lane.hidden)&&lane.hidden.length>=7&&lane.hidden.every(x=>lane.notes.indexOf(x)<0)&&lane.notes.indexOf('contractC')<0
+    &&J(`keepNote(${P7},'somethingNew','x').kind`)==='kept'&&lane.hidden.every(x=>J(`keepNote(${P7},${JSON.stringify(x)},'x').kind`)==='kept'),JSON.stringify(lane));
+  t('lever: the lists every builder reads, and the house dates and order, still keep a Field Note',['items','bk','sel','docs','schedule','stageOrder'].every(x=>J(`keepNote(${P7},${JSON.stringify(x)},'x').share`)===false),JSON.stringify(lane.notes));
 
   /* ── 5 · the lever: no save or delete in Sync._pushOne is a plain write Firestore could queue ── */
   await run('every write',async()=>{
@@ -12430,18 +12525,23 @@ await (async function(){
   const houseW=()=>J(`__F.writes.filter(function(x){return x.path==='sites/${SID}'&&!x.dupOf;})`)||[];
   const delsSent=()=>(Array.isArray(houseW())?houseW():[]).filter(x=>!x.refused).reduce((a,x)=>a.concat((x.dels||[]).filter(d=>/^meta\./.test(d))),[]);
   const refused=()=>J(`__F.refusals.length`)+J('Sync.refusedCount()');
-  const srvNotes=cap=>J(`(function(){var c=__F.site('${SID}').colls.items||{};return Object.keys(c).filter(function(k){return c[k].data&&c[k].data.cap===${JSON.stringify(cap)};}).map(function(k){return {k:k,d:c[k].data,u:c[k].updatedByUid};});})()`)||[];
-  const localNotes=cap=>J(`${P6}.items.filter(function(i){return i.cap===${JSON.stringify(cap)};}).map(function(i){return {by:i.by,share:i.share,t:i.t};})`);
+  /* a contract total is money: its losing side is in the Money list (mail, kind kept), never a Field Note */
+  const inMoney=cap=>/^Your version: House contract total/.test(cap);
+  const srvNotes=cap=>J(`(function(){var c=__F.site('${SID}').colls.${inMoney(cap)?'mail':'items'}||{};return Object.keys(c).filter(function(k){return c[k].data&&c[k].data.cap===${JSON.stringify(cap)};}).map(function(k){return {k:k,d:c[k].data,u:c[k].updatedByUid};});})()`)||[];
+  const localNotes=cap=>J(`(${P6}.${inMoney(cap)?'mailReview':'items'}||[]).filter(function(i){return i.cap===${JSON.stringify(cap)};}).map(function(i){return {by:i.by,share:i.share,t:i.t};})`);
   const UI_SET=v=>`(function(){openDraws();document.getElementById('dwContract').value='${v}';drawContractSave();return true;})()`;
   const UI_CLEAR=UI_SET('');
   const UI_WIN_CLEAR=`(function(){setStageWindow('${SID}','framing');document.getElementById('promptInput').value='';confirmPrompt();return true;})()`;
   const okNote=(label,cap,t0)=>{const s=srvNotes(cap),l=localNotes(cap);const n=(Array.isArray(s)&&s[0])||{d:{}};
+    if(inMoney(cap)){const f=J(`(function(){var c=__F.site('${SID}').colls.items||{};return Object.keys(c).filter(function(k){return /House contract total/.test(JSON.stringify(c[k]));}).length+${P6}.items.filter(function(i){return /House contract total/.test(i.cap);}).length;})()`);
+      t(label+': the losing side is kept ONCE in Money "'+cap+'", signed with the offline phone’s login (by Dean Walsh, written by uB) and its time, and nothing about it is in Field Notes',
+        Array.isArray(s)&&s.length===1&&n.d.kind==='kept'&&n.d.of==='contractC'&&n.d.by==='Dean Walsh'&&n.u==='uB'&&typeof n.d.t==='number'&&n.d.t>=t0&&Array.isArray(l)&&l.length===1&&f===0,JSON.stringify({s,l,f}));return;}
     t(label+': the losing side is ONE builders-only Field Note "'+cap+'" (on the server: see:[], share:false), signed with the offline phone’s login (by Dean Walsh, written by uB) and its time',
       Array.isArray(s)&&s.length===1&&Array.isArray(n.d.see)&&n.d.see.length===0&&n.d.share===false&&n.d.by==='Dean Walsh'&&n.u==='uB'&&typeof n.d.t==='number'&&n.d.t>=t0&&Array.isArray(l)&&l.length===1,JSON.stringify({s,l}));};
 
   /* ── 1 · the B1 note is the one note (source levers) ── */
   const yv=(SRC.match(/'Your version: '/g)||[]).length;
-  t('lever: "Your version: " is written in two places only: keepNote (bookings, selections, stage windows, house fields) and the copy of a whole note',yv===2&&/function keepNote\(p,cap,more\)\{[^\n]*\n\s*return ownRecStamp\(p,\{id:noteNewId\(p,more\),cap:'Your version: '\+cap,area:'Whole House',crew:'',issue:false,sw:'dove',t:Date\.now\(\),day:0,share:false,by:who\}\);\}/.test(SRC)&&/n\.cap='Your version: '\+String\(loc\.cap\|\|''\)/.test(SRC),'x'+yv);
+  t('lever: "Your version: " is written in two places only: keepNote (bookings, selections, stage windows, house fields) and the copy of a whole note',yv===2&&/function keepNote\(p,of,cap,more\)\{[^\n]*text='Your version: '\+cap;\n[^\n]*\n\s*return ownRecStamp\(p,\{id:noteNewId\(p,more\),cap:text,area:'Whole House',crew:'',issue:false,sw:'dove',t:Date\.now\(\),day:0,share:false,by:who\}\);\}/.test(SRC)&&/n\.cap='Your version: '\+String\(loc\.cap\|\|''\)/.test(SRC),'x'+yv);
   t('lever: no other code builds the keep-both note by hand (its shape, Whole House, dove, share:false, appears only in keepNote)',(SRC.match(/area:'Whole House',crew:'',issue:false,sw:'dove',t:Date\.now\(\),day:0,share:false/g)||[]).length===1);
   const dels=[...new Set((SRC.match(/delete p\.[A-Za-z_$][\w$]*/g)||[]).map(x=>x.slice(9)))].sort();
   const kk=J('Object.keys(HOUSE_KEEP).concat(Object.keys(HOUSE_KEEP_NOT))');
