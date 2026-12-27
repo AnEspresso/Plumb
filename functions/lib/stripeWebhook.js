@@ -1,6 +1,8 @@
 /* lib/stripeWebhook.js — Billing PR 5: Stripe's notices set the company's plan state in billing/{org}.
    verify: checks the Stripe-Signature header on the raw body (HMAC-SHA256 with STRIPE_WEBHOOK_SECRET, 5-minute window).
    handle: each notice once (stripeEvents/{id}); the plan is re-read from Stripe so late notices can't undo newer ones.
+   Two notices at once (Dec 27): billingPrivate/{org}.planTurn counts the plan decisions. A notice notes it before it asks
+   Stripe, and saves only if it has not moved; if it has, what the notice read may be old, so it asks Stripe again.
    Only state, paidThrough, cancelAt and endedAt are written to billing/{org}; Stripe ids stay in billingPrivate/{org}.
    MB2 (Dec 16): a second running plan for one company is ended, its first payment refunded, and a billingFlags record
    (server-only, like billingPrivate) tells Peter. It never becomes the stored plan.
@@ -87,30 +89,65 @@ async function endSecondPlan(db, stripe, sub, org, kept, now) {
   return { skipped: 'second-plan', org };
 }
 
-async function applySub(db, stripe, sub, o) {
+const turnOf = (priv) => (priv && priv.planTurn) || 0;
+
+/* One decision about the company's plan, from what Stripe said after `priv` was read. Both records and the turn are saved
+   in one transaction, or nothing is. null: another notice decided since `priv` was read, so this plan may be old. */
+async function applySub(db, stripe, sub, org, priv, o) {
   const now = o.now || Date.now();
-  const org = sub.metadata && sub.metadata.org;
-  if (!org || !ORG_ID.test(String(org))) return { skipped: 'no-company' };
-  const priv = (await data(db, 'billingPrivate/' + org)) || {};
-  if (!priv.customerId || priv.customerId !== sub.customer) return { skipped: 'customer-mismatch', org };
-  const bill = (await data(db, 'billing/' + org)) || {};
-  const state = stateOf(sub, bill);
-  if (!state) return { skipped: 'not-paid', org };
-  /* only the company's own plan can end it. MB4 (Dec 16): with no plan stored, an ended plan never paid (a first payment
-     Subscribe cleared after it sat for a day), so a free company or a free pilot is not turned into Plan ended. */
-  if (state === 'ended' && priv.subscriptionId !== sub.id) return { skipped: 'not-current', org };
-  if (state !== 'ended' && stripe && stripe.ready && PAYING.indexOf(sub.status) >= 0) {
-    const kept = await keptPlan(stripe, sub.customer, priv.subscriptionId);
-    if (kept && kept !== sub.id) return endSecondPlan(db, stripe, sub, org, kept, now);   /* never stored as the company's plan */
+  const kept = stripe && stripe.ready && PAYING.indexOf(sub.status) >= 0 ? await keptPlan(stripe, sub.customer, priv.subscriptionId) : null;
+  const billRef = db.doc('billing/' + org), privRef = db.doc('billingPrivate/' + org);
+  const r = await db.runTransaction(async (tx) => {
+    const cur = (await tx.get(privRef)).data() || {};
+    const bill = (await tx.get(billRef)).data() || {};
+    if (turnOf(cur) !== turnOf(priv)) return null;
+    if (!cur.customerId || cur.customerId !== sub.customer) return { skipped: 'customer-mismatch', org };
+    const state = stateOf(sub, bill);
+    if (!state) return { skipped: 'not-paid', org };
+    const planTurn = turnOf(cur) + 1;
+    /* only the company's own plan can end it. MB4 (Dec 16): with no plan stored, an ended plan never paid (a first payment
+       Subscribe cleared after it sat for a day), so a free company or a free pilot is not turned into Plan ended.
+       It still takes a turn, so a notice that read this plan before it ended can't store it as running. */
+    if (state === 'ended' && cur.subscriptionId !== sub.id) { tx.set(privRef, { planTurn }, { merge: true }); return { skipped: 'not-current', org }; }
+    /* never stored as the company's plan; the turn is taken before anything is ended or refunded, so no other notice can
+       store this plan meanwhile and have the kept one ended too */
+    if (kept && kept !== sub.id) { tx.set(privRef, { planTurn }, { merge: true }); return { second: true }; }
+    const item = ((sub.items && sub.items.data) || [])[0] || {};
+    const paidThrough = ms(sub.current_period_end) || ms(item.current_period_end);
+    const cancelAt = ms(sub.cancel_at) || (sub.cancel_at_period_end ? paidThrough : null);
+    const out = { state, paidThrough, cancelAt };
+    if (state === 'ended') out.endedAt = now;
+    tx.set(billRef, out, { merge: true });
+    tx.set(privRef, { subscriptionId: sub.id, status: sub.status, priceId: (item.price && item.price.id) || null, syncedAt: now, planTurn }, { merge: true });
+    return { handled: true, org, state };
+  });
+  return r && r.second ? endSecondPlan(db, stripe, sub, org, kept, now) : r;
+}
+
+/* the company a plan, a payment page or a bill names (a bill carries its plan's details) */
+function orgOf(obj) {
+  const plan = obj.subscription_details || (obj.parent && obj.parent.subscription_details) || {};
+  const org = (obj.metadata && obj.metadata.org) || (plan.metadata && plan.metadata.org);
+  return org && ORG_ID.test(String(org)) ? String(org) : null;
+}
+
+/* The turn is read before Stripe is asked, never after: that order is what makes a save prove its read is the newest.
+   It is a count, not a time, so two servers whose clocks differ, or two reads in one millisecond, can't be put in the
+   wrong order. A notice that names no company learns it from the plan, then reads both again in the right order.
+   Each lost turn means another notice got through; after TRIES of them this throws, and Stripe sends the notice again. */
+const TRIES = 6;
+async function syncPlan(db, stripe, obj, read, o) {
+  let org = orgOf(obj);
+  for (let i = 0; i < TRIES; i++) {
+    const priv = org ? (await data(db, 'billingPrivate/' + org)) || {} : null;
+    const sub = await read();
+    const named = orgOf(sub);
+    if (!named) return { skipped: 'no-company' };
+    if (named !== org) { org = named; continue; }
+    const r = await applySub(db, stripe, sub, org, priv, o);
+    if (r) return r;
   }
-  const item = ((sub.items && sub.items.data) || [])[0] || {};
-  const paidThrough = ms(sub.current_period_end) || ms(item.current_period_end);
-  const cancelAt = ms(sub.cancel_at) || (sub.cancel_at_period_end ? paidThrough : null);
-  const out = { state, paidThrough, cancelAt };
-  if (state === 'ended') out.endedAt = now;
-  await db.doc('billing/' + org).set(out, { merge: true });
-  await db.doc('billingPrivate/' + org).set({ subscriptionId: sub.id, status: sub.status, priceId: (item.price && item.price.id) || null, syncedAt: now }, { merge: true });
-  return { handled: true, org, state };
+  throw new Error('plan-busy: the plan of company ' + org + ' kept changing');
 }
 
 async function readSub(stripe, id) {
@@ -162,17 +199,16 @@ async function route(db, stripe, e, o) {
   if (e.type === 'checkout.session.completed') {
     if (obj.mode !== 'subscription') return { skipped: 'not-subscription' };
     if (!obj.subscription) return { skipped: 'no-subscription' };
-    return applySub(db, stripe, await readSub(stripe, typeof obj.subscription === 'string' ? obj.subscription : obj.subscription.id), o);
+    return syncPlan(db, stripe, obj, () => readSub(stripe, idOf(obj.subscription)), o);
   }
   if (PLAN_TYPES.indexOf(e.type) >= 0) {
     /* the latest plan from Stripe when the key is set; otherwise the plan the notice carries */
-    const sub = stripe && stripe.ready ? await readSub(stripe, obj.id) : obj;
-    return applySub(db, stripe, sub, o);
+    return syncPlan(db, stripe, obj, async () => (stripe && stripe.ready ? readSub(stripe, obj.id) : obj), o);
   }
   if (INVOICE_TYPES.indexOf(e.type) >= 0) {
     const id = obj.subscription || (obj.parent && obj.parent.subscription_details && obj.parent.subscription_details.subscription);
     if (!id) return { skipped: 'no-subscription' };
-    return applySub(db, stripe, await readSub(stripe, typeof id === 'string' ? id : id.id), o);
+    return syncPlan(db, stripe, obj, () => readSub(stripe, idOf(id)), o);
   }
   if (Object.prototype.hasOwnProperty.call(FLAG_TYPES, e.type)) return flagPayment(db, stripe, e, o.now || Date.now());
   return { skipped: 'ignored-type' };
