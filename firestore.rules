@@ -1724,7 +1724,8 @@ service cloud.firestore {
         return !changed.hasAny(['q'])
           || questionAddedOk(request.resource.data.q, resource.data.get('q', []))
           || (request.resource.data.q is list && request.resource.data.q.size() <= 10
-              && get(/databases/$(database)/documents/sites/$(resource.data.siteId)).data.members[uid()] == 'builder');
+              && get(/databases/$(database)/documents/sites/$(resource.data.siteId)).data.members[uid()] == 'builder'
+              && packetHouseOpen(resource.data.siteId));
       }
       function questionAddedOk(n, o) {
         return n is list && n.size() == o.size() + 1 && n.size() <= 10
@@ -1766,6 +1767,7 @@ service cloud.firestore {
           && expiresCapOk()
           && request.auth.token.firebase.sign_in_provider != 'anonymous'
           && packetSiteOk(resource.data.get('siteId', null))
+          && packetChangeOk()
           && packetOwnerCard(get(/databases/$(database)/documents/sites/$(resource.data.siteId)).data.get('meta', {}).get('memberInfo', {}));
       }
       function packetOwnerCard(info) {
@@ -1791,19 +1793,37 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/sites/$(sid)).data.get('mode', '') == 'live'
           && get(/databases/$(database)/documents/sites/$(sid)).data.get('members', {}).get(uid(), '') == 'builder';
       }
+      /* A read-only house (bill.open false, the same meaning as sOpen) takes no new crew link and no builder's change to one.
+         Closing one still works: a save of revoked, siteDeleted and expires alone that leaves the link over. The trade's own
+         answers are not a builder's change. A link that names no house has none to check. */
+      function packetHouseOpen(sid) {
+        return sid == null ? true
+          : get(/databases/$(database)/documents/sites/$(sid)).data.get('bill', {}).get('open', true) != false;
+      }
+      function packetEnds() {
+        return packetCloseOnly()
+          && (request.resource.data.get('revoked', false) == true
+            || request.resource.data.get('siteDeleted', false) == true
+            || request.resource.data.expires <= request.time.toMillis());
+      }
+      function packetChangeOk() {
+        return packetHouseOpen(resource.data.get('siteId', null)) || packetEnds();
+      }
       allow create: if signedIn()
                  && request.auth.token.firebase.sign_in_provider != 'anonymous'
                  && request.resource.data.createdBy == uid()
                  && expiresCapOk()
                  && request.resource.data.resp == null
                  && !request.resource.data.keys().hasAny(['punchDone']) && punchListOk(punchRows(request.resource.data))   /* #458 */
-                 && packetSiteOk(request.resource.data.get('siteId', null));
+                 && packetSiteOk(request.resource.data.get('siteId', null))
+                 && packetHouseOpen(request.resource.data.siteId);
       allow update: if (packetLive() && guestFieldsOk())
                  || (signedIn() && packetPublisher()
                      && request.resource.data.get('siteId', null) == resource.data.get('siteId', null)
                      && resource.data.expires is int
                      && resource.data.expires > request.time.toMillis()
                      && expiresCapOk()
+                     && packetChangeOk()
                      && publisherPunchOk())   /* #458 */
                  || (packetCloseOnly() ? packetOwnerCloseOk() : false);   /* "? :" and not "&&": every other save skips the owner's part and stays under the 1,000-expression limit */
       allow delete: if signedIn() && resource.data.createdBy == uid();
