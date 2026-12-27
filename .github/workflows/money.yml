@@ -1,9 +1,10 @@
 name: Money checks
 # Peter 12/9/2026: SitePlumb transactions have to be 100% right with a paper trail, so deterministic checks catch money
-# mistakes instead of judgment. Three jobs:
+# mistakes instead of judgment. The jobs:
 #   flows    - BLOCKING. Every flow that touches a transaction, played on the real app (app/moneyflows.js: create, edit,
 #              sign-off, a cleared field after sync, export), each server write run through the real paper-trail and
-#              receipt functions; then the paper-trail stories (functions/moneyTrail.test.js) and every functions test.
+#              receipt functions; then the paper-trail stories (functions/moneyTrail.test.js), every functions test and
+#              1,000 random cases for each ledger promise (scripts/ledger-props.test.js).
 #              Known money bugs are KNOWN checks: listed in the log, not failing; one that starts passing fails the job.
 #   types    - BLOCKING. tsc --noEmit on the money code (money-checks/types.cjs): functions/lib/paperTrail.js and
 #              receipts.js (strict), and the app's ledger functions out of app/plumb.js.
@@ -13,6 +14,9 @@ name: Money checks
 #              (functions/lib/paperTrail.js) and in the app's ledger (money-checks/ledger.cjs lists the functions), and
 #              runs the tests above. The score and every planted bug that survived are printed in the log and in the
 #              job summary; the JSON reports are an artifact. It fails only if Stryker itself cannot run.
+#   sync-props - NIGHTLY (schedule plus Run workflow). 1,000 random offline sequences on two builder phones
+#              (scripts/sync-props.test.js): no edit lost, replays give the same result. A broken promise fails the run.
+# A newer push to a branch cancels that branch's older run. A run on main is never cancelled.
 # Nothing here deploys, publishes or reads production data. It uses no secrets.
 
 on:
@@ -37,6 +41,16 @@ on:
 permissions:
   contents: read
 
+# The same block as qa.yml: each main run gets its own group (the run id), because GitHub also drops a run that is only
+# waiting in a shared group, even with cancel-in-progress false.
+concurrency:
+  group: money-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# No job here opens Chrome, so puppeteer's download is skipped in every install.
+env:
+  PUPPETEER_SKIP_DOWNLOAD: '1'
+
 jobs:
   flows:
     runs-on: ubuntu-latest
@@ -53,6 +67,8 @@ jobs:
         run: node functions/moneyTrail.test.js
       - name: Every functions test, as the deploy runs them
         run: node functions/runtests.js
+      - name: Ledger property tests (random money cases, whole cents, sent invoices only add lines)
+        run: node scripts/ledger-props.test.js
 
   types:
     runs-on: ubuntu-latest
@@ -138,3 +154,17 @@ jobs:
           path: |
             /tmp/money-mutation/*.json
           retention-days: 14
+
+  sync-props:
+    # Nightly and by hand only: 1,000 random sequences take several minutes. Not report only, a broken promise is red.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24', cache: 'npm' }
+      - name: Install (exactly what package-lock.json pins)
+        run: npm ci --no-audit --no-fund
+      - name: Offline outbox and keep-both property tests (two phones, a bad signal)
+        run: node scripts/sync-props.test.js

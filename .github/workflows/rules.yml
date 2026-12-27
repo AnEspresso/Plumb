@@ -117,5 +117,13 @@ jobs:
       - name: Rules - production (firestore.rules)
         run: npm run rules
 
+      # rulescheck.js uses the profile only to pick the files, so while both staging files are byte for byte the live ones,
+      # this pass would repeat the one above. It runs as soon as either pair differs or a file is missing
+      # (scripts/harness-tests/rulesSecondPass.test.js).
       - name: Rules - staging (firestore-next.rules)
-        run: npm run rules:next
+        run: |
+          if cmp -s firestore.rules firestore-next.rules && cmp -s storage.rules storage-next.rules; then
+            echo "identical, proved by the production pass"
+          else
+            npm run rules:next
+          fi

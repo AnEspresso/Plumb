@@ -129,11 +129,12 @@ function split(src) {
 }
 
 /* The check labels are written to the file named by SIM_LABELS, with what this shard was meant to run, so the gate
-   (scripts/simShardGate.js) can prove from the shards' own files that every block ran once. The line goes in front of
-   the REPORT line, which prints the totals and exits. */
+   (scripts/simShardGate.js) can prove from the shards' own files that every block ran once. The file also says which
+   attempt of the run wrote it (GITHUB_RUN_ATTEMPT), so after a re-run the gate reads the newest one. The line goes in
+   front of the REPORT line, which prints the totals and exits. */
 function withDump(text, meta) {
   return text.replace(REPORT_START, (m) =>
-    'if(process.env.SIM_LABELS)fs.writeFileSync(process.env.SIM_LABELS,JSON.stringify(Object.assign(' + JSON.stringify(meta) + ',{passes:passes,failures:failures})));\n' + m);
+    'if(process.env.SIM_LABELS)fs.writeFileSync(process.env.SIM_LABELS,JSON.stringify(Object.assign(' + JSON.stringify(meta) + ',{attempt:Number(process.env.GITHUB_RUN_ATTEMPT)||1,passes:passes,failures:failures})));\n' + m);
 }
 
 /* The section name in force where a block starts: the last S('...') line before it. A block that does not name
