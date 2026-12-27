@@ -3362,7 +3362,7 @@ t('2.534.0 signup with an invite skips the confirm box', $("document.getElementB
 t('2.534.0 submit does not demand a match when the box is hidden', $("liveAuthSubmit.toString().indexOf(\"!invCode&&pass!==\")")>=0);
 $("document.getElementById('laInvite').value='';syncInviteSignupChrome();if(laMode==='signup')liveAuthToggle();");
 t('2.534.0 homeowners page leads with the link, then home screen', (function(){const h=require('fs').readFileSync(__dirname+'/../homeowners.html','utf8');
-  return h.indexOf('Tap the link in the text')>0&&h.indexOf('Tap the link in the text')<h.indexOf('Add it to the home screen, if you want')&&h.indexOf('Make an account and paste the code')<0;})());
+  return h.indexOf('Tap the link in the text')>0&&h.indexOf('Tap the link in the text')<h.indexOf('Add it to the home screen. On iPhone, alerts need this.')&&h.indexOf('Make an account and paste the code')<0;})());
 
 t('homeowner invite link names the role', $("(function(){const p=P();p.invites=p.invites||[];p.invites.push({code:'PB-HOTEST1',role:'client',status:'open'});const u=plumbInviteLink('PB-HOTEST1');p.invites=p.invites.filter(i=>i.code!=='PB-HOTEST1');return u.indexOf('invite=PB-HOTEST1')>=0&&u.indexOf('r=client')>=0;})()")===true);
 t('crew invite link names the role', $("(function(){const p=P();p.invites=p.invites||[];p.invites.push({code:'PB-CRTEST1',role:'sub',status:'open'});const u=plumbInviteLink('PB-CRTEST1');p.invites=p.invites.filter(i=>i.code!=='PB-CRTEST1');return u.indexOf('r=sub')>=0;})()")===true);
