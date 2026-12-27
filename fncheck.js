@@ -1,7 +1,8 @@
 /* Plumb server checks — runs under: firebase emulators:exec --only firestore "node fncheck.js"
    A local mock stands in for Intuit; the Firestore emulator holds real docs.
    Covers: token exchange + rotating refresh, vendor/customer/account dedupe,
-   purchase payloads, export idempotency + write-back, membership gate, telemetry owner gate. */
+   purchase payloads, export idempotency + write-back, membership gate, telemetry owner gate,
+   a company's early houses (billing). */
 'use strict';
 /* 2.571.0: Cloud Functions run in UTC; pin it so this runs like the server on any laptop.
    MB10 (Dec 19 2026): toISODate no longer reads the server's day, it uses the builder's zone (default Michigan). */
@@ -210,8 +211,30 @@ const server = http.createServer((req, res) => {
   t('deletion still completes past the failed step', fx.ok && !(await db.collection('sites').doc('sF').get()).exists && !(await db.collection('users').doc('fU').get()).exists && failAuth.deleted.length === 1 && failAuth.deleted[0] === 'fU');
   t('a clean run logs nothing and reports no failures', ex.cleanupFailed === undefined);
 
+  /* Billing: a company's early houses count toward it once its record exists, on real Firestore transactions and queries.
+     The house, the company record, both triggers and a plan land in every order, at once, and twice. */
+  const billing = require('./functions/lib/billing');
+  await db.doc('settings/billing').set({ mode: 'live' });
+  const ends = new Set();
+  for (let i = 0; i < 12; i++) {
+    const org = 'bo' + i, own = 'bu' + i, h = n => 'bh' + i + '_' + n;
+    const site = u => ({ mode: 'live', meta: { org }, members: { [u]: 'builder' }, memberUids: [u] });
+    const start = async (n, u) => { await db.doc('sites/' + h(n)).set(site(u)); return billing.onHouseCreated(db, h(n), site(u), { authId: u }); };
+    const company = async () => { await db.doc('orgs/' + org).set({ owner: own, members: { [own]: 'builder', ['bt' + i]: 'builder' } }); return billing.onCompanyCreated(db, org); };
+    if (i % 3 === 0) { await start(1, own); await company(); } else if (i % 3 === 1) { await company(); await start(1, own); } else await Promise.all([start(1, own), company()]);
+    await Promise.all([start(2, 'bt' + i), billing.onCompanyCreated(db, org), billing.onHouseCreated(db, h(1), site(own), { authId: own })]);
+    const read = async p => (await db.doc(p).get()).data() || {};
+    const b = await read('billing/' + org), before = [await read('sites/' + h(1)), await read('sites/' + h(2))].map(x => x.bill);
+    await db.doc('billing/' + org).set({ state: 'subscribed' }, { merge: true });
+    await billing.restampHouses(db, org, await read('billing/' + org));
+    ends.add(JSON.stringify([b.housesStarted, b.firstHouse === h(1), before.map(x => x && [x.org === org, x.open]),
+      (await read('sites/' + h(1))).bill.open, (await read('sites/' + h(2))).bill.open]));
+  }
+  t('billing: house one and the company record in any order end the same (2 counted, one free, a plan opens both)',
+    ends.size === 1 && ends.has(JSON.stringify([2, true, [[true, true], [true, false]], true, true])), [...ends].join(' | '));
+
   server.close();
-  console.log('fncheck: ' + PASS + ' checks across oauth/dedupe/purchases/idempotency/gates/refresh/deletion');
+  console.log('fncheck: ' + PASS + ' checks across oauth/dedupe/purchases/idempotency/gates/refresh/deletion/billing');
   if (FAILS.length) { console.log('FAIL (' + FAILS.length + '):'); FAILS.forEach(f => console.log('  x ' + f)); process.exit(1); }
   console.log('PASS: server export lifecycle holds.');
   process.exit(0);

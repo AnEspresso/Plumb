@@ -7,15 +7,16 @@
    onHouseCreated then does with the same house. Plain node, in-memory Firestore. */
 const assert = require('assert');
 const B = require('./lib/billing');
+const memQuery = require('./memQuery');
 
 function mem(seed) {
   const docs = new Map(Object.entries(seed || {})); const log = [];
   const snap = (p) => ({ id: p.split('/').pop(), exists: docs.has(p), data: () => (docs.has(p) ? JSON.parse(JSON.stringify(docs.get(p))) : undefined) });
   const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p) });
-  return { docs, log, doc: (p) => ref(p),
+  return { docs, log, doc: (p) => ref(p), collection: memQuery(docs, snap, ref),
     runTransaction: async (fn) => {
       const writes = [];
-      const tx = { get: async (r) => snap(r.path),
+      const tx = { get: async (r) => (r.where ? r.get() : snap(r.path)),
         set: (r, v, o) => { writes.push(['set', r.path, v, o]); return tx; },
         update: (r, v) => { writes.push(['update', r.path, v]); return tx; },
         create: (r, v) => { writes.push(['create', r.path, v]); return tx; } };

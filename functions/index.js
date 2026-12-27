@@ -550,6 +550,15 @@ exports.billingHouseStarted = onDocumentCreatedWithAuthContext({ document: 'site
   } catch (e) { logError('billingHouseStarted', e, { siteId }); throw e; }
 });
 
+/* The app makes the company record just after the first house, so the owner's houses started before it are counted to the
+   owner's login. When orgs/{orgId} is made they move to the company: the count, bill.org and bill.open, in one
+   transaction. Retried; a house already moved is not moved again. */
+exports.billingCompanyStarted = onDocumentCreated({ document: 'orgs/{orgId}', retry: true }, async (event) => {
+  const orgId = event.params.orgId;
+  try { return await billing.onCompanyCreated(db, orgId, {}); }
+  catch (e) { logError('billingCompanyStarted', e, { orgId }); throw e; }
+});
+
 /* PR 2b: the creator's sign-in email and phone, read on the server only. They are kept as one-way hashes, never as text. */
 async function billingIdentity(uid) {
   const u = await admin.auth().getUser(uid);

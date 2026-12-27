@@ -7,6 +7,7 @@
    records counts and the free house but stamps nothing; 'live' also stamps bill = { org, open } on the house. */
 const assert = require('assert');
 const B = require('./lib/billing');
+const memQuery = require('./memQuery');
 
 function mem(seed) {
   const docs = new Map(Object.entries(seed || {})); const log = [];
@@ -14,11 +15,11 @@ function mem(seed) {
   const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p) });
   const db = { docs, log,
     doc: (p) => ref(p),
-    collection: (c) => ({ doc: (id) => ref(c + '/' + id) }),
+    collection: memQuery(docs, snap, ref),
     runTransaction: async (fn) => {
       const writes = [];
       const tx = {
-        get: async (r) => snap(r.path),
+        get: async (r) => { assert.strictEqual(writes.length, 0, 'a transaction reads before it writes'); return r.where ? r.get() : snap(r.path); },
         set: (r, v, o) => { writes.push(['set', r.path, v, o]); return tx; },
         update: (r, v) => { writes.push(['update', r.path, v]); return tx; },
         create: (r, v) => { writes.push(['create', r.path, v]); return tx; } };
@@ -141,6 +142,170 @@ const run = (db, id, opt) => B.onHouseCreated(db, id, db.docs.get('sites/' + id)
     const r = await run(db, 'hq', { authId: null, mode: 'live' });
     assert.strictEqual(r.skipped, 'no-creator');
     assert.strictEqual('bill' in db.docs.get('sites/hq'), false, 'left open (no bill) rather than guessed');
+  }
+
+  /* ---------- the company record lands after its first houses ----------
+     The app makes orgs/{id} just after the first house, so an early house is counted to the owner's login. Once the record
+     exists its owner's early houses count toward the company, so either order ends the same. Every check runs; the
+     failures are listed together. */
+  {
+    const bad = [];
+    const t = async (name, fn) => { try { await fn(); } catch (e) { bad.push(name + ': ' + e.message); } };
+    const made = async (db, id, opt) => (B.onCompanyCreated ? B.onCompanyCreated(db, id, Object.assign({ now: NOW }, opt || {})) : null);
+    const LIVE = { 'settings/billing': { mode: 'live' } };
+    const start = async (db, id, uid, meta, extra) => { db.docs.set('sites/' + id, house({ [uid]: 'builder' }, meta, extra)); return run(db, id, { authId: uid }); };
+    const company = async (db, id, members) => { db.docs.set('orgs/' + id, ORG(members)); return made(db, id); };
+    const pay = async (db, id) => { const b = Object.assign({}, db.docs.get('billing/' + id), { state: 'subscribed' }); db.docs.set('billing/' + id, b);
+      return B.restampHouses(db, id, b, { now: NOW }); };
+    const bills = (db) => ['h1', 'h2', 'h3'].map((h) => (db.docs.get('sites/' + h) || {}).bill);
+    const TEAM = { uA: 'builder', uT: 'builder' };
+
+    await t('either order gives the same records', async () => {
+      const a = mem(LIVE), z = mem(LIVE);
+      await company(a, 'o1', TEAM); await start(a, 'h1', 'uA', { org: 'o1' });
+      await start(z, 'h1', 'uA', { org: 'o1' }); await company(z, 'o1', TEAM);
+      for (const p of ['billing/o1', 'billingUsers/uA', 'billingHouses/h1', 'sites/h1'])
+        assert.deepStrictEqual(z.docs.get(p), a.docs.get(p), p);
+      const r = await start(z, 'h2', 'uT', { org: 'o1' });
+      assert.deepStrictEqual([r.free, r.open], [false, false], 'a teammate starting house two needs a plan');
+      assert.strictEqual(z.docs.get('billing/o1').housesStarted, 2);
+      assert.strictEqual(z.docs.get('billing/o1').firstHouse, 'h1', 'the first house stays the free one');
+    });
+    await t('a teammate starts house two before the company trigger has run', async () => {
+      const db = mem(LIVE);
+      await start(db, 'h1', 'uA', { org: 'o1' });
+      db.docs.set('orgs/o1', ORG(TEAM));
+      const next = await B.nextHouse(db, 'uT', 'o1', { now: NOW });
+      assert.deepStrictEqual([next.free, next.open], [false, false], 'the app is told so before the house is made');
+      const r = await start(db, 'h2', 'uT', { org: 'o1' });
+      assert.deepStrictEqual([r.free, r.open], [false, false]);
+      await made(db, 'o1');
+      assert.strictEqual(db.docs.get('billing/o1').housesStarted, 2, 'the late trigger counts nothing twice');
+      assert.strictEqual(db.docs.get('billing/o1').firstHouse, 'h1');
+      assert.deepStrictEqual(bills(db).slice(0, 2), [{ org: 'o1', open: true }, { org: 'o1', open: false }]);
+    });
+    await t('two houses, then the company, then a plan', async () => {
+      const db = mem(LIVE);
+      await start(db, 'h1', 'uA', { org: 'o1' }); await start(db, 'h2', 'uA', { org: 'o1' });
+      assert.strictEqual(db.docs.get('sites/h2').bill.open, false, 'the second is closed');
+      await company(db, 'o1', { uA: 'builder' });
+      assert.deepStrictEqual(bills(db).slice(0, 2), [{ org: 'o1', open: true }, { org: 'o1', open: false }], 'both name the company; nothing opens before the plan');
+      const r = await pay(db, 'o1');
+      assert.strictEqual(r.checked, 2);
+      assert.deepStrictEqual(bills(db).slice(0, 2), [{ org: 'o1', open: true }, { org: 'o1', open: true }], 'paying opens every house');
+    });
+    await t('the plan is paid before the company trigger has run', async () => {
+      const db = mem(LIVE);
+      await start(db, 'h1', 'uA', { org: 'o1' }); await start(db, 'h2', 'uA', { org: 'o1' });
+      db.docs.set('orgs/o1', ORG({ uA: 'builder' }));
+      await pay(db, 'o1');
+      assert.strictEqual(db.docs.get('sites/h2').bill.open, true, 'the payment path takes the early houses in itself');
+      await made(db, 'o1');
+      assert.deepStrictEqual([db.docs.get('billing/o1').state, db.docs.get('billing/o1').housesStarted], ['subscribed', 2]);
+      const late = mem(Object.assign({ 'billing/o1': { state: 'subscribed' } }, LIVE));
+      await start(late, 'h1', 'uA', { org: 'o1' }); await start(late, 'h2', 'uA', { org: 'o1' });
+      await company(late, 'o1', { uA: 'builder' });
+      assert.strictEqual(late.docs.get('sites/h2').bill.open, true, 'a company already on a plan opens its houses as they come over');
+    });
+    await t('running it twice changes nothing', async () => {
+      const db = mem(LIVE);
+      await start(db, 'h1', 'uA', { org: 'o1' }); await start(db, 'h2', 'uA', { org: 'o1' });
+      await company(db, 'o1', { uA: 'builder' });
+      assert.strictEqual((db.docs.get('billing/o1') || {}).housesStarted, 2);
+      const before = JSON.stringify([...db.docs]), n = db.log.length;
+      await made(db, 'o1', { now: NOW + 5 });
+      assert.strictEqual(JSON.stringify([...db.docs]), before);
+      assert.strictEqual(db.log.length, n, 'and writes nothing');
+      assert.strictEqual((await run(db, 'h1', { authId: 'uA' })).skipped, 'counted', 'the house trigger again: still counted once');
+      assert.strictEqual(db.docs.get('billing/o1').housesStarted, 2);
+    });
+    await t('only the owner, only this company', async () => {
+      const db = mem(LIVE);
+      await start(db, 'h1', 'uA', { org: 'o1' }); await start(db, 'hs', 'uS', { org: 'o1' }); await start(db, 'ho', 'uA', { org: 'oOther' });
+      await company(db, 'o1', { uA: 'builder', uS: 'builder' });
+      assert.strictEqual(db.docs.get('billing/o1').housesStarted, 1);
+      assert.strictEqual(db.docs.get('billingHouses/hs').org, null, 'another login keeps its own house');
+      assert.strictEqual(db.docs.get('billingHouses/ho').org, null, 'a house that names another company stays');
+    });
+    await t('the owner comes from the record, not its id', async () => {
+      const db = mem(LIVE);
+      await start(db, 'h1', 'uB', { org: 'uA' });
+      db.docs.set('orgs/uA', { owner: 'uB', members: { uA: 'builder', uB: 'builder' } }); await made(db, 'uA');
+      assert.strictEqual(db.docs.get('billingHouses/h1').org, 'uA');
+      const none = mem(LIVE);
+      await start(none, 'h1', 'uA', { org: 'uA' });
+      none.docs.set('orgs/uA', { members: { uA: 'builder' } }); await made(none, 'uA');
+      assert.strictEqual(none.docs.get('billingHouses/h1').org, null, 'no owner saved: nothing is guessed');
+    });
+    await t('a second company on the same login gets no second free house', async () => {
+      const db = mem(LIVE);
+      await start(db, 'h1', 'uA', { org: 'o1' }); await company(db, 'o1', { uA: 'builder' });
+      await start(db, 'h2', 'uA', { org: 'o2' }); await company(db, 'o2', { uA: 'builder' });
+      assert.deepStrictEqual([db.docs.get('billing/o2').firstHouse, db.docs.get('billing/o2').housesStarted], [null, 1]);
+      assert.deepStrictEqual(db.docs.get('sites/h2').bill, { org: 'o2', open: false });
+      assert.strictEqual(db.docs.get('billing/o1').housesStarted, 1);
+    });
+    await t('houses that name no company', async () => {
+      const db = mem(LIVE);
+      await start(db, 'h1', 'uA'); await company(db, 'o1', TEAM);
+      assert.deepStrictEqual(db.docs.get('sites/h1').bill, { org: 'o1', open: true }, 'started before the record: comes over with it');
+      const r = await start(db, 'h2', 'uA');
+      assert.deepStrictEqual(r.target, { kind: 'org', id: 'o1' }, 'started after it: counts to the one company this login owns');
+      await pay(db, 'o1');
+      const next = await B.nextHouse(db, 'uA', null, { now: NOW });
+      assert.strictEqual(next.open, true, 'a paying owner is told the next house is open');
+      assert.strictEqual((await start(db, 'h3', 'uA')).open, true, 'and it is');
+      const m = mem(LIVE);
+      m.docs.set('orgs/o1', ORG({ uA: 'builder' })); m.docs.set('sites/h1', house({ uA: 'builder' }, { org: 'o1' }));
+      await B.onHouseCreated(m, 'h1', house({ uA: 'builder' }), { now: NOW, authId: 'uA' });
+      assert.strictEqual(m.docs.get('billingHouses/h1').org, 'o1', 'named in a save that landed before the count ran');
+    });
+    await t('a deleted early house still counts', async () => {
+      const db = mem(LIVE);
+      await start(db, 'h1', 'uA', { org: 'o1' }); await start(db, 'ho', 'uA', { org: 'oOther' });
+      db.docs.delete('sites/h1'); db.docs.delete('sites/ho');
+      await company(db, 'o1', TEAM);
+      assert.deepStrictEqual([db.docs.get('billing/o1').housesStarted, db.docs.get('billing/o1').firstHouse], [1, 'h1']);
+      assert.strictEqual((await start(db, 'h2', 'uT', { org: 'o1' })).free, false);
+    });
+    await t('a house kept read-only after an account closed is never opened', async () => {
+      const db = mem(LIVE);
+      await start(db, 'h1', 'uA', { org: 'o1' });
+      const kept = { org: null, open: false, retired: true, purgeAt: NOW + 5 };
+      db.docs.get('sites/h1').bill = kept;
+      db.docs.set('billing/o1', { state: 'subscribed' }); await company(db, 'o1', { uA: 'builder' });
+      assert.strictEqual(db.docs.get('billing/o1').housesStarted, 1);
+      assert.deepStrictEqual(db.docs.get('sites/h1').bill, kept);
+    });
+    await t('the rest of the bill stays, and the owner\'s own phone is no look-alike', async () => {
+      const db = mem({ 'settings/billing': { mode: 'live', emailBeforeInvite: true } }), phone = { updatedBy: 'dev1' };
+      await start(db, 'h1', 'uA', { org: 'o1' }, phone); await start(db, 'h2', 'uA', { org: 'o1' }, phone);
+      db.docs.set('orgs/o1', ORG({ uA: 'builder' }));
+      await start(db, 'h3', 'uA', { org: 'o1' }, phone); await made(db, 'o1');
+      assert.deepStrictEqual(bills(db), [{ org: 'o1', open: true, needEmail: true }, { org: 'o1', open: false }, { org: 'o1', open: false }]);
+      assert.strictEqual([...db.docs.keys()].filter((k) => k.startsWith('billingFlags/')).length, 0);
+    });
+    await t('count mode moves the count and stamps nothing; off does nothing', async () => {
+      const db = mem({ 'settings/billing': { mode: 'count' } });
+      await start(db, 'h1', 'uA', { org: 'o1' });
+      db.docs.set('settings/billing', { mode: 'off' }); const n = db.log.length;
+      await company(db, 'o1', { uA: 'builder' });
+      assert.strictEqual(db.log.length, n, 'off writes nothing');
+      db.docs.set('settings/billing', { mode: 'count' });
+      await made(db, 'o1');
+      assert.deepStrictEqual([db.docs.get('billing/o1').housesStarted, db.docs.get('billingHouses/h1').org], [1, 'o1']);
+      assert.strictEqual('bill' in db.docs.get('sites/h1'), false);
+      db.docs.set('settings/billing', { mode: 'live' });
+      await start(db, 'h2', 'uA', { org: 'o1' }); await made(db, 'o1');
+      assert.strictEqual('bill' in db.docs.get('sites/h1'), false, 'a house counted before billing went live stays unstamped');
+    });
+    await t('the company trigger is wired', async () => {
+      const src = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
+      const blk = (src.split('exports.billingCompanyStarted')[1] || '').split('exports.')[0];
+      assert.ok(/onDocumentCreated\(\{ document: 'orgs\/\{orgId\}', retry: true \}/.test(blk), 'fires once per new company, retried');
+      assert.ok(/billing\.onCompanyCreated\(db, orgId/.test(blk) && /logError\('billingCompanyStarted'/.test(blk) && /throw e/.test(blk), 'moves the houses, logs, and fails so it is retried');
+    });
+    assert.strictEqual(bad.length, 0, 'the company record after its first houses:\n  x ' + bad.join('\n  x '));
   }
 
   /* ---------- which houses are open, by company state ---------- */

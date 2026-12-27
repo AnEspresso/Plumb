@@ -9,16 +9,17 @@
    come from Agency first. Plain node, in-memory Firestore. */
 const assert = require('assert');
 const B = require('./lib/billing');
+const memQuery = require('./memQuery');
 
 function mem(seed) {
   const docs = new Map(Object.entries(seed || {})); const log = [];
   const snap = (p) => ({ id: p.split('/').pop(), exists: docs.has(p), data: () => (docs.has(p) ? JSON.parse(JSON.stringify(docs.get(p))) : undefined) });
   const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p) });
-  return { docs, log, doc: (p) => ref(p),
+  return { docs, log, doc: (p) => ref(p), collection: memQuery(docs, snap, ref),
     runTransaction: async (fn) => {
       const writes = []; let wrote = false;
       const tx = {
-        get: async (r) => { if (wrote) throw new Error('read after write in a transaction: ' + r.path); return snap(r.path); },
+        get: async (r) => { if (wrote) throw new Error('read after write in a transaction: ' + r.path); return r.where ? r.get() : snap(r.path); },
         set: (r, v, o) => { wrote = true; writes.push(['set', r.path, v, o]); return tx; },
         update: (r, v) => { wrote = true; writes.push(['update', r.path, v]); return tx; },
         create: (r, v) => { wrote = true; writes.push(['create', r.path, v]); return tx; } };
