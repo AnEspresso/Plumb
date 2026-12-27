@@ -159,5 +159,19 @@ t('docs/voice.md gives the price in the Terms, for all houses and never for each
 const OLD_WORDS = /\bthe calendar\b|\btrades calendar\b|\broster\b|\bremaining\b|\bon this device\b|\bawaiting builder\b|\bjobs? in flight\b/i;
 PAGES.forEach((f) => { const m = OLD_WORDS.exec(words(read(f))); t(f + ': uses the words in docs/voice.md', !m, m && m[0]); });
 
+/* #608: the pages promised sending paid costs to QuickBooks Online while the app hid the Settings row that connects it, and said
+ * "three taps" for a Field Note that takes more. While the row is off, a page may only say SitePlumb sits beside QuickBooks.
+ * Head text and labels count too, so the raw page is read, not only its words. */
+const said = (h) => h.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>|<svg[\s\S]*?<\/svg>/g, '').replace(/\s+/g, ' ');
+const qbPromise = (h) => /QuickBooks/i.test(said(h).replace(/\b(?:keep your|beside(?: your)?) QuickBooks\b/gi, ''));
+const qbOn = (/\nlet QB_SETTINGS_ROW_ON=(true|false);/.exec(APP) || [])[1];
+const threeTaps = (h) => /(?:three|3)[\s-]+taps?\b/i.test(said(h));
+const FOUR = [['index.html', HOME], ['pitch-a.html', HOW], ['homeowners.html', HO], ['switch.html', SWITCH]];
+t('the app still says whether the QuickBooks row is on (QB_SETTINGS_ROW_ON in app/plumb.js)', !!qbOn);
+FOUR.forEach(([f, h]) => t(f + ': promises no QuickBooks sending while the app hides the row that connects it', qbOn === 'true' || !qbPromise(h)));
+t('that rule catches the lines the pages had', ['<p>Send your paid costs to QuickBooks Online.</p>', '<p>Budget, invoices and QuickBooks.</p>'].every(qbPromise) && !qbPromise('<p>Keep your QuickBooks. SitePlumb sits beside your books.</p>'));
+FOUR.forEach(([f, h]) => t(f + ': does not say three taps', !threeTaps(h)));
+t('that rule catches the lines the pages had', threeTaps('<h2>Three taps, standing in the field.</h2>') && threeTaps('<td>Field Notes, in three taps</td>'));
+
 if (fails) { console.log('\n' + fails + ' check(s) failed'); process.exit(1); }
 console.log('\nall site fact checks passed');
