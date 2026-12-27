@@ -57,7 +57,8 @@ const REPORT_START = /^\/\* ═+ REPORT ═+ \*\//m;
    win 1: 4,662 checks in 2m43s to 2m46s on 4 cores). Shard 1 is the longest part: the shared page (about 110 s), the
    privacy check, blocks 0 to 2 and the few blocks that cannot be named (three share one section name, two another).
    Every named block was timed alone on 4 cores (12/26/2026) and shards 2 to 7 hold about 105 s each: the offline
-   break-it run (107 s) alone, keep-both (96 s), the money server loop (81 s), then the mid-size blocks. Two checks
+   break-it run (107 s) first, keep-both (96 s), the money server loop (81 s), then the mid-size blocks. The one-bar saves (S2) grew to
+   about 200 s, so on 12/27/2026 they got shard 5 alone and the five small blocks beside them (67 s) moved to shard 2. Two checks
    read the clock (the push-token block, under 300 ms and under 2.5 s): if one flakes on a busy machine, move its block
    to the emptiest part. Never loosen the number. */
 const PLAN = {
@@ -79,6 +80,11 @@ const PLAN = {
   },
   7: {
     'break-it run 4: offline and a bad signal (2.576.0)': 2,
+    'F3 a crew with only a link opens it with no signal': 2,
+    'crew time off (2.582.0)': 2,
+    'v2 audit: closed links and crew dollars': 2,
+    'company owner': 2,
+    'full phone, one save per open': 2,
     'house keep-both and re-sign (2.580.0 pass 2)': 3,
     'Punch list 1 (#456)': 3,
     'S8 crew Field Notes and the one shared chip (#436)': 3,
@@ -88,11 +94,6 @@ const PLAN = {
     'C5 first open with no signal': 4,
     'break-it run 3: who is on a house, and notes signed by account (2.575.0)': 4,
     'S2: a save on one bar never replaces a newer edit': 5,
-    'F3 a crew with only a link opens it with no signal': 5,
-    'crew time off (2.582.0)': 5,
-    'v2 audit: closed links and crew dollars': 5,
-    'company owner': 5,
-    'full phone, one save per open': 5,
     'dedupe and clear (2.580.0)': 6,
     'Punch list 3 (#461)': 6,
     'S8: losing the sign-in during a save keeps the unsent edits': 6,
