@@ -3856,7 +3856,7 @@ function memberOff(p,uid){if(!p||!uid||!p.members||!p.members[uid])return false;
 /* who was removed here and has not been put back on since */
 function membersOff(p){return Object.keys((p&&p.memberOut)||{}).filter(u=>!((p.members||{})[u]));}
 /* the server no longer has these people: nothing left to send for them */
-function memberOffDone(p,on){const o=(p&&p.memberOut)||{};Object.keys(o).forEach(u=>{if(!on[u]||(p.members||{})[u])delete o[u];});if(p&&p.memberOut&&!Object.keys(o).length)delete p.memberOut;}
+function memberOffDone(p,on){const o=(p&&p.memberOut)||{};Object.keys(o).forEach(u=>{if(!on[u]||(p.members||{})[u])delete o[u];});}
 /* everyone the server's house record lists, by role */
 function membersOn(d){return Object.assign({},((d&&(d.meta||d.data))||{}).members||{},(d&&d.members)||{});}
 /* The people on a house, from the server's copy (d) onto this phone: every copy, one this phone saved last too. What this
@@ -7985,10 +7985,10 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
         // signed-in owner here so every live write satisfies the rule.
         const myUid=(state.session&&state.session.auth&&state.session.auth.uid)||this.uid||'';
         if((this.mode||'demo')==='live'&&(!myUid||this.authKind!=='account'))return;        // only a real signed-in account may write live houses (anon/device would lock the doc)
-        const meToo=(this.mode||'demo')==='live'&&((state.session&&state.session.role)||'')==='builder';
-        const people=on=>{const m=Object.assign({},on);off.forEach(u=>{delete m[u];});
-          Object.keys(local).forEach(u=>{if(!m[u]&&local[u]==='builder'&&!known[u])m[u]='builder';});
-          if(meToo&&!m[myUid])m[myUid]='builder';return m;};
+        const sessRole=(this.mode||'demo')==='live'?((state.session&&state.session.role)||''):'';
+        const people=on=>{const mem=Object.assign({},on);off.forEach(u=>{delete mem[u];});
+          Object.keys(local).forEach(u=>{if(!mem[u]&&local[u]==='builder'&&!known[u])mem[u]='builder';});
+          if(sessRole==='builder'&&!mem[myUid])mem[myUid]='builder';return mem;};
         /* the list keeps the server's order: the rules take a teammate's save only when it is exactly as it was */
         const listOf=(m,was)=>{const l=(Array.isArray(was)?was:[]).filter(u=>m[u]);return l.concat(Object.keys(m).filter(u=>!l.includes(u)));};
         let mem=people(cloud);
