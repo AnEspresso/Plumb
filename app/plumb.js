@@ -3849,6 +3849,32 @@ function ensureTeam(p){const r=teamRoster();let ch=false;p.members=p.members||{}
 const TEAM_REMOVE_OWNER_ONLY='Only the owner can remove teammates.';
 const TEAM_REMOVE_REFUSED='Not removed. Only the owner can remove teammates.';
 const TEAM_REMOVE_PENDING='Removal saved on this phone. It finishes when you\u2019re back online.';
+/* The one place a person is taken off a house here. It also records who (p.memberOut, kept on this phone only: metaKeyOurs),
+   and a house save takes off only the people recorded: somebody this phone has simply not heard of yet is never read as
+   removed. The record stays through no signal and a closed app, until the server no longer has them (memberTake, Sync._pushOne). */
+function memberOff(p,uid){if(!p||!uid||!p.members||!p.members[uid])return false;delete p.members[uid];if(p.memberInfo)delete p.memberInfo[uid];p.memberOut=Object.assign({},p.memberOut,{[uid]:Date.now()});return true;}
+/* who was removed here and has not been put back on since */
+function membersOff(p){return Object.keys((p&&p.memberOut)||{}).filter(u=>!((p.members||{})[u]));}
+/* the server no longer has these people: nothing left to send for them */
+function memberOffDone(p,on){const o=(p&&p.memberOut)||{};Object.keys(o).forEach(u=>{if(!on[u]||(p.members||{})[u])delete o[u];});if(p&&p.memberOut&&!Object.keys(o).length)delete p.memberOut;}
+/* everyone the server's house record lists, by role */
+function membersOn(d){return Object.assign({},((d&&(d.meta||d.data))||{}).members||{},(d&&d.members)||{});}
+/* The people on a house, from the server's copy (d) onto this phone: every copy, one this phone saved last too. What this
+   phone changed and has not sent yet stays: a teammate added, a role or access edited (each entry is compared with the last
+   copy seen: sh.mem, sh.mi), a person removed (membersOff). A phone with no last copy takes the server's whole. Answers
+   whether anything here changed, and whether the phone still differs from the server. */
+function memberTake(p,sh,d){
+  const on=membersOn(d),pubInfo=x=>housePublic({memberInfo:_isMap(x)?x:{}}).memberInfo,info=pubInfo(((d&&(d.meta||d.data))||{}).memberInfo),off=membersOff(p);
+  const lm=p.members||{},li=pubInfo(p.memberInfo),bm=Object.keys(sh.mem||{}).length?sh.mem:null;
+  /* sync notes from before the per-person marks: all or nothing, by the mark of the whole field */
+  const bi=sh.mi,k0=(sh.mk||{}).memberInfo,all=!bi&&k0!==undefined&&_mhSame(info,k0)&&!_mhSame(li,k0);
+  const was=_mh([lm,li]),m={},mi={};
+  Object.keys(Object.assign({},on,lm)).forEach(u=>{if(off.includes(u))return;const mine=!!bm&&lm[u]!==undefined&&lm[u]!==bm[u]&&on[u]===bm[u];const v=mine?lm[u]:on[u];if(v!==undefined)m[u]=v;});
+  Object.keys(Object.assign({},info,li)).forEach(u=>{if(off.includes(u))return;
+    const mine=li[u]!==undefined&&(bi?!_mhSame(li[u],bi[u])&&_mhSame(info[u],bi[u]):all);const v=mine?li[u]:info[u];if(v!==undefined)mi[u]=v;});
+  p.members=m;p.memberInfo=mi;memberOffDone(p,on);
+  sh.mem=on;sh.mi={};Object.keys(info).forEach(u=>{sh.mi[u]=_mh(info[u]);});
+  return {changed:_mh([m,mi])!==was,differs:_mh([m,mi])!==_mh([on,info])};}
 /* #3 (2.510.0): only the owner removes a teammate, and "removed from all houses" shows only once every house took it. */
 function removeTeamMember(uid){
   if(!isOrgOwner()){toast(TEAM_REMOVE_OWNER_ONLY);return;}
@@ -3856,7 +3882,7 @@ function removeTeamMember(uid){
   confirmDelete({title:'Remove team member?',body:'<b>'+esc(info.name||'This team member')+'</b> loses access to every house the next time their device syncs. This can\u2019t be undone from their side.',onConfirm:async()=>{
   let ch=false;const ids=[];
   (state.projects||[]).forEach(p=>{
-    if(p.members&&p.members[uid]){delete p.members[uid];if(p.memberInfo)delete p.memberInfo[uid];ch=true;ids.push(String(p.id));}});
+    if(memberOff(p,uid)){ch=true;ids.push(String(p.id));}});
   const ti=laTeamInvites();ti.forEach(i=>{if(i.uid===uid)i.status='revoked';});laSaveTeamInvites(ti);
   if(ch){persist();try{Org.touch();}catch(e){}logEvent('memberRemoved','team');
     let res={refused:0,pending:0};
@@ -3867,7 +3893,7 @@ function removeHomeownerMember(){
   const p=P();const inv=(p.invites||[]).find(i=>i.role==='client'&&i.status!=='revoked');
   const uid=inv&&inv.uid;
   confirmDelete({title:'Remove homeowner access?',body:'The homeowner loses the portal for <b>'+esc(p.street||p.name)+'</b> the next time that phone syncs.',onConfirm:()=>{
-  if(uid&&p.members&&p.members[uid]){delete p.members[uid];if(p.memberInfo)delete p.memberInfo[uid];}
+  memberOff(p,uid);
   if(inv){inv.status='revoked';cloudCloseInvite(inv.code);}
   persist();try{Sync.pushAll();}catch(e){trapError('caught',e&&e.message,'Sync.pushAll');}logEvent('memberRemoved','client');toast('Homeowner access removed');
   try{renderPeople();}catch(e){}}});}
@@ -5287,13 +5313,15 @@ function approveClaim(code,uid,c){
     const inv=(p.invites||[]).find(i=>i.code===code);if(!inv)continue;
     p.members=p.members||{};p.memberInfo=p.memberInfo||{};
     const role=inv.role==='client'?'client':'sub';
-    if(p.members[uid]!==role){
+    /* the house may show the person first (the server's stamp): the code is still marked used, by them, so Remove finds them */
+    const on=p.members[uid]===role;
+    if(!on||inv.status==='open'){
       p.members[uid]=role;
       /* A crew is booked under the roster name - same order as the server stamp,
          or this phone wins the last-writer race and undoes it. */
       const jn=role==='sub'?(inv.name||c.name||''):(c.name||inv.name||'');
-      p.memberInfo[uid]={name:jn,trade:inv.trade||''};   /* 2.581.0: no email on the house record (the server stamp writes none either) */
-      if(role==='sub'&&inv.subId)p.memberInfo[uid].subId=String(inv.subId);   // 2.514.0: the roster slot, same as the server stamp
+      if(!on)p.memberInfo[uid]={name:jn,trade:inv.trade||''};   /* 2.581.0: no email on the house record (the server stamp writes none either) */
+      if(!on&&role==='sub'&&inv.subId)p.memberInfo[uid].subId=String(inv.subId);   // 2.514.0: the roster slot, same as the server stamp
       inv.status='joined';inv.uid=uid;
       try{_syncDirty.add(String(p.id));}catch(e){}
       persist();
@@ -7941,44 +7969,46 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
       try{
       if(op.sub==='pmts'&&await this._pmtPush(p,id,sh,op)){}   // 2.557.0: a payment the server already has (see _pmtPush)
       else if(op.kind==='meta'){
-        const local=Object.assign({},(op.data&&op.data.members)||{});
-        const prevMem=Object.assign({},sh.mem||{});
-        const cloud=(this._cloudMembers&&this._cloudMembers[id])||{};
-        const mem=Object.assign({},cloud,local);
-        Object.keys(prevMem).forEach(function(u){if(!Object.prototype.hasOwnProperty.call(local,u))delete mem[u];});
-        /* 2.575.0 (break-it run 3, S1): a phone never adds a crew or homeowner to a house and never changes anyone's role in
+        /* Who is on the house: the server's people, minus those somebody removed here (membersOff), plus teammates added here.
+           Worked out on the copy the save itself reads (seal, below), or on the last copy heard when it reads none. Nobody is
+           taken off for being missing here: this phone may only not have heard of them.
+           2.575.0 (break-it run 3, S1): a phone never adds a crew or homeowner to a house and never changes anyone's role in
            place; the server stamps both when an invite code is redeemed (onInviteClaim). So this write keeps the server's role
-           for everyone the server has, and adds only builders (teammates). The rules, once published, refuse anything else, and
-           a refused house write would hold every other house change too. */
-        Object.keys(mem).forEach(function(u){if(Object.prototype.hasOwnProperty.call(cloud,u)){if(mem[u]!==cloud[u])mem[u]=cloud[u];}else if(mem[u]!=='builder')delete mem[u];});
+           for everyone the server has, and adds only builders. The rules, once published, refuse anything else, and
+           a refused house write would hold every other house change too. A teammate the server had when this phone last heard
+           (sh.mem) and has no longer was removed on another device, and is not put back. */
+        const local=Object.assign({},(op.data&&op.data.members)||{}),known=Object.assign({},sh.mem||{}),off=membersOff(p);
+        const cloud=Object.assign({},(this._cloudMembers&&this._cloudMembers[id])||{});
         // v7 rules require the creator to be stamped as builder on a live site.
         // A freshly created/imported site stamps members in a later pass, so the
         // FIRST write could otherwise go up empty and be rejected. Stamp the
         // signed-in owner here so every live write satisfies the rule.
         const myUid=(state.session&&state.session.auth&&state.session.auth.uid)||this.uid||'';
-        if((this.mode||'demo')==='live'){
-          if(!myUid||this.authKind!=='account')return;        // only a real signed-in account may write live houses (anon/device would lock the doc)
-          const sessRole=(state.session&&state.session.role)||'';
-          if(sessRole==='builder'&&!mem[myUid])mem[myUid]='builder';
-        }
+        if((this.mode||'demo')==='live'&&(!myUid||this.authKind!=='account'))return;        // only a real signed-in account may write live houses (anon/device would lock the doc)
+        const meToo=(this.mode||'demo')==='live'&&((state.session&&state.session.role)||'')==='builder';
+        const people=on=>{const m=Object.assign({},on);off.forEach(u=>{delete m[u];});
+          Object.keys(local).forEach(u=>{if(!m[u]&&local[u]==='builder'&&!known[u])m[u]='builder';});
+          if(meToo&&!m[myUid])m[myUid]='builder';return m;};
+        /* the list keeps the server's order: the rules take a teammate's save only when it is exactly as it was */
+        const listOf=(m,was)=>{const l=(Array.isArray(was)?was:[]).filter(u=>m[u]);return l.concat(Object.keys(m).filter(u=>!l.includes(u)));};
+        let mem=people(cloud);
         if(op.data)op.data.members=mem;
-        this._cloudMembers=this._cloudMembers||{};this._cloudMembers[id]=mem;
         let metaOut=op.data,legClear=false;
         if(legPend){const leg=this._legInv[id]||[];const onInv=sh.colls.inv||{};
           if(leg.every(v=>onInv[String(v.id)]!==undefined)){metaOut=Object.assign({},op.data,{invoices:[]});legClear=true;}}
         /* #3 (2.510.0): a merge never deletes a map key, so a person removed here stayed in members (and meta.members,
            meta.memberInfo) on the server, keeping their record access. Removed people are deleted explicitly. */
-        let memOut=mem;const gone=Object.keys(prevMem).filter(u=>!Object.prototype.hasOwnProperty.call(local,u)&&!mem[u]);const mdel=fbDelete();
+        const mdel=fbDelete(),gone=mdel===undefined?[]:off.slice(),rm={};gone.forEach(u=>{rm[u]=mdel;});
         /* 2.575.0 (S1): the rules take people leaving and teammates joining in separate writes (they cannot tell what an added
            entry is when entries also left), so the leaving goes first, on its own */
-        if(gone.length&&mdel!==undefined&&Object.keys(cloud).length&&Object.keys(mem).some(u=>!Object.prototype.hasOwnProperty.call(cloud,u))){const rm={};gone.forEach(u=>{rm[u]=mdel;});
-          await this._txSave(this.db.collection('sites').doc(id),{members:rm,memberUids:Object.keys(cloud).filter(u=>gone.indexOf(u)<0),meta:{members:rm,memberInfo:rm},
-            updatedAt:Date.now(),updatedBy:this.deviceId,updatedByUid:myUid},{merge:true},null);}
-        if(gone.length&&mdel!==undefined){memOut=Object.assign({},mem);const mm=Object.assign({},(metaOut&&metaOut.members)||{}),mi=Object.assign({},(metaOut&&metaOut.memberInfo)||{});
-          gone.forEach(u=>{memOut[u]=mdel;mm[u]=mdel;mi[u]=mdel;});metaOut=Object.assign({},metaOut,{members:mm,memberInfo:mi});}
+        if(gone.length&&Object.keys(cloud).length&&Object.keys(mem).some(u=>!Object.prototype.hasOwnProperty.call(cloud,u))){
+          const stay=on=>{const m=Object.assign({},on);gone.forEach(u=>{delete m[u];});return m;};
+          const lv={members:rm,memberUids:listOf(stay(cloud)),meta:{members:rm,memberInfo:rm},updatedAt:Date.now(),updatedBy:this.deviceId,updatedByUid:myUid};
+          await this._txSave(this.db.collection('sites').doc(id),lv,{merge:true},s=>{const d=(s&&s.exists)?(s.data()||null):null;if(d)lv.memberUids=listOf(stay(membersOn(d)),d.memberUids);return true;});}
+        if(gone.length)metaOut=Object.assign({},metaOut,{memberInfo:Object.assign({},(metaOut&&metaOut.memberInfo)||{},rm)});
         /* #10: only the fields (and map entries) that changed here; members ride along (with 2.510.0's explicit deletes) */
         const delta=metaDelta(sh,metaOut);
-        if(delta){delta.members=(metaOut&&metaOut.members)||mem;if(legClear)delta.invoices=[];metaOut=delta;}
+        if(delta){if(legClear)delta.invoices=[];metaOut=delta;}
         /* 2.580.0: a house field cleared here leaves the server too (houseGonePaths, the one path) */
         const hGone=delta?houseGonePaths(houseBaseTree(sh),op.data,p):[];const hDel=hGone.length?fbDelete():undefined;
         if(hDel!==undefined)metaOut=houseWithDeletes(metaOut,hGone,hDel);
@@ -7995,15 +8025,21 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
           else{if('subs' in metaOut)delete metaOut.subs;privHeld=true;}}
         const payload={meta:metaOut,id:p.id,mode:this.mode||'demo',updatedAt:Date.now(),updatedBy:this.deviceId,
           updatedByUid:myUid,
-          members:memOut,memberUids:Object.keys(mem)};                       // top-level copies: rules + scoped queries read these
+          members:mem,memberUids:[]};                       // top-level copies: rules + scoped queries read these
+        const seal=(on,was)=>{mem=people(on);payload.members=Object.assign({},mem,rm);payload.memberUids=listOf(mem,was);payload.meta=Object.assign({},payload.meta,{members:Object.assign({},mem,rm)});};
+        seal(cloud,null);
         const del=fbDelete();if(del!==undefined)payload.data=del;            // retire legacy whole-blob field
         /* S2: a transaction that reads the house first; a field this save writes that another device changed since this phone
            last saw it stops the save (the house listener decides, as after airplane mode). A house new on this phone has
            nothing to read (the rules refuse reading a house that is not there yet). */
-        const hOk=this._onServer[id]?(s=>{const d=(s&&s.exists)?(s.data()||null):null;if(!d||this._mine(d))return true;
+        const hOk=this._onServer[id]?(s=>{const d=(s&&s.exists)?(s.data()||null):null;if(d)seal(membersOn(d),d.memberUids);if(!d||this._mine(d))return true;
           return !houseMovedOn(housePublic(_isMap(d.meta)?d.meta:{}),metaOut,op.data||{},op.mk||{},op.mk2||{});}):null;
         await this._txSave(this.db.collection('sites').doc(id),payload,{merge:true},hOk);
-        sh.meta=_mh(op.data);sh.mem=Object.assign({},mem);const mk0=sh.mk||{};
+        if(op.data)op.data.members=mem;this._cloudMembers=this._cloudMembers||{};this._cloudMembers[id]=mem;memberOffDone(p,mem);
+        sh.meta=_mh(op.data);
+        /* somebody the server had when this phone last heard, and has no longer, stays in the last copy until the listener brings the news here */
+        const left={};Object.keys(known).forEach(u=>{if(!mem[u]&&!off.includes(u))left[u]=known[u];});
+        sh.mem=Object.assign(left,mem);sh.mi={};Object.keys((op.data||{}).memberInfo||{}).forEach(u=>{sh.mi[u]=_mh(op.data.memberInfo[u]);});const mk0=sh.mk||{};
         sh.mk={};Object.keys(op.data||{}).forEach(k=>{sh.mk[k]=_mh(op.data[k]);});sh.mk2=metaSubHashes(op.data);sh.mkt=houseKeyTree(op.data);
         if(privMoved)sh.mkp={};   /* 2.581.0: the house record no longer carries them */
         if(privHeld){sh.meta='';if(mk0.subs!==undefined)sh.mk.subs=mk0.subs;else delete sh.mk.subs;}   /* not moved: the server's crew list is as it was */
@@ -8469,7 +8505,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
               persistLocalOnly();rerenderCurrent();toast('A house was deleted');}
             return;}
           const sess=state.session||{};const myUid=(sess.auth&&sess.auth.uid)||this.uid;
-          const mem=Object.assign({},(d.meta&&d.meta.members)||{},d.members||{});
+          const mem=membersOn(d);
           this._cloudMembers=this._cloudMembers||{};if(Object.keys(mem).length)this._cloudMembers[id]=mem;
           const uids=Array.isArray(d.memberUids)?d.memberUids.slice():Object.keys(mem);
           if(Object.keys(mem).length||uids.length){
@@ -8500,6 +8536,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
                new to it (_sitePrivOld); otherwise its own (from site-private) stay. */
             const rawSubs=meta.subs,pm=housePublic(meta),mo=metaOf(p),bld=siteRoleFor(p)==='builder';const takeOld=bld?this._sitePrivOld(p,meta,sh):false;
             Object.keys(pm).forEach(k=>{if(SYNC_COLLS.some(c=>c.f===k))return;const meta=pm;
+              if(k==='members'||k==='memberInfo')return;   /* memberTake, below */
               if(houseBuildersOnly(p,k)){p[k]=meta[k];return;}   /* 2.576.0: the builders' house counter; #528: and their permits and inspections. A crew's or homeowner's phone never keeps its own */
               /* server field unchanged since this phone last synced, but edited here: keep the phone's edit (pushed after the pull) */
               const bk=base[k];if(bk!==undefined&&_mhSame(meta[k],bk)&&!_mhSame(metaKeyOurs(p,k)?mo[k]:p[k],bk)){kept=true;return;}   /* 2.581.0: what this phone would send (metaOf); a field it never sends (an old copy of a docs record) as it holds it */
@@ -8538,14 +8575,21 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
              may hold it (housePublic); sh.mkp lists the builders' details the server's copy still carries, and a builder
              phone holding any is held so its next push moves them (Sync._pushOne). */
           if(siteRoleFor(p)!=='builder')sitePrivDrop(p);
-          if(_isMap(p.memberInfo))p.memberInfo=housePublic({memberInfo:p.memberInfo}).memberInfo;
+          if(memberTake(p,sh,d).differs)kept=true;
           const pub=housePublic(meta);
           sh.mk={};Object.keys(pub).forEach(k=>{sh.mk[k]=_mh(pub[k]);});sh.mk2=metaSubHashes(pub);sh.mkt=houseKeyTree(pub);
           sh.mkp=sitePrivLegacy(meta);if(siteRoleFor(p)==='builder'&&Object.keys(sh.mkp).length)this._held[id]=p;
-          sh.mem=Object.assign({},(meta&&meta.members)||{},d.members||{});
           sh.meta=kept?'':_mh(metaOf(p));changed=true;
         }
-        else if(meta&&d.meta)this._ackHouse(id,d.meta,ch.doc);   /* K3: this phone's own house save, read as the answer a lost ack never brought */
+        else if(meta&&d.meta){
+          /* a copy this phone saved last still carries who is on the house now: the server adds people to it. The rest of it is
+             this phone's own. With nothing else waiting here, it then counts as in step (nothing to send). */
+          const p=state.projects.find(x=>String(x.id)===String(id)),sh=this._shadow[id]||(this._shadow[id]={meta:'',colls:{}});
+          const m0=metaOf(p),step=_mhSame(m0,sh.meta)||_mhSame(Object.assign({},m0,{members:sh.mem}),sh.meta),r=memberTake(p,sh,d);
+          if(sh.mk&&Object.keys(sh.mk).length){const pub=housePublic(d.meta);['members','memberInfo'].forEach(k=>{if(pub[k]===undefined)return;sh.mk[k]=_mh(pub[k]);if(sh.mkt)sh.mkt[k]=houseKeyTree(pub[k]);});}
+          if(step&&!r.differs)sh.meta=_mh(metaOf(p));
+          if(r.changed)changed=true;
+          this._ackHouse(id,d.meta,ch.doc);}   /* K3: this phone's own house save, read as the answer a lost ack never brought */
         /* F-2: every snapshot, this phone's own included (a builder's own phone
            wrote the legacy list last): dual-read, absorb or drop legacy invoices. */
         if(meta){const lp=state.projects.find(x=>String(x.id)===String(id));if(lp&&this._legacyInv(lp,id,meta))changed=true;
@@ -9978,6 +10022,7 @@ function metaOf(p){const m=JSON.parse(JSON.stringify(p));Object.keys(m).forEach(
    (2.526.0). 2.576.0 (break-it run 4): the house counter is the builders' (the rules refuse it from a crew or homeowner);
    their phone never sends it, and the pull still takes the server's. */
 function metaKeyOurs(p,k){if(SYNC_COLLS.some(c=>c.f===k)||siteRecList().some(R=>R.f===k))return false;
+  if(k==='memberOut')return false;   /* who was removed here (memberOff): this phone's own note, never the house record */
   if(k==='bin')return false;   /* F4 (2.616.0): Recently deleted is notes (their own documents), never the house record */
   {const K=sitePrivKeys();if(K.top.indexOf(k)>=0||K.local.indexOf(k)>=0)return false;}   /* 2.581.0: the site-private record's */
   return !houseBuildersOnly(p,k);}
@@ -17270,7 +17315,7 @@ function editSubFromDetail(){const id=_detailSubId;closeSubDetail();if(id)openEd
 function removeSub(id){const s=P().subs.find(x=>x.id===id);if(!s)return;
   confirmDelete({title:'Remove '+s.name+'?',body:'Removes <b>'+esc(s.name)+'</b> ('+esc(specLabel(s.specialty))+') from this house\u2019s crew list. Their logged records stay. This can\u2019t be undone.',onConfirm:()=>{
   try{const p=P();const inv=(p.invites||[]).find(i=>i.role==='sub'&&inviteMatchesSub(i,s)&&i.status!=='revoked');
-    if(inv){if(inv.uid&&p.members&&p.members[inv.uid]){delete p.members[inv.uid];if(p.memberInfo)delete p.memberInfo[inv.uid];}inv.status='revoked';cloudCloseInvite(inv.code);}}catch(e){}
+    if(inv){memberOff(p,inv.uid);inv.status='revoked';cloudCloseInvite(inv.code);}}catch(e){}
   Data.removeSub(id);try{Sync.pushAll();}catch(e){trapError('caught',e&&e.message,'Sync.pushAll');}logEvent('subRemoved',s.name);renderBuild();toast('Removed');}});}
 
 /* site-ready picker */

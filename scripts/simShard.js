@@ -99,6 +99,7 @@ const PLAN = {
     'C8 Back closes the top sheet': 6,
     'copy and polish (2.579.0)': 6,
     'money flows (behavior)': 7,
+    'people on a house after later saves': 7,
     'site-private (2.581.0)': 7,
     'S6 a half-written Field Note and its photo survive the app closing and an update': 7,
     'A8 a half-typed Field Note survives Back and a tap outside': 7,

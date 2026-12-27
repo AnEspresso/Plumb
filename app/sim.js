@@ -7001,7 +7001,7 @@ await (async function(){
     /* the removal toast says what happened */
     $2("(function(){var p=state.projects.find(function(x){return x.id==='pdel';});p.members=Object.assign({},p.members,{uRm:'builder'});p.memberInfo=Object.assign({},p.memberInfo,{uRm:{name:'Rae'}});return true;})()");await push();
     t('2.510.0 #3 setup: the teammate is on the house on the server',J("(function(){var d=__F.srv.pdel.doc;return d.members.uRm==='builder'&&d.memberUids.indexOf('uRm')>=0&&!!((d.meta||{}).memberInfo||{}).uRm;})()"));
-    $2("(function(){__F.refuse=function(path){return path==='sites/pdel'?'permission-denied':null;};var p=state.projects.find(function(x){return x.id==='pdel';});delete p.members.uRm;delete p.memberInfo.uRm;return true;})()");
+    $2("(function(){__F.refuse=function(path){return path==='sites/pdel'?'permission-denied':null;};var p=state.projects.find(function(x){return x.id==='pdel';});memberOff(p,'uRm');return true;})()");
     const SR=JSON.parse(await $2("Sync.settleHouses(['pdel']).then(function(r){return JSON.stringify(r);})"));
     t('2.510.0 #3: a refused removal is reported as refused (no "removed from all houses")',SR.refused===1&&SR.pending===0,JSON.stringify(SR));
     $2("__F.refuse=null;true");
@@ -11057,7 +11057,7 @@ await (async function(){
   /* S1: the house write (the only phone write of members) never adds a crew or homeowner and never changes a role the
      server holds; people leaving and a teammate joining go up as two writes (the rules cannot tell what an added entry is
      when entries also left). Run on the real Sync._pushOne with a recording database. */
-  const s1run=async(cloud,shMem,local,ses)=>{
+  const s1run=async(cloud,shMem,local,ses,off)=>{   /* off: who somebody removed here (memberOff) */
     $(`(function(){var K=window.__s1={W:[],keep:{db:Sync.db,ready:Sync.ready,can:Sync._canPush,mode:Sync.mode,kind:Sync.authKind,dev:Sync.deviceId,uid:Sync.uid,fb:window.firebase,cm:Sync._cloudMembers['s1h'],sh:Sync._shadow['s1h']}};
       var DEL={__s1del:1};window.firebase=Object.assign({},window.firebase||{},{firestore:{FieldValue:{delete:function(){return DEL;},serverTimestamp:function(){return {__ts:1};}}}});
       var show=function(d){return JSON.parse(JSON.stringify(d,function(k,v){return (v&&typeof v==='object'&&(v.__s1del||(v.constructor&&/FieldValue/.test(v.constructor.name))))?'<del>':v;}));};
@@ -11067,6 +11067,7 @@ await (async function(){
       Sync.ready=function(){return true;};Sync._canPush=function(){return true;};Sync.mode='live';Sync.authKind='account';Sync.deviceId='devS1';Sync.uid='uB';
       Sync._cloudMembers['s1h']=${JSON.stringify(cloud)};Sync._shadow['s1h']={meta:'',colls:{},mem:${JSON.stringify(shMem)}};
       window.__s1p={id:'s1h',street:'S1 St',name:'S1 St',items:[],logs:[],bookings:[],selections:[],payments:[],docs:[],invites:[],subs:[],members:${JSON.stringify(local)},memberInfo:{}};
+      ${JSON.stringify(off||[])}.forEach(function(u){__s1p.members[u]=${JSON.stringify(cloud)}[u];memberOff(__s1p,u);});
       state.session=${ses||BUILD};return true;})()`);
     await $("Sync._pushOne(window.__s1p).then(function(){return true;},function(e){window.__s1.err=String(e&&e.message);return true;})");
     const out=J("{W:__s1.W.filter(function(w){return w.path==='sites/s1h';}).map(function(w){return {members:w.d.members,memberUids:w.d.memberUids};}),err:__s1.err||null}");
@@ -11079,11 +11080,13 @@ await (async function(){
   t('S1: the house write keeps the server\'s role (a crew on this house stays crew, not builder)',a1.W.length===1&&m1.uS==='sub'&&m1.uH==='client',JSON.stringify(a1));
   t('S1: the house write never adds a crew or homeowner the server did not stamp',!('uX' in m1)&&!('uY' in m1)&&(a1.W[0].memberUids||[]).indexOf('uX')<0&&(a1.W[0].memberUids||[]).indexOf('uY')<0,JSON.stringify(a1));
   t('S1: a teammate (builder) is still added',m1.uT==='builder'&&(a1.W[0].memberUids||[]).indexOf('uT')>=0,JSON.stringify(a1));
-  const a2=await s1run(SRV,SRV,{uB:'builder',uH:'client',uT:'builder'});
+  const a2=await s1run(SRV,SRV,{uB:'builder',uH:'client',uT:'builder'},null,['uS']);
   t('S1: the crew leaving and a teammate joining go up as two writes, the leaving first and on its own',a2.W.length===2&&a2.W[0].members&&a2.W[0].members.uS==='<del>'&&Object.keys(a2.W[0].members).length===1
     &&JSON.stringify(a2.W[0].memberUids)==='["uB","uH"]'&&a2.W[1].members.uT==='builder'&&a2.W[1].members.uS==='<del>',JSON.stringify(a2));
-  const a3=await s1run(SRV,SRV,{uB:'builder',uS:'sub'});
+  const a3=await s1run(SRV,SRV,{uB:'builder',uS:'sub'},null,['uH']);
   t('S1: the homeowner leaving alone is one write, as before',a3.W.length===1&&a3.W[0].members.uH==='<del>'&&JSON.stringify(a3.W[0].memberUids)==='["uB","uS"]',JSON.stringify(a3));
+  const a6=await s1run(SRV,SRV,{uB:'builder'});
+  t('S1: somebody only missing here, whom nobody removed, is never taken off',a6.W.length===1&&JSON.stringify(a6.W[0].members)===JSON.stringify(SRV)&&JSON.stringify(a6.W[0].memberUids)==='["uB","uS","uH"]',JSON.stringify(a6));
   /* the owner stamp (a new house goes up with its builder on it) is for a builder session only */
   const a4=await s1run({},{},{},HOME),a5=await s1run({},{},{});
   const stamped=a=>a.W.some(w=>Object.values(w.members||{}).indexOf('builder')>=0||(w.memberUids||[]).length>0);
@@ -15229,6 +15232,115 @@ await (async function(){
       a.$("delete document.visibilityState;delete document.hidden;true");await a.run(3000);}
     t('F5: Pam’s last notes are on the phone',a.J("state.projects.find(function(p){return p.id==='h2';}).items.every(function(x){return / \\(pagehide 2\\)$/.test(x.cap);})")===true,JSON.stringify(a.J("state.projects.find(function(p){return p.id==='h2';}).items.map(function(x){return x.cap;})")));
     a.close();});
+})();
+
+S('people on a house after later saves');
+await (async function(){
+  /* Who is on a house comes from the server. A crew or homeowner joins on the server, while a builder's phone or computer that
+     saved last goes on working. That person stays on the house through every later save from every device. A person leaves only
+     when somebody taps Remove (memberOff), and that tap still works with no signal and after the app was closed.
+     The fake server here also holds the house rules on people (firestore.rules membersHeld, membersAddOnlyBuilders): a
+     teammate's save may not change who is on the house. Every case catches its own error, so an older app fails checks, not the sim. */
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const SID='h1',T0=Date.parse('2031-03-02T08:00:00Z');
+  const OWN={key:'A',uid:'uB',sess:{role:'builder',name:'Dean',owner:true,rpRole:'owner',auth:{uid:'uB'}}};
+  const PAT={key:'B',uid:'uB2',sess:{role:'builder',name:'Pat',owner:false,rpRole:'pm',auth:{uid:'uB2'},member:{role:'team',rpRole:'pm'}}};
+  const JOIN={crew:{uid:'uS',role:'sub',info:{name:'Clearwater Plumbing',trade:'plumb',subId:'s1'},inv:{code:'PB-S',role:'sub',siteId:SID,subId:'s1',name:'Clearwater Plumbing',trade:'plumb',t:1,status:'open'}},
+    homeowner:{uid:'uH',role:'client',info:{name:'Ana Ruiz',trade:''},inv:{code:'PB-H',role:'client',siteId:SID,subId:'',name:'',trade:'',t:1,status:'open'}}};
+  const RULES=`(function(){var F=__F,rc=F.rulesCheck,js=function(x){return JSON.stringify(x||{},Object.keys(x||{}).sort());};
+    F.rulesCheck=function(sid,sub,id,b,a){if(!sub&&b){var om=b.members||{},nm=a.members||{},oi=(b.meta||{}).memberInfo||{},ni=(a.meta||{}).memberInfo||{},me=oi[F.uid];
+        var add=Object.keys(nm).filter(function(u){return !(u in om);}),off=Object.keys(om).filter(function(u){return !(u in nm);}),chg=Object.keys(nm).filter(function(u){return (u in om)&&nm[u]!==om[u];});
+        if(chg.length||add.some(function(u){return nm[u]!=='builder';})||(add.length&&off.length))return 'permission-denied';
+        if((a.memberUids||[]).some(function(u){return (b.memberUids||[]).indexOf(u)<0&&!(u in nm);}))return 'permission-denied';
+        if(om[F.uid]==='builder'&&me&&me.rpRole!=='owner'){
+          if(add.length||off.length||JSON.stringify(a.memberUids)!==JSON.stringify(b.memberUids)||js((b.meta||{}).members)!==js((a.meta||{}).members)
+            ||Object.keys(Object.assign({},oi,ni)).some(function(u){return js(oi[u])!==js(ni[u]);}))return 'permission-denied';}}
+      return rc(sid,sub,id,b,a);};return true;})()`;
+  const w=clock.boot({start:T0});await clock.run(w,1500);const $p=c=>w.$eval(c),run=ms=>clock.run(w,ms);
+  const J=c=>{const s=$p('JSON.stringify('+c+')');return s===undefined?null:JSON.parse(s);};
+  w.localStorage.setItem('plumb.mode','real');$p(NET);$p(RULES);
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>!!w.__F.net});
+  $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};cloudCloseInvite=function(){};true");
+  const P=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const seed=(more)=>$p(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.net=true;F.silent=false;F.held=[];F.hung=[];F.waitNet=[];F.refuse=null;
+    var mem={uB:'builder',uB2:'builder'};var d={mode:'live',id:'${SID}',members:mem,memberUids:['uB','uB2'],updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB',
+      meta:{id:'${SID}',name:'7 Pilot Ln',street:'7 Pilot Ln',nextId:10,t:1,phase:'framing',subs:[{id:'s1',name:'Clearwater Plumbing',specialty:'plumb'}],stageDone:{},members:mem,
+        memberInfo:{uB:{name:'Dean',rpRole:'owner'},uB2:{name:'Pat',rpRole:'pm'}}}};
+    (function(d){${more||''}})(d);F.site('${SID}').doc=JSON.parse(JSON.stringify(d));return true;})()`);
+  const open=async who=>{$p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)});__toasts.length=0;true`);await run(3000);$p(`state.activeId='${SID}';true`);};
+  const push=async()=>{$p(`Promise.resolve(Sync._pushOne(${P})).catch(function(){});true`);await run(3000);};
+  /* one house edit on this phone (each a different house field), sent */
+  let n=0;const edit=async()=>{n++;$p(`(function(){var p=${P};p.stageDone=Object.assign({},p.stageDone,{st${n}:true});p.selNotes='edit ${n}';persistLocalOnly();return true;})()`);await push();};
+  /* the server's own stamp for a person who joined; the last-saved mark is left as it was, as houses stamped before this change have it */
+  const stamp=(who,quiet)=>$p(`(function(){var j=${JSON.stringify(who)},d=JSON.parse(JSON.stringify(__F.site('${SID}').doc));d.members[j.uid]=j.role;d.memberUids=d.memberUids.concat([j.uid]);
+    d.meta.members[j.uid]=j.role;d.meta.memberInfo[j.uid]=j.info;d.updatedAt=Date.now();${quiet?`__F.site('${SID}').doc=d;`:`__F.putDoc('${SID}',d);`}return true;})()`);
+  const srv=()=>J(`(function(){var d=__F.site('${SID}').doc;return {m:d.members,u:d.memberUids,mm:d.meta.members,mi:d.meta.memberInfo,by:d.updatedBy,done:Object.keys(d.meta.stageDone||{}).length,notes:d.meta.selNotes};})()`);
+  const here=()=>J(`(function(){var p=${P};return {m:p.members,mi:p.memberInfo};})()`);
+  const onIt=(s,j)=>s.m[j.uid]===j.role&&s.u.indexOf(j.uid)>=0&&s.mm[j.uid]===j.role&&!!s.mi[j.uid]&&s.mi[j.uid].name===j.info.name;
+  const offIt=(s,j)=>!(j.uid in s.m)&&s.u.indexOf(j.uid)<0&&!(j.uid in s.mm)&&!(j.uid in s.mi);
+  const group=async(name,fn)=>{try{await fn();}catch(e){t(name+' (the checks ran)',false,e&&(e.message+' '+String(e.stack).split('\n').slice(1,3).join(' ')));}};
+
+  for(const who of [OWN,PAT])for(const kind of ['crew','homeowner']){const j=JOIN[kind],label=(who===OWN?'owner':'teammate')+' device, '+kind;
+    await group(label,async()=>{
+      seed();await open(who);n=0;await edit();
+      t(label+': (setup) this device saved the house last',srv().by==='dev_'+who.key&&J('__F.refusals').length===0,JSON.stringify(srv()));
+      stamp(j);await run(1000);
+      t(label+': the person who just joined shows on this device, though it saved last',here().m[j.uid]===j.role&&(here().mi[j.uid]||{}).name===j.info.name,JSON.stringify(here()));
+      for(let i=1;i<=3;i++){await edit();const s=srv();
+        t(label+': still on the house after house edit '+i+', and the edit is saved',onIt(s,j)&&s.notes==='edit '+n,JSON.stringify(s));}
+      t(label+': nothing was refused and nothing waits',J('__F.refusals').length===0&&J('Sync.refusedCount()')===0&&J('Sync.unsentHouses()').length===0&&!J('__toasts').some(x=>/Not saved/.test(x)),JSON.stringify([J('__F.refusals'),J('Sync.unsentHouses()'),J('__toasts')]));
+      const w0=J('__F.writes').length;await push();
+      t(label+': with nothing edited, nothing more is sent',J('__F.writes').length===w0,JSON.stringify(J('__F.writes').slice(w0)));
+      $p('__F.park();true');await open(who);await edit();
+      t(label+': still on the house after the app is closed, opened and used again',onIt(srv(),j)&&srv().notes==='edit '+n,JSON.stringify(srv()));});
+    /* the save leaves before this device has heard of the person */
+    await group(label+' (not heard yet)',async()=>{
+      seed();await open(who);n=0;await edit();stamp(j,true);await edit();
+      t(label+': a save sent before this device hears who joined keeps them, and is saved',onIt(srv(),j)&&srv().notes==='edit 2'&&J('__F.refusals').length===0,JSON.stringify([srv(),J('__F.refusals')]));
+      await edit();t(label+': and so does the next one',onIt(srv(),j)&&srv().notes==='edit 3'&&J('__F.refusals').length===0,JSON.stringify([srv(),J('__F.refusals')]));});}
+
+  await group('list order',async()=>{seed("d.memberUids=['uB2','uB'];");await open(PAT);n=0;await edit();
+    t('a teammate’s save leaves the list of people as the server has it, order and all, and is not refused',srv().notes==='edit 1'&&JSON.stringify(srv().u)==='["uB2","uB"]'&&J('__F.refusals').length===0,JSON.stringify([srv(),J('__F.refusals')]));});
+
+  /* Remove: the taps that take a person off, with the person known here through the code they used */
+  const TAP={crew:"removeSub('s1');cdConfirm();true",homeowner:'removeHomeownerMember();cdConfirm();true'};
+  for(const kind of ['crew','homeowner']){const j=JOIN[kind],other=JOIN[kind==='crew'?'homeowner':'crew'];
+    const known=`${P}.invites=[${JSON.stringify(Object.assign({},j.inv,{status:'joined',uid:j.uid}))}];persistLocalOnly();true`;
+    await group('Remove '+kind,async()=>{
+      seed();await open(OWN);n=0;await edit();stamp(j);await run(1000);$p(known);await push();$p(TAP[kind]);await run(4000);await push();
+      t('Remove '+kind+': off the house on the server, everywhere it lists people',offIt(srv(),j)&&srv().u.length===2,JSON.stringify(srv()));
+      await edit();t('Remove '+kind+': still off after the next edit, and nothing keeps being sent',offIt(srv(),j)&&!(j.uid in here().m)&&J('Sync.unsentHouses()').length===0,JSON.stringify([srv(),here()]));});
+    await group('Remove '+kind+' with no signal',async()=>{
+      seed();await open(OWN);n=0;await edit();stamp(j);await run(1000);$p(known);await push();
+      $p('__F.offline();true');$p(TAP[kind]);await run(3000);
+      const pend=onIt(srv(),j)&&!(j.uid in here().m);
+      $p('__F.park();__F.net=true;true');stamp(other,true);await open(OWN);await run(3000);await push();
+      t('Remove '+kind+' with no signal, app closed: they come off when it opens with signal, and somebody who joined meanwhile stays',pend&&offIt(srv(),j)&&onIt(srv(),other)&&!(j.uid in here().m)&&here().m[other.uid]===other.role,JSON.stringify([pend,srv(),here()]));});}
+
+  await group('taken off elsewhere',async()=>{seed("d.members.uB3='builder';d.memberUids.push('uB3');d.meta.members.uB3='builder';d.meta.memberInfo.uB3={name:'Rae',rpRole:'pm'};");await open(OWN);n=0;await edit();
+    $p(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').doc));delete d.members.uB3;delete d.meta.members.uB3;delete d.meta.memberInfo.uB3;d.memberUids=['uB','uB2'];d.updatedBy='dev_Z';__F.site('${SID}').doc=d;return true;})()`);
+    await edit();t('a teammate taken off on another device is not put back by a save from here that had not heard',offIt(srv(),{uid:'uB3'})&&srv().notes==='edit 2',JSON.stringify(srv()));
+    await run(1000);t('and leaves this device too',!('uB3' in here().m)&&!('uB3' in here().mi),JSON.stringify(here()));});
+
+  await group('access change waiting',async()=>{seed();await open(OWN);n=0;await edit();
+    $p(`${P}.memberInfo.uB2=Object.assign({},${P}.memberInfo.uB2,{gates:{moneyJob:true}});persistLocalOnly();true`);stamp(JOIN.crew);await run(1000);
+    t('a teammate’s access changed here and not sent yet stays when somebody joins',J(`(${P}.memberInfo.uB2||{}).gates||null`)!==null&&here().m.uS==='sub',JSON.stringify(here()));
+    await push();t('and both reach the server',((srv().mi.uB2||{}).gates||{}).moneyJob===true&&onIt(srv(),JOIN.crew),JSON.stringify(srv()));});
+
+  await group('new teammate waiting',async()=>{seed();await open(OWN);n=0;await edit();
+    $p(`(function(){var p=${P};p.members.uB4='builder';p.memberInfo.uB4={name:'Kim',rpRole:'pm'};persistLocalOnly();return true;})()`);stamp(JOIN.crew);await run(1000);await push();
+    t('a teammate added here goes up, and the crew who joined meanwhile stays',srv().m.uB4==='builder'&&srv().u.indexOf('uB4')>=0&&!!srv().mi.uB4&&onIt(srv(),JOIN.crew),JSON.stringify(srv()));});
+
+  /* the code: heard after the house already shows the person, it is still marked used, by them, so Remove finds them */
+  for(const kind of ['crew','homeowner']){const j=JOIN[kind];await group('code '+kind,async()=>{seed();await open(OWN);
+    $p(`${P}.invites=[${JSON.stringify(j.inv)}];persistLocalOnly();true`);await push();stamp(j);await run(1000);
+    $p(`approveClaim('${j.inv.code}','${j.uid}',{name:'${j.info.name}'});true`);await run(2000);
+    t('the '+kind+' code is marked used by them even when the house showed them first',J(`${P}.invites.map(function(i){return [i.status,i.uid];})[0]`).join()==='joined,'+j.uid&&onIt(srv(),j),JSON.stringify(J(`${P}.invites`)));
+    $p(TAP[kind]);await run(4000);await push();t('and Remove then takes the '+kind+' off the house',offIt(srv(),j),JSON.stringify(srv()));});}
+
+  const src=fs.readFileSync(path.join(__dirname,'plumb.js'),'utf8').split('\n').filter(l=>/delete\s+[\w.()]+\.members\s*[\[.]/.test(l)&&!/^function memberOff\(/.test(l));
+  t('lever: the app takes a person off a house in one place only (memberOff), which records who',src.length===0,src.map(l=>l.trim().slice(0,120)).join(' | '));
+  w.close();
 })();
 
 /* ════ REPORT ════ */
