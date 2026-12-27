@@ -52,7 +52,7 @@ t('a ?ref= tag is still remembered', /plumb\.ref/.test(HEAD));
 
 /* links: the ones the page must have, and every one of them opens a file the site build serves */
 const hrefs = [...TEXT.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map((m) => m[1]);
-['/app/?demo=1', '/app/', '/homeowners.html', '/switch.html', '/pitch-a.html', '/app/privacy.html', '/app/terms.html', 'mailto:hello@siteplumb.com?subject=Zoom%20onboarding'].forEach((h) => t('links to ' + h, hrefs.includes(h)));
+['/app/?demo=1', '/app/', '/homeowners.html', '/switch.html', '/pitch-a.html', '/app/privacy.html', '/app/terms.html', 'mailto:hello@siteplumb.com?subject=Setup%20call'].forEach((h) => t('links to ' + h, hrefs.includes(h)));
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'homePage-')), '_site');
 const b = spawnSync('bash', [path.join(ROOT, 'scripts', 'build-site.sh'), out], { cwd: ROOT, encoding: 'utf8' });
 t('the site build succeeds', b.status === 0, b.stdout + b.stderr);
