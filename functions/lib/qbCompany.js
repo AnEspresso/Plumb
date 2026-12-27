@@ -5,7 +5,8 @@
    connectedByUid and connectedByName, and every builder in that company with Money uses it.
 
    Who may use a company's connection (status, connect, send costs, disconnect), decided here on the server:
-   - a builder member of orgs/{orgId} (members[uid] === 'builder'; only the company owner's phone writes that map), and
+   - a builder member of orgs/{orgId} (members[uid] === 'builder'; written by the company owner's phone and settled by
+     lib/orgMembers.js), and
    - with Money for the company: the company owner, or a builder the owner gave it, saved on the company record as
      moneyCo: {uid: true}. The rules let only the owner write that field (the owner's phone does it: Org in app/plumb.js).
      House entries are for that house's own Money screens and are not read here. A company record with no owner saved has

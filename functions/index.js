@@ -747,6 +747,28 @@ exports.closeLinksOnMemberRemoved = onDocumentUpdated({ document: 'sites/{siteId
     if (r) console.log(JSON.stringify({ severity: 'INFO', message: 'closeLinksOnMemberRemoved', siteId, closed: r.closed, already: r.already }));
   } catch (e) { logError('closeLinksOnMemberRemoved', e, { siteId }); throw e; }
 });
+/* Someone taken off their last house comes off the company record (orgs/{orgId}.members) at once, with no phone involved. The
+   second trigger settles what the owner's phone saves there, so an old copy of a house puts nobody back. Idempotent and
+   retried; an everyday house or setup save returns before any read. */
+const orgMembers = require('./lib/orgMembers');
+exports.companyMembersOnHouse = onDocumentWritten({ document: 'sites/{siteId}', retry: true }, async (event) => {
+  const siteId = event.params.siteId;
+  const b = event.data.before.exists ? event.data.before.data() : null;
+  const a = event.data.after.exists ? event.data.after.data() : null;
+  try {
+    const r = await orgMembers.onHouseWrite(db, b, a);
+    if (r) console.log(JSON.stringify({ severity: 'INFO', message: 'companyMembersOnHouse', siteId, companies: r }));
+  } catch (e) { logError('companyMembersOnHouse', e, { siteId }); throw e; }
+});
+exports.companyMembersOnRecord = onDocumentWritten({ document: 'orgs/{orgId}', retry: true }, async (event) => {
+  const orgId = event.params.orgId;
+  const b = event.data.before.exists ? event.data.before.data() : null;
+  const a = event.data.after.exists ? event.data.after.data() : null;
+  try {
+    const r = await orgMembers.onRecordWrite(db, orgId, b, a);
+    if (r) console.log(JSON.stringify({ severity: 'INFO', message: 'companyMembersOnRecord', orgId, added: r.added, removed: r.removed }));
+  } catch (e) { logError('companyMembersOnRecord', e, { orgId }); throw e; }
+});
 exports.closeLinkOnDeletedHouse = onDocumentCreated({ document: 'packets/{token}', retry: true }, async (event) => {
   const p = (event.data && event.data.data()) || {};
   const siteId = String(p.siteId || '');
