@@ -1062,8 +1062,12 @@ service cloud.firestore {
             && recordId.matches(recordColl == 'items' ? '[A-Za-z0-9_-]{1,64}' : 'd[0-9]{8}');
         }
         function f1Url(u) { return u == null || (u is string && u.matches('https://firebasestorage[.]googleapis[.]com/.*')); }
+        /* The words of a note are text, or not there. The app sets no limit on a note, so 50,000 characters is far past any
+           real one; a room list is one tag from each of five groups (under 150) and a crew is a trade label (under 50). */
+        function f1Text(v, max) { return v == null || (v is string && v.size() <= max); }
         function f1Shape(n) {
-          return n.get('status', null) in [null, 'open', 'done'] && f1Url(n.get('photoUrl', null)) && f1Url(n.get('fileUrl', null))
+          return f1Text(n.get('area', null), 500) && f1Text(n.get('cap', null), 50000) && f1Text(n.get('crew', null), 200)
+            && n.get('status', null) in [null, 'open', 'done'] && f1Url(n.get('photoUrl', null)) && f1Url(n.get('fileUrl', null))
             && photoIdsOk(n.get('photos', null)) && punchShapeOk(n.get('punch', null));
         }
         /* #458 (punch list PR 2, Peter 12/22/2026): the punch fields 2.650.0 added to an item, in the shape the app writes

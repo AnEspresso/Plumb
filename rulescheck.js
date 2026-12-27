@@ -2278,6 +2278,35 @@ async function main() {
     await INV_RULE('F1 crew DENIED a daily log filed under another day', setDoc(doc(db.sub, 'sites/liveP/logs/d20261202'), crewF1({ date: '2026-12-01', text: 'x' })));
     await INV('F1 crew adds a daily log filed under its own date (the app\'s shape)', setDoc(doc(db.sub, 'sites/liveP/logs/d20261203'), crewF1({ date: '2026-12-03', text: 'x' })), true);
     await INV_RULE('F1 crew DENIED moving its own daily log to a script date', setDoc(doc(db.sub, 'sites/liveP/logs/d20261203'), crewF1({ date: "2026-12-03');window.__w=1;//", text: 'x' })));
+    /* The words of a note or a daily log: area, cap and crew are text when they are there, up to a length no note the app
+       writes comes near. The longest room list the app builds is one tag from each of its five groups, and a crew is a trade label. */
+    {
+      const TOP = { area: 500, cap: 50000, crew: 200 };
+      const KINDS = { items: 'note', logs: 'daily log' };
+      let n = 9200;
+      const rowAt = (coll, i) => (coll === 'items' ? { key: 'w' + i, id: { id: 'w' + i } } : { key: 'd2027' + String(i).slice(-4), id: { date: '2027-' + String(i).slice(-4, -2) + '-' + String(i).slice(-2), text: 'x' } });
+      const LONGEST = 'Damage \u00b7 Whole House \u00b7 Foyer / Entry \u00b7 Windows / Doors \u00b7 Trim / Millwork \u00b7 Driveway / Flatwork';
+      for (const [who, dbx, mk, colls] of [['crew', db.sub, crewF1, ['items', 'logs']], ['homeowner', db.client, hoF1, ['items']]]) for (const coll of colls) {
+        const put = (extra) => { const r = rowAt(coll, ++n); return setDoc(doc(dbx, 'sites/liveP/' + coll + '/' + r.key), mk(Object.assign({}, r.id, extra))); };
+        for (const f of Object.keys(TOP)) {
+          await INV_RULE(`note text: ${who} DENIED a ${KINDS[coll]} whose ${f} is a map`, put({ [f]: { a: 1 } }));
+          await INV_RULE(`note text: ${who} DENIED a ${KINDS[coll]} whose ${f} is a number`, put({ [f]: 7 }));
+          await INV_RULE(`note text: ${who} DENIED a ${KINDS[coll]} whose ${f} is a list`, put({ [f]: ['x'] }));
+          await INV_RULE(`note text: ${who} DENIED a ${KINDS[coll]} whose ${f} is over ${TOP[f]} characters`, put({ [f]: 'x'.repeat(TOP[f] + 1) }));
+          await INV(`note text: ${who} adds a ${KINDS[coll]} whose ${f} is ${TOP[f]} characters`, put({ [f]: 'x'.repeat(TOP[f]) }), true);
+        }
+        await INV(`note text: ${who} adds a ${KINDS[coll]} with the longest room list, a trade and a normal note`, put({ area: LONGEST, crew: 'Landscaping / Grading', cap: 'Dean\u2019s "north" wall: 2 < 3 studs' }), true);
+        await INV(`note text: ${who} adds a ${KINDS[coll]} with those fields blank`, put({ area: '', crew: '', cap: '' }), true);
+        await INV(`note text: ${who} adds a ${KINDS[coll]} with those fields null, as an old one can have`, put({ area: null, crew: null, cap: null }), true);
+      }
+      await INV_RULE('note text: crew DENIED changing the area of its own note to a map', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), crewF1({ id: 'pCrewOwn', area: { a: 1 } })));
+      await INV_RULE('note text: homeowner DENIED changing the area of their own note to a number', setDoc(doc(db.client, 'sites/liveP/items/pHomeOwn'), hoF1({ id: 'pHomeOwn', area: 7 })));
+      await INV('note text: crew still changes the area of its own note', setDoc(doc(db.sub, 'sites/liveP/items/pCrewOwn'), crewF1({ id: 'pCrewOwn', cap: 'edited', area: 'Kitchen' })), true);
+      await INV('note text: homeowner still changes the area of their own note', setDoc(doc(db.client, 'sites/liveP/items/pHomeOwn'), hoF1({ id: 'pHomeOwn', cap: 'edited', area: 'Kitchen' })), true);
+      await INV('note text: builder still adds a note', setDoc(doc(db.builder, 'sites/liveP/items/wB1'), rowD({ id: 'wB1', cap: 'Order the tile', area: 'Kitchen', crew: 'Flooring / Tile', by: 'You', see: [] })), true);
+      await INV('note text: builder still edits a crew\'s note', setDoc(doc(db.builder, 'sites/liveP/items/pCrewOwn'), crewF1({ id: 'pCrewOwn', cap: 'edited by the builder', area: 'Kitchen', crew: 'Plumbing' })), true);
+      await INV('note text: builder still adds a daily log', setDoc(doc(db.builder, 'sites/liveP/logs/d20270101'), rowD({ date: '2027-01-01', text: 'x', by: 'You', see: [] })), true);
+    }
   }
 
   /* ══════════ Break-it run 3 (security rules and server code, 2026-12-07) ══════════
