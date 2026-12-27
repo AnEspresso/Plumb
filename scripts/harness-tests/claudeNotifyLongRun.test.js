@@ -179,6 +179,27 @@ const markerOf = (w, n, re) => (w.comments[n] || []).some((c) => re.test(c.body)
   r = await go({ env: caseOf('heartbeat').env, world: stalledWorld, now: at('2026-12-16T12:30:00Z') }, { ledgers: [ledgerRow(ledgerState({ lastActivityAt: at('2026-12-16T11:00:00Z') }))] });
   t('S9 a ledger still open an hour after the window end is "overdue" (the digest was never built)', r.posts.some((p) => /Long run is overdue/.test(p.title)), JSON.stringify(r.posts.map((p) => p.title)));
 
+  /* ---- a ledger issue a person closed by hand is not open ---- */
+  /* 12/26: #590 was closed as not planned to stop the run early. Its body still said "status":"open", so it went on holding every
+   * item push and coordinator wake, and it was still checked for "stalled" and "overdue". The GitHub issue state decides. */
+  const byHand = (o, ghState) => [ledgerRow(ledgerState(o), { state: ghState || 'CLOSED' })];
+  const sent = (x) => JSON.stringify({ posts: x.posts.map((p) => p.title), hooks: x.hooks.map((h) => h.status) });
+  for (const id of ['ready', 'run_failed', 'checks_failed', 'pr_open', 'idle_waiting', 'conflict']) {
+    const base = await go(caseOf(id), { ledgers: [] });
+    const rr = await go(caseOf(id), { ledgers: byHand() });
+    t(`C1 closed by hand with "status":"open" in the body: ${id} sends the same pushes and wakes as with no long run`, sent(rr) === sent(base) && !/held for the digest/.test(rr.text), `${sent(rr)} wanted ${sent(base)}`);
+  }
+  r = await go(caseOf('ready'), { ledgers: byHand({}, 'closed') });
+  t('C2 the state is read in either letter case', r.posts.length === 1 && /Ready to approve/.test(r.posts[0].title), r.text);
+  r = await go({ env: queueEnd, world: dispatchWorld(), now: at('2026-12-16T03:01:00Z') }, { ledgers: byHand() });
+  t('C3 no "Long run started" push or marker for a ledger closed by hand', !r.posts.some((p) => /Long run started/.test(p.title)) && !markerOf(r.w, 300, /long-run started/), sent(r));
+  r = await go({ env: caseOf('heartbeat').env, world: stalledWorld, now: stalledAt }, { ledgers: byHand({ lastActivityAt: stalledAt - 25 * MIN }) });
+  t('C4 no "Long run stalled" for a ledger closed by hand', !r.posts.some((p) => /stalled/.test(p.title)) && !markerOf(r.w, 300, /long-run stalled/), sent(r));
+  r = await go({ env: caseOf('heartbeat').env, world: stalledWorld, now: at('2026-12-16T12:30:00Z') }, { ledgers: byHand({ lastActivityAt: at('2026-12-16T11:00:00Z') }) });
+  t('C5 no "Long run is overdue" for a ledger closed by hand', !r.posts.some((p) => /overdue/.test(p.title)) && !markerOf(r.w, 300, /long-run overdue/), sent(r));
+  r = await go(caseOf('ready'), { ledgers: byHand().concat([ledgerRow(ledgerState({ id: 301 }))]) });
+  t('C6 a second ledger that really is open still holds', r.posts.length === 0 && /held for the digest/.test(r.text), sent(r));
+
   /* ---- the Monday heartbeat to the routine ---- */
   const MON = at('2026-12-14T11:30:00Z');       // Monday 6:30 AM Detroit
   const TUE = at('2026-12-15T11:30:00Z');

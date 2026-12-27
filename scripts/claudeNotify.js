@@ -436,6 +436,8 @@ async function notify(env, deps) {
   res.held = [];
 
   /* The long runs, read once per pass. `holding` is true while one is open or its digest is built and not yet sent.
+   * `open` needs both: the body says "status":"open" AND the GitHub issue is not closed. A person who closes the issue stops the run,
+   * and the body is never rewritten (12/26: #590, closed by hand, went on holding wakes and was still checked for a stall).
    * `quietStart` is 11 PM when the newest long run, started in the last 16 hours, was started with a day off tomorrow (it covers that night only). */
   let lrCache = null;
   /* A built digest that is not marked sent holds item pushes only until it is due (built now, or 6 AM when built in quiet hours) plus
@@ -450,13 +452,14 @@ async function notify(env, deps) {
   }
   function getLr() {
     if (lrCache) return lrCache;
-    const ledgers = a.ledgers().map((row) => ({ number: row.number, state: L.decode(row.body) })).filter((x) => x.state);
+    const ledgers = a.ledgers().map((row) => ({ number: row.number, closed: String(row.state || '').toUpperCase() === 'CLOSED', state: L.decode(row.body) })).filter((x) => x.state);
+    ledgers.forEach((l) => { l.open = l.state.status === 'open' && !l.closed; });
     ledgers.forEach((l) => { l.sent = l.state.status === 'done' && !!l.state.digest && a.comments(l.number).some((c) => String(c && c.body || '').includes(DIGEST_MARKER)); });
     const fresh = ledgers.filter((l) => now - l.state.createdAt <= LIMIT.dayOffLookbackMin * MIN).sort((x, y) => y.state.createdAt - x.state.createdAt);
     lrCache = {
       ledgers,
       quietStart: fresh.length && fresh[0].state.quietStartHour === 23 ? 23 : 22,
-      holding: ledgers.some((l) => l.state.status === 'open' || digestHolds(l)),
+      holding: ledgers.some((l) => l.open || digestHolds(l)),
     };
     return lrCache;
   }
@@ -756,7 +759,7 @@ async function notify(env, deps) {
   async function startedCheck() {
     for (const l of getLr().ledgers) {
       const s = l.state;
-      if (s.status !== 'open' || now - s.createdAt > 3 * 60 * MIN || hasMarker(l.number, STARTED_MARKER)) continue;
+      if (!l.open || now - s.createdAt > 3 * 60 * MIN || hasMarker(l.number, STARTED_MARKER)) continue;
       const go = s.items.filter((i) => i.state !== 'not_started').length;
       const skipped = s.items.length - go;
       const digestAt = ntfy.isQuiet(s.windowEnd, s.quietStartHour) ? dt.nextAt(s.windowEnd, 6, 0) : s.windowEnd;
@@ -788,7 +791,7 @@ async function notify(env, deps) {
   async function stalledCheck() {
     for (const l of getLr().ledgers) {
       const s = l.state;
-      if (s.status !== 'open') continue;
+      if (!l.open) continue;
       if (now > s.windowEnd + LIMIT.overdueMin * MIN) {
         if (hasMarker(l.number, OVERDUE_MARKER)) continue;
         const ok = await deliver({ title: 'Long run is overdue', message: 'The window ended over an hour ago and the digest was not built. Open the page to see where it stopped.', level: HIGH, click: ledgerUrl(l.number), tags: ['warning'] }, 'long_run_overdue');
