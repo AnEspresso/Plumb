@@ -293,7 +293,7 @@ exports.telemetryClear = onRequest(async (req, res) => {
 /* ── Lock-screen push when a sub replies on a packet ── */
 const { onDocumentWritten, onDocumentCreated, onDocumentUpdated, onDocumentDeleted } = require('firebase-functions/v2/firestore');
 const push = require('./lib/push');
-const { applyClaimToSite, claimWins, crewSlotClash, inviterOk, isHomeownerOn } = require('./lib/claimStamp');
+const { stampClaim, claimWins, inviterOk } = require('./lib/claimStamp');
 
 /* The join-screen preview (builder name + street) lives only while the code
    is open. Best-effort: a missing doc is fine. */
@@ -306,6 +306,13 @@ async function deliver(uids, notice, siteId) {
   /* C9: the house the notice is about, so a tap opens it */
   return push.sendPush(admin, tokens, siteId ? Object.assign({}, notice, { site: String(siteId) }) : notice);
 }
+
+/* Why a claim was not stamped, for the log. */
+const STAMP_SKIP = {
+  creator: 'invite creator may not grant this access',
+  homeowner: 'homeowner already on this house, not stamped as crew',
+  crewSlot: 'crew already on this house under another crew slot, not stamped',
+};
 
 /* A claim writes the house. The builder's phone is no longer the publisher. */
 exports.onInviteClaim = onDocumentCreated('invites/{code}/claims/{uid}', async (event) => {
@@ -346,17 +353,9 @@ exports.onInviteClaim = onDocumentCreated('invites/{code}/claims/{uid}', async (
     console.warn(JSON.stringify({ severity: 'WARNING', message: 'onInviteClaim: invite creator may not grant this access', code, role: String(invite.role || ''), refused: docs.length - allowed.length, allowed: allowed.length }));
   }
   for (const doc of allowed) {
-    if (invite.role === 'sub' && isHomeownerOn(doc.data() || {}, uid)) {
-      console.warn(JSON.stringify({ severity: 'WARNING', message: 'onInviteClaim: homeowner already on this house, not stamped as crew', code, siteId: doc.id }));
-      continue;
-    }
-    if (crewSlotClash(doc.data() || {}, uid, invite)) {
-      console.warn(JSON.stringify({ severity: 'WARNING', message: 'onInviteClaim: crew already on this house under another crew slot, not stamped', code, siteId: doc.id }));
-      continue;
-    }
-    const patch = applyClaimToSite(doc.data() || {}, invite, uid, claim);
-    if (!patch) continue;
-    await doc.ref.set(Object.assign({ updatedAt: Date.now() }, patch), { merge: true });
+    /* the checks run again on the house as it is when it is written (stampClaim) */
+    const out = await stampClaim(db, doc.ref, invite, uid, claim);
+    if (STAMP_SKIP[out.skip]) console.warn(JSON.stringify({ severity: 'WARNING', message: 'onInviteClaim: ' + STAMP_SKIP[out.skip], code, siteId: doc.id }));
   }
 });
 

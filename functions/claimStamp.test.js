@@ -4,6 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const { applyClaimToSite, crewSlotClash, claimWins, inviterOk, isOwnerOn, isMoneyBuilderOn, isHomeownerOn } = require('./lib/claimStamp');
 
+/* the text of stampClaim: who may join is checked in the same transaction that writes it */
+const stampSrc = () => fs.readFileSync(path.join(__dirname, 'lib', 'claimStamp.js'), 'utf8').split('async function stampClaim(')[1].split('\nmodule.exports')[0];
+
 const client = applyClaimToSite(
   { members: { b1: 'builder' }, memberUids: ['b1'], meta: { invites: [{ code: 'AB', role: 'client', status: 'open' }] } },
   { code: 'AB', role: 'client', siteId: 'p1' },
@@ -87,7 +90,7 @@ assert.strictEqual(claimWins('c', [{ id: 'a', at: 5 }]), false, 'a claim not on 
 assert.strictEqual(claimWins('', [{ id: '', at: 1 }]), false, 'no uid never wins');
 const fnSrc = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
 const onClaim = fnSrc.split("exports.onInviteClaim")[1].split('exports.')[0];
-assert.ok(/claimWins\(uid, claims\)/.test(onClaim) && onClaim.indexOf('claimWins') < onClaim.indexOf('applyClaimToSite'),
+assert.ok(/claimWins\(uid, claims\)/.test(onClaim) && onClaim.indexOf('claimWins') < onClaim.indexOf('stampClaim('),
   'onInviteClaim checks one-code-one-person before it stamps a house');
 assert.ok(/dropPreview\(code\)/.test(onClaim), 'a used code drops its join-screen preview');
 assert.ok(/exports\.onInviteClosed = onDocumentUpdated\('invites\/\{code\}'/.test(fnSrc), 'a revoked code drops its preview on the server');
@@ -139,7 +142,7 @@ assert.ok(!mbGrant.meta.memberInfo.ho2.rpRole && !mbGrant.meta.memberInfo.ho2.ga
 /* The server runs the check before it stamps, on every house it would touch. */
 {
   const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8').split('exports.onInviteClaim')[1].split('exports.')[0];
-  assert.ok(/inviterOk\(/.test(src) && src.indexOf('inviterOk(') < src.indexOf('applyClaimToSite('), 'onInviteClaim re-checks the creator before stamping');
+  assert.ok(/inviterOk\(/.test(src) && src.indexOf('inviterOk(') < src.indexOf('stampClaim('), 'onInviteClaim re-checks the creator before stamping');
   assert.ok(/for \(const doc of allowed\)/.test(src), 'only allowed houses are stamped');
 }
 
@@ -157,9 +160,9 @@ assert.strictEqual(stillHo && stillHo.members.ho, 'client', 'a homeowner code st
 const newCrew = applyClaimToSite(hoSite, { code: 'CR', role: 'sub', siteId: 'h', name: 'Crew M' }, 'cNew', {});
 assert.strictEqual(newCrew.members.cNew, 'sub', 'a new crew still joins');
 {
-  const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8').split('exports.onInviteClaim')[1].split('exports.')[0];
+  const src = stampSrc();
   assert.ok(/isHomeownerOn\(/.test(src) && src.indexOf('isHomeownerOn(') < src.indexOf('applyClaimToSite('),
-    'onInviteClaim refuses a homeowner before stamping as crew');
+    'the stamp refuses a homeowner before stamping as crew');
 }
 /* One login is one crew on a house (Beaumont, 2.509.0). Crew A is on the house
    under its own roster row; A redeems crew M's code. M's slot and name stay as
@@ -208,8 +211,110 @@ assert.strictEqual(newCrew.members.cNew, 'sub', 'a new crew still joins');
   assert.strictEqual(crewSlotClash(BEAU(), 'ho', codeM), false);
   assert.strictEqual(crewSlotClash(BEAU(), 'cA', Object.assign({}, codeM, { role: 'client' })), false);
   /* The server skips (and logs) a clashing claim before it stamps. */
-  const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8').split('exports.onInviteClaim')[1].split('exports.')[0];
-  assert.ok(src.indexOf('crewSlotClash(') >= 0 && src.indexOf('crewSlotClash(') < src.indexOf('applyClaimToSite('), 'onInviteClaim checks the crew slot before stamping');
+  const src = stampSrc();
+  assert.ok(src.indexOf('crewSlotClash(') >= 0 && src.indexOf('crewSlotClash(') < src.indexOf('applyClaimToSite('), 'the stamp checks the crew slot before stamping');
 }
 
-console.log('claimStamp ok');
+/* The stamp as the server writes it (stampClaim), on a small stand-in for Firestore: a merge write, and a transaction that is
+   run again when the house changed between its read and its write. */
+function fakeDb(house, between) {
+  const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+  const merge = (t, d) => { Object.keys(d).forEach((k) => { if (isMap(d[k]) && isMap(t[k])) merge(t[k], d[k]); else t[k] = copy(d[k]); }); return t; };
+  const ref = { id: 'p1' };
+  const db = { house: house && copy(house), v: 0, runs: 0, writes: [],
+    edit(fn) { fn(db.house); db.v++; },
+    async runTransaction(fn) {
+      for (let i = 0; i < 5; i++) {
+        db.runs++;
+        const at = db.v; let put = null;
+        const out = await fn({
+          get: async (r) => { assert.strictEqual(r, ref); const d = db.house && copy(db.house); return { exists: !!d, data: () => d }; },
+          set: (r, d, o) => { assert.strictEqual(r, ref); assert.deepStrictEqual(o, { merge: true }, 'the stamp is a merge'); put = d; },
+        });
+        if (between && i === 0) between(db);
+        if (db.v !== at) continue;
+        if (put) { db.writes.push(copy(put)); merge(db.house, put); db.v++; }
+        return out;
+      }
+      throw new Error('too much contention');
+    } };
+  return { db, ref };
+}
+/* every path a write sets, as dotted text; a list is one value */
+function paths(d, pre) {
+  return Object.keys(d).reduce((out, k) => out.concat(d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) ? paths(d[k], (pre || '') + k + '.') : [(pre || '') + k]), []);
+}
+const LIVE = () => ({ mode: 'live', updatedAt: 5, updatedBy: 'dev_office', updatedByUid: 'own', members: { own: 'builder', pm: 'builder' }, memberUids: ['pm', 'own'],
+  meta: { street: '7 Pilot Ln', stageDone: { framing: true }, members: { own: 'builder', pm: 'builder' }, memberInfo: { own: { name: 'Dean', rpRole: 'owner' }, pm: { name: 'Pat', rpRole: 'pm' } } } });
+const stampTests = (async () => {
+  const { stampClaim } = require('./lib/claimStamp');
+  assert.strictEqual(typeof stampClaim, 'function', 'the server stamps a house through stampClaim');
+  const CASES = [
+    ['sub', { code: 'CR', role: 'sub', siteId: 'p1', subId: 's1', trade: 'plumb', name: 'Clearwater Plumbing', createdBy: 'own' }, 'c1', { name: 'Mike' }, { name: 'Clearwater Plumbing', trade: 'plumb', subId: 's1' }],
+    ['client', { code: 'HO', role: 'client', siteId: 'p1', createdBy: 'own' }, 'h1', { name: 'Ana Ruiz' }, { name: 'Ana Ruiz', trade: '' }],
+    ['builder', { code: 'TM', role: 'team', createdBy: 'own', rpRole: 'pm' }, 't1', { name: 'Kim' }, { name: 'Kim', trade: '', rpRole: 'pm' }],
+  ];
+  for (const [role, invite, uid, claim, info] of CASES) {
+    const { db, ref } = fakeDb(LIVE());
+    const out = await stampClaim(db, ref, invite, uid, claim);
+    assert.deepStrictEqual(out, { stamped: true }, role);
+    const w = db.writes[0];
+    assert.strictEqual(db.writes.length, 1);
+    assert.strictEqual(w.updatedBy, 'server', role + ': the save is marked as the server\'s, not the device that saved last');
+    assert.strictEqual(w.updatedByUid, '', role + ': and as nobody\'s account');
+    assert.ok(w.updatedAt > 5);
+    const extra = paths(w).filter((p) => !(['updatedAt', 'updatedBy', 'updatedByUid', 'memberUids', 'members.' + uid, 'meta.members.' + uid].includes(p) || p.startsWith('meta.memberInfo.' + uid + '.')));
+    assert.deepStrictEqual(extra, [], role + ': only this person\'s own entries are written');
+    assert.strictEqual(db.house.members[uid], role);
+    assert.strictEqual(db.house.meta.members[uid], role);
+    assert.deepStrictEqual(db.house.memberUids, ['pm', 'own', uid], role + ': the list keeps its order and gains one person');
+    assert.deepStrictEqual(db.house.meta.memberInfo[uid], info);
+    assert.deepStrictEqual(db.house.meta.memberInfo.pm, { name: 'Pat', rpRole: 'pm' }, role + ': everyone else is as they were');
+  }
+  const [, crewCode, , crewClaim] = CASES[0];
+  /* a house edit made between the stamp's read and its write stays, and so does a person who joined then */
+  {
+    const { db, ref } = fakeDb(LIVE(), (d) => d.edit((h) => { h.meta.stageDone.drywall = true; h.meta.street = '9 Pilot Ln'; delete h.meta.stageDone.framing;
+      h.members.h9 = 'client'; h.meta.members.h9 = 'client'; h.meta.memberInfo.h9 = { name: 'Lee' }; h.memberUids.push('h9'); }));
+    await stampClaim(db, ref, crewCode, 'c1', crewClaim);
+    assert.strictEqual(db.runs, 2, 'the stamp reads the house again when it changed');
+    assert.strictEqual(db.house.meta.street, '9 Pilot Ln', 'a house edit made between the read and the write stays');
+    assert.deepStrictEqual(db.house.meta.stageDone, { drywall: true }, 'a cleared entry stays cleared');
+    assert.deepStrictEqual(db.house.memberUids, ['pm', 'own', 'h9', 'c1'], 'two people who join at once are both on the list');
+    assert.strictEqual(db.house.members.h9, 'client');
+  }
+  /* who may join is decided on the house as it is when it is written */
+  {
+    const { db, ref } = fakeDb(LIVE(), (d) => d.edit((h) => { delete h.members.own; delete h.meta.members.own; h.memberUids = ['pm']; }));
+    assert.deepStrictEqual(await stampClaim(db, ref, crewCode, 'c1', crewClaim), { skip: 'creator' }, 'the person who made the code left the house meanwhile');
+    assert.strictEqual(db.writes.length, 0);
+  }
+  {
+    const { db, ref } = fakeDb(Object.assign(LIVE(), { members: { own: 'builder', c1: 'client' } }));
+    assert.deepStrictEqual(await stampClaim(db, ref, crewCode, 'c1', crewClaim), { skip: 'homeowner' });
+    assert.strictEqual(db.writes.length, 0);
+  }
+  {
+    const h = LIVE(); h.members.c1 = 'sub'; h.meta.memberInfo.c1 = { name: 'Crew A', subId: 's9' };
+    const { db, ref } = fakeDb(h);
+    assert.deepStrictEqual(await stampClaim(db, ref, crewCode, 'c1', crewClaim), { skip: 'crewSlot' });
+    assert.strictEqual(db.writes.length, 0);
+  }
+  {
+    const { db, ref } = fakeDb(null);
+    assert.deepStrictEqual(await stampClaim(db, ref, crewCode, 'c1', crewClaim), { skip: 'gone' });
+  }
+  /* an older house with no list inside meta gets the whole list there, never just the new person */
+  {
+    const h = LIVE(); delete h.meta.members; delete h.memberUids; const { db, ref } = fakeDb(h);
+    await stampClaim(db, ref, crewCode, 'c1', crewClaim);
+    assert.deepStrictEqual(db.house.meta.members, { own: 'builder', pm: 'builder', c1: 'sub' });
+    assert.deepStrictEqual(db.house.memberUids.slice().sort(), ['c1', 'own', 'pm']);
+  }
+  /* onInviteClaim writes a house only this way */
+  const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8').split('exports.onInviteClaim')[1].split('exports.')[0];
+  assert.ok(/await stampClaim\(db, doc\.ref, invite, uid, claim\)/.test(src) && !/doc\.ref\.(set|update)\(/.test(src), 'onInviteClaim stamps through stampClaim only');
+})();
+
+stampTests.then(() => console.log('claimStamp ok'), (e) => { console.error(e); process.exit(1); });

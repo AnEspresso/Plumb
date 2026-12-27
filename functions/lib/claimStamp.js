@@ -155,4 +155,42 @@ function claimWins(uid, claims) {
   return String(list[0].id) === uid;
 }
 
-module.exports = { applyClaimToSite, crewSlotClash, claimWins, inviterOk, isOwnerOn, isMoneyBuilderOn, isHomeownerOn };
+const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/* What the stamp writes, as a merge: this person's own entries, the list of people and who saved. Never the rest of the
+   house, which may have changed since it was read. The save is marked as the server's (updatedBy 'server', no account):
+   a phone skips a save marked as its own, so a stamp that kept the last saver's mark was not seen by that phone.
+   A house with no map of people in one of the two places gets the whole map there. The list keeps its order. */
+function claimWrite(site, uid, patch, now) {
+  site = site || {};
+  const meta = site.meta || {};
+  const role = patch.members[uid];
+  const mine = (cur) => (isMap(cur) ? { [uid]: role } : patch.members);
+  const list = (Array.isArray(site.memberUids) ? site.memberUids : []).filter((u) => patch.memberUids.includes(u));
+  return {
+    updatedAt: now, updatedBy: 'server', updatedByUid: '',
+    members: mine(site.members),
+    memberUids: list.concat(patch.memberUids.filter((u) => !list.includes(u))),
+    meta: { members: mine(meta.members), memberInfo: { [uid]: patch.meta.memberInfo[uid] } },
+  };
+}
+
+/* Put one person on one house, in a transaction: the house is read, who may join is decided on that copy, and only then is
+   it written. If the house changes in between, Firestore runs this again on the new copy.
+   Answers { stamped: true }, or { skip } with why nothing was written. */
+async function stampClaim(db, ref, invite, uid, claim) {
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return { skip: 'gone' };
+    const site = snap.data() || {};
+    if (!inviterOk(site, invite)) return { skip: 'creator' };
+    if (invite.role === 'sub' && isHomeownerOn(site, uid)) return { skip: 'homeowner' };
+    if (crewSlotClash(site, uid, invite)) return { skip: 'crewSlot' };
+    const patch = applyClaimToSite(site, invite, uid, claim);
+    if (!patch) return { skip: 'role' };
+    tx.set(ref, claimWrite(site, uid, patch, Date.now()), { merge: true });
+    return { stamped: true };
+  });
+}
+
+module.exports = { applyClaimToSite, stampClaim, crewSlotClash, claimWins, inviterOk, isOwnerOn, isMoneyBuilderOn, isHomeownerOn };
