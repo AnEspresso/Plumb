@@ -11,13 +11,23 @@ const path = require('path');
 const W = require('./lib/stripeWebhook');
 const memQuery = require('./memQuery');
 
+/* runTransaction behaves like Firestore's (as in billingPay.test.js): what it read is checked at commit, and the whole
+   function runs again when any of it was written meanwhile, so two notices at the same moment really race here. */
 function mem(seed) {
-  const docs = new Map(Object.entries(seed || {})); const log = [];
+  const docs = new Map(Object.entries(seed || {})); const log = []; const ver = new Map();
+  const put = (p, v, o) => { const c = JSON.parse(JSON.stringify(v)); docs.set(p, o && o.merge ? Object.assign({}, docs.get(p) || {}, c) : c); ver.set(p, (ver.get(p) || 0) + 1); log.push(['set', p]); };
   const snap = (p) => ({ id: p.split('/').pop(), exists: docs.has(p), data: () => (docs.has(p) ? JSON.parse(JSON.stringify(docs.get(p))) : undefined) });
-  const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p),
-    set: async (v, o) => { docs.set(p, o && o.merge ? Object.assign({}, docs.get(p) || {}, JSON.parse(JSON.stringify(v))) : JSON.parse(JSON.stringify(v))); log.push(['set', p]); } });
-  /* a plain transaction (one caller at a time here), for the Subscribe call in the Item 18 checks */
-  const runTransaction = async (fn) => fn({ get: async (r) => r.get(), set: (r, v, o) => { r.set(v, o); } });
+  const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p), set: async (v, o) => put(p, v, o) });
+  const runTransaction = async (fn) => {
+    for (let i = 0; i < 5; i++) {
+      const reads = new Map(), writes = [];
+      const tx = { get: async (r) => { if (writes.length) throw new Error('a transaction reads before it writes'); reads.set(r.path, ver.get(r.path) || 0); const s = snap(r.path), d = s.data(); await null; return Object.assign(s, { data: () => d }); },
+        set: (r, v, o) => { writes.push([r.path, v, o]); return tx; } };
+      const out = await fn(tx);
+      if ([...reads].every(([p, v]) => (ver.get(p) || 0) === v)) { for (const [p, v, o] of writes) put(p, v, o); return out; }
+    }
+    throw new Error('transaction contention');
+  };
   return { docs, log, doc: (p) => ref(p), collection: memQuery(docs, snap, ref), runTransaction };
 }
 function fakeStripe(subs, opt) {
@@ -172,6 +182,135 @@ const opt = { now: NOW };
     assert.strictEqual(r.skipped, 'not-current', start + ': a plan that was never stored ending changes nothing');
     assert.strictEqual(db.docs.get('billing/o1').state, start, start + ': the company is not marked Plan ended');
     assert.ok(!db.docs.get('billing/o1').endedAt);
+  }
+
+  /* ---------- two notices at the same moment: an older read of Stripe never undoes a newer one ---------- */
+  {
+    const PLAN = { 'billing/o1': { state: 'subscribed', housesStarted: 2 }, 'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_1', status: 'active' } };
+    const planEv = (type, s) => ev('customer.subscription.' + type, s);
+    const invoiceEv = (id) => ev('invoice.paid', { object: 'invoice', customer: 'cus_1', subscription: id });   /* names no company */
+    const doneList = (db) => [...db.docs.keys()].filter((k) => k.indexOf('stripeEvents/') === 0).length;
+    /* stop the next notice that asks Stripe for `path` just after Stripe has answered, so what it read is getting old */
+    const hold = (st, path) => {
+      const real = st.get, h = {}; let used = false, reached;
+      const gate = new Promise((r) => { h.go = r; }), there = new Promise((r) => { reached = r; });
+      st.get = async (...x) => { const v = await real(...x); if (!used && x[0] === path) { used = true; reached(); await gate; } return v; };
+      h.stopped = (p) => Promise.race([there, p.then(() => { throw new Error('the notice never asked Stripe for ' + path); })]);
+      return h;
+    };
+    const during = async (st, path, start, meanwhile) => { const h = hold(st, path), p = start(); await h.stopped(p); await meanwhile(); h.go(); return p; };
+
+    /* the plan is canceled while the first notice holds an "active" answer. The second notice's clock is ahead, in the same
+       millisecond, or behind (two servers never agree exactly): the plan stays ended every time. */
+    for (const [clock, later] of [['later', 5], ['the same millisecond', 0], ['a clock behind', -5]]) {
+      for (const [kind, first] of [['a plan notice', () => planEv('updated', sub())], ['an invoice', () => invoiceEv('sub_1')]]) {
+        for (const path of ['subscriptions/sub_1', 'subscriptions']) {
+          const why = kind + ', stopped at ' + path + ', ' + clock + ': ';
+          const subs = { sub_1: sub() }, db = mem(base(PLAN)), st = fakeStripe(subs);
+          const r = await during(st, path, () => W.handle(db, st, first(), { now: NOW }), async () => {
+            subs.sub_1.status = 'canceled';
+            assert.strictEqual((await W.handle(db, st, planEv('deleted', subs.sub_1), { now: NOW + later })).state, 'ended', why + 'the newer notice ends the plan');
+          });
+          assert.strictEqual(db.docs.get('billing/o1').state, 'ended', why + 'the plan stays ended');
+          assert.strictEqual(db.docs.get('billingPrivate/o1').status, 'canceled', why + 'and the private record agrees');
+          assert.strictEqual(r.state, 'ended', why + 'the first notice read Stripe again');
+          assert.strictEqual(doneList(db), 2, why + 'both notices are done');
+        }
+      }
+    }
+    {
+      /* paid and canceled before anything was stored: the ended notice changes nothing (MB4), and the older "active" read
+         must not then start a plan that is already over, because no later notice would end it */
+      const subs = { sub_1: sub() }, db = mem(base()), st = fakeStripe(subs);
+      const r = await during(st, 'subscriptions/sub_1', () => W.handle(db, st, planEv('created', sub()), opt), async () => {
+        subs.sub_1.status = 'canceled';
+        assert.strictEqual((await W.handle(db, st, planEv('deleted', subs.sub_1), opt)).skipped, 'not-current');
+      });
+      assert.strictEqual(db.docs.get('billing/o1').state, 'free', 'a plan canceled before it was stored never opens the company');
+      assert.ok(!db.docs.get('billingPrivate/o1').subscriptionId, 'and is not stored');
+      assert.strictEqual(r.skipped, 'not-current');
+    }
+    {
+      /* the other way round: an older "past due" never undoes a payment that went through */
+      const subs = { sub_1: sub({ status: 'past_due' }) }, db = mem(base(PLAN)), st = fakeStripe(subs);
+      await during(st, 'subscriptions/sub_1', () => W.handle(db, st, planEv('updated', sub()), opt), async () => {
+        subs.sub_1.status = 'active';
+        await W.handle(db, st, planEv('updated', subs.sub_1), opt);
+      });
+      assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed', 'an older "past due" read never undoes the payment');
+    }
+    for (const [clock, step] of [['forward', 1000], ['stopped', 0], ['backward', -1000]]) {
+      /* one after another, every real change lands, whatever the clock does */
+      const subs = { sub_1: sub() }, db = mem(base()), st = fakeStripe(subs); let i = 0;
+      const next = async (id, status, want) => {
+        subs[id] = sub({ id, status, created: T(NOW) + i });
+        await W.handle(db, st, planEv('updated', subs[id]), { now: NOW + step * i++ });
+        assert.deepStrictEqual([db.docs.get('billing/o1').state, db.docs.get('billingPrivate/o1').subscriptionId], [want, id], 'clock ' + clock + ': ' + id + ' ' + status + ' -> ' + want);
+      };
+      await next('sub_1', 'active', 'subscribed');
+      await next('sub_1', 'past_due', 'pastDue');
+      await next('sub_1', 'active', 'subscribed');
+      await next('sub_1', 'canceled', 'ended');
+      await next('sub_2', 'active', 'subscribed');
+    }
+    {
+      /* many orders: the plan changes five times, each change sends its notice, every Stripe answer and save takes a random
+         number of steps. Once all are done the company matches Stripe. The seed is fixed, so a failure repeats. */
+      let seed = 7; const rnd = (k) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % k; };
+      const slow = async () => { for (let k = rnd(12); k > 0; k--) await null; };
+      const WANT = { active: 'subscribed', past_due: 'pastDue', unpaid: 'ended' };
+      for (let round = 0; round < 400; round++) {
+        const subs = { sub_1: sub() }, db = mem(base(PLAN)), st = fakeStripe(subs), get = st.get, runTx = db.runTransaction, seen = [];
+        st.get = async (...a) => { await slow(); const v = await get(...a); await slow(); return v; };
+        db.runTransaction = async (fn) => { await slow(); return runTx(fn); };
+        const all = [];
+        for (let k = 0; k < 5; k++) {
+          subs.sub_1.status = Object.keys(WANT)[rnd(3)]; seen.push(subs.sub_1.status);
+          all.push(W.handle(db, st, rnd(2) ? planEv('updated', sub()) : invoiceEv('sub_1'), opt));
+          await slow();
+        }
+        await Promise.all(all);
+        assert.deepStrictEqual([db.docs.get('billing/o1').state, db.docs.get('billingPrivate/o1').status], [WANT[subs.sub_1.status], subs.sub_1.status], 'round ' + round + ' (' + seen.join(', ') + '): the company ends on what Stripe says');
+      }
+    }
+    {
+      /* MB2 at the same moment: one notice for the newer plan saw it alone, the next saw both plans and is ending the newer
+         one. The older plan's notice lands in between. Only the newer plan is ended and refunded, never both. */
+      const posted = [], deleted = [];
+      const subs = { sub_A: sub({ id: 'sub_A', status: 'incomplete', created: T(NOW - 60000), latest_invoice: 'in_A' }), sub_B: sub({ id: 'sub_B', created: T(NOW), latest_invoice: 'in_B' }) };
+      const bill = (x) => ({ id: 'in_' + x, status: 'paid', amount_paid: 9900, currency: 'usd', payment_intent: 'pi_' + x });
+      const db = mem(base()), st = fakeStripe(subs, { money: true, invoices: { in_A: bill('A'), in_B: bill('B') }, posted, deleted });
+      const alone = hold(st, 'subscriptions'), one = W.handle(db, st, planEv('created', subs.sub_B), opt);
+      await alone.stopped(one);
+      subs.sub_A.status = 'active';
+      const ending = hold(st, 'invoices/in_B'), two = W.handle(db, st, invoiceEv('sub_B'), opt);
+      await ending.stopped(two);
+      alone.go(); await one;
+      await W.handle(db, st, planEv('updated', subs.sub_A), opt);
+      ending.go(); await two;
+      assert.deepStrictEqual([subs.sub_A.status, subs.sub_B.status], ['active', 'canceled'], 'the older plan keeps running');
+      assert.deepStrictEqual([...new Set(posted.map((x) => x.idem))], ['siteplumb-refund-in_B'], 'only the newer plan is refunded');
+      assert.deepStrictEqual([db.docs.get('billing/o1').state, db.docs.get('billingPrivate/o1').subscriptionId], ['subscribed', 'sub_A']);
+    }
+    {
+      /* the record never settles: nothing is written over it, the notice is not on the done-list, and Stripe sends it again */
+      const db = mem(base(PLAN)), st = fakeStripe({ sub_1: sub({ status: 'past_due' }) }), get = st.get; let busy = true;
+      st.get = async (...a) => { const v = await get(...a); if (busy) { const d = db.docs.get('billingPrivate/o1'); d.planTurn = (d.planTurn || 0) + 1; } return v; };
+      const e = planEv('updated', sub());
+      await assert.rejects(W.handle(db, st, e, opt), /plan-busy/, 'a record that keeps changing throws');
+      assert.deepStrictEqual([db.docs.get('billing/o1').state, doneList(db)], ['subscribed', 0], 'and leaves the plan and the done-list alone');
+      busy = false;
+      await W.handle(db, st, e, opt);
+      assert.deepStrictEqual([db.docs.get('billing/o1').state, doneList(db)], ['pastDue', 1], 'the retry is handled');
+    }
+    {
+      /* the two records are saved together or not at all */
+      const db = mem(base(PLAN)), before = JSON.stringify([db.docs.get('billing/o1'), db.docs.get('billingPrivate/o1')]), runTx = db.runTransaction;
+      db.runTransaction = (fn) => runTx(async (tx) => { await fn(tx); throw new Error('firestore down'); });
+      await assert.rejects(W.handle(db, fakeStripe({ sub_1: sub({ status: 'past_due' }) }), planEv('updated', sub()), opt), /firestore down/);
+      assert.strictEqual(JSON.stringify([db.docs.get('billing/o1'), db.docs.get('billingPrivate/o1')]), before, 'a failed save changes neither record');
+      assert.strictEqual(doneList(db), 0, 'and the notice is not on the done-list');
+    }
   }
 
   /* ---------- Item 18 (Peter, Dec 19): Subscribe ends an old unpaid plan; its ended notice keeps the company as it is ---------- */
@@ -447,5 +586,5 @@ const opt = { now: NOW };
     assert.ok(/^\s*STRIPE_WEBHOOK_SECRET=\$\{\{ secrets\.STRIPE_WEBHOOK_SECRET \}\}\s*$/m.test(wf), 'the deploy writes the webhook secret from a repo secret');
   }
 
-  console.log('billingWebhook: all checks passed (signature, paying, failing, cancel, out of order, refunds and disputes, foreign notices, wiring)');
+  console.log('billingWebhook: all checks passed (signature, paying, failing, cancel, out of order, at the same moment, refunds and disputes, foreign notices, wiring)');
 })().catch((e) => { console.error('billingWebhook: FAIL ' + (e && e.stack || e)); process.exit(1); });
