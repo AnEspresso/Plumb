@@ -3637,6 +3637,77 @@ async function main() {
     await INV_LOGIC('crew links: an anonymous session DENIED closing a link even with the owner\'s uid', put(anonOwner, 'lkGone3', { revoked: true }));
   }
 
+  /* ══════════ Crew links on a read-only house ══════════
+     No builder makes or changes a crew link while the house is read-only (bill.open false), as with every other record a
+     builder writes. Closing one still works, whoever may close it today, and so does everything the trade does on the link. */
+  {
+    const day = 864e5, soon = () => Date.now() + 30 * day;
+    const PM = U.builder2, OWN = U.builder;
+    const Q1 = { text: 'Which valve?', t: 1791000000000 }, Q2 = { text: 'Which side is the drain?', t: 1791000000001 };
+    const link = (h, by, over) => { const o = Object.assign({ createdBy: by, siteId: h, expires: soon(), resp: null, q: [Q1], sub: 'Clearwater Plumbing', site: '14 Ash', signed: true, stale: false, specAt: 'sp1' }, over || {});
+      Object.keys(o).forEach((k) => { if (o[k] === undefined) delete o[k]; }); return o; };
+    const rows = (from) => Array.from({ length: 40 }, (_, i) => ({ id: 'p' + (from + i), room: 'Hall', text: 'Item ' + i, doneWhen: 'Painted', state: 'open', sentBackNote: '' }));
+    const HOUSES = [['liveLkNone', undefined, 'a house with no bill'], ['liveLkOpen', { org: 'orgBill', open: true }, 'an open house'], ['liveLkRo', { org: 'orgBill', open: false }, 'a read-only house']];
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      const members = { [OWN]: 'builder', [PM]: 'builder', [U.sub]: 'sub', [U.client]: 'client' };
+      const meta = { memberInfo: { [OWN]: { name: 'Dean Walsh', rpRole: 'owner' }, [PM]: { name: 'Pat PM', rpRole: 'pm' }, [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' }, [U.client]: { name: 'Ana Ruiz' } } };
+      for (const [h, bill] of HOUSES) {
+        await setDoc(doc(sdb, 'sites/' + h), Object.assign({ mode: 'live', street: '14 Ash', members, memberUids: Object.keys(members), meta }, bill ? { bill } : {}));
+        for (const [k, v] of Object.entries({
+          pm: link(h, PM), own: link(h, OWN), big: link(h, PM, { ctx: { punch: rows(0) } }), noBy: link(h, undefined), guest: link(h, PM),
+          shutPm: link(h, PM, { revoked: true }), shutPm2: link(h, PM, { siteDeleted: true }), del: link(h, PM),
+          pmEnd1: link(h, PM), pmEnd2: link(h, PM), pmEnd3: link(h, PM), ownEnd: link(h, OWN),
+          ownsEnd1: link(h, PM), ownsEnd2: link(h, PM), ownsEnd3: link(h, PM), ownsEnd4: link(h, undefined),
+        })) await setDoc(doc(sdb, `packets/${h}_${k}`), v);
+      }
+    });
+    const shut = () => ({ expires: Date.now() - 1, revoked: true, siteDeleted: true });   /* what deleteSite sends */
+    for (const [h, , where] of HOUSES) {
+      const ro = h === 'liveLkRo';
+      const put = (d, k, v) => updateDoc(doc(d, `packets/${h}_${k}`), v);
+      const make = (d, k, by) => setDoc(doc(d, `packets/${h}_${k}`), link(h, by, { q: [] }));
+      /* the same write on all three houses: taken on the first two (which proves the write is a good one), refused on the read-only one */
+      const change = (n, go) => ro ? INV_LOGIC(`crew links, ${where}: ${n} DENIED`, go()) : INV(`crew links, ${where}: ${n}`, go(), true);
+      const create = (n, go) => ro ? INV_LOGIC_CREATE(`crew links, ${where}: ${n} DENIED`, go()) : INV(`crew links, ${where}: ${n}`, go(), true);
+      const still = (n, go) => INV(`crew links, ${where}: ${n}`, go(), true);
+
+      /* (1) a new link */
+      await create('the owner makes a link', () => make(db.builder, 'newOwn', OWN));
+      await create('a teammate makes a link', () => make(db.builder2, 'newPm', PM));
+
+      /* (2) a change to one */
+      await change('its maker changes the note', () => put(db.builder2, 'pm', { note: 'Bring the ladder' }));
+      await change('the owner changes a link they made', () => put(db.builder, 'own', { note: 'Bring the ladder' }));
+      await change('its maker brings 40 punch items up to date', () => put(db.builder2, 'big', { ctx: { punch: rows(100) }, note: 'n', t: 2 }));
+      await change('its maker makes it last longer', () => put(db.builder2, 'pm', { expires: soon() + day }));
+      await change('the owner makes a teammate\'s link last longer', () => put(db.builder, 'pm', { expires: soon() + 2 * day }));
+      await change('its maker opens a closed link again', () => put(db.builder2, 'shutPm', { revoked: false }));
+      await change('the owner opens a teammate\'s closed link again', () => put(db.builder, 'shutPm2', { siteDeleted: false }));
+      await change('its maker closes it and changes the note in one save', () => put(db.builder2, 'pmEnd1', { revoked: true, note: 'x' }));
+      await change('a builder takes over an older link with no maker', () => put(db.builder2, 'noBy', { createdBy: PM, note: 'x' }));
+      await change('its maker answers a question on it', () => put(db.builder2, 'pm', { q: [Object.assign({ a: 'The Delta one', at: 1791000000002 }, Q1)] }));
+      await change('another builder on the house answers a question on it', () => put(db.builder, 'pm', { q: [Object.assign({ a: 'The Moen one', at: 1791000000003 }, Q1)] }));
+
+      /* (3) closing one: by its maker, by the owner, in each shape a close takes */
+      await still('its maker closes it as deleting the house does', () => put(db.builder2, 'pmEnd2', shut()));
+      await still('its maker closes it (revoked alone)', () => put(db.builder2, 'pmEnd3', { revoked: true }));
+      await still('its maker ends it by its date alone', () => put(db.builder2, 'pm', { expires: Date.now() - 1 }));
+      await still('the owner closes a link they made', () => put(db.builder, 'ownEnd', { revoked: true }));
+      await still('the owner closes a teammate\'s link as deleting the house does', () => put(db.builder, 'ownsEnd1', shut()));
+      await still('the owner closes a teammate\'s link (revoked alone)', () => put(db.builder, 'ownsEnd2', { revoked: true }));
+      await still('the owner ends a teammate\'s link by its date alone', () => put(db.builder, 'ownsEnd3', { expires: Date.now() - 1 }));
+      await still('the owner closes an older link with no maker', () => put(db.builder, 'ownsEnd4', { siteDeleted: true }));
+      await still('its maker deletes it, which ends it too', () => deleteDoc(doc(db.builder2, `packets/${h}_del`)));
+
+      /* (4) the trade, with no login, on a link that is still open */
+      await still('the trade opens it', () => getDoc(doc(db.unauth, `packets/${h}_guest`)));
+      await still('the trade answers the dates', () => put(db.unauth, 'guest', { resp: { status: 'confirmed', t: 1 } }));
+      await still('the trade asks a question', () => put(db.unauth, 'guest', { q: arrayUnion(Q2) }));
+      await still('the trade confirms the instructions', () => put(db.unauth, 'guest', { work: { fp: 'sp1', ack: { at: 1 } } }));
+    }
+  }
+
   /* ---------- report ---------- */
   await testEnv.cleanup();
   const bad = results.filter(r => !r.ok);
