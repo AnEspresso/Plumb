@@ -205,8 +205,8 @@ async function deleteAccount(db, authAdmin, bucket, uid, confirm, email, log, ho
       if (c.drop) await endQb(db, c.orgId, qbGoing);
       else if (c.mine) await db.collection('qb').doc(c.orgId).update({ connectedByUid: FieldValue.delete(), connectedByName: FieldValue.delete() });
     } catch (e) { fail('company quickbooks (' + c.orgId + ')')(e); }
-    /* they leave the company record too, so the next person who leaves is counted right */
-    if (c.member) { try { await db.collection('orgs').doc(c.orgId).update({ ['members.' + uid]: FieldValue.delete() }); } catch (e) { fail('company member (' + c.orgId + ')')(e); } }
+    /* they leave the company record too, with their Money there, so the next person who leaves is counted right */
+    if (c.member) { try { await db.collection('orgs').doc(c.orgId).update({ ['members.' + uid]: FieldValue.delete(), ['moneyCo.' + uid]: FieldValue.delete() }); } catch (e) { fail('company member (' + c.orgId + ')')(e); } }
   }
 
   /* 4 · diagnostics stamped with this uid (device docs + their event trails) */

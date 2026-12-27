@@ -7,6 +7,8 @@
    - Builder B (O1, with Money) sees connected + connectedByName and sends costs with qb/O1.
    - Builder C (O1, no Money) and Builder D (company O2) are refused status, connect, send and disconnect for O1, and
      learn nothing about O1's connection.
+   - Money for the company is read only from the company record (moneyCo, written by the company owner). What a house
+     says about someone never counts, and a company record with no owner saved is refused.
    - Disconnect ends it for the whole company. Deleting one teammate's account keeps the company's connection while
      another builder stays; the last builder's delete removes it.
    - An old qb/{uid} connection moves to the company once (never copied), and a login with no company record keeps
@@ -148,8 +150,8 @@ const LIVE = (o) => Object.assign({ realmId: 'R-OLD', accessToken: 'acc-old', re
 const COST = (id, o) => ({ data: Object.assign({ id, rt: 'actual', kind: 'spent', amount: 120, payee: 'Lumber Co', t: 1792400000000 }, o || {}) });
 function seed() {
   Object.keys(store).forEach((k) => delete store[k]);
-  /* company O1: A owns it, B keeps the books (Money), C runs the site (no Money). Company O2: D. */
-  store['orgs/O1'] = { id: 'O1', owner: 'uA', members: { uA: 'builder', uB: 'builder', uC: 'builder' } };
+  /* company O1: A owns it, B keeps the books (A gave them Money), C runs the site (no Money). Company O2: D. */
+  store['orgs/O1'] = { id: 'O1', owner: 'uA', members: { uA: 'builder', uB: 'builder', uC: 'builder' }, moneyCo: { uB: true, uC: false } };
   store['orgs/O2'] = { id: 'O2', owner: 'uD', members: { uD: 'builder' } };
   store['sites/h1'] = { mode: 'live', members: { uA: 'builder', uB: 'builder', uC: 'builder', uH: 'client' }, memberUids: ['uA', 'uB', 'uC', 'uH'],
     meta: { org: 'O1', street: '12 Oak', memberInfo: { uB: { name: 'Bea Lund', rpRole: 'office', gates: { moneyJob: true, moneyCo: true } }, uC: { name: 'Cal Stone', rpRole: 'superintendent', gates: { moneyJob: false, moneyCo: false } }, uH: { name: 'Ana' } } } };
@@ -203,6 +205,44 @@ const companyKeys = () => Object.keys(store).filter((k) => k.startsWith('qb/'));
   t('and cannot send that house to the company QuickBooks', x.ok === false && x.reason === 'no-money-access' && sentTo.length === 0, x);
   delete store['sites/hC']; delete store['sites/hC/costs/k1'];
 
+  /* ===== 3b. what a house says about someone gives no company Money, even with the company owner on that house ===== */
+  for (const [label, entry] of [['owner role', { rpRole: 'owner' }], ['owner mark', { owner: true }], ['Money on', { rpRole: 'office', gates: { moneyJob: true, moneyCo: true } }], ['Money on, saved as 1', { gates: { moneyCo: 1 } }]]) {
+    for (const [saved, given] of [['nothing saved for C', undefined], ['Money off saved for C', false]]) {
+      const at = 'house entry (' + label + '), ' + saved + ': ';
+      seed(); store['qb/O1'] = LIVE({ connectedByUid: 'uA', connectedByName: 'Alex Raye' }); sentTo.length = 0;
+      if (given === undefined) delete store['orgs/O1'].moneyCo.uC; else store['orgs/O1'].moneyCo.uC = given;
+      store['sites/hC'] = { mode: 'live', members: { uC: 'builder', uA: 'builder' }, memberUids: ['uC', 'uA'],
+        meta: { org: 'O1', street: '1 Side St', memberInfo: { uC: Object.assign({ name: 'Cal Stone' }, entry), uA: { name: 'Alex Raye', rpRole: 'owner' } } } };
+      store['sites/hC/costs/k1'] = COST('k1');
+      s = await call('qbStatus', 'tok-C', { orgId: 'O1' });
+      t(at + 'status is refused no-money-access and says nothing about the connection', s.connected === false && s.refused === 'no-money-access' && !s.company && !s.connectedByName, s);
+      t(at + 'the same for an older app that sends no company id', (await call('qbStatus', 'tok-C', {})).refused === 'no-money-access');
+      c = await connect('tok-C', { orgId: 'O1' });
+      t(at + 'connect is refused before any Intuit link', c.refused && c.refused.reason === 'no-money-access', c);
+      x = await call('qbExportCosts', 'tok-C', { siteId: 'hC' });
+      t(at + 'send is refused and nothing is sent', x.ok === false && x.reason === 'no-money-access' && sentTo.length === 0 && !store['sites/hC/costs/k1'].data.qbId, x);
+      d = await call('qbDisconnect', 'tok-C', { orgId: 'O1' });
+      t(at + 'disconnect is refused and the company stays connected', d.ok === false && d.reason === 'no-money-access' && !!store['qb/O1'] && store['qb/O1'].refreshToken === 'ref-old', d);
+      /* a finish already waiting for C (they had Money when they tapped Connect) is asked again */
+      const key = crypto.randomBytes(20).toString('hex'), id = crypto.createHash('sha256').update(key).digest('hex');
+      store['qbStates/' + id] = { kind: 'finish', uid: 'uC', code: 'AB11-x', realmId: 'R-OTHER', ts: Date.now(), org: 'O1' };
+      f = await call('qbFinish', 'tok-C', { key });
+      t(at + 'a finish is refused and the company connection is unchanged', f.ok === false && f.reason === 'no-money-access' && !!store['qb/O1'] && store['qb/O1'].realmId === 'R-OLD', f);
+    }
+  }
+  /* the other way round: Money on the company record is enough, whatever B's house entry says */
+  seed(); store['qb/O1'] = LIVE({ connectedByUid: 'uA', connectedByName: 'Alex Raye' }); delete store['sites/h1'].meta.memberInfo.uB.gates;
+  t('B, given Money on the company record, sees the connection whatever the house entry says', (await call('qbStatus', 'tok-B', { orgId: 'O1' })).connected === true);
+  /* only a plain true counts */
+  for (const v of [false, null, 1, 'true', { on: true }]) {
+    store['orgs/O1'].moneyCo.uB = v;
+    t('company record Money saved as ' + JSON.stringify(v) + ' is not Money', (await call('qbStatus', 'tok-B', { orgId: 'O1' })).refused === 'no-money-access');
+  }
+  /* Money left on the record of someone no longer in the company */
+  seed(); delete store['orgs/O1'].members.uB;
+  t('Money without being in the company is refused not-your-company', (await call('qbStatus', 'tok-B', { orgId: 'O1' })).refused === 'not-your-company');
+  seed(); store['qb/O1'] = LIVE({ connectedByUid: 'uA', connectedByName: 'Alex Raye' }); sentTo.length = 0;
+
   /* ===== 4. D (another company) is refused everything for O1 ===== */
   s = await call('qbStatus', 'tok-D', { orgId: 'O1' });
   t('D status for O1: refused not-your-company, nothing about it', s.connected === false && s.refused === 'not-your-company' && !s.company && !s.connectedByName, s);
@@ -230,10 +270,10 @@ const companyKeys = () => Object.keys(store).filter((k) => k.startsWith('qb/'));
   /* ===== 6. The finish asks again: a builder who loses Money before finishing saves nothing ===== */
   seed();
   c = await connect('tok-B', { orgId: 'O1' });
-  store['sites/h1'].meta.memberInfo.uB.gates.moneyCo = false;
+  store['orgs/O1'].moneyCo.uB = false;   /* the owner turned it off */
   f = await c.finish();
   t('B lost Money between Connect and finish: refused, nothing saved', f.ok === false && f.reason === 'no-money-access' && companyKeys().length === 0, f);
-  store['sites/h1'].meta.memberInfo.uB.gates.moneyCo = true;
+  store['orgs/O1'].moneyCo.uB = true;
   c = await connect('tok-B', { orgId: 'O1' });
   f = await c.finish();
   t('B connects: name from B house entry when the sign-in has none', f.ok === true && store['qb/O1'].connectedByUid === 'uB' && store['qb/O1'].connectedByName === 'Bea Lund', store['qb/O1']);
@@ -281,10 +321,19 @@ const companyKeys = () => Object.keys(store).filter((k) => k.startsWith('qb/'));
   store['orgs/org_new1'] = { id: 'org_new1', owner: 'uS', members: { uS: 'builder' } };
   s = await call('qbStatus', 'tok-S', { orgId: 'org_new1' });
   t('company record made later: the connection moves to it', s.connected === true && s.scope === 'company' && store['qb/org_new1'] && !store['qb/uS'] && store['qb/org_new1'].connectedByName === 'Sol Builder', companyKeys());
-  /* a company record from before owners were recorded: the builder who made a company house (no entry) has Money */
-  seed(); delete store['orgs/O1'].owner;
-  t('company record without an owner: the house maker (no entry) has Money', (await call('qbStatus', 'tok-A', { orgId: 'O1' })).scope === 'company');
-  t('and C still does not', (await call('qbStatus', 'tok-C', { orgId: 'O1' })).refused === 'no-money-access');
+  /* a company record with no owner saved: nobody can have been given Money on it, so nobody uses its QuickBooks */
+  seed(); delete store['orgs/O1'].owner; store['qb/O1'] = LIVE({ connectedByUid: 'uA', connectedByName: 'Alex Raye' });
+  store['sites/h1'].meta.memberInfo.uC = { name: 'Cal Stone', rpRole: 'owner', gates: { moneyCo: true } }; sentTo.length = 0;
+  for (const [who, tok] of [['the house maker (no entry)', 'tok-A'], ['a teammate with Money', 'tok-B'], ['a teammate the house calls owner', 'tok-C']]) {
+    s = await call('qbStatus', tok, { orgId: 'O1' });
+    t('company record without an owner: status is refused to ' + who, s.connected === false && s.refused === 'no-money-access' && !s.company, s);
+    x = await call('qbExportCosts', tok, { siteId: 'h1' });
+    t('company record without an owner: send is refused to ' + who, x.ok === false && x.reason === 'no-money-access' && sentTo.length === 0, x);
+    d = await call('qbDisconnect', tok, { orgId: 'O1' });
+    t('company record without an owner: disconnect is refused to ' + who, d.ok === false && d.reason === 'no-money-access' && !!store['qb/O1'], d);
+  }
+  store['orgs/O1'].owner = '';
+  t('company record with an empty owner is refused the same way', (await call('qbStatus', 'tok-A', { orgId: 'O1' })).refused === 'no-money-access');
 
   /* ===== 8. Deleting an account ===== */
   const auth = () => ({ deleted: [], async deleteUser(u) { this.deleted.push(u); } });
@@ -295,6 +344,8 @@ const companyKeys = () => Object.keys(store).filter((k) => k.startsWith('qb/'));
   await deleteAccount(db, auth(), null, 'uA', true, '', () => {});
   t('delete: the company keeps its working connection', store['qb/O1'] && store['qb/O1'].refreshToken === 'ref-old', store['qb/O1']);
   t('delete: the leaver\'s name and uid come off it', !('connectedByUid' in store['qb/O1']) && !('connectedByName' in store['qb/O1']), store['qb/O1']);
+  await deleteAccount(db, auth(), null, 'uC', true, '', () => {});
+  t('delete: what the company record said about their Money goes too', !('uC' in store['orgs/O1'].moneyCo) && store['orgs/O1'].moneyCo.uB === true, store['orgs/O1']);
   t('delete: they leave the company record', !('uA' in store['orgs/O1'].members) && store['orgs/O1'].members.uB === 'builder', store['orgs/O1']);
   s = await call('qbStatus', 'tok-B', { orgId: 'O1' });
   t('delete: B still sees it connected, with no name (the app says Connected for your company)', s.connected === true && s.connectedByName === '', s);

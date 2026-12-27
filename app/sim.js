@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.737.0 - One stuck invoice or payment save no longer holds up later saves';
+const SIM_VERSION='2.738.0 - QuickBooks for a teammate now follows the Invoices choice the owner makes';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -14850,20 +14850,23 @@ await (async function(){
     var may=function(id){return !F.orgs[id]||on(F.orgs[id],F.uid);};var oc=F.db.collection;
     /* a new house: the netfake's rules only know houses that are there already */
     var rc=F.rulesCheck;F.rulesCheck=function(sid,sub,id,b,a){return (!sub&&!b)?((a.members||{})[F.uid]==='builder'?null:'permission-denied'):rc(sid,sub,id,b,a);};
-    F.orgReads=0;F.db.collection=function(n){if(n!=='orgs')return oc.call(F.db,n);return {doc:function(id){return {
+    F.orgReads=0;F.db.collection=function(n){
+      if(n==='invites')return {doc:function(c){return {get:function(){var d=(F.inv||{})[c];return F.net?Promise.resolve({exists:!!d,data:function(){return cl(d);}}):Promise.reject({code:'unavailable'});},update:function(){return Promise.resolve();},collection:function(){return {onSnapshot:function(){return function(){};}};}};}};
+      if(n!=='orgs')return oc.call(F.db,n);return {doc:function(id){return {
       get:function(){F.orgReads++;if(!F.net)return Promise.reject({code:'unavailable'});return may(id)?Promise.resolve(snap(id)):Promise.reject(no());},
-      set:function(d){return write(id,function(){return d;});},update:function(d){return write(id,function(o){return Object.assign({},o,d);});},
+      set:function(d,x){return write(id,function(o){if(!x||!x.mergeFields)return d;var n=Object.assign({},o);x.mergeFields.forEach(function(k){n[k]=d[k];});return n;});},
+      update:function(d){return write(id,function(o){var n=cl(o);Object.keys(d).forEach(function(k){var i=k.indexOf('.');if(i<0){n[k]=d[k];return;}var a=k.slice(0,i);n[a]=Object.assign({},n[a]);n[a][k.slice(i+1)]=d[k];});return n;});},
       onSnapshot:function(ok,bad){var l={id:id,go:function(){if(may(id))ok(snap(id));else if(bad)bad(no());}};L.push(l);setTimeout(l.go,0);return function(){L=L.filter(function(x){return x!==l;});};}};}};};
     return true;})()`;
   const MADE=[];   /* every company record made: did it name a house of its maker's? */
-  const server=()=>({srv:{},orgs:{},phones:{}});
+  const server=()=>({srv:{},orgs:{},phones:{},inv:{}});
   const houses=sv=>Object.keys(sv.srv).filter(id=>sv.srv[id].doc);
   let day=0;   /* each opening is on a later day */
   /* open the app on a phone (a phone opened before keeps its houses and its saved company), 1.2 s later the company part starts, as Sync.init does */
   const open=async(sv,who,o)=>{const w=clock.boot({start:Date.parse('2031-03-02T08:00:00Z')+(day++)*864e5+day*1000});await clock.run(w,1500);const $p=c=>w.$eval(c);const was=sv.phones[who.key];
     w.localStorage.setItem('plumb.mode','real');if(was)Object.keys(was.ls).forEach(k=>w.localStorage.setItem(k,was.ls[k]));
     $p(NET);$p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};true");
-    w.__F.srv=sv.srv;w.__F.orgs=sv.orgs;w.__F.made=MADE;$p(ORGS);if(was)w.__F.phones[who.key]=was.kept;if(o&&o.off)w.__F.net=false;
+    w.__F.srv=sv.srv;w.__F.orgs=sv.orgs;w.__F.inv=sv.inv;w.__F.made=MADE;$p(ORGS);if(was)w.__F.phones[who.key]=was.kept;if(o&&o.off)w.__F.net=false;
     $p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)})`);
     await clock.run(w,1200);$p('Org.init();true');await clock.run(w,6000);
     const ph={w,$:$p,J:c=>JSON.parse($p('JSON.stringify('+c+')')===undefined?'null':$p('JSON.stringify('+c+')')),run:ms=>clock.run(w,ms),
@@ -14893,7 +14896,7 @@ await (async function(){
     t('Subscribe opens the payment page for the builder',await subscribe(sv,DEAN)==='opens',await subscribe(sv,DEAN));
     t('Subscribe is refused to the PM',await subscribe(sv,PAM)==='not-owner',await subscribe(sv,PAM));
     const org=sv.orgs[houseOrg(sv)[0]]||{};
-    t('and the PM, with no Money access, gets no QuickBooks sign-in',qbCo.companyMoneyOk(org,houseOrg(sv)[0],houses(sv).map(k=>sv.srv[k].doc),'uPam')===false,JSON.stringify(org));
+    t('and the PM, with no Money access, gets no QuickBooks sign-in',!!(org.members||{}).uPam&&qbCo.companyMoneyOk(org,'uPam')===false,JSON.stringify(org));
     t('the PM is on the company once the builder opens the app again',((sv.orgs[houseOrg(sv)[0]]||{}).members||{}).uPam==='builder',JSON.stringify(sv.orgs));a2.close();}
 
   /* 2. the PM opens before the company lists them: their phone can't read the company, and used to start one of its own */
@@ -14949,6 +14952,75 @@ await (async function(){
   /* 7. an imported house joins the company too, and every record made above names a house its owner holds (the next rules ask for it) */
   {const sv=server();const a=await open(sv,DEAN);a.$("openImport();document.getElementById('impSite').value='26 Moved St';impCreateSite();true");await a.run(6000);
     t('a house brought over from an old job starts the company the same way',owners(sv)==='uDean'&&houseOrg(sv).join()===Object.keys(sv.orgs).join(),JSON.stringify([sv.orgs,houseOrg(sv)]));a.close();}
+
+  /* 8. Money for the whole company (Invoices and QuickBooks) is on the company record, written only from what the owner did.
+     The server's own check (companyMoneyOk) answers for the record each phone leaves behind. */
+  const CO=sv=>Object.keys(sv.orgs)[0],rec=sv=>sv.orgs[CO(sv)]||{},given=sv=>(rec(sv).moneyCo||{}).uPam,mayQb=sv=>qbCo.companyMoneyOk(rec(sv),'uPam');
+  const says=sv=>JSON.stringify([rec(sv).members,rec(sv).moneyCo]);
+  /* the builder with a house, and Pam on the team from an invite the builder made (gates: what they picked for her; list: what the shared invite list says) */
+  const team=async(gates,list,code)=>{const sv=server();const a=await open(sv,DEAN);await a.addHouse('30 Money St');await joins(sv,a,gates,list,code);return [sv,a];};
+  const joins=async(sv,a,gates,list,code)=>{const c=code||'PB-M';sv.inv[c]={code:c,role:'team',createdBy:'uDean',rpRole:'pm',gates};join(sv,PAM,DEAN);
+    houses(sv).forEach(id=>a.$('__F.putDoc('+JSON.stringify(id)+',__F.srv['+JSON.stringify(id)+'].doc);true'));await a.run(2000);
+    a.$(`laSaveTeamInvites(laTeamInvites().concat([{code:'${c}',t:1,status:'open',rpRole:'pm',gates:${JSON.stringify(list||gates)}}]));approveClaim('${c}','uPam',{name:'Pam'});true`);await a.run(4000);};
+  const sheet=async(ph,tap)=>{ph.$(`openPersonGates('uPam');${tap||''};savePersonGates();true`);await ph.run(4000);};
+  {const [sv,a]=await team({moneyCo:0});
+    t('a teammate invited without Invoices has no company Money on the record',!!(rec(sv).members||{}).uPam&&given(sv)===false&&!mayQb(sv),says(sv));
+    await sheet(a,"teamInvToggle('moneyCo')");
+    t('the owner turns Invoices on for a teammate: the company record says so',given(sv)===true&&mayQb(sv),says(sv));
+    const hid=houses(sv)[0];t('and the houses still carry it for their own Money screens',((((sv.srv[hid].doc.meta||{}).memberInfo||{}).uPam||{}).gates||{}).moneyCo===1,JSON.stringify(sv.srv[hid].doc.meta.memberInfo));
+    a.$("saveOrgPrefs({company:'Walsh'});true");await a.run(4000);
+    t('the owner\u2019s next setup change keeps it',rec(sv).prefs.company==='Walsh'&&mayQb(sv),says(sv));
+    const b=await open(sv,PAM);b.$("saveOrgPrefs({company:'Pam Co'});true");await b.run(4000);
+    t('so does a teammate\u2019s setup change',rec(sv).prefs.company==='Pam Co'&&given(sv)===true,says(sv));
+    await sheet(a,"teamInvToggle('moneyCo')");
+    t('the owner turns Invoices off: the company record says so',given(sv)===false&&!mayQb(sv),says(sv));
+    /* only the owner writes it */
+    await sheet(b,"teamInvToggle('moneyCo');teamInvPick('owner')");
+    b.$("window.__no='';Sync.db.collection('orgs').doc(Org.id()).update({'moneyCo.uPam':true}).then(function(){window.__no='saved';},function(e){window.__no=e.code;});true");await b.run(1000);
+    t('a teammate\u2019s phone does not change it',b.J('window.__no')==='permission-denied'&&given(sv)===false&&!mayQb(sv),b.J('window.__no')+says(sv));
+    b.close();await sheet(a,"teamInvPick('owner')");
+    t('the owner makes a teammate an Owner: that includes company Money',given(sv)===true,says(sv));
+    a.close();}
+  {const [sv,a]=await team({moneyCo:1});
+    t('a teammate who joins on an invite with Invoices has company Money on the record',given(sv)===true&&mayQb(sv),says(sv));
+    a.$("confirmDelete=function(o){o.onConfirm();};removeTeamMember('uPam');true");await a.run(6000);
+    t('taken off the team: off the record, and their Money with them',!(rec(sv).members||{}).uPam&&given(sv)===null&&!mayQb(sv),says(sv));
+    await joins(sv,a,{moneyCo:0},null,'PB-N');
+    t('invited back without Invoices: no company Money left from before',!!(rec(sv).members||{}).uPam&&given(sv)===false,says(sv));a.close();}
+  {const [sv,a]=await team({moneyCo:0},{moneyCo:1});
+    t('the shared invite list says Invoices but the invite did not: no company Money',!!(rec(sv).members||{}).uPam&&given(sv)===false,says(sv));
+    /* used again by someone the record already answers for */
+    await joins(sv,a,{moneyCo:1},null,'PB-O');
+    t('a second invite does not change what the owner already picked',given(sv)===false,says(sv));a.close();}
+  /* a house entry that differs from the company record: the company record decides */
+  {const [sv,a]=await team({moneyCo:0});
+    sv.srv.hOwn={doc:{mode:'live',members:{uPam:'builder',uDean:'builder'},memberUids:['uPam','uDean'],updatedAt:Date.parse('2031-04-01'),updatedBy:'devPam',
+      meta:{id:'hOwn',name:'9 Pam St',street:'9 Pam St',org:CO(sv),members:{uPam:'builder',uDean:'builder'},memberInfo:{uPam:{name:'Pam',rpRole:'owner',gates:{moneyCo:1}},uDean:{name:'Dean',rpRole:'owner'}}}},sub:{}};
+    a.close();const a2=await open(sv,DEAN);await a2.run(6000);
+    t('the owner\u2019s phone has that house',a2.J("state.projects.some(function(p){return p.id==='hOwn'&&p.memberInfo.uPam.rpRole==='owner';})")===true);
+    a2.$("saveOrgPrefs({company:'Walsh'});true");await a2.run(4000);
+    t('a house entry is not copied to the company record',rec(sv).prefs.company==='Walsh'&&given(sv)===false,says(sv));
+    a2.$("openPersonGates('uPam');true");
+    t('the owner\u2019s sheet shows Invoices as the company record has it',a2.J("!!_teamInv.gates.moneyCo")===false,a2.J("_teamInv"));
+    await sheet(a2,"teamInvToggle('selections')");
+    t('and saving another change there gives no company Money',given(sv)===false&&!mayQb(sv),says(sv));a2.close();
+    /* opened with no signal: the record is not here to say, so nothing is given from the house entry */
+    sv.srv.hOwn.doc.meta.memberInfo.uPam={name:'Pam',rpRole:'owner',gates:{moneyCo:1}};sv.srv.hOwn.doc.updatedAt+=1e10;const w=await open(sv,DEAN);w.close();
+    const a3=await open(sv,DEAN,{off:true});await sheet(a3);a3.$('__F.online();true');await a3.run(20000);
+    t('the same with no signal: nothing is given, before or after it is back',given(sv)===false&&!mayQb(sv),says(sv));a3.close();}
+  /* no signal, and a second screen of the owner's with an old copy */
+  {const [sv,a]=await team({moneyCo:1});const d=await open(sv,Object.assign({},DEAN,{key:'D'}));await d.run(6000);d.$('__F.offline();true');
+    a.$('__F.offline();true');await sheet(a,"teamInvToggle('moneyCo')");
+    t('turned off with no signal: not on the record yet',given(sv)===true,says(sv));
+    a.close();const a2=await open(sv,DEAN);await a2.run(6000);
+    t('the app closed and opened again with signal: it is off',given(sv)===false&&!mayQb(sv),says(sv));
+    d.$("Org._unsub&&Org._unsub();saveOrgPrefs({company:'Old copy'});true");await d.run(2000);d.$('__F.online();true');await d.run(20000);
+    t('the owner\u2019s other screen, still on an old copy, saves setup and does not turn it back on',rec(sv).prefs.company==='Old copy'&&given(sv)===false,says(sv));
+    a2.close();d.close();}
+  {const [sv,a]=await team({moneyCo:1});a.close();const a2=await open(sv,DEAN,{off:true});await sheet(a2,"teamInvToggle('moneyCo');if(_teamInv.gates.moneyCo)teamInvToggle('moneyCo')");
+    a2.$('__F.online();true');await a2.run(20000);
+    t('opened with no signal, turned off, signal back: it goes up without opening the app again',given(sv)===false,says(sv));a2.close();}
+
   t('every company record names a house on the server that its owner owns, or is the only builder on',MADE.length>=7&&MADE.every(m=>m.good),JSON.stringify(MADE));
 })();
 

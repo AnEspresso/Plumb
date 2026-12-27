@@ -125,7 +125,7 @@ const server = http.createServer((req, res) => {
   /* ── MB9 (issue #373): one QuickBooks connection per company, on real Firestore queries ── */
   {
     const { adoptLegacy, resolve } = require('./functions/lib/qbCompany');
-    await db.collection('orgs').doc('O9').set({ id: 'O9', owner: 'mA', members: { mA: 'builder', mB: 'builder', mC: 'builder' } });
+    await db.collection('orgs').doc('O9').set({ id: 'O9', owner: 'mA', members: { mA: 'builder', mB: 'builder', mC: 'builder' }, moneyCo: { mB: true } });
     await db.collection('sites').doc('m1').set({ meta: { org: 'O9', street: '5 Cedar Ln', memberInfo: { mB: { name: 'Bea', rpRole: 'office', gates: { moneyCo: true } }, mC: { name: 'Cal', rpRole: 'superintendent', gates: {} } } },
       members: { mA: 'builder', mB: 'builder', mC: 'builder' }, memberUids: ['mA', 'mB', 'mC'] });
     await db.collection('sites').doc('m1').collection('costs').doc('k1').set({ data: { id: 'k1', rt: 'actual', kind: 'spent', amount: 900, payee: 'Cedar Supply', t: Date.parse('2026-06-02T16:00:00Z') }, updatedAt: 1, updatedBy: 'devA' });

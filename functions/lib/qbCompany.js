@@ -6,10 +6,10 @@
 
    Who may use a company's connection (status, connect, send costs, disconnect), decided here on the server:
    - a builder member of orgs/{orgId} (members[uid] === 'builder'; only the company owner's phone writes that map), and
-   - with Money for the company: the company owner, or a builder whose own entry on one of the company's houses gives
-     Change orders and money (moneyCo) or owner. A house the builder made themselves (no entry, the rules' legacy owner
-     branch) counts only on a company record from before owners were recorded, because any account can make a house
-     that names any company.
+   - with Money for the company: the company owner, or a builder the owner gave it, saved on the company record as
+     moneyCo: {uid: true}. The rules let only the owner write that field (the owner's phone does it: Org in app/plumb.js).
+     House entries are for that house's own Money screens and are not read here. A company record with no owner saved has
+     nobody who could have given Money, so everyone is refused.
    Anyone else is refused: not-your-company (outside it) or no-money-access (in it, without Money).
 
    A login with no company record yet (a new builder, before the app writes orgs/{orgId}) keeps its own qb/{uid}, as before.
@@ -24,21 +24,13 @@ const ex = () => require('./exportCosts');   // lazy: exportCosts requires this 
 
 function isBuilderOn(site, uid) { return ex().requireBuilder(site || {}, uid); }
 function entryOf(site, uid) { return (((site && site.meta) || {}).memberInfo || {})[uid] || null; }
-function explicitMoney(site, uid) {
-  const mi = entryOf(site, uid);
-  if (!mi) return false;
-  const g = mi.gates || {};
-  return mi.rpRole === 'owner' || mi.owner === true || g.moneyCo === true || g.moneyCo === 1;
-}
 const orgOfSite = (site) => String((((site && site.meta) || {}).org) || '');
 const memberOfOrg = (org, uid) => !!(org && org.members && org.members[uid] === 'builder');
 
-/* Money for the whole company (see the header). sites: the caller's houses (any; only this company's count). */
-function companyMoneyOk(org, orgId, sites, uid) {
-  if (!memberOfOrg(org, uid)) return false;
-  if (org.owner && org.owner === uid) return true;
-  return (sites || []).some((s) => orgOfSite(s) === String(orgId) && isBuilderOn(s, uid)
-    && (explicitMoney(s, uid) || (!org.owner && !entryOf(s, uid))));
+/* Money for the whole company, from the company record alone (see the header) */
+function companyMoneyOk(org, uid) {
+  if (!memberOfOrg(org, uid) || !org.owner) return false;
+  return org.owner === uid || (org.moneyCo || {})[uid] === true;
 }
 
 async function mySites(db, uid) {
@@ -70,8 +62,7 @@ function nameFor(uid, tokenName, sites, orgId) {
    Answers {key, scope:'company', orgId, org, sites} or {key: uid, scope:'login'} or {error}. */
 async function resolve(db, uid, opts) {
   const o = opts || {};
-  let sites = null;
-  const loadSites = async () => (sites = sites || await mySites(db, uid));
+  let sites = o.site ? [o.site] : null;
   let orgId = '';
   if (o.site) orgId = orgOfSite(o.site);
   else if (o.orgId !== undefined && o.orgId !== null && o.orgId !== '') {
@@ -79,7 +70,8 @@ async function resolve(db, uid, opts) {
     if (!ORG_ID.test(orgId)) return { error: 'not-your-company' };
   } else {
     const n = {}; const order = [];
-    (await loadSites()).forEach((s) => { const id = orgOfSite(s); if (!id || !ORG_ID.test(id)) return; if (!n[id]) { n[id] = 0; order.push(id); } n[id]++; });
+    sites = await mySites(db, uid);
+    sites.forEach((s) => { const id = orgOfSite(s); if (!id || !ORG_ID.test(id)) return; if (!n[id]) { n[id] = 0; order.push(id); } n[id]++; });
     order.sort((a, b) => (n[b] - n[a]) || (a < b ? -1 : a > b ? 1 : 0));
     for (const id of order) {
       const snap = await db.collection('orgs').doc(id).get();
@@ -91,10 +83,8 @@ async function resolve(db, uid, opts) {
   if (!orgSnap.exists) return { key: uid, scope: 'login' };   // the company record is not made yet: this login's own, as before
   const org = orgSnap.data() || {};
   if (!memberOfOrg(org, uid)) return { error: 'not-your-company' };
-  let ok = companyMoneyOk(org, orgId, o.site ? [o.site] : [], uid);
-  if (!ok) ok = companyMoneyOk(org, orgId, await loadSites(), uid);
-  if (!ok) return { error: 'no-money-access' };
-  return { key: orgId, scope: 'company', orgId, org, sites: sites || (o.site ? [o.site] : null) };
+  if (!companyMoneyOk(org, uid)) return { error: 'no-money-access' };
+  return { key: orgId, scope: 'company', orgId, org, sites };
 }
 
 /* Move an old per-login connection to the company, once. The caller's own first (they are signed in now and have Money),
@@ -128,4 +118,4 @@ async function adoptLegacy(db, c, uid, tokenName) {
   });
 }
 
-module.exports = { resolve, adoptLegacy, companyMoneyOk, explicitMoney, nameFor, cleanName, mySites, ORG_ID };
+module.exports = { resolve, adoptLegacy, companyMoneyOk, nameFor, cleanName, mySites, ORG_ID };
