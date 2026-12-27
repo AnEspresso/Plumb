@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.731.0 - The example house diary now follows the order a house is built in';
+const SIM_VERSION='2.732.0 - The example house diary now follows the order a house is built in';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -15063,6 +15063,77 @@ await (async function(){
       ph.close(); }
     { const sv=answered({pkQs:[{text:'Gas?',t:'7',a:''}]});sv.packets.pkA.q=[{text:'Gas?',t:'7'}];const a=await open(sv,DEAN);await a.run(6000);typed['the answer sheet'](a,'Gas');await a.run(1000);
       t('an answer still finds its question when the time came as text',qs(sv)[0][1]==='Gas'&&booking(a).pkQs[0].a==='Gas',JSON.stringify([qs(sv),booking(a).pkQs]));a.close(); }
+  });
+  /* 6. a note or a day log with a field that is not what this app writes: each field in turn holds words with quotes and
+     brackets, the name of something built in, a number, a list or an object. Every phone reads them through the real pull and draws every screen */
+  await group('odd note fields',async()=>{
+    const WORD='oddword',ODD={brackets:`Bath "2" <i class="oddel">${WORD}</i>`,quote:`Dean's ${WORD} 'A' bath`,slash:`Bath \\' ${WORD} \\" 2`,builtin:'constructor',proto:'__proto__',number:7,yes:true,list:['x',{a:1}],object:{a:1}};
+    const TEXT=['cap','area','crew','by','doneWhen','fieldKind','sw','kind','photoId','reply','deletedBy','calm','punch.state','punch.by','punch.note','edits.0.by','edits.0.changes.0','edits.0.snap.cap','edits.0.snap.area','edits.0.snap.crew','edits.0.snap.photoId','verified.by','punch.left.0.text','punch.photos.0','photos.0'];
+    const REST=['t','day','issue','share','client','sample','blocksFinal','photos','verified','verified.at','deletedAt','punch','punch.at','punch.left','punch.left.0','punch.photos','edits','edits.0','edits.0.t','edits.0.changes','edits.0.snap'];
+    const LOG=['text','by','t','share','note','area','cap','crew'];
+    const put=(o,path,v)=>{const ks=path.split('.'),z=ks.pop();ks.reduce((x,k)=>x[k],o)[z]=v;return o;};
+    const TAGS=['crew:'+CREW,'ho'],line=()=>({t:T0,by:CREW,changes:['Note'],snap:{cap:'Before',area:'Attic',crew:'Plumbing',status:'open',issue:true,share:true,photoId:null}});
+    const plain=id=>({id,cap:'Loose pipe',area:'Attic',crew:'Plumbing',issue:true,status:'open',sw:'dove',t:T0,day:0,share:true,by:CREW,byUid:'uSub',see:TAGS});
+    const full=(id,st)=>Object.assign(plain(id),{doneWhen:'It holds',photoId:'ph1',photos:['ph1','ph2'],verified:{at:T0,by:'Dean'},edits:[line()],punch:{state:st,at:T0,by:CREW,note:'Fixed it',photos:['ph3'],left:[{text:'Caulk',done:false}]}});
+    const house=()=>{const sv=answered(),c=sv.srv.h1.colls,names={};c.items={};c.logs={};let n=0;const doc=d=>({data:d,updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uSub'});
+      const add=(what,rec,f,v)=>{put(rec,f,v);if(f==='deletedAt'&&typeof v==='number')rec.see=[];names[rec.id]=what;c.items[rec.id]=doc(rec);};
+      TEXT.concat(REST).forEach(f=>Object.keys(ODD).forEach(k=>{const what=f+' '+k,v=ODD[k];if(TEXT.indexOf(f)<0&&['quote','slash','builtin','proto','yes'].indexOf(k)>=0)return;
+        if(f.indexOf('.')<0)add(what+', plain',plain('n'+(++n)),f,v);
+        (f.indexOf('punch')===0?['ready','back','partial']:['ready']).forEach(st=>add(what+', '+st,full('n'+(++n),st),f,v));
+        if(['cap','area','crew','by','reply'].indexOf(f)>=0)add(what+', from the homeowner',Object.assign(full('n'+(++n),''),{client:true,by:'Ana Ruiz',byUid:'uHo'},f==='crew'?{see:['ho']}:{}),f,v);}));
+      let d=Date.parse('2030-01-01T12:00:00Z');
+      LOG.forEach(f=>Object.keys(ODD).forEach(k=>{d+=DAY;const date=new Date(d).toISOString().slice(0,10),rec=put({date,t:d,text:'Rough in',share:true,by:CREW,byUid:'uSub',see:f==='by'?['ho']:TAGS},f,ODD[k]);
+        names[date]='day log '+f+' '+k;c.logs['d'+date.replace(/-/g,'')]=doc(rec);}));
+      const seen=(l,tag)=>Object.keys(l).filter(k=>!tag||l[k].data.see.indexOf(tag)>=0).length;
+      return {sv,names,want:tag=>[seen(c.items,tag),seen(c.logs,tag)]};};
+    /* draw one screen and look at it: it does not throw, the words of a note show as words, every tap handler parses with
+       those words as plain values, and nothing was reported to the error log on the way */
+    const look=(ph,names)=>JSON.parse(ph.$(`JSON.stringify((function(){var names=${JSON.stringify(names)},bad=[],role=state.session.role,p=state.projects[0],drawn=0;
+      var said={},say=function(x){var k=x.split(' (')[0];if(!said[k]){said[k]=1;bad.push(x.slice(0,160));}};   /* the first of a kind is enough */
+      var page=function(n,at){var box=at?document.getElementById(at):document;
+        if(box.querySelector('.oddel'))say(n+': words not shown as text');
+        box.querySelectorAll('*').forEach(function(e){for(var i=0;i<e.attributes.length;i++){var a=e.attributes[i];if(/${WORD}/.test(a.name))say(n+': words in an attribute name');
+          if(a.name.slice(0,2)!=='on'||!/${WORD}/.test(a.value))continue;
+          try{new Function('event',a.value);}catch(x){say(n+': a tap handler that does not parse');}
+          if(/${WORD}/.test(a.value.replace(/"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'/g,'')))say(n+': words in a tap handler that are not a plain value');}});
+      };
+      var see=function(n,f,at){drawn++;localStorage.setItem('plumb.errors','[]');__thrown.length=0;try{f();}catch(e){say(n+' threw '+(e&&e.message));}
+        page(n,at);var a=JSON.parse(localStorage.getItem('plumb.errors')||'[]');if(a.length)say(n+' reported '+a[0].m+' in '+a[0].w);if(__thrown.length)say(n+' page error '+__thrown[0]);};
+      var each=function(n,at,f){p.items.slice().forEach(function(it){see(n+' ('+names[it.id]+')',function(){f(it);},at);});document.getElementById(at).classList.remove('show');editingRecId=null;};
+      if(role==='client'){['home','progress','photos','selections','schedule','money','docs','punch'].forEach(function(x){see('homeowner '+x,function(){clientTab=x;renderClient();});});
+        see('homeowner house record',function(){showInfo('Record',houseExportHTML(houseExportParts(p)));});}
+      if(role==='subs'){see('crew houses',function(){subSel=null;renderSubView();});
+        ['todo','packet','docs','selections'].forEach(function(x){see('crew '+x,function(){subSel='h1';subTab=x;renderSubView();});});
+        each('crew finished sheet','finScrim',function(it){openFin(p.id,it.id);});
+        each('crew open note','recScrim',function(it){openRecord(it.id);});}
+      if(role==='builder'){
+        see('today',function(){renderToday();});see('all houses',function(){renderOverview();renderOvCards();});see('house',function(){openHouse('h1');renderHouse();});
+        see('log board',function(){renderLogBoard();});see('photos',function(){renderPhotos();});see('open items',function(){issueFilter='open';renderIssues();});see('closed items',function(){issueFilter='done';renderIssues();});
+        see('stages',function(){renderBuild();});STAGES.forEach(function(s,i){see('stage '+s.id,function(){openStage(i);});});
+        see('decisions',function(){renderDecisions();});see('packet log',function(){openPacketLog('h1','plumb');renderPacketLog();});see('packet',function(){showInfo('Packet',packetHTML(p,'plumb'));});
+        see('sign off sheet',function(){showInfo('Sheet',punchSignoffHTML(p));});['builder','client'].forEach(function(x){see('house record, '+x+' copy',function(){showInfo('Record',houseExportHTML(houseExportParts(p,x)));});});see('recently deleted',function(){openBin();renderBin();});
+        see('switcher',function(){renderSwitcher();});see('link rows',function(){JSON.stringify(punchOpenFor(p,'plumb').map(punchRowOf));});
+        each('open note','recScrim',function(it){openRecord(it.id);if((it.edits||[]).length)loadRecVersion(0);});each('photo','lightbox',function(it){openLightbox(it.id);});
+        each('put on a packet','fileToScrim',function(it){openFileTo(it.id);});each('notice','toast',function(it){punchNotify(p,it);Notify.newItem(p,it);});
+        /* the needs list: every pill, tapped as a person taps it, shows its own rows */
+        see('needs list',function(){openInb('ny');});
+        var kinds=inbTabs();if(kinds.length<4)say('needs list: only '+kinds.length+' pills');
+        kinds.forEach(function(k,i){see('needs list pill '+i,function(){var b=document.querySelectorAll('#pkLogTabs button')[i];if(!b)throw new Error('is missing');b.click();
+          if(_inbTab!==k)throw new Error('chose '+String(_inbTab).slice(0,30)+' for '+String(k).slice(0,30));
+          var on=document.querySelectorAll('#pkLogTabs .on');if(on.length!==1||on[0].textContent!==inbTabLabel(k))throw new Error('does not show as picked');
+          if(k!=='smart'&&!document.querySelector('#pkLogBody .pkt-or'))throw new Error('has no rows');});});}
+      return {bad:bad,drawn:drawn};})())`));
+    for(const who of [DEAN,SUB,HO]){const H=house(),name=who.sess.role;
+      const ph=await open(H.sv,who);await ph.run(20000);
+      const got=ph.J('[P().items.length+(P().bin||[]).length,P().logs.length]'),want=H.want(who===SUB?TAGS[0]:who===HO?'ho':'');
+      t('odd note fields, '+name+' phone: every note and day log is there',got.join()===want.join(),JSON.stringify([got,want]));
+      const r=look(ph,H.names);
+      t('odd note fields, '+name+' phone: every screen draws and shows the words of a note as text',r.bad.length===0&&r.drawn>(who===DEAN?100:8),r.bad.length+' of '+r.drawn+' '+JSON.stringify(r.bad));
+      const loose=ph.J(`P().items.concat(P().bin||[]).filter(function(x){return ['cap','area','crew','by','doneWhen','fieldKind','sw','kind','photoId','reply'].some(function(f){return x[f]!=null&&typeof x[f]!=='string';});}).length+P().logs.filter(function(x){return ['text','by'].some(function(f){return x[f]!=null&&typeof x[f]!=='string';});}).length`);
+      t('odd note fields, '+name+' phone: every text field is text',loose===0,loose);
+      await ph.run(20000);
+      t('odd note fields, '+name+' phone: nothing is written back for them and nothing waits to go',!quiet(ph).some(x=>/\/(items|logs)\/|Not saved/.test(x))&&ph.J('Sync.unsentHouses()').length===0,JSON.stringify(quiet(ph).slice(0,4)));
+      ph.close();}
   });
 })();
 
