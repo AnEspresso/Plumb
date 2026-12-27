@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.733.0 - People who join a house stay on it';
+const SIM_VERSION='2.734.0 - Remove takes the crew or homeowner off the house and says so only once it is done';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -5047,7 +5047,7 @@ S('release-d');
   t('preview: a team invite carries no street',JSON.parse($("JSON.stringify(invitePreviewFields(null))")).street==='');
   t('preview: written right after the invite, for houses and teams',$("String(createInvite)").indexOf('writeInvitePreview(code,p)')>$("String(createInvite)").indexOf("collection('invites').doc(code).set(")&&$("String(mintTeamInvite)").indexOf('writeInvitePreview(code,null)')>$("String(mintTeamInvite)").indexOf("collection('invites').doc(code).set("));
   t('preview: dropped when the invite is revoked',$("String(revokeInvite)").indexOf('dropInvitePreview(code)')>$("String(revokeInvite)").indexOf('revoked:true'));
-  t('preview: taking a crew or homeowner off a house closes the code in the cloud',$("String(removeSub)").indexOf('cloudCloseInvite(inv.code)')>=0&&$("String(removeHomeownerMember)").indexOf('cloudCloseInvite(inv.code)')>=0&&$("String(cloudCloseInvite)").indexOf('revoked:true')>=0&&$("String(cloudCloseInvite)").indexOf('dropInvitePreview(code)')>=0);
+  t('preview: taking a crew or homeowner off a house closes the code in the cloud',$("String(removeSub)").indexOf('closeInvites(p,')>=0&&$("String(removeHomeownerMember)").indexOf('closeInvites(p,')>=0&&$("String(closeInvites)").indexOf('cloudCloseInvite(inv.code)')>=0&&$("String(cloudCloseInvite)").indexOf('revoked:true')>=0&&$("String(cloudCloseInvite)").indexOf('dropInvitePreview(code)')>=0);
   t('preview: the line sits above the email field',SRC.indexOf('id="laInvitePreview"')>0&&SRC.indexOf('id="laInvitePreview"')<SRC.indexOf('id="laEmail"'));
   t('preview: words for each shape',$("invPreviewText({builder:'Calder Homes',street:'12 Elm St'})")==='Calder Homes invited you to 12 Elm St.'&&$("invPreviewText({builder:'',street:'12 Elm St'})")==='You\u2019re invited to 12 Elm St.'&&$("invPreviewText({builder:'Calder Homes',street:''})")==='Calder Homes invited you.'&&$("invPreviewText({})")==='');
 })();
@@ -15337,6 +15337,69 @@ await (async function(){
     $p(`approveClaim('${j.inv.code}','${j.uid}',{name:'${j.info.name}'});true`);await run(2000);
     t('the '+kind+' code is marked used by them even when the house showed them first',J(`${P}.invites.map(function(i){return [i.status,i.uid];})[0]`).join()==='joined,'+j.uid&&onIt(srv(),j),JSON.stringify(J(`${P}.invites`)));
     $p(TAP[kind]);await run(4000);await push();t('and Remove then takes the '+kind+' off the house',offIt(srv(),j),JSON.stringify(srv()));});}
+
+  /* Remove finds the person in the house's own list of people, whatever this phone's copy of the code says, and the words
+     wait for the server's answer: every order of the server's stamp and the claim, a code a teammate made, no code here */
+  const GONE=/\bremoved\b/i,DONE={crew:'Removed',homeowner:'Homeowner access removed'},LATER='Removal saved on this phone. It finishes when you’re back online.';
+  /* every message, with who the server had on the house when it showed */
+  $p(`window.__said=[];toast=function(m){__toasts.push(String(m));var d=(__F.srv['${SID}']||{}).doc||{};__said.push({m:String(m),on:Object.keys(d.members||{})});};true`);
+  const said=()=>J('__said'),hush=()=>$p('__said.length=0;__toasts.length=0;true');
+  const setInv=a=>$p(`${P}.invites=${JSON.stringify(a)};persistLocalOnly();true`);
+  const claim=j=>$p(`approveClaim('${j.inv.code}','${j.uid}',{name:'${j.info.name}'});true`);
+  const ORDERS={
+    'the house first, then the code':async j=>{setInv([j.inv]);await push();stamp(j);await run(1000);claim(j);await run(2000);},
+    'the code first, then the house':async j=>{setInv([j.inv]);await push();claim(j);await run(2000);stamp(j);await run(1000);},
+    'a code a teammate made':async j=>{setInv([j.inv]);await push();stamp(j);await run(1000);},
+    'no code on this phone':async j=>{stamp(j);await run(1000);}};
+  for(const kind of ['crew','homeowner'])for(const how of Object.keys(ORDERS)){const j=JOIN[kind],other=JOIN[kind==='crew'?'homeowner':'crew'],label='Remove '+kind+', '+how;
+    await group(label,async()=>{
+      seed();await open(OWN);n=0;await edit();stamp(other);await run(1000);await ORDERS[how](j);
+      t(label+': (setup) they are on the house, here and on the server',onIt(srv(),j)&&here().m[j.uid]===j.role,JSON.stringify([srv(),here()]));
+      hush();$p(TAP[kind]);await run(4000);
+      t(label+': off the house on the server, and nobody else is',offIt(srv(),j)&&onIt(srv(),other)&&!(j.uid in here().m),JSON.stringify([srv(),here()]));
+      const s=said();t(label+': the words say so once, after the server took it',s.length===1&&s[0].m===DONE[kind]&&s[0].on.indexOf(j.uid)<0,JSON.stringify(s));
+      t(label+': no code for them stays open here',J(`(${P}.invites||[]).every(function(i){return i.status==='revoked';})`)===true,JSON.stringify(J(`${P}.invites`)));
+      $p('__F.park();true');await open(OWN);$p('backfillMemberships();true');await edit();
+      t(label+': still off after the app is closed, opened and used again',offIt(srv(),j)&&!(j.uid in here().m)&&onIt(srv(),other),JSON.stringify([srv(),here()]));});
+    await group(label+', no signal',async()=>{
+      seed();await open(OWN);n=0;await edit();await ORDERS[how](j);$p('__F.offline();true');hush();$p(TAP[kind]);await run(25000);
+      const s=said();t(label+', no signal: the words say it is saved on this phone, never that they are removed',s.length===1&&s[0].m===LATER&&!s.some(x=>GONE.test(x.m)),JSON.stringify(s));
+      t(label+', no signal: (setup) the server still has them',onIt(srv(),j),JSON.stringify(srv()));
+      $p("__F.online();window.dispatchEvent(new Event('online'));true");await run(6000);
+      t(label+', no signal: they come off when the signal is back',offIt(srv(),j)&&!(j.uid in here().m),JSON.stringify([srv(),here()]));});}
+
+  for(const kind of ['crew','homeowner']){const j=JOIN[kind];
+    await group('Remove '+kind+', not connected',async()=>{seed();await open(OWN);n=0;await edit();stamp(j);await run(1000);
+      $p('Sync.on=false;true');hush();$p(TAP[kind]);await run(4000);const s=said();$p('Sync.on=true;true');
+      t('Remove '+kind+' in an app opened with no signal: saved on this phone, never removed',s.length===1&&s[0].m===LATER&&onIt(srv(),j),JSON.stringify(s));
+      await push();t('Remove '+kind+' in an app opened with no signal: they come off once it connects',offIt(srv(),j),JSON.stringify(srv()));});
+    await group('Remove '+kind+', refused',async()=>{seed();await open(OWN);n=0;await edit();stamp(j);await run(1000);
+      $p("__F.refuse=function(x){return x==='sites/h1'?'permission-denied':null;};true");hush();$p(TAP[kind]);await run(4000);const s=said();$p('__F.refuse=null;true');
+      t('Remove '+kind+' the server refuses: the last words say not removed',s.length>0&&/^Not removed\./.test(s[s.length-1].m)&&!s.some(x=>x.m===DONE[kind]),JSON.stringify(s));});
+    /* the rules let only the owner change who is on a house: a teammate is told, and that phone's later saves still go */
+    await group('Remove '+kind+', teammate',async()=>{seed();await open(PAT);n=0;await edit();setInv([j.inv]);await push();stamp(j);await run(1000);hush();
+      $p(TAP[kind]);await run(4000);const s=said();
+      t('Remove '+kind+' on a teammate’s phone: told that only the owner can, and nothing changes',s.length===1&&/^Only the owner can remove /.test(s[0].m)&&onIt(srv(),j)&&here().m[j.uid]===j.role&&J(`${P}.subs.length`)===1&&J(`(${P}.invites||[]).every(function(i){return i.status!=='revoked';})`)===true,JSON.stringify([s,here()]));
+      await edit();t('Remove '+kind+' on a teammate’s phone: the next house edit still saves',srv().notes==='edit '+n&&J('__F.refusals').length===0,JSON.stringify([srv(),J('__F.refusals')]));});
+    /* the claim is heard after Remove: a closed code puts nobody back */
+    await group('closed code '+kind,async()=>{seed();await open(OWN);n=0;await edit();setInv([j.inv]);await push();stamp(j);await run(1000);$p(TAP[kind]);await run(4000);claim(j);await run(3000);await push();
+      t('Remove '+kind+': the claim heard afterwards does not put them back',offIt(srv(),j)&&!(j.uid in here().m)&&J(`${P}.invites[0].status`)==='revoked',JSON.stringify([srv(),here(),J(`${P}.invites`)]));});}
+
+  /* which crew: the crew row they joined as, then (records from before rows were kept) their code, then the name */
+  await group('which crew',async()=>{
+    const who=(mi,inv,id)=>J(`(function(){var p={subs:[{id:'a',name:'Ace'},{id:'b',name:'Ace'},{id:'c',name:'Cole'}],members:{uB:'builder',u1:'sub',uH:'client'},memberInfo:{u1:${JSON.stringify(mi)}},invites:${JSON.stringify(inv)}};
+      return crewUidsOn(p,p.subs.find(function(x){return x.id==='${id}';}));})()`).join();
+    const code=(x)=>Object.assign({code:'K',role:'sub',status:'joined',uid:'u1'},x);
+    t('two crews with one name: only the person on that crew row',who({name:'Ace',subId:'b'},[],'b')==='u1'&&who({name:'Ace',subId:'b'},[],'a')==='');
+    t('no crew row on record: the code they joined with says which',who({name:'Ace'},[code({subId:'b',name:'Ace'})],'b')==='u1'&&who({name:'Ace'},[code({subId:'b',name:'Ace'})],'a')==='');
+    t('no crew row and no code: the name',who({name:'Cole'},[],'c')==='u1'&&who({name:'Cole'},[],'a')==='');
+    t('the crew row on record wins over an old code',who({name:'Cole',subId:'c'},[code({subId:'a',name:'Ace'})],'a')===''&&who({name:'Cole',subId:'c'},[code({subId:'a',name:'Ace'})],'c')==='u1');});
+
+  await group('homeowner list',async()=>{seed();await open(OWN);n=0;await edit();stamp(JOIN.homeowner);await run(1000);
+    const h=()=>J("(function(){peopleMode='homeowner';renderPeople();return document.getElementById('peopleBody').innerHTML;})()");
+    const a=h();$p(TAP.homeowner);await run(4000);const b=h();
+    t('People shows a homeowner who is on the house, with Remove, when no code is on this phone',/Homeowner has the portal/.test(a)&&/removeHomeownerFor\('h1'\)/.test(a),a.slice(0,900));
+    t('and Invite again once they are off',/No homeowner invited yet/.test(b)&&/inviteHomeownerFor\('h1'\)/.test(b),b.slice(0,900));});
 
   const src=fs.readFileSync(path.join(__dirname,'plumb.js'),'utf8').split('\n').filter(l=>/delete\s+[\w.()]+\.members\s*[\[.]/.test(l)&&!/^function memberOff\(/.test(l));
   t('lever: the app takes a person off a house in one place only (memberOff), which records who',src.length===0,src.map(l=>l.trim().slice(0,120)).join(' | '));
