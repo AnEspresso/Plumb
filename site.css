@@ -7,6 +7,7 @@
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:84px}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.6 var(--f-sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
 h1,h2,h3,p,ul{margin:0;padding:0}
+p{text-wrap:pretty}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--oak-ink);outline-offset:4px;border-radius:3px}
 
@@ -88,10 +89,15 @@ footer a:not(.wm):hover,footer a[aria-current]{text-decoration:underline;text-un
 /* a very narrow phone keeps Sign in; every page has the example button again right below */
 @media(max-width:374px){.mast .btn{display:none}}
 @media(max-width:760px){
+  br.wide{display:none}
   body{font-size:17px}
   .mast{height:66px;gap:10px}.mast .wm{font-size:23px;gap:9px}.mast a.in{color:var(--ink)}.mast .l{display:none}.mast .s{display:inline}.mast .btn{padding:0 15px}
   .two,.cols,.step{grid-template-columns:minmax(0,1fr)}
   .cols{gap:36px}
   .step:nth-of-type(even) .shot{order:0}
   .act{gap:4px 22px}
+}
+@media(max-width:479px){
+  footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  footer .wm{grid-column:1/-1}footer a:not(.wm){justify-content:flex-start}
 }

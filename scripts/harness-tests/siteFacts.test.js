@@ -86,6 +86,16 @@ if (has('dates.js')) {
 }
 ['index.html', 'pitch-a.html'].forEach((f) => t(f + ' loads dates.js', /<script src="\/?dates\.js/.test(read(f))));
 
+/* ── construction order and weather (#610): the diary said weather-tight before the windows were in, asked for trim while rough-in
+   inspection was still pending, and gave a mild day in a picture that can be read in a Michigan winter ── */
+const outOfOrder = (text, list) => list.filter((r) => r.test(text)).map(String);
+const DIARY = [/weather-tight/i, /Overcast, 64°/i];
+/* the app also calls its framing stage weather-tight (windows included), which is right, so only the example diary entries are read */
+const SEED = (APP.match(/^ *\{date:ds\(\d+\).*text:.*$/gm) || []).join('\n');
+[['index.html', HOME, DIARY.concat(/Trim starts Thursday/i)], ['app/plumb.js', SEED, DIARY]].forEach(([f, text, list]) =>
+  t(f + ': the example diary keeps construction order, with no made-up weather', !!text && !outOfOrder(text, list).length, outOfOrder(text, list).join(' ')));
+t('that rule catches the lines the pages had', outOfOrder('Overcast, 64°. House is weather-tight. Trim starts Thursday.', DIARY.concat(/Trim starts Thursday/i)).length === 3);
+
 /* ── who sees what: How it works and the home page tell one story, the app's ── */
 const view = (role) => { const m = new RegExp('<h3>' + role + '</h3>([\\s\\S]*?)</div>').exec(HOW); return m ? words('<body>' + m[1] + '</body>') : ''; };
 const pm = (/\n\s*pm:\{([^}]*)\}/.exec(APP) || ['', ''])[1];
