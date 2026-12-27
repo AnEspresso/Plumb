@@ -2,7 +2,7 @@
    A local mock stands in for Intuit; the Firestore emulator holds real docs.
    Covers: token exchange + rotating refresh, vendor/customer/account dedupe,
    purchase payloads, export idempotency + write-back, membership gate, telemetry owner gate,
-   a company's early houses (billing). */
+   a company's early houses (billing), who may read the company record after a house changes. */
 'use strict';
 /* 2.571.0: Cloud Functions run in UTC; pin it so this runs like the server on any laptop.
    MB10 (Dec 19 2026): toISODate no longer reads the server's day, it uses the builder's zone (default Michigan). */
@@ -233,8 +233,61 @@ const server = http.createServer((req, res) => {
   t('billing: house one and the company record in any order end the same (2 counted, one free, a plan opens both)',
     ends.size === 1 && ends.has(JSON.stringify([2, true, [[true, true], [true, false]], true, true])), [...ends].join(' | '));
 
+  /* The company record follows its houses with no phone involved. Each person reads and writes through the real rules (REST,
+     the emulator's unsigned sign-in); the two company triggers get the before and after of every write, as they do live. */
+  const orgMembers = require('./functions/lib/orgMembers');
+  {
+    const REST = 'http://' + process.env.FIRESTORE_EMULATOR_HOST + '/v1/projects/demo-plumb-rules/databases/(default)/documents/';
+    const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+    const as = uid => ({ Authorization: 'Bearer ' + b64({ alg: 'none', typ: 'JWT' }) + '.' + b64({ sub: uid, user_id: uid, iat: 1, exp: 4102444800, aud: 'demo-plumb-rules', iss: 'https://securetoken.google.com/demo-plumb-rules', firebase: { sign_in_provider: 'password' } }) + '.', 'Content-Type': 'application/json' });
+    const val = v => (typeof v === 'string' ? { stringValue: v } : typeof v === 'number' ? { integerValue: String(v) } : { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, val(x)])) } });
+    const reads = async (uid, id) => (await fetch(REST + 'orgs/' + id, { headers: as(uid) })).status;
+    const data = async p => { const s = await db.doc(p).get(); return s.exists ? s.data() : null; };
+    const house = async (id, next) => { const b = await data('sites/' + id); if (next) await db.doc('sites/' + id).set(next); else await db.doc('sites/' + id).delete(); await orgMembers.onHouseWrite(db, b, next); return [b, next]; };
+    /* the app's own save of the company record from the owner's phone (Org.push: only these fields) */
+    const push = async (uid, id, fields) => { const b = await data('orgs/' + id);
+      const r = await fetch(REST + 'orgs/' + id + '?' + Object.keys(fields).map(k => 'updateMask.fieldPaths=' + k).join('&'), { method: 'PATCH', headers: as(uid), body: JSON.stringify(val(fields).mapValue) });
+      await orgMembers.onRecordWrite(db, id, b, await data('orgs/' + id)); return r.status; };
+    const H = (org, ...uids) => ({ mode: 'live', meta: Object.assign({ street: '9 Elm' }, org ? { org } : {}), members: Object.fromEntries(uids.map(u => [u, 'builder'])), memberUids: uids });
+    await db.doc('orgs/co1').set({ id: 'co1', owner: 'coO', members: { coO: 'builder', coT: 'builder', coP: 'builder' }, prefs: { subRoster: [{ name: 'Ace' }] }, teamInvites: [{ code: 'T1', status: 'open' }], updatedAt: 1, updatedBy: 'devO' });
+    await db.doc('sites/co1a').set(H('co1', 'coO', 'coT', 'coP')); await db.doc('sites/co1b').set(H('co1', 'coO', 'coT'));
+    t('company record: the owner and both teammates read it, a stranger does not', JSON.stringify([await reads('coO', 'co1'), await reads('coT', 'co1'), await reads('coP', 'co1'), await reads('coX', 'co1')]) === '[200,200,200,403]');
+    await house('co1a', H('co1', 'coO', 'coP'));
+    t('company record: a teammate still on another house of the company reads it', await reads('coT', 'co1') === 200);
+    const last = await house('co1b', H('co1', 'coO'));
+    const now = [await reads('coT', 'co1'), await reads('coP', 'co1'), await reads('coO', 'co1')];
+    t('company record: a teammate taken off their last house is refused, with no phone involved; the owner and the rest still read it', JSON.stringify(now) === '[403,200,200]', JSON.stringify(now));
+    const settled = (await db.doc('orgs/co1').get()).updateTime;
+    await Promise.all([1, 2, 3].map(() => orgMembers.onHouseWrite(db, last[0], last[1])));
+    t('company record: the same change run again writes nothing', settled.isEqual((await db.doc('orgs/co1').get()).updateTime));
+    const pushed = await push('coO', 'co1', { members: { coO: 'builder', coT: 'builder', coP: 'builder' }, owner: 'coO', updatedAt: 2, updatedBy: 'devO' });
+    t('company record: the owner\'s phone saving an old list does not bring them back', pushed === 200 && await reads('coT', 'co1') === 403 && await reads('coP', 'co1') === 200, String(pushed));
+    /* a house they make themselves, through the rules, naming the company and its owner */
+    const own = H('co1', 'coT', 'coO');
+    const made = await fetch(REST + 'sites?documentId=co1x', { method: 'POST', headers: as('coT'), body: JSON.stringify({ fields: { mode: val('live'), meta: val(own.meta), members: val(own.members), memberUids: { arrayValue: { values: own.memberUids.map(val) } } } }) });
+    await orgMembers.onHouseWrite(db, null, own);
+    t('company record: a house alone never puts anyone on it', made.status === 200 && await reads('coT', 'co1') === 403, String(made.status));
+    await house('co1c', H('', 'coO', 'coP')); await house('co1c', H('', 'coO'));
+    await house('co2a', H('co2', 'coO', 'coP')); await house('co2a', null);
+    t('company record: a house with no company changes nothing, and no record is made for a missing one', await reads('coP', 'co1') === 200 && !(await db.doc('orgs/co2').get()).exists);
+
+    /* one removal, one join and the record's own save at once: every run ends the same */
+    const ends = new Set();
+    for (let i = 0; i < 8; i++) {
+      const id = 'cr' + i, h = 'crh' + i;
+      await db.doc('orgs/' + id).set({ owner: 'coO', members: { coO: 'builder', coT: 'builder' } });
+      const b = H(id, 'coO', 'coT'), a = H(id, 'coO', 'coN');
+      await db.doc('sites/' + h).set(b);
+      const rec = async fields => { const was = await data('orgs/' + id); await db.doc('orgs/' + id).update(fields); return orgMembers.onRecordWrite(db, id, was, await data('orgs/' + id)); };
+      await Promise.all([db.doc('sites/' + h).set(a).then(() => orgMembers.onHouseWrite(db, b, a)), rec({ 'moneyCo.coN': false })]);
+      await rec({ members: { coO: 'builder', coT: 'builder', coN: 'builder' } });
+      ends.add(Object.keys((await data('orgs/' + id)).members).sort().join(' '));
+    }
+    t('company record: a removal, a join and an old list in one go end the same every time', ends.size === 1 && ends.has('coN coO'), [...ends].join(' | '));
+  }
+
   server.close();
-  console.log('fncheck: ' + PASS + ' checks across oauth/dedupe/purchases/idempotency/gates/refresh/deletion/billing');
+  console.log('fncheck: ' + PASS + ' checks across oauth/dedupe/purchases/idempotency/gates/refresh/deletion/billing/company record');
   if (FAILS.length) { console.log('FAIL (' + FAILS.length + '):'); FAILS.forEach(f => console.log('  x ' + f)); process.exit(1); }
   console.log('PASS: server export lifecycle holds.');
   process.exit(0);
