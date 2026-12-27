@@ -51,7 +51,8 @@ function problems(source) {
   if (hidden.length < 7) bad.push('syncCollsFor names only ' + hidden.length + ' lists hidden from a builder without Money: this check no longer reads it right');
   for (const k of hidden.concat('contractC')) if (notes.includes(k)) bad.push(k + ' is in KEEP_NOTES: its kept version would be a Field Note every builder reads');
   if (!hidden.includes(sub)) bad.push('KEPT_SUB is ' + sub + ', a list a builder without Money reads');
-  if (!/function keepNote\(p,of,cap,more\)\{[^\n]*\n\s*if\(KEEP_NOTES\.indexOf\(of\)<0\)return \{/.test(src)) bad.push('keepNote no longer sends every record outside KEEP_NOTES to Money');
+  if (!/function keepNote\(p,of,cap,more\)\{[^\n]*\n\s*if\(KEEP_NOTES\.indexOf\(of\)<0\)return keptRec\(of,/.test(src)) bad.push('keepNote no longer sends every record outside KEEP_NOTES to Money');
+  if (!/function keepPut\(p,n\)\{const f=n\.kind==='kept'\?'mailReview':'items';/.test(src) || !new RegExp("\\{f:'mailReview',sub:'" + sub + "'").test(src)) bad.push('keepPut no longer puts a kept amount in the list KEPT_SUB names');
   for (const c of calls(src, 'keepNote')) {
     if (c.args.length < 3) { bad.push('keepNote without the record it came from: ' + c.text.slice(0, 90)); continue; }
     if (/unshift\($|push\($/.test(c.before) && !/\b(?:out|conf\.add)\.push\($/.test(c.before)) bad.push('a kept version is put on a list by hand, not by keepPut: ' + (c.before.slice(-30) + c.text).slice(0, 110));
@@ -78,7 +79,8 @@ if (!now.length) {
   plant('a kept version put straight into the notes', 'function keepPut(p,n){', "function oops(p,v){p.items.unshift(keepNote(p,'inv',invKeepCap(v)));}\nfunction keepPut(p,n){");
   plant('an invoice’s words in a note about a document', 'function keepPut(p,n){', "function oops(p,v){keepPut(p,keepNote(p,'docs',invKeepCap(v)));}\nfunction keepPut(p,n){");
   plant('a kept version that does not say what it came from', 'function keepPut(p,n){', "function oops(p,v){keepPut(p,keepNote(p,invKeepCap(v)));}\nfunction keepPut(p,n){");
-  plant('keepNote defaulting to a Field Note', 'if(KEEP_NOTES.indexOf(of)<0)return {', 'if(of===\'inv\')return {');
+  plant('keepPut putting everything in the notes', "n.kind==='kept'?'mailReview':'items'", "'items'");
+  plant('keepNote defaulting to a Field Note', 'if(KEEP_NOTES.indexOf(of)<0)return keptRec(', 'if(of===\'inv\')return keptRec(');
 }
 console.log(fails ? 'keptAmounts: FAIL (' + fails + ')' : 'keptAmounts: PASS');
 process.exit(fails ? 1 : 0);

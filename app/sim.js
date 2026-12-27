@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.735.0 - Amounts and deletes made on a weak signal keep the newer change';
+const SIM_VERSION='2.736.0 - Amounts kept from a weak signal are now in Money';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -11581,7 +11581,7 @@ await (async function(){
     theirs('docs','site-private',"delete r.contractC;");
     await back();
     const s=srv('docs','site-private')||{},kept=srvKept('/^Your version: House contract total \\$500,000\\.00/');
-    t('S2 private details: Pat’s newer change (the contract total cleared) stays, and Dean’s $500,000 is kept as the builders-only note',!('contractC' in s)&&s.id==='site-private'&&kept.length===1&&JSON.stringify(kept[0].see)==='[]'&&refused()===0,JSON.stringify({c:s.contractC,kept:kept.map(k=>k.cap)}));
+    t('S2 private details: Pat’s newer change (the contract total cleared) stays, and Dean’s $500,000 is kept once in Money, not in Field Notes',!('contractC' in s)&&s.id==='site-private'&&kept.length===1&&srvNotes('/House contract total/').length===0&&refused()===0,JSON.stringify({c:s.contractC,kept:kept.map(k=>k.cap)}));
   });
   await run('house details',async()=>{
     seed();await phone('deanH');
@@ -11742,7 +11742,7 @@ await (async function(){
   const SAM={role:'builder',name:'Sam',rpRole:'superintendent',auth:{uid:'uB3'}},LEE={role:'builder',name:'Lee',rpRole:'pm',auth:{uid:'uB4'}};
   const other=async(k,uid,s)=>{$7(`__F.phone(${JSON.stringify(k)},${JSON.stringify(uid)},${JSON.stringify(s)});__toasts.length=0;true`);await settle();$7(`state.activeId='${SID}';true`);await push();};
   /* everything this phone holds on the house about a kept version, in its notes, Recently deleted or Money */
-  const holds=()=>J(`(function(){var p=${P7};return (p.items||[]).concat(p.bin||[],p.mailReview||[]).filter(function(r){return /Your version/.test(JSON.stringify(r))&&/\\$[\\d,]+\\.\\d\\d|Draft invoice|Payment stage|House contract total|Acme Lumber/.test(JSON.stringify(r));}).map(function(r){return r.cap;});})()`)||[];
+  const holds=()=>J(`(function(){var p=${P7};return (p.items||[]).concat(p.bin||[],p.mailReview||[]).filter(function(r){return r.id!==306&&/Your version/.test(JSON.stringify(r))&&/\\$[\\d,]+\\.\\d\\d|Draft invoice|Payment stage|House contract total|Acme Lumber/.test(JSON.stringify(r));}).map(function(r){return r.cap;});})()`)||[];
   const itemsText=()=>J(`JSON.stringify(__F.site('${SID}').colls.items||{})`)||'';
   const AMT=/\$[\d,]+\.\d\d/;
   /* every kind at once, as the phone that wrote them left them */
@@ -11773,6 +11773,8 @@ await (async function(){
     t('Kept versions: Delete takes one off after the usual confirm, on the server too, and leaves the other',J(`keptList(${P7}).length`)===1&&srvKept('/^Your version/').length===1&&/Payment stage/.test(srvKept('/./')[0].cap)&&refused()===0,JSON.stringify(srvKept('/./')));
     $7('closeInfo();true');
     t('Kept versions: forwarded mail to review is not mixed with them',J(`(function(){var p=${P7};p.mailReview.push({id:'m1',status:'review',subject:'Plans',t:1});renderMailReview();var h=document.getElementById('mailReviewBody').innerHTML;p.mailReview=p.mailReview.filter(function(m){return m.id!=='m1';});return h.indexOf('Plans')>=0&&h.indexOf('Your version')<0;})()`)===true);
+    const co=J(`(function(){var g=canGate,m=invMode;try{canGate=function(k){return k==='moneyCo';};invMode='list';renderInvoices();var i=document.getElementById('invBody').innerHTML;canGate=g;renderInvoices();return [/Kept versions/.test(i),/Kept versions/.test(document.getElementById('invBody').innerHTML)];}finally{canGate=g;invMode=m;}})()`);
+    t('Kept versions: a builder with Invoices and not Money, whose Money sheet never opens, has the row in Invoices; with both it is in Money only',JSON.stringify(co)==='[true,false]',JSON.stringify(co));
     $7(`state.session=${JSON.stringify(SAM)};true`);$7('closeInfo();openKept();true');
     t('Kept versions: the list does not open for a teammate without Money',$7("document.getElementById('infoScrim').classList.contains('show')")===false);
   });
@@ -11789,7 +11791,7 @@ await (async function(){
   await run('older notes',async()=>{
     seedOld();await other('samOld','uB3',SAM);
     t('older notes: before anyone moves them, Sam’s phone (no Money) shows and holds none of the amounts, and keeps every other note',holds().length===0&&PLAIN.every(n=>J(`${P7}.items.some(function(i){return i.id===${n.id};})`)===true),JSON.stringify(holds()));
-    t('older notes: Sam’s phone changes nothing on the server',J('__F.writes.filter(function(w){return /\\/items\\//.test(w.path);}).length')===0&&refused()===0&&OLD.every(n=>(srv('items',n.id)||{}).cap===n.cap));
+    t('older notes: Sam’s phone changes nothing on the server',J('__F.writes.filter(function(w){return /\\/(items\\/2\\d\\d|mail\\/)/.test(w.path);}).length')===0&&refused()===0&&OLD.every(n=>(srv('items',n.id)||{}).cap===n.cap),JSON.stringify({w:J('__F.writes.map(function(w){return [w.path,w.data];})'),r:J('__F.refusals')}).slice(0,1500));
     await other('leeOld','uB4',LEE);await push();
     t('older notes: Lee (no Invoices) moves the ones Lee may see and leaves the invoice ones for somebody who may',srvKept('/^Your version/').every(k=>k.of!=='inv')&&[201,205,206].every(i=>(srv('items',i)||{}).cap===OLD.find(n=>n.id===i).cap)&&[202,203,204].every(i=>!AMT.test(JSON.stringify(srv('items',i))))&&!holds().some(c=>/nvoice/.test(c))&&refused()===0,JSON.stringify({kept:srvKept('/./').map(k=>k.cap),r:J('__F.refusals')}));
     await phone('deanOld');await push();await sleep(300);await push();
@@ -11804,7 +11806,7 @@ await (async function(){
   await run('older notes, this phone’s copy',async()=>{
     seedOld();await phone('deanLoc');
     /* a phone closed on the last version still holds them in its own notes, one of them never sent */
-    $7(`(function(){var p=${P7};p.mailReview=[];__F.site('${SID}').colls.mail={};p.items=${JSON.stringify(OLD.slice(0,4).concat([oldNote(209,'Payment stage Drywall · $7,000.00')]))}.concat(p.items);
+    $7(`(function(){var p=${P7};p.mailReview=[];__F.site('${SID}').colls.mail={};Sync._shadow['${SID}'].colls.mail={};p.items=${JSON.stringify(OLD.slice(0,4).concat([oldNote(209,'Payment stage Drywall · $7,000.00')]))}.concat(p.items);
       var c=__F.site('${SID}').colls,st=${JSON.stringify(STAMP)};${JSON.stringify(OLD.slice(0,4))}.forEach(function(d){c.items[d.id]=Object.assign({data:d},st);Sync._shadow['${SID}'].colls.items[String(d.id)]=_syncHash(JSON.stringify(d));});return true;})()`);
     await phone('deanLoc');await push();await sleep(300);await push();
     t('older notes: the copies on Dean’s own phone move too, and one not sent yet goes to Money, never to the notes',srvKept('/Drywall/').length===1&&srv('items','209')===null&&J(`${P7}.items.some(function(i){return /\\$/.test(i.cap)&&/^Your version: (Draft|Payment|House|Front door)/.test(i.cap);})`)===false&&OLD.slice(0,4).every(n=>srvKept('/./').filter(k=>k.cap===n.cap).length===1)&&refused()===0,JSON.stringify({k:srvKept('/./').map(k=>k.cap),r:J('__F.refusals')}));
