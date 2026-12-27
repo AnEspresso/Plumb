@@ -4,6 +4,8 @@
    - The count never goes down: a finished, archived or deleted house still counts (billingHouses/{siteId} stays).
    - Free houses are also counted per login (billingUsers/{uid}), so a second company record on the same login
      gets no second free house. A house naming a company its creator is not a builder in counts toward the login.
+   - The app makes the company record just after the first house, so the owner's early houses are counted to their login
+     until the record exists; then they count toward the company (earlyHouses). Either order ends the same.
    - Dormant until Peter turns it on: settings/billing { mode } is 'off' (or missing): nothing happens;
      'count': counts and the free house are recorded, houses are left alone; 'live': also stamps bill = { org, open }.
    PR 2b (Dec 13): one free house per email address (Gmail dots and +tags folded) and per confirmed phone number, kept
@@ -63,6 +65,86 @@ function resolveOrg(site, creator, org) {
   return { kind: 'login', id: creator };
 }
 
+/* A house that names no company (the phone did not know it yet) counts toward the one company its creator owns, if there
+   is exactly one. `read` is tx.get in a transaction, or a plain get. */
+async function companyOf(read, db, creator, named) {
+  let snap = null;
+  if (named) snap = await read(db.doc('orgs/' + named));
+  else {
+    const own = await read(db.collection('orgs').where('owner', '==', creator));
+    if (own.docs.length === 1) snap = own.docs[0];
+  }
+  const org = snap && snap.exists ? snap.data() : null;
+  return { org, target: resolveOrg({ meta: { org: org ? snap.id : null } }, creator, org) };
+}
+
+/* The company owner's houses still counted to their login: started before orgs/{id} existed, naming this company or none.
+   Only the owner saved on the record, so nobody's house moves because someone else named a company. A house already moved
+   has its company on its mark and is not found again, so this is safe to run any number of times. Reads only. */
+async function earlyHouses(read, db, orgId, org) {
+  const none = { houses: [], keys: [] };
+  const owner = org && org.owner;
+  if (!owner || !org.members || org.members[owner] !== 'builder') return none;
+  const marks = await read(db.collection('billingHouses').where('by', '==', owner).where('org', '==', null));
+  const houses = [];
+  for (const d of marks.docs) {
+    const m = d.data(), s = await read(db.doc('sites/' + d.id));
+    const site = s.exists ? s.data() : {};
+    const named = (site.meta && site.meta.org) || m.named || null;   /* a deleted house still counts: its mark says what it named */
+    if (named && String(named) !== orgId) continue;
+    houses.push({ id: d.id, at: m.at || 0, free: m.free === true, bill: site.bill });
+  }
+  if (!houses.length) return none;
+  houses.sort((x, y) => x.at - y.at);
+  const ids = houses.map((h) => h.id);
+  const seen = await read(db.collection('billingKeys').where('target', '==', tname({ kind: 'login', id: owner })));
+  const keys = seen.docs.filter((k) => ids.indexOf(k.data().siteId) >= 0 || ids.indexOf(k.data().firstHouse) >= 0).map((k) => k.id);
+  return { houses, keys };
+}
+
+/* The company's billing record with its early houses counted in. The login's own record stays as it is: a login counts
+   every house it starts, whichever company the house is for. */
+function withEarly(b, houses, now) {
+  if (!houses.length) return b;
+  const free = houses.find((h) => h.free);
+  return Object.assign(b ? {} : { state: 'free', createdAt: now }, b, { housesStarted: ((b && b.housesStarted) || 0) + houses.length,
+    firstHouse: (b && b.firstHouse) || (free ? free.id : null), updatedAt: now });
+}
+
+/* Writes the move in the caller's transaction. b is the record from withEarly. */
+function moveEarly(tx, db, orgId, b, early, mode, now) {
+  if (!early.houses.length) return;
+  const target = tname({ kind: 'org', id: orgId });
+  tx.set(db.doc('billing/' + orgId), b, { merge: true });
+  for (const h of early.houses) {
+    tx.update(db.doc('billingHouses/' + h.id), { org: orgId, target });
+    /* as in restampHouses, a house never stamped stays so; one kept read-only after its builder closed the account too */
+    if (mode === 'live' && h.bill && typeof h.bill === 'object' && !h.bill.org && !h.bill.retired)
+      tx.update(db.doc('sites/' + h.id), { bill: Object.assign({}, h.bill, { org: orgId, open: houseOpen(b, h.id, now) }) });
+  }
+  for (const k of early.keys) tx.update(db.doc('billingKeys/' + k), { target });
+}
+
+/* orgs/{orgId} was made: its owner's early houses move from the login to the company, all in one transaction. A house or
+   a payment that gets here first does the same move, so nothing waits on this trigger. */
+async function onCompanyCreated(db, orgId, opt) {
+  const o = opt || {};
+  const now = o.now || Date.now();
+  const id = String(orgId);
+  const { mode } = o.settings || await readSettings(db);
+  if ((mode || 'off') === 'off') return { skipped: 'off' };
+  return db.runTransaction(async (tx) => {
+    const read = (r) => tx.get(r);
+    const org = await read(db.doc('orgs/' + id));
+    const early = await earlyHouses(read, db, id, org.exists ? org.data() : null);
+    if (!early.houses.length) return { moved: [] };
+    const cur = await read(db.doc('billing/' + id));
+    const bill = withEarly(cur.exists ? cur.data() : null, early.houses, now);
+    moveEarly(tx, db, id, bill, early, mode, now);
+    return { moved: early.houses.map((h) => h.id), bill };
+  });
+}
+
 function houseOpen(b, siteId, now) {
   if (!b) return false;
   const first = !!b.firstHouse && b.firstHouse === siteId;
@@ -87,7 +169,6 @@ async function onHouseCreated(db, siteId, site, opt) {
   if (!site || site.mode === 'demo') return { skipped: 'not-live' };
   const creator = creatorOf(site, o.authId || null);
   if (!creator) return { skipped: 'no-creator' };
-  const orgId = site.meta && site.meta.org ? String(site.meta.org) : null;
   const who = await identity(o, creator);
   const email = who && normEmail(who.email);
   const phone = who && who.phone ? String(who.phone).replace(/[^\d+]/g, '') : null;
@@ -106,17 +187,22 @@ async function onHouseCreated(db, siteId, site, opt) {
     /* every read first (Firestore transactions read before they write) */
     const mark = await tx.get(markRef);
     if (mark.exists) return { skipped: 'counted' };
-    const orgSnap = orgId ? await tx.get(db.doc('orgs/' + orgId)) : null;
-    const target = resolveOrg(site, creator, orgSnap && orgSnap.exists ? orgSnap.data() : null);
-    const userSnap = await tx.get(userRef);
+    const read = (r) => tx.get(r);
     const live = await tx.get(siteRef);
+    const liveMeta = (live.exists && live.data().meta) || {};   /* the company may be named in a save that landed since */
+    const named = String(liveMeta.org || (site.meta && site.meta.org) || '') || null;
+    const { org, target } = await companyOf(read, db, creator, named);
+    const userSnap = await tx.get(userRef);
+    const early = target.kind === 'org' ? await earlyHouses(read, db, target.id, org) : { houses: [], keys: [] };
     const bRef = target.kind === 'org' ? db.doc('billing/' + target.id) : null;
     const bSnap = bRef ? await tx.get(bRef) : null;
     const keys = {};
     for (const k of Object.keys(keyRefs)) { const ks = await tx.get(keyRefs[k]); keys[k] = ks.exists ? ks.data() : null; }
+    for (const k of Object.keys(keys)) if (early.keys.indexOf(keyRefs[k].id) >= 0) keys[k].target = tname(target);
 
     const user = userSnap.exists ? userSnap.data() : null;
-    const b = bSnap && bSnap.exists ? bSnap.data() : null;
+    const b = withEarly(bSnap && bSnap.exists ? bSnap.data() : null, early.houses, now);
+    if (bRef) moveEarly(tx, db, target.id, b, early, mode, now);
     const reasons = [];
     if (target.kind === 'org' && b && b.housesStarted > 0) reasons.push('company-used');
     if (user && user.firstHouse) reasons.push('login-used');
@@ -158,7 +244,7 @@ async function onHouseCreated(db, siteId, site, opt) {
           matchSite: keys[k].siteId || null, at: now, graceEnds: now + GRACE_MS, status: 'open' });
       }
     }
-    tx.create(markRef, { org: billOrg, target: me, by: creator, at: now, free, reasons, flags: flagged });
+    tx.create(markRef, { org: billOrg, target: me, by: creator, named, at: now, free, reasons, flags: flagged });
     if (mode === 'live' && live.exists) {
       const bill = { org: billOrg, open };
       if (free && st.emailBeforeInvite) bill.needEmail = true;   /* the rules then want a confirmed email for its invites */
@@ -178,12 +264,13 @@ async function nextHouse(db, uid, orgId, opt) {
   const now = o.now || Date.now();
   const st = o.settings || await readSettings(db);
   if (st.mode !== 'live') return { mode: st.mode, open: true, free: null, state: null };
-  const orgSnap = orgId ? await db.doc('orgs/' + String(orgId)).get() : null;
-  const target = resolveOrg({ meta: { org: orgId || null } }, uid, orgSnap && orgSnap.exists ? orgSnap.data() : null);
+  const read = (r) => r.get();
+  const { org, target } = await companyOf(read, db, uid, orgId ? String(orgId) : null);
   const userSnap = await db.doc('billingUsers/' + uid).get();
   const user = userSnap.exists ? userSnap.data() : null;
   const bSnap = target.kind === 'org' ? await db.doc('billing/' + target.id).get() : null;
-  const b = bSnap && bSnap.exists ? bSnap.data() : null;
+  const early = target.kind === 'org' ? await earlyHouses(read, db, target.id, org) : { houses: [] };
+  const b = withEarly(bSnap && bSnap.exists ? bSnap.data() : null, early.houses, now);
   const who = await identity(o, uid);
   const email = who && normEmail(who.email);
   const phone = who && who.phone ? String(who.phone).replace(/[^\d+]/g, '') : null;
@@ -238,7 +325,8 @@ async function onMembersChanged(db, siteId, before, after, opt) {
 /* Dec 14 (test run): bill.open was stamped once, when a house was counted, so a company's plan state never reached
    its houses. When billing/{orgId} changes in a way that can move houseOpen (state, first house, comp or notice
    dates), every house counted for the company gets bill.open again from the same rule. Only houses the server
-   stamped for this company, and only bill.open; a house counted in 'count' mode has no bill and stays as it is. */
+   stamped for this company, and only bill.open; a house counted in 'count' mode has no bill and stays as it is.
+   The owner's early houses are taken in first, so a plan opens them even if the company trigger has not run yet. */
 const BILL_FIELDS = ['state', 'firstHouse', 'compUntil', 'noticeEnds'];
 function billChanged(before, after) {
   if (!after) return false;
@@ -250,11 +338,13 @@ async function restampHouses(db, orgId, b, opt) {
   const now = o.now || Date.now();
   if (!orgId || !b) return { changed: [], checked: 0 };
   const org = String(orgId);
+  const early = await onCompanyCreated(db, org, { now, settings: o.settings });
+  const rec = early.bill || b;
   const q = await db.collection('billingHouses').where('org', '==', org).get();
   const changed = [];
   for (const d of q.docs) {
     const siteId = d.id;
-    const want = houseOpen(b, siteId, now);
+    const want = houseOpen(rec, siteId, now);
     const ref = db.doc('sites/' + siteId);
     const did = await db.runTransaction(async (tx) => {
       const s = await tx.get(ref);
@@ -329,4 +419,4 @@ async function sweepEndDates(db, opt) {
   return { checked: [...ended.keys()], closed, notices };
 }
 
-module.exports = { MODES, GRACE_MS, readSettings, readMode, normEmail, normStreet, keyOf, creatorOf, resolveOrg, houseOpen, nextHouse, onHouseCreated, onMembersChanged, billChanged, restampHouses, sweepEndDates };
+module.exports = { MODES, GRACE_MS, readSettings, readMode, normEmail, normStreet, keyOf, creatorOf, resolveOrg, houseOpen, nextHouse, onHouseCreated, onCompanyCreated, onMembersChanged, billChanged, restampHouses, sweepEndDates };
