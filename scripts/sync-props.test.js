@@ -48,14 +48,15 @@ const PHONES = {
 };
 const NAMES = Object.values(PHONES).map(p => p.name);
 /* the money records, one of each on every house: how a phone changes the amount, reads it, and deletes the record (what the
-   app's own buttons run once confirmed), where the server keeps it, and what its keep-both note calls it */
+   app's own buttons run once confirmed), where the server keeps it, what its kept version calls it, and where the line about a delete that did not go is kept: in Money,
+   or in Field Notes for a selection (its name is on every builder's phone, and that line has no amount) */
 const MONEY = {
   inv: { edit: a => `(function(){var v=p.invoices.find(function(x){return x.id==='v1';});v.items=[{label:'Cabinets',amount:${a}}];v.total=${a};persist();})()`,
-    read: "((p.invoices||[]).find(function(x){return x&&x.id==='v1';})||{}).total", del: "p.invoices=p.invoices.filter(function(x){return x.id!=='v1';});persist()", srv: ['inv', 'v1', 'total'], name: 'Draft invoice Cabinet deposit' },
-  price: { edit: a => `Data.updateSelection(30,{price:${a}},p.id)`, read: "((p.selections||[]).find(function(x){return x&&x.id===30;})||{}).price", del: 'Data.removeSelection(30)', srv: ['selm', '30', 'price'], name: 'Front door · Door hardware' },
-  item: { edit: a => `Data.updateSelection(31,{cost:${a}},p.id)`, read: "((p.selections||[]).find(function(x){return x&&x.id===31;})||{}).cost", del: 'Data.removeSelection(31)', srv: ['selmPriv', '31', 'cost'], name: 'Kitchen · Faucet' },
+    read: "((p.invoices||[]).find(function(x){return x&&x.id==='v1';})||{}).total", del: "p.invoices=p.invoices.filter(function(x){return x.id!=='v1';});persist()", srv: ['inv', 'v1', 'total'], name: 'Draft invoice Cabinet deposit', delIn: 'kept' },
+  price: { edit: a => `Data.updateSelection(30,{price:${a}},p.id)`, read: "((p.selections||[]).find(function(x){return x&&x.id===30;})||{}).price", del: 'Data.removeSelection(30)', srv: ['selm', '30', 'price'], name: 'Front door · Door hardware', delIn: 'notes' },
+  item: { edit: a => `Data.updateSelection(31,{cost:${a}},p.id)`, read: "((p.selections||[]).find(function(x){return x&&x.id===31;})||{}).cost", del: 'Data.removeSelection(31)', srv: ['selmPriv', '31', 'cost'], name: 'Kitchen · Faucet', delIn: 'notes' },
   stage: { edit: a => `(function(){p.draws.find(function(x){return x.id==='d1';}).amountC=${a * 100};persist();})()`, read: "(function(d){return d?d.amountC/100:undefined;})((p.draws||[]).find(function(x){return x&&x.id==='d1';}))",
-    del: "p.draws=p.draws.filter(function(x){return x.id!=='d1';});persist()", srv: ['draws', 'd1', 'amountC'], name: 'Payment stage Foundation poured' },
+    del: "p.draws=p.draws.filter(function(x){return x.id!=='d1';});persist()", srv: ['draws', 'd1', 'amountC'], name: 'Payment stage Foundation poured', delIn: 'kept' },
 };
 const usd = n => '$' + String(n).replace(/\B(?=(\d{3})+$)/g, ',') + '.00';
 const SETTLE = 2500, RECONNECT = 30000;   /* virtual ms: a push is 650 ms after a save; the stuck guard retries every 8 s, 3 times */
@@ -85,11 +86,13 @@ async function page() {
     /* what this phone holds, and what the server holds, in the same shape */
     window.__view=function(){var out={};${JSON.stringify(HOUSES)}.forEach(function(sid){var p=__P(sid);if(!p){out[sid]=null;return;}
       out[sid]={notes:(p.items||[]).filter(Boolean).map(function(i){return {id:String(i.id),cap:String(i.cap||''),by:i.by||''};}),
+        kept:(p.mailReview||[]).filter(function(m){return m&&m.kind==='kept';}).map(function(m){return {cap:String(m.cap||''),by:m.by||''};}),
         log:((p.logs||[]).find(function(l){return l&&l.date==='${DAY}';})||{}).text||null,win:(p.schedule||{}).${STAGE}||null,
         money:{${Object.keys(MONEY).map(k => k + ':(' + MONEY[k].read + ')||null').join(',')}}};});return out;};
     window.__srv=function(){var out={};${JSON.stringify(HOUSES)}.forEach(function(sid){var s=F.srv[sid];if(!s||!s.doc){out[sid]=null;return;}
-      var it=s.colls.items||{},lg=(s.colls.logs||{})['${LOGKEY}'];
+      var it=s.colls.items||{},ml=s.colls.mail||{},lg=(s.colls.logs||{})['${LOGKEY}'];
       out[sid]={notes:Object.keys(it).filter(function(k){return it[k]&&it[k].data;}).map(function(k){var d=it[k].data;return {id:String(k),cap:String(d.cap||''),by:d.by||''};}),
+        kept:Object.keys(ml).filter(function(k){return ml[k]&&ml[k].data&&ml[k].data.kind==='kept';}).map(function(k){var d=ml[k].data;return {cap:String(d.cap||''),by:d.by||''};}),
         log:(lg&&lg.data&&lg.data.text)||null,win:((s.doc.meta||{}).schedule||{}).${STAGE}||null,
         money:{${Object.keys(MONEY).map(k => k + ":(function(r){return r&&r.data?r.data." + MONEY[k].srv[2] + (k === 'stage' ? '/100' : '') + "||null:null;})((s.colls." + MONEY[k].srv[0] + "||{})['" + MONEY[k].srv[1] + "'])").join(',')}},
         /* a selection and its money go together: neither is left without the other */
@@ -155,7 +158,7 @@ function normView(v) {
   const o = {};
   for (const sid of HOUSES) {
     const h = v && v[sid];
-    o[sid] = h ? { notes: h.notes.map(n => n.id + '=' + n.cap).sort(), log: h.log || null, win: h.win ? [h.win.start, h.win.end] : null, money: h.money } : null;
+    o[sid] = h ? { notes: h.notes.map(n => n.id + '=' + n.cap).sort(), kept: h.kept.map(n => n.cap).sort(), log: h.log || null, win: h.win ? [h.win.start, h.win.end] : null, money: h.money } : null;
   }
   return o;
 }
@@ -325,20 +328,22 @@ function checkLost(R) {
       if (!kept) out.push('(a) ' + PHONES[e.ph].name + "'s framing window " + (e.val ? 'change' : 'clear') + ' on ' + sid + ' is neither on the server nor kept as a note: server ' + JSON.stringify(sw) + ' wanted ' + JSON.stringify(e.val));
     }
   }
-  /* amounts: one nobody knowingly replaced or deleted is the record's amount, or in one keep-both note, never both. A delete
-     nobody changed the record around goes; one that did not go left its note. */
+  /* amounts: one nobody knowingly replaced or deleted is the record's amount, or kept once in Money, never both. A delete
+     nobody changed the record around goes; one that did not go left its line. No amount is ever in the house's notes, which
+     every builder on the house reads. */
+  for (const sid of HOUSES) for (const x of srv[sid].notes) if (/\$\d/.test(x.cap)) out.push('(a) an amount is in the notes of ' + sid + ', which a teammate without Money reads: ' + JSON.stringify(x.cap));
   for (const sid of HOUSES) for (const rec of Object.keys(MONEY)) {
     const all = R.edits.filter(e => (e.kind === 'amt' || e.kind === 'del') && e.sid === sid && e.rec === rec), now = srv[sid].money[rec], name = NOTE_COPY + MONEY[rec].name;
     const what = MONEY[rec].name + ' on ' + sid;
     for (const e of all.filter(x => x.kind === 'amt')) {
-      const n = srv[sid].notes.filter(x => x.cap.startsWith(name) && x.cap.includes(usd(e.val))).length, replaced = all.some(f => f !== e && f.prev === e.val);
-      if (!replaced && now !== e.val && !n) out.push('(a) ' + PHONES[e.ph].name + "'s " + usd(e.val) + ' for ' + what + ' is neither on the server nor kept as a note: the server has ' + now);
-      if (n + (now === e.val ? 1 : 0) > 1) out.push('(a) ' + usd(e.val) + ' for ' + what + ' is kept ' + n + ' times as a note' + (now === e.val ? ', and is the amount on the server' : ''));
+      const n = srv[sid].kept.filter(x => x.cap.startsWith(name) && x.cap.includes(usd(e.val))).length, replaced = all.some(f => f !== e && f.prev === e.val);
+      if (!replaced && now !== e.val && !n) out.push('(a) ' + PHONES[e.ph].name + "'s " + usd(e.val) + ' for ' + what + ' is neither on the server nor kept in Money: the server has ' + now);
+      if (n + (now === e.val ? 1 : 0) > 1) out.push('(a) ' + usd(e.val) + ' for ' + what + ' is kept ' + n + ' times in Money' + (now === e.val ? ', and is the amount on the server' : ''));
     }
     for (const e of all.filter(x => x.kind === 'del')) {
       if (now === null) continue;
       if (!all.some(f => f.kind === 'amt' && f.ph !== e.ph)) out.push('(a) ' + PHONES[e.ph].name + ' deleted ' + what + ' and nobody else changed it, but the server still has it');
-      else if (!srv[sid].notes.some(x => x.cap.startsWith(name + ', deleted.'))) out.push('(a) ' + PHONES[e.ph].name + "'s delete of " + what + ' did not go and no note says so');
+      else if (!srv[sid][MONEY[rec].delIn].some(x => x.cap.startsWith(name + ', deleted.'))) out.push('(a) ' + PHONES[e.ph].name + "'s delete of " + what + ' did not go and no line in ' + (MONEY[rec].delIn === 'kept' ? 'Money' : 'Field Notes') + ' says so');
     }
     if (srv[sid].half.length) out.push('(a) a selection on ' + sid + ' and its amounts are not together on the server: ' + srv[sid].half);
   }
@@ -367,7 +372,7 @@ function checkCopySigned(R) {
 /* (b): what the server ends with, without timestamps or note numbers */
 function serverShape(srv) {
   const o = {};
-  for (const sid of HOUSES) o[sid] = { notes: srv[sid].notes.map(n => n.cap + ' by ' + n.by).sort(), log: srv[sid].log, win: srv[sid].win, money: srv[sid].money };
+  for (const sid of HOUSES) o[sid] = { notes: srv[sid].notes.map(n => n.cap + ' by ' + n.by).sort(), kept: srv[sid].kept.map(n => n.cap + ' by ' + n.by).sort(), log: srv[sid].log, win: srv[sid].win, money: srv[sid].money };
   return o;
 }
 
@@ -447,12 +452,12 @@ const EXAMPLES = [{ cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false },
   const checkScenario = async s => {
     const { bad, A } = await problems(s, Object.assign({}, MAIN, { bare: !!s.bare }), mainCheck);
     stats.n++;
-    if (HOUSES.some(h => A.end.srv[h].notes.some(x => x.cap.startsWith(NOTE_COPY)))) stats.copies++;
+    if (HOUSES.some(h => A.end.srv[h].notes.concat(A.end.srv[h].kept).some(x => x.cap.startsWith(NOTE_COPY)))) stats.copies++;
     if (HOUSES.some(h => /\n\n/.test(A.end.srv[h].log || ''))) stats.merged++;
     if (A.edits.some(e => e.kind === 'win' && e.val === null)) stats.cleared++;
     if (A.edits.some(e => e.kind === 'amt')) stats.amounts++;
     if (A.edits.some(e => e.kind === 'del')) stats.deletes++;
-    if (HOUSES.some(h => A.end.srv[h].notes.some(x => x.cap.includes(', deleted.')))) stats.keptDel++;
+    if (HOUSES.some(h => A.end.srv[h].notes.concat(A.end.srv[h].kept).some(x => x.cap.includes(', deleted.')))) stats.keptDel++;
     if (s.cmds.some(c => c.slow)) stats.slow++;
     if (s.cmds.some(c => c.flaky)) stats.flaky++;
     if (bad.length) throw new Error(bad.join('\n'));

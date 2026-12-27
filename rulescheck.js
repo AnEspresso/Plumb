@@ -855,6 +855,41 @@ async function main() {
     }
     await INV('selmPriv: signed out DENIED read', getDoc(at(db.unauth, 'liveA')), false);
   }
+  /* ══════════ A kept version of an amount (app/plumb.js, KEPT_SUB) ══════════
+     When two phones change one amount, the server's stays and the other is kept as "Your version". The list it is kept in is
+     read from the app itself, so the app cannot start keeping amounts in a list these rules open to a builder without money.
+     The same record in the notes list stays readable by every builder on the house, as a note always was. */
+  {
+    const APP = fs.readFileSync('app/plumb.js', 'utf8');
+    const LIST = (/const KEPT_SUB='(\w+)'/.exec(APP) || [])[1] || 'items';
+    const kept = (over) => ({ data: Object.assign({ id: 'kp_1', kind: 'kept', status: 'kept', of: 'draws', cap: 'Your version: Payment stage Framing \u00b7 $29,000.00', by: 'Dean Walsh', t: 1 }, over || {}), updatedAt: 1, updatedBy: 'dev-builder', updatedByUid: U.builder });
+    const inv = { id: 'kp_2', status: 'keptInv', of: 'inv', cap: 'Your version: Draft invoice Cabinets \u00b7 $900.00' };
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      for (const site of ['liveA', 'liveGate', 'liveGateJ']) for (const o of [{}, inv]) await setDoc(doc(ctx.firestore(), `sites/${site}/${LIST}/${o.id || 'kp_1'}`), kept(o));
+    });
+    const at = (d, site, id) => doc(d, `sites/${site}/${LIST}/${id || 'kp_1'}`), all = (d, site) => collection(d, `sites/${site}/${LIST}`);
+    await INV('kept amounts: the app names the list it keeps them in, and it is not the notes list', LIST === 'items' ? Promise.reject(new Error('the app keeps amounts in ' + LIST)) : Promise.resolve(), true);
+    await INV('kept amounts: the owner reads and lists them', Promise.all([getDoc(at(db.builder, 'liveA')), getDocs(all(db.builder, 'liveA'))]), true);
+    await INV('kept amounts: the owner saves one, saves it again (a replay) and deletes it', (async () => { for (let i = 0; i < 2; i++) await setDoc(at(db.builder, 'liveA', 'kp_n'), kept({ id: 'kp_n' }), { merge: true }); await deleteDoc(at(db.builder, 'liveA', 'kp_n')); })(), true);
+    await INV('kept amounts: a builder with Money reads and saves', Promise.all([getDoc(at(db.builder2, 'liveGateJ')), setDoc(at(db.builder2, 'liveGateJ', 'kp_m'), kept({ id: 'kp_m' }))]), true);
+    await INV('kept amounts: a builder with Money and without Invoices can ask for exactly the ones that are not an invoice\u2019s, as the app does',
+      getDocs(query(all(db.builder2, 'liveGateJ'), where('data.status', 'in', ['review', 'filed', 'kept', 'keptCost']))).then((s) => { if (!s.size || s.docs.some((d) => d.data().data.of === 'inv')) throw new Error('got ' + s.docs.map((d) => d.id).join()); }), true);
+    for (const [who, d, site] of [['a builder without Money', db.builder2, 'liveGate'], ['a crew', db.sub, 'liveA'], ['the homeowner', db.client, 'liveA'], ['a stranger', db.stranger, 'liveA'], ['another house\u2019s builder', db.otherBuilder, 'liveA'], ['nobody signed in', db.unauth, 'liveA']]) {
+      for (const id of ['kp_1', 'kp_2']) await INV(`kept amounts: ${who} DENIED read (${id === 'kp_2' ? 'an invoice' : 'a payment stage'})`, getDoc(at(d, site, id)), false);
+      await INV(`kept amounts: ${who} DENIED list`, getDocs(all(d, site)), false);
+      await INV(`kept amounts: ${who} DENIED list of the kept ones only`, getDocs(query(all(d, site), where('data.status', '==', 'kept'))), false);
+      await INV(`kept amounts: ${who} DENIED save`, setDoc(at(d, site, 'kp_x'), kept({ id: 'kp_x' })), false);
+      await INV(`kept amounts: ${who} DENIED change`, setDoc(at(d, site), kept({ cap: 'x' })), false);
+      await INV(`kept amounts: ${who} DENIED delete`, deleteDoc(at(d, site)), false);
+    }
+    /* an older one saved as a note: a Money builder's phone replaces the note, history and all (keptStub) */
+    const note = (over) => ({ data: Object.assign({ id: 901, cap: 'needs 3 new outlets', area: 'Whole House', crew: '', issue: false, t: 1, day: 0, share: false, see: [], by: 'Dean Walsh' }, over || {}), updatedAt: 1, updatedBy: 'dev-builder', updatedByUid: U.builder });
+    await testEnv.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'sites/liveGateJ/items/901'), note({ cap: 'Your version: Payment stage Framing \u00b7 $29,000.00', edits: [{ t: 1, snap: { cap: '$1.00' } }] })); await setDoc(doc(ctx.firestore(), 'sites/liveGate/items/902'), note({ id: 902 })); });
+    await INV('kept amounts: a Money builder replaces an older one in the notes with a line that has no amount and no history', (async () => {
+      await setDoc(doc(db.builder2, 'sites/liveGateJ/items/901'), note({ cap: 'Your version is in Money', moved: 'money', deletedAt: 2, deletedBy: '' }));
+      const s = JSON.stringify((await getDoc(doc(db.builder2, 'sites/liveGateJ/items/901'))).data()); if (/\$/.test(s)) throw new Error('an amount is left: ' + s); })(), true);
+    await INV('kept notes: a builder without Money still reads and lists ordinary notes', Promise.all([getDoc(doc(db.builder2, 'sites/liveGate/items/902')), getDocs(collection(db.builder2, 'sites/liveGate/items'))]), true);
+  }
   /* ══════════ 2.529.0 SIMPLE DRAWS: payment stages (draws) ══════════
      One record per stage, {data, updatedAt, updatedBy} plus the money stamp (byUid, at, appV, tappedAt). Only a builder who
      passes moneyOk() reads or writes them; crews, the homeowner and strangers get nothing. Amount is whole cents, above zero.
