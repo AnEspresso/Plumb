@@ -88,7 +88,7 @@ function adminDb(w, settings) {
     collection: c => ({ doc: id => ref(p + '/' + c + '/' + id),
       get: async () => { const coll = F().site(parts[1]).colls[c] || {}; const docs = Object.keys(coll).map(id => ({ id, data: () => clone(coll[id]) })); return { docs, forEach: f => docs.forEach(f) }; } }) }; };
   return { store, collection: c => ({ doc: id => ref(c + '/' + id) }),
-    runTransaction: async fn => { const ops = []; const out = await fn({ get: r => r.get(), set: (r, v, o) => { ops.push(() => r.set(v, o)); }, update: (r, v) => { ops.push(() => r.update(v)); } }); for (const op of ops) await op(); return out; },
+    runTransaction: async fn => { const ops = []; const out = await fn({ get: r => r.get(), set: (r, v, o) => { ops.push(() => r.set(v, o)); }, update: (r, v) => { ops.push(() => r.update(v)); }, delete: r => { ops.push(() => r.delete()); } }); for (const op of ops) await op(); return out; },
     batch: () => { const ops = []; return { set: (r, v, o) => ops.push(() => r.set(v, o)), commit: async () => { for (const op of ops) await op(); } }; } };
 }
 

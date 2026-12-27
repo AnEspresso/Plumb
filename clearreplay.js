@@ -106,7 +106,8 @@ function adapt(db, who, W) {
   /* the invoice merge's read-then-write (Sync._invMergeWrite) runs as a real transaction; recorded as one write */
   const runTransaction = fn => { const e = { who, op: 'tx', path: '', ok: null }; W.push(e); W.inflight++; W.last = Date.now();
     return db.runTransaction(tx => fn({ get: r => tx.get(r._ref),
-      set: (r, d, o) => { e.path = r._p; e.data = show(d); if (o) tx.set(r._ref, toNode(d), o); else tx.set(r._ref, toNode(d)); } }))
+      set: (r, d, o) => { e.path = r._p; e.data = show(d); if (o) tx.set(r._ref, toNode(d), o); else tx.set(r._ref, toNode(d)); },
+      delete: r => { e.path = r._p; e.data = null; tx.delete(r._ref); } }))
       .then(v => { e.ok = true; W.inflight--; W.last = Date.now(); return v; },
         err => { e.ok = false; e.err = String(err && (err.code || err.message)).slice(0, 120); W.inflight--; W.last = Date.now(); throw err; }); };
   return { collection: n => wColl(db.collection(n), n), batch, runTransaction };

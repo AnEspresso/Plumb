@@ -117,7 +117,7 @@ function adapt(db, who, W) {
   const wColl = (c, p) => Object.assign(wQuery(c, p), { doc: id => wDoc(c.doc(String(id)), p + '/' + id) });
   /* P1-5: the homeowner's invoice OK is a transaction; each set in it is recorded with how the whole transaction ended */
   const runTransaction = async fn => { let sets = [];
-    const run = db.runTransaction(tx => { sets = []; return fn({ get: r => tx.get(r._ref), set: (r, d, o) => { sets.push([r._path, d, o]); if (o) tx.set(r._ref, toNode(d), o); else tx.set(r._ref, toNode(d)); } }); });
+    const run = db.runTransaction(tx => { sets = []; return fn({ get: r => tx.get(r._ref), set: (r, d, o) => { sets.push([r._path, d, o]); if (o) tx.set(r._ref, toNode(d), o); else tx.set(r._ref, toNode(d)); }, delete: r => { tx.delete(r._ref); } }); });
     try { return await run; }
     finally { await Promise.allSettled(sets.map(([p, d, o]) => rec('set', p, d, o, run))); } };
   return { collection: n => wColl(db.collection(n), n), runTransaction };

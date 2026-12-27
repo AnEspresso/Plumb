@@ -15,6 +15,7 @@
    S2 (audit 2026-12-25): F.later(fn) runs another phone's write (F.put, F.putDoc) that this phone, on one bar, hears only
    when the signal returns. A record change that waited arrives as the server has it THEN, as house docs already did: the
    SDK never hands a listener an older copy after a newer write, so a queued write that landed first is all it sees.
+   A delete follows the same network as a save: plain, it waits in the outbox; in a transaction it goes now or not at all.
    S5 (audit 2026-12-25): F.phone opens a closed phone's sync notes through Sync._loadBase, from its saved copy. */
 module.exports = `(function(){
   var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;},serverTimestamp:function(){return 'SERVER_TS';}}}};   /* C4: a selection OK's proof carries the server time */
@@ -85,6 +86,13 @@ module.exports = `(function(){
     if(F.lostAck>0){F.lostAck--;w.lostAck=true;return rej({code:'unavailable',message:'ack lost'});}
     res();};
   var send=function(path,sid,sub,id,d,o){return new Promise(function(res,rej){var go=function(){apply(path,sid,sub,id,d,o,res,rej);};if(!F.net||F.silent){F.held.push(go);return;}go();});};
+  /* a delete, through the same network: queued like a plain write, or inside a transaction (_txDel); its ack can be lost and
+     it can be delivered twice, as a save can */
+  var drop=function(path,sid,sub,id,res,rej){var w={kind:'del',path:path,uid:F.uid};if(F._tx)w.tx=true;F.writes.push(w);
+    var c=F.site(sid).colls[sub]||{};var had=!!c[id];delete c[id];if(had)fire(sid+'/'+sub,'removed',id,null);
+    if(F.dup>0){F.dup--;w.dup=true;}
+    if(F.lostAck>0){F.lostAck--;w.lostAck=true;return rej({code:'unavailable',message:'ack lost'});}
+    res();};
   /* C4: a transaction's write goes now or not at all: never into the outbox */
   var sendTx=function(path,sid,sub,id,d,o){return new Promise(function(res,rej){var go=function(){F._tx=true;try{apply(path,sid,sub,id,d,o,res,rej);}finally{F._tx=false;}};
     if(!F.net)return rej({code:'unavailable',message:'the client is offline'});if(F.silent){F.hung.push(go);return;}go();});};
@@ -109,12 +117,16 @@ module.exports = `(function(){
     set:function(d,o){return send(path,sid,sub,id,d,o);},
     _txSet:function(d,o){return sendTx(path,sid,sub,id,d,o);},
     update:function(d){return send(path,sid,sub,id,d,{merge:true});},
-    delete:function(){return new Promise(function(res){var go=function(){F.writes.push({kind:'del',path:path,uid:F.uid});var c=F.site(sid).colls[sub]||{};var had=!!c[id];delete c[id];if(had)fire(sid+'/'+sub,'removed',id,null);res();};if(!F.net){F.held.push(go);return;}go();});},
+    delete:function(){return new Promise(function(res,rej){var go=function(){drop(path,sid,sub,id,res,rej);};if(!F.net||F.silent){F.held.push(go);return;}go();});},
+    _txDel:function(){return new Promise(function(res,rej){var go=function(){F._tx=true;try{drop(path,sid,sub,id,res,rej);}finally{F._tx=false;}};
+      if(!F.net)return rej({code:'unavailable',message:'the client is offline'});if(F.silent){F.hung.push(go);return;}go();});},
     collection:function(s2){return collRef(sid,s2);}};};
   var collRef=function(sid,sub){var C={where:function(f,op,v){var C2=Object.assign({},C);C2.where=function(){return C2;};C2.onSnapshot=function(o,h){return listen(sid+'/'+sub,sid,sub,o,h,[f,op,v]);};return C2;},
     onSnapshot:function(o,h){return listen(sid+'/'+sub,sid,sub,o,h);},doc:function(id){return docRef(sid,sub,String(id));}};return C;};
-  F.db={runTransaction:function(fn){var ps=[];var tx={get:function(r){return r.get();},set:function(r,d,o){ps.push(function(){return r._txSet?r._txSet(d,o):r.set(d,o);});return tx;}};
-      return Promise.resolve(fn(tx)).then(function(v){return ps.reduce(function(a,f){return a.then(f);},Promise.resolve()).then(function(){return v;});});},
+  F.db={runTransaction:function(fn){var ps=[];var tx={get:function(r){return r.get();},set:function(r,d,o){ps.push(function(){return r._txSet?r._txSet(d,o):r.set(d,o);});return tx;},delete:function(r){ps.push(function(){return r._txDel?r._txDel():r.delete();});return tx;}};
+      /* all of a transaction's writes land together, so a lost ack is heard only after the last of them */
+      var lost=null,one=function(f){return function(){return f().catch(function(e){if(!e||e.message!=='ack lost')throw e;lost=e;});};};
+      return Promise.resolve(fn(tx)).then(function(v){return ps.reduce(function(a,f){return a.then(one(f));},Promise.resolve()).then(function(){if(lost)throw lost;return v;});});},
     batch:function(){var ops=[];var b={set:function(r,d,o){ops.push(function(){return r.set(d,o);});return b;},update:function(r,d){ops.push(function(){return r.update(d);});return b;},delete:function(r){ops.push(function(){return r.delete();});return b;},commit:function(){return ops.reduce(function(a,f){return a.then(f);},Promise.resolve());}};return b;},
     collection:function(n){return {where:function(){return {onSnapshot:function(o,h){return listen('sites',null,null,o,h);}};},doc:function(sid){return docRef(String(sid));}};},
     terminate:function(){return Promise.resolve();},clearPersistence:function(){return Promise.resolve();}};
