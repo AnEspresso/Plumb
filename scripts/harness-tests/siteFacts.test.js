@@ -77,14 +77,42 @@ t('the record under the drawing gives its dates as workdays from today', Object.
 t('dates.js is in the repo and in the site build', has('dates.js') && /ROOT_FILES=\([^)]*\bdates\.js\b/.test(read('scripts/build-site.sh')));
 if (has('dates.js')) {
   const D = require('../../dates.js');
-  const thu = new Date(2026, 11, 24, 9), mon = new Date(2027, 0, 4, 9), sat = new Date(2027, 0, 2, 9);
-  t('dates.js: today, and a run of workdays that skips the weekend', D.text('0', '', thu) === 'Dec 24' && D.text('-3:0', '', thu) === 'Dec 21 – Dec 24' && D.text('12:14', '', thu) === 'Jan 11 – Jan 13');
-  t('dates.js: the first Monday of January reaches back into December', D.text('-2', '', mon) === 'Dec 31' && D.text('-2', 'day', mon) === 'Thu, Dec 31');
-  t('dates.js: opened on a Saturday, yesterday\'s work is Friday', D.text('-1', '', sat) === 'Jan 1' && D.text('1', '', sat) === 'Jan 4');
+  const thu = new Date(2026, 11, 24, 9), mon = new Date(2027, 0, 4, 9), sat = new Date(2026, 11, 19, 9);
+  t('dates.js: today, and a run of workdays that skips the weekend and New Year\'s Day', D.text('0', '', thu) === 'Dec 24' && D.text('-3:0', '', thu) === 'Dec 21 – Dec 24' && D.text('12:14', '', thu) === 'Jan 13 – Jan 15');
+  t('dates.js: the first Monday of January reaches back into December', D.text('-2', '', mon) === 'Dec 30' && D.text('-2', 'day', mon) === 'Wed, Dec 30');
+  t('dates.js: opened on a Saturday, 0 is Friday', D.text('0', '', sat) === 'Dec 18' && D.text('-1', '', sat) === 'Dec 17' && D.text('1', '', sat) === 'Dec 21');
   t('dates.js: a printed sheet carries the year, as the app prints it', D.text('0', 'year', mon) === 'Jan 4, 2027');
   t('dates.js: Spanish puts the day first, as the packet page does', D.text('-3:0', '', thu, 'es') === '21 dic – 24 dic');
 }
-['index.html', 'pitch-a.html'].forEach((f) => t(f + ' loads dates.js', /<script src="\/?dates\.js/.test(read(f))));
+/* #609: a picture never shows a crew or a closing on a day off, whatever day the page is opened; the footer year follows the clock */
+const FOOTED = ['index.html', 'pitch-a.html', 'homeowners.html', 'switch.html'];
+FOOTED.forEach((f) => t(f + ' loads dates.js', /<script src="\/?dates\.js/.test(read(f))));
+FOOTED.forEach((f) => t(f + ': the footer reads © year SitePlumb LLC, the year filled by dates.js', /<span>© <span data-year>\d{4}<\/span> SitePlumb LLC<\/span><\/footer>/.test(read(f))));
+if (has('dates.js')) {
+  const D = require('../../dates.js');
+  const WHENS = [...new Set(FOOTED.flatMap((f) => [...read(f).matchAll(/(?:data-when=|"when": )"([^"]+)"/g)].map((m) => m[1])))];
+  /* written out here on purpose, so the test does not share the holiday arithmetic it is checking */
+  const HOLIDAYS = ['Jan 1, 2026', 'May 25, 2026', 'Jul 4, 2026', 'Sep 7, 2026', 'Nov 26, 2026', 'Dec 25, 2026',
+    'Jan 1, 2027', 'May 31, 2027', 'Jul 4, 2027', 'Sep 6, 2027', 'Nov 25, 2027', 'Dec 25, 2027',
+    'Jan 1, 2028', 'May 29, 2028', 'Jul 4, 2028', 'Sep 4, 2028', 'Nov 23, 2028', 'Dec 25, 2028'];
+  const dayOff = (s) => HOLIDAYS.includes(s) || new Date(s).getDay() % 6 === 0;
+  const pictured = (now) => WHENS.flatMap((w) => D.text(w, 'year', now).split(' – '));
+  t('the pictures have dates to check, 0 among them', WHENS.length > 3 && WHENS.some((w) => w.split(':').includes('0')), WHENS.join(' '));
+  [['Sunday Dec 27, 2026', new Date(2026, 11, 27, 9), 'Dec 24, 2026', 'Dec 25, 2026'],
+    ['Friday Jan 1, 2027', new Date(2027, 0, 1, 9), 'Dec 31, 2026', 'Jan 1, 2027'],
+    ['a normal Thursday', new Date(2026, 11, 17, 9), 'Dec 17, 2026', '']].forEach(([label, now, zero, never]) => {
+    const got = pictured(now);
+    t('dates.js on ' + label + ': 0 is ' + zero, D.text('0', 'year', now) === zero, D.text('0', 'year', now));
+    t('dates.js on ' + label + ': nothing pictured falls on a day off', !got.includes(never) && !got.some(dayOff), got.filter((s) => s === never || dayOff(s)).join(' | '));
+  });
+  const bad = [];
+  for (const d = new Date(2026, 1, 1, 9); d < new Date(2028, 10, 30); d.setDate(d.getDate() + 1)) bad.push(...pictured(d).filter(dayOff).map((s) => d.toDateString() + ' shows ' + s));
+  t('dates.js: opened on any day of 2026 to 2028, every pictured date is a workday', !bad.length, bad.slice(0, 5).join(' | '));
+  const year = { getAttribute: () => null, textContent: '2026' };
+  const page = { querySelectorAll: (q) => (q === '[data-year]' ? [year] : []) };
+  const filled = [new Date(2027, 0, 1, 9), new Date(2031, 5, 2, 9)].map((now) => { if (D.fill) D.fill(page, '', now); return year.textContent; });
+  t('the footer year follows the clock', filled.join() === '2027,2031', filled.join());
+}
 
 /* ── who sees what: How it works and the home page tell one story, the app's ── */
 const view = (role) => { const m = new RegExp('<h3>' + role + '</h3>([\\s\\S]*?)</div>').exec(HOW); return m ? words('<body>' + m[1] + '</body>') : ''; };
