@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const W = require('./lib/stripeWebhook');
+const memQuery = require('./memQuery');
 
 function mem(seed) {
   const docs = new Map(Object.entries(seed || {})); const log = [];
@@ -17,7 +18,7 @@ function mem(seed) {
     set: async (v, o) => { docs.set(p, o && o.merge ? Object.assign({}, docs.get(p) || {}, JSON.parse(JSON.stringify(v))) : JSON.parse(JSON.stringify(v))); log.push(['set', p]); } });
   /* a plain transaction (one caller at a time here), for the Subscribe call in the Item 18 checks */
   const runTransaction = async (fn) => fn({ get: async (r) => r.get(), set: (r, v, o) => { r.set(v, o); } });
-  return { docs, log, doc: (p) => ref(p), runTransaction };
+  return { docs, log, doc: (p) => ref(p), collection: memQuery(docs, snap, ref), runTransaction };
 }
 function fakeStripe(subs, opt) {
   const calls = [];
@@ -28,6 +29,7 @@ function fakeStripe(subs, opt) {
       calls.push(p);
       if (p === 'subscriptions') return { data: Object.values(subs).filter((s) => s.customer === (params || {}).customer).map(copy) };   /* the customer's plans */
       if (p.indexOf('invoices/') === 0) { const inv = (o.invoices || {})[p.slice(9)]; if (!inv) { const e = new Error('stripe 404'); e.status = 404; throw e; } return copy(inv); }
+      if (p.indexOf('charges/') === 0) { const ch = (o.charges || {})[p.slice(8)]; if (!ch) { const e = new Error('stripe 404'); e.status = 404; throw e; } return copy(ch); }
       const id = p.replace(/^subscriptions\//, ''); if (!subs[id]) { const e = new Error('stripe 404'); e.status = 404; throw e; } return copy(subs[id]);
     },
     /* only the second-plan safety net (MB2) posts or deletes, and only when a test lets it */
@@ -314,6 +316,83 @@ const opt = { now: NOW };
     assert.strictEqual(db.docs.get('billing/o1').state, 'subscribed', 'the company is not marked as payment failing');
   }
 
+  /* ---------- a refund or a dispute: one flag for Peter, and the plan is left alone ---------- */
+  {
+    const PAID = { 'billing/o1': { state: 'subscribed', paidThrough: NOW + 21 * D, cancelAt: null, housesStarted: 2, firstHouse: 'h1' },
+      'billingPrivate/o1': { customerId: 'cus_1', subscriptionId: 'sub_1', status: 'active' }, 'billingPrivate/o2': { customerId: 'cus_2' } };
+    const flagsOf = (db) => [...db.docs.keys()].filter((k) => k.indexOf('billingFlags/') === 0).map((k) => db.docs.get(k));
+    const charge = (o) => Object.assign({ id: 'ch_1', object: 'charge', customer: 'cus_1', payment_intent: 'pi_1', amount: 9900, amount_refunded: 9900, currency: 'usd', status: 'succeeded', refunded: true }, o || {});
+    /* as Stripe sends it: a dispute names its charge and never its customer */
+    const dispute = (o) => Object.assign({ id: 'dp_1', object: 'dispute', charge: 'ch_1', payment_intent: 'pi_1', amount: 9900, currency: 'usd', reason: 'fraudulent', status: 'needs_response' }, o || {});
+    const refundEv = (obj, before) => ev('charge.refunded', obj, { data: { object: obj, previous_attributes: { amount_refunded: before || 0 } } });
+    const flag = (e, o) => Object.assign({ org: 'o1', type: e.type, event: e.id, charge: 'ch_1', dispute: null, payment: 'pi_1', customer: 'cus_1', amount: 9900,
+      currency: 'usd', reason: null, stripeStatus: 'succeeded', eventAt: NOW, at: NOW, status: 'open' }, o);
+    const cases = [
+      [() => refundEv(charge()), { kind: 'refund', refundedTotal: 9900 }],
+      [() => ev('charge.dispute.created', dispute()), { kind: 'dispute-created', dispute: 'dp_1', reason: 'fraudulent', stripeStatus: 'needs_response' }],
+      [() => ev('charge.dispute.closed', dispute({ status: 'lost' })), { kind: 'dispute-closed', dispute: 'dp_1', reason: 'fraudulent', stripeStatus: 'lost' }],
+    ];
+    for (const [make, want] of cases) {
+      const e = make(), db = mem(base(PAID)), st = fakeStripe({ sub_1: sub() }, { charges: { ch_1: charge() } });
+      const plan = JSON.stringify([db.docs.get('billing/o1'), db.docs.get('billingPrivate/o1')]);
+      const r = await W.handle(db, st, e, opt);
+      assert.deepStrictEqual(flagsOf(db), [flag(e, want)], e.type + ': one flag, with what Peter needs to find it');
+      assert.deepStrictEqual([r.skipped, r.org], [want.kind, 'o1'], e.type + ': answered by name');
+      assert.strictEqual(db.docs.get('stripeEvents/' + e.id).result, want.kind, e.type + ': and recorded by name');
+      assert.strictEqual((await W.handle(db, st, e, opt)).skipped, 'duplicate', e.type + ': the same notice again is a duplicate');
+      assert.strictEqual(flagsOf(db).length, 1, e.type + ': and makes no second flag');
+      assert.strictEqual(JSON.stringify([db.docs.get('billing/o1'), db.docs.get('billingPrivate/o1')]), plan, e.type + ': the plan is not changed');
+      assert.ok(!db.log.some(([, p]) => /^billing(Private)?\//.test(p)), e.type + ': the plan is not even written');
+
+      /* the flag was saved but the done-list was not: Stripe sends it again, and a flag Peter has handled stays handled */
+      const e2 = make(), db2 = mem(base(PAID)), doc = db2.doc; let down = true;
+      db2.doc = (p) => (down && p.indexOf('stripeEvents/') === 0 ? Object.assign(doc(p), { set: async () => { down = false; throw new Error('firestore down'); } }) : doc(p));
+      await assert.rejects(W.handle(db2, st, e2, opt), /firestore down/, e2.type + ': a failed save throws, so Stripe sends it again');
+      assert.strictEqual(flagsOf(db2).length, 1, e2.type + ': Peter already has the flag');
+      flagsOf(db2)[0].status = 'done';
+      await W.handle(db2, st, e2, { now: NOW + 9e5 });
+      assert.deepStrictEqual(flagsOf(db2), [flag(e2, Object.assign({}, want, { status: 'done' }))], e2.type + ': the retry makes no second flag and does not reopen it');
+
+      /* a customer no company has: still flagged, with no company */
+      const e3 = make(), db3 = mem(base(PAID)), other = { charges: { ch_1: charge({ customer: 'cus_gone' }) } };
+      if (e3.data.object.customer) e3.data.object.customer = 'cus_gone';
+      const r3 = await W.handle(db3, fakeStripe({}, other), e3, opt);
+      assert.deepStrictEqual(flagsOf(db3), [flag(e3, Object.assign({}, want, { org: null, customer: 'cus_gone' }))], e3.type + ': an unknown customer is still flagged');
+      assert.deepStrictEqual([r3.skipped, r3.org], [want.kind, null]);
+    }
+    {
+      /* two refunds of part of one payment: a flag each, with that refund's own amount */
+      const db = mem(base(PAID));
+      await W.handle(db, fakeStripe({}), refundEv(charge({ amount_refunded: 2000, refunded: false }), 0), opt);
+      await W.handle(db, fakeStripe({}), refundEv(charge({ amount_refunded: 5000, refunded: false }), 2000), opt);
+      assert.deepStrictEqual(flagsOf(db).map((f) => [f.amount, f.refundedTotal]), [[2000, 2000], [3000, 5000]], 'each refund has its own amount and the total so far');
+    }
+    {
+      /* no customer at all, and one customer on two companies: flagged, never guessed */
+      const db = mem(base(PAID));
+      await W.handle(db, fakeStripe({}), refundEv(charge({ customer: null })), opt);
+      assert.deepStrictEqual(flagsOf(db).map((f) => [f.org, f.customer]), [[null, null]], 'a charge with no customer is still flagged');
+      const db2 = mem(base(Object.assign({}, PAID, { 'billingPrivate/o2': { customerId: 'cus_1' } })));
+      await W.handle(db2, fakeStripe({}), refundEv(charge()), opt);
+      assert.deepStrictEqual(flagsOf(db2).map((f) => [f.org, f.customer]), [[null, 'cus_1']], 'two companies with one customer: the company is left blank');
+    }
+    for (const [why, st, lookup] of [['Stripe fails', fakeStripe({}), 'stripe 404'], ['there is no Stripe key', fakeStripe({}, { ready: false }), 'stripe-not-set']]) {
+      /* a dispute's customer is read from its charge; when it can't be, the flag stands and Stripe is not asked to send it again */
+      const db = mem(base(PAID)), e = ev('charge.dispute.created', dispute());
+      const r = await W.handle(db, st, e, opt);
+      assert.strictEqual(r.skipped, 'dispute-created', why + ': the notice is still handled');
+      assert.deepStrictEqual(flagsOf(db).map((f) => [f.org, f.customer, f.dispute, f.charge, f.lookupError]), [[null, null, 'dp_1', 'ch_1', lookup]], why + ': the flag names the dispute and says the customer was not found');
+      assert.ok(db.docs.get('stripeEvents/' + e.id), why + ': and it is on the done-list');
+    }
+    {
+      /* the flag is saved before Stripe is asked, so a read that never comes back can't lose it */
+      const db = mem(base(PAID)), st = fakeStripe({}); let had = -1;
+      st.get = async () => { had = flagsOf(db).length; return charge(); };
+      await W.handle(db, st, ev('charge.dispute.created', dispute()), opt);
+      assert.strictEqual(had, 1, 'the flag is there before the charge is read');
+    }
+  }
+
   /* ---------- notices that don't belong ---------- */
   {
     const db = mem(base({ 'billingPrivate/o1': { customerId: 'cus_other' } }));
@@ -336,6 +415,10 @@ const opt = { now: NOW };
     const db = mem(base());
     const r = await W.handle(db, fakeStripe({}), ev('customer.created', { object: 'customer', id: 'cus_1' }), opt);
     assert.strictEqual(r.skipped, 'ignored-type', 'other notices are ignored');
+    for (const type of ['charge.succeeded', 'charge.dispute.updated']) {
+      assert.strictEqual((await W.handle(db, fakeStripe({}), ev(type, { id: 'x_1', customer: 'cus_1' }), opt)).skipped, 'ignored-type', type + ' is ignored');
+    }
+    assert.ok(![...db.docs.keys()].some((k) => k.indexOf('billingFlags/') === 0), 'and makes no flag');
     const r2 = await W.handle(db, fakeStripe({}), ev('checkout.session.completed', { object: 'checkout.session', mode: 'payment', customer: 'cus_1' }), opt);
     assert.strictEqual(r2.skipped, 'not-subscription', 'a one-off payment isn\'t a plan');
     const r3 = await W.handle(db, fakeStripe({}), ev('invoice.paid', { object: 'invoice', customer: 'cus_1' }), opt);
@@ -364,5 +447,5 @@ const opt = { now: NOW };
     assert.ok(/^\s*STRIPE_WEBHOOK_SECRET=\$\{\{ secrets\.STRIPE_WEBHOOK_SECRET \}\}\s*$/m.test(wf), 'the deploy writes the webhook secret from a repo secret');
   }
 
-  console.log('billingWebhook: all checks passed (signature, paying, failing, cancel, out of order, foreign notices, wiring)');
+  console.log('billingWebhook: all checks passed (signature, paying, failing, cancel, out of order, refunds and disputes, foreign notices, wiring)');
 })().catch((e) => { console.error('billingWebhook: FAIL ' + (e && e.stack || e)); process.exit(1); });
