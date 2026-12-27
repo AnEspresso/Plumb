@@ -1,6 +1,6 @@
 /* qa-walk.js — Wave 2 S12 + S16 + S17 + N6 + N11 + N12 + N13: the website phone button, the Delete account sheet, the sign-in screen and the five polish fixes, in a real engine.
  *
- * S12  the website header button reads "See example" on one line on a phone (390px); on a desktop it keeps its long words; and at
+ * S12  the website header button stays back on a phone (390px) until the visitor scrolls (#610), then reads "See example" on one line; on a desktop it keeps its long words; and at
  *      1440x900 the hero's main button sits inside the first screen.
  * S16  the Delete account sheet: Agency's words, "Keep my account" is a real secondary button, and the raw server message
  *      (for example "sign in first") is logged, never printed to the customer.
@@ -47,6 +47,7 @@ function serve(){
 const SITE={
   header:'body > header',                  /* the sticky header bar */
   cta:'body > header .mast a.btn',         /* its button: long words on a desktop, short words on a phone */
+  signIn:'body > header .mast a.in',       /* Sign in: always there on a phone */
   ctaDesk:'Open the example build',
   ctaPhone:'See example',
   heroBtn:'.hero .hero-cta a.btn',          /* the hero main button */
@@ -69,13 +70,22 @@ async function walkCheck(browserType){
     {
       const ctx=await browser.newContext(phoneOpts);const page=await ctx.newPage();
       await page.goto(BASE+'/index.html',{waitUntil:'load'});
+      /* #610: the hero has the same button, so the header shows only Sign in until the visitor scrolls */
+      const top=await page.evaluate(S=>{
+        const seen=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return c.display!=='none'&&c.visibility==='visible'&&r.width>0&&r.right<=innerWidth;};
+        return {y:scrollY,cta:seen(document.querySelector(S.cta)),signIn:seen(document.querySelector(S.signIn))};
+      },SITE);
+      add('website phone · before a scroll the header shows Sign in and keeps "'+SITE.ctaPhone+'" back',top.y===0&&!top.cta&&top.signIn,JSON.stringify(top));
+      await page.evaluate(()=>scrollTo({top:400,behavior:'instant'}));
+      /* a button that never comes back is reported by the check below, with what it read */
+      await page.waitForFunction(S=>getComputedStyle(document.querySelector(S.cta)).visibility==='visible',SITE,{timeout:5000}).catch(e=>console.log('  the header button did not show after a scroll: '+e.message.split('\n')[0]));
       const m=await page.evaluate(S=>{
         const a=document.querySelector(S.cta),h=document.querySelector(S.header);
         const vis=[...a.querySelectorAll('span')].filter(s=>getComputedStyle(s).display!=='none').map(s=>s.textContent).join('|');
         const r=a.getBoundingClientRect(),fs=parseFloat(getComputedStyle(a).fontSize),lh=parseFloat(getComputedStyle(a).lineHeight)||fs*1.4;
         return {text:a.innerText.trim(),vis,w:Math.round(r.width),h:Math.round(r.height),lines:Math.round((r.height-18)/lh),navH:Math.round(h.getBoundingClientRect().height),over:document.documentElement.scrollWidth>innerWidth+1};
       },SITE);
-      add('website phone · the header button reads "'+SITE.ctaPhone+'"',m.text===SITE.ctaPhone&&m.vis===SITE.ctaPhone,JSON.stringify(m));
+      add('website phone · after a scroll the header button reads "'+SITE.ctaPhone+'"',m.text===SITE.ctaPhone&&m.vis===SITE.ctaPhone,JSON.stringify(m));
       add('website phone · the header button is one line and the header stays slim',m.lines<=1&&m.h<=52,JSON.stringify(m));
       add('website phone · the page does not slide sideways',!m.over,JSON.stringify(m));
       await ctx.close();

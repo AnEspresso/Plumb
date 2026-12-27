@@ -109,7 +109,7 @@ if (!SITE) { console.log('\n' + fails + ' check(s) failed'); process.exit(1); }
 
 const doc = parseHtml(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'));
 const found = (sel) => { try { return queryAll(doc, sel); } catch (e) { return e; } };
-['header', 'cta', 'heroBtn'].forEach((k) => {
+['header', 'cta', 'signIn', 'heroBtn'].forEach((k) => {
   const r = typeof SITE[k] === 'string' ? found(SITE[k]) : new Error('not a selector');
   t('index.html has exactly one ' + k + ' (' + SITE[k] + ')', Array.isArray(r) && r.length === 1, Array.isArray(r) ? r.length + ' found' : r.message);
 });

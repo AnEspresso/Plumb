@@ -47,6 +47,7 @@ try{
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:84px}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.6 var(--f-sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
 h1,h2,h3,p,figure,ul,dl,dd,table{margin:0;padding:0}
+p{text-wrap:pretty}
 a{color:inherit}
 .dsp{font-family:var(--f-serif);font-weight:330;letter-spacing:-.028em;line-height:1.01;text-wrap:balance}
 h2.dsp{font-size:clamp(40px,5.3vw,78px)}
@@ -67,6 +68,7 @@ footer a,.mast a.n{min-width:48px;justify-content:center}
 .mast a.n:hover{color:var(--ink);text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:1px}
 .mast .btn{min-height:var(--tap);padding:0 20px;font-size:15.5px}
 .mast .s{display:none}
+.first,br.sm{display:none}
 
 /* hero */
 .hero{position:relative;padding-top:clamp(18px,3.2vh,40px)}
@@ -255,6 +257,9 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
 @media(max-width:374px){.mast .btn{display:none}}
 @media(max-width:760px){
   body{font-size:17px}
+  .first{display:block;font-size:15px;line-height:1.5;color:var(--ink-2)}br.sm{display:inline}
+  /* the hero already has this button, so the header keeps it back until the visitor scrolls */
+  .js:not(.scrolled) .mast .btn{visibility:hidden}
   .mast{height:66px;gap:10px}.mast .wm{font-size:23px;gap:9px}.mast a.in{white-space:nowrap;color:var(--ink)}.mast .l{display:none}.mast .s{display:inline}.mast .btn{padding:0 15px}
   .hero{padding-top:18px}.hero h1{font-size:clamp(43px,12.9vw,60px);line-height:.97}
   .hd2{grid-template-columns:1fr;gap:18px}.under{gap:16px;padding:0}
@@ -293,10 +298,15 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   .eve .draw{margin-top:26px}
   .pr .act,.eve .act{gap:6px 22px}
 }
+@media(max-width:479px){
+  footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  footer .wm{grid-column:1/-1}footer a:not(.wm){justify-content:flex-start}
+}
 </style>
 </head>
 <body>
-<script>document.documentElement.classList.add('js')</script>
+<script>document.documentElement.classList.add('js');
+(function(){function f(){document.documentElement.classList.toggle('scrolled',window.scrollY>8)}addEventListener('scroll',f,{passive:true});addEventListener('pageshow',f)})();</script>
 <header><div class="mast">
   <a class="wm" href="#top"><i></i>SitePlumb</a>
   <a class="n" href="#house">The house</a><a class="n" href="#who">Who sees what</a><a class="n" href="#price">Price</a><a class="n in" href="/app/">Sign in</a>
@@ -309,6 +319,7 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   <div class="under">
     <p class="lead">SitePlumb is one live book for each house. The choices, the crews, the photos and the money, kept on your phone and shared with the right people.</p>
     <div class="act hero-cta"><a class="btn" href="/app/?demo=1">Open the example build</a><a class="lk" href="mailto:hello@siteplumb.com?subject=Setup%20call">Email me to set up a call</a></div>
+    <p class="first">First house free. Then $99 a month per company.</p>
   </div></div>
   <div class="plate">
     <div class="draw day"><div class="sheet">
@@ -816,7 +827,7 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
 <path class="pe0" d="M223.7 505.2C223.1 504.7 222.8 503.5 222.6 502.6C222.4 501.7 222.4 500.6 222.6 499.8C222.8 499 223.4 498.1 224 497.6C224.6 497.1 225.5 497 226.2 497C226.9 497 227.7 497.2 228.3 497.7C228.9 498.2 229.4 499 229.6 499.8C229.8 500.6 229.7 501.7 229.5 502.6C229.3 503.5 229 504.7 228.4 505.2C227.8 505.7 226.8 505.6 226 505.6C225.2 505.6 224.3 505.7 223.7 505.2Z"/>
 </g></g>
 <path class="grade" d="M-900 540H2400"/>
-<g class="dims"><path class="dimf" d="M60 566h48v4h-48ZM156 566h96v4h-96Z"/><path class="dim" d="M60 566h192v4h-192Z"/><text class="dimt" text-anchor="middle" x="60" y="583">0</text><text class="dimt" text-anchor="middle" x="108" y="583">4'</text><text class="dimt" text-anchor="middle" x="156" y="583">8'</text><text class="dimt" text-anchor="middle" x="252" y="583">16'</text><path class="dim" d="M350 558v20M346.5 575.5l7 -7M674 558v20M670.5 575.5l7 -7M1106 558v20M1102.5 575.5l7 -7M342 572H1114"/><text class="dimt" text-anchor="middle" x="512" y="567">27'-0&quot;</text><text class="dimt" text-anchor="middle" x="890" y="567">36'-0&quot;</text><path class="dim" d="M572 144H1242" stroke-dasharray="7 4"/><path class="dim" d="M1246 144H1336M1246.5 144a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M1251 137.5v13M1246 277H1336M1246.5 277a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M1251 270.5v13M1246 385H1336M1246.5 385a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M1251 378.5v13M1246 519H1336M1246.5 519a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M1251 512.5v13M1246 540H1336M1246.5 540a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M1251 533.5v13"/><path class="dimf" d="M1251 144v-4.5a4.5 4.5 0 0 1 4.5 4.5ZM1251 144v4.5a4.5 4.5 0 0 1 -4.5 -4.5ZM1251 277v-4.5a4.5 4.5 0 0 1 4.5 4.5ZM1251 277v4.5a4.5 4.5 0 0 1 -4.5 -4.5ZM1251 385v-4.5a4.5 4.5 0 0 1 4.5 4.5ZM1251 385v4.5a4.5 4.5 0 0 1 -4.5 -4.5ZM1251 519v-4.5a4.5 4.5 0 0 1 4.5 4.5ZM1251 519v4.5a4.5 4.5 0 0 1 -4.5 -4.5ZM1251 540v-4.5a4.5 4.5 0 0 1 4.5 4.5ZM1251 540v4.5a4.5 4.5 0 0 1 -4.5 -4.5Z"/><text class="dimt" x="1260" y="139.5">T.O. RIDGE</text><text class="dimt" x="1260" y="155.5">33'-0&quot;</text><text class="dimt" x="1260" y="272.5">2ND FL PLATE</text><text class="dimt" x="1260" y="288.5">21'-11&quot;</text><text class="dimt" x="1260" y="380.5">2ND FL</text><text class="dimt" x="1260" y="396.5">12'-11&quot;</text><text class="dimt" x="1260" y="514.5">1ST FL&#160; 1'-9&quot;</text><text class="dimt" x="1260" y="551.5">GRADE&#160; 0'-0&quot;</text></g>
+<g class="dims"><path class="dimf" d="M60 566h48v4h-48ZM156 566h96v4h-96Z"/><path class="dim" d="M60 566h192v4h-192Z"/><text class="dimt" text-anchor="middle" x="60" y="583">0</text><text class="dimt" text-anchor="middle" x="108" y="583">4'</text><text class="dimt" text-anchor="middle" x="156" y="583">8'</text><text class="dimt" text-anchor="middle" x="252" y="583">16'</text><path class="dim" d="M350 558v20M346.5 575.5l7 -7M674 558v20M670.5 575.5l7 -7M1106 558v20M1102.5 575.5l7 -7M342 572H1114"/><text class="dimt" text-anchor="middle" x="512" y="567">27'-0&quot;</text><text class="dimt" text-anchor="middle" x="890" y="567">36'-0&quot;</text><path class="dim" d="M572 144H1242" stroke-dasharray="7 4"/><path class="dim" d="M1246 144H1336M1246.5 144a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M1251 137.5v13M1246 277H1336M1246.5 277a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M1251 270.5v13M1246 385H1336M1246.5 385a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M1251 378.5v13M1246 519H1336M1246.5 519a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M1251 512.5v13M1246 540H1336M1246.5 540a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0M1251 533.5v13"/><path class="dimf" d="M1251 144v-4.5a4.5 4.5 0 0 1 4.5 4.5ZM1251 144v4.5a4.5 4.5 0 0 1 -4.5 -4.5ZM1251 277v-4.5a4.5 4.5 0 0 1 4.5 4.5ZM1251 277v4.5a4.5 4.5 0 0 1 -4.5 -4.5ZM1251 385v-4.5a4.5 4.5 0 0 1 4.5 4.5ZM1251 385v4.5a4.5 4.5 0 0 1 -4.5 -4.5ZM1251 519v-4.5a4.5 4.5 0 0 1 4.5 4.5ZM1251 519v4.5a4.5 4.5 0 0 1 -4.5 -4.5ZM1251 540v-4.5a4.5 4.5 0 0 1 4.5 4.5ZM1251 540v4.5a4.5 4.5 0 0 1 -4.5 -4.5Z"/><text class="dimt" x="1260" y="139.5">T.O. RIDGE</text><text class="dimt" x="1260" y="155.5">33'-0&quot;</text><text class="dimt" x="1260" y="272.5">2ND FL PLATE</text><text class="dimt" x="1260" y="288.5">21'-11&quot;</text><text class="dimt" x="1260" y="380.5">2ND FL</text><text class="dimt" x="1260" y="396.5">12'-11&quot;</text><text class="dimt" x="1260" y="514.5">1ST FL&#160; 1'-9&quot;</text><text class="dimt" x="1260" y="531.5">GRADE&#160; 0'-0&quot;</text></g>
 </svg>
 <button class="pin" type="button" data-id="w" style="left:41.34%;top:42.64%" aria-pressed="true" aria-label="1 Windows"><span>1</span></button>
 <button class="pin" type="button" data-id="r" style="left:66.04%;top:53.90%" aria-pressed="false" aria-label="2 Porch roof"><span>2</span></button>
@@ -860,13 +871,13 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   <div class="top"><h2 class="dsp rv">The house keeps its own diary.</h2><p class="lead rv">Pick a label, say a few words, tap Send. The note files itself to the right house and the right day. Share it, and your homeowner sees the progress that evening.</p></div>
   <div class="bk">
     <ul class="dia">
-      <li><div class="w">Today</div><div class="e">Plumber and electrician on site. HVAC trunk lines roughed, waste lines set. Framing and rough-in inspection requested. Overcast, 64°.<small>Shared with homeowner</small></div></li>
+      <li><div class="w">Today</div><div class="e">Plumber and electrician on site. HVAC trunk lines roughed, waste lines set. Framing and rough-in inspection requested.<small>Shared with homeowner</small></div></li>
       <li><div class="w" data-when="-2" data-as="day">Tue, Dec 22</div><div class="e">HVAC trunk and stair beam conflict found. Coordinating the drop with the framer. South elevation windows installed.</div></li>
-      <li><div class="w" data-when="-4" data-as="day">Fri, Dec 18</div><div class="e">Roof dried-in, exterior doors hung. House is weather-tight.</div></li>
+      <li><div class="w" data-when="-4" data-as="day">Fri, Dec 18</div><div class="e">Roof dried-in, exterior doors hung.</div></li>
       <li><div class="w" data-when="-7" data-as="day">Tue, Dec 15</div><div class="e">Framing topped out, trusses set and braced. Crane day went smooth.</div></li>
       <li><div class="w">No signal? <small>Keep going.</small></div><div class="e">Notes, photos and dates save to the phone first and send when the signal comes back. Invoices and approvals wait for a connection.</div></li>
     </ul>
-    <div class="ph"><div class="phone " style="--h:44em" role="group" aria-label="Field Notes on a phone"><div class="ap scr"><div class="bar" aria-hidden="true"><span>2:14</span><i></i></div><div class="bd"><div class="st t">Field Notes</div><div class="t" style="text-align:center;font-size:1.02em;margin-top:-.5em">288 Calderwood Ln</div><div class="lbl">House log</div><div class="grid2"><span class="opt on">Note</span><span class="opt">Decision</span></div><div class="lbl">Open items</div><div class="grid3"><span class="opt">Leak</span><span class="opt">Damage</span><span class="opt">Punch</span></div><div class="lbl">Note · optional</div><div class="cd" style="padding:.8em .9em;font-size:.95em;min-height:5.2em">South windows are in. Trim starts Thursday.</div><div class="cd" style="aspect-ratio:1.9;border-radius:1em"><svg class="day" viewBox="466 402 176 93" style="width:100%;height:100%;display:block" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#elev"/></svg></div></div><div class="ft"><div class="grid2"><span class="bt">Cancel</span><span class="bt k">Send</span></div></div></div></div></div>
+    <div class="ph"><div class="phone " style="--h:44em" role="group" aria-label="Field Notes on a phone"><div class="ap scr"><div class="bar" aria-hidden="true"><span>2:14</span><i></i></div><div class="bd"><div class="st t">Field Notes</div><div class="t" style="text-align:center;font-size:1.02em;margin-top:-.5em">288 Calderwood Ln</div><div class="lbl">House log</div><div class="grid2"><span class="opt on">Note</span><span class="opt">Decision</span></div><div class="lbl">Open items</div><div class="grid3"><span class="opt">Leak</span><span class="opt">Damage</span><span class="opt">Punch</span></div><div class="lbl">Note · optional</div><div class="cd" style="padding:.8em .9em;font-size:.95em;min-height:5.2em">South windows are in. Flashing done, ready to look at.</div><div class="cd" style="aspect-ratio:1.9;border-radius:1em"><svg class="day" viewBox="466 402 176 93" style="width:100%;height:100%;display:block" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#elev"/></svg></div></div><div class="ft"><div class="grid2"><span class="bt">Cancel</span><span class="bt k">Send</span></div></div></div></div></div>
   </div>
 </section>
 
@@ -935,7 +946,7 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
 </section>
 
 <section class="eve night">
-  <div class="t"><h2 class="dsp">Go home.<br>The house is in the book.</h2><div class="act"><a class="btn" href="/app/?demo=1">Open the example build</a><a class="lk" href="mailto:hello@siteplumb.com?subject=Setup%20call">hello@siteplumb.com</a></div></div>
+  <div class="t"><h2 class="dsp">Go home.<br>The house is <br class="sm">in the book.</h2><div class="act"><a class="btn" href="/app/?demo=1">Open the example build</a><a class="lk" href="mailto:hello@siteplumb.com?subject=Setup%20call">hello@siteplumb.com</a></div></div>
   <div class="draw"><div class="sheet"><svg viewBox="0 126 1340 416" aria-hidden="true"><use href="#elev"/><path class="grade" d="M-900 540H2400"/></svg></div></div>
   <div class="gr"></div>
 </section>
