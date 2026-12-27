@@ -10,6 +10,8 @@ name: Claude notify
 #     A draft whose checks pass sends no phone push (12/16); the coordinator wakes are unchanged.
 #   - a check workflow completed on a claude/ branch: "Ready to approve" or "Checks failed", once per commit
 #     and verdict (a marker comment on the pull request, written only after the push was accepted).
+#   - a check workflow completed on a fix/ branch: once the checks reach pass or fail, the coordinator is woken with the
+#     pull request number, title and verdict only, once per commit and verdict. No phone push.
 #   - "Claude auto-merge" completed: "Merged" (low).
 #   - hourly (Peter chose hourly on 12/15): catches only what the paths above missed, plus runs queued or
 #     running too long and checks that never started or are stuck. One low "all quiet" line at 6 AM Detroit.
@@ -69,13 +71,13 @@ concurrency:
 
 jobs:
   notify:
-    # Main only. For workflow_run: a Claude workflow, or a check on a claude/ branch in this repository (never a
-    # fork). Written as not(workflow_run and neither), so the main gate is joined with && only. A Claude run name is
+    # Main only. For workflow_run: a Claude workflow, or a check on a claude/ or fix/ branch in this repository (never a
+    # fork). Written as not(workflow_run and none of these), so the main gate is joined with && only. A Claude run name is
     # matched by its start, not exactly: a label makes it "Claude run <label>" and the queue's run name is "Claude queue <event>"
     # (12/16: labeled runs were skipped here, so a failed one woke nobody). scripts/workflowGuard.test.js starts the event.
     # An auto-merge run that did not end in success (skipped, replaced, failed) starts nothing: claudeNotify.js returns at once for it
     # ("auto-merge did not run to the end"), and that was 642 of 2,295 notifier jobs in 7.7 days (docs/audits/2026-12-25-compute-and-wait-wins.md, win 5).
-    if: github.ref == 'refs/heads/main' && !(github.event_name == 'workflow_run' && !startsWith(github.event.workflow_run.name, 'Claude run') && !startsWith(github.event.workflow_run.name, 'Claude issue') && !startsWith(github.event.workflow_run.name, 'Claude queue') && github.event.workflow_run.name != 'Claude auto-merge' && !(startsWith(github.event.workflow_run.head_branch, 'claude/') && github.event.workflow_run.head_repository.full_name == github.repository)) && !(github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Claude auto-merge' && github.event.workflow_run.conclusion != 'success')
+    if: github.ref == 'refs/heads/main' && !(github.event_name == 'workflow_run' && !startsWith(github.event.workflow_run.name, 'Claude run') && !startsWith(github.event.workflow_run.name, 'Claude issue') && !startsWith(github.event.workflow_run.name, 'Claude queue') && github.event.workflow_run.name != 'Claude auto-merge' && !(startsWith(github.event.workflow_run.head_branch, 'claude/') && github.event.workflow_run.head_repository.full_name == github.repository) && !(startsWith(github.event.workflow_run.head_branch, 'fix/') && github.event.workflow_run.head_repository.full_name == github.repository)) && !(github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Claude auto-merge' && github.event.workflow_run.conclusion != 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
