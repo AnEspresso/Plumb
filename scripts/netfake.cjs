@@ -16,10 +16,16 @@
    when the signal returns. A record change that waited arrives as the server has it THEN, as house docs already did: the
    SDK never hands a listener an older copy after a newer write, so a queued write that landed first is all it sees.
    A delete follows the same network as a save: plain, it waits in the outbox; in a transaction it goes now or not at all.
+   12/27: a transaction commits only over the copies it read, as in the SDK: a record that changed since is read again (the
+   function runs again, five tries at most). F.silent=false without F.online() is a signal that came back after a request was
+   lost: that request stays in F.hung, never answered, and new ones are.
    S5 (audit 2026-12-25): F.phone opens a closed phone's sync notes through Sync._loadBase, from its saved copy. */
 module.exports = `(function(){
   var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;},serverTimestamp:function(){return 'SERVER_TS';}}}};   /* C4: a selection OK's proof carries the server time */
   var F=window.__F={srv:{},writes:[],L:[],uid:null,net:true,held:[],hung:[],silent:false,lostAck:0,dup:0,rules:'new',refusals:[]};
+  /* 12/27: closing the app (F.park) ends its long waits, as on a real phone. Before, the 20 second limit or the 8 second retry
+     of a phone already closed ran out later and pushed on whichever phone was open by then. */
+  F.timers=[];var realSet=window.setTimeout;window.setTimeout=function(f,ms){var t=realSet.apply(window,arguments);if(ms>=5000)F.timers.push(t);return t;};
   var cl=function(x){return x===undefined?undefined:JSON.parse(JSON.stringify(x));};
   var isObj=function(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&x!==DEL;};
   var strip=function(o){var r={};Object.keys(o).forEach(function(k){if(o[k]===DEL)return;r[k]=isObj(o[k])?strip(o[k]):cl(o[k]);});return r;};
@@ -94,7 +100,8 @@ module.exports = `(function(){
     if(F.lostAck>0){F.lostAck--;w.lostAck=true;return rej({code:'unavailable',message:'ack lost'});}
     res();};
   /* C4: a transaction's write goes now or not at all: never into the outbox */
-  var sendTx=function(path,sid,sub,id,d,o){return new Promise(function(res,rej){var go=function(){F._tx=true;try{apply(path,sid,sub,id,d,o,res,rej);}finally{F._tx=false;}};
+  var MOVED={code:'aborted',message:'changed since it was read'};
+  var sendTx=function(path,sid,sub,id,d,o,same){return new Promise(function(res,rej){var go=function(){if(same&&!same())return rej(MOVED);F._tx=true;try{apply(path,sid,sub,id,d,o,res,rej);}finally{F._tx=false;}};
     if(!F.net)return rej({code:'unavailable',message:'the client is offline'});if(F.silent){F.hung.push(go);return;}go();});};
   /* signal back: what the server changed meanwhile arrives first (the listeners), then the writes this phone queued */
   /* 2.580.0 pass 2: like the SDK, a house-list listener hears "from cache only" when the server is lost, and "from the server"
@@ -115,18 +122,23 @@ module.exports = `(function(){
     get:function(){if(!F.net)return Promise.reject({code:'unavailable'});var rd=function(){var v=sub?(F.site(sid).colls[sub]||{})[id]:F.site(sid).doc;return ds(id||sid,v||null);};
       if(F.silent)return new Promise(function(res){F.hung.push(function(){res(rd());});});return Promise.resolve(rd());},
     set:function(d,o){return send(path,sid,sub,id,d,o);},
-    _txSet:function(d,o){return sendTx(path,sid,sub,id,d,o);},
+    _now:function(){return JSON.stringify((sub?(F.site(sid).colls[sub]||{})[id]:F.site(sid).doc)||null);},
+    _txSet:function(d,o,same){return sendTx(path,sid,sub,id,d,o,same);},
     update:function(d){return send(path,sid,sub,id,d,{merge:true});},
     delete:function(){return new Promise(function(res,rej){var go=function(){drop(path,sid,sub,id,res,rej);};if(!F.net||F.silent){F.held.push(go);return;}go();});},
-    _txDel:function(){return new Promise(function(res,rej){var go=function(){F._tx=true;try{drop(path,sid,sub,id,res,rej);}finally{F._tx=false;}};
+    _txDel:function(same){return new Promise(function(res,rej){var go=function(){if(same&&!same())return rej(MOVED);F._tx=true;try{drop(path,sid,sub,id,res,rej);}finally{F._tx=false;}};
       if(!F.net)return rej({code:'unavailable',message:'the client is offline'});if(F.silent){F.hung.push(go);return;}go();});},
     collection:function(s2){return collRef(sid,s2);}};};
   var collRef=function(sid,sub){var C={where:function(f,op,v){var C2=Object.assign({},C);C2.where=function(){return C2;};C2.onSnapshot=function(o,h){return listen(sid+'/'+sub,sid,sub,o,h,[f,op,v]);};return C2;},
     onSnapshot:function(o,h){return listen(sid+'/'+sub,sid,sub,o,h);},doc:function(id){return docRef(sid,sub,String(id));}};return C;};
-  F.db={runTransaction:function(fn){var ps=[];var tx={get:function(r){return r.get();},set:function(r,d,o){ps.push(function(){return r._txSet?r._txSet(d,o):r.set(d,o);});return tx;},delete:function(r){ps.push(function(){return r._txDel?r._txDel():r.delete();});return tx;}};
+  F.db={runTransaction:function(fn,left){var ps=[],read=[],same=function(){return read.every(function(x){return x[0]._now()===x[1];});};
+      /* only the first write looks: the ones after it land with it */
+      var tx={get:function(r){return r.get().then(function(s){if(r._now)read.push([r,JSON.stringify(s.data()||null)]);return s;});},
+        set:function(r,d,o){var c=ps.length?null:same;ps.push(function(){return r._txSet?r._txSet(d,o,c):r.set(d,o);});return tx;},delete:function(r){var c=ps.length?null:same;ps.push(function(){return r._txDel?r._txDel(c):r.delete();});return tx;}};
       /* all of a transaction's writes land together, so a lost ack is heard only after the last of them */
       var lost=null,one=function(f){return function(){return f().catch(function(e){if(!e||e.message!=='ack lost')throw e;lost=e;});};};
-      return Promise.resolve(fn(tx)).then(function(v){return ps.reduce(function(a,f){return a.then(one(f));},Promise.resolve()).then(function(){if(lost)throw lost;return v;});});},
+      return Promise.resolve(fn(tx)).then(function(v){return ps.reduce(function(a,f){return a.then(one(f));},Promise.resolve()).then(function(){if(lost)throw lost;return v;});})
+        .catch(function(e){if(e!==MOVED||left===0)throw e;return F.db.runTransaction(fn,(left===undefined?4:left)-1);});},
     batch:function(){var ops=[];var b={set:function(r,d,o){ops.push(function(){return r.set(d,o);});return b;},update:function(r,d){ops.push(function(){return r.update(d);});return b;},delete:function(r){ops.push(function(){return r.delete();});return b;},commit:function(){return ops.reduce(function(a,f){return a.then(f);},Promise.resolve());}};return b;},
     collection:function(n){return {where:function(){return {onSnapshot:function(o,h){return listen('sites',null,null,o,h);}};},doc:function(sid){return docRef(String(sid));}};},
     terminate:function(){return Promise.resolve();},clearPersistence:function(){return Promise.resolve();}};
@@ -134,6 +146,7 @@ module.exports = `(function(){
   F.phones={};
   F.stop=function(){F.L.forEach(function(l){l.dead=true;});F.L=[];F.waitNet=[];F.hung=[];try{(Sync.unsub||[]).forEach(function(u){try{u&&u();}catch(e){}});}catch(e){}Sync.unsub=[];};
   F.park=function(){if(!F.cur)return;var k=F.cur;try{clearTimeout(Sync._baseT);}catch(e){}
+    F.timers.splice(0).forEach(function(t){clearTimeout(t);});try{_syncBusy=false;_syncAgain=false;_stuckN=0;}catch(e){}
     var out={};(state.projects||[]).forEach(function(p){var id=String(p.id);if(Sync._shadow[id])out[id]=Sync._shadow[id];});
     F.phones[k]={state:JSON.stringify(state),base:JSON.stringify(out)};F.stop();F.cur=null;};
   F.phone=function(key,uid,sess){F.park();F.cur=key;F.uid=uid;F.writes=[];F.refusals=[];

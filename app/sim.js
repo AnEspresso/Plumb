@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.736.0 - Amounts kept from a weak signal are now in Money';
+const SIM_VERSION='2.737.0 - One stuck invoice or payment save no longer holds up later saves';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -11712,6 +11712,73 @@ await (async function(){
     t('S2 lost answer: a price that reached the server is not kept again as a note when Pat changes it next',s0.price===900&&(srv('selm','30')||{}).price===650&&(here('selections','30')||{}).price===650&&srvNotes('/^Your version/').length===0&&srvKept('/^Your version/').length===0,dbg('selm','30',srvNotes('/^Your version/')));
   });
 
+  /* ── 4a · a sent invoice and a payment give up like every other save: one that never answers does not hold the house's later saves ── */
+  t('S2 money save: the time limit is 20 seconds',J('Sync._txMs')===20000,String(J('Sync._txMs')));
+  const seedSent=()=>{seed();$7(`(function(){var c=__F.site('${SID}').colls;var st=${JSON.stringify(STAMP)};var rec=function(d){return Object.assign({data:d},st);};
+    c.inv={v2:rec({id:'v2',no:'INV-002',num:2,title:'Framing',due:'',items:[{label:'Framing',amount:1000}],total:1000,status:'sent',t:1,sentBy:'Dean Walsh',payments:[{id:'pmA',amount:100,date:'2031-05-01'}]})};
+    c.pmts={p1:rec({id:'p1',label:'Deposit',amount:500,amountC:50000,date:'2031-05-01',t:1})};return true;})()`);};
+  const LIM=1000,FREE=`!Sync._pushing['${SID}']&&!Sync._pushAgain['${SID}']`;
+  const waitFor=async(c,ms)=>{for(const end=Date.now()+ms;;await sleep(25)){if(J(c)===true)return true;if(Date.now()>=end)return false;}};
+  /* the save starts and its read ('read'), or the write after an answered read ('write'), is never answered */
+  const hang=async(label,js,stage)=>{$7(`Sync._txMs=${LIM};state.activeId='${SID}';__F.silent=true;true`);$7(js);$7(`Promise.resolve(Sync._pushOne(${P7})).catch(function(e){window.__s2Unsent=String((e&&e.code)||e);});true`);
+    let ok=await waitFor('__F.hung.length>0',900);
+    if(stage==='write'){$7('__F.hung.splice(0).forEach(function(g){g();});true');ok=ok&&await waitFor('__F.hung.length+__F.held.length>0',500);}
+    t('S2 '+label+' (setup): the save has started and waits for the server',ok&&J(`!!Sync._pushing['${SID}']`)===true);};
+  const late=async()=>{$7('__F.silent=false;__F.hung.splice(0).forEach(function(g){g();});__F.held.splice(0).forEach(function(g){g();});true');await sleep(300);};
+  const sent=path=>J(`__F.writes.filter(function(w){return w.path==='${SID}/${path}';}).map(function(w){return w.tx===true;})`);
+  const ids=v=>((v||{}).payments||[]).map(x=>x.id).join();
+  const MONEYSAVES=[
+    {n:'sent invoice',k:'I',sub:'inv',id:'v2',js:`(function(){var v=${P7}.invoices.find(function(x){return x.id==='v2';});v.payments.push({id:'pmD',amount:200,date:'2031-05-02'});persist();return true;})()`,
+      kept:()=>ids(here('invoices','v2'))==='pmA,pmD',went:s=>ids(s)==='pmA,pmD'&&s.total===1000,pat:"r.payments.push({id:'pmP',amount:50,date:'2031-05-03'});",pats:s=>ids(s)==='pmA,pmP',end:s=>ids(s)==='pmA,pmP,pmD',endWrites:1},
+    {n:'payment void',k:'P',sub:'pmts',id:'p1',js:"Data.voidPayment('p1','Dean: typed twice');true",
+      kept:()=>(here('payments','p1')||{}).voidReason==='Dean: typed twice',went:s=>s.voidReason==='Dean: typed twice'&&s.amountC===50000,pat:"r.voidedAt=5;r.voidReason='Pat: check bounced';r.voidedBy='Pat';",pats:s=>s.voidReason==='Pat: check bounced'&&s.voidedAt===5,
+      end:s=>s.voidReason==='Pat: check bounced'&&s.voidedAt===5,endWrites:0}];   /* a payment is voided once: the first void on the server stays */
+  for(const m of MONEYSAVES)for(const stage of ['read','write']){
+    const path=m.sub+'/'+m.id,at=()=>srv(m.sub,m.id)||{};
+    const info=()=>JSON.stringify({srv:at(),sent:sent(path),st:J(`{pushing:!!Sync._pushing['${SID}'],unsent:Sync.unsentHouses(),held:__F.held.length,hung:__F.hung.length}`),refused:refused()});
+    await run(m.n+', '+stage+' never answered, signal back',async()=>{
+      const L=m.n+', its '+stage+' never answered and the signal came back';
+      seedSent();await phone('deanH1'+m.k+stage);await hang(L,m.js,stage);
+      $7('__F.silent=false;true');   /* signal: new requests are answered, the lost one never is */
+      $7(`Data.addItem({id:noteNewId(${P7}),cap:'gate is locked, call first',area:'Whole House',crew:'',issue:false,t:Date.now(),day:0});true`);
+      const went=await waitFor(`Object.values(__F.site('${SID}').colls.items).some(function(d){return d.data.cap==='gate is locked, call first';})`,LIM+5000);
+      t('S2 '+L+': a Field Note added after it is on the server within 5 seconds of the time limit (25 seconds from the start)',went,info());
+      await settle();await push();
+      t('S2 '+L+': the '+m.n+' goes up too, once, in a transaction',m.went(at())&&JSON.stringify(sent(path))==='[true]'&&J(FREE)===true&&J('Sync.unsentHouses().length')===0&&refused()===0,info());
+      await late();await settle();await push();
+      t('S2 '+L+': the late answer to the dropped try changes nothing',m.went(at())&&sent(path).length===1&&refused()===0,info());
+    });
+    await run(m.n+', '+stage+' never answered, no signal',async()=>{
+      const L=m.n+', its '+stage+' never answered';
+      seedSent();await phone('deanH2'+m.k+stage);await hang(L,m.js,stage);
+      const free=await waitFor(FREE,2*LIM+1500),st=J(`{unsent:Sync.unsentHouses().indexOf('${SID}')>=0,held:__F.held.length}`);
+      t('S2 '+L+': it gives up: the house is free for the next save and counts as unsent, the edit is still on the phone, and nothing waits in Firestore’s own queue',free&&st.unsent===true&&st.held===0&&m.kept()&&sent(path).length===0,info());
+      theirs(m.sub,m.id,m.pat);await late();
+      t('S2 '+L+': the late answer to the dropped try writes nothing over Pat’s newer copy',m.pats(at())&&sent(path).length===0,info());
+      $7('__F.online();true');await sleep(300);await settle();await push();await sleep(300);await push();
+      t('S2 '+L+': the next save keeps Pat’s change and Dean’s: each payment is there once, and a void stays as it was made first',m.end(at())&&m.end(here(m.sub==='inv'?'invoices':'payments',m.id)||{})&&sent(path).length===m.endWrites&&J('Sync.unsentHouses().length')===0&&refused()===0,info());
+    });
+    if(stage==='write')await run(m.n+', its write lands late',async()=>{
+      const L=m.n+', only the answer to its write was lost';
+      seedSent();await phone('deanH3'+m.k);await hang(L,m.js,stage);const free=await waitFor(FREE,2*LIM+1500);
+      await late();const n=sent(path).length;$7('__F.online();true');await settle();await push();await push();
+      t('S2 '+L+': the next save finds it there and adds nothing twice',free&&n===1&&m.went(at())&&(m.sub==='inv'||sent(path).length===1)&&J('Sync.unsentHouses().length')===0&&refused()===0,info());
+    });
+  }
+  $7('Sync._txMs=20000;true');
+  await run('money save, read refused',async()=>{
+    /* a sent invoice or a payment whose copy the rules will not show this person is refused, never written without looking */
+    seedSent();await phone('deanH4');
+    const r=JSON.parse(await w7.$eval(`(function(){var db=Sync.db,n=0,no=function(){return Promise.reject({code:'permission-denied'});},p=JSON.parse(JSON.stringify(${P7}));
+      var ref={get:no,set:function(){n++;return Promise.resolve();}};var c=function(){return {doc:function(){return Object.assign({collection:c},ref);}};};
+      Sync.db={collection:c,runTransaction:function(f){return Promise.resolve(f({get:no,set:function(){n++;}}));}};
+      p.payments[0].voidedAt=9;p.payments[0].voidReason='x';var out=[],code=function(e){out.push(e&&e.code);},sh=JSON.parse(JSON.stringify(Sync._shadow['${SID}']));
+      return Sync._invMergeWrite(p,ref,p.invoices[0]).then(function(){out.push('saved');},code)
+        .then(function(){return Sync._pmtPush(p,'${SID}',sh,{kind:'set',sub:'pmts',id:'p1',data:p.payments[0]});}).then(function(){out.push('saved');},code)
+        .then(function(){Sync.db=db;return JSON.stringify({out:out,n:n});});})()`));
+    t('S2 money save: a read the rules refuse is a refusal for a sent invoice and a payment, and nothing is written',JSON.stringify(r)==='{"out":["permission-denied","permission-denied"],"n":0}',JSON.stringify(r));
+  });
+
   /* deletes: one goes only when the server's copy is what this phone last saw */
   const DELS=[
     ['draft invoice',`${P7}.invoices=${P7}.invoices.filter(function(x){return x.id!=='v1';});persist();true`,'inv','v1',"r.items=[{label:'Cabinets',amount:650}];r.total=650;",s=>s.total===650,'invoices','/^Your version: Draft invoice Cabinet deposit, deleted/',true],
@@ -11845,7 +11912,10 @@ await (async function(){
   const po=$7('String(Sync._pushOne)');
   t('S2 lever: Sync._pushOne makes no write of its own: every save and delete goes through Sync._txSave (a sent invoice through _invMergeWrite, a payment through _pmtPush)',
     /_txSave\(/.test(po)&&!/\.(set|update|delete|commit)\(/.test(po),(po.match(/.{0,60}\.(set|update|delete|commit)\(.{0,30}/g)||[]).join(' | '));
-  t('S2 lever: a save that reads the server first is a transaction with a time limit (Sync._txSave), and the money save that already merged in one (invoices) still does',/runTransaction/.test($7('String(Sync._txSave)'))&&/_txMs/.test($7('String(Sync._txSave)'))&&/runTransaction/.test($7('String(Sync._invMergeWrite)')));
+  t('S2 lever: a save that reads the server first is a transaction with a time limit (Sync._txSave)',/runTransaction/.test($7('String(Sync._txSave)'))&&/_txMs/.test($7('String(Sync._txSave)')));
+  /* a sent invoice and a payment read the server and write to it only through Sync._txSave: no call of their own that could wait for good */
+  for(const f of ['_invMergeWrite','_pmtPush']){const src=$7(`String(Sync.${f})`).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g,''),own=src.match(/.{0,60}(runTransaction|\.batch\(|\.(get|set|update|delete|commit|add|onSnapshot)\().{0,30}/g)||[];
+    t('S2 lever: Sync.'+f+' makes no server call of its own, so none is without the time limit: it goes through Sync._txSave',/await this\._txSave\(/.test(src)&&!own.length,own.join(' | '));}
 })();
 
 /* ════ S8: losing the sign-in during a save keeps the unsent edits (audit 2026-12-25) ════ */
