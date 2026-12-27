@@ -1839,6 +1839,18 @@ async function main() {
   await INV('orgs teammate: DENIED rewriting the whole record (set)', setDoc(doc(db.builder2, 'orgs/orgO'), { id: 'orgO', owner: U.builder, members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, prefs: { a: 3, devGrants: [{ h: 'hx', email: 'tester@x.com' }], _prov: { by: 'Pat PM', approved: false } }, teamInvites: [], extra: 1 }), false);
   await INV('orgs owner: the owner approves the setup', updateDoc(doc(db.builder, 'orgs/orgO'), { prefs: { a: 3, devGrants: [{ h: 'hx', email: 'tester@x.com' }], _prov: { by: 'Pat PM', approved: true, approvedBy: 'Dean' } } }), true);
   await INV('orgs: a stranger still DENIED', updateDoc(doc(db.stranger, 'orgs/orgO'), { teamInvites: [] }), false);
+  // company Money (moneyCo) is the owner's alone; these are the app's own writes (Org.sendMoney and Org.push)
+  await INV('orgs Money: DENIED to a teammate giving it to themselves', updateDoc(doc(db.builder2, 'orgs/orgO'), { ['moneyCo.' + U.builder2]: true }), false);
+  await INV('orgs Money: the owner gives it to a teammate', updateDoc(doc(db.builder, 'orgs/orgO'), { ['moneyCo.' + U.builder2]: true }), true);
+  await INV('orgs Money: the owner turns it off', updateDoc(doc(db.builder, 'orgs/orgO'), { ['moneyCo.' + U.builder2]: false }), true);
+  await INV('orgs Money: DENIED to a teammate turning it back on', updateDoc(doc(db.builder2, 'orgs/orgO'), { ['moneyCo.' + U.builder2]: true }), false);
+  await INV('orgs Money: DENIED to a teammate sending it along with a team invite change', updateDoc(doc(db.builder2, 'orgs/orgO'), { teamInvites: [], moneyCo: { [U.builder2]: true } }), false);
+  await INV('orgs Money: DENIED to a teammate taking the field off', updateDoc(doc(db.builder2, 'orgs/orgO'), { moneyCo: deleteField() }), false);
+  await INV('orgs Money: DENIED to someone outside the company', updateDoc(doc(db.stranger, 'orgs/orgO'), { ['moneyCo.' + U.stranger]: true }), false);
+  await INV('orgs Money: a teammate still changes the team invite list with Money on the record', updateDoc(doc(db.builder2, 'orgs/orgO'), { teamInvites: [{ code: 'T1', status: 'open' }] }), true);
+  const orgSave = { id: 'orgO', owner: U.builder, members: { [U.builder]: 'builder', [U.builder2]: 'builder' }, prefs: { a: 3, devGrants: [{ h: 'hx', email: 'tester@x.com' }] }, teamInvites: [], updatedAt: 7, updatedBy: 'devB' };
+  await INV('orgs Money: the owner saves the rest of the record (only its own fields)', setDoc(doc(db.builder, 'orgs/orgO'), orgSave, { mergeFields: Object.keys(orgSave) }), true);
+  await INV('orgs Money: ... and what the owner picked is still there', getDoc(doc(db.builder, 'orgs/orgO')).then((d) => { if ((d.data().moneyCo || {})[U.builder2] !== false) throw new Error('moneyCo lost: ' + JSON.stringify(d.data())); }), true);
   // a record from before owners
   await INV('orgs claim: a teammate on a record with no owner may change the team invite list', updateDoc(doc(db.builder2, 'orgs/orgL'), { teamInvites: [{ code: 'T2', status: 'open' }] }), true);
   await INV('orgs claim: DENIED to a builder who is not the owner of the house it names', updateDoc(doc(db.builder2, 'orgs/orgL'), { owner: U.builder2, ownerSite: 'liveOrgH' }), false);

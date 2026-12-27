@@ -144,7 +144,7 @@ const COST = (id, o) => Object.assign({ id, rt: 'actual', kind: 'spent', amount:
   {
     const CO_SITE = JSON.parse(JSON.stringify(SITE)); CO_SITE.meta.org = 'O1';
     db = world(CO_SITE, { k1: COST('k1') });
-    db.store['orgs/O1'] = { owner: 'uB', members: { uB: 'builder', uPM: 'builder', uS: 'builder' } };
+    db.store['orgs/O1'] = { owner: 'uB', members: { uB: 'builder', uPM: 'builder', uS: 'builder' }, moneyCo: { uPM: true } };
     db.store['qb/uB'] = { realmId: 'R-OWNER', accessToken: 'A', refreshToken: 'RT', expiresAt: Date.now() + 3600e3, env: 'sandbox', company: 'Hollis Homes LLC' };
     const asked = []; q = fakeQbo(); q.qbo.freshTokens = async (d, key) => { asked.push(key); const t = d.store['qb/' + key]; return t ? { realmId: t.realmId, accessToken: t.accessToken } : null; };
     r = await X.exportCosts(db, 'uPM', 's1', { qbo: q.qbo });
