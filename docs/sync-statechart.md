@@ -31,7 +31,9 @@ stateDiagram-v2
     Clean --> Dirty: edited on this phone (differs from the sync base)
     Dirty --> Clean: pushed and acked
     Dirty --> Conflicted: the pull brings a different server copy of a record this phone changed
-    Conflicted --> Dirty: keep-both, the server's copy stays and this phone's is kept (a "Your version" note, or both day-log texts with the writer's name)
+    Conflicted --> Dirty: keep-both, the server's copy stays and this phone's is kept (a "Your version" note, amounts included, or both day-log texts with the writer's name)
+    Dirty --> Clean: deleted on this phone, and the server's copy is what this phone last saw
+    Dirty --> Conflicted: deleted on this phone, and another phone changed it since (the record comes back, with a note)
     Clean --> Clean: the pull brings another phone's change
 ```
 
@@ -39,7 +41,7 @@ stateDiagram-v2
 
 | Promise | What it means for a builder |
 |---|---|
-| (a) No edit is lost | Two phones change the same note or day log with no signal: both changes stay. The server's comes first, and the other is kept with the writer's name. |
+| (a) No edit is lost | Two phones change the same note or day log with no signal: both changes stay. The server's comes first, and the other is kept with the writer's name. The same goes for an amount: a draft invoice, a selection's price or a payment stage. A delete goes only if nobody changed the record since. |
 | (b) A replayed save gives the same result | A save the server got twice, or got without the phone hearing back, ends the same as a save that went through once. |
 | (c) Every house with unsent work goes up on reconnect | When the signal returns, the server ends up holding what the phone holds, for every house. |
 | (d) A cleared field clears on every phone | A stage window that was cleared is gone from the server and from every phone, and no phone brings it back. |

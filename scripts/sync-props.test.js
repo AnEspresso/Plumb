@@ -7,7 +7,8 @@
    Firestore with a network (scripts/netfake.cjs), and checks four promises after every sequence:
 
      (a) no edit is lost: every edit nobody knowingly replaced is on the server at the end, as the record itself or as a
-         keep-both copy, and a merged day log names the person who wrote the merged part;
+         keep-both copy, and a merged day log names the person who wrote the merged part. A delete goes unless another
+         phone changed the record since; then the record stays and a note says so;
      (b) replaying a write gives the same result: the same sequence with lost acks and writes delivered twice ends with
          the same server records as the sequence without them;
      (c) every house with unsent work is pushed on reconnect: after a phone gets its signal back, the server holds what
@@ -16,6 +17,8 @@
          phone have no window (and, generally, every phone ends up agreeing with the server).
 
    The commands: edit a note, add a note, write the day's log (replace or add to it), set or clear the framing window,
+   change an amount (a draft invoice's total, a selection's price, what a homeowner picked against an allowance, a payment
+   stage) or delete one of those records,
    lose signal (or a bad signal: the phone shows bars but nothing gets through), get signal back (a normal or a slow tower,
    where queued writes land before the pull), lose the next ack, deliver the next write twice. Only one phone is open at a
    time (netfake.cjs runs one page): switching phones closes the app on one and opens it on the other, the way the sim's
@@ -44,6 +47,17 @@ const PHONES = {
   B: { uid: 'uB2', name: 'Pat', sess: { role: 'builder', name: 'Pat', auth: { uid: 'uB2' } } },
 };
 const NAMES = Object.values(PHONES).map(p => p.name);
+/* the money records, one of each on every house: how a phone changes the amount, reads it, and deletes the record (what the
+   app's own buttons run once confirmed), where the server keeps it, and what its keep-both note calls it */
+const MONEY = {
+  inv: { edit: a => `(function(){var v=p.invoices.find(function(x){return x.id==='v1';});v.items=[{label:'Cabinets',amount:${a}}];v.total=${a};persist();})()`,
+    read: "((p.invoices||[]).find(function(x){return x&&x.id==='v1';})||{}).total", del: "p.invoices=p.invoices.filter(function(x){return x.id!=='v1';});persist()", srv: ['inv', 'v1', 'total'], name: 'Draft invoice Cabinet deposit' },
+  price: { edit: a => `Data.updateSelection(30,{price:${a}},p.id)`, read: "((p.selections||[]).find(function(x){return x&&x.id===30;})||{}).price", del: 'Data.removeSelection(30)', srv: ['selm', '30', 'price'], name: 'Front door · Door hardware' },
+  item: { edit: a => `Data.updateSelection(31,{cost:${a}},p.id)`, read: "((p.selections||[]).find(function(x){return x&&x.id===31;})||{}).cost", del: 'Data.removeSelection(31)', srv: ['selmPriv', '31', 'cost'], name: 'Kitchen · Faucet' },
+  stage: { edit: a => `(function(){p.draws.find(function(x){return x.id==='d1';}).amountC=${a * 100};persist();})()`, read: "(function(d){return d?d.amountC/100:undefined;})((p.draws||[]).find(function(x){return x&&x.id==='d1';}))",
+    del: "p.draws=p.draws.filter(function(x){return x.id!=='d1';});persist()", srv: ['draws', 'd1', 'amountC'], name: 'Payment stage Foundation poured' },
+};
+const usd = n => '$' + String(n).replace(/\B(?=(\d{3})+$)/g, ',') + '.00';
 const SETTLE = 2500, RECONNECT = 30000;   /* virtual ms: a push is 650 ms after a save; the stuck guard retries every 8 s, 3 times */
 
 /* ---------- the page: one jsdom window, reused for every sequence ---------- */
@@ -71,11 +85,15 @@ async function page() {
     /* what this phone holds, and what the server holds, in the same shape */
     window.__view=function(){var out={};${JSON.stringify(HOUSES)}.forEach(function(sid){var p=__P(sid);if(!p){out[sid]=null;return;}
       out[sid]={notes:(p.items||[]).filter(Boolean).map(function(i){return {id:String(i.id),cap:String(i.cap||''),by:i.by||''};}),
-        log:((p.logs||[]).find(function(l){return l&&l.date==='${DAY}';})||{}).text||null,win:(p.schedule||{}).${STAGE}||null};});return out;};
+        log:((p.logs||[]).find(function(l){return l&&l.date==='${DAY}';})||{}).text||null,win:(p.schedule||{}).${STAGE}||null,
+        money:{${Object.keys(MONEY).map(k => k + ':(' + MONEY[k].read + ')||null').join(',')}}};});return out;};
     window.__srv=function(){var out={};${JSON.stringify(HOUSES)}.forEach(function(sid){var s=F.srv[sid];if(!s||!s.doc){out[sid]=null;return;}
       var it=s.colls.items||{},lg=(s.colls.logs||{})['${LOGKEY}'];
       out[sid]={notes:Object.keys(it).filter(function(k){return it[k]&&it[k].data;}).map(function(k){var d=it[k].data;return {id:String(k),cap:String(d.cap||''),by:d.by||''};}),
-        log:(lg&&lg.data&&lg.data.text)||null,win:((s.doc.meta||{}).schedule||{}).${STAGE}||null};});return out;};
+        log:(lg&&lg.data&&lg.data.text)||null,win:((s.doc.meta||{}).schedule||{}).${STAGE}||null,
+        money:{${Object.keys(MONEY).map(k => k + ":(function(r){return r&&r.data?r.data." + MONEY[k].srv[2] + (k === 'stage' ? '/100' : '') + "||null:null;})((s.colls." + MONEY[k].srv[0] + "||{})['" + MONEY[k].srv[1] + "'])").join(',')}},
+        /* a selection and its money go together: neither is left without the other */
+        half:['30','31'].filter(function(k){return !(s.colls.sel||{})[k]!==!(s.colls.selm||{})[k];})};});return out;};
     return true;})()`);
 }
 
@@ -87,12 +105,17 @@ function seedServer(o) {
   $(`(function(){var F=__F;F.srv={};F.phones={};F.cur=null;F.rules='new';F.net=true;F.os=undefined;F.held=[];F.lostAck=0;F.dup=0;F.refuse=null;F.waitNet=[];
     var mem={uB:'builder',uB2:'builder'};
     ${JSON.stringify(HOUSES)}.forEach(function(sid,hi){
-      var meta={id:sid,name:(hi+7)+' Prop Ln',street:(hi+7)+' Prop Ln',nextId:10,t:1,phase:'framing',subs:[],stageDone:{},members:mem,memberInfo:{uB2:{name:'Pat'}}};
+      var meta={id:sid,name:(hi+7)+' Prop Ln',street:(hi+7)+' Prop Ln',nextId:10,t:1,phase:'framing',subs:[],stageDone:{},members:mem,memberInfo:{uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}}}};
       if(hi===0)meta.schedule={${STAGE}:${JSON.stringify(WIN0)}};
       else if(${!o.bare})meta.schedule={roughin:${JSON.stringify(WIN1)}};
       F.site(sid).doc={mode:'live',id:sid,meta:meta,members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
       var it=F.site(sid).colls.items={};[1,2,3].forEach(function(i){it[i]={data:{id:i,cap:'seed note '+i,area:'Whole House',crew:'',issue:false,t:i,day:0,by:'Dean',share:false,see:[]},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};});
       F.site(sid).colls.logs={};
+      var put=function(sub,id,d){(F.site(sid).colls[sub]=F.site(sid).colls[sub]||{})[id]={data:d,updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};};
+      put('inv','v1',{id:'v1',no:'',title:'Cabinet deposit',due:'',items:[{label:'Cabinets',amount:500}],total:500,status:'draft',t:1,sentBy:'Dean',payments:[]});
+      put('sel','30',{id:30,item:'Door hardware',cat:'Hardware',room:'Front door',status:'selected',approved:false});put('selm','30',{id:30,price:500});
+      put('sel','31',{id:31,item:'Faucet',cat:'Plumbing',room:'Kitchen',status:'selected',approved:false});put('selm','31',{id:31,allowance:9000,unusedC:850000});put('selmPriv','31',{id:31,cost:500});
+      put('draws','d1',{id:'d1',order:1,title:'Foundation poured',amountC:50000,note:'',status:'open',invoiceId:null,billedAt:null,hist:[]});
       if(hi===0)F.site(sid).colls.logs['${LOGKEY}']={data:{date:'${DAY}',t:1,text:'[seed]',share:false,see:[]},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};});
     return true;})()`);
 }
@@ -126,12 +149,13 @@ async function use(R, k) {
 const localCap = (sid, n) => J(`(function(){var p=__P('${sid}');var i=p&&(p.items||[]).find(function(x){return x&&x.id===${n};});return i?String(i.cap||''):null;})()`);
 const localLog = sid => J(`(function(){var p=__P('${sid}');var l=p&&(p.logs||[]).find(function(x){return x&&x.date==='${DAY}';});return l?String(l.text||''):'';})()`);
 const localWin = sid => J(`(function(){var p=__P('${sid}');return (p&&(p.schedule||{}).${STAGE})||null;})()`);
+const localMoney = (sid, rec) => J(`(function(){var p=__P('${sid}');return p?(${MONEY[rec].read})||null:null;})()`);
 const sameView = (a, b) => JSON.stringify(normView(a)) === JSON.stringify(normView(b));
 function normView(v) {
   const o = {};
   for (const sid of HOUSES) {
     const h = v && v[sid];
-    o[sid] = h ? { notes: h.notes.map(n => n.id + '=' + n.cap).sort(), log: h.log || null, win: h.win ? [h.win.start, h.win.end] : null } : null;
+    o[sid] = h ? { notes: h.notes.map(n => n.id + '=' + n.cap).sort(), log: h.log || null, win: h.win ? [h.win.start, h.win.end] : null, money: h.money } : null;
   }
   return o;
 }
@@ -176,6 +200,14 @@ async function step(R, c) {
     const val = localWin(c.sid);
     R.edits.push({ kind: 'win', ph: c.ph, sid: c.sid, val, prev });
     await run(w, SETTLE);
+  } else if (c.t === 'amt' || c.t === 'del') {
+    await use(R, c.ph);
+    const m = MONEY[c.rec], prev = localMoney(c.sid, c.rec);
+    if (prev === null) return;   /* deleted already on this phone */
+    const val = c.t === 'amt' ? 1000 + (++R.tok) : null;
+    $(`(function(){state.activeId='${c.sid}';var p=__P('${c.sid}');${val === null ? m.del : m.edit(val)};return true;})()`);
+    R.edits.push({ kind: c.t, ph: c.ph, sid: c.sid, rec: c.rec, val, prev });
+    await run(w, c.fast ? 100 : SETTLE);
   } else if (c.t === 'off') {
     await use(R, c.ph);
     $(`__F.offline();${c.flaky ? '__F.os=true;' : ''}true`);
@@ -293,6 +325,23 @@ function checkLost(R) {
       if (!kept) out.push('(a) ' + PHONES[e.ph].name + "'s framing window " + (e.val ? 'change' : 'clear') + ' on ' + sid + ' is neither on the server nor kept as a note: server ' + JSON.stringify(sw) + ' wanted ' + JSON.stringify(e.val));
     }
   }
+  /* amounts: one nobody knowingly replaced or deleted is the record's amount, or in one keep-both note, never both. A delete
+     nobody changed the record around goes; one that did not go left its note. */
+  for (const sid of HOUSES) for (const rec of Object.keys(MONEY)) {
+    const all = R.edits.filter(e => (e.kind === 'amt' || e.kind === 'del') && e.sid === sid && e.rec === rec), now = srv[sid].money[rec], name = NOTE_COPY + MONEY[rec].name;
+    const what = MONEY[rec].name + ' on ' + sid;
+    for (const e of all.filter(x => x.kind === 'amt')) {
+      const n = srv[sid].notes.filter(x => x.cap.startsWith(name) && x.cap.includes(usd(e.val))).length, replaced = all.some(f => f !== e && f.prev === e.val);
+      if (!replaced && now !== e.val && !n) out.push('(a) ' + PHONES[e.ph].name + "'s " + usd(e.val) + ' for ' + what + ' is neither on the server nor kept as a note: the server has ' + now);
+      if (n + (now === e.val ? 1 : 0) > 1) out.push('(a) ' + usd(e.val) + ' for ' + what + ' is kept ' + n + ' times as a note' + (now === e.val ? ', and is the amount on the server' : ''));
+    }
+    for (const e of all.filter(x => x.kind === 'del')) {
+      if (now === null) continue;
+      if (!all.some(f => f.kind === 'amt' && f.ph !== e.ph)) out.push('(a) ' + PHONES[e.ph].name + ' deleted ' + what + ' and nobody else changed it, but the server still has it');
+      else if (!srv[sid].notes.some(x => x.cap.startsWith(name + ', deleted.'))) out.push('(a) ' + PHONES[e.ph].name + "'s delete of " + what + ' did not go and no note says so');
+    }
+    if (srv[sid].half.length) out.push('(a) a selection on ' + sid + ' and its amounts are not together on the server: ' + srv[sid].half);
+  }
   return out;
 }
 function checkCleared(R) {
@@ -318,25 +367,33 @@ function checkCopySigned(R) {
 /* (b): what the server ends with, without timestamps or note numbers */
 function serverShape(srv) {
   const o = {};
-  for (const sid of HOUSES) o[sid] = { notes: srv[sid].notes.map(n => n.cap + ' by ' + n.by).sort(), log: srv[sid].log, win: srv[sid].win };
+  for (const sid of HOUSES) o[sid] = { notes: srv[sid].notes.map(n => n.cap + ' by ' + n.by).sort(), log: srv[sid].log, win: srv[sid].win, money: srv[sid].money };
   return o;
 }
 
 /* ---------- the generator ---------- */
-const phone = fc.constantFrom('A', 'B'), house = fc.constantFrom(...HOUSES);
+const phone = fc.constantFrom('A', 'B'), house = fc.constantFrom(...HOUSES), money = fc.constantFrom(...Object.keys(MONEY));
 const core = fc.oneof(
   { weight: 5, arbitrary: fc.record({ t: fc.constant('note'), ph: phone, sid: house, n: fc.integer({ min: 1, max: 3 }), fast: fc.boolean() }) },
   { weight: 2, arbitrary: fc.record({ t: fc.constant('add'), ph: phone, sid: house }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('log'), ph: phone, sid: house, append: fc.boolean(), fast: fc.boolean() }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('win'), ph: phone, sid: house, day: fc.option(fc.integer({ min: 1, max: 20 }), { nil: null, freq: 3 }) }) },
+  { weight: 6, arbitrary: fc.record({ t: fc.constant('amt'), ph: phone, sid: house, rec: money, fast: fc.boolean() }) },
+  { weight: 2, arbitrary: fc.record({ t: fc.constant('del'), ph: phone, sid: house, rec: money, fast: fc.boolean() }) },
   { weight: 4, arbitrary: fc.record({ t: fc.constant('off'), ph: phone, flaky: fc.boolean() }) },
   { weight: 4, arbitrary: fc.record({ t: fc.constant('on'), ph: phone, slow: fc.boolean() }) },
 );
+/* two phones on one money record, one of them without a signal: rare by chance (four records, two houses), so it is a step of
+   its own. One phone changes or deletes the record with no signal (or a bad one), the other changes or deletes it too, and
+   the first gets its signal back. */
+const clash = fc.record({ ph: phone, sid: house, rec: money, flaky: fc.boolean(), slow: fc.boolean(), fast: fc.boolean(), mine: fc.constantFrom('amt', 'amt', 'del'), theirs: fc.constantFrom('amt', 'amt', 'amt', 'del') })
+  .map(c => clashOf(c));
+const clashOf = c => [{ t: 'off', ph: c.ph, flaky: c.flaky }, { t: c.mine, ph: c.ph, sid: c.sid, rec: c.rec, fast: c.fast }, { t: c.theirs, ph: c.ph === 'A' ? 'B' : 'A', sid: c.sid, rec: c.rec, fast: false }, { t: 'on', ph: c.ph, slow: c.slow }];
 const fault = fc.record({ at: fc.nat(), t: fc.constantFrom('lostAck', 'dup') });
 /* bare: house p2 starts with no schedule at all, so a first-ever house field is set (K1, fixed) */
-const scenario = fc.record({ cmds: fc.array(core, { minLength: 1, maxLength: 12 }), faults: fc.array(fault, { maxLength: 4 }), bare: fc.boolean() });
+const scenario = fc.record({ cmds: fc.array(fc.oneof({ weight: 9, arbitrary: core.map(c => [c]) }, { weight: 1, arbitrary: clash }), { minLength: 1, maxLength: 12 }).map(a => a.flat()), faults: fc.array(fault, { maxLength: 4 }), bare: fc.boolean() });
 const withFaults = s => { const out = s.cmds.slice(); [...s.faults].sort((a, b) => b.at - a.at).forEach(f => out.splice(f.at % (out.length + 1), 0, { t: f.t })); return out; };
-const say = c => c.t + (c.ph ? ' ' + PHONES[c.ph].name : '') + (c.sid ? ' ' + c.sid : '') + (c.n ? ' note ' + c.n : '') + (c.t === 'log' ? (c.append ? ' add' : ' replace') : '') +
+const say = c => c.t + (c.ph ? ' ' + PHONES[c.ph].name : '') + (c.sid ? ' ' + c.sid : '') + (c.n ? ' note ' + c.n : '') + (c.rec ? ' ' + MONEY[c.rec].name : '') + (c.t === 'log' ? (c.append ? ' add' : ' replace') : '') +
   (c.t === 'win' ? (c.day == null ? ' clear' : ' Jun ' + c.day) : '') + (c.flaky ? ' (bad signal)' : '') + (c.slow ? ' (slow tower)' : '') + (c.fast ? ' (closed at once)' : '');
 
 /* ---------- known failures: real app bugs these properties found on main, recorded, not fixed here ----------
@@ -355,7 +412,10 @@ const MAIN = { ackRetry: false };
    Then K2's (fixed): Pat edits note 1 and closes the app at once, Dean edits the same note. Before the fix the copy of
    one edit was signed with the note's original author, not the person who made it, so checkCopySigned broke. */
 const EXAMPLES = [{ cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [{ at: 0, t: 'lostAck' }], bare: false },
-  { cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: true }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [], bare: false }];
+  { cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: true }, { t: 'note', ph: 'A', sid: 'p1', n: 1, fast: false }], faults: [], bare: false }]
+  /* every money record, changed on one phone and deleted on the other and changed on both, around a lost signal */
+  .concat(Object.keys(MONEY).flatMap(rec => [['amt', 'amt'], ['del', 'amt'], ['amt', 'del']].map(([mine, theirs]) =>
+    ({ cmds: clashOf({ ph: 'A', sid: 'p1', rec, mine, theirs, flaky: true, slow: true, fast: false }), faults: [], bare: false }))));
 (async () => {
   const t0 = Date.now();
   await page();
@@ -367,7 +427,7 @@ const EXAMPLES = [{ cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false },
     if (!capCache.has(k)) capCache.set(k, J(`schedKeepCap({id:'x',schedule:{}},'${STAGE}',${k})`));
     return capCache.get(k);
   };
-  const stats = { n: 0, copies: 0, merged: 0, cleared: 0, slow: 0, flaky: 0 };
+  const stats = { n: 0, copies: 0, merged: 0, cleared: 0, slow: 0, flaky: 0, amounts: 0, deletes: 0, keptDel: 0 };
   /* one scenario: played with its faults (lost acks, doubled writes) and without; returns every broken promise */
   async function problems(s, opts, check) {
     const A = await play(withFaults(s), 'with faults', opts); A.keepCap = keepCap;
@@ -390,6 +450,9 @@ const EXAMPLES = [{ cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false },
     if (HOUSES.some(h => A.end.srv[h].notes.some(x => x.cap.startsWith(NOTE_COPY)))) stats.copies++;
     if (HOUSES.some(h => /\n\n/.test(A.end.srv[h].log || ''))) stats.merged++;
     if (A.edits.some(e => e.kind === 'win' && e.val === null)) stats.cleared++;
+    if (A.edits.some(e => e.kind === 'amt')) stats.amounts++;
+    if (A.edits.some(e => e.kind === 'del')) stats.deletes++;
+    if (HOUSES.some(h => A.end.srv[h].notes.some(x => x.cap.includes(', deleted.')))) stats.keptDel++;
     if (s.cmds.some(c => c.slow)) stats.slow++;
     if (s.cmds.some(c => c.flaky)) stats.flaky++;
     if (bad.length) throw new Error(bad.join('\n'));
@@ -428,7 +491,7 @@ const EXAMPLES = [{ cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false },
     process.exit(1);
   }
   console.log('sync-props: ' + stats.n + ' random sequences (seed ' + r.seed + '), each played with and without lost acks and doubled writes, kept all four promises: (a) no edit lost, (b) a replayed write gives the same result, (c) every house with unsent work is pushed on reconnect, (d) a cleared field clears on every phone.' +
-    '\n  Coverage: ' + stats.copies + ' ended with a keep-both note copy, ' + stats.merged + ' with a merged day log, ' + stats.cleared + ' cleared a window, ' + stats.slow + ' had a slow tower, ' + stats.flaky + ' had a bad signal. ' + KNOWN.length + ' known failures recorded above. ' + secs + ' s.');
+    '\n  Coverage: ' + stats.copies + ' ended with a keep-both note copy, ' + stats.merged + ' with a merged day log, ' + stats.cleared + ' cleared a window, ' + stats.amounts + ' changed an amount, ' + stats.deletes + ' deleted a money record (' + stats.keptDel + ' of them kept: another phone had changed it), ' + stats.slow + ' had a slow tower, ' + stats.flaky + ' had a bad signal. ' + KNOWN.length + ' known failures recorded above. ' + secs + ' s.');
   if (fixed) { console.log('sync-props: FAIL: ' + fixed + ' known failure(s) now pass; update KNOWN (see above).'); process.exit(1); }
   process.exit(0);
 })().catch(e => { console.error('sync-props: harness error', e); process.exit(2); });

@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.734.0 - Remove takes the crew or homeowner off the house and says so only once it is done';
+const SIM_VERSION='2.735.0 - Amounts and deletes made on a weak signal keep the newer change';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -5701,7 +5701,7 @@ await (async function(){
     state.projects.push(p);state.session={role:'client',site:'ivl1',auth:{uid:'uH'}};
     const w=path=>({get:()=>Promise.resolve({exists:true,data:()=>({})}),set:(d,o)=>{__iv.path=path;__iv.writes.push({path:path,d:JSON.parse(JSON.stringify(d)),o:o});return new Promise((res,rej)=>{__iv.pend={res:res,rej:rej};});}});
     /* P1-5: the OK is a transaction; its write is sent when the function is done, and the pending answer below is its commit */
-    const mkTx=async fn=>{const ops=[];const out=await fn({get:r=>r.get(),set:(r,d,o)=>{ops.push(()=>r.set(d,o));}});for(const op of ops)await op();return out;};
+    const mkTx=async fn=>{const ops=[];const out=await fn({get:r=>r.get(),set:(r,d,o)=>{ops.push(()=>r.set(d,o));},delete:r=>{ops.push(()=>r.delete());}});for(const op of ops)await op();return out;};
     Sync.db={collection:c=>({doc:sid=>Object.assign(w(c+'/'+sid),{collection:sub=>({doc:id=>w(c+'/'+sid+'/'+sub+'/'+id)})})}),runTransaction:mkTx};
     Object.assign(Sync,{on:true,mode:'live',deviceId:'devH',_sitesPulled:false});
     /* a phone that is in sync with the server */
@@ -6393,7 +6393,7 @@ await (async function(){
       setTimeout(function(){if(l.dead)return;var dd=path==='sites'?siteDocs():fdocs(l,collDocs(sid,sub));l.h(snap(dd.map(function(d){return {type:'added',doc:d};}),dd));},0);return function(){l.dead=true;};};
     var log=function(kind,path,d,o){var dels=[];if(d&&isObj(d.data))Object.keys(d.data).forEach(function(k){if(d.data[k]===DEL)dels.push(k);});
       F.writes.push({kind:kind,path:path,data:d?strip(d):null,dels:dels,merge:!!(o&&o.merge),uid:F.uid});};
-    F.db={runTransaction:function(fn){F.tx=(F.tx||0)+1;var ps=[];var tx={get:function(r){return r.get();},set:function(r,d,o){ps.push(function(){return r.set(d,o);});return tx;}};
+    F.db={runTransaction:function(fn){F.tx=(F.tx||0)+1;var ps=[];var tx={get:function(r){return r.get();},set:function(r,d,o){ps.push(function(){return r.set(d,o);});return tx;},delete:function(r){ps.push(function(){return r.delete();});return tx;}};
         return Promise.resolve(fn(tx)).then(function(v){return ps.reduce(function(a,f){return a.then(f);},Promise.resolve()).then(function(){return v;});});},
       collection:function(){return {
       where:function(){return {onSnapshot:function(o,h){return listen('sites',null,null,o,h);}};},
@@ -7418,7 +7418,7 @@ await (async function(){
       runTransaction:function(fn){X.txN=(X.txN||0)+1;var ops=[],hd=X.hold||0,co=false;
         var tx={get:function(r){reads.push(r.path);if(!co&&r.path.indexOf('/co/')>=0){co=true;X.coTxN=(X.coTxN||0)+1;}var go=function(){var v=store[r.path];return {exists:!!v,data:function(){return v?JSON.parse(JSON.stringify(v)):undefined;}};};
             return (hd&&r.path.indexOf('/co/')>=0)?new Promise(function(res){setTimeout(function(){res(go());},hd);}):Promise.resolve(go());},   /* the one bar is the change order's, as for its set (S2: record saves are transactions too) */
-          set:function(r,v,o){ops.push({k:'set',p:r.path,v:v,merge:!!(o&&o.merge),b:'tx'});return tx;}};
+          set:function(r,v,o){ops.push({k:'set',p:r.path,v:v,merge:!!(o&&o.merge),b:'tx'});return tx;},delete:function(r){ops.push({k:'del',p:r.path,b:'tx'});return tx;}};
         return Promise.resolve().then(function(){return fn(tx);}).then(function(out){if(ops.length)apply(ops);return out;});}};
     Sync.on=true;Sync.mode='live';Sync.uid='uB';Sync.deviceId='devB';
     state.session={role:'builder',name:'Dean Walsh',auth:{uid:'uB'}};canGate=function(){return true;};
@@ -11629,10 +11629,125 @@ await (async function(){
     t('S2 time limit: the late answer to the dropped try writes nothing; the next save keeps both',s0==='electrician booked Tuesday'&&(srv('items','3')||{}).cap==='electrician booked Tuesday'&&srvNotes('/^Your version: needs 3 new outlets/').length===1,JSON.stringify({s0,s:(srv('items','3')||{}).cap}));
   });
 
-  /* ── 4 · the lever: no record or house save in Sync._pushOne is a plain write Firestore could queue ── */
+  /* ── 4 · money records and deletes: one bar, a change here, a newer one from Pat, the app closed, then opened with signal ── */
+  const seedMoney=()=>{seed();$7(`(function(){var c=__F.site('${SID}').colls;var st=${JSON.stringify(STAMP)};var rec=function(d){return Object.assign({data:d},st);};
+    c.sel['31']=rec({id:31,item:'Faucet',cat:'Plumbing',room:'Kitchen',status:'selected',approved:false});
+    c.selm={'30':rec({id:30,price:500}),'31':rec({id:31,allowance:1000,unusedC:30000})};
+    c.selmPriv={'31':rec({id:31,cost:700,costLineId:'l1'})};
+    c.costs.l1=rec({id:'l1',rt:'line',label:'Plumbing fixtures',trade:'plumb',stage:'interior',budget:4000});
+    c.inv={v1:rec({id:'v1',no:'',title:'Cabinet deposit',due:'',items:[{label:'Cabinets',amount:500}],total:500,status:'draft',t:1,sentBy:'Dean Walsh',payments:[]})};
+    c.draws={d1:rec({id:'d1',order:1,title:'Foundation poured',amountC:2000000,note:'',status:'open',invoiceId:null,billedAt:null,hist:[]}),
+      d2:rec({id:'d2',order:2,title:'Framing done',amountC:3000000,note:'',status:'open',invoiceId:null,billedAt:null,hist:[]})};return true;})()`);};
+  /* the app is closed while its save waits, the signal returns (what waited in Firestore's queue lands), and the app is opened again.
+     Returns the server's copy before the app was opened. */
+  const reopened=async(k,sub,id)=>{$7('__F.park();true');$7('__F.online({writesFirst:true});true');await sleep(300);const s0=srv(sub,id);
+    $7(`__toasts.length=0;__F.phone(${JSON.stringify(k)},'uB',${JSON.stringify(BU)});state.activeId='${SID}';true`);await settle();await push();await sleep(300);await push();return s0;};
+  const here=(list,id)=>J(`(${P7}['${list}']||[]).find(function(x){return x&&String(x.id)==='${id}';})||null`);
+  const dbg=(sub,id,kept)=>JSON.stringify({srv:srv(sub,id),kept:(kept||[]).map(k=>k.cap),toasts:J('__toasts'),refused:refused()});
+  const onlyBuilders=k=>k.length===1&&JSON.stringify(k[0].see)==='[]';
+  const MONEYTOAST='Someone else changed this amount too. Your version is saved in Field Notes.',DELTOAST='Someone else changed what you deleted, so it was kept.';
+
+  await run('draft invoice',async()=>{
+    seedMoney();await phone('deanMI');
+    await oneBar('draft invoice',`(function(){var v=${P7}.invoices.find(function(x){return x.id==='v1';});v.items=[{label:'Cabinets',amount:900}];v.total=900;persist();return true;})()`);
+    theirs('inv','v1',"r.items=[{label:'Cabinets',amount:650}];r.total=650;");
+    const s0=await reopened('deanMI','inv','v1'),s=srv('inv','v1')||{},kept=srvNotes('/^Your version: Draft invoice Cabinet deposit/');
+    t('S2 draft invoice: Pat’s newer total stays on the server and on Dean’s phone, and Dean’s is kept once as a builders-only note with its amounts',!!s0&&s0.total===650&&s.total===650&&(here('invoices','v1')||{}).total===650
+      &&onlyBuilders(kept)&&/\$900\.00/.test(kept[0].cap)&&J('__toasts').indexOf(MONEYTOAST)>=0&&refused()===0,dbg('inv','v1',kept));
+  });
+  await run('selection price',async()=>{
+    seedMoney();await phone('deanMS');
+    await oneBar('selection price',`Data.updateSelection(30,{price:900});true`);
+    theirs('selm','30',"r.price=650;");
+    const s0=await reopened('deanMS','selm','30'),s=srv('selm','30')||{},kept=srvNotes('/^Your version: Front door · Door hardware/');
+    t('S2 selection price: Pat’s newer price stays on the server and on Dean’s phone, and Dean’s is kept once as a builders-only note with its amount',!!s0&&s0.price===650&&s.price===650&&(here('selections','30')||{}).price===650
+      &&onlyBuilders(kept)&&/\$900\.00/.test(kept[0].cap)&&J('__toasts').indexOf(MONEYTOAST)>=0&&refused()===0,dbg('selm','30',kept));
+  });
+  await run('selection item amount',async()=>{
+    seedMoney();await phone('deanMP');
+    await oneBar('selection item amount',`Data.updateSelection(31,{cost:900});true`);
+    theirs('selmPriv','31',"r.cost=650;");theirs('selm','31',"r.unusedC=35000;");
+    const s0=await reopened('deanMP','selmPriv','31'),s=srv('selmPriv','31')||{},m=srv('selm','31')||{},kept=srvNotes('/^Your version: Kitchen · Faucet/');
+    t('S2 selection item amount: Pat’s newer amount stays in both of its records and on Dean’s phone, and Dean’s is kept as one builders-only note, not one for each record',!!s0&&s0.cost===650&&s.cost===650&&m.unusedC===35000&&(here('selections','31')||{}).cost===650
+      &&onlyBuilders(kept)&&/\$900\.00/.test(kept[0].cap)&&/Plumbing fixtures/.test(kept[0].cap)&&refused()===0,dbg('selmPriv','31',kept));
+  });
+  await run('payment stage',async()=>{
+    seedMoney();await phone('deanMD');
+    await oneBar('payment stage',`(function(){openDraws();drawEdit('d1');document.getElementById('dwAmt').value='29000';drawSave();return true;})()`);
+    theirs('draws','d1',"r.amountC=2600000;");
+    const s0=await reopened('deanMD','draws','d1'),s=srv('draws','d1')||{},kept=srvNotes('/^Your version: Payment stage Foundation poured/');
+    t('S2 payment stage: Pat’s newer amount stays on the server and on Dean’s phone, and Dean’s is kept once as a builders-only note with its amount',!!s0&&s0.amountC===2600000&&s.amountC===2600000&&(here('draws','d1')||{}).amountC===2600000
+      &&onlyBuilders(kept)&&/\$29,000\.00/.test(kept[0].cap)&&J('__toasts').indexOf(MONEYTOAST)>=0&&refused()===0,dbg('draws','d1',kept));
+  });
+  /* the save's read answers before the listener has heard Pat: the save itself pulls the record (as for a note, above) */
+  for(const [label,js,sub,id,body,ok,re] of [
+    ['draft invoice',`(function(){var v=${P7}.invoices.find(function(x){return x.id==='v1';});v.items=[{label:'Cabinets',amount:900}];v.total=900;persist();return true;})()`,'inv','v1',"r.items=[{label:'Cabinets',amount:650}];r.total=650;",s=>s.total===650,'/^Your version: Draft invoice Cabinet deposit.*\\$900\\.00/'],
+    ['selection price',`Data.updateSelection(30,{price:900});true`,'selm','30',"r.price=650;",s=>s.price===650,'/^Your version: Front door · Door hardware.*\\$900\\.00/']])
+    await run(label+', the save reads first',async()=>{
+      seedMoney();await phone('deanMR'+sub);
+      await oneBar(label+', the save reads first',js);theirs(sub,id,body);
+      $7('__F.silent=false;__F.hung.splice(0).forEach(function(g){g();});__F.held.splice(0).forEach(function(g){g();});true');await sleep(600);await settle();
+      const s0=srv(sub,id)||{};
+      await push();$7('__F.online();true');await sleep(600);await settle();await push();
+      const kept=srvNotes(re);
+      t('S2 '+label+', the save reads first: nothing is written over Pat’s amount, and Dean’s is kept once',ok(s0)&&ok(srv(sub,id)||{})&&kept.length===1&&refused()===0,dbg(sub,id,kept));
+    });
+  await run('price cleared',async()=>{
+    seedMoney();await phone('deanMC');
+    await oneBar('price cleared',`Data.updateSelection(30,{price:900});true`);
+    $7(`__F.later(function(){delete __F.site('${SID}').colls.selm['30'];});true`);   /* Pat takes the price off */
+    await reopened('deanMC','selm','30');const kept=srvNotes('/^Your version: Front door · Door hardware/');
+    t('S2 price cleared: Pat took the price off, Dean’s newer amount is not put back over it, and it is kept as a note',srv('selm','30')===null&&kept.length===1&&/\$900\.00/.test(kept[0].cap)&&refused()===0,dbg('selm','30',kept));
+  });
+  await run('lost answer',async()=>{
+    /* the save lands and only its answer is lost; then Pat, who saw it, changes the amount: Dean's was never unsent, so no note */
+    seedMoney();await phone('deanMA');
+    $7(`__F.lostAck=1;Data.updateSelection(30,{price:900});true`);await push();await sleep(300);await settle();await push();
+    const s0=srv('selm','30')||{};
+    $7(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.selm['30']));d.data.price=650;d.updatedBy='dev_pat';d.updatedByUid='uB2';__F.put('${SID}','selm','30',d);return true;})()`);await sleep(300);await settle();await push();
+    t('S2 lost answer: a price that reached the server is not kept again as a note when Pat changes it next',s0.price===900&&(srv('selm','30')||{}).price===650&&(here('selections','30')||{}).price===650&&srvNotes('/^Your version/').length===0,dbg('selm','30',srvNotes('/^Your version/')));
+  });
+
+  /* deletes: one goes only when the server's copy is what this phone last saw */
+  const DELS=[
+    ['draft invoice',`${P7}.invoices=${P7}.invoices.filter(function(x){return x.id!=='v1';});persist();true`,'inv','v1',"r.items=[{label:'Cabinets',amount:650}];r.total=650;",s=>s.total===650,'invoices','/^Your version: Draft invoice Cabinet deposit, deleted/'],
+    ['payment stage',`${P7}.draws=${P7}.draws.filter(function(x){return x.id!=='d2';});persist();true`,'draws','d2',"r.amountC=3500000;",s=>s.amountC===3500000,'draws','/^Your version: Payment stage Framing done, deleted/'],
+    ['booking',`${P7}.bookings=${P7}.bookings.filter(function(x){return x.id!=='b1';});persist();true`,'bk','b1',"r.status='confirmed';",s=>s.status==='confirmed','bookings','/^Your version: Clearwater Plumbing.*deleted/'],
+    ['cost',`Data.removeCost('c1');true`,'costs','c1',"r.amount=1350;r.amountC=135000;",s=>s.amount===1350,'costs','/^Your version: Acme Lumber, deleted/'],
+    ['selection with a new price',`Data.removeSelection(30);true`,'selm','30',"r.price=650;",s=>s.price===650,'selections','/^Your version: Front door · Door hardware, deleted/'],
+    ['selection with a new item',`Data.removeSelection(30);true`,'sel','30',"r.item='Matte black levers';",s=>s.item==='Matte black levers','selections','/^Your version: Front door · Matte black levers, deleted/']];
+  for(const [label,js,sub,id,body,ok,list,re] of DELS){
+    await run(label+' deleted',async()=>{
+      seedMoney();await phone('deanD'+sub);
+      await oneBar(label+' deleted',js);theirs(sub,id,body);
+      const s0=await reopened('deanD'+sub,sub,id),kept=srvNotes(re);
+      t('S2 delete, '+label+': Pat’s newer version stays on the server and comes back on Dean’s phone, and one builders-only note says the delete did not go',ok(s0||{})&&ok(srv(sub,id)||{})&&!!here(list,id)
+        &&onlyBuilders(kept)&&J('__toasts').indexOf(DELTOAST)>=0&&refused()===0,dbg(sub,id,kept));
+      if(list==='selections')t('S2 delete, '+label+': the selection and its price are kept together',!!srv('sel','30')&&(srv('selm','30')||{}).price===(sub==='selm'?650:500)&&(here('selections','30')||{}).price===(sub==='selm'?650:500),JSON.stringify({sel:srv('sel','30'),selm:srv('selm','30'),here:here('selections','30')}));
+    });
+    await run(label+' deleted, nothing newer',async()=>{
+      seedMoney();await phone('deanE'+sub);
+      await oneBar(label+' deleted, nothing newer',js);
+      const s0=await reopened('deanE'+sub,sub,id);
+      t('S2 delete, '+label+', nobody changed it: nothing lands from the phone’s queue while the app is closed, and the delete goes when it opens again',!!s0&&srv(sub,id)===null&&!here(list,id)&&srvNotes('/^Your version/').length===0&&refused()===0
+        &&(list!=='selections'||(srv('sel','30')===null&&srv('selm','30')===null)),dbg(sub,id,srvNotes('/^Your version/')));
+    });
+  }
+
+  /* ── 5 · the lever: no save or delete in Sync._pushOne is a plain write Firestore could queue ── */
+  await run('every write',async()=>{
+    seedMoney();await phone('deanW');
+    $7(`(function(){var p=${P7};p.items[0].cap='new text';p.schedule.framing={start:${TS+DAY},end:${TS+5*DAY}};p.contractC=46000000;p.costs[0].payee='Acme';p.selections.find(function(x){return x.id===30;}).item='Levers';
+      p.selections.find(function(x){return x.id===30;}).price=525;p.selections.find(function(x){return x.id===31;}).cost=710;p.invoices[0].title='Deposit';p.draws[0].amountC=2100000;p.bookings[0].end=${BKD('2031-05-03')};
+      Data.saveLog('2031-03-04','Framing crew on site');persist();return true;})()`);await sleep(900);await settle();await push();
+    $7(`(function(){var p=${P7};p.selections=[];p.invoices=[];p.draws=[];p.bookings=[];p.costs=[];persist();return true;})()`);await sleep(900);await settle();await push();
+    const W=J('__F.writes')||[],subs=k=>[...new Set(W.filter(x=>x.kind===k).map(x=>x.path.split('/')[1]))].sort().join();
+    t('S2 lever: every save and every delete a push makes, of every kind of record, is made inside a transaction',W.length>0&&W.every(x=>x.tx===true)&&subs('del')==='bk,bkho,costs,draws,inv,sel,selm,selmPriv'
+      &&['bk','costs','docs','draws','h7','inv','items','logs','sel','selm','selmPriv'].every(x=>subs('set').split(',').indexOf(x)>=0),JSON.stringify({plain:W.filter(x=>!x.tx).map(x=>x.kind+' '+x.path),set:subs('set'),del:subs('del')}));
+  });
   const po=$7('String(Sync._pushOne)');
-  t('S2 lever: every note, log, booking, selection, cost, private details and house save in Sync._pushOne goes through Sync._txSave (no plain ref.set or house .set left there, outside the money records S4 and C2 cover)',
-    /_txSave\(/.test(po)&&!/doc\(id\)\.set\(/.test(po)&&!/await ref\.set\(\{data:data/.test(po)&&!/const put=d=>ref\.set\(/.test(po),po.length);
+  t('S2 lever: Sync._pushOne makes no write of its own: every save and delete goes through Sync._txSave (a sent invoice through _invMergeWrite, a payment through _pmtPush)',
+    /_txSave\(/.test(po)&&!/\.(set|update|delete|commit)\(/.test(po),(po.match(/.{0,60}\.(set|update|delete|commit)\(.{0,30}/g)||[]).join(' | '));
   t('S2 lever: a save that reads the server first is a transaction with a time limit (Sync._txSave), and the money save that already merged in one (invoices) still does',/runTransaction/.test($7('String(Sync._txSave)'))&&/_txMs/.test($7('String(Sync._txSave)'))&&/runTransaction/.test($7('String(Sync._invMergeWrite)')));
 })();
 
@@ -14591,7 +14706,7 @@ await (async function(){
   const sees=async(ph,who)=>{ph.$(`laSaveTeamInvites([{code:'PB-T',t:1,status:'open',rpRole:'${who.sess.rpRole}',gates:{}}]);approveClaim('PB-T','${who.uid}',{name:'${who.sess.name}'});true`);await ph.run(3000);};
   const subscribe=async(sv,who)=>{const org=houses(sv).map(id=>(sv.srv[id].doc.meta||{}).org)[0]||'';const docs={'settings/billing':{mode:'live',stripePrice:'price_x'}};
     const db={doc:p=>({get:async()=>{const d=p.indexOf('orgs/')===0?sv.orgs[p.slice(5)]:docs[p];return {exists:!!d,data:()=>d};},set:async(d)=>{docs[p]=Object.assign({},docs[p],d);}}),
-      runTransaction:async f=>f({get:r=>r.get(),set:(r,d)=>r.set(d)})};
+      runTransaction:async f=>f({get:r=>r.get(),set:(r,d)=>r.set(d),delete:r=>r.delete()})};
     const stripe={ready:true,get:async()=>({data:[]}),post:async p=>p==='customers'?{id:'cus_1'}:{id:'cs_1',url:'https://checkout.stripe.com/x'},del:async()=>({})};
     const r=await pay.checkout(db,stripe,who.uid,org,{});return r.error||(r.url?'opens':'nothing');};
   const owners=sv=>Object.keys(sv.orgs).map(k=>sv.orgs[k].owner).join();
@@ -14801,7 +14916,7 @@ await (async function(){
       update:function(d){F.pk.W.push({id:id,tx:false,d:cl(d)});if(!F.net||F.silent)return new Promise(function(a,b){F.held.push(function(){land(id,d).then(a,b);});});return land(id,d);},
       _txUpdate:function(d){F.pk.W.push({id:id,tx:true,d:cl(d)});return F.net?land(id,d):Promise.reject(off());},
       onSnapshot:function(h){var l={id:id,h:h};F.pk.L.push(l);if(F.net)setTimeout(function(){h(snap(id));},0);return function(){F.pk.L=F.pk.L.filter(function(x){return x!==l;});};}};}};};
-    F.db.runTransaction=function(fn){var ps=[],mine=false;return ot.call(F.db,function(tx){return fn({get:function(r){if(!r._txGet)return tx.get(r);mine=true;return r._txGet();},set:tx.set,update:function(r,d){ps.push(function(){return r._txUpdate(d);});}});})
+    F.db.runTransaction=function(fn){var ps=[],mine=false;return ot.call(F.db,function(tx){return fn({get:function(r){if(!r._txGet)return tx.get(r);mine=true;return r._txGet();},set:tx.set,delete:tx.delete,update:function(r,d){ps.push(function(){return r._txUpdate(d);});}});})
       .then(function(v){return ps.reduce(function(a,f){return a.then(f);},Promise.resolve()).then(function(){return v;});});};
     _pkDb=function(){return F.db;};
     /* a crew changes only these on its own booking, a homeowner none of it (firestore.rules crewBkRespOk) */
