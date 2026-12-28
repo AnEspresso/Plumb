@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.741.0 - The homeowner page opens the example on the Homeowner side';
+const SIM_VERSION='2.742.0 - Only approved selections count in what the homeowner owes';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -5006,7 +5006,7 @@ t(SEQS+' random sequences × '+LEN+' actions, no crash, invariants hold',!fuzzFa
 /* ════ RELEASE C · Money due + one house header (2.446.0) ════ */
 S('money-due');
 (function(){
-  const fake="{id:'zz',name:'Due Test',street:'1 Due St',selections:[{id:901,cat:'Tile',item:'Upgrade',price:5000,status:'selected'}],invoices:[{id:'i1',no:'INV-001',status:'sent',total:3000,payments:[{amount:1000}]}],payments:[],costs:[]}";
+  const fake="{id:'zz',name:'Due Test',street:'1 Due St',selections:[{id:901,cat:'Tile',item:'Upgrade',price:5000,status:'selected',approved:true}],invoices:[{id:'i1',no:'INV-001',status:'sent',total:3000,payments:[{amount:1000}]}],payments:[],costs:[]}";
   const html=$("moneyTotHTML("+fake+")");
   const b=JSON.parse($("JSON.stringify(billingSummary("+fake+"))"));
   t('money: fixture has charges not on an invoice',b.unbilled>0.005&&b.billed>0.005,JSON.stringify(b));
@@ -5014,7 +5014,7 @@ S('money-due');
   t('money: Money shows $2,000 due, not the uninvoiced total',/\$2,000(\.00)? due/.test(html)&&!/\$4,000(\.00)? due/.test(html),html.slice(-400));
   t('money: paid on invoices is the invoice payments, so the row adds up',/\$3,000(\.00)? invoiced<\/div><div class="row-sub">\$1,000(\.00)? paid on invoices/.test(html.replace(/<\/?span[^>]*>/g,'')),html.slice(-400));
   t('money: uninvoiced charges get their own line',/\$2,000(\.00)? not yet invoiced/.test(html),html.slice(-400));
-  t('money: no uninvoiced line when everything is invoiced',!/not yet invoiced/.test($("moneyTotHTML({id:'zy',name:'x',selections:[{id:902,price:3000}],invoices:[{id:'i2',status:'sent',total:3000,payments:[]}],payments:[],costs:[]})")));
+  t('money: no uninvoiced line when everything is invoiced',!/not yet invoiced/.test($("moneyTotHTML({id:'zy',name:'x',selections:[{id:902,price:3000,approved:true}],invoices:[{id:'i2',status:'sent',total:3000,payments:[]}],payments:[],costs:[]})")));
   t('money: old due (net minus all payments) is gone',SRC.indexOf('const owed=Math.max(0,bill.out)')<0&&SRC.indexOf('const owed=bill.balanceDue')>=0);
 })();
 (function(){
@@ -5232,16 +5232,20 @@ S('account-lost');
    cost = the chosen item's price to the homeowner, never the builder's cost.
    overage = max(0, cost - allowance) waits for the homeowner and stays out of
    Contract and left; under the allowance is a credit when the house credits
-   unused allowances (default on). Plain upgrades and old totals never move. */
+   unused allowances (default on). #635: a plain upgrade waits for the OK the same way. */
 S('allowances');
 (function(){
   /* (f) first, before anything here touches a house: every demo total equals the
-     pre-R-1 formula (every selection price counts, approved or not). */
-  const f=JSON.parse($("JSON.stringify(state.projects.map(function(p){var n=0;(p.selections||[]).forEach(function(s){n+=Number(s.price)||0;});var ex=_siteExtraCharges(p);var b=billingSummary(p);"+
-    "return {id:p.id,old:n+ex.ups+ex.crs,net:b.net,out:b.out,paid:b.paid,waiting:b.waiting,anyAllow:(p.selections||[]).some(selIsAllowance),line:houseMoneyLine(p),"+
+     sum of its selection prices, less the charges the homeowner has not approved. */
+  const f=JSON.parse($("JSON.stringify(state.projects.map(function(p){var n=0,w=0;(p.selections||[]).forEach(function(s){var v=Number(s.price)||0;if(v>0&&!s.approved)w+=v;else n+=v;});var ex=_siteExtraCharges(p);var b=billingSummary(p);"+
+    "return {id:p.id,old:n+ex.ups+ex.crs,net:b.net,out:b.out,paid:b.paid,waiting:b.waiting,held:w,anyAllow:(p.selections||[]).some(selIsAllowance),line:houseMoneyLine(p),"+
     "oldLine:(function(){var c=n+ex.ups+ex.crs,pd=sitePaidTotal(p);return (c>0.005||pd>0.005)?'Paid\\u00a0'+fmtMoney(pd)+' of\\u00a0'+fmtMoney(c)+'\\u00a0\\u00b7 owed\\u00a0'+fmtMoney(Math.max(0,c-pd)):null;})()};}))"));
-  const moved=f.filter(x=>Math.abs(x.old-x.net)>0.005||Math.abs((x.old-x.paid)-x.out)>0.005||x.waiting!==0||x.anyAllow||(x.oldLine&&x.oldLine!==x.line));
-  t('(f) no existing total moves: every demo house nets exactly the pre-R-1 sum, nothing waiting',f.length>=5&&moved.length===0,JSON.stringify(moved.slice(0,2)));
+  const moved=f.filter(x=>Math.abs(x.old-x.net)>0.005||Math.abs((x.old-x.paid)-x.out)>0.005||Math.abs(x.waiting-x.held)>0.005||x.anyAllow||(x.oldLine&&x.oldLine!==x.line));
+  t('(f) every demo house nets exactly its approved charges and credits, and only the unapproved ones wait',f.length>=5&&moved.length===0,JSON.stringify(moved.slice(0,2)));
+  const ex=JSON.parse($("JSON.stringify((function(p){var b=billingSummary(p);return {unb:b.unbilled,out:b.out,waiting:b.waiting,line:clientCostsHTML(p).line};})(sampleState().projects.find(function(p){return p.id==='p2';})))"));
+  t('#635 the example build: $825.00 not yet invoiced and $2,625.00 still to pay while the $2,200.00 fireplace waits for the homeowner',ex.unb===825&&ex.out===2625&&ex.waiting===2200&&ex.line==='$2,625.00 still to pay',JSON.stringify(ex));
+  const pitch=require('fs').readFileSync(require('path').join(__dirname,'..','pitch-a.html'),'utf8');
+  t('#635 the How it works page shows the same example figures as the app',pitch.indexOf('$825.00 not yet invoiced')>=0&&pitch.indexOf(ex.line)>=0&&pitch.indexOf('$3,025.00')<0&&pitch.indexOf('$4,825.00')<0);
 
   /* math */
   const m=JSON.parse($("JSON.stringify([allowanceMath(450,570,true),allowanceMath(450,400,true),allowanceMath(450,400,false),allowanceMath(450,450,true),allowanceMath(450,null,true),allowanceMath(null,570,true),allowanceMath(450,400)])"));
@@ -5254,7 +5258,7 @@ S('allowances');
   t('state: a gated charge waits until approved and stays out of totals',cs[0].state==='waiting'&&!cs[0].counts&&cs[0].waiting===120&&cs[1].state==='approved'&&cs[1].counts&&cs[1].waiting===0);
   t('state: a credit never waits',cs[2].state==='credit'&&cs[2].counts);
   t('state: an invoiced charge counts and is locked',cs[3].state==='invoiced'&&cs[3].counts&&cs[3].locked);
-  t('state: a plain upgrade counts unapproved, as before',cs[4].state==='charge'&&cs[4].counts&&cs[5].state==='none');
+  t('state: a charge that is not gated counts (every selection is gated since #635)',cs[4].state==='charge'&&cs[4].counts&&cs[5].state==='none');
   const ed=JSON.parse($("JSON.stringify([chargeAfterEdit({amount:120,gated:true,approved:true},150),chargeAfterEdit({amount:120,gated:true,approved:true},120),chargeAfterEdit({amount:-50,gated:true},-80),chargeAfterEdit({amount:120,gated:true,approved:true,invoicedIn:'i1'},150),chargeAfterEdit({amount:120,gated:true,invoicedIn:'i1'},90),chargeAfterEdit({amount:120},150)])"));
   t('edit: a changed overage resets approval; same overage or a credit does not',ed[0].resetApproval&&ed[0].amount===150&&!ed[1].resetApproval&&!ed[2].resetApproval&&ed[2].amount===-80&&!ed[5].resetApproval);
   t('edit: an invoiced charge is never rewritten; the difference is its own charge or credit',ed[3].locked&&ed[3].amount===120&&ed[3].delta===30&&ed[4].delta===-30);
@@ -5301,7 +5305,7 @@ S('allowances');
   /* plain upgrades and invoiced allowances */
   $("openAddSel('Windows')");setVal('selItem','Sim plain upgrade');setVal('selStatus','selected');setVal('selPrice','700');$("saveSel()");
   const pl=JSON.parse($("JSON.stringify((function(p){var s=p.selections.find(function(x){return x.item==='Sim plain upgrade';});return {s:s,net:billingSummary(p).net};})(P()))"));
-  t('(f) a plain upgrade still counts unapproved and carries no allowance fields',pl.s.price===700&&!pl.s.approved&&!('allowance' in pl.s)&&!('cost' in pl.s)&&Math.abs(pl.net-(ap.net-40+700))<0.005);
+  t('#635 a plain upgrade waits for the homeowner like an overage, and carries no allowance fields',pl.s.price===700&&!pl.s.approved&&!('allowance' in pl.s)&&!('cost' in pl.s)&&Math.abs(pl.net-(ap.net-40))<0.005);
   $("(function(){var p=P();var s=p.selections.find(function(x){return x.item==='Sim faucet allowance';});s.invoicedIn='inv_sim';p.invoices.push({id:'inv_sim',no:'SIM-1',status:'sent',items:[{selId:s.id,amount:120}],total:120,payments:[]});})()");
   $("openEditSel("+s1.id+")");$("selAllowRefresh()");
   /* R-1 PR 3: an invoiced allowance stays editable; only the difference bills */
@@ -5863,8 +5867,8 @@ S('allowances-3');
   t('(a) a credit already invoiced is named as a credit',$("(function(){var p=P();var s={id:'x3',item:'x',allowance:450,cost:400,price:-50,approved:true,invoicedIn:'inv_x3'};p.invoices.push({id:'inv_x3',status:'sent',items:[{selId:'x3',amount:-50}],total:-50});var r=selReapproval(s,-50,p);p.invoices.pop();return JSON.stringify([r.billed,r.delta]);})()")==='[-50,0]'&&SRC.indexOf("'A '+fmtMoney(-b)+' credit':fmtMoney(b))+' is already invoiced.'")>=0);
   t('(a) a new selection never takes an id an invoice still names',$("(function(){var p=P();var hold=p.selections;var mx=hold.reduce(function(m,s){return Math.max(m,s.id);},0);p.invoices.push({id:'inv_idx',status:'void',items:[{selId:mx+5,amount:1}],total:1});openAddSel('Windows');document.getElementById('selItem').value='Sim3 id';document.getElementById('selPrice').value='10';saveSel();var s=p.selections.find(function(x){return x.item==='Sim3 id';});p.invoices.pop();return s&&s.id===mx+6;})()")===true);
   /* (f) plain selections: nothing more to bill while the price is what was invoiced (a price that moved since: app/moneyflows.js, #511) */
-  const pf=JSON.parse($("JSON.stringify(state.projects.map(function(p){var leg=(p.selections||[]).filter(function(x){return Number(x.price)&&SEL_STATUS.indexOf(x.status)>=1&&!x.invoicedIn&&!selIsAllowance(x);}).map(function(x){return x.id;}).join(',');var now=unbilledSelections(p).filter(function(x){return !selIsAllowance(x);}).map(function(x){return x.id;}).join(',');var plainInv=(p.selections||[]).filter(function(x){return x.invoicedIn&&!selIsAllowance(x);}).every(function(x){var c=chargeState(selCharge(x,p));return c.state==='invoiced'&&c.locked&&c.billed===undefined&&selUnbilledAmt(p,x)===0;});return {id:p.id,ok:leg===now&&plainInv};}))"));
-  t('(f) plain selections bill once, exactly as before, on every house',pf.length>=5&&pf.every(x=>x.ok),JSON.stringify(pf.filter(x=>!x.ok)));
+  const pf=JSON.parse($("JSON.stringify(state.projects.map(function(p){var leg=(p.selections||[]).filter(function(x){return Number(x.price)&&(x.approved||Number(x.price)<0)&&SEL_STATUS.indexOf(x.status)>=1&&!x.invoicedIn&&!selIsAllowance(x);}).map(function(x){return x.id;}).join(',');var now=unbilledSelections(p).filter(function(x){return !selIsAllowance(x);}).map(function(x){return x.id;}).join(',');var plainInv=(p.selections||[]).filter(function(x){return x.invoicedIn&&!selIsAllowance(x);}).every(function(x){var c=chargeState(selCharge(x,p));return c.state==='invoiced'&&c.counts&&c.counted===Number(x.price)&&selUnbilledAmt(p,x)===0;});return {id:p.id,ok:leg===now&&plainInv};}))"));
+  t('(f) plain selections bill once on every house, and an unapproved charge is never offered',pf.length>=5&&pf.every(x=>x.ok),JSON.stringify(pf.filter(x=>!x.ok)));
   /* (d) allowance use on Money */
   $("openAddSel('Lighting')");setVal('selItem','Sim3 light');setVal('selStatus','selected');$("setSelMode(true)");setVal('selAllow','300');$("selAllowRefresh()");setVal('selLine',L);$("saveSel()");
   const ar=JSON.parse($("JSON.stringify(allowanceRollup(P(),'"+L+"'))"));
@@ -6076,7 +6080,7 @@ S('money-words');
   const txt=h=>String(h).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
   asBuilder();$("state.activeId='p1'");
   /* house Money tile and briefing strip: Paid {paid} of {net} · owed {out} (Agency 10/4) */
-  const ml=$("(function(){var p=JSON.parse(JSON.stringify(P()));p.selections=[{id:1,item:'x',cat:'Windows',status:'selected',price:1000}];p.invoices=[];p.payments=[{id:'y',amount:400,label:'Deposit'}];return houseMoneyLine(p);})()");
+  const ml=$("(function(){var p=JSON.parse(JSON.stringify(P()));p.selections=[{id:1,item:'x',cat:'Windows',status:'selected',price:1000,approved:true}];p.invoices=[];p.payments=[{id:'y',amount:400,label:'Deposit'}];return houseMoneyLine(p);})()");
   t('Money line: Paid {paid} of {net} · owed {out}',ml==='Paid\u00a0$400.00 of\u00a0$1,000.00\u00a0· owed\u00a0$600.00',ml);
   $("nyOpenHouse('p1')");
   const hd=JSON.parse($("JSON.stringify({door:(document.querySelector('#houseBody [data-door=money] .m')||{}).textContent||'',strip:(document.querySelector('#houseBody .pkt-strip .meta')||{}).textContent||'',line:houseMoneyLine(P())})"));
@@ -6287,6 +6291,16 @@ await (async function(){
   /* #508: the only figures added since: what is left of a part-paid invoice in Money's list, and the amount not yet invoiced on the
      invoice card. Each is named with its house, screen, place and amount; every other figure must still be the 2.462.0 one. */
   [['p1','money',68,'$600'],['p2','money',57,'$1,800'],['p2','billingCard',3,'$3,025'],['p5','billingCard',3,'$6,800'],['p6','money',55,'$2,400'],['p8','money',62,'$2,550'],['pa','money',57,'$1,800'],['pa','billingCard',3,'$580']].forEach(([h,k,at,fig])=>{FX.houses[h][k].splice(at,0,fig);});
+  /* #635 (Peter 12/27): a charge the homeowner has not approved is in no total. That is the $2,200 fireplace on p2, and on pa (a copy
+     of p2) also a $300 upgrade. Each figure that moved, by name: the totals drop, Money names what is waiting, and the ledger lists
+     it under Waiting instead of among the upgrades. */
+  {const swap=(h,was)=>{const M=v=>typeof v==='string'?was[v]||v:Array.isArray(v)?v.map(M):(v&&typeof v==='object')?Object.keys(v).reduce((o,x)=>(o[x]=M(v[x]),o),{}):v;Object.keys(FX.houses[h]).forEach(k=>{FX.houses[h][k]=M(FX.houses[h][k]);});return FX.houses[h];};
+    const p2=swap('p2',{'$7,825':'$5,625','$4,825':'$2,625','$3,025':'$825','+$3,025':'+$825','+$8,525':'+$6,325'});
+    p2.money.splice(7,0,'$2,200');p2.ledger.splice(p2.ledger.indexOf('+$6,325')-1,2,'+$6,325','+$2,200');
+    /* pa now has $1,280 paid ahead: a credit on every screen but the house line, which reads owed $0 */
+    FX.houses.pa.houseLine[2]='$0';
+    const pa=swap('pa',{'$4,220':'$1,720','+$4,970':'+$2,470','$1,220':'$1,280','$580':'$3,080','\u2212$580':'\u2212$3,080'});
+    pa.money.splice(7,0,'$2,500');pa.ledger=pa.ledger.filter(v=>v!=='+$300'&&v!=='+$2,200');pa.ledger.splice(pa.ledger.indexOf('+$2,470')+1,0,'+$2,500');}
   const m0=JSON.parse($2('__f2Money()'));const d0=cmp(m0,FX.houses);
   t('money guard (as built): every figure on builder, homeowner and crew screens = 2.462.0 ('+nFig(FX.houses)+' figures)',d0.length===0,d0[0]);
   $2("window.__demo=JSON.parse(JSON.stringify(state.projects));true");
@@ -7428,12 +7442,16 @@ await (async function(){
   const COEND=`(function(){var X=window.__co;Sync.db=X.saved.db;Sync.on=X.saved.on;Sync.mode=X.saved.mode;Sync.uid=X.saved.uid;Sync.deviceId=X.saved.dev;state.session=X.saved.sess;canGate=X.saved.canGate;window.firebase=X.saved.fb;window.fnCall=X.saved.fn;PaperTrail.on=X.saved.pton;PaperTrail.minV=X.saved.ptmin;CO._rows={};CO._unsub={};CO._err={};CO._edit=null;CO._view=null;COH._rows={};COH._unsub={};COH._err={};COH._cons={};COH._open=null;COH._opened={};return true;})()`;
   const COFILL=(title,kind,amt,note,days)=>`CO.newForm();document.getElementById('coTitle').value=${JSON.stringify(title)};CO.setKind('${kind}');document.getElementById('coAmt').value=${JSON.stringify(amt)};document.getElementById('coNote').value=${JSON.stringify(note||'')};document.getElementById('coDays').value=${JSON.stringify(days||'')};true`;
   $2(COSETUP);
+  /* #639 (the same trap as 2.538.0 and 2.539.0): the app sends a save 650 ms after an edit (queueSync). A check that counts the
+     stub's reads and writes across a wait calls this first: it cancels any save still waiting, then empties both logs. Without
+     it a busy machine sends that save inside the check, and the count is off by another house's read or write. */
+  const coQuiet=()=>$2("clearTimeout(syncTimer);clearTimeout(_stuckTimer);_stuckN=0;_syncAgain=false;_syncDirty.clear();__co.writes.length=0;__co.reads.length=0;true");
   /* 2.539.0: the change orders below run on the active house. Once the stub makes this phone a live builder, the first save stamps the
      whole-cent twins on that house's old invoice payments (moneyStampAll) and the normal 650 ms push sends them: an invoice write that has
      nothing to do with change orders, and whether it landed before the check below was timing luck. Stamp and send that backlog to the stub
      once, then start the write and read logs empty, so the checks below see only what the change order code writes. */
   await $2("(moneyStampAll(),Promise.resolve(Sync._pushOne(P()))).catch(function(){})");await sleep(30);
-  $2("clearTimeout(syncTimer);clearTimeout(_stuckTimer);_stuckN=0;_syncAgain=false;try{_syncDirty.clear();}catch(e){}__co.writes.length=0;__co.reads.length=0;true");
+  coQuiet();
   $2("PaperTrail.on=false;CO._edit=null;true");
   const CO0=J(`(function(){var X=window.__co;var o={allowed:CO.allowed()};CO.open();o.subs=X.subs.length;o.writes=X.writes.length;o.reads=X.reads.length;
     var ch=null;var oc=window.openChoice;window.openChoice=function(x){ch=x.items.map(function(i){return i.label;});};moneyMore();window.openChoice=oc;o.menu=ch.indexOf('Change orders')>=0;return o;})()`);
@@ -8109,7 +8127,10 @@ await (async function(){
     X.store[P1+'co/c9']={data:{id:'c9',no:9,title:'Pantry door',amountC:65000,kind:'change',status:'approved',sentence:'This adds $650.00 to your contract.',decidedName:'Ana Ruiz'},updatedAt:1};
     X.store[P1+'pmts/pm1']={data:{id:'pm1',label:'Deposit',amount:1000,date:'2026-04-01'},updatedAt:1};
     X.store[P1+'hist/h1_0']={kind:'approved',ref:'c9',refType:'co',no:9,amountC:65000,via:'app',signedName:'Ana Ruiz',sentence:'This adds $650.00 to your contract.',by:'uH',byName:'Ana Ruiz',at:5000,seq:0};
-    X.writes.length=0;X.reads.length=0;return true;})()`);
+    return true;})()`);
+  /* #639: leave a background save waiting on purpose, as an earlier step does. The read and write count below must not include it. */
+  $2("__co.saved.street=P().street;P().street=__co.saved.street+' (waiting)';queueSync();true");
+  coQuiet();
   t('3c-5: the sync drops a tombstone but hands an archived one to Past houses first',SRC.indexOf("try{PAST.note(id,d,")>=0&&SRC.indexOf("try{PAST.note(id,d,")<SRC.indexOf("// tombstoned: drop everywhere")+400);
   $2(`(function(){PAST.note('past1',{meta:{deleted:true,archivedAt:1790000000000,retainUntil:2010000000000,street:'12 Elm St',members:{uH:'client',uB:'builder'}}},'uH');
     PAST.note('past2',{meta:{deleted:true,street:'No archive',members:{uH:'client'}}},'uH');
@@ -8123,7 +8144,7 @@ await (async function(){
   t('3c-5: the homeowner gets a Past houses row (money card and the no-house screen)',J("PAST.rowHTML()").indexOf('Past houses')>=0&&J("clientCostsHTML(P()).invoices").indexOf('PAST.openList()')>=0);
   $2("PAST.openList();true");
   t('3c-5: the list names the house and how long it is kept',J("document.getElementById('infoScrim').textContent").indexOf('12 Elm St')>=0&&J("document.getElementById('infoScrim').textContent").indexOf('kept until')>=0);
-  await $2("PAST.openHouse('past1')");await sleep(20);
+  await $2("PAST.openHouse('past1')");await sleep(700);   /* #639: outlast the 650 ms a queued save waits, as a busy machine does */
   const PAH=J("document.getElementById('infoScrim').textContent");
   t('3c-5: the house shows its invoices (not drafts), change orders, payments and history',PAH.indexOf('INV-007')>=0&&PAH.indexOf('Never sent')<0&&PAH.indexOf('CO-009')>=0&&PAH.indexOf('Deposit')>=0&&PAH.indexOf('signed by Ana Ruiz')>=0,PAH.slice(0,300));
   t('3c-5: it reads only inv, pmts, co, hist of that house, and writes nothing',J("__co.writes.length")===0&&J("__co.reads.every(function(r){return /^sites\\/past1\\/(inv|pmts|co|hist)$/.test(r);})")&&J("__co.reads.length")===4,J("JSON.stringify(__co.reads)"));
@@ -8137,7 +8158,7 @@ await (async function(){
   $2("Sync.db=__co.saved.pdb;closeInfo();true");
   $2(`(function(){var X=__co;X.role='builder';Sync.uid='uB';state.session={role:'builder',name:'Dean Walsh',auth:{uid:'uB'}};return true;})()`);
   t('3c-5: builders never get Past houses',J("PAST.allowed()")===false&&J("PAST.rowHTML()")==='');
-  $2("PAST._sites={};PAST._data={};true");
+  $2("PAST._sites={};PAST._data={};P().street=__co.saved.street;true");
   /* ---------- 2.483.0: G6 words, Something's wrong on selection prices (server parts in functions/*.test.js) ---------- */
   t('G6: the history line for a deleted draft reads Draft deleted',J("HIST.what({kind:'draft_deleted'})")==='Draft deleted');
   t('2.483.0: the homeowner gets Something\u2019s wrong under a selection price (or allowance line)',SRC.indexOf("${(m||al)?FLAGS.slotHTML(p,'sel',s.id):''}")>=0);
