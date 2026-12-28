@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.751.0 - A changed date offers to text the crew';
+const SIM_VERSION='2.752.0 - The homeowner invite is a text from you';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -16351,6 +16351,60 @@ await (async function(){
   acts[1].click();
   t('closing the dates brings Save back',blacks().join('|')==='Save',blacks().join('|'));
   t('no page threw',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
+})();
+
+/* #690 Win 6 part 1: the homeowner invite is a text from their builder. Both doors to it (the first-house sheet and People), and
+   the words that leave the phone. */
+S('the homeowner invite is a text from the builder');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const shown=id=>el(id).classList.contains('show');
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const reset=()=>{[].slice.call(D.querySelectorAll('.show')).forEach(x=>{if(x.id!=='overview')x.classList.remove('show');});};
+  $("state.session={role:'builder',name:'Walt Brenner'};appMode=function(){return 'real';};"
+   +"var op=orgPrefs()||{};op.company='Walt Brenner';saveOrgPrefs(op);"
+   +"Sync.ready=function(){return true;};Sync.db={collection:function(){return{doc:function(){return{set:function(){return Promise.resolve();},delete:function(){return Promise.resolve();},collection:function(){return{onSnapshot:function(){return function(){};}};}};}};}};"
+   +"window.__sh=[];window.__sms=[];Object.defineProperty(navigator,'share',{configurable:true,writable:true,value:function(d){window.__sh.push(d);return Promise.resolve();}});"
+   +"_openSms=function(u){window.__sms.push(u);};isCoarseMobile=function(){return true;};"
+   +"var p=state.projects.find(function(x){return x.id==='p1';});p.street='14 Birch Hollow Rd';p.invites=[];delete p.siteTeam;true");
+  const code=()=>$("state.projects.find(function(x){return x.id==='p1';}).invites.filter(function(i){return i.role==='client';}).map(function(i){return i.code;}).join()");
+  const fresh=async(people)=>{reset();$("state.projects.find(function(x){return x.id==='p1';}).invites=[];window.__sh=[];window.__sms=[];true");
+    if(people)$("openPeopleMode('homeowner')");$("inviteHomeownerFor('p1')");await wait(60);};
+  const textBtn=()=>[].slice.call(el('infoBody').querySelectorAll('button')).find(b=>b.textContent.trim()==='Text the invite');
+  const want=()=>'Walt Brenner invited you to 14 Birch Hollow Rd. See photos, dates and choices:\n'+$("plumbInviteLink('"+code()+"')");
+
+  await fresh(false);
+  const main=[].slice.call(el('infoBody').querySelectorAll('button.btn-primary')).map(b=>b.textContent.trim());
+  t('the homeowner invite sheet is titled with the house',shown('infoScrim')&&el('infoTitle').textContent==='Invite the homeowner to 14 Birch Hollow Rd',el('infoTitle').textContent);
+  t('its one main button is Text the invite',main.join('|')==='Text the invite',main.join('|'));
+  const more=el('infoBody').querySelector('details');
+  t('the code is tucked under Other ways, closed until asked for',!!more&&!more.open&&more.querySelector('summary').textContent.trim()==='Other ways'&&!!code()&&more.querySelector('.code-box').textContent===code()&&el('infoBody').querySelectorAll('.code-box').length===1,el('infoBody').innerHTML.slice(0,200));
+  if(textBtn())textBtn().click();await wait(20);
+  let sent=$('window.__sh.map(function(d){return d.text;}).join()');
+  t('the text names the builder and the house and carries the link',!!code()&&sent===want()&&sent.indexOf('invite='+code())>0,JSON.stringify(sent));
+  t('the text never sends the homeowner to Live',sent.length>0&&!/\bLive\b|→/.test(sent),JSON.stringify(sent));
+
+  await fresh(true);
+  t('invited from People, the same sheet names the house',shown('infoScrim')&&el('infoTitle').textContent==='Invite the homeowner to 14 Birch Hollow Rd'&&!!textBtn(),el('infoTitle').textContent);
+  t('People behind it shows no second copy of the homeowner code',!!code()&&el('peopleScrim').querySelectorAll('.code-box').length===0&&el('peopleScrim').textContent.indexOf('Homeowner · 14 Birch Hollow Rd')>=0,el('peopleScrim').textContent.slice(0,200));
+
+  await fresh(false);
+  $("state.projects.find(function(x){return x.id==='p1';}).siteTeam={hoPhone:'(248) 555-0187'};true");
+  if(textBtn())textBtn().click();await wait(20);
+  t('with the homeowner number on file, a text opens to it with those words',$('window.__sms.join()')==='sms:2485550187?&body='+encodeURIComponent(want())&&$('window.__sh.length')===0,$('window.__sms.join()').slice(0,120));
+  $("navigator.share=undefined;isCoarseMobile=function(){return false;};window.__sms=[];true");
+  if(textBtn())textBtn().click();await wait(20);
+  t('on a computer the whole text is shown to copy, text or email',shown('infoScrim')&&!!el('invMsgText')&&el('invMsgText').value===want()&&$('window.__sms.length')===0,el('infoTitle').textContent);
+
+  /* a crew code keeps its own words, and no longer points at Live either */
+  reset();$("var q=state.projects.find(function(x){return x.id==='p1';});q.invites=[{code:'PB-CREWTEXT23',role:'sub',name:'Ace',status:'open'}];true");
+  $("shareInvite('PB-CREWTEXT23')");await wait(20);
+  sent=el('invMsgText')?el('invMsgText').value:'';
+  t('a crew invite text does not send anyone to Live',sent.indexOf('PB-CREWTEXT23')>0&&sent.indexOf('invited you to 14 Birch')<0&&!/\bLive\b|→/.test(sent),JSON.stringify(sent));
+  t('no page threw on the invite',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
 })();
 
 /* ════ REPORT ════ */
