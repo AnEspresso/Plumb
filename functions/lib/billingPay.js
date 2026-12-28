@@ -216,8 +216,14 @@ async function cancelPlans(db, stripe, orgIds, o) {
       catch (e) { ok = false; failed.push(s.id + ': ' + String(e.message || e).slice(0, 120)); }
     }
     if (ok) {
-      await db.doc('billing/' + orgId).set({ state: 'ended', endedAt: now }, { merge: true });
-      await db.doc('billingPrivate/' + orgId).set({ endedOnDelete: now }, { merge: true });
+      /* #638: a plan decision, so it takes a turn (stripeWebhook.js planTurn). A notice that read the plan before it ended
+         finds the turn moved and asks Stripe again. Never skipped when a notice got in first: Stripe has already ended the plans. */
+      const billRef = db.doc('billing/' + orgId), privRef = db.doc('billingPrivate/' + orgId);
+      await db.runTransaction(async (tx) => {
+        const cur = (await tx.get(privRef)).data() || {};
+        tx.set(billRef, { state: 'ended', endedAt: now }, { merge: true });
+        tx.set(privRef, { endedOnDelete: now, planTurn: (cur.planTurn || 0) + 1 }, { merge: true });
+      });
     }
   }
   if (failed.length) { const e = new Error('plans not ended: ' + failed.join('; ')); e.cancelled = cancelled; throw e; }

@@ -293,6 +293,47 @@ const opt = { now: NOW };
       assert.deepStrictEqual([db.docs.get('billing/o1').state, db.docs.get('billingPrivate/o1').subscriptionId], ['subscribed', 'sub_A']);
     }
     {
+      /* #638: the owner deletes their account while a notice holds an "active" answer. Deleting ends the plan at Stripe and
+         saves "ended"; the notice must see that a decision was made and read Stripe again. Stripe's own ended notice has not
+         come yet, so nothing else would put it right. */
+      const { cancelPlans } = require('./lib/billingPay');
+      const { housesStarted } = PLAN['billing/o1'];
+      for (const [stored, seed, result] of [['the stored plan', PLAN, 'ended'], ['a plan not stored yet', {}, 'not-current']]) {
+        for (const [kind, first] of [['a plan notice', () => planEv('updated', sub())], ['an invoice', () => invoiceEv('sub_1')]]) {
+          for (const path of ['subscriptions/sub_1', 'subscriptions']) {
+            const why = 'account deleted, ' + stored + ', ' + kind + ', stopped at ' + path + ': ';
+            const subs = { sub_1: sub() }, db = mem(base(seed)), st = fakeStripe(subs, { money: true });
+            const r = await during(st, path, () => W.handle(db, st, first(), opt), async () => {
+              assert.deepStrictEqual(await cancelPlans(db, st, ['o1'], opt), { cancelled: ['sub_1'] }, why + 'the plan is ended at Stripe');
+              assert.strictEqual(db.docs.get('billing/o1').state, 'ended', why + 'and saved as ended');
+            });
+            const b = db.docs.get('billing/o1'), priv = db.docs.get('billingPrivate/o1');
+            assert.deepStrictEqual([b.state, b.endedAt, b.housesStarted], ['ended', NOW, housesStarted], why + 'the older answer never undoes it');
+            assert.strictEqual(priv.endedOnDelete, NOW, why + 'the private record says why');
+            assert.notStrictEqual(priv.status, 'active', why + 'and never says the plan is running');
+            assert.strictEqual(r.state || r.skipped, result, why + 'the notice read Stripe again');
+          }
+        }
+      }
+      {
+        /* the other order: the notice saves its older answer after Stripe ended the plan and before the delete is saved */
+        const subs = { sub_1: sub() }, db = mem(base(PLAN)), st = fakeStripe(subs, { money: true }), del = st.del;
+        const h = hold(st, 'subscriptions'), notice = W.handle(db, st, planEv('updated', sub()), opt);
+        await h.stopped(notice);
+        st.del = async (...a) => { const v = await del(...a); h.go(); assert.strictEqual((await notice).state, 'subscribed', 'the notice got in first'); return v; };
+        await cancelPlans(db, st, ['o1'], opt);
+        assert.strictEqual(db.docs.get('billing/o1').state, 'ended', 'the delete is the last word');
+        assert.strictEqual(db.docs.get('billingPrivate/o1').planTurn, 2, 'and each of the two took its own turn');
+      }
+      {
+        /* the plan state and the turn are saved together or not at all */
+        const db = mem(base(PLAN)), before = JSON.stringify([db.docs.get('billing/o1'), db.docs.get('billingPrivate/o1')]), runTx = db.runTransaction;
+        db.runTransaction = (fn) => runTx(async (tx) => { await fn(tx); throw new Error('firestore down'); });
+        await assert.rejects(cancelPlans(db, fakeStripe({ sub_1: sub() }, { money: true }), ['o1'], opt), /firestore down/, 'a failed save is reported to the delete');
+        assert.strictEqual(JSON.stringify([db.docs.get('billing/o1'), db.docs.get('billingPrivate/o1')]), before, 'and changes neither record');
+      }
+    }
+    {
       /* the record never settles: nothing is written over it, the notice is not on the done-list, and Stripe sends it again */
       const db = mem(base(PLAN)), st = fakeStripe({ sub_1: sub({ status: 'past_due' }) }), get = st.get; let busy = true;
       st.get = async (...a) => { const v = await get(...a); if (busy) { const d = db.docs.get('billingPrivate/o1'); d.planTurn = (d.planTurn || 0) + 1; } return v; };
