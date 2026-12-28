@@ -9080,7 +9080,7 @@ S('2.526.0 getting in and call');
   const SHIPPED=shipList('ROOT_FILES').concat(shipList('APP_FILES').map(function(f){return 'app/'+f;}));
   const phLeft=SHIPPED.map(function(f){return phFind(require('fs').readFileSync(require('path').join(__dirname,'..',f),'utf8')).map(function(p){return f+' '+p;});}).reduce(function(a,b){return a.concat(b);},[]);
   t('no shipped page still carries a bracketed copy placeholder (price, owner name, effective date)'+(phLeft.length?' (left: '+phLeft.slice(0,5).join(', ')+')':''),SHIPPED.length>=10&&SHIPPED.indexOf('app/terms.html')>=0&&SHIPPED.indexOf('index.html')>=0&&phLeft.length===0);
-  t('the Terms name the owner and the price, and say the first house is free',TERMS.indexOf('SitePlumb LLC, doing business as SitePlumb')>=0&&TERMS.indexOf('The price is $99 a month per company')>=0&&TERMS.indexOf('Your first house is free.')>=0&&TERMS.indexOf('free while we work together')<0);
+  t('the Terms name the owner and the price, and say the first house is free',TERMS.indexOf('SitePlumb LLC ("SitePlumb", "we", "us")')>=0&&TERMS.indexOf('The price is $99 a month per company')>=0&&TERMS.indexOf('Your first house is free.')>=0&&TERMS.indexOf('free while we work together')<0);
   t('the notice is for live accounts only (none in the example build)',$("termsNoteDue()")===false&&$("termsNoteHTML()")==='');
   t('the three homes carry the notice',SRC.indexOf("let h=termsNoteHTML();")>=0&&SRC.indexOf("h+=termsNoteHTML();")>=0&&SRC.indexOf("Saved offline</span></div>'+termsNoteHTML()+'")>=0);
   /* sign in */
