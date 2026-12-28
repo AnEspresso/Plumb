@@ -39,12 +39,37 @@ function serve(){
   });
 }
 
-async function lane(name,browserType){
+/* #634: the example opens here with no live outside service behind it. On every open it asks for the weather, for reCAPTCHA and for a
+   sign-in, about 25 calls to other sites. WebKit reports a call that a reload cuts off as a page error ("Fetch API cannot load ... due to
+   access control checks"), so a slow answer from Google failed this lane on code that was fine. These calls are answered on this
+   computer instead, at once. The pages, the fonts and the sign-in and sync scripts are still the real ones, every page error still
+   fails, and the last check of each lane fails if a live service was reached. The offline worker is off, as in qa.js: once it takes over,
+   it makes these calls itself, out of reach of page.route. No check here is about the worker; the real one runs in qa-offline.js. */
+const REAL=/^(https?:\/\/localhost:\d+|https:\/\/www\.gstatic\.com\/firebasejs|https:\/\/fonts\.googleapis\.com|https:\/\/fonts\.gstatic\.com)\//;
+const isLive=u=>/^https?:/.test(u)&&!REAL.test(u);
+/* reCAPTCHA that never says it is ready: the app waits for it, the same as on a slow phone, and signs in to nothing */
+const QUIET_RECAPTCHA='window.grecaptcha={ready:function(){},render:function(){return 0;},execute:function(){return new Promise(function(){});}};';
+async function openExample(name,what,browserType,size){
   const browser=await browserType.launch();
-  const page=await browser.newPage({viewport:{width:390,height:844}});
-  page.on('pageerror',e=>failures.push(name+' \u00b7 pageerror: '+String(e).slice(0,160)));
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',...size});
+  page.on('pageerror',e=>failures.push(name+' \u00b7 '+what+'pageerror: '+String(e).slice(0,160)));
+  const reached=[];
+  page.on('response',r=>{if(isLive(r.url())&&r.headers()['x-qa-answer']!=='1')reached.push(r.url().split('?')[0]);});
+  await page.route(u=>isLive(u.href),route=>{
+    const script=route.request().resourceType()==='script';
+    return route.fulfill({status:200,contentType:script?'text/javascript':'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','x-qa-answer':'1'},
+      body:script?(/\/recaptcha\//.test(route.request().url())?QUIET_RECAPTCHA:''):'{}'});
+  });
   await page.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});
   await page.waitForTimeout(2000);
+  return {page,done:async()=>{
+    t(name,what+'the example reached no live outside service',reached.length===0,[...new Set(reached)].join(' '));
+    await browser.close();
+  }};
+}
+
+async function lane(name,browserType){
+  const {page,done:close}=await openExample(name,'',browserType);
   const js=c=>page.evaluate(c);
 
   t(name,'demo arrival shows the banner', await js("document.body.classList.contains('on-excursion')&&getComputedStyle(document.getElementById('excBanner')).display!=='none'"));
@@ -81,47 +106,35 @@ async function lane(name,browserType){
 
   t(name,'Beaumont amber overrun renders', await js("(function(){demoRole('hillan');openSiteFromOverview('p8');openBudget();return document.getElementById('budgetBody').innerHTML.includes('5,200.00 over');})()"));
 
-  await browser.close();
+  await close();
 }
 
 /* 2.566.0: the Permits / Selections step line must paint BEHIND every circle (pixels + hit-test, as built and with
    every step on its own layer). The Safari engine is where Peter sees it; 2x pixels like a phone. See qa-stepline.js. */
 async function stepLineLane(name,browserType){
-  const browser=await browserType.launch();
-  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
-  page.on('pageerror',e=>failures.push(name+' \u00b7 step line pageerror: '+String(e).slice(0,160)));
-  await page.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});
-  await page.waitForTimeout(2000);
+  const {page,done}=await openExample(name,'step line ',browserType,{deviceScaleFactor:2});
   await page.evaluate("demoIntroExplore()");
   const r=await stepLineCheck(page);
   r.results.forEach(x=>t(name,x.name,x.ok,x.detail));
-  await browser.close();
+  await done();
 }
 
 /* 2.577.0: a small control still answers a thumb (the Example bar, selection status dots, Void payment). See qa-tapsize.js. */
 async function tapSizeLane(name,browserType){
-  const browser=await browserType.launch();
-  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
-  page.on('pageerror',e=>failures.push(name+' \u00b7 tap size pageerror: '+String(e).slice(0,160)));
-  await page.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});
-  await page.waitForTimeout(2000);
+  const {page,done}=await openExample(name,'tap size ',browserType,{deviceScaleFactor:2});
   await page.evaluate("demoIntroExplore()");
   const r=await tapSizeCheck(page);
   r.results.forEach(x=>t(name,x.name,x.ok,x.detail));
-  await browser.close();
+  await done();
 }
 
 /* 2.579.0: the house header shows the whole street and the toast is as wide as it may be. See qa-copy.js. */
 async function copyPolishLane(name,browserType){
-  const browser=await browserType.launch();
-  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
-  page.on('pageerror',e=>failures.push(name+' \u00b7 copy polish pageerror: '+String(e).slice(0,160)));
-  await page.goto('http://localhost:'+PORT+'/index.html?demo=1',{waitUntil:'load'});
-  await page.waitForTimeout(2000);
+  const {page,done}=await openExample(name,'copy polish ',browserType,{deviceScaleFactor:2});
   await page.evaluate("demoIntroExplore()");
   const r=await copyPolishCheck(page);
   r.results.forEach(x=>t(name,x.name,x.ok,x.detail));
-  await browser.close();
+  await done();
 }
 
 /* The iPhone layout check: every main screen and sheet of builder, crew and homeowner, as the installed app on a notched 390x844 iPhone,
