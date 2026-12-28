@@ -3404,6 +3404,12 @@ body.chrome-dark{background:#EDE8DD;}
   #login #realControls .lh{margin-top:0;}
 }
 #login #realControls>.la-link,#login #laForm>.la-link{width:100%;}
+/* #704: the page a homeowner invite link opens (syncInviteSignupChrome sets .ho-join). .la-own is for builders and crews, .la-back is for someone
+   who already has an account, .la-lead stands in until the builder and the house are known. */
+#login .la-lead{display:none;}
+#login.ho-join .la-own,#login.ho-new .la-back{display:none;}
+#login.ho-join #laInvitePreview,#login.ho-join .la-lead{font-family:var(--f-serif,'Source Serif 4',Georgia,serif);font-size:var(--t-xl);font-weight:600;letter-spacing:-.01em;line-height:1.2;text-wrap:balance;margin-bottom:var(--s-4);}
+#login.ho-join #laInvitePreview:empty+.la-lead{display:block;}
 #login .login-install{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:var(--s-3) 0 0;padding:0 16px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;color:var(--ink);font-family:inherit;font-size:var(--t-md);font-weight:700;}
 #login .login-install svg{width:20px;height:20px;stroke-width:1.8;}
 #login .login-copy{font-size:var(--t-xs);letter-spacing:.02em;color:var(--ink-3);}

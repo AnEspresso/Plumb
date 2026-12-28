@@ -4,6 +4,7 @@
  *      1440x900 the hero's main button sits inside the first screen.
  * #691 one clear way to start: at 390x844 the website shows the free-house button beside the example, it lands on the create-account
  *      form, and the app's first screen shows Sign in and Create account with the rest under More.
+ * #704 the homeowner invite page has exactly one main button and only its own controls, on a phone and on a desktop.
  * S16  the Delete account sheet: Agency's words, "Keep my account" is a real secondary button, and the raw server message
  *      (for example "sign in first") is logged, never printed to the customer.
  * S17  the Home Screen nudge never covers the sign-in form on a desktop, and on a phone it waits until the person is signed in.
@@ -178,6 +179,32 @@ async function walkCheck(browserType){
       const open=await page.evaluate(S=>S.map(s=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().height):0;}),MORE);
       add('one way to start · app phone: More keeps the other four away, then shows each at 48px or more',closed===0&&open.every(h=>h>=47.5),JSON.stringify({closed,open}));
       add('one way to start · no page errors',errs.length===0,errs[0]);
+      await ctx.close();
+    }
+
+    /* ── #704: the homeowner invite page. One main button, and the full list of what is on it, so a builder control never comes back ── */
+    const JOIN='Your name | Email | Password | Terms of Service | Privacy Policy | Agree and create account';
+    for(const [where,opts] of [['phone',phoneOpts],['desktop',{viewport:{width:1440,height:900}}]]){
+      const ctx=await browser.newContext(opts);const page=await ctx.newPage();
+      const errs=[];page.on('pageerror',e=>errs.push(String(e)));
+      await page.goto(BASE+'/app/index.html?invite=PB-WALKJOIN23&r=client',{waitUntil:'load'});
+      await page.waitForTimeout(3900);   /* the form fades in after the house is drawn */
+      const m=await page.evaluate(async()=>{
+        /* the preview the cloud would hand back; the walk never reads the real one */
+        Sync.db={collection:()=>({doc:()=>({get:()=>Promise.resolve({exists:true,data:()=>({builder:'Walt Brenner',street:'14 Birch Hollow Rd'})})})})};
+        _invPrevCode='';syncInviteSignupChrome();await new Promise(r=>setTimeout(r,300));
+        const on=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+        const all=[...document.querySelectorAll('#login button,#login a,#login input,#login select,#invBar button')].filter(on);
+        const at=e=>{const r=e.getBoundingClientRect();return {t:Math.round(r.top),b:Math.round(r.bottom),h:Math.round(r.height)};};
+        const line=document.getElementById('laInvitePreview'),go=document.getElementById('laGo');
+        return {controls:all.map(e=>(e.placeholder||e.textContent).trim()).join(' | '),blacks:sheetContract().blacks,line:line.textContent,lineAt:at(line),goAt:at(go),
+          low:all.filter(e=>e.tagName!=='A'&&at(e).h<48).map(e=>e.id),y:scrollY,vh:innerHeight,wide:document.documentElement.scrollWidth>innerWidth+1};
+      });
+      add('homeowner invite '+where+' · exactly one main button, and no builder controls',m.blacks.join('|')==='Agree and create account'&&m.controls===JOIN,JSON.stringify({blacks:m.blacks,controls:m.controls}));
+      add('homeowner invite '+where+' · the builder and the house are named above the form on the first screen',m.line==='Walt Brenner invited you to 14 Birch Hollow Rd.'&&m.y===0&&m.lineAt.h>0&&m.lineAt.t>=0&&m.lineAt.b<=m.vh,JSON.stringify([m.line,m.lineAt,m.vh]));
+      add('homeowner invite '+where+' · every box and button is at least 48px and nothing slides sideways',m.low.length===0&&!m.wide,JSON.stringify([m.low,m.wide]));
+      if(where==='phone')add('homeowner invite phone · the one button is on the first screen',m.goAt.b<=m.vh,JSON.stringify([m.goAt,m.vh]));
+      add('homeowner invite '+where+' · no page errors',errs.length===0,errs[0]);
       await ctx.close();
     }
 

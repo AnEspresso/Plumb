@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.755.0 - Updates keep your place and wait for your picks';
+const SIM_VERSION='2.756.0 - A homeowner invite opens a simple join page';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -16558,6 +16558,93 @@ await (async function(){
   sent=el('invMsgText')?el('invMsgText').value:'';
   t('a crew invite text does not send anyone to Live',sent.indexOf('PB-CREWTEXT23')>0&&sent.indexOf('invited you to 14 Birch')<0&&!/\bLive\b|→/.test(sent),JSON.stringify(sent));
   t('no page threw on the invite',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
+})();
+
+/* #704 Win 6 part 2: a homeowner who opens the invite link sees who invited them, the house and one way to join. What shows is read
+   as a list of every control on the page, so a builder control added later fails here until it is kept off the homeowner page. */
+S('a homeowner invite link opens a join page');
+await (async function(){
+  const CODE='PB-JOINPAGE23';
+  const arrive=async(q)=>{
+    const w=await new Promise(res=>{
+      const dom=new JSDOM(SRC,{runScripts:'dangerously',url:'https://sim.test/app/'+q,pretendToBeVisual:true,
+        beforeParse(w){
+          w.indexedDB={open:()=>{throw new Error('no photo store in the sim');}};
+          w.matchMedia=x=>({matches:/coarse/.test(x),addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});   /* a phone, so the invite bar may show */
+          w.navigator.serviceWorker={register:()=>Promise.resolve({}),getRegistration:()=>Promise.resolve(null),addEventListener(){}};
+          w.scrollTo=()=>{};w.Element.prototype.scrollIntoView=()=>{};
+          w.__thrown=[];w.addEventListener('error',e=>{w.__thrown.push(String(e.message||e.error));});
+        }});
+      setTimeout(()=>res(dom.window),900);
+    });
+    /* the cloud: one homeowner invite with its preview, and one email that already has an account */
+    w.eval("window.__made=[];window.__in=[];window.__claims=[];"
+     +"window.__db={collection:function(n){return {doc:function(id){return {id:id,"
+     +"get:function(){var pv=n==='invitePreviews'&&id==='"+CODE+"',iv=n==='invites'&&id==='"+CODE+"';return Promise.resolve({exists:pv||iv,data:function(){return pv?{builder:'Walt Brenner',street:'14 Birch Hollow Rd'}:iv?{code:id,role:'client',siteId:'s704'}:undefined;}});},"
+     +"set:function(){return Promise.resolve();},collection:function(){return {doc:function(uid){return {uid:uid,get:function(){return Promise.resolve({exists:false});},set:function(){return Promise.resolve();}};}};}};}};},"
+     +"batch:function(){return {update:function(){},set:function(r,v){window.__claims.push(r.uid+' '+v.email);},commit:function(){return Promise.resolve();}};}};"
+     +"window.__user=null;window.__as=function(uid,email){window.__user={uid:uid,email:email,emailVerified:true,displayName:'',updateProfile:function(){return Promise.resolve();},sendEmailVerification:function(){return Promise.resolve();}};return Promise.resolve({user:window.__user});};"
+     +"window.firebase={apps:[{}],initializeApp:function(){},firestore:function(){return window.__db;},auth:function(){return {get currentUser(){return window.__user;},signOut:function(){window.__user=null;return Promise.resolve();},"
+     +"createUserWithEmailAndPassword:function(e){window.__made.push(e);if(e==='has@account.test')return Promise.reject({code:'auth/email-already-in-use'});return window.__as('u-new',e);},"
+     +"signInWithEmailAndPassword:function(e){window.__in.push(e);return window.__as('u-has',e);}};}};");
+    w.$eval("Sync.init=function(){};Sync.db=window.__db;true");
+    await new Promise(r=>setTimeout(r,900));   /* the bar slides in after 0.7 s, the preview is read every 0.2 s until the cloud is up */
+    return w;
+  };
+  const by=(w,id)=>w.document.getElementById(id);
+  const seen=(w,e)=>{for(;e&&e.nodeType===1;e=e.parentElement)if(e.hidden||w.getComputedStyle(e).display==='none')return false;return true;};
+  /* every control a person can use on the first screen, the invite bar included, in order */
+  const controls=w=>[...w.document.querySelectorAll('#login button,#login a,#login input,#login select'),...(by(w,'invBar').classList.contains('show')?w.document.querySelectorAll('#invBar button'):[])]
+    .filter(e=>seen(w,e)).map(e=>(e.placeholder||e.id==='laRole'&&'Your role'||e.textContent).trim()).join(' | ');
+  /* the words on the page, the parts put away left out */
+  const words=w=>{const out=[];(function walk(n){for(const c of n.childNodes){if(c.nodeType===3){const x=c.textContent.replace(/\s+/g,' ').trim();if(x)out.push(x);}else if(c.nodeType===1&&!/^(svg|script|style)$/i.test(c.tagName)&&!c.hidden&&w.getComputedStyle(c).display!=='none')walk(c);}})(w.document.querySelector('#login .login-controls'));return out.join(' ');};
+  const fill=(w,o)=>Object.keys(o).forEach(k=>{by(w,k).value=o[k];});
+  const go=async(w)=>{by(w,'laGo').click();await new Promise(r=>setTimeout(r,150));};
+  const NEW='Your name | Email | Password | Terms of Service | Privacy Policy | Agree and create account';
+  const HAS='Email | Password | Terms of Service | Privacy Policy | Sign in | Create account | Forgot password';
+
+  const w=await arrive('?invite='+CODE+'&r=client');
+  let got=controls(w);
+  t('#704 the page names the builder and the house',words(w).indexOf('Walt Brenner invited you to 14 Birch Hollow Rd.')===0,words(w).slice(0,120));
+  t('#704 the homeowner has a name, an email, a password and one button, and nothing meant for builders',got===NEW,got);
+  t('#704 no invite bar with more buttons slides over it',!by(w,'invBar').classList.contains('show'));
+  t('#704 no builder words or invite code words are left on the page',!/Your company|Your houses stay private|crews join|invite code|Zoom|example/i.test(words(w)),words(w).slice(0,200));
+  fill(w,{laName:'Jane Howe',laEmail:'jane@home.test',laPass:'longenough'});
+  await go(w);
+  t('#704 the one button makes the account and joins the house as the homeowner',w.__made.join()==='jane@home.test'&&w.__claims.join()==='u-new jane@home.test'&&w.$eval("state.session&&state.session.role+' '+state.session.site")==='client s704'&&by(w,'login').classList.contains('hide'),
+    JSON.stringify({made:w.__made,claims:w.__claims,err:by(w,'laErr').textContent}));
+  w.$eval('Data.setSession(null);laSaveProfile(null);showSplash();true');
+  t('#704 once joined, signing out shows the ordinary sign-in screen again',/Your company/.test(words(w))&&/ \| More/.test(controls(w)),controls(w));
+  t('#704 no page threw on the join page',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+
+  /* a homeowner who already has an account: the same page and the same button take them in, with no dead end */
+  const h=await arrive('?invite='+CODE+'&r=client');
+  fill(h,{laName:'Jane Howe',laEmail:'has@account.test',laPass:'longenough'});
+  await go(h);
+  got=controls(h);
+  t('#704 an email that already has an account turns the same button into Sign in, and says why',got===HAS&&by(h,'laErr').textContent==='That email already has an account — sign in instead.'&&seen(h,by(h,'laErr')),got+' / '+by(h,'laErr').textContent);
+  t('#704 and the page still names the builder and the house',words(h).indexOf('Walt Brenner invited you to 14 Birch Hollow Rd.')===0,words(h).slice(0,120));
+  await go(h);
+  t('#704 the second tap signs them in and joins the house',h.__in.join()==='has@account.test'&&h.__claims.join()==='u-has has@account.test'&&h.$eval("state.session&&state.session.role+' '+state.session.site")==='client s704',JSON.stringify({in:h.__in,claims:h.__claims,err:by(h,'laErr').textContent}));
+  h.close();
+
+  /* an old or canceled code, or no signal: no builder or house to name, and still nothing for builders */
+  const n=await arrive('?invite=PB-NOPREVIEW2&r=client');
+  t('#704 with no builder or house to show, the page says it is an invite to a house',words(n).indexOf('You have been invited to a house')===0&&controls(n)===NEW,words(n).slice(0,120)+' / '+controls(n));
+  n.close();
+
+  /* no invite, and a crew invite: both as before */
+  const b=await arrive('');
+  got=controls(b);
+  t('#704 without an invite the builder sign-in screen is as before',/Your company/.test(words(b))&&!/invited/.test(words(b))&&got.indexOf('Email | Password | Terms of Service | Privacy Policy | Sign in | Create account | Forgot password | More')===0,got);
+  by(b,'laToggle').click();fill(b,{laName:'Dean',laEmail:'has@account.test',laPass:'longenough',laPass2:'longenough'});await go(b);
+  t('#704 a builder whose email has an account stays on the create-account form, as before',by(b,'laGo').textContent==='Agree and create account'&&seen(b,by(b,'laPass2')),by(b,'laGo').textContent);
+  b.close();
+  const c=await arrive('?invite=PB-CREWLINK23&r=sub');
+  got=controls(c);
+  t('#704 a crew invite keeps its own page and its bar',/Join now/.test(got)&&/Paste code/.test(got)&&/ \| More/.test(got),got);
+  c.close();
 })();
 
 /* ════ #691 Win 4: the first screen has one clear way to start ════

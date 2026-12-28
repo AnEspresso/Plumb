@@ -37,6 +37,8 @@ const SURFACES = [
   { id: "date-picker", host: "bkScrim", black: "Use these dates", run: BOOKING + "bkCalToggle();" },
   { id: "date-change", host: "bkScrim", black: "Confirm these dates", run: "demoRole('builder');showOverview();var p=state.projects.find(function(x){return (x.bookings||[]).some(_pkChangeOpen);});openCal();openBk(p.id+'|'+p.bookings.find(_pkChangeOpen).id,'change');" },
   { id: "invoice", host: "infoScrim", run: "demoRole('builder');showOverview();Data.setActive('p2');openInvoiceDetail('p2','inv_p2_1','builder');" },
+  /* #704: the page a homeowner lands on from the invite text. `url` opens on a phone of its own, with nothing saved. `off` must not be on screen. */
+  { id: "homeowner-invite", url: "/index.html?invite=PB-CONTRACT23&r=client", host: "login", black: "Agree and create account", off: ["#laToggle", "#laInviteRow", "#laMoreBtn", "#laMore", "#loginInstall", "#invBar button"] },
 ];
 
 function serve() {
@@ -71,12 +73,13 @@ const { chromium } = await loadPlaywright();
 fs.mkdirSync(OUT, { recursive: true });
 const srv = await serve();
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
-const page = await browser.newPage({
+const PHONE = {
   viewport: { width: 390, height: 844 },
   isMobile: true,
   hasTouch: true,
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
-});
+};
+const page = await browser.newPage(PHONE);
 await page.goto("http://127.0.0.1:" + PORT + "/index.html?demo=1&v=contract", { waitUntil: "domcontentloaded", timeout: 45000 });
 await page.waitForTimeout(1400);
 await page.evaluate(() => {
@@ -121,11 +124,17 @@ async function closeAll() {
 }
 
 for (const s of SURFACES) {
-  await closeAll();
-  await page.evaluate((code) => { try { (0, eval)(code); } catch (e) {} }, s.run);
-  await page.waitForTimeout(280);
-  const c = await page.evaluate(() => sheetContract());
-  await page.screenshot({ path: path.join(OUT, s.id + ".png"), fullPage: false });
+  const at = s.url ? await browser.newPage(PHONE) : page;
+  if (s.url) {
+    await at.goto("http://127.0.0.1:" + PORT + s.url, { waitUntil: "domcontentloaded", timeout: 45000 });
+    await at.waitForTimeout(3900); /* the form fades in after the house is drawn */
+  } else {
+    await closeAll();
+    await page.evaluate((code) => { try { (0, eval)(code); } catch (e) {} }, s.run);
+    await page.waitForTimeout(280);
+  }
+  const c = await at.evaluate(() => sheetContract());
+  await at.screenshot({ path: path.join(OUT, s.id + ".png"), fullPage: false });
   const bits = [];
   if (!s.skipBlack && c.blacks && c.blacks.length > 1) bits.push("blacks: " + c.blacks.join(" | "));
   if (c.wrap && c.wrap.length) bits.push("wrap: " + c.wrap.join(" | "));
@@ -133,7 +142,10 @@ for (const s of SURFACES) {
   if (c.footBad && c.footBad.length) bits.push("footer: " + c.footBad.join(" | "));
   if (s.host && c.host !== s.host) bits.push("did not open: " + c.host);
   if (s.black && !(c.blacks && c.blacks.indexOf(s.black) >= 0)) bits.push("no black " + s.black);
+  const back = await at.evaluate((off) => off.filter((q) => [...document.querySelectorAll(q)].some((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden")), s.off || []);
+  if (back.length) bits.push("builder controls: " + back.join(" | "));
   note(s.id, bits.length === 0, bits.join("; ") || ((c.title || s.id) + " · blacks " + (c.blacks || []).join("|") + " · footer " + (c.foot || []).join("|")));
+  if (s.url) await at.close();
 }
 
 const fail = checks.filter((c) => !c.ok);

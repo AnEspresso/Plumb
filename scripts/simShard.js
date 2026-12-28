@@ -85,6 +85,7 @@ const PLAN = {
     'crew time off (2.582.0)': 2,
     'v2 audit: closed links and crew dollars': 2,
     'company owner': 2,
+    'a homeowner invite link opens a join page': 2,
     'full phone, one save per open': 2,
     'house keep-both and re-sign (2.580.0 pass 2)': 3,
     'Punch list 1 (#456)': 3,
