@@ -15244,7 +15244,7 @@ await (async function(){
     for(const how of ['New house','Move a house in']){
       const sv=server();const a=await open(sv,DEAN);
       a.$(how==='New house'?"document.getElementById('nsStreet').value='12 Birch Ct';saveNewSite();true":"openImport();document.getElementById('impSite').value='12 Birch Ct';impCreateSite();true");await a.run(5000);
-      const id=Object.keys(sv.srv)[0],m=sv.srv[id].doc.meta;
+      const id=Object.keys(sv.srv).find(k=>sv.srv[k].doc),m=sv.srv[id].doc.meta;   /* the house, not a settings record: a new house opens, and an open house reads those (#677) */
       t(how+': the first save carries every permit and inspection',(m.permits||[]).length===a.J('DEFAULT_PERMITS.length')&&m.permits.every(x=>x.status==='Not started')&&m._permitsSeeded===true&&Object.keys(m.inspections||{}).length===a.J("Object.keys(INSP_LABEL).length"),JSON.stringify([m.permits,m.inspections]));
       if(how!=='New house'){a.$("(function(){var s=document.getElementById('impStage');s.value='drywall';impSetStage();})();true");await a.run(3000);
         const st=(sv.srv[id].doc.meta.permits||[]).map(x=>x.status);
