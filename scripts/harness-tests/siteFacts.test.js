@@ -147,8 +147,11 @@ t('the Privacy Policy gives the days a closed account\'s houses stay readable', 
 /* #519: the Terms and the Privacy Policy say what the code does. Each pair below reads the code first, then the page. */
 const TERMS = read('app/terms.html'), T = words(TERMS), P = words(PRIV), FN = read('functions/index.js');
 const effective = (h) => (/Effective ([A-Z][a-z]+ \d{1,2}, \d{4})/.exec(h) || [])[1];
-const noticeDay = (/function termsAt\(\)\{return '([\d-]+)';\}/.exec(APP) || [])[1];
-t('the Terms, the Privacy Policy and the in-app notice share one effective date', !!effective(T) && effective(T) === effective(P) && new Date(effective(T) + ' UTC').toISOString().slice(0, 10) === noticeDay, [effective(T), effective(P), noticeDay].join(' | '));
+/* Peter, Dec 28: the builder notice carries the pages' date. Crews and homeowners keep the December 24 notice. */
+const [, noticeDay, crewDay] = /function termsAt\(\)\{return [^\n]*role==='builder'\?'([\d-]+)':'([\d-]+)';\}/.exec(APP) || [];
+t('the Terms and the Privacy Policy are effective January 1, 2027', effective(T) === 'January 1, 2027' && effective(P) === 'January 1, 2027', [effective(T), effective(P)].join(' | '));
+t('the builder notice carries the pages date', !!effective(T) && new Date(effective(T) + ' UTC').toISOString().slice(0, 10) === noticeDay, [effective(T), noticeDay].join(' | '));
+t('crews and homeowners keep the December 24 notice', crewDay === '2026-12-24', crewDay);
 t('the app has one notice for both, not a second one for privacy', !/PRIVACY_REV|privacyNoteS/.test(APP));
 const sender = (/RECEIPT_FROM \|\| 'SitePlumb <([^>]+)>'/.exec(FN) || [])[1];
 t('the Privacy Policy names who sends the server emails, and the address they come from', /resendSender\(/.test(FN) && /\bResend\b/.test(P) && !!sender && P.includes(sender), sender);
@@ -161,6 +164,14 @@ t('the Terms say the plan renews until canceled, and the way to cancel is the on
 t('the Terms give the same days a closed account\'s houses stay readable', keep > 0 && T.includes(keep + ' days'));
 t('the Terms keep fees already owed alive after the end', T.includes('Sections 4, 8 (for amounts already owed), and 10 through 14 survive termination.'));
 t('a closed account\'s codes and links are shut on the server, as the Privacy Policy says', /await shutDoors\(/.test(read('functions/lib/houseRetire.js')) && /every crew link for those houses stops opening/.test(P));
+
+/* #633: the lines Counsel approved (PR #606, N6) stay as approved */
+t('the Terms name SitePlumb LLC with no assumed name, which is not filed', T.includes('between you and SitePlumb LLC ("SitePlumb", "we", "us")') && !/doing business as/i.test(T));
+t('the Terms say what happens when a charge is disputed, right after a failed payment', /<p><b>If a payment fails,<\/b>[^\n]*<\/p>\s*<p><b>If a charge is disputed,<\/b> we may pause or end the plan \(putting non-free houses in read-only mode\) while the dispute is reviewed, and you remain responsible for any amounts owed\.<\/p>/.test(TERMS));
+t('the Privacy Policy calls it the schedule, as docs/voice.md does', /the schedule sends each house's city name/.test(P) && !/\bthe calendar\b/i.test(P));
+const theirs = (row) => (new RegExp('<th scope="row">' + row + '</th>.*?<td data-r="Buildertrend">([^<]*)</td>').exec(SWITCH) || [])[1];
+t('the switch page gives the approved Buildertrend support line', theirs('Support') === 'Phone, chat and email support, training; account manager on higher plans', theirs('Support'));
+t('the switch page gives the approved Buildertrend setup line', theirs('Setup') === 'Guided onboarding, about 12 weeks (most builders start within a few days)', theirs('Setup'));
 
 /* ── one price, one set of pages ── */
 const price = (/The price is (\$\d+) a month per company/.exec(read('app/terms.html')) || [])[1];
