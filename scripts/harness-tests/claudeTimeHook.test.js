@@ -112,8 +112,16 @@ const MSG = '55 of 75 minutes used. Commit now, push, and open the pull request.
   fs.writeFileSync(file, JSON.stringify({ start: Date.now() - 56 * MIN, fired: false }));
   const off = call({});
   t('process: off a runner it exits 0 and prints nothing', off.status === 0 && off.stdout === '', off.stdout);
-  const bad = spawnSync('node', [path.join(ROOT, 'scripts/claudeTimeHook.js')], { input: '{broken', encoding: 'utf8', env: Object.assign({ PATH: process.env.PATH }, RUNNER) });
+  // Unreadable input has no session id, so the hook keys its state file by the folder it runs in. Give that child its own
+  // TMPDIR so it cannot leave a state file in the shared temp folder, and prove nothing landed there.
+  const strayFile = H.stateFile({}, process.cwd());
+  const strayBefore = fs.existsSync(strayFile);
+  const badTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-time-hook-bad-'));
+  const bad = spawnSync('node', [path.join(ROOT, 'scripts/claudeTimeHook.js')], { input: '{broken', encoding: 'utf8', env: Object.assign({ PATH: process.env.PATH, TMPDIR: badTmp }, RUNNER) });
   t('process: unreadable input exits 0 and prints nothing', bad.status === 0 && bad.stdout === '', bad.stdout + bad.stderr);
+  t('process: unreadable input writes no state file in the shared temp folder', strayBefore || !fs.existsSync(strayFile), strayFile);
+  t('process: unreadable input saved its start time only in its own temp folder', fs.readdirSync(badTmp).length === 1, fs.readdirSync(badTmp).join(','));
+  fs.rmSync(badTmp, { recursive: true, force: true });
   fs.rmSync(file, { force: true });
 }
 
