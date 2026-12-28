@@ -6327,7 +6327,7 @@ function houseGoDesk(view){
   try{go(dest);}catch(e){}
   if(view==='selections'||dest==='selections'){
     try{decSeg('selections');}catch(e){}
-    setTimeout(function(){try{go('selections');decSeg('selections');}catch(e){}},200);
+    setTimeout(function(){const m=scrollEl('site'),y=m?m.scrollTop:0;try{go('selections');decSeg('selections');}catch(e){}if(m)m.scrollTop=y;},200);   /* #698: drawn a second time, but not back to the top */
   }
 }
 function houseGoSite(view){
@@ -22989,7 +22989,7 @@ function placeScroll(el,y){
   const stop=function(){free=true;};
   ['touchstart','wheel','pointerdown','keydown'].forEach(function(ev){document.addEventListener(ev,stop,{once:true,capture:true,passive:true});});
   const set=function(){if(!free&&String(state.activeId)===at)el.scrollTop=y;};
-  set();requestAnimationFrame(set);[60,205,700].forEach(function(ms){setTimeout(set,ms);});}   /* 205: Selections draws itself again at 200 (houseGoDesk) */
+  set();requestAnimationFrame(set);[60,250,700].forEach(function(ms){setTimeout(set,ms);});}
 function placeOpen(pl){
   try{
     const role=state.session.role;let house=null;

@@ -13610,7 +13610,9 @@ await (async function(){
      picked from a list, tapped a chip or emptied the last box they typed in. The reload when the signal comes back did not wait
      for a picked photo or a pick either. Every phone below is a real page: the forms are filled by real taps, and "after the
      update" is a fresh page opened with what the old page left on the phone and in its tab. */
-  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  /* After the machine stalls (CI runs seven parts on one), Node can fire this timer before an app timer that was due earlier, and the
+     check then looks before the app has had its turn. The step after the timers lets every overdue one run first. */
+  const wait=ms=>new Promise(r=>setTimeout(()=>setImmediate(r),ms));
   const thrown=[];
   const NOW=Date.now(),DAY=864e5;
   const HOUSE=(id,street)=>({id,name:street,street,city:'Troy',stageDone:{},permits:[],invoices:[],payments:[],bookings:[],nextId:50,
@@ -13638,7 +13640,7 @@ await (async function(){
       processPhoto=function(){photoURLs.phX='blob:sim/x';return Promise.resolve('phX');};return true;})()`);
     if(!from){$p(`(function(){state.session=${JSON.stringify(sess)};state.projects=[];Data.addProject(${JSON.stringify(HOUSE('s9a','4 Alder Ct'))});Data.addProject(${JSON.stringify(HOUSE('s9b','9 Birch Rd'))});
       Data.setActive('s9a');routeAfterLogin();return true;})()`);await wait(60);}
-    else await wait(350);
+    else await wait(900);   /* the app sets the scroll spot for the last time at 700 (placeScroll) */
     const ph={pg,$:$p,reloads:()=>reloads,js:c=>JSON.parse($p('JSON.stringify('+c+')')),
       tap:sel=>{const hit=$p(`(function(){var b=document.querySelector(${JSON.stringify(sel)});if(!b)return false;b.click();return true;})()`);if(!hit)thrown.push('nothing to tap: '+sel);return hit;},
       type:(id,v)=>$p(`(function(){var c=document.getElementById('${id}');c.focus();c.value=${JSON.stringify(v)};c.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`),
@@ -13674,6 +13676,8 @@ await (async function(){
   ['log','items','selections','progress','permits','crews','photos','docs'].forEach(v=>job(async()=>{
     const r=await across('builder',`openHouse('s9b','${v}')`,{settle:300,then:(v==='items'?"filterIssues('done');":'')+scroll('#main',130)});
     t('an update on the house page '+v+': the same house, page and spot',r.n===1&&r.now.desk===v&&r.now.active==='s9b'&&r.now.deskY===130&&r.now.back==='s9b'&&(v!=='items'||r.now.filter==='done'),show(r));}));
+  job(async()=>{const A=await phone('builder');A.$("openHouse('s9b','selections');document.getElementById('main').scrollTop=130;true");await wait(400);const w=A.js(WHERE);
+    t('Selections drawing itself a second time leaves the page where it was scrolled',w.desk==='selections'&&w.deskY===130,JSON.stringify([w.desk,w.deskY]));A.close();});
   job(async()=>{const r=await across('builder','1',{settle:200,then:scroll('.ov-body',90)});t('an update on All houses: the same spot in the list',r.now.home&&r.now.house===''&&r.now.homeY===90,show(r));});
   job(async()=>{const r=await across('builder',"openHouse('s9b');houseGoMoney()",{then:scroll('#budgetScrim .sheet-body',75),more:async B=>{B.$('closeBudget();true');await wait(20);t('and Back from Money still goes to that house',B.js(WHERE).house==='s9b');}});
     t('an update on Money: Money of the same house, same spot',r.now.money&&r.now.active==='s9b'&&r.now.moneyY===75,show(r));});
@@ -13709,7 +13713,7 @@ await (async function(){
     t(name+': once the form is saved or closed, it reloads once',A.reloads()===1,'reloads '+A.reloads());A.close();};
   const crewOnly=async A=>{A.$('openBk();true');await wait(30);A.tap('#bkSubBtn');A.tap('#ssList .ss-opt[data-val="Oak Plumbing"]');await wait(20);};
   job(()=>holds('Schedule a crew, only a crew picked, then Done without saving','builder',crewOnly,async A=>A.tap('#bkScrim .sheet-foot .btn-secondary'),{kept:"document.getElementById('bkSub').value==='Oak Plumbing'&&document.getElementById('bkScrim').classList.contains('show')"}));
-  job(()=>holds('Schedule a crew, only a crew picked, then the dates and Save','builder',crewOnly,async A=>{A.tap('#bkRangeBtn');A.tap('#bkCalMount [onclick*="bkPickDay"]');A.tap('#bkCal .gp-cal-ok');A.tap('#bkSave');await wait(20);
+  job(()=>holds('Schedule a crew, only a crew picked, then the dates and Save','builder',crewOnly,async A=>{A.tap('#bkRangeBtn');A.tap('#bkCalMount [onclick*="bkPickDay"]');A.tap('#bkCalMount .gp-cal-acts [onclick="bkCalDone()"]');A.tap('#bkSave');await wait(20);
       if(A.$("document.getElementById('confirmScrim').classList.contains('show')"))A.tap('#confirmScrim .b-go');
       await wait(20);t('the booking was saved with that crew',A.$("P().bookings.some(function(b){return b.subName==='Oak Plumbing';})"),A.$('JSON.stringify(P().bookings)'));},{kept:"document.getElementById('bkSub').value==='Oak Plumbing'"}));
   job(()=>holds('Schedule a crew, a crew picked, looking at that crew on the Schedule','builder',async A=>{await crewOnly(A);A.$("openCalCrew('Oak Plumbing');true");},async A=>{A.$('closeCal();true');await wait(2200);
