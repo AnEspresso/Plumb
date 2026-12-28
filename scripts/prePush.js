@@ -279,7 +279,7 @@ function runPictures(step, deps) {
         ? `Picture ${m[1]} changed ${m[2]}% (limit ${PICTURE_LIMIT}). Look at app/qa-shots/${m[1]}.DIFF.png. If you meant it, update that one picture and say so in the pull request. If not, fix the page.`
         : `Picture ${m[1]} could not be compared (${m[3]}). Look at app/qa-shots/. If you meant the change, update that one picture and say so in the pull request. If not, fix the page.`);
     }
-    if (!said) tell('node app/qa.js failed. The failed checks are listed above.');
+    if (!said) tell('node app/qa.js failed. The failed checks are in what it printed.');
     return { code: r.code };
   }
   if (mem && clean) { try { fs.writeFileSync(mem, 'pass\n'); } catch (e) { say('could not remember the pass: ' + e.message); } }
@@ -387,4 +387,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { plan, reminders, RULES_FILES, PICTURE_FILES, gitleaksArgs, runGitleaks, runPictures, pictureMemory, firstFinding, onRunner, noPackagesEnv, pushedTo, byFile };
+module.exports = { plan, reminders, RULES_FILES, PICTURE_FILES, gitleaksArgs, runGitleaks, runPictures, pictureMemory, firstFinding, onRunner, noPackagesEnv, pushedTo };
