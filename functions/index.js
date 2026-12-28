@@ -458,9 +458,11 @@ exports.paperTrailPmts = onDocumentWritten('sites/{siteId}/pmts/{docId}', (event
 exports.moneyPushInv = onDocumentWritten('sites/{siteId}/inv/{docId}', (event) => push.moneyWrite(db, admin, 'inv', event));
 exports.moneyPushPmts = onDocumentWritten('sites/{siteId}/pmts/{docId}', (event) => push.moneyWrite(db, admin, 'pmts', event));
 /* Website N1 (#636): a selection that needs the homeowner's OK or answer. With auth context, so a homeowner who takes
-   their own OK back is not pushed about it. */
+   their own OK back is not pushed about it. Many in a row on one house are one alert: each write waits out a quiet time
+   (push.SEL_QUIET_MS), so the timeout is longer than that and one instance holds many waiting writes. */
 const { onDocumentWrittenWithAuthContext } = require('firebase-functions/v2/firestore');
-exports.selectionPush = onDocumentWrittenWithAuthContext('sites/{siteId}/sel/{docId}', (event) => push.selectionWrite(db, admin, event));
+exports.selectionPush = onDocumentWrittenWithAuthContext({ document: 'sites/{siteId}/sel/{docId}', timeoutSeconds: 180, concurrency: 80 },
+  (event) => push.selectionWrite(db, admin, event));
 exports.flagPush = onDocumentCreated('sites/{siteId}/flags/{docId}', async (event) => {
   const on = await paperTrail.enabled(db);   /* 10/22: homeowners always; builders with the switch on */
   const f = event.data && event.data.data ? event.data.data() : null;
