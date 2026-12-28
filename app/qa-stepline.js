@@ -10,6 +10,8 @@
  *   3. the line is really there: in every pixel column between each pair of circles the line is drawn (no gap or
  *      seam), about 2px tall, level with the circle centres, sage when the step it leads to is done and the plain line colour otherwise. (A "fix" that just
  *      deleted the line would pass 1 and 2; it fails 3.)
+ *      "Level" compares paint with paint: the circle's centre comes from its own pixels (a third shot, circles hidden),
+ *      not from getBoundingClientRect. See checkTrackHalfPixel.
  *   4. no line pixels past the first or last circle.
  * Surfaces: Permits (3 trackers), builder Selections (2), homeowner Selections (2, read-only, label under the current step).
  * Each tracker is checked as built AND with every step and circle forced onto its own layer (position:relative +
@@ -20,6 +22,7 @@
  * Firefox) and Puppeteer (qa.js: Chrome). The page must already be in the Example (?demo=1) with the intro closed.
  * Usage: const r=await stepLineCheck(page); r.results = [{name, ok, detail}] */
 const LINE_OFF='.tl,.tl .tstep{background:none!important;}.tl::before,.tl::after,.tl .tstep::before,.tl .tstep::after{visibility:hidden!important;}';
+const DOTS_OFF='.tl .tstep .dot,.tl .tstep .dot *{visibility:hidden!important;}';
 const OWN_LAYER='.tl .tstep,.tl .tstep .dot{position:relative;will-change:transform;}';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const b64=buf=>Buffer.from(buf).toString('base64');
@@ -54,6 +57,16 @@ async function checkTrackMoved(page,n,label){
   if(r)r.folded=await page.evaluate(()=>!document.getElementById('__qaGap'));
   return r;
 }
+/* The same check with the page scrolled to half a pixel, where a phone can stop too. Firefox paints a step on its own layer on
+   whole pixels, line and circle together, up to 0.9px from where getBoundingClientRect says the circle is. The check used to
+   hold the painted line against that number, so a line exactly level with its circle read 1.1px off and failed main (run
+   52408580948) whenever Selections came to rest on such a spot. checkTrackOnce scrolls by whole pixels, so the half stays. */
+async function checkTrackHalfPixel(page,n,label){
+  await page.evaluate(()=>{const m=document.querySelector('main');m.style.scrollBehavior='auto';m.scrollTop=Math.floor(m.scrollTop)+.5;});
+  const r=await checkTrack(page,n,label);
+  await page.evaluate(()=>{document.querySelector('main').style.scrollBehavior='';});
+  return r;
+}
 async function checkTrackOnce(page,n,label){
   const box=await page.evaluate(({n})=>{
     const t=[...document.querySelectorAll('.tl')].filter(e=>e.offsetParent)[n];if(!t)return null;
@@ -83,10 +96,12 @@ async function checkTrackOnce(page,n,label){
   const on=await stableShot(page,clip);
   await setStyle(page,'__qaLineOff',LINE_OFF);await wait(80);
   const off=await stableShot(page,clip);
+  await setStyle(page,'__qaLineOff',DOTS_OFF);await wait(80);
+  const bare=await stableShot(page,clip);
   await setStyle(page,'__qaLineOff','');await wait(40);
-  return page.evaluate(async({n,clip,on,off,label,last})=>{
+  return page.evaluate(async({n,clip,on,off,bare,label,last})=>{
     const load=async s=>{const im=new Image();im.src='data:image/png;base64,'+s;await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);return {w:c.width,h:c.height,d:g.getImageData(0,0,c.width,c.height).data};};
-    const A=await load(on),B=await load(off);const k=A.w/clip.width;
+    const A=await load(on),B=await load(off),D=await load(bare);const k=A.w/clip.width;
     /* Is the tracker still where it was shot? Asked here, after the last await: from this line on nothing else can run in the
        page, so the circles and the hit-test below are read at the very place the picture shows. Asked in a call of its own
        before the shots were decoded, it left a gap for the page to move in (main, run 51848330267). Keep awaits above it. */
@@ -111,17 +126,22 @@ async function checkTrackOnce(page,n,label){
       for(const [x,y] of pts){const h=document.elementFromPoint(x,y);if(!(h===c.d||c.d.contains(h)))miss++;}
       out.circles.push({i:c.i,kind:c.kind,seen,changed,miss,of:pts.length});
     }
+    /* where each circle's centre was painted, in shot pixels from the top: halfway between the first and last row that change when
+       the circles are hidden. A row y covers y to y+1, so its middle is y+.5 (here and for the line below). */
+    for(const c of C){let top=-1,end=-1;const l=Math.max(0,Math.floor((c.cx-c.R-clip.x)*k)),r=Math.min(A.w-1,Math.ceil((c.cx+c.R-clip.x)*k));
+      for(let y=0;y<A.h;y++)for(let x=l;x<=r;x++)if(dist(px(A,x,y),px(D,x,y))>24){if(top<0)top=y;end=y+1;break;}
+      c.paintY=top<0?null:(top+end)/2;}
     /* 3. the line between each pair of circles: drawn, about 2px, level with the centres, the right colour */
     const sage=(C.find(c=>c.kind==='done')||{}).fill,plain=(C.find(c=>c.kind==='up')||{}).edge;
     for(let i=1;i<C.length;i++){const a=C[i-1],b=C[i];
       /* every device-pixel column from 1px past circle a to 1px before circle b: the line must be there (no gap, no seam) */
       const x0=Math.ceil((a.cx+a.R+1-clip.x)*k),x1=Math.floor((b.cx-b.R-1-clip.x)*k);let minH=1e9,sumMid=0,nMid=0,col=null;
-      for(let x=x0;x<=x1;x++){let n=0,sy=0;for(let y=0;y<A.h;y++){if(dist(px(A,x,y),px(B,x,y))>24){n++;sy+=y;}}
+      for(let x=x0;x<=x1;x++){let n=0,sy=0;for(let y=0;y<A.h;y++){if(dist(px(A,x,y),px(B,x,y))>24){n++;sy+=y+.5;}}
         minH=Math.min(minH,n/k);if(n){sumMid+=sy/n;nMid++;}
-        if(x===Math.round((x0+x1)/2)){const cyd=(a.cy-clip.y)*k;col=px(A,x,Math.floor(cyd));}}
-      const mid=nMid?(sumMid/nMid)/k+clip.y:null;
+        if(x===Math.round((x0+x1)/2)){if(a.paintY!=null)col=px(A,x,Math.floor(a.paintY));}}
+      const mid=nMid&&a.paintY!=null&&b.paintY!=null?sumMid/nMid:null;
       const want=b.kind==='done'?'sage':'plain';const wantRGB=want==='sage'?sage:plain;
-      out.lines.push({from:a.i,to:b.i,heightPx:x1>=x0?Math.round(minH*10)/10:0,offCentrePx:mid==null?null:Math.round(Math.abs(mid-(a.cy+b.cy)/2)*10)/10,want,colourOff:col&&wantRGB?dist(col,wantRGB):null});
+      out.lines.push({from:a.i,to:b.i,heightPx:x1>=x0?Math.round(minH*10)/10:0,offCentrePx:mid==null?null:Math.round(Math.abs(mid-(a.paintY+b.paintY)/2)/k*10)/10,want,colourOff:col&&wantRGB?dist(col,wantRGB):null});
     }
     /* 4. nothing sticks out past the end circles (2.565.0's homeowner tracker drew a stray stub left of circle 1) */
     if(C.length){const f=C[0],l=C[C.length-1];let stray=0;
@@ -130,7 +150,7 @@ async function checkTrackOnce(page,n,label){
       for(const [c0,c1] of cols)for(let x=Math.max(0,c0);x<=c1;x++)for(let y=0;y<A.h;y++){if(band(y)&&dist(px(A,x,y),px(B,x,y))>24){stray++;break;}}
       out.strayCols=stray;}
     return out;
-  },{n,clip,on,off,label,last});
+  },{n,clip,on,off,bare,label,last});
 }
 
 async function stepLineCheck(page,opts){
@@ -158,6 +178,7 @@ async function stepLineCheck(page,opts){
     await setStyle(page,'__qaOwnLayer',mode==='as built'?'':OWN_LAYER);await wait(80);
     for(let n=0;n<2;n++){const r=await checkTrack(page,n,'Selections tracker '+(n+1)+' ('+mode+')');if(r)all.push(r);}
   }
+  const half=await checkTrackHalfPixel(page,1,'Selections tracker 2 (every step on its own layer, the page half a pixel down)');if(half)all.push(half);
   await setStyle(page,'__qaOwnLayer','');
   const mv=await checkTrackMoved(page,1,'Selections tracker 2 (the page moves while it is measured)');
   add('step line: a tracker that moves after the shots is measured again',mv&&mv.folded&&mv.tries>1&&!mv.moved,JSON.stringify(mv&&{folded:mv.folded,tries:mv.tries,moved:mv.moved}));
