@@ -108,6 +108,129 @@ const at = (iso) => Date.parse(iso);
   t('a week with a merged item and no runs is still shown', weeks.length === 1 && weeks[0].runs === 0 && weeks[0].merged === 1 && weeks[0].weightedMinutesPerMerged === null);
 }
 
+/* ---- effort and first-try pass on every line ---- */
+{
+  const base = { source: 'actions', run: 'e1', at: at('2026-12-22T15:00:00Z') };
+  const e = L.normalize(Object.assign({ effort: 'high', firstTry: true, firstTryPass: true }, base));
+  t('a line keeps the effort and the first-try pass', e.effort === 'high' && e.firstTry === true && e.firstTryPass === true, JSON.stringify(e));
+  const n = L.normalize(Object.assign({ effort: 'enormous', firstTry: 'yes', firstTryPass: 1 }, base));
+  t('junk effort and first-try values read as unknown, not false', n.effort === null && n.firstTry === null && n.firstTryPass === null, JSON.stringify(n));
+  const r = L.normalize(Object.assign({ firstTry: false, firstTryPass: true }, base));
+  t('a second try is never a first-try pass', r.firstTry === false && r.firstTryPass === null, JSON.stringify(r));
+}
+
+/* One run written by the command, from the variables claude-run.yml or the box set. */
+const written = (vars) => {
+  let line = '';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-ledger-run-'));
+  const file = path.join(dir, 'x.jsonl');
+  L.main(Object.assign({ GITHUB_RUN_ID: '900', USAGE_NOW: String(at('2026-12-22T14:45:00Z')), USAGE_FILE: file }, vars), () => {});
+  line = fs.readFileSync(file, 'utf8');
+  fs.rmSync(dir, { recursive: true, force: true });
+  return L.parseLedger(line).entries[0] || {};
+};
+{
+  const good = { USAGE_EFFORT: 'medium', USAGE_RETRY: 'false', USAGE_RUN_TAG: '', USAGE_OUTCOME: 'success', USAGE_STOP: '', USAGE_BLOCKER: 'false', USAGE_PRS: '1', GITHUB_RUN_ATTEMPT: '1' };
+  const w = (o) => written(Object.assign({}, good, o));
+  t('a first run that finished with its pull request is a first-try pass, with its effort', w({}).firstTryPass === true && w({}).effort === 'medium', JSON.stringify(w({})));
+  t('a failed Claude step is not a first-try pass', w({ USAGE_OUTCOME: 'failure' }).firstTryPass === false);
+  t('a run with no pull request is not a first-try pass', w({ USAGE_PRS: '0' }).firstTryPass === false);
+  t('a run that ended on a BLOCKER line is not a first-try pass', w({ USAGE_BLOCKER: 'true' }).firstTryPass === false);
+  t('a run stopped by the usage limit is not a first-try pass', w({ USAGE_STOP: 'usage_limit' }).firstTryPass === false);
+  t('a pull request lookup that failed leaves the pass unknown', w({ USAGE_PRS: '' }).firstTryPass === null);
+  t('a run a person cancelled is not judged', w({ USAGE_OUTCOME: 'cancelled' }).firstTryPass === null);
+  t('the automatic retry is not a first try', w({ USAGE_RETRY: 'true' }).firstTry === false && w({ USAGE_RETRY: 'true' }).firstTryPass === null);
+  t('a long-run first attempt is a first try though it carries retry=true', w({ USAGE_RETRY: 'true', USAGE_RUN_TAG: 'lr658-i655-a1-sonnet' }).firstTryPass === true);
+  t('a long-run second attempt is not a first try', w({ USAGE_RETRY: 'true', USAGE_RUN_TAG: 'lr658-i655-a2-claude-opus-5-6' }).firstTry === false);
+  const again = w({ GITHUB_RUN_ATTEMPT: '2' });
+  t('a re-run on GitHub is its own line and not a first try', again.run === '900.2' && again.firstTry === false, JSON.stringify(again));
+  t('a comment-only review opens no pull request on purpose, so it is not judged', w({ USAGE_RUN_TAG: 'pm-plan-review-1', USAGE_PRS: '0', USAGE_RETRY: 'true' }).firstTryPass === null);
+  const box = written({ USAGE_SOURCE: 'box', USAGE_EFFORT: 'low', USAGE_FIRST_TRY: 'true', USAGE_PASS: 'false' });
+  t('a box run says its effort and its first-try pass itself', box.effort === 'low' && box.firstTry === true && box.firstTryPass === false, JSON.stringify(box));
+  const quiet = written({ USAGE_SOURCE: 'box' });
+  t('a box run that says nothing leaves effort and first-try pass unknown', quiet.effort === null && quiet.firstTry === null && quiet.firstTryPass === null, JSON.stringify(quiet));
+}
+
+{
+  // scripts/claudeRunFinalMessage.js writes 0 for every count when the run left no telemetry. That is missing, not none used.
+  const e = written({ USAGE_INPUT: '0', USAGE_OUTPUT: '0', USAGE_CACHE_READ: '0', USAGE_CACHE_WRITE: '0', USAGE_DURATION_MS: '0' });
+  t('a telemetry of all zeros reads as no tokens, not as zero tokens', e.input === null && e.output === null && e.cacheRead === null && e.cacheWrite === null, JSON.stringify(e));
+}
+
+/* ---- effort and first-try pass in the weekly report ---- */
+{
+  const run = (id, o) => L.formatLine(Object.assign({ source: 'actions', run: id, at: at('2026-12-22T15:00:00Z'), minutes: 10, effort: 'high', firstTry: true, firstTryPass: true }, o));
+  const entries = L.parseLedger([
+    run('p', { item: 'claude/issue-1-a-1' }),
+    run('q', { item: 'claude/issue-2-b-2', effort: 'low', firstTryPass: false }),
+    run('r', { item: 'claude/issue-3-c-3', firstTry: false }),
+    run('s', { effort: null, firstTry: null, firstTryPass: null }),
+  ].join('\n')).entries;
+  const merged = [{ number: 1, mergedAt: '2026-12-23T15:00:00Z', headRefName: 'claude/issue-1-a-1' }, { number: 2, mergedAt: '2026-12-23T16:00:00Z', headRefName: 'someone-else' }];
+  const w = L.weeklyUsage(entries, merged)[0];
+  t('the week counts runs by effort', w.effort.high === 2 && w.effort.low === 1 && w.effort.unknown === 1, JSON.stringify(w.effort));
+  t('the week counts first-try passes over the first tries it could judge', w.firstTryPasses === 1 && w.firstTries === 2, `${w.firstTryPasses}/${w.firstTries}`);
+  t('the week says how many merged items have a run on record', w.merged === 2 && w.mergedWithRuns === 1, JSON.stringify(w));
+  const text = L.renderBaseline(L.weeklyUsage(entries, merged));
+  t('the report summary names effort and first-try pass', /effort: 1 low, 2 high, 1 unknown/.test(text) && /first-try pass 1 of 2/.test(text) && /no checks file/.test(text), text);
+  t('the report says how much of the merged work has a run on record', /2 merged \(1 with a run on record\)/.test(text), text);
+  const checks = [{ headBranch: 'claude/issue-1-a-1', conclusion: 'failure' }, { headBranch: 'claude/issue-1-a-1', conclusion: 'success' }, { headBranch: 'main', conclusion: 'failure' }];
+  const c = L.weeklyUsage(entries, merged, checks);
+  t('a red check on the branch takes the first-try pass away', c[0].firstTryPasses === 0 && c[0].firstTries === 2, `${c[0].firstTryPasses}/${c[0].firstTries}`);
+  t('with check results the report no longer says there was no checks file', !/no checks file/.test(L.renderBaseline(c)));
+}
+
+/* ---- the saved lines are what the weekly report reads ---- */
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-ledger-saved-'));
+  // The shape `gh run download --pattern 'claude-usage-*' --dir usage` leaves: one folder per artifact.
+  const usage = path.join(dir, 'usage');
+  const put = (name, id) => {
+    fs.mkdirSync(path.join(usage, name), { recursive: true });
+    L.main({ GITHUB_RUN_ID: id, USAGE_NOW: String(at('2026-12-22T14:45:00Z')), USAGE_DURATION_MS: '600000', USAGE_EFFORT: 'high', USAGE_FIRST_TRY: 'true', USAGE_PASS: 'true', USAGE_FILE: path.join(usage, name, 'claude-usage.jsonl') }, () => {});
+  };
+  put('claude-usage-1-1', '1');
+  put('claude-usage-2-1', '2');
+  fs.writeFileSync(path.join(dir, 'outside.jsonl'), L.formatLine({ source: 'box', run: 'secret', at: at('2026-12-22T15:00:00Z') }) + '\n');
+  fs.symlinkSync(path.join(dir, 'outside.jsonl'), path.join(usage, 'link.jsonl'));
+  const merged = path.join(dir, 'merged.json');
+  fs.writeFileSync(merged, '[]');
+  const said = [];
+  L.report(usage, merged, undefined, (m) => said.push(m));
+  t('the report reads every saved line under a folder, and follows no link', /2 runs \(2 on GitHub, 0 on the box\)/.test(said.join('\n')) && /20\.0 min/.test(said.join('\n')) && /first-try pass 2 of 2/.test(said.join('\n')), said.join('\n'));
+  const cli = require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'lib', 'usageLedger.js'), 'report', usage, merged], { encoding: 'utf8' });
+  t('the report command reads the same folder', /2 runs/.test(cli), cli);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
+/* ---- claude-run.yml saves the line where the report can read it ---- */
+{
+  const yml = fs.readFileSync(path.join(__dirname, '..', '..', '.github', 'workflows', 'claude-run.yml'), 'utf8');
+  const steps = yml.split(/\n(?=      - )/);
+  const write = steps.find((s) => /name: Write the usage ledger line/.test(s)) || '';
+  const keep = steps.find((s) => /name: claude-usage-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/.test(s)) || '';
+  t('the usage step writes the line to a file', /USAGE_FILE: \$\{\{ runner\.temp \}\}\/claude-usage\.jsonl/.test(write) && /rm -f "\$USAGE_FILE"/.test(write));
+  t('that file is uploaded as an artifact of the run, kept 90 days, even when the run failed', /actions\/upload-artifact@[0-9a-f]{40}/.test(keep) && /path: \$\{\{ runner\.temp \}\}\/claude-usage\.jsonl/.test(keep) && /retention-days: 90/.test(keep) && /if: always\(\)/.test(keep));
+  ['USAGE_EFFORT', 'USAGE_RETRY', 'USAGE_RUN_TAG', 'USAGE_OUTCOME', 'USAGE_STOP', 'USAGE_BLOCKER', 'USAGE_PRS'].forEach((k) => t(`the usage step gives ${k}`, write.includes(k)));
+}
+
+/* ---- the weeks before the ledger: long-run issues ---- */
+{
+  const RL = require('../lib/longRunLedger.js');
+  const item = (n, o) => Object.assign({ n, issue: 100 + n, state: 'ready', model: 'claude-sonnet-5-6', effort: 'medium', attempt: 1, retried: false, minutes: 12, runId: String(500 + n), completedAt: at('2026-12-22T15:00:00Z') }, o);
+  const body = RL.encode({ v: 1, createdAt: 1, windowEnd: 2, items: [
+    item(1, {}),
+    item(2, { state: 'needs_you' }),
+    item(3, { attempt: 2, retried: true, model: 'claude-opus-5-6', effort: 'high', minutes: 40 }),
+    item(4, { state: 'not_started', attempt: 0, minutes: 0, runId: undefined, completedAt: undefined }),
+  ] });
+  const lines = L.longRunLines([{ number: 1, body }, { number: 2, body: 'no block here' }]);
+  const got = L.parseLedger(lines.join('\n')).entries;
+  t('each long-run item that ran becomes one line', got.length === 3, lines.join('\n'));
+  t('the line has the run id, minutes, effort and issue', got[0].run === '501' && got[0].minutes === 12 && got[0].effort === 'medium' && got[0].issue === 101 && got[0].input === null, JSON.stringify(got[0]));
+  t('only an item ready on its first attempt is a first-try pass', got.map((e) => e.firstTryPass).join() === 'true,false,false', got.map((e) => e.firstTryPass).join());
+}
+
 /* ---- the plain report ---- */
 {
   const entries = L.parseLedger(L.formatLine({ source: 'actions', run: 'r', at: at('2026-12-22T15:00:00Z'), minutes: 12, input: 5, output: 6, item: 'claude/issue-9-x-1' })).entries;
