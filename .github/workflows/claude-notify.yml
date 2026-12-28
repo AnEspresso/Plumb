@@ -7,15 +7,16 @@ name: Claude notify
 #   - "Claude run" or "Claude issue" completed: run failed, timed out, cancelled, never started, gate refused,
 #     no push, no pull request, harness draft. No "Claude is idle" here any more (12/16): the hourly sweep sends it
 #     after 20 continuous minutes with no Claude run running or queued, with what it waits on.
-#     A draft whose checks pass sends no phone push (12/16); the coordinator wakes are unchanged.
+#     A draft whose checks pass sends no phone push (12/16).
 #   - a check workflow completed on a claude/ branch: "Ready to approve" or "Checks failed", once per commit
 #     and verdict (a marker comment on the pull request, written only after the push was accepted).
 #   - a check workflow completed on a fix/ branch: once the checks reach pass or fail, the phone is told ("Ready to
-#     approve", "Checks passed (draft)" or "Checks failed") and the coordinator is woken with the pull request number,
-#     title and verdict only, each once per commit and verdict. The label hold does not silence them.
+#     approve", "Checks passed (draft)" or "Checks failed"), once per commit and verdict. A failed one also goes to the
+#     coordinator, with the pull request number, title and verdict only. The label hold does not silence them.
 #   - "Claude auto-merge" completed: "Merged" (low).
 #   - hourly (Peter chose hourly on 12/15): catches only what the paths above missed, plus runs queued or
-#     running too long and checks that never started or are stuck. One low "all quiet" line at 6 AM Detroit. Open fix/
+#     running too long and checks that never started or are stuck. One low "all quiet" line at 6 AM Detroit, which
+#     names every pull request that waits for Peter (green drafts included). Open fix/
 #     pull requests are covered too (never started, stuck, missed pass or fail, conflict with main), hold or not.
 #   - "Claude queue" completed (the long-run engine, claude-queue.yml): "Long run started", the ONE digest (an ntfy
 #     headline with counts and a link, plus one webhook with the full text), "Long run: the engine failed". The sweep
@@ -30,14 +31,12 @@ name: Claude notify
 # Mondays at 6 AM the sweep also posts a heartbeat (source heartbeat, status test) to the work-ready routine, so a routine
 # that stopped delivering shows within a week. GitHub to ntfy is the main alert channel and no alert path depends on a
 # bot waking (scripts/harness-tests/longRunRules.test.js).
-# Every run end wakes the coordinator once per run id (pr_open too), and so do work that stopped (idle: nothing runs and a
-# claude/ pull request waits on it, once per waiting set) and a conflict with main (conflict, once per head commit), since
-# 12/16 4:11 PM ET (#284 and #285 ended as pr_open and woke nobody). A pass records what it delivered for a run as a job
-# annotation, so the hourly late path never sends the same run end twice.
-# The coordinator wake (ready, failed, no_pr, timeout, pr_open, auto_merged, idle, conflict) is sent here since 12/16, rollout step 5 of
-# docs/plans/run-notifications.md: the ping job in claude-run.yml is gone. A refused wake pushes "Coordinator wake
-# failed" to the phone and turns this run red. The same marker comment also carries the old siteplumb-ping marker for
-# a ready or failed pull request, which is what scripts/sweepUnreported.js (the box backstop) reads.
+# The coordinator wake is sent here since 12/16, rollout step 5 of docs/plans/run-notifications.md: the ping job in
+# claude-run.yml is gone. Since 12/28/2026 (issue #675) routine good news wakes nobody (ready, pr_open, auto_merged, idle).
+# failed, timeout, no_pr and conflict are grouped: only the hourly check sends them, one wake, at most about once an hour.
+# The other events leave them for it (a marker comment, or a job annotation), so nothing held or refused is lost. A
+# refused wake pushes "Coordinator wake failed" to the phone, turns this run red and is tried again. The marker comment of a
+# ready or failed pull request also carries the old siteplumb-ping marker, which scripts/sweepUnreported.js reads.
 # Holds only NTFY_TOPIC (on public ntfy.sh the topic is the only password) and the coordinator secret, read through
 # env: only and never printed. It runs only on main, never checks out a pull request, never pushes, merges, approves or cancels.
 # scripts/workflowGuard.test.js fails if any of that is weakened, if the check workflows here drift from

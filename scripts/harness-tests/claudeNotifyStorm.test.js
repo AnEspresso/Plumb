@@ -13,7 +13,8 @@
  *      name differs from its notify title was never found.
  *   3. The sweep sent one wake per missed item (an N-wake loop). It now sends at most ONE per sweep, a batched summary.
  *   4. The idle wake fired the moment a run ended or a pull request's checks finished, while the next run was about to start.
- *      It now needs 20 continuous quiet minutes (nothing running or queued) and is sent once per unchanged waiting set.
+ *      Since 12/28/2026 there is no idle wake at all (the daily decision batches pick up what waits). The "Claude is idle"
+ *      phone push is unchanged.
  *
  * No network, no real gh. Run: node scripts/harness-tests/claudeNotifyStorm.test.js
  */
@@ -42,7 +43,8 @@ const green = (m) => [{ name: 'qa', status: 'completed', conclusion: 'success', 
 
 /* One finished Claude run that opened a draft pull request: run id, label, minutes since it ended. The checks are still running, so
  * the pull request waits on nothing. `checks` (default: still running) gives its check runs. Since 12/20 a run end whose checks are
- * still running sends no pr_open wake, so the tests that need a run-end wake pass finished (green) checks. */
+ * still running tells nobody. Since 12/28/2026 only a run that failed, timed out or left no pull request owes a wake, so the
+ * tests that need one mark the run failed (failRun). */
 function addRunWithDraft(w, i, label, m, checks) {
   const id = 600 + i;
   addRun(w, 'claude-run.yml', claudeRun(id, label, m));
@@ -55,6 +57,7 @@ function addRunWithDraft(w, i, label, m, checks) {
   w.comments[pr.number] = [];
   return { id, pr };
 }
+function failRun(w, id) { w.runs[id].conclusion = 'failure'; w.jobs[id][0].conclusion = 'failure'; }
 /* The notify run GitHub started when that run ended, and the annotation it wrote after the wake was accepted. */
 function addDelivered(w, id, runName, m) {
   const nid = 3000 + id;
@@ -120,7 +123,7 @@ async function run(env, w, o) {
   /* ---------------- 2. Genuinely missed: at most one wake ---------------- */
   { // Nothing delivered for any of the 17 runs: the sweep still wakes the coordinator, ONCE, naming them.
     const w = emptyWorld(); prevSweep(w);
-    for (let i = 0; i < N; i++) addRunWithDraft(w, i, `overnight-${i}`, 10 + i * 2, green);
+    for (let i = 0; i < N; i++) failRun(w, addRunWithDraft(w, i, `overnight-${i}`, 10 + i * 2, green).id);
     const r = await sweep(w);
     t('17 run ends the notifier really missed: exactly ONE coordinator wake (a batched summary), never 17', r.wakes.length === 1, JSON.stringify(r.wakes.map((b) => b.status + ' ' + b.item)));
     const b = r.wakes[0] || {};
@@ -131,7 +134,7 @@ async function run(env, w, o) {
   }
   { // The one wake is refused: nothing is recorded, the phone is told once, and the next sweep tries again.
     const w = emptyWorld(); prevSweep(w);
-    for (let i = 0; i < 3; i++) addRunWithDraft(w, i, `overnight-${i}`, 10 + i * 2, green);
+    for (let i = 0; i < 3; i++) failRun(w, addRunWithDraft(w, i, `overnight-${i}`, 10 + i * 2, green).id);
     const r = await sweep(w, { hookFail: true });
     t('a refused batched wake: one attempt, the phone is told once, the step turns red, nothing is recorded as notified',
       r.hooks.length === 1 && r.posts.filter((p) => /Coordinator wake failed/.test(p.title)).length === 1 && r.res.code === 1 && !r.logs.some((l) => /^::notice title=siteplumb-notified::/.test(l)), JSON.stringify({ hooks: r.hooks.length, posts: r.posts.map((p) => p.title), code: r.res.code }));
@@ -149,12 +152,12 @@ async function run(env, w, o) {
   }
   { // A single missed item still sends its own, unchanged body (not a batch summary).
     const w = emptyWorld(); prevSweep(w);
-    addRunWithDraft(w, 0, 'solo', 20, green);
+    failRun(w, addRunWithDraft(w, 0, 'solo', 20, green).id);
     const r = await sweep(w);
-    t('one missed run end: one wake with its own item and pull request link, as before', r.wakes.length === 1 && r.wakes[0].status === 'pr_open' && r.wakes[0].pr_url === url(331), JSON.stringify(r.wakes));
+    t('one missed run end: one wake with its own item and pull request link, as before', r.wakes.length === 1 && r.wakes[0].status === 'failed' && r.wakes[0].pr_url === url(331), JSON.stringify(r.wakes));
   }
 
-  /* ---------------- 3. Idle: 20 continuous quiet minutes, once per waiting set ---------------- */
+  /* ---------------- 3. Idle: never a coordinator wake ---------------- */
   const idleWorld = (endedMinutesAgo, extra) => {
     const w = emptyWorld(); prevSweep(w);
     const pr = { number: 40, url: url(40), title: 'Team-only Field Notes photos', isDraft: true, state: 'OPEN', headRefName: 'claude/photos-40', headRefOid: sha(40), createdAt: ago(300), mergeable: 'MERGEABLE', labels: [] };
@@ -163,26 +166,26 @@ async function run(env, w, o) {
     (extra || []).forEach((r) => addRun(w, 'claude-run.yml', r));
     return w;
   };
-  const idleCount = (r) => r.wakes.filter((b) => b.status === 'idle').length;
-  t('idle: the last run ended 5 minutes ago, a green draft waits: NO idle wake', idleCount(await sweep(idleWorld(5))) === 0);
-  t('idle: ended 19 minutes ago: NO idle wake', idleCount(await sweep(idleWorld(19))) === 0);
+  const none = (r) => r.wakes.length === 0;
+  t('idle: the last run ended 5 minutes ago, a green draft waits: no wake', none(await sweep(idleWorld(5))));
+  t('idle: ended 19 minutes ago: no wake', none(await sweep(idleWorld(19))));
   { const w = idleWorld(25); const r = await sweep(w); const r2 = await sweep(w);
-    t('idle: ended 25 minutes ago, nothing queued: exactly one idle wake', idleCount(r) === 1 && r.wakes.length === 1, JSON.stringify(r.wakes.map((b) => b.status)));
-    t('idle: the next sweep over the same waiting set sends none (no back-to-back duplicate)', r2.wakes.length === 0, JSON.stringify(r2.wakes)); }
-  t('idle: a run queued (the next item or a retry) means no idle wake, however long ago the last one ended', idleCount(await sweep(idleWorld(25, [claudeRun(701, null, 0, { status: 'queued', conclusion: null, created_at: ago(3), run_started_at: null, updated_at: ago(3) })]))) === 0);
-  t('idle: a run in progress means no idle wake', idleCount(await sweep(idleWorld(25, [claudeRun(702, null, 0, { status: 'in_progress', conclusion: null, updated_at: ago(0) })]))) === 0);
-  { // checks finishing on a draft: the same 20 minute rule
+    t('idle: ended 25 minutes ago, nothing queued: no wake, and the "Claude is idle" phone push goes as before', none(r) && r.posts.some((p) => p.title === 'Claude is idle'), JSON.stringify([r.wakes, r.posts.map((p) => p.title)]));
+    t('idle: the next sweep over the same waiting set sends none', none(r2), JSON.stringify(r2.wakes)); }
+  t('idle: a run queued means no wake, however long ago the last one ended', none(await sweep(idleWorld(25, [claudeRun(701, null, 0, { status: 'queued', conclusion: null, created_at: ago(3), run_started_at: null, updated_at: ago(3) })]))));
+  t('idle: a run in progress means no wake', none(await sweep(idleWorld(25, [claudeRun(702, null, 0, { status: 'in_progress', conclusion: null, updated_at: ago(0) })]))));
+  { // checks finishing on a draft
     const env = { EVENT_NAME: 'workflow_run', WF_NAME: 'SitePlumb QA', WF_ID: '7001', WF_ATTEMPT: '1', WF_CONCLUSION: 'success', WF_HEAD_BRANCH: 'claude/photos-40', WF_HEAD_SHA: sha(40) };
-    t('idle: a draft whose checks just finished, a run ended 5 minutes ago: NO idle wake', idleCount(await run(env, idleWorld(5))) === 0);
-    t('idle: the same checks finishing 30 minutes after the last run: one idle wake', idleCount(await run(env, idleWorld(30))) === 1);
+    t('idle: a draft whose checks just finished, a run ended 5 minutes ago: no wake', none(await run(env, idleWorld(5))));
+    t('idle: the same checks finishing 30 minutes after the last run: no wake either', none(await run(env, idleWorld(30))));
   }
-  { // a run end whose own decision sends no wake (a person cancelled it): the coordinator is not woken for idle the moment it ends
+  { // a run end whose own decision sends no wake (a person cancelled it)
     const w = idleWorld(null);
     addRun(w, 'claude-run.yml', claudeRun(710, null, 1, { conclusion: 'cancelled' }));
     w.jobs[710] = [Object.assign(claudeJob(1), { conclusion: 'cancelled' })];
     const env = { EVENT_NAME: 'workflow_run', WF_NAME: 'Claude run', WF_ID: '710', WF_ATTEMPT: '1', WF_CONCLUSION: 'cancelled', WF_HEAD_BRANCH: 'main', WF_HEAD_SHA: sha(1) };
     const r = await run(env, w);
-    t('idle: a run that just ended (cancelled by a person) with a green draft waiting: NO idle wake at the run end', r.wakes.length === 0, JSON.stringify(r.wakes.map((b) => b.status)));
+    t('idle: a run that just ended (cancelled by a person) with a green draft waiting: no wake, none held', r.wakes.length === 0 && r.res.owed.length === 0, JSON.stringify(r.wakes.map((b) => b.status)));
   }
 
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');

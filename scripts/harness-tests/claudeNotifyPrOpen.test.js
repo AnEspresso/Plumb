@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-/* Tests for the run-end pr_open wake while the checks are still running (scripts/claudeNotify.js).
+/* Tests for what a run end with a pull request sends the coordinator (scripts/claudeNotify.js).
  *
- * Why (Peter, 12/20/2026): a run that ends with a pull request usually ends while CI is still running, so the pr_open wake said
- * checks "none". Each of those wakes spends Grok Bot usage, and the coordinator could do nothing useful with it: the checks path
- * (ready or failed) or the idle wake tells it once the checks are done. So:
- *   - a run-end pr_open wake whose checks value is "none" is NOT sent (the pull request is not lost, see section 3);
- *   - a pr_open wake whose checks are already pass or fail is still sent, once per run id;
- *   - every run-end FAILURE wake (failed, timeout, no_pr) is unchanged.
+ * Why (Peter, 12/20 and 12/28/2026): each wake spends Grok Bot usage, and a run that ended with a pull request gives the
+ * coordinator nothing to do. So:
+ *   - no run end sends a pr_open wake, whatever its checks say (running, passed or failed);
+ *   - a pull request whose checks fail is not lost: the checks path leaves it for the hourly grouped wake, sent once;
+ *   - every run-end FAILURE wake (failed, timeout, no_pr) is kept, for that grouped wake.
  *
  * No network, no real gh. Run: node scripts/harness-tests/claudeNotifyPrOpen.test.js
  */
@@ -81,70 +80,56 @@ const notified = (logs) => logs.filter((l) => /^::notice title=siteplumb-notifie
     t('run end with denied tool calls and checks running: the phone push stays, the coordinator wake is dropped',
       r.posts.some((p) => p.row === 'denied') && r.wakes.length === 0, JSON.stringify({ posts: r.posts.map((p) => p.row), wakes: r.wakes.map((b) => b.status) })); }
 
-  /* ---------------- 2. A terminal checks value still wakes, and every failure wake is kept ---------------- */
+  /* ---------------- 2. Finished checks wake nobody at a run end, and every failure wake is kept ---------------- */
+  const owed = (r) => r.res.owed.map((x) => x.status).join();
   { const w = emptyWorld(); prevSweep(w); addRunWithPr(w, 611, 30, { checks: green(25) });
     const r = await runEnd(w, 611);
-    t('run end with the checks already passed: one pr_open wake, checks pass', r.wakes.length === 1 && r.wakes[0].status === 'pr_open' && r.wakes[0].checks === 'pass', JSON.stringify(r.wakes));
-    t('and it is recorded as notified once (the second pass for this run would send none)', notified(r.logs).length === 1, JSON.stringify(notified(r.logs))); }
+    t('run end with the checks already passed: no pr_open wake, sent or held', r.wakes.length === 0 && r.res.owed.length === 0, JSON.stringify([r.wakes, r.res.owed])); }
   { const w = emptyWorld(); prevSweep(w); addRunWithPr(w, 612, 30, { checks: red(25) });
     const r = await runEnd(w, 612);
-    t('run end with a failed check: one pr_open wake, checks fail', r.wakes.length === 1 && r.wakes[0].status === 'pr_open' && r.wakes[0].checks === 'fail', JSON.stringify(r.wakes)); }
-  { // the run itself failed: failed, timeout and no_pr wakes are untouched, even with the checks still running
+    t('run end with a failed check: no pr_open wake, sent or held (the checks path holds the failed one)', r.wakes.length === 0 && r.res.owed.length === 0, JSON.stringify([r.wakes, r.res.owed])); }
+  { // the run itself failed: failed, timeout and no_pr are kept, even with the checks still running
     const w = emptyWorld(); prevSweep(w); addRunWithPr(w, 621, 2, { job: { conclusion: 'failure' } }); w.runs[621].conclusion = 'failure';
     const r = await runEnd(w, 621);
-    t('run failed (a pull request exists, checks running): the failed wake is kept', r.wakes.length === 1 && r.wakes[0].status === 'failed', JSON.stringify(r.wakes.map((b) => b.status)));
+    t('run failed (a pull request exists, checks running): the failed wake is kept', owed(r) === 'failed', owed(r));
     const w2 = emptyWorld(); prevSweep(w2); addRun(w2, 'claude-run.yml', claudeRun(622, 2)); w2.jobs[622] = [claudeJob(2)];
     w2.refs.push('claude/wip-fix-622');
     const r2 = await runEnd(w2, 622);
-    t('run ended with no branch and no pull request: the no_pr wake is kept', r2.wakes.length === 1 && r2.wakes[0].status === 'no_pr', JSON.stringify(r2.wakes.map((b) => b.status)));
+    t('run ended with no branch and no pull request: the no_pr wake is kept', owed(r2) === 'no_pr', owed(r2));
     const w3 = emptyWorld(); prevSweep(w3); addRunWithPr(w3, 623, 2); w3.runs[623].conclusion = 'timed_out'; w3.jobs[623][0].conclusion = 'timed_out';
     const r3 = await runEnd(w3, 623);
-    t('run timed out: the timeout wake is kept', r3.wakes.length === 1 && r3.wakes[0].status === 'timeout', JSON.stringify(r3.wakes.map((b) => b.status)));
+    t('run timed out: the timeout wake is kept', owed(r3) === 'timeout', owed(r3));
     const w4 = emptyWorld(); prevSweep(w4); const pr4 = addRunWithPr(w4, 624, 2, { draft: true }); pr4.title = 'Item 624 (opened by the harness)';
     const r4 = await runEnd(w4, 624);
-    t('the harness opened a draft because Claude did not: the no_pr wake is kept', r4.wakes.length === 1 && r4.wakes[0].status === 'no_pr', JSON.stringify(r4.wakes.map((b) => b.status))); }
+    t('the harness opened a draft because Claude did not: the no_pr wake is kept', owed(r4) === 'no_pr', owed(r4)); }
 
-  /* ---------------- 3. The pull request is never lost: the checks path or the idle wake still tells the coordinator, once ---------------- */
-  { // a ready (non-draft) pull request: run end sends nothing, then the checks passing sends exactly one ready wake
+  /* ---------------- 3. A failed pull request is never lost: held by the checks path, sent once by the hourly check ---------------- */
+  const sent = (r) => r.wakes.map((x) => x.status).join();
+  { // ready pull request that passes: nobody is woken, at any step
     const w = emptyWorld(); prevSweep(w); const pr = addRunWithPr(w, 631, 2);
     const a = await runEnd(w, 631);
     w.checkRuns[pr.headRefOid] = green(1);
     const b = await checksDone(w, pr);
-    const c = await checksDone(w, pr);
-    t('ready pull request: run end sends none, the checks passing sends exactly one wake (ready), a repeat sends none',
-      a.wakes.length === 0 && b.wakes.length === 1 && b.wakes[0].status === 'ready' && b.wakes[0].pr_url === pr.url && c.wakes.length === 0, JSON.stringify({ a: a.wakes.map((x) => x.status), b: b.wakes.map((x) => x.status), c: c.wakes.map((x) => x.status) })); }
-  { // a ready pull request whose checks fail: exactly one failed wake
-    const w = emptyWorld(); prevSweep(w); const pr = addRunWithPr(w, 632, 2);
-    const a = await runEnd(w, 632);
+    const c = await sweep(w);
+    t('ready pull request whose checks pass: run end, checks and hourly check send and hold no wake',
+      [a, b, c].every((r) => r.wakes.length === 0 && r.res.owed.length === 0), JSON.stringify([a, b, c].map((r) => [sent(r), owed(r)]))); }
+  for (const draft of [false, true]) {
+    const w = emptyWorld(); prevSweep(w); const pr = addRunWithPr(w, draft ? 642 : 632, 30, { draft });
+    const a = await runEnd(w, pr.number + 100);
     w.checkRuns[pr.headRefOid] = red(1);
     const b = await checksDone(w, pr);
-    const c = await checksDone(w, pr);
-    t('ready pull request: the checks failing sends exactly one wake (failed), a repeat sends none',
-      a.wakes.length === 0 && b.wakes.length === 1 && b.wakes[0].status === 'failed' && c.wakes.length === 0, JSON.stringify({ a: a.wakes.map((x) => x.status), b: b.wakes.map((x) => x.status), c: c.wakes.map((x) => x.status) })); }
-  { // a draft, checks pass, nothing runs for 20+ minutes: the idle wake names it, once
-    const w = emptyWorld(); prevSweep(w); const pr = addRunWithPr(w, 641, 30, { draft: true });
-    const a = await runEnd(w, 641);
-    w.checkRuns[pr.headRefOid] = green(1);
-    const b = await checksDone(w, pr);
-    const c = await checksDone(w, pr);
-    t('draft: run end sends none, the checks passing wakes the coordinator exactly once (idle, naming the draft), a repeat sends none',
-      a.wakes.length === 0 && b.wakes.length === 1 && b.wakes[0].status === 'idle' && /#541/.test(b.wakes[0].note || '') && c.wakes.length === 0, JSON.stringify({ a: a.wakes.map((x) => x.status), b: b.wakes.map((x) => x.status + ' ' + x.note), c: c.wakes.map((x) => x.status) })); }
-  { // a draft whose checks fail: the idle wake names it too
-    const w = emptyWorld(); prevSweep(w); const pr = addRunWithPr(w, 642, 30, { draft: true });
-    await runEnd(w, 642);
-    w.checkRuns[pr.headRefOid] = red(1);
-    const b = await checksDone(w, pr);
-    t('draft whose checks fail: exactly one wake (idle, naming it as failed)', b.wakes.length === 1 && b.wakes[0].status === 'idle' && /#542 has failed checks/.test(b.wakes[0].note || ''), JSON.stringify(b.wakes)); }
-  { // a draft turns green only 5 minutes after the run ended (the next item may start): not yet, and the hourly sweep sends the one wake
+    const c = await sweep(w);
+    const d = await sweep(w);
+    t(`${draft ? 'draft' : 'ready pull request'} whose checks fail: the checks path holds it, the hourly check sends exactly one failed wake, a repeat sends none`,
+      a.wakes.length === 0 && b.wakes.length === 0 && owed(b) === 'failed' && sent(c) === 'failed' && c.wakes[0].pr_url === pr.url && d.wakes.length === 0, JSON.stringify({ a: sent(a), b: owed(b), c: sent(c), d: sent(d) })); }
+  { // a draft turns green: no idle wake, and the run end the notify run already saw is not replayed
     const w = emptyWorld(); prevSweep(w); const pr = addRunWithPr(w, 651, 5, { draft: true });
-    // the run end's own notify run already succeeded and sent no wake: that is what the dropped wake leaves behind
     addRun(w, 'claude-notify.yml', { id: 3651, name: 'Claude notify', event: 'workflow_run', status: 'completed', conclusion: 'success', run_attempt: 1, display_title: 'Claude notify Claude run 651', created_at: ago(4) });
     w.jobs[3651] = [{ id: 36510, name: 'notify', status: 'completed', conclusion: 'success', steps: [] }];
     w.checkRuns[pr.headRefOid] = green(1);
     const b = await checksDone(w, pr);
-    t('draft green 5 minutes after the run ended: no wake yet (the next item may be about to start)', b.wakes.length === 0, JSON.stringify(b.wakes.map((x) => x.status)));
-    const later = await go({ EVENT_NAME: 'schedule' }, w);
-    t('and the hourly sweep sends no wake for the run end it already delivered', later.wakes.filter((x) => x.status === 'pr_open').length === 0, JSON.stringify(later.wakes.map((x) => x.status))); }
+    const later = await sweep(w);
+    t('draft that turns green: no wake from the checks path or the hourly check', b.wakes.length === 0 && later.wakes.length === 0, JSON.stringify([sent(b), sent(later)])); }
 
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   process.exit(fails ? 1 : 0);

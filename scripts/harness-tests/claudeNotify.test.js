@@ -46,45 +46,46 @@ async function go(c, extra) {
 
 /* ---------------- 1. The case table, row by row ---------------- */
 /* What Peter's phone and the coordinator get for each row. Written here, apart from the script, so a changed
- * message, priority or wake fails this test. [row, title starts with, priority by day]. Wakes are what the
- * notifier sends the coordinator (since rollout step 5 it is the only sender; the ping job is gone). */
+ * message, priority or wake fails this test. [row, title starts with, priority by day]. `wakes` are what this pass
+ * sends the coordinator, `owed` what it leaves for the hourly grouped wake (12/28/2026, issue #675: only the sweep
+ * sends one, and none at all for ready, pr_open, auto_merged or idle; claudeNotifyHourly.test.js). */
 const EXPECT = {
-  ready:            { pushes: [['ready', 'Ready to approve: ', 3]], wakes: ['ready'] },
-  checks_failed:    { pushes: [['checks_failed', 'Checks failed: ', 4]], wakes: ['failed'] },
-  run_failed:       { pushes: [['run_failed', 'Run failed: ', 4]], wakes: ['failed'] },
-  timeout:          { pushes: [['timeout', 'Run timed out: ', 4]], wakes: ['timeout'] },
-  step_timeout:     { pushes: [['timeout', 'Run timed out: ', 4]], wakes: ['timeout'] },
-  no_push:          { pushes: [['no_push', 'Stopped, no PR: ', 4]], wakes: ['no_pr'] },
+  ready:            { pushes: [['ready', 'Ready to approve: ', 3]], wakes: [] },
+  checks_failed:    { pushes: [['checks_failed', 'Checks failed: ', 4]], wakes: [], owed: ['failed'] },
+  run_failed:       { pushes: [['run_failed', 'Run failed: ', 4]], wakes: [], owed: ['failed'] },
+  timeout:          { pushes: [['timeout', 'Run timed out: ', 4]], wakes: [], owed: ['timeout'] },
+  step_timeout:     { pushes: [['timeout', 'Run timed out: ', 4]], wakes: [], owed: ['timeout'] },
+  no_push:          { pushes: [['no_push', 'Stopped, no PR: ', 4]], wakes: [], owed: ['no_pr'] },
   already_handled:  { pushes: [], wakes: [] },   // 12/20: a merged pull request's run is never "no PR" (below)
-  pushed_no_pr:     { pushes: [['pushed_no_pr', 'Stopped, no PR: ', 4]], wakes: ['no_pr'] },
-  draft_pr:         { pushes: [['draft_pr', 'Stopped, draft PR needs a look: ', 4]], wakes: ['no_pr'] },
+  pushed_no_pr:     { pushes: [['pushed_no_pr', 'Stopped, no PR: ', 4]], wakes: [], owed: ['no_pr'] },
+  draft_pr:         { pushes: [['draft_pr', 'Stopped, draft PR needs a look: ', 4]], wakes: [], owed: ['no_pr'] },
   cancelled:        { pushes: [['cancelled', 'Run cancelled: ', 2]], wakes: [] },
   never_started:    { pushes: [['never_started', 'Run cancelled before it started', 4]], wakes: [] },
   gate_refused:     { pushes: [['gate_refused', 'Claude run not started', 4]], wakes: [] },
   unreadable:       { pushes: [['unreadable', 'Claude run ended', 4]], wakes: [] },
-  pr_open:          { pushes: [], wakes: ['pr_open'] },   // 12/16 4:11 PM: every finished run wakes the coordinator once
-  pr_open_checks_running: { pushes: [], wakes: [] },      // 12/20/2026: no pr_open wake while the checks are still running (claudeNotifyPrOpen.test.js)
+  pr_open:          { pushes: [], wakes: [] },            // 12/28/2026: a run that ended with a pull request wakes nobody
+  pr_open_checks_running: { pushes: [], wakes: [] },      // and none while the checks are still running (claudeNotifyPrOpen.test.js)
   not_claude:       { pushes: [], wakes: [] },
   // 12/16 6:30 PM ET: "Claude is idle" is sent by the hourly sweep after 20 quiet minutes, never at a run end
   idle_nothing:     { pushes: [['idle', 'Claude is idle', 3]], wakes: [] },
   idle_waiting:     { pushes: [['idle', 'Claude is idle', 3]], wakes: [] },
   idle_too_soon:    { pushes: [], wakes: [] },
   idle_next_item_started: { pushes: [], wakes: [] },
-  failed_then_idle: { pushes: [['run_failed', 'Run failed: ', 4]], wakes: ['failed'] },
-  auto_merged:      { pushes: [['auto_merged', 'Merged: ', 2]], wakes: ['auto_merged'] },
+  failed_then_idle: { pushes: [['run_failed', 'Run failed: ', 4]], wakes: [], owed: ['failed'] },
+  auto_merged:      { pushes: [['auto_merged', 'Merged: ', 2]], wakes: [] },
   merged_by_peter:  { pushes: [], wakes: [] },
   not_started:      { pushes: [['not_started', 'Run has not started', 4]], wakes: [] },
   stuck:            { pushes: [['stuck', 'Run is stuck', 4]], wakes: [] },
   no_checks:        { pushes: [['no_checks', 'Checks never started: close and reopen', 4]], wakes: [] },
   checks_stuck:     { pushes: [['checks_stuck', 'Checks are stuck', 4]], wakes: [] },
   late_run_end:     { pushes: [['run_failed', 'Late: Run failed: ', 4]], wakes: ['failed'] },
-  late_checks:      { pushes: [['ready', 'Late: Ready to approve: ', 3]], wakes: ['ready'] },
+  late_checks:      { pushes: [['ready', 'Late: Ready to approve: ', 3]], wakes: [] },
   heartbeat:        { pushes: [['heartbeat', 'Claude notify is on', 2]], wakes: [] },
   // notify-build-2: denials, usage limit, sign-in, automatic retry, and the new sweep rows (items 2, 5, 7 to 11)
   usage_limit:      { pushes: [['usage_limit', 'Claude hit its usage limit: ', 4]], wakes: [] },
   auth_failed:      { pushes: [['auth_failed', 'Claude could not sign in: ', 4]], wakes: [] },
-  denied_with_pr:   { pushes: [['denied', 'Claude was denied 2 tool calls: ', 4]], wakes: ['pr_open'] },
-  denied_no_push:   { pushes: [['no_push', 'Stopped, no PR: ', 4]], wakes: ['no_pr'] },
+  denied_with_pr:   { pushes: [['denied', 'Claude was denied 2 tool calls: ', 4]], wakes: [] },
+  denied_no_push:   { pushes: [['no_push', 'Stopped, no PR: ', 4]], wakes: [], owed: ['no_pr'] },
   run_failed_retrying: { pushes: [['run_failed', 'Run failed: ', 4]], wakes: [] },
   no_push_retrying: { pushes: [['no_push', 'Stopped, no PR: ', 4]], wakes: [] },
   queued_runner:    { pushes: [['not_started', 'Run has not started', 4]], wakes: [] },
@@ -118,6 +119,8 @@ const EXPECT = {
     t(`row ${c.id}: ${want.pushes.length ? want.pushes.map((w) => `"${w[1].trim()}" p${w[2]}`).join(' + ') : 'no push'}`, okPush, JSON.stringify(got));
     const wakes = res.wakes.map((w) => w.status);
     t(`row ${c.id}: wake ${want.wakes.join(', ') || 'none'}`, JSON.stringify(wakes) === JSON.stringify(want.wakes), JSON.stringify(wakes));
+    const owed = res.owed.map((w) => w.status);
+    t(`row ${c.id}: left for the grouped wake: ${(want.owed || []).join(', ') || 'nothing'}`, JSON.stringify(owed) === JSON.stringify(want.owed || []), JSON.stringify(owed));
     t(`row ${c.id}: exit 0, every push has a GitHub link and no topic`, res.code === 0 && res.pushes.every((p) => /^https:\/\/github\.com\//.test(p.click || '') && !JSON.stringify(p).includes(TOPIC)), JSON.stringify(res.pushes));
   }
 
@@ -130,12 +133,18 @@ const EXPECT = {
   t('run failed: names the branch that holds the unfinished work', /claude\/wip-/.test(rf.res.pushes[0].message), rf.res.pushes[0].message);
   t('run failed: the push never carries Claude\'s final message (the topic is public)', !/FINAL-MESSAGE-SENTINEL/.test(JSON.stringify(rf.res.pushes)));
 
-  /* A wake carries the coordinator body the bot already reads. */
-  const ready = await go(notify.CASES.find((c) => c.id === 'ready'));
-  const wb = ready.res.wakes[0] && ready.res.wakes[0].body;
-  t('wake body: the agreed keys, built by workReadyPing.buildBody', wb && ['source', 'item', 'status', 'pr_url', 'checks', 'files', 'run_url'].every((k) => k in wb) && wb.status === 'ready' && wb.checks === 'pass');
+  /* A wake carries the coordinator body the bot already reads. Only the hourly sweep sends one: here for a pull request
+   * whose checks failed and the event path missed. */
+  const redCase = () => {
+    const c = clone(notify.CASES.find((x) => x.id === 'late_checks'));
+    c.world.checkRuns[Object.keys(c.world.checkRuns)[0]][0].conclusion = 'failure';
+    return c;
+  };
+  const failed = await go(redCase());
+  const wb = failed.res.wakes[0] && failed.res.wakes[0].body;
+  t('wake body: the agreed keys, built by workReadyPing.buildBody', wb && ['source', 'item', 'status', 'pr_url', 'checks', 'files', 'run_url'].every((k) => k in wb) && wb.status === 'failed' && wb.checks === 'fail');
   t('wake body: the keys and nothing the old ping body did not have (plus the optional summary, Lever 10)', wb && Object.keys(wb).filter((k) => k !== 'summary').sort().join(',') === 'checks,files,item,pr_url,run_url,source,status', JSON.stringify(wb && Object.keys(wb)));
-  t('rollout step 5: the notifier SENDS the wake (the webhook got exactly the body, once, and the row says sent)', ready.cap.wakes.length === 1 && JSON.stringify(ready.cap.wakes[0]) === JSON.stringify(wb) && ready.res.wakes.every((w) => w.sent === true), JSON.stringify(ready.cap.wakes));
+  t('rollout step 5: the notifier SENDS the wake (the webhook got exactly the body, once, and the row says sent)', failed.cap.wakes.length === 1 && JSON.stringify(failed.cap.wakes[0]) === JSON.stringify(wb) && failed.res.wakes.every((w) => w.sent === true), JSON.stringify(failed.cap.wakes));
   t('rollout step 5: every row with a wake sent it to the webhook, and a row with none sent none', await (async () => {
     for (const c of notify.CASES) {
       const want = EXPECT[c.id];
@@ -181,9 +190,9 @@ const EXPECT = {
   const dp = await go(notify.CASES.find((c) => c.id === 'denied_with_pr'));
   t('a run that ended with a pull request but had denials buzzes once, and the checks path still sends ready or failed', dp.res.pushes.length === 1 && dp.res.pushes[0].row === 'denied');
   const rr = await go(notify.CASES.find((c) => c.id === 'run_failed_retrying'));
-  t('a failed run with an automatic retry queued says so, and the coordinator is not woken to relaunch it', /automatic retry/i.test(rr.res.pushes[0].message) && rr.res.wakes.length === 0, rr.res.pushes[0].message);
+  t('a failed run with an automatic retry queued says so, and the coordinator is not woken to relaunch it', /automatic retry/i.test(rr.res.pushes[0].message) && rr.res.wakes.length === 0 && rr.res.owed.length === 0, rr.res.pushes[0].message);
   const rn = await go(notify.CASES.find((c) => c.id === 'run_failed'));
-  t('a failed run with no retry says nothing about a retry and does wake the coordinator', !/automatic retry/i.test(rn.res.pushes[0].message) && rn.res.wakes.length === 1);
+  t('a failed run with no retry says nothing about a retry and does wake the coordinator', !/automatic retry/i.test(rn.res.pushes[0].message) && rn.res.owed.map((w) => w.status).join() === 'failed');
   const qr = await go(notify.CASES.find((c) => c.id === 'queued_runner'));
   t('queued over 10 minutes: names the likely causes (no runner, Actions minutes used up, workflow disabled)', /runner/i.test(qr.res.pushes[0].message) && /minutes/i.test(qr.res.pushes[0].message) && /disabled/i.test(qr.res.pushes[0].message), qr.res.pushes[0].message);
   const ns10 = notify.CASES.find((c) => c.id === 'not_started');
@@ -303,7 +312,10 @@ const EXPECT = {
   t('fallback: it says in the log that ntfy was refused (a warning, so a dead ntfy does not hide)', /::warning::.*ntfy/.test(f1.logs.join('\n')));
   const h2 = hook(true);
   const f2 = await go(rdy, { cap: capture(true), deps: { webhook: h2.webhook } });
-  t('fallback: ntfy accepted: the coordinator gets the wake and no alert', f2.res.code === 0 && h2.sent.length === 1 && h2.sent[0].status === 'ready');
+  t('fallback: ntfy accepted: the coordinator gets no alert, and a ready pull request sends it nothing', f2.res.code === 0 && h2.sent.length === 0, JSON.stringify(h2.sent));
+  const h2b = hook(true);
+  const f2b = await go(redCase(), { cap: capture(true), deps: { webhook: h2b.webhook } });
+  t('fallback: ntfy accepted on a failed pull request: the coordinator gets the wake and no alert', f2b.res.code === 0 && h2b.sent.length === 1 && h2b.sent[0].status === 'failed', JSON.stringify(h2b.sent));
   const h3 = hook(false); const w7 = clone(rdy.world);
   const f3 = await go(rdy, { world: w7, cap: capture(false), deps: { webhook: h3.webhook } });
   t('fallback: ntfy and the coordinator both refused: exit 1 (red step, GitHub emails Peter), no marker, and it says both', f3.res.code === 1 && h3.sent.some((b) => b.status === 'alert') && !JSON.stringify(w7.comments).includes('siteplumb-notify') && /both/i.test(f3.logs.join('\n')), f3.logs.join('|'));
@@ -440,7 +452,7 @@ const EXPECT = {
   t('dry run --table: exits 0 and sends nothing', dry.status === 0 && /nothing was sent/i.test(out), out.slice(-400));
   t('dry run --table: prints every row of the case table', notify.CASES.every((c) => out.includes(`[${c.id}]`)));
   t('dry run --table: prints the push and the wake for the rows that have them, including the idle queue',
-    /push: p3 "Ready to approve: /.test(out) && /wake: ready /.test(out) && /push: p3 "Claude is idle"/.test(out) && /push: p4 "Run timed out: /.test(out) && /wake: timeout /.test(out));
+    /push: p3 "Ready to approve: /.test(out) && !/wake: ready /.test(out) && /wake: conflict /.test(out) && /push: p3 "Claude is idle"/.test(out) && /push: p4 "Run timed out: /.test(out) && /wake: timeout /.test(out));
   t('dry run --table: the topic is never printed', !out.includes(TOPIC));
   const dryEvent = await go(rc, { env: { DRY_RUN: '1' }, cap: capture(), deps: { post: async () => { throw new Error('must not send'); } } });
   t('DRY_RUN=1 on a real event: decides and prints, sends nothing, writes no marker', dryEvent.res.code === 0 && dryEvent.res.pushes.length === 1 && dryEvent.res.pushes[0].sent === false && !JSON.stringify(dryEvent.world.comments).includes('siteplumb-notify') && /would push/.test(dryEvent.logs.join('\n')));
@@ -467,30 +479,32 @@ const EXPECT = {
   t('step 5: the notify step holds the coordinator secret and address next to the topic (it sends the wake)',
     /SITEPLUMB_WORK_READY_SECRET: \$\{\{ secrets\.SITEPLUMB_WORK_READY_SECRET \}\}/.test(notifyYml) && /PING_URL: \$\{\{ vars\.SITEPLUMB_WORK_READY_URL \}\}/.test(notifyYml));
   t('step 5: a wake for a pull request carries its files, as the old ping body did', await (async () => {
-    const w = clone(rdy.world); w.prs[0].files = ['app/app.js', 'sw.js'];
-    const r = await go(rdy, { world: w });
+    const c = redCase(); c.world.prs[0].files = ['app/app.js', 'sw.js'];
+    const r = await go(c);
     return r.cap.wakes.length === 1 && JSON.stringify(r.cap.wakes[0].files) === JSON.stringify(['app/app.js', 'sw.js']);
   })());
 
-  /* A refused wake: the phone is told, the step goes red, and the old ping marker is NOT written (so the box sweep
-   * scripts/sweepUnreported.js reports the pull request). The ordinary alert marker is, so Peter is not buzzed twice. */
-  const wFail = clone(rdy.world);
-  const rFail = await go(rdy, { world: wFail, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
+  /* A refused wake: the phone is told, the step goes red, and neither the done marker nor the old ping marker is written
+   * (so the next sweep and the box sweep scripts/sweepUnreported.js report the pull request). The "push-" marker is, so
+   * Peter is not buzzed twice. */
+  const DONE_MARK = /checks=fail -->/;
+  const wFail = redCase().world;
+  const rFail = await go(redCase(), { world: wFail, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
   t('wake refused: the phone gets "Coordinator wake failed" at high priority, and the step goes red', rFail.res.code === 1 && rFail.res.pushes.some((p) => p.row === 'wake_failed' && /^Coordinator wake failed: /.test(p.title) && p.priority === 4) && rFail.res.wakes[0].sent === false, JSON.stringify(rFail.res.pushes.map((p) => p.title)));
   const failComments = JSON.stringify(wFail.comments);
-  t('wake refused: NO marker of any kind is written, so the hourly check sends the wake again (it used to write its own marker, and the PR looked already sent)', !/siteplumb-notify/.test(failComments) && !/siteplumb-ping/.test(failComments), failComments);
-  t('wake refused, then accepted on the next pass: the wake is retried and only then are the markers written', await (async () => {
-    const w = clone(rdy.world); const cap = capture();
-    const bad = await go(rdy, { world: w, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
-    const good = await go(rdy, { world: w, cap });
+  t('wake refused: no done marker and no ping marker is written, so the hourly check sends the wake again', !DONE_MARK.test(failComments) && !/siteplumb-ping/.test(failComments), failComments);
+  t('wake refused, then accepted on the next pass: the wake is retried, the push is not, and only then are the markers written', await (async () => {
+    const w = redCase().world; const cap = capture();
+    const bad = await go(redCase(), { world: w, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
+    const good = await go(redCase(), { world: w, cap });
     const marks = JSON.stringify(w.comments);
-    return bad.res.code === 1 && good.res.code === 0 && cap.wakes.length === 1 && cap.wakes[0].status === 'ready' && /siteplumb-notify sha=/.test(marks) && marks.includes('siteplumb-ping sha='), marks;
+    return bad.res.code === 1 && good.res.code === 0 && good.res.pushes.length === 0 && cap.wakes.length === 1 && cap.wakes[0].status === 'failed' && DONE_MARK.test(marks) && marks.includes('siteplumb-ping sha='), marks;
   })());
-  t('wake refused on the hourly sweep path too: no marker, so the next sweep retries it', await (async () => {
-    const c = notify.CASES.find((x) => x.id === 'late_checks');
-    const w = clone(c.world);
-    const r = await go(c, { world: w, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
-    return r.res.code === 1 && !JSON.stringify(w.comments).includes('siteplumb-notify');
+  t('wake refused on the event path too: the event pass sends none, and the sweep that follows retries a refused one', await (async () => {
+    const fc0 = notify.CASES.find((x) => x.id === 'checks_failed');
+    const w = clone(fc0.world);
+    const ev = await go(fc0, { world: w, deps: { webhook: async () => ({ ok: false, code: 502 }) } });
+    return ev.res.code === 0 && ev.res.wakes.length === 0 && ev.res.owed.length === 1 && !DONE_MARK.test(JSON.stringify(w.comments));
   })());
   t('no wake and no push for a draft that turned green: nothing to send, nothing to retry', await (async () => {
     const w = clone(rdy.world); w.prs[0].isDraft = true;
@@ -498,29 +512,30 @@ const EXPECT = {
     return r.res.code === 0 && r.res.pushes.length === 0;
   })());
   t('wake refused: no secret or topic in the log', !rFail.logs.join('\n').includes(TOPIC));
-  const wOk = clone(rdy.world);
-  await go(rdy, { world: wOk });
+  const wOk = redCase().world;
+  await go(redCase(), { world: wOk });
   const okComments = JSON.stringify(wOk.comments);
-  t('wake sent: the same comment carries the old ping marker for this head commit (what sweepUnreported.js reads)', okComments.includes(`<!-- siteplumb-ping sha=${SHA1_OF(rdy)} -->`) && /siteplumb-notify sha=/.test(okComments), okComments);
+  const okSha = wOk.prs[0].headRefOid;
+  t('wake sent: the same comment carries the old ping marker for this head commit (what sweepUnreported.js reads)', okComments.includes(`<!-- siteplumb-ping sha=${okSha} -->`) && /siteplumb-notify sha=/.test(okComments), okComments);
   t('wake sent once: a second pass over the same commit and verdict sends no second wake', await (async () => {
-    const w = clone(rdy.world); const cap = capture();
-    await go(rdy, { world: w, cap }); await go(rdy, { world: w, cap });
+    const w = redCase().world; const cap = capture();
+    await go(redCase(), { world: w, cap }); await go(redCase(), { world: w, cap });
     return cap.wakes.length === 1;
   })());
   t('wake refused at a run end (no pull request): phone told, step red', await (async () => {
-    const c = notify.CASES.find((x) => x.id === 'run_failed');
+    const c = notify.CASES.find((x) => x.id === 'late_run_end');
     const r = await go(c, { deps: { webhook: async () => ({ ok: false, why: 'timed out' }) } });
     return r.res.code === 1 && r.res.pushes.some((p) => p.row === 'wake_failed');
   })());
   t('no coordinator address or secret: the wake fails loudly (red), it is never skipped quietly', await (async () => {
-    const r = await go(rdy, { deps: { webhook: undefined }, env: { SITEPLUMB_WORK_READY_SECRET: '', PING_URL: '' } });
+    const r = await go(redCase(), { deps: { webhook: undefined }, env: { SITEPLUMB_WORK_READY_SECRET: '', PING_URL: '' } });
     return r.res.code === 1 && r.res.pushes.some((p) => p.row === 'wake_failed');
   })());
   t('a long-run item (run title starts with "Claude run lr") never wakes the coordinator, as the old ping job skipped it', await (async () => {
-    const w = clone(rdy.world); w.runs['101'] = Object.assign({}, w.runs['101'] || { id: 101, name: 'Claude run' }, { display_title: 'Claude run lr1-sonnet' });
-    const cap = capture();
-    const r = await go(rdy, { world: w, cap });
-    return cap.wakes.length === 0 && r.res.pushes.some((p) => p.row === 'ready') && r.res.code === 0;
+    const c = redCase();
+    c.world.runs['205'] = { id: 205, name: 'Claude run', display_title: 'Claude run lr1-sonnet' };
+    const r = await go(c);
+    return r.cap.wakes.length === 0 && r.res.owed.length === 0 && r.res.pushes.some((p) => p.row === 'checks_failed') && r.res.code === 0;
   })());
 
   /* ---------------- Reviews (Peter, 12/16 8:33 AM ET): no coordinator wake for a review that opens no pull request, a cancelled one, or a retry of one ---------------- */
@@ -529,19 +544,19 @@ const EXPECT = {
   for (const id of ['no_push', 'cancelled', 'timeout']) {
     const c = notify.CASES.find((x) => x.id === id);
     const r = await go(c, { world: asReview(c) });
-    t(`a pm-plan-review run, row ${id}: the phone is told, the coordinator is not woken`, r.res.pushes.some((p) => p.row === id) && r.cap.wakes.length === 0, JSON.stringify(r.cap.wakes));
+    t(`a pm-plan-review run, row ${id}: the phone is told, the coordinator is not woken`, r.res.pushes.some((p) => p.row === id) && r.cap.wakes.length === 0 && r.res.owed.length === 0, JSON.stringify(r.res.owed));
   }
   { // a cancelled duplicate that long step timings make look like a timeout: still no wake for a review
     const c = notify.CASES.find((x) => x.id === 'timeout');
     const r = await go(c, { world: asReview(c) });
-    t('a cancelled pm-plan-review (cancelled after a long wait, read as a timeout) sends no wake', r.cap.wakes.length === 0);
+    t('a cancelled pm-plan-review (cancelled after a long wait, read as a timeout) sends no wake', r.cap.wakes.length === 0 && r.res.owed.length === 0);
   }
   { const c = notify.CASES.find((x) => x.id === 'run_failed');
     const r = await go(c, { world: asReview(c) });
-    t('a pm-plan-review whose Claude job truly failed still wakes the coordinator once (nothing retries it)', r.cap.wakes.map((b) => b.status).join() === 'failed', JSON.stringify(r.cap.wakes)); }
+    t('a pm-plan-review whose Claude job truly failed still wakes the coordinator once (nothing retries it)', r.res.owed.map((b) => b.status).join() === 'failed', JSON.stringify(r.res.owed)); }
   t('an ordinary run that pushed nothing still wakes the coordinator with no_pr (unchanged)', await (async () => {
     const r = await go(notify.CASES.find((x) => x.id === 'no_push'), {});
-    return r.cap.wakes.map((b) => b.status).join() === 'no_pr';
+    return r.res.owed.map((b) => b.status).join() === 'no_pr';
   })());
 
   /* ---------------- 9. Run names: a label or an event is part of the name (12/16: labeled runs were skipped) ---------------- */
@@ -550,15 +565,15 @@ const EXPECT = {
     const { c } = named('run_failed');
     const w = clone(c.world); Object.values(w.runs).forEach((x) => { if (x.name === 'Claude run' && x.id === 101) { x.name = nm; x.display_title = nm; } });
     const r = await go(c, { world: w, env: { WF_NAME: nm } });
-    t(`labeled run "${nm}" that failed: phone push and coordinator wake, as an unlabeled one`, r.res.pushes.some((p) => p.row === 'run_failed') && (/ lr/.test(nm) ? r.cap.wakes.length === 0 : r.cap.wakes.map((b) => b.status).join() === 'failed'), r.logs.join('|'));
+    t(`labeled run "${nm}" that failed: phone push and coordinator wake, as an unlabeled one`, r.res.pushes.some((p) => p.row === 'run_failed') && (/ lr/.test(nm) ? r.res.owed.length === 0 : r.res.owed.map((b) => b.status).join() === 'failed'), r.logs.join('|'));
   }
   t('labeled run that opens no pull request: no_pr wake', await (async () => {
     const r = await go(notify.CASES.find((x) => x.id === 'no_push'), { env: { WF_NAME: 'Claude run step5-coordinator-wake' } });
-    return r.cap.wakes.map((b) => b.status).join() === 'no_pr' && r.res.pushes.some((p) => p.row === 'no_push');
+    return r.res.owed.map((b) => b.status).join() === 'no_pr' && r.res.pushes.some((p) => p.row === 'no_push');
   })());
   t('labeled run that timed out: timeout wake', await (async () => {
     const r = await go(notify.CASES.find((x) => x.id === 'timeout'), { env: { WF_NAME: 'Claude run step5-coordinator-wake' } });
-    return r.cap.wakes.map((b) => b.status).join() === 'timeout';
+    return r.res.owed.map((b) => b.status).join() === 'timeout';
   })());
   t('a queue completion named "Claude queue schedule" sends the digest, as one named "Claude queue"', await (async () => {
     const dg = notify.CASES.find((x) => x.id === 'long_run_digest');
@@ -592,10 +607,10 @@ const EXPECT = {
     return cap.wakes.length === 0;
   })());
 
-  /* ---------------- 10. Every finished run wakes the coordinator, and so does work that stopped (Peter, 12/16 4:11 PM ET) ----------------
-   * "Runs need to be followed through and I need to be updated when work stops." Run 49823604039 ended with draft #284 and
-   * notify logged `run 49823604039: pr_open` and only buzzed the phone; run 49859789891 ended with draft #285 the same way,
-   * and #285 then went CONFLICTING with nobody told. pr_open, the idle state and a conflict were phone-only rows. */
+  /* ---------------- 10. Work that stopped still reaches the coordinator; routine good news does not ----------------
+   * 12/16 4:11 PM ET: drafts #284 and #285 ended and nobody was told, and #285 then went CONFLICTING. A conflict and failed
+   * checks still wake it (in the hourly grouped wake). Since 12/28/2026 a finished run (pr_open) and the idle state do not:
+   * the two daily decision batches pick up what waits. */
   const CASE = (id) => notify.CASES.find((x) => x.id === id);
   const W_SHA = 'd4'.repeat(20);
   const W_SHA2 = 'e5'.repeat(20);
@@ -605,54 +620,31 @@ const EXPECT = {
   const realWakes = (cap) => cap.wakes.filter((b) => b.status !== 'alert');
   const noticesOf = (logs) => logs.map((l) => /^::notice title=([^:]+)::(.*)$/.exec(l)).filter(Boolean).map((m) => ({ title: m[1], message: m[2], annotation_level: 'notice', path: '.github' }));
 
-  { // a run that ends as pr_open: exactly one webhook POST
+  { // a run that ends as pr_open: nothing is sent and nothing is held, alone or with a green draft waiting
     const r = await go(CASE('pr_open'));
-    const hooks = realWakes(r.cap);
-    t('run end pr_open: exactly one webhook POST, status pr_open, with the pull request link (it was phone-only, so #284 woke nobody)',
-      hooks.length === 1 && hooks[0].status === 'pr_open' && hooks[0].pr_url === 'https://github.com/o/r/pull/12' && /\/actions\/runs\/111$/.test(hooks[0].run_url || ''), JSON.stringify(hooks));
+    t('run end pr_open: no webhook POST and nothing held', realWakes(r.cap).length === 0 && r.res.owed.length === 0, JSON.stringify(realWakes(r.cap)));
     const w = nothingRunning(clone(CASE('pr_open').world));
     w.prs[0].isDraft = true; w.prs[0].mergeable = 'MERGEABLE'; w.prs[0].labels = []; w.checkRuns[SHA1_OF(CASE('ready'))] = greenAt(DAY);
     w.prs.push(draftPr(40, W_SHA)); w.checkRuns[W_SHA] = greenAt(DAY);
     const r2 = await go(CASE('pr_open'), { world: w });
-    const h2 = realWakes(r2.cap);
-    t('run end pr_open with nothing else running and a green draft waiting: still exactly ONE webhook POST (the idle wake folds into it)', h2.length === 1 && h2[0].status === 'pr_open', JSON.stringify(h2.map((b) => b.status)));
-    // What GitHub keeps from that pass: the notify run titled with the run id, and its ::notice lines as job annotations.
-    const nr = { id: 4997, name: 'Claude notify', event: 'workflow_run', status: 'completed', conclusion: 'success', run_attempt: 1, display_title: 'Claude notify Claude run 111', created_at: new Date(DAY - 60000).toISOString() };
-    w.workflowRuns['claude-notify.yml'].push(nr); w.runs[4997] = nr; w.jobs[4997] = [{ id: 49971, name: 'notify', status: 'completed', conclusion: 'success', steps: [] }]; w.annotations[49971] = noticesOf(r2.logs);
-    const r3 = await go(CASE('pr_open'), { world: w });
-    t('the same run end a second time (a notify re-run, same run id): no second POST', realWakes(r3.cap).length === 0, JSON.stringify(realWakes(r3.cap).map((b) => b.status)));
+    t('run end pr_open with nothing else running and a green draft waiting: still no webhook POST', realWakes(r2.cap).length === 0 && r2.res.owed.length === 0, JSON.stringify(realWakes(r2.cap).map((b) => b.status)));
   }
 
-  { // the idle state with a waiting draft: one POST, the same state again none, a changed set one more
+  { // the idle state: a green draft, failed checks, nothing running. Never a wake.
     const env = { EVENT_NAME: 'workflow_run', REPO: 'o/r', WF_NAME: 'SitePlumb QA', WF_ID: '7001', WF_ATTEMPT: '1', WF_CONCLUSION: 'success', WF_HEAD_BRANCH: 'claude/photos-40', WF_HEAD_SHA: W_SHA, NOTIFY_RUN_ID: '5000' };
     const c = { env, world: CASE('ready').world, now: DAY };
     const w = clone(c.world); w.prs = [draftPr(40, W_SHA)]; w.checkRuns = { [W_SHA]: greenAt(DAY) };
     const r1 = await go(c, { world: w });
-    const h1 = realWakes(r1.cap);
-    t('draft checks passed: NO phone push (ntfy not called), but the coordinator webhook IS called: one POST, status idle, naming the draft',
-      r1.res.pushes.length === 0 && r1.cap.sent.length === 0 && !r1.logs.some((l) => /Draft checks passed/.test(l)) && h1.length === 1 && h1[0].status === 'idle' && h1[0].pr_url === 'https://github.com/o/r/pull/40' && /#40/.test(h1[0].note || ''), JSON.stringify(h1));
-    const r2 = await go(c, { world: w });
-    t('idle: the same waiting set again sends no webhook POST', realWakes(r2.cap).length === 0, JSON.stringify(realWakes(r2.cap)));
+    t('draft checks passed: NO phone push (ntfy not called) and no coordinator webhook either',
+      r1.res.pushes.length === 0 && r1.cap.sent.length === 0 && !r1.logs.some((l) => /Draft checks passed/.test(l)) && realWakes(r1.cap).length === 0 && r1.res.owed.length === 0, JSON.stringify(realWakes(r1.cap)));
     const sw = { env: { EVENT_NAME: 'schedule', REPO: 'o/r', NOTIFY_RUN_ID: '5000' }, world: w, now: DAY };
-    const r3 = await go(sw, { world: w });
-    t('idle: the hourly sweep over the same waiting set sends no webhook POST either', realWakes(r3.cap).length === 0, JSON.stringify(realWakes(r3.cap)));
-    w.prs.push(Object.assign(draftPr(41, W_SHA2), { mergeable: 'CONFLICTING', labels: [{ name: 'hold' }] }));
-    t('idle: a pull request labeled hold is not part of the waiting set', realWakes((await go(sw, { world: w })).cap).length === 0);
-    w.prs[1].labels = []; w.prs[1].mergeable = 'MERGEABLE'; w.checkRuns[W_SHA2] = [Object.assign(greenAt(DAY)[0], { conclusion: 'failure' })];
+    t('idle: the hourly sweep over a waiting green draft sends no webhook POST', realWakes((await go(sw, { world: w })).cap).length === 0);
+    w.prs.push(draftPr(41, W_SHA2)); w.checkRuns[W_SHA2] = [Object.assign(greenAt(DAY)[0], { conclusion: 'failure' })];
     w.comments[41] = [{ body: notify.MARKER(W_SHA2, 'fail') }];
-    const r4 = await go(sw, { world: w });
-    t('idle: the set changes (a second pull request now has failed checks): one more webhook POST from the sweep, naming both', realWakes(r4.cap).length === 1 && realWakes(r4.cap)[0].status === 'idle' && /#40/.test(realWakes(r4.cap)[0].note) && /#41/.test(realWakes(r4.cap)[0].note), JSON.stringify(realWakes(r4.cap)));
-    t('idle: and the sweep after that sends none', realWakes((await go(sw, { world: w })).cap).length === 0);
-    const busyW = clone(w); busyW.comments = {}; busyW.workflowRuns['claude-run.yml'] = [{ id: 9001, name: 'Claude run', status: 'in_progress', conclusion: null, run_attempt: 1, created_at: new Date(DAY - 5 * 60000).toISOString(), run_started_at: new Date(DAY - 5 * 60000).toISOString(), updated_at: new Date(DAY).toISOString(), html_url: 'https://github.com/o/r/actions/runs/9001', display_title: 'Claude run', event: 'workflow_dispatch' }];
-    t('idle: while a Claude run is running nothing is idle, so no idle POST', !realWakes((await go(sw, { world: busyW })).cap).some((b) => b.status === 'idle'));
+    t('idle: a failed draft that was already reported adds no idle wake', realWakes((await go(sw, { world: w })).cap).length === 0);
     const okW = clone(w); okW.comments = {}; okW.prs = [Object.assign(draftPr(42, W_SHA), { isDraft: false })];
     okW.comments[42] = [{ body: notify.MARKER(W_SHA, 'pass') }];
-    t('idle: a green pull request that only waits for Peter\'s OK is not waiting on the coordinator (its ready wake already went)', realWakes((await go(sw, { world: okW })).cap).length === 0);
-    const failW = clone(w); failW.comments = {};
-    const rf = await go(c, { world: failW, deps: { webhook: async (b) => ({ ok: b.status !== 'idle', code: b.status === 'idle' ? 502 : 200 }) } });
-    t('idle: a refused idle POST tells the phone, turns the step red and writes no marker, so the next pass tries again',
-      rf.res.code === 1 && rf.res.pushes.some((p) => p.row === 'wake_failed') && !JSON.stringify(failW.comments).includes('idle='), JSON.stringify(failW.comments));
-    t('idle: then the next pass sends it', realWakes((await go(sw, { world: failW })).cap).map((b) => b.status).join() === 'idle');
+    t('idle: a green pull request that only waits for Peter\'s OK wakes nobody', realWakes((await go(sw, { world: okW })).cap).length === 0);
   }
 
   { // a pull request turning CONFLICTING: one conflict POST with its link, once per head commit
@@ -674,7 +666,7 @@ const EXPECT = {
       const w = nothingRunning(asReview(c));
       w.prs.push(draftPr(40, W_SHA)); w.checkRuns[W_SHA] = greenAt(DAY);
       const r = await go(c, { world: w });
-      t(`a pm-plan-review run (${id}) with nothing else running and a green draft waiting: no webhook POST (#281 kept)`, realWakes(r.cap).length === 0 && r.res.pushes.length >= 1, JSON.stringify(realWakes(r.cap)));
+      t(`a pm-plan-review run (${id}) with nothing else running and a green draft waiting: no webhook POST (#281 kept)`, realWakes(r.cap).length === 0 && r.res.owed.length === 0 && r.res.pushes.length >= 1, JSON.stringify(r.res.owed));
     }
   }
 
@@ -734,21 +726,25 @@ const EXPECT = {
     const lc = CASE('late_run_end');
     const evEnv = { EVENT_NAME: 'workflow_run', REPO: 'o/r', WF_NAME: 'Claude run', WF_ID: '301', WF_ATTEMPT: '1', WF_CONCLUSION: 'failure', WF_HEAD_BRANCH: 'main', WF_HEAD_SHA: 'c3'.repeat(20), NOTIFY_RUN_ID: '4998' };
     const asGithubAnnotations = (w, logs) => { w.jobs[4998] = [{ id: 49981, name: 'notify', status: 'completed', conclusion: 'failure', steps: [] }]; w.annotations[49981] = noticesOf(logs); };
-    // 1) The run-end notify run sent the push and the wake, then went red for another reason (here: the idle wake was refused).
+    // 1) The run-end notify run sent the push and left the wake for the sweep, then went red.
     const w = clone(lc.world);
     const ev = await go({ env: evEnv, world: w, now: lc.now }, { world: w });
-    t('replay fixture: the run-end pass sent the phone push and the failed wake once', ev.res.pushes.some((p) => p.row === 'run_failed' && p.sent) && realWakes(ev.cap).map((b) => b.status).join() === 'failed', JSON.stringify(realWakes(ev.cap)));
-    t('replay fixture: what it sent is written as job annotations (::notice lines), never with a secret', noticesOf(ev.logs).length >= 2 && !ev.logs.join('\n').includes(TOPIC));
+    t('replay fixture: the run-end pass sent the phone push once and held the failed wake', ev.res.pushes.some((p) => p.row === 'run_failed' && p.sent) && realWakes(ev.cap).length === 0 && ev.res.owed.map((x) => x.status).join() === 'failed', JSON.stringify(ev.res.owed));
+    t('replay fixture: what it did is written as job annotations (::notice lines), never with a secret', noticesOf(ev.logs).length >= 2 && !ev.logs.join('\n').includes(TOPIC));
     asGithubAnnotations(w, ev.logs);
     const late = await go(lc, { world: w });
-    t('late replay of a run that was already pinged (its notify run went red anyway): no webhook POST and no second phone push', realWakes(late.cap).length === 0 && !late.res.pushes.some((p) => p.row === 'run_failed'), JSON.stringify({ wakes: realWakes(late.cap), pushes: late.res.pushes.map((p) => p.title) }));
-    // 2) The push was refused (ntfy and the fallback both down) but the wake went: the replay re-sends only the push.
+    t('late replay of a run that was already pinged (its notify run went red anyway): the held wake once, and no second phone push', realWakes(late.cap).map((b) => b.status).join() === 'failed' && !late.res.pushes.some((p) => p.row === 'run_failed'), JSON.stringify({ wakes: realWakes(late.cap), pushes: late.res.pushes.map((p) => p.title) }));
+    const wk = clone(w);
+    wk.annotations[49981] = wk.annotations[49981].concat([{ title: 'siteplumb-notified', message: 'run=301 attempt=1 what=wake', annotation_level: 'notice', path: '.github' }]);
+    const woke = await go(lc, { world: wk });
+    t('a run end whose wake an earlier pass already delivered (what=wake) is not woken for again', realWakes(woke.cap).length === 0, JSON.stringify(realWakes(woke.cap)));
+    // 2) The push was refused (ntfy and the fallback both down): the replay sends the push late, and the wake once.
     const w2 = clone(lc.world);
     const ev2 = await go({ env: evEnv, world: w2, now: lc.now }, { world: w2, cap: capture(false) });
-    t('replay fixture: ntfy refused, the wake went, the step is red', ev2.res.code === 1 && realWakes(ev2.cap).map((b) => b.status).join() === 'failed');
+    t('replay fixture: ntfy refused, the wake is held, the step is red', ev2.res.code === 1 && ev2.res.owed.map((x) => x.status).join() === 'failed');
     asGithubAnnotations(w2, ev2.logs);
     const late2 = await go(lc, { world: w2 });
-    t('late replay after a refused push: the phone push goes again (late) and the coordinator is NOT woken a second time', late2.res.pushes.some((p) => p.row === 'run_failed' && /^Late: /.test(p.title)) && realWakes(late2.cap).length === 0, JSON.stringify(realWakes(late2.cap)));
+    t('late replay after a refused push: the phone push goes again (late) and the coordinator is woken once', late2.res.pushes.some((p) => p.row === 'run_failed' && /^Late: /.test(p.title)) && realWakes(late2.cap).map((b) => b.status).join() === 'failed', JSON.stringify(realWakes(late2.cap)));
     // 3) Nothing was recorded (the first pass never ran): the replay still sends everything, as before.
     const late3 = await go(lc);
     t('late replay of a run end nobody sent: the push and the wake both go (unchanged)', late3.res.pushes.some((p) => p.row === 'run_failed') && realWakes(late3.cap).map((b) => b.status).join() === 'failed');
@@ -760,16 +756,20 @@ const EXPECT = {
   {
     const SHA1 = rdy.world.prs[0].headRefOid;
     const SHA_A = 'd4'.repeat(20), SHA_B = 'e5'.repeat(20), SHA_C = 'f6'.repeat(20), SHA_D = '17'.repeat(20);
+    const lc = notify.CASES.find((c) => c.id === 'late_run_end');
     const pr = (n, o) => Object.assign({}, rdy.world.prs[0], { number: n, url: `https://github.com/o/r/pull/${n}`, title: 'Title ' + n, headRefName: 'claude/item-' + n, headRefOid: SHA1, mergeable: 'MERGEABLE' }, o || {});
+    const old = (list) => list.map((c) => Object.assign({}, c, { completed_at: new Date(lc.now - 300 * 60000).toISOString() }));
     const failing = [{ name: 'guard', status: 'completed', conclusion: 'failure' }];
     const running = [{ name: 'guard', status: 'in_progress', conclusion: null }];
+    // One wake (the missed failed run of late_run_end) with these pull requests open beside it.
     const base = () => {
-      const w = clone(rdy.world);
+      const w = clone(lc.world);
       w.prs = [pr(12, { title: 'Fix the thing', headRefOid: SHA1, headRefName: rdy.world.prs[0].headRefName }), pr(13, { isDraft: true, headRefOid: SHA_A, mergeable: 'CONFLICTING', title: 'Add the deck photos' }), pr(14, { headRefOid: SHA_B }), pr(15, { headRefOid: SHA_C, mergeable: 'UNKNOWN' }), pr(99, { headRefName: 'feature/not-claude', headRefOid: SHA_D, title: 'Human branch' })];
-      w.checkRuns[SHA_A] = clone(w.checkRuns[SHA1]); w.checkRuns[SHA_B] = failing; w.checkRuns[SHA_C] = running; w.checkRuns[SHA_D] = clone(w.checkRuns[SHA1]);
+      w.checkRuns[SHA1] = old(rdy.world.checkRuns[SHA1]); w.checkRuns[SHA_A] = old(rdy.world.checkRuns[SHA1]); w.checkRuns[SHA_B] = failing; w.checkRuns[SHA_C] = running; w.checkRuns[SHA_D] = old(rdy.world.checkRuns[SHA1]);
+      w.comments[13] = [{ body: notify.STATE_MARKER(SHA_A, 'conflicting') }];
       return w;
     };
-    const r = await go(rdy, { world: base() });
+    const r = await go(lc, { world: base() });
     const sb = r.cap.wakes[0];
     t('summary: the wake body carries a summary list', Array.isArray(sb.summary) && sb.summary.length === 4, JSON.stringify(sb.summary));
     const line = (n) => (sb.summary || []).find((l) => l.startsWith('#' + n + ' ')) || '';
@@ -778,34 +778,34 @@ const EXPECT = {
     t('summary: failed checks say fail, running checks say pending, an unknown merge state says unknown', /^#14 open fail clean[: ]/.test(line(14)) && /^#15 open pending unknown[: ]/.test(line(15)), line(14) + ' | ' + line(15));
     t('summary: a pull request that is not a claude/ branch is left out', !(sb.summary || []).some((l) => /#99|Human branch/.test(l)));
     const wb2 = Object.assign({}, sb); delete wb2.summary;
-    t('summary: every existing key is unchanged beside it (the same body without summary has the old keys)', Object.keys(wb2).sort().join(',') === 'checks,files,item,pr_url,run_url,source,status' && wb2.status === 'ready' && wb2.checks === 'pass');
+    t('summary: every existing key is unchanged beside it (the same body without summary has the old keys)', Object.keys(wb2).sort().join(',') === 'checks,files,item,pr_url,run_url,source,status' && wb2.status === 'failed' && wb2.checks === 'none', JSON.stringify(wb2));
     const wh = base(); wh.prs[2].labels = [{ name: 'hold' }];
-    const rh = await go(rdy, { world: wh });
+    const rh = await go(lc, { world: wh });
     t('summary: a pull request labeled hold is left out', !(rh.cap.wakes[0].summary || []).some((l) => /^#14 /.test(l)) && (rh.cap.wakes[0].summary || []).length === 3, JSON.stringify(rh.cap.wakes[0].summary));
     const wl = base(); wl.prs[0].title = 'T'.repeat(300) + '\nsecret log body'; for (let n = 20; n < 60; n++) wl.prs.push(pr(n, { title: 'Many ' + n }));
-    const rl = await go(rdy, { world: wl });
+    const rl = await go(lc, { world: wl });
     const sl = rl.cap.wakes[0].summary || [];
     t('summary: bounded (at most 15 lines, no line over 140 characters, no newline from a title, whole list under 2400 characters)', sl.length >= 1 && sl.length <= 15 && sl.every((x) => x.length <= 140 && !/\n/.test(x)) && JSON.stringify(sl).length < 2400, JSON.stringify(sl).length + ' chars, ' + sl.length + ' lines');
     t('summary: a long list says how many more there are', sl.some((x) => /more/.test(x)), JSON.stringify(sl.slice(-2)));
     // A failed read of the open list: the wake still goes, without a summary.
     const wf = base();
     const gh0 = notify.fakeGh(wf);
-    const rf2 = await go(rdy, { world: wf, deps: { gh: (args) => { if (args[0] === 'pr' && args[1] === 'list' && args.includes('open') && args.some((x) => /mergeable/.test(x))) throw new Error('boom'); return gh0(args); } } });
+    let opens = 0;   // the summary's own read is the first of the open list; the sweep reads it again later
+    const rf2 = await go(lc, { world: wf, deps: { gh: (args) => { if (args[0] === 'pr' && args[1] === 'list' && args.includes('open') && args.some((x) => /mergeable/.test(x)) && !opens++) throw new Error('boom'); return gh0(args); } } });
     t('summary: a failed read of the open pull requests leaves the summary out and the wake still goes', rf2.cap.wakes.length === 1 && !('summary' in rf2.cap.wakes[0]) && rf2.res.code === 0, JSON.stringify(rf2.cap.wakes[0]));
     // A failed read of one pull request's checks does not drop the others.
     const gh1 = notify.fakeGh(base());
-    const rf3 = await go(rdy, { world: base(), deps: { gh: (args) => { if (args[0] === 'api' && args[1].includes(SHA_B + '/check-runs')) throw new Error('boom'); return gh1(args); } } });
+    const rf3 = await go(lc, { world: base(), deps: { gh: (args) => { if (args[0] === 'api' && args[1].includes(SHA_B + '/check-runs')) throw new Error('boom'); return gh1(args); } } });
     t('summary: one unreadable check list reads as unknown for that pull request only', (rf3.cap.wakes[0].summary || []).some((l) => /^#14 open unknown[: ]/.test(l)) && (rf3.cap.wakes[0].summary || []).some((l) => /^#12 open pass[: ]/.test(l)), JSON.stringify(rf3.cap.wakes[0].summary));
     // No open claude/ pull request at all: no summary key.
     const wn = base(); wn.prs = wn.prs.filter((x) => x.number === 99);
-    const rn = await go(rdy, { world: wn });
+    const rn = await go(lc, { world: wn });
     t('summary: no open claude/ pull request leaves the summary out', !('summary' in (rn.cap.wakes[0] || {})), JSON.stringify(rn.cap.wakes[0]));
-    // The batched sweep wake carries it too.
-    const lateC = notify.CASES.find((c) => c.id === 'late_checks');
-    if (lateC) {
-      const rb = await go(lateC);
-      t('summary: a wake sent by the hourly sweep carries the summary when pull requests are open', realWakes(rb.cap).every((b) => !('summary' in b) || Array.isArray(b.summary)));
-    }
+    // A grouped wake (several events in one) carries it too.
+    const two = base(); two.comments[13] = [];
+    const rb = await go(lc, { world: two });
+    const grouped = realWakes(rb.cap);
+    t('summary: a grouped wake carries the summary when pull requests are open', grouped.length === 1 && /2 things/.test(grouped[0].note || '') && Array.isArray(grouped[0].summary) && grouped[0].summary.length === 4, JSON.stringify(grouped));
   }
 
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
