@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.738.0 - QuickBooks for a teammate now follows the Invoices choice the owner makes';
+const SIM_VERSION='2.741.0 - The homeowner page opens the example on the Homeowner side';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -2467,7 +2467,7 @@ $('renderSettings()');
 t('settings shows the Privacy & legal row (builder)', el('settingsBody').innerHTML.indexOf('Privacy &amp; legal')>=0);
 asSub('Ray Delgado');$('renderSettings()');
 t('settings shows the row for subs too', el('settingsBody').innerHTML.indexOf('Privacy &amp; legal')>=0);
-const _zm='mailto:hello@siteplumb.com?subject=Zoom%20onboarding';
+const _zm='mailto:hello@siteplumb.com?subject=Setup%20call';
 const _setLinks=()=>Array.from(D.querySelectorAll('#settingsBody a.row')).map(x=>[x.querySelector('.row-title').textContent,x.querySelector('.row-sub').textContent,x.getAttribute('href'),x.getAttribute('target')||'']);
 {const _cv=el('clientview'),_cvOn=_cv.classList.contains('show');_cv.classList.remove('show');
 const _site=['siteplumb.com','How SitePlumb works','https://siteplumb.com','_blank'],_hoSite=['siteplumb.com','How SitePlumb works for homeowners','https://siteplumb.com/homeowners.html','_blank'];
@@ -11649,13 +11649,13 @@ await (async function(){
   const onlyBuilders=k=>k.length===1&&JSON.stringify(k[0].see)==='[]';
   /* kept once, in the Money list, and nothing about it in Field Notes, on the server or on this phone */
   const onlyMoney=k=>k.length===1&&srvNotes('/^Your version/').length===0&&J(`(${P7}.items||[]).filter(function(i){return /^Your version/.test(i.cap);}).length`)===0;
-  const MONEYTOAST='Someone else changed this amount too. Your version is saved in Money.',DELTOAST='Someone else changed what you deleted, so it was kept.';
+  const MONEYTOAST='Someone else changed this amount too. Your version is saved in Money.',DELTOAST='Not deleted. Someone else changed it first, so we kept their update.';
 
   await run('draft invoice',async()=>{
     seedMoney();await phone('deanMI');
     await oneBar('draft invoice',`(function(){var v=${P7}.invoices.find(function(x){return x.id==='v1';});v.items=[{label:'Cabinets',amount:900}];v.total=900;persist();return true;})()`);
     theirs('inv','v1',"r.items=[{label:'Cabinets',amount:650}];r.total=650;");
-    const s0=await reopened('deanMI','inv','v1'),s=srv('inv','v1')||{},kept=srvKept('/^Your version: Draft invoice Cabinet deposit/');
+    const s0=await reopened('deanMI','inv','v1'),s=srv('inv','v1')||{},kept=srvKept('/^Your version: Draft invoice · Cabinet deposit/');
     t('S2 draft invoice: Pat’s newer total stays on the server and on Dean’s phone, and Dean’s is kept once in Money with its amounts',!!s0&&s0.total===650&&s.total===650&&(here('invoices','v1')||{}).total===650
       &&onlyMoney(kept)&&/\$900\.00/.test(kept[0].cap)&&J('__toasts').indexOf(MONEYTOAST)>=0&&refused()===0,dbg('inv','v1',kept));
   });
@@ -11679,13 +11679,13 @@ await (async function(){
     seedMoney();await phone('deanMD');
     await oneBar('payment stage',`(function(){openDraws();drawEdit('d1');document.getElementById('dwAmt').value='29000';drawSave();return true;})()`);
     theirs('draws','d1',"r.amountC=2600000;");
-    const s0=await reopened('deanMD','draws','d1'),s=srv('draws','d1')||{},kept=srvKept('/^Your version: Payment stage Foundation poured/');
+    const s0=await reopened('deanMD','draws','d1'),s=srv('draws','d1')||{},kept=srvKept('/^Your version: Payment stage · Foundation poured/');
     t('S2 payment stage: Pat’s newer amount stays on the server and on Dean’s phone, and Dean’s is kept once in Money with its amount',!!s0&&s0.amountC===2600000&&s.amountC===2600000&&(here('draws','d1')||{}).amountC===2600000
       &&onlyMoney(kept)&&/\$29,000\.00/.test(kept[0].cap)&&J('__toasts').indexOf(MONEYTOAST)>=0&&refused()===0,dbg('draws','d1',kept));
   });
   /* the save's read answers before the listener has heard Pat: the save itself pulls the record (as for a note, above) */
   for(const [label,js,sub,id,body,ok,re] of [
-    ['draft invoice',`(function(){var v=${P7}.invoices.find(function(x){return x.id==='v1';});v.items=[{label:'Cabinets',amount:900}];v.total=900;persist();return true;})()`,'inv','v1',"r.items=[{label:'Cabinets',amount:650}];r.total=650;",s=>s.total===650,'/^Your version: Draft invoice Cabinet deposit.*\\$900\\.00/'],
+    ['draft invoice',`(function(){var v=${P7}.invoices.find(function(x){return x.id==='v1';});v.items=[{label:'Cabinets',amount:900}];v.total=900;persist();return true;})()`,'inv','v1',"r.items=[{label:'Cabinets',amount:650}];r.total=650;",s=>s.total===650,'/^Your version: Draft invoice · Cabinet deposit.*\\$900\\.00/'],
     ['selection price',`Data.updateSelection(30,{price:900});true`,'selm','30',"r.price=650;",s=>s.price===650,'/^Your version: Front door · Door hardware.*\\$900\\.00/']])
     await run(label+', the save reads first',async()=>{
       seedMoney();await phone('deanMR'+sub);
@@ -11781,12 +11781,12 @@ await (async function(){
 
   /* deletes: one goes only when the server's copy is what this phone last saw */
   const DELS=[
-    ['draft invoice',`${P7}.invoices=${P7}.invoices.filter(function(x){return x.id!=='v1';});persist();true`,'inv','v1',"r.items=[{label:'Cabinets',amount:650}];r.total=650;",s=>s.total===650,'invoices','/^Your version: Draft invoice Cabinet deposit, deleted/',true],
-    ['payment stage',`${P7}.draws=${P7}.draws.filter(function(x){return x.id!=='d2';});persist();true`,'draws','d2',"r.amountC=3500000;",s=>s.amountC===3500000,'draws','/^Your version: Payment stage Framing done, deleted/',true],
-    ['booking',`${P7}.bookings=${P7}.bookings.filter(function(x){return x.id!=='b1';});persist();true`,'bk','b1',"r.status='confirmed';",s=>s.status==='confirmed','bookings','/^Your version: Clearwater Plumbing.*deleted/'],
-    ['cost',`Data.removeCost('c1');true`,'costs','c1',"r.amount=1350;r.amountC=135000;",s=>s.amount===1350,'costs','/^Your version: Acme Lumber, deleted/',true],
-    ['selection with a new price',`Data.removeSelection(30);true`,'selm','30',"r.price=650;",s=>s.price===650,'selections','/^Your version: Front door · Door hardware, deleted/'],
-    ['selection with a new item',`Data.removeSelection(30);true`,'sel','30',"r.item='Matte black levers';",s=>s.item==='Matte black levers','selections','/^Your version: Front door · Matte black levers, deleted/']];
+    ['draft invoice',`${P7}.invoices=${P7}.invoices.filter(function(x){return x.id!=='v1';});persist();true`,'inv','v1',"r.items=[{label:'Cabinets',amount:650}];r.total=650;",s=>s.total===650,'invoices','/^Your version: Tried to delete Draft invoice · Cabinet deposit\. /',true],
+    ['payment stage',`${P7}.draws=${P7}.draws.filter(function(x){return x.id!=='d2';});persist();true`,'draws','d2',"r.amountC=3500000;",s=>s.amountC===3500000,'draws','/^Your version: Tried to delete Payment stage · Framing done\. Someone else changed it first, so it was kept\.$/',true],
+    ['booking',`${P7}.bookings=${P7}.bookings.filter(function(x){return x.id!=='b1';});persist();true`,'bk','b1',"r.status='confirmed';",s=>s.status==='confirmed','bookings','/^Your version: Tried to delete Clearwater Plumbing/'],
+    ['cost',`Data.removeCost('c1');true`,'costs','c1',"r.amount=1350;r.amountC=135000;",s=>s.amount===1350,'costs','/^Your version: Tried to delete Acme Lumber\. /',true],
+    ['selection with a new price',`Data.removeSelection(30);true`,'selm','30',"r.price=650;",s=>s.price===650,'selections','/^Your version: Tried to delete Front door · Door hardware\. /'],
+    ['selection with a new item',`Data.removeSelection(30);true`,'sel','30',"r.item='Matte black levers';",s=>s.item==='Matte black levers','selections','/^Your version: Tried to delete Front door · Matte black levers\. /']];
   for(const [label,js,sub,id,body,ok,list,re,money] of DELS){
     await run(label+' deleted',async()=>{
       seedMoney();await phone('deanD'+sub);
@@ -11813,8 +11813,8 @@ await (async function(){
   const itemsText=()=>J(`JSON.stringify(__F.site('${SID}').colls.items||{})`)||'';
   const AMT=/\$[\d,]+\.\d\d/;
   /* every kind at once, as the phone that wrote them left them */
-  const KINDS=[['inv','Draft invoice Cabinet deposit · $900.00 · Cabinets $900.00'],['selm','Front door · Door hardware · Upgrade $900.00'],['selmPriv','Kitchen · Faucet · Allowance $1,000.00 · Price $900.00'],
-    ['draws','Payment stage Foundation poured · $29,000.00'],['contractC','House contract total $500,000.00'],['inv','Draft invoice Cabinet deposit, deleted. Someone else changed it, so it was kept.'],['costs','Acme Lumber, deleted. Someone else changed it, so it was kept.']];
+  const KINDS=[['inv','Draft invoice · Cabinet deposit · $900.00 · Cabinets $900.00'],['selm','Front door · Door hardware · Upgrade $900.00'],['selmPriv','Kitchen · Faucet · Allowance $1,000.00 · Price $900.00'],
+    ['draws','Payment stage · Foundation poured · $29,000.00'],['contractC','House contract total $500,000.00'],['inv','Tried to delete Draft invoice · Cabinet deposit. Someone else changed it first, so it was kept.'],['costs','Tried to delete Acme Lumber. Someone else changed it first, so it was kept.']];
   await run('who sees it',async()=>{
     seedMoney();await phone('deanWho');
     $7(`(function(){var p=${P7};${JSON.stringify(KINDS)}.forEach(function(k){keepPut(p,keepNote(p,k[0],k[1]));});persist();return true;})()`);await push();await sleep(300);await settle();
@@ -15734,11 +15734,11 @@ await (async function(){
       await push();t('Remove '+kind+' in an app opened with no signal: they come off once it connects',offIt(srv(),j),JSON.stringify(srv()));});
     await group('Remove '+kind+', refused',async()=>{seed();await open(OWN);n=0;await edit();stamp(j);await run(1000);
       $p("__F.refuse=function(x){return x==='sites/h1'?'permission-denied':null;};true");hush();$p(TAP[kind]);await run(4000);const s=said();$p('__F.refuse=null;true');
-      t('Remove '+kind+' the server refuses: the last words say not removed',s.length>0&&/^Not removed\./.test(s[s.length-1].m)&&!s.some(x=>x.m===DONE[kind]),JSON.stringify(s));});
+      t('Remove '+kind+' the server refuses: the last words say not removed',s.length>0&&s[s.length-1].m==='Not removed. Ask the company owner to remove them.'&&!s.some(x=>x.m===DONE[kind]),JSON.stringify(s));});
     /* the rules let only the owner change who is on a house: a teammate is told, and that phone's later saves still go */
     await group('Remove '+kind+', teammate',async()=>{seed();await open(PAT);n=0;await edit();setInv([j.inv]);await push();stamp(j);await run(1000);hush();
       $p(TAP[kind]);await run(4000);const s=said();
-      t('Remove '+kind+' on a teammate’s phone: told that only the owner can, and nothing changes',s.length===1&&/^Only the owner can remove /.test(s[0].m)&&onIt(srv(),j)&&here().m[j.uid]===j.role&&J(`${P}.subs.length`)===1&&J(`(${P}.invites||[]).every(function(i){return i.status!=='revoked';})`)===true,JSON.stringify([s,here()]));
+      t('Remove '+kind+' on a teammate’s phone: told that only the owner can, and nothing changes',s.length===1&&s[0].m===(kind==='crew'?'Only the company owner can remove a crew that joined this house.':'Only the company owner can remove a homeowner who joined this house.')&&onIt(srv(),j)&&here().m[j.uid]===j.role&&J(`${P}.subs.length`)===1&&J(`(${P}.invites||[]).every(function(i){return i.status!=='revoked';})`)===true,JSON.stringify([s,here()]));
       await edit();t('Remove '+kind+' on a teammate’s phone: the next house edit still saves',srv().notes==='edit '+n&&J('__F.refusals').length===0,JSON.stringify([srv(),J('__F.refusals')]));});
     /* the claim is heard after Remove: a closed code puts nobody back */
     await group('closed code '+kind,async()=>{seed();await open(OWN);n=0;await edit();setInv([j.inv]);await push();stamp(j);await run(1000);$p(TAP[kind]);await run(4000);claim(j);await run(3000);await push();
@@ -15763,6 +15763,37 @@ await (async function(){
   const src=fs.readFileSync(path.join(__dirname,'plumb.js'),'utf8').split('\n').filter(l=>/delete\s+[\w.()]+\.members\s*[\[.]/.test(l)&&!/^function memberOff\(/.test(l));
   t('lever: the app takes a person off a house in one place only (memberOff), which records who',src.length===0,src.map(l=>l.trim().slice(0,120)).join(' | '));
   w.close();
+})();
+
+/* ════ #634 the example links on homeowners.html open on the Homeowner side; every other example link stays on the Builder side ════ */
+S('example arrival side');
+await (async function(){
+  const links=f=>[...new JSDOM(fs.readFileSync(path.join(__dirname,'..',f),'utf8')).window.document.querySelectorAll('a[href*="demo=1"]')].map(a=>a.getAttribute('href'));
+  /* a real arrival: the page boots at the address the link carries, and the example entry runs at the end of boot.
+     The photo store fails at once here; a stand-in that never answers would hold boot before that step. */
+  const arrive=async href=>{
+    const dom=new JSDOM(SRC,{runScripts:'dangerously',url:new URL(href,'https://sim.test/').href,pretendToBeVisual:true,
+      beforeParse(w){
+        w.indexedDB={open:()=>{throw new Error('no photo store in the sim');}};
+        w.matchMedia=q=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
+        w.navigator.serviceWorker={register:()=>Promise.resolve({}),getRegistration:()=>Promise.resolve(null),addEventListener(){}};
+        w.scrollTo=()=>{};
+      }});
+    const w=dom.window,d=w.document;
+    for(let i=0;i<80&&!d.body.classList.contains('on-excursion');i++)await new Promise(r=>setTimeout(r,100));
+    const got={demo:d.body.classList.contains('on-excursion'),role:w.$eval('state.session&&state.session.role'),
+      homeownerScreen:d.getElementById('clientview').classList.contains('show'),builderScreen:d.getElementById('overview').classList.contains('show'),
+      picked:[...d.querySelectorAll('.exc-roles button.on')].map(b=>b.dataset.r).join(),address:w.location.search};
+    w.close();
+    return got;
+  };
+  const owner=links('homeowners.html'),builder=links('index.html');
+  t('homeowners.html has its example links, and all of them ask for the same side',owner.length>0&&new Set(owner).size===1,JSON.stringify(owner));
+  const o=await arrive(owner[0]);
+  t('the example link on homeowners.html lands on the Homeowner view, with Homeowner picked in the banner',o.demo&&o.role==='client'&&o.homeownerScreen&&!o.builderScreen&&o.picked==='client',JSON.stringify(o));
+  t('the address is cleaned after the Homeowner arrival',o.address==='',o.address);
+  const b=await arrive(builder[0]);
+  t('the default example link stays on the Builder view',b.demo&&b.role==='builder'&&b.builderScreen&&!b.homeownerScreen&&b.picked==='builder',JSON.stringify(b));
 })();
 
 /* ════ REPORT ════ */
