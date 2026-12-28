@@ -109,7 +109,7 @@ if (!SITE) { console.log('\n' + fails + ' check(s) failed'); process.exit(1); }
 
 const doc = parseHtml(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'));
 const found = (sel) => { try { return queryAll(doc, sel); } catch (e) { return e; } };
-['header', 'cta', 'signIn', 'heroBtn'].forEach((k) => {
+['header', 'cta', 'signIn', 'heroBtn', 'heroExample'].forEach((k) => {
   const r = typeof SITE[k] === 'string' ? found(SITE[k]) : new Error('not a selector');
   t('index.html has exactly one ' + k + ' (' + SITE[k] + ')', Array.isArray(r) && r.length === 1, Array.isArray(r) ? r.length + ' found' : r.message);
 });
@@ -122,7 +122,11 @@ t('the header button carries the desktop words "' + SITE.ctaDesk + '"', words.in
 t('the header button sits inside the header', !!cta && typeof SITE.header === 'string' && !!closest(cta, SITE.header));
 const hero = first(SITE.heroBtn);
 t('the hero main button reads "' + SITE.heroLabel + '"', !!hero && textOf(hero).trim() === SITE.heroLabel, hero ? textOf(hero).trim() : 'missing');
-t('the hero main button opens the example build', !!hero && hero.attrs.href === '/app/?demo=1', hero ? hero.attrs.href : 'missing');
+/* #691: one clear way to start. The free-house button goes straight to the create-account form, the example sits beside it */
+t('the hero main button goes to the create-account form', !!hero && hero.attrs.href === '/app/?start=1', hero ? hero.attrs.href : 'missing');
+const eg = first(SITE.heroExample);
+t('the example button beside it reads "' + SITE.heroExampleLabel + '" and opens the example build',
+  !!eg && textOf(eg).trim() === SITE.heroExampleLabel && eg.attrs.href === '/app/?demo=1', eg ? textOf(eg).trim() + ' ' + eg.attrs.href : 'missing');
 
 /* the walk must read the page only through SITE, or this test would not see what it measures */
 const WALK = fs.readFileSync(path.join(ROOT, 'app', 'qa-walk.js'), 'utf8');

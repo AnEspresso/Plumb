@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.752.0 - The homeowner invite is a text from you';
+const SIM_VERSION='2.753.0 - One clear way to start';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -16405,6 +16405,90 @@ await (async function(){
   sent=el('invMsgText')?el('invMsgText').value:'';
   t('a crew invite text does not send anyone to Live',sent.indexOf('PB-CREWTEXT23')>0&&sent.indexOf('invited you to 14 Birch')<0&&!/\bLive\b|→/.test(sent),JSON.stringify(sent));
   t('no page threw on the invite',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
+})();
+
+/* ════ #691 Win 4: the first screen has one clear way to start ════
+   Two buttons, Sign in and Create account. The example, the setup call, the invite code and using the app without an account
+   sit under one More line. The website's "Start your first house free" opens the app at ?start=1, on the create-account form.
+   Where the buttons land on a 390x844 phone is a real-engine check (app/qa-walk.js). */
+S('one clear way to start');
+await (async function(){
+  const arrive=async(q,store,tab)=>{
+    const dom=new JSDOM(SRC,{runScripts:'dangerously',url:'https://sim.test/app/'+q,pretendToBeVisual:true,
+      beforeParse(w){
+        Object.keys(store||{}).forEach(k=>w.localStorage.setItem(k,store[k]));
+        Object.keys(tab||{}).forEach(k=>w.sessionStorage.setItem(k,tab[k]));
+        w.indexedDB={open:()=>{throw new Error('no photo store in the sim');}};
+        w.matchMedia=x=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
+        w.navigator.serviceWorker={register:()=>Promise.resolve({}),getRegistration:()=>Promise.resolve(null),addEventListener(){}};
+        w.scrollTo=()=>{};w.Element.prototype.scrollIntoView=()=>{};
+      }});
+    await new Promise(r=>setTimeout(r,900));
+    return dom.window;
+  };
+  const saved=w=>{const o={};for(let i=0;i<w.localStorage.length;i++){const k=w.localStorage.key(i);o[k]=w.localStorage.getItem(k);}return o;};
+  const shown=e=>{for(;e&&e.nodeType===1;e=e.parentElement)if(e.hidden||e.style.display==='none')return false;return true;};
+  const screen=w=>{const d=w.document,by=id=>d.getElementById(id);
+    return {login:!by('login').classList.contains('hide'),demo:d.body.classList.contains('on-excursion'),
+      go:by('laGo').textContent,name:shown(by('laName')),address:w.location.search};};
+  /* every button and link under More, and whether a visitor can see it */
+  const MORE=[['example',d=>d.querySelector('#login button.login-explore')],['setup call',d=>d.querySelector('#login a.login-explore')],
+    ['invite code',d=>[...d.querySelectorAll('#login button')].find(b=>b.textContent==='I have an invite code')],
+    ['without an account',d=>d.querySelector('#login .la-skip')]];
+  const seen=d=>MORE.filter(([,f])=>{const e=f(d);return !!e&&shown(e);}).map(([n])=>n).join();
+
+  const w=await arrive('');
+  const d=w.document,by=id=>d.getElementById(id);
+  t('#691 Create account is a button right under Sign in, not one of three small links',
+    by('laGo').textContent==='Sign in'&&by('laGo').nextElementSibling===by('laToggle')&&by('laToggle').classList.contains('btn-secondary')&&by('laToggle').textContent==='Create account');
+  t('#691 the first screen keeps the example, the setup call, the invite code and without an account out of view',seen(d)==='',seen(d));
+  const more=by('laMoreBtn');
+  t('#691 one line, More, stands for them',!!more&&shown(more)&&more.textContent==='More'&&more.getAttribute('aria-expanded')==='false');
+  if(more)more.click();
+  t('#691 tapping More shows all four',seen(d)==='example,setup call,invite code,without an account'&&!!more&&more.getAttribute('aria-expanded')==='true',seen(d));
+  if(more)more.click();
+  t('#691 tapping More again puts them away',!!more&&seen(d)===''&&more.getAttribute('aria-expanded')==='false',seen(d));
+
+  /* a phone already signed in to an account: the form is away, so are the two things that belong to it */
+  const acct=await arrive('',{'plumb.mode':'real','plumb.liveAuth':JSON.stringify({provider:'local',email:'d@x.test',name:'Dean',rpRole:'owner'})});
+  if(acct.document.getElementById('laMoreBtn'))acct.document.getElementById('laMoreBtn').click();
+  t('#691 signed in, More offers the example and the setup call only',seen(acct.document)==='example,setup call',seen(acct.document));
+  acct.$eval("laAskPassword(laProfile())");
+  t('#691 asked for the password again, More offers all four',seen(acct.document)==='example,setup call,invite code,without an account',seen(acct.document));
+  acct.close();
+
+  /* the website button */
+  const a=await arrive('?start=1');
+  let got=screen(a);
+  t('#691 Start your first house free lands on the create-account form',got.login&&got.go==='Agree and create account'&&got.name,JSON.stringify(got));
+  t('#691 and the address is cleaned',got.address==='',got.address);
+  a.close();
+  /* the same tab just looked at the example, went back to the website and tapped Start */
+  w.$eval('enterDemo({skipTour:true})');
+  const inDemo=saved(w),tab={plumbDemoLive:'1'};
+  const back=await arrive('',inDemo,tab);
+  t('#691 (the set-up: the same tab reloading mid-example still resumes the example)',screen(back).demo);
+  back.close();
+  const fresh=await arrive('?start=1',inDemo,tab);
+  got=screen(fresh);
+  t('#691 after the example in the same tab, Start still lands on the create-account form, not back in the example',!got.demo&&got.login&&got.go==='Agree and create account'&&got.name,JSON.stringify(got));
+  fresh.close();
+  /* a builder already using the app */
+  const mine=await arrive('');
+  mine.$eval("realEnter();persist();true");
+  const used=await arrive('?start=1',saved(mine));
+  got=screen(used);
+  t('#691 a builder already in the app goes to their houses, not a new account',!got.login&&used.$eval('!!state.session')===true&&used.$eval('laMode')==='signin'&&got.address==='',JSON.stringify(got));
+  used.close();mine.close();
+
+  /* the steps a person is given to reach the invite code name the More line */
+  w.$eval("exitDemoToApp();window.__sent='';navigator.share=function(o){window.__sent=o.text;return Promise.resolve();};shareInvite('PB-ABCDEF');true");
+  await new Promise(r=>setTimeout(r,100));
+  t('#691 the invite text says where the invite code box is',w.$eval('window.__sent').indexOf('tap “More,” then “I have an invite code,”')>=0,w.$eval('window.__sent'));
+  w.$eval("copyTextNow=function(){return Promise.resolve();};localStorage.setItem('plumbPendingInvite','PB-ABCDEF');invBarCopy();true");
+  await new Promise(r=>setTimeout(r,100));
+  t('#691 the code-copied line says where too',by('toast').textContent.indexOf('tap More, then I have an invite code')>=0,by('toast').textContent);
+  w.close();
 })();
 
 /* ════ REPORT ════ */

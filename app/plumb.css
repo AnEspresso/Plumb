@@ -621,7 +621,6 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .la-hint{font-size:var(--t-xs);color:var(--ink-4);margin-top:var(--s-1);line-height:1.4;}
   .la-err{font-size:var(--t-xs);color:var(--clay-2);background:rgba(176,96,74,.14);border-radius:var(--r-sm);padding:var(--s-2) var(--s-3);margin-bottom:var(--s-2);}
   .la-err.ok{color:var(--sage-2);border-color:rgba(159,191,142,.35);background:rgba(106,127,94,.12);}
-  .la-links{display:flex;justify-content:center;gap:18px;margin-top:var(--s-2);}
   .la-terms{font-size:var(--t-sm);color:var(--mist);margin:var(--s-3) 0 var(--s-2);line-height:1.45;}
   .la-terms a{text-decoration:underline;text-underline-offset:2px;}
   .la-link{border:none;background:transparent;color:var(--oak-ink);font-family:inherit;font-size:var(--t-sm);font-weight:600;cursor:pointer;padding:var(--s-2) var(--s-1);}
@@ -3390,11 +3389,21 @@ body.chrome-dark{background:#EDE8DD;}
 /* buttons: 48px, 12px corners, black fill for the one primary */
 #login .login-enter{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:var(--s-2);padding:0 16px;box-sizing:border-box;border:1.5px solid var(--ink);border-radius:12px;background:var(--ink);color:#fff;font-family:inherit;font-size:var(--t-md);font-weight:700;letter-spacing:0;}
 #login .login-enter:disabled{opacity:.4;}
-#login .la-links{display:flex;justify-content:center;gap:4px;margin-top:var(--s-2);}
-#login .la-links .la-link{flex:1 1 0;min-width:0;}
 #login .la-link{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:0 6px;border:0;background:transparent;color:var(--oak-ink);font-family:inherit;font-size:var(--t-md);font-weight:700;line-height:1.2;cursor:pointer;}
 #login .la-link:active{background:var(--surface-2);border-radius:12px;}
 #login .la-skip{display:flex;margin:var(--s-1) auto 0;color:var(--ink-2);font-weight:600;font-size:var(--t-sm);}
+/* #691: Create account is the second button, the only other one in view. Forgot password and More are quiet full-width lines. */
+#login .la-alt{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:var(--s-2);padding:0 16px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;color:var(--ink);font-family:inherit;font-size:var(--t-md);font-weight:700;line-height:1.2;text-align:center;cursor:pointer;}
+#login .la-alt:active{background:var(--surface-2);}
+/* #691: on a phone the drawing gives up height so Sign in, Create account and More are all on the first screen (checked at 390x844 in qa-walk.js) */
+@media(max-width:899px){
+  #login .login-inner{padding-top:max(var(--s-5),calc(var(--top-edge) + var(--s-2)));}
+  #login .login-hero{min-height:0;}
+  #login .house{width:min(46vw,176px);}
+  #login .hairline{margin:var(--s-2) 0;}
+  #login #realControls .lh{margin-top:0;}
+}
+#login #realControls>.la-link,#login #laForm>.la-link{width:100%;}
 #login .login-install{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:var(--s-3) 0 0;padding:0 16px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;color:var(--ink);font-family:inherit;font-size:var(--t-md);font-weight:700;}
 #login .login-install svg{width:20px;height:20px;stroke-width:1.8;}
 #login .login-copy{font-size:var(--t-xs);letter-spacing:.02em;color:var(--ink-3);}

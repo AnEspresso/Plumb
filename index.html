@@ -55,6 +55,8 @@ h2.dsp{font-size:clamp(40px,5.3vw,78px)}
 :focus-visible{outline:2px solid var(--oak-ink);outline-offset:4px;border-radius:3px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 26px;background:var(--ink);color:var(--surface);font-weight:600;font-size:16.5px;text-decoration:none;border-radius:12px;transition:background .2s;white-space:nowrap}
 .btn:hover{background:#3A352D}
+/* the second button in the hero: one filled button, so there is one clear way to start (#691) */
+.btn.line{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}.btn.line:hover{background:var(--surface)}
 .lk{display:inline-flex;align-items:center;min-height:54px;font-weight:600;font-size:16.5px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px;white-space:nowrap}
 .lk:hover{text-decoration-thickness:2px}
 
@@ -253,7 +255,7 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   .txt .ph{grid-column:1/-1;order:2}.cl .doc{grid-column:1/-1}.dia{grid-column:1/-1}.log .ph{grid-column:1/-1;justify-self:center}
   .mast{gap:22px}.mast a.n:not(.in){display:none}
 }
-/* a very narrow phone keeps Sign in; the main button right below is the same link as See example */
+/* a very narrow phone keeps Sign in; the hero has the same link as See example */
 @media(max-width:374px){.mast .btn{display:none}}
 @media(max-width:760px){
   body{font-size:17px}
@@ -263,7 +265,7 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   .mast{height:66px;gap:10px}.mast .wm{font-size:23px;gap:9px}.mast a.in{white-space:nowrap;color:var(--ink)}.mast .l{display:none}.mast .s{display:inline}.mast .btn{padding:0 15px}
   .hero{padding-top:18px}.hero h1{font-size:clamp(43px,12.9vw,60px);line-height:.97}
   .hd2{grid-template-columns:1fr;gap:18px}.under{gap:16px;padding:0}
-  .under .act{flex-wrap:wrap;gap:4px 22px}.under .lead{font-size:18px;line-height:1.5}
+  .under .act{flex-wrap:wrap;gap:4px 22px}.under .hero-cta{gap:10px 22px}.under .lead{font-size:18px;line-height:1.5}
   .plate{margin-top:14px}
   /* A phone shows the oak, the family and the whole house: 1042 of the sheet's 1340 inches, starting 92 inches in. */
   .sheet{width:128.6%;margin-left:-8.83%}.hero .sheet{margin-bottom:-2.1%}
@@ -318,7 +320,7 @@ footer a:not(.wm):hover{text-decoration:underline;text-underline-offset:6px}
   <div class="hd2"><h1 class="dsp"><span>Run every house</span><span>as well as you build it.</span></h1>
   <div class="under">
     <p class="lead">SitePlumb is one live book for each house. The choices, the crews, the photos and the money, kept on your phone and shared with the right people.</p>
-    <div class="act hero-cta"><a class="btn" href="/app/?demo=1">Open the example build</a><a class="lk" href="mailto:hello@siteplumb.com?subject=Setup%20call">Email me to set up a call</a></div>
+    <div class="act hero-cta"><a class="btn start" href="/app/?start=1">Start your first house free</a><a class="btn line eg" href="/app/?demo=1">Open the example build</a><a class="lk" href="mailto:hello@siteplumb.com?subject=Setup%20call">Email me to set up a call</a></div>
     <p class="first">First house free. Then $99 a month per company.</p>
   </div></div>
   <div class="plate">

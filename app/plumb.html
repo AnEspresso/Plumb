@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,500&family=Source+Serif+4:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>try{var _ts=localStorage.getItem('plumb.textSize');if(_ts==='l'||_ts==='xl')document.documentElement.setAttribute('data-ts',_ts);}catch(e){}</script>
-<link rel="stylesheet" href="plumb.css?v=2.752.0">
+<link rel="stylesheet" href="plumb.css?v=2.753.0">
   <!-- Backend sync. Packet links load the SDK immediately so the first read is attested. Everyone else keeps defer. -->
   <script>
   (function(){
@@ -169,8 +169,6 @@
         <select class="login-select" id="loginSelect"></select>
         <button class="login-enter btn btn-primary" id="loginEnter" onclick="doLogin()">Enter</button>
         </div>
-        <button class="login-explore" onclick="enterDemoGuided(true)">Just looking? Open the example build</button>
-        <a class="login-explore mt-2 mb-5" href="mailto:hello@siteplumb.com?subject=Setup%20call">New to SitePlumb? Get a free Zoom setup.</a>
         <div id="realControls" style="display:none">
           <div class="lh">Your company</div>
           <div class="ls" id="laSub">Sign in to your SitePlumb account. Your houses stay private to your company.</div>
@@ -203,12 +201,17 @@
             <div class="la-err" id="laErr" style="display:none"></div>
             <div class="la-hint ta-c la-terms" id="laTerms">By signing in or creating an account you agree to the <a href="https://siteplumb.com/app/terms.html" onclick="legalOpenTerms();return false" class="c-oak">Terms of Service</a> and <a href="https://siteplumb.com/app/privacy.html" onclick="legalOpenPrivacy();return false" class="c-oak">Privacy Policy</a>.</div>
             <button class="login-enter btn btn-primary" id="laGo" onclick="liveAuthSubmit()">Sign in</button>
-            <div class="la-links">
-              <button class="la-link btn btn-quiet" id="laToggle" onclick="liveAuthToggle()">Create account</button>
-              <button class="la-link btn btn-quiet" onclick="liveForgot()">Forgot password</button>
+            <button class="la-alt btn btn-secondary" id="laToggle" onclick="liveAuthToggle()">Create account</button>
+            <button class="la-link btn btn-quiet" onclick="liveForgot()">Forgot password</button>
+          </div>
+          <button class="la-link btn btn-quiet" id="laMoreBtn" aria-expanded="false" aria-controls="laMore" onclick="loginMore()">More</button>
+          <div id="laMore" hidden>
+            <button class="login-explore" onclick="enterDemoGuided(true)">Just looking? Open the example build</button>
+            <a class="login-explore mt-2" href="mailto:hello@siteplumb.com?subject=Setup%20call">New to SitePlumb? Get a free Zoom setup.</a>
+            <div id="laMoreForm">
               <button class="la-link btn btn-quiet" onclick="lainvOpen(this)">I have an invite code</button>
+              <button class="la-link la-skip btn btn-quiet" onclick="realEnter()">Continue without an account (this device only)</button>
             </div>
-            <button class="la-link la-skip btn btn-quiet" onclick="realEnter()">Continue without an account (this device only)</button>
           </div>
         </div>
         <button class="login-install" id="loginInstall" onclick="openInstall()" style="display:none">
@@ -1666,7 +1669,7 @@
 
 </div>
 
-<script src="plumb.js?v=2.752.0"></script>
+<script src="plumb.js?v=2.753.0"></script>
 <div id="deskBar"><div class="hs-split"><button type="button" class="btn btn-secondary hs-back" id="deskBackL" onclick="backToHouse()"><span>Back</span></button><button type="button" class="hs-home" id="deskBack" onclick="backToHouse()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9h14v-9"/></svg><span>House</span></button></div></div>
 </body>
 </html>
