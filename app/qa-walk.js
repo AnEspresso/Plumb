@@ -108,37 +108,6 @@ async function walkCheck(browserType){
       await ctx.close();
     }
 
-    /* ── #691: one clear way to start, on the website and on the app's first screen, at 390x844 ── */
-    {
-      const ctx=await browser.newContext(phoneOpts);const page=await ctx.newPage();
-      const errs=[];page.on('pageerror',e=>errs.push(String(e)));
-      /* every named part: is it whole inside the first screen (nobody has scrolled), and is it at least 48px */
-      const inView=parts=>page.evaluate(P=>({y:scrollY,parts:P.map(([name,sel])=>{const e=document.querySelector(sel),r=e&&e.getClientRects().length?e.getBoundingClientRect():null;
-        return {name,text:e?e.textContent.trim():null,shown:!!r&&r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth,h:r?Math.round(r.height):0,bottom:r?Math.round(r.bottom):null};})}),parts);
-      const whole=m=>m.y===0&&m.parts.every(p=>p.shown&&p.h>=48);
-      await page.goto(BASE+'/index.html',{waitUntil:'load'});
-      const site=await inView([['start',SITE.heroBtn],['example',SITE.heroExample]]);
-      add('one way to start · website phone: "'+SITE.heroLabel+'" and "'+SITE.heroExampleLabel+'" are on the first screen',whole(site)&&site.parts[0].text===SITE.heroLabel&&site.parts[1].text===SITE.heroExampleLabel,JSON.stringify(site));
-      /* a missing button is reported by the check below, with what it read, and the app half of this block still runs */
-      if(await page.locator(SITE.heroBtn).count()){await page.locator(SITE.heroBtn).click();await page.waitForURL(/\/app\//);}
-      await page.waitForTimeout(3900);   /* the form fades in after the house is drawn */
-      const made=await page.evaluate(()=>{const g=document.getElementById('laGo'),n=document.getElementById('laName');
-        return {path:location.pathname,go:g&&g.textContent,name:!!n&&!!n.getClientRects().length,nameBottom:n?Math.round(n.getBoundingClientRect().bottom):null,search:location.search};});
-      add('one way to start · website phone: the button lands on the create-account form, name box on the first screen',made.go==='Agree and create account'&&made.name&&made.nameBottom<=844&&made.search==='',JSON.stringify(made));
-      await page.goto(BASE+'/app/index.html',{waitUntil:'load'});
-      await page.waitForTimeout(3900);
-      const first=await inView([['sign in','#laGo'],['create account','#laToggle'],['more','#laMoreBtn']]);
-      add('one way to start · app phone: Sign in, Create account and More are on the first screen',whole(first)&&first.parts[0].text==='Sign in'&&first.parts[1].text==='Create account'&&first.parts[2].text==='More',JSON.stringify(first));
-      const MORE=['#login button.login-explore','#login a.login-explore','#laMoreForm .la-link:not(.la-skip)','#laMoreForm .la-skip'];
-      const count=()=>page.evaluate(S=>S.filter(s=>{const e=document.querySelector(s);return !!e&&!!e.getClientRects().length;}).length,MORE);
-      const closed=await count();
-      if(await page.locator('#laMoreBtn').count())await page.locator('#laMoreBtn').click();
-      const open=await page.evaluate(S=>S.map(s=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().height):0;}),MORE);
-      add('one way to start · app phone: More keeps the other four away, then shows each at 48px or more',closed===0&&open.every(h=>h>=47.5),JSON.stringify({closed,open}));
-      add('one way to start · no page errors',errs.length===0,errs[0]);
-      await ctx.close();
-    }
-
     /* ── S17: sign-in on a desktop ── */
     for(const q of ['','?install=1']){
       const ctx=await browser.newContext({viewport:{width:1440,height:900}});const page=await ctx.newPage();
@@ -178,6 +147,37 @@ async function walkCheck(browserType){
       const after=await page.evaluate(()=>({nudge:document.getElementById('installScrim').classList.contains('show'),loginHidden:document.getElementById('login').classList.contains('hide')}));
       add('sign-in phone · after sign-in, with the first house, the Home Screen nudge shows',after.nudge&&after.loginHidden,JSON.stringify(after));
       add('sign-in phone · no page errors',errs.length===0,errs[0]);
+      await ctx.close();
+    }
+
+    /* ── #691: one clear way to start, on the website and on the app's first screen, at 390x844 ── */
+    {
+      const ctx=await browser.newContext(phoneOpts);const page=await ctx.newPage();
+      const errs=[];page.on('pageerror',e=>errs.push(String(e)));
+      /* every named part: is it whole inside the first screen (nobody has scrolled), and is it at least 48px */
+      const inView=parts=>page.evaluate(P=>({y:scrollY,parts:P.map(([name,sel])=>{const e=document.querySelector(sel),r=e&&e.getClientRects().length?e.getBoundingClientRect():null;
+        return {name,text:e?e.textContent.trim():null,shown:!!r&&r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth,h:r?Math.round(r.height):0,bottom:r?Math.round(r.bottom):null};})}),parts);
+      const whole=m=>m.y===0&&m.parts.every(p=>p.shown&&p.h>=48);
+      await page.goto(BASE+'/index.html',{waitUntil:'load'});
+      const site=await inView([['start',SITE.heroBtn],['example',SITE.heroExample]]);
+      add('one way to start · website phone: "'+SITE.heroLabel+'" and "'+SITE.heroExampleLabel+'" are on the first screen',whole(site)&&site.parts[0].text===SITE.heroLabel&&site.parts[1].text===SITE.heroExampleLabel,JSON.stringify(site));
+      /* a missing button is reported by the check below, with what it read, and the app half of this block still runs */
+      if(await page.locator(SITE.heroBtn).count()){await page.locator(SITE.heroBtn).click();await page.waitForURL(/\/app\//);}
+      await page.waitForTimeout(3900);   /* the form fades in after the house is drawn */
+      const made=await page.evaluate(()=>{const g=document.getElementById('laGo'),n=document.getElementById('laName');
+        return {path:location.pathname,go:g&&g.textContent,name:!!n&&!!n.getClientRects().length,nameBottom:n?Math.round(n.getBoundingClientRect().bottom):null,search:location.search};});
+      add('one way to start · website phone: the button lands on the create-account form, name box on the first screen',made.go==='Agree and create account'&&made.name&&made.nameBottom<=844&&made.search==='',JSON.stringify(made));
+      await page.goto(BASE+'/app/index.html',{waitUntil:'load'});
+      await page.waitForTimeout(3900);
+      const first=await inView([['sign in','#laGo'],['create account','#laToggle'],['more','#laMoreBtn']]);
+      add('one way to start · app phone: Sign in, Create account and More are on the first screen',whole(first)&&first.parts[0].text==='Sign in'&&first.parts[1].text==='Create account'&&first.parts[2].text==='More',JSON.stringify(first));
+      const MORE=['#login button.login-explore','#login a.login-explore','#laMoreForm .la-link:not(.la-skip)','#laMoreForm .la-skip'];
+      const count=()=>page.evaluate(S=>S.filter(s=>{const e=document.querySelector(s);return !!e&&!!e.getClientRects().length;}).length,MORE);
+      const closed=await count();
+      if(await page.locator('#laMoreBtn').count())await page.locator('#laMoreBtn').click();
+      const open=await page.evaluate(S=>S.map(s=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().height):0;}),MORE);
+      add('one way to start · app phone: More keeps the other four away, then shows each at 48px or more',closed===0&&open.every(h=>h>=47.5),JSON.stringify({closed,open}));
+      add('one way to start · no page errors',errs.length===0,errs[0]);
       await ctx.close();
     }
 
