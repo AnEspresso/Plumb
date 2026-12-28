@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.753.0 - One clear way to start';
+const SIM_VERSION='2.754.0 - Paying a crew asks Lien waiver on file?';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -16489,6 +16489,67 @@ await (async function(){
   await new Promise(r=>setTimeout(r,100));
   t('#691 the code-copied line says where too',by('toast').textContent.indexOf('tap More, then I have an invite code')>=0,by('toast').textContent);
   w.close();
+})();
+
+/* ════ Ease-of-use audit, section 6 decision 5 (issue #692): paying a crew asks one quiet question, and never holds the payment ════ */
+S('paying a crew asks about the lien waiver');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const shown=id=>el(id).classList.contains('show');
+  const seen=()=>{for(let x=el('caWaiver');x;x=x.parentElement){if(x.id==='costActualScrim')return x.classList.contains('show');if(x.classList.contains('hide')||x.style.display==='none')return false;}return false;};
+  const addBtn=()=>[...(el('caWaiver')||D.createElement('i')).querySelectorAll('button')].find(b=>b.textContent.trim()==='Add');
+  const tapAdd=()=>{const b=addBtn();if(b)b.click();return !!b;};
+  const change=(id,v)=>{el(id).value=v;el(id).dispatchEvent(new w.window.Event('change',{bubbles:true}));};
+  const type=(id,v)=>{el(id).value=v;el(id).dispatchEvent(new w.window.Event('input',{bubbles:true}));};
+  const paid=()=>JSON.parse($("JSON.stringify((P().costs||[]).filter(function(c){return c.rt==='actual'&&c.kind==='spent';}))"));
+  const docs=()=>JSON.parse($("JSON.stringify(P().docs||[])"));
+  const toChoose=()=>{$('openCostActual()');el('caKindS').click();};
+  $('initSearchSelects()');   /* the app does this at the end of starting up; the sim page stops before it */
+  $("state.session={role:'builder',name:'You'};state.activeId='p1';true");
+  const CREW='Timberline Framing',OTHER='Clearwater Plumbing';   /* both on this house, neither has a contract on it yet */
+
+  /* when it shows */
+  $('openCostActual()');change('caPayeeSel',CREW);
+  t('nothing is asked before Paid is picked',!seen());
+  el('caKindC').click();t('a contract with a crew does not ask',!seen());
+  el('caKindS').click();t('a payment to a crew asks about the lien waiver',seen());
+  t('it is one line, Lien waiver on file?, with Add',!!addBtn()&&el('caWaiver').textContent.replace(/\s+/g,' ').trim()==='Lien waiver on file? Add',el('caWaiver')?el('caWaiver').textContent:'no line');
+  t('Save is on while it asks',!el('caSaveBtn').disabled);
+  change('caPayeeSel','City of Troy');t('a permit office is not a crew',!seen());
+  change('caPayeeSel','__other');type('caPayee','Corner Hardware');t('a store typed by name is not a crew',!seen());
+  type('caPayee',CREW.toLowerCase());t('a crew typed by name is still a crew',seen());
+  $("openCostActual('aa3')");t('an open contract does not ask',!seen());
+  $("caLogPaymentToward('aa3')");t('a payment toward a contract with a crew asks',seen());
+  $("openCostActual('aa4')");t('a payment already logged does not ask again',!seen());
+
+  /* leave it alone and the payment saves, to the cent */
+  t('no lien waiver is on file on this house',!docs().some(d=>/lien waiver/i.test(d.n)),docs().map(d=>d.n).join());
+  toChoose();change('caPayeeSel',CREW);type('caAmount','1250.55');
+  const n0=paid().length,d0=docs().length;
+  el('caSaveBtn').click();
+  const last=paid().slice(-1)[0];
+  t('the payment saves with the line ignored',paid().length===n0+1&&last.payee===CREW&&last.amount===1250.55&&last.kind==='spent',JSON.stringify(last));
+  t('the sheet closes, nothing asks again, and no document was made',!shown('costActualScrim')&&!shown('confirmScrim')&&!shown('docScrim')&&docs().length===d0);
+
+  /* Add opens the Add document sheet over the payment, ready for that crew */
+  toChoose();change('caPayeeSel',CREW);type('caAmount','300');type('caNote','Draw 1');
+  t('Add opens Add document',tapAdd()&&shown('docScrim'));
+  t('the document is a lien waiver, for that crew trade, Team only',el('docType').value==='Lien Waivers'&&el('docTrade').value==='framing'&&el('docAud').value==='team',[el('docType').value,el('docTrade').value,el('docAud').value].join(' / '));
+  t('the sheet says so on screen, and its add button is on',[...D.querySelectorAll('#docType__ss,#docTrade__ss')].map(b=>b.textContent.trim()).join()==='Lien Waivers,'+$("(SPECIALTIES.find(function(s){return s.id==='framing';})||{}).label")&&!el('docSaveBtn').disabled,[...D.querySelectorAll('#docType__ss,#docTrade__ss')].map(b=>b.textContent.trim()).join());
+  $('closeAddDoc()');
+  t('Cancel goes back to the payment as it was, still asking',shown('costActualScrim')&&seen()&&el('caAmount').value==='300'&&el('caNote').value==='Draw 1'&&el('caPayeeSel').value===CREW);
+  tapAdd();await $('saveDoc()');
+  t('the lien waiver is filed on the house',docs().length===d0+1&&/^Lien Waivers/.test(docs()[0].n)&&docs()[0].aud==='team'&&docs()[0].trade==='framing',JSON.stringify(docs()[0]));
+  t('the line goes away once it is added, and the payment is still there',!seen()&&shown('costActualScrim')&&el('caAmount').value==='300');
+  change('caPayeeSel',OTHER);t('it still asks for a different crew',seen());
+  change('caPayeeSel',CREW);
+  const n1=paid().length;el('caSaveBtn').click();
+  t('that payment saves once, as typed',paid().length===n1+1&&paid().slice(-1)[0].amount===300&&paid().slice(-1)[0].payee===CREW&&paid().slice(-1)[0].note==='Draw 1',JSON.stringify(paid().slice(-1)[0]));
+  toChoose();change('caPayeeSel',CREW);t('the next payment asks again',seen());
+  t('the payment holds no word about a waiver',!/waiver/i.test(JSON.stringify(paid())));
 })();
 
 /* ════ REPORT ════ */
