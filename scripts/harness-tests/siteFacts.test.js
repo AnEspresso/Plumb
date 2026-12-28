@@ -147,8 +147,11 @@ t('the Privacy Policy gives the days a closed account\'s houses stay readable', 
 /* #519: the Terms and the Privacy Policy say what the code does. Each pair below reads the code first, then the page. */
 const TERMS = read('app/terms.html'), T = words(TERMS), P = words(PRIV), FN = read('functions/index.js');
 const effective = (h) => (/Effective ([A-Z][a-z]+ \d{1,2}, \d{4})/.exec(h) || [])[1];
-const noticeDay = (/function termsAt\(\)\{return '([\d-]+)';\}/.exec(APP) || [])[1];
-t('the Terms, the Privacy Policy and the in-app notice share one effective date', !!effective(T) && effective(T) === effective(P) && new Date(effective(T) + ' UTC').toISOString().slice(0, 10) === noticeDay, [effective(T), effective(P), noticeDay].join(' | '));
+/* Peter, Dec 28: the builder notice carries the pages' date. Crews and homeowners keep the December 24 notice. */
+const [, noticeDay, crewDay] = /function termsAt\(\)\{return [^\n]*role==='builder'\?'([\d-]+)':'([\d-]+)';\}/.exec(APP) || [];
+t('the Terms and the Privacy Policy are effective January 1, 2027', effective(T) === 'January 1, 2027' && effective(P) === 'January 1, 2027', [effective(T), effective(P)].join(' | '));
+t('the builder notice carries the pages date', !!effective(T) && new Date(effective(T) + ' UTC').toISOString().slice(0, 10) === noticeDay, [effective(T), noticeDay].join(' | '));
+t('crews and homeowners keep the December 24 notice', crewDay === '2026-12-24', crewDay);
 t('the app has one notice for both, not a second one for privacy', !/PRIVACY_REV|privacyNoteS/.test(APP));
 const sender = (/RECEIPT_FROM \|\| 'SitePlumb <([^>]+)>'/.exec(FN) || [])[1];
 t('the Privacy Policy names who sends the server emails, and the address they come from', /resendSender\(/.test(FN) && /\bResend\b/.test(P) && !!sender && P.includes(sender), sender);
