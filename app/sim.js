@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.745.0 - A new house opens and the book stays up to date';
+const SIM_VERSION='2.746.0 - A Field Note is done when you tap Send';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -2086,7 +2086,7 @@ t('desktop split at 900, the one desktop threshold', SRC.indexOf('@media(min-wid
 t('field notes three taps', SRC.indexOf('function openFieldNote')>=0&&SRC.indexOf('FIELD_KINDS')>=0&&SRC.indexOf("saveBtn').textContent='Send'")>=0);
 t('field label meanings tap i', SRC.indexOf('toggleFieldHint')>=0&&SRC.indexOf('fieldKindHint')>=0);
 t('visual pass clay is not a label', SRC.indexOf('.tag.ho')>=0&&SRC.indexOf('.pkt-ho{')>=0&&SRC.indexOf('toggle.on{background:var(--ink)')>=0);
-t('desk file-to after send', SRC.indexOf('function openFileTo')>=0&&SRC.indexOf('fileToScrim')>=0&&SRC.indexOf('saveFileTo')>=0);
+t('#678 a Field Note is filed to a crew inside the note or on the saved note, never on a sheet after Send', el('sheet').contains(el('fnCrewRow'))&&el('recScrim').contains(el('recCrew'))&&!/Which packet\?|fileToScrim/.test(SRC.replace(/\/\*[\s\S]*?\*\//g,'')));
 t('sub hat is not overwritten', SRC.indexOf("have==='sub'")>=0&&SRC.indexOf('function applyLiveRole')>=0);
 t('new walkthrough is five spots', SRC.indexOf("Glad you")>=0&&SRC.indexOf('function startTeamTour')>=0&&SRC.indexOf('function tourPlayCues')>=0);
 t('walk is QA-only', SRC.indexOf('function walkAllowed')>=0&&SRC.indexOf('if(!walkAllowed())return')>=0);
@@ -4458,8 +4458,8 @@ t('start sheet says Add a house', $("String(renderStart)").indexOf("Add a house"
 t('scrim census is pinned', (function(){
   const ids=[];
   SRC.replace(/id="([^"]*Scrim)"/g,function(_,id){if(ids.indexOf(id)<0)ids.push(id);});
-  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim. 2.599.0: +1, qbScrim. 2.621.0: +1, binScrim (F4 Recently deleted). #461: +1, finScrim (a crew says I finished this). #515: +1, csvScrim (crews or a budget from a spreadsheet) */
-  return ids.length===78&&ids.indexOf('csvScrim')>=0&&ids.indexOf('finScrim')>=0&&ids.indexOf('binScrim')>=0&&leave.every(function(id){return ids.indexOf(id)>=0;});
+  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim. 2.599.0: +1, qbScrim. 2.621.0: +1, binScrim (F4 Recently deleted). #461: +1, finScrim (a crew says I finished this). #515: +1, csvScrim (crews or a budget from a spreadsheet). #678: -1, fileToScrim (Which packet, after every Field Note) */
+  return ids.length===77&&ids.indexOf('fileToScrim')<0&&ids.indexOf('csvScrim')>=0&&ids.indexOf('finScrim')>=0&&ids.indexOf('binScrim')>=0&&leave.every(function(id){return ids.indexOf(id)>=0;});
 })());
 t('chips center their label', SRC.indexOf('justify-content:center')>=0&&SRC.indexOf('#fieldKindChips .chip')>=0);
 t('pickers say house not site', SRC.indexOf("title:'Which house?'")>=0&&SRC.indexOf("title:'Which site?'")<0);
@@ -6924,7 +6924,7 @@ await (async function(){
   const dec1=srvItems();
   t('decision with a photo reaches the server as sites/{site}/items/{id} with its photoId (real SDK refuses undefined)',dec1.length===1&&dec1[0].photoId==='phTESTDEC1'&&dec1[0].fk==='decision',JSON.stringify(dec1));
   const decId=J("state.projects.find(function(x){return x.id==='pdel';}).items[0].id");
-  $2(`(function(){openFileTo(${decId});pickFileTrade('plumb');saveFileTo();return true;})()`);await sleep(1500);await settle();
+  $2(`(function(){openRecord(${decId});document.getElementById('recCrew').value='Plumbing';saveRecord();renderOvCards();return true;})()`);await sleep(1500);await settle();
   const dec2=srvItems();
   t('filing the decision to a trade (history added) still reaches the server',dec2.length===1&&dec2[0].issue===true&&dec2[0].crew==='Plumbing',JSON.stringify(dec2));
   t('the decision shows on the book list while it exists',cardsTxt().indexOf('Check BPs? Lol')>=0);
@@ -13992,7 +13992,7 @@ await (async function(){
   try{
     /* (a) Field Notes Punch keeps the room, the trade, Done when, and up to 3 photos */
     await wait(420);   /* #461: an earlier section's closed sheet clears itself 350ms later; on a fast machine that landed here and turned Field Notes off mid-check */
-    $("document.getElementById('fileToScrim').classList.remove('show');resetSheet();true");
+    $("resetSheet();true");
     $("openFieldNote()");await wait(60);
     t('#456 Field Notes: before Punch is picked the room, trade and Done when rows stay hidden',$("(function(){var d=function(i){var e=document.getElementById(i);return !e||e.hidden||e.style.display==='none';};return d('areaChips')&&d('crewSelect')&&d('punchCap');})()"));
     $("pickFieldKind('punch')");
@@ -14004,18 +14004,20 @@ await (async function(){
     $("pendingPhotoId='phN1'");
     $("punchPhotoAdd('phN2')");$("punchPhotoAdd('phN3')");$("punchPhotoAdd('phN4')");
     t('#456 Field Notes: a Punch holds at most 3 photos',$("punchPhotoIds().length")===3&&$("punchPhotoIds().join(',')")==='phN1,phN2,phN3',$("punchPhotoIds().join(',')"));
+    const sheets=()=>$("[].map.call(document.querySelectorAll('.pmodal-scrim.show'),function(x){return x.id;}).join()");   /* an earlier section can leave one open */
+    const sheets0=sheets();
     await $("save()");await wait(420);   /* the sheet clears itself 350ms after it closes */
     const pn=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Door hinge loose';})||null)"));
     t('#456 Field Notes: a Punch keeps the room it was filed under (not the word Punch)',!!pn&&pn.area==='Kitchen'&&pn.fieldKind==='punch',pn&&pn.area);
     t('#456 Field Notes: a Punch keeps the trade, the Done when line and an open status',!!pn&&pn.crew==='Cabinets'&&pn.doneWhen==='Door swings free and stays shut'&&pn.status==='open'&&pn.issue===true);
     t('#456 Field Notes: the 3 photos are kept, the first is the item photo',!!pn&&Array.isArray(pn.photos)&&pn.photos.join(',')==='phN1,phN2,phN3'&&pn.photoId==='phN1',pn&&JSON.stringify(pn.photos));
-    t('#456 Field Notes: the trade picker is skipped when the trade was already chosen',$("document.getElementById('fileToScrim').classList.contains('show')")===false);
+    t('#456 Field Notes: no trade picker opens after Send',sheets()===sheets0,sheets());
     $("openFieldNote()");await wait(30);
     setVal('caption','Scuff by the door');$("pickFieldKind('punch')");
     await $("save()");await wait(420);
     const pw=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Scuff by the door';})||null)"));
     t('#456 Field Notes: no room picked still files under Whole House with no photos array to keep',!!pw&&pw.area==='Whole House'&&(!pw.photos||pw.photos.length===0)&&!pw.doneWhen,JSON.stringify(pw));
-    $("closeFileTo&&closeFileTo();resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
+    $("resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
     $("openFieldNote()");setVal('caption','Plain note');await $("save()");await wait(420);
     const pl=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Plain note';})||null)"));
     t('#456 Field Notes: a plain Note is saved as it always was (label as area, no punch fields)',!!pl&&pl.area==='Note'&&pl.issue===false&&pl.doneWhen===undefined&&pl.photos===undefined,pl&&pl.area);
@@ -14041,7 +14043,7 @@ await (async function(){
       const nk=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Plain "+k+"';})||null)"));
       t('#463 Field Notes: '+k+' stays a House log entry with no Done when or photos array',!!nk&&nk.issue===false&&nk.doneWhen===undefined&&nk.photos===undefined,JSON.stringify(nk));
     }
-    $("closeFileTo&&closeFileTo();resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
+    $("resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
 
     /* (b) status stays open or done; punch.state moves ready, back, partial; every change is appended to edits */
     $("punchReady(101)");
@@ -14142,7 +14144,7 @@ await (async function(){
     t('#456 House Record: a house with no punch items has no Punch list section',$("(function(){var o=P().items;P().items=[];var has=houseExportParts(P(),'builder').sections.some(function(s){return s.key==='punch';});P().items=o;return has===false;})()"));
   }catch(e){thrown=e;}
   t('#456 punch list checks ran without an error',thrown===null,thrown&&(thrown.message+' '+String(thrown.stack||'').split('\n').slice(0,3).join(' | ')));
-  $(`(function(){try{closeRecord();}catch(e){window.__plErr=1;}try{closeFileTo();}catch(e){window.__plErr=1;}try{resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();}catch(e){window.__plErr=1;}
+  $(`(function(){try{closeRecord();}catch(e){window.__plErr=1;}try{resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();}catch(e){window.__plErr=1;}
     var o=window.__pl;state.projects=o.projects;state.activeId=o.active;state.session=o.session;state.showSamples=o.samples;delete window.__pl;delete window.__plErr;return true;})()`);
 })();
 
@@ -15526,7 +15528,7 @@ await (async function(){
         see('sign off sheet',function(){showInfo('Sheet',punchSignoffHTML(p));});['builder','client'].forEach(function(x){see('house record, '+x+' copy',function(){showInfo('Record',houseExportHTML(houseExportParts(p,x)));});});see('recently deleted',function(){openBin();renderBin();});
         see('switcher',function(){renderSwitcher();});see('link rows',function(){JSON.stringify(punchOpenFor(p,'plumb').map(punchRowOf));});
         each('open note','recScrim',function(it){openRecord(it.id);if((it.edits||[]).length)loadRecVersion(0);});each('photo','lightbox',function(it){openLightbox(it.id);});
-        each('put on a packet','fileToScrim',function(it){openFileTo(it.id);});each('notice','toast',function(it){punchNotify(p,it);Notify.newItem(p,it);});
+        each('notice','toast',function(it){punchNotify(p,it);Notify.newItem(p,it);});
         /* the needs list: every pill, tapped as a person taps it, shows its own rows */
         see('needs list',function(){openInb('ny');});
         var kinds=inbTabs();if(kinds.length<4)say('needs list: only '+kinds.length+' pills');
@@ -15927,6 +15929,97 @@ await (async function(){
   await after('approve a packet',()=>{$("pktSignBuilder('"+h1+"','paint')");},"!!packetSignoff(state.projects.find(function(x){return x.id==='"+h1+"';}),'paint').builder");
   await after('add a house from the start screen',()=>{$("closeHouse();_startConverge='import';true");addHouse('3 Third Way');},"state.projects.length===3");
   t('adding a house from the start screen opens that house too',houseOpen('3 Third Way'),'house sheet '+shown('houseScrim')+' '+el('houseTitle').textContent);
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
+/* ── a Field Note ends at Send (#678, ease-of-use audit 2026-12-26, win 2) ──
+   After every note a second sheet asked "Which packet?", with no signal the app still said "Note sent", and a Send with nothing
+   in it closed the sheet without a word. These checks tap Send and look at what is showing. */
+S('a Field Note ends at Send');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const J=x=>JSON.parse($('JSON.stringify('+x+')'));
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const SAVED='Saved here. It sends when you are back online.';
+  const signal=on=>Object.defineProperty(w.navigator,'onLine',{value:on,configurable:true});
+  const sheetOpen=()=>el('sheet').classList.contains('show');
+  const covered=()=>[...D.querySelectorAll('.pmodal-scrim.show')].map(x=>x.id).join();
+  const said=()=>el('toast').textContent;
+  const rowOn=()=>{const r=el('fnCrewRow');return !!r&&!r.hidden;};
+  const rowText=()=>rowOn()?el('fnCrewRow').textContent.replace(/\s+/g,' ').trim():'no row';
+  const count=()=>$('P().items.length');
+  const saved=cap=>J('P().items.find(function(x){return x.cap==='+JSON.stringify(cap)+';})||null');
+  const open=async(kind,words)=>{$('openFieldNote()');await wait(30);if(kind)$("pickFieldKind('"+kind+"')");el('caption').value=words||'';};
+  const send=async()=>{el('toast').textContent='';el('saveBtn').click();await wait(520);};   /* the old second sheet opened 380ms after Send */
+  /* a crew picked the way a thumb picks it: tap the row, tap the name in the list */
+  const pick=async name=>{if(!rowOn())return;el('fnCrewRow').click();await wait(20);const o=[...D.querySelectorAll('#ssList .ss-opt')].find(x=>x.textContent.trim()===name);if(o)o.click();await wait(20);};
+  $("state.session={role:'builder',name:'You'};Data.setActive('p2');true");
+  signal(true);
+
+  for(const [kind,words] of [['note','Note sent'],['decision','Decision sent'],['leak','Leak logged — needs you']]){
+    await open(kind,'W2 '+kind);await send();
+    t('Send on a '+kind+': the note is saved and the sheet is closed',!!saved('W2 '+kind)&&!sheetOpen());
+    t('Send on a '+kind+': no "Which packet?" sheet and nothing else opens after it',covered()==='',covered());
+    t('Send on a '+kind+' with signal says '+words,said()===words,said());
+  }
+  signal(false);
+  for(const kind of ['note','leak']){
+    await open(kind,'W2 no signal '+kind);await send();
+    t('Send on a '+kind+' with no signal: the note is kept on the phone and nothing opens after it',!!saved('W2 no signal '+kind)&&!sheetOpen()&&covered()==='',covered());
+    t('Send on a '+kind+' with no signal says it is saved here, never sent',said()===SAVED,said());
+  }
+  signal(true);
+
+  /* nothing typed */
+  for(const words of ['','   ']){
+    const n=count();await open('decision',words);await send();
+    t('Send with '+(words?'only spaces':'nothing typed')+': the sheet stays open and says what it needs',sheetOpen()&&said()==='Add a few words or a photo.',sheetOpen()+' '+said());
+    t('Send with '+(words?'only spaces':'nothing typed')+': nothing is saved and the label picked is still on',count()===n&&$("(document.querySelector('#fieldKindChips .chip.on')||{dataset:{}}).dataset.k")==='decision');
+    $('closeSheet()');await wait(420);
+  }
+  {const n=count();await open('note','');$("pendingPhotoId='phW2'");await send();
+    t('a photo with no words still sends',count()===n+1&&!sheetOpen()&&J('P().items[0]').photoId==='phW2');}
+
+  /* the one quiet row inside the note */
+  await open('','W2 for the plumber');
+  t('the note has one quiet row for a crew, and no other packet control',rowText()==='Send to a crew (optional)'&&el('crewSelect').style.display==='none'&&el('sheetAssignLbl').style.display==='none',rowText());
+  await pick('Plumbing');
+  t('the row shows the crew picked',/Plumbing/.test(rowText()),rowText());
+  $('closeSheet(true)');await wait(420);$('openFieldNote()');await wait(30);
+  t('Back keeps the crew picked with the words, and the row shows it',el('caption').value==='W2 for the plumber'&&/Plumbing/.test(rowText()),rowText());
+  await send();
+  const np=saved('W2 for the plumber')||{};
+  t('a note sent to a crew is on that crew packet as an open item, the way Put on packet files it',np.crew==='Plumbing'&&np.issue===true&&np.status==='open'&&np.fieldKind==='note'&&covered()==='',JSON.stringify(np));
+  await open('','W2 for nobody');
+  t('the next note starts with no crew',rowText()==='Send to a crew (optional)',rowText());
+  await send();
+  const nn=saved('W2 for nobody')||{};
+  t('a note with no crew stays in the house log',nn.crew===''&&nn.issue===false&&nn.status===undefined,JSON.stringify(nn));
+  await open('','W2 for the super');await pick('Site super');await send();
+  const ns=saved('W2 for the super')||{};
+  t('a note for the site super is not an open item (the same rule as a saved note)',ns.crew==='Site super'&&ns.issue===false,JSON.stringify(ns));
+  await open('leak','');
+  t('a Leak uses its own Trade line, so the row is not drawn twice',!!el('fnCrewRow')&&!rowOn()&&el('crewSelect').style.display!=='none');
+  $("pickFieldKind('note')");
+  t('back on Note the row is there again',rowOn());
+  $('closeSheet()');await wait(420);
+  $('openSheet(false)');t('New entry keeps its own packet line and has no row',!!el('fnCrewRow')&&!rowOn());$('closeSheet()');await wait(420);
+  $('openSheet(true)');t('the daily log has no row',!!el('fnCrewRow')&&!rowOn());$('closeSheet()');await wait(420);
+  $("state.session={role:'subs',name:'Timberline Framing'};openSheet(false);true");
+  t('a crew is never offered the row',!!el('fnCrewRow')&&!rowOn());
+  $("closeSheet();state.session={role:'builder',name:'You'};true");await wait(420);
+
+  /* the saved note keeps Put on packet */
+  $('openRecord('+JSON.stringify(nn.id||0)+')');
+  const lbl=el('recCrew').previousElementSibling;
+  t('the saved note has Put on packet',covered()==='recScrim'&&!!lbl&&lbl.textContent==='Put on packet',lbl&&lbl.textContent);
+  el('recCrew').value='Electrical';$('saveRecord()');await wait(30);
+  const after=saved('W2 for nobody')||{};
+  t('Put on packet on a saved note files it to that trade as an open item and keeps its label',after.crew==='Electrical'&&after.issue===true&&after.status==='open'&&after.fieldKind==='note'&&after.area==='Note'&&(after.edits||[]).length===1,JSON.stringify(after));
   t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
   w.close();
 })();

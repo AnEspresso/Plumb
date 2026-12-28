@@ -260,9 +260,6 @@ async function addNote(page, text) {
     try {
       closeSheet();
     } catch (e) {}
-    try {
-      document.getElementById("fileToScrim")?.classList.remove("show");
-    } catch (e) {}
   }, text);
   await pause(page, 400);
 }

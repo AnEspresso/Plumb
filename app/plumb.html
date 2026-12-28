@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,500&family=Source+Serif+4:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>try{var _ts=localStorage.getItem('plumb.textSize');if(_ts==='l'||_ts==='xl')document.documentElement.setAttribute('data-ts',_ts);}catch(e){}</script>
-<link rel="stylesheet" href="plumb.css?v=2.745.0">
+<link rel="stylesheet" href="plumb.css?v=2.746.0">
   <!-- Backend sync. Packet links load the SDK immediately so the first read is attested. Everyone else keeps defer. -->
   <script>
   (function(){
@@ -1122,7 +1122,7 @@
       <textarea id="recNote" rows="2" oninput="growNote(this)" placeholder="A few words…" class="w-full bg-surface r-sm py-3 px-3 fs-md c-ink mb-2 u-m10"></textarea>
       <div class="fld-label">Area</div>
       <div class="chips" id="recAreaChips"></div>
-      <div class="fld-label">Packet</div>
+      <div class="fld-label">Put on packet</div>
       <select id="recCrew" class="fld-select"></select>
       <div class="fld-hint">Shows in that trade’s packet.</div>
       <div class="fld-label">Item status</div>
@@ -1138,20 +1138,6 @@
       <button class="b1 w-full mt-2 bg-trans bd-none c-clay fw-6 fs-sm cur-p" onclick="deleteRecord()">Delete this entry</button>
 </div>
 <div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" onclick="closeRecord()">Cancel</button><button class="b1 b-go btn btn-primary" onclick="saveRecord()">Save</button></div></div>
-  </div>
-
-  <div class="pmodal-scrim u-m11 sheet-scrim sheet-2" id="fileToScrim">
-    <div class="pmodal sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div>
-      <div class="sheet-head"><h4>Which packet?</h4></div>
-<div class="sheet-body">
-<div class="fn-tag" id="fileToLead">Put this on a trade’s packet, or skip.</div>
-      <div class="fld-label">Trade</div>
-      <div class="chips" id="fileToTrades"></div>
-</div>
-<div class="action-bar sheet-foot">
-        <button class="b1 b-cancel btn btn-secondary" onclick="closeFileTo()">Skip</button>
-        <button class="b1 b-go btn btn-primary" onclick="saveFileTo()">Put on packet</button>
-      </div></div>
   </div>
 
   <!-- jurisdiction edit modal -->
@@ -1453,6 +1439,7 @@
       <input class="ti" id="punchDoneWhen" type="text" maxlength="140" autocomplete="off" placeholder="What counts as finished">
     </div>
     <div class="chips" id="areaChips"></div>
+    <button type="button" class="set-row fn-crew" id="fnCrewRow" onclick="fnCrewPick()" hidden><span class="flex-1">Send to a crew <span class="fw-5 c-ink-3">(optional)</span></span><span id="fnCrewVal"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <div class="field-k" id="sheetAssignLbl">Packet <span class="fw-5 tt-n ls-0 c-ink-3">· optional</span></div>
     <select class="sheet-select" id="crewSelect" onchange="onCrewChange(this)"></select>
     <div class="flagrow mt-3">
@@ -1680,7 +1667,7 @@
 
 </div>
 
-<script src="plumb.js?v=2.745.0"></script>
+<script src="plumb.js?v=2.746.0"></script>
 <div id="deskBar"><div class="hs-split"><button type="button" class="btn btn-secondary hs-back" id="deskBackL" onclick="backToHouse()"><span>Back</span></button><button type="button" class="hs-home" id="deskBack" onclick="backToHouse()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9h14v-9"/></svg><span>House</span></button></div></div>
 </body>
 </html>
