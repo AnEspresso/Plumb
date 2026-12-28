@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.740.0 - Clearer words when Remove or a money save is stopped';
+const SIM_VERSION='2.741.0 - The homeowner page opens the example on the Homeowner side';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -15763,6 +15763,37 @@ await (async function(){
   const src=fs.readFileSync(path.join(__dirname,'plumb.js'),'utf8').split('\n').filter(l=>/delete\s+[\w.()]+\.members\s*[\[.]/.test(l)&&!/^function memberOff\(/.test(l));
   t('lever: the app takes a person off a house in one place only (memberOff), which records who',src.length===0,src.map(l=>l.trim().slice(0,120)).join(' | '));
   w.close();
+})();
+
+/* ════ #634 the example links on homeowners.html open on the Homeowner side; every other example link stays on the Builder side ════ */
+S('example arrival side');
+await (async function(){
+  const links=f=>[...new JSDOM(fs.readFileSync(path.join(__dirname,'..',f),'utf8')).window.document.querySelectorAll('a[href*="demo=1"]')].map(a=>a.getAttribute('href'));
+  /* a real arrival: the page boots at the address the link carries, and the example entry runs at the end of boot.
+     The photo store fails at once here; a stand-in that never answers would hold boot before that step. */
+  const arrive=async href=>{
+    const dom=new JSDOM(SRC,{runScripts:'dangerously',url:new URL(href,'https://sim.test/').href,pretendToBeVisual:true,
+      beforeParse(w){
+        w.indexedDB={open:()=>{throw new Error('no photo store in the sim');}};
+        w.matchMedia=q=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
+        w.navigator.serviceWorker={register:()=>Promise.resolve({}),getRegistration:()=>Promise.resolve(null),addEventListener(){}};
+        w.scrollTo=()=>{};
+      }});
+    const w=dom.window,d=w.document;
+    for(let i=0;i<80&&!d.body.classList.contains('on-excursion');i++)await new Promise(r=>setTimeout(r,100));
+    const got={demo:d.body.classList.contains('on-excursion'),role:w.$eval('state.session&&state.session.role'),
+      homeownerScreen:d.getElementById('clientview').classList.contains('show'),builderScreen:d.getElementById('overview').classList.contains('show'),
+      picked:[...d.querySelectorAll('.exc-roles button.on')].map(b=>b.dataset.r).join(),address:w.location.search};
+    w.close();
+    return got;
+  };
+  const owner=links('homeowners.html'),builder=links('index.html');
+  t('homeowners.html has its example links, and all of them ask for the same side',owner.length>0&&new Set(owner).size===1,JSON.stringify(owner));
+  const o=await arrive(owner[0]);
+  t('the example link on homeowners.html lands on the Homeowner view, with Homeowner picked in the banner',o.demo&&o.role==='client'&&o.homeownerScreen&&!o.builderScreen&&o.picked==='client',JSON.stringify(o));
+  t('the address is cleaned after the Homeowner arrival',o.address==='',o.address);
+  const b=await arrive(builder[0]);
+  t('the default example link stays on the Builder view',b.demo&&b.role==='builder'&&b.builderScreen&&!b.homeownerScreen&&b.picked==='builder',JSON.stringify(b));
 })();
 
 /* ════ REPORT ════ */
