@@ -160,11 +160,15 @@ const cut = (t, n) => String(t || '').slice(0, n || 140);
 function streetOf(site, id) { return String((site && (site.street || (site.meta && site.meta.street) || site.name)) || id || 'your house').split(' · ')[0]; }
 
 /* 2.483.0: the same notices the app shows in its bell (same keys, so a phone that is open shows one, not two).
+   Website N1 (#636): a newly sent invoice too.
    coll is 'inv' or 'pmts'; b/a are the {data} records before/after. Returns [{aud:'client'|'builder', key, title, body}]. */
 function moneyNotices(coll, before, after, street) {
   const o = before && before.data, i = after && after.data, out = [];
   if (!i) return out;
   if (coll === 'inv') {
+    /* N1: an invoice is sent when it is first 'sent' (made that way, or a draft sent). The rules take either one only with a
+       fresh invoice number (invClaimOk), so an old invoice written again never reads as a new one. */
+    if (i.status === 'sent' && (!o || (o.status || 'draft') === 'draft')) return [{ aud: 'client', key: 'inv:' + i.id + ':sent', title: 'Invoice from your builder', body: cut([i.no, i.title].filter(Boolean).join(' · ')) + ' — needs your OK' }];
     if (!o) return out;
     if (o.status !== 'void' && i.status === 'void' && o.status !== 'draft') out.push({ aud: 'client', key: 'inv:' + i.id + ':void', title: 'Invoice canceled — ' + street, body: i.no + (i.voidReason ? ' · ' + cut(i.voidReason) : '') + ' · you don\u2019t owe this one' });
     else if (o.status !== i.status && i.status === 'approved') out.push({ aud: 'builder', key: 'inv:' + i.id + ':ok', title: 'Invoice approved — ' + street, body: i.no + ' approved by the homeowner' });
@@ -179,6 +183,70 @@ function moneyNotices(coll, before, after, street) {
   }
   if (coll === 'pmts' && o && i.voidedAt && !o.voidedAt) out.push({ aud: 'client', key: 'pmv:' + i.id, title: 'Payment no longer counted — ' + street, body: money(i, 'amount') + (i.label ? ' · ' + i.label : '') + (i.voidReason ? ' · ' + cut(i.voidReason) : '') });
   return out;
+}
+
+/* The money push trigger (index.js moneyPushInv and moneyPushPmts). A delete says nothing; a create is news only for an
+   invoice (N1). 10/22 decision: these go out whether or not the paper-trail switch is on. */
+async function moneyWrite(db, admin, coll, event) {
+  const b = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
+  const a = event.data && event.data.after && event.data.after.exists ? event.data.after.data() : null;
+  if (!a || (!b && coll !== 'inv')) return { skipped: 'create or delete' };
+  const siteId = String(event.params.siteId);
+  const site = (await db.collection('sites').doc(siteId).get()).data() || {};
+  const list = moneyNotices(coll, b, a, streetOf(site, siteId));
+  let sent = 0;
+  for (const n of list) {
+    const uids = moneyRecipients(site, n.aud);
+    if (!uids.length) continue;
+    await sendPush(admin, await tokensFor(db, uids), Object.assign({}, n, { site: siteId }));
+    sent++;
+  }
+  return { sent };
+}
+
+/* Website N1 (#636): a selection that needs the homeowner. The statuses where the app offers them Approve: 'pending' is
+   still being prepared (Approve is refused) and 'installed' is done. */
+const SEL_ASK = ['selected', 'ordered', 'delivered'];
+const selNeedsOk = (s) => !!s && SEL_ASK.includes(s.status) && s.approved !== true;
+/* The words of the required homeowner lines still blank, read as the app reads them (specSlotValue). Only the lines the
+   builder wrote on this selection: the built-in questions depend on settings the server does not hold. */
+function selQuestions(s) {
+  if (!s || s.status === 'installed' || !Array.isArray(s.specCustom)) return [];
+  const answers = s.specAnswers || {};
+  return s.specCustom.filter((c, i) => {
+    if (!c || c.who !== 'homeowner' || !c.required) return false;
+    const slot = typeof c.id === 'string' && /^cs_[a-z0-9]{4,24}$/.test(c.id) ? c.id : 'c' + i;
+    return !String(answers[slot] || '').trim() && !String(c.value || '').trim();
+  }).map((c) => String(c.label || '').trim());
+}
+/* One notice at most for one write. byBuilder matters only when an OK comes off: the builder sent it back, or the
+   homeowner took it back themselves (no push). Every other ask is something only a builder can write. No money in the
+   words: a selection record holds none. */
+function selNotice(before, after, siteId, selId, street, byBuilder) {
+  const o = before && before.data, s = after && after.data;
+  if (!s) return null;
+  const item = cut(s.item || 'A selection', 80);
+  const key = 'sel:' + siteId + ':' + selId;
+  const had = selQuestions(o);
+  const asks = selQuestions(s).filter((label) => !had.includes(label));
+  if (asks.length) return { key: key + ':ask', title: 'A selection needs your answer — ' + street, body: cut(item + ' · ' + asks.join(', ')) };
+  if (!selNeedsOk(s) || selNeedsOk(o)) return null;
+  const again = !!o && o.approved === true;
+  if (again && !byBuilder) return null;
+  return { key: key + ':ok', title: (again ? 'Needs your OK again — ' : 'A selection needs your OK — ') + street, body: item };
+}
+/* The selection push trigger (index.js selectionPush). event.authId is the signed-in account that wrote it. */
+async function selectionWrite(db, admin, event) {
+  const before = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data && event.data.after && event.data.after.exists ? event.data.after.data() : null;
+  const siteId = String(event.params.siteId), selId = String(event.params.docId);
+  if (!selNotice(before, after, siteId, selId, '', true)) return { sent: 0 };   /* nothing to say: read nothing */
+  const site = (await db.collection('sites').doc(siteId).get()).data() || {};
+  const notice = selNotice(before, after, siteId, selId, streetOf(site, siteId), builderUids(site).includes(event.authId));
+  const uids = notice ? roleUids(site, 'client') : [];
+  if (!uids.length) return { sent: 0 };
+  await sendPush(admin, await tokensFor(db, uids), Object.assign({}, notice, { site: siteId }));
+  return { sent: 1 };
 }
 
 /* 2.483.0: a new flag reaches everyone with money on the house except the person who raised it. */
@@ -206,4 +274,4 @@ function flagRecipients(site, byUid, on) {
   return (on ? moneyBuilderUids(site) : []).concat(roleUids(site, 'client')).filter(u => u !== byUid);
 }
 
-module.exports = { packetReply, reportNotice, moneyRecipients, flagRecipients, builderUids, packetCreatorOk, packetNotice, tokensFor, sendPush, pushMessage, roleUids, moneyBuilderUids, audUids, moneyNotices, flagNotice, streetOf };
+module.exports = { moneyWrite, selectionWrite, packetReply, reportNotice, moneyRecipients, flagRecipients, builderUids, packetCreatorOk, packetNotice, tokensFor, sendPush, pushMessage, roleUids, moneyBuilderUids, audUids, moneyNotices, flagNotice, streetOf };
