@@ -12,7 +12,10 @@
  *   4. the cap: 3 blocked stops, the 4th exits 0 with a note, and a pass clears the count;
  *   5. a hook that cannot judge (no base, guard cannot start) exits 0;
  *   6. end to end in a throwaway git repo with a deliberately broken guard: exit 2 and the feedback message; clean tree: exit 0;
- *   7. claude-run.yml still carries --disallowedTools and still allows node and npm run (the hook needs both).
+ *   7. claude-run.yml still carries --disallowedTools and still allows node and npm run (the hook needs both);
+ *   8. a long guard output never loses the failure (issue 639): the summary leads, each failing line keeps the whole warning or
+ *      stack under it, the message says what was left out, and the full output is saved to a file it names. The guard's normal
+ *      and error output stay in the order they were printed.
  * Run: node scripts/harness-tests/claudeStopHook.test.js
  */
 'use strict';
@@ -60,12 +63,47 @@ t('the hook runs the fast guard and never the sim', /prePush\.js/.test(read('scr
   t('a pass clears the count', !fs.existsSync(H.counterFile(input, '/x')));
   cleanup(input);
 }
+
+// 8. A long output never loses the failure.
+const block = (output) => { const input = { session_id: sid() }; const r = H.decide(input, mk({ work: true, guard: { code: 1, output } }).deps); const log = H.logFile(input, '/x'); const saved = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : ''; cleanup(input); fs.rmSync(log, { force: true }); return { r, log, saved }; };
+const many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+const summary = (...lines) => ['', 'prepush summary', ...lines, '', 'prepush: 1 step(s) failed. Fix them, commit, and run it again before you push.'];
 {
-  const long = Array.from({ length: 500 }, (_, i) => 'line ' + i).join('\n');
-  const input = { session_id: sid() };
-  const r = H.decide(input, mk({ work: true, guard: { code: 1, output: long } }).deps);
-  t('a long guard output is cut to its tail', r.code === 2 && /line 499/.test(r.stderr) && !/line 100\b/.test(r.stderr));
-  cleanup(input);
+  // The shape of a real failure: a harness test fails early, then hundreds of passing lines and a later step follow it.
+  const out = ['prepush: 3 file(s) differ from origin/main', '', '== Harness tests', '== a.test.js',
+    'FAIL the early check that broke  -> got 1 want 2',
+    ...many(400, (i) => 'ok   passing check number ' + i),
+    '', '== Release check', ...many(150, (i) => 'release line ' + i),
+    ...summary('FAIL  Harness tests', 'pass  Release check')].join('\n');
+  const { r, log, saved } = block(out);
+  t('a failure far above the last 80 lines is still shown', r.code === 2 && /FAIL the early check that broke {2}-> got 1 want 2/.test(r.stderr), r.stderr.slice(0, 600));
+  t('the summary naming the failed step is shown, ahead of the detail', /FAIL {2}Harness tests/.test(r.stderr) && r.stderr.indexOf('FAIL  Harness tests') < r.stderr.indexOf('FAIL the early check'));
+  t('the message stays short, says lines were left out and names the file with all of it', r.stderr.length < 12000 && /lines left out/.test(r.stderr) && r.stderr.includes(log), r.stderr.length + ' ' + log);
+  t('that file holds the whole output', saved === out, saved.length + ' of ' + out.length);
+}
+{
+  // A warning with many lines under it stays whole, wherever the end of the output falls.
+  const warning = ['FAIL the sheet fits the phone', 'Error: the button is off the screen', ...many(12, (i) => '    at frame' + i + ' (app.js:' + i + ')'), '    width 47, wanted 48'];
+  const out = ['== Workflow guard', ...many(300, (i) => 'ok   before ' + i), ...warning, ...many(75, (i) => 'ok   after ' + i + ' ' + 'x'.repeat(100)), ...summary('FAIL  Workflow guard')].join('\n');
+  const { r } = block(out);
+  t('a warning with a stack under it is shown whole, never cut in the middle', warning.every((l) => r.stderr.includes(l)), warning.filter((l) => !r.stderr.includes(l)).join(' / '));
+}
+{
+  // The guard broke before it could print a summary.
+  const out = ['TypeError: boom in the guard itself', '    at main (prePush.js:1:1)', ...many(2000, (i) => 'noise line ' + i)].join('\n');
+  const { r } = block(out);
+  t('with no summary, the error and the last lines are both shown', /TypeError: boom in the guard itself/.test(r.stderr) && /noise line 1999/.test(r.stderr) && !/noise line 100\b/.test(r.stderr), r.stderr.slice(0, 400));
+}
+{
+  // More failures than fit: the message is still bounded and says where the rest is.
+  const out = ['== Harness tests', ...many(900, (i) => 'FAIL check ' + i + ' ' + 'y'.repeat(80)), ...summary('FAIL  Harness tests')].join('\n');
+  const { r, log } = block(out);
+  t('hundreds of failures: the first one and the summary are shown, bounded, with the full file named', /FAIL check 0 /.test(r.stderr) && /FAIL {2}Harness tests/.test(r.stderr) && r.stderr.length < 12000 && r.stderr.includes(log), String(r.stderr.length));
+}
+{
+  const out = many(100, (i) => 'short ' + i).join('\n');
+  const { r } = block(out);
+  t('an output that fits is shown whole, more than 80 lines included', many(100, (i) => i).every((i) => r.stderr.includes('short ' + i + '\n')) && !/left out/.test(r.stderr));
 }
 
 // 4. The cap.
@@ -116,6 +154,15 @@ t('the hook runs the fast guard and never the sim', /prePush\.js/.test(read('scr
   go();
   const capped = go();
   t('throwaway repo, 4th stop: exit 0 with the cap note', capped.status === 0 && /cap/.test(capped.stderr), capped.status + ' ' + capped.stderr);
+  // The guard's error noise is printed after its summary in real time order, not moved below it in one lump.
+  fs.writeFileSync(path.join(dir, 'scripts/prePush.js'), "console.error('early warning on the error stream');console.log('FAIL the real problem');for(let i=0;i<300;i++)console.error('deprecation noise '+i);console.log('prepush summary');console.log('FAIL  Harness tests');process.exit(1);\n");
+  const noisyInput = JSON.stringify({ session_id: sid(), cwd: dir });
+  const noisy = spawnSync('node', [hook], { cwd: dir, input: noisyInput, encoding: 'utf8', env: cleanGitEnv() });
+  t('noise on the error stream cannot push the failure or the summary out of the message', noisy.status === 2 && /FAIL the real problem/.test(noisy.stderr) && /FAIL {2}Harness tests/.test(noisy.stderr), noisy.status + ' ' + noisy.stderr.slice(-600));
+  const logPath = (noisy.stderr.match(/(\S+claude-stop-hook-\w+\.log)/) || [])[1];
+  const full = logPath && fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : '';
+  t('the saved file keeps both streams in the order they were printed', full.indexOf('early warning') >= 0 && full.indexOf('early warning') < full.indexOf('FAIL the real problem') && full.indexOf('deprecation noise 299') < full.indexOf('prepush summary'), logPath);
+  if (logPath) fs.rmSync(logPath, { force: true });
   const noInput = spawnSync('node', [hook], { cwd: dir, input: '', encoding: 'utf8', env: cleanGitEnv() });
   t('empty stdin does not crash the hook', noInput.status === 0 || noInput.status === 2, String(noInput.status));
   fs.rmSync(dir, { recursive: true, force: true });
