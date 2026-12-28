@@ -252,7 +252,7 @@ async function run(opts){
     const c=p.controller(LINK);const t0=Date.now();let r=null;
     const timer=new Promise(res=>setTimeout(()=>res(null),6000));
     r=await Promise.race([p.load(LINK,'navigate',c).catch(()=>null),timer]);
-    return {ms:Date.now()-t0,ok:!!(r&&r.ok&&/<title>SitePlumb packet<\/title>/.test(r.body)),c:c&&c.script};};
+    return {ms:Date.now()-t0,ok:!!(r&&r.ok&&/<title>SitePlumb crew link<\/title>/.test(r.body)),c:c&&c.script};};
   const [sp,sa]=await Promise.all([
     slow(async p=>{await open(p,LINK);}),
     /* the app worker alone (a phone from before the packet worker, or one where it is not in yet): p.html goes through sw.js */

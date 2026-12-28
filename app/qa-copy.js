@@ -20,7 +20,17 @@
 const fs=require('fs');
 const path=require('path');
 const OUTSIDE_CALENDAR=/Google Calendar|calendar\.google|device.{0,8}s calendar|my calendar|calendar app|calendar file|Which calendar|Default calendar|the calendar opens|Add To Calendar|Calendar ready|Opening your calendar|VCALENDAR|text\/calendar|bkToCalendar|CALNAME/;
+/* "crew link" (#688): nobody reads "packet". Code may keep it, so the pattern is the word on its own: not part of a name
+   (openPacket, plumb.packet.<token>, ?packet=, plumb-packet) and not a lowercase quoted key ('packet', 'packets'). "Paquete"
+   is the same word on the Spanish crew page. The allowed lines are never shown: two logs, and the tour clips' spoken script
+   ("say"), which has to match its recorded mp3 and changes only when that clip is recorded again. */
+const PACKET_WORD=/(?<![\w$.\-\/?&=#\[])(?!(?<=['"])packets?['"])(?:[Pp]ackets?|PACKETS?|[Pp]aquetes?)(?![\w$\-\[(=:;)]|\s*=|\.[\w$])/;
+const PACKET_NOT_SHOWN=/'packet create\b|console\.warn\("packet page not saved|"say":/;
+/* read for that one word only, besides the app pages: what else a person reads (the public site, the Spanish words, the
+   offline message and the tour cards) */
+const PACKET_ALSO=['p-es.js','sw.js','tour-audio/cues.json','tour-kit/cues.json','../index.html','../pitch-a.html'];
 const BANNED=[
+  {re:PACKET_WORD,use:'crew link (Add to, Shows on, On)',unless:PACKET_NOT_SHOWN,also:PACKET_ALSO},
   {re:/trades calendar/i,use:'Schedule'},
   {re:/(?<![\w-])calendars?(?![\w-])/i,use:'Schedule (My schedule only for one crew’s own dates)',unless:OUTSIDE_CALENDAR},
   {re:/(?<=[\s'">])rosters?(?=[\s<,!?:'"]|\.(?:\s|$|<|'))/i,use:'People, Team or Crews'},   /* words only: a variable such as roster.filter is not copy */
@@ -39,18 +49,20 @@ function stripComments(src){
 /* returns [{file,line,word,use,text}], empty when the glossary holds. Also used by the sim and by the browser lanes. */
 function glossaryHits(dir){
   dir=dir||__dirname;const hits=[];
-  fs.readdirSync(dir).filter(f=>/^(?:(?:plumb|p|index)\.html|plumb\.js)$/.test(f)).forEach(f=>{
+  const read=(f,rows)=>{
     stripComments(fs.readFileSync(path.join(dir,f),'utf8')).split('\n').forEach((line,i)=>{
-      BANNED.forEach(b=>{const m=b.re.exec(line);if(m&&!(b.unless&&b.unless.test(line)))hits.push({file:f,line:i+1,word:m[0],use:b.use,text:line.trim().slice(0,100)});});
+      rows.forEach(b=>{const m=b.re.exec(line);if(m&&!(b.unless&&b.unless.test(line)))hits.push({file:f,line:i+1,word:m[0],use:b.use,text:line.trim().slice(0,100)});});
     });
-  });
+  };
+  fs.readdirSync(dir).filter(f=>/^(?:(?:plumb|p|index)\.html|plumb\.js)$/.test(f)).forEach(f=>read(f,BANNED));
+  BANNED.forEach(b=>(b.also||[]).forEach(f=>read(f,[b])));
   return hits;
 }
 
 /* the glossary on the real files, as one result for the browser lanes */
 function glossaryResult(){
   const h=glossaryHits();
-  return {name:'words · the Agency glossary holds: no Calendar, Trades calendar, Roster or retired jargon in the app pages',ok:h.length===0,detail:h.slice(0,5).map(x=>x.file+':'+x.line+' "'+x.word+'" -> '+x.use).join(' | ')};
+  return {name:'words · the Agency glossary holds: no Calendar, Trades calendar, Roster, packet or retired jargon in the app pages',ok:h.length===0,detail:h.slice(0,5).map(x=>x.file+':'+x.line+' "'+x.word+'" -> '+x.use).join(' | ')};
 }
 async function copyPolishCheck(page){
   const results=[glossaryResult()];

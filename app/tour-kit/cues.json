@@ -84,7 +84,7 @@
     },
     {
       "id": "packet",
-      "title": "The packet",
+      "title": "The crew link",
       "body": "Still open tracks what’s waiting on this house. Each crew only sees their own items.",
       "sel": "#houseBody",
       "bubSide": "tb",
