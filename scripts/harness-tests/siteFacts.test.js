@@ -162,6 +162,14 @@ t('the Terms give the same days a closed account\'s houses stay readable', keep 
 t('the Terms keep fees already owed alive after the end', T.includes('Sections 4, 8 (for amounts already owed), and 10 through 14 survive termination.'));
 t('a closed account\'s codes and links are shut on the server, as the Privacy Policy says', /await shutDoors\(/.test(read('functions/lib/houseRetire.js')) && /every crew link for those houses stops opening/.test(P));
 
+/* #633: the lines Counsel approved (PR #606, N6) stay as approved */
+t('the Terms name SitePlumb LLC with no assumed name, which is not filed', T.includes('between you and SitePlumb LLC ("SitePlumb", "we", "us")') && !/doing business as/i.test(T));
+t('the Terms say what happens when a charge is disputed, right after a failed payment', /<p><b>If a payment fails,<\/b>[^\n]*<\/p>\s*<p><b>If a charge is disputed,<\/b> we may pause or end the plan \(putting non-free houses in read-only mode\) while the dispute is reviewed, and you remain responsible for any amounts owed\.<\/p>/.test(TERMS));
+t('the Privacy Policy calls it the schedule, as docs/voice.md does', /the schedule sends each house's city name/.test(P) && !/\bthe calendar\b/i.test(P));
+const theirs = (row) => (new RegExp('<th scope="row">' + row + '</th>.*?<td data-r="Buildertrend">([^<]*)</td>').exec(SWITCH) || [])[1];
+t('the switch page gives the approved Buildertrend support line', theirs('Support') === 'Phone, chat and email support, training; account manager on higher plans', theirs('Support'));
+t('the switch page gives the approved Buildertrend setup line', theirs('Setup') === 'Guided onboarding, about 12 weeks (most builders start within a few days)', theirs('Setup'));
+
 /* ── one price, one set of pages ── */
 const price = (/The price is (\$\d+) a month per company/.exec(read('app/terms.html')) || [])[1];
 PAGES.forEach((f) => { const wrong = [...words(read(f)).matchAll(/(\$\d+)(?=\s*(?:a month|\/month))/g)].filter((m) => m[1] !== price); t(f + ': any monthly price is the one in the Terms (' + price + ')', !!price && !wrong.length, wrong.map((m) => m[0]).join(' ')); });
