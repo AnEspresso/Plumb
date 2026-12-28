@@ -45,6 +45,14 @@ header{position:sticky;top:0;z-index:20;background:rgba(242,238,230,.94);backdro
 .ink .sub,.ink .fine{color:#CFC6B5}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px clamp(32px,6vw,96px);align-items:start}
 
+/* ── a phone beside the first screen (#637). Wide screens only, so a phone keeps the words and the button first ── */
+.top .vis{display:none}
+@media(min-width:1100px){
+  .top.split{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(40px,5vw,72px);align-items:center;padding-top:clamp(34px,3.4vw,56px);padding-bottom:clamp(56px,5vw,80px)}
+  .top .vis{display:grid;gap:14px;justify-items:center;text-align:center;--ph:13.5px;width:calc(22 * var(--ph));margin-right:clamp(0px,2vw,40px)}
+  .top.split h1{font-size:clamp(56px,5.4vw,92px)}   /* a little smaller than without the phone, so each sentence stays on one line */
+}
+
 /* ── ruled blocks ── */
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px clamp(28px,4vw,64px);margin-top:clamp(36px,4.4vw,64px)}
 .cols>div{border-top:1.3px solid var(--ink);padding-top:18px}
