@@ -311,10 +311,10 @@ jobs:
             Hard rules, always:
             - Follow the repo's own rules and checks: read CLAUDE.md and HANDOFF.md if present,
               run the tests and checks the repo requires, and fix what fails before you finish.
-            - The one exception is the full sim (npm run sim, about 9 minutes). It runs once per push in the
-              QA workflow, split into 4 parallel shards, and gates the pull request there, so do not run it
+            - The one exception is the full sim (npm run sim, about 3 minutes). It runs once per push in the
+              QA workflow, as 7 parts side by side, and gates the pull request there, so do not run it
               yourself. This line replaces the sim line in CLAUDE.md for runs. To prove a new sim check fails on
-              the old code and passes on the fix, run only the shard that holds it: node scripts/simShard.js N/4.
+              the old code and passes on the fix, run only the part that holds it: node scripts/simShard.js N/7.
             - Before you push, run ONE fast check in the foreground and fix what it reports: npm run guard -- --title "<your
               pull request title>". It runs the same steps as the pull request guard check (workflow guard, no tracked
               symlinks, every harness test, release check, suppression ratchet, fix needs a check), plus npm run fncheck
