@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.754.0 - Paying a crew asks Lien waiver on file?';
+const SIM_VERSION='2.755.0 - Updates keep your place and wait for your picks';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -11373,7 +11373,8 @@ await (async function(){
     var cap=document.getElementById('caption');cap.value='half a sentence about the';cap.dispatchEvent(new Event('input',{bubbles:true}));o.typed=swTypingOpen();closeSheet();o.closed=swTypingOpen();
     openPrompt({title:'Void payment',placeholder:'Why is it void?',onOk:function(){}});var pi=document.getElementById('promptInput');pi.value='Bounc';pi.dispatchEvent(new Event('input',{bubbles:true}));o.prompt=swTypingOpen();closePrompt();}catch(e){o.err=String(e&&e.message);}return o;})()`);
   t('update: waits while words are typed in the open sheet or a box, reloads once nothing is being typed',sw.typed===true&&sw.prompt===true&&sw.empty===false&&sw.closed===false,JSON.stringify(sw));
-  t('update: the reload after a new version goes through that wait (swGo: words typed or, S6, a photo picked), never straight to location.reload',/reloading = true;\s*\(function swGo\(\)\{ try\{ if\(swTypingOpen\(\)\|\|swPhotoOpen\(\)\)/.test(src)&&!/reloading = true; location\.reload\(\)/.test(src),'controllerchange handler');
+  t('update: the reload after a new version goes through that wait (appBusy: the tour, words typed, S6 a photo picked, #698 an unsaved pick), never straight to location.reload',/reloading = true;\s*whenFree\(placeReload\);/.test(src)&&!/reloading = true; location\.reload\(\)/.test(src)&&/function appBusy\(\)\{\s*try\{return !!document\.getElementById\('tourCatch'\)\|\|swTypingOpen\(\)\|\|swPhotoOpen\(\)\|\|formDirty\(\);\}/.test(src),'controllerchange handler');
+  t('#698 the reload when the signal comes back goes through the same wait, and both keep the place first',/if\(appBusy\(\)\)\{setTimeout\(go,2000\);return;\}/.test(src)&&/function placeReload\(\)\{placeSave\(\);pageReload\(\);\}/.test(src),'sdkReloadOnSignal');
   /* ── 8 · GAP for Peter (B1): a booking changed on two phones is last-write-wins today (no keep-both for bookings) ── */
   const BKD=s=>Date.parse(s+'T00:00:00');   /* a booking keeps its days as numbers */
   seed('new');
@@ -13601,6 +13602,158 @@ await (async function(){
   U2.close();
   const ours=thrown.filter(m=>/fnDraft|closeSheet|openFieldNote|swPhoto|swTyping|handlePhotoFile|save/.test(m));
   t('S6 the draft and update code did not throw',ours.length===0,ours.slice(-3).join('|'));
+})();
+
+S('An update keeps your place and your picks (#698)');
+await (async function(){
+  /* #698 (Peter 12/28/2026). An update used to reload to the first screen, and it reloaded over a form where somebody had only
+     picked from a list, tapped a chip or emptied the last box they typed in. The reload when the signal comes back did not wait
+     for a picked photo or a pick either. Every phone below is a real page: the forms are filled by real taps, and "after the
+     update" is a fresh page opened with what the old page left on the phone and in its tab. */
+  /* After the machine stalls (CI runs seven parts on one), Node can fire this timer before an app timer that was due earlier, and the
+     check then looks before the app has had its turn. The step after the timers lets every overdue one run first. */
+  const wait=ms=>new Promise(r=>setTimeout(()=>setImmediate(r),ms));
+  const thrown=[];
+  const NOW=Date.now(),DAY=864e5;
+  const HOUSE=(id,street)=>({id,name:street,street,city:'Troy',stageDone:{},permits:[],invoices:[],payments:[],bookings:[],nextId:50,
+    members:{uA:'builder',uB:'builder',uCrew:'sub',uHo:'client'},memberInfo:{uCrew:{subId:'s1',name:'Northside Framing'}},
+    subs:[{id:'s1',name:'Northside Framing',specialty:'framing'},{id:'s2',name:'Oak Plumbing',specialty:'plumb'}],
+    items:[{id:1,cap:'Gap at the sill',area:'Kitchen',crew:'Framing',issue:true,status:'open',sw:'dove',t:NOW-DAY,day:0},{id:2,cap:'Rail fixed',area:'Kitchen',crew:'Framing',issue:true,status:'done',sw:'dove',t:NOW-DAY,day:0}],
+    logs:[{date:'2026-12-01',t:NOW-DAY,text:'Framing walk'}],docs:[{n:'Plan set',m:'PDF'}],costs:[],
+    selections:[{id:7,cat:'Tile',item:'Hex floor',room:'Bath',status:'selected',price:300,approved:true}]});
+  const WHO={builder:{role:'builder',name:'Dean',owner:true,auth:{uid:'uA'}},other:{role:'builder',name:'Pat',owner:true,auth:{uid:'uB'}},
+    crew:{role:'subs',name:'Northside Framing',auth:{uid:'uCrew'}},homeowner:{role:'client',name:'Kim',site:'s9b',auth:{uid:'uHo'}}};
+  const saved=st=>{const o={};for(let i=0;i<st.length;i++){const k=st.key(i);o[k]=st.getItem(k);}return o;};
+  /* a phone signed in as who, on two houses. from: the page before it, so this one opens the way the app does after a reload */
+  const phone=async(who,from,o)=>{
+    o=o||{};const sess=WHO[who],uid=sess.auth.uid;let reloads=0;const vc=new VirtualConsole();
+    vc.on('jsdomError',e=>{if(/navigation/i.test(String(e&&e.message)))reloads++;});
+    const auth=JSON.stringify({provider:'firebase',uid,rpRole:'owner'});
+    const local=Object.assign({},from?from.local:{},{'plumb.mode':'real','plumb.liveAuth':auth,'plumb.startDone':'1','plumb.setupDone':'1','plumb.orientDone':'1'});
+    const pg=await boot(local,{virtualConsole:vc,
+      device:w=>{w.indexedDB={open(){throw new Error('no photo store in this check');}};   /* so the app finishes opening, as on a phone */
+        Object.keys((from&&from.tab)||{}).forEach(k=>w.sessionStorage.setItem(k,from.tab[k]));if(o.address)w.history.replaceState(null,'',o.address);},
+      sw:w=>({controller:{},register:()=>Promise.resolve({addEventListener(){},update(){return Promise.resolve();}}),getRegistration:()=>Promise.resolve(null),
+        addEventListener(type,fn){if(type==='controllerchange')w.__swChange=fn;}})});
+    const $p=c=>pg.$eval(c);
+    $p(`(function(){clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};
+      processPhoto=function(){photoURLs.phX='blob:sim/x';return Promise.resolve('phX');};return true;})()`);
+    if(!from){$p(`(function(){state.session=${JSON.stringify(sess)};state.projects=[];Data.addProject(${JSON.stringify(HOUSE('s9a','4 Alder Ct'))});Data.addProject(${JSON.stringify(HOUSE('s9b','9 Birch Rd'))});
+      Data.setActive('s9a');routeAfterLogin();return true;})()`);await wait(60);}
+    else await wait(900);   /* the app sets the scroll spot for the last time at 700 (placeScroll) */
+    const ph={pg,$:$p,reloads:()=>reloads,js:c=>JSON.parse($p('JSON.stringify('+c+')')),
+      tap:sel=>{const hit=$p(`(function(){var b=document.querySelector(${JSON.stringify(sel)});if(!b)return false;b.click();return true;})()`);if(!hit)thrown.push('nothing to tap: '+sel);return hit;},
+      type:(id,v)=>$p(`(function(){var c=document.getElementById('${id}');c.focus();c.value=${JSON.stringify(v)};c.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`),
+      pick:(id,v)=>$p(`(function(){var c=document.getElementById('${id}');c.focus();if(c.type==='checkbox'){c.click();return true;}c.value=${JSON.stringify(v)};c.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`),
+      photo:async id=>{$p(`(function(){var i=document.getElementById('${id}');Object.defineProperty(i,'files',{configurable:true,value:[{size:2048,type:'image/jpeg'}]});i.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);await wait(40);},
+      update:async()=>{$p('window.__swChange();true');await wait(60);},
+      signal:async()=>{$p("sessionStorage.removeItem('plumb.sdkReload');window.dispatchEvent(new Event('online'));true");await wait(60);},
+      left:()=>({local:saved(pg.localStorage),tab:saved(pg.sessionStorage)}),
+      close:()=>{thrown.push(...pg.__thrown);pg.close();}};
+    return ph;};
+  const WHERE=`(function(){var on=function(id){var e=document.getElementById(id);return !!e&&e.classList.contains('show');};var top=function(s){var e=document.querySelector(s);return e?e.scrollTop:0;};
+    return {house:on('houseScrim')?String(_housePid):'',houseY:top('#houseScrim .sheet-body'),desk:onHouseDesk()?_deskView:'',deskY:onHouseDesk()?top('#main'):0,active:String((P()||{}).id),filter:issueFilter,
+      money:on('budgetScrim'),moneyY:top('#budgetScrim .sheet-body'),cal:on('calview'),calSite:String(calSiteFilter),calMonth:calMonth?calMonth.getFullYear()+'-'+(calMonth.getMonth()+1):'',people:on('peopleScrim')?peopleMode:'',settings:on('settingsScrim'),company:on('companyScrim'),inv:on('invScrim')?invMode:'',
+      home:on('overview'),homeY:top('.ov-body'),crew:on('subview')?String(subSel)+'/'+subTab:'',crewY:top('#svBody'),client:on('clientview')?clientTab:'',clientY:top('#clBody'),clientMoney:_clientMoneyOpen,back:String(_houseResume||'')};})()`;
+  /* go somewhere, take the update, open again: where the person is now */
+  const across=async(who,setup,o)=>{
+    o=o||{};const A=await phone(who);A.$(setup+';true');await wait(o.settle||150);if(o.then)A.$(o.then+';true');
+    const was=A.js(WHERE);await A.update();const n=A.reloads();let left=A.left();if(o.meddle)left=o.meddle(left);A.close();
+    const B=await phone(o.as||who,left,{address:o.address});const now=B.js(WHERE);const kept=B.$("sessionStorage.getItem('plumb.place')");
+    if(o.more)await o.more(B);B.close();return {was,now,n,left,kept};};
+  const scroll=(sel,y)=>`document.querySelector('${sel}').scrollTop=${y}`;
+  const same=(a,b,keys)=>keys.every(k=>a[k]===b[k]);
+  const show=r=>JSON.stringify({n:r.n,was:r.was,now:r.now});
+
+  /* ── the place ── */
+  const jobs=[];const job=f=>jobs.push(f);
+  job(async()=>{const r=await across('builder',"openHouse('s9b')",{then:scroll('#houseScrim .sheet-body',420)});
+    t('an update with the house sheet open and scrolled: it reloads at once (a sheet being read does not hold it)',r.n===1,'reloads '+r.n);
+    t('and the same house opens at the same spot',r.now.house==='s9b'&&r.now.houseY===420&&r.now.active==='s9b',show(r));
+    t('the saved place is used once, then forgotten',r.kept===null,r.kept);
+    const pl=r.left.tab['plumb.place']||'';
+    t('the saved place holds ids only: no street, no name',!!pl&&!/Birch|Alder|Dean|Northside|Troy/.test(pl),pl);});
+  ['log','items','selections','progress','permits','crews','photos','docs'].forEach(v=>job(async()=>{
+    const r=await across('builder',`openHouse('s9b','${v}')`,{settle:300,then:(v==='items'?"filterIssues('done');":'')+scroll('#main',130)});
+    t('an update on the house page '+v+': the same house, page and spot',r.n===1&&r.now.desk===v&&r.now.active==='s9b'&&r.now.deskY===130&&r.now.back==='s9b'&&(v!=='items'||r.now.filter==='done'),show(r));}));
+  job(async()=>{const A=await phone('builder');A.$("openHouse('s9b','selections');document.getElementById('main').scrollTop=130;true");await wait(400);const w=A.js(WHERE);
+    t('Selections drawing itself a second time leaves the page where it was scrolled',w.desk==='selections'&&w.deskY===130,JSON.stringify([w.desk,w.deskY]));A.close();});
+  job(async()=>{const r=await across('builder','1',{settle:200,then:scroll('.ov-body',90)});t('an update on All houses: the same spot in the list',r.now.home&&r.now.house===''&&r.now.homeY===90,show(r));});
+  job(async()=>{const r=await across('builder',"openHouse('s9b');houseGoMoney()",{then:scroll('#budgetScrim .sheet-body',75),more:async B=>{B.$('closeBudget();true');await wait(20);t('and Back from Money still goes to that house',B.js(WHERE).house==='s9b');}});
+    t('an update on Money: Money of the same house, same spot',r.now.money&&r.now.active==='s9b'&&r.now.moneyY===75,show(r));});
+  job(async()=>{const r=await across('builder',"openHouse('s9b');houseGoCal();calNav(1)");t('an update on the Schedule: the same month and house',r.now.cal&&r.now.calSite==='s9b'&&!!r.now.calMonth&&r.now.calMonth===r.was.calMonth&&r.now.back==='s9b',show(r));});
+  job(async()=>{const r=await across('builder',"Data.setActive('s9b');openInvoices(true);invSeg('payments')");t('an update on Invoices: the same tab',r.now.inv==='payments'&&r.now.active==='s9b',show(r));});
+  job(async()=>{const r=await across('builder',"openPeopleMode('team')");t('an update on People: the same tab',r.now.people==='team',show(r));});
+  job(async()=>{const r=await across('crew',"openSubSite('s9b');subGo('selections')",{then:scroll('#svBody',60)});t('crew: an update keeps the house, the tab and the spot',r.n===1&&r.now.crew==='s9b/selections'&&r.now.crewY===60,show(r));});
+  job(async()=>{const r=await across('crew',"openSubSite('s9b');openSettings()");t('crew: an update in Settings opens Settings again, over the same house',r.now.settings&&r.now.crew==='s9b/todo',show(r));});
+  ['progress','specs','docs'].forEach(v=>job(async()=>{const r=await across('homeowner',`clientGo('${v}')`+(v==='specs'?';toggleClientMoney()':''),{then:scroll('#clBody',55)});
+    t('homeowner: an update keeps the tab '+v+' and the spot',r.n===1&&r.now.client===v&&r.now.clientY===55&&r.now.clientMoney===(v==='specs'),show(r));}));
+  /* ── when the place must not open ── */
+  const first=r=>r.now.home&&!r.now.house&&!r.now.desk;
+  const place=(f)=>left=>{const pl=JSON.parse(left.tab['plumb.place']||'{}');f(pl,left);left.tab['plumb.place']=JSON.stringify(pl);return left;};
+  job(async()=>{const r=await across('builder',"openHouse('s9b')",{as:'other',meddle:l=>{l.local['plumb.state.real.uB.v1']=l.local['plumb.state.real.uA.v1'].split('"uid":"uA"').join('"uid":"uB"');return l;}});
+    t('another account on this phone, on the same house: the first account’s place is not opened',!!r.left.tab['plumb.place']&&first(r)&&r.kept===null,show(r));});
+  job(async()=>{const r=await across('builder',"openHouse('s9b')",{meddle:place(pl=>{pl.at=Date.now()-10*60000;})});t('a place more than a few minutes old is not opened',!!r.left.tab['plumb.place']&&first(r),show(r));});
+  job(async()=>{const r=await across('builder',"openHouse('s9b')",{meddle:l=>{const k='plumb.state.real.uA.v1',s=JSON.parse(l.local[k]);s.projects=s.projects.filter(p=>p.id!=='s9b');s.activeId='s9a';l.local[k]=JSON.stringify(s);return l;}});
+    t('the house is gone: the first screen, as today',!!r.left.tab['plumb.place']&&first(r)&&r.now.active==='s9a',show(r));});
+  job(async()=>{const r=await across('builder',"openHouse('s9b','docs')",{address:'/?nk=pmv:x&ns=s9a',settle:300,more:async B=>{await wait(1300);const w2=B.js(WHERE);t('a tapped alert wins over the saved place',w2.active==='s9a'&&!w2.desk&&w2.money,JSON.stringify(w2));}});
+    t('with an alert in the address the saved place is dropped',!!r.left.tab['plumb.place']&&r.now.desk===''&&r.kept===null,show(r));});
+  job(async()=>{const A=await phone('builder');A.$("openHouse('s9b');placeSave();true");const had=A.$("sessionStorage.getItem('plumb.place')");A.$('logout();true');await wait(120);
+    t('signing out forgets the place',!!had&&A.$("sessionStorage.getItem('plumb.place')")===null);
+    A.$(`sessionStorage.setItem('plumb.place',${JSON.stringify(had)});localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uB'}));state.session=${JSON.stringify(WHO.other)};routeAfterLogin();true`);await wait(60);
+    const w=A.js(WHERE);t('sign out, then another account signs in: the first account’s place is never opened',w.home&&!w.house&&A.$("sessionStorage.getItem('plumb.place')")===null,JSON.stringify(w));A.close();});
+
+  /* ── the picks: each form is filled with one real tap or pick, and nothing is typed ── */
+  const holds=async(name,who,fill,done,o)=>{
+    o=o||{};const A=await phone(who||'builder');await fill(A);await wait(30);
+    if(o.signal)await A.signal();else await A.update();
+    const at1=A.reloads();await wait(2150);const at2=A.reloads();const kept=o.kept?A.$(o.kept):true;
+    t(name+': the reload waits and nothing picked is lost',at1===0&&at2===0&&kept===true,JSON.stringify({at1,at2,kept}));
+    await done(A);await wait(2150);
+    t(name+': once the form is saved or closed, it reloads once',A.reloads()===1,'reloads '+A.reloads());A.close();};
+  const crewOnly=async A=>{A.$('openBk();true');await wait(30);A.tap('#bkSubBtn');A.tap('#ssList .ss-opt[data-val="Oak Plumbing"]');await wait(20);};
+  job(()=>holds('Schedule a crew, only a crew picked, then Done without saving','builder',crewOnly,async A=>A.tap('#bkScrim .sheet-foot .btn-secondary'),{kept:"document.getElementById('bkSub').value==='Oak Plumbing'&&document.getElementById('bkScrim').classList.contains('show')"}));
+  job(()=>holds('Schedule a crew, only a crew picked, then the dates and Save','builder',crewOnly,async A=>{A.tap('#bkRangeBtn');A.tap('#bkCalMount [onclick*="bkPickDay"]');A.tap('#bkCalMount .gp-cal-acts [onclick="bkCalDone()"]');A.tap('#bkSave');await wait(20);
+      if(A.$("document.getElementById('confirmScrim').classList.contains('show')"))A.tap('#confirmScrim .b-go');
+      await wait(20);t('the booking was saved with that crew',A.$("P().bookings.some(function(b){return b.subName==='Oak Plumbing';})"),A.$('JSON.stringify(P().bookings)'));},{kept:"document.getElementById('bkSub').value==='Oak Plumbing'"}));
+  job(()=>holds('Schedule a crew, a crew picked, looking at that crew on the Schedule','builder',async A=>{await crewOnly(A);A.$("openCalCrew('Oak Plumbing');true");},async A=>{A.$('closeCal();true');await wait(2200);
+      t('back on the form, the update still waits',A.reloads()===0&&A.$("document.getElementById('bkSub').value")==='Oak Plumbing','reloads '+A.reloads());A.$('closeBk();true');}));
+  job(()=>holds('Field Notes, only a room chip','builder',async A=>{A.$('openFieldNote();true');await wait(30);A.tap('#areaChips .chip[data-area="Kitchen"]');},async A=>A.tap('#sheetCancelBtn'),{kept:"!!document.querySelector('#areaChips .chip.on[data-area=\"Kitchen\"]')"}));
+  job(()=>holds('Field Notes, only a label','builder',async A=>{A.$('openFieldNote();true');await wait(30);A.tap('#fieldKindChips .chip[data-k="leak"]');},async A=>A.tap('#sheetCancelBtn')));
+  job(()=>holds('New entry, only Share with homeowner switched on','builder',async A=>{A.$('openSheet();true');await wait(30);A.tap('#shareToggle');},async A=>A.tap('#sheetCancelBtn')));
+  job(()=>holds('Log a cost, only a date','builder',async A=>{A.$('openCostActual();true');await wait(30);A.pick('caDate','2026-12-02');},async A=>A.tap('#costActualScrim .b-cancel')));
+  job(()=>holds('Log a cost, only Paid tapped','builder',async A=>{A.$('openCostActual();true');await wait(30);A.tap('#caKindS');},async A=>A.tap('#costActualScrim .b-cancel')));
+  job(()=>holds('Add selection, only a list pick','builder',async A=>{A.$('openAddSel();true');await wait(30);A.tap('#selCat__ss');A.tap('#ssList .ss-opt[data-val="Tile"]');},async A=>A.tap('#selScrim .b-cancel'),{kept:"document.getElementById('selCat').value==='Tile'"}));
+  job(()=>holds('Bring in a house, only a checkbox','builder',async A=>{A.$('openImport();true');await wait(30);A.pick('impTeardown');},async A=>A.$('closeStart();true')));
+  job(()=>holds('Add a crew, two boxes typed and the last one emptied','builder',async A=>{A.$('openAddSub();true');await wait(30);A.type('subName','Ridge Roofing');A.type('subPhone','248');A.type('subPhone','');},async A=>A.$('closeAddSub();true')));
+  job(()=>holds('New invoice, only a selection tapped','builder',async A=>{A.$('openInvoices();true');await wait(30);A.$('invCompose();true');await wait(20);A.tap('#invBody [onclick^="invTogglePick"]');},async A=>A.tap('#invBody .btn-secondary[onclick^="_invDraft=null"]')));
+  job(()=>holds('New change order, only Credit tapped','builder',async A=>{A.$("showInfo('Change orders',CO.formHTML.call(Object.assign(Object.create(CO),{_edit:{id:null,status:'new',title:'',kind:'change',amount:'',note:'',days:'',lineId:'',rev:0}}),P()));CO.setKind=function(k){document.querySelectorAll('#coRoot .seg button').forEach(function(b,i){b.classList.toggle('on',(i===1)===(k==='credit'));});};true");await wait(30);A.tap('#coRoot .seg button:nth-child(2)');},async A=>A.$('closeInfo();true')));
+  job(()=>holds('Invite a teammate, only what they can see changed','builder',async A=>{A.$("_teamInv={kind:'invite',rpRole:'pm',gates:{},name:''};peopleMode='teaminvite';renderPeople();document.getElementById('peopleScrim').classList.add('show');true");await wait(30);A.tap('#peopleBody .ppl-gate');},async A=>A.$('closePeople();true')));
+  job(()=>holds('Homeowner, Share with your builder, only the type tapped','homeowner',async A=>{A.$('openIdea();true');await wait(30);A.tap('#ideaSeg [data-i="quote"]');},async A=>A.tap('#ideaScrim .b-cancel')));
+  /* the reload when the signal comes back waits for the same things */
+  job(()=>holds('signal comes back with a photo picked','homeowner',async A=>{A.$('openConcern();true');await wait(30);await A.photo('cFile');},async A=>A.$('closeConcern();true'),{signal:true}));
+  job(()=>holds('signal comes back with only a crew picked','builder',crewOnly,async A=>A.$('closeBk();true'),{signal:true}));
+  job(()=>holds('signal comes back with words typed','crew',async A=>{A.$("subCapture('s9b');true");await wait(30);A.type('caption','Waiting on trusses');},async A=>A.$('closeSheet();true'),{signal:true}));
+  job(async()=>{const A=await phone('builder');A.$("openHouse('s9b');document.querySelector('#houseScrim .sheet-body').scrollTop=210;true");await wait(120);A.$("document.querySelector('#houseScrim .sheet-body').scrollTop=210;true");await A.signal();const n=A.reloads(),l=A.left();A.close();
+    const B=await phone('builder',l);const w=B.js(WHERE);t('the reload when the signal comes back keeps the place too',n===1&&w.house==='s9b'&&w.houseY===210,JSON.stringify({n,w}));B.close();});
+
+  /* ── a screen with no changes does not hold the update ── */
+  const atOnce=async(name,who,go)=>{const A=await phone(who);await go(A);await wait(30);await A.update();t('at once: '+name,A.reloads()===1,'reloads '+A.reloads());A.close();};
+  job(()=>atOnce('Schedule a crew opened, nothing picked','builder',async A=>A.$('openBk();true')));
+  job(()=>atOnce('a room chip tapped on and off again','builder',async A=>{A.$('openFieldNote();true');await wait(30);A.tap('#areaChips .chip[data-area="Kitchen"]');await wait(20);A.tap('#areaChips .chip[data-area="Kitchen"]');}));
+  job(()=>atOnce('a checkbox ticked and cleared again','builder',async A=>{A.$('openImport();true');await wait(30);A.pick('impTeardown');await wait(20);A.pick('impTeardown');}));
+  job(()=>atOnce('Money, after tapping Trade','builder',async A=>{A.$('openBudget();true');await wait(30);A.tap('#costGroupSeg button:nth-child(2)');}));
+  job(()=>atOnce('Settings, after a new text size (already saved)','builder',async A=>{A.$('openSettings();true');await wait(30);A.tap('#settingsScrim .set-ts button:nth-child(2)');}));
+  job(()=>atOnce('People, after another tab','builder',async A=>{A.$("openPeopleMode('team');true");await wait(30);A.tap('#peopleBody .ov-sortpill:not(.on)');}));
+  job(()=>atOnce('a homeowner reading, after another tab','homeowner',async A=>A.tap('#cltab-docs')));
+  job(async()=>{const A=await phone('builder');A.$("openHouse('s9b');var d=document.createElement('div');d.id='tourCatch';document.body.appendChild(d);true");await A.update();await wait(2150);const held=A.reloads();
+    A.$("tourEnd('done');true");await wait(700);t('the tour still holds the update, and it reloads when the tour ends, with the place kept',held===0&&A.reloads()===1&&/s9b/.test(A.$("sessionStorage.getItem('plumb.place')")||''),JSON.stringify({held,n:A.reloads()}));A.close();});
+
+  /* eight phones at a time: they are nearly all waiting */
+  let at=0;const lane=async()=>{while(at<jobs.length){const f=jobs[at++];try{await f();}catch(e){t('the check ran',false,String(e&&e.stack).slice(0,300));}}};
+  await Promise.all(Array.from({length:8},lane));
+  const ours=thrown.filter(m=>!/ResizeObserver|scrollIntoView/.test(m));
+  t('no page threw and every tap found its button',ours.length===0,ours.slice(0,4).join(' | '));
 })();
 
 S('MB8 an ended QuickBooks connection asks to connect again');

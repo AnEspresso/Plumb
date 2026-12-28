@@ -13,8 +13,9 @@
  *      on a bad signal would wait or mix two releases), or does not have the worker look for the new release at once;
  *   5. install saves the page from the phone's ordinary web cache instead of asking past it (a page from the last release could
  *      then be the saved page for the whole new release);
- *   6. the reload after a new release stops waiting for words being typed or a photo picked (the S6 hold), or a new worker no
- *      longer takes over by itself. The sim (S6 repro 2, and section 7 of the sync block) runs that wait on the real page.
+ *   6. the reload after a new release stops waiting for words being typed, a photo picked (the S6 hold), an unsaved pick or the
+ *      tour, does not save the place first (#698), or a new worker no longer takes over by itself. The sim (S6 repro 2, section 7
+ *      of the sync block and the #698 block) runs that wait on the real page.
  *   7. any other page in the app folder (privacy, terms) is served the app page or loses its network first answer.
  * Pure Node, no network. Run: node scripts/harness-tests/appPage.test.js
  */
@@ -91,8 +92,26 @@ const AT_ONCE = 300;   /* ms: the saved copy comes from the phone itself; the ol
     /\.then\(\(\) => self\.skipWaiting\(\)\)/.test(sw) && /e\.data === 'SKIP_WAITING'\) self\.skipWaiting\(\)/.test(sw) && /reg\.waiting\.postMessage\('SKIP_WAITING'\)/.test(js));
   t('the app looks for a new worker at start, when it comes back on screen, and every hour',
     /navigator\.serviceWorker\.register\('sw\.js'\)/.test(js) && /visibilitychange', function\(\)\{ if\(!document\.hidden\) swUpdate\(\); \}\);\s*swUpdate\(\);\s*setInterval\(swUpdate, 60\*60\*1000\)/.test(js));
-  t('the reload after a new release still waits while words are typed or a photo is picked (S6), then reloads once',
-    /reloading = true;\s*\(function swGo\(\)\{ try\{ if\(swTypingOpen\(\)\|\|swPhotoOpen\(\)\)\{ setTimeout\(swGo, 2000\); return; \} \}catch\(e\)\{\} location\.reload\(\); \}\)\(\);/.test(js));
+  /* the wait itself, run as written in the app: the one check (appBusy), the wait (whenFree) and the reload (placeReload), with
+     only what they ask swapped for this test */
+  const wait = (/function appBusy\(\)\{[\s\S]*?\nfunction placeReload\(\)\{[^\n]*\n/.exec(js) || [''])[0];
+  const life = (busy) => {   /* what the app does from the new release on, two seconds at a time, until it reloads */
+    const did = []; const later = []; const now = Object.assign({ tour: false, words: false, photo: false, pick: false }, busy);
+    const start = new Function('document', 'swTypingOpen', 'swPhotoOpen', 'formDirty', 'trapError', 'placeSave', 'pageReload', 'setTimeout', wait + '\nwhenFree(placeReload);');
+    if (wait) start({ getElementById: (id) => (id === 'tourCatch' && now.tour ? {} : null) }, () => now.words, () => now.photo, () => now.pick, () => did.push('error'),
+      () => did.push('place'), () => did.push('reload'), (fn, ms) => later.push([fn, ms]));
+    return { now, did, tick: () => { const [fn, ms] = later.shift() || [() => {}, 0]; fn(); return ms; } };
+  };
+  t('the reload after a new release goes through the wait, and nothing else in the handler reloads the page',
+    /if\(reloading \|\| !hadController\) return;[\s\S]*?reloading = true;\s*whenFree\(placeReload\);\s*\}\);/.test(js) && !/reloading = true;[\s\S]{0,200}location\.reload/.test(js));
+  t('nobody in the middle of something: the place is saved, then one reload, at once', life({}).did.join() === 'place,reload', life({}).did.join());
+  for (const [what, busy] of [['words are typed', { words: true }], ['a photo is picked (S6)', { photo: true }], ['a form has an unsaved pick (#698)', { pick: true }], ['the tour is on', { tour: true }]]) {
+    const l = life(busy); const ms = l.tick(); l.tick(); const held = l.did.length === 0;
+    Object.keys(busy).forEach((k) => { l.now[k] = false; }); l.tick(); l.tick();
+    t('the reload after a new release still waits while ' + what + ', then the place is saved and it reloads once', held && ms > 0 && ms <= 2000 && l.did.join() === 'place,reload', JSON.stringify({ held, ms, did: l.did }));
+  }
+  t('the reload when the signal comes back asks the same check and keeps the place too (#698)',
+    /function sdkReloadOnSignal\(\)\{[\s\S]*?if\(appBusy\(\)\)\{setTimeout\(go,2000\);return;\}[\s\S]*?placeReload\(\);\s*\}\)\(\);/.test(js));
 
   /* ---- 7. other pages in the app folder ---- */
   w = worker({ './': THIS, 'index.html': THIS }, (u, res) => res('the privacy page'));
