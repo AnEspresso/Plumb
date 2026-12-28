@@ -388,6 +388,35 @@ jobs:
             echo "::warning::scripts/claudeRunFinalMessage.js is not on main yet, so the final message was not read"
           fi
 
+      # The usage ledger (issue #655): one line for this run, with the minutes and the tokens, so weekly use can be read in one
+      # place. Minutes come from the run's own duration, and when it gave none from the time since the run started. Runs the
+      # copy of the script on main (Claude edits this checkout), never fails the job, and the line goes only to the step
+      # summary and a step output, never into a shell command.
+      - name: Write the usage ledger line
+        id: usage
+        if: always()
+        continue-on-error: true
+        env:
+          MAIN_SHA: ${{ steps.start.outputs.main }}
+          USAGE_SOURCE: actions
+          USAGE_STARTED: ${{ steps.start.outputs.t0 }}
+          USAGE_ITEM: ${{ steps.plan.outputs.name }}
+          USAGE_MODEL: ${{ steps.final.outputs.resolved_model }}
+          USAGE_INPUT: ${{ steps.final.outputs.input_tokens }}
+          USAGE_OUTPUT: ${{ steps.final.outputs.output_tokens }}
+          USAGE_CACHE_READ: ${{ steps.final.outputs.cache_read_tokens }}
+          USAGE_CACHE_WRITE: ${{ steps.final.outputs.cache_write_tokens }}
+          USAGE_DURATION_MS: ${{ steps.final.outputs.duration_ms }}
+        run: |
+          set -u
+          if [ -n "$MAIN_SHA" ] && git show "$MAIN_SHA:scripts/lib/usageLedger.js" > "$RUNNER_TEMP/usageLedger.js" \
+             && git show "$MAIN_SHA:scripts/lib/detroitTime.js" > "$RUNNER_TEMP/detroitTime.js" \
+             && git show "$MAIN_SHA:scripts/lib/longRunLedger.js" > "$RUNNER_TEMP/longRunLedger.js"; then
+            node "$RUNNER_TEMP/usageLedger.js" || echo "::warning::could not write the usage ledger line"
+          else
+            echo "::warning::scripts/lib/usageLedger.js is not on main yet, so no usage ledger line was written"
+          fi
+
       - name: Save unfinished work, and say if the run timed out
         id: save
         if: always()
