@@ -1196,18 +1196,22 @@ function persist(){try{if(state.session)state.session.role=normRole(state.sessio
 /* #677 Win 1: the book is redrawn from one place. A save happens in a sheet or on a house page with the book behind it, and
    every save goes through persist(), so persist asks for the redraw and no save has to remember to. Only a change to what the
    book is drawn from (the houses, the decisions log, the example records switch) redraws it: a log line does not. */
-var _bookSeen='',_bookT=0;
+var _bookSeen='',_bookT=0,_bookDue={today:false,cards:false,rest:false};   /* a part of the book is due from a change until it is drawn, by anyone */
+function bookOnScreen(){const ov=document.getElementById('overview');return !!ov&&ov.classList.contains('show')&&!!state.session;}
 function bookChanged(){
   let now='';
   try{now=JSON.stringify([state.projects,state.pkLog,state.showSamples],function(key,v){return typeof v==='string'&&v.length>32&&v.slice(0,11)==='data:image'?'':v;});}
   catch(e){trapError('caught',e&&e.message,'bookChanged.read');}
   if(now&&now===_bookSeen)return;
   _bookSeen=now;
-  if(_bookT)return;   /* one redraw for all the saves of one tap */
-  _bookT=setTimeout(function(){_bookT=0;
-    const ov=document.getElementById('overview');
-    if(!ov||!ov.classList.contains('show')||!state.session)return;   /* showOverview draws it on the way back */
-    try{renderOverview(true);}catch(e){trapError('caught',e&&e.message,'bookChanged.draw');}},0);
+  _bookDue={today:true,cards:true,rest:true};
+  clearTimeout(_bookT);_bookT=0;   /* one redraw for all the saves of one tap */
+  if(bookOnScreen())_bookT=setTimeout(bookCatchUp,0);   /* off screen it stays due: showOverview, backToHouse and houseHome draw it on the way back */
+}
+function bookCatchUp(){
+  _bookT=0;
+  if(!bookOnScreen()||!(_bookDue.today||_bookDue.cards||_bookDue.rest))return;
+  try{renderOverview(true);}catch(e){trapError('caught',e&&e.message,'bookCatchUp');}
 }
 
 /* ════════════════════════════════════════════════════════════════════
@@ -5807,7 +5811,7 @@ function renderIdleSites(){
       <span class="od flex-none">Open ${ICON.arrow}</span></div>`;}).join('')
     :'<div class="empty py-1 px-0">No idle houses \u2014 every house is moving.</div>';}
 function idleSiteGo(pid){closeIdleSites();openHouse(pid);}
-function renderOverview(afterSave){
+function renderOverview(afterSave){   /* afterSave: leave out what the save already drew itself, and ask nothing */
   const _bcOwn=!_bcScope;if(_bcOwn)_bcScope={v:null};   /* one double-booking check for the whole redraw (audit F1) */
   try{
   const who=state.session;
@@ -5819,10 +5823,11 @@ function renderOverview(afterSave){
   const hd=document.querySelector('.ov-builds-hd');if(hd)hd.style.display=projs.length?'':'none';
   const tools=document.querySelector('.ov-houses-tools');if(tools)tools.style.display=projs.length?'':'none';
   const sb=document.getElementById('ovSearch');if(sb)sb.style.display=projs.length>1?'':'none';
-  renderToday();
+  _bookDue.rest=false;
+  if(!afterSave||_bookDue.today)renderToday();
   try{renderOvWeek();}catch(e){}
   renderOvSortRow();
-  renderOvCards();
+  if(!afterSave||_bookDue.cards)renderOvCards();
   setSync(syncStatus);
   toggleDevDot();
   if(!afterSave)try{if(!window._doneAskT)window._doneAskT=setTimeout(function(){window._doneAskT=0;maybeAskDoneHouse();},800);}catch(e){}
@@ -6155,7 +6160,7 @@ function houseHome(){
     document.querySelectorAll('.pmodal-scrim.show,.sheet-scrim.show').forEach(function(el){if(!HOUSE_NAV_SKIP[el.id])el.classList.remove('show');});
     navClear();_bkBack=null;_inbBack=null;
   }finally{_houseHoming=false;}
-  if(onHouseDesk()){exitHouseDesk();try{document.getElementById('overview').classList.add('show');document.getElementById('backBtn').classList.remove('show');}catch(e){}}
+  if(onHouseDesk()){exitHouseDesk();try{document.getElementById('overview').classList.add('show');document.getElementById('backBtn').classList.remove('show');}catch(e){}bookCatchUp();}
   _houseResume=null;
   _houseResumeScroll=String(_housePid)===String(pid);
   nyOpenHouse(pid);
@@ -6260,6 +6265,7 @@ function backToHouse(){
   exitHouseDesk();
   document.getElementById('overview').classList.add('show');
   document.getElementById('backBtn').classList.remove('show');
+  bookCatchUp();
   if(pid)nyOpenHouse(pid);
 }
 function houseGoDesk(view){
@@ -6770,6 +6776,7 @@ function ovFieldTop(){return ovDesk();}
 var _ovLayoutK='';
 function ovLayoutKey(){return (ovFieldTop()?'f':'')+(ovDesk()?'d':'');}
 function renderToday(){
+  _bookDue.today=false;
   const el=document.getElementById('ovToday');if(!el)return;
   _ovLayoutK=ovLayoutKey();
   const typing=document.getElementById('nyQText');
@@ -6998,6 +7005,7 @@ function ovTwinTag(p,all){const st=String((p&&(p.street||p.name))||'').trim().to
   const twins=(all||[]).filter(function(x){return String((x.street||x.name)||'').trim().toLowerCase()===st;});
   return twins.length>1?'#'+String(p.id).slice(-5):'';}
 function renderOvCards(){
+  _bookDue.cards=false;
   const projs=visibleProjects();
   const _once=ovOnce(liveProjects(),offBookProjects());
   const live=_once.live;

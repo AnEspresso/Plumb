@@ -15907,6 +15907,17 @@ await (async function(){
   await after('add a Field Note',async()=>{$("Data.setActive('"+h1+"');openFieldNote();_fieldKind='leak';true");setVal('caption','Drip under the sink');await $('save()');},"state.projects.find(function(x){return x.id==='"+h1+"';}).items.length===1");
   await new Promise(r=>setTimeout(r,500));$("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");
 
+  /* a save on a house page: the book is off screen, and both ways back to the house put it on screen again without showOverview */
+  const onPage=(name,back,n)=>after(name,async()=>{$("openHouse('"+h1+"');houseGoDesk('progress');true");
+    t(name+': the book is off screen while the page is open',!shown('overview'));
+    $("openBk('"+h1+"|'+"+bk+".id)");bookIt(n);await tick();
+    $("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");$(back);
+    t(name+': the book is on screen again, behind the house',shown('overview')&&shown('houseScrim'));},"dayStart("+bk+".start)===dayStart(Date.now()+"+n+"*864e5)");
+  await onPage('move a booking on a house page, then Back','backToHouse()',2);
+  await onPage('move a booking on a house page, then the house name','houseHome()',1);
+  $('closeHouse()');
+  await new Promise(r=>setTimeout(r,500));$("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");
+
   await after('add a budget line',()=>{$("Data.setActive('"+h1+"');openCostLine()");setVal('clLabel','Drywall');setVal('clBudget','4000');$('saveCostLine()');},"costLines(P()).length===1");
 
   /* a packet with every detail filled in, so the book is asking for the builder's sign-off */
