@@ -17,9 +17,12 @@
  *   checks    a check workflow completed on a claude/ branch: once every check on the head commit is done
  *             (or one failed), "Ready to approve" or "Checks failed". A marker comment on the pull request,
  *             written only after the push was accepted, keeps it to one push per commit and verdict.
- *   fix/      a check workflow completed on a fix/ branch (a run outside GitHub): once the checks reach pass or fail, the
- *             coordinator is woken with the pull request number, title and verdict ONLY, once per commit and verdict (the same
- *             marker comments). No phone push unless that wake is refused.
+ *   fix/      a run outside GitHub (#668). A check workflow completed on a fix/ branch: once the checks reach pass or fail, the
+ *             phone is told ("Ready to approve", "Checks passed (draft)" or "Checks failed") and the coordinator is woken with
+ *             the pull request number, title and verdict ONLY, each once per commit and verdict (a marker comment each, so a
+ *             refused one is tried again alone). The sweep adds "Checks never started", "Checks are stuck", "Conflict with
+ *             main" (phone only) and a missed pass or fail. The label hold and an open long run silence none of these, and no
+ *             fix/ push or marker names the branch.
  *   merged    "Claude auto-merge" completed: "Merged" (low) for a claude/ pull request it merged.
  *   sweep     hourly (schedule): "Claude is idle" (the only sender, 20 quiet minutes, see idlePush) and what the paths
  *             above missed. A run end whose notify run did not
@@ -159,6 +162,9 @@ function checkBucket(c) {
   return FAIL_CONCLUSIONS.has(c.conclusion) ? 'fail' : 'pass';
 }
 const checksOf = (runs) => ping.checksVerdict((runs || []).map((c) => ({ bucket: checkBucket(c) })));
+/* When the oldest still-pending check started, and when the newest finished one ended (the sweep's clocks). */
+const pendingSince = (pr, runs) => Math.min(...runs.filter((c) => checkBucket(c) === 'pending').map((c) => ms(c.started_at || pr.createdAt)).filter(Number.isFinite));
+const lastCheckEnd = (runs) => Math.max(...runs.map((c) => ms(c.completed_at)).filter(Number.isFinite));
 
 /* ---------------- GitHub reads (gh without a shell) ---------------- */
 function api(gh, repo) {
@@ -343,6 +349,17 @@ function decideChecks({ pr, verdict }) {
   }
   return { row: 'checks_' + verdict, push: null, wake: null };
 }
+
+/* The two "checks are not moving" pushes, the same words for claude/ and fix/ pull requests (number and title, no branch). */
+const noChecksPush = (pr) => ({ title: 'Checks never started: close and reopen', message: `#${pr.number} has no checks after ${LIMIT.noChecksMin} minutes: ${cut(pr.title, 80)}. Close the pull request and reopen it to start them.`, level: HIGH, click: pr.url, tags: ['warning'] });
+const checksStuckPush = (pr) => ({ title: 'Checks are stuck', message: `#${pr.number} has had a check running over ${LIMIT.checksStuckMin} minutes: ${cut(pr.title, 80)}.`, level: HIGH, click: pr.url, tags: ['hourglass'] });
+/* A green or red fix/ pull request (#668). The claude/ words, except that a green draft is told too (nothing else tells of
+ * one) and does not ask for an approval. */
+function fixChecksPush(pr, verdict) {
+  if (verdict === 'pass' && pr.isDraft) return { title: `Checks passed (draft): ${cut(pr.title, 120)}`, message: `Every check is green on draft #${pr.number}. Mark it ready when you want it.`, level: NORMAL, click: pr.url, tags: ['white_check_mark'] };
+  return decideChecks({ pr, verdict }).push;
+}
+const conflictPush = (pr, todo) => ({ title: `Conflict with main: ${cut(pr.title, 100)}`, message: `#${pr.number} cannot merge until main is merged into it. ${todo}`, level: HIGH, click: pr.url, tags: ['warning'] });
 
 /* Is any other Claude run queued or running? A "Claude issue" run counts only when its gate or Claude job
  * is not skipped (a label that is not `claude` starts a run that skips every job). */
@@ -746,17 +763,45 @@ async function notify(env, deps) {
     await idleCheck(null, { wake: true });
   }
 
-  /* A fix/ pull request: a run outside GitHub reports as soon as it ends, usually before the checks do, so GitHub says when
-   * they finish. The body is number, title and verdict and nothing else: no branch, files, body or summary. Drafts count,
-   * because nothing else reports them. The old ping marker goes with ours, so the box sweep does not ping again. */
-  async function fixChecks(pr, sha) {
+  /* A fix/ pull request (a run outside GitHub, #668). Its alerts skip holdFilter and the label hold: the long-run digest does
+   * not carry these, and a fix/ pull request often wears hold while it still needs Peter. Nothing here names the branch. */
+  const commented = (n, marker) => a.comments(n).some((c) => String(c && c.body || '').includes(marker));
+  const fixComment = (n, text) => {
+    if (!text) return;
+    try { a.comment(n, text); } catch (e) { d.log(`#${n}: sent, but the marker comment could not be written, so it may be sent again`); }
+  };
+  const pushedNote = (marker, row) => `${marker}\nPhone alert sent: ${row}.`;
+  /* One phone push, once per marker, with no coordinator wake (the sweep's stuck and conflict alerts). */
+  async function fixAlert(pr, state, row, push) {
+    const marker = STATE_MARKER(pr.headRefOid, state);
+    if (commented(pr.number, marker)) { d.log(`#${pr.number}: already sent (${row})`); return; }
+    if (await deliver(push, row)) fixComment(pr.number, pushedNote(marker, row));
+  }
+  /* Checks that reached pass or fail: the phone and the coordinator, each once per commit and verdict, each with its own
+   * marker, so whichever was refused is tried again without repeating the other. The wake body is number, title and verdict
+   * and nothing else: no branch, files, body or summary. Drafts count, because nothing else reports them. The old ping marker
+   * goes with the wake marker, so the box sweep does not ping again. In a sweep the wake joins the one batched wake. */
+  async function fixChecks(pr, sha, isLate) {
     const runs = a.checkRuns(sha);
     if (!runs) { d.log(`#${pr.number}: could not read the checks`); res.code = 1; return; }
     const verdict = checksOf(runs);
     if (verdict !== 'pass' && verdict !== 'fail') { d.log(`#${pr.number}: checks ${verdict}, nothing to send yet`); return; }
     const mark = MARKER(sha, verdict);
-    if (a.comments(pr.number).some((c) => String(c && c.body || '').includes(mark))) { d.log(`#${pr.number}: already sent (checks ${verdict})`); return; }
+    const pushMark = STATE_MARKER(sha, `push-${verdict}`);
+    const needPush = !commented(pr.number, pushMark);
+    const needWake = !commented(pr.number, mark);
+    if (!needPush && !needWake) { d.log(`#${pr.number}: already sent (checks ${verdict})`); return; }
+    const row = verdict === 'pass' ? 'ready' : 'checks_failed';
+    const pushed = needPush && await deliver(late(fixChecksPush(pr, verdict), isLate), row);
+    const pushNote = pushed ? pushedNote(pushMark, row) : '';
+    if (!needWake) { fixComment(pr.number, pushNote); return; }
+    const wakeNote = `${mark}\n${ping.MARKER(sha)}\nCoordinator woken (checks ${verdict}).`;
     const body = { number: pr.number, title: cut(pr.title, 200), checks: verdict };
+    if (batching) {
+      fixComment(pr.number, pushNote);
+      pendingWakes.push({ w: { status: verdict === 'pass' ? 'ready' : 'failed', item: `#${pr.number}`, prUrl: pr.url }, body, after: [() => fixComment(pr.number, wakeNote)] });
+      return;
+    }
     const rec = { status: 'checks', item: `#${pr.number}`, body, sent: false };
     res.wakes.push(rec);
     if (dry) { d.log(`wake: checks ${verdict} (would send) ${JSON.stringify(body)}`); return; }
@@ -764,12 +809,13 @@ async function notify(env, deps) {
     if (r && r.ok) {
       rec.sent = true;
       d.log(`wake: checks ${verdict} on #${pr.number} sent to the coordinator (HTTP ${r.code})`);
-      try { a.comment(pr.number, `${mark}\n${ping.MARKER(sha)}\nCoordinator woken (checks ${verdict}).`); } catch (e) { d.log(`#${pr.number}: sent, but the marker comment could not be written, so it may be sent again`); }
+      fixComment(pr.number, [pushNote, wakeNote].filter(Boolean).join('\n'));
       return;
     }
     const why = r && r.code ? 'HTTP ' + r.code : (r && r.why) || 'unknown';
     res.code = 1;
     d.log(`wake: checks ${verdict} on #${pr.number} NOT delivered to the coordinator (${why}); the phone is told and the job turns red`);
+    fixComment(pr.number, pushNote);
     await deliver({ title: `Coordinator wake failed: #${pr.number}`, message: `The checks on #${pr.number} ended (${verdict}) and the coordinator bot was not told (${why}).`, level: HIGH, click: pr.url, tags: ['warning'] }, 'wake_failed');
   }
 
@@ -895,7 +941,7 @@ async function notify(env, deps) {
       const pr = a.prForBranch(branch, 'open');
       if (!pr) { d.log(`${fix ? 'a fix/ branch' : branch}: no open pull request; nothing to report`); return res; }
       if (pr.headRefOid !== sha) { d.log(`#${pr.number}: these checks are for an older commit; nothing to report`); return res; }
-      if (fix) await fixChecks(pr, sha);
+      if (fix) await fixChecks(pr, sha, false);
       else await checksFor(pr, sha, false);
     }
   } else if (event === 'schedule' || mode === 'sweep' || mode === 'sweep-dry') {
@@ -952,12 +998,11 @@ async function notify(env, deps) {
       if (!runs) continue;
       const verdict = checksOf(runs);
       if (verdict === 'none') {
-        if (crossed(ms(pr.createdAt) + LIMIT.noChecksMin * MIN)) await act({ row: 'no_checks', push: { title: 'Checks never started: close and reopen', message: `#${pr.number} has no checks after ${LIMIT.noChecksMin} minutes: ${cut(pr.title, 80)}. Close the pull request and reopen it to start them.`, level: HIGH, click: pr.url, tags: ['warning'] } }, false);
+        if (crossed(ms(pr.createdAt) + LIMIT.noChecksMin * MIN)) await act({ row: 'no_checks', push: noChecksPush(pr) }, false);
       } else if (verdict === 'pending') {
-        const first = Math.min(...runs.filter((c) => checkBucket(c) === 'pending').map((c) => ms(c.started_at || pr.createdAt)).filter(Number.isFinite));
-        if (crossed(first + LIMIT.checksStuckMin * MIN)) await act({ row: 'checks_stuck', push: { title: 'Checks are stuck', message: `#${pr.number} has had a check running over ${LIMIT.checksStuckMin} minutes: ${cut(pr.title, 80)}.`, level: HIGH, click: pr.url, tags: ['hourglass'] } }, false);
+        if (crossed(pendingSince(pr, runs) + LIMIT.checksStuckMin * MIN)) await act({ row: 'checks_stuck', push: checksStuckPush(pr) }, false);
       } else {
-        const last = Math.max(...runs.map((c) => ms(c.completed_at)).filter(Number.isFinite));
+        const last = lastCheckEnd(runs);
         if (crossed(last + LIMIT.settleMin * MIN)) await marked(pr, MARKER(pr.headRefOid, verdict), decideChecks({ pr, verdict }), true);
         // A ready pull request still waiting on Peter: a reminder 2 hours after it turned green, then every 4 hours.
         // Stateless: the reminder times are fixed from the moment it turned green, and each is sent when it falls
@@ -981,7 +1026,7 @@ async function notify(env, deps) {
     for (const pr of (prs || []).filter((p) => /^claude\//.test(p.headRefName || '') && SHA_OK.test(p.headRefOid || '') && !hasLabel(p, 'hold'))) {
       if (pr.mergeable === 'CONFLICTING') {
         // The coordinator is woken too (status conflict), so it starts the rebuild run. 12/16: #285 went conflicting and nobody knew.
-        await marked(pr, STATE_MARKER(pr.headRefOid, 'conflicting'), { row: 'conflict', push: { title: `Conflict with main: ${cut(pr.title, 100)}`, message: `#${pr.number} cannot merge until main is merged into it. Start a Claude run to merge origin/main into ${pr.headRefName}.`, level: HIGH, click: pr.url, tags: ['warning'] }, wake: wake('conflict', { item: ping.itemName(pr.headRefName), prUrl: pr.url, checks: 'none' }) }, false);
+        await marked(pr, STATE_MARKER(pr.headRefOid, 'conflicting'), { row: 'conflict', push: conflictPush(pr, `Start a Claude run to merge origin/main into ${pr.headRefName}.`), wake: wake('conflict', { item: ping.itemName(pr.headRefName), prUrl: pr.url, checks: 'none' }) }, false);
         continue;
       }
       const cmp = a.compare(pr.headRefOid);
@@ -989,6 +1034,21 @@ async function notify(env, deps) {
       if (behind > 0) {
         await marked(pr, STATE_MARKER(pr.headRefOid, 'behind'), { row: 'behind', push: { title: `Behind main: ${cut(pr.title, 100)}`, message: `#${pr.number} is ${plural(behind, 'commit', 'commits')} behind main. It can still merge if nothing conflicts; merge main into it if you want it current.`, level: NORMAL, click: pr.url, tags: ['information_source'] }, wake: null }, false);
       }
+    }
+    // Open fix/ pull requests (#668): the same stuck, missed and conflict limits, hold or not (see fixAlert and fixChecks).
+    for (const pr of (prs || []).filter((p) => /^fix\//.test(p.headRefName || '') && SHA_OK.test(p.headRefOid || ''))) {
+      const runs = a.checkRuns(pr.headRefOid);
+      if (runs) {
+        const verdict = checksOf(runs);
+        if (verdict === 'none') {
+          if (crossed(ms(pr.createdAt) + LIMIT.noChecksMin * MIN)) await fixAlert(pr, 'no_checks', 'no_checks', noChecksPush(pr));
+        } else if (verdict === 'pending') {
+          if (crossed(pendingSince(pr, runs) + LIMIT.checksStuckMin * MIN)) await fixAlert(pr, 'checks_stuck', 'checks_stuck', checksStuckPush(pr));
+        } else if (crossed(lastCheckEnd(runs) + LIMIT.settleMin * MIN)) {
+          await fixChecks(pr, pr.headRefOid, true);
+        }
+      }
+      if (pr.mergeable === 'CONFLICTING') await fixAlert(pr, 'conflicting', 'conflict', conflictPush(pr, 'Start a run to merge origin/main into its branch.'));
     }
     // The idle wake (a webhook, not a phone push): something waits on the coordinator and nothing runs.
     await idleCheck(null, { wake: true });
