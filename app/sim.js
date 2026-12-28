@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.743.0 - Terms and Privacy Policy dated January 1';
+const SIM_VERSION='2.744.0 - Tapping a selection alert now opens it';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -13227,6 +13227,10 @@ await (async function(){
   t('C9 a packet question, OK or date change names the booking',J("noticeTarget('pkq:b7:1700000000000')").kind==='bk'&&J("noticeTarget('pkok:b7:1')").id==='b7'&&J("noticeTarget('pkchg:b7:1')").lead==='change');
   t('C9 a voided payment, a flag and a change order check open Money',['pmv:p1','flag:fl_1','pcheck:p2:co9:2'].every(k=>J("noticeTarget('"+k+"')").kind==='money'));
   t('C9 a report or a test push opens nothing new',J("noticeTarget('report:u_fb1')")===null&&J("noticeTarget('plumb-test')")===null&&J("noticeTarget('')")===null);
+  /* the homeowner selection alerts (functions/lib/push.js selNotice): sel:<site>:<sel>:ok or :ask, and sel:<site>:group */
+  t('C9 a single selection key names the house and the selection',['ok','ask'].every(k=>JSON.stringify(J("noticeTarget('sel:p2:3:"+k+"')"))==='{"kind":"sel","site":"p2","id":"3"}'));
+  t('C9 a grouped selection key names the house and its selections',JSON.stringify(J("noticeTarget('sel:p2:group')"))==='{"kind":"sels","site":"p2"}');
+  t('C9 a selection key with no selection opens nothing new',J("noticeTarget('sel:p2')")===null&&J("noticeTarget('sel:')")===null);
   const reset=()=>{$("document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});var cv=document.getElementById('clientview');if(cv)cv.classList.remove('show');true");};
   /* builder */
   reset();asBuilder();
@@ -13272,6 +13276,26 @@ await (async function(){
   reset();
   const r8=$("noticeRoute({key:'inv:inv_p2_1:void',site:'p1'})");
   t('C9 homeowner: a notice for another house opens nothing',r8==='',r8);
+  /* homeowner selection alerts */
+  const selId=$("String((state.projects.find(function(x){return x.id==='p2';}).selections||[])[0].id)");
+  const onSel=()=>open('clientview')&&$("clientTab")==='specs'&&$("_clientMoneyOpen")===false;
+  for(const end of ['ok','ask']){
+    reset();asClient('p2');
+    const rs=$("noticeRoute({key:'sel:p2:"+selId+":"+end+"',site:'p2'})");
+    t('C9 homeowner: a one selection alert ('+end+') opens that selection',rs==='sel'&&onSel()&&$("_clientFocusSel")===selId&&!!(el('clsel-'+selId)||el('cldec-'+selId)),rs);}
+  reset();asClient('p2');
+  const rg=$("noticeRoute({key:'sel:p2:group',site:'p2'})");
+  t('C9 homeowner: a grouped alert opens their selections list',rg==='sels'&&onSel()&&$("_clientFocusSel")===null,rg);
+  reset();asClient('p2');
+  const rk=$("noticeRoute({key:'sel:p2:group'})");
+  t('C9 homeowner: with no house in the notice, the house in the selection key is used',rk==='sels'&&onSel(),rk);
+  reset();asClient('p2');
+  const rn=$("noticeRoute({key:'sel:p2:999999:ok',site:'p2'})");
+  t('C9 homeowner: a selection that is not on the phone opens the house only',rn==='house'&&open('clientview')&&$("clientTab")==='home',rn);
+  reset();asClient('p2');
+  t('C9 homeowner: a selection alert for another house opens nothing',$("noticeRoute({key:'sel:p1:group',site:'p1'})")===''&&!open('clientview'));
+  reset();asBuilder();
+  t('C9 builder: a homeowner selection alert opens nothing',$("noticeRoute({key:'sel:p2:group',site:'p2'})")===''&&!open('clientview'));
   reset();asBuilder();
   /* a new window opened by the tap carries the notice in its address; the app reads it once and cleans the address */
   $("history.replaceState(null,'','/?nk='+encodeURIComponent('inv:inv_p2_1:void')+'&ns=p2');true");
