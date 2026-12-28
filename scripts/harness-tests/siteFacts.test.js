@@ -162,6 +162,16 @@ t('the Terms give the same days a closed account\'s houses stay readable', keep 
 t('the Terms keep fees already owed alive after the end', T.includes('Sections 4, 8 (for amounts already owed), and 10 through 14 survive termination.'));
 t('a closed account\'s codes and links are shut on the server, as the Privacy Policy says', /await shutDoors\(/.test(read('functions/lib/houseRetire.js')) && /every crew link for those houses stops opening/.test(P));
 
+/* ── N6 (#633): the wording Counsel approved. The DBA name is not filed, and the support and setup lines gave Buildertrend less than its own site does ── */
+const dba = (w) => /doing business as/i.test(w);
+t('the Terms claim no "doing business as" name, none is filed', !dba(T) && /SitePlumb LLC \("SitePlumb", "we", "us"\)/.test(T));
+t('that rule catches the line the Terms had', dba('a contract between you and SitePlumb LLC, doing business as SitePlumb'));
+t('the Terms say what a disputed charge does, right after a failed payment', /<p><b>If a payment fails,<\/b>[^\n]*<\/p>\s*<p><b>If a charge is disputed,<\/b> we may pause or end the plan \(putting non-free houses in read-only mode\) while the dispute is reviewed, and you remain responsible for any amounts owed\.<\/p>/.test(TERMS));
+t('the Privacy Policy says the schedule sends the city name, the word in docs/voice.md', /the schedule sends each house's city name/.test(P) && !/\bthe calendar\b/i.test(P));
+const theirs = (head) => (new RegExp('<th scope="row">' + head + '</th>.*?<td data-r="Buildertrend">([^<]*)</td>').exec(SWITCH) || [])[1];
+t('the switch page gives Buildertrend its phone, chat and email support', theirs('Support') === 'Phone, chat and email support, training; account manager on higher plans', theirs('Support'));
+t('the switch page says most Buildertrend builders start within a few days', theirs('Setup') === 'Guided onboarding, about 12 weeks (most builders start within a few days)', theirs('Setup'));
+
 /* ── one price, one set of pages ── */
 const price = (/The price is (\$\d+) a month per company/.exec(read('app/terms.html')) || [])[1];
 PAGES.forEach((f) => { const wrong = [...words(read(f)).matchAll(/(\$\d+)(?=\s*(?:a month|\/month))/g)].filter((m) => m[1] !== price); t(f + ': any monthly price is the one in the Terms (' + price + ')', !!price && !wrong.length, wrong.map((m) => m[0]).join(' ')); });
