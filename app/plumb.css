@@ -2630,8 +2630,6 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
 #overview .ov-card .ov-dec .ov-w{font-size:var(--t-xs);font-weight:500;color:var(--ink-3);margin-top:3px;}
 #overview .ov-card .ov-dec.more{display:grid;align-items:center;color:var(--oak-ink);font-weight:700;font-size:var(--t-md);}
 #overview .ov-card .ov-dec.more::after{grid-row:1;}
-#overview .ov-more{display:flex;align-items:center;justify-content:flex-start;text-align:left;width:100%;min-height:56px;margin-top:4px;padding:0 16px;background:#fff;border:1px solid var(--line);border-radius:14px;font-size:var(--t-md);font-weight:700;color:var(--ink);}
-#overview .ov-more span{color:var(--oak-ink);margin-left:.3em;}
 /* Field Notes bar: 64px dark bar, line camera, both lines kept */
 #overview .ov-capture{padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--paper);}
 #overview .ov-capture .ov-field{height:auto;min-height:64px;padding:8px 18px;gap:14px;border-radius:14px;background:var(--ink);color:#fff;}
