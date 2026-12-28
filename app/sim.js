@@ -30,7 +30,7 @@ function t(name,cond,detail){
 }
 
 /* boot(store, opt): store is what the phone already has saved (localStorage, key to text), so a fresh page opened with the last
-   page's storage is the app closed by the phone and opened again. opt.sw(w) gives the page its own service worker stand-in and
+   page's storage is the app closed by the phone and opened again. opt.device(w) makes the page a phone. opt.sw(w) gives the page its own service worker stand-in and
    opt.virtualConsole its own console (S6: the update check counts reloads through it). */
 function boot(store,opt){
   opt=opt||{};
@@ -42,6 +42,7 @@ function boot(store,opt){
         w.matchMedia=q=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
         w.navigator.serviceWorker=opt.sw?opt.sw(w):{register:()=>Promise.resolve({}),getRegistration:()=>Promise.resolve(null),addEventListener(){}};
         w.scrollTo=()=>{};
+        if(opt.device)opt.device(w);   /* a block that needs a real phone (user agent, touch screen) sets it before the app code runs */
         w.__thrown=[];
         w.addEventListener('error',e=>{w.__thrown.push(String(e.message||e.error));});
       }},opt.virtualConsole?{virtualConsole:opt.virtualConsole}:{}));
@@ -68,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.744.0 - Tapping a selection alert now opens it';
+const SIM_VERSION='2.748.0 - New bookings, selections and costs start blank';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -410,15 +411,19 @@ const E=JSON.parse($(`JSON.stringify((function(){localStorage.setItem('plumb.err
 t('2.490.0: each error line names the account it happened under',E.tag==='uOwner12',JSON.stringify(E));
 t('2.490.0: the owner does not see the team account\'s Cloud read blocked lines, but keeps their own',E.owner.indexOf('owner line')>=0&&E.owner.indexOf('Cloud read blocked (site records)')<0&&E.team.indexOf('Cloud read blocked (site records)')>=0&&E.team.indexOf('owner line')<0,JSON.stringify(E));
 t('2.490.0: Clear on one account keeps the other account\'s lines',E.after.indexOf('owner line')>=0,JSON.stringify(E.after));
-// (2) Needs you says what it hides
+// (2) Needs you lists every house: the ones waiting first, the quiet ones last, none hidden (#677 Win 1)
 const O=JSON.parse($(`JSON.stringify((function(){state.session={role:'builder',name:'Peter',rpRole:'owner',owner:true,auth:{uid:'uOwner123x'}};
-  state.projects=[1,2,3,4,5].map(function(i){return {id:'nq'+i,street:i+' Quiet Ln',items:[],bookings:[],selections:[],logs:[],payments:[],subs:[],docs:[],permits:[],inspections:{},stageDone:{}};});
-  _ovSort='attn';renderOvCards();var el=document.querySelector('#ovCards .ov-more');var a={txt:el?el.textContent:'',cards:document.querySelectorAll('#ovCards .ov-card:not(.allh)').length};
-  if(el)el.click();var b={sort:_ovSort,cards:document.querySelectorAll('#ovCards .ov-card:not(.allh)').length,more:!!document.querySelector('#ovCards .ov-more')};return {a:a,b:b};})())`));
-t('2.490.0: Needs you says how many houses it leaves out and why',/^\d+ more houses? (has|have) nothing waiting · Show all$/.test(O.a.txt)&&parseInt(O.a.txt,10)===5-O.a.cards,JSON.stringify(O.a));
-t('2.490.0: Show all lists every house (A–Z) and the line goes away',O.b.sort==='az'&&O.b.cards===5&&!O.b.more,JSON.stringify(O.b));
-t('2.490.0: one house hidden reads in the singular',$("ovHiddenLine(1)")==='1 more house has nothing waiting \u00b7 Show all');
-/* 2.502.0: Find a street looks at every house, including all-clear ones the Needs you sort hid */
+  var mk=function(id,street,more){return Object.assign({id:id,street:street,items:[],bookings:[],selections:[],logs:[],payments:[],subs:[],docs:[],permits:[],inspections:{},stageDone:{}},more||{});};
+  state.projects=[1,2,3,4,5].map(function(i){return mk('nq'+i,i+' Quiet Ln');});
+  var names=function(){return [].map.call(document.querySelectorAll('#ovCards .ov-card:not(.allh) .st'),function(e){return e.textContent;});};
+  _ovSort='attn';renderOvCards();var quiet={names:names(),text:document.getElementById('ovCards').textContent};
+  state.projects.push(mk('nqw','9 Busy St',{items:[{id:1,issue:true,status:'open',t:1,cap:'Punch left'}]}),mk('nqd','3 Done Ct',{doneAt:1}));
+  renderOvCards();var mixed={names:names(),heads:[].map.call(document.querySelectorAll('#ovCards .sec h2'),function(e){return e.textContent;})};
+  return {quiet:quiet,mixed:mixed};})())`));
+t('Needs you shows every quiet house by name, with no line saying some are left out',O.quiet.names.length===5&&!/nothing waiting|Show all|All clear\./.test(O.quiet.text),JSON.stringify(O.quiet));
+t('Needs you puts the house that is waiting first and the quiet houses after it',O.mixed.names[0]==='9 Busy St'&&O.mixed.names.length===7,JSON.stringify(O.mixed.names));
+t('Needs you keeps a finished house on the book, last, under Finished',O.mixed.names[6]==='3 Done Ct'&&O.mixed.heads.indexOf('Finished')>=0,JSON.stringify(O.mixed));
+/* 2.502.0: Find a street looks at every house */
 {
 $("window.__oSt={s:state.session,p:state.projects,srt:_ovSort,q:(document.getElementById('ovSearch')||{}).value};true");
 const ST=JSON.parse($(`JSON.stringify((function(){
@@ -426,16 +431,13 @@ const ST=JSON.parse($(`JSON.stringify((function(){
   var quiet={id:'qcot',street:'7 Cottage Ln',items:[],bookings:[],selections:[],logs:[],payments:[],subs:[],docs:[],permits:[],inspections:{},stageDone:{}};
   var wait={id:'qwait',street:'1 Busy St',items:[{id:1,issue:true,status:'open',t:1,cap:'Punch left'}],bookings:[],selections:[],logs:[],payments:[],subs:[],docs:[],permits:[],inspections:{},stageDone:{}};
   state.projects=[quiet,wait];
-  var sb=document.getElementById('ovSearch');if(sb)sb.value='';
+  var sb=document.getElementById('ovSearch');if(sb)sb.value='7 Cottage Ln';
   _ovSort='attn';renderOvCards();
-  var hid=[].map.call(document.querySelectorAll('#ovCards .ov-card:not(.allh) .st'),function(e){return e.textContent;});
-  if(sb)sb.value='7 Cottage Ln';renderOvCards();
   var found=[].map.call(document.querySelectorAll('#ovCards .ov-card:not(.allh) .st'),function(e){return e.textContent;});
   var empty=!!document.querySelector('#ovCards .empty')&&((document.querySelector('#ovCards .empty')||{}).textContent||'').indexOf('No house matches')>=0;
-  return {hid:hid,found:found,empty:empty,html:document.getElementById('ovCards').textContent};
+  return {found:found,empty:empty,html:document.getElementById('ovCards').textContent};
 })())`));
-t('2.502.0: Needs you without a search hides an all-clear 7 Cottage Ln',ST.hid.indexOf('7 Cottage Ln')<0&&ST.hid.indexOf('1 Busy St')>=0,JSON.stringify(ST.hid));
-t('2.502.0: typing 7 Cottage Ln in Find a street shows that all-clear house on Needs you',ST.found.indexOf('7 Cottage Ln')>=0&&!ST.empty,JSON.stringify({found:ST.found,empty:ST.empty,html:(ST.html||'').slice(0,200)}));
+t('2.502.0: typing 7 Cottage Ln in Find a street shows that house alone on Needs you',ST.found.join()==='7 Cottage Ln'&&!ST.empty,JSON.stringify({found:ST.found,empty:ST.empty,html:(ST.html||'').slice(0,200)}));
 $("(function(){var o=__oSt;state.session=o.s;state.projects=o.p;_ovSort=o.srt;var sb=document.getElementById('ovSearch');if(sb)sb.value=o.q||'';delete window.__oSt;return true;})()");
 }
 // (3) sign-in after another account: no auth-change reload races the form
@@ -551,6 +553,7 @@ t('empty start clears window',$("stageWindow(state.projects[0],'framing')")===nu
 S('selections');
 asBuilder();$("state.activeId='p1'");
 const selN0=$("state.projects[0].selections.length");
+$('openAddSel()');
 setVal('selCat','Windows');setVal('selItem','Sim skylight — fixed');setVal('selNote','');setVal('selStatus','selected');setVal('selPrice','850');
 try{setVal('selRoomSel','Whole House');}catch(e){}
 $('saveSel()');
@@ -1369,7 +1372,7 @@ t('actual logged via modal', RR.spent===32500&&RR.remaining===1500&&!RR.over, JS
 // picking a roster sub straight from the menu
 $('openCostActual(null,'+JSON.stringify(rid)+')');
 const firstSub=JSON.parse($("JSON.stringify([...document.getElementById('caPayeeSel').options].map(o=>o.value).filter(v=>v&&v!=='__other'&&v!=='__new'))"))[0];
-setVal('caAmount','100');$("document.getElementById('caPayeeSel').value="+JSON.stringify(firstSub));
+setVal('caAmount','100');$("setCaKind('committed')");$("document.getElementById('caPayeeSel').value="+JSON.stringify(firstSub));
 $('saveCostActual()');
 t('roster payee saved from menu', $("costActuals(P()).slice(-1)[0].payee")===firstSub, firstSub);
 $("Data.removeCost(costActuals(P()).slice(-1)[0].id)");
@@ -1379,7 +1382,7 @@ const nSubs0=$("P().subs.length");
 $("document.getElementById('caPayeeSel').value='__new'");$('caPayeeChange()');
 promptOK('Summit Roofing Co');
 t('new sub created and selected', $("P().subs.length")===nSubs0+1&&$("document.getElementById('caPayeeSel').value")==='Summit Roofing Co');
-setVal('caAmount','75');$('saveCostActual()');
+setVal('caAmount','75');$("setCaKind('committed')");$('saveCostActual()');
 t('cost saved against the new sub', $("costActuals(P()).slice(-1)[0].payee")==='Summit Roofing Co');
 $("Data.removeCost(costActuals(P()).slice(-1)[0].id)");
 $("state.projects[1].subs=state.projects[1].subs.filter(s=>s.name!=='Summit Roofing Co')");
@@ -2085,7 +2088,7 @@ t('desktop split at 900, the one desktop threshold', SRC.indexOf('@media(min-wid
 t('field notes three taps', SRC.indexOf('function openFieldNote')>=0&&SRC.indexOf('FIELD_KINDS')>=0&&SRC.indexOf("saveBtn').textContent='Send'")>=0);
 t('field label meanings tap i', SRC.indexOf('toggleFieldHint')>=0&&SRC.indexOf('fieldKindHint')>=0);
 t('visual pass clay is not a label', SRC.indexOf('.tag.ho')>=0&&SRC.indexOf('.pkt-ho{')>=0&&SRC.indexOf('toggle.on{background:var(--ink)')>=0);
-t('desk file-to after send', SRC.indexOf('function openFileTo')>=0&&SRC.indexOf('fileToScrim')>=0&&SRC.indexOf('saveFileTo')>=0);
+t('#678 a Field Note is filed to a crew inside the note or on the saved note, never on a sheet after Send', el('sheet').contains(el('fnCrewRow'))&&el('recScrim').contains(el('recCrew'))&&!/Which packet\?|fileToScrim/.test(SRC.replace(/\/\*[\s\S]*?\*\//g,'')));
 t('sub hat is not overwritten', SRC.indexOf("have==='sub'")>=0&&SRC.indexOf('function applyLiveRole')>=0);
 t('new walkthrough is five spots', SRC.indexOf("Glad you")>=0&&SRC.indexOf('function startTeamTour')>=0&&SRC.indexOf('function tourPlayCues')>=0);
 t('walk is QA-only', SRC.indexOf('function walkAllowed')>=0&&SRC.indexOf('if(!walkAllowed())return')>=0);
@@ -2118,8 +2121,7 @@ t('Team pill stays on for roles', SRC.indexOf("peopleMode==='team'||peopleMode==
 t('role list uses a short line', SRC.indexOf('Everything except invoices')>=0&&SRC.indexOf('function roleSummary')>=0);
 t('sheet contract exists', SRC.indexOf('function sheetContract')>=0&&SRC.indexOf('function sheetCensusText')>=0&&SRC.indexOf('devRunCensus')>=0);
 t('sheet contract ignores picker pills', SRC.split('function sheetContract')[1].slice(0,1200).indexOf('ov-sortpill')>=0&&SRC.split('function sheetContract')[1].slice(0,1200).indexOf('actionBlacks')>=0);
-t('second house sheet is short', SRC.indexOf('function afterHouseAdded')>=0&&SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf("if(first)")>=0&&SRC.indexOf('Open this house')>=0);
-t('adding a house opens that house', SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf("openHouse(")>=0&&SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf("openSiteFromOverview")<0&&SRC.split('function afterHouseAdded')[1].split('function openStart')[0].indexOf('showOverview()')>=0);
+/* #677 Win 1: what a new house shows is checked on the screen, in the 'the book after every save' block below. */
 /* M1 (Visual Wave 2): the old four-tab house view is no builder's front door. Only the house pages (houseGoDesk) and openHouse (the crew and homeowner fallback) may call it, so a new caller fails here. */
 const _m1Callers=(function(){const re=/function\s+(\w+)\s*\(/g;let m;const at=[];while((m=re.exec(SRC)))at.push({n:m[1],i:m.index});
   const out=[];let k=-1;while((k=SRC.indexOf('openSiteFromOverview(',k+1))>=0){const f=at.filter(a=>a.i<k).pop();out.push(f?f.n:'?');}return out.sort().join();})();
@@ -2616,6 +2618,7 @@ S('payee memory, labels, one-tap deposit');
 $("state.projects[0].costs.push({rt:'actual',id:'zzhist',lineId:'',kind:'spent',amount:5,payee:'One Off Vendor',t:Date.now()})");
 $('openCostActual()');
 t('picker remembers every payee the site has paid', $("document.getElementById('caPayeeSel').innerHTML").indexOf('One Off Vendor')>=0);
+$("setCaKind('committed')");
 t('Contracted asks who the contract is with', $("document.getElementById('caPayeeLab').textContent")==='Contract with');
 $("setCaKind('spent')");
 t('Paid asks who you paid', $("document.getElementById('caPayeeLab').textContent")==='Paid to');
@@ -4458,8 +4461,8 @@ t('start sheet says Add a house', $("String(renderStart)").indexOf("Add a house"
 t('scrim census is pinned', (function(){
   const ids=[];
   SRC.replace(/id="([^"]*Scrim)"/g,function(_,id){if(ids.indexOf(id)<0)ids.push(id);});
-  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim. 2.599.0: +1, qbScrim. 2.621.0: +1, binScrim (F4 Recently deleted). #461: +1, finScrim (a crew says I finished this). #515: +1, csvScrim (crews or a budget from a spreadsheet) */
-  return ids.length===78&&ids.indexOf('csvScrim')>=0&&ids.indexOf('finScrim')>=0&&ids.indexOf('binScrim')>=0&&leave.every(function(id){return ids.indexOf(id)>=0;});
+  const leave=['legalDocScrim','guestScrim'];   /* 2.586.0: +3, the billing sheets phScrim, ceScrim, flScrim. 2.587.0: +4, bpScrim, bsScrim, bhScrim, bfScrim. 2.599.0: +1, qbScrim. 2.621.0: +1, binScrim (F4 Recently deleted). #461: +1, finScrim (a crew says I finished this). #515: +1, csvScrim (crews or a budget from a spreadsheet). #678: -1, fileToScrim (Which packet, after every Field Note) */
+  return ids.length===77&&ids.indexOf('fileToScrim')<0&&ids.indexOf('csvScrim')>=0&&ids.indexOf('finScrim')>=0&&ids.indexOf('binScrim')>=0&&leave.every(function(id){return ids.indexOf(id)>=0;});
 })());
 t('chips center their label', SRC.indexOf('justify-content:center')>=0&&SRC.indexOf('#fieldKindChips .chip')>=0);
 t('pickers say house not site', SRC.indexOf("title:'Which house?'")>=0&&SRC.indexOf("title:'Which site?'")<0);
@@ -6924,7 +6927,7 @@ await (async function(){
   const dec1=srvItems();
   t('decision with a photo reaches the server as sites/{site}/items/{id} with its photoId (real SDK refuses undefined)',dec1.length===1&&dec1[0].photoId==='phTESTDEC1'&&dec1[0].fk==='decision',JSON.stringify(dec1));
   const decId=J("state.projects.find(function(x){return x.id==='pdel';}).items[0].id");
-  $2(`(function(){openFileTo(${decId});pickFileTrade('plumb');saveFileTo();return true;})()`);await sleep(1500);await settle();
+  $2(`(function(){openRecord(${decId});document.getElementById('recCrew').value='Plumbing';saveRecord();renderOvCards();return true;})()`);await sleep(1500);await settle();
   const dec2=srvItems();
   t('filing the decision to a trade (history added) still reaches the server',dec2.length===1&&dec2[0].issue===true&&dec2[0].crew==='Plumbing',JSON.stringify(dec2));
   t('the decision shows on the book list while it exists',cardsTxt().indexOf('Check BPs? Lol')>=0);
@@ -7224,7 +7227,7 @@ await (async function(){
   t('every invoice on the server carries totalC and each line amountC beside the old fields',SV.invAllTwin&&SV.ninv>0,JSON.stringify([SV.ninv,SV.invAllTwin]));
   t('cents twins on a selection live on selm only: sel carries none, selm carries them',SV.selTwins.length===0&&SV.selmTwins.length>0,JSON.stringify([SV.selTwins,SV.selmTwins]));
   /* a credit is chosen, never typed */
-  $2("openAddSel();document.getElementById('selItem').value='Credit test';document.getElementById('selPrice').value='-800';true");
+  $2("openAddSel();document.getElementById('selCat').value='Paint';document.getElementById('selItem').value='Credit test';document.getElementById('selPrice').value='-800';true");
   const nsel=J("P().selections.length");$2(TOAST_ON);$2("saveSel();true");const tneg=JSON.parse($2(TOAST_OFF));
   t('a typed minus on a selection price is refused: nothing saved, "pick credit" says so',J("P().selections.length")===nsel&&/Pick credit/.test(tneg[0]||''),JSON.stringify(tneg));
   $2("setSelPriceKind(true);document.getElementById('selPrice').value='800';saveSel();true");
@@ -10843,10 +10846,10 @@ await (async function(){
     {ids:['invAdjAmt'],name:'invoice: Add credit',go:"var v=P().invoices.find(function(x){return x.no==='INV-001';});openInvoiceDetail(P().id,v.id,'builder');__m2.set('invAdjAmt','25');__m2.twice('#infoBody','Add credit')",k:'iitems'},
     {ids:['payAmount'],name:'Payments: Add payment',go:"openPayments();__m2.set('payLabel','Deposit');__m2.set('payAmount','100');var r=__m2.twice('#payScrim','Add payment');closePayments();r",k:'pay'},
     {ids:['bpAmount'],name:'Billing payments tab: Add payment',go:"openBilling('payments');__m2.set('bpAmount','100');var r=__m2.twice('#invScrim','Add payment');closeInvoices();r",k:'pay'},
-    {ids:['caAmount'],name:'Log a cost: Save',go:"openCostActual(null,costLines(P())[0].id);__m2.set('caAmount','250');__m2.twice('#costActualScrim','Save')",k:'cost'},
+    {ids:['caAmount'],name:'Log a cost: Save',go:"openCostActual(null,costLines(P())[0].id);setCaKind('committed');__m2.set('caAmount','250');__m2.twice('#costActualScrim','Save')",k:'cost'},
     {ids:['clBudget','clExpect'],name:'Add a budget line: Save',go:"openCostLine();__m2.set('clLabel','Break-it line');__m2.set('clBudget','1000');__m2.set('clExpect','');__m2.twice('#costLineScrim','Save')",k:'cost'},
     {ids:['bgtQaBudget'],name:'desktop budget quick add: Add',go:"Object.defineProperty(window,'innerWidth',{value:1200,configurable:true});openBudget();__m2.set('bgtQaName','Break-it quick');__m2.set('bgtQaBudget','700');var r=__m2.twice('#budgetScrim','Add');Object.defineProperty(window,'innerWidth',{value:390,configurable:true});closeBudget();r",k:'cost'},
-    {ids:['selPrice','selAllow','selCost'],name:'new selection: Add',go:"openAddSel();__m2.set('selItem','Break-it faucet');__m2.set('selPrice','450');var r=__m2.twice('#selScrim','Add');closeAddSel();r",k:'sel'},
+    {ids:['selPrice','selAllow','selCost'],name:'new selection: Add',go:"openAddSel('Plumbing Fixtures');__m2.set('selItem','Break-it faucet');__m2.set('selPrice','450');var r=__m2.twice('#selScrim','Add');closeAddSel();r",k:'sel'},
     {ids:['dwAmt'],name:'payment stage: Add stage',go:"openDraws();drawNew();__m2.set('dwTitle','Break-it stage');__m2.set('dwAmt','5000');__m2.twice('#infoBody','Add stage')",k:'draws'},
     {ids:['invExAmount'],name:'new invoice: Send invoice',go:"moneyNewInvoice();__m2.set('invExLabel','Break-it extra');__m2.set('invExAmount','100');var r=__m2.twice('#invScrim','Send invoice');closeInvoices();r",k:'inv'}];
   const ADDS={ids:['caAddAmt'],name:'contract: Add to contract'};const CONTRACT={ids:['dwContract'],name:'Save contract total'};
@@ -13992,7 +13995,7 @@ await (async function(){
   try{
     /* (a) Field Notes Punch keeps the room, the trade, Done when, and up to 3 photos */
     await wait(420);   /* #461: an earlier section's closed sheet clears itself 350ms later; on a fast machine that landed here and turned Field Notes off mid-check */
-    $("document.getElementById('fileToScrim').classList.remove('show');resetSheet();true");
+    $("resetSheet();true");
     $("openFieldNote()");await wait(60);
     t('#456 Field Notes: before Punch is picked the room, trade and Done when rows stay hidden',$("(function(){var d=function(i){var e=document.getElementById(i);return !e||e.hidden||e.style.display==='none';};return d('areaChips')&&d('crewSelect')&&d('punchCap');})()"));
     $("pickFieldKind('punch')");
@@ -14004,18 +14007,20 @@ await (async function(){
     $("pendingPhotoId='phN1'");
     $("punchPhotoAdd('phN2')");$("punchPhotoAdd('phN3')");$("punchPhotoAdd('phN4')");
     t('#456 Field Notes: a Punch holds at most 3 photos',$("punchPhotoIds().length")===3&&$("punchPhotoIds().join(',')")==='phN1,phN2,phN3',$("punchPhotoIds().join(',')"));
+    const sheets=()=>$("[].map.call(document.querySelectorAll('.pmodal-scrim.show'),function(x){return x.id;}).join()");   /* an earlier section can leave one open */
+    const sheets0=sheets();
     await $("save()");await wait(420);   /* the sheet clears itself 350ms after it closes */
     const pn=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Door hinge loose';})||null)"));
     t('#456 Field Notes: a Punch keeps the room it was filed under (not the word Punch)',!!pn&&pn.area==='Kitchen'&&pn.fieldKind==='punch',pn&&pn.area);
     t('#456 Field Notes: a Punch keeps the trade, the Done when line and an open status',!!pn&&pn.crew==='Cabinets'&&pn.doneWhen==='Door swings free and stays shut'&&pn.status==='open'&&pn.issue===true);
     t('#456 Field Notes: the 3 photos are kept, the first is the item photo',!!pn&&Array.isArray(pn.photos)&&pn.photos.join(',')==='phN1,phN2,phN3'&&pn.photoId==='phN1',pn&&JSON.stringify(pn.photos));
-    t('#456 Field Notes: the trade picker is skipped when the trade was already chosen',$("document.getElementById('fileToScrim').classList.contains('show')")===false);
+    t('#456 Field Notes: no trade picker opens after Send',sheets()===sheets0,sheets());
     $("openFieldNote()");await wait(30);
     setVal('caption','Scuff by the door');$("pickFieldKind('punch')");
     await $("save()");await wait(420);
     const pw=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Scuff by the door';})||null)"));
     t('#456 Field Notes: no room picked still files under Whole House with no photos array to keep',!!pw&&pw.area==='Whole House'&&(!pw.photos||pw.photos.length===0)&&!pw.doneWhen,JSON.stringify(pw));
-    $("closeFileTo&&closeFileTo();resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
+    $("resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
     $("openFieldNote()");setVal('caption','Plain note');await $("save()");await wait(420);
     const pl=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Plain note';})||null)"));
     t('#456 Field Notes: a plain Note is saved as it always was (label as area, no punch fields)',!!pl&&pl.area==='Note'&&pl.issue===false&&pl.doneWhen===undefined&&pl.photos===undefined,pl&&pl.area);
@@ -14041,7 +14046,7 @@ await (async function(){
       const nk=JSON.parse($("JSON.stringify(P().items.find(function(x){return x.cap==='Plain "+k+"';})||null)"));
       t('#463 Field Notes: '+k+' stays a House log entry with no Done when or photos array',!!nk&&nk.issue===false&&nk.doneWhen===undefined&&nk.photos===undefined,JSON.stringify(nk));
     }
-    $("closeFileTo&&closeFileTo();resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
+    $("resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();true");
 
     /* (b) status stays open or done; punch.state moves ready, back, partial; every change is appended to edits */
     $("punchReady(101)");
@@ -14142,7 +14147,7 @@ await (async function(){
     t('#456 House Record: a house with no punch items has no Punch list section',$("(function(){var o=P().items;P().items=[];var has=houseExportParts(P(),'builder').sections.some(function(s){return s.key==='punch';});P().items=o;return has===false;})()"));
   }catch(e){thrown=e;}
   t('#456 punch list checks ran without an error',thrown===null,thrown&&(thrown.message+' '+String(thrown.stack||'').split('\n').slice(0,3).join(' | ')));
-  $(`(function(){try{closeRecord();}catch(e){window.__plErr=1;}try{closeFileTo();}catch(e){window.__plErr=1;}try{resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();}catch(e){window.__plErr=1;}
+  $(`(function(){try{closeRecord();}catch(e){window.__plErr=1;}try{resetSheet();if(document.getElementById('sheet').classList.contains('show'))closeSheet();}catch(e){window.__plErr=1;}
     var o=window.__pl;state.projects=o.projects;state.activeId=o.active;state.session=o.session;state.showSamples=o.samples;delete window.__pl;delete window.__plErr;return true;})()`);
 })();
 
@@ -15244,7 +15249,7 @@ await (async function(){
     for(const how of ['New house','Move a house in']){
       const sv=server();const a=await open(sv,DEAN);
       a.$(how==='New house'?"document.getElementById('nsStreet').value='12 Birch Ct';saveNewSite();true":"openImport();document.getElementById('impSite').value='12 Birch Ct';impCreateSite();true");await a.run(5000);
-      const id=Object.keys(sv.srv)[0],m=sv.srv[id].doc.meta;
+      const id=Object.keys(sv.srv).find(k=>sv.srv[k].doc),m=sv.srv[id].doc.meta;   /* the house, not a settings record: a new house opens, and an open house reads those (#677) */
       t(how+': the first save carries every permit and inspection',(m.permits||[]).length===a.J('DEFAULT_PERMITS.length')&&m.permits.every(x=>x.status==='Not started')&&m._permitsSeeded===true&&Object.keys(m.inspections||{}).length===a.J("Object.keys(INSP_LABEL).length"),JSON.stringify([m.permits,m.inspections]));
       if(how!=='New house'){a.$("(function(){var s=document.getElementById('impStage');s.value='drywall';impSetStage();})();true");await a.run(3000);
         const st=(sv.srv[id].doc.meta.permits||[]).map(x=>x.status);
@@ -15526,7 +15531,7 @@ await (async function(){
         see('sign off sheet',function(){showInfo('Sheet',punchSignoffHTML(p));});['builder','client'].forEach(function(x){see('house record, '+x+' copy',function(){showInfo('Record',houseExportHTML(houseExportParts(p,x)));});});see('recently deleted',function(){openBin();renderBin();});
         see('switcher',function(){renderSwitcher();});see('link rows',function(){JSON.stringify(punchOpenFor(p,'plumb').map(punchRowOf));});
         each('open note','recScrim',function(it){openRecord(it.id);if((it.edits||[]).length)loadRecVersion(0);});each('photo','lightbox',function(it){openLightbox(it.id);});
-        each('put on a packet','fileToScrim',function(it){openFileTo(it.id);});each('notice','toast',function(it){punchNotify(p,it);Notify.newItem(p,it);});
+        each('notice','toast',function(it){punchNotify(p,it);Notify.newItem(p,it);});
         /* the needs list: every pill, tapped as a person taps it, shows its own rows */
         see('needs list',function(){openInb('ny');});
         var kinds=inbTabs();if(kinds.length<4)say('needs list: only '+kinds.length+' pills');
@@ -15844,6 +15849,371 @@ await (async function(){
   t('the address is cleaned after the Homeowner arrival',o.address==='',o.address);
   const b=await arrive(builder[0]);
   t('the default example link stays on the Builder view',b.demo&&b.role==='builder'&&b.builderScreen&&!b.homeownerScreen&&b.picked==='builder',JSON.stringify(b));
+})();
+
+/* ════ #677 Win 1: the book on screen is right after every save, and a new house opens after it is added ════
+   A save happens in a sheet with the book behind it. After each one the book on screen has to match a fresh redraw, so a
+   save that forgets to redraw fails here. The new-house checks look at what is showing, not at the source. */
+S('the book after every save');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const setVal=(id,v)=>{el(id).value=v;};
+  const shown=id=>el(id).classList.contains('show');
+  const tick=()=>new Promise(r=>setTimeout(r,60));
+  const day=n=>$('_gpISO(Date.now()+'+n+'*864e5)');
+  Object.defineProperty(w,'innerWidth',{value:390,configurable:true});   /* a phone: Coming up is on the book itself */
+  /* what the book shows, without the one-time rise-in the cards get as the screen opens */
+  const book=()=>['ovSortRow','ovToday','ovWeek','ovCards','ovCapture','ovFieldHdr'].map(id=>el(id).outerHTML).join('\n')
+    .replace(/ enter(?=[ "])/g,'').replace(/ style="animation-delay:[^"]*"/g,'')
+    +['.ov-builds-hd','.ov-houses-tools','#ovSearch'].map(q=>q+':'+D.querySelector(q).style.display).join();
+  const after=async(name,save,saved)=>{
+    await tick();$('renderOverview()');
+    await save();await tick();
+    const on=book();$('renderOverview()');const fresh=book();
+    let i=0;while(i<on.length&&on[i]===fresh[i])i++;
+    t(name+': it saved',!!$(saved),saved);
+    t(name+': the book on screen matches a fresh redraw',on===fresh,'on screen ['+on.slice(Math.max(0,i-30),i+40)+'] fresh ['+fresh.slice(Math.max(0,i-30),i+40)+']');
+  };
+  const addHouse=street=>{$('openNewSite()');setVal('nsName','');setVal('nsStreet',street);setVal('nsCity','Troy');$('saveNewSite()');};
+  const idOf=street=>$("(state.projects.find(function(p){return p.street==='"+street+"';})||{}).id");
+  const houseOpen=street=>shown('houseScrim')&&el('houseTitle').textContent.indexOf(street)>=0;
+  const covered=()=>[...D.querySelectorAll('.pmodal-scrim.show,.sheet-scrim.show')].map(x=>x.id).filter(x=>x!=='houseScrim').join();
+
+  $("state.projects=[];state.activeId=null;state.pkLog=[];state.session={role:'builder',name:'You'};persist();showOverview();true");
+  t('the book starts empty',el('ovCards').textContent.indexOf('The book is empty')>=0);
+
+  await after('add house #1',()=>addHouse('1 First Way'),"state.projects.length===1");
+  const h1=idOf('1 First Way');
+  t('adding a house opens that house',houseOpen('1 First Way'),'house sheet '+shown('houseScrim')+' '+el('houseTitle').textContent);
+  t('the first house keeps its next steps on top of the open house',shown('infoScrim')&&/Invite the homeowner/.test(el('infoBody').textContent)&&/Add a crew/.test(el('infoBody').textContent)&&!/Open this house/.test(el('infoBody').textContent),el('infoBody').textContent);
+  $('closeInfo()');await tick();
+  t('closing the next steps leaves the builder in the house',houseOpen('1 First Way')&&covered()==='',covered());
+  $('closeHouse()');await tick();
+  t('back on the book, the one house is there by name',el('ovCards').textContent.indexOf('1 First Way')>=0&&el('ovCards').textContent.indexOf('The book is empty')<0,el('ovCards').textContent.slice(0,200));
+  const quietPanel=(el('ovToday').querySelector('.empty')||{}).textContent;
+  t('a quiet book says Nothing needs you and stops there',quietPanel==='Nothing needs you',quietPanel);
+
+  await after('add house #2',()=>addHouse('2 Second Way'),"state.projects.length===2");
+  t('a second house opens with nothing on top of it',houseOpen('2 Second Way')&&covered()==='',covered()+' '+el('houseTitle').textContent);
+  $('closeHouse()');
+
+  $("(function(){var p=state.projects.find(function(x){return x.id==='"+h1+"';});p.subs.push({id:'cr1',name:'Ace Drywall',specialty:'drywall'});persist();})()");
+  const bk="(state.projects.find(function(x){return x.id==='"+h1+"';}).bookings||[])[0]";
+  const bookIt=n=>{setVal('bkStart',day(n));setVal('bkEnd',day(n));$('bkSave()');for(let i=0;i<3&&shown('confirmScrim');i++)$('ocConfirm()');};
+  await after('add a booking',()=>{$('openBk(null,Date.now()+864e5)');setVal('bkSite',h1);$("bkFillSubs('"+h1+"')");setVal('bkSub','Ace Drywall');bookIt(1);},"!!"+bk);
+  t('Coming up shows the new booking',/Coming up[\s\S]*tomorrow/.test(el('ovToday').textContent),el('ovToday').textContent.slice(0,300));
+  await new Promise(r=>setTimeout(r,500));$("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");
+  await after('move a booking to a new date',()=>{$("openBk('"+h1+"|'+"+bk+".id)");bookIt(5);},"dayStart("+bk+".start)===dayStart(Date.now()+5*864e5)");
+  t('Coming up no longer says tomorrow after the date moved',!/tomorrow/.test((el('ovToday').querySelector('.ov-coming')||{}).textContent||''),el('ovToday').textContent.slice(0,300));
+
+  await after('add a Field Note',async()=>{$("Data.setActive('"+h1+"');openFieldNote();_fieldKind='leak';true");setVal('caption','Drip under the sink');await $('save()');},"state.projects.find(function(x){return x.id==='"+h1+"';}).items.length===1");
+  await new Promise(r=>setTimeout(r,500));$("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");
+
+  /* a save on a house page: the book is off screen, and both ways back to the house put it on screen again without showOverview */
+  const onPage=(name,back,n)=>after(name,async()=>{$("openHouse('"+h1+"');houseGoDesk('progress');true");
+    t(name+': the book is off screen while the page is open',!shown('overview'));
+    $("openBk('"+h1+"|'+"+bk+".id)");bookIt(n);await tick();
+    $("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");$(back);
+    t(name+': the book is on screen again, behind the house',shown('overview')&&shown('houseScrim'));},"dayStart("+bk+".start)===dayStart(Date.now()+"+n+"*864e5)");
+  await onPage('move a booking on a house page, then Back','backToHouse()',2);
+  await onPage('move a booking on a house page, then the house name','houseHome()',1);
+  $('closeHouse()');
+  await new Promise(r=>setTimeout(r,500));$("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");
+
+  await after('add a budget line',()=>{$("Data.setActive('"+h1+"');openCostLine()");setVal('clLabel','Drywall');setVal('clBudget','4000');$('saveCostLine()');},"costLines(P()).length===1");
+
+  /* a packet with every detail filled in, so the book is asking for the builder's sign-off */
+  $("(function(){var p=state.projects.find(function(x){return x.id==='"+h1+"';});var s={id:901,cat:SUB_SEL_CATS.paint[0],item:'Wall color',status:'proposed',spec:{}};specFields(s).forEach(function(f){s.spec[f.key]='Dove';});p.selections.push(s);persist();})()");
+  await tick();$('renderOverview()');
+  t('the book asks for the sign-off first',/Needs sign-off/.test(el('ovToday').textContent),el('ovToday').textContent.slice(0,300));
+  await after('approve a packet',()=>{$("pktSignBuilder('"+h1+"','paint')");},"!!packetSignoff(state.projects.find(function(x){return x.id==='"+h1+"';}),'paint').builder");
+  await after('add a house from the start screen',()=>{$("closeHouse();_startConverge='import';true");addHouse('3 Third Way');},"state.projects.length===3");
+  t('adding a house from the start screen opens that house too',houseOpen('3 Third Way'),'house sheet '+shown('houseScrim')+' '+el('houseTitle').textContent);
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
+/* ── a Field Note ends at Send (#678, ease-of-use audit 2026-12-26, win 2) ──
+   After every note a second sheet asked "Which packet?", with no signal the app still said "Note sent", and a Send with nothing
+   in it closed the sheet without a word. These checks tap Send and look at what is showing. */
+S('a Field Note ends at Send');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const J=x=>JSON.parse($('JSON.stringify('+x+')'));
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const SAVED='Saved here. It sends when you are back online.';
+  const signal=on=>Object.defineProperty(w.navigator,'onLine',{value:on,configurable:true});
+  const sheetOpen=()=>el('sheet').classList.contains('show');
+  const covered=()=>[...D.querySelectorAll('.pmodal-scrim.show')].map(x=>x.id).join();
+  const said=()=>el('toast').textContent;
+  const rowOn=()=>{const r=el('fnCrewRow');return !!r&&!r.hidden;};
+  const rowText=()=>rowOn()?el('fnCrewRow').textContent.replace(/\s+/g,' ').trim():'no row';
+  const count=()=>$('P().items.length');
+  const saved=cap=>J('P().items.find(function(x){return x.cap==='+JSON.stringify(cap)+';})||null');
+  const open=async(kind,words)=>{$('openFieldNote()');await wait(30);if(kind)$("pickFieldKind('"+kind+"')");el('caption').value=words||'';};
+  const send=async()=>{el('toast').textContent='';el('saveBtn').click();await wait(520);};   /* the old second sheet opened 380ms after Send */
+  /* a crew picked the way a thumb picks it: tap the row, tap the name in the list */
+  const pick=async name=>{if(!rowOn())return;el('fnCrewRow').click();await wait(20);const o=[...D.querySelectorAll('#ssList .ss-opt')].find(x=>x.textContent.trim()===name);if(o)o.click();await wait(20);};
+  $("state.session={role:'builder',name:'You'};Data.setActive('p2');true");
+  signal(true);
+
+  for(const [kind,words] of [['note','Note sent'],['decision','Decision sent'],['leak','Leak logged — needs you']]){
+    await open(kind,'W2 '+kind);await send();
+    t('Send on a '+kind+': the note is saved and the sheet is closed',!!saved('W2 '+kind)&&!sheetOpen());
+    t('Send on a '+kind+': no "Which packet?" sheet and nothing else opens after it',covered()==='',covered());
+    t('Send on a '+kind+' with signal says '+words,said()===words,said());
+  }
+  signal(false);
+  for(const kind of ['note','leak']){
+    await open(kind,'W2 no signal '+kind);await send();
+    t('Send on a '+kind+' with no signal: the note is kept on the phone and nothing opens after it',!!saved('W2 no signal '+kind)&&!sheetOpen()&&covered()==='',covered());
+    t('Send on a '+kind+' with no signal says it is saved here, never sent',said()===SAVED,said());
+  }
+  signal(true);
+
+  /* nothing typed */
+  for(const words of ['','   ']){
+    const n=count();await open('decision',words);await send();
+    t('Send with '+(words?'only spaces':'nothing typed')+': the sheet stays open and says what it needs',sheetOpen()&&said()==='Add a few words or a photo.',sheetOpen()+' '+said());
+    t('Send with '+(words?'only spaces':'nothing typed')+': nothing is saved and the label picked is still on',count()===n&&$("(document.querySelector('#fieldKindChips .chip.on')||{dataset:{}}).dataset.k")==='decision');
+    $('closeSheet()');await wait(420);
+  }
+  {const n=count();await open('note','');$("pendingPhotoId='phW2'");await send();
+    t('a photo with no words still sends',count()===n+1&&!sheetOpen()&&J('P().items[0]').photoId==='phW2');}
+
+  /* the one quiet row inside the note */
+  await open('','W2 for the plumber');
+  t('the note has one quiet row for a crew, and no other packet control',rowText()==='Send to a crew (optional)'&&el('crewSelect').style.display==='none'&&el('sheetAssignLbl').style.display==='none',rowText());
+  await pick('Plumbing');
+  t('the row shows the crew picked',/Plumbing/.test(rowText()),rowText());
+  $('closeSheet(true)');await wait(420);$('openFieldNote()');await wait(30);
+  t('Back keeps the crew picked with the words, and the row shows it',el('caption').value==='W2 for the plumber'&&/Plumbing/.test(rowText()),rowText());
+  await send();
+  const np=saved('W2 for the plumber')||{};
+  t('a note sent to a crew is on that crew packet as an open item, the way Put on packet files it',np.crew==='Plumbing'&&np.issue===true&&np.status==='open'&&np.fieldKind==='note'&&covered()==='',JSON.stringify(np));
+  await open('','W2 for nobody');
+  t('the next note starts with no crew',rowText()==='Send to a crew (optional)',rowText());
+  await send();
+  const nn=saved('W2 for nobody')||{};
+  t('a note with no crew stays in the house log',nn.crew===''&&nn.issue===false&&nn.status===undefined,JSON.stringify(nn));
+  await open('','W2 for the super');await pick('Site super');await send();
+  const ns=saved('W2 for the super')||{};
+  t('a note for the site super is not an open item (the same rule as a saved note)',ns.crew==='Site super'&&ns.issue===false,JSON.stringify(ns));
+  await open('leak','');
+  t('a Leak uses its own Trade line, so the row is not drawn twice',!!el('fnCrewRow')&&!rowOn()&&el('crewSelect').style.display!=='none');
+  $("pickFieldKind('note')");
+  t('back on Note the row is there again',rowOn());
+  $('closeSheet()');await wait(420);
+  $('openSheet(false)');t('New entry keeps its own packet line and has no row',!!el('fnCrewRow')&&!rowOn());$('closeSheet()');await wait(420);
+  $('openSheet(true)');t('the daily log has no row',!!el('fnCrewRow')&&!rowOn());$('closeSheet()');await wait(420);
+  $("state.session={role:'subs',name:'Timberline Framing'};openSheet(false);true");
+  t('a crew is never offered the row',!!el('fnCrewRow')&&!rowOn());
+  $("closeSheet();state.session={role:'builder',name:'You'};true");await wait(420);
+
+  /* the saved note keeps Put on packet */
+  $('openRecord('+JSON.stringify(nn.id||0)+')');
+  const lbl=el('recCrew').previousElementSibling;
+  t('the saved note has Put on packet',covered()==='recScrim'&&!!lbl&&lbl.textContent==='Put on packet',lbl&&lbl.textContent);
+  el('recCrew').value='Electrical';$('saveRecord()');await wait(30);
+  const after=saved('W2 for nobody')||{};
+  t('Put on packet on a saved note files it to that trade as an open item and keeps its label',after.crew==='Electrical'&&after.issue===true&&after.status==='open'&&after.fieldKind==='note'&&after.area==='Note'&&(after.edits||[]).length===1,JSON.stringify(after));
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
+/* ════ #679 · THE HOME SCREEN SHEET WAITS ITS TURN ════ */
+await (async function(){
+  S('home screen ask');
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const SHEET_DUE=2900;   /* the sheet is on a 2.6 second timer */
+  const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+  /* an iPhone in a Safari tab. No photo store, so boot runs to its end instead of waiting on one that never answers. */
+  const device=w=>{Object.defineProperty(w.navigator,'userAgent',{value:IPHONE,configurable:true});
+    w.matchMedia=q=>({matches:q==='(pointer: coarse)',addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
+    w.indexedDB={open(){throw new Error('no photo store in the sim');}};};
+  const HOUSE={id:'h679',name:'4 Alder Ct',street:'4 Alder Ct',items:[],logs:[],docs:[],stageDone:{},subs:[],selections:[],costs:[],permits:[],inspections:{},payments:[],nextId:1};
+  const signedIn=houses=>({'plumb.mode':'real','plumb.state.real.device.v1':JSON.stringify({projects:houses,activeId:houses.length?houses[0].id:null,showSamples:false,seeded:true,feedback:[],eventLog:[],pkLog:[],session:{role:'builder',name:'Dean'}})});
+  const saved=pg=>{const o={};for(let i=0;i<pg.localStorage.length;i++){const k=pg.localStorage.key(i);o[k]=pg.localStorage.getItem(k);}return o;};
+  const thrown=[];
+  const phone=async store=>{const pg=await boot(store,{device});const $p=c=>pg.$eval(c);
+    return {pg,$:$p,shown:id=>$p("document.getElementById('"+id+"').classList.contains('show')"),close:()=>{thrown.push(...pg.__thrown);pg.close();}};};
+
+  await Promise.all([
+    (async()=>{const p=await phone({});
+      t('a visitor sees the sign-in screen first, with nothing about the Home Screen over it',p.$("!document.getElementById('login').classList.contains('hide')")&&!p.shown('installGate')&&!p.shown('installScrim'));
+      p.close();})(),
+    (async()=>{const p=await phone(signedIn([]));await wait(SHEET_DUE);
+      t('signed in with no house yet: the Home Screen sheet does not open',!p.shown('installScrim'));
+      t('signed in with no house yet: no full-page Home Screen ask either',!p.shown('installGate'));
+      p.close();})(),
+    (async()=>{const p=await phone(signedIn([HOUSE]));
+      p.$("igBrowser();openNewSite();document.getElementById('nsStreet').value='9 Birch';true");
+      p.$("sessionStorage.removeItem('plumbBrowserOK')");   /* so the open sheet alone is what holds it back */
+      await wait(SHEET_DUE);
+      t('a sheet is open: the Home Screen sheet does not open over it',p.shown('newSiteScrim')&&!p.shown('installScrim')&&p.$("document.getElementById('nsStreet').value")==='9 Birch');
+      p.$("closeNewSite();maybeNudgeInstall();true");await wait(SHEET_DUE);
+      t('with the first house and nothing open, it asks',p.shown('installScrim'));
+      p.$("closeInstall();maybeNudgeInstall();true");await wait(SHEET_DUE);
+      t('and only that once',!p.shown('installScrim'));
+      p.close();})(),
+    (async()=>{const p=await phone(signedIn([HOUSE]));
+      t('a phone that is in and has its first house is offered the Home Screen',p.shown('installGate'));
+      p.$('igBrowser()');await wait(SHEET_DUE);
+      t('Continue in browser this time: the sheet does not open again',!p.shown('installScrim')&&!p.shown('installGate'));
+      p.$('routeAfterLogin()');await wait(SHEET_DUE);
+      t('Continue in browser this time: not after signing in again in that visit either',!p.shown('installScrim'));
+      const store=saved(p.pg);p.close();
+      const next=await phone(store);
+      t('on a later visit the full-page ask stays answered',!next.shown('installGate'));
+      await wait(SHEET_DUE);
+      t('on a later visit, with a house and nothing open, it asks once more',next.shown('installScrim'));
+      const store2=saved(next.pg);next.close();
+      const third=await phone(store2);await wait(SHEET_DUE);
+      t('after that it never asks again',!third.shown('installScrim')&&!third.shown('installGate'));
+      third.close();})()
+  ]);
+  t('no page threw',thrown.length===0,thrown.join(' | '));
+})();
+
+/* ════ Ease-of-use win 5 (issue #680): an Add form starts blank. Never pick for the builder. ════ */
+S('add forms start blank');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const shown=id=>el(id).classList.contains('show');
+  $('initSearchSelects()');   /* the app does this at the end of starting up; the sim page stops before it */
+  const reset=()=>{[].slice.call(D.querySelectorAll('.show')).forEach(x=>{if(x.id!=='overview')x.classList.remove('show');});};
+  const asRole=who=>{reset();$("state.session="+who+";calSiteFilter='all';calCrewFilter=null;true");};
+  const builder=()=>asRole("{role:'builder',name:'You'}");
+  const crew=()=>asRole("{role:'subs',name:state.projects[0].subs[0].name}");   /* a crew that is on a house, so a save would really block time */
+  const owner=()=>asRole("{role:'client',site:'p1'}");
+  const tapIn=(box,label)=>{const b=[...el(box).querySelectorAll('button')].find(x=>x.textContent.trim()===label);if(b)b.click();return !!b;};
+  /* every choice a form already holds: a list, a date, or a lit button in a two or three way switch (the tabs on top of a sheet are not choices) */
+  const chosen=root=>{const out=[];
+    root.querySelectorAll('select[id]').forEach(s=>{if(s.value)out.push([s.id,s.options[s.selectedIndex].textContent.trim()]);});
+    root.querySelectorAll('input[type=date],input[type=hidden]').forEach(i=>{if(i.value)out.push([i.id,i.value]);});
+    root.querySelectorAll('.seg:not(.seg-top),.seg3,.bgt-seg,.seg-type,.chips').forEach(g=>{const on=g.querySelector('.on');
+      if(on)out.push([g.id||g.className.split(' ')[0],on.textContent.trim()]);});
+    return out;};
+  /* The short list: what may already hold a value when an Add form opens, and why. A new one fails until it is written here. */
+  const OK={
+    'Schedule a crew · bkSite':'the house the builder is on; its name is the first line of the sheet',
+    'Block time off · bkSite':'the house the time is saved under; its name is the first line of the sheet',
+    'Add selection · selRoomSel':'N/A is the whole house, which names no room',
+    'Add selection · selStatus':'a selection being written down has been picked; this is its stage, not a crew, trade, date or kind',
+    'Add selection · selMode':'no amount typed means nothing is charged, either way it is set',
+    'Add selection · selPriceKind':'no price typed means nothing is charged or credited',
+    'Log a cost · caDate':'a cost is entered the day it comes up, and the date is on the sheet',
+    'Add payment · payDate':'money is written down the day it comes in, and the date is on the sheet',
+    'Add payment on the billing tab · bpDate':'money is written down the day it comes in, and the date is on the sheet',
+    'Add document · docAud':'Team only is the private choice; the builder widens it on purpose',
+    'Add document · docType':'NOT part of win 5, left as it was: the first name on the list is chosen',
+    'Add a crew in setup · suRosterTrade':'NOT part of win 5, left as it was: the first trade on the list is chosen',
+    'New change order · seg':'a new change order is a change; Credit is the exception and one tap away',
+    'New invoice · invExKind':'a new line on an invoice is a charge; Credit is the exception and one tap away',
+    'Homeowner idea · ideaSeg':'a note to the builder; no money or date rides on the type',
+    'Report a problem · seg-type':'goes to SitePlumb only',
+  };
+  const FORMS=[
+    ['Schedule a crew','bkScrim',()=>{builder();$('calMonth=null;openCal()');tapIn('calBody','Schedule a crew');}],
+    ['Block time off','bkScrim',()=>{crew();$('calMonth=null;openCal()');tapIn('calBody','Block time off');}],
+    ['Add selection','selScrim',()=>{builder();$("state.activeId='p1';openAddSel()");}],
+    ['Log a cost','costActualScrim',()=>{builder();$("state.activeId='p1';openCostActual()");}],
+    ['New budget line','costLineScrim',()=>{builder();$("state.activeId='p1';openCostLine()");}],
+    ['Add a crew','subScrim',()=>{builder();$("state.activeId='p1';openAddSub()");}],
+    ['Add document','docScrim',()=>{builder();$("state.activeId='p1';openAddDoc()");}],
+    ['Add a house','newSiteScrim',()=>{builder();$('openNewSite()');}],
+    ['Add payment','payScrim',()=>{builder();$("state.activeId='p1';openPayments()");}],
+    ['Add payment on the billing tab','invScrim',()=>{builder();$("state.activeId='p1';openBilling('payments')");}],
+    ['New invoice','invScrim',()=>{builder();$("state.activeId='p1';moneyNewInvoice()");}],
+    ['New change order','infoScrim',()=>{builder();$("state.activeId='p1';CO.newForm()");}],
+    ['New entry','sheet',()=>{builder();$("state.activeId='p1';openFieldNote()");}],
+    ['Daily log entry','sheet',()=>{builder();$("state.activeId='p1';openSheet(true)");}],
+    ['Add a crew in setup','setupScrim',()=>{builder();$('openSetup();setupStep=2;renderSetup()');}],
+    ['Plan next stage','promptScrim',()=>{builder();$("setStageWindow('p1',STAGES[STAGES.length-1].id)");}],
+    ['Homeowner concern','concernScrim',()=>{owner();$('openConcern()');}],
+    ['Homeowner idea','ideaScrim',()=>{owner();$('openIdea()');}],
+    ['Report a problem','fbScrim',()=>{builder();$('openFeedback()');}],
+  ];
+  const seen={};
+  for(const f of FORMS){
+    const [name,scrim,open]=f;
+    open();await new Promise(r=>setTimeout(r,30));
+    t(name+': the form opened',shown(scrim));
+    chosen(el(scrim)).forEach(([id,val])=>{const k=name+' · '+id;seen[k]=1;t(k+' starts blank',k in OK,val);});
+  }
+  t('the short list holds nothing that is blank today',Object.keys(OK).every(k=>seen[k]),Object.keys(OK).filter(k=>!seen[k]).join(' | '));
+  const openers=[...SRC.matchAll(/function (openAdd\w*|openNew\w*)\(/g)].map(m=>m[1]);
+  const missed=openers.filter(n=>!FORMS.some(f=>String(f[2]).indexOf(n+'(')>=0));
+  t('every Add form in the app is opened above',openers.length>=4&&!missed.length,missed.join(', '));
+  /* Save stays off until the required choices are made. Every choice below is made the way a thumb makes it. */
+  const off=id=>!!el(id)&&el(id).disabled===true,label=id=>el(id).textContent.trim();
+  const day=n=>$('_gpISO(Date.now()+'+n+'*864e5)');
+  const pickDays=(a,b)=>{el('bkRangeBtn').click();$("_bkCalCursor=new Date('"+a.slice(0,7)+"-01T12:00:00');bkRenderCal();bkPickDay('"+a+"');bkPickDay('"+b+"');bkCalDone()");};
+  const pickCrew=n=>{el('bkSubBtn').click();$('pickGo('+JSON.stringify(n)+')');};
+  const bookings=()=>$("state.projects.reduce(function(n,p){return n+(p.bookings||[]).length+(p.avail||[]).length+(p.crewOff||[]).length;},0)");
+  const openForm=n=>FORMS.find(f=>f[0]===n)[2]();
+
+  openForm('Schedule a crew');
+  const crewName=$("state.projects.find(function(p){return String(p.id)===document.getElementById('bkSite').value;}).subs[0].name");
+  t('Schedule a crew says Pick a crew and Choose dates',label('bkSubBtnT')==='Pick a crew'&&label('bkRangeLabel')==='Choose dates',label('bkSubBtnT')+' / '+label('bkRangeLabel'));
+  t('Schedule a crew: Save is off on a fresh form',off('bkSave'));
+  let n0=bookings();$('bkSave()');t('Schedule a crew: nothing is booked from a blank form',bookings()===n0);
+  pickCrew(crewName);t('Schedule a crew: a crew alone leaves Save off',off('bkSave'));
+  pickDays(day(40),day(41));t('Schedule a crew: a crew and dates turn Save on',!off('bkSave'));
+  el('bkRangeBtn').click();$('bkCalReset()');t('Schedule a crew: clearing the dates turns Save off again',off('bkSave'));
+  openForm('Schedule a crew');pickDays(day(40),day(41));t('Schedule a crew: dates alone leave Save off',off('bkSave'));
+
+  openForm('Block time off');
+  t('Block time off: Save is off until the dates are chosen',off('bkSave')&&label('bkRangeLabel')==='Choose dates',label('bkRangeLabel'));
+  n0=bookings();$('bkSave()');t('Block time off: nothing is blocked from a blank form',bookings()===n0);
+  el('bkRangeBtn').click();$("bkPickDay('"+day(3)+"')");t('Block time off: one day is enough to turn Save on',!off('bkSave'));
+
+  openForm('Add selection');await new Promise(r=>setTimeout(r,30));
+  const trade=()=>el('selCat__ss').textContent.trim(),sels=()=>$("(P().selections||[]).length");
+  t('Add selection says Pick a trade',trade()==='Pick a trade',trade());
+  t('Add selection: Add is off until a trade is picked',off('selSaveBtn'));
+  el('selItem').value='Kitchen sink';n0=sels();$('saveSel()');t('Add selection: nothing is saved without a trade',sels()===n0);
+  $("openSearchSelect('selCat');pickSearchSelect('Plumbing Fixtures')");
+  t('Add selection: picking a trade turns Add on',!off('selSaveBtn')&&trade()==='Plumbing Fixtures',trade());
+
+  openForm('Log a cost');
+  const lit=()=>['caKindC','caKindS'].filter(i=>el(i).classList.contains('on')).join(),costs=()=>$("(P().costs||[]).length");
+  t('Log a cost: neither Contracted nor Paid is chosen, and Save is off',lit()===''&&off('caSaveBtn'),lit());
+  el('caAmount').value='250';n0=costs();$('saveCostActual()');t('Log a cost: nothing is saved without Contracted or Paid',costs()===n0);
+  el('caKindS').click();t('Log a cost: tapping Paid turns Save on',lit()==='caKindS'&&!off('caSaveBtn'),lit());
+  openForm('Log a cost');t('Log a cost: the next new cost starts blank again',lit()===''&&off('caSaveBtn'),lit());
+
+  /* a place that already names the crew, the date, the trade or the kind keeps it */
+  builder();$("calMonth=null;openCal();calDay=dayStart(Date.now()+12*864e5);openDay(calDay)");tapIn('dayScrim','Schedule someone this day');
+  t('a day on the calendar keeps its date, and the crew is still blank',el('bkStart').value===day(12)&&el('bkSub').value===''&&off('bkSave'),el('bkStart').value+' / '+el('bkSub').value);
+  pickCrew(crewName);t('a day on the calendar: picking the crew turns Save on',!off('bkSave'));
+  builder();$("nyBookSub('p1',"+JSON.stringify(crewName)+")");
+  t('a row that names the crew keeps the crew, and the dates are blank',el('bkSub').value===crewName&&el('bkStart').value===''&&off('bkSave'),el('bkSub').value+' / '+el('bkStart').value);
+  builder();$("idleBook("+JSON.stringify(crewName)+")");
+  t('an idle crew keeps the crew, and the dates are blank',el('bkSub').value===crewName&&el('bkStart').value===''&&off('bkSave'),el('bkSub').value+' / '+el('bkStart').value);
+  builder();$("calSuggGo('p1',"+JSON.stringify(crewName)+")");
+  t('a suggested crew keeps the crew, and the dates are blank',el('bkSub').value===crewName&&el('bkStart').value===''&&off('bkSave'),el('bkSub').value+' / '+el('bkStart').value);
+  builder();$("_nextCands=[{name:"+JSON.stringify(crewName)+",trade:'excav',free:dayStart(Date.now()+9*864e5)}];scheduleSuggested('p1',0)");
+  t('Up next keeps the crew and its first open day, so Save is on',el('bkSub').value===crewName&&el('bkStart').value===day(9)&&!off('bkSave'),el('bkSub').value+' / '+el('bkStart').value);
+  builder();$("(function(){var p=state.projects.find(function(x){return x.id==='p1';});openBk('p1|'+addBooking(p,{subName:"+JSON.stringify(crewName)+",trade:'excav',start:Date.now()+864e5,end:Date.now()+864e5,note:''}).id);})()");
+  t('an existing booking opens with Save on',!off('bkSave')&&el('bkStart').value===day(1),el('bkStart').value);
+  builder();$("state.activeId='p1';openAddSel('Lighting & Electrical')");
+  t('an Add from a trade row keeps the trade, so Add is on',el('selCat').value==='Lighting & Electrical'&&!off('selSaveBtn'),el('selCat').value);
+  builder();$("state.activeId='p1';openAddSel('Elevator')");
+  t('a row for a trade of the builder’s own keeps it too',el('selCat').value==='Elevator'&&!off('selSaveBtn'),el('selCat').value);
+  builder();$("openEditSel(P().selections[0].id)");t('an existing selection opens with Save on',!off('selSaveBtn'));
+  builder();$("state.activeId='p1';Data.addCostLine({id:'w5line',label:'Win 5 line'});Data.addCostActual({id:'w5con',amount:100,kind:'committed',lineId:'w5line',payee:'x',t:Date.now()});openCostActual('w5con')");
+  t('an existing contract opens on Contracted with Save on',lit()==='caKindC'&&!off('caSaveBtn'),lit());
+  $("caLogPaymentToward('w5con')");t('Log a payment toward a contract opens on Paid with Save on',lit()==='caKindS'&&!off('caSaveBtn'),lit());
 })();
 
 /* ════ REPORT ════ */

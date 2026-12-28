@@ -76,7 +76,7 @@ let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label + (ok || extra === undefined ? '' : '  -> ' + extra)); if (!ok) fails++; };
 
 /* every install helper, gate and sheet function, cut from the app as written */
-const WANT = /^(async )?function (ios[A-Za-z0-9]*|isIOSdevice|isIPad|isSafariBrowser|isInAppBrowser|isMacSafari|isDesktopFirefox|isSamsungBrowser|isAndroid|isStandalone|isStandalonePWA|isCoarseMobile|maybeInstallGate|openInstall)\(/;
+const WANT = /^(async )?function (ios[A-Za-z0-9]*|isIOSdevice|isIPad|isSafariBrowser|isInAppBrowser|isMacSafari|isDesktopFirefox|isSamsungBrowser|isAndroid|isStandalone|isStandalonePWA|isCoarseMobile|hasFirstHouse|maybeInstallGate|openInstall)\(/;
 let code = '';
 for (let i = 0; i < lines.length; i++) {
   if (WANT.test(lines[i])) {
@@ -103,7 +103,8 @@ function load(ua, platform, touch) {
   };
   w.window = w;
   vm.createContext(w);
-  vm.runInContext('var deferredPrompt=null,_invBarShowing=false,_DEMO_ON_ARRIVAL=false,_DEMO_RESUME=false,_PACKET_ON_ARRIVAL=false,ICON={check:""};function _authActionPending(){return false;}\n' + code, w);
+  /* #679: the full-page ask is for a phone that is signed in and has its first house, so this one is */
+  vm.runInContext('var state={session:{role:"builder"}};function appMode(){return "real";}function visibleProjects(){return [{}];}var deferredPrompt=null,_invBarShowing=false,_DEMO_ON_ARRIVAL=false,_DEMO_RESUME=false,_PACKET_ON_ARRIVAL=false,ICON={check:""};function _authActionPending(){return false;}\n' + code, w);
   return w;
 }
 

@@ -86,7 +86,9 @@ async function lane(name,browserType){
     return shown;})()`));
   await js("demoIntroExplore()");
 
-  t(name,'ten site cards render', await js("(function(){demoRole('hillan');return document.querySelectorAll('#ovCards .ov-card').length;})()")===10);
+  /* house cards only, against the houses the example holds, as in qa.js: the All houses header is not a house (#677) */
+  const cards=await js("(function(){demoRole('hillan');return [document.querySelectorAll('#ovCards .ov-card:not(.allh)').length,visibleProjects().length].join();})()");
+  t(name,'ten site cards render', cards==='10,10', cards);
 
   await js("legalOpenTerms()");
   await page.waitForTimeout(300);

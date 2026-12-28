@@ -417,9 +417,6 @@ await ev(page, () => {
   try {
     closeSheet();
   } catch (e) {}
-  try {
-    document.getElementById("fileToScrim")?.classList.remove("show");
-  } catch (e) {}
 });
 const leak = await ev(page, () => (P().items || []).find((x) => /INK TEST leak/i.test(x.cap || "")));
 note("sent a leak Field Note", !!(leak && leak.issue), JSON.stringify(leak && { id: leak.id, kind: leak.fieldKind }));
