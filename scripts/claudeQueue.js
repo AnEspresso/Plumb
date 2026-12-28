@@ -6,7 +6,7 @@
  * ledger issue, close a replaced pull request) plus the narrow dispatch token (start claude-run.yml only). It never merges, approves, pushes, deploys or cancels.
  *
  * Two layers:
- *   step(state, facts, now)   a pure decision. Order, the window and the 90 minute rule, the budget, the one retry on
+ *   step(state, facts, now)   a pure decision. Order, the window and the 60 minute rule, the budget, the one retry on
  *                             Opus, the stop on a Claude limit, stacking, the overlap check. Tested without GitHub.
  *   run(env, deps)            reads GitHub, calls step, does what it says (start a run, close a pull request, build
  *                             and save the digest). Tested against a fake gh.
@@ -402,6 +402,10 @@ async function startForm(env, d, api, repo, ledgers) {
     } else { base.state = 'not_started'; base.reason = why; }
     items.push(base);
   }
+
+  // Said once, at the start, so the log (and the notifier's phone alert, which reads the ledger) names what will be skipped now, not hours later in the digest.
+  const skipped = items.filter((i) => i.state === 'not_started');
+  if (skipped.length && !plan) d.log(`queue: skipped at the start: ${skipped.map((i) => `#${i.issue} (${i.reason})`).join('; ')}`);
 
   const usage = weightedMinutes(historyRuns(api, now), now);
   if (plan) { planReport(d, items, w, usage, weekly, prompts); return 0; }

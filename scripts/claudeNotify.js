@@ -129,6 +129,7 @@ const ISO_OK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const HOLD_ROWS = new Set(['pr_open', 'ready', 'checks_failed', 'run_failed', 'timeout', 'cancelled', 'no_push', 'pushed_no_pr', 'draft_pr', 'denied', 'idle', 'reminder', 'conflict', 'behind', 'auto_merged', 'no_run', 'no_checks', 'checks_stuck']);
 const DIGEST_MARKER = '<!-- siteplumb-notify digest sent -->';
 const STARTED_MARKER = '<!-- siteplumb-notify long-run started -->';
+const SKIPPED_MARKER = '<!-- siteplumb-notify long-run skipped -->';
 const OVERDUE_MARKER = '<!-- siteplumb-notify long-run overdue -->';
 const STALLED_MARKER = (at) => `<!-- siteplumb-notify long-run stalled at=${at} -->`;
 const LONG_RUN_TITLE = /^Claude run lr/;
@@ -786,15 +787,27 @@ async function notify(env, deps) {
     const newest = failed.sort((x, y) => ms(y.updated_at) - ms(x.updated_at))[0];
     await act({ row: 'resume_failed', push: { title: 'Claude resume could not start a Claude run', message: 'The hourly resume tried to start the saved Claude run and failed. Most often GitHub refused three times in a row. The saved request is kept, and nothing runs until it is fixed. Open the run to read the reason.', level: HIGH, click: newest.html_url || `https://github.com/${repo}/actions/workflows/claude-resume.yml`, tags: ['x'] } }, false);
   }
+  /* 12/28/2026: a queue that opens with items it will skip says so at once, once, with each issue number and the reason,
+   * instead of the digest hours later. Numbers and the engine's own reason lines only: the topic is public, so no issue title. */
+  async function skippedCheck(l) {
+    const skipped = l.state.items.filter((i) => i.state === 'not_started' && i.attempt === 0);
+    if (!skipped.length || hasMarker(l.number, SKIPPED_MARKER)) return;
+    const lines = skipped.slice(0, 5).map((i) => `#${i.issue}: ${cut(i.reason || 'no reason was written', 100)}`);
+    const more = skipped.length > 5 ? ` and ${skipped.length - 5} more` : '';
+    const ok = await deliver({ title: `Long run: ${plural(skipped.length, 'item', 'items')} skipped`, message: `${lines.join(' ')}${more} The rest keeps going. Open the page.`, level: NORMAL, click: ledgerUrl(l.number), tags: ['warning'] }, 'long_run_skipped');
+    if (ok) writeMarker(l.number, `${SKIPPED_MARKER}\nPhone alert sent: the long run opened with skipped items.`);
+  }
   async function startedCheck() {
     for (const l of getLr().ledgers) {
       const s = l.state;
-      if (!l.open || now - s.createdAt > 3 * 60 * MIN || hasMarker(l.number, STARTED_MARKER)) continue;
+      if (!l.open || now - s.createdAt > 3 * 60 * MIN) continue;
+      if (hasMarker(l.number, STARTED_MARKER)) { await skippedCheck(l); continue; }
       const go = s.items.filter((i) => i.state !== 'not_started').length;
       const skipped = s.items.length - go;
       const digestAt = ntfy.isQuiet(s.windowEnd, s.quietStartHour) ? dt.nextAt(s.windowEnd, 6, 0) : s.windowEnd;
       const ok = await deliver({ title: 'Long run started', message: `${plural(go, 'item', 'items')}${skipped ? ` (${skipped} skipped, see the page)` : ''}, ends ${timeOnly(s.windowEnd)}, your digest comes at ${timeOnly(digestAt)}, or sooner if every item is done.`, level: NORMAL, click: ledgerUrl(l.number), tags: ['rocket'] }, 'long_run_started');
       if (ok) writeMarker(l.number, `${STARTED_MARKER}\nPhone alert sent: long run started.`);
+      await skippedCheck(l);
     }
   }
   /* The digest: ONE ntfy push (the headline, counts and a link) and ONE webhook with the whole text for the routine. ntfy is

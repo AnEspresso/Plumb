@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Tests for scripts/claudeQueue.js, the long-run engine (docs/plans/long-runs.md, sections 2 to 6; build step 2).
- * Part A tests the pure decision (`step`): order, the window and the 90 minute rule, the budget, the one retry on
+ * Part A tests the pure decision (`step`): order, the window and the 60 minute rule, the budget, the one retry on
  * Opus, the stop on a Claude limit, stacking and the overlap check, the digest. Part B (claudeQueueRun.test.js) runs the whole engine
  * against a fake `gh` (no network, no real GitHub). Run: node scripts/harness-tests/claudeQueue.test.js
  */
@@ -37,13 +37,13 @@ r = q.step(r.state, facts({ active: done({ pr: pr(1) }) }), NOW + 30 * MIN);
 t('A4 item 1 done with green checks becomes ready, then item 2 starts (Peter\'s order)', r.state.items[0].state === 'ready' && r.state.items[0].pr.number === 401 && starts(r).length === 1 && starts(r)[0].n === 2, JSON.stringify(r.state.items.map((i) => i.state)));
 t('A4b a ready item keeps its version, from the pull request title', r.state.items[0].version === '2.591.0', r.state.items[0].version);
 
-/* the window and the 90 minute rule */
-s = ledger([item(1), item(2)], { windowEnd: NOW + 90 * MIN });
+/* the window and the 60 minute rule (lowered from 90 on 12/28/2026 so a 10 to 15 minute item is not stranded at the end of a window) */
+s = ledger([item(1), item(2)], { windowEnd: NOW + 60 * MIN });
 r = q.step(s, facts(), NOW);
-t('A5 exactly 90 minutes left: the item starts', starts(r).length === 1);
+t('A5 exactly 60 minutes left: the item starts', starts(r).length === 1);
 r = q.step(s, facts(), NOW + MIN);
-t('A6 89 minutes left: nothing starts, every waiting item is "not started" with the reason, and the digest is built', starts(r).length === 0 && r.state.items.every((i) => i.state === 'not_started') && /89 minutes left, and an item needs 90/.test(r.state.items[0].reason) && has(r, 'finalize'), JSON.stringify(r.state.items.map((i) => i.state + ':' + i.reason)));
-t('A6b the 90 minute number is one constant in the ledger library', L.RULES.minLeftMin === 90);
+t('A6 59 minutes left: nothing starts, every waiting item is "not started" with the reason, and the digest is built', starts(r).length === 0 && r.state.items.every((i) => i.state === 'not_started') && /59 minutes left, and an item needs 60/.test(r.state.items[0].reason) && has(r, 'finalize'), JSON.stringify(r.state.items.map((i) => i.state + ':' + i.reason)));
+t('A6b the 60 minute number is one constant in the ledger library', L.RULES.minLeftMin === 60);
 
 /* the run still going at the window end */
 s = ledger([item(1, { state: 'running', runId: '901', attempt: 1 }), item(2)], { windowEnd: NOW });
@@ -171,7 +171,8 @@ t('W7 a typed time ends at the next 5:30 AM Detroit', w.ok && w.windowEnd === at
 w = q.resolveWindow({ window: 'until a time I type', endsAt: '5:30 am', now: NOW });
 t('W8 "5:30 am" works too', w.ok && w.windowEnd === at('2026-12-16T10:30:00Z'));
 t('W9 a typed time that is not a time is refused', q.resolveWindow({ window: 'until a time I type', endsAt: 'soon', now: NOW }).ok === false && q.resolveWindow({ window: 'until a time I type', endsAt: '', now: NOW }).ok === false);
-t('W10 a window shorter than 90 minutes is refused (no item could start)', q.resolveWindow({ window: 'until a time I type', endsAt: '23:00', now: NOW }).ok === false);
+t('W10 a window shorter than 60 minutes is refused (no item could start)', q.resolveWindow({ window: 'until a time I type', endsAt: '22:59', now: NOW }).ok === false);
+t('W10b a window of exactly 60 minutes is allowed now', q.resolveWindow({ window: 'until a time I type', endsAt: '23:00', now: NOW }).ok === true);
 t('W11 an unknown window is refused', q.resolveWindow({ window: 'forever', now: NOW }).ok === false);
 /* Claude 5.6 (12/21/2026): any model id with opus in it is an Opus item for the budget, the explicit ids included */
 ['claude-opus-5-6', 'claude-opus-5-5'].forEach((id) => {

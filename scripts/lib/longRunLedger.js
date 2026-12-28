@@ -8,7 +8,7 @@
 'use strict';
 
 const RULES = {
-  minLeftMin: 90,        // an item starts only with at least this many minutes left in the window (the job limit)
+  minLeftMin: 60,        // an item starts only with at least this many minutes left in the window (12/28/2026: was 90, which stranded 10 to 15 minute items at the end of a window; the grace below covers a run that goes over)
   graceMin: 30,          // a run still going at the window end gets this long, then the digest says "still running"
   budgetPct: 85,         // never start an item that would take the weekly run minutes past this percent (a 15 percent reserve)
   opusWeight: 3,         // an Opus run minute counts this many times
