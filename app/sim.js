@@ -7428,12 +7428,16 @@ await (async function(){
   const COEND=`(function(){var X=window.__co;Sync.db=X.saved.db;Sync.on=X.saved.on;Sync.mode=X.saved.mode;Sync.uid=X.saved.uid;Sync.deviceId=X.saved.dev;state.session=X.saved.sess;canGate=X.saved.canGate;window.firebase=X.saved.fb;window.fnCall=X.saved.fn;PaperTrail.on=X.saved.pton;PaperTrail.minV=X.saved.ptmin;CO._rows={};CO._unsub={};CO._err={};CO._edit=null;CO._view=null;COH._rows={};COH._unsub={};COH._err={};COH._cons={};COH._open=null;COH._opened={};return true;})()`;
   const COFILL=(title,kind,amt,note,days)=>`CO.newForm();document.getElementById('coTitle').value=${JSON.stringify(title)};CO.setKind('${kind}');document.getElementById('coAmt').value=${JSON.stringify(amt)};document.getElementById('coNote').value=${JSON.stringify(note||'')};document.getElementById('coDays').value=${JSON.stringify(days||'')};true`;
   $2(COSETUP);
+  /* #639 (the same trap as 2.538.0 and 2.539.0): the app sends a save 650 ms after an edit (queueSync). A check that counts the
+     stub's reads and writes across a wait calls this first: it cancels any save still waiting, then empties both logs. Without
+     it a busy machine sends that save inside the check, and the count is off by another house's read or write. */
+  const coQuiet=()=>$2("clearTimeout(syncTimer);clearTimeout(_stuckTimer);_stuckN=0;_syncAgain=false;_syncDirty.clear();__co.writes.length=0;__co.reads.length=0;true");
   /* 2.539.0: the change orders below run on the active house. Once the stub makes this phone a live builder, the first save stamps the
      whole-cent twins on that house's old invoice payments (moneyStampAll) and the normal 650 ms push sends them: an invoice write that has
      nothing to do with change orders, and whether it landed before the check below was timing luck. Stamp and send that backlog to the stub
      once, then start the write and read logs empty, so the checks below see only what the change order code writes. */
   await $2("(moneyStampAll(),Promise.resolve(Sync._pushOne(P()))).catch(function(){})");await sleep(30);
-  $2("clearTimeout(syncTimer);clearTimeout(_stuckTimer);_stuckN=0;_syncAgain=false;try{_syncDirty.clear();}catch(e){}__co.writes.length=0;__co.reads.length=0;true");
+  coQuiet();
   $2("PaperTrail.on=false;CO._edit=null;true");
   const CO0=J(`(function(){var X=window.__co;var o={allowed:CO.allowed()};CO.open();o.subs=X.subs.length;o.writes=X.writes.length;o.reads=X.reads.length;
     var ch=null;var oc=window.openChoice;window.openChoice=function(x){ch=x.items.map(function(i){return i.label;});};moneyMore();window.openChoice=oc;o.menu=ch.indexOf('Change orders')>=0;return o;})()`);
@@ -8109,7 +8113,10 @@ await (async function(){
     X.store[P1+'co/c9']={data:{id:'c9',no:9,title:'Pantry door',amountC:65000,kind:'change',status:'approved',sentence:'This adds $650.00 to your contract.',decidedName:'Ana Ruiz'},updatedAt:1};
     X.store[P1+'pmts/pm1']={data:{id:'pm1',label:'Deposit',amount:1000,date:'2026-04-01'},updatedAt:1};
     X.store[P1+'hist/h1_0']={kind:'approved',ref:'c9',refType:'co',no:9,amountC:65000,via:'app',signedName:'Ana Ruiz',sentence:'This adds $650.00 to your contract.',by:'uH',byName:'Ana Ruiz',at:5000,seq:0};
-    X.writes.length=0;X.reads.length=0;return true;})()`);
+    return true;})()`);
+  /* #639: leave a background save waiting on purpose, as an earlier step does. The read and write count below must not include it. */
+  $2("__co.saved.street=P().street;P().street=__co.saved.street+' (waiting)';queueSync();true");
+  coQuiet();
   t('3c-5: the sync drops a tombstone but hands an archived one to Past houses first',SRC.indexOf("try{PAST.note(id,d,")>=0&&SRC.indexOf("try{PAST.note(id,d,")<SRC.indexOf("// tombstoned: drop everywhere")+400);
   $2(`(function(){PAST.note('past1',{meta:{deleted:true,archivedAt:1790000000000,retainUntil:2010000000000,street:'12 Elm St',members:{uH:'client',uB:'builder'}}},'uH');
     PAST.note('past2',{meta:{deleted:true,street:'No archive',members:{uH:'client'}}},'uH');
@@ -8123,7 +8130,7 @@ await (async function(){
   t('3c-5: the homeowner gets a Past houses row (money card and the no-house screen)',J("PAST.rowHTML()").indexOf('Past houses')>=0&&J("clientCostsHTML(P()).invoices").indexOf('PAST.openList()')>=0);
   $2("PAST.openList();true");
   t('3c-5: the list names the house and how long it is kept',J("document.getElementById('infoScrim').textContent").indexOf('12 Elm St')>=0&&J("document.getElementById('infoScrim').textContent").indexOf('kept until')>=0);
-  await $2("PAST.openHouse('past1')");await sleep(20);
+  await $2("PAST.openHouse('past1')");await sleep(700);   /* #639: outlast the 650 ms a queued save waits, as a busy machine does */
   const PAH=J("document.getElementById('infoScrim').textContent");
   t('3c-5: the house shows its invoices (not drafts), change orders, payments and history',PAH.indexOf('INV-007')>=0&&PAH.indexOf('Never sent')<0&&PAH.indexOf('CO-009')>=0&&PAH.indexOf('Deposit')>=0&&PAH.indexOf('signed by Ana Ruiz')>=0,PAH.slice(0,300));
   t('3c-5: it reads only inv, pmts, co, hist of that house, and writes nothing',J("__co.writes.length")===0&&J("__co.reads.every(function(r){return /^sites\\/past1\\/(inv|pmts|co|hist)$/.test(r);})")&&J("__co.reads.length")===4,J("JSON.stringify(__co.reads)"));
@@ -8137,7 +8144,7 @@ await (async function(){
   $2("Sync.db=__co.saved.pdb;closeInfo();true");
   $2(`(function(){var X=__co;X.role='builder';Sync.uid='uB';state.session={role:'builder',name:'Dean Walsh',auth:{uid:'uB'}};return true;})()`);
   t('3c-5: builders never get Past houses',J("PAST.allowed()")===false&&J("PAST.rowHTML()")==='');
-  $2("PAST._sites={};PAST._data={};true");
+  $2("PAST._sites={};PAST._data={};P().street=__co.saved.street;true");
   /* ---------- 2.483.0: G6 words, Something's wrong on selection prices (server parts in functions/*.test.js) ---------- */
   t('G6: the history line for a deleted draft reads Draft deleted',J("HIST.what({kind:'draft_deleted'})")==='Draft deleted');
   t('2.483.0: the homeowner gets Something\u2019s wrong under a selection price (or allowance line)',SRC.indexOf("${(m||al)?FLAGS.slotHTML(p,'sel',s.id):''}")>=0);
