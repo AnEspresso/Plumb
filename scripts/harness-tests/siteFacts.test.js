@@ -85,7 +85,7 @@ if (has('dates.js')) {
   t('dates.js: Spanish puts the day first, as the packet page does', D.text('-3:0', '', thu, 'es') === '21 dic – 24 dic');
 }
 /* #609: a picture never shows a crew or a closing on a day off, whatever day the page is opened; the footer year follows the clock */
-const FOOTED = ['index.html', 'pitch-a.html', 'homeowners.html', 'switch.html'];
+const FOOTED = ['index.html', 'pitch-a.html', 'homeowners.html', 'switch.html', '404.html'];
 FOOTED.forEach((f) => t(f + ' loads dates.js', /<script src="\/?dates\.js/.test(read(f))));
 FOOTED.forEach((f) => t(f + ': the footer reads © year SitePlumb LLC, the year filled by dates.js', /<span>© <span data-year>\d{4}<\/span> SitePlumb LLC<\/span><\/footer>/.test(read(f))));
 if (has('dates.js')) {
@@ -210,6 +210,20 @@ FOUR.forEach(([f, h]) => t(f + ': promises no QuickBooks sending while the app h
 t('that rule catches the lines the pages had', ['<p>Send your paid costs to QuickBooks Online.</p>', '<p>Budget, invoices and QuickBooks.</p>'].every(qbPromise) && !qbPromise('<p>Keep your QuickBooks. SitePlumb sits beside your books.</p>'));
 FOUR.forEach(([f, h]) => t(f + ': does not say three taps', !threeTaps(h)));
 t('that rule catches the lines the pages had', threeTaps('<h2>Three taps, standing in the field.</h2>') && threeTaps('<td>Field Notes, in three taps</td>'));
+
+/* #631: one name for the setup call. The pages wrote "Setup call" while the app still opened an email titled "Zoom onboarding". */
+const SETUP_FILES = PAGES.concat('app/plumb.html', 'app/plumb.js');
+const oldSetup = (s) => /subject=Zoom(?:%20| )onboarding/i.test(s);
+SETUP_FILES.forEach((f) => t(f + ': the setup call email is not titled Zoom onboarding', !!read(f) && !oldSetup(read(f))));
+t('that rule catches the line the app had', oldSetup('mailto:hello@siteplumb.com?subject=Zoom%20onboarding'));
+/* #631: calling ourselves honest makes a reader wonder (two headings did it) */
+const selfHonest = (h) => /\bhonest(?:ly)?\b/i.test(said(h));
+FOUR.forEach(([f, h]) => t(f + ': does not call itself honest', !selfHonest(h)));
+t('that rule catches the headings the pages had', ['<h2>A few more honest things.</h2>', '<h2>The honest recommendation</h2>'].every(selfHonest));
+/* #631, voice rule 6: nobody said the lines on How it works, so they carry no quote marks */
+const quoted = (h) => /<div class="limit rv"><p>\s*[“"]/.test(h);
+t('pitch-a.html: the day-to-day lines are not dressed up as quotes', !quoted(HOW));
+t('that rule catches the line the page had', quoted('<div class="limit rv"><p>“Four hundred photos.”</p>'));
 
 if (fails) { console.log('\n' + fails + ' check(s) failed'); process.exit(1); }
 console.log('\nall site fact checks passed');

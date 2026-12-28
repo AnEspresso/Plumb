@@ -68,7 +68,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.738.0 - QuickBooks for a teammate now follows the Invoices choice the owner makes';
+const SIM_VERSION='2.739.0 - The setup call email is now titled Setup call';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -2467,7 +2467,7 @@ $('renderSettings()');
 t('settings shows the Privacy & legal row (builder)', el('settingsBody').innerHTML.indexOf('Privacy &amp; legal')>=0);
 asSub('Ray Delgado');$('renderSettings()');
 t('settings shows the row for subs too', el('settingsBody').innerHTML.indexOf('Privacy &amp; legal')>=0);
-const _zm='mailto:hello@siteplumb.com?subject=Zoom%20onboarding';
+const _zm='mailto:hello@siteplumb.com?subject=Setup%20call';
 const _setLinks=()=>Array.from(D.querySelectorAll('#settingsBody a.row')).map(x=>[x.querySelector('.row-title').textContent,x.querySelector('.row-sub').textContent,x.getAttribute('href'),x.getAttribute('target')||'']);
 {const _cv=el('clientview'),_cvOn=_cv.classList.contains('show');_cv.classList.remove('show');
 const _site=['siteplumb.com','How SitePlumb works','https://siteplumb.com','_blank'],_hoSite=['siteplumb.com','How SitePlumb works for homeowners','https://siteplumb.com/homeowners.html','_blank'];
