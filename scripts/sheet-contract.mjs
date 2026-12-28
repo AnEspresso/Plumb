@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Sheet contract — one black action, pills on one line, no overflow.
+ * Sheet contract — one black action, two footer buttons that do different things, pills on one line, no overflow.
  * Blocking ship ritual. Same rules as Workbench → Run census.
  *
  *   node scripts/sheet-contract.mjs
@@ -16,6 +16,9 @@ const APP = path.join(ROOT, "app");
 const OUT = path.join(ROOT, "screenshots", "sheet-contract");
 const PORT = 8137;
 
+/* a booking filled in, so Save is on */
+const BOOKING = "demoRole('builder');showOverview();openCal();openBk(null,Date.now()+9*864e5);var s=document.getElementById('bkSub');s.value=[].slice.call(s.options).find(function(o){return o.value;}).value;bkSyncBtns();bkRenderPacket();";
+
 const SURFACES = [
   { id: "home", skipBlack: true, run: "try{closeStart();closeSetup();demoIntroExplore&&demoIntroExplore();demoRole('builder');showOverview();renderToday();renderOvWeek();renderOvCards();}catch(e){}" },
   { id: "company", run: "try{openCompany();}catch(e){}" },
@@ -29,6 +32,11 @@ const SURFACES = [
   { id: "new-house", run: "try{openNewSite();}catch(e){}" },
   { id: "setup", run: "try{openSetup();}catch(e){}" },
   { id: "field-note", run: "try{window._tourQuiet=true;openFieldNote();}catch(e){}" },
+  /* #689 (ease-of-use check 3). `host` and `black` prove the surface really opened in the state named. */
+  { id: "booking", host: "bkScrim", black: "Save", run: BOOKING },
+  { id: "date-picker", host: "bkScrim", black: "Use these dates", run: BOOKING + "bkCalToggle();" },
+  { id: "date-change", host: "bkScrim", black: "Confirm these dates", run: "demoRole('builder');showOverview();var p=state.projects.find(function(x){return (x.bookings||[]).some(_pkChangeOpen);});openCal();openBk(p.id+'|'+p.bookings.find(_pkChangeOpen).id,'change');" },
+  { id: "invoice", host: "infoScrim", run: "demoRole('builder');showOverview();Data.setActive('p2');openInvoiceDetail('p2','inv_p2_1','builder');" },
 ];
 
 function serve() {
@@ -122,7 +130,10 @@ for (const s of SURFACES) {
   if (!s.skipBlack && c.blacks && c.blacks.length > 1) bits.push("blacks: " + c.blacks.join(" | "));
   if (c.wrap && c.wrap.length) bits.push("wrap: " + c.wrap.join(" | "));
   if (c.overflow) bits.push("overflow");
-  note(s.id, bits.length === 0, bits.join("; ") || ((c.title || s.id) + " · blacks " + (c.blacks || []).join("|")));
+  if (c.footBad && c.footBad.length) bits.push("footer: " + c.footBad.join(" | "));
+  if (s.host && c.host !== s.host) bits.push("did not open: " + c.host);
+  if (s.black && !(c.blacks && c.blacks.indexOf(s.black) >= 0)) bits.push("no black " + s.black);
+  note(s.id, bits.length === 0, bits.join("; ") || ((c.title || s.id) + " · blacks " + (c.blacks || []).join("|") + " · footer " + (c.foot || []).join("|")));
 }
 
 const fail = checks.filter((c) => !c.ok);

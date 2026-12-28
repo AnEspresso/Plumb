@@ -570,10 +570,16 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .gp-d.start span,.gp-d.end span{background:var(--ink);color:var(--foam);box-shadow:none;}
   .gp-d span{display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0 auto;border-radius:50%;position:relative;}
   .gp-cal-acts{display:flex;align-items:center;justify-content:space-between;margin-top:var(--s-3);padding-bottom:calc(var(--s-8) + env(safe-area-inset-bottom));}
-  .gp-cal-reset{border:0;background:var(--ink);color:var(--foam);border-radius:999px;padding:var(--s-2) var(--s-4);font:inherit;font-size:var(--t-sm);font-weight:600;cursor:pointer;}
-  .gp-cal-ok{width:42px;height:42px;border-radius:50%;border:0;background:var(--oak);color:var(--white);font-size:var(--t-lg);cursor:pointer;display:flex;align-items:center;justify-content:center;}
   .gp-chosen{display:block;width:100%;border:0;background:transparent;font-family:'Source Serif 4',Georgia,serif;font-size:var(--t-xl);font-weight:600;letter-spacing:-.01em;color:var(--ink);text-align:center;padding:var(--s-1) var(--s-1) var(--s-3);cursor:pointer;}
   .bk-cal{display:none;background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:var(--s-3);margin:0 0 var(--s-2);}
+  /* #689: the booking dates run to the sheet's edges (over its 20px side padding), so seven days are each 44px or more on a
+     360px phone and up; then the crew page's two date buttons, with Use these dates on one line. */
+  .bk-cal{margin-left:calc(-1 * var(--s-5));margin-right:calc(-1 * var(--s-5));padding-left:0;padding-right:0;border-left:0;border-right:0;border-radius:0;}
+  .bk-cal .gp-cal-nav,.bk-cal .gp-cal-acts{padding-left:var(--s-3);padding-right:var(--s-3);}
+  .bk-cal .gp-d{aspect-ratio:auto;height:44px;}   /* a day is 44px tall, and the two buttons stay near the fold */
+  .bk-cal .gp-cal-acts{gap:var(--s-3);padding-bottom:0;}
+  .bk-cal .gp-cal-acts .btn{margin-top:0;}
+  .bk-cal .gp-cal-acts .btn-primary{flex:1;white-space:nowrap;}
   .gp-foot{font-size:var(--t-xs);color:var(--ink-3);margin-top:var(--s-6);text-align:center;line-height:1.6;}
   .gp-err{text-align:center;padding:calc(var(--s-5)*3) var(--s-2);font-size:var(--t-md);color:var(--ink-2);line-height:1.6;}
   /* ───── in-app legal viewer: policies open OVER the app, never navigating
@@ -3027,7 +3033,6 @@ body.own .pick-btn{min-height:48px;border-radius:12px;border-color:var(--ov-edge
 body.own .pick-btn .chev{display:block;flex:none;width:20px;height:20px;font-size:0;line-height:0;color:var(--ink-3);background:currentColor;-webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
 body.own .gp-cal-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:0;}
 body.own .gp-cal-nav button svg{width:20px;height:20px;stroke-width:2.4;}
-body.own .gp-cal-ok{width:48px;height:48px;border-radius:12px;background:var(--ink);}
 body.own .ov-wk-nav button:not(.full){display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);padding:0;}
 body.own .ov-wk-nav button:not(.full) svg{width:20px;height:20px;stroke-width:2.4;}
 body.own .ov-hero .hn .ic-ck{width:22px;height:22px;stroke-width:2.2;vertical-align:-3px;}

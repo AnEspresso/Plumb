@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.750.0 - Crew link is now the one name for what you text a crew';
+const SIM_VERSION='2.751.0 - A changed date offers to text the crew';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -4534,7 +4534,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
   const J=x=>JSON.stringify(x);
   t('2.554.0 nav: no error walking the house stack',!NAV.err,NAV.err);
   t('2.554.0 nav: Schedule from the house is one level up, its way out says Back and the street half of the split footer button sits beside it',NAV.l1.cal&&!NAV.l1.house&&NAV.l1.back==='Back'&&NAV.l1.split&&NAV.l1.bar===NAV.street,J(NAV.l1));
-  t('2.554.0 card: the day sheet booking card has one tap (Edit booking) and nothing tappable inside it',NAV.card.found&&NAV.card.inner===0&&NAV.l3.bk&&/Edit booking|Date change|Waiting|declined|blocked|Double/.test(NAV.l3.title),J(NAV.card)+J(NAV.l3));
+  t('2.554.0 card: the day sheet booking card has one tap (Edit booking) and nothing tappable inside it',NAV.card.found&&NAV.card.inner===0&&NAV.l3.bk&&NAV.l3.title===$("window._navB.subName+', '+(window._navP.street||window._navP.name)"),J(NAV.card)+J(NAV.l3));
   t('2.554.0 nav: three deep (Schedule, day, Edit booking), Edit booking says Back and carries the split footer button',NAV.l3.bk&&NAV.l3.day&&NAV.l3.cal&&!NAV.l3.house&&NAV.l3.back==='Back'&&NAV.l3.bar===NAV.street,J(NAV.l3));
   t('2.554.0 nav: Back on Edit booking goes up exactly one (the day sheet), not to the house home',!NAV.afterBack1.bk&&NAV.afterBack1.day&&NAV.afterBack1.cal&&!NAV.afterBack1.house&&NAV.afterBack1.resume!=='null'&&NAV.afterBack1.dayBack==='Back',J(NAV.afterBack1));
   t('2.554.0 nav: Back on the day sheet goes to the Schedule, Back on the Schedule goes to the house home',!NAV.afterBack2.day&&NAV.afterBack2.cal&&!NAV.afterBack2.house&&!NAV.afterBack3.cal&&NAV.afterBack3.house,J(NAV.afterBack2)+J(NAV.afterBack3));
@@ -16259,6 +16259,98 @@ await (async function(){
   t('Edit selection saves that same trade',saved===own+'|Cab lift, three stops',saved);
   $("openEditSel(P().selections.find(function(x){return SEL_CATS.indexOf(x.cat)>=0;}).id)");
   t('Edit selection: a standard trade does not list the builder’s own',![...el('selCat').options].some(o=>o.value===own));
+})();
+
+/* ════ Ease-of-use win 7 (issue #689): a changed date offers to text the crew, and a crew's asked dates come first ════ */
+S('a changed date offers the crew text');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const shown=id=>el(id).classList.contains('show');
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const reset=()=>{[].slice.call(D.querySelectorAll('.show')).forEach(x=>{if(x.id!=='overview')x.classList.remove('show');});};
+  const day=n=>$('_gpISO(Date.now()+'+n+'*864e5)');
+  const pickDays=(a,b)=>{el('bkRangeBtn').click();$("_bkCalCursor=new Date('"+a.slice(0,7)+"-01T12:00:00');bkRenderCal();bkPickDay('"+a+"');bkPickDay('"+b+"');bkCalDone()");};
+  const ask=()=>shown('confirmScrim')?{title:el('ocTitle').textContent,body:el('ocBody').textContent,ok:el('ocGo').textContent,no:el('ocCancel').textContent}:null;
+  /* the specs-not-signed gate comes first on some trades: the builder taps Save anyway or Schedule anyway */
+  const passGates=()=>{let n=0;while(shown('confirmScrim')&&/specs are not signed off|already booked|to this house/.test(el('ocTitle').textContent)&&n++<4)$('ocConfirm()');};
+  const saveAndListen=async()=>{el('bkSave').click();passGates();const said=el('toast').textContent;await wait(600);return {said:said,q:ask()};};
+  $("state.session={role:'builder',name:'You'};calSiteFilter='all';calCrewFilter=null;window.__sent=[];sendGuestPacket=function(p,b){window.__sent.push(p+'|'+b);};true");
+  const crew=$("state.projects.find(function(x){return x.id==='p1';}).subs[0].name");
+  const street=$("state.projects.find(function(x){return x.id==='p1';}).street");
+  const bkOf=id=>JSON.parse($("JSON.stringify(state.projects.find(function(x){return x.id==='p1';}).bookings.find(function(x){return x.id==='"+id+"';}))"));
+  const make=n=>$("addBooking(state.projects.find(function(x){return x.id==='p1';}),{subName:"+JSON.stringify(crew)+",trade:'excav',start:Date.now()+"+n+"*864e5,end:Date.now()+"+(n+1)+"*864e5,note:'Gate 1'}).id");
+
+  /* the question a new booking asks */
+  $("openBk(null);document.getElementById('bkSite').value='p1';bkFillSubs('p1');document.getElementById('bkSub').value="+JSON.stringify(crew)+";bkSyncBtns()");
+  pickDays(day(60),day(61));
+  const fresh=await saveAndListen();
+  t('a new booking asks to text the crew',!!fresh.q&&fresh.q.title==='Text '+crew+' the crew link?',JSON.stringify(fresh.q));
+  reset();
+
+  /* a changed date asks the very same thing */
+  const id=make(20);
+  $("openBk('p1|"+id+"')");
+  t('the booking sheet is titled with the crew and the house',el('bkTitle').textContent===crew+', '+street,el('bkTitle').textContent);
+  pickDays(day(27),day(28));
+  const moved=await saveAndListen();
+  t('a changed date offers the same question a new booking does',JSON.stringify(moved.q)===JSON.stringify(fresh.q),JSON.stringify(moved.q));
+  t('the toast no longer says the crew will be asked when nothing has asked them',moved.said.indexOf('will be asked')<0&&moved.said==='Booking updated',moved.said);
+  $('ocConfirm()');
+  t('saying yes opens the crew link for that booking',$('window.__sent.join()')==='p1|'+id,$('window.__sent.join()'));
+  reset();
+
+  $("openBk('p1|"+id+"')");el('bkNote').value='Gate 2';
+  const noteOnly=await saveAndListen();
+  t('a note alone does not offer a text',noteOnly.q===null&&noteOnly.said==='Booking saved',noteOnly.said+' / '+JSON.stringify(noteOnly.q));
+  reset();
+
+  /* a move on the Schedule is a changed date too */
+  $("_calMove={b:Object.assign({p:state.projects.find(function(x){return x.id==='p1';})},state.projects.find(function(x){return x.id==='p1';}).bookings.find(function(x){return x.id==='"+id+"';}))};calMoveTo(dayStart(Date.now()+34*864e5))");
+  const said=el('toast').textContent;await wait(600);
+  t('a booking moved on the Schedule offers the text too',!!ask()&&ask().title===fresh.q.title&&said.indexOf('asked to confirm')<0,said+' / '+JSON.stringify(ask()));
+  reset();
+  $("_calMove={b:Object.assign({p:state.projects.find(function(x){return x.id==='p1';})},state.projects.find(function(x){return x.id==='p1';}).bookings.find(function(x){return x.id==='"+id+"';}))};calMoveTo(dayStart(Date.now()+34*864e5))");
+  await wait(600);
+  t('a move to the same day does not',ask()===null,JSON.stringify(ask()));
+  reset();
+  $("state.session={role:'subs',name:"+JSON.stringify(crew)+"};_calMove={b:Object.assign({p:state.projects.find(function(x){return x.id==='p1';})},state.projects.find(function(x){return x.id==='p1';}).bookings.find(function(x){return x.id==='"+id+"';}))};calMoveTo(dayStart(Date.now()+36*864e5))");
+  await wait(600);
+  t('a crew moving their own booking is not asked to text themselves',ask()===null,JSON.stringify(ask()));
+  reset();$("state.session={role:'builder',name:'You'};true");
+
+  /* the crew asked for other dates: theirs first, one black button, no Save */
+  const id2=make(45);
+  $("(function(){var b=state.projects.find(function(x){return x.id==='p1';}).bookings.find(function(x){return x.id==='"+id2+"';});b.pkResp={status:'change',start:dayStart(Date.now()+52*864e5),end:dayStart(Date.now()+53*864e5),note:'Finishing another house',t:Date.now()};})()");
+  const off=e=>{for(let x=e;x&&x.id!=='bkScrim';x=x.parentElement){if(x.classList.contains('hide')||x.style.display==='none'||(x.id==='bkCal'&&x.style.display!=='block'))return true;}return false;};
+  const blacks=()=>[...el('bkScrim').querySelectorAll('button.btn-primary,button.gp-btn.go')].filter(b=>!off(b)&&!b.disabled).map(b=>b.textContent.trim());
+  const yes=()=>[...el('bkScrim').querySelectorAll('button')].find(b=>b.textContent.trim()==='Confirm these dates');
+  $("openBk('p1|"+id2+"','change')");
+  const body=el('bkScrim').querySelector('.info-body');
+  t('Date change is titled with the crew and the house',el('bkTitle').textContent===crew+', '+street,el('bkTitle').textContent);
+  t('their dates are the first thing on the sheet',body.firstElementChild.textContent.indexOf('This crew asked')===0,body.firstElementChild.textContent.slice(0,80));
+  t('Save, which would keep the old dates, is hidden',off(el('bkSave')));
+  t('Confirm these dates is the one black button',blacks().join('|')==='Confirm these dates',blacks().join('|'));
+  el('bkNote').value='Gate 3';el('bkNote').dispatchEvent(new w.Event('input',{bubbles:true}));
+  t('once the builder types a note, Save comes back as the one black button',!off(el('bkSave'))&&blacks().join('|')==='Save'&&!!yes(),blacks().join('|'));
+  $("openBk('p1|"+id2+"','change')");
+  pickDays(day(70),day(71));
+  t('once the builder picks other dates, Save comes back as the one black button',blacks().join('|')==='Save',blacks().join('|'));
+  $("openBk('p1|"+id2+"','change')");
+  yes().click();passGates();$('ocConfirm()');
+  t('confirming takes their dates and Save is back',bkOf(id2).status==='confirmed'&&!off(el('bkSave'))&&!yes()&&blacks().join('|')==='Save',blacks().join('|'));
+  reset();
+
+  /* the date picker wears the crew page buttons */
+  $("openBk('p1|"+id+"')");el('bkRangeBtn').click();
+  const acts=[...el('bkCal').querySelectorAll('.gp-cal-acts button')];
+  t('the date picker says Reset and Use these dates, like the crew page',acts.map(b=>b.textContent.trim()).join('|')==='Reset|Use these dates'&&acts[0].classList.contains('btn-secondary')&&acts[1].classList.contains('btn-primary'),acts.map(b=>b.textContent.trim()+' '+b.className).join('|'));
+  t('while the dates are open there is one black button',blacks().join('|')==='Use these dates',blacks().join('|'));
+  acts[1].click();
+  t('closing the dates brings Save back',blacks().join('|')==='Save',blacks().join('|'));
+  t('no page threw',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
 })();
 
 /* ════ REPORT ════ */
