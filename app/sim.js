@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.747.0 - The Home Screen ask waits for your first house';
+const SIM_VERSION='2.748.0 - New bookings, selections and costs start blank';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -553,6 +553,7 @@ t('empty start clears window',$("stageWindow(state.projects[0],'framing')")===nu
 S('selections');
 asBuilder();$("state.activeId='p1'");
 const selN0=$("state.projects[0].selections.length");
+$('openAddSel()');
 setVal('selCat','Windows');setVal('selItem','Sim skylight — fixed');setVal('selNote','');setVal('selStatus','selected');setVal('selPrice','850');
 try{setVal('selRoomSel','Whole House');}catch(e){}
 $('saveSel()');
@@ -1371,7 +1372,7 @@ t('actual logged via modal', RR.spent===32500&&RR.remaining===1500&&!RR.over, JS
 // picking a roster sub straight from the menu
 $('openCostActual(null,'+JSON.stringify(rid)+')');
 const firstSub=JSON.parse($("JSON.stringify([...document.getElementById('caPayeeSel').options].map(o=>o.value).filter(v=>v&&v!=='__other'&&v!=='__new'))"))[0];
-setVal('caAmount','100');$("document.getElementById('caPayeeSel').value="+JSON.stringify(firstSub));
+setVal('caAmount','100');$("setCaKind('committed')");$("document.getElementById('caPayeeSel').value="+JSON.stringify(firstSub));
 $('saveCostActual()');
 t('roster payee saved from menu', $("costActuals(P()).slice(-1)[0].payee")===firstSub, firstSub);
 $("Data.removeCost(costActuals(P()).slice(-1)[0].id)");
@@ -1381,7 +1382,7 @@ const nSubs0=$("P().subs.length");
 $("document.getElementById('caPayeeSel').value='__new'");$('caPayeeChange()');
 promptOK('Summit Roofing Co');
 t('new sub created and selected', $("P().subs.length")===nSubs0+1&&$("document.getElementById('caPayeeSel').value")==='Summit Roofing Co');
-setVal('caAmount','75');$('saveCostActual()');
+setVal('caAmount','75');$("setCaKind('committed')");$('saveCostActual()');
 t('cost saved against the new sub', $("costActuals(P()).slice(-1)[0].payee")==='Summit Roofing Co');
 $("Data.removeCost(costActuals(P()).slice(-1)[0].id)");
 $("state.projects[1].subs=state.projects[1].subs.filter(s=>s.name!=='Summit Roofing Co')");
@@ -2617,6 +2618,7 @@ S('payee memory, labels, one-tap deposit');
 $("state.projects[0].costs.push({rt:'actual',id:'zzhist',lineId:'',kind:'spent',amount:5,payee:'One Off Vendor',t:Date.now()})");
 $('openCostActual()');
 t('picker remembers every payee the site has paid', $("document.getElementById('caPayeeSel').innerHTML").indexOf('One Off Vendor')>=0);
+$("setCaKind('committed')");
 t('Contracted asks who the contract is with', $("document.getElementById('caPayeeLab').textContent")==='Contract with');
 $("setCaKind('spent')");
 t('Paid asks who you paid', $("document.getElementById('caPayeeLab').textContent")==='Paid to');
@@ -7225,7 +7227,7 @@ await (async function(){
   t('every invoice on the server carries totalC and each line amountC beside the old fields',SV.invAllTwin&&SV.ninv>0,JSON.stringify([SV.ninv,SV.invAllTwin]));
   t('cents twins on a selection live on selm only: sel carries none, selm carries them',SV.selTwins.length===0&&SV.selmTwins.length>0,JSON.stringify([SV.selTwins,SV.selmTwins]));
   /* a credit is chosen, never typed */
-  $2("openAddSel();document.getElementById('selItem').value='Credit test';document.getElementById('selPrice').value='-800';true");
+  $2("openAddSel();document.getElementById('selCat').value='Paint';document.getElementById('selItem').value='Credit test';document.getElementById('selPrice').value='-800';true");
   const nsel=J("P().selections.length");$2(TOAST_ON);$2("saveSel();true");const tneg=JSON.parse($2(TOAST_OFF));
   t('a typed minus on a selection price is refused: nothing saved, "pick credit" says so',J("P().selections.length")===nsel&&/Pick credit/.test(tneg[0]||''),JSON.stringify(tneg));
   $2("setSelPriceKind(true);document.getElementById('selPrice').value='800';saveSel();true");
@@ -10844,10 +10846,10 @@ await (async function(){
     {ids:['invAdjAmt'],name:'invoice: Add credit',go:"var v=P().invoices.find(function(x){return x.no==='INV-001';});openInvoiceDetail(P().id,v.id,'builder');__m2.set('invAdjAmt','25');__m2.twice('#infoBody','Add credit')",k:'iitems'},
     {ids:['payAmount'],name:'Payments: Add payment',go:"openPayments();__m2.set('payLabel','Deposit');__m2.set('payAmount','100');var r=__m2.twice('#payScrim','Add payment');closePayments();r",k:'pay'},
     {ids:['bpAmount'],name:'Billing payments tab: Add payment',go:"openBilling('payments');__m2.set('bpAmount','100');var r=__m2.twice('#invScrim','Add payment');closeInvoices();r",k:'pay'},
-    {ids:['caAmount'],name:'Log a cost: Save',go:"openCostActual(null,costLines(P())[0].id);__m2.set('caAmount','250');__m2.twice('#costActualScrim','Save')",k:'cost'},
+    {ids:['caAmount'],name:'Log a cost: Save',go:"openCostActual(null,costLines(P())[0].id);setCaKind('committed');__m2.set('caAmount','250');__m2.twice('#costActualScrim','Save')",k:'cost'},
     {ids:['clBudget','clExpect'],name:'Add a budget line: Save',go:"openCostLine();__m2.set('clLabel','Break-it line');__m2.set('clBudget','1000');__m2.set('clExpect','');__m2.twice('#costLineScrim','Save')",k:'cost'},
     {ids:['bgtQaBudget'],name:'desktop budget quick add: Add',go:"Object.defineProperty(window,'innerWidth',{value:1200,configurable:true});openBudget();__m2.set('bgtQaName','Break-it quick');__m2.set('bgtQaBudget','700');var r=__m2.twice('#budgetScrim','Add');Object.defineProperty(window,'innerWidth',{value:390,configurable:true});closeBudget();r",k:'cost'},
-    {ids:['selPrice','selAllow','selCost'],name:'new selection: Add',go:"openAddSel();__m2.set('selItem','Break-it faucet');__m2.set('selPrice','450');var r=__m2.twice('#selScrim','Add');closeAddSel();r",k:'sel'},
+    {ids:['selPrice','selAllow','selCost'],name:'new selection: Add',go:"openAddSel('Plumbing Fixtures');__m2.set('selItem','Break-it faucet');__m2.set('selPrice','450');var r=__m2.twice('#selScrim','Add');closeAddSel();r",k:'sel'},
     {ids:['dwAmt'],name:'payment stage: Add stage',go:"openDraws();drawNew();__m2.set('dwTitle','Break-it stage');__m2.set('dwAmt','5000');__m2.twice('#infoBody','Add stage')",k:'draws'},
     {ids:['invExAmount'],name:'new invoice: Send invoice',go:"moneyNewInvoice();__m2.set('invExLabel','Break-it extra');__m2.set('invExAmount','100');var r=__m2.twice('#invScrim','Send invoice');closeInvoices();r",k:'inv'}];
   const ADDS={ids:['caAddAmt'],name:'contract: Add to contract'};const CONTRACT={ids:['dwContract'],name:'Save contract total'};
@@ -16077,6 +16079,141 @@ await (async function(){
       third.close();})()
   ]);
   t('no page threw',thrown.length===0,thrown.join(' | '));
+})();
+
+/* ════ Ease-of-use win 5 (issue #680): an Add form starts blank. Never pick for the builder. ════ */
+S('add forms start blank');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const shown=id=>el(id).classList.contains('show');
+  $('initSearchSelects()');   /* the app does this at the end of starting up; the sim page stops before it */
+  const reset=()=>{[].slice.call(D.querySelectorAll('.show')).forEach(x=>{if(x.id!=='overview')x.classList.remove('show');});};
+  const asRole=who=>{reset();$("state.session="+who+";calSiteFilter='all';calCrewFilter=null;true");};
+  const builder=()=>asRole("{role:'builder',name:'You'}");
+  const crew=()=>asRole("{role:'subs',name:state.projects[0].subs[0].name}");   /* a crew that is on a house, so a save would really block time */
+  const owner=()=>asRole("{role:'client',site:'p1'}");
+  const tapIn=(box,label)=>{const b=[...el(box).querySelectorAll('button')].find(x=>x.textContent.trim()===label);if(b)b.click();return !!b;};
+  /* every choice a form already holds: a list, a date, or a lit button in a two or three way switch (the tabs on top of a sheet are not choices) */
+  const chosen=root=>{const out=[];
+    root.querySelectorAll('select[id]').forEach(s=>{if(s.value)out.push([s.id,s.options[s.selectedIndex].textContent.trim()]);});
+    root.querySelectorAll('input[type=date],input[type=hidden]').forEach(i=>{if(i.value)out.push([i.id,i.value]);});
+    root.querySelectorAll('.seg:not(.seg-top),.seg3,.bgt-seg,.seg-type,.chips').forEach(g=>{const on=g.querySelector('.on');
+      if(on)out.push([g.id||g.className.split(' ')[0],on.textContent.trim()]);});
+    return out;};
+  /* The short list: what may already hold a value when an Add form opens, and why. A new one fails until it is written here. */
+  const OK={
+    'Schedule a crew · bkSite':'the house the builder is on; its name is the first line of the sheet',
+    'Block time off · bkSite':'the house the time is saved under; its name is the first line of the sheet',
+    'Add selection · selRoomSel':'N/A is the whole house, which names no room',
+    'Add selection · selStatus':'a selection being written down has been picked; this is its stage, not a crew, trade, date or kind',
+    'Add selection · selMode':'no amount typed means nothing is charged, either way it is set',
+    'Add selection · selPriceKind':'no price typed means nothing is charged or credited',
+    'Log a cost · caDate':'a cost is entered the day it comes up, and the date is on the sheet',
+    'Add payment · payDate':'money is written down the day it comes in, and the date is on the sheet',
+    'Add payment on the billing tab · bpDate':'money is written down the day it comes in, and the date is on the sheet',
+    'Add document · docAud':'Team only is the private choice; the builder widens it on purpose',
+    'Add document · docType':'NOT part of win 5, left as it was: the first name on the list is chosen',
+    'Add a crew in setup · suRosterTrade':'NOT part of win 5, left as it was: the first trade on the list is chosen',
+    'New change order · seg':'a new change order is a change; Credit is the exception and one tap away',
+    'New invoice · invExKind':'a new line on an invoice is a charge; Credit is the exception and one tap away',
+    'Homeowner idea · ideaSeg':'a note to the builder; no money or date rides on the type',
+    'Report a problem · seg-type':'goes to SitePlumb only',
+  };
+  const FORMS=[
+    ['Schedule a crew','bkScrim',()=>{builder();$('calMonth=null;openCal()');tapIn('calBody','Schedule a crew');}],
+    ['Block time off','bkScrim',()=>{crew();$('calMonth=null;openCal()');tapIn('calBody','Block time off');}],
+    ['Add selection','selScrim',()=>{builder();$("state.activeId='p1';openAddSel()");}],
+    ['Log a cost','costActualScrim',()=>{builder();$("state.activeId='p1';openCostActual()");}],
+    ['New budget line','costLineScrim',()=>{builder();$("state.activeId='p1';openCostLine()");}],
+    ['Add a crew','subScrim',()=>{builder();$("state.activeId='p1';openAddSub()");}],
+    ['Add document','docScrim',()=>{builder();$("state.activeId='p1';openAddDoc()");}],
+    ['Add a house','newSiteScrim',()=>{builder();$('openNewSite()');}],
+    ['Add payment','payScrim',()=>{builder();$("state.activeId='p1';openPayments()");}],
+    ['Add payment on the billing tab','invScrim',()=>{builder();$("state.activeId='p1';openBilling('payments')");}],
+    ['New invoice','invScrim',()=>{builder();$("state.activeId='p1';moneyNewInvoice()");}],
+    ['New change order','infoScrim',()=>{builder();$("state.activeId='p1';CO.newForm()");}],
+    ['New entry','sheet',()=>{builder();$("state.activeId='p1';openFieldNote()");}],
+    ['Daily log entry','sheet',()=>{builder();$("state.activeId='p1';openSheet(true)");}],
+    ['Add a crew in setup','setupScrim',()=>{builder();$('openSetup();setupStep=2;renderSetup()');}],
+    ['Plan next stage','promptScrim',()=>{builder();$("setStageWindow('p1',STAGES[STAGES.length-1].id)");}],
+    ['Homeowner concern','concernScrim',()=>{owner();$('openConcern()');}],
+    ['Homeowner idea','ideaScrim',()=>{owner();$('openIdea()');}],
+    ['Report a problem','fbScrim',()=>{builder();$('openFeedback()');}],
+  ];
+  const seen={};
+  for(const f of FORMS){
+    const [name,scrim,open]=f;
+    open();await new Promise(r=>setTimeout(r,30));
+    t(name+': the form opened',shown(scrim));
+    chosen(el(scrim)).forEach(([id,val])=>{const k=name+' · '+id;seen[k]=1;t(k+' starts blank',k in OK,val);});
+  }
+  t('the short list holds nothing that is blank today',Object.keys(OK).every(k=>seen[k]),Object.keys(OK).filter(k=>!seen[k]).join(' | '));
+  const openers=[...SRC.matchAll(/function (openAdd\w*|openNew\w*)\(/g)].map(m=>m[1]);
+  const missed=openers.filter(n=>!FORMS.some(f=>String(f[2]).indexOf(n+'(')>=0));
+  t('every Add form in the app is opened above',openers.length>=4&&!missed.length,missed.join(', '));
+  /* Save stays off until the required choices are made. Every choice below is made the way a thumb makes it. */
+  const off=id=>!!el(id)&&el(id).disabled===true,label=id=>el(id).textContent.trim();
+  const day=n=>$('_gpISO(Date.now()+'+n+'*864e5)');
+  const pickDays=(a,b)=>{el('bkRangeBtn').click();$("_bkCalCursor=new Date('"+a.slice(0,7)+"-01T12:00:00');bkRenderCal();bkPickDay('"+a+"');bkPickDay('"+b+"');bkCalDone()");};
+  const pickCrew=n=>{el('bkSubBtn').click();$('pickGo('+JSON.stringify(n)+')');};
+  const bookings=()=>$("state.projects.reduce(function(n,p){return n+(p.bookings||[]).length+(p.avail||[]).length+(p.crewOff||[]).length;},0)");
+  const openForm=n=>FORMS.find(f=>f[0]===n)[2]();
+
+  openForm('Schedule a crew');
+  const crewName=$("state.projects.find(function(p){return String(p.id)===document.getElementById('bkSite').value;}).subs[0].name");
+  t('Schedule a crew says Pick a crew and Choose dates',label('bkSubBtnT')==='Pick a crew'&&label('bkRangeLabel')==='Choose dates',label('bkSubBtnT')+' / '+label('bkRangeLabel'));
+  t('Schedule a crew: Save is off on a fresh form',off('bkSave'));
+  let n0=bookings();$('bkSave()');t('Schedule a crew: nothing is booked from a blank form',bookings()===n0);
+  pickCrew(crewName);t('Schedule a crew: a crew alone leaves Save off',off('bkSave'));
+  pickDays(day(40),day(41));t('Schedule a crew: a crew and dates turn Save on',!off('bkSave'));
+  el('bkRangeBtn').click();$('bkCalReset()');t('Schedule a crew: clearing the dates turns Save off again',off('bkSave'));
+  openForm('Schedule a crew');pickDays(day(40),day(41));t('Schedule a crew: dates alone leave Save off',off('bkSave'));
+
+  openForm('Block time off');
+  t('Block time off: Save is off until the dates are chosen',off('bkSave')&&label('bkRangeLabel')==='Choose dates',label('bkRangeLabel'));
+  n0=bookings();$('bkSave()');t('Block time off: nothing is blocked from a blank form',bookings()===n0);
+  el('bkRangeBtn').click();$("bkPickDay('"+day(3)+"')");t('Block time off: one day is enough to turn Save on',!off('bkSave'));
+
+  openForm('Add selection');await new Promise(r=>setTimeout(r,30));
+  const trade=()=>el('selCat__ss').textContent.trim(),sels=()=>$("(P().selections||[]).length");
+  t('Add selection says Pick a trade',trade()==='Pick a trade',trade());
+  t('Add selection: Add is off until a trade is picked',off('selSaveBtn'));
+  el('selItem').value='Kitchen sink';n0=sels();$('saveSel()');t('Add selection: nothing is saved without a trade',sels()===n0);
+  $("openSearchSelect('selCat');pickSearchSelect('Plumbing Fixtures')");
+  t('Add selection: picking a trade turns Add on',!off('selSaveBtn')&&trade()==='Plumbing Fixtures',trade());
+
+  openForm('Log a cost');
+  const lit=()=>['caKindC','caKindS'].filter(i=>el(i).classList.contains('on')).join(),costs=()=>$("(P().costs||[]).length");
+  t('Log a cost: neither Contracted nor Paid is chosen, and Save is off',lit()===''&&off('caSaveBtn'),lit());
+  el('caAmount').value='250';n0=costs();$('saveCostActual()');t('Log a cost: nothing is saved without Contracted or Paid',costs()===n0);
+  el('caKindS').click();t('Log a cost: tapping Paid turns Save on',lit()==='caKindS'&&!off('caSaveBtn'),lit());
+  openForm('Log a cost');t('Log a cost: the next new cost starts blank again',lit()===''&&off('caSaveBtn'),lit());
+
+  /* a place that already names the crew, the date, the trade or the kind keeps it */
+  builder();$("calMonth=null;openCal();calDay=dayStart(Date.now()+12*864e5);openDay(calDay)");tapIn('dayScrim','Schedule someone this day');
+  t('a day on the calendar keeps its date, and the crew is still blank',el('bkStart').value===day(12)&&el('bkSub').value===''&&off('bkSave'),el('bkStart').value+' / '+el('bkSub').value);
+  pickCrew(crewName);t('a day on the calendar: picking the crew turns Save on',!off('bkSave'));
+  builder();$("nyBookSub('p1',"+JSON.stringify(crewName)+")");
+  t('a row that names the crew keeps the crew, and the dates are blank',el('bkSub').value===crewName&&el('bkStart').value===''&&off('bkSave'),el('bkSub').value+' / '+el('bkStart').value);
+  builder();$("idleBook("+JSON.stringify(crewName)+")");
+  t('an idle crew keeps the crew, and the dates are blank',el('bkSub').value===crewName&&el('bkStart').value===''&&off('bkSave'),el('bkSub').value+' / '+el('bkStart').value);
+  builder();$("calSuggGo('p1',"+JSON.stringify(crewName)+")");
+  t('a suggested crew keeps the crew, and the dates are blank',el('bkSub').value===crewName&&el('bkStart').value===''&&off('bkSave'),el('bkSub').value+' / '+el('bkStart').value);
+  builder();$("_nextCands=[{name:"+JSON.stringify(crewName)+",trade:'excav',free:dayStart(Date.now()+9*864e5)}];scheduleSuggested('p1',0)");
+  t('Up next keeps the crew and its first open day, so Save is on',el('bkSub').value===crewName&&el('bkStart').value===day(9)&&!off('bkSave'),el('bkSub').value+' / '+el('bkStart').value);
+  builder();$("(function(){var p=state.projects.find(function(x){return x.id==='p1';});openBk('p1|'+addBooking(p,{subName:"+JSON.stringify(crewName)+",trade:'excav',start:Date.now()+864e5,end:Date.now()+864e5,note:''}).id);})()");
+  t('an existing booking opens with Save on',!off('bkSave')&&el('bkStart').value===day(1),el('bkStart').value);
+  builder();$("state.activeId='p1';openAddSel('Lighting & Electrical')");
+  t('an Add from a trade row keeps the trade, so Add is on',el('selCat').value==='Lighting & Electrical'&&!off('selSaveBtn'),el('selCat').value);
+  builder();$("state.activeId='p1';openAddSel('Elevator')");
+  t('a row for a trade of the builder’s own keeps it too',el('selCat').value==='Elevator'&&!off('selSaveBtn'),el('selCat').value);
+  builder();$("openEditSel(P().selections[0].id)");t('an existing selection opens with Save on',!off('selSaveBtn'));
+  builder();$("state.activeId='p1';Data.addCostLine({id:'w5line',label:'Win 5 line'});Data.addCostActual({id:'w5con',amount:100,kind:'committed',lineId:'w5line',payee:'x',t:Date.now()});openCostActual('w5con')");
+  t('an existing contract opens on Contracted with Save on',lit()==='caKindC'&&!off('caSaveBtn'),lit());
+  $("caLogPaymentToward('w5con')");t('Log a payment toward a contract opens on Paid with Save on',lit()==='caKindS'&&!off('caSaveBtn'),lit());
 })();
 
 /* ════ REPORT ════ */

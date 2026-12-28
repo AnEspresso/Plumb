@@ -395,7 +395,9 @@ async function tappable(page,sel){
   t('Calendar primary tappable',calTap.ok,calTap.why);
   const calName=await page.evaluate(()=>{const el=document.querySelector('#calBody .btn-primary');return (el&&(el.innerText||el.textContent||'')).replace(/\s+/g,' ').trim();});
   t('Calendar primary is Schedule a crew',!!calName&&calName.indexOf('Schedule a crew')>=0,calName);
-  await page.evaluate(()=>{try{openBk(null,Date.now());const site=document.getElementById('bkSite');if(site){site.value='p8';bkFillSubs('p8');}}catch(e){}});
+  await page.evaluate(()=>{try{openBk(null,Date.now());const site=document.getElementById('bkSite');if(site){site.value='p8';bkFillSubs('p8');}
+    /* the builder picks the crew (#680): the install packet row comes with it */
+    const sub=document.getElementById('bkSub'),first=sub&&[...sub.options].find(o=>o.value);if(first){sub.value=first.value;bkSyncBtns();bkRenderPacket();}}catch(e){}});
   await new Promise(r=>setTimeout(r,250));
   const bk=await page.evaluate(()=>{
     const scr=document.getElementById('bkScrim');
