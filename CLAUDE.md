@@ -15,7 +15,8 @@ SitePlumb is a phone-first app for custom homebuilders: one live book per house 
 - `npm run rebump`: after `git merge origin/main` stops on the version lines, it takes main's and bumps again above main. It leaves any real conflict to you.
 - `npm run releasecheck`: the pre-merge version check CI runs. Pass `-- --base main`.
 - `npm run suppressions`: no new empty `catch` and no new lint or type suppression.
-- `npm run harness`: tests for the CI tooling in `scripts/harness-tests/`.
+- `npm run harness`: the CI tooling tests.
+- `npm run map -- <word>`: the lines to open in the app and sim code.
 - `node scripts/workflowGuard.test.js`: run it after any change under `.github/workflows/`.
 
 ## Rules that need judgment

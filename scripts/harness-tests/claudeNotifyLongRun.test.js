@@ -57,9 +57,9 @@ const markerOf = (w, n, re) => (w.comments[n] || []).some((c) => re.test(c.body)
     t('L2 held while a long run is open: the idle push', !rr.posts.some((p) => /Claude is idle/.test(p.title)) && /held for the digest: idle/.test(rr.text), rr.posts.map((p) => p.title).join('|')); }
   /* 12/16 4:11 PM: a run end with a pull request (pr_open), the idle state and a conflict now wake the coordinator. While a
    * long run is open PM does nothing until the digest, so none of them is sent then. */
-  for (const id of ['pr_open', 'idle_waiting', 'denied_with_pr']) {
+  for (const id of ['run_failed', 'idle_waiting', 'denied_with_pr']) {
     const rr = await go(caseOf(id), { ledgers: open });
-    t(`L2b no coordinator wake while a long run is open: ${id}`, rr.hooks.filter((b) => b.status !== 'alert').length === 0 && /held for the digest/.test(rr.text), JSON.stringify(rr.hooks.map((b) => b.status)));
+    t(`L2b no coordinator wake while a long run is open, and none left behind: ${id}`, rr.hooks.filter((b) => b.status !== 'alert').length === 0 && rr.res.owed.length === 0 && /held for the digest/.test(rr.text), JSON.stringify(rr.res.owed));
   }
   { const cw = JSON.parse(JSON.stringify(caseOf('conflict').world)); cw.prs[0].isDraft = true;
     const rr = await go(caseOf('conflict'), { world: cw, ledgers: open });
@@ -80,10 +80,10 @@ const markerOf = (w, n, re) => (w.comments[n] || []).some((c) => re.test(c.body)
   const builtOnly = [ledgerRow(doneState())];                        // built 4 AM, due 6 AM (quiet hours), never marked sent
   r = await go(caseOf('ready'), { ledgers: builtOnly, now: at('2026-12-16T12:00:00Z') });
   t('L5b 7:00 AM, digest due 6:00 AM and not sent yet: still held (the sweep is about to send it)', r.posts.length === 0 && r.hooks.length === 0, JSON.stringify(r.posts.map((p) => p.title)));
-  r = await go(caseOf('ready'), { ledgers: builtOnly, now: at('2026-12-16T17:00:00Z') });
-  t('L5c noon the same day: the digest was never marked sent, so it no longer holds: "Ready to approve" is pushed AND the coordinator is woken', r.posts.length === 1 && /Ready to approve/.test(r.posts[0].title) && r.hooks.filter((h) => h.status === 'ready').length === 1, r.text);
-  r = await go(caseOf('ready'), { ledgers: builtOnly, now: at('2026-12-17T20:00:00Z') });
-  t('L5d the next day (still inside the 36 hour look-back): not held either', r.posts.length === 1 && r.hooks.some((h) => h.status === 'ready'), r.text);
+  r = await go(caseOf('checks_failed'), { ledgers: builtOnly, now: at('2026-12-16T17:00:00Z') });
+  t('L5c noon the same day: the digest was never marked sent, so it no longer holds: "Checks failed" is pushed AND the coordinator wake is owed', r.posts.length === 1 && /Checks failed/.test(r.posts[0].title) && r.res.owed.filter((h) => h.status === 'failed').length === 1, r.text);
+  r = await go(caseOf('checks_failed'), { ledgers: builtOnly, now: at('2026-12-17T20:00:00Z') });
+  t('L5d the next day (still inside the 36 hour look-back): not held either', r.posts.length === 1 && r.res.owed.some((h) => h.status === 'failed'), r.text);
   r = await go(caseOf('ready'), { ledgers: [ledgerRow(doneState({ digest: Object.assign({}, doneState().digest, { builtAt: at('2026-12-16T15:00:00Z') }) }))], now: at('2026-12-16T15:30:00Z') });
   t('L5e a digest built by day, 30 minutes ago: held (it is due at once, the queue pass sends it)', r.posts.length === 0);
   r = await go(caseOf('ready'), { ledgers: builtOnly, now: at('2026-12-16T17:00:00Z'), env: { NTFY_TOPIC: 'test_topic_1' } });
@@ -193,7 +193,7 @@ const markerOf = (w, n, re) => (w.comments[n] || []).some((c) => re.test(c.body)
   /* 12/26: #590 was closed as not planned to stop the run early. Its body still said "status":"open", so it went on holding every
    * item push and coordinator wake, and it was still checked for "stalled" and "overdue". The GitHub issue state decides. */
   const byHand = (o, ghState) => [ledgerRow(ledgerState(o), { state: ghState || 'CLOSED' })];
-  const sent = (x) => JSON.stringify({ posts: x.posts.map((p) => p.title), hooks: x.hooks.map((h) => h.status) });
+  const sent = (x) => JSON.stringify({ posts: x.posts.map((p) => p.title), hooks: x.hooks.map((h) => h.status), owed: x.res.owed.map((h) => h.status) });
   for (const id of ['ready', 'run_failed', 'checks_failed', 'pr_open', 'idle_waiting', 'conflict']) {
     const base = await go(caseOf(id), { ledgers: [] });
     const rr = await go(caseOf(id), { ledgers: byHand() });
