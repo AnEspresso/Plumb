@@ -149,6 +149,10 @@ const TERMS = read('app/terms.html'), T = words(TERMS), P = words(PRIV), FN = re
 const effective = (h) => (/Effective ([A-Z][a-z]+ \d{1,2}, \d{4})/.exec(h) || [])[1];
 const noticeDay = (/function termsAt\(\)\{return '([\d-]+)';\}/.exec(APP) || [])[1];
 t('the Terms, the Privacy Policy and the in-app notice share one effective date', !!effective(T) && effective(T) === effective(P) && new Date(effective(T) + ' UTC').toISOString().slice(0, 10) === noticeDay, [effective(T), effective(P), noticeDay].join(' | '));
+t('the Terms and the Privacy Policy take effect January 1, 2027, and the notice uses that day', effective(T) === 'January 1, 2027' && effective(P) === 'January 1, 2027' && noticeDay === '2027-01-01', [effective(T), effective(P), noticeDay].join(' | '));
+const noteFn = (/function termsNoteHTML\(\)\{[\s\S]*?\nfunction termsNoteOK/.exec(APP) || [''])[0];
+t('the notice says Effective, so it reads right before and after the day', noteFn.includes("' Effective '+esc(when)") && !/In effect/.test(noteFn));
+t('the notice gives a builder the disputed charge line, and others the wording line', noteFn.includes('New: what happens if a charge is disputed (your plan may be paused or ended during review).') && noteFn.includes('Minor wording updates.') && !/renews and cancels|deletes their account/.test(noteFn));
 t('the app has one notice for both, not a second one for privacy', !/PRIVACY_REV|privacyNoteS/.test(APP));
 const sender = (/RECEIPT_FROM \|\| 'SitePlumb <([^>]+)>'/.exec(FN) || [])[1];
 t('the Privacy Policy names who sends the server emails, and the address they come from', /resendSender\(/.test(FN) && /\bResend\b/.test(P) && !!sender && P.includes(sender), sender);

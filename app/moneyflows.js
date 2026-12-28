@@ -1018,6 +1018,28 @@ async function edgeChecks(x) {
   const bill = draft => { $(`invCompose();composeSelections(${E}).forEach(function(s){invTogglePick(s.id);});invSave(${!!draft});true`); return J(`${E}.invoices[${E}.invoices.length-1]`); };
   const inv = i => J(`${E}.invoices[${i}]`);
   const linesC = v => v.items.map(i => toCents(i.amount));
+  /* the homeowner taps Approve on their own phone */
+  const hoOk = id => $(`(async function(){var was=state.session;state.session={role:'client',site:'edge'};try{await _clientSignoffGo(${id});}finally{state.session=was;}return true;})()`);
+
+  /* #635 (Peter 12/27): the homeowner is never expected to pay for what they have not approved. The figures are the example
+     build's: $4,800.00 invoiced, $3,000.00 paid, $1,525.00 approved and a $700.00 credit not invoiced, a $2,200.00 pick not approved. */
+  await guard('edge · #635 an upgrade the homeowner has not approved is not owed', async () => {
+    const sel = (id, item, price, approved) => ({ id, item, cat: 'Appliances', status: 'selected', approved, price });
+    house({ selections: [sel(1, 'Windows', 1525, true), sel(2, 'Counters', 4800, true), sel(9, 'Carpet credit', -700, true), sel(10, 'Fireplace', 2200, false)],
+      invoices: [{ id: 'i1', no: 'INV-001', title: 'Counters', status: 'sent', t: 1, total: 4800, items: [{ label: 'Counters', amount: 4800, selId: 2 }], payments: [{ id: 'a', amount: 3000 }] }] });
+    let r = shown(LEDGER), det = shown(DETAIL);
+    ck('homeowner page: Not yet invoiced $825.00 and Still to pay $2,625.00, the pick they have not approved is in neither', r['Not yet invoiced'] === 82500 && r['Still to pay'] === 262500 && r['Upgrades & overages'] === 632500 && addsUp(r), JSON.stringify(r));
+    ck('the builder sees the same figures, with the $2,200.00 named as waiting on the homeowner', shown(CARD)['Still owed'] === 262500 && det['Still owed'] === 262500 && det['Waiting on the homeowner'] === 220000, JSON.stringify([shown(CARD), det]));
+    ck('it cannot go on an invoice before the OK, and the invoice sheet says why', JSON.stringify(pickRows()) === '[["Windows",152500],["Carpet credit",-70000]]' && /\$2,200\.00 waiting on the homeowner/.test(text($("document.getElementById('invBody').innerHTML"))), JSON.stringify(pickRows()));
+    $(`${E}.invoices.push({id:'i2',no:'',title:'Old draft',status:'draft',t:2,total:2200,items:[{label:'Fireplace',amount:2200,selId:10}],payments:[]});${E}.selections[3].invoicedIn='i2';true`);
+    r = shown(LEDGER);
+    ck('a draft already holding it does not count it either: the homeowner never got that bill', r['Not yet invoiced'] === 82500 && r['Still to pay'] === 262500 && addsUp(r), JSON.stringify(r));
+    $(`${E}.invoices.pop();${E}.selections[3].invoicedIn=null;true`);
+    await hoOk(10);
+    r = shown(LEDGER);
+    ck('once the homeowner approves it counts: $3,025.00 not yet invoiced, $4,825.00 still to pay', $(`${E}.selections[3].approved`) === true && r['Not yet invoiced'] === 302500 && r['Still to pay'] === 482500 && addsUp(r), JSON.stringify(r));
+    ck('and it can be invoiced', JSON.stringify(pickRows()) === '[["Windows",152500],["Carpet credit",-70000],["Fireplace",220000]]', JSON.stringify(pickRows()));
+  });
 
   await guard('edge · #511 an upgrade priced up after it was invoiced', async () => {
     house({ selections: [{ id: 1, item: 'Range', cat: 'Appliances', status: 'selected', approved: true, price: 1850.10 }, { id: 2, item: 'Lights', cat: 'Lighting', status: 'selected', approved: true, price: 400 }] });
@@ -1026,7 +1048,9 @@ async function edgeChecks(x) {
     ck('both upgrades are on the first invoice, paid in full, and nothing is left to pick', inv(0).status === 'sent' && JSON.stringify(linesC(inv(0))) === '[185010,40000]' && pickRows().length === 0, first);
     reprice(1, 2100.47);
     let r = shown(LEDGER);
-    ck('the price goes up $250.37: that is Not yet invoiced', r['Not yet invoiced'] === 25037 && r.Invoiced === 225010 && addsUp(r), JSON.stringify(r));
+    ck('the price goes up $250.37: nothing more is owed or offered until the homeowner approves (#635)', !('Not yet invoiced' in r) && r['Balance due'] === 0 && pickRows().length === 0 && toCents($(`billingSummary(${E}).waiting`)) === 25037 && addsUp(r), JSON.stringify(r));
+    await hoOk(1); r = shown(LEDGER);
+    ck('approved: that is Not yet invoiced', r['Not yet invoiced'] === 25037 && r.Invoiced === 225010 && addsUp(r), JSON.stringify(r));
     ck('the next invoice offers the $250.37 difference, on that upgrade only', JSON.stringify(pickRows()) === '[["Range",25037]]', JSON.stringify(pickRows()));
     const two = bill();
     ck('the new invoice bills exactly $250.37 on one line, in dollars and in whole cents', two.status === 'sent' && two.no !== inv(0).no && toCents(two.total) === 25037 && two.items.length === 1 && two.items[0].amount === 250.37 && two.items[0].amountC === 25037 && two.items[0].selId === 1, JSON.stringify(two));
@@ -1045,11 +1069,11 @@ async function edgeChecks(x) {
 
   await guard('edge · #511 the difference on a draft', async () => {
     house({ selections: [{ id: 1, item: 'Range', cat: 'Appliances', status: 'selected', approved: true, price: 1000 }] });
-    bill(); reprice(1, 1200.05);
+    bill(); reprice(1, 1200.05); await hoOk(1);
     const d = bill(true);
     ck('the draft holds $200.05 and a second new invoice does not offer it again', d.status === 'draft' && toCents(d.total) === 20005 && pickRows().length === 0, JSON.stringify([d, pickRows()]));
     ck('opened again, the draft still shows $200.05, not the whole price', JSON.stringify(pickRows(d.id)) === '[["Range",20005]]' && m($("document.getElementById('invTotalLive').textContent")) === 20005, JSON.stringify(pickRows(d.id)));
-    reprice(1, 1300.06);
+    reprice(1, 1300.06); await hoOk(1);
     ck('the price moves again before it is sent: the draft follows it to $300.06', JSON.stringify(pickRows(d.id)) === '[["Range",30006]]', JSON.stringify(pickRows(d.id)));
     $('invSave(true);true');
     $(`(function(){var o=confirmDelete;confirmDelete=function(x){x.onConfirm();};try{invDeleteDraft('${d.id}');}finally{confirmDelete=o;}})();true`);
@@ -1067,7 +1091,7 @@ async function edgeChecks(x) {
     bill(); r = shown(LEDGER);
     ck('and once that is invoiced the upgrade is billed at $0.00', r.Invoiced === 0 && !('Not yet invoiced' in r) && addsUp(r) && pickRows().length === 0, JSON.stringify(r));
     house({ selections: [{ id: 1, item: 'Plain sinks', cat: 'Plumbing Fixtures', status: 'selected', approved: true, price: -100.05 }] });
-    bill(); reprice(1, 49.96);
+    bill(); reprice(1, 49.96); await hoOk(1);
     ck('a credit that became a charge bills the whole move, $150.01', JSON.stringify(pickRows()) === '[["Plain sinks",15001]]', JSON.stringify(pickRows()));
   });
 
@@ -1095,7 +1119,7 @@ async function edgeChecks(x) {
     for (let i = 0; i < 300 && bad.length < 3; i++) {
       const was = J(`${E}.invoices`), op = rnd(5);
       const some = was.filter(v => v.status === (op === 4 ? 'draft' : 'sent')), one = some.length ? some[rnd(some.length)] : null;
-      if (op === 0) reprice(1, (rnd(400000) - 100000) / 100);
+      if (op === 0) { reprice(1, (rnd(400000) - 100000) / 100); if (!J(`${S}.approved`)) await hoOk(1); }
       else if (op === 1 || op === 2) { if (pickRows().length) bill(op === 2); }
       else if (op === 3 && one) answerPrompt(`invVoid('edge','${one.id}')`, 'Mistake');
       else if (op === 4 && one && pickRows(one.id).length) $(`invSave(${rnd(2) === 0});true`);
@@ -1241,7 +1265,7 @@ async function edgeChecks(x) {
     ck('back to what was invoiced: the OK stays', ok() === true);
     toasts(); reprice(1, 1200.05);
     ck('higher: the homeowner approved $1,000.00, so the card goes back to Waiting (it stayed Approved at a price nobody approved)', ok() === false && toasts().some(x => /approved \$1,000\.00.*asked to approve \$1,200\.05/.test(x)), JSON.stringify(ok()));
-    ck('and no total moves', shown(LEDGER)['Not yet invoiced'] === 20005 && addsUp(shown(LEDGER)), JSON.stringify(shown(LEDGER)));
+    ck('and the extra $200.05 is in no total until they OK it (#635)', !('Not yet invoiced' in shown(LEDGER)) && toCents($(`billingSummary(${E}).waiting`)) === 20005 && addsUp(shown(LEDGER)), JSON.stringify(shown(LEDGER)));
   });
 
   await guard('edge · #513 a cost QuickBooks already has', async () => {
@@ -1315,7 +1339,8 @@ async function edgeChecks(x) {
         s.price = c / 100;
         const v = rnd() < 0.5 && !(s.allowance != null && c > 0 && !s.approved) && invoices.length ? pick(invoices) : null;
         if (v && v.status !== 'void') { s.invoicedIn = v.id; put(v, c, { selId: s.id }); }
-        if (s.allowance != null && c > 0 && !s.approved && !s.invoicedIn) b.wait += c; else add(c);
+        const sent = s.invoicedIn && v.status !== 'draft';
+        if (c > 0 && !s.approved && !sent) b.wait += c; else add(c);
         return s; });
       invoices.forEach(v => {
         const live = v.status !== 'void' && v.status !== 'draft';
