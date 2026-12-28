@@ -56,8 +56,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: '24', cache: 'npm' }
       - name: Install (exactly what package-lock.json pins)
         run: npm ci --no-audit --no-fund
@@ -74,8 +74,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: '24', cache: 'npm' }
       - name: Install (exactly what package-lock.json pins)
         run: npm ci --no-audit --no-fund
@@ -100,8 +100,8 @@ jobs:
       MONEY_MUTATION_CONCURRENCY: '4'
       MONEY_LEDGER_SLICE: ${{ matrix.slice }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: '24', cache: 'npm' }
       - name: Install (exactly what package-lock.json pins)
         run: npm ci --no-audit --no-fund
@@ -113,7 +113,7 @@ jobs:
         run: npx stryker run money-checks/stryker.ledger.mjs
       - name: Keep this slice's report for the mutation job
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: money-mutation-slice-${{ matrix.slice }}
           path: |
@@ -131,12 +131,12 @@ jobs:
     env:
       MONEY_REPORTS: /tmp/money-mutation
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: '24', cache: 'npm' }
       - name: Install (exactly what package-lock.json pins)
         run: npm ci --no-audit --no-fund
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           pattern: money-mutation-slice-*
           path: /tmp/money-mutation
@@ -148,7 +148,7 @@ jobs:
         run: node money-checks/mutation-report.cjs "$MONEY_REPORTS/paper.json" "$MONEY_REPORTS/ledger.json"
       - name: Upload the mutation reports
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: money-mutation
           path: |
@@ -161,8 +161,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: '24', cache: 'npm' }
       - name: Install (exactly what package-lock.json pins)
         run: npm ci --no-audit --no-fund

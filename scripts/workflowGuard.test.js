@@ -22,6 +22,9 @@
  *      can edit it out; with the keys kept in that environment, GitHub refuses them
  *      to any branch but main whatever the file says (see MAIN_ONLY_ENVIRONMENTS).
  *
+ * Every workflow file also pins every action that is not local to a full 40-character commit SHA, because a tag
+ * can be moved to other code (unpinnedUses below).
+ *
  * claude-run.yml also carries the done ping (the rules for it are in checkClaudePing below), and
  * claude-notify.yml pushes every stop to Peter's phone (checkClaudeNotify below).
  *
@@ -173,6 +176,15 @@ function checkWorkflow(name, src) {
     problems.push('holds a secret but has no top-level permissions: block (add permissions: contents: read)');
   }
   return problems;
+}
+
+/* Every action, in every workflow file, is pinned to a full 40-character commit SHA: a tag such as @v4 can be moved
+ * to other code after review. Local uses (./...) run the file from this commit, so they have nothing to pin. */
+function unpinnedUses(src) {
+  const code = src.replace(/\r\n/g, '\n').split('\n').filter((l) => !isBlankOrComment(l)).map(stripComment).join('\n');
+  return [...code.matchAll(/(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)uses:[ \t]*([^\s,}]+)/gm)]
+    .map((m) => m[1].replace(/^['"]|['"]$/g, ''))
+    .filter((u) => !u.startsWith('./') && !/@[0-9a-f]{40}$/.test(u));
 }
 
 /* claude-issue.yml: the label-to-start workflow. Gates are enforced by the workflow, not by habit:
@@ -1665,7 +1677,7 @@ qaProblems.forEach((p) => console.log('       - ' + p));
 t('self-test: the sim run a second time in the browser job is caught',
   qaBreak('        run: node subfilter.js', '        run: node subfilter.js\n      - name: Sim again\n        run: node sim.js').some((p) => /exactly one step|not also run/.test(p)));
 t('self-test: a sim job that goes back to a matrix of machines is caught',
-  qaBreak('    timeout-minutes: 30\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v5\n        with: { node-version: \'22\', cache: \'npm\' }\n\n      # The sim needs', '    timeout-minutes: 30\n    strategy:\n      matrix:\n        shard: [1, 2]\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v5\n        with: { node-version: \'22\', cache: \'npm\' }\n\n      # The sim needs').some((p) => /no matrix/.test(p)));
+  qaBreak(/    timeout-minutes: 30\n    steps:\n(      - uses: actions\/checkout@[^\n]*\n      - uses: actions\/setup-node@[^\n]*\n        with: \{ node-version: '22', cache: 'npm' \}\n\n      # The sim needs)/, '    timeout-minutes: 30\n    strategy:\n      matrix:\n        shard: [1, 2]\n    steps:\n$1').some((p) => /no matrix/.test(p)));
 t('self-test: a gate that checks fewer parts than npm run sim runs is caught',
   qaBreak('simShardGate.js sim-labels 7', 'simShardGate.js sim-labels 4').some((p) => /gate must check the same N/.test(p)));
 t('self-test: a gate that checks more parts than npm run sim runs is caught',
@@ -1795,6 +1807,22 @@ t('self-test: a third workflow starting claude-run.yml is caught', checkRunStart
 t('self-test: a starter that sends a raw JSON.stringify body is caught', checkRunStarters(allWorkflows, Object.assign({}, allScripts, { 'scripts/claudeResume.js': allScripts['scripts/claudeResume.js'].replace('inputsBody(', 'JSON.stringify(') })).some((p) => /inputsBody/.test(p)));
 t('self-test: a third script that dispatches claude-run.yml is caught', checkRunStarters(allWorkflows, Object.assign({}, allScripts, { 'scripts/other.js': "d.gh(['workflow', 'run', 'claude-run.yml'])" })).length === 1);
 
+
+/* Every workflow file pins its actions. */
+files.forEach((f) => {
+  const loose = unpinnedUses(allWorkflows[f]);
+  t(f + ': every action is pinned to a full commit SHA', loose.length === 0);
+  loose.forEach((u) => console.log('       - action is not pinned to a full commit SHA: ' + u));
+});
+const stepOf = (line) => 'jobs:\n  a:\n    steps:\n      ' + line + '\n';
+const fullSha = 'a1'.repeat(20);
+[['a tag', '- uses: actions/checkout@v4'], ['a tag under name:', '- name: x\n        uses: actions/cache@v4'], ['a branch', '- uses: actions/checkout@main'],
+  ['a short SHA', '- uses: actions/checkout@' + fullSha.slice(0, 7)], ['no version', '- uses: actions/checkout'], ['a quoted tag', "- uses: 'actions/checkout@v4'"],
+  ['a tag in a one-line step', '- { uses: actions/checkout@v4 }'], ['a tag with the SHA only in the comment', '- uses: actions/checkout@v4 # ' + fullSha],
+].forEach(([what, line]) => t('self-test: an action pinned to ' + what + ' is caught', unpinnedUses(stepOf(line)).length === 1));
+t('self-test: a tag on a job that calls another repository workflow is caught', unpinnedUses('jobs:\n  a:\n    uses: o/r/.github/workflows/x.yml@v1\n').length === 1);
+t('self-test: a full SHA, a local workflow and a commented-out tag all pass',
+  unpinnedUses(stepOf('- uses: actions/checkout@' + fullSha + ' # v5\n      # - uses: actions/checkout@v4\n      - uses: ./.github/workflows/rules.yml')).length === 0);
 
 /* The guard runs on every push and pull request, so a new workflow cannot skip it. */
 const guardWf = files.includes('workflow-guard.yml') ? fs.readFileSync(path.join(dir, 'workflow-guard.yml'), 'utf8') : '';
