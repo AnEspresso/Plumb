@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,500&family=Source+Serif+4:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>try{var _ts=localStorage.getItem('plumb.textSize');if(_ts==='l'||_ts==='xl')document.documentElement.setAttribute('data-ts',_ts);}catch(e){}</script>
-<link rel="stylesheet" href="plumb.css?v=2.748.0">
+<link rel="stylesheet" href="plumb.css?v=2.749.0">
   <!-- Backend sync. Packet links load the SDK immediately so the first read is attested. Everyone else keeps defer. -->
   <script>
   (function(){
@@ -1181,7 +1181,7 @@
 <div class="sheet-body">
 <div class="fld-label">Document type</div>
       <select id="docType" class="fld-select" onchange="onDocTypeChange(this)"></select>
-      <input id="docName" placeholder="Name this document…" style="display:none" oninput="docAudHint()">
+      <input id="docName" placeholder="Name this document…" style="display:none" oninput="docAudHint();docSaveSync()">
       <div class="fld-label mt-2">For trade</div>
       <select id="docTrade" class="fld-select"></select>
       <div class="fld-hint">Routes this document to that trade’s on-site view. Leave on “All trades” for shared paperwork like the contract or permit.</div>
@@ -1200,7 +1200,7 @@
       <input id="docFile" type="file" class="fld-file" accept="application/pdf,image/*,.pdf,.doc,.docx,.xls,.xlsx,.heic,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
       <div class="fld-hint">Pick a standard name so the file stays organized — or choose “Other” to name it yourself. Attach a PDF, photo, or scan; it’s stored on this device for now.</div>
 </div>
-<div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" onclick="closeAddDoc()">Cancel</button><button class="b1 b-go btn btn-primary" onclick="saveDoc()">Add document</button></div></div>
+<div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" onclick="closeAddDoc()">Cancel</button><button class="b1 b-go btn btn-primary" id="docSaveBtn" onclick="saveDoc()">Add document</button></div></div>
   </div>
 
   <div class="pmodal-scrim sheet-scrim sheet-2" id="choiceScrim">
@@ -1667,7 +1667,7 @@
 
 </div>
 
-<script src="plumb.js?v=2.748.0"></script>
+<script src="plumb.js?v=2.749.0"></script>
 <div id="deskBar"><div class="hs-split"><button type="button" class="btn btn-secondary hs-back" id="deskBackL" onclick="backToHouse()"><span>Back</span></button><button type="button" class="hs-home" id="deskBack" onclick="backToHouse()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9h14v-9"/></svg><span>House</span></button></div></div>
 </body>
 </html>

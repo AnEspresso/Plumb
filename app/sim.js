@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.748.0 - New bookings, selections and costs start blank';
+const SIM_VERSION='2.749.0 - New documents and crews start blank, and editing a selection keeps your own trade';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -16115,8 +16115,6 @@ await (async function(){
     'Add payment · payDate':'money is written down the day it comes in, and the date is on the sheet',
     'Add payment on the billing tab · bpDate':'money is written down the day it comes in, and the date is on the sheet',
     'Add document · docAud':'Team only is the private choice; the builder widens it on purpose',
-    'Add document · docType':'NOT part of win 5, left as it was: the first name on the list is chosen',
-    'Add a crew in setup · suRosterTrade':'NOT part of win 5, left as it was: the first trade on the list is chosen',
     'New change order · seg':'a new change order is a change; Credit is the exception and one tap away',
     'New invoice · invExKind':'a new line on an invoice is a charge; Credit is the exception and one tap away',
     'Homeowner idea · ideaSeg':'a note to the builder; no money or date rides on the type',
@@ -16214,6 +16212,48 @@ await (async function(){
   builder();$("state.activeId='p1';Data.addCostLine({id:'w5line',label:'Win 5 line'});Data.addCostActual({id:'w5con',amount:100,kind:'committed',lineId:'w5line',payee:'x',t:Date.now()});openCostActual('w5con')");
   t('an existing contract opens on Contracted with Save on',lit()==='caKindC'&&!off('caSaveBtn'),lit());
   $("caLogPaymentToward('w5con')");t('Log a payment toward a contract opens on Paid with Save on',lit()==='caKindS'&&!off('caSaveBtn'),lit());
+
+  /* Issue #687: Add document, Your crews and Edit selection, the three places win 5 left open */
+  const ssText=id=>el(id+'__ss')?el(id+'__ss').textContent.trim():'';
+  const pickFrom=(id,v)=>$('openSearchSelect('+JSON.stringify(id)+');pickSearchSelect('+JSON.stringify(v)+')');
+  const typeIn=(id,v)=>{el(id).value=v;el(id).dispatchEvent(new w.window.Event('input',{bubbles:true}));};
+  const docs=()=>$("(P().docs||[]).length");
+  const docBtn=()=>el('docScrim').querySelector('button[onclick="saveDoc()"]');
+  const docOff=()=>!!docBtn()&&docBtn().disabled===true;
+  openForm('Add document');await new Promise(r=>setTimeout(r,30));
+  t('Add document says Pick or name a document',ssText('docType')==='Pick or name a document',ssText('docType'));
+  t('Add document: the add button is off until a type is picked',docOff());
+  n0=docs();await $('saveDoc()');t('Add document: nothing is saved without a type',docs()===n0);
+  pickFrom('docType','Building Permit');t('Add document: picking a type turns the add button on',!docOff()&&ssText('docType')==='Building Permit',ssText('docType'));
+  pickFrom('docType','__other');t('Add document: Other leaves it off until a name is typed',docOff());
+  typeIn('docName','   ');t('Add document: spaces are not a name',docOff());
+  typeIn('docName','Well log');t('Add document: typing a name turns the add button on',!docOff());
+  typeIn('docName','');t('Add document: clearing the name turns it off again',docOff());
+  openForm('Add document');t('Add document: the next new document starts blank again',el('docType').value===''&&docOff(),el('docType').value);
+  builder();$("state.activeId='p1';addPacketDoc('framing')");await new Promise(r=>setTimeout(r,90));
+  t('Add a document for a trade keeps the trade, and the type is still blank',el('docTrade').value==='framing'&&el('docType').value===''&&docOff(),el('docTrade').value+' / '+el('docType').value);
+
+  openForm('Add a crew in setup');await new Promise(r=>setTimeout(r,30));
+  const roster=()=>$('setupDraft.subRoster.length');
+  const crewBtn=()=>el('setupBody').querySelector('button[onclick="setupAddRoster()"]');
+  const crewOff=()=>!!crewBtn()&&crewBtn().disabled===true;
+  t('Your crews says Pick a trade',ssText('suRosterTrade')==='Pick a trade',ssText('suRosterTrade'));
+  t('Your crews: Add to Crews is off until a trade is picked',crewOff());
+  el('suRosterName').value='Win Five Framing';n0=roster();$('setupAddRoster()');t('Your crews: nothing is added without a trade',roster()===n0);
+  pickFrom('suRosterTrade','framing');t('Your crews: picking a trade turns Add to Crews on',!crewOff()&&el('suRosterName').value==='Win Five Framing',el('suRosterName').value);
+  crewBtn().click();await new Promise(r=>setTimeout(r,30));
+  t('Your crews: the crew is added under the trade picked',roster()===n0+1&&$('setupDraft.subRoster[setupDraft.subRoster.length-1].trade')==='framing');
+  t('Your crews: the next crew starts blank again',el('suRosterTrade').value===''&&crewOff(),el('suRosterTrade').value);
+
+  const own='Elevator  & Lift';   /* a trade of the builder's own, two spaces and all */
+  builder();$("state.activeId='p1';Data.addSelection({id:6871,room:'—',cat:"+JSON.stringify(own)+",item:'Cab lift',status:'selected',approved:false,note:'',price:0})");
+  $('openEditSel(6871)');await new Promise(r=>setTimeout(r,30));
+  t('Edit selection keeps a trade of the builder’s own',el('selCat').value===own&&!off('selSaveBtn'),el('selCat').value);
+  el('selItem').value='Cab lift, three stops';$('saveSel()');
+  const saved=$("(function(){var s=P().selections.find(function(x){return x.id===6871;});return s.cat+'|'+s.item;})()");
+  t('Edit selection saves that same trade',saved===own+'|Cab lift, three stops',saved);
+  $("openEditSel(P().selections.find(function(x){return SEL_CATS.indexOf(x.cat)>=0;}).id)");
+  t('Edit selection: a standard trade does not list the builder’s own',![...el('selCat').options].some(o=>o.value===own));
 })();
 
 /* ════ REPORT ════ */
