@@ -53,6 +53,8 @@ The app's own styles are in `app/plumb.css`, with one `:root` at the top and one
 
 The app's code is in `app/plumb.js`, loaded once near the end of `plumb.html`. The page keeps only two tiny scripts in its head (the text size and the sign-in and sync scripts), which must run first. Never add app code to `plumb.html`. `plumb.js` runs as one plain script, so a top-level name can be declared only once in it.
 
+**Find your place in it** with `npm run map -- <feature word or function name>` (`scripts/codeMap.js`, plain Node, no packages): the line ranges in `app/plumb.js` and the check sections in `app/sim.js`, worked out from the files each time, so there is no map file to refresh or merge. Add `--all` for the full list. If it cannot follow a file it prints an error and no ranges.
+
 ## Cloud without touching live
 
 Firestore emulator must **not** use 8080 (that is the preview). It uses **8088**.

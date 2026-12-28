@@ -2,6 +2,8 @@
 
 **Read `CLAUDE.md` first.** It has the commands and the rules. This file keeps only what `CLAUDE.md` does not: how two things ship, and lessons no automatic check enforces yet. Version history lives in `git log`; the old build log, "Current state", "Open queue" and "Deploy ritual" were cut because they were out of date (the process is now pull requests, `npm run bump` and `/workspace/plumb-merge.sh`). When a lesson below gets a check, delete it here.
 
+**Finding code:** run `npm run map -- <feature word or function name>` before you search `app/plumb.js` or `app/sim.js`, then read only the line ranges it prints. It reads the files as they are now. It finds names best, so look up a function name next.
+
 ## How things ship (still true)
 
 - **Rules.** `firestore.rules` and `storage.rules` go live only through the `Publish rules (Firestore + Storage)` workflow (`.github/workflows/deploy-rules.yml`): run by hand from `main`, the Rules suite runs first, then it waits for Peter's approval in the `rules-publish` environment, publishes both files together, and checks that live matches the repo. Nobody pastes rules into the Firebase console. `FIREBASE-rules-packets.txt` is history. The deploy key (`FIREBASE_RULES_DEPLOYER`, a service account) needs these roles: Firebase Rules Admin, Service Usage Consumer, Cloud Storage for Firebase Viewer, and Firebase Viewer (without the last, the first publish failed with "Firebase Storage has not been set up").
