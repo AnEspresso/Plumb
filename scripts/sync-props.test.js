@@ -52,11 +52,11 @@ const NAMES = Object.values(PHONES).map(p => p.name);
    or in Field Notes for a selection (its name is on every builder's phone, and that line has no amount) */
 const MONEY = {
   inv: { edit: a => `(function(){var v=p.invoices.find(function(x){return x.id==='v1';});v.items=[{label:'Cabinets',amount:${a}}];v.total=${a};persist();})()`,
-    read: "((p.invoices||[]).find(function(x){return x&&x.id==='v1';})||{}).total", del: "p.invoices=p.invoices.filter(function(x){return x.id!=='v1';});persist()", srv: ['inv', 'v1', 'total'], name: 'Draft invoice Cabinet deposit', delIn: 'kept' },
+    read: "((p.invoices||[]).find(function(x){return x&&x.id==='v1';})||{}).total", del: "p.invoices=p.invoices.filter(function(x){return x.id!=='v1';});persist()", srv: ['inv', 'v1', 'total'], name: 'Draft invoice \u00b7 Cabinet deposit', delIn: 'kept' },
   price: { edit: a => `Data.updateSelection(30,{price:${a}},p.id)`, read: "((p.selections||[]).find(function(x){return x&&x.id===30;})||{}).price", del: 'Data.removeSelection(30)', srv: ['selm', '30', 'price'], name: 'Front door · Door hardware', delIn: 'notes' },
   item: { edit: a => `Data.updateSelection(31,{cost:${a}},p.id)`, read: "((p.selections||[]).find(function(x){return x&&x.id===31;})||{}).cost", del: 'Data.removeSelection(31)', srv: ['selmPriv', '31', 'cost'], name: 'Kitchen · Faucet', delIn: 'notes' },
   stage: { edit: a => `(function(){p.draws.find(function(x){return x.id==='d1';}).amountC=${a * 100};persist();})()`, read: "(function(d){return d?d.amountC/100:undefined;})((p.draws||[]).find(function(x){return x&&x.id==='d1';}))",
-    del: "p.draws=p.draws.filter(function(x){return x.id!=='d1';});persist()", srv: ['draws', 'd1', 'amountC'], name: 'Payment stage Foundation poured', delIn: 'kept' },
+    del: "p.draws=p.draws.filter(function(x){return x.id!=='d1';});persist()", srv: ['draws', 'd1', 'amountC'], name: 'Payment stage \u00b7 Foundation poured', delIn: 'kept' },
 };
 const usd = n => '$' + String(n).replace(/\B(?=(\d{3})+$)/g, ',') + '.00';
 const SETTLE = 2500, RECONNECT = 30000;   /* virtual ms: a push is 650 ms after a save; the stuck guard retries every 8 s, 3 times */
@@ -343,7 +343,7 @@ function checkLost(R) {
     for (const e of all.filter(x => x.kind === 'del')) {
       if (now === null) continue;
       if (!all.some(f => f.kind === 'amt' && f.ph !== e.ph)) out.push('(a) ' + PHONES[e.ph].name + ' deleted ' + what + ' and nobody else changed it, but the server still has it');
-      else if (!srv[sid][MONEY[rec].delIn].some(x => x.cap.startsWith(name + ', deleted.'))) out.push('(a) ' + PHONES[e.ph].name + "'s delete of " + what + ' did not go and no line in ' + (MONEY[rec].delIn === 'kept' ? 'Money' : 'Field Notes') + ' says so');
+      else if (!srv[sid][MONEY[rec].delIn].some(x => x.cap.startsWith(NOTE_COPY + 'Tried to delete ' + MONEY[rec].name + '.'))) out.push('(a) ' + PHONES[e.ph].name + "'s delete of " + what + ' did not go and no line in ' + (MONEY[rec].delIn === 'kept' ? 'Money' : 'Field Notes') + ' says so');
     }
     if (srv[sid].half.length) out.push('(a) a selection on ' + sid + ' and its amounts are not together on the server: ' + srv[sid].half);
   }
@@ -457,7 +457,7 @@ const EXAMPLES = [{ cmds: [{ t: 'note', ph: 'B', sid: 'p1', n: 1, fast: false },
     if (A.edits.some(e => e.kind === 'win' && e.val === null)) stats.cleared++;
     if (A.edits.some(e => e.kind === 'amt')) stats.amounts++;
     if (A.edits.some(e => e.kind === 'del')) stats.deletes++;
-    if (HOUSES.some(h => A.end.srv[h].notes.concat(A.end.srv[h].kept).some(x => x.cap.includes(', deleted.')))) stats.keptDel++;
+    if (HOUSES.some(h => A.end.srv[h].notes.concat(A.end.srv[h].kept).some(x => x.cap.includes('Tried to delete ')))) stats.keptDel++;
     if (s.cmds.some(c => c.slow)) stats.slow++;
     if (s.cmds.some(c => c.flaky)) stats.flaky++;
     if (bad.length) throw new Error(bad.join('\n'));
