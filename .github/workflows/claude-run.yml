@@ -388,6 +388,59 @@ jobs:
             echo "::warning::scripts/claudeRunFinalMessage.js is not on main yet, so the final message was not read"
           fi
 
+      # The usage ledger (issue #655): one line for this run, with the model, effort, minutes, tokens and first-try pass, so weekly
+      # use can be read in one place. Minutes come from the run's own duration, and when it gave none from the time since the run
+      # started. Runs the copy of the script on main (Claude edits this checkout), never fails the job, and the line goes to the step
+      # summary, a step output and a file that the next step keeps, never into a shell command. USAGE_PRS is how many pull requests
+      # the run branch has right now, which is before the openpr job, so it counts only one Claude opened itself.
+      - name: Write the usage ledger line
+        id: usage
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAIN_SHA: ${{ steps.start.outputs.main }}
+          USAGE_SOURCE: actions
+          USAGE_FILE: ${{ runner.temp }}/claude-usage.jsonl
+          USAGE_EFFORT: ${{ steps.plan.outputs.effort }}
+          USAGE_RETRY: ${{ inputs.retry }}
+          USAGE_RUN_TAG: ${{ inputs.label }}
+          USAGE_OUTCOME: ${{ steps.claude.outcome }}
+          USAGE_STOP: ${{ steps.final.outputs.stop_reason }}
+          USAGE_BLOCKER: ${{ steps.final.outputs.has_blocker }}
+          USAGE_STARTED: ${{ steps.start.outputs.t0 }}
+          USAGE_ITEM: ${{ steps.plan.outputs.name }}
+          USAGE_MODEL: ${{ steps.final.outputs.resolved_model }}
+          USAGE_INPUT: ${{ steps.final.outputs.input_tokens }}
+          USAGE_OUTPUT: ${{ steps.final.outputs.output_tokens }}
+          USAGE_CACHE_READ: ${{ steps.final.outputs.cache_read_tokens }}
+          USAGE_CACHE_WRITE: ${{ steps.final.outputs.cache_write_tokens }}
+          USAGE_DURATION_MS: ${{ steps.final.outputs.duration_ms }}
+        run: |
+          set -u
+          if [ -n "$MAIN_SHA" ] && git show "$MAIN_SHA:scripts/lib/usageLedger.js" > "$RUNNER_TEMP/usageLedger.js" \
+             && git show "$MAIN_SHA:scripts/lib/detroitTime.js" > "$RUNNER_TEMP/detroitTime.js" \
+             && git show "$MAIN_SHA:scripts/lib/longRunLedger.js" > "$RUNNER_TEMP/longRunLedger.js"; then
+            rm -f "$USAGE_FILE"
+            USAGE_PRS=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$USAGE_ITEM" --state all --json number --jq length) || USAGE_PRS=
+            export USAGE_PRS
+            node "$RUNNER_TEMP/usageLedger.js" || echo "::warning::could not write the usage ledger line"
+          else
+            echo "::warning::scripts/lib/usageLedger.js is not on main yet, so no usage ledger line was written"
+          fi
+
+      # The store the weekly report reads: `gh run download --pattern 'claude-usage-*'` brings every run's line down, and
+      # `node scripts/lib/usageLedger.js report <that folder> ...` reads it. One artifact per run and attempt, kept 90 days.
+      - name: Keep the usage ledger line for the weekly report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: claude-usage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/claude-usage.jsonl
+          retention-days: 90
+          if-no-files-found: ignore
+
       - name: Save unfinished work, and say if the run timed out
         id: save
         if: always()
