@@ -268,8 +268,9 @@ async function tappable(page,sel){
   await page.evaluate(()=>closeLegalDoc());
   t('Done returns to the demo intact', await page.evaluate(()=>document.body.classList.contains('on-excursion')&&!document.getElementById('legalDocScrim').classList.contains('show')));
 
-  const cards=await page.evaluate(()=>{try{demoRole('builder');}catch(e){}return document.querySelectorAll('#ovCards .ov-card').length;});
-  t('overview renders all ten site cards',cards===10,cards);
+  /* house cards only, against the houses the example holds: the All houses header is not a house, and no quiet house is left out (#677) */
+  const cards=await page.evaluate(()=>{try{demoRole('builder');}catch(e){}return [document.querySelectorAll('#ovCards .ov-card:not(.allh)').length,visibleProjects().length];});
+  t('overview renders all ten site cards',cards[0]===10&&cards[1]===10,cards);
   const nyN=await page.evaluate(()=>document.querySelectorAll('#ovToday .ny-home-row').length);
   t('first screen shows at most three Needs-you rows',nyN<=3,nyN);
   await page.evaluate(()=>{const el=document.querySelector('#ovCapture .ov-field');if(el)el.scrollIntoView({block:'center'});});
