@@ -206,6 +206,14 @@ const statuses = (r) => r.wakes.map((b) => b.status || `fix:${b.checks}`).join()
     t('the readable run is woken for once, however long the other stays unreadable', a.wakes.length === 1 && /680/.test(a.wakes[0].item) && b.wakes.length === 0 && c.wakes.length === 0, JSON.stringify([a, b, c].map((r) => r.wakes.map((x) => x.item))));
     t('and the unreadable one is delivered once it can be read', d.wakes.length === 1 && /681/.test(d.wakes[0].item), JSON.stringify(d.wakes.map((x) => x.item))); }
 
+  { // GitHub does not answer for the annotations once: the owed wake is kept for the next check, not read as "nothing owed".
+    const w = github(); addRun(w, 690, NOON - 8 * MIN, 'failed'); await runEnd(w, NOON - 7 * MIN, 690);
+    const kept = w.annotations; const wrote = {}; w.annotations = new Proxy(wrote, { get: () => { throw new Error('502'); } });
+    const a = await sweep(w, NOON);
+    w.annotations = Object.assign(kept, wrote);   // what that check itself wrote is kept
+    const b = await sweep(w, NOON + 60 * MIN);
+    t('annotations unreadable for one check: the wake comes with the next one', a.wakes.length === 0 && b.wakes.length === 1 && /690/.test(b.wakes[0].item), JSON.stringify([a.wakes.map((x) => x.item), b.wakes.map((x) => x.item)])); }
+
   { // A held event that no longer needs anyone is dropped: the repo is the truth.
     const w = github(); const pr = addPr(w, 25, red(NOON)); await checksEnd(w, NOON, pr);
     w.checkRuns[pr.headRefOid] = green(NOON + 10 * MIN);
@@ -242,6 +250,11 @@ const statuses = (r) => r.wakes.map((b) => b.status || `fix:${b.checks}`).join()
     t('a held one and a green fix/ draft too, without naming a branch', /#33 held for your review/.test(m) && /#34 green draft: Item 34/.test(m) && !/quiet-branch|claude\//.test(m), m);
     t('failed or running checks that are not held are not waiting on Peter', !/#35|#36/.test(m), m);
     t('it keeps the daily test words', /Daily test: the hourly check ran/.test(m) && /the hourly check is down/.test(m), m); }
+  { const w = morning(github(), TUESDAY);
+    addPr(w, 37, green(TUESDAY - 90 * MIN));
+    const read = w.checkRuns; w.checkRuns = new Proxy(read, { get: () => { throw new Error('502'); } });
+    const m = line(await sweep(w, TUESDAY));
+    t('checks that cannot be read: the pull request is still named, not left out', /#37 checks could not be read/.test(m), m); }
   { const w = morning(github(), TUESDAY);
     for (let n = 100; n < 160; n++) addPr(w, n, green(TUESDAY - 90 * MIN), { isDraft: true, title: 'A long plain title that goes on for a while, item ' + n });
     const m = line(await sweep(w, TUESDAY));

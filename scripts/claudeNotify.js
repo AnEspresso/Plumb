@@ -386,9 +386,10 @@ function waitingForPeter(a, prs) {
     const runs = SHA_OK.test(p.headRefOid || '') ? a.checkRuns(p.headRefOid) : null;
     const v = runs ? checksOf(runs) : 'unknown';
     const held = hasLabel(p, 'hold');
-    if (!held && v !== 'pass') continue;
-    let what = held ? 'held for your review' : p.isDraft ? 'green draft' : 'ready for your OK';
-    if (held && v !== 'pass') what += v === 'fail' ? ', checks failed' : ', checks not finished';
+    // Unreadable is named, never left out: a silent gap would read as "nothing waits".
+    if (!held && v !== 'pass' && v !== 'unknown') continue;
+    let what = held ? 'held for your review' : v === 'unknown' ? 'checks could not be read' : p.isDraft ? 'green draft' : 'ready for your OK';
+    if (held && v !== 'pass') what += v === 'fail' ? ', checks failed' : v === 'unknown' ? ', checks could not be read' : ', checks not finished';
     if (p.mergeable === 'CONFLICTING') what += ', conflicts with main';
     list.push({ number: p.number, line: `#${p.number} ${what}: ${cut(p.title, 60)}` });
   }
@@ -680,12 +681,16 @@ async function notify(env, deps) {
   function notedFor(runId) {
     const id = String(runId);
     if (notedCache[id]) return notedCache[id];
-    const out = { wake: false, owed: false, push: new Set() };
+    const out = { wake: false, owed: false, unread: false, push: new Set() };
     for (const r of notifyRunsFor(id)) {
       for (let n = 1; n <= Math.min(Number(r.run_attempt) || 1, 3); n++) {
-        for (const j of a.jobs(r.id, n) || []) {
+        const jobs = a.jobs(r.id, n);
+        if (!jobs) out.unread = true;
+        for (const j of jobs || []) {
           if (!j || !ID_OK.test(String(j.id || ''))) continue;
-          for (const x of a.annotations(j.id) || []) {
+          const notes = a.annotations(j.id);
+          if (!notes) out.unread = true;
+          for (const x of notes || []) {
             if (!x || x.title !== NOTED) continue;
             const m = noticeTokens(x.message);
             if (m.run !== id) continue;
@@ -967,7 +972,8 @@ async function notify(env, deps) {
       const done = notifyDone(r);
       if (!done && crossed(t)) { await runEnd(String(r.id), r.run_attempt || 1, true); continue; }
       const id = String(r.id);
-      if (!owedWindow || (done && !notedFor(id).owed) || alreadyWoke(id)) continue;
+      if (!owedWindow || alreadyWoke(id)) continue;
+      if (done && !notedFor(id).owed) { if (notedFor(id).unread) unsettled = true; continue; }
       const facts = runEndFacts(a, repo, id, r.run_attempt || 1);
       if (facts.unreadable) { unsettled = true; continue; }
       const w = decideRunEnd(facts).wake;
