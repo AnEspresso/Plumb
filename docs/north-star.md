@@ -7,7 +7,7 @@ A phone-first live book per house for custom homebuilders, crews, and homeowners
 - **Design bar (Jony Ive edict):** Beautiful, elegant, simple, and intuitive for homebuilders of all ages, yet genuinely powerful.
 - **Field first:** Simple and quick one-handed on a jobsite phone is priority 1.
 - **Helpful to everyone, loser to no one:** Grows by word of mouth because everyone's day goes smoothly.
-- **Never a spy tool:** No GPS, location, or time tracking.
+- **Never a spy tool:** No tracking. Field Notes may use the phone's location once, on the phone, to pick the house.
 - **Sits beside, never replaces:** Works alongside the builder's estimating tool and QuickBooks.
 - **Solo-runnable:** Basically bugless at ship with near-zero support, fast, lean, and cost-conscious, so Peter can run it himself alongside full-time CRNA work. (Product stays SitePlumb; single-member Michigan LLC; repo public until first paying customer.)
 

@@ -1,6 +1,6 @@
 /* Plumb service worker — caches the app shell for offline use.
    Bump CACHE when you ship a new build so clients update. */
-const CACHE = 'plumb-v2.749.0';
+const CACHE = 'plumb-v2.755.0';
 /* The page's styles and its code. The page asks for plumb.css and plumb.js with its own release number on the end, and so does this
    list, so a new page always gets its own styles and code, and the copies saved for offline are the ones it asks for.
    appCss.test.js and appJs.test.js check they match. */
@@ -93,7 +93,7 @@ self.addEventListener('fetch', e => {
     e.waitUntil(copy.then(c => c && caches.open(CACHE).then(s => s.put(key, c))).catch(err => console.warn('[SitePlumb] ' + guest + ' not saved for offline yet', err && err.message)));
     e.respondWith((async () => {
       const saved = await caches.match(key, { cacheName: CACHE });
-      const none = () => saved || new Response('This packet needs a connection.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      const none = () => saved || new Response('This crew link needs a connection.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       if (!saved) return net.catch(none);
       try {
         const res = await Promise.race([net, new Promise(r => setTimeout(() => r(saved), 3500))]);

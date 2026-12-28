@@ -570,10 +570,16 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .gp-d.start span,.gp-d.end span{background:var(--ink);color:var(--foam);box-shadow:none;}
   .gp-d span{display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0 auto;border-radius:50%;position:relative;}
   .gp-cal-acts{display:flex;align-items:center;justify-content:space-between;margin-top:var(--s-3);padding-bottom:calc(var(--s-8) + env(safe-area-inset-bottom));}
-  .gp-cal-reset{border:0;background:var(--ink);color:var(--foam);border-radius:999px;padding:var(--s-2) var(--s-4);font:inherit;font-size:var(--t-sm);font-weight:600;cursor:pointer;}
-  .gp-cal-ok{width:42px;height:42px;border-radius:50%;border:0;background:var(--oak);color:var(--white);font-size:var(--t-lg);cursor:pointer;display:flex;align-items:center;justify-content:center;}
   .gp-chosen{display:block;width:100%;border:0;background:transparent;font-family:'Source Serif 4',Georgia,serif;font-size:var(--t-xl);font-weight:600;letter-spacing:-.01em;color:var(--ink);text-align:center;padding:var(--s-1) var(--s-1) var(--s-3);cursor:pointer;}
   .bk-cal{display:none;background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:var(--s-3);margin:0 0 var(--s-2);}
+  /* #689: the booking dates run to the sheet's edges (over its 20px side padding), so seven days are each 44px or more on a
+     360px phone and up; then the crew page's two date buttons, with Use these dates on one line. */
+  .bk-cal{margin-left:calc(-1 * var(--s-5));margin-right:calc(-1 * var(--s-5));padding-left:0;padding-right:0;border-left:0;border-right:0;border-radius:0;}
+  .bk-cal .gp-cal-nav,.bk-cal .gp-cal-acts{padding-left:var(--s-3);padding-right:var(--s-3);}
+  .bk-cal .gp-d{aspect-ratio:auto;height:45px;}   /* over the 44px floor however an engine rounds, and the two buttons stay near the fold */
+  .bk-cal .gp-cal-acts{gap:var(--s-3);padding-bottom:0;}
+  .bk-cal .gp-cal-acts .btn{margin-top:0;}
+  .bk-cal .gp-cal-acts .btn-primary{flex:1;white-space:nowrap;}
   .gp-foot{font-size:var(--t-xs);color:var(--ink-3);margin-top:var(--s-6);text-align:center;line-height:1.6;}
   .gp-err{text-align:center;padding:calc(var(--s-5)*3) var(--s-2);font-size:var(--t-md);color:var(--ink-2);line-height:1.6;}
   /* ───── in-app legal viewer: policies open OVER the app, never navigating
@@ -615,7 +621,6 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .la-hint{font-size:var(--t-xs);color:var(--ink-4);margin-top:var(--s-1);line-height:1.4;}
   .la-err{font-size:var(--t-xs);color:var(--clay-2);background:rgba(176,96,74,.14);border-radius:var(--r-sm);padding:var(--s-2) var(--s-3);margin-bottom:var(--s-2);}
   .la-err.ok{color:var(--sage-2);border-color:rgba(159,191,142,.35);background:rgba(106,127,94,.12);}
-  .la-links{display:flex;justify-content:center;gap:18px;margin-top:var(--s-2);}
   .la-terms{font-size:var(--t-sm);color:var(--mist);margin:var(--s-3) 0 var(--s-2);line-height:1.45;}
   .la-terms a{text-decoration:underline;text-underline-offset:2px;}
   .la-link{border:none;background:transparent;color:var(--oak-ink);font-family:inherit;font-size:var(--t-sm);font-weight:600;cursor:pointer;padding:var(--s-2) var(--s-1);}
@@ -647,6 +652,7 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .mr-item .d{font-size:var(--t-xs);color:var(--ink-3);margin-top:var(--s-1);}
   .code-box{font-family:ui-monospace,Menlo,monospace;font-size:var(--t-xl);letter-spacing:.08em;text-align:center;background:var(--surface-2);border-radius:var(--r-sm);padding:var(--s-4);cursor:pointer;-webkit-user-select:all;user-select:all;}
   .code-box.pkt-url{font-size:var(--t-sm);letter-spacing:0;text-align:left;white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .inv-other>summary{min-height:48px;line-height:48px;text-align:center;font-weight:700;color:var(--ink-2);cursor:pointer;}   /* #690: the code, tucked under Other ways */
   .qf-row{display:flex;gap:7px;margin-bottom:var(--s-3);}
   .qf-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;border:1.5px dashed var(--oak);background:transparent;color:var(--oak-ink);border-radius:var(--r-sm);padding:var(--s-2) var(--s-1);cursor:pointer;font-family:inherit;font-size:var(--t-xs);font-weight:600;transition:border-color .15s ease,transform .12s ease;}
   .qf-btn:active{transform:scale(.96);background:var(--surface-2);}
@@ -3027,7 +3033,6 @@ body.own .pick-btn{min-height:48px;border-radius:12px;border-color:var(--ov-edge
 body.own .pick-btn .chev{display:block;flex:none;width:20px;height:20px;font-size:0;line-height:0;color:var(--ink-3);background:currentColor;-webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
 body.own .gp-cal-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);font-size:0;}
 body.own .gp-cal-nav button svg{width:20px;height:20px;stroke-width:2.4;}
-body.own .gp-cal-ok{width:48px;height:48px;border-radius:12px;background:var(--ink);}
 body.own .ov-wk-nav button:not(.full){display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;border:1.5px solid var(--ov-edge);background:#fff;color:var(--ink);padding:0;}
 body.own .ov-wk-nav button:not(.full) svg{width:20px;height:20px;stroke-width:2.4;}
 body.own .ov-hero .hn .ic-ck{width:22px;height:22px;stroke-width:2.2;vertical-align:-3px;}
@@ -3384,11 +3389,21 @@ body.chrome-dark{background:#EDE8DD;}
 /* buttons: 48px, 12px corners, black fill for the one primary */
 #login .login-enter{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:var(--s-2);padding:0 16px;box-sizing:border-box;border:1.5px solid var(--ink);border-radius:12px;background:var(--ink);color:#fff;font-family:inherit;font-size:var(--t-md);font-weight:700;letter-spacing:0;}
 #login .login-enter:disabled{opacity:.4;}
-#login .la-links{display:flex;justify-content:center;gap:4px;margin-top:var(--s-2);}
-#login .la-links .la-link{flex:1 1 0;min-width:0;}
 #login .la-link{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:0 6px;border:0;background:transparent;color:var(--oak-ink);font-family:inherit;font-size:var(--t-md);font-weight:700;line-height:1.2;cursor:pointer;}
 #login .la-link:active{background:var(--surface-2);border-radius:12px;}
 #login .la-skip{display:flex;margin:var(--s-1) auto 0;color:var(--ink-2);font-weight:600;font-size:var(--t-sm);}
+/* #691: Create account is the second button, the only other one in view. Forgot password and More are quiet full-width lines. */
+#login .la-alt{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:var(--s-2);padding:0 16px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;color:var(--ink);font-family:inherit;font-size:var(--t-md);font-weight:700;line-height:1.2;text-align:center;cursor:pointer;}
+#login .la-alt:active{background:var(--surface-2);}
+/* #691: on a phone the drawing gives up height so Sign in, Create account and More are all on the first screen (checked at 390x844 in qa-walk.js) */
+@media(max-width:899px){
+  #login .login-inner{padding-top:max(var(--s-5),calc(var(--top-edge) + var(--s-2)));}
+  #login .login-hero{min-height:0;}
+  #login .house{width:min(46vw,176px);}
+  #login .hairline{margin:var(--s-2) 0;}
+  #login #realControls .lh{margin-top:0;}
+}
+#login #realControls>.la-link,#login #laForm>.la-link{width:100%;}
 #login .login-install{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:var(--s-3) 0 0;padding:0 16px;box-sizing:border-box;background:#fff;border:1.5px solid var(--ov-edge);border-radius:12px;color:var(--ink);font-family:inherit;font-size:var(--t-md);font-weight:700;}
 #login .login-install svg{width:20px;height:20px;stroke-width:1.8;}
 #login .login-copy{font-size:var(--t-xs);letter-spacing:.02em;color:var(--ink-3);}

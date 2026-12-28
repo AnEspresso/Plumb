@@ -9,7 +9,8 @@
  * 2.635.0 (Visual Wave 1, 8/10, S2): the check now also walks the controls it used to let through: the house desk Back and house name
  * (46px), the progress booking rows (44px), the desktop book Open calendar (36px), the desktop Money cost chips (28px) and the switch-house
  * tip. Void payment is a full-width 48px row, so it no longer leans on an invisible tap area. A target may carry a viewport (DESKTOP).
- * The calendar day cells (42px) still wait for the calendar redesign and are not in TIGHT_GRIDS until they are measured at 44.
+ * The Schedule month cells (42px) still wait for the calendar redesign and are not in TIGHT_GRIDS until they are measured at 44.
+ * #689: the booking date picker's days are no longer left out. Seven across leave no room for 48 on a phone, so they are a named grid.
  *
  * A walk of every screen at iPhone size found a few controls far under Apple's 44-point minimum: the Example bar's role
  * buttons (24px tall), the dots that set a selection's status (14px), and Void payment (22px). Each got an invisible tap
@@ -17,15 +18,15 @@
  * measures the hit area itself in a real engine: from the middle of each control it walks up, down, left and right with
  * elementFromPoint until the tap would land on something else. Both spans must be at least 48px for a button (47.5 after rounding), or 44px (43.5) for a named tight grid.
  * A later small control is added to TARGETS, never skipped. (Left for a design call, not fixed here: the calendar's crew
- * legend rows, 20px apart on a 27px pitch, cannot each have 44px without changing the layout. Also left (C13): the calendar
- * day cells, which wait for the calendar redesign, and the homeowner's quiet Builders: see how SitePlumb works link in
+ * legend rows, 20px apart on a 27px pitch, cannot each have 44px without changing the layout. Also left (C13): the Schedule
+ * month's day cells, which wait for the calendar redesign, and the homeowner's quiet Builders: see how SitePlumb works link in
  * Settings, which has 8px above and 12px below it, so 44px would reach into the rows next to it.)
  *
  * Engine-neutral (only page.evaluate), so it runs in Playwright (qa-smoke.js: WebKit + Firefox). 390x844, the Example (?demo=1)
  * with its intro closed. Usage: const r=await tapSizeCheck(page); r.results = [{name, ok, detail}] */
 const MIN_BUTTON=47.5,MIN_GRID=43.5,REACH=60;
 /* The only controls allowed the 44px floor: tight grids and dot rows, where 48px circles or cells would overlap. Named here, never implied. */
-const TIGHT_GRIDS=['a selection: the dots that set its status'];
+const TIGHT_GRIDS=['a selection: the dots that set its status','the booking date picker: the days'];
 const BAR_WIDTHS=[320,360,375,390,421,430,440,480,600,759,760,900];
 const PHONE={width:390,height:844},DESKTOP={width:1280,height:800};
 const CLOSE="document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});";
@@ -47,6 +48,9 @@ const TARGETS=[
   /* #515: the spreadsheet import, before a file and with one checked */
   {name:'the spreadsheet import: Cancel, Choose file and the template',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');openCsvImport('budget');true",sel:'#csvScrim .sheet-foot .btn,#csvTpl',min:3},
   {name:'the spreadsheet import with a file checked: Save and Choose another file',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');openCsvImport('budget');csvLoad('b.csv',{text:'Line Name,Budget\\nTap test,100'});true",sel:'#csvGo,#csvBody .btn',min:2},
+  /* #689: the dates of a booking, open. The days are a tight grid; the arrows, Reset and Use these dates are 48px buttons. */
+  {name:'the booking date picker: the days',setup:CLOSE+"demoRole('builder');showOverview();openCal();openBk(null,Date.now());bkCalToggle();true",sel:'#bkCalMount .gp-d',min:35,floor:44},
+  {name:'the booking date picker: the month arrows, Reset and Use these dates',setup:CLOSE+"demoRole('builder');showOverview();openCal();openBk(null,Date.now());bkCalToggle();true",sel:'#bkCal .gp-cal-nav button,#bkCal .gp-cal-acts button',min:4},
   {name:'the crew calendar: previous month, Today and next month',setup:"document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});demoRole('subs');openCal();true",sel:'#calview .cal-nav .btns button',min:3}
 ];
 async function measure(page,sel){

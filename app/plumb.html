@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,500&family=Source+Serif+4:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>try{var _ts=localStorage.getItem('plumb.textSize');if(_ts==='l'||_ts==='xl')document.documentElement.setAttribute('data-ts',_ts);}catch(e){}</script>
-<link rel="stylesheet" href="plumb.css?v=2.749.0">
+<link rel="stylesheet" href="plumb.css?v=2.755.0">
   <!-- Backend sync. Packet links load the SDK immediately so the first read is attested. Everyone else keeps defer. -->
   <script>
   (function(){
@@ -169,8 +169,6 @@
         <select class="login-select" id="loginSelect"></select>
         <button class="login-enter btn btn-primary" id="loginEnter" onclick="doLogin()">Enter</button>
         </div>
-        <button class="login-explore" onclick="enterDemoGuided(true)">Just looking? Open the example build</button>
-        <a class="login-explore mt-2 mb-5" href="mailto:hello@siteplumb.com?subject=Setup%20call">New to SitePlumb? Get a free Zoom setup.</a>
         <div id="realControls" style="display:none">
           <div class="lh">Your company</div>
           <div class="ls" id="laSub">Sign in to your SitePlumb account. Your houses stay private to your company.</div>
@@ -203,12 +201,17 @@
             <div class="la-err" id="laErr" style="display:none"></div>
             <div class="la-hint ta-c la-terms" id="laTerms">By signing in or creating an account you agree to the <a href="https://siteplumb.com/app/terms.html" onclick="legalOpenTerms();return false" class="c-oak">Terms of Service</a> and <a href="https://siteplumb.com/app/privacy.html" onclick="legalOpenPrivacy();return false" class="c-oak">Privacy Policy</a>.</div>
             <button class="login-enter btn btn-primary" id="laGo" onclick="liveAuthSubmit()">Sign in</button>
-            <div class="la-links">
-              <button class="la-link btn btn-quiet" id="laToggle" onclick="liveAuthToggle()">Create account</button>
-              <button class="la-link btn btn-quiet" onclick="liveForgot()">Forgot password</button>
+            <button class="la-alt btn btn-secondary" id="laToggle" onclick="liveAuthToggle()">Create account</button>
+            <button class="la-link btn btn-quiet" onclick="liveForgot()">Forgot password</button>
+          </div>
+          <button class="la-link btn btn-quiet" id="laMoreBtn" aria-expanded="false" aria-controls="laMore" onclick="loginMore()">More</button>
+          <div id="laMore" hidden>
+            <button class="login-explore" onclick="enterDemoGuided(true)">Just looking? Open the example build</button>
+            <a class="login-explore mt-2" href="mailto:hello@siteplumb.com?subject=Setup%20call">New to SitePlumb? Get a free Zoom setup.</a>
+            <div id="laMoreForm">
               <button class="la-link btn btn-quiet" onclick="lainvOpen(this)">I have an invite code</button>
+              <button class="la-link la-skip btn btn-quiet" onclick="realEnter()">Continue without an account (this device only)</button>
             </div>
-            <button class="la-link la-skip btn btn-quiet" onclick="realEnter()">Continue without an account (this device only)</button>
           </div>
         </div>
         <button class="login-install" id="loginInstall" onclick="openInstall()" style="display:none">
@@ -364,6 +367,7 @@
       <div class="sheet-head"><h4 id="bkTitle">Schedule a crew</h4></div>
 <div class="sheet-body">
 <div class="info-body">
+        <div id="bkAsk"></div>
         <div class="meta" id="bkSiteLbl">House</div>
         <select id="bkSite" class="hide"></select>
         <select id="bkSub" style="display:none"></select>
@@ -371,10 +375,8 @@
         <button class="pick-btn" id="bkSubBtn" onclick="bkPickSub()"><span id="bkSubBtnT">Crew</span><span class="chev">›</span></button>
         <button type="button" class="pick-btn" id="bkRangeBtn" onclick="bkCalToggle()"><span id="bkRangeLabel">Choose dates</span><span class="chev">›</span></button>
         <input type="hidden" id="bkStart"><input type="hidden" id="bkEnd">
-        <div class="bk-cal" id="bkCal"><div id="bkCalMount"></div>
-          <div class="gp-cal-acts"><button type="button" class="gp-cal-reset" onclick="bkCalReset()">Reset</button>
-          <button type="button" class="gp-cal-ok" onclick="bkCalDone()" aria-label="Use these dates"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button></div></div>
-        <input id="bkNote" maxlength="500" placeholder="Note for the crew — gate code, scope…" class="fs-sm">
+        <div class="bk-cal" id="bkCal"><div id="bkCalMount"></div></div>
+        <input id="bkNote" maxlength="500" oninput="bkSaveSync()" placeholder="Note for the crew — gate code, scope…" class="fs-sm">
         <div class="bk-alerts" id="bkAlerts"><div id="bkOverlap"></div><div id="bkPacket"></div><div id="bkGuest"></div><div id="bkSendLink"></div><div id="bkInvite"></div></div>
         <button class="btn btn-danger btn-block mt-2 hide" id="bkDelete" onclick="bkDelete()">Remove this booking</button>
       </div>
@@ -905,7 +907,10 @@
         <div id="caPayeeWrap">
         <label class="flabel" id="caPayeeLab">Paid to</label>
         <select class="finput" id="caPayeeSel" onchange="caPayeeChange()"></select>
-        <input class="finput hide mt-2" id="caPayee" placeholder="Name…">
+        <input class="finput hide mt-2" id="caPayee" placeholder="Name…" oninput="caWaiverSync()">
+        </div>
+        <div id="caWaiver" class="hide">
+          <div class="d-flex ai-c jc-sb"><span class="fld-hint m-0" id="caWaiverQ">Lien waiver on file?</span> <button type="button" class="la-link btn btn-quiet" aria-describedby="caWaiverQ" onclick="caWaiverAdd()">Add</button></div>
         </div>
         <label class="flabel">Note (optional)</label>
         <input class="finput" id="caNote" placeholder="Draw 2 of 4">
@@ -1122,9 +1127,9 @@
       <textarea id="recNote" rows="2" oninput="growNote(this)" placeholder="A few words…" class="w-full bg-surface r-sm py-3 px-3 fs-md c-ink mb-2 u-m10"></textarea>
       <div class="fld-label">Area</div>
       <div class="chips" id="recAreaChips"></div>
-      <div class="fld-label">Put on packet</div>
+      <div class="fld-label">On crew link</div>
       <select id="recCrew" class="fld-select"></select>
-      <div class="fld-hint">Shows in that trade’s packet.</div>
+      <div class="fld-hint">Shows on that trade’s crew link.</div>
       <div class="fld-label">Item status</div>
       <div class="seg3" id="recStatusSeg">
         <button type="button" data-s="none" onclick="pickRecStatus(this)">Not an item</button>
@@ -1181,7 +1186,7 @@
 <div class="sheet-body">
 <div class="fld-label">Document type</div>
       <select id="docType" class="fld-select" onchange="onDocTypeChange(this)"></select>
-      <input id="docName" placeholder="Name this document…" style="display:none" oninput="docAudHint()">
+      <input id="docName" placeholder="Name this document…" style="display:none" oninput="docAudHint();docSaveSync()">
       <div class="fld-label mt-2">For trade</div>
       <select id="docTrade" class="fld-select"></select>
       <div class="fld-hint">Routes this document to that trade’s on-site view. Leave on “All trades” for shared paperwork like the contract or permit.</div>
@@ -1200,7 +1205,7 @@
       <input id="docFile" type="file" class="fld-file" accept="application/pdf,image/*,.pdf,.doc,.docx,.xls,.xlsx,.heic,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
       <div class="fld-hint">Pick a standard name so the file stays organized — or choose “Other” to name it yourself. Attach a PDF, photo, or scan; it’s stored on this device for now.</div>
 </div>
-<div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" onclick="closeAddDoc()">Cancel</button><button class="b1 b-go btn btn-primary" onclick="saveDoc()">Add document</button></div></div>
+<div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" onclick="closeAddDoc()">Cancel</button><button class="b1 b-go btn btn-primary" id="docSaveBtn" onclick="saveDoc()">Add document</button></div></div>
   </div>
 
   <div class="pmodal-scrim sheet-scrim sheet-2" id="choiceScrim">
@@ -1440,7 +1445,7 @@
     </div>
     <div class="chips" id="areaChips"></div>
     <button type="button" class="set-row fn-crew" id="fnCrewRow" onclick="fnCrewPick()" hidden><span class="flex-1">Send to a crew <span class="fw-5 c-ink-3">(optional)</span></span><span id="fnCrewVal"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-    <div class="field-k" id="sheetAssignLbl">Packet <span class="fw-5 tt-n ls-0 c-ink-3">· optional</span></div>
+    <div class="field-k" id="sheetAssignLbl">Crew link <span class="fw-5 tt-n ls-0 c-ink-3">· optional</span></div>
     <select class="sheet-select" id="crewSelect" onchange="onCrewChange(this)"></select>
     <div class="flagrow mt-3">
       <div class="l"><div class="t">Flag as an open item</div><div class="s">Needs a fix or follow-up</div></div>
@@ -1667,7 +1672,7 @@
 
 </div>
 
-<script src="plumb.js?v=2.749.0"></script>
+<script src="plumb.js?v=2.755.0"></script>
 <div id="deskBar"><div class="hs-split"><button type="button" class="btn btn-secondary hs-back" id="deskBackL" onclick="backToHouse()"><span>Back</span></button><button type="button" class="hs-home" id="deskBack" onclick="backToHouse()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9h14v-9"/></svg><span>House</span></button></div></div>
 </body>
 </html>

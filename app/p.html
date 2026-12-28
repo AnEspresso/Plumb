@@ -6,13 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#EDE8DD">
 <meta name="robots" content="noindex">
-<title>SitePlumb packet</title>
+<title>SitePlumb crew link</title>
 <link rel="icon" type="image/png" href="../icon-192.png">
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="p.css">
 </head>
 <body>
-<div class="wrap" id="body"><div class="empty">Opening your packet…</div></div>
+<div class="wrap" id="body"><div class="empty">Opening your crew link…</div></div>
 <div class="toast" id="toast"></div>
 <script>
 (function(){
@@ -160,7 +160,7 @@ function fail(msg,retry){
   hintOff();
   _fl=[msg,retry];
   if(retry&&window.__gpUrlPainted){noSignal(retry);return;}
-  $("body").innerHTML='<div class="brand wordmark"><span class="dot"></span>SitePlumb'+pill()+'</div><div class="empty"><b>'+T("This packet will not open")+'</b>'+T(msg)+'</div><button class="btn btn-primary btn-block" onclick="location.reload()">'+T("Try again")+'</button>';
+  $("body").innerHTML='<div class="brand wordmark"><span class="dot"></span>SitePlumb'+pill()+'</div><div class="empty"><b>'+T("This crew link will not open")+'</b>'+T(msg)+'</div><button class="btn btn-primary btn-block" onclick="location.reload()">'+T("Try again")+'</button>';
 }
 /* A closed link: the whole page goes, and so does the copy on this phone, gate code included. Only the number to call is kept. */
 function closed(msg){
@@ -177,7 +177,7 @@ function closed(msg){
 }
 /* true when the packet itself says the link is closed */
 function over(g){
-  var m=g.revoked||g.siteDeleted?"This house is no longer on the book. Ask your builder if you still need the packet.":(g.expires||0)<Date.now()?"This link has expired. Reply to the text you got and your builder will send a fresh one.":"";
+  var m=g.revoked||g.siteDeleted?"This house is no longer on the book. Ask your builder if you still need the crew link.":(g.expires||0)<Date.now()?"This link has expired. Reply to the text you got and your builder will send a fresh one.":"";
   if(m){_snap=g;closed(m);}
   return !!m;
 }
@@ -238,7 +238,7 @@ function paint(){
   }else if(g.lastChange||(g.changes&&g.changes[0])){
     var ch=(g.changes&&g.changes[0])||{what:g.lastChange,t:g.lastChangeT||g.t};
     var when=ch.t?new Date(ch.t).toLocaleString(LC(),{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
-    h+='<div class="updated"><div>'+esc(ch.what||T("Packet updated"))+'</div>'+(when?('<div class="when">'+esc(when)+"</div>"):"")+"</div>";
+    h+='<div class="updated"><div>'+esc(ch.what||T("Crew link updated"))+'</div>'+(when?('<div class="when">'+esc(when)+"</div>"):"")+"</div>";
   }
   h+='<div class="card"><div class="hero-n">'+esc(dates||T("Dates coming"))+'</div>';
   h+='<div class="hero-l">'+esc(g.site)+'</div>';
@@ -643,7 +643,7 @@ function listen(){
 function take(x){var m=(x&&x.metadata)||{};if(!x||!x.exists||m.hasPendingWrites)return;if(!m.fromCache)refused=0;apply(x.data());if(!m.fromCache&&Date.now()-_tried>3e4)goAll(1);}
 function boot(){
   if(window.__packetFixture){apply(window.__packetFixture);return;}
-  if(!TOKEN){fail("This link is missing its packet. Reply to the text you got and your builder will send a fresh one.");return;}
+  if(!TOKEN){fail("This crew link is not complete. Reply to the text you got and your builder will send a fresh one.");return;}
   /* F3 (#563): this page's own small worker (never the app's) keeps the page, its styles and scripts on the phone, so the link opens again with no signal */
   try{if(navigator.serviceWorker)navigator.serviceWorker.register("p-sw.js",{scope:"./p.html"}).catch(function(e){console.warn("packet page not saved for offline yet",e&&e.message);});}catch(e){console.warn(e);}
   /* C6: the rules refuse a read for a dead link and also for a phone whose App Check has not cleared yet (iMessage takes seconds).
