@@ -360,7 +360,7 @@ const CLEAR_CONTRACT = "openDraws();document.getElementById('dwContract').value=
     !((s.meta.packetSignoff || {}).plumb || {}).builder && !((s.meta.packetWork || {}).plumb) && (s.meta.packetStale || {}).plumb === true && delsOf(bw).includes('meta.packetSignoff.plumb.builder') && bw.every(e => e.ok !== false),
     { so: s.meta.packetSignoff, pw: s.meta.packetWork, dels: delsOf(bw), w: desc(bw), d: process.env.P2DEBUG ? bw.map(e => e.data && e.data.meta && { so: e.data.meta.packetSignoff, pw: e.data.meta.packetWork, keys: Object.keys(e.data.meta) }) : undefined });
   const tb = J(rb, `__toasts.slice()`);
-  check('re-sign: the builder\'s phone says so with the sentence a spec change already shows ("Specs changed — packet is not signed") and logs it', tb.includes('Specs changed — packet is not signed') && J(rb, `(state.eventLog||[]).some(function(e){return e.type==='packetResign';})`) === true, tb);
+  check('re-sign: the builder\'s phone says so with the sentence a spec change already shows ("Specs changed — crew link is not signed") and logs it', tb.includes('Specs changed — crew link is not signed') && J(rb, `(state.eventLog||[]).some(function(e){return e.type==='packetResign';})`) === true, tb);
   const cw = rc.W.slice(nc0);
   check('re-sign: the crew phone and the homeowner phone never take back the builder\'s sign-off (no such delete from them, nothing refused)', !delsOf(cw).length && !delsOf(hw).includes('meta.packetSignoff.plumb.builder') && cw.every(e => e.ok !== false), { crew: delsOf(cw), ho: delsOf(hw) });
   /* the builder signs the new specs; no phone undoes it (once per change, no loop between phones) */

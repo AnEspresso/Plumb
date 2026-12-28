@@ -4,7 +4,7 @@
    Written for a residential job site: "su constructor" is the builder, "pendientes" the punch list, "la obra" the house site. */
 window.GP_ES={
 "Dates coming":"Fechas por confirmar",
-"Packet updated":"Paquete actualizado",
+"Crew link updated":"Enlace de cuadrilla actualizado",
 "from ":"de ",
 "The spec changed.":"Las especificaciones cambiaron.",
 "The old confirm does not count. These are the current instructions. Do not install from an earlier version of this text.":"La confirmación anterior ya no vale. Estas son las instrucciones actuales. No instale con una versión anterior de este texto.",
@@ -120,11 +120,11 @@ window.GP_ES={
 "Your answer didn’t go through. Check your signal, then tap Try again.":"Su respuesta no se envió. Revise su señal y toque Intentar otra vez.",
 "Offline copy · saved on this phone":"Copia sin conexión · guardada en este teléfono",
 "This link needs a connection to open. Get a bar of signal.":"Este enlace necesita conexión para abrirse. Busque señal.",
-"This packet will not open":"Este paquete no se puede abrir",
-"This house is no longer on the book. Ask your builder if you still need the packet.":"Esta casa ya no está en el libro. Pregunte a su constructor si todavía necesita el paquete.",
+"This crew link will not open":"Este enlace de cuadrilla no se puede abrir",
+"This house is no longer on the book. Ask your builder if you still need the crew link.":"Esta casa ya no está en el libro. Pregunte a su constructor si todavía necesita el enlace de cuadrilla.",
 "This link has expired. Reply to the text you got and your builder will send a fresh one.":"Este enlace venció. Responda al texto que recibió y su constructor le enviará uno nuevo.",
 "This link has expired or was replaced. Reply to the text you got and your builder will send a fresh one.":"Este enlace venció o fue reemplazado. Responda al texto que recibió y su constructor le enviará uno nuevo.",
-"This link is missing its packet. Reply to the text you got and your builder will send a fresh one.":"A este enlace le falta su paquete. Responda al texto que recibió y su constructor le enviará uno nuevo.",
+"This crew link is not complete. Reply to the text you got and your builder will send a fresh one.":"Este enlace de cuadrilla está incompleto. Responda al texto que recibió y su constructor le enviará uno nuevo.",
 "This link is no longer available":"Este enlace ya no está disponible",
 "Ask your builder if you still need it.":"Pregunte a su constructor si todavía lo necesita.",
 "Reply to the text you got, or call your builder.":"Responda al texto que recibió o llame a su constructor.",

@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.748.0 - New bookings, selections and costs start blank';
+const SIM_VERSION='2.754.0 - Paying a crew asks Lien waiver on file?';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1905,7 +1905,7 @@ t('openConfirm fires its onConfirm callback', (function(){
 t('guest load without firebase fails soft after the wait, not instantly', (function(){
   $("window.__pkWaitMs=60");
   $("renderGuestPacket('pk_no_such')");
-  const early=el('gpBody').innerHTML.indexOf('Opening your packet')>=0;
+  const early=el('gpBody').innerHTML.indexOf('Opening your crew link')>=0;
   return early;})());
 t('excavation falls back to the grading or building permit', (function(){
   const c=JSON.parse($("JSON.stringify((packetSnapshot(state.projects[0],{trade:'excav',subName:'Ironhill Excavating',start:Date.now(),end:Date.now()+86400000,note:'',id:'x'})).ctx)"));
@@ -1976,8 +1976,8 @@ $("closeGuestPreview()");
 t('preview closes clean', $("document.getElementById('guestScrim').classList.contains('show')")===false&&$("typeof window.__packetFixture")==='undefined');
 // booking editor row: send button present for an existing booking; demo mode says Preview
 $("(function(){const p=state.projects[1];const b=p.bookings[0];bkRenderGuestRow(p,b);})()");
-t('booking editor offers the packet link', el('bkSendLink').innerHTML.indexOf('packet link')>=0);
-t('demo mode labels it a preview', el('bkSendLink').innerHTML.indexOf('Preview the packet link')>=0);
+t('booking editor offers the packet link', el('bkSendLink').innerHTML.indexOf('crew link')>=0);
+t('demo mode labels it a preview', el('bkSendLink').innerHTML.indexOf('Preview the crew link')>=0);
 $("bkRenderGuestRow(null,null)");
 t('guest row clears for new bookings', el('bkGuest').innerHTML===''&&el('bkSendLink').innerHTML==='');
 // accept-change applies the sub dates to the booking
@@ -2088,7 +2088,7 @@ t('desktop split at 900, the one desktop threshold', SRC.indexOf('@media(min-wid
 t('field notes three taps', SRC.indexOf('function openFieldNote')>=0&&SRC.indexOf('FIELD_KINDS')>=0&&SRC.indexOf("saveBtn').textContent='Send'")>=0);
 t('field label meanings tap i', SRC.indexOf('toggleFieldHint')>=0&&SRC.indexOf('fieldKindHint')>=0);
 t('visual pass clay is not a label', SRC.indexOf('.tag.ho')>=0&&SRC.indexOf('.pkt-ho{')>=0&&SRC.indexOf('toggle.on{background:var(--ink)')>=0);
-t('#678 a Field Note is filed to a crew inside the note or on the saved note, never on a sheet after Send', el('sheet').contains(el('fnCrewRow'))&&el('recScrim').contains(el('recCrew'))&&!/Which packet\?|fileToScrim/.test(SRC.replace(/\/\*[\s\S]*?\*\//g,'')));
+t('#678 a Field Note is filed to a crew inside the note or on the saved note, never on a sheet after Send', el('sheet').contains(el('fnCrewRow'))&&el('recScrim').contains(el('recCrew'))&&!/Which (?:packet|crew link)\?|fileToScrim/.test(SRC.replace(/\/\*[\s\S]*?\*\//g,'')));
 t('sub hat is not overwritten', SRC.indexOf("have==='sub'")>=0&&SRC.indexOf('function applyLiveRole')>=0);
 t('new walkthrough is five spots', SRC.indexOf("Glad you")>=0&&SRC.indexOf('function startTeamTour')>=0&&SRC.indexOf('function tourPlayCues')>=0);
 t('walk is QA-only', SRC.indexOf('function walkAllowed')>=0&&SRC.indexOf('if(!walkAllowed())return')>=0);
@@ -2199,7 +2199,7 @@ t('Field Notes does not auto-open the camera', SRC.indexOf('function openFieldNo
 t('Field Notes drop waits', SRC.indexOf('function dropPickPhoto')>=0&&SRC.indexOf('function _fnArmDrop')>=0&&SRC.indexOf('_fnSheetOrder(true)')>=0);
 t('P2-6: a deleted entry drops its photos on this phone, history included', $("(function(){const o=window.idbDel;const got=[];window.idbDel=k=>{got.push(k);return Promise.resolve();};const p=state.projects.find(x=>x.id==='p2');const id=987654;p.items.unshift({id,cap:'x',photoId:'phNow',edits:[{snap:{photoId:'phOld'}},{snap:{photoId:'phNow'}}]});Data.removeItem('p2',id);window.idbDel=o;return got.join(',')==='phNow,phOld'&&!p.items.some(i=>i.id===id);})()"));
 t('P2-6: a deleted cost line drops its receipts; the confirm says so', $("(function(){const o=window.idbDel;const got=[];window.idbDel=k=>{got.push(k);return Promise.resolve();};const keep=state.activeId;state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');p.costs=p.costs||[];p.costs.push({id:'clZ',rt:'line',label:'Z'},{id:'caZ',rt:'actual',lineId:'clZ',kind:'spent',amount:5,photoId:'phRcpt'});Data.removeCost('clZ');state.activeId=keep;window.idbDel=o;return got.join(',')==='phRcpt'&&!p.costs.some(c=>c.id==='clZ'||c.id==='caZ');})()")&&SRC.indexOf("if(a&&a.photoId)body+=' Its photo is deleted too. You can\\u2019t get it back.';")>=0);
-t('D-7: Text this link helper sits under both packet send rows', SRC.indexOf("PKT_TEXT_HELP='<div class=\"pkt-foot mt-1 mb-2\">Opens a text with the link. You press Send.</div>'")>=0&&(SRC.match(/More<\/button><\/div>'\+PKT_TEXT_HELP;/g)||[]).length===2&&SRC.indexOf("sendGuestPacket(\\''+p.id+'\\',\\''+bk.id+'\\')\">Text this link</button><button class=\"btn btn-secondary\" onclick=\"packetMore()\" aria-label=\"More packet actions\">More</button></div>'+PKT_TEXT_HELP")>=0);
+t('D-7: Text this link helper sits under both packet send rows', SRC.indexOf("PKT_TEXT_HELP='<div class=\"pkt-foot mt-1 mb-2\">Opens a text with the link. You press Send.</div>'")>=0&&(SRC.match(/More<\/button><\/div>'\+PKT_TEXT_HELP;/g)||[]).length===2&&SRC.indexOf("sendGuestPacket(\\''+p.id+'\\',\\''+bk.id+'\\')\">Text this link</button><button class=\"btn btn-secondary\" onclick=\"packetMore()\" aria-label=\"More crew link actions\">More</button></div>'+PKT_TEXT_HELP")>=0);
 t('D-7: helper shows on a real builder packet', $("(function(){const keep=state.session;state.session={role:'builder',name:'You'};const p=state.projects.find(x=>x.id==='p2');const sb=(p.subs||[]).find(s=>s.specialty==='plumb');const h=sb?packetHTML(p,'plumb',sb.id):'';state.session=keep;return h.indexOf('pktTextLink(')>=0&&h.indexOf('Opens a text with the link. You press Send.')>=0;})()"));
 t('D-7: no-phone line is the new sentence', SRC.indexOf("No phone number for '+who+' yet. Tap Text this link and pick who gets it, or tap the link below to copy it.")>=0&&SRC.indexOf('No phone on file for')<0&&SRC.indexOf('Opens a text to <b>${who}</b> with the link. You press Send.')>=0);
 t('D-7: with a phone, Text this link opens sms: directly, no share sheet, no copy toast', $("(function(){const oS=window._openSms,oT=window.toast,oC=window.copyTextNow;const had=Object.getOwnPropertyDescriptor(navigator,'share');let sms='',shared=0,toasts=0,copied=0;window._openSms=u=>{sms=u;};window.toast=()=>{toasts++;};window.copyTextNow=()=>{copied++;return Promise.resolve();};Object.defineProperty(navigator,'share',{configurable:true,value:()=>{shared++;return Promise.resolve();}});window._pkLastShare={msg:'Hi there',phone:'(248) 555-0134',who:'Clearwater'};pkDoShare();const a=sms==='sms:2485550134?&body=Hi%20there'&&shared===0&&toasts===0&&copied===0;sms='';window._pkLastShare={msg:'Hi',phone:'',who:'X'};pkDoShare();const b=sms===''&&shared===1;window._openSms=oS;window.toast=oT;window.copyTextNow=oC;if(had)Object.defineProperty(navigator,'share',had);else delete navigator.share;return a&&b;})()"));
@@ -2299,7 +2299,7 @@ t('Glad you are here stages the book', $("String(tourSceneRect)").indexOf('ovSor
 t('tour camera opens Field Notes not the house picker', $("String(openLogPick)").indexOf('tourOpenFieldNote')>=0 && $("String(tourOpenFieldNote)").indexOf("classList.add('show')")>=0);
 t('homeowner briefing uses house doors', $("String(renderClient)").indexOf('On this house')>=0 && $("String(renderClient)").indexOf('The rest of this house')>=0);
 t('crew house is one 2x2 door grid, no Still open', (function(){$("window.__ksv=state.session;window.__kss=subSel;window.__kst=subTab");const h=subSiteHTML('Clearwater Plumbing','p2');$("state.session=window.__ksv;subSel=window.__kss;subTab=window.__kst");const g=h.split('hs-doors').length-1;const i=h.indexOf('hs-doors');const grid=h.slice(i,h.indexOf('</div></button></div>',i));return g===1&&(grid.match(/class="hs-door"/g)||[]).length===4&&h.indexOf('The rest of this house')<0&&h.indexOf('Still open')<0&&h.indexOf('pkt-strip')>=0;})());
-t('crew briefing uses house doors', $("String(renderSubView)").indexOf('On this house')>=0 && $("String(renderSubView)").indexOf('Your packet')>=0);
+t('crew briefing uses house doors', $("String(renderSubView)").indexOf('On this house')>=0 && $("String(renderSubView)").indexOf('Your crew link')>=0);
 t('add-a-crew save stays Save after a hit', $("String(subAfterHit)").indexOf("save.textContent='Save'")>=0);
 t('book-a-day names the other house even when days do not overlap', $("String(bkRenderOverlap)").indexOf('Also on')>=0&&$("String(bkRenderOverlap)").indexOf('Not the same days')>=0);
 t('homeowner Updates has a shared post on Calderwood', $("!!(state.projects.find(x=>x.id==='p2').items.some(it=>it.share)&&state.projects.find(x=>x.id==='p2').logs.some(l=>l.share))")===true);
@@ -3391,7 +3391,7 @@ t('never-signed packet cannot be marked Installed', $("(function(){state.session
 t('changing a required spec drops packet signatures', $("(function(){state.session={role:'builder',name:'You'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');if(!packetSignedBoth(p,'windows'))return false;const s=(p.selections||[]).find(x=>x.cat==='Windows');if(!s)return false;const holdSO=JSON.stringify((p.packetSignoff||{}).windows||{});const holdSpec=JSON.stringify(s.spec||{});const holdOp=(s.spec&&s.spec.operation)||'';s.spec=Object.assign({},s.spec||{},{operation:'Changed casement'});invalidatePacketSignaturesForCat(p,'Windows');const dropped=!packetSignedBoth(p,'windows')&&packetIsStale(p,'windows');s.spec=JSON.parse(holdSpec);p.packetSignoff=p.packetSignoff||{};p.packetSignoff.windows=JSON.parse(holdSO);p.packetStale=p.packetStale||{};p.packetStale.windows=false;p.packetSpecAt=p.packetSpecAt||{};delete p.packetSpecAt.windows;return dropped;})()")===true);
 t('snapshot carries signed and stale', $("(function(){const p=state.projects.find(x=>x.id==='p2');const b=(p.bookings||[])[0]||{id:'sim',trade:'windows',subName:'x',start:Date.now(),end:Date.now()};const snap=packetSnapshot(p,Object.assign({trade:'windows'},b));return 'stale' in snap&&'signed' in snap&&'work' in snap;})()")===true);
 t('in-app guest packet shows stale copy', SRC.indexOf('Specs on this page are current')>=0);
-t('home features the next packet and keeps capture', SRC.indexOf('Next packet')>=0&&SRC.indexOf('function nextPacketDecision')>=0&&$("String(renderToday)").indexOf('ov-field')>=0&&$("String(renderToday)").indexOf('openLogPick')>=0);
+t('home features the next packet and keeps capture', SRC.indexOf('Next crew link')>=0&&SRC.indexOf('function nextPacketDecision')>=0&&$("String(renderToday)").indexOf('ov-field')>=0&&$("String(renderToday)").indexOf('openLogPick')>=0);
 t('packet shows changes since previous approval', SRC.indexOf('Changes since previous approval')>=0&&SRC.indexOf('function packetSpecDiffHTML')>=0);
 t('moving a booking date does not drop packet signatures', $("(function(){state.session={role:'builder',name:'You'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');if(!packetSignedBoth(p,'windows'))return false;p.packetSpecAt=p.packetSpecAt||{};p.packetSpecAt.windows=tradeSpecFingerprint(p,'windows');const b=(p.bookings||[]).find(x=>x.trade==='windows')||(p.bookings||[])[0];if(!b)return false;const hold=b.start;b.start=hold+864e5;invalidatePacketSignaturesForCat(p,'Windows');const ok=packetSignedBoth(p,'windows')&&!packetIsStale(p,'windows');b.start=hold;return ok;})()")===true);
 t('packet spec diff names a required field change', $("(function(){state.session={role:'builder',name:'You'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');const s=(p.selections||[]).find(x=>x.cat==='Windows');if(!s)return false;const hold=JSON.stringify(s.spec||{});p.packetPrevSpec=p.packetPrevSpec||{};p.packetPrevSpec.windows=tradeSpecFingerprint(p,'windows');s.spec=Object.assign({},s.spec||{},{operation:'Changed casement'});const d=packetSpecDiff(p,'windows');s.spec=JSON.parse(hold);return d.some(function(c){return String(c.after).indexOf('Changed casement')>=0||String(c.field).toLowerCase().indexOf('operation')>=0;});})()")===true);
@@ -4013,7 +4013,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const toks=n=>{const m=AB.match(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\{([^}]*)\\}'));return m?m[1]:'';};
   t('2.544.0 home: Next packet, Needs you and Coming up are white panels in the list', $("(function(){var n=document.querySelectorAll('#ovToday .ov-panel');return n.length>=3&&!!document.querySelector('#ovToday .ov-panel .ny-next-row')&&!!document.querySelector('#ovToday .ov-panel .ny-home-row')&&!!document.querySelector('#ovToday .ov-panel.ov-coming .td-soon');})()")===true);
   t('2.544.0 home: Next packet title is the trade, the street sits on the next line with no middle dot, same words', $("(function(){var r=document.querySelector('#ovToday .ny-next-row');if(!r)return false;var t=r.querySelector('.row-title').textContent,s=r.querySelector('.ny-next-site').textContent;return t.indexOf('\\u00b7')<0&&s.length>0&&/Details needed|Approval needed|Needs sign-off|Homeowner decision|Verify this work|Crew to confirm/.test(r.textContent);})()")===true);
-  t('2.544.0 home: every section title and action keeps its words', (function(){const h=$("document.getElementById('ovToday').innerHTML");return h.indexOf('<h2>Next packet</h2>')>=0&&h.indexOf('<h2>Needs you</h2>')>=0&&h.indexOf('<h2>Coming up</h2>')>=0&&/>All \d+<\/button>/.test(h)&&h.indexOf('>Schedule</button>')>=0&&$("document.getElementById('ovBuildsHd').textContent")==='Your houses'&&SRC.indexOf('onclick="openNewSite()">Add a house</button>')>=0;})());
+  t('2.544.0 home: every section title and action keeps its words', (function(){const h=$("document.getElementById('ovToday').innerHTML");return h.indexOf('<h2>Next crew link</h2>')>=0&&h.indexOf('<h2>Needs you</h2>')>=0&&h.indexOf('<h2>Coming up</h2>')>=0&&/>All \d+<\/button>/.test(h)&&h.indexOf('>Schedule</button>')>=0&&$("document.getElementById('ovBuildsHd').textContent")==='Your houses'&&SRC.indexOf('onclick="openNewSite()">Add a house</button>')>=0;})());
   t('2.544.0 home: Find a street and Edit share one wrapper with the sort row, in that order', $("(function(){var w=document.querySelector('.ov-hbar');if(!w)return false;var s=w.querySelector('#ovSearch'),e=w.querySelector('.ov-editbtn'),r=w.querySelector('#ovSortRow');return !!s&&!!e&&!!r&&e.textContent.trim()==='Edit'&&s.placeholder==='Find a street'&&(s.compareDocumentPosition(r)&4)>0;})()")===true);
   t('2.544.0 home: the sort row is a full-width three-way control, selected = filled, same labels', /#ovSortRow \.ov-sortpills\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1\.5fr\) minmax\(0,\.8fr\)/.test(AB)&&/#ovSortRow \.ov-sortpill\.on\{background:var\(--ink\)/.test(AB)&&$("(function(){renderOvSortRow();return [].map.call(document.querySelectorAll('#ovSortRow .ov-sortpill'),function(b){return b.textContent;}).join('|');})()")==='Needs you|Recent decisions|A\u2013Z');
   t('2.544.0 home: Company and Settings are 70x56 tiles with 22px icons and 14px-token labels', /\.hdr-actions \.ov-logout\{height:56px;min-width:70px/.test(AB)&&/\.hdr-actions \.ov-logout svg\{display:block;width:22px;height:22px/.test(AB)&&$("(function(){return [].map.call(document.querySelectorAll('.ov-head .hb-word'),function(e){return e.textContent;}).join('|');})()")==='Company|Settings');
@@ -4190,7 +4190,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.550.0 guest preview: the preview, updated and confirmed strips are white panels with a colour bar', /#guestScrim \.gp-preview,#guestScrim \.gp-updated,#guestScrim div\.ok\{[^}]*background:#fff[^}]*border-radius:16px/.test(P)&&/::before\{content:"";position:absolute;left:0;top:0;bottom:0;width:5px/.test(P)&&!/background:var\(--bark\)/.test(nc(P)));
   t('2.550.0 guest preview: month arrows are 48px line SVG (1.8 stroke), day cells and footer links are 48px taps', /#guestScrim \.gp-cal-nav button\{[^}]*width:48px[^}]*height:48px[^}]*border-radius:12px/.test(P)&&/#guestScrim \.gp-cal-nav button svg\{[^}]*stroke-width:1\.8/.test(P)&&/#guestScrim \.gp-d\{[^}]*min-height:48px/.test(P)&&/#guestScrim \.gp-foot a\{[^}]*padding:14px 4px/.test(P)&&/aria-label="Previous month">'\+ICON\.chevL/.test(SRC)&&!/‹|›/.test(SRC.slice(SRC.indexOf('function _rangeCalHTML'),SRC.indexOf('function _gpChgHTML'))));
   t('2.550.0 guest preview: rows are wrapped in panels after paint, presentation only; load, confirm and send are untouched', /body\.innerHTML=h;\s*_gpPanels\(body\);/.test(SRC)&&/function _gpPanels\(root\)\{/.test(SRC)&&/onclick="gpConfirm\(\)"/.test(SRC)&&/onclick="gpApproveSend\(\)"/.test(SRC)&&/onclick="closeGuestPreview\(\)"/.test(SRC)&&/db\.collection\('packets'\)\.doc\(String\(token\)\)\.get\(\)/.test(SRC));
-  t('2.550.0 guest preview: every packet word kept (preview strips, sections, buttons, footer)', ['Preview \\u2014 this is the one-page packet your crew receives by text. Nothing was sent.','Review before it sends \\u2014 this is exactly what ','Getting in','This house','Install specs','Documents on file','On site','Questions','Ask a question','Preferences','Text this link','These dates work','Suggest different dates','Add to my calendar','Use these dates','Sent with SitePlumb','Builders: see how SitePlumb works'].every(x=>SRC.indexOf(x)>=0));
+  t('2.550.0 guest preview: every packet word kept (preview strips, sections, buttons, footer)', ['Preview \\u2014 this is the one-page crew link they get by text. Nothing was sent.','Review before it sends \\u2014 this is exactly what ','Getting in','This house','Install specs','Documents on file','On site','Questions','Ask a question','Preferences','Text this link','These dates work','Suggest different dates','Add to my calendar','Use these dates','Sent with SitePlumb','Builders: see how SitePlumb works'].every(x=>SRC.indexOf(x)>=0));
   asBuilder();
   $("window.__packetFixture={v:1,t:Date.now(),expires:Date.now()+9e8,site:'1 Polish Ln',builder:'B',sub:'S',tradeLabel:'Plumbing',start:Date.now(),end:Date.now()+864e5,signed:true,specs:[],docs:['a.pdf'],q:[],ctx:{access:{parking:'Driveway'},openItems:['x']}}");
   $("openGuestPreview(window.__packetFixture)");
@@ -4208,12 +4208,12 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.551.0 packet: More is 48px wide enough for a tap and shares the 12px corners', has(/body\.own #infoScrim \.pkt-body \.money-actions \.btn-secondary\{[^}]*min-width:96px/));
   t('2.551.0 packet: the row chevron is the SVG icon, not the text character', $("String(packetHTML)").indexOf('\\u203a')<0&&$("String(packetHTML)").indexOf('class=\\"row-chev\\" aria-hidden')<0&&/<span class="row-chev" aria-hidden="true"><\/span>/.test(SRC.split('function packetHTML')[1].split('function openPacket')[0]));
   t('2.551.0 packet: notes and banners are white panels with a colour bar; the Done bar is the shared paper bar with a rule', has(/body\.own #infoScrim \.pkt-body \.pkt-banner\{[^}]*background:#fff;border:1px solid var\(--line\);border-radius:16px/)&&has(/body\.own \.leave-bar,body\.own \.action-bar\{background:var\(--paper\);border-top:1px solid var\(--line\)/)&&/<div class="leave-bar sheet-foot" id="infoFoot"><button class="btn btn-secondary" onclick="closeInfo\(\)"><span>Done<\/span>/.test(SRC));
-  t('2.551.0 packet: every word and handler is kept', ['Text this link','More packet actions','Opens a text with the link. You press Send.','an answer','For the truck','Available \\u2014 not in this packet','Untagged site files stay here until you add them. They do not go to the crew.','Sign-off','In packet','\'Add\'','toggleDocInPacket','packetMore()','pktTextLink(','sendGuestPacket(','pktFillSpec('].every(x=>$("String(packetHTML)").indexOf(x)>=0)&&SRC.indexOf('Install packet \\u2014 ')>=0);
+  t('2.551.0 packet: every word and handler is kept', ['Text this link','More crew link actions','Opens a text with the link. You press Send.','an answer','For the truck','Available \\u2014 not on this crew link','Untagged site files stay here until you add them. They do not go to the crew.','Sign-off','On crew link','\'Add\'','toggleDocInPacket','packetMore()','pktTextLink(','sendGuestPacket(','pktFillSpec('].every(x=>$("String(packetHTML)").indexOf(x)>=0)&&SRC.indexOf('Crew link \\u2014 ')>=0);
   asBuilder();
   $("document.body.classList.add('own')");
   $("(function(){const p=state.projects.find(x=>x.id==='p2');const sb=(p.subs||[]).find(s=>s.specialty==='plumb');openPacket(sb.id);})()");
   t('2.551.0 packet: on the owner book every row sits in a white panel, the header is a panel, no text chevron anywhere', (function(){const b=el('infoBody');const rows=[].slice.call(b.querySelectorAll('.row'));return !!b.querySelector('.pkt-body')&&rows.length>0&&rows.every(r=>/own-panel/.test(r.parentNode.className))&&!!b.querySelector('.pkt-top .pk-site')&&!/[›‹]/.test(b.textContent);})());
-  t('2.551.0 packet: Add and In packet are in the page with their handlers, Text this link and More are still the two buttons', (function(){const b=el('infoBody');const as=[].slice.call(b.querySelectorAll('.row-aside[onclick]'));return as.length>0&&as.every(a=>/toggleDocInPacket/.test(a.getAttribute('onclick')))&&/Text this link/.test(b.textContent)&&!!b.querySelector('button[aria-label="More packet actions"]');})());
+  t('2.551.0 packet: Add and In packet are in the page with their handlers, Text this link and More are still the two buttons', (function(){const b=el('infoBody');const as=[].slice.call(b.querySelectorAll('.row-aside[onclick]'));return as.length>0&&as.every(a=>/toggleDocInPacket/.test(a.getAttribute('onclick')))&&/Text this link/.test(b.textContent)&&!!b.querySelector('button[aria-label="More crew link actions"]');})());
   t('2.551.0 packet: the sheet still ends in one Done button on the leave bar', (function(){const f=el('infoFoot');const bs=f.querySelectorAll('button');return /leave-bar/.test(f.className)&&bs.length===1&&/Got it|Done|House/.test(bs[0].textContent);})());
   $("closeInfo()");
   $("document.body.classList.remove('own')");
@@ -4227,7 +4227,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.551.0 sweep: the template pager and Back to Categories use the line chevron, not ← text', /ICON\.chevL\+' '\+esc\(_prev\)/.test(SRC)&&/ICON\.chevL\+' Back to Categories<\/button>/.test(SRC)&&SRC.indexOf('>← Back to Categories')<0&&SRC.indexOf('>← \'+esc(_prev)')<0);
   t('2.551.0 sweep: the day sheet rows sit in one white panel on the owner book and are left alone elsewhere', /el\.innerHTML=ownRowPanels\(h\);\}/.test(SRC)&&/function ownRowPanels\(h\)\{[\s\S]*?classList\.contains\('own'\)\)return h;/.test(SRC));
   t('2.551.0 sweep: every new rule is scoped to body.own (crew, homeowner, guest and sign-in are untouched)', (function(){const seg=SRC.split('/* 2.551.0 Install packet')[1].split('/* Report a problem')[0].replace(/\/\*[\s\S]*?\*\//g,'');return seg.split('\n').filter(l=>/^[a-z.#]/.test(l)&&l.indexOf('{')>0).every(l=>/^body\.own /.test(l));})());
-  t('2.551.0 sweep: no copy was rewritten (a spot check of words the sweep passed over)', ['Cost report','Upgrades & credits','Text this link','Back to Categories','Add a photo','Edit entry','Remove from this house','Open packet'].every(w=>SRC.indexOf(w)>=0||SRC.indexOf(w.replace('&','&amp;'))>=0));
+  t('2.551.0 sweep: no copy was rewritten (a spot check of words the sweep passed over)', ['Cost report','Upgrades & credits','Text this link','Back to Categories','Add a photo','Edit entry','Remove from this house','Open crew link'].every(w=>SRC.indexOf(w)>=0||SRC.indexOf(w.replace('&','&amp;'))>=0));
   $("document.body.classList.remove('own')");
 }
 /* ── 2.545.0 Home needs-you counts: ONE list feeds the All houses hero, the Needs you panel and All N, and the per-house pills/rows ── */
@@ -4374,13 +4374,13 @@ await new Promise(function(res){
 t('live sign-out returns to the splash too', $("document.getElementById('login').classList.contains('hide')")===false&&$("document.getElementById('overview').classList.contains('show')")===false);
 $("(function(){const s=window.__snapSplash;state.session=JSON.parse(s.ses);document.getElementById('overview').classList.toggle('show',!!s.ov);document.getElementById('login').classList.toggle('hide',!!s.login);delete window.__snapSplash;})()");
 t('Crews list has no Packet button', $("String(renderSubs)").indexOf('openPacket')<0&&$("document.querySelectorAll('#subList .btn-quiet').length")===0);
-t('Crew detail still opens the packet', $("String(openSubDetail)").indexOf("openPacket")>=0&&$("String(openSubDetail)").indexOf('Open packet')>=0);
+t('Crew detail still opens the packet', $("String(openSubDetail)").indexOf("openPacket")>=0&&$("String(openSubDetail)").indexOf('Open crew link')>=0);
 t('Crew detail packet is the primary', $("String(openSubDetail)").indexOf('btn-primary')>=0&&$("String(openSubDetail)").indexOf('editSubFromDetail')>=0);
 asBuilder();
 $("state.activeId='p8'");
 $('openSubDetail((P().subs.find(s=>s.name==="Timberline Framing")||P().subs[0]).id)');
 t('person sheet has one primary', $("document.querySelectorAll('#subDetailScrim .btn-primary').length")===1);
-t('person primary is Open packet', ((el('sdBody')&&el('sdBody').querySelector('.btn-primary')&&el('sdBody').querySelector('.btn-primary').textContent)||'').indexOf('Open packet')>=0);
+t('person primary is Open crew link', ((el('sdBody')&&el('sdBody').querySelector('.btn-primary')&&el('sdBody').querySelector('.btn-primary').textContent)||'').indexOf('Open crew link')>=0);
 t('person Edit is quiet', (el('sdEditBtn')&&el('sdEditBtn').className||'').indexOf('btn-primary')<0);
 $('closeSubDetail()');
 t('crew sheet Save is the primary', SRC.indexOf('id="subSaveBtn"')>=0&&SRC.indexOf('closeAddSub()">Cancel')<0);
@@ -4431,7 +4431,7 @@ $("openPacket((P().subs.find(function(s){return /Timberline/i.test(s.name);})||P
   const txt=(body&&body.textContent)||'';
   t('Timberline primary is Text this link', primary.indexOf('Text this link')>=0, primary);
   t('Timberline does not repeat not booked', titles.every(function(x){return x.indexOf('not booked')<0&&x!=='No dates on the schedule';}), titles.join(' | '));
-  t('unbooked packet does not say empty truck over a spec', txt.indexOf('Nothing in the packet for the truck')<0||txt.indexOf('For the truck')<0);
+  t('unbooked packet does not say empty truck over a spec', txt.indexOf('Nothing on the crew link for the truck')<0||txt.indexOf('For the truck')<0);
 })();
 $('closeInfo()');
 $("openPacket((P().subs.find(function(s){return /Fine Line/i.test(s.name);})||P().subs[0]).id)");
@@ -4534,7 +4534,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
   const J=x=>JSON.stringify(x);
   t('2.554.0 nav: no error walking the house stack',!NAV.err,NAV.err);
   t('2.554.0 nav: Schedule from the house is one level up, its way out says Back and the street half of the split footer button sits beside it',NAV.l1.cal&&!NAV.l1.house&&NAV.l1.back==='Back'&&NAV.l1.split&&NAV.l1.bar===NAV.street,J(NAV.l1));
-  t('2.554.0 card: the day sheet booking card has one tap (Edit booking) and nothing tappable inside it',NAV.card.found&&NAV.card.inner===0&&NAV.l3.bk&&/Edit booking|Date change|Waiting|declined|blocked|Double/.test(NAV.l3.title),J(NAV.card)+J(NAV.l3));
+  t('2.554.0 card: the day sheet booking card has one tap (Edit booking) and nothing tappable inside it',NAV.card.found&&NAV.card.inner===0&&NAV.l3.bk&&NAV.l3.title===$("window._navB.subName+', '+(window._navP.street||window._navP.name)"),J(NAV.card)+J(NAV.l3));
   t('2.554.0 nav: three deep (Schedule, day, Edit booking), Edit booking says Back and carries the split footer button',NAV.l3.bk&&NAV.l3.day&&NAV.l3.cal&&!NAV.l3.house&&NAV.l3.back==='Back'&&NAV.l3.bar===NAV.street,J(NAV.l3));
   t('2.554.0 nav: Back on Edit booking goes up exactly one (the day sheet), not to the house home',!NAV.afterBack1.bk&&NAV.afterBack1.day&&NAV.afterBack1.cal&&!NAV.afterBack1.house&&NAV.afterBack1.resume!=='null'&&NAV.afterBack1.dayBack==='Back',J(NAV.afterBack1));
   t('2.554.0 nav: Back on the day sheet goes to the Schedule, Back on the Schedule goes to the house home',!NAV.afterBack2.day&&NAV.afterBack2.cal&&!NAV.afterBack2.house&&!NAV.afterBack3.cal&&NAV.afterBack3.house,J(NAV.afterBack2)+J(NAV.afterBack3));
@@ -5137,7 +5137,7 @@ t('stack: closing the sheet drops its lift',$("document.getElementById('legalScr
 
 /* ════ RELEASE F · wording pass (2.449.0) ════ */
 S('release-f');
-t('wording: homeowner packet speaks homeowner, builder packet unchanged',$("(function(){const keep=state.session;const p=state.projects.find(x=>x.id==='p8');state.session={role:'client',site:'p8',name:'Jordan'};const h=packetHTML(p,'framing');state.session={role:'builder',name:'You'};const b=packetHTML(p,'framing');state.session=keep;return h.indexOf('install packet')<0&&h.indexOf('Ready for the crew')>=0&&h.indexOf('Ready for this trade')<0&&h.indexOf('<b>Not approved yet.</b> The crew shouldn')>=0&&h.indexOf('Do not install')<0&&b.indexOf('Framing install packet')>=0&&b.indexOf('Ready for this trade')>=0&&b.indexOf('<b>Do not install.</b>')>=0;})()"));
+t('wording: homeowner packet speaks homeowner, builder packet unchanged',$("(function(){const keep=state.session;const p=state.projects.find(x=>x.id==='p8');state.session={role:'client',site:'p8',name:'Jordan'};const h=packetHTML(p,'framing');state.session={role:'builder',name:'You'};const b=packetHTML(p,'framing');state.session=keep;return h.indexOf('pk-trade')<0&&h.indexOf('Framing crew link')<0&&h.indexOf('Ready for the crew')>=0&&h.indexOf('Ready for this trade')<0&&h.indexOf('<b>Not approved yet.</b> The crew shouldn')>=0&&h.indexOf('Do not install')<0&&b.indexOf('Framing crew link')>=0&&b.indexOf('Ready for this trade')>=0&&b.indexOf('<b>Do not install.</b>')>=0;})()"));
 t('wording: homeowner specs-changed banner and approved state',SRC.indexOf("<b>Specs changed,</b> so the final OK was cleared. Review and approve again. The crew shouldn\\u2019t start until you and your builder have both approved.")>=0&&SRC.indexOf("'\u2713 Approved':'Approve'")>=0);
 t('wording: no console.log left in the app',!/console\.log\(/.test(SRC));
 t('demo builder is the example company contractor, not a placeholder', SRC.indexOf("name:'Demo Builder'")<0&&(SRC.match(/setSession\(\{role:'builder',name:EMPLOYEES\[0\]\.name\}\)/g)||[]).length===2&&$("EMPLOYEES[0].role")==='Builder');
@@ -10632,11 +10632,11 @@ await (async function(){
      reads skipped the saved copy and said This packet will not open. Here every read is a new millisecond. */
   const tk=await open('tokA',{store:st,tick:true,wait:2});
   const th=tk.document.getElementById('body').innerHTML.replace(/<script[\s\S]*?<\/script>/g,'');
-  t('offline packet: a clock that turns between two reads still shows the saved packet, never This packet will not open',/1 Polish Ln/.test(th)&&!!tk.document.getElementById('gpOffline')&&!/This packet will not open/.test(th),th.slice(0,160));
+  t('offline packet: a clock that turns between two reads still shows the saved packet, never This packet will not open',/1 Polish Ln/.test(th)&&!!tk.document.getElementById('gpOffline')&&!/This crew link will not open/.test(th),th.slice(0,160));
   t('offline packet: the offline view carries no planted price or amount',!/1,234\.56|123456|9999\.99|55555500|4242|3131/.test(oh));
   t('offline packet: nothing is queued for later',Object.keys(store(off)).every(k=>k==='plumb.packet.tokA'||k==='plumbGuestCal')&&!/outbox|queue/i.test(PH),(PH.match(/.{20}(outbox|queue).{20}/i)||[''])[0]);
   const other=await open('tokB',{store:st});
-  t('offline packet: a different token never sees that copy',!(other.document.getElementById('gpOffline')||/1 Polish Ln/.test(other.document.getElementById('body').textContent))&&/This packet will not open/.test(other.document.body.innerHTML));
+  t('offline packet: a different token never sees that copy',!(other.document.getElementById('gpOffline')||/1 Polish Ln/.test(other.document.getElementById('body').textContent))&&/This crew link will not open/.test(other.document.body.innerHTML));
   const exp=JSON.parse(raw);exp.g.expires=Date.now()-1000;
   const o2=await open('tokA',{store:{'plumb.packet.tokA':JSON.stringify(exp)}});
   t('offline packet: an expired copy is not shown',!o2.document.getElementById('gpOffline')&&!/1 Polish Ln/.test(o2.document.getElementById('body').textContent));
@@ -10661,7 +10661,7 @@ await (async function(){
         w.firebase={apps:[1],firestore:()=>({collection:()=>({doc:()=>doc})}),appCheck:()=>({activate(){},getToken:()=>Promise.reject(new Error('appCheck/fetch-status-error'))})};}
     }});
     const d=dom.window.document,iv=setInterval(()=>{const h=d.getElementById('gpHint');
-      if(h&&r.at<0){r.at=Date.now()-t0;r.said=h.textContent;r.role=h.getAttribute('role');r.midOpening=/Opening your packet/.test(d.getElementById('body').textContent);r.failed=/will not open/.test(d.getElementById('body').textContent);}
+      if(h&&r.at<0){r.at=Date.now()-t0;r.said=h.textContent;r.role=h.getAttribute('role');r.midOpening=/Opening your crew link/.test(d.getElementById('body').textContent);r.failed=/will not open/.test(d.getElementById('body').textContent);}
       if(!h&&r.at>=0&&r.gone<0)r.gone=Date.now()-t0;},20);
     setTimeout(()=>{clearInterval(iv);r.hints=d.querySelectorAll('#gpHint').length;r.text=d.getElementById('body').textContent;r.retry=!!d.getElementById('gpRetry');r.offline=!!d.getElementById('gpOffline');dom.window.close();res(r);},o.ms||5500);});
   const dates='&h=1%20Polish%20Ln&t=Plumbing&s='+Date.now()+'&e='+(Date.now()+86400000);
@@ -10680,13 +10680,13 @@ await (async function(){
   const about4=r=>r.at>=3500&&r.at<=5200,signal=r=>/needs a connection to open/.test(r.said||'')&&/bar of signal/.test(r.said||'')&&!/Try again/.test(r.said||'');
   const js=r=>JSON.stringify(r).slice(0,300);
   t('N7 no signal, no saved copy: the signal line shows at about 4 seconds, not 20',about4(hNone)&&signal(hNone)&&hNone.role==='status',js(hNone));
-  t('N7 no signal: the line sits with Opening your packet and loading carries on (nothing has failed yet)',hNone.midOpening&&hNone.failed===false&&hNone.hints===1&&/Opening your packet/.test(hNone.text)&&!/will not open/.test(hNone.text),js(hNone));
+  t('N7 no signal: the line sits with Opening your packet and loading carries on (nothing has failed yet)',hNone.midOpening&&hNone.failed===false&&hNone.hints===1&&/Opening your crew link/.test(hNone.text)&&!/will not open/.test(hNone.text),js(hNone));
   t('N7 one bar: a read that never answers gets the same line at about 4 seconds',about4(hHang)&&signal(hHang)&&hHang.midOpening,js(hHang));
   t('N7 a link that already painted its dates gets the line too, and keeps the dates',about4(hDates)&&signal(hDates)&&/1 Polish Ln/.test(hDates.text),js(hDates));
   t('N7 when the wait runs out the lasting line and Try again take over from the signal line',about4(hEnd)&&hEnd.gone>=hEnd.at&&hEnd.hints===0&&hEnd.retry,js(hEnd));
   t('N7 a packet that arrives after the line opens normally and the line goes',about4(hLate)&&hLate.gone>hLate.at&&hLate.hints===0&&/from Sim Builder/.test(hLate.text),js(hLate));
   t('N7 a normal load never shows the line',hFast.at===-1&&/from Sim Builder/.test(hFast.text),js(hFast));
-  t('N7 a slow security check has signal (the server is answering), so it is never told to find signal',hDenied.at===-1&&/Opening your packet/.test(hDenied.text),js(hDenied));
+  t('N7 a slow security check has signal (the server is answering), so it is never told to find signal',hDenied.at===-1&&/Opening your crew link/.test(hDenied.text),js(hDenied));
   t('N7 a phone with a saved copy is never told the link needs a connection',hSaved.at===-1,js(hSaved));
   t('offline packet: p.html stays small and the service worker keeps the shell',fs.statSync(path.join(__dirname,'p.html')).size<50000&&/'p\.html'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
 })();
@@ -12336,6 +12336,11 @@ await (async function(){
    const hit=line=>QC.BANNED.some(b=>b.re.test(line)&&!(b.unless&&b.unless.test(line)));
    t('#422 N1: the banned-synonym list catches each retired word',['Trades calendar for this house','Your company roster.','Awaiting builder: Rough-in','Sandbox (test company)','No token yet','Cloud did not accept this phone','Homeowner portals and templates manage','On this device','See their calendar','People, calendar, and invoices'].every(x=>hit(x)),'');
    t('#422 N1: the list lets an outside calendar app, a variable and the Schedule through',!hit('Schedule')&&!hit('My schedule')&&!hit('const roster=rosterNames();')&&!hit('Add to my calendar')&&!hit('Google Calendar')&&!hit('On this device\u2019s calendar'),'');
+   /* #688: "crew link" replaced "packet" everywhere a person reads it */
+   const pk=gh.filter(x=>/^pa(?:ck|qu)et/i.test(x.word));
+   t('#688: nobody reads "packet" in the app, the crew page, its Spanish words, the tour cards or the public site',pk.length===0,pk.length+' left: '+pk.slice(0,8).map(x=>x.file+':'+x.line+' '+x.word).join(' | '));
+   t('#688: "packet" is a retired word wherever a person reads it',['<div class="fld-label">Put on packet</div>','<div class="empty">Opening your packet…</div>','<title>SitePlumb packet</title>',"t:'Packet',search:true","'Specs changed \\u2014 packet is not signed'","'Text '+subName+' the packet link?'",'<h3>The crew gets a packet, not a thread</h3>',"if you still need the packet.\"",'selections and packets.','Su paquete'].every(x=>hit(x)),'');
+   t('#688: code names, links and saved keys may keep it',!["openPacket(s.id);","db.collection('packets').doc(t)","get('packet')","p.html?packet=","https://siteplumb.com/?ref=packet","return 'plumb.packet.'+snapTok();","indexedDB.open('plumb-packet',1)",'PRODID:-//SitePlumb//Packet//EN',"subTab==='packet'",'packetSignoff[tid]={};','<div class="pkt-banner ok">'].some(x=>hit(x)),'');
    t('#422 N1: Settings does not repeat the Company button or Decisions',!/SET_LIST_ROW\([^)]*People, calendar|SET_LIST_ROW\('Decisions'/.test(SRC)&&/SET_GEAR_ROW\('Decisions'/.test(SRC));
    t('#422 N1: the Schedule button, the house door and the Company row say Schedule',/openCal\(\)">Schedule<\/button>/.test(SRC)&&/This house on the schedule/.test(SRC)&&/Every house and crew on one schedule/.test(SRC)&&/openChoice\(\{title:'Schedule'/.test(SRC)&&/<h4>Homeowner schedules<\/h4>/.test(SRC));
    t('#422 N2: read-only sheets say Done; forms say Cancel with one main verb',/onclick="nyAskClose\(\)">Cancel<\/button>[^]{0,120}>Send<\/button>/.test(SRC)&&/onclick="closeInspInfo\(\)">Cancel<\/button>[^]{0,120}>Save status<\/button>/.test(SRC)&&/onclick="closeLedgerDetail\(\)">Done<\/button>/.test(SRC)&&/onclick="closeInfo\(\)"><span>Done<\/span>/.test(SRC)&&/onclick="closeInstall\(\)"><span>Done<\/span>/.test(SRC));
@@ -12773,7 +12778,7 @@ await (async function(){
     m=srvMeta();const dd=delsSent();
     t(R+' rules · re-sign: the builder’s phone that sees it takes back the builder’s sign-off and the crew’s acknowledgment through the one clear path (field deletes), accepted; the packet stays marked changed',
       dd.indexOf('meta.packetSignoff.plumb.builder')>=0&&dd.indexOf('meta.packetWork.plumb')>=0&&!((m.packetSignoff||{}).plumb||{}).builder&&!(m.packetWork||{}).plumb&&(m.packetStale||{}).plumb===true&&refused()===0,JSON.stringify({dd,so:m.packetSignoff,pw:m.packetWork}));
-    t(R+' rules · re-sign: with the sentence a spec change already shows, and a log line',J('__toasts').indexOf('Specs changed — packet is not signed')>=0&&!!J(`(state.eventLog||[]).filter(function(e){return e.type==='packetResign';}).slice(-1)[0]`),JSON.stringify(J('__toasts')));
+    t(R+' rules · re-sign: with the sentence a spec change already shows, and a log line',J('__toasts').indexOf('Specs changed — crew link is not signed')>=0&&!!J(`(state.eventLog||[]).filter(function(e){return e.type==='packetResign';}).slice(-1)[0]`),JSON.stringify(J('__toasts')));
     /* the second builder phone saw the old sign-off before; it pulls the cleared one and does nothing more */
     await phone('patR','uB2',B2);await push();
     t(R+' rules · re-sign: the second builder phone pulls it and sends nothing more',delsSent().length===0&&!J(`!!((${P6}.packetSignoff||{}).plumb||{}).builder`));
@@ -15996,7 +16001,7 @@ await (async function(){
   t('Back keeps the crew picked with the words, and the row shows it',el('caption').value==='W2 for the plumber'&&/Plumbing/.test(rowText()),rowText());
   await send();
   const np=saved('W2 for the plumber')||{};
-  t('a note sent to a crew is on that crew packet as an open item, the way Put on packet files it',np.crew==='Plumbing'&&np.issue===true&&np.status==='open'&&np.fieldKind==='note'&&covered()==='',JSON.stringify(np));
+  t('a note sent to a crew is on that crew packet as an open item, the way the saved note files it',np.crew==='Plumbing'&&np.issue===true&&np.status==='open'&&np.fieldKind==='note'&&covered()==='',JSON.stringify(np));
   await open('','W2 for nobody');
   t('the next note starts with no crew',rowText()==='Send to a crew (optional)',rowText());
   await send();
@@ -16016,13 +16021,13 @@ await (async function(){
   t('a crew is never offered the row',!!el('fnCrewRow')&&!rowOn());
   $("closeSheet();state.session={role:'builder',name:'You'};true");await wait(420);
 
-  /* the saved note keeps Put on packet */
+  /* the saved note says On crew link */
   $('openRecord('+JSON.stringify(nn.id||0)+')');
   const lbl=el('recCrew').previousElementSibling;
-  t('the saved note has Put on packet',covered()==='recScrim'&&!!lbl&&lbl.textContent==='Put on packet',lbl&&lbl.textContent);
+  t('the saved note has On crew link',covered()==='recScrim'&&!!lbl&&lbl.textContent==='On crew link',lbl&&lbl.textContent);
   el('recCrew').value='Electrical';$('saveRecord()');await wait(30);
   const after=saved('W2 for nobody')||{};
-  t('Put on packet on a saved note files it to that trade as an open item and keeps its label',after.crew==='Electrical'&&after.issue===true&&after.status==='open'&&after.fieldKind==='note'&&after.area==='Note'&&(after.edits||[]).length===1,JSON.stringify(after));
+  t('On crew link on a saved note files it to that trade as an open item and keeps its label',after.crew==='Electrical'&&after.issue===true&&after.status==='open'&&after.fieldKind==='note'&&after.area==='Note'&&(after.edits||[]).length===1,JSON.stringify(after));
   t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
   w.close();
 })();
@@ -16115,8 +16120,6 @@ await (async function(){
     'Add payment · payDate':'money is written down the day it comes in, and the date is on the sheet',
     'Add payment on the billing tab · bpDate':'money is written down the day it comes in, and the date is on the sheet',
     'Add document · docAud':'Team only is the private choice; the builder widens it on purpose',
-    'Add document · docType':'NOT part of win 5, left as it was: the first name on the list is chosen',
-    'Add a crew in setup · suRosterTrade':'NOT part of win 5, left as it was: the first trade on the list is chosen',
     'New change order · seg':'a new change order is a change; Credit is the exception and one tap away',
     'New invoice · invExKind':'a new line on an invoice is a charge; Credit is the exception and one tap away',
     'Homeowner idea · ideaSeg':'a note to the builder; no money or date rides on the type',
@@ -16214,6 +16217,339 @@ await (async function(){
   builder();$("state.activeId='p1';Data.addCostLine({id:'w5line',label:'Win 5 line'});Data.addCostActual({id:'w5con',amount:100,kind:'committed',lineId:'w5line',payee:'x',t:Date.now()});openCostActual('w5con')");
   t('an existing contract opens on Contracted with Save on',lit()==='caKindC'&&!off('caSaveBtn'),lit());
   $("caLogPaymentToward('w5con')");t('Log a payment toward a contract opens on Paid with Save on',lit()==='caKindS'&&!off('caSaveBtn'),lit());
+
+  /* Issue #687: Add document, Your crews and Edit selection, the three places win 5 left open */
+  const ssText=id=>el(id+'__ss')?el(id+'__ss').textContent.trim():'';
+  const pickFrom=(id,v)=>$('openSearchSelect('+JSON.stringify(id)+');pickSearchSelect('+JSON.stringify(v)+')');
+  const typeIn=(id,v)=>{el(id).value=v;el(id).dispatchEvent(new w.window.Event('input',{bubbles:true}));};
+  const docs=()=>$("(P().docs||[]).length");
+  const docBtn=()=>el('docScrim').querySelector('button[onclick="saveDoc()"]');
+  const docOff=()=>!!docBtn()&&docBtn().disabled===true;
+  openForm('Add document');await new Promise(r=>setTimeout(r,30));
+  t('Add document says Pick or name a document',ssText('docType')==='Pick or name a document',ssText('docType'));
+  t('Add document: the add button is off until a type is picked',docOff());
+  n0=docs();await $('saveDoc()');t('Add document: nothing is saved without a type',docs()===n0);
+  pickFrom('docType','Building Permit');t('Add document: picking a type turns the add button on',!docOff()&&ssText('docType')==='Building Permit',ssText('docType'));
+  pickFrom('docType','__other');t('Add document: Other leaves it off until a name is typed',docOff());
+  typeIn('docName','   ');t('Add document: spaces are not a name',docOff());
+  typeIn('docName','Well log');t('Add document: typing a name turns the add button on',!docOff());
+  typeIn('docName','');t('Add document: clearing the name turns it off again',docOff());
+  openForm('Add document');t('Add document: the next new document starts blank again',el('docType').value===''&&docOff(),el('docType').value);
+  builder();$("state.activeId='p1';addPacketDoc('framing')");await new Promise(r=>setTimeout(r,90));
+  t('Add a document for a trade keeps the trade, and the type is still blank',el('docTrade').value==='framing'&&el('docType').value===''&&docOff(),el('docTrade').value+' / '+el('docType').value);
+
+  openForm('Add a crew in setup');await new Promise(r=>setTimeout(r,30));
+  const roster=()=>$('setupDraft.subRoster.length');
+  const crewBtn=()=>el('setupBody').querySelector('button[onclick="setupAddRoster()"]');
+  const crewOff=()=>!!crewBtn()&&crewBtn().disabled===true;
+  t('Your crews says Pick a trade',ssText('suRosterTrade')==='Pick a trade',ssText('suRosterTrade'));
+  t('Your crews: Add to Crews is off until a trade is picked',crewOff());
+  el('suRosterName').value='Win Five Framing';n0=roster();$('setupAddRoster()');t('Your crews: nothing is added without a trade',roster()===n0);
+  pickFrom('suRosterTrade','framing');t('Your crews: picking a trade turns Add to Crews on',!crewOff()&&el('suRosterName').value==='Win Five Framing',el('suRosterName').value);
+  crewBtn().click();await new Promise(r=>setTimeout(r,30));
+  t('Your crews: the crew is added under the trade picked',roster()===n0+1&&$('setupDraft.subRoster[setupDraft.subRoster.length-1].trade')==='framing');
+  t('Your crews: the next crew starts blank again',el('suRosterTrade').value===''&&crewOff(),el('suRosterTrade').value);
+
+  const own='Elevator  & Lift';   /* a trade of the builder's own, two spaces and all */
+  builder();$("state.activeId='p1';Data.addSelection({id:6871,room:'—',cat:"+JSON.stringify(own)+",item:'Cab lift',status:'selected',approved:false,note:'',price:0})");
+  $('openEditSel(6871)');await new Promise(r=>setTimeout(r,30));
+  t('Edit selection keeps a trade of the builder’s own',el('selCat').value===own&&!off('selSaveBtn'),el('selCat').value);
+  el('selItem').value='Cab lift, three stops';$('saveSel()');
+  const saved=$("(function(){var s=P().selections.find(function(x){return x.id===6871;});return s.cat+'|'+s.item;})()");
+  t('Edit selection saves that same trade',saved===own+'|Cab lift, three stops',saved);
+  $("openEditSel(P().selections.find(function(x){return SEL_CATS.indexOf(x.cat)>=0;}).id)");
+  t('Edit selection: a standard trade does not list the builder’s own',![...el('selCat').options].some(o=>o.value===own));
+})();
+
+/* ════ Ease-of-use win 7 (issue #689): a changed date offers to text the crew, and a crew's asked dates come first ════ */
+S('a changed date offers the crew text');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const shown=id=>el(id).classList.contains('show');
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const reset=()=>{[].slice.call(D.querySelectorAll('.show')).forEach(x=>{if(x.id!=='overview')x.classList.remove('show');});};
+  const day=n=>$('_gpISO(Date.now()+'+n+'*864e5)');
+  const pickDays=(a,b)=>{el('bkRangeBtn').click();$("_bkCalCursor=new Date('"+a.slice(0,7)+"-01T12:00:00');bkRenderCal();bkPickDay('"+a+"');bkPickDay('"+b+"');bkCalDone()");};
+  const ask=()=>shown('confirmScrim')?{title:el('ocTitle').textContent,body:el('ocBody').textContent,ok:el('ocGo').textContent,no:el('ocCancel').textContent}:null;
+  /* the specs-not-signed gate comes first on some trades: the builder taps Save anyway or Schedule anyway */
+  const passGates=()=>{let n=0;while(shown('confirmScrim')&&/specs are not signed off|already booked|to this house/.test(el('ocTitle').textContent)&&n++<4)$('ocConfirm()');};
+  const saveAndListen=async()=>{el('bkSave').click();passGates();const said=el('toast').textContent;await wait(600);return {said:said,q:ask()};};
+  $("state.session={role:'builder',name:'You'};calSiteFilter='all';calCrewFilter=null;window.__sent=[];sendGuestPacket=function(p,b){window.__sent.push(p+'|'+b);};true");
+  const crew=$("state.projects.find(function(x){return x.id==='p1';}).subs[0].name");
+  const street=$("state.projects.find(function(x){return x.id==='p1';}).street");
+  const bkOf=id=>JSON.parse($("JSON.stringify(state.projects.find(function(x){return x.id==='p1';}).bookings.find(function(x){return x.id==='"+id+"';}))"));
+  const make=n=>$("addBooking(state.projects.find(function(x){return x.id==='p1';}),{subName:"+JSON.stringify(crew)+",trade:'excav',start:Date.now()+"+n+"*864e5,end:Date.now()+"+(n+1)+"*864e5,note:'Gate 1'}).id");
+
+  /* the question a new booking asks */
+  $("openBk(null);document.getElementById('bkSite').value='p1';bkFillSubs('p1');document.getElementById('bkSub').value="+JSON.stringify(crew)+";bkSyncBtns()");
+  pickDays(day(60),day(61));
+  const fresh=await saveAndListen();
+  t('a new booking asks to text the crew',!!fresh.q&&fresh.q.title==='Text '+crew+' the crew link?',JSON.stringify(fresh.q));
+  reset();
+
+  /* a changed date asks the very same thing */
+  const id=make(20);
+  $("openBk('p1|"+id+"')");
+  t('the booking sheet is titled with the crew and the house',el('bkTitle').textContent===crew+', '+street,el('bkTitle').textContent);
+  pickDays(day(27),day(28));
+  const moved=await saveAndListen();
+  t('a changed date offers the same question a new booking does',JSON.stringify(moved.q)===JSON.stringify(fresh.q),JSON.stringify(moved.q));
+  t('the toast no longer says the crew will be asked when nothing has asked them',moved.said.indexOf('will be asked')<0&&moved.said==='Booking updated',moved.said);
+  $('ocConfirm()');
+  t('saying yes opens the crew link for that booking',$('window.__sent.join()')==='p1|'+id,$('window.__sent.join()'));
+  reset();
+
+  $("openBk('p1|"+id+"')");el('bkNote').value='Gate 2';
+  const noteOnly=await saveAndListen();
+  t('a note alone does not offer a text',noteOnly.q===null&&noteOnly.said==='Booking saved',noteOnly.said+' / '+JSON.stringify(noteOnly.q));
+  reset();
+
+  /* a move on the Schedule is a changed date too */
+  $("_calMove={b:Object.assign({p:state.projects.find(function(x){return x.id==='p1';})},state.projects.find(function(x){return x.id==='p1';}).bookings.find(function(x){return x.id==='"+id+"';}))};calMoveTo(dayStart(Date.now()+34*864e5))");
+  const said=el('toast').textContent;await wait(600);
+  t('a booking moved on the Schedule offers the text too',!!ask()&&ask().title===fresh.q.title&&said.indexOf('asked to confirm')<0,said+' / '+JSON.stringify(ask()));
+  reset();
+  $("_calMove={b:Object.assign({p:state.projects.find(function(x){return x.id==='p1';})},state.projects.find(function(x){return x.id==='p1';}).bookings.find(function(x){return x.id==='"+id+"';}))};calMoveTo(dayStart(Date.now()+34*864e5))");
+  await wait(600);
+  t('a move to the same day does not',ask()===null,JSON.stringify(ask()));
+  reset();
+  $("state.session={role:'subs',name:"+JSON.stringify(crew)+"};_calMove={b:Object.assign({p:state.projects.find(function(x){return x.id==='p1';})},state.projects.find(function(x){return x.id==='p1';}).bookings.find(function(x){return x.id==='"+id+"';}))};calMoveTo(dayStart(Date.now()+36*864e5))");
+  await wait(600);
+  t('a crew moving their own booking is not asked to text themselves',ask()===null,JSON.stringify(ask()));
+  reset();$("state.session={role:'builder',name:'You'};true");
+
+  /* the crew asked for other dates: theirs first, one black button, no Save */
+  const id2=make(45);
+  $("(function(){var b=state.projects.find(function(x){return x.id==='p1';}).bookings.find(function(x){return x.id==='"+id2+"';});b.pkResp={status:'change',start:dayStart(Date.now()+52*864e5),end:dayStart(Date.now()+53*864e5),note:'Finishing another house',t:Date.now()};})()");
+  const off=e=>{for(let x=e;x&&x.id!=='bkScrim';x=x.parentElement){if(x.classList.contains('hide')||x.style.display==='none'||(x.id==='bkCal'&&x.style.display!=='block'))return true;}return false;};
+  const blacks=()=>[...el('bkScrim').querySelectorAll('button.btn-primary,button.gp-btn.go')].filter(b=>!off(b)&&!b.disabled).map(b=>b.textContent.trim());
+  const yes=()=>[...el('bkScrim').querySelectorAll('button')].find(b=>b.textContent.trim()==='Confirm these dates');
+  $("openBk('p1|"+id2+"','change')");
+  const body=el('bkScrim').querySelector('.info-body');
+  t('Date change is titled with the crew and the house',el('bkTitle').textContent===crew+', '+street,el('bkTitle').textContent);
+  t('their dates are the first thing on the sheet',body.firstElementChild.textContent.indexOf('This crew asked')===0,body.firstElementChild.textContent.slice(0,80));
+  t('Save, which would keep the old dates, is hidden',off(el('bkSave')));
+  t('Confirm these dates is the one black button',blacks().join('|')==='Confirm these dates',blacks().join('|'));
+  el('bkNote').value='Gate 3';el('bkNote').dispatchEvent(new w.Event('input',{bubbles:true}));
+  t('once the builder types a note, Save comes back as the one black button',!off(el('bkSave'))&&blacks().join('|')==='Save'&&!!yes(),blacks().join('|'));
+  $("openBk('p1|"+id2+"','change')");
+  pickDays(day(70),day(71));
+  t('once the builder picks other dates, Save comes back as the one black button',blacks().join('|')==='Save',blacks().join('|'));
+  $("openBk('p1|"+id2+"','change')");
+  yes().click();passGates();$('ocConfirm()');
+  t('confirming takes their dates and Save is back',bkOf(id2).status==='confirmed'&&!off(el('bkSave'))&&!yes()&&blacks().join('|')==='Save',blacks().join('|'));
+  reset();
+
+  /* the date picker wears the crew page buttons */
+  $("openBk('p1|"+id+"')");el('bkRangeBtn').click();
+  const acts=[...el('bkCal').querySelectorAll('.gp-cal-acts button')];
+  t('the date picker says Reset and Use these dates, like the crew page',acts.map(b=>b.textContent.trim()).join('|')==='Reset|Use these dates'&&acts[0].classList.contains('btn-secondary')&&acts[1].classList.contains('btn-primary'),acts.map(b=>b.textContent.trim()+' '+b.className).join('|'));
+  t('while the dates are open there is one black button',blacks().join('|')==='Use these dates',blacks().join('|'));
+  acts[1].click();
+  t('closing the dates brings Save back',blacks().join('|')==='Save',blacks().join('|'));
+  t('no page threw',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
+})();
+
+/* #690 Win 6 part 1: the homeowner invite is a text from their builder. Both doors to it (the first-house sheet and People), and
+   the words that leave the phone. */
+S('the homeowner invite is a text from the builder');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const shown=id=>el(id).classList.contains('show');
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const reset=()=>{[].slice.call(D.querySelectorAll('.show')).forEach(x=>{if(x.id!=='overview')x.classList.remove('show');});};
+  $("state.session={role:'builder',name:'Walt Brenner'};appMode=function(){return 'real';};"
+   +"var op=orgPrefs()||{};op.company='Walt Brenner';saveOrgPrefs(op);"
+   +"Sync.ready=function(){return true;};Sync.db={collection:function(){return{doc:function(){return{set:function(){return Promise.resolve();},delete:function(){return Promise.resolve();},collection:function(){return{onSnapshot:function(){return function(){};}};}};}};}};"
+   +"window.__sh=[];window.__sms=[];Object.defineProperty(navigator,'share',{configurable:true,writable:true,value:function(d){window.__sh.push(d);return Promise.resolve();}});"
+   +"_openSms=function(u){window.__sms.push(u);};isCoarseMobile=function(){return true;};"
+   +"var p=state.projects.find(function(x){return x.id==='p1';});p.street='14 Birch Hollow Rd';p.invites=[];delete p.siteTeam;true");
+  const code=()=>$("state.projects.find(function(x){return x.id==='p1';}).invites.filter(function(i){return i.role==='client';}).map(function(i){return i.code;}).join()");
+  const fresh=async(people)=>{reset();$("state.projects.find(function(x){return x.id==='p1';}).invites=[];window.__sh=[];window.__sms=[];true");
+    if(people)$("openPeopleMode('homeowner')");$("inviteHomeownerFor('p1')");await wait(60);};
+  const textBtn=()=>[].slice.call(el('infoBody').querySelectorAll('button')).find(b=>b.textContent.trim()==='Text the invite');
+  const want=()=>'Walt Brenner invited you to 14 Birch Hollow Rd. See photos, dates and choices:\n'+$("plumbInviteLink('"+code()+"')");
+
+  await fresh(false);
+  const main=[].slice.call(el('infoBody').querySelectorAll('button.btn-primary')).map(b=>b.textContent.trim());
+  t('the homeowner invite sheet is titled with the house',shown('infoScrim')&&el('infoTitle').textContent==='Invite the homeowner to 14 Birch Hollow Rd',el('infoTitle').textContent);
+  t('its one main button is Text the invite',main.join('|')==='Text the invite',main.join('|'));
+  const more=el('infoBody').querySelector('details');
+  t('the code is tucked under Other ways, closed until asked for',!!more&&!more.open&&more.querySelector('summary').textContent.trim()==='Other ways'&&!!code()&&more.querySelector('.code-box').textContent===code()&&el('infoBody').querySelectorAll('.code-box').length===1,el('infoBody').innerHTML.slice(0,200));
+  if(textBtn())textBtn().click();await wait(20);
+  let sent=$('window.__sh.map(function(d){return d.text;}).join()');
+  t('the text names the builder and the house and carries the link',!!code()&&sent===want()&&sent.indexOf('invite='+code())>0,JSON.stringify(sent));
+  t('the text never sends the homeowner to Live',sent.length>0&&!/\bLive\b|→/.test(sent),JSON.stringify(sent));
+
+  await fresh(true);
+  t('invited from People, the same sheet names the house',shown('infoScrim')&&el('infoTitle').textContent==='Invite the homeowner to 14 Birch Hollow Rd'&&!!textBtn(),el('infoTitle').textContent);
+  t('People behind it shows no second copy of the homeowner code',!!code()&&el('peopleScrim').querySelectorAll('.code-box').length===0&&el('peopleScrim').textContent.indexOf('Homeowner · 14 Birch Hollow Rd')>=0,el('peopleScrim').textContent.slice(0,200));
+
+  await fresh(false);
+  $("state.projects.find(function(x){return x.id==='p1';}).siteTeam={hoPhone:'(248) 555-0187'};true");
+  if(textBtn())textBtn().click();await wait(20);
+  t('with the homeowner number on file, a text opens to it with those words',$('window.__sms.join()')==='sms:2485550187?&body='+encodeURIComponent(want())&&$('window.__sh.length')===0,$('window.__sms.join()').slice(0,120));
+  $("navigator.share=undefined;isCoarseMobile=function(){return false;};window.__sms=[];true");
+  if(textBtn())textBtn().click();await wait(20);
+  t('on a computer the whole text is shown to copy, text or email',shown('infoScrim')&&!!el('invMsgText')&&el('invMsgText').value===want()&&$('window.__sms.length')===0,el('infoTitle').textContent);
+
+  /* a crew code keeps its own words, and no longer points at Live either */
+  reset();$("var q=state.projects.find(function(x){return x.id==='p1';});q.invites=[{code:'PB-CREWTEXT23',role:'sub',name:'Ace',status:'open'}];true");
+  $("shareInvite('PB-CREWTEXT23')");await wait(20);
+  sent=el('invMsgText')?el('invMsgText').value:'';
+  t('a crew invite text does not send anyone to Live',sent.indexOf('PB-CREWTEXT23')>0&&sent.indexOf('invited you to 14 Birch')<0&&!/\bLive\b|→/.test(sent),JSON.stringify(sent));
+  t('no page threw on the invite',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
+})();
+
+/* ════ #691 Win 4: the first screen has one clear way to start ════
+   Two buttons, Sign in and Create account. The example, the setup call, the invite code and using the app without an account
+   sit under one More line. The website's "Start your first house free" opens the app at ?start=1, on the create-account form.
+   Where the buttons land on a 390x844 phone is a real-engine check (app/qa-walk.js). */
+S('one clear way to start');
+await (async function(){
+  const arrive=async(q,store,tab)=>{
+    const dom=new JSDOM(SRC,{runScripts:'dangerously',url:'https://sim.test/app/'+q,pretendToBeVisual:true,
+      beforeParse(w){
+        Object.keys(store||{}).forEach(k=>w.localStorage.setItem(k,store[k]));
+        Object.keys(tab||{}).forEach(k=>w.sessionStorage.setItem(k,tab[k]));
+        w.indexedDB={open:()=>{throw new Error('no photo store in the sim');}};
+        w.matchMedia=x=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
+        w.navigator.serviceWorker={register:()=>Promise.resolve({}),getRegistration:()=>Promise.resolve(null),addEventListener(){}};
+        w.scrollTo=()=>{};w.Element.prototype.scrollIntoView=()=>{};
+      }});
+    await new Promise(r=>setTimeout(r,900));
+    return dom.window;
+  };
+  const saved=w=>{const o={};for(let i=0;i<w.localStorage.length;i++){const k=w.localStorage.key(i);o[k]=w.localStorage.getItem(k);}return o;};
+  const shown=e=>{for(;e&&e.nodeType===1;e=e.parentElement)if(e.hidden||e.style.display==='none')return false;return true;};
+  const screen=w=>{const d=w.document,by=id=>d.getElementById(id);
+    return {login:!by('login').classList.contains('hide'),demo:d.body.classList.contains('on-excursion'),
+      go:by('laGo').textContent,name:shown(by('laName')),address:w.location.search};};
+  /* every button and link under More, and whether a visitor can see it */
+  const MORE=[['example',d=>d.querySelector('#login button.login-explore')],['setup call',d=>d.querySelector('#login a.login-explore')],
+    ['invite code',d=>[...d.querySelectorAll('#login button')].find(b=>b.textContent==='I have an invite code')],
+    ['without an account',d=>d.querySelector('#login .la-skip')]];
+  const seen=d=>MORE.filter(([,f])=>{const e=f(d);return !!e&&shown(e);}).map(([n])=>n).join();
+
+  const w=await arrive('');
+  const d=w.document,by=id=>d.getElementById(id);
+  t('#691 Create account is a button right under Sign in, not one of three small links',
+    by('laGo').textContent==='Sign in'&&by('laGo').nextElementSibling===by('laToggle')&&by('laToggle').classList.contains('btn-secondary')&&by('laToggle').textContent==='Create account');
+  t('#691 the first screen keeps the example, the setup call, the invite code and without an account out of view',seen(d)==='',seen(d));
+  const more=by('laMoreBtn');
+  t('#691 one line, More, stands for them',!!more&&shown(more)&&more.textContent==='More'&&more.getAttribute('aria-expanded')==='false');
+  if(more)more.click();
+  t('#691 tapping More shows all four',seen(d)==='example,setup call,invite code,without an account'&&!!more&&more.getAttribute('aria-expanded')==='true',seen(d));
+  if(more)more.click();
+  t('#691 tapping More again puts them away',!!more&&seen(d)===''&&more.getAttribute('aria-expanded')==='false',seen(d));
+
+  /* a phone already signed in to an account: the form is away, so are the two things that belong to it */
+  const acct=await arrive('',{'plumb.mode':'real','plumb.liveAuth':JSON.stringify({provider:'local',email:'d@x.test',name:'Dean',rpRole:'owner'})});
+  if(acct.document.getElementById('laMoreBtn'))acct.document.getElementById('laMoreBtn').click();
+  t('#691 signed in, More offers the example and the setup call only',seen(acct.document)==='example,setup call',seen(acct.document));
+  acct.$eval("laAskPassword(laProfile())");
+  t('#691 asked for the password again, More offers all four',seen(acct.document)==='example,setup call,invite code,without an account',seen(acct.document));
+  acct.close();
+
+  /* the website button */
+  const a=await arrive('?start=1');
+  let got=screen(a);
+  t('#691 Start your first house free lands on the create-account form',got.login&&got.go==='Agree and create account'&&got.name,JSON.stringify(got));
+  t('#691 and the address is cleaned',got.address==='',got.address);
+  a.close();
+  /* the same tab just looked at the example, went back to the website and tapped Start */
+  w.$eval('enterDemo({skipTour:true})');
+  const inDemo=saved(w),tab={plumbDemoLive:'1'};
+  const back=await arrive('',inDemo,tab);
+  t('#691 (the set-up: the same tab reloading mid-example still resumes the example)',screen(back).demo);
+  back.close();
+  const fresh=await arrive('?start=1',inDemo,tab);
+  got=screen(fresh);
+  t('#691 after the example in the same tab, Start still lands on the create-account form, not back in the example',!got.demo&&got.login&&got.go==='Agree and create account'&&got.name,JSON.stringify(got));
+  fresh.close();
+  /* a builder already using the app */
+  const mine=await arrive('');
+  mine.$eval("realEnter();persist();true");
+  const used=await arrive('?start=1',saved(mine));
+  got=screen(used);
+  t('#691 a builder already in the app goes to their houses, not a new account',!got.login&&used.$eval('!!state.session')===true&&used.$eval('laMode')==='signin'&&got.address==='',JSON.stringify(got));
+  used.close();mine.close();
+
+  /* the steps a person is given to reach the invite code name the More line */
+  w.$eval("exitDemoToApp();window.__sent='';navigator.share=function(o){window.__sent=o.text;return Promise.resolve();};shareInvite('PB-ABCDEF');true");
+  await new Promise(r=>setTimeout(r,100));
+  t('#691 the invite text says where the invite code box is',w.$eval('window.__sent').indexOf('tap “More,” then “I have an invite code,”')>=0,w.$eval('window.__sent'));
+  w.$eval("copyTextNow=function(){return Promise.resolve();};localStorage.setItem('plumbPendingInvite','PB-ABCDEF');invBarCopy();true");
+  await new Promise(r=>setTimeout(r,100));
+  t('#691 the code-copied line says where too',by('toast').textContent.indexOf('tap More, then I have an invite code')>=0,by('toast').textContent);
+  w.close();
+})();
+
+/* ════ Ease-of-use audit, section 6 decision 5 (issue #692): paying a crew asks one quiet question, and never holds the payment ════ */
+S('paying a crew asks about the lien waiver');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const shown=id=>el(id).classList.contains('show');
+  const seen=()=>{for(let x=el('caWaiver');x;x=x.parentElement){if(x.id==='costActualScrim')return x.classList.contains('show');if(x.classList.contains('hide')||x.style.display==='none')return false;}return false;};
+  const addBtn=()=>[...(el('caWaiver')||D.createElement('i')).querySelectorAll('button')].find(b=>b.textContent.trim()==='Add');
+  const tapAdd=()=>{const b=addBtn();if(b)b.click();return !!b;};
+  const change=(id,v)=>{el(id).value=v;el(id).dispatchEvent(new w.window.Event('change',{bubbles:true}));};
+  const type=(id,v)=>{el(id).value=v;el(id).dispatchEvent(new w.window.Event('input',{bubbles:true}));};
+  const paid=()=>JSON.parse($("JSON.stringify((P().costs||[]).filter(function(c){return c.rt==='actual'&&c.kind==='spent';}))"));
+  const docs=()=>JSON.parse($("JSON.stringify(P().docs||[])"));
+  const toChoose=()=>{$('openCostActual()');el('caKindS').click();};
+  $('initSearchSelects()');   /* the app does this at the end of starting up; the sim page stops before it */
+  $("state.session={role:'builder',name:'You'};state.activeId='p1';true");
+  const CREW='Timberline Framing',OTHER='Clearwater Plumbing';   /* both on this house, neither has a contract on it yet */
+
+  /* when it shows */
+  $('openCostActual()');change('caPayeeSel',CREW);
+  t('nothing is asked before Paid is picked',!seen());
+  el('caKindC').click();t('a contract with a crew does not ask',!seen());
+  el('caKindS').click();t('a payment to a crew asks about the lien waiver',seen());
+  t('it is one line, Lien waiver on file?, with Add',!!addBtn()&&el('caWaiver').textContent.replace(/\s+/g,' ').trim()==='Lien waiver on file? Add',el('caWaiver')?el('caWaiver').textContent:'no line');
+  t('Save is on while it asks',!el('caSaveBtn').disabled);
+  change('caPayeeSel','City of Troy');t('a permit office is not a crew',!seen());
+  change('caPayeeSel','__other');type('caPayee','Corner Hardware');t('a store typed by name is not a crew',!seen());
+  type('caPayee',CREW.toLowerCase());t('a crew typed by name is still a crew',seen());
+  $("openCostActual('aa3')");t('an open contract does not ask',!seen());
+  $("caLogPaymentToward('aa3')");t('a payment toward a contract with a crew asks',seen());
+  $("openCostActual('aa4')");t('a payment already logged does not ask again',!seen());
+
+  /* leave it alone and the payment saves, to the cent */
+  t('no lien waiver is on file on this house',!docs().some(d=>/lien waiver/i.test(d.n)),docs().map(d=>d.n).join());
+  toChoose();change('caPayeeSel',CREW);type('caAmount','1250.55');
+  const n0=paid().length,d0=docs().length;
+  el('caSaveBtn').click();
+  const last=paid().slice(-1)[0];
+  t('the payment saves with the line ignored',paid().length===n0+1&&last.payee===CREW&&last.amount===1250.55&&last.kind==='spent',JSON.stringify(last));
+  t('the sheet closes, nothing asks again, and no document was made',!shown('costActualScrim')&&!shown('confirmScrim')&&!shown('docScrim')&&docs().length===d0);
+
+  /* Add opens the Add document sheet over the payment, ready for that crew */
+  toChoose();change('caPayeeSel',CREW);type('caAmount','300');type('caNote','Draw 1');
+  t('Add opens Add document',tapAdd()&&shown('docScrim'));
+  t('the document is a lien waiver, for that crew trade, Team only',el('docType').value==='Lien Waivers'&&el('docTrade').value==='framing'&&el('docAud').value==='team',[el('docType').value,el('docTrade').value,el('docAud').value].join(' / '));
+  t('the sheet says so on screen, and its add button is on',[...D.querySelectorAll('#docType__ss,#docTrade__ss')].map(b=>b.textContent.trim()).join()==='Lien Waivers,'+$("(SPECIALTIES.find(function(s){return s.id==='framing';})||{}).label")&&!el('docSaveBtn').disabled,[...D.querySelectorAll('#docType__ss,#docTrade__ss')].map(b=>b.textContent.trim()).join());
+  $('closeAddDoc()');
+  t('Cancel goes back to the payment as it was, still asking',shown('costActualScrim')&&seen()&&el('caAmount').value==='300'&&el('caNote').value==='Draw 1'&&el('caPayeeSel').value===CREW);
+  tapAdd();await $('saveDoc()');
+  t('the lien waiver is filed on the house',docs().length===d0+1&&/^Lien Waivers/.test(docs()[0].n)&&docs()[0].aud==='team'&&docs()[0].trade==='framing',JSON.stringify(docs()[0]));
+  t('the line goes away once it is added, and the payment is still there',!seen()&&shown('costActualScrim')&&el('caAmount').value==='300');
+  change('caPayeeSel',OTHER);t('it still asks for a different crew',seen());
+  change('caPayeeSel',CREW);
+  const n1=paid().length;el('caSaveBtn').click();
+  t('that payment saves once, as typed',paid().length===n1+1&&paid().slice(-1)[0].amount===300&&paid().slice(-1)[0].payee===CREW&&paid().slice(-1)[0].note==='Draw 1',JSON.stringify(paid().slice(-1)[0]));
+  toChoose();change('caPayeeSel',CREW);t('the next payment asks again',seen());
+  t('the payment holds no word about a waiver',!/waiver/i.test(JSON.stringify(paid())));
 })();
 
 /* ════ REPORT ════ */

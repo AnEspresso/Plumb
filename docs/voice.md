@@ -37,6 +37,7 @@ Show money to the cent: `$2,200.00`. A plan price is a round figure: `$99 a mont
 | `People` | The directory | |
 | `Team`, `Teammates` | The builder's own staff | |
 | `Crews` | Trades and subcontractors | Roster |
+| `Crew link` | The one page a crew opens from a text. Say `Add to`, `Shows on` and `On` with it | Packet |
 
 "Calendar" is right only for the phone's own calendar app, such as "Add to my calendar".
 

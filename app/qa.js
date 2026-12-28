@@ -313,9 +313,9 @@ async function tappable(page,sel){
   t('Crews primary is named',!!crewName&&crewName.indexOf('Add a crew')>=0,crewName);
   const crewPkt=await page.evaluate(()=>{
     const rows=[...document.querySelectorAll('#subList .row')];
-    return {n:rows.length,pkt:rows.filter(r=>/\bPacket\b/.test(r.innerText||'')).length,quiet:document.querySelectorAll('#subList .btn-quiet').length};
+    return {n:rows.length,pkt:rows.filter(r=>/crew link|\bPacket\b/i.test(r.innerText||'')).length,quiet:document.querySelectorAll('#subList .btn-quiet').length};
   });
-  t('Crews rows have no Packet button',crewPkt.n>=1&&crewPkt.pkt===0&&crewPkt.quiet===0,JSON.stringify(crewPkt));
+  t('Crews rows have no Crew link button',crewPkt.n>=1&&crewPkt.pkt===0&&crewPkt.quiet===0,JSON.stringify(crewPkt));
   await page.evaluate(()=>{const row=document.querySelector('#subList .row');if(row)row.click();});
   await new Promise(r=>setTimeout(r,200));
   const person=await page.evaluate(()=>{
@@ -325,7 +325,7 @@ async function tappable(page,sel){
   });
   t('person sheet is on screen',person.shown,JSON.stringify(person));
   t('person sheet has one primary',person.prim.length===1,JSON.stringify(person.prim));
-  t('person primary is Open packet',person.prim[0]==='Open packet',JSON.stringify(person.prim));
+  t('person primary is Open crew link',person.prim[0]==='Open crew link',JSON.stringify(person.prim));
   t('person Edit is quiet',person.edit.indexOf('btn-primary')<0,person.edit);
   await page.evaluate(()=>{try{const id=_detailSubId;closeSubDetail();if(id)openEditSub(id);}catch(e){}});
   await new Promise(r=>setTimeout(r,200));
