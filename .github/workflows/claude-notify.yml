@@ -10,11 +10,13 @@ name: Claude notify
 #     A draft whose checks pass sends no phone push (12/16); the coordinator wakes are unchanged.
 #   - a check workflow completed on a claude/ branch: "Ready to approve" or "Checks failed", once per commit
 #     and verdict (a marker comment on the pull request, written only after the push was accepted).
-#   - a check workflow completed on a fix/ branch: once the checks reach pass or fail, the coordinator is woken with the
-#     pull request number, title and verdict only, once per commit and verdict. No phone push.
+#   - a check workflow completed on a fix/ branch: once the checks reach pass or fail, the phone is told ("Ready to
+#     approve", "Checks passed (draft)" or "Checks failed") and the coordinator is woken with the pull request number,
+#     title and verdict only, each once per commit and verdict. The label hold does not silence them.
 #   - "Claude auto-merge" completed: "Merged" (low).
 #   - hourly (Peter chose hourly on 12/15): catches only what the paths above missed, plus runs queued or
-#     running too long and checks that never started or are stuck. One low "all quiet" line at 6 AM Detroit.
+#     running too long and checks that never started or are stuck. One low "all quiet" line at 6 AM Detroit. Open fix/
+#     pull requests are covered too (never started, stuck, missed pass or fail, conflict with main), hold or not.
 #   - "Claude queue" completed (the long-run engine, claude-queue.yml): "Long run started", the ONE digest (an ntfy
 #     headline with counts and a link, plus one webhook with the full text), "Long run: the engine failed". The sweep
 #     is the floor for all of these: "Long run stalled", "Long run is overdue" and a digest nobody sent yet.
