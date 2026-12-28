@@ -44,7 +44,7 @@ on:
         required: false
         type: string
       window:
-        description: 'How long the run may work. An item starts only if 90 minutes remain.'
+        description: 'How long the run may work. An item starts only if 60 minutes remain.'
         type: choice
         options: ['overnight (until 6 AM)', '4 hours', '8 hours', 'until a time I type']
         default: 'overnight (until 6 AM)'

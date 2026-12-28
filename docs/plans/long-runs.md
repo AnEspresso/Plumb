@@ -71,7 +71,7 @@ Items that touch money, sync, security rules, auth or offline need a brief from 
 ## 4. The window and the budget
 
 **Window.** The engine stores the window end as an exact time when the form is submitted.
-- **Stop starting new items near the end.** An item starts only if at least 90 minutes remain. That is the job limit (the Claude step is cut at 75 minutes, the job at 90). The rule is a number in one place, and later it can come from the median run time of the last 10 runs, which is usually far shorter, so the rule frees up more of the night.
+- **Stop starting new items near the end.** An item starts only if at least 60 minutes remain (was 90 until 12/28/2026). That is the job limit (the Claude step is cut at 75 minutes, the job at 90). The rule is a number in one place, and later it can come from the median run time of the last 10 runs, which is usually far shorter, so the rule frees up more of the night.
 - **A run still going at the end** gets until 30 minutes after the window end. The digest is built then and lists it as "still running" if it is not done. Its result arrives as a normal "Ready to approve" push afterwards. That is the one case with two messages, and it is better than waiting.
 - The digest never waits for any bot to wake.
 
@@ -217,7 +217,7 @@ Each has an automatic check that is part of the build, so that it is a test or a
 4. **Retry:** one retry on Opus with high effort, from the saved work.
 5. **Budget reserve:** 15 percent, estimated by Claude run minutes.
 6. **The credit:** do not count on the $500 Duet credit.
-7. **Window end:** no item starts with less than 90 minutes left in the window.
+7. **Window end:** no item starts with less than 60 minutes left in the window.
 
 ## 11a. dr eggbot v2's review (12/15), now part of the plan and the build
 
@@ -240,7 +240,7 @@ Three more choices, so nothing surprises Peter: (1) the engine holds no secret, 
 2. The ledger and the engine script (new), tested with a fake `gh`: order, window rule, budget rule, overlap check, one retry, stop on limits, digest built. Tests first, and each shown failing on the empty version.
 3. `claude-queue.yml` (new), the guard update (two allowed starters, no secrets), and `claude-run.yml` model and branch inputs for the retry. A workflow change, so it needs the push token and Peter's eye.
 4. `claude-notify.yml`: send the digest, hold to 6 AM, hold item pushes while a long run is open, the weekly test line, "Late: digest". Updates the case table in `docs/plans/run-notifications.md`.
-5. Real-phone check (Peter): PM starts one 1-hour run with 2 small items (two small items that take about an hour; the window is set to 4 hours, because a window under 90 minutes is refused, since no item could start, and the digest comes as soon as the items are done, not at the window end). Peter checks that the "Long run started" push, the digest and the test line arrive on his phone and read clearly. Only then an overnight run. The first runs of the Grok routine are watched (Grok "code mode", 12/15, turns routines into scripts).
+5. Real-phone check (Peter): PM starts one 1-hour run with 2 small items (two small items that take about an hour; the window is set to 4 hours, because a window under 60 minutes is refused, since no item could start, and the digest comes as soon as the items are done, not at the window end). Peter checks that the "Long run started" push, the digest and the test line arrive on his phone and read clearly. Only then an overnight run. The first runs of the Grok routine are watched (Grok "code mode", 12/15, turns routines into scripts).
 
 Every step keeps the rollback in one line: `gh workflow disable claude-queue.yml` puts everything back to one item at a time, started by hand.
 

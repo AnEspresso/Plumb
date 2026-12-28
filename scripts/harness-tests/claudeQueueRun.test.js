@@ -89,7 +89,7 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   r = await go(w, ENV({ WINDOW: 'forever' })); t('B2b an unknown window is refused', r.code === 1 && w.dispatched.length === 0);
   r = await go(w, ENV({ WEEKLY_MINUTES: '' })); t('B2c no weekly run minutes variable: refused with a plain line that tells Peter what to set, nothing started', r.code === 1 && /CLAUDE_WEEKLY_RUN_MINUTES/.test(r.text) && w.dispatched.length === 0);
   r = await go(w, ENV({ PING_URL: '' })); t('B2d no webhook address: refused before anything starts (the digest could not be delivered)', r.code === 1 && /SITEPLUMB_WORK_READY_URL/.test(r.text) && w.dispatched.length === 0);
-  r = await go(w, ENV({ WINDOW: 'until a time I type', ENDS_AT: '23:00' })); t('B2e a window under 90 minutes is refused', r.code === 1 && /minutes/.test(r.text) && w.dispatched.length === 0);
+  r = await go(w, ENV({ WINDOW: 'until a time I type', ENDS_AT: '22:30' })); t('B2e a window under 60 minutes is refused', r.code === 1 && /minutes/.test(r.text) && w.dispatched.length === 0);
 
   /* ---- start ---- */
   w = world(); w.addIssue(201, { title: 'Next inspection date', body: brief('app/plumb.html') }); w.addIssue(202, { title: 'Reword a screen', body: brief('docs/x.md') }); w.addIssue(203, { title: 'No done check', body: '## Goal and why\nSomething real here.\n\n## Files\napp/x.js\n\n## Done check\n' });
@@ -105,6 +105,14 @@ const ledgerOf = (w, n) => L.decode(w.ledgers[n || 300]);
   t('B4 the item with no Done check is "not started" with the reason, and does not stop the chain', st.items[1].state === 'not_started' && /Done check/.test(st.items[1].reason) && st.items[2].state === 'waiting', JSON.stringify(st.items.map((i) => i.state + ':' + i.reason)));
   t('B4b the ledger page says what is running and until when, and lists every item', /Long run in progress until 12\/16, 6:00 AM/.test(w.ledgers[300]) && /\| 1 \| #201 \|/.test(w.ledgers[300]) && /\| 3 \| #202 \|/.test(w.ledgers[300]), w.ledgers[300].split('\n').slice(0, 4).join(' | '));
   t('B4c a second start while one is open is refused', (await go(w, ENV())).code === 1 && w.dispatched.length === 1);
+  t('B4d a queue that opens with an item it will skip logs one line naming the issue and why (the notifier turns it into the phone alert)', /skipped at the start: #203 \(The brief is missing: Done check/.test(r.text) && (r.text.match(/skipped at the start/g) || []).length === 1, r.text);
+  const wq = world(); wq.addIssue(201); wq.addIssue(202);
+  r = await go(wq, ENV({ ITEMS: '201, 202' }));
+  t('B4e a queue with nothing to skip logs no skip line', !/skipped at the start/.test(r.text), r.text);
+  /* 60 minute rule: a window of 65 minutes still starts the item (it would have been refused at 90) */
+  const w65 = world(); w65.addIssue(201);
+  r = await go(w65, ENV({ ITEMS: '201', WINDOW: 'until a time I type', ENDS_AT: '23:05' }));
+  t('B4f a window of 65 minutes starts the item now that 60 minutes is enough', r.code === 0 && w65.dispatched.length === 1, r.text);
 
   /* ---- the chain ---- */
   w.now += 30 * MIN; w.finish('lr300-i201-a1-sonnet', { pr: { number: 501, title: '2.600.0: Next inspection date', files: ['app/plumb.html', 'app/sw.js'] } });
