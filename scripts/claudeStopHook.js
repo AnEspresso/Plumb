@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Claude Code Stop hook for this repo (registered in .claude/settings.json): before a Claude run may finish, run the fast guard
  * (npm run guard, which is node scripts/prePush.js) and, when it fails, send the failure back to Claude so it fixes it inside the
- * same run. Never the 9 minute sim: that runs in the QA workflow.
+ * same run. Never the full sim: that runs in the QA workflow.
  *
  * Why (Peter, 12/21/2026): a run ended with a skipped guard check (a missing version bump, a failing harness test), the pull
  * request guard check failed, and a whole retry run was spent on what a minute of fixing would have cleared.
@@ -30,6 +30,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
+const { NEW_RESULT, PASSED, TROUBLE } = require('./lib/guardOutput.js');
 
 const ROOT = path.join(__dirname, '..');
 const MAX_BLOCKS = 3;
@@ -37,10 +38,6 @@ const MAX_CHARS = 9000;    // the guard output sent back stays about this long; 
 const TAIL_LINES = 30;     // the end of a failed step, after its failing lines
 const BLOCK_LINES = 40;    // one failing line and what is printed under it
 const LINE_CHARS = 500;
-/* A line that starts a new result. Any other line belongs to the one above it (a stack, the rest of a warning). */
-const NEW_RESULT = /^(ok\b|pass\b|FAIL\b|skip\b|not ok\b|x |== |-- |prepush\b|$)/;
-const PASSED = /^\s*(ok|pass|skip)\b/;
-const TROUBLE = /^\s*(FAIL\b|not ok\b|x |✗|✘)|\b\w*(Error|Warning)\b|\bWARNING\b|^(fatal|error):|^npm (ERR!|error)|gitleaks found/;
 
 function git(args, cwd) {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -138,12 +135,13 @@ function tail(text, n) {
 }
 
 function defaultGuard(cwd) {
+  // --verbose: every line of every step, which excerpt() reads and the log file this hook names must hold.
   // Both streams go to one file, so the output reads in the order it was printed.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-guard-'));
   const file = path.join(dir, 'out.log');
   const fd = fs.openSync(file, 'a');
   try {
-    const r = spawnSync('node', [path.join(ROOT, 'scripts', 'prePush.js')], { cwd, stdio: ['ignore', fd, fd] });
+    const r = spawnSync('node', [path.join(ROOT, 'scripts', 'prePush.js'), '--verbose'], { cwd, stdio: ['ignore', fd, fd] });
     if (r.error) return { code: null, output: r.error.message };
     return { code: r.status, output: fs.readFileSync(file, 'utf8') };
   } finally {
