@@ -30,7 +30,7 @@ function t(name,cond,detail){
 }
 
 /* boot(store, opt): store is what the phone already has saved (localStorage, key to text), so a fresh page opened with the last
-   page's storage is the app closed by the phone and opened again. opt.sw(w) gives the page its own service worker stand-in and
+   page's storage is the app closed by the phone and opened again. opt.device(w) makes the page a phone. opt.sw(w) gives the page its own service worker stand-in and
    opt.virtualConsole its own console (S6: the update check counts reloads through it). */
 function boot(store,opt){
   opt=opt||{};
@@ -42,6 +42,7 @@ function boot(store,opt){
         w.matchMedia=q=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
         w.navigator.serviceWorker=opt.sw?opt.sw(w):{register:()=>Promise.resolve({}),getRegistration:()=>Promise.resolve(null),addEventListener(){}};
         w.scrollTo=()=>{};
+        if(opt.device)opt.device(w);   /* a block that needs a real phone (user agent, touch screen) sets it before the app code runs */
         w.__thrown=[];
         w.addEventListener('error',e=>{w.__thrown.push(String(e.message||e.error));});
       }},opt.virtualConsole?{virtualConsole:opt.virtualConsole}:{}));
@@ -68,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.746.0 - A Field Note is done when you tap Send';
+const SIM_VERSION='2.747.0 - The Home Screen ask waits for your first house';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -16022,6 +16023,60 @@ await (async function(){
   t('Put on packet on a saved note files it to that trade as an open item and keeps its label',after.crew==='Electrical'&&after.issue===true&&after.status==='open'&&after.fieldKind==='note'&&after.area==='Note'&&(after.edits||[]).length===1,JSON.stringify(after));
   t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
   w.close();
+})();
+
+/* ════ #679 · THE HOME SCREEN SHEET WAITS ITS TURN ════ */
+await (async function(){
+  S('home screen ask');
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const SHEET_DUE=2900;   /* the sheet is on a 2.6 second timer */
+  const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+  /* an iPhone in a Safari tab. No photo store, so boot runs to its end instead of waiting on one that never answers. */
+  const device=w=>{Object.defineProperty(w.navigator,'userAgent',{value:IPHONE,configurable:true});
+    w.matchMedia=q=>({matches:q==='(pointer: coarse)',addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
+    w.indexedDB={open(){throw new Error('no photo store in the sim');}};};
+  const HOUSE={id:'h679',name:'4 Alder Ct',street:'4 Alder Ct',items:[],logs:[],docs:[],stageDone:{},subs:[],selections:[],costs:[],permits:[],inspections:{},payments:[],nextId:1};
+  const signedIn=houses=>({'plumb.mode':'real','plumb.state.real.device.v1':JSON.stringify({projects:houses,activeId:houses.length?houses[0].id:null,showSamples:false,seeded:true,feedback:[],eventLog:[],pkLog:[],session:{role:'builder',name:'Dean'}})});
+  const saved=pg=>{const o={};for(let i=0;i<pg.localStorage.length;i++){const k=pg.localStorage.key(i);o[k]=pg.localStorage.getItem(k);}return o;};
+  const thrown=[];
+  const phone=async store=>{const pg=await boot(store,{device});const $p=c=>pg.$eval(c);
+    return {pg,$:$p,shown:id=>$p("document.getElementById('"+id+"').classList.contains('show')"),close:()=>{thrown.push(...pg.__thrown);pg.close();}};};
+
+  await Promise.all([
+    (async()=>{const p=await phone({});
+      t('a visitor sees the sign-in screen first, with nothing about the Home Screen over it',p.$("!document.getElementById('login').classList.contains('hide')")&&!p.shown('installGate')&&!p.shown('installScrim'));
+      p.close();})(),
+    (async()=>{const p=await phone(signedIn([]));await wait(SHEET_DUE);
+      t('signed in with no house yet: the Home Screen sheet does not open',!p.shown('installScrim'));
+      t('signed in with no house yet: no full-page Home Screen ask either',!p.shown('installGate'));
+      p.close();})(),
+    (async()=>{const p=await phone(signedIn([HOUSE]));
+      p.$("igBrowser();openNewSite();document.getElementById('nsStreet').value='9 Birch';true");
+      p.$("sessionStorage.removeItem('plumbBrowserOK')");   /* so the open sheet alone is what holds it back */
+      await wait(SHEET_DUE);
+      t('a sheet is open: the Home Screen sheet does not open over it',p.shown('newSiteScrim')&&!p.shown('installScrim')&&p.$("document.getElementById('nsStreet').value")==='9 Birch');
+      p.$("closeNewSite();maybeNudgeInstall();true");await wait(SHEET_DUE);
+      t('with the first house and nothing open, it asks',p.shown('installScrim'));
+      p.$("closeInstall();maybeNudgeInstall();true");await wait(SHEET_DUE);
+      t('and only that once',!p.shown('installScrim'));
+      p.close();})(),
+    (async()=>{const p=await phone(signedIn([HOUSE]));
+      t('a phone that is in and has its first house is offered the Home Screen',p.shown('installGate'));
+      p.$('igBrowser()');await wait(SHEET_DUE);
+      t('Continue in browser this time: the sheet does not open again',!p.shown('installScrim')&&!p.shown('installGate'));
+      p.$('routeAfterLogin()');await wait(SHEET_DUE);
+      t('Continue in browser this time: not after signing in again in that visit either',!p.shown('installScrim'));
+      const store=saved(p.pg);p.close();
+      const next=await phone(store);
+      t('on a later visit the full-page ask stays answered',!next.shown('installGate'));
+      await wait(SHEET_DUE);
+      t('on a later visit, with a house and nothing open, it asks once more',next.shown('installScrim'));
+      const store2=saved(next.pg);next.close();
+      const third=await phone(store2);await wait(SHEET_DUE);
+      t('after that it never asks again',!third.shown('installScrim')&&!third.shown('installGate'));
+      third.close();})()
+  ]);
+  t('no page threw',thrown.length===0,thrown.join(' | '));
 })();
 
 /* ════ REPORT ════ */

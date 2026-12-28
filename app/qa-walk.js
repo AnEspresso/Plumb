@@ -134,8 +134,14 @@ async function walkCheck(browserType){
       await page.evaluate(()=>{localStorage.removeItem('plumb.installNudged');
         state.session={role:'builder',uid:'walkU1',name:'Walk',email:'walk@example.com'};routeAfterLogin();});
       await page.waitForTimeout(3600);
+      /* #679: the nudge waits for the first house */
+      const none=await page.evaluate(()=>({nudge:document.getElementById('installScrim').classList.contains('show'),houses:(state.projects||[]).length}));
+      add('sign-in phone · with no house yet the Home Screen nudge stays away',!none.nudge&&none.houses===0,JSON.stringify(none));
+      await page.evaluate(()=>{document.querySelectorAll('.pmodal-scrim.show').forEach(x=>x.classList.remove('show'));
+        Data.addProject({id:'walkH1',name:'4 Alder Ct',street:'4 Alder Ct',items:[],logs:[],docs:[],stageDone:{},subs:[],selections:[],costs:[],permits:[],inspections:{},payments:[],nextId:1});routeAfterLogin();});
+      await page.waitForTimeout(3600);
       const after=await page.evaluate(()=>({nudge:document.getElementById('installScrim').classList.contains('show'),loginHidden:document.getElementById('login').classList.contains('hide')}));
-      add('sign-in phone · after sign-in the Home Screen nudge shows',after.nudge&&after.loginHidden,JSON.stringify(after));
+      add('sign-in phone · after sign-in, with the first house, the Home Screen nudge shows',after.nudge&&after.loginHidden,JSON.stringify(after));
       add('sign-in phone · no page errors',errs.length===0,errs[0]);
       await ctx.close();
     }
