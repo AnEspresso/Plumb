@@ -41,6 +41,7 @@ const stop = ((cfg.hooks || {}).Stop || []).flatMap((g) => g.hooks || []);
 t('.claude/settings.json registers a Stop command hook', stop.length === 1 && stop[0].type === 'command');
 t('the Stop hook runs scripts/claudeStopHook.js from the project dir', /\$CLAUDE_PROJECT_DIR\/scripts\/claudeStopHook\.js/.test(stop[0].command) && fs.existsSync(path.join(ROOT, 'scripts/claudeStopHook.js')));
 t('the Stop hook has a timeout long enough for the harness tests', stop[0].timeout >= 300);
+t('the hook asks the guard for every line it prints (--verbose), so the log it names is the whole output', /'prePush\.js'\), '--verbose'\]/.test(read('scripts/claudeStopHook.js')));
 t('the hook runs the fast guard and never the sim', /prePush\.js/.test(read('scripts/claudeStopHook.js')) && !/npm run sim|simShard|'sim'/.test(read('scripts/claudeStopHook.js').replace(/^\/\*[\s\S]*?\*\//, '')));
 
 // 2. Early stop: nothing to check.
@@ -133,8 +134,8 @@ const summary = (...lines) => ['', 'prepush summary', ...lines, '', 'prepush: 1 
 {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stophook-'));
   const sh = (args, cwd) => spawnSync(args[0], args.slice(1), { cwd: cwd || dir, encoding: 'utf8', env: cleanGitEnv() });
-  fs.mkdirSync(path.join(dir, 'scripts'));
-  fs.copyFileSync(path.join(ROOT, 'scripts/claudeStopHook.js'), path.join(dir, 'scripts/claudeStopHook.js'));
+  fs.mkdirSync(path.join(dir, 'scripts', 'lib'), { recursive: true });
+  ['scripts/claudeStopHook.js', 'scripts/lib/guardOutput.js'].forEach((f) => fs.copyFileSync(path.join(ROOT, f), path.join(dir, f)));
   fs.writeFileSync(path.join(dir, 'scripts/prePush.js'), "console.log('== Release check');console.log('FAIL  Release check (version bumped, sw.js in step)');process.exit(1);\n");
   sh(['git', 'init', '-q', '-b', 'main']);
   sh(['git', 'config', 'user.email', 't@t']); sh(['git', 'config', 'user.name', 't']);

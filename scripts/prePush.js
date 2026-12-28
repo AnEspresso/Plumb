@@ -4,12 +4,17 @@
  *
  * Why (Peter, 12/20/2026): a run pushed, the guard or the engines check failed on something the run could have caught itself in a
  * minute (a missing version bump, a 47x48 tap target on #344), and a whole retry run was spent to fix it. This runs the cheap
- * checks first. The slow ones stay where they are: the full sim runs in the QA workflow (4 shards), not here.
+ * checks first. The slow ones stay where they are: the full sim runs in the QA workflow (7 parts, about 3 minutes), not here.
  *
  *   npm run guard (or npm run prepush)   run every step; a failed step does not stop the rest, the summary names each one
  *   npm run guard -- --title "Fix ..."   also run the fix-needs-a-check gate, which reads the pull request title
  *   npm run guard -- --plan              print the steps for this branch and run nothing
  *   npm run guard -- --base <ref>        compare with another base (default origin/main)
+ *   npm run guard -- --verbose           print everything every step prints (the Stop hook reads this form)
+ *
+ * What it prints (Peter, 12/28/2026, scripts/lib/guardOutput.js): one line as each step starts, the failing lines of a step that
+ * failed, and the summary. The output of every step, passing lines included, is always saved to one file, and the first line
+ * names it. It used to print all of it, 232,000 characters on a clean branch, so a failure in the middle was lost.
  *
  * Steps, in the order workflow-guard.yml runs them (scripts/harness-tests/prePush.test.js fails when that workflow gains a
  * script this one does not run):
@@ -21,7 +26,7 @@
  *   functions/**                                   node functions/runtests.js the same way, then npm run fncheck (the emulator check)
  *   firestore.rules, storage.rules, rulescheck.js  npm run test:rules (the rules suite on the local emulator)
  *   the app pages and styles (PICTURE_FILES)       node app/qa.js, the saved pictures and the real-Chrome checks, on a GitHub runner only
- * Reminders, printed and never run: app/** (the sim shard that holds your check, tap targets of at least 48px, npm run bump).
+ * Reminders, printed and never run: app/** (the sim part that holds your check, tap targets of at least 48px, npm run bump).
  *
  * Two steps depend on where they run (docs/audits/2026-12-25-failure-evals.md, E2 and E8):
  *   - Pictures (E2): on a GitHub runner (GITHUB_ACTIONS=true) a missing Chrome or a picture past the limit is a failure. On any other
@@ -38,6 +43,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { openLog, describe } = require('./lib/guardOutput.js');
 
 const ROOT = path.join(__dirname, '..');
 const RULES_FILES = /^(firestore(-next)?\.rules|storage(-next)?\.rules|rulescheck\.js|scripts\/rules\.mjs)$/;
@@ -79,7 +85,7 @@ function plan(changed, o) {
       : { name: 'Saved pictures and real-Chrome checks (node app/qa.js)', skip: 'this is not a GitHub runner, where text is drawn a little differently: clean main failed picture 13 on another computer (0.85% against the 0.6% limit). The QA workflow compares the pictures on the push' })
     : { name: 'Saved pictures and real-Chrome checks (node app/qa.js)', skip: 'no app page, style, script or qa.js changed' });
   steps.push(files.some((f) => /^functions\//.test(f))
-    ? { name: 'Server functions tests, with no installed packages (functions/ changed)', cmd: ['node', 'functions/runtests.js'], noPackages: true }
+    ? { name: 'Server functions tests, with no installed packages (functions/ changed)', cmd: ['node', 'functions/runtests.js'], noPackages: true, endsFile: /^runtests: FAIL (\S+)$/ }
     : { name: 'Server functions tests, with no installed packages', skip: 'no file under functions/ changed' });
   steps.push(files.some((f) => /^functions\//.test(f))
     ? { name: 'Server functions on the emulator (functions/ changed)', cmd: ['npm', 'run', 'fncheck'] }
@@ -90,14 +96,14 @@ function plan(changed, o) {
   return steps;
 }
 
-/* What to remember for the files touched. Printed, never run: the sim is 9 minutes and runs in the QA workflow. */
+/* What to remember for the files touched. Printed, never run: the sim runs in the QA workflow. */
 function reminders(changed) {
   const files = changed || [];
   const out = [];
   if (files.some((f) => /^app\//.test(f))) {
-    out.push('app/** changed: keep that change on this run branch, so the QA workflow (the sim in 4 shards, the browsers and engines) runs on the push. A branch with no app file in its diff does not start QA.');
+    out.push('app/** changed: keep that change on this run branch, so the QA workflow (the sim in 7 parts, the browsers and engines) runs on the push. A branch with no app file in its diff does not start QA.');
     out.push('app/** changed: every button and primary action is at least 48px high and wide (44px only in tight grids like calendar days). The engines check failed #344 on a 47x48 Exit button.');
-    out.push('app/** changed: npm run bump -- <version> "<subtitle>" was run, and a new sim check passes in its shard: node scripts/simShard.js N/4.');
+    out.push('app/** changed: npm run bump -- <version> "<subtitle>" was run, and a new sim check passes in its part: node scripts/simShard.js N/7.');
   }
   if (files.some((f) => /^firestore(-next)?\.rules$|^storage(-next)?\.rules$/.test(f))) out.push('A rules file changed: it needs a brief from Peter and is its own pull request. Never publish rules.');
   return out;
@@ -111,10 +117,38 @@ function changedFiles(base) {
   const r = git(['diff', '--name-only', '--no-renames', base, 'HEAD']);
   return r.ok ? r.out.split('\n').map((s) => s.trim()).filter(Boolean) : null;
 }
-function run(cmd, o) {
-  const r = spawnSync(cmd[0], cmd.slice(1), Object.assign({ cwd: ROOT, stdio: 'inherit' }, o || {}));
-  return r.error ? (console.log('could not start: ' + r.error.message), 1) : (r.status === null ? 1 : r.status);
+
+/* Where the output goes while main() runs: { log, verbose, notes, failed }. null when a test calls one step by itself, or when the
+ * file cannot be made; then everything is printed, as with --verbose. */
+let out = null;
+/* A line of the full output: always in the file, on the screen only with --verbose. */
+function say(line) {
+  if (!out) { console.log(line); return; }
+  out.log.write(line + '\n');
+  if (out.verbose) console.log(line);
 }
+/* A line that tells the reader what to do about a failure: as say(), and shown with the failure. */
+function tell(line) { say(line); if (out) out.notes.push(line); }
+
+/* Start a program. Its normal and error output go to the file, in the order they are printed. A program that fails is remembered
+ * under `label`, with the part of the file it wrote. Returns { code, out, started }; out (its output) only when o.keep is set. */
+function start(cmd, o, label) {
+  const { keep, ...opt } = o || {};
+  const from = out ? out.log.size() : 0;
+  const stdio = out ? ['inherit', out.log.fd, out.log.fd] : keep ? 'pipe' : 'inherit';
+  const r = spawnSync(cmd[0], cmd.slice(1), Object.assign({ cwd: ROOT, stdio, maxBuffer: 1 << 28 }, opt));
+  const to = out ? out.log.size() : 0;
+  const wrote = !out && keep ? Buffer.concat([r.stdout, r.stderr].filter(Boolean)) : out && (keep || out.verbose) ? out.log.read(from, to) : Buffer.alloc(0);
+  if (!out || out.verbose) process.stdout.write(wrote);
+  const last = out ? out.log.read(Math.max(from, to - 1), to) : wrote.subarray(-1);
+  if (last.length && last[0] !== 10) say('');   // the next line starts on its own line
+  const code = r.error || r.status === null ? 1 : r.status;
+  const how = r.error ? 'could not start: ' + r.error.message : r.signal ? 'stopped by ' + r.signal : 'exit ' + code;
+  if (r.error) say(how);
+  if (out && code !== 0) out.failed.push({ label: label || cmd.join(' '), how, from, to });
+  return { code, out: keep ? wrote.toString('utf8') : '', started: !r.error };
+}
+function run(cmd, o, label) { return start(cmd, o, label).code; }
 
 /* The way CI tests (audit E1). The guard jobs run the harness and functions tests with no npm ci, and with the push token
  * armed. A test that passes here only because node_modules is installed, or that pushes to the real repository address, then
@@ -149,29 +183,23 @@ function runNoPackages(fn) {
   const { env, decoy } = noPackagesEnv();
   let code = fn(env);
   let pushed = [];
-  try { pushed = pushedTo(decoy); } catch (e) { console.log('prepush: ' + e.message); code = 1; }
-  pushed.forEach((b) => { console.log('A test pushed to the real repository address: ' + b); code = 1; });
-  try { fs.rmSync(path.dirname(decoy), { recursive: true, force: true }); } catch (e) { console.log('prepush: could not remove ' + path.dirname(decoy)); }
+  try { pushed = pushedTo(decoy); } catch (e) { tell('prepush: ' + e.message); code = 1; }
+  pushed.forEach((b) => { tell('A test pushed to the real repository address: ' + b); code = 1; });
+  try { fs.rmSync(path.dirname(decoy), { recursive: true, force: true }); } catch (e) { say('prepush: could not remove ' + path.dirname(decoy)); }
   return code;
 }
 function runHarness(env) {
   const dir = path.join(ROOT, 'scripts', 'harness-tests');
   let bad = 0;
   for (const f of fs.readdirSync(dir).filter((x) => /\.test\.js$/.test(x)).sort()) {
-    console.log('== ' + f);
-    if (run(['node', path.join('scripts', 'harness-tests', f)], { env }) !== 0) bad++;
+    say('== ' + f);
+    if (run(['node', path.join('scripts', 'harness-tests', f)], { env }, 'scripts/harness-tests/' + f) !== 0) bad++;
   }
   return bad ? 1 : 0;
 }
 
-/* Run a program and keep what it printed (the caller prints it), so the failure can be read for the message. */
-function capture(cmd, o) {
-  const r = spawnSync(cmd[0], cmd.slice(1), Object.assign({ cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }, o || {}));
-  const out = (r.stdout || '') + (r.stderr || '');
-  if (out) process.stdout.write(out.endsWith('\n') ? out : out + '\n');
-  if (r.error) { console.log('could not start: ' + r.error.message); return { code: 1, out, started: false }; }
-  return { code: r.status === null ? 1 : r.status, out, started: true };
-}
+/* Run a program and keep what it printed, so the failure can be read for the message. */
+function capture(cmd, o, label) { return start(cmd, Object.assign({ keep: true }, o), label); }
 
 /* The gitleaks program: GITLEAKS_BIN, then one on the path, then ./gitleaks (where secret-scan.yml unpacks it). null when none runs. */
 function findGitleaks(env) {
@@ -192,16 +220,16 @@ function runGitleaks(step, deps) {
   const bin = (d.find || findGitleaks)();
   if (!bin) {
     if (step.runner) {
-      console.log('gitleaks is not installed on this runner. claude-run.yml installs it before Claude starts, so the step that installs it failed or was removed. This is a failure, not a skip: without the scan a key-shaped text is found only after the push.');
+      tell('gitleaks is not installed on this runner. claude-run.yml installs it before Claude starts, so the step that installs it failed or was removed. This is a failure, not a skip: without the scan a key-shaped text is found only after the push.');
       return { code: 1 };
     }
     return { code: 0, skipped: true, note: 'gitleaks is not installed on this computer. A GitHub runner installs it, and the Secret scan check runs it on every push' };
   }
-  const r = (d.capture || capture)([bin].concat(gitleaksArgs(step.base)));
+  const r = (d.capture || capture)([bin].concat(gitleaksArgs(step.base)), {}, step.name);
   if (r.code === 0) return { code: 0 };
   const f = firstFinding(r.out);
   const where = f.commit ? `in commit ${f.commit.slice(0, 12)}${f.file ? ', ' + f.file + (f.line ? ':' + f.line : '') : ''}` : `in a commit in ${step.base}..HEAD`;
-  console.log(`gitleaks found a key-shaped text ${where}. Removing it in a new commit does not clear it, because the scan reads every commit. Build the fake key at run time, then join your unpushed commits into one before you push: git reset --soft ${step.base}, then git add -A and git commit.`);
+  tell(`gitleaks found a key-shaped text ${where}. Removing it in a new commit does not clear it, because the scan reads every commit. Build the fake key at run time, then join your unpushed commits into one before you push: git reset --soft ${step.base}, then git add -A and git commit.`);
   return { code: r.code };
 }
 
@@ -236,10 +264,10 @@ function runPictures(step, deps) {
   const mem = head ? pictureMemory(head, d.tmp) : null;
   if (mem && clean && fs.existsSync(mem)) return { code: 0, skipped: true, note: `the pictures already passed for commit ${head.slice(0, 12)}` };
   if (!(d.chrome || chromeThere)()) {
-    console.log('Puppeteer\'s Chrome is missing on this runner, so the pictures cannot be compared. claude-run.yml installs it with npm ci and keeps it under ~/.cache/puppeteer. This is a failure, not a skip: a changed picture is then found only after the push.');
+    tell('Puppeteer\'s Chrome is missing on this runner, so the pictures cannot be compared. claude-run.yml installs it with npm ci and keeps it under ~/.cache/puppeteer. This is a failure, not a skip: a changed picture is then found only after the push.');
     return { code: 1 };
   }
-  const r = (d.capture || capture)(step.cmd, { cwd: path.join(ROOT, 'app') });
+  const r = (d.capture || capture)(step.cmd, { cwd: path.join(ROOT, 'app') }, step.name);
   // qa.js redraws the committed pictures in app/qa-shots and blesses a picture that has no baseline yet (it writes it into app/qa-baseline).
   // Put the folders back as they were, so the run does not commit them by accident. A DIFF picture is new in qa-shots and stays to be looked at.
   (d.putBack || putBack)(before);
@@ -247,21 +275,51 @@ function runPictures(step, deps) {
     let said = 0;
     for (const m of r.out.matchAll(/pixel baseline: (\S+)\s+\[(?:([\d.]+)% pixels changed|([^\]]*))/g)) {
       said++;
-      console.log(m[2]
+      tell(m[2]
         ? `Picture ${m[1]} changed ${m[2]}% (limit ${PICTURE_LIMIT}). Look at app/qa-shots/${m[1]}.DIFF.png. If you meant it, update that one picture and say so in the pull request. If not, fix the page.`
         : `Picture ${m[1]} could not be compared (${m[3]}). Look at app/qa-shots/. If you meant the change, update that one picture and say so in the pull request. If not, fix the page.`);
     }
-    if (!said) console.log('node app/qa.js failed. The failed checks are listed above.');
+    if (!said) tell('node app/qa.js failed. The failed checks are listed above.');
     return { code: r.code };
   }
-  if (mem && clean) { try { fs.writeFileSync(mem, 'pass\n'); } catch (e) { console.log('could not remember the pass: ' + e.message); } }
+  if (mem && clean) { try { fs.writeFileSync(mem, 'pass\n'); } catch (e) { say('could not remember the pass: ' + e.message); } }
   return { code: 0 };
+}
+
+/* A step's name without the part in brackets, and the first clause of why it was skipped: enough for one short line. */
+const shortName = (s) => s.name.replace(/ \(.*?\)/, '');
+const shortWhy = (why) => why.split(/[.:;] /)[0].slice(0, 100);
+
+/* Each failed program of the failed steps, for describe(): its label, how it ended, what it printed and where that starts in the
+ * file. What the step itself said (tell) goes with the program it is about, or stands alone when no program failed. */
+function failedRuns(results) {
+  const runs = [];
+  for (const { s, notes, failed } of results.filter((x) => x.code !== 0)) {
+    const alone = notes.length > 0 && (s.harness || !failed.length);
+    if (alone) runs.push({ label: shortName(s), how: 'failed', notes, text: '', line: null });
+    for (const f of failed) {
+      const line = out.log.read(0, f.from).toString('latin1').split('\n').length;
+      const text = out.log.read(f.from, f.to).toString('utf8');
+      const parts = s.endsFile ? byFile(text, s.endsFile) : [];
+      if (parts.length) parts.forEach((p) => runs.push({ label: 'functions/' + p.file, how: f.how, notes: [], text: p.text, line: line + p.at }));
+      else runs.push({ label: f.label, how: f.how, notes: alone ? [] : notes, text, line });
+    }
+  }
+  return runs;
+}
+/* functions/runtests.js runs many files and prints one line after each file that failed. Its output, cut there: [{ file, text, at }]. Pure. */
+function byFile(text, endsFile) {
+  const parts = [];
+  let from = 0;
+  const lines = text.split('\n');
+  lines.forEach((l, i) => { const m = endsFile.exec(l); if (m) { parts.push({ file: m[1], text: lines.slice(from, i).join('\n'), at: from }); from = i + 1; } });
+  return parts;
 }
 
 function main(argv) {
   const opt = (name) => { const i = argv.indexOf(name); return i < 0 ? null : (argv[i + 1] == null ? '' : argv[i + 1]); };
   const base = opt('--base') || 'origin/main';
-  if (argv.includes('--base') && !opt('--base')) { console.error('usage: node scripts/prePush.js [--title "<pull request title>"] [--base <ref>] [--plan]'); return 2; }
+  if (argv.includes('--base') && !opt('--base')) { console.error('usage: node scripts/prePush.js [--title "<pull request title>"] [--base <ref>] [--plan] [--verbose]'); return 2; }
   const title = opt('--title') || process.env.PR_TITLE || '';
   if (!git(['rev-parse', '--verify', '--quiet', base]).ok) {
     // A run has the whole history, but a fresh clone may not have fetched main.
@@ -271,39 +329,62 @@ function main(argv) {
   const changed = changedFiles(base);
   if (!changed) { console.error(`prepush: cannot compare with ${base}. Run: git fetch origin main`); return 2; }
   const steps = plan(changed, { base, title, runner: onRunner() });
-  console.log(`prepush: ${changed.length} file(s) differ from ${base}`);
   if (argv.includes('--plan')) {
+    console.log(`prepush: ${changed.length} file(s) differ from ${base}`);
     steps.forEach((s) => console.log(`${s.skip ? 'skip' : 'run '}  ${s.name}${s.skip ? ' (' + s.skip + ')' : ''}`));
     reminders(changed).forEach((r) => console.log('remember: ' + r));
     return 0;
   }
+  try { out = { log: openLog(), verbose: argv.includes('--verbose'), notes: [], failed: [] }; } catch (e) {
+    console.log(`prepush: the full output cannot be saved to a file (${e.message}), so all of it is printed here.`);
+  }
+  // show: a line for the short form only. With --verbose, and with no file, say() has already printed all there is.
+  const short = !!out && !out.verbose;
+  const show = (line) => { if (short) console.log(line); };
+  const file = out ? out.log.file : '';
+  if (out) console.log(`prepush: the full output is saved in ${file}`);
+  say(`prepush: ${changed.length} file(s) differ from ${base}`);
+  show(`prepush: ${changed.length} file(s) differ from ${base}`);
   const results = [];
   for (const s of steps) {
-    if (s.skip) { console.log(`\n-- skipped: ${s.name} (${s.skip})`); results.push({ s, code: 0, skipped: true }); continue; }
-    console.log(`\n== ${s.name}`);
+    if (s.skip) { say(`\n-- skipped: ${s.name} (${s.skip})`); results.push({ s, code: 0, skipped: s.skip }); continue; }
+    say(`\n== ${s.name}`);
+    show(`run   ${shortName(s)}`);
+    if (out) { out.notes = []; out.failed = []; }
+    const from = out ? out.log.size() : 0;
     let code;
     if (s.gitleaks || s.pictures) {
       const r = s.gitleaks ? runGitleaks(s) : runPictures(s);
-      if (r.skipped) { console.log(`-- skipped: ${s.name} (${r.note})`); results.push({ s, code: 0, skipped: true }); continue; }
+      if (r.skipped) { say(`-- skipped: ${s.name} (${r.note})`); results.push({ s, code: 0, skipped: r.note }); continue; }
       code = r.code;
     } else if (s.harness) code = runNoPackages((env) => runHarness(env));
-    else if (s.noPackages) code = runNoPackages((env) => run(s.cmd, { env }));
+    else if (s.noPackages) code = runNoPackages((env) => run(s.cmd, { env }, s.name));
     else if (s.fixCheck) {
       // The pull request's unified diff against the base, as the guard job builds it; the title only ever travels as an argument.
       const d = git(['diff', '--no-color', '--no-ext-diff', '--no-renames', base, 'HEAD']);
-      const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'prepush-')), 'pr.diff');
-      fs.writeFileSync(file, d.out);
-      code = run(s.cmd.concat(['--diff', file]));
-    } else code = run(s.cmd);
-    results.push({ s, code });
+      const diff = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'prepush-')), 'pr.diff');
+      fs.writeFileSync(diff, d.out);
+      code = run(s.cmd.concat(['--diff', diff]), {}, s.name);
+    } else code = run(s.cmd, {}, s.name);
+    results.push(Object.assign({ s, code }, out ? { notes: out.notes, failed: out.failed } : {}));
+    // A step that passed may still ask for something (a baseline to lower). The harness tests only print about their own fakes.
+    if (short && code === 0 && !s.harness) out.log.read(from, out.log.size()).toString('utf8').split('\n').filter((l) => /^(NOTE: |::warning)/.test(l)).slice(0, 3).forEach((l) => show('      ' + l.slice(0, 300)));
   }
-  console.log('\nprepush summary');
-  results.forEach((r) => console.log(`${r.skipped ? 'skip' : r.code === 0 ? 'pass' : 'FAIL'}  ${r.s.name}`));
-  reminders(changed).forEach((r) => console.log('remember: ' + r));
   const failed = results.filter((r) => r.code !== 0);
-  console.log(failed.length ? `\nprepush: ${failed.length} step(s) failed. Fix them, commit, and run it again before you push.` : '\nprepush: every step passed. Push.');
+  const told = short && failed.length ? describe(failedRuns(results), file) : null;
+  if (told) { show('\nWhat failed:\n'); told.detail.forEach(show); }
+  const mark = (r) => (r.skipped ? 'skip' : r.code === 0 ? 'pass' : 'FAIL');
+  say('\nprepush summary');
+  results.forEach((r) => say(`${mark(r)}  ${r.s.name}`));
+  show((told ? '' : '\n') + 'prepush summary');
+  results.forEach((r) => show(`${mark(r)}  ${r.s.name}${r.skipped ? ': ' + shortWhy(r.skipped) : ''}`));
+  reminders(changed).forEach((r) => { say('remember: ' + r); show('remember: ' + r); });
+  if (told) { show('\nFailed:'); told.list.forEach(show); show(`Read the full output in ${file}`); }
+  const last = failed.length ? `\nprepush: ${failed.length} step(s) failed. Fix them, commit, and run it again before you push.` : '\nprepush: every step passed. Push.';
+  say(last);
+  show(last);
   return failed.length ? 1 : 0;
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { plan, reminders, RULES_FILES, PICTURE_FILES, gitleaksArgs, runGitleaks, runPictures, pictureMemory, firstFinding, onRunner, noPackagesEnv, pushedTo };
+module.exports = { plan, reminders, RULES_FILES, PICTURE_FILES, gitleaksArgs, runGitleaks, runPictures, pictureMemory, firstFinding, onRunner, noPackagesEnv, pushedTo, byFile };

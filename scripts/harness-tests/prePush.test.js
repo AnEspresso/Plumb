@@ -10,7 +10,7 @@
  * Proves:
  *   1. prePush.js runs every script workflow-guard.yml runs (so a new guard step cannot be left out of the pre-push check);
  *   2. fncheck and the rules suite are added only when the branch changed functions/ or a rules file;
- *   3. the app reminders (48px, keep app/** on the branch, the sim shard) appear only for app changes;
+ *   3. the app reminders (48px, keep app/** on the branch, the sim part) appear only for app changes;
  *   4. claude-run.yml tells the run to do it before git push, still denies the raw firebase command, allows npm run, and sets up
  *      Java, the emulator cache and the functions packages that npm run test:rules needs;
  *   5. npm run test:rules runs the same suite as npm run rules;
@@ -64,7 +64,9 @@ t('a pull request title is passed as one argument, never joined into a shell lin
 
 // 3. The reminders.
 const rem = (f) => P.reminders(f).join('\n');
-t('app/ changes remind about 48px tap targets, QA on the run branch and the sim shard', /48px/.test(rem(['app/plumb.html'])) && /QA/.test(rem(['app/plumb.html'])) && /simShard\.js N\/4/.test(rem(['app/plumb.html'])));
+const PARTS = require('../simShard.js').DEFAULT_PARTS;   // how many parts npm run sim runs, so the reminder cannot go stale again
+t('app/ changes remind about 48px tap targets, QA on the run branch and the sim part', /48px/.test(rem(['app/plumb.html'])) && /QA/.test(rem(['app/plumb.html'])) && rem(['app/plumb.html']).includes(`simShard.js N/${PARTS}.`) && rem(['app/plumb.html']).includes(`the sim in ${PARTS} parts`));
+t('nothing in the pre-push check describes the old sim (4 shards, 9 minutes)', !/4 shards|9 minutes|N\/4/.test(pre), (pre.match(/.*(4 shards|9 minutes|N\/4).*/) || [])[0]);
 t('no app reminders for a change with no app file', P.reminders(['PLATFORM.md', 'scripts/x.js']).length === 0);
 t('a rules file change reminds that it needs Peter\'s brief and is never published', /brief from Peter/.test(rem(['firestore.rules'])) && /Never publish/.test(rem(['firestore.rules'])));
 
