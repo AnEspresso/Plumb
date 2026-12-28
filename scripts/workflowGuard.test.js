@@ -1041,6 +1041,12 @@ function checkQa(src, crSrc, otherSims, smoke = QA_SMOKE, qaSrc = QA_SRC) {
   (otherSims || []).forEach((f) => problems.push(`${f} runs the sim too, so it would run twice`));
   // a Claude run must not run the full sim a second time
   if (crSrc != null && !/do not run it yourself/.test(crSrc.replace(/\s+/g, ' '))) problems.push('claude-run.yml must tell a run not to run the full sim, it runs once in QA');
+  // and the sim it describes is the one npm run sim runs: N parts, about 3 minutes, never the old 4 shards in 9 minutes
+  if (crSrc != null) {
+    const said = crSrc.replace(/\s+/g, ' ');
+    const current = [`npm run sim, about 3 minutes`, `as ${SIM_PARTS} parts side by side`, `node scripts/simShard.js N/${SIM_PARTS}.`];
+    if (!current.every((x) => said.includes(x)) || /about 9 minutes|\b4 (parallel )?shards|simShard\.js N\/4\b/.test(said)) problems.push(`claude-run.yml must describe the sim as ${SIM_PARTS} parts in about 3 minutes (${current.join(' | ')})`);
+  }
   return problems;
 }
 
@@ -1715,6 +1721,10 @@ t('self-test: continue-on-error is caught',
 t('self-test: a second workflow running the sim is caught', checkQa(qaSrc, crSrcForQa, ['other.yml']).some((p) => /runs the sim too/.test(p)));
 t('self-test: claude-run.yml no longer telling a run to skip the full sim is caught',
   checkQa(qaSrc, crSrcForQa.replace(/do not run it\s+yourself/, 'run it too'), []).some((p) => /not to run the full sim/.test(p)));
+[['the old 9 minute time', 'about 3 minutes', 'about 9 minutes'], ['the old 4 shards', `as ${SIM_PARTS} parts side by side`, 'into 4 parallel shards'],
+  ['the old one shard command', `simShard.js N/${SIM_PARTS}`, 'simShard.js N/4'], ['a stale line left beside the new one', 'npm run sim, about 3 minutes', 'npm run sim, about 3 minutes, once 4 shards']].forEach(([what, from, to]) => {
+  t('self-test: claude-run.yml saying ' + what + ' is caught', checkQa(qaSrc, crSrcForQa.replace(from, to), []).some((p) => /must describe the sim as/.test(p)));
+});
 t('self-test: dropping the npm cache from the sim job is caught',
   qaBreak("with: { node-version: '22', cache: 'npm' }\n\n      # The sim needs", "with: { node-version: '22' }\n\n      # The sim needs").some((p) => /npm cache/.test(p)));
 
