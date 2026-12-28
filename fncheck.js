@@ -286,8 +286,29 @@ const server = http.createServer((req, res) => {
     t('company record: a removal, a join and an old list in one go end the same every time', ends.size === 1 && ends.has('coN coO'), [...ends].join(' | '));
   }
 
+  /* Selections added in a row are one alert (Peter 12/28/2026), against real Firestore: 20 merge writes to one waiting list at
+     once, then all 20 wake together and one of them claims it. The sender is a stand-in. */
+  {
+    const pushLib = require('./functions/lib/push');
+    await db.doc('sites/selgrp').set({ street: '12 Elm', members: { sgB: 'builder', sgH: 'client' } });
+    await db.doc('users/sgH').set({ fcm: { 'token-of-sgH-long-enough-to-count': 1 } });
+    const sent = [];
+    const sender = { messaging: () => ({ sendEachForMulticast: async (m) => { sent.push(m.data); return { successCount: 1, failureCount: 0 }; } }) };
+    let waiting = 0, open;
+    const gate = new Promise((r) => { open = r; });
+    const wait = () => { if (++waiting === 20) open(); return gate; };
+    const snap = (d) => ({ exists: !!d, data: () => d });
+    await Promise.all(Array.from({ length: 20 }, async (_, n) => {
+      const rec = { data: { id: n + 1, item: 'Item ' + (n + 1), status: 'selected', approved: false } };
+      await db.doc('sites/selgrp/sel/' + (n + 1)).set(rec);
+      return pushLib.selectionWrite(db, sender, { params: { siteId: 'selgrp', docId: String(n + 1) }, authId: 'sgB', data: { before: snap(null), after: snap(rec) } }, { wait });
+    }));
+    t('selection alerts: 20 added at once on one house are one alert', sent.length === 1 && sent[0].title === '20 selections need your OK — 12 Elm', JSON.stringify(sent.map((d) => d.title)));
+    t('selection alerts: the waiting list is cleared once sent', !(await db.doc('selPushBatches/selgrp').get()).exists);
+  }
+
   server.close();
-  console.log('fncheck: ' + PASS + ' checks across oauth/dedupe/purchases/idempotency/gates/refresh/deletion/billing/company record');
+  console.log('fncheck: ' + PASS + ' checks across oauth/dedupe/purchases/idempotency/gates/refresh/deletion/billing/company record/selection alerts');
   if (FAILS.length) { console.log('FAIL (' + FAILS.length + '):'); FAILS.forEach(f => console.log('  x ' + f)); process.exit(1); }
   console.log('PASS: server export lifecycle holds.');
   process.exit(0);

@@ -27,7 +27,8 @@ n = P.moneyNotices('inv', R(iv()), R(iv({ payments: [{ id: 'p1', amount: 100, vo
 assert.deepStrictEqual(n.map(x => x.key), ['pmv:p1']); assert.ok(n[0].body.includes('Bounced') && n[0].body.includes('INV-007'));
 n = P.moneyNotices('pmts', R({ id: 'pz', amount: 2000, label: 'Deposit' }), R({ id: 'pz', amount: 2000, label: 'Deposit', voidedAt: 6, voidReason: 'Twice' }), '12 Elm');
 assert.deepStrictEqual(n.map(x => [x.aud, x.key]), [['client', 'pmv:pz']]);
-assert.deepStrictEqual(P.moneyNotices('inv', null, R(iv()), 'x'), [], 'a create is not news here');
+assert.deepStrictEqual(P.moneyNotices('inv', null, R(iv({ status: 'draft' })), 'x'), [], 'a new draft is not news');
+assert.deepStrictEqual(P.moneyNotices('inv', null, R(iv()), 'x').map(x => [x.aud, x.key]), [['client', 'inv:i1:sent']], '#636 N1: a new sent invoice is');
 assert.deepStrictEqual(P.moneyNotices('inv', R(iv()), R(iv()), 'x'), [], 'no change, no push');
 const f = P.flagNotice({ kind: 'flag', targetType: 'sel', targetId: 's9', note: 'Price is off', byUid: 'uH' }, 'fl_1', '12 Elm');
 assert.deepStrictEqual([f.key, f.title], ['flag:fl_1', 'Something\u2019s wrong — 12 Elm']); assert.strictEqual(f.body, 'Selection price: Price is off', 'Agency final words');
@@ -82,7 +83,7 @@ assert.strictEqual(P.reportNotice(null, 'u_fb7'), null);
     const seg = PSRC.slice(PSRC.indexOf('async function packetReply'), PSRC.indexOf('/* 2.483.0'));
     assert.ok(/sendPush\(admin, tokens, Object\.assign\(\{\}, notice, \{ site: String\(siteId\) \}\)\)/.test(seg), 'onPacketReply passes its house to the push');
   }
-  ['moneyPush', 'flagPush'].forEach(name => {
+  ['flagPush'].forEach(name => {   /* the money pushes: homeownerPush.test.js checks data.site on what is sent */
     const i = IDX.indexOf(name); const seg = IDX.slice(i, i + 1800);
     assert.ok(/deliver\(uids, n(otice)?, (String\(siteId\)|event\.params\.siteId)\)/.test(seg), name + ' passes its house to deliver');
   });

@@ -453,20 +453,16 @@ exports.coRecheck = onRequest(async (req, res) => {
 });
 exports.paperTrailPmts = onDocumentWritten('sites/{siteId}/pmts/{docId}', (event) => paperTrail.handle(db, _ptTs, 'pmts', event));
 /* 2.483.0: real pushes for the money notices (G1-G3, G5) and for a new flag. 10/22 decision: pushes to homeowners go out
-   regardless of the paper-trail switch; G5 to money builders goes regardless too; flag pushes to builders still wait for it. The app's bell shows the same notices (same keys). */
-async function moneyPush(coll, event) {
-  const on = await paperTrail.enabled(db);   /* 10/22: homeowner pushes and G5 go regardless */
-  const b = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
-  const a = event.data && event.data.after && event.data.after.exists ? event.data.after.data() : null;
-  if (!b || !a) return { skipped: 'create or delete' };
-  const site = (await db.collection('sites').doc(event.params.siteId).get()).data() || {};
-  const list = push.moneyNotices(coll, b, a, push.streetOf(site, event.params.siteId));
-  const res = [];
-  for (const n of list) { const uids = push.moneyRecipients(site, n.aud, on); if (uids.length) res.push(await deliver(uids, n, event.params.siteId)); }
-  return { sent: res.length };
-}
-exports.moneyPushInv = onDocumentWritten('sites/{siteId}/inv/{docId}', (event) => moneyPush('inv', event));
-exports.moneyPushPmts = onDocumentWritten('sites/{siteId}/pmts/{docId}', (event) => moneyPush('pmts', event));
+   regardless of the paper-trail switch; G5 to money builders goes regardless too; flag pushes to builders still wait for it. The app's bell shows the same notices (same keys).
+   The money and selection handlers live in lib/push.js (moneyWrite, selectionWrite), so their test runs them without the firebase-functions package. */
+exports.moneyPushInv = onDocumentWritten('sites/{siteId}/inv/{docId}', (event) => push.moneyWrite(db, admin, 'inv', event));
+exports.moneyPushPmts = onDocumentWritten('sites/{siteId}/pmts/{docId}', (event) => push.moneyWrite(db, admin, 'pmts', event));
+/* Website N1 (#636): a selection that needs the homeowner's OK or answer. With auth context, so a homeowner who takes
+   their own OK back is not pushed about it. Many in a row on one house are one alert: each write waits out a quiet time
+   (push.SEL_QUIET_MS), so the timeout is longer than that and one instance holds many waiting writes. */
+const { onDocumentWrittenWithAuthContext } = require('firebase-functions/v2/firestore');
+exports.selectionPush = onDocumentWrittenWithAuthContext({ document: 'sites/{siteId}/sel/{docId}', timeoutSeconds: 180, concurrency: 80 },
+  (event) => push.selectionWrite(db, admin, event));
 exports.flagPush = onDocumentCreated('sites/{siteId}/flags/{docId}', async (event) => {
   const on = await paperTrail.enabled(db);   /* 10/22: homeowners always; builders with the switch on */
   const f = event.data && event.data.data ? event.data.data() : null;
