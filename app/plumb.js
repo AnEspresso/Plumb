@@ -18574,7 +18574,8 @@ function bkCalToggle(){
   _bkCalCursor=sv?new Date(sv+'T12:00:00'):new Date();
   _bkCalCursor=new Date(_bkCalCursor.getFullYear(),_bkCalCursor.getMonth(),1);
   bkRenderCal();
-  try{cal.querySelector('.gp-cal-acts').scrollIntoView({block:'nearest'});}catch(e){}   /* Use these dates is the main button while the dates are open: keep it on screen */
+  const acts=cal.querySelector('.gp-cal-acts');   /* Use these dates is the main button while the dates are open: keep it on screen */
+  if(acts&&acts.scrollIntoView)acts.scrollIntoView({block:'nearest'});
 }
 function bkChgMonth(d){
   if(!_bkCalCursor){const n=new Date();_bkCalCursor=new Date(n.getFullYear(),n.getMonth(),1);}
