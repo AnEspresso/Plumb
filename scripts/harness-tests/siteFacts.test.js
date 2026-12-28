@@ -65,6 +65,19 @@ const howText = words(HOW);
 [['budget', budget], ['contracted', total('committed')], ['paid out', total('spent')], ['invoiced', Number(inv[1])], ['paid on invoices', paidInv], ['due', Number(inv[1]) - paidInv]].forEach(([k, n]) =>
   t('How it works: the money picture shows the Example\'s ' + k + ' (' + usd(n) + ')', new RegExp(usd(n).replace(/[$.]/g, '\\$&') + ' ' + k).test(howText)));
 
+/* the homeowner's side of the same money (#635). The app counts only approved selections, so the pictured house owes what is invoiced
+   plus $825.00 not yet invoiced, less what is paid. app/sim.js holds the app itself to that $825.00 and $2,625.00. */
+const notYet = 825, homeTotal = Number(inv[1]) + notYet, stillToPay = homeTotal - paidInv;
+t('the homeowner figures for the Example are $5,625.00 in all and $2,625.00 still to pay', homeTotal === 5625 && stillToPay === 2625, homeTotal + ' / ' + stillToPay);
+const HOUSE_LINE = 'Paid ' + usd(paidInv) + ' of ' + usd(homeTotal) + ' · owed ' + usd(stillToPay);
+t('How it works: the house page reads ' + HOUSE_LINE, howText.includes(HOUSE_LINE));
+[['pitch-a.html', howText], ['homeowners.html', words(HO)]].forEach(([f, w]) => t(f + ': the homeowner picture shows ' + usd(stillToPay) + ' still to pay', w.includes(usd(stillToPay) + ' still to pay')));
+t('How it works: the money picture shows ' + usd(notYet) + ' not yet invoiced', howText.includes(usd(notYet) + ' not yet invoiced'));
+/* the totals from when an unapproved selection counted */
+const staleMoney = (h) => h.match(/\$(?:7,825|4,825|3,025|8,525)(?:\.00)?/g) || [];
+[['pitch-a.html', HOW], ['homeowners.html', HO], ['switch.html', SWITCH]].forEach(([f, h]) => t(f + ': no old example money figure', !staleMoney(h).length, staleMoney(h).join(' ')));
+t('that rule catches the lines the pages had', staleMoney('Paid $3,000.00 of $7,825.00 · owed $4,825.00').length === 2);
+
 /* ── dates: none is typed into a picture. Each carries data-when, workdays from today, and dates.js fills it in ── */
 const DAY = /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}\b(?!:)/;
 const loose = (html) => { const m = DAY.exec(words(html.replace(/<(\w+)\b[^>]*\bdata-when="[^"]*"[^>]*>[^<]*<\/\1>/g, ' '))); return m && m[0]; };
