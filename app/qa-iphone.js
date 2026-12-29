@@ -310,13 +310,11 @@ function lcKit(P){
     const sizes=bs.map(b=>{const r=b.getBoundingClientRect();return Math.round(r.width)+'x'+Math.round(r.height);});
     const small=bs.filter(b=>{const r=b.getBoundingClientRect();return r.width<47.5||r.height<47.5;}).map(b=>label(b));
     return {sizes,small};};
-  /* S3: the one-time switch tip sits in the flow under the header, so it pushes the page down and covers nothing, and Got it is 48px */
-  API.swTipSpot=function(){
-    const t=document.getElementById('swTip'),hd=document.querySelector('header'),m=document.querySelector('main');
-    if(!t||!hd||!m)return {err:'the tip, the header or the page is missing'};
-    if(!shown(t))return {err:'the tip is not showing'};
-    const r=t.getBoundingClientRect(),b=t.querySelector('button').getBoundingClientRect();
-    return {top:Math.round(r.top),bottom:Math.round(r.bottom),header:Math.round(hd.getBoundingClientRect().bottom),page:Math.round(m.getBoundingClientRect().top),btn:[Math.round(b.width),Math.round(b.height)]};};
+  /* S3, #709: the switch-house tip is gone, so the house page starts right under the header */
+  API.headerSpot=function(){
+    const hd=document.querySelector('header'),m=document.querySelector('main');
+    if(!hd||!m)return {err:'the header or the page is missing'};
+    return {tip:!!document.getElementById('swTip'),header:Math.round(hd.getBoundingClientRect().bottom),page:Math.round(m.getBoundingClientRect().top)};};
   /* S9: below 420px a row's status word sits under the row text, never beside it squeezing the title (the document list, the crew date packet and tappable asides keep their own layout) */
   API.rowStack=function(){
     const bad=[];let n=0;
@@ -506,16 +504,12 @@ async function iphoneLayoutCheck(page){
     ok('the crew calendar month arrows and Today are at least 48px wide and tall ('+(m.sizes?m.sizes.join(', '):'none')+')',!err&&m.sizes&&m.sizes.length===3&&m.small.length===0,err||m.err||('under 48px: '+(m.small||[]).join(', ')));
   }
 
-  /* S3: the switch tip on a house page starts under the header and ends above the page, so the first Daily log card is pushed down, never covered */
+  /* S3, #709: no switch tip on a house page; the page starts under the header and nothing covers the first Daily log card */
   {
-    const err=await bring(AS_BUILDER+"nyOpenHouse('p2');houseGoDesk('log');document.getElementById('swTip').classList.add('show');");
-    const m=err?{err}:await K('swTipSpot');
-    /* #408: the tip shows by itself 700ms after the first house page and fades after 9s, so the screen probes above met it only when that
-       timer happened to land on them. Probe it here on purpose: it is outside the header and the page, and a swipe on it is still cancelled. */
-    const l=err?{bad:[err],n:0}:await K('lockProbe','#swTip',false);
-    await K('run',"swTipHide();");
-    ok('the switch tip sits under the header and above the page, covering nothing, with a 48px Got it ('+JSON.stringify(m)+')',!m.err&&m.top>=m.header-1&&m.bottom<=m.page+1&&m.btn[0]>=47.5&&m.btn[1]>=47.5,m.err||'');
-    ok('a swipe on the switch tip and its Got it is cancelled, so the house page behind cannot move ('+l.n+' probed)',l.n>0&&l.bad.length===0,l.n>0?short(l.bad):'nothing probed');
+    const err=await bring(AS_BUILDER+"nyOpenHouse('p2');houseGoDesk('log');");
+    const m=err?{err}:await K('headerSpot');
+    ok('a house page has no switch-house tip',!m.err&&!m.tip,m.err||JSON.stringify(m));
+    ok('the house page starts under the header, covering nothing ('+JSON.stringify(m)+')',!m.err&&m.page>=m.header-1,m.err||'');
   }
 
   /* S14: See your house is not on the homeowner Home (it is already there), and it is on the other tabs */

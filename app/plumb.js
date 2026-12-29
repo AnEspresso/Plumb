@@ -1543,9 +1543,9 @@ function toastAction(msg,label,fn,ms){const t=document.getElementById('toast');t
   t.innerHTML='<span></span><button class="ua">'+esc(label)+'</button>';t.querySelector('span').textContent=msg;
   t.querySelector('.ua').onclick=()=>{clearTimeout(t._t);t.classList.remove('show');fn();};
   t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>{t.classList.remove('show');},ms||4500);}
-function showInfo(title,bodyHTML,own,footLabel){
+function showInfo(title,bodyHTML,own,footLabel,backOnly){
   document.getElementById('infoTitle').textContent=title;document.getElementById('infoBody').innerHTML=bodyHTML;
-  const sc=document.getElementById('infoScrim');sc.classList.toggle('info-own',!!own);sc.classList.add('show');
+  const sc=document.getElementById('infoScrim');sc.classList.toggle('info-own',!!own);sc.classList.toggle('back-only',!!backOnly);sc.classList.add('show');
   try{
     const foot=document.getElementById('infoFoot');
     if(foot&&(!own||footLabel)){
@@ -2081,7 +2081,6 @@ function scheduleSuggested(pid,idx){
    and the Money and Field Notes sheets. One bottom sheet, "Switch house", says where you stay. Picking a house lands on the
    SAME section of that house; a house that lacks the section (Money off, a crew role) lands on its home with one plain line. */
 const SW_SEARCH_AT=8;                                  /* search only appears when there are more houses than this */
-const SW_TIP_KEY='plumb.tip.switchHouse';
 const SW_CHEV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 const SW_DESK={log:'Daily log',items:'Open items',crews:'Crews on this house',progress:'Progress',permits:'Permits',docs:'Documents',photos:'Photos',selections:'Selections'};
 let _sw=null;
@@ -2134,7 +2133,6 @@ function swWhy(w){
 function openSwitcher(){
   if(!swCanSwitch())return;
   const w=swWhere();_sw={where:w};
-  swTipHide(true);
   document.getElementById('swStay').innerHTML='You\u2019ll stay on <b>'+esc(w.label)+'</b>';
   const many=(visibleProjects()||[]).length>SW_SEARCH_AT;
   document.getElementById('swSearchWrap').hidden=!many;document.getElementById('swSearch').value='';
@@ -2218,17 +2216,6 @@ function swAllHouses(){
   try{closeHouse();}catch(e){}
   showOverview();
 }
-/* The one-time tip. Shown the first time a house page opens, once, ever (this phone). Quiet: it fades by itself. */
-function swTipSeen(){try{return localStorage.getItem(SW_TIP_KEY)==='1';}catch(e){return true;}}
-function swTipMaybe(){
-  if(swTipSeen()||!swCanSwitch())return;
-  setTimeout(function(){
-    const t=document.getElementById('swTip');if(!t||swTipSeen()||!onHouseDesk()||document.querySelector('.pmodal-scrim.show,.sheet-scrim.show'))return;
-    try{localStorage.setItem(SW_TIP_KEY,'1');}catch(e){return;}   /* once, ever: marked the moment it is shown */
-    t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('show');},9000);
-  },700);
-}
-function swTipHide(learned){const t=document.getElementById('swTip');if(!t)return;clearTimeout(t._t);t.classList.remove('show');if(learned){try{localStorage.setItem(SW_TIP_KEY,'1');}catch(e){}}}
 /* Reusable type-DELETE confirm. confirmDelete({title, body, onConfirm}) replaces
    the OS confirm() for destructive actions — the user must type DELETE to arm the
    button. Non-destructive yes/no prompts keep the native confirm. */
@@ -2289,7 +2276,6 @@ function closeNewSite(){document.getElementById('newSiteScrim').classList.remove
 function saveNewSite(){const name=document.getElementById('nsName').value.trim(),street=document.getElementById('nsStreet').value.trim(),city=document.getElementById('nsCity').value.trim(),st=(document.getElementById('nsState')||{value:''}).value.trim().toUpperCase();
   const teardown=!!document.querySelector('#nsTeardown.on');
   if(!name&&!street){toast('Add a street or a name');return;}
-  const nBefore=(state.projects||[]).length;
   const id='p'+Date.now().toString(36);
   Data.addProject({id,name:name||street,street:street||name,city,state:st,teardown,inboxToken:genInboxToken(),items:[],logs:[],docs:[],subs:[],stageDone:{},permits:[],inspections:{},selections:[],selNotes:'',payments:[],members:{},memberInfo:{},invites:[],jurisdiction:{city:city||'',state:st,system:'',portalUrl:'',inbox:slug(street||name||id)+'@inbox.plumb.app',feed:[]},nextId:100});
   try{const _np=state.projects.find(x=>x.id===id);if(_np){const a=ensureMembership(_np);const b=ensureTeam(_np);
@@ -2303,8 +2289,7 @@ function saveNewSite(){const name=document.getElementById('nsName').value.trim()
   try{HouseGeo.soon();}catch(e){}
   Data.setActive(id);                       // make the NEW site active before anything else
   if(_startConverge){renderAll();openHouse(id);startConverge();return;}
-  if(afterHouseAdded(id,nBefore))return;
-  openHouse(id);toast('House created');}
+  afterHouseAdded(id);}
 
 /* ════════ login + session + overview ════════ */
 const EMPLOYEES=[
@@ -4144,22 +4129,10 @@ function onboardCompanyNext(){
   try{localStorage.setItem('plumb.setupDone','1');}catch(e){}
   closeStart();openNewSite();
 }
-function afterHouseAdded(id,nBefore){
+function afterHouseAdded(id){
   renderAll();
-  const p=(state.projects||[]).find(x=>String(x.id)===String(id));
-  const label=(p&&(p.street||p.name))||'The house';
   openHouse(id);   /* #677 Win 1: the form says "The house opens when you add it" */
-  const first=!nBefore;
-  if(first){   /* the first house keeps its next steps, on top of the open house */
-    let b='<p class="mt-0 ml-0 mr-0 mb-3 fs-sm lh-15">'+esc(label)+' is on the book. Invite the people who live here and the crews who will build it.</p>';
-    const ho=p&&(p.invites||[]).some(function(i){return i.role==='client'&&i.status!=='revoked';});
-    if(!ho)b+='<button class="b1 b-go w-full btn btn-primary" onclick="closeInfo();inviteHomeownerFor(\''+id+'\')">Invite the homeowner</button>';
-    b+='<button class="b1 b-cancel w-full mt-2 btn btn-secondary" onclick="closeInfo();openHouse(\''+id+'\');setTimeout(function(){try{openAddSub();}catch(e){}},80)">Add a crew</button>';
-    b+='<button class="b1 b-cancel w-full mt-2 btn btn-secondary" onclick="closeInfo();openNewSite()">Add another house</button>';
-    b+=heardAskHTML();   /* 2.526.0 */
-    showInfo(label+' is on the book',b,true);
-  }else toast('House added');
-  return true;
+  toast('House added');   /* #709: nothing on top of house #1 either. The invite and Add a house are on the book, crews are on the house */
 }
 function openStart(){renderStart();document.getElementById('startScrim').classList.add('show');}
 function closeStart(){document.getElementById('startScrim').classList.remove('show');}
@@ -4392,7 +4365,6 @@ function renderSettings(){
       if(qbSettingsRowShown())rows+=SET_LIST_ROW(QB_WORDS.row,qbRowSub(),'closeSettings();openQbSheet()');   /* 2.599.0 (MB1): paying builders connect QuickBooks here, not in the Workbench */
       if(isOrgOwner()){
         rows+=SET_LIST_ROW('Selection templates','Build style & install spec sheets','closeSettings();openPeopleMode(\'templates\')');
-        rows+=SET_LIST_ROW('First-time setup','Re-run the setup questions','closeSettings();openSetup()');
       }
       if(sess.rpRole==='owner'&&prefsPending())rows+=SET_LIST_ROW('Review setup','Choices made by '+esc((orgPrefs()._prov||{}).by||'a team member')+' need your OK','closeSettings();openSetupReview()');
     }else{
@@ -6042,6 +6014,14 @@ function _nyIssues(projs){
       }
     });
   });
+  /* #709: once its own Next crew link section on the book, now one row on the house it belongs to. Only while the step is
+     the builder's own, and not for a trade already listed above. */
+  if((state.session||{}).role==='builder'){
+    const n=nextCrewLinkStep();
+    if(n&&(projs||[]).some(function(p){return String(p.id)===String(n.p.id);})&&!seen['sp|'+n.p.id+'|'+n.t]&&!seen['nr|'+n.p.id+'|'+n.t])
+      issues.push({kind:n.label,pid:n.p.id,site:n.site||'',trade:'',pri:1,lvl:'msg',ts:today,crewLink:1,
+        line:specLabel(n.t)+' \u00b7 '+n.detail,go:n.go});
+  }
     conflictsNow().filter(function(c){return c.kind==='double';}).forEach(function(c){
     const where=[];(c.sites||[]).forEach(function(s){if(where.indexOf(s)<0)where.push(s);});
     const k='c|'+c.name+'|'+where.slice().sort().join('|');if(seen[k])return;seen[k]=1;
@@ -6190,7 +6170,7 @@ function houseNavPaint(root){
       const sp=btn.querySelector('span')||btn;let t=String(sp.textContent||'').trim();
       if(inHouse){
         if(t==='Done'||t==='House'){if(!btn.dataset.navLbl)btn.dataset.navLbl=t;sp.textContent='Back';t='Back';}
-        if(t==='Back')houseSplitOn(btn,sp);else houseSplitOff(btn);
+        if(t==='Back'&&!root.classList.contains('back-only'))houseSplitOn(btn,sp);else houseSplitOff(btn);
       }else{
         houseSplitOff(btn);
         if(btn.dataset.navLbl){if(t==='Back')sp.textContent=btn.dataset.navLbl;delete btn.dataset.navLbl;}
@@ -6334,7 +6314,6 @@ function houseGoDesk(view){
   _houseResume=pid;
   _keepScrollY.site=0;
   _deskView=view||'log';
-  try{swTipMaybe();}catch(e){}
   try{openSiteFromOverview(pid);}catch(e){try{nyOpenHouse(pid);}catch(e2){}return;}
   const hs=document.getElementById('houseScrim');if(hs)hs.classList.remove('show');
   document.body.classList.add('on-house-desk');
@@ -6761,6 +6740,13 @@ function heardPick(id){
   saveOrgPrefs(op);
   try{logEvent('heardAbout',id+(ref?(' \u00b7 '+ref):''));}catch(e){}
   const el=document.getElementById('heardAsk');if(el)el.innerHTML='<div class="q">Thanks. That helps.</div>';}
+/* #709: asked on the book in week two, not on top of house #1. A house id is the moment it was added, in base 36. */
+function heardWeekTwo(projs){
+  return (projs||[]).some(function(p){
+    const m=/^p([0-9a-z]{8})$/.exec(String(p.id));const t=m?parseInt(m[1],36):0;
+    return t>Date.UTC(2020,0,1)&&Date.now()-t>=7*864e5;
+  });
+}
 function comingUpItems(projs,n){
   const today=dayStart(Date.now());
   const soon=[];
@@ -6810,17 +6796,23 @@ function packetWait(p,tradeId){
   }
   return null;
 }
+/* The next crew link step across the book that is the builder's own move. */
 function nextPacketDecision(projs){
-  const all=[];
+  const mine=[];
   (projs||[]).forEach(function(p){
     tradesWithPackets(p).forEach(function(t){
-      const n=packetWait(p,t);if(!n)return;
-      all.push(Object.assign({p:p,t:t,site:p.street||p.name,tradeLabel:specLabel(t)},n));
+      const n=packetWait(p,t);
+      if(n&&n.who==='Builder')mine.push(Object.assign({p:p,t:t,site:p.street||p.name},n));
     });
   });
-  all.sort(function(a,b){return a.pri-b.pri;});
-  const mine=all.filter(function(x){return x.who==='Builder';});
-  return mine[0]||all[0]||null;
+  mine.sort(function(a,b){return a.pri-b.pri;});
+  return mine[0]||null;
+}
+/* Worked out once a redraw, like the double-booking check: every house's list asks for it. */
+function nextCrewLinkStep(){
+  if(!_bcScope)return nextPacketDecision(liveProjects());
+  if(_bcScope.next===undefined)_bcScope.next=nextPacketDecision(liveProjects());
+  return _bcScope.next;
 }
 /* One Coming up row (home list and, on the desktop split, the column under the month). */
 function comingUpRow(s){
@@ -6852,13 +6844,8 @@ function renderToday(){
   try{pkSweep();}catch(e){}
   const needs=needsYouItems(projs);
   const soon=comingUpItems(projs,3);
-  const nxt=nextPacketDecision(projs);
   let h=termsNoteHTML();   /* 2.526.0 */
   h+=billHomeBannersHTML();try{billRefresh();}catch(e){}   /* PR 3: the owner's failing-card and plan-ended banners */
-  if(nxt){
-    h+='<div class="sec"><h2>Next crew link</h2></div>';
-    h+='<div class="ov-panel"><div class="row row-tap ny-next-row" onclick="'+nxt.go+'"><div class="row-main"><div class="row-title">'+esc(nxt.tradeLabel)+'</div><div class="row-sub ny-next-site">'+esc(nxt.site)+'</div><div class="row-sub">'+esc(nxt.detail)+'</div></div><span class="row-aside">'+esc(nxt.label)+'</span><span class="row-chev">\u203a</span></div></div>';   /* 2.544.0: the street sits on its own line (the middle dot is gone), same words */
-  }
   h+='<div class="sec"><h2>Needs you</h2>'+(needs.length>3?'<button type="button" class="sec-act" onclick="openAllNeeds()">All '+needs.length+'</button>':'')+'</div>';
   if(needs.length){
     h+='<div class="ov-panel" id="ovNeeds">'+needs.slice(0,3).map(function(n){
@@ -6890,6 +6877,7 @@ function renderToday(){
       }
     }
   }catch(e){}
+  if(heardWeekTwo(state.projects))low+=heardAskHTML();
   if(after)after.innerHTML=low;
   el.innerHTML=h;if(keep){const n=document.getElementById('nyQText');if(n){n.value=keep.v;try{n.focus();n.selectionStart=n.selectionEnd=keep.s;}catch(e){}}}
   try{ovCuRender(projs);}catch(e){}
@@ -14618,8 +14606,6 @@ function ledgerDetailHTML(p){
   return h;
 }
 function openLedgerDetail(){if(crewOrHomeSession())return;document.getElementById('ledgerBody').innerHTML=ledgerDetailHTML(P());document.getElementById('ledgerScrim').classList.add('show');}
-function openLedger(){if(crewOrHomeSession())return;invMode='ledger';renderInvoices();document.getElementById('invScrim').classList.add('show');}
-function openBilling(tab){if(crewOrHomeSession())return;invMode=(tab==='ledger'?'ledger':tab==='payments'?'payments':'list');renderInvoices();document.getElementById('invScrim').classList.add('show');}
 function invSeg(tab){invMode=(tab==='ledger'?'ledger':tab==='payments'?'payments':'list');renderInvoices();}
 function addBillingPayment(){
   if(moneyUpdateGate())return;   /* 2.574.0: the same gate as Record a payment (addPayment) */
@@ -15126,23 +15112,6 @@ function renderSelections(){
   ins.innerHTML=`<div class="sel-intro mb-3">Tap a selection to open it. The homeowner approves each item from their own login.</div><div class="sel-instr ${note?'':'empty'}" onclick="openSelNotes()">
     <div class="sih"><span>Special instructions</span><span class="ed">Edit</span></div>
     <div class="sib">${note?esc(note):'Tap to add homeowner notes, allowances, or build-wide instructions.'}</div></div>`;
-  // upcharge ledger (overages / credits / net / payments / outstanding)
-  const sum=document.getElementById('selSummary');
-  if(sels.length&&!moneyHidden('inv')&&!moneyHidden('selm')){   // F-2: never a $0 ledger on a phone without the money
-    const bs=billingSummary(P());const ups=bs.ups,crs=bs.crs,net=bs.net;
-    const usd=n=>fmtMoney(Math.abs(n));
-    /* 2.554.0: one tap per card; Invoices and Payments are their own buttons above the ledger, the card opens the breakdown */
-    sum.innerHTML=`<div class="sel-ledger-acts"><button class="lpay btn btn-quiet" onclick="openInvoices()">Invoices</button><button class="lpay btn btn-quiet" onclick="openBilling('payments')">Payments</button></div><div class="sel-ledger tappable" onclick="openLedger()">
-      <div class="lh"><span>Upgrades &amp; credits</span></div>
-      <div class="lr"><span>Upgrades &amp; overages</span><b class="up">+${usd(ups)}</b></div>
-      ${crs?`<div class="lr"><span>Credits</span><b class="cr">−${usd(crs)}</b></div>`:''}
-      <div class="lr net"><span>Upgrades minus credits</span><b class="${net<0?'cr':''}">${net<0?'−':''}${usd(net)}</b></div>
-      ${coLedgerHTML(bs,usd)}${drawLedgerHTML(bs)}
-      ${owedRowsHTML(bs,{credit:'Homeowner\u2019s credit',owed:'Still owed'})}
-      ${orphanNoteHTML(bs)}
-      <div class="ldr-hint">Tap for itemized breakdown ${ICON.chev}</div>
-    </div>`;
-  } else sum.innerHTML='';
   // every category shows — filled categories first (sheet order), empty ones at the bottom with an Add affordance
   const list=document.getElementById('selList');
   const extra=[...new Set(sels.map(s=>s.cat||'Other'))].filter(c=>!SEL_CATS.includes(c));
@@ -15169,9 +15138,8 @@ function renderSelections(){
   const _body=filled.map(rowsFor).join('')+(_showEmpty?empty.map(emptyRow).join(''):'');
   const _banner=_selFilter?`<div class="sel-filter-banner"><span>Showing <b>${SEL_FILTER_LABELS[_selFilter]}</b></span><button onclick="setSelFilter('${_selFilter}')">Clear</button></div>`:'';
   list.innerHTML=_banner+(_body||`<div class="empty py-3 px-1">Nothing in this view.</div>`);
-  // while filtering, collapse the instructions + ledger so the filtered list sits directly under the counters and the change is visible
+  // while filtering, collapse the instructions so the filtered list sits directly under the counters and the change is visible
   const _ins=document.getElementById('selInstr');if(_ins)_ins.style.display=_selFilter?'none':'';
-  const _sum=document.getElementById('selSummary');if(_sum)_sum.style.display=_selFilter?'none':'';
   try{selActionsDraw();}catch(e){}
 }
 let editingSelId=null;
@@ -15595,7 +15563,7 @@ function invGoesTo(p){const on=homeownerUidsOn(p);
   return p.sample?(p.buyers||buyersFor(p)).join(' & '):'No homeowner on this house yet';}
 let invMode='list',_invDraft=null,_drawWas={};
 let _invAnyHouse=false;
-function openInvoices(anyHouse){if(!canGate('moneyCo')){toast('Invoices are off for this role');return;}_invAnyHouse=anyHouse===true;invMode='list';renderInvoices();document.getElementById('invScrim').classList.add('show');}
+function openInvoices(anyHouse){if(crewOrHomeSession())return;if(!canGate('moneyCo')){toast('Invoices are off for this role');return;}_invAnyHouse=anyHouse===true;invMode='list';renderInvoices();document.getElementById('invScrim').classList.add('show');}
 function invoicesFromSettings(){
   const ps=state.projects||[];
   openInvoices(ps.length>1);}
@@ -15628,7 +15596,7 @@ const SheetLock=(function(){
     if(!pg)return null;
     const v=el.closest(PAGES);
     if(v)return v.classList.contains('show')?v:null;
-    if(onDesk())return el.closest('header,.sw-tip,main,#deskBar');   /* a house page: its header, the switch tip in the flow under it (#392 moved it out of the header), the page itself and the House bar */
+    if(onDesk())return el.closest('header,main,#deskBar');   /* a house page: its header, the page itself and the House bar */
     return null;}
   function selecting(e,f){
     let hi=false;try{hi=f.selectionStart!==f.selectionEnd;}catch(_){}
@@ -15831,7 +15799,6 @@ function invDetailHTML(p,inv,viewer){
       <div class="d-flex gap-2 mt-2">
         <button class="b1 b-go flex-1 btn btn-primary" onclick="invAddPayment('${p.id}','${inv.id}')">Add payment</button>
         <button class="lpay u-m29 btn btn-quiet" onclick="invAddPayment('${p.id}','${inv.id}',true)">Paid in full</button>
-        <button class="lpay btn btn-quiet pay-cancel" onclick="closeInvoices()">Cancel</button>
       </div>`;
   }
   // builder: issue a credit note or add a charge to a sent invoice (append-only correction)
@@ -15850,7 +15817,7 @@ function invDetailHTML(p,inv,viewer){
 function openInvoiceDetail(projId,invId,viewer){
   const p=state.projects.find(x=>String(x.id)===String(projId));if(!p)return;
   const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv)return;
-  showInfo('Invoice',invDetailHTML(p,inv,viewer));}
+  showInfo('Invoice',invDetailHTML(p,inv,viewer),false,'',true);}
 function invAddAdjustment(projId,invId,sign){
   if(moneyUpdateGate())return;   /* 2.574.0: like every other change to a sent invoice */
   const p=state.projects.find(x=>String(x.id)===String(projId));if(!p)return;
@@ -16443,17 +16410,21 @@ function punchSignoffPrint(pid){
   document.body.appendChild(v);
   return true;
 }
+/* #709: a new invoice has one way out, Back to the list (it was Cancel, Back and the house button). Elsewhere in
+   Invoices the sheet's one footer button closes it. */
+function invFoot(){
+  const sc=document.getElementById('invScrim'),btn=sc&&sc.querySelector('.sheet-foot .btn-secondary');if(!btn)return;
+  const writing=invMode==='compose',sp=btn.querySelector('span')||btn;
+  sc.classList.toggle('back-only',writing);
+  delete btn.dataset.navLbl;
+  sp.textContent=writing?'Back':'Done';
+  btn.setAttribute('onclick',writing?"_invDraft=null;invMode='list';renderInvoices()":'closeInvoices()');
+  houseNavPaint(sc);
+}
 function renderInvoices(){
   const el=document.getElementById('invBody');if(!el)return;
   try{const _t=document.getElementById('invTitle');if(_t){const _p=P()||{};_t.textContent=(invMode==='owner'?'Invoice alerts':invMode==='compose'?'Invoice for '+(_p.street||_p.name||'this house'):'Invoices');}}catch(e){}
-  try{
-    const foot=document.querySelector('#invScrim .row2');
-    if(foot){
-      if(invMode==='compose'){foot.style.display='none';}
-      else if(invMode==='payments'){foot.style.display='';foot.innerHTML='<button class="b1 b-cancel flex-1 btn btn-secondary" onclick="closeInvoices()">Done</button>';}
-      else{foot.style.display='';foot.innerHTML='<button class="b1 b-go flex-1 btn btn-primary" onclick="closeInvoices()">Done</button>';}
-    }
-  }catch(e){}
+  invFoot();
   const p=P();
   if(invMode==='compose'){
     const un=composeSelections(p);
@@ -16481,8 +16452,7 @@ function renderInvoices(){
         <div class="lr"><span>Invoice total</span><b id="invTotalLive">${fmtMoney(total)}</b></div></div>
       <button class="b1 b-go w-full mt-1 btn btn-primary" onclick="invSave(false)">Send invoice</button>
       <button class="add-sub-btn mt-2 btn btn-secondary" onclick="invSave(true)">${editInv?'Save draft':'Save as draft'}</button>
-      ${editInv?`<button class="add-sub-btn mt-2 c-clay btn btn-secondary" onclick="invDeleteDraft('${editId}')">Delete draft</button>`:''}
-      <button class="add-sub-btn mt-2 btn btn-secondary" onclick="_invDraft=null;invMode='list';renderInvoices()">Cancel</button>`;
+      ${editInv?`<button class="add-sub-btn mt-2 c-clay btn btn-secondary" onclick="invDeleteDraft('${editId}')">Delete draft</button>`:''}`;
     return;}
   if(invMode==='owner'){
     _billAssignees=billingAssignees();const set=billersOf(p);
@@ -16504,8 +16474,7 @@ function renderInvoices(){
       +`<div class="sec"><h2>Record a payment</h2></div>
         <input id="bpLabel" placeholder="e.g. Deposit, Draw #2" class="w-full">
         <div class="setup-roster-row mt-2"><input id="bpAmount" inputmode="decimal" data-money placeholder="Amount"><input id="bpDate" type="date" class="fld-date flex-1"></div>
-        <div class="d-flex gap-2 mt-2"><button class="b1 b-go flex-1 btn btn-primary" onclick="addBillingPayment()">Add payment</button>
-        <button class="lpay btn btn-quiet pay-cancel" onclick="closeInvoices()">Cancel</button></div>
+        <div class="d-flex gap-2 mt-2"><button class="b1 b-go flex-1 btn btn-primary" onclick="addBillingPayment()">Add payment</button></div>
         <p class="mt-1 ml-1 mr-1 mb-0 c-ink-3 fs-xs">Deposits and draws that aren’t on an invoice go here. Payments on an invoice are entered on that invoice and show here too.</p>`;
     const d=document.getElementById('bpDate');if(d&&!d.value)d.value=todayStr();
     return;}
@@ -17247,11 +17216,13 @@ function fillSubSpec(selected){
   sel.innerHTML='<option value="">Trade</option>'+SPECIALTIES.slice().sort(function(a,b){return a.label.localeCompare(b.label);}).map(s=>'<option value="'+s.id+'">'+s.label+'</option>').join('');
   sel.value=selected||'';
   try{ssSync('subSpec');}catch(e){}}
+/* #709: Add a crew asks name, trade and phone. The rest sits under More details. */
+const SUB_MORE=['subContact','subEmail','subAddress','subWebsite','subLicense','subNotes'];
 function subResetForm(){
-  ['subName','subPhone','subContact','subEmail','subAddress','subWebsite','subLicense','subNotes'].forEach(function(id){
-    const el=document.getElementById(id);if(!el)return;el.value='';el.style.display='';});
+  ['subName','subPhone'].concat(SUB_MORE).forEach(function(id){
+    const el=document.getElementById(id);if(!el)return;el.value='';el.style.display=SUB_MORE.indexOf(id)>=0?'none':'';});
   const hit=document.getElementById('subHit');if(hit){hit.classList.remove('on');hit.innerHTML='';}
-  const more=document.getElementById('subMoreBtn');if(more)more.style.display='none';
+  const more=document.getElementById('subMoreBtn');if(more)more.style.display='';
   const qf=document.getElementById('subQuickFill');if(qf)qf.style.display='';
   const modal=document.querySelector('#subScrim .pmodal');if(modal)modal.classList.remove('sub-ready');
   fillSubSpec('');
@@ -17265,14 +17236,14 @@ function subAfterHit(){
   const bits=[trade,phone].filter(Boolean);
   const hit=document.getElementById('subHit');
   if(hit){hit.classList.add('on');hit.innerHTML='<div class="n">'+(name?esc(name):'Filled')+'</div><div class="d">'+(bits.length?esc(bits.join(' · '))+' — Save if this is right.':'Check the fields, then Save.')+'</div>';}
-  ['subContact','subEmail','subAddress','subWebsite','subLicense','subNotes'].forEach(function(id){
+  SUB_MORE.forEach(function(id){
     const el=document.getElementById(id);if(el)el.style.display='none';});
   const qf=document.getElementById('subQuickFill');if(qf)qf.style.display='none';
   const more=document.getElementById('subMoreBtn');if(more)more.style.display='';
   const save=document.getElementById('subSaveBtn');if(save)save.textContent='Save';
 }
 function subShowMore(){
-  ['subContact','subEmail','subAddress','subWebsite','subLicense','subNotes'].forEach(function(id){
+  SUB_MORE.forEach(function(id){
     const el=document.getElementById(id);if(el)el.style.display='';});
   const more=document.getElementById('subMoreBtn');if(more)more.style.display='none';
 }
@@ -17293,6 +17264,7 @@ function openEditSub(id){const p=P();const s=p&&(p.subs||[]).find(x=>x.id===id);
   const set=(f,v)=>{const el=document.getElementById(f);if(el)el.value=v||'';};
   set('subName',s.name);fillSubSpec(s.specialty||'');
   set('subContact',s.contact);set('subPhone',s.phone);set('subEmail',s.email);set('subAddress',s.address);set('subWebsite',s.website);set('subLicense',s.license);set('subNotes',s.notes);
+  subShowMore();   /* editing shows what is saved */
   document.getElementById('subModalTitle').textContent='Edit crew';
   syncQuickFill();
   document.getElementById('subScrim').classList.add('show');}
@@ -17302,7 +17274,7 @@ function closeAddSub(){document.getElementById('subScrim').classList.remove('sho
    and edit before saving. Only fields the source provides are filled; nothing
    is overwritten if a quick-fill comes back empty. */
 function _qfSet(id,v){if(v==null||v==='')return;const el=document.getElementById(id);if(el&&!el.value.trim())_qfForce(id,v);}
-function _qfForce(id,v){if(v==null)return;const el=document.getElementById(id);if(!el)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}   /* #698: filled in for the person counts as typed, so an update waits for it */
+function _qfForce(id,v){if(v==null)return;const el=document.getElementById(id);if(!el)return;el.value=v;if(v!==''&&SUB_MORE.indexOf(id)>=0&&el.style.display==='none')subShowMore();el.dispatchEvent(new Event('input',{bubbles:true}));}   /* #698: filled in for the person counts as typed, so an update waits for it */
 
 // 1) Contacts — Web Contacts Picker (supported on some mobile browsers; NOT iOS
 //    Safari). Fills company/contact, phone, email, address where available.
@@ -17884,7 +17856,7 @@ function _alsoOnDay(b,ts){
     if(s&&bits.indexOf(s)<0)bits.push(s);
   });
   if(!bits.length)return '';
-  return '<div class="d c-clay mt-1">Also on '+esc(bits.join(' and '))+' that day</div>';
+  return '<div class="d c-clay mt-1" data-clash>Also on '+esc(bits.join(' and '))+' that day</div>';
 }
 function conflictIds(){const ids={};conflictsNow().forEach(c=>{if(c.bs)c.bs.forEach(b=>ids[b.id]=1);if(c.a)ids[c.a.id]=1;});return ids;}
 /* auto-suggest: trades on deck at each site with a sub aboard but no future booking */
@@ -18504,6 +18476,9 @@ function bkRenderOverlap(){
   if(!name){box.innerHTML='';return;}
   const start=sv?Date.parse(sv+'T12:00:00'):NaN, end=ev?Date.parse(ev+'T12:00:00'):start;
   const hit=[],soon=[];
+  /* #709: the saved booking's clash is already on the sheet, with See their schedule. New dates that clash say so here. */
+  const was=_bkEdit&&String(_bkEdit.was||'').split('|');
+  const told=!!(was&&was[0]===sv&&(was[1]||was[0])===ev&&document.querySelector('#bkGuest [data-clash]'));
   allBookings().forEach(function(b){
     if(b.subName!==name)return;
     if(_bkEdit&&String(b.id)===String(_bkEdit.bid))return;
@@ -18515,7 +18490,7 @@ function bkRenderOverlap(){
     if(overlap){if(hit.indexOf(line)<0)hit.push(line);}
     else if(b.end>=dayStart(Date.now())-864e5){if(soon.indexOf(line)<0)soon.push(line);}
   });
-  if(!hit.length&&!soon.length){box.innerHTML='';return;}
+  if((!hit.length&&!soon.length)||told){box.innerHTML='';return;}
   if(hit.length){
     const street=(hit[0].split(' \u00b7 ')[0])||'another house';
     box.innerHTML='<div class="row"><div class="row-main"><div class="row-title">Also on '+esc(street)+' that day</div><div class="row-sub">'+esc(name)+' is already booked: '+hit.map(esc).join(' \u00b7 ')+'. Saving this will double-book them unless they have another crew.</div></div><span class="row-aside warn">Double</span></div>';
@@ -18539,8 +18514,8 @@ function bkRenderPacket(){
   const gaps=tradeSpecGaps(p,trade).length;
   const signed=packetSignedBoth(p,trade);
   let why='';
-  if(!ready){const bits=[];if(gaps)bits.push(gaps+' spec'+(gaps===1?'':'s')+' still open');if(!signed)bits.push('not signed off yet');why=bits.join(' \u00b7 ');}
-  box.innerHTML='<div class="row row-tap" onclick="bkOpenPacket()"><div class="row-main"><div class="row-title">Crew link</div><div class="row-sub">'+esc(ready?'Specs complete and signed off':(why||'Review the specs before scheduling'))+'</div></div><span class="row-aside'+(ready?' ok':'')+'">'+(ready?'Ready':'Not signed')+'</span><span class="row-chev">\u203a</span></div>';
+  if(!ready&&gaps)why=gaps+' spec'+(gaps===1?'':'s')+' still open';
+  box.innerHTML='<div class="row row-tap" onclick="bkOpenPacket()"><div class="row-main"><div class="row-title">Crew link</div><div class="row-sub">'+esc(ready?'Specs complete and signed off':(why||'Review the specs before scheduling'))+'</div></div>'+(ready?'<span class="row-aside ok">Ready</span>':(signed?'':'<span class="row-aside">Not signed</span>'))+'<span class="row-chev">\u203a</span></div>';
   try{bkRenderOverlap();}catch(e){}}
 function bkOpenPacket(){
   const pid=document.getElementById('bkSite').value;const trade=bkSelTrade();
@@ -19216,7 +19191,7 @@ function pktAsk(p,tradeId){
   const sb=packetCrewOf(p,tradeId);
   _nyIssues([p]).forEach(function(it){
     if(String(it.pid)!==String(p.id)||it.cross)return;
-    if(it.kind==='Spec still open'||it.kind==='Site not ready')return;
+    if(it.kind==='Spec still open'||it.kind==='Site not ready'||it.crewLink)return;   /* this sheet is the crew link */
     if(it.trade){if(it.trade!==tradeId)return;}
     else{
       const hay=String(it.line||'')+' '+String(it.kind||'');
@@ -20364,8 +20339,8 @@ function gpCalGoogle(remember){
 /* Builder side of the loop: the booking editor shows send + reply state. */
 function _bkBriefHTML(p,b){
   if(!p||!b)return '';
-  const box=function(title,body,act,go){
-    return '<div class="row'+(go?' row-tap':'')+'"'+(go?(' onclick="'+go+'"'):'')+'><div class="row-main"><div class="row-title">'+esc(title)+'</div><div class="row-sub">'+esc(body)+'</div></div>'
+  const box=function(title,body,act,go,clash){
+    return '<div class="row'+(go?' row-tap':'')+'"'+(clash?' data-clash':'')+(go?(' onclick="'+go+'"'):'')+'><div class="row-main"><div class="row-title">'+esc(title)+'</div><div class="row-sub">'+esc(body)+'</div></div>'
       +(act?('<span class="row-aside warn">'+esc(act)+'</span>'):'<span class="row-aside warn">Needs you</span>')
       +(go?'<span class="row-chev">\u203a</span>':'')+'</div>';
   };
@@ -20385,7 +20360,7 @@ function _bkBriefHTML(p,b){
   const dbl=conflictsNow().filter(function(c){return c.kind==='double'&&(c.bs||[]).some(function(x){return String(x.id)===String(b.id);});})[0];
   if(show('double')&&dbl){
     const nm=String(dbl.name||b.subName||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-    return box('Double-booked',_dblWhere(dbl)+'. Overlap '+fmtDue(dbl.day)+'. Move this booking or add a crew.','See their schedule',"openCalCrew('"+nm+"',"+Number(dbl.day||b.start)+")");
+    return box('Double-booked',_dblWhere(dbl)+'. Overlap '+fmtDue(dbl.day)+'. Move this booking or add a crew.','See their schedule',"openCalCrew('"+nm+"',"+Number(dbl.day||b.start)+")",true);
   }
   const also=_alsoOnDay(Object.assign({p:p},b), b.start);
   if(also) return also;

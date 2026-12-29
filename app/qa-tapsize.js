@@ -41,7 +41,8 @@ const TARGETS=[
   {name:'the homeowner: Hide on Upgrades and payments',setup:"document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){dismissScrim(x);});document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});demoRole('client');clientTab='specs';_clientMoneyOpen=false;toggleClientMoney();true",sel:'#clMoney .sec-act',min:1},
   /* S2 (Visual Wave 1, 8/10): the controls the 44px check used to let through. Each first closes the sheets the targets above leave open. */
   {name:'the house desk: the one Back button',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');nyOpenHouse('p1');houseGoDesk('log');true",sel:'#deskBar button',min:1},
-  {name:'the house desk: the switch-house tip, Got it',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');nyOpenHouse('p1');houseGoDesk('log');document.getElementById('swTip').classList.add('show');true",sel:'#swTip button',min:1},
+  /* #709: Add a crew asks name, trade and phone; this opens the rest */
+  {name:'Add a crew: More details',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');openAddSub();true",sel:'#subMoreBtn',min:1},
   {name:'the house progress page: the booking rows',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');nyOpenHouse('p1');houseGoDesk('progress');true",sel:'.stage .meta.st-sched > .cur-p',min:2},
   {name:'the desktop book: Open calendar',setup:CLOSE+"demoRole('builder');showOverview();true",sel:'.ov-wk-nav .full',min:1,viewport:DESKTOP},
   {name:'the desktop Money: the cost chips',setup:CLOSE+"demoRole('builder');showOverview();Data.setActive('p1');openBudget();true",sel:'.bgt-edit',min:3,viewport:DESKTOP},

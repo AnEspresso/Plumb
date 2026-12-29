@@ -22,7 +22,8 @@ const EXTRACT = `window.__f2Money=function(only,bsess){
     state.session=bsess||{role:'builder',name:'You'};state.activeId=p.id;
     r.houseLine=safe(function(){return nums(houseMoneyLine(p));});
     r.money=safe(function(){renderBudget();return nums(document.getElementById('budgetBody').innerHTML);});
-    r.selLedger=safe(function(){_selFilter=null;renderSelections();return nums(document.getElementById('selSummary').innerHTML);});
+    /* every figure on the Selections page outside its list. Before 2.761.0 that was the money summary card; #709 took it away. */
+    r.selLedger=safe(function(){_selFilter=null;renderSelections();var d=document.getElementById('decSelections').cloneNode(true);d.querySelector('#selList').remove();return nums(d.innerHTML);});
     r.selList=safe(function(){return nums(document.getElementById('selList').innerHTML);});
     r.billingCard=safe(function(){return nums(billingCardHTML(p));});
     r.invoices=safe(function(){invMode='list';renderInvoices();return nums(document.getElementById('invBody').innerHTML);});
