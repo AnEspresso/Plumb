@@ -28,7 +28,6 @@ const NORMAL = [
   '#overview .ov-card .ov-hero',
   '#overview .ov-card .ov-hero .hn',
   '#overview .ov-card .ov-hero .hl',
-  '#overview .ov-panel .ny-next-row .row-aside',
   'body.own #houseScrim .pkt-strip.warn::before',
   'body.own #houseScrim .pkt-strip.warn .st',
   'body.own #houseScrim .pkt-open .h',
