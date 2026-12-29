@@ -474,14 +474,6 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .hn-sheet[hidden]{display:none;}
   /* the house home: its own title is the control (name, then the soft disc) */
   #houseTitle .hn-row{justify-content:center;}
-  /* the one-time tip: quiet, short, once */
-  /* S3: the tip sits in the flow under the header, so it pushes the first card down and never covers it */
-  .sw-tip{display:none;flex:0 0 auto;align-self:flex-start;width:max-content;max-width:calc(100% - var(--s-6)*2);margin:0 var(--s-6) var(--s-2);align-items:center;gap:var(--s-2);
-    background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);box-shadow:var(--shadow-lift);padding:var(--s-1) var(--s-1) var(--s-1) var(--s-3);
-    font-size:var(--t-sm);color:var(--ink-2);line-height:1.35;}
-  .sw-tip.show{display:flex;}
-  .sw-tip span{flex:1;min-width:0;}
-  .sw-tip button{flex:none;min-height:48px;min-width:48px;padding:0 var(--s-3);border:0;background:transparent;font-family:inherit;font-size:var(--t-sm);font-weight:700;color:var(--oak-ink);cursor:pointer;}
   /* the picker: the app's own sheet shell. Rows 66px+, the street wraps instead of cutting off, so Extra large text works. */
   .sw-sheet{max-height:92vh;}
   .sw-stay{text-align:center;font-size:var(--t-sm);color:var(--ink-2);margin:calc(var(--s-2)*-1) 0 var(--s-4);line-height:1.35;}
@@ -662,7 +654,7 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .sub-hit.on{display:block;}
   .sub-hit .n{font-size:var(--t-sm);font-weight:700;color:var(--ink);}
   .sub-hit .d{font-size:var(--t-xs);color:var(--ink-3);margin-top:var(--s-1);line-height:1.4;}
-  #subMoreBtn{display:none;width:100%;margin:var(--s-1) 0 var(--s-2);color:var(--ink-3);}
+  #subMoreBtn{display:block;width:100%;margin:var(--s-1) 0 var(--s-2);color:var(--ink-3);}
   .ppl-three{display:flex;flex-direction:column;gap:8px;margin:0 0 var(--s-4);}
   .ppl-three .b1{width:100%;margin:0;}
   .ppl-nav{margin:0 0 var(--s-4);}
@@ -1491,7 +1483,6 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .so-nm{font-size:var(--t-sm);font-weight:600;color:var(--ink);}
   .so-k{font-size:var(--t-xs);color:var(--ink-3);margin-top:var(--s-1);}
   .sel-ledger.tappable{cursor:pointer;}
-  .ldr-hint{font-size:var(--t-xs);font-weight:600;color:var(--oak-ink);text-align:right;margin-top:var(--s-2);}
   .pmodal-tall{max-height:84vh;overflow-y:auto;}
   .ld-sec{font-size:var(--t-xs);font-weight:700;color:var(--ink-3);margin:var(--s-4) 0 var(--s-1);font-family:var(--f-serif);}
   .ld-li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:var(--s-2) 0;border-bottom:1px solid var(--line);}
@@ -1889,7 +1880,6 @@ body.own .hs-split > .hs-home,body.shell .hs-split > .hs-home{border-left-color:
 .item-line>.item-toggle{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;padding:0;}
 .hs-acts{margin:0 0 var(--s-3);}
 .row-acts{margin:0;padding:0 var(--s-4) var(--s-3);}
-.sel-ledger-acts{display:flex;justify-content:flex-end;gap:var(--s-1);margin:0 0 var(--s-1);}
 /* #456 Punch list PR 1: the close-out summary, the trade groups, the row actions and the Field Notes Punch rows */
 .pl-sum{display:flex;gap:var(--s-2);margin:0 0 var(--s-3);}
 .pl-sum[hidden]{display:none;}
@@ -2580,8 +2570,6 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
 #overview .ov-panel .row-title{font-size:var(--t-lg);font-weight:700;line-height:1.25;}
 #overview .ov-panel .row-sub{font-size:var(--t-md);color:var(--ink-2);line-height:1.35;margin-top:3px;}
 #overview .ov-panel .row-aside{font-size:var(--t-lg);font-weight:700;white-space:nowrap;}
-#overview .ov-panel .ny-next-row .row-sub.ny-next-site{color:var(--ink);font-weight:600;}
-#overview .ov-panel .ny-next-row .row-aside{font-size:var(--t-sm);color:var(--attn);}
 #overview .ov-panel .ny-home-row{align-items:flex-start;}
 #overview .ov-panel .td-soon{gap:12px;padding:14px 16px;min-height:64px;}
 #overview .ov-panel .empty{padding:20px 16px;}
@@ -2937,7 +2925,6 @@ body.own .sel-ledger .lpay{display:inline-flex;align-items:center;min-height:48p
 body.own .sel-ledger .lr{font-size:var(--t-md);padding:6px 0;}
 body.own .sel-ledger .lr b{font-weight:700;}
 body.own .sel-ledger .lr.out b{font-weight:600;}
-body.own .ldr-hint{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-height:48px;margin-top:0;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
 body.own #selList .sel-room{font-family:var(--f-serif);font-size:var(--t-xl);font-weight:600;letter-spacing:-.01em;color:var(--ink);margin:18px 0 8px;}
 body.own #selList .sel-row{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:12px 12px 12px 16px;margin:0 0 10px;gap:8px;}
 body.own.on-house-desk .sel-row .it,body.own #selList .sel-row .it{font-family:var(--f-sans);font-size:var(--t-lg);font-weight:700;letter-spacing:0;line-height:1.25;}

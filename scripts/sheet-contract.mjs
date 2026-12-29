@@ -25,8 +25,9 @@ const SURFACES = [
   { id: "people-team", run: "try{appMode=function(){return 'real';};openPeopleMode('team');}catch(e){}" },
   { id: "people-invite", run: "try{appMode=function(){return 'real';};openPeopleMode('invite');}catch(e){}" },
   { id: "people-subs", run: "try{appMode=function(){return 'real';};openPeopleMode('subs');}catch(e){}" },
-  { id: "add-sub", run: "try{openAddSub();}catch(e){}" },
-  { id: "settings", run: "try{openSettings();}catch(e){}" },
+  /* #709: name, trade and phone; the other six boxes wait under More details */
+  { id: "add-sub", run: "try{openAddSub();}catch(e){}", off: ["#subContact", "#subEmail", "#subAddress", "#subWebsite", "#subLicense", "#subNotes"] },
+  { id: "settings", run: "try{openSettings();}catch(e){}", off: ["#settingsBody [onclick*=\"openSetup()\"]"] },
   { id: "notifications", run: "try{openNotifyCenter();}catch(e){}" },
   { id: "invoices", run: "try{openInvoices();}catch(e){}" },
   { id: "new-house", run: "try{openNewSite();}catch(e){}" },
@@ -36,9 +37,11 @@ const SURFACES = [
   { id: "booking", host: "bkScrim", black: "Save", run: BOOKING },
   { id: "date-picker", host: "bkScrim", black: "Use these dates", run: BOOKING + "bkCalToggle();" },
   { id: "date-change", host: "bkScrim", black: "Confirm these dates", run: "demoRole('builder');showOverview();var p=state.projects.find(function(x){return (x.bookings||[]).some(_pkChangeOpen);});openCal();openBk(p.id+'|'+p.bookings.find(_pkChangeOpen).id,'change');" },
-  { id: "invoice", host: "infoScrim", run: "demoRole('builder');showOverview();Data.setActive('p2');openInvoiceDetail('p2','inv_p2_1','builder');" },
+  /* #709: opened from a house, the way out of an invoice is one Back button, with no Cancel and no house button */
+  { id: "invoice", host: "infoScrim", foot: ["Back"], off: ["#infoScrim .pay-cancel", "#infoScrim .hs-home", "#infoBody [onclick=\"closeInvoices()\"]"], run: "demoRole('builder');showOverview();nyOpenHouse('p2');Data.setActive('p2');openInvoiceDetail('p2','inv_p2_1','builder');" },
+  { id: "invoice-payments", host: "invScrim", off: ["#invBody [onclick=\"closeInvoices()\"]"], run: "demoRole('builder');showOverview();Data.setActive('p2');openInvoices();invSeg('payments');" },
   /* #705: the invoice a builder writes and sends, with an item the homeowner has not approved ticked */
-  { id: "invoice-new", host: "invScrim", title: "Invoice for 288 Calderwood Ln", black: "Send invoice", run: "demoRole('builder');showOverview();Data.setActive('p2');moneyNewInvoice();invTogglePick(10);" },
+  { id: "invoice-new", host: "invScrim", title: "Invoice for 288 Calderwood Ln", black: "Send invoice", foot: ["Back"], off: ["#invScrim .hs-home", "#invBody [onclick^=\"_invDraft=null\"]"], run: "demoRole('builder');showOverview();nyOpenHouse('p2');houseGoMoney();moneyNewInvoice();document.getElementById('budgetScrim').classList.remove('show');invTogglePick(10);" },
   /* #704: the page a homeowner lands on from the invite text. `url` opens on a phone of its own, with nothing saved. `off` must not be on screen. */
   { id: "homeowner-invite", url: "/index.html?invite=PB-CONTRACT23&r=client", host: "login", black: "Agree and create account", off: ["#laToggle", "#laInviteRow", "#laMoreBtn", "#laMore", "#loginInstall", "#invBar button"] },
 ];
@@ -145,8 +148,9 @@ for (const s of SURFACES) {
   if (s.host && c.host !== s.host) bits.push("did not open: " + c.host);
   if (s.title && c.title !== s.title) bits.push("title: " + c.title);
   if (s.black && !(c.blacks && c.blacks.indexOf(s.black) >= 0)) bits.push("no black " + s.black);
+  if (s.foot && (c.foot || []).join("|") !== s.foot.join("|")) bits.push("footer reads " + (c.foot || []).join("|"));
   const back = await at.evaluate((off) => off.filter((q) => [...document.querySelectorAll(q)].some((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden")), s.off || []);
-  if (back.length) bits.push("builder controls: " + back.join(" | "));
+  if (back.length) bits.push("controls that should be gone: " + back.join(" | "));
   note(s.id, bits.length === 0, bits.join("; ") || ((c.title || s.id) + " · blacks " + (c.blacks || []).join("|") + " · footer " + (c.foot || []).join("|")));
   if (s.url) await at.close();
 }
