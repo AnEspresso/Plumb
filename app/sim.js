@@ -12161,6 +12161,7 @@ await (async function(){
     ['budget line, its name changed','l1',cell('label','Fixtures and trim'),'r.budget=4250;',s=>s.budget===4250&&s.label==='Plumbing fixtures',/^Your version: Budget line · Fixtures and trim · Budget \$4,000\.00/],
     ['budget line, its trade taken off','l1',cell('trade',''),'r.budget=4250;',s=>s.budget===4250&&s.trade==='plumb',/ · No trade tag · /],
     ['logged cost','c1',cost('c1',{caAmount:'1350',caNote:'2 loads'}),'r.amount=1275;',s=>s.amount===1275&&!s.note,/^Your version: Payment · Acme Lumber · \$1,350\.00 · Feb 25 · Budget line Plumbing fixtures · 2 loads$/],
+    ['logged cost toward a contract','c1',cost('c1',{caAmount:'1350',caToward:'k1'}),'r.amount=1275;',s=>s.amount===1275&&!s.toward,/^Your version: Payment · Clearwater Plumbing · \$1,350\.00 · Feb 25 · Budget line Plumbing fixtures · Toward contract · Clearwater Plumbing$/],
     ['contract','k1',cost('k1',{caAmount:'3300'}),"r.payee='Edge Plumbing';",s=>s.amount===3000&&s.payee==='Edge Plumbing',/^Your version: Contract · Clearwater Plumbing · \$3,300\.00 · Feb 21 · Budget line Plumbing fixtures$/],
     ['contract, a change added to it','k1',`(function(){openCostActual('k1');${fill({caAddAmt:'500',caAddNote:'Extra shower'})}caAddSave();closeCostActual();return true;})()`,'r.amount=3100;',s=>s.amount===3100&&!s.adds,
       /^Your version: Contract · Clearwater Plumbing · \$3,000\.00 · Contract changes \$500\.00 Extra shower · /]];

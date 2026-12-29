@@ -9874,7 +9874,7 @@ function costKeepCap(p,r,o){const b=[costKeepName(r)],set=v=>v!=null&&v!=='',row
     else if(o&&o.kind!=='spent'&&(o.adds||[]).length)b.push('No contract changes');
     b.push(keepDay(r.t));
     say('lineId',v=>['Budget line',String(row('costs',v).label||'').trim()].filter(Boolean).join(' '),'Not assigned to a line');
-    say('toward',v=>'Toward '+(row('costs',v).payee||'contract'),'Not tied to a contract');
+    say('toward',v=>['Toward contract',String(row('costs',v).payee||'').trim()].filter(Boolean).join(' \u00b7 '),'Not tied to a contract');
     say('note',v=>String(v).trim(),'No note');}
   return b.map(x=>String(x).trim()).filter(Boolean).join(' \u00b7 ');}
 /* What a cost record says, as a fingerprint: the same for two copies that differ only in form (their cents twins, QuickBooks' mark,
