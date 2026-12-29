@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.761.0 - The last plain words and calmer colors';
+const SIM_VERSION='2.763.0 - The finished house question waits';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1141,14 +1141,8 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
    t('2.539.0 house page ('+nm+'): a swipe in the middle is left to the page scroller, at the edge too (bounce)', o.mid===false&&o.edge===false&&(d==='cal'||(o.top===false&&o.after===false&&o.short===true)),JSON.stringify(o));
    t('2.539.0 house page ('+nm+'): House goes back to the house sheet and the house page mode ends', o.back===true&&o.deskOff===true,JSON.stringify(o));}
   t('2.539.0 house pages: the page guard is off after House, and the builder shell header is left alone again', r._pageOff===false&&r._shellHeader===false,JSON.stringify([r._pageOff,r._shellHeader]));}
- /* #408 engines: the switch tip moved out of the header into the flow under it (#392), and the house page guard still only knew header, main
-    and the House bar, so a swipe on Got it moved the page behind. The tip is part of the house page column: a swipe on it is cancelled. */
- {const r=$("(function(){window._shut();_houseResume=null;var o={};var pid=String(state.projects[0].id);nyOpenHouse(pid);document.querySelector('#houseScrim [data-door=\"permits\"]').click();SheetLock.sync();"
-   +"var tip=document.getElementById('swTip');tip.classList.add('show');o.desk=document.body.classList.contains('on-house-desk');o.outside=!tip.closest('header,main,#deskBar');"
-   +"o.btn=window._sw(tip.querySelector('button'),300,120,300,320);o.words=window._sw(tip.querySelector('span'),100,120,100,320);o.box=window._sw(tip,100,120,100,320);"
-   +"tip.classList.remove('show');backToHouse();document.getElementById('houseScrim').classList.remove('show');exitHouseDesk();SheetLock.sync();o.off=window._sw(tip,100,120,100,320);return o;})()");
-  t('#408 house page: the switch tip sits outside the header and the page, and a swipe on Got it, its words or the tip itself is cancelled (the page behind cannot move)', r.desk===true&&r.outside===true&&r.btn===true&&r.words===true&&r.box===true,JSON.stringify(r));
-  t('#408 house page: off the house page the guard leaves the tip alone', r.off===false,JSON.stringify(r));}
+ /* #408 engines: a swipe on the switch tip moved the page behind. #709 took the tip away, so there is nothing left there to swipe on. */
+ t('#408/#709 house page: there is no switch tip for a swipe to start on', $("!document.getElementById('swTip')")===true&&SRC.indexOf('sw-tip')<0);
 
  /* ── 2.540.0: House comes back to the exact spot on the house sheet; Schedule is one title and one tab row ── */
  {$("(function(){window._shut();_houseResume=null;try{exitHouseDesk();}catch(e){}window._h5={};var o=window._h5;var pid=String(state.projects[0].id);o.pid=pid;"
@@ -2156,7 +2150,7 @@ t('#678 a Field Note is filed to a crew inside the note or on the saved note, ne
 t('sub hat is not overwritten', SRC.indexOf("have==='sub'")>=0&&SRC.indexOf('function applyLiveRole')>=0);
 t('new walkthrough is five spots', SRC.indexOf("Glad you")>=0&&SRC.indexOf('function startTeamTour')>=0&&SRC.indexOf('function tourPlayCues')>=0);
 t('walk is QA-only', SRC.indexOf('function walkAllowed')>=0&&SRC.indexOf('if(!walkAllowed())return')>=0);
-t('onboard is company then houses', SRC.indexOf('function openOnboard')>=0&&SRC.indexOf('function afterHouseAdded')>=0&&SRC.indexOf('Add another house')>=0);
+t('onboard is company then houses', SRC.indexOf('function openOnboard')>=0&&SRC.indexOf('function afterHouseAdded')>=0&&$("String(onboardCompanyNext)").indexOf('openNewSite()')>=0);
 t('McCarver lookup is HVAC not excav', $("guessTrade('McCarver Mechanical Heating & Cooling')")==='hvac');
 t('after a sub hit Save is next', SRC.indexOf('function subAfterHit')>=0&&SRC.indexOf('function fillSubSpec')>=0&&SRC.indexOf('id="subHit"')>=0);
 t('trade picker starts empty not excav', SRC.indexOf('function fillSubSpec')>=0&&SRC.indexOf('<option value="">Trade</option>')>=0);
@@ -2170,7 +2164,7 @@ t('Company opens People', SRC.indexOf("SET_GEAR_ROW('People'")>=0&&SRC.split('fu
 t('Settings has no Homeowners row', SRC.split('function renderSettings')[1].split('function openEditSites')[0].indexOf("SET_GEAR_ROW('Homeowners'")<0);
 t('Send a test is dashed', SRC.indexOf("onclick=\"pushTest()\">Send a test")>=0&&SRC.split("onclick=\"pushTest()\">Send a test")[0].slice(-60).indexOf('add-sub-btn')>=0);
 t('info sheet footer says Done (#422 N2), in a house it says Back', SRC.split('function showInfo')[1].split('function closeInfo')[0].indexOf("'Back':'Done'")>=0);
-t('invoice compose hides Done', SRC.split('function renderInvoices')[1].slice(0,900).indexOf("foot.style.display='none'")>=0);
+t('invoice compose says Back, never Done (#709)', SRC.split('function invFoot')[1].slice(0,600).indexOf("sp.textContent=writing?'Back':'Done'")>=0);
 t('Field Notes chips start outline', SRC.split('function openFieldNote')[1].split('function openSheet')[0].indexOf("class=\"chip\"+")>=0||SRC.split('function openFieldNote')[1].split('function openSheet')[0].indexOf("class=\"chip\"")>=0);
 t('Scan and Website are dashed', SRC.indexOf('.qf-btn')>=0&&SRC.split('.qf-btn{')[1].split('}')[0].indexOf('dashed')>=0);
 t('desk home shows the month', SRC.indexOf('function ovDesk')>=0&&SRC.indexOf('body.classList.toggle(\'ov-desk\'')>=0&&SRC.indexOf('function renderOvWeek')>=0);
@@ -2740,7 +2734,7 @@ t('historical payee opens preselected in the picker', $("document.getElementById
 $('closeCostActual()');
 
 S('billing compose modernized');
-$('openBilling()');
+$('openInvoices()');
 $("invMode='compose';_invDraft={title:_invDefaultTitle(),due:'',picks:{},exLabel:'',exAmount:'',editId:null};renderInvoices()");
 t('new invoices arrive pre-titled with the month', String($("_invDraft.title")).indexOf('Selections')===0);
 t('due is a real date field', $("document.getElementById('invDue').type")==='date');
@@ -3455,7 +3449,7 @@ t('never-signed packet cannot be marked Installed', $("(function(){state.session
 t('changing a required spec drops packet signatures', $("(function(){state.session={role:'builder',name:'You'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');if(!packetSignedBoth(p,'windows'))return false;const s=(p.selections||[]).find(x=>x.cat==='Windows');if(!s)return false;const holdSO=JSON.stringify((p.packetSignoff||{}).windows||{});const holdSpec=JSON.stringify(s.spec||{});const holdOp=(s.spec&&s.spec.operation)||'';s.spec=Object.assign({},s.spec||{},{operation:'Changed casement'});invalidatePacketSignaturesForCat(p,'Windows');const dropped=!packetSignedBoth(p,'windows')&&packetIsStale(p,'windows');s.spec=JSON.parse(holdSpec);p.packetSignoff=p.packetSignoff||{};p.packetSignoff.windows=JSON.parse(holdSO);p.packetStale=p.packetStale||{};p.packetStale.windows=false;p.packetSpecAt=p.packetSpecAt||{};delete p.packetSpecAt.windows;return dropped;})()")===true);
 t('snapshot carries signed and stale', $("(function(){const p=state.projects.find(x=>x.id==='p2');const b=(p.bookings||[])[0]||{id:'sim',trade:'windows',subName:'x',start:Date.now(),end:Date.now()};const snap=packetSnapshot(p,Object.assign({trade:'windows'},b));return 'stale' in snap&&'signed' in snap&&'work' in snap;})()")===true);
 t('in-app guest packet shows stale copy', SRC.indexOf('Specs on this page are current')>=0);
-t('home features the next packet and keeps capture', SRC.indexOf('Next crew link')>=0&&SRC.indexOf('function nextPacketDecision')>=0&&$("String(renderToday)").indexOf('ov-field')>=0&&$("String(renderToday)").indexOf('openLogPick')>=0);
+t('home puts the next crew link step in Needs you and keeps capture', SRC.indexOf('Next crew link</h2>')<0&&$("String(_nyIssues)").indexOf('nextCrewLinkStep()')>=0&&$("String(renderToday)").indexOf('ov-field')>=0&&$("String(renderToday)").indexOf('openLogPick')>=0);
 t('packet shows changes since previous approval', SRC.indexOf('Changes since previous approval')>=0&&SRC.indexOf('function packetSpecDiffHTML')>=0);
 t('moving a booking date does not drop packet signatures', $("(function(){state.session={role:'builder',name:'You'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');if(!packetSignedBoth(p,'windows'))return false;p.packetSpecAt=p.packetSpecAt||{};p.packetSpecAt.windows=tradeSpecFingerprint(p,'windows');const b=(p.bookings||[]).find(x=>x.trade==='windows')||(p.bookings||[])[0];if(!b)return false;const hold=b.start;b.start=hold+864e5;invalidatePacketSignaturesForCat(p,'Windows');const ok=packetSignedBoth(p,'windows')&&!packetIsStale(p,'windows');b.start=hold;return ok;})()")===true);
 t('packet spec diff names a required field change', $("(function(){state.session={role:'builder',name:'You'};state.activeId='p2';const p=state.projects.find(x=>x.id==='p2');const s=(p.selections||[]).find(x=>x.cat==='Windows');if(!s)return false;const hold=JSON.stringify(s.spec||{});p.packetPrevSpec=p.packetPrevSpec||{};p.packetPrevSpec.windows=tradeSpecFingerprint(p,'windows');s.spec=Object.assign({},s.spec||{},{operation:'Changed casement'});const d=packetSpecDiff(p,'windows');s.spec=JSON.parse(hold);return d.some(function(c){return String(c.after).indexOf('Changed casement')>=0||String(c.field).toLowerCase().indexOf('operation')>=0;});})()")===true);
@@ -4065,7 +4059,7 @@ t('Coming up rows still open a booking', $("String(comingUpRow)").indexOf('openB
    The phone (here 390) keeps the sticky bar and Coming up in the list with its Calendar link. At 900+ the
    bar is gone and a compact one-line Add a field note sits in the header left of the briefcase (same
    openLogPick). On the desktop split the month drops its spare row and Coming up (all of the next 7 days,
-   same rows, no Calendar link) sits under it; the right column keeps Next packet and Needs you. */
+   same rows, no Calendar link) sits under it; the right column keeps Needs you. */
 t('desktop home: the header button is in the markup, hidden, left of the briefcase', SRC.indexOf('<div class="hdr-actions"><button type="button" class="ov-fhdr" id="ovFieldHdr" hidden onclick="event.stopPropagation();openLogPick()"')>=0);
 $('showOverview()');$('renderToday()');
 t('desktop home: phone keeps the bar, header button hidden and not an .ov-field', $("(function(){var h=document.getElementById('ovFieldHdr');var c=document.getElementById('ovCapture');return h.hidden&&!h.classList.contains('ov-field')&&h.innerHTML===''&&!c.hidden&&!!c.querySelector('.ov-field');})()")===true);
@@ -4102,9 +4096,9 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const A=SRC.split('2.544.0 Owner home, Refined Paper (Direction A)')[1]||'';
   const AB=A.split('2.546.0 Look-and-feel PR 1')[0].split('</style>')[0].replace(/\s+/g,' ');
   const toks=n=>{const m=AB.match(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\{([^}]*)\\}'));return m?m[1]:'';};
-  t('2.544.0 home: Next packet, Needs you and Coming up are white panels in the list', $("(function(){var n=document.querySelectorAll('.ov-list .ov-panel:not(.ov-card)');return n.length>=3&&!!document.querySelector('#ovToday .ov-panel .ny-next-row')&&!!document.querySelector('#ovToday .ov-panel .ny-home-row')&&!!document.querySelector('#ovSoon .ov-panel.ov-coming .td-soon');})()")===true);
-  t('2.544.0 home: Next packet title is the trade, the street sits on the next line with no middle dot, same words', $("(function(){var r=document.querySelector('#ovToday .ny-next-row');if(!r)return false;var t=r.querySelector('.row-title').textContent,s=r.querySelector('.ny-next-site').textContent;return t.indexOf('\\u00b7')<0&&s.length>0&&/Details needed|Approval needed|Needs sign-off|Homeowner decision|Verify this work|Crew to confirm/.test(r.textContent);})()")===true);
-  t('2.544.0 home: every section title and action keeps its words', (function(){const h=$("document.getElementById('ovToday').innerHTML+document.getElementById('ovSoon').innerHTML");return h.indexOf('<h2>Next crew link</h2>')>=0&&h.indexOf('<h2>Needs you</h2>')>=0&&h.indexOf('<h2>Coming up</h2>')>=0&&/>All \d+<\/button>/.test(h)&&h.indexOf('>Schedule</button>')>=0&&$("document.getElementById('ovBuildsHd').textContent")==='Your houses'&&SRC.indexOf('onclick="openNewSite()">Add a house</button>')>=0;})());
+  t('2.544.0 home: Needs you and Coming up are white panels in the list', $("(function(){var n=document.querySelectorAll('.ov-list .ov-panel:not(.ov-card)');return n.length>=2&&!!document.querySelector('#ovToday .ov-panel .ny-home-row')&&!!document.querySelector('#ovSoon .ov-panel.ov-coming .td-soon');})()")===true);
+  t('2.544.0 home: the next crew link step is in Needs you, as its own row naming the trade or on the row that trade already has', $("(function(){var n=nextPacketDecision(liveProjects());if(!n)return false;var rows=nyBook(liveProjects()).filter(function(x){return String(x.pid)===String(n.p.id);});return rows.some(function(x){return x.crewLink?x.line===specLabel(n.t)+' \\u00b7 '+n.detail:x.trade===n.t;});})()")===true);
+  t('2.544.0 home: every section title and action keeps its words', (function(){const h=$("document.getElementById('ovToday').innerHTML+document.getElementById('ovSoon').innerHTML");return h.indexOf('<h2>Needs you</h2>')>=0&&h.indexOf('<h2>Coming up</h2>')>=0&&/>All \d+<\/button>/.test(h)&&h.indexOf('>Schedule</button>')>=0&&$("document.getElementById('ovBuildsHd').textContent")==='Your houses'&&SRC.indexOf('onclick="openNewSite()">Add a house</button>')>=0;})());
   t('2.544.0 home: Find a street and Edit share one wrapper with the sort row, in that order', $("(function(){var w=document.querySelector('.ov-hbar');if(!w)return false;var s=w.querySelector('#ovSearch'),e=w.querySelector('.ov-editbtn'),r=w.querySelector('#ovSortRow');return !!s&&!!e&&!!r&&e.textContent.trim()==='Edit'&&s.placeholder==='Find a street'&&(s.compareDocumentPosition(r)&4)>0;})()")===true);
   t('2.544.0 home: the sort row is a full-width three-way control, selected = filled, same labels', /#ovSortRow \.ov-sortpills\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1\.5fr\) minmax\(0,\.8fr\)/.test(AB)&&/#ovSortRow \.ov-sortpill\.on\{background:var\(--ink\)/.test(AB)&&$("(function(){renderOvSortRow();return [].map.call(document.querySelectorAll('#ovSortRow .ov-sortpill'),function(b){return b.textContent;}).join('|');})()")==='Needs you|Recent decisions|A\u2013Z');
   t('2.544.0 home: Company and Settings are 70x56 tiles with 22px icons and 14px-token labels', /\.hdr-actions \.ov-logout\{height:56px;min-width:70px/.test(AB)&&/\.hdr-actions \.ov-logout svg\{display:block;width:22px;height:22px/.test(AB)&&$("(function(){return [].map.call(document.querySelectorAll('.ov-head .hb-word'),function(e){return e.textContent;}).join('|');})()")==='Company|Settings');
@@ -4239,7 +4233,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
 /* ── 2.548.0 Agency copy follow-up (word for word) ── */
 {
   t('2.548.0 Add a crew: the button next to Save is Cancel (dismiss handler unchanged); the crew-detail Done stays', /dismissParent\(this\)">Cancel<\/button><button class="btn btn-primary" id="subSaveBtn" onclick="saveSub\(\)">Save<\/button>/.test(SRC)&&SRC.indexOf('dismissParent(this)">Done</button><button class="btn btn-primary" id="subSaveBtn"')<0);
-  t('2.548.0 showInfo takes a footer label; Notifications says Done and I have an invite code says Cancel; default footers untouched', /function showInfo\(title,bodyHTML,own,footLabel\)/.test(SRC)&&/const label=footLabel\|\|\(\(fromH\|\|\(typeof houseNavCtx==='function'&&houseNavCtx\(\)\)\)\?'Back':'Done'\);/.test(SRC)&&/A test dings this phone\.<\/p>',false,'Done'\);\}/.test(SRC)&&/onclick="joinCodeSubmit\(\)">Join<\/button>',false,'Cancel'\);/.test(SRC));
+  t('2.548.0 showInfo takes a footer label; Notifications says Done and I have an invite code says Cancel; default footers untouched', /function showInfo\(title,bodyHTML,own,footLabel,backOnly\)/.test(SRC)&&/const label=footLabel\|\|\(\(fromH\|\|\(typeof houseNavCtx==='function'&&houseNavCtx\(\)\)\)\?'Back':'Done'\);/.test(SRC)&&/A test dings this phone\.<\/p>',false,'Done'\);\}/.test(SRC)&&/onclick="joinCodeSubmit\(\)">Join<\/button>',false,'Cancel'\);/.test(SRC));
   t('2.548.0 setup wizard says People, not People & invites, and nothing else in those lines changed', SRC.indexOf('<b>People</b>')>=0&&SRC.indexOf("run it any time from People');")>=0&&SRC.indexOf('Change any of this later: People \\u2192 Run first-time setup again.')>=0&&SRC.indexOf('People &amp; invites')<0&&SRC.indexOf('from People & invites')<0&&SRC.indexOf('later: People & invites')<0);
   t('2.548.0 selection templates: Agency paragraph once under Build style, the Install spec sheets copy is gone', SRC.split('Pick a style and every sheet asks the right questions for it. Or tap Build your own to pick each question yourself, for any trade, and save it as a template with its own name.').length===2&&SRC.indexOf('The three presets shape every sheet automatically')<0&&SRC.indexOf('What SitePlumb asks per trade before install')<0&&SRC.indexOf('A custom template is active \u2014 edit it above to change its questions.')<0&&SRC.indexOf('<h2>Install spec sheets</h2>')>=0);
   t('2.548.0 Decisions chips read All / Dates / Answers / Decisions; the tab ids are unchanged', /return \['all','Date change','Answer','Decision'\];/.test(SRC)&&/'Answer':'Answers',\s*'Decision':'Decisions'/.test(SRC)&&/'Date change':'Dates'/.test(SRC));
@@ -4260,7 +4254,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.547.0 daily log (kept in 2.552.0): the log is white panels with firm rules, Who was here today is still the prompt', /body\.own \.lgb\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.shell \.lgb\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(SRC)&&SRC.indexOf('Who was here today')>=0);
   t('2.547.0 permits: names, the status select, remove and the timeline steps are 48px taps; the town card and each permit are white panels', /body\.own #buildPermits \.permit-row \.pn\{min-height:48px/.test(OB)&&/body\.own #buildPermits \.permit-row \.ss-trigger\{min-height:48px;height:48px/.test(OB)&&/body\.own #buildPermits \.permit-row \.rm\{[^}]*width:48px;height:48px/.test(OB)&&/body\.own \.tl\.permit-tl \.tstep\{min-height:48px/.test(OB)&&/body\.own #juris \.juris-card\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&SRC.indexOf('onclick="removePermit(${idx})"')>=0&&SRC.indexOf('Add permit')>=0);
   t('2.547.0 progress: Reorder stages, the trades calendar row, stage headers, inspection pills and the stage buttons are 48px taps with 12px corners', /body\.own \.reorder-toggle \.ro-link\{[^}]*min-height:48px;[^}]*border-radius:12px/.test(OB)&&/body\.own \.cal-door\{min-height:56px/.test(OB)&&/body\.own \.stage \.sh\{min-height:48px/.test(OB)&&/body\.own \.stage \.insp\{min-height:48px/.test(OB)&&/body\.own \.st-btn\{min-height:48px;border-radius:12px/.test(OB)&&SRC.indexOf('Reorder stages')>=0&&SRC.indexOf('Schedule for this house')>=0);
-  t('2.547.0 selections: counters, instructions, the ledger and each selection are white panels; steps, spec chip, approval chip and remove are 48px taps', /body\.own \.sel-counts \.sc,body\.own \.sel-todo \.sc\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own \.sel-ledger\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #selList \.sel-row \.sel-rm\{[^}]*width:48px;height:48px/.test(OB)&&/body\.own \.spec-chip,body\.own \.approve-ro\{[^}]*min-height:48px/.test(OB)&&/body\.own #selList \.sel-row \.tl \.tstep\{min-height:56px/.test(OB)&&SRC.indexOf('Tap for itemized breakdown')>=0&&SRC.indexOf(' Spec ready')>=0&&SRC.indexOf(' Approved')>=0);
+  t('2.547.0 selections: counters, instructions, the ledger and each selection are white panels; steps, spec chip, approval chip and remove are 48px taps', /body\.own \.sel-counts \.sc,body\.own \.sel-todo \.sc\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own \.sel-ledger\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #selList \.sel-row \.sel-rm\{[^}]*width:48px;height:48px/.test(OB)&&/body\.own \.spec-chip,body\.own \.approve-ro\{[^}]*min-height:48px/.test(OB)&&/body\.own #selList \.sel-row \.tl \.tstep\{min-height:56px/.test(OB)&&SRC.indexOf(' Spec ready')>=0&&SRC.indexOf(' Approved')>=0);
   t('2.547.0 all houses / edit houses / add a house: joined 48px filter track, white row cards, 48px 12px buttons, white 48px fields, same words', /body\.own #pkLogTabs\{display:flex;flex-wrap:wrap;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);border-radius:12px/.test(OB)&&/body\.own #pkLogBody \.pkt-or,body\.own #pkLogBody \.pkt-sel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #esBody \.es-card\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #esBody \.es-acts \.btn\{height:48px;min-height:48px/.test(OB)&&/body\.own #newSiteScrim input\{background:#fff;border:1\.5px solid var\(--ov-edge\);border-radius:12px;min-height:48px/.test(OB)&&SRC.indexOf('<h4>Edit houses</h4>')>=0&&SRC.indexOf('Add a house</h4>')>=0&&SRC.indexOf("ttl.textContent=p?(p.street||p.name||'This house'):'All houses'")>=0);
   t('2.547.0 icon sweep: the line check, arrow and chevron icons exist (1.8 stroke, current colour) and replace the text glyphs on owner buttons and rows', /check:'<svg class="ic-ck"[^']*stroke="currentColor" stroke-width="1\.8"/.test(SRC)&&/arrow:'<svg class="ic-ar"[^']*stroke-width="1\.8"/.test(SRC)&&/chev:'<svg class="ic-cv"[^']*stroke-width="1\.8"/.test(SRC)&&SRC.indexOf('Suggest crews anyway ${ICON.arrow}')>=0&&SRC.indexOf('Open portal ${ICON.out}')>=0&&SRC.indexOf('How to forward emails ${ICON.arrow}')>=0&&SRC.indexOf("'Notify '+ICON.arrow")>=0&&SRC.indexOf('Notify →')<0&&SRC.indexOf('Suggest crews anyway \\u2192')<0);
   t('2.547.0 other owner sheets: the other segmented controls join the track, bare bar buttons take 12px corners, fields are 48px', /body\.own \.bgt-seg,body\.own \.seg3,body\.own \.seg-type\{display:flex;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);[^}]*border-radius:12px/.test(OB)&&/body\.own \.action-bar \.b1,body\.own \.leave-bar \.b1\{min-height:48px;border-radius:12px/.test(OB)&&/body\.own \.sheet-scrim input:not\(\[type=checkbox\]\)[^{]*\{min-height:48px;\}/.test(OB));
@@ -4409,7 +4403,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
     try{
       bookingConflicts=function(){return [];};
       var live=keepL();var m=live.find(function(p){return /92 Maple/.test(p.street||'');});
-      var cl=[0,1,2].map(function(i){var c=JSON.parse(JSON.stringify(m));c.id='fx'+i;c.street=(100+i)+' Fixture St';return c;});
+      var cl=[0,1,2].map(function(i){var c=JSON.parse(JSON.stringify(m));c.id='fx'+i;c.street=(100+i)+' Fixture St';c.selections=[];return c;});
       liveProjects=function(){return cl;};
       var needs=needsYouItems(cl);var book=nyBook(cl);var kinds=book.map(function(x){return x.kind;});
       return {top:needs[0]&&needs[0].title,needs:needs.length,kinds:kinds,sum:cl.reduce(function(a,p){return a+nyForHouse(p).length;},0),
@@ -4695,7 +4689,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
   t('2.554.0 bug: sheets are sized to the visible screen (dvh; since 2.572.0 also capped below the status-bar edge), so the body scrolls on iPhone Safari and with Extra large text',/@supports \(height:1dvh\)\{\s*\.pmodal\{max-height:min\(88dvh,var\(--sheet-room\)\);\}\s*\.sheet\{max-height:min\(92dvh,var\(--sheet-room\)\);\}\s*\.sw-sheet\{max-height:min\(92dvh,var\(--sheet-room\)\);\}\s*#houseScrim \.pmodal\{max-height:min\(88dvh,var\(--sheet-room\)\);\}/.test(SRC)&&SRC.indexOf('del.style.display=\'\';del.classList.remove(\'hide\')')>=0);
   t('2.554.0 card: house Still open and Homeowner cards hold no buttons or links (Answer, OK the new dates and Call sit under them)',NAV.house.nested===0,J(NAV.house));
   t('2.554.0 card: the day sheet invite line only reads; Share code and Invite are buttons in Edit booking',$("String(bkInviteLine)").indexOf('onclick')<0&&$("String(bkRenderInvite)").indexOf('shareInvite')>=0&&$("String(bkRenderInvite)").indexOf('Invite to SitePlumb')>=0&&SRC.indexOf('<div id="bkInvite"></div>')>=0);
-  t('2.554.0 card: Crews, Documents, Open items and the Selections ledger keep the extra action outside the card',$("String(renderIssues)").indexOf('class=\"item-line\"')>=0&&$("String(renderIssues)").indexOf('stopPropagation')<0&&SRC.indexOf('<div class="sel-ledger-acts"><button class="lpay btn btn-quiet" onclick="openInvoices()">Invoices</button>')>=0&&SRC.indexOf('event.stopPropagation();openDocAudMenu(')<0&&SRC.indexOf('closeSubDetail();openPacket(')<0);
+  t('2.554.0 card: Crews, Documents and Open items keep the extra action outside the card, and Money holds the invoices (#709)',$("String(renderIssues)").indexOf('class=\"item-line\"')>=0&&$("String(renderIssues)").indexOf('stopPropagation')<0&&SRC.indexOf('sel-ledger-acts')<0&&$("String(moneyBillHTML)").indexOf('onclick="openInvoices()"')>=0&&SRC.indexOf('event.stopPropagation();openDocAudMenu(')<0&&SRC.indexOf('closeSubDetail();openPacket(')<0);
   /* ════ 2.562.0 Free crews search box (Peter 12/5): it carried the hide class and the code only set style.display='', so it never showed ════
      Guard 1 plays it: more than six free crews → the box is on screen (no hide class, not display:none), typing narrows the list, clearing brings it back, six or fewer → hidden.
      Guard 2 is the lever: no element that starts hidden by the hide class may be shown by style.display='' (an empty inline value cannot beat a class). */
@@ -6262,7 +6256,7 @@ S('money-words');
   /* every swap: new words in, old words out */
   const IN=["'Paid\\u00a0'","' of\\u00a0'","'\\u00a0· owed\\u00a0'","'Under\\u00a0budget\\u00a0· '",'>Contracted</button>',"'Contracted','Paid'",'<span>Contracted</span>','<th class="n bgt-c-money">Contracted</th>',"' contracted &middot; '","'Contract with'",'<i>contract ${fmtMoney(s)} · paid','— contract ${fmtMoney(contractSigned(c))}','paid over the contract</b>',"' from this contract. The original amount stays.'",'Budget, contracted, paid, and projected for the whole build on one sheet. Only your team sees it.',"<span>contracted</span>","'Payment':'Contract',",
     "The homeowner approves this from their own login.</div>",'See the homeowner\u2019s approval','Waiting for the homeowner to approve','<div class="approve-ro off">Waiting</div>','Approved</button>',/*2.567.0: the Approved / Waiting chip moved from the card into the opened sheet*/'The homeowner approves each item from their own login.','<span>Approved</span><b>${date}</b>','<div class="so-k">Homeowner</div>','Approved from the homeowner\u2019s own login.',"' \\u00b7 approved'",
-    '<h4>Upgrades &amp; credits</h4>','<span>Upgrades &amp; credits</span>','<div class="ld-sec">Upgrades &amp; overages</div>','No upgrades yet.','Total upgrades &amp; overages','<span>Upgrades &amp; overages</span>','<span>Upgrades minus credits</span>','No invoices yet. Bill the homeowner for upgrades and changes here.','its amount from upgrades &amp; credits.','Money the homeowner paid you. Add deposits and draws here. Payments on an invoice are entered on that invoice.','<div class="k">Upgrades &amp; payments</div>','<h2>Upgrades &amp; payments</h2>',
+    '<h4>Upgrades &amp; credits</h4>','<div class="ld-sec">Upgrades &amp; overages</div>','No upgrades yet.','Total upgrades &amp; overages','<span>Upgrades &amp; overages</span>','<span>Upgrades minus credits</span>','No invoices yet. Bill the homeowner for upgrades and changes here.','its amount from upgrades &amp; credits.','Money the homeowner paid you. Add deposits and draws here. Payments on an invoice are entered on that invoice.','<div class="k">Upgrades &amp; payments</div>','<h2>Upgrades &amp; payments</h2>',
     '<span>Still owed</span>','<span>Invoiced</span></div>',"' paid on invoices</span></div>'",'<span>Paid outside invoices</span>','paid outside invoices.</div>','Deposits and draws that aren\u2019t on an invoice go here. Payments on an invoice are entered on that invoice and show here too.','Every payment so far came in on an invoice.',"overdue:'Past due',paid",'invoice & past-due alerts','Approval and past-due alerts for',
     'Projected final cost (optional)',"'<i>you set '",' · your cost <b>',"' loss'","'Delete this payment?'","'Payment deleted'",'It comes off this house\u2019s budget right away.','This cost is already in QuickBooks. Deleting it here won\u2019t remove it there, so delete it in QuickBooks too.','A credit lowers what the homeowner owes. A charge adds to it. The homeowner gets a notice that the invoice changed.',"n:'Money',d:'Budget, costs, and what the homeowner owes'",'Money is off for this role','Tap to add homeowner notes, allowances, or build-wide instructions.',"' credit':' still to pay'"];
   const OUT=["'Upgrades & credits\\u00a0'","'Contract\\u00a0'","'On budget · '",'>Signed for<',"'Signed for'",'Signed with','paid more than signed</b>','from the signed total','Budget · signed · paid',"'Payment':'Signed contract'",'\u2713 Signed','View homeowner sign-off','Awaiting homeowner sign-off\'','signs off from their login','Sign-off is the homeowner','Homeowner hasn\\u2019t signed off','Buyer under contract','binding approval','\\u00b7 signed\'','Upcharge ledger','>Overages<','No overages on this build.','Total overages','<div class="lr net"><span>Net change<','bill the homeowner for selection upcharges','toward the upcharge balance','Costs & payments','Amount outstanding','To collect','amount outstanding will recalculate','<span>Billed</span>',"' received</div>'",'Credit on account','credit on account','Loose payments are deposits','No loose payments here',"overdue:'Overdue'",'Invoice overdue','& overdue alerts','Approval and overdue alerts','Now expecting','(your call)','underwater',"'Delete this cost?'",'off the budget math','deleting here does NOT','credit note)','Job costs','billed the buyer','buyer notes'];
@@ -6281,20 +6275,22 @@ S('money-words-final');
   asBuilder();$("state.activeId='p1'");
   /* 1 placeholder */
   t('Projected final cost placeholder: Leave blank to use the projection',$("document.getElementById('clExpect').placeholder")==='Leave blank to use the projection');
-  /* 3 Payments button, card and sheet; header stays */
+  /* 3 Payments button and sheet. #709: Selections has no money summary; the builder reads it under Invoices, from Money */
+  const tab=()=>{$("openInvoices();invSeg('ledger')");const h=el('invBody').innerHTML;$('closeInvoices()');return h;};
   $("openSiteFromOverview('p1');go('selections');renderSelections()");
-  const card=$("document.getElementById('selSummary').innerHTML");
-  t('Selections card: the button says Payments; the header stays Upgrades & credits',card.indexOf(">Payments</button>")>=0&&card.indexOf('Add / Edit')<0&&card.indexOf('<span>Upgrades &amp; credits</span>')>=0);
+  const card=$("document.getElementById('decSelections').innerHTML");
+  t('Selections has no money summary; the Invoices sheet keeps a Payments tab and the ledger',card.indexOf('Upgrades &amp; credits')<0&&card.indexOf('>Payments</button>')<0&&tab().indexOf('>Payments</button>')>=0&&tab().indexOf('Upgrades &amp; overages')>=0);
   t('Upgrades & credits sheet: the button says Payments',SRC.indexOf('openPayments()">Payments</button>')>=0&&SRC.indexOf('Add / Edit Payments')<0);
   /* 4 credit labels below $0, amount positive */
   const out0=$("billingSummary(P()).out");
   $("P().payments=(P().payments||[]).concat([{id:'sim_fin_pay',amount:"+(Math.round(out0)+5000)+",label:'Sim overpay',t:Date.now()}])");
-  const cr=JSON.parse($("JSON.stringify({out:billingSummary(P()).out,ho:clientCostsHTML(P()).ledger||'',led:ledgerDetailHTML(P()),card:(renderSelections(),document.getElementById('selSummary').innerHTML)})"));
+  const cr=JSON.parse($("JSON.stringify({out:billingSummary(P()).out,ho:clientCostsHTML(P()).ledger||'',led:ledgerDetailHTML(P())})"));
+  cr.card=tab();
   const amt='$'+Math.abs(cr.out).toLocaleString();
   const ho=txt(cr.ho);
   t('homeowner ledger in credit: Your credit and a positive amount, no minus, no Still to pay',cr.out<-0.005&&ho.indexOf('Your credit '+amt)>=0&&ho.indexOf('Still to pay')<0&&ho.indexOf('Your credit \u2212')<0,ho.slice(0,400));
   t('builder ledger sheet in credit: Homeowner’s credit and a positive amount',txt(cr.led).indexOf('Homeowner\u2019s credit '+amt)>=0&&txt(cr.led).indexOf('Still owed')<0,txt(cr.led).slice(-120));
-  t('Selections card in credit: Homeowner’s credit and a positive amount',txt(cr.card).indexOf('Homeowner\u2019s credit '+amt)>=0&&txt(cr.card).indexOf('Still owed')<0,txt(cr.card));
+  t('Invoices ledger tab in credit: Homeowner’s credit and a positive amount',txt(cr.card).indexOf('Homeowner\u2019s credit '+amt)>=0&&txt(cr.card).indexOf('Still owed')<0,txt(cr.card));
   $("P().payments=P().payments.filter(function(x){return x.id!=='sim_fin_pay';})");
   const ow=JSON.parse($("JSON.stringify({out:billingSummary(P()).out,led:ledgerDetailHTML(P())})"));
   const ho2=txt($("clientCostsHTML(P()).ledger"));
@@ -6452,6 +6448,9 @@ await (async function(){
     FX.houses.pa.houseLine[2]='$0';
     const pa=swap('pa',{'$4,220':'$1,720','+$4,970':'+$2,470','$1,220':'$1,280','$580':'$3,080','\u2212$580':'\u2212$3,080'});
     pa.money.splice(7,0,'$2,500');pa.ledger=pa.ledger.filter(v=>v!=='+$300'&&v!=='+$2,200');pa.ledger.splice(pa.ledger.indexOf('+$2,470')+1,0,'+$2,500');}
+  /* #709: Selections has no money summary. Its figures are on Money and the Invoices ledger (still compared, figure for figure),
+     so on every house the Selections page now holds no figure at all outside its list. */
+  Object.keys(FX.houses).forEach(h=>{FX.houses[h].selLedger=[];});
   const m0=JSON.parse($2('__f2Money()'));const d0=cmp(m0,FX.houses);
   t('money guard (as built): every figure on builder, homeowner and crew screens = 2.462.0 ('+nFig(FX.houses)+' figures)',d0.length===0,d0[0]);
   $2("window.__demo=JSON.parse(JSON.stringify(state.projects));true");
@@ -7492,7 +7491,7 @@ await (async function(){
   t('2.487.0: homeowner, orphan invoices: no credit, the note, owes $2,550.00',OR.h.orphan&&OR.h.clNote&&!OR.h.clCredit&&Math.abs(OR.h.out-2550)<0.01&&Math.abs(OR.hl-2550)<0.01,JSON.stringify([OR.h,OR.hl]));
   t('2.487.0: a genuine credit is unchanged',!OR.cred.orphan&&OR.cred.un<-0.005&&Math.abs(OR.cred.un-OR.cred.want)<0.01&&OR.cred.contract===OR.cred.net,JSON.stringify(OR.cred));
   t('2.487.0: a normal house is unchanged',!OR.norm.orphan&&OR.norm.contract===OR.norm.net&&Math.abs(OR.norm.un-OR.norm.want)<0.01,JSON.stringify(OR.norm));
-  t('2.484.0: both Record a payment sheets have a Cancel',(SRC.match(/pay-cancel/g)||[]).length>=2);
+  t('#709: neither Record a payment form has its own Cancel; the sheet\u2019s one Back or Done closes it',SRC.indexOf('pay-cancel')<0);
   /* ── M-15 (2.470.0): PaperTrail switch + "Update to continue" ── */
   const PT0=J(`(function(){return {on:PaperTrail.on,blocked:PaperTrail.blocked(),gate:moneyUpdateGate(),scrim:document.getElementById('confirmScrim').classList.contains('show')};})()`);
   t('M-15: the switch is off after a normal boot (the F-2 server has no settings), nothing blocked, no dialog',PT0.on===false&&PT0.blocked===false&&PT0.gate===false&&PT0.scrim===false,JSON.stringify(PT0));
@@ -9231,7 +9230,7 @@ S('2.526.0 getting in and call');
   $("document.body.insertAdjacentHTML('beforeend','<div id=\"heardHost\">'+heardAskHTML(true)+'</div>');heardPick('crew')");
   t('a tap saves it with the company record, with the page that sent them',$("JSON.stringify({how:orgPrefs().heard.how,ref:orgPrefs().heard.ref})")==='{"how":"crew","ref":"packet"}'&&$("document.getElementById('heardAsk').textContent")==='Thanks. That helps.'&&$("heardAskHTML(true)")==='');
   $("document.getElementById('heardHost').remove();(function(){if(window.__opKeep==null)localStorage.removeItem('plumb.orgPrefs');else localStorage.setItem('plumb.orgPrefs',window.__opKeep);localStorage.removeItem('plumb.ref');})()");
-  t('the first-house sheet and the setup finish ask it',SRC.indexOf("b+=heardAskHTML();")>=0&&SRC.indexOf("`)+heardAskHTML());")>=0);
+  t('the book in week two and the setup finish ask it (#709)',SRC.indexOf("if(heardWeekTwo(state.projects))low+=heardAskHTML();")>=0&&SRC.indexOf("`)+heardAskHTML());")>=0);
   const ROOT=require('fs').readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
   t('the site remembers which page sent the visitor',ROOT.indexOf("localStorage.setItem('plumb.ref'")>=0);
   /* Terms */
@@ -10581,7 +10580,7 @@ S('2.559.0 house switcher');
   t('switcher: the old #siteMenu dropdown and its functions are gone',!/siteMenu|toggleSiteMenu|renderSiteMenu|houseSwitchStreet|class="sitemenu/.test(SRC.replace(/\/\*[\s\S]*?\*\//g,'')));
   /* labels, verified in the code */
   t('switcher: the sheet says Switch house, You’ll stay on, Cancel and All houses',/<h4>Switch house<\/h4>/.test(SRC)&&/You\\u2019ll stay on <b>/.test(SRC)&&/id="switchScrim"[\s\S]*?<span>Cancel<\/span>[\s\S]*?<span>All houses<\/span>/.test(SRC));
-  t('switcher: the tip says Tap the house name to switch houses, with Got it',/<span>Tap the house name to switch houses<\/span><button type="button" onclick="swTipHide\(\)">Got it<\/button>/.test(SRC));
+  t('switcher: no bubble says to tap the house name, the arrow by the name says it (#709)',SRC.indexOf('<span>Tap the house name to switch houses</span>')<0&&$("typeof swTipMaybe")==='undefined');
   /* the same section on the next house, from each desk page */
   for(const view of ['permits','progress','docs','photos','log','items','crews','selections']){
     closeAll();$("nyOpenHouse('"+A+"')");$("houseGoDesk('"+view+"')");
@@ -10654,18 +10653,10 @@ S('2.559.0 house switcher');
   t('switcher: the current house has the sage check, rows say Town · N open',(function(){el('swSearch').value='';$("renderSwitcher()");return el('swList').querySelectorAll('.sw-check').length===1&&/·/.test(el('swList').textContent)&&/ open/.test(el('swList').textContent);})());
   $("closeSwitcher()");
   $("(function(){state.projects=window.__swAll;})()");
-  /* the one-time tip */
-  const tipKey=$("SW_TIP_KEY");
-  $("localStorage.removeItem('"+tipKey+"')");closeAll();$("nyOpenHouse('"+A+"')");$("houseGoDesk('permits')");
+  /* #709: the one-time tip is gone, on the first house page too */
+  $("localStorage.removeItem('plumb.tip.switchHouse')");closeAll();$("nyOpenHouse('"+A+"')");$("houseGoDesk('permits')");
   await new Promise(r=>setTimeout(r,950));
-  t('switcher: the tip shows the first time a house page opens, and is remembered',el('swTip').classList.contains('show')&&$("localStorage.getItem('"+tipKey+"')")==='1');
-  $("swTipHide()");
-  t('switcher: dismissing the tip hides it',!el('swTip').classList.contains('show'));
-  closeAll();$("nyOpenHouse('"+A+"')");$("houseGoDesk('progress')");
-  await new Promise(r=>setTimeout(r,950));
-  t('switcher: the tip never shows again',!el('swTip').classList.contains('show'));
-  t('S3: the tip sits in the flow right after the header, not over the first card',el('swTip').previousElementSibling&&el('swTip').previousElementSibling.tagName==='HEADER'&&!el('swTip').closest('header')&&/\.sw-tip\{display:none;[^}]*margin:0 var\(--s-6\)/.test(SRC)&&!/\.sw-tip\{[^}]*position:absolute/.test(SRC)&&/\.sw-tip\.show\{display:flex;\}/.test(SRC));
-  t('S3: the tip Got it button is 48px',/\.sw-tip button\{[^}]*min-height:48px;min-width:48px/.test(SRC));
+  t('switcher: the first house page shows no tip',!el('swTip')&&!D.querySelector('.sw-tip'));
   closeAll();$("showOverview()");
 }
 
@@ -10948,7 +10939,7 @@ await (async function(){
   t('house doc: invoices, payments, payment stages, costs and mail never ride it',['invoices','payments','draws','costs','mailReview'].every(k=>!H.top[k]));
   t('house doc: the gate code and the homeowner phone never ride it (2.526.0)',!H.top.siteAccess&&!H.top.siteTeam);
   /* 3 · the builder's money and office sheets refuse a crew or homeowner session (no door leads there; breakit.js proves that) */
-  const GUARDED=['openBudget()','openJobCost()','openLedger()','openLedgerDetail()','openBilling()',"openBilling('payments')",'openPayments()','openMailReview()','openBudgetCopy()',"openCsvImport('budget')","openCsvImport('crews','house')","openCsvImport('crews','company')","openCostLine((P().costs||[])[0]&&P().costs[0].id)",'openCostActual()'];
+  const GUARDED=['openBudget()','openJobCost()','openInvoices()','openLedgerDetail()','openPayments()','openMailReview()','openBudgetCopy()',"openCsvImport('budget')","openCsvImport('crews','house')","openCsvImport('crews','company')","openCostLine((P().costs||[])[0]&&P().costs[0].id)",'openCostActual()'];
   const shown=()=>$("[].slice.call(document.querySelectorAll('.show')).filter(function(e){return !/^(subview|clientview|overview|scrim|sheet)$/.test(e.id);}).map(function(e){return e.id||e.className;}).join(',')");
   const closeShown=()=>$("[].slice.call(document.querySelectorAll('.show')).forEach(function(e){if(!/^(subview|clientview|overview)$/.test(e.id))e.classList.remove('show');});true");
   for(const [who,set] of [['crew',"state.session={role:'subs',name:'Clearwater Plumbing'};state.activeId='p2';"],['homeowner',"state.session={role:'client',site:'p2'};state.activeId='p2';"]]){
@@ -10998,7 +10989,7 @@ await (async function(){
     {ids:[],name:'invoice: Paid in full',go:"var v=P().invoices.find(function(x){return x.no==='INV-001';});openInvoiceDetail(P().id,v.id,'builder');__m2.twice('#infoBody','Paid in full')",k:'ipay'},
     {ids:['invAdjAmt'],name:'invoice: Add credit',go:"var v=P().invoices.find(function(x){return x.no==='INV-001';});openInvoiceDetail(P().id,v.id,'builder');__m2.set('invAdjAmt','25');__m2.twice('#infoBody','Add credit')",k:'iitems'},
     {ids:['payAmount'],name:'Payments: Add payment',go:"openPayments();__m2.set('payLabel','Deposit');__m2.set('payAmount','100');var r=__m2.twice('#payScrim','Add payment');closePayments();r",k:'pay'},
-    {ids:['bpAmount'],name:'Billing payments tab: Add payment',go:"openBilling('payments');__m2.set('bpAmount','100');var r=__m2.twice('#invScrim','Add payment');closeInvoices();r",k:'pay'},
+    {ids:['bpAmount'],name:'Billing payments tab: Add payment',go:"openInvoices();invSeg('payments');__m2.set('bpAmount','100');var r=__m2.twice('#invScrim','Add payment');closeInvoices();r",k:'pay'},
     {ids:['caAmount'],name:'Log a cost: Save',go:"openCostActual(null,costLines(P())[0].id);setCaKind('committed');__m2.set('caAmount','250');__m2.twice('#costActualScrim','Save')",k:'cost'},
     {ids:['clBudget','clExpect'],name:'Add a budget line: Save',go:"openCostLine();__m2.set('clLabel','Break-it line');__m2.set('clBudget','1000');__m2.set('clExpect','');__m2.twice('#costLineScrim','Save')",k:'cost'},
     {ids:['bgtQaBudget'],name:'desktop budget quick add: Add',go:"Object.defineProperty(window,'innerWidth',{value:1200,configurable:true});openBudget();__m2.set('bgtQaName','Break-it quick');__m2.set('bgtQaBudget','700');var r=__m2.twice('#budgetScrim','Add');Object.defineProperty(window,'innerWidth',{value:390,configurable:true});closeBudget();r",k:'cost'},
@@ -12238,7 +12229,7 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
       &&q.TARGETS.every(T=>T.floor===44?q.TIGHT_GRIDS.indexOf(T.name)>=0:T.floor===undefined)
       &&q.TIGHT_GRIDS.every(n=>q.TARGETS.some(T=>T.name===n&&T.floor===44))
       &&q.TARGETS.filter(T=>/Hide|calendar|Void payment|Example bar|house desk|booking rows|cost chips/.test(T.name)).every(T=>T.floor===undefined)
-      &&['the house desk: the one Back button','the house desk: the switch-house tip, Got it','the house progress page: the booking rows','the desktop book: Open calendar','the desktop Money: the cost chips'].every(n=>q.TARGETS.some(T=>T.name===n)),err);
+      &&['the house desk: the one Back button','the house progress page: the booking rows','the desktop book: Open calendar','the desktop Money: the cost chips'].every(n=>q.TARGETS.some(T=>T.name===n)),err);
   }
   t('run 5 · the sign-in messages use the dash the rest of the app uses, not a hyphen between words',!/Tap it to confirm - check|work - without it|New link sent - check|Email confirmed - thank/.test(SRC));
 }
@@ -13879,7 +13870,7 @@ await (async function(){
   job(()=>holds('Add selection, only a list pick','builder',async A=>{A.$('openAddSel();true');await wait(30);A.tap('#selCat__ss');A.tap('#ssList .ss-opt[data-val="Tile"]');},async A=>A.tap('#selScrim .b-cancel'),{kept:"document.getElementById('selCat').value==='Tile'"}));
   job(()=>holds('Bring in a house, only a checkbox','builder',async A=>{A.$('openImport();true');await wait(30);A.pick('impTeardown');},async A=>A.$('closeStart();true')));
   job(()=>holds('Add a crew, two boxes typed and the last one emptied','builder',async A=>{A.$('openAddSub();true');await wait(30);A.type('subName','Ridge Roofing');A.type('subPhone','248');A.type('subPhone','');},async A=>A.$('closeAddSub();true')));
-  job(()=>holds('New invoice, only a selection tapped','builder',async A=>{A.$('openInvoices();true');await wait(30);A.$('invCompose();true');await wait(20);A.tap('#invBody [onclick^="invTogglePick"]');},async A=>A.tap('#invBody .btn-secondary[onclick^="_invDraft=null"]')));
+  job(()=>holds('New invoice, only a selection tapped','builder',async A=>{A.$('openInvoices();true');await wait(30);A.$('invCompose();true');await wait(20);A.tap('#invBody [onclick^="invTogglePick"]');},async A=>A.tap('#invScrim .sheet-foot .btn-secondary')));
   job(()=>holds('New change order, only Credit tapped','builder',async A=>{A.$("showInfo('Change orders',CO.formHTML.call(Object.assign(Object.create(CO),{_edit:{id:null,status:'new',title:'',kind:'change',amount:'',note:'',days:'',lineId:'',rev:0}}),P()));CO.setKind=function(k){document.querySelectorAll('#coRoot .seg button').forEach(function(b,i){b.classList.toggle('on',(i===1)===(k==='credit'));});};true");await wait(30);A.tap('#coRoot .seg button:nth-child(2)');},async A=>A.$('closeInfo();true')));
   job(()=>holds('Invite a teammate, only what they can see changed','builder',async A=>{A.$("_teamInv={kind:'invite',rpRole:'pm',gates:{},name:''};peopleMode='teaminvite';renderPeople();document.getElementById('peopleScrim').classList.add('show');true");await wait(30);A.tap('#peopleBody .ppl-gate');},async A=>A.$('closePeople();true')));
   job(()=>holds('Homeowner, Share with your builder, only the type tapped','homeowner',async A=>{A.$('openIdea();true');await wait(30);A.tap('#ideaSeg [data-i="quote"]');},async A=>A.tap('#ideaScrim .b-cancel')));
@@ -16199,9 +16190,7 @@ await (async function(){
   await after('add house #1',()=>addHouse('1 First Way'),"state.projects.length===1");
   const h1=idOf('1 First Way');
   t('adding a house opens that house',houseOpen('1 First Way'),'house sheet '+shown('houseScrim')+' '+el('houseTitle').textContent);
-  t('the first house keeps its next steps on top of the open house',shown('infoScrim')&&/Invite the homeowner/.test(el('infoBody').textContent)&&/Add a crew/.test(el('infoBody').textContent)&&!/Open this house/.test(el('infoBody').textContent),el('infoBody').textContent);
-  $('closeInfo()');await tick();
-  t('closing the next steps leaves the builder in the house',houseOpen('1 First Way')&&covered()==='',covered());
+  t('the first house opens with nothing on top of it (#709)',houseOpen('1 First Way')&&covered()==='',covered()+' '+el('infoBody').textContent);
   $('closeHouse()');await tick();
   t('back on the book, the one house is there by name',el('ovCards').textContent.indexOf('1 First Way')>=0&&el('ovCards').textContent.indexOf('The book is empty')<0,el('ovCards').textContent.slice(0,200));
   const quietPanel=(el('ovToday').querySelector('.empty')||{}).textContent;
@@ -16241,6 +16230,15 @@ await (async function(){
   await tick();$('renderOverview()');
   t('the book asks for the sign-off first',/Needs sign-off/.test(el('ovToday').textContent),el('ovToday').textContent.slice(0,300));
   await after('approve a packet',()=>{$("pktSignBuilder('"+h1+"','paint')");},"!!packetSignoff(state.projects.find(function(x){return x.id==='"+h1+"';}),'paint').builder");
+  /* #711: the two saves the audit named that were still missing. Money is logged by the builder; the OK is saved by the homeowner,
+     with the builder's book on screen behind it. */
+  await after('log a cost',()=>{$("Data.setActive('"+h1+"');openCostActual()");setVal('caAmount','250');el('caKindS').click();$('saveCostActual()');},
+    "(state.projects.find(function(x){return x.id==='"+h1+"';}).costs||[]).filter(function(c){return c.rt==='actual';}).length===1");
+  await new Promise(r=>setTimeout(r,500));$("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");
+  $("(function(){var p=state.projects.find(function(x){return x.id==='"+h1+"';});p.selections.push({id:902,cat:'Lighting & Electrical',item:'Porch light',room:'\u2014',status:'proposed',price:150,approved:false,note:''});persist();})()");
+  await after('a homeowner approves a selection',()=>{$("window.__me=state.session;state.session={role:'client',site:'"+h1+"'};clientSignoff(902)");
+    if(shown('confirmScrim'))$('ocConfirm()');$("state.session=window.__me;true");},
+    "state.projects.find(function(x){return x.id==='"+h1+"';}).selections.find(function(s){return s.id===902;}).approved===true");
   await after('add a house from the start screen',()=>{$("closeHouse();_startConverge='import';true");addHouse('3 Third Way');},"state.projects.length===3");
   t('adding a house from the start screen opens that house too',houseOpen('3 Third Way'),'house sheet '+shown('houseScrim')+' '+el('houseTitle').textContent);
   t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
@@ -16392,6 +16390,99 @@ await (async function(){
   t('no page threw',thrown.length===0,thrown.join(' | '));
 })();
 
+/* ════ Ease-of-use audit 2026-12-26, section 5 check 9 (#711): nothing slides over a form ════
+   While anything is open, no timer may open another. The "is this house done?" question is on a timer, so each check opens
+   something (or leaves the book) before the timer ends, then looks at the screen. A question that was skipped is not an answer.
+   The last part reads app/plumb.js: every timer that opens something has to be written in TIMERS, with what keeps it off a
+   form, so a new one fails until someone has answered for it. */
+S('nothing slides over a form');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const shown=id=>el(id).classList.contains('show');
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const ASK_DUE=1100;   /* the question is on an 800 ms timer */
+  const shut=()=>[...D.querySelectorAll('.pmodal-scrim.show,.ss-scrim.show,.subview.show,#sheet.show,#scrim.show,#lightbox.show')].forEach(x=>x.classList.remove('show'));
+  /* one real house, finished and quiet for a month: the house the book asks about */
+  $("initSearchSelects();state.projects=[{id:'h711',name:'9 Elm St',street:'9 Elm St',items:[],logs:[{t:Date.now()-30*864e5,text:'Final walk'}],docs:[],stageDone:{final:true},subs:[],selections:[],costs:[],permits:[],inspections:{final:'passed'},payments:[],nextId:1}];state.activeId='h711';state.showSamples=false;state.session={role:'builder',name:'Dean'};persist();true");
+  const asks=()=>shown('confirmScrim')&&el('ocTitle').textContent.indexOf('9 Elm St')>=0;
+  const answered=()=>$("!!state.projects[0].doneAskUntil");
+  const openBook=()=>{shut();$('state.projects[0].doneAskUntil=0;showOverview();true');};
+  const OVER=[
+    ['the Add a house form',()=>{$('openNewSite()');el('nsStreet').value='4 Birch';},()=>shown('newSiteScrim')&&el('nsStreet').value==='4 Birch'],
+    ['Field Notes',()=>{$('openFieldNote()');el('caption').value='Half a note';},()=>shown('sheet')&&el('caption').value==='Half a note'],
+    ['Log a cost',()=>{$('openCostActual()');el('caAmount').value='250';},()=>shown('costActualScrim')&&el('caAmount').value==='250'],
+    ['a list to pick from',()=>{$("openAddSel();openSearchSelect('selCat')");},()=>!!D.querySelector('.ss-scrim.show')],
+    ['a photo full screen',()=>{el('lightbox').classList.add('show');},()=>shown('lightbox')],
+    ['another question',()=>{$("openConfirm({title:'Delete this note?'})");},()=>shown('confirmScrim')&&el('ocTitle').textContent==='Delete this note?'],
+  ];
+  for(const [name,open,still] of OVER){
+    openBook();open();const up=still();await wait(ASK_DUE);
+    t(name+' is open: the done question does not open over it',up&&still()&&!asks(),'opened '+up+', asks '+asks()+', title '+el('ocTitle').textContent);
+    t(name+' is open: the skipped question is not counted as answered',!answered());
+  }
+  const LEFT=[
+    ['the Schedule',()=>$('openCal()'),()=>shown('calview')],
+    ['a house page',()=>$("openHouse('h711');houseGoDesk('log');true"),()=>!shown('overview')&&!D.querySelector('.pmodal-scrim.show')],
+  ];
+  for(const [name,leave,gone] of LEFT){
+    openBook();leave();const left=gone();await wait(ASK_DUE);
+    t('gone to '+name+': the done question does not open',left&&!asks(),'left '+left+', asks '+asks());
+    t('gone to '+name+': the skipped question is not counted as answered',!answered());
+    shut();$('showOverview()');await wait(ASK_DUE);
+    t('back from '+name+': the book asks the next time it opens',asks(),el('ocTitle').textContent);
+  }
+  $('ocCancel()');
+  t('Keep it on the book is an answer',answered());
+  shut();$('showOverview()');await wait(ASK_DUE);
+  t('an answered question is not asked again at the next opening',!asks());
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+
+  /* Every timer in app/plumb.js that opens something. It reads names (open..., maybe..., a tour, the first run, showInfo, or
+     adding "show"), so a timer that opens a sheet through some other name is not seen. */
+  const timers=src=>{
+    const code=src.replace(/\/\*[\s\S]*?\*\//g,m=>m.replace(/[^\n]/g,' ')).split('\n').map(l=>l.replace(/(^|[\s;{}),])\/\/.*$/,'$1')).join('\n');
+    const out=[],re=/(function\s+)?\b(?:setTimeout|setInterval|firstRunWhenSettled)\(/g;let m;
+    while((m=re.exec(code))){
+      if(m[1])continue;
+      let depth=1,i=re.lastIndex;
+      for(;i<code.length&&depth>0;i++){const c=code[i];
+        if(c==='(')depth++;else if(c===')')depth--;
+        else if(c==="'"||c==='"'||c==='`'){i++;while(i<code.length&&code[i]!==c)i+=code[i]==='\\'?2:1;}}
+      const call=code.slice(m.index,i).replace(/\s+/g,' ');
+      if(/\b(open[A-Z]\w*|maybe[A-Z]\w*|start\w*Tour\w*|showInfo|firstRun)\b|classList\.add\('show'\)/.test(call))out.push(call);
+    }
+    return out;
+  };
+  t('the reader finds a timer that opens a sheet',timers("setTimeout(()=>{openThing(')');},5);setTimeout(maybeAsk,9)").length===2);
+  t('the reader leaves a timer that opens nothing, and a comment',timers("setTimeout(()=>x.classList.remove('show'),5);/* setTimeout(openX,1) */ // setTimeout(openY,1)").length===0);
+  const GAP='known gap: it can still open over a form. It is part of the steps right after sign-in, which #711 does not change';
+  const TIMERS=[   /* [words only that timer has, what keeps it off a form] */
+    ['maybeAskDoneHouse()','waits for an open sheet and for the book: proven above'],
+    ["plumb.installNudged",'waits for an open sheet: proven under home screen ask (#679)'],
+    ["title:'Text '+b.subName",'the one question that follows the builder’s own Save of a booking (#689)'],
+    ['openInstall();}catch','follows the visitor’s own tap on the invite bar'],
+    ["bar.classList.add('show')",'not a sheet: the invite bar on the sign-in page'],
+    ['smoothScrollTo(el','a step inside a tour that is already open'],
+    ['TOUR.team[i]','follows a tap that starts one tour step'],
+    ['openSetupReview()',GAP],
+    ['startTeamTour()',GAP],
+    ['firstRun();',GAP],
+    ['setTimeout(maybeWelcome,',GAP],
+    ['maybeWelcome._w=0',GAP],
+  ];
+  const found=timers(fs.readFileSync(path.join(__dirname,'plumb.js'),'utf8'));
+  const unknown=found.filter(c=>TIMERS.filter(([k])=>c.indexOf(k)>=0).length!==1);
+  t('every timer that opens something says what keeps it off a form',found.length>0&&!unknown.length,unknown.map(c=>c.slice(0,120)).join(' | '));
+  const stale=TIMERS.filter(([k])=>!found.some(c=>c.indexOf(k)>=0)).map(([k])=>k);
+  t('the timer list holds nothing that is gone (trim it)',!stale.length,stale.join(' | '));
+  const gaps=found.filter(c=>TIMERS.some(([k,why])=>why===GAP&&c.indexOf(k)>=0)).length;
+  t('the timers that can still open over a form never grow past today’s 6',gaps<=6,gaps);
+})();
+
 /* ════ Ease-of-use win 5 (issue #680): an Add form starts blank. Never pick for the builder. ════ */
 S('add forms start blank');
 await (async function(){
@@ -16441,7 +16532,7 @@ await (async function(){
     ['Add document','docScrim',()=>{builder();$("state.activeId='p1';openAddDoc()");}],
     ['Add a house','newSiteScrim',()=>{builder();$('openNewSite()');}],
     ['Add payment','payScrim',()=>{builder();$("state.activeId='p1';openPayments()");}],
-    ['Add payment on the billing tab','invScrim',()=>{builder();$("state.activeId='p1';openBilling('payments')");}],
+    ['Add payment on the billing tab','invScrim',()=>{builder();$("state.activeId='p1';openInvoices();invSeg('payments')");}],
     ['New invoice','invScrim',()=>{builder();$("state.activeId='p1';moneyNewInvoice()");}],
     ['New change order','infoScrim',()=>{builder();$("state.activeId='p1';CO.newForm()");}],
     ['New entry','sheet',()=>{builder();$("state.activeId='p1';openFieldNote()");}],
@@ -17138,6 +17229,164 @@ await (async function(){
   const hits=glossaryHits();
   t('the app and website pages hold none of them',hits.length===0,hits.slice(0,5).map(x=>x.file+':'+x.line+' '+x.word).join(' | '));
   t('no page threw',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
+})();
+
+/* ════ #709, ease-of-use audit 2026-12-26 section 3: subtract before adding. One control for each job ════
+   Walks the screens the audit names. Each removed control is gone, and each merged one still does the job from the place
+   that is left. The rows earlier items already finished are checked too, so none of them comes back. */
+S('one control for each job (#709)');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const J=x=>JSON.parse($('JSON.stringify('+x+')'));
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const shown=id=>!!el(id)&&el(id).classList.contains('show');
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const vis=e=>{for(let x=e;x&&x.nodeType===1;x=x.parentElement){if(x.hidden||x.classList.contains('hide')||x.style.display==='none')return false;}return !!e;};
+  const words=e=>(e?e.textContent:'').replace(/\s+/g,' ').trim();
+  const buttons=root=>root?[...root.querySelectorAll('button')].filter(vis).map(words):[];
+  const tap=(root,label)=>{const b=root&&[...root.querySelectorAll('button')].filter(vis).find(x=>words(x)===label);if(b)b.click();return !!b;};
+  const closeAll=()=>{$("[].slice.call(document.querySelectorAll('.pmodal-scrim.show,.sheet-scrim.show')).forEach(function(x){x.classList.remove('show');});var s=document.getElementById('sheet');if(s)s.classList.remove('show');try{exitHouseDesk();}catch(e){}_houseResume=null;showOverview();true");};
+  Object.defineProperty(w,'innerWidth',{value:390,configurable:true});
+  $('initSearchSelects()');   /* the app does this at the end of starting up; the sim page stops before it */
+  $("state.session={role:'builder',name:'You'};persist();true");
+  const DEMO=$('JSON.stringify(state)');
+  const demo=()=>{closeAll();$("state="+DEMO+";state.session={role:'builder',name:'You'};persist();showOverview();true");};
+  const house=(id,street,more)=>Object.assign({id,name:street,street,city:'Troy',state:'MI',items:[],logs:[],docs:[],subs:[],stageDone:{},permits:[],inspections:{},selections:[],payments:[],invoices:[],bookings:[],members:{},memberInfo:{},invites:[],nextId:100},more||{});
+  const book=projects=>{closeAll();$("state.projects="+JSON.stringify(projects)+";state.activeId="+JSON.stringify(projects[0].id)+";state.pkLog=[];persist();showOverview();true");};
+
+  /* The book: the Next crew link section is a row in Needs you */
+  book([house('pa','1 Alder Ct',{selections:[{id:901,cat:$('SUB_SEL_CATS.plumb[0]'),item:'Kitchen faucet',status:'proposed',spec:{}}],subs:[{id:'s1',name:'Ace Plumbing',specialty:'plumb'}]})]);
+  t('the book has no Next crew link section of its own',![...el('overview').querySelectorAll('h2')].some(h=>/next (crew link|packet)/i.test(h.textContent))&&!el('overview').querySelector('.ny-next-row'));
+  const row=[...el('ovToday').querySelectorAll('.ny-home-row')].find(r=>/Details needed/.test(words(r)));
+  t('a crew link with details missing is a row in Needs you, naming the house and the trade',!!row&&/1 Alder Ct/.test(words(row))&&words(row).indexOf($("specLabel('plumb')"))>=0&&/Finish the installation details\./.test(words(row)),words(el('ovToday')));
+  t('the house row counts it, so the book and the house agree',J("nyForHouse(state.projects[0]).filter(function(x){return x.kind==='Details needed';}).length")===1&&words(el('ovCards').querySelector('.hn'))===String(J('nyForHouse(state.projects[0]).length')),words(el('ovCards')));
+  if(row)row.click();await wait(20);
+  t('tapping the row opens that crew link',shown('infoScrim')&&/Crew link/.test(words(el('infoTitle'))),words(el('infoTitle')));
+  t('the crew link itself does not list that row back',J("pktAsk(state.projects[0],'plumb').filter(function(x){return /Finish the installation details/.test(x.title);}).length")===0,J("pktAsk(state.projects[0],'plumb').map(function(x){return x.title;})"));
+  closeAll();$("state.session={role:'client',site:'pa'};true");
+  t('a homeowner never gets the builder’s row',J("_nyIssues(state.projects).filter(function(x){return x.kind==='Details needed';}).length")===0);
+  $("state.session={role:'builder',name:'You'};var two=JSON.parse(JSON.stringify(state.projects[0]));two.id='pb';two.street=two.name='2 Birch Ct';state.projects.push(two);persist();true");
+  t('it is the one next step, as the section was, not a row for every house',J("nyBook(liveProjects()).filter(function(x){return x.kind==='Details needed';}).length")===1,J("nyBook(liveProjects()).map(function(x){return x.kind+' '+x.site;})"));
+
+  /* The hint bubble on house pages */
+  demo();$("localStorage.removeItem('plumb.tip.switchHouse');nyOpenHouse('p1');houseGoDesk('permits');true");await wait(950);
+  t('a house page shows no switch-house bubble',!el('swTip')&&!/Tap the house name to switch houses/.test(words(D.body)));
+  t('the house name with its arrow still switches houses',el('siteBtn').getAttribute('onclick')==='openSwitcher()'&&!!el('siteBtn').querySelector('.hn-disc'));
+  $('openSwitcher()');t('tapping it opens Switch house',shown('switchScrim'));$('closeSwitcher()');
+
+  /* The first house: straight into the house */
+  book([house('pz','9 Zed Ct')]);
+  $("window.__am=appMode;window.__oo=isOrgOwner;appMode=function(){return 'real';};isOrgOwner=function(){return true;};var o=orgPrefs();delete o.heard;saveOrgPrefs(o);state.projects=[];persist();showOverview();openNewSite();true");
+  el('nsStreet').value='1 First Way';el('nsCity').value='Troy';$('saveNewSite()');await wait(40);
+  t('house #1 opens with no sheet on top of it',shown('houseScrim')&&/1 First Way/.test(words(el('houseTitle')))&&!shown('infoScrim'),words(el('infoBody')));
+  t('and says it was added',words(el('toast'))==='House added',words(el('toast')));
+  t('a crew is one tap away on the house',!!el('houseBody').querySelector('[data-door="crews"]'));
+  $('closeHouse()');
+  t('the homeowner invite and another house are on the book',!!el('ovSoon').querySelector('.ov-people')&&/the homeowner/.test(words(el('ovSoon')))&&/Add a house/.test(words(el('overview'))),words(el('ovSoon')));
+  t('How did you hear is not asked on day one',!el('overview').querySelector('#heardAsk'));
+  $("state.projects[0].id='p'+(Date.now()-8*864e5).toString(36);state.activeId=state.projects[0].id;persist();renderOverview();true");
+  const ask=el('overview').querySelector('#heardAsk');
+  t('it is asked on the book in week two, five one-tap answers',!!ask&&/How did you hear about SitePlumb\?/.test(words(ask))&&ask.querySelectorAll('button').length===5,words(ask));
+  if(ask)ask.querySelector('button').click();$('renderOverview()');
+  t('one tap saves it and it is not asked again',J("(orgPrefs().heard||{}).how||null")==='crew'&&!el('overview').querySelector('#heardAsk'));
+  $("var o=orgPrefs();delete o.heard;saveOrgPrefs(o);isOrgOwner=function(){return false;};renderOverview();true");
+  t('only the owner is asked',!el('overview').querySelector('#heardAsk'));
+
+  /* Settings */
+  $("isOrgOwner=function(){return true;};openSettings();true");
+  t('Settings has no First-time setup row',!/First-time setup|Re-run the setup/.test(words(el('settingsBody'))),words(el('settingsBody')).slice(0,200));
+  t('the company rows a builder uses are still there',/Selection templates/.test(words(el('settingsBody'))));
+  $("appMode=window.__am;isOrgOwner=window.__oo;true");
+
+  /* Selections: money lives in Money */
+  demo();$("nyOpenHouse('p2');houseGoDesk('selections');true");await wait(300);
+  const sel=el('decSelections');
+  t('Selections has no Invoices or Payments links and no money summary',!sel.querySelector('.sel-ledger,.sel-ledger-acts')&&!buttons(sel).some(b=>b==='Invoices'||b==='Payments')&&!/Upgrades & credits|Still owed/.test(words(sel)),words(sel).slice(0,200));
+  t('Add selection is still there',buttons(sel).includes('Add selection'));
+  closeAll();$("Data.setActive('p2');openBudget();true");
+  const invRow=buttons(el('budgetBody')).find(b=>/^Invoices/.test(b));
+  t('Money opens the house invoices',!!invRow&&tap(el('budgetBody'),invRow)&&shown('invScrim'),buttons(el('budgetBody')).join(' | '));
+  t('with Payments and the ledger one tap away',tap(el('invBody'),'Payments')&&/Record a payment/.test(words(el('invBody')))&&tap(el('invBody'),'Ledger')&&/Still owed|Homeowner’s credit/.test(words(el('invBody'))));
+
+  /* The invoice: one way out, Back */
+  const way=scrim=>buttons(el(scrim).querySelector('.sheet-foot'));
+  const inBody=scrim=>buttons(el(scrim).querySelector('.sheet-body')).filter(b=>/^(Cancel|Back|Done)$/.test(b));
+  demo();$("nyOpenHouse('p2');Data.setActive('p2');openBudget();moneyNewInvoice();true");await wait(40);
+  t('a new invoice has one way out, Back',way('invScrim').join()==='Back'&&inBody('invScrim').length===0,JSON.stringify([way('invScrim'),inBody('invScrim')]));
+  tap(el('invScrim').querySelector('.sheet-foot'),'Back');await wait(40);
+  t('Back from a new invoice goes to the invoice list',shown('invScrim')&&/New invoice/.test(words(el('invBody'))),words(el('invBody')).slice(0,120));
+  t('the list keeps its own way out, Back one level up and the house',way('invScrim').length===2&&way('invScrim')[0]==='Back',way('invScrim').join(' | '));
+  tap(el('invBody'),'Payments');await wait(20);
+  t('the payment form under Invoices has no second Cancel',inBody('invScrim').length===0,inBody('invScrim').join());
+  tap(el('invScrim').querySelector('.sheet-foot'),'Back');await wait(20);
+  t('Back closes Invoices to the Money sheet',!shown('invScrim')&&shown('budgetScrim'));
+  $("openInvoiceDetail('p2','inv_p2_1','builder')");await wait(40);
+  t('an invoice has one way out, Back',way('infoScrim').join()==='Back'&&inBody('infoScrim').length===0,JSON.stringify([way('infoScrim'),inBody('infoScrim')]));
+  t('and still takes a payment',buttons(el('infoBody')).includes('Add payment')&&buttons(el('infoBody')).includes('Paid in full'));
+  tap(el('infoFoot'),'Back');await wait(20);
+  t('Back closes the invoice',!shown('infoScrim'));
+  closeAll();$("Data.setActive('p2');openInvoices();true");await wait(20);
+  $('invCompose()');await wait(20);
+  t('outside a house a new invoice says Back too, not Done',way('invScrim').join()==='Back',way('invScrim').join());
+  tap(el('invScrim').querySelector('.sheet-foot'),'Back');await wait(20);
+  t('and the list says Done again',way('invScrim').join()==='Done',way('invScrim').join());
+
+  /* The booking sheet: one double-booking message, and one "not signed" */
+  const day=n=>$('dayStart(Date.now()+'+n+'*864e5)+12*36e5');
+  const bk=(id,n,extra)=>Object.assign({id,subName:'Ace Drywall',trade:'drywall',start:day(n),end:day(n),status:'confirmed',note:''},extra||{});
+  const crew=[{id:'c1',name:'Ace Drywall',specialty:'drywall'}];
+  book([house('pa','1 Alder Ct',{subs:crew,bookings:[bk('b1',3),bk('b3',6)]}),house('pb','2 Birch Ct',{subs:crew,bookings:[bk('b2',3),bk('b4',6)]})]);
+  const clash=()=>[...el('bkAlerts').querySelectorAll('.row,.d')].filter(r=>/^(Double-booked|Also on )/.test(words(r)));
+  $("openBk('pa|b1','double')");await wait(20);
+  t('a double booking is said once on the booking sheet',clash().length===1&&/See their schedule/.test(words(clash()[0])),clash().map(words).join(' || '));
+  $("closeBk();openBk('pa|b1')");await wait(20);
+  t('and once when the sheet opens from the schedule',clash().length===1,clash().map(words).join(' || '));
+  el('bkStart').value=$('_gpISO('+day(6)+')');el('bkEnd').value=el('bkStart').value;$('bkRenderOverlap()');
+  t('new dates that clash again say so for those dates',[...el('bkOverlap').querySelectorAll('.row')].some(r=>/will double-book them/.test(words(r))),words(el('bkAlerts')));
+  $('closeBk();openBk(null,'+day(3)+')');el('bkSite').value='pa';$("bkFillSubs('pa')");el('bkSub').value='Ace Drywall';$('bkSyncBtns();bkRenderPacket();bkRenderOverlap();true');
+  t('a new booking still warns before it double-books',clash().length===1&&/will double-book them/.test(words(clash()[0])),clash().map(words).join(' || '));
+  $('closeBk()');
+  demo();$("openBk(null,Date.now()+9*864e5)");el('bkSite').value='p1';$("bkFillSubs('p1')");
+  const signs=()=>(words(el('bkPacket')).match(/not signed/gi)||[]).length;
+  const crews=J("(state.projects.find(function(p){return p.id==='p1';}).subs||[]).map(function(s){return s.name;})");
+  let unsigned=0,twice='';
+  for(const n of crews){el('bkSub').value=n;$('bkSyncBtns();bkRenderPacket();true');if(signs()){unsigned++;if(signs()>1)twice=words(el('bkPacket'));}}
+  t('an unsigned crew link says Not signed once',unsigned>0&&twice==='',twice||('unsigned '+unsigned));
+  $('closeBk()');
+
+  /* Add a crew: name, trade and phone first */
+  const boxes=['subName','subSpec','subPhone','subContact','subEmail','subAddress','subWebsite','subLicense','subNotes'];
+  const open=()=>boxes.filter(id=>el(id).style.display!=='none').join();
+  const moreBtn=()=>el('subMoreBtn').style.display!=='none'&&w.getComputedStyle(el('subMoreBtn')).display!=='none';
+  demo();$("Data.setActive('p1');openAddSub()");
+  t('Add a crew asks name, trade and phone',open()==='subName,subSpec,subPhone',open());
+  t('the rest is under More details',moreBtn()&&words(el('subMoreBtn'))==='More details');
+  tap(el('subScrim'),'More details');
+  t('More details opens the other six boxes',open()===boxes.join()&&!moreBtn(),open());
+  $('closeAddSub();openRosterAdd()');
+  t('the company list opens the same three',open()==='subName,subSpec,subPhone'&&moreBtn(),open());
+  $("closeAddSub();openAddSub()");el('subName').value='Three Box Crew';el('subSpec').value='paint';el('subPhone').value='248-555-0100';$('saveSub()');await wait(20);
+  t('three boxes are enough to save a crew',J("(P().subs||[]).some(function(s){return s.name==='Three Box Crew'&&s.phone==='248-555-0100';})")===true);
+  $("openAddSub();_qfForce('subEmail','office@example.com')");
+  t('a box that Contacts or a card fills is shown to be checked',open().indexOf('subEmail')>=0,open());
+  $("closeAddSub();openEditSub(P().subs[P().subs.length-1].id)");
+  t('editing a crew shows every box',open()===boxes.join(),open());
+  $('closeAddSub()');
+
+  /* Rows earlier items finished stay finished */
+  demo();
+  t('the book has no black All houses card',!el('overview').querySelector('.allh'));
+  $('openAllNeeds()');
+  t('the needs list has search and one Filter button, the choices put away',!!el('pkLogQ')&&!!el('pkLogFilter')&&el('pkLogTabs').hidden===true);
+  closeAll();$("nyOpenHouse('p2')");
+  t('a house has no card that only says it needs you',!/still needs? you/i.test(words(el('houseBody'))));
+  t('a house page has one bottom button',D.querySelectorAll('#deskBar button').length===1);
+  t('a Field Note asks no second question',!/Which (packet|crew link)\?/.test(words(D.body)));
+  t('the sign-in screen keeps the four extras under More',el('laMore').hidden===true&&!!el('laMoreBtn')&&['login-explore','la-skip'].every(c=>!!el('laMore').querySelector('.'+c)));
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
 })();
 
 /* ════ REPORT ════ */
