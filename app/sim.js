@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.762.0 - One control for each job';
+const SIM_VERSION='2.763.0 - The finished house question waits';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -16230,6 +16230,15 @@ await (async function(){
   await tick();$('renderOverview()');
   t('the book asks for the sign-off first',/Needs sign-off/.test(el('ovToday').textContent),el('ovToday').textContent.slice(0,300));
   await after('approve a packet',()=>{$("pktSignBuilder('"+h1+"','paint')");},"!!packetSignoff(state.projects.find(function(x){return x.id==='"+h1+"';}),'paint').builder");
+  /* #711: the two saves the audit named that were still missing. Money is logged by the builder; the OK is saved by the homeowner,
+     with the builder's book on screen behind it. */
+  await after('log a cost',()=>{$("Data.setActive('"+h1+"');openCostActual()");setVal('caAmount','250');el('caKindS').click();$('saveCostActual()');},
+    "(state.projects.find(function(x){return x.id==='"+h1+"';}).costs||[]).filter(function(c){return c.rt==='actual';}).length===1");
+  await new Promise(r=>setTimeout(r,500));$("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");
+  $("(function(){var p=state.projects.find(function(x){return x.id==='"+h1+"';});p.selections.push({id:902,cat:'Lighting & Electrical',item:'Porch light',room:'\u2014',status:'proposed',price:150,approved:false,note:''});persist();})()");
+  await after('a homeowner approves a selection',()=>{$("window.__me=state.session;state.session={role:'client',site:'"+h1+"'};clientSignoff(902)");
+    if(shown('confirmScrim'))$('ocConfirm()');$("state.session=window.__me;true");},
+    "state.projects.find(function(x){return x.id==='"+h1+"';}).selections.find(function(s){return s.id===902;}).approved===true");
   await after('add a house from the start screen',()=>{$("closeHouse();_startConverge='import';true");addHouse('3 Third Way');},"state.projects.length===3");
   t('adding a house from the start screen opens that house too',houseOpen('3 Third Way'),'house sheet '+shown('houseScrim')+' '+el('houseTitle').textContent);
   t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
@@ -16379,6 +16388,99 @@ await (async function(){
       third.close();})()
   ]);
   t('no page threw',thrown.length===0,thrown.join(' | '));
+})();
+
+/* ════ Ease-of-use audit 2026-12-26, section 5 check 9 (#711): nothing slides over a form ════
+   While anything is open, no timer may open another. The "is this house done?" question is on a timer, so each check opens
+   something (or leaves the book) before the timer ends, then looks at the screen. A question that was skipped is not an answer.
+   The last part reads app/plumb.js: every timer that opens something has to be written in TIMERS, with what keeps it off a
+   form, so a new one fails until someone has answered for it. */
+S('nothing slides over a form');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const shown=id=>el(id).classList.contains('show');
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const ASK_DUE=1100;   /* the question is on an 800 ms timer */
+  const shut=()=>[...D.querySelectorAll('.pmodal-scrim.show,.ss-scrim.show,.subview.show,#sheet.show,#scrim.show,#lightbox.show')].forEach(x=>x.classList.remove('show'));
+  /* one real house, finished and quiet for a month: the house the book asks about */
+  $("initSearchSelects();state.projects=[{id:'h711',name:'9 Elm St',street:'9 Elm St',items:[],logs:[{t:Date.now()-30*864e5,text:'Final walk'}],docs:[],stageDone:{final:true},subs:[],selections:[],costs:[],permits:[],inspections:{final:'passed'},payments:[],nextId:1}];state.activeId='h711';state.showSamples=false;state.session={role:'builder',name:'Dean'};persist();true");
+  const asks=()=>shown('confirmScrim')&&el('ocTitle').textContent.indexOf('9 Elm St')>=0;
+  const answered=()=>$("!!state.projects[0].doneAskUntil");
+  const openBook=()=>{shut();$('state.projects[0].doneAskUntil=0;showOverview();true');};
+  const OVER=[
+    ['the Add a house form',()=>{$('openNewSite()');el('nsStreet').value='4 Birch';},()=>shown('newSiteScrim')&&el('nsStreet').value==='4 Birch'],
+    ['Field Notes',()=>{$('openFieldNote()');el('caption').value='Half a note';},()=>shown('sheet')&&el('caption').value==='Half a note'],
+    ['Log a cost',()=>{$('openCostActual()');el('caAmount').value='250';},()=>shown('costActualScrim')&&el('caAmount').value==='250'],
+    ['a list to pick from',()=>{$("openAddSel();openSearchSelect('selCat')");},()=>!!D.querySelector('.ss-scrim.show')],
+    ['a photo full screen',()=>{el('lightbox').classList.add('show');},()=>shown('lightbox')],
+    ['another question',()=>{$("openConfirm({title:'Delete this note?'})");},()=>shown('confirmScrim')&&el('ocTitle').textContent==='Delete this note?'],
+  ];
+  for(const [name,open,still] of OVER){
+    openBook();open();const up=still();await wait(ASK_DUE);
+    t(name+' is open: the done question does not open over it',up&&still()&&!asks(),'opened '+up+', asks '+asks()+', title '+el('ocTitle').textContent);
+    t(name+' is open: the skipped question is not counted as answered',!answered());
+  }
+  const LEFT=[
+    ['the Schedule',()=>$('openCal()'),()=>shown('calview')],
+    ['a house page',()=>$("openHouse('h711');houseGoDesk('log');true"),()=>!shown('overview')&&!D.querySelector('.pmodal-scrim.show')],
+  ];
+  for(const [name,leave,gone] of LEFT){
+    openBook();leave();const left=gone();await wait(ASK_DUE);
+    t('gone to '+name+': the done question does not open',left&&!asks(),'left '+left+', asks '+asks());
+    t('gone to '+name+': the skipped question is not counted as answered',!answered());
+    shut();$('showOverview()');await wait(ASK_DUE);
+    t('back from '+name+': the book asks the next time it opens',asks(),el('ocTitle').textContent);
+  }
+  $('ocCancel()');
+  t('Keep it on the book is an answer',answered());
+  shut();$('showOverview()');await wait(ASK_DUE);
+  t('an answered question is not asked again at the next opening',!asks());
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+
+  /* Every timer in app/plumb.js that opens something. It reads names (open..., maybe..., a tour, the first run, showInfo, or
+     adding "show"), so a timer that opens a sheet through some other name is not seen. */
+  const timers=src=>{
+    const code=src.replace(/\/\*[\s\S]*?\*\//g,m=>m.replace(/[^\n]/g,' ')).split('\n').map(l=>l.replace(/(^|[\s;{}),])\/\/.*$/,'$1')).join('\n');
+    const out=[],re=/(function\s+)?\b(?:setTimeout|setInterval|firstRunWhenSettled)\(/g;let m;
+    while((m=re.exec(code))){
+      if(m[1])continue;
+      let depth=1,i=re.lastIndex;
+      for(;i<code.length&&depth>0;i++){const c=code[i];
+        if(c==='(')depth++;else if(c===')')depth--;
+        else if(c==="'"||c==='"'||c==='`'){i++;while(i<code.length&&code[i]!==c)i+=code[i]==='\\'?2:1;}}
+      const call=code.slice(m.index,i).replace(/\s+/g,' ');
+      if(/\b(open[A-Z]\w*|maybe[A-Z]\w*|start\w*Tour\w*|showInfo|firstRun)\b|classList\.add\('show'\)/.test(call))out.push(call);
+    }
+    return out;
+  };
+  t('the reader finds a timer that opens a sheet',timers("setTimeout(()=>{openThing(')');},5);setTimeout(maybeAsk,9)").length===2);
+  t('the reader leaves a timer that opens nothing, and a comment',timers("setTimeout(()=>x.classList.remove('show'),5);/* setTimeout(openX,1) */ // setTimeout(openY,1)").length===0);
+  const GAP='known gap: it can still open over a form. It is part of the steps right after sign-in, which #711 does not change';
+  const TIMERS=[   /* [words only that timer has, what keeps it off a form] */
+    ['maybeAskDoneHouse()','waits for an open sheet and for the book: proven above'],
+    ["plumb.installNudged",'waits for an open sheet: proven under home screen ask (#679)'],
+    ["title:'Text '+b.subName",'the one question that follows the builder’s own Save of a booking (#689)'],
+    ['openInstall();}catch','follows the visitor’s own tap on the invite bar'],
+    ["bar.classList.add('show')",'not a sheet: the invite bar on the sign-in page'],
+    ['smoothScrollTo(el','a step inside a tour that is already open'],
+    ['TOUR.team[i]','follows a tap that starts one tour step'],
+    ['openSetupReview()',GAP],
+    ['startTeamTour()',GAP],
+    ['firstRun();',GAP],
+    ['setTimeout(maybeWelcome,',GAP],
+    ['maybeWelcome._w=0',GAP],
+  ];
+  const found=timers(fs.readFileSync(path.join(__dirname,'plumb.js'),'utf8'));
+  const unknown=found.filter(c=>TIMERS.filter(([k])=>c.indexOf(k)>=0).length!==1);
+  t('every timer that opens something says what keeps it off a form',found.length>0&&!unknown.length,unknown.map(c=>c.slice(0,120)).join(' | '));
+  const stale=TIMERS.filter(([k])=>!found.some(c=>c.indexOf(k)>=0)).map(([k])=>k);
+  t('the timer list holds nothing that is gone (trim it)',!stale.length,stale.join(' | '));
+  const gaps=found.filter(c=>TIMERS.some(([k,why])=>why===GAP&&c.indexOf(k)>=0)).length;
+  t('the timers that can still open over a form never grow past today’s 6',gaps<=6,gaps);
 })();
 
 /* ════ Ease-of-use win 5 (issue #680): an Add form starts blank. Never pick for the builder. ════ */

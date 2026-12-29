@@ -13,6 +13,7 @@ const {webkit,firefox}=require('playwright');
 const http=require('http');
 const fs=require('fs');
 const path=require('path');
+const {spawnSync}=require('child_process');
 const {servedFile,contentType}=require('./appfile.js');
 const {stepLineCheck}=require('./qa-stepline.js');
 const {tapSizeCheck}=require('./qa-tapsize.js');
@@ -163,6 +164,20 @@ async function walkLane(name,browserType){
   r.results.forEach(x=>t(name,'walk \u00b7 '+x.name,x.ok,x.detail));
 }
 
+/* Audit 2026-12-26, section 5, check 3 (#711): the sheet contract (scripts/sheet-contract.mjs) on every surface it lists, the booking
+   sheet, the date picker, Date change and the invoice sheets among them: one black action, two footer buttons that do different things,
+   pills on one line, no overflow. It runs in Chromium as its own process, with the playwright this run installed. The floor is the number
+   of surfaces it lists today, so one that quietly drops off fails here. */
+const SHEET_SURFACES=19;
+async function sheetLane(){
+  const r=spawnSync(process.execPath,[path.join(__dirname,'..','scripts','sheet-contract.mjs')],
+    {encoding:'utf8',timeout:240000,env:{...process.env,PLAYWRIGHT_DIR:path.dirname(require.resolve('playwright'))}});
+  const rows=String(r.stdout||'').split('\n').filter(l=>/^(PASS|FAIL)  /.test(l));
+  rows.forEach(l=>t('CHROMIUM','sheet contract \u00b7 '+l.slice(6,166),l.startsWith('PASS')));
+  t('CHROMIUM','sheet contract \u00b7 ran to the end over every surface ('+rows.length+' of '+SHEET_SURFACES+')',r.status===0&&rows.length>=SHEET_SURFACES,
+    'status '+r.status+' '+String(r.error||r.stderr||'').slice(-140));
+}
+
 /* The lanes, in the order one machine runs them. CI runs them in jobs side by side (qa.yml, engine-lanes), each with its
    own QA_ONLY. scripts/engineGate.js then fails unless every key here ran in exactly one job, each ran at least one check
    and the checks add up to the floor. So a new lane needs a key here and in the qa.yml matrix (workflowGuard.test.js). */
@@ -178,6 +193,7 @@ const LANES=[
   ['iphone',()=>iphoneLane('WEBKIT',webkit)],
   ['offline',()=>offlineLane('WEBKIT',webkit)],
   ['walk',()=>walkLane('WEBKIT',webkit)],
+  ['walk',()=>sheetLane()],
 ];
 const KEYS=[...new Set(LANES.map(l=>l[0]))];
 

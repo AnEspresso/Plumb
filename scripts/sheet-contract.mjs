@@ -64,7 +64,10 @@ function serve() {
 
 async function loadPlaywright() {
   try { return await import("playwright"); } catch (e) {}
+  /* app/qa-smoke.js (the QA run) installs playwright beside itself and names that folder here */
+  const given = process.env.PLAYWRIGHT_DIR;
   const candidates = [
+    ...(given ? [path.join(given, "index.mjs")] : []),
     path.join(HERE, "../../node_modules/playwright/index.mjs"),
     path.join(HERE, "../../../node_modules/playwright/index.mjs"),
   ];
