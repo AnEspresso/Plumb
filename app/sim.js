@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.761.0 - The last plain words and calmer colors';
+const SIM_VERSION='2.762.0 - Two phones, one budget line: both versions are kept';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -11754,8 +11754,8 @@ await (async function(){
     theirs('costs','c1',"r.amount=1350;r.amountC=135000;");
     await back();
     const s=srv('costs','c1')||{};
-    /* a cost has no keep-both yet (S4, Peter's choices): the server's copy wins here as it does in airplane mode, never the other way */
-    t('S2 cost: Pat’s newer amount stays on the server (Dean’s held save never lands over it)',s.amountC===135000&&s.amount===1350&&refused()===0,JSON.stringify(s));
+    const kept=srvKept('/^Your version: Payment · Acme Lumber, 2 loads · \\$1,200\\.00/');
+    t('S2 cost: Pat’s newer amount stays on the server (Dean’s held save never lands over it), and Dean’s version is kept once in Money',s.amountC===135000&&s.amount===1350&&kept.length===1&&srvNotes('/^Your version/').length===0&&refused()===0,JSON.stringify({s,kept:kept.map(k=>k.cap)}));
   });
   await run('private details',async()=>{
     seed();await phone('deanP');
@@ -12101,6 +12101,142 @@ await (async function(){
     t('S2 lever: Sync.'+f+' makes no server call of its own, so none is without the time limit: it goes through Sync._txSave',/await this\._txSave\(/.test(src)&&!own.length,own.join(' | '));}
 })();
 
+S('S2 budget lines, logged costs and contracts on two phones');
+await (async function(){
+  /* Budget lines, logged costs and contracts share one list (costs). Two phones that change the same one follow the rule every other
+     amount follows: the saved copy stays, and the other is kept once in Money, with the message Money already uses. Dean edits with
+     no signal, the way each screen does it; Pat saves the same record meanwhile; Dean's signal comes back. A save whose answer was
+     lost, or a change that only adds cents twins, is not an edit, so it keeps nothing. The server hands a record back with its
+     keys in its own order, so Pat's copies come back sorted here. Time is simulated (appclock), so no case waits. Every case
+     catches its own error, so an older app fails checks, not the sim. */
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const SID='h1',T0=Date.parse('2031-03-02T12:00:00Z'),DAY=864e5;
+  const DEAN={key:'A',uid:'uB',sess:{role:'builder',name:'Dean',owner:true,auth:{uid:'uB'}}};
+  const SAM={key:'S',uid:'uB3',sess:{role:'builder',name:'Sam',rpRole:'superintendent',auth:{uid:'uB3'}}};
+  const w=clock.boot({start:T0});await clock.run(w,1500);const $p=c=>w.$eval(c),run=ms=>clock.run(w,ms);
+  const J=c=>{const s=$p('JSON.stringify((function(){try{return '+c+';}catch(e){return {err:String(e&&e.message)};}})())');return s===undefined?null:JSON.parse(s);};
+  w.localStorage.setItem('plumb.mode','real');$p(NET);
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>!!w.__F.net});
+  $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
+  $p("window.__sorted=function(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k];});return r;};true");
+  const P=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const LINE={id:'l1',rt:'line',label:'Plumbing fixtures',trade:'plumb',stage:'interior',budget:4000};
+  const CON={id:'k1',rt:'actual',kind:'committed',lineId:'l1',amount:3000,payee:'Clearwater Plumbing',note:'',toward:'',t:T0-9*DAY};
+  const PAY={id:'c1',rt:'actual',kind:'spent',lineId:'l1',amount:1200,payee:'Acme Lumber',note:'',toward:'',t:T0-5*DAY};
+  const seed=()=>$p(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.net=true;F.silent=false;F.held=[];F.hung=[];F.waitNet=[];F.lostAck=0;F.dup=0;F.refuse=null;localStorage.removeItem('plumb.moneyConvReal');
+    var mem={uB:'builder',uB2:'builder',uB3:'builder'};F.site('${SID}').doc={mode:'live',id:'${SID}',members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB',
+      meta:{id:'${SID}',name:'7 Cedar Ln',street:'7 Cedar Ln',nextId:10,t:1,phase:'framing',subs:[],stageDone:{},members:mem,memberInfo:{uB:{name:'Dean',rpRole:'owner'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}},uB3:{name:'Sam',rpRole:'superintendent',gates:{moneyCo:false,moneyJob:false}}}}};
+    var c=F.site('${SID}').colls,put=function(s,d){(c[s]=c[s]||{})[d.id]={data:__sorted(d),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};};
+    ${JSON.stringify([LINE,CON,PAY])}.forEach(function(d){put('costs',d);});put('sel',{id:30,item:'Tub filler',cat:'Plumbing',room:'Bath',status:'selected',approved:false});return true;})()`);
+  const push=async()=>{$p(`Promise.resolve(Sync._pushOne(${P})).catch(function(e){(window.__pushErrs=window.__pushErrs||[]).push(String(e&&e.message));});true`);await run(3000);};
+  const open=async who=>{$p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)});__toasts.length=0;true`);await run(3000);$p(`state.activeId='${SID}';true`);await push();};
+  /* Pat's save, straight to the server; with no signal Dean's phone hears it when the signal returns */
+  const pat=(id,body)=>$p(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.costs['${id}']));(function(r){${body}})(d.data);d.data=__sorted(d.data);d.updatedAt=Date.now();d.updatedBy='dev_pat';d.updatedByUid='uB2';__F.put('${SID}','costs','${id}',d);return true;})()`);
+  const patDel=id=>$p(`(function(){delete __F.site('${SID}').colls.costs['${id}'];__F.L.forEach(function(l){if(l.dead||l.path!=='${SID}/costs')return;__F.waitNet.push(function(){if(l.dead)return;
+    l.h({metadata:{fromCache:false},docs:[],size:0,empty:true,docChanges:function(){return [{type:'removed',doc:{id:'${id}',exists:false,data:function(){return undefined;},metadata:{hasPendingWrites:false}}}];}});});});return true;})()`);
+  const off=()=>$p('__F.offline();__toasts.length=0;true');
+  const back=async()=>{$p("__F.online();window.dispatchEvent(new Event('online'));true");await run(3000);await push();await push();};
+  const srv=id=>J(`((__F.site('${SID}').colls.costs||{})['${id}']||{data:null}).data`);
+  const here=id=>J(`(${P}.costs||[]).find(function(x){return x&&x.id==='${id}';})||null`);
+  const kept=()=>J(`(function(){var c=__F.site('${SID}').colls.mail||{};return Object.keys(c).map(function(k){return c[k].data;}).filter(function(d){return d&&d.kind==='kept';}).map(function(d){return {cap:d.cap,by:d.by,of:d.of,status:d.status};});})()`)||[];
+  const notes=()=>J(`Object.keys(__F.site('${SID}').colls.items||{}).length+(${P}.items||[]).length`);
+  const quiet=()=>J('__F.refusals.length')===0&&J('Sync.refusedCount()')===0&&J('Sync.unsentHouses()').length===0;
+  const TOAST='Someone else changed this amount too. Your version is saved in Money.';
+  const told=()=>J('__toasts').filter(x=>x===TOAST).length;
+  const info=id=>JSON.stringify({srv:srv(id),here:here(id),kept:kept(),toasts:J('__toasts'),refused:J('__F.refusals'),unsent:J('Sync.unsentHouses()'),pushErrs:J('window.__pushErrs||[]')});
+  const group=async(name,fn)=>{try{await fn();}catch(e){t('S2 '+name+': ran without an error',false,e&&(e.message+' '+String(e.stack).split('\n').slice(1,3).join(' ')));}};
+  /* each screen's own save */
+  const cell=(f,v)=>`bgtCellSave('l1','${f}',{value:'${v}'});true`;
+  const fill=o=>`var o=${JSON.stringify(o)};Object.keys(o).forEach(function(k){document.getElementById(k).value=o[k];});`;
+  const sheet=o=>`(function(){openCostLine('l1');${fill(o)}saveCostLine();return true;})()`;
+  const cost=(id,o)=>`(function(){openCostActual('${id}');${fill(o)}saveCostActual();return true;})()`;
+
+  /* ── both phones changed one record ── */
+  const BOTH=[
+    ['budget line: both versions kept, once, in Money','l1',sheet({clBudget:'4500',clExpect:'4800',clRevNote:'steel price up',clSel:'30',clStage:'roughin'}),'r.budget=4250;',s=>s.budget===4250&&s.stage==='interior',
+      /^Your version: Budget line · Plumbing fixtures · Budget \$4,500\.00 · Projected final cost \$4,800\.00 · Trade Plumbing · Stage [^·]*Rough[^·]* · Selection Tub filler · steel price up$/],
+    ['budget line, changed in the desktop table','l1',cell('budget','4500'),'r.budget=4250;',s=>s.budget===4250,/^Your version: Budget line · Plumbing fixtures · Budget \$4,500\.00 · /],
+    ['budget line, changed by a spreadsheet','l1',`Data.importBudget(${P},[{act:'change',id:'l1',setC:450000}]);true`,'r.budget=4250;',s=>s.budget===4250,/^Your version: Budget line · Plumbing fixtures · Budget \$4,500\.00 · .* · From your spreadsheet$/],
+    ['budget line, only its stage changed','l1',cell('stage','roughin'),"r.trade='elec';",s=>s.trade==='elec'&&s.stage==='interior',/^Your version: Budget line · Plumbing fixtures · Budget \$4,000\.00 · Trade Plumbing · Stage [^·]*Rough[^·]*$/],
+    ['budget line, its name changed','l1',cell('label','Fixtures and trim'),'r.budget=4250;',s=>s.budget===4250&&s.label==='Plumbing fixtures',/^Your version: Budget line · Fixtures and trim · Budget \$4,000\.00/],
+    ['budget line, its trade taken off','l1',cell('trade',''),'r.budget=4250;',s=>s.budget===4250&&s.trade==='plumb',/ · No trade tag · /],
+    ['logged cost','c1',cost('c1',{caAmount:'1350',caNote:'2 loads'}),'r.amount=1275;',s=>s.amount===1275&&!s.note,/^Your version: Payment · Acme Lumber · \$1,350\.00 · Feb 25 · Budget line Plumbing fixtures · 2 loads$/],
+    ['contract','k1',cost('k1',{caAmount:'3300'}),"r.payee='Edge Plumbing';",s=>s.amount===3000&&s.payee==='Edge Plumbing',/^Your version: Contract · Clearwater Plumbing · \$3,300\.00 · Feb 21 · Budget line Plumbing fixtures$/],
+    ['contract, a change added to it','k1',`(function(){openCostActual('k1');${fill({caAddAmt:'500',caAddNote:'Extra shower'})}caAddSave();closeCostActual();return true;})()`,'r.amount=3100;',s=>s.amount===3100&&!s.adds,
+      /^Your version: Contract · Clearwater Plumbing · \$3,000\.00 · Contract changes \$500\.00 Extra shower · /]];
+  for(const [label,id,js,body,ok,cap] of BOTH)await group(label,async()=>{
+    seed();await open(DEAN);off();$p(js);await run(1500);
+    const mine=here(id);pat(id,body);await back();
+    const K=kept(),s=srv(id)||{};
+    t('S2 '+label+(/kept, once/.test(label)?'':': both versions kept, once, in Money')+', and the saved one stays on the server and on this phone',
+      !!mine&&!ok(mine)&&ok(s)&&ok(here(id)||{})&&K.length===1&&cap.test(K[0].cap)&&K[0].of==='costs'&&K[0].status==='keptCost'&&K[0].by==='Dean'&&notes()===0&&told()===1&&quiet(),info(id));});
+
+  await group('budget line, the save reads first',async()=>{
+    /* the save's own read finds Pat's copy before the listener has heard it */
+    seed();await open(DEAN);$p('__toasts.length=0;__F.L.forEach(function(l){l.was=l.h;l.h=function(){};});true');
+    pat('l1','r.budget=4250;');await run(50);$p('__F.L.forEach(function(l){l.h=l.was;});true');
+    $p(cell('budget','4500'));await run(3000);await push();
+    const K=kept();t('S2 budget line, the save reads first: nothing is written over the saved amount, and the other is kept once',srv('l1').budget===4250&&here('l1').budget===4250&&K.length===1&&/\$4,500\.00/.test(K[0].cap)&&quiet(),info('l1'));});
+  await group('budget line, app closed',async()=>{
+    seed();await open(DEAN);off();$p(cell('budget','4500'));await run(1500);$p('__F.park();__F.net=true;__F.held=[];true');pat('l1','r.budget=4250;');
+    await open(DEAN);await push();$p('__F.park();true');await open(DEAN);await push();
+    const K=kept();t('S2 budget line, the app closed and opened before the signal came back: kept once, and not again on the next open',srv('l1').budget===4250&&K.length===1&&/\$4,500\.00/.test(K[0].cap)&&quiet(),info('l1'));
+    await open(SAM);
+    t('S2 budget line: a teammate without Money holds neither the line nor the kept version',K.length===1&&J(`(${P}.costs||[]).length+(${P}.mailReview||[]).length+keptList(${P}).length`)===0&&J(`keptRowHTML(${P})`)==='',JSON.stringify([K,J(`${P}.mailReview`)]));});
+
+  /* ── one phone deleted it ── */
+  for(const [label,id,js,re] of [['budget line','l1',cell('budget','4500'),/^Your version: Budget line · Plumbing fixtures · Budget \$4,500\.00 .*\. Someone else deleted it\.$/],
+    ['logged cost','c1',cost('c1',{caAmount:'1350'}),/^Your version: Payment · Acme Lumber · \$1,350\.00 .*\. Someone else deleted it\.$/],
+    ['contract','k1',cost('k1',{caAmount:'3300'}),/^Your version: Contract · Clearwater Plumbing · \$3,300\.00 .*\. Someone else deleted it\.$/]])
+    await group(label+' deleted elsewhere',async()=>{
+      seed();await open(DEAN);off();$p(js);await run(1500);patDel(id);await back();const K=kept();
+      t('S2 '+label+' deleted elsewhere: it stays deleted, and the version changed here is kept once in Money and says so',srv(id)===null&&here(id)===null&&K.length===1&&re.test(K[0].cap)&&told()===1&&quiet(),info(id));});
+  await group('budget line deleted elsewhere, not changed here',async()=>{
+    seed();await open(DEAN);off();patDel('l1');await back();
+    t('S2 budget line deleted elsewhere and not changed here: it goes, and nothing is kept',here('l1')===null&&kept().length===0&&told()===0&&quiet(),info('l1'));});
+  await group('budget line deleted here',async()=>{
+    seed();await open(DEAN);off();$p("Data.removeCost('l1');true");await run(1500);pat('l1','r.budget=4250;');await back();const K=kept();
+    t('S2 budget line deleted here and changed elsewhere: it stays, and one line in Money says the delete did not go',(srv('l1')||{}).budget===4250&&!!here('l1')&&K.length===1&&/^Your version: Tried to delete Plumbing fixtures\. /.test(K[0].cap)&&quiet(),info('l1'));});
+
+  /* ── not an edit: nothing is kept ── */
+  for(const [label,id,js,ok,body,end] of [['budget line','l1',cell('budget','4500'),s=>s.budget===4500,'r.budget=4250;',s=>s.budget===4250],['logged cost','c1',cost('c1',{caAmount:'1350'}),s=>s.amount===1350,'r.amount=1275;',s=>s.amount===1275],
+    ['contract','k1',cost('k1',{caAmount:'3300'}),s=>s.amount===3300,'r.amount=3100;',s=>s.amount===3100]])
+    await group(label+', lost reply',async()=>{
+      seed();await open(DEAN);$p('__toasts.length=0;__F.lostAck=1;true');$p(js);await run(700);const s0=srv(id),lost=J('__F.lostAck')===0;
+      pat(id,body);await run(12000);await push();
+      t('S2 '+label+', lost reply: the save had reached the server, so when it is changed again elsewhere no copy is kept',ok(s0)&&lost&&end(srv(id))&&end(here(id))&&kept().length===0&&told()===0&&quiet(),info(id));});
+  await group('budget line, cents only here',async()=>{
+    seed();await open(DEAN);off();$p("localStorage.setItem('plumb.moneyConvReal','1');Data.commit();true");await run(1500);const l=here('l1');
+    pat('l1','r.budget=4250;');pat('c1','r.amount=1275;');patDel('k1');await back();
+    t('S2 cents-only update on this phone: it is not an edit, so another phone’s change or delete is taken and no copy is kept',l.budgetC===400000&&srv('l1').budget===4250&&here('l1').budget===4250&&srv('c1').amount===1275&&srv('k1')===null&&kept().length===0&&told()===0&&quiet(),info('l1'));});
+  await group('budget line, cents only there',async()=>{
+    seed();await open(DEAN);off();$p(cell('budget','4500'));$p(cost('c1',{caAmount:'1350'}));await run(1500);
+    pat('l1','r.budgetC=400000;');pat('c1','r.amountC=120000;');await back();const l=srv('l1'),c=srv('c1');
+    t('S2 cents-only update on the other phone: it is not an edit, so the amount changed here is saved with its cents and no copy is kept',l.budget===4500&&l.budgetC===450000&&here('l1').budget===4500&&c.amount===1350&&c.amountC===135000&&kept().length===0&&told()===0&&quiet(),info('l1')+info('c1'));});
+  await group('budget line, saved with nothing changed',async()=>{
+    seed();await open(DEAN);off();$p(sheet({}));await run(1500);pat('l1','r.budget=4250;');await back();
+    t('S2 budget line opened and saved with nothing changed: no copy is kept when another phone changes it',srv('l1').budget===4250&&here('l1').budget===4250&&kept().length===0&&told()===0&&quiet(),info('l1'));});
+  await group('logged cost deleted here, cents only there',async()=>{
+    seed();await open(DEAN);off();$p("Data.removeCost('c1');true");await run(1500);pat('c1','r.amountC=120000;');await back();
+    t('S2 logged cost deleted here while the other phone only added its cents: the delete goes, and nothing is kept',srv('c1')===null&&here('c1')===null&&kept().length===0&&quiet(),info('c1'));});
+  await group('both phones made the same change',async()=>{
+    seed();await open(DEAN);off();$p(cell('budget','4500'));await run(1500);pat('l1',"r.budget=4500;r.revs=[{t:5,from:4000,to:4500,note:''}];");await back();
+    t('S2 budget line, both phones made the same change: nothing is kept',srv('l1').budget===4500&&kept().length===0&&told()===0&&quiet(),info('l1'));});
+
+  /* ── the lever: every field a screen writes on one of these records is in the kept words, so no edit is missed ── */
+  await group('every field',async()=>{
+    seed();await open(DEAN);
+    const EACH={label:['l1','Other'],budget:['l1',1],expect:['l1',2],trade:['l1','elec'],stage:['l1','roughin'],selId:['l1','30'],revs:['l1',[{t:1,from:1,to:2,note:'why'}]],
+      amount:['c1',3],kind:['c1','committed'],lineId:['c1',''],payee:['c1','Other'],note:['c1','n'],t:['c1',T0],toward:['c1','k1'],adds:['k1',[{t:1,amount:5,note:''}]]};
+    /* what the two sheets write, read from the sheets: a field added to one later fails here until the kept words have it */
+    const wrote=f=>{const s=String($p('String('+f+')')),m=/const patch=\{([\s\S]*?)\};/.exec(s);let d=0,o='';for(const c of (m||['',''])[1]){if('([{'.includes(c))d++;else if(')]}'.includes(c))d--;else if(!d)o+=c;}
+      return o.split(',').map(x=>x.split(':')[0].trim()).concat([...s.matchAll(/patch\.(\w+)=/g)].map(x=>x[1])).filter(x=>x&&!/^qb/.test(x));};
+    const all=[...new Set(wrote('saveCostLine').concat(wrote('saveCostActual')))];
+    const same=Object.keys(EACH).filter(k=>J(`(function(){var p=${P},a=p.costs.find(function(x){return x.id==='${EACH[k][0]}';}),b=Object.assign({},a,${JSON.stringify({[k]:EACH[k][1]})});return costKeepCap(p,a,b)!==costKeepCap(p,b,a);})()`)!==true);
+    t('S2 kept words: a change to any field of a budget line, a logged cost or a contract reads differently',all.length>=14&&all.every(k=>k in EACH)&&!same.length,JSON.stringify({same,all}));});
+  t('S2 budget lines, logged costs and contracts: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
+})();
+
 /* ════ S8: losing the sign-in during a save keeps the unsent edits (audit 2026-12-25) ════ */
 S('S8: losing the sign-in during a save keeps the unsent edits');
 await (async function(){
@@ -12322,7 +12458,7 @@ await (async function(){
   t('openConfirm · the secondary button runs onSecondary; a tap outside (ocCancel) never does',/function ocSecondary\(\)/.test(SRC)&&/id="ocCancel" onclick="ocSecondary\(\)"/.test(SRC)&&/confirmScrim:'ocCancel'/.test(SRC));
   /* B1 lever: every record kind a phone listens to and also writes, where two phones can both change one record, is in the
      keep-both list (logs, items, sel, bk) or is merged on its own (inv by invMergeServer, pmts by _pmtPush) */
-  t('B1 · lever: the record listener keeps both for logs, notes, selections and bookings (dates)',/c\.sub==='logs'\|\|c\.sub==='items'\|\|c\.sub==='sel'\|\|\(c\.sub==='bk'&&role0==='builder'&&bkDatesDiffer\(/.test(SRC)&&/if\(conf\.bk\)toast\('Someone else changed this booking too\. Your dates are saved in Field Notes\.'\)/.test(SRC));
+  t('B1 · lever: the record listener keeps both for logs, notes, selections and bookings (dates)',/if\(idx>=0&&c\.two==='notes'&&\(c\.sub!=='bk'\|\|\(role0==='builder'&&bkDatesDiffer\(/.test(SRC)&&['logs','items','sel','bk'].every(s=>new RegExp("\\{f:'\\w+',sub:'"+s+"',[^\\n]*,two:'notes'\\}").test(SRC))&&/if\(conf\.bk\)toast\('Someone else changed this booking too\. Your dates are saved in Field Notes\.'\)/.test(SRC));
   /* note numbering: _keepBoth knows when this phone never had the server's note */
   const nn=J(`(function(){var p={id:'nn',items:[],nextId:50,subs:[]};var conf={add:[]};var o={};
     Sync._keepBoth(p,{sub:'items'},{id:9,cap:'theirs',t:100},{id:9,cap:'mine',t:200},conf,true);o.diff=conf.add.map(function(n){return n.cap;});o.renum=!!conf.renum;o.note=!!conf.note;

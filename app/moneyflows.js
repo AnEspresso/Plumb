@@ -1275,6 +1275,7 @@ async function edgeChecks(x) {
   });
 
   await guard('edge · #513 a cost QuickBooks already has', async () => {
+    const srvCost = id => J(`__F.site('${x.SID}').colls.costs['${id}'].data`);
     const S = `state.projects.find(function(q){return String(q.id)==='${x.SID}';})`, cost = id => J(`(${S}.costs||[]).find(function(c){return c.id==='${id}';})||null`);
     const rec = (id, o) => $(`__F.put('${x.SID}','costs','${id}',{data:Object.assign({id:'${id}',rt:'actual',kind:'spent',lineId:'',t:1796800000000,payee:'Edge Supply'},${JSON.stringify(o)}),updatedAt:1,updatedBy:'dev_old',updatedByUid:'uB'});true`);
     const sent = []; const qbo = { freshTokens: async () => ({ realmId: 'R1', accessToken: 'T' }), ensureAccount: async (t, a) => a, ensureCustomer: async () => 'c', ensureVendor: async (t, a) => a, createPurchase: async (t, p) => { sent.push(p.amountC); return { id: 'F' + sent.length, amountC: p.amountC }; } };
@@ -1296,6 +1297,23 @@ async function edgeChecks(x) {
     $('__F.offline();true'); save('w2', '60'); rec('w2', { amount: 55, amountC: 5500, qbId: 'old' }); toasts();
     $("__F.online();window.dispatchEvent(new Event('online'));true"); await new Promise(r => setTimeout(r, 300)); await x.settle(); const told2 = toasts();
     ck('two phones changed one cost: this phone says which amount stands', cost('w2').amount === 55 && told2.some(z => /Someone else changed Edge Supply too\. It is \$55\.00 now, not your \$60\.00/.test(z)), JSON.stringify([cost('w2'), told2]));
+    /* and its version is kept in Money, once, with its amount. QuickBooks' mark stays on the amount the house shows */
+    const keptOf = who => J(`(function(){var c=__F.site('${x.SID}').colls.mail||{};return Object.keys(c).map(function(k){return c[k].data;}).filter(function(d){return d&&d.kind==='kept'&&d.of==='costs'&&d.cap.indexOf('${who}')>=0;}).map(function(d){return d.cap;});})()`);
+    await push(); await x.settle();
+    ck('its $60.00 is kept once in Money, and the saved $55.00 keeps its QuickBooks mark', keptOf('Edge Supply').length === 1 && /^Your version: Payment · Edge Supply · \$60\.00 /.test(keptOf('Edge Supply')[0]) && cost('w2').qbId === 'old' && srvCost('w2').amount === 55 && srvCost('w2').qbId === 'old', JSON.stringify([keptOf('Edge Supply'), srvCost('w2')]));
+    ck('an edit made here while the cost was being sent is saved, not kept beside itself', !keptOf('Edge Supply').some(c => /\$120\.00/.test(c)) && srvCost('w1').amount === 120 && srvCost('w1').qbC === 10000, JSON.stringify([keptOf('Edge Supply'), srvCost('w1')]));
+    /* sent to QuickBooks and changed by another phone, both while this phone had no signal: what was sent stays with the saved cost */
+    rec('w4', { amount: 80, amountC: 8000, payee: 'Ridge Tile' }); await x.settle();
+    $('__F.offline();true'); save('w4', '85'); rec('w4', { amount: 90, amountC: 9000, payee: 'Ridge Tile', qbId: 'F4', qbC: 8000, qbPayee: 'Ridge Tile', qbT: 1796800000000, qbKind: 'spent' });
+    $("__F.online();window.dispatchEvent(new Event('online'));true"); await new Promise(r => setTimeout(r, 300)); await x.settle(); await push(); await x.settle();
+    ck('sent and changed elsewhere while this phone had no signal: the saved $90.00 stays, marked QB edited against the $80.00 sent, and the $85.00 is kept once', cost('w4').amount === 90 && badge('w4') === 'QB edited' && srvCost('w4').qbC === 8000 && keptOf('Ridge Tile').length === 1 && /\$85\.00/.test(keptOf('Ridge Tile')[0]), JSON.stringify([cost('w4'), keptOf('Ridge Tile')]));
+    /* a contract both phones changed: kept too, and a contract is never an expense */
+    rec('w5', { kind: 'committed', amount: 700, amountC: 70000, payee: 'Oak Trim' }); await x.settle();
+    $('__F.offline();true'); save('w5', '750'); rec('w5', { kind: 'committed', amount: 720, amountC: 72000, payee: 'Oak Trim' });
+    $("__F.online();window.dispatchEvent(new Event('online'));true"); await new Promise(r => setTimeout(r, 300)); await x.settle(); await push(); await x.settle();
+    const nSent = sent.length, more = await send(); await x.settle();
+    ck('a contract both phones changed is kept the same way, and a kept version is never sent to QuickBooks: nothing more goes', cost('w5').amount === 720 && keptOf('Oak Trim').length === 1 && /^Your version: Contract · Oak Trim · \$750\.00 /.test(keptOf('Oak Trim')[0]) && more.created === 0 && sent.length === nSent, JSON.stringify([cost('w5'), keptOf('Oak Trim'), more, sent]));
+    toasts();
     /* the edit reached the server first, so the mark comes back inside this phone's own save, which it used to skip as its own */
     rec('w3', { amount: 70, amountC: 7000 }); await x.settle(); toasts();
     $(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${x.SID}').colls.costs.w3));Object.assign(d.data,{qbId:'F9',qbC:6500,qbPayee:'Edge Supply',qbT:1796800000000,qbKind:'spent'});d.updatedBy=Sync.deviceId;d.updatedByUid='uB';__F.put('${x.SID}','costs','w3',d);return true;})()`); await x.settle();
