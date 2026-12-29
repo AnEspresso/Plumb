@@ -3932,7 +3932,7 @@ S('2.552.0 daily log board (Direction B)');
 S('house page: the work comes first');
 {
   asBuilder();
-  $("try{closeHouse();}catch(e){}state.activeId='p2';window.__w10=JSON.stringify(P().items);for(let i=0;i<4;i++)P().items.unshift({id:93001+i,t:Date.now()-i,cap:'W10-LEAK-'+i,area:'HVAC',issue:true,status:'open'});_houseOpenAll=false;nyOpenHouse('p2');true");
+  $("closeHouse();state.activeId='p2';window.__w10=JSON.stringify(P().items);for(let i=0;i<4;i++)P().items.unshift({id:93001+i,t:Date.now()-i,cap:'W10-LEAK-'+i,area:'HVAC',issue:true,status:'open'});_houseOpenAll=false;nyOpenHouse('p2');true");
   const page=()=>JSON.parse($("JSON.stringify((function(){const b=document.getElementById('houseBody'),o=b.querySelector(':scope > .pkt-open');const after=o&&o.nextElementSibling,tiles=after&&after.nextElementSibling;return {first:b.firstElementChild&&b.firstElementChild.className,head:o&&o.querySelector('.h').textContent,rows:o?o.querySelectorAll('.pkt-or').length:0,more:o?((o.querySelector('.td-morebtn')||{}).textContent||''):'',band:after&&after.getAttribute('data-band'),tiles:tiles?[...tiles.querySelectorAll('[data-door]')].map(x=>x.dataset.door).join():'',text:b.textContent};})())"));
   const H=page();
   t('win 10: the house page starts with the Needs you list, three rows and Show all',H.first==='pkt-open'&&H.head==='Needs you'&&H.rows===3&&/^Show all \d+$/.test(H.more),JSON.stringify({first:H.first,head:H.head,rows:H.rows,more:H.more}));
