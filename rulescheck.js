@@ -407,7 +407,7 @@ async function seed() {
     await setDoc(doc(db, 'sites/liveP'), { mode: 'live', street: 'Live P',
       members: { [U.builder]: 'builder', [U.sub]: 'sub', [U.client]: 'client' },
       memberUids: [U.builder, U.sub, U.client],
-      meta: { memberInfo: { [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' }, [U.client]: { name: 'Ana Ruiz' } } } });
+      meta: { hoCal: true, memberInfo: { [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' }, [U.client]: { name: 'Ana Ruiz' } } } });   /* hoCal: crew days shared with the homeowner */
     const CW = 'crew:Clearwater Plumbing', BE = 'crew:Brightpath Electric';
     for (const [id, see, by] of [['pShared', ['ho']], ['pCrew', [CW]], ['pOther', [BE]], ['pTeam', []], ['pNone', null],
       ['pBoth', [CW, 'ho']], ['pCrewOwn', [CW], 'Clearwater Plumbing'], ['pCrewOwn2', [CW, 'ho'], 'Clearwater Plumbing'], ['pHomeOwn', ['ho'], 'Ana Ruiz']]) {
@@ -3575,6 +3575,56 @@ async function main() {
     await INV('bkho types: builder sends a new copy with no dates or status', copy('bFresh2', { start: deleteField(), end: deleteField(), status: deleteField() }), true);
     for (const id of ['bBare', 'bOdd'])
       await INV(`bkho types: older copy ${id}: builder sends the crew's answer`, copy(id, { status: 'confirmed' }), true);
+  }
+
+  /* ══════════ The homeowner's schedule copy (bkho) follows the house setting (meta.hoCal) ══════════
+     Only true shares it. false, never chosen, or anything else does not. The builder's side is the same either way: their
+     phone reads, writes and deletes the copies, which is how old ones are cleared once the setting is off. */
+  {
+    const HOUSES = [['liveCalNone', {}, 'never chosen'], ['liveCalOff', { hoCal: false }, 'off'], ['liveCalText', { hoCal: 'true' }, 'text, not true'],
+      ['liveCalOther', { hoSched: { show: true, why: '' } }, 'never chosen, with on track or behind shown'], ['liveCalOn', { hoCal: true }, 'on']];
+    const copyOf = (id, over) => ({ data: Object.assign({ id, trade: 'plumb', start: 1, end: 2, status: 'confirmed' }, over || {}), updatedAt: 1, updatedBy: 'dev', updatedByUid: U.builder });
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore(), members = { [U.builder]: 'builder', [U.builder2]: 'builder', [U.sub]: 'sub', [U.client]: 'client' };
+      for (const [h, set] of HOUSES) {
+        await setDoc(doc(sdb, 'sites/' + h), { mode: 'live', street: '16 Ash', members, memberUids: Object.keys(members),
+          meta: Object.assign({ memberInfo: { [U.builder2]: { name: 'Pat PM', rpRole: 'pm' }, [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' }, [U.client]: { name: 'Ana Ruiz' } } }, set) });
+        for (const id of ['b1', 'b2']) await setDoc(doc(sdb, `sites/${h}/bkho/${id}`), copyOf(id));
+      }
+    });
+    const size = (want, p) => p.then((r) => { if (r.size !== want) throw new Error('expected ' + want + ', saw ' + r.size); });
+    const one = (d, h, id) => getDoc(doc(d, `sites/${h}/bkho/${id || 'b1'}`));
+    const all = (d, h) => getDocs(collection(d, `sites/${h}/bkho`));
+    for (const [h, , where] of HOUSES) {
+      const at = `homeowner schedule setting, ${where}: `;
+      if (h === 'liveCalOn') {
+        await INV(at + 'the homeowner reads one copy', one(db.client, h), true);
+        await INV(at + 'the homeowner reads the list', size(2, all(db.client, h)), true);
+      } else {
+        await INV_RULE(at + 'the homeowner DENIED one copy', one(db.client, h));
+        await INV_RULE(at + 'the homeowner DENIED the list', all(db.client, h));
+      }
+      await INV_RULE(at + 'the crew DENIED one copy', one(db.sub, h));
+      await INV_RULE(at + 'the crew DENIED the list', all(db.sub, h));
+      for (const [who, d, id] of [['the owner', db.builder, 'b1'], ['a teammate', db.builder2, 'b2']]) {
+        const put = (k, over) => setDoc(doc(d, `sites/${h}/bkho/${k}`), copyOf(k, over), { merge: true });
+        await INV(at + who + ' reads one copy', one(d, h, id), true);
+        await INV(at + who + ' reads the list', size(2, all(d, h)), true);
+        await INV(at + who + ' changes a copy', put(id, { start: 3, end: 4 }), true);
+        await INV(at + who + ' changes a copy, crew name included (older app versions send it)', put(id, { subName: 'Clearwater Plumbing' }), true);
+        await INV(at + who + ' adds a copy, crew name included', put(id + 'new', { subName: 'Clearwater Plumbing' }), true);
+        await INV(at + who + ' deletes that copy', deleteDoc(doc(d, `sites/${h}/bkho/${id}new`)), true);
+      }
+    }
+    /* the builder turns it on and off: the next read follows, and the homeowner cannot turn it on */
+    const turn = (d, v) => updateDoc(doc(d, 'sites/liveCalNone'), { 'meta.hoCal': v });
+    await INV('homeowner schedule setting: the homeowner DENIED turning it on', turn(db.client, true), false);
+    await INV('homeowner schedule setting: the builder turns it on', turn(db.builder, true), true);
+    await INV('homeowner schedule setting: ... and the homeowner reads the list', size(2, all(db.client, 'liveCalNone')), true);
+    await INV('homeowner schedule setting: a teammate turns it off', turn(db.builder2, false), true);
+    await INV_RULE('homeowner schedule setting: ... and the homeowner DENIED the list', all(db.client, 'liveCalNone'));
+    for (const id of ['b1', 'b2'])
+      await INV(`homeowner schedule setting: ... and the builder clears old copy ${id}`, deleteDoc(doc(db.builder, 'sites/liveCalNone/bkho/' + id)), true);
   }
 
   /* ══════════ Crew links follow who is on the house now (Peter, 12/25/2026) ══════════
