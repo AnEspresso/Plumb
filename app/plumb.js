@@ -2726,7 +2726,7 @@ async function liveAuthSubmit(){
   if(laMode==='signup'&&pass.length<8){laErr('Password must be at least 8 characters.');return;}
   if(laMode==='signup'&&!invCode&&pass!==(document.getElementById('laPass2').value||'')){laErr('Those passwords do not match.');return;}
   if(!pass){laErr('Enter your password.');return;}
-  const btn=document.getElementById('laGo');btn.disabled=true;const old=btn.textContent;btn.textContent='…';
+  const btn=document.getElementById('laGo');btn.disabled=true;let old=btn.textContent;btn.textContent='…';
   /* 2.490.0: while this form signs in, Sync does not react to the auth change on
      its own: its account-change cache clear reloads the page, which raced the
      users-doc reads below and lost the new profile (the old session came back). */
@@ -2776,14 +2776,14 @@ async function liveAuthSubmit(){
     }
   }catch(e){
     const code=(e&&e.code)||'';
-    if(code==='auth/email-already-in-use'&&homeownerJoinPage())liveAuthToggle();   /* #704: their one button becomes Sign in, the name goes and Forgot password shows */
+    if(code==='auth/email-already-in-use'&&homeownerJoinPage()){liveAuthToggle();old=btn.textContent;}   /* #704: their one button becomes Sign in, the name goes and Forgot password shows */
     laErr(code==='auth/email-already-in-use'?'That email already has an account — sign in instead.'
       :code==='auth/wrong-password'||code==='auth/invalid-credential'?'Email or password is incorrect.'
       :code==='auth/user-not-found'?'No account with that email — create one.'
       :code==='auth/weak-password'?'Password is too weak.'
       :authPlain(e,'Sign-in didn\u2019t work. Try again in a minute.'));
     try{if(paused&&!Sync.on&&fbConfig())Sync.init();}catch(e){}
-  }finally{btn.disabled=false;if(btn.textContent==='…')btn.textContent=old;try{Sync._signingIn=false;}catch(e){}}
+  }finally{btn.disabled=false;btn.textContent=old;try{Sync._signingIn=false;}catch(e){}}
 }
 function laOk(msg){const e=document.getElementById('laErr');if(!e)return;
   e.textContent=msg;e.style.display='';e.classList.add('ok');}
