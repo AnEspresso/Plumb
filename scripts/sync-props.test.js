@@ -18,7 +18,7 @@
 
    The commands: edit a note, add a note, write the day's log (replace or add to it), set or clear the framing window,
    change an amount (a draft invoice's total, a selection's price, what a homeowner picked against an allowance, a payment
-   stage) or delete one of those records,
+   stage, a budget line, a logged cost, a contract) or delete one of those records,
    lose signal (or a bad signal: the phone shows bars but nothing gets through), get signal back (a normal or a slow tower,
    where queued writes land before the pull), lose the next ack, deliver the next write twice. Only one phone is open at a
    time (netfake.cjs runs one page): switching phones closes the app on one and opens it on the other, the way the sim's
@@ -57,6 +57,10 @@ const MONEY = {
   item: { edit: a => `Data.updateSelection(31,{cost:${a}},p.id)`, read: "((p.selections||[]).find(function(x){return x&&x.id===31;})||{}).cost", del: 'Data.removeSelection(31)', srv: ['selmPriv', '31', 'cost'], name: 'Kitchen · Faucet', delIn: 'notes' },
   stage: { edit: a => `(function(){p.draws.find(function(x){return x.id==='d1';}).amountC=${a * 100};persist();})()`, read: "(function(d){return d?d.amountC/100:undefined;})((p.draws||[]).find(function(x){return x&&x.id==='d1';}))",
     del: "p.draws=p.draws.filter(function(x){return x.id!=='d1';});persist()", srv: ['draws', 'd1', 'amountC'], name: 'Payment stage \u00b7 Foundation poured', delIn: 'kept' },
+  /* one list (costs): a budget line, changed the way the desktop table does it, a logged cost and a contract */
+  line: { edit: a => `bgtCellSave('l1','budget',{value:'${a}'})`, read: "((p.costs||[]).find(function(x){return x&&x.id==='l1';})||{}).budget", del: "Data.removeCost('l1')", srv: ['costs', 'l1', 'budget'], name: 'Budget line \u00b7 Framing', delName: 'Framing', delIn: 'kept' },
+  cost: { edit: a => `Data.updateCost('c1',{amount:${a}})`, read: "((p.costs||[]).find(function(x){return x&&x.id==='c1';})||{}).amount", del: "Data.removeCost('c1')", srv: ['costs', 'c1', 'amount'], name: 'Payment \u00b7 Acme Lumber', delName: 'Acme Lumber', delIn: 'kept' },
+  contract: { edit: a => `Data.updateCost('k1',{amount:${a}})`, read: "((p.costs||[]).find(function(x){return x&&x.id==='k1';})||{}).amount", del: "Data.removeCost('k1')", srv: ['costs', 'k1', 'amount'], name: 'Contract \u00b7 Clearwater Plumbing', delName: 'Clearwater Plumbing', delIn: 'kept' },
 };
 const usd = n => '$' + String(n).replace(/\B(?=(\d{3})+$)/g, ',') + '.00';
 const SETTLE = 2500, RECONNECT = 30000;   /* virtual ms: a push is 650 ms after a save; the stuck guard retries every 8 s, 3 times */
@@ -119,6 +123,8 @@ function seedServer(o) {
       put('sel','30',{id:30,item:'Door hardware',cat:'Hardware',room:'Front door',status:'selected',approved:false});put('selm','30',{id:30,price:500});
       put('sel','31',{id:31,item:'Faucet',cat:'Plumbing',room:'Kitchen',status:'selected',approved:false});put('selm','31',{id:31,allowance:9000,unusedC:850000});put('selmPriv','31',{id:31,cost:500});
       put('draws','d1',{id:'d1',order:1,title:'Foundation poured',amountC:50000,note:'',status:'open',invoiceId:null,billedAt:null,hist:[]});
+      put('costs','l1',{id:'l1',rt:'line',label:'Framing',trade:'framing',stage:'framing',budget:500});put('costs','c1',{id:'c1',rt:'actual',kind:'spent',lineId:'',amount:500,payee:'Acme Lumber',note:'',toward:'',t:1});
+      put('costs','k1',{id:'k1',rt:'actual',kind:'committed',lineId:'',amount:500,payee:'Clearwater Plumbing',note:'',toward:'',t:1});
       if(hi===0)F.site(sid).colls.logs['${LOGKEY}']={data:{date:'${DAY}',t:1,text:'[seed]',share:false,see:[]},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};});
     return true;})()`);
 }
@@ -343,7 +349,7 @@ function checkLost(R) {
     for (const e of all.filter(x => x.kind === 'del')) {
       if (now === null) continue;
       if (!all.some(f => f.kind === 'amt' && f.ph !== e.ph)) out.push('(a) ' + PHONES[e.ph].name + ' deleted ' + what + ' and nobody else changed it, but the server still has it');
-      else if (!srv[sid][MONEY[rec].delIn].some(x => x.cap.startsWith(NOTE_COPY + 'Tried to delete ' + MONEY[rec].name + '.'))) out.push('(a) ' + PHONES[e.ph].name + "'s delete of " + what + ' did not go and no line in ' + (MONEY[rec].delIn === 'kept' ? 'Money' : 'Field Notes') + ' says so');
+      else if (!srv[sid][MONEY[rec].delIn].some(x => x.cap.startsWith(NOTE_COPY + 'Tried to delete ' + (MONEY[rec].delName || MONEY[rec].name) + '.'))) out.push('(a) ' + PHONES[e.ph].name + "'s delete of " + what + ' did not go and no line in ' + (MONEY[rec].delIn === 'kept' ? 'Money' : 'Field Notes') + ' says so');
     }
     if (srv[sid].half.length) out.push('(a) a selection on ' + sid + ' and its amounts are not together on the server: ' + srv[sid].half);
   }
@@ -388,7 +394,7 @@ const core = fc.oneof(
   { weight: 4, arbitrary: fc.record({ t: fc.constant('off'), ph: phone, flaky: fc.boolean() }) },
   { weight: 4, arbitrary: fc.record({ t: fc.constant('on'), ph: phone, slow: fc.boolean() }) },
 );
-/* two phones on one money record, one of them without a signal: rare by chance (four records, two houses), so it is a step of
+/* two phones on one money record, one of them without a signal: rare by chance (seven records, two houses), so it is a step of
    its own. One phone changes or deletes the record with no signal (or a bad one), the other changes or deletes it too, and
    the first gets its signal back. */
 const clash = fc.record({ ph: phone, sid: house, rec: money, flaky: fc.boolean(), slow: fc.boolean(), fast: fc.boolean(), mine: fc.constantFrom('amt', 'amt', 'del'), theirs: fc.constantFrom('amt', 'amt', 'amt', 'del') })

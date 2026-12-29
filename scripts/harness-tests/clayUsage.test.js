@@ -28,7 +28,6 @@ const NORMAL = [
   '#overview .ov-card .ov-hero',
   '#overview .ov-card .ov-hero .hn',
   '#overview .ov-card .ov-hero .hl',
-  '#overview .ov-panel .ny-next-row .row-aside',
   'body.own #houseScrim .pkt-strip.warn::before',
   'body.own #houseScrim .pkt-strip.warn .st',
   'body.own #houseScrim .pkt-open .h',
@@ -63,6 +62,9 @@ while ((m = re.exec(css))) {
   });
 }
 const withSel = (sel) => rules.filter((r) => r.sel === sel);
+
+/* #709: the Next crew link row left the book, so no rule of its may come back (clay or otherwise). */
+t('the removed Next crew link row has no rule left', rules.every((r) => !/\.ny-next-row/.test(r.sel)));
 
 NORMAL.forEach((sel) => {
   const hits = withSel(sel);

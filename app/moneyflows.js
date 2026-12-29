@@ -881,7 +881,8 @@ async function edgeChecks(x) {
   const shown = expr => { const L = J(`(function(){var d=document.createElement('div');d.innerHTML=${expr};return [].map.call(d.querySelectorAll('.lr,.ld-sub,.ld-tot,.sro,.bgt-cardgrid>div'),function(r){var s=r.querySelector('span:not(.v)'),b=r.querySelector('b,.v');return [s?s.textContent.trim():'',b?b.textContent.trim():''];});})()`);
     const o = {}; L.forEach(([k, v]) => { if (k && !(k in o)) o[k] = m(v); }); return o; };
   const LEDGER = `clientCostsHTML(${E}).ledger`;
-  const CARD = `(function(){renderSelections();return document.getElementById('selSummary').innerHTML;})()`;
+  /* #709: the builder reads these totals on the Invoices sheet's Ledger tab (Selections lost its own summary card) */
+  const TAB = `(function(){invMode='ledger';renderInvoices();return document.getElementById('invBody').innerHTML;})()`;
   const DETAIL = `ledgerDetailHTML(${E})`;
   const LIST = `(function(){invMode='list';renderInvoices();return document.getElementById('invBody').innerHTML;})()`;
   const RECORD = `(function(){return houseExportParts(${E},'builder').sections.find(function(s){return s.key==='invoices';}).rows.map(function(r){return '<div class="lr"><span>'+r.a+'</span><b>'+r.b+'</b></div>';}).join('');})()`;
@@ -906,9 +907,9 @@ async function edgeChecks(x) {
       payments: [{ id: 'l', label: 'Deposit', amount: 150 }] });
     const want = { 'Upgrades & overages': 100010, 'Upgrades minus credits': 75005, 'Change orders': 259975, 'Payment stages': 4200000, Invoiced: 4559985, 'Paid on invoices': -2000000, 'Balance due on invoices': 2559985, 'Not yet invoiced': -25005, 'Paid outside invoices': -15000 };
     const has = (r, extra) => Object.entries(Object.assign({}, want, extra)).every(([k, v]) => r[k] === v);
-    const ho = shown(LEDGER), sel = shown(CARD), det = shown(DETAIL);
+    const ho = shown(LEDGER), tab = shown(TAB), det = shown(DETAIL);
     ck('homeowner page: a payment stage and a change order are their own lines, never upgrades; every row is exact and Still to pay is $25,199.80', has(ho, { 'Still to pay': 2519980 }) && addsUp(ho), JSON.stringify(ho));
-    ck('the builder\'s Selections card shows the same rows, Still owed $25,199.80', has(sel, { 'Still owed': 2519980 }) && addsUp(sel), JSON.stringify(sel));
+    ck('the builder\'s Invoices ledger tab shows the same totals, Still owed $25,199.80', tab['Still owed'] === 2519980 && tab.Invoiced === 4559985 && JSON.stringify(tab) === JSON.stringify(det), JSON.stringify(tab));
     ck('the itemized ledger: totals match', det['Total upgrades & overages'] === 100010 && det['Total credits'] === -25005 && det['Upgrades minus credits'] === 75005 && det['Change orders'] === 259975 && det['Payment stages'] === 4200000 && det.Invoiced === 4559985 && det['Total received'] === -2015000 && det['Still owed'] === 2519980, JSON.stringify(det));
     const items = J(`(function(){var d=document.createElement('div');d.innerHTML=${DETAIL};var o={},k='';[].forEach.call(d.children,function(r){if(r.className.indexOf('ld-sec')>=0){k=r.textContent;o[k]=[];}else if(r.className.indexOf('ld-li')>=0&&r.className.indexOf('ld-void')<0)o[k].push(r.querySelector('b').textContent);});return o;})()`);
     ck('the itemized ledger: the rows in each section add up to its total (no draft, change order or stage among the upgrades)', sum(items['Upgrades & overages'].map(m)) === 100010 && sum(items.Credits.map(m)) === -25005 && sum(items['Payments received'].map(m)) === -2015000, JSON.stringify(items));
@@ -1031,7 +1032,7 @@ async function edgeChecks(x) {
       invoices: [{ id: 'i1', no: 'INV-001', title: 'Counters', status: 'sent', t: 1, total: 4800, items: [{ label: 'Counters', amount: 4800, selId: 2 }], payments: [{ id: 'a', amount: 3000 }] }] });
     let r = shown(LEDGER), det = shown(DETAIL);
     ck('homeowner page: Not yet invoiced $825.00 and Still to pay $2,625.00, the pick they have not approved is in neither', r['Not yet invoiced'] === 82500 && r['Still to pay'] === 262500 && r['Upgrades & overages'] === 632500 && addsUp(r), JSON.stringify(r));
-    ck('the builder sees the same figures, with the $2,200.00 named as waiting on the homeowner', shown(CARD)['Still owed'] === 262500 && det['Still owed'] === 262500 && det['Waiting on the homeowner'] === 220000, JSON.stringify([shown(CARD), det]));
+    ck('the builder sees the same figures, with the $2,200.00 named as waiting on the homeowner', shown(TAB)['Still owed'] === 262500 && det['Still owed'] === 262500 && det['Waiting on the homeowner'] === 220000, JSON.stringify([shown(TAB), det]));
     ck('it is not ready to bill before the OK, and the invoice sheet says why', JSON.stringify(pickRows()) === '[["Windows",152500],["Carpet credit",-70000]]' && /\$2,200\.00 waiting on the homeowner/.test(text($("document.getElementById('invBody').innerHTML"))), JSON.stringify(pickRows()));
     ck('it is marked Not approved yet at its price (#705)', JSON.stringify(waitRows()) === '[["Fireplace",220000]]', JSON.stringify(waitRows()));
     $("invCompose();invTogglePick(10);invSave(false);true");
@@ -1062,7 +1063,7 @@ async function edgeChecks(x) {
     ck('the new invoice bills exactly $250.37 on one line, in dollars and in whole cents', two.status === 'sent' && two.no !== inv(0).no && toCents(two.total) === 25037 && two.items.length === 1 && two.items[0].amount === 250.37 && two.items[0].amountC === 25037 && two.items[0].selId === 1, JSON.stringify(two));
     ck('the first invoice is exactly as it was sent', JSON.stringify(inv(0)) === first, JSON.stringify(inv(0)));
     r = shown(LEDGER);
-    ck('the homeowner owes only the difference: Invoiced $2,500.47, Paid $2,250.10, Balance due $250.37', r.Invoiced === 250047 && r.Paid === -225010 && r['Balance due'] === 25037 && addsUp(r) && addsUp(shown(CARD)), JSON.stringify(r));
+    ck('the homeowner owes only the difference: Invoiced $2,500.47, Paid $2,250.10, Balance due $250.37', r.Invoiced === 250047 && r.Paid === -225010 && r['Balance due'] === 25037 && addsUp(r) && shown(TAB)['Still owed'] === 25037, JSON.stringify(r));
     ck('nothing is left to pick, so nothing is billed twice', pickRows().length === 0, JSON.stringify(pickRows()));
     answerPrompt(`invVoid('edge',${E}.invoices[1].id)`, 'Wrong date');
     r = shown(LEDGER);
@@ -1275,6 +1276,7 @@ async function edgeChecks(x) {
   });
 
   await guard('edge · #513 a cost QuickBooks already has', async () => {
+    const srvCost = id => J(`__F.site('${x.SID}').colls.costs['${id}'].data`);
     const S = `state.projects.find(function(q){return String(q.id)==='${x.SID}';})`, cost = id => J(`(${S}.costs||[]).find(function(c){return c.id==='${id}';})||null`);
     const rec = (id, o) => $(`__F.put('${x.SID}','costs','${id}',{data:Object.assign({id:'${id}',rt:'actual',kind:'spent',lineId:'',t:1796800000000,payee:'Edge Supply'},${JSON.stringify(o)}),updatedAt:1,updatedBy:'dev_old',updatedByUid:'uB'});true`);
     const sent = []; const qbo = { freshTokens: async () => ({ realmId: 'R1', accessToken: 'T' }), ensureAccount: async (t, a) => a, ensureCustomer: async () => 'c', ensureVendor: async (t, a) => a, createPurchase: async (t, p) => { sent.push(p.amountC); return { id: 'F' + sent.length, amountC: p.amountC }; } };
@@ -1296,6 +1298,23 @@ async function edgeChecks(x) {
     $('__F.offline();true'); save('w2', '60'); rec('w2', { amount: 55, amountC: 5500, qbId: 'old' }); toasts();
     $("__F.online();window.dispatchEvent(new Event('online'));true"); await new Promise(r => setTimeout(r, 300)); await x.settle(); const told2 = toasts();
     ck('two phones changed one cost: this phone says which amount stands', cost('w2').amount === 55 && told2.some(z => /Someone else changed Edge Supply too\. It is \$55\.00 now, not your \$60\.00/.test(z)), JSON.stringify([cost('w2'), told2]));
+    /* and its version is kept in Money, once, with its amount. QuickBooks' mark stays on the amount the house shows */
+    const keptOf = who => J(`(function(){var c=__F.site('${x.SID}').colls.mail||{};return Object.keys(c).map(function(k){return c[k].data;}).filter(function(d){return d&&d.kind==='kept'&&d.of==='costs'&&d.cap.indexOf('${who}')>=0;}).map(function(d){return d.cap;});})()`);
+    await push(); await x.settle();
+    ck('its $60.00 is kept once in Money, and the saved $55.00 keeps its QuickBooks mark', keptOf('Edge Supply').length === 1 && /^Your version: Payment · Edge Supply · \$60\.00 /.test(keptOf('Edge Supply')[0]) && cost('w2').qbId === 'old' && srvCost('w2').amount === 55 && srvCost('w2').qbId === 'old', JSON.stringify([keptOf('Edge Supply'), srvCost('w2')]));
+    ck('an edit made here while the cost was being sent is saved, not kept beside itself', !keptOf('Edge Supply').some(c => /\$120\.00/.test(c)) && srvCost('w1').amount === 120 && srvCost('w1').qbC === 10000, JSON.stringify([keptOf('Edge Supply'), srvCost('w1')]));
+    /* sent to QuickBooks and changed by another phone, both while this phone had no signal: what was sent stays with the saved cost */
+    rec('w4', { amount: 80, amountC: 8000, payee: 'Ridge Tile' }); await x.settle();
+    $('__F.offline();true'); save('w4', '85'); rec('w4', { amount: 90, amountC: 9000, payee: 'Ridge Tile', qbId: 'F4', qbC: 8000, qbPayee: 'Ridge Tile', qbT: 1796800000000, qbKind: 'spent' });
+    $("__F.online();window.dispatchEvent(new Event('online'));true"); await new Promise(r => setTimeout(r, 300)); await x.settle(); await push(); await x.settle();
+    ck('sent and changed elsewhere while this phone had no signal: the saved $90.00 stays, marked QB edited against the $80.00 sent, and the $85.00 is kept once', cost('w4').amount === 90 && badge('w4') === 'QB edited' && srvCost('w4').qbC === 8000 && keptOf('Ridge Tile').length === 1 && /\$85\.00/.test(keptOf('Ridge Tile')[0]), JSON.stringify([cost('w4'), keptOf('Ridge Tile')]));
+    /* a contract both phones changed: kept too, and a contract is never an expense */
+    rec('w5', { kind: 'committed', amount: 700, amountC: 70000, payee: 'Oak Trim' }); await x.settle();
+    $('__F.offline();true'); save('w5', '750'); rec('w5', { kind: 'committed', amount: 720, amountC: 72000, payee: 'Oak Trim' });
+    $("__F.online();window.dispatchEvent(new Event('online'));true"); await new Promise(r => setTimeout(r, 300)); await x.settle(); await push(); await x.settle();
+    const nSent = sent.length, more = await send(); await x.settle();
+    ck('a contract both phones changed is kept the same way, and a kept version is never sent to QuickBooks: nothing more goes', cost('w5').amount === 720 && keptOf('Oak Trim').length === 1 && /^Your version: Contract · Oak Trim · \$750\.00 /.test(keptOf('Oak Trim')[0]) && more.created === 0 && sent.length === nSent, JSON.stringify([cost('w5'), keptOf('Oak Trim'), more, sent]));
+    toasts();
     /* the edit reached the server first, so the mark comes back inside this phone's own save, which it used to skip as its own */
     rec('w3', { amount: 70, amountC: 7000 }); await x.settle(); toasts();
     $(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${x.SID}').colls.costs.w3));Object.assign(d.data,{qbId:'F9',qbC:6500,qbPayee:'Edge Supply',qbT:1796800000000,qbKind:'spent'});d.updatedBy=Sync.deviceId;d.updatedByUid='uB';__F.put('${x.SID}','costs','w3',d);return true;})()`); await x.settle();
@@ -1363,10 +1382,11 @@ async function edgeChecks(x) {
       house({ selections, invoices, payments, costs: lines.concat(cons, pays) });
       const say = (what, d) => bad.push('house ' + h + ' ' + what + ' ' + JSON.stringify(d).slice(0, 400));
       const net = b.ups + b.crs, owes = net + b.co + b.draws, out = owes - b.paid, loose = b.paid - b.invPaid;
-      const ho = shown(LEDGER), sel = shown(CARD), det = shown(DETAIL), li = shown(LIST), rec = shown(RECORD), card = shown(`billingCardHTML(${E})`);
-      [['homeowner page', ho], ['Selections card', sel]].forEach(([k, r]) => { if (selections.length === 0 && k !== 'homeowner page') return;
+      const ho = shown(LEDGER), tab = shown(TAB), det = shown(DETAIL), li = shown(LIST), rec = shown(RECORD), card = shown(`billingCardHTML(${E})`);
+      [['homeowner page', ho]].forEach(([k, r]) => {
         if (!addsUp(r) || r['Upgrades & overages'] !== b.ups || n(r.Credits) !== b.crs || r.Invoiced !== b.billed || n(r['Payment stages']) !== b.draws || n(r['Change orders']) !== b.co) say(k, [r, b]); });
       const end = 'Homeowner\u2019s credit' in det ? -det['Homeowner\u2019s credit'] : det['Still owed'];
+      if (JSON.stringify(tab) !== JSON.stringify(det)) say('Invoices ledger tab', [tab, det]);
       if (end !== out || det.Invoiced !== b.billed || det['Upgrades minus credits'] !== net || n(det['Waiting on the homeowner']) !== b.wait || n(det['Total received']) !== -b.paid) say('itemized ledger', [det, b]);
       if ('Invoiced' in li && (li['Balance due on invoices'] !== Math.max(0, li.Invoiced - (loose ? li['Paid on invoices'] : li.Paid)) || li.Invoiced !== b.billed || n(li['Paid outside invoices']) !== loose)) say('Invoices list', [li, b]);
       if (rec.Paid !== b.paid || rec.Invoiced !== b.billed || rec['Balance due on invoices'] !== Math.max(0, b.billed - b.invPaid)) say('house record', [rec, b]);

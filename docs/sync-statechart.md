@@ -37,11 +37,23 @@ stateDiagram-v2
     Clean --> Clean: the pull brings another phone's change
 ```
 
+### What each list does when two phones change the same record
+
+The server's copy always stays. Each list in `SYNC_COLLS` says in `two` what happens to this phone's version, and `scripts/harness-tests/twoDeviceRule.test.js` fails for a list that does not say.
+
+| `two` | This phone's version | Lists |
+|---|---|---|
+| `notes` | Kept as a "Your version" note, or in the day's log | Notes, day logs, selections, bookings (their dates) |
+| `money` | Kept once in Money, Kept versions, in the words of `KEEP_CAP` (`_keepSel` for a selection) | Budget lines, logged costs, contracts, payment stages, draft invoices, a selection's price and cost |
+| `server` | Not kept, and `why` gives the reason | Payments, documents, invite codes, crew time off, forwarded mail, the homeowner's copy of a booking |
+
+A budget line, a logged cost and a contract share one list (`costs`). The server can change the form of these records without changing what they say: it adds the amounts in cents, and QuickBooks adds its mark. So the phone also remembers what the record said (`costSays`). A change of form alone is not a conflict: the edit goes up in the server's form (`costFormOf`) and no copy is kept. A save the phone never heard back about is not a conflict either: the server's confirmed copy becomes the base (`_ackEcho`).
+
 ## The four promises the tests check
 
 | Promise | What it means for a builder |
 |---|---|
-| (a) No edit is lost | Two phones change the same note or day log with no signal: both changes stay. The server's comes first, and the other is kept with the writer's name. The same goes for an amount: a draft invoice, a selection's price, a payment stage or the contract total. An amount is kept under Money (Kept versions), never in Field Notes, because every builder on the house reads the notes and not every builder has Money: `keepNote` picks the place from the kind of record. A delete goes only if nobody changed the record since. |
+| (a) No edit is lost | Two phones change the same note or day log with no signal: both changes stay. The server's comes first, and the other is kept with the writer's name. The same goes for an amount: a draft invoice, a selection's price, a payment stage, a budget line, a logged cost, a contract or the contract total. An amount is kept under Money (Kept versions), never in Field Notes, because every builder on the house reads the notes and not every builder has Money: `keepNote` picks the place from the kind of record. A delete goes only if nobody changed the record since. |
 | (b) A replayed save gives the same result | A save the server got twice, or got without the phone hearing back, ends the same as a save that went through once. |
 | (c) Every house with unsent work goes up on reconnect | When the signal returns, the server ends up holding what the phone holds, for every house. |
 | (d) A cleared field clears on every phone | A stage window that was cleared is gone from the server and from every phone, and no phone brings it back. |
