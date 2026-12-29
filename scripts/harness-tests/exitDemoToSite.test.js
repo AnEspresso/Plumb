@@ -50,6 +50,6 @@ const ctx = {
 vm.runInNewContext((m ? m[0] : '') + ';exitDemoToSite();', ctx);
 t('exitDemoToSite goes to /?site=1', ctx.location.href === '/?site=1', String(ctx.location.href));
 t('exitDemoToSite ends an active tour', log.tour === 1);
-t('exitDemoToSite clears the demo session keys', ['plumbSuspend', 'plumbTourOffered', 'plumbDemoLive'].every((k) => log.removed.includes(k)));
+t('exitDemoToSite clears the demo session keys', ['plumb.mode', 'plumbTourOffered', 'plumbDemoLive'].every((k) => log.removed.includes(k)));
 
 process.exit(fails ? 1 : 0);

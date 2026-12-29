@@ -95,6 +95,7 @@ const PLAN = {
     'f2-money-off-crew': 4,
     'false not saved, offline answer': 4,
     'C5 first open with no signal': 4,
+    'each browser tab keeps its own book (#706)': 4,
     'break-it run 3: who is on a house, and notes signed by account (2.575.0)': 4,
     'S2: a save on one bar never replaces a newer edit': 5,
     'dedupe and clear (2.580.0)': 6,

@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.757.0 - The invoice sheet names the house and asks before billing';
+const SIM_VERSION='2.758.0 - Opening the example leaves your other tabs alone';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -481,7 +481,7 @@ t('2.493.0: the app starts with an empty list in memory',/let state=emptyState\(
 const SH=JSON.parse(await $(`(async function(){var ls={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);ls[k]=localStorage.getItem(k);}
   var keep=state,cd=window.confirmDelete,ic=window.idbClear,r={};
   try{
-    localStorage.setItem('plumb.mode','real');localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uSIM493'}));
+    tabMode('real');localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uSIM493'}));
     var demo=sampleState();
     var st={projects:demo.projects.concat([{id:'qamsu7063s_3',street:'741 Whitaker Ave',items:[]}]),activeId:'p2',pkLog:[{pid:'p2',t:1},{pid:'qamsu7063s_3',t:2}],eventLog:[],feedback:[],session:null};
     localStorage.setItem(storeKey(),JSON.stringify(st));
@@ -492,7 +492,7 @@ const SH=JSON.parse(await $(`(async function(){var ls={};for(var i=0;i<localStor
     devReseed();r.reseed=state.projects.filter(function(p){return p.sample;}).length+'/'+state.projects.length;
         window.idbClear=async function(){};var _p;window.confirmDelete=function(o){_p=o.onConfirm();};devReset();await _p;
     r.reset=state.projects.length;
-    localStorage.setItem('plumb.mode','demo');localStorage.removeItem('plumb.state.v1');load();
+    tabMode('demo');localStorage.removeItem('plumb.state.v1');load();
     r.demo=state.projects.filter(function(p){return p.sample;}).length;
   }catch(e){r.err=String(e&&e.message)+" @ "+String(e&&e.stack).split(String.fromCharCode(10)).slice(1,4).join(" | ");}
   finally{window.confirmDelete=cd;window.idbClear=ic;
@@ -1783,12 +1783,12 @@ t('S7 part 2: the live tour text file (tour-audio/cues.json) carries the same st
 // excursion from a live session: flip out, come home with session + activeId intact
 asBuilder();
 $("window.__simDemoState=JSON.stringify(state)");   /* 2.493.0: a signed-in load now drops demo houses, so the later sections get these back */
-$("localStorage.setItem('plumb.mode','real')");
+$("tabMode('real')");
 $("state.session={role:'builder',name:'Real Me',auth:{uid:'uTest'}};state.activeId=null;persist&&persist()");
 $('enterDemo()');
 t('excursion runs in demo with banner + builder session', $("appMode()")==='demo'&&$("document.body.classList.contains('on-excursion')")===true&&$("state.session.role")==='builder'&&$("(state.projects||[]).length")>0);
 $('exitDemo()');$('exitDemoToApp()');
-t('exit lands home: real mode, banner gone, suspend cleared', $("appMode()")==='real'&&$("document.body.classList.contains('on-excursion')")===false&&$("localStorage.getItem('plumbSuspend')")===null);
+t('exit lands home: real mode, banner gone, suspend cleared', $("appMode()")==='real'&&$("document.body.classList.contains('on-excursion')")===false&&$("onExcursion()")===false);
 // first-run onboard: company, then first house — not the old welcome walk fork
 $("localStorage.removeItem('plumb.startDone')");
 $("state.session={role:'builder',name:'Real Me'};state.projects=[];");
@@ -1829,10 +1829,10 @@ t('speech guarded in jsdom (no speechSynthesis)', await $("Promise.resolve().the
 $('tourToggleMute()');
 t('mute persists', $("localStorage.getItem('plumbTourMute')")==='1');
 $('tourToggleMute()');
-// crash recovery: suspend flag at boot forces the trip home (unit-level)
-$("localStorage.setItem('plumbSuspend','1');localStorage.setItem('plumb.mode','demo')");
-t('crash marker + demo mode is the recovery precondition', $("!!localStorage.getItem('plumbSuspend')&&appMode()==='demo'")===true);
-$("localStorage.removeItem('plumbSuspend');localStorage.setItem('plumb.mode','demo')");
+// crash recovery: the visit is marked on this tab alone, so a tab closed mid-visit reopens in the real book (#706 opens real tabs)
+$('enterDemo({skipTour:true})');
+t('crash recovery: the example is marked on this tab only, and a new tab still opens in the real book', $("onExcursion()&&appMode()==='demo'&&sessionStorage.getItem('plumb.mode')==='demo'&&localStorage.getItem('plumb.mode')==='real'")===true);
+$("sessionStorage.removeItem('plumbDemoLive');document.body.classList.remove('on-excursion')");
 // settings + devpanel doors exist
 t('gear rows offer tour + example build', $("!!document.getElementById('welcomeScrim')")===true&&el('devpanel').innerHTML.includes('Replay the tour'));
 $("state=JSON.parse(window.__simDemoState);delete window.__simDemoState");asBuilder();$("state.activeId='p2'");$("localStorage.removeItem('plumbWelcomed')");
@@ -2585,7 +2585,7 @@ $("state=JSON.parse(window.__snapSt);delete window.__snapSt");$('persist()');
 $('closeDelAcct()');$("state.session.auth=undefined");$("window.fnCall=window.__realFnCall");$("delete window.__fnLog");
 // Regression (Peter, iPhone, 2026-07-16): stale plumb.mode='real' + stored firebase
 // profile + DEMO session must NOT offer the device-only erase row.
-$("localStorage.setItem('plumb.mode','real')");
+$("tabMode('real')");
 $("localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',email:'p@x.test',name:'P',uid:'uN8'}))");
 $('openLegal()');
 t('stale-mode demo session gets no erase row', el('legalBody').innerHTML.indexOf('device-only account')<0);
@@ -2597,13 +2597,13 @@ $("state.session={role:'builder',name:'D',mode:'real'}");
 $('openLegal()');
 t('local-provider account in a live session gets the erase row', el('legalBody').innerHTML.indexOf('Erase this device-only account')>=0);
 $('closeLegal()');
-$("localStorage.removeItem('plumb.mode')");$("localStorage.removeItem('plumb.liveAuth')");
+$("tabMode('demo')");$("localStorage.removeItem('plumb.liveAuth')");
 asBuilder();
 
 /* ════ 14m · PER-ACCOUNT WORKSPACES (shared-computer isolation) ════ */
 S('per-account stores');
 t('store plumbing present', $("typeof _realOwner")==='function'&&$("typeof _migrateRealStore")==='function'&&$("typeof _orphanSessionGuard")==='function');
-$("localStorage.setItem('plumb.mode','real')");
+$("tabMode('real')");
 $("localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uA',email:'a@x.test'}))");
 t('live store is keyed by the account', $('storeKey()')==='plumb.state.real.uA.v1');
 $("localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uB',email:'b@x.test'}))");
@@ -2772,7 +2772,7 @@ $("state=JSON.parse(window.__snapS3);delete window.__snapS3");
 t('self-test verifies the site it probed', $("devSelfTest.toString().indexOf('String(tgt.id)')>=0")===true);
 t('self-test photo check honors cloud copies', $("devSelfTest.toString().indexOf('no copy anywhere')>=0&&devSelfTest.toString().indexOf('photoUrl')>=0")===true);
 // cleanup: no real-mode residue may leak into later sections or fuzz
-$("['plumb.mode','plumb.liveAuth','plumb.state.real.uA.v1','plumb.state.real.uB.v1','plumb.state.real.device.v1'].forEach(k=>localStorage.removeItem(k))");
+$("tabMode('demo');['plumb.liveAuth','plumb.state.real.uA.v1','plumb.state.real.uB.v1','plumb.state.real.device.v1'].forEach(k=>localStorage.removeItem(k))");
 asBuilder();
 
 /* ════ 14o · EMAIL VERIFICATION AT SIGNUP (soft gate, both return paths) ════ */
@@ -2820,7 +2820,7 @@ t('the reload path exists for Google default handler', $("_evRecheck.toString().
 t('sending is throttled so the quota is not burned', $("_evSend.toString().indexOf('45000')")>=0);
 
 // cleanup: this section must leave no auth residue for the fuzz below
-$("['plumb.liveAuth','plumb.mode'].forEach(k=>localStorage.removeItem(k))");
+$("tabMode('demo');['plumb.liveAuth'].forEach(k=>localStorage.removeItem(k))");
 asBuilder();
 
 /* ════ 14p · BILLING PR 2b SCREENS (Agency 12/13, word for word; all hidden while settings/billing is off) ════ */
@@ -3537,7 +3537,7 @@ t('opening costs shows the ledger', $("(function(){state.session={role:'client',
 
 
 // cleanup: leave nothing for the fuzz below
-$("['plumbPendingInvite','plumb.mode','plumb.liveAuth'].forEach(k=>localStorage.removeItem(k))");
+$("tabMode('demo');['plumbPendingInvite','plumb.liveAuth'].forEach(k=>localStorage.removeItem(k))");
 $("sessionStorage.removeItem('plumbInvBarOff')");
 $("document.getElementById('invBar').classList.remove('show')");
 asBuilder();
@@ -5214,7 +5214,7 @@ t('wording: the crew packet door leads the house, one dates block',(function(){c
    a refused first write is retried, and every failure logs its code. */
 S('packet-link');
 await $('(async()=>{'+
-  'var oFb=window.firebase,oT=window.toast,oM=localStorage.getItem("plumb.mode"),oS=Sync.uid;window.__pl={};'+
+  'var oFb=window.firebase,oT=window.toast,oM=appMode(),oS=Sync.uid;window.__pl={};'+
   'function run(o){var sets=[],toasts=[];var n=0;'+
     'window.toast=function(m){toasts.push(String(m));};'+
     'var db={collection:function(c){return{doc:function(id){return{set:function(v){n++;sets.push({path:c+"/"+id,v:JSON.parse(JSON.stringify(v))});'+
@@ -5222,7 +5222,7 @@ await $('(async()=>{'+
     'window.firebase=o.noSdk?undefined:{apps:[1],firestore:function(){return db;},auth:function(){return{currentUser:o.uid?{uid:o.uid,isAnonymous:!!o.anon}:null,onAuthStateChanged:function(){return function(){};},signOut:function(){return Promise.resolve();}};}};'+
     'var oSes=state.session;if(o.ses)state.session=Object.assign({},oSes,{auth:{uid:"uSaved",provider:"firebase"}});'+
     'if(o.ses)localStorage.setItem("plumb.liveAuth",JSON.stringify({provider:"firebase",email:"peter@example.com",uid:"uSaved",name:"Peter"}));'+
-    'localStorage.setItem("plumb.mode","real");Sync.uid="uStale";window.__pkRetryMs=0;localStorage.removeItem("plumb.errors");'+
+    'tabMode("real");Sync.uid="uStale";window.__pkRetryMs=0;localStorage.removeItem("plumb.errors");'+
     'var p=state.projects.find(function(x){return x.id==="p1";});var b=(p.bookings||[]).find(function(x){return x.trade==="concrete";});'+
     'b.pkToken=null;var oEnd=b.end;if(o.endStr)b.end=o.endStr;'+
     'sendGuestPacket(p.id,b.id);gpApproveSend();'+
@@ -5242,7 +5242,7 @@ await $('(async()=>{'+
     'window.__pl.lost=await run({uid:"",deny:0,wait:4400,ses:true});'+
     'window.__pl.anon=await run({uid:"uAnon",anon:true,deny:0,wait:4400,ses:true});'+
     'window.__pl.nosdk=await run({noSdk:true,deny:0});'+
-  '}finally{window.firebase=oFb;window.toast=oT;Sync.uid=oS;if(oM==null)localStorage.removeItem("plumb.mode");else localStorage.setItem("plumb.mode",oM);'+
+  '}finally{window.firebase=oFb;window.toast=oT;Sync.uid=oS;tabMode(oM);'+
     'try{closeGuestPreview();closeInfo&&closeInfo();}catch(e){}}'+
 '})()');
 (function(){
@@ -5272,10 +5272,10 @@ await $('(async()=>{'+
    and nothing a person asks for can reach the cloud until they sign in again. */
 S('account-lost');
 (function(){
-  const r=JSON.parse($("(function(){var o={ses:state.session,t:window.toast,mode:localStorage.getItem('plumb.mode'),err:Sync.err,on:Sync.on};var toasts=[];var out={};"+
+  const r=JSON.parse($("(function(){var o={ses:state.session,t:window.toast,mode:appMode(),err:Sync.err,on:Sync.on};var toasts=[];var out={};"+
     "function prompt(){var cs=document.getElementById('confirmScrim');return cs&&cs.classList.contains('show')?document.getElementById('ocTitle').textContent:'';}"+
     "function reset(){try{Sync.lost=false;document.getElementById('confirmScrim').classList.remove('show');}catch(e){}toasts.length=0;}"+
-    "try{window.toast=function(m){toasts.push(String(m));};localStorage.setItem('plumb.mode','real');state.session=Object.assign({},o.ses,{auth:{uid:'uSaved',provider:'firebase'}});Sync.on=false;Sync.err='account sign-in not restored yet';"+
+    "try{window.toast=function(m){toasts.push(String(m));};tabMode('real');state.session=Object.assign({},o.ses,{auth:{uid:'uSaved',provider:'firebase'}});Sync.on=false;Sync.err='account sign-in not restored yet';"+
     "reset();try{createInvite('client');}catch(e){out.invErr=String(e);}out.invite={prompt:prompt(),toasts:toasts.slice()};"+
     "reset();Sync.lost=true;setSync('synced');out.pill={hdr:(document.getElementById('hdrSync')||{}).textContent,cls:(document.getElementById('hdrSync')||{}).className,ov:(document.getElementById('ovSync')||{}).textContent,ovCls:(document.getElementById('ovSync')||{}).className};"+
     "var wb=document.getElementById('devSyncStatus');if(wb){devSyncStatusText();out.wb=wb.textContent;}"+
@@ -5283,7 +5283,7 @@ S('account-lost');
     "reset();Sync.lost=true;syncOnResume();out.resume=prompt();"+
     "reset();Sync.lost=true;Sync.on=true;Sync.db=Sync.db||{};var ok=true;try{clearAccountLost();}catch(e){ok=false;}Sync.on=false;setSync('local');out.cleared={ok:ok,lost:!!Sync.lost,hdr:(document.getElementById('hdrSync')||{}).textContent};"+
     "reset();state.session=o.ses;Sync.err='account sign-in not restored yet';out.noAccount=!!(typeof markAccountLost==='function'&&markAccountLost('x'));"+
-    "}catch(e){out.err=String(e&&e.message||e);}finally{reset();window.toast=o.t;state.session=o.ses;Sync.err=o.err;Sync.on=o.on;if(o.mode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',o.mode);try{setSync('local');}catch(e){}}"+
+    "}catch(e){out.err=String(e&&e.message||e);}finally{reset();window.toast=o.t;state.session=o.ses;Sync.err=o.err;Sync.on=o.on;tabMode(o.mode);try{setSync('local');}catch(e){}}"+
     "return JSON.stringify(out);})()"));
   t('account lost: a cloud write (invite) opens the sign-in-again prompt, not Connect sync first',!r.err&&r.invite&&r.invite.prompt==='Sign in again'&&r.invite.toasts.indexOf('Connect sync first (workbench)')<0,JSON.stringify(r.invite||r.err));
   t('account lost: the sync pill says Sign in again, in clay, on every pill',!!r.pill&&r.pill.hdr==='Sign in again'&&/\blost\b/.test(r.pill.cls)&&r.pill.ov==='Sign in again'&&/c-clay/.test(r.pill.ovCls),JSON.stringify(r.pill));
@@ -7045,8 +7045,8 @@ await (async function(){
   const TOAST_OFF="(function(){var r=JSON.stringify(window._simToasts);window.toast=window._simOT;return r;})()";
   /* ════ 2.510.0 · #3: a refused save stops only itself, says Not saved, and the rest of the house keeps saving ════ */
   {
-    const RF_SAVE="(function(){window.__rfMode=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');return true;})()";
-    const RF_REST="(function(){if(window.__rfMode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',window.__rfMode);__F.refuse=null;return true;})()";
+    const RF_SAVE="(function(){window.__rfMode=appMode();tabMode('real');return true;})()";
+    const RF_REST="(function(){tabMode(window.__rfMode);__F.refuse=null;return true;})()";
     const pill=()=>$2("(function(){setSync('synced');var el=document.querySelector('.syncpill');return el?el.textContent:'(no pill)';})()");
     const rfItem=(id,text)=>`(function(){var p=state.projects.find(function(x){return x.id==='pdel';});var it=p.items.find(function(x){return String(x.id)==='${id}';});if(it)it.text='${text}';else p.items.push({id:'${id}',text:'${text}',t:1791000000000});return true;})()`;
     const push=async()=>{await $2("Sync._pushOne(state.projects.find(function(x){return x.id==='pdel';})).then(function(){return 'ok';},function(e){return 'threw '+(e&&e.code);})");await settle();};
@@ -7150,8 +7150,8 @@ await (async function(){
      pmts, refused by pmtUpdateOk, resent at every open. __pmtRule is that rule clause: no updatedByUid change, and the only
      data change is a first void with a reason (scripts proof: emulator replay in the 2.557.0 RESULTS). */
   {
-    const RF_SAVE="(function(){window.__rfMode=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');return true;})()";
-    const RF_REST="(function(){if(window.__rfMode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',window.__rfMode);__F.refuse=null;return true;})()";
+    const RF_SAVE="(function(){window.__rfMode=appMode();tabMode('real');return true;})()";
+    const RF_REST="(function(){tabMode(window.__rfMode);__F.refuse=null;return true;})()";
     const TON="window._simToasts=[];window._simOT=window.toast;window.toast=function(m){window._simToasts.push(m);};true";
     const TOFF="(function(){var r=JSON.stringify(window._simToasts);window.toast=window._simOT;return r;})()";
     const push=async()=>{const r=await $2("Sync._pushOne(state.projects.find(function(x){return x.id==='pdel';})).then(function(){return 'ok';},function(e){return 'threw '+(e&&e.code);})");await settle();return r;};
@@ -8292,7 +8292,7 @@ await (async function(){
   /* 2.508.0: a stored org the builder can't write falls back to a house org they can; denied pushes are not retried */
   $2(`(function(){
     window.__orgSaved={db:Sync.db,on:Sync.on,mode:Sync.mode,uid:Sync.uid,dev:Sync.deviceId,sess:state.session,proj:state.projects,warn:console.warn,
-      modeLs:localStorage.getItem('plumb.mode'),oid:localStorage.getItem('plumb.orgId'),oat:localStorage.getItem('plumb.orgAt'),
+      modeLs:appMode(),oid:localStorage.getItem('plumb.orgId'),oat:localStorage.getItem('plumb.orgAt'),
       unsub:Org._unsub,timer:Org._timer,tries:Org._tries,denied:Org._pushDenied,cache:Org._cache};
     return true;})()`);
   const ORGRUN=`(async function(opts){
@@ -8315,7 +8315,7 @@ await (async function(){
     }};
     Org._unsub=null;if(Org._timer){clearTimeout(Org._timer);Org._timer=null;}
     console.warn=function(){warns.push(Array.prototype.slice.call(arguments).map(String).join(' '));};
-    localStorage.setItem('plumb.mode','real');
+    tabMode('real');
     if(opts.oid===null||opts.oid==='')localStorage.removeItem('plumb.orgId');
     else localStorage.setItem('plumb.orgId',opts.oid);
     Sync.on=true;Sync.mode='live';Sync.db=db;Sync.uid=XB;Sync.deviceId='devQA';Sync.unsub=Sync.unsub||[];
@@ -8367,7 +8367,7 @@ await (async function(){
   t('2.528.0: a teammate on a record from before owners does not claim it',O8.setData.length===0&&O8.updates.length>=1&&O8.updates.every(function(u){return !('owner' in u.data)&&!('members' in u.data);}),JSON.stringify({s:O8.setData,u:O8.updates}).slice(0,300));
   $2(`(function(){var o=window.__orgSaved;if(!o)return true;
     Sync.db=o.db;Sync.on=o.on;Sync.mode=o.mode;Sync.uid=o.uid;Sync.deviceId=o.dev;state.session=o.sess;state.projects=o.proj;console.warn=o.warn;
-    if(o.modeLs==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',o.modeLs);
+    tabMode(o.modeLs);
     if(o.oid==null)localStorage.removeItem('plumb.orgId');else localStorage.setItem('plumb.orgId',o.oid);
     if(o.oat==null)localStorage.removeItem('plumb.orgAt');else localStorage.setItem('plumb.orgAt',o.oat);
     Org._unsub=o.unsub;Org._timer=o.timer;Org._tries=o.tries;Org._pushDenied=o.denied;Org._cache=o.cache||{};
@@ -8376,18 +8376,18 @@ await (async function(){
   /* 2.509.0 (#1): a team code names a house the owner owns (the rules' proof); a non-owner gets no code */
   const TIRUN=`(async function(houses,uid,onServer){
     var saved={db:Sync.db,on:Sync.on,mode:Sync.mode,uid:Sync.uid,os:Sync._onServer,sess:state.session,proj:state.projects,ti:_teamInv,
-      wp:window.writeInvitePreview,sc:window.showInviteCode,wc:window.watchClaims,toast:window.toast,modeLs:localStorage.getItem('plumb.mode'),tis:localStorage.getItem('plumb.teamInvites')};
+      wp:window.writeInvitePreview,sc:window.showInviteCode,wc:window.watchClaims,toast:window.toast,modeLs:appMode(),tis:localStorage.getItem('plumb.teamInvites')};
     var sets=[],toasts=[];
     Sync.db={collection:function(c){return {doc:function(id){return {set:function(d){sets.push({c:c,id:id,d:JSON.parse(JSON.stringify(d))});return Promise.resolve();}};}};}};
     Sync.on=true;Sync.mode='live';Sync.uid=uid;Sync._onServer=onServer;Sync.lost=false;
-    localStorage.setItem('plumb.mode','real');
+    tabMode('real');
     state.session={role:'builder',name:'B',auth:{uid:uid}};state.projects=houses;
     window.writeInvitePreview=function(){};window.showInviteCode=function(){};window.watchClaims=function(){};window.toast=function(m){toasts.push(String(m));};
     _teamInv={rpRole:'pm',gates:{moneyJob:true},setup:false,kind:'invite'};
     try{await mintTeamInvite();}catch(e){toasts.push('THROW '+e.message);}
     Sync.db=saved.db;Sync.on=saved.on;Sync.mode=saved.mode;Sync.uid=saved.uid;Sync._onServer=saved.os;state.session=saved.sess;state.projects=saved.proj;_teamInv=saved.ti;
     window.writeInvitePreview=saved.wp;window.showInviteCode=saved.sc;window.watchClaims=saved.wc;window.toast=saved.toast;
-    if(saved.modeLs==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',saved.modeLs);
+    tabMode(saved.modeLs);
     if(saved.tis==null)localStorage.removeItem('plumb.teamInvites');else localStorage.setItem('plumb.teamInvites',saved.tis);
     return JSON.stringify({sets:sets,toasts:toasts});
   })`;
@@ -8571,12 +8571,12 @@ await (async function(){
   t('doc delete: a teammate builder\'s phone no longer has it',dd_ds4.length===3&&dd_ds4.indexOf('Contract.pdf')<0,JSON.stringify(dd_ds4));
   await phone('uH',HO3,'devH10');
   /* #15: notes */
-  const n15=J(`(function(){var was=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');state.activeId='b3';var msgs=[],tw=window.toast;window.toast=function(m){msgs.push(String(m));};
+  const n15=J(`(function(){var was=appMode();tabMode('real');state.activeId='b3';var msgs=[],tw=window.toast;window.toast=function(m){msgs.push(String(m));};
     try{var it=Data.addItem({id:99301,cap:'Door scratch',area:'Whole House',t:Date.now()});var by=it.by;
       var b=Data.updateItem('b3',901,{cap:'changed by homeowner'});var bcap=P().items.find(function(i){return i.id===901;}).cap;
       Data.updateItem('b3',99301,{cap:'Door scratch, left side'});var own=P().items.find(function(i){return i.id===99301;}).cap;
       return {by:by,bcap:bcap,own:own,msgs:msgs};}
-    finally{window.toast=tw;if(was==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',was);}})()`);
+    finally{window.toast=tw;tabMode(was);}})()`);
   t('#15 a homeowner\'s note is signed with the name the server stamped for them (the rule compares it)',n15.by==='Ana Ruiz',JSON.stringify(n15));
   t('#15 a homeowner cannot change the builder\'s note (placeholder words shown, nothing changes)',n15.bcap==='Builder note'&&n15.msgs.indexOf($('NOTE_EDIT_OWN_ONLY'))>=0,JSON.stringify(n15));
   t('#15 a homeowner changes their own note',n15.own==='Door scratch, left side');
@@ -8585,23 +8585,23 @@ await (async function(){
   const n15s=J("(function(){var c=(__F.srv.b3.colls.items||{});var r=c['99301'];return {by:r&&r.data&&r.data.by,w:__F.writes.map(function(x){return x.path;}).slice(0,12)};})()");
   t('#15 the homeowner\'s note reached the server signed as them; the builder\'s note was never written',n15s.by==='Ana Ruiz'&&!W().some(function(x){return /b3\/items\/901$/.test(x.path);}),JSON.stringify(n15s));
   /* #18 */
-  const d18=J(`(function(){var was=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');var su=Sync.uid;var msgs=[],tw=window.toast;window.toast=function(m){msgs.push(String(m));};
+  const d18=J(`(function(){var was=appMode();tabMode('real');var su=Sync.uid;var msgs=[],tw=window.toast;window.toast=function(m){msgs.push(String(m));};
     try{var h={id:'h18',members:{uB:'builder',uP:'builder',uH:'client'},memberInfo:{uP:{rpRole:'pm',name:'Pat'}}};state.projects.push(h);
       Sync.uid='uP';var pm=canDeleteHouse(h);deleteSite('h18');var kept=state.projects.some(function(x){return x.id==='h18';})&&!h.deleted;
       Sync.uid='uB';var ow=canDeleteHouse(h);
       var h2={id:'h18b',members:{uB:'builder',uP:'builder'},memberInfo:{uP:{rpRole:'owner'}}};Sync.uid='uP';var ro=canDeleteHouse(h2);
       return {pm:pm,kept:kept,ow:ow,ro:ro,msgs:msgs};}
-    finally{state.projects=state.projects.filter(function(x){return x.id!=='h18';});Sync.uid=su;window.toast=tw;if(was==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',was);}})()`);
+    finally{state.projects=state.projects.filter(function(x){return x.id!=='h18';});Sync.uid=su;window.toast=tw;tabMode(was);}})()`);
   t('#18 a builder who is not the owner cannot delete the house (placeholder words, nothing marked deleted)',d18.pm===false&&d18.kept&&d18.msgs.indexOf($('HOUSE_DELETE_OWNER_ONLY'))>=0,JSON.stringify(d18));
   t('#18 the owner (no roster entry, or rpRole owner) can',d18.ow===true&&d18.ro===true);
   t('#18 Delete shows only for the owner in Edit houses',SRC.indexOf("(canDeleteHouse(p)?'<button class=\"btn btn-danger\" onclick=\"deleteSite(")>=0);
   /* F9 (launch audit Dec 16): the owner's phone may not close a crew link a teammate made (the rules let only its maker change it).
      The server closes every link of a deleted house (functions/lib/packetRetire.js), so the owner hears only that the house is gone. */
-  $2(`(function(){window.__f9=null;var was=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');var su=Sync.uid,msgs=[],tw=window.toast,pk=window._pkDb,cd=window.confirmDelete,pp=Sync._pushOne,ps=window.persist,tried=[];
+  $2(`(function(){window.__f9=null;var was=appMode();tabMode('real');var su=Sync.uid,msgs=[],tw=window.toast,pk=window._pkDb,cd=window.confirmDelete,pp=Sync._pushOne,ps=window.persist,tried=[];
     window.toast=function(m){msgs.push(String(m));};window.confirmDelete=function(o){o.onConfirm();};Sync._pushOne=function(){};window.persist=function(){};
     window._pkDb=function(){return {collection:function(){return {doc:function(t){return {update:function(){tried.push(t);return t==='tkMate'?Promise.reject(Object.assign(new Error('denied'),{code:'permission-denied'})):Promise.resolve();}};}};}};};
     var h={id:'hF9',street:'9 Elm',members:{uB:'builder',uT:'builder'},bookings:[{id:'bkF9a',pkToken:'tkOwn'},{id:'bkF9b',pkToken:'tkMate'}]};state.projects.push(h);Sync.uid='uB';
-    var done=function(){window.__f9={msgs:msgs,tried:tried,gone:!state.projects.some(function(x){return x.id==='hF9';}),deleted:!!h.deleted};window.toast=tw;window._pkDb=pk;window.confirmDelete=cd;Sync._pushOne=pp;window.persist=ps;Sync.uid=su;if(was==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',was);};
+    var done=function(){window.__f9={msgs:msgs,tried:tried,gone:!state.projects.some(function(x){return x.id==='hF9';}),deleted:!!h.deleted};window.toast=tw;window._pkDb=pk;window.confirmDelete=cd;Sync._pushOne=pp;window.persist=ps;Sync.uid=su;tabMode(was);};
     try{deleteSite('hF9');}catch(e){msgs.push('threw '+e.message);}setTimeout(done,40);return true;})()`);
   await sleep(120);
   const f9=JSON.parse($2('JSON.stringify(window.__f9)'));
@@ -8764,9 +8764,9 @@ await (async function(){
   t('2.527.0 crew phone: its trade\'s note and what is pinned to it, not the homeowner\'s or the team-only ones',!pv3.a&&pv3.b&&!pv3.c&&pv3.d&&!pv3.la&&pv3.lb&&!pv3.lc,JSON.stringify(pv3).slice(0,300));
   t('2.527.0 crew phone asks for its own tag and never reads the schedule copy',pv3.wh.indexOf('items array-contains '+CT)>=0&&pv3.wh.indexOf('logs array-contains '+CT)>=0&&pv3.lis.indexOf('bkho')<0,JSON.stringify([pv3.lis,pv3.wh]));
   t('2.527.0 crew phone writes nothing on connect (it never re-tags anyone\'s note)',pv3.w===0,pv3.w);
-  const pv4=J(`(function(){var was=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');state.activeId='b3';
+  const pv4=J(`(function(){var was=appMode();tabMode('real');state.activeId='b3';
     try{var it=Data.addItem({id:27005,cap:'Crew note',area:'Whole House',t:Date.now()});return {by:it.by};}
-    finally{if(was==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',was);}})()`);
+    finally{tabMode(was);}})()`);
   await $2(`(async function(){await Sync._pushOne(state.projects.find(function(x){return x.id==='b3';}));return true;})()`);await settle();
   const pv5=J(`(function(){var r=(__F.srv.b3.colls.items||{})['27005'];return {see:r&&r.data&&r.data.see,by:r&&r.data&&r.data.by,w:__F.writes.map(function(x){return x.path;})};})()`);
   t('2.527.0 a crew\'s own note goes up tagged for that crew only, so it reads it back',pv4.by==='Timberline Framing'&&JSON.stringify(pv5.see)===JSON.stringify([CT])&&pv5.w.length===1,JSON.stringify([pv4,pv5]));
@@ -8817,7 +8817,7 @@ await (async function(){
     const srvQA=()=>J("((__F.srv.p509.colls.pmts||{}).pmmx7tgvse||{}).data||null");
     const pmtW=()=>J("__F.writes.filter(function(w){return /[/]pmts[/]/.test(w.path);}).map(function(w){return w.path+(w.refused?' refused':'');})");
     const sorted=o=>o&&JSON.stringify(Object.keys(o).sort().reduce((a,k)=>(a[k]=o[k],a),{}));
-    $2("window.__f2mode=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');localStorage.setItem('plumb.moneyConvReal','1');__F.refuse=null;__F.undefCheck=true;true");
+    $2("window.__f2mode=appMode();tabMode('real');localStorage.setItem('plumb.moneyConvReal','1');__F.refuse=null;__F.undefCheck=true;true");
     /* 509 Beaumont Park on the server, migrated, with the QA payment exactly as it is in plumb-467a0 */
     $2(`(function(){__F.srv={};var p=JSON.parse(JSON.stringify(__demo[1]));p.id='p509';p.street='509 Beaumont Park';p.payments=[];__F.seedOld(p,${JSON.stringify(MEM)},{});
       __F.srv.p509.colls.pmts={pmmx7tgvse:{data:${JSON.stringify(REAL)},updatedAt:1796318198875,updatedBy:'dev_b6fx9ru5',updatedByUid:'uB',byUid:'uB',appV:'2.552.0',tappedAt:1796318198875}};return true;})()`);
@@ -8947,7 +8947,7 @@ await (async function(){
     t('2.561.0: a fresh owner phone on the same houses writes no booking or copy either, and stays quiet',bkW().length===0&&quietOk(k9),JSON.stringify({w:bkW().slice(0,3),s:k9.lastSaving,q:k9.queued.slice(0,3)}));
     S('2.560.0 payment server copy loop');
     t('2.560.0: no app timer threw on the virtual clock',!J('window.__vErr||null'),JSON.stringify(J('window.__vErr||null')));
-    $2("(function(){window.setTimeout=__V.ST;window.clearTimeout=__V.CT;Date.now=__V.DN;__F.refuse=null;localStorage.removeItem('plumb.moneyConvReal');if(window.__f2mode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',window.__f2mode);return true;})()");
+    $2("(function(){window.setTimeout=__V.ST;window.clearTimeout=__V.CT;Date.now=__V.DN;__F.refuse=null;localStorage.removeItem('plumb.moneyConvReal');tabMode(window.__f2mode);return true;})()");
     S('f2-money-off-crew');
   }
 
@@ -9390,9 +9390,9 @@ const bsPill=()=>$("document.querySelector('.syncpill').textContent");
 const TON="window._bsT=[];window._bsOT=window.toast;window.toast=function(m){window._bsT.push(m);};true";
 const TOFF="(function(){var r=window._bsT.slice();window.toast=window._bsOT;return JSON.stringify(r);})()";
 $(`(function(){
-  window.__bsSave={mode:localStorage.getItem('plumb.mode'),projects:state.projects,session:state.session,su:state.storeUid,ac:state.activeId,
+  window.__bsSave={mode:appMode(),projects:state.projects,session:state.session,su:state.storeUid,ac:state.activeId,
     sync:{mode:Sync.mode,uid:Sync.uid,authKind:Sync.authKind,deviceId:Sync.deviceId,on:Sync.on,db:Sync.db,_shadow:Sync._shadow,_refused:Sync._refused,_onServer:Sync._onServer,_pulled:Sync._pulled,_sitesPulled:Sync._sitesPulled,_listening:Sync._listening,_held:Sync._held,_pushing:Sync._pushing,_pushAgain:Sync._pushAgain,_collGen:Sync._collGen,_notifReady:Sync._notifReady,unsub:Sync.unsub}};
-  localStorage.setItem('plumb.mode','real');
+  tabMode('real');
   Object.defineProperty(window.navigator,'onLine',{configurable:true,get:function(){return window.__bsOn!==false;}});
   window.__bsOn=true;
   window.__bs={w:[],h:{},fail:null,failCode:'permission-denied'};
@@ -9911,7 +9911,7 @@ S('bad-signal');
 await bsSleep(900);
 $(`(function(){clearTimeout(_stuckTimer);_stuckN=0;_syncDirty.clear();delete window.navigator.onLine;window.__bsOn=undefined;
   var s=window.__bsSave;state.projects=s.projects;state.session=s.session;state.storeUid=s.su;state.activeId=s.ac;Object.assign(Sync,s.sync);
-  if(s.mode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',s.mode);
+  tabMode(s.mode);
   try{setSync('local');}catch(e){}return true;})()`);
 }
 
@@ -12414,14 +12414,14 @@ await (async function(){
    t('#422 N3: with a signal and nothing to say the chip is not drawn (hidden, no On this device)',chip.quiet.hdrQuiet===true&&chip.quiet.ovHidden===true&&!/On this device/.test(JSON.stringify(chip)),JSON.stringify(chip.quiet));
    t('#422 N3: with no signal the chip shows and says Saved offline, then goes quiet again with signal',chip.off.hdrQuiet===false&&chip.off.hdr==='Saved offline'&&chip.off.ovHidden===false&&chip.off.ov==='Saved offline'&&chip.back.hdrQuiet===true&&chip.back.ovHidden===true,JSON.stringify(chip));
    /* second pass: N3 is "unless offline or not synced". A signed-in builder whose sync is off has unsent work even with a signal, and the chip follows the signal by itself (Example included). */
-   const chip2=J(`(function(){var o={},keepMode=localStorage.getItem('plumb.mode'),ses=state.session,was=syncStatus,on=Sync.on,lost=Sync.lost,init=Sync.init;
+   const chip2=J(`(function(){var o={},keepMode=appMode(),ses=state.session,was=syncStatus,on=Sync.on,lost=Sync.lost,init=Sync.init;
      var set=function(v){Object.defineProperty(navigator,'onLine',{get:function(){return v;},configurable:true});};
      var st=function(){var h=document.getElementById('hdrSync'),v=document.getElementById('ovSync');return {hdr:h.textContent,shown:!h.classList.contains('quiet')&&!v.hidden};};
      try{Sync.on=false;Sync.lost=false;Sync.init=function(){return false;};
        set(true);setSync('local');o.start=st();set(false);window.dispatchEvent(new Event('offline'));o.dropped=st();set(true);window.dispatchEvent(new Event('online'));o.back=st();
-       localStorage.setItem('plumb.mode','real');state.session={role:'builder',name:'You',auth:{uid:'u422'}};setSync('local');o.unsynced=st();
+       tabMode('real');state.session={role:'builder',name:'You',auth:{uid:'u422'}};setSync('local');o.unsynced=st();
        state.session={role:'builder',name:'You'};setSync('local');o.noAccount=st();}
-     finally{if(keepMode===null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',keepMode);state.session=ses;Sync.on=on;Sync.lost=lost;Sync.init=init;delete navigator.onLine;setSync(was);}
+     finally{tabMode(keepMode);state.session=ses;Sync.on=on;Sync.lost=lost;Sync.init=init;delete navigator.onLine;setSync(was);}
      return o;})()`);
    t('#422 N3: the chip appears the moment the signal drops and goes away when it returns, with no tap (Example included)',chip2.start.shown===false&&chip2.dropped.shown===true&&chip2.dropped.hdr==='Saved offline'&&chip2.back.shown===false,JSON.stringify(chip2));
    t('#422 N3: a signed-in builder whose work is not syncing still sees Saved offline, even with a signal; no account to sync to stays quiet',chip2.unsynced.shown===true&&chip2.unsynced.hdr==='Saved offline'&&chip2.noAccount.shown===false,JSON.stringify(chip2));
@@ -15033,11 +15033,11 @@ await (async function(){
   const J=c=>JSON.parse($("JSON.stringify("+c+")"));
   const POOL=[].concat(...J('BUYER_POOL'));
   const madeUp=x=>POOL.filter(n=>String(typeof x==='string'?x:JSON.stringify(x)).indexOf(n)>=0);
-  $("window.__ra={sess:state.session,mode:localStorage.getItem('plumb.mode'),live:localStorage.getItem('plumb.liveAuth'),uid:Sync.uid,on:Sync.on,sm:Sync.mode,ready:Sync.ready,rows:SELOK._rows,unsub:SELOK._unsub,err:SELOK._err,sg:siteRoleFor,act:state.activeId,st:JSON.stringify(state)};true");
+  $("window.__ra={sess:state.session,mode:appMode(),live:localStorage.getItem('plumb.liveAuth'),uid:Sync.uid,on:Sync.on,sm:Sync.mode,ready:Sync.ready,rows:SELOK._rows,unsub:SELOK._unsub,err:SELOK._err,sg:siteRoleFor,act:state.activeId,st:JSON.stringify(state)};true");
   const T=Date.UTC(2026,10,3,17,0,0);   /* Nov 3 2026, midday in Michigan */
   const OLD=J('BUYER_POOL[4]');
   /* one stored real house, opened the way a phone opens it: written to the phone's store, then load() */
-  const open=(house,sess)=>{$(`(function(){localStorage.setItem('plumb.mode','real');localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uRA'}));
+  const open=(house,sess)=>{$(`(function(){tabMode('real');localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uRA'}));
     localStorage.setItem(storeKey(),JSON.stringify({projects:[${JSON.stringify(house)}],activeId:'ra1',session:${JSON.stringify(sess)}}));load();return true;})()`);};
   const B={role:'builder',name:'Pat Builder',auth:{uid:'uRA'}},H={role:'client',name:'Amy Hart',site:'ra1',auth:{uid:'uRA'}},C={role:'subs',name:'Sim Crew',auth:{uid:'uRA'}};
   const house=(over)=>Object.assign({id:'ra1',name:'Real house',street:'12 Real St',city:'Berkley',members:{},items:[],selections:[
@@ -15094,7 +15094,7 @@ await (async function(){
   t('and the builder reads that name, today',s.rows.By==='Amy Hart'&&s.rows.Approved==='Today',JSON.stringify(s));
 
   /* put the page back */
-  $(`(function(){const o=__ra;localStorage.removeItem(storeKey());if(o.mode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',o.mode);if(o.live==null)localStorage.removeItem('plumb.liveAuth');else localStorage.setItem('plumb.liveAuth',o.live);
+  $(`(function(){const o=__ra;localStorage.removeItem(storeKey());tabMode(o.mode);if(o.live==null)localStorage.removeItem('plumb.liveAuth');else localStorage.setItem('plumb.liveAuth',o.live);
     Object.assign(Sync,{uid:o.uid,on:o.on,mode:o.sm,ready:o.ready,db:null});SELOK._rows=o.rows;SELOK._unsub=o.unsub;SELOK._err=o.err;state=JSON.parse(o.st);return true;})()`);
 
   /* 4. Example houses keep their made-up couple and dates */
@@ -15141,7 +15141,7 @@ await (async function(){
   let day=0;   /* each opening is on a later day */
   /* open the app on a phone (a phone opened before keeps its houses and its saved company), 1.2 s later the company part starts, as Sync.init does */
   const open=async(sv,who,o)=>{const w=clock.boot({start:Date.parse('2031-03-02T08:00:00Z')+(day++)*864e5+day*1000});await clock.run(w,1500);const $p=c=>w.$eval(c);const was=sv.phones[who.key];
-    w.localStorage.setItem('plumb.mode','real');if(was)Object.keys(was.ls).forEach(k=>w.localStorage.setItem(k,was.ls[k]));
+    w.$eval("tabMode('real')");if(was)Object.keys(was.ls).forEach(k=>w.localStorage.setItem(k,was.ls[k]));
     $p(NET);$p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};true");
     w.__F.srv=sv.srv;w.__F.orgs=sv.orgs;w.__F.inv=sv.inv;w.__F.made=MADE;$p(ORGS);if(was)w.__F.phones[who.key]=was.kept;if(o&&o.off)w.__F.net=false;
     $p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)})`);
@@ -15450,7 +15450,7 @@ await (async function(){
   /* o.offline: the phone opens with no signal (__F.online() brings it back); o.first: app code run right after the app opens */
   const open=async(sv,who,o)=>{Object.keys(sv.srv).forEach(k=>{sv.srv[k]=byName(sv.srv[k]);});Object.keys(sv.packets).forEach(k=>{sv.packets[k]=byName(sv.packets[k]);});
     const w=clock.boot({start:T0+(day++)*60000});await clock.run(w,1500);const $p=c=>w.$eval(c);const was=sv.phones[who.key];
-    w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:who.uid}));
+    w.$eval("tabMode('real')");w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:who.uid}));
     $p(NET);w.__F.srv=sv.srv;w.__F.packets=sv.packets;$p(PACKETS);
     Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>w.__F.os!==undefined?!!w.__F.os:!!w.__F.net});
     $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};true");
@@ -15632,8 +15632,8 @@ await (async function(){
     t('with signal the answer goes at once',qs(sv)[0][1]==='Gas'&&a.J('__toasts').join()==='Answered '+CREW+' at 9 Birch Ct'&&/Update/.test(a.$("document.getElementById('nyAskGo').textContent")),JSON.stringify([qs(sv),a.J('__toasts')]));
     t('the answer sheet stays open on it, and Decisions has the line that opens it again',a.$("document.getElementById('nyAskScrim').classList.contains('show')")===true&&a.J('state.pkLog.filter(function(x){return x.kind==="answer"&&x.bid==="b1"&&x.qi===0;})').length===1,JSON.stringify(a.J('state.pkLog')));
     /* the Example has no server to wait for */
-    t('in the Example an answer is said and kept at once',a.J(`(function(){var was=state,m=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','demo');state=sampleState();state.session={role:'builder',name:'You'};var p=state.projects.find(function(x){return (x.bookings||[]).some(function(b){return b.pkQOpen;});}),b=p.bookings.find(function(b){return b.pkQOpen;});
-      __toasts.length=0;nyOpenAsk(p.id,b.id,0);document.getElementById('nyAskText').value='Yes, it is locked';nyAskSend();var r=[b.pkQs[0].a,b.pkQOpen,(state.pkAns||[]).length,__toasts.join()];state=was;localStorage.setItem('plumb.mode',m);return r;})()`).slice(0,3).join('|')==='Yes, it is locked|0|0');
+    t('in the Example an answer is said and kept at once',a.J(`(function(){var was=state,m=appMode();tabMode('demo');state=sampleState();state.session={role:'builder',name:'You'};var p=state.projects.find(function(x){return (x.bookings||[]).some(function(b){return b.pkQOpen;});}),b=p.bookings.find(function(b){return b.pkQOpen;});
+      __toasts.length=0;nyOpenAsk(p.id,b.id,0);document.getElementById('nyAskText').value='Yes, it is locked';nyAskSend();var r=[b.pkQs[0].a,b.pkQOpen,(state.pkAns||[]).length,__toasts.join()];state=was;tabMode(m);return r;})()`).slice(0,3).join('|')==='Yes, it is locked|0|0');
     typed['the answer sheet'](a,'Gas, 1 inch');await a.run(1000);
     t('and Update changes it',qs(sv)[0][1]==='Gas, 1 inch'&&a.J('(state.projects[0].items||[]).length')===0,JSON.stringify(qs(sv)));a.close();
     /* a phone with no room left cannot promise it is saved */
@@ -15804,7 +15804,7 @@ await (async function(){
   /* open the app: the house list and the sync notes come only from this phone's own storage */
   const open=async(sv,who)=>{const w=clock.boot({start:T0+(day++)*60000});await clock.run(w,1500);const $p=c=>w.$eval(c);
     const ls=sv.ls[who.key]||{};Object.keys(ls).forEach(k=>w.localStorage.setItem(k,ls[k]));
-    w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:who.uid}));
+    w.$eval("tabMode('real')");w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:who.uid}));
     $p(NET);w.__F.srv=sv.srv;
     Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>!!w.__F.net});
     $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};true");
@@ -16854,6 +16854,112 @@ await (async function(){
   t('that payment saves once, as typed',paid().length===n1+1&&paid().slice(-1)[0].amount===300&&paid().slice(-1)[0].payee===CREW&&paid().slice(-1)[0].note==='Draw 1',JSON.stringify(paid().slice(-1)[0]));
   toChoose();change('caPayeeSel',CREW);t('the next payment asks again',seen());
   t('the payment holds no word about a waiver',!/waiver/i.test(JSON.stringify(paid())));
+})();
+
+/* ════ Ease-of-use audit, win 9 (issue #706): the example opened in one tab never changes a tab with the real app ════ */
+S('each browser tab keeps its own book (#706)');
+await (async function(){
+  /* One browser, several tabs: every tab shares localStorage and hears the others save (the storage event), and each has its own
+     sessionStorage, which a reload keeps. The real tab runs on the fake server with a network (scripts/netfake.cjs), so "unsent"
+     is a real unsent edit. Each group catches its own error, so the old app fails checks here, not the sim. */
+  const NET=require(path.join(__dirname,'../scripts/netfake.cjs')),wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const REAL='plumb.state.real.uA.v1',DEAN={role:'builder',name:'Dean',owner:true,mode:'real',auth:{uid:'uA'}},MEM={uA:'builder'};
+  const HOUSE={id:'h706',name:'4 Alder Ct',street:'4 Alder Ct',members:MEM,memberUids:['uA'],items:[],logs:[],docs:[],stageDone:{},subs:[],selections:[],costs:[],permits:[],inspections:{},payments:[],invoices:[],bookings:[],nextId:5};
+  const SIGNED={'plumb.liveAuth':JSON.stringify({provider:'firebase',uid:'uA',name:'Dean',email:'d@x.test',rpRole:'owner'}),'plumb.startDone':'1','plumb.setupDone':'1','plumb.orientDone':'1'};
+  const book=session=>JSON.stringify({projects:[HOUSE],activeId:'h706',showSamples:false,seeded:true,feedback:[],eventLog:[],pkLog:[],session,storeUid:'uA'});
+  const READY=Object.assign({'plumb.mode':'real',[REAL]:book(DEAN)},SIGNED);
+  const thrown=[];
+  const browser=seed=>{
+    const data=new Map(Object.entries(seed)),tabs=new Set(),writes=[];
+    const put=(w,k,v)=>{const was=data.has(k)?data.get(k):null;if(v===was)return;if(v===null)data.delete(k);else data.set(k,v);writes.push({w,k,v});
+      tabs.forEach(o=>{if(o!==w)setTimeout(()=>{if(!tabs.has(o))return;const e=new o.Event('storage');Object.assign(e,{key:k,oldValue:was,newValue:v});o.dispatchEvent(e);},0);});};
+    const store=w=>({getItem:k=>data.has(String(k))?data.get(String(k)):null,setItem:(k,v)=>put(w,String(k),String(v)),removeItem:k=>put(w,String(k),null),key:i=>[...data.keys()][i]||null,get length(){return data.size;}});
+    /* own: the tab's own memory (a reload), at: the address it opens on */
+    const open=async(at,own)=>{let mine;
+      const w=await boot(null,{device:x=>{mine=x;tabs.add(x);Object.defineProperty(x,'localStorage',{configurable:true,value:store(x)});
+        Object.keys(own||{}).forEach(k=>x.sessionStorage.setItem(k,own[k]));x.indexedDB={open(){throw new Error('no photo store in this check');}};
+        if(at)x.history.replaceState(null,'',at);}});
+      await wait(200);
+      const $t=c=>w.$eval(c),J=c=>JSON.parse($t('JSON.stringify('+c+')'));
+      const close=()=>{tabs.delete(mine);thrown.push(...w.__thrown);w.close();};
+      return {w,$:$t,J,close,wrote:k=>writes.filter(x=>x.w===mine&&x.k===k),
+        see:()=>J("({mode:appMode(),houses:state.projects.map(function(p){return String(p.id);}).join(),who:(state.session||{}).name||'',bar:document.body.classList.contains('on-excursion'),login:!document.getElementById('login').classList.contains('hide')})"),
+        reload:async()=>{const o={};for(let i=0;i<w.sessionStorage.length;i++){const k=w.sessionStorage.key(i);o[k]=w.sessionStorage.getItem(k);}close();return open('',o);}};};
+    return {open,data,saved:k=>JSON.parse(data.get(k)||'null')};};
+  /* put a tab with the real app on the server, from what the browser has saved, the way the app opens */
+  const connect=(tab,srv,on)=>{tab.$(NET);tab.w.__F.srv=srv;tab.w.__F.net=on;Object.defineProperty(tab.w.navigator,'onLine',{configurable:true,get:()=>!!tab.w.__F.net});
+    tab.$("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};Sync.uid='uA';__F.phones.A={state:JSON.stringify(state),base:localStorage.getItem(Sync._baseKey())||'{}'};__F.phone('A','uA',state.session);Sync.pushAll();true");};
+  const seedSrv=()=>{const meta={id:'h706',name:HOUSE.name,street:HOUSE.street,nextId:5,stageDone:{},subs:[],members:MEM,memberUids:['uA'],t:1};
+    return {h706:{doc:{mode:'live',id:'h706',meta,members:MEM,memberUids:['uA'],updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uA'},colls:{items:{1:{data:{id:1,cap:'Gap at the sill',area:'Kitchen',t:1,day:0,by:'Dean',share:false,see:[]},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uA'}},logs:{}}}};};
+  const note=(tab,cap)=>tab.$(`Data.addItem({id:Data.nextItemId(),cap:${JSON.stringify(cap)},area:'Kitchen',t:Date.now(),day:0});true`);
+  const caps=p=>((p||{}).items||[]).map(i=>i.cap).filter(c=>/^Note/.test(c)).sort().join();
+  const mine=tab=>tab.J("(state.projects.find(function(p){return p.id==='h706';})||{items:[]})");
+  const isReal=s=>s.mode==='real'&&s.houses==='h706'&&s.who==='Dean'&&!s.bar;
+  const isExample=s=>s.mode==='demo'&&s.houses.split(',').length===10&&s.houses.indexOf('h706')<0&&s.bar;
+  const group=async(name,fn)=>{try{await fn();}catch(e){t(name+' (the checks ran)',false,e&&(e.message+' '+String(e.stack).split('\n').slice(1,3).join(' ')));}};
+
+  await group('two tabs',async()=>{
+    const b=browser(READY),srv=seedSrv();
+    let real=await b.open();connect(real,srv,true);await wait(1500);
+    t('(the set-up: the real app is open on its own house, with everything sent)',isReal(real.see())&&real.J('Sync.unsentHouses().length')===0,JSON.stringify([real.see(),real.J('Sync.unsentHouses()')]));
+    real.$('__F.offline();true');note(real,'Note 1');await wait(50);
+    const unsent=real.J('Sync.unsentHouses().length'),at=real.see(),theirs=b.data.get(REAL);
+    let ex=await b.open('/?demo=1');
+    t('the example opens in the second tab',isExample(ex.see()),JSON.stringify(ex.see()));
+    t('the tab with the real app does not change when the example opens',unsent===1&&JSON.stringify(real.see())===JSON.stringify(at)&&isReal(real.see())&&real.$('onExcursion()')===false,JSON.stringify(real.see()));
+    t('and opening the example saves nothing over the real book',b.data.get(REAL)===theirs&&ex.wrote(REAL).length===0,ex.wrote(REAL).length+' saves');
+    /* both tabs in use at once */
+    note(real,'Note 2');ex.$("Data.setActive('p2');true");note(ex,'Note in the example');await wait(50);
+    t('a note typed in the real tab while the example is open is saved in the real book',caps(b.saved(REAL).projects.find(p=>p.id==='h706'))==='Note 1,Note 2',caps(mine(real)));
+    t('each tab ignores what the other one saves',isReal(real.see())&&caps(mine(real))==='Note 1,Note 2'&&isExample(ex.see())&&ex.J("P().items[0].cap")==='Note in the example',JSON.stringify([real.see(),ex.see()]));
+    ex=await ex.reload();
+    t('reloading the example tab opens the example again',isExample(ex.see()),JSON.stringify(ex.see()));
+    real=await real.reload();
+    t('reloading the real tab opens the real book again, with both unsent notes',isReal(real.see())&&caps(mine(real))==='Note 1,Note 2',JSON.stringify([real.see(),caps(mine(real))]));
+    t('and the example tab is still in the example',isExample(ex.see()),JSON.stringify(ex.see()));
+    connect(real,srv,false);await wait(50);
+    real.$('__F.online();true');await wait(2500);
+    const up=Object.values((srv.h706.colls.items)||{}).map(r=>(r.data||{}).cap).filter(c=>/^Note/.test(c||'')).sort().join();
+    t('with signal back both notes reach the server, and no example house does',up==='Note 1,Note 2'&&Object.keys(srv).filter(k=>srv[k].doc).join()==='h706',up+' '+Object.keys(srv).join());
+    /* a tab opened now, and the example closed */
+    const third=await b.open();
+    t('a new tab opens the real book while the example is open in another',isReal(third.see())&&caps(mine(third))==='Note 1,Note 2',JSON.stringify(third.see()));third.close();
+    ex.$('exitDemoToApp();true');await wait(50);
+    t('Exit to the app opens the real book as it is now, and it stays that way on a reload',isReal(ex.see())&&caps(mine(ex))==='Note 1,Note 2',JSON.stringify(ex.see()));
+    ex=await ex.reload();t('(after the reload)',isReal(ex.see()),JSON.stringify(ex.see()));
+    ex.close();real.close();
+  });
+
+  await group('signing in while the example is open',async()=>{
+    const b=browser({});
+    const ex=await b.open('/?demo=1');
+    t('a visitor with no account opens the example',isExample(ex.see()),JSON.stringify(ex.see()));
+    const next=await b.open();const v=next.see();
+    t('and a second tab shows the sign-in screen, not the example',v.mode==='real'&&v.login&&!v.houses&&!v.bar,JSON.stringify(v));
+    next.$(`laSaveProfile(${SIGNED['plumb.liveAuth']});state=${book(DEAN)};persist();true`);await wait(50);
+    ex.$('exitDemoToApp();true');await wait(50);
+    t('leaving the example does not sign the other tab out',(b.saved(REAL).session||{}).name==='Dean'&&isReal(ex.see()),JSON.stringify([b.saved(REAL).session,ex.see()]));
+    ex.close();next.close();
+  });
+
+  await group('back to the website',async()=>{
+    const b=browser(READY),ex=await b.open('/?demo=1');
+    ex.$('exitDemoToSite();true');const back=await ex.reload();
+    t('Back to the website, then the app in the same tab: the real book opens',isReal(back.see()),JSON.stringify(back.see()));back.close();
+  });
+
+  /* the update to this version: 2.757.0 kept one mark for the whole browser, and the tabs reload one after the other */
+  for(const first of ['the real tab','the example tab'])await group('update, '+first+' first',async()=>{
+    const b=browser(Object.assign({},READY,{'plumb.mode':'demo',plumbSuspend:'1'})),how={'the real tab':[{},isReal],'the example tab':[{plumbDemoLive:'1'},isExample]};
+    for(const k of first==='the real tab'?['the real tab','the example tab']:['the example tab','the real tab']){const tab=await b.open('',how[k][0]);
+      t('the update with both open, '+first+' first: '+k+' keeps its book',how[k][1](tab.see()),JSON.stringify(tab.see()));}
+    t('the update, '+first+' first: the mark an example tab on the last version still reads is left alone',b.data.get('plumb.mode')==='demo',b.data.get('plumb.mode'));
+  });
+  await group('left in the example',async()=>{
+    const b=browser(Object.assign({},READY,{'plumb.mode':'demo'})),tab=await b.open();   /* 2.757.0: opened the example, then went back to the website */
+    t('a browser the last version left in the example opens the real book',isReal(tab.see()),JSON.stringify(tab.see()));tab.close();
+  });
+  t('no page errors in any tab',thrown.length===0,thrown.join(' | '));
 })();
 
 /* ════ REPORT ════ */

@@ -5,6 +5,7 @@
  * #691 one clear way to start: at 390x844 the website shows the free-house button beside the example, it lands on the create-account
  *      form, and the app's first screen shows Sign in and Create account with the rest under More.
  * #704 the homeowner invite page has exactly one main button and only its own controls, on a phone and on a desktop.
+ * #706 two real tabs of one browser: opening the example in one never changes the one with the real app, and a reload keeps each tab's book.
  * S16  the Delete account sheet: Agency's words, "Keep my account" is a real secondary button, and the raw server message
  *      (for example "sign in first") is logged, never printed to the customer.
  * S17  the Home Screen nudge never covers the sign-in form on a desktop, and on a phone it waits until the person is signed in.
@@ -205,6 +206,35 @@ async function walkCheck(browserType){
       add('homeowner invite '+where+' · every box and button is at least 48px and nothing slides sideways',m.low.length===0&&!m.wide,JSON.stringify([m.low,m.wide]));
       if(where==='phone')add('homeowner invite phone · the one button is on the first screen',m.goAt.b<=m.vh,JSON.stringify([m.goAt,m.vh]));
       add('homeowner invite '+where+' · no page errors',errs.length===0,errs[0]);
+      await ctx.close();
+    }
+
+    /* ── #706: two real tabs of one browser, the real app and the example (audit section 5, check 11). Nothing leaves this machine. ── */
+    {
+      const ctx=await browser.newContext({viewport:{width:1440,height:900}});
+      await ctx.route(u=>!u.href.startsWith(BASE),r=>r.abort());
+      const errs=[];ctx.on('page',p=>p.on('pageerror',e=>errs.push(String(e))));
+      const see=p=>p.evaluate(()=>({mode:appMode(),houses:state.projects.map(h=>h.street||h.name).join(', '),notes:state.projects.flatMap(h=>(h.items||[]).map(i=>i.cap)).filter(c=>/^Walk note/.test(c)).join(', '),bar:document.body.classList.contains('on-excursion')}));
+      const note=(p,cap)=>p.evaluate(c=>{Data.addItem({id:Data.nextItemId(),cap:c,area:'Kitchen',t:Date.now(),day:0});},cap);
+      const isReal=s=>s.mode==='real'&&s.houses==='9 Birch Rd'&&!s.bar,isExample=s=>s.mode==='demo'&&s.houses.split(', ').length===10&&!/9 Birch Rd/.test(s.houses)&&s.bar;
+      const real=await ctx.newPage();
+      await real.goto(BASE+'/app/index.html',{waitUntil:'load'});await real.waitForTimeout(1500);
+      await real.evaluate(()=>{realEnter();Data.addProject({id:'walk706',name:'9 Birch Rd',street:'9 Birch Rd',items:[],logs:[],docs:[],subs:[],selections:[],costs:[],permits:[],inspections:{},payments:[],stageDone:{},nextId:1});Data.setActive('walk706');});
+      await note(real,'Walk note 1');
+      const before=await see(real);
+      const ex=await ctx.newPage();
+      await ex.goto(BASE+'/app/?demo=1',{waitUntil:'load'});await ex.waitForTimeout(2200);
+      const opened=await see(ex),after=await see(real);
+      add('two tabs · the example opens in its own tab',isExample(opened),JSON.stringify(opened));
+      add('two tabs · the tab with the real app does not change when the example opens',isReal(before)&&JSON.stringify(after)===JSON.stringify(before),JSON.stringify(after));
+      await note(real,'Walk note 2');await note(ex,'Walk note in the example');await real.waitForTimeout(300);
+      const r1=await see(real),e1=await see(ex);
+      add('two tabs · each tab ignores what the other one saves',isReal(r1)&&r1.notes==='Walk note 2, Walk note 1'&&isExample(e1)&&e1.notes==='Walk note in the example',JSON.stringify([r1,e1]));
+      await real.reload({waitUntil:'load'});await ex.reload({waitUntil:'load'});await real.waitForTimeout(2200);
+      const r2=await see(real),e2=await see(ex);
+      add('two tabs · reloading the real tab opens the real book with both notes',isReal(r2)&&r2.notes==='Walk note 2, Walk note 1',JSON.stringify(r2));
+      add('two tabs · reloading the example tab opens the example again',isExample(e2),JSON.stringify(e2));
+      add('two tabs · no page errors',errs.length===0,errs[0]);
       await ctx.close();
     }
 
