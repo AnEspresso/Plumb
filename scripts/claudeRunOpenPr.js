@@ -4,7 +4,12 @@
  * Why: run 49582105825 pushed its branch, ended its turn waiting for a background check, and nothing
  * opened the pull request. A rule in the brief failed more than twice, so the workflow does it.
  *
- * claude-run.yml runs this in the Claude job, after the Claude and save steps and before the done ping,
+ * It also covers a `gh pr create` that was refused: the Claude App sign-in that `gh` uses stops working 60 minutes into a
+ * run, so a long run could push its finished work and get a 401 on the pull request (#551, #719). This job signs in with
+ * its own token, so a finished run still ends with a real pull request. Renewing the App sign-in instead was not chosen:
+ * the action hands it to Claude's process once, so nothing outside that process can swap in a new one.
+ *
+ * claude-run.yml runs this in its openpr job (its own runner), after the Claude job ends,
  * from the copy on main (Claude edits the checkout, so the checkout's copy is not trusted). Plain Node,
  * no packages, no LLM.
  *
@@ -17,9 +22,12 @@
  *   REPO, BRANCH   owner/name and the run branch
  *   FINAL_MESSAGE  what Claude ended with, as ONE JSON string from the final-message step. Masked and cut here.
  *   RUN_URL        link to the run
+ *   JOB_RESULT     how the Claude job ended (needs.claude.result). Only "success" counts as finished. The final message
+ *                  cannot say it: a run refused by the expired sign-in ends with a "Blocked:" line.
  * Branch not on origin: only a warning (the save step already kept unfinished work on a wip branch).
- * Branch has a pull request: nothing to do. Otherwise: a DRAFT against main, labeled hold so auto-merge
- * skips it. It never merges, never approves and never fails the job: a pull request that cannot be opened
+ * Branch has a pull request: nothing to do. Otherwise: a pull request against main, labeled hold so auto-merge
+ * skips it. It is a real one when the Claude job finished, and a DRAFT when it did not (the pushed work may be
+ * half done). It never merges, never approves and never fails the job: a pull request that cannot be opened
  * is a warning with the compare link, and the done ping then says no_pr.
  */
 'use strict';
@@ -38,12 +46,14 @@ function realGh(args, input) {
 
 /* The pull request text. The final message is untrusted, so it sits in a fenced block (an @name inside
  * it notifies no one) and a fence inside it cannot close the block. */
-function buildBody({ finalText, runUrl }) {
+function buildBody({ finalText, runUrl, draft }) {
   const text = (finalText || NO_FINAL).replace(/~~~/g, '---').replace(/`/g, "'");
   return [
-    'The harness opened this pull request because Claude did not. Claude pushed this branch and ended its turn without opening one.',
+    'The harness opened this pull request because Claude did not. Claude pushed this branch and ended without one: it did not try, or GitHub refused it.',
     '',
-    'This is a draft labeled `hold`, so nothing merges it. The harness closes and reopens a pull request it opened if no checks start, because GitHub does not start checks for a pull request opened with the workflow token. If no checks appear within 10 minutes, close the pull request and reopen it yourself (Peter\'s phone is alerted if it comes to that). Look at what Claude did before marking it ready.',
+    (draft ? 'This is a draft labeled `hold`, because the Claude job did not finish, so the work may be half done. Nothing merges it. Look at what Claude did before marking it ready.'
+      : 'This is labeled `hold`, so nothing merges it by itself. The Claude job finished. Look at what Claude did, including any title or text it wrote below, before approving.')
+      + ' The harness closes and reopens a pull request it opened if no checks start, because GitHub does not start checks for a pull request opened with the workflow token. If no checks appear within 10 minutes, close the pull request and reopen it yourself (Peter\'s phone is alerted if it comes to that).',
     runUrl ? `\nRun: ${runUrl}` : '',
     '',
     '### What Claude ended with',
@@ -52,7 +62,7 @@ function buildBody({ finalText, runUrl }) {
     text,
     '~~~',
     '',
-    'Is this how Lauren Tan would fix it? Not known: Claude ended before it could answer. Read the diff first.',
+    'Is this how Lauren Tan would fix it? Not answered by the harness. Read what Claude ended with and the diff first.',
     '',
     '🤖 Opened by the claude-run workflow (scripts/claudeRunOpenPr.js)',
   ].join('\n');
@@ -101,10 +111,11 @@ async function run(env, deps) {
   if (existing[0]) { d.log(`Pull request: ${existing[0].url}`); return 0; }
 
   const title = `Claude run: ${branch.replace(/^claude\//, '')} (opened by the harness)`.slice(0, 200);
-  const body = buildBody({ finalText: finalMessage.fromOutput(env.FINAL_MESSAGE, env), runUrl: /^https:\/\/\S+$/.test(env.RUN_URL || '') ? env.RUN_URL : '' });
+  const draft = env.JOB_RESULT !== 'success';
+  const body = buildBody({ finalText: finalMessage.fromOutput(env.FINAL_MESSAGE, env), runUrl: /^https:\/\/\S+$/.test(env.RUN_URL || '') ? env.RUN_URL : '', draft });
   try {
-    const out = d.gh(['pr', 'create', '--repo', repo, '--draft', '--base', 'main', '--head', branch, '--label', 'hold', '--title', title, '--body-file', '-'], body);
-    d.log(`::warning::Claude pushed ${branch} but did not open a pull request, so the harness opened a draft labeled hold`);
+    const out = d.gh(['pr', 'create', '--repo', repo, ...(draft ? ['--draft'] : []), '--base', 'main', '--head', branch, '--label', 'hold', '--title', title, '--body-file', '-'], body);
+    d.log(`::warning::Claude pushed ${branch} but did not open a pull request, so the harness opened ${draft ? 'a draft' : 'one'} labeled hold`);
     d.log(`Pull request: ${String(out || '').trim()}`);
     const num = (String(out || '').match(/\/pull\/(\d+)/) || [])[1];
     if (num) await startChecks(d, repo, num, env);

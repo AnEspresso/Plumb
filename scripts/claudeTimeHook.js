@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-/* Claude Code PostToolUse hook for this repo (registered in .claude/settings.json): at 55 of the 75 minutes a GitHub runner
+/* Claude Code PostToolUse hook for this repo (registered in .claude/settings.json): at 40 of the 75 minutes a GitHub runner
  * allows, tell Claude once to commit, push and open the pull request.
  *
  * Why (docs/audits/2026-12-25-failure-evals.md, E7): some runs hit the 75 minute limit with nothing committed and the work
- * was lost.
+ * was lost. The Claude App sign-in that `gh` uses also stops working 60 minutes after a run starts, so the warning comes at 40,
+ * with time left to open the pull request.
  *
  * How Claude Code calls it: JSON on stdin ({ session_id, cwd, ... }) after each tool call. The message goes out as
  * hookSpecificOutput.additionalContext on stdout with exit 0. Not exit code 2: an open Claude Code bug report
@@ -12,8 +13,8 @@
  * The rules, each proved in scripts/harness-tests/claudeTimeHook.test.js:
  *   1. Only on a GitHub runner (GITHUB_ACTIONS=true). Anywhere else it prints nothing.
  *   2. The first call saves a start time in a file in the temp folder (keyed by session) and prints nothing.
- *   3. Under 55 minutes after the start: nothing.
- *   4. At 55 minutes or more: the message, once. The file is marked, so a second call prints nothing.
+ *   3. Under 40 minutes after the start: nothing.
+ *   4. At 40 minutes or more: the message, once. The file is marked, so a second call prints nothing.
  *   5. Anything it cannot judge (bad input, no writable temp folder) prints nothing and exits 0.
  * Plain Node, no packages.
  */
@@ -24,7 +25,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const LIMIT_MIN = 75;
-const WARN_MIN = 55;
+const WARN_MIN = 40;
 const MESSAGE = `${WARN_MIN} of ${LIMIT_MIN} minutes used. Commit now, push, and open the pull request. List anything unfinished in the body. For a report, write the file with what you have.`;
 
 function stateFile(input, cwd) {
