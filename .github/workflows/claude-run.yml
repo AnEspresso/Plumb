@@ -500,8 +500,9 @@ jobs:
             echo "main is unchanged at $AFTER"
           fi
 
-  # A run that pushed its branch but ended without a pull request (for example it stopped to wait for a
-  # background check) gets a DRAFT pull request labeled hold, with Claude's final message in the body.
+  # A run that pushed its branch but ended without a pull request (it stopped to wait for a background check, or its
+  # gh sign-in expired at 60 minutes) gets a pull request labeled hold, with Claude's final message in the body. It is a
+  # real one when the Claude job finished (JOB_RESULT) and a draft when it did not.
   # It is its own job on a fresh runner, never a step in the Claude job: it holds CLAUDE_PUSH_TOKEN (so the pull
   # request gets checks, which a pull request opened with the job token never does), and Claude's step can
   # write GITHUB_ENV and GITHUB_PATH or replace the node binary, which every later step on that runner would
@@ -514,7 +515,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      pull-requests: write   # open the draft pull request
+      pull-requests: write   # open the pull request
       contents: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -528,6 +529,7 @@ jobs:
           REPO: ${{ github.repository }}
           BRANCH: ${{ needs.claude.outputs.branch }}
           FINAL_MESSAGE: ${{ needs.claude.outputs.final_message }}
+          JOB_RESULT: ${{ needs.claude.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/claudeRunOpenPr.js || echo "::warning::could not check for a pull request"
 

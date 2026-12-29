@@ -32,7 +32,7 @@ Priorities by day: 3 normal, 4 high, 2 low. From 10 PM to 6 AM Detroit every pus
 | Run timed out (75 min step, 90 min job) | "Run timed out: <item>" + wip branch (4) | yes, `timeout` |
 | Run ended, no push | "Stopped, no PR: <item>", open the run to read why (4) | yes, `no_pr` |
 | Pushed, no PR, harness could not open one | "Stopped, no PR: <item>" (4) | yes, `no_pr` |
-| Pushed, no PR, harness opened a held draft | "Stopped, draft PR needs a look: <title>" (4) | yes, `no_pr` |
+| Pushed, no PR, harness opened a held draft (only from 12/29 when the job did not finish; a finished run gets a real pull request) | "Stopped, draft PR needs a look: <title>" (4) | yes, `no_pr` |
 | Cancelled by a person after it started | "Run cancelled: <item>" (2) | **no**, a person did it and the chain should not continue |
 | Cancelled before it started (a person, or a newer queued run took its place) | "Run cancelled before it started" (4) | no |
 | Label start stopped by the gate | "Claude run not started" (4) | no |

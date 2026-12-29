@@ -7,8 +7,10 @@
  * Claude can no longer end a turn waiting on background work.
  *
  * Proves, with a fake gh and a local webhook (no network beyond 127.0.0.1):
- *   (a) a pushed branch with no pull request gets a DRAFT pull request against main, labeled hold, whose
- *       body holds Claude's final message and says the harness opened it because Claude did not;
+ *   (a) a pushed branch with no pull request gets a pull request against main, labeled hold, whose body holds
+ *       Claude's final message and says the harness opened it because Claude did not. It is a real (not draft)
+ *       pull request when the Claude job finished, also when Claude's own `gh pr create` was refused with a 401
+ *       (the sign-in stops working 60 minutes into a run), and a draft when the Claude job did not finish;
  *   (b) the done ping that follows carries that pull request's URL;
  *   (c) claude-run.yml denies the background-wait tools and tells Claude to run every check in the
  *       foreground, and the step runs in its own job (openpr, never on Claude's runner) with the push token
@@ -67,7 +69,7 @@ function fakeGh(st) {
   };
 }
 const noSleep = async () => {};
-const env = (extra) => Object.assign({ GH_TOKEN: 'x', REPO: 'o/r', BRANCH, FINAL_MESSAGE: JSON.stringify(FINAL), RUN_URL: 'https://github.com/o/r/actions/runs/49582105825' }, extra || {});
+const env = (extra) => Object.assign({ GH_TOKEN: 'x', REPO: 'o/r', BRANCH, JOB_RESULT: 'success', FINAL_MESSAGE: JSON.stringify(FINAL), RUN_URL: 'https://github.com/o/r/actions/runs/49582105825' }, extra || {});
 
 function webhook() {
   const hits = [];
@@ -87,7 +89,8 @@ function webhook() {
     const code = await open.run(env(), { gh: fakeGh(st), log: (m) => logs.push(String(m)), sleep: noSleep });
     const c = st.created[0];
     t('a pushed branch with no pull request gets exactly one pull request', st.created.length === 1 && code === 0);
-    t('it is a draft', !!c && c.args.includes('--draft'));
+    t('a finished run gets a real pull request, not a draft', !!c && !c.args.includes('--draft'));
+    t('and its body does not call it a draft', !!c && !/draft/i.test(c.body));
     t('it is against main, from the run branch', !!c && c.arg('--base') === 'main' && c.arg('--head') === BRANCH);
     t('it is labeled hold, so auto-merge skips it', !!c && c.arg('--label') === 'hold');
     t('it is opened for this repository', !!c && c.arg('--repo') === 'o/r');
@@ -124,6 +127,33 @@ function webhook() {
     await open.run(env({ BRANCH: 'main; rm -rf /' }), { gh: fakeGh(s7), log: () => {}, sleep: noSleep });
     t('a strange branch name opens nothing', s7.created.length === 0 && s7.calls.length === 0);
 
+    /* ---- the expired sign-in (#551, #719): the branch was pushed, then Claude's own `gh pr create` got a 401 ---- */
+    {
+      const st = { pushed: true, prs: [] };
+      const harnessGh = fakeGh(st);
+      // One GitHub, two sign-ins: the App one Claude holds has expired, the one the openpr job holds has not.
+      const ghAs = (token) => (args, input) => {
+        if (token === 'expired-app-sign-in') { const e = new Error('HTTP 401: Bad credentials'); e.status = 1; throw e; }
+        return harnessGh(args, input);
+      };
+      let refused = '';
+      try { ghAs('expired-app-sign-in')(['pr', 'create', '--base', 'main', '--head', BRANCH, '--label', 'hold']); } catch (e) { refused = e.message; }
+      t('expired sign-in: Claude\'s own gh pr create is refused with 401 and opens nothing', /401/.test(refused) && st.prs.length === 0);
+      const blocked = 'Blocked: the work is finished and pushed, but GitHub rejected this run\'s sign-in (HTTP 401: Bad credentials).';
+      await open.run(env({ GH_TOKEN: 'push-sign-in', FINAL_MESSAGE: JSON.stringify(blocked) }), { gh: ghAs('push-sign-in'), log: () => {}, sleep: noSleep });
+      const c401 = st.created[0];
+      t('expired sign-in: the harness still opens one real, non-draft pull request', st.created.length === 1 && !c401.args.includes('--draft'));
+      t('expired sign-in: that pull request has the hold label', !!c401 && c401.arg('--label') === 'hold');
+    }
+
+    /* ---- a Claude job that did not finish keeps its draft: the pushed work may be half done ---- */
+    for (const result of ['failure', 'cancelled', 'skipped', '']) {
+      const st = { pushed: true, prs: [] };
+      await open.run(env({ JOB_RESULT: result }), { gh: fakeGh(st), log: () => {}, sleep: noSleep });
+      const c = st.created[0];
+      t(`a Claude job result of "${result}" still opens a draft labeled hold`, !!c && c.args.includes('--draft') && c.arg('--label') === 'hold' && /This is a draft/.test(c.body));
+    }
+
     /* ---- item 7: a pull request opened by a bot token still gets its checks (close and reopen once) ---- */
     const idx = (calls, re) => calls.findIndex((c) => re.test(c));
     const k1 = { pushed: true, prs: [], rollup: [{ name: 'gitleaks' }] };
@@ -150,7 +180,7 @@ function webhook() {
     const l6 = [];
     await open.run(env(), { gh: fakeGh(k6), log: (m) => l6.push(String(m)), sleep: noSleep });
     t('if it cannot close the pull request it does not try to reopen it', !k6.calls.some((c) => /^pr reopen/.test(c)) && l6.some((l) => /::warning::could not close #77/.test(l)));
-    t('the draft body no longer asks Peter to close and reopen it first', !/To start them, close the pull request and reopen it\./.test(k2.created[0].body) && /closes and reopens a pull request it opened/.test(k2.created[0].body));
+    t('the body no longer asks Peter to close and reopen it first', !/To start them, close the pull request and reopen it\./.test(k2.created[0].body) && /closes and reopens a pull request it opened/.test(k2.created[0].body));
 
     /* ---- (b) the done ping carries the new pull request's URL ---- */
     if (ping) {
@@ -202,11 +232,12 @@ function webhook() {
   /* Two lines only: the openpr step, and the "Arm the push credential" step of the Claude job (the Claude job's own push
    * credential, armed before Claude starts and never named after it: scripts/harness-tests/claudePushAuth.test.js). */
   t('the push token is on no other line of claude-run.yml than the openpr step and the push-arming step', YML.split('\n').filter((l) => /CLAUDE_PUSH_TOKEN/.test(l) && !/^\s*#/.test(l)).length === 2);
+  t('the open step is told how the Claude job ended, so only a finished run skips the draft', /\n\s+JOB_RESULT:\s*\$\{\{\s*needs\.claude\.result\s*\}\}\s*\n/.test(job));
   t('the open step reads the final message only through an env: line', /FINAL_MESSAGE:\s*\$\{\{\s*needs\.claude\.outputs\.final_message\s*\}\}/.test(job));
   t('there is no ping job: claude-notify.yml starts only after every job here ends, so the pull request exists before the wake', !/^  ping:/m.test(YML));
 
   /* The step's own command, run for real with a fake gh: it runs main's checkout of the script, finds its sibling
-   * (claudeRunFinalMessage.js) and opens the draft. A failure warns and never fails the job. */
+   * (claudeRunFinalMessage.js) and opens the pull request. A failure warns and never fails the job. */
   if (stepAt > 0) {
     const { spawnSync } = require('child_process');
     const os = require('os');
@@ -219,11 +250,14 @@ function webhook() {
     fs.mkdirSync(bin);
     ['claudeRunOpenPr.js', 'claudeRunFinalMessage.js'].forEach((f) => fs.copyFileSync(path.join(ROOT, 'scripts', f), path.join(work, 'scripts', f)));
     const log = path.join(root, 'gh.log');
-    fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/bash\necho "$*" >> "$GHLOG"\ncase "$1 $2" in "pr list") echo "[]";; "pr create") cat > /dev/null; echo https://github.com/o/r/pull/9;; *) echo "{}";; esac\n', { mode: 0o755 });
-    const env = { PATH: bin + path.delimiter + process.env.PATH, HOME: root, GHLOG: log, GH_TOKEN: 'x', REPO: 'o/r', BRANCH, FINAL_MESSAGE: JSON.stringify('done'), RUN_URL: 'https://github.com/o/r/actions/runs/1', CHECK_WAIT_TRIES: '1' };
+    // A sign-in named expired-app-sign-in gets the 401 GitHub gives after 60 minutes; the push sign-in works.
+    fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/bash\nif [ "$GH_TOKEN" = expired-app-sign-in ]; then echo "HTTP 401: Bad credentials" >&2; exit 1; fi\necho "$*" >> "$GHLOG"\ncase "$1 $2" in "pr list") echo "[]";; "pr create") cat > /dev/null; echo https://github.com/o/r/pull/9;; *) echo "{}";; esac\n', { mode: 0o755 });
+    const env = { PATH: bin + path.delimiter + process.env.PATH, HOME: root, GHLOG: log, GH_TOKEN: 'x', REPO: 'o/r', BRANCH, JOB_RESULT: 'success', FINAL_MESSAGE: JSON.stringify('done'), RUN_URL: 'https://github.com/o/r/actions/runs/1', CHECK_WAIT_TRIES: '1' };
+    const own = spawnSync('gh', ['pr', 'create', '--base', 'main', '--head', BRANCH, '--label', 'hold'], { encoding: 'utf8', env: Object.assign({}, env, { GH_TOKEN: 'expired-app-sign-in' }) });
+    t('the step, run for real: Claude\'s own create with the expired sign-in gets a 401 first', own.status !== 0 && /401/.test(own.stderr));
     const r = spawnSync('bash', ['-c', cmd], { cwd: work, encoding: 'utf8', env });
     const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
-    t('the step, run for real, opens the draft pull request labeled hold', r.status === 0 && /pr create --repo o\/r --draft --base main --head claude\/morning-2\S* --label hold /.test(calls), calls);
+    t('the step, run for real, then opens a non-draft pull request labeled hold', r.status === 0 && /pr create --repo o\/r --base main --head claude\/morning-2\S* --label hold /.test(calls), calls);
     t('the step, run for real, closes and reopens it when no checks started', /pr close 9 --repo o\/r\npr reopen 9 --repo o\/r/.test(calls) || /pr close 9 --repo o\/r[\s\S]*pr reopen 9 --repo o\/r/.test(calls), calls);
     fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/bash\nexit 1\n', { mode: 0o755 });
     fs.writeFileSync(path.join(work, 'scripts', 'claudeRunOpenPr.js'), 'process.exit(3);\n');
