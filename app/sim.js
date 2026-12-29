@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.764.0 - Two phones, one budget line: both versions are kept';
+const SIM_VERSION='2.765.0 - Company name in Settings, and Back on a new invoice asks first';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -14007,7 +14007,7 @@ await (async function(){
   job(()=>holds('Add selection, only a list pick','builder',async A=>{A.$('openAddSel();true');await wait(30);A.tap('#selCat__ss');A.tap('#ssList .ss-opt[data-val="Tile"]');},async A=>A.tap('#selScrim .b-cancel'),{kept:"document.getElementById('selCat').value==='Tile'"}));
   job(()=>holds('Bring in a house, only a checkbox','builder',async A=>{A.$('openImport();true');await wait(30);A.pick('impTeardown');},async A=>A.$('closeStart();true')));
   job(()=>holds('Add a crew, two boxes typed and the last one emptied','builder',async A=>{A.$('openAddSub();true');await wait(30);A.type('subName','Ridge Roofing');A.type('subPhone','248');A.type('subPhone','');},async A=>A.$('closeAddSub();true')));
-  job(()=>holds('New invoice, only a selection tapped','builder',async A=>{A.$('openInvoices();true');await wait(30);A.$('invCompose();true');await wait(20);A.tap('#invBody [onclick^="invTogglePick"]');},async A=>A.tap('#invScrim .sheet-foot .btn-secondary')));
+  job(()=>holds('New invoice, only a selection tapped','builder',async A=>{A.$('openInvoices();true');await wait(30);A.$('invCompose();true');await wait(20);A.tap('#invBody [onclick^="invTogglePick"]');},async A=>{A.tap('#invScrim .sheet-foot .btn-secondary');await wait(20);A.tap('#ocCancel');}));   /* #728: Back on a changed invoice asks first, then Don\u2019t save */
   job(()=>holds('New change order, only Credit tapped','builder',async A=>{A.$("showInfo('Change orders',CO.formHTML.call(Object.assign(Object.create(CO),{_edit:{id:null,status:'new',title:'',kind:'change',amount:'',note:'',days:'',lineId:'',rev:0}}),P()));CO.setKind=function(k){document.querySelectorAll('#coRoot .seg button').forEach(function(b,i){b.classList.toggle('on',(i===1)===(k==='credit'));});};true");await wait(30);A.tap('#coRoot .seg button:nth-child(2)');},async A=>A.$('closeInfo();true')));
   job(()=>holds('Invite a teammate, only what they can see changed','builder',async A=>{A.$("_teamInv={kind:'invite',rpRole:'pm',gates:{},name:''};peopleMode='teaminvite';renderPeople();document.getElementById('peopleScrim').classList.add('show');true");await wait(30);A.tap('#peopleBody .ppl-gate');},async A=>A.$('closePeople();true')));
   job(()=>holds('Homeowner, Share with your builder, only the type tapped','homeowner',async A=>{A.$('openIdea();true');await wait(30);A.tap('#ideaSeg [data-i="quote"]');},async A=>A.tap('#ideaScrim .b-cancel')));
@@ -17522,6 +17522,87 @@ await (async function(){
   t('a house page has one bottom button',D.querySelectorAll('#deskBar button').length===1);
   t('a Field Note asks no second question',!/Which (packet|crew link)\?/.test(words(D.body)));
   t('the sign-in screen keeps the four extras under More',el('laMore').hidden===true&&!!el('laMoreBtn')&&['login-explore','la-skip'].every(c=>!!el('laMore').querySelector('.'+c)));
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
+S('company name and the unsent invoice (#728)');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const J=x=>JSON.parse($('JSON.stringify('+x+')'));
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const shown=id=>el(id).classList.contains('show');
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const words=e=>(e?e.textContent:'').replace(/\s+/g,' ').trim();
+  const button=(root,label)=>[...root.querySelectorAll('button')].find(b=>words(b)===label);
+  const tap=async b=>{if(b)b.click();await wait(30);return !!b;};
+  const type=async(id,v)=>{if(!el(id))return;   /* a check that left the screen fails on its own line */
+    el(id).value=v;el(id).dispatchEvent(new w.window.Event('input',{bubbles:true}));await wait(20);};
+  $('initSearchSelects()');
+  $("appMode=function(){return 'real';};state.session={role:'builder',name:'You',rpRole:'owner'};persist();true");
+
+  /* Settings > Company > Company name */
+  $("localStorage.setItem('plumb.orgPrefs',JSON.stringify({company:'Hilltop Homes'}));openSettings();true");await wait(20);
+  const row=()=>[...el('settingsBody').querySelectorAll('button.row')].find(b=>words(b.querySelector('.row-title'))==='Company name');
+  t('Settings shows the company owner a Company name row with the name on it',!!row()&&words(row().querySelector('.row-sub'))==='Hilltop Homes',words(el('settingsBody')).slice(0,200));
+  await tap(row());
+  t('the row opens the name to change, over Settings',shown('promptScrim')&&shown('settingsScrim')&&el('promptInput').value==='Hilltop Homes');
+  await type('promptInput','Ridgeline Builders');await tap(el('promptOk'));
+  t('the owner saves a new name in orgPrefs().company, and the row shows it',J('orgPrefs().company')==='Ridgeline Builders'&&!!row()&&words(row().querySelector('.row-sub'))==='Ridgeline Builders',J('orgPrefs().company||null'));
+  t('it is saved the way other company setup is, so it syncs',J('!!(orgPrefs()._prov&&orgPrefs()._prov.approved)')===true&&J('Org._at()>0')===true);
+  await tap(row());await type('promptInput','   ');await tap(el('promptOk'));
+  t('an empty name is not saved',J('orgPrefs().company')==='Ridgeline Builders',J('orgPrefs().company'));
+  $("closeSettings();state.session={role:'builder',name:'Pat',rpRole:'pm'};openSettings();true");await wait(20);
+  t('a teammate who is not the company owner has no Company name row',J('isOrgOwner()')===false&&shown('settingsScrim')&&!row());
+  $("typeof editCompanyName==='function'&&editCompanyName()");await wait(20);
+  t('and cannot open the name to change it',$("typeof editCompanyName")==='function'&&!shown('promptScrim')&&J('orgPrefs().company')==='Ridgeline Builders');
+  $("closeSettings();state.session={role:'builder',name:'You',rpRole:'owner'};persist();true");
+
+  /* a new invoice asks before it drops what was typed or picked */
+  $("Data.setActive('p2');openInvoices();true");await wait(30);
+  const count=()=>J('(P().invoices||[]).length');
+  const fresh=async()=>{$("ocCancel();_invDraft=null;invMode='list';openInvoices();true");await wait(30);await tap(button(el('invBody'),'New invoice…'));};
+  const back=()=>tap(el('invScrim').querySelector('.sheet-foot .btn-secondary'));
+  const asks=()=>shown('confirmScrim')&&words(el('ocTitle'))==='Save as a draft?';
+  const onInvoice=()=>shown('invScrim')&&!!el('invTitle2');
+  const onList=()=>shown('invScrim')&&!el('invTitle2')&&!!button(el('invBody'),'New invoice…');
+  const had=count();
+  await fresh();await back();
+  t('new invoice, nothing changed: Back goes to the list and asks nothing',!shown('confirmScrim')&&onList());
+  await fresh();await type('invTitle2','Kitchen upgrades');await back();
+  t('new invoice, a title typed: Back asks Save as a draft? before it leaves',asks()&&onInvoice(),words(el('ocTitle')));
+  await tap(el('ocCancel'));
+  t('Don’t save leaves as Back did: the list, and no draft made',onList()&&!shown('confirmScrim')&&count()===had,JSON.stringify([had,count()]));
+  await fresh();await tap(button(el('invBody'),'On receipt'));await back();
+  t('new invoice, only On receipt picked: Back asks',asks()&&onInvoice());
+  await tap(el('ocCancel'));
+  await fresh();await type('invTitle2','Changed my mind');await type('invTitle2',$('_invDefaultTitle()'));await back();
+  t('a title typed and put back is no change: Back just goes back',!shown('confirmScrim')&&onList());
+  await fresh();await type('invExLabel','Extra outlet');await type('invExAmount','250.50');await back();
+  t('new invoice, a custom line typed: Back asks, with Save as draft',asks()&&words(el('ocGo'))==='Save as draft'&&words(el('ocCancel'))==='Don’t save',words(el('ocGo'))+' | '+words(el('ocCancel')));
+  await tap(el('ocGo'));
+  const made=J('(P().invoices||[]).slice(-1)[0]');
+  t('Save as draft keeps it as a draft with that line, and goes to the list',onList()&&count()===had+1&&made.status==='draft'&&made.total===250.5,JSON.stringify([count(),made&&made.status,made&&made.total]));
+  const openDraft=async()=>{$("openInvoices();true");await wait(30);await tap([...el('invBody').querySelectorAll('.subrow')].find(r=>String(r.getAttribute('onclick')).indexOf("invCompose('"+made.id+"')")>=0));};
+  await openDraft();await back();
+  t('a saved draft opened and left as it was: Back asks nothing',!shown('confirmScrim')&&onList());
+  await openDraft();await type('invTitle2','New name');await back();
+  t('a saved draft that was changed asks, and Don’t save leaves the draft as it was',asks()&&words(el('ocGo'))==='Save draft'&&(el('ocCancel').click(),J('(P().invoices||[]).slice(-1)[0].title')===made.title),words(el('ocGo')));
+
+  /* the other ways off the sheet: a tap outside it, the grip, Escape and the phone's Back button */
+  await fresh();await type('invTitle2','Deck stairs');
+  await tap(el('invScrim').querySelector('.mgrip'));
+  t('the grip on a changed invoice asks too',asks()&&onInvoice());
+  $('closeTopLayer()');await wait(30);
+  t('Back or Escape on the question keeps the invoice and what was typed',!shown('confirmScrim')&&onInvoice()&&el('invTitle2').value==='Deck stairs');
+  $('closeTopLayer()');await wait(30);
+  t('the phone’s Back button on a changed invoice asks',asks()&&onInvoice());
+  await tap(el('ocCancel'));
+  t('and Don’t save closes it, as before',!shown('invScrim')&&count()===had+1);
+  await fresh();$('closeTopLayer()');await wait(30);
+  t('with nothing changed the phone’s Back button just closes it',!shown('invScrim')&&!shown('confirmScrim'));
   t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
   w.close();
 })();
