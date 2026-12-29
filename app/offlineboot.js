@@ -7,7 +7,7 @@
  *
  * These checks boot the REAL page (plumb.html) in jsdom with no Firebase at all (the scripts did not load) and assert:
  *   1. the worker's install list holds every script the page writes from gstatic.com, and the font stylesheet;
- *   2. a signed-in real account with no scripts reads "Offline · saved here", never "On this device";
+ *   2. a signed-in real account with no scripts reads "Saved offline", never "On this device";
  *   3. the signal coming back reloads the page once (after any typing in an open box), not a silent Sync.init;
  *   4. the sign-in form never makes a device-only account in the real app.
  * The same first open in real WebKit (the worker, its cache and the network) is qa-offline.js, in the engines job.
@@ -68,8 +68,8 @@ async function run(opts){
     /* 2 · the pill */
     $('Sync.init()');await sleep(50);
     const pill=$("(document.getElementById('hdrSync')||{}).textContent||''");
-    t('C5 first open with no signal: a signed-in account reads "Offline · saved here", not "On this device"',
-      $("typeof firebase")==='undefined'&&$("appMode()")==='real'&&pill==='Offline · saved here',pill);
+    t('C5 first open with no signal: a signed-in account reads "Saved offline", not "On this device"',
+      $("typeof firebase")==='undefined'&&$("appMode()")==='real'&&pill==='Saved offline',pill);
 
     /* 3 · the signal comes back */
     $("window.__reloads=0;pageReload=function(){window.__reloads++;};sessionStorage.removeItem('plumb.sdkReload');true");

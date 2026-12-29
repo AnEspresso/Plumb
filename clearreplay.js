@@ -196,7 +196,7 @@ const CLEAR_CONTRACT = "openDraws();document.getElementById('dwContract').value=
   check('teammate phone holds the contract total, billing owner, Framing window and stage order before anything is cleared', JSON.stringify(had) === '[45000000,"Pat Teammate",true,true]', had);
   const bu = await phone(env, { who: 'owner', uid: U.builder, deviceId: 'dev-owner', session: BU });
   const steps = [
-    ['contract total (Draw schedule > House contract, emptied > Save contract total)', CLEAR_CONTRACT, 'meta.contractC', s => !('contractC' in s.meta)],
+    ['contract total (Payment stages > House contract, emptied > Save contract total)', CLEAR_CONTRACT, 'meta.contractC', s => !('contractC' in s.meta)],
     ['billing owner (Who gets invoice alerts? > Reset to whole team)', 'clearBillers()', 'meta.billingOwner', s => !('billingOwner' in s.meta) && Array.isArray(s.meta.billers) && s.meta.billers.length === 0],
     ['Framing stage window (Planned start left empty > Next)', `setStageWindow('${SITE}','framing');document.getElementById('promptInput').value='';confirmPrompt()`, 'meta.schedule.framing', s => !s.meta.schedule.framing && s.meta.schedule.roughin && s.meta.schedule.roughin.start === TS + 7 * DAY],
     ['stage order (Standard order restored)', 'resetStageOrder()', 'meta.stageOrder', s => !('stageOrder' in s.meta)],

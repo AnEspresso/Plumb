@@ -7,7 +7,7 @@ This shows what a phone and a house go through when the signal comes and goes. I
 ```mermaid
 stateDiagram-v2
     [*] --> Online
-    Online --> Queued: signal lost (Offline · saved here)
+    Online --> Queued: signal lost (Saved offline)
     Online --> Pushing: a save, 650 ms later (queueSync)
     Pushing --> Acked: the server answers
     Pushing --> Queued: no answer (unavailable, lost ack)
@@ -53,4 +53,4 @@ These were listed in `KNOWN` in `scripts/sync-props.test.js`; `KNOWN` is empty n
 - **K1** (Dirty, then Clean with nothing sent): a house field set for the first time with no signal, on a house whose server record does not have that field yet, is marked as sent after the app is closed and opened again before the signal returns. It never reaches the server. Fixed in 2.591.0.
 - **K2** (Conflicted, then Dirty): a note's "Your version" copy is signed by the note's original author, not by the person who made the edit. Fixed in 2.593.0.
 - **K3** (Pushing, then Queued after a lost ack): if a teammate changes the same note before this phone sends again, this phone makes a "Your version" copy of an edit the server already had. Fixed in 2.592.0.
-- **K4** (Pushing, then Queued, with signal): one save that fails without being refused during a reconnect stops the push for every house after it. The phone says Offline · saved here although it has signal, and nothing tries again until the next save or the next time the signal returns. Fixed in 2.591.0.
+- **K4** (Pushing, then Queued, with signal): one save that fails without being refused during a reconnect stops the push for every house after it. The phone says Saved offline although it has signal, and nothing tries again until the next save or the next time the signal returns. Fixed in 2.591.0.

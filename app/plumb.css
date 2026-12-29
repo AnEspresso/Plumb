@@ -1799,7 +1799,7 @@ body:has(#subview.show) header,body:has(#clientview.show) header{visibility:hidd
 .ig-skip{margin-top:var(--s-6);color:rgba(231,220,198,.45);}
 .ig-hint{font-size:var(--t-xs);color:rgba(231,220,198,.42);margin-top:var(--s-1);max-width:300px;line-height:1.45;text-align:left;}
 .bgt-seg{display:flex;gap:6px;margin:var(--s-2) 0}
-.bgt-seg button{flex:1;padding:var(--s-2) var(--s-2);border-radius:var(--r-sm);border:1px solid var(--line);background:transparent;color:var(--ink-2);font-weight:600}
+.bgt-seg button{flex:1;padding:var(--s-2) var(--s-2);border-radius:var(--r-sm);border:1px solid var(--line);background:transparent;color:var(--ink-2);font-family:inherit;font-weight:600}
 .bgt-seg button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 /* #515: the check before a spreadsheet saves. The name wraps, an amount never does; a row that saves nothing is quiet; clay is only a row that stops the save. */
 .csv-steps{margin:0 0 var(--s-4);padding-left:var(--s-5);font-size:var(--t-md);line-height:var(--lh-body)}

@@ -14,7 +14,7 @@
  *   1. phone 1 adds both houses; phone 2 sees both
  *   2. reconnect-all-houses: phone 1 offline, a Field Note on house 1, opens house 2, back online;
  *      house 1's note reaches phone 2 without touching house 1 again
- *   3. pill honesty: Offline · saved here while offline, Saving… after reconnect, then Saved · live,
+ *   3. pill honesty: Saved offline while offline, Saving… after reconnect, then Saved · live,
  *      and Saved · live only when nothing is left unsent
  *   4. same-record conflict on house 2: a daily log written on both phones (phone 1 offline), then one note edited on both
  *   5. cleanup: both houses deleted, gone from both phones
@@ -351,11 +351,11 @@ try {
     await openHouse(p1, h1.id);
     await pause(p1, 600);
     await p1._ctx.setOffline(true);
-    note("phone 1 goes offline: the pill says Offline · saved here", await waitPill(p1, "Offline · saved here", 15000), await pillOf(p1));
+    note("phone 1 goes offline: the pill says Saved offline", await waitPill(p1, "Saved offline", 15000), await pillOf(p1));
     await addNote(p1, "BAD SIGNAL note one, written with no signal");
     await openHouse(p1, h2.id); // drive on to the next house; house 1 is not touched again
     await pause(p1, 500);
-    note("offline with an unsent edit: still Offline · saved here (not Saved · live)", (await pillOf(p1)) === "Offline · saved here", await pillOf(p1));
+    note("offline with an unsent edit: still Saved offline (not Saved · live)", (await pillOf(p1)) === "Saved offline", await pillOf(p1));
     note("offline: phone 2 does not have the note yet", !(await waitNote(p2, STREET1, "BAD SIGNAL note one", 4000)), "");
     await shot(p1, "offline");
     const t0 = await ev(p1, () => Date.now());
@@ -381,7 +381,7 @@ try {
     await openHouse(p2, h2.id);
     await pause(p1, 800);
     await p1._ctx.setOffline(true);
-    await waitPill(p1, "Offline · saved here", 15000);
+    await waitPill(p1, "Saved offline", 15000);
     await writeLog(p1, "BAD SIGNAL log from phone one");
     await writeLog(p2, "BAD SIGNAL log from phone two");
     await pause(p2, 2500); // phone 2 is online: its log reaches the server
@@ -416,7 +416,7 @@ try {
     note("phone 2 receives the shared note", await waitNote(p2, STREET2, "BAD SIGNAL shared note", 30000), "");
     await waitPill(p1, "Saved · live", 30000);
     await p1._ctx.setOffline(true);
-    await waitPill(p1, "Offline · saved here", 15000);
+    await waitPill(p1, "Saved offline", 15000);
     const edit = (p, text) =>
       ev(p, (text) => {
         const it = (P().items || []).find((i) => String(i.cap || "").indexOf("BAD SIGNAL shared note") === 0);

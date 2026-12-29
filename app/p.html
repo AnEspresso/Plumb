@@ -278,7 +278,7 @@ function paint(){
     h+=BT("secondary","gpToggleChange()","Suggest different dates");
     h+=chgHTML();
   }
-  h+='<a class="btn btn-secondary btn-block" id="gpText" href="'+esc(textHref(g))+'">'+T("Text builder")+'</a>';
+  h+='<a class="btn btn-secondary btn-block" id="gpText" href="'+esc(textHref(g))+'">'+esc(textWho(g))+'</a>';
   if(pl.length)h+=H("Your open items")+pl.map(function(r){return '<div class="row" id="pi_'+r.id+'">'+punchHTML(r)+"</div>";}).join("");
   h+=accessHTML(g);
   var cx=g.ctx||{};
@@ -472,7 +472,7 @@ function ansGo(){
 window.gpSendAgain=ansGo;
 function savedLine(no){return T(no?"Keep this page open until it sends.":"It is saved on this phone.");}
 function waitHTML(t){
-  if(_going&&navigator.onLine!==false)return '<div class="ok warn" role="status"><b>'+T("Sending\u2026")+'</b> '+t+'</div>';
+  if(_going&&navigator.onLine!==false)return '<div class="ok busy" role="status"><b>'+T("Sending\u2026")+'</b> '+t+'</div>';
   return '<div class="ok warn" role="status"><b>'+T("Not sent yet.")+'</b> '+savedLine(_noKeep.pans)+" "+t+(_noKeep.pans?"":" "+T("Keep this page open, or open it again when you have signal."))+'</div>'+BT("primary","gpSendAgain()","Try again");
 }
 function oldHTML(x){return x.old?'<div class="ok warn" role="status"><b>'+T("Your builder changed this before your answer went.")+'</b> '+T("Please answer again.")+'</div>':"";}
@@ -594,6 +594,8 @@ function pdHas(x){return (_snap.punchDone||[]).some(function(e){return e.itemId=
 /* soft: signal looks fine, so a photo that was refused is not sent again and again */
 function goAll(soft){if(!_snap)return;_tried=Date.now();Object.keys(PD).forEach(function(id){var p=PD[id];if(!pdLost(p)&&!(soft&&p.pic))gpDoneSend(id);});ansGo();}
 window.addEventListener("online",function(){goAll();});
+/* #710: the button names who gets the text: the site contact when the number is theirs by name, else the builder */
+function textWho(g){var a=(g.ctx||{}).access||{},n=String((accTel(a.phone)&&a.contact)||g.builder||"").trim().split(/[\s,]+/)[0]||"";return /^(|you|your|builder)$/i.test(n)?T("Text builder"):T("Text ")+n;}
 function textHref(g){return "sms:"+accTel(((g.ctx||{}).access||{}).phone).slice(4)+"?&body="+encodeURIComponent("Hi, this is "+(g.sub||"your crew")+" about "+String(g.site||"").split(" \u00b7 ")[0]+": ");}
 /* step by calendar day, not 24 hours (the fall-back night is 25 hours long) */
 function addDays(ts,n){var x=new Date(ts);x.setDate(x.getDate()+n);return x.getTime();}
