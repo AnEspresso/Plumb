@@ -990,20 +990,12 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .ov-inbtabs{display:flex;gap:6px;flex-wrap:wrap;overflow:visible;padding:var(--s-1) 0 var(--s-2);margin:0 0 var(--s-1);}
   .ov-inbtabs .ov-sortpill{flex:0 0 auto;white-space:nowrap;}
   .ov-search{width:100%;box-sizing:border-box;}
+  .ov-findrow{display:flex;align-items:stretch;gap:var(--s-2);}
+  .ov-findrow input.ov-search{flex:1;min-width:0;margin:0;}
+  .ov-findrow .ov-sortpill{flex:none;white-space:nowrap;}
+  .ov-inbtabs[hidden]{display:none;}
   .td-morebtn{display:block;width:100%;text-align:left;margin:var(--s-2) 0 var(--s-1);font-family:inherit;font-size:var(--t-sm);font-weight:700;color:var(--oak-ink);background:none;border:none;cursor:pointer;padding:var(--s-3) var(--s-1);min-height:44px;letter-spacing:.01em;}
   .td-morebtn:active{opacity:.55;}
-  .ov-decs{margin-top:var(--s-3);padding-top:var(--s-2);border-top:1px solid var(--line);}
-  .ov-dec{padding:var(--s-3) 0;min-height:44px;cursor:pointer;}
-  .ov-dec + .ov-dec{border-top:1px solid var(--line);}
-  .ov-dec:active{opacity:.6;}
-  .ov-dec .ov-k{font-size:var(--t-sm);font-weight:700;color:var(--ink);letter-spacing:.02em;line-height:1.25;margin:0 0 var(--s-1);}
-  .ov-dec .ov-l{font-size:var(--t-md);font-weight:500;color:var(--ink);line-height:1.35;}
-  .ov-dec .ov-w{font-size:var(--t-xs);color:var(--ink-3);margin-top:var(--s-1);font-weight:600;}
-  .ov-dec.more{color:var(--oak-ink);font-weight:650;font-size:var(--t-md);min-height:44px;display:flex;align-items:center;}
-  .ov-card.allh{border:none;background:transparent;box-shadow:none;border-radius:0;border-bottom:1px solid var(--line);padding:var(--s-1) var(--s-1) var(--s-4);margin:0 0 var(--s-4);}
-  .ov-card.allh .st{font-size:var(--t-sm);font-weight:700;color:var(--ink-3);}
-  .ov-card.allh .nm{font-family:'Source Serif 4',Georgia,serif;font-size:var(--t-lg);font-weight:600;color:var(--ink);margin-top:var(--s-1);letter-spacing:-.015em;line-height:1.3;}
-  .ov-allhot{font-size:var(--t-sm);color:var(--ink-2);margin-top:var(--s-1);line-height:1.4;}
   .ov-field{display:flex;align-items:center;justify-content:flex-start;gap:var(--s-4);
     width:100%;height:auto;min-height:var(--tap);box-sizing:border-box;
     padding:var(--s-4) var(--s-5) var(--s-4) var(--s-4);margin:var(--s-5) 0;
@@ -1077,7 +1069,6 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .ov-today{margin:0 0 var(--sp-5);}
   .ov-week{display:none;}
   .ov-coming{margin-top:var(--s-1);}
-  #ovCards .ov-card.allh{grid-column:1/-1;}
   .td-clear{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--s-4) var(--s-4);color:var(--ink-2);font-size:var(--t-md);font-weight:500;}
   .td-alert{display:flex;align-items:center;gap:11px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--s-3) var(--s-3);margin-bottom:var(--sp-2);cursor:pointer;transition:transform .12s ease;}
   .td-alert:active{transform:scale(.985);}
@@ -1231,7 +1222,6 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
     .ov-body,.sv-body{padding-left:calc(var(--s-5)*2);padding-right:calc(var(--s-5)*2);}
     #ovCards{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
     #ovCards .ov-card{margin-bottom:0;}
-    #ovCards .ov-card.allh{grid-column:1/-1;}
     #subCards{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
     #subCards .ov-card{margin-bottom:0;}
     .grid{grid-template-columns:repeat(5,1fr);}
@@ -2557,7 +2547,7 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
    Settings keep today's look. Its colors and type sizes (smallest text 14px) come from
    the screen palette at the top of this file and still step up with Settings > Text size. */
 /* one chevron icon, drawn from an SVG mask so it follows the text colour */
-#overview .row-chev,#overview .td-chev,#overview .ov-dec::after,#overview #ovToday .sec-act::after{
+#overview .row-chev,#overview .td-chev,#overview #ovSoon .sec-act::after,#overview #ovToday .sec-act::after{
   content:"";display:block;flex:none;width:20px;height:20px;background:currentColor;
   -webkit-mask:var(--ov-chev) center/contain no-repeat;mask:var(--ov-chev) center/contain no-repeat;}
 #overview .row-chev,#overview .td-chev{font-size:0;line-height:0;color:var(--ink-3);}
@@ -2580,7 +2570,7 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
 #overview .sec{align-items:center;margin:26px 4px 10px;min-height:48px;}
 #overview .sec h2{font-family:'Source Serif 4',Georgia,serif;font-weight:600;font-size:var(--t-xl);letter-spacing:-.01em;}
 #overview .sec .sec-act{display:flex;align-items:center;gap:2px;height:48px;min-height:48px;padding:0 4px 0 12px;font-size:var(--t-md);font-weight:700;color:var(--oak-ink);}
-#overview #ovToday .sec-act::after{width:18px;height:18px;}
+#overview #ovSoon .sec-act::after,#overview #ovToday .sec-act::after{width:18px;height:18px;}
 #overview .ov-builds-hd{margin-bottom:10px;}
 /* white grouped panels with firm rules */
 #overview .ov-panel{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;}
@@ -2615,33 +2605,17 @@ body:has(.devpanel.show) .toast{z-index:var(--z-tour);}
 #overview #ovSortRow .ov-sortpills{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,.8fr);gap:3px;padding:3px;background:var(--ov-track);border-radius:12px;flex-wrap:nowrap;}
 #overview #ovSortRow .ov-sortpill{height:48px;min-height:48px;padding:0 4px;border:0;border-radius:10px;background:transparent;font-size:var(--t-sm);font-weight:700;color:var(--ink-2);white-space:nowrap;text-align:center;}
 #overview #ovSortRow .ov-sortpill.on{background:var(--ink);color:#fff;}
-/* All houses: a dark summary bar */
-#overview .ov-card.allh{display:block;background:var(--ink);color:#fff;border:0;border-radius:16px;box-shadow:none;min-height:72px;padding:14px 16px;margin:0 0 12px;}
-#overview .ov-card.allh .ct{margin:0;align-items:center;}
-#overview .ov-card.allh .st{font-family:inherit;font-size:var(--t-sm);font-weight:600;color:#D9CFBC;letter-spacing:0;}
-#overview .ov-card.allh .nm{font-family:'Source Serif 4',Georgia,serif;font-size:calc(var(--t-xl) - 2px);font-weight:600;color:#fff;margin-top:1px;letter-spacing:-.01em;line-height:1.3;}
-#overview .ov-card.allh .ov-allhot{font-size:var(--t-sm);color:#D9CFBC;margin-top:2px;}
-#overview .ov-card.allh .td-chev{width:22px;height:22px;color:#fff;}
-/* house cards: flatter, count pill on the address line, ink rail (clay is only for blocked or overdue), ruled rows */
-#overview .ov-card:not(.allh){padding:0;overflow:hidden;position:relative;border:1px solid var(--line);border-radius:16px;box-shadow:none;margin-bottom:14px;}
+/* house rows: short, count pill on the address line, ink rail (clay is only for blocked or overdue) */
+#overview .ov-card{padding:0;overflow:hidden;position:relative;border:1px solid var(--line);border-radius:16px;box-shadow:none;margin-bottom:8px;}
 #overview .ov-card.attn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--attn);}
-#overview .ov-card:not(.allh) .ct{align-items:center;gap:10px;margin:0;padding:14px 16px 12px 20px;}
-#overview .ov-card:not(.allh) .st{font-family:'Source Serif 4',Georgia,serif;font-size:var(--ov-addr);font-weight:600;letter-spacing:-.01em;line-height:1.2;text-wrap:auto;}
+#overview .ov-card .ct{align-items:center;gap:10px;margin:0;min-height:64px;box-sizing:border-box;padding:10px 16px 10px 20px;}
+#overview .ov-card .st{font-family:'Source Serif 4',Georgia,serif;font-size:var(--ov-addr);font-weight:600;letter-spacing:-.01em;line-height:1.2;text-wrap:auto;}
 #overview .ov-card .ov-hero{display:flex;align-items:baseline;gap:5px;flex:none;min-width:0;text-align:left;white-space:nowrap;padding:5px 12px;border-radius:999px;background:rgba(27,25,22,.07);color:var(--attn);}
 #overview .ov-card .ov-hero .hn{font-size:calc(var(--t-lg) + 2px);font-weight:800;line-height:1.1;color:var(--attn);}
 #overview .ov-card .ov-hero .hl{margin:0;font-size:var(--t-sm);font-weight:800;letter-spacing:0;color:var(--attn);line-height:1.2;}
 #overview .ov-card .ov-hero.clean{background:rgba(111,123,88,.14);color:var(--sage-ink);}
 #overview .ov-card .ov-hero.clean .hn,#overview .ov-card .ov-hero.clean .hl{color:var(--sage-ink);}
-#overview .ov-card .ov-decs{margin:0;padding:0;border-top:0;}
-#overview .ov-card .ov-dec{display:grid;grid-template-columns:minmax(0,1fr) 20px;column-gap:12px;align-items:start;min-height:64px;padding:14px 16px 14px 20px;border-top:1px solid var(--line);}
-#overview .ov-card .ov-dec + .ov-dec{border-top:1px solid var(--line);}
-#overview .ov-card .ov-dec > *{grid-column:1;}
-#overview .ov-card .ov-dec::after{grid-column:2;grid-row:1;margin-top:1px;color:var(--ink-3);}
-#overview .ov-card .ov-dec .ov-k{font-size:var(--t-md);font-weight:700;letter-spacing:0;color:var(--ink);line-height:1.25;margin:0;}
-#overview .ov-card .ov-dec .ov-l{font-size:var(--t-md);font-weight:400;color:var(--ink);line-height:1.35;margin-top:2px;}
-#overview .ov-card .ov-dec .ov-w{font-size:var(--t-xs);font-weight:500;color:var(--ink-3);margin-top:3px;}
-#overview .ov-card .ov-dec.more{display:grid;align-items:center;color:var(--oak-ink);font-weight:700;font-size:var(--t-md);}
-#overview .ov-card .ov-dec.more::after{grid-row:1;}
+#overview .ov-card .ov-next{font-size:var(--t-md);color:var(--ink-2);line-height:1.35;margin-top:2px;}
 /* Field Notes bar: 64px dark bar, line camera, both lines kept */
 #overview .ov-capture{padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--paper);}
 #overview .ov-capture .ov-field{height:auto;min-height:64px;padding:8px 18px;gap:14px;border-radius:14px;background:var(--ink);color:#fff;}
@@ -2655,8 +2629,7 @@ body:has(.overview.show) #devDot{bottom:calc(25px + env(safe-area-inset-bottom))
 }
 @media(min-width:900px){
   #overview .ov-head{padding-left:var(--s-6);padding-right:var(--s-6);}
-  #overview .ov-card:not(.allh){margin-bottom:0;}
-  #overview .ov-card.allh{margin-bottom:0;}
+  #overview .ov-card{margin-bottom:0;}
 }
 /* ════════ 2.546.0 Look-and-feel PR 1: owner scope (body.own), Refined Paper tokens on the owner sheets ════════
    body.own is set while the owner (builder) book is up. Every rule below hangs off it, so crew, homeowner,
@@ -2991,6 +2964,10 @@ body.own #pkLogScrim .ov-search{background:#fff;border:1.5px solid var(--ov-edge
 body.own #pkLogTabs{display:flex;flex-wrap:wrap;gap:3px;padding:3px;margin:0 0 14px;background:var(--ov-track);border-radius:12px;}
 body.own #pkLogTabs .ov-sortpill{flex:1 1 auto;display:flex;align-items:center;justify-content:center;height:48px;min-height:48px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-size:var(--t-sm);font-weight:700;line-height:1;white-space:nowrap;}
 body.own #pkLogTabs .ov-sortpill.on{background:var(--ink);color:#fff;}
+body.own #pkLogTabs[hidden]{display:none;}
+body.own #pkLogScrim .ov-findrow input.ov-search{margin:0;}
+body.own #pkLogScrim .ov-findrow .ov-sortpill{min-height:48px;border:1.5px solid var(--ov-edge);border-radius:12px;background:#fff;color:var(--ink);font-size:var(--t-md);font-weight:700;}
+body.own #pkLogScrim .ov-findrow .ov-sortpill.on{border-color:var(--ink);background:var(--ink);color:#fff;}
 body.own #pkLogBody .pkt-or,body.own #pkLogBody .pkt-sel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 10px;min-height:64px;}
 body.own #pkLogBody .pkt-or > div:first-child{flex:1;min-width:0;}
 body.own #pkLogBody .pkt-or > div:last-child{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px;}

@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.759.0 - The house page puts the work first';
+const SIM_VERSION='2.760.0 - The book puts needs and houses first';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -2093,14 +2093,14 @@ t('removing a booking clears its Needs You card', (function(){
 t('leaving the calendar redraws Needs You', $("String(closeCal)").indexOf('renderToday')>=0);
 t('Needs You names the kind of work', $("String(_nyIssues)").indexOf('Date change')>=0&&$("String(_nyIssues)").indexOf('Question')>=0);
 t('Needs You covers the six new kinds', $("String(_nyIssues)").indexOf('The crew declined')>=0&&$("String(_nyIssues)").indexOf('Waiting on this crew')>=0&&$("String(_nyIssues)").indexOf('Site not ready')>=0&&$("String(_nyIssues)").indexOf('Homeowner wrote you')>=0&&$("String(_nyIssues)").indexOf('On deck, not booked')>=0&&$("String(_nyOnDeck)").indexOf('prevDone')>=0);
-t('Show all and Recent decisions are separate actions', $("String(renderOvCards)").indexOf('openPkLog')>=0&&$("String(renderToday)").indexOf('openCal')>=0);
+t('Show all and Recent decisions are separate actions', $("String(renderToday)").indexOf('openAllNeeds()')>=0&&SRC.indexOf('closeCompany();openPkLog()')>=0&&$("String(renderToday)").indexOf('openCal')>=0);
 t('untagged site files stay out of a trade packet', $("docInPacket({docHidden:{},docShown:{}},'plumb',{n:'Construction Contract.pdf'})")===false);
 t('a trade-tagged plan is in that packet', $("docInPacket({docHidden:{},docShown:{}},'plumb',{n:'Plumbing Rough-In Plan.pdf',trade:'plumb'})")===true);
 t('the packet is a briefing with still-open first', $("String(packetHTML)").indexOf('pkt-strip')>=0&&$("String(packetHTML)").indexOf('For the truck')>=0&&$("String(pktAsk)").indexOf('No dates on the schedule')>=0);
 t('answering a spec from the packet does not tear the packet down', $("String(pktFillSpec)").indexOf('closeInfo')<0&&$("String(pktFillSpec)").indexOf('openSpec')>=0);
 t('Needs You opens a packet without leaving home', $("String(openPacketFor)").indexOf('openSiteFromOverview')<0);
 t('Back returns through the sheet stack', $("String(backToOverview)").indexOf('navPop')>=0&&$("String(navPush)").indexOf('restore')>=0);
-t('Gone quiet whispers on the house, not Needs You', $("String(_nyIssues)").indexOf('Gone quiet')<0&&$("String(_siteWhisper)").indexOf('quietLabel(p)')>=0&&$("String(nyCardBits)").indexOf('_siteWhisper')>=0);
+t('Gone quiet whispers on the house, not Needs You', $("String(_nyIssues)").indexOf('Gone quiet')<0&&$("String(_siteWhisper)").indexOf('quietLabel(p)')>=0&&$("String(ovRowLines)").indexOf('_siteWhisper')>=0);
 /* 2.517.0: a house with nothing logged has no date to count from (Beaumont read "Quiet 20780 days") */
 {
   const Q=JSON.parse($(`(function(){var r={},D=864e5,now=Date.now(),keepS=state.session,keepA=state.activeId;state.session={role:'builder',name:'You'};
@@ -2142,11 +2142,11 @@ t('Needs You is one card per house', (function(){
   return n===1;
 })());
 t('Attention uses Needs You language', $("String(renderOvCards)").indexOf('needs you')>=0&&$("String(renderOvCards)").indexOf("_ovSort==='attn'")>=0&&$("SORTLABELS.attn")==='Needs you');
-t('empty company does not show All houses', $("String(renderOvCards)").indexOf('if(projs.length&&!q)')>=0&&$("String(renderOvCards)").indexOf('The book is empty')>=0);
+t('empty company shows the empty book, with no summary card over it', $("String(renderOvCards)").indexOf('cards.innerHTML=body+fin+empty')>=0&&$("String(renderOvCards)").indexOf('The book is empty')>=0);
 t('empty book hides field notes', $("String(renderToday)").indexOf('if(!projs.length)')>=0);
 t('empty book hides houses header', $("String(renderOverview)").indexOf("hd.style.display=projs.length")>=0);
-t('Needs You opens an inbox', $("String(renderOvCards)").indexOf('All houses')>=0&&$("String(renderOvCards)").indexOf('openNyInbox')>=0&&$("String(inbTabLabel)").indexOf('Needs you')>=0);
-t('All houses is a header not a clone', $("String(allNyPreview)").indexOf('slice(0,2)')<0&&$("String(renderOvCards)").indexOf('ov-allhot')>=0&&$("String(allNyPreview)").indexOf('hot')>=0);
+t('Needs You opens an inbox', $("String(renderToday)").indexOf('openAllNeeds()')>=0&&$("String(openAllNeeds)").indexOf('openNyInbox')>=0&&$("String(inbTabLabel)").indexOf('Needs you')>=0);
+t('the book has no second copy of Needs you: no summary card is drawn over the houses', $("String(renderOvCards)").indexOf('allh')<0&&$("String(renderOvCards)").indexOf('All houses')<0&&$("typeof allNyPreview")==='undefined'&&$("typeof allPkPreview")==='undefined');
 t('desktop week pane exists', $("document.getElementById('ovWeek')")&&SRC.indexOf('renderOvWeek')>=0);
 t('desktop split at 900, the one desktop threshold', SRC.indexOf('@media(min-width:900px){\n    body.ov-desk .ov-body,')>=0&&SRC.indexOf('min-width:1100px')<0&&$("String(ovDesk)").indexOf('(min-width:900px)')>=0&&$("String(ovDesk)").indexOf('>=900')>=0&&$("String(ovFieldTop)").indexOf('return ovDesk()')>=0);   /* 2.465.0: was 1100 */
 t('field notes three taps', SRC.indexOf('function openFieldNote')>=0&&SRC.indexOf('FIELD_KINDS')>=0&&SRC.indexOf("saveBtn').textContent='Send'")>=0);
@@ -2194,7 +2194,7 @@ t('M1: every builder way in goes through openHouse', ['openItemsGo','idleSiteGo'
 t('homeowner waits for the share', SRC.indexOf('Waiting for your builder to share this house')>=0&&SRC.indexOf('Ask them to open SitePlumb')>=0);
 t('a decision opens that decision', SRC.indexOf("clientGo(\\'specs\\'")>=0&&SRC.indexOf('id="clsel-')>=0);
 t('build brief says Sent', SRC.indexOf("by.textContent='Sent.'")>=0&&SRC.indexOf('Not sent. Ask your builder')>=0);
-t('needs you names who', SRC.indexOf('function nyWhoSince')>=0);
+t('needs you names the house', $("String(needsYouItems)").indexOf('it.site')>=0);
 t('a joined invite publishes that house', SRC.split('function approveClaim')[1].split('function redeemInvite')[0].indexOf('Sync._pushOne(p)')>=0&&SRC.split('function queueSync')[1].slice(0,900).indexOf('Sync.pushAll()')<0);
 /* 2.429 - an invited crew saw an empty schedule. The claim carried what the
    crew typed (or their email) and beat the roster name, so crewOwnBk() never
@@ -2289,7 +2289,7 @@ t('guest packet styles ship with the page: in the site build, saved for offline,
   const i=PHTML.indexOf('initializeApp'),a=PHTML.indexOf('appCheck'),f=PHTML.indexOf('firebase.firestore()');
   t('guest packet App Check after initializeApp', i>=0&&a>i&&f>a);
 })();
-t('Needs You smart tab caps the wall', SRC.indexOf("_inbTab==='smart'")>=0&&SRC.indexOf('Show all ')>=0&&SRC.indexOf('need you now')>=0);
+t('Needs You smart tab caps the wall', SRC.indexOf("_inbTab==='smart'")>=0&&SRC.indexOf('Show all ')>=0&&SRC.indexOf('(urgent.length?urgent:rows).slice(0,6)')>=0);
 t('Money sheet has invoiced and received', SRC.indexOf('Invoiced')>=0&&(SRC.indexOf('Still due')>=0||SRC.indexOf('Still to pay')>=0)&&SRC.indexOf('openPayments()')>=0);
 t('clipboard writeText is promise-aware', !SRC.split('clipboard.writeText(').slice(1).some(chunk=>{
   const head=chunk.slice(0,120);
@@ -2309,7 +2309,7 @@ t('the house list pills are Needs You, decisions, A-Z', $("SORTLABELS.recent")==
 t('coming up rest of week is Schedule', $("String(renderToday)").indexOf('openCal')>=0&&$("String(renderToday)").indexOf('comingUpItems')>=0&&$("String(renderToday)").indexOf('>Schedule<')>=0&&$("String(renderToday)").indexOf('>Calendar<')<0);
 t('the day sheet sits over the calendar', SRC.indexOf('#dayScrim,#idleScrim,#invScrim,#payScrim{z-index:var(--z-sheet-2);}')>=0&&SRC.indexOf('#calview{z-index:var(--z-sheet);}')>=0&&SRC.indexOf('--z-sheet-2:210')>=0&&SRC.indexOf('--z-nav:100')>=0);
 t('back to a list keeps your place', $("String(nyOpenHouse)").indexOf("saveScroll('home')")>=0&&$("String(houseLeave)").indexOf("saveScroll('house')")>=0&&$("String(showOverview)").indexOf('applyScroll')>=0&&$("String(closeHouse)").indexOf("applyScroll('home')")>=0);
-t('A-Z keeps the portfolio card', $("String(renderOvCards)").indexOf('localeCompare')>=0&&$("String(renderOvCards)").indexOf('nyCardBits')>=0);
+t('A-Z keeps the portfolio card', $("String(renderOvCards)").indexOf('localeCompare')>=0&&$("String(renderOvCards)").indexOf('ovRowLines')>=0);
 t('tapping a house card opens the briefing on home', (function(){
   asBuilder();
   $('enterDemo()');
@@ -2369,7 +2369,7 @@ t('book-a-day names the other house even when days do not overlap', $("String(bk
 t('homeowner Updates has a shared post on Calderwood', $("!!(state.projects.find(x=>x.id==='p2').items.some(it=>it.share)&&state.projects.find(x=>x.id==='p2').logs.some(l=>l.share))")===true);
 t('packet Text this link is on the builder packet', $("String(packetHTML)").indexOf('Text this link')>=0&&$("String(sendGuestPacket)").indexOf('_gpPendingSend')>=0&&$("String(gpApproveSend)").indexOf('Texts send in Live mode')>=0);
 t('Orchard Row is off the book in the example', $("!!state.projects.find(x=>x.id==='p9'&&x.doneAt)")===true);
-t('Needs You walks live houses only', $("String(allNyPreview)").indexOf('liveProjects')>=0&&$("String(inbRaw)").indexOf('liveProjects')>=0);
+t('Needs You walks live houses only', $("String(renderToday)").indexOf('needsYouItems(projs)')>=0&&$("String(renderToday)").indexOf('projs=liveProjects()')>=0&&$("String(inbRaw)").indexOf('liveProjects')>=0);
 t('Coming up walks live houses only', $("String(renderToday)").indexOf('liveProjects')>=0);
 t('Find a street is on the book', $("document.getElementById('ovSearch').placeholder")==='Find a street'&&$("String(renderOvCards)").indexOf('Finished')>=0&&$("String(renderOvCards)").indexOf('No house matches')>=0);
 t('Mark house finished is on the house (2.516.0 words, one place)', $("String(houseHTML)").indexOf('HOUSE_DONE_WORDS.button')>=0&&$("HOUSE_DONE_WORDS.button")==='Mark house finished'&&$("String(askHouseDone)").indexOf('HOUSE_DONE_WORDS.cancel')>=0&&$("HOUSE_DONE_WORDS.cancel")==='Keep it on the book');
@@ -2407,8 +2407,8 @@ t('quiet finished house can ask', $("String(maybeAskDoneHouse)").indexOf('HOUSE_
   t('2.516.0 #3: Escape closes the top sheet, a confirm first (as Cancel), and leaves the tour alone',ink.escSheet&&ink.confOpen&&ink.confCancel&&ink.thenSheet&&ink.tourKeeps,JSON.stringify(ink));
   t('2.516.0 #4: Agency words on the ask and the toast',ink.toast.indexOf(' is marked finished. Still in All houses.')>0,JSON.stringify(ink));
 }
-t('house card kind sits above the fact', $("String(nyCardBits)").indexOf('ov-k')>=0&&$("String(nyCardBits)").indexOf('ov-l')>=0&&$("String(nyCardBits)").indexOf('still need you')<0);
-t('decision card kind sits above the fact', $("String(pkCardBits)").indexOf('ov-k')>=0&&$("String(pkCardBits)").indexOf('pkKind')>=0);
+t('a house row holds quiet lines only, never a list of needs', $("String(ovRowLines)").indexOf('ov-next')>=0&&$("String(ovRowLines)").indexOf('nyForHouse')<0&&$("String(renderOvCards)").indexOf('still need you')<0);
+t('Recent decisions: a house row says the kind of its latest decision first', $("String(ovRowLines)").indexOf('pkLine')>=0&&$("pkLine({kind:'answer',detail:'Use the side door'})")==='Answer \u00b7 Use the side door');
 t('house doors and Coming up are 16px dark', $("document.documentElement.innerHTML.indexOf('.hs-door .k{font-size:var(--t-md)')>=0&&document.documentElement.innerHTML.indexOf('.td-soontx{flex:1;font-size:var(--t-md);color:var(--ink)')>=0&&document.documentElement.innerHTML.indexOf('.pkt-or .k{font-weight:650;font-size:var(--t-md)')>=0")===true);
 t('empty search says No house matches before All clear', $("String(renderOvCards)").indexOf("q&&!list.length&&!finished.length")>=0&&$("String(renderOvCards)").indexOf('No house matches')<$("String(renderOvCards)").indexOf('All clear'));
 t('card need you is 14px dark', $("document.documentElement.innerHTML.indexOf('.ov-hero .hl{font-size:var(--t-sm)')>=0&&document.documentElement.innerHTML.indexOf('.ov-hero .hl{font-size:var(--t-sm);font-weight:650;letter-spacing:.02em;color:var(--ink)')>=0")===true);
@@ -2506,9 +2506,9 @@ t('the example build includes declined, waiting, and a homeowner note', (functio
   const blocked=(p.avail||[]).some(function(a){return a.subName==='Clearwater Plumbing';});
   return declined&&waiting&&ho&&blocked;
 })());
-t('house cards whisper a waiting sub', $("String(nyCardBits)").indexOf('_siteWhisper')>=0&&$("typeof _siteWhisper")==='function');
+t('house cards whisper a waiting sub', $("String(ovRowLines)").indexOf('_siteWhisper')>=0&&$("typeof _siteWhisper")==='function');
 t('a date change whispers on the house card', (function(){
-  $("(function(){var p=state.projects[1];p._whBk={id:'bkWhis',subName:'Whisper Crew',trade:'plumb',start:Date.now()+864e5,end:Date.now()+2*864e5,pkToken:'pkWH',pkResp:{status:'change',start:Date.now()+3*864e5,end:Date.now()+4*864e5,t:1},pkQOpen:0};p.bookings.push(p._whBk);_ovSort='az';renderOvCards();})()");
+  $("(function(){var p=state.projects[1];p._whBk={id:'bkWhis',subName:'Whisper Crew',trade:'plumb',start:Date.now()+864e5,end:Date.now()+2*864e5,pkToken:'pkWH',pkResp:{status:'change',start:Date.now()+3*864e5,end:Date.now()+4*864e5,t:1},pkQOpen:0};p.bookings.push(p._whBk);window._nyf=nyForHouse;nyForHouse=function(x){return x===p?[]:_nyf(x);};window._nbh=_nyByHouse;_nyByHouse=function(l){var r=_nbh(l);delete r.map[String(p.id)];return r;};_ovSort='az';renderOvCards();nyForHouse=_nyf;_nyByHouse=_nbh;})()");
   const html=$("document.getElementById('ovCards').innerHTML");
   $("(function(){var p=state.projects[1];p.bookings=p.bookings.filter(function(b){return b.id!=='bkWhis';});delete p._whBk;_ovSort='attn';renderOvCards();})()");
   return html.indexOf('asked for')>=0;
@@ -4070,21 +4070,21 @@ t('desktop home: the header button is in the markup, hidden, left of the briefca
 $('showOverview()');$('renderToday()');
 t('desktop home: phone keeps the bar, header button hidden and not an .ov-field', $("(function(){var h=document.getElementById('ovFieldHdr');var c=document.getElementById('ovCapture');return h.hidden&&!h.classList.contains('ov-field')&&h.innerHTML===''&&!c.hidden&&!!c.querySelector('.ov-field');})()")===true);
 t('desktop home: phone tour target is the bar', $("!!(document.querySelector('.ov-field')&&document.querySelector('.ov-field').closest('#ovCapture'))")===true);
-t('desktop home: phone Coming up stays in the list with its Schedule link', (function(){const h=$("document.getElementById('ovToday').innerHTML");return h.indexOf('<h2>Coming up</h2><button type="button" class="sec-act" onclick="openCal()">Schedule</button>')>=0;})());
+t('desktop home: phone Coming up stays in the list with its Schedule link', (function(){const h=$("document.getElementById('ovSoon').innerHTML");return h.indexOf('<h2>Coming up</h2><button type="button" class="sec-act" onclick="openCal()">Schedule</button>')>=0;})());
 $("Object.defineProperty(window,'innerWidth',{value:1000,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
 t('desktop home 1000: resize moves Add a field note into the header, one line', $("(function(){var h=document.getElementById('ovFieldHdr');var c=document.getElementById('ovCapture');var tx=(h.textContent||'').replace(/\\s+/g,' ').trim();return !h.hidden&&h.classList.contains('ov-field')&&tx==='Add a field note'&&c.hidden&&c.innerHTML==='';})()")===true);
 t('desktop home: the header button is the tour target and opens the same picker', $("document.querySelector('.ov-field')===document.getElementById('ovFieldHdr')&&document.getElementById('ovFieldHdr').getAttribute('onclick').indexOf('openLogPick()')>=0")===true);
-t('desktop home 1000: the month column shows, with Coming up under it and no Calendar link', $("(function(){var w=document.getElementById('ovWeek');var cu=document.getElementById('ovCu');var t=document.getElementById('ovToday').innerHTML;return !w.hidden&&document.body.classList.contains('ov-desk')&&!!cu&&cu.querySelector('h2').textContent==='Coming up'&&!cu.querySelector('.sec-act')&&t.indexOf('Coming up')<0&&t.indexOf('Needs you')>=0;})()")===true);
+t('desktop home 1000: the month column shows, with Coming up under it and no Calendar link', $("(function(){var w=document.getElementById('ovWeek');var cu=document.getElementById('ovCu');var t=document.getElementById('ovToday').innerHTML+document.getElementById('ovSoon').innerHTML;return !w.hidden&&document.body.classList.contains('ov-desk')&&!!cu&&cu.querySelector('h2').textContent==='Coming up'&&!cu.querySelector('.sec-act')&&t.indexOf('Coming up')<0&&t.indexOf('Needs you')>=0;})()")===true);
 $("Object.defineProperty(window,'innerWidth',{value:899,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
-t('desktop home edge 899: phone layout (bar, no month, Coming up in the list with Schedule)', $("(function(){var h=document.getElementById('ovFieldHdr');var t=document.getElementById('ovToday').innerHTML;return h.hidden&&!document.getElementById('ovCapture').hidden&&document.getElementById('ovWeek').hidden&&!document.body.classList.contains('ov-desk')&&t.indexOf('onclick=\"openCal()\">Schedule</button>')>=0;})()")===true);
+t('desktop home edge 899: phone layout (bar, no month, Coming up in the list with Schedule)', $("(function(){var h=document.getElementById('ovFieldHdr');var t=document.getElementById('ovSoon').innerHTML;return h.hidden&&!document.getElementById('ovCapture').hidden&&document.getElementById('ovWeek').hidden&&!document.body.classList.contains('ov-desk')&&t.indexOf('onclick=\"openCal()\">Schedule</button>')>=0;})()")===true);
 $("Object.defineProperty(window,'innerWidth',{value:900,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
-t('desktop home edge 900: header button and the month column together', $("(function(){var h=document.getElementById('ovFieldHdr');return !h.hidden&&document.getElementById('ovCapture').hidden&&!document.getElementById('ovWeek').hidden&&!!document.querySelector('#ovCu h2')&&document.getElementById('ovToday').innerHTML.indexOf('Coming up')<0;})()")===true);
+t('desktop home edge 900: header button and the month column together', $("(function(){var h=document.getElementById('ovFieldHdr');return !h.hidden&&document.getElementById('ovCapture').hidden&&!document.getElementById('ovWeek').hidden&&!!document.querySelector('#ovCu h2')&&document.getElementById('ovToday').innerHTML.indexOf('Coming up')<0&&document.getElementById('ovSoon').innerHTML.indexOf('Coming up')<0;})()")===true);
 $("Object.defineProperty(window,'innerWidth',{value:1200,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
-t('desktop split: Coming up leaves the right column', $("document.getElementById('ovToday').innerHTML.indexOf('Coming up')<0&&document.getElementById('ovToday').innerHTML.indexOf('Needs you')>=0")===true);
+t('desktop split: Coming up leaves the right column', $("document.getElementById('ovToday').innerHTML.indexOf('Coming up')<0&&document.getElementById('ovSoon').innerHTML.indexOf('Coming up')<0&&document.getElementById('ovToday').innerHTML.indexOf('Needs you')>=0")===true);
 t('desktop split: Coming up sits under the month with no Calendar link', $("(function(){var w=document.getElementById('ovWeek');var cu=document.getElementById('ovCu');return !w.hidden&&!!cu&&w.lastElementChild===cu&&cu.querySelector('h2').textContent==='Coming up'&&!cu.querySelector('.sec-act')&&w.innerHTML.indexOf('Open schedule')>=0;})()")===true);
 t('desktop split: Coming up under the month lists all of the next 7 days in the same rows', $("(function(){var n=comingUpItems(liveProjects()).length;var rows=document.querySelectorAll('#ovCu .ov-coming .row.td-soon');return n>3&&rows.length===n&&rows[0].outerHTML===comingUpRow(comingUpItems(liveProjects())[0]).replace(/&amp;/g,'&amp;');})()")===true);
 t('desktop split: the month has only the weeks it needs', $("(function(){var m=_ovMonth,y=m.getFullYear(),mo=m.getMonth();var sd=(new Date(y,mo,1).getDay()+6)%7;var need=Math.ceil((sd+new Date(y,mo+1,0).getDate())/7)*7;var n=document.querySelectorAll('#ovWeek .cal-day').length;return n===need;})()")===true);
@@ -4093,7 +4093,7 @@ t('desktop split: day cells are shorter (42px) and +N rides on the date line', S
 t('desktop split: empty Coming up says Nothing new starts in the next 7 days.', $("(function(){var keep=JSON.stringify(state.projects.map(function(p){return p.bookings||[];}));state.projects.forEach(function(p){p.bookings=[];});renderToday();renderOvWeek();var e=document.querySelector('#ovCu .ov-cu-empty');var ok=!!e&&e.textContent==='Nothing new starts in the next 7 days.'&&document.querySelector('#ovCu h2').textContent==='Coming up';var k=JSON.parse(keep);state.projects.forEach(function(p,i){p.bookings=k[i];});renderToday();renderOvWeek();return ok;})()")===true);
 $("Object.defineProperty(window,'innerWidth',{value:390,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
-t('desktop home: back at phone width the bar and the list Coming up return', $("(function(){var h=document.getElementById('ovFieldHdr');return h.hidden&&!document.getElementById('ovCapture').hidden&&document.getElementById('ovToday').innerHTML.indexOf('Coming up')>=0;})()")===true);
+t('desktop home: back at phone width the bar and the list Coming up return', $("(function(){var h=document.getElementById('ovFieldHdr');return h.hidden&&!document.getElementById('ovCapture').hidden&&document.getElementById('ovSoon').innerHTML.indexOf('Coming up')>=0;})()")===true);
 t('Your houses keeps the sort pills for the tour', $("!!document.getElementById('ovSortRow')")===true&&$("String(renderOvSortRow)").indexOf('data-sort')>=0);
 t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.indexOf('id="ovBuildsHd"')&&$("document.getElementById('ovSearch').placeholder")==='Find a street');
 
@@ -4102,20 +4102,77 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const A=SRC.split('2.544.0 Owner home, Refined Paper (Direction A)')[1]||'';
   const AB=A.split('2.546.0 Look-and-feel PR 1')[0].split('</style>')[0].replace(/\s+/g,' ');
   const toks=n=>{const m=AB.match(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\{([^}]*)\\}'));return m?m[1]:'';};
-  t('2.544.0 home: Next packet, Needs you and Coming up are white panels in the list', $("(function(){var n=document.querySelectorAll('#ovToday .ov-panel');return n.length>=3&&!!document.querySelector('#ovToday .ov-panel .ny-next-row')&&!!document.querySelector('#ovToday .ov-panel .ny-home-row')&&!!document.querySelector('#ovToday .ov-panel.ov-coming .td-soon');})()")===true);
+  t('2.544.0 home: Next packet, Needs you and Coming up are white panels in the list', $("(function(){var n=document.querySelectorAll('.ov-list .ov-panel:not(.ov-card)');return n.length>=3&&!!document.querySelector('#ovToday .ov-panel .ny-next-row')&&!!document.querySelector('#ovToday .ov-panel .ny-home-row')&&!!document.querySelector('#ovSoon .ov-panel.ov-coming .td-soon');})()")===true);
   t('2.544.0 home: Next packet title is the trade, the street sits on the next line with no middle dot, same words', $("(function(){var r=document.querySelector('#ovToday .ny-next-row');if(!r)return false;var t=r.querySelector('.row-title').textContent,s=r.querySelector('.ny-next-site').textContent;return t.indexOf('\\u00b7')<0&&s.length>0&&/Details needed|Approval needed|Needs sign-off|Homeowner decision|Verify this work|Crew to confirm/.test(r.textContent);})()")===true);
-  t('2.544.0 home: every section title and action keeps its words', (function(){const h=$("document.getElementById('ovToday').innerHTML");return h.indexOf('<h2>Next crew link</h2>')>=0&&h.indexOf('<h2>Needs you</h2>')>=0&&h.indexOf('<h2>Coming up</h2>')>=0&&/>All \d+<\/button>/.test(h)&&h.indexOf('>Schedule</button>')>=0&&$("document.getElementById('ovBuildsHd').textContent")==='Your houses'&&SRC.indexOf('onclick="openNewSite()">Add a house</button>')>=0;})());
+  t('2.544.0 home: every section title and action keeps its words', (function(){const h=$("document.getElementById('ovToday').innerHTML+document.getElementById('ovSoon').innerHTML");return h.indexOf('<h2>Next crew link</h2>')>=0&&h.indexOf('<h2>Needs you</h2>')>=0&&h.indexOf('<h2>Coming up</h2>')>=0&&/>All \d+<\/button>/.test(h)&&h.indexOf('>Schedule</button>')>=0&&$("document.getElementById('ovBuildsHd').textContent")==='Your houses'&&SRC.indexOf('onclick="openNewSite()">Add a house</button>')>=0;})());
   t('2.544.0 home: Find a street and Edit share one wrapper with the sort row, in that order', $("(function(){var w=document.querySelector('.ov-hbar');if(!w)return false;var s=w.querySelector('#ovSearch'),e=w.querySelector('.ov-editbtn'),r=w.querySelector('#ovSortRow');return !!s&&!!e&&!!r&&e.textContent.trim()==='Edit'&&s.placeholder==='Find a street'&&(s.compareDocumentPosition(r)&4)>0;})()")===true);
   t('2.544.0 home: the sort row is a full-width three-way control, selected = filled, same labels', /#ovSortRow \.ov-sortpills\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1\.5fr\) minmax\(0,\.8fr\)/.test(AB)&&/#ovSortRow \.ov-sortpill\.on\{background:var\(--ink\)/.test(AB)&&$("(function(){renderOvSortRow();return [].map.call(document.querySelectorAll('#ovSortRow .ov-sortpill'),function(b){return b.textContent;}).join('|');})()")==='Needs you|Recent decisions|A\u2013Z');
   t('2.544.0 home: Company and Settings are 70x56 tiles with 22px icons and 14px-token labels', /\.hdr-actions \.ov-logout\{height:56px;min-width:70px/.test(AB)&&/\.hdr-actions \.ov-logout svg\{display:block;width:22px;height:22px/.test(AB)&&$("(function(){return [].map.call(document.querySelectorAll('.ov-head .hb-word'),function(e){return e.textContent;}).join('|');})()")==='Company|Settings');
   t('2.544.0 home: tap targets are 48px or taller in the stylesheet (links, Answer/Call/OK, Edit, sort, header tiles)', /\.sec \.sec-act\{[^}]*height:48px;min-height:48px/.test(AB)&&/\.ny-acts \.call-btn\{height:48px;min-height:48px/.test(AB)&&/\.ov-editbtn\{[^}]*height:52px;min-height:48px/.test(AB)&&/#ovSortRow \.ov-sortpill\{height:48px;min-height:48px/.test(AB)&&/\.ov-capture \.ov-field\{[^}]*min-height:64px/.test(AB));
   t('2.544.0 home: smallest text is 14px and the tokens still step up with Settings > Text size', onScreenPalette('#overview')&&!/font-size:(?:1[0-3](?:\.5)?|[0-9])px/.test(AB));
-  t('2.544.0 home: chevrons are an SVG icon (20px), not the text character', /#overview \.row-chev,#overview \.td-chev,#overview \.ov-dec::after,#overview #ovToday \.sec-act::after\{\s*content:"";display:block;flex:none;width:20px;height:20px;background:currentColor;\s*-webkit-mask:var\(--ov-chev\)/.test(AB)&&String(scopeTokens('#overview')['--ov-chev']).indexOf('url("data:image/svg+xml')===0);
+  t('2.544.0 home: chevrons are an SVG icon (20px), not the text character', /#overview \.row-chev,#overview \.td-chev,#overview #ovSoon \.sec-act::after,#overview #ovToday \.sec-act::after\{\s*content:"";display:block;flex:none;width:20px;height:20px;background:currentColor;\s*-webkit-mask:var\(--ov-chev\)/.test(AB)&&String(scopeTokens('#overview')['--ov-chev']).indexOf('url("data:image/svg+xml')===0);
   t('2.544.0 home: house card count is an ink pill on the address line with a 5px ink rail (clay is only for blocked or overdue)', /#overview \.ov-card \.ov-hero\{display:flex;align-items:baseline[^}]*border-radius:999px;background:rgba\(27,25,22,\.07\)/.test(AB)&&/#overview \.ov-card\.attn::before\{[^}]*width:5px;background:var\(--attn\)/.test(AB)&&$("(function(){_ovSort='attn';renderOvCards();var c=document.querySelector('#ovCards .ov-card.attn');return !!c&&!!c.querySelector('.ct .st')&&!!c.querySelector('.ct .ov-hero .hn')&&!!c.querySelector('.ct .ov-hero .hl')&&c.querySelector('.ct .st').parentNode.parentNode===c.querySelector('.ct .ov-hero').parentNode;})()")===true);
   t('2.544.0 home: Field Notes bar keeps both lines, uses one line-style camera and is a 64px bar', $("(function(){var el=document.querySelector('#ovCapture .ov-field');if(!el)return false;var x=el.textContent;var sv=el.querySelector('svg.cam');return x.indexOf('Add a field note')>=0&&x.indexOf('Photo, note, or a problem')>=0&&!!sv&&sv.getAttribute('viewBox')==='0 0 24 24'&&sv.getAttribute('stroke')==='currentColor'&&!sv.querySelector('text,defs,rect');})()")===true&&/\.ov-capture \.ov-field\{[^}]*min-height:64px/.test(AB)&&/\.ov-capture \.ov-field svg\.cam\{width:30px;height:30px/.test(AB));
   t('2.544.0 home: Answer, Call and OK the new dates keep their words and taps', $("String(nyActs)").indexOf('OK the new dates')>=0&&$("String(nyActs)").indexOf('>Answer</button>')>=0&&$("String(nyActs)").indexOf("'Call'")>=0&&$("String(nyActs)").indexOf('nyOkDates')>=0);
-  t('2.544.0 home: Invite your people keeps its words and tap and is styled as a white panel', $("String(renderToday)").indexOf('Invite your people')>=0&&$("String(renderToday)").indexOf('openPeople()')>=0&&/#overview \.ov-people\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(AB));
+  t('2.544.0 home: Invite your people keeps its words and tap and is styled as a white panel', $("String(renderToday)").indexOf('Invite your people')>=0&&$("String(renderToday)").indexOf('openPeople()')>=0&&$("String(renderToday)").indexOf('after.innerHTML=low')>=0&&/#overview \.ov-people\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(AB));
   t('2.544.0 home: every new rule is scoped to #overview so crew, homeowner and sheets keep today\'s look', (function(){const raw=A.split('2.546.0 Look-and-feel PR 1')[0].split('</style>')[0].split('\n');let bad=[];raw.forEach(function(l){if(!l.trim()||/^\s/.test(l)||/^[}*\/]/.test(l))return;if(/^(#overview|html\[data-ts="(l|xl)"\] #overview|body:has\(\.overview\.show\) #devDot|@media)/.test(l))return;bad.push(l.slice(0,60));});return bad.length===0;})());
+}
+
+/* ── Win 10, the book (ease-of-use audit, issue 708): the top three needs, then the houses as short rows, then Coming up. The black
+   All houses card is gone, and the list behind All N is filtered by search and one Filter button. ── */
+{
+  asBuilder();
+  $('enterDemo()');$('showOverview()');$("_ovSort='attn';renderOvCards();renderToday()");
+  const B=JSON.parse($(`JSON.stringify((function(){
+    var list=document.querySelector('#overview .ov-list'),out={};
+    var before=function(a,b){return !!a&&!!b&&!!(a.compareDocumentPosition(b)&4);};
+    var needs=list.querySelectorAll('.ny-home-row');
+    var cards=list.querySelectorAll('#ovCards .ov-card');
+    var coming=[].filter.call(list.querySelectorAll('h2'),function(h){return h.textContent==='Coming up';});
+    out.needs=needs.length;out.houses=cards.length;out.live=visibleProjects().length;out.coming=coming.length;
+    out.order=before(needs[needs.length-1],cards[0])&&before(cards[cards.length-1],coming[0]);
+    out.black=['attn','recent','az'].filter(function(m){_ovSort=m;renderOvCards();return !!document.querySelector('#ovCards .allh')||/All houses/.test(document.getElementById('ovCards').textContent);});
+    _ovSort='attn';renderOvCards();
+    var today=dayStart(Date.now());
+    out.rows=[].map.call(document.querySelectorAll('#ovCards .ov-card'),function(c){
+      var id=(/nyOpenHouse\\('([^']+)'\\)/.exec(c.getAttribute('onclick')||'')||[])[1];
+      var p=state.projects.find(function(x){return String(x.id)===String(id);})||{};
+      var next=isOffBook(p)?null:(p.bookings||[]).filter(function(b){return (b.status||'')!=='declined'&&b.start>=today;}).sort(function(a,b){return a.start-b.start;})[0];
+      var n=nyForHouse(p).length,hn=c.querySelector('.ov-hero .hn'),nx=c.querySelector('.ov-next');
+      return {st:!!c.querySelector('.st'),count:hn?(parseInt(hn.textContent,10)||0):-1,n:n,needsListed:c.querySelectorAll('.ov-dec').length,
+        date:next?!!(nx&&nx.textContent.indexOf(tdDayLabel(next.start))>=0):(!isOffBook(p)||!nx),hasNext:!!next};});
+    return out;})())`));
+  t('Win 10 book: the top three needs, then the houses, then Coming up',B.needs===3&&B.houses===B.live&&B.coming===1&&B.order,JSON.stringify([B.needs,B.houses,B.live,B.coming,B.order]));
+  t('Win 10 book: the black All houses card is gone in all three sorts',B.black.length===0,JSON.stringify(B.black));
+  t('Win 10 book: each house is a short row with its street, its count and its next date, and lists no needs of its own',
+    B.rows.length>5&&B.rows.some(r=>r.hasNext)&&B.rows.every(r=>r.st&&r.count===r.n&&r.needsListed===0&&r.date),JSON.stringify(B.rows));
+  const F=JSON.parse($(`JSON.stringify((function(){
+    var out={},tray=document.getElementById('pkLogTabs'),q=document.getElementById('pkLogQ');
+    var shown=function(e){for(;e&&e.id!=='pkLogScrim';e=e.parentElement){if(e.hidden||e.style.display==='none')return false;}return !!e;};
+    var rows=function(){return [].map.call(document.querySelectorAll('#pkLogBody .pkt-or'),function(r){return {k:r.querySelector('.k').textContent,m:r.querySelector('.m').textContent};});};
+    var btns=function(){return [].filter.call(document.querySelectorAll('#pkLogScrim .sheet-body button'),function(b){return shown(b)&&!b.closest('#pkLogBody');});};
+    document.querySelector('#ovToday .sec-act').click();
+    var f=document.getElementById('pkLogFilter');
+    out.open=document.getElementById('pkLogScrim').classList.contains('show');
+    out.first=btns().map(function(b){return b.textContent;});out.search=shown(q);
+    if(!f)return out;
+    f.click();out.kinds=btns().length-1;out.expanded=f.getAttribute('aria-expanded');
+    var pick=[].find.call(tray.querySelectorAll('button'),function(b){return b.dataset.tab==='Question';})||tray.querySelectorAll('button')[2];
+    out.kind=pick.dataset.tab;pick.click();
+    out.picked=rows();out.afterPick=btns().map(function(b){return b.textContent;});out.closed=f.getAttribute('aria-expanded');
+    f.click();[].find.call(tray.querySelectorAll('button'),function(b){return b.dataset.tab==='all';}).click();
+    out.all=rows().length;out.book=nyBook(liveProjects()).length;out.allLabel=f.textContent;
+    var one=nyBook(liveProjects())[0].site;out.site=one;q.value=one;q.oninput();out.found=rows();q.value='';q.oninput();out.back=rows().length;
+    f.click();openNyInbox();out.reopen=btns().map(function(b){return b.textContent;});
+    closePkLog();
+    openPkLog();out.decisions=btns().map(function(b){return b.textContent;});closePkLog();
+    return out;})())`));
+  t('Win 10 filters: All N opens the list with search and one Filter button, the choices put away',F.open&&F.search&&F.first.join('|')==='Filter'&&(F.reopen||[]).join('|')==='Filter'&&(F.decisions||[]).join('|')==='Filter',JSON.stringify([F.first,F.reopen,F.decisions]));
+  t('Win 10 filters: Filter opens the choices, a pick filters the items, puts the choices away and is named on the button',
+    F.kinds>=4&&F.expanded==='true'&&F.closed==='false'&&F.picked.length>0&&F.picked.every(r=>r.k===F.kind)&&F.afterPick.length===1&&F.afterPick[0]==='Filter: '+$('inbTabLabel('+JSON.stringify(F.kind||'')+')')&&F.all===F.book&&F.allLabel==='Filter: All',
+    JSON.stringify([F.kinds,F.kind,F.afterPick,F.picked&&F.picked.length,F.all,F.book,F.allLabel]));
+  t('Win 10 filters: search still finds the items',!!F.found&&F.found.length>0&&F.found.length<F.book&&F.found.every(r=>r.m.indexOf(F.site)>=0)&&F.back===F.book,JSON.stringify([F.site,F.found&&F.found.length,F.back,F.book]));
+  $('showOverview()');
 }
 
 /* ── 2.546.0 Look-and-feel PR 1: owner scope (body.own) ── */
@@ -4328,25 +4385,24 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const N=JSON.parse($(`JSON.stringify((function(){
     var live=liveProjects();var by=_nyByHouse(live);var pills=live.map(function(p){return nyForHouse(p).length;});
     var sum=0;pills.forEach(function(x){sum+=x;});
-    var pv=allNyPreview();var needs=needsYouItems(live);var book=nyBook(live);
+    var needs=needsYouItems(live);var book=nyBook(live);
     renderToday();renderOvCards();
-    var bar=document.querySelector('#ovCards .ov-card.allh .nm').textContent;
+    var names=[].map.call(document.querySelectorAll('#ovToday .ny-home-row .row-sub'),function(e){return e.textContent;});
     var allBtn=document.querySelector('#ovToday .sec-act');var allTxt=(allBtn&&/^All \\d+$/.test(allBtn.textContent))?allBtn.textContent:'';
     var cards=[].map.call(document.querySelectorAll('#ovCards .ov-card:not(.allh)'),function(c){
       var h=c.querySelector('.ov-hero .hn');var pill=h?parseInt(h.textContent,10)||0:0;
-      var rows=c.querySelectorAll('.ov-decs .ov-dec:not(.more)').length;var mo=c.querySelector('.ov-decs .ov-dec.more');
-      var m=mo?(/^(\\d+) more needs? you$/.exec(mo.textContent)||[0,-1])[1]:0;
-      return {pill:pill,rows:rows,more:Number(m),moreTxt:mo?mo.textContent:'',st:c.querySelector('.st').textContent};});
-    return {sum:sum,cross:by.cross.length,heroN:pv.n,heroLine:pv.line,bar:bar,needs:needs.length,book:book.length,allTxt:allTxt,cards:cards,
+      var own=live.find(function(p){return (c.getAttribute('onclick')||'')==="nyOpenHouse('"+p.id+"')";});
+      return {pill:pill,own:own?nyForHouse(own).length:-1,listed:c.querySelectorAll('.ov-dec').length,st:c.querySelector('.st').textContent};});
+    return {sum:sum,live:live.length,cross:by.cross.length,names:names,needs:needs.length,book:book.length,allTxt:allTxt,cards:cards,
       urgentFree:book.filter(function(x){return (x.pri||0)<=1;}).length};
   })())`));
-  t('2.545.0 counts: the hero count, the Needs you list, All N and the sum of the house pills plus the cross-house items are one number',N.heroN===N.needs&&N.needs===N.book&&N.book===N.sum+N.cross&&(N.allTxt===''||N.allTxt==='All '+N.needs),JSON.stringify([N.heroN,N.needs,N.book,N.sum,N.cross,N.allTxt]));
-  t('2.545.0 counts: the hero line reads N need you now for the whole list (never Nothing urgent while Needs you has items)',N.bar===N.needs+(N.needs===1?' needs you now':' need you now')&&N.bar.indexOf('Nothing urgent')<0,N.bar);
-  t('2.545.0 counts: every house card shows its pill number as rows, or two rows plus an overflow row that adds up',N.cards.length>0&&N.cards.every(function(c){return c.pill===c.rows+c.more;}),JSON.stringify(N.cards.filter(function(c){return c.pill!==c.rows+c.more;})));
-  t('2.545.0 counts: a house with more than two items lists two rows and the overflow text',N.cards.some(function(c){return c.pill>2&&c.rows===2&&c.more===c.pill-2&&c.moreTxt===(c.pill-2===1?'1 more needs you':(c.pill-2)+' more need you');}),JSON.stringify(N.cards.map(function(c){return [c.pill,c.rows,c.more];})));
-  t('2.545.0 counts: the overflow row opens the house with the same tap as the card',$("(function(){_ovSort='attn';renderOvCards();var m=document.querySelector('#ovCards .ov-dec.more');return !!m&&/nyOpenHouse\\(/.test(m.getAttribute('onclick')||'');})()")===true);
+  t('2.545.0 counts: the Needs you list, All N and the sum of the house pills plus the cross-house items are one number',N.needs===N.book&&N.book===N.sum+N.cross&&N.allTxt==='All '+N.needs,JSON.stringify([N.needs,N.book,N.sum,N.cross,N.allTxt]));
+  t('2.545.0 counts: Needs you shows the first three of that one list, each with its house',N.book>=3&&N.names.length===3,JSON.stringify(N.names));
+  t('2.545.0 counts: every house row shows the count of its own list (a finished house counts none)',N.cards.filter(function(c){return c.own>=0;}).length===N.live&&N.cards.every(function(c){return c.pill===Math.max(c.own,0);}),JSON.stringify([N.live,N.cards.filter(function(c){return c.pill!==Math.max(c.own,0);})]));
+  t('2.545.0 counts: a house with more than two items still only counts them: its row lists none',N.cards.some(function(c){return c.pill>2;})&&N.cards.every(function(c){return c.listed===0;}),JSON.stringify(N.cards.map(function(c){return [c.pill,c.listed];})));
+  t('2.545.0 counts: a tap on a house row opens that house',$("(function(){_ovSort='attn';renderOvCards();var c=document.querySelectorAll('#ovCards .ov-card');return c.length>0&&[].every.call(c,function(x){return /^nyOpenHouse\\(/.test(x.getAttribute('onclick')||'');});})()")===true);
   t('2.545.0 counts: the On deck rows are no longer cut to three book-wide (the cause of All N and the pills disagreeing)',$("(function(){var live=liveProjects();var a=_nyIssues(live).filter(function(x){return x.kind==='On deck, not booked';}).length;var b=0;live.forEach(function(p){b+=_nyIssues([p]).filter(function(x){return x.kind==='On deck, not booked';}).length;});return a===b&&a===_nyOnDeck(live).length;})()")===true&&$("String(_nyIssues)").indexOf('.slice(0,3)')<0);
-  t('2.545.0 counts: the hero, the Needs you panel, the inbox and the pills all read nyBook / nyForHouse (no urgent-only filter in the hero)',$("String(allNyPreview)").indexOf('nyBook(')>=0&&$("String(allNyPreview)").indexOf('<=1')<0&&$("String(needsYouItems)").indexOf('nyBook(')>=0&&$("String(inbRaw)").indexOf('nyBook(')>=0&&$("String(_nyByHouse)").indexOf('_nySplit(')>=0);
+  t('2.545.0 counts: the Needs you panel, the inbox and the pills all read nyBook / nyForHouse (no urgent-only filter in the panel)',$("String(needsYouItems)").indexOf('<=1')<0&&$("String(needsYouItems)").indexOf('nyBook(')>=0&&$("String(inbRaw)").indexOf('nyBook(')>=0&&$("String(_nyByHouse)").indexOf('_nySplit(')>=0);
   /* a house that has only On deck rows (Peter's real-account pattern): the hero must not say Nothing urgent */
   const F=JSON.parse($(`JSON.stringify((function(){
     var keepL=liveProjects,keepB=bookingConflicts;
@@ -4355,14 +4411,14 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
       var live=keepL();var m=live.find(function(p){return /92 Maple/.test(p.street||'');});
       var cl=[0,1,2].map(function(i){var c=JSON.parse(JSON.stringify(m));c.id='fx'+i;c.street=(100+i)+' Fixture St';return c;});
       liveProjects=function(){return cl;};
-      var pv=allNyPreview();var needs=needsYouItems(cl);var book=nyBook(cl);var kinds=book.map(function(x){return x.kind;});
-      return {heroN:pv.n,heroLine:pv.line,hot:pv.hot,needs:needs.length,kinds:kinds,sum:cl.reduce(function(a,p){return a+nyForHouse(p).length;},0),
+      var needs=needsYouItems(cl);var book=nyBook(cl);var kinds=book.map(function(x){return x.kind;});
+      return {top:needs[0]&&needs[0].title,needs:needs.length,kinds:kinds,sum:cl.reduce(function(a,p){return a+nyForHouse(p).length;},0),
         smart:(function(){_inbMode='ny';_inbTab='smart';_inbPid=null;var r=inbFiltered().length;_inbTab='all';return r;})()};
     }finally{liveProjects=keepL;bookingConflicts=keepB;}
   })())`));
-  t('2.545.0 counts: only On deck rows, not booked: the hero says N need you now and names the top row, not Nothing urgent',F.kinds.length>=3&&F.kinds.every(function(k){return k==='On deck, not booked';})&&F.heroLine===F.heroN+' need you now'&&F.heroN===F.needs&&F.needs===F.sum&&/^On deck, not booked \u00b7 /.test(F.hot),JSON.stringify(F));
+  t('2.545.0 counts: only On deck rows, not booked: Needs you lists them all and leads with one',F.kinds.length>=3&&F.kinds.every(function(k){return k==='On deck, not booked';})&&F.needs===F.sum&&F.top==='On deck, not booked',JSON.stringify(F));
   t('2.545.0 counts: the Needs you inbox smart tab is not empty when only On deck rows exist',F.smart>0,JSON.stringify(F.smart));
-  t('2.545.0 counts: the overflow row uses Agency words, no plus sign',(function(s){return /1 more needs you/.test(s)&&/\)\+' more need you'/.test(s)&&s.indexOf('[+')<0;})($("String(nyCardBits)")));
+  t('2.545.0 counts: the house count keeps its words, no plus sign',(function(s){return s.indexOf("'needs you':'need you'")>=0&&s.indexOf('[+')<0&&s.indexOf('more need')<0;})($("String(renderOvCards)")));
   /* the double-booking check ran 47 times in one All houses redraw at 5 houses (audit F1). It must run once per redraw. */
   const BC=JSON.parse($(`JSON.stringify((function(){
     var keepP=state.projects,keepB=bookingConflicts,n=0,before,after,again;
@@ -7012,7 +7068,10 @@ await (async function(){
   await phone('uB',B,'devPD');
   $2("state.activeId='pdel';true");
   const srvItems=()=>J(`(function(){var c=(__F.srv.pdel&&__F.srv.pdel.colls.items)||{};return Object.keys(c).map(function(k){var d=c[k].data;return {id:k,photoId:d.photoId,issue:d.issue,crew:d.crew,fk:d.fieldKind,cap:d.cap};});})()`);
-  const cardsTxt=()=>J(`(function(){renderToday();return document.getElementById('ovCards').textContent;})()`);
+  /* the book's list of needs: Needs you, the house rows and the whole list behind All N (Win 10: a row counts needs and lists none) */
+  const cardsTxt=()=>J(`(function(){renderToday();renderOvCards();openNyInbox();inbSetTab('all');var list=document.getElementById('pkLogBody').textContent;closePkLog();
+    return document.getElementById('ovToday').textContent+document.getElementById('ovCards').textContent+list;})()`);
+  const rowCount=()=>J(`(function(){var c=[].find.call(document.querySelectorAll('#ovCards .ov-card'),function(x){return x.getAttribute('onclick')==="nyOpenHouse('pdel')";});return c?(parseInt(c.querySelector('.hn').textContent,10)||0):-1;})()`);
   $2("(function(){_fieldNote=true;_fieldKind='decision';pendingPhotoId='phTESTDEC1';document.getElementById('caption').value='Check BPs? Lol';return true;})()");
   await $2("save()");await sleep(1500);await settle();
   const dec1=srvItems();
@@ -7030,9 +7089,10 @@ await (async function(){
   const seeBefore=JSON.stringify((srvDec()||{}).see||null);
   const cdText=J(`(function(){__F.writes=[];openRecord(${decId});deleteRecord();return document.getElementById('cdBody').textContent;})()`);
   t('F4: the delete question says where the note goes and for how long, never that it cannot be undone',/Recently deleted/.test(cdText)&&/90 days/.test(cdText)&&!/can\u2019t be undone|cannot be undone|Permanently/.test(cdText),cdText);
+  const rowWas=rowCount();
   $2('cdConfirm();true');
-  const afterNow=J(`document.getElementById('ovCards').textContent`);
-  t('deleting the decision takes it off the book list at once (no stale card)',afterNow.indexOf('Check BPs? Lol')<0,afterNow.replace(/\s+/g,' ').slice(0,160));
+  const afterNow=J(`document.getElementById('ovToday').textContent+document.getElementById('ovCards').textContent`);
+  t('deleting the decision takes it off the book list at once (no stale card)',rowWas>0&&rowCount()===rowWas-1&&afterNow.indexOf('Check BPs? Lol')<0,rowWas+' then '+rowCount()+' '+afterNow.replace(/\s+/g,' ').slice(0,160));
   await sleep(1500);await settle();
   const decDel=J(`(function(){return {dels:__F.writes.filter(function(w){return w.kind==='del';}).map(function(w){return w.path;})};})()`);
   const binned=srvDec()||{};
@@ -9029,7 +9089,7 @@ S('2.525.0 live-walk fixes');
   const cnt=JSON.parse($("JSON.stringify(liveProjects().map(function(p){var m=_nyByHouse().map[String(p.id)];return [(m?m.n:0),nyForHouse(p).length];}))"));
   t('every house card counts the same list its rows and briefing use',cnt.every(function(x){return x[0]===x[1];}),JSON.stringify(cnt));
   t('the book-wide list keeps every On deck row (2.545.0: the three-row cap is gone so the hero, All N and the pills agree)',$("_nyIssues(liveProjects()).filter(function(x){return x.kind==='On deck, not booked';}).length")===$("_nyOnDeck(liveProjects()).length"));
-  t('an On deck row is not signed You',$("nyWhoSince({kind:'On deck, not booked',ts:Date.now()-3600000})")===''&&$("nyWhoSince({kind:'Question',ts:Date.now()})").indexOf('Crew')===0);
+  t('an On deck row is not signed You',$("(function(){var r=needsYouItems(liveProjects()).filter(function(x){return x.title==='On deck, not booked';});return r.length>0&&r.every(function(x){return !/(^| )You( |$)/.test(x.sub);});})()")===true);
   const nb=$("(function(){var p=JSON.parse(JSON.stringify(P()));p.costs=[];p.selections=[];p.invoices=[];p.payments=[];return moneyTotHTML(p);})()");
   t('a house with no budget says No budget yet, not On budget',nb.indexOf('No budget yet')>=0&&nb.indexOf('On budget')<0&&nb.indexOf('hero-n none')>=0,nb.slice(0,200));
   t('the house budget line says No budget yet too',$("houseBudgetLine({budget:0,committed:0,spent:0,projected:0})")==='No budget yet');
@@ -16115,7 +16175,7 @@ await (async function(){
   const day=n=>$('_gpISO(Date.now()+'+n+'*864e5)');
   Object.defineProperty(w,'innerWidth',{value:390,configurable:true});   /* a phone: Coming up is on the book itself */
   /* what the book shows, without the one-time rise-in the cards get as the screen opens */
-  const book=()=>['ovSortRow','ovToday','ovWeek','ovCards','ovCapture','ovFieldHdr'].map(id=>el(id).outerHTML).join('\n')
+  const book=()=>['ovSortRow','ovToday','ovWeek','ovCards','ovSoon','ovCapture','ovFieldHdr'].map(id=>el(id).outerHTML).join('\n')
     .replace(/ enter(?=[ "])/g,'').replace(/ style="animation-delay:[^"]*"/g,'')
     +['.ov-builds-hd','.ov-houses-tools','#ovSearch'].map(q=>q+':'+D.querySelector(q).style.display).join();
   const after=async(name,save,saved)=>{
@@ -16153,10 +16213,10 @@ await (async function(){
   const bk="(state.projects.find(function(x){return x.id==='"+h1+"';}).bookings||[])[0]";
   const bookIt=n=>{setVal('bkStart',day(n));setVal('bkEnd',day(n));$('bkSave()');for(let i=0;i<3&&shown('confirmScrim');i++)$('ocConfirm()');};
   await after('add a booking',()=>{$('openBk(null,Date.now()+864e5)');setVal('bkSite',h1);$("bkFillSubs('"+h1+"')");setVal('bkSub','Ace Drywall');bookIt(1);},"!!"+bk);
-  t('Coming up shows the new booking',/Coming up[\s\S]*tomorrow/.test(el('ovToday').textContent),el('ovToday').textContent.slice(0,300));
+  t('Coming up shows the new booking',/Coming up[\s\S]*tomorrow/.test(el('ovSoon').textContent),el('ovSoon').textContent.slice(0,300));
   await new Promise(r=>setTimeout(r,500));$("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");
   await after('move a booking to a new date',()=>{$("openBk('"+h1+"|'+"+bk+".id)");bookIt(5);},"dayStart("+bk+".start)===dayStart(Date.now()+5*864e5)");
-  t('Coming up no longer says tomorrow after the date moved',!/tomorrow/.test((el('ovToday').querySelector('.ov-coming')||{}).textContent||''),el('ovToday').textContent.slice(0,300));
+  t('Coming up no longer says tomorrow after the date moved',!/tomorrow/.test((el('ovSoon').querySelector('.ov-coming')||{}).textContent||'')&&!!el('ovSoon').querySelector('.ov-coming'),el('ovSoon').textContent.slice(0,300));
 
   await after('add a Field Note',async()=>{$("Data.setActive('"+h1+"');openFieldNote();_fieldKind='leak';true");setVal('caption','Drip under the sink');await $('save()');},"state.projects.find(function(x){return x.id==='"+h1+"';}).items.length===1");
   await new Promise(r=>setTimeout(r,500));$("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");
