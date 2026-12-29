@@ -78,6 +78,8 @@ div.ok::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;back
 div.ok.warn::before{background:var(--clay)}
 .ok b{color:var(--sage-ink)}
 .ok.warn b{color:var(--oak-ink)}
+div.ok.busy::before{background:var(--ink)}
+.ok.busy b{color:var(--ink)}
 .foot{font-size:var(--t-xs);color:var(--ink-3);margin-top:var(--s-7);text-align:center;line-height:1.6}
 .cal-nav{display:flex;align-items:center;justify-content:space-between;padding:var(--s-1) 0 var(--s-3)}
 .cal-nav .m{font-size:var(--t-lg);font-weight:600;font-family:var(--f-serif)}

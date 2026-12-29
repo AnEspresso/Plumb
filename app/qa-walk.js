@@ -4,6 +4,8 @@
  *      1440x900 the hero's main button sits inside the first screen.
  * #691 one clear way to start: at 390x844 the website shows the free-house button beside the example, it lands on the create-account
  *      form, and the app's first screen shows Sign in and Create account with the rest under More.
+ * #704 the homeowner invite page has exactly one main button and only its own controls, on a phone and on a desktop.
+ * #706 two real tabs of one browser: opening the example in one never changes the one with the real app, and a reload keeps each tab's book.
  * S16  the Delete account sheet: Agency's words, "Keep my account" is a real secondary button, and the raw server message
  *      (for example "sign in first") is logged, never printed to the customer.
  * S17  the Home Screen nudge never covers the sign-in form on a desktop, and on a phone it waits until the person is signed in.
@@ -58,6 +60,15 @@ const SITE={
   heroExampleLabel:'Open the example build'
 };
 const BASE='http://localhost:'+PORT;
+
+/* Audit check 10: [key in qa-walk-baseline.json, what it counts, room for rounding between machines]. A baseline number only goes down. */
+const BASELINE=require('./qa-walk-baseline.json');
+const CLUTTER=[
+  ['bookControls','the number of buttons and boxes on the book',0],
+  ['bookFirstHousePx','the scroll to the first house card',8],
+  ['houseControls','the number of buttons and boxes on a house',0],
+  ['houseFirstTilePx','the scroll to the first work tile on a house',8],
+];
 
 async function walkCheck(browserType){
   const results=[];
@@ -178,6 +189,61 @@ async function walkCheck(browserType){
       const open=await page.evaluate(S=>S.map(s=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().height):0;}),MORE);
       add('one way to start · app phone: More keeps the other four away, then shows each at 48px or more',closed===0&&open.every(h=>h>=47.5),JSON.stringify({closed,open}));
       add('one way to start · no page errors',errs.length===0,errs[0]);
+      await ctx.close();
+    }
+
+    /* ── #704: the homeowner invite page. One main button, and the full list of what is on it, so a builder control never comes back ── */
+    const JOIN='Your name | Email | Password | Terms of Service | Privacy Policy | Agree and create account';
+    for(const [where,opts] of [['phone',phoneOpts],['desktop',{viewport:{width:1440,height:900}}]]){
+      const ctx=await browser.newContext(opts);const page=await ctx.newPage();
+      const errs=[];page.on('pageerror',e=>errs.push(String(e)));
+      await page.goto(BASE+'/app/index.html?invite=PB-WALKJOIN23&r=client',{waitUntil:'load'});
+      await page.waitForTimeout(3900);   /* the form fades in after the house is drawn */
+      const m=await page.evaluate(async()=>{
+        /* the preview the cloud would hand back; the walk never reads the real one */
+        Sync.db={collection:()=>({doc:()=>({get:()=>Promise.resolve({exists:true,data:()=>({builder:'Walt Brenner',street:'14 Birch Hollow Rd'})})})})};
+        _invPrevCode='';syncInviteSignupChrome();await new Promise(r=>setTimeout(r,300));
+        const on=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+        const all=[...document.querySelectorAll('#login button,#login a,#login input,#login select,#invBar button')].filter(on);
+        const at=e=>{const r=e.getBoundingClientRect();return {t:Math.round(r.top),b:Math.round(r.bottom),h:Math.round(r.height)};};
+        const line=document.getElementById('laInvitePreview'),go=document.getElementById('laGo');
+        return {controls:all.map(e=>(e.placeholder||e.textContent).trim()).join(' | '),blacks:sheetContract().blacks,line:line.textContent,lineAt:at(line),goAt:at(go),
+          low:all.filter(e=>e.tagName!=='A'&&at(e).h<48).map(e=>e.id),y:scrollY,vh:innerHeight,wide:document.documentElement.scrollWidth>innerWidth+1};
+      });
+      add('homeowner invite '+where+' · exactly one main button, and no builder controls',m.blacks.join('|')==='Agree and create account'&&m.controls===JOIN,JSON.stringify({blacks:m.blacks,controls:m.controls}));
+      add('homeowner invite '+where+' · the builder and the house are named above the form on the first screen',m.line==='Walt Brenner invited you to 14 Birch Hollow Rd.'&&m.y===0&&m.lineAt.h>0&&m.lineAt.t>=0&&m.lineAt.b<=m.vh,JSON.stringify([m.line,m.lineAt,m.vh]));
+      add('homeowner invite '+where+' · every box and button is at least 48px and nothing slides sideways',m.low.length===0&&!m.wide,JSON.stringify([m.low,m.wide]));
+      if(where==='phone')add('homeowner invite phone · the one button is on the first screen',m.goAt.b<=m.vh,JSON.stringify([m.goAt,m.vh]));
+      add('homeowner invite '+where+' · no page errors',errs.length===0,errs[0]);
+      await ctx.close();
+    }
+
+    /* ── #706: two real tabs of one browser, the real app and the example (audit section 5, check 11). Nothing leaves this machine. ── */
+    {
+      const ctx=await browser.newContext({viewport:{width:1440,height:900}});
+      await ctx.route(u=>!u.href.startsWith(BASE),r=>r.abort());
+      const errs=[];ctx.on('page',p=>p.on('pageerror',e=>errs.push(String(e))));
+      const see=p=>p.evaluate(()=>({mode:appMode(),houses:state.projects.map(h=>h.street||h.name).join(', '),notes:state.projects.flatMap(h=>(h.items||[]).map(i=>i.cap)).filter(c=>/^Walk note/.test(c)).join(', '),bar:document.body.classList.contains('on-excursion')}));
+      const note=(p,cap)=>p.evaluate(c=>{Data.addItem({id:Data.nextItemId(),cap:c,area:'Kitchen',t:Date.now(),day:0});},cap);
+      const isReal=s=>s.mode==='real'&&s.houses==='9 Birch Rd'&&!s.bar,isExample=s=>s.mode==='demo'&&s.houses.split(', ').length===10&&!/9 Birch Rd/.test(s.houses)&&s.bar;
+      const real=await ctx.newPage();
+      await real.goto(BASE+'/app/index.html',{waitUntil:'load'});await real.waitForTimeout(1500);
+      await real.evaluate(()=>{realEnter();Data.addProject({id:'walk706',name:'9 Birch Rd',street:'9 Birch Rd',items:[],logs:[],docs:[],subs:[],selections:[],costs:[],permits:[],inspections:{},payments:[],stageDone:{},nextId:1});Data.setActive('walk706');});
+      await note(real,'Walk note 1');
+      const before=await see(real);
+      const ex=await ctx.newPage();
+      await ex.goto(BASE+'/app/?demo=1',{waitUntil:'load'});await ex.waitForTimeout(2200);
+      const opened=await see(ex),after=await see(real);
+      add('two tabs · the example opens in its own tab',isExample(opened),JSON.stringify(opened));
+      add('two tabs · the tab with the real app does not change when the example opens',isReal(before)&&JSON.stringify(after)===JSON.stringify(before),JSON.stringify(after));
+      await note(real,'Walk note 2');await note(ex,'Walk note in the example');await real.waitForTimeout(300);
+      const r1=await see(real),e1=await see(ex);
+      add('two tabs · each tab ignores what the other one saves',isReal(r1)&&r1.notes==='Walk note 2, Walk note 1'&&isExample(e1)&&e1.notes==='Walk note in the example',JSON.stringify([r1,e1]));
+      await real.reload({waitUntil:'load'});await ex.reload({waitUntil:'load'});await real.waitForTimeout(2200);
+      const r2=await see(real),e2=await see(ex);
+      add('two tabs · reloading the real tab opens the real book with both notes',isReal(r2)&&r2.notes==='Walk note 2, Walk note 1',JSON.stringify(r2));
+      add('two tabs · reloading the example tab opens the example again',isExample(e2),JSON.stringify(e2));
+      add('two tabs · no page errors',errs.length===0,errs[0]);
       await ctx.close();
     }
 
@@ -378,6 +444,51 @@ async function walkCheck(browserType){
         add(at+'a typed budget replaces the old one, saves and rests as money',typed==='$41,250.50'&&saved===41250.5,JSON.stringify({typed,saved}));
       }
       add(at+'no page errors',errs.length===0,errs[0]);
+      await ctx.close();
+    }
+    /* ── Audit 2026-12-26, section 5, checks 8 and 10 (Win 10). The clock is fixed so the example houses hold the same rows every day. ── */
+    {
+      const ctx=await browser.newContext({...phoneOpts,serviceWorkers:'block',timezoneId:'America/Detroit',locale:'en-US'});
+      await ctx.clock.setFixedTime(new Date('2026-12-15T15:00:00Z'));
+      /* nothing but this computer and the web fonts, so no weather line or live answer moves a number */
+      await ctx.route(u=>!u.href.startsWith(BASE)&&!/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u.href),r=>r.abort());
+      const page=await ctx.newPage();
+      const errs=[];page.on('pageerror',e=>errs.push(String(e)));
+      await page.goto(BASE+'/app/index.html?demo=1',{waitUntil:'load'});
+      await page.waitForTimeout(2200);
+      const HOME="document.querySelectorAll('.pmodal-scrim.show,.sheet-scrim.show').forEach(function(x){x.classList.remove('show');});var s=document.getElementById('sheet');if(s)s.classList.remove('show');var c=document.getElementById('calview');if(c)c.classList.remove('show');demoRole('builder');showOverview();";
+
+      /* check 10: clutter only goes down. p2 is the example house with the most waiting on it. */
+      const count=`function __controls(root){return [...root.querySelectorAll('button,a[href],input,select,textarea,[onclick],[role="button"]')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').length;}`;
+      await page.evaluate(HOME+'true');
+      await page.waitForTimeout(1500);   /* the cards rise in */
+      const book=await page.evaluate(`(function(){${count}const o=document.getElementById('overview');o.scrollTop=0;const card=document.querySelector('#ovCards .ov-card:not(.allh)');
+        return {controls:__controls(o),px:Math.round(card.getBoundingClientRect().top-o.getBoundingClientRect().top)};})()`);
+      await page.evaluate("nyOpenHouse('p2');true");
+      await page.waitForTimeout(1500);
+      const house=await page.evaluate(`(async function(){${count}await document.fonts.ready;const s=document.getElementById('houseScrim'),b=s.querySelector('.sheet-body'),tile=s.querySelector('.hs-door');b.scrollTop=0;
+        return {controls:__controls(s),px:Math.round(tile.getBoundingClientRect().top-b.getBoundingClientRect().top),fonts:[...new Set([...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replace(/"/g,'')))].sort()};})()`);
+      add('clutter · the web fonts loaded, so the distances can be compared',house.fonts.length>=2,JSON.stringify(house.fonts));
+      const now={bookControls:book.controls,bookFirstHousePx:book.px,houseControls:house.controls,houseFirstTilePx:house.px};
+      for(const [key,label,slack] of CLUTTER){
+        const was=BASELINE[key],n=now[key];
+        add('clutter · '+label+' does not go up (qa-walk-baseline.json)',Number.isFinite(was)&&n>0&&n<=was+slack,'now '+n+', baseline '+was);
+        if(n<was-slack)console.log('  clutter · '+label+' went down: now '+n+', baseline '+was+'. Lower it in app/qa-walk-baseline.json.');
+      }
+
+      /* check 8: every house tile opens a page that says the tile's own name on its first screen */
+      await page.evaluate(HOME+"nyOpenHouse('p2');true");
+      const tiles=await page.evaluate("[...document.querySelectorAll('#houseScrim [data-door]')].map(b=>({door:b.dataset.door,name:b.querySelector('.k').textContent.trim()}))");
+      add('page titles · the house has its eleven tiles',tiles.length===11,JSON.stringify(tiles));
+      for(const tile of tiles){
+        await page.evaluate(HOME+"nyOpenHouse('p2');document.querySelector('#houseScrim [data-door=\""+tile.door+"\"]').click();true");
+        await page.waitForTimeout(800);
+        const seen=await page.evaluate(()=>[...document.querySelectorAll('h1,h2,h3,h4,.title-screen')].filter(e=>{
+          const r=e.getBoundingClientRect();if(!r.width||!r.height||r.top<0||r.bottom>innerHeight)return false;
+          const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!top&&(top===e||e.contains(top));}).map(e=>e.textContent.trim()));
+        add('page titles · the '+tile.name+' tile opens a page that says '+tile.name,seen.includes(tile.name),JSON.stringify(seen));
+      }
+      add('clutter and page titles · no page errors',errs.length===0,errs[0]);
       await ctx.close();
     }
   }catch(e){add('walk runs to the end',false,e&&e.stack||e);}

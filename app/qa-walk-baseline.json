@@ -1,0 +1,7 @@
+{
+  "what": "qa-walk.js, audit check 10: how busy the book and the busiest example house are on a 390px phone. These numbers only go down. Lower one when the walk says it went down.",
+  "bookControls": 32,
+  "bookFirstHousePx": 1039,
+  "houseControls": 28,
+  "houseFirstTilePx": 632
+}

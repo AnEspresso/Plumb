@@ -26,6 +26,7 @@ window.GP_ES={
 "Your builder has this":"Su constructor ya lo tiene",
 "These dates work":"Estas fechas me sirven",
 "Text builder":"Enviar texto al constructor",
+"Text ":"Enviar texto a ",
 "Your open items":"Sus pendientes abiertos",
 "Getting in":"Cómo entrar",
 "Gate or lockbox code · keep it to yourself · this link stops working ":"Código de la puerta o del lockbox · no lo comparta · este enlace deja de funcionar el ",

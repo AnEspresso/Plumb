@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.755.0 - Updates keep your place and wait for your picks';
+const SIM_VERSION='2.761.0 - The last plain words and calmer colors';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -481,7 +481,7 @@ t('2.493.0: the app starts with an empty list in memory',/let state=emptyState\(
 const SH=JSON.parse(await $(`(async function(){var ls={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);ls[k]=localStorage.getItem(k);}
   var keep=state,cd=window.confirmDelete,ic=window.idbClear,r={};
   try{
-    localStorage.setItem('plumb.mode','real');localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uSIM493'}));
+    tabMode('real');localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uSIM493'}));
     var demo=sampleState();
     var st={projects:demo.projects.concat([{id:'qamsu7063s_3',street:'741 Whitaker Ave',items:[]}]),activeId:'p2',pkLog:[{pid:'p2',t:1},{pid:'qamsu7063s_3',t:2}],eventLog:[],feedback:[],session:null};
     localStorage.setItem(storeKey(),JSON.stringify(st));
@@ -492,7 +492,7 @@ const SH=JSON.parse(await $(`(async function(){var ls={};for(var i=0;i<localStor
     devReseed();r.reseed=state.projects.filter(function(p){return p.sample;}).length+'/'+state.projects.length;
         window.idbClear=async function(){};var _p;window.confirmDelete=function(o){_p=o.onConfirm();};devReset();await _p;
     r.reset=state.projects.length;
-    localStorage.setItem('plumb.mode','demo');localStorage.removeItem('plumb.state.v1');load();
+    tabMode('demo');localStorage.removeItem('plumb.state.v1');load();
     r.demo=state.projects.filter(function(p){return p.sample;}).length;
   }catch(e){r.err=String(e&&e.message)+" @ "+String(e&&e.stack).split(String.fromCharCode(10)).slice(1,4).join(" | ");}
   finally{window.confirmDelete=cd;window.idbClear=ic;
@@ -959,6 +959,70 @@ typeIn('invExAmount','1');setVal('invTitle2','Live total check');
 $('invSave(true)');
 t('2.535.0 live total: Save as draft keeps $1.00 (what the sheet showed is what is saved)', Math.abs($("P().invoices[P().invoices.length-1].total")-1)<0.001&&$("P().invoices[P().invoices.length-1].items[0].amount")===1);
 $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_invDraft=null;invMode='list';renderInvoices();})()");
+/* #705 (ease-of-use win 8): the new invoice sheet names the house, who gets it and when it is due above Send, and asks before it bills
+   something the homeowner has not approved. Everything is read off the sheet and tapped on it. The house is put back at the end. */
+{const J5=e=>JSON.parse($('JSON.stringify('+e+')'));
+ $("window.__w8={id:state.activeId,sel:JSON.stringify((state.projects.find(function(x){return x.id==='p2';})||{}).selections),inv:JSON.stringify((state.projects.find(function(x){return x.id==='p2';})||{}).invoices)};state.activeId='p2';true");
+ const pick=(id,item,price,approved)=>({id,item,cat:'Appliances',room:'Kitchen',status:'selected',approved,price});
+ const fresh=()=>{$("P().selections="+JSON.stringify([pick(901,'Win8 windows',1525,true),pick(902,'Win8 fireplace',2200,false),pick(903,'Win8 carpet',-700,false)])+";P().invoices=[];closeInvoices();ocCancel();moneyNewInvoice();true");};
+ const row=item=>"[].slice.call(document.querySelectorAll('#invBody .subrow')).find(function(r){return r.textContent.indexOf('"+item+"')>=0;})";
+ const tapRow=item=>$(row(item)+".click();true");
+ const tapBtn=(box,words)=>$("[].slice.call(document.querySelectorAll('"+box+" button')).find(function(b){return b.textContent.trim()==='"+words+"';}).click();true");
+ const line=k=>$("(function(){var r=[].slice.call(document.querySelectorAll('#invBody .lr')).find(function(x){return x.querySelector('span').textContent==='"+k+"';});return r?r.querySelector('b').textContent:'';})()");
+ const aboveSend=k=>$("(function(){var r=[].slice.call(document.querySelectorAll('#invBody .lr')).find(function(x){return x.querySelector('span').textContent==='"+k+"';}),b=[].slice.call(document.querySelectorAll('#invBody button')).find(function(x){return x.textContent.trim()==='Send invoice';});return !!r&&!!b&&!!(r.compareDocumentPosition(b)&4);})()")===true;
+ const asking=()=>$("document.getElementById('confirmScrim').classList.contains('show')")===true;
+ const invs=()=>J5("P().invoices"),title=()=>el('invTitle').textContent;
+ fresh();
+ t('#705 the sheet names the house',title()==='Invoice for 288 Calderwood Ln',title());
+ t('#705 who it goes to is above Send',line('Goes to')===J5('P().buyers').join(' & ')&&aboveSend('Goes to'),line('Goes to'));
+ t('#705 with no due date the sheet says so above Send',line('Due')==='No due date'&&aboveSend('Due'),line('Due'));
+ setVal('invDue','2031-08-15');$("document.getElementById('invDue').dispatchEvent(new Event('change',{bubbles:true}))");
+ t('#705 a picked due date shows above Send, as people read it',line('Due')==='Aug 15, 2031'&&aboveSend('Due'),line('Due'));
+ $('invDueOnReceipt()');
+ t('#705 On receipt shows above Send',line('Due')==='On receipt',line('Due'));
+ const who=o=>$("typeof invGoesTo==='function'?invGoesTo("+JSON.stringify(o)+"):''");
+ t('#705 a real house names the homeowners who joined it, never the crew or the example couple',
+   who({members:{a:'client',b:'sub',c:'client'},memberInfo:{a:{name:'Ana Ruiz'},b:{name:'Oak Plumbing'},c:{name:'Leo Ruiz'}},buyers:['Erin Hart']})==='Ana Ruiz & Leo Ruiz'
+   &&who({members:{a:'client'},memberInfo:{}})==='The homeowner'&&who({members:{b:'sub'},buyers:['Erin Hart']})==='No homeowner on this house yet');
+ t('#705 an example house opened for the first time names its stand-in couple',who({id:'p2',sample:true})===J5("buyersFor({id:'p2'})").join(' & '),who({id:'p2',sample:true}));
+ const words=item=>$("(function(){var r="+row(item)+";return r?r.textContent:'';})()");
+ t('#705 an item the homeowner has not approved is on the sheet with its price and says Not approved yet',words('Win8 fireplace').indexOf('Not approved yet')>=0&&words('Win8 fireplace').indexOf('$2,200.00')>=0,words('Win8 fireplace'));
+ t('#705 an approved item and a credit do not say it (a credit never needs an OK)',!!words('Win8 windows')&&!!words('Win8 carpet')&&words('Win8 windows').indexOf('Not approved')<0&&words('Win8 carpet').indexOf('Not approved')<0,words('Win8 carpet'));
+ /* only approved items: one tap sends, as before */
+ tapRow('Win8 windows');tapRow('Win8 carpet');tapBtn('#invBody','Send invoice');
+ {const v=invs();t('#705 only approved items and credits: Send sends on the first tap, with the same amounts',!asking()&&v.length===1&&v[0].status==='sent'&&!!v[0].no&&v[0].total===825&&JSON.stringify(v[0].items.map(i=>i.amountC))==='[152500,-70000]',JSON.stringify(v));}
+ t('#705 back on the list the sheet is Invoices again',title()==='Invoices',title());
+ /* an unapproved item: Send asks first */
+ fresh();const before=$("JSON.stringify([P().selections,P().invoices])");
+ if(words('Win8 fireplace'))tapRow('Win8 fireplace');tapRow('Win8 windows');
+ t('#705 the total is what the ticked rows say',line('Invoice total')==='$3,725.00',line('Invoice total'));
+ tapBtn('#invBody','Send invoice');
+ const box=el('ocBody').textContent;
+ t('#705 Send with an unapproved item asks, naming that item and its price only',asking()&&box.indexOf('Win8 fireplace')>=0&&box.indexOf('$2,200.00')>=0&&box.indexOf('Win8 windows')<0,box);
+ t('#705 nothing is saved or sent while it asks',$("JSON.stringify([P().selections,P().invoices])")===before);
+ $('ocCancel()');
+ t('#705 Cancel sends nothing and saves nothing',!asking()&&$("JSON.stringify([P().selections,P().invoices])")===before);
+ t('#705 after Cancel the sheet is still there with the same rows ticked',$("invMode")==='compose'&&el('invScrim').classList.contains('show')&&words('Win8 fireplace').indexOf('☑')===0&&words('Win8 windows').indexOf('☑')===0);
+ if($("invMode")==='compose')tapBtn('#invBody','Send invoice');
+ /* the price moves on another phone while the question is up: the yes was for the old price, so it asks again */
+ $("P().selections[1].price=2300.5;true");$('ocConfirm()');
+ t('#705 a price that changed while it asked is asked again, with the new price',asking()&&invs().length===0&&el('ocBody').textContent.indexOf('$2,300.50')>=0,el('ocBody').textContent);
+ $("P().selections[1].price=2200;true");$('ocCancel()');if($("invMode")==='compose')tapBtn('#invBody','Send invoice');$('ocConfirm()');
+ {const v=invs();t('#705 confirming sends it, billed at exactly its price',!asking()&&v.length===1&&v[0].status==='sent'&&v[0].total===3725&&JSON.stringify(v[0].items.map(i=>[i.selId,i.amountC]))==='[[901,152500],[902,220000]]',JSON.stringify(v));}
+ $("closeInvoices();moneyNewInvoice();true");
+ t('#705 once it is billed it is not offered again',words('Win8 fireplace')==='',words('Win8 fireplace'));
+ /* a draft bills nobody, so it does not ask. Sending that draft does. */
+ fresh();if(words('Win8 fireplace'))tapRow('Win8 fireplace');tapBtn('#invBody','Save as draft');
+ {const v=invs();t('#705 Save as draft does not ask, and keeps the item',!asking()&&v.length===1&&v[0].status==='draft'&&v[0].total===2200,JSON.stringify(v));}
+ $("moneyNewInvoice();true");
+ t('#705 an item already on a draft is not offered on a second invoice',words('Win8 fireplace')==='',words('Win8 fireplace'));
+ if(invs().length)$("moneyOpenInvoice(P().invoices[0].id);true");
+ t('#705 the draft, opened again, still has it ticked and marked',words('Win8 fireplace').indexOf('☑')===0&&words('Win8 fireplace').indexOf('Not approved yet')>=0,words('Win8 fireplace'));
+ tapBtn('#invBody','Send invoice');
+ t('#705 sending that draft asks first',asking()&&!!invs()[0]&&invs()[0].status==='draft');
+ $('ocConfirm()');
+ {const v=invs();t('#705 and confirming sends the draft once',v.length===1&&v[0].status==='sent'&&v[0].total===2200&&v[0].items.length===1,JSON.stringify(v));}
+ $("(function(){var p=P();p.selections=JSON.parse(__w8.sel);p.invoices=JSON.parse(__w8.inv);_invDraft=null;invMode='list';closeInvoices();renderInvoices();state.activeId=__w8.id;delete window.__w8;persist();})()");}
 /* 2.538.0: one shared scroll guard for every sheet (replaces the invoice-only InvLock of 2.535.0 / 2.537.0). Never cancel a swipe that starts inside something that scrolls (iOS bounces it, at the edge too); cancel a swipe that starts on something that cannot scroll (dim area, title, foot). */
 {const H=pageSource();
  t('2.538.0 scroll: no invoice-only lock is left (InvLock and the #invScrim scroll rules are gone)', !/InvLock/.test(H)&&!/body:has\(#invScrim\.show\) main/.test(H)&&!/#invScrim,#invScrim \.sheet,#invScrim \.sheet-body\{overscroll-behavior/.test(H));
@@ -1070,9 +1134,9 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
    +"SheetLock.sync();o.back=document.getElementById('houseScrim').classList.contains('show');o.deskOff=!document.body.classList.contains('on-house-desk');}catch(e){o.err=String(e);}out[d]=o;});"
    +"document.getElementById('houseScrim').classList.remove('show');_houseResume=null;try{exitHouseDesk();}catch(e){}SheetLock.sync();out._pageOff=SheetLock.pageOn();out._shellHeader=window._sw(document.querySelector('header'),100,60,100,300);return JSON.stringify(out);})()"));
   const DOORS={cal:'Schedule',sel:'Selections',progress:'Progress',log:'Daily log',photos:'Photos',docs:'Documents',permits:'Permits',crews:'Crews on this house',items:'Open items'};
-  const HOUSE_STREET0=$("houseStreetShort(state.projects[0])");
+  const BACK_TO=$("'Back to '+state.projects[0].street");
   for(const d of Object.keys(DOORS)){const o=r[d]||{};const nm=DOORS[d];
-   t('2.539.0 house page ('+nm+'): the tile is on the house sheet and opens its page, the way out says '+(d==='cal'?'Back':'the street')+' (2.554.0, was House)', o.tile===nm&&o.open===true&&o.label===(d==='cal'?'Back':HOUSE_STREET0),JSON.stringify(o));
+   t('2.539.0 house page ('+nm+'): the tile is on the house sheet and opens its page, the way out says '+(d==='cal'?'Back':'Back to the house')+' (2.554.0, was House)', o.tile===nm&&o.open===true&&o.label===(d==='cal'?'Back':BACK_TO),JSON.stringify(o));
    t('2.539.0 house page ('+nm+'): a swipe on the header or the House bar is cancelled (header fixed, bar cannot lift, page behind cannot move)', o.head===true&&o.foot===true&&(d==='cal'||o.btn===true)&&(d==='cal'||o.fixed===true),JSON.stringify(o));
    t('2.539.0 house page ('+nm+'): a swipe in the middle is left to the page scroller, at the edge too (bounce)', o.mid===false&&o.edge===false&&(d==='cal'||(o.top===false&&o.after===false&&o.short===true)),JSON.stringify(o));
    t('2.539.0 house page ('+nm+'): House goes back to the house sheet and the house page mode ends', o.back===true&&o.deskOff===true,JSON.stringify(o));}
@@ -1705,8 +1769,8 @@ S('onboarding');
 t('splash keeps live controls + explore link', $("!!document.querySelector('.login-explore')")===true&&$("!!document.getElementById('realControls')")===true);
 t('guide orb present, guarded', $("!!document.getElementById('tourOrb')")===true&&await $("orbTo('#nope').then(()=>true)")===true&&await $("orbTo(null,{tap:true}).then(()=>true)")===true&&$("typeof orbTaps")==='function'&&$("typeof runTask")==='function'&&$("typeof holeOpen")==='function'&&$("typeof orbInvite")==='function');
 t('the dead legacy tours are gone, the live tours remain (S7 part 1)', $("typeof startGrandTour")==='function'&&$("Object.keys(TOUR).sort().join()")==='client,sub,team'&&$("TOUR.team.length")===10&&SRC.indexOf('teamLegacy')<0&&SRC.indexOf('Classic walkthrough')<0&&SRC.indexOf('TOUR.grand')<0);
-t('S7 part 2: tour steps 6 to 9 carry the approved Agency copy',$("TOUR.team[5].body")==='Daily log, Field Notes, Schedule, Selections, Money \u2014 this house only.'&&$("TOUR.team[6].body")==='Still open tracks what\u2019s waiting on this house. Each crew only sees their own items.'&&$("TOUR.team[7].body")==='Open items, crews, progress, permits, documents, photos. Desk work, same house.'&&$("TOUR.team[8].body")==='Schedule, people, decisions, invoices, and adding a house. Your office drawer.');
-t('S7 part 2: the live tour text file (tour-audio/cues.json) carries the same steps 6 to 9 copy, and the kit copy matches it',(function(){const want=['Daily log, Field Notes, Schedule, Selections, Money \u2014 this house only.','Still open tracks what\u2019s waiting on this house. Each crew only sees their own items.','Open items, crews, progress, permits, documents, photos. Desk work, same house.','Schedule, people, decisions, invoices, and adding a house. Your office drawer.'];return ['tour-audio','tour-kit'].every(function(d){const s=JSON.parse(fs.readFileSync(path.join(__dirname,d,'cues.json'),'utf8')).slides;return want.every(function(w,k){return s[5+k].body===w;});});})());
+t('S7 part 2: tour steps 6 to 9 carry the approved Agency copy',$("TOUR.team[5].body")==='Daily log, Field Notes, Schedule, Selections, Money \u2014 this house only.'&&$("TOUR.team[6].body")==='Needs you tracks what\u2019s waiting on this house. Each crew only sees their own items.'&&$("TOUR.team[7].body")==='Open items, crews, progress, permits, documents, photos. Desk work, same house.'&&$("TOUR.team[8].body")==='Schedule, people, decisions, invoices, and adding a house. Your office drawer.');
+t('S7 part 2: the live tour text file (tour-audio/cues.json) carries the same steps 6 to 9 copy, and the kit copy matches it',(function(){const want=['Daily log, Field Notes, Schedule, Selections, Money \u2014 this house only.','Needs you tracks what\u2019s waiting on this house. Each crew only sees their own items.','Open items, crews, progress, permits, documents, photos. Desk work, same house.','Schedule, people, decisions, invoices, and adding a house. Your office drawer.'];return ['tour-audio','tour-kit'].every(function(d){const s=JSON.parse(fs.readFileSync(path.join(__dirname,d,'cues.json'),'utf8')).slides;return want.every(function(w,k){return s[5+k].body===w;});});})());
 {
   /* S7 part 1: the real-browser check that every tour beat points at something shown (qa-tourtargets.js) exists and qa.js runs it */
   let q=null;try{q=require('./qa-tourtargets.js');}catch(e){}
@@ -1719,12 +1783,12 @@ t('S7 part 2: the live tour text file (tour-audio/cues.json) carries the same st
 // excursion from a live session: flip out, come home with session + activeId intact
 asBuilder();
 $("window.__simDemoState=JSON.stringify(state)");   /* 2.493.0: a signed-in load now drops demo houses, so the later sections get these back */
-$("localStorage.setItem('plumb.mode','real')");
+$("tabMode('real')");
 $("state.session={role:'builder',name:'Real Me',auth:{uid:'uTest'}};state.activeId=null;persist&&persist()");
 $('enterDemo()');
 t('excursion runs in demo with banner + builder session', $("appMode()")==='demo'&&$("document.body.classList.contains('on-excursion')")===true&&$("state.session.role")==='builder'&&$("(state.projects||[]).length")>0);
 $('exitDemo()');$('exitDemoToApp()');
-t('exit lands home: real mode, banner gone, suspend cleared', $("appMode()")==='real'&&$("document.body.classList.contains('on-excursion')")===false&&$("localStorage.getItem('plumbSuspend')")===null);
+t('exit lands home: real mode, banner gone, suspend cleared', $("appMode()")==='real'&&$("document.body.classList.contains('on-excursion')")===false&&$("onExcursion()")===false);
 // first-run onboard: company, then first house — not the old welcome walk fork
 $("localStorage.removeItem('plumb.startDone')");
 $("state.session={role:'builder',name:'Real Me'};state.projects=[];");
@@ -1765,10 +1829,10 @@ t('speech guarded in jsdom (no speechSynthesis)', await $("Promise.resolve().the
 $('tourToggleMute()');
 t('mute persists', $("localStorage.getItem('plumbTourMute')")==='1');
 $('tourToggleMute()');
-// crash recovery: suspend flag at boot forces the trip home (unit-level)
-$("localStorage.setItem('plumbSuspend','1');localStorage.setItem('plumb.mode','demo')");
-t('crash marker + demo mode is the recovery precondition', $("!!localStorage.getItem('plumbSuspend')&&appMode()==='demo'")===true);
-$("localStorage.removeItem('plumbSuspend');localStorage.setItem('plumb.mode','demo')");
+// crash recovery: the visit is marked on this tab alone, so a tab closed mid-visit reopens in the real book (#706 opens real tabs)
+$('enterDemo({skipTour:true})');
+t('crash recovery: the example is marked on this tab only, and a new tab still opens in the real book', $("onExcursion()&&appMode()==='demo'&&sessionStorage.getItem('plumb.mode')==='demo'&&localStorage.getItem('plumb.mode')==='real'")===true);
+$("sessionStorage.removeItem('plumbDemoLive');document.body.classList.remove('on-excursion')");
 // settings + devpanel doors exist
 t('gear rows offer tour + example build', $("!!document.getElementById('welcomeScrim')")===true&&el('devpanel').innerHTML.includes('Replay the tour'));
 $("state=JSON.parse(window.__simDemoState);delete window.__simDemoState");asBuilder();$("state.activeId='p2'");$("localStorage.removeItem('plumbWelcomed')");
@@ -2029,14 +2093,14 @@ t('removing a booking clears its Needs You card', (function(){
 t('leaving the calendar redraws Needs You', $("String(closeCal)").indexOf('renderToday')>=0);
 t('Needs You names the kind of work', $("String(_nyIssues)").indexOf('Date change')>=0&&$("String(_nyIssues)").indexOf('Question')>=0);
 t('Needs You covers the six new kinds', $("String(_nyIssues)").indexOf('The crew declined')>=0&&$("String(_nyIssues)").indexOf('Waiting on this crew')>=0&&$("String(_nyIssues)").indexOf('Site not ready')>=0&&$("String(_nyIssues)").indexOf('Homeowner wrote you')>=0&&$("String(_nyIssues)").indexOf('On deck, not booked')>=0&&$("String(_nyOnDeck)").indexOf('prevDone')>=0);
-t('Show all and Recent decisions are separate actions', $("String(renderOvCards)").indexOf('openPkLog')>=0&&$("String(renderToday)").indexOf('openCal')>=0);
+t('Show all and Recent decisions are separate actions', $("String(renderToday)").indexOf('openAllNeeds()')>=0&&SRC.indexOf('closeCompany();openPkLog()')>=0&&$("String(renderToday)").indexOf('openCal')>=0);
 t('untagged site files stay out of a trade packet', $("docInPacket({docHidden:{},docShown:{}},'plumb',{n:'Construction Contract.pdf'})")===false);
 t('a trade-tagged plan is in that packet', $("docInPacket({docHidden:{},docShown:{}},'plumb',{n:'Plumbing Rough-In Plan.pdf',trade:'plumb'})")===true);
 t('the packet is a briefing with still-open first', $("String(packetHTML)").indexOf('pkt-strip')>=0&&$("String(packetHTML)").indexOf('For the truck')>=0&&$("String(pktAsk)").indexOf('No dates on the schedule')>=0);
 t('answering a spec from the packet does not tear the packet down', $("String(pktFillSpec)").indexOf('closeInfo')<0&&$("String(pktFillSpec)").indexOf('openSpec')>=0);
 t('Needs You opens a packet without leaving home', $("String(openPacketFor)").indexOf('openSiteFromOverview')<0);
 t('Back returns through the sheet stack', $("String(backToOverview)").indexOf('navPop')>=0&&$("String(navPush)").indexOf('restore')>=0);
-t('Gone quiet whispers on the house, not Needs You', $("String(_nyIssues)").indexOf('Gone quiet')<0&&$("String(_siteWhisper)").indexOf('quietLabel(p)')>=0&&$("String(nyCardBits)").indexOf('_siteWhisper')>=0);
+t('Gone quiet whispers on the house, not Needs You', $("String(_nyIssues)").indexOf('Gone quiet')<0&&$("String(_siteWhisper)").indexOf('quietLabel(p)')>=0&&$("String(ovRowLines)").indexOf('_siteWhisper')>=0);
 /* 2.517.0: a house with nothing logged has no date to count from (Beaumont read "Quiet 20780 days") */
 {
   const Q=JSON.parse($(`(function(){var r={},D=864e5,now=Date.now(),keepS=state.session,keepA=state.activeId;state.session={role:'builder',name:'You'};
@@ -2078,11 +2142,11 @@ t('Needs You is one card per house', (function(){
   return n===1;
 })());
 t('Attention uses Needs You language', $("String(renderOvCards)").indexOf('needs you')>=0&&$("String(renderOvCards)").indexOf("_ovSort==='attn'")>=0&&$("SORTLABELS.attn")==='Needs you');
-t('empty company does not show All houses', $("String(renderOvCards)").indexOf('if(projs.length&&!q)')>=0&&$("String(renderOvCards)").indexOf('The book is empty')>=0);
+t('empty company shows the empty book, with no summary card over it', $("String(renderOvCards)").indexOf('cards.innerHTML=body+fin+empty')>=0&&$("String(renderOvCards)").indexOf('The book is empty')>=0);
 t('empty book hides field notes', $("String(renderToday)").indexOf('if(!projs.length)')>=0);
 t('empty book hides houses header', $("String(renderOverview)").indexOf("hd.style.display=projs.length")>=0);
-t('Needs You opens an inbox', $("String(renderOvCards)").indexOf('All houses')>=0&&$("String(renderOvCards)").indexOf('openNyInbox')>=0&&$("String(inbTabLabel)").indexOf('Needs you')>=0);
-t('All houses is a header not a clone', $("String(allNyPreview)").indexOf('slice(0,2)')<0&&$("String(renderOvCards)").indexOf('ov-allhot')>=0&&$("String(allNyPreview)").indexOf('hot')>=0);
+t('Needs You opens an inbox', $("String(renderToday)").indexOf('openAllNeeds()')>=0&&$("String(openAllNeeds)").indexOf('openNyInbox')>=0&&$("String(inbTabLabel)").indexOf('Needs you')>=0);
+t('the book has no second copy of Needs you: no summary card is drawn over the houses', $("String(renderOvCards)").indexOf('allh')<0&&$("String(renderOvCards)").indexOf('All houses')<0&&$("typeof allNyPreview")==='undefined'&&$("typeof allPkPreview")==='undefined');
 t('desktop week pane exists', $("document.getElementById('ovWeek')")&&SRC.indexOf('renderOvWeek')>=0);
 t('desktop split at 900, the one desktop threshold', SRC.indexOf('@media(min-width:900px){\n    body.ov-desk .ov-body,')>=0&&SRC.indexOf('min-width:1100px')<0&&$("String(ovDesk)").indexOf('(min-width:900px)')>=0&&$("String(ovDesk)").indexOf('>=900')>=0&&$("String(ovFieldTop)").indexOf('return ovDesk()')>=0);   /* 2.465.0: was 1100 */
 t('field notes three taps', SRC.indexOf('function openFieldNote')>=0&&SRC.indexOf('FIELD_KINDS')>=0&&SRC.indexOf("saveBtn').textContent='Send'")>=0);
@@ -2130,7 +2194,7 @@ t('M1: every builder way in goes through openHouse', ['openItemsGo','idleSiteGo'
 t('homeowner waits for the share', SRC.indexOf('Waiting for your builder to share this house')>=0&&SRC.indexOf('Ask them to open SitePlumb')>=0);
 t('a decision opens that decision', SRC.indexOf("clientGo(\\'specs\\'")>=0&&SRC.indexOf('id="clsel-')>=0);
 t('build brief says Sent', SRC.indexOf("by.textContent='Sent.'")>=0&&SRC.indexOf('Not sent. Ask your builder')>=0);
-t('needs you names who', SRC.indexOf('function nyWhoSince')>=0);
+t('needs you names the house', $("String(needsYouItems)").indexOf('it.site')>=0);
 t('a joined invite publishes that house', SRC.split('function approveClaim')[1].split('function redeemInvite')[0].indexOf('Sync._pushOne(p)')>=0&&SRC.split('function queueSync')[1].slice(0,900).indexOf('Sync.pushAll()')<0);
 /* 2.429 - an invited crew saw an empty schedule. The claim carried what the
    crew typed (or their email) and beat the roster name, so crewOwnBk() never
@@ -2225,7 +2289,7 @@ t('guest packet styles ship with the page: in the site build, saved for offline,
   const i=PHTML.indexOf('initializeApp'),a=PHTML.indexOf('appCheck'),f=PHTML.indexOf('firebase.firestore()');
   t('guest packet App Check after initializeApp', i>=0&&a>i&&f>a);
 })();
-t('Needs You smart tab caps the wall', SRC.indexOf("_inbTab==='smart'")>=0&&SRC.indexOf('Show all ')>=0&&SRC.indexOf('need you now')>=0);
+t('Needs You smart tab caps the wall', SRC.indexOf("_inbTab==='smart'")>=0&&SRC.indexOf('Show all ')>=0&&SRC.indexOf('(urgent.length?urgent:rows).slice(0,6)')>=0);
 t('Money sheet has invoiced and received', SRC.indexOf('Invoiced')>=0&&(SRC.indexOf('Still due')>=0||SRC.indexOf('Still to pay')>=0)&&SRC.indexOf('openPayments()')>=0);
 t('clipboard writeText is promise-aware', !SRC.split('clipboard.writeText(').slice(1).some(chunk=>{
   const head=chunk.slice(0,120);
@@ -2245,7 +2309,7 @@ t('the house list pills are Needs You, decisions, A-Z', $("SORTLABELS.recent")==
 t('coming up rest of week is Schedule', $("String(renderToday)").indexOf('openCal')>=0&&$("String(renderToday)").indexOf('comingUpItems')>=0&&$("String(renderToday)").indexOf('>Schedule<')>=0&&$("String(renderToday)").indexOf('>Calendar<')<0);
 t('the day sheet sits over the calendar', SRC.indexOf('#dayScrim,#idleScrim,#invScrim,#payScrim{z-index:var(--z-sheet-2);}')>=0&&SRC.indexOf('#calview{z-index:var(--z-sheet);}')>=0&&SRC.indexOf('--z-sheet-2:210')>=0&&SRC.indexOf('--z-nav:100')>=0);
 t('back to a list keeps your place', $("String(nyOpenHouse)").indexOf("saveScroll('home')")>=0&&$("String(houseLeave)").indexOf("saveScroll('house')")>=0&&$("String(showOverview)").indexOf('applyScroll')>=0&&$("String(closeHouse)").indexOf("applyScroll('home')")>=0);
-t('A-Z keeps the portfolio card', $("String(renderOvCards)").indexOf('localeCompare')>=0&&$("String(renderOvCards)").indexOf('nyCardBits')>=0);
+t('A-Z keeps the portfolio card', $("String(renderOvCards)").indexOf('localeCompare')>=0&&$("String(renderOvCards)").indexOf('ovRowLines')>=0);
 t('tapping a house card opens the briefing on home', (function(){
   asBuilder();
   $('enterDemo()');
@@ -2305,7 +2369,7 @@ t('book-a-day names the other house even when days do not overlap', $("String(bk
 t('homeowner Updates has a shared post on Calderwood', $("!!(state.projects.find(x=>x.id==='p2').items.some(it=>it.share)&&state.projects.find(x=>x.id==='p2').logs.some(l=>l.share))")===true);
 t('packet Text this link is on the builder packet', $("String(packetHTML)").indexOf('Text this link')>=0&&$("String(sendGuestPacket)").indexOf('_gpPendingSend')>=0&&$("String(gpApproveSend)").indexOf('Texts send in Live mode')>=0);
 t('Orchard Row is off the book in the example', $("!!state.projects.find(x=>x.id==='p9'&&x.doneAt)")===true);
-t('Needs You walks live houses only', $("String(allNyPreview)").indexOf('liveProjects')>=0&&$("String(inbRaw)").indexOf('liveProjects')>=0);
+t('Needs You walks live houses only', $("String(renderToday)").indexOf('needsYouItems(projs)')>=0&&$("String(renderToday)").indexOf('projs=liveProjects()')>=0&&$("String(inbRaw)").indexOf('liveProjects')>=0);
 t('Coming up walks live houses only', $("String(renderToday)").indexOf('liveProjects')>=0);
 t('Find a street is on the book', $("document.getElementById('ovSearch').placeholder")==='Find a street'&&$("String(renderOvCards)").indexOf('Finished')>=0&&$("String(renderOvCards)").indexOf('No house matches')>=0);
 t('Mark house finished is on the house (2.516.0 words, one place)', $("String(houseHTML)").indexOf('HOUSE_DONE_WORDS.button')>=0&&$("HOUSE_DONE_WORDS.button")==='Mark house finished'&&$("String(askHouseDone)").indexOf('HOUSE_DONE_WORDS.cancel')>=0&&$("HOUSE_DONE_WORDS.cancel")==='Keep it on the book');
@@ -2343,8 +2407,8 @@ t('quiet finished house can ask', $("String(maybeAskDoneHouse)").indexOf('HOUSE_
   t('2.516.0 #3: Escape closes the top sheet, a confirm first (as Cancel), and leaves the tour alone',ink.escSheet&&ink.confOpen&&ink.confCancel&&ink.thenSheet&&ink.tourKeeps,JSON.stringify(ink));
   t('2.516.0 #4: Agency words on the ask and the toast',ink.toast.indexOf(' is marked finished. Still in All houses.')>0,JSON.stringify(ink));
 }
-t('house card kind sits above the fact', $("String(nyCardBits)").indexOf('ov-k')>=0&&$("String(nyCardBits)").indexOf('ov-l')>=0&&$("String(nyCardBits)").indexOf('still need you')<0);
-t('decision card kind sits above the fact', $("String(pkCardBits)").indexOf('ov-k')>=0&&$("String(pkCardBits)").indexOf('pkKind')>=0);
+t('a house row holds quiet lines only, never a list of needs', $("String(ovRowLines)").indexOf('ov-next')>=0&&$("String(ovRowLines)").indexOf('nyForHouse')<0&&$("String(renderOvCards)").indexOf('still need you')<0);
+t('Recent decisions: a house row says the kind of its latest decision first', $("String(ovRowLines)").indexOf('pkLine')>=0&&$("pkLine({kind:'answer',detail:'Use the side door'})")==='Answer \u00b7 Use the side door');
 t('house doors and Coming up are 16px dark', $("document.documentElement.innerHTML.indexOf('.hs-door .k{font-size:var(--t-md)')>=0&&document.documentElement.innerHTML.indexOf('.td-soontx{flex:1;font-size:var(--t-md);color:var(--ink)')>=0&&document.documentElement.innerHTML.indexOf('.pkt-or .k{font-weight:650;font-size:var(--t-md)')>=0")===true);
 t('empty search says No house matches before All clear', $("String(renderOvCards)").indexOf("q&&!list.length&&!finished.length")>=0&&$("String(renderOvCards)").indexOf('No house matches')<$("String(renderOvCards)").indexOf('All clear'));
 t('card need you is 14px dark', $("document.documentElement.innerHTML.indexOf('.ov-hero .hl{font-size:var(--t-sm)')>=0&&document.documentElement.innerHTML.indexOf('.ov-hero .hl{font-size:var(--t-sm);font-weight:650;letter-spacing:.02em;color:var(--ink)')>=0")===true);
@@ -2442,9 +2506,9 @@ t('the example build includes declined, waiting, and a homeowner note', (functio
   const blocked=(p.avail||[]).some(function(a){return a.subName==='Clearwater Plumbing';});
   return declined&&waiting&&ho&&blocked;
 })());
-t('house cards whisper a waiting sub', $("String(nyCardBits)").indexOf('_siteWhisper')>=0&&$("typeof _siteWhisper")==='function');
+t('house cards whisper a waiting sub', $("String(ovRowLines)").indexOf('_siteWhisper')>=0&&$("typeof _siteWhisper")==='function');
 t('a date change whispers on the house card', (function(){
-  $("(function(){var p=state.projects[1];p._whBk={id:'bkWhis',subName:'Whisper Crew',trade:'plumb',start:Date.now()+864e5,end:Date.now()+2*864e5,pkToken:'pkWH',pkResp:{status:'change',start:Date.now()+3*864e5,end:Date.now()+4*864e5,t:1},pkQOpen:0};p.bookings.push(p._whBk);_ovSort='az';renderOvCards();})()");
+  $("(function(){var p=state.projects[1];p._whBk={id:'bkWhis',subName:'Whisper Crew',trade:'plumb',start:Date.now()+864e5,end:Date.now()+2*864e5,pkToken:'pkWH',pkResp:{status:'change',start:Date.now()+3*864e5,end:Date.now()+4*864e5,t:1},pkQOpen:0};p.bookings.push(p._whBk);window._nyf=nyForHouse;nyForHouse=function(x){return x===p?[]:_nyf(x);};window._nbh=_nyByHouse;_nyByHouse=function(l){var r=_nbh(l);delete r.map[String(p.id)];return r;};_ovSort='az';renderOvCards();nyForHouse=_nyf;_nyByHouse=_nbh;})()");
   const html=$("document.getElementById('ovCards').innerHTML");
   $("(function(){var p=state.projects[1];p.bookings=p.bookings.filter(function(b){return b.id!=='bkWhis';});delete p._whBk;_ovSort='attn';renderOvCards();})()");
   return html.indexOf('asked for')>=0;
@@ -2521,7 +2585,7 @@ $("state=JSON.parse(window.__snapSt);delete window.__snapSt");$('persist()');
 $('closeDelAcct()');$("state.session.auth=undefined");$("window.fnCall=window.__realFnCall");$("delete window.__fnLog");
 // Regression (Peter, iPhone, 2026-07-16): stale plumb.mode='real' + stored firebase
 // profile + DEMO session must NOT offer the device-only erase row.
-$("localStorage.setItem('plumb.mode','real')");
+$("tabMode('real')");
 $("localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',email:'p@x.test',name:'P',uid:'uN8'}))");
 $('openLegal()');
 t('stale-mode demo session gets no erase row', el('legalBody').innerHTML.indexOf('device-only account')<0);
@@ -2533,13 +2597,13 @@ $("state.session={role:'builder',name:'D',mode:'real'}");
 $('openLegal()');
 t('local-provider account in a live session gets the erase row', el('legalBody').innerHTML.indexOf('Erase this device-only account')>=0);
 $('closeLegal()');
-$("localStorage.removeItem('plumb.mode')");$("localStorage.removeItem('plumb.liveAuth')");
+$("tabMode('demo')");$("localStorage.removeItem('plumb.liveAuth')");
 asBuilder();
 
 /* ════ 14m · PER-ACCOUNT WORKSPACES (shared-computer isolation) ════ */
 S('per-account stores');
 t('store plumbing present', $("typeof _realOwner")==='function'&&$("typeof _migrateRealStore")==='function'&&$("typeof _orphanSessionGuard")==='function');
-$("localStorage.setItem('plumb.mode','real')");
+$("tabMode('real')");
 $("localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uA',email:'a@x.test'}))");
 t('live store is keyed by the account', $('storeKey()')==='plumb.state.real.uA.v1');
 $("localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uB',email:'b@x.test'}))");
@@ -2708,7 +2772,7 @@ $("state=JSON.parse(window.__snapS3);delete window.__snapS3");
 t('self-test verifies the site it probed', $("devSelfTest.toString().indexOf('String(tgt.id)')>=0")===true);
 t('self-test photo check honors cloud copies', $("devSelfTest.toString().indexOf('no copy anywhere')>=0&&devSelfTest.toString().indexOf('photoUrl')>=0")===true);
 // cleanup: no real-mode residue may leak into later sections or fuzz
-$("['plumb.mode','plumb.liveAuth','plumb.state.real.uA.v1','plumb.state.real.uB.v1','plumb.state.real.device.v1'].forEach(k=>localStorage.removeItem(k))");
+$("tabMode('demo');['plumb.liveAuth','plumb.state.real.uA.v1','plumb.state.real.uB.v1','plumb.state.real.device.v1'].forEach(k=>localStorage.removeItem(k))");
 asBuilder();
 
 /* ════ 14o · EMAIL VERIFICATION AT SIGNUP (soft gate, both return paths) ════ */
@@ -2756,7 +2820,7 @@ t('the reload path exists for Google default handler', $("_evRecheck.toString().
 t('sending is throttled so the quota is not burned', $("_evSend.toString().indexOf('45000')")>=0);
 
 // cleanup: this section must leave no auth residue for the fuzz below
-$("['plumb.liveAuth','plumb.mode'].forEach(k=>localStorage.removeItem(k))");
+$("tabMode('demo');['plumb.liveAuth'].forEach(k=>localStorage.removeItem(k))");
 asBuilder();
 
 /* ════ 14p · BILLING PR 2b SCREENS (Agency 12/13, word for word; all hidden while settings/billing is off) ════ */
@@ -3473,7 +3537,7 @@ t('opening costs shows the ledger', $("(function(){state.session={role:'client',
 
 
 // cleanup: leave nothing for the fuzz below
-$("['plumbPendingInvite','plumb.mode','plumb.liveAuth'].forEach(k=>localStorage.removeItem(k))");
+$("tabMode('demo');['plumbPendingInvite','plumb.liveAuth'].forEach(k=>localStorage.removeItem(k))");
 $("sessionStorage.removeItem('plumbInvBarOff')");
 $("document.getElementById('invBar').classList.remove('show')");
 asBuilder();
@@ -3864,6 +3928,33 @@ S('2.552.0 daily log board (Direction B)');
   $("(function(){const o=JSON.parse(window.__lgSave);P().items=o.i;P().logs=o.l;P().bookings=o.b;state.showSamples=o.s;renderAll();return true;})()");
 }
 
+/* Ease-of-use audit 2026-12-26, win 10: the house page puts the work first. */
+S('house page: the work comes first');
+{
+  asBuilder();
+  $("closeHouse();state.activeId='p2';window.__w10=JSON.stringify(P().items);for(let i=0;i<4;i++)P().items.unshift({id:93001+i,t:Date.now()-i,cap:'W10-LEAK-'+i,area:'HVAC',issue:true,status:'open'});_houseOpenAll=false;nyOpenHouse('p2');true");
+  const page=()=>JSON.parse($("JSON.stringify((function(){const b=document.getElementById('houseBody'),o=b.querySelector(':scope > .pkt-open');const after=o&&o.nextElementSibling,tiles=after&&after.nextElementSibling;return {first:b.firstElementChild&&b.firstElementChild.className,head:o&&o.querySelector('.h').textContent,rows:o?o.querySelectorAll('.pkt-or').length:0,more:o?((o.querySelector('.td-morebtn')||{}).textContent||''):'',band:after&&after.getAttribute('data-band'),tiles:tiles?[...tiles.querySelectorAll('[data-door]')].map(x=>x.dataset.door).join():'',text:b.textContent};})())"));
+  const H=page();
+  t('win 10: the house page starts with the Needs you list, three rows and Show all',H.first==='pkt-open'&&H.head==='Needs you'&&H.rows===3&&/^Show all \d+$/.test(H.more),JSON.stringify({first:H.first,head:H.head,rows:H.rows,more:H.more}));
+  t('win 10: the work tiles are right under the first three open items',H.band==='job'&&H.tiles==='log,field,cal,sel,money',JSON.stringify({band:H.band,tiles:H.tiles}));
+  t('win 10: the house page has one name for that list, never Still open or still need you',!/Still open(?! specs)|still needs? you/.test(H.text.replace(/specs? still open/gi,'')),H.text.slice(0,300));
+  t('win 10: Build brief and Getting in follow the work tiles',H.text.indexOf('Build brief')>H.text.indexOf('On this house')&&H.text.indexOf('Getting in')>H.text.indexOf('On this house'),H.text.slice(0,300));
+  const TILES={log:'Daily log',sel:'Selections',items:'Open items',crews:'Crews on this house',progress:'Progress',permits:'Permits',docs:'Documents',photos:'Photos'};
+  const street=$("P().street");
+  for(const d of Object.keys(TILES)){
+    $("nyOpenHouse('p2');document.querySelector('#houseScrim [data-door=\""+d+"\"]').click();true");
+    const o=JSON.parse($("JSON.stringify({desk:onHouseDesk(),title:(document.getElementById('deskTitle')||{}).textContent,bar:[...document.querySelectorAll('#deskBar button')].map(b=>b.textContent.trim()),backs:document.querySelectorAll('[onclick*=\"backToHouse\"]').length})"));
+    t('win 10: the '+TILES[d]+' page says '+TILES[d],o.desk&&o.title===TILES[d],JSON.stringify(o));
+    t('win 10: the '+TILES[d]+' page has one Back button, naming the house',o.backs===1&&o.bar.length===1&&o.bar[0]==='Back to '+street,JSON.stringify(o));
+    $("document.querySelector('#deskBar button').click();true");
+    const back=JSON.parse($("JSON.stringify({desk:onHouseDesk(),house:document.getElementById('houseScrim').classList.contains('show'),pid:String(_housePid)})"));
+    t('win 10: Back on the '+TILES[d]+' page returns to the house',!back.desk&&back.house&&back.pid==='p2',JSON.stringify(back));
+  }
+  $("nyOpenHouse('p2');houseGoDesk('progress');go('permits');true");
+  t('win 10: a link from one house page to another changes the title with it',$("(document.getElementById('deskTitle')||{}).textContent")==='Permits',$("(document.getElementById('deskTitle')||{}).textContent"));
+  $("backToHouse();P().items=JSON.parse(window.__w10);delete window.__w10;closeHouse();renderAll();true");
+}
+
 S('renamed tags keep old records whole');
 // Records hold the old strings. They are translated on the way OUT, so an entry
 // logged months ago still matches its stage and shows the current label.
@@ -3979,21 +4070,21 @@ t('desktop home: the header button is in the markup, hidden, left of the briefca
 $('showOverview()');$('renderToday()');
 t('desktop home: phone keeps the bar, header button hidden and not an .ov-field', $("(function(){var h=document.getElementById('ovFieldHdr');var c=document.getElementById('ovCapture');return h.hidden&&!h.classList.contains('ov-field')&&h.innerHTML===''&&!c.hidden&&!!c.querySelector('.ov-field');})()")===true);
 t('desktop home: phone tour target is the bar', $("!!(document.querySelector('.ov-field')&&document.querySelector('.ov-field').closest('#ovCapture'))")===true);
-t('desktop home: phone Coming up stays in the list with its Schedule link', (function(){const h=$("document.getElementById('ovToday').innerHTML");return h.indexOf('<h2>Coming up</h2><button type="button" class="sec-act" onclick="openCal()">Schedule</button>')>=0;})());
+t('desktop home: phone Coming up stays in the list with its Schedule link', (function(){const h=$("document.getElementById('ovSoon').innerHTML");return h.indexOf('<h2>Coming up</h2><button type="button" class="sec-act" onclick="openCal()">Schedule</button>')>=0;})());
 $("Object.defineProperty(window,'innerWidth',{value:1000,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
 t('desktop home 1000: resize moves Add a field note into the header, one line', $("(function(){var h=document.getElementById('ovFieldHdr');var c=document.getElementById('ovCapture');var tx=(h.textContent||'').replace(/\\s+/g,' ').trim();return !h.hidden&&h.classList.contains('ov-field')&&tx==='Add a field note'&&c.hidden&&c.innerHTML==='';})()")===true);
 t('desktop home: the header button is the tour target and opens the same picker', $("document.querySelector('.ov-field')===document.getElementById('ovFieldHdr')&&document.getElementById('ovFieldHdr').getAttribute('onclick').indexOf('openLogPick()')>=0")===true);
-t('desktop home 1000: the month column shows, with Coming up under it and no Calendar link', $("(function(){var w=document.getElementById('ovWeek');var cu=document.getElementById('ovCu');var t=document.getElementById('ovToday').innerHTML;return !w.hidden&&document.body.classList.contains('ov-desk')&&!!cu&&cu.querySelector('h2').textContent==='Coming up'&&!cu.querySelector('.sec-act')&&t.indexOf('Coming up')<0&&t.indexOf('Needs you')>=0;})()")===true);
+t('desktop home 1000: the month column shows, with Coming up under it and no Calendar link', $("(function(){var w=document.getElementById('ovWeek');var cu=document.getElementById('ovCu');var t=document.getElementById('ovToday').innerHTML+document.getElementById('ovSoon').innerHTML;return !w.hidden&&document.body.classList.contains('ov-desk')&&!!cu&&cu.querySelector('h2').textContent==='Coming up'&&!cu.querySelector('.sec-act')&&t.indexOf('Coming up')<0&&t.indexOf('Needs you')>=0;})()")===true);
 $("Object.defineProperty(window,'innerWidth',{value:899,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
-t('desktop home edge 899: phone layout (bar, no month, Coming up in the list with Schedule)', $("(function(){var h=document.getElementById('ovFieldHdr');var t=document.getElementById('ovToday').innerHTML;return h.hidden&&!document.getElementById('ovCapture').hidden&&document.getElementById('ovWeek').hidden&&!document.body.classList.contains('ov-desk')&&t.indexOf('onclick=\"openCal()\">Schedule</button>')>=0;})()")===true);
+t('desktop home edge 899: phone layout (bar, no month, Coming up in the list with Schedule)', $("(function(){var h=document.getElementById('ovFieldHdr');var t=document.getElementById('ovSoon').innerHTML;return h.hidden&&!document.getElementById('ovCapture').hidden&&document.getElementById('ovWeek').hidden&&!document.body.classList.contains('ov-desk')&&t.indexOf('onclick=\"openCal()\">Schedule</button>')>=0;})()")===true);
 $("Object.defineProperty(window,'innerWidth',{value:900,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
-t('desktop home edge 900: header button and the month column together', $("(function(){var h=document.getElementById('ovFieldHdr');return !h.hidden&&document.getElementById('ovCapture').hidden&&!document.getElementById('ovWeek').hidden&&!!document.querySelector('#ovCu h2')&&document.getElementById('ovToday').innerHTML.indexOf('Coming up')<0;})()")===true);
+t('desktop home edge 900: header button and the month column together', $("(function(){var h=document.getElementById('ovFieldHdr');return !h.hidden&&document.getElementById('ovCapture').hidden&&!document.getElementById('ovWeek').hidden&&!!document.querySelector('#ovCu h2')&&document.getElementById('ovToday').innerHTML.indexOf('Coming up')<0&&document.getElementById('ovSoon').innerHTML.indexOf('Coming up')<0;})()")===true);
 $("Object.defineProperty(window,'innerWidth',{value:1200,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
-t('desktop split: Coming up leaves the right column', $("document.getElementById('ovToday').innerHTML.indexOf('Coming up')<0&&document.getElementById('ovToday').innerHTML.indexOf('Needs you')>=0")===true);
+t('desktop split: Coming up leaves the right column', $("document.getElementById('ovToday').innerHTML.indexOf('Coming up')<0&&document.getElementById('ovSoon').innerHTML.indexOf('Coming up')<0&&document.getElementById('ovToday').innerHTML.indexOf('Needs you')>=0")===true);
 t('desktop split: Coming up sits under the month with no Calendar link', $("(function(){var w=document.getElementById('ovWeek');var cu=document.getElementById('ovCu');return !w.hidden&&!!cu&&w.lastElementChild===cu&&cu.querySelector('h2').textContent==='Coming up'&&!cu.querySelector('.sec-act')&&w.innerHTML.indexOf('Open schedule')>=0;})()")===true);
 t('desktop split: Coming up under the month lists all of the next 7 days in the same rows', $("(function(){var n=comingUpItems(liveProjects()).length;var rows=document.querySelectorAll('#ovCu .ov-coming .row.td-soon');return n>3&&rows.length===n&&rows[0].outerHTML===comingUpRow(comingUpItems(liveProjects())[0]).replace(/&amp;/g,'&amp;');})()")===true);
 t('desktop split: the month has only the weeks it needs', $("(function(){var m=_ovMonth,y=m.getFullYear(),mo=m.getMonth();var sd=(new Date(y,mo,1).getDay()+6)%7;var need=Math.ceil((sd+new Date(y,mo+1,0).getDate())/7)*7;var n=document.querySelectorAll('#ovWeek .cal-day').length;return n===need;})()")===true);
@@ -4002,7 +4093,7 @@ t('desktop split: day cells are shorter (42px) and +N rides on the date line', S
 t('desktop split: empty Coming up says Nothing new starts in the next 7 days.', $("(function(){var keep=JSON.stringify(state.projects.map(function(p){return p.bookings||[];}));state.projects.forEach(function(p){p.bookings=[];});renderToday();renderOvWeek();var e=document.querySelector('#ovCu .ov-cu-empty');var ok=!!e&&e.textContent==='Nothing new starts in the next 7 days.'&&document.querySelector('#ovCu h2').textContent==='Coming up';var k=JSON.parse(keep);state.projects.forEach(function(p,i){p.bookings=k[i];});renderToday();renderOvWeek();return ok;})()")===true);
 $("Object.defineProperty(window,'innerWidth',{value:390,configurable:true})");
 $("window.dispatchEvent(new Event('resize'))");
-t('desktop home: back at phone width the bar and the list Coming up return', $("(function(){var h=document.getElementById('ovFieldHdr');return h.hidden&&!document.getElementById('ovCapture').hidden&&document.getElementById('ovToday').innerHTML.indexOf('Coming up')>=0;})()")===true);
+t('desktop home: back at phone width the bar and the list Coming up return', $("(function(){var h=document.getElementById('ovFieldHdr');return h.hidden&&!document.getElementById('ovCapture').hidden&&document.getElementById('ovSoon').innerHTML.indexOf('Coming up')>=0;})()")===true);
 t('Your houses keeps the sort pills for the tour', $("!!document.getElementById('ovSortRow')")===true&&$("String(renderOvSortRow)").indexOf('data-sort')>=0);
 t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.indexOf('id="ovBuildsHd"')&&$("document.getElementById('ovSearch').placeholder")==='Find a street');
 
@@ -4011,20 +4102,77 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const A=SRC.split('2.544.0 Owner home, Refined Paper (Direction A)')[1]||'';
   const AB=A.split('2.546.0 Look-and-feel PR 1')[0].split('</style>')[0].replace(/\s+/g,' ');
   const toks=n=>{const m=AB.match(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\{([^}]*)\\}'));return m?m[1]:'';};
-  t('2.544.0 home: Next packet, Needs you and Coming up are white panels in the list', $("(function(){var n=document.querySelectorAll('#ovToday .ov-panel');return n.length>=3&&!!document.querySelector('#ovToday .ov-panel .ny-next-row')&&!!document.querySelector('#ovToday .ov-panel .ny-home-row')&&!!document.querySelector('#ovToday .ov-panel.ov-coming .td-soon');})()")===true);
+  t('2.544.0 home: Next packet, Needs you and Coming up are white panels in the list', $("(function(){var n=document.querySelectorAll('.ov-list .ov-panel:not(.ov-card)');return n.length>=3&&!!document.querySelector('#ovToday .ov-panel .ny-next-row')&&!!document.querySelector('#ovToday .ov-panel .ny-home-row')&&!!document.querySelector('#ovSoon .ov-panel.ov-coming .td-soon');})()")===true);
   t('2.544.0 home: Next packet title is the trade, the street sits on the next line with no middle dot, same words', $("(function(){var r=document.querySelector('#ovToday .ny-next-row');if(!r)return false;var t=r.querySelector('.row-title').textContent,s=r.querySelector('.ny-next-site').textContent;return t.indexOf('\\u00b7')<0&&s.length>0&&/Details needed|Approval needed|Needs sign-off|Homeowner decision|Verify this work|Crew to confirm/.test(r.textContent);})()")===true);
-  t('2.544.0 home: every section title and action keeps its words', (function(){const h=$("document.getElementById('ovToday').innerHTML");return h.indexOf('<h2>Next crew link</h2>')>=0&&h.indexOf('<h2>Needs you</h2>')>=0&&h.indexOf('<h2>Coming up</h2>')>=0&&/>All \d+<\/button>/.test(h)&&h.indexOf('>Schedule</button>')>=0&&$("document.getElementById('ovBuildsHd').textContent")==='Your houses'&&SRC.indexOf('onclick="openNewSite()">Add a house</button>')>=0;})());
+  t('2.544.0 home: every section title and action keeps its words', (function(){const h=$("document.getElementById('ovToday').innerHTML+document.getElementById('ovSoon').innerHTML");return h.indexOf('<h2>Next crew link</h2>')>=0&&h.indexOf('<h2>Needs you</h2>')>=0&&h.indexOf('<h2>Coming up</h2>')>=0&&/>All \d+<\/button>/.test(h)&&h.indexOf('>Schedule</button>')>=0&&$("document.getElementById('ovBuildsHd').textContent")==='Your houses'&&SRC.indexOf('onclick="openNewSite()">Add a house</button>')>=0;})());
   t('2.544.0 home: Find a street and Edit share one wrapper with the sort row, in that order', $("(function(){var w=document.querySelector('.ov-hbar');if(!w)return false;var s=w.querySelector('#ovSearch'),e=w.querySelector('.ov-editbtn'),r=w.querySelector('#ovSortRow');return !!s&&!!e&&!!r&&e.textContent.trim()==='Edit'&&s.placeholder==='Find a street'&&(s.compareDocumentPosition(r)&4)>0;})()")===true);
   t('2.544.0 home: the sort row is a full-width three-way control, selected = filled, same labels', /#ovSortRow \.ov-sortpills\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1\.5fr\) minmax\(0,\.8fr\)/.test(AB)&&/#ovSortRow \.ov-sortpill\.on\{background:var\(--ink\)/.test(AB)&&$("(function(){renderOvSortRow();return [].map.call(document.querySelectorAll('#ovSortRow .ov-sortpill'),function(b){return b.textContent;}).join('|');})()")==='Needs you|Recent decisions|A\u2013Z');
   t('2.544.0 home: Company and Settings are 70x56 tiles with 22px icons and 14px-token labels', /\.hdr-actions \.ov-logout\{height:56px;min-width:70px/.test(AB)&&/\.hdr-actions \.ov-logout svg\{display:block;width:22px;height:22px/.test(AB)&&$("(function(){return [].map.call(document.querySelectorAll('.ov-head .hb-word'),function(e){return e.textContent;}).join('|');})()")==='Company|Settings');
   t('2.544.0 home: tap targets are 48px or taller in the stylesheet (links, Answer/Call/OK, Edit, sort, header tiles)', /\.sec \.sec-act\{[^}]*height:48px;min-height:48px/.test(AB)&&/\.ny-acts \.call-btn\{height:48px;min-height:48px/.test(AB)&&/\.ov-editbtn\{[^}]*height:52px;min-height:48px/.test(AB)&&/#ovSortRow \.ov-sortpill\{height:48px;min-height:48px/.test(AB)&&/\.ov-capture \.ov-field\{[^}]*min-height:64px/.test(AB));
   t('2.544.0 home: smallest text is 14px and the tokens still step up with Settings > Text size', onScreenPalette('#overview')&&!/font-size:(?:1[0-3](?:\.5)?|[0-9])px/.test(AB));
-  t('2.544.0 home: chevrons are an SVG icon (20px), not the text character', /#overview \.row-chev,#overview \.td-chev,#overview \.ov-dec::after,#overview #ovToday \.sec-act::after\{\s*content:"";display:block;flex:none;width:20px;height:20px;background:currentColor;\s*-webkit-mask:var\(--ov-chev\)/.test(AB)&&String(scopeTokens('#overview')['--ov-chev']).indexOf('url("data:image/svg+xml')===0);
+  t('2.544.0 home: chevrons are an SVG icon (20px), not the text character', /#overview \.row-chev,#overview \.td-chev,#overview #ovSoon \.sec-act::after,#overview #ovToday \.sec-act::after\{\s*content:"";display:block;flex:none;width:20px;height:20px;background:currentColor;\s*-webkit-mask:var\(--ov-chev\)/.test(AB)&&String(scopeTokens('#overview')['--ov-chev']).indexOf('url("data:image/svg+xml')===0);
   t('2.544.0 home: house card count is an ink pill on the address line with a 5px ink rail (clay is only for blocked or overdue)', /#overview \.ov-card \.ov-hero\{display:flex;align-items:baseline[^}]*border-radius:999px;background:rgba\(27,25,22,\.07\)/.test(AB)&&/#overview \.ov-card\.attn::before\{[^}]*width:5px;background:var\(--attn\)/.test(AB)&&$("(function(){_ovSort='attn';renderOvCards();var c=document.querySelector('#ovCards .ov-card.attn');return !!c&&!!c.querySelector('.ct .st')&&!!c.querySelector('.ct .ov-hero .hn')&&!!c.querySelector('.ct .ov-hero .hl')&&c.querySelector('.ct .st').parentNode.parentNode===c.querySelector('.ct .ov-hero').parentNode;})()")===true);
   t('2.544.0 home: Field Notes bar keeps both lines, uses one line-style camera and is a 64px bar', $("(function(){var el=document.querySelector('#ovCapture .ov-field');if(!el)return false;var x=el.textContent;var sv=el.querySelector('svg.cam');return x.indexOf('Add a field note')>=0&&x.indexOf('Photo, note, or a problem')>=0&&!!sv&&sv.getAttribute('viewBox')==='0 0 24 24'&&sv.getAttribute('stroke')==='currentColor'&&!sv.querySelector('text,defs,rect');})()")===true&&/\.ov-capture \.ov-field\{[^}]*min-height:64px/.test(AB)&&/\.ov-capture \.ov-field svg\.cam\{width:30px;height:30px/.test(AB));
   t('2.544.0 home: Answer, Call and OK the new dates keep their words and taps', $("String(nyActs)").indexOf('OK the new dates')>=0&&$("String(nyActs)").indexOf('>Answer</button>')>=0&&$("String(nyActs)").indexOf("'Call'")>=0&&$("String(nyActs)").indexOf('nyOkDates')>=0);
-  t('2.544.0 home: Invite your people keeps its words and tap and is styled as a white panel', $("String(renderToday)").indexOf('Invite your people')>=0&&$("String(renderToday)").indexOf('openPeople()')>=0&&/#overview \.ov-people\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(AB));
+  t('2.544.0 home: Invite your people keeps its words and tap and is styled as a white panel', $("String(renderToday)").indexOf('Invite your people')>=0&&$("String(renderToday)").indexOf('openPeople()')>=0&&$("String(renderToday)").indexOf('after.innerHTML=low')>=0&&/#overview \.ov-people\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(AB));
   t('2.544.0 home: every new rule is scoped to #overview so crew, homeowner and sheets keep today\'s look', (function(){const raw=A.split('2.546.0 Look-and-feel PR 1')[0].split('</style>')[0].split('\n');let bad=[];raw.forEach(function(l){if(!l.trim()||/^\s/.test(l)||/^[}*\/]/.test(l))return;if(/^(#overview|html\[data-ts="(l|xl)"\] #overview|body:has\(\.overview\.show\) #devDot|@media)/.test(l))return;bad.push(l.slice(0,60));});return bad.length===0;})());
+}
+
+/* ── Win 10, the book (ease-of-use audit, issue 708): the top three needs, then the houses as short rows, then Coming up. The black
+   All houses card is gone, and the list behind All N is filtered by search and one Filter button. ── */
+{
+  asBuilder();
+  $('enterDemo()');$('showOverview()');$("_ovSort='attn';renderOvCards();renderToday()");
+  const B=JSON.parse($(`JSON.stringify((function(){
+    var list=document.querySelector('#overview .ov-list'),out={};
+    var before=function(a,b){return !!a&&!!b&&!!(a.compareDocumentPosition(b)&4);};
+    var needs=list.querySelectorAll('.ny-home-row');
+    var cards=list.querySelectorAll('#ovCards .ov-card');
+    var coming=[].filter.call(list.querySelectorAll('h2'),function(h){return h.textContent==='Coming up';});
+    out.needs=needs.length;out.houses=cards.length;out.live=visibleProjects().length;out.coming=coming.length;
+    out.order=before(needs[needs.length-1],cards[0])&&before(cards[cards.length-1],coming[0]);
+    out.black=['attn','recent','az'].filter(function(m){_ovSort=m;renderOvCards();return !!document.querySelector('#ovCards .allh')||/All houses/.test(document.getElementById('ovCards').textContent);});
+    _ovSort='attn';renderOvCards();
+    var today=dayStart(Date.now());
+    out.rows=[].map.call(document.querySelectorAll('#ovCards .ov-card'),function(c){
+      var id=(/nyOpenHouse\\('([^']+)'\\)/.exec(c.getAttribute('onclick')||'')||[])[1];
+      var p=state.projects.find(function(x){return String(x.id)===String(id);})||{};
+      var next=isOffBook(p)?null:(p.bookings||[]).filter(function(b){return (b.status||'')!=='declined'&&b.start>=today;}).sort(function(a,b){return a.start-b.start;})[0];
+      var n=nyForHouse(p).length,hn=c.querySelector('.ov-hero .hn'),nx=c.querySelector('.ov-next');
+      return {st:!!c.querySelector('.st'),count:hn?(parseInt(hn.textContent,10)||0):-1,n:n,needsListed:c.querySelectorAll('.ov-dec').length,
+        date:next?!!(nx&&nx.textContent.indexOf(tdDayLabel(next.start))>=0):(!isOffBook(p)||!nx),hasNext:!!next};});
+    return out;})())`));
+  t('Win 10 book: the top three needs, then the houses, then Coming up',B.needs===3&&B.houses===B.live&&B.coming===1&&B.order,JSON.stringify([B.needs,B.houses,B.live,B.coming,B.order]));
+  t('Win 10 book: the black All houses card is gone in all three sorts',B.black.length===0,JSON.stringify(B.black));
+  t('Win 10 book: each house is a short row with its street, its count and its next date, and lists no needs of its own',
+    B.rows.length>5&&B.rows.some(r=>r.hasNext)&&B.rows.every(r=>r.st&&r.count===r.n&&r.needsListed===0&&r.date),JSON.stringify(B.rows));
+  const F=JSON.parse($(`JSON.stringify((function(){
+    var out={},tray=document.getElementById('pkLogTabs'),q=document.getElementById('pkLogQ');
+    var shown=function(e){for(;e&&e.id!=='pkLogScrim';e=e.parentElement){if(e.hidden||e.style.display==='none')return false;}return !!e;};
+    var rows=function(){return [].map.call(document.querySelectorAll('#pkLogBody .pkt-or'),function(r){return {k:r.querySelector('.k').textContent,m:r.querySelector('.m').textContent};});};
+    var btns=function(){return [].filter.call(document.querySelectorAll('#pkLogScrim .sheet-body button'),function(b){return shown(b)&&!b.closest('#pkLogBody');});};
+    document.querySelector('#ovToday .sec-act').click();
+    var f=document.getElementById('pkLogFilter');
+    out.open=document.getElementById('pkLogScrim').classList.contains('show');
+    out.first=btns().map(function(b){return b.textContent;});out.search=shown(q);
+    if(!f)return out;
+    f.click();out.kinds=btns().length-1;out.expanded=f.getAttribute('aria-expanded');
+    var pick=[].find.call(tray.querySelectorAll('button'),function(b){return b.dataset.tab==='Question';})||tray.querySelectorAll('button')[2];
+    out.kind=pick.dataset.tab;pick.click();
+    out.picked=rows();out.afterPick=btns().map(function(b){return b.textContent;});out.closed=f.getAttribute('aria-expanded');
+    f.click();[].find.call(tray.querySelectorAll('button'),function(b){return b.dataset.tab==='all';}).click();
+    out.all=rows().length;out.book=nyBook(liveProjects()).length;out.allLabel=f.textContent;
+    var one=nyBook(liveProjects())[0].site;out.site=one;q.value=one;q.oninput();out.found=rows();q.value='';q.oninput();out.back=rows().length;
+    f.click();openNyInbox();out.reopen=btns().map(function(b){return b.textContent;});
+    closePkLog();
+    openPkLog();out.decisions=btns().map(function(b){return b.textContent;});closePkLog();
+    return out;})())`));
+  t('Win 10 filters: All N opens the list with search and one Filter button, the choices put away',F.open&&F.search&&F.first.join('|')==='Filter'&&(F.reopen||[]).join('|')==='Filter'&&(F.decisions||[]).join('|')==='Filter',JSON.stringify([F.first,F.reopen,F.decisions]));
+  t('Win 10 filters: Filter opens the choices, a pick filters the items, puts the choices away and is named on the button',
+    F.kinds>=4&&F.expanded==='true'&&F.closed==='false'&&F.picked.length>0&&F.picked.every(r=>r.k===F.kind)&&F.afterPick.length===1&&F.afterPick[0]==='Filter: '+$('inbTabLabel('+JSON.stringify(F.kind||'')+')')&&F.all===F.book&&F.allLabel==='Filter: All',
+    JSON.stringify([F.kinds,F.kind,F.afterPick,F.picked&&F.picked.length,F.all,F.book,F.allLabel]));
+  t('Win 10 filters: search still finds the items',!!F.found&&F.found.length>0&&F.found.length<F.book&&F.found.every(r=>r.m.indexOf(F.site)>=0)&&F.back===F.book,JSON.stringify([F.site,F.found&&F.found.length,F.back,F.book]));
+  $('showOverview()');
 }
 
 /* ── 2.546.0 Look-and-feel PR 1: owner scope (body.own) ── */
@@ -4044,7 +4192,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const OB=O.split('</style>')[0].replace(/\s+/g,' ');
   t('2.546.0 house sheet: "still need you" and "Still open" are white panels with a 1px rule and 16px corners (ink is the accent, clay is only for blocked or overdue)', /body\.own #houseScrim \.pkt-strip\{[^}]*background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #houseScrim \.pkt-open\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #houseScrim \.pkt-strip\.warn::before\{[^}]*background:var\(--attn\)/.test(OB));
   t('2.546.0 house sheet: Answer, Call and OK the new dates are 48px with 12px corners (the shared call button), the title row is a 48px tap', /body\.own #houseScrim \.hs-title-btn\{min-height:48px/.test(OB)&&/body\.own \.ny-acts\{display:flex;flex-wrap:wrap;gap:10px/.test(OB)&&$("String(nyActs)").indexOf('OK the new dates')>=0);
-  t('2.546.0 house sheet: the open count, Still open, Build brief and the Done button keep their words', SRC.indexOf("' still '+(n===1?'needs':'need')+' you'")>=0&&SRC.indexOf('<div class="h">Still open</div>')>=0&&SRC.indexOf('<div class="k">Build brief</div>')>=0&&/id="houseDoneBtn" onclick="closeHouse\(\)"><span>Done<\/span>/.test(SRC));
+  t('2.546.0 house sheet: All clear, Needs you, Build brief and the Done button keep their words', SRC.indexOf('<div class="st">All clear on this house</div>')>=0&&SRC.indexOf('<div class="h">Needs you</div>')>=0&&SRC.indexOf('<div class="k">Build brief</div>')>=0&&/id="houseDoneBtn" onclick="closeHouse\(\)"><span>Done<\/span>/.test(SRC));
 }
 /* 2.546.0 Schedule and Calendar */
 {
@@ -4116,7 +4264,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.547.0 all houses / edit houses / add a house: joined 48px filter track, white row cards, 48px 12px buttons, white 48px fields, same words', /body\.own #pkLogTabs\{display:flex;flex-wrap:wrap;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);border-radius:12px/.test(OB)&&/body\.own #pkLogBody \.pkt-or,body\.own #pkLogBody \.pkt-sel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #esBody \.es-card\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #esBody \.es-acts \.btn\{height:48px;min-height:48px/.test(OB)&&/body\.own #newSiteScrim input\{background:#fff;border:1\.5px solid var\(--ov-edge\);border-radius:12px;min-height:48px/.test(OB)&&SRC.indexOf('<h4>Edit houses</h4>')>=0&&SRC.indexOf('Add a house</h4>')>=0&&SRC.indexOf("ttl.textContent=p?(p.street||p.name||'This house'):'All houses'")>=0);
   t('2.547.0 icon sweep: the line check, arrow and chevron icons exist (1.8 stroke, current colour) and replace the text glyphs on owner buttons and rows', /check:'<svg class="ic-ck"[^']*stroke="currentColor" stroke-width="1\.8"/.test(SRC)&&/arrow:'<svg class="ic-ar"[^']*stroke-width="1\.8"/.test(SRC)&&/chev:'<svg class="ic-cv"[^']*stroke-width="1\.8"/.test(SRC)&&SRC.indexOf('Suggest crews anyway ${ICON.arrow}')>=0&&SRC.indexOf('Open portal ${ICON.out}')>=0&&SRC.indexOf('How to forward emails ${ICON.arrow}')>=0&&SRC.indexOf("'Notify '+ICON.arrow")>=0&&SRC.indexOf('Notify →')<0&&SRC.indexOf('Suggest crews anyway \\u2192')<0);
   t('2.547.0 other owner sheets: the other segmented controls join the track, bare bar buttons take 12px corners, fields are 48px', /body\.own \.bgt-seg,body\.own \.seg3,body\.own \.seg-type\{display:flex;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);[^}]*border-radius:12px/.test(OB)&&/body\.own \.action-bar \.b1,body\.own \.leave-bar \.b1\{min-height:48px;border-radius:12px/.test(OB)&&/body\.own \.sheet-scrim input:not\(\[type=checkbox\]\)[^{]*\{min-height:48px;\}/.test(OB));
-  t('2.547.0 no new customer wording: Done and House keep their words on the house pages', /id="deskBack" onclick="backToHouse\(\)"><svg[^>]*>.*?<\/svg><span>House<\/span><\/button>/.test(SRC)&&/<button class="btn btn-secondary" onclick="closeEditSites\(\)"><span>Done<\/span>/.test(SRC)&&/<button class="btn btn-secondary" onclick="closePkLog\(\)"><span>Done<\/span>/.test(SRC));
+  t('2.547.0 the house pages have one Back button and Done keeps its word', /<div id="deskBar"><button type="button" class="btn btn-secondary desk-back" id="deskBack" onclick="backToHouse\(\)"><span>Back<\/span><\/button><\/div>/.test(SRC)&&/<button class="btn btn-secondary" onclick="closeEditSites\(\)"><span>Done<\/span>/.test(SRC)&&/<button class="btn btn-secondary" onclick="closePkLog\(\)"><span>Done<\/span>/.test(SRC));
 }
 /* ── 2.547.0 Style pass (Peter's 2.546.0 screenshots): visual only, no new words ── */
 {
@@ -4237,25 +4385,24 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const N=JSON.parse($(`JSON.stringify((function(){
     var live=liveProjects();var by=_nyByHouse(live);var pills=live.map(function(p){return nyForHouse(p).length;});
     var sum=0;pills.forEach(function(x){sum+=x;});
-    var pv=allNyPreview();var needs=needsYouItems(live);var book=nyBook(live);
+    var needs=needsYouItems(live);var book=nyBook(live);
     renderToday();renderOvCards();
-    var bar=document.querySelector('#ovCards .ov-card.allh .nm').textContent;
+    var names=[].map.call(document.querySelectorAll('#ovToday .ny-home-row .row-sub'),function(e){return e.textContent;});
     var allBtn=document.querySelector('#ovToday .sec-act');var allTxt=(allBtn&&/^All \\d+$/.test(allBtn.textContent))?allBtn.textContent:'';
     var cards=[].map.call(document.querySelectorAll('#ovCards .ov-card:not(.allh)'),function(c){
       var h=c.querySelector('.ov-hero .hn');var pill=h?parseInt(h.textContent,10)||0:0;
-      var rows=c.querySelectorAll('.ov-decs .ov-dec:not(.more)').length;var mo=c.querySelector('.ov-decs .ov-dec.more');
-      var m=mo?(/^(\\d+) more needs? you$/.exec(mo.textContent)||[0,-1])[1]:0;
-      return {pill:pill,rows:rows,more:Number(m),moreTxt:mo?mo.textContent:'',st:c.querySelector('.st').textContent};});
-    return {sum:sum,cross:by.cross.length,heroN:pv.n,heroLine:pv.line,bar:bar,needs:needs.length,book:book.length,allTxt:allTxt,cards:cards,
+      var own=live.find(function(p){return (c.getAttribute('onclick')||'')==="nyOpenHouse('"+p.id+"')";});
+      return {pill:pill,own:own?nyForHouse(own).length:-1,listed:c.querySelectorAll('.ov-dec').length,st:c.querySelector('.st').textContent};});
+    return {sum:sum,live:live.length,cross:by.cross.length,names:names,needs:needs.length,book:book.length,allTxt:allTxt,cards:cards,
       urgentFree:book.filter(function(x){return (x.pri||0)<=1;}).length};
   })())`));
-  t('2.545.0 counts: the hero count, the Needs you list, All N and the sum of the house pills plus the cross-house items are one number',N.heroN===N.needs&&N.needs===N.book&&N.book===N.sum+N.cross&&(N.allTxt===''||N.allTxt==='All '+N.needs),JSON.stringify([N.heroN,N.needs,N.book,N.sum,N.cross,N.allTxt]));
-  t('2.545.0 counts: the hero line reads N need you now for the whole list (never Nothing urgent while Needs you has items)',N.bar===N.needs+(N.needs===1?' needs you now':' need you now')&&N.bar.indexOf('Nothing urgent')<0,N.bar);
-  t('2.545.0 counts: every house card shows its pill number as rows, or two rows plus an overflow row that adds up',N.cards.length>0&&N.cards.every(function(c){return c.pill===c.rows+c.more;}),JSON.stringify(N.cards.filter(function(c){return c.pill!==c.rows+c.more;})));
-  t('2.545.0 counts: a house with more than two items lists two rows and the overflow text',N.cards.some(function(c){return c.pill>2&&c.rows===2&&c.more===c.pill-2&&c.moreTxt===(c.pill-2===1?'1 more needs you':(c.pill-2)+' more need you');}),JSON.stringify(N.cards.map(function(c){return [c.pill,c.rows,c.more];})));
-  t('2.545.0 counts: the overflow row opens the house with the same tap as the card',$("(function(){_ovSort='attn';renderOvCards();var m=document.querySelector('#ovCards .ov-dec.more');return !!m&&/nyOpenHouse\\(/.test(m.getAttribute('onclick')||'');})()")===true);
+  t('2.545.0 counts: the Needs you list, All N and the sum of the house pills plus the cross-house items are one number',N.needs===N.book&&N.book===N.sum+N.cross&&N.allTxt==='All '+N.needs,JSON.stringify([N.needs,N.book,N.sum,N.cross,N.allTxt]));
+  t('2.545.0 counts: Needs you shows the first three of that one list, each with its house',N.book>=3&&N.names.length===3,JSON.stringify(N.names));
+  t('2.545.0 counts: every house row shows the count of its own list (a finished house counts none)',N.cards.filter(function(c){return c.own>=0;}).length===N.live&&N.cards.every(function(c){return c.pill===Math.max(c.own,0);}),JSON.stringify([N.live,N.cards.filter(function(c){return c.pill!==Math.max(c.own,0);})]));
+  t('2.545.0 counts: a house with more than two items still only counts them: its row lists none',N.cards.some(function(c){return c.pill>2;})&&N.cards.every(function(c){return c.listed===0;}),JSON.stringify(N.cards.map(function(c){return [c.pill,c.listed];})));
+  t('2.545.0 counts: a tap on a house row opens that house',$("(function(){_ovSort='attn';renderOvCards();var c=document.querySelectorAll('#ovCards .ov-card');return c.length>0&&[].every.call(c,function(x){return /^nyOpenHouse\\(/.test(x.getAttribute('onclick')||'');});})()")===true);
   t('2.545.0 counts: the On deck rows are no longer cut to three book-wide (the cause of All N and the pills disagreeing)',$("(function(){var live=liveProjects();var a=_nyIssues(live).filter(function(x){return x.kind==='On deck, not booked';}).length;var b=0;live.forEach(function(p){b+=_nyIssues([p]).filter(function(x){return x.kind==='On deck, not booked';}).length;});return a===b&&a===_nyOnDeck(live).length;})()")===true&&$("String(_nyIssues)").indexOf('.slice(0,3)')<0);
-  t('2.545.0 counts: the hero, the Needs you panel, the inbox and the pills all read nyBook / nyForHouse (no urgent-only filter in the hero)',$("String(allNyPreview)").indexOf('nyBook(')>=0&&$("String(allNyPreview)").indexOf('<=1')<0&&$("String(needsYouItems)").indexOf('nyBook(')>=0&&$("String(inbRaw)").indexOf('nyBook(')>=0&&$("String(_nyByHouse)").indexOf('_nySplit(')>=0);
+  t('2.545.0 counts: the Needs you panel, the inbox and the pills all read nyBook / nyForHouse (no urgent-only filter in the panel)',$("String(needsYouItems)").indexOf('<=1')<0&&$("String(needsYouItems)").indexOf('nyBook(')>=0&&$("String(inbRaw)").indexOf('nyBook(')>=0&&$("String(_nyByHouse)").indexOf('_nySplit(')>=0);
   /* a house that has only On deck rows (Peter's real-account pattern): the hero must not say Nothing urgent */
   const F=JSON.parse($(`JSON.stringify((function(){
     var keepL=liveProjects,keepB=bookingConflicts;
@@ -4264,14 +4411,14 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
       var live=keepL();var m=live.find(function(p){return /92 Maple/.test(p.street||'');});
       var cl=[0,1,2].map(function(i){var c=JSON.parse(JSON.stringify(m));c.id='fx'+i;c.street=(100+i)+' Fixture St';return c;});
       liveProjects=function(){return cl;};
-      var pv=allNyPreview();var needs=needsYouItems(cl);var book=nyBook(cl);var kinds=book.map(function(x){return x.kind;});
-      return {heroN:pv.n,heroLine:pv.line,hot:pv.hot,needs:needs.length,kinds:kinds,sum:cl.reduce(function(a,p){return a+nyForHouse(p).length;},0),
+      var needs=needsYouItems(cl);var book=nyBook(cl);var kinds=book.map(function(x){return x.kind;});
+      return {top:needs[0]&&needs[0].title,needs:needs.length,kinds:kinds,sum:cl.reduce(function(a,p){return a+nyForHouse(p).length;},0),
         smart:(function(){_inbMode='ny';_inbTab='smart';_inbPid=null;var r=inbFiltered().length;_inbTab='all';return r;})()};
     }finally{liveProjects=keepL;bookingConflicts=keepB;}
   })())`));
-  t('2.545.0 counts: only On deck rows, not booked: the hero says N need you now and names the top row, not Nothing urgent',F.kinds.length>=3&&F.kinds.every(function(k){return k==='On deck, not booked';})&&F.heroLine===F.heroN+' need you now'&&F.heroN===F.needs&&F.needs===F.sum&&/^On deck, not booked \u00b7 /.test(F.hot),JSON.stringify(F));
+  t('2.545.0 counts: only On deck rows, not booked: Needs you lists them all and leads with one',F.kinds.length>=3&&F.kinds.every(function(k){return k==='On deck, not booked';})&&F.needs===F.sum&&F.top==='On deck, not booked',JSON.stringify(F));
   t('2.545.0 counts: the Needs you inbox smart tab is not empty when only On deck rows exist',F.smart>0,JSON.stringify(F.smart));
-  t('2.545.0 counts: the overflow row uses Agency words, no plus sign',(function(s){return /1 more needs you/.test(s)&&/\)\+' more need you'/.test(s)&&s.indexOf('[+')<0;})($("String(nyCardBits)")));
+  t('2.545.0 counts: the house count keeps its words, no plus sign',(function(s){return s.indexOf("'needs you':'need you'")>=0&&s.indexOf('[+')<0&&s.indexOf('more need')<0;})($("String(renderOvCards)")));
   /* the double-booking check ran 47 times in one All houses redraw at 5 houses (audit F1). It must run once per redraw. */
   const BC=JSON.parse($(`JSON.stringify((function(){
     var keepP=state.projects,keepB=bookingConflicts,n=0,before,after,again;
@@ -4500,7 +4647,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    +"back:(document.querySelector('#bkScrim .sheet-foot .btn-secondary span')||{}).textContent,bar:((document.querySelector('#bkScrim .sheet-foot .hs-split > .hs-home')||{}).textContent||'').trim(),"
    +"delHidden:document.getElementById('bkDelete').classList.contains('hide')||getComputedStyle(document.getElementById('bkDelete')).display==='none',"
    +"delInBody:!!document.getElementById('bkDelete').closest('#bkScrim .sheet-body'),bodyScroll:getComputedStyle(document.querySelector('#bkScrim .sheet-body')).overflowY};"
-   +"document.querySelector('#bkScrim .sheet-foot .hs-split > .btn-secondary').click();"
+   +"document.querySelector('#bkScrim .sheet-foot .btn-secondary').click();"
    +"o.afterBack1={bk:shown('bkScrim'),day:shown('dayScrim'),cal:shown('calview'),house:shown('houseScrim'),resume:String(_houseResume),dayBack:(document.querySelector('#dayScrim .sheet-foot .btn-secondary span')||{}).textContent};"
    +"document.querySelector('#dayScrim .sheet-foot .hs-split > .btn-secondary').click();"
    +"o.afterBack2={day:shown('dayScrim'),cal:shown('calview'),house:shown('houseScrim')};"
@@ -4508,7 +4655,8 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    +"o.afterBack3={cal:shown('calview'),house:shown('houseScrim')};"
    +"document.querySelector('#houseScrim [data-door=\"cal\"]').click();openDay(dayStart(b.start));openBk(String(p.id)+'|'+b.id);",
    "var o=window._nav,p=window._navP,b=window._navB,shown=window._sh;"
-   +"var hb=document.querySelector('#bkScrim .sheet-foot .hs-split > .hs-home');o.homeBtn=hb?hb.textContent.trim():'';if(hb)hb.click();"
+   +"document.querySelector('#bkScrim .sheet-foot .btn-secondary').click();"   /* #710: the booking form says Cancel; the street half is on the day sheet under it */
+   +"var hb=document.querySelector('#dayScrim .sheet-foot .hs-split > .hs-home');o.homeBtn=hb?hb.textContent.trim():'';if(hb)hb.click();"
    +"o.afterHome={bk:shown('bkScrim'),day:shown('dayScrim'),cal:shown('calview'),house:shown('houseScrim'),resume:_houseResume,pid:String(_housePid)===String(p.id)};"
    +"document.querySelector('#houseScrim [data-door=\"crews\"]').click();o.desk={on:onHouseDesk(),deskBack:document.getElementById('deskBack').textContent.trim()};"
    +"var sid=(p.subs||[])[0].id;window._navSid=sid;openSubDetail(sid);",
@@ -4535,11 +4683,11 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
   t('2.554.0 nav: no error walking the house stack',!NAV.err,NAV.err);
   t('2.554.0 nav: Schedule from the house is one level up, its way out says Back and the street half of the split footer button sits beside it',NAV.l1.cal&&!NAV.l1.house&&NAV.l1.back==='Back'&&NAV.l1.split&&NAV.l1.bar===NAV.street,J(NAV.l1));
   t('2.554.0 card: the day sheet booking card has one tap (Edit booking) and nothing tappable inside it',NAV.card.found&&NAV.card.inner===0&&NAV.l3.bk&&NAV.l3.title===$("window._navB.subName+', '+(window._navP.street||window._navP.name)"),J(NAV.card)+J(NAV.l3));
-  t('2.554.0 nav: three deep (Schedule, day, Edit booking), Edit booking says Back and carries the split footer button',NAV.l3.bk&&NAV.l3.day&&NAV.l3.cal&&!NAV.l3.house&&NAV.l3.back==='Back'&&NAV.l3.bar===NAV.street,J(NAV.l3));
-  t('2.554.0 nav: Back on Edit booking goes up exactly one (the day sheet), not to the house home',!NAV.afterBack1.bk&&NAV.afterBack1.day&&NAV.afterBack1.cal&&!NAV.afterBack1.house&&NAV.afterBack1.resume!=='null'&&NAV.afterBack1.dayBack==='Back',J(NAV.afterBack1));
+  t('#710 nav: three deep (Schedule, day, Edit booking), Edit booking is a form: it says Cancel, with no street half to drop it by a stray tap',NAV.l3.bk&&NAV.l3.day&&NAV.l3.cal&&!NAV.l3.house&&NAV.l3.back==='Cancel'&&NAV.l3.bar==='',J(NAV.l3));
+  t('2.554.0 nav: Cancel on Edit booking goes up exactly one (the day sheet), not to the house home',!NAV.afterBack1.bk&&NAV.afterBack1.day&&NAV.afterBack1.cal&&!NAV.afterBack1.house&&NAV.afterBack1.resume!=='null'&&NAV.afterBack1.dayBack==='Back',J(NAV.afterBack1));
   t('2.554.0 nav: Back on the day sheet goes to the Schedule, Back on the Schedule goes to the house home',!NAV.afterBack2.day&&NAV.afterBack2.cal&&!NAV.afterBack2.house&&!NAV.afterBack3.cal&&NAV.afterBack3.house,J(NAV.afterBack2)+J(NAV.afterBack3));
-  t('2.554.0 home: the street half on Edit booking (three deep) closes every sheet and opens this house home',NAV.homeBtn===NAV.street&&!NAV.afterHome.bk&&!NAV.afterHome.day&&!NAV.afterHome.cal&&NAV.afterHome.house&&NAV.afterHome.resume===null&&NAV.afterHome.pid,J(NAV.afterHome));
-  t('2.554.0 home: a house page shows the split footer button at the bottom (its way back is the house home)',NAV.desk.on&&NAV.desk.deskBack===NAV.street,J(NAV.desk));
+  t('2.554.0 home: the street half on the day sheet (two deep) closes every sheet and opens this house home',NAV.homeBtn===NAV.street&&!NAV.afterHome.bk&&!NAV.afterHome.day&&!NAV.afterHome.cal&&NAV.afterHome.house&&NAV.afterHome.resume===null&&NAV.afterHome.pid,J(NAV.afterHome));
+  t('2.554.0 home: a house page shows one Back button at the bottom that names the house home',NAV.desk.on&&NAV.desk.deskBack==='Back to '+$("window._navP.street"),J(NAV.desk));
   t('2.554.0 nav: Open packet stacks over the crew, Back returns to the crew (not the page, not the house)',NAV.pk.info&&NAV.pk.sub&&NAV.pk.back==='Back'&&!NAV.pkBack.info&&NAV.pkBack.sub&&NAV.pkBack.desk&&!NAV.pkBack.house,J(NAV.pk)+J(NAV.pkBack));
   t('2.554.0 home: the street half from the packet over the crew on a house page goes to the house home',NAV.homeBtn2===NAV.street&&!NAV.afterHome2.info&&!NAV.afterHome2.sub&&!NAV.afterHome2.desk&&NAV.afterHome2.house,J(NAV.afterHome2));
   t('2.554.0 nav: outside a house the day sheet has no split button and still says Done',NAV.outside.bar===false&&NAV.outside.back==='Done',J(NAV.outside));
@@ -4728,7 +4876,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    const SB=SRC.replace(/\s+/g,' ');
    t('2.555.0 split: same height, radius and border as the wide footer button, one tone, thin divider, 44px tap',/\.hs-split\{[^}]*min-height:var\(--tap\)[^}]*border:1\.5px solid var\(--line\);border-radius:var\(--r\)/.test(SB)&&/\.hs-split > \.hs-home\{[^}]*border-left:1px solid var\(--line\)/.test(SB)&&/\.hs-split > \.btn\.hs-back,body \.hs-split > \.hs-home\{[^}]*background:transparent/.test(SB)&&/body\.own \.hs-split,body\.shell \.hs-split\{[^}]*border-radius:12px/.test(SB)&&/--tap:\s*4[4-9]px|--tap:\s*[5-9]\d+px/.test(SB),'css');
    t('2.555.0 split: long names cut with an ellipsis and never wrap (nowrap, ellipsis, min-width 0, halves cannot grow) at every text size',/\.hs-split span\{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0/.test(SB)&&/\.hs-split > \.btn\.hs-back,body \.hs-split > \.hs-home\{flex:1 1 0;min-width:0/.test(SB),'css');
-   t('2.555.0 split: the Field Notes composer keeps Cancel only (no split), a house page has the split at the bottom',SRC.indexOf("root.id!=='sheet'")>=0&&SRC.indexOf('id="deskBackL"')>=0&&SRC.indexOf('id="deskBar"><div class="hs-split">')>=0);
+   t('2.555.0 split: the Field Notes composer keeps Cancel only (no split), a house page has its one Back button at the bottom',SRC.indexOf("root.id!=='sheet'")>=0&&SRC.indexOf('id="deskBackL"')<0&&SRC.indexOf('id="deskBar"><button')>=0);
   }
 }
 $('closeBk()');
@@ -5150,7 +5298,7 @@ t('wording: the crew packet door leads the house, one dates block',(function(){c
    a refused first write is retried, and every failure logs its code. */
 S('packet-link');
 await $('(async()=>{'+
-  'var oFb=window.firebase,oT=window.toast,oM=localStorage.getItem("plumb.mode"),oS=Sync.uid;window.__pl={};'+
+  'var oFb=window.firebase,oT=window.toast,oM=appMode(),oS=Sync.uid;window.__pl={};'+
   'function run(o){var sets=[],toasts=[];var n=0;'+
     'window.toast=function(m){toasts.push(String(m));};'+
     'var db={collection:function(c){return{doc:function(id){return{set:function(v){n++;sets.push({path:c+"/"+id,v:JSON.parse(JSON.stringify(v))});'+
@@ -5158,7 +5306,7 @@ await $('(async()=>{'+
     'window.firebase=o.noSdk?undefined:{apps:[1],firestore:function(){return db;},auth:function(){return{currentUser:o.uid?{uid:o.uid,isAnonymous:!!o.anon}:null,onAuthStateChanged:function(){return function(){};},signOut:function(){return Promise.resolve();}};}};'+
     'var oSes=state.session;if(o.ses)state.session=Object.assign({},oSes,{auth:{uid:"uSaved",provider:"firebase"}});'+
     'if(o.ses)localStorage.setItem("plumb.liveAuth",JSON.stringify({provider:"firebase",email:"peter@example.com",uid:"uSaved",name:"Peter"}));'+
-    'localStorage.setItem("plumb.mode","real");Sync.uid="uStale";window.__pkRetryMs=0;localStorage.removeItem("plumb.errors");'+
+    'tabMode("real");Sync.uid="uStale";window.__pkRetryMs=0;localStorage.removeItem("plumb.errors");'+
     'var p=state.projects.find(function(x){return x.id==="p1";});var b=(p.bookings||[]).find(function(x){return x.trade==="concrete";});'+
     'b.pkToken=null;var oEnd=b.end;if(o.endStr)b.end=o.endStr;'+
     'sendGuestPacket(p.id,b.id);gpApproveSend();'+
@@ -5178,7 +5326,7 @@ await $('(async()=>{'+
     'window.__pl.lost=await run({uid:"",deny:0,wait:4400,ses:true});'+
     'window.__pl.anon=await run({uid:"uAnon",anon:true,deny:0,wait:4400,ses:true});'+
     'window.__pl.nosdk=await run({noSdk:true,deny:0});'+
-  '}finally{window.firebase=oFb;window.toast=oT;Sync.uid=oS;if(oM==null)localStorage.removeItem("plumb.mode");else localStorage.setItem("plumb.mode",oM);'+
+  '}finally{window.firebase=oFb;window.toast=oT;Sync.uid=oS;tabMode(oM);'+
     'try{closeGuestPreview();closeInfo&&closeInfo();}catch(e){}}'+
 '})()');
 (function(){
@@ -5208,10 +5356,10 @@ await $('(async()=>{'+
    and nothing a person asks for can reach the cloud until they sign in again. */
 S('account-lost');
 (function(){
-  const r=JSON.parse($("(function(){var o={ses:state.session,t:window.toast,mode:localStorage.getItem('plumb.mode'),err:Sync.err,on:Sync.on};var toasts=[];var out={};"+
+  const r=JSON.parse($("(function(){var o={ses:state.session,t:window.toast,mode:appMode(),err:Sync.err,on:Sync.on};var toasts=[];var out={};"+
     "function prompt(){var cs=document.getElementById('confirmScrim');return cs&&cs.classList.contains('show')?document.getElementById('ocTitle').textContent:'';}"+
     "function reset(){try{Sync.lost=false;document.getElementById('confirmScrim').classList.remove('show');}catch(e){}toasts.length=0;}"+
-    "try{window.toast=function(m){toasts.push(String(m));};localStorage.setItem('plumb.mode','real');state.session=Object.assign({},o.ses,{auth:{uid:'uSaved',provider:'firebase'}});Sync.on=false;Sync.err='account sign-in not restored yet';"+
+    "try{window.toast=function(m){toasts.push(String(m));};tabMode('real');state.session=Object.assign({},o.ses,{auth:{uid:'uSaved',provider:'firebase'}});Sync.on=false;Sync.err='account sign-in not restored yet';"+
     "reset();try{createInvite('client');}catch(e){out.invErr=String(e);}out.invite={prompt:prompt(),toasts:toasts.slice()};"+
     "reset();Sync.lost=true;setSync('synced');out.pill={hdr:(document.getElementById('hdrSync')||{}).textContent,cls:(document.getElementById('hdrSync')||{}).className,ov:(document.getElementById('ovSync')||{}).textContent,ovCls:(document.getElementById('ovSync')||{}).className};"+
     "var wb=document.getElementById('devSyncStatus');if(wb){devSyncStatusText();out.wb=wb.textContent;}"+
@@ -5219,7 +5367,7 @@ S('account-lost');
     "reset();Sync.lost=true;syncOnResume();out.resume=prompt();"+
     "reset();Sync.lost=true;Sync.on=true;Sync.db=Sync.db||{};var ok=true;try{clearAccountLost();}catch(e){ok=false;}Sync.on=false;setSync('local');out.cleared={ok:ok,lost:!!Sync.lost,hdr:(document.getElementById('hdrSync')||{}).textContent};"+
     "reset();state.session=o.ses;Sync.err='account sign-in not restored yet';out.noAccount=!!(typeof markAccountLost==='function'&&markAccountLost('x'));"+
-    "}catch(e){out.err=String(e&&e.message||e);}finally{reset();window.toast=o.t;state.session=o.ses;Sync.err=o.err;Sync.on=o.on;if(o.mode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',o.mode);try{setSync('local');}catch(e){}}"+
+    "}catch(e){out.err=String(e&&e.message||e);}finally{reset();window.toast=o.t;state.session=o.ses;Sync.err=o.err;Sync.on=o.on;tabMode(o.mode);try{setSync('local');}catch(e){}}"+
     "return JSON.stringify(out);})()"));
   t('account lost: a cloud write (invite) opens the sign-in-again prompt, not Connect sync first',!r.err&&r.invite&&r.invite.prompt==='Sign in again'&&r.invite.toasts.indexOf('Connect sync first (workbench)')<0,JSON.stringify(r.invite||r.err));
   t('account lost: the sync pill says Sign in again, in clay, on every pill',!!r.pill&&r.pill.hdr==='Sign in again'&&/\blost\b/.test(r.pill.cls)&&r.pill.ov==='Sign in again'&&/c-clay/.test(r.pill.ovCls),JSON.stringify(r.pill));
@@ -6921,7 +7069,10 @@ await (async function(){
   await phone('uB',B,'devPD');
   $2("state.activeId='pdel';true");
   const srvItems=()=>J(`(function(){var c=(__F.srv.pdel&&__F.srv.pdel.colls.items)||{};return Object.keys(c).map(function(k){var d=c[k].data;return {id:k,photoId:d.photoId,issue:d.issue,crew:d.crew,fk:d.fieldKind,cap:d.cap};});})()`);
-  const cardsTxt=()=>J(`(function(){renderToday();return document.getElementById('ovCards').textContent;})()`);
+  /* the book's list of needs: Needs you, the house rows and the whole list behind All N (Win 10: a row counts needs and lists none) */
+  const cardsTxt=()=>J(`(function(){renderToday();renderOvCards();openNyInbox();inbSetTab('all');var list=document.getElementById('pkLogBody').textContent;closePkLog();
+    return document.getElementById('ovToday').textContent+document.getElementById('ovCards').textContent+list;})()`);
+  const rowCount=()=>J(`(function(){var c=[].find.call(document.querySelectorAll('#ovCards .ov-card'),function(x){return x.getAttribute('onclick')==="nyOpenHouse('pdel')";});return c?(parseInt(c.querySelector('.hn').textContent,10)||0):-1;})()`);
   $2("(function(){_fieldNote=true;_fieldKind='decision';pendingPhotoId='phTESTDEC1';document.getElementById('caption').value='Check BPs? Lol';return true;})()");
   await $2("save()");await sleep(1500);await settle();
   const dec1=srvItems();
@@ -6939,9 +7090,10 @@ await (async function(){
   const seeBefore=JSON.stringify((srvDec()||{}).see||null);
   const cdText=J(`(function(){__F.writes=[];openRecord(${decId});deleteRecord();return document.getElementById('cdBody').textContent;})()`);
   t('F4: the delete question says where the note goes and for how long, never that it cannot be undone',/Recently deleted/.test(cdText)&&/90 days/.test(cdText)&&!/can\u2019t be undone|cannot be undone|Permanently/.test(cdText),cdText);
+  const rowWas=rowCount();
   $2('cdConfirm();true');
-  const afterNow=J(`document.getElementById('ovCards').textContent`);
-  t('deleting the decision takes it off the book list at once (no stale card)',afterNow.indexOf('Check BPs? Lol')<0,afterNow.replace(/\s+/g,' ').slice(0,160));
+  const afterNow=J(`document.getElementById('ovToday').textContent+document.getElementById('ovCards').textContent`);
+  t('deleting the decision takes it off the book list at once (no stale card)',rowWas>0&&rowCount()===rowWas-1&&afterNow.indexOf('Check BPs? Lol')<0,rowWas+' then '+rowCount()+' '+afterNow.replace(/\s+/g,' ').slice(0,160));
   await sleep(1500);await settle();
   const decDel=J(`(function(){return {dels:__F.writes.filter(function(w){return w.kind==='del';}).map(function(w){return w.path;})};})()`);
   const binned=srvDec()||{};
@@ -6981,8 +7133,8 @@ await (async function(){
   const TOAST_OFF="(function(){var r=JSON.stringify(window._simToasts);window.toast=window._simOT;return r;})()";
   /* ════ 2.510.0 · #3: a refused save stops only itself, says Not saved, and the rest of the house keeps saving ════ */
   {
-    const RF_SAVE="(function(){window.__rfMode=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');return true;})()";
-    const RF_REST="(function(){if(window.__rfMode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',window.__rfMode);__F.refuse=null;return true;})()";
+    const RF_SAVE="(function(){window.__rfMode=appMode();tabMode('real');return true;})()";
+    const RF_REST="(function(){tabMode(window.__rfMode);__F.refuse=null;return true;})()";
     const pill=()=>$2("(function(){setSync('synced');var el=document.querySelector('.syncpill');return el?el.textContent:'(no pill)';})()");
     const rfItem=(id,text)=>`(function(){var p=state.projects.find(function(x){return x.id==='pdel';});var it=p.items.find(function(x){return String(x.id)==='${id}';});if(it)it.text='${text}';else p.items.push({id:'${id}',text:'${text}',t:1791000000000});return true;})()`;
     const push=async()=>{await $2("Sync._pushOne(state.projects.find(function(x){return x.id==='pdel';})).then(function(){return 'ok';},function(e){return 'threw '+(e&&e.code);})");await settle();};
@@ -7086,8 +7238,8 @@ await (async function(){
      pmts, refused by pmtUpdateOk, resent at every open. __pmtRule is that rule clause: no updatedByUid change, and the only
      data change is a first void with a reason (scripts proof: emulator replay in the 2.557.0 RESULTS). */
   {
-    const RF_SAVE="(function(){window.__rfMode=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');return true;})()";
-    const RF_REST="(function(){if(window.__rfMode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',window.__rfMode);__F.refuse=null;return true;})()";
+    const RF_SAVE="(function(){window.__rfMode=appMode();tabMode('real');return true;})()";
+    const RF_REST="(function(){tabMode(window.__rfMode);__F.refuse=null;return true;})()";
     const TON="window._simToasts=[];window._simOT=window.toast;window.toast=function(m){window._simToasts.push(m);};true";
     const TOFF="(function(){var r=JSON.stringify(window._simToasts);window.toast=window._simOT;return r;})()";
     const push=async()=>{const r=await $2("Sync._pushOne(state.projects.find(function(x){return x.id==='pdel';})).then(function(){return 'ok';},function(e){return 'threw '+(e&&e.code);})");await settle();return r;};
@@ -8228,7 +8380,7 @@ await (async function(){
   /* 2.508.0: a stored org the builder can't write falls back to a house org they can; denied pushes are not retried */
   $2(`(function(){
     window.__orgSaved={db:Sync.db,on:Sync.on,mode:Sync.mode,uid:Sync.uid,dev:Sync.deviceId,sess:state.session,proj:state.projects,warn:console.warn,
-      modeLs:localStorage.getItem('plumb.mode'),oid:localStorage.getItem('plumb.orgId'),oat:localStorage.getItem('plumb.orgAt'),
+      modeLs:appMode(),oid:localStorage.getItem('plumb.orgId'),oat:localStorage.getItem('plumb.orgAt'),
       unsub:Org._unsub,timer:Org._timer,tries:Org._tries,denied:Org._pushDenied,cache:Org._cache};
     return true;})()`);
   const ORGRUN=`(async function(opts){
@@ -8251,7 +8403,7 @@ await (async function(){
     }};
     Org._unsub=null;if(Org._timer){clearTimeout(Org._timer);Org._timer=null;}
     console.warn=function(){warns.push(Array.prototype.slice.call(arguments).map(String).join(' '));};
-    localStorage.setItem('plumb.mode','real');
+    tabMode('real');
     if(opts.oid===null||opts.oid==='')localStorage.removeItem('plumb.orgId');
     else localStorage.setItem('plumb.orgId',opts.oid);
     Sync.on=true;Sync.mode='live';Sync.db=db;Sync.uid=XB;Sync.deviceId='devQA';Sync.unsub=Sync.unsub||[];
@@ -8303,7 +8455,7 @@ await (async function(){
   t('2.528.0: a teammate on a record from before owners does not claim it',O8.setData.length===0&&O8.updates.length>=1&&O8.updates.every(function(u){return !('owner' in u.data)&&!('members' in u.data);}),JSON.stringify({s:O8.setData,u:O8.updates}).slice(0,300));
   $2(`(function(){var o=window.__orgSaved;if(!o)return true;
     Sync.db=o.db;Sync.on=o.on;Sync.mode=o.mode;Sync.uid=o.uid;Sync.deviceId=o.dev;state.session=o.sess;state.projects=o.proj;console.warn=o.warn;
-    if(o.modeLs==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',o.modeLs);
+    tabMode(o.modeLs);
     if(o.oid==null)localStorage.removeItem('plumb.orgId');else localStorage.setItem('plumb.orgId',o.oid);
     if(o.oat==null)localStorage.removeItem('plumb.orgAt');else localStorage.setItem('plumb.orgAt',o.oat);
     Org._unsub=o.unsub;Org._timer=o.timer;Org._tries=o.tries;Org._pushDenied=o.denied;Org._cache=o.cache||{};
@@ -8312,18 +8464,18 @@ await (async function(){
   /* 2.509.0 (#1): a team code names a house the owner owns (the rules' proof); a non-owner gets no code */
   const TIRUN=`(async function(houses,uid,onServer){
     var saved={db:Sync.db,on:Sync.on,mode:Sync.mode,uid:Sync.uid,os:Sync._onServer,sess:state.session,proj:state.projects,ti:_teamInv,
-      wp:window.writeInvitePreview,sc:window.showInviteCode,wc:window.watchClaims,toast:window.toast,modeLs:localStorage.getItem('plumb.mode'),tis:localStorage.getItem('plumb.teamInvites')};
+      wp:window.writeInvitePreview,sc:window.showInviteCode,wc:window.watchClaims,toast:window.toast,modeLs:appMode(),tis:localStorage.getItem('plumb.teamInvites')};
     var sets=[],toasts=[];
     Sync.db={collection:function(c){return {doc:function(id){return {set:function(d){sets.push({c:c,id:id,d:JSON.parse(JSON.stringify(d))});return Promise.resolve();}};}};}};
     Sync.on=true;Sync.mode='live';Sync.uid=uid;Sync._onServer=onServer;Sync.lost=false;
-    localStorage.setItem('plumb.mode','real');
+    tabMode('real');
     state.session={role:'builder',name:'B',auth:{uid:uid}};state.projects=houses;
     window.writeInvitePreview=function(){};window.showInviteCode=function(){};window.watchClaims=function(){};window.toast=function(m){toasts.push(String(m));};
     _teamInv={rpRole:'pm',gates:{moneyJob:true},setup:false,kind:'invite'};
     try{await mintTeamInvite();}catch(e){toasts.push('THROW '+e.message);}
     Sync.db=saved.db;Sync.on=saved.on;Sync.mode=saved.mode;Sync.uid=saved.uid;Sync._onServer=saved.os;state.session=saved.sess;state.projects=saved.proj;_teamInv=saved.ti;
     window.writeInvitePreview=saved.wp;window.showInviteCode=saved.sc;window.watchClaims=saved.wc;window.toast=saved.toast;
-    if(saved.modeLs==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',saved.modeLs);
+    tabMode(saved.modeLs);
     if(saved.tis==null)localStorage.removeItem('plumb.teamInvites');else localStorage.setItem('plumb.teamInvites',saved.tis);
     return JSON.stringify({sets:sets,toasts:toasts});
   })`;
@@ -8507,12 +8659,12 @@ await (async function(){
   t('doc delete: a teammate builder\'s phone no longer has it',dd_ds4.length===3&&dd_ds4.indexOf('Contract.pdf')<0,JSON.stringify(dd_ds4));
   await phone('uH',HO3,'devH10');
   /* #15: notes */
-  const n15=J(`(function(){var was=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');state.activeId='b3';var msgs=[],tw=window.toast;window.toast=function(m){msgs.push(String(m));};
+  const n15=J(`(function(){var was=appMode();tabMode('real');state.activeId='b3';var msgs=[],tw=window.toast;window.toast=function(m){msgs.push(String(m));};
     try{var it=Data.addItem({id:99301,cap:'Door scratch',area:'Whole House',t:Date.now()});var by=it.by;
       var b=Data.updateItem('b3',901,{cap:'changed by homeowner'});var bcap=P().items.find(function(i){return i.id===901;}).cap;
       Data.updateItem('b3',99301,{cap:'Door scratch, left side'});var own=P().items.find(function(i){return i.id===99301;}).cap;
       return {by:by,bcap:bcap,own:own,msgs:msgs};}
-    finally{window.toast=tw;if(was==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',was);}})()`);
+    finally{window.toast=tw;tabMode(was);}})()`);
   t('#15 a homeowner\'s note is signed with the name the server stamped for them (the rule compares it)',n15.by==='Ana Ruiz',JSON.stringify(n15));
   t('#15 a homeowner cannot change the builder\'s note (placeholder words shown, nothing changes)',n15.bcap==='Builder note'&&n15.msgs.indexOf($('NOTE_EDIT_OWN_ONLY'))>=0,JSON.stringify(n15));
   t('#15 a homeowner changes their own note',n15.own==='Door scratch, left side');
@@ -8521,23 +8673,23 @@ await (async function(){
   const n15s=J("(function(){var c=(__F.srv.b3.colls.items||{});var r=c['99301'];return {by:r&&r.data&&r.data.by,w:__F.writes.map(function(x){return x.path;}).slice(0,12)};})()");
   t('#15 the homeowner\'s note reached the server signed as them; the builder\'s note was never written',n15s.by==='Ana Ruiz'&&!W().some(function(x){return /b3\/items\/901$/.test(x.path);}),JSON.stringify(n15s));
   /* #18 */
-  const d18=J(`(function(){var was=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');var su=Sync.uid;var msgs=[],tw=window.toast;window.toast=function(m){msgs.push(String(m));};
+  const d18=J(`(function(){var was=appMode();tabMode('real');var su=Sync.uid;var msgs=[],tw=window.toast;window.toast=function(m){msgs.push(String(m));};
     try{var h={id:'h18',members:{uB:'builder',uP:'builder',uH:'client'},memberInfo:{uP:{rpRole:'pm',name:'Pat'}}};state.projects.push(h);
       Sync.uid='uP';var pm=canDeleteHouse(h);deleteSite('h18');var kept=state.projects.some(function(x){return x.id==='h18';})&&!h.deleted;
       Sync.uid='uB';var ow=canDeleteHouse(h);
       var h2={id:'h18b',members:{uB:'builder',uP:'builder'},memberInfo:{uP:{rpRole:'owner'}}};Sync.uid='uP';var ro=canDeleteHouse(h2);
       return {pm:pm,kept:kept,ow:ow,ro:ro,msgs:msgs};}
-    finally{state.projects=state.projects.filter(function(x){return x.id!=='h18';});Sync.uid=su;window.toast=tw;if(was==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',was);}})()`);
+    finally{state.projects=state.projects.filter(function(x){return x.id!=='h18';});Sync.uid=su;window.toast=tw;tabMode(was);}})()`);
   t('#18 a builder who is not the owner cannot delete the house (placeholder words, nothing marked deleted)',d18.pm===false&&d18.kept&&d18.msgs.indexOf($('HOUSE_DELETE_OWNER_ONLY'))>=0,JSON.stringify(d18));
   t('#18 the owner (no roster entry, or rpRole owner) can',d18.ow===true&&d18.ro===true);
   t('#18 Delete shows only for the owner in Edit houses',SRC.indexOf("(canDeleteHouse(p)?'<button class=\"btn btn-danger\" onclick=\"deleteSite(")>=0);
   /* F9 (launch audit Dec 16): the owner's phone may not close a crew link a teammate made (the rules let only its maker change it).
      The server closes every link of a deleted house (functions/lib/packetRetire.js), so the owner hears only that the house is gone. */
-  $2(`(function(){window.__f9=null;var was=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');var su=Sync.uid,msgs=[],tw=window.toast,pk=window._pkDb,cd=window.confirmDelete,pp=Sync._pushOne,ps=window.persist,tried=[];
+  $2(`(function(){window.__f9=null;var was=appMode();tabMode('real');var su=Sync.uid,msgs=[],tw=window.toast,pk=window._pkDb,cd=window.confirmDelete,pp=Sync._pushOne,ps=window.persist,tried=[];
     window.toast=function(m){msgs.push(String(m));};window.confirmDelete=function(o){o.onConfirm();};Sync._pushOne=function(){};window.persist=function(){};
     window._pkDb=function(){return {collection:function(){return {doc:function(t){return {update:function(){tried.push(t);return t==='tkMate'?Promise.reject(Object.assign(new Error('denied'),{code:'permission-denied'})):Promise.resolve();}};}};}};};
     var h={id:'hF9',street:'9 Elm',members:{uB:'builder',uT:'builder'},bookings:[{id:'bkF9a',pkToken:'tkOwn'},{id:'bkF9b',pkToken:'tkMate'}]};state.projects.push(h);Sync.uid='uB';
-    var done=function(){window.__f9={msgs:msgs,tried:tried,gone:!state.projects.some(function(x){return x.id==='hF9';}),deleted:!!h.deleted};window.toast=tw;window._pkDb=pk;window.confirmDelete=cd;Sync._pushOne=pp;window.persist=ps;Sync.uid=su;if(was==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',was);};
+    var done=function(){window.__f9={msgs:msgs,tried:tried,gone:!state.projects.some(function(x){return x.id==='hF9';}),deleted:!!h.deleted};window.toast=tw;window._pkDb=pk;window.confirmDelete=cd;Sync._pushOne=pp;window.persist=ps;Sync.uid=su;tabMode(was);};
     try{deleteSite('hF9');}catch(e){msgs.push('threw '+e.message);}setTimeout(done,40);return true;})()`);
   await sleep(120);
   const f9=JSON.parse($2('JSON.stringify(window.__f9)'));
@@ -8700,9 +8852,9 @@ await (async function(){
   t('2.527.0 crew phone: its trade\'s note and what is pinned to it, not the homeowner\'s or the team-only ones',!pv3.a&&pv3.b&&!pv3.c&&pv3.d&&!pv3.la&&pv3.lb&&!pv3.lc,JSON.stringify(pv3).slice(0,300));
   t('2.527.0 crew phone asks for its own tag and never reads the schedule copy',pv3.wh.indexOf('items array-contains '+CT)>=0&&pv3.wh.indexOf('logs array-contains '+CT)>=0&&pv3.lis.indexOf('bkho')<0,JSON.stringify([pv3.lis,pv3.wh]));
   t('2.527.0 crew phone writes nothing on connect (it never re-tags anyone\'s note)',pv3.w===0,pv3.w);
-  const pv4=J(`(function(){var was=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');state.activeId='b3';
+  const pv4=J(`(function(){var was=appMode();tabMode('real');state.activeId='b3';
     try{var it=Data.addItem({id:27005,cap:'Crew note',area:'Whole House',t:Date.now()});return {by:it.by};}
-    finally{if(was==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',was);}})()`);
+    finally{tabMode(was);}})()`);
   await $2(`(async function(){await Sync._pushOne(state.projects.find(function(x){return x.id==='b3';}));return true;})()`);await settle();
   const pv5=J(`(function(){var r=(__F.srv.b3.colls.items||{})['27005'];return {see:r&&r.data&&r.data.see,by:r&&r.data&&r.data.by,w:__F.writes.map(function(x){return x.path;})};})()`);
   t('2.527.0 a crew\'s own note goes up tagged for that crew only, so it reads it back',pv4.by==='Timberline Framing'&&JSON.stringify(pv5.see)===JSON.stringify([CT])&&pv5.w.length===1,JSON.stringify([pv4,pv5]));
@@ -8753,7 +8905,7 @@ await (async function(){
     const srvQA=()=>J("((__F.srv.p509.colls.pmts||{}).pmmx7tgvse||{}).data||null");
     const pmtW=()=>J("__F.writes.filter(function(w){return /[/]pmts[/]/.test(w.path);}).map(function(w){return w.path+(w.refused?' refused':'');})");
     const sorted=o=>o&&JSON.stringify(Object.keys(o).sort().reduce((a,k)=>(a[k]=o[k],a),{}));
-    $2("window.__f2mode=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','real');localStorage.setItem('plumb.moneyConvReal','1');__F.refuse=null;__F.undefCheck=true;true");
+    $2("window.__f2mode=appMode();tabMode('real');localStorage.setItem('plumb.moneyConvReal','1');__F.refuse=null;__F.undefCheck=true;true");
     /* 509 Beaumont Park on the server, migrated, with the QA payment exactly as it is in plumb-467a0 */
     $2(`(function(){__F.srv={};var p=JSON.parse(JSON.stringify(__demo[1]));p.id='p509';p.street='509 Beaumont Park';p.payments=[];__F.seedOld(p,${JSON.stringify(MEM)},{});
       __F.srv.p509.colls.pmts={pmmx7tgvse:{data:${JSON.stringify(REAL)},updatedAt:1796318198875,updatedBy:'dev_b6fx9ru5',updatedByUid:'uB',byUid:'uB',appV:'2.552.0',tappedAt:1796318198875}};return true;})()`);
@@ -8883,7 +9035,7 @@ await (async function(){
     t('2.561.0: a fresh owner phone on the same houses writes no booking or copy either, and stays quiet',bkW().length===0&&quietOk(k9),JSON.stringify({w:bkW().slice(0,3),s:k9.lastSaving,q:k9.queued.slice(0,3)}));
     S('2.560.0 payment server copy loop');
     t('2.560.0: no app timer threw on the virtual clock',!J('window.__vErr||null'),JSON.stringify(J('window.__vErr||null')));
-    $2("(function(){window.setTimeout=__V.ST;window.clearTimeout=__V.CT;Date.now=__V.DN;__F.refuse=null;localStorage.removeItem('plumb.moneyConvReal');if(window.__f2mode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',window.__f2mode);return true;})()");
+    $2("(function(){window.setTimeout=__V.ST;window.clearTimeout=__V.CT;Date.now=__V.DN;__F.refuse=null;localStorage.removeItem('plumb.moneyConvReal');tabMode(window.__f2mode);return true;})()");
     S('f2-money-off-crew');
   }
 
@@ -8906,7 +9058,7 @@ S('approvals say what was agreed');
   t('no price is written onto the selection itself (crews read it)',!('price' in (s.signed||{}))&&$("Object.keys(selNoMoney(state.projects.find(function(p){return p.id==='p2';}).selections.find(function(s){return s.id===10;}))).indexOf('price')")===-1);
   $("state.projects.find(function(p){return p.id==='p2';}).selections.find(function(s){return s.id===10;}).status='ordered';renderClient()");
   $("clientSignoff(10)");c=conf();
-  t('once ordered, the homeowner is sent to the builder instead of taking the OK back',c.open&&c.title==='Already ordered'&&c.ok==='Ask my builder',JSON.stringify(c));
+  t('once ordered, the homeowner is sent to the builder instead of taking the OK back',c.open&&c.title==='Already ordered'&&c.ok==='Ask builder',JSON.stringify(c));
   $("ocCancel()");
   t('Keep my OK keeps it',sel(10).approved===true);
   $("state.projects.find(function(p){return p.id==='p2';}).selections.find(function(s){return s.id===10;}).status='selected';renderClient()");
@@ -8938,7 +9090,7 @@ S('2.525.0 live-walk fixes');
   const cnt=JSON.parse($("JSON.stringify(liveProjects().map(function(p){var m=_nyByHouse().map[String(p.id)];return [(m?m.n:0),nyForHouse(p).length];}))"));
   t('every house card counts the same list its rows and briefing use',cnt.every(function(x){return x[0]===x[1];}),JSON.stringify(cnt));
   t('the book-wide list keeps every On deck row (2.545.0: the three-row cap is gone so the hero, All N and the pills agree)',$("_nyIssues(liveProjects()).filter(function(x){return x.kind==='On deck, not booked';}).length")===$("_nyOnDeck(liveProjects()).length"));
-  t('an On deck row is not signed You',$("nyWhoSince({kind:'On deck, not booked',ts:Date.now()-3600000})")===''&&$("nyWhoSince({kind:'Question',ts:Date.now()})").indexOf('Crew')===0);
+  t('an On deck row is not signed You',$("(function(){var r=needsYouItems(liveProjects()).filter(function(x){return x.title==='On deck, not booked';});return r.length>0&&r.every(function(x){return !/(^| )You( |$)/.test(x.sub);});})()")===true);
   const nb=$("(function(){var p=JSON.parse(JSON.stringify(P()));p.costs=[];p.selections=[];p.invoices=[];p.payments=[];return moneyTotHTML(p);})()");
   t('a house with no budget says No budget yet, not On budget',nb.indexOf('No budget yet')>=0&&nb.indexOf('On budget')<0&&nb.indexOf('hero-n none')>=0,nb.slice(0,200));
   t('the house budget line says No budget yet too',$("houseBudgetLine({budget:0,committed:0,spent:0,projected:0})")==='No budget yet');
@@ -9153,12 +9305,12 @@ S('2.529.0 simple draws');
   $("(function(){var p=P();p.draws=[];p.invoices=(p.invoices||[]).filter(function(v){return !(v.items||[]).some(function(i){return i.drawId;});});})()");
   $('renderBudget()');
   const bb=el('budgetBody').innerHTML;
-  t('Money shows a Draw schedule row next to Invoices',/Draw schedule/.test(bb)&&/Invoices/.test(bb)&&bb.indexOf('Draw schedule')>bb.indexOf('openInvoices()'));
+  t('Money shows a Payment stages row next to Invoices',/Payment stages/.test(bb)&&/Invoices/.test(bb)&&bb.indexOf('Payment stages')>bb.indexOf('openInvoices()'));
   t('empty row says Set up your payment stages for this house.',bb.includes('Set up your payment stages for this house.'));
   $("openDraws()");
   t('empty sheet says the same words',el('infoBody').innerHTML.includes('Set up your payment stages for this house.'));
-  t('S4: the empty Draw schedule says the line once, not twice',el('infoBody').innerHTML.split('Set up your payment stages for this house.').length-1===1);
-  t('S4: the Draw schedule has one closer, the footer Done, and no Done in the body',el('infoFoot').querySelectorAll('button').length===1&&el('infoFoot').textContent.trim()==='Done'&&![].some.call(el('infoBody').querySelectorAll('button'),function(b){return /^(Done|Got it)$/.test(b.textContent.trim());}));
+  t('S4: the empty Payment stages says the line once, not twice',el('infoBody').innerHTML.split('Set up your payment stages for this house.').length-1===1);
+  t('S4: the Payment stages has one closer, the footer Done, and no Done in the body',el('infoFoot').querySelectorAll('button').length===1&&el('infoFoot').textContent.trim()==='Done'&&![].some.call(el('infoBody').querySelectorAll('button'),function(b){return /^(Done|Got it)$/.test(b.textContent.trim());}));
   // stage math: sum of cents, no float drift, $0.01 edge
   addStage('Deposit','0.10');addStage('Foundation poured','0.20');addStage('Penny','0.01');
   const sumC=$("drawTotalC(P())");
@@ -9286,15 +9438,16 @@ S('2.529.0 simple draws');
   t('the house doc never carries draws',$("(function(){var p=P();p.draws=p.draws||[];return 'draws' in metaOf(p);})()")===false);
   // homeowner and crew screens
   const cl=clientHTML('p2','home')+clientHTML('p2','money');
-  t('the homeowner never sees the Draw schedule or a stage',!/Draw schedule|Payment stages|Not yet billed/.test(cl)&&!cl.includes('Slab poured'));
+  t('the homeowner never sees the Payment stages or a stage',!/Draw schedule|Payment stages|Not yet billed/.test(cl)&&!cl.includes('Slab poured'));
   const sh=subSiteHTML($("(Object.keys(state.projects[0].crews||{})[0])||'Ironhill Excavating'"),'p2');
-  t('a crew never sees the Draw schedule or a stage',!/Draw schedule|Payment stages|Not yet billed/.test(sh));
+  t('a crew never sees the Payment stages or a stage',!/Draw schedule|Payment stages|Not yet billed/.test(sh));
   asClient('p2');
-  t('Draw schedule helpers refuse a homeowner session',$("drawsOn(P())")===false);
+  t('Payment stages helpers refuse a homeowner session',$("drawsOn(P())")===false);
+  el('infoScrim').classList.remove('show');el('infoTitle').textContent='';el('infoBody').innerHTML='';   /* a clean slate: the builder's sheet from above must not answer for this */
   $("openDraws()");
-  t('openDraws does nothing for a homeowner',!/Draw schedule/.test(el('infoBody').innerHTML)||!el('infoScrim').classList.contains('show'));
+  t('openDraws does nothing for a homeowner',el('infoTitle').textContent===''&&el('infoBody').innerHTML===''&&!el('infoScrim').classList.contains('show'),el('infoTitle').textContent);
   asSub('Ironhill Excavating');
-  t('Draw schedule helpers refuse a crew session',$("drawsOn(P())")===false);
+  t('Payment stages helpers refuse a crew session',$("drawsOn(P())")===false);
   asBuilder();$("state.activeId='p2'");
   // the homeowner sees a sent stage only as an invoice line with its note
   $("(function(){var p=P();p.invoices=p.invoices||[];p.invoices.push({id:'inv_drawsim',no:'INV-778',title:'Slab poured',due:'On receipt',status:'sent',t:Date.now(),payments:[],total:42000,items:[{label:'Slab poured',amount:42000,amountC:4200000,drawId:'zzz',note:'Due when the slab passes inspection'}]});})()");
@@ -9312,7 +9465,7 @@ S('2.529.0 simple draws');
   t('the version is exactly the release the sim pins ('+SIM_VERSION+')',ver===SIM_VERSION,ver);
   t('the cache names match',$('SW_CACHE_EXPECTED')===SIM_CACHE&&swCacheIs(SIM_CACHE));
   const words=(SRC.match(/function drawsRender[\s\S]*?function drawNoteHint/)||[''])[0]+(SRC.match(/const DRAWS_NOT_SAVED[^\n]*/)||[''])[0];
-  t('the Draw schedule words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
+  t('the Payment stages words have no jargon',!/\b(ledger|amortiz|retainage|escrow|milestone|tranche|schedule of values|SOV|payload|collection|firestore|rules)\b/i.test(words));
   t('the app has no percent entry for stages (dollars only)',!/dwPct|percent of contract/i.test(SRC));
   t('there is no homeowner schedule toggle',!/Show my payment schedule/i.test(SRC));
 })();
@@ -9326,9 +9479,9 @@ const bsPill=()=>$("document.querySelector('.syncpill').textContent");
 const TON="window._bsT=[];window._bsOT=window.toast;window.toast=function(m){window._bsT.push(m);};true";
 const TOFF="(function(){var r=window._bsT.slice();window.toast=window._bsOT;return JSON.stringify(r);})()";
 $(`(function(){
-  window.__bsSave={mode:localStorage.getItem('plumb.mode'),projects:state.projects,session:state.session,su:state.storeUid,ac:state.activeId,
+  window.__bsSave={mode:appMode(),projects:state.projects,session:state.session,su:state.storeUid,ac:state.activeId,
     sync:{mode:Sync.mode,uid:Sync.uid,authKind:Sync.authKind,deviceId:Sync.deviceId,on:Sync.on,db:Sync.db,_shadow:Sync._shadow,_refused:Sync._refused,_onServer:Sync._onServer,_pulled:Sync._pulled,_sitesPulled:Sync._sitesPulled,_listening:Sync._listening,_held:Sync._held,_pushing:Sync._pushing,_pushAgain:Sync._pushAgain,_collGen:Sync._collGen,_notifReady:Sync._notifReady,unsub:Sync.unsub}};
-  localStorage.setItem('plumb.mode','real');
+  tabMode('real');
   Object.defineProperty(window.navigator,'onLine',{configurable:true,get:function(){return window.__bsOn!==false;}});
   window.__bsOn=true;
   window.__bs={w:[],h:{},fail:null,failCode:'permission-denied'};
@@ -9363,7 +9516,7 @@ $(`(function(){
 const base=await $("__bs.boot(['bsA','bsB'])");
 t('setup: the baseline push of both houses landed',base>0,base);
 $("window.__bsOn=false;state.activeId='bsA';P().items.push({id:2,cap:'poured wall photo',area:'Basement',crew:'',issue:false,sw:'dove',t:2,day:0,share:false,by:'Mike'});P().nextId=3;persist();true");
-t('no signal: the pill says Offline · saved here',bsPill()==='Offline · saved here',bsPill());
+t('no signal: the pill says Saved offline',bsPill()==='Saved offline',bsPill());
 t('no signal: nothing was sent',$("__bs.w.length")===0);
 t('no signal: the edit remembers its house (bsA is waiting)',$("(function(){var a=[];_syncDirty.forEach(function(x){a.push(x);});return a.indexOf('bsA')>=0;})()"));
 $("state.activeId='bsB';window.__bsOn=true;window.dispatchEvent(new window.Event('online'));true");
@@ -9389,7 +9542,7 @@ $("_syncDirty.clear();_stuckN=0;clearTimeout(_stuckTimer);state.projects.forEach
   "__bs.failCode='unavailable';__bs.fail=function(path){return path==='items/20';};state.activeId='bsA';window.dispatchEvent(new window.Event('online'));true");
 await bsSleep(1300);
 t('K4: one house\'s save fails without being refused (a lost answer): the next house still goes up',$("__bs.w.indexOf('items/21 reconnect bsB')>=0"),$("__bs.w.join()"));
-t('K4: with signal the pill says Saving…, not Offline · saved here, and the stuck guard will try again',bsPill()==='Saving…'&&$("_stuckN")===1&&!!$("_stuckTimer"),bsPill()+' '+$("_stuckN"));
+t('K4: with signal the pill says Saving…, not Saved offline, and the stuck guard will try again',bsPill()==='Saving…'&&$("_stuckN")===1&&!!$("_stuckTimer"),bsPill()+' '+$("_stuckN"));
 $("__bs.fail=null;__bs.failCode='permission-denied';true");
 await bsSleep(8600);
 t('K4: about 8 s later the stuck guard sends the house that failed, and the pill ends on Saved · live',$("__bs.w.indexOf('items/20 reconnect bsA')>=0")&&$("Sync.unsentHouses().length")===0&&bsPill()==='Saved · live',$("__bs.w.join()")+' '+bsPill());
@@ -9403,7 +9556,7 @@ t('an unsent edit: only that house is listed',JSON.stringify(bsJ("Sync.unsentHou
 await $("Sync._pushOne(P())");$("setSync('synced')");
 t('after the push lands: the pill says Saved · live',bsPill()==='Saved · live',bsPill());
 $("window.__bsOn=false;setSync('offline')");
-t('no signal: the pill says Offline · saved here',bsPill()==='Offline · saved here',bsPill());
+t('no signal: the pill says Saved offline',bsPill()==='Saved offline',bsPill());
 $("window.__bsOn=true;setSync('synced')");
 // a save the server refused says Not saved first, and is not counted twice
 $("__bs.fail=function(path){return path==='items/10';};P().items.push({id:10,cap:'refused edit',area:'Whole House',crew:'',issue:false,sw:'dove',t:4,day:0,share:false,by:'Mike'});true");
@@ -9431,7 +9584,7 @@ await bsSleep(1100);
 t('stuck guard: still unsent after a pass, it tries again later (not forever)',$("_stuckN")===1&&!!$("_stuckTimer")&&bsPill()==='Saving…',$("_stuckN")+' '+bsPill());
 $("clearTimeout(_stuckTimer);_stuckN=3;queueSync(true);true");
 await bsSleep(1100);
-t('stuck guard: after three tries it says Offline · saved here (true: the edits are on the phone)',bsPill()==='Offline · saved here'&&$("_stuckN")===0,bsPill()+' '+$("_stuckN"));
+t('stuck guard: after three tries it says Saved offline (true: the edits are on the phone)',bsPill()==='Saved offline'&&$("_stuckN")===0,bsPill()+' '+$("_stuckN"));
 $("delete Sync._pushing.bsB;clearTimeout(_stuckTimer);_stuckN=0;_syncDirty.clear();setSync('synced');true");
 t('stuck guard: a fresh edit starts the count again',(function(){$("_stuckN=2;queueSync();");return $("_stuckN")===0;})());
 await bsSleep(900);
@@ -9558,7 +9711,7 @@ $(`(function(){window.__c1={st:window.firebase&&window.firebase.storage,q:localS
   if(window.firebase)delete window.firebase.storage;   /* Storage cannot be reached: the photo waits (CloudFiles.ready is false) */
   localStorage.removeItem(CloudFiles.KEY);clearTimeout(CloudFiles._retryT);return true;})()`);
 $("window.__bsOn=false;state.activeId='bsA';P().items.push({id:30,cap:'damage at sill',photoId:'phC1',area:'Basement',crew:'',issue:true,sw:'dove',t:30,day:0,share:true,by:'Mike'});P().nextId=31;CloudFiles.queue('photos','bsA','phC1');persist();true");
-t('C1 setup: no signal, the note and its photo wait on the phone',bsPill()==='Offline · saved here'&&$("CloudFiles._q().length")===1,bsPill()+' '+$("localStorage.getItem(CloudFiles.KEY)"));
+t('C1 setup: no signal, the note and its photo wait on the phone',bsPill()==='Saved offline'&&$("CloudFiles._q().length")===1,bsPill()+' '+$("localStorage.getItem(CloudFiles.KEY)"));
 $("window.__bsOn=true;window.dispatchEvent(new window.Event('online'));true");
 await bsSleep(1300);
 t('C1 setup: signal back, the note text went up, no house is unsent, and the photo is still waiting',$("__bs.w.indexOf('items/30 damage at sill')>=0")&&$("Sync.unsentHouses().length")===0&&$("CloudFiles._q().filter(function(e){return e.id==='phC1'&&!e.done&&!e.failed;}).length")===1,$("__bs.w.join()")+' '+$("localStorage.getItem(CloudFiles.KEY)"));
@@ -9847,7 +10000,7 @@ S('bad-signal');
 await bsSleep(900);
 $(`(function(){clearTimeout(_stuckTimer);_stuckN=0;_syncDirty.clear();delete window.navigator.onLine;window.__bsOn=undefined;
   var s=window.__bsSave;state.projects=s.projects;state.session=s.session;state.storeUid=s.su;state.activeId=s.ac;Object.assign(Sync,s.sync);
-  if(s.mode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',s.mode);
+  tabMode(s.mode);
   try{setSync('local');}catch(e){}return true;})()`);
 }
 
@@ -10574,7 +10727,7 @@ await (async function(){
   /* 3. contract total */
   $("P().draws=[{id:'a',order:1,title:'Slab',amountC:4200000,status:'open'}]");
   $("openDraws()");
-  t('contract: the builder sees the optional field on the Draw schedule',el('drawRoot').innerHTML.includes('House contract (optional)')&&!!el('dwContract'));
+  t('contract: the builder sees the optional field on the Payment stages',el('drawRoot').innerHTML.includes('House contract (optional)')&&!!el('dwContract'));
   setVal('dwContract','450,000');$("drawContractSave()");
   t('contract: saving writes integer cents',$("P().contractC")===45000000&&say()==='Contract total saved');
   t('contract: the comparison line appears with the existing words',$("drawCompareLine(P())")==='Contract $450,000.00 · $408,000.00 not yet in a stage'&&el('drawRoot').innerHTML.includes('Contract $450,000.00 · $408,000.00 not yet in a stage'));
@@ -10588,13 +10741,13 @@ await (async function(){
   $("closeInfo()");
   $("P().contractC=1234500");
   asClient('pl1');
-  t('contract: a homeowner never gets the field or the Draw schedule',$("drawsOn(P())")===false&&!/House contract|Draw schedule/.test(clientHTML('pl1','home')+clientHTML('pl1','money')));
+  t('contract: a homeowner never gets the field or the Payment stages',$("drawsOn(P())")===false&&!/House contract|Draw schedule|Payment stages/.test(clientHTML('pl1','home')+clientHTML('pl1','money')));
   $("drawContractSave()");t('contract: a homeowner session cannot change it',$("P().contractC")===1234500);
   asSub($("(Object.keys(state.projects[0].crews||{})[0])||'Ironhill Excavating'"));
   t('contract: a crew session cannot change it or see it',$("drawsOn(P())")===false&&(function(){$("drawContractSave()");return $("P().contractC")===1234500;})());
   asBuilder();
   $("(function(){var g=canGate;window.__pg=g;canGate=function(k){return k==='moneyCo'?false:g(k);};})()");
-  t('contract: Team with Money off has no Draw schedule',$("drawsOn(P())")===false);
+  t('contract: Team with Money off has no Payment stages',$("drawsOn(P())")===false);
   $("canGate=window.__pg");
   $("delete P().contractC");
 
@@ -11258,7 +11411,7 @@ await (async function(){
   $4('__F.offline();true');
   await entry('offline: footing poured');
   const pOff=pill();
-  t('offline: the note stays on the phone and the pill says so (Offline · saved here)',/Offline/.test(pOff)&&srvItem('offline: footing poured').length===0,pOff);
+  t('offline: the note stays on the phone and the pill says so (Saved offline)',/Saved offline/.test(pOff)&&srvItem('offline: footing poured').length===0,pOff);
   $4("__F.online();window.dispatchEvent(new Event('online'));true");await sleep(900);await settle();
   t('back online: the note reaches the server once, and the pill says Saved · live',srvItem('offline: footing poured').length===1&&/Saved/.test(pill()),pill()+' '+JSON.stringify(srvItem('offline: footing poured').map(x=>x.k)));
   const nBefore=Object.keys(srvItems()).length;
@@ -12085,7 +12238,7 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
       &&q.TARGETS.every(T=>T.floor===44?q.TIGHT_GRIDS.indexOf(T.name)>=0:T.floor===undefined)
       &&q.TIGHT_GRIDS.every(n=>q.TARGETS.some(T=>T.name===n&&T.floor===44))
       &&q.TARGETS.filter(T=>/Hide|calendar|Void payment|Example bar|house desk|booking rows|cost chips/.test(T.name)).every(T=>T.floor===undefined)
-      &&['the house desk: Back and the house name','the house desk: the switch-house tip, Got it','the house progress page: the booking rows','the desktop book: Open calendar','the desktop Money: the cost chips'].every(n=>q.TARGETS.some(T=>T.name===n)),err);
+      &&['the house desk: the one Back button','the house desk: the switch-house tip, Got it','the house progress page: the booking rows','the desktop book: Open calendar','the desktop Money: the cost chips'].every(n=>q.TARGETS.some(T=>T.name===n)),err);
   }
   t('run 5 · the sign-in messages use the dash the rest of the app uses, not a hyphen between words',!/Tap it to confirm - check|work - without it|New link sent - check|Email confirmed - thank/.test(SRC));
 }
@@ -12350,18 +12503,18 @@ await (async function(){
    t('#422 N3: with a signal and nothing to say the chip is not drawn (hidden, no On this device)',chip.quiet.hdrQuiet===true&&chip.quiet.ovHidden===true&&!/On this device/.test(JSON.stringify(chip)),JSON.stringify(chip.quiet));
    t('#422 N3: with no signal the chip shows and says Saved offline, then goes quiet again with signal',chip.off.hdrQuiet===false&&chip.off.hdr==='Saved offline'&&chip.off.ovHidden===false&&chip.off.ov==='Saved offline'&&chip.back.hdrQuiet===true&&chip.back.ovHidden===true,JSON.stringify(chip));
    /* second pass: N3 is "unless offline or not synced". A signed-in builder whose sync is off has unsent work even with a signal, and the chip follows the signal by itself (Example included). */
-   const chip2=J(`(function(){var o={},keepMode=localStorage.getItem('plumb.mode'),ses=state.session,was=syncStatus,on=Sync.on,lost=Sync.lost,init=Sync.init;
+   const chip2=J(`(function(){var o={},keepMode=appMode(),ses=state.session,was=syncStatus,on=Sync.on,lost=Sync.lost,init=Sync.init;
      var set=function(v){Object.defineProperty(navigator,'onLine',{get:function(){return v;},configurable:true});};
      var st=function(){var h=document.getElementById('hdrSync'),v=document.getElementById('ovSync');return {hdr:h.textContent,shown:!h.classList.contains('quiet')&&!v.hidden};};
      try{Sync.on=false;Sync.lost=false;Sync.init=function(){return false;};
        set(true);setSync('local');o.start=st();set(false);window.dispatchEvent(new Event('offline'));o.dropped=st();set(true);window.dispatchEvent(new Event('online'));o.back=st();
-       localStorage.setItem('plumb.mode','real');state.session={role:'builder',name:'You',auth:{uid:'u422'}};setSync('local');o.unsynced=st();
+       tabMode('real');state.session={role:'builder',name:'You',auth:{uid:'u422'}};setSync('local');o.unsynced=st();
        state.session={role:'builder',name:'You'};setSync('local');o.noAccount=st();}
-     finally{if(keepMode===null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',keepMode);state.session=ses;Sync.on=on;Sync.lost=lost;Sync.init=init;delete navigator.onLine;setSync(was);}
+     finally{tabMode(keepMode);state.session=ses;Sync.on=on;Sync.lost=lost;Sync.init=init;delete navigator.onLine;setSync(was);}
      return o;})()`);
    t('#422 N3: the chip appears the moment the signal drops and goes away when it returns, with no tap (Example included)',chip2.start.shown===false&&chip2.dropped.shown===true&&chip2.dropped.hdr==='Saved offline'&&chip2.back.shown===false,JSON.stringify(chip2));
    t('#422 N3: a signed-in builder whose work is not syncing still sees Saved offline, even with a signal; no account to sync to stays quiet',chip2.unsynced.shown===true&&chip2.unsynced.hdr==='Saved offline'&&chip2.noAccount.shown===false,JSON.stringify(chip2));
-   t('#422 N3: the other chip words are untouched',/'Offline · saved here'/.test(SRC)&&/'Saved · live'/.test(SRC)&&/'Sign in again'/.test(SRC)&&/NOT_SAVED_PILL='Not saved'/.test(SRC));
+   t('#422 N3: the other chip words are untouched',SRC.indexOf("s==='offline'?SAVED_OFFLINE_PILL:")>=0&&/'Saved · live'/.test(SRC)&&/'Sign in again'/.test(SRC)&&/NOT_SAVED_PILL='Not saved'/.test(SRC));
    t('#422 N4: the jargon is plain words',$("QB_ENV_SANDBOX")==='Test company'&&$("QB_SANDBOX_SUB")==='Goes to your QuickBooks test company, not your real books.'&&SRC.indexOf("toast('Notifications aren\\u2019t on for this phone yet. Tap Turn on, then try again.')")>=0&&SRC.indexOf("'This phone couldn\\u2019t receive a test alert. Tap Turn on and try again.'")>=0&&SRC.indexOf('Homeowner links and templates are for your real houses. Leave the example build to set them up.')>=0);
    const P_SRC=packetSource();
    t('#422 N5: the crew line is To be confirmed, in ink, never Awaiting builder in clay italics (plumb.html and p.html)',/To be confirmed: \$\{_mB\.map/.test(SRC)&&SRC.indexOf('Awaiting builder')<0&&/class="v gap">(?:To be confirmed|'\+T\("To be confirmed"\)\+')<\/span>/.test(P_SRC)&&/class="v gap">To be confirmed<\/span>/.test(SRC)&&!/awaiting '\+esc\(r\.gap\)/.test(P_SRC+SRC)&&/\.spec-kv \.gap\{color:var\(--ink-2\)\}/.test(P_SRC)&&/\.sro-miss\{[^}]*color:var\(--ink-2\)/.test(SRC));}
@@ -12454,7 +12607,7 @@ await (async function(){
   await phone('pat','uB2',B2);   /* the second phone holds every field before anything is cleared */
   const b2had=J(`(function(){var p=${P5};return !!p&&p.contractC===45000000&&p.billingOwner==='Pat'&&!!p.schedule.framing&&!!p.stageOrder;})()`);
   await phone('dean','uB',BU);
-  /* contract total: Money > Draw schedule > House contract (optional), emptied, Save contract total */
+  /* contract total: Money > Payment stages > House contract (optional), emptied, Save contract total */
   $5(`(function(){openDraws();document.getElementById('dwContract').value='';drawContractSave();return true;})()`);await sleep(700);await settle();
   let m=srvMeta();
   t('contract total cleared: the site-private write (replaced whole, not merged) carries no contractC, and no house write names it (issue 283)',privW().length>0&&privW().every(x=>!x.merge&&!('contractC' in (x.data.data||{})))&&houseW().every(x=>!('contractC' in ((x.data||{}).meta||{}))),JSON.stringify(privW().map(x=>[x.merge,(x.data.data||{}).contractC])));
@@ -13712,7 +13865,7 @@ await (async function(){
     await done(A);await wait(2150);
     t(name+': once the form is saved or closed, it reloads once',A.reloads()===1,'reloads '+A.reloads());A.close();};
   const crewOnly=async A=>{A.$('openBk();true');await wait(30);A.tap('#bkSubBtn');A.tap('#ssList .ss-opt[data-val="Oak Plumbing"]');await wait(20);};
-  job(()=>holds('Schedule a crew, only a crew picked, then Done without saving','builder',crewOnly,async A=>A.tap('#bkScrim .sheet-foot .btn-secondary'),{kept:"document.getElementById('bkSub').value==='Oak Plumbing'&&document.getElementById('bkScrim').classList.contains('show')"}));
+  job(()=>holds('Schedule a crew, only a crew picked, then Cancel without saving','builder',crewOnly,async A=>A.tap('#bkScrim .sheet-foot .btn-secondary'),{kept:"document.getElementById('bkSub').value==='Oak Plumbing'&&document.getElementById('bkScrim').classList.contains('show')"}));
   job(()=>holds('Schedule a crew, only a crew picked, then the dates and Save','builder',crewOnly,async A=>{A.tap('#bkRangeBtn');A.tap('#bkCalMount [onclick*="bkPickDay"]');A.tap('#bkCalMount .gp-cal-acts [onclick="bkCalDone()"]');A.tap('#bkSave');await wait(20);
       if(A.$("document.getElementById('confirmScrim').classList.contains('show')"))A.tap('#confirmScrim .b-go');
       await wait(20);t('the booking was saved with that crew',A.$("P().bookings.some(function(b){return b.subName==='Oak Plumbing';})"),A.$('JSON.stringify(P().bookings)'));},{kept:"document.getElementById('bkSub').value==='Oak Plumbing'"}));
@@ -14724,7 +14877,7 @@ await (async function(){
     t('#461 link: Sent back shows the builder’s reason as text, never as page code',/Sent back\. Still drips <b>/.test(cell(x,'2'))&&/Still left\. Snake it/.test(cell(x,'4')));
     t('#461 link: every open item has I finished this; one the builder has already says Sent',['1','2','4','5','6','7'].every(i=>/I finished this/.test(cell(x,i)))&&/Sent\. Your builder checks it next/.test(cell(x,'3'))&&!/I finished this/.test(cell(x,'3')));
     const a=x.d.getElementById('gpText');
-    t('#461 link: Text builder opens a text to the number under Getting in, ready to write',/^sms:2485550100\?&body=/.test(a.getAttribute('href'))&&/9%20Birch%20Ct/.test(a.getAttribute('href'))&&a.textContent==='Text builder',a.getAttribute('href'));
+    t('#461 link: Text Dean opens a text to the number under Getting in, ready to write',/^sms:2485550100\?&body=/.test(a.getAttribute('href'))&&/9%20Birch%20Ct/.test(a.getAttribute('href'))&&a.textContent==='Text Dean',a.getAttribute('href')+' '+a.textContent);
     t('#461 link: a list after the dates have passed no longer asks if the dates work',!/These dates work|Suggest different dates/.test(txt(x)));
     say(x,'1','Luis','Recaulked it');
     x.S.h({exists:true,data:()=>Object.assign(JSON.parse(JSON.stringify(x.S.doc)),{docs:['New.pdf']})});
@@ -14775,9 +14928,9 @@ await (async function(){
     const x=await open('pl4',{es:1});const hrefEn=x.d.getElementById('gpText').getAttribute('href');
     t('#466 language: English is the default, a two button EN / ES pill sits in the top row, and nothing is saved until it is tapped',x.d.querySelectorAll('.brand .lang button').length===2&&pillOn(x)==='EN'&&x.d.documentElement.lang==='en'&&x.w.localStorage.getItem('plumbGuestLang')===null&&/I finished this/.test(cell(x,'1'))&&!x.d.querySelector('script[src="p-es.js"]'));
     await lang(x,'es');
-    t('#466 language: tapping ES says every label in Spanish: I finished this, Text builder, Your open items, Sent',pillOn(x)==='ES'&&x.d.documentElement.lang==='es'&&['1','2','4','5','6','7'].every(i=>/Ya terminé esto/.test(cell(x,i)))&&x.d.getElementById('gpText').textContent==='Enviar texto al constructor'&&/Sus pendientes abiertos/.test(txt(x))&&/Enviado\. Su constructor lo revisa después/.test(cell(x,'3'))&&!/I finished this|Text builder|Your open items|Your builder checks/.test(txt(x)),txt(x).slice(0,300));
+    t('#466 language: tapping ES says every label in Spanish: I finished this, Text Dean, Your open items, Sent',pillOn(x)==='ES'&&x.d.documentElement.lang==='es'&&['1','2','4','5','6','7'].every(i=>/Ya terminé esto/.test(cell(x,i)))&&x.d.getElementById('gpText').textContent==='Enviar texto a Dean'&&/Sus pendientes abiertos/.test(txt(x))&&/Enviado\. Su constructor lo revisa después/.test(cell(x,'3'))&&!/I finished this|Text Dean|Text builder|Your open items|Your builder checks/.test(txt(x)),txt(x).slice(0,300));
     t('#466 language: the builder’s own words stay as typed (title, room, Done when, the sent-back reason)',/Caulk the tub/.test(cell(x,'1'))&&/Primary Bath/.test(cell(x,'1'))&&/Listo cuando: No gaps/.test(cell(x,'1'))&&/Tighten the valve/.test(cell(x,'2'))&&/Devuelto\. Still drips <b>/.test(cell(x,'2'))&&/Aún pendiente\. Snake it/.test(cell(x,'4'))&&/9 Birch Ct/.test(txt(x))&&/Dean Walsh/.test(txt(x)),cell(x,'2'));
-    t('#466 language: the choice is kept on this phone, and Text builder opens the very same text in both languages',x.w.localStorage.getItem('plumbGuestLang')==='es'&&x.d.getElementById('gpText').getAttribute('href')===hrefEn&&/^sms:2485550100\?&body=/.test(hrefEn));
+    t('#466 language: the choice is kept on this phone, and Text Dean opens the very same text in both languages',x.w.localStorage.getItem('plumbGuestLang')==='es'&&x.d.getElementById('gpText').getAttribute('href')===hrefEn&&/^sms:2485550100\?&body=/.test(hrefEn));
     say(x,'1','Luis','Recaulked it');
     t('#466 language: the finished form is in Spanish, with the Add a photo button and the builder named',/Su nombre/.test(cell(x,'1'))&&/Nota \(opcional\)/.test(cell(x,'1'))&&/Agregar una foto/.test(cell(x,'1'))&&/Una foto ayuda a su constructor/.test(cell(x,'1'))&&/Enviar a Dean Walsh/.test(cell(x,'1')),cell(x,'1'));
     x.w.gpDonePic('1',{files:[{}]});await sleep(30);
@@ -14969,11 +15122,11 @@ await (async function(){
   const J=c=>JSON.parse($("JSON.stringify("+c+")"));
   const POOL=[].concat(...J('BUYER_POOL'));
   const madeUp=x=>POOL.filter(n=>String(typeof x==='string'?x:JSON.stringify(x)).indexOf(n)>=0);
-  $("window.__ra={sess:state.session,mode:localStorage.getItem('plumb.mode'),live:localStorage.getItem('plumb.liveAuth'),uid:Sync.uid,on:Sync.on,sm:Sync.mode,ready:Sync.ready,rows:SELOK._rows,unsub:SELOK._unsub,err:SELOK._err,sg:siteRoleFor,act:state.activeId,st:JSON.stringify(state)};true");
+  $("window.__ra={sess:state.session,mode:appMode(),live:localStorage.getItem('plumb.liveAuth'),uid:Sync.uid,on:Sync.on,sm:Sync.mode,ready:Sync.ready,rows:SELOK._rows,unsub:SELOK._unsub,err:SELOK._err,sg:siteRoleFor,act:state.activeId,st:JSON.stringify(state)};true");
   const T=Date.UTC(2026,10,3,17,0,0);   /* Nov 3 2026, midday in Michigan */
   const OLD=J('BUYER_POOL[4]');
   /* one stored real house, opened the way a phone opens it: written to the phone's store, then load() */
-  const open=(house,sess)=>{$(`(function(){localStorage.setItem('plumb.mode','real');localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uRA'}));
+  const open=(house,sess)=>{$(`(function(){tabMode('real');localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uRA'}));
     localStorage.setItem(storeKey(),JSON.stringify({projects:[${JSON.stringify(house)}],activeId:'ra1',session:${JSON.stringify(sess)}}));load();return true;})()`);};
   const B={role:'builder',name:'Pat Builder',auth:{uid:'uRA'}},H={role:'client',name:'Amy Hart',site:'ra1',auth:{uid:'uRA'}},C={role:'subs',name:'Sim Crew',auth:{uid:'uRA'}};
   const house=(over)=>Object.assign({id:'ra1',name:'Real house',street:'12 Real St',city:'Berkley',members:{},items:[],selections:[
@@ -15030,7 +15183,7 @@ await (async function(){
   t('and the builder reads that name, today',s.rows.By==='Amy Hart'&&s.rows.Approved==='Today',JSON.stringify(s));
 
   /* put the page back */
-  $(`(function(){const o=__ra;localStorage.removeItem(storeKey());if(o.mode==null)localStorage.removeItem('plumb.mode');else localStorage.setItem('plumb.mode',o.mode);if(o.live==null)localStorage.removeItem('plumb.liveAuth');else localStorage.setItem('plumb.liveAuth',o.live);
+  $(`(function(){const o=__ra;localStorage.removeItem(storeKey());tabMode(o.mode);if(o.live==null)localStorage.removeItem('plumb.liveAuth');else localStorage.setItem('plumb.liveAuth',o.live);
     Object.assign(Sync,{uid:o.uid,on:o.on,mode:o.sm,ready:o.ready,db:null});SELOK._rows=o.rows;SELOK._unsub=o.unsub;SELOK._err=o.err;state=JSON.parse(o.st);return true;})()`);
 
   /* 4. Example houses keep their made-up couple and dates */
@@ -15077,7 +15230,7 @@ await (async function(){
   let day=0;   /* each opening is on a later day */
   /* open the app on a phone (a phone opened before keeps its houses and its saved company), 1.2 s later the company part starts, as Sync.init does */
   const open=async(sv,who,o)=>{const w=clock.boot({start:Date.parse('2031-03-02T08:00:00Z')+(day++)*864e5+day*1000});await clock.run(w,1500);const $p=c=>w.$eval(c);const was=sv.phones[who.key];
-    w.localStorage.setItem('plumb.mode','real');if(was)Object.keys(was.ls).forEach(k=>w.localStorage.setItem(k,was.ls[k]));
+    w.$eval("tabMode('real')");if(was)Object.keys(was.ls).forEach(k=>w.localStorage.setItem(k,was.ls[k]));
     $p(NET);$p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};true");
     w.__F.srv=sv.srv;w.__F.orgs=sv.orgs;w.__F.inv=sv.inv;w.__F.made=MADE;$p(ORGS);if(was)w.__F.phones[who.key]=was.kept;if(o&&o.off)w.__F.net=false;
     $p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)})`);
@@ -15386,7 +15539,7 @@ await (async function(){
   /* o.offline: the phone opens with no signal (__F.online() brings it back); o.first: app code run right after the app opens */
   const open=async(sv,who,o)=>{Object.keys(sv.srv).forEach(k=>{sv.srv[k]=byName(sv.srv[k]);});Object.keys(sv.packets).forEach(k=>{sv.packets[k]=byName(sv.packets[k]);});
     const w=clock.boot({start:T0+(day++)*60000});await clock.run(w,1500);const $p=c=>w.$eval(c);const was=sv.phones[who.key];
-    w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:who.uid}));
+    w.$eval("tabMode('real')");w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:who.uid}));
     $p(NET);w.__F.srv=sv.srv;w.__F.packets=sv.packets;$p(PACKETS);
     Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>w.__F.os!==undefined?!!w.__F.os:!!w.__F.net});
     $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};true");
@@ -15568,8 +15721,8 @@ await (async function(){
     t('with signal the answer goes at once',qs(sv)[0][1]==='Gas'&&a.J('__toasts').join()==='Answered '+CREW+' at 9 Birch Ct'&&/Update/.test(a.$("document.getElementById('nyAskGo').textContent")),JSON.stringify([qs(sv),a.J('__toasts')]));
     t('the answer sheet stays open on it, and Decisions has the line that opens it again',a.$("document.getElementById('nyAskScrim').classList.contains('show')")===true&&a.J('state.pkLog.filter(function(x){return x.kind==="answer"&&x.bid==="b1"&&x.qi===0;})').length===1,JSON.stringify(a.J('state.pkLog')));
     /* the Example has no server to wait for */
-    t('in the Example an answer is said and kept at once',a.J(`(function(){var was=state,m=localStorage.getItem('plumb.mode');localStorage.setItem('plumb.mode','demo');state=sampleState();state.session={role:'builder',name:'You'};var p=state.projects.find(function(x){return (x.bookings||[]).some(function(b){return b.pkQOpen;});}),b=p.bookings.find(function(b){return b.pkQOpen;});
-      __toasts.length=0;nyOpenAsk(p.id,b.id,0);document.getElementById('nyAskText').value='Yes, it is locked';nyAskSend();var r=[b.pkQs[0].a,b.pkQOpen,(state.pkAns||[]).length,__toasts.join()];state=was;localStorage.setItem('plumb.mode',m);return r;})()`).slice(0,3).join('|')==='Yes, it is locked|0|0');
+    t('in the Example an answer is said and kept at once',a.J(`(function(){var was=state,m=appMode();tabMode('demo');state=sampleState();state.session={role:'builder',name:'You'};var p=state.projects.find(function(x){return (x.bookings||[]).some(function(b){return b.pkQOpen;});}),b=p.bookings.find(function(b){return b.pkQOpen;});
+      __toasts.length=0;nyOpenAsk(p.id,b.id,0);document.getElementById('nyAskText').value='Yes, it is locked';nyAskSend();var r=[b.pkQs[0].a,b.pkQOpen,(state.pkAns||[]).length,__toasts.join()];state=was;tabMode(m);return r;})()`).slice(0,3).join('|')==='Yes, it is locked|0|0');
     typed['the answer sheet'](a,'Gas, 1 inch');await a.run(1000);
     t('and Update changes it',qs(sv)[0][1]==='Gas, 1 inch'&&a.J('(state.projects[0].items||[]).length')===0,JSON.stringify(qs(sv)));a.close();
     /* a phone with no room left cannot promise it is saved */
@@ -15740,7 +15893,7 @@ await (async function(){
   /* open the app: the house list and the sync notes come only from this phone's own storage */
   const open=async(sv,who)=>{const w=clock.boot({start:T0+(day++)*60000});await clock.run(w,1500);const $p=c=>w.$eval(c);
     const ls=sv.ls[who.key]||{};Object.keys(ls).forEach(k=>w.localStorage.setItem(k,ls[k]));
-    w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:who.uid}));
+    w.$eval("tabMode('real')");w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:who.uid}));
     $p(NET);w.__F.srv=sv.srv;
     Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>!!w.__F.net});
     $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};true");
@@ -16024,7 +16177,7 @@ await (async function(){
   const day=n=>$('_gpISO(Date.now()+'+n+'*864e5)');
   Object.defineProperty(w,'innerWidth',{value:390,configurable:true});   /* a phone: Coming up is on the book itself */
   /* what the book shows, without the one-time rise-in the cards get as the screen opens */
-  const book=()=>['ovSortRow','ovToday','ovWeek','ovCards','ovCapture','ovFieldHdr'].map(id=>el(id).outerHTML).join('\n')
+  const book=()=>['ovSortRow','ovToday','ovWeek','ovCards','ovSoon','ovCapture','ovFieldHdr'].map(id=>el(id).outerHTML).join('\n')
     .replace(/ enter(?=[ "])/g,'').replace(/ style="animation-delay:[^"]*"/g,'')
     +['.ov-builds-hd','.ov-houses-tools','#ovSearch'].map(q=>q+':'+D.querySelector(q).style.display).join();
   const after=async(name,save,saved)=>{
@@ -16062,10 +16215,10 @@ await (async function(){
   const bk="(state.projects.find(function(x){return x.id==='"+h1+"';}).bookings||[])[0]";
   const bookIt=n=>{setVal('bkStart',day(n));setVal('bkEnd',day(n));$('bkSave()');for(let i=0;i<3&&shown('confirmScrim');i++)$('ocConfirm()');};
   await after('add a booking',()=>{$('openBk(null,Date.now()+864e5)');setVal('bkSite',h1);$("bkFillSubs('"+h1+"')");setVal('bkSub','Ace Drywall');bookIt(1);},"!!"+bk);
-  t('Coming up shows the new booking',/Coming up[\s\S]*tomorrow/.test(el('ovToday').textContent),el('ovToday').textContent.slice(0,300));
+  t('Coming up shows the new booking',/Coming up[\s\S]*tomorrow/.test(el('ovSoon').textContent),el('ovSoon').textContent.slice(0,300));
   await new Promise(r=>setTimeout(r,500));$("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");
   await after('move a booking to a new date',()=>{$("openBk('"+h1+"|'+"+bk+".id)");bookIt(5);},"dayStart("+bk+".start)===dayStart(Date.now()+5*864e5)");
-  t('Coming up no longer says tomorrow after the date moved',!/tomorrow/.test((el('ovToday').querySelector('.ov-coming')||{}).textContent||''),el('ovToday').textContent.slice(0,300));
+  t('Coming up no longer says tomorrow after the date moved',!/tomorrow/.test((el('ovSoon').querySelector('.ov-coming')||{}).textContent||'')&&!!el('ovSoon').querySelector('.ov-coming'),el('ovSoon').textContent.slice(0,300));
 
   await after('add a Field Note',async()=>{$("Data.setActive('"+h1+"');openFieldNote();_fieldKind='leak';true");setVal('caption','Drip under the sink');await $('save()');},"state.projects.find(function(x){return x.id==='"+h1+"';}).items.length===1");
   await new Promise(r=>setTimeout(r,500));$("[].slice.call(document.querySelectorAll('.pmodal-scrim.show')).forEach(function(x){x.classList.remove('show');});true");
@@ -16560,6 +16713,93 @@ await (async function(){
   t('no page threw on the invite',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
 })();
 
+/* #704 Win 6 part 2: a homeowner who opens the invite link sees who invited them, the house and one way to join. What shows is read
+   as a list of every control on the page, so a builder control added later fails here until it is kept off the homeowner page. */
+S('a homeowner invite link opens a join page');
+await (async function(){
+  const CODE='PB-JOINPAGE23';
+  const arrive=async(q)=>{
+    const w=await new Promise(res=>{
+      const dom=new JSDOM(SRC,{runScripts:'dangerously',url:'https://sim.test/app/'+q,pretendToBeVisual:true,
+        beforeParse(w){
+          w.indexedDB={open:()=>{throw new Error('no photo store in the sim');}};
+          w.matchMedia=x=>({matches:/coarse/.test(x),addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});   /* a phone, so the invite bar may show */
+          w.navigator.serviceWorker={register:()=>Promise.resolve({}),getRegistration:()=>Promise.resolve(null),addEventListener(){}};
+          w.scrollTo=()=>{};w.Element.prototype.scrollIntoView=()=>{};
+          w.__thrown=[];w.addEventListener('error',e=>{w.__thrown.push(String(e.message||e.error));});
+        }});
+      setTimeout(()=>res(dom.window),900);
+    });
+    /* the cloud: one homeowner invite with its preview, and one email that already has an account */
+    w.eval("window.__made=[];window.__in=[];window.__claims=[];"
+     +"window.__db={collection:function(n){return {doc:function(id){return {id:id,"
+     +"get:function(){var pv=n==='invitePreviews'&&id==='"+CODE+"',iv=n==='invites'&&id==='"+CODE+"';return Promise.resolve({exists:pv||iv,data:function(){return pv?{builder:'Walt Brenner',street:'14 Birch Hollow Rd'}:iv?{code:id,role:'client',siteId:'s704'}:undefined;}});},"
+     +"set:function(){return Promise.resolve();},collection:function(){return {doc:function(uid){return {uid:uid,get:function(){return Promise.resolve({exists:false});},set:function(){return Promise.resolve();}};}};}};}};},"
+     +"batch:function(){return {update:function(){},set:function(r,v){window.__claims.push(r.uid+' '+v.email);},commit:function(){return Promise.resolve();}};}};"
+     +"window.__user=null;window.__as=function(uid,email){window.__user={uid:uid,email:email,emailVerified:true,displayName:'',updateProfile:function(){return Promise.resolve();},sendEmailVerification:function(){return Promise.resolve();}};return Promise.resolve({user:window.__user});};"
+     +"window.firebase={apps:[{}],initializeApp:function(){},firestore:function(){return window.__db;},auth:function(){return {get currentUser(){return window.__user;},signOut:function(){window.__user=null;return Promise.resolve();},"
+     +"createUserWithEmailAndPassword:function(e){window.__made.push(e);if(e==='has@account.test')return Promise.reject({code:'auth/email-already-in-use'});return window.__as('u-new',e);},"
+     +"signInWithEmailAndPassword:function(e){window.__in.push(e);return window.__as('u-has',e);}};}};");
+    w.$eval("Sync.init=function(){};Sync.db=window.__db;true");
+    await new Promise(r=>setTimeout(r,900));   /* the bar slides in after 0.7 s, the preview is read every 0.2 s until the cloud is up */
+    return w;
+  };
+  const by=(w,id)=>w.document.getElementById(id);
+  const seen=(w,e)=>{for(;e&&e.nodeType===1;e=e.parentElement)if(e.hidden||w.getComputedStyle(e).display==='none')return false;return true;};
+  /* every control a person can use on the first screen, the invite bar included, in order */
+  const controls=w=>[...w.document.querySelectorAll('#login button,#login a,#login input,#login select'),...(by(w,'invBar').classList.contains('show')?w.document.querySelectorAll('#invBar button'):[])]
+    .filter(e=>seen(w,e)).map(e=>(e.placeholder||e.id==='laRole'&&'Your role'||e.textContent).trim()).join(' | ');
+  /* the words on the page, the parts put away left out */
+  const words=w=>{const out=[];(function walk(n){for(const c of n.childNodes){if(c.nodeType===3){const x=c.textContent.replace(/\s+/g,' ').trim();if(x)out.push(x);}else if(c.nodeType===1&&!/^(svg|script|style)$/i.test(c.tagName)&&!c.hidden&&w.getComputedStyle(c).display!=='none')walk(c);}})(w.document.querySelector('#login .login-controls'));return out.join(' ');};
+  const fill=(w,o)=>Object.keys(o).forEach(k=>{by(w,k).value=o[k];});
+  const go=async(w)=>{by(w,'laGo').click();await new Promise(r=>setTimeout(r,150));};
+  const NEW='Your name | Email | Password | Terms of Service | Privacy Policy | Agree and create account';
+  const HAS='Email | Password | Terms of Service | Privacy Policy | Sign in | Create account | Forgot password';
+
+  const w=await arrive('?invite='+CODE+'&r=client');
+  let got=controls(w);
+  t('#704 the page names the builder and the house',words(w).indexOf('Walt Brenner invited you to 14 Birch Hollow Rd.')===0,words(w).slice(0,120));
+  t('#704 the homeowner has a name, an email, a password and one button, and nothing meant for builders',got===NEW,got);
+  t('#704 no invite bar with more buttons slides over it',!by(w,'invBar').classList.contains('show'));
+  t('#704 no builder words or invite code words are left on the page',!/Your company|Your houses stay private|crews join|invite code|Zoom|example/i.test(words(w)),words(w).slice(0,200));
+  fill(w,{laName:'Jane Howe',laEmail:'jane@home.test',laPass:'longenough'});
+  await go(w);
+  t('#704 the one button makes the account and joins the house as the homeowner',w.__made.join()==='jane@home.test'&&w.__claims.join()==='u-new jane@home.test'&&w.$eval("state.session&&state.session.role+' '+state.session.site")==='client s704'&&by(w,'login').classList.contains('hide'),
+    JSON.stringify({made:w.__made,claims:w.__claims,err:by(w,'laErr').textContent}));
+  w.$eval('Data.setSession(null);laSaveProfile(null);showSplash();true');
+  t('#704 once joined, signing out shows the ordinary sign-in screen again',/Your company/.test(words(w))&&/ \| More/.test(controls(w)),controls(w));
+  t('#704 no page threw on the join page',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+
+  /* a homeowner who already has an account: the same page and the same button take them in, with no dead end */
+  const h=await arrive('?invite='+CODE+'&r=client');
+  fill(h,{laName:'Jane Howe',laEmail:'has@account.test',laPass:'longenough'});
+  await go(h);
+  got=controls(h);
+  t('#704 an email that already has an account turns the same button into Sign in, and says why',got===HAS&&by(h,'laErr').textContent==='That email already has an account — sign in instead.'&&seen(h,by(h,'laErr')),got+' / '+by(h,'laErr').textContent);
+  t('#704 and the page still names the builder and the house',words(h).indexOf('Walt Brenner invited you to 14 Birch Hollow Rd.')===0,words(h).slice(0,120));
+  await go(h);
+  t('#704 the second tap signs them in and joins the house',h.__in.join()==='has@account.test'&&h.__claims.join()==='u-has has@account.test'&&h.$eval("state.session&&state.session.role+' '+state.session.site")==='client s704',JSON.stringify({in:h.__in,claims:h.__claims,err:by(h,'laErr').textContent}));
+  h.close();
+
+  /* an old or canceled code, or no signal: no builder or house to name, and still nothing for builders */
+  const n=await arrive('?invite=PB-NOPREVIEW2&r=client');
+  t('#704 with no builder or house to show, the page says it is an invite to a house',words(n).indexOf('You have been invited to a house')===0&&controls(n)===NEW,words(n).slice(0,120)+' / '+controls(n));
+  n.close();
+
+  /* no invite, and a crew invite: both as before */
+  const b=await arrive('');
+  got=controls(b);
+  t('#704 without an invite the builder sign-in screen is as before',/Your company/.test(words(b))&&!/invited/.test(words(b))&&got.indexOf('Email | Password | Terms of Service | Privacy Policy | Sign in | Create account | Forgot password | More')===0,got);
+  by(b,'laToggle').click();fill(b,{laName:'Dean',laEmail:'has@account.test',laPass:'longenough',laPass2:'longenough'});await go(b);
+  t('#704 a builder whose email has an account stays on the create-account form, as before',by(b,'laGo').textContent==='Agree and create account'&&seen(b,by(b,'laPass2')),by(b,'laGo').textContent);
+  b.close();
+  const c=await arrive('?invite=PB-CREWLINK23&r=sub');
+  got=controls(c);
+  t('#704 a crew invite keeps its own page and its bar',/Join now/.test(got)&&/Paste code/.test(got)&&/ \| More/.test(got),got);
+  c.close();
+})();
+
 /* ════ #691 Win 4: the first screen has one clear way to start ════
    Two buttons, Sign in and Create account. The example, the setup call, the invite code and using the app without an account
    sit under one More line. The website's "Start your first house free" opens the app at ?start=1, on the create-account form.
@@ -16703,6 +16943,201 @@ await (async function(){
   t('that payment saves once, as typed',paid().length===n1+1&&paid().slice(-1)[0].amount===300&&paid().slice(-1)[0].payee===CREW&&paid().slice(-1)[0].note==='Draw 1',JSON.stringify(paid().slice(-1)[0]));
   toChoose();change('caPayeeSel',CREW);t('the next payment asks again',seen());
   t('the payment holds no word about a waiver',!/waiver/i.test(JSON.stringify(paid())));
+})();
+
+/* ════ Ease-of-use audit, win 9 (issue #706): the example opened in one tab never changes a tab with the real app ════ */
+S('each browser tab keeps its own book (#706)');
+await (async function(){
+  /* One browser, several tabs: every tab shares localStorage and hears the others save (the storage event), and each has its own
+     sessionStorage, which a reload keeps. The real tab runs on the fake server with a network (scripts/netfake.cjs), so "unsent"
+     is a real unsent edit. Each group catches its own error, so the old app fails checks here, not the sim. */
+  const NET=require(path.join(__dirname,'../scripts/netfake.cjs')),wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const REAL='plumb.state.real.uA.v1',DEAN={role:'builder',name:'Dean',owner:true,mode:'real',auth:{uid:'uA'}},MEM={uA:'builder'};
+  const HOUSE={id:'h706',name:'4 Alder Ct',street:'4 Alder Ct',members:MEM,memberUids:['uA'],items:[],logs:[],docs:[],stageDone:{},subs:[],selections:[],costs:[],permits:[],inspections:{},payments:[],invoices:[],bookings:[],nextId:5};
+  const SIGNED={'plumb.liveAuth':JSON.stringify({provider:'firebase',uid:'uA',name:'Dean',email:'d@x.test',rpRole:'owner'}),'plumb.startDone':'1','plumb.setupDone':'1','plumb.orientDone':'1'};
+  const book=session=>JSON.stringify({projects:[HOUSE],activeId:'h706',showSamples:false,seeded:true,feedback:[],eventLog:[],pkLog:[],session,storeUid:'uA'});
+  const READY=Object.assign({'plumb.mode':'real',[REAL]:book(DEAN)},SIGNED);
+  const thrown=[];
+  const browser=seed=>{
+    const data=new Map(Object.entries(seed)),tabs=new Set(),writes=[];
+    const put=(w,k,v)=>{const was=data.has(k)?data.get(k):null;if(v===was)return;if(v===null)data.delete(k);else data.set(k,v);writes.push({w,k,v});
+      tabs.forEach(o=>{if(o!==w)setTimeout(()=>{if(!tabs.has(o))return;const e=new o.Event('storage');Object.assign(e,{key:k,oldValue:was,newValue:v});o.dispatchEvent(e);},0);});};
+    const store=w=>({getItem:k=>data.has(String(k))?data.get(String(k)):null,setItem:(k,v)=>put(w,String(k),String(v)),removeItem:k=>put(w,String(k),null),key:i=>[...data.keys()][i]||null,get length(){return data.size;}});
+    /* own: the tab's own memory (a reload), at: the address it opens on */
+    const open=async(at,own)=>{let mine;
+      const w=await boot(null,{device:x=>{mine=x;tabs.add(x);Object.defineProperty(x,'localStorage',{configurable:true,value:store(x)});
+        Object.keys(own||{}).forEach(k=>x.sessionStorage.setItem(k,own[k]));x.indexedDB={open(){throw new Error('no photo store in this check');}};
+        if(at)x.history.replaceState(null,'',at);}});
+      await wait(200);
+      const $t=c=>w.$eval(c),J=c=>JSON.parse($t('JSON.stringify('+c+')'));
+      const close=()=>{tabs.delete(mine);thrown.push(...w.__thrown);w.close();};
+      return {w,$:$t,J,close,wrote:k=>writes.filter(x=>x.w===mine&&x.k===k),
+        see:()=>J("({mode:appMode(),houses:state.projects.map(function(p){return String(p.id);}).join(),who:(state.session||{}).name||'',bar:document.body.classList.contains('on-excursion'),login:!document.getElementById('login').classList.contains('hide')})"),
+        reload:async()=>{const o={};for(let i=0;i<w.sessionStorage.length;i++){const k=w.sessionStorage.key(i);o[k]=w.sessionStorage.getItem(k);}close();return open('',o);}};};
+    return {open,data,saved:k=>JSON.parse(data.get(k)||'null')};};
+  /* put a tab with the real app on the server, from what the browser has saved, the way the app opens */
+  const connect=(tab,srv,on)=>{tab.$(NET);tab.w.__F.srv=srv;tab.w.__F.net=on;Object.defineProperty(tab.w.navigator,'onLine',{configurable:true,get:()=>!!tab.w.__F.net});
+    tab.$("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};Sync.uid='uA';__F.phones.A={state:JSON.stringify(state),base:localStorage.getItem(Sync._baseKey())||'{}'};__F.phone('A','uA',state.session);Sync.pushAll();true");};
+  const seedSrv=()=>{const meta={id:'h706',name:HOUSE.name,street:HOUSE.street,nextId:5,stageDone:{},subs:[],members:MEM,memberUids:['uA'],t:1};
+    return {h706:{doc:{mode:'live',id:'h706',meta,members:MEM,memberUids:['uA'],updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uA'},colls:{items:{1:{data:{id:1,cap:'Gap at the sill',area:'Kitchen',t:1,day:0,by:'Dean',share:false,see:[]},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uA'}},logs:{}}}};};
+  const note=(tab,cap)=>tab.$(`Data.addItem({id:Data.nextItemId(),cap:${JSON.stringify(cap)},area:'Kitchen',t:Date.now(),day:0});true`);
+  const caps=p=>((p||{}).items||[]).map(i=>i.cap).filter(c=>/^Note/.test(c)).sort().join();
+  const mine=tab=>tab.J("(state.projects.find(function(p){return p.id==='h706';})||{items:[]})");
+  const isReal=s=>s.mode==='real'&&s.houses==='h706'&&s.who==='Dean'&&!s.bar;
+  const isExample=s=>s.mode==='demo'&&s.houses.split(',').length===10&&s.houses.indexOf('h706')<0&&s.bar;
+  const group=async(name,fn)=>{try{await fn();}catch(e){t(name+' (the checks ran)',false,e&&(e.message+' '+String(e.stack).split('\n').slice(1,3).join(' ')));}};
+
+  await group('two tabs',async()=>{
+    const b=browser(READY),srv=seedSrv();
+    let real=await b.open();connect(real,srv,true);await wait(1500);
+    t('(the set-up: the real app is open on its own house, with everything sent)',isReal(real.see())&&real.J('Sync.unsentHouses().length')===0,JSON.stringify([real.see(),real.J('Sync.unsentHouses()')]));
+    real.$('__F.offline();true');note(real,'Note 1');await wait(50);
+    const unsent=real.J('Sync.unsentHouses().length'),at=real.see(),theirs=b.data.get(REAL);
+    let ex=await b.open('/?demo=1');
+    t('the example opens in the second tab',isExample(ex.see()),JSON.stringify(ex.see()));
+    t('the tab with the real app does not change when the example opens',unsent===1&&JSON.stringify(real.see())===JSON.stringify(at)&&isReal(real.see())&&real.$('onExcursion()')===false,JSON.stringify(real.see()));
+    t('and opening the example saves nothing over the real book',b.data.get(REAL)===theirs&&ex.wrote(REAL).length===0,ex.wrote(REAL).length+' saves');
+    /* both tabs in use at once */
+    note(real,'Note 2');ex.$("Data.setActive('p2');true");note(ex,'Note in the example');await wait(50);
+    t('a note typed in the real tab while the example is open is saved in the real book',caps(b.saved(REAL).projects.find(p=>p.id==='h706'))==='Note 1,Note 2',caps(mine(real)));
+    t('each tab ignores what the other one saves',isReal(real.see())&&caps(mine(real))==='Note 1,Note 2'&&isExample(ex.see())&&ex.J("P().items[0].cap")==='Note in the example',JSON.stringify([real.see(),ex.see()]));
+    ex=await ex.reload();
+    t('reloading the example tab opens the example again',isExample(ex.see()),JSON.stringify(ex.see()));
+    real=await real.reload();
+    t('reloading the real tab opens the real book again, with both unsent notes',isReal(real.see())&&caps(mine(real))==='Note 1,Note 2',JSON.stringify([real.see(),caps(mine(real))]));
+    t('and the example tab is still in the example',isExample(ex.see()),JSON.stringify(ex.see()));
+    connect(real,srv,false);await wait(50);
+    real.$('__F.online();true');await wait(2500);
+    const up=Object.values((srv.h706.colls.items)||{}).map(r=>(r.data||{}).cap).filter(c=>/^Note/.test(c||'')).sort().join();
+    t('with signal back both notes reach the server, and no example house does',up==='Note 1,Note 2'&&Object.keys(srv).filter(k=>srv[k].doc).join()==='h706',up+' '+Object.keys(srv).join());
+    /* a tab opened now, and the example closed */
+    const third=await b.open();
+    t('a new tab opens the real book while the example is open in another',isReal(third.see())&&caps(mine(third))==='Note 1,Note 2',JSON.stringify(third.see()));third.close();
+    ex.$('exitDemoToApp();true');await wait(50);
+    t('Exit to the app opens the real book as it is now, and it stays that way on a reload',isReal(ex.see())&&caps(mine(ex))==='Note 1,Note 2',JSON.stringify(ex.see()));
+    ex=await ex.reload();t('(after the reload)',isReal(ex.see()),JSON.stringify(ex.see()));
+    ex.close();real.close();
+  });
+
+  await group('signing in while the example is open',async()=>{
+    const b=browser({});
+    const ex=await b.open('/?demo=1');
+    t('a visitor with no account opens the example',isExample(ex.see()),JSON.stringify(ex.see()));
+    const next=await b.open();const v=next.see();
+    t('and a second tab shows the sign-in screen, not the example',v.mode==='real'&&v.login&&!v.houses&&!v.bar,JSON.stringify(v));
+    next.$(`laSaveProfile(${SIGNED['plumb.liveAuth']});state=${book(DEAN)};persist();true`);await wait(50);
+    ex.$('exitDemoToApp();true');await wait(50);
+    t('leaving the example does not sign the other tab out',(b.saved(REAL).session||{}).name==='Dean'&&isReal(ex.see()),JSON.stringify([b.saved(REAL).session,ex.see()]));
+    ex.close();next.close();
+  });
+
+  await group('back to the website',async()=>{
+    const b=browser(READY),ex=await b.open('/?demo=1');
+    ex.$('exitDemoToSite();true');const back=await ex.reload();
+    t('Back to the website, then the app in the same tab: the real book opens',isReal(back.see()),JSON.stringify(back.see()));back.close();
+  });
+
+  /* the update to this version: 2.757.0 kept one mark for the whole browser, and the tabs reload one after the other */
+  for(const first of ['the real tab','the example tab'])await group('update, '+first+' first',async()=>{
+    const b=browser(Object.assign({},READY,{'plumb.mode':'demo',plumbSuspend:'1'})),how={'the real tab':[{},isReal],'the example tab':[{plumbDemoLive:'1'},isExample]};
+    for(const k of first==='the real tab'?['the real tab','the example tab']:['the example tab','the real tab']){const tab=await b.open('',how[k][0]);
+      t('the update with both open, '+first+' first: '+k+' keeps its book',how[k][1](tab.see()),JSON.stringify(tab.see()));}
+    t('the update, '+first+' first: the mark an example tab on the last version still reads is left alone',b.data.get('plumb.mode')==='demo',b.data.get('plumb.mode'));
+  });
+  await group('left in the example',async()=>{
+    const b=browser(Object.assign({},READY,{'plumb.mode':'demo'})),tab=await b.open();   /* 2.757.0: opened the example, then went back to the website */
+    t('a browser the last version left in the example opens the real book',isReal(tab.see()),JSON.stringify(tab.see()));tab.close();
+  });
+  t('no page errors in any tab',thrown.length===0,thrown.join(' | '));
+})();
+
+/* ════ Ease-of-use audit section 4 (issue #710): the words and warning colors left over ════
+   Words match docs/voice.md. Clay (the warning color) is kept for what is blocked or overdue: a double booking and answers past
+   their date stay clay; the same crew on other days, specs not signed yet, answers not due yet and an answer on its way read in ink. */
+S('the last words and warning colors (#710)');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const D=w.document;
+  const el=id=>D.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const read=f=>fs.readFileSync(path.join(__dirname,f),'utf8');
+  const PH=packetSource(),ES=read('p-es.js'),PCSS=read('p.css'),CSS=read('plumb.css');
+  const reset=()=>{[].slice.call(D.querySelectorAll('.show')).forEach(x=>{if(x.id!=='overview')x.classList.remove('show');});};
+  const warned=(box,text)=>{const a=[...el(box).querySelectorAll('.row-aside')].find(x=>x.textContent===text);return a?a.classList.contains('warn'):null;};
+  $("state.session={role:'builder',name:'Dean Walsh'};calSiteFilter='all';calCrewFilter=null;true");
+
+  /* ── warning colors ── */
+  $(`(function(){var d=Date.parse(_gpISO(Date.now()+40*864e5)+'T12:00:00');
+    state.projects.forEach(function(p){p.bookings=(p.bookings||[]).filter(function(b){return b.subName!=='Clay Check Crew';});});
+    var a=state.projects[0],b=state.projects[1];a.subs=a.subs||[];a.subs.push({id:'sb710',name:'Clay Check Crew',specialty:'plumb'});
+    addBooking(b,{subName:'Clay Check Crew',trade:'plumb',start:d,end:d,note:''});window._d710=d;window._a710=a.id;return true;})()`);
+  const overlapOn=n=>{$("openBk(null);document.getElementById('bkSite').value=_a710;bkFillSubs(_a710);document.getElementById('bkSub').value='Clay Check Crew';document.getElementById('bkStart').value=document.getElementById('bkEnd').value=_gpISO(_d710+"+n+"*864e5);bkSyncBtns();bkRenderPacket();bkRenderOverlap();true");};
+  overlapOn(5);
+  t('the same crew on other days reads in ink',warned('bkOverlap','Same crew')===false,el('bkOverlap').innerHTML.slice(0,300));
+  t('specs not signed yet reads in ink',warned('bkPacket','Not signed')===false,el('bkPacket').innerHTML.slice(0,300));
+  overlapOn(0);
+  t('a double booking on that very day keeps the warning color',warned('bkOverlap','Double')===true,el('bkOverlap').textContent);
+  reset();
+
+  const strip=(dueDays,cleared)=>{const html=$(`(function(){var p=JSON.parse(JSON.stringify(state.projects[0]));
+      p.subs=[{id:'sb711',name:'Due Check Crew',specialty:'plumb',cleared:${cleared},specsDue:Date.now()+(${dueDays})*864e5}];p.bookings=[];
+      p.selections=[{id:7101,room:'Kitchen',cat:'Plumbing Fixtures',item:'Kitchen faucet',status:'selected',approved:false,note:'',price:0}];
+      return packetHTML(p,'plumb','sb711');})()`);
+    const box=D.createElement('div');box.innerHTML=html;const s=box.querySelector('.pkt-strip');
+    return {cls:s.className,st:s.querySelector('.st').textContent};};
+  const soon=strip(3,true),late=strip(-3,true),waiting=strip(3,false);
+  t('answers due in 3 days: still open, in ink, not marked done',/still open/.test(soon.st)&&soon.cls==='pkt-strip',JSON.stringify(soon));
+  t('answers not due yet stay in ink while the house is not ready',waiting.cls==='pkt-strip',JSON.stringify(waiting));
+  t('answers past their date keep the warning color',/still open/.test(late.st)&&late.cls==='pkt-strip warn',JSON.stringify(late));
+
+  const fn=name=>{const m=PH.match(new RegExp('^function '+name+'\\([^)]*\\)\\{[\\s\\S]*?\\n\\}|^function '+name+'\\([^)]*\\)\\{.*\\}[ \\t]*$','m'));return m?m[0]:'';};
+  const waitBox=(going,online)=>{const run=new Function('_going','navigator','T','BT','savedLine','_noKeep',fn('waitHTML')+';return waitHTML("");');
+    const box=D.createElement('div');box.innerHTML=run(going,{onLine:online},x=>x,()=>'',()=>'',{});return box.firstChild.className;};
+  t('crew page: Sending is not the warning color',waitBox(1,true)==='ok busy'&&/div\.ok\.busy::before\{background:var\(--ink\)\}/.test(PCSS)&&PCSS.indexOf('div.ok.busy::before')>PCSS.indexOf('div.ok::before'),waitBox(1,true));
+  t('crew page: an answer that did not go keeps the warning color',waitBox(0,false)==='ok warn',waitBox(0,false));
+
+  /* ── words ── */
+  const textWho=g=>{const run=new Function('T','accTel','g',fn('textWho')+';return typeof textWho==="function"?textWho(g):"";');
+    return fn('textWho')?run(x=>x,v=>{const d=String(v||'').replace(/\D/g,'');return d.length>=7?'tel:'+d:'';},g):'';};
+  t('crew page: the text button names the builder',textWho({builder:'Dean Walsh'})==='Text Dean',textWho({builder:'Dean Walsh'}));
+  t('crew page: with a site contact and number it names who gets the text',textWho({builder:'Dean Walsh',ctx:{access:{contact:'Rosa Ortiz',phone:'248-555-0100'}}})==='Text Rosa');
+  t('crew page: with no name on file it says Text builder',textWho({builder:'Your builder'})==='Text builder'&&textWho({builder:'You'})==='Text builder');
+  t('the builder preview of the crew page names the builder the same way',$("_gpTextWho({builder:'Dean Walsh'})")==='Text Dean'&&$("_gpTextWho({builder:'Your builder'})")==='Text builder');
+  t('crew page: the Spanish words go with the name',/"Text ":"Enviar texto a "/.test(ES));
+
+  $("state.session={role:'builder',name:'Dean Walsh'};openBk(null);true");
+  const foot=[...el('bkScrim').querySelectorAll('.sheet-foot button')].map(b=>b.textContent.trim()).join('|');
+  t('the booking sheet buttons say Cancel and Save',foot==='Cancel|Save',foot);
+  reset();
+  $('openNewSite()');
+  const add=D.querySelector('#newSiteScrim .b-go').textContent.trim();
+  t('the new house button says Add house',add==='Add house',add);
+  reset();
+
+  $("window.__off=false;Object.defineProperty(navigator,'onLine',{get:function(){return false;},configurable:true});setSync('offline');true");
+  const pill=el('hdrSync').textContent;
+  $("delete navigator.onLine;setSync('local');true");
+  t('with no signal the status says Saved offline',pill==='Saved offline',pill);
+
+  const house=$('houseHTML(state.projects[0])');
+  t('the Photos tile says By day',/data-door="photos"[^>]*><div class="k">Photos<\/div><div class="m">By day<\/div>/.test(house),(house.match(/data-door="photos".{0,120}/)||[''])[0]);
+  t('a selection asks for the Trade',[...D.querySelectorAll('#selScrim .fld-label')].some(x=>x.textContent==='Trade')&&$('SS_FIELDS.selCat.t')==='Trade');
+  const policy=(D.querySelector('.sel-policy')||{}).textContent;
+  t('the selections note credits the builder and does not scold',policy==='All changes are recorded here. Changes count once they are written here.',policy);
+  $("state.activeId=state.projects[0].id;openDraws();true");await wait(20);
+  t('Money calls them Payment stages',el('infoTitle').textContent==='Payment stages',el('infoTitle').textContent);
+  reset();
+  t('the Contracted and Paid buttons use the app font',/\.bgt-seg button\{[^}]*font-family:inherit/.test(CSS));
+
+  /* ── the retired words cannot come back ── */
+  const {BANNED,glossaryHits}=require(path.join(__dirname,'qa-copy.js'));
+  const caught=s=>BANNED.some(b=>b.re.test(s)&&!(b.unless&&b.unless.test(s)));
+  ['Offline · saved here','Offline \\u00b7 saved here','Draw schedule','open \\u2192 Live \\u2192 I have an invite code','Add this house','Ask my builder','Trade section'].forEach(s=>t('the copy check fails on: '+s,caught(s)));
+  ['Saved offline','Payment stages','Add house','Ask builder','For trade','openDraws()'].forEach(s=>t('the copy check passes: '+s,!caught(s)));
+  const hits=glossaryHits();
+  t('the app and website pages hold none of them',hits.length===0,hits.slice(0,5).map(x=>x.file+':'+x.line+' '+x.word).join(' | '));
+  t('no page threw',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
 })();
 
 /* ════ REPORT ════ */

@@ -3,15 +3,15 @@
   "slides": [
     {
       "id": "welcome",
-      "sel": ".ov-coming",
+      "sel": "#ovNeeds",
       "title": "Glad you're here",
       "body": "I'll walk you around once. Skip anytime.",
       "bubSide": "bb",
       "nav": "home",
       "cues": [
-        { "id": "s1a", "say": "Glad you're here.", "stage": "welcome", "point": ".ov-coming" },
-        { "id": "s1b", "say": "I'll walk you around Site Plumb once. The daily habit. Your book of houses. And where the desk work lives.", "stage": "welcome", "point": ".ov-coming" },
-        { "id": "s1c", "say": "Skip whenever you like. Nothing here can break.", "stage": "welcome", "point": ".ov-coming" }
+        { "id": "s1a", "say": "Glad you're here.", "stage": "welcome", "point": "#ovNeeds" },
+        { "id": "s1b", "say": "I'll walk you around Site Plumb once. The daily habit. Your book of houses. And where the desk work lives.", "stage": "welcome", "point": "#ovNeeds" },
+        { "id": "s1c", "say": "Skip whenever you like. Nothing here can break.", "stage": "welcome", "point": "#ovNeeds" }
       ]
     },
     {
@@ -50,7 +50,7 @@
       "bubSide": "tb",
       "nav": "houses",
       "cues": [
-        { "id": "s4a", "say": "All homes sits at the top. That's every open item, every house.", "point": "#ovCards .allh", "stage": "houses" },
+        { "id": "s4a", "say": "All homes sits at the top. That's every open item, every house.", "point": "#ovNeeds", "stage": "houses" },
         { "id": "s4b", "say": "Each row under it is one job. Tap a house and you get a briefing. You don't have to open the whole site.", "point": "#ovCards .ov-card:not(.allh)", "stage": "houses" }
       ]
     },
@@ -62,7 +62,7 @@
       "bubSide": "tb",
       "nav": "briefing",
       "cues": [
-        { "id": "s5a", "say": "This is the briefing. Just this house.", "point": "#houseBody .pkt-strip", "stage": "briefing" },
+        { "id": "s5a", "say": "This is the briefing. Just this house.", "point": "#houseBody .pkt-open, #houseBody .pkt-strip", "stage": "briefing" },
         { "id": "s5b", "say": "What still needs you is at the top.", "point": "#houseBody .pkt-open, #houseBody .pkt-strip", "stage": "briefing" },
         { "id": "s5c", "say": "Then the doors. Field Notes, Schedule, Selections, and Money. Most days, this is enough.", "point": "#houseBody .pkt-open, #houseBody .pkt-strip", "stage": "briefing" }
       ]
@@ -85,7 +85,7 @@
     {
       "id": "packet",
       "title": "The crew link",
-      "body": "Still open tracks what’s waiting on this house. Each crew only sees their own items.",
+      "body": "Needs you tracks what’s waiting on this house. Each crew only sees their own items.",
       "sel": "#houseBody",
       "bubSide": "tb",
       "nav": "briefing",
@@ -126,13 +126,13 @@
       "id": "done",
       "title": "You're set",
       "body": "Replay anytime from Settings.",
-      "sel": ".ov-coming",
+      "sel": "#ovNeeds",
       "bubSide": "bb",
       "nav": "close",
       "cues": [
-        { "id": "s10a", "say": "You're set.", "stage": "welcome", "point": ".ov-coming" },
-        { "id": "s10b", "say": "Field Notes from the field. The book when you're home. A briefing per house. The packet for the crew.", "stage": "welcome", "point": ".ov-coming" },
-        { "id": "s10c", "say": "The rest of this house, and Company, when you need the desk. Replay any time from Settings. I'll get out of your way.", "stage": "welcome", "point": ".ov-coming" }
+        { "id": "s10a", "say": "You're set.", "stage": "welcome", "point": "#ovNeeds" },
+        { "id": "s10b", "say": "Field Notes from the field. The book when you're home. A briefing per house. The packet for the crew.", "stage": "welcome", "point": "#ovNeeds" },
+        { "id": "s10c", "say": "The rest of this house, and Company, when you need the desk. Replay any time from Settings. I'll get out of your way.", "stage": "welcome", "point": "#ovNeeds" }
       ]
     }
   ]

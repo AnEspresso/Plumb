@@ -26,13 +26,19 @@ const OUTSIDE_CALENDAR=/Google Calendar|calendar\.google|device.{0,8}s calendar|
    ("say"), which has to match its recorded mp3 and changes only when that clip is recorded again. */
 const PACKET_WORD=/(?<![\w$.\-\/?&=#\[])(?!(?<=['"])packets?['"])(?:[Pp]ackets?|PACKETS?|[Pp]aquetes?)(?![\w$\-\[(=:;)]|\s*=|\.[\w$])/;
 const PACKET_NOT_SHOWN=/'packet create\b|console\.warn\("packet page not saved|"say":/;
-/* read for that one word only, besides the app pages: what else a person reads (the public site, the Spanish words, the
+/* read for the words marked `also`, besides the app pages: what else a person reads (the public site, the Spanish words, the
    offline message and the tour cards) */
-const PACKET_ALSO=['p-es.js','sw.js','tour-audio/cues.json','tour-kit/cues.json','../index.html','../pitch-a.html'];
+const ALSO_READ=['p-es.js','sw.js','tour-audio/cues.json','tour-kit/cues.json','../index.html','../pitch-a.html'];
 const BANNED=[
-  {re:PACKET_WORD,use:'crew link (Add to, Shows on, On)',unless:PACKET_NOT_SHOWN,also:PACKET_ALSO},
+  {re:PACKET_WORD,use:'crew link (Add to, Shows on, On)',unless:PACKET_NOT_SHOWN,also:ALSO_READ},
   /* #690: there is no Live. The arrows are matched as typed and as the source escapes them. */
   {re:/(?:→|\\u2192|&rarr;)\s*Live\s*(?:→|\\u2192|&rarr;)/,use:'name the button to tap (I have an invite code). There is no Live'},
+  /* #710: the audit's last words, each retired for the one in docs/voice.md or the audit */
+  {re:/Offline\s*(?:·|\\u00b7|&middot;)\s*saved here/i,use:'Saved offline',also:ALSO_READ},
+  {re:/\bdraw schedules?\b/i,use:'Payment stages',also:ALSO_READ},
+  {re:/Add this house/,use:'Add house'},
+  {re:/Ask my builder/,use:'Ask builder'},
+  {re:/Trade section/,use:'Trade'},
   {re:/trades calendar/i,use:'Schedule'},
   {re:/(?<![\w-])calendars?(?![\w-])/i,use:'Schedule (My schedule only for one crew’s own dates)',unless:OUTSIDE_CALENDAR},
   {re:/(?<=[\s'">])rosters?(?=[\s<,!?:'"]|\.(?:\s|$|<|'))/i,use:'People, Team or Crews'},   /* words only: a variable such as roster.filter is not copy */
@@ -64,7 +70,7 @@ function glossaryHits(dir){
 /* the glossary on the real files, as one result for the browser lanes */
 function glossaryResult(){
   const h=glossaryHits();
-  return {name:'words · the Agency glossary holds: no Calendar, Trades calendar, Roster, packet, → Live → or retired jargon in the app pages',ok:h.length===0,detail:h.slice(0,5).map(x=>x.file+':'+x.line+' "'+x.word+'" -> '+x.use).join(' | ')};
+  return {name:'words · the Agency glossary holds: no Calendar, Trades calendar, Roster, packet, → Live →, Draw schedule, Offline · saved here or retired jargon in the app pages',ok:h.length===0,detail:h.slice(0,5).map(x=>x.file+':'+x.line+' "'+x.word+'" -> '+x.use).join(' | ')};
 }
 async function copyPolishCheck(page){
   const results=[glossaryResult()];

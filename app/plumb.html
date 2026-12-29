@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,500&family=Source+Serif+4:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>try{var _ts=localStorage.getItem('plumb.textSize');if(_ts==='l'||_ts==='xl')document.documentElement.setAttribute('data-ts',_ts);}catch(e){}</script>
-<link rel="stylesheet" href="plumb.css?v=2.755.0">
+<link rel="stylesheet" href="plumb.css?v=2.761.0">
   <!-- Backend sync. Packet links load the SDK immediately so the first read is attested. Everyone else keeps defer. -->
   <script>
   (function(){
@@ -170,8 +170,8 @@
         <button class="login-enter btn btn-primary" id="loginEnter" onclick="doLogin()">Enter</button>
         </div>
         <div id="realControls" style="display:none">
-          <div class="lh">Your company</div>
-          <div class="ls" id="laSub">Sign in to your SitePlumb account. Your houses stay private to your company.</div>
+          <div class="lh la-own">Your company</div>
+          <div class="ls la-own" id="laSub">Sign in to your SitePlumb account. Your houses stay private to your company.</div>
           <div id="laSignedIn" style="display:none">
             <div class="la-signed" id="laSignedTxt"></div>
             <button class="login-enter btn btn-primary" onclick="liveResume()">Enter workspace</button>
@@ -179,6 +179,7 @@
           </div>
           <div id="laForm">
             <div class="la-signed" id="laInvitePreview" style="display:none"></div>
+            <div class="la-signed la-lead">You have been invited to a house</div>
             <div class="la-fld" id="laNameRow" style="display:none"><input id="laName" placeholder="Your name" autocomplete="name"></div>
             <div class="la-fld"><input id="laEmail" type="email" placeholder="Email" autocomplete="email"></div>
             <div class="la-fld"><input id="laPass" type="password" placeholder="Password" autocomplete="current-password"></div>
@@ -191,9 +192,9 @@
                 <option value="office">Office / Selections coordinator</option>
               </select>
             </div>
-            <div class="la-hint ta-c" id="laJoinLine">Homeowners and crews join from the text their builder sends.</div>
+            <div class="la-hint ta-c la-own" id="laJoinLine">Homeowners and crews join from the text their builder sends.</div>
             <div class="la-hint ta-c" id="laJoinHint" style="display:none">This invite already sets who you are.</div>
-            <div class="la-fld" id="laInviteRow" style="display:none">
+            <div class="la-fld la-own" id="laInviteRow" style="display:none">
               <input id="laInvite" placeholder="Invite code (starts with PB-)" autocapitalize="characters" autocomplete="off" oninput="syncInviteSignupChrome()">
               <button class="la-link mt-2 ml-0 mr-0 mb-0 fs-xs btn btn-quiet" type="button" onclick="lainvPaste()">Paste code</button>
               <div class="la-hint">From your builder — joins you to their job site as the crew or homeowner.</div>
@@ -201,11 +202,11 @@
             <div class="la-err" id="laErr" style="display:none"></div>
             <div class="la-hint ta-c la-terms" id="laTerms">By signing in or creating an account you agree to the <a href="https://siteplumb.com/app/terms.html" onclick="legalOpenTerms();return false" class="c-oak">Terms of Service</a> and <a href="https://siteplumb.com/app/privacy.html" onclick="legalOpenPrivacy();return false" class="c-oak">Privacy Policy</a>.</div>
             <button class="login-enter btn btn-primary" id="laGo" onclick="liveAuthSubmit()">Sign in</button>
-            <button class="la-alt btn btn-secondary" id="laToggle" onclick="liveAuthToggle()">Create account</button>
-            <button class="la-link btn btn-quiet" onclick="liveForgot()">Forgot password</button>
+            <button class="la-alt la-back btn btn-secondary" id="laToggle" onclick="liveAuthToggle()">Create account</button>
+            <button class="la-link la-back btn btn-quiet" onclick="liveForgot()">Forgot password</button>
           </div>
-          <button class="la-link btn btn-quiet" id="laMoreBtn" aria-expanded="false" aria-controls="laMore" onclick="loginMore()">More</button>
-          <div id="laMore" hidden>
+          <button class="la-link la-own btn btn-quiet" id="laMoreBtn" aria-expanded="false" aria-controls="laMore" onclick="loginMore()">More</button>
+          <div id="laMore" class="la-own" hidden>
             <button class="login-explore" onclick="enterDemoGuided(true)">Just looking? Open the example build</button>
             <a class="login-explore mt-2" href="mailto:hello@siteplumb.com?subject=Setup%20call">New to SitePlumb? Get a free Zoom setup.</a>
             <div id="laMoreForm">
@@ -214,7 +215,7 @@
             </div>
           </div>
         </div>
-        <button class="login-install" id="loginInstall" onclick="openInstall()" style="display:none">
+        <button class="login-install la-own" id="loginInstall" onclick="openInstall()" style="display:none">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><rect x="4" y="17" width="16" height="4" rx="1.5"/></svg>
           Add App to Home Screen
         </button>
@@ -243,6 +244,7 @@
       <div class="ov-houses-tools"><div class="ov-sortrow" id="ovSortRow"></div><button class="ov-editbtn" onclick="openEditSites()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit</button></div>
       </div>
       <div id="ovCards"></div>
+      <div id="ovSoon"></div>
       <div class="ov-foot-spacer" aria-hidden="true"></div>
       </div>
     </div>
@@ -381,7 +383,7 @@
         <button class="btn btn-danger btn-block mt-2 hide" id="bkDelete" onclick="bkDelete()">Remove this booking</button>
       </div>
 </div>
-<div class="action-bar sheet-foot"><button class="btn btn-secondary" onclick="dismissParent(this)"><span>Done</span></button><button class="btn btn-primary" id="bkSave" onclick="bkSave()">Save</button></div></div>
+<div class="action-bar sheet-foot"><button class="btn btn-secondary" onclick="dismissParent(this)"><span>Cancel</span></button><button class="btn btn-primary" id="bkSave" onclick="bkSave()">Save</button></div></div>
   </div>
 
   <div class="subview" id="subview">
@@ -520,8 +522,8 @@
       <div class="sheet-head"><h4 id="pkLogTitle">Decisions</h4></div>
 <div class="sheet-body">
 <p id="pkLogSub" class="fs-sm c-ink-3 mt-1 ml-1 mr-1 mb-2">Dates you confirmed and answers you sent.</p>
-      <input id="pkLogQ" class="ov-search d-block mt-0 ml-0 mr-0 mb-2" placeholder="Search…" oninput="inbDraw()">
-      <div class="ov-inbtabs" id="pkLogTabs"></div>
+      <div class="ov-findrow mb-2"><input id="pkLogQ" class="ov-search" placeholder="Search…" oninput="inbDraw()"><button type="button" class="ov-sortpill" id="pkLogFilter" aria-expanded="false" aria-controls="pkLogTabs" onclick="inbFilterToggle()">Filter</button></div>
+      <div class="ov-inbtabs" id="pkLogTabs" hidden></div>
       <div id="pkLogBody"></div>
 </div>
 <div class="leave-bar sheet-foot"><button class="btn btn-secondary" onclick="closePkLog()"><span>Done</span></button></div></div>
@@ -684,7 +686,7 @@
     <div class="pmodal sheet"><div class="mgrip sheet-handle" onclick="dismissParent(this)"></div>
       <div class="sheet-head"><h4 id="selModalTitle">Add selection</h4></div>
 <div class="sheet-body">
-<div class="fld-label">Trade section</div>
+<div class="fld-label">Trade</div>
       <select id="selCat" class="fld-select" onchange="onSelCatChange()"></select>
       <div class="fld-label">Room / location</div>
       <select id="selRoomSel" class="fld-select" onchange="onSelRoomChange(this)"></select>
@@ -1304,6 +1306,7 @@
   </div>
 
   <main id="main">
+    <h1 class="title-screen desk-title" id="deskTitle"></h1>
     <section class="view active" id="view-log">
       <button class="ov-field site-field" onclick="openFieldNote()" aria-label="Field Notes"><svg class="cam" viewBox="0 0 128 80" aria-hidden="true"><defs><clipPath id="siteLens"><circle cx="64" cy="52" r="14"/></clipPath></defs><rect x="16" y="20" width="96" height="50" rx="11" fill="#FBF9F4" stroke="#B0895A" stroke-width="1.7"/><path d="M52 20V15h24v5" fill="none" stroke="#B0895A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><text x="64" y="32.5" text-anchor="middle" fill="#B0895A" font-family="Source Serif 4, Georgia, serif" font-size="7.6" font-weight="600" letter-spacing="1.7">FIELD NOTES</text><circle cx="64" cy="52" r="16" fill="none" stroke="#1B1916" stroke-width="1.55"/><circle cx="64" cy="52" r="14" fill="#F2EEE6"/><g clip-path="url(#siteLens)" fill="none" stroke="#1B1916" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><line x1="48" y1="62" x2="80" y2="62" stroke="#B0895A" stroke-width="1.8"/><path d="M52 62V40h24v22"/><polyline points="48,42 64,28 80,42"/><rect x="60" y="50" width="8" height="12"/></g></svg><span class="fn-l">Add a field note<small>Photo, note, or a problem</small></span></button>
       <div id="logBoard"></div>
@@ -1352,7 +1355,7 @@
         Add selection
       </button>
       <div id="selList"></div>
-      <div class="sel-policy">All changes are recorded here. Field changes can’t be approved on site — if it’s not on this sheet, it doesn’t get done.</div>
+      <div class="sel-policy">All changes are recorded here. Changes count once they are written here.</div>
       </div>
     </section>
 
@@ -1369,7 +1372,7 @@
         <button class="cal-door" onclick="calSiteFilter=String(state.activeId);openCal()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
           Schedule for this house<span class="bgt-chev">›</span></button>
-        <div class="sec"><h2>Progress</h2></div>
+        <div class="sec desk-twice"><h2>Progress</h2></div>
         <div id="overallBar"></div>
         <div id="stageList"></div>
       </div>
@@ -1672,7 +1675,7 @@
 
 </div>
 
-<script src="plumb.js?v=2.755.0"></script>
-<div id="deskBar"><div class="hs-split"><button type="button" class="btn btn-secondary hs-back" id="deskBackL" onclick="backToHouse()"><span>Back</span></button><button type="button" class="hs-home" id="deskBack" onclick="backToHouse()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9h14v-9"/></svg><span>House</span></button></div></div>
+<script src="plumb.js?v=2.761.0"></script>
+<div id="deskBar"><button type="button" class="btn btn-secondary desk-back" id="deskBack" onclick="backToHouse()"><span>Back</span></button></div>
 </body>
 </html>
