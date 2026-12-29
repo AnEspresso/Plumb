@@ -98,6 +98,7 @@ const PLAN = {
     'each browser tab keeps its own book (#706)': 4,
     'break-it run 3: who is on a house, and notes signed by account (2.575.0)': 4,
     'S2: a save on one bar never replaces a newer edit': 5,
+    'S2 budget lines, logged costs and contracts on two phones': 4,
     'dedupe and clear (2.580.0)': 6,
     'Punch list 3 (#461)': 6,
     'S8: losing the sign-in during a save keeps the unsent edits': 6,

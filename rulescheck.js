@@ -863,21 +863,24 @@ async function main() {
     const APP = fs.readFileSync('app/plumb.js', 'utf8');
     const LIST = (/const KEPT_SUB='(\w+)'/.exec(APP) || [])[1] || 'items';
     const kept = (over) => ({ data: Object.assign({ id: 'kp_1', kind: 'kept', status: 'kept', of: 'draws', cap: 'Your version: Payment stage Framing \u00b7 $29,000.00', by: 'Dean Walsh', t: 1 }, over || {}), updatedAt: 1, updatedBy: 'dev-builder', updatedByUid: U.builder });
+    const line = { id: 'kp_3', status: 'keptCost', of: 'costs', cap: 'Your version: Budget line \u00b7 Framing \u00b7 Budget $4,500.00' };
     const inv = { id: 'kp_2', status: 'keptInv', of: 'inv', cap: 'Your version: Draft invoice Cabinets \u00b7 $900.00' };
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      for (const site of ['liveA', 'liveGate', 'liveGateJ']) for (const o of [{}, inv]) await setDoc(doc(ctx.firestore(), `sites/${site}/${LIST}/${o.id || 'kp_1'}`), kept(o));
+      for (const site of ['liveA', 'liveGate', 'liveGateJ']) for (const o of [{}, inv, line]) await setDoc(doc(ctx.firestore(), `sites/${site}/${LIST}/${o.id || 'kp_1'}`), kept(o));
     });
     const at = (d, site, id) => doc(d, `sites/${site}/${LIST}/${id || 'kp_1'}`), all = (d, site) => collection(d, `sites/${site}/${LIST}`);
     await INV('kept amounts: the app names the list it keeps them in, and it is not the notes list', LIST === 'items' ? Promise.reject(new Error('the app keeps amounts in ' + LIST)) : Promise.resolve(), true);
+    await INV('kept amounts: the app keeps budget lines, logged costs and contracts there too, with the status asked for below', /sub:'costs',key:r=>String\(r\.id\),two:'money'/.test(APP) && /of==='costs'\?'keptCost'/.test(APP) ? Promise.resolve() : Promise.reject(new Error('the app does not keep a budget line in Money')), true);
     await INV('kept amounts: the owner reads and lists them', Promise.all([getDoc(at(db.builder, 'liveA')), getDocs(all(db.builder, 'liveA'))]), true);
     await INV('kept amounts: the owner saves one, saves it again (a replay) and deletes it', (async () => { for (let i = 0; i < 2; i++) await setDoc(at(db.builder, 'liveA', 'kp_n'), kept({ id: 'kp_n' }), { merge: true }); await deleteDoc(at(db.builder, 'liveA', 'kp_n')); })(), true);
-    await INV('kept amounts: a builder with Money reads and saves', Promise.all([getDoc(at(db.builder2, 'liveGateJ')), setDoc(at(db.builder2, 'liveGateJ', 'kp_m'), kept({ id: 'kp_m' }))]), true);
+    await INV('kept amounts: a builder with Money reads and saves', Promise.all([getDoc(at(db.builder2, 'liveGateJ')), getDoc(at(db.builder2, 'liveGateJ', 'kp_3')), setDoc(at(db.builder2, 'liveGateJ', 'kp_m'), kept({ id: 'kp_m' })), setDoc(at(db.builder2, 'liveGateJ', 'kp_l'), kept(Object.assign({}, line, { id: 'kp_l' })))]), true);
     await INV('kept amounts: a builder with Money and without Invoices can ask for exactly the ones that are not an invoice\u2019s, as the app does',
       getDocs(query(all(db.builder2, 'liveGateJ'), where('data.status', 'in', ['review', 'filed', 'kept', 'keptCost']))).then((s) => { if (!s.size || s.docs.some((d) => d.data().data.of === 'inv')) throw new Error('got ' + s.docs.map((d) => d.id).join()); }), true);
     for (const [who, d, site] of [['a builder without Money', db.builder2, 'liveGate'], ['a crew', db.sub, 'liveA'], ['the homeowner', db.client, 'liveA'], ['a stranger', db.stranger, 'liveA'], ['another house\u2019s builder', db.otherBuilder, 'liveA'], ['nobody signed in', db.unauth, 'liveA']]) {
-      for (const id of ['kp_1', 'kp_2']) await INV(`kept amounts: ${who} DENIED read (${id === 'kp_2' ? 'an invoice' : 'a payment stage'})`, getDoc(at(d, site, id)), false);
+      for (const [id, what] of [['kp_1', 'a payment stage'], ['kp_2', 'an invoice'], ['kp_3', 'a budget line']]) await INV(`kept amounts: ${who} DENIED read (${what})`, getDoc(at(d, site, id)), false);
       await INV(`kept amounts: ${who} DENIED list`, getDocs(all(d, site)), false);
       await INV(`kept amounts: ${who} DENIED list of the kept ones only`, getDocs(query(all(d, site), where('data.status', '==', 'kept'))), false);
+      await INV(`kept amounts: ${who} DENIED list of the kept budget lines, logged costs and contracts`, getDocs(query(all(d, site), where('data.status', '==', 'keptCost'))), false);
       await INV(`kept amounts: ${who} DENIED save`, setDoc(at(d, site, 'kp_x'), kept({ id: 'kp_x' })), false);
       await INV(`kept amounts: ${who} DENIED change`, setDoc(at(d, site), kept({ cap: 'x' })), false);
       await INV(`kept amounts: ${who} DENIED delete`, deleteDoc(at(d, site)), false);
