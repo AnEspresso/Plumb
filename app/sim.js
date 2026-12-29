@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.758.0 - Opening the example leaves your other tabs alone';
+const SIM_VERSION='2.759.0 - The house page puts the work first';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1134,9 +1134,9 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
    +"SheetLock.sync();o.back=document.getElementById('houseScrim').classList.contains('show');o.deskOff=!document.body.classList.contains('on-house-desk');}catch(e){o.err=String(e);}out[d]=o;});"
    +"document.getElementById('houseScrim').classList.remove('show');_houseResume=null;try{exitHouseDesk();}catch(e){}SheetLock.sync();out._pageOff=SheetLock.pageOn();out._shellHeader=window._sw(document.querySelector('header'),100,60,100,300);return JSON.stringify(out);})()"));
   const DOORS={cal:'Schedule',sel:'Selections',progress:'Progress',log:'Daily log',photos:'Photos',docs:'Documents',permits:'Permits',crews:'Crews on this house',items:'Open items'};
-  const HOUSE_STREET0=$("houseStreetShort(state.projects[0])");
+  const BACK_TO=$("'Back to '+state.projects[0].street");
   for(const d of Object.keys(DOORS)){const o=r[d]||{};const nm=DOORS[d];
-   t('2.539.0 house page ('+nm+'): the tile is on the house sheet and opens its page, the way out says '+(d==='cal'?'Back':'the street')+' (2.554.0, was House)', o.tile===nm&&o.open===true&&o.label===(d==='cal'?'Back':HOUSE_STREET0),JSON.stringify(o));
+   t('2.539.0 house page ('+nm+'): the tile is on the house sheet and opens its page, the way out says '+(d==='cal'?'Back':'Back to the house')+' (2.554.0, was House)', o.tile===nm&&o.open===true&&o.label===(d==='cal'?'Back':BACK_TO),JSON.stringify(o));
    t('2.539.0 house page ('+nm+'): a swipe on the header or the House bar is cancelled (header fixed, bar cannot lift, page behind cannot move)', o.head===true&&o.foot===true&&(d==='cal'||o.btn===true)&&(d==='cal'||o.fixed===true),JSON.stringify(o));
    t('2.539.0 house page ('+nm+'): a swipe in the middle is left to the page scroller, at the edge too (bounce)', o.mid===false&&o.edge===false&&(d==='cal'||(o.top===false&&o.after===false&&o.short===true)),JSON.stringify(o));
    t('2.539.0 house page ('+nm+'): House goes back to the house sheet and the house page mode ends', o.back===true&&o.deskOff===true,JSON.stringify(o));}
@@ -1769,8 +1769,8 @@ S('onboarding');
 t('splash keeps live controls + explore link', $("!!document.querySelector('.login-explore')")===true&&$("!!document.getElementById('realControls')")===true);
 t('guide orb present, guarded', $("!!document.getElementById('tourOrb')")===true&&await $("orbTo('#nope').then(()=>true)")===true&&await $("orbTo(null,{tap:true}).then(()=>true)")===true&&$("typeof orbTaps")==='function'&&$("typeof runTask")==='function'&&$("typeof holeOpen")==='function'&&$("typeof orbInvite")==='function');
 t('the dead legacy tours are gone, the live tours remain (S7 part 1)', $("typeof startGrandTour")==='function'&&$("Object.keys(TOUR).sort().join()")==='client,sub,team'&&$("TOUR.team.length")===10&&SRC.indexOf('teamLegacy')<0&&SRC.indexOf('Classic walkthrough')<0&&SRC.indexOf('TOUR.grand')<0);
-t('S7 part 2: tour steps 6 to 9 carry the approved Agency copy',$("TOUR.team[5].body")==='Daily log, Field Notes, Schedule, Selections, Money \u2014 this house only.'&&$("TOUR.team[6].body")==='Still open tracks what\u2019s waiting on this house. Each crew only sees their own items.'&&$("TOUR.team[7].body")==='Open items, crews, progress, permits, documents, photos. Desk work, same house.'&&$("TOUR.team[8].body")==='Schedule, people, decisions, invoices, and adding a house. Your office drawer.');
-t('S7 part 2: the live tour text file (tour-audio/cues.json) carries the same steps 6 to 9 copy, and the kit copy matches it',(function(){const want=['Daily log, Field Notes, Schedule, Selections, Money \u2014 this house only.','Still open tracks what\u2019s waiting on this house. Each crew only sees their own items.','Open items, crews, progress, permits, documents, photos. Desk work, same house.','Schedule, people, decisions, invoices, and adding a house. Your office drawer.'];return ['tour-audio','tour-kit'].every(function(d){const s=JSON.parse(fs.readFileSync(path.join(__dirname,d,'cues.json'),'utf8')).slides;return want.every(function(w,k){return s[5+k].body===w;});});})());
+t('S7 part 2: tour steps 6 to 9 carry the approved Agency copy',$("TOUR.team[5].body")==='Daily log, Field Notes, Schedule, Selections, Money \u2014 this house only.'&&$("TOUR.team[6].body")==='Needs you tracks what\u2019s waiting on this house. Each crew only sees their own items.'&&$("TOUR.team[7].body")==='Open items, crews, progress, permits, documents, photos. Desk work, same house.'&&$("TOUR.team[8].body")==='Schedule, people, decisions, invoices, and adding a house. Your office drawer.');
+t('S7 part 2: the live tour text file (tour-audio/cues.json) carries the same steps 6 to 9 copy, and the kit copy matches it',(function(){const want=['Daily log, Field Notes, Schedule, Selections, Money \u2014 this house only.','Needs you tracks what\u2019s waiting on this house. Each crew only sees their own items.','Open items, crews, progress, permits, documents, photos. Desk work, same house.','Schedule, people, decisions, invoices, and adding a house. Your office drawer.'];return ['tour-audio','tour-kit'].every(function(d){const s=JSON.parse(fs.readFileSync(path.join(__dirname,d,'cues.json'),'utf8')).slides;return want.every(function(w,k){return s[5+k].body===w;});});})());
 {
   /* S7 part 1: the real-browser check that every tour beat points at something shown (qa-tourtargets.js) exists and qa.js runs it */
   let q=null;try{q=require('./qa-tourtargets.js');}catch(e){}
@@ -3928,6 +3928,33 @@ S('2.552.0 daily log board (Direction B)');
   $("(function(){const o=JSON.parse(window.__lgSave);P().items=o.i;P().logs=o.l;P().bookings=o.b;state.showSamples=o.s;renderAll();return true;})()");
 }
 
+/* Ease-of-use audit 2026-12-26, win 10: the house page puts the work first. */
+S('house page: the work comes first');
+{
+  asBuilder();
+  $("try{closeHouse();}catch(e){}state.activeId='p2';window.__w10=JSON.stringify(P().items);for(let i=0;i<4;i++)P().items.unshift({id:93001+i,t:Date.now()-i,cap:'W10-LEAK-'+i,area:'HVAC',issue:true,status:'open'});_houseOpenAll=false;nyOpenHouse('p2');true");
+  const page=()=>JSON.parse($("JSON.stringify((function(){const b=document.getElementById('houseBody'),o=b.querySelector(':scope > .pkt-open');const after=o&&o.nextElementSibling,tiles=after&&after.nextElementSibling;return {first:b.firstElementChild&&b.firstElementChild.className,head:o&&o.querySelector('.h').textContent,rows:o?o.querySelectorAll('.pkt-or').length:0,more:o?((o.querySelector('.td-morebtn')||{}).textContent||''):'',band:after&&after.getAttribute('data-band'),tiles:tiles?[...tiles.querySelectorAll('[data-door]')].map(x=>x.dataset.door).join():'',text:b.textContent};})())"));
+  const H=page();
+  t('win 10: the house page starts with the Needs you list, three rows and Show all',H.first==='pkt-open'&&H.head==='Needs you'&&H.rows===3&&/^Show all \d+$/.test(H.more),JSON.stringify({first:H.first,head:H.head,rows:H.rows,more:H.more}));
+  t('win 10: the work tiles are right under the first three open items',H.band==='job'&&H.tiles==='log,field,cal,sel,money',JSON.stringify({band:H.band,tiles:H.tiles}));
+  t('win 10: the house page has one name for that list, never Still open or still need you',!/Still open(?! specs)|still needs? you/.test(H.text.replace(/specs? still open/gi,'')),H.text.slice(0,300));
+  t('win 10: Build brief and Getting in follow the work tiles',H.text.indexOf('Build brief')>H.text.indexOf('On this house')&&H.text.indexOf('Getting in')>H.text.indexOf('On this house'),H.text.slice(0,300));
+  const TILES={log:'Daily log',sel:'Selections',items:'Open items',crews:'Crews on this house',progress:'Progress',permits:'Permits',docs:'Documents',photos:'Photos'};
+  const street=$("P().street");
+  for(const d of Object.keys(TILES)){
+    $("nyOpenHouse('p2');document.querySelector('#houseScrim [data-door=\""+d+"\"]').click();true");
+    const o=JSON.parse($("JSON.stringify({desk:onHouseDesk(),title:(document.getElementById('deskTitle')||{}).textContent,bar:[...document.querySelectorAll('#deskBar button')].map(b=>b.textContent.trim()),backs:document.querySelectorAll('[onclick*=\"backToHouse\"]').length})"));
+    t('win 10: the '+TILES[d]+' page says '+TILES[d],o.desk&&o.title===TILES[d],JSON.stringify(o));
+    t('win 10: the '+TILES[d]+' page has one Back button, naming the house',o.backs===1&&o.bar.length===1&&o.bar[0]==='Back to '+street,JSON.stringify(o));
+    $("document.querySelector('#deskBar button').click();true");
+    const back=JSON.parse($("JSON.stringify({desk:onHouseDesk(),house:document.getElementById('houseScrim').classList.contains('show'),pid:String(_housePid)})"));
+    t('win 10: Back on the '+TILES[d]+' page returns to the house',!back.desk&&back.house&&back.pid==='p2',JSON.stringify(back));
+  }
+  $("nyOpenHouse('p2');houseGoDesk('progress');go('permits');true");
+  t('win 10: a link from one house page to another changes the title with it',$("(document.getElementById('deskTitle')||{}).textContent")==='Permits',$("(document.getElementById('deskTitle')||{}).textContent"));
+  $("backToHouse();P().items=JSON.parse(window.__w10);delete window.__w10;closeHouse();renderAll();true");
+}
+
 S('renamed tags keep old records whole');
 // Records hold the old strings. They are translated on the way OUT, so an entry
 // logged months ago still matches its stage and shows the current label.
@@ -4108,7 +4135,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   const OB=O.split('</style>')[0].replace(/\s+/g,' ');
   t('2.546.0 house sheet: "still need you" and "Still open" are white panels with a 1px rule and 16px corners (ink is the accent, clay is only for blocked or overdue)', /body\.own #houseScrim \.pkt-strip\{[^}]*background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #houseScrim \.pkt-open\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #houseScrim \.pkt-strip\.warn::before\{[^}]*background:var\(--attn\)/.test(OB));
   t('2.546.0 house sheet: Answer, Call and OK the new dates are 48px with 12px corners (the shared call button), the title row is a 48px tap', /body\.own #houseScrim \.hs-title-btn\{min-height:48px/.test(OB)&&/body\.own \.ny-acts\{display:flex;flex-wrap:wrap;gap:10px/.test(OB)&&$("String(nyActs)").indexOf('OK the new dates')>=0);
-  t('2.546.0 house sheet: the open count, Still open, Build brief and the Done button keep their words', SRC.indexOf("' still '+(n===1?'needs':'need')+' you'")>=0&&SRC.indexOf('<div class="h">Still open</div>')>=0&&SRC.indexOf('<div class="k">Build brief</div>')>=0&&/id="houseDoneBtn" onclick="closeHouse\(\)"><span>Done<\/span>/.test(SRC));
+  t('2.546.0 house sheet: All clear, Needs you, Build brief and the Done button keep their words', SRC.indexOf('<div class="st">All clear on this house</div>')>=0&&SRC.indexOf('<div class="h">Needs you</div>')>=0&&SRC.indexOf('<div class="k">Build brief</div>')>=0&&/id="houseDoneBtn" onclick="closeHouse\(\)"><span>Done<\/span>/.test(SRC));
 }
 /* 2.546.0 Schedule and Calendar */
 {
@@ -4180,7 +4207,7 @@ t('Find a street lives with Your houses', SRC.indexOf('id="ovSearch"')>SRC.index
   t('2.547.0 all houses / edit houses / add a house: joined 48px filter track, white row cards, 48px 12px buttons, white 48px fields, same words', /body\.own #pkLogTabs\{display:flex;flex-wrap:wrap;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);border-radius:12px/.test(OB)&&/body\.own #pkLogBody \.pkt-or,body\.own #pkLogBody \.pkt-sel\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #esBody \.es-card\{background:#fff;border:1px solid var\(--line\);border-radius:16px/.test(OB)&&/body\.own #esBody \.es-acts \.btn\{height:48px;min-height:48px/.test(OB)&&/body\.own #newSiteScrim input\{background:#fff;border:1\.5px solid var\(--ov-edge\);border-radius:12px;min-height:48px/.test(OB)&&SRC.indexOf('<h4>Edit houses</h4>')>=0&&SRC.indexOf('Add a house</h4>')>=0&&SRC.indexOf("ttl.textContent=p?(p.street||p.name||'This house'):'All houses'")>=0);
   t('2.547.0 icon sweep: the line check, arrow and chevron icons exist (1.8 stroke, current colour) and replace the text glyphs on owner buttons and rows', /check:'<svg class="ic-ck"[^']*stroke="currentColor" stroke-width="1\.8"/.test(SRC)&&/arrow:'<svg class="ic-ar"[^']*stroke-width="1\.8"/.test(SRC)&&/chev:'<svg class="ic-cv"[^']*stroke-width="1\.8"/.test(SRC)&&SRC.indexOf('Suggest crews anyway ${ICON.arrow}')>=0&&SRC.indexOf('Open portal ${ICON.out}')>=0&&SRC.indexOf('How to forward emails ${ICON.arrow}')>=0&&SRC.indexOf("'Notify '+ICON.arrow")>=0&&SRC.indexOf('Notify →')<0&&SRC.indexOf('Suggest crews anyway \\u2192')<0);
   t('2.547.0 other owner sheets: the other segmented controls join the track, bare bar buttons take 12px corners, fields are 48px', /body\.own \.bgt-seg,body\.own \.seg3,body\.own \.seg-type\{display:flex;gap:3px;padding:3px;[^}]*background:var\(--ov-track\);[^}]*border-radius:12px/.test(OB)&&/body\.own \.action-bar \.b1,body\.own \.leave-bar \.b1\{min-height:48px;border-radius:12px/.test(OB)&&/body\.own \.sheet-scrim input:not\(\[type=checkbox\]\)[^{]*\{min-height:48px;\}/.test(OB));
-  t('2.547.0 no new customer wording: Done and House keep their words on the house pages', /id="deskBack" onclick="backToHouse\(\)"><svg[^>]*>.*?<\/svg><span>House<\/span><\/button>/.test(SRC)&&/<button class="btn btn-secondary" onclick="closeEditSites\(\)"><span>Done<\/span>/.test(SRC)&&/<button class="btn btn-secondary" onclick="closePkLog\(\)"><span>Done<\/span>/.test(SRC));
+  t('2.547.0 the house pages have one Back button and Done keeps its word', /<div id="deskBar"><button type="button" class="btn btn-secondary desk-back" id="deskBack" onclick="backToHouse\(\)"><span>Back<\/span><\/button><\/div>/.test(SRC)&&/<button class="btn btn-secondary" onclick="closeEditSites\(\)"><span>Done<\/span>/.test(SRC)&&/<button class="btn btn-secondary" onclick="closePkLog\(\)"><span>Done<\/span>/.test(SRC));
 }
 /* ── 2.547.0 Style pass (Peter's 2.546.0 screenshots): visual only, no new words ── */
 {
@@ -4603,7 +4630,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
   t('2.554.0 nav: Back on Edit booking goes up exactly one (the day sheet), not to the house home',!NAV.afterBack1.bk&&NAV.afterBack1.day&&NAV.afterBack1.cal&&!NAV.afterBack1.house&&NAV.afterBack1.resume!=='null'&&NAV.afterBack1.dayBack==='Back',J(NAV.afterBack1));
   t('2.554.0 nav: Back on the day sheet goes to the Schedule, Back on the Schedule goes to the house home',!NAV.afterBack2.day&&NAV.afterBack2.cal&&!NAV.afterBack2.house&&!NAV.afterBack3.cal&&NAV.afterBack3.house,J(NAV.afterBack2)+J(NAV.afterBack3));
   t('2.554.0 home: the street half on Edit booking (three deep) closes every sheet and opens this house home',NAV.homeBtn===NAV.street&&!NAV.afterHome.bk&&!NAV.afterHome.day&&!NAV.afterHome.cal&&NAV.afterHome.house&&NAV.afterHome.resume===null&&NAV.afterHome.pid,J(NAV.afterHome));
-  t('2.554.0 home: a house page shows the split footer button at the bottom (its way back is the house home)',NAV.desk.on&&NAV.desk.deskBack===NAV.street,J(NAV.desk));
+  t('2.554.0 home: a house page shows one Back button at the bottom that names the house home',NAV.desk.on&&NAV.desk.deskBack==='Back to '+$("window._navP.street"),J(NAV.desk));
   t('2.554.0 nav: Open packet stacks over the crew, Back returns to the crew (not the page, not the house)',NAV.pk.info&&NAV.pk.sub&&NAV.pk.back==='Back'&&!NAV.pkBack.info&&NAV.pkBack.sub&&NAV.pkBack.desk&&!NAV.pkBack.house,J(NAV.pk)+J(NAV.pkBack));
   t('2.554.0 home: the street half from the packet over the crew on a house page goes to the house home',NAV.homeBtn2===NAV.street&&!NAV.afterHome2.info&&!NAV.afterHome2.sub&&!NAV.afterHome2.desk&&NAV.afterHome2.house,J(NAV.afterHome2));
   t('2.554.0 nav: outside a house the day sheet has no split button and still says Done',NAV.outside.bar===false&&NAV.outside.back==='Done',J(NAV.outside));
@@ -4792,7 +4819,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    const SB=SRC.replace(/\s+/g,' ');
    t('2.555.0 split: same height, radius and border as the wide footer button, one tone, thin divider, 44px tap',/\.hs-split\{[^}]*min-height:var\(--tap\)[^}]*border:1\.5px solid var\(--line\);border-radius:var\(--r\)/.test(SB)&&/\.hs-split > \.hs-home\{[^}]*border-left:1px solid var\(--line\)/.test(SB)&&/\.hs-split > \.btn\.hs-back,body \.hs-split > \.hs-home\{[^}]*background:transparent/.test(SB)&&/body\.own \.hs-split,body\.shell \.hs-split\{[^}]*border-radius:12px/.test(SB)&&/--tap:\s*4[4-9]px|--tap:\s*[5-9]\d+px/.test(SB),'css');
    t('2.555.0 split: long names cut with an ellipsis and never wrap (nowrap, ellipsis, min-width 0, halves cannot grow) at every text size',/\.hs-split span\{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0/.test(SB)&&/\.hs-split > \.btn\.hs-back,body \.hs-split > \.hs-home\{flex:1 1 0;min-width:0/.test(SB),'css');
-   t('2.555.0 split: the Field Notes composer keeps Cancel only (no split), a house page has the split at the bottom',SRC.indexOf("root.id!=='sheet'")>=0&&SRC.indexOf('id="deskBackL"')>=0&&SRC.indexOf('id="deskBar"><div class="hs-split">')>=0);
+   t('2.555.0 split: the Field Notes composer keeps Cancel only (no split), a house page has its one Back button at the bottom',SRC.indexOf("root.id!=='sheet'")>=0&&SRC.indexOf('id="deskBackL"')<0&&SRC.indexOf('id="deskBar"><button')>=0);
   }
 }
 $('closeBk()');
@@ -12149,7 +12176,7 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
       &&q.TARGETS.every(T=>T.floor===44?q.TIGHT_GRIDS.indexOf(T.name)>=0:T.floor===undefined)
       &&q.TIGHT_GRIDS.every(n=>q.TARGETS.some(T=>T.name===n&&T.floor===44))
       &&q.TARGETS.filter(T=>/Hide|calendar|Void payment|Example bar|house desk|booking rows|cost chips/.test(T.name)).every(T=>T.floor===undefined)
-      &&['the house desk: Back and the house name','the house desk: the switch-house tip, Got it','the house progress page: the booking rows','the desktop book: Open calendar','the desktop Money: the cost chips'].every(n=>q.TARGETS.some(T=>T.name===n)),err);
+      &&['the house desk: the one Back button','the house desk: the switch-house tip, Got it','the house progress page: the booking rows','the desktop book: Open calendar','the desktop Money: the cost chips'].every(n=>q.TARGETS.some(T=>T.name===n)),err);
   }
   t('run 5 · the sign-in messages use the dash the rest of the app uses, not a hyphen between words',!/Tap it to confirm - check|work - without it|New link sent - check|Email confirmed - thank/.test(SRC));
 }

@@ -61,6 +61,15 @@ const SITE={
 };
 const BASE='http://localhost:'+PORT;
 
+/* Audit check 10: [key in qa-walk-baseline.json, what it counts, room for rounding between machines]. A baseline number only goes down. */
+const BASELINE=require('./qa-walk-baseline.json');
+const CLUTTER=[
+  ['bookControls','the number of buttons and boxes on the book',0],
+  ['bookFirstHousePx','the scroll to the first house card',8],
+  ['houseControls','the number of buttons and boxes on a house',0],
+  ['houseFirstTilePx','the scroll to the first work tile on a house',8],
+];
+
 async function walkCheck(browserType){
   const results=[];
   const add=(name,ok,detail)=>results.push({name,ok:!!ok,detail:detail===undefined?'':String(detail).slice(0,200)});
@@ -435,6 +444,51 @@ async function walkCheck(browserType){
         add(at+'a typed budget replaces the old one, saves and rests as money',typed==='$41,250.50'&&saved===41250.5,JSON.stringify({typed,saved}));
       }
       add(at+'no page errors',errs.length===0,errs[0]);
+      await ctx.close();
+    }
+    /* ── Audit 2026-12-26, section 5, checks 8 and 10 (Win 10). The clock is fixed so the example houses hold the same rows every day. ── */
+    {
+      const ctx=await browser.newContext({...phoneOpts,serviceWorkers:'block',timezoneId:'America/Detroit',locale:'en-US'});
+      await ctx.clock.setFixedTime(new Date('2026-12-15T15:00:00Z'));
+      /* nothing but this computer and the web fonts, so no weather line or live answer moves a number */
+      await ctx.route(u=>!u.href.startsWith(BASE)&&!/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u.href),r=>r.abort());
+      const page=await ctx.newPage();
+      const errs=[];page.on('pageerror',e=>errs.push(String(e)));
+      await page.goto(BASE+'/app/index.html?demo=1',{waitUntil:'load'});
+      await page.waitForTimeout(2200);
+      const HOME="document.querySelectorAll('.pmodal-scrim.show,.sheet-scrim.show').forEach(function(x){x.classList.remove('show');});var s=document.getElementById('sheet');if(s)s.classList.remove('show');var c=document.getElementById('calview');if(c)c.classList.remove('show');demoRole('builder');showOverview();";
+
+      /* check 10: clutter only goes down. p2 is the example house with the most waiting on it. */
+      const count=`function __controls(root){return [...root.querySelectorAll('button,a[href],input,select,textarea,[onclick],[role="button"]')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').length;}`;
+      await page.evaluate(HOME+'true');
+      await page.waitForTimeout(1500);   /* the cards rise in */
+      const book=await page.evaluate(`(function(){${count}const o=document.getElementById('overview');o.scrollTop=0;const card=document.querySelector('#ovCards .ov-card:not(.allh)');
+        return {controls:__controls(o),px:Math.round(card.getBoundingClientRect().top-o.getBoundingClientRect().top)};})()`);
+      await page.evaluate("nyOpenHouse('p2');true");
+      await page.waitForTimeout(1500);
+      const house=await page.evaluate(`(async function(){${count}await document.fonts.ready;const s=document.getElementById('houseScrim'),b=s.querySelector('.sheet-body'),tile=s.querySelector('.hs-door');b.scrollTop=0;
+        return {controls:__controls(s),px:Math.round(tile.getBoundingClientRect().top-b.getBoundingClientRect().top),fonts:[...new Set([...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replace(/"/g,'')))].sort()};})()`);
+      add('clutter · the web fonts loaded, so the distances can be compared',house.fonts.length>=2,JSON.stringify(house.fonts));
+      const now={bookControls:book.controls,bookFirstHousePx:book.px,houseControls:house.controls,houseFirstTilePx:house.px};
+      for(const [key,label,slack] of CLUTTER){
+        const was=BASELINE[key],n=now[key];
+        add('clutter · '+label+' does not go up (qa-walk-baseline.json)',Number.isFinite(was)&&n>0&&n<=was+slack,'now '+n+', baseline '+was);
+        if(n<was-slack)console.log('  clutter · '+label+' went down: now '+n+', baseline '+was+'. Lower it in app/qa-walk-baseline.json.');
+      }
+
+      /* check 8: every house tile opens a page that says the tile's own name on its first screen */
+      await page.evaluate(HOME+"nyOpenHouse('p2');true");
+      const tiles=await page.evaluate("[...document.querySelectorAll('#houseScrim [data-door]')].map(b=>({door:b.dataset.door,name:b.querySelector('.k').textContent.trim()}))");
+      add('page titles · the house has its eleven tiles',tiles.length===11,JSON.stringify(tiles));
+      for(const tile of tiles){
+        await page.evaluate(HOME+"nyOpenHouse('p2');document.querySelector('#houseScrim [data-door=\""+tile.door+"\"]').click();true");
+        await page.waitForTimeout(800);
+        const seen=await page.evaluate(()=>[...document.querySelectorAll('h1,h2,h3,h4,.title-screen')].filter(e=>{
+          const r=e.getBoundingClientRect();if(!r.width||!r.height||r.top<0||r.bottom>innerHeight)return false;
+          const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!top&&(top===e||e.contains(top));}).map(e=>e.textContent.trim()));
+        add('page titles · the '+tile.name+' tile opens a page that says '+tile.name,seen.includes(tile.name),JSON.stringify(seen));
+      }
+      add('clutter and page titles · no page errors',errs.length===0,errs[0]);
       await ctx.close();
     }
   }catch(e){add('walk runs to the end',false,e&&e.stack||e);}

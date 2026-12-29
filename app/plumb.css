@@ -732,6 +732,9 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   body.on-house-desk .loghist-item .d{font-family:var(--f-serif);font-weight:600;}
   body.on-house-desk .sel-room{font-size:var(--t-sm);font-weight:600;}
   body.on-house-desk main{padding-bottom:calc(96px + env(safe-area-inset-bottom));}
+  .desk-title{display:none;max-width:860px;margin:0 auto;padding:var(--s-2) var(--s-6) 0;font-family:var(--f-serif);font-weight:600;letter-spacing:-.01em;}
+  body.on-house-desk .desk-title{display:block;}
+  body.on-house-desk .desk-twice{display:none;}   /* the page title already says it */
   body.on-house-desk #budgetCard,body.on-house-desk #billingCard{display:none;}
   body.on-house-desk #filesPhotos > .add-sub-btn{display:none;}
   body[data-desk="progress"] #view-build .seg-top,
@@ -2162,6 +2165,8 @@ button.row,a.row{width:100%;background:transparent;border:0;font:inherit;color:i
 .pmodal:has(> .leave-bar),
 .pmodal:has(> .action-bar){padding-bottom:0;}
 #deskBar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:var(--z-nav);align-items:center;justify-content:center;padding:var(--s-2) var(--s-5) calc(var(--s-2) + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--line);}
+#deskBar .desk-back{width:min(92vw,360px);max-width:100%;min-width:0;}
+#deskBar .desk-back span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 #infoBody .pkt-strip{background:transparent;padding:0;margin:0 0 var(--s-4);border-radius:0;}
 #infoBody .pkt-strip.warn,#infoBody .pkt-strip.ok{background:transparent;}
 #infoBody .pkt-strip .st{font-size:var(--t-xl);}

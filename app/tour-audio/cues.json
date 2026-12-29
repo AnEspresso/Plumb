@@ -62,7 +62,7 @@
       "bubSide": "tb",
       "nav": "briefing",
       "cues": [
-        { "id": "s5a", "say": "This is the briefing. Just this house.", "point": "#houseBody .pkt-strip", "stage": "briefing" },
+        { "id": "s5a", "say": "This is the briefing. Just this house.", "point": "#houseBody .pkt-open, #houseBody .pkt-strip", "stage": "briefing" },
         { "id": "s5b", "say": "What still needs you is at the top.", "point": "#houseBody .pkt-open, #houseBody .pkt-strip", "stage": "briefing" },
         { "id": "s5c", "say": "Then the doors. Field Notes, Schedule, Selections, and Money. Most days, this is enough.", "point": "#houseBody .pkt-open, #houseBody .pkt-strip", "stage": "briefing" }
       ]
@@ -85,7 +85,7 @@
     {
       "id": "packet",
       "title": "The crew link",
-      "body": "Still open tracks what’s waiting on this house. Each crew only sees their own items.",
+      "body": "Needs you tracks what’s waiting on this house. Each crew only sees their own items.",
       "sel": "#houseBody",
       "bubSide": "tb",
       "nav": "briefing",
