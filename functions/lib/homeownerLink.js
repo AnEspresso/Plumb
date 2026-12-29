@@ -151,7 +151,7 @@ const isDay = (v) => typeof v === 'number' && v >= Date.UTC(2000, 0, 1) && v < D
 const dayOf = (v) => (isDay(v) ? toISODate(v) : (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''));
 function crewDay(rec) {
   const b = rec || {}, start = dayOf(b.start) || dayOf(b.end), end = dayOf(b.end) || start;
-  if (b.status !== 'confirmed' || !start) return null;   /* no good day: left out, not guessed */
+  if (!start) return null;   /* no good day: left out, not guessed */
   return { trade: Object.prototype.hasOwnProperty.call(TRADES, b.trade) ? TRADES[b.trade] : 'Crew', start: start < end ? start : end, end: start < end ? end : start };
 }
 
