@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.756.0 - A homeowner invite opens a simple join page';
+const SIM_VERSION='2.757.0 - The invoice sheet names the house and asks before billing';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -959,6 +959,70 @@ typeIn('invExAmount','1');setVal('invTitle2','Live total check');
 $('invSave(true)');
 t('2.535.0 live total: Save as draft keeps $1.00 (what the sheet showed is what is saved)', Math.abs($("P().invoices[P().invoices.length-1].total")-1)<0.001&&$("P().invoices[P().invoices.length-1].items[0].amount")===1);
 $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_invDraft=null;invMode='list';renderInvoices();})()");
+/* #705 (ease-of-use win 8): the new invoice sheet names the house, who gets it and when it is due above Send, and asks before it bills
+   something the homeowner has not approved. Everything is read off the sheet and tapped on it. The house is put back at the end. */
+{const J5=e=>JSON.parse($('JSON.stringify('+e+')'));
+ $("window.__w8={id:state.activeId,sel:JSON.stringify((state.projects.find(function(x){return x.id==='p2';})||{}).selections),inv:JSON.stringify((state.projects.find(function(x){return x.id==='p2';})||{}).invoices)};state.activeId='p2';true");
+ const pick=(id,item,price,approved)=>({id,item,cat:'Appliances',room:'Kitchen',status:'selected',approved,price});
+ const fresh=()=>{$("P().selections="+JSON.stringify([pick(901,'Win8 windows',1525,true),pick(902,'Win8 fireplace',2200,false),pick(903,'Win8 carpet',-700,false)])+";P().invoices=[];closeInvoices();ocCancel();moneyNewInvoice();true");};
+ const row=item=>"[].slice.call(document.querySelectorAll('#invBody .subrow')).find(function(r){return r.textContent.indexOf('"+item+"')>=0;})";
+ const tapRow=item=>$(row(item)+".click();true");
+ const tapBtn=(box,words)=>$("[].slice.call(document.querySelectorAll('"+box+" button')).find(function(b){return b.textContent.trim()==='"+words+"';}).click();true");
+ const line=k=>$("(function(){var r=[].slice.call(document.querySelectorAll('#invBody .lr')).find(function(x){return x.querySelector('span').textContent==='"+k+"';});return r?r.querySelector('b').textContent:'';})()");
+ const aboveSend=k=>$("(function(){var r=[].slice.call(document.querySelectorAll('#invBody .lr')).find(function(x){return x.querySelector('span').textContent==='"+k+"';}),b=[].slice.call(document.querySelectorAll('#invBody button')).find(function(x){return x.textContent.trim()==='Send invoice';});return !!r&&!!b&&!!(r.compareDocumentPosition(b)&4);})()")===true;
+ const asking=()=>$("document.getElementById('confirmScrim').classList.contains('show')")===true;
+ const invs=()=>J5("P().invoices"),title=()=>el('invTitle').textContent;
+ fresh();
+ t('#705 the sheet names the house',title()==='Invoice for 288 Calderwood Ln',title());
+ t('#705 who it goes to is above Send',line('Goes to')===J5('P().buyers').join(' & ')&&aboveSend('Goes to'),line('Goes to'));
+ t('#705 with no due date the sheet says so above Send',line('Due')==='No due date'&&aboveSend('Due'),line('Due'));
+ setVal('invDue','2031-08-15');$("document.getElementById('invDue').dispatchEvent(new Event('change',{bubbles:true}))");
+ t('#705 a picked due date shows above Send, as people read it',line('Due')==='Aug 15, 2031'&&aboveSend('Due'),line('Due'));
+ $('invDueOnReceipt()');
+ t('#705 On receipt shows above Send',line('Due')==='On receipt',line('Due'));
+ const who=o=>$("typeof invGoesTo==='function'?invGoesTo("+JSON.stringify(o)+"):''");
+ t('#705 a real house names the homeowners who joined it, never the crew or the example couple',
+   who({members:{a:'client',b:'sub',c:'client'},memberInfo:{a:{name:'Ana Ruiz'},b:{name:'Oak Plumbing'},c:{name:'Leo Ruiz'}},buyers:['Erin Hart']})==='Ana Ruiz & Leo Ruiz'
+   &&who({members:{a:'client'},memberInfo:{}})==='The homeowner'&&who({members:{b:'sub'},buyers:['Erin Hart']})==='No homeowner on this house yet');
+ t('#705 an example house opened for the first time names its stand-in couple',who({id:'p2',sample:true})===J5("buyersFor({id:'p2'})").join(' & '),who({id:'p2',sample:true}));
+ const words=item=>$("(function(){var r="+row(item)+";return r?r.textContent:'';})()");
+ t('#705 an item the homeowner has not approved is on the sheet with its price and says Not approved yet',words('Win8 fireplace').indexOf('Not approved yet')>=0&&words('Win8 fireplace').indexOf('$2,200.00')>=0,words('Win8 fireplace'));
+ t('#705 an approved item and a credit do not say it (a credit never needs an OK)',!!words('Win8 windows')&&!!words('Win8 carpet')&&words('Win8 windows').indexOf('Not approved')<0&&words('Win8 carpet').indexOf('Not approved')<0,words('Win8 carpet'));
+ /* only approved items: one tap sends, as before */
+ tapRow('Win8 windows');tapRow('Win8 carpet');tapBtn('#invBody','Send invoice');
+ {const v=invs();t('#705 only approved items and credits: Send sends on the first tap, with the same amounts',!asking()&&v.length===1&&v[0].status==='sent'&&!!v[0].no&&v[0].total===825&&JSON.stringify(v[0].items.map(i=>i.amountC))==='[152500,-70000]',JSON.stringify(v));}
+ t('#705 back on the list the sheet is Invoices again',title()==='Invoices',title());
+ /* an unapproved item: Send asks first */
+ fresh();const before=$("JSON.stringify([P().selections,P().invoices])");
+ if(words('Win8 fireplace'))tapRow('Win8 fireplace');tapRow('Win8 windows');
+ t('#705 the total is what the ticked rows say',line('Invoice total')==='$3,725.00',line('Invoice total'));
+ tapBtn('#invBody','Send invoice');
+ const box=el('ocBody').textContent;
+ t('#705 Send with an unapproved item asks, naming that item and its price only',asking()&&box.indexOf('Win8 fireplace')>=0&&box.indexOf('$2,200.00')>=0&&box.indexOf('Win8 windows')<0,box);
+ t('#705 nothing is saved or sent while it asks',$("JSON.stringify([P().selections,P().invoices])")===before);
+ $('ocCancel()');
+ t('#705 Cancel sends nothing and saves nothing',!asking()&&$("JSON.stringify([P().selections,P().invoices])")===before);
+ t('#705 after Cancel the sheet is still there with the same rows ticked',$("invMode")==='compose'&&el('invScrim').classList.contains('show')&&words('Win8 fireplace').indexOf('☑')===0&&words('Win8 windows').indexOf('☑')===0);
+ if($("invMode")==='compose')tapBtn('#invBody','Send invoice');
+ /* the price moves on another phone while the question is up: the yes was for the old price, so it asks again */
+ $("P().selections[1].price=2300.5;true");$('ocConfirm()');
+ t('#705 a price that changed while it asked is asked again, with the new price',asking()&&invs().length===0&&el('ocBody').textContent.indexOf('$2,300.50')>=0,el('ocBody').textContent);
+ $("P().selections[1].price=2200;true");$('ocCancel()');if($("invMode")==='compose')tapBtn('#invBody','Send invoice');$('ocConfirm()');
+ {const v=invs();t('#705 confirming sends it, billed at exactly its price',!asking()&&v.length===1&&v[0].status==='sent'&&v[0].total===3725&&JSON.stringify(v[0].items.map(i=>[i.selId,i.amountC]))==='[[901,152500],[902,220000]]',JSON.stringify(v));}
+ $("closeInvoices();moneyNewInvoice();true");
+ t('#705 once it is billed it is not offered again',words('Win8 fireplace')==='',words('Win8 fireplace'));
+ /* a draft bills nobody, so it does not ask. Sending that draft does. */
+ fresh();if(words('Win8 fireplace'))tapRow('Win8 fireplace');tapBtn('#invBody','Save as draft');
+ {const v=invs();t('#705 Save as draft does not ask, and keeps the item',!asking()&&v.length===1&&v[0].status==='draft'&&v[0].total===2200,JSON.stringify(v));}
+ $("moneyNewInvoice();true");
+ t('#705 an item already on a draft is not offered on a second invoice',words('Win8 fireplace')==='',words('Win8 fireplace'));
+ if(invs().length)$("moneyOpenInvoice(P().invoices[0].id);true");
+ t('#705 the draft, opened again, still has it ticked and marked',words('Win8 fireplace').indexOf('☑')===0&&words('Win8 fireplace').indexOf('Not approved yet')>=0,words('Win8 fireplace'));
+ tapBtn('#invBody','Send invoice');
+ t('#705 sending that draft asks first',asking()&&!!invs()[0]&&invs()[0].status==='draft');
+ $('ocConfirm()');
+ {const v=invs();t('#705 and confirming sends the draft once',v.length===1&&v[0].status==='sent'&&v[0].total===2200&&v[0].items.length===1,JSON.stringify(v));}
+ $("(function(){var p=P();p.selections=JSON.parse(__w8.sel);p.invoices=JSON.parse(__w8.inv);_invDraft=null;invMode='list';closeInvoices();renderInvoices();state.activeId=__w8.id;delete window.__w8;persist();})()");}
 /* 2.538.0: one shared scroll guard for every sheet (replaces the invoice-only InvLock of 2.535.0 / 2.537.0). Never cancel a swipe that starts inside something that scrolls (iOS bounces it, at the edge too); cancel a swipe that starts on something that cannot scroll (dim area, title, foot). */
 {const H=pageSource();
  t('2.538.0 scroll: no invoice-only lock is left (InvLock and the #invScrim scroll rules are gone)', !/InvLock/.test(H)&&!/body:has\(#invScrim\.show\) main/.test(H)&&!/#invScrim,#invScrim \.sheet,#invScrim \.sheet-body\{overscroll-behavior/.test(H));

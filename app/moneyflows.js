@@ -1012,9 +1012,11 @@ async function edgeChecks(x) {
   });
 
   /* #511: a plain upgrade whose price moves after it was invoiced. Every step is the builder's own: change the price on the
-     selection, tick it on a new invoice, send, void, reopen a draft. pickRows is what the invoice sheet offers: [name, cents]. */
+     selection, tick it on a new invoice, send, void, reopen a draft. pickRows is what the invoice sheet offers as ready to bill:
+     [name, cents]. waitRows is what it marks Not approved yet (#705), which Send asks about first. */
   const reprice = (id, v) => { $(`openEditSel(${id});setSelMode(false);setSelPriceKind(${Number(v) < 0});document.getElementById('selPrice').value='${v === '' ? '' : Math.abs(v)}';saveSel();true`); };
-  const pickRows = id => { $(`invCompose(${id ? `'${id}'` : ''});true`); return J("[].map.call(document.querySelectorAll('#invBody .subrow[onclick^=\"invTogglePick\"]'),function(r){return [r.querySelector('.n').textContent.slice(2),r.querySelector('b').textContent];})").map(([k, v]) => [k, m(v)]); };
+  const offered = (id, waits) => { $(`invCompose(${id ? `'${id}'` : ''});true`); return J("[].map.call(document.querySelectorAll('#invBody .subrow[onclick^=\"invTogglePick\"]'),function(r){return [r.querySelector('.n').textContent.slice(2),r.querySelector(':scope > b').textContent,/^Not approved yet/.test(r.querySelector('.d').textContent)];})").filter(x => x[2] === waits).map(([k, v]) => [k, m(v)]); };
+  const pickRows = id => offered(id, false), waitRows = id => offered(id, true);
   const bill = draft => { $(`invCompose();composeSelections(${E}).forEach(function(s){invTogglePick(s.id);});invSave(${!!draft});true`); return J(`${E}.invoices[${E}.invoices.length-1]`); };
   const inv = i => J(`${E}.invoices[${i}]`);
   const linesC = v => v.items.map(i => toCents(i.amount));
@@ -1030,7 +1032,10 @@ async function edgeChecks(x) {
     let r = shown(LEDGER), det = shown(DETAIL);
     ck('homeowner page: Not yet invoiced $825.00 and Still to pay $2,625.00, the pick they have not approved is in neither', r['Not yet invoiced'] === 82500 && r['Still to pay'] === 262500 && r['Upgrades & overages'] === 632500 && addsUp(r), JSON.stringify(r));
     ck('the builder sees the same figures, with the $2,200.00 named as waiting on the homeowner', shown(CARD)['Still owed'] === 262500 && det['Still owed'] === 262500 && det['Waiting on the homeowner'] === 220000, JSON.stringify([shown(CARD), det]));
-    ck('it cannot go on an invoice before the OK, and the invoice sheet says why', JSON.stringify(pickRows()) === '[["Windows",152500],["Carpet credit",-70000]]' && /\$2,200\.00 waiting on the homeowner/.test(text($("document.getElementById('invBody').innerHTML"))), JSON.stringify(pickRows()));
+    ck('it is not ready to bill before the OK, and the invoice sheet says why', JSON.stringify(pickRows()) === '[["Windows",152500],["Carpet credit",-70000]]' && /\$2,200\.00 waiting on the homeowner/.test(text($("document.getElementById('invBody').innerHTML"))), JSON.stringify(pickRows()));
+    ck('it is marked Not approved yet at its price (#705)', JSON.stringify(waitRows()) === '[["Fireplace",220000]]', JSON.stringify(waitRows()));
+    $("invCompose();invTogglePick(10);invSave(false);true");
+    ck('ticked and sent, it does not go out: the builder is asked, and Cancel leaves the invoices as they were (#705)', $("document.getElementById('confirmScrim').classList.contains('show')") === true && ($('ocCancel();true'), J(`${E}.invoices`).length === 1), JSON.stringify(J(`${E}.invoices`)));
     $(`${E}.invoices.push({id:'i2',no:'',title:'Old draft',status:'draft',t:2,total:2200,items:[{label:'Fireplace',amount:2200,selId:10}],payments:[]});${E}.selections[3].invoicedIn='i2';true`);
     r = shown(LEDGER);
     ck('a draft already holding it does not count it either: the homeowner never got that bill', r['Not yet invoiced'] === 82500 && r['Still to pay'] === 262500 && addsUp(r), JSON.stringify(r));
@@ -1038,7 +1043,7 @@ async function edgeChecks(x) {
     await hoOk(10);
     r = shown(LEDGER);
     ck('once the homeowner approves it counts: $3,025.00 not yet invoiced, $4,825.00 still to pay', $(`${E}.selections[3].approved`) === true && r['Not yet invoiced'] === 302500 && r['Still to pay'] === 482500 && addsUp(r), JSON.stringify(r));
-    ck('and it can be invoiced', JSON.stringify(pickRows()) === '[["Windows",152500],["Carpet credit",-70000],["Fireplace",220000]]', JSON.stringify(pickRows()));
+    ck('and it can be invoiced', JSON.stringify(pickRows()) === '[["Windows",152500],["Carpet credit",-70000],["Fireplace",220000]]' && waitRows().length === 0, JSON.stringify(pickRows()));
   });
 
   await guard('edge · #511 an upgrade priced up after it was invoiced', async () => {
@@ -1048,7 +1053,8 @@ async function edgeChecks(x) {
     ck('both upgrades are on the first invoice, paid in full, and nothing is left to pick', inv(0).status === 'sent' && JSON.stringify(linesC(inv(0))) === '[185010,40000]' && pickRows().length === 0, first);
     reprice(1, 2100.47);
     let r = shown(LEDGER);
-    ck('the price goes up $250.37: nothing more is owed or offered until the homeowner approves (#635)', !('Not yet invoiced' in r) && r['Balance due'] === 0 && pickRows().length === 0 && toCents($(`billingSummary(${E}).waiting`)) === 25037 && addsUp(r), JSON.stringify(r));
+    ck('the price goes up $250.37: nothing more is owed or ready to bill until the homeowner approves (#635)', !('Not yet invoiced' in r) && r['Balance due'] === 0 && pickRows().length === 0 && toCents($(`billingSummary(${E}).waiting`)) === 25037 && addsUp(r), JSON.stringify(r));
+    ck('only the $250.37 difference is marked Not approved yet, never the $1,850.10 already billed (#705)', JSON.stringify(waitRows()) === '[["Range",25037]]', JSON.stringify(waitRows()));
     await hoOk(1); r = shown(LEDGER);
     ck('approved: that is Not yet invoiced', r['Not yet invoiced'] === 25037 && r.Invoiced === 225010 && addsUp(r), JSON.stringify(r));
     ck('the next invoice offers the $250.37 difference, on that upgrade only', JSON.stringify(pickRows()) === '[["Range",25037]]', JSON.stringify(pickRows()));
