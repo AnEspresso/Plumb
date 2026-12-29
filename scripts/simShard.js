@@ -78,6 +78,7 @@ const PLAN = {
     'copy and polish (2.579.0)': 4,
     'money flows (behavior)': 4,
     'company owner': 4,
+    'first sign-in screens wait for an open form': 4,
   },
   7: {
     'break-it run 4: offline and a bad signal (2.576.0)': 2,
@@ -104,6 +105,7 @@ const PLAN = {
     'S8: losing the sign-in during a save keeps the unsent edits': 6,
     'C8 Back closes the top sheet': 6,
     'copy and polish (2.579.0)': 6,
+    'first sign-in screens wait for an open form': 6,
     'money flows (behavior)': 7,
     'people on a house after later saves': 7,
     'site-private (2.581.0)': 7,

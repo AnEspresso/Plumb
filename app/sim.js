@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.766.0 - Turn on crew days for a homeowner on the Homeowner card';
+const SIM_VERSION='2.767.0 - Turn on crew days for a homeowner on the Homeowner card';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -3694,7 +3694,7 @@ t('the handler still wipes the code so it cannot be replayed',
   $("_evConsume.toString().indexOf('replaceState')")>=0
   &&$("consumeAuthAction.toString().indexOf('replaceState')")>=0);
 t('the install gate stands down for an action link', $("maybeInstallGate.toString().indexOf('_authActionPending()')")>=0);
-t('the welcome card stands down too', $("maybeWelcome.toString().indexOf('_authActionPending()')")>=0);
+t('the welcome card stands down too', $("FIRST_STEPS.welcome.due.toString().indexOf('_authActionPending()')")>=0);
 t('so does the soft install nudge', $("maybeNudgeInstall.toString().indexOf('_authActionPending()')")>=0);
 t('S17: the soft install nudge waits for a signed-in phone', $("maybeNudgeInstall.toString().indexOf('installNudgeReady()')")>=0&&$("installNudgeReady.toString().indexOf('isIOSdevice()||isAndroid()')")>=0&&$("routeAfterLogin.toString().indexOf('maybeNudgeInstall()')")>=0);
 t('the gate really does outrank the modal it was covering', (function(){
@@ -16607,7 +16607,7 @@ await (async function(){
   };
   t('the reader finds a timer that opens a sheet',timers("setTimeout(()=>{openThing(')');},5);setTimeout(maybeAsk,9)").length===2);
   t('the reader leaves a timer that opens nothing, and a comment',timers("setTimeout(()=>x.classList.remove('show'),5);/* setTimeout(openX,1) */ // setTimeout(openY,1)").length===0);
-  const GAP='known gap: it can still open over a form. It is part of the steps right after sign-in, which #711 does not change';
+  const GAP=/^known gap/;   /* a timer that can still open over a form. #731 closed the last six: none is allowed back */
   const TIMERS=[   /* [words only that timer has, what keeps it off a form] */
     ['maybeAskDoneHouse()','waits for an open sheet and for the book: proven above'],
     ["plumb.installNudged",'waits for an open sheet: proven under home screen ask (#679)'],
@@ -16616,19 +16616,178 @@ await (async function(){
     ["bar.classList.add('show')",'not a sheet: the invite bar on the sign-in page'],
     ['smoothScrollTo(el','a step inside a tour that is already open'],
     ['TOUR.team[i]','follows a tap that starts one tour step'],
-    ['openSetupReview()',GAP],
-    ['startTeamTour()',GAP],
-    ['firstRun();',GAP],
-    ['setTimeout(maybeWelcome,',GAP],
-    ['maybeWelcome._w=0',GAP],
+    ['maybeFirstStep()','waits for an open sheet and for the first page: proven under first sign-in screens (#731)'],
   ];
   const found=timers(fs.readFileSync(path.join(__dirname,'plumb.js'),'utf8'));
   const unknown=found.filter(c=>TIMERS.filter(([k])=>c.indexOf(k)>=0).length!==1);
   t('every timer that opens something says what keeps it off a form',found.length>0&&!unknown.length,unknown.map(c=>c.slice(0,120)).join(' | '));
   const stale=TIMERS.filter(([k])=>!found.some(c=>c.indexOf(k)>=0)).map(([k])=>k);
   t('the timer list holds nothing that is gone (trim it)',!stale.length,stale.join(' | '));
-  const gaps=found.filter(c=>TIMERS.some(([k,why])=>why===GAP&&c.indexOf(k)>=0)).length;
-  t('the timers that can still open over a form never grow past today’s 6',gaps<=6,gaps);
+  const gaps=found.filter(c=>TIMERS.some(([k,why])=>GAP.test(why)&&c.indexOf(k)>=0)).length;
+  t('no timer can open over a form',gaps===0,gaps);
+})();
+
+/* ════ #731: the first sign-in screens wait until no form is open ════
+   Six timers each opened a screen after a sign-in without looking at what was already open: a form lost its place, the street went
+   blank, a half-written note was erased. One function opens them all now (maybeFirstStep). Each phone below is a real page that
+   signs in through laEnter, and "opened again" is a fresh page with what the last one left on the phone. */
+S('first sign-in screens wait for an open form');
+await (async function(){
+  const wait=ms=>new Promise(r=>setTimeout(()=>setImmediate(r),ms));
+  const until=async(fn,ms)=>{const end=Date.now()+(ms||6000);while(Date.now()<end){if(fn())return true;await wait(50);}return fn();};
+  const DUE=1500;   /* longer than any of the six timers once the house list is here */
+  const thrown=[];
+  const HOUSE={id:'h731',name:'4 Alder Ct',street:'4 Alder Ct',items:[],logs:[],docs:[],stageDone:{},subs:[{id:'s1',name:'Northside Framing',specialty:'framing'}],selections:[],costs:[],permits:[],inspections:{},payments:[],nextId:1};
+  const QA='pmgottschalkqa+sim@gmail.com';   /* the walk and the welcome are for the QA logins and the owner account only (walkAllowed) */
+  const DONE={'plumb.startDone':'1','plumb.setupDone':'1','plumb.orientDone':'1','plumbWelcomed':'1'};
+  const but=(...k)=>{const o=Object.assign({},DONE);k.forEach(x=>delete o[x]);return o;};
+  const owner={provider:'local',email:'dean@x.test',name:'Dean',rpRole:'owner'};
+  const mate=m=>({provider:'local',email:QA,name:'Pat',rpRole:'pm',member:Object.assign({role:'team',rpRole:'pm'},m)});
+  const PENDING={'plumb.orgPrefs':JSON.stringify({company:'Hilltop Homes',_prov:{by:'Pat',rpRole:'pm',approved:false}})};
+  const page=async store=>{
+    const pg=await boot(store,{device:w=>{w.indexedDB={open(){throw new Error('no photo store in this check');}};}});
+    const $p=c=>pg.$eval(c);
+    $p("(function(){clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};return true;})()");
+    const p={pg,$:$p,el:id=>pg.document.getElementById(id),shown:id=>pg.document.getElementById(id).classList.contains('show'),
+      list:()=>$p('Sync._sitesPulled=true'),   /* the server has answered with the house list */
+      first:()=>$p("(function(){const r=(state.session||{}).role;if(r==='subs')showSubView();else if(r==='client')showClientView();else showOverview();return true;})()"),
+      saved:()=>{const o={};for(let i=0;i<pg.localStorage.length;i++){const k=pg.localStorage.key(i);o[k]=pg.localStorage.getItem(k);}return o;},
+      up:()=>pg.document.querySelectorAll('.pmodal-scrim.show,#sheet.show,#tourCatch').length,
+      close:()=>{thrown.push(...pg.__thrown);pg.close();}};
+    return p;};
+  const book=houses=>JSON.stringify({projects:houses,activeId:houses.length?houses[0].id:null,showSamples:false,seeded:true,feedback:[],eventLog:[],pkLog:[],session:null});
+  /* a phone with these houses and marks, where this person has just signed in */
+  const signIn=async(c,listHere)=>{
+    const p=await page(Object.assign({'plumb.mode':'real','plumb.state.real.device.v1':book(c.houses||[]),'plumb.liveAuth':JSON.stringify(c.who)},c.store));
+    if(listHere)p.list();
+    p.$('laEnter('+JSON.stringify(c.who)+');true');
+    return p;};
+  const ADD={name:'Add a house',open:p=>{p.$('openNewSite();true');p.el('nsStreet').value='4 Birch';},still:p=>p.shown('newSiteScrim')&&p.el('nsStreet').value==='4 Birch',shut:p=>{p.el('nsStreet').value='';p.$('closeNewSite();true');}};
+  const NOTE={name:'Field Notes',open:p=>{p.$('openFieldNote();true');p.el('caption').value='Half a note';},still:p=>p.shown('sheet')&&p.el('caption').value==='Half a note',shut:p=>p.$('closeSheet();true')};
+  const CONCERN={name:'Raise a concern',open:p=>p.$('openConcern();true'),still:p=>p.shown('concernScrim'),shut:p=>p.$('closeConcern();true')};
+  const setup={is:p=>p.shown('setupScrim'),shut:'closeSetup()'},welcome={is:p=>p.shown('welcomeScrim'),shut:'welcomeDone()'},walk={is:p=>!!p.el('tourCatch'),shut:"tourEnd('sim')"};
+  const review={is:p=>p.shown('infoScrim')&&p.el('infoTitle').textContent==='Review company setup',shut:'closeInfo()'};
+  const company={is:p=>p.shown('startScrim')&&!!p.el('obCompany'),shut:'closeStart()'};
+  /* listHere: the house list came before the sign-in finished, else it comes while the form is open */
+  const SCREENS=[
+    Object.assign({name:'Company setup review',who:owner,houses:[HOUSE],store:Object.assign({},DONE,PENDING),forms:[ADD,NOTE]},review),
+    Object.assign({name:'First house',who:owner,store:but('plumb.startDone'),forms:[ADD]},company),
+    {name:'First house, company already named',who:owner,store:Object.assign(but('plumb.startDone'),{'plumb.orgPrefs':'{"company":"Hilltop Homes"}'}),forms:[ADD],is:p=>p.shown('newSiteScrim')&&!p.el('nsStreet').value,shut:'closeNewSite()'},
+    Object.assign({name:'Setup wizard, owner',who:owner,store:but('plumb.setupDone'),forms:[ADD]},setup),
+    Object.assign({name:'Setup wizard, handed to a teammate',who:mate({setup:true}),houses:[HOUSE],store:but('plumb.setupDone'),forms:[ADD,NOTE]},setup),
+    Object.assign({name:'First walk-through, teammate',who:mate(),houses:[HOUSE],store:but('plumb.orientDone'),forms:[ADD,NOTE]},walk),
+    Object.assign({name:'First walk-through, crew',who:{provider:'local',email:QA,name:'Lee',member:{role:'sub',siteId:'h731',name:'Northside Framing'}},houses:[HOUSE],store:but('plumb.orientDone'),forms:[NOTE]},walk),
+    Object.assign({name:'First walk-through, homeowner',who:{provider:'local',email:QA,name:'Kim',member:{role:'client',siteId:'h731'}},houses:[HOUSE],store:but('plumb.orientDone'),forms:[CONCERN]},walk),
+    Object.assign({name:'Welcome, short timer',who:{provider:'local',email:QA,name:'Dean',rpRole:'owner'},store:but('plumbWelcomed'),forms:[ADD],listHere:true},welcome),
+    Object.assign({name:'Welcome, after the wait',who:{provider:'local',email:QA,name:'Dean',rpRole:'owner'},store:but('plumbWelcomed'),forms:[ADD]},welcome),
+  ];
+  const each=async(list,fn)=>{const q=list.slice();await Promise.all([0,1,2,3].map(async()=>{while(q.length){const c=q.shift();
+    try{await fn(c);}catch(e){t(c.name+': the check ran to its end',false,e&&e.message);}}}));};   /* four phones at a time */
+
+  await each(SCREENS.reduce((a,c)=>a.concat(c.forms.map((f,i)=>({name:c.name,c,f,i}))),[]),async({c,f,i})=>{
+    const p=await signIn(c,c.listHere),say=c.name+', over '+f.name+': ';
+    f.open(p);const up=f.still(p);
+    if(!c.listHere)await wait(500);
+    p.list();await wait(DUE);
+    t(say+'the form is still on top with its words',up&&f.still(p)&&p.up()===1,'opened '+up+', still '+f.still(p)+', open now '+p.up());
+    const held=p.saved();
+    f.shut(p);await wait(700);
+    t(say+'closing the form does not bring it',!c.is(p)&&p.up()===0,p.up());
+    p.first();
+    t(say+'it opens the next time their first page does',await until(()=>c.is(p))&&p.up()===1,p.up());
+    p.$(c.shut+';true');p.first();await wait(700);
+    t(say+'once shown it does not come back by itself',!c.is(p));
+    p.close();
+    if(i)return;
+    const again=await page(held);again.list();
+    t(c.name+': held, then the app is closed and opened again: it opens',await until(()=>c.is(again))&&again.up()===1,again.up());
+    again.$(c.shut+';true');const after=again.saved();again.close();
+    const third=await page(after);third.list();await wait(DUE);
+    t(c.name+': shown, then the app is opened once more: it does not come back',!c.is(third)&&third.up()===0,third.up());
+    third.close();});
+
+  await each(SCREENS,async c=>{
+    const p=await signIn(c,c.listHere);p.list();
+    t(c.name+': with nothing open it opens after sign-in, by itself',await until(()=>c.is(p))&&p.up()===1,p.up());
+    if(/Welcome/.test(c.name)){p.close();return;}   /* the welcome stays until it is answered */
+    const left=p.saved();p.close();   /* the phone closes the app while the screen is up */
+    const next=await page(left);next.list();await wait(DUE);
+    t(c.name+': it was on screen when the app closed, so it does not come back',!c.is(next)&&next.up()===0,next.up());
+    next.close();});
+
+  /* Peter 12/29: a screen that waited is asked about again before it shows */
+  const of=n=>SCREENS.find(c=>c.name===n);
+  const addHouse="Data.addProject("+JSON.stringify(Object.assign({},HOUSE,{id:'h9',name:'9 Birch',street:'9 Birch'}))+");true";
+  await each([
+    ['First house','a house is added',addHouse],
+    ['First house, company already named','a house is added',addHouse],
+    ['Setup wizard, owner','a house is added',addHouse],
+    ['Setup wizard, owner','setup is finished','openSetup();finishSetup(false);closeInfo();true'],
+    ['Setup wizard, handed to a teammate','setup is finished','openSetup();finishSetup(false);closeInfo();true'],
+    ['Company setup review','the setup is approved','approveOrgPrefs();true'],
+    ['Welcome, short timer','a house is added',addHouse],
+  ].map(([n,what,js])=>({name:n+', '+what,c:of(n),js})),async({name,c,js})=>{
+    const p=await signIn(c,true);ADD.open(p);await wait(DUE);
+    const held=ADD.still(p);p.$(js);ADD.shut(p);
+    p.first();await wait(DUE);
+    t(name+' while it waits: it never opens',held&&!c.is(p)&&p.up()===0,'held '+held+', open now '+p.up());
+    const left=p.saved();
+    if(js===addHouse){p.$('state.projects=[];persist();true');p.first();await wait(DUE);
+      t(name+' and then deleted: it does not jump up on the empty book',!c.is(p)&&p.up()===0,p.up());}
+    p.close();
+    const next=await page(left);next.list();await wait(DUE);
+    t(name+' while it waits: not after the app is opened again either',!c.is(next)&&next.up()===0,next.up());
+    next.close();});
+
+  const MORE=[
+    async()=>{   /* sign-out */
+      const p=await signIn(of('Company setup review'),true);ADD.open(p);await wait(DUE);
+      const note=p.pg.localStorage.getItem('plumb.firstStep');
+      ADD.shut(p);await p.$('liveSignOut(true)');
+      t('a held screen is kept on the phone, and sign-out clears it',note==='review'&&p.pg.localStorage.getItem('plumb.firstStep')===null,note+' then '+p.pg.localStorage.getItem('plumb.firstStep'));
+      await wait(DUE);t('signed out: nothing opens over the sign-in page',p.up()===0,p.up());
+      p.close();},
+    async()=>{   /* a phone whose storage refuses the note */
+      const p=await signIn(of('First house'),true);p.$("closeStart();true");
+      p.$("Object.getPrototypeOf(localStorage).setItem=function(){throw new Error('full');};localStorage.setItem.x=1;true");
+      p.$("state.projects=["+JSON.stringify(HOUSE)+"];firstStepKeep('walk');true");
+      t('a full phone still remembers it for this visit',p.$("firstStepNote()")==='walk',p.$("firstStepNote()"));
+      p.close();},
+    async()=>{   /* a new account: the email notice is up first */
+      const p=await signIn(of('First house'));p.$("_evAfterSignup('dean@x.test');true");p.list();await wait(DUE);
+      t('a new account: the first house waits behind Confirm your email',p.shown('evScrim')&&!company.is(p)&&p.up()===1,p.up());
+      p.$("document.getElementById('evLater').click();true");
+      t('a new account: it opens when Confirm your email is closed',await until(()=>company.is(p))&&p.up()===1,p.up());
+      p.close();},
+    async()=>{   /* another page is not the first page */
+      const p=await signIn(of('Setup wizard, handed to a teammate'));p.$('openCal();true');p.list();await wait(DUE);
+      t('gone to the Schedule: it waits',p.shown('calview')&&p.up()===0,p.up());
+      p.$("document.getElementById('calview').classList.remove('show');openHouse('h731');houseGoDesk('log');true");await wait(DUE);
+      t('gone to a house page: it waits',!setup.is(p));
+      p.first();t('back on the book: it opens',await until(()=>setup.is(p)));
+      p.close();},
+    async()=>{   /* today's order, one at a time, then the finished house question */
+      const p=await signIn({who:{provider:'local',email:QA,name:'Dean',rpRole:'owner'},store:Object.assign({},PENDING,{'plumb.orgPrefs':'{"_prov":{"by":"Pat","approved":false}}'})},true);
+      t('everything due at once: the first house comes first, alone',await until(()=>p.up()>0)&&company.is(p)&&p.up()===1,p.up());
+      p.$('closeStart();true');p.first();await wait(DUE);
+      t('and the others of that sign-in do not follow it',p.up()===0,p.up());
+      p.close();},
+    async()=>{
+      const old=Object.assign({},HOUSE,{logs:[{t:Date.now()-30*864e5,text:'Final walk'}],stageDone:{final:true},inspections:{final:'passed'}});
+      const p=await signIn(Object.assign({},of('Setup wizard, handed to a teammate'),{houses:[old]}));await wait(1300);
+      t('the finished house question does not cut in while a first screen waits for the house list',!p.shown('confirmScrim')&&!setup.is(p));
+      p.list();t('the first screen comes, alone',await until(()=>setup.is(p))&&!p.shown('confirmScrim')&&p.up()===1,p.up());
+      p.$('closeSetup();true');p.first();
+      t('and the question is asked at the next opening of the book',await until(()=>p.shown('confirmScrim'))&&!setup.is(p));
+      p.close();},
+    async()=>{   /* no answer about the houses (no signal) */
+      const p=await signIn(of('First house'));await wait(2500);
+      t('no house list yet: the first house waits for it',p.up()===0,p.up());
+      t('no answer after about 8 seconds: it opens anyway',await until(()=>company.is(p),12000));
+      p.close();},
+  ];
+  await each(MORE.map((fn,i)=>({name:'more '+(i+1),fn})),c=>c.fn());
+  t('no page threw',thrown.length===0,thrown.join(' | '));
 })();
 
 /* ════ Ease-of-use win 5 (issue #680): an Add form starts blank. Never pick for the builder. ════ */
