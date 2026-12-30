@@ -6662,6 +6662,7 @@ const HO_LINK_WORDS={checking:'Checking the link\u2026',getting:'Getting the lin
   off:'Off. Text it to turn it on.',
   left:'Off. A builder who sent it left this house. Text it to make a new one.',
   needKind:'Homeowner link',needLine:'The homeowner\u2019s link ended when a builder left',needGo:'Text a new link',
+  leaving:'Saving\u2026',notLeft:'Not saved yet. Get a bar of signal, then tap Leave it off again.',
   unknown:'Can\u2019t check the link right now. It needs signal.',
   notSent:'The link was not sent. Get a bar of signal, then tap Text the link again.',
   notOff:'Not off yet. Turning it off needs signal. Tap Turn off link again when you have a bar.',
@@ -6693,19 +6694,23 @@ function hoLinkCall(pid,action){
 async function hoLinkAsk(pid,action){
   const L=_hoLink[pid]=_hoLink[pid]||{};let r=null;
   L.busy=action;L.fail='';L.say='';hoLinkPaint();
-  try{if(navigator.onLine===false)throw new Error('no signal');r=await hoLinkCall(pid,action);}
+  try{if(navigator.onLine===false)throw new Error('no signal');
+    if(action!=='leave')r=await hoLinkCall(pid,action);
+    else{r=await hoLinkCall(pid,'status');   /* 'off' ends whatever link is on, so ask first: another builder may have texted a new one */
+      if(r.ok&&r.why==='builder-left')r=await hoLinkCall(pid,'off');}}
   catch(e){console.warn('[SitePlumb] homeowner link '+action,e&&e.message);L.fail=action;if(action==='off')L.wantOff=true;}
   if(L.busy===action)L.busy='';
   hoLinkPaint();if(action!=='status')refreshHouse();
   return r;}
 function hoLinkPaint(){
   const el=document.getElementById('hoLinkSay');if(!el||!_hoPid)return;
-  const W=HO_LINK_WORDS,L=_hoLink[_hoPid]||{},work=L.busy==='text'||L.busy==='off';
-  el.textContent=L.no?W.ownerOnly:L.busy==='text'?W.getting:L.busy==='off'?W.ending:L.say||(L.wantOff?W.notOff:L.fail==='text'?W.notSent
-    :L.on===true?W.on(L):L.on===false?(hoLinkLeft(_hoPid)?W.left:W.off):L.busy?W.checking:L.fail?W.unknown:'');
+  const W=HO_LINK_WORDS,L=_hoLink[_hoPid]||{},work=L.busy==='text'||L.busy==='off'||L.busy==='leave';
+  el.textContent=L.no?W.ownerOnly:L.busy==='text'?W.getting:L.busy==='off'?W.ending:L.busy==='leave'?W.leaving:L.say||(L.wantOff?W.notOff:L.fail==='text'?W.notSent
+    :L.fail==='leave'?W.notLeft:L.on===true?W.on(L):L.on===false?(hoLinkLeft(_hoPid)?W.left:W.off):L.busy?W.checking:L.fail?W.unknown:'');
   document.getElementById('hoLinkActs').style.display=L.no?'none':'';
   document.getElementById('hoLinkSend').disabled=work;
-  const off=document.getElementById('hoLinkOff');off.disabled=work;off.style.display=appMode()!=='real'||L.on===false?'none':'';}
+  const off=document.getElementById('hoLinkOff');off.disabled=work;off.style.display=appMode()!=='real'||L.on===false?'none':'';
+  const leave=document.getElementById('hoLinkLeave');leave.disabled=work;leave.style.display=hoLinkLeft(_hoPid)?'':'none';}
 /* A link that ended because a builder who sent it left the house is a row in Needs you for a builder who can text a new one. Only the
    server knows, and it says so only to them (why:'builder-left'). L.left is the account it told, so nobody else on this phone gets the row. */
 function hoLinkLeft(pid){const L=_hoLink[String(pid)]||{};
@@ -6762,6 +6767,12 @@ function hoLinkOff(){
     toast(W.isOff);};
   if(navigator.onLine===false){go();return;}   /* no signal: say so at once, with no question first */
   openConfirm({title:W.askOff,body:esc(W.askOffBody),okLabel:W.askOffGo,onConfirm:go});}
+/* A builder who does not want a new link: the server marks the ended one turned off, so it stops asking every builder for a new one.
+   No question first, because nothing is lost: the link is already off, and texting still makes a new one. */
+async function hoLinkLeave(){
+  const p=hoLinkStart();if(!p)return;
+  const r=await hoLinkAsk(String(p.id),'leave');
+  if(r&&!r.ok)hoLinkRefused(p,r.reason);}
 let _hoPid=null,_hoDays0=false;
 function openHoCard(pid){
   const p=(state.projects||[]).find(function(x){return String(x.id)===String(pid);});if(!p)return;

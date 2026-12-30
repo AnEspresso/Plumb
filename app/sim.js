@@ -17906,6 +17906,109 @@ await (async function(){
   w.close();
 })();
 
+/* Leave it off: a builder who does not want a new link says so on the Homeowner card, and the row goes for every builder on the house.
+   The stand-in here runs the server's own code over an in-memory store, so what is kept is what the server would keep. */
+S('leaving off a homeowner link that ended when a builder left');
+await (async function(){
+  const LINK=require('../functions/lib/homeownerLink.js');
+  const w=await boot();const $=c=>w.$eval(c);const D=w.document,el=id=>D.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const words=id=>(el(id)?el(id).textContent:'').replace(/\s+/g,' ').trim();
+  const up=id=>!!el(id)&&el(id).style.display!=='none'&&el(id).parentElement.style.display!=='none';
+  const click=async id=>{if(el(id))el(id).click();await wait(60);};
+  const copy=v=>JSON.parse(JSON.stringify(v)),docs=new Map();
+  const at=(d,f)=>f.split('.').reduce((o,k)=>o==null?undefined:o[k],d);
+  const ref=p=>({path:p,id:p.split('/').pop(),get:async()=>({exists:docs.has(p),data:()=>docs.has(p)?copy(docs.get(p)):undefined}),collection:c=>coll(p+'/'+c)});
+  const coll=c=>({doc:id=>ref(c+'/'+id),where:(f,op,v)=>({get:async()=>({docs:[...docs].filter(([p,d])=>p.startsWith(c+'/')&&!p.slice(c.length+1).includes('/')
+    &&(op==='=='?at(d,f)===v:(at(d,f)||[]).includes(v))).map(([p,d])=>({id:p.split('/').pop(),data:()=>copy(d)}))})})});
+  const db={collection:coll,runTransaction:async fn=>{const q=[];const r=await fn({get:x=>x.get(),set:(x,v)=>q.push([x.path,copy(v)]),
+    update:(x,v)=>q.push([x.path,Object.assign({},docs.get(x.path),copy(v))])});q.forEach(([p,v])=>docs.set(p,v));return r;}};
+  const server=(uid,action)=>LINK.setLink(db,{uid,email_verified:true,firebase:{sign_in_provider:'password'}},'p1',action,Date.now());
+  const opens=async token=>!!(await LINK.open(db,token,Date.now(),'https://fn.test/photo'));
+  /* uW owns the house, uB may invite the homeowner, uP may not. uGone texted the link and left. */
+  const house=()=>({mode:'live',members:{uGone:'builder',uW:'builder',uB:'builder',uP:'builder',uH:'client'},
+    meta:{street:'14 Birch Hollow Rd',memberInfo:{uW:{rpRole:'owner'},uB:{rpRole:'pm',gates:{moneyJob:true}},uP:{rpRole:'pm'}}}});
+  const offTheHouse=async()=>{const before=docs.get('sites/p1'),after=copy(before);delete after.members.uGone;docs.set('sites/p1',after);
+    await LINK.onMembersRemoved(db,'p1',['uGone'],before,Date.now(),Date.now());};
+  const ended=async()=>{docs.clear();docs.set('sites/p1',house());const r=await server('uGone','text');await offTheHouse();return r.token;};
+
+  let asked=[],online=true,offDown=false;
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>online});
+  w.fetch=(u,init)=>{
+    if(!/\/homeownerLinkSet$/.test(String(u)))return Promise.reject(new TypeError('not in this test: '+u));
+    const b=JSON.parse(init.body).data;asked.push(b.action+' '+b.siteId);
+    if(!online||(offDown&&b.action==='off'))return Promise.reject(new TypeError('Failed to fetch'));
+    return server($('Sync.uid'),b.action).then(r=>({ok:true,status:200,json:()=>Promise.resolve({result:r})}));};
+  $("appMode=function(){return 'real';};accountGone=function(){return false;};Sync.ready=function(){return true;};window.__hoLinkMs=400;"
+   +"window.firebase={auth:function(){return {currentUser:{uid:Sync.uid,email:'b@b.test',emailVerified:true,getIdToken:function(){return Promise.resolve('idtok');}}};}};"
+   +"window.__toasts=[];toast=function(m){__toasts.push(String(m));};window.__sms=[];_openSms=function(u){__sms.push(u);};isCoarseMobile=function(){return true;};"
+   +"var p=state.projects.find(function(x){return x.id==='p1';});p.street='14 Birch Hollow Rd';p.siteTeam={hoPhone:'(248) 555-0187'};p.sample=false;true");
+  const sms=()=>JSON.parse($('JSON.stringify(__sms)'));
+  const KIND='Homeowner link',LINE='The homeowner’s link ended when a builder left';
+  const rows=()=>$("needsYouItems(liveProjects()).filter(function(n){return n.title==='"+KIND+"';}).length");
+  const inbRow=()=>[...D.querySelectorAll('#pkLogBody .pkt-or')].find(r=>r.textContent.includes(LINE));
+  const houseRow=()=>[...D.querySelectorAll('#houseScrim .pkt-or')].find(r=>r.textContent.includes(LINE));
+  const session={uW:"{role:'builder',name:'Walt Brenner',owner:true}",uB:"{role:'builder',name:'Bea',rpRole:'superintendent'}",uP:"{role:'builder',name:'Pat',rpRole:'superintendent'}"};
+  /* that account’s phone with the app just opened: nothing remembered */
+  const phone=async uid=>{[].slice.call(D.querySelectorAll('.pmodal-scrim.show')).forEach(x=>x.classList.remove('show'));
+    $("_hoLook={on:true,seen:{}};closeHoCard();closeHouse();_hoLink={};_hoLook={seen:{}};Sync.uid='"+uid+"';state.session="+session[uid]+";__sms=[];__toasts=[];document.getElementById('overview').classList.add('show');renderOverview();true");
+    await wait(60);asked=[];};
+  const card=async()=>{$("openHoCard('p1');true");await wait(60);};
+  const button=()=>up('hoLinkLeave')&&words('hoLinkLeave')==='Leave it off';
+
+  /* where the button is, and for whom */
+  let old=await ended();await phone('uW');$("openHouse('p1');true");await wait(60);$("openAllNeeds();inbSetTab('all');true");await wait(20);
+  t('the row keeps its one button, and Leave it off is not on it',rows()===1&&!!inbRow()&&!!houseRow()&&![inbRow(),houseRow()].some(r=>/Leave it off/.test(r.parentElement.textContent)),words('pkLogBody').slice(0,140));
+  inbRow().click();await wait(80);
+  t('the Homeowner card has Leave it off, under why the link is off',button()&&/^Off\. A builder who sent it left this house\./.test(words('hoLinkSay'))&&up('hoLinkSend'),words('hoLinkSay'));
+  t('it is a quiet button: Save stays the one main button',!!el('hoLinkLeave')&&el('hoLinkLeave').classList.contains('btn-quiet'));
+  await phone('uB');await card();
+  t('a teammate who may invite the homeowner has it too',rows()===1&&button(),words('hoLinkSay'));
+  await phone('uP');await card();
+  t('a teammate who may not invite the homeowner never sees it',rows()===0&&!up('hoLinkLeave')&&/^Only the owner/.test(words('hoLinkSay')),words('hoLinkSay'));
+  docs.clear();docs.set('sites/p1',house());await phone('uW');await card();
+  t('a link that was never on has no Leave it off',/^Off\./.test(words('hoLinkSay'))&&!up('hoLinkLeave'),words('hoLinkSay'));
+  await click('hoLinkSend');
+  t('nor does a link that is on',/^On\./.test(words('hoLinkSay'))&&!up('hoLinkLeave'),words('hoLinkSay'));
+  await click('hoLinkOff');await click('ocGo');
+  t('nor one a builder turned off',/^Off\./.test(words('hoLinkSay'))&&!up('hoLinkLeave'),words('hoLinkSay'));
+
+  /* leave it off */
+  old=await ended();await phone('uW');$("openHouse('p1');true");await wait(60);$("openAllNeeds();inbSetTab('all');true");await wait(20);
+  inbRow().click();await wait(80);asked=[];
+  await click('hoLinkLeave');
+  t('Leave it off tells the server off, and texts nothing',asked.filter(a=>a==='off p1').length===1&&sms().length===0,asked.join());
+  t('then the card says off, and the button is gone',words('hoLinkSay')==='Off. Text it to turn it on.'&&!up('hoLinkLeave')&&!up('hoLinkOff')&&up('hoLinkSend'),words('hoLinkSay'));
+  t('the row is gone from Needs you, the full list and the house page',rows()===0&&!inbRow()&&!houseRow(),rows()+' '+words('pkLogBody').slice(0,140));
+  await phone('uW');await card();
+  t('it stays gone after the app is opened again',rows()===0&&!up('hoLinkLeave'),words('hoLinkSay'));
+  await phone('uB');await card();
+  t('it is gone on another builder’s phone too',rows()===0&&!up('hoLinkLeave')&&words('hoLinkSay')==='Off. Text it to turn it on.',words('hoLinkSay'));
+  const h=docs.get('sites/p1');h.members.uGone='builder';
+  t('the ended link stays ended, even with that builder back on the house',!!old&&!(await opens(old)));
+  delete h.members.uGone;
+  await click('hoLinkSend');
+  const next=(await server('uB','status')).token;
+  t('a later text still makes a new link, and it opens',!!next&&next!==old&&(await opens(next))&&!(await opens(old))&&sms().length===1&&sms()[0].indexOf(encodeURIComponent('h.html#'+next))>0,sms().join());
+
+  /* a card that was already open when another builder texted a new link */
+  await ended();await phone('uW');await card();const theirs=(await server('uB','text')).token;asked=[];await click('hoLinkLeave');
+  t('Leave it off never ends a link another builder has texted since',(await opens(theirs))&&asked.indexOf('off p1')<0&&/^On\./.test(words('hoLinkSay'))&&!up('hoLinkLeave'),asked.join()+' '+words('hoLinkSay'));
+
+  /* no signal, and a server that does not take it */
+  const NOT='Not saved yet. Get a bar of signal, then tap Leave it off again.';
+  const rowSays=()=>$("hoRowHTML(state.projects.find(function(x){return x.id==='p1';})).replace(/<[^>]*>/g,' ')");
+  for(const how of ['no signal','a server that does not answer the off']){
+    await ended();await phone('uW');await card();if(how==='no signal')online=false;else offDown=true;
+    await click('hoLinkLeave');
+    t(how+': it says it is not saved, keeps the button and the row, and never says the link is not off',words('hoLinkSay')===NOT&&button()&&rows()===1&&!/not off/i.test(rowSays()),words('hoLinkSay')+' '+rowSays());
+    online=true;offDown=false;await click('hoLinkLeave');
+    t(how+', then tapped again: it goes off and the row goes',rows()===0&&!up('hoLinkLeave')&&!('why' in await server('uW','status')),words('hoLinkSay'));
+  }
+  t('no page threw',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
+  w.close();
+})();
+
 /* ════ #709, ease-of-use audit 2026-12-26 section 3: subtract before adding. One control for each job ════
    Walks the screens the audit names. Each removed control is gone, and each merged one still does the job from the place
    that is left. The rows earlier items already finished are checked too, so none of them comes back. */
