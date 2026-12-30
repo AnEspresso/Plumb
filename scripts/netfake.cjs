@@ -19,7 +19,8 @@
    12/27: a transaction commits only over the copies it read, as in the SDK: a record that changed since is read again (the
    function runs again, five tries at most). F.silent=false without F.online() is a signal that came back after a request was
    lost: that request stays in F.hung, never answered, and new ones are.
-   S5 (audit 2026-12-25): F.phone opens a closed phone's sync notes through Sync._loadBase, from its saved copy. */
+   S5 (audit 2026-12-25): F.phone opens a closed phone's sync notes through Sync._loadBase, from its saved copy.
+   12/29: F.refuseRead(sid,sub) true refuses a listener on one record list, as the rules do: it hears an error and is over. */
 module.exports = `(function(){
   var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;},serverTimestamp:function(){return 'SERVER_TS';}}}};   /* C4: a selection OK's proof carries the server time */
   var F=window.__F={srv:{},writes:[],L:[],uid:null,net:true,held:[],hung:[],silent:false,lostAck:0,dup:0,rules:'new',refusals:[]};
@@ -49,8 +50,8 @@ module.exports = `(function(){
        never hands a listener an older copy after a newer write, 2.580.0 pass 2), and so does a record (S2) */
     var now=function(){d=(F.site(l.sid).colls[l.sub]||{})[id]||null;ty=!d?'removed':fok(l.flt,d)?(type==='removed'?'added':type):'removed';go();};
     if(!F.net){F.waitNet.push(path==='sites'?function(){d=F.site(id).doc;go();}:now);return;}setTimeout(go,0);});};
-  var listen=function(path,sid,sub,o,h,flt){if(typeof o==='function')h=o;var l={path:path,sid:sid,sub:sub,h:h,flt:flt||null};F.L.push(l);
-    var first=function(){if(l.dead)return;if(!F.net){F.waitNet.push(first);return;}var dd=path==='sites'?siteDocs():fdocs(l,collDocs(sid,sub));l.h(snap(dd.map(function(d){return {type:'added',doc:d};}),dd));};
+  var listen=function(path,sid,sub,o,h,flt,err){if(typeof o==='function')h=o;var l={path:path,sid:sid,sub:sub,h:h,flt:flt||null};F.L.push(l);
+    var first=function(){if(l.dead)return;if(!F.net){F.waitNet.push(first);return;}if(sub&&F.refuseRead&&F.refuseRead(sid,sub)){l.dead=true;if(err)err({code:'permission-denied'});return;}var dd=path==='sites'?siteDocs():fdocs(l,collDocs(sid,sub));l.h(snap(dd.map(function(d){return {type:'added',doc:d};}),dd));};
     setTimeout(first,0);return function(){l.dead=true;};};
   F.waitNet=[];
   /* ---- the rules this run cares about ---- */
@@ -129,8 +130,8 @@ module.exports = `(function(){
     _txDel:function(same){return new Promise(function(res,rej){var go=function(){if(same&&!same())return rej(MOVED);F._tx=true;try{drop(path,sid,sub,id,res,rej);}finally{F._tx=false;}};
       if(!F.net)return rej({code:'unavailable',message:'the client is offline'});if(F.silent){F.hung.push(go);return;}go();});},
     collection:function(s2){return collRef(sid,s2);}};};
-  var collRef=function(sid,sub){var C={where:function(f,op,v){var C2=Object.assign({},C);C2.where=function(){return C2;};C2.onSnapshot=function(o,h){return listen(sid+'/'+sub,sid,sub,o,h,[f,op,v]);};return C2;},
-    onSnapshot:function(o,h){return listen(sid+'/'+sub,sid,sub,o,h);},doc:function(id){return docRef(sid,sub,String(id));}};return C;};
+  var collRef=function(sid,sub){var C={where:function(f,op,v){var C2=Object.assign({},C);C2.where=function(){return C2;};C2.onSnapshot=function(o,h,e){return listen(sid+'/'+sub,sid,sub,o,h,[f,op,v],e);};return C2;},
+    onSnapshot:function(o,h,e){return listen(sid+'/'+sub,sid,sub,o,h,null,e);},doc:function(id){return docRef(sid,sub,String(id));}};return C;};
   F.db={runTransaction:function(fn,left){var ps=[],read=[],same=function(){return read.every(function(x){return x[0]._now()===x[1];});};
       /* only the first write looks: the ones after it land with it */
       var tx={get:function(r){return r.get().then(function(s){if(r._now)read.push([r,JSON.stringify(s.data()||null)]);return s;});},
