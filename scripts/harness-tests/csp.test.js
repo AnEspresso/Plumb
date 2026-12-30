@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* F13: the Content Security Policy in app/plumb.html and app/p.html (defense in depth against an injected script,
+/* F13: the Content Security Policy in app/plumb.html, app/p.html and app/h.html (defense in depth against an injected script,
  * object or data leak to a host we do not use). Plain Node, no network. Run: node scripts/harness-tests/csp.test.js
  *
  * What it holds:
@@ -18,7 +18,7 @@ let fails = 0;
 const t = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + label); if (!ok) { fails++; if (extra) console.log('       ' + extra); } };
 
 const APP = path.join(__dirname, '..', '..', 'app');
-const PAGES = ['plumb.html', 'p.html'];
+const PAGES = ['plumb.html', 'p.html', 'h.html'];
 /* The app page is read with its code (app/plumb.js) back in it, or the hosts the code calls would not be seen at all. */
 const read = (name) => (name === 'plumb.html' ? pageSource() : fs.readFileSync(path.join(APP, name), 'utf8'));
 

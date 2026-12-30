@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https://us-central1-plumb-467a0.cloudfunctions.net; connect-src 'self' https://us-central1-plumb-467a0.cloudfunctions.net; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#EDE8DD">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>SitePlumb house page</title>
+<link rel="icon" type="image/png" href="../icon-192.png">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="p.css">
+<style>
+.note{margin:var(--s-3) 0 0;text-align:center}
+.day{margin:0 0 var(--s-2);font-weight:700}
+.ph{margin:0 0 var(--s-4)}
+.ph img{display:block;width:100%;min-height:200px;border-radius:var(--r);background:var(--surface-2)}
+.foot a{padding:14px 8px}
+details .panel{margin-top:var(--s-2)}
+summary.btn{list-style:none}
+summary.btn::-webkit-details-marker{display:none}
+</style>
+</head>
+<body>
+<div class="wrap" id="body"><div class="empty">Opening the house…</div></div>
+<script>
+/* The homeowner's look-only page. The builder texts the link from the Homeowner card, and whoever has it can look with no sign-in.
+   It has the crew link page's styles (p.css) and worker (p-sw.js), and its own file: nothing here can reach a crew link, Firestore or a
+   sign-in, and a homeowner's phone never downloads those scripts.
+     - The link's token is after the # in the address, so it never goes to the web host. It goes to the server in the request body.
+     - What shows is picked by name in pick(): the builder, the street, the shared photos with their day, the confirmed crew days.
+     - The server answering ok:false is the only thing that says the link is over. No signal, a slow answer or a server error is not.
+       It never says why, so the page reads the same for every reason: ask your builder for a new link.
+     - A photo's address lasts 15 minutes. One that does not load asks for the page again, which brings new addresses.
+     - The phone keeps a copy for no signal: the builder, the street and the crew days, never a photo or its address. A link that is
+       over clears it. */
+(function(){
+var API="https://us-central1-plumb-467a0.cloudfunctions.net/homeownerLinkOpen";
+/* Agency words go here. A line still in brackets is never shown. */
+var QUIET_LINE="Your builder shares this house with you through SitePlumb.";
+var STEP=20,SAVED_FOR=30*864e5,FRESH_FOR=14*6e4;
+var TOKEN="",page=null,offline=false,busy=false,turn=0,openedAt=0,shown=STEP,again={},early=0;
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&"+"amp;","<":"&"+"lt;",">":"&"+"gt;",'"':"&"+"quot;","'":"&#39;"}[c];});}
+function text(v){return typeof v==="string"?v.trim():"";}
+function H(x){return '<div class="sec"><h2>'+x+"</h2></div>";}
+var BRAND='<div class="brand wordmark"><span class="dot"></span>SitePlumb</div>';
+
+/* days: YYYY-MM-DD from the server. The year shows only when it is not this one. */
+var MON="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+function ymd(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(text(s));return m&&MON[m[2]-1]?{y:Number(m[1]),m:MON[m[2]-1],d:Number(m[3])}:null;}
+function today(){var d=new Date(),p=function(n){return String(n).padStart(2,"0");};return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
+function yearOf(a){return a.y===new Date().getFullYear()?"":", "+a.y;}
+function dayText(s){var a=ymd(s);return a?a.m+" "+a.d+yearOf(a):"";}
+function daysText(s,e){var a=ymd(s),b=ymd(e)||a;if(!a)return "";
+  if(a.y===b.y&&a.m===b.m)return a.m+" "+a.d+(a.d===b.d?"":" to "+b.d)+yearOf(b);
+  return a.m+" "+a.d+(a.y===b.y?"":yearOf(a))+" to "+b.m+" "+b.d+yearOf(b);}
+
+/* the copy on this phone */
+function savedKey(){return "plumb.home."+TOKEN;}
+function save(){try{localStorage.setItem(savedKey(),JSON.stringify({v:1,at:Date.now(),builder:page.builder,street:page.street,crewDays:page.crewDays}));}catch(e){console.warn("no offline copy",e&&e.message);}}
+function saved(){try{var o=JSON.parse(localStorage.getItem(savedKey())||"null");return o&&o.v===1&&Date.now()-o.at<SAVED_FOR?pick(o):null;}catch(e){return null;}}
+function forget(){try{localStorage.removeItem(savedKey());}catch(e){console.warn(e&&e.message);}}
+
+/* asking the server */
+function ask(){
+  var ms=window.__hoWaitMs||20000,stop=window.AbortController?new AbortController():null,timer=0;
+  var slow=new Promise(function(_,no){timer=setTimeout(function(){no(new Error("no answer in "+ms+" ms"));if(stop)stop.abort();},ms);});
+  var got=fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data:{t:TOKEN}}),signal:stop?stop.signal:undefined})
+    .then(function(r){if(!r.ok)throw new Error("the server answered "+r.status);return r.json();})
+    .then(function(j){var x=j&&j.result;if(!x||typeof x.ok!=="boolean")throw new Error("the server sent no answer");return x;});
+  return Promise.race([got,slow]).then(function(x){clearTimeout(timer);return x;},function(e){clearTimeout(timer);throw e;});
+}
+function load(){
+  if(busy||!TOKEN)return;
+  var me=++turn;busy=true;
+  ask().then(function(x){if(me!==turn)return;busy=false;clearTimeout(early);if(x.ok)take(x);else over();},
+    function(e){if(me!==turn)return;busy=false;clearTimeout(early);console.warn("not opened",e&&e.message);notOpened();});
+}
+function pick(x){return {builder:text(x.builder),street:text(x.street),
+  photos:(Array.isArray(x.photos)?x.photos:[]).filter(function(p){return p&&text(p.url);}).map(function(p){return {day:text(p.day),url:text(p.url),k:photoKey(p.url)};}),
+  crewDays:(Array.isArray(x.crewDays)?x.crewDays:[]).filter(function(c){return c&&ymd(c.start);}).map(function(c){return {trade:text(c.trade)||"Crew",start:text(c.start),end:ymd(c.end)?text(c.end):text(c.start)};})};}
+/* the same photo has a new address on every open, so it is known by its note and its own id */
+function photoKey(u){try{var q=new URL(u).searchParams;return q.get("i")+"/"+q.get("p");}catch(e){return String(u);}}
+function same(a,b){var s=function(x){return JSON.stringify([x.builder,x.street,x.crewDays,x.photos.map(function(p){return [p.day,p.k];})]);};return s(a)===s(b);}
+function take(x){
+  var was=page,wasOffline=offline;page=pick(x);offline=false;openedAt=Date.now();save();
+  if(!was||wasOffline||!same(was,page)){paint();return;}
+  /* nothing new to read: only the photos not on screen yet get their new addresses, so nobody loses their place */
+  var by={};page.photos.forEach(function(p){by[p.k]=p.url;});
+  boxes().forEach(function(b){if(!b.hasAttribute("data-ok"))fill(b,by[b.getAttribute("data-k")]);});
+}
+function showSaved(){var s=page?null:saved();if(!s)return false;page=s;offline=true;paint();return true;}
+function notOpened(){
+  if(page){boxes().forEach(function(b){if(b.hasAttribute("data-bad"))giveUp(b);});return;}
+  if(showSaved())return;
+  $("body").innerHTML=BRAND+'<div class="empty" id="hoNotOpened" role="alert"><b>This page didn\u2019t open</b>Check your signal, then tap Try again.</div><button type="button" class="btn btn-primary btn-block" id="hoRetry">Try again</button>';
+  $("hoRetry").onclick=boot;
+}
+function over(){
+  forget();turn++;TOKEN="";page=null;
+  $("body").innerHTML=BRAND+'<div class="empty" id="hoOver" role="status"><b>This link is no longer available</b>Ask your builder for a new link.</div>';
+}
+
+/* photos */
+function boxes(){return Array.prototype.slice.call(document.querySelectorAll(".ph"));}
+function photosHTML(from,to){
+  return page.photos.slice(from,to).map(function(p,i){
+    var prev=page.photos[from+i-1],d=dayText(p.day);
+    return (d&&!(prev&&prev.day===p.day)?'<div class="sub day">'+esc(d)+"</div>":"")
+      +'<div class="ph" data-k="'+esc(p.k)+'"><img loading="lazy" alt="'+esc(d?"Photo from "+d:"Photo of the house")+'" src="'+esc(p.url)+'"></div>';
+  }).join("");
+}
+function fill(b,url){
+  if(!url)return;
+  b.removeAttribute("data-bad");
+  var im=b.querySelector("img");
+  if(!im){b.innerHTML='<img loading="lazy" alt="Photo of the house">';im=b.querySelector("img");}
+  im.style.visibility="";im.src=url;
+}
+function giveUp(b){
+  b.removeAttribute("data-bad");
+  b.innerHTML='<div class="empty">This photo didn\u2019t load.</div><button type="button" class="btn btn-secondary btn-block">Try again</button>';
+  b.querySelector("button").onclick=function(){delete again[b.getAttribute("data-k")];b.setAttribute("data-bad","");b.querySelector("button").disabled=true;load();};
+}
+$("body").addEventListener("load",function(e){var b=e.target.closest&&e.target.closest(".ph");if(!b)return;b.setAttribute("data-ok","");delete again[b.getAttribute("data-k")];},true);
+$("body").addEventListener("error",function(e){
+  var b=e.target.closest&&e.target.closest(".ph");if(!b||!page)return;
+  var k=b.getAttribute("data-k");
+  if(again[k]){giveUp(b);return;}   /* its new address did not load either */
+  again[k]=1;b.setAttribute("data-bad","");e.target.style.visibility="hidden";load();
+},true);
+
+function rows(list){return '<div class="panel">'+list.map(function(c){return '<div class="row"><div class="row-main"><div class="row-title">'+esc(c.trade)+'</div><div class="row-sub">'+esc(daysText(c.start,c.end))+"</div></div></div>";}).join("")+"</div>";}
+function paint(){
+  var g=page,now=today(),y=window.pageYOffset||0,h=BRAND;
+  if(offline)h+='<div class="sub note" id="hoOffline" role="status">Offline copy \u00b7 saved on this phone</div>';
+  if(g.street||g.builder)h+='<div class="card">'+(g.street?'<div class="hero-n">'+esc(g.street)+"</div>":"")+(g.builder?'<div class="hero-l">'+esc(g.builder)+"</div>":"")+"</div>";
+  h+='<a class="btn btn-primary btn-block" id="hoApprove" href="./">Sign in to approve</a>'
+    +'<p class="sub note" id="hoJoin">No sign-in yet? Ask your builder for an invite.</p>';
+  if(g.crewDays.length){
+    var next=g.crewDays.filter(function(c){return c.end>=now;}),past=g.crewDays.filter(function(c){return c.end<now;});
+    h+=H("Crew days")+(next.length?rows(next):"")+(past.length?'<details><summary class="btn btn-quiet btn-block">Earlier crew days</summary>'+rows(past)+"</details>":"");
+  }
+  h+=H("Photos")+(offline?'<div class="empty">Photos need a bar of signal.</div>':g.photos.length?photosHTML(0,shown):'<div class="empty">No photos shared yet.</div>');
+  if(!offline&&g.photos.length>shown)h+='<button type="button" class="btn btn-secondary btn-block" id="hoMore">Show more photos</button>';
+  h+='<div class="foot">'+(QUIET_LINE.charAt(0)==="["?"":esc(QUIET_LINE)+"<br>")+'<a href="terms.html">Terms</a> \u00b7 <a href="privacy.html">Privacy</a></div>';
+  $("body").innerHTML=h;
+  if(y)window.scrollTo(0,y);
+  var more=$("hoMore");
+  if(more)more.onclick=function(){more.insertAdjacentHTML("beforebegin",photosHTML(shown,shown+STEP));shown+=STEP;if(shown>=page.photos.length)more.remove();};
+}
+
+function linkToken(){var m=/^#([\w-]{32})(?![\w-])/.exec(location.hash||"");return m?m[1]:"";}
+function boot(){
+  turn++;busy=false;page=null;offline=false;again={};shown=STEP;clearTimeout(early);TOKEN=linkToken();
+  if(!TOKEN){$("body").innerHTML=BRAND+'<div class="empty"><b>This link is not complete</b>Ask your builder to text it to you again.</div>';return;}
+  $("body").innerHTML=BRAND+'<div class="empty" id="hoOpening">Opening the house\u2026</div>';
+  early=setTimeout(function(){
+    if(page||showSaved())return;
+    var o=$("hoOpening");if(o)o.innerHTML="This link needs a connection to open. Get a bar of signal.";
+  },window.__hoEarlyMs||4000);
+  load();
+}
+window.addEventListener("hashchange",boot);   /* a newer link tapped while this page is open changes only what is after the # */
+window.addEventListener("online",function(){if(offline||!page)load();});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&page&&(offline||Date.now()-openedAt>FRESH_FOR))load();});
+try{if(navigator.serviceWorker)navigator.serviceWorker.register("p-sw.js",{scope:"./h.html"}).catch(function(e){console.warn("page not saved for offline yet",e&&e.message);});}catch(e){console.warn(e&&e.message);}
+boot();
+})();
+</script>
+</body>
+</html>
