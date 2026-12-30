@@ -1863,12 +1863,19 @@ body:has(#subview.show) header,body:has(#clientview.show) header{visibility:hidd
 /* 2.555.0: ONE split footer button in a house: Back on the left, the house icon and street on the right.
    Same height, radius and border as the wide Back/Done button; one tone, a thin divider between the halves. */
 .hs-split{display:flex;align-items:stretch;flex:none;box-sizing:border-box;width:min(92vw,360px);max-width:100%;min-height:var(--tap);border:1.5px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden;}
-body .hs-split > .btn.hs-back,body .hs-split > .hs-home{flex:1 1 0;min-width:0;width:auto;min-height:var(--tap);border:0;border-radius:0;background:transparent;color:var(--ink);box-shadow:none;transform:none;font-family:var(--f-sans);font-size:var(--t-md);font-weight:600;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+/* The class is named twice on purpose: a half must beat every footer button style (body.own .action-bar .b1 drew a border and corners inside the split). */
+body .hs-split.hs-split > .btn.hs-back,body .hs-split.hs-split > .hs-home{flex:1 1 0;min-width:0;width:auto;min-height:var(--tap);border:0;border-radius:0;background:transparent;color:var(--ink);box-shadow:none;transform:none;font-family:var(--f-sans);font-size:var(--t-md);font-weight:600;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+body .hs-split.hs-split > .btn.hs-back{border:0 !important;border-radius:0 !important;}   /* .b-cancel draws its border with !important */
 body .hs-split > .btn.hs-back{flex:2 1 0;padding:0 var(--s-2);min-width:0 !important;width:auto !important;}   /* beats #budgetDoneBtn / .leave-bar only-child min-width */
 body .hs-split > .hs-home{flex:3 1 0;display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);padding:0 var(--s-2);border-left:1px solid var(--line);}
 body .hs-split > .btn.hs-back:active,body .hs-split > .hs-home:active{background:var(--line-2);transform:none;}
 .hs-split span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%;}
 .hs-split svg{flex:none;}
+/* One button where Back goes straight to the house (houseNavPaint): as wide as the split, and a long address ends in dots. */
+.btn.hs-to{display:flex;align-items:center;justify-content:center;width:min(92vw,360px) !important;max-width:100%;min-width:0 !important;min-height:var(--tap);padding-left:var(--s-3);padding-right:var(--s-3);}
+.btn.hs-to>.hs-to-words{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+.action-bar:has(> .hs-to){flex-wrap:wrap;justify-content:center;}
+.action-bar > .btn.hs-to{flex:1 1 100%;width:100% !important;}
 .action-bar:has(> .hs-split){flex-wrap:wrap;justify-content:center;}
 .action-bar > .hs-split{flex:1 1 100%;width:100%;max-width:100%;}
 body.own .hs-split,body.shell .hs-split{background:#fff;border-color:var(--ov-edge);border-radius:12px;}
@@ -2004,6 +2011,12 @@ h3{font-size:var(--t-lg);font-family:var(--f-sans);font-weight:600;letter-spacin
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);margin-bottom:var(--s-4);}
 .sheet-head h2{flex:1;font-size:var(--t-xl);}
 .sheet-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 calc(var(--s-5)*-1);padding:0 var(--s-5);}
+/* A phone sheet sits on the bottom edge at full width. The older .pmodal-scrim padding and .pmodal widths left the sheets that wear both
+   classes floating 24px up and in. The top padding stays, so a tall sheet stops below the status bar. From 700px wide it floats as before. */
+@media (max-width:699px){
+  .pmodal-scrim.sheet-scrim{padding:max(var(--s-6),var(--top-edge)) 0 0;}
+  .pmodal-scrim.sheet-scrim>.pmodal,#houseScrim.sheet-scrim>.pmodal{max-width:none;border-radius:var(--r-lg) var(--r-lg) 0 0;}
+}
 /* 2.538.0: every sheet scroller keeps its swipe to itself and bounces at both ends (SheetLock in the script does the rest). */
 .sheet-body,.pmodal{overscroll-behavior:contain;}
 /* 2.539.0: the pages get the same feel. Calendar / Schedule, crew and homeowner pages, the guest packet and the sign-in page keep their swipe to themselves and bounce at both ends. */

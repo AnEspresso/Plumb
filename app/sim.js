@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.768.0 - Text a look-only link to the homeowner';
+const SIM_VERSION='2.769.0 - Phone screens sit on the bottom edge and Back names the house';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1105,6 +1105,8 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
   t('2.539.0 Field Notes: the grip still closes it with a pull down, the same as every other sheet, and the lock goes off', r.gripClose===true&&r.off===false,JSON.stringify(r).slice(150));}
  t('2.539.0 Field Notes: swipe down to close is armed only from the grip or the top 28px (no scrollTop test, no arm on the body)', /capture sheet: swipe down to dismiss[\s\S]{0,700}var grip=sheet\.querySelector\('\.grip-hit'\)[\s\S]{0,300}<=28\)\{startY=curY=t\.clientY;armed=true;\}/.test(H)&&!/if\(sheet\.scrollTop>0\)\{dragging=false;return;\}/.test(H));
  /* ── 2. Calendar and Schedule: fixed head (and tabs), scrolling month, fixed foot ── */
+ /* 2.769.0: where Back goes straight to the house, the one button names the house (its own address) */
+ const HOME_WORDS=$("'Back to '+state.projects[0].street");
  {const r=$("(function(){window._shut();var o={};_houseResume=null;calSiteFilter='all';openCal();SheetLock.sync();var cv=document.getElementById('calview');"
    +"o.title=document.getElementById('calHdrT').textContent;o.foot=document.getElementById('calDoneBtn').textContent.trim();var tb=document.getElementById('calTabs');o.tabs=tb.textContent;o.tabsInBody=!!document.querySelector('#calBody .cal-ctrl');"
    +"o.tabsFixed=tb.parentNode===cv&&tb.previousElementSibling&&tb.previousElementSibling.classList.contains('sv-head')&&tb.nextElementSibling&&tb.nextElementSibling.id==='calBody';"
@@ -1114,7 +1116,7 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
    +"var c=document.createElement('div');c.id='tourCatch';document.body.appendChild(c);o.tour=window._sw(cv.querySelector('.sv-head'),100,60,100,300);c.remove();"
    +"cv.classList.remove('show');SheetLock.sync();o.pageOff=SheetLock.pageOn();o.lockOff=SheetLock.isOn();"
    /* Schedule: the same view opened from a house tile */
-   +"var pid=String(state.projects[0].id);_houseResume=pid;calSiteFilter=pid;openCal();SheetLock.sync();o.sTitle=document.getElementById('calHdrT').textContent;o.sFoot=document.getElementById('calDoneBtn').textContent.trim();o.sTabs=document.getElementById('calTabs').innerHTML;o.sPrimary=(document.querySelector('#calBody .btn-primary')||{}).textContent;"
+   +"var pid=String(state.projects[0].id);_houseResume=pid;calSiteFilter=pid;openCal();SheetLock.sync();o.sTitle=document.getElementById('calHdrT').textContent;o.sFoot=document.getElementById('calDoneBtn').textContent.trim();o.sTabs=document.getElementById('calTabs').innerHTML;o.sSplit=!!document.querySelector('#calFoot .hs-split');o.sPrimary=(document.querySelector('#calBody .btn-primary')||{}).textContent;"
    +"o.sHead=window._sw(cv.querySelector('.sv-head'),100,60,100,300);o.sFootSw=window._sw(document.getElementById('calFoot'),100,650,100,300);"
    +"cv.classList.remove('show');_houseResume=null;calSiteFilter='all';SheetLock.sync();return o;})()");
   t('2.539.0 Calendar: from Settings the title is Schedule (2.540.0), the way out says Done, and the tabs All houses / One house / Free crews', r.title==='Schedule'&&r.foot==='Done'&&/All houses/.test(r.tabs)&&/Free crews/.test(r.tabs),JSON.stringify(r).slice(0,300));
@@ -1123,7 +1125,7 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
   t('2.539.0 Calendar: a swipe on the title, the tabs, the bottom bar or Done is cancelled (the bar cannot lift, the page behind cannot move)', r.head===true&&r.tabSw===true&&r.footSw===true&&r.btnSw===true,JSON.stringify(r).slice(0,300));
   t('2.539.0 Calendar: a short month with nothing to scroll is cancelled; a month that scrolls is not (middle, bottom, top, after a bottom bar swipe)', r.short===true&&r.mid===false&&r.bottom===false&&r.top===false&&r.afterFoot===false,JSON.stringify(r).slice(0,300));
   t('2.539.0 Calendar: the guard stays out of the tour, and is off once the calendar closes', r.tour===false&&r.pageOff===false&&r.lockOff===false,JSON.stringify(r).slice(0,300));
-  t('2.539.0 Schedule: the same view from a house says Schedule, the way out says Back (2.554.0, was House), the tab row is there (2.540.0), Schedule a crew is still there', r.sTitle==='Schedule'&&r.sFoot==='Back'&&/All houses/.test(r.sTabs)&&/Free crews/.test(r.sTabs)&&/Schedule a crew/.test(r.sPrimary||''),JSON.stringify(r).slice(0,300));
+  t('2.539.0 Schedule: the same view from a house says Schedule, the way out is one button, Back to the house (2.769.0, was Back), the tab row is there (2.540.0), Schedule a crew is still there', r.sTitle==='Schedule'&&r.sFoot===HOME_WORDS&&r.sSplit===false&&/All houses/.test(r.sTabs)&&/Free crews/.test(r.sTabs)&&/Schedule a crew/.test(r.sPrimary||''),JSON.stringify(r).slice(0,300));
   t('2.539.0 Schedule: a swipe on the title or the bottom bar is cancelled', r.sHead===true&&r.sFootSw===true);}
  /* ── 3. every house sheet tile Peter circled: fixed header, scrolling middle, fixed House bar ── */
  const viewWas=$("(document.querySelector('main .view.active')||{}).id||''");
@@ -1139,7 +1141,7 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
   const DOORS={cal:'Schedule',sel:'Selections',progress:'Progress',log:'Daily log',photos:'Photos',docs:'Documents',permits:'Permits',crews:'Crews on this house',items:'Open items'};
   const BACK_TO=$("'Back to '+state.projects[0].street");
   for(const d of Object.keys(DOORS)){const o=r[d]||{};const nm=DOORS[d];
-   t('2.539.0 house page ('+nm+'): the tile is on the house sheet and opens its page, the way out says '+(d==='cal'?'Back':'Back to the house')+' (2.554.0, was House)', o.tile===nm&&o.open===true&&o.label===(d==='cal'?'Back':BACK_TO),JSON.stringify(o));
+   t('2.539.0 house page ('+nm+'): the tile is on the house sheet and opens its page, the way out says Back to the house (2.554.0, was House)', o.tile===nm&&o.open===true&&o.label===BACK_TO,JSON.stringify(o));
    t('2.539.0 house page ('+nm+'): a swipe on the header or the House bar is cancelled (header fixed, bar cannot lift, page behind cannot move)', o.head===true&&o.foot===true&&(d==='cal'||o.btn===true)&&(d==='cal'||o.fixed===true),JSON.stringify(o));
    t('2.539.0 house page ('+nm+'): a swipe in the middle is left to the page scroller, at the edge too (bounce)', o.mid===false&&o.edge===false&&(d==='cal'||(o.top===false&&o.after===false&&o.short===true)),JSON.stringify(o));
    t('2.539.0 house page ('+nm+'): House goes back to the house sheet and the house page mode ends', o.back===true&&o.deskOff===true,JSON.stringify(o));}
@@ -1163,7 +1165,7 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
    +"document.getElementById('calDoneBtn').click();o.after=sb.scrollTop;o.open=document.getElementById('houseScrim').classList.contains('show');return true;})()");
   await new Promise(r=>setTimeout(r,120));
   const r=$("(function(){var o=window._h5;o.later=document.querySelector('#houseScrim .sheet-body').scrollTop;return o;})()");
-  t('2.540.0 House spot: leaving by Schedule saves the non-zero spot and Back (the way out, 2.554.0) puts it back',r.saved===333&&r.door==='cal'&&r.back==='Back'&&r.open===true&&r.after===333&&r.later===333,JSON.stringify(r));
+  t('2.540.0 House spot: leaving by Schedule saves the non-zero spot and Back (the way out, 2.554.0) puts it back',r.saved===333&&r.door==='cal'&&r.back===HOME_WORDS&&r.open===true&&r.after===333&&r.later===333,JSON.stringify(r));
   $("window._shut();_houseResume=null;");}
  {const r=$("(function(){window._shut();var o={};var pid=String(state.projects[0].id);nyOpenHouse(pid);var sb=document.querySelector('#houseScrim .sheet-body');"
    /* a stand-in sheet like a real browser's: 1400 of content in a 300 window (at most 1100), and a scrollTop that clamps */
@@ -1196,9 +1198,9 @@ $("(function(){var v=P().invoices[P().invoices.length-1];P().invoices.pop();_inv
    +"document.getElementById('calDoneBtn').click();o.aHouseOpen=document.getElementById('houseScrim').classList.contains('show');o.aCalClosed=!document.getElementById('calview').classList.contains('show');"
    +"window._shut();_houseResume=null;calSiteFilter='all';return o;})()");
   t('2.540.0 Schedule from Settings: the title is Schedule, the tab row All houses / One house / Free crews is in the fixed head, All houses is picked, the way out says Done', r.sTitle==='Schedule'&&/All houses/.test(r.sTabs)&&/Free crews/.test(r.sTabs)&&r.sBack==='Done'&&r.sAllOn===true&&r.sFixed===true,JSON.stringify(r));
-  t('2.540.0 Schedule from a house tile: the same title Schedule and the same tab row, the house tab is already picked, the way out says Back (2.554.0)', r.hTitle==='Schedule'&&r.hTabs.length===3&&r.hTabs[0]==='All houses'&&r.hTabs[2]==='Free crews'&&r.hOn.length===1&&r.hOn[0]===r.hStreet&&r.hBack==='Back'&&r.hFixed===true,JSON.stringify(r));
+  t('2.540.0 Schedule from a house tile: the same title Schedule and the same tab row, the house tab is already picked, the way out says Back to the house', r.hTitle==='Schedule'&&r.hTabs.length===3&&r.hTabs[0]==='All houses'&&r.hTabs[2]==='Free crews'&&r.hOn.length===1&&r.hOn[0]===r.hStreet&&r.hBack===HOME_WORDS&&r.hFixed===true,JSON.stringify(r));
   t('2.540.0 Schedule from a house: Free crews is one tap away (it opens Idle and Plan Ahead) and a swipe on the tabs is cancelled', /openIdle\(\)/.test(r.hFree||'')&&r.hSwipe===true,JSON.stringify(r));
-  t('2.540.0 Schedule: All houses picked from a house keeps the title, the way out says Back (2.554.0), and Back reopens the house sheet', r.aTitle==='Schedule'&&r.aBack==='Back'&&r.aOn.length===1&&r.aOn[0]==='All houses'&&r.aHouseOpen===true&&r.aCalClosed===true,JSON.stringify(r));
+  t('2.540.0 Schedule: All houses picked from a house keeps the title, the way out says Back to the house, and it reopens the house sheet', r.aTitle==='Schedule'&&r.aBack===HOME_WORDS&&r.aOn.length===1&&r.aOn[0]==='All houses'&&r.aHouseOpen===true&&r.aCalClosed===true,JSON.stringify(r));
   t('2.540.0 the house sheet tile is unchanged: Schedule / This house on the schedule', r.tileK==='Schedule'&&/^This house on the schedule/.test(r.tileM),JSON.stringify(r).slice(150));}
  {const r=$("(function(){window._shut();var o={};calSiteFilter='p2';openCompany();var row=[].slice.call(document.querySelectorAll('#companyScrim .set-row')).filter(function(x){return x.querySelector('.flex-1 > div').textContent==='Schedule';})[0];"
    +"o.found=!!row;o.sub=row?row.querySelector('.sr-d').textContent:'';o.old=/Trades Calendar|Crew schedule across every job/.test(document.getElementById('companyScrim').textContent);window._shut();return o;})()");
@@ -2394,7 +2396,7 @@ t('quiet finished house can ask', $("String(maybeAskDoneHouse)").indexOf('HOUSE_
     showInfo('Scope.pdf','<p>x</p>');var b=document.querySelector('#infoFoot button');r.deskLabel=b?b.textContent:'';
     closeInfo();r.deskInfoShut=!on('infoScrim');r.deskHouseShut=!on('houseScrim');r.deskKeepsResume=_houseResume===P0.id;
     document.body.classList.remove('on-house-desk');
-    showInfo('Scope.pdf','<p>x</p>');b=document.querySelector('#infoFoot button');r.houseLabel=b?b.textContent:'';
+    showInfo('Scope.pdf','<p>x</p>');b=document.querySelector('#infoFoot button');r.houseLabel=b?b.textContent:'';r.homeWords='Back to '+(P0.street||P0.name);
     _houseResume=null;closeInfo();try{closeHouse();}catch(e){}
     /* 3: Escape closes the top sheet; a confirm is a cancel; the tour keeps Escape */
     document.getElementById('fbScrim').classList.add('show');esc();r.escSheet=!on('fbScrim');
@@ -2408,7 +2410,7 @@ t('quiet finished house can ask', $("String(maybeAskDoneHouse)").indexOf('HOUSE_
     if(wasDone)P0.doneAt=wasDone;else delete P0.doneAt;state.activeId=keep;updateHeader();
     return JSON.stringify(r);})()`));
   t('2.516.0 #1: the crew banner names the house this phone holds (crew page, after a sync, sign-out, crew entry)',ink.subBanner&&ink.syncBanner&&ink.signOutReloads&&ink.enterHeads,JSON.stringify(ink));
-  t('2.516.0 #2: on a desk page the document sheet closes back to the page, not into the house',ink.deskLabel!=='House'&&ink.deskInfoShut&&ink.deskHouseShut&&ink.deskKeepsResume&&ink.houseLabel==='Back',JSON.stringify(ink));   /* 2.554.0: in a house the way out says Back */
+  t('2.516.0 #2: on a desk page the document sheet closes back to the page, not into the house',ink.deskLabel!=='House'&&ink.deskInfoShut&&ink.deskHouseShut&&ink.deskKeepsResume&&ink.houseLabel===ink.homeWords,JSON.stringify(ink));   /* 2.769.0: with only the house under it, the way out names the house */
   t('2.516.0 #3: Escape closes the top sheet, a confirm first (as Cancel), and leaves the tour alone',ink.escSheet&&ink.confOpen&&ink.confCancel&&ink.thenSheet&&ink.tourKeeps,JSON.stringify(ink));
   t('2.516.0 #4: Agency words on the ask and the toast',ink.toast.indexOf(' is marked finished. Still in All houses.')>0,JSON.stringify(ink));
 }
@@ -4028,7 +4030,79 @@ $("state.activeId='p4'");
 $('openBudget()');
 t('a house with no budget says No budget yet (2.525.0; it said On budget)', !!el('budgetBody').querySelector('.hero-n.none')&&el('budgetBody').innerHTML.indexOf('No budget yet')>=0&&el('budgetBody').innerHTML.indexOf('On budget')<0);
 t('empty-budget Money body still one primary', $("document.querySelectorAll('#budgetBody .btn-primary').length")===1);
+/* Money with no budget lines: one message, the spreadsheet import with it, and no Stage / Trade until there is a line */
+const noLines=()=>({said:(el('budgetBody').textContent.match(/no budget (lines )?yet/gi)||[]).length,
+  imp:!!el('budgetBody').querySelector('.hero button[onclick*="openCsvImport"]'),seg:!!el('budgetBody').querySelector('#costGroupSeg')});
+const nl0=noLines();
+t('no budget lines: one "no budget yet" message, with Import from a spreadsheet beside it',nl0.said===1&&nl0.imp,JSON.stringify(nl0));
+t('no budget lines: Stage / Trade is hidden',!nl0.seg,JSON.stringify(nl0));
+$("window.__p4costs=P().costs;P().costs=[{id:'pf_a',rt:'actual',kind:'spent',payee:'Lumber yard',amount:125.5,amountC:12550,t:Date.now()}];renderBudget()");
+const nl1=noLines();
+t('costs but no budget lines: still "No budget yet" (never over budget), the paid figure stays, no Stage / Trade',
+  nl1.said===1&&nl1.imp&&!nl1.seg&&!/Over budget/.test(el('budgetBody').textContent)&&el('budgetBody').textContent.indexOf('$125.50 paid out')>=0,el('budgetBody').textContent.slice(0,160));
+$("P().costs=[{id:'pf_l',rt:'line',label:'Framing',budget:1000,budgetC:100000}];renderBudget()");
+const nl2=noLines();
+t('one budget line: Stage / Trade is back and the empty message and its import are gone',nl2.seg&&nl2.said===0&&!nl2.imp,JSON.stringify(nl2));
+$("P().costs=window.__p4costs;delete window.__p4costs");
 $('closeBudget()');
+
+/* the crew link: each heading counts exactly the rows under it, and steps that are not answers have their own heading */
+const pfSecs=JSON.parse($(`(function(){var p=state.projects.find(function(x){return x.id==='p2';});var keep=[p.docs,p.selections];
+  var sb=p.subs.find(function(x){return /plumb/i.test(x.specialty);});
+  p.docs=(p.docs||[]).concat([{n:'PF riser plan',m:'Plan',k:'pdf',trade:sb.specialty,aud:'subs'}]);
+  p.selections=p.selections.concat([{id:9001,room:'Kitchen',cat:'Plumbing Fixtures',item:'Pot filler',status:'pending',trade:sb.specialty,specs:{}}]);
+  var d=document.createElement('div');d.innerHTML=packetHTML(p,sb.specialty,sb.id);p.docs=keep[0];p.selections=keep[1];
+  return JSON.stringify([].map.call(d.querySelectorAll('.sec'),function(sec){var rows=[],e=sec.nextElementSibling;
+      if(e&&e.classList.contains('pkt-panel'))e=e.firstElementChild;
+      for(;e&&e.classList.contains('row');e=e.nextElementSibling)rows.push(e.textContent);
+    return {h:sec.textContent,n:rows.length,noFile:rows.some(function(r){return r.indexOf('PF riser plan has no file yet')>=0;})};}));})()`));
+const pfMiss=pfSecs.find(x=>/still needs? an answer/.test(x.h)),pfOther=pfSecs.find(x=>x.h==='Before you send this');
+t('crew link: "N still need an answer" counts exactly the rows under it',!!pfMiss&&parseInt(pfMiss.h,10)===pfMiss.n&&!pfMiss.noFile,JSON.stringify(pfSecs));
+t('crew link: a plan with no file is listed under "Before you send this"',!!pfOther&&pfOther.noFile,JSON.stringify(pfSecs));
+
+/* a kept "Your version" copy is not a day's entry: it is listed under Field Notes, where it can still be opened */
+$(`(function(){var p=state.projects.find(function(x){return x.id==='p2';});window.__pfItems=p.items;var d=function(n){return Date.now()-n*864e5;};
+  p.items=[{id:9101,cap:'Your version: PF-KEPT-SHARED',area:'Kitchen',t:d(400),share:true},{id:9103,cap:'PF-PLAIN same day',area:'Kitchen',t:d(400)-1000,share:true},
+    {id:9104,cap:'Your version: PF-KEPT-ALONE',area:'Kitchen',t:d(410),share:false},{id:9102,cap:'Your version: PF-KEPT-TODAY',area:'Kitchen',t:Date.now(),share:false}].concat(p.items);
+  state.activeId='p2';renderDayLog();})()`);
+const pfText=id=>(el(id)||{}).textContent||'';
+t('daily log: no kept copy stands as a day’s entry, today or earlier',!/PF-KEPT/.test(pfText('logRecent')+pfText('logToday'))&&/PF-PLAIN same day/.test(pfText('logRecent')),pfText('logRecent').slice(0,200));
+t('daily log: a day with only a kept copy is not a day',!$("Object.keys(logBoardDays(P(),false)).indexOf(dateStrFrom(Date.now()-410*864e5))>=0"));
+t('daily log: every kept copy is listed under Field Notes and opens',['PF-KEPT-SHARED','PF-KEPT-ALONE','PF-KEPT-TODAY'].every(k=>pfText('logKept').indexOf(k)>=0)
+  &&!!el('logKept')&&!!el('logKept').querySelector('[onclick*="openRecord(9104)"],[onclick*="openRecord(\'9104\')"]')&&el('logKept').previousElementSibling.textContent==='Field Notes',pfText('logKept').slice(0,200));
+t('homeowner updates: a kept copy is not a day’s entry there either',!/PF-KEPT/.test($("logBoardHTML(P(),true)"))&&/PF-PLAIN same day/.test($("logBoardHTML(P(),true)")));
+t('a note that only mentions your version stays in the day',$("typeof isKeptCopy==='function'&&!isKeptCopy({cap:'Homeowner likes your version of the trim'})&&isKeptCopy({cap:'Your version is in Money'})"));
+$("(function(){state.projects.find(function(x){return x.id==='p2';}).items=window.__pfItems;delete window.__pfItems;renderDayLog();})()");
+
+/* one Back rule in a house: straight to the house is one button, another screen first is Back and the house */
+const pfTick=()=>new Promise(r=>setTimeout(r,30));
+const pfFoot=id=>{const sc=el(id),f=sc.querySelector(id==='calview'?'#calFoot':'.sheet-foot'),b=f&&f.querySelector('.btn-secondary,.b-cancel');
+  return b?((f.querySelector('.hs-split')?'two: ':'one: ')+b.textContent.trim()):'';};
+const pfOpen=async steps=>{$("document.querySelectorAll('.sheet-scrim.show,.pmodal-scrim.show,#calview.show').forEach(function(e){e.classList.remove('show')});_bkCalPeek=false;closeHouse()");await pfTick();
+  for(const s of ["state.session={role:'builder',name:'You'};nyOpenHouse('p2')"].concat(steps)){$(s);await pfTick();}};
+const pfOne='one: Back to 288 Calderwood Ln',pfTwo='two: Back',pfSub="P().subs.find(function(x){return /plumb/i.test(x.specialty);})";
+await pfOpen(['houseGoMoney()']);t('Money from the house: one button back to the house',pfFoot('budgetScrim')===pfOne,pfFoot('budgetScrim'));
+$('renderBudget()');await pfTick();t('Money redrawn: still the one button',pfFoot('budgetScrim')===pfOne,pfFoot('budgetScrim'));
+await pfOpen(['houseGoCal()']);t('Schedule from the house: one button back to the house',pfFoot('calview')===pfOne,pfFoot('calview'));
+$('openBudget()');await pfTick();t('Money over the Schedule: Back and the house',pfFoot('budgetScrim')===pfTwo,pfFoot('budgetScrim'));
+$('closeBudget()');await pfTick();t('Money closed: the Schedule under it has the one button again',pfFoot('calview')===pfOne,pfFoot('calview'));
+await pfOpen(["houseGoDesk('log')",'openCal()']);t('Schedule over the Daily log: Back and the house',pfFoot('calview')===pfTwo,pfFoot('calview'));
+$("closeCal();exitHouseDesk()");
+await pfOpen([`houseLeave(function(){openPacketFor('p2',${pfSub}.specialty);})`]);t('Crew link from the house: one button back to the house',pfFoot('infoScrim')===pfOne,pfFoot('infoScrim'));
+$("openBuildBrief('p2')");await pfTick();t('Build brief over the Crew link: Back and the house',pfFoot('briefScrim')===pfTwo,pfFoot('briefScrim'));
+await pfOpen(["openBuildBrief('p2')"]);t('Build brief from the house: one button back to the house, Save beside it',pfFoot('briefScrim')===pfOne&&el('briefSave').textContent==='Save',pfFoot('briefScrim'));
+await pfOpen(['houseGoCal()',`openPacket(${pfSub}.id)`]);t('Crew link over the Schedule: Back and the house',pfFoot('infoScrim')===pfTwo,pfFoot('infoScrim'));
+$(`openPacket(${pfSub}.id)`);await pfTick();t('Crew link redrawn over the Schedule: still Back and the house',pfFoot('infoScrim')===pfTwo,pfFoot('infoScrim'));
+const pfTap=id=>$("document.getElementById('"+id+"').querySelector('.sheet-foot .btn-secondary').click()");
+const pfAtHouse=()=>$("[...document.querySelectorAll('.sheet-scrim.show,.pmodal-scrim.show')].map(function(e){return e.id;}).join()")==='houseScrim';
+/* a sheet whose own close does not bring the house back: the one button still lands there */
+await pfOpen(['houseLeave(function(){openInvoices();})']);t('Invoices after leaving the house: one button back to the house',pfFoot('invScrim')===pfOne,pfFoot('invScrim'));
+pfTap('invScrim');await pfTick();t('...and it lands on the house',pfAtHouse());
+await pfOpen(["Data.setActive('p2');openInvoiceDetail('p2','inv_p2_1','builder')"]);t('an invoice opened from the house: one button back to the house',pfFoot('infoScrim')===pfOne,pfFoot('infoScrim'));
+await pfOpen(['houseGoMoney()','moneyNewInvoice()']);t('a new invoice keeps its own plain Back, which goes to the list',pfFoot('invScrim')==='one: Back',pfFoot('invScrim'));
+await pfOpen(['logFromHouse()']);t('Field Notes from the house keeps Cancel',el('sheetCancelBtn').textContent.trim()==='Cancel'&&!el('sheet').querySelector('.hs-split'));
+$("closeSheet();document.querySelectorAll('.sheet-scrim.show,.pmodal-scrim.show,#calview.show').forEach(function(e){e.classList.remove('show')});closeHouse();state.activeId='p2'");
+await pfTick();
 $("state.activeId='p2'");
 $('openBudget()');
 t('Calderwood Money body still one primary', $("document.querySelectorAll('#budgetBody .btn-primary').length")===1);
@@ -4638,7 +4712,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    "window._nav={};var o=window._nav;window._shut&&window._shut();try{exitHouseDesk();}catch(e){}document.getElementById('calview').classList.remove('show');_houseResume=null;"
    +"state.session=Object.assign({},state.session||{},{role:'builder'});"
    +"var p=state.projects.find(function(x){return (x.bookings||[]).some(function(b){return (x.subs||[]).some(function(s){return s.name===b.subName;});});})||state.projects.find(function(x){return (x.bookings||[]).length;});"
-   +"window._navP=p;window._navB=p.bookings.find(function(b){return (p.subs||[]).some(function(s){return s.name===b.subName;});})||p.bookings[0];o.street=houseStreetShort(p);window._sh=function(id){return document.getElementById(id).classList.contains('show');};"
+   +"window._navP=p;window._navB=p.bookings.find(function(b){return (p.subs||[]).some(function(s){return s.name===b.subName;});})||p.bookings[0];o.street=houseStreetShort(p);o.homeWords='Back to '+(p.street||p.name);window._sh=function(id){return document.getElementById(id).classList.contains('show');};"
    +"nyOpenHouse(String(p.id));document.querySelector('#houseScrim [data-door=\"cal\"]').click();",
    "var o=window._nav,p=window._navP,b=window._navB,shown=window._sh;"
    +"o.l1={cal:shown('calview'),house:shown('houseScrim'),back:document.getElementById('calDoneBtn').textContent.trim(),bar:((document.querySelector('#calFoot .hs-split > .hs-home')||{}).textContent||'').trim(),split:!!document.querySelector('#calFoot .hs-split > #calDoneBtn')};"
@@ -4653,7 +4727,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
    +"delHidden:document.getElementById('bkDelete').classList.contains('hide')||getComputedStyle(document.getElementById('bkDelete')).display==='none',"
    +"delInBody:!!document.getElementById('bkDelete').closest('#bkScrim .sheet-body'),bodyScroll:getComputedStyle(document.querySelector('#bkScrim .sheet-body')).overflowY};"
    +"document.querySelector('#bkScrim .sheet-foot .btn-secondary').click();"
-   +"o.afterBack1={bk:shown('bkScrim'),day:shown('dayScrim'),cal:shown('calview'),house:shown('houseScrim'),resume:String(_houseResume),dayBack:(document.querySelector('#dayScrim .sheet-foot .btn-secondary span')||{}).textContent};"
+   +"o.afterBack1={bk:shown('bkScrim'),day:shown('dayScrim'),cal:shown('calview'),house:shown('houseScrim'),resume:String(_houseResume),dayBack:(document.querySelector('#dayScrim .sheet-foot .btn-secondary span')||{}).textContent,dayBar:((document.querySelector('#dayScrim .sheet-foot .hs-split > .hs-home')||{}).textContent||'').trim()};"
    +"document.querySelector('#dayScrim .sheet-foot .hs-split > .btn-secondary').click();"
    +"o.afterBack2={day:shown('dayScrim'),cal:shown('calview'),house:shown('houseScrim')};"
    +"document.getElementById('calDoneBtn').click();"
@@ -4686,10 +4760,10 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
   $("window._shut&&window._shut();try{exitHouseDesk();}catch(e){}document.getElementById('calview').classList.remove('show');_houseResume=null;true");
   const J=x=>JSON.stringify(x);
   t('2.554.0 nav: no error walking the house stack',!NAV.err,NAV.err);
-  t('2.554.0 nav: Schedule from the house is one level up, its way out says Back and the street half of the split footer button sits beside it',NAV.l1.cal&&!NAV.l1.house&&NAV.l1.back==='Back'&&NAV.l1.split&&NAV.l1.bar===NAV.street,J(NAV.l1));
+  t('2.554.0 nav: Schedule from the house is one level up, and since that level is the house it shows one button, Back to the house (2.769.0, no split)',NAV.l1.cal&&!NAV.l1.house&&NAV.l1.back===NAV.homeWords&&!NAV.l1.split&&NAV.l1.bar==='',J(NAV.l1));
   t('2.554.0 card: the day sheet booking card has one tap (Edit booking) and nothing tappable inside it',NAV.card.found&&NAV.card.inner===0&&NAV.l3.bk&&NAV.l3.title===$("window._navB.subName+', '+(window._navP.street||window._navP.name)"),J(NAV.card)+J(NAV.l3));
   t('#710 nav: three deep (Schedule, day, Edit booking), Edit booking is a form: it says Cancel, with no street half to drop it by a stray tap',NAV.l3.bk&&NAV.l3.day&&NAV.l3.cal&&!NAV.l3.house&&NAV.l3.back==='Cancel'&&NAV.l3.bar==='',J(NAV.l3));
-  t('2.554.0 nav: Cancel on Edit booking goes up exactly one (the day sheet), not to the house home',!NAV.afterBack1.bk&&NAV.afterBack1.day&&NAV.afterBack1.cal&&!NAV.afterBack1.house&&NAV.afterBack1.resume!=='null'&&NAV.afterBack1.dayBack==='Back',J(NAV.afterBack1));
+  t('2.554.0 nav: Cancel on Edit booking goes up exactly one (the day sheet), not to the house home; over the Schedule the day sheet has Back beside the street half',!NAV.afterBack1.bk&&NAV.afterBack1.day&&NAV.afterBack1.cal&&!NAV.afterBack1.house&&NAV.afterBack1.resume!=='null'&&NAV.afterBack1.dayBack==='Back'&&NAV.afterBack1.dayBar===NAV.street,J(NAV.afterBack1));
   t('2.554.0 nav: Back on the day sheet goes to the Schedule, Back on the Schedule goes to the house home',!NAV.afterBack2.day&&NAV.afterBack2.cal&&!NAV.afterBack2.house&&!NAV.afterBack3.cal&&NAV.afterBack3.house,J(NAV.afterBack2)+J(NAV.afterBack3));
   t('2.554.0 home: the street half on the day sheet (two deep) closes every sheet and opens this house home',NAV.homeBtn===NAV.street&&!NAV.afterHome.bk&&!NAV.afterHome.day&&!NAV.afterHome.cal&&NAV.afterHome.house&&NAV.afterHome.resume===null&&NAV.afterHome.pid,J(NAV.afterHome));
   t('2.554.0 home: a house page shows one Back button at the bottom that names the house home',NAV.desk.on&&NAV.desk.deskBack==='Back to '+$("window._navP.street"),J(NAV.desk));
@@ -4868,19 +4942,21 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
     +"state.projects=[a,b];o.alone=houseStreetShort(b);"
     +"state.projects=[a,b,c,d];state.session=Object.assign({},state.session||{},{role:'builder'});"
     +"window._shut&&window._shut();_houseResume='sp2';"
-    +"var sc=document.getElementById('dayScrim');sc.classList.add('show');houseNavPaint(sc);"
+    +"var sc=document.getElementById('dayScrim');sc.classList.add('show');houseNavPaint(sc);o.one=(sc.querySelector('.sheet-foot .btn-secondary span')||{}).textContent;o.oneSplit=!!sc.querySelector('.hs-split');"
+    +"var under=document.getElementById('calview');under.classList.add('show');houseNavPaint(sc);"
     +"var sp=sc.querySelector('.sheet-foot .hs-split');o.split=!!sp;o.left=sp?sp.querySelector('.btn span').textContent.trim():'';o.right=sp?sp.querySelector('.hs-home').textContent.trim():'';o.icon=sp?!!sp.querySelector('.hs-home svg'):false;o.two=sp?sp.children.length:0;o.title=sp?sp.querySelector('.hs-home').title:'';"
     +"_houseResume='sp1';houseNavPaint(sc);o.rightA=sc.querySelector('.hs-split .hs-home').textContent.trim();"
-    +"_houseResume=null;sc.classList.remove('show');houseNavPaint(sc);o.after=!!sc.querySelector('.hs-split');o.doneBack=(sc.querySelector('.sheet-foot .btn-secondary span')||{}).textContent;"
+    +"_houseResume=null;sc.classList.remove('show');under.classList.remove('show');houseNavPaint(sc);o.after=!!sc.querySelector('.hs-split');o.doneBack=(sc.querySelector('.sheet-foot .btn-secondary span')||{}).textContent;"
     +"}catch(e){o.err=String(e&&e.stack||e).slice(0,300);}state.projects=keep;_houseResume=null;return JSON.stringify(o);})()"));
    t('2.555.0 split: no error building the split footer button',!SPL.err,J(SPL));
    t('2.555.0 split: a unique street shows the street only, no house number (Beaumont Park, Lakeview)',SPL.uniq==='Beaumont Park'&&SPL.noNum==='Lakeview'&&SPL.alone==='Linden Ridge Ct',J(SPL));
    t('2.555.0 split: when two houses share a street the number is shown on both so they can be told apart',SPL.twinA==='5120 Linden Ridge Ct'&&SPL.twinB==='88 Linden Ridge Ct',J(SPL));
+   t('2.555.0 split: with only the house under the sheet there is no split, one button names the house',SPL.oneSplit===false&&SPL.one==='Back to 5120 Linden Ridge Ct',J(SPL));
    t('2.555.0 split: one button of two halves, Back on the left, house icon and street on the right, full address in the title',SPL.split&&SPL.two===2&&SPL.left==='Back'&&SPL.right==='5120 Linden Ridge Ct'&&SPL.icon&&SPL.title==='5120 Linden Ridge Ct'&&SPL.rightA==='Beaumont Park',J(SPL));
    t('2.555.0 split: outside a house the split is gone and the footer is the single Done button again; the top street pill is gone',SPL.after===false&&SPL.doneBack==='Done'&&SRC.indexOf('hs-homebar')<0,J(SPL));
    const SB=SRC.replace(/\s+/g,' ');
-   t('2.555.0 split: same height, radius and border as the wide footer button, one tone, thin divider, 44px tap',/\.hs-split\{[^}]*min-height:var\(--tap\)[^}]*border:1\.5px solid var\(--line\);border-radius:var\(--r\)/.test(SB)&&/\.hs-split > \.hs-home\{[^}]*border-left:1px solid var\(--line\)/.test(SB)&&/\.hs-split > \.btn\.hs-back,body \.hs-split > \.hs-home\{[^}]*background:transparent/.test(SB)&&/body\.own \.hs-split,body\.shell \.hs-split\{[^}]*border-radius:12px/.test(SB)&&/--tap:\s*4[4-9]px|--tap:\s*[5-9]\d+px/.test(SB),'css');
-   t('2.555.0 split: long names cut with an ellipsis and never wrap (nowrap, ellipsis, min-width 0, halves cannot grow) at every text size',/\.hs-split span\{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0/.test(SB)&&/\.hs-split > \.btn\.hs-back,body \.hs-split > \.hs-home\{flex:1 1 0;min-width:0/.test(SB),'css');
+   t('2.555.0 split: same height, radius and border as the wide footer button, one tone, thin divider, 44px tap',/\.hs-split\{[^}]*min-height:var\(--tap\)[^}]*border:1\.5px solid var\(--line\);border-radius:var\(--r\)/.test(SB)&&/\.hs-split > \.hs-home\{[^}]*border-left:1px solid var\(--line\)/.test(SB)&&/\.hs-split\.hs-split > \.btn\.hs-back,body \.hs-split\.hs-split > \.hs-home\{[^}]*background:transparent/.test(SB)&&/\.hs-split\.hs-split > \.btn\.hs-back\{border:0 !important;border-radius:0 !important;\}/.test(SB)&&/body\.own \.hs-split,body\.shell \.hs-split\{[^}]*border-radius:12px/.test(SB)&&/--tap:\s*4[4-9]px|--tap:\s*[5-9]\d+px/.test(SB),'css');
+   t('2.555.0 split: long names cut with an ellipsis and never wrap (nowrap, ellipsis, min-width 0, halves cannot grow) at every text size',/\.hs-split span\{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0/.test(SB)&&/\.hs-split\.hs-split > \.btn\.hs-back,body \.hs-split\.hs-split > \.hs-home\{flex:1 1 0;min-width:0/.test(SB),'css');
    t('2.555.0 split: the Field Notes composer keeps Cancel only (no split), a house page has its one Back button at the bottom',SRC.indexOf("root.id!=='sheet'")>=0&&SRC.indexOf('id="deskBackL"')<0&&SRC.indexOf('id="deskBar"><button')>=0);
   }
 }
@@ -14034,7 +14110,7 @@ await (async function(){
   job(()=>atOnce('Schedule a crew opened, nothing picked','builder',async A=>A.$('openBk();true')));
   job(()=>atOnce('a room chip tapped on and off again','builder',async A=>{A.$('openFieldNote();true');await wait(30);A.tap('#areaChips .chip[data-area="Kitchen"]');await wait(20);A.tap('#areaChips .chip[data-area="Kitchen"]');}));
   job(()=>atOnce('a checkbox ticked and cleared again','builder',async A=>{A.$('openImport();true');await wait(30);A.pick('impTeardown');await wait(20);A.pick('impTeardown');}));
-  job(()=>atOnce('Money, after tapping Trade','builder',async A=>{A.$('openBudget();true');await wait(30);A.tap('#costGroupSeg button:nth-child(2)');}));
+  job(()=>atOnce('Money, after tapping Trade','builder',async A=>{A.$("P().costs=[{rt:'line',id:'L1',label:'Framing',budget:1000,budgetC:100000}];openBudget();true");await wait(30);A.tap('#costGroupSeg button:nth-child(2)');}));
   job(()=>atOnce('Settings, after a new text size (already saved)','builder',async A=>{A.$('openSettings();true');await wait(30);A.tap('#settingsScrim .set-ts button:nth-child(2)');}));
   job(()=>atOnce('People, after another tab','builder',async A=>{A.$("openPeopleMode('team');true");await wait(30);A.tap('#peopleBody .ov-sortpill:not(.on)');}));
   job(()=>atOnce('a homeowner reading, after another tab','homeowner',async A=>A.tap('#cltab-docs')));

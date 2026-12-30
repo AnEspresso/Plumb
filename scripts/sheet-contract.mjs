@@ -37,8 +37,9 @@ const SURFACES = [
   { id: "booking", host: "bkScrim", black: "Save", run: BOOKING },
   { id: "date-picker", host: "bkScrim", black: "Use these dates", run: BOOKING + "bkCalToggle();" },
   { id: "date-change", host: "bkScrim", black: "Confirm these dates", run: "demoRole('builder');showOverview();var p=state.projects.find(function(x){return (x.bookings||[]).some(_pkChangeOpen);});openCal();openBk(p.id+'|'+p.bookings.find(_pkChangeOpen).id,'change');" },
-  /* #709: opened from a house, the way out of an invoice is one Back button, with no Cancel and no house button */
-  { id: "invoice", host: "infoScrim", foot: ["Back"], off: ["#infoScrim .pay-cancel", "#infoScrim .hs-home", "#infoBody [onclick=\"closeInvoices()\"]"], run: "demoRole('builder');showOverview();nyOpenHouse('p2');Data.setActive('p2');openInvoiceDetail('p2','inv_p2_1','builder');" },
+  /* #709: opened from a house, the way out of an invoice is one button, with no Cancel and no house button. Back goes straight to the house
+     here, so the button names it. */
+  { id: "invoice", host: "infoScrim", foot: ["Back to 288 Calderwood Ln"], off: ["#infoScrim .pay-cancel", "#infoScrim .hs-home", "#infoBody [onclick=\"closeInvoices()\"]"], run: "demoRole('builder');showOverview();nyOpenHouse('p2');Data.setActive('p2');openInvoiceDetail('p2','inv_p2_1','builder');" },
   { id: "invoice-payments", host: "invScrim", off: ["#invBody [onclick=\"closeInvoices()\"]"], run: "demoRole('builder');showOverview();Data.setActive('p2');openInvoices();invSeg('payments');" },
   /* #705: the invoice a builder writes and sends, with an item the homeowner has not approved ticked */
   { id: "invoice-new", host: "invScrim", title: "Invoice for 288 Calderwood Ln", black: "Send invoice", foot: ["Back"], off: ["#invScrim .hs-home", "#invBody [onclick^=\"_invDraft=null\"]"], run: "demoRole('builder');showOverview();nyOpenHouse('p2');houseGoMoney();moneyNewInvoice();document.getElementById('budgetScrim').classList.remove('show');invTogglePick(10);" },
