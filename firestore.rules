@@ -1167,7 +1167,12 @@ service cloud.firestore {
         }
         /* 2.527.0: bkho/{id} is the homeowner's copy of a booking: who, which
            trade, which days, its status. Nothing else (no packet link, no note,
-           no crew phone). A builder writes it; the homeowner reads it. */
+           no crew phone). A builder writes it; the homeowner reads it while the
+           house shares crew days (hoDaysOn). The write and delete lines do not
+           ask: a builder's phone clears old copies after the setting is off. */
+        /* meta.hoCal is the builder's choice for the house: only true shares.
+           false or never chosen does not. The app's hoDaysOn asks the same. */
+        function hoDaysOn() { return site().get('meta', {}).get('hoCal', false) == true; }
         function bkhoWriteOk() {
           return recordColl == 'bkho' && sRole() == 'builder'
             && request.resource.data.keys().hasOnly(['data', 'updatedAt', 'updatedBy', 'updatedByUid'])
@@ -1315,7 +1320,8 @@ service cloud.firestore {
           || (recordColl == 'coDays' && sMember())
           || (recordColl == 'docs' && docAudOk(rec().get('aud', 'team')))
           || (recordColl == 'invs' && moneyOk())
-          || (recordColl in ['bkho', 'itemho'] && sRole() in ['builder', 'client'])   /* #458: itemho has no write line, so only the server writes it */
+          || (recordColl == 'bkho' && (sRole() == 'builder' || (sRole() == 'client' && hoDaysOn())))
+          || (recordColl == 'itemho' && sRole() in ['builder', 'client'])   /* #458: itemho has no write line, so only the server writes it */
           || (recordColl == 'selok' && (moneyOk() || sRole() == 'client')));   /* 2.532.0: never a crew, never a builder without money */
         allow create: if recordColl in ['docs', 'bkho', 'invs', 'coDays', 'co', 'consent', 'flags', 'numbers', 'selok']
           && signedIn() && sScoped() && sOpen() && (
