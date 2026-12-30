@@ -144,6 +144,12 @@ t('How it works: a homeowner sees their own invoices (the app shows them)', /cli
 t('How it works: a project manager sees budget and costs, not invoices, by default', /moneyJob:1/.test(pm) && /moneyCo:0/.test(pm) && /budget/i.test(view('Project manager')) && !/Not the money/i.test(view('Project manager')), view('Project manager'));
 t('How it works no longer sells early access', !/early access/i.test(HOW));
 
+/* a homeowner sees crew days only when the builder turns that on for the house, so every line that names them says so */
+const unsaid = (h) => strip(h).split(/<[^>]+>/).filter((s) => /crew days/i.test(s) && !/\bif (?:you turn|your builder turns) them on\b/i.test(s));
+[['index.html', HOME], ['pitch-a.html', HOW], ['homeowners.html', HO]].forEach(([f, h]) =>
+  t(f + ': says the builder turns crew days on', /crew days/i.test(words(h)) && !unsaid(h).length, unsaid(h).join(' | ')));
+t('that rule catches the lines the pages had', ['<td>The crew days on their own house</td>', '<p>Crew days on their house.</p>', '<p>Crew days on the schedule, so you know if Thursday is a good day to walk the lot.</p>'].every((h) => unsaid(h).length === 1));
+
 /* ── the homeowner page ── */
 const codeLen = Number((/function genInviteCode\(\)\{const a=new Uint8Array\((\d+)\)/.exec(APP) || [])[1]);
 t('the invite code on the homeowner page is as long as a real one', codeLen > 0 && new RegExp('PB-X{' + codeLen + '}(?!X)').test(HO), 'real codes have ' + codeLen);
