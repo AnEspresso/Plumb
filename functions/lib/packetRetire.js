@@ -4,8 +4,10 @@
    it. These run with the Admin SDK, which the rules do not limit.
    A closed link gets the same fields the one-time retire-deleted-packets script writes, and nothing else: the crew page
    (app/p.html) and the rules (packetLive) already treat revoked or siteDeleted as gone. Idempotent, so safe to retry.
+   The homeowner's look-only link (homeownerLink.js) closes on the same events, through the same functions.
    Never logs a token. */
 'use strict';
+const homeownerLink = () => require('./homeownerLink');   // lazy: homeownerLink requires this file
 
 const WHY = 'deleted-house';
 /* #519: the house is kept read-only for 90 days, but its builder closed their account, so nobody could cancel its links */
@@ -36,8 +38,9 @@ function closeFields(now, why) {
 }
 
 async function closeHouseLinks(db, siteId, now, why) {
+  const ho = await homeownerLink().close(db, siteId, now, why || WHY);
   const snap = await db.collection('packets').where('siteId', '==', String(siteId)).get();
-  const out = { closed: 0, already: 0 };
+  const out = { closed: ho ? 1 : 0, already: 0 };
   for (const d of snap.docs) {
     const p = d.data() || {};
     if (alreadyClosed(p, now)) { out.already++; continue; }
@@ -50,15 +53,18 @@ async function closeHouseLinks(db, siteId, now, why) {
 /* #519: the house is being erased for good, so its (already closed) links go too: they carry the address, the notes and
    any gate code a builder put in them */
 async function eraseHouseLinks(db, siteId) {
+  await homeownerLink().erase(db, siteId);
   const snap = await db.collection('packets').where('siteId', '==', String(siteId)).get();
   for (const d of snap.docs) await d.ref.delete();
   return snap.docs.length;
 }
 
-/* sites/{siteId} written: null unless this write deleted the house */
+/* sites/{siteId} written: null unless this write deleted the house, or put a finished house back on the book after its
+   homeowner link had ended with it (that link stays ended) */
 async function onHouseWrite(db, siteId, before, after, now) {
-  if (!houseJustDeleted(before, after)) return null;
-  return closeHouseLinks(db, siteId, now);
+  if (houseJustDeleted(before, after)) return closeHouseLinks(db, siteId, now);
+  if (houseGone(after) || !homeownerLink().backOnBook(before, after, now)) return null;
+  return (await homeownerLink().close(db, siteId, now, 'finished')) ? { closed: 1, already: 0 } : null;
 }
 
 /* The people this write took off the house. members decides, as it does in the rules: a phone that is behind can save a
@@ -72,8 +78,9 @@ function membersRemoved(before, after) {
 }
 
 /* sites/{siteId} updated: null unless this write took someone off a house that is still there. The house is not deleted, so
-   siteDeleted stays off. The house is read again because a retried event can run after the person is back on it. */
-async function onMembersRemoved(db, siteId, before, after, now) {
+   siteDeleted stays off. The house is read again because a retried event can run after the person is back on it.
+   at: when the write was made (a homeowner link made after it is not closed by it). */
+async function onMembersRemoved(db, siteId, before, after, now, at) {
   if (!before || houseGone(after)) return null;
   const gone = membersRemoved(before, after);
   if (!gone.length) return null;
@@ -82,8 +89,9 @@ async function onMembersRemoved(db, siteId, before, after, now) {
   if (houseGone(cur)) return null;   /* deleted since: onHouseWrite closes every link */
   const still = gone.filter((u) => (cur.members || {})[u] == null);
   if (!still.length) return null;
+  const ho = await homeownerLink().onMembersRemoved(db, siteId, still, before, now, at || now);
   const snap = await db.collection('packets').where('siteId', '==', String(siteId)).get();
-  const out = { closed: 0, already: 0 };
+  const out = { closed: ho ? 1 : 0, already: 0 };
   for (const d of snap.docs) {
     const p = d.data() || {};
     if (!still.includes(p.createdBy)) continue;
@@ -105,4 +113,4 @@ async function onPacketCreated(db, ref, packet, now) {
   return 'closed';
 }
 
-module.exports = { WHY_LEFT, isTombstone, houseGone, houseJustDeleted, closeHouseLinks, eraseHouseLinks, onHouseWrite, membersRemoved, onMembersRemoved, onPacketCreated };
+module.exports = { WHY_LEFT, WHY_REMOVED, isTombstone, houseGone, houseJustDeleted, closeHouseLinks, eraseHouseLinks, onHouseWrite, membersRemoved, onMembersRemoved, onPacketCreated };

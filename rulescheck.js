@@ -3761,6 +3761,51 @@ async function main() {
     }
   }
 
+  /* ══════════ The homeowner's look-only link ══════════
+     The link opens photos and crew days with no sign-in, so whoever holds it has no login here. Approving stays signed in: the
+     same three writes the homeowner makes are refused to someone signed out, and to a session with no account. The link's own
+     record (homeownerLinks/{siteId}) is the server's alone. */
+  {
+    const h = 'liveHoLink';
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const sdb = ctx.firestore();
+      await setDoc(doc(sdb, `sites/${h}`), { mode: 'live', id: h, street: h, members: { [U.builder]: 'builder', [U.sub]: 'sub', [U.client]: 'client' },
+        memberUids: [U.builder, U.sub, U.client], meta: { hoCal: true, memberInfo: { [U.client]: { name: 'Ana Ruiz' }, [U.sub]: { name: 'Clearwater Plumbing', trade: 'plumb' } } }, updatedAt: 1 });
+      await setDoc(doc(sdb, `sites/${h}/consent/${U.client}`), { byUid: U.client, at: 1, agreed: true, textV: 'v1' });
+      await setDoc(doc(sdb, `sites/${h}/inv/inv_r1`), INV_DOC());
+      await setDoc(doc(sdb, `sites/${h}/sel/k1`), selDoc());
+      await setDoc(doc(sdb, `sites/${h}/selm/k1`), SELM_DOC({ selId: 'k1' }));
+      await setDoc(doc(sdb, `sites/${h}/co/c1`), { data: { id: 'c1', title: 'Add a window', amountC: 500000, kind: 'change', status: 'sent', rev: 1, no: 1,
+        sentBy: U.builder, sentAt: 1, sentName: 'Dean Walsh', sentRole: 'builder', verifiedRev: 1, verifiedTotal: 500000,
+        verifiedSentence: 'This adds $5,000.00 to your contract.' }, updatedAt: 1, updatedBy: 'devB', byUid: U.builder, at: 1, appV: '2.470.0' });
+      await setDoc(doc(sdb, `homeownerLinks/${h}`), { siteId: h, token: 'tkTEST', ref: 'rfTEST', key: 'kyTEST', builders: [U.builder], homeowners: [U.client], madeAt: 1, textedAt: 1 });
+    });
+    const APPROVALS = [
+      ['a selection', (d) => approveBatch(d, 'k1', { site: h })],
+      ['an invoice', (d) => setDoc(doc(d, `sites/${h}/inv/inv_r1`), Object.assign({
+        data: { status: 'approved', approvedAt: 1791130000000, approvedTotal: 18500, approvedBy: 'Ana Ruiz' }, updatedAt: 2, updatedBy: 'dev-client' }, A2S(U.client)), { merge: true })],
+      ['a change order', (d) => setDoc(doc(d, `sites/${h}/co/c1`), Object.assign({
+        data: { status: 'approved', decidedAt: serverTimestamp(), decidedBy: U.client, decidedRev: 1, decidedName: 'Ana Ruiz', decidedRole: 'client',
+          sentence: 'This adds $5,000.00 to your contract.' }, updatedAt: 2, updatedBy: 'devH' },
+        { byUid: U.client, at: serverTimestamp(), appV: '2.574.0', tappedAt: 1791400000000 }), { merge: true })],
+    ];
+    const noAccount = testEnv.authenticatedContext('anon-viewer', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+    for (const [what, go] of APPROVALS) {
+      await INV(`homeowner link: signed-out viewers cannot approve (${what})`, go(db.unauth), false);
+      await INV(`homeowner link: signed-out viewers cannot approve (${what}, a session with no account)`, go(noAccount), false);
+    }
+    await INV('homeowner link: signed-out viewers cannot approve (a selection with no proof beside it)', updateDoc(doc(db.unauth, `sites/${h}/sel/k1`), { 'data.approved': true, updatedAt: 2 }), false);
+    /* the same writes, signed in as the homeowner, go through: so it is the missing sign-in that refused them */
+    for (const [what, go] of APPROVALS) await INV(`homeowner link: the signed-in homeowner still approves (${what})`, go(db.client), true);
+    const lk = (d) => doc(d, `homeownerLinks/${h}`);
+    for (const [w, d] of [['the owner', db.builder], ['the crew', db.sub], ['the homeowner', db.client], ['a stranger', db.stranger], ['someone signed out', db.unauth]]) {
+      await INV(`homeowner link: ${w} DENIED reading the link record`, getDoc(lk(d)), false);
+      await INV(`homeowner link: ${w} DENIED looking for link records`, getDocs(collection(d, 'homeownerLinks')), false);
+      await INV(`homeowner link: ${w} DENIED changing the link record`, updateDoc(lk(d), { textedAt: 2 }), false);
+      await INV(`homeowner link: ${w} DENIED making a link record`, setDoc(doc(d, 'homeownerLinks/liveA'), { token: 'x' }), false);
+    }
+  }
+
   /* ---------- report ---------- */
   await testEnv.cleanup();
   const bad = results.filter(r => !r.ok);

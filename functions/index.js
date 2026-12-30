@@ -739,7 +739,7 @@ exports.closeLinksOnHouseDelete = onDocumentWritten({ document: 'sites/{siteId}'
 exports.closeLinksOnMemberRemoved = onDocumentUpdated({ document: 'sites/{siteId}', retry: true }, async (event) => {
   const siteId = event.params.siteId;
   try {
-    const r = await packetRetire.onMembersRemoved(db, siteId, event.data.before.data() || null, event.data.after.data() || null, Date.now());
+    const r = await packetRetire.onMembersRemoved(db, siteId, event.data.before.data() || null, event.data.after.data() || null, Date.now(), Date.parse(event.time) || 0);
     if (r) console.log(JSON.stringify({ severity: 'INFO', message: 'closeLinksOnMemberRemoved', siteId, closed: r.closed, already: r.already }));
   } catch (e) { logError('closeLinksOnMemberRemoved', e, { siteId }); throw e; }
 });
@@ -772,6 +772,34 @@ exports.closeLinkOnDeletedHouse = onDocumentCreated({ document: 'packets/{token}
     const r = await packetRetire.onPacketCreated(db, event.data.ref, p, Date.now());
     if (r === 'closed') console.log(JSON.stringify({ severity: 'INFO', message: 'closeLinkOnDeletedHouse', siteId }));
   } catch (e) { logError('closeLinkOnDeletedHouse', e, { siteId }); throw e; }
+});
+/* The homeowner's look-only link (Peter, 12/29/2026; lib/homeownerLink.js): one per house, off until a builder who may invite
+   the homeowner turns it on. Nothing in the app shows it yet.
+   homeownerLinkSet: signed in. {siteId, action: 'text' | 'new' | 'off' | 'status'}. */
+const homeownerLink = require('./lib/homeownerLink');
+exports.homeownerLinkSet = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  const user = await requireUser(req, res); if (!user) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json({ result: await homeownerLink.setLink(db, user, body(req).siteId, body(req).action, Date.now()) }); }
+  catch (e) { logError('homeownerLinkSet', e); res.status(500).json({ error: 'not saved' }); }
+});
+/* No sign-in: the link is the permission. It comes in the body, so no request log holds it. Every link that does not open gets
+   the same answer, whatever the reason. */
+exports.homeownerLinkOpen = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
+  res.set('Cache-Control', 'no-store');
+  try {
+    const page = await homeownerLink.open(db, body(req).t, Date.now(), FN_BASE() + '/homeownerLinkPhoto');
+    res.json({ result: page ? Object.assign({ ok: true }, page) : { ok: false } });
+  } catch (e) { logError('homeownerLinkOpen', e); res.status(500).json({ error: 'not opened' }); }
+});
+/* One photo from the page above. The address is signed, ends by itself and ends with the link. */
+exports.homeownerLinkPhoto = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  try { await homeownerLink.servePhoto(db, admin.storage().bucket(process.env.PLUMB_BUCKET || 'plumb-467a0.firebasestorage.app'), req, res, Date.now()); }
+  catch (e) { logError('homeownerLinkPhoto', e); if (res.headersSent) res.destroy(); else res.status(500).send(''); }
 });
 exports.moneyOpened = onRequest(async (req, res) => {
   if (cors(req, res)) return;
