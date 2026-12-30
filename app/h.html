@@ -38,7 +38,7 @@ summary.btn::-webkit-details-marker{display:none}
 (function(){
 var API="https://us-central1-plumb-467a0.cloudfunctions.net/homeownerLinkOpen";
 /* Agency words go here. A line still in brackets is never shown. */
-var QUIET_LINE="[AGENCY: quiet builder line for the homeowner link page]";
+var QUIET_LINE="Your builder shares this house with you through SitePlumb.";
 var STEP=20,SAVED_FOR=30*864e5,FRESH_FOR=14*6e4;
 var TOKEN="",page=null,offline=false,busy=false,turn=0,openedAt=0,shown=STEP,again={},early=0;
 function $(i){return document.getElementById(i);}
@@ -138,7 +138,7 @@ function paint(){
   if(offline)h+='<div class="sub note" id="hoOffline" role="status">Offline copy \u00b7 saved on this phone</div>';
   if(g.street||g.builder)h+='<div class="card">'+(g.street?'<div class="hero-n">'+esc(g.street)+"</div>":"")+(g.builder?'<div class="hero-l">'+esc(g.builder)+"</div>":"")+"</div>";
   h+='<a class="btn btn-primary btn-block" id="hoApprove" href="./">Sign in to approve</a>'
-    +'<p class="sub note" id="hoJoin">Not joined yet? Contact your builder and ask for an invite.</p>';
+    +'<p class="sub note" id="hoJoin">No sign-in yet? Ask your builder for an invite.</p>';
   if(g.crewDays.length){
     var next=g.crewDays.filter(function(c){return c.end>=now;}),past=g.crewDays.filter(function(c){return c.end<now;});
     h+=H("Crew days")+(next.length?rows(next):"")+(past.length?'<details><summary class="btn btn-quiet btn-block">Earlier crew days</summary>'+rows(past)+"</details>":"");

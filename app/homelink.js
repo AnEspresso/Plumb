@@ -75,7 +75,7 @@ async function run(opts){
   t('the page shows the builder, the street, the photo with its day and the crew days by trade',/Walt Brenner/.test(p.text())&&/14 Birch Hollow Rd/.test(p.text())&&p.imgs().length===1&&p.text().includes(say(iso(-1)))&&/Framing/.test(p.text()),p.text());
   t('anything else the server might send is left out of the page and the phone',has&&!/41,200|Hendersons|4417|555-0187|Jane Howe|Ace Plumbing|Leak behind|Handy Hank|under the mat/.test(all),all.slice(-300));
   t('the page asks one address, once, with the token in the body and nowhere else',p.asked.length===1&&p.asked[0].u===FN+'homeownerLinkOpen'&&p.asked[0].method==='POST'&&p.asked[0].body===JSON.stringify({data:{t:TOKEN}})&&p.asked[0].headers.indexOf(TOKEN)<0,JSON.stringify(p.asked));
-  t('the quiet builder line stays off the page until it has words',has&&!/AGENCY|\[|\]/.test(p.text()),p.text().slice(-120));
+  t('the page shows the quiet builder line',has&&p.text().includes('Your builder shares this house with you through SitePlumb.')&&!/AGENCY|\[|\]/.test(p.text()),p.text().slice(-120));
   t('nothing was thrown',p.errs.length===0,p.errs.join(' | '));
   p.close();
 
@@ -107,7 +107,7 @@ async function run(opts){
   const controls=[...p.d.querySelectorAll('#body a,#body button,#body summary')].map(e=>e.textContent.trim()).join(' | ');
   t('nothing on the page joins, approves or takes typing without signing in',has&&p.d.querySelectorAll('input,textarea,select,form').length===0&&controls==='Sign in to approve | Earlier crew days | Terms | Privacy',controls);
   t('no link on the page carries the token or an invite',has&&[...p.d.querySelectorAll('a')].every(a=>a.href.indexOf(TOKEN)<0&&!/invite=/.test(a.href)));
-  t('someone who has not joined is told to contact the builder for an invite',!!p.q('#hoJoin')&&/Not joined yet\? Contact your builder and ask for an invite\./.test(p.q('#hoJoin').textContent),p.text());
+  t('someone who has not joined is told to ask the builder for an invite',!!p.q('#hoJoin')&&/No sign-in yet\? Ask your builder for an invite\./.test(p.q('#hoJoin').textContent),p.text());
   t('the page has no phone number and no call or text button',has&&!/tel:|sms:|\d{3}[-. )]+\d{3}[-. ]\d{4}/.test(p.q('#body').innerHTML));
   t('the page loads nothing from Firebase and cannot reach Firestore',has&&!/firebase|firestore|gstatic/i.test(HTML.replace(/\/\*[\s\S]*?\*\//g,'')));
   p.close();
