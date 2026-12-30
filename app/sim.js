@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.766.0 - The first screens after sign in wait while a form is open';
+const SIM_VERSION='2.767.0 - Turn on crew days for a homeowner on the Homeowner card';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -245,9 +245,12 @@ t('re-arm consumed', $("Sync._reArmed['gateE']")===true);
 $("__g.errCbs['items']({code:'permission-denied'});true");
 t('gen-2 denial trips trapError', $("devErrors().length")>0&&$("devErrors()[0].m").includes('Cloud read blocked (site records)'));
 // (7) role scoping preserved through the gate path
-$("localStorage.removeItem('plumb.errors');Sync._permToasted=false;__g.attached=[];state.session={role:'client',auth:{uid:'uC'}};state.projects.push({id:'gateF',members:{uC:'client'},items:[],selections:[],logs:[],payments:[]});Sync.db=__mkdb(0);Sync._subSite('gateF');true");
+$("localStorage.removeItem('plumb.errors');Sync._permToasted=false;__g.attached=[];state.session={role:'client',auth:{uid:'uC'}};state.projects.push({id:'gateF',hoCal:true,members:{uC:'client'},items:[],selections:[],logs:[],payments:[]});Sync.db=__mkdb(0);Sync._subSite('gateF');true");
 await new Promise(r=>setTimeout(r,60));
 t('client attaches only its eight colls (2.527.0: bkho, not bk)', $("__g.attached.join()")==='items,bkho,sel,logs,pmts,inv,selm,docs');
+$("__g.attached=[];Sync._listening={};delete state.projects.find(p=>p.id==='gateF').hoCal;Sync._subSite('gateF');true");
+await new Promise(r=>setTimeout(r,60));
+t('client on a house with crew days off attaches the same colls without bkho', $("__g.attached.join()")==='items,sel,logs,pmts,inv,selm,docs',$("__g.attached.join()"));
 // teardown
 $("state.projects=state.projects.filter(p=>p.id!=='gateF');state.session=null;Sync.mode=null;Sync.db=null;Sync._listening={};Sync._collGen={};Sync._reArmed={};Sync._gateDelays=null;Sync._reArmDelay=null;delete window.__g;delete window.__mkdb;true");
 
@@ -1632,7 +1635,15 @@ t('Share an idea sits beside Raise a concern', CH.includes('Raise a concern')&&C
 // 2.349 · Ink 1-7
 t('demo bar chip says Crew', (D.querySelector('.exc-roles button[data-r="subs"]')||{}).textContent==='Crew');
 t('search placeholder is crews', $("document.getElementById('subSearch').placeholder")==='Search crews…');
-t('client calendar is not gated on hoCal', $("String(calVisibleBookings).indexOf('hoCal')")<0);
+{ /* crew days are the builder's choice for each house: the Schedule button, the next crew day and the schedule all follow it */
+  const p2="state.projects.find(function(x){return x.id==='p2';})",was=$(p2+'.hoCal');
+  const see=v=>{$(p2+'.hoCal='+v+';true');const h=clientHTML('p2','home'),n=$('calVisibleBookings().length');$("document.getElementById('calview').classList.remove('show');openClientCal();true");
+    const open=$("document.getElementById('calview').classList.contains('show')");$("document.getElementById('calview').classList.remove('show');_clientCalPeek=false;calSiteFilter='all';true");
+    return [h.indexOf('openClientCal()')>=0,/Plumbing \u00b7 \w{3}, \w{3} \d/.test(h),n>0,open].join();};
+  const NO='false,false,false,false',YES='true,true,true,true',seen=[see('false'),see('true'),see('false'),see('undefined')];
+  t('homeowner schedule follows the house setting: off, on, off, and off until the builder chooses',seen.join(' | ')===[NO,YES,NO,NO].join(' | '),seen.join(' | '));
+  t('the example houses start with crew days on',was===true&&$("sampleState().projects.every(function(p){return p.hoCal===true;})")===true,String(was));
+  $(p2+'.hoCal=true;true');}
 t('crew packet is a House door', $("String(openSubPacket).indexOf(\"subTab='packet'\")")>=0);
 t('McCarver shows results or nothing found', $("String(webCompanyPick).indexOf('Nothing found')")>=0&&$("String(webCompanyPick).indexOf('list.length===1')")<0);
 t('money copy dropped spoken for', $("String(renderBudget).indexOf('spoken for')")<0);
@@ -2230,7 +2241,7 @@ t('crew bookings filter on the stamped name, not the session name', (function(){
     }finally{state.session=keepS;}
   })()`);
 })());
-t('the crew bookings listener uses crewBkName', SRC.split('_attachColls(sid){')[1].slice(0,900).indexOf('crewBkName(p0)')>=0&&SRC.split('_attachColls(sid){')[1].slice(0,900).indexOf("state.session&&state.session.name)||'';")<0);
+t('the crew bookings listener uses crewBkName', $("String(Sync._attachColls)").indexOf('crewBkName(p0)')>=0&&$("String(Sync._attachColls)").indexOf("state.session&&state.session.name)||'';")<0);
 t('saving one house does not upload the book', SRC.split('function queueSync')[1].slice(0,1200).indexOf('_syncDirty')>=0&&SRC.split('function queueSync')[1].slice(0,1200).indexOf('_pushOne')>=0);
 t('homeowner hat survives sign out', SRC.indexOf('function laSaveHat')>=0&&SRC.indexOf("localStorage.getItem('plumb.hats')")>=0&&SRC.split('function liveSignOut')[1].slice(0,700).indexOf('plumb.hats')<0);
 t('joined invites are stamped back onto the house', SRC.indexOf('function backfillJoinedInvites')>=0&&SRC.split('function backfillMemberships')[1].slice(0,500).indexOf('backfillJoinedInvites')>=0);
@@ -4732,7 +4743,7 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
     +"var rows=function(){return document.querySelectorAll('#hoBody .day-row').length;};"
     +"state.projects=cl(11);openHoAccess();o.hoMany=box();o.hoManyRows=rows();"
     +"var hs=document.getElementById('hoSearch');hs.value='birchwood';renderHoAccess();o.hoTyped=rows();"
-    +"hs.value='nomatchhere';renderHoAccess();o.hoNone=rows();hs.value='';renderHoAccess();o.hoCleared=rows();closeHoAccess();"
+    +"hs.value='nomatchhere';renderHoAccess();o.hoNone=rows();o.hoNoneText=document.getElementById('hoBody').textContent;hs.value='';renderHoAccess();o.hoCleared=rows();closeHoAccess();"
     +"state.projects=cl(10);openHoAccess();o.hoTen=box();closeHoAccess();"
     +"state.projects=cl(11);openHoAccess();closeHoAccess();state.projects=cl(5);openHoAccess();o.hoFew=box();closeHoAccess();"
     +"state.projects=keepP;"
@@ -4758,8 +4769,8 @@ t('day sheet uses rows (2.554.0: the builder card has one tap; Text this link mo
     +"}catch(e){o.err=String(e&&e.message||e);}"
     +"state.projects=keepP;state.session=keepSess;return JSON.stringify(o);})()"));
    t('2.563.0 no error playing the three sheets',!H3.err,H3.err);
-   t('2.563.0 Homeowner calendars: with more than 10 houses Type an address or name is on screen (no hide class, not display:none) and lists every house',H3.hoMany.shown===true&&H3.hoMany.hide===false&&H3.hoManyRows===12,JSON.stringify(H3.hoMany)+' rows '+H3.hoManyRows);
-   t('2.563.0 Homeowner calendars: typing narrows the list (All houses row stays), a miss leaves only that row, clearing brings every house back',H3.hoTyped===2&&H3.hoNone===1&&H3.hoCleared===12,JSON.stringify({t:H3.hoTyped,n:H3.hoNone,c:H3.hoCleared}));
+   t('2.563.0 Homeowner calendars: with more than 10 houses Type an address or name is on screen (no hide class, not display:none) and lists every house',H3.hoMany.shown===true&&H3.hoMany.hide===false&&H3.hoManyRows===11,JSON.stringify(H3.hoMany)+' rows '+H3.hoManyRows);
+   t('2.563.0 Homeowner calendars: typing narrows the list, a miss says No houses match, clearing brings every house back',H3.hoTyped===1&&H3.hoNone===0&&H3.hoNoneText==='No houses match.'&&H3.hoCleared===11,JSON.stringify({t:H3.hoTyped,n:H3.hoNone,m:H3.hoNoneText,c:H3.hoCleared}));
    t('2.563.0 Homeowner calendars: with 10 or fewer houses the box stays hidden, even after a longer list was open before',H3.hoTen.hide===true&&H3.hoTen.shown===false&&H3.hoFew.hide===true&&H3.hoFew.shown===false,JSON.stringify({ten:H3.hoTen,few:H3.hoFew}));
    t('2.563.0 Errors badge: with errors it is on screen and carries the count (opening the panel and a new error both set it)',H3.errTwo.shown===true&&H3.errTwo.hide===false&&H3.errTwo.text==='2'&&H3.errTrap.shown===true&&H3.errTrap.text==='1',JSON.stringify({two:H3.errTwo,trap:H3.errTrap}));
    t('2.563.0 Errors badge: with zero errors it stays hidden and holds no 0',H3.errZero.shown===false&&H3.errZero.hide===true&&H3.errZero.text===''&&H3.errBack0.shown===false&&H3.errBack0.hide===true&&H3.errBack0.text==='',JSON.stringify({zero:H3.errZero,back:H3.errBack0}));
@@ -8808,7 +8819,7 @@ await (async function(){
   const sr5=J("(function(){var d=__F.srv.b3.colls.docs||{};return [!!d['site-access'],!!d['site-team']];})()");
   t('2.526.0: emptying both cards deletes both records',sr5[0]===false&&sr5[1]===false,JSON.stringify(sr5));
   /* ════ 2.527.0 · privacy: a note or a daily log reaches a crew or the homeowner only when it is shared with them,
-     and the homeowner's phone gets a copy of each booking with who, trade, days and status (never the crew's packet link) ════ */
+     and the homeowner's phone gets a copy of each booking with the trade, days and status (never the crew's name or packet link) ════ */
   const pv0=J(`(function(){var p=state.projects.find(function(x){return x.id==='b3';});var now=Date.now();
     p.subs=p.subs||[];if(!p.subs.some(function(s){return s&&s.name==='Timberline Framing';}))p.subs.push({id:'tf27',name:'Timberline Framing',specialty:'framing'});
     var tf=p.subs.find(function(s){return s&&s.name==='Timberline Framing';});var tr=tf.specialty,tl=specLabel(tr);
@@ -8829,8 +8840,8 @@ await (async function(){
     JSON.stringify(pv1.a)==='["ho"]'&&Array.isArray(pv1.b)&&pv1.b.indexOf(CT)>=0&&pv1.b.indexOf('ho')<0&&JSON.stringify(pv1.c)==='[]'&&Array.isArray(pv1.d)&&pv1.d.indexOf(CT)>=0&&pv1.d.indexOf('ho')<0,JSON.stringify(pv1).slice(0,400));
   t('2.527.0 the builder tags each daily log: shared → homeowner, pinned → that crew, the rest → nobody',
     JSON.stringify(pv1.la)==='["ho"]'&&JSON.stringify(pv1.lb)===JSON.stringify([CT])&&JSON.stringify(pv1.lc)==='[]',JSON.stringify([pv1.la,pv1.lb,pv1.lc]));
-  t('2.527.0 the schedule copy carries who, trade, days and status only; the booking keeps the packet link',
-    !!pv1.ho&&Object.keys(pv1.ho).every(function(k){return pv1.keys.indexOf(k)>=0;})&&pv1.ho.subName==='Timberline Framing'&&pv1.ho.status==='confirmed'&&!('pkToken' in pv1.ho)&&!('note' in pv1.ho)&&!('q' in pv1.ho)&&pv1.bk==='pk27SECRET',JSON.stringify(pv1.ho));
+  t('2.527.0 the schedule copy carries trade, days and status only, never the crew\'s name; the booking keeps the packet link',
+    !!pv1.ho&&Object.keys(pv1.ho).every(function(k){return pv1.keys.indexOf(k)>=0;})&&!('subName' in pv1.ho)&&pv1.ho.trade===pv0.tr&&pv1.ho.status==='confirmed'&&!('pkToken' in pv1.ho)&&!('note' in pv1.ho)&&!('q' in pv1.ho)&&pv1.bk==='pk27SECRET',JSON.stringify(pv1.ho));
   await phone('uH',HO3,'devH27');
   const pv2=J(`(function(){var p=state.projects.find(function(x){return x.id==='b3';})||{};var ids=(p.items||[]).map(function(i){return i.id;});var ds=(p.logs||[]).map(function(l){return l.date;});
     var b=(p.bookings||[]).find(function(x){return x.id==='bk27';})||null;
@@ -8839,7 +8850,7 @@ await (async function(){
       lis:__F.L.filter(function(l){return !l.dead&&l.sid==='b3';}).map(function(l){return l.sub;}).sort(),
       wh:(__F.wheres||[]).filter(function(x){return x.sid==='b3'&&x.f==='data.see';}).map(function(x){return x.sub+' '+x.op+' '+x.v;}),w:__F.writes.length};})()`);
   t('2.527.0 homeowner phone: the shared note and log only (not the crew\'s, the pinned or the team-only ones)',pv2.a&&!pv2.b&&!pv2.c&&!pv2.d&&pv2.la&&!pv2.lb&&!pv2.lc,JSON.stringify(pv2).slice(0,300));
-  t('2.527.0 homeowner phone: the schedule copy, never the packet link, the note or the questions',!!pv2.bk&&pv2.bk.subName==='Timberline Framing'&&!pv2.leak,JSON.stringify(pv2.bk));
+  t('2.527.0 homeowner phone: the schedule copy, never the crew\'s name, the packet link, the note or the questions',!!pv2.bk&&!('subName' in pv2.bk)&&pv2.bk.trade===pv0.tr&&!pv2.leak,JSON.stringify(pv2.bk));
   t('2.527.0 homeowner phone listens to bkho, not bk, and asks for its tag on notes and logs',pv2.lis.indexOf('bkho')>=0&&pv2.lis.indexOf('bk')<0&&pv2.wh.indexOf('items array-contains ho')>=0&&pv2.wh.indexOf('logs array-contains ho')>=0,JSON.stringify([pv2.lis,pv2.wh]));
   t('2.527.0 homeowner phone writes nothing on connect',pv2.w===0,pv2.w);
   t('2.527.0 the homeowner\'s own note (#15) carries their tag',(function(){var r=J("(function(){var r=(__F.srv.b3.colls.items||{})['99301'];return r&&r.data&&r.data.see;})()");return Array.isArray(r)&&r.indexOf('ho')>=0;})());
@@ -8961,7 +8972,7 @@ await (async function(){
        on a phone's first open, after an account switch, and on every builder phone each time another phone changed a booking.
        The real shape (read from plumb-467a0 on 12/5, 509 Beaumont Park and 288 Calderwood Ln): members = owner builder,
        project manager builder (memberInfo rpRole 'pm'), homeowner, crew. bk = {by, note, pkSent, pkStamp, pkToken, t, id,
-       subName, trade, start, end, status}; bkho = only id, subName, trade, start, end, status, the same values and types
+       subName, trade, start, end, status}; bkho = only id, trade, start, end, status (and the crew's name until 12/29), the same values and types
        (strings, integer dates), in the server's own field order. Every write is counted. */
     S('2.561.0 PM phone homeowner-bookings re-save');
     const BKI={uB:{name:'You',rpRole:'owner'},uP:{name:'Pat',rpRole:'pm'},uS:{name:'Timberline Framing'}};
@@ -8979,11 +8990,11 @@ await (async function(){
     await syncQuiet(`__F.phone('uB',${JSON.stringify(B)},'devBkOwn1');setSync('synced');true`);
     $2(`(function(){var ho=${SRVHO};['pk1','pk2','pk3'].forEach(function(id){var c=__F.srv[id].colls.bkho={};
       Object.keys(__F.srv[id].colls.bk||{}).forEach(function(k){c[k]={data:ho(__F.srv[id].colls.bk[k].data),updatedAt:1796383196151,updatedBy:'dev_owner1',updatedByUid:'uB'};});});return true;})()`);
-    const shape=J(`(function(){var s=__F.srv.pk1,b=s.colls.bk,h=s.colls.bkho,k=Object.keys(b)[0];return {bk:['by','note','pkSent','pkStamp','pkToken','t'].concat(BKHO_KEYS).every(function(x){return x in b[k].data;}),ho:Object.keys(h[k].data).join(),hoWant:Object.keys(bkHoRow(b[k].data)).reverse().join(),six:Object.keys(h[k].data).length===6,
+    const shape=J(`(function(){var s=__F.srv.pk1,b=s.colls.bk,h=s.colls.bkho,k=Object.keys(b)[0];return {bk:['by','note','pkSent','pkStamp','pkToken','t'].concat(BKHO_KEYS).every(function(x){return x in b[k].data;}),ho:Object.keys(h[k].data).join(),hoWant:Object.keys(bkHoRow(b[k].data)).reverse().join(),five:Object.keys(h[k].data).length===5,
       same:JSON.stringify(bkHoRow(b[k].data))===JSON.stringify(bkHoRow(h[k].data)),order:JSON.stringify(h[k].data)!==JSON.stringify(bkHoRow(b[k].data)),
       pm:(s.doc.members||{}).uP+'/'+(((s.doc.meta||{}).memberInfo||{}).uP||{}).rpRole,n:['pk1','pk2','pk3'].map(function(x){return Object.keys(__F.srv[x].colls.bkho).length;})};})()`);
-    t('2.561.0 setup: the real shape: bk carries the crew details, bkho only the six calendar keys with the same values in the server\'s own order, the PM is a builder with rpRole pm',
-      shape.bk&&shape.six&&shape.ho===shape.hoWant&&shape.same&&shape.order&&shape.pm==='builder/pm'&&JSON.stringify(shape.n)===JSON.stringify(nbk),JSON.stringify([shape,nbk]));
+    t('2.561.0 setup: the real shape: bk carries the crew details, bkho only the five calendar keys with the same values in the server\'s own order, the PM is a builder with rpRole pm',
+      shape.bk&&shape.five&&shape.ho===shape.hoWant&&shape.same&&shape.order&&shape.pm==='builder/pm'&&JSON.stringify(shape.n)===JSON.stringify(nbk),JSON.stringify([shape,nbk]));
     /* 1 · a fresh PM phone opens (a new phone, a reinstall or an account switch): the server already holds every copy */
     const k1=await syncQuiet(`__F.phone('uP',${JSON.stringify(PM)},'devPmBk1');setSync('synced');true`);
     const w1=bkW();
@@ -12075,13 +12086,13 @@ await (async function(){
   /* ── 5 · the lever: no save or delete in Sync._pushOne is a plain write Firestore could queue ── */
   await run('every write',async()=>{
     seedMoney();await phone('deanW');
-    $7(`(function(){var p=${P7};p.items[0].cap='new text';p.schedule.framing={start:${TS+DAY},end:${TS+5*DAY}};p.contractC=46000000;p.costs[0].payee='Acme';p.selections.find(function(x){return x.id===30;}).item='Levers';
+    $7(`(function(){var p=${P7};p.hoCal=true;p.items[0].cap='new text';p.schedule.framing={start:${TS+DAY},end:${TS+5*DAY}};p.contractC=46000000;p.costs[0].payee='Acme';p.selections.find(function(x){return x.id===30;}).item='Levers';
       p.selections.find(function(x){return x.id===30;}).price=525;p.selections.find(function(x){return x.id===31;}).cost=710;p.invoices[0].title='Deposit';p.draws[0].amountC=2100000;p.bookings[0].end=${BKD('2031-05-03')};
       Data.saveLog('2031-03-04','Framing crew on site');persist();return true;})()`);await sleep(900);await settle();await push();
     $7(`(function(){var p=${P7};p.selections=[];p.invoices=[];p.draws=[];p.bookings=[];p.costs=[];persist();return true;})()`);await sleep(900);await settle();await push();
     const W=J('__F.writes')||[],subs=k=>[...new Set(W.filter(x=>x.kind===k).map(x=>x.path.split('/')[1]))].sort().join();
     t('S2 lever: every save and every delete a push makes, of every kind of record, is made inside a transaction',W.length>0&&W.every(x=>x.tx===true)&&subs('del')==='bk,bkho,costs,draws,inv,sel,selm,selmPriv'
-      &&['bk','costs','docs','draws','h7','inv','items','logs','sel','selm','selmPriv'].every(x=>subs('set').split(',').indexOf(x)>=0),JSON.stringify({plain:W.filter(x=>!x.tx).map(x=>x.kind+' '+x.path),set:subs('set'),del:subs('del')}));
+      &&['bk','bkho','costs','docs','draws','h7','inv','items','logs','sel','selm','selmPriv'].every(x=>subs('set').split(',').indexOf(x)>=0),JSON.stringify({plain:W.filter(x=>!x.tx).map(x=>x.kind+' '+x.path),set:subs('set'),del:subs('del')}));
   });
   const po=$7('String(Sync._pushOne)');
   t('S2 lever: Sync._pushOne makes no write of its own: every save and delete goes through Sync._txSave (a sent invoice through _invMergeWrite, a payment through _pmtPush)',
@@ -12848,9 +12859,9 @@ await (async function(){
 
   /* ── source levers ── */
   const fbDel=(SRC.match(/fbDelete\(\)/g)||[]).length,fvDel=(SRC.match(/FieldValue\.delete\(\)/g)||[]).length;
-  /* 2.584.0 (K2): the eighth fbDelete() is the cents twin of a blank cost amount (a costs merge write), on purpose */
-  t('source: field deletes are written only by the known paths (the house clear path, members leaving, the legacy blob and lists, selection money keys, the Getting in record, change orders, the push token, a blank cost amount\'s cents twin); a new per-field delete fails here',
-    fbDel===8&&fvDel===3&&/const hGone=delta\?houseGonePaths\(/.test(SRC),'fbDelete() x'+fbDel+', FieldValue.delete() x'+fvDel);
+  /* 2.584.0 (K2): the eighth fbDelete() is the cents twin of a blank cost amount (a costs merge write), on purpose. 12/29: the ninth is the crew's name in the homeowner's copy of a booking (a bkho merge write) */
+  t('source: field deletes are written only by the known paths (the house clear path, members leaving, the legacy blob and lists, selection money keys, the Getting in record, change orders, the push token, a blank cost amount\'s cents twin, the crew name in the homeowner\'s copy of a booking); a new per-field delete fails here',
+    fbDel===9&&fvDel===3&&/const hGone=delta\?houseGonePaths\(/.test(SRC),'fbDelete() x'+fbDel+', FieldValue.delete() x'+fvDel);
   const blanks=(SRC.match(/\bp\.[A-Za-z_$][\w$]*(?:\[[^\]=]+\])*\s*=\s*(?:''|""|null|undefined)\s*[;,)}]/g)||[]);
   t('source: no house field is "cleared" by writing an empty string, null or undefined (only p.doneAt=null, the 2.516.0 explicit off for Finished)',JSON.stringify(blanks)==='["p.doneAt=null;"]',JSON.stringify(blanks));
   const dels=[...new Set((SRC.match(/delete p\.[A-Za-z_$][\w$]*/g)||[]).map(x=>x.slice(9)))].sort();
@@ -15870,8 +15881,8 @@ await (async function(){
       w5:[{start:true,end:[1],note:5,status:'waiting'},{start:null,end:null,note:'',status:'pending'}],
       w6:[{start:'2031-03-12',end:'2031-03-13'},{}],
       n1:[{},{}],n2:[{},{}],n3:[{status:'confirmed'},{status:'confirmed'}]};
-    const IDS=Object.keys(ODD),HOK=['id','subName','trade','start','end','status'],HOME=Object.assign({},HO);
-    const house=()=>{const sv=answered(),c=sv.srv.h1.colls;c.bk={};c.bkho={};const doc=d=>({data:d,updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uDean'});
+    const IDS=Object.keys(ODD),HOK=['id','trade','start','end','status'],HOME=Object.assign({},HO);
+    const house=()=>{const sv=answered(),c=sv.srv.h1.colls;sv.srv.h1.doc.meta.hoCal=true;c.bk={};c.bkho={};const doc=d=>({data:d,updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uDean'});
       IDS.forEach(k=>{const b=Object.assign({id:k,subName:CREW,trade:'plumb',t:T0,by:'Dean'},RAW,ODD[k][0]);c.bk[k]=doc(b);c.bkho[k]=doc(HOK.reduce((o,x)=>(o[x]=b[x],o),{}));});return sv;};
     const held=(ph,ho)=>IDS.filter(k=>{const b=ph.J(`state.projects[0].bookings.filter(function(x){return x.id==='${k}';})`),want=Object.assign({},RAW,ODD[k][1]);
       return !(b.length===1&&(ho?['start','end','status']:Object.keys(want)).every(f=>(b[0][f]===undefined?null:b[0][f])===want[f]));});
@@ -17067,7 +17078,8 @@ await (async function(){
   const fresh=async(people)=>{reset();$("state.projects.find(function(x){return x.id==='p1';}).invites=[];window.__sh=[];window.__sms=[];true");
     if(people)$("openPeopleMode('homeowner')");$("inviteHomeownerFor('p1')");await wait(60);};
   const textBtn=()=>[].slice.call(el('infoBody').querySelectorAll('button')).find(b=>b.textContent.trim()==='Text the invite');
-  const want=()=>'Walt Brenner invited you to 14 Birch Hollow Rd. See photos, dates and choices:\n'+$("plumbInviteLink('"+code()+"')");
+  const want=see=>'Walt Brenner invited you to 14 Birch Hollow Rd. See '+(see||'photos, dates and choices')+':\n'+$("plumbInviteLink('"+code()+"')");
+  $("state.projects.find(function(x){return x.id==='p1';}).hoCal=true;true");
 
   await fresh(false);
   const main=[].slice.call(el('infoBody').querySelectorAll('button.btn-primary')).map(b=>b.textContent.trim());
@@ -17091,6 +17103,11 @@ await (async function(){
   $("navigator.share=undefined;isCoarseMobile=function(){return false;};window.__sms=[];true");
   if(textBtn())textBtn().click();await wait(20);
   t('on a computer the whole text is shown to copy, text or email',shown('infoScrim')&&!!el('invMsgText')&&el('invMsgText').value===want()&&$('window.__sms.length')===0,el('infoTitle').textContent);
+
+  /* the text promises dates only on a house that shares crew days */
+  for(const off of ['false','undefined']){$("state.projects.find(function(x){return x.id==='p1';}).hoCal="+off+";true");
+    await fresh(false);if(textBtn())textBtn().click();await wait(20);
+    t('crew days '+(off==='false'?'off':'never chosen')+': the invite text leaves out dates',!!el('invMsgText')&&el('invMsgText').value===want('photos and choices'),el('invMsgText')&&el('invMsgText').value);}
 
   /* a crew code keeps its own words, and no longer points at Live either */
   reset();$("var q=state.projects.find(function(x){return x.id==='p1';});q.invites=[{code:'PB-CREWTEXT23',role:'sub',name:'Ace',status:'open'}];true");
@@ -17525,6 +17542,157 @@ await (async function(){
   const hits=glossaryHits();
   t('the app and website pages hold none of them',hits.length===0,hits.slice(0,5).map(x=>x.file+':'+x.line+' '+x.word).join(' | '));
   t('no page threw',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
+})();
+
+/* ════ Crew days: the homeowner's schedule follows the house setting ════
+   The builder decides for each house (hoCal, the Show crew days switch on the house's Homeowner card). Two phones on one fake
+   server: only On puts copies of the bookings there, the homeowner's phone shows and keeps them only while it is On, and a copy
+   carries the trade, never the crew's name. Every probe catches its own error, so an older app fails checks here, not the sim. */
+S('homeowner schedule setting on two phones');
+await (async function(){
+  const w=await boot();const $=c=>w.$eval(c);const D=w.document;
+  const J=c=>{try{return JSON.parse($("JSON.stringify((function(){try{return "+c+";}catch(e){return {err:String(e&&e.message)};}})())"));}catch(e){return {err:String(e&&e.message)};}};
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  w.localStorage.setItem('plumb.mode','real');
+  $(require(path.join(__dirname,'../scripts/netfake.cjs')));
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>!!w.__F.net});
+  $("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
+  const settle=async()=>{let last='',same=0;for(let i=0;i<400&&same<8;i++){await sleep(50);let n='';try{n=$("__F.writes.length+':'+Object.keys(Sync._pushing).length+':'+Object.keys(Sync._pushAgain).length+':'+Object.keys(Sync._held).length+':'+_syncBusy+':'+state.projects.length");}catch(e){n='x';}if(n===last)same++;else{same=0;last=n;}}};
+  const SID='hd1',PH=`state.projects.find(function(x){return x.id==='${SID}';})`,DAY=864e5,T0=J('dayStart(Date.now())');
+  const BU={role:'builder',name:'Dean Walsh',owner:true,auth:{uid:'uB'}},HO={role:'client',site:SID,name:'Ana Ruiz',auth:{uid:'uH'}};
+  const NAMES=['Clearwater Plumbing','Handy Hank'];
+  const BK={k1:{id:'k1',subName:NAMES[0],trade:'plumb',start:T0,end:T0+DAY,status:'confirmed',note:'Gate code is taped inside'},
+    k2:{id:'k2',subName:NAMES[1],start:T0+DAY,end:T0+DAY,status:'pending',note:''}};
+  const COPY={k1:{end:T0+DAY,id:'k1',start:T0,status:'confirmed',trade:'plumb'},k2:{end:T0+DAY,id:'k2',start:T0+DAY,status:'pending'}};
+  const old=k=>Object.assign({subName:BK[k].subName},COPY[k]);   /* a copy as the last versions saved it */
+  /* on: the setting on the server (undefined: never chosen). copies: the copies already there */
+  const seed=(on,copies,bill)=>$(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.net=true;F.held=[];F.refuse=null;F.refuseRead=null;Sync._bill={};
+    var mem={uB:'builder',uH:'client'},on=${JSON.stringify(on===undefined?null:on)},copies=${JSON.stringify(copies||{})},bk=${JSON.stringify(BK)};
+    var rec=function(d){return {data:d,updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};};
+    var meta={id:'${SID}',name:'22 Tamarack Trl',street:'22 Tamarack Trl',nextId:10,t:1,subs:[],stageDone:{},members:mem,memberInfo:{uB:{name:'Dean Walsh',rpRole:'owner'},uH:{name:'Ana Ruiz'}}};
+    if(on!==null)meta.hoCal=on;
+    F.site('${SID}').doc={mode:'live',id:'${SID}',meta:meta,members:mem,memberUids:['uB','uH'],updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+    if(${bill?'true':'false'})F.site('${SID}').doc.bill={open:false};
+    var c=F.site('${SID}').colls;c.items={};c.logs={};c.bk={};c.bkho={};Object.keys(bk).forEach(function(k){c.bk[k]=rec(bk[k]);});Object.keys(copies).forEach(function(k){c.bkho[k]=rec(copies[k]);});return true;})()`);
+  const phone=async(k,uid,s)=>{$(`__F.phone(${JSON.stringify(k)},${JSON.stringify(uid)},${JSON.stringify(s)});__toasts.length=0;localStorage.removeItem('plumb.errors');true`);await settle();
+    $(`state.activeId='${SID}';if(state.session.role==='client')showClientView();else document.getElementById('clientview').classList.remove('show');true`);await settle();};
+  const dean=()=>phone('dean','uB',BU),ana=()=>phone('ana','uH',HO);
+  const push=async()=>{try{await $(`Sync._pushOne(${PH})`);}catch(e){console.log('push: '+(e&&e.message));}await settle();};
+  const sorted=o=>o&&Object.keys(o).sort().reduce((a,k)=>(a[k]=o[k],a),{});
+  const copies=()=>{const c=J(`__F.srv['${SID}'].colls.bkho||{}`),o={};Object.keys(c).sort().forEach(k=>{o[k]=sorted(c[k].data);});return JSON.stringify(o);};
+  const BOTH=JSON.stringify({k1:COPY.k1,k2:COPY.k2});
+  const setting=()=>J(`(function(){var m=__F.srv['${SID}'].doc.meta;return Object.prototype.hasOwnProperty.call(m,'hoCal')?m.hoCal:'missing';})()`);
+  const wrote=()=>J("__F.writes.filter(function(x){return /[/]bkho[/]/.test(x.path);}).map(function(x){return x.kind+' '+x.path.split('/').pop();})");
+  /* what the homeowner's phone shows and holds */
+  const sees=()=>{$("clientTab='home';renderClient();true");const h=D.getElementById('clBody').innerHTML;
+    return {door:h.indexOf('openClientCal()')>=0,next:/(Plumbing|Crew) \u00b7 \w{3}, \w{3} \d/.test(h),n:J('calVisibleBookings().length'),held:J(`(${PH}.bookings||[]).length`),
+      names:NAMES.filter(x=>(J('JSON.stringify(state.projects)')+['clientview','calview','dayScrim'].map(i=>D.getElementById(i).textContent).join()).indexOf(x)>=0).length};};
+  const NONE=JSON.stringify({door:false,next:false,n:0,held:0,names:0}),ALL=JSON.stringify({door:true,next:true,n:2,held:2,names:0});
+  /* the fake server has no database for crew links, and the app's timer that looks for one says so (_pkDb): not what this reads */
+  const quiet=()=>J(`[__toasts.filter(function(m){return m!=='Saved';}),devErrors().filter(function(e){return e.w!=='_pkDb';}).map(function(e){return e.m;}),Sync.unsentHouses()]`);
+  const QUIET='[[],[],[]]';
+  /* the builder opens the Homeowner card, taps the switch and saves, as on the phone */
+  const tap=async()=>{const r=J(`(function(){openHoCard('${SID}');var g=document.getElementById('hoDaysTg');g.click();var on=g.getAttribute('aria-checked');document.getElementById('hoSave').click();return on;})()`);await settle();return r;};
+
+  /* 1. never chosen: off for the homeowner, and the builder's phone takes the copies off the server */
+  seed(undefined,{k1:old('k1'),k2:old('k2')});
+  await ana();
+  t('never chosen: the homeowner has no Schedule button, no next crew day, and the phone keeps no bookings',JSON.stringify(sees())===NONE,JSON.stringify(sees()));
+  await dean();
+  t('never chosen: opening the app on the builder\'s phone deletes the copies and keeps the bookings',copies()==='{}'&&J(`Object.keys(__F.srv['${SID}'].colls.bk).join()`)==='k1,k2'&&J(`${PH}.bookings.length`)===2,copies());
+  t('never chosen: the builder\'s phone is then in step, with nothing to say',JSON.stringify(quiet())===QUIET,JSON.stringify(quiet()));
+
+  /* 2. on */
+  const on1=await tap();
+  t('on: the switch on the Homeowner card saves true on the house',on1==='true'&&setting()===true,JSON.stringify([on1,setting()]));
+  t('on: each booking has a copy with the trade, the days and the status, and no crew name',copies()===BOTH,copies());
+  await ana();
+  t('on: the homeowner has the Schedule button, the next crew day and both bookings, with no crew name on the phone',JSON.stringify(sees())===ALL,JSON.stringify(sees()));
+  const day=n=>{$(`openClientCal();openDay(${T0+n*DAY});true`);const x=[...D.querySelectorAll('#dayBody .row-title')].map(e=>e.textContent).join('|');$('closeDay();true');return x;};
+  const d1=day(1);
+  t('a booking with no trade says Crew at the house, beside the one with a trade',d1==='Plumbing crew at the house|Crew at the house',d1);
+  const legend=[...D.querySelectorAll('#calBody .cal-legend .li')].map(e=>e.textContent.trim()).sort().join('|');
+  t('the schedule names each trade once, and Crew for the one with none',legend==='Crew|Plumbing crew',legend);
+  t('no day on the homeowner\'s schedule is marked as a conflict',D.querySelectorAll('#calBody .cal-bar').length>0&&D.querySelectorAll('#calBody .cf').length===0);
+
+  /* 3. off again while the homeowner is looking at it (the builder's phone, over the server) */
+  t('setup: the homeowner has the schedule open',$("document.getElementById('calview').classList.contains('show')")===true);
+  $(`(function(){var d=JSON.parse(JSON.stringify(__F.srv['${SID}'].doc));d.meta.hoCal=false;d.updatedBy='dev_dean';__F.putDoc('${SID}',d);return true;})()`);await settle();
+  t('off while it is open: the schedule closes and the homeowner is back on Home',$("document.getElementById('calview').classList.contains('show')")===false&&$("document.getElementById('clientview').classList.contains('show')")===true);
+  t('off: the homeowner loses the button and the next crew day, and the phone drops the bookings',JSON.stringify(sees())===NONE,JSON.stringify(sees()));
+  $(`(function(){var d=JSON.parse(JSON.stringify(__F.srv['${SID}'].doc));d.meta.hoCal=true;d.updatedBy='dev_dean';__F.putDoc('${SID}',d);return true;})()`);await settle();
+  t('on again: they come back without opening the app again',JSON.stringify(sees())===ALL,JSON.stringify(sees()));
+  await dean();const off1=await tap();
+  t('off: the switch saves false on the house and never deletes the setting',off1==='false'&&setting()===false&&!J('__F.writes').some(x=>(x.dels||[]).indexOf('meta.hoCal')>=0),JSON.stringify([off1,setting()]));
+  t('off: the copies are gone and the bookings stay',copies()==='{}'&&J(`Object.keys(__F.srv['${SID}'].colls.bk).join()`)==='k1,k2',copies());
+  $(`(function(){var p=${PH};updateBooking(p,'k1',{end:${T0+2*DAY}});return true;})()`);await push();
+  t('off: changing a booking makes no copy',copies()==='{}'&&J(`__F.srv['${SID}'].colls.bk.k1.data.end`)===T0+2*DAY,copies());
+
+  /* 4. a server that refuses the homeowner the copies while crew days are off */
+  seed(false,{k1:old('k1')});$(`__F.refuseRead=function(sid,sub){return sub==='bkho'&&__F.srv[sid].doc.meta.hoCal!==true;};true`);
+  await ana();
+  $(`Data.addItem({cap:'Can the porch light move left',area:'Exterior',client:true,issue:true,status:'open',t:Date.now()});true`);await push();
+  t('off, with the copies refused: no error, no message, and the homeowner\'s own note still saves',JSON.stringify(quiet())===QUIET&&J(`Object.keys(__F.srv['${SID}'].colls.items).length`)===1,JSON.stringify(quiet()));
+  $(`(function(){__F.put('${SID}','bkho','k1',{data:${JSON.stringify(COPY.k1)},updatedAt:2,updatedBy:'dev_dean',updatedByUid:'uB'});var d=JSON.parse(JSON.stringify(__F.srv['${SID}'].doc));d.meta.hoCal=true;d.updatedBy='dev_dean';__F.putDoc('${SID}',d);return true;})()`);await settle();
+  t('then on: the homeowner reads them',sees().n===1&&sees().door===true,JSON.stringify(sees()));
+
+  /* 5. copies saved by an earlier version, with the crew's name */
+  seed(true,{k1:old('k1'),k2:old('k2')});
+  await ana();
+  t('a copy with a name: the homeowner\'s phone keeps the days and not the name',JSON.stringify(sees())===ALL,JSON.stringify(sees()));
+  await dean();
+  t('a copy with a name: the builder\'s phone clears it on the server, once for each',copies()===BOTH&&wrote().slice().sort().join()==='set k1,set k2',copies()+' '+wrote().join());
+  await dean();
+  t('... and the next open writes none',wrote().length===0&&copies()===BOTH,wrote().join());
+
+  /* 6. a teammate's phone still on the earlier version writes the name, or the copy, back: this phone answers once, not forever */
+  const theirs=k=>$(`__F.put('${SID}','bkho','${k}',{data:${JSON.stringify(old('k1'))},updatedAt:Date.now(),updatedBy:'dev_pat',updatedByUid:'uB2'});true`);
+  const rounds=async()=>{$('__F.writes=[];true');for(let i=0;i<3;i++){theirs('k1');await settle();await push();}return wrote().length;};
+  seed(true,{k1:old('k1'),k2:old('k2')});await dean();
+  t('setup: the names are cleared',copies()===BOTH,copies());
+  const r1=await rounds();
+  t('an earlier version keeps writing the name back: no back and forth between the two phones',r1<=1&&JSON.stringify(quiet())===QUIET,r1+' '+JSON.stringify(quiet()));
+  seed(false,{k1:old('k1')});await dean();
+  t('setup: the copy is gone',copies()==='{}',copies());
+  const r2=await rounds();
+  t('an earlier version keeps writing the copy back while it is off: the same',r2<=1&&JSON.stringify(quiet())===QUIET,r2+' '+JSON.stringify(quiet()));
+  await dean();
+  t('... and the next open takes it off again',copies()==='{}',copies());
+
+  /* 7. a read-only house takes no writes: the copies wait, quietly */
+  seed(false,{k1:old('k1')},true);
+  $(`__F.refuse=function(path){return /[/]bkho[/]/.test(path)?'permission-denied':null;};true`);
+  await dean();
+  const ro=J(`[__F.refusals,Sync.refusedCount('${SID}'),diffSiteOps(Sync._shadow['${SID}'],${PH}).filter(function(o){return o.sub==='bkho';}).length]`);
+  t('a read-only house: no copy is sent, refused or left waiting to go, and nothing is said',wrote().length===0&&JSON.stringify(ro)==='[[],0,0]'&&JSON.stringify(quiet().slice(0,2))==='[[],[]]',wrote().join()+' '+JSON.stringify([ro,quiet()]));
+  $(`(function(){__F.refuse=null;var d=JSON.parse(JSON.stringify(__F.srv['${SID}'].doc));d.bill={open:true};__F.putDoc('${SID}',d);return true;})()`);await settle();
+  t('... and once it opens again the copies go',copies()==='{}',copies());
+
+  /* 8. one place to change it: the lists show each house and open its card */
+  seed(true,{});await dean();
+  $("openHoAccess();true");
+  const list=J(`(function(){var b=document.getElementById('hoBody');return {rows:b.querySelectorAll('.day-row').length,sw:b.querySelectorAll('.sw-toggle').length,text:b.textContent};})()`);
+  t('Homeowner schedules lists each house with its setting and holds no switch',list.rows===1&&list.sw===0&&/22 Tamarack Trl/.test(list.text)&&/Crew days on/.test(list.text),JSON.stringify(list));
+  $("document.querySelector('#hoBody .day-row').click();true");await settle();
+  t('a tap opens the Homeowner card and changes nothing',$("document.getElementById('hoCardScrim').classList.contains('show')")===true&&J("document.getElementById('hoDaysTg').getAttribute('aria-checked')")==='true'&&setting()===true&&J(`${PH}.hoCal`)===true,JSON.stringify(setting()));
+  J("(document.getElementById('hoDaysTg').click(),saveHoCard())");await settle();
+  t('saving the card brings the list behind it up to date',/Crew days off/.test(D.getElementById('hoBody').textContent)&&setting()===false,D.getElementById('hoBody').textContent);
+  $("closeHoAccess();openPeopleMode('homeowner');true");
+  const ppl=J(`(function(){var b=document.getElementById('hoDaysList');return {sw:document.querySelectorAll('#peopleScrim .sw-toggle').length,rows:b.querySelectorAll('.day-row').length,go:b.querySelector('.day-row').getAttribute('onclick')};})()`);
+  t('People shows the same list, with no switch either',ppl.sw===0&&ppl.rows===1&&/^openHoCard\(/.test(ppl.go||''),JSON.stringify(ppl));
+  $("closePeople&&closePeople();true");
+  /* Save on an untouched switch leaves a teammate's newer choice alone */
+  J(`openHoCard('${SID}')`);$(`(function(){var d=JSON.parse(JSON.stringify(__F.srv['${SID}'].doc));d.meta.hoCal=true;d.updatedBy='dev_pat';d.updatedByUid='uB2';__F.putDoc('${SID}',d);return true;})()`);await settle();
+  J('saveHoCard()');await settle();
+  t('a teammate turned it on while the card was open: saving the phone number does not turn it off',setting()===true&&J(`${PH}.hoCal`)===true,JSON.stringify(setting()));
+  /* the two switches read apart at a glance, and the house page says what the homeowner sees */
+  const names=[...D.querySelectorAll('#hoCardScrim .flagrow .t')].map(e=>e.textContent).join(' | ');
+  t('the card has two switches: Show crew days, and Show on track or behind',names==='Show crew days | Show on track or behind',names);
+  const row=(d,s)=>J(`hoRowHTML(Object.assign({},${PH},{siteTeam:null,hoCal:${d},hoSched:{show:${s},why:''}})).replace(/<[^>]*>/g,'|')`);
+  const rows=[row(true,true),row(true,false),row(false,true),row(false,false)].map(x=>(/No phone yet \u00b7 ([^|]*)/.exec(x)||[])[1]).join(' / ');
+  t('the Homeowner row on the house says which of the two they see',rows==='Sees crew days and on track or behind / Sees crew days / Sees on track or behind / Schedule hidden',rows);
+  t('no page threw',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
+  $('__F.stop();true');
 })();
 
 /* ════ #709, ease-of-use audit 2026-12-26 section 3: subtract before adding. One control for each job ════
