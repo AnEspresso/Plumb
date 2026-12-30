@@ -336,6 +336,61 @@ t('an everyday house save reads and writes nothing', async () => {
   assert.deepStrictEqual([db.reads(), db.log.length], [n, w]);
 });
 
+/* ── ended because a builder left: the builders still on the house are told, so one of them can text a new link ── */
+const LEFT = { ok: true, on: false, why: 'builder-left' }, OFF = { ok: true, on: false };
+/* takes people off the house the way a save does, then runs the trigger the way the server does */
+async function takeOff(db, who, now) {
+  const before = copy(db.docs.get('sites/h1')), after = who.reduce(without, before);
+  db.docs.set('sites/h1', after); await R.onMembersRemoved(db, 'h1', before, after, now || NOW + 5, now || NOW + 5);
+}
+t('ended because a builder left: status says so, before the trigger has run and after', async () => {
+  const { db, token } = await on(); const h = copy(db.docs.get('sites/h1')), less = without(h, 'uO');
+  db.docs.set('sites/h1', less);
+  assert.deepStrictEqual(await set(db, 'uM', 'status'), LEFT, 'before');
+  await R.onMembersRemoved(db, 'h1', h, less, NOW + 5, NOW + 5);
+  assert.deepStrictEqual(await set(db, 'uM', 'status'), LEFT, 'after'); assert.strictEqual(await open(db, token), null);
+  for (const u of ['uP', 'uH', 'uC', 'uO', 'stranger']) assert.deepStrictEqual(await set(db, u, 'status'), { ok: false, reason: 'not-allowed' }, u + ' cannot text the link, so is not told');
+});
+t('ended for any other reason: status does not say a builder left', async () => {
+  assert.deepStrictEqual(await set(mem(seed()), 'uM', 'status'), OFF, 'never turned on');
+  for (const [name, stop] of Object.entries(STOPS)) {
+    if (/^the builder/.test(name)) continue;
+    const { db } = await on(); await stop(db);
+    assert.ok(!('why' in await set(db, 'uM', 'status')), name);
+  }
+  const { db } = await on(); assert.deepStrictEqual(await set(db, 'uM', 'status', Date.UTC(2028, 0, 5, 17)), OFF, '12 months');
+  await takeOff(db, ['uH']); assert.deepStrictEqual(await set(db, 'uM', 'status'), OFF, 'the homeowner taken off, after the trigger');
+});
+t('a builder left, and something else would have ended the link too: status does not ask for a new one', async () => {
+  const gone = async () => { const x = await on(); await takeOff(x.db, ['uO']); assert.deepStrictEqual(await set(x.db, 'uM', 'status'), LEFT); return x.db; };
+  let db = await gone(); await takeOff(db, ['uH']); assert.deepStrictEqual(await set(db, 'uM', 'status'), OFF, 'the homeowner taken off later');
+  db = (await on()).db; await takeOff(db, ['uO', 'uH']); assert.deepStrictEqual(await set(db, 'uM', 'status'), OFF, 'both in one save');
+  db = await gone(); db.docs.get('sites/h1').meta.doneAt = NOW - 30 * DAY; assert.deepStrictEqual(await set(db, 'uM', 'status'), OFF, 'finished over 30 days');
+  db = await gone(); assert.deepStrictEqual(await set(db, 'uM', 'status', Date.UTC(2028, 0, 5, 17)), OFF, '12 months');
+  db = await gone(); db.docs.get('sites/h1').meta.deleted = NOW; assert.ok(!('why' in await set(db, 'uM', 'status')), 'house deleted');
+  db = await gone(); assert.deepStrictEqual(await set(db, 'uM', 'off'), OFF); assert.deepStrictEqual(await set(db, 'uM', 'status'), OFF, 'a builder still on the house turned it off');
+});
+t('a homeowner who joined after the text and is taken off after the builder left: nobody is asked for a new link', async () => {
+  const s = seed(); s['sites/h1'] = without(s['sites/h1'], 'uH'); const db = mem(s); await set(db, 'uO', 'text');
+  await takeOff(db, ['uO']); assert.deepStrictEqual(await set(db, 'uM', 'status'), LEFT, 'nobody has joined yet: a new link still helps');
+  const h = db.docs.get('sites/h1'); h.members.uH = 'client'; h.memberUids.push('uH');
+  assert.deepStrictEqual(await set(db, 'uM', 'status'), LEFT); await takeOff(db, ['uH'], NOW + 9);
+  assert.deepStrictEqual(await set(db, 'uM', 'status'), OFF);
+});
+t('a read-only house cannot text a link, so status does not ask for one', async () => {
+  const { db } = await on(); await takeOff(db, ['uO']); db.docs.get('sites/h1').bill = { open: false };
+  assert.deepStrictEqual(await set(db, 'uM', 'status'), OFF);
+  db.docs.get('sites/h1').bill = { needEmail: true }; assert.deepStrictEqual(await set(db, 'uM', 'status'), LEFT, 'an email to confirm is a step on the way, not a no');
+});
+t('after a builder left, the next text makes a new link, the old one stays ended, and nobody is asked again', async () => {
+  const { db, token } = await on(); const h = copy(db.docs.get('sites/h1')); await takeOff(db, ['uO']);
+  const r = await set(db, 'uM', 'text', NOW + 10); assert.ok(r.on && r.token !== token); assert.ok(!('why' in r));
+  assert.ok(await open(db, r.token, NOW + 10)); assert.strictEqual(await open(db, token, NOW + 10), null);
+  db.docs.set('sites/h1', h); assert.strictEqual(await open(db, token, NOW + 10), null, 'the builder back on the house does not bring it back');
+  assert.strictEqual((await set(db, 'uM', 'status', NOW + 10)).token, r.token);
+  await set(db, 'uM', 'off', NOW + 11); assert.deepStrictEqual(await set(db, 'uM', 'status', NOW + 11), OFF);
+});
+
 /* ── the wiring in index.js ── */
 t('the three addresses and the house triggers are wired', () => {
   const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
@@ -344,6 +399,7 @@ t('the three addresses and the house triggers are wired', () => {
   assert.ok(/requireUser\(req, res\); if \(!user\) return;/.test(setB) && /homeownerLink\.setLink\(db, user, /.test(setB), 'changing the link needs a sign-in');
   const openB = blk('homeownerLinkOpen');
   assert.ok(/req\.method !== 'POST'/.test(openB) && /homeownerLink\.open\(db, body\(req\)\.t, /.test(openB) && /no-store/.test(openB), 'the link travels in the body, never in an address the server logs');
+  assert.ok(/\{ result: page \? Object\.assign\(\{ ok: true \}, page\) : \{ ok: false \} \}/.test(openB), 'a link that is over never says why');
   assert.ok(/homeownerLink\.servePhoto\(db, /.test(blk('homeownerLinkPhoto')));
   for (const n of ['homeownerLinkSet', 'homeownerLinkOpen', 'homeownerLinkPhoto']) assert.ok(new RegExp("logError\\('" + n + "', e\\)").test(blk(n)), n + ' logs a failure, with no link in the log');
   assert.ok(/onMembersRemoved\(db, siteId, [^\n]*Date\.parse\(event\.time\)/.test(blk('closeLinksOnMemberRemoved')), 'the trigger says when the person was taken off');

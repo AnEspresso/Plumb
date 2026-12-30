@@ -1,4 +1,6 @@
-/* The crew packet page's own worker (F3, #563). p.html registers it with the scope p.html, so it serves that page only.
+/* The crew packet page's own worker (F3, #563). p.html registers it with the scope p.html, so it serves that page only. The homeowner's
+   look-only page (h.html) registers this same file with the scope h.html: it keeps that page and its styles, and none of the crew's
+   files. Both use one store, so neither clears the other's copies.
    p.html already keeps the last packet on the phone (plumb.packet.<token>), but nothing kept the page itself: a crew who had only
    tapped texted links asked the network for it in a basement, and the saved packet was never reached. This keeps the page, its
    styles, its Spanish words and the three scripts it loads, nothing else. It is not the app worker (sw.js), which would put the
@@ -18,7 +20,9 @@ const WAIT = 3500;
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.5/';
 /* p.html loads these three. The sim checks this list against the page, so the two cannot drift. */
 const SCRIPTS = [SDK + 'firebase-app-compat.js', SDK + 'firebase-firestore-compat.js', SDK + 'firebase-app-check-compat.js'];
-const FILES = ['p.html', 'p.css', 'p-es.js', '../tokens.css'].map(f => new URL(f, self.location.href).href);
+const HOMEOWNER = /\/h\.html$/.test(self.registration.scope);
+const KEEP = HOMEOWNER ? [] : SCRIPTS;
+const FILES = (HOMEOWNER ? ['h.html', 'p.css', '../tokens.css'] : ['p.html', 'p.css', 'p-es.js', '../tokens.css']).map(f => new URL(f, self.location.href).href);
 
 const warn = what => err => console.warn('[SitePlumb] ' + what, err && err.message);
 
@@ -28,7 +32,7 @@ self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
       .then(c => c.addAll(FILES.map(u => new Request(u, { cache: 'reload' })))
-        .then(() => Promise.all(SCRIPTS.map(u => c.add(u).catch(warn('not saved for offline yet: ' + u))))))
+        .then(() => Promise.all(KEEP.map(u => c.add(u).catch(warn('not saved for offline yet: ' + u))))))
       .then(() => self.skipWaiting())
   );
 });
@@ -48,7 +52,7 @@ self.addEventListener('fetch', e => {
   const key = url.origin + url.pathname;
 
   /* the scripts: their addresses carry their version, so the saved copy is the right one */
-  if (SCRIPTS.indexOf(key) >= 0) {
+  if (KEEP.indexOf(key) >= 0) {
     e.respondWith(caches.match(key, { cacheName: CACHE }).then(hit => hit || fetch(key, { mode: 'cors', credentials: 'omit' }).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)).catch(warn('not saved for offline yet: ' + key)); }
       return res;

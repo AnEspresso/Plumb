@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.767.0 - Turn on crew days for a homeowner on the Homeowner card';
+const SIM_VERSION='2.768.0 - Text a look-only link to the homeowner';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -2278,7 +2278,7 @@ t('packet link carries house and dates', $("String(_sharePacketLink)").indexOf('
 t('old packet arrival still works', SRC.indexOf('_PACKET_ON_ARRIVAL')>=0);
 t('guest packet page is under 50 KB', fs.statSync(path.join(__dirname,'p.html')).size<50000);
 t('guest packet page and its styles are under 58 KB together (#494 moved the styles out, not the limit)', fs.statSync(path.join(__dirname,'p.html')).size+fs.statSync(path.join(__dirname,'p.css')).size<58000);
-t('guest packet styles ship with the page: in the site build, saved for offline, and fetched newest first like the page', /APP_FILES=\([^)]*\bp\.css\b/.test(fs.readFileSync(path.join(__dirname,'..','scripts','build-site.sh'),'utf8'))&&/SHELL = \[[^\]]*'p\.css'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&/\['p\.html', 'p\.css'\]\.find\([\s\S]{0,120}if \(guest\) \{\s*const key = url\.origin \+ url\.pathname;\s*const net = fetch\(req, \{ cache: 'no-cache' \}\);/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
+t('guest packet styles ship with the page: in the site build, saved for offline, and fetched newest first like the page', /APP_FILES=\([^)]*\bp\.css\b/.test(fs.readFileSync(path.join(__dirname,'..','scripts','build-site.sh'),'utf8'))&&/SHELL = \[[^\]]*'p\.css'/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))&&/\['p\.html', 'h\.html', 'p\.css'\]\.find\([\s\S]{0,120}if \(guest\) \{\s*const key = url\.origin \+ url\.pathname;\s*const net = fetch\(req, \{ cache: 'no-cache' \}\);/.test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')));
 (function(){
   const PHTML=packetSource();
   t('guest packet has no eyebrow', !/class="[^"]*\beyebrow\b/.test(PHTML));
@@ -4559,7 +4559,7 @@ t('packet lists are rows', $("String(packetHTML)").indexOf('row-tap')>=0);
 t('unbooked packet primary is Text this link', $("String(packetHTML)").indexOf('pktTextLink')>=0&&$("String(packetHTML)").indexOf('Save a booking first')<0&&$("String(packetMore)").indexOf('Put on the schedule')>=0);
 t('invite and sign-in errors never show the raw Firebase text', $("authPlain({code:'auth/network-request-failed',message:'A network AuthError'},'x')").indexOf('No connection')===0&&$("authPlain({code:'auth/internal-error',message:'raw'},'fallback')")==='fallback'&&$("String(redeemInvite)").indexOf('e.message))')<0&&$("String(redeemInvite)").indexOf('synced build')<0);
 t('notifications off says how to turn them back on', $("notifBlockedHTML(false)").indexOf('check again')>0&&$("notifBlockedHTML(false)").indexOf('Allow')>0);
-t('invite without a share sheet shows the text and where to paste it', $("String(shareInvite)").indexOf('inviteSendSheet')>0&&$("String(inviteSendSheet)").indexOf('sms:')>0&&$("String(inviteSendSheet)").indexOf('mailto:')>0);
+t('invite without a share sheet shows the text and where to paste it', $("String(shareInvite)").indexOf('return textOut(msg,')>0&&$("String(textOut)").indexOf('inviteSendSheet(msg,W)')>0&&$("String(inviteSendSheet)").indexOf('sms:')>0&&$("String(inviteSendSheet)").indexOf('mailto:')>0);
 t('locked packet sign-off lists what is still missing', $("String(packetHTML)").indexOf('are listed above.')>0&&$("String(packetHTML)").indexOf("isBuilder?'You':'Builder'")>0);
 t('packet send uses the live window', $("String(packetHTML)").indexOf('const bk=isBuilder&&bkWin')>=0);
 t('crew packet door keeps the tour id', SRC.indexOf('id="svPacket"')>=0);
@@ -17693,6 +17693,217 @@ await (async function(){
   t('the Homeowner row on the house says which of the two they see',rows==='Sees crew days and on track or behind / Sees crew days / Sees on track or behind / Schedule hidden',rows);
   t('no page threw',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
   $('__F.stop();true');
+})();
+
+/* ════ The homeowner's look-only link ════
+   The page the link opens (app/h.html) and its worker are checked by app/homelink.js, on the real page. Here: the builder's side, on the
+   Homeowner card, with a server that answers homeownerLinkSet as functions/lib/homeownerLink.js does. */
+S('the homeowner look-only page');
+await (async function(){
+  let HL=null;try{HL=require(path.join(__dirname,'homelink.js'));}catch(e){t('app/homelink.js loads',false,e&&e.message);}
+  if(HL)await HL.run({t:t,dir:__dirname});
+})();
+
+S('the look-only link on the Homeowner card');
+await (async function(){
+  const w=await boot();const $=c=>w.$eval(c);const D=w.document,el=id=>D.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const words=id=>(el(id)?el(id).textContent:'').replace(/\s+/g,' ').trim();
+  const shown=id=>!!el(id)&&el(id).classList.contains('show');
+  const up=id=>!!el(id)&&el(id).style.display!=='none'&&el(id).parentElement.style.display!=='none';
+  const click=async id=>{if(el(id))el(id).click();await wait(30);};
+  const TOK=n=>('tok'+n+'_').repeat(8).slice(0,32);
+  /* the server: one link, kept by text, ended for good by off */
+  const srv={on:false,n:0,texted:0,asked:[],mode:'ok',refuse:null,hold:[]};
+  let online=true;
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>online});
+  const answer=a=>{
+    if(srv.refuse&&!(a==='off'&&srv.refuse!=='not-allowed')&&!(a==='status'&&srv.refuse!=='not-allowed'))return {ok:false,reason:srv.refuse};
+    if(a==='off')srv.on=false;
+    if(a==='text'){if(!srv.on)srv.n++;srv.on=true;srv.texted=Date.UTC(2026,11,29,17);}
+    return srv.on?{ok:true,on:true,token:TOK(srv.n),textedAt:srv.texted,endsAt:Date.UTC(2027,11,29,17)}:{ok:true,on:false};};
+  w.fetch=(u,init)=>{
+    if(!/\/homeownerLinkSet$/.test(String(u)))return Promise.reject(new TypeError('not in this test: '+u));
+    const b=JSON.parse(init.body).data;srv.asked.push(b.action+' '+b.siteId+' '+init.headers.Authorization);
+    if(!online||srv.mode==='down')return Promise.reject(new TypeError('Failed to fetch'));
+    const send=()=>srv.mode===500?{ok:false,status:500,json:()=>Promise.resolve({error:'not saved'})}:(r=>({ok:true,status:200,json:()=>Promise.resolve({result:r})}))(answer(b.action));
+    if(srv.mode==='slow')return new Promise(r=>srv.hold.push(()=>r(send())));
+    return Promise.resolve(send());};
+  $("state.session={role:'builder',name:'Walt Brenner',owner:true};appMode=function(){return 'real';};accountGone=function(){return false;};refreshHouse=function(){window.__drawn=(window.__drawn||0)+1;};"
+   +"var op=orgPrefs()||{};op.company='Walt Brenner';saveOrgPrefs(op);Sync.uid='uW';window.__hoLinkMs=150;"
+   +"window.firebase={auth:function(){return {currentUser:{uid:'uW',email:'walt@b.test',emailVerified:true,getIdToken:function(){return Promise.resolve('idtok');}}};}};"
+   +"window.__toasts=[];toast=function(m){__toasts.push(String(m));};window.__sms=[];_openSms=function(u){__sms.push(u);};isCoarseMobile=function(){return true;};"
+   +"var p=state.projects.find(function(x){return x.id==='p1';});p.street='14 Birch Hollow Rd';p.hoCal=true;p.siteTeam={hoPhone:'(248) 555-0187'};true");
+  const sms=()=>JSON.parse($('JSON.stringify(__sms)')),toasts=()=>$('__toasts.join(" | ")');
+  const openCard=async()=>{$("openHoCard('p1');true");await wait(30);};
+  const reset=async()=>{[].slice.call(D.querySelectorAll('.pmodal-scrim.show')).forEach(x=>x.classList.remove('show'));$('__toasts=[];__sms=[];true');srv.asked=[];await openCard();};
+
+  /* off to start */
+  await openCard();
+  t('the card asks the server how the link stands, signed in',srv.asked.join()==='status p1 Bearer idtok',srv.asked.join());
+  t('it is off until the builder texts it, with nothing to turn off',/^Off\./.test(words('hoLinkSay'))&&up('hoLinkSend')&&!up('hoLinkOff'),words('hoLinkSay'));
+  t('the card says what anyone with the link sees, and that they cannot approve',/Anyone with this link sees your name, the street, the photos you share and crew days if they are on\..*They cannot approve anything\./.test(words('hoCardScrim')),words('hoCardScrim').slice(0,200));
+  t('Save is still the card’s one main button',[].map.call(D.querySelectorAll('#hoCardScrim .btn-primary'),b=>b.id).join()==='hoSave');
+
+  /* text it */
+  await click('hoLinkSend');
+  const url='https://sim.test/h.html#'+TOK(1);
+  const want=see=>'sms:2485550187?&body='+encodeURIComponent('Walt Brenner shared 14 Birch Hollow Rd with you. See '+see+', no sign-in needed:\n'+url);
+  t('Text the link turns it on and opens a text to the homeowner with the builder, the house and the link',srv.on===true&&sms().join()===want('photos and crew days'),decodeURIComponent(sms().join()));
+  t('the card says it is on, when it was texted and when it stops',words('hoLinkSay')==='On. Last texted Dec 29, 2026. Stops Dec 29, 2027.'&&up('hoLinkOff'),words('hoLinkSay'));
+  await reset();$("state.projects.find(function(x){return x.id==='p1';}).hoCal=false;true");await click('hoLinkSend');
+  t('texted again it is the same link, and it promises crew days only on a house that shares them',srv.n===1&&sms().join()===want('photos'),decodeURIComponent(sms().join()));
+  await reset();if(el('hoPhoneIn'))el('hoPhoneIn').value='(810) 555-0142';await click('hoLinkSend');
+  t('a number typed on the card and not saved yet is the one it texts',/^sms:8105550142\?/.test(sms().join()),sms().join().slice(0,40));
+
+  /* turn it off */
+  await reset();await click('hoLinkOff');
+  t('Turn off link asks first, and has not turned it off yet',shown('confirmScrim')&&words('ocTitle')==='Turn off the link?'&&srv.on===true);
+  await click('ocGo');
+  t('then the server turns it off, and only then the card says so',srv.on===false&&srv.asked.slice(-1)[0]==='off p1 Bearer idtok'&&/^Off\./.test(words('hoLinkSay'))&&!up('hoLinkOff')&&/The link is off/.test(toasts()),words('hoLinkSay')+' '+toasts());
+  await click('hoLinkSend');
+  t('texted after that it is a new link',srv.n===2&&sms().join().indexOf(encodeURIComponent(TOK(2)))>0);
+
+  /* no signal, and the other ways an answer does not come */
+  const rowSays=()=>$("hoRowHTML(state.projects.find(function(x){return x.id==='p1';})).replace(/<[^>]*>/g,' ')");
+  const NOT=/^Not off yet\. Turning it off needs signal\./;
+  await reset();online=false;await click('hoLinkOff');
+  t('no signal: it says the link is not off yet and that it needs signal, and never that it is off',NOT.test(words('hoLinkSay'))&&up('hoLinkOff')&&srv.on===true&&!/is off/.test(toasts())&&!shown('confirmScrim'),words('hoLinkSay')+' '+toasts());
+  t('the house page says it too',/Link not off yet/.test(rowSays()),rowSays());
+  online=true;await reset();
+  t('opened again with signal: still not off, because nobody turned it off',NOT.test(words('hoLinkSay'))&&srv.on===true,words('hoLinkSay'));
+  await click('hoLinkOff');await click('ocGo');
+  t('tapped again with signal it goes off, and every line follows',srv.on===false&&/^Off\./.test(words('hoLinkSay'))&&!/not off/i.test(rowSays()),words('hoLinkSay')+' '+rowSays());
+  for(const mode of [500,'down']){
+    srv.mode='ok';await reset();await click('hoLinkSend');srv.mode=mode;await click('hoLinkOff');await click('ocGo');
+    t('turning it off answered '+(mode===500?'with a server error':'by nobody')+': not off yet, and it says so',NOT.test(words('hoLinkSay'))&&srv.on===true&&!/is off/.test(toasts()),words('hoLinkSay')+' '+toasts());
+  }
+  srv.mode='slow';srv.hold=[];await click('hoLinkOff');await click('ocGo');
+  t('while it waits both buttons rest and it does not say off',!!el('hoLinkOff')&&el('hoLinkOff').disabled&&el('hoLinkSend').disabled&&!/^Off/.test(words('hoLinkSay')),words('hoLinkSay'));
+  await wait(200);
+  t('no answer in time: not off yet',NOT.test(words('hoLinkSay'))&&!!el('hoLinkOff')&&!el('hoLinkOff').disabled,words('hoLinkSay'));
+  srv.hold.splice(0).forEach(f=>f());await wait(30);
+  t('an answer that comes late still brings the card up to date',srv.on===false&&/^Off\./.test(words('hoLinkSay')),words('hoLinkSay'));
+  srv.mode='ok';await reset();online=false;await click('hoLinkSend');
+  t('no signal: a link that could not be made is not texted, and the card says so',sms().length===0&&/^The link was not sent\./.test(words('hoLinkSay')),words('hoLinkSay'));
+  $("closeHoCard();_hoLink={};true");await openCard();
+  t('no signal on opening: the card does not guess, and Turn off link is still there',/^Can’t check the link right now/.test(words('hoLinkSay'))&&up('hoLinkOff'),words('hoLinkSay'));
+  online=true;
+
+  /* who may, and when the server says no */
+  srv.refuse='finished';await reset();await click('hoLinkSend');
+  t('a house finished over 30 days ago: no text, and why',sms().length===0&&/finished over 30 days ago/.test(words('hoLinkSay')),words('hoLinkSay'));
+  srv.refuse='read-only';await reset();await click('hoLinkSend');
+  t('a read-only house: no text, in the same words as an invite',sms().length===0&&words('hoLinkSay')===$('BILL_WORDS.ro.invite'),words('hoLinkSay'));
+  srv.refuse='not-allowed';await reset();await click('hoLinkSend');
+  t('the owner is refused only on a house the server does not have yet: it says that',sms().length===0&&/has not reached SitePlumb yet/.test(words('hoLinkSay'))&&up('hoLinkSend'),words('hoLinkSay'));
+  $("state.session={role:'builder',name:'Pat',rpRole:'superintendent'};Sync.uid='uP';_hoLink={};true");await reset();
+  t('a teammate who may not invite the homeowner is told who can as the card opens, with no buttons',/^Only the owner can text this link or turn it off/.test(words('hoLinkSay'))&&!up('hoLinkSend')&&!up('hoLinkOff'),words('hoLinkSay'));
+  srv.refuse=null;$("state.session={role:'builder',name:'Walt Brenner',owner:true};Sync.uid='uW';_hoLink={};true");
+
+  /* a computer, or a phone with no number on file */
+  await reset();$("isCoarseMobile=function(){return false;};navigator.share=undefined;true");await click('hoLinkSend');
+  t('on a computer the text is shown to copy, over the card, in words about a link',shown('infoScrim')&&el('infoScrim').classList.contains('sheet-2')&&words('infoTitle')==='Send this link'&&!!el('invMsgText')&&/h\.html#/.test(el('invMsgText').value)&&!/invite/i.test(words('infoBody')),words('infoTitle')+' '+words('infoBody'));
+  $("closeInfo();closeHoCard();showInfo('Other','x');true");
+  t('any other sheet stays where it was',!el('infoScrim').classList.contains('sheet-2'));
+
+  /* one control: People leads to the same card, and the Example sends nothing */
+  await reset();$("closeHoCard();openPeopleMode('homeowner');true");
+  const ppl=words('peopleScrim'),acts=[].map.call(D.querySelectorAll('#peopleScrim button,#peopleScrim [onclick]'),b=>b.getAttribute('onclick')||'').join(' ');
+  t('People says where the link is and holds no second control for it',/or to text a look-only link/.test(ppl)&&/openHoCard\('p1'\)/.test(acts)&&!/hoLink(Send|Off)/.test(acts),ppl.slice(-300));
+  srv.asked=[];$("appMode=function(){return 'demo';};closePeople&&closePeople();__toasts=[];__sms=[];true");await openCard();await click('hoLinkSend');
+  t('in the Example nothing is asked or sent, and it says why',srv.asked.length===0&&sms().length===0&&/not the Example/.test(toasts())&&!up('hoLinkOff'),toasts());
+  t('no page threw',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
+  w.close();
+})();
+
+/* The link ended because a builder who sent it left the house: the builders still on it who can text the link get a row in Needs you. The
+   server says so (why:'builder-left' on its status answer) and says nothing for any other reason, so the row follows its answer. */
+S('a homeowner link that ended when a builder left');
+await (async function(){
+  const w=await boot();const $=c=>w.$eval(c);const D=w.document,el=id=>D.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const words=id=>(el(id)?el(id).textContent:'').replace(/\s+/g,' ').trim();
+  const shown=id=>!!el(id)&&el(id).classList.contains('show');
+  const LEFT={ok:true,on:false,why:'builder-left'},OFF={ok:true,on:false},NO={ok:false,reason:'not-allowed'};
+  const KIND='Homeowner link',LINE='The homeowner’s link ended when a builder left';
+  /* the server: what it says for each house. Text makes a new link, and then nothing asks for one */
+  let says={p1:LEFT},texts=0,asked=[],online=true,down=false;
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>online});
+  w.fetch=(u,init)=>{
+    if(!/\/homeownerLinkSet$/.test(String(u)))return Promise.reject(new TypeError('not in this test: '+u));
+    const b=JSON.parse(init.body).data;asked.push(b.action+' '+b.siteId);
+    if(!online||down)return Promise.reject(new TypeError('Failed to fetch'));
+    if(b.action==='text'&&(says[b.siteId]||OFF).ok)says[b.siteId]={ok:true,on:true,token:('new'+(++texts)+'_').repeat(8).slice(0,32),textedAt:Date.UTC(2026,11,29,17),endsAt:Date.UTC(2027,11,29,17)};
+    const r=says[b.siteId]||OFF;
+    return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({result:r})});};
+  $("appMode=function(){return 'real';};accountGone=function(){return false;};Sync.ready=function(){return true;};Sync.uid='uW';window.__hoLinkMs=150;"
+   +"window.firebase={auth:function(){return {currentUser:{uid:'uW',email:'walt@b.test',emailVerified:true,getIdToken:function(){return Promise.resolve('idtok');}}};}};"
+   +"toast=function(){};window.__sms=[];_openSms=function(u){__sms.push(u);};isCoarseMobile=function(){return true;};"
+   +"state.session={role:'builder',name:'Walt Brenner',owner:true};var p=state.projects.find(function(x){return x.id==='p1';});p.street='14 Birch Hollow Rd';p.siteTeam={hoPhone:'(248) 555-0187'};"
+   +"state.projects.forEach(function(x){if(x.id==='p1'||x.id==='p2')x.sample=false;});true");   /* two houses of their own beside the example ones */
+  const sms=()=>JSON.parse($('JSON.stringify(__sms)'));
+  /* the app opened again: nothing remembered from the last answers */
+  const fresh=async s=>{[].slice.call(D.querySelectorAll('.pmodal-scrim.show')).forEach(x=>x.classList.remove('show'));says=s;asked=[];
+    $("typeof _hoLook==='undefined'||(_hoLook={on:true,seen:{}});closeHoCard();closeHouse();_hoLink={};typeof _hoLook==='undefined'||(_hoLook={seen:{}});__sms=[];document.getElementById('overview').classList.add('show');renderOverview();true");await wait(60);};
+  const rows=()=>JSON.parse($("JSON.stringify(needsYouItems(liveProjects()).filter(function(n){return n.title==='"+KIND+"';}).map(function(n){return {pid:n.pid,sub:n.sub,acts:n.acts};}))"));
+  const panel=async()=>{$("openAllNeeds();inbSetTab('all');true");await wait(20);};
+  const inbRow=()=>[...D.querySelectorAll('#pkLogBody .pkt-or')].find(r=>r.textContent.includes(LINE));
+  const textBtn=root=>root&&[...root.querySelectorAll('button')].find(b=>b.textContent.trim()==='Text a new link');
+
+  await fresh({p1:LEFT});
+  t('a builder still on the house sees one row for it, naming the house',rows().length===1&&rows()[0].pid==='p1'&&rows()[0].sub==='14 Birch Hollow Rd · '+LINE,JSON.stringify(rows()));
+  t('the server was asked once for each of their houses, never for an example house, and only how the link stands',asked.join()==='status p1,status p2',asked.join());
+  $("renderToday();renderToday();true");await wait(30);
+  t('drawing the book again does not ask again',asked.length===2,asked.length);
+  const n0=asked.length;$("state.projects.find(function(x){return x.id==='p1';}).members={uW:'builder',uH:'client'};renderToday();true");await wait(30);
+  t('someone coming on or off a house asks again, for that house only',asked.slice(n0).join()==='status p1',asked.slice(n0).join());
+
+  await panel();
+  t('the row is in the full list too, with the button',!!textBtn(inbRow()),words('pkLogBody').slice(0,140));
+  const b=textBtn(inbRow());if(b)b.click();await wait(60);
+  const tok=('new1_').repeat(8).slice(0,32);
+  t('one tap makes a new link and opens a text to the homeowner with it',texts===1&&sms().length===1&&sms()[0].indexOf('sms:2485550187?')===0&&sms()[0].indexOf(encodeURIComponent('h.html#'+tok))>0,sms().join());
+  t('then the row is gone, here and in the list under the card',rows().length===0&&!inbRow()&&shown('hoCardScrim')&&/^On\. Last texted/.test(words('hoLinkSay')),words('hoLinkSay')+' '+JSON.stringify(rows()));
+
+  /* the house page */
+  await fresh({p1:LEFT});$("openHouse('p1');true");await wait(60);
+  const hRow=()=>[...D.querySelectorAll('#houseScrim .pkt-or')].find(r=>r.textContent.includes(LINE));
+  t('the house page has the row, and its button',!!hRow()&&!!textBtn(el('houseScrim')),words('houseScrim').slice(0,140));
+  if(hRow())hRow().click();await wait(60);
+  t('a tap on the row opens the Homeowner card over the house, says why the link is off, and texts nothing',shown('hoCardScrim')&&shown('houseScrim')&&/^Off\. A builder who sent it left this house\. Text it to make a new one\.$/.test(words('hoLinkSay'))&&sms().length===0&&texts===1,words('hoLinkSay'));
+  if(el('hoLinkSend'))el('hoLinkSend').click();await wait(60);
+  t('texted from the card, the house page drops the row',texts===2&&sms().length===1&&!hRow(),sms().join());
+
+  /* any other reason, and anyone who cannot text it */
+  await fresh({p1:OFF});
+  t('a link that ended for another reason, or was never on, has no row',asked.length>0&&rows().length===0,JSON.stringify(rows()));
+  await fresh({p1:LEFT});const had=rows().length;
+  says={p1:NO};$("state.projects.find(function(x){return x.id==='p1';}).members={uW:'builder'};renderToday();true");await wait(40);
+  t('a teammate who may not invite the homeowner has no row',had===1&&rows().length===0,had+' '+JSON.stringify(rows()));
+  await fresh({p1:LEFT});const had2=rows().length;$("Sync._bill=Object.assign({},Sync._bill,{p1:{open:false}});true");
+  t('a read-only house has no row, because it cannot text a link',had2===1&&rows().length===0,had2+' '+JSON.stringify(rows()));
+  $("delete Sync._bill.p1;true");const had3=rows().length;$("Sync.uid='uOther';true");
+  t('another account on this phone does not get the last one’s row',had3===1&&rows().length===0,had3+' '+JSON.stringify(rows()));
+  $("Sync.uid='uW';true");
+  for(const s of ["{role:'client',site:'p1'}","{role:'subs',name:'Ace'}"]){
+    await fresh({p1:LEFT});const h=rows().length;asked=[];$("state.session="+s+";_hoLook={seen:{}};renderToday();true");await wait(30);
+    t((/client/.test(s)?'a homeowner':'a crew')+' has no row and their phone never asks',h===1&&rows().length===0&&asked.length===0,asked.join()+' '+JSON.stringify(rows()));
+    $("state.session={role:'builder',name:'Walt Brenner',owner:true};true");
+  }
+
+  /* a bad signal */
+  await fresh({p1:LEFT});online=false;await panel();const b2=textBtn(inbRow());if(b2)b2.click();await wait(60);
+  t('no signal: nothing is texted, the card says so, and the row stays',sms().length===0&&/^The link was not sent\./.test(words('hoLinkSay'))&&rows().length===1,words('hoLinkSay'));
+  await fresh({p1:LEFT});
+  t('no signal when the app opens: nothing is asked and nothing is guessed',asked.length===0&&rows().length===0,asked.join());
+  online=true;$("renderToday();true");await wait(60);
+  t('with signal back the next draw asks, and the row comes',rows().length===1,asked.join());
+  down=true;await fresh({p1:LEFT});$("renderToday();renderToday();true");await wait(40);
+  t('a server that does not answer is asked once, not once for every house or every draw',asked.length===1&&rows().length===0,asked.join());
+  down=false;
+  t('no page threw',(w.__thrown||[]).length===0,(w.__thrown||[]).join(' | '));
+  w.close();
 })();
 
 /* ════ #709, ease-of-use audit 2026-12-26 section 3: subtract before adding. One control for each job ════

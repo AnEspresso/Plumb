@@ -51,22 +51,36 @@ function textedEnd(l) {
   return d.setUTCFullYear(d.getUTCFullYear() + 1);   /* 12 months, and long past when no date was saved */
 }
 const endsAt = (l, site) => Math.min(textedEnd(l), finishedEnd(site));
-/* '' while the link is good, else why it is over */
-function whyOver(l, site, now) {
-  if (!l || !TOKEN.test(l.token)) return 'off';
+/* what ends a link no matter who is still on the house, or '' */
+function endedAnyway(l, site, now) {
   if (packetRetire.houseGone(site) || site.mode !== 'live') return 'house';
-  if (!(l.builders || []).length || l.builders.some((u) => roleOn(site, u) !== 'builder')) return 'builder-left';
   if ((l.homeowners || []).some((u) => roleOn(site, u) !== 'client')) return 'homeowner-removed';
   if (now >= finishedEnd(site)) return 'finished';
   if (now >= textedEnd(l)) return 'old';
   return '';
+}
+/* '' while the link is good, else why it is over. 'builder-left' only when nothing else has ended it. */
+function whyOver(l, site, now) {
+  if (!l || !TOKEN.test(l.token)) return 'off';
+  const why = endedAnyway(l, site, now);
+  if (why) return why;
+  return !(l.builders || []).length || l.builders.some((u) => roleOn(site, u) !== 'builder') ? 'builder-left' : '';
+}
+/* closed for good by the house triggers because a builder who sent it left */
+const closedByLeaving = (l) => !l.token && [packetRetire.WHY_REMOVED, packetRetire.WHY_LEFT].includes(l.offWhy);
+/* The link ended because a builder left, and for no other reason since. Read the same before and after the trigger has closed it. */
+function endedByLeaving(l, site, now) {
+  if (!l) return false;
+  return closedByLeaving(l) ? !endedAnyway(l, site, now) : whyOver(l, site, now) === 'builder-left';
 }
 
 /* ── the builder's side ──
    action: 'text' turns the link on, or keeps the one that is on, and counts as texted now. 'new' ends the one that is on and makes
    another. 'off' ends it. 'status' only answers. Whoever may invite the homeowner may do all four (inviterOk), and what stops
    an invite stops 'text' and 'new': a read-only house, or a free house whose builder has not confirmed their email.
-   Answers { ok, on, token, textedAt, endsAt } or { ok: false, reason }. One transaction, so two taps make one link. */
+   Answers { ok, on, token, textedAt, endsAt } or { ok: false, reason }. One transaction, so two taps make one link.
+   A link that is off answers { ok, on: false }. 'status' adds why: 'builder-left' when that ended it and this house can text a new
+   one: the app then asks the builders still on the house for it (Needs you). No other reason is ever sent. */
 async function setLink(db, user, siteId, action, now) {
   const uid = String((user && user.uid) || '');
   const no = (reason) => ({ ok: false, reason });
@@ -78,12 +92,12 @@ async function setLink(db, user, siteId, action, now) {
     if (!site || !inviterOk(site, { role: 'client', createdBy: uid })) return no('not-allowed');
     const on = !whyOver(old, site, now);
     const say = (l) => ({ ok: true, on: true, token: l.token, textedAt: l.textedAt, endsAt: endsAt(l, site) });
-    if (action === 'status') return on ? say(old) : { ok: true, on: false };
+    const bill = site.bill || {}, off = { ok: true, on: false };
+    if (action === 'status') return on ? say(old) : bill.open !== false && endedByLeaving(old, site, now) ? Object.assign(off, { why: 'builder-left' }) : off;
     if (action === 'off') {
-      if (old && old.token) tx.update(link(db, siteId), closed(now, 'turned-off'));
-      return { ok: true, on: false };
+      if (old && (old.token || closedByLeaving(old))) tx.update(link(db, siteId), closed(now, 'turned-off'));
+      return off;
     }
-    const bill = site.bill || {};
     if (bill.open === false) return no('read-only');
     if (bill.needEmail === true && user.email_verified !== true) return no('confirm-email');
     const l = on && action === 'text'
@@ -115,8 +129,18 @@ const erase = (db, siteId) => link(db, siteId).delete();
 /* gone: the people taken off the house, whose roles were in before. at: when. A link made after a homeowner left is not theirs. */
 async function onMembersRemoved(db, siteId, gone, before, now, at) {
   const homeowner = gone.some((u) => !['builder', 'sub'].includes(roleOn(before, u)));
-  if (await close(db, siteId, now, packetRetire.WHY_REMOVED, (l) => (l.builders || []).some((u) => gone.includes(u)))) return true;
-  return homeowner ? close(db, siteId, now, 'homeowner-removed', (l) => !(l.madeAt > at)) : false;
+  const byBuilder = await close(db, siteId, now, packetRetire.WHY_REMOVED, (l) => (l.builders || []).some((u) => gone.includes(u)));
+  if (!homeowner) return byBuilder;
+  if (!byBuilder && await close(db, siteId, now, 'homeowner-removed', (l) => !(l.madeAt > at))) return true;
+  await homeownerGoneToo(db, siteId, at);
+  return byBuilder;
+}
+/* The link had already ended because a builder left, and now the homeowner is off the house too: nobody is asked to text a new one. */
+async function homeownerGoneToo(db, siteId, at) {
+  await db.runTransaction(async (tx) => {
+    const ref = link(db, siteId), s = await tx.get(ref), l = s.exists ? s.data() : null;
+    if (l && closedByLeaving(l) && !(l.madeAt > at)) tx.update(ref, { offWhy: 'homeowner-removed' });
+  });
 }
 /* this write puts a house back on the book after its link had already ended with it */
 const backOnBook = (before, after, now) => now >= finishedEnd(before) && now < finishedEnd(after);
