@@ -22,6 +22,7 @@ const {iphoneLayoutCheck,iphonePage}=require('./qa-iphone.js');
 const {offlineBootCheck}=require('./qa-offline.js');
 const {updateCheck}=require('./qa-update.js');
 const {walkCheck}=require('./qa-walk.js');
+const {phoneFitCheck}=require('./qa-phonefit.js');
 
 const PORT=8131;
 const failures=[],passes=[];
@@ -149,6 +150,10 @@ async function iphoneLane(name,browserType){
   page.on('pageerror',e=>failures.push(name+' \u00b7 iPhone layout pageerror: '+String(e).slice(0,160)));
   const r=await iphoneLayoutCheck(page);
   r.results.forEach(x=>t(name,x.name,x.ok,x.detail));
+  /* sheets on the bottom edge, the split foot and the one Back rule, on a fresh page of the same phone. See qa-phonefit.js. */
+  const fit=await iphonePage(browser,PORT);
+  fit.on('pageerror',e=>failures.push(name+' \u00b7 phone fit pageerror: '+String(e).slice(0,160)));
+  (await phoneFitCheck(fit)).results.forEach(x=>t(name,x.name,x.ok,x.detail));
   await browser.close();
 }
 
