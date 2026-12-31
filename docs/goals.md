@@ -42,6 +42,7 @@ Each finished change costs less Claude time.
 
 - Number: Claude run minutes per merged item, per week. An Opus minute counts 3 times.
 - Target (proposed for Peter): 20% below the first full week.
+- Long-term aim: 10x less Grok and Claude usage, with no loss in reliability. The 20% target is the first step.
 - Limit (proposed for Peter): 25% above the first full week.
 - How measured: the weekly report from the usage ledger (`scripts/lib/usageLedger.js report`). Check how many runs it says gave no minutes, because a gap makes the number look better than it is.
 - Baseline: the first full week in the ledger.
