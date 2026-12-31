@@ -13,7 +13,9 @@
 const http=require('http'),fs=require('fs'),path=require('path');
 const {servedFile,contentType}=require('./appfile.js');
 const NOW=/plumb-v([\d.]+)/.exec(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'))[1],NEXT='999.0.0';
-const SOON=12000;   /* a hung app file is given up on after 15 seconds (STALL in sw.js), so that case has its own limit */
+/* how long a phone may take. Generous for a small, busy machine: a case ends as soon as the new version is running, and on 2.768.0 it
+   never came however long the wait. A hung app file is given up on after 15 seconds (STALL in sw.js), so that case has its own limit */
+const SOON=30000;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 async function site(c){
@@ -41,7 +43,7 @@ const CASES=[
   ['nothing goes wrong',{}],
   ['the font and the sign-in scripts never answer',{dropped:1,wrong:s=>{s.hang=u=>/^\/font\/|firebasejs/.test(u);}}],
   ['the same, with their copies still in the phone web cache',{wrong:s=>{s.hang=u=>/^\/font\/|firebasejs/.test(u);}}],
-  ['one app file never answers',{soon:26000,wrong:s=>{s.hang=once(/p-es\.js/);}}],
+  ['one app file never answers',{soon:50000,wrong:s=>{s.hang=once(/p-es\.js/);}}],
   ['the app files fail for 3 seconds',{wrong:s=>{s.fail=failsFor(/p-es\.js/,3000);}}],
   ['the look for a new version fails for 3 seconds',{wrong:s=>{s.fail=failsFor(/\/sw\.js/,3000);}}],
   ['a new install, never closed since its first open',{first:1}],
@@ -56,10 +58,10 @@ async function oneCase(browser,name,c,t){
   try{
     const p=await ctx.newPage();
     await p.goto(s.url,{waitUntil:'load'});
-    await p.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
+    await p.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:SOON});
     if(c.register){await p.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.unregister()));s.fail=failsFor(/\/sw\.js/,1500);}
     if(!c.first)await p.goto(s.url,{waitUntil:'load'});
-    if(c.register)await p.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:20000});
+    if(c.register)await p.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:SOON});
     await sleep(800);
     await p.evaluate(()=>{if(document.getElementById('tourCatch'))tourEnd('done');});
     if(c.typing)await p.evaluate(()=>{openFieldNote();const b=document.getElementById('caption');b.value='Beam is cut short';b.dispatchEvent(new Event('input',{bubbles:true}));});
