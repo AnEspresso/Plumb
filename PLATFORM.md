@@ -7,7 +7,7 @@ A run reads this file only when its task touches the harness, alerts, workflows 
 ## The three parts
 
 1. **The Grok Bot coordinator, called Projects Manager (PM).** Peter's single voice. It writes briefs, starts Claude runs, hears the done ping, chains the next item, relays Peter's merge OKs and decisions, and keeps the run log and the problem file. It writes no code. Details are in "The Grok Bot side" below.
-2. **Claude Code runs.** The work. A run reads a brief, edits files on its own branch `claude/<slug>-<run id>`, runs the repo's checks, pushes that branch and opens one pull request. Queued, labeled and long runs are GitHub runs (a run can also be started on the box, see "The box" below): they go through `.github/workflows/claude-run.yml` on a GitHub runner, which does not depend on the shared Grok Bot computer (the box). The box launcher and its keep-alive are retired (see "The box" below).
+2. **Claude Code runs.** The work. A run reads a brief, edits files on its own branch `claude/<slug>-<run id>`, runs the repo's checks, pushes that branch and opens one pull request. Queued, labeled and long runs are GitHub runs (a run can also be started on the box, see "The box" below): they go through `.github/workflows/claude-run.yml` on a GitHub runner, which does not depend on the shared Grok Bot computer (the box). A run started on the box uses its own launcher and an on-demand keep-awake check; the old box keep-alive routine is retired (see "The box" below).
 3. **GitHub.** Actions run the checks, the pull request carries the work, and auto-merge handles the one safe class of change. GitHub also sends the phone alerts, because it starts workflows itself even when a run dies.
 
 Peter approves every merge. Bots never push to `main`, never merge their own work, never force-push, never publish rules and never deploy.
@@ -128,7 +128,7 @@ Claude runs on GitHub sign in with `CLAUDE_CODE_OAUTH_TOKEN`, so they draw from 
 
 ## Grok usage and box pauses
 
-Grok usage is Peter's too. Every PM wake spends some. So wakes are driven by events (a done ping, a message from Peter), never by polling. Alerts to Peter's phone go straight from GitHub and spend no Grok usage. The box is a shared computer that sometimes pauses. GitHub runs and alerts are not affected. A box run pauses with it and goes on when the box wakes. No alert is sent for a pause (the box-pause alert is retired).
+Grok usage is Peter's too. Every PM wake spends some. So wakes are driven by events (a done ping, a message from Peter), never by polling. The one exception is the keep-awake check, which runs only while a box run needs it (see "The box"). Alerts to Peter's phone go straight from GitHub and spend no Grok usage. The box is a shared computer that sometimes pauses. GitHub runs and alerts are not affected. A box run pauses with it and goes on when the box wakes. No alert is sent for a pause (the box-pause alert is retired).
 
 ## CLAUDE_PUSH_TOKEN (a PAT) versus GITHUB_TOKEN
 
@@ -206,16 +206,25 @@ Queued, labeled and long runs are GitHub runs (workflow edits too: since 12/15 a
 
 **How a box run works (12/27/2026):**
 
-- **Keep-awake.** A read-only keep-awake script runs on the box every 5 minutes.
 - **No work-in-progress push by default.** Checkpoints are local commits. They are pushed to `claude/wip-<name>` only when the run is started with `CLAUDE_LAUNCH_WIP_PUSH=1`.
 - **The box does not wait for checks.** When Claude exits, the launcher reads the pull request's checks once, sends the finish ping (source `box`) and returns. `status` is `ready` only when the checks passed, `failed` for a failed check or a crashed run, `pending` when the checks have no answer yet, and `no_pr` with no pull request.
 - **The finish ping is durable.** A launcher stopped early still sends it on the way out (a hard kill cannot; `--resume` then sends it). A refused ping is retried 3 times with backoff, then a short note goes to Peter's phone through ntfy, and it is not marked sent, so `--resume` sends it again. A delivered answer (pull request, head commit, status) is not sent twice. Only a pass or fail answer is written to the sweep's ledger, so a pull request that was `pending` is still reported.
 - **One finish ping when checks are green.** For a `fix/*` pull request GitHub tells Peter's phone when the checks finish and wakes the coordinator only if they failed (see "How a run is started, and the done ping"). If the checks were already green when the run ended, the box ping says `ready`. A pull request on another branch outside `claude/` is left to the daily sweep.
 - **Phone alerts for `fix/*` pull requests (#668, 12/28/2026).** GitHub sends ntfy itself for four states: ready (a green draft says draft), checks failed, stuck (no checks after 10 minutes or pending over 45, from the hourly check) and conflict with `main` (hourly check, once per head commit). The hourly check also sends a pass or fail the event path missed. A hidden marker comment keeps each to one push, the label `hold` and an open long run do not silence them, and no push or marker names the branch. Only failed checks wake the coordinator (12/28/2026); ready, stuck and conflict send no wake. No box watchdog is retired by this. `scripts/harness-tests/claudeNotifyFix.test.js` proves it.
 
+**Keep-awake and run limits (12/30/2026):**
+
+- **When it starts.** When `/workspace/claude-launch.sh` starts a new session or resumes one, it starts `/workspace/keepawake-tick.sh` detached after 20 seconds. This is on by default and can be turned off with `CLAUDE_LAUNCH_KEEPAWAKE`.
+- **The hold.** `keepawake-tick.sh` creates `/workspace/.keepawake-hold` if it does not exist, storing the current awake-time seconds from `/proc/uptime`. It pings the "Keep box awake during Claude runs" webhook once (`keepawake_on`), so that routine resumes the outside scheduled check, "Box keep-alive tick". The schedule is outside the box because a paused box cannot wake itself.
+- **The check.** A read-only keep-awake script, `/workspace/keepawake-check.sh`, is read by that outside check every 5 minutes, and the check touches the box. (The one thing it removes is a hold that has reached the cap below.) It prints `STAY` while a `claude -p` run is alive, or while the hold file exists, which means the run's result has not yet been sent to Peter. After sending the result, the coordinator deletes the hold file. When no run is alive and there is no hold, it prints `STOP` and the outside schedule turns off.
+- **The 3-hour cap.** At 3 hours (10800 seconds) of awake time from the hold's start, the check removes the hold and prints `CAP`. The outside schedule turns off and the coordinator tells Peter.
+- **The log.** Each transition is written to `/workspace/keepawake-tick.log`.
+- **The run cap.** The launcher's default 90-minute (5400 second) run cap also counts only awake time. Each segment records `/proc/uptime` at its start, stops Claude when the difference reaches the cap, and records the problem. Time while the box is paused does not count.
+- **Usage.** The keep-awake check's daily Grok usage is reported to Peter.
+
 **Retire these on the Grok side, outside this repo (the coordinator does it; nothing in the repo can):**
 
-- the old box keep-alive routine (the keep-awake script above replaces it);
+- the old box keep-alive routine (the keep-awake script above replaces it; the on-demand "Box keep-alive tick" stays);
 - the watchdog's launch checks, its box-pause alert and its idle-on-box alert (the "no work running" alert). "Claude is idle" from GitHub is the only idle alert;
 - the "new blocker" routine's rule of alerting on every new problem-log line: it now alerts only on a line that starts with `BLOCKER:` (see "Phone alerts"), using `scripts/problemBlockers.js`.
 
@@ -225,20 +234,21 @@ Queued, labeled and long runs are GitHub runs (workflow edits too: since 12/15 a
 
 **The routine changes of 12/28/2026.**
 
-- `SitePlumb work ready` fast-exits on `ready`, `pr_open`, `auto_merged` and `idle`, and phone alerts for `fix/*` pull requests now come from GitHub itself (merged in #673). Since issue #675 GitHub sends none of those four statuses; it wakes the routine only for `failed`, `timeout`, `no_pr` and `conflict`, at most about once an hour, and for the Monday heartbeat and a long-run digest.
+- `SitePlumb work ready` fast-exits on `ready`, `pr_open`, `auto_merged` and `idle` for `claude/` and `fix/` pull requests, with no sweep and no message, because GitHub already alerts Peter's phone when one is ready.
+- `failed`, `conflict`, `timeout` and `no_pr` still wake the routine. Phone alerts for `fix/*` pull requests come from GitHub itself (merged in #673). Since issue #675 GitHub sends none of the four fast-exit statuses; it wakes the routine only for those four failure statuses, at most about once an hour, and for the Monday heartbeat and a long-run digest.
 - **Two daily decision batches,** about 9 AM and about 5 PM Detroit. Each reads the `## Next` section of the coordinator's status file (it replaced the retired next-items list) and starts the next approved item if nothing is running or queued.
 - **What a batch tells Peter.** It lists everything that waits on Peter, green drafts included, because no wake announces them any more. It is the coordinator's own schedule; GitHub adds no wake for it. GitHub's 6 AM line lists the same pull requests on the phone.
 - **The 5 PM usage line** shows today's coordinator usage percent against a 5 percent daily target.
 
-- The done-ping webhook, `SitePlumb work ready` for the first app: the one way GitHub reaches the Grok side. **Changed 12/15 (9:15 PM ET): the routine messages Peter directly** with what the ping says, so a coordinator that is slow to wake does not hide it. Named only; the address and secret are in the secrets list above.
-- **What the routine relays now (12/15, 9:15 PM ET).** It messages Peter right away, and PM's own wake reaches him within about a minute (measured 12/15, 9:29 PM ET). It is the backup channel and adds context; GitHub's ntfy push is the main one.
+- The done-ping webhook, `SitePlumb work ready` for the first app: the one way GitHub reaches the Grok side. **Changed 12/15 (9:15 PM ET): the routine messages Peter directly** with what the ping says (except the fast-exit statuses above), so a coordinator that is slow to wake does not hide it. Named only; the address and secret are in the secrets list above.
+- **What the routine relays now (12/15, 9:15 PM ET).** For a ping it acts on, it messages Peter right away, and PM's own wake reaches him within about a minute (measured 12/15, 9:29 PM ET). It is the backup channel and adds context; GitHub's ntfy push is the main one.
 - **Held messages go out at 6 AM.** A message the routine holds for quiet hours is released at 6 AM Detroit. A `BLOCKER:` line or an emergency is a silent notice, not held (Peter, 12/15).
 - **Grok "code mode" (12/15) turns routines into scripts**, so the first runs of any routine are watched: dr eggbot v2 or PM reads the first runs, and a changed routine is watched again.
 - **The heartbeat.** The weekly test line (Mondays, 6 AM Detroit) also posts to this webhook with `"source":"heartbeat"` and status `test`. The routine stays silent for it unless the webhook itself failed, so a routine that stopped delivering is found within a week.
 - The planned digest for a long run (`docs/plans/long-runs.md`) uses this same routine once at the end of the window, with the full text (source `long-run`, status `digest`). The routine only relays it to Peter and starts nothing. The ntfy headline goes first and is independent of it.
 - One-time backstop routines: a timed check PM sets so a missed ping is caught. Each is set once, for one item, and removed when the item is done.
 - Quiet hours: ntfy is low priority from 10 PM (11 PM before a day off) to 6 AM Detroit. A grouped wake is not held at night, because fixing overnight is the point.
-- What wakes PM: a backstop routine firing, a daily decision batch, a message from Peter (or from dr eggbot relaying Peter), and a grouped wake when PM is set to receive it. Nothing else. The routine messaging Peter does not wake PM by itself.
+- What wakes PM: a backstop routine firing, a daily decision batch, a message from Peter (or from dr eggbot relaying Peter), and a grouped wake when PM is set to receive it. Apart from the keep-awake routines (see "The box"), nothing else. The routine messaging Peter does not wake PM by itself.
 
 - **Fewer wakes (Peter, 12/16/2026, 8:33 AM ET).** Each wake of the `SitePlumb work ready` routine spends Grok usage even when nothing is new, so:
   - A green pull request needs no wake at all (12/28/2026).
@@ -270,7 +280,7 @@ Queued, labeled and long runs are GitHub runs (workflow edits too: since 12/15 a
 
 ### Grok usage
 
-Each wake costs Peter usage. So pings are event-driven, there is no polling and no babysitting a run, and a status check is a message from Peter, not a loop. A stall that Peter must see goes to his phone directly (see "Phone alerts"), not through PM.
+Each wake costs Peter usage. So pings are event-driven, there is no polling and no babysitting a run, and a status check is a message from Peter, not a loop. The one scheduled exception is the keep-awake check, on only while a box run needs it (see "The box"). A stall that Peter must see goes to his phone directly (see "Phone alerts"), not through PM.
 
 **Lean wakes (usage audit, 12/20/2026, `docs/audits/usage-efficiency-audit-2026-12-20.md`).** On 12/20 Projects Manager was 79 percent of the weekly Grok usage: 49 percent chat and multi-step reads, 21 percent `SitePlumb work ready` wakes. These rules change the routine's sweep and PM's habits; PM and dr eggbot apply them on the Grok side once this change merges:
 
