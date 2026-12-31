@@ -17687,6 +17687,8 @@ await (async function(){
   const day=n=>{$(`openClientCal();openDay(${T0+n*DAY});true`);const x=[...D.querySelectorAll('#dayBody .row-title')].map(e=>e.textContent).join('|');$('closeDay();true');return x;};
   const d1=day(1);
   t('a booking with no trade says Crew at the house, beside the one with a trade',d1==='Plumbing crew at the house|Crew at the house',d1);
+  /* the legend lists only the month on screen, and on the last day of a month the second booking is in the next one */
+  $(`(function(){var d=new Date(${T0+DAY});calNav((d.getFullYear()-calMonth.getFullYear())*12+d.getMonth()-calMonth.getMonth());})();true`);
   const legend=[...D.querySelectorAll('#calBody .cal-legend .li')].map(e=>e.textContent.trim()).sort().join('|');
   t('the schedule names each trade once, and Crew for the one with none',legend==='Crew|Plumbing crew',legend);
   t('no day on the homeowner\'s schedule is marked as a conflict',D.querySelectorAll('#calBody .cal-bar').length>0&&D.querySelectorAll('#calBody .cf').length===0);
