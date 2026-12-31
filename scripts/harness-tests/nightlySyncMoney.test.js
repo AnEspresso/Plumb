@@ -155,7 +155,8 @@ t('no other workflow starts when this one ends, so a passing night wakes nothing
 t('package.json has the script', JSON.parse(read(path.join(ROOT, 'package.json'))).scripts['props:nightly'] === 'node scripts/nightly-sync-money.js');
 
 /* ── the real property tests: the same seed makes the same cases ── */
-const missing = ['fast-check', 'jsdom', 'typescript'].filter((p) => !fs.existsSync(path.join(ROOT, 'node_modules', p)));
+/* asked of a child that really loads each one: npm run guard leaves node_modules on disk and refuses the load */
+const missing = ['fast-check', 'jsdom', 'typescript'].filter((p) => cp.spawnSync(process.execPath, ['-e', 'require(process.argv[1])', p], { cwd: ROOT }).status !== 0);
 if (missing.length) {
   console.log('note the real cases are not played here (not installed: ' + missing.join(', ') + '). The nightly workflow plays them after npm ci.');
 } else {
