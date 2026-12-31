@@ -80,7 +80,7 @@ t('passes: one :root and one shared rule', tokenProblems(':root{--paper:#F2EEE6;
 /* ---- 4. the worker ---- */
 const NOW = (/href="(plumb\.css[^"]*)"/.exec(html) || [])[1] || 'plumb.css';
 (async () => {
-  const list = await worker({}, offline).install();
+  const list = await worker({}, (u, res) => res('a file')).install();
   t('the worker saves the exact address the page asks for', list.includes(NOW) && list.includes('index.html'), NOW + ' in ' + list.join(' '));
 
   let w = worker({ [NOW]: 'new styles', 'plumb.css?v=1.0.0': 'old styles' }, offline);

@@ -20,6 +20,7 @@ const {tapSizeCheck}=require('./qa-tapsize.js');
 const {copyPolishCheck}=require('./qa-copy.js');
 const {iphoneLayoutCheck,iphonePage}=require('./qa-iphone.js');
 const {offlineBootCheck}=require('./qa-offline.js');
+const {updateCheck}=require('./qa-update.js');
 const {walkCheck}=require('./qa-walk.js');
 
 const PORT=8131;
@@ -152,10 +153,12 @@ async function iphoneLane(name,browserType){
 }
 
 /* C5 (#266): the first open with no signal, then the signal coming back, in WebKit (a real service worker and its cache).
-   See qa-offline.js. */
+   See qa-offline.js. Then a new version reaching an installed phone while a download or a check goes wrong: qa-update.js. */
 async function offlineLane(name,browserType){
   const r=await offlineBootCheck(browserType,PORT);
   r.results.forEach(x=>t(name,'offline · '+x.name,x.ok,x.detail));
+  const u=await updateCheck(browserType);
+  u.results.forEach(x=>t(name,'update · '+x.name,x.ok,x.detail));
 }
 
 /* Wave 2 S12 + S16 + S17: the website phone button, the Delete account sheet and the sign-in screen. See qa-walk.js. */
