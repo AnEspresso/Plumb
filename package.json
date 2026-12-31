@@ -35,7 +35,8 @@
     "suppressions": "node scripts/suppressions.js",
     "props": "node scripts/ledger-props.test.js && node scripts/sync-props.test.js",
     "props:ledger": "node scripts/ledger-props.test.js",
-    "props:sync": "node scripts/sync-props.test.js"
+    "props:sync": "node scripts/sync-props.test.js",
+    "props:nightly": "node scripts/nightly-sync-money.js"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "5.0.2",
