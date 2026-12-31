@@ -1866,8 +1866,8 @@ body:has(#subview.show) header,body:has(#clientview.show) header{visibility:hidd
 /* The class is named twice on purpose: a half must beat every footer button style (body.own .action-bar .b1 drew a border and corners inside the split). */
 body .hs-split.hs-split > .btn.hs-back,body .hs-split.hs-split > .hs-home{flex:1 1 0;min-width:0;width:auto;min-height:var(--tap);border:0;border-radius:0;background:transparent;color:var(--ink);box-shadow:none;transform:none;font-family:var(--f-sans);font-size:var(--t-md);font-weight:600;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 body .hs-split.hs-split > .btn.hs-back{border:0 !important;border-radius:0 !important;}   /* .b-cancel draws its border with !important */
-body .hs-split > .btn.hs-back{flex:2 1 0;padding:0 var(--s-2);min-width:0 !important;width:auto !important;}   /* beats #budgetDoneBtn / .leave-bar only-child min-width */
-body .hs-split > .hs-home{flex:3 1 0;display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);padding:0 var(--s-2);border-left:1px solid var(--line);}
+body .hs-split.hs-split > .btn.hs-back{flex:2 1 0;padding:0 var(--s-2);min-width:0 !important;width:auto !important;}   /* beats #budgetDoneBtn / .leave-bar only-child min-width */
+body .hs-split.hs-split > .hs-home{flex:3 1 0;display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);padding:0 var(--s-2);border-left:1px solid var(--line);}
 body .hs-split > .btn.hs-back:active,body .hs-split > .hs-home:active{background:var(--line-2);transform:none;}
 .hs-split span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%;}
 .hs-split svg{flex:none;}
@@ -2726,6 +2726,9 @@ body.own .cal-day.dbl{border-color:var(--clay);background:#fff;}
 /* Money: cream cards become white panels, group labels are 24px serif section titles, Stage/Trade is the joined track */
 body.own #budgetScrim .bgt-tot{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:4px 0 16px;}
 body.own #budgetScrim .bgt-tot .hero{padding:0 0 10px;}
+/* With no rows under it, the import button ends the card: no button margin or hero gap on top of the card padding. */
+body.own #budgetScrim .bgt-tot .hero:last-child:has(> .add-sub-btn){padding-bottom:0;}
+body.own #budgetScrim .bgt-tot .hero:last-child > .add-sub-btn:last-child{margin-bottom:0;}
 body.own #budgetScrim .hero-l{font-size:var(--t-lg);font-weight:600;color:var(--ink);margin-top:6px;}
 body.own #budgetScrim .hero-s{font-size:var(--t-sm);color:var(--ink-2);margin-top:8px;line-height:1.4;}
 body.own #budgetScrim .bgt-tot .row{min-height:64px;padding:14px 0 0;border-top:1px solid var(--line);}

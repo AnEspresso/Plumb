@@ -757,9 +757,9 @@
       <div class="sheet-head"><h4>Build brief</h4></div>
 <div class="sheet-body">
 <p class="fs-sm c-ink-3 mt-0 ml-0 mr-0 mb-3">What this house is after. Every phone on this job sees it.</p>
-<div class="field" id="briefPrioritiesField"><label>What matters most</label><textarea id="briefPriorities" rows="3" placeholder="A quiet house. Easy to keep. Room for everyone."></textarea><div class="brief-text" id="briefPrioritiesRead" hidden></div></div>
-<div class="field" id="briefLookField"><label>Look</label><textarea id="briefLook" rows="2" placeholder="Materials, colors, spaces you want"></textarea><div class="brief-text" id="briefLookRead" hidden></div></div>
-<div class="field" id="briefTradeoffsField"><label>Tradeoffs</label><textarea id="briefTradeoffs" rows="3" placeholder="Where to spend. What can stay simple."></textarea><div class="brief-text" id="briefTradeoffsRead" hidden></div></div>
+<div class="field" id="briefPrioritiesField"><label>What matters most</label><textarea id="briefPriorities" rows="3" oninput="growBox(this)" placeholder="A quiet house. Easy to keep. Room for everyone."></textarea><div class="brief-text" id="briefPrioritiesRead" hidden></div></div>
+<div class="field" id="briefLookField"><label>Look</label><textarea id="briefLook" rows="2" oninput="growBox(this)" placeholder="Materials, colors, spaces you want"></textarea><div class="brief-text" id="briefLookRead" hidden></div></div>
+<div class="field" id="briefTradeoffsField"><label>Tradeoffs</label><textarea id="briefTradeoffs" rows="3" oninput="growBox(this)" placeholder="Where to spend. What can stay simple."></textarea><div class="brief-text" id="briefTradeoffsRead" hidden></div></div>
 <p class="fs-xs c-ink-3 mt-0 ml-0 mr-0 mb-0" id="briefBy"></p>
 </div>
 <div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" id="briefDoneBtn" onclick="closeBuildBrief()"><span>Done</span></button><button class="b1 b-go btn btn-primary" id="briefSave" onclick="saveBuildBrief()">Save</button></div></div>

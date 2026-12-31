@@ -2,7 +2,10 @@
  *
  *   sheets  on a phone every sheet sits on the bottom edge at full width (320, 390 and 430 wide), rests on the keyboard
  *           when it is up, and keeps its foot above the home bar. From 700px wide it still floats in the middle.
- *   split   the two halves of the Back + house button draw no border or corners of their own, on every sheet foot.
+ *   split   the two halves of the Back + house button draw no border or corners of their own, one line divides them and
+ *           the house half is the wider one, on every sheet foot.
+ *   money   with no budget lines the card ends under Import from a spreadsheet, with no extra blank space.
+ *   brief   no Build brief box cuts off its words.
  *   back    where Back goes straight to the house there is ONE button, "Back to <address>". Where it goes to another
  *           screen first there are two, Back and the house. Each button is tapped and must land where it says.
  *
@@ -11,6 +14,7 @@
 'use strict';
 
 const H = 'p2';                                   /* 288 Calderwood Ln in the Example */
+const BARE = 'p4';                                /* 92 Maple Court, a house with no budget lines */
 const HOME = 34;                                  /* the home bar iphonePage puts on the page */
 const wait = (p) => p.waitForTimeout(450);        /* the sheet's rise animation and the paint watcher */
 
@@ -107,31 +111,101 @@ async function sheetsCheck(page, ok) {
 }
 
 async function splitCheck(page, ok) {
-  for (const scope of ['own', 'shell']) {
-    await page.evaluate(RESET);
-    const r = await page.evaluate((scope) => {
-      const had = document.body.className;
-      document.body.classList.remove('own', 'shell'); document.body.classList.add(scope);
-      const bad = []; let n = 0;
-      document.querySelectorAll('.sheet-scrim,#calview').forEach((sc) => {
-        sc.querySelectorAll('.sheet-foot .btn-secondary, .sheet-foot .b-cancel').forEach((btn) => {
-          if (btn.closest('.hs-split')) return;
-          houseSplitOn(btn, btn);
-          n++;
-          [btn, btn.parentNode.querySelector('.hs-home')].forEach((half) => {
-            const cs = getComputedStyle(half);
-            const own = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) + parseFloat(cs.borderRightWidth) +
-              (half === btn ? parseFloat(cs.borderLeftWidth) : 0);
-            if (own > 0 || parseFloat(cs.borderTopLeftRadius) > 0) bad.push(sc.id + ' ' + (half === btn ? 'Back' : 'house') + ' half: border ' + own + 'px, corner ' + cs.borderTopLeftRadius);
+  for (const [w, h] of [[390, 844], [320, 693]]) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const scope of ['own', 'shell']) {
+      await page.evaluate(RESET);
+      const r = await page.evaluate((scope) => {
+        const had = document.body.className;
+        document.body.classList.remove('own', 'shell'); document.body.classList.add(scope);
+        const bad = [], flat = []; let n = 0, sized = 0;
+        document.querySelectorAll('.sheet-scrim,#calview').forEach((sc) => {
+          const was = sc.classList.contains('show');
+          sc.classList.add('show');
+          sc.querySelectorAll('.sheet-foot .btn-secondary, .sheet-foot .b-cancel').forEach((btn) => {
+            if (btn.closest('.hs-split')) return;
+            houseSplitOn(btn, btn);
+            n++;
+            const home = btn.parentNode.querySelector('.hs-home');
+            [btn, home].forEach((half) => {
+              const cs = getComputedStyle(half);
+              const own = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) + parseFloat(cs.borderRightWidth) +
+                (half === btn ? parseFloat(cs.borderLeftWidth) : 0);
+              if (own > 0 || parseFloat(cs.borderTopLeftRadius) > 0) bad.push(sc.id + ' ' + (half === btn ? 'Back' : 'house') + ' half: border ' + own + 'px, corner ' + cs.borderTopLeftRadius);
+            });
+            /* the one line between the halves, in the split border color, and the house half the wider of the two */
+            const hs = getComputedStyle(home), edge = getComputedStyle(home.parentNode).borderTopColor;
+            if (hs.borderLeftWidth !== '1px' || hs.borderLeftStyle !== 'solid' || hs.borderLeftColor !== edge)
+              flat.push(sc.id + ' divider ' + hs.borderLeftWidth + ' ' + hs.borderLeftStyle + ' ' + hs.borderLeftColor);
+            const bw = btn.getBoundingClientRect().width, hw = home.getBoundingClientRect().width;
+            if (bw > 0) { sized++; if (hw <= bw + 1) flat.push(sc.id + ' house ' + Math.round(hw) + ' wide, Back ' + Math.round(bw)); }
+            houseSplitOff(btn);
           });
-          houseSplitOff(btn);
+          if (!was) sc.classList.remove('show');
         });
-      });
-      document.body.className = had;
-      return { n, bad };
-    }, scope);
-    ok('split footer (' + scope + '): on all ' + r.n + ' sheet feet the two halves draw no border or corners of their own', r.n > 20 && !r.bad.length, r.bad.slice(0, 5).join(' | '));
+        document.body.className = had;
+        return { n, sized, bad, flat };
+      }, scope);
+      const at = 'split footer at ' + w + ' (' + scope + '): on all ' + r.n + ' sheet feet ';
+      ok(at + 'the two halves draw no border or corners of their own', r.n > 20 && !r.bad.length, r.bad.slice(0, 5).join(' | '));
+      ok(at + 'one 1px line divides them and the house half is wider than Back', r.n > 20 && r.sized === r.n && !r.flat.length, r.sized + ' of ' + r.n + ' measured | ' + r.flat.slice(0, 5).join(' | '));
+    }
   }
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
+/* Money on a house with no budget lines: the card ends under the import button with the same space it has beside it. */
+async function moneyCheck(page, ok) {
+  for (const [w, h] of [[390, 844], [320, 693]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.evaluate(RESET);
+    await page.evaluate("nyOpenHouse('" + BARE + "');houseGoMoney();"); await wait(page);
+    const r = await page.evaluate(() => {
+      const card = document.querySelector('#budgetScrim .bgt-tot');
+      const btn = card && card.querySelector('.add-sub-btn');
+      if (!btn) return null;
+      const c = card.getBoundingClientRect(), b = btn.getBoundingClientRect();
+      return { beside: Math.round(b.left - c.left), under: Math.round(c.bottom - b.bottom), last: !card.querySelector('.row') };
+    });
+    ok('Money at ' + w + ' with no budget lines: no extra blank space under Import from a spreadsheet', r && r.last && r.under <= r.beside + 1, JSON.stringify(r));
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
+/* Build brief: every box is as tall as its words, however long the answer, narrow the phone or large the type. */
+async function briefCheck(page, ok) {
+  const clipped = () => page.evaluate(() => {
+    const boxes = [...document.querySelectorAll('#briefScrim .sheet-body textarea, #briefScrim .sheet-body .brief-text')].filter((e) => e.offsetParent);
+    return { n: boxes.length, bad: boxes.filter((e) => e.scrollHeight > e.clientHeight + 1).map((e) => e.id + ' shows ' + e.clientHeight + ' of ' + e.scrollHeight) };
+  });
+  const open = async () => {
+    await page.evaluate(RESET);
+    await page.evaluate(HOUSE + `openBuildBrief('${H}');`); await wait(page);
+  };
+  const check = async (what) => {
+    const r = await clipped();
+    ok('Build brief ' + what + ': no box cuts off its words', r.n === 3 && !r.bad.length, r.n + ' boxes | ' + r.bad.join(' | '));
+  };
+  const long = 'Spend on windows and the kitchen, keep the oak at the drive, and leave room to grow. '.repeat(8);
+  for (const [w, h] of [[390, 844], [320, 693]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await open();
+    await check('at ' + w);
+    await page.evaluate((long) => ['briefPriorities', 'briefLook', 'briefTradeoffs'].forEach((id) => {
+      const t = document.getElementById(id); t.value = long; t.dispatchEvent(new Event('input', { bubbles: true }));
+    }), long);
+    await check('at ' + w + ' after typing a long answer');
+  }
+  await page.evaluate(() => document.documentElement.setAttribute('data-ts', 'xl'));
+  await open();
+  await check('at 320 with the largest text size');
+  await page.evaluate(() => document.documentElement.removeAttribute('data-ts'));
+  await page.setViewportSize({ width: 430, height: 932 });
+  await open();
+  await page.setViewportSize({ width: 320, height: 693 }); await wait(page);
+  await check('narrowed from 430 to 320 while open');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(RESET);
 }
 
 /* [name, how to get there, what Back must land on]. A null landing means straight to the house. */
@@ -205,7 +279,7 @@ async function backCheck(page, ok) {
 async function phoneFitCheck(page) {
   const results = [];
   const ok = (name, cond, detail) => results.push({ name: 'phone fit · ' + name, ok: !!cond, detail: cond ? '' : String(detail === undefined ? '' : detail) });
-  for (const [what, go] of [['sheets', sheetsCheck], ['split', splitCheck], ['back', backCheck]]) {
+  for (const [what, go] of [['sheets', sheetsCheck], ['split', splitCheck], ['money', moneyCheck], ['brief', briefCheck], ['back', backCheck]]) {
     try { await go(page, ok); }
     catch (e) { ok(what + ': ran to the end', false, String(e && e.message).slice(0, 200)); }
   }

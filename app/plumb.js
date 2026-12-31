@@ -6477,6 +6477,7 @@ function openBuildBrief(pid){
   }
   try{labelHouseBack(document.getElementById('briefDoneBtn'),'Done');}catch(e){}
   document.getElementById('briefScrim').classList.add('show');
+  growBrief();   /* after show: a hidden box has no height to measure */
 }
 function closeBuildBrief(){document.getElementById('briefScrim').classList.remove('show');_briefPid=null;}
 function saveBuildBrief(){
@@ -22223,6 +22224,10 @@ if(typeof window!=='undefined'){
 }
 
 function growNote(ta){if(!ta)return;ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,260)+'px';}
+/* A box as tall as its words, with no cap (the Build brief). Measured on the real box, so it matches how this phone wraps. The sheet keeps its place. */
+function growBox(ta){if(!ta||ta.hidden)return;const sb=ta.closest('.sheet-body'),y=sb?sb.scrollTop:0;ta.style.height='auto';if(ta.scrollHeight)ta.style.height=(ta.scrollHeight+ta.offsetHeight-ta.clientHeight)+'px';if(sb)sb.scrollTop=y;}
+function growBrief(){['briefPriorities','briefLook','briefTradeoffs'].forEach(function(id){growBox(document.getElementById(id));});}
+if(typeof window!=='undefined')window.addEventListener('resize',function(){const s=document.getElementById('briefScrim');if(s&&s.classList.contains('show'))growBrief();});
 const FIELD_KINDS=[
   {id:'note',n:'Note',issue:false,crew:true,group:'log'},
   {id:'decision',n:'Decision',issue:false,group:'log'},
