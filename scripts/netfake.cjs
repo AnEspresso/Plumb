@@ -28,6 +28,8 @@ module.exports = `(function(){
      of a phone already closed ran out later and pushed on whichever phone was open by then. */
   F.timers=[];var realSet=window.setTimeout;window.setTimeout=function(f,ms){var t=realSet.apply(window,arguments);if(ms>=5000)F.timers.push(t);return t;};
   var cl=function(x){return x===undefined?undefined:JSON.parse(JSON.stringify(x));};
+  /* a value as text with its keys in one order: the same fields listed differently are the same */
+  var stable=function(x){return JSON.stringify(x,function(k,v){if(!v||typeof v!=='object'||Array.isArray(v))return v;var o={};Object.keys(v).sort().forEach(function(y){o[y]=v[y];});return o;});};
   var isObj=function(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&x!==DEL;};
   var strip=function(o){var r={};Object.keys(o).forEach(function(k){if(o[k]===DEL)return;r[k]=isObj(o[k])?strip(o[k]):cl(o[k]);});return r;};
   /* 2.580.0: as on the real server (Firestore emulator): an EMPTY map in a merge write replaces the field with {} */
@@ -73,6 +75,11 @@ module.exports = `(function(){
       if(F.rules==='new'){var own=o.byUid===F.uid&&n.byUid===F.uid&&n.by===o.by;
         var old=!('byUid' in o)&&!('byUid' in n)&&before.updatedByUid===F.uid&&o.by===nm&&nm&&n.by===o.by;return (own||old)?null:'permission-denied';}
       return (o.by===nm&&nm&&n.by===o.by)?null:'permission-denied';}
+    /* A2: clientSelOk: on a selection a homeowner changes only data, updatedAt and updatedBy beside the record, and in it only the
+       approval and the answers. Before, this fake took any save of one, so nothing noticed that the real rules refused them all. */
+    if(sub==='sel'&&r!=='builder'){if(r!=='client'||!before)return 'permission-denied';
+      var moved=function(a,b){return Object.keys(Object.assign({},a,b)).filter(function(k){return stable(a[k])!==stable(b[k]);});};
+      return moved(before,after).some(function(k){return ['data','updatedAt','updatedBy'].indexOf(k)<0;})||moved(before.data||{},after.data||{}).some(function(k){return ['approved','approvedAt','signed','spec','specAnswers'].indexOf(k)<0;})?'permission-denied':null;}
     if(sub==='inv'&&before&&before.data&&before.data.status&&before.data.status!=='draft'){
       var np=(after.data||{}).payments||[],op=before.data.payments||[];if(np.length<op.length||np.length>20)return 'permission-denied';
       for(var i=0;i<op.length;i++){if(JSON.stringify(np[i])===JSON.stringify(op[i]))continue;
