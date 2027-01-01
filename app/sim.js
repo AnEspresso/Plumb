@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.769.0 - Phone screens sit on the bottom edge and Back names the house';
+const SIM_VERSION='2.770.0 - A new account is set up on one page and always keeps its role';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -13536,6 +13536,14 @@ await (async function(){
      qa-offline.js in the engines job. */
   let OB=null;try{OB=require(path.join(__dirname,'offlineboot.js'));}catch(e){t('app/offlineboot.js loads',false,e&&e.message);}
   if(OB)await OB.run({file:path.join(__dirname,'plumb.html'),t:t});
+})();
+
+S('the first open of a new account');
+await (async function(){
+  /* From the sign-up form to the first screen on one page: the notice stays, the account record is always saved, an account with
+     no role is asked for it, and two accounts on one phone never share a saved copy. app/firstopen.js boots its own pages. */
+  let FO=null;try{FO=require(path.join(__dirname,'firstopen.js'));}catch(e){t('app/firstopen.js loads',false,e&&e.message);}
+  if(FO)await FO.run({file:path.join(__dirname,'plumb.html'),t:t});
 })();
 
 S('F3 a crew with only a link opens it with no signal');
