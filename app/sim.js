@@ -17288,6 +17288,62 @@ await (async function(){
   c.close();
 })();
 
+/* ── a batch of photos keeps every photo (P4-075, test sweep 12/30) ──
+   Each photo of a batch opens its own sheet 340 ms after the last one was saved, and the closed sheet emptied itself at 350 ms: a
+   small photo is read in under 10 ms, so its sheet was emptied and it was saved as a note with no photo. Then "All 8 photos filed". */
+S('a batch of photos keeps every photo');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const J=x=>JSON.parse($('JSON.stringify('+x+')'));
+  const el=id=>w.document.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  /* a small photo, read at once; one named bad cannot be read */
+  $("processPhoto=async function(f){if(/bad/.test(f.name))throw new Error('not a photo');photoURLs[f.name]='blob:https://sim.test/'+f.name;return f.name;};window.__said=[];toast=(function(o){return function(m){window.__said.push(m);return o(m);};})(toast);true");
+  const fresh=()=>$("state.session={role:'builder',name:'You'};state.projects=[{id:'btH',name:'Batch House',street:'8 Batch Rd',stageDone:{},members:{},items:[],logs:[],bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:50}];state.activeId='btH';window.__said=[];true");
+  const pick=names=>$('impPhotoFiles('+JSON.stringify(names)+".map(function(n){return {name:n,type:'image/png'};}));true");
+  const sheetFor=async(i,n)=>{for(let k=0;k<60;k++){if(el('sheet').classList.contains('show')&&el('sheetSub').textContent.startsWith('Photo '+i+' of '+n))return true;await wait(10);}return false;};
+  const filed=()=>J('P().items.map(function(i){return [i.cap,i.photoId||null];})').reverse().map(x=>x.join(':')).join();
+  const said=()=>J('window.__said').filter(x=>/filed|unfiled/.test(x)).join(' | ');
+  const save=words=>{el('caption').value=words;el('saveBtn').click();};
+
+  fresh();pick(['b1','b2','b3','b4']);
+  let opened=0,shown=0;
+  for(let i=1;i<=4;i++){if(await sheetFor(i,4))opened++;await wait(420);   /* a person reads the sheet first */
+    if($('pendingPhotoId')==='b'+i&&!!el('drop').querySelector('img'))shown++;save('word '+i);}
+  await wait(420);
+  t('every photo opens its own sheet, counted',opened===4,opened);
+  t('the sheet still shows its photo after the last one has finished closing',shown===4,shown+' of 4');
+  t('every note is saved with its own photo',filed()==='word 1:b1,word 2:b2,word 3:b3,word 4:b4',filed());
+  t('the last line says all 4 are filed',said()==='All 4 photos filed',said());
+
+  /* the last line counts the photos that were saved, nothing else */
+  fresh();pick(['c1','bad2','c3']);
+  await sheetFor(1,3);await wait(420);save('one');await sheetFor(3,3);await wait(420);save('three');await wait(420);
+  t('a photo that cannot be read is not counted as filed',said()==='2 of 3 photos filed'&&filed()==='one:c1,three:c3',said()+' '+filed());
+  fresh();pick(['d1','d2bad']);
+  await sheetFor(1,2);await wait(420);save('one');await wait(900);
+  t('nor is the last one',said()==='1 of 2 photos filed',said());
+
+  /* a sheet that lost its photo never passes for filed: the photo is offered again */
+  fresh();pick(['e1','e2']);
+  await sheetFor(1,2);await wait(420);$('pendingPhotoId=null');save('');await wait(700);
+  t('a photo that was not saved is offered again',$('pendingPhotoId')==='e1'&&el('sheetSub').textContent.startsWith('Photo 1 of 2')&&filed()==='',el('sheetSub').textContent+' '+filed());
+  save('one');await sheetFor(2,2);await wait(420);save('two');await wait(420);
+  t('and then both are filed',said()==='All 2 photos filed'&&filed()==='one:e1,two:e2',said()+' '+filed());
+
+  /* Cancel says how many were left, the one on screen too, and the batch is over */
+  fresh();pick(['g1','g2','g3']);
+  await sheetFor(1,3);await wait(420);save('one');await sheetFor(2,3);await wait(420);$('closeSheet()');await wait(420);
+  t('Cancel counts the photo on screen with the ones still waiting',said()==='2 photos left unfiled',said());
+  fresh();pick(['h1']);await sheetFor(1,1);await wait(420);$('closeSheet()');await wait(420);
+  t('Cancel on the last photo says it was left',said()==='1 photo left unfiled',said());
+  $('openSheet(true)');save('Poured the garage slab');await wait(420);
+  t('a save after that says nothing about photos',said()==='1 photo left unfiled',said());
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
 /* ════ #691 Win 4: the first screen has one clear way to start ════
    Two buttons, Sign in and Create account. The example, the setup call, the invite code and using the app without an account
    sit under one More line. The website's "Start your first house free" opens the app at ?start=1, on the create-account form.

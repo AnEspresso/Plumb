@@ -4373,13 +4373,19 @@ function impPhotoFiles(files){
   const p=impSite()||P();if(!p){toast('Create the job first');return;}
   window._impQueue=files.slice();
   window._impTotal=files.length;
+  window._impFiled=0;
   _impNext();
 }
+/* P4-075: the last line counts the photos that were saved. The photo on screen stays at the head of the queue until its note is
+   saved with it (_impSaved), so one that was not saved is offered again, and Cancel counts it with the ones still waiting. */
+function _impSaved(photoId){const q=window._impQueue||[];if(q.length&&photoId){q.shift();window._impFiled++;}}
+function _impDone(){const n=window._impTotal||0,ok=window._impFiled||0;window._impTotal=0;
+  if(n)toast(ok===n?'All '+n+' photos filed':ok+' of '+n+' photos filed');}
 async function _impNext(){
   const q=window._impQueue||[];
-  if(!q.length){toast('All '+(window._impTotal||0)+' photos filed');window._impTotal=0;return;}
-  const f=q.shift();
-  const n=(window._impTotal||0)-q.length;
+  if(!q.length){_impDone();return;}
+  const f=q[0];
+  const n=(window._impTotal||0)-q.length+1;
   try{
     const id=await processPhoto(f);
     try{openSheet(false);}catch(e){}
@@ -4388,7 +4394,7 @@ async function _impNext(){
     if(d)d.innerHTML='<img src="'+photoURLs[id]+'" alt="">';
     const sub=document.getElementById('sheetSub');
     if(sub)sub.textContent='Photo '+n+' of '+(window._impTotal||n)+' \u2014 pick the area, add a caption, save.';
-  }catch(e){toast('Could not read one photo \u2014 skipped');_impNext();}
+  }catch(e){toast('Could not read one photo \u2014 skipped');q.shift();_impNext();}
 }
 function copyTextFallback(t){
   try{
@@ -22509,7 +22515,7 @@ function toggleFieldHint(e){
   h.hidden=!h.hidden;
 }
 function openFieldNote(){
-  _fieldNote=true;_fieldKind='note';
+  sheetSettle();_fieldNote=true;_fieldKind='note';
   openSheet(false);
   const p=P()||{};
   document.getElementById('sheetTitle').textContent='Field Notes';
@@ -22550,7 +22556,7 @@ function fnPaintCapture(crew){
   _fnSheetOrder(true);
   _fnArmDrop();
 }
-function openSheet(asLog,logDate){try{const _hr=document.getElementById('fnHouseRow');if(_hr){_hr.hidden=true;_hr.innerHTML='';}const _sh0=document.getElementById('sheetHouse');if(_sh0){_sh0.hidden=true;_sh0.innerHTML='';}}catch(e){}sheetIsLog=!!asLog;editingLogDate=asLog?(logDate||todayStr()):null;
+function openSheet(asLog,logDate){sheetSettle();try{const _hr=document.getElementById('fnHouseRow');if(_hr){_hr.hidden=true;_hr.innerHTML='';}const _sh0=document.getElementById('sheetHouse');if(_sh0){_sh0.hidden=true;_sh0.innerHTML='';}}catch(e){}sheetIsLog=!!asLog;editingLogDate=asLog?(logDate||todayStr()):null;
   if(asLog)_fieldNote=false;
   try{_fnSheetOrder(false);}catch(e){}
   if(!asLog&&!_fieldNote)_fieldNote=false;
@@ -22576,12 +22582,12 @@ function openSheet(asLog,logDate){try{const _hr=document.getElementById('fnHouse
   try{labelHouseBack(document.getElementById('sheetCancelBtn'),'Cancel');}catch(e){}}
 function _impAfterSave(){
   if((window._impQueue||[]).length){setTimeout(_impNext,260);}
-  else if(window._impTotal){toast('All '+window._impTotal+' photos filed');window._impTotal=0;}
+  else _impDone();
 }
 function closeSheet(keepDraft){
   if(_fieldNote&&!sheetIsLog){if(keepDraft===true)fnDraftKeep();else fnDraftClear();}   /* A8: only a Field Note owns the draft; another sheet closing leaves it alone */
   if(window._impSaving){setTimeout(_impAfterSave,80);}
-  else if((window._impQueue||[]).length){const n=window._impQueue.length;window._impQueue.length=0;window._impTotal=0;toast(n+' photo'+(n>1?'s':'')+' left unfiled');}const _sc2=document.getElementById('scrim'),_sh2=document.getElementById('sheet');if(_sc2){_sc2.classList.remove('show');_sc2.style.zIndex='';}if(_sh2){_sh2.classList.remove('show');_sh2.style.zIndex='';}setTimeout(resetSheet,350);try{houseMaybeResume();}catch(e){}}
+  else if((window._impQueue||[]).length){const n=window._impQueue.length;window._impQueue.length=0;window._impTotal=0;toast(n+' photo'+(n>1?'s':'')+' left unfiled');}const _sc2=document.getElementById('scrim'),_sh2=document.getElementById('sheet');if(_sc2){_sc2.classList.remove('show');_sc2.style.zIndex='';}if(_sh2){_sh2.classList.remove('show');_sh2.style.zIndex='';}clearTimeout(_sheetResetT);_sheetResetT=setTimeout(resetSheet,350);try{houseMaybeResume();}catch(e){}}
 /* ── Photo-drop rebuild. Adding a photo replaces the drop's innerHTML, which destroys
    the placeholder AND the hidden file input inside it. Rebuilding from these canonical
    templates (instead of re-attaching surviving nodes) is the only safe reset. ── */
@@ -22746,7 +22752,12 @@ function _fnSheetOrder(noteFirst){
     sheet.insertBefore(drop, fl);
   }
 }
-function resetSheet(){try{const sb=document.getElementById('sheetBody');if(sb)sb.scrollTop=0;}catch(e){}pendingPhotoId=null;_fieldNote=false;_fnLocRun=null;_fnLocAt=null;_fnLocAsking=false;_fieldKind='note';_fnDropArmed=true;clearTimeout(window._fnDropReady);document.getElementById('caption').value='';document.getElementById('flag').classList.remove('on');document.getElementById('shareToggle').classList.remove('on');
+/* A closed sheet empties itself 350 ms later, once it has slid out of sight. Opened again sooner (the next photo of a batch, a day
+   tapped again), that late reset emptied the sheet that was now open: its photo and its words were gone with no message (P4-075,
+   P4-136). So a sheet that opens runs the waiting reset first, and there is never one left to land on it. */
+let _sheetResetT=0;
+function sheetSettle(){if(_sheetResetT)resetSheet();}
+function resetSheet(){clearTimeout(_sheetResetT);_sheetResetT=0;try{const sb=document.getElementById('sheetBody');if(sb)sb.scrollTop=0;}catch(e){}pendingPhotoId=null;_fieldNote=false;_fnLocRun=null;_fnLocAt=null;_fnLocAsking=false;_fieldKind='note';_fnDropArmed=true;clearTimeout(window._fnDropReady);document.getElementById('caption').value='';document.getElementById('flag').classList.remove('on');document.getElementById('shareToggle').classList.remove('on');
   document.querySelectorAll('.sheet .chip').forEach(c=>{c.classList.remove('on');c.disabled=false;});
   syncAreaExclusivity(document.getElementById('areaChips'));
   const cs=document.getElementById('crewSelect');if(cs)cs.selectedIndex=0;
@@ -22791,7 +22802,7 @@ async function save(){
   if(!cap&&!pendingPhotoId){closeSheet();return;}
   const rec={id:Data.nextItemId(),cap:cap||'(no note)',area,crew,issue:isIssue,status:isIssue?'open':undefined,photoId:pendingPhotoId,sw:'dove',t:Date.now(),day:0,share};
   if(ck){rec.fieldKind=ck.id;if(ck.issue){rec.cap=cap||ck.n;rec.area=[ck.n].concat(picked).join(' \u00b7 ');}}
-  Data.addItem(rec);logEvent('recordSave','#'+rec.id+(isIssue?' [issue]':'')+(share?' [shared]':'')+' · '+area);
+  Data.addItem(rec);_impSaved(rec.photoId);logEvent('recordSave','#'+rec.id+(isIssue?' [issue]':'')+(share?' [shared]':'')+' · '+area);
   renderFeed();closeSheet();toast(isIssue?'Open item logged':(share?'Added · shared with homeowner':'Added to the record'));
   if(state.session&&state.session.role==='subs')renderSubView();}
 
