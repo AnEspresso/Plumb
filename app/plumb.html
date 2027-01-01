@@ -1208,7 +1208,8 @@
       <div class="fld-label mt-2">Status / note (optional)</div>
       <input id="docStatus" placeholder="e.g. Signed, Complete, Collecting…">
       <div class="fld-label mt-2">File (optional)</div>
-      <input id="docFile" type="file" class="fld-file" accept="application/pdf,image/*,.pdf,.doc,.docx,.xls,.xlsx,.heic,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      <input id="docFile" type="file" class="fld-file" onchange="docFileSync()" accept="application/pdf,image/*,.pdf,.doc,.docx,.xls,.xlsx,.heic,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      <div id="docFileBig" class="fld-hint hide c-clay" role="alert"></div>
       <div class="fld-hint">Pick a standard name so the file stays organized — or choose “Other” to name it yourself. Attach a PDF, photo, or scan; it’s stored on this device for now.</div>
 </div>
 <div class="action-bar sheet-foot"><button class="b1 b-cancel btn btn-secondary" onclick="closeAddDoc()">Cancel</button><button class="b1 b-go btn btn-primary" id="docSaveBtn" onclick="saveDoc()">Add document</button></div></div>

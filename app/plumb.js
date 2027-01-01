@@ -1890,6 +1890,7 @@ function openAddDoc(aud){
   tsel.value='';onDocTypeChange(sel);
   document.getElementById('docStatus').value='';
   const f=document.getElementById('docFile');if(f)f.value='';
+  {const w=document.getElementById('docFileBig');if(w)w.classList.add('hide');}
   const as=document.getElementById('docAud');if(as){as.value=(aud==='subs'||aud==='homeowner'||aud==='all')?aud:'team';try{ssSync('docAud');}catch(e){}}
   docAudHint();
   document.getElementById('docScrim').classList.add('show');
@@ -1902,6 +1903,12 @@ function onDocTypeChange(sel){docSaveSync();const w=document.getElementById('doc
   const t=DOC_TRADE_HINT[sel.value],ts=document.getElementById('docTrade');if(ts&&t&&!ts.value){ts.value=t;try{ssSync('docTrade');}catch(e){}}
   try{docAudHint();}catch(e){}}
 function closeAddDoc(){document.getElementById('docScrim').classList.remove('show');}
+/* P3-125: storage.rules takes a file under 25 MB. A bigger one is refused here, when it is picked and again at Add document, so
+   nothing ever says uploaded for a file the server will not take. */
+const DOC_MAX=25*1024*1024;
+function docTooBig(file){return !!file&&file.size>=DOC_MAX;}
+function docFileSync(){const f=document.getElementById('docFile'),w=document.getElementById('docFileBig');
+  if(w){w.textContent=DOC_TOO_BIG;w.classList.toggle('hide',!docTooBig(f&&f.files&&f.files[0]));}}
 /* Add a document straight from a trade's install packet — opens the normal
    add-doc modal with that trade preselected, so the new doc routes to the packet. */
 function addPacketDoc(tradeId){openAddDoc('subs');
@@ -1911,6 +1918,7 @@ async function saveDoc(){
   if(!name){toast('Pick or name a document');return;}
   const fileEl=document.getElementById('docFile');const file=fileEl&&fileEl.files&&fileEl.files[0];
   if(file&&!docMimeOf(file)){toast(DOC_TYPE_NO);return;}   /* #11: only what storage.rules lets a document be */
+  if(docTooBig(file)){toast(DOC_TOO_BIG);return;}
   const extM=file&&file.name&&file.name.match(/\.[a-z0-9]{2,5}$/i);
   if(extM&&!/\.[a-z0-9]{2,5}$/i.test(name))name+=extM[0];
   else if(!/\.[a-z0-9]{2,4}$/i.test(name))name+='.pdf';
@@ -22216,6 +22224,7 @@ const CO_RECHECK_FAIL='Couldn’t check right now. Try again in a minute.';   /*
 const UPLOAD_FAILED='Didn\u2019t upload. Tap to try again.';   /* #11 badge */
 const UPLOAD_RETRYING='Trying the upload again';   /* #11 toast */
 const DOC_TYPE_NO='We can’t add that kind of file. Use a PDF, photo, Word, or Excel file.';   /* #11 */
+const DOC_TOO_BIG='That file is over 25 MB, so it can’t be added. Save a smaller copy and add that one.';   /* P3-125 */
 const QB_NO_MONEY='Only builders with money access can send costs to QuickBooks.';   /* #13 */
 /* #513: a cost that is already in QuickBooks. New words, for Agency. */
 const QB_COST_WORDS={same:'Already in QuickBooks. SitePlumb can\u2019t change the QuickBooks copy.',

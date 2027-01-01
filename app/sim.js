@@ -17372,6 +17372,44 @@ await (async function(){
   w.close();
 })();
 
+/* ── a file over the limit is refused before anything says uploaded (P3-125, test sweep 12/30) ──
+   The server takes files under 25 MB (storage.rules). The app never looked at the size: a 26 MB plan said "Document uploaded", the
+   row read Uploaded for the crew too, and the file never reached the server. */
+S('a file over 25 MB is refused');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const el=id=>w.document.getElementById(id);
+  const MB=1048576,WORDS='That file is over 25 MB, so it can’t be added. Save a smaller copy and add that one.';
+  $("state.session={role:'builder',name:'You'};state.projects=[{id:'bfH',name:'Big File House',street:'25 Limit Rd',stageDone:{},members:{},items:[],logs:[],bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:50}];state.activeId='bfH';window.__kept=[];window.__up=[];idbPutDoc=async function(k,b){window.__kept.push(k);};CloudFiles.queue=function(k,s,id){window.__up.push(id);};true");
+  const pick=(name,type,size)=>{const f={name,type,size};Object.defineProperty(el('docFile'),'files',{value:f.name?[f]:[],configurable:true});el('docFile').dispatchEvent(new w.Event('change',{bubbles:true}));};
+  const form=()=>{$('openAddDoc()');el('docType').value='Approved Building Plans';$('docSaveSync()');el('toast').textContent='';};
+  const warned=()=>{const e=el('docFileBig');return !!e&&!e.classList.contains('hide')?e.textContent.trim():'';};
+  const docs=()=>$('(P().docs||[]).length'),kept=()=>$('window.__kept.length')+$('window.__up.length');
+
+  form();pick('plans.pdf','application/pdf',26*MB);
+  t('the form says so as soon as the file is picked',warned()===WORDS,warned());
+  await $('saveDoc()');
+  t('Add document refuses it in the same plain words',el('toast').textContent===WORDS,el('toast').textContent);
+  t('nothing is added, kept or sent, and the form stays open',docs()===0&&kept()===0&&el('docScrim').classList.contains('show'),docs()+' '+kept());
+  pick('photo.jpg','image/jpeg',40*MB);await $('saveDoc()');
+  t('a photo or scan over the limit is refused the same way',el('toast').textContent===WORDS&&docs()===0);
+  pick('plans.pdf','application/pdf',25*MB);await $('saveDoc()');
+  t('exactly 25 MB is refused too, because the server refuses it',el('toast').textContent===WORDS&&docs()===0);
+  pick('plans-small.pdf','application/pdf',25*MB-1);
+  t('picking a smaller copy clears the message',warned()==='',warned());
+  await $('saveDoc()');
+  t('and the smaller copy is added',el('toast').textContent==='Document uploaded'&&docs()===1&&kept()===2,el('toast').textContent+' '+docs()+' '+kept());
+  form();t('the next document starts with no message',warned()==='');
+  pick('tool.exe','application/x-msdownload',26*MB);await $('saveDoc()');
+  t('a file of the wrong kind still says which kinds work',el('toast').textContent===$('DOC_TYPE_NO'),el('toast').textContent);
+  pick('','',0);el('toast').textContent='';await $('saveDoc()');
+  t('a document with no file is still added',el('toast').textContent==='Document added'&&docs()===2,el('toast').textContent);
+  /* scripts/harness-tests/fileLimit.test.js holds this limit and the one in storage.rules together */
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
 /* ════ Ease-of-use audit, section 6 decision 5 (issue #692): paying a crew asks one quiet question, and never holds the payment ════ */
 S('paying a crew asks about the lien waiver');
 await (async function(){
