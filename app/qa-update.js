@@ -53,6 +53,34 @@ const CASES=[
 const version=p=>p.evaluate(()=>typeof PLUMB_VERSION==='string'?PLUMB_VERSION.split(' ')[0]:'').catch(()=>'');   /* '' while the page is loading */
 async function arrives(p,ms){const t0=Date.now();while(Date.now()-t0<ms){if(await version(p)===NEXT)return Date.now()-t0;await sleep(150);}return 0;}
 
+/* The words-are-being-typed case has failed in CI and the cause is not known (#748). When its new version does not come, and only then,
+   this prints what the app and the worker hold, as one block. It changes no check and no limit on one. For a page that cannot be read
+   (hung, or part way through a reload) the block says that instead. controllerVersion: the worker file has one address for every version, so the
+   controlling worker is asked for its cache name, which has the version in it. */
+async function printState(p){
+  const read=p.evaluate(async()=>{
+    const get=f=>{try{return f();}catch(e){return e.name==='ReferenceError'?'(closure-scoped)':'(threw: '+e.message+')';}};
+    const out={};
+    out._formMine=get(()=>[..._formMine].map(([key,m])=>({key,was:m.was,set:m.set})));   /* read first: formDirty() tidies it */
+    out.swTypingOpen=get(()=>swTypingOpen());
+    out.swPhotoOpen=get(()=>swPhotoOpen());
+    out.formDirty=get(()=>formDirty());
+    out.tourCatch=get(()=>{const e=document.getElementById('tourCatch');if(!e)return 'not in the page';
+      const c=getComputedStyle(e),r=e.getBoundingClientRect();return {display:c.display,visibility:c.visibility,width:r.width,height:r.height};});
+    out.reloading=get(()=>reloading);
+    out.hadController=get(()=>hadController);
+    out.PLUMB_VERSION=get(()=>PLUMB_VERSION.split(' ')[0]);
+    const worker=w=>w?{state:w.state,scriptURL:w.scriptURL}:null;
+    const reg=await navigator.serviceWorker.getRegistration(),ctl=navigator.serviceWorker.controller;
+    out.installing=worker(reg&&reg.installing);out.waiting=worker(reg&&reg.waiting);out.active=worker(reg&&reg.active);out.controller=worker(ctl);
+    out.controllerVersion=ctl?await new Promise(ok=>{const c=new MessageChannel();c.port1.onmessage=e=>ok(e.data);setTimeout(()=>ok('(no answer in 3 s)'),3000);ctl.postMessage('VERSION',[c.port2]);}):null;
+    return out;
+  }).then(out=>Object.entries(out).map(([k,v])=>'  '+k+': '+JSON.stringify(v)),e=>['  the page could not be read: '+String(e&&e.message).split('\n')[0]]);
+  let timer;const late=new Promise(ok=>{timer=setTimeout(()=>ok(['  the page did not answer in 10 s']),10000);});
+  const lines=await Promise.race([read,late]);clearTimeout(timer);
+  console.log(['--- update check state: words are being typed, the new version is not running ---',...lines,'--- end of update check state ---'].join('\n'));
+}
+
 async function oneCase(browser,name,c,t){
   const s=await site(c);const ctx=await browser.newContext({viewport:{width:390,height:844}});
   try{
@@ -72,6 +100,7 @@ async function oneCase(browser,name,c,t){
       t('new version while words are being typed: it waits and the words stay',!early&&kept==='Beam is cut short',early+' '+kept);
       await p.evaluate(()=>{closeSheet();});
       const ms=await arrives(p,SOON);
+      if(!(ms>0))await printState(p);
       t('and once the sheet is closed the new version is running',ms>0,ms);
       return;}
     const ms=await arrives(p,c.soon||SOON);
