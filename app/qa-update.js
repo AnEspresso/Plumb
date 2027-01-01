@@ -8,7 +8,12 @@
  * The last case has words typed: the new version waits for them. That the app opens again in the same place is checked in the sim (#698),
  * because the example houses used here keep no place.
  *
- * Used by qa-smoke.js (the engines job, lane offline). Alone:  node qa-update.js   (needs `playwright` and its WebKit). */
+ * A case that runs out of time has failed, and stays failed. After that it is watched for 60 seconds more and one block is printed
+ * (update check state): what the app and the worker hold, each step of the handover to the new version and when, and what the server
+ * sent. It is there because some cases fail in CI only, and where the handover stops is not known (#748).
+ *
+ * Used by qa-smoke.js (the engines job, lane offline). Alone:  node qa-update.js   (needs `playwright` and its WebKit).
+ * QA_UPDATE_REPEAT=5 runs the cases five times over. */
 'use strict';
 const http=require('http'),fs=require('fs'),path=require('path');
 const {servedFile,contentType}=require('./appfile.js');
@@ -17,17 +22,23 @@ const NOW=/plumb-v([\d.]+)/.exec(fs.readFileSync(path.join(__dirname,'sw.js'),'u
    never came however long the wait. A hung app file is given up on after 15 seconds (STALL in sw.js), so that case has its own limit */
 const SOON=30000;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* how much longer a failed case is watched, to learn whether the new version ever came. No check waits on it */
+const WATCH_MORE=60000;
+/* p, or `or` when it has not answered in ms: a hung page must not hang the report */
+const within=(p,ms,or)=>{let timer;return Promise.race([p,new Promise(ok=>{timer=setTimeout(()=>ok(or),ms);})]).finally(()=>clearTimeout(timer));};
 
 async function site(c){
-  const s={live:NOW,hang:()=>false,fail:()=>false};let other=0;
+  const s={live:NOW,hang:()=>false,fail:()=>false,asked:[]};let other=0;
   const answer=outside=>(req,resp)=>{
     const u=req.url;
-    if(s.hang(u))return;
-    if(s.fail(u)){resp.writeHead(503);resp.end();return;}
+    const note=what=>{if(!outside)s.asked.push({at:Date.now(),what:u+'  '+what});};   /* for the report: sw.js and the app's files */
+    if(s.hang(u)){note('never answered');return;}
+    if(s.fail(u)){note('answered 503');resp.writeHead(503);resp.end();return;}
     if(outside){resp.writeHead(200,{'Content-Type':/font/.test(u)?'text/css':'text/javascript','Access-Control-Allow-Origin':'*',
       'Cache-Control':c.dropped?'no-store':'public, max-age=31536000'});resp.end('/* ok */');return;}
     const f=servedFile(__dirname,decodeURIComponent(u.split('?')[0]).replace(/^\//,''));let body=fs.readFileSync(f);
     if(/\.(js|html)$/.test(f))body=String(body).split(NOW).join(s.live).split('https://www.gstatic.com/').join('http://localhost:'+other+'/').split('https://fonts.googleapis.com/').join('http://localhost:'+other+'/font/');
+    note(s.live===NOW?'sent old':'sent new');
     resp.writeHead(200,{'Content-Type':contentType(f)});resp.end(body);};
   const servers=[http.createServer(answer(true)),http.createServer(answer(false))];
   for(const x of servers)await new Promise(r=>x.listen(0,r));
@@ -53,11 +64,37 @@ const CASES=[
 const version=p=>p.evaluate(()=>typeof PLUMB_VERSION==='string'?PLUMB_VERSION.split(' ')[0]:'').catch(()=>'');   /* '' while the page is loading */
 async function arrives(p,ms){const t0=Date.now();while(Date.now()-t0<ms){if(await version(p)===NEXT)return Date.now()-t0;await sleep(150);}return 0;}
 
-/* The words-are-being-typed case has failed in CI and the cause is not known (#748). When its new version does not come, and only then,
-   this prints what the app and the worker hold, as one block. It changes no check and no limit on one. For a page that cannot be read
-   (hung, or part way through a reload) the block says that instead. controllerVersion: the worker file has one address for every version, so the
-   controlling worker is asked for its cache name, which has the version in it. */
-async function printState(p){
+/* Runs in each page of the phone, before the app's own code. It only listens: each step of the handover from the old worker to the new
+   one goes out as a console line with its time, so it is kept when the app reloads itself. The calls it watches are passed on as made. */
+function listen(){
+  const sw=navigator.serviceWorker;if(!sw||window!==window.top)return;   /* the app's page, not a frame in it */
+  const note=what=>console.debug('QAUPDATE '+JSON.stringify({at:Date.now(),what}));
+  note('page opened, '+(sw.controller?'with':'without')+' a worker in control');
+  addEventListener('DOMContentLoaded',()=>note('page read, version '+(typeof PLUMB_VERSION==='string'?PLUMB_VERSION.split(' ')[0]:'(none)')));
+  addEventListener('pagehide',()=>note('page closing or reloading'));
+  const seen=[];   /* the workers are held here, so their events keep coming */
+  const follow=w=>{
+    if(!w||seen.indexOf(w)>=0)return;
+    const n=seen.push(w);note('worker '+n+' first seen: '+w.state);
+    w.addEventListener('statechange',()=>note('worker '+n+' is now: '+w.state));};
+  sw.ready.then(reg=>{
+    follow(reg.active);follow(reg.waiting);follow(reg.installing);
+    reg.addEventListener('updatefound',()=>{note('updatefound');follow(reg.installing);});
+  });
+  sw.addEventListener('controllerchange',()=>note('controllerchange'));
+  const post=ServiceWorker.prototype.postMessage;
+  ServiceWorker.prototype.postMessage=function(m){if(m==='SKIP_WAITING')note('the app posted skip-waiting');return post.apply(this,arguments);};
+  const watch=(proto,call)=>{const real=proto[call];proto[call]=function(){
+    note(call+'() called');const done=real.apply(this,arguments);
+    done.then(()=>note(call+'() ended'),e=>note(call+'() failed: '+e.message));
+    return done;};};
+  watch(ServiceWorkerContainer.prototype,'register');watch(ServiceWorkerRegistration.prototype,'update');
+}
+
+/* What the app and the worker hold now. For a page that cannot be read (hung, or part way through a reload) it says that instead.
+   controllerVersion: the worker file has one address for every version, so the controlling worker is asked for its cache name, which
+   has the version in it. */
+async function readState(p){
   const read=p.evaluate(async()=>{
     const get=f=>{try{return f();}catch(e){return e.name==='ReferenceError'?'(closure-scoped)':'(threw: '+e.message+')';}};
     const out={};
@@ -75,16 +112,50 @@ async function printState(p){
     out.installing=worker(reg&&reg.installing);out.waiting=worker(reg&&reg.waiting);out.active=worker(reg&&reg.active);out.controller=worker(ctl);
     out.controllerVersion=ctl?await new Promise(ok=>{const c=new MessageChannel();c.port1.onmessage=e=>ok(e.data);setTimeout(()=>ok('(no answer in 3 s)'),3000);ctl.postMessage('VERSION',[c.port2]);}):null;
     return out;
-  }).then(out=>Object.entries(out).map(([k,v])=>'  '+k+': '+JSON.stringify(v)),e=>['  the page could not be read: '+String(e&&e.message).split('\n')[0]]);
-  let timer;const late=new Promise(ok=>{timer=setTimeout(()=>ok(['  the page did not answer in 10 s']),10000);});
-  const lines=await Promise.race([read,late]);clearTimeout(timer);
-  console.log(['--- update check state: words are being typed, the new version is not running ---',...lines,'--- end of update check state ---'].join('\n'));
+  }).then(out=>Object.entries(out).map(([k,v])=>'    '+k+': '+JSON.stringify(v)),e=>['    the page could not be read: '+String(e&&e.message).split('\n')[0]]);
+  return within(read,10000,['    the page did not answer in 10 s']);
 }
 
-async function oneCase(browser,name,c,t){
+/* the handover, step by step: the first time each was seen after the new version went live */
+const STEPS=[
+  ['the page looked for a new version (update() called)',/^update\(\) called$/],
+  ['the new worker was found (updatefound)',/^updatefound$/],
+  ['it was installed, or waiting',/is now: installed$/],
+  ['the app asked it to take over (skip-waiting; sw.js also does this itself at install)',/posted skip-waiting$/],
+  ['it was activated',/is now: activated$/],
+  ['controllerchange fired',/^controllerchange$/],
+];
+/* One block for a case that ran out of time, printed in one piece. run: {p, s, steps, start, live}. live is 0 when the case stopped
+   before the new version went live, and then there is nothing to wait for: times are from the start of the case. */
+async function report(label,why,run){
+  const {p,s,steps,start,live}=run,zero=live||start;
+  const at=ms=>String(ms-zero).padStart(7)+' ms  ';
+  const lines=['--- update check state: '+label+' ---','  '+why+', '+(Date.now()-zero)+' ms after '+(live?'the new version went live':'the case started'),
+    '  when it ran out of time:',...await readState(p)];
+  if(live){
+    let came=0;const from=Date.now();
+    while(!came&&Date.now()-from<WATCH_MORE){if(await within(version(p),5000,'')===NEXT)came=Date.now()-live;else await sleep(150);}
+    lines.push('  watched '+WATCH_MORE/1000+' s more: '+(came?'the new version arrived, '+came+' ms after it went live':'the new version never arrived'),
+      '  after watching:',...await readState(p));
+  }
+  lines.push('  the handover, times from when '+(live?'the new version went live':'the case started')+':');
+  for(const [name,re] of STEPS){const e=steps.find(x=>x.at>=zero&&re.test(x.what));lines.push('    '+name+': '+(e?(e.at-zero)+' ms':'never'));}
+  lines.push('  every step seen:',...steps.slice().sort((a,b)=>a.at-b.at).map(e=>at(e.at)+e.what),
+    '  asked of the app server (old or new: the version live when it answered):',...s.asked.map(e=>at(e.at)+e.what),
+    '--- end of update check state ---');
+  console.log(lines.join('\n'));
+}
+/* the report is only to learn from: one that breaks says so and changes no result */
+const tell=(label,why,run)=>report(label,why,run).catch(e=>console.log('update check state: '+label+': could not be printed, '+String(e&&e.message).split('\n')[0]));
+
+async function oneCase(browser,name,c,t,label){
   const s=await site(c);const ctx=await browser.newContext({viewport:{width:390,height:844}});
+  const run={s,p:null,steps:[],start:Date.now(),live:0};
+  const mark=what=>run.steps.push({at:Date.now(),what});
   try{
-    const p=await ctx.newPage();
+    await ctx.addInitScript(listen);
+    const p=run.p=await ctx.newPage();
+    p.on('console',m=>{const x=m.text();if(x.startsWith('QAUPDATE '))run.steps.push(JSON.parse(x.slice(9)));});
     await p.goto(s.url,{waitUntil:'load'});
     await p.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:SOON});
     if(c.register){await p.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.unregister()));s.fail=failsFor(/\/sw\.js/,1500);}
@@ -94,33 +165,46 @@ async function oneCase(browser,name,c,t){
     await p.evaluate(()=>{if(document.getElementById('tourCatch'))tourEnd('done');});
     if(c.typing)await p.evaluate(()=>{openFieldNote();const b=document.getElementById('caption');b.value='Beam is cut short';b.dispatchEvent(new Event('input',{bubbles:true}));});
     s.live=NEXT;if(c.wrong)c.wrong(s);
+    run.live=Date.now();mark('--- the new version goes live, and the one return to the app ---');
     await p.evaluate(()=>{document.dispatchEvent(new Event('visibilitychange'));});   /* back to the app, once */
     if(c.typing){
       const early=await arrives(p,5000);const kept=await p.evaluate(()=>document.getElementById('caption').value);
       t('new version while words are being typed: it waits and the words stay',!early&&kept==='Beam is cut short',early+' '+kept);
-      await p.evaluate(()=>{closeSheet();});
+      await p.evaluate(()=>{closeSheet();});mark('--- the sheet is closed ---');
       const ms=await arrives(p,SOON);
-      if(!(ms>0))await printState(p);
       t('and once the sheet is closed the new version is running',ms>0,ms);
+      if(!(ms>0))await tell(label,'the new version was not running '+SOON+' ms after the sheet was closed',run);
       return;}
     const ms=await arrives(p,c.soon||SOON);
     t('new version, '+name+': it is running after one return, with the app never closed',ms>0,ms||'not in '+(c.soon||SOON)+' ms');
-  }catch(e){t('new version, '+name+': the check ran',false,String(e&&e.message).slice(0,140));}
+    if(!ms)await tell(label,'the new version was not running after '+(c.soon||SOON)+' ms',run);
+  }catch(e){
+    const why=String(e&&e.message);
+    t('new version, '+name+': the check ran',false,why.slice(0,140));
+    if(run.p)await tell(label,'the check stopped: '+why.split('\n')[0].slice(0,140),run);
+  }
   finally{await ctx.close();s.close();}
 }
-async function updateCheck(browserType){
-  const results=[];const t=(name,ok,detail)=>results.push({name,ok:!!ok,detail});
-  const browser=await browserType.launch();
-  const list=CASES.slice();   /* three phones at a time: they are nearly all waiting */
-  try{await Promise.all([0,1,2].map(async()=>{while(list.length){const [n,c]=list.shift();await oneCase(browser,n,c,t);}}));}
-  finally{await browser.close();}
+/* repeat: TEMPORARY: remove before #748 merges. The cases run this many times over, each time in a new browser and the same way, so a
+   failure that comes now and then is caught with its report. Each result says which time it was, and each failure still fails. */
+async function updateCheck(browserType,repeat=1){
+  const results=[];
+  for(let n=1;n<=repeat;n++){
+    const which=repeat>1?' (repeat '+n+' of '+repeat+')':'',t0=Date.now();
+    const t=(name,ok,detail)=>results.push({name:name+which,ok:!!ok,detail});
+    const browser=await browserType.launch();
+    const list=CASES.slice();   /* three phones at a time: they are nearly all waiting */
+    try{await Promise.all([0,1,2].map(async()=>{while(list.length){const [name,c]=list.shift();await oneCase(browser,name,c,t,name+which);}}));}
+    finally{await browser.close();}
+    if(which)console.log('update checks'+which+': '+Math.round((Date.now()-t0)/1000)+' s, '+results.filter(r=>!r.ok).length+' failed so far');
+  }
   return {results};
 }
 module.exports={updateCheck};
 
 /* alone, locally: node qa-update.js */
 if(require.main===module)(async()=>{
-  const {webkit}=require('playwright');const {results}=await updateCheck(webkit);const bad=results.filter(r=>!r.ok);
+  const {webkit}=require('playwright');const {results}=await updateCheck(webkit,Number(process.env.QA_UPDATE_REPEAT)||1);const bad=results.filter(r=>!r.ok);
   results.forEach(r=>console.log((r.ok?'  ok ':'  x  ')+r.name+(r.ok?'':'   ['+r.detail+']')));
   console.log('qa-update: '+results.length+' checks, '+bad.length+' failed');process.exit(bad.length?1:0);
 })().catch(e=>{console.log('FAIL: harness error - '+e.message);process.exit(1);});
