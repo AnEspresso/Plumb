@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.770.0 - New versions reach installed phones sooner';
+const SIM_VERSION='2.771.0 - New versions reach installed phones sooner';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -12409,7 +12409,7 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
   t('run 5 · no screen prints a raw invoice due date or payment date (invDueText does it)',
     !/due '\+esc\(inv\.due\)/.test(SRC)&&!/Due '\+esc\(inv\.due\)/.test(SRC)&&!/\$\{esc\(pm\.date\|\|''\)\}/.test(SRC)&&!/recorded '\+pm\.date/.test(SRC)&&!/'Due '\+v\.due:''\]\.filter/.test(SRC));
   t('run 5 · invDueText: a day reads Oct 18, another year says the year, a word it cannot read is left as it is',
-    $("invDueText('2026-10-18')")==='Oct 18'&&/2025/.test($("invDueText('2025-10-18')"))&&$("invDueText('on receipt')")==='on receipt'&&$("invDueText('')")==='');
+    $("invDueText(new Date().getFullYear()+'-10-18')")==='Oct 18'&&$("(function(){var y=new Date().getFullYear()-1;return invDueText(y+'-10-18').indexOf(String(y))>=0;})()")===true&&$("invDueText('on receipt')")==='on receipt'&&$("invDueText('')")==='');
   /* 2 · every trade on the Example is one the app has a name for (the crew's own screen read "mason" for a trade it could not name) */
   const badTrades=J("(function(){var ids=SPECIALTIES.map(function(s){return s.id;});var bad=[];state.projects.forEach(function(p){(p.subs||[]).forEach(function(c){if(c.specialty&&ids.indexOf(c.specialty)<0)bad.push(p.id+' crew '+c.name+': '+c.specialty);});(p.bookings||[]).forEach(function(b){if(b.trade&&ids.indexOf(b.trade)<0)bad.push(p.id+' booking '+b.id+': '+b.trade);});(p.budget&&p.budget.lines||p.budgetLines||[]).forEach(function(l){if(l.trade&&ids.indexOf(l.trade)<0)bad.push(p.id+' line '+l.label+': '+l.trade);});});return bad;})()");
   t('run 5 · every crew, booking and budget-line trade on the Example is a trade the app can name',badTrades.length===0,JSON.stringify(badTrades));
@@ -13536,6 +13536,14 @@ await (async function(){
      qa-offline.js in the engines job. */
   let OB=null;try{OB=require(path.join(__dirname,'offlineboot.js'));}catch(e){t('app/offlineboot.js loads',false,e&&e.message);}
   if(OB)await OB.run({file:path.join(__dirname,'plumb.html'),t:t});
+})();
+
+S('the first open of a new account');
+await (async function(){
+  /* From the sign-up form to the first screen on one page: the notice stays, the account record is always saved, an account with
+     no role is asked for it, and two accounts on one phone never share a saved copy. app/firstopen.js boots its own pages. */
+  let FO=null;try{FO=require(path.join(__dirname,'firstopen.js'));}catch(e){t('app/firstopen.js loads',false,e&&e.message);}
+  if(FO)await FO.run({file:path.join(__dirname,'plumb.html'),t:t});
 })();
 
 S('F3 a crew with only a link opens it with no signal');
