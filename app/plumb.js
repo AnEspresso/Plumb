@@ -1492,7 +1492,7 @@ async function backfillPhotos(){            /* pull cloud photos into local IDB 
     }catch(e){}
     delete _bf.inflight[id];
   }
-  if(got){try{rerenderCurrent();}catch(e){}try{if(editingRecId!=null)paintRecPunch(punchItem(editingRecId));}catch(e){trapError('caught',e&&e.message,'backfillPhotos.sheet');}}
+  if(got){try{rerenderCurrent();}catch(e){}try{if(editingRecId!=null)paintRecPunch(punchItem(editingRecId));logPhotosPaint();}catch(e){trapError('caught',e&&e.message,'backfillPhotos.sheet');}}
 }
 /* #11 (2.513.0): a document is a PDF, a photo, or a Word or Excel file: exactly what storage.rules accepts for docs.
    The type comes from the file, or from its name when the phone gives none (some phones send docx as blank or octet-stream). */
@@ -1942,9 +1942,26 @@ function logBoardDays(p,sharedOnly){
   const days={};
   const day=d=>days[d]||(days[d]={date:d,log:null,notes:[]});
   (p.logs||[]).filter(l=>l&&l.date&&(!sharedOnly||l.share)).forEach(l=>{day(l.date).log=l;});
-  logBoardItems(p,sharedOnly).filter(it=>!isKeptCopy(it)).forEach(it=>{day(dateStrFrom(it.t||0)).notes.push(it);});
+  logBoardItems(p,sharedOnly).filter(it=>!isKeptCopy(it)).forEach(it=>{day(noteDay(it)).notes.push(it);});
   return days;
 }
+/* P4-136: a photo taken in the Daily log sheet is a note of the house that names its day (logDate), so Photos, the upload, who may
+   see it, Delete and the two-phone rules all treat it the way they treat any other photo. t stays the moment it was added. */
+function noteDay(it){const d=String(it.logDate||'');return /^\d{4}-\d{2}-\d{2}$/.test(d)?d:dateStrFrom(it.t||0);}
+function logPhotosOf(p,date){return ((p&&p.items)||[]).filter(it=>it&&it.photoId&&it.logDate===date);}
+/* the photos the day already has, above the photo box of its sheet */
+function logPhotosPaint(){
+  const el=document.getElementById('logPhotos');if(!el)return;
+  const list=sheetIsLog?logPhotosOf(P(),editingLogDate):[];
+  el.hidden=!list.length;
+  el.innerHTML=list.length?'<div class="pl-photos">'+list.map(it=>{const u=photoSrc(it);
+    return '<button type="button" class="pl-thumb" aria-label="Open photo" onclick="openLightbox('+jsId(it.id)+')">'+(u?'<img src="'+esc(String(u))+'" alt="">':'')+'</button>';}).join('')+'</div>':'';}
+/* Save on the day: its new photo is kept, and when the homeowner switch of the day moved, the photos of the day move with it */
+function logPhotosSave(date,photoId,share,was){
+  const p=P();
+  if(share!==was)logPhotosOf(p,date).filter(it=>!!it.share!==share).forEach(it=>{
+    pushItemEdit(it,describeRecChanges(it,{share}),itemSnap(it));Data.updateItem(p.id,it.id,{share});});
+  if(photoId)Data.addItem({id:Data.nextItemId(),cap:'Daily log photo',area:'Whole House',crew:'',issue:false,photoId,logDate:date,sw:'dove',t:Date.now(),day:0,share});}
 function logBoardNote(it,client){
   const open=client?(it.photoId?`openLightbox(${jsId(it.id)})`:''):`openRecord(${jsId(it.id)})`;
   const meta=`<span class="tag area">${esc(areaText(it.area))}</span>`
@@ -10281,7 +10298,7 @@ function recList(fix){return v=>{if(v==null)return v;if(!Array.isArray(v))return
 function recMap(shape){return v=>{if(v==null)return v;if(!_isMap(v))return null;let out=v;
   Object.keys(shape).forEach(k=>{if(!(k in v))return;const x=shape[k](v[k]);if(x!==v[k]){if(out===v)out=Object.assign({},v);out[k]=x;}});return out;};}
 function recTexts(keys,more){return keys.reduce((o,k)=>{o[k]=recText;return o;},more||{});}
-const REC_FIELDS=recMap(recTexts(['cap','area','crew','by','text','note','doneWhen','fieldKind','sw','kind','photoId','reply','deletedBy','calm'],{
+const REC_FIELDS=recMap(recTexts(['cap','area','crew','by','text','note','doneWhen','fieldKind','sw','kind','photoId','logDate','reply','deletedBy','calm'],{
   photos:recList(recText),verified:recMap(recTexts(['by'])),
   punch:recMap(recTexts(['state','by','note'],{photos:recList(recText),left:recList(recMap(recTexts(['text'])))})),
   edits:recList(recMap(recTexts(['by'],{changes:recList(recText),snap:recMap(recTexts(['cap','area','crew','photoId']))})))}));
@@ -22509,7 +22526,7 @@ function toggleFieldHint(e){
   h.hidden=!h.hidden;
 }
 function openFieldNote(){
-  _fieldNote=true;_fieldKind='note';
+  sheetSettle();_fieldNote=true;_fieldKind='note';
   openSheet(false);
   const p=P()||{};
   document.getElementById('sheetTitle').textContent='Field Notes';
@@ -22550,7 +22567,7 @@ function fnPaintCapture(crew){
   _fnSheetOrder(true);
   _fnArmDrop();
 }
-function openSheet(asLog,logDate){try{const _hr=document.getElementById('fnHouseRow');if(_hr){_hr.hidden=true;_hr.innerHTML='';}const _sh0=document.getElementById('sheetHouse');if(_sh0){_sh0.hidden=true;_sh0.innerHTML='';}}catch(e){}sheetIsLog=!!asLog;editingLogDate=asLog?(logDate||todayStr()):null;
+function openSheet(asLog,logDate){sheetSettle();try{const _hr=document.getElementById('fnHouseRow');if(_hr){_hr.hidden=true;_hr.innerHTML='';}const _sh0=document.getElementById('sheetHouse');if(_sh0){_sh0.hidden=true;_sh0.innerHTML='';}}catch(e){}sheetIsLog=!!asLog;editingLogDate=asLog?(logDate||todayStr()):null;
   if(asLog)_fieldNote=false;
   try{_fnSheetOrder(false);}catch(e){}
   if(!asLog&&!_fieldNote)_fieldNote=false;
@@ -22568,6 +22585,7 @@ function openSheet(asLog,logDate){try{const _hr=document.getElementById('fnHouse
   fnCrewRowSync();
   if(isSub&&!asLog){_fieldKind='note';fnPaintCapture(true);}   /* S8 (#436): the crew's Field Notes, same labels as the builder's */
   if(asLog){const e=(P().logs||[]).find(l=>l.date===editingLogDate);document.getElementById('caption').value=e?e.text:'';document.getElementById('shareToggle').classList.toggle('on',!!(e&&e.share));}
+  logPhotosPaint();
   syncAreaExclusivity(document.getElementById('areaChips'));
   const _sc=document.getElementById('scrim'),_sh=document.getElementById('sheet');
   if(!_sh.dataset.zStack){_sc.style.zIndex='';_sh.style.zIndex='';}   /* drop a stale tour lift; the sheet stacking rule lifts it over any open sheet */
@@ -22581,7 +22599,7 @@ function _impAfterSave(){
 function closeSheet(keepDraft){
   if(_fieldNote&&!sheetIsLog){if(keepDraft===true)fnDraftKeep();else fnDraftClear();}   /* A8: only a Field Note owns the draft; another sheet closing leaves it alone */
   if(window._impSaving){setTimeout(_impAfterSave,80);}
-  else if((window._impQueue||[]).length){const n=window._impQueue.length;window._impQueue.length=0;window._impTotal=0;toast(n+' photo'+(n>1?'s':'')+' left unfiled');}const _sc2=document.getElementById('scrim'),_sh2=document.getElementById('sheet');if(_sc2){_sc2.classList.remove('show');_sc2.style.zIndex='';}if(_sh2){_sh2.classList.remove('show');_sh2.style.zIndex='';}setTimeout(resetSheet,350);try{houseMaybeResume();}catch(e){}}
+  else if((window._impQueue||[]).length){const n=window._impQueue.length;window._impQueue.length=0;window._impTotal=0;toast(n+' photo'+(n>1?'s':'')+' left unfiled');}const _sc2=document.getElementById('scrim'),_sh2=document.getElementById('sheet');if(_sc2){_sc2.classList.remove('show');_sc2.style.zIndex='';}if(_sh2){_sh2.classList.remove('show');_sh2.style.zIndex='';}clearTimeout(_sheetResetT);_sheetResetT=setTimeout(resetSheet,350);try{houseMaybeResume();}catch(e){}}
 /* ── Photo-drop rebuild. Adding a photo replaces the drop's innerHTML, which destroys
    the placeholder AND the hidden file input inside it. Rebuilding from these canonical
    templates (instead of re-attaching surviving nodes) is the only safe reset. ── */
@@ -22746,7 +22764,12 @@ function _fnSheetOrder(noteFirst){
     sheet.insertBefore(drop, fl);
   }
 }
-function resetSheet(){try{const sb=document.getElementById('sheetBody');if(sb)sb.scrollTop=0;}catch(e){}pendingPhotoId=null;_fieldNote=false;_fnLocRun=null;_fnLocAt=null;_fnLocAsking=false;_fieldKind='note';_fnDropArmed=true;clearTimeout(window._fnDropReady);document.getElementById('caption').value='';document.getElementById('flag').classList.remove('on');document.getElementById('shareToggle').classList.remove('on');
+/* A closed sheet empties itself 350 ms later, once it has slid out of sight. Opened again sooner (the next photo of a batch, a day
+   tapped again), that late reset emptied the sheet that was now open: its photo and its words were gone with no message (P4-075,
+   P4-136). So a sheet that opens runs the waiting reset first, and there is never one left to land on it. */
+let _sheetResetT=0;
+function sheetSettle(){if(_sheetResetT)resetSheet();}
+function resetSheet(){clearTimeout(_sheetResetT);_sheetResetT=0;try{const sb=document.getElementById('sheetBody');if(sb)sb.scrollTop=0;}catch(e){}pendingPhotoId=null;_fieldNote=false;_fnLocRun=null;_fnLocAt=null;_fnLocAsking=false;_fieldKind='note';_fnDropArmed=true;clearTimeout(window._fnDropReady);document.getElementById('caption').value='';document.getElementById('flag').classList.remove('on');document.getElementById('shareToggle').classList.remove('on');
   document.querySelectorAll('.sheet .chip').forEach(c=>{c.classList.remove('on');c.disabled=false;});
   syncAreaExclusivity(document.getElementById('areaChips'));
   const cs=document.getElementById('crewSelect');if(cs)cs.selectedIndex=0;
@@ -22770,7 +22793,7 @@ async function save(){
   const ck=(state.session||{}).role==='subs'&&!sheetIsLog&&!_fieldNote?(FIELD_KINDS.find(k=>k.crew&&k.id===_fieldKind)||FIELD_KINDS[0]):null;
   const isIssue=ck?ck.issue:document.getElementById('flag').classList.contains('on');
   const share=document.getElementById('shareToggle').classList.contains('on');
-  if(sheetIsLog){const txt=cap||'Site visit logged.';const d=editingLogDate||todayStr();Data.saveLog(d,txt,share);logEvent('dailyLogSave',d+' · '+txt.slice(0,32));renderDayLog();closeSheet();toast(share?'Daily log saved · shared with homeowner':'Daily log saved');return;}
+  if(sheetIsLog){const txt=cap||'Site visit logged.';const d=editingLogDate||todayStr();const was=!!((P().logs||[]).find(l=>l.date===d)||{}).share;Data.saveLog(d,txt,share);logPhotosSave(d,pendingPhotoId,share,was);logEvent('dailyLogSave',d+' · '+txt.slice(0,32));renderDayLog();closeSheet();toast(share?'Daily log saved · shared with homeowner':'Daily log saved');return;}
   if(_fieldNote){
     const kind=FIELD_KINDS.find(function(k){return k.id===_fieldKind;})||FIELD_KINDS[0];
     const text=cap||'';
