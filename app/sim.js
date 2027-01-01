@@ -12409,7 +12409,7 @@ S('break-it run 5: the customer-facing sweep (2.577.0)');
   t('run 5 · no screen prints a raw invoice due date or payment date (invDueText does it)',
     !/due '\+esc\(inv\.due\)/.test(SRC)&&!/Due '\+esc\(inv\.due\)/.test(SRC)&&!/\$\{esc\(pm\.date\|\|''\)\}/.test(SRC)&&!/recorded '\+pm\.date/.test(SRC)&&!/'Due '\+v\.due:''\]\.filter/.test(SRC));
   t('run 5 · invDueText: a day reads Oct 18, another year says the year, a word it cannot read is left as it is',
-    $("invDueText('2026-10-18')")==='Oct 18'&&/2025/.test($("invDueText('2025-10-18')"))&&$("invDueText('on receipt')")==='on receipt'&&$("invDueText('')")==='');
+    $("invDueText(new Date().getFullYear()+'-10-18')")==='Oct 18'&&$("(function(){var y=new Date().getFullYear()-1;return invDueText(y+'-10-18').indexOf(String(y))>=0;})()")===true&&$("invDueText('on receipt')")==='on receipt'&&$("invDueText('')")==='');
   /* 2 · every trade on the Example is one the app has a name for (the crew's own screen read "mason" for a trade it could not name) */
   const badTrades=J("(function(){var ids=SPECIALTIES.map(function(s){return s.id;});var bad=[];state.projects.forEach(function(p){(p.subs||[]).forEach(function(c){if(c.specialty&&ids.indexOf(c.specialty)<0)bad.push(p.id+' crew '+c.name+': '+c.specialty);});(p.bookings||[]).forEach(function(b){if(b.trade&&ids.indexOf(b.trade)<0)bad.push(p.id+' booking '+b.id+': '+b.trade);});(p.budget&&p.budget.lines||p.budgetLines||[]).forEach(function(l){if(l.trade&&ids.indexOf(l.trade)<0)bad.push(p.id+' line '+l.label+': '+l.trade);});});return bad;})()");
   t('run 5 · every crew, booking and budget-line trade on the Example is a trade the app can name',badTrades.length===0,JSON.stringify(badTrades));
