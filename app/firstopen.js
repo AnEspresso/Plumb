@@ -207,9 +207,9 @@ async function run(opts){
     q.close();});
 
   /* 5 · a second account on the same phone */
-  const firstAccount=async()=>{   /* A has used this phone: signed up, opened again (its saved copy is on) */
+  const firstAccount=async()=>{   /* A has used this phone: signed up, came to the company step, opened again (its saved copy is on) */
     const srv=makeServer(),phone=makePhone(srv);let p=await open(phone,SRC);await sleep(300);
-    p.send('signup',{email:'a@x.test',name:'Ann',role:'owner'});await until(()=>p.up('evScrim'),9000);later(p);await sleep(200);p.close();
+    p.send('signup',{email:'a@x.test',name:'Ann',role:'owner'});await until(()=>p.up('evScrim'),9000);later(p);await until(()=>p.up('startScrim'),6000);p.close();
     p=await open(phone,SRC);await until(()=>p.$('Sync.on'),6000);return {srv,phone,p};};
   step('Second account, same page',async t=>{
     const {srv,phone,p}=await firstAccount();const a=srv.accounts['a@x.test'].uid;
@@ -223,9 +223,9 @@ async function run(opts){
     later(p);await until(()=>p.reloads,5000);await sleep(1500);
     t('...once it is closed the first account\'s copy is cleared, one time',p.reloads===1&&phone.clears===clears+1&&!p.up('startScrim'),JSON.stringify({reloads:p.reloads,clears:phone.clears-clears}));
     p.close();
-    const q=await open(phone,SRC);await until(()=>q.up('startScrim')||q.up('newSiteScrim'),20000);
-    t('...then it goes on to its first screen with no further load',(q.up('startScrim')||q.up('newSiteScrim'))&&q.reloads===0&&q.uid()===b,
-      JSON.stringify({first:q.up('startScrim')||q.up('newSiteScrim'),reloads:q.reloads,same:q.uid()===b,on:q.$('Sync.on'),step:q.$('firstStepNext()'),up:[...q.w.document.querySelectorAll('.show[id$="Scrim"]')].map(e=>e.id)}));
+    const q=await open(phone,SRC);await until(()=>q.up('setupScrim'),20000);   /* the company step comes once a phone and A had it, so setup is next */
+    t('...then it goes on to its first screen with no further load',q.up('setupScrim')&&q.reloads===0&&q.uid()===b,
+      JSON.stringify({first:q.up('setupScrim'),reloads:q.reloads,same:q.uid()===b,on:q.$('Sync.on'),step:q.$('firstStepNext()'),up:[...q.w.document.querySelectorAll('.show[id$="Scrim"]')].map(e=>e.id)}));
     t('...and never read from the first account\'s copy',phone.foreign.length===0&&phone.disk.owner===b,JSON.stringify([phone.foreign,phone.disk]));
     q.close();});
   step('Second account, app reopened',async t=>{
