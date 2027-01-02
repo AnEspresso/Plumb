@@ -17480,7 +17480,7 @@ await (async function(){
   const pick=names=>$('impPhotoFiles('+JSON.stringify(names)+".map(function(n){return {name:n,type:'image/png'};}));true");
   const sheetFor=async(i,n)=>{for(let k=0;k<60;k++){if(el('sheet').classList.contains('show')&&el('sheetSub').textContent.startsWith('Photo '+i+' of '+n))return true;await wait(10);}return false;};
   const filed=()=>J('P().items.map(function(i){return [i.cap,i.photoId||null];})').reverse().map(x=>x.join(':')).join();
-  const said=()=>J('window.__said').filter(x=>/filed|unfiled/.test(x)).join(' | ');
+  const said=()=>J('window.__said').filter(x=>/filed|unfiled|photos? added/.test(x)).join(' | ');
   const save=words=>{el('caption').value=words;el('saveBtn').click();};
 
   fresh();pick(['b1','b2','b3','b4']);
@@ -17491,22 +17491,25 @@ await (async function(){
   t('every photo opens its own sheet, counted',opened===4,opened);
   t('the sheet still shows its photo after the last one has finished closing',shown===4,shown+' of 4');
   t('every note is saved with its own photo',filed()==='word 1:b1,word 2:b2,word 3:b3,word 4:b4',filed());
-  t('the last line says all 4 are filed',said()==='All 4 photos filed',said());
+  t('the last line says all 4 are filed',said()==='All 4 photos added',said());
 
   /* the last line counts the photos that were saved, nothing else */
   fresh();pick(['c1','bad2','c3']);
   await sheetFor(1,3);await wait(420);save('one');await sheetFor(3,3);await wait(420);save('three');await wait(420);
-  t('a photo that cannot be read is not counted as filed',said()==='2 of 3 photos filed'&&filed()==='one:c1,three:c3',said()+' '+filed());
+  t('a photo that cannot be read is not counted as filed',said()==='2 of 3 photos added'&&filed()==='one:c1,three:c3',said()+' '+filed());
   fresh();pick(['d1','d2bad']);
   await sheetFor(1,2);await wait(420);save('one');await wait(900);
-  t('nor is the last one',said()==='1 of 2 photos filed',said());
+  t('nor is the last one',said()==='1 of 2 photos added',said());
 
   /* a sheet that lost its photo never passes for filed: the photo is offered again */
   fresh();pick(['e1','e2']);
   await sheetFor(1,2);await wait(420);$('pendingPhotoId=null');save('');await wait(700);
   t('a photo that was not saved is offered again',$('pendingPhotoId')==='e1'&&el('sheetSub').textContent.startsWith('Photo 1 of 2')&&filed()==='',el('sheetSub').textContent+' '+filed());
   save('one');await sheetFor(2,2);await wait(420);save('two');await wait(420);
-  t('and then both are filed',said()==='All 2 photos filed'&&filed()==='one:e1,two:e2',said()+' '+filed());
+  t('and then both are filed',said()==='All 2 photos added'&&filed()==='one:e1,two:e2',said()+' '+filed());
+
+  fresh();pick(['f1']);await sheetFor(1,1);await wait(420);save('one');await wait(420);
+  t('one saved photo is counted in the singular',said()==='1 of 1 photo added',said());
 
   /* Cancel says how many were left, the one on screen too, and the batch is over */
   fresh();pick(['g1','g2','g3']);

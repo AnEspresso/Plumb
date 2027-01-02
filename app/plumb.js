@@ -4406,7 +4406,7 @@ function impPhotoFiles(files){
    saved with it (_impSaved), so one that was not saved is offered again, and Cancel counts it with the ones still waiting. */
 function _impSaved(photoId){const q=window._impQueue||[];if(q.length&&photoId){q.shift();window._impFiled++;}}
 function _impDone(){const n=window._impTotal||0,ok=window._impFiled||0;window._impTotal=0;
-  if(n)toast(ok===n?'All '+n+' photos filed':ok+' of '+n+' photos filed');}
+  if(n)toast(n===1?ok+' of 1 photo added':ok===n?'All '+n+' photos added':ok+' of '+n+' photos added');}
 async function _impNext(){
   const q=window._impQueue||[];
   if(!q.length){_impDone();return;}
