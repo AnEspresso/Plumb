@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.780.0 - Every credit and charge on an invoice is kept';
+const SIM_VERSION='2.782.0 - The company name is on invoices, change orders and crew links';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -19249,6 +19249,72 @@ await (async function(){
     seed({inv:[INV({items:[{label:'Cabinets',amount:1000,amountC:100000},{label:'Old credit',amount:-10,amountC:-1000,adj:true}],total:990,totalC:99000})]});await open(DEAN);meet(body('iv1',PATADJ(-50.25)));$p(adj('Scratched door','20.10',-1));await run(3000);await push();T('an older credit with no id is not added a second time',names(srv('inv','iv1'))==='Cabinets|Old credit|Late delivery|Scratched door'&&C(srv('inv','iv1').total)===91965&&quiet());
     seed({inv:[INV()]});await open(DEAN);meet(body('iv1',"r.status='void';r.voidedAt=5;r.voidReason='Wrong house';"));$p(adj('Scratched door','20.10',-1));await run(3000);await push();T('a credit on an invoice somebody voided at the same moment: it stays void',srv('inv','iv1').status==='void'&&quiet());});
   T('two credits: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
+  w.close();
+})();
+
+/* ════ The company name on what leaves the app (full test, Jan 1 2027) ════
+   P4-192, P4-049, P5-005, P5-010: a printed invoice, a change order and a crew link named the person, never the company, and the invoice did
+   not say who it is for. A void invoice could not be printed. Dean (owner) and Ana (homeowner) on the fake server (scripts/netfake.cjs). */
+S('the company name is on what leaves the app');
+await (async function(){
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const SID='h1',T0=Date.parse('2031-03-02T12:00:00Z'),DEAN={role:'builder',name:'Dean Walsh',owner:true,auth:{uid:'uB'}},ANA={role:'client',name:'Ana Ruiz',projectId:SID,auth:{uid:'uH'}};
+  const w=clock.boot({start:T0});await clock.run(w,1500);const $p=c=>w.$eval(c),run=ms=>clock.run(w,ms),D=w.document,el=id=>D.getElementById(id);
+  const J=c=>{const s=$p('JSON.stringify((function(){try{return '+c+';}catch(e){return {err:String(e&&e.message)};}})())');return s===undefined?null:JSON.parse(s);};
+  w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uB'}));$p(NET);
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>!!w.__F.net});
+  $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};PaperTrail.on=true;PaperTrail.minV=0;true");
+  const P=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const INV=(id,no,o)=>Object.assign({id:id,no:no,title:'Cabinets',due:'2031-04-01',items:[{label:'Cabinets',amount:300.25,amountC:30025}],total:300.25,totalC:30025,status:'sent',t:T0-864e5,sentBy:'Dean Walsh',payments:[]},o||{});
+  $p(`(function(){var F=__F;F.rules='new';var mem={uB:'builder',uH:'client'};F.site('${SID}').doc={mode:'live',id:'${SID}',members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB',
+    meta:{id:'${SID}',name:'7 Cedar Ln',street:'7 Cedar Ln',nextId:10,selNotes:'',t:1,phase:'framing',subs:[{id:'s1',name:'Clear Drains',specialty:'plumb'}],stageDone:{},members:mem,memberInfo:{uB:{name:'Dean Walsh',rpRole:'owner'},uH:{name:'Ana Ruiz'}}}};
+    var c=F.site('${SID}').colls;c.inv={};c.co={};[${JSON.stringify(INV('old','INV-001'))},${JSON.stringify(INV('draft','',{status:'draft'}))},${JSON.stringify(INV('void','INV-002',{status:'void',voidedAt:T0,voidReason:'Wrong house'}))}].forEach(function(d){c.inv[d.id]={data:d,updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};});
+    c.co.co_old={data:{id:'co_old',title:'Move a wall',amountC:90000,kind:'change',status:'approved',t:1,no:1,rev:1,sentAt:${T0-864e5},sentBy:'uB',sentName:'Dean Walsh',sentRole:'builder',decidedName:'Ana Ruiz',decidedAt:${T0-864e4}},byUid:'uB',updatedAt:1};
+    c.numbers={'inv-1':{kind:'inv',no:1,byUid:'uB'},'inv-2':{kind:'inv',no:2,byUid:'uB'},'co-1':{kind:'co',no:1,byUid:'uB'}};return true;})()`);
+  const phone=async(k,uid,s)=>{$p(`__F.phone('${k}','${uid}',${JSON.stringify(s)});__toasts.length=0;true`);await run(3000);$p(`state.activeId='${SID}';true`);};
+  const company=n=>$p(n?`localStorage.setItem('plumb.orgPrefs',${JSON.stringify(JSON.stringify({company:n}))});true`:`localStorage.removeItem('plumb.orgPrefs');true`);
+  const one=s=>String(s||'').replace(/\s+/g,' ').trim(),sub=()=>{const e=D.querySelector('#invPrintView .pv-sub');return one(e&&e.textContent);};
+  const print=id=>{$p(`invPrint('${SID}','${id}');true`);const s=sub(),all=one((D.querySelector('#invPrintView .pv-doc')||{}).textContent);$p('closePrintPreview();true');return {sub:s,all:all};};
+  const printCo=id=>J(`(function(){var r=CO.row('${SID}','${id}');var d=document.createElement('div');d.innerHTML=CO.printDoc(${P},r);return d.querySelector('.pv-sub').textContent;})()`);
+  const T=(n,ok,x)=>t(n,ok,x===undefined?'':typeof x==='string'?x:JSON.stringify(x));
+  const group=async(name,fn)=>{try{await fn();}catch(e){T(name+': ran without an error',false,String(e&&e.message)+' '+String(e&&e.stack).split('\n').slice(1,3).join(' '));}};
+  const send=async title=>{$p(`invMode='list';openInvoices();invCompose();document.getElementById('invTitle2').value=${JSON.stringify(title)};document.getElementById('invExLabel').value='Extra outlet';document.getElementById('invExAmount').value='250.50';true`);await run(200);
+    $p("Promise.resolve(invSave(false)).catch(function(e){__toasts.push('refused: '+e);});true");await run(3000);return J(`(${P}.invoices||[]).find(function(v){return v.title===${JSON.stringify(title)};})`)||{};};
+
+  await phone('dean','uB',DEAN);
+  await group('invoices',async()=>{
+    company('Hilltop Homes');const a=await send('Kitchen');
+    const pa=print(a.id);T('P4-192 a new invoice prints the company, then the person, and who it is for',a.status==='sent'&&pa.sub==='7 Cedar Ln \u00b7 From Hilltop Homes \u00b7 Dean Walsh \u00b7 To Ana Ruiz',pa.sub+' '+JSON.stringify(a)+J('__toasts'));
+    T('the amounts on it are what was typed, to the cent',pa.all.indexOf('Extra outlet$250.50')>=0&&pa.all.indexOf('Total$250.50')>=0&&a.total===250.5&&a.totalC===25050,pa.all);
+    T('the names are on the invoice the server has',J(`(function(){var d=__F.site('${SID}').colls.inv['${a.id}'].data;return [d.sentCo,d.sentTo];})()`).join()==='Hilltop Homes,Ana Ruiz');
+    company('Ridgeline Builders');T('the company is renamed: the invoice already sent still prints the name it went out with',print(a.id).sub===pa.sub,print(a.id).sub);
+    T('an invoice sent before this prints exactly what it did',print('old').sub==='7 Cedar Ln \u00b7 Due Apr 1 \u00b7 From Dean Walsh',print('old').sub);
+    T('a draft prints the names of today',print('draft').sub==='7 Cedar Ln \u00b7 Due Apr 1 \u00b7 From Ridgeline Builders \u00b7 Dean Walsh \u00b7 To Ana Ruiz',print('draft').sub);
+    company('');const b=await send('Bath');T('no company name saved: it says the person, as it did',b.status==='sent'&&print(b.id).sub==='7 Cedar Ln \u00b7 From Dean Walsh \u00b7 To Ana Ruiz',print(b.id).sub);
+    company('Dean Walsh');T('a company named after the person is said once',print('draft').sub==='7 Cedar Ln \u00b7 Due Apr 1 \u00b7 From Dean Walsh \u00b7 To Ana Ruiz',print('draft').sub);
+    company('Hilltop Homes');$p(`localStorage.setItem('plumb.orgId','org_mine');${P}.org='org_other';true`);T('a house of another company never gets this one\u2019s name',print('draft').sub.indexOf('Hilltop')<0,print('draft').sub);$p(`localStorage.removeItem('plumb.orgId');delete ${P}.org;true`);
+    $p(`openInvoiceDetail('${SID}','void','builder');true`);const bt=[...el('infoBody').querySelectorAll('button')].find(x=>one(x.textContent)==='Print / PDF');
+    T('a void invoice has a Print button',!!bt);if(bt){bt.click();T('and its printout says VOID',/VOID/.test(one((el('invPrintView')||{}).textContent)));}$p('closePrintPreview();closeInfo();true');});
+  await group('change orders',async()=>{
+    company('Hilltop Homes');$p("CO.open();CO.newForm();document.getElementById('coTitle').value='Add a window';document.getElementById('coAmt').value='1,850.10';true");$p("Promise.resolve(CO.save(true)).catch(function(e){__toasts.push('refused: '+e);});true");await run(4000);
+    const id=J(`(Object.values(__F.site('${SID}').colls.co).map(function(r){return r.data;}).find(function(d){return d.title==='Add a window';})||{}).id`);
+    T('P4-049 a change order sent now prints the company, then the person',printCo(id)==='7 Cedar Ln \u00b7 From Hilltop Homes \u00b7 Dean Walsh',String(printCo(id))+J('__toasts')+J('__F.refusals'));
+    T('one sent before this prints exactly what it did',printCo('co_old')==='7 Cedar Ln \u00b7 From Dean Walsh',String(printCo('co_old')));
+    T('the change order record itself holds only the fields its rules list',!/Hilltop/.test(JSON.stringify(J(`__F.site('${SID}').colls.co['${id}']`))));
+    await run(4000);company('Ridgeline Builders');T('renamed later: it still says the name it was sent under',/Hilltop Homes/.test(String(printCo(id))));
+    /* the homeowner's own phone: it cannot read the builder's company, only the house */
+    company('');await phone('ana','uH',ANA);$p('renderClient();COH.attach(clientProj());true');await run(1500);$p(`COH.openDetail('${id}');true`);await run(500);
+    const txt=one((el('cohRoot')||{}).textContent);T('the homeowner opens it: it says the company and the person, and the amount is the same',txt.indexOf('From Hilltop Homes \u00b7 Dean Walsh')>=0&&txt.indexOf('$1,850.10')>=0,txt);
+    $p(`COH.openDetail('co_old');true`);await run(300);const o=one((el('cohRoot')||{}).textContent);T('the old one on their phone reads as it did',/Move a wall/.test(o)&&o.indexOf('From ')<0,o);
+    T('nothing the homeowner\u2019s phone sent was refused',J('__F.refusals').length===0,J('__F.refusals'));$p('closeInfo();true');});
+  await group('crew links',async()=>{
+    await phone('dean','uB',DEAN);const pk=()=>J(`packetSnapshot(${P},{id:'b1',subName:'Clear Drains',trade:'plumb',start:${T0},end:${T0}})`);
+    company('Hilltop Homes');const a=pk();T('P5-010 a crew link is from the company, and keeps the name of who made it',a.builder==='Hilltop Homes'&&a.by==='Dean Walsh',[a.builder,a.by]);
+    T('the preview says from the company, and its text button names the person',J(`_gpTextWho({builder:'Hilltop Homes',by:'Dean Walsh'})`)==='Text Dean');
+    const line=require('fs').readFileSync(path.join(__dirname,'p.html'),'utf8').split('\n').find(l=>/^function textWho\(/.test(l)),tw=g=>new Function('T','accTel','g',line+';return textWho(g);')(x=>x,v=>String(v||'').replace(/\D/g,'').length>=7?'tel:1':'',g);
+    T('so does the crew\u2019s own page, and a link made before this still names who it did',tw({builder:'Hilltop Homes',by:'Dean Walsh'})==='Text Dean'&&tw({builder:'Dean Walsh'})==='Text Dean'&&tw({builder:'Hilltop Homes',by:'Dean Walsh',ctx:{access:{contact:'Rosa Ortiz',phone:'248-555-0100'}}})==='Text Rosa');
+    company('');const b=pk();T('no company name saved: the link is from the person, as it was',b.builder==='Dean Walsh',b.builder);});
+  T('the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
   w.close();
 })();
 

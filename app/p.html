@@ -595,7 +595,7 @@ function pdHas(x){return (_snap.punchDone||[]).some(function(e){return e.itemId=
 function goAll(soft){if(!_snap)return;_tried=Date.now();Object.keys(PD).forEach(function(id){var p=PD[id];if(!pdLost(p)&&!(soft&&p.pic))gpDoneSend(id);});ansGo();}
 window.addEventListener("online",function(){goAll();});
 /* #710: the button names who gets the text: the site contact when the number is theirs by name, else the builder */
-function textWho(g){var a=(g.ctx||{}).access||{},n=String((accTel(a.phone)&&a.contact)||g.builder||"").trim().split(/[\s,]+/)[0]||"";return /^(|you|your|builder)$/i.test(n)?T("Text builder"):T("Text ")+n;}
+function textWho(g){var a=(g.ctx||{}).access||{},n=String((accTel(a.phone)&&a.contact)||g.by||g.builder||"").trim().split(/[\s,]+/)[0]||"";return /^(|you|your|builder)$/i.test(n)?T("Text builder"):T("Text ")+n;}
 function textHref(g){return "sms:"+accTel(((g.ctx||{}).access||{}).phone).slice(4)+"?&body="+encodeURIComponent("Hi, this is "+(g.sub||"your crew")+" about "+String(g.site||"").split(" \u00b7 ")[0]+": ");}
 /* step by calendar day, not 24 hours (the fall-back night is 25 hours long) */
 function addDays(ts,n){var x=new Date(ts);x.setDate(x.getDate()+n);return x.getTime();}
