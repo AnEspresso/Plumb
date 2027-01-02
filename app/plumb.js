@@ -8121,20 +8121,35 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
      data a function (12/27): what to write is worked out from the server's copy, read in the same transaction (a sent invoice
      merged into it, the void of a payment it has). It gets that copy (null: not there) and returns the record to write, or
      null to write nothing. It may run again, so it starts afresh each time. A read the rules refuse is a refusal here,
-     never a write without a read. */
+     never a write without a read.
+     Money saves that meet (full test, Jan 1): when another phone's save lands between this one's read and its write, the rules
+     check this save against the newer copy and refuse it, and Firestore does not try a refused transaction again. So a refusal
+     counts only for the copy it was worked out from (_txRun): read again, and if the server's copy is another one, work it
+     out from that and write. The same copy again: the refusal is real. */
   _txMs:20000,_pullN:{},
   async _txSave(ref,data,opts,ok){const db=this.db,many=Array.isArray(ref),refs=many?ref:[ref];
     const make=typeof data==='function'?s=>data((s&&s.exists)?(s.data()||null):null):null;
     if(!db||typeof db.runTransaction!=='function'){const d=make?make(typeof ref.get==='function'?await ref.get():null):data;if(d!==null)return opts?ref.set(d,opts):ref.set(d);
       if(!make)for(const r of refs)await r.delete();return;}
-    const me={dead:false,read:false};let timer=null;
-    const once=read=>db.runTransaction(async tx=>{let got=null;
-      if(read){me.read=false;got=[];for(const r of refs)got.push(await tx.get(r));me.read=true;if(me.dead)throw syncTxErr('sync-late');if(ok&&!ok(many?got:got[0]))throw syncTxErr('sync-pulled');}
-      else if(me.dead)throw syncTxErr('sync-late');
+    return this._txRun(async(tx,look,read)=>{let got=null;
+      if(read){got=[];for(const r of refs)got.push(await look(r));if(ok&&!ok(many?got:got[0]))throw syncTxErr('sync-pulled');}
       const d=make?make(got[0]):data;
       if(d===null){if(!make)refs.forEach((r,i)=>{if(!got||(got[i]&&got[i].exists))tx.delete(r);});}
-      else if(opts)tx.set(ref,d,opts);else tx.set(ref,d);});
-    const run=Promise.resolve().then(()=>once(!!(ok||make))).catch(e=>{if(ok&&!me.read&&!me.dead&&e&&e.code==='permission-denied')return once(false);throw e;});
+      else if(opts)tx.set(ref,d,opts);else tx.set(ref,d);},!!(ok||make),!!ok);},
+  /* one transaction, now or not at all. fn(tx,look,read): look(ref) reads one record from the server; fn may run again, so it starts
+     afresh each time. read false: fn writes without a read. blind: a read the rules refuse is tried once that way.
+     TX_LOOKS: how often a refused save may look again; each time another phone must have saved in between. */
+  async _txRun(fn,read,blind){const db=this.db,me={dead:false,read:false,saw:null};let timer=null;
+    const once=(rd,was)=>db.runTransaction(async tx=>{const saw=[];me.read=false;if(me.dead)throw syncTxErr('sync-late');
+      await fn(tx,async ref=>{const s=await tx.get(ref);me.read=true;if(me.dead)throw syncTxErr('sync-late');saw.push((s&&s.exists)?(s.data()||null):null);return s;},rd);
+      me.saw=JSON.stringify(saw);if(was&&was.saw===me.saw)throw was.e;});
+    const go=async()=>{let was=null;
+      for(let n=0;;n++){try{return await once(read,was);}
+        catch(e){if(me.dead||!e||e.code!=='permission-denied'||(was&&e===was.e))throw e;
+          if(read&&me.read){if(n>=TX_LOOKS)throw e;was={e:e,saw:me.saw};continue;}
+          if(read&&blind)return once(false);
+          throw e;}}};
+    const run=Promise.resolve().then(go);
     const limit=new Promise((_,no)=>{timer=setTimeout(()=>{me.dead=true;no(syncTxErr('deadline-exceeded'));},this._txMs);});
     /* a dropped try answers late or never: its own "too late" is expected; anything else is noted for the bug report */
     run.catch(e=>{if(me.dead&&!(e&&e.code==='sync-late'))trapError('caught',String((e&&(e.code||e.message))||e).slice(0,100),'Sync._txSave late');});
@@ -8163,6 +8178,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
       if(!d){if(seen===undefined)return true;                                             /* a new record: nothing there yet */
         if(base()!==undefined)this._pullRec(id,op.sub,op.id,null);                         /* deleted on another phone: news to the listener */
         return still();}
+      if(op.sub==='inv'&&invNeedsMerge(d.data)&&!invNeedsMerge(op.data)){this._pullRec(id,op.sub,op.id,d);return false;}   /* sent meanwhile (P3-006, P3-008): a draft never goes over it */
       if(this._mine(d))return true;                                                       /* this phone wrote it last: nobody since */
       if(d.data!=null&&_syncHash(JSON.stringify(d.data))===want)return true;              /* the server has exactly this already */
       const rh=this._seenHash(c,op.id,d.data);
@@ -9271,7 +9287,12 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
             const _kof=c.sub==='items'?keptOf(rec):'';
             if(_kof){const i=p[c.f].findIndex(r=>c.key(r)===key);if(i>=0){p[c.f].splice(i,1);changed=true;}delete prev[key];
               if(role0==='builder'&&keptSees(p,_kof)&&this._keptTake(p,sid,rec,_kof))changed=true;return;}
-            if(this._ownEcho(d,sid,prev[key]!==undefined||p[c.f].some(r=>c.key(r)===key),ch.doc)){
+            /* P3-008: this phone sent the invoice and was closed before it heard back, so it still holds the draft. The sent one is the truth. */
+            const _inv=c.sub==='inv'&&invNeedsMerge(rec)&&!(ch.doc.metadata&&ch.doc.metadata.hasPendingWrites)?p[c.f].find(r=>c.key(r)===key):null,_sent=!!_inv&&!invNeedsMerge(_inv);
+            /* P3-004: another phone's copy can reach this one after this phone's own merged save did, and put the older invoice back. Then this
+               phone's own save is the news: it is taken when nothing here waits to go up, never skipped as an echo. */
+            const _late=!!_inv&&!_sent&&!this._unsent(prev[key],_inv)&&_stable(_inv)!==_stable(rec);
+            if(!_sent&&!_late&&this._ownEcho(d,sid,prev[key]!==undefined||p[c.f].some(r=>c.key(r)===key),ch.doc)){
               /* F-2: a builder's own phone wrote most sel records before 2.463.0;
                  money still on one of them moves too (this phone's copy wins). */
               if(isSel&&rec&&selMoneyKeyed(rec)&&syncWrites(p,'selm')){const i0=p[c.f].findIndex(r=>c.key(r)===key);
@@ -9287,7 +9308,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
                read it as the money-free hash of the same record. */
             if(isSel&&prev[key]!==undefined&&prev[key]===_syncHash(JSON.stringify(rec))&&selHasMoney(rec))prev[key]=rh;
             /* unchanged on the server since this phone last synced, but edited or deleted here: the phone's change wins and goes up after the pull */
-            if(prev[key]!==undefined&&rh===prev[key]&&(idx<0||_syncHash(JSON.stringify(view(p[c.f][idx])))!==prev[key])){
+            if(!_sent&&prev[key]!==undefined&&rh===prev[key]&&(idx<0||_syncHash(JSON.stringify(view(p[c.f][idx])))!==prev[key])){
               /* F-2: never let that push drop money the server still has on sel */
               if(isSel&&idx>=0&&selHasMoney(rec)&&syncHas(p,'selm')&&!selHasMoney(p[c.f][idx])&&!(this._selm[sid]||{})[key]){p[c.f][idx]=selPutMoney(p[c.f][idx],rec);changed=true;}
               if(isSel&&selMoneyKeyed(rec)&&syncWrites(p,'selm'))this._held[sid]=p;
@@ -9328,7 +9349,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
                 form=qbPullMerge(rec,_lc,prev[key])||(_mine&&this._costWas(sid,key)===costSays(rec)?costFormOf(rec,_lc):null);
                 if(form){nr=form;this._held[sid]=p;}
                 if(form?!_lc.qbId&&!!rec.qbId:_mine)qbPullTell(rec,_lc,form);}}
-            if(idx>=0&&!form&&!(c.sub==='inv'&&invNeedsMerge(rec)&&invNeedsMerge(p[c.f][idx]))&&_syncHash(JSON.stringify(p[c.f][idx]))!==rh)keepMoney(key,p[c.f][idx],rec);
+            if(idx>=0&&!form&&!(c.sub==='inv'&&invNeedsMerge(rec)&&(invNeedsMerge(p[c.f][idx])||invSameDraft(p[c.f][idx],rec)))&&_syncHash(JSON.stringify(p[c.f][idx]))!==rh)keepMoney(key,p[c.f][idx],rec);
             if(c.sub==='inv'&&idx>=0&&syncWrites(p,'inv')&&invNeedsMerge(rec)&&invNeedsMerge(p[c.f][idx])){   /* only a phone that sends invoices; any other takes the server's */const _li=p[c.f][idx];const _lih=_syncHash(JSON.stringify(_li));
               if(_lih!==rh&&(prev[key]===undefined||_lih!==prev[key])){const _st=[];nr=invMergeServer(_li,rec,_st);
                 if(_st.length&&invKeepLoose(p,rec,_st))this._held[sid]=p;}}   /* 2.578.0 (R1): voided on the server: kept as loose payments, sent with the flush below */
@@ -10839,6 +10860,7 @@ function diffSiteOps(sh,p){const ops=[];
   return ops.map((o,i)=>[o,i]).sort((a,b)=>(rank(a[0])-rank(b[0]))||(a[1]-b[1])).map(x=>x[0]);}
 function fbDelete(){try{return firebase.firestore.FieldValue.delete();}catch(e){return undefined;}}
 /* S2: a save that did not go (Sync._txSave): never a refusal (Sync._isRefusal), always unsent */
+const TX_LOOKS=5;   /* Sync._txRun: how many times a refused save may look again, each time because somebody else saved in between */
 function syncTxErr(code){return Object.assign(new Error('save not sent ('+code+')'),{code:code});}
 /* S2: a sync base fingerprint (_syncHash: length.fnv.djb2, base 36), as opposed to a mark the listener leaves */
 function syncIsHash(h){return typeof h==='string'&&/^[0-9a-z]+\.[0-9a-z]+\.[0-9a-z]+$/.test(h);}
@@ -14961,6 +14983,7 @@ function clientAllowanceLine(s,p){
    refusal or a dropped connection changes nothing here and says so. Practice
    houses stay local. No timeout: a queued write can still land later. */
 const _clSignBusy={};
+const OK_AGAIN='Updated \u2014 needs your OK again';   /* the words a changed change order has */
 /* Re-render the homeowner list where the homeowner is looking. A deep link's
    focus (_clientFocusSel) re-centred the list on every render, so approving
    another card jumped back to it; once they act on the list, it is done. */
@@ -14979,17 +15002,26 @@ function clientSignoff(id){if(moneyUpdateGate())return;const p=clientProj();cons
       onConfirm:function(){try{openConcern();const n=document.getElementById('cNote');if(n)n.value='About '+(s.item||'a selection')+': ';}catch(e){}}});
     return;}
   if(s.approved){
-    openConfirm({title:'Remove your OK?',body:'Your builder will see that <b>'+nm+'</b> is no longer approved.',okLabel:'Remove my OK',cancelLabel:'Keep it',danger:true,onConfirm:function(){return _clientSignoffGo(id);}});
+    openConfirm({title:'Remove your OK?',body:'Your builder will see that <b>'+nm+'</b> is no longer approved.',okLabel:'Remove my OK',cancelLabel:'Keep it',danger:true,onConfirm:function(){return _clientSignoffGo(id,false);}});
     return;}
+  const ask=selOkAsk(s,p);
+  if(ask){openConfirm({title:ask.title,body:ask.body,okLabel:'Approve',cancelLabel:'Not yet',onConfirm:function(){return _clientSignoffGo(id,true,ask);}});return;}
+  _clientSignoffGo(id,true);}
+/* what the homeowner is asked before an OK on a priced item, null for one with no price to ask about. An OK is for these words: the
+   answer is checked against them (_clientSignoffGo). */
+function selOkAsk(s,p){const nm0=s.item||'this selection';
   const al=selIsAllowance(s);const amt=Number(s.price)||0;
-  if(!moneyHidden('selm')&&(al||Math.abs(amt)>0.005)){
-    const line=al?clientAllowanceLine(s,p):'<b>'+(amt<0?esc(fmtMoney(-amt))+' credit':esc(selMoney(amt)))+'</b>';
-    const noPrice=al&&!allowanceMath(s.allowance,selItemPrice(s),true).priced;
-    openConfirm({title:'Approve '+(s.item||'this selection')+'?',body:'<div class="mb-2">'+line+'</div>'+(noPrice?'There is no price yet. If it comes in over the allowance, you are asked again before you owe anything.':'Your OK is saved with today\u2019s date and this price. Your builder orders from it.'),okLabel:'Approve',cancelLabel:'Not yet',onConfirm:function(){return _clientSignoffGo(id);}});
-    return;}
-  _clientSignoffGo(id);}
-async function _clientSignoffGo(id){if(moneyUpdateGate())return;const p=clientProj();const s=(p.selections||[]).find(x=>x.id===id);if(!s)return;
+  if(moneyHidden('selm')||!(al||Math.abs(amt)>0.005))return null;
+  const line=al?clientAllowanceLine(s,p):'<b>'+(amt<0?esc(fmtMoney(-amt))+' credit':esc(selMoney(amt)))+'</b>';
+  const noPrice=al&&!allowanceMath(s.allowance,selItemPrice(s),true).priced;
+  return {title:'Approve '+nm0+'?',body:'<div class="mb-2">'+line+'</div>'+(noPrice?'There is no price yet. If it comes in over the allowance, you are asked again before you owe anything.':'Your OK is saved with today\u2019s date and this price. Your builder orders from it.')};}
+/* want: true to give the OK, false to take it back (none: the other of what it is now). asked: the question that was on screen. The
+   builder may have changed the price, or somebody else in the home may have answered, while it was up (full test, Jan 1, P3-014:
+   the question said $1,000 and the record said $1,500). Then the new question is asked, and nothing is saved. */
+async function _clientSignoffGo(id,want,asked){if(moneyUpdateGate())return;const p=clientProj();const s=(p.selections||[]).find(x=>x.id===id);if(!s)return;
   if(s.status==='pending'){toast('Your builder is still preparing this option');return;}
+  if(want===!!s.approved){_clRenderKeep();return;}   /* already so: a second tap of the same answer never undoes the first */
+  if(want&&JSON.stringify(selOkAsk(s,p))!==JSON.stringify(asked||null)){_clRenderKeep();toast(OK_AGAIN);clientSignoff(id);return;}
   const now=!s.approved;const _at=Date.now();const _nm=String(((state.session||{}).name)||'').slice(0,80);
   const patch={approved:now,approvedAt:now?_at:null,signed:now?Object.assign({date:todayStr(),at:_at,by:(p.sample&&p.buyers)||[_nm||'Homeowner']},_nm?{name:_nm}:{}):null};
   if(appMode()!=='real'||p.sample){Data.updateSelection(id,patch,p.id);logEvent('clientSignoff',(s.item||'')+(now?' ✓':' ✗'));
@@ -15110,7 +15142,7 @@ function addBillingPayment(){
   if(moneyUpdateGate())return;   /* 2.574.0: the same gate as Record a payment (addPayment) */
   const label=((document.getElementById('bpLabel')||{}).value||'').trim();
   const _r=moneyRead('bpAmount',{positive:true});if(!_r)return;const amt=fromC(_r.cents);
-  Data.addPayment({id:'pm'+Date.now().toString(36),label:label||'Payment',amount:amt,date:(document.getElementById('bpDate')||{}).value||todayStr()});
+  Data.addPayment({id:payNewId(),label:label||'Payment',amount:amt,date:(document.getElementById('bpDate')||{}).value||todayStr()});
   logEvent('paymentAdded',(label||'Payment')+' '+fmtMoney(amt));renderInvoices();try{renderSelections();}catch(e){}toast('Payment recorded');}
 function closeLedgerDetail(){document.getElementById('ledgerScrim').classList.remove('show');}
 
@@ -16041,17 +16073,23 @@ const InvNo={
       if(Array.isArray(inv.items)){inv.items.forEach(it=>{if(it&&typeof it==='object'&&it.amount!=null&&it.amount!==''){const c=toC(it.amount);it.amount=fromC(c);it.amountC=c;}});
         if(inv.items.length){const tc=sumC(inv.items.map(i=>i.amount));inv.total=fromC(tc);inv.totalC=tc;}else if(inv.total!=null){const tc=toC(inv.total);inv.total=fromC(tc);inv.totalC=tc;}}
       else if(inv.total!=null){const tc=toC(inv.total);inv.total=fromC(tc);inv.totalC=tc;}}
-    for(let tries=0;tries<4;tries++){
-      const n=await this.nextNo(p);const no='INV-'+String(n).padStart(3,'0');
-      const data=Object.assign({},inv,{no:no,status:'sent',t:Date.now(),sentBy:(state.session||{}).name||''});
-      const b=Sync.db.batch();
-      b.set(Sync.db.collection('sites').doc(sid).collection('inv').doc(String(inv.id)),Object.assign({data:fbClean(data),updatedAt:Date.now(),updatedBy:Sync.deviceId,updatedByUid:Sync._me()},Sync._stamp()));
-      b.set(CO.nums(sid).doc('inv-'+n),Object.assign({kind:'inv',no:n},CO.stamp()));
-      try{await b.commit();}catch(err){if(!(err&&err.code==='permission-denied')||tries===3)throw err;continue;}
-      Object.assign(inv,data);
-      try{const sh=Sync._shadow[sid]||(Sync._shadow[sid]={meta:'',colls:{}});sh.colls=sh.colls||{};(sh.colls.inv||(sh.colls.inv={}))[String(inv.id)]=_syncHash(JSON.stringify(inv));Sync._saveBase();}catch(e){}
-      return no;}
-    throw new Error('no number');},
+    /* Full test, Jan 1 (P3-006, P3-008): the send was a plain batch. Firestore shows one on this phone before the server answers, so when
+       two people sent at once and this one's number was taken, the phone saw its own invoice come and go and dropped it. And a
+       batch cut off by closing the app landed later with nobody told. Now it is one transaction: it reads the invoice and the
+       number, takes the next free one, and lands now or not at all. If the server already has it as sent, that copy is taken. */
+    const S=Sync.db.collection('sites').doc(sid),ref=S.collection('inv').doc(String(inv.id)),from=await this.nextNo(p);let data=null;
+    await Sync._txRun(async(tx,look)=>{const s=await look(ref),had=(s&&s.exists)?((s.data()||{}).data||null):null;
+      if(invNeedsMerge(had)){data=JSON.parse(JSON.stringify(had));return;}
+      let n=from,c=await look(CO.nums(sid).doc('inv-'+n));while(c&&c.exists){n++;c=await look(CO.nums(sid).doc('inv-'+n));}
+      data=Object.assign({},inv,{no:'INV-'+String(n).padStart(3,'0'),status:'sent',t:Date.now(),sentBy:(state.session||{}).name||''});
+      tx.set(ref,Object.assign({data:fbClean(data),updatedAt:Date.now(),updatedBy:Sync.deviceId,updatedByUid:Sync._me()},Sync._stamp()));
+      tx.set(CO.nums(sid).doc('inv-'+n),Object.assign({kind:'inv',no:n},CO.stamp()));},true);
+    /* the invoice this phone holds now: the listener may have put the sent one in its place already */
+    const now=(p.invoices||[]).find(v=>v&&String(v.id)===String(inv.id))||inv;
+    if(!invNeedsMerge(now))Object.assign(now,data);if(now!==inv)Object.assign(inv,JSON.parse(JSON.stringify(now)));
+    try{const sh=Sync._shadow[sid]||(Sync._shadow[sid]={meta:'',colls:{}});sh.colls=sh.colls||{};const B=sh.colls.inv||(sh.colls.inv={});
+      if(now.status==='sent'&&!(now.payments||[]).length)B[String(inv.id)]=_syncHash(JSON.stringify(now));Sync._saveBase();}catch(e){trapError('caught',e&&e.message,'InvNo.send base');}
+    return inv.no;},
 };
 function nextInvNo(p){let max=0;(p.invoices||[]).forEach(v=>{const m=/INV-(\d+)/.exec(v.no||'');if(m){const n=+m[1];if(n>max)max=n;}});return 'INV-'+String(max+1).padStart(3,'0');}
 /* Partial-payment + lifecycle helpers. An invoice carries a payments[] array;
@@ -16263,6 +16301,7 @@ function invSave(asDraft,okFor){
   }else if(InvNo.allowed(p)&&!inv.no){
     if(typeof navigator!=='undefined'&&navigator.onLine===false){inv.status='draft';persist();toast('Saved as a draft \u2014 sending needs a bar of signal');_invDraft=null;invMode='list';renderInvoices();return;}
     inv.status='draft';_invDraft=null;invMode='list';
+    persist();   /* P3-008: the draft is on the phone before it is sent: the app closed at the same moment used to take the whole invoice with it */
     InvNo.send(p,inv).then(no=>{persist();logEvent('invoiceSent',no+' · '+fmtMoney(total));toast(no+' sent — '+fmtMoney(total));try{renderInvoices();}catch(e){}try{renderSelections();}catch(e){}},
       err=>{InvNo._last=String((err&&((err.code||'')+' '+(err.message||'')))||'');persist();trapError(err&&err.code==='permission-denied'?'rules':'caught','Invoice send refused: '+String((err&&(err.code||err.message))||'').slice(0,100),'invSend');toast('Not sent \u2014 saved as a draft. Try again with a bar of signal');try{renderInvoices();}catch(e){}});
     renderInvoices();return;
@@ -16332,7 +16371,7 @@ function invDetailHTML(p,inv,viewer){
   // client approve
   if(viewer==='client'&&invNeedsOK(inv))
     h+=(_invOkBusy[p.id+':'+inv.id]?`<button class="b1 b-go w-full mt-3 btn btn-primary inv-ok" disabled aria-busy="true">Saving…</button>`
-      :`<button class="b1 b-go w-full mt-3 btn btn-primary inv-ok" onclick="invApprove('${p.id}','${inv.id}')">Approve ${esc(invTotalText(inv))}</button>`)+`
+      :`<button class="b1 b-go w-full mt-3 btn btn-primary inv-ok" onclick="invApprove('${p.id}','${inv.id}',${toC(inv.total)})">Approve ${esc(invTotalText(inv))}</button>`)+`
       <p class="mt-2 ml-0 mr-0 mb-0 c-ink-3 fs-xs">Approving tells your builder that ${esc(invNoText(inv)||'this invoice')} for ${toC(inv.total)<0?'a ':''}${esc(invTotalText(inv))}${inv.due&&toC(inv.total)>0?', due '+esc(invDueText(inv.due)):''} looks right. Your builder sees that you approved this amount. Payment itself happens however you two normally settle up.</p>`;
   // builder: record payment (partial or full) while a balance remains
   if(viewer==='builder'&&st!=='void'&&bal>0){
@@ -16401,10 +16440,13 @@ function _invOkRender(p,inv){
   try{if(document.getElementById('infoScrim').classList.contains('show')&&document.getElementById('infoTitle').textContent==='Invoice')
     document.getElementById('infoBody').innerHTML=invDetailHTML(p,inv,'client');}catch(e){}
   try{if(document.getElementById('clientview').classList.contains('show'))_clRenderKeep();}catch(e){}}
-async function invApprove(projId,invId){
+/* shownC: the total on the button that was tapped, in cents. The OK is for that amount: if the invoice says another one by now, here or on
+   the server, the new one is shown and nothing is saved (P3-014, and P3-018 for one voided at the same moment). */
+async function invApprove(projId,invId,shownC){
   if(moneyUpdateGate())return;
   const p=state.projects.find(x=>String(x.id)===String(projId));if(!p)return;
   const inv=(p.invoices||[]).find(x=>x.id===invId);if(!inv||inv.status!=='sent')return;
+  if(shownC!=null&&shownC!==toC(inv.total)){_invOkRender(p,inv);toast(OK_AGAIN);return;}
   if(appMode()!=='real'||p.sample){
     inv.status='approved';inv.approvedAt=Date.now();persist();
     logEvent('invoiceApproved',inv.no);toast(inv.no+' approved');
@@ -16429,8 +16471,10 @@ async function invApprove(projId,invId){
   try{const ref=Sync.db.collection('sites').doc(String(p.id)).collection('inv').doc(String(invId));
     /* 2.481.0: Rules A2 wants who, the server time and the app version (M-7, M-15); Rules A1 (live until A2 is published) refuses them, so try the A2 shape first and fall back once. */
     let ts=null;try{ts=Sync.uid?CO.ts():null;}catch(e){}
-    const once=doc=>Sync.db.runTransaction(async tx=>{await tx.get(ref);
+    const once=doc=>Sync.db.runTransaction(async tx=>{const s=await tx.get(ref);
       if(me.dead)throw Object.assign(new Error('the time limit passed before the server answered'),{code:'inv-late'});
+      const d=((s&&s.exists?s.data():null)||{}).data;
+      if(d&&(d.status!=='sent'||toC(d.total)!==toC(okTotal)))throw Object.assign(new Error('changed on the server'),{code:'inv-changed',rec:s.data()});
       tx.set(ref,doc,{merge:true});});
     const put=async data=>{const base={data,updatedAt:at,updatedBy:Sync.deviceId};
       if(!ts)return once(base);
@@ -16448,7 +16492,10 @@ async function invApprove(projId,invId){
       run.catch(e=>{if(!(e&&e.code==='inv-late'))logEvent('invOkLateRefused',String((e&&e.code)||(e&&e.message)||e).slice(0,80));});
       logEvent('invOkNoSignal',inv.no);
       _invOkRender(p,inv);toast(SIGNAL);return;}}
-  catch(e){clearTimeout(timer);delete _invOkBusy[key];const denied=!!(e&&e.code==='permission-denied');
+  catch(e){clearTimeout(timer);delete _invOkBusy[key];
+    if(e&&e.code==='inv-changed'){Sync._pullRec(sid,'inv',String(invId),e.rec);   /* this phone may not have heard yet */
+      const cur=(p.invoices||[]).find(x=>x&&x.id===invId)||inv;_invOkRender(p,cur);toast(cur.status==='void'?cur.no+' voided':cur.status==='approved'?cur.no+' approved':invBalance(cur)<=0.005?cur.no+' paid in full':OK_AGAIN);return;}
+    const denied=!!(e&&e.code==='permission-denied');
     trapError(denied?'rules':'caught','Invoice approve write '+(denied?'refused':'failed')+': '+String((e&&(e.code||e.message))||'').slice(0,100),'invApprove');
     _invOkRender(p,inv);toast(denied?'Not approved yet. Ask your builder to check your access.':SIGNAL);return;}
   delete _invOkBusy[key];
@@ -16465,6 +16512,10 @@ async function invApprove(projId,invId){
    (approvedAt) and a void on the server win. Status follows the merged payments. */
 /** @param {Invoice|null|undefined} d @returns {boolean} */
 function invNeedsMerge(d){return !!d&&!!d.status&&d.status!=='draft';}
+/* the draft a phone holds and the invoice the server has are the same bill: nothing was changed on the draft since it was sent */
+/** @param {Invoice} draft @param {Invoice} sent @returns {boolean} */
+function invSameDraft(draft,sent){const say=v=>JSON.stringify([v.title||'',v.due||'',(v.items||[]).filter(it=>it&&!it.adj).map(it=>[it.label||'',toC(it.amount),it.selId||'',it.coId||'',it.drawId||''])]);
+  return !!draft&&!!sent&&!invNeedsMerge(draft)&&say(draft)===say(sent);}
 /* 2.578.0 (break-it run 2, R1): when the server's copy is void, the payments only this phone has (recorded here while another
    phone voided the invoice) do not go on the void invoice. They are handed back in strays (when given) and the caller keeps
    each one as a loose payment (invKeepLoose), so the money still counts and stays off an invoice the homeowner was told they
@@ -17057,8 +17108,10 @@ function paymentsListHTML(p){const pmts=(p.payments||[]);const loose=fromC(sumC(
   const invHTML=invPays.length?`<div class="fld-label mt-3">From invoices \u00b7 edited on each invoice</div>`+invPays.map(x=>`<div class="pay-row op-72${x.v?' pay-void':''}"><div class="pi"><div class="pl">${esc(x.label)}</div><div class="pd">${x.date?fmtLogDate(x.date):''}${x.v?' \u00b7 Voided'+(x.why?': '+esc(x.why):''):''}</div></div><div class="pa">${fmtMoney(x.amount)}</div></div>`).join(''):'';
   return looseHTML+invHTML+`<div class="pay-total"><span>Total received</span><b>${fmtMoney(total)}</b></div>`;}
 function renderPaymentsList(){const el=document.getElementById('payList');if(el)el.innerHTML=paymentsListHTML(P());}
+/* two people can record a payment in the same millisecond: with the time alone as its number, the second took the first one's place */
+function payNewId(){return 'pm'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);}
 function addPayment(){if(moneyUpdateGate())return;const label=document.getElementById('payLabel').value.trim();const _r=moneyRead('payAmount',{positive:true});if(!_r)return;const amt=fromC(_r.cents);
-  Data.addPayment({id:'pm'+Date.now().toString(36),label:label||'Payment',amount:amt,date:document.getElementById('payDate').value||todayStr()});
+  Data.addPayment({id:payNewId(),label:label||'Payment',amount:amt,date:document.getElementById('payDate').value||todayStr()});
   logEvent('paymentAdded',(label||'Payment')+' '+fmtMoney(amt));renderPaymentsList();renderSelections();document.getElementById('payLabel').value='';document.getElementById('payAmount').value='';try{if(document.getElementById('budgetScrim').classList.contains('show'))renderBudget();}catch(e){}toast('Payment recorded');}
 function voidPayment(id){if(moneyUpdateGate())return;const p=(P().payments||[]).find(x=>x.id===id);if(!p||p.voidedAt)return;
   openPrompt({title:'Void payment',body:(p.label||'Payment')+' \u00b7 '+fmtMoney(p.amount)+'. It stays on the list, crossed out, and stops counting.',placeholder:'Why is it void?',okLabel:'Void payment',
