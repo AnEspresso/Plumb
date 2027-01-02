@@ -11,6 +11,9 @@
  * A case that runs out of time has failed, and stays failed. After that it is watched for 60 seconds more and one block is printed
  * (update check state): what the app and the worker hold, each step of the handover to the new version and when, and what the server
  * sent. It is there because some cases fail in CI only, and where the handover stops is not known (#748).
+ * A new worker takes over only when the old one has finished every event it was given. So the test server adds a small recorder to the
+ * old worker it sends (spy), and the block also lists what that worker has not finished: each respondWith, waitUntil and fetch, with
+ * the address it was for. The app's own sw.js is not changed. TEMPORARY, with the rest of this printing.
  *
  * Used by qa-smoke.js (the engines job, lane offline). Alone:  node qa-update.js   (needs `playwright` and its WebKit).
  * QA_UPDATE_REPEAT=5 runs the cases five times over. */
@@ -39,12 +42,37 @@ async function site(c){
     const f=servedFile(__dirname,decodeURIComponent(u.split('?')[0]).replace(/^\//,''));let body=fs.readFileSync(f);
     if(/\.(js|html)$/.test(f))body=String(body).split(NOW).join(s.live).split('https://www.gstatic.com/').join('http://localhost:'+other+'/').split('https://fonts.googleapis.com/').join('http://localhost:'+other+'/font/');
     note(s.live===NOW?'sent old':'sent new');
+    if(s.live===NOW&&/^\/sw\.js/.test(u))body='('+spy+')();\n'+body;   /* TEMPORARY: the recorder, in the old worker only */
     resp.writeHead(200,{'Content-Type':contentType(f)});resp.end(body);};
   const servers=[http.createServer(answer(true)),http.createServer(answer(false))];
   for(const x of servers)await new Promise(r=>x.listen(0,r));
   other=servers[0].address().port;s.url='http://localhost:'+servers[1].address().port+'/index.html?demo=1';
   s.close=()=>servers.forEach(x=>{x.closeAllConnections();x.close();});
   return s;
+}
+/* TEMPORARY (diagnostic). Added in front of the OLD worker by the test server, never in app/sw.js. It writes down when each thing starts
+   and ends. Every call is passed on as made and its own answer is given back, nothing is waited for, no event is held open, and only
+   words are kept (never a request or a response), so it does not change how long the worker or an answer lives.
+   It is read only after a case has already failed: the page then asks for the list with a message (readOld). */
+function spy(){
+  const began=Date.now(),log=[];let events=0;
+  const note=(kind,url,event)=>{const row={kind,url,event,from:Date.now(),to:0,how:''};log.push(row);return row;};
+  const end=(row,how)=>{if(!row.to){row.to=Date.now();row.how=how;}};
+  const follow=(p,row)=>{Promise.resolve(p).then(()=>end(row,'ended'),e=>end(row,'failed: '+(e&&e.message)));};
+  const ids=new WeakMap();   /* weak: an event is not kept by being numbered */
+  const idOf=e=>{if(!ids.has(e))ids.set(e,++events);return e.type+' event '+ids.get(e);};
+  const addr=e=>e.request?e.request.url+(e.request.mode==='navigate'?' (opening the page)':''):'(no address)';
+  for(const type of ['install','activate','fetch','message'])self.addEventListener(type,e=>{
+    if(e.data==='QA_OLD_WORKER'){e.ports[0].postMessage({began,now:Date.now(),log});return;}
+    end(note('event',addr(e),idOf(e)),'given to the worker');});
+  const held=(proto,call)=>{const real=proto[call];proto[call]=function(p){const row=note(call,addr(this),idOf(this));follow(p,row);return real.apply(this,arguments);};};
+  held(ExtendableEvent.prototype,'waitUntil');held(FetchEvent.prototype,'respondWith');
+  const call=(on,name,url)=>{const real=on[name];on[name]=function(){const row=note(name,url(this,arguments),'');const p=real.apply(this,arguments);follow(p,row);return p;};};
+  const of=q=>typeof q==='string'?new URL(q,location.href).href:String(q&&q.url||q);
+  call(self,'fetch',(_,a)=>of(a[0]));
+  /* the steps those wait on: reading an answer to its end, and saving it */
+  call(Response.prototype,'text',t=>t.url);call(Cache.prototype,'put',(_,a)=>of(a[0]));
+  call(ServiceWorkerRegistration.prototype,'update',t=>t.scope);
 }
 const failsFor=(re,ms)=>{const end=Date.now()+ms;return u=>re.test(u)&&Date.now()<end;};
 const once=re=>{let n=0;return u=>re.test(u)&&n++<1;};
@@ -116,6 +144,21 @@ async function readState(p){
   return within(read,10000,['    the page did not answer in 10 s']);
 }
 
+/* TEMPORARY (diagnostic): what the old worker, still the active one, has not finished, from its recorder (spy) */
+async function readOld(p,at){
+  const ask=p.evaluate(async()=>{
+    const reg=await navigator.serviceWorker.getRegistration(),w=reg&&reg.active;if(!w)return null;
+    return new Promise(ok=>{const c=new MessageChannel();c.port1.onmessage=e=>ok(e.data);setTimeout(()=>ok(null),3000);w.postMessage('QA_OLD_WORKER',[c.port2]);});
+  }).catch(()=>null);
+  const got=await within(ask,10000,null);
+  if(!got)return ['  the old worker: no answer from its recorder (the new one is in, or it cannot be reached)'];
+  const line=r=>at(r.from)+r.kind+(r.event?' of '+r.event:'')+'  '+r.url;
+  const open=got.log.filter(r=>!r.to);
+  return ['  the old worker started at '+at(got.began).trim()+'. NOT FINISHED at '+at(got.now).trim()+': '+(open.length||'nothing'),
+    ...open.map(r=>'    '+line(r)+'  open for '+(got.now-r.from)+' ms'),
+    '  everything the old worker did:',...got.log.map(r=>'    '+line(r)+'  '+(r.to?r.how+(r.kind==='event'?'':' after '+(r.to-r.from)+' ms'):'NOT FINISHED'))];
+}
+
 /* the handover, step by step: the first time each was seen after the new version went live */
 const STEPS=[
   ['the page looked for a new version (update() called)',/^update\(\) called$/],
@@ -131,7 +174,7 @@ async function report(label,why,run){
   const {p,s,steps,start,live}=run,zero=live||start;
   const at=ms=>String(ms-zero).padStart(7)+' ms  ';
   const lines=['--- update check state: '+label+' ---','  '+why+', '+(Date.now()-zero)+' ms after '+(live?'the new version went live':'the case started'),
-    '  when it ran out of time:',...await readState(p)];
+    '  when it ran out of time:',...await readState(p),...await readOld(p,at)];
   if(live){
     let came=0;const from=Date.now();
     while(!came&&Date.now()-from<WATCH_MORE){if(await within(version(p),5000,'')===NEXT)came=Date.now()-live;else await sleep(150);}
