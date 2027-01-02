@@ -53,7 +53,7 @@ A budget line, a logged cost and a contract share one list (`costs`). The server
 
 A booking is merged by parts (`Sync._bkMerge`): its days, its status, its note, its link, everything else. The phone remembers what the booking said when it last saw the server's copy (`Sync._bkBase`), so it can tell a change made here from a change made there, and each part keeps the newer of the two. Days two people both changed are a real conflict: the server's stay and this phone's go to Field Notes.
 
-What a crew answers on its link is never anybody's change. Every builder's phone copies it onto the booking, so a phone with nothing else to send writes the answer alone, in one transaction that reads the link and the booking together (`Sync._bkAnswerPush`). An answer counts only for the days it was given for (`pkYes`): new days take the old answer off the booking and off the link (`bkNewDays`, `pkRespMoved`), and the booking waits for a new one. `status` on the booking is the one place that says Confirmed.
+What a crew answers on its link is never anybody's change. Every builder's phone copies it onto the booking, so a phone with nothing else to send writes the answer alone, in one transaction that reads the link and the booking together (`Sync._bkAnswerPush`). An answer counts only for the days it was given for (`pkYes`): new days take the old answer off the booking and off the link (`bkNewDays`, `pkRespMoved`), and the booking waits for a new one. Once the link is off or has ended, the booking keeps what the crew had said for its days, no question is open, and nothing waits for a reply (`pkAnswerHeard`). `status` on the booking is the one place that says Confirmed.
 
 ### How two money saves that meet end
 
