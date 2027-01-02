@@ -1857,10 +1857,10 @@ t('snapshot carries no prices or budget data', JSON.stringify(snap).indexOf('pri
 {const dl=JSON.parse($("(function(){var p=JSON.parse(JSON.stringify(state.projects[1]));var b=p.bookings.find(function(x){return x.trade==='plumb';});b.note='Bid was $12,400, be there at 7';"
   +"p.docs.push({aud:'subs',n:'Plumbing bid $12,400.pdf',trade:'plumb'});p.buildBrief={priorities:'Quiet pipes',look:'Brass',tradeoffs:'Spend $5k on the kitchen',by:'You',at:1};"
   +"p.items.push({id:'n513',cap:'Moved the drain, 450 dollars extra',area:'Kitchen',crew:specLabel('plumb'),t:Date.now()},{id:'i513',cap:'Fix the $80 valve',area:'Kitchen',crew:specLabel('plumb'),issue:true,status:'open',t:Date.now()});"
-  +"var s=tradeSelections(p,'plumb')[0];s.item='Faucet ($1,250.00)';s.specCustom=[{id:'c5130000',label:'Set height',who:'builder',value:'42 in'}];return JSON.stringify({s:packetSnapshot(p,b),d:houseDest(p),fp:tradeSpecFingerprint(p,'plumb')});})()"));
-const seen=Object.assign({},dl.s);delete seen.specAt;const js=JSON.stringify(seen);
+  +"var s=tradeSelections(p,'plumb')[0];s.item='Faucet ($1,250.00)';s.specCustom=[{id:'c5130000',label:'Set height',who:'builder',value:'42 in'}];return JSON.stringify({s:packetSnapshot(p,b),d:houseDest(p),fp:pkFp(tradeSpecFingerprint(p,'plumb'))});})()"));
+const js=JSON.stringify(dl.s);
 t('#513 a packet carries no dollar figure, in the note, a file name, the brief, the history, the punch list or a selection',!/\$\s?\d|\d\s?dollars/i.test(js)&&js.indexOf('[removed]')>=0,(js.match(/.{30}(\$\s?\d|\d\s?dollars).{20}/i)||[''])[0]);
-t('#513 the words around it, the sizes, the address and the marks the page compares are left alone',dl.s.note==='Bid was [removed], be there at 7'&&js.indexOf('42 in')>=0&&(!dl.d||dl.s.ctx.access.dest===dl.d)&&dl.s.specAt===dl.fp,JSON.stringify([dl.s.note,(dl.s.specs||[])[0],dl.d,dl.s.ctx.access,dl.s.specAt,dl.fp]));}
+t('#513 the words around it, the sizes and the address are left alone, and the mark the page compares is the house one without the amounts',dl.s.note==='Bid was [removed], be there at 7'&&js.indexOf('42 in')>=0&&(!dl.d||dl.s.ctx.access.dest===dl.d)&&dl.s.specAt===dl.fp,JSON.stringify([dl.s.note,(dl.s.specs||[])[0],dl.d,dl.s.ctx.access,dl.s.specAt,dl.fp]));}
 t('snapshot expiry outlives the booking', snap.expires>snap.end&&snap.expires>Date.now()+6*86400000);
 t('snapshot docs are sub-audience names only', Array.isArray(snap.docs)&&snap.docs.every(d=>typeof d==='string'));
 // guest render from a fixture (exactly the offline/QA path)
@@ -1938,7 +1938,7 @@ t('guest page carries a Preferences section', (function(){$("_gpSnap.resp=null;_
 $("closeGuestPreview()");
 // stamping writes reply + question state onto the synced booking
 t('packet stamping records reply and open questions on the booking', (function(){
-  $("(function(){var p=state.projects[1];var b=p.bookings[0];_pkStamp(p,b,{resp:{status:'change',start:1900000000000,end:1900100000000,note:'wk later',t:5},q:[{text:'a'},{text:'b',a:'ans'}]});})()");
+  $("(function(){var p=state.projects[1];var b=p.bookings[0];b.pkToken='fixture-x';_pkStamp(p,b,{resp:{status:'change',start:1900000000000,end:1900100000000,note:'wk later',t:5},q:[{text:'a'},{text:'b',a:'ans'}]});delete b.pkToken;})()");
   const b=JSON.parse($("JSON.stringify(state.projects[1].bookings[0])"));
   return b.pkResp&&b.pkResp.status==='change'&&b.pkQOpen===1&&b.pkStamp>0;})());
 t('NEEDS YOU surfaces the suggested dates and the question', (function(){
