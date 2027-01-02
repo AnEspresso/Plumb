@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.777.0 - Alerts show on the lock screen with the app open or closed';
+const SIM_VERSION='2.778.0 - Two people can save money changes at once';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -7674,7 +7674,7 @@ await (async function(){
         var tx={get:function(r){reads.push(r.path);if(!co&&r.path.indexOf('/co/')>=0){co=true;X.coTxN=(X.coTxN||0)+1;}var go=function(){var v=store[r.path];return {exists:!!v,data:function(){return v?JSON.parse(JSON.stringify(v)):undefined;}};};
             return (hd&&r.path.indexOf('/co/')>=0)?new Promise(function(res){setTimeout(function(){res(go());},hd);}):Promise.resolve(go());},   /* the one bar is the change order's, as for its set (S2: record saves are transactions too) */
           set:function(r,v,o){ops.push({k:'set',p:r.path,v:v,merge:!!(o&&o.merge),b:'tx'});return tx;},delete:function(r){ops.push({k:'del',p:r.path,b:'tx'});return tx;}};
-        return Promise.resolve().then(function(){return fn(tx);}).then(function(out){if(ops.length)apply(ops);return out;});}};
+        return Promise.resolve().then(function(){return fn(tx);}).then(function(out){if(ops.length){(X.txs=X.txs||[]).push(ops.map(function(o){return o.p;}));apply(ops);}return out;});}};
     Sync.on=true;Sync.mode='live';Sync.uid='uB';Sync.deviceId='devB';
     state.session={role:'builder',name:'Dean Walsh',auth:{uid:'uB'}};canGate=function(){return true;};
     window.firebase={firestore:{FieldValue:{serverTimestamp:function(){return TS;},delete:function(){return DEL;}}}};
@@ -8293,8 +8293,8 @@ await (async function(){
   const before=J("(function(){var m=0;P().invoices.forEach(function(v){var x=/INV-(\\d+)/.exec(v.no||'');if(x&&+x[1]>m)m=+x[1];});return m;})()");
   await $2("(async function(){invSave(false);await new Promise(function(r){setTimeout(r,30);});return true;})()");
   const IV2=J(`(function(){var X=__co;var p=P();var v=p.invoices.filter(function(x){return x.title&&x.title.length>=0;}).slice(-1)[0];var n=+(/INV-(\\d+)/.exec(v.no||'')||[0,0])[1];
-    return {no:v.no,st:v.status,w:X.writes.slice(),claim:!!X.store[X.pre+'numbers/inv-'+n],rec:(X.store[X.pre+'inv/'+v.id]||{}).data,sh:(function(){try{var sh=Sync._shadow[X.pid];if(!sh)return 'no shadow';var op=diffSiteOps(sh,p).filter(function(o){return o.sub==='inv'&&o.id===v.id;})[0];return op?('op '+JSON.stringify(op.data).slice(0,60)+' vs '+String((sh.colls.inv||{})[v.id])+' '+_syncHash(JSON.stringify(op.data))):true;}catch(e){return 'err '+e.message;}})(),n:n};})()`);
-  t('3c-3: Send claims the next number and writes the invoice in ONE batch',IV2.st==='sent'&&IV2.n===before+1&&IV2.claim&&IV2.w.length===2&&IV2.w.every(function(w){return / b\d+$/.test(w);})&&IV2.w[0].split(' b')[1]===IV2.w[1].split(' b')[1]&&IV2.rec&&IV2.rec.no===IV2.no&&IV2.rec.status==='sent',JSON.stringify(IV2));
+    return {no:v.no,st:v.status,w:X.writes.slice(),one:(X.txs||[]).slice(-1)[0]||[],claim:!!X.store[X.pre+'numbers/inv-'+n],rec:(X.store[X.pre+'inv/'+v.id]||{}).data,sh:(function(){try{var sh=Sync._shadow[X.pid];if(!sh)return 'no shadow';var op=diffSiteOps(sh,p).filter(function(o){return o.sub==='inv'&&o.id===v.id;})[0];return op?('op '+JSON.stringify(op.data).slice(0,60)+' vs '+String((sh.colls.inv||{})[v.id])+' '+_syncHash(JSON.stringify(op.data))):true;}catch(e){return 'err '+e.message;}})(),n:n};})()`);
+  t('3c-3: Send claims the next number and writes the invoice in ONE save (a transaction since Jan 1, which reads the number first)',IV2.st==='sent'&&IV2.n===before+1&&IV2.claim&&IV2.w.length===2&&IV2.w.every(function(w){return / btx$/.test(w);})&&IV2.one.length===2&&IV2.one.some(function(x){return /\/inv\//.test(x);})&&IV2.one.some(function(x){return /\/numbers\/inv-/.test(x);})&&IV2.rec&&IV2.rec.no===IV2.no&&IV2.rec.status==='sent',JSON.stringify(IV2));
   /* another phone already claimed the next number, and this phone's read of the claims is stale */
   $2(`(function(){var X=__co;var m=0;P().invoices.forEach(function(v){var x=/INV-(\\d+)/.exec(v.no||'');if(x&&+x[1]>m)m=+x[1];});X.store[X.pre+'numbers/inv-'+(m+1)]={kind:'inv',no:m+1,byUid:'uOther',at:'__TS__',appV:'x'};X.otherNo=m+1;X.stale(1);X.writes.length=0;return true;})()`);
   $2(INVFILL('Race','75'));
@@ -8302,11 +8302,11 @@ await (async function(){
   const IV3=J("(function(){var v=P().invoices.slice(-1)[0];return {no:v.no,st:v.status,other:__co.otherNo};})()");IV3.err=J("InvNo._last||''");
   t('3c-3: two phones at once: a taken number is refused and this phone gets the next one',IV3.st==='sent'&&IV3.no==='INV-'+String(IV3.other+1).padStart(3,'0'),IV3.err+' '+JSON.stringify(IV3));
   /* the send fails (no signal): it stays a draft with no number */
-  $2(`(function(){var X=__co;X.saved.batch=Sync.db.batch;Sync.db.batch=function(){return {set:function(){},commit:function(){var e=new Error('unavailable');e.code='unavailable';return Promise.reject(e);}};};X.writes.length=0;return true;})()`);
+  $2(`(function(){var X=__co;X.saved.tx=Sync.db.runTransaction;Sync.db.runTransaction=function(){var e=new Error('unavailable');e.code='unavailable';return Promise.reject(e);};X.writes.length=0;return true;})()`);
   $2(INVFILL('Offline','60'));
   await $2("(async function(){invSave(false);await new Promise(function(r){setTimeout(r,30);});return true;})()");
   const IV4=J("(function(){var v=P().invoices.slice(-1)[0];return {no:v.no,st:v.status};})()");
-  $2("Sync.db.batch=__co.saved.batch;true");
+  $2("Sync.db.runTransaction=__co.saved.tx;true");
   t('3c-3: a failed send stays a draft with no number',IV4.st==='draft'&&IV4.no==='',JSON.stringify(IV4));
   t('3c-3: Draft shows on the invoice page too',J("(function(){var p=P();var v=p.invoices.slice(-1)[0];return invDetailHTML(p,v,'builder').indexOf('Draft \u00b7 ')>=0;})()"));
   /* history lines on the invoice page and under each payment */
@@ -12173,7 +12173,7 @@ await (async function(){
   const po=$7('String(Sync._pushOne)');
   t('S2 lever: Sync._pushOne makes no write of its own: every save and delete goes through Sync._txSave (a sent invoice through _invMergeWrite, a payment through _pmtPush)',
     /_txSave\(/.test(po)&&!/\.(set|update|delete|commit)\(/.test(po),(po.match(/.{0,60}\.(set|update|delete|commit)\(.{0,30}/g)||[]).join(' | '));
-  t('S2 lever: a save that reads the server first is a transaction with a time limit (Sync._txSave)',/runTransaction/.test($7('String(Sync._txSave)'))&&/_txMs/.test($7('String(Sync._txSave)')));
+  t('S2 lever: a save that reads the server first is a transaction with a time limit (Sync._txSave)',/runTransaction/.test($7('String(Sync._txRun)'))&&/_txMs/.test($7('String(Sync._txRun)'))&&/return this\._txRun\(/.test($7('String(Sync._txSave)')));   /* Jan 1 2027: the transaction and its limit moved to _txRun, which an invoice send uses too */
   /* a sent invoice and a payment read the server and write to it only through Sync._txSave: no call of their own that could wait for good */
   for(const f of ['_invMergeWrite','_pmtPush']){const src=$7(`String(Sync.${f})`).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g,''),own=src.match(/.{0,60}(runTransaction|\.batch\(|\.(get|set|update|delete|commit|add|onSnapshot)\().{0,30}/g)||[];
     t('S2 lever: Sync.'+f+' makes no server call of its own, so none is without the time limit: it goes through Sync._txSave',/await this\._txSave\(/.test(src)&&!own.length,own.join(' | '));}
@@ -18912,6 +18912,162 @@ await (async function(){
     seed();await open(SUB);off();$p(`(function(){openFin('${SID}',5);document.getElementById('finNote').value='Done';submitFin();return true;})()`);
     T('P3-042 a crew\u2019s finish with no signal says it is saved here, not sent',toasts().join()==='Saved here. It sends when you are back online.',toasts().join());});
   T('two people save at once: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
+  w.close();
+})();
+
+/* ════ Money: two saves meet, or a send is cut off (full test, Jan 1 2027) ════
+   P3-004 two payments on one invoice at once, P3-006 two invoices sent at once, P3-008 the app closed just after Send, P3-018 a void
+   and the homeowner's OK in the same moment, P3-014 a price that changed while the homeowner was being asked. Dean (owner), Pat
+   (teammate with Money) and Ana (homeowner), each with a phone of their own on the fake server (scripts/netfake.cjs), whose rules
+   check a save against the newest copy, as the real ones do. Totals are checked against a ledger kept here in whole cents. */
+S('money saves that meet are both kept');
+await (async function(){
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const SID='h1',T0=Date.parse('2031-03-02T12:00:00Z');
+  const DEAN={key:'A',uid:'uB',sess:{role:'builder',name:'Dean',owner:true,auth:{uid:'uB'}}},PAT={key:'B',uid:'uB2',sess:{role:'builder',name:'Pat',auth:{uid:'uB2'}}};
+  const ANA={key:'H',uid:'uH',sess:{role:'client',name:'Ana Ruiz',site:SID,auth:{uid:'uH'}}};
+  const w=clock.boot({start:T0});await clock.run(w,1500);const $p=c=>w.$eval(c),run=ms=>clock.run(w,ms);
+  const J=c=>{const s=$p('JSON.stringify((function(){try{return '+c+';}catch(e){return {err:String(e&&e.message)};}})())');return s===undefined?null:JSON.parse(s);};
+  w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uB'}));$p(NET);
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>w.__F.os!==undefined?!!w.__F.os:!!w.__F.net});
+  $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};window.__sorted=function(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k];});return r;};true");
+  const P=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const INV=o=>Object.assign({id:'iv1',no:'INV-001',title:'Cabinets',due:'',items:[{label:'Cabinets',amount:1000,amountC:100000}],total:1000,totalC:100000,status:'sent',t:T0-864e5,sentBy:'Dean',payments:[]},o||{});
+  const seed=o=>$p(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.net=true;F.os=undefined;F.silent=false;F.held=[];F.hung=[];F.waitNet=[];F.lostAck=0;F.dup=0;F.refuse=null;F.before=null;F.hang=false;F.rules='new';
+    var mem={uB:'builder',uB2:'builder',uH:'client'};F.site('${SID}').doc={mode:'live',id:'${SID}',members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB',
+      meta:{id:'${SID}',name:'7 Cedar Ln',street:'7 Cedar Ln',nextId:10,selNotes:'',t:1,phase:'framing',subs:[],stageDone:{},members:mem,memberInfo:{uB:{name:'Dean',rpRole:'owner'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}},uH:{name:'Ana Ruiz'}}}};
+    var c=F.site('${SID}').colls,put=function(s,d){(c[s]=c[s]||{})[d.id]={data:__sorted(d),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};};
+    put('sel',Object.assign({id:30,item:'Tub filler',cat:'Plumbing Fixtures',room:'Primary Bath',status:'selected',approved:false,note:''},${JSON.stringify((o&&o.sel)||{})}));put('selm',Object.assign({id:30,price:1000,priceC:100000},${JSON.stringify((o&&o.selm)||{})}));
+    ${JSON.stringify((o&&o.inv)||[])}.forEach(function(v){put('inv',v);if(v.no)(c.numbers=c.numbers||{})['inv-'+Number(v.no.slice(4))]={kind:'inv',no:Number(v.no.slice(4)),byUid:'uB'};});return true;})()`);
+  const push=async()=>{$p(`Promise.resolve(Sync._pushOne(${P})).catch(function(e){(window.__pushErrs=window.__pushErrs||[]).push(String(e&&(e.code||e.message)));});true`);await run(3000);};
+  const open=async who=>{$p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)});__toasts.length=0;true`);await run(3000);$p(`state.activeId='${SID}';true`);await push();};
+  const shut=()=>$p('__F.park();__F.net=true;__F.held=[];true');
+  const srvAll=sub=>J(`(function(){var c=__F.site('${SID}').colls['${sub}']||{};return Object.keys(c).map(function(k){return c[k].data;});})()`)||[];
+  const srv=(sub,id)=>J(`((__F.site('${SID}').colls['${sub}']||{})['${id}']||{data:null}).data`);
+  const here=id=>J(`(${P}.invoices||[]).find(function(x){return x&&x.id==='${id}';})||null`),hereAll=()=>J(`${P}.invoices`)||[];
+  const toasts=()=>J('__toasts')||[],FALSE_WORDS=/Not saved|Not sent|access|Someone else/;
+  const quiet=()=>J('Sync.refusedCount()')===0&&J('Sync.unsentHouses()').length===0;
+  const info=()=>JSON.stringify({inv:srvAll('inv').map(v=>[v.id,v.no,v.status,v.total,(v.payments||[]).map(x=>x.amount)]),here:hereAll().map(v=>[v.id,v.no,v.status]),sel:srv('sel',30),selok:srvAll('selok'),mail:srvAll('mail').map(x=>x.cap),toasts:toasts(),refused:J('__F.refusals'),unsent:J('Sync.unsentHouses()'),pushErrs:J('window.__pushErrs||[]')}).slice(0,1500);
+  const T=(n,ok,x)=>t(n,ok,x===undefined?info():x);
+  const group=async(name,fn)=>{try{await fn();}catch(e){T(name+': ran without an error',false,String(e&&e.message)+' '+String(e&&e.stack).split('\n').slice(1,3).join(' '));}};
+  const C=x=>Math.round(Number(x)*100),paidC=v=>(v.payments||[]).filter(x=>!x.voidedAt).reduce((a,x)=>a+C(x.amount),0);
+  /* somebody else's save on an invoice, straight to the server: now, or between this phone's read and its write (meet) */
+  const body=(id,code,by)=>`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.inv['${id}']));(function(r){${code}})(d.data);d.data=__sorted(d.data);d.updatedAt=Date.now();d.updatedBy='${by||'dev_pat'}';if('${by||''}'!=='dev_ana')d.updatedByUid='uB2';__F.put('${SID}','inv','${id}',d);return true;})()`;
+  const meet=code=>$p(`__F.before=function(){${code};};true`);
+  const pay=(a,id)=>`(function(){openInvoiceDetail('${SID}','${id||'iv1'}','builder');document.getElementById('invPayAmt').value='${a}';invAddPayment('${SID}','${id||'iv1'}');return true;})()`;
+  const PATPAY="r.payments=(r.payments||[]).concat([{id:'pm_pat',amount:200.2,amountC:20020,date:'2031-03-02',note:''}]);";
+
+  /* ── P3-004: two payments on one invoice ── */
+  await group('P3-004',async()=>{
+    seed({inv:[INV()]});await open(DEAN);meet(body('iv1',PATPAY));$p(pay('100.10'));await run(3000);await push();
+    const s=srv('inv','iv1');
+    T('P3-004 two payments on one invoice at the same moment: both are on the server, and the sum is right to the cent',s.payments.length===2&&paidC(s)===10010+20020&&J('__F.before')===null);
+    T('P3-004 this phone shows both and the right balance, at once',paidC(here('iv1'))===30030&&J(`toC(invBalance((${P}).invoices[0]))`)===100000-30030&&quiet());
+    T('P3-004 nobody is told the payment was not saved',!toasts().some(x=>FALSE_WORDS.test(x)));
+    /* the last of the money, taken twice: both payments are real, so both stay and the rest is the homeowner's credit */
+    seed({inv:[INV()]});await open(DEAN);meet(body('iv1',"r.payments=[{id:'pm_pat',amount:1000,amountC:100000,date:'2031-03-02',note:''}];r.status='paid';r.paidAt=5;"));$p(pay('1000'));await run(3000);await push();
+    T('P3-004 the whole balance taken on two phones: both payments stay, paid, and the extra shows as a credit',paidC(srv('inv','iv1'))===200000&&srv('inv','iv1').status==='paid'&&J(`toC(invOverpaid((${P}).invoices[0]))`)===100000&&quiet());
+    /* somebody saves in between every time: it stops, and says so, instead of going round for good */
+    seed({inv:[INV()]});await open(DEAN);$p(`window.__n=0;window.__again=function(){__n++;if(__n<40){__F.before=__again;}var k=__n;(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.inv.iv1));d.data.payments=d.data.payments.concat(d.data.payments.length<18?[{id:'pz'+k,amount:1,date:'2031-03-02',note:''}]:[]);d.data.due='x'+k;d.updatedBy='dev_pat';d.updatedByUid='uB2';d.updatedAt=k;__F.put('${SID}','inv','iv1',d);})();};__F.before=__again;true`);
+    $p(pay('100.10'));await run(3000);T('P3-004 a record that keeps changing is tried a few times, then left for the next push',J('__n')>1&&J('__n')<=40);
+    $p('__F.before=null;__n=99;true');await run(12000);await push();await push();T('P3-004 and the payment still lands once it is calm',srv('inv','iv1').payments.filter(x=>C(x.amount)===10010).length===1&&quiet());
+    /* a refusal that is a real one is still a refusal, after one more look */
+    seed({inv:[INV()]});await open(DEAN);$p("window.__tries=0;__F.refuse=function(p){if(/\\/inv\\/iv1$/.test(p)){__tries++;return 'permission-denied';}return null;};true");$p(pay('100.10'));await run(3000);
+    T('P3-004 a save the rules really refuse is not sent over and over, and the person is told',J('Sync.refusedCount()')===1&&J('__tries')<=3&&toasts().indexOf('Not saved. You don\u2019t have access to change this.')>=0,J('__tries')+' '+info());
+    $p('__F.refuse=null;true');});
+  await group('P3-004 a void and a payment',async()=>{
+    seed({inv:[INV({payments:[{id:'pm_1',amount:50,amountC:5000,date:'2031-03-01',note:''}]})]});await open(DEAN);meet(body('iv1',PATPAY));
+    $p(`(function(){openInvoiceDetail('${SID}','iv1','builder');invVoidPayment('${SID}','iv1','id:pm_1');document.getElementById('promptInput').value='Check bounced';confirmPrompt();return true;})()`);await run(3000);await push();
+    const s=srv('inv','iv1');T('P3-004 a payment voided here while another is recorded there: one crossed out, one counted',s.payments.length===2&&s.payments[0].voidReason==='Check bounced'&&paidC(s)===20020&&quiet()&&!toasts().some(x=>FALSE_WORDS.test(x)));});
+
+  /* ── P3-006: two invoices sent at once ── */
+  const send=(label,a)=>`(function(){openInvoices();invCompose();document.getElementById('invTitle2').value='${label}';document.getElementById('invExLabel').value='${label}';document.getElementById('invExAmount').value='${a}';invSave(false);return true;})()`;
+  const PATSENT=`var d={id:'iv_pat',no:'INV-001',title:'Pat',due:'',items:[{label:'Pat',amount:555.7,amountC:55570}],total:555.7,totalC:55570,status:'sent',t:${T0},sentBy:'Pat',payments:[]};__F.put('${SID}','numbers','inv-1',{kind:'inv',no:1,byUid:'uB2'});__F.put('${SID}','inv','iv_pat',{data:__sorted(d),updatedAt:2,updatedBy:'dev_pat',updatedByUid:'uB2'})`;
+  /* the old app sent with a batch, which reads nothing: the other invoice then lands just before it is sent */
+  const meetSend=code=>$p(`(function(){__F.before=function(){${code};};var g=InvNo.nextNo,b=__F.db.batch;__F.db.batch=function(){var x=b.call(__F.db),c=x.commit;x.commit=function(){if(__F.before){var f=__F.before;__F.before=null;f();}return c.call(x);};__F.db.batch=b;return x;};return true;})()`);
+  await group('P3-006',async()=>{
+    seed();await open(DEAN);meetSend(PATSENT);$p(send('Dean','444.60'));await run(4000);await push();
+    const mine=srvAll('inv').find(v=>v.title==='Dean')||{},H=hereAll();
+    T('P3-006 two invoices sent at the same moment: each gets its own number, with no gap',srvAll('inv').length===2&&mine.no==='INV-002'&&mine.status==='sent'&&Object.keys(J(`__F.site('${SID}').colls.numbers`)).sort().join()==='inv-1,inv-2');
+    T('P3-006 the phone that lost the number still lists its invoice, as sent, with the other one beside it',H.length===2&&H.every(v=>v.status==='sent')&&H.reduce((a,v)=>a+C(v.total),0)===44460+55570);
+    T('P3-006 it says INV-002 sent and nothing else: no false message and no kept copy',toasts().filter(x=>/^INV-002 sent/.test(x)).length===1&&!toasts().some(x=>FALSE_WORDS.test(x))&&srvAll('mail').length===0&&quiet());
+    shut();await open(DEAN);T('P3-006 and after closing and opening the app',hereAll().length===2&&hereAll().every(v=>v.status==='sent')&&quiet());});
+
+  /* the draft is saved in the background while it is being sent: that save reached the server after the send, and by then the draft here was
+     marked sent, so the look that stops a draft going over a sent invoice let it through (found before the merge, Jan 1) */
+  await group('a draft save behind its own send',async()=>{
+    seed();await open(DEAN);$p(`window.__late=0;window.__ts=Sync._txSave;Sync._txSave=function(ref,data){var a=arguments,me=this;if(!data||typeof data!=='object'||!data.data||data.data.status!=='draft')return __ts.apply(me,a);
+      __late++;return new Promise(function(r){(function go(){if((${P}.invoices[0]||{}).status==='sent')r();else setTimeout(go,20);})();}).then(function(){return __ts.apply(me,a);});};true`);
+    $p(send('Framing','444.60'));$p(`window.__pushErrs=window.__pushErrs||[];Promise.resolve(Sync._pushOne(${P})).catch(function(e){__pushErrs.push(String(e&&(e.code||e.message)));});true`);await run(4000);$p('Sync._txSave=__ts;true');await push();const v=srvAll('inv');
+    T('a draft saved behind its own send never goes over it, and nobody is told it was not saved',J('__late')>=1&&v.length===1&&v[0].status==='sent'&&v[0].no==='INV-001'&&C(v[0].total)===44460&&hereAll()[0].status==='sent'&&!toasts().some(x=>FALSE_WORDS.test(x))&&J('__F.refusals').length===0&&quiet());});
+
+  /* ── P3-008: the app closed just after Send ── */
+  await group('P3-008',async()=>{
+    seed();await open(DEAN);$p(send('Framing','444.60'));
+    const disk=J("JSON.parse(localStorage.getItem(storeKey())).projects.map(function(p){return (p.invoices||[]).map(function(v){return [v.title,v.status,v.total];});})");
+    T('P3-008 the draft is on the phone before anything is sent',JSON.stringify(disk).indexOf('["Framing","draft",444.6]')>=0,JSON.stringify(disk));await run(3000);
+    /* the server takes the send, and the phone is closed before it hears so */
+    seed();await open(DEAN);$p('__F.hang=true;true');$p(send('Framing','444.60'));await run(300);
+    T('P3-008 (the server has it as sent, the phone still holds the draft)',srvAll('inv').length===1&&srvAll('inv')[0].status==='sent');
+    shut();await open(DEAN);await push();const s=srvAll('inv')[0];
+    T('P3-008 opened again: the phone shows it as sent, with its number',hereAll().length===1&&hereAll()[0].status==='sent'&&hereAll()[0].no===s.no&&s.no==='INV-001');
+    T('P3-008 nothing is kept twice, nothing is refused and nobody is warned',srvAll('mail').length===0&&quiet()&&!toasts().some(x=>FALSE_WORDS.test(x)));
+    /* a phone that was already stuck with such a draft (an older version): its note of the server says the same */
+    seed({inv:[INV({title:'Framing'})]});await open(DEAN);$p(`(function(){var p=${P},v=p.invoices[0];v.status='draft';v.no='';delete Sync._shadow['${SID}'].colls.inv.iv1;__F.site('${SID}').colls.inv.iv1.updatedBy='dev_A';__F.site('${SID}').colls.inv.iv1.updatedByUid='uB';return true;})()`);shut();await open(DEAN);await push();
+    T('P3-008 a phone already stuck with a draft of a sent invoice is put right when the app opens',hereAll().length===1&&hereAll()[0].status==='sent'&&hereAll()[0].no==='INV-001'&&quiet()&&srvAll('mail').length===0);
+    /* the draft was changed after the send: the sent one stands, and the new words are kept in Money */
+    seed({inv:[INV({title:'Framing'})]});await open(DEAN);$p(`(function(){var p=${P},v=p.invoices[0];v.status='draft';v.no='';v.items=[{label:'Cabinets',amount:1200,amountC:120000}];v.total=1200;v.totalC=120000;delete Sync._shadow['${SID}'].colls.inv.iv1;__F.site('${SID}').colls.inv.iv1.updatedBy='dev_A';__F.site('${SID}').colls.inv.iv1.updatedByUid='uB';return true;})()`);shut();await open(DEAN);await push();
+    T('P3-008 a draft changed after it had gone out: the sent amount stands and the changed one is kept in Money',C(hereAll()[0].total)===100000&&C(srv('inv','iv1').total)===100000&&srvAll('mail').filter(x=>/Cabinets \$1,200\.00/.test(x.cap)).length===1&&quiet());
+    /* Send pressed again on a phone that has not heard: the sent one is taken, never a second number */
+    seed();await open(DEAN);$p(send('Framing','444.60'));await run(3000);$p(`(function(){var v=(${P}).invoices[0];__F.L.forEach(function(l){if(/\\/inv$/.test(l.path))l.dead=true;});v.status='draft';v.no='';invCompose(v.id);invSave(false);return true;})()`);await run(3000);
+    T('P3-008 Send pressed on a draft the server already has as sent: it becomes that invoice, with the same number',srvAll('inv').length===1&&Object.keys(J(`__F.site('${SID}').colls.numbers`)).length===1&&hereAll()[0].no==='INV-001'&&hereAll()[0].status==='sent'&&toasts().filter(x=>/^INV-001 sent/.test(x)).length===2);
+    /* no signal at all: a clean draft, then it sends */
+    seed();await open(DEAN);$p('__F.net=false;__F.os=true;true');$p(send('Framing','444.60'));await run(25000);
+    T('P3-008 a send that cannot reach the server stays a draft, and says so',hereAll().length===1&&hereAll()[0].status==='draft'&&!hereAll()[0].no&&toasts().some(x=>/^Not sent/.test(x))&&srvAll('inv').length===0);
+    $p("__F.online();window.dispatchEvent(new Event('online'));true");await run(3000);await push();$p(`invCompose((${P}).invoices[0].id);invSave(false);true`);await run(3000);await push();
+    T('P3-008 and sends once the signal is back',srvAll('inv').length===1&&srvAll('inv')[0].status==='sent'&&hereAll()[0].status==='sent'&&quiet());});
+
+  /* ── P3-018: a void meets the homeowner's OK ── */
+  const voidIt=`(function(){invVoid('${SID}','iv1');document.getElementById('promptInput').value='Wrong cabinets';confirmPrompt();return true;})()`;
+  await group('P3-018',async()=>{
+    seed({inv:[INV()]});await open(DEAN);meet(body('iv1',`r.status='approved';r.approvedAt=${T0};r.approvedTotal=1000;r.approvedBy='Ana Ruiz';`,'dev_ana'));$p(voidIt);await run(3000);await push();
+    const s=srv('inv','iv1');T('P3-018 the homeowner\u2019s OK lands just before the void: void on the server and here, with the reason, and the OK stays on the record',s.status==='void'&&s.voidReason==='Wrong cabinets'&&s.approvedTotal===1000&&here('iv1').status==='void'&&quiet());
+    T('P3-018 the builder is not told that it was not saved',!toasts().some(x=>FALSE_WORDS.test(x)));
+    shut();seed({inv:[INV()]});await open(ANA);meet(body('iv1',`r.status='void';r.voidReason='Wrong cabinets';r.voidedAt=${T0};`));$p(`(function(){openInvoiceDetail('${SID}','iv1','client');document.querySelector('#infoBody .inv-ok').click();return true;})()`);await run(4000);
+    T('P3-018 the void lands just before the OK: it stays void, and the homeowner sees it void, not a word about access',srv('inv','iv1').status==='void'&&here('iv1').status==='void'&&/Void/.test(J("document.getElementById('infoBody').textContent"))&&!toasts().some(x=>/access/.test(x))&&toasts().indexOf('INV-001 voided')>=0);});
+
+  /* ── P3-014: only the price that was on the screen is approved ── */
+  const q=()=>J("document.getElementById('confirmScrim').classList.contains('show')?document.getElementById('ocTitle').textContent+' '+document.getElementById('ocBody').textContent:''");
+  const other=(sub,id,code)=>$p(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.${sub}['${id}']));(function(r){${code}})(d.data);d.updatedAt=Date.now();d.updatedBy='dev_A';d.updatedByUid='uB';__F.put('${SID}','${sub}','${id}',d);return true;})()`);
+  await group('P3-014',async()=>{
+    seed();await open(ANA);$p('clientSignoff(30);true');const q1=q();other('selm',30,'r.price=1500;r.priceC=150000;');await run(1000);$p('ocConfirm();true');await run(3000);
+    T('P3-014 the price went from $1,000 to $1,500 while the question was up: nothing is approved',/\$1,000\.00/.test(q1)&&srv('sel',30).approved===false&&srvAll('selok').length===0);
+    T('P3-014 the new price is shown and asked again',/\$1,500\.00/.test(q())&&!/\$1,000/.test(q())&&toasts().indexOf('Updated \u2014 needs your OK again')>=0,q()+' '+info());
+    $p('ocConfirm();true');await run(3000);T('P3-014 the OK on the new price is saved with the new price',srv('sel',30).approved===true&&srvAll('selok').length===1&&srvAll('selok')[0].priceC===150000&&q()==='');
+    seed({selm:{price:200,priceC:20000,allowance:1000,allowanceC:100000,cost:1200}});await open(ANA);$p('clientSignoff(30);true');other('selm',30,'r.allowance=800;r.allowanceC=80000;r.price=400;r.priceC=40000;');await run(1000);$p('ocConfirm();true');await run(3000);
+    T('P3-014 the same for an allowance that changed',srvAll('selok').length===0&&/\$800\.00/.test(q())&&/\$400\.00 over/.test(q()),q());$p('ocCancel();true');
+    seed();await open(ANA);$p('clientSignoff(30);true');other('sel',30,"r.item='Shower valve';");await run(1000);$p('ocConfirm();true');await run(3000);
+    T('P3-014 and for an item that is now something else',srv('sel',30).approved===false&&/Shower valve/.test(q()),q());$p('ocCancel();true');
+    seed();await open(ANA);$p('clientSignoff(30);true');$p('ocConfirm();true');await run(3000);T('P3-014 a price that did not change is approved in one go',srv('sel',30).approved===true&&srvAll('selok')[0].priceC===100000&&q()==='');
+    /* the other person in the home answered first */
+    seed();await open(ANA);$p('clientSignoff(30);true');other('sel',30,"r.approved=true;r.approvedAt=7;r.signed={name:'Luis Ruiz',at:7};");await run(1000);$p('ocConfirm();true');await run(3000);
+    T('P3-014 two homeowners both tap Approve: the second tap never takes the first OK back',srv('sel',30).approved===true&&srv('sel',30).approvedAt===7&&srvAll('selok').length===0);});
+  await group('P3-014 invoice',async()=>{
+    const tap=()=>$p("document.querySelector('#infoBody .inv-ok').click();true"),btn=()=>J("(document.querySelector('#infoBody .inv-ok')||{}).textContent||''");
+    seed({inv:[INV()]});await open(ANA);$p(`openInvoiceDetail('${SID}','iv1','client');true`);const b1=btn();$p(body('iv1',"r.items.push({label:'Extra',amount:250,amountC:25000,adj:true});r.total=1250;r.totalC=125000;",'dev_A'));await run(1000);
+    if(/1,000/.test(btn()))tap();await run(3000);
+    T('P3-014 an invoice whose total changed after it was opened is not approved by the old button',/\$1,000\.00/.test(b1)&&srv('inv','iv1').status==='sent'&&/\$1,250\.00/.test(btn()),b1+' | '+btn()+' '+info());
+    tap();await run(3000);T('P3-014 and the next tap approves the new total',srv('inv','iv1').status==='approved'&&C(srv('inv','iv1').approvedTotal)===125000);
+    seed({inv:[INV()]});await open(ANA);$p(`openInvoiceDetail('${SID}','iv1','client');true`);meet(body('iv1',"r.items.push({label:'Extra',amount:250,amountC:25000,adj:true});r.total=1250;r.totalC=125000;",'dev_A'));tap();await run(4000);
+    T('P3-014 the same when the server has the new total and this phone has not heard',srv('inv','iv1').status==='sent'&&/\$1,250\.00/.test(btn())&&!toasts().some(x=>/access/.test(x)),btn()+' '+info());});
+
+  /* ── payments outside invoices: two phones in the same millisecond ── */
+  await group('loose payments',async()=>{
+    const ids=J("(function(){var d=Date.now,a={};Date.now=function(){return 1900000000000;};try{for(var i=0;i<40;i++)a[typeof payNewId==='function'?payNewId():'pm'+Date.now().toString(36)]=1;}finally{Date.now=d;}return Object.keys(a).length;})()");
+    T('a payment outside invoices: forty phones in the same millisecond, forty numbers',ids===40,String(ids));
+    seed();await open(DEAN);$p("(function(){openPayments();document.getElementById('payLabel').value='Deposit';document.getElementById('payAmount').value='250.25';addPayment();return true;})()");await run(3000);await push();
+    T('a payment outside invoices is on the server, to the cent',srvAll('pmts').length===1&&C(srvAll('pmts')[0].amount)===25025&&/^[\w-]+$/.test(srvAll('pmts')[0].id)&&quiet());});
+  T('money saves that meet: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
   w.close();
 })();
 

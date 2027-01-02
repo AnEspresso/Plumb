@@ -20,6 +20,13 @@
    function runs again, five tries at most). F.silent=false without F.online() is a signal that came back after a request was
    lost: that request stays in F.hung, never answered, and new ones are.
    S5 (audit 2026-12-25): F.phone opens a closed phone's sync notes through Sync._loadBase, from its saved copy.
+   Jan 1 2027 (money saves that meet): a transaction whose record changed since it was read is checked by the rules against the copy
+   on the server NOW, and a refusal there is 'permission-denied', which the SDK does not try again; only a save the rules would
+   take comes back as 'aborted' and is run again. F.before=fn runs once, between a transaction's reads and its writes (another
+   phone's save that lands in between). A batch is all or nothing, and this phone's own listeners show it before the server
+   answers: refused, it is taken back (removed, or the server's copy again). F.hang=true: the next batch or transaction reaches the
+   server, and the phone is closed before the answer. The invoice rules: a sent one never goes back to a draft, approved only by
+   the homeowner at the total the server has, void stays void, and a number (numbers/inv-N) is made once.
    12/29: F.refuseRead(sid,sub) true refuses a listener on one record list, as the rules do: it hears an error and is over. */
 module.exports = `(function(){
   var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;},serverTimestamp:function(){return 'SERVER_TS';}}}};   /* C4: a selection OK's proof carries the server time */
@@ -75,12 +82,19 @@ module.exports = `(function(){
       if(F.rules==='new'){var own=o.byUid===F.uid&&n.byUid===F.uid&&n.by===o.by;
         var old=!('byUid' in o)&&!('byUid' in n)&&before.updatedByUid===F.uid&&o.by===nm&&nm&&n.by===o.by;return (own||old)?null:'permission-denied';}
       return (o.by===nm&&nm&&n.by===o.by)?null:'permission-denied';}
+    if(sub==='numbers'&&before)return 'permission-denied';
+    if(sub==='inv'&&r==='client'){var cn=(after&&after.data)||{},co=(before&&before.data)||{};
+      return co.status==='sent'&&cn.status==='approved'&&Math.abs((cn.approvedTotal||0)-(co.total||0))<0.005&&JSON.stringify(cn.payments||[])===JSON.stringify(co.payments||[])?null:'permission-denied';}
     /* A2: clientSelOk: on a selection a homeowner changes only data, updatedAt and updatedBy beside the record, and in it only the
        approval and the answers. Before, this fake took any save of one, so nothing noticed that the real rules refused them all. */
     if(sub==='sel'&&r!=='builder'){if(r!=='client'||!before)return 'permission-denied';
       var moved=function(a,b){return Object.keys(Object.assign({},a,b)).filter(function(k){return stable(a[k])!==stable(b[k]);});};
       return moved(before,after).some(function(k){return ['data','updatedAt','updatedBy'].indexOf(k)<0;})||moved(before.data||{},after.data||{}).some(function(k){return ['approved','approvedAt','signed','spec','specAnswers'].indexOf(k)<0;})?'permission-denied':null;}
     if(sub==='inv'&&before&&before.data&&before.data.status&&before.data.status!=='draft'){
+      var ns=(after.data||{}).status||'draft',os=before.data.status,na=(after.data||{}).approvedAt||null,oa=before.data.approvedAt||null;
+      if(ns==='draft'||(os==='void'&&ns!=='void')||(ns==='approved'&&os!=='approved'&&!oa)||na!==oa||(oa&&ns==='sent'))return 'permission-denied';
+      /* the lines it was sent with stay as they are, cents twins too; one credit or charge may follow them (invItemsOk) */
+      var ni=(after.data||{}).items||[],oi=before.data.items||[];if(ni.length>oi.length+1||JSON.stringify(ni.slice(0,oi.length))!==JSON.stringify(oi)||(ni.length>oi.length&&!ni[oi.length].adj))return 'permission-denied';
       var np=(after.data||{}).payments||[],op=before.data.payments||[];if(np.length<op.length||np.length>20)return 'permission-denied';
       for(var i=0;i<op.length;i++){if(JSON.stringify(np[i])===JSON.stringify(op[i]))continue;
         var a=Object.assign({},np[i]),b=Object.assign({},op[i]);['voidedAt','voidReason','voidedBy'].forEach(function(k){delete a[k];delete b[k];});
@@ -109,7 +123,10 @@ module.exports = `(function(){
     res();};
   /* C4: a transaction's write goes now or not at all: never into the outbox */
   var MOVED={code:'aborted',message:'changed since it was read'};
-  var sendTx=function(path,sid,sub,id,d,o,same){return new Promise(function(res,rej){var go=function(){if(same&&!same())return rej(MOVED);F._tx=true;try{apply(path,sid,sub,id,d,o,res,rej);}finally{F._tx=false;}};
+  var DENIED={code:'permission-denied',message:'refused by the fake'};
+  var wouldRefuse=function(path,sid,sub,id,d,o){var cur=sub?((F.site(sid).colls[sub]||{})[id]||null):F.site(sid).doc;
+    return (F.refuse&&F.refuse(path,d))||(F.rulesOn===false?null:F.rulesCheck(sid,sub,id,cur,(o&&o.merge&&cur)?merge(cl(cur),d):strip(d)));};
+  var sendTx=function(path,sid,sub,id,d,o,same){return new Promise(function(res,rej){var go=function(){if(same){var no=same();if(no)return rej(no);}F._tx=true;try{apply(path,sid,sub,id,d,o,res,rej);}finally{F._tx=false;}};
     if(!F.net)return rej({code:'unavailable',message:'the client is offline'});if(F.silent){F.hung.push(go);return;}go();});};
   /* signal back: what the server changed meanwhile arrives first (the listeners), then the writes this phone queued */
   /* 2.580.0 pass 2: like the SDK, a house-list listener hears "from cache only" when the server is lost, and "from the server"
@@ -131,23 +148,33 @@ module.exports = `(function(){
       if(F.silent)return new Promise(function(res){F.hung.push(function(){res(rd());});});return Promise.resolve(rd());},
     set:function(d,o){return send(path,sid,sub,id,d,o);},
     _now:function(){return JSON.stringify((sub?(F.site(sid).colls[sub]||{})[id]:F.site(sid).doc)||null);},
-    _txSet:function(d,o,same){return sendTx(path,sid,sub,id,d,o,same);},
+    _txSet:function(d,o,same){return sendTx(path,sid,sub,id,d,o,same);},_no:function(d,o){return wouldRefuse(path,sid,sub,id,d,o);},_sid:sid,_sub:sub,_id:id,
     update:function(d){return send(path,sid,sub,id,d,{merge:true});},
     delete:function(){return new Promise(function(res,rej){var go=function(){drop(path,sid,sub,id,res,rej);};if(!F.net||F.silent){F.held.push(go);return;}go();});},
-    _txDel:function(same){return new Promise(function(res,rej){var go=function(){if(same&&!same())return rej(MOVED);F._tx=true;try{drop(path,sid,sub,id,res,rej);}finally{F._tx=false;}};
+    _txDel:function(same){return new Promise(function(res,rej){var go=function(){if(same){var no=same();if(no)return rej(no);}F._tx=true;try{drop(path,sid,sub,id,res,rej);}finally{F._tx=false;}};
       if(!F.net)return rej({code:'unavailable',message:'the client is offline'});if(F.silent){F.hung.push(go);return;}go();});},
     collection:function(s2){return collRef(sid,s2);}};};
   var collRef=function(sid,sub){var C={where:function(f,op,v){var C2=Object.assign({},C);C2.where=function(){return C2;};C2.onSnapshot=function(o,h,e){return listen(sid+'/'+sub,sid,sub,o,h,[f,op,v],e);};return C2;},
-    onSnapshot:function(o,h,e){return listen(sid+'/'+sub,sid,sub,o,h,null,e);},doc:function(id){return docRef(sid,sub,String(id));}};return C;};
-  F.db={runTransaction:function(fn,left){var ps=[],read=[],same=function(){return read.every(function(x){return x[0]._now()===x[1];});};
+    get:function(){if(!F.net||F.silent)return Promise.reject({code:'unavailable'});var dd=collDocs(sid,sub);return Promise.resolve(snap([],dd));},onSnapshot:function(o,h,e){return listen(sid+'/'+sub,sid,sub,o,h,null,e);},doc:function(id){return docRef(sid,sub,String(id));}};return C;};
+  /* this phone's own listeners hear a batch at once, before the server has answered, as the SDK shows a plain write */
+  var echo=function(w,pend){F.L.forEach(function(l){if(l.dead||l.path!==w.r._sid+'/'+w.r._sub)return;var cur=(F.site(w.r._sid).colls[w.r._sub]||{})[w.r._id]||null;
+    var d=pend?((w.o&&w.o.merge&&cur)?merge(cl(cur),w.d):strip(w.d)):cur;if(d&&!fok(l.flt,d))d=null;if(!d&&pend)return;
+    l.h(snap([{type:d?(cur?'modified':'added'):'removed',doc:{id:w.r._id,exists:!!d,data:function(){return cl(d);},metadata:{hasPendingWrites:!!pend}}}],[]));});};
+  var batchGo=function(W){return new Promise(function(res,rej){W.forEach(function(w){echo(w,true);});
+    var go=function(){var no=W.filter(function(w){return w.r._no(w.d,w.o);});
+      if(no.length){no.forEach(function(w){F.refusals.push(w.r._p);});W.forEach(function(w){echo(w,false);});return rej(DENIED);}
+      var h=F.hang;F.hang=false;W.reduce(function(a,w){return a.then(function(){return w.r._txSet(w.d,w.o);});},Promise.resolve()).then(h?function(){}:res,rej);};
+    if(!F.net||F.silent){F.held.push(go);return;}setTimeout(go,0);});};
+  F.db={runTransaction:function(fn,left){var ps=[],read=[],W=[],same=function(){var moved=!read.every(function(x){return x[0]._now()===x[1];});
+        return moved?(W.some(function(w){return w[0]._no&&w[0]._no(w[1],w[2]);})?DENIED:MOVED):null;};
       /* only the first write looks: the ones after it land with it */
       var tx={get:function(r){return r.get().then(function(s){if(r._now)read.push([r,JSON.stringify(s.data()||null)]);return s;});},
-        set:function(r,d,o){var c=ps.length?null:same;ps.push(function(){return r._txSet?r._txSet(d,o,c):r.set(d,o);});return tx;},delete:function(r){var c=ps.length?null:same;ps.push(function(){return r._txDel?r._txDel(c):r.delete();});return tx;}};
+        set:function(r,d,o){var c=ps.length?null:same;W.push([r,d,o]);ps.push(function(){return r._txSet?r._txSet(d,o,c):r.set(d,o);});return tx;},delete:function(r){var c=ps.length?null:same;ps.push(function(){return r._txDel?r._txDel(c):r.delete();});return tx;}};
       /* all of a transaction's writes land together, so a lost ack is heard only after the last of them */
       var lost=null,one=function(f){return function(){return f().catch(function(e){if(!e||e.message!=='ack lost')throw e;lost=e;});};};
-      return Promise.resolve(fn(tx)).then(function(v){return ps.reduce(function(a,f){return a.then(one(f));},Promise.resolve()).then(function(){if(lost)throw lost;return v;});})
+      return Promise.resolve(fn(tx)).then(function(v){if(F.before&&ps.length){var bf=F.before;F.before=null;bf();}var h=ps.length&&F.hang;if(h)F.hang=false;return ps.reduce(function(a,f){return a.then(one(f));},Promise.resolve()).then(function(){if(h)return new Promise(function(){});if(lost)throw lost;return v;});})
         .catch(function(e){if(e!==MOVED||left===0)throw e;return F.db.runTransaction(fn,(left===undefined?4:left)-1);});},
-    batch:function(){var ops=[];var b={set:function(r,d,o){ops.push(function(){return r.set(d,o);});return b;},update:function(r,d){ops.push(function(){return r.update(d);});return b;},delete:function(r){ops.push(function(){return r.delete();});return b;},commit:function(){return ops.reduce(function(a,f){return a.then(f);},Promise.resolve());}};return b;},
+    batch:function(){var ops=[],W=[];var b={set:function(r,d,o){W.push({r:r,d:d,o:o});ops.push(function(){return r.set(d,o);});return b;},update:function(r,d){ops.push(function(){return r.update(d);});return b;},delete:function(r){ops.push(function(){return r.delete();});return b;},commit:function(){if(W.length===ops.length&&W.every(function(w){return w.r._sub;}))return batchGo(W);return ops.reduce(function(a,f){return a.then(f);},Promise.resolve());}};return b;},
     collection:function(n){return {where:function(){return {onSnapshot:function(o,h){return listen('sites',null,null,o,h);}};},doc:function(sid){return docRef(String(sid));}};},
     terminate:function(){return Promise.resolve();},clearPersistence:function(){return Promise.resolve();}};
   /* a phone: its own device id, its own houses and sync base (kept across F.phone calls, like a real phone that is closed and opened) */
