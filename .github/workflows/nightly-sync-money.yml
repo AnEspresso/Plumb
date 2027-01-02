@@ -1,0 +1,46 @@
+name: Nightly sync and money tests
+# Issue #741: a longer run of the seeded sync and money property tests than money.yml plays, so more cases are tried
+# every night. scripts/nightly-sync-money.js says what it plays and how to replay a night or one part of it.
+#
+# The alert is the red run itself, which GitHub reports. A passing run sends nothing: there is no notify step here and no
+# other workflow starts when this one ends. Made-up data only: no secret, no service, nothing deployed or published.
+# It is not a required check and never runs on a push or pull request. scripts/harness-tests/nightlySyncMoney.test.js
+# fails if any of that changes.
+#
+# Run workflow: leave the seed empty for a new one, or type the seed from an earlier run to play the same cases again.
+
+on:
+  schedule:
+    - cron: '47 6 * * *'   # 1:47 AM Detroit in winter
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 'Empty for a new random seed, or the seed from an earlier run to play the same cases again.'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# No test here opens Chrome, so puppeteer's download is skipped in the install.
+env:
+  PUPPETEER_SKIP_DOWNLOAD: '1'
+
+jobs:
+  sync-money:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: '24', cache: 'npm' }
+      - name: Install (exactly what package-lock.json pins)
+        run: npm ci --no-audit --no-fund
+      - name: The runner and the real tests give the same cases for the same seed
+        run: node scripts/harness-tests/nightlySyncMoney.test.js
+      - name: Long sync and money run (seeded, made-up data)
+        env:
+          NIGHTLY_SEED: ${{ inputs.seed }}
+        run: node scripts/nightly-sync-money.js
