@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.771.0 - New versions reach installed phones sooner';
+const SIM_VERSION='2.772.0 - Alerts show on the lock screen with the app open or closed';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -2260,10 +2260,10 @@ t('S14: .leave-bar[hidden] is display:none, so the hidden bar really hides', /\.
 t('S14: with See your house hidden, the homeowner page keeps the home-indicator room itself', /#clientview:has\(> #clHouseBar\[hidden\]\) > \.sv-body\{margin-bottom:env\(safe-area-inset-bottom\);\}/.test(SRC));
 t('S14: the homeowner Home hides See your house, and the other tabs show it', (function(){clientHTML('p2','home');const onHome=el('clHouseBar').hasAttribute('hidden');clientHTML('p2','progress');const onProgress=!el('clHouseBar').hasAttribute('hidden');clientHTML('p2','home');return onHome&&onProgress;})());
 t('homeowner schedule is above the paper', SRC.indexOf('#calview{z-index:var(--z-sheet);}')>=0);
-t('Notifications sheet can send a test', SRC.indexOf('function openNotifyCenter')>=0&&SRC.split('function openNotifyCenter')[1].split('const Org=')[0].indexOf('Send a test')>=0&&SRC.indexOf('function pushTest')>=0);
-t('push test targets this phone', SRC.indexOf("fnCall('notifyTest',{token:tok})")>=0&&SRC.indexOf('listenForeground')>=0);
+t('Notifications sheet can send a test', SRC.split('function notifPermHTML')[1].split('function notifPermPaint')[0].indexOf('Send a test')>=0&&SRC.split('function openNotifyCenter')[1].split('const Org=')[0].indexOf('notifPermHTML()')>=0&&SRC.indexOf('function pushTest')>=0);
+t('push test targets this phone', SRC.indexOf("fnCall('notifyTest',{token:tok,wait:true})")>=0&&SRC.indexOf('listenForeground')>=0);
 t('Notify object is closed', SRC.split('listenForeground(){')[1].split('function navFor')[0].indexOf('};')>=0);
-t('push test refuses leftover tokens', SRC.indexOf("if(!tok){toast('Notifications aren")>=0);
+t('push test refuses leftover tokens', /if\(!tok\)\{[^\n]*toastNotOn\(\);return;\}/.test(SRC));
 t('push test is one cloud ding', SRC.split('async function pushTest')[1].split('async function qbConnect')[0].indexOf('showNotification')<0);
 t('Needs You includes open field issues', SRC.indexOf('nyOpenItem')>=0&&SRC.indexOf('it.issue||it.status')>=0);
 t('Field Notes does not auto-open the camera', SRC.indexOf('function openFieldNote')>=0&&SRC.indexOf("openFieldNote();")>=0&&SRC.split('function openFieldNote')[1].split('function openSheet')[0].indexOf('.click()')<0);
@@ -12936,8 +12936,8 @@ await (async function(){
   /* ── source levers ── */
   const fbDel=(SRC.match(/fbDelete\(\)/g)||[]).length,fvDel=(SRC.match(/FieldValue\.delete\(\)/g)||[]).length;
   /* 2.584.0 (K2): the eighth fbDelete() is the cents twin of a blank cost amount (a costs merge write), on purpose. 12/29: the ninth is the crew's name in the homeowner's copy of a booking (a bkho merge write) */
-  t('source: field deletes are written only by the known paths (the house clear path, members leaving, the legacy blob and lists, selection money keys, the Getting in record, change orders, the push token, a blank cost amount\'s cents twin, the crew name in the homeowner\'s copy of a booking); a new per-field delete fails here',
-    fbDel===9&&fvDel===3&&/const hGone=delta\?houseGonePaths\(/.test(SRC),'fbDelete() x'+fbDel+', FieldValue.delete() x'+fvDel);
+  t('source: field deletes are written only by the known paths (the house clear path, members leaving, the legacy blob and lists, selection money keys, the Getting in record, change orders, the push token at sign-out and one the phone ended, a blank cost amount\'s cents twin, the crew name in the homeowner\'s copy of a booking); a new per-field delete fails here',
+    fbDel===9&&fvDel===4&&/const hGone=delta\?houseGonePaths\(/.test(SRC),'fbDelete() x'+fbDel+', FieldValue.delete() x'+fvDel);
   const blanks=(SRC.match(/\bp\.[A-Za-z_$][\w$]*(?:\[[^\]=]+\])*\s*=\s*(?:''|""|null|undefined)\s*[;,)}]/g)||[]);
   t('source: no house field is "cleared" by writing an empty string, null or undefined (only p.doneAt=null, the 2.516.0 explicit off for Finished)',JSON.stringify(blanks)==='["p.doneAt=null;"]',JSON.stringify(blanks));
   const dels=[...new Set((SRC.match(/delete p\.[A-Za-z_$][\w$]*/g)||[]).map(x=>x.slice(9)))].sort();
@@ -13695,6 +13695,107 @@ await (async function(){
   t('C9 the worker reads the key from both kinds of notice and sends it to an open window or in a new window address',/FCM_MSG/.test(SW)&&/postMessage\(\{type:'plumb-notice-tap'/.test(SW)&&/openWindow\('\.\/\?'\+/.test(SW));
   t('C9 the app listens for the worker message',/plumb-notice-tap/.test(SRC)&&/serviceWorker\.addEventListener\('message'/.test(SRC));
   t('C9 routing never throws',$("__thrown.length")===0||!/notice/i.test($("__thrown.join('|')")),$("__thrown.slice(-3).join('|')"));
+})();
+
+S('A3 phone alerts: one card each, and a phone that stopped getting them starts again');
+await (async function(){
+  /* Each phone is its own page, with a stand-in for what iOS keeps: the cards on the phone, and the push subscription, which iOS can end
+     by itself while it still says notifications are allowed. The worker's half is in swnotice.js. */
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const until=async f=>{for(let i=0;i<150;i++){if(f())return true;await wait(20);}return false;};
+  const phone=async(perm)=>{
+    const S0={cards:[],shown:[],sub:'sub1',n:1,allow:true,unsub:0,writes:[],asked:[],answer:()=>({sent:1}),onMsg:null,told:[]};
+    const reg={showNotification:async(title,o)=>{S0.shown.push([title,o]);S0.cards=S0.cards.filter(c=>c.tag!==o.tag).concat({title,tag:o.tag,data:o.data});},
+      getNotifications:async f=>S0.cards.filter(c=>c.tag===f.tag),
+      pushManager:{getSubscription:async()=>S0.sub?{unsubscribe:async()=>{S0.unsub++;S0.sub='';return true;}}:null}};
+    const W=await boot({},{sw:()=>({register:()=>Promise.resolve({}),getRegistration:async()=>reg,ready:Promise.resolve(reg),addEventListener:(k,f)=>{if(k==='message')S0.told.push(f);}}),
+      device:w2=>{w2.Notification=class{static permission=perm||'granted';static requestPermission=async()=>{w2.Notification.permission='granted';return 'granted';};};}});
+    const q=c=>W.$eval(c);
+    const F=()=>({});F.FieldValue={delete:()=>'__DEL__'};
+    W.firebase={apps:[1],firestore:F,auth:()=>({currentUser:{uid:'uA',getIdToken:async()=>'id'}}),messaging:()=>({onMessage:f=>{S0.onMsg=f;},
+      getToken:async()=>{if(!S0.sub){if(!S0.allow)throw new Error('refused');S0.sub='sub'+(++S0.n);}return 'token_0123456789_'+S0.sub;}})};
+    W.fetch=async(u,o)=>{S0.asked.push([String(u).split('/').pop(),JSON.parse(o.body).data]);const r=await S0.answer();return {ok:true,json:async()=>({result:r})};};
+    W.__db={collection:c=>({doc:d=>({set:async(v,m)=>{S0.writes.push([c,d,v,m]);}})})};
+    q("state.session={role:'builder',name:'You',mode:'real',auth:{uid:'uA'}};Sync.on=true;Sync.db=window.__db;window.__said=[];var _t0=toast;toast=function(m){__said.push(m);_t0(m);};true");
+    const X=Object.assign(S0,{W,q,said:()=>q('__said.slice()'),recent:()=>JSON.parse(q('JSON.stringify(Notify.list())')),tell:d=>S0.told.forEach(f=>f({data:d})),
+      sheet:()=>{const e=W.document.getElementById('notifPerm');return e?e.textContent:'';},btn:()=>W.document.querySelector('#notifPerm button'),
+      hide:h=>{Object.defineProperty(W.document,'hidden',{configurable:true,get:()=>h});Object.defineProperty(W.document,'visibilityState',{configurable:true,get:()=>h?'hidden':'visible'});W.document.dispatchEvent(new W.Event('visibilitychange'));},
+      close:()=>{q('Sync.on=false;Sync.db=null;true');W.close();}});
+    return X;};
+  const ON='Notifications on.',TURN='Turn on notifications',KEY='inv:i1:sent',PUSH={type:'plumb-notice',key:KEY,site:'s9',title:'Invoice from your builder',body:'INV-1'};
+
+  /* what the open app does with a notice */
+  let X=await phone();
+  X.tell(PUSH);X.tell(PUSH);await wait(30);
+  let r=X.recent();
+  t('a notice the worker showed is kept under Recent, once, with its house, and the page shows nothing',r.length===1&&r[0].key===KEY&&r[0].title===PUSH.title&&r[0].nav.pid==='s9'&&r[0].nav.view==='invoices'&&X.shown.length===0,JSON.stringify(r)+X.shown.length);
+  X.q("Notify.push('"+KEY+"','Invoice from your builder','INV-1',{pid:'s9'},'client')");await wait(30);
+  t('the same news by sync after that shows nothing more',X.shown.length===0&&X.recent().length===1);
+  X.q("Notify.push('bk:7:1','Crew confirmed','Tuesday',{pid:'s9'})");await wait(30);
+  t('news the app hears by sync is one card, marked as the app’s own, and names what it is about',X.shown.length===1&&X.shown[0][1].tag==='bk:7:1'&&X.shown[0][1].data.key==='bk:7:1'&&X.shown[0][1].data.site==='s9'&&X.shown[0][1].data.byApp>Date.now()-5000,JSON.stringify(X.shown));
+  X.cards.push({title:'Crew asked',tag:'pkq:1',data:{key:'pkq:1'}});
+  X.q("Notify.push('pkq:1','Crew asked','Gate?')");X.tell({type:'plumb-notice-tap',key:'pkok:2',site:'s9'});X.q("Notify.push('pkok:2','Crew confirmed','Dates work')");await wait(30);
+  t('an alert already on the lock screen, or the one just tapped to open the app, is not shown again when sync brings the same news',X.shown.length===1&&X.recent().length===4,JSON.stringify(X.shown)+X.recent().length);
+  /* a phone that still has the worker of 2.771.0, which hands the notice to the page */
+  await X.q('Notify.captureToken()');const before=X.shown.length;
+  const OLD={notification:{title:'Invoice approved',body:'INV-2'},data:{key:'inv:i2:ok',site:'s9',title:'Invoice approved',body:'INV-2'}};
+  t('the page still listens for an older worker',typeof X.onMsg==='function');
+  X.onMsg(OLD);await wait(30);
+  t('with an older worker the page shows it, exactly once',X.shown.length===before+1&&X.shown[before][1].tag==='inv:i2:ok'&&X.recent()[0].key==='inv:i2:ok',(X.shown.length-before)+' shown');
+  X.onMsg(OLD);await wait(30);
+  t('and a second push with the same key is shown again, in place of the first',X.shown.length===before+2&&X.cards.filter(c=>c.tag==='inv:i2:ok').length===1&&X.recent().filter(x=>x.key==='inv:i2:ok').length===1);
+  X.close();
+
+  /* the phone ended the subscription */
+  X=await phone();await X.q('Notify.captureToken()');
+  t('a phone with a subscription keeps its token, and nothing is taken off the account',X.writes.length===1&&JSON.stringify(Object.keys(X.writes[0][2].fcm))==='["token_0123456789_sub1"]',JSON.stringify(X.writes));
+  X.hide(true);X.hide(false);await wait(60);
+  t('coming back to the app with the subscription in place asks for nothing',X.writes.length===1);
+  X.hide(true);X.sub='';X.hide(false);
+  await until(()=>X.writes.length===2);
+  t('coming back after the phone ended it makes a new one, and the dead token comes off the account in the same save',X.sub==='sub2'&&X.writes.length===2&&X.writes[1][1]==='uA'&&X.writes[1][2].fcm['token_0123456789_sub2']>0&&X.writes[1][2].fcm['token_0123456789_sub1']==='__DEL__',JSON.stringify(X.writes[1]));
+  X.q('openNotifyCenter()');await wait(40);
+  t('the sheet then says notifications are on',X.sheet().includes(ON)&&X.btn().textContent==='Send a test',X.sheet());
+  X.sub='';X.allow=false;X.q("document.getElementById('infoBody').scrollTop=7;document.getElementById('infoBody').dataset.mine='1';true");
+  X.hide(true);X.hide(false);await until(()=>X.sheet()===TURN);
+  t('a new one that iOS refuses: the sheet offers Turn on notifications, in place, and no longer says they are on',X.sheet()===TURN&&X.W.document.getElementById('infoBody').dataset.mine==='1'&&X.W.document.getElementById('infoScrim').classList.contains('show'),X.sheet());
+  X.q('closeInfo();openNotifyCenter()');
+  t('and the sheet opens that way the next time',X.sheet()===TURN,X.sheet());
+  await wait(40);X.btn().click();await until(()=>X.said().length);
+  t('a tap that does not help says so, and the button is there to try again',X.said().join()==='Notifications aren\u2019t on for this phone yet. Tap Turn on, then try again.'&&X.btn().textContent===TURN&&!X.btn().disabled,X.said().join());
+  X.allow=true;X.btn().click();await until(()=>X.sheet().includes(ON));
+  t('a tap that works turns them on',X.sheet().includes(ON)&&X.sub==='sub3'&&X.said().length===1,X.sheet());
+  X.close();
+
+  /* Send a test */
+  X=await phone();X.q('openNotifyCenter()');await wait(40);
+  let go;X.answer=()=>new Promise(f=>{go=f;});
+  X.btn().click();await until(()=>X.asked.length);
+  t('Send a test says to lock the phone before the alert comes, and asks the server to wait',/^Notifications on\..*Lock this phone now\./.test(X.sheet())&&!X.btn()&&JSON.stringify(X.asked)==='[["notifyTest",{"token":"token_0123456789_sub1","wait":true}]]',X.sheet()+JSON.stringify(X.asked));
+  X.q('pushTest()');await wait(30);
+  t('a second tap meanwhile sends nothing',X.asked.length===1);
+  go({sent:1});await until(()=>X.btn());
+  t('phone not locked: it says the alert was sent, and the button is back',X.said().join()==='Sent to this phone — lock it now'&&X.btn().textContent==='Send a test',X.said().join());
+  X.btn().click();await until(()=>X.asked.length===2);X.hide(true);X.hide(false);go({sent:1});await until(()=>X.btn());
+  t('phone locked meanwhile: nothing is said when they come back',X.said().length===1,X.said().join());
+  X.answer=()=>Promise.reject(new Error('Load failed'));
+  X.btn().click();X.hide(true);X.hide(false);await until(()=>X.btn()&&X.asked.length===3&&!X.q('_testing'));
+  t('a locked phone that dropped the answer does not claim the test failed',X.said().length===1,X.said().join());
+  X.btn().click();await until(()=>X.said().length===2);
+  t('a test that never reached the server says so',X.said()[1]==='Could not send a test');
+  /* P4-195: the server could not deliver to this phone */
+  X.answer=async()=>({sent:0,failed:1});await until(()=>X.btn());X.btn().click();await until(()=>X.said().length===3);
+  t('P4-195 a test the phone cannot receive tells them to tap Turn on, and that button is there',X.said()[2]==='This phone couldn\u2019t receive a test alert. Tap Turn on and try again.'&&X.sheet()===TURN,X.said()[2]+' | '+X.sheet());
+  X.btn().click();await until(()=>X.sheet().includes(ON));
+  t('P4-195 and it gives the phone a new subscription and token in place of the dead one',X.unsub===1&&X.sub==='sub2'&&X.sheet().includes(ON)&&X.writes[X.writes.length-1][2].fcm['token_0123456789_sub1']==='__DEL__',X.sub+JSON.stringify(X.writes[X.writes.length-1]));
+  X.close();
+  /* the first time */
+  X=await phone('default');X.sub='';X.q('openNotifyCenter()');
+  t('a phone that was never asked shows Turn on notifications',X.sheet()===TURN,X.sheet());
+  X.btn().click();await until(()=>X.sheet().includes(ON));
+  t('and one tap turns them on',X.sheet().includes(ON)&&X.sub==='sub2'&&X.said().length===0,X.sheet()+X.said());
+  X.close();
+  t('the app starts with no error about notices',$("__thrown.length")===0||!/notif|notice/i.test($("__thrown.join('|')")));
 })();
 
 S('C8 Back closes the top sheet');

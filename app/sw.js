@@ -1,6 +1,6 @@
 /* Plumb service worker — caches the app shell for offline use.
    Bump CACHE when you ship a new build so clients update. */
-const CACHE = 'plumb-v2.771.0';
+const CACHE = 'plumb-v2.772.0';
 /* The page's styles and its code. The page asks for plumb.css and plumb.js with its own release number on the end, and so does this
    list, so a new page always gets its own styles and code, and the copies saved for offline are the ones it asks for.
    appCss.test.js and appJs.test.js check they match. */
@@ -248,18 +248,26 @@ self.addEventListener('fetch', e => {
 
 /* ── Step 8 layer 2: background push (FCM), with no push library in the worker. It used to load two of the library's files from
    another site before it could start. WebKit (Safari) asks for those again every time it looks for a new version, even with a copy on
-   the phone, and with no time limit, so one stuck answer kept every new version away. The worker only needs the part below: hand the
-   notice to an open app, or show it. The page still uses the library to turn notices on and to hear them (plumb.js).
-   One showNotification per tag per couple of seconds, so a notice sent twice is one card. ── */
+   the phone, and with no time limit, so one stuck answer kept every new version away. Worse, that release
+   of the library could not start in a worker at all (firebase-js-sdk issue 8409), so up to 2.770.0 a push showed nothing, app open or
+   closed. The worker only needs the part below: show the notice and tell an open app. The page still uses the library to turn notices
+   on (plumb.js). ── */
 const ICON = 'https://siteplumb.com/icon-192.png';
-const _shown = new Map();
-function showOnce(title, opts){
-  const tag = String((opts && opts.tag) || title || 'plumb');
-  const now = Date.now();
-  const prev = _shown.get(tag) || 0;
-  if (now - prev < 2500) return Promise.resolve();
-  _shown.set(tag, now);
-  return self.registration.showNotification(title, opts);
+/* The same news can already be on the phone: an open app shows what it hears by sync (Notify._show in plumb.js marks it with byApp),
+   or a push comes twice. Then that card is replaced without a second ding. Looking for it may never hold up the notice itself. */
+const shownNow = new Map();
+async function cardUp(tag) {
+  if (!tag) return false;
+  const again = Date.now() - (shownNow.get(tag) || 0) < 2500;
+  shownNow.set(tag, Date.now());
+  const look = Promise.resolve().then(() => self.registration.getNotifications({ tag })).then(l => l.filter(n => Date.now() - ((n.data && n.data.byApp) || 0) < 60000));
+  const byApp = await Promise.race([look, new Promise(r => setTimeout(() => r([]), 500))]).catch(() => []);
+  byApp.forEach(n => n.close());
+  return again || byApp.length > 0;
+}
+async function show(title, opts) {
+  const quiet = await cardUp(opts.tag);
+  return self.registration.showNotification(title, quiet ? Object.assign({}, opts, { renotify: false, silent: true }) : opts);
 }
 
 /* C9 (launch audit 2026-12-16): tapping a notification opens what it is about. It reads the
@@ -288,20 +296,21 @@ self.addEventListener('notificationclick', e => {
   );
 });
 
-/* The same things the push library did. An app on screen is handed the notice in the shape the page's library listens for, and the page
-   shows it. Otherwise a notice the server worded is shown as it came. One with data only is worded and shown here either way. */
+/* Every push shows its notice here, also with the app on screen. 2.771.0 handed it to an app on screen for the page to show. A phone
+   locked at that moment showed nothing, and an iPhone ends an app's alerts for good, without a word, after three pushes for which the
+   worker itself showed nothing. An open app is only told, and keeps it under Recent (Notify.heard). Its message has a shape of its
+   own: a page from before this release does not know it, so that page never shows the notice a second time. */
 self.addEventListener('push', e => {
-  e.waitUntil((async () => {
-    let p = null, text = '';
-    try { p = e.data ? e.data.json() : null; } catch (err) { text = e.data.text(); }
-    if (!p || typeof p !== 'object') p = null;
-    const n = (p && p.notification) || {}, d = (p && p.data) || {};
-    const pages = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const looking = !!p && pages.some(c => c.visibilityState === 'visible');
-    if (looking) pages.forEach(c => c.postMessage(Object.assign({}, p, { isFirebaseMessaging: true, messageType: 'push-received' })));
-    if (n.title || n.body) return looking ? undefined : self.registration.showNotification(n.title || '', Object.assign({}, n, { data: { FCM_MSG: p } }));
-    const key = String(d.key || ''), site = String(d.site || '');
-    return showOnce(d.title || 'SitePlumb', { body: d.body || text, icon: ICON, badge: ICON, tag: key || n.tag || 'plumb', renotify: true, data: { key: key, site: site } });
-  })());
+  let p = null, text = '';
+  try { p = e.data ? e.data.json() : null; } catch (err) { text = e.data.text(); }
+  if (!p || typeof p !== 'object') p = null;
+  const n = (p && p.notification) || {}, d = (p && p.data) || {}, key = String(d.key || ''), site = String(d.site || '');
+  /* one the server worded is shown as it came. One with data only is worded here */
+  const title = (n.title || n.body) ? (n.title || '') : (d.title || 'SitePlumb');
+  const opts = (n.title || n.body) ? Object.assign({}, n, { data: { FCM_MSG: p } })
+    : { body: d.body || text, icon: ICON, badge: ICON, tag: key || n.tag || 'plumb', renotify: true, data: { key: key, site: site } };
+  e.waitUntil(show(title, opts));
+  if (p) e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(pages =>
+    pages.forEach(c => c.postMessage({ type: 'plumb-notice', key: key, site: site, title: title, body: String(opts.body || '') })))
+    .catch(err => console.warn('[SitePlumb] an open app was not told about a notice', err && err.message)));
 });
-
