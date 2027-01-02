@@ -105,10 +105,43 @@ function pushMessage(tokens, notice) {
   };
 }
 
-async function sendPush(admin, tokens, notice) {
+/* who = {db, uids}: whose phones these are. A phone whose alerts ended (the app was deleted, or iOS ended them) leaves a dead token
+   behind, and only Google's answer to a push says so. It comes off the account it is on. Any other failure (a busy service, a bad
+   key) leaves the token alone. */
+const DEAD = 'messaging/registration-token-not-registered';
+async function sendPush(admin, tokens, notice, who) {
   if (!tokens.length || !notice) return { sent: 0, failed: 0 };
   const r = await admin.messaging().sendEachForMulticast(pushMessage(tokens, notice));
+  const dead = tokens.filter((t, i) => { const e = ((r.responses || [])[i] || {}).error; return !!e && e.code === DEAD; });
+  if (dead.length && who) await dropTokens(admin, who.db, who.uids, dead);
   return { sent: r.successCount || 0, failed: r.failureCount || 0 };
+}
+/* Never holds up or fails the push: a token that stays is tried again with the next one. */
+async function dropTokens(admin, db, uids, dead) {
+  const { FieldPath, FieldValue } = admin.firestore;
+  for (const uid of new Set(uids)) {
+    try {
+      const ref = db.collection('users').doc(uid), snap = await ref.get();
+      const fcm = (snap.exists && snap.data() && snap.data().fcm) || {};
+      const mine = dead.filter((t) => Object.prototype.hasOwnProperty.call(fcm, t)).flatMap((t) => [new FieldPath('fcm', t), FieldValue.delete()]);
+      if (mine.length) await ref.update(...mine);
+    } catch (e) { console.warn(JSON.stringify({ severity: 'WARNING', message: 'a dead push token was not removed', error: String((e && e.message) || e) })); }
+  }
+}
+
+/* Send a test (index.js notifyTest), to the phone that asked. wait: the app asked for time to lock the phone first, so the alert is
+   seen where it matters. An app from before that sends no wait and gets its alert at once. */
+const TEST_WAIT_MS = 8000;
+async function testPush(db, admin, uid, b, wait) {
+  const token = String((b && b.token) || '');
+  if (token.length <= 20) return { ok: true, sent: 0, failed: 0, reason: 'no-token' };
+  try {
+    await db.collection('users').doc(uid).set({ fcm: { [token]: Date.now() }, t: Date.now() }, { merge: true });
+  } catch (e) { console.warn(JSON.stringify({ severity: 'WARNING', message: 'notifyTest: the phone was not saved', error: String((e && e.message) || e) })); }
+  if (b.wait === true) await (wait || ((ms) => new Promise((resolve) => setTimeout(resolve, ms))))(TEST_WAIT_MS);
+  const notice = { key: 'plumb-test', title: 'SitePlumb test', body: 'Lock-screen push is on for this phone.' };
+  const r = await sendPush(admin, [token], notice, { db, uids: [uid] });
+  return { ok: true, sent: r.sent, failed: r.failed };
 }
 
 /* A sub replies on a packet (a question, a yes, new dates, or #458 an item marked finished): the house's builders get a
@@ -132,7 +165,7 @@ async function packetReply(db, admin, event) {
   if (!uids.length) return;
   /* C9: the house the notice is about, so a tap opens it (the same as index.js deliver) */
   const tokens = await tokensFor(db, uids);
-  return sendPush(admin, tokens, Object.assign({}, notice, { site: String(siteId) }));
+  return sendPush(admin, tokens, Object.assign({}, notice, { site: String(siteId) }), { db, uids });
 }
 
 /* 2.483.0: people on a house by role (members map: uid -> role or {role}) */
@@ -199,7 +232,7 @@ async function moneyWrite(db, admin, coll, event) {
   for (const n of list) {
     const uids = moneyRecipients(site, n.aud);
     if (!uids.length) continue;
-    await sendPush(admin, await tokensFor(db, uids), Object.assign({}, n, { site: siteId }));
+    await sendPush(admin, await tokensFor(db, uids), Object.assign({}, n, { site: siteId }), { db, uids });
     sent++;
   }
   return { sent };
@@ -303,7 +336,7 @@ async function selectionWrite(db, admin, event, opts) {
   const uids = roleUids(current, 'client');
   const notice = uids.length ? selNotice(await selDue(db, siteId, items), siteId, streetOf(current, siteId)) : null;
   if (!notice) return { sent: 0 };
-  await sendPush(admin, await tokensFor(db, uids), Object.assign({}, notice, { site: siteId }));
+  await sendPush(admin, await tokensFor(db, uids), Object.assign({}, notice, { site: siteId }), { db, uids });
   return { sent: 1 };
 }
 
@@ -332,4 +365,4 @@ function flagRecipients(site, byUid, on) {
   return (on ? moneyBuilderUids(site) : []).concat(roleUids(site, 'client')).filter(u => u !== byUid);
 }
 
-module.exports = { SEL_QUIET_MS, moneyWrite, selectionWrite, packetReply, reportNotice, moneyRecipients, flagRecipients, builderUids, packetCreatorOk, packetNotice, tokensFor, sendPush, pushMessage, roleUids, moneyBuilderUids, audUids, moneyNotices, flagNotice, streetOf };
+module.exports = { SEL_QUIET_MS, moneyWrite, selectionWrite, packetReply, reportNotice, moneyRecipients, flagRecipients, builderUids, packetCreatorOk, packetNotice, tokensFor, sendPush, testPush, TEST_WAIT_MS, pushMessage, roleUids, moneyBuilderUids, audUids, moneyNotices, flagNotice, streetOf };

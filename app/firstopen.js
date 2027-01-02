@@ -60,20 +60,22 @@ async function open(phone,SRC,net){
   w.__reload=()=>{page.reloads++;};
 
   /* the signed-in account */
-  const cbs=new Set();let ready=false;
+  /* As the real sign-in library does: every sign-in and new account waits for the restore of the saved one, so the moment such a
+     call returns, currentUser is that account. A stand-in that answered early sent the sign-up to the next connection to save. */
+  const cbs=new Set();let ready=false,restored;const restore=new Promise(r=>{restored=r;});
   const fire=()=>cbs.forEach(cb=>setTimeout(()=>{if(cbs.has(cb)&&!page.closed)cb(phone.user);},0));
   const userOf=(uid,email,name)=>({uid,email:email||null,isAnonymous:!email,emailVerified:false,displayName:name||'',
     getIdToken:()=>Promise.resolve('t'),reload:()=>Promise.resolve(),sendEmailVerification:()=>Promise.resolve(),updateProfile(p){this.displayName=p.displayName;return Promise.resolve();}});
   const auth={get currentUser(){return ready?phone.user:null;},
     onAuthStateChanged(cb){cbs.add(cb);if(ready)setTimeout(()=>{if(cbs.has(cb))cb(phone.user);},0);return ()=>cbs.delete(cb);},
     onIdTokenChanged:()=>()=>{},setPersistence:()=>Promise.resolve(),
-    async signInAnonymously(){const u=userOf('guest'+(++srv.n));await sleep(net.guestMs);if(page.closed)return;if(phone.user&&!phone.user.isAnonymous)page.guestOver=true;phone.user=u;fire();return {user:u};},
-    async createUserWithEmailAndPassword(email,pass){await sleep(net.makeMs);if(srv.accounts[email])throw refuse('auth/email-already-in-use');
+    async signInAnonymously(){const u=userOf('guest'+(++srv.n));await restore;await sleep(net.guestMs);if(page.closed)return;if(phone.user&&!phone.user.isAnonymous)page.guestOver=true;phone.user=u;fire();return {user:u};},
+    async createUserWithEmailAndPassword(email,pass){await restore;await sleep(net.makeMs);if(srv.accounts[email])throw refuse('auth/email-already-in-use');
       const uid='acct'+(++srv.n);srv.accounts[email]={uid,pass};phone.user=userOf(uid,email);fire();return {user:phone.user};},
-    async signInWithEmailAndPassword(email,pass){await sleep(net.makeMs);const a=srv.accounts[email];if(!a||a.pass!==pass)throw refuse('auth/wrong-password');
+    async signInWithEmailAndPassword(email,pass){await restore;await sleep(net.makeMs);const a=srv.accounts[email];if(!a||a.pass!==pass)throw refuse('auth/wrong-password');
       phone.user=userOf(a.uid,email);fire();return {user:phone.user};},
     async signOut(){phone.user=null;fire();}};
-  setTimeout(()=>{ready=true;fire();},net.sdkMs+net.restoreMs);
+  setTimeout(()=>{ready=true;restored();fire();},net.sdkMs+net.restoreMs);
 
   /* the database on this page */
   const D={started:false,disk:false,dead:false};
@@ -139,8 +141,11 @@ async function run(opts){
   WHEN.forEach(([when,net,at])=>step('New account, '+when,async t=>{
     const srv=makeServer(),phone=makePhone(srv),p=await open(phone,SRC,net),say='New account, '+when+': ';
     await sleep(at);p.send('signup',{email:'new@x.test',name:'Pat',role:'owner'});
-    await until(()=>p.up('evScrim')||p.reloads,9000);await sleep(3000);
+    await until(()=>p.up('evScrim')||p.reloads,9000);
     const uid=(srv.accounts['new@x.test']||{}).uid;
+    /* read before any wait: on a good signal the sign-up holds the form until the record is saved, so no later connection is raced */
+    t(say+'the account record is saved by the time Confirm your email comes up',user(srv,uid).rpRole==='owner'&&user(srv,uid).name==='Pat',JSON.stringify(user(srv,uid)));
+    await sleep(3000);
     t(say+'one page from the form to the end',p.reloads===0,'reloads '+p.reloads);
     t(say+'Confirm your email is still up',p.up('evScrim')&&p.reloads===0);   /* a reload takes it away */
     t(say+'the account record has the name, email and role',user(srv,uid).rpRole==='owner'&&user(srv,uid).name==='Pat'&&user(srv,uid).email==='new@x.test',JSON.stringify(user(srv,uid)));
