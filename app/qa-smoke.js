@@ -162,8 +162,8 @@ async function iphoneLane(name,browserType){
 async function offlineLane(name,browserType){
   const r=await offlineBootCheck(browserType,PORT);
   r.results.forEach(x=>t(name,'offline · '+x.name,x.ok,x.detail));
-  /* TEMPORARY: remove before #748 merges. The update cases run 5 times over, to catch the ones that fail in CI now and then */
-  const u=await updateCheck(browserType,Number(process.env.QA_UPDATE_REPEAT)||5);
+  /* TEMPORARY: remove before #748 merges. The update cases run 10 times over, to show the ones that failed in CI now and then pass every time */
+  const u=await updateCheck(browserType,Number(process.env.QA_UPDATE_REPEAT)||10);
   u.results.forEach(x=>t(name,'update · '+x.name,x.ok,x.detail));
 }
 

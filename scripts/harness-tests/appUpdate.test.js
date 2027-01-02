@@ -7,7 +7,9 @@
  *   2. the push library, which the worker fetched from another site at every check (WebKit asks again even when it has a copy);
  *   3. a check or an install that failed (no signal yet when the phone wakes) was not tried again before the next return or the hour;
  *   4. when the first register failed, the second try never listened, never looked again and never moved to a new version;
- *   5. an app that was opened with no worker yet (a new install, or after "Update now") never reloaded for any later version.
+ *   5. an app that was opened with no worker yet (a new install, or after "Update now") never reloaded for any later version;
+ *   6. a request to another site that never answers (the weather) was held open by the worker with no limit, and a new worker cannot
+ *      take over until the old one has finished everything it was given.
  * This runs the real app/sw.js and the real worker block of app/plumb.js on a pretend network and clock. No packages, no browser. */
 'use strict';
 const fs = require('fs');
@@ -94,6 +96,22 @@ function phone(o) {
 
   /* ---- 2. the worker needs nothing from another site to start ---- */
   t('the worker starts without fetching a file from another site (WebKit asks for those again at every check)', worker({}, good).imported.length === 0, worker({}, good).imported.join());
+
+  /* ---- 6. a request to another site that never answers ---- */
+  const WX = 'https://geocoding-api.open-meteo.com/v1/search?name=Ferndale';
+  const asks = async (net, saved) => {
+    const c = clock(), w = worker(saved || {}, net, { clock: c, active: true }); const a = { w, done: null };
+    let at = 0; w.get(WX, 'cors').then((got) => { a.done = at; a.got = got; });
+    for (; at <= 3 * MIN && a.done === null; at += 1000) await c.run(1000);
+    return a;
+  };
+  let a = await asks(silent);
+  t('the weather never answers: the worker lets go of it, so a new version can take over', a.done !== null && a.done <= 15000, a.done);
+  t('and the page is given a failed answer, not a broken one (WebKit reports an empty one as a page error)', !!a.got && a.got.status === 504 && !a.got.ok, JSON.stringify(a.got));
+  a = await asks((u, res) => res('sunny'));
+  t('a weather answer that comes is passed on at once', a.done === 0 && a.got.body === 'sunny', JSON.stringify([a.done, a.got]));
+  a = await asks(silent, { [WX]: 'the last one' });
+  t('with a saved copy and no signal the saved one still comes at once', a.done === 0 && a.got.body === 'the last one', JSON.stringify([a.done, a.got]));
 
   /* ---- 3. a check or an install that failed is tried again soon ---- */
   let p = phone(); await p.open();

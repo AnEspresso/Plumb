@@ -47,7 +47,7 @@ function worker(saved, net, opts) {
   let installing = false;
   const strip = (u) => u.split('?')[0];
   class Request { constructor(u, o) { this.raw = u; this.url = page(u); this.cache = (o && o.cache) || 'default'; } }
-  const ctx = { URL, Request, AbortController, Promise, console: { log() {}, warn() {}, error() {} }, Response: { error: () => res('network error', 599) }, importScripts(...l) { imported.push(...l); throw new Error('no signal'); },
+  const ctx = { URL, Request, AbortController, Promise, console: { log() {}, warn() {}, error() {} }, Response: Object.assign(function (body, o) { return res(body, o && o.status); }, { error: () => res('network error', 599) }), importScripts(...l) { imported.push(...l); throw new Error('no signal'); },
     setTimeout: later, clearTimeout: cancel, location: { origin: ORIGIN },
     caches: { open: async () => cache, keys: async () => [], delete: async () => true,
       match: async (q, o) => { const u = page(q.url || q); if (store.has(u)) return res(store.get(u)); if (o && o.ignoreSearch) for (const [k, v] of store) if (strip(k) === strip(u)) return res(v); return undefined; } },

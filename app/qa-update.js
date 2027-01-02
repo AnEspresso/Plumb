@@ -24,6 +24,7 @@ const NOW=/plumb-v([\d.]+)/.exec(fs.readFileSync(path.join(__dirname,'sw.js'),'u
 /* how long a phone may take. Generous for a small, busy machine: a case ends as soon as the new version is running, and on 2.768.0 it
    never came however long the wait. A hung app file is given up on after 15 seconds (STALL in sw.js), so that case has its own limit */
 const SOON=30000;
+const WEATHER=['https://geocoding-api.open-meteo.com','https://api.open-meteo.com'];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* how much longer a failed case is watched, to learn whether the new version ever came. No check waits on it */
 const WATCH_MORE=60000;
@@ -41,12 +42,13 @@ async function site(c){
       'Cache-Control':c.dropped?'no-store':'public, max-age=31536000'});resp.end('/* ok */');return;}
     const f=servedFile(__dirname,decodeURIComponent(u.split('?')[0]).replace(/^\//,''));let body=fs.readFileSync(f);
     if(/\.(js|html)$/.test(f))body=String(body).split(NOW).join(s.live).split('https://www.gstatic.com/').join('http://localhost:'+other+'/').split('https://fonts.googleapis.com/').join('http://localhost:'+other+'/font/');
+    if(c.weather&&/\.(js|html)$/.test(f))for(const h of WEATHER)body=body.split(h).join('http://localhost:'+other);   /* and the page's rule for what it may ask */
     note(s.live===NOW?'sent old':'sent new');
     if(s.live===NOW&&/^\/sw\.js/.test(u))body='('+spy+')();\n'+body;   /* TEMPORARY: the recorder, in the old worker only */
     resp.writeHead(200,{'Content-Type':contentType(f)});resp.end(body);};
   const servers=[http.createServer(answer(true)),http.createServer(answer(false))];
   for(const x of servers)await new Promise(r=>x.listen(0,r));
-  other=servers[0].address().port;s.url='http://localhost:'+servers[1].address().port+'/index.html?demo=1';
+  other=servers[0].address().port;if(c.weather)s.hang=WEATHER_ASK;s.url='http://localhost:'+servers[1].address().port+'/index.html?demo=1';
   s.close=()=>servers.forEach(x=>{x.closeAllConnections();x.close();});
   return s;
 }
@@ -75,6 +77,7 @@ function spy(){
   call(ServiceWorkerRegistration.prototype,'update',t=>t.scope);
 }
 const failsFor=(re,ms)=>{const end=Date.now()+ms;return u=>re.test(u)&&Date.now()<end;};
+const WEATHER_ASK=u=>/^\/v1\/(search|forecast)\?/.test(u);
 const once=re=>{let n=0;return u=>re.test(u)&&n++<1;};
 
 /* wrong: what goes wrong as the new version goes live. first: the app was opened only once, so that page started with no worker */
@@ -87,6 +90,7 @@ const CASES=[
   ['the look for a new version fails for 3 seconds',{wrong:s=>{s.fail=failsFor(/\/sw\.js/,3000);}}],
   ['a new install, never closed since its first open',{first:1}],
   ['the first register failed',{register:1}],
+  ['the weather never answers, asked for before the new version is live',{weather:1}],
   ['words are being typed',{typing:1}],
 ];
 const version=p=>p.evaluate(()=>typeof PLUMB_VERSION==='string'?PLUMB_VERSION.split(' ')[0]:'').catch(()=>'');   /* '' while the page is loading */

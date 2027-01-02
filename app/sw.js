@@ -229,7 +229,10 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Cross-origin (e.g. Google Fonts): stale-while-revalidate.
+  // Cross-origin (e.g. Google Fonts, the weather): stale-while-revalidate.
+  /* With no saved copy the answer is waited for, but only for STALL ms. A new version cannot take over while this worker still has a
+     request open, so one weather request that never answered kept it out until the app was closed. The page is then given
+     an empty 504, which it takes as no answer. appUpdate.test.js checks this, and qa-update.js in real WebKit. */
   e.respondWith(
     caches.match(req).then(hit => {
       const net = fetch(req).then(res => {
@@ -237,7 +240,7 @@ self.addEventListener('fetch', e => {
         caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
         return res;
       }).catch(() => hit);
-      return hit || net;
+      return hit || Promise.race([net, new Promise(r => setTimeout(() => r(new Response('', { status: 504, statusText: 'no answer' })), STALL))]);
     })
   );
 });
