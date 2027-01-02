@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.783.0 - Crew dates stay as agreed';
+const SIM_VERSION='2.784.0 - The tour never locks, and Undo, Open and Enter work';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -19691,6 +19691,25 @@ await (async function(){
     $d('gpNote').value='Other job';x.gpSendChange();await sleep(100);T('and a short one goes',doc.resp&&doc.resp.note==='Other job',JSON.stringify(doc.resp));
     x.gpAck();await sleep(100);$d('gpWorkNote').value=long;x.gpRecordInstall();await sleep(50);T('the same for what was installed',!(doc.work.installed)&&$d('gpWorkNote').value===long&&!!doc.work.ack,JSON.stringify(doc.work));
     T('the same words are there in Spanish',/"That is \{\} letters\. Keep it to 300\.":"[^"]*\{\}[^"]*300[^"]*"/.test(fs.readFileSync(path.join(__dirname,'p-es.js'),'utf8')));x.close();});
+})();
+
+/* ════ A new builder's first day (full test, Jan 1 2027) ════
+   P4-212: Enter did nothing on the sign-in page. P4-153, P5-125, P5-149: the button in a message (Undo, Open, OK) could not be tapped. P4-207:
+   the tour's own buttons were under its shade. The taps and the tour are walked in real browsers by app/qa-tourwalk.js; here, what jsdom can see. */
+S('a new builder\u2019s first day');
+await (async function(){
+  const w=await boot(),$=c=>w.$eval(c),D=w.document,el=id=>D.getElementById(id);
+  $("window.__sent=0;liveAuthSubmit=function(){__sent++;};true");
+  const enter=(id,o)=>{const e=new w.window.KeyboardEvent('keydown',Object.assign({key:'Enter',bubbles:true,cancelable:true},o||{}));el(id).dispatchEvent(e);const n=$('__sent');$('__sent=0;true');return [n,e.defaultPrevented];};
+  t('P4-212 Enter in the password box signs in, once',enter('laPass').join()==='1,true');
+  t('and in the email box',enter('laEmail').join()==='1,true');
+  t('another key types as it did',enter('laPass',{key:'a'}).join()==='0,false');
+  t('Enter that picks a word on a Japanese or Chinese keyboard does not send the form',enter('laPass',{isComposing:true}).join()==='0,false');
+  el('laGo').disabled=true;t('while it is signing in, Enter does not start a second one',enter('laPass')[0]===0);el('laGo').disabled=false;
+  const css=fs.readFileSync(path.join(__dirname,'plumb.css'),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
+  t('P4-153 the button in a message takes the tap, only while it shows, and the words still let a tap through',/\.toast\{[^}]*pointer-events:none/.test(css)&&/\.toast\.show \.ua\{[^}]*pointer-events:auto/.test(css)&&!/\.toast(\.show|\.has-action)*\{[^}]*pointer-events:auto/.test(css));
+  $("window.__undone=0;toastAction('Checked and closed','Undo',function(){__undone++;});true");el('toast').querySelector('.ua').click();
+  t('a tap on it does what it says and takes the message away',$('__undone')===1&&!el('toast').classList.contains('show'));
 })();
 
 /* ════ REPORT ════ */
