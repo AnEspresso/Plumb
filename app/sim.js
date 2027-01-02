@@ -12308,9 +12308,10 @@ await (async function(){
     const EACH={label:['l1','Other'],budget:['l1',1],expect:['l1',2],trade:['l1','elec'],stage:['l1','roughin'],selId:['l1','30'],revs:['l1',[{t:1,from:1,to:2,note:'why'}]],
       amount:['c1',3],kind:['c1','committed'],lineId:['c1',''],payee:['c1','Other'],note:['c1','n'],t:['c1',T0],toward:['c1','k1'],adds:['k1',[{t:1,amount:5,note:''}]]};
     /* what the two sheets write, read from the sheets: a field added to one later fails here until the kept words have it */
-    const wrote=f=>{const s=String($p('String('+f+')')),m=/const patch=\{([\s\S]*?)\};/.exec(s);let d=0,o='';for(const c of (m||['',''])[1]){if('([{'.includes(c))d++;else if(')]}'.includes(c))d--;else if(!d)o+=c;}
-      return o.split(',').map(x=>x.split(':')[0].trim()).concat([...s.matchAll(/patch\.(\w+)=/g)].map(x=>x[1])).filter(x=>x&&!/^qb/.test(x));};
-    const all=[...new Set(wrote('saveCostLine').concat(wrote('saveCostActual')))];
+    /* since Jan 1 a sheet's fields are read in one place (clFormRead, caFormRead) and only the changed ones are written */
+    const wrote=(f,read)=>{const s=String($p('String('+f+')')),m=/return \{([\s\S]*?)\};/.exec(String($p('String('+read+')')));let d=0,o='';for(const c of (m||['',''])[1]){if('([{'.includes(c))d++;else if(')]}'.includes(c))d--;else if(!d)o+=c;}
+      return o.split(',').map(x=>x.split(':')[0].trim()).map(x=>x==='day'?'t':x).concat([...s.matchAll(/patch\.(\w+)=/g)].map(x=>x[1])).filter(x=>x&&!/^qb/.test(x));};
+    const all=[...new Set(wrote('saveCostLine','clFormRead').concat(wrote('saveCostActual','caFormRead')))];
     const same=Object.keys(EACH).filter(k=>J(`(function(){var p=${P},a=p.costs.find(function(x){return x.id==='${EACH[k][0]}';}),b=Object.assign({},a,${JSON.stringify({[k]:EACH[k][1]})});return costKeepCap(p,a,b)!==costKeepCap(p,b,a);})()`)!==true);
     t('S2 kept words: a change to any field of a budget line, a logged cost or a contract reads differently',all.length>=14&&all.every(k=>k in EACH)&&!same.length,JSON.stringify({same,all}));});
   t('S2 budget lines, logged costs and contracts: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));

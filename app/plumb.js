@@ -12802,7 +12802,9 @@ function saveCostActual(){
   const p=P();const a=_caEditId?(p.costs||[]).find(x=>String(x.id)===String(_caEditId)):null,now=caFormRead();
   if(_caEditId&&!a){const kept=!!_caWas&&costKeepMine(Object.assign({rt:'actual'},caPatch(now,_caWas.t)),caPatch(formMerge(_caWas,now,_caWas.rec).mine,_caWas.t),true);   /* deleted while the form was open */
     if(kept){Data.commit();toast(KEPT_MONEY);}closeCostActual();renderBudget();return;}
-  const mg=a?formMerge(_caWas,now,caRecRead(a)):{mine:now,lost:null},patch=caPatch(mg.mine,a?a.t:0),v=Object.assign({},a,patch);
+  const mg=a?formMerge(_caWas,now,caRecRead(a)):{mine:now,lost:null},patch=caPatch(mg.mine,a?a.t:0);
+  if(a&&a.toward==null)patch.toward=patch.toward||'';   /* an older cost has no such field: it gets one, as before */
+  const v=Object.assign({},a,patch);
   /* #513: a double tap on Save logged the payment twice, and QuickBooks got both. The same new cost within a second is one. */
   const tapKey='cost:'+p.id+':'+JSON.stringify([patch.amount,patch.kind,patch.lineId,patch.payee,patch.note,patch.toward]);
   if(!_caEditId&&moneyTapBusy(tapKey))return;
