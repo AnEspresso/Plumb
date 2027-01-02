@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.782.0 - A crew link ends with its booking';
+const SIM_VERSION='2.783.0 - A change made while saving is saved too';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -19512,6 +19512,53 @@ await (async function(){
     $d('gpNote').value='Other job';x.gpSendChange();await sleep(100);T('and a short one goes',doc.resp&&doc.resp.note==='Other job',JSON.stringify(doc.resp));
     x.gpAck();await sleep(100);$d('gpWorkNote').value=long;x.gpRecordInstall();await sleep(50);T('the same for what was installed',!(doc.work.installed)&&$d('gpWorkNote').value===long&&!!doc.work.ack,JSON.stringify(doc.work));
     T('the same words are there in Spanish',/"That is \{\} letters\. Keep it to 300\.":"[^"]*\{\}[^"]*300[^"]*"/.test(fs.readFileSync(path.join(__dirname,'p-es.js'),'utf8')));x.close();});
+})();
+
+/* ════ A change made while the same record is being saved (Jan 2 2027) ════
+   The phone kept its note of what the server has from the record as it was when the save answered, not as it was when the save
+   left. So a change made in between was never sent, and the phone said Saved. The fake server (scripts/netfake.cjs) holds the
+   save on one bar of signal while the second change is made. */
+S('a change made while a save is on its way');
+await (async function(){
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const SID='h1',T0=Date.parse('2031-03-02T12:00:00Z'),DAY=864e5,MEM={uB:'builder'};
+  const w=clock.boot({start:T0});await clock.run(w,1500);const $p=c=>w.$eval(c),run=ms=>clock.run(w,ms),J=c=>{const s=$p('JSON.stringify('+c+')');return s===undefined?null:JSON.parse(s);};
+  w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uB'}));$p(NET);
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>!!w.__F.net});
+  $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
+  const P=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const SEED={bk:{id:'b1',subName:'Bud Electric',trade:'elec',start:T0+5*DAY,end:T0+6*DAY,status:'pending',note:'',t:1},items:{id:5,cap:'Framing is up',area:'Kitchen',t:T0-DAY,day:0},logs:{id:'d20310301',date:'2031-03-01',t:T0-DAY,work:'Framed',by:'Dean'},
+    sel:{id:30,item:'Tub filler',cat:'Plumbing Fixtures',room:'Primary Bath',status:'selected',approved:false,note:''},costs:{id:'c1',label:'Lumber',amount:100,amountC:10000,t:T0-DAY},
+    inv:{id:'iv1',no:'INV-001',title:'Cabinets',due:'',items:[{label:'Cabinets',amount:1000,amountC:100000}],total:1000,totalC:100000,status:'sent',t:T0-DAY,sentBy:'Dean',payments:[]}};
+  const DRAFT={id:'iv2',no:'',title:'Trim',due:'',items:[{label:'Trim',amount:500,amountC:50000}],total:500,totalC:50000,status:'draft',t:T0-DAY,payments:[]};
+  const seed=()=>$p(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.net=true;F.silent=false;F.held=[];F.hung=[];F.waitNet=[];F.refuse=null;F.before=null;F.rules='new';
+    F.site('${SID}').doc={mode:'live',id:'${SID}',members:${JSON.stringify(MEM)},memberUids:['uB'],updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB',meta:{id:'${SID}',name:'7 Cedar Ln',street:'7 Cedar Ln',nextId:40,selNotes:'',t:1,phase:'framing',subs:[],stageDone:{},permits:[],inspections:{},members:${JSON.stringify(MEM)},memberInfo:{uB:{name:'Dean',rpRole:'owner'}}}};
+    var c=F.site('${SID}').colls,S=${JSON.stringify(SEED)};Object.keys(S).forEach(function(k){c[k]={};c[k][S[k].id]={data:S[k],updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};});c.inv.iv2={data:${JSON.stringify(DRAFT)},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};
+    F.phone('A','uB',{role:'builder',name:'Dean',owner:true,auth:{uid:'uB'}});__toasts.length=0;return true;})()`);
+  const open=async()=>{seed();await run(3000);$p(`state.activeId='${SID}';syncOnResume();true`);await run(6000);};
+  const srv=(sub,id)=>(J(`(__F.site('${SID}').colls['${sub}']||{})['${id}']||null`)||{}).data||{},hung=()=>J('__F.hung.length');
+  const quiet=()=>J('Sync.refusedCount()')===0&&J('Sync.unsentHouses()').length===0&&!J('__toasts').some(x=>/Not saved|Could not/.test(x));
+  const info=sub=>JSON.stringify({srv:srv(sub,SEED[sub].id),unsent:J('Sync.unsentHouses()'),toasts:J('__toasts')}).slice(0,900);
+  /* the first change leaves and waits for its answer; the second is made; the answer comes; the phone is left alone */
+  const twice=async(a,b)=>{await open();$p('__F.silent=true;true');$p(`(function(){var p=${P};${a};persist();return true;})()`);await run(2500);const out=hung();
+    $p(`(function(){var p=${P};${b};persist();return true;})()`);$p('__F.online();true');await run(15000);return out;};
+  const find=(f,id)=>`var r=p.${f}.find(function(x){return String(x.id)==='${id}';})`;
+  for(const [sub,f,k,one,two] of [['bk','bookings','note','Park on the street','Use the side door'],['items','items','cap','Framing is up, north wall','Framing is up, both walls'],['logs','logs','work','Framed the garage','Framed the garage and porch'],
+    ['sel','selections','note','Brass','Brushed brass'],['costs','costs','label','Lumber, first load','Lumber, both loads']]){
+    const id=SEED[sub].id,out=await twice(`${find(f,id)};r.${k}=${JSON.stringify(one)}`,`${find(f,id)};r.${k}=${JSON.stringify(two)}`);
+    t('a second change to the same '+({bk:'booking',items:'note',logs:'daily log',sel:'selection',costs:'cost'})[sub]+', made while the first was being saved, is saved too',out>0&&srv(sub,id)[k]===two&&quiet(),out+' '+info(sub));
+    t('and the phone still shows it',J(`(function(){var p=${P};${find(f,id)};return r.${k};})()`)===two);}
+  {const pay=a=>`openInvoiceDetail('${SID}','iv1','builder');document.getElementById('invPayAmt').value='${a}';invAddPayment('${SID}','iv1')`,out=await twice(pay('100.10'),pay('200.20')),v=srv('inv','iv1');
+    t('two payments on one invoice, the second while the first was being saved: both are on the server, to the cent',out>0&&(v.payments||[]).length===2&&v.payments.reduce((x,y)=>x+Math.round(y.amount*100),0)===30030&&quiet(),out+' '+info('inv'));
+    t('and both are on the phone',J(`${P}.invoices[0].payments.length`)===2);}
+  {const out=await twice(`${find('invoices','iv2')};r.title='Trim, labor'`,`${find('invoices','iv2')};r.title='Trim and labor'`);
+    t('a second change to the same draft invoice, made while the first was being saved, is saved too',out>0&&srv('inv','iv2').title==='Trim and labor'&&quiet(),out+' '+JSON.stringify(srv('inv','iv2')));}
+  /* a booking removed while its own save is on the way, and one change only: nothing is sent twice */
+  {const out=await twice(`${find('bookings','b1')};r.note='Gate is open'`,"deleteBooking(p,'b1')");t('a booking removed while it was being saved is gone on the server',out>0&&!srv('bk','b1').id&&J(`${P}.bookings.length`)===0&&quiet(),info('bk'));}
+  {await open();$p('__F.writes.length=0;true');$p(`(function(){var p=${P};${find('bookings','b1')};r.note='Once';persist();return true;})()`);await run(15000);
+    t('one change is still sent once',J("__F.writes.filter(function(x){return /\\/bk\\//.test(x.path);}).length")===1&&srv('bk','b1').note==='Once',info('bk'));}
+  t('a change made while a save is on its way: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
+  w.close();
 })();
 
 /* ════ REPORT ════ */
