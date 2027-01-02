@@ -1,6 +1,6 @@
 /* Plumb service worker — caches the app shell for offline use.
    Bump CACHE when you ship a new build so clients update. */
-const CACHE = 'plumb-v2.770.0';
+const CACHE = 'plumb-v2.773.0';
 /* The page's styles and its code. The page asks for plumb.css and plumb.js with its own release number on the end, and so does this
    list, so a new page always gets its own styles and code, and the copies saved for offline are the ones it asks for.
    appCss.test.js and appJs.test.js check they match. */
@@ -42,12 +42,47 @@ const CDN = [
    every file it saves. Otherwise a page the phone kept from the last release could become this release's saved page. */
 const fresh = u => new Request(u, { cache: 'reload' });
 
+/* The new version must not wait on one stuck download. A download with no time limit held it back until the app was closed, and every
+   later look for a new version waited behind it. So a file that sends nothing for STALL ms is given up on and asked for again. A slow
+   one that keeps coming is left alone. After TRIES the install fails, and the app looks again soon (swAgain in plumb.js).
+   appUpdate.test.js checks this, and qa-update.js in real WebKit. */
+const STALL = 15000, TRIES = 3;
+async function download(req) {
+  const stop = new AbortController();
+  let timer, giveUp;
+  const stuck = new Promise((_, no) => { giveUp = no; });
+  const heard = () => { clearTimeout(timer); timer = setTimeout(() => { stop.abort(); giveUp(new Error(req.url + ' stopped answering')); }, STALL); };
+  const all = async () => {
+    const res = await fetch(req, { signal: stop.signal });
+    if (!res.ok) throw new Error(req.url + ' answered ' + res.status);
+    const body = res.clone().body.getReader();
+    do heard(); while (!(await body.read()).done);
+    return res;
+  };
+  heard();
+  try { return await Promise.race([all(), stuck]); } finally { clearTimeout(timer); }
+}
+async function downloadSure(make) {
+  for (let n = 1; ; n++) {
+    try { return await download(make()); } catch (err) { if (n >= TRIES) throw err; }
+  }
+}
+const notKept = u => err => console.warn('[SitePlumb] not saved for offline yet', u, err && err.message);
+
+/* The app's own files: all of them or none. The files from other sites never hold a new version back: the copies the last version kept
+   come along (they are on the phone already), and newer ones are asked for on the side. Only the first install waits to save them (C5):
+   the phone has no older version then. */
+async function saveRelease() {
+  const c = await caches.open(CACHE);
+  const files = await Promise.all(SHELL.map(u => downloadSure(() => fresh(u))));
+  await Promise.all(files.map((res, i) => c.put(fresh(SHELL[i]), res)));
+  await Promise.all(CDN.map(u => caches.match(u, { ignoreVary: true }).then(had => had && c.put(u, had)).catch(notKept(u))));
+  const others = Promise.all(CDN.map(u => downloadSure(() => new Request(u)).then(res => c.put(u, res)).catch(notKept(u))));
+  if (!self.registration.active) await others;
+}
+
 self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE)
-      .then(c => c.addAll(SHELL.map(fresh)).then(() => Promise.all(CDN.map(u => c.add(u).catch(err => console.warn('[SitePlumb] not saved for offline yet', u, err && err.message))))))
-      .then(() => self.skipWaiting())
-  );
+  e.waitUntil(saveRelease().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -194,7 +229,10 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Cross-origin (e.g. Google Fonts): stale-while-revalidate.
+  // Cross-origin (e.g. Google Fonts, the weather): stale-while-revalidate.
+  /* With no saved copy the answer is waited for, but only for STALL ms. A new version cannot take over while this worker still has a
+     request open, so one weather request that never answered kept it out until the app was closed. The page is then given
+     an empty 504, which it takes as no answer. appUpdate.test.js checks this, and qa-update.js in real WebKit. */
   e.respondWith(
     caches.match(req).then(hit => {
       const net = fetch(req).then(res => {
@@ -202,17 +240,17 @@ self.addEventListener('fetch', e => {
         caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
         return res;
       }).catch(() => hit);
-      return hit || net;
+      return hit || Promise.race([net, new Promise(r => setTimeout(() => r(new Response('', { status: 504, statusText: 'no answer' })), STALL))]);
     })
   );
 });
 
 
-/* ── Step 8 layer 2: background push (FCM). Fully guarded — if the SDK can't
-   load (offline install, no network) the cache logic above is unaffected.
-   Config mirrors PLUMB_FIREBASE_CONFIG in plumb.js (public by design).
-   One showNotification per tag per couple of seconds — iOS will otherwise
-   stack the OS auto-display and this handler as two lock-screen cards. ── */
+/* ── Step 8 layer 2: background push (FCM), with no push library in the worker. It used to load two of the library's files from
+   another site before it could start. WebKit (Safari) asks for those again every time it looks for a new version, even with a copy on
+   the phone, and with no time limit, so one stuck answer kept every new version away. The worker only needs the part below: hand the
+   notice to an open app, or show it. The page still uses the library to turn notices on and to hear them (plumb.js).
+   One showNotification per tag per couple of seconds, so a notice sent twice is one card. ── */
 const ICON = 'https://siteplumb.com/icon-192.png';
 const _shown = new Map();
 function showOnce(title, opts){
@@ -224,10 +262,9 @@ function showOnce(title, opts){
   return self.registration.showNotification(title, opts);
 }
 
-/* C9 (launch audit 2026-12-16): tapping a notification opens what it is about. This listener is added before the push
-   library loads, so it runs first and stops the library's own handler (which opened the plain app page). It reads the
-   notice key, and the house when the notice names it, from either kind of notice: one the push library painted
-   (data.FCM_MSG.data) or one this worker painted (data). An open SitePlumb window gets them by message and comes to the
+/* C9 (launch audit 2026-12-16): tapping a notification opens what it is about. It reads the
+   notice key, and the house when the notice names it, from either kind of notice: one the server worded
+   (data.FCM_MSG.data, the shape the push library used) or one worded here (data). An open SitePlumb window gets them by message and comes to the
    front; with none open, a new window opens with them in its address. The app does the routing (noticeRoute). */
 function noticeOf(n){
   const d=(n&&n.data)||{};
@@ -235,7 +272,6 @@ function noticeOf(n){
   return {key:String(f.key||''),site:String(f.site||'')};
 }
 self.addEventListener('notificationclick', e => {
-  try{e.stopImmediatePropagation();}catch(err){console.warn('notice tap: could not stop the push library handler',err);}
   e.notification.close();
   const n=noticeOf(e.notification);
   e.waitUntil(
@@ -252,47 +288,20 @@ self.addEventListener('notificationclick', e => {
   );
 });
 
-try{
-  importScripts('https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js',
-                'https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging-compat.js');
-  firebase.initializeApp({
-    "apiKey":"AIzaSyBSu0L0yqURyQOx57LZnj4EdS_9rhWxrwo",
-    "authDomain":"plumb-467a0.firebaseapp.com",
-    "projectId":"plumb-467a0",
-    "storageBucket":"plumb-467a0.firebasestorage.app",
-    "messagingSenderId":"746860454898",
-    "appId":"1:746860454898:web:67e0b710d48ba55f90016b"
-  });
-  firebase.messaging().onBackgroundMessage(function(payload){
-    const n=(payload&&payload.notification)||{};
-    if(n.title||n.body)return; /* OS already painted the notification payload */
-    const d=(payload&&payload.data)||{};
-    return showOnce(d.title||'SitePlumb',{
-      body:d.body||'',icon:ICON,badge:ICON,tag:d.key||'plumb',data:{key:d.key||'',site:d.site||''}});
-  });
-}catch(e){/* push SDK unavailable — caching unaffected */}
-
-self.addEventListener('push',function(event){
-  event.waitUntil((async function(){
-    let title='SitePlumb',body='',tag='plumb',hasNote=false,key='',site='';
-    try{
-      const p=event.data?event.data.json():{};
-      const n=p.notification||{};
-      const d=p.data||{};
-      hasNote=!!(n.title||n.body);
-      title=n.title||d.title||title;
-      body=n.body||d.body||body;
-      tag=d.key||n.tag||tag;
-      key=String(d.key||'');site=String(d.site||'');
-    }catch(e){
-      try{body=(event.data&&event.data.text())||'';}catch(e2){}
-    }
-    /* Notification payloads are displayed by the OS. Showing again stacks two
-       lock-screen cards on iPhone. Data-only still needs us to paint. */
-    if(hasNote)return;
-    return showOnce(title,{
-      body:body,icon:ICON,badge:ICON,tag:tag,renotify:true,data:{key:key,site:site}
-    });
+/* The same things the push library did. An app on screen is handed the notice in the shape the page's library listens for, and the page
+   shows it. Otherwise a notice the server worded is shown as it came. One with data only is worded and shown here either way. */
+self.addEventListener('push', e => {
+  e.waitUntil((async () => {
+    let p = null, text = '';
+    try { p = e.data ? e.data.json() : null; } catch (err) { text = e.data.text(); }
+    if (!p || typeof p !== 'object') p = null;
+    const n = (p && p.notification) || {}, d = (p && p.data) || {};
+    const pages = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const looking = !!p && pages.some(c => c.visibilityState === 'visible');
+    if (looking) pages.forEach(c => c.postMessage(Object.assign({}, p, { isFirebaseMessaging: true, messageType: 'push-received' })));
+    if (n.title || n.body) return looking ? undefined : self.registration.showNotification(n.title || '', Object.assign({}, n, { data: { FCM_MSG: p } }));
+    const key = String(d.key || ''), site = String(d.site || '');
+    return showOnce(d.title || 'SitePlumb', { body: d.body || text, icon: ICON, badge: ICON, tag: key || n.tag || 'plumb', renotify: true, data: { key: key, site: site } });
   })());
 });
 

@@ -37,8 +37,13 @@ const strip=u=>u.split('?')[0].split('#')[0];
 class FakeRes{
   constructor(body,status,url){this.body=String(body);this.status=status||200;this.ok=this.status>=200&&this.status<300;this.url=url||'';this.type='basic';}
   clone(){return new FakeRes(this.body,this.status,this.url);}
-  text(){return Promise.resolve(this.body);}
+  text(){return Promise.resolve(String(this.body));}
 }
+
+/* what a worker downloads: a copy's body can also be read in pieces (sw.js watches a download that way), one piece here, then the end */
+function inPieces(res){
+  res.clone=()=>{const c=new FakeRes(res.body,res.status,res.url);let left=1;c.body=Object.assign(new String(c.body),{getReader:()=>({read:async()=>({done:left--<=0})})});return c;};
+  return res;}
 
 /* one phone: the site it reaches, its network, its saved files (caches), its localStorage and its workers */
 function phone(dir){
@@ -90,7 +95,7 @@ function phone(dir){
     class Response extends FakeRes{constructor(b,init){super(b,(init&&init.status)||200);}}
     const self={location:new URL(script),registration:{scope,update:async()=>{},showNotification:async()=>{}},addEventListener:(k,f)=>{on[k]=f;},
       skipWaiting:async()=>{reg.skipped=true;},clients:{claim:async()=>{reg.claimed=true;},matchAll:async()=>[]}};
-    const ctx={self,location:self.location,caches:ph.caches(base),fetch:(q,init)=>ph.fetch(typeof q==='string'?new Request(q,init):q,init),Request,Response,URL,
+    const ctx={self,location:self.location,caches:ph.caches(base),fetch:(q,init)=>ph.fetch(typeof q==='string'?new Request(q,init):q,init).then(inPieces),Request,Response,URL,AbortController,
       setTimeout,clearTimeout,console:{log(){},warn(){},error(){}},importScripts(){throw new Error('no signal');},clients:self.clients};
     vm.createContext(ctx);vm.runInContext(src,ctx);
     const reg={scope,script,src,on,Request,behind:[],skipped:false,claimed:false};
@@ -115,7 +120,7 @@ function phone(dir){
   };
   ph.behind=async()=>{for(const r of ph.regs)await Promise.allSettled(r.behind.splice(0));await sleep(5);};
   /* every saved address and body, in every store */
-  ph.saved=()=>{const o=[];for(const [n,m] of ph.stores)for(const [u,r] of m)o.push({store:n,url:u,body:r.body});return o;};
+  ph.saved=()=>{const o=[];for(const [n,m] of ph.stores)for(const [u,r] of m)o.push({store:n,url:u,body:String(r.body)});return o;};
   return ph;
 }
 
