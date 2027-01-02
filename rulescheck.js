@@ -49,6 +49,7 @@ const HAS_ST = fs.existsSync(ST_RULES) && fs.existsSync('storage.rules');
 const { applyClaimToSite } = require('./functions/lib/claimStamp.js');
 const { houseWriteMeta } = require('./scripts/lib/appHouseWrite.cjs');   /* issue 283: the house record as the app writes it */
 const { punchWrites } = require('./scripts/lib/appPunchWrite.cjs');   /* #461: the punch list writes as the app and the packet page make them */
+const { roleWrites } = require('./scripts/lib/appRoleWrites.cjs');   /* A2: every save a homeowner's or a crew's phone makes, as the app makes it */
 const { openPacketPage } = require('./scripts/lib/packetPage.cjs');   /* #494: the packet page itself, on the emulator */
 const { FieldValue } = require('firebase/compat/app').default.firestore;
 const PROJECT = 'demo-plumb-rules';
@@ -3388,6 +3389,32 @@ async function main() {
     await INV('#461 ... and the same try sent again changes nothing and is not refused', pkGo(() => updateDoc(doc(db.unauth, 'packets/' + PK), { punchDone: arrayUnion(W.line) })), true);
     await INV('#461 the builder\'s phone copies that line onto the item as the app does [gap today]', send(db.builder, U.builder, 4612, W.copy), true);
     if (HAS_ST) await INV('#461 the photo\'s name from the packet page is one Storage takes', pkGo(() => uploadBytes(ref(st.unauth, `live/sites/live461/punch-proof/${PK}/${W.line.photoId}`), Buffer.from('89504e470d0a1a0a', 'hex'), { contentType: 'image/jpeg' })), true);
+  }
+
+  /* ══════════ A2 (test sweep P4-158, P2-080): every save a homeowner's or a crew's phone makes, as the app makes it ══════════
+     A homeowner could never answer a question on a selection: the app stamped the save with updatedByUid, which clientSelOk
+     refuses, and the same save typed by hand above (F10) left that field out. Here nothing is typed: the real app is tapped as
+     a homeowner, then as a crew (scripts/lib/appRoleWrites.cjs), on records the builder saved last, and each save is sent in
+     order. The app and the rules can no longer drift apart on a save either of them makes. */
+  {
+    const fill = (x) => (x === 'SERVER_TS' ? serverTimestamp() : Array.isArray(x) ? x.map(fill) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, fill(v)])) : x);
+    const body = (x) => { const d = fill(x.data); for (const at of x.dels) { const k = at.split('.'), last = k.pop(); k.reduce((t, y) => (t[y] = t[y] || {}), d)[last] = deleteField(); } return d; };
+    let R = { seed: [], steps: [] }, err = null;
+    try { R = await roleWrites({ site: 'liveW', client: U.client, sub: U.sub, builder: U.builder }); } catch (e) { err = e; }
+    await INV('A2 the app was tapped as a homeowner and as a crew, and each tap saved something', err ? Promise.reject(err) : Promise.resolve(), true);
+    await testEnv.withSecurityRulesDisabled(async (ctx) => { for (const r of R.seed) await setDoc(doc(ctx.firestore(), r.path), r.data); });
+    for (const s of R.steps) {
+      const d = db[s.who], who = s.who === 'client' ? 'homeowner' : 'crew';
+      const put = (x) => (x.del ? deleteDoc(doc(d, x.path)) : setDoc(doc(d, x.path), body(x), x.merge ? { merge: true } : {}));
+      if (s.writes.some((x) => /\/selok\//.test(x.path))) {   /* an approval and its proof go together or not at all */
+        const b = writeBatch(d); s.writes.forEach((x) => b.set(doc(d, x.path), body(x), x.merge ? { merge: true } : {}));
+        await INV(`A2 ${who} ${s.name}: the app's own save - ALLOWED`, b.commit(), true);
+        continue;
+      }
+      for (const x of s.writes) await INV(`A2 ${who} ${s.name}: the app's own save of ${x.path.split('/')[2] || 'the house'} - ALLOWED`, put(x), true);
+    }
+    await INV('A2 the builder reads the homeowner\'s answers, and the builder\'s own line is as it was', getDoc(doc(db.builder, 'sites/liveW/sel/41')).then((s) => { const x = s.data().data;
+      if (!(x.spec.grout === 'Bone' && x.spec.pattern && x.specAnswers.cs_sealer1 && x.specAnswers.c1 && x.specCustom[2].value === 'Flexible, white')) throw new Error(JSON.stringify(x).slice(0, 300)); }), true);
   }
 
   /* ══════════ #494 (P1-2, audit 12/24/2026): a trade's next question never touches the builder's answers ══════════

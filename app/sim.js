@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.770.0 - A new account is set up on one page and always keeps its role';
+const SIM_VERSION='2.774.0 - Files over 25 MB are refused before adding';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -13690,10 +13690,9 @@ await (async function(){
   $("history.replaceState(null,'','/');true");reset();
   /* the worker */
   const SW=fs.readFileSync(path.join(__dirname,'sw.js'),'utf8');
-  const ci=SW.indexOf("addEventListener('notificationclick'"),ii=SW.indexOf('importScripts(');
-  t('C9 the worker handles the tap before the push library (so the library cannot open the plain app page first)',ci>0&&ii>0&&ci<ii&&/stopImmediatePropagation\(\)/.test(SW.slice(ci,ii)),ci+' '+ii);
+  t('C9 the worker alone handles the tap: no push library is in it to open the plain app page first',SW.split("addEventListener('notificationclick'").length===2&&!/importScripts\s*\(/.test(SW));
+  await require(path.join(__dirname,'swnotice.js')).noticeChecks((name,ok,detail)=>t('C9 '+name,ok,detail));
   t('C9 the worker reads the key from both kinds of notice and sends it to an open window or in a new window address',/FCM_MSG/.test(SW)&&/postMessage\(\{type:'plumb-notice-tap'/.test(SW)&&/openWindow\('\.\/\?'\+/.test(SW));
-  t('C9 notices the worker paints itself keep their key and house',(SW.match(/data:\{key:/g)||[]).length>=2);
   t('C9 the app listens for the worker message',/plumb-notice-tap/.test(SRC)&&/serviceWorker\.addEventListener\('message'/.test(SRC));
   t('C9 routing never throws',$("__thrown.length")===0||!/notice/i.test($("__thrown.join('|')")),$("__thrown.slice(-3).join('|')"));
 })();
@@ -14009,7 +14008,7 @@ await (async function(){
     const pg=await boot(local,{virtualConsole:vc,
       device:w=>{w.indexedDB={open(){throw new Error('no photo store in this check');}};   /* so the app finishes opening, as on a phone */
         Object.keys((from&&from.tab)||{}).forEach(k=>w.sessionStorage.setItem(k,from.tab[k]));if(o.address)w.history.replaceState(null,'',o.address);},
-      sw:w=>({controller:{},register:()=>Promise.resolve({addEventListener(){},update(){return Promise.resolve();}}),getRegistration:()=>Promise.resolve(null),
+      sw:w=>({controller:o.firstOpen?null:{},register:()=>Promise.resolve({addEventListener(){},update(){return Promise.resolve();}}),getRegistration:()=>Promise.resolve(null),
         addEventListener(type,fn){if(type==='controllerchange')w.__swChange=fn;}})});
     const $p=c=>pg.$eval(c);
     $p(`(function(){clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};
@@ -14094,6 +14093,14 @@ await (async function(){
       await wait(20);t('the booking was saved with that crew',A.$("P().bookings.some(function(b){return b.subName==='Oak Plumbing';})"),A.$('JSON.stringify(P().bookings)'));},{kept:"document.getElementById('bkSub').value==='Oak Plumbing'"}));
   job(()=>holds('Schedule a crew, a crew picked, looking at that crew on the Schedule','builder',async A=>{await crewOnly(A);A.$("openCalCrew('Oak Plumbing');true");},async A=>{A.$('closeCal();true');await wait(2200);
       t('back on the form, the update still waits',A.reloads()===0&&A.$("document.getElementById('bkSub').value")==='Oak Plumbing','reloads '+A.reloads());A.$('closeBk();true');}));
+  job(()=>holds('Schedule a crew, a crew picked, then another booking opened from the Schedule and closed','builder',async A=>{await crewOnly(A);A.$("openCalCrew('Oak Plumbing');true");},async A=>{A.$('openBk();true');await wait(20);A.$('closeBk();true');await wait(20);
+      t('the Schedule is still open and no booking waits behind it',A.$("document.getElementById('calview').classList.contains('show')&&!_bkCalPeek&&!appBusy()"));}));
+  /* the first open of a new install, never closed since: its page started with no worker */
+  job(async()=>{const A=await phone('builder',null,{firstOpen:true});A.$("openHouse('s9b');true");await wait(120);await A.update();const claimed=A.reloads();
+    A.$('openFieldNote();true');await wait(30);A.type('caption','Beam is cut short');await A.update();await wait(2150);const held=A.reloads(),words=A.$("document.getElementById('caption').value");
+    A.$('closeSheet();true');await wait(2300);const n=A.reloads(),l=A.left();A.close();
+    t('a new install that was never closed: the next version waits for the words being typed, then reloads once',claimed===0&&held===0&&words==='Beam is cut short'&&n===1,JSON.stringify({claimed,held,words,n}));
+    const B=await phone('builder',l);const w=B.js(WHERE);t('and opens the same house again',w.house==='s9b'&&w.active==='s9b',JSON.stringify(w));B.close();});
   job(()=>holds('Field Notes, only a room chip','builder',async A=>{A.$('openFieldNote();true');await wait(30);A.tap('#areaChips .chip[data-area="Kitchen"]');},async A=>A.tap('#sheetCancelBtn'),{kept:"!!document.querySelector('#areaChips .chip.on[data-area=\"Kitchen\"]')"}));
   job(()=>holds('Field Notes, only a label','builder',async A=>{A.$('openFieldNote();true');await wait(30);A.tap('#fieldKindChips .chip[data-k="leak"]');},async A=>A.tap('#sheetCancelBtn')));
   job(()=>holds('New entry, only Share with homeowner switched on','builder',async A=>{A.$('openSheet();true');await wait(30);A.tap('#shareToggle');},async A=>A.tap('#sheetCancelBtn')));
@@ -14499,6 +14506,102 @@ await (async function(){
   $(`(function(){var o=__f10;closeSpec();toast=o.toast;Object.assign(Sync,o.sync);if(o.fb)window.firebase=o.fb;else delete window.firebase;state.projects=state.projects.filter(x=>x.id!=='f10h');
     state.session=o.sess;state.activeId=o.ac;clientTab=o.tab;delete window.__f10;delete window.__f10P;return true;})()`);
   t('clean up: the test house is gone and sync is restored',$("state.projects.some(x=>x.id==='f10h')")===false);
+})();
+
+S('A2 homeowner answers reach the builder');
+await (async function(){
+  /* Test sweep P4-158 and P2-080: a homeowner tapped Submit answers, read "Answers submitted to your builder", then "Not saved". The
+     save carried updatedByUid, which the rules refuse from a homeowner on a selection, and the sim's fake server took it. The fake
+     now refuses it too (scripts/netfake.cjs), and this taps the real screen on a homeowner's phone, then reads a builder's phone.
+     Time is simulated (appclock). Every case catches its own error, so an older app fails checks, not the sim. */
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const SID='h1',T0=Date.parse('2031-03-02T12:00:00Z'),SENT='Answers submitted to your builder',NOTSAVED=/^Not saved/,WAITING=/^Saved offline\. Your answers go to your builder when you have signal\.$/;
+  const w=clock.boot({start:T0});await clock.run(w,1500);const $a=c=>w.$eval(c),run=ms=>clock.run(w,ms);
+  const J=c=>{const s=$a('JSON.stringify((function(){try{return '+c+';}catch(e){return {err:String(e&&e.message)};}})())');return s===undefined?null:JSON.parse(s);};
+  w.localStorage.setItem('plumb.mode','real');$a(NET);
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>w.__F.os!==undefined?w.__F.os:!!w.__F.net});
+  $a("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};true");
+  const P=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const HOME={key:'H',uid:'uH',sess:{role:'client',site:SID,name:'Ana Ruiz',auth:{uid:'uH'}}},DEAN={key:'B',uid:'uB',sess:{role:'builder',name:'Dean',owner:true,auth:{uid:'uB'}}};
+  /* the builder saved the selection last, which is when every answer was refused; the server lists a record's fields in its own order */
+  const seed=()=>$a(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.net=true;F.os=undefined;F.silent=false;F.held=[];F.hung=[];F.waitNet=[];F.lostAck=0;F.dup=0;F.refuse=null;
+    window.__sorted=function(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k];});return r;};
+    var mem={uB:'builder',uH:'client'};F.site('${SID}').doc={mode:'live',id:'${SID}',members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB',
+      meta:{id:'${SID}',name:'7 Cedar Ln',street:'7 Cedar Ln',nextId:10,t:1,phase:'framing',subs:[],stageDone:{},members:mem,memberInfo:{uB:{name:'Dean',rpRole:'owner'},uH:{name:'Ana Ruiz'}}}};
+    F.site('${SID}').colls.sel={30:{data:__sorted({id:30,item:'Hex floor',cat:'Tile',room:'Bath',status:'selected',approved:false,spec:{},specCustom:[{id:'cs_sealer1',label:'Sealer brand',who:'homeowner',required:true,value:''},{label:'Niche height',who:'homeowner',required:true,value:''},{id:'cs_thinset',label:'Thinset',who:'builder',required:true,value:'White'}]}),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};return true;})()`);
+  const open=async who=>{$a(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)});__toasts.length=0;if(typeof _ansOut==='object')Object.keys(_ansOut).forEach(function(k){clearTimeout(_ansOut[k].t);delete _ansOut[k];});true`);await run(3000);$a(`state.activeId='${SID}';Promise.resolve(Sync.pushAll()).catch(function(e){(window.__pushErrs=window.__pushErrs||[]).push(String(e&&e.message));});true`);await run(3000);};
+  const ALL={pattern:'Herringbone',grout:'Bone',c0:'Aqua Mix',c1:'48 in'};
+  /* the homeowner's own screen: type into the questions asked and tap Submit answers */
+  const answer=o=>$a(`(function(){clientTab='specs';renderClient();var o=${JSON.stringify(o)};__toasts.length=0;Object.keys(o).forEach(function(k){document.querySelector('#clBody input[data-sid="30"][data-key="'+k+'"]').value=o[k];});
+    document.querySelector('#cldec-30 .cl-submit').click();return true;})()`);
+  const srv=()=>J(`__F.site('${SID}').colls.sel['30'].data`),here=()=>J(`${P}.selections[0]`),toasts=()=>J('__toasts');
+  const has=(s,o)=>!!s&&Object.keys(o).every(k=>k==='c0'?(s.specAnswers||{}).cs_sealer1===o[k]:k==='c1'?specCAns(s)===o[k]:(s.spec||{})[k]===o[k]);
+  const specCAns=s=>{const i=(s.specCustom||[]).findIndex(c=>c.label==='Niche height'),c=(s.specCustom||[])[i]||{};return (s.specAnswers||{})[c.id||'c'+i];};
+  const clean=()=>J('__F.refusals.length')===0&&J('Sync.refusedCount()')===0&&J('Sync.unsentHouses()').length===0&&!toasts().some(x=>NOTSAVED.test(x));
+  const info=()=>JSON.stringify({srv:srv(),toasts:toasts(),refused:J('__F.refusals'),unsent:J('Sync.unsentHouses()'),notes:J(`(${P}.items||[]).map(function(i){return i.cap;})`)}).slice(0,900);
+  const back=async()=>{$a("__F.online();window.dispatchEvent(new Event('online'));true");await run(12000);};
+  const group=async(name,fn)=>{try{await fn();}catch(e){t('A2 '+name+': ran without an error',false,e&&(e.message+' '+String(e.stack).split('\n').slice(1,3).join(' ')));}};
+
+  await group('with signal',async()=>{
+    seed();await open(HOME);answer(ALL);
+    t('A2 with signal: nothing says submitted before the server has it',!has(srv(),ALL)&&!toasts().includes(SENT),info());
+    await run(4000);
+    t('A2 with signal: the answers are on the server, and no save was refused',has(srv(),ALL)&&clean(),info());
+    t('A2 with signal: the homeowner reads submitted once, and never Not saved or waiting',toasts().filter(x=>x===SENT).length===1&&!toasts().some(x=>WAITING.test(x)),info());
+    await run(20000);
+    t('A2 with signal: nothing more is said later, and the phone\'s own save coming back makes no note',toasts().filter(x=>x===SENT).length===1&&!toasts().some(x=>WAITING.test(x)||/Someone else/.test(x))&&J(`(${P}.items||[]).length`)===0,info());
+    await open(DEAN);
+    t('A2 with signal: the builder\'s phone shows every answer, and the builder\'s own line is as it was',has(here(),ALL)&&here().specCustom[2].value==='White'&&J(`specStatus(${P}.selections[0]).homeownerPending.length`)===0,JSON.stringify(here()));
+    await open(HOME);$a(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.sel['30']));d.data.spec.grout='';d.updatedAt=Date.now();d.updatedBy='dev_B';d.updatedByUid='uB';__F.put('${SID}','sel','30',d);return true;})()`);await run(3000);answer({grout:'Charcoal'});await run(4000);
+    t('A2 with signal: the builder clears one and asks again, and the new answer arrives too',srv().spec.grout==='Charcoal'&&clean(),info());});
+
+  await group('no signal',async()=>{
+    seed();await open(HOME);$a('__F.offline();true');answer(ALL);await run(8000);
+    t('A2 no signal: it says the answers are waiting to send, never submitted',toasts().some(x=>WAITING.test(x))&&!toasts().includes(SENT)&&!has(srv(),ALL),info());
+    await back();
+    t('A2 no signal: with signal again they go up by themselves, and only then it says submitted',has(srv(),ALL)&&toasts().filter(x=>x===SENT).length===1&&clean(),info());
+    seed();await open(HOME);$a('__F.offline();true');answer(ALL);await run(2000);$a('__F.park();__F.net=true;true');await open(HOME);await run(9000);
+    t('A2 no signal: the app closed and opened again with signal, and they still arrive',has(srv(),ALL)&&clean(),info());});
+
+  await group('one bar',async()=>{
+    seed();await open(HOME);$a('__F.silent=true;true');answer(ALL);await run(9000);
+    t('A2 one bar: with no word from the server it says waiting to send, never submitted',toasts().some(x=>WAITING.test(x))&&!toasts().includes(SENT),info());
+    await run(20000);await back();
+    t('A2 one bar: the answers arrive when the signal is back, and then it says submitted',has(srv(),ALL)&&toasts().filter(x=>x===SENT).length===1&&clean(),info());
+    seed();await open(HOME);$a('__F.lostAck=1;true');answer(ALL);await run(12000);
+    t('A2 one bar: a save whose answer was lost is not called waiting once the server has it',has(srv(),ALL)&&clean()&&!toasts().some(x=>WAITING.test(x)),info());});
+
+  await group('refused',async()=>{
+    seed();await open(HOME);$a("__F.refuse=function(p){return /\\/sel\\//.test(p)?'permission-denied':null;};true");answer(ALL);await run(12000);
+    t('A2 refused: it says Not saved, and never submitted or waiting',toasts().some(x=>NOTSAVED.test(x))&&!toasts().includes(SENT)&&!toasts().some(x=>WAITING.test(x)),info());
+    /* the phones already out there: answers refused before this update are still on the phone, unsent */
+    $a('__F.refuse=null;true');await open(HOME);await run(9000);
+    t('A2 stuck from before: the next open sends them, with no tap',has(srv(),ALL)&&clean(),info());});
+
+  await group('the builder changed it meanwhile',async()=>{
+    const edit=body=>$a(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.sel['30']));(function(s){${body}})(d.data);d.data=__sorted(d.data);d.updatedAt=Date.now();d.updatedBy='dev_B';d.updatedByUid='uB';__F.put('${SID}','sel','30',d);return true;})()`);
+    seed();await open(HOME);$a('__F.offline();true');answer(ALL);await run(2000);
+    /* the builder saves the spec: the line with no id gets one, and a new question goes in above the others */
+    edit("s.note='Ships Friday';s.specCustom[1].id='cs_niche01';s.specCustom.unshift({id:'cs_new0001',label:'Bench depth',who:'homeowner',required:true,value:''});");
+    await back();
+    t('A2 both changed it: the builder\'s change and every answer are on the server, each on its own question',has(srv(),ALL)&&srv().note==='Ships Friday'&&srv().specCustom.length===4&&!(srv().specAnswers||{}).cs_new0001&&clean(),info());
+    t('A2 both changed it: no needless note is made',J(`(${P}.items||[]).length`)===0&&!toasts().some(x=>/Someone else/.test(x)),info());
+    seed();await open(HOME);$a('__F.offline();true');answer(ALL);await run(2000);edit("s.spec.grout='Builder picked Snow';");await back();
+    const notes=J(`(${P}.items||[]).map(function(i){return i.cap;})`);
+    t('A2 both answered one question: the builder\'s words stay, the other answers arrive, and the homeowner\'s is kept in a note',srv().spec.grout==='Builder picked Snow'&&has(srv(),{pattern:'Herringbone',c0:'Aqua Mix',c1:'48 in'})&&notes.length===1&&/Grout color: Bone/.test(notes[0])&&!/Herringbone/.test(notes[0]),info());});
+
+  await group('one browser, two accounts',async()=>{
+    seed();await open(HOME);answer(ALL);await run(4000);const d=J(`__F.site('${SID}').colls.sel['30']`);
+    const mine=(uid)=>$a(`(function(){var k=Sync.uid,s=state.session;Sync.uid='${uid}';state.session={role:'builder',auth:{uid:'${uid}'}};try{return Sync._mine(${JSON.stringify(d)});}finally{Sync.uid=k;state.session=s;}})()`);
+    t('A2 one browser: the homeowner\'s save is the homeowner\'s, never the builder\'s who signs in there next',has(d.data,ALL)&&mine('uH')===true&&mine('uB')===false,JSON.stringify([d.updatedBy,d.updatedByUid]));});
+
+  await group('a house with no selection notes',async()=>{
+    seed();await open(HOME);
+    /* the app closed and opened again: load() reads the saved copy and fills in what the house record never had */
+    $a("(function(){__F.park();localStorage.setItem(storeKey(),__F.phones.H.state);load();__F.phones.H.state=JSON.stringify(state);return true;})()");
+    await open(HOME);answer(ALL);await run(12000);
+    t('A2 no selection notes: after a reload the answers are on the server, and no save was refused',J(`${P}.selNotes`)===''&&J(`'selNotes' in __F.site('${SID}').doc.meta`)===false&&has(srv(),ALL)&&clean()&&toasts().filter(x=>x===SENT).length===1,info());});
+  w.close();
 })();
 
 S('Punch list 1 (#456)');
@@ -16568,6 +16671,79 @@ await (async function(){
   w.close();
 })();
 
+/* ── a daily log keeps its photo and its words (P4-136, test sweep 12/30) ──
+   The Daily log sheet took a photo, showed it, said "Daily log saved" and threw the photo away. And a closed sheet emptied its
+   box 350 ms later even when it was open again, so the words of the day vanished and Save wrote "Site visit logged." over them. */
+S('a daily log keeps its photo and its words');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const J=x=>JSON.parse($('JSON.stringify('+x+')'));
+  const el=id=>w.document.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const AT=Date.now();
+  const logOf=d=>J('(P().logs||[]).find(function(l){return l.date==='+JSON.stringify(d)+';})||null');
+  const withPhoto=id=>J('P().items.filter(function(i){return i.photoId==='+JSON.stringify(id)+';})');
+  const pic=id=>$('photoURLs['+JSON.stringify(id)+']='+JSON.stringify('blob:https://sim.test/'+id)+';pendingPhotoId='+JSON.stringify(id)+';true');
+  const shown=()=>{const e=el('logPhotos');return e&&!e.hidden?[...e.querySelectorAll('img')].map(i=>i.getAttribute('src').split('/').pop()).join():'';};
+  const openDay=d=>$('openSheet(true'+(d?','+JSON.stringify(d):'')+');true');
+  const save=async()=>{el('toast').textContent='';el('saveBtn').click();await wait(420);};
+  const sent=id=>J("diffSiteOps({meta:'',colls:{}},P())").find(o=>o.sub==='items'&&o.data&&o.data.photoId===id)||null;
+  $("state.session={role:'builder',name:'You'};state.projects=[{id:'lgH',name:'Log House',street:'4 Log Rd',stageDone:{},members:{},items:[],logs:[],bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:50}];state.activeId='lgH';true");
+  const TODAY=$('todayStr()'),EARLIER=$('dateStrFrom(Date.now()-3*864e5)');
+
+  /* the photo is kept: on the entry, under Photos, and on its way to the server */
+  openDay();el('caption').value='Framers set the back wall.';pic('phLog1');await save();
+  t('saving says so and the words are kept',el('toast').textContent==='Daily log saved'&&(logOf(TODAY)||{}).text==='Framers set the back wall.',JSON.stringify(logOf(TODAY)));
+  const one=withPhoto('phLog1');
+  t('the photo is saved on the house, once, tied to that day',one.length===1&&one[0].logDate===TODAY&&one[0].t>=AT,JSON.stringify(one));
+  t('the photo goes to the server with the house, for the team only',!!sent('phLog1')&&JSON.stringify(sent('phLog1').data.see)==='[]',JSON.stringify(sent('phLog1')));
+  $('renderPhotos();renderLogBoard();true');
+  t('the photo is under Photos',el('photoGroups').innerHTML.includes('phLog1'));
+  t('the photo is with the day on the Daily log',el('logToday').innerHTML.includes('phLog1'));
+  openDay();
+  t('the entry opened again shows its photo and its words',shown()==='phLog1'&&el('caption').value==='Framers set the back wall.',shown()+' '+el('caption').value);
+  pic('phLog2');await save();
+  t('a second photo joins the first and the words stay',withPhoto('phLog1').length===1&&withPhoto('phLog2').length===1&&logOf(TODAY).text==='Framers set the back wall.');
+  openDay();t('the entry shows both photos',shown().split(',').sort().join()==='phLog1,phLog2',shown());
+  {const n=$('P().items.length');el('caption').value='Framers set the back wall. Truss truck at 2.';await save();
+    t('saving only new words adds no photo',$('P().items.length')===n&&logOf(TODAY).text==='Framers set the back wall. Truss truck at 2.');}
+  openDay();pic('phLogGone');$('closeSheet()');await wait(420);
+  t('Cancel keeps nothing: a photo that was not saved is not on the house',withPhoto('phLogGone').length===0);
+
+  /* the homeowner switch on the day covers the photos of the day, both ways */
+  const shares=()=>J("P().items.filter(function(i){return i.logDate==="+JSON.stringify(TODAY)+";}).map(function(i){return !!i.share;})").join();
+  openDay();el('shareToggle').click();await save();
+  t('a day shared with the homeowner shares its photos',shares()==='true,true',shares());
+  openDay();el('shareToggle').click();await save();
+  t('a day taken back takes its photos back, and each photo keeps the change in its history',shares()==='false,false'&&withPhoto('phLog1').every(i=>(i.edits||[]).length===2),shares());
+
+  /* a photo added to an earlier day belongs to that day */
+  $('Data.saveLog('+JSON.stringify(EARLIER)+",'Footings poured',false);true");
+  openDay(EARLIER);pic('phLog3');await save();
+  const days=J('logBoardDays(P(),false)');
+  t('a photo added to an earlier day is listed on that day, and says when it was really added',((days[EARLIER]||{}).notes||[]).some(i=>i.photoId==='phLog3')&&!days[TODAY].notes.some(i=>i.photoId==='phLog3')&&(withPhoto('phLog3')[0]||{t:0}).t>=AT);
+  openDay();t('today does not show the earlier photo',!shown().includes('phLog3')&&shown()!=='',shown());$('closeSheet()');await wait(420);
+  $('openFieldNote()');t('Field Notes never shows the photos of the day',shown()==='');$('closeSheet()');await wait(420);
+
+  /* opened again before the closed sheet has emptied itself */
+  const words=logOf(TODAY).text;
+  openDay();$('closeSheet()');openDay();await wait(420);
+  t('a day opened again right away keeps its words',el('caption').value===words,el('caption').value);
+  await save();
+  t('and Save does not write over them',logOf(TODAY).text===words,logOf(TODAY).text);
+  openDay();pic('phLogLeft');$('closeSheet()');openDay();
+  t('a photo left behind by Cancel is not carried into the next sheet',$('pendingPhotoId')===null&&!el('drop').querySelector('img'));
+  $('closeSheet()');$("openFieldNote();pickFieldKind('leak')");el('caption').value='Drip at the valve';await wait(420);
+  t('Field Notes opened right after keeps its label and its words',el('caption').value==='Drip at the valve'&&$('_fieldNote')===true&&$('_fieldKind')==='leak',el('caption').value+' '+$('_fieldNote')+' '+$('_fieldKind'));
+  $('closeSheet()');$('openSheet(false)');
+  t('and New entry right after Field Notes is a New entry',$('_fieldNote')===false&&el('caption').value===''&&el('sheetTitle').textContent==='New entry',$('_fieldNote')+' '+el('sheetTitle').textContent);
+  $('closeSheet()');await wait(420);
+  t('a closed sheet still empties itself',el('caption').value===''&&$('pendingPhotoId')===null);
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
 /* ════ #679 · THE HOME SCREEN SHEET WAITS ITS TURN ════ */
 await (async function(){
   S('home screen ask');
@@ -17425,6 +17601,44 @@ await (async function(){
   w.$eval("copyTextNow=function(){return Promise.resolve();};localStorage.setItem('plumbPendingInvite','PB-ABCDEF');invBarCopy();true");
   await new Promise(r=>setTimeout(r,100));
   t('#691 the code-copied line says where too',by('toast').textContent.indexOf('tap More, then I have an invite code')>=0,by('toast').textContent);
+  w.close();
+})();
+
+/* ── a file over the limit is refused before anything says uploaded (P3-125, test sweep 12/30) ──
+   The server takes files under 25 MB (storage.rules). The app never looked at the size: a 26 MB plan said "Document uploaded", the
+   row read Uploaded for the crew too, and the file never reached the server. */
+S('a file over 25 MB is refused');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const el=id=>w.document.getElementById(id);
+  const MB=1048576,WORDS='That file is over 25 MB. Save a smaller copy, then add that one.';
+  $("state.session={role:'builder',name:'You'};state.projects=[{id:'bfH',name:'Big File House',street:'25 Limit Rd',stageDone:{},members:{},items:[],logs:[],bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:50}];state.activeId='bfH';window.__kept=[];window.__up=[];idbPutDoc=async function(k,b){window.__kept.push(k);};CloudFiles.queue=function(k,s,id){window.__up.push(id);};true");
+  const pick=(name,type,size)=>{const f={name,type,size};Object.defineProperty(el('docFile'),'files',{value:f.name?[f]:[],configurable:true});el('docFile').dispatchEvent(new w.Event('change',{bubbles:true}));};
+  const form=()=>{$('openAddDoc()');el('docType').value='Approved Building Plans';$('docSaveSync()');el('toast').textContent='';};
+  const warned=()=>{const e=el('docFileBig');return !!e&&!e.classList.contains('hide')?e.textContent.trim():'';};
+  const docs=()=>$('(P().docs||[]).length'),kept=()=>$('window.__kept.length')+$('window.__up.length');
+
+  form();pick('plans.pdf','application/pdf',26*MB);
+  t('the form says so as soon as the file is picked',warned()===WORDS,warned());
+  await $('saveDoc()');
+  t('Add document refuses it in the same plain words',el('toast').textContent===WORDS,el('toast').textContent);
+  t('nothing is added, kept or sent, and the form stays open',docs()===0&&kept()===0&&el('docScrim').classList.contains('show'),docs()+' '+kept());
+  pick('photo.jpg','image/jpeg',40*MB);await $('saveDoc()');
+  t('a photo or scan over the limit is refused the same way',el('toast').textContent===WORDS&&docs()===0);
+  pick('plans.pdf','application/pdf',25*MB);await $('saveDoc()');
+  t('exactly 25 MB is refused too, because the server refuses it',el('toast').textContent===WORDS&&docs()===0);
+  pick('plans-small.pdf','application/pdf',25*MB-1);
+  t('picking a smaller copy clears the message',warned()==='',warned());
+  await $('saveDoc()');
+  t('and the smaller copy is added',el('toast').textContent==='Document uploaded'&&docs()===1&&kept()===2,el('toast').textContent+' '+docs()+' '+kept());
+  form();t('the next document starts with no message',warned()==='');
+  pick('tool.exe','application/x-msdownload',26*MB);await $('saveDoc()');
+  t('a file of the wrong kind still says which kinds work',el('toast').textContent===$('DOC_TYPE_NO'),el('toast').textContent);
+  pick('','',0);el('toast').textContent='';await $('saveDoc()');
+  t('a document with no file is still added',el('toast').textContent==='Document added'&&docs()===2,el('toast').textContent);
+  /* scripts/harness-tests/fileLimit.test.js holds this limit and the one in storage.rules together */
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
   w.close();
 })();
 
