@@ -174,8 +174,9 @@ function permitStatusFor(i,n,r){const phase=n>1?i/(n-1):0;if(r>=phase+0.15)retur
 function normalizePermits(p){if(p.permits)p.permits=p.permits.filter(pm=>!LEGACY_INSP_PERMITS.has(pm.name));if(p._permitsSeeded)return;const SS=stagesFor(p);const done=SS.filter(s=>p.stageDone&&p.stageDone[s.id]).length;const r=done/SS.length;const ex={};(p.permits||[]).forEach(pm=>{ex[pm.name]=pm.status;});p.permits=DEFAULT_PERMITS.map((name,i)=>({name,status:ex[name]||(done===0?'Not started':permitStatusFor(i,DEFAULT_PERMITS.length,r))}));p._permitsSeeded=true;}
 /* #528 (P1-2): the starting permits and inspections of a house. The builder fills them in: when the house is made
    (Data.addProject), and on opening the app for a house from before that (load()). A crew's or homeowner's phone never does,
-   and never sends them (HOUSE_FILLED, metaKeyOurs): the rules refuse them there, and that showed a false Not saved. */
-const HOUSE_FILLED=['permits','_permitsSeeded','inspections'];
+   and never sends them (HOUSE_FILLED, metaKeyOurs): the rules refuse them there, and that showed a false Not saved.
+   selNotes is the same: load() fills it in blank on every phone. */
+const HOUSE_FILLED=['permits','_permitsSeeded','inspections','selNotes'];
 function houseFill(p){normalizePermits(p);normalizeInspections(p);}
 const SW={oak:'#C7A878,#9A7544',slate:'#8C9AA6,#5E6B78',dove:'#E4DFD5,#C9C2B4',clay:'#C08068,#9A5A44',sage:'#9AA47E,#717C55',dark:'#54504A,#33302B'};
 
@@ -14898,10 +14899,10 @@ function clientSaveSpec(id){const p=clientProj();const s=(p.selections||[]).find
 /* A2: what a homeowner is told about the answers they just gave. "Submitted" is said only once the server has them (ansWent, from
    the save itself). With no signal, or no word from the server in ANS_WAIT_MS, they read that the answers are waiting; they stay
    on the phone, go up by themselves, and "submitted" shows then. A refused save says Not saved (Sync._pushOne). Practice houses
-   never leave the phone, so they say submitted at once. ANS_SENDING and ANS_WAITING: proposed words, for Agency. */
+   never leave the phone, so they say submitted at once. ANS_SENDING: proposed words, for Agency. ANS_WAITING: Agency's words. */
 const ANS_SENT='Answers submitted to your builder';
 const ANS_SENDING='Sending your answers\u2026';
-const ANS_WAITING='Answers waiting to send. They go to your builder when you have signal.';
+const ANS_WAITING='Saved offline. Your answers go to your builder when you have signal.';
 const ANS_WAIT_MS=5000;
 const _ansOut={};
 function ansUnsent(p,id){const s=(p.selections||[]).find(x=>String(x.id)===String(id));

@@ -14515,7 +14515,7 @@ await (async function(){
      now refuses it too (scripts/netfake.cjs), and this taps the real screen on a homeowner's phone, then reads a builder's phone.
      Time is simulated (appclock). Every case catches its own error, so an older app fails checks, not the sim. */
   const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
-  const SID='h1',T0=Date.parse('2031-03-02T12:00:00Z'),SENT='Answers submitted to your builder',NOTSAVED=/^Not saved/,WAITING=/waiting to send/i;
+  const SID='h1',T0=Date.parse('2031-03-02T12:00:00Z'),SENT='Answers submitted to your builder',NOTSAVED=/^Not saved/,WAITING=/^Saved offline\. Your answers go to your builder when you have signal\.$/;
   const w=clock.boot({start:T0});await clock.run(w,1500);const $a=c=>w.$eval(c),run=ms=>clock.run(w,ms);
   const J=c=>{const s=$a('JSON.stringify((function(){try{return '+c+';}catch(e){return {err:String(e&&e.message)};}})())');return s===undefined?null:JSON.parse(s);};
   w.localStorage.setItem('plumb.mode','real');$a(NET);
@@ -14594,6 +14594,13 @@ await (async function(){
     seed();await open(HOME);answer(ALL);await run(4000);const d=J(`__F.site('${SID}').colls.sel['30']`);
     const mine=(uid)=>$a(`(function(){var k=Sync.uid,s=state.session;Sync.uid='${uid}';state.session={role:'builder',auth:{uid:'${uid}'}};try{return Sync._mine(${JSON.stringify(d)});}finally{Sync.uid=k;state.session=s;}})()`);
     t('A2 one browser: the homeowner\'s save is the homeowner\'s, never the builder\'s who signs in there next',has(d.data,ALL)&&mine('uH')===true&&mine('uB')===false,JSON.stringify([d.updatedBy,d.updatedByUid]));});
+
+  await group('a house with no selection notes',async()=>{
+    seed();await open(HOME);
+    /* the app closed and opened again: load() reads the saved copy and fills in what the house record never had */
+    $a("(function(){__F.park();localStorage.setItem(storeKey(),__F.phones.H.state);load();__F.phones.H.state=JSON.stringify(state);return true;})()");
+    await open(HOME);answer(ALL);await run(12000);
+    t('A2 no selection notes: after a reload the answers are on the server, and no save was refused',J(`${P}.selNotes`)===''&&J(`'selNotes' in __F.site('${SID}').doc.meta`)===false&&has(srv(),ALL)&&clean()&&toasts().filter(x=>x===SENT).length===1,info());});
   w.close();
 })();
 
