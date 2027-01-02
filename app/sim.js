@@ -8796,7 +8796,7 @@ await (async function(){
   t('#5 files go to live/sites/<house>/docs-<audience>/<id>; old files keep the shared docs folder',f5.path==='live/sites/b3/docs-subs/doc_x'&&f5.dp==='live/sites/b3/docs/docT1 live/sites/b3/docs-all/docA1',f5.path+' '+f5.dp);
   t('#7 every upload names its uploader (the rules let only them replace or delete it)',f5.meta.customMetadata.uploader==='uB'&&f5.meta.contentType==='application/pdf',JSON.stringify(f5.meta));
   t('#5 a record never carries a storage download link; an outside link stays',!('fileUrl' in f5.row[0])&&f5.row[0].aud==='subs'&&f5.row[1].fileUrl==='https://example.com/b.pdf',JSON.stringify(f5.row));
-  t('#5 no download link is written onto a record any more (photos and documents fetch one when shown)',SRC.indexOf('e.url=await ref.getDownloadURL()')<0&&SRC.indexOf('it.photoUrl=e.url')<0&&SRC.indexOf('d.fileUrl=e.url')<0&&$2("String(backfillPhotos)").indexOf("FileURL.get(photoPath(p.id,it))")>=0&&$2("String(photoPath)").indexOf("'live/sites/'")>=0&&$2("String(docFileUrl)").indexOf('FileURL.get(docPath(')>=0);
+  t('#5 no download link is written onto a record any more (photos and documents fetch one when shown)',SRC.indexOf('e.url=await ref.getDownloadURL()')<0&&SRC.indexOf('it.photoUrl=e.url')<0&&SRC.indexOf('d.fileUrl=e.url')<0&&$2("String(photoFetch)").indexOf("FileURL.get(photoPath(p.id,it))")>=0&&$2("String(photoPath)").indexOf("'live/sites/'")>=0&&$2("String(docFileUrl)").indexOf('FileURL.get(docPath(')>=0);
   /* #282 (Field Notes C2, security F2): a team-only photo is kept where only builders can open it (photos-team), the way
      #5 split documents by audience. A shared photo keeps the photos folder, which crews and homeowners open by name and
      can no longer list. The photo follows its note: sharing moves it out, making it team-only again moves it back.
@@ -8814,7 +8814,7 @@ await (async function(){
       r.st2=CloudFiles._stamp({kind:'photos',id:'ph282a',done:1});r.aud2=it.photoAud;r.q1b=push(it);
       it.share=false;r.q2=push(it);
       var old={id:'n282o',cap:'Old photo',area:'Whole House',crew:'',photoId:'ph282o',share:false,t:1,by:'Dean Walsh'};p.items.unshift(old);r.q3=push(old);
-      r.bf=String(backfillPhotos).indexOf('FileURL.get(photoPath(')>=0;
+      r.bf=String(photoFetch).indexOf('FileURL.get(photoPath(')>=0&&String(backfillPhotos).indexOf('photoFetch(')>=0;
       r.pp=String(processPhoto).indexOf('CloudFiles.queue(photoKindFor(')>=0;
       r.hook=String(Sync._pushOne).indexOf('this._photoFollow(p,ops)')>=0;
     }catch(e){r.err=String(e&&e.message);}
@@ -17643,6 +17643,109 @@ await (async function(){
   t('Cancel on the last photo says it was left',said()==='1 photo left unfiled',said());
   $('openSheet(true)');save('Poured the garage slab');await wait(420);
   t('a save after that says nothing about photos',said()==='1 photo left unfiled',said());
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
+/* ── the photo of a note is never replaced by mistake (P6-039, full test 1/1) ──
+   A note opened before its photo was on the phone said Add a photo, and went on saying it after the photo had come. A photo added
+   there took the place of the real one on the server. The same sheet put a photo that was slow to read on the note opened next, and
+   dropped the photo of whoever was second when two people each added one. */
+S('the photo of a note is never replaced by mistake');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const J=x=>JSON.parse($('JSON.stringify('+x+')'));
+  const el=id=>w.document.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const until=async(f,ms)=>{for(let k=0;k<(ms||1500)/20;k++){if(f())return true;await wait(20);}return !!f();};
+  const WAY='1 photo on the way';
+  /* a server and a photo store this test can open and shut. window.__n: files is what the server has, here what this phone has */
+  $(`window.__n={files:{},here:{},asked:[],stall:{},net:true,store:true,read:0};
+    idbGet=async function(k){if(!__n.store)throw idbDown();return __n.here[k];};idbPut=async function(k,b){__n.here[k]=b;};
+    accountExpected=function(){return true;};liveFiles=function(p){return !p.sample;};CloudFiles.onServer=function(){};
+    Object.defineProperty(navigator,'onLine',{configurable:true,get:function(){return __n.net;}});
+    firebase=Object.assign(window.firebase||{},{storage:function(){return {ref:function(path){return {getDownloadURL:async function(){const id=path.split('/').pop();__n.asked.push(id);
+      if(!__n.net)throw Object.assign(new Error('offline'),{code:'storage/retry-limit-exceeded'});
+      if(!__n.files[id])throw Object.assign(new Error('none'),{code:'storage/object-not-found'});return 'https://files.test/'+id;}};}};}});
+    fetch=async function(u){const id=String(u).split('/').pop();while(__n.stall[id])await new Promise(function(r){setTimeout(r,10);});return {ok:true,blob:async function(){return new Blob([id],{type:'image/jpeg'});}};};
+    URL.createObjectURL=function(){return 'blob:https://sim.test/'+(++window.__blob);};window.__blob=0;
+    processPhoto=async function(f){await new Promise(function(r){setTimeout(r,__n.read);});if(/bad/.test(f.name))throw new Error('not a photo');photoURLs[f.name]='blob:https://sim.test/'+f.name;return f.name;};
+    window.__said=[];toast=(function(o){return function(m){window.__said.push(String(m));return o(m);};})(toast);true`);
+  const DAY=864e5,NOW=Date.now();
+  const note=(id,ph,more)=>Object.assign({id,cap:'Note '+id,area:'Whole House',crew:'',issue:false,photoId:ph||null,photoAud:'team',sw:'dove',t:NOW-6e4,day:0,share:false},more||{});
+  const house=(items,more)=>$("(function(){clearTimeout(_bf.timer);_bf.timer=null;Object.keys(photoURLs).forEach(function(k){delete photoURLs[k];});FileURL._c={};FileURL._miss={};__n.here={};state.session={role:'builder',name:'You',auth:{uid:'uPH'}};state.projects=["
+    +JSON.stringify(Object.assign({id:'phH',name:'Photo House',street:'9 Photo Rd',stageDone:{},members:{},items,logs:[],bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:500},more||{}))+"];state.activeId='phH';__said=[];__n.asked=[];return true;})()");
+  const open=id=>$('openRecord('+id+');true'),close=()=>$('closeRecord();true');
+  const says=()=>el('recThumb').textContent.replace(/\s+/g,' ').trim(),img=()=>!!el('recThumb').querySelector('img'),taps=()=>el('recThumb').querySelectorAll('button').length;
+  const phOf=id=>$('(P().items.find(function(i){return i.id==='+id+';})||{}).photoId');
+  const pick=name=>$("onRecPhoto({target:{files:[{name:"+JSON.stringify(name)+"}]}});true");
+  const save=()=>$('saveRecord();true');
+
+  /* slow photos */
+  $("__n.files={phA:1,phB:1};__n.stall={phA:1};true");house([note(1,'phA'),note(2,'phB'),note(3,null)]);open(1);
+  t('a note whose photo is not on this phone says it is on the way',says()===WAY&&!img(),says());
+  t('and has nothing to tap that puts another photo in its place',taps()===0,el('recThumb').innerHTML.slice(0,160));
+  el('recNote').value='Half typed';$("__n.stall={};true");
+  t('the photo shows in the open note when it comes',await until(img),says());
+  t('Replace photo is there once the photo can be seen',says()==='Replace photo',says());
+  t('what was being typed is still there',el('recNote').value==='Half typed');
+  save();t('saving the words keeps the photo',phOf(1)==='phA'&&$('P().items[0].cap')==='Half typed',phOf(1));
+  open(3);t('a note with no photo says Add a photo',says()==='Add a photo'&&taps()===1,says());
+  pick('phMine');await until(img);save();t('and the one added is saved',phOf(3)==='phMine',phOf(3));
+
+  /* no signal, then a signal. Nothing is asked for while the phone has none. */
+  $("__n.net=false;true");house([note(1,'phA')]);open(1);await wait(60);
+  t('with no signal the note says the same, and asks for nothing',says()===WAY&&taps()===0&&J('__n.asked').length===0,says()+' '+J('__n.asked'));
+  $("__n.net=true;true");t('the photo comes by itself once there is a signal',await until(img,6500),says());close();
+  const quiet=J('__n.asked').length;await wait(5300);t('a closed note asks for nothing more',J('__n.asked').length===quiet,J('__n.asked').join());
+
+  /* a big house: 40 photos a pass, and this one is last in line */
+  $("for(let i=0;i<90;i++)__n.files['phQ'+i]=1;__n.stall={phQ0:1};true");house(Array.from({length:90},(x,i)=>note(i+1,'phQ'+i)));
+  $('backfillPhotos();true');await wait(20);open(90);
+  t('the photo of the open note does not wait for the rest of the house',await until(img,800)&&J('__n.asked').length<5,says()+' '+J('__n.asked').length);close();
+  $("__n.stall={};true");await until(()=>$('Object.keys(photoURLs).length')>=41,2500);
+  t('no photo is fetched twice',J('__n.asked').length===new Set(J('__n.asked')).size,J('__n.asked').length);
+
+  /* the photo is in this phone's own store, which opened late */
+  house([note(1,'phOwn')]);$("__n.here={phOwn:new Blob(['x'])};__n.store=false;true");open(1);await wait(40);
+  t('while the photo store of the phone is not open yet it says on the way',says()===WAY&&taps()===0,says());
+  $("__n.store=true;hydratePhotos();true");t('and shows the photo once it is read',await until(img,800)&&J('__n.asked').length===0,says());close();
+
+  /* a photo that never went up */
+  house([note(1,'phLost'),note(2,'phLost',{t:NOW-3*DAY}),note(3,'phLost',{t:NOW-3*DAY,edits:[{t:NOW-6e4,by:'Pat',changes:['Photo'],snap:{cap:'x',photoId:null}}]})]);
+  open(1);await wait(60);t('a photo the server does not have yet may still be going up, so nothing replaces it',says()===WAY&&taps()===0,says());close();
+  open(3);await wait(60);t('nor one somebody put there in the last day',says()===WAY&&taps()===0,says());close();
+  open(2);t('one the server still does not have days later can be replaced, by name',await until(()=>taps()===1)&&says()===WAY+'Replace photo',says());close();
+
+  /* an example house has no server: a photo that is gone is gone */
+  house([note(1,'phEx')],{sample:true});open(1);t('in the example a photo that is not on the phone says Add a photo',await until(()=>says()==='Add a photo'),says());close();
+
+  /* an older version of the note, with the photo it had then */
+  $("__n.files={phOld:1,phNew:1};true");house([note(1,'phNew',{edits:[{t:NOW-9e4,by:'Pat',changes:['Photo'],snap:{cap:'Then',area:'Whole House',crew:'',issue:false,share:false,photoId:'phOld'}}]})]);
+  open(1);await until(img);$('loadRecVersion(0);true');t('an older version shows its own photo the same way',says()===WAY&&taps()===0&&await until(img),says());save();t('and Save puts that photo back',phOf(1)==='phOld',phOf(1));
+
+  /* two people each add one to a note that had none */
+  house([note(1,null)]);open(1);$("P().items[0].photoId='phTheirs';P().items[0].photoAud='team';true");pick('phMine2');await until(img);save();
+  const kept=J('P().items').filter(i=>i.photoId==='phMine2');
+  t('the photo that was saved first stays on the note',phOf(1)==='phTheirs',phOf(1));
+  t('and the second one is kept in Field Notes, and the person is told',kept.length===1&&/^Your version: /.test(kept[0].cap)&&J('__said').includes($('KEPT_NOTE')),JSON.stringify(kept)+J('__said').slice(-2));
+
+  /* a photo that is slow to read */
+  $('__n.read=250;true');house([note(1,null),note(2,'phReal'),note(3,null)]);$("photoURLs.phReal='blob:https://sim.test/real';true");
+  open(1);pick('phSlow');close();open(2);await wait(330);save();
+  t('a photo picked on one note never lands on the note opened next',phOf(2)==='phReal'&&!phOf(1),phOf(2)+' '+phOf(1));
+  open(3);pick('phSlow2');save();t('Save waits for a photo that is still being read',el('recScrim').classList.contains('show')&&J('__said').slice(-1)[0]==='Saving photo\u2026',J('__said').slice(-2).join());
+  save();await wait(330);t('and then saves it, once, and closes',phOf(3)==='phSlow2'&&!el('recScrim').classList.contains('show')&&J('P().items[2].edits').length===1,phOf(3));
+  open(1);pick('bad');save();await wait(330);t('a photo that cannot be read says so, and the note stays open',el('recScrim').classList.contains('show')&&J('__said').slice(-1)[0]==='Could not read that photo'&&!phOf(1),J('__said').slice(-2).join());close();
+  $('__n.read=0;true');
+
+  /* where a photo is only looked at, the same words */
+  $("__n.files={phL:1};__n.stall={phL:1};true");house([note(1,'phL',{logDate:$('todayStr()')})],{logs:[{date:$('todayStr()'),text:'Framing',t:NOW}]});
+  $('openLightbox(1);true');t('a photo opened full screen before it is here says so',el('lbMeta').textContent.startsWith(WAY),el('lbMeta').textContent);
+  $("__n.stall={};true");t('and shows when it comes',await until(()=>/^blob:/.test(el('lbImg').getAttribute('src')||''),900)&&!el('lbMeta').textContent.includes(WAY),el('lbMeta').textContent);$('closeLightbox();true');
+  $("__n.stall={phL:1};delete __n.here.phL;delete photoURLs.phL;openSheet(true);true");t('a day in the Daily log counts a photo on the way, with no empty square',el('logPhotos').textContent===WAY&&!el('logPhotos').querySelector('button'),el('logPhotos').innerHTML);
+  $("closeSheet();__n.stall={};clearTimeout(_bf.timer);_bf.timer=null;true");await wait(420);
   t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
   w.close();
 })();

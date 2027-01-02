@@ -107,6 +107,7 @@ const PLAN = {
     'C8 Back closes the top sheet': 6,
     'copy and polish (2.579.0)': 6,
     'first sign-in screens wait for an open form': 6,
+    'the photo of a note is never replaced by mistake': 6,
     'money flows (behavior)': 7,
     'people on a house after later saves': 7,
     'site-private (2.581.0)': 7,
