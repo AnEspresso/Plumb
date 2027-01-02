@@ -13761,6 +13761,9 @@ await (async function(){
   t('a new one that iOS refuses: the sheet offers Turn on notifications, in place, and no longer says they are on',X.sheet()===TURN&&X.W.document.getElementById('infoBody').dataset.mine==='1'&&X.W.document.getElementById('infoScrim').classList.contains('show'),X.sheet());
   X.q('closeInfo();openNotifyCenter()');
   t('and the sheet opens that way the next time',X.sheet()===TURN,X.sheet());
+  X.q('closeInfo();openSettings()');const row=X.W.document.getElementById('settingsScrim').textContent;
+  t('Settings no longer says they are on',/NotificationsTap to turn on/.test(row),row.slice(0,120));
+  X.q('closeSettings();openNotifyCenter()');
   await wait(40);X.btn().click();await until(()=>X.said().length);
   t('a tap that does not help says so, and the button is there to try again',X.said().join()==='Notifications aren\u2019t on for this phone yet. Tap Turn on, then try again.'&&X.btn().textContent===TURN&&!X.btn().disabled,X.said().join());
   X.allow=true;X.btn().click();await until(()=>X.sheet().includes(ON));

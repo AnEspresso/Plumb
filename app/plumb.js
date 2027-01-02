@@ -4474,7 +4474,7 @@ function renderSettings(){
     }
     rows+='</div><div class="sec"><h2>This device</h2></div><div class="own-panel">';
     rows+=TEXT_SIZE_ROW();
-    rows+=SET_LIST_ROW('Notifications',Notify.permission()==='granted'?'On — issues, deadlines, invoices':'Tap to turn on','closeSettings();openNotifyCenter()');
+    rows+=SET_LIST_ROW('Notifications',Notify.working()?'On — issues, deadlines, invoices':'Tap to turn on','closeSettings();openNotifyCenter()');
     if(walkAllowed()||appMode()==='demo'||onExcursion()){
       rows+='<button type="button" id="replayTourBtn" class="row row-tap" onclick="replayTour(event)"><div class="row-main"><div class="row-title">Replay the tour</div></div><span class="row-chev">\u203a</span></button>';   /* 2.547.0 (Style): a ruled row in the same white panel as the rows around it, not a button floating between panels */
     }
@@ -4486,7 +4486,7 @@ function renderSettings(){
     rows+='</div>';
   }else{
     rows+=TEXT_SIZE_ROW();
-    rows+=SET_LIST_ROW('Notifications',Notify.permission()==='granted'?'On':'Tap to turn on','closeSettings();openNotifyCenter()');
+    rows+=SET_LIST_ROW('Notifications',Notify.working()?'On':'Tap to turn on','closeSettings();openNotifyCenter()');
     if(role==='subs')rows+=SET_LIST_ROW('My schedule','Your bookings & blocked time','closeSettings();openCal()');
     if(walkAllowed())rows+=SET_LIST_ROW('How SitePlumb works','Take the guided tour','closeSettings();startTour(\''+(role==='client'?'client':'sub')+'\')');
   }
@@ -9716,6 +9716,7 @@ const Notify={
      (backOn) a missing one is made again. If that is refused, ended is true and the Notifications sheet offers Turn on notifications.
      A test the server could not deliver also sets dead: then the old subscription goes first, so the phone gets a new one and a new token. */
   ended:false,dead:false,
+  working(){return this.permission()==='granted'&&!this.ended;},
   async _noSub(){try{const r=await navigator.serviceWorker.getRegistration();return !!(r&&r.pushManager)&&!(await r.pushManager.getSubscription());}catch(e){return false;}},
   async backOn(){
     if(this.permission()!=='granted'||!Sync.ready()||!(await this._noSub()))return;
@@ -9891,7 +9892,7 @@ function notifPermHTML(){
   const stand=(typeof matchMedia!=='undefined')&&matchMedia('(display-mode: standalone)').matches;
   let permRow='';
   if(perm==='unsupported')permRow='<div class="pkt-banner warn">This browser can\u2019t show notifications.'+((/iPhone|iPad/.test(typeof navigator!=='undefined'?navigator.userAgent:'')&&!stand)?' On iPhone, add SitePlumb to your Home Screen first (Share → Add to Home Screen), then enable here.':'')+'</div>';
-  else if(perm==='granted'&&!Notify.ended)permRow='<div class="pkt-banner ok"><b>Notifications on.</b> Issues, deadlines, invoices, and crew replies.</div>'
+  else if(Notify.working())permRow='<div class="pkt-banner ok"><b>Notifications on.</b> Issues, deadlines, invoices, and crew replies.</div>'
     +(_testing?'<p class="mt-2 ml-0 mr-0 mb-0" role="status">'+TEST_LOCK+'</p>':'<button class="add-sub-btn mt-2 btn btn-secondary" onclick="pushTest()">Send a test</button>');
   else if(perm==='denied')permRow=notifBlockedHTML(stand);
   else permRow='<button class="b1 b-go w-full btn btn-primary" onclick="this.disabled=true;notifTurnOn()">Turn on notifications</button>';
