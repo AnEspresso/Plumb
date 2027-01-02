@@ -8203,7 +8203,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
     if(seen!==undefined&&!syncIsHash(seen))return null;
     /* a record new to this phone: only a builder may read a record that is not there yet (a document needs one that is) */
     if(seen===undefined&&(siteRoleFor(p)!=='builder'||op.sub==='docs'))return null;
-    const want=_syncHash(JSON.stringify(op.data===undefined?null:op.data));
+    const want=_syncHash(JSON.stringify(op.data===undefined?null:op.data)),draft=op.sub==='inv'&&!invNeedsMerge(op.data);   /* read now: op.data is the phone's own record, and Send marks it sent while this save is on its way */
     const still=()=>{const q=state.projects.find(x=>String(x.id)===id)||p;const rows=c.rows?c.rows(q):(Array.isArray(q[c.f])?q[c.f]:[]);
       const r=rows.find(x=>x&&String(c.key(x))===String(op.id));return !!r&&_syncHash(JSON.stringify(r))===want;};
     const base=()=>this._seenOf(id,op.sub,op.id);
@@ -8211,7 +8211,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
       if(!d){if(seen===undefined)return true;                                             /* a new record: nothing there yet */
         if(base()!==undefined)this._pullRec(id,op.sub,op.id,null);                         /* deleted on another phone: news to the listener */
         return still();}
-      if(op.sub==='inv'&&invNeedsMerge(d.data)&&!invNeedsMerge(op.data)){this._pullRec(id,op.sub,op.id,d);return false;}   /* sent meanwhile (P3-006, P3-008): a draft never goes over it */
+      if(draft&&invNeedsMerge(d.data)){this._pullRec(id,op.sub,op.id,d);return false;}   /* sent meanwhile (P3-006, P3-008): a draft never goes over it */
       if(this._mine(d))return true;                                                       /* this phone wrote it last: nobody since */
       if(d.data!=null&&_syncHash(JSON.stringify(d.data))===want)return true;              /* the server has exactly this already */
       const rh=this._seenHash(c,op.id,d.data);

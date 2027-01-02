@@ -18993,6 +18993,14 @@ await (async function(){
     T('P3-006 it says INV-002 sent and nothing else: no false message and no kept copy',toasts().filter(x=>/^INV-002 sent/.test(x)).length===1&&!toasts().some(x=>FALSE_WORDS.test(x))&&srvAll('mail').length===0&&quiet());
     shut();await open(DEAN);T('P3-006 and after closing and opening the app',hereAll().length===2&&hereAll().every(v=>v.status==='sent')&&quiet());});
 
+  /* the draft is saved in the background while it is being sent: that save reached the server after the send, and by then the draft here was
+     marked sent, so the look that stops a draft going over a sent invoice let it through (found before the merge, Jan 1) */
+  await group('a draft save behind its own send',async()=>{
+    seed();await open(DEAN);$p(`window.__late=0;window.__ts=Sync._txSave;Sync._txSave=function(ref,data){var a=arguments,me=this;if(!data||typeof data!=='object'||!data.data||data.data.status!=='draft')return __ts.apply(me,a);
+      __late++;return new Promise(function(r){(function go(){if((${P}.invoices[0]||{}).status==='sent')r();else setTimeout(go,20);})();}).then(function(){return __ts.apply(me,a);});};true`);
+    $p(send('Framing','444.60'));$p(`window.__pushErrs=window.__pushErrs||[];Promise.resolve(Sync._pushOne(${P})).catch(function(e){__pushErrs.push(String(e&&(e.code||e.message)));});true`);await run(4000);$p('Sync._txSave=__ts;true');await push();const v=srvAll('inv');
+    T('a draft saved behind its own send never goes over it, and nobody is told it was not saved',J('__late')>=1&&v.length===1&&v[0].status==='sent'&&v[0].no==='INV-001'&&C(v[0].total)===44460&&hereAll()[0].status==='sent'&&!toasts().some(x=>FALSE_WORDS.test(x))&&J('__F.refusals').length===0&&quiet());});
+
   /* ── P3-008: the app closed just after Send ── */
   await group('P3-008',async()=>{
     seed();await open(DEAN);$p(send('Framing','444.60'));
