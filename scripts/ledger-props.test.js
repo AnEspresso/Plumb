@@ -25,7 +25,7 @@ const SEED = process.env.PROPS_SEED ? Number(process.env.PROPS_SEED) : undefined
 const HTML = process.env.APP_HTML || undefined;
 
 /* the ledger, plus the helpers invMergeServer and the paid figures call; the rest of the page is not needed */
-const HELPERS = ['_syncHash', 'invPayPrint', 'invPayNoId', 'invAdjMine'];
+const HELPERS = ['_syncHash', 'invPayPrint', 'invPayNoId'];
 const spans = ledgerSpans(HTML, LEDGER.concat(HELPERS));
 const box = {
   state: { session: { role: 'builder' }, projects: [] },

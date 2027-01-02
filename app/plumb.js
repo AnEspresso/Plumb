@@ -16569,13 +16569,14 @@ function invSameDraft(draft,sent){const say=v=>JSON.stringify([v.title||'',v.due
    phone voided the invoice) do not go on the void invoice. They are handed back in strays (when given) and the caller keeps
    each one as a loose payment (invKeepLoose), so the money still counts and stays off an invoice the homeowner was told they
    don't owe. The server's own payments stay exactly as they are (the rules keep payments as they are). */
-/** @param {Invoice} loc @param {Invoice} srv @param {Payment[]} [strays] @returns {Invoice} */
 /* The credits and charges only this phone has: one with an id by its id, an older one by what it says and how many of the same there are.
    Lines are only ever added to a sent invoice (rules: invItemsOk), so every other one here is already in the server's copy. */
+/** @param {InvItem[]} li @param {InvItem[]} si @returns {InvItem[]} */
 function invAdjMine(li,si){const n={},key=it=>it.id!=null?'id:'+it.id:'as:'+(it.label||'')+'|'+toC(it.amount);
   si.forEach(it=>{if(it&&it.adj){const k=key(it);n[k]=(n[k]||0)+1;}});
   return li.filter(it=>{if(!it||!it.adj)return false;const k=key(it);if(n[k]){n[k]--;return false;}return true;});}
 /* strays: payments a void invoice does not take. lost: credits that would take off more than is still due. Both are handed back. */
+/** @param {Invoice} loc @param {Invoice} srv @param {Payment[]} [strays] @param {InvItem[]} [lost] @returns {Invoice} */
 function invMergeServer(loc,srv,strays,lost){
   if(!loc||!srv||!invNeedsMerge(srv))return loc;
   const cl=x=>JSON.parse(JSON.stringify(x));const out=cl(loc);
@@ -16618,6 +16619,7 @@ function invMergeServer(loc,srv,strays,lost){
 /* What one save may hold: the rules take one new credit or charge on a sent invoice at a time (invItemsOk), and the total that goes with it
    (invTotalOk). Two added with no signal, or one right after another, went up together and were refused for good. Returns m itself when it
    holds one or none; otherwise the invoice with the first of them, and the caller sends the rest next. */
+/** @param {Invoice} m @param {Invoice|null} srv @returns {Invoice} */
 function invOneLine(m,srv){const si=(srv&&srv.items)||[],mi=(m&&m.items)||[];if(!srv||!invNeedsMerge(srv)||mi.length<=si.length+1)return m;
   const r=Object.assign({},m,{items:mi.slice(0,si.length+1)}),tc=toC(srv.total)+toC(mi[si.length].amount);r.total=fromC(tc);if('totalC' in m)r.totalC=tc;
   if(r.status==='paid'&&invBalance(r)>0){r.status=r.approvedAt!=null?'approved':'sent';if('paidAt' in r)r.paidAt=null;}

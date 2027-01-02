@@ -21,7 +21,7 @@ const { PAGE, codeFile } = require('../app/appfile.js');
    planted exactly the bugs one run over the whole list plants. */
 const SLICES = [
   /* 1: the merge that keeps payments when two phones write one invoice */
-  ['invMergeServer'],
+  ['invAdjMine', 'invMergeServer', 'invOneLine'],
   /* 2: whole cents, parse and print (M-1), and one invoice: what is paid and what is left */
   ['toC', 'fromC', 'r2', 'sumC', 'invTotalOf', 'invSetTotal', 'fmtMoney', 'fmtPlain', 'parseMoney', 'csvMoney',
     'payLive', 'invPaidAmt', 'invBalance', 'invOverpaid', 'invNeedsMerge'],
