@@ -68,7 +68,7 @@ t('plumb.js holds no closing script tag as plain text', !/<\/script/i.test(js));
 const NOW = 'plumb.js?v=' + version;
 const OLD = 'plumb.js?v=1.0.0';
 (async () => {
-  const list = await worker({}, offline).install();
+  const list = await worker({}, (u, res) => res('a file')).install();
   t('the worker saves the exact address the page asks for', html.includes('src="' + NOW + '"') && list.includes(NOW) && list.includes('index.html'), NOW + ' in ' + list.join(' '));
 
   let w = worker({ [NOW]: 'new code', [OLD]: 'old code' }, offline);
