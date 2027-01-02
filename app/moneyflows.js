@@ -1115,6 +1115,8 @@ async function edgeChecks(x) {
     ck('an old invoice whose line does not name the upgrade counts as all of it: nothing is offered twice', pickRows().length === 0, JSON.stringify(pickRows()));
     house({ selections: [sel({ price: 120, allowance: 450, cost: 570, invoicedIn: 'i1' })], invoices: [v('i1', 120)] });
     reprice(1, 500.25);
+    ck('an approved allowance changed to a dearer upgrade waits for the homeowner, and bills nothing until then', pickRows().length === 0 && J(`${E}.selections[0].approved`) === false, JSON.stringify(pickRows()));
+    await hoOk(1);
     ck('an invoiced allowance changed to a plain upgrade bills only what its invoice does not hold, $380.25', JSON.stringify(pickRows()) === '[["Range",38025]]', JSON.stringify(pickRows()));
   });
 
