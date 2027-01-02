@@ -9,11 +9,12 @@ const R = require('./lib/packetRetire');
 
 function mem(seed) {
   const docs = new Map(Object.entries(seed || {})); const log = [];
-  const snap = (p) => ({ id: p.split('/').pop(), exists: docs.has(p), ref: ref(p),
+  const made = {};   /* when a document was made, for the few tests that say */
+  const snap = (p) => ({ id: p.split('/').pop(), exists: docs.has(p), ref: ref(p), createTime: made[p] ? { toMillis: () => made[p] } : undefined,
     data: () => (docs.has(p) ? JSON.parse(JSON.stringify(docs.get(p))) : undefined) });
-  const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p),
+  const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p), collection: (c) => ({ doc: (id) => ref(p + '/' + c + '/' + id) }),
     update: async (v) => { if (!docs.has(p)) throw new Error('NOT_FOUND ' + p); log.push(['update', p, v]); docs.set(p, Object.assign({}, docs.get(p), JSON.parse(JSON.stringify(v)))); } });
-  const db = { docs, log,
+  const db = { docs, log, made,
     collection: (c) => ({
       doc: (id) => ref(c + '/' + id),
       where: (f, op, v) => {
@@ -161,6 +162,55 @@ const TOMB = Object.assign({}, HOUSE, { meta: { street: '12 Oak', deleted: NOW -
     assert.strictEqual(db.docs.get('packets/t1').revoked, undefined);
   }
 
+  /* Jan 2 2027: a crew link closes with its booking: when the booking is removed, its link is turned off, or it goes to another crew */
+  const bk = (o) => Object.assign({ id: 'bk1', subName: 'Ace Framing', trade: 'framing', start: 1, end: 2, status: 'pending', pkToken: 'tNow' }, o || {});
+  const onBk = (o) => ({ bookingId: 'bk1', ...(o || {}) });
+  const links = (extra) => Object.assign({
+    'packets/tNow': pk('s1', 'uT', onBk({ resp: { status: 'confirmed' }, q: [{ text: 'Gate?', t: 1 }] })),
+    'packets/tSentBefore': pk('s1', 'uO', onBk()),
+    'packets/tOver': pk('s1', 'uO', onBk({ revoked: true, expires: NOW - 10 })),
+    'packets/tOtherBooking': pk('s1', 'uT', onBk({ bookingId: 'bk2' })),
+    'packets/tSameIdElsewhere': pk('s2', 'uT', onBk()),
+  }, extra || {});
+  const isOpen = (db, t) => db.docs.get('packets/' + t).revoked === undefined && db.docs.get('packets/' + t).expires === LATER;
+  const over = (db, t) => { const d = db.docs.get('packets/' + t); return d.revoked === true && d.expires < NOW && d.retiredWhy === 'booking-ended'; };
+  for (const [name, after, cur] of [['removed', null, null], ['its link turned off', bk({ pkToken: '' }), bk({ pkToken: '' })], ['another crew', bk({ subName: 'Volt' }), bk({ subName: 'Volt' })]]) {
+    const db = mem(links(cur ? { 'sites/s1/bk/bk1': { data: cur } } : {}));
+    const r = await R.onBookingWrite(db, 's1', 'bk1', bk(), after, NOW, NOW);
+    assert.deepStrictEqual(r, { closed: 2, already: 1 }, name);
+    assert.ok(over(db, 'tNow') && over(db, 'tSentBefore'), name + ': the link a teammate made and one sent earlier for the same booking both close');
+    assert.ok(isOpen(db, 'tOtherBooking') && isOpen(db, 'tSameIdElsewhere'), name + ': no other booking or house is touched');
+    const d = db.docs.get('packets/tNow');
+    assert.ok(d.resp.status === 'confirmed' && d.q.length === 1, name + ': what the crew said stays on it'); assert.strictEqual(d.siteDeleted, undefined, 'the house is still there');
+    assert.deepStrictEqual(Object.keys(db.log[0][2]).sort(), ['expires', 'retiredAt', 'retiredWhy', 'revoked'], name + ': only the closing fields change');
+    assert.deepStrictEqual(await R.onBookingWrite(db, 's1', 'bk1', bk(), after, NOW + 1000, NOW), { closed: 0, already: 3 }, name + ': retried, nothing more to do');
+  }
+  /* everyday saves read nothing: a new booking, other dates, an answer, a first link, a link sent again */
+  for (const [b, a] of [[null, bk()], [bk(), bk({ start: 5, end: 6 })], [bk(), bk({ status: 'confirmed', pkResp: { status: 'confirmed' } })], [bk({ pkToken: undefined }), bk()], [bk(), bk({ pkToken: 'tNew' })], [bk({ pkToken: '' }), bk({ pkToken: '', subName: 'Volt' })]]) {
+    const db = mem(links()); let reads = 0; const c = db.collection; db.collection = (n) => { reads++; return c(n); };
+    assert.strictEqual(await R.onBookingWrite(db, 's1', 'bk1', b, a, NOW, NOW), null); assert.strictEqual(reads, 0);
+  }
+  /* a link made just before its booking was removed, whose own save never landed, closes too */
+  {
+    const db = mem({ 'packets/tNow': pk('s1', 'uT', onBk()) });
+    assert.deepStrictEqual(await R.onBookingWrite(db, 's1', 'bk1', bk({ pkToken: undefined }), null, NOW, NOW), { closed: 1, already: 0 });
+  }
+  /* the event comes late: the builder turned the link off and has since sent a new one, before or after the booking's save with it */
+  {
+    const db = mem(links({ 'sites/s1/bk/bk1': { data: bk({ pkToken: 'tNew' }) }, 'packets/tNew': pk('s1', 'uT', onBk()) }));
+    await R.onBookingWrite(db, 's1', 'bk1', bk(), bk({ pkToken: '' }), NOW, NOW - 60000);
+    assert.ok(over(db, 'tNow') && isOpen(db, 'tNew'), 'the new link stays open');
+    const db2 = mem(links({ 'sites/s1/bk/bk1': { data: bk({ pkToken: '' }) }, 'packets/tNew': pk('s1', 'uT', onBk()) })); db2.made['packets/tNew'] = NOW - 30000; db2.made['packets/tNow'] = NOW - 90000;
+    await R.onBookingWrite(db2, 's1', 'bk1', bk(), bk({ pkToken: '' }), NOW, NOW - 60000);
+    assert.ok(over(db2, 'tNow') && isOpen(db2, 'tNew'), 'made after the link was turned off, so it stays open');
+  }
+  /* late again: another crew has the booking, with a link of its own */
+  {
+    const db = mem(links({ 'sites/s1/bk/bk1': { data: bk({ subName: 'Volt', pkToken: 'tVolt' }) }, 'packets/tVolt': pk('s1', 'uT', onBk({ sub: 'Volt' })) }));
+    await R.onBookingWrite(db, 's1', 'bk1', bk(), bk({ subName: 'Volt' }), NOW, NOW);
+    assert.ok(over(db, 'tNow') && isOpen(db, 'tVolt'));
+  }
+
   /* the triggers are wired in index.js, retried, and log their failures */
   {
     const src = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
@@ -179,6 +229,12 @@ const TOMB = Object.assign({}, HOUSE, { meta: { street: '12 Oak', deleted: NOW -
     blk = src.slice(i, i + 700);
     assert.ok(/onDocumentUpdated\(\{ document: 'sites\/\{siteId\}', retry: true \}/.test(blk), 'runs on every house save, retried');
     assert.ok(/packetRetire\.onMembersRemoved\(db, /.test(blk) && /logError\('closeLinksOnMemberRemoved'/.test(blk) && /throw e/.test(blk), 'closes, logs, and fails so it is retried');
+  }
+  {
+    const src = require('fs').readFileSync(require('path').join(__dirname, 'index.js'), 'utf8');
+    const i = src.indexOf('exports.closeLinksOnBookingEnd'), blk = src.slice(i, i + 800);
+    assert.ok(i > 0 && /onDocumentWritten\(\{ document: 'sites\/\{siteId\}\/bk\/\{bookingId\}', retry: true \}/.test(blk), 'runs on every booking write and delete, retried');
+    assert.ok(/packetRetire\.onBookingWrite\(db, /.test(blk) && /logError\('closeLinksOnBookingEnd'/.test(blk) && /throw e/.test(blk), 'closes, logs, and fails so it is retried');
   }
   console.log('packetRetire test: ok');
 })().catch((e) => { console.error('packetRetire test FAILED:', e && e.message); process.exit(1); });

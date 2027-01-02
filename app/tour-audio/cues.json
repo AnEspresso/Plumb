@@ -50,7 +50,7 @@
       "bubSide": "tb",
       "nav": "houses",
       "cues": [
-        { "id": "s4a", "say": "All homes sits at the top. That's every open item, every house.", "point": "#ovNeeds", "stage": "houses" },
+        { "id": "s4a", "say": "All homes sits at the top. That's every open item, every house.", "point": "#ovCards", "stage": "houses" },
         { "id": "s4b", "say": "Each row under it is one job. Tap a house and you get a briefing. You don't have to open the whole site.", "point": "#ovCards .ov-card:not(.allh)", "stage": "houses" }
       ]
     },

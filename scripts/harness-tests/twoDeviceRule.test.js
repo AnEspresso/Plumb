@@ -42,7 +42,8 @@ function problems(source) {
     if (c.two === 'money' && notes.includes(c.sub)) bad.push(c.sub + ' says Money, and KEEP_NOTES would put it in Field Notes');
     if (c.two === 'money' && !c.joined && !new RegExp('(?:^|,)\\s*' + c.sub + ':').test(words)) bad.push(c.sub + ' is kept in Money and has no words for it in KEEP_CAP');
   }
-  const uses = [['the listener keeps money versions by the rule', /const cap=c\.two==='money'\?KEEP_CAP\[c\.sub\]:null/], ['the listener keeps notes versions by the rule', /if\(idx>=0&&c\.two==='notes'&&/],
+  const uses = [['the listener keeps money versions by the rule', /const cap=c\.two==='money'\?KEEP_CAP\[c\.sub\]:null/], ['the listener keeps notes versions by the rule', /if\(idx>=0&&c\.two==='notes'\)/],
+    ['a booking is merged by parts, and days two people both changed are kept in Field Notes', /if\(c\.sub==='bk'&&idx>=0\)\{nr=this\._bkMerge\(/],
     ['the lost answer of a save is read for every list that keeps a version', /if\(rec==null\|\|c\.two==='server'\|\|c\.joined\)return false/], ['a selection\u2019s amounts are kept', /this\._keepSel\(p,sid,p\.selections\[i\]/]];
   for (const [what, re] of uses) if (!re.test(src)) bad.push('no longer true in the sync code: ' + what);
   return bad;
