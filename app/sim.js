@@ -18359,7 +18359,7 @@ await (async function(){
       meta:{id:'${SID}',name:'7 Cedar Ln',street:'7 Cedar Ln',nextId:10,selNotes:'',t:1,phase:'framing',subs:[{id:'s1',name:'${CREW}',specialty:'plumb'}],stageDone:{},members:mem,memberInfo:{uB:{name:'Dean',rpRole:'owner'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}},uS:{name:'${CREW}',subId:'s1'},uH:{name:'Ana Ruiz'}}}};
     var c=F.site('${SID}').colls,put=function(s,d){(c[s]=c[s]||{})[d.id]={data:__sorted(d),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};};
     put('sel',Object.assign(${JSON.stringify(SEL)},${JSON.stringify((o&&o.sel)||{})}));put('selm',Object.assign({id:30,price:1200.5},${JSON.stringify((o&&o.selm)||{})}));put('items',${JSON.stringify(ITEM)});return true;})()`);
-  const push=async()=>{$p(`Promise.resolve(Sync._pushOne(${P})).catch(function(){});true`);await run(3000);};
+  const push=async()=>{$p(`Promise.resolve(Sync._pushOne(${P})).catch(function(e){(window.__pushErrs=window.__pushErrs||[]).push(String(e&&(e.code||e.message)));});true`);await run(3000);};
   const open=async who=>{$p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)});__toasts.length=0;true`);await run(3000);$p(`state.activeId='${SID}';true`);await push();};
   const shut=()=>$p('__F.park();__F.net=true;__F.held=[];true');
   const off=()=>$p('__F.offline();__toasts.length=0;true');
@@ -18373,7 +18373,7 @@ await (async function(){
   const here=id=>J(`(${P}.selections||[]).find(function(x){return x&&x.id===${id};})||null`);
   const toasts=()=>J('__toasts')||[];
   const quiet=()=>J('__F.refusals.length')===0&&J('Sync.refusedCount()')===0&&J('Sync.unsentHouses()').length===0;
-  const info=()=>JSON.stringify({sel:srvAll('sel'),selm:srvAll('selm'),items:srvAll('items').map(x=>x.cap),mail:srvAll('mail').map(x=>x.cap),toasts:toasts(),refused:J('__F.refusals'),unsent:J('Sync.unsentHouses()')}).slice(0,1400);
+  const info=()=>JSON.stringify({sel:srvAll('sel'),selm:srvAll('selm'),items:srvAll('items').map(x=>x.cap),mail:srvAll('mail').map(x=>x.cap),toasts:toasts(),refused:J('__F.refusals'),unsent:J('Sync.unsentHouses()'),pushErrs:J('window.__pushErrs||[]')}).slice(0,1400);
   const T=(n,ok,x)=>t(n,ok,x===undefined?info():x);
   const group=async(name,fn)=>{try{await fn();}catch(e){T(name+': ran without an error',false,String(e&&e.message)+' '+String(e&&e.stack).split('\n').slice(1,3).join(' '));}};
   const fill=o=>`var o=${JSON.stringify(o)};Object.keys(o).forEach(function(k){document.getElementById(k).value=o[k];});`;
