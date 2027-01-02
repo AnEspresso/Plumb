@@ -9770,7 +9770,7 @@ const Notify={
       const w=F().collection('users').doc(uid).update(new F.FieldPath('fcm',tok),F.FieldValue.delete()).catch(function(){});
       if(!(typeof navigator!=='undefined'&&navigator.onLine===false))await Promise.race([w,new Promise(function(r){setTimeout(r,1500);})]);
       return true;}catch(e){return false;}},
-  /* Only the worker of 2.771.0 hands a push to the page to show (sw.js now shows each one itself and sends heard() a message).
+  /* Only a worker from 2.771.0 up to this change hands a push to the page to show (sw.js now shows each one itself and sends heard() a message).
      A phone keeps its old worker until the new one takes over, so the page still shows those, one card each. */
   listenForeground(){
     if(this._fg)return;this._fg=true;
