@@ -59,7 +59,7 @@ module.exports = `(function(){
        never hands a listener an older copy after a newer write, 2.580.0 pass 2), and so does a record (S2) */
     var now=function(){d=(F.site(l.sid).colls[l.sub]||{})[id]||null;ty=!d?'removed':fok(l.flt,d)?(type==='removed'?'added':type):'removed';go();};
     if(!F.net){F.waitNet.push(path==='sites'?function(){d=F.site(id).doc;go();}:now);return;}setTimeout(go,0);});};
-  var listen=function(path,sid,sub,o,h,flt,err){if(typeof o==='function')h=o;var l={path:path,sid:sid,sub:sub,h:h,flt:flt||null};F.L.push(l);
+  var listen=function(path,sid,sub,o,h,flt,err){if(typeof o==='function'){if(typeof h==='function')err=h;h=o;}var l={path:path,sid:sid,sub:sub,h:h,flt:flt||null};F.L.push(l);
     var first=function(){if(l.dead)return;if(!F.net){F.waitNet.push(first);return;}if(sub&&F.refuseRead&&F.refuseRead(sid,sub)){l.dead=true;if(err)err({code:'permission-denied'});return;}var dd=path==='sites'?siteDocs():fdocs(l,collDocs(sid,sub));l.h(snap(dd.map(function(d){return {type:'added',doc:d};}),dd));};
     setTimeout(first,0);return function(){l.dead=true;};};
   F.waitNet=[];
@@ -67,7 +67,8 @@ module.exports = `(function(){
   var role=function(sid){var d=F.site(sid).doc;return d&&d.members?d.members[F.uid]:null;};
   var nameOf=function(sid){var d=F.site(sid).doc;return ((((d||{}).meta||{}).memberInfo||{})[F.uid]||{}).name||'';};
   var CLIENT_META=['buildBrief','packetSignoff','packetSpecAt','packetStale','packetPrevSpec','t','updatedAt','members','memberInfo'],CREW_META=['packetWork','t','updatedAt','members','memberInfo'];
-  F.rulesCheck=function(sid,sub,id,before,after){var r=role(sid);if(!r)return 'permission-denied';
+  F.rulesCheck=function(sid,sub,id,before,after){if(!sub&&!F.site(sid).doc)return after&&after.members&&after.members[F.uid]==='builder'?null:'permission-denied';var r=role(sid);   /* a house made in this visit: its maker creates it */
+    if(!r)return 'permission-denied';
     if(!sub){if(r==='builder')return null;var okK=r==='client'?CLIENT_META:CREW_META;var bm=(before&&before.meta)||{},am=(after&&after.meta)||{};
       var ch=Object.keys(Object.assign({},bm,am)).filter(function(k){return JSON.stringify(bm[k])!==JSON.stringify(am[k]);});
       var bad=ch.filter(function(k){return okK.indexOf(k)<0;});

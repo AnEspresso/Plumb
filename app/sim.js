@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.778.0 - Two people can save money changes at once';
+const SIM_VERSION='2.779.0 - What you type in a money form is what is saved';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -12308,9 +12308,10 @@ await (async function(){
     const EACH={label:['l1','Other'],budget:['l1',1],expect:['l1',2],trade:['l1','elec'],stage:['l1','roughin'],selId:['l1','30'],revs:['l1',[{t:1,from:1,to:2,note:'why'}]],
       amount:['c1',3],kind:['c1','committed'],lineId:['c1',''],payee:['c1','Other'],note:['c1','n'],t:['c1',T0],toward:['c1','k1'],adds:['k1',[{t:1,amount:5,note:''}]]};
     /* what the two sheets write, read from the sheets: a field added to one later fails here until the kept words have it */
-    const wrote=f=>{const s=String($p('String('+f+')')),m=/const patch=\{([\s\S]*?)\};/.exec(s);let d=0,o='';for(const c of (m||['',''])[1]){if('([{'.includes(c))d++;else if(')]}'.includes(c))d--;else if(!d)o+=c;}
-      return o.split(',').map(x=>x.split(':')[0].trim()).concat([...s.matchAll(/patch\.(\w+)=/g)].map(x=>x[1])).filter(x=>x&&!/^qb/.test(x));};
-    const all=[...new Set(wrote('saveCostLine').concat(wrote('saveCostActual')))];
+    /* since Jan 1 a sheet's fields are read in one place (clFormRead, caFormRead) and only the changed ones are written */
+    const wrote=(f,read)=>{const s=String($p('String('+f+')')),m=/return \{([\s\S]*?)\};/.exec(String($p('String('+read+')')));let d=0,o='';for(const c of (m||['',''])[1]){if('([{'.includes(c))d++;else if(')]}'.includes(c))d--;else if(!d)o+=c;}
+      return o.split(',').map(x=>x.split(':')[0].trim()).map(x=>x==='day'?'t':x).concat([...s.matchAll(/patch\.(\w+)=/g)].map(x=>x[1])).filter(x=>x&&!/^qb/.test(x));};
+    const all=[...new Set(wrote('saveCostLine','clFormRead').concat(wrote('saveCostActual','caFormRead')))];
     const same=Object.keys(EACH).filter(k=>J(`(function(){var p=${P},a=p.costs.find(function(x){return x.id==='${EACH[k][0]}';}),b=Object.assign({},a,${JSON.stringify({[k]:EACH[k][1]})});return costKeepCap(p,a,b)!==costKeepCap(p,b,a);})()`)!==true);
     t('S2 kept words: a change to any field of a budget line, a logged cost or a contract reads differently',all.length>=14&&all.every(k=>k in EACH)&&!same.length,JSON.stringify({same,all}));});
   t('S2 budget lines, logged costs and contracts: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
@@ -19068,6 +19069,116 @@ await (async function(){
     seed();await open(DEAN);$p("(function(){openPayments();document.getElementById('payLabel').value='Deposit';document.getElementById('payAmount').value='250.25';addPayment();return true;})()");await run(3000);await push();
     T('a payment outside invoices is on the server, to the cent',srvAll('pmts').length===1&&C(srvAll('pmts')[0].amount)===25025&&/^[\w-]+$/.test(srvAll('pmts')[0].id)&&quiet());});
   T('money saves that meet: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
+  w.close();
+})();
+
+/* ════ Money forms: what was typed is what is saved (full test, Jan 1 2027) ════
+   P4-031 an item price with the allowance left blank, P4-017 Escape in the Money table, P4-050 and P4-133 the change orders of a house made in
+   this visit, and the budget line, logged cost and Field Note forms, which put old words and amounts back when somebody else had changed the
+   record since the form opened (the fault P3-051 found on selections). */
+S('money forms save what was typed');
+await (async function(){
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const SID='h1',T0=Date.parse('2031-03-02T12:00:00Z'),DEAN={role:'builder',name:'Dean',owner:true,auth:{uid:'uB'}};
+  const w=clock.boot({start:T0});await clock.run(w,1500);const $p=c=>w.$eval(c),run=ms=>clock.run(w,ms);
+  const J=c=>{const s=$p('JSON.stringify((function(){try{return '+c+';}catch(e){return {err:String(e&&e.message)};}})())');return s===undefined?null:JSON.parse(s);};
+  w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uB'}));$p(NET);
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>!!w.__F.net});
+  $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];window.__pushErrs=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};window.__sorted=function(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k];});return r;};true");
+  const P=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const LINE={id:'cl1',rt:'line',label:'Framing',budget:9100.25,budgetC:910025,expect:'',trade:'',stage:'',selId:''},COST={id:'ca1',rt:'actual',kind:'spent',lineId:'cl1',amount:500.5,amountC:50050,payee:'Ace Lumber',note:'Draw 1',toward:'',t:T0-864e5};
+  const seed=o=>$p(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.net=true;F.held=[];F.hung=[];F.waitNet=[];F.refuse=null;F.refuseRead=null;F.before=null;F.rules='new';
+    var mem={uB:'builder',uB2:'builder'};F.site('${SID}').doc={mode:'live',id:'${SID}',members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB',
+      meta:{id:'${SID}',name:'7 Cedar Ln',street:'7 Cedar Ln',nextId:10,selNotes:'',t:1,phase:'framing',subs:[],stageDone:{},members:mem,memberInfo:{uB:{name:'Dean',rpRole:'owner'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}}}}};
+    var c=F.site('${SID}').colls,put=function(s,d){(c[s]=c[s]||{})[d.id]={data:__sorted(d),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};};
+    put('sel',Object.assign({id:30,item:'Tub filler',cat:'Plumbing Fixtures',room:'Primary Bath',status:'selected',approved:false,note:''},${JSON.stringify((o&&o.sel)||{})}));put('selm',Object.assign({id:30,price:500,priceC:50000},${JSON.stringify((o&&o.selm)||{})}));
+    put('costs',Object.assign(${JSON.stringify(LINE)},${JSON.stringify((o&&o.line)||{})}));put('costs',Object.assign(${JSON.stringify(COST)},${JSON.stringify((o&&o.cost)||{})}));
+    put('items',{id:5,cap:'Regrout the niche',area:'Primary Bath',crew:'',issue:true,status:'open',t:${T0}-864e5,day:0,share:false,by:'Dean',see:[]});return true;})()`);
+  const push=async()=>{$p(`Promise.resolve(Sync._pushOne(${P})).catch(function(e){__pushErrs.push(String(e&&(e.code||e.message)));});true`);await run(3000);};
+  const open=async()=>{$p(`__F.phone('A','uB',${JSON.stringify(DEAN)});__toasts.length=0;true`);await run(3000);$p(`state.activeId='${SID}';true`);await push();};
+  const other=(sub,id,code)=>$p(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.${sub}['${id}']));(function(r){${code}})(d.data);d.data=__sorted(d.data);d.updatedAt=Date.now();d.updatedBy='dev_pat';d.updatedByUid='uB2';__F.put('${SID}','${sub}','${id}',d);return true;})()`);
+  const gone=(sub,id)=>$p(`(function(){delete __F.site('${SID}').colls['${sub}']['${id}'];__F.L.forEach(function(l){if(l.dead||l.path!=='${SID}/${sub}')return;setTimeout(function(){l.h({metadata:{fromCache:false},docs:[],size:0,empty:true,docChanges:function(){return [{type:'removed',doc:{id:'${id}',exists:false,data:function(){return undefined;},metadata:{hasPendingWrites:false}}}];}});},0);});return true;})()`);
+  const srvAll=sub=>J(`(function(){var c=__F.site('${SID}').colls['${sub}']||{};return Object.keys(c).map(function(k){return c[k].data;});})()`)||[];
+  const srv=(sub,id)=>J(`((__F.site('${SID}').colls['${sub}']||{})['${id}']||{data:null}).data`);
+  const toasts=()=>J('__toasts')||[],kept=()=>srvAll('mail').map(x=>x.cap),quiet=()=>J('Sync.refusedCount()')===0&&J('Sync.unsentHouses()').length===0;
+  const info=()=>JSON.stringify({sel:srvAll('sel'),selm:srvAll('selm'),costs:srvAll('costs'),kept:kept(),items:srvAll('items').map(x=>x.cap),toasts:toasts(),refused:J('__F.refusals'),unsent:J('Sync.unsentHouses()')}).slice(0,1500);
+  const T=(n,ok,x)=>t(n,ok,x===undefined?info():x),C=x=>Math.round(Number(x)*100);
+  const group=async(name,fn)=>{try{await fn();}catch(e){T(name+': ran without an error',false,String(e&&e.message)+' '+String(e&&e.stack).split('\n').slice(1,3).join(' '));}};
+  const fill=o=>`var o=${JSON.stringify(o)};Object.keys(o).forEach(function(k){document.getElementById(k).value=o[k];});`,go=async c=>{$p(`(function(){${c}return true;})()`);await run(3000);await push();};
+  const MONEY='Someone else changed this amount too. Your version is saved in Money.';
+
+  /* ── P4-031 ── */
+  await group('P4-031',async()=>{
+    seed();await open();$p(`(function(){openAddSel('Plumbing Fixtures');setSelMode(true);${fill({selItem:'Steam shower',selCost:'812.34'})}selAllowRefresh();return true;})()`);
+    T('P4-031 a price with no allowance: the line under it no longer says to add the price',J("document.getElementById('selCostHint').textContent")==='What the homeowner pays for it. Not your cost.',J("document.getElementById('selCostHint').textContent"));
+    await go('saveSel();');const n=srvAll('sel').find(x=>x.item==='Steam shower')||{},m=srv('selm',n.id)||{};
+    T('P4-031 the item price typed with the allowance left blank is kept, to the cent, as an upgrade that waits for an OK',C(m.price)===81234&&m.allowance==null&&n.approved===false&&toasts().indexOf('No allowance entered, so it was saved as an upgrade or credit.')>=0&&quiet());
+    await go(`openEditSel(${n.id});`);T('P4-031 and it is there when the item is opened again',J("document.getElementById('selPrice').value")==='812.34',J("document.getElementById('selPrice').value"));$p('closeAddSel();true');
+    seed({sel:{approved:true,approvedAt:5,signed:{name:'Ana',at:5}}});await open();await go(`openEditSel(30);setSelMode(true);${fill({selCost:'812.34'})}saveSel();`);
+    T('P4-031 on an item the homeowner approved at $500: the new price asks for a new OK',C(srv('selm',30).price)===81234&&srv('sel',30).approved===false&&toasts().some(x=>/approved \$500\.00\. They.ll be asked to approve \$812\.34/.test(x)));
+    seed({sel:{approved:true,approvedAt:5,signed:{name:'Ana',at:5}}});await open();await go('openEditSel(30);setSelMode(true);saveSel();');
+    T('P4-031 Allowance tapped and nothing typed: the price and the OK stay as they were',C(srv('selm',30).price)===50000&&srv('sel',30).approved===true);
+    seed({sel:{approved:true,approvedAt:5,signed:{name:'Ana',at:5}},selm:{allowance:1000,allowanceC:100000,price:0,priceC:0}});$p(`__F.site('${SID}').colls.selmPriv={30:{data:{id:30,cost:900,costLineId:null},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};true`);await open();await go(`openEditSel(30);setSelMode(false);${fill({selPrice:'5000'})}saveSel();`);
+    T('an approved allowance turned into an upgrade at a higher price asks for a new OK',C(srv('selm',30).price)===500000&&srv('sel',30).approved===false);});
+
+  /* ── P4-017 ── */
+  await group('P4-017',async()=>{
+    const key=()=>$p("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));true"),shown=()=>J("document.getElementById('budgetScrim').classList.contains('show')");
+    const cell=(q,v)=>$p(`(function(){var e=document.querySelector('.bgt-table tr[data-line="cl1"] ${q}');e.focus();if(e.classList.contains('num'))bgtMoneyFocus(e);e.value='${v}';e.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
+    /* what a browser does with a box that was typed in, when it loses focus */
+    const leave=q=>$p(`(function(){var e=document.querySelector('.bgt-table tr[data-line="cl1"] ${q}');if(e){e.dispatchEvent(new Event('change',{bubbles:true}));e.blur();}return true;})()`);
+    $p("Object.defineProperty(window,'innerWidth',{configurable:true,value:1440});true");
+    seed();await open();$p('openBudget();renderBudget();true');cell('input.num','1');key();const v=J("document.activeElement.value"),sh=shown();key();const sh2=shown();leave('input.num');await run(3000);await push();
+    T('P4-017 Escape in a half-typed budget puts the saved amount back',v==='9100.25'&&sh===true,JSON.stringify([v,sh]));T('P4-017 a second Escape closes Money',sh2===false);
+    T('P4-017 and the budget on the server is still $9,100.25, with no history line',C(srv('costs','cl1').budget)===910025&&!(srv('costs','cl1').revs||[]).length&&quiet());
+    seed();await open();$p('openBudget();renderBudget();true');cell('textarea','Fr');key();leave('textarea');await run(3000);await push();T('P4-017 the same for the line name',srv('costs','cl1').label==='Framing'&&J("document.querySelector('.bgt-table tr[data-line=\"cl1\"] textarea').value")==='Framing');
+    seed();await open();$p('openBudget();renderBudget();true');cell('input.num','1');$p('closeTopLayer();true');leave('input.num');await run(3000);await push();T('P4-017 Back closes Money and keeps the saved amount',shown()===false&&C(srv('costs','cl1').budget)===910025);
+    seed();await open();$p('openBudget();renderBudget();true');cell('input.num','1');key();cell('input.num','8200.10');leave('input.num');await run(3000);await push();
+    T('P4-017 an amount typed after Escape, then Enter or Tab, is saved with its history',C(srv('costs','cl1').budget)===820010&&(srv('costs','cl1').revs||[]).length===1&&C(srv('costs','cl1').revs[0].from)===910025&&quiet());
+    cell('input.num','8200.10');key();T('P4-017 with nothing half-typed, one Escape closes Money',shown()===false);});
+
+  /* ── the budget line form, opened before somebody else saved ── */
+  await group('budget line form',async()=>{
+    seed();await open();$p("openCostLine('cl1');true");other('costs','cl1',"r.budget=9500.5;r.budgetC=950050;r.trade='framing';");await run(1000);await go(`${fill({clLabel:'Framing and sheathing'})}saveCostLine();`);
+    let l=srv('costs','cl1');T('a budget line opened earlier changes only what this person changed: the new budget and trade stay',l.label==='Framing and sheathing'&&C(l.budget)===950050&&l.trade==='framing'&&kept().length===0&&toasts().indexOf('Line updated')>=0&&quiet());
+    seed();await open();$p("openCostLine('cl1');true");other('costs','cl1','r.budget=9500.5;r.budgetC=950050;');await run(1000);await go(`${fill({clBudget:'9700',clLabel:'Framing and sheathing'})}saveCostLine();`);l=srv('costs','cl1');
+    T('both changed the budget: the saved one stays, this one is kept in Money, and the new name still goes up',C(l.budget)===950050&&l.label==='Framing and sheathing'&&!(l.revs||[]).length&&kept().length===1&&/Budget \$9,700\.00/.test(kept()[0])&&toasts().indexOf(MONEY)>=0&&quiet());
+    seed();await open();$p("openCostLine('cl1');true");gone('costs','cl1');await run(1000);await go(`${fill({clBudget:'9700'})}saveCostLine();`);
+    T('a budget line deleted while its form was open: it stays deleted, and the amount typed is kept in Money',srv('costs','cl1')===null&&kept().length===1&&/Budget \$9,700\.00.*Someone else deleted it\.$/.test(kept()[0])&&toasts().indexOf('Line updated')<0&&quiet());
+    seed();await open();await go(`openCostLine('cl1');${fill({clBudget:'9700'})}saveCostLine();`);l=srv('costs','cl1');T('a budget changed by one person is saved with its history, as before',C(l.budget)===970000&&l.revs.length===1&&C(l.revs[0].to)===970000&&l.label==='Framing'&&kept().length===0);
+    seed();await open();await go(`openCostLine();${fill({clLabel:'Tile',clBudget:'1200.10'})}saveCostLine();`);T('a new budget line is saved whole',srvAll('costs').some(x=>x.label==='Tile'&&C(x.budget)===120010&&x.rt==='line'));});
+
+  /* ── the logged cost form ── */
+  await group('logged cost form',async()=>{
+    seed();await open();$p("openCostActual('ca1');true");other('costs','ca1','r.amount=650.75;r.amountC=65075;');await run(1000);await go(`${fill({caNote:'Draw 1, check 2201'})}saveCostActual();`);
+    let a=srv('costs','ca1');T('a logged cost opened earlier changes only what this person changed: the new amount stays',C(a.amount)===65075&&a.note==='Draw 1, check 2201'&&a.payee==='Ace Lumber'&&a.t===COST.t&&kept().length===0&&quiet());
+    seed();await open();$p("openCostActual('ca1');true");other('costs','ca1','r.amount=650.75;r.amountC=65075;');await run(1000);await go(`${fill({caAmount:'700'})}saveCostActual();`);a=srv('costs','ca1');
+    T('both changed the amount: the saved one stays and this one is kept in Money, and the person is told',C(a.amount)===65075&&kept().length===1&&/\$700\.00/.test(kept()[0])&&toasts().indexOf(MONEY)>=0&&quiet());
+    seed();await open();await go(`openCostActual('ca1');${fill({caAmount:'700.05'})}saveCostActual();`);T('one person changing an amount is as before',C(srv('costs','ca1').amount)===70005&&toasts().indexOf('Cost updated')>=0&&kept().length===0);
+    seed({cost:{qbId:'77',qbC:50050,qbAt:1}});await open();$p("openCostActual('ca1');true");await go(`${fill({caNote:'paper copy filed'})}saveCostActual();`);T('a note on a cost that is in QuickBooks asks nothing and keeps its mark',srv('costs','ca1').note==='paper copy filed'&&srv('costs','ca1').qbId==='77'&&!J("document.getElementById('confirmScrim').classList.contains('show')"));
+    seed({cost:{qbId:'77',qbC:50050,qbAt:1}});await open();await go(`openCostActual('ca1');${fill({caAmount:'700'})}saveCostActual();`);T('a new amount on one still asks first',J("document.getElementById('confirmScrim').classList.contains('show')")===true&&C(srv('costs','ca1').amount)===50050);$p('ocCancel();true');});
+
+  /* ── the Field Note form ── */
+  await group('field note form',async()=>{
+    seed();await open();$p('openRecord(5);true');other('items',5,"r.cap='Regrout the niche, gray grout';");await run(1000);await go("document.querySelectorAll('#recStatusSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.s==='done');});saveRecord();");
+    let n=srv('items',5);T('a Field Note opened earlier changes only what this person changed: the new words stay',n.status==='done'&&n.cap==='Regrout the niche, gray grout'&&srvAll('items').length===1&&quiet());
+    seed();await open();$p('openRecord(5);true');other('items',5,"r.cap='Regrout the niche, gray grout';");await run(1000);await go(`${fill({recNote:'Regrout the niche, white grout'})}saveRecord();`);n=srv('items',5);
+    T('both changed the words: the saved ones stay, and this person\u2019s are kept as a note',n.cap==='Regrout the niche, gray grout'&&srvAll('items').some(x=>x.cap==='Your version: Regrout the niche, white grout')&&toasts().indexOf('Someone else changed this note too. Your version is saved in Field Notes.')>=0&&quiet());
+    seed();await open();await go(`openRecord(5);${fill({recNote:'Regrout it all'})}saveRecord();`);T('one person changing a note is as before, with its history',srv('items',5).cap==='Regrout it all'&&(srv('items',5).edits||[]).length===1&&toasts().indexOf('Saved')>=0);});
+
+  /* ── P4-050, P4-133: a house made in this visit ── */
+  await group('P4-050',async()=>{
+    seed();await open();$p("PaperTrail.on=true;CO._rows={};CO._unsub={};CO._err={};HIST._rows={};HIST._unsub={};HIST._err={};SELOK._rows={};SELOK._unsub={};SELOK._err={};FLAGS._rows={};FLAGS._unsub={};FLAGS._err={};window.__asks=[];__F.refuseRead=function(s,c){if(s==='n1')__asks.push(c);return s==='n1'&&!(__F.srv.n1&&__F.srv.n1.doc);};true");
+    $p("(function(){Data.addProject({id:'n1',name:'9 New St',street:'9 New St',phase:'framing',stageDone:{},subs:[],items:[],selections:[],logs:[],docs:[],invoices:[],payments:[],permits:[],selNotes:'',nextId:1,members:{uB:'builder'},memberInfo:{uB:{name:'Dean',rpRole:'owner'}}});state.activeId='n1';CO.open();HIST.attach(P());SELOK.attach(P());FLAGS.attach(P());return true;})()");
+    const e0=J("[CO._err.n1,HIST._err.n1,SELOK._err.n1,FLAGS._err.n1]");await run(20);const e1=J("[CO._err.n1,HIST._err.n1,SELOK._err.n1,FLAGS._err.n1]");$p('Promise.resolve(Sync._pushOne(P())).catch(function(e){__pushErrs.push(String(e&&(e.code||e.message)));});true');await run(6000);
+    T('P4-050 (the first read comes before the server has the house, and is refused)',e1.every(x=>x==='permission-denied'),JSON.stringify([e0,e1]));
+    T('P4-050 once the house is up, the change orders, history, agreed prices and questions are asked for again and load',J("Array.isArray(CO._rows.n1)&&Array.isArray(HIST._rows.n1)&&Array.isArray(SELOK._rows.n1)&&Array.isArray(FLAGS._rows.n1)&&!CO._err.n1")===true,JSON.stringify(J('[CO._err,HIST._err,SELOK._err,FLAGS._err]')));
+    T('P4-050 the list that is on screen says so by itself',/No change orders yet/.test(J("document.getElementById('infoBody').textContent")),J("document.getElementById('infoBody').textContent"));
+    T('P4-133 and the download no longer waits for them',J('_hxWaiting(P())')===false&&Array.isArray(J('_hxCoRows(P())')));
+    /* a list the rules really refuse is asked for twice, never more */
+    $p("CO._rows={};CO._unsub={};CO._err={};try{delete _paperNo['"+SID+"'];}catch(e){}window.__n=0;__F.refuseRead=function(s,c){if(c==='co'&&s==='h1')__n++;return c==='co';};state.activeId='"+SID+"';CO.open();true");await run(8000);$p('CO.open();true');await run(3000);
+    T('P4-050 a list the rules really refuse is asked for twice and no more',J('__n')===2&&/not available yet/.test(J("document.getElementById('infoBody').textContent")),String(J('__n')));$p('__F.refuseRead=null;PaperTrail.on=false;closeInfo();true');});
+  T('money forms: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
   w.close();
 })();
 
