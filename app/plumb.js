@@ -7473,6 +7473,16 @@ async function moneyUpdateNow(){
    (a credit is stored negative); Sign and send is rev 1 + sentAt/sentBy/sentName/sentRole + a numbers/co-N claim in the SAME
    batch (M-6); an edit of a sent change order bumps rev (C-1); sent is never deleted or un-sent, only withdrawn (C-2).
    Every write is a merge, so the server's verifiedRev and verifiedTotal are never touched. Online only (server time). */
+/* P4-050, P4-133 (full test, Jan 1): the change orders, history, questions, agreed prices and days lists are first read when a money screen opens.
+   On a house made in this visit that can be before the server has the house: the rules refuse the read, and it was never asked again until the
+   app was closed, so Change orders said "not available yet", and the money download never worked. A refused list is now asked for again once
+   the house is up (paperUp, from Sync._attachColls), or a moment later when it already is, once. A second refusal is a real one. */
+const _paperNo={},PAPER_AGAIN_MS=1200;
+function paperDenied(o,sid,err){if(!err||err.code!=='permission-denied')return;const L=_paperNo[sid]||(_paperNo[sid]=[]);if(L.some(x=>x.o===o))return;
+  const x={o:o,done:false};L.push(x);if(Sync._collGen[sid])setTimeout(()=>paperAsk(x,sid),PAPER_AGAIN_MS);}
+function paperAsk(x,sid){if(x.done)return;const p=(state.projects||[]).find(q=>String(q.id)===sid);if(!p||!Sync.ready()||!Sync._collGen[sid])return;
+  x.done=true;delete x.o._err[sid];x.o.attach(p);}
+function paperUp(sid){(_paperNo[sid]||[]).forEach(x=>paperAsk(x,sid));}
 const CO={_rows:{},_unsub:{},_err:{},_edit:null,_view:null,
   allowed(){try{const p=P();return !!(PaperTrail.on&&p&&typeof Sync!=='undefined'&&Sync.ready()&&Sync.mode==='live'&&Sync.uid&&siteRoleFor(p)==='builder'&&(state.session||{}).role==='builder'&&(canGate('moneyJob')||canGate('moneyCo')));}catch(e){return false;}},
   ts(){return firebase.firestore.FieldValue.serverTimestamp();},
@@ -7490,7 +7500,7 @@ const CO={_rows:{},_unsub:{},_err:{},_edit:null,_view:null,
   row(sid,id){return this.list(sid).find(r=>r.id===id)||null;},
   attach(p){const sid=String(p.id);if(this._unsub[sid]||this._err[sid])return;
     try{this._unsub[sid]=this.col(sid).onSnapshot(snap=>{this._rows[sid]=snap.docs.map(d=>Object.assign({},(d.data()||{}).data||{},{id:d.id}));this.render();this.money();try{CODAYS.sync(sid);}catch(e){}},
-      err=>{this._err[sid]=String((err&&err.code)||'error');delete this._unsub[sid];this.render();});}catch(e){this._err[sid]='error';}},
+      err=>{this._err[sid]=String((err&&err.code)||'error');delete this._unsub[sid];this.render();paperDenied(this,sid,err);});}catch(e){this._err[sid]='error';}},
   money(){clearTimeout(this._mt);this._mt=setTimeout(()=>{try{renderBuild();}catch(e){}try{renderSelections();}catch(e){}try{if(document.getElementById('invScrim').classList.contains('show')&&!document.activeElement.closest('#invScrim input'))renderInvoices();}catch(e){}},60);},
   open(){if(!this.allowed()){toast('Change orders are not on yet');return;}this._edit=null;this._view=null;this.attach(P());this.draw();},   /* 2.503.0: draw, not render; render only refreshes a list already on screen */
   render(){const sc=document.getElementById('infoScrim');if(this._edit||this._view||!sc||!sc.classList.contains('show')||!document.getElementById('coRoot'))return;this.draw();},
@@ -7690,7 +7700,7 @@ const HIST={_rows:{},_unsub:{},_err:{},
   attach(p){if(!this.allowed(p))return;const sid=String(p.id);if(this._unsub[sid]||this._err[sid])return;
     try{this._unsub[sid]=this.query(Sync.db.collection('sites').doc(sid).collection('hist'),siteRoleFor(p)==='client').onSnapshot(snap=>{
         this._rows[sid]=snap.docs.map(d=>Object.assign({},d.data()||{},{id:d.id}));this.refresh();},
-      err=>{this._err[sid]=String((err&&err.code)||'error');delete this._unsub[sid];this.refresh();});}catch(e){this._err[sid]='error';}},
+      err=>{this._err[sid]=String((err&&err.code)||'error');delete this._unsub[sid];this.refresh();paperDenied(this,sid,err);});}catch(e){this._err[sid]='error';}},
   ms(t){try{return t&&t.toMillis?t.toMillis():(typeof t==='number'?t:0);}catch(e){return 0;}},
   list(sid){return (this._rows[String(sid)]||[]).slice().sort((a,b)=>(this.ms(a.at)-this.ms(b.at))||((a.seq||0)-(b.seq||0)));},
   forItem(sid,ref,type){return this.list(sid).filter(r=>String(r.ref)===String(ref)&&(r.refType||'co')===type);},
@@ -7744,7 +7754,7 @@ const SELOK={_rows:{},_unsub:{},_err:{},_signId:null,
   attach(p){if(!this.allowed(p))return;const sid=String(p.id);if(this._unsub[sid]||this._err[sid])return;
     try{this._unsub[sid]=Sync.db.collection('sites').doc(sid).collection('selok').onSnapshot(snap=>{
         this._rows[sid]=snap.docs.map(d=>{const o=d.data()||{};return Object.assign({},o.data||{},{id:d.id,at:o.at,tappedAt:o.tappedAt,byUid:o.byUid});});this.refresh();},
-      err=>{this._err[sid]=String((err&&err.code)||'error');delete this._unsub[sid];this.refresh();});}catch(e){this._err[sid]='error';}},
+      err=>{this._err[sid]=String((err&&err.code)||'error');delete this._unsub[sid];this.refresh();paperDenied(this,sid,err);});}catch(e){this._err[sid]='error';}},
   loaded(sid){return Array.isArray(this._rows[String(sid)]);},
   failed(sid){return !!this._err[String(sid)];},
   list(sid){return (this._rows[String(sid)]||[]).slice();},
@@ -7771,7 +7781,7 @@ const FLAGS={_rows:{},_unsub:{},_err:{},_busy:false,
   attach(p){if(!this.allowed(p))return;const sid=String(p.id);if(this._unsub[sid]||this._err[sid])return;
     try{this._unsub[sid]=Sync.db.collection('sites').doc(sid).collection('flags').onSnapshot(snap=>{
         this._rows[sid]=snap.docs.map(d=>Object.assign({},d.data()||{},{id:d.id}));this.refresh();},
-      err=>{this._err[sid]=String((err&&err.code)||'error');delete this._unsub[sid];this.refresh();});}catch(e){this._err[sid]='error';}},
+      err=>{this._err[sid]=String((err&&err.code)||'error');delete this._unsub[sid];this.refresh();paperDenied(this,sid,err);});}catch(e){this._err[sid]='error';}},
   /* the open flag on an item: the newest flag that no resolve names */
   openFlag(sid,type,id){const L=(this._rows[String(sid)]||[]).filter(r=>r.targetType===type&&String(r.targetId)===String(id));
     const done={};L.forEach(r=>{if(r.kind==='resolve'&&r.ref)done[r.ref]=1;});
@@ -7866,7 +7876,7 @@ const COH={_rows:{},_unsub:{},_err:{},_cons:{},_open:null,_sending:{},_try:{},_l
     try{
       this._unsub[sid]=this.col(sid).where('data.status','in',['sent','approved','declined','withdrawn']).onSnapshot(snap=>{
         this._rows[sid]=snap.docs.map(d=>Object.assign({},(d.data()||{}).data||{},{id:d.id}));this.refresh();try{if(document.getElementById('calview').classList.contains('show'))renderCal();}catch(e){}},
-        err=>{this._err[sid]=String((err&&err.code)||'error');delete this._unsub[sid];});
+        err=>{this._err[sid]=String((err&&err.code)||'error');delete this._unsub[sid];paperDenied(this,sid,err);});
       Sync.db.collection('sites').doc(sid).collection('consent').doc(String(Sync.uid)).get().then(s=>{this._cons[sid]=!!(s&&s.exists);},()=>{});
     }catch(e){this._err[sid]='error';}},
   refresh(){try{if(document.getElementById('clientview').classList.contains('show'))renderClient();}catch(e){}
@@ -9221,7 +9231,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
     else if(!live&&this._collGen[sid]){delete got.bkho;this._attachColls(sid,'bkho');}},
   /* only: one list of a house that is already attached (_hoDaysWatch) */
   _attachColls(sid,only){
-    const gen=this._collGen[sid]=(this._collGen[sid]||0)+(only?0:1);
+    const gen=this._collGen[sid]=(this._collGen[sid]||0)+(only?0:1);if(!only)paperUp(sid);
     const p0=state.projects.find(x=>String(x.id)===sid);
     /* M-5: a builder with no money access keeps no payments, even a copy saved by an older version */
     if(p0&&siteRoleFor(p0)==='builder'&&!syncHas(p0,'pmts')&&(p0.payments||[]).length){p0.payments=[];persistLocalOnly();}
@@ -9361,7 +9371,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
         syncSkipLog(c,sid,left);
         const putAll=()=>{if(conf.add.length){conf.add.splice(0).forEach(n=>{keepPut(p,n);});changed=true;if(conf.bk||conf.renum)this._held[sid]=p;}};putAll();   /* 2.578.0: sent with the flush below */
         if(conf.log)toast('Two phones wrote this day’s log. Both are kept.');
-        if(conf.note)toast('Someone else changed this note too. Your version is saved in Field Notes.');
+        if(conf.note)toast(KEPT_NOTE);
         if(conf.sel)toast(KEPT_SEL);
         if(conf.bk)toast('Someone else changed this booking too. Your dates are saved in Field Notes.');
         if(c.sub==='inv'&&changed){invOrder(p);if(_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}}
@@ -10233,6 +10243,7 @@ function keptStub(r){const n={id:r.id,cap:KEPT_MOVED,area:'Whole House',crew:'',
    changed the record since. Each says what the builder calls the record on screen. */
 const KEPT_MONEY='Someone else changed this amount too. Your version is saved in Money.';
 const KEPT_DELETED='Not deleted. Someone else changed it first, so we kept their update.';
+const KEPT_NOTE='Someone else changed this note too. Your version is saved in Field Notes.';
 const KEPT_SEL='Someone else changed this selection too. Your version is saved in Field Notes.';
 /* a selection in words, without its amounts (every builder reads Field Notes). srv is the copy that stays, null when there is none:
    the install spec lines that differ from it are named too, so nothing typed is missing from the kept version */
@@ -12542,7 +12553,7 @@ function openCostLine(id){if(crewOrHomeSession())return;
     const pays=costActuals(p,l.id).filter(a=>a.kind==='spent');
     if(pays.length){ah+='<div class="bgt-grp">Payments on this line</div>'+pays.map(a=>`<div class="bgt-act" onclick="closeCostLine();openCostActual('${esc(String(a.id))}')"><span>${esc(a.payee||'Payment')}${qbBadge(a)}${a.note?' · '+esc(a.note):''}</span><i>paid ${fmtMoney(a.amount)}${esc(towardLabel(p,a))}</i></div>`).join('');}
     ah+=`<button class="la-link d-block mt-2 ml-0 mr-0 mb-0 btn btn-quiet" onclick="closeCostLine();openCostActual(null,'${esc(String(l.id))}')">+ Log a cost on this line</button>`;}
-  document.getElementById('clActuals').innerHTML=ah;
+  document.getElementById('clActuals').innerHTML=ah;_clWas=l?{form:clFormRead(),rec:clRecRead(l)}:null;
   document.getElementById('costLineScrim').classList.add('show');
 }
 function clBudgetChanged(){
@@ -12555,19 +12566,27 @@ function closeCostLine(){document.getElementById('costLineScrim').classList.remo
    no history, so the cost report's Original budget was the new one. null when the budget did not change, or had none before. */
 function costRevs(l,budget,note){const was=toC(l&&l.budget),now=toC(budget);if(!l||was===now||!was)return null;
   return (l.revs||[]).concat([{t:Date.now(),from:fromC(was),to:fromC(now),note:note||''}]);}
+let _clWas=null;
+const _boxC=id=>{const r=parseMoney(document.getElementById(id).value,{});return r.ok?r.cents:0;},_boxV=id=>document.getElementById(id).value||'';
+function clFormRead(){return {label:_boxV('clLabel').trim(),budget:_boxC('clBudget'),expect:_boxC('clExpect'),trade:_boxV('clTrade'),stage:_boxV('clStage'),selId:_boxV('clSel')};}
+function clRecRead(l){return {label:l.label||'',budget:toC(l.budget),expect:Math.max(0,toC(l.expect)),trade:l.trade||'',stage:l.stage||'',selId:String(l.selId||'')};}
+function clPatch(o){const r=Object.assign({},o);if('budget' in r)r.budget=fromC(r.budget);if('expect' in r)r.expect=r.expect>0?fromC(r.expect):'';return r;}
+/* what this person typed on a budget line or a logged cost that somebody else changed or deleted meanwhile: kept in Money. True when kept. */
+function costKeepMine(l,lost,gone){if(!lost||(gone&&!Object.keys(lost).length))return false;
+  return keepPut(P(),keepNote(P(),'costs',costKeepCap(P(),Object.assign({},l,lost),gone?undefined:l)+(gone?'. Someone else deleted it.':'')));}
 function saveCostLine(){
   const label=document.getElementById('clLabel').value.trim();
   if(!label){toast('Give the line a name');return;}
-  const _b=moneyRead('clBudget',{optional:true});if(!_b)return;const budget=_b.blank?0:fromC(_b.cents);
-  const _e=moneyRead('clExpect',{optional:true});if(!_e)return;const expect=_e.blank?0:fromC(_e.cents);
-  const patch={label,budget,expect:expect>0?expect:'',trade:document.getElementById('clTrade').value||'',stage:document.getElementById('clStage').value||'',selId:document.getElementById('clSel').value||''};
-  if(_clEditId){
-    const p=P();const l=costLines(p).find(x=>String(x.id)===String(_clEditId));
-    const revs=costRevs(l,budget,document.getElementById('clRevNote').value.trim());if(revs)patch.revs=revs;
-    Data.updateCost(_clEditId,patch);
-  }
-  else Data.addCostLine(Object.assign({id:'cl'+Date.now().toString(36)+Math.floor(Math.random()*1e4)},patch));
-  closeCostLine();renderBudget();try{renderBuild();}catch(e){}toast(_clEditId?'Line updated':'Budget line added');
+  if(!moneyRead('clBudget',{optional:true})||!moneyRead('clExpect',{optional:true}))return;
+  const p=P(),now=clFormRead(),l=_clEditId?costLines(p).find(x=>String(x.id)===String(_clEditId)):null;let kept=false;
+  if(_clEditId&&!l){kept=!!_clWas&&costKeepMine(Object.assign({rt:'line'},clPatch(now)),clPatch(formMerge(_clWas,now,_clWas.rec).mine),true);if(kept)Data.commit();}   /* deleted while the form was open */
+  else if(l){const m=formMerge(_clWas,now,clRecRead(l)),patch=clPatch(m.mine);
+    const revs='budget' in patch?costRevs(l,patch.budget,document.getElementById('clRevNote').value.trim()):null;if(revs)patch.revs=revs;
+    kept=!!m.lost&&costKeepMine(Object.assign({},l,patch),clPatch(m.lost));
+    Data.updateCost(l.id,patch);}
+  else Data.addCostLine(Object.assign({id:'cl'+Date.now().toString(36)+Math.floor(Math.random()*1e4)},clPatch(now)));
+  const was=_clEditId,gone=!!was&&!l;
+  closeCostLine();renderBudget();try{renderBuild();}catch(e){trapError('caught',e&&e.message,'saveCostLine');}if(kept||!gone)toast(kept?KEPT_MONEY:was?'Line updated':'Budget line added');
 }
 function deleteCostLine(){
   if(!_clEditId)return;const p=P();const n=costActuals(p,_clEditId).length;
@@ -12767,27 +12786,34 @@ function openCostActual(id,presetLineId){if(crewOrHomeSession())return;
   caPayeeSync();
   document.getElementById('caQbFlag').innerHTML=qbFlagHTML(a);
   document.getElementById('caDelete').style.display=a?'block':'none';
+  _caWas=a?{form:caFormRead(),rec:caRecRead(a),t:a.t}:null;
   document.getElementById('costActualScrim').classList.add('show');
 }
 function closeCostActual(){document.getElementById('costActualScrim').classList.remove('show');}
+let _caWas=null;
+function caFormRead(){return {amount:_boxC('caAmount'),kind:_caKind,lineId:_boxV('caLine'),payee:_caPayeeNow(),note:_boxV('caNote').trim(),day:_boxV('caDate'),
+  toward:(_caKind==='spent'&&document.getElementById('caTowardWrap').style.display!=='none')?_boxV('caToward'):''};}
+function caRecRead(a){const d=a.t?new Date(a.t):null;return {amount:toC(a.amount),kind:a.kind==='spent'?'spent':'committed',lineId:String(costLineOf(P())(a)||''),payee:a.payee||'',note:a.note||'',
+  day:d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'',toward:a.kind==='spent'?String(a.toward||''):''};}
+function caPatch(o,t){const r=Object.assign({},o);if('amount' in r)r.amount=fromC(r.amount);if('day' in r){r.t=_caDateGet(t);delete r.day;}return r;}
 function saveCostActual(){
-  const _r=moneyRead('caAmount',{positive:true});if(!_r)return;const amount=fromC(_r.cents);
+  if(!moneyRead('caAmount',{positive:true}))return;
   if(!_caKind){toast('Pick Contracted or Paid');return;}
-  const payee=_caPayeeNow();
-  const p=P();const a=_caEditId?(p.costs||[]).find(x=>String(x.id)===String(_caEditId)):null;
-  const patch={amount,kind:_caKind,lineId:document.getElementById('caLine').value||'',payee,note:document.getElementById('caNote').value.trim()};
-  patch.t=_caDateGet(a?a.t:0);
-  patch.toward=(_caKind==='spent'&&document.getElementById('caTowardWrap').style.display!=='none')?(document.getElementById('caToward').value||''):'';
+  const p=P();const a=_caEditId?(p.costs||[]).find(x=>String(x.id)===String(_caEditId)):null,now=caFormRead();
+  if(_caEditId&&!a){const kept=!!_caWas&&costKeepMine(Object.assign({rt:'actual'},caPatch(now,_caWas.t)),caPatch(formMerge(_caWas,now,_caWas.rec).mine,_caWas.t),true);   /* deleted while the form was open */
+    if(kept){Data.commit();toast(KEPT_MONEY);}closeCostActual();renderBudget();return;}
+  const mg=a?formMerge(_caWas,now,caRecRead(a)):{mine:now,lost:null},patch=caPatch(mg.mine,a?a.t:0),v=Object.assign({},a,patch);
   /* #513: a double tap on Save logged the payment twice, and QuickBooks got both. The same new cost within a second is one. */
   const tapKey='cost:'+p.id+':'+JSON.stringify([patch.amount,patch.kind,patch.lineId,patch.payee,patch.note,patch.toward]);
   if(!_caEditId&&moneyTapBusy(tapKey))return;
   const apply=()=>{
     if(!_caEditId)moneyTapDone(tapKey);
+    const kept=!!a&&!!mg.lost&&costKeepMine(v,caPatch(mg.lost,a.t));
     if(_caEditId)Data.updateCost(_caEditId,patch);
     else Data.addCostActual(Object.assign({id:'ca'+Date.now().toString(36)+Math.floor(Math.random()*1e4)},patch));
-    closeCostActual();renderBudget();try{renderBuild();}catch(e){}toast(_caEditId?'Cost updated':'Cost logged');};
+    closeCostActual();renderBudget();try{renderBuild();}catch(e){}toast(kept?KEPT_MONEY:_caEditId?'Cost updated':'Cost logged');};
   /* 2.574.0: compared in whole cents (an old 1254.9199999999998 saved as 1254.92 is not an edit), and a payment turned into a contract is an edit */
-  if(a&&a.qbId&&(toC(a.amount)!==toC(amount)||String(a.payee||'')!==payee||a.t!==patch.t||(a.kind||'')!==patch.kind)){
+  if(a&&a.qbId&&(toC(a.amount)!==toC(v.amount)||String(a.payee||'')!==String(v.payee||'')||a.t!==v.t||(a.kind||'')!==v.kind)){
     if(a.qbC==null&&!a.qbEdited)Object.assign(patch,qbStampOf(a));   /* exported before the stamp: what it says now is what QuickBooks has */
     const off=qbOff(Object.assign({},a,patch));
     patch.qbEdited=off?Date.now():null;
@@ -12854,8 +12880,16 @@ function budgetTableHTML(p){
 /* A resting budget box reads as money; while it is being edited it holds the plain number. Display only. */
 function bgtMoneyFocus(el){const r=parseMoney(el.value,{});if(r.ok){el.value=fmtPlain(r.cents/100);el.select();}}
 function bgtMoneyRest(el){const r=parseMoney(el.value,{});if(r.ok)el.value=r.text;}
+/* P4-017 (full test, Jan 1): Escape closed Money with a half-typed budget in the box, and the browser then reported the box as changed, so $9,100.25
+   was saved as $1. Escape and Back give the edit up: the box goes back to the saved value, and the change report that follows is
+   ignored. True when something half-typed was put back. */
+function bgtSame(a,b,num){if(a===b)return true;const x=num?parseMoney(a,{}):null,y=num?parseMoney(b,{}):null;return !!x&&x.ok&&y.ok&&x.cents===y.cents;}
+function bgtCellUndo(){const el=document.activeElement,tr=el&&el.closest?el.closest('#budgetScrim .bgt-table tr[data-line]'):null;if(!tr||!/^(INPUT|TEXTAREA)$/.test(el.tagName))return false;
+  const l=costLines(P()).find(x=>String(x.id)===tr.dataset.line);if(!l)return false;const num=el.classList.contains('num'),was=num?fmtPlain(l.budget):l.label||'';
+  if(bgtSame(el.value,was,num))return false;el.value=was;if(!num)el.parentNode.dataset.v=was;el._undone=was;return true;}
 function bgtShown(el,n){return document.activeElement===el?fmtPlain(n):fmtMoney(n);}
 function bgtCellSave(id,field,el){
+  if(el._undone!==undefined){const same=bgtSame(el.value,el._undone,field==='budget');delete el._undone;if(same)return;}   /* given up (bgtCellUndo) */
   let val=el.value;
   if(field==='budget'){const _r=parseMoney(el.value,{});
     if(!_r.ok&&!_r.blank){const l=costLines(P()).find(x=>String(x.id)===String(id));el.value=bgtShown(el,l&&l.budget);toast(MONEY_WHY[_r.why]||'Check the amount');return;}
@@ -15786,7 +15820,7 @@ function selAllowRefresh(){
       :d<-0.005?' The other '+fmtMoney(-d)+' goes on the next invoice as a credit.':'');
     return;}
   hint.classList.toggle('c-clay',!bad&&m.priced&&m.over>0.005&&!ra.kept);
-  hint.textContent=bad?'What the homeowner pays for it. Not your cost.'
+  hint.textContent=bad||(a==null&&c!=null)?'What the homeowner pays for it. Not your cost.'   /* a price and no allowance: never "Add the price" (P4-031) */
     :!m.priced?'Add the price once the homeowner picks.'
     :m.over>0.005?(ra.kept?fmtMoney(m.over)+' over the allowance. Approved by the homeowner.'
       :ra.reset&&ra.was>0.005?fmtMoney(m.over)+' over the allowance. The homeowner approved '+fmtMoney(ra.was)+' before, so they have to approve the new amount.'
@@ -15818,6 +15852,14 @@ function openEditSel(id){const s=P().selections.find(x=>x.id===id);if(!s)return;
    changed (selFormMerge). */
 let _selWas=null;
 const SEL_FORM_TEXT=['room','cat','item','note','status'];
+/* the same for the budget line, logged cost and Field Note forms (full test, Jan 1): was is what the boxes (form) and the record (rec) said when
+   the form opened, now what the boxes say, rec what the record says by now, all with the same keys. mine: the boxes this person
+   changed, to save. lost: the ones somebody else changed meanwhile too; the saved value stays and this one is kept. */
+function formMerge(was,now,rec){const out={mine:{},lost:null};
+  Object.keys(now).forEach(k=>{if(was&&now[k]===was.form[k])return;
+    if(was&&rec[k]!==was.rec[k]){if(rec[k]!==now[k])(out.lost||(out.lost={}))[k]=now[k];return;}
+    out.mine[k]=now[k];});
+  return out;}
 function selFormRead(){const v=id=>document.getElementById(id).value;
   return {room:selRoomValue()||'\u2014',cat:v('selCat'),item:v('selItem').trim(),note:v('selNote').trim(),status:v('selStatus'),
     money:JSON.stringify(_selModeAllow?[1,v('selAllow').trim(),v('selCost').trim(),v('selLine')]:[0,v('selPrice').trim(),!!_selPriceCredit])};}
@@ -15862,7 +15904,10 @@ function saveSel(){const now=selFormRead();let {room,cat,item,note,status}=now;
   const mg=existingSel?selFormMerge(existingSel,now):null;if(mg)({room,cat,item,note,status}=mg.vals);
   let allowance=null,_selCost=null,money=null;
   if(_selModeAllow&&!moneyHidden('selm')){const ra=moneyRead('selAllow',{optional:true});if(!ra)return;allowance=ra.blank?null:fromC(ra.cents);
-    if(allowance!=null){const rc=moneyRead('selCost',{optional:true});if(!rc)return;_selCost=rc.blank?null:fromC(rc.cents);}}
+    const rc=moneyRead('selCost',{optional:true});if(!rc)return;const typed=rc.blank?null:fromC(rc.cents);
+    /* P4-031 (full test, Jan 1): with no allowance the item is an upgrade or credit, and the item price typed here is its price. It used to be dropped.
+       Nothing typed on either box: an upgrade keeps the price it had. */
+    if(allowance!=null)_selCost=typed;else if(typed!=null)price=typed;else if(existingSel&&!selIsAllowance(existingSel))price=existingSel.price==null?null:existingSel.price;}
   /* P3-051: a price nobody touched here is not saved; one that somebody else changed too stays as saved, and this one is kept in Money */
   let noMoney=moneyHidden('selm')||(!!mg&&!mg.money),keptM=null;
   if(!noMoney&&mg&&mg.moneyClash){noMoney=true;
@@ -15885,7 +15930,7 @@ function saveSel(){const now=selFormRead();let {room,cat,item,note,status}=now;
   /* 2.524.0: an approved upgrade whose price changes goes back to the homeowner. What they approved is what they pay.
      Credits and $0 keep their OK (selReapproval). #513: so does an invoiced one, unless its price goes up. */
   let _reOk=null;
-  if(!noMoney&&!_selModeAllow&&existingSel&&!selIsAllowance(existingSel)&&existingSel.approved&&price!=null
+  if(!noMoney&&allowance==null&&existingSel&&existingSel.approved&&price!=null
      &&Math.abs((Number(price)||0)-(Number(existingSel.price)||0))>0.005&&selReapproval(existingSel,price,P()).reset){
     money=Object.assign(money||{},{approved:false,approvedAt:null,signed:null});_reOk={was:Number(existingSel.price)||0,now:Number(price)||0};
     logEvent('upgradeReapprove',item+' · '+fmtMoney(_reOk.was)+' \u2192 '+fmtMoney(_reOk.now));
@@ -15902,7 +15947,7 @@ function saveSel(){const now=selFormRead();let {room,cat,item,note,status}=now;
     if(status==='ordered'&&!wasOrd&&!willOk&&!_selOrdOk){selOrderAsk(()=>{_selOrdOk=true;try{saveSel();}finally{_selOrdOk=false;}});return;}}
   if(editingSelId!=null){const patch=Object.assign({room,cat,item,note,price,status},money||{});if(noMoney)delete patch.price;
     const lost=mg.lost?keepNote(P(),'sel',selKeepCap(Object.assign({},existingSel,patch,mg.lost))):null;if(lost)keepPut(P(),lost);if(keptM)keepPut(P(),keptM);
-    Data.updateSelection(editingSelId,patch);logEvent('selectionEdit',item);toast(keptM?KEPT_MONEY:lost?KEPT_SEL:blankAllow?'No allowance entered, so it was saved as an upgrade or credit.':_reOk?('The homeowner approved '+fmtMoney(_reOk.was)+'. They\u2019ll be asked to approve '+fmtMoney(_reOk.now)+'.'):'Selection updated');}
+    Data.updateSelection(editingSelId,patch);logEvent('selectionEdit',item);toast(keptM?KEPT_MONEY:lost?KEPT_SEL:blankAllow&&!_reOk?'No allowance entered, so it was saved as an upgrade or credit.':_reOk?('The homeowner approved '+fmtMoney(_reOk.was)+'. They\u2019ll be asked to approve '+fmtMoney(_reOk.now)+'.'):'Selection updated');}
   else{/* R-1 PR 3 + 2.533.0: never reuse an id an invoice, an old OK record, or a deleted selection still names */
     const id=nextSelId(P());const ns=Object.assign({id,room,cat,item,status,approved:false,note,price},money||{});if(noMoney)delete ns.price;Data.addSelection(ns);logEvent('selectionAdded',item);toast(blankAllow?'No allowance entered, so it was saved as an upgrade or credit.':'Selection added');}
   closeAddSel();renderSelections();}
@@ -19350,7 +19395,7 @@ const CODAYS={_rows:{},_unsub:{},_err:{},_busy:{},_wErr:{},
   attach(p){const sid=String(p.id);if(this._unsub[sid]||this._err[sid])return;
     try{this._unsub[sid]=this.col(sid).onSnapshot(snap=>{this._rows[sid]=snap.docs.map(d=>{const v=d.data()||{};return {id:d.id,no:v.no,days:v.days};});delete this._err[sid];
         try{this.sync(sid);}catch(e){}try{if(document.getElementById('calBody'))renderCal();}catch(e){}},
-      err=>{this._err[sid]=String((err&&err.code)||'error');delete this._unsub[sid];});}catch(e){this._err[sid]='error';}},
+      err=>{this._err[sid]=String((err&&err.code)||'error');delete this._unsub[sid];paperDenied(this,sid,err);});}catch(e){this._err[sid]='error';}},
   list(sid){return (this._rows[String(sid)]||[]).filter(r=>Number.isInteger(r.no)&&r.no>0&&Number.isInteger(r.days)&&r.days!==0&&Math.abs(r.days)<=365).map(r=>({id:r.id,no:r.no,days:r.days,status:'approved'}));},
   want(sid){const w={};CO.list(sid).forEach(r=>{if(r.status==='approved'&&Number.isInteger(r.no)&&r.no>0&&Number.isInteger(r.days)&&r.days!==0&&Math.abs(r.days)<=365)w[r.id]={no:r.no,days:r.days};});return w;},
   /* builder only: bring the days-only records in line with the approved change orders */
@@ -22194,12 +22239,12 @@ function topOpenScrim(){
 function dismissParent(elm){let n=elm;while(n&&!(n.classList&&n.classList.contains('pmodal-scrim')))n=n.parentElement;dismissScrim(n);}
 /* 2.608.0 (C8, launch audit 2026-12-16): the one way to close the top layer, used by Escape and by Back. The photo viewer
    first, then the Field Notes sheet, then the top sheet (a confirm on screen is a cancel). Returns true when it closed one. */
-function closeTopLayer(){
+function closeTopLayer(key){
   const lb=document.getElementById('lightbox');
   if(lb&&lb.classList.contains('show')){closeLightbox();return true;}
   const sh=document.getElementById('sheet');
   if(sh&&sh.classList.contains('show')){closeSheet(true);return true;}
-  const top=topOpenScrim();if(top){dismissScrim(top);return true;}
+  const top=topOpenScrim();if(top){if(top.id==='budgetScrim'&&bgtCellUndo()&&key)return true;dismissScrim(top);return true;}   /* Escape gives up a half-typed cell first, and Money stays open; Back gives it up and closes */
   return false;}
 /* 2.608.0 (C8): Android's Back button and the browser back swipe used to leave SitePlumb while a sheet was open, because
    the app never added a history entry. Now one entry is added while any sheet is open (never one per sheet). Back closes
@@ -22235,7 +22280,7 @@ if(typeof window!=='undefined'){window.addEventListener('load',function(){
     if(ev.key!=='Escape')return;
     if(document.getElementById('tourCatch'))return;
     try{
-      if(closeTopLayer())ev.preventDefault();   // 2.516.0: every sheet; a confirm is a cancel. 2.608.0: the same path Back uses (C8)
+      if(closeTopLayer(true))ev.preventDefault();   // 2.516.0: every sheet; a confirm is a cancel. 2.608.0: the same path Back uses (C8)
     }catch(e){}
   });
   /* iOS caret-drag guard: when a finger drags inside the focused text field
@@ -23157,6 +23202,7 @@ function openRecord(id){saveScroll('site');const it=P().items.find(x=>x.id===id)
   paintRecHist(it);
   try{paintRecPunch(it);}catch(e){trapError('caught',e&&e.message,'openRecord');}
   const f=document.getElementById('recPhotoFile');if(f)f.value='';
+  _recWas={form:recFormRead(),rec:recRecRead(it)};
   document.getElementById('recScrim').classList.add('show');crewNoteCheck('recNote');}
 function closeRecord(){document.getElementById('recScrim').classList.remove('show');editingRecId=null;_recPendingPhotoId=null;_recHistOn=null;_recChipOpen={};
   if(navPacketStillOpen()){try{refreshPacket();}catch(e){}}
@@ -23164,13 +23210,15 @@ function closeRecord(){document.getElementById('recScrim').classList.remove('sho
   else{try{houseMaybeResume();}catch(e){}}
   try{applyScroll('site');}catch(e){}
   try{if(_pktLogCtx&&document.getElementById('pktLogScrim').classList.contains('show'))renderPacketLog();}catch(e){}}
+let _recWas=null;
+function recFormRead(){return {cap:document.getElementById('recNote').value.trim(),area:[...document.querySelectorAll('#recAreaChips .chip.on')].map(c=>c.dataset.area).join(' \u00b7 ')||'Whole House',
+  crew:document.getElementById('recCrew').value,seg:(document.querySelector('#recStatusSeg button.on')||{dataset:{s:'none'}}).dataset.s,share:document.getElementById('recShare').classList.contains('on'),photo:_recPendingPhotoId||''};}
+function recRecRead(it){return {cap:it.cap||'',area:it.area||'Whole House',crew:it.crew||'',seg:!it.issue?'none':it.status==='done'?'done':'open',share:!!it.share,photo:it.photoId||''};}
 function saveRecord(){if(editingRecId==null)return;const it=P().items.find(x=>x.id===editingRecId);if(!it)return;
-  let cap=document.getElementById('recNote').value.trim()||'(no note)';
+  const now=recFormRead(),cur=recRecRead(it),mg=formMerge(_recWas,now,cur),V=Object.assign({},cur,mg.mine);
+  const {area,crew,seg,share}=V;let cap=V.cap||'(no note)';
   if(cap===crewText(it.cap).trim())cap=it.cap;   /* untouched: the builder words stay */
-  const area=[...document.querySelectorAll('#recAreaChips .chip.on')].map(c=>c.dataset.area).join(' \u00b7 ')||'Whole House';
-  const crew=document.getElementById('recCrew').value;
-  const seg=(document.querySelector('#recStatusSeg button.on')||{}).dataset?document.querySelector('#recStatusSeg button.on').dataset.s:'none';
-  const share=document.getElementById('recShare').classList.contains('on');
+  const lost=mg.lost&&('cap' in mg.lost)&&mg.lost.cap?keepNote(P(),'items',mg.lost.cap):null;
   const before=itemSnap(it);
   const patch={cap,area,crew,share};
   const packet=crew&&crew!=='Site super';
@@ -23178,12 +23226,13 @@ function saveRecord(){if(editingRecId==null)return;const it=P().items.find(x=>x.
   else if(seg==='none'){patch.issue=false;patch.status=undefined;}
   else if(seg==='open'){patch.issue=true;patch.status='open';}
   else if(seg==='done'){patch.issue=true;patch.status='done';}
-  if(_recPendingPhotoId!==(it.photoId||null))patch.photoId=_recPendingPhotoId||null;
+  if(V.photo!==(it.photoId||''))patch.photoId=V.photo||null;
   const changes=describeRecChanges(before,patch);
   if(changes.length)pushItemEdit(it,changes,before);
   if(it.edits)patch.edits=it.edits;
   Data.updateItem(P().id,editingRecId,patch);logEvent('recordEdit','#'+editingRecId+(changes.length?(' · '+changes.join(', ')):''));
-  closeRecord();renderFeed();renderIssues();renderPhotos();renderBuild();toast(changes.length?'Saved':'No change');}
+  if(lost){keepPut(P(),lost);Data.commit();}
+  closeRecord();renderFeed();renderIssues();renderPhotos();renderBuild();toast(lost?KEPT_NOTE:changes.length?'Saved':'No change');}
 function deleteRecord(){if(editingRecId==null)return;if(crewOrHomeSession())return;const it=P().items.find(x=>x.id===editingRecId);const rid=editingRecId;
   confirmDelete({title:'Delete entry?',body:'\u201c'+esc((it&&it.cap)||'')+'\u201d<br><br>'+(it&&it.photoId?BIN_WORDS.askPhoto:BIN_WORDS.ask),onConfirm:()=>{
   Data.binItem(P().id,rid);logEvent('recordDelete','#'+rid+' to Recently deleted');
