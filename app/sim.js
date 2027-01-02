@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.780.0 - Every credit and charge on an invoice is kept';
+const SIM_VERSION='2.783.0 - An open money screen follows what arrives';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -19249,6 +19249,77 @@ await (async function(){
     seed({inv:[INV({items:[{label:'Cabinets',amount:1000,amountC:100000},{label:'Old credit',amount:-10,amountC:-1000,adj:true}],total:990,totalC:99000})]});await open(DEAN);meet(body('iv1',PATADJ(-50.25)));$p(adj('Scratched door','20.10',-1));await run(3000);await push();T('an older credit with no id is not added a second time',names(srv('inv','iv1'))==='Cabinets|Old credit|Late delivery|Scratched door'&&C(srv('inv','iv1').total)===91965&&quiet());
     seed({inv:[INV()]});await open(DEAN);meet(body('iv1',"r.status='void';r.voidedAt=5;r.voidReason='Wrong house';"));$p(adj('Scratched door','20.10',-1));await run(3000);await push();T('a credit on an invoice somebody voided at the same moment: it stays void',srv('inv','iv1').status==='void'&&quiet());});
   T('two credits: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
+  w.close();
+})();
+
+/* ════ An open money screen follows what arrives (full test, Jan 1 2027) ════
+   P2-017, 018, 040, 050: Invoices stayed on the old balance after the homeowner's OK. P2-053: Money, after a teammate's cost. P2-029: Payment
+   stages said Not yet billed after the invoice came. Closing and opening again showed the right number. Dean (owner) has the screen open
+   on the fake server (scripts/netfake.cjs); everybody else's save goes straight to the server. */
+S('an open money screen follows what arrives');
+await (async function(){
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const SID='h1',T0=Date.parse('2031-03-02T12:00:00Z'),DEAN={role:'builder',name:'Dean',owner:true,auth:{uid:'uB'}};
+  const w=clock.boot({start:T0});await clock.run(w,1500);const $p=c=>w.$eval(c),run=ms=>clock.run(w,ms),D=w.document,el=id=>D.getElementById(id);
+  const J=c=>{const s=$p('JSON.stringify((function(){try{return '+c+';}catch(e){return {err:String(e&&e.message)};}})())');return s===undefined?null:JSON.parse(s);};
+  w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uB'}));$p(NET);
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>!!w.__F.net});
+  $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};window.__sorted=function(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k];});return r;};true");
+  const P=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const INV={id:'iv1',no:'INV-001',title:'Cabinets',due:'',items:[{label:'Cabinets',amount:300.25,amountC:30025}],total:300.25,totalC:30025,status:'sent',t:T0-864e5,sentBy:'Dean',payments:[]};
+  const seed=()=>$p(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.net=true;F.os=undefined;F.held=[];F.hung=[];F.waitNet=[];F.refuse=null;F.before=null;F.rules='new';
+    var mem={uB:'builder',uB2:'builder',uH:'client'};F.site('${SID}').doc={mode:'live',id:'${SID}',members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB',
+      meta:{id:'${SID}',name:'7 Cedar Ln',street:'7 Cedar Ln',nextId:10,selNotes:'',t:1,phase:'framing',subs:[],stageDone:{},members:mem,memberInfo:{uB:{name:'Dean',rpRole:'owner'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}},uH:{name:'Ana Ruiz'}}}};
+    var c=F.site('${SID}').colls,put=function(s,d){(c[s]=c[s]||{})[d.id]={data:__sorted(d),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};};
+    put('sel',{id:30,item:'Quartz counters',cat:'Countertops',room:'Kitchen',status:'selected',approved:false,note:''});put('selm',{id:30,price:1200.5,priceC:120050});put('inv',${JSON.stringify(INV)});c.numbers={'inv-1':{kind:'inv',no:1,byUid:'uB'}};
+    put('costs',{id:'cl1',rt:'line',label:'Framing',budget:9100.25,budgetC:910025,expect:'',trade:'',stage:'',selId:''});put('costs',{id:'ca1',rt:'actual',kind:'spent',lineId:'cl1',amount:500.5,amountC:50050,payee:'Ace Lumber',note:'',toward:'',t:5});
+    put('draws',{id:'dw1',title:'Foundation poured',amountC:15000000,status:'open',order:1,note:'',hist:[]});return true;})()`);
+  const push=async()=>{$p(`Promise.resolve(Sync._pushOne(${P})).catch(function(e){__toasts.push('refused: '+e);});true`);await run(3000);};
+  /* closed sheets, Dean's phone with the house loaded, then the one screen */
+  const open=async code=>{seed();$p("document.querySelectorAll('.pmodal-scrim.show').forEach(function(x){x.classList.remove('show');});_invDraft=null;invMode='list';true");$p(`__F.phone('A','uB',${JSON.stringify(DEAN)});__toasts.length=0;true`);await run(3000);$p(`state.activeId='${SID}';true`);await push();$p(`(function(){${code}return true;})()`);await run(300);};
+  /* a save by somebody else, as the server sends it on */
+  const put=(sub,id,data,by)=>$p(`__F.put('${SID}','${sub}','${id}',{data:__sorted(${JSON.stringify(data)}),updatedAt:Date.now(),updatedBy:'dev_${by||'pat'}',updatedByUid:'${by==='ana'?'uH':'uB2'}'});true`);
+  const OK=on=>put('sel','30',Object.assign({id:30,item:'Quartz counters',cat:'Countertops',room:'Kitchen',status:'selected',approved:on,note:''},on?{approvedAt:T0,signed:{name:'Ana Ruiz',at:T0}}:{}),'ana');
+  const COST=()=>put('costs','ca2',{id:'ca2',rt:'actual',kind:'spent',lineId:'cl1',amount:456.78,amountC:45678,payee:'Ace Lumber',note:'',toward:'',t:6});
+  const words=id=>(el(id)?el(id).textContent:'').replace(/\s+/g,' ').trim(),has=(id,x)=>words(id).indexOf(x)>=0,T=(n,ok,x)=>t(n,ok,x===undefined?words('invBody').slice(0,140):x);
+  const group=async(name,fn)=>{try{await fn();}catch(e){T(name+': ran without an error',false,String(e&&e.message)+' '+String(e&&e.stack).split('\n').slice(1,3).join(' '));}};
+
+  await group('Invoices',async()=>{
+    await open('openInvoices();');const was=words('invBody');OK(true);await run(1500);
+    T('P2-017 Invoices is open and the homeowner approves: the new balance is there, nobody closes it',!/1,200\.50/.test(was)&&has('invBody','1,200.50'));
+    OK(false);await run(1500);T('P2-040 the OK taken back: so is that',!has('invBody','1,200.50')&&words('invBody')===was);
+    OK(true);await run(1500);T('P2-040 and given again',has('invBody','1,200.50'));
+    const node=el('invBody').firstElementChild;put('items','9',{id:9,cap:'Swept the garage',area:'Garage',crew:'',issue:false,t:T0,day:0,share:false,by:'Pat'});await run(1500);
+    T('something else on the house arrives: the sheet is not drawn again',el('invBody').firstElementChild===node);
+    await open("openInvoices();invSeg('ledger');");OK(true);await run(1500);T('P2-018 the Ledger side moves too',has('invBody','1,200.50'));});
+  await group('Money',async()=>{
+    await open('openBudget();');const before=words('budgetBody');COST();await run(1500);
+    T('P2-053 Money is open and a teammate\u2019s cost arrives: it is in the totals',before.indexOf('957.28')<0&&has('budgetBody','957.28'),words('budgetBody').slice(0,140));});
+  await group('Payment stages',async()=>{
+    await open('openBudget();openDraws();');const bill=()=>{put('draws','dw1',{id:'dw1',title:'Foundation poured',amountC:15000000,status:'billed',invoiceId:'iv2',billedAt:T0,order:1,note:'',hist:[]});
+      put('inv','iv2',{id:'iv2',no:'INV-002',title:'Foundation poured',due:'',items:[{label:'Foundation poured',amount:150000,amountC:15000000,drawId:'dw1'}],total:150000,totalC:15000000,status:'sent',t:T0,sentBy:'Pat',payments:[]});};
+    el('dwContract').value='4500';const box=el('dwContract'),was=words('infoBody');bill();await run(1500);
+    T('P2-029 Payment stages is open and a teammate bills the stage: it says so',was.indexOf('INV-002')<0&&has('infoBody','INV-002'),words('infoBody').slice(0,140));
+    T('and a contract total half typed on the same sheet is untouched',el('dwContract')===box&&box.value==='4500',el('dwContract').value);});
+  await group('hands on the sheet',async()=>{
+    const PAID=Object.assign({},INV,{payments:[{id:'pm1',amount:100.1,amountC:10010,date:'2031-03-02',note:''}]});
+    await open("openInvoices();invSeg('payments');");el('bpAmount').value='12';el('bpAmount').focus();let box=el('bpAmount');put('inv','iv1',PAID);await run(1500);
+    T('Payments: an amount being typed stays, in the same box, and the list above it gets the payment',el('bpAmount')===box&&box.value==='12'&&D.activeElement===box&&has('invBody','$100.10'));
+    await open("openInvoiceDetail('h1','iv1','builder');");el('invPayAmt').value='50';el('invPayAmt').focus();box=el('invPayAmt');put('inv','iv1',PAID);await run(2500);
+    T('one invoice: an amount being typed stays in the same box',el('invPayAmt')===box&&box.value==='50'&&!has('infoBody','200.15'),words('infoBody').slice(0,140));
+    box.value=box.defaultValue;box.blur();await run(2500);
+    T('one invoice: once it is put down, the payment and what is left are there, and the amount offered is what is left',has('infoBody','$100.10')&&has('infoBody','$200.15')&&el('invPayAmt').value==='200.15',words('infoBody').slice(0,140)+' | '+el('invPayAmt').value);
+    await open('openInvoices();invCompose();');el('invTitle2').value='Kitchen, part 1';el('invExLabel').value='Extra outlet';el('invExAmount').value='250.50';T('before the OK the line says so',has('invBody','Not approved yet'));OK(true);await run(1500);
+    T('a new invoice: the line is approved on the sheet, and the title and the custom line typed so far are still there',!has('invBody','Not approved yet')&&el('invTitle2').value==='Kitchen, part 1'&&el('invExLabel').value==='Extra outlet'&&el('invExAmount').value==='250.50',el('invTitle2').value+' | '+words('invBody').slice(0,120));
+    el('invTitle2').value='Kitchen, part 2';el('invTitle2').focus();box=el('invTitle2');OK(false);await run(1500);T('a new invoice: nothing is drawn while its title is being typed',el('invTitle2')===box&&D.activeElement===box&&!has('invBody','Not approved yet'));
+    box.blur();await run(1500);T('and it catches up once the title is done, with the title as typed',has('invBody','Not approved yet')&&el('invTitle2').value==='Kitchen, part 2');
+    await open('isWideBudget=function(){return true;};openBudget();');const cell=D.querySelector('#budgetBody tr[data-line="cl1"] input.num');cell.focus();cell.value='8';COST();await run(1500);
+    T('the Money table: a budget half typed stays in its cell, and what was paid moves beside it and in the totals',D.querySelector('#budgetBody tr[data-line="cl1"] input.num')===cell&&cell.value==='8'&&D.activeElement===cell&&has('bgtS-cl1','957.28')&&has('bgtTotals','957.28'),words('bgtS-cl1')+' | '+words('bgtTotals'));
+    $p("bgtCellUndo();document.activeElement.blur();isWideBudget=function(){return window.innerWidth>=900;};true");
+    await open('openInvoices();openConfirm({title:"Void this invoice?",body:"",okLabel:"Void",onConfirm:function(){window.__voided=1;}});');OK(true);await run(1500);
+    T('a question over the sheet stays up, and the sheet under it moves',el('confirmScrim').classList.contains('show')&&words('ocTitle')==='Void this invoice?'&&has('invBody','1,200.50'));$p('ocCancel();true');
+    await open('openInvoices();');$p('closeInvoices();openSettings();true');const k=el('invBody').innerHTML;OK(true);await run(1500);T('a closed one is left alone',el('invBody').innerHTML===k);});
+  T('the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
   w.close();
 })();
 
