@@ -7674,7 +7674,7 @@ await (async function(){
         var tx={get:function(r){reads.push(r.path);if(!co&&r.path.indexOf('/co/')>=0){co=true;X.coTxN=(X.coTxN||0)+1;}var go=function(){var v=store[r.path];return {exists:!!v,data:function(){return v?JSON.parse(JSON.stringify(v)):undefined;}};};
             return (hd&&r.path.indexOf('/co/')>=0)?new Promise(function(res){setTimeout(function(){res(go());},hd);}):Promise.resolve(go());},   /* the one bar is the change order's, as for its set (S2: record saves are transactions too) */
           set:function(r,v,o){ops.push({k:'set',p:r.path,v:v,merge:!!(o&&o.merge),b:'tx'});return tx;},delete:function(r){ops.push({k:'del',p:r.path,b:'tx'});return tx;}};
-        return Promise.resolve().then(function(){return fn(tx);}).then(function(out){if(ops.length)apply(ops);return out;});}};
+        return Promise.resolve().then(function(){return fn(tx);}).then(function(out){if(ops.length){(X.txs=X.txs||[]).push(ops.map(function(o){return o.p;}));apply(ops);}return out;});}};
     Sync.on=true;Sync.mode='live';Sync.uid='uB';Sync.deviceId='devB';
     state.session={role:'builder',name:'Dean Walsh',auth:{uid:'uB'}};canGate=function(){return true;};
     window.firebase={firestore:{FieldValue:{serverTimestamp:function(){return TS;},delete:function(){return DEL;}}}};
@@ -8293,8 +8293,8 @@ await (async function(){
   const before=J("(function(){var m=0;P().invoices.forEach(function(v){var x=/INV-(\\d+)/.exec(v.no||'');if(x&&+x[1]>m)m=+x[1];});return m;})()");
   await $2("(async function(){invSave(false);await new Promise(function(r){setTimeout(r,30);});return true;})()");
   const IV2=J(`(function(){var X=__co;var p=P();var v=p.invoices.filter(function(x){return x.title&&x.title.length>=0;}).slice(-1)[0];var n=+(/INV-(\\d+)/.exec(v.no||'')||[0,0])[1];
-    return {no:v.no,st:v.status,w:X.writes.slice(),claim:!!X.store[X.pre+'numbers/inv-'+n],rec:(X.store[X.pre+'inv/'+v.id]||{}).data,sh:(function(){try{var sh=Sync._shadow[X.pid];if(!sh)return 'no shadow';var op=diffSiteOps(sh,p).filter(function(o){return o.sub==='inv'&&o.id===v.id;})[0];return op?('op '+JSON.stringify(op.data).slice(0,60)+' vs '+String((sh.colls.inv||{})[v.id])+' '+_syncHash(JSON.stringify(op.data))):true;}catch(e){return 'err '+e.message;}})(),n:n};})()`);
-  t('3c-3: Send claims the next number and writes the invoice in ONE batch',IV2.st==='sent'&&IV2.n===before+1&&IV2.claim&&IV2.w.length===2&&IV2.w.every(function(w){return / b\d+$/.test(w);})&&IV2.w[0].split(' b')[1]===IV2.w[1].split(' b')[1]&&IV2.rec&&IV2.rec.no===IV2.no&&IV2.rec.status==='sent',JSON.stringify(IV2));
+    return {no:v.no,st:v.status,w:X.writes.slice(),one:(X.txs||[]).slice(-1)[0]||[],claim:!!X.store[X.pre+'numbers/inv-'+n],rec:(X.store[X.pre+'inv/'+v.id]||{}).data,sh:(function(){try{var sh=Sync._shadow[X.pid];if(!sh)return 'no shadow';var op=diffSiteOps(sh,p).filter(function(o){return o.sub==='inv'&&o.id===v.id;})[0];return op?('op '+JSON.stringify(op.data).slice(0,60)+' vs '+String((sh.colls.inv||{})[v.id])+' '+_syncHash(JSON.stringify(op.data))):true;}catch(e){return 'err '+e.message;}})(),n:n};})()`);
+  t('3c-3: Send claims the next number and writes the invoice in ONE save (a transaction since Jan 1, which reads the number first)',IV2.st==='sent'&&IV2.n===before+1&&IV2.claim&&IV2.w.length===2&&IV2.w.every(function(w){return / btx$/.test(w);})&&IV2.one.length===2&&IV2.one.some(function(x){return /\/inv\//.test(x);})&&IV2.one.some(function(x){return /\/numbers\/inv-/.test(x);})&&IV2.rec&&IV2.rec.no===IV2.no&&IV2.rec.status==='sent',JSON.stringify(IV2));
   /* another phone already claimed the next number, and this phone's read of the claims is stale */
   $2(`(function(){var X=__co;var m=0;P().invoices.forEach(function(v){var x=/INV-(\\d+)/.exec(v.no||'');if(x&&+x[1]>m)m=+x[1];});X.store[X.pre+'numbers/inv-'+(m+1)]={kind:'inv',no:m+1,byUid:'uOther',at:'__TS__',appV:'x'};X.otherNo=m+1;X.stale(1);X.writes.length=0;return true;})()`);
   $2(INVFILL('Race','75'));
@@ -8302,11 +8302,11 @@ await (async function(){
   const IV3=J("(function(){var v=P().invoices.slice(-1)[0];return {no:v.no,st:v.status,other:__co.otherNo};})()");IV3.err=J("InvNo._last||''");
   t('3c-3: two phones at once: a taken number is refused and this phone gets the next one',IV3.st==='sent'&&IV3.no==='INV-'+String(IV3.other+1).padStart(3,'0'),IV3.err+' '+JSON.stringify(IV3));
   /* the send fails (no signal): it stays a draft with no number */
-  $2(`(function(){var X=__co;X.saved.batch=Sync.db.batch;Sync.db.batch=function(){return {set:function(){},commit:function(){var e=new Error('unavailable');e.code='unavailable';return Promise.reject(e);}};};X.writes.length=0;return true;})()`);
+  $2(`(function(){var X=__co;X.saved.tx=Sync.db.runTransaction;Sync.db.runTransaction=function(){var e=new Error('unavailable');e.code='unavailable';return Promise.reject(e);};X.writes.length=0;return true;})()`);
   $2(INVFILL('Offline','60'));
   await $2("(async function(){invSave(false);await new Promise(function(r){setTimeout(r,30);});return true;})()");
   const IV4=J("(function(){var v=P().invoices.slice(-1)[0];return {no:v.no,st:v.status};})()");
-  $2("Sync.db.batch=__co.saved.batch;true");
+  $2("Sync.db.runTransaction=__co.saved.tx;true");
   t('3c-3: a failed send stays a draft with no number',IV4.st==='draft'&&IV4.no==='',JSON.stringify(IV4));
   t('3c-3: Draft shows on the invoice page too',J("(function(){var p=P();var v=p.invoices.slice(-1)[0];return invDetailHTML(p,v,'builder').indexOf('Draft \u00b7 ')>=0;})()"));
   /* history lines on the invoice page and under each payment */
@@ -12308,9 +12308,10 @@ await (async function(){
     const EACH={label:['l1','Other'],budget:['l1',1],expect:['l1',2],trade:['l1','elec'],stage:['l1','roughin'],selId:['l1','30'],revs:['l1',[{t:1,from:1,to:2,note:'why'}]],
       amount:['c1',3],kind:['c1','committed'],lineId:['c1',''],payee:['c1','Other'],note:['c1','n'],t:['c1',T0],toward:['c1','k1'],adds:['k1',[{t:1,amount:5,note:''}]]};
     /* what the two sheets write, read from the sheets: a field added to one later fails here until the kept words have it */
-    const wrote=f=>{const s=String($p('String('+f+')')),m=/const patch=\{([\s\S]*?)\};/.exec(s);let d=0,o='';for(const c of (m||['',''])[1]){if('([{'.includes(c))d++;else if(')]}'.includes(c))d--;else if(!d)o+=c;}
-      return o.split(',').map(x=>x.split(':')[0].trim()).concat([...s.matchAll(/patch\.(\w+)=/g)].map(x=>x[1])).filter(x=>x&&!/^qb/.test(x));};
-    const all=[...new Set(wrote('saveCostLine').concat(wrote('saveCostActual')))];
+    /* since Jan 1 a sheet's fields are read in one place (clFormRead, caFormRead) and only the changed ones are written */
+    const wrote=(f,read)=>{const s=String($p('String('+f+')')),m=/return \{([\s\S]*?)\};/.exec(String($p('String('+read+')')));let d=0,o='';for(const c of (m||['',''])[1]){if('([{'.includes(c))d++;else if(')]}'.includes(c))d--;else if(!d)o+=c;}
+      return o.split(',').map(x=>x.split(':')[0].trim()).map(x=>x==='day'?'t':x).concat([...s.matchAll(/patch\.(\w+)=/g)].map(x=>x[1])).filter(x=>x&&!/^qb/.test(x));};
+    const all=[...new Set(wrote('saveCostLine','clFormRead').concat(wrote('saveCostActual','caFormRead')))];
     const same=Object.keys(EACH).filter(k=>J(`(function(){var p=${P},a=p.costs.find(function(x){return x.id==='${EACH[k][0]}';}),b=Object.assign({},a,${JSON.stringify({[k]:EACH[k][1]})});return costKeepCap(p,a,b)!==costKeepCap(p,b,a);})()`)!==true);
     t('S2 kept words: a change to any field of a budget line, a logged cost or a contract reads differently',all.length>=14&&all.every(k=>k in EACH)&&!same.length,JSON.stringify({same,all}));});
   t('S2 budget lines, logged costs and contracts: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
