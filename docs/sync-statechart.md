@@ -58,6 +58,7 @@ The server checks a save against the newest copy it holds. When another phone's 
 | Two saves | How they end |
 |---|---|
 | Two payments on one invoice | Both are on the invoice. Paid over the total, the rest shows as the homeowner's credit |
+| Two credits or charges on one sent invoice | Both are on it, the server's first. Each save carries one (the rules take one at a time), so a phone with several sends them one after another. A credit that would now take off more than is due is not added: it is kept in Money and the person is told |
 | Two invoices sent | Each gets its own number. `InvNo.send` reads the number and the invoice, and writes both in one save, so an invoice is sent with its number or still a draft |
 | A void and an OK | The void stays, and the homeowner is told the invoice was voided |
 | A price or a total changed while the homeowner taps Approve | Nothing is approved. The new amount is shown and the homeowner is asked again |
