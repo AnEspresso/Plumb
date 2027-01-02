@@ -43,13 +43,17 @@ The server's copy always stays. Each list in `SYNC_COLLS` says in `two` what hap
 
 | `two` | This phone's version | Lists |
 |---|---|---|
-| `notes` | Kept as a "Your version" note, or in the day's log | Notes, day logs, selections, bookings (their dates) |
+| `notes` | Kept as a "Your version" note, or in the day's log | Notes, day logs, selections, bookings (only when two people both moved them) |
 | `money` | Kept once in Money, Kept versions, in the words of `KEEP_CAP` (`_keepSel` for a selection) | Budget lines, logged costs, contracts, payment stages, draft invoices, a selection's price and cost |
 | `server` | Not kept, and `why` gives the reason | Payments, documents, invite codes, crew time off, forwarded mail, the homeowner's copy of a booking |
 
 A new selection takes its number from the clock (`nextSelId`), not from the highest one the phone holds, so two phones never give two selections one number. A change to one half of a selection is not news about its money: a price typed here and not sent yet stays when the homeowner takes an OK back or a teammate changes the note. If the homeowner approved the saved price meanwhile, that price stands and the new one is kept in Money (`_okdOld`). A selection deleted on another phone leaves this phone's unsent words in Field Notes. A crew's finish on an item the builder closed first goes up as the crew's own note, and a builder phone copies it into the item's history (`punchLateNote`, `punchLateSweep`). The selection form and the install spec save only what this person changed since they opened (`selFormMerge`, `specRowsNow`).
 
 A budget line, a logged cost and a contract share one list (`costs`). The server can change the form of these records without changing what they say: it adds the amounts in cents, and QuickBooks adds its mark. So the phone also remembers what the record said (`costSays`). A change of form alone is not a conflict: the edit goes up in the server's form (`costFormOf`) and no copy is kept. A save the phone never heard back about is not a conflict either: the server's confirmed copy becomes the base (`_ackEcho`).
+
+A booking is merged by parts (`Sync._bkMerge`): its days, its status, its note, its link, everything else. The phone remembers what the booking said when it last saw the server's copy (`Sync._bkBase`), so it can tell a change made here from a change made there, and each part keeps the newer of the two. Days two people both changed are a real conflict: the server's stay and this phone's go to Field Notes.
+
+What a crew answers on its link is never anybody's change. Every builder's phone copies it onto the booking, so a phone with nothing else to send writes the answer alone, in one transaction that reads the link and the booking together (`Sync._bkAnswerPush`). An answer counts only for the days it was given for (`pkYes`): new days take the old answer off the booking and off the link (`bkNewDays`, `pkRespMoved`), and the booking waits for a new one. Once the link is off or has ended, the booking keeps what the crew had said for its days, no question is open, and nothing waits for a reply (`pkAnswerHeard`). `status` on the booking is the one place that says Confirmed.
 
 ### How two money saves that meet end
 

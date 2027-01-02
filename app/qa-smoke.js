@@ -23,6 +23,7 @@ const {offlineBootCheck}=require('./qa-offline.js');
 const {updateCheck}=require('./qa-update.js');
 const {walkCheck}=require('./qa-walk.js');
 const {phoneFitCheck}=require('./qa-phonefit.js');
+const {tourWalkCheck}=require('./qa-tourwalk.js');
 
 const PORT=8131;
 const failures=[],passes=[];
@@ -142,6 +143,15 @@ async function copyPolishLane(name,browserType){
   await done();
 }
 
+/* Full test, Jan 1 2027: the tour's own buttons and the button on a message take a real tap, on a phone and a computer. See qa-tourwalk.js. */
+async function tourWalkLane(name,browserType){
+  const {page,done}=await openExample(name,'tour walk ',browserType);
+  await page.evaluate("demoIntroExplore()");
+  const r=await tourWalkCheck(page);
+  r.results.forEach(x=>t(name,x.name,x.ok,x.detail));
+  await done();
+}
+
 /* The iPhone layout check: every main screen and sheet of builder, crew and homeowner, as the installed app on a notched 390x844 iPhone,
    in WebKit only (isMobile is not a Firefox option). Scroll, sheets, status bar and home indicator. See qa-iphone.js. */
 async function iphoneLane(name,browserType){
@@ -198,6 +208,8 @@ const LANES=[
   ['firefox',()=>tapSizeLane('FIREFOX',firefox)],
   ['webkit',()=>copyPolishLane('WEBKIT',webkit)],
   ['firefox',()=>copyPolishLane('FIREFOX',firefox)],
+  ['webkit',()=>tourWalkLane('WEBKIT',webkit)],
+  ['firefox',()=>tourWalkLane('FIREFOX',firefox)],
   ['iphone',()=>iphoneLane('WEBKIT',webkit)],
   ['offline',()=>offlineLane('WEBKIT',webkit)],
   ['walk',()=>walkLane('WEBKIT',webkit)],
