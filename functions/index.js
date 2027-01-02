@@ -726,6 +726,16 @@ exports.closeLinksOnMemberRemoved = onDocumentUpdated({ document: 'sites/{siteId
     if (r) console.log(JSON.stringify({ severity: 'INFO', message: 'closeLinksOnMemberRemoved', siteId, closed: r.closed, already: r.already }));
   } catch (e) { logError('closeLinksOnMemberRemoved', e, { siteId }); throw e; }
 });
+/* Jan 2 2027: a booking that is removed, has its link turned off or goes to another crew has its crew links closed.
+   Idempotent and retried; an everyday booking save returns before any read. */
+exports.closeLinksOnBookingEnd = onDocumentWritten({ document: 'sites/{siteId}/bk/{bookingId}', retry: true }, async (event) => {
+  const { siteId, bookingId } = event.params;
+  const rec = (s) => (s.exists ? (s.data() || {}).data || {} : null);
+  try {
+    const r = await packetRetire.onBookingWrite(db, siteId, bookingId, rec(event.data.before), rec(event.data.after), Date.now(), Date.parse(event.time) || 0);
+    if (r) console.log(JSON.stringify({ severity: 'INFO', message: 'closeLinksOnBookingEnd', siteId, closed: r.closed, already: r.already }));
+  } catch (e) { logError('closeLinksOnBookingEnd', e, { siteId }); throw e; }
+});
 /* Someone taken off their last house comes off the company record (orgs/{orgId}.members) at once, with no phone involved. The
    second trigger settles what the owner's phone saves there, so an old copy of a house puts nobody back. Idempotent and
    retried; an everyday house or setup save returns before any read. */

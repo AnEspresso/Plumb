@@ -27,6 +27,9 @@
    answers: refused, it is taken back (removed, or the server's copy again). F.hang=true: the next batch or transaction reaches the
    server, and the phone is closed before the answer. The invoice rules: a sent one never goes back to a draft, approved only by
    the homeowner at the total the server has, void stays void, and a number (numbers/inv-N) is made once.
+   2.783.0: crew links: F.pk holds them by their token, F.putLink(tok,doc) is the crew's own write, and only the phone that made one
+   (createdBy) changes more than the answer and the questions on it, as packetPublisher in firestore.rules. One that is closed or
+   has run out is refused to everyone, a read too (packetLive).
    12/29: F.refuseRead(sid,sub) true refuses a listener on one record list, as the rules do: it hears an error and is over. */
 module.exports = `(function(){
   var DEL={__r4del:1};window.firebase={firestore:{FieldValue:{delete:function(){return DEL;},serverTimestamp:function(){return 'SERVER_TS';}}}};   /* C4: a selection OK's proof carries the server time */
@@ -168,17 +171,29 @@ module.exports = `(function(){
       if(no.length){no.forEach(function(w){F.refusals.push(w.r._p);});W.forEach(function(w){echo(w,false);});return rej(DENIED);}
       var h=F.hang;F.hang=false;W.reduce(function(a,w){return a.then(function(){return w.r._txSet(w.d,w.o);});},Promise.resolve()).then(h?function(){}:res,rej);};
     if(!F.net||F.silent){F.held.push(go);return;}setTimeout(go,0);});};
+  F.pk={};
+  F.putLink=function(tok,doc){F.pk[tok]=cl(doc);F.L.forEach(function(l){if(l.dead||l.path!=='packets/'+tok)return;var go=function(){if(!l.dead)l.h(ds(tok,F.pk[tok]));};if(!F.net)F.waitNet.push(go);else setTimeout(go,0);});return true;};
+  var pkRef=function(tok){var path='packets/'+tok,now=function(){return F.pk[tok]||null;};
+    var over=function(){var c=now();return !!c&&(c.revoked===true||c.siteDeleted===true||Number(c.expires)<=Date.now());};
+    var read=function(res,rej){if(over())return rej({code:'permission-denied',message:'refused by the fake'});res(ds(tok,now()));};
+    var no=function(d){var c=now();return over()?'permission-denied':!c?'not-found':(F.uid!==c.createdBy&&Object.keys(d).some(function(k){return k!=='resp'&&k!=='q';}))?'permission-denied':null;};
+    var land=function(d,res,rej){var c=no(d);F.writes.push({kind:'set',path:path,data:strip(d),uid:F.uid,refused:!!c});if(c){F.refusals.push(path);return rej({code:c,message:'refused by the fake'});}F.putLink(tok,Object.assign(cl(now()),strip(d)));res();};
+    return {id:tok,_p:path,_now:function(){return JSON.stringify(now());},_no:no,
+      get:function(){if(!F.net)return Promise.reject({code:'unavailable'});return new Promise(function(res,rej){if(F.silent)F.hung.push(function(){read(res,rej);});else read(res,rej);});},
+      update:function(d){return new Promise(function(res,rej){var go=function(){land(d,res,rej);};if(!F.net||F.silent){F.held.push(go);return;}go();});},
+      _txSet:function(d,o,same){return new Promise(function(res,rej){var go=function(){var c=same&&same();if(c)return rej(c);land(d,res,rej);};if(!F.net)return rej({code:'unavailable',message:'the client is offline'});if(F.silent){F.hung.push(go);return;}go();});},
+      onSnapshot:function(h,err){var l={path:path,h:h};F.L.push(l);var first=function(){if(l.dead)return;if(!F.net){F.waitNet.push(first);return;}read(h,function(e){l.dead=true;if(err)err(e);});};setTimeout(first,0);return function(){l.dead=true;};}};};
   F.db={runTransaction:function(fn,left){var ps=[],read=[],W=[],same=function(){var moved=!read.every(function(x){return x[0]._now()===x[1];});
         return moved?(W.some(function(w){return w[0]._no&&w[0]._no(w[1],w[2]);})?DENIED:MOVED):null;};
       /* only the first write looks: the ones after it land with it */
       var tx={get:function(r){return r.get().then(function(s){if(r._now)read.push([r,JSON.stringify(s.data()||null)]);return s;});},
-        set:function(r,d,o){var c=ps.length?null:same;W.push([r,d,o]);ps.push(function(){return r._txSet?r._txSet(d,o,c):r.set(d,o);});return tx;},delete:function(r){var c=ps.length?null:same;ps.push(function(){return r._txDel?r._txDel(c):r.delete();});return tx;}};
+        set:function(r,d,o){var c=ps.length?null:same;W.push([r,d,o]);ps.push(function(){return r._txSet?r._txSet(d,o,c):r.set(d,o);});return tx;},update:function(r,d){return tx.set(r,d,{merge:true});},delete:function(r){var c=ps.length?null:same;ps.push(function(){return r._txDel?r._txDel(c):r.delete();});return tx;}};
       /* all of a transaction's writes land together, so a lost ack is heard only after the last of them */
       var lost=null,one=function(f){return function(){return f().catch(function(e){if(!e||e.message!=='ack lost')throw e;lost=e;});};};
       return Promise.resolve(fn(tx)).then(function(v){if(F.before&&ps.length){var bf=F.before;F.before=null;bf();}var h=ps.length&&F.hang;if(h)F.hang=false;return ps.reduce(function(a,f){return a.then(one(f));},Promise.resolve()).then(function(){if(h)return new Promise(function(){});if(lost)throw lost;return v;});})
         .catch(function(e){if(e!==MOVED||left===0)throw e;return F.db.runTransaction(fn,(left===undefined?4:left)-1);});},
     batch:function(){var ops=[],W=[];var b={set:function(r,d,o){W.push({r:r,d:d,o:o});ops.push(function(){return r.set(d,o);});return b;},update:function(r,d){ops.push(function(){return r.update(d);});return b;},delete:function(r){ops.push(function(){return r.delete();});return b;},commit:function(){if(W.length===ops.length&&W.every(function(w){return w.r._sub;}))return batchGo(W);return ops.reduce(function(a,f){return a.then(f);},Promise.resolve());}};return b;},
-    collection:function(n){return {where:function(){return {onSnapshot:function(o,h){return listen('sites',null,null,o,h);}};},doc:function(sid){return docRef(String(sid));}};},
+    collection:function(n){if(n==='packets')return {doc:function(tok){return pkRef(String(tok));}};return {where:function(){return {onSnapshot:function(o,h){return listen('sites',null,null,o,h);}};},doc:function(sid){return docRef(String(sid));}};},
     terminate:function(){return Promise.resolve();},clearPersistence:function(){return Promise.resolve();}};
   /* a phone: its own device id, its own houses and sync base (kept across F.phone calls, like a real phone that is closed and opened) */
   F.phones={};

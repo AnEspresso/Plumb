@@ -114,7 +114,8 @@ t('a full house gives out only the builder, the street, the shared photos and th
   assert.deepStrictEqual(page.photos.map((p) => [p.day, q(p.url).p]), [['2026-12-28', 'ph_b'], ['2026-12-28', 'ph_b2'], ['2026-12-20', 'ph_a']], 'newest first, and nothing from a punch item');
   const text = JSON.stringify(page);
   assert.ok(!/SECRET/i.test(text), text); assert.ok(!/\d{5,}67|98765/.test(text), 'no amounts'); assert.ok(!text.includes(token), 'a photo address does not carry the link');
-  assert.ok(!text.includes('h1'), 'nor the house id');
+  /* a photo address holds two random words (h and s), and about 1 run in 25 one of them spelled h1 by chance */
+  assert.ok(!text.replace(/([?&][hs]=)[\w-]{16,}/g, '$1').includes('h1'), 'nor the house id');
   assert.strictEqual(db.log.length, writes, 'opening the link writes nothing');
 });
 t('crew days only when the house says so', async () => {

@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.782.0 - The company name is on invoices, change orders and crew links';
+const SIM_VERSION='2.785.0 - The company name is on invoices, change orders and crew links';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -1857,10 +1857,10 @@ t('snapshot carries no prices or budget data', JSON.stringify(snap).indexOf('pri
 {const dl=JSON.parse($("(function(){var p=JSON.parse(JSON.stringify(state.projects[1]));var b=p.bookings.find(function(x){return x.trade==='plumb';});b.note='Bid was $12,400, be there at 7';"
   +"p.docs.push({aud:'subs',n:'Plumbing bid $12,400.pdf',trade:'plumb'});p.buildBrief={priorities:'Quiet pipes',look:'Brass',tradeoffs:'Spend $5k on the kitchen',by:'You',at:1};"
   +"p.items.push({id:'n513',cap:'Moved the drain, 450 dollars extra',area:'Kitchen',crew:specLabel('plumb'),t:Date.now()},{id:'i513',cap:'Fix the $80 valve',area:'Kitchen',crew:specLabel('plumb'),issue:true,status:'open',t:Date.now()});"
-  +"var s=tradeSelections(p,'plumb')[0];s.item='Faucet ($1,250.00)';s.specCustom=[{id:'c5130000',label:'Set height',who:'builder',value:'42 in'}];return JSON.stringify({s:packetSnapshot(p,b),d:houseDest(p),fp:tradeSpecFingerprint(p,'plumb')});})()"));
-const seen=Object.assign({},dl.s);delete seen.specAt;const js=JSON.stringify(seen);
+  +"var s=tradeSelections(p,'plumb')[0];s.item='Faucet ($1,250.00)';s.specCustom=[{id:'c5130000',label:'Set height',who:'builder',value:'42 in'}];return JSON.stringify({s:packetSnapshot(p,b),d:houseDest(p),fp:pkFp(tradeSpecFingerprint(p,'plumb'))});})()"));
+const js=JSON.stringify(dl.s);
 t('#513 a packet carries no dollar figure, in the note, a file name, the brief, the history, the punch list or a selection',!/\$\s?\d|\d\s?dollars/i.test(js)&&js.indexOf('[removed]')>=0,(js.match(/.{30}(\$\s?\d|\d\s?dollars).{20}/i)||[''])[0]);
-t('#513 the words around it, the sizes, the address and the marks the page compares are left alone',dl.s.note==='Bid was [removed], be there at 7'&&js.indexOf('42 in')>=0&&(!dl.d||dl.s.ctx.access.dest===dl.d)&&dl.s.specAt===dl.fp,JSON.stringify([dl.s.note,(dl.s.specs||[])[0],dl.d,dl.s.ctx.access,dl.s.specAt,dl.fp]));}
+t('#513 the words around it, the sizes and the address are left alone, and the mark the page compares is the house one without the amounts',dl.s.note==='Bid was [removed], be there at 7'&&js.indexOf('42 in')>=0&&(!dl.d||dl.s.ctx.access.dest===dl.d)&&dl.s.specAt===dl.fp,JSON.stringify([dl.s.note,(dl.s.specs||[])[0],dl.d,dl.s.ctx.access,dl.s.specAt,dl.fp]));}
 t('snapshot expiry outlives the booking', snap.expires>snap.end&&snap.expires>Date.now()+6*86400000);
 t('snapshot docs are sub-audience names only', Array.isArray(snap.docs)&&snap.docs.every(d=>typeof d==='string'));
 // guest render from a fixture (exactly the offline/QA path)
@@ -1938,7 +1938,7 @@ t('guest page carries a Preferences section', (function(){$("_gpSnap.resp=null;_
 $("closeGuestPreview()");
 // stamping writes reply + question state onto the synced booking
 t('packet stamping records reply and open questions on the booking', (function(){
-  $("(function(){var p=state.projects[1];var b=p.bookings[0];_pkStamp(p,b,{resp:{status:'change',start:1900000000000,end:1900100000000,note:'wk later',t:5},q:[{text:'a'},{text:'b',a:'ans'}]});})()");
+  $("(function(){var p=state.projects[1];var b=p.bookings[0];b.pkToken='fixture-x';_pkStamp(p,b,{resp:{status:'change',start:1900000000000,end:1900100000000,note:'wk later',t:5},q:[{text:'a'},{text:'b',a:'ans'}]});delete b.pkToken;})()");
   const b=JSON.parse($("JSON.stringify(state.projects[1].bookings[0])"));
   return b.pkResp&&b.pkResp.status==='change'&&b.pkQOpen===1&&b.pkStamp>0;})());
 t('NEEDS YOU surfaces the suggested dates and the question', (function(){
@@ -2463,7 +2463,7 @@ t('waiting shows ask this crew again', $("String(_bkBriefHTML)").indexOf('Ask th
 t('the tapped reason leads the booking', $("String(_nyIssues)").indexOf("openBk('${p.id}|${b.id}','wait')")>=0&&$("String(openBk)").indexOf('_bkLead')>=0&&$("String(bkLeadOrder)").indexOf('appendChild')>=0);
 t('booking alerts have a gap', $("!!document.getElementById('bkAlerts')")===true&&$("document.documentElement.innerHTML").indexOf('.bk-alerts{display:flex;flex-direction:column;gap:12px')>=0);
 t('the packet link sits after the review', $("!!document.getElementById('bkSendLink')")===true&&$("String(bkRenderGuestRow)").indexOf('sendGuestPacket')<0&&$("String(bkRenderSendLink)").indexOf('sendGuestPacket')>=0);
-t('a sent packet updates live', $("String(persist)").indexOf('pkPublishSoon')>=0&&$("String(pkPublishOne)").indexOf("update(")>=0&&$("String(pkPublishOne)").indexOf('resp')<0&&$("String(_gpListen)").indexOf('onSnapshot')>=0);
+t('a sent packet updates live', $("String(persist)").indexOf('pkPublishSoon')>=0&&$("String(pkPublishOne)").indexOf("update(")>=0&&$("String(pkPublishOne)").split('resp').length===2&&$("String(pkPublishOne)").indexOf('const ans=pkRespMoved(bb,n.fresh,sv);if(ans!==undefined)patch.resp=ans;')>=0&&/if\(!had\|\|!pkDatesMoved\(fresh,g\)\)return undefined;/.test($("String(pkRespMoved)"))/* 2.783.0: the crew's answer is touched only when its days move */&&$("String(_gpListen)").indexOf('onSnapshot')>=0);
 t('packet updates say what changed', $("typeof pkDiffWhat")==='function'&&$("String(_gpRender)").indexOf('gp-updated')>=0&&$("String(pkPublishOne)").indexOf('lastChange')>=0&&$("typeof pkOfferTellThem")==='function');
 t('double-booked names the dates', $("typeof _dblWhere")==='function'&&$("String(_bkBriefHTML)").indexOf('_dblWhere')>=0&&$("String(_bkBriefHTML)").indexOf('See their schedule')>=0&&$("typeof openCalCrew")==='function'&&$("String(calVisibleBookings)").indexOf('calCrewFilter')>=0);
 t('2.508.0: a refused org get does not create that org; a missing doc is readable', $("String(Org._adopt)").indexOf('A missing org is refused')<0&&$("String(Org._adopt)").indexOf('rules allow get when it does not exist')>=0&&$("String(Org.push)").indexOf('_canWrite')>=0&&$("String(Org._pickId)").indexOf('_houseOrgs')>=0);
@@ -2523,7 +2523,7 @@ t('a date change whispers on the house card', (function(){
 t('the packet page keeps listening after it opens', $("String(renderGuestPacket)").indexOf('_gpListen')>=0&&$("String(_gpListen)").indexOf('onSnapshot')>=0);
 t('a painted packet is not wiped on a slow retry', $("String(renderGuestPacket)").indexOf('painted')>=0&&$("String(renderGuestPacket)").indexOf('20000')>=0);
 t('answers are stamped onto the booking so Needs You can show them', $("String(_pkStamp)").indexOf('pkQs')>=0);
-t('the live packet is refreshed with new docs and specs', $("typeof pkPublishOne")==='function'&&$("String(pkPublishOne)").indexOf('docs')>=0&&$("String(persist)").indexOf('pkPublishSoon')>=0&&$("String(pkPublishOne)").indexOf('.resp')<0);
+t('the live packet is refreshed with new docs and specs', $("typeof pkPublishOne")==='function'&&$("String(pkPublishOne)").indexOf('docs')>=0&&$("String(persist)").indexOf('pkPublishSoon')>=0&&$("String(pkPublishOne)").split('.resp').length===2);
 
 
 /* ════ 14l · PRIVACY & LEGAL + ACCOUNT DELETION ════ */
@@ -8422,7 +8422,7 @@ await (async function(){
   t('G3: a payment voided on an invoice tells the homeowner, with the reason',g3.length===1&&g3[0].title.indexOf('Payment no longer counted')===0&&g3[0].body.indexOf('Check bounced')>=0&&g3[0].body.indexOf('INV-007')>=0,JSON.stringify(g3));
   const g3b=JSON.parse(NDIFF({payments:[{id:'pz',amount:2000,label:'Deposit'}]},{payments:[{id:'pz',amount:2000,label:'Deposit',voidedAt:6,voidReason:'Entered twice'}]}));
   t('G3: a payment voided on the payments list tells the homeowner',g3b.length===1&&g3b[0].aud==='client'&&g3b[0].body.indexOf('Entered twice')>=0&&g3b[0].body.indexOf('Deposit')>=0,JSON.stringify(g3b));
-  t('G3: the notice snapshot carries payments and the pmts listener scans it',J("Array.isArray(Notify.snap({payments:[{id:'a',amount:1}]}).payments)")===true&&SRC.indexOf("if((c.sub==='pmts'||c.sub==='docs'||c.sub==='crewoff')&&changed&&_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}")>=0);   /* 2.582.0: and crew time off */
+  t('G3: the notice snapshot carries payments and the pmts listener scans it',J("Array.isArray(Notify.snap({payments:[{id:'a',amount:1}]}).payments)")===true&&SRC.indexOf("if((c.sub==='pmts'||c.sub==='docs'||c.sub==='crewoff'||c.sub==='bk')&&changed&&_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}")>=0);   /* 2.582.0: and crew time off; 2.783.0: and bookings (a crew can’t make it) */
   /* ---------- step 5: ready for Rules A2 (2.481.0); app side only, rules cases live in rulescheck.js ---------- */
   t('A2: the sync stamp carries the server time (M-7)',J("(function(){try{var s=Sync._stamp();return ('at' in s)&&typeof s.appV==='string'&&s.appV.split('.').length===3;}catch(e){return 'err '+e.message;}})()")===true);
   t('A2: every live money builder claims an invoice number, switch or not',SRC.indexOf("allowed(p){try{return !!(p&&typeof Sync")>=0&&SRC.indexOf("allowed(p){try{return !!(PaperTrail.on&&p")<0);
@@ -8796,7 +8796,7 @@ await (async function(){
   t('#5 files go to live/sites/<house>/docs-<audience>/<id>; old files keep the shared docs folder',f5.path==='live/sites/b3/docs-subs/doc_x'&&f5.dp==='live/sites/b3/docs/docT1 live/sites/b3/docs-all/docA1',f5.path+' '+f5.dp);
   t('#7 every upload names its uploader (the rules let only them replace or delete it)',f5.meta.customMetadata.uploader==='uB'&&f5.meta.contentType==='application/pdf',JSON.stringify(f5.meta));
   t('#5 a record never carries a storage download link; an outside link stays',!('fileUrl' in f5.row[0])&&f5.row[0].aud==='subs'&&f5.row[1].fileUrl==='https://example.com/b.pdf',JSON.stringify(f5.row));
-  t('#5 no download link is written onto a record any more (photos and documents fetch one when shown)',SRC.indexOf('e.url=await ref.getDownloadURL()')<0&&SRC.indexOf('it.photoUrl=e.url')<0&&SRC.indexOf('d.fileUrl=e.url')<0&&$2("String(backfillPhotos)").indexOf("FileURL.get(photoPath(p.id,it))")>=0&&$2("String(photoPath)").indexOf("'live/sites/'")>=0&&$2("String(docFileUrl)").indexOf('FileURL.get(docPath(')>=0);
+  t('#5 no download link is written onto a record any more (photos and documents fetch one when shown)',SRC.indexOf('e.url=await ref.getDownloadURL()')<0&&SRC.indexOf('it.photoUrl=e.url')<0&&SRC.indexOf('d.fileUrl=e.url')<0&&$2("String(photoFetch)").indexOf("FileURL.get(photoPath(p.id,it))")>=0&&$2("String(photoPath)").indexOf("'live/sites/'")>=0&&$2("String(docFileUrl)").indexOf('FileURL.get(docPath(')>=0);
   /* #282 (Field Notes C2, security F2): a team-only photo is kept where only builders can open it (photos-team), the way
      #5 split documents by audience. A shared photo keeps the photos folder, which crews and homeowners open by name and
      can no longer list. The photo follows its note: sharing moves it out, making it team-only again moves it back.
@@ -8814,7 +8814,7 @@ await (async function(){
       r.st2=CloudFiles._stamp({kind:'photos',id:'ph282a',done:1});r.aud2=it.photoAud;r.q1b=push(it);
       it.share=false;r.q2=push(it);
       var old={id:'n282o',cap:'Old photo',area:'Whole House',crew:'',photoId:'ph282o',share:false,t:1,by:'Dean Walsh'};p.items.unshift(old);r.q3=push(old);
-      r.bf=String(backfillPhotos).indexOf('FileURL.get(photoPath(')>=0;
+      r.bf=String(photoFetch).indexOf('FileURL.get(photoPath(')>=0&&String(backfillPhotos).indexOf('photoFetch(')>=0;
       r.pp=String(processPhoto).indexOf('CloudFiles.queue(photoKindFor(')>=0;
       r.hook=String(Sync._pushOne).indexOf('this._photoFollow(p,ops)')>=0;
     }catch(e){r.err=String(e&&e.message);}
@@ -11606,29 +11606,41 @@ await (async function(){
   t('update: waits while words are typed in the open sheet or a box, reloads once nothing is being typed',sw.typed===true&&sw.prompt===true&&sw.empty===false&&sw.closed===false,JSON.stringify(sw));
   t('update: the reload after a new version goes through that wait (appBusy: the tour, words typed, S6 a photo picked, #698 an unsaved pick), never straight to location.reload',/reloading = true;\s*whenFree\(placeReload\);/.test(src)&&!/reloading = true; location\.reload\(\)/.test(src)&&/function appBusy\(\)\{\s*try\{return !!document\.getElementById\('tourCatch'\)\|\|swTypingOpen\(\)\|\|swPhotoOpen\(\)\|\|formDirty\(\);\}/.test(src),'controllerchange handler');
   t('#698 the reload when the signal comes back goes through the same wait, and both keep the place first',/if\(appBusy\(\)\)\{setTimeout\(go,2000\);return;\}/.test(src)&&/function placeReload\(\)\{placeSave\(\);pageReload\(\);\}/.test(src),'sdkReloadOnSignal');
-  /* ── 8 · GAP for Peter (B1): a booking changed on two phones is last-write-wins today (no keep-both for bookings) ── */
+  /* ── 8 · B1: a booking two phones gave different days ── */
   const BKD=s=>Date.parse(s+'T00:00:00');   /* a booking keeps its days as numbers */
   seed('new');
   $4(`(function(){__F.site('${SID}').colls.bk={b1:{data:{id:'b1',subName:'Clearwater Plumbing',trade:'plumb',start:${BKD('2031-05-01')},end:${BKD('2031-05-02')},status:'pending'},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};return true;})()`);
   await phone('builderK','uB',BU);
   $4('__F.offline();true');
   $4(`(function(){var b=${P4}.bookings.find(function(x){return x.id==='b1';});b.start=${BKD('2031-05-08')};b.end=${BKD('2031-05-09')};persist();return true;})()`);
-  $4(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.bk.b1));d.data.status='confirmed';d.data.note='See you the 1st';d.updatedBy='dev_crew';d.updatedByUid='uS';__F.put('${SID}','bk','b1',d);return true;})()`);
+  $4(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.bk.b1));d.data.start=${BKD('2031-05-04')};d.data.end=${BKD('2031-05-05')};d.data.status='modified';d.data.note='See you the 4th';d.updatedBy='dev_crew';d.updatedByUid='uS';__F.put('${SID}','bk','b1',d);return true;})()`);
   $4("__toasts.length=0;__F.online();window.dispatchEvent(new Event('online'));true");await sleep(900);await settle();await push();
   const bkL=J(`${P4}.bookings.find(function(x){return x.id==='b1';})`),bkS=(J(`__F.site('${SID}').colls.bk`).b1||{}).data||{};
   /* FIXED (B1, 2.578.0; was a GAP pinned in 2.576.0): the server's copy still wins, and this phone's dates are kept as a builders-only Field Note */
   const bkNote=srvItem('Your version: Clearwater Plumbing May 8, 2031 to May 9, 2031 \u00b7 pending');
-  t('FIXED (B1): a booking’s new dates set with no signal, while the crew confirmed it: the server copy stays, the phone’s dates are saved as a builders-only Field Note, with the toast',bkL.start===BKD('2031-05-01')&&bkS.start===BKD('2031-05-01')&&bkS.status==='confirmed'
+  t('FIXED (B1): a booking’s new dates set with no signal, while the crew moved it too: the server copy stays, the phone’s dates are saved as a builders-only Field Note, with the toast',bkL.start===BKD('2031-05-04')&&bkS.start===BKD('2031-05-04')&&bkS.status==='modified'
       &&J(`${P4}.items.filter(function(i){return /^Your version: Clearwater Plumbing May 8, 2031 to May 9, 2031/.test(i.cap);}).length`)===1
       &&bkNote.length===1&&JSON.stringify(bkNote[0].d.see)==='[]'&&!bkNote[0].d.share
       &&J('__toasts').filter(x=>x==='Someone else changed this booking too. Your dates are saved in Field Notes.').length===1,JSON.stringify({bkL,bkS,bkNote,toasts:J('__toasts')}));
-  t('B1: nothing was refused and the booking itself went back to the server’s copy (no write over the crew’s confirm)',J('__F.refusals').length===0&&!J('__F.writes').some(w=>/\/bk\/b1$/.test(w.path)&&!w.refused&&w.data&&w.data.data&&w.data.data.start===BKD('2031-05-08')),JSON.stringify(J('__F.writes').map(w=>w.path)));
+  t('B1: nothing was refused and the booking itself went back to the server’s copy (no write over the crew’s dates)',J('__F.refusals').length===0&&!J('__F.writes').some(w=>/\/bk\/b1$/.test(w.path)&&!w.refused&&w.data&&w.data.data&&w.data.data.start===BKD('2031-05-08')),JSON.stringify(J('__F.writes').map(w=>w.path)));
+  /* 2.783.0 (full test, Jan 1): the crew only said yes to the old days. Nobody else moved it, so the builder's new days hold and wait
+     for a yes of their own. Until now they were put in a Field Note and the booking stayed Confirmed for the old days. */
+  seed('new');
+  $4(`(function(){__F.site('${SID}').colls.bk={b1:{data:{id:'b1',subName:'Clearwater Plumbing',trade:'plumb',start:${BKD('2031-05-01')},end:${BKD('2031-05-02')},status:'pending'},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};return true;})()`);
+  await phone('builderK1','uB',BU);
+  $4('__F.offline();true');
+  $4(`updateBooking(${P4},'b1',{start:${BKD('2031-05-08')},end:${BKD('2031-05-09')},status:'pending'});true`);
+  $4(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.bk.b1));d.data.status='confirmed';d.data.note='See you the 1st';d.updatedBy='dev_crew';d.updatedByUid='uS';__F.put('${SID}','bk','b1',d);return true;})()`);
+  $4("__toasts.length=0;__F.online();window.dispatchEvent(new Event('online'));true");await sleep(900);await settle();await push();
+  const mvL=J(`${P4}.bookings.find(function(x){return x.id==='b1';})`),mvS=(J(`__F.site('${SID}').colls.bk`).b1||{}).data||{};
+  t('B1: new dates set with no signal while the crew said yes to the old ones: they hold, wait for a yes, and the crew’s note stays',mvL.start===BKD('2031-05-08')&&mvS.start===BKD('2031-05-08')&&mvS.status==='pending'&&mvL.status==='pending'&&mvS.note==='See you the 1st'
+      &&J(`${P4}.items.filter(function(i){return /^Your version/.test(i.cap);}).length`)===0&&!J('__toasts').some(x=>/Someone else/.test(x)),JSON.stringify({mvL,mvS,toasts:J('__toasts')}));
   /* only dates count: another phone changing the same booking while this phone changed nothing of it adds no note */
   seed('new');
   $4(`(function(){__F.site('${SID}').colls.bk={b2:{data:{id:'b2',subName:'Clearwater Plumbing',trade:'plumb',start:${BKD('2031-07-01')},end:${BKD('2031-07-02')},status:'pending'},updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};return true;})()`);
   await phone('builderK2','uB',BU);
   $4(`(function(){__toasts.length=0;var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.bk.b2));d.data.status='confirmed';d.updatedBy='dev_crew';d.updatedByUid='uS';__F.put('${SID}','bk','b2',d);return true;})()`);await sleep(300);await settle();
-  t('B1: a booking only the other phone changed is replaced quietly (no note, no toast)',J(`${P4}.items.filter(function(i){return /^Your version/.test(i.cap);}).length`)===0&&J('__toasts').length===0&&J(`${P4}.bookings.find(function(x){return x.id==='b2';}).status`)==='confirmed',JSON.stringify(J('__toasts')));
+  t('B1: a booking only the other phone changed is replaced quietly (no note, no word about a clash; only the crew’s yes is news)',J(`${P4}.items.filter(function(i){return /^Your version/.test(i.cap);}).length`)===0&&J('__toasts').join('|')==='Clearwater Plumbing confirmed — '+J(`${P4}.street||${P4}.name`)&&J(`${P4}.bookings.find(function(x){return x.id==='b2';}).status`)==='confirmed',JSON.stringify(J('__toasts')));
   /* B1 for stage dates: a stage window both builder phones changed (the house record's per-entry merge) */
   seed('new');
   $4(`(function(){__F.site('${SID}').doc.meta.schedule={framing:{start:'2031-06-01',end:'2031-06-10'},drywall:{start:'2031-08-01',end:'2031-08-05'}};return true;})()`);
@@ -11811,11 +11823,17 @@ await (async function(){
   await run('booking',async()=>{
     seed();await phone('deanB');
     await oneBar('booking',`(function(){var b=${P7}.bookings.find(function(x){return x.id==='b1';});b.start=${BKD('2031-05-08')};b.end=${BKD('2031-05-09')};persist();return true;})()`);
-    theirs('bk','b1',"r.status='confirmed';r.note='See you the 1st';");
+    theirs('bk','b1',"r.start="+BKD('2031-05-04')+";r.end="+BKD('2031-05-05')+";r.status='modified';r.note='See you the 4th';");
     await back();
     const s=srv('bk','b1')||{},kept=srvNotes('/^Your version: Clearwater Plumbing May 8, 2031 to May 9, 2031/');
-    t('S2 booking: the crew’s confirm on the server stays (its dates too), and Dean’s new dates are kept as a builders-only note, with the toast',s.status==='confirmed'&&s.start===BKD('2031-05-01')&&kept.length===1
+    t('S2 booking: the crew’s own new dates on the server stay, and Dean’s are kept as a builders-only note, with the toast',s.status==='modified'&&s.start===BKD('2031-05-04')&&kept.length===1
       &&JSON.stringify(kept[0].see)==='[]'&&J('__toasts').indexOf('Someone else changed this booking too. Your dates are saved in Field Notes.')>=0&&refused()===0,JSON.stringify({s,kept:kept.map(k=>k.cap),toasts:J('__toasts')}));
+    /* 2.783.0: the crew only said yes to the old dates: Dean's hold, and wait for a yes of their own */
+    seed();await phone('deanB2');
+    await oneBar('booking',`updateBooking(${P7},'b1',{start:${BKD('2031-05-08')},end:${BKD('2031-05-09')},status:'pending'});true`);
+    theirs('bk','b1',"r.status='confirmed';r.note='See you the 1st';");
+    await back();const s2=srv('bk','b1')||{};
+    t('S2 booking: a yes to the old dates does not undo Dean’s new ones',s2.start===BKD('2031-05-08')&&s2.status==='pending'&&s2.note==='See you the 1st'&&srvNotes('/^Your version/').length===0&&refused()===0,JSON.stringify({s2,toasts:J('__toasts')}));
   });
   await run('selection',async()=>{
     seed();await phone('deanS');
@@ -12538,7 +12556,7 @@ await (async function(){
   t('openConfirm · the secondary button runs onSecondary; a tap outside (ocCancel) never does',/function ocSecondary\(\)/.test(SRC)&&/id="ocCancel" onclick="ocSecondary\(\)"/.test(SRC)&&/confirmScrim:'ocCancel'/.test(SRC));
   /* B1 lever: every record kind a phone listens to and also writes, where two phones can both change one record, is in the
      keep-both list (logs, items, sel, bk) or is merged on its own (inv by invMergeServer, pmts by _pmtPush) */
-  t('B1 · lever: the record listener keeps both for logs, notes, selections and bookings (dates)',/if\(idx>=0&&c\.two==='notes'&&\(c\.sub!=='bk'\|\|\(role0==='builder'&&bkDatesDiffer\(/.test(SRC)&&['logs','items','sel','bk'].every(s=>new RegExp("\\{f:'\\w+',sub:'"+s+"',[^\\n]*,two:'notes'\\}").test(SRC))&&/if\(conf\.bk\)toast\('Someone else changed this booking too\. Your dates are saved in Field Notes\.'\)/.test(SRC));
+  t('B1 · lever: the record listener keeps both for logs, notes, selections and bookings (dates)',/if\(c\.sub==='bk'&&idx>=0\)\{nr=this\._bkMerge\([^\n]*\n\s*else if\(idx>=0&&c\.two==='notes'\)/.test(SRC)&&/_bkMerge\(p,sid,key,loc,rec,conf\)\{[\s\S]{0,2500}this\._keepBoth\(p,\{sub:'bk'\},rec,loc,conf,false\)/.test(SRC)&&['logs','items','sel','bk'].every(s=>new RegExp("\\{f:'\\w+',sub:'"+s+"',[^\\n]*,two:'notes'\\}").test(SRC))&&/if\(conf\.bk\)toast\(BK_TWO\)/.test(SRC)&&/const BK_TWO='Someone else changed this booking too\. Your dates are saved in Field Notes\.'/.test(SRC));
   /* note numbering: _keepBoth knows when this phone never had the server's note */
   const nn=J(`(function(){var p={id:'nn',items:[],nextId:50,subs:[]};var conf={add:[]};var o={};
     Sync._keepBoth(p,{sub:'items'},{id:9,cap:'theirs',t:100},{id:9,cap:'mine',t:200},conf,true);o.diff=conf.add.map(function(n){return n.cap;});o.renum=!!conf.renum;o.note=!!conf.note;
@@ -17629,6 +17647,109 @@ await (async function(){
   w.close();
 })();
 
+/* ── the photo of a note is never replaced by mistake (P6-039, full test 1/1) ──
+   A note opened before its photo was on the phone said Add a photo, and went on saying it after the photo had come. A photo added
+   there took the place of the real one on the server. The same sheet put a photo that was slow to read on the note opened next, and
+   dropped the photo of whoever was second when two people each added one. */
+S('the photo of a note is never replaced by mistake');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const J=x=>JSON.parse($('JSON.stringify('+x+')'));
+  const el=id=>w.document.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const until=async(f,ms)=>{for(let k=0;k<(ms||1500)/20;k++){if(f())return true;await wait(20);}return !!f();};
+  const WAY='1 photo on the way';
+  /* a server and a photo store this test can open and shut. window.__n: files is what the server has, here what this phone has */
+  $(`window.__n={files:{},here:{},asked:[],stall:{},net:true,store:true,read:0};
+    idbGet=async function(k){if(!__n.store)throw idbDown();return __n.here[k];};idbPut=async function(k,b){__n.here[k]=b;};
+    accountExpected=function(){return true;};liveFiles=function(p){return !p.sample;};CloudFiles.onServer=function(){};
+    Object.defineProperty(navigator,'onLine',{configurable:true,get:function(){return __n.net;}});
+    firebase=Object.assign(window.firebase||{},{storage:function(){return {ref:function(path){return {getDownloadURL:async function(){const id=path.split('/').pop();__n.asked.push(id);
+      if(!__n.net)throw Object.assign(new Error('offline'),{code:'storage/retry-limit-exceeded'});
+      if(!__n.files[id])throw Object.assign(new Error('none'),{code:'storage/object-not-found'});return 'https://files.test/'+id;}};}};}});
+    fetch=async function(u){const id=String(u).split('/').pop();while(__n.stall[id])await new Promise(function(r){setTimeout(r,10);});return {ok:true,blob:async function(){return new Blob([id],{type:'image/jpeg'});}};};
+    URL.createObjectURL=function(){return 'blob:https://sim.test/'+(++window.__blob);};window.__blob=0;
+    processPhoto=async function(f){await new Promise(function(r){setTimeout(r,__n.read);});if(/bad/.test(f.name))throw new Error('not a photo');photoURLs[f.name]='blob:https://sim.test/'+f.name;return f.name;};
+    window.__said=[];toast=(function(o){return function(m){window.__said.push(String(m));return o(m);};})(toast);true`);
+  const DAY=864e5,NOW=Date.now();
+  const note=(id,ph,more)=>Object.assign({id,cap:'Note '+id,area:'Whole House',crew:'',issue:false,photoId:ph||null,photoAud:'team',sw:'dove',t:NOW-6e4,day:0,share:false},more||{});
+  const house=(items,more)=>$("(function(){clearTimeout(_bf.timer);_bf.timer=null;Object.keys(photoURLs).forEach(function(k){delete photoURLs[k];});FileURL._c={};FileURL._miss={};__n.here={};state.session={role:'builder',name:'You',auth:{uid:'uPH'}};state.projects=["
+    +JSON.stringify(Object.assign({id:'phH',name:'Photo House',street:'9 Photo Rd',stageDone:{},members:{},items,logs:[],bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:500},more||{}))+"];state.activeId='phH';__said=[];__n.asked=[];return true;})()");
+  const open=id=>$('openRecord('+id+');true'),close=()=>$('closeRecord();true');
+  const says=()=>el('recThumb').textContent.replace(/\s+/g,' ').trim(),img=()=>!!el('recThumb').querySelector('img'),taps=()=>el('recThumb').querySelectorAll('button').length;
+  const phOf=id=>$('(P().items.find(function(i){return i.id==='+id+';})||{}).photoId');
+  const pick=name=>$("onRecPhoto({target:{files:[{name:"+JSON.stringify(name)+"}]}});true");
+  const save=()=>$('saveRecord();true');
+
+  /* slow photos */
+  $("__n.files={phA:1,phB:1};__n.stall={phA:1};true");house([note(1,'phA'),note(2,'phB'),note(3,null)]);open(1);
+  t('a note whose photo is not on this phone says it is on the way',says()===WAY&&!img(),says());
+  t('and has nothing to tap that puts another photo in its place',taps()===0,el('recThumb').innerHTML.slice(0,160));
+  el('recNote').value='Half typed';$("__n.stall={};true");
+  t('the photo shows in the open note when it comes',await until(img),says());
+  t('Replace photo is there once the photo can be seen',says()==='Replace photo',says());
+  t('what was being typed is still there',el('recNote').value==='Half typed');
+  save();t('saving the words keeps the photo',phOf(1)==='phA'&&$('P().items[0].cap')==='Half typed',phOf(1));
+  open(3);t('a note with no photo says Add a photo',says()==='Add a photo'&&taps()===1,says());
+  pick('phMine');await until(img);save();t('and the one added is saved',phOf(3)==='phMine',phOf(3));
+
+  /* no signal, then a signal. Nothing is asked for while the phone has none. */
+  $("__n.net=false;true");house([note(1,'phA')]);open(1);await wait(60);
+  t('with no signal the note says the same, and asks for nothing',says()===WAY&&taps()===0&&J('__n.asked').length===0,says()+' '+J('__n.asked'));
+  $("__n.net=true;true");t('the photo comes by itself once there is a signal',await until(img,6500),says());close();
+  const quiet=J('__n.asked').length;await wait(5300);t('a closed note asks for nothing more',J('__n.asked').length===quiet,J('__n.asked').join());
+
+  /* a big house: 40 photos a pass, and this one is last in line */
+  $("for(let i=0;i<90;i++)__n.files['phQ'+i]=1;__n.stall={phQ0:1};true");house(Array.from({length:90},(x,i)=>note(i+1,'phQ'+i)));
+  $('backfillPhotos();true');await wait(20);open(90);
+  t('the photo of the open note does not wait for the rest of the house',await until(img,800)&&J('__n.asked').length<5,says()+' '+J('__n.asked').length);close();
+  $("__n.stall={};true");await until(()=>$('Object.keys(photoURLs).length')>=41,2500);
+  t('no photo is fetched twice',J('__n.asked').length===new Set(J('__n.asked')).size,J('__n.asked').length);
+
+  /* the photo is in this phone's own store, which opened late */
+  house([note(1,'phOwn')]);$("__n.here={phOwn:new Blob(['x'])};__n.store=false;true");open(1);await wait(40);
+  t('while the photo store of the phone is not open yet it says on the way',says()===WAY&&taps()===0,says());
+  $("__n.store=true;hydratePhotos();true");t('and shows the photo once it is read',await until(img,800)&&J('__n.asked').length===0,says());close();
+
+  /* a photo that never went up */
+  house([note(1,'phLost'),note(2,'phLost',{t:NOW-3*DAY}),note(3,'phLost',{t:NOW-3*DAY,edits:[{t:NOW-6e4,by:'Pat',changes:['Photo'],snap:{cap:'x',photoId:null}}]})]);
+  open(1);await wait(60);t('a photo the server does not have yet may still be going up, so nothing replaces it',says()===WAY&&taps()===0,says());close();
+  open(3);await wait(60);t('nor one somebody put there in the last day',says()===WAY&&taps()===0,says());close();
+  open(2);t('one the server still does not have days later can be replaced, by name',await until(()=>taps()===1)&&says()===WAY+'Replace photo',says());close();
+
+  /* an example house has no server: a photo that is gone is gone */
+  house([note(1,'phEx')],{sample:true});open(1);t('in the example a photo that is not on the phone says Add a photo',await until(()=>says()==='Add a photo'),says());close();
+
+  /* an older version of the note, with the photo it had then */
+  $("__n.files={phOld:1,phNew:1};true");house([note(1,'phNew',{edits:[{t:NOW-9e4,by:'Pat',changes:['Photo'],snap:{cap:'Then',area:'Whole House',crew:'',issue:false,share:false,photoId:'phOld'}}]})]);
+  open(1);await until(img);$('loadRecVersion(0);true');t('an older version shows its own photo the same way',says()===WAY&&taps()===0&&await until(img),says());save();t('and Save puts that photo back',phOf(1)==='phOld',phOf(1));
+
+  /* two people each add one to a note that had none */
+  house([note(1,null)]);open(1);$("P().items[0].photoId='phTheirs';P().items[0].photoAud='team';true");pick('phMine2');await until(img);save();
+  const kept=J('P().items').filter(i=>i.photoId==='phMine2');
+  t('the photo that was saved first stays on the note',phOf(1)==='phTheirs',phOf(1));
+  t('and the second one is kept in Field Notes, and the person is told',kept.length===1&&/^Your version: /.test(kept[0].cap)&&J('__said').includes($('KEPT_NOTE')),JSON.stringify(kept)+J('__said').slice(-2));
+
+  /* a photo that is slow to read */
+  $('__n.read=250;true');house([note(1,null),note(2,'phReal'),note(3,null)]);$("photoURLs.phReal='blob:https://sim.test/real';true");
+  open(1);pick('phSlow');close();open(2);await wait(330);save();
+  t('a photo picked on one note never lands on the note opened next',phOf(2)==='phReal'&&!phOf(1),phOf(2)+' '+phOf(1));
+  open(3);pick('phSlow2');save();t('Save waits for a photo that is still being read',el('recScrim').classList.contains('show')&&J('__said').slice(-1)[0]==='Saving photo\u2026',J('__said').slice(-2).join());
+  save();await wait(330);t('and then saves it, once, and closes',phOf(3)==='phSlow2'&&!el('recScrim').classList.contains('show')&&J('P().items[2].edits').length===1,phOf(3));
+  open(1);pick('bad');save();await wait(330);t('a photo that cannot be read says so, and the note stays open',el('recScrim').classList.contains('show')&&J('__said').slice(-1)[0]==='Could not read that photo'&&!phOf(1),J('__said').slice(-2).join());close();
+  $('__n.read=0;true');
+
+  /* where a photo is only looked at, the same words */
+  $("__n.files={phL:1};__n.stall={phL:1};true");house([note(1,'phL',{logDate:$('todayStr()')})],{logs:[{date:$('todayStr()'),text:'Framing',t:NOW}]});
+  $('openLightbox(1);true');t('a photo opened full screen before it is here says so',el('lbMeta').textContent.startsWith(WAY),el('lbMeta').textContent);
+  $("__n.stall={};true");t('and shows when it comes',await until(()=>/^blob:/.test(el('lbImg').getAttribute('src')||''),900)&&!el('lbMeta').textContent.includes(WAY),el('lbMeta').textContent);$('closeLightbox();true');
+  $("__n.stall={phL:1};delete __n.here.phL;delete photoURLs.phL;openSheet(true);true");t('a day in the Daily log counts a photo on the way, with no empty square',el('logPhotos').textContent===WAY&&!el('logPhotos').querySelector('button'),el('logPhotos').innerHTML);
+  $("closeSheet();__n.stall={};clearTimeout(_bf.timer);_bf.timer=null;true");await wait(420);
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
 /* ════ #691 Win 4: the first screen has one clear way to start ════
    Two buttons, Sign in and Create account. The example, the setup call, the invite code and using the app without an account
    sit under one More line. The website's "Start your first house free" opens the app at ?start=1, on the create-account form.
@@ -19250,6 +19371,345 @@ await (async function(){
     seed({inv:[INV()]});await open(DEAN);meet(body('iv1',"r.status='void';r.voidedAt=5;r.voidReason='Wrong house';"));$p(adj('Scratched door','20.10',-1));await run(3000);await push();T('a credit on an invoice somebody voided at the same moment: it stays void',srv('inv','iv1').status==='void'&&quiet());});
   T('two credits: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
   w.close();
+})();
+
+S('crew dates stay as the builder and the crew agreed them');
+await (async function(){
+  /* Builder A (Dean, who made the link), a teammate (Pat) and the crew's link, on a fake Firestore with the real sync code. The same
+     cases ran on the real rules in WebKit and Chromium. */
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const SID='h1',CREW='Clearwater Plumbing',TOK='tok1';
+  const DEAN={key:'A',uid:'uB',sess:{role:'builder',name:'Dean',owner:true,auth:{uid:'uB'}}},PAT={key:'B',uid:'uB2',sess:{role:'builder',name:'Pat',auth:{uid:'uB2'}}};
+  const w=clock.boot({start:Date.parse('2031-03-02T15:00:00Z')});await clock.run(w,1500);const $p=c=>w.$eval(c),run=ms=>clock.run(w,ms);
+  const J=c=>{const s=$p('JSON.stringify((function(){try{return '+c+';}catch(e){return {err:String(e&&e.message)};}})())');return s===undefined?null:JSON.parse(s);};
+  w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uB'}));$p(NET);
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>!!w.__F.net});
+  $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};_pkDb=function(){return __F.db;};window.__sorted=function(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k];});return r;};true");
+  const P=`state.projects.find(function(x){return String(x.id)==='${SID}';})`,day=n=>J(`dayStart(Date.now()+${n}*864e5)`);
+  const seed=o=>{const b=Object.assign({id:'bk1',subName:CREW,trade:'plumb',start:day(10),end:day(11),status:'pending',note:'',t:1},(o&&o.b)||{}),g=Object.assign({createdBy:'uB',pid:SID,bid:'bk1',sub:CREW,trade:'plumb',tradeLabel:'Plumbing',start:day(10),end:day(11),site:'7 Cedar Ln',docs:[],specs:[],ctx:{},note:'',expires:day(40),resp:null,q:[],work:{}},(o&&o.g)||{});
+    $p(`(function(){var F=__F;F.stop();F.srv={};F.pk={};F.phones={};F.cur=null;F.net=true;F.held=[];F.hung=[];F.waitNet=[];F.refuse=null;F.before=null;
+    var mem={uB:'builder',uB2:'builder'};F.site('${SID}').doc={mode:'live',id:'${SID}',members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB',
+      meta:{id:'${SID}',name:'7 Cedar Ln',street:'7 Cedar Ln',nextId:10,selNotes:'',t:1,phase:'framing',subs:[{id:'s1',name:'${CREW}',specialty:'plumb'}],stageDone:{},members:mem,memberInfo:{uB:{name:'Dean',rpRole:'owner'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}}}}};
+    F.site('${SID}').colls.bk={bk1:{data:__sorted(${JSON.stringify(o&&o.link===false?b:Object.assign({pkToken:TOK,pkSent:day(0)},b))}),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'}};${o&&o.link===false?'':`F.pk['${TOK}']=${JSON.stringify(g)};`}return true;})()`);};
+  const push=async()=>{$p(`Promise.resolve(Sync._pushOne(${P})).catch(function(e){(window.__pushErrs=window.__pushErrs||[]).push(String(e&&(e.code||e.message)));});true`);await run(3000);};
+  const open=async who=>{$p(`_pkSrv={};_pkSubs={};_pkLiveOk={};_pkPubLast={};_pkPubBusy={};_pkPubWait=false;_pkSeen={};__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)});__toasts.length=0;true`);await run(3000);$p(`state.activeId='${SID}';_pkListenAll();true`);await push();};
+  const shut=()=>$p('__F.park();__F.net=true;__F.held=[];true');
+  const srv=()=>J(`__F.site('${SID}').colls.bk.bk1.data`),here=()=>J(`${P}.bookings.find(function(b){return b.id==='bk1';})`),lk=()=>J(`__F.pk['${TOK}']`);
+  const notes=()=>(J(`(function(){var c=__F.site('${SID}').colls.items||{};return Object.keys(c).map(function(k){return c[k].data.cap;});})()`)||[]).filter(c=>/Your version/.test(c));
+  const info=()=>JSON.stringify({srv:srv(),here:here(),resp:lk()&&[lk().resp,lk().start],day10:day(10),notes:notes(),toasts:J('__toasts'),refused:J('__F.refusals'),pushErrs:J('window.__pushErrs||[]')}).slice(0,1500);
+  const T=(n,ok,x)=>t(n,ok,x===undefined?info():x);
+  const group=async(name,fn)=>{try{await fn();}catch(e){T(name+': ran without an error',false,String(e&&e.message)+' '+String(e&&e.stack).split('\n').slice(1,3).join(' '));}};
+  /* the crew on its own link page; another phone's save of the booking */
+  const crew=(patch)=>$p(`__F.putLink('${TOK}',Object.assign({},__F.pk['${TOK}'],${JSON.stringify(patch)}))`);
+  const yes=(at)=>({resp:{status:'confirmed',start:lk().start,end:lk().end,t:at}}),ask=(a,z,at)=>({resp:{status:'change',start:a,end:z,note:'Away',t:at}});
+  const other=patch=>`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.bk.bk1));d.data=__sorted(Object.assign(d.data,${JSON.stringify(patch)}));d.updatedAt=Date.now();d.updatedBy='dev_x';d.updatedByUid='uB2';__F.put('${SID}','bk','bk1',d);return true;})()`;
+  const now=()=>J('Date.now()'),iso=ts=>J(`_gpISO(${ts})`);
+  const form=(a,z,note)=>$p(`(function(){openBk('${SID}|bk1');${a?`document.getElementById('bkStart').value='${iso(a)}';document.getElementById('bkEnd').value='${iso(z)}';`:''}${note!==undefined?`document.getElementById('bkNote').value=${JSON.stringify(note)};`:''}return true;})()`);
+  const save=()=>$p(`(function(){bkSave();if(document.getElementById('confirmScrim').classList.contains('show')&&/not signed off/.test(document.getElementById('ocTitle').textContent))ocConfirm();return true;})()`);
+  const offAsk=()=>$p("document.getElementById('confirmScrim').classList.remove('show');true");
+  const SAME=/Someone else/;
+
+  await group('an idle teammate',async()=>{
+    /* Pat's phone is open and nobody touches it. The crew asks for other days; Dean agrees to them before Pat's phone has sent what it copied */
+    const at=now();seed();await open(PAT);crew(ask(day(14),day(15),at+10));await run(60);
+    $p(other({start:day(14),end:day(15),status:'confirmed',pkPast:at+10,pkResp:{status:'confirmed',start:day(14),end:day(15),note:'',t:at+20}}));await run(4000);await push();
+    T('a teammate\u2019s phone nobody touches leaves the days the builder agreed to',srv().start===day(14)&&srv().end===day(15)&&srv().status==='confirmed'&&here().start===day(14)&&here().status==='confirmed');
+    T('and writes no Field Note',notes().length===0&&!(J('__toasts')||[]).some(x=>SAME.test(x)));
+    /* the same, landing between that phone's read and its write */
+    const a2=now();seed();await open(PAT);$p(`__F.before=function(){${other({start:day(14),end:day(15),status:'confirmed',pkPast:a2+10,pkResp:{status:'confirmed',start:day(14),end:day(15),note:'',t:a2+20}})};};true`);crew(ask(day(14),day(15),a2+10));await run(4000);await push();
+    T('the same when the two saves meet on the server',srv().start===day(14)&&srv().status==='confirmed'&&here().start===day(14)&&notes().length===0);
+    /* and it still passes the crew's words on when it is the only phone open */
+    seed();await open(PAT);crew(ask(day(14),day(15),now()));await run(4000);await push();T('a request still reaches the booking through any builder\u2019s phone',(srv().pkResp||{}).status==='change'&&srv().start===day(10)&&srv().status==='pending');});
+
+  await group('a yes on the link',async()=>{
+    seed();await open(DEAN);form();crew(yes(now()));await run(60);
+    T('the booking left open says Confirmed by itself',/Confirmed/.test($p("document.getElementById('bkGuestStatus').textContent")),$p("document.getElementById('bkGuestStatus').textContent"));
+    $p('closeBk();true');await run(4000);await push();
+    T('the crew\u2019s yes confirms the booking itself, for every screen and the homeowner',srv().status==='confirmed'&&here().status==='confirmed');
+    /* new days need a new yes */
+    form(day(20),day(21));save();await run(600);offAsk();await run(3000);await push();
+    T('a booking moved after the yes waits for a reply',srv().start===day(20)&&srv().status==='pending'&&!srv().pkResp&&here().status==='pending');
+    T('and the crew\u2019s link has the new days and no answer',lk().start===day(20)&&lk().resp===null);
+    crew(yes(now()));await run(4000);await push();T('a new yes confirms the new days',srv().status==='confirmed'&&srv().start===day(20));
+    form(0,0,'Gate 2');save();await run(600);offAsk();await run(3000);await push();T('a note alone keeps the yes',srv().status==='confirmed'&&srv().note==='Gate 2'&&(lk().resp||{}).status==='confirmed');
+    form(day(20),day(21));save();await run(600);const said=J("document.getElementById('confirmScrim').classList.contains('show')");offAsk();await run(3000);await push();T('saving the same days keeps the yes, and asks nothing',srv().status==='confirmed'&&said===false);
+    shut();await open(PAT);T('the teammate\u2019s phone says the same',here().status==='confirmed'&&here().start===day(20)&&notes().length===0);});
+
+  await group('the builder answers with other days',async()=>{
+    seed();await open(DEAN);crew(ask(day(30),day(31),now()));await run(4000);await push();
+    const reds=()=>J("_nyIssues(liveProjects()).filter(function(x){return x.kind==='Date change';}).length");T('the request is in Needs you',reds()===1,String(reds()));
+    form(day(33),day(34));save();await run(600);offAsk();await run(3000);await push();
+    T('other days as the answer: the crew is asked about them, and the old request is gone from the link',lk().start===day(33)&&lk().resp===null&&srv().start===day(33)&&srv().status==='pending');
+    T('and from Needs you',reds()===0&&!srv().pkResp,String(reds()));
+    /* a teammate answers: only the phone that made the link can write on it */
+    crew(ask(day(40),day(41),now()));await run(4000);await push();const q=lk().resp.t;
+    $p(other({start:day(44),end:day(45),status:'pending',pkResp:null,pkPast:q}));await run(4000);
+    T('days a teammate gives go onto the link from the phone that made it, untouched',lk().start===day(44)&&lk().resp===null&&srv().start===day(44)&&!srv().pkResp&&notes().length===0);
+    /* picking the very days the crew asked for is a yes */
+    crew(ask(day(50),day(51),now()));await run(4000);await push();form(day(50),day(51));save();await run(600);offAsk();await run(4000);await push();
+    T('picking the days the crew asked for is a yes, on the booking and on the link',srv().start===day(50)&&srv().status==='confirmed'&&lk().start===day(50)&&(lk().resp||{}).status==='confirmed');});
+
+  await group('no signal',async()=>{
+    const back=async()=>{$p('__F.online();true');await run(4000);await push();await push();};
+    seed();await open(DEAN);$p('__F.offline();true');form(day(20),day(21));save();await run(600);offAsk();
+    const at=now();$p(`__F.later(function(){__F.putLink('${TOK}',Object.assign({},__F.pk['${TOK}'],{resp:{status:'confirmed',start:${day(10)},end:${day(11)},t:${at}}}));${other({status:'confirmed',pkResp:{status:'confirmed',start:day(10),end:day(11),note:'',t:at}})}})`);await back();
+    T('moved with no signal while the crew said yes to the old days: the move holds and waits for a reply',srv().start===day(20)&&srv().status==='pending'&&!srv().pkResp&&here().start===day(20));
+    T('the crew is asked about the new days, and nobody wrote a Field Note',lk().start===day(20)&&lk().resp===null&&notes().length===0);
+    /* a request nobody has read yet is not lost */
+    seed();await open(DEAN);$p('__F.offline();true');form(day(20),day(21));save();await run(600);offAsk();
+    const a2=now();$p(`__F.later(function(){__F.putLink('${TOK}',Object.assign({},__F.pk['${TOK}'],{resp:{status:'change',start:${day(25)},end:${day(25)},note:'Away',t:${a2}}}));${other({pkResp:{status:'change',start:day(25),end:day(25),note:'Away',t:a2}})}})`);await back();
+    T('a request sent meanwhile still shows',srv().start===day(20)&&(srv().pkResp||{}).status==='change'&&(lk().resp||{}).status==='change');
+    /* two people really moved it */
+    seed();await open(DEAN);$p('__F.offline();true');form(day(20),day(21));save();await run(600);offAsk();$p(`__F.later(function(){${other({start:day(27),end:day(28),status:'pending'})}})`);await back();
+    T('two people moved it: one stays, the other is kept in Field Notes once, and the person is told',srv().start===day(27)&&here().start===day(27)&&notes().length===1&&(J('__toasts')||[]).filter(x=>SAME.test(x)).length===1);});
+
+  await group('a booking form opened before the change',async()=>{
+    seed();await open(DEAN);form();$p(other({start:day(20),end:day(21)}));await run(3000);$p("document.getElementById('bkNote').value='Gate 2';true");save();await run(600);offAsk();await run(3000);await push();
+    T('a note typed on it goes in, and the days a teammate gave meanwhile stay',srv().start===day(20)&&srv().note==='Gate 2'&&notes().length===0);
+    seed();await open(DEAN);form();$p(other({note:'Park on the street'}));await run(3000);$p(`document.getElementById('bkStart').value='${iso(day(15))}';document.getElementById('bkEnd').value='${iso(day(16))}';true`);save();await run(600);offAsk();await run(3000);await push();
+    T('new days picked on it go in, and the note a teammate wrote meanwhile stays',srv().start===day(15)&&srv().note==='Park on the street'&&notes().length===0);
+    seed();await open(DEAN);form();$p(other({start:day(20),end:day(21)}));await run(3000);$p(`document.getElementById('bkStart').value='${iso(day(15))}';document.getElementById('bkEnd').value='${iso(day(16))}';true`);save();await run(600);offAsk();await run(3000);await push();
+    T('days changed in both places: theirs stay, and the ones picked here are kept in Field Notes',srv().start===day(20)&&notes().length===1);});
+
+  await group('notices',async()=>{
+    seed({link:false,b:{status:'pending'}});await open(DEAN);$p(other({status:'declined'}));await run(3000);
+    const n=J("Notify.list().map(function(n){return {key:n.key,title:n.title};})")||[],no=n.findIndex(x=>/^bk:bk1:no/.test(x.key));
+    T('a crew with the app can\u2019t make it: the builder gets a notice',no>=0,JSON.stringify(n));
+    $p(`openHouse=function(a,b){window.__went=['house',b];};var __ob=openBk;openBk=function(v,l){window.__went=['booking',v,l];};notifGo(${no});openBk=__ob;true`);await run(600);
+    T('and a tap on it opens that booking, not the stage list',(J('window.__went')||[])[0]==='booking'&&String(J('window.__went')[1]).endsWith('|bk1'),JSON.stringify(J('window.__went')));
+    seed();await open(DEAN);const was=(J('Notify.list()')||[]).length;crew(yes(now()));await run(4000);await push();T('a yes on the link is one notice, not two',(J('Notify.list()')||[]).length===was+1,String((J('Notify.list()')||[]).length-was));});
+
+  await group('the Schedule',async()=>{
+    seed();await open(DEAN);$p("calSiteFilter='all';calCrewFilter='';_calMove=null;openCal();true");
+    $p(`calPressStart({},${day(10)});true`);await run(500);const up=J('!!_calMove');$p(`calPressEnd();calMoveTo(${day(17)});true`);
+    T('the finger that picked a booking up lifts over another day: the booking stays',up&&here().start===day(10)&&J('!!_calMove'));
+    w.document.dispatchEvent(new w.Event('pointerdown',{bubbles:true}));$p(`calMoveTo(${day(17)});true`);await run(600);offAsk();T('the next tap on a day moves it there',here().start===day(17)&&here().end===day(18)&&J('_calMove')===null);
+    seed({b:{status:'confirmed'}});await open(DEAN);$p(`_calMove={b:Object.assign({p:${P}},${P}.bookings[0])};calMoveTo(${day(10)});true`);await run(600);T('put back on its own day, it keeps the crew\u2019s yes',here().status==='confirmed');
+    $p(`state.projects.push(JSON.parse(JSON.stringify(Object.assign({},${P},{id:'h2',name:'9 Elm',street:'9 Elm',bookings:[{id:'bkz',subName:'Northstar Electric',trade:'elec',start:dayStart(Date.now()),end:dayStart(Date.now()),status:'confirmed'}]}))));calSiteFilter='${SID}';_ovMonth=null;ovDesk=function(){return true;};renderOvWeek();true`);
+    T('the book\u2019s month shows every house after one house\u2019s Schedule was opened',$p("(document.getElementById('ovWeek')||{innerHTML:''}).innerHTML.split('cal-bar ').length-1")>=1,$p("(document.getElementById('ovWeek')||{innerHTML:'none'}).innerHTML.slice(0,300)"));
+    /* the second tap of a double tap on Save */
+    $p("openConfirm({title:'Plumbing specs are not signed off',okLabel:'Save anyway',onConfirm:function(){window.__yes=1;}});true");const tap=()=>J("(function(){var stop=0;ocTooSoon({isTrusted:true,target:document.getElementById('ocGo'),stopPropagation:function(){stop++;},preventDefault:function(){}});return stop;})()");
+    const first=tap();await run(450);T('the second tap of a double tap does not answer the question the first one opened; a tap after that does',first===1&&tap()===0,JSON.stringify(first));offAsk();});
+
+  /* the crew links fix (#771) closes a link with its booking, or when it is turned off: what that leaves of an answer */
+  const OFF={pkToken:'',pkSent:0,pkQOpen:0},closed=()=>({revoked:true,expires:now()-1}),line=()=>$p("((document.getElementById('bkGuestStatus')||{}).textContent||'')").trim();
+  const waits=()=>J("_nyIssues(liveProjects()).filter(function(x){return x.kind==='Waiting on this crew'||x.kind==='Question';}).length");
+  await group('a link that is off',async()=>{
+    seed();await open(DEAN);crew(yes(now()));await run(4000);await push();form(day(20),day(21));save();await run(600);offAsk();await run(3000);await push();
+    $p(`openBk('${SID}|bk1');bkLinkOffGo('${SID}','bk1');true`);await run(3000);await push();
+    T('turned off after the crew was asked about new days: the booking keeps them, unconfirmed',srv().pkToken===''&&srv().start===day(20)&&srv().status==='pending'&&!srv().pkResp&&lk().revoked===true);
+    T('and it waits for nobody: nothing on the booking says a reply is coming',line()===''&&waits()===0,line()+' / '+waits());$p('closeBk();true');
+    $p(`__F.putLink('${TOK}',Object.assign({},__F.pk['${TOK}'],{resp:{status:'confirmed',start:${day(20)},end:${day(21)},t:${now()}}}))`);await run(4000);await push();
+    T('a late answer on a closed link changes nothing',srv().status==='pending'&&!srv().pkResp&&here().status==='pending'&&srv().pkToken==='');
+    form(day(24),day(25));save();await run(600);offAsk();await run(3000);await push();T('the days can still be moved, and the closed link is left alone',srv().start===day(24)&&srv().status==='pending'&&srv().pkToken===''&&lk().start===day(20)&&J('__F.refusals').length===0);
+    /* a confirmed booking whose link is turned off stays confirmed, until its days move */
+    seed();await open(DEAN);crew(yes(now()));await run(4000);await push();$p(`bkLinkOffGo('${SID}','bk1');true`);await run(3000);await push();T('a yes given before the link was turned off still counts',srv().status==='confirmed'&&srv().pkToken===''&&(srv().pkResp||{}).status==='confirmed');
+    form(day(20),day(21));save();await run(600);offAsk();await run(3000);await push();T('and not for other days',srv().status==='pending'&&!srv().pkResp&&srv().start===day(20));
+    /* an open request, then the link is turned off: the builder can still say yes to it */
+    seed();await open(DEAN);crew(ask(day(14),day(15),now()));await run(4000);await push();$p(`bkLinkOffGo('${SID}','bk1');true`);await run(3000);await push();$p(`bkAcceptChange('${SID}','bk1',${day(14)},${day(15)});true`);await run(3000);await push();
+    T('days the crew asked for can be agreed to after the link is off',srv().start===day(14)&&srv().status==='confirmed'&&srv().pkToken==='');});
+  await group('a teammate heard the crew, the link is turned off meanwhile',async()=>{
+    const Q=[{text:'Is the gate open?',t:5}],good=()=>srv().pkToken===''&&srv().pkSent===0&&srv().pkQOpen===0&&srv().status==='confirmed'&&(srv().pkResp||{}).status==='confirmed'&&srv().pkQs.length===1&&here().pkToken===''&&here().pkQOpen===0&&notes().length===0;
+    seed();await open(PAT);crew(Object.assign(yes(now()),{q:Q}));await run(60);crew(closed());$p(other(OFF));await run(4000);await push();
+    T('the yes and the question stay on the booking, and the link stays off',good());
+    seed();await open(PAT);$p(`__F.before=function(){${other(OFF)};__F.putLink('${TOK}',Object.assign({},__F.pk['${TOK}'],${JSON.stringify(closed())}));};true`);crew(Object.assign(yes(now()),{q:Q}));await run(4000);await push();
+    T('the same when the two saves meet on the server',good());
+    /* the link ended, the booking still carries it */
+    seed();await open(PAT);crew(yes(now()));await run(60);crew(closed());await run(4000);await push();
+    T('a yes heard just before the link ended reaches the booking',srv().status==='confirmed'&&srv().pkToken===TOK&&J('Sync.refusedCount()')===0);
+    /* days moved and the link turned off while that phone held a yes to the old days */
+    seed();await open(PAT);crew(yes(now()));await run(60);crew(closed());$p(other(Object.assign({start:day(20),end:day(21)},OFF)));await run(4000);await push();form();
+    T('a yes to the old days does not confirm new ones on a booking whose link is off',srv().start===day(20)&&srv().status==='pending'&&srv().pkToken===''&&here().start===day(20)&&line()===''&&notes().length===0,line()+info());$p('closeBk();true');
+    /* another link took its place */
+    seed();await open(PAT);crew(yes(now()));await run(60);$p(other({pkToken:'tok2',pkSent:now(),pkKeep:'tok2'}));await run(4000);await push();T('a new link on the booking is never put back to the old one',srv().pkToken==='tok2'&&here().pkToken==='tok2'&&notes().length===0);});
+  await group('a crew removed after it was asked about new days',async()=>{
+    seed();await open(DEAN);crew(yes(now()));await run(4000);await push();form(day(20),day(21));save();await run(600);offAsk();await run(3000);await push();
+    $p("removeSub('s1');cdConfirm();true");await run(3000);await push();
+    T('the booking stays on the new days, unconfirmed, with no link and nobody to wait for',srv().start===day(20)&&srv().status==='pending'&&srv().pkToken===''&&!srv().pkResp&&lk().revoked===true&&waits()===0&&notes().length===0);
+    seed();await open(DEAN);$p('__F.offline();true');form(day(20),day(21));save();await run(600);offAsk();$p("removeSub('s1');cdConfirm();true");await run(1000);
+    const a3=now();$p(`__F.later(function(){__F.putLink('${TOK}',Object.assign({},__F.pk['${TOK}'],{resp:{status:'confirmed',start:${day(10)},end:${day(11)},t:${a3}}}));${other({status:'confirmed',pkResp:{status:'confirmed',start:day(10),end:day(11),note:'',t:a3},pkQs:[],pkQOpen:0})}})`);$p('__F.online();true');await run(4000);await push();await push();
+    T('moved and removed with no signal while the crew said yes to the old days: the new days hold, unconfirmed, and the link stays off',srv().start===day(20)&&srv().status==='pending'&&srv().pkToken===''&&here().pkToken===''&&notes().length===0);});
+
+  T('crew dates: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
+  w.close();
+})();
+
+/* ════ A crew link ends with its booking (Jan 2 2027) ════
+   Removing a booking or a crew ends its links, and a booking has Turn off link. Also here: words over 300 letters on the crew's page were
+   cut with no message, a crew name with an apostrophe did nothing when tapped, a status reason is cleared with its switch, and dollar
+   amounts typed into a selection stay with the builder. */
+S('a crew link ends with its booking');
+await (async function(){
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const SID='h1',T0=Date.parse('2031-03-03T12:00:00Z'),D=864e5,CREW="O'Brien \"Bud\" Electric",LATER=T0+20*D;
+  const DEAN={key:'A',uid:'uB',sess:{role:'builder',name:'Dean',owner:true,auth:{uid:'uB'}}},PAT={key:'B',uid:'uB2',sess:{role:'builder',name:'Pat',auth:{uid:'uB2'}}};
+  const w=clock.boot({start:T0});await clock.run(w,1500);const $p=c=>w.$eval(c),run=ms=>clock.run(w,ms);
+  const J=c=>{const s=$p('JSON.stringify((function(){try{return '+c+';}catch(e){return {err:String(e&&e.message)};}})())');return s===undefined?null:JSON.parse(s);};
+  w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uB'}));$p(NET);
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>w.__F.os!==undefined?!!w.__F.os:!!w.__F.net});
+  $p("clearTimeout(Sync._retryT);clearInterval(_pkTick);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};window.__sorted=function(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k];});return r;};true");
+  /* the links, with the rules' say: a link that is over is refused to everyone; its maker changes it; the owner may only close it. hang: no answer */
+  $p(`window.__P={docs:{},log:[],hang:false};
+    _pkDb=function(){
+      var me=function(){return __F.uid;},no=function(){return Promise.reject(Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'}));},off=function(){return Promise.reject(Object.assign(new Error('offline'),{code:'unavailable'}));};
+      var live=function(d){return !!d&&d.expires>Date.now()&&d.revoked!==true;};
+      var ref=function(id){return {id:id,
+        get:function(){if(!__F.net)return off();var d=__P.docs[id];return live(d)?Promise.resolve({exists:true,data:function(){return JSON.parse(JSON.stringify(d));}}):no();},
+        onSnapshot:function(){return function(){};},
+        update:function(d){__P.log.push({id:id,by:me(),d:JSON.parse(JSON.stringify(d))});var o=__P.docs[id],closing=Object.keys(d).every(function(k){return ['revoked','siteDeleted','expires'].indexOf(k)>=0;});
+          if(!live(o)||!(o.createdBy===me()||(closing&&me()==='uB')))return no();Object.assign(o,JSON.parse(JSON.stringify(d)));return Promise.resolve();}};};
+      return {collection:function(){return {doc:ref};},runTransaction:function(fn){if(__P.hang)return new Promise(function(){});if(!__F.net)return off();var q=[];
+        return Promise.resolve(fn({get:function(r){return r.get();},update:function(r,d){q.push([r,d]);}})).then(function(v){return q.reduce(function(a,x){return a.then(function(){return x[0].update(x[1]);});},Promise.resolve()).then(function(){return v;});});}};};
+    _pkAuthUid=function(){return Promise.resolve(__F.uid);};_pkAttest=function(){return Promise.resolve();};accountGone=function(){return false;};true`);
+  const P=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const BK=(id,o)=>Object.assign({id,subName:CREW,trade:'elec',start:T0+2*D,end:T0+3*D,status:'pending',note:'',t:T0-D,pkToken:'pk'+id,pkSent:T0-D},o||{});
+  const LINK=(id,by,o)=>Object.assign({siteId:SID,bookingId:id,createdBy:by||'uB',site:'7 Cedar Ln',sub:CREW,expires:LATER,resp:null,q:[]},o||{});
+  const ITEM={id:5,cap:'Set the vanity light',area:'Primary Bath',crew:'Electrical',issue:true,status:'open',fieldKind:'punch',t:T0-D,day:0,share:false,by:'Dean'};
+  const seed=o=>{o=o||{};const bks=o.bookings||[BK('b1'),BK('b2',{start:T0+9*D,end:T0+9*D}),BK('b3',{subName:'Clearwater Plumbing',trade:'plumb'})];
+    $p(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.net=true;F.os=undefined;F.silent=false;F.held=[];F.hung=[];F.waitNet=[];F.lostAck=0;F.dup=0;F.refuse=null;F.before=null;F.hang=false;F.rules='new';
+    _pkSubs={};_pkSeen={};_pkPubLast={};_pkSrv={};_pkPubBusy={};_pkLiveOk={};__P.log=[];__P.hang=false;__P.docs=${JSON.stringify(o.links||{pkb1:LINK('b1'),pkb2:LINK('b2'),pkb3:LINK('b3')})};
+    var mem={uB:'builder',uB2:'builder'};F.site('${SID}').doc={mode:'live',id:'${SID}',members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB',
+      meta:Object.assign({id:'${SID}',name:'7 Cedar Ln',street:'7 Cedar Ln',nextId:10,selNotes:'',t:1,phase:'framing',subs:${JSON.stringify([{id:'s1',name:CREW,specialty:'elec'},{id:'s2',name:'Clearwater Plumbing',specialty:'plumb'}])},stageDone:{},members:mem,memberInfo:{uB:{name:'Dean',rpRole:'owner'},uB2:{name:'Pat',gates:{site:true}}}},${JSON.stringify(o.meta||{})})};
+    var c=F.site('${SID}').colls,put=function(s,d){(c[s]=c[s]||{})[d.id]={data:__sorted(d),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};};
+    ${JSON.stringify(bks)}.forEach(function(b){put('bk',b);});put('items',${JSON.stringify(ITEM)});return true;})()`);};
+  const push=async()=>{$p(`Promise.resolve(Sync._pushOne(${P})).catch(function(e){(window.__pushErrs=window.__pushErrs||[]).push(String(e&&(e.code||e.message)));});true`);await run(3000);};
+  const open=async who=>{$p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)});__toasts.length=0;true`);await run(3000);$p(`state.activeId='${SID}';true`);await push();$p('__P.log=[];true');};
+  const srv=(sub,id)=>J(`((__F.site('${SID}').colls['${sub}']||{})['${id}']||{data:null}).data`);
+  const link=t=>J(`__P.docs['${t}']`),shut=t=>{const d=link(t);return d.revoked===true&&Number.isInteger(d.expires)&&d.expires<J('Date.now()');},isOpen=t=>{const d=link(t);return d.revoked===undefined&&d.expires>J('Date.now()');};
+  const here=id=>J(`(${P}.bookings||[]).find(function(x){return x&&x.id==='${id}';})||null`);
+  const toasts=()=>J('__toasts')||[],asks=()=>J("document.getElementById('confirmScrim').classList.contains('show')");
+  const info=()=>JSON.stringify({docs:J('__P.docs'),log:J('__P.log'),bk:J(`${P}.bookings`),toasts:toasts(),refused:J('__F.refusals'),pushErrs:J('window.__pushErrs||[]')}).slice(0,1500);
+  const T=(n,ok,x)=>t('crew link end: '+n,ok,x===undefined?info():x);
+  const group=async(name,fn)=>{try{await fn();}catch(e){T(name+': ran without an error',false,String(e&&e.message)+' '+String(e&&e.stack).split('\n').slice(1,3).join(' '));}};
+  const word=()=>J("document.getElementById('cdBody').textContent")||'';
+  const removeBk=async id=>{$p(`openBk('${SID}|${id}');bkDelete();true`);const s=word();$p('cdConfirm();true');await run(3000);await push();return s;};
+  const removeCrew=async id=>{$p(`removeSub('${id}');true`);const s=word();$p('cdConfirm();true');await run(3000);await push();return s;};
+
+  await group('booking removed',async()=>{
+    seed();await open(DEAN);const s=await removeBk('b1');
+    T('removing a booking closes its link, and only its own',here('b1')===null&&srv('bk','b1')===null&&shut('pkb1')&&isOpen('pkb2')&&isOpen('pkb3'));
+    T('only the two closing fields are written, so what the crew said stays on the link',J("JSON.stringify(Object.keys(__P.log.filter(function(x){return x.id==='pkb1';})[0].d).sort())")==='["expires","revoked"]');
+    T('the question says the link stops working',/Their crew link stops working\./.test(s)&&!/crew link and house history stay/.test(s),s);
+    seed({bookings:[BK('b1',{pkToken:undefined,pkSent:undefined})],links:{}});await open(DEAN);const s2=await removeBk('b1');
+    T('a booking with no link says nothing about one',!/crew link/.test(s2)&&here('b1')===null&&J('__P.log.length')===0,s2);});
+  await group('no signal',async()=>{
+    seed();await open(DEAN);$p('__F.offline();true');await removeBk('b1');
+    T('with no signal the booking goes from this phone and nothing breaks',here('b1')===null&&isOpen('pkb1')&&J('__P.log.length')===0);
+    $p("__F.online();window.dispatchEvent(new Event('online'));true");await run(3000);await push();
+    T('once the signal is back the server hears the booking is gone, which is what closes its links there',srv('bk','b1')===null);});
+  await group('a teammate',async()=>{
+    seed({links:{pkb1:LINK('b1','uB'),pkb2:LINK('b2'),pkb3:LINK('b3')}});await open(PAT);await removeBk('b1');
+    T('a teammate who may not close the link still removes the booking, with no false message (the server closes it)',srv('bk','b1')===null&&isOpen('pkb1')&&!toasts().some(x=>/Not|Could not|access/.test(x))&&toasts().indexOf('Booking removed')>=0);
+    seed({links:{pkb1:LINK('b1','uB2'),pkb2:LINK('b2'),pkb3:LINK('b3')}});await open(DEAN);await removeBk('b1');
+    T('the owner closes a link a teammate sent',shut('pkb1'));});
+  await group('what the crew said',async()=>{
+    seed({links:{pkb1:LINK('b1','uB',{punchDone:[{itemId:'5',t:T0-5000,note:'Light is up'}]}),pkb2:LINK('b2'),pkb3:LINK('b3')}});await open(DEAN);await removeBk('b1');
+    const it=srv('items',5);
+    T('an item the crew finished on the link, that no phone had seen, is on the item before the link closes',shut('pkb1')&&it.punch&&it.punch.state==='ready'&&it.punch.note==='Light is up',JSON.stringify(it));
+    seed({links:{pkb1:LINK('b1','uB',{resp:{status:'change',start:T0+5*D,end:T0+6*D,note:'Other job',t:T0-5000},q:[{text:'Is power on?',t:T0-6000}]}),pkb2:LINK('b2'),pkb3:LINK('b3')}});await open(DEAN);
+    $p(`bkLinkOffGo('${SID}','b1');true`);await run(3000);await push();const b=srv('bk','b1');
+    T('turning a link off keeps the dates the crew asked for and the question on the booking',shut('pkb1')&&b.pkResp&&b.pkResp.status==='change'&&b.pkQs.length===1&&b.pkQs[0].text==='Is power on?',JSON.stringify(b));
+    T('a question on a link that is off no longer asks for an answer',b.pkQOpen===0&&!J(`_nyIssues([${P}]).some(function(i){return /asked a question/.test(i.line||'');})`));});
+  await group('crew removed',async()=>{
+    seed();await open(DEAN);const s=await removeCrew('s1');
+    T('removing a crew closes every link they were sent on the house, and nobody else\u2019s',shut('pkb1')&&shut('pkb2')&&isOpen('pkb3'));
+    T('their bookings stay on the schedule with their dates, and carry no link',!!srv('bk','b1')&&!!srv('bk','b2')&&srv('bk','b1').pkToken===''&&srv('bk','b2').pkToken===''&&srv('bk','b1').start===T0+2*D&&srv('bk','b3').pkToken==='pkb3');
+    T('the question says so first',/Their crew link stops working\. Their 2 bookings stay on the schedule\./.test(s),s);
+    seed();await open(DEAN);$p('__F.offline();true');await removeCrew('s1');$p("__F.online();window.dispatchEvent(new Event('online'));true");await run(3000);await push();
+    T('with no signal the same save reaches the server later, and the server closes the links from it',srv('bk','b1').pkToken===''&&srv('bk','b2').pkToken==='');
+    seed({bookings:[BK('b1'),BK('b2',{trade:'lowvolt'})],meta:{subs:[{id:'s1',name:CREW,specialty:'elec'},{id:'s9',name:CREW,specialty:'lowvolt'}]}});await open(DEAN);const s3=await removeCrew('s1');
+    T('the same company listed for two trades: only the trade that was removed loses its link',shut('pkb1')&&isOpen('pkb2')&&/Their booking stays on the schedule\./.test(s3),s3);});
+  await group('turn off',async()=>{
+    seed();await open(DEAN);$p(`openBk('${SID}|b1');true`);await run(500);
+    T('a booking with a link has Turn off link, and one without does not',J("!!document.getElementById('bkLinkOff')")===true&&(()=>{$p(`(function(){var b=${P}.bookings[2];b.pkToken='';openBk('${SID}|b3');return true;})()`);return J("!!document.getElementById('bkLinkOff')")===false;})());
+    seed();await open(DEAN);$p(`openBk('${SID}|b1');document.getElementById('bkLinkOff').click();true`);
+    T('it asks first',asks()&&isOpen('pkb1')&&/Turn off the link\?/.test(J("document.getElementById('confirmScrim').textContent")));
+    $p('ocConfirm();true');await run(3000);await push();
+    T('then the link is closed, the booking keeps its dates, and the sheet offers a new link',shut('pkb1')&&isOpen('pkb2')&&srv('bk','b1').pkToken===''&&srv('bk','b1').start===T0+2*D&&toasts().indexOf('The link is off')>=0&&J("!!document.getElementById('bkLinkOff')")===false&&J("/Text the crew link/.test(document.getElementById('bkSendLink').textContent)")&&!J("/waiting for a reply/.test(document.getElementById('bkGuest').textContent)"));
+    seed();await open(DEAN);$p('__F.offline();true');$p(`bkLinkOffGo('${SID}','b1');true`);await run(500);
+    T('with no signal it says it is not off yet, and nothing changes',toasts().some(x=>/^Not off yet\./.test(x))&&here('b1').pkToken==='pkb1'&&isOpen('pkb1'));
+    seed();await open(DEAN);$p('__P.hang=true;true');$p(`bkLinkOffGo('${SID}','b1');true`);await run(25000);
+    T('with one bar and no answer, the same',toasts().some(x=>/^Not off yet\./.test(x))&&!toasts().includes('The link is off')&&here('b1').pkToken==='pkb1');$p('__P.hang=false;true');
+    seed({links:{pkb1:LINK('b1','uB'),pkb2:LINK('b2'),pkb3:LINK('b3')}});await open(PAT);$p(`bkLinkOffGo('${SID}','b1');true`);await run(3000);await push();
+    T('a teammate turns off a link somebody else sent: the booking says so, and the server closes it from that',srv('bk','b1').pkToken===''&&toasts().indexOf('The link is off')>=0);});
+
+  /* ── names ── */
+  await group('names',async()=>{
+    const BAD="Ann');window.__x=1;('";seed({bookings:[BK('b1')],meta:{subs:[{id:'s1',name:CREW,specialty:'elec'},{id:'s2',name:BAD,specialty:'plumb'}]}});await open(DEAN);
+    $p("window.__got=[];window.__x=0;window.__o={i:idleBook,c:calCrews};idleBook=function(n){__got.push(n);};calCrews=function(n){__got.push(n);};calSuggGo=function(p,n){__got.push(n);};openCalCrew=function(n){__got.push(n);};true");
+    $p("calMonth=new Date(new Date().getFullYear(),new Date().getMonth()+2,1);openIdle();document.querySelectorAll('#idleBody .row-tap').forEach(function(r){r.click();});true");
+    T('a tap on a name with an apostrophe and quotes, in who is free, picks that crew',J('__got').indexOf(CREW)>=0&&J('__got').indexOf(BAD)>=0&&J('__x')===0,JSON.stringify([J('__got'),J('__x')]));
+    $p("__got=[];calMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);openCal();renderCal();document.querySelectorAll('.cal-legend .li.cur-p:not(.idle)').forEach(function(r){r.click();});true");
+    T('and in the list under the month',J('__got').indexOf(CREW)>=0&&J('__x')===0,JSON.stringify(J('__got')));
+    const go=J(`(function(){var n=[];nyBookSub=function(p,s){n.push(s);};var d=document.createElement('div');d.innerHTML='<i onclick="nyBookSub(\\'h1\\','+goStr(${JSON.stringify(CREW)})+')"></i>';d.firstChild.click();(new Function("nyBookSub('h1',"+goStr(${JSON.stringify(BAD)})+")"))();return n;})()`);
+    T('the same words work from a tap and from a Needs you row that runs them',JSON.stringify(go)===JSON.stringify([CREW,BAD])&&J('__x')===0,JSON.stringify(go));});
+
+  /* ── the reason under Show on track or behind ── */
+  await group('hidden reason',async()=>{
+    const srvWhy=()=>J(`__F.site('${SID}').doc.meta.hoSched`);
+    seed();await open(DEAN);$p(`openHoCard('${SID}');hoSetSched(true);document.getElementById('hoWhyIn').value='Waiting on windows';saveHoCard();true`);await run(3000);await push();
+    T('shown, the reason is on the house',srvWhy().show===true&&srvWhy().why==='Waiting on windows',JSON.stringify(srvWhy()));
+    $p(`openHoCard('${SID}');hoSetSched(false);saveHoCard();true`);await run(3000);await push();
+    T('turned off, the reason is cleared',srvWhy().show===false&&srvWhy().why==='',JSON.stringify(srvWhy()));
+    seed({meta:{hoSched:{show:false,why:'Waiting on windows'}}});await open(DEAN);$p(`nyOpenHouse('${SID}');true`);await run(4000);await push();
+    T('one kept from before is cleared as the house is opened',srvWhy().show===false&&srvWhy().why==='',JSON.stringify(srvWhy()));
+    seed({meta:{hoSched:{show:true,why:'Waiting on windows'}}});await open(DEAN);$p(`nyOpenHouse('${SID}');true`);await run(4000);await push();
+    T('one the builder is showing stays',srvWhy().show===true&&srvWhy().why==='Waiting on windows',JSON.stringify(srvWhy()));});
+
+  /* ── amounts typed into a selection ── */
+  await group('typed amounts',async()=>{
+    const AMT=/4,500|1200 dollars/,SEL={id:30,item:'Range hood $4,500 and 1200 dollars',cat:'Lighting & Electrical',room:'Kitchen',status:'selected',approved:true,note:'',spec:{},specCustom:[{id:'cs_a',label:'Mounting height',who:'builder',required:true,value:'68 in, 42 wide, $4,500 or 1200 dollars'}]};
+    seed();await open(DEAN);
+    const s=J(`(function(){var p=${P};p.selections=[${JSON.stringify(SEL)}];p.packetSignoff={elec:{builder:{by:'Dean',at:5},homeowner:{by:'Ana',at:6}}};p.packetStale={};p.packetWork={elec:{fp:tradeSpecFingerprint(p,'elec'),ack:{by:'Bud',at:7}}};return packetSnapshot(p,p.bookings[0],true);})()`);
+    T('a link is made without typed dollar amounts, its sign-off mark included',!AMT.test(JSON.stringify(s))&&/\[removed\]/.test(JSON.stringify(s.specs)),JSON.stringify(s).slice(0,900));
+    T('sizes and other numbers in the same words stay',/68 in, 42 wide/.test(JSON.stringify(s.specs))&&/68 in, 42 wide/.test(s.specAt));
+    T('a crew that already has the instructions still shows as having them',s.work.ack&&s.work.fp===s.specAt,JSON.stringify(s.work));
+    const copied=(fp)=>J(`(function(){var p=${P},b=p.bookings[0],f=${fp};p.packetWork={};_pkStamp(p,b,{specAt:f,work:{fp:f,ack:{by:'Bud',at:9}}});return packetWorkAcked(p,'elec');})()`);
+    T('the crew\u2019s I have these instructions still reaches the house, from a new link and from one sent before this',copied(`packetSnapshot(p,b,true).specAt`)===true&&copied(`tradeSpecFingerprint(p,'elec')`)===true);
+    T('a mark for other specs still does not',copied(`JSON.stringify({sels:[{id:30,req:[{k:'c0',v:'70 in'}]}],docs:[]})`)===false);
+    const scr=J(`(function(){var was=state.session;state.session={role:'subs',name:${JSON.stringify(CREW)},auth:{uid:'uS'}};var p=${P};p.members.uS='sub';p.memberInfo.uS={name:${JSON.stringify(CREW)},subId:'s1'};subSel=p.id;subTab='selections';renderSubView();var h=document.getElementById('svBody').textContent;state.session=was;return h;})()`);
+    T('the crew\u2019s Selections screen shows the words without the amounts',/Range hood \[removed\]/.test(scr)&&/68 in, 42 wide/.test(scr)&&!AMT.test(scr),scr.slice(0,400));});
+  T('the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
+  w.close();
+
+  /* ── words over 300 letters, on the crew's own page (app/p.html) ── */
+  await group('300 letters',async()=>{
+    const PH=fs.readFileSync(path.join(__dirname,'p.html'),'utf8'),sleep=ms=>new Promise(r=>setTimeout(r,ms)),now=Date.now(),doc={siteId:SID,bookingId:'b1',site:'7 Cedar Ln',builder:'Dean',sub:'Bud',tradeLabel:'Electrical',trade:'elec',start:now+2*D,end:now+3*D,expires:now+9*D,resp:null,q:[],signed:true,stale:false,specAt:'sp1',work:{},specs:[],docs:[],ctx:{}},ups=[];
+    const dom=new JSDOM(PH,{runScripts:'dangerously',url:'https://sim.test/p.html?packet=pkL',pretendToBeVisual:true,beforeParse(x){
+      x.matchMedia=()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});x.scrollTo=()=>{};
+      const cl=v=>JSON.parse(JSON.stringify(v)),ref={get:()=>Promise.resolve({exists:true,data:()=>cl(doc)}),onSnapshot:()=>()=>{}};
+      const fs2=()=>({collection:()=>({doc:()=>ref}),runTransaction(fn){const q=[];return Promise.resolve(fn({get:()=>ref.get(),update(_,d){q.push(d);}})).then(()=>{q.forEach(d=>{ups.push(d);Object.keys(d).forEach(k=>{if(d[k]&&d[k].__add)doc[k].push(d[k].__add);else doc[k]=d[k];});});});}});fs2.FieldValue={arrayUnion:v=>({__add:v})};
+      x.firebase={apps:[1],firestore:fs2,appCheck:()=>({activate(){},getToken:()=>Promise.resolve({token:'x'})})};}});
+    await sleep(300);const x=dom.window,$d=i=>x.document.getElementById(i),say=()=>$d('toast').textContent;
+    const long='a'.repeat(300)+' where does the dryer vent go?',end='a'.repeat(285)+' the dryer vent';
+    x.gpToggleAsk();$d('gpQText').value=long;x.gpSendQuestion();await sleep(50);
+    T('a question over 300 letters is not sent cut: the page says how long it is, and the words stay in the box',ups.length===0&&say()==='That is '+long.length+' letters. Keep it to 300.'&&$d('gpQText').value===long,say()+' '+JSON.stringify(ups).slice(0,200));
+    $d('gpQText').value=end;x.gpSendQuestion();await sleep(100);
+    T('one of exactly 300 goes whole',doc.q.length===1&&doc.q[0].text===end&&end.length===300,JSON.stringify(doc.q).slice(0,100));
+    const day=new Date(now+5*D).toISOString().slice(0,10);x.gpToggleChange();$d('gpStart').value=day;$d('gpEnd').value=day;$d('gpNote').value=long;x.gpSendChange();await sleep(50);
+    T('the same for the note with new dates',doc.resp===null&&/^That is \d+ letters\./.test(say())&&$d('gpNote').value===long);
+    $d('gpNote').value='Other job';x.gpSendChange();await sleep(100);T('and a short one goes',doc.resp&&doc.resp.note==='Other job',JSON.stringify(doc.resp));
+    x.gpAck();await sleep(100);$d('gpWorkNote').value=long;x.gpRecordInstall();await sleep(50);T('the same for what was installed',!(doc.work.installed)&&$d('gpWorkNote').value===long&&!!doc.work.ack,JSON.stringify(doc.work));
+    T('the same words are there in Spanish',/"That is \{\} letters\. Keep it to 300\.":"[^"]*\{\}[^"]*300[^"]*"/.test(fs.readFileSync(path.join(__dirname,'p-es.js'),'utf8')));x.close();});
+})();
+
+/* ════ A new builder's first day (full test, Jan 1 2027) ════
+   P4-212: Enter did nothing on the sign-in page. P4-153, P5-125, P5-149: the button in a message (Undo, Open, OK) could not be tapped. P4-207:
+   the tour's own buttons were under its shade. The taps and the tour are walked in real browsers by app/qa-tourwalk.js; here, what jsdom can see. */
+S('a new builder\u2019s first day');
+await (async function(){
+  const w=await boot(),$=c=>w.$eval(c),D=w.document,el=id=>D.getElementById(id);
+  $("window.__sent=0;liveAuthSubmit=function(){__sent++;};true");
+  const enter=(id,o)=>{const e=new w.window.KeyboardEvent('keydown',Object.assign({key:'Enter',bubbles:true,cancelable:true},o||{}));el(id).dispatchEvent(e);const n=$('__sent');$('__sent=0;true');return [n,e.defaultPrevented];};
+  t('P4-212 Enter in the password box signs in, once',enter('laPass').join()==='1,true');
+  t('and in the email box',enter('laEmail').join()==='1,true');
+  t('another key types as it did',enter('laPass',{key:'a'}).join()==='0,false');
+  t('Enter that picks a word on a Japanese or Chinese keyboard does not send the form',enter('laPass',{isComposing:true}).join()==='0,false');
+  el('laGo').disabled=true;t('while it is signing in, Enter does not start a second one',enter('laPass')[0]===0);el('laGo').disabled=false;
+  const css=fs.readFileSync(path.join(__dirname,'plumb.css'),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
+  t('P4-153 the button in a message takes the tap, only while it shows, and the words still let a tap through',/\.toast\{[^}]*pointer-events:none/.test(css)&&/\.toast\.show \.ua\{[^}]*pointer-events:auto/.test(css)&&!/\.toast(\.show|\.has-action)*\{[^}]*pointer-events:auto/.test(css));
+  $("window.__undone=0;toastAction('Checked and closed','Undo',function(){__undone++;});true");el('toast').querySelector('.ua').click();
+  t('a tap on it does what it says and takes the message away',$('__undone')===1&&!el('toast').classList.contains('show'));
 })();
 
 /* ════ The company name on what leaves the app (full test, Jan 1 2027) ════

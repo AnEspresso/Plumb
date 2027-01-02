@@ -13,6 +13,7 @@ const WHY = 'deleted-house';
 /* #519: the house is kept read-only for 90 days, but its builder closed their account, so nobody could cancel its links */
 const WHY_LEFT = 'builder-left';
 const WHY_REMOVED = 'member-removed';
+const WHY_BOOKING = 'booking-ended';
 
 function isTombstone(site) {
   return !!(site && (site.deleted || (site.meta && site.meta.deleted)));
@@ -113,4 +114,37 @@ async function onPacketCreated(db, ref, packet, now) {
   return 'closed';
 }
 
-module.exports = { WHY_LEFT, WHY_REMOVED, isTombstone, houseGone, houseJustDeleted, closeHouseLinks, eraseHouseLinks, onHouseWrite, membersRemoved, onMembersRemoved, onPacketCreated };
+/* A booking's crew links work only as long as the booking carries one and keeps its crew. A delete is always looked at: a link
+   can be made just before the booking's own save with it lands. */
+function bookingLinksEnd(before, after) {
+  if (!before) return false;
+  if (!after) return true;
+  return !!before.pkToken && (!after.pkToken || (after.subName || '') !== (before.subName || ''));
+}
+
+/* sites/{siteId}/bk/{bookingId} written (before, after: the booking itself, or null): every link the booking ever had closes
+   when the booking is removed, its link is turned off, or it goes to another crew. The app closes the one it knows of as a fast
+   path; offline, for a teammate's link (the rules let only its maker or the owner close it), or for a link sent earlier for the
+   same booking, this does it. Nothing else on a link changes, so what the crew said stays on it.
+   The booking is read again because an event can come late: a link made since then (at: when the write was made) stays open. */
+async function onBookingWrite(db, siteId, bookingId, before, after, now, at) {
+  if (!bookingLinksEnd(before, after)) return null;
+  const snap = await db.collection('packets').where('bookingId', '==', String(bookingId)).get();
+  const mine = snap.docs.filter((d) => String((d.data() || {}).siteId) === String(siteId));
+  if (!mine.length) return null;
+  const doc = await db.collection('sites').doc(String(siteId)).collection('bk').doc(String(bookingId)).get();
+  const cur = (doc.exists && (doc.data() || {}).data) || {};
+  const sameCrew = (cur.subName || '') === (before.subName || '');
+  const out = { closed: 0, already: 0 };
+  for (const d of mine) {
+    const p = d.data();
+    if (p.revoked === true && typeof p.expires === 'number' && p.expires < now) { out.already++; continue; }
+    if (cur.pkToken === d.id && (sameCrew || d.id !== before.pkToken)) continue;
+    if (d.createTime && d.createTime.toMillis() > (at || now)) continue;
+    await d.ref.update({ revoked: true, expires: now - 1, retiredAt: now, retiredWhy: WHY_BOOKING });
+    out.closed++;
+  }
+  return out;
+}
+
+module.exports = { WHY_LEFT, WHY_REMOVED, WHY_BOOKING, bookingLinksEnd, onBookingWrite, isTombstone, houseGone, houseJustDeleted, closeHouseLinks, eraseHouseLinks, onHouseWrite, membersRemoved, onMembersRemoved, onPacketCreated };
