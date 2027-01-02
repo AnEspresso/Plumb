@@ -81,7 +81,7 @@ assert.strictEqual(P.reportNotice(null, 'u_fb7'), null);
   {
     const PSRC = require('fs').readFileSync(require('path').join(__dirname, 'lib', 'push.js'), 'utf8');
     const seg = PSRC.slice(PSRC.indexOf('async function packetReply'), PSRC.indexOf('/* 2.483.0'));
-    assert.ok(/sendPush\(admin, tokens, Object\.assign\(\{\}, notice, \{ site: String\(siteId\) \}\)\)/.test(seg), 'onPacketReply passes its house to the push');
+    assert.ok(/sendPush\(admin, tokens, Object\.assign\(\{\}, notice, \{ site: String\(siteId\) \}\), \{ db, uids \}\)/.test(seg), 'onPacketReply passes its house to the push');
   }
   ['flagPush'].forEach(name => {   /* the money pushes: homeownerPush.test.js checks data.site on what is sent */
     const i = IDX.indexOf(name); const seg = IDX.slice(i, i + 1800);
