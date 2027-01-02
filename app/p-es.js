@@ -93,6 +93,7 @@ window.GP_ES={
 "Add a note":"Agregue una nota",
 "Pick a start date":"Elija una fecha de inicio",
 "Type the question":"Escriba la pregunta",
+"That is {} letters. Keep it to 300.":"Son {} letras. El límite es 300.",
 "Could not open the calendar file":"No se pudo abrir el archivo del calendario",
 "Could not read that photo":"No se pudo leer esa foto",
 "Sent to your builder":"Enviado a su constructor",
