@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.773.0 - Alerts show on the lock screen with the app open or closed';
+const SIM_VERSION='2.776.0 - Alerts show on the lock screen with the app open or closed';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -15187,7 +15187,8 @@ await (async function(){
     $9("__F.offline();punchCrewDone('h9',2,'Again',[]);true");
     $9(`(function(){var F=__F,d=JSON.parse(JSON.stringify(F.site('h9').colls.items['2']));d.data.status='done';d.data.verified={at:9,by:'Dean Walsh'};d.updatedBy='dev_x';F.put('h9','items','2',d);F.online();return true;})()`);
     await settle();await push();
-    t('#461 crew: the builder closed it meanwhile: it stays closed, nothing refused, no second note',item(2).status==='done'&&srv(2).status==='done'&&J('Sync.refusedCount()')===0&&J('P().items.length')===4);
+    /* P3-058 (full test, Jan 1 2027): "no second note" used to pass because the crew's finish was dropped. Its words are kept now, once. */
+    t('#461 crew: the builder closed it meanwhile: it stays closed, nothing refused, and what the crew said is kept once, as the crew\u2019s own note',item(2).status==='done'&&srv(2).status==='done'&&J('Sync.refusedCount()')===0&&J('P().items.length')===5&&J("P().items.filter(function(x){return x.by==='Clearwater Plumbing'&&/^Trade says finished: Again/.test(x.cap)&&x.doneFor.id===2;}).length")===1);
     /* Cancel: the photos never go up */
     $9("window.__fg=[];CloudFiles.forget=function(i){__fg.push(i);return true;};P().items.find(function(x){return x.id===1;}).punch.state='';openFin('h9',1);_fin.photos=['phX'];closeFin();true");
     t('#461 crew: Cancel sends nothing and drops the photo',J('__fg').join()==='phX'&&item(1).punch.state===''&&!$9("document.getElementById('finScrim').classList.contains('show')"));
@@ -16775,6 +16776,79 @@ await (async function(){
   w.close();
 })();
 
+/* ── a daily log keeps its photo and its words (P4-136, test sweep 12/30) ──
+   The Daily log sheet took a photo, showed it, said "Daily log saved" and threw the photo away. And a closed sheet emptied its
+   box 350 ms later even when it was open again, so the words of the day vanished and Save wrote "Site visit logged." over them. */
+S('a daily log keeps its photo and its words');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const J=x=>JSON.parse($('JSON.stringify('+x+')'));
+  const el=id=>w.document.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const AT=Date.now();
+  const logOf=d=>J('(P().logs||[]).find(function(l){return l.date==='+JSON.stringify(d)+';})||null');
+  const withPhoto=id=>J('P().items.filter(function(i){return i.photoId==='+JSON.stringify(id)+';})');
+  const pic=id=>$('photoURLs['+JSON.stringify(id)+']='+JSON.stringify('blob:https://sim.test/'+id)+';pendingPhotoId='+JSON.stringify(id)+';true');
+  const shown=()=>{const e=el('logPhotos');return e&&!e.hidden?[...e.querySelectorAll('img')].map(i=>i.getAttribute('src').split('/').pop()).join():'';};
+  const openDay=d=>$('openSheet(true'+(d?','+JSON.stringify(d):'')+');true');
+  const save=async()=>{el('toast').textContent='';el('saveBtn').click();await wait(420);};
+  const sent=id=>J("diffSiteOps({meta:'',colls:{}},P())").find(o=>o.sub==='items'&&o.data&&o.data.photoId===id)||null;
+  $("state.session={role:'builder',name:'You'};state.projects=[{id:'lgH',name:'Log House',street:'4 Log Rd',stageDone:{},members:{},items:[],logs:[],bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:50}];state.activeId='lgH';true");
+  const TODAY=$('todayStr()'),EARLIER=$('dateStrFrom(Date.now()-3*864e5)');
+
+  /* the photo is kept: on the entry, under Photos, and on its way to the server */
+  openDay();el('caption').value='Framers set the back wall.';pic('phLog1');await save();
+  t('saving says so and the words are kept',el('toast').textContent==='Daily log saved'&&(logOf(TODAY)||{}).text==='Framers set the back wall.',JSON.stringify(logOf(TODAY)));
+  const one=withPhoto('phLog1');
+  t('the photo is saved on the house, once, tied to that day',one.length===1&&one[0].logDate===TODAY&&one[0].t>=AT,JSON.stringify(one));
+  t('the photo goes to the server with the house, for the team only',!!sent('phLog1')&&JSON.stringify(sent('phLog1').data.see)==='[]',JSON.stringify(sent('phLog1')));
+  $('renderPhotos();renderLogBoard();true');
+  t('the photo is under Photos',el('photoGroups').innerHTML.includes('phLog1'));
+  t('the photo is with the day on the Daily log',el('logToday').innerHTML.includes('phLog1'));
+  openDay();
+  t('the entry opened again shows its photo and its words',shown()==='phLog1'&&el('caption').value==='Framers set the back wall.',shown()+' '+el('caption').value);
+  pic('phLog2');await save();
+  t('a second photo joins the first and the words stay',withPhoto('phLog1').length===1&&withPhoto('phLog2').length===1&&logOf(TODAY).text==='Framers set the back wall.');
+  openDay();t('the entry shows both photos',shown().split(',').sort().join()==='phLog1,phLog2',shown());
+  {const n=$('P().items.length');el('caption').value='Framers set the back wall. Truss truck at 2.';await save();
+    t('saving only new words adds no photo',$('P().items.length')===n&&logOf(TODAY).text==='Framers set the back wall. Truss truck at 2.');}
+  openDay();pic('phLogGone');$('closeSheet()');await wait(420);
+  t('Cancel keeps nothing: a photo that was not saved is not on the house',withPhoto('phLogGone').length===0);
+
+  /* the homeowner switch on the day covers the photos of the day, both ways */
+  const shares=()=>J("P().items.filter(function(i){return i.logDate==="+JSON.stringify(TODAY)+";}).map(function(i){return !!i.share;})").join();
+  openDay();el('shareToggle').click();await save();
+  t('a day shared with the homeowner shares its photos',shares()==='true,true',shares());
+  openDay();el('shareToggle').click();await save();
+  t('a day taken back takes its photos back, and each photo keeps the change in its history',shares()==='false,false'&&withPhoto('phLog1').every(i=>(i.edits||[]).length===2),shares());
+
+  /* a photo added to an earlier day belongs to that day */
+  $('Data.saveLog('+JSON.stringify(EARLIER)+",'Footings poured',false);true");
+  openDay(EARLIER);pic('phLog3');await save();
+  const days=J('logBoardDays(P(),false)');
+  t('a photo added to an earlier day is listed on that day, and says when it was really added',((days[EARLIER]||{}).notes||[]).some(i=>i.photoId==='phLog3')&&!days[TODAY].notes.some(i=>i.photoId==='phLog3')&&(withPhoto('phLog3')[0]||{t:0}).t>=AT);
+  openDay();t('today does not show the earlier photo',!shown().includes('phLog3')&&shown()!=='',shown());$('closeSheet()');await wait(420);
+  $('openFieldNote()');t('Field Notes never shows the photos of the day',shown()==='');$('closeSheet()');await wait(420);
+
+  /* opened again before the closed sheet has emptied itself */
+  const words=logOf(TODAY).text;
+  openDay();$('closeSheet()');openDay();await wait(420);
+  t('a day opened again right away keeps its words',el('caption').value===words,el('caption').value);
+  await save();
+  t('and Save does not write over them',logOf(TODAY).text===words,logOf(TODAY).text);
+  openDay();pic('phLogLeft');$('closeSheet()');openDay();
+  t('a photo left behind by Cancel is not carried into the next sheet',$('pendingPhotoId')===null&&!el('drop').querySelector('img'));
+  $('closeSheet()');$("openFieldNote();pickFieldKind('leak')");el('caption').value='Drip at the valve';await wait(420);
+  t('Field Notes opened right after keeps its label and its words',el('caption').value==='Drip at the valve'&&$('_fieldNote')===true&&$('_fieldKind')==='leak',el('caption').value+' '+$('_fieldNote')+' '+$('_fieldKind'));
+  $('closeSheet()');$('openSheet(false)');
+  t('and New entry right after Field Notes is a New entry',$('_fieldNote')===false&&el('caption').value===''&&el('sheetTitle').textContent==='New entry',$('_fieldNote')+' '+el('sheetTitle').textContent);
+  $('closeSheet()');await wait(420);
+  t('a closed sheet still empties itself',el('caption').value===''&&$('pendingPhotoId')===null);
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
 /* ════ #679 · THE HOME SCREEN SHEET WAITS ITS TURN ════ */
 await (async function(){
   S('home screen ask');
@@ -17576,6 +17650,44 @@ await (async function(){
   w.$eval("copyTextNow=function(){return Promise.resolve();};localStorage.setItem('plumbPendingInvite','PB-ABCDEF');invBarCopy();true");
   await new Promise(r=>setTimeout(r,100));
   t('#691 the code-copied line says where too',by('toast').textContent.indexOf('tap More, then I have an invite code')>=0,by('toast').textContent);
+  w.close();
+})();
+
+/* ── a file over the limit is refused before anything says uploaded (P3-125, test sweep 12/30) ──
+   The server takes files under 25 MB (storage.rules). The app never looked at the size: a 26 MB plan said "Document uploaded", the
+   row read Uploaded for the crew too, and the file never reached the server. */
+S('a file over 25 MB is refused');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const el=id=>w.document.getElementById(id);
+  const MB=1048576,WORDS='That file is over 25 MB. Save a smaller copy, then add that one.';
+  $("state.session={role:'builder',name:'You'};state.projects=[{id:'bfH',name:'Big File House',street:'25 Limit Rd',stageDone:{},members:{},items:[],logs:[],bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:50}];state.activeId='bfH';window.__kept=[];window.__up=[];idbPutDoc=async function(k,b){window.__kept.push(k);};CloudFiles.queue=function(k,s,id){window.__up.push(id);};true");
+  const pick=(name,type,size)=>{const f={name,type,size};Object.defineProperty(el('docFile'),'files',{value:f.name?[f]:[],configurable:true});el('docFile').dispatchEvent(new w.Event('change',{bubbles:true}));};
+  const form=()=>{$('openAddDoc()');el('docType').value='Approved Building Plans';$('docSaveSync()');el('toast').textContent='';};
+  const warned=()=>{const e=el('docFileBig');return !!e&&!e.classList.contains('hide')?e.textContent.trim():'';};
+  const docs=()=>$('(P().docs||[]).length'),kept=()=>$('window.__kept.length')+$('window.__up.length');
+
+  form();pick('plans.pdf','application/pdf',26*MB);
+  t('the form says so as soon as the file is picked',warned()===WORDS,warned());
+  await $('saveDoc()');
+  t('Add document refuses it in the same plain words',el('toast').textContent===WORDS,el('toast').textContent);
+  t('nothing is added, kept or sent, and the form stays open',docs()===0&&kept()===0&&el('docScrim').classList.contains('show'),docs()+' '+kept());
+  pick('photo.jpg','image/jpeg',40*MB);await $('saveDoc()');
+  t('a photo or scan over the limit is refused the same way',el('toast').textContent===WORDS&&docs()===0);
+  pick('plans.pdf','application/pdf',25*MB);await $('saveDoc()');
+  t('exactly 25 MB is refused too, because the server refuses it',el('toast').textContent===WORDS&&docs()===0);
+  pick('plans-small.pdf','application/pdf',25*MB-1);
+  t('picking a smaller copy clears the message',warned()==='',warned());
+  await $('saveDoc()');
+  t('and the smaller copy is added',el('toast').textContent==='Document uploaded'&&docs()===1&&kept()===2,el('toast').textContent+' '+docs()+' '+kept());
+  form();t('the next document starts with no message',warned()==='');
+  pick('tool.exe','application/x-msdownload',26*MB);await $('saveDoc()');
+  t('a file of the wrong kind still says which kinds work',el('toast').textContent===$('DOC_TYPE_NO'),el('toast').textContent);
+  pick('','',0);el('toast').textContent='';await $('saveDoc()');
+  t('a document with no file is still added',el('toast').textContent==='Document added'&&docs()===2,el('toast').textContent);
+  /* scripts/harness-tests/fileLimit.test.js holds this limit and the one in storage.rules together */
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
   w.close();
 })();
 
@@ -18538,6 +18650,209 @@ await (async function(){
   await fresh();$('closeTopLayer()');await wait(30);
   t('with nothing changed the phone’s Back button just closes it',!shown('invScrim')&&!shown('confirmScrim'));
   t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
+/* ════ Two people save at once, or one of them had no signal: nothing anybody typed is lost (full test, Jan 1 2027) ════
+   P3-056 two new selections, P3-051 an edit form opened earlier, P4-032 a new price while the homeowner takes the OK back,
+   P3-054 an edit to a selection someone deleted, P3-058 a crew's finish on an item the builder closed first, P3-042 what the
+   phone says before the server has it. Dean (owner), Pat (teammate with Money) and a crew, each with a phone of their own on
+   the fake server with a network (scripts/netfake.cjs). Time is simulated, and every case catches its own error. */
+S('two people save at once and nothing is lost');
+await (async function(){
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const SID='h1',T0=Date.parse('2031-03-02T12:00:00Z'),CREW='Clearwater Plumbing';
+  const DEAN={key:'A',uid:'uB',sess:{role:'builder',name:'Dean',owner:true,auth:{uid:'uB'}}},PAT={key:'B',uid:'uB2',sess:{role:'builder',name:'Pat',auth:{uid:'uB2'}}};
+  const SUB={key:'S',uid:'uS',sess:{role:'subs',name:CREW,auth:{uid:'uS'}}},HO={key:'H',uid:'uH',sess:{role:'client',name:'Ana Ruiz',site:SID,auth:{uid:'uH'}}};
+  const w=clock.boot({start:T0});await clock.run(w,1500);const $p=c=>w.$eval(c),run=ms=>clock.run(w,ms);
+  const J=c=>{const s=$p('JSON.stringify((function(){try{return '+c+';}catch(e){return {err:String(e&&e.message)};}})())');return s===undefined?null:JSON.parse(s);};
+  w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uB'}));$p(NET);
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>w.__F.os!==undefined?!!w.__F.os:!!w.__F.net});
+  $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};window.__sorted=function(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k];});return r;};true");
+  const P=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const SEL={id:30,item:'Tub filler',cat:'Plumbing Fixtures',room:'Primary Bath',status:'selected',approved:false,note:'Chrome'};
+  const ITEM={id:5,cap:'Regrout the niche',area:'Primary Bath',crew:'Plumbing',issue:true,status:'open',fieldKind:'punch',t:T0-864e5,day:0,share:false,by:'Dean',see:['crew:'+CREW]};
+  const seed=o=>$p(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.net=true;F.os=undefined;F.silent=false;F.held=[];F.hung=[];F.waitNet=[];F.lostAck=0;F.dup=0;F.refuse=null;F.rules='new';
+    var mem={uB:'builder',uB2:'builder',uS:'sub',uH:'client'};F.site('${SID}').doc={mode:'live',id:'${SID}',members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB',
+      meta:{id:'${SID}',name:'7 Cedar Ln',street:'7 Cedar Ln',nextId:10,selNotes:'',t:1,phase:'framing',subs:[{id:'s1',name:'${CREW}',specialty:'plumb'}],stageDone:{},members:mem,memberInfo:{uB:{name:'Dean',rpRole:'owner'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}},uS:{name:'${CREW}',subId:'s1'},uH:{name:'Ana Ruiz'}}}};
+    var c=F.site('${SID}').colls,put=function(s,d){(c[s]=c[s]||{})[d.id]={data:__sorted(d),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};};
+    put('sel',Object.assign(${JSON.stringify(SEL)},${JSON.stringify((o&&o.sel)||{})}));put('selm',Object.assign({id:30,price:1200.5},${JSON.stringify((o&&o.selm)||{})}));put('items',${JSON.stringify(ITEM)});return true;})()`);
+  const push=async()=>{$p(`Promise.resolve(Sync._pushOne(${P})).catch(function(e){(window.__pushErrs=window.__pushErrs||[]).push(String(e&&(e.code||e.message)));});true`);await run(3000);};
+  const open=async who=>{$p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)});__toasts.length=0;true`);await run(3000);$p(`state.activeId='${SID}';true`);await push();};
+  const shut=()=>$p('__F.park();__F.net=true;__F.held=[];true');
+  const off=()=>$p('__F.offline();__toasts.length=0;true');
+  const back=async()=>{$p("__F.online();window.dispatchEvent(new Event('online'));true");await run(3000);await push();await push();};
+  /* somebody else's save, straight to the server */
+  const other=(sub,id,body,by)=>$p(`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.${sub}['${id}']));(function(r){${body}})(d.data);d.data=__sorted(d.data);d.updatedAt=Date.now();d.updatedBy='${by||'dev_pat'}';if('${by||''}'!=='dev_ana')d.updatedByUid='uB2';__F.put('${SID}','${sub}','${id}',d);return true;})()`);
+  const gone=(sub,id)=>$p(`(function(){delete __F.site('${SID}').colls['${sub}']['${id}'];__F.L.forEach(function(l){if(l.dead||l.path!=='${SID}/${sub}')return;var go=function(){if(l.dead)return;
+    l.h({metadata:{fromCache:false},docs:[],size:0,empty:true,docChanges:function(){return [{type:'removed',doc:{id:'${id}',exists:false,data:function(){return undefined;},metadata:{hasPendingWrites:false}}}];}});};if(__F.net)setTimeout(go,0);else __F.waitNet.push(go);});return true;})()`);
+  const srvAll=sub=>J(`(function(){var c=__F.site('${SID}').colls['${sub}']||{};return Object.keys(c).map(function(k){return c[k].data;});})()`)||[];
+  const srv=(sub,id)=>J(`((__F.site('${SID}').colls['${sub}']||{})['${id}']||{data:null}).data`);
+  const here=id=>J(`(${P}.selections||[]).find(function(x){return x&&x.id===${id};})||null`);
+  const toasts=()=>J('__toasts')||[];
+  const quiet=()=>J('__F.refusals.length')===0&&J('Sync.refusedCount()')===0&&J('Sync.unsentHouses()').length===0;
+  const info=()=>JSON.stringify({sel:srvAll('sel'),selm:srvAll('selm'),items:srvAll('items').map(x=>x.cap),mail:srvAll('mail').map(x=>x.cap),toasts:toasts(),refused:J('__F.refusals'),unsent:J('Sync.unsentHouses()'),pushErrs:J('window.__pushErrs||[]')}).slice(0,1400);
+  const T=(n,ok,x)=>t(n,ok,x===undefined?info():x);
+  const group=async(name,fn)=>{try{await fn();}catch(e){T(name+': ran without an error',false,String(e&&e.message)+' '+String(e&&e.stack).split('\n').slice(1,3).join(' '));}};
+  const fill=o=>`var o=${JSON.stringify(o)};Object.keys(o).forEach(function(k){document.getElementById(k).value=o[k];});`;
+  const add=(item,price)=>`(function(){openAddSel('Lighting & Electrical');${fill({selItem:item,selPrice:price})}saveSel();return true;})()`;
+  const edit=o=>`(function(){openEditSel(30);${fill(o)}saveSel();return true;})()`;
+  const OTHER_SEL='Someone else changed this selection too. Your version is saved in Field Notes.',OTHER_MONEY='Someone else changed this amount too. Your version is saved in Money.';
+
+  /* ── P3-056: two new selections ── */
+  await group('P3-056',async()=>{
+    seed();await open(DEAN);shut();await open(PAT);off();$p(add('Sconces by the mirror','310'));await run(1500);shut();
+    await open(DEAN);$p(add('Pendants over the island','820'));await run(3000);await push();shut();
+    await open(PAT);await push();
+    const S=()=>srvAll('sel').filter(x=>/Sconces|Pendants/.test(x.item)),m=i=>(srv('selm',((S().find(x=>x.item.indexOf(i)===0)||{}).id))||{}).price;
+    T('P3-056 two people each add a selection, one with no signal: both are on the server, each with its own number and price',S().length===2&&S()[0].id!==S()[1].id&&m('Sconces')===310&&m('Pendants')===820&&quiet());
+    T('P3-056 the phone that had no signal lists both, and nobody is told that someone else changed it',J(`${P}.selections.filter(function(x){return /Sconces|Pendants/.test(x.item);}).length`)===2&&toasts().length===0&&!srvAll('items').some(x=>/^Your version/.test(x.cap)));
+    shut();await open(DEAN);
+    T('P3-056 the other phone lists both too',J(`${P}.selections.filter(function(x){return /Sconces|Pendants/.test(x.item);}).length`)===2);
+    /* a phone still on the version before this one counts up from the highest number it holds */
+    const old=J(`(function(){var p=${P};return Math.max.apply(null,p.selections.map(function(s){return Number(s.id)||0;}).concat(Number(p.selSeq)||0))+1;})()`);
+    T('P3-056 a phone on an older version still gets a whole number nobody has, as long as it counts up',Number.isSafeInteger(old)&&!J(`${P}.selections.some(function(s){return s.id===${old};})`),String(old));
+    const two=J(`(function(){var d=Date.now,a=[];Date.now=function(){return 1900000000000;};try{for(var i=0;i<40;i++){var q=JSON.parse(JSON.stringify(${P}));a.push(nextSelId(q));}}finally{Date.now=d;}return a;})()`);
+    T('P3-056 forty phones that add at the same millisecond almost never pick one number',new Set(two).size>=35&&two.every(Number.isSafeInteger),String(new Set(two).size));
+    T('P3-056 the same phone never hands out one number twice, even at the same millisecond',J(`(function(){var d=Date.now,p=JSON.parse(JSON.stringify(${P})),a={},n=0;Date.now=function(){return 1900000000000;};try{for(var i=0;i<300;i++){var id=nextSelId(p);if(a[id])n++;a[id]=1;p.selections.push({id:id});}}finally{Date.now=d;}return n;})()`)===0);});
+
+  /* ── P3-051: an edit form opened earlier ── */
+  await group('P3-051',async()=>{
+    seed();await open(DEAN);$p('openEditSel(30);true');other('sel',30,"r.note='Brushed nickel, 8 inch spread';");other('selm',30,'r.price=1450;');await run(1000);
+    $p("(function(){document.getElementById('selStatus').value='ordered';_selOrdOk=true;saveSel();_selOrdOk=false;return true;})()");await run(3000);await push();
+    const s=srv('sel',30);
+    T('P3-051 a form opened before a teammate saved changes only what this person changed: the new note and the new price stay',s.status==='ordered'&&s.note==='Brushed nickel, 8 inch spread'&&srv('selm',30).price===1450&&here(30).note===s.note&&here(30).price===1450&&quiet());
+    T('P3-051 nothing clashed, so nothing is kept twice',srvAll('mail').length===0&&!srvAll('items').some(x=>/^Your version/.test(x.cap))&&toasts().indexOf('Selection updated')>=0);});
+  await group('P3-051 same field',async()=>{
+    seed();await open(DEAN);$p('openEditSel(30);true');other('sel',30,"r.note='Brushed nickel';");await run(1000);
+    $p(`(function(){${fill({selNote:'Matte black'})}saveSel();return true;})()`);await run(3000);await push();
+    T('P3-051 both changed the note: the saved one stays and this one is kept in Field Notes, and the person is told',srv('sel',30).note==='Brushed nickel'&&srvAll('items').filter(x=>/^Your version: .*note: Matte black/.test(x.cap)).length===1&&toasts().filter(x=>x===OTHER_SEL).length===1&&quiet());
+    seed();await open(DEAN);$p('openEditSel(30);true');other('selm',30,'r.price=1450;');await run(1000);
+    $p(`(function(){${fill({selPrice:'1300',selNote:'Chrome, long spout'})}saveSel();return true;})()`);await run(3000);await push();
+    T('P3-051 both changed the price: the saved one stays, this one is kept in Money, and the note they typed still goes up',srv('selm',30).price===1450&&srv('sel',30).note==='Chrome, long spout'&&srvAll('mail').filter(x=>/^Your version: .*Upgrade \$1,300\.00/.test(x.cap)).length===1&&toasts().filter(x=>x===OTHER_MONEY).length===1&&quiet());
+    seed({sel:{approved:true,approvedAt:5,signed:{name:'Ana Ruiz',at:5}}});await open(DEAN);$p(edit({selNote:'Chrome, long spout'}));await run(3000);await push();
+    T('P3-051 a note edit leaves the price and the homeowner OK alone',srv('sel',30).approved===true&&srv('sel',30).approvedAt===5&&srv('selm',30).price===1200.5&&J("__F.writes.filter(function(x){return /selm/.test(x.path);}).length")===0);
+    seed();await open(DEAN);$p('openEditSel(30);true');gone('sel',30);await run(1000);
+    T('P3-051 a selection deleted while its form is open: the form closes and nothing comes back',J("document.getElementById('selScrim').classList.contains('show')")===false||(()=>{$p('saveSel();true');return here(30)===null;})());});
+
+  await group('P3-051 install spec',async()=>{
+    const line=(id,label,who,value)=>({id,label,who,required:false,value});
+    seed({sel:{specCustom:[line('cs_linea','Valve','builder','Posi-Temp'),line('cs_lineb','Handle side','homeowner',''),line('cs_linec','Depth','builder','3 in')]}});
+    await open(DEAN);$p('openSpec(30);true');
+    other('sel',30,"r.specAnswers={cs_lineb:'Left'};r.specCustom[2].value='4 in';r.specCustom.push({id:'cs_lined',label:'Trim kit',who:'builder',required:false,value:'Order with valve'});",'dev_ana');await run(1000);
+    $p("(function(){document.querySelector('#specCustomList .sc-val').value='M-Core';saveSpec();return true;})()");await run(3000);await push();
+    const s=srv('sel',30),v=l=>{const c=s.specCustom.find(x=>x.label===l)||{};return (s.specAnswers||{})[c.id]||c.value;};
+    T('P3-051 the install spec opened earlier: this line changes, and the homeowner\u2019s answer, a teammate\u2019s edit and a teammate\u2019s new line stay',v('Valve')==='M-Core'&&v('Handle side')==='Left'&&v('Depth')==='4 in'&&v('Trim kit')==='Order with valve'&&s.specCustom.length===4&&quiet(),JSON.stringify(s));
+    /* lines from before they had ids: a teammate's save gives them some while this editor is open */
+    seed({sel:{specCustom:[line(undefined,'Valve','builder','Posi-Temp'),line(undefined,'Depth','builder','3 in')]}});await open(DEAN);$p('openSpec(30);true');
+    other('sel',30,"r.specCustom[0].id='cs_linea';r.specCustom[1].id='cs_lineb';r.specCustom[1].value='4 in';");await run(1000);
+    $p("(function(){document.querySelector('#specCustomList .sc-val').value='M-Core';saveSpec();return true;})()");await run(3000);await push();
+    const o=srv('sel',30).specCustom;T('P3-051 the same for older lines: no line comes back twice',o.length===2&&o[0].value==='M-Core'&&o[1].value==='4 in'&&quiet(),JSON.stringify(o));});
+
+  /* ── P4-032: the builder's new price while the homeowner takes the OK back ── */
+  const OK={approved:true,approvedAt:5,signed:{date:'Mar 1, 2031',at:5,by:['Ana Ruiz'],name:'Ana Ruiz'}};
+  await group('P4-032',async()=>{
+    seed({sel:OK});await open(DEAN);off();$p(edit({selPrice:'1300.50'}));await run(1500);
+    other('sel',30,'r.approved=false;r.approvedAt=null;r.signed=null;','dev_ana');await back();
+    T('P4-032 the homeowner takes the OK back while the builder raises the price with no signal: the new price stays and waits for an OK',srv('selm',30).price===1300.5&&here(30).price===1300.5&&srv('sel',30).approved===false&&here(30).approved===false&&quiet());
+    T('P4-032 nobody is told about a clash that is not one',!srvAll('items').some(x=>/^Your version/.test(x.cap))&&srvAll('mail').length===0);});
+  await group('P4-032 app closed',async()=>{
+    seed({sel:OK});await open(DEAN);off();$p(edit({selPrice:'1300.50'}));await run(1500);shut();
+    other('sel',30,'r.approved=false;r.approvedAt=null;r.signed=null;','dev_ana');await open(DEAN);await push();
+    T('P4-032 the same with the app closed and opened again',srv('selm',30).price===1300.5&&here(30).price===1300.5&&srv('sel',30).approved===false&&quiet());
+    seed({selm:{price:null}});$p(`delete __F.site('${SID}').colls.selm['30'];true`);await open(DEAN);off();$p(edit({selPrice:'640'}));await run(1500);other('sel',30,"r.note='Brushed nickel';");await back();
+    T('P4-032 a first price typed with no signal stays when a teammate changed the note meanwhile',(srv('selm',30)||{}).price===640&&here(30).price===640&&srv('sel',30).note==='Brushed nickel'&&quiet());});
+  await group('P4-032 same moment',async()=>{
+    seed({sel:OK});await open(DEAN);$p(edit({selPrice:'1300.50'}));await run(660);
+    /* the homeowner's save lands between this phone's two: the price is up, the selection is not yet */
+    other('sel',30,'r.approved=false;r.approvedAt=null;r.signed=null;','dev_ana');await run(3000);await push();await push();
+    T('P4-032 both at the same moment, with signal: the new price stays',srv('selm',30).price===1300.5&&here(30).price===1300.5&&srv('sel',30).approved===false&&quiet());
+    /* the save reads the homeowner's change before the list of prices has answered this phone's own save */
+    seed({sel:OK});await open(DEAN);$p("__F.L.forEach(function(l){if(/selm$/.test(l.path)){l.was=l.h;l.h=function(s){l.late=(l.late||[]).concat([s]);};}});true");
+    $p(edit({selPrice:'1300.50'}));other('sel',30,'r.approved=false;r.approvedAt=null;r.signed=null;','dev_ana');await run(3000);
+    $p("__F.L.forEach(function(l){if(l.was){l.h=l.was;(l.late||[]).forEach(function(s){l.h(s);});}});true");await run(1000);await push();await push();
+    T('P4-032 the same when the price list answers last',srv('selm',30).price===1300.5&&here(30).price===1300.5&&quiet());});
+  await group('P4-032 approved meanwhile',async()=>{
+    /* the homeowner OKs $1,200.50 while the builder, with no signal, types $1,300.50: what they approved is what they pay */
+    for(const closed of [false,true]){
+      seed();await open(DEAN);off();$p(edit({selPrice:'1300.50'}));await run(1500);if(closed)shut();
+      other('sel',30,"r.approved=true;r.approvedAt=9;r.signed={name:'Ana Ruiz',at:9};",'dev_ana');
+      if(closed)await open(DEAN);else await back();await push();await push();
+      T('P4-032 the homeowner approves the old price meanwhile'+(closed?', app closed':'')+': the approved price stays, the new one is kept in Money, and the builder is told',srv('sel',30).approved===true&&srv('selm',30).price===1200.5&&here(30).price===1200.5
+        &&srvAll('mail').filter(x=>/^Your version: .*Upgrade \$1,300\.50/.test(x.cap)).length===1&&toasts().filter(x=>x===OTHER_MONEY).length===1&&quiet());}
+    seed({selm:{price:-200}});await open(DEAN);off();$p(`(function(){openEditSel(30);setSelPriceKind(true);${fill({selPrice:'250'})}saveSel();return true;})()`);await run(1500);
+    other('sel',30,"r.approved=true;r.approvedAt=9;r.signed={name:'Ana Ruiz',at:9};",'dev_ana');await back();
+    T('P4-032 a credit never waits for an OK, so the new one goes up',srv('sel',30).approved===true&&srv('selm',30).price===-250&&srvAll('mail').length===0&&quiet());});
+
+  /* ── P3-054: an edit to a selection someone deleted ── */
+  const GONE=/^Your version: Primary Bath · Plumbing Fixtures · Tub filler · .*note: Matte black, wall mount.*Someone else deleted it\.$/;
+  await group('P3-054',async()=>{
+    for(const closed of [false,true]){
+      seed();await open(PAT);off();$p(edit({selNote:'Matte black, wall mount'}));await run(1500);if(closed)shut();
+      gone('sel',30);gone('selm',30);if(closed)await open(PAT);else await back();await push();await push();
+      const K=srvAll('items').filter(x=>/^Your version/.test(x.cap));
+      T('P3-054 an edit with no signal to a selection someone deleted'+(closed?', app closed':'')+': the words are kept once in Field Notes, for builders only, and the person is told',srv('sel',30)===null&&here(30)===null&&K.length===1&&GONE.test(K[0].cap)&&K[0].by==='Pat'&&!(K[0].see||[]).length&&toasts().filter(x=>x===OTHER_SEL).length===1&&quiet());}
+    seed();await open(PAT);gone('sel',30);gone('selm',30);await run(3000);
+    T('P3-054 a selection this phone had not changed goes without a word',here(30)===null&&toasts().length===0&&srvAll('items').length===1);});
+
+  /* ── P3-058: a crew's finish on an item the builder closed first ── */
+  const close="r.status='done';r.verified={at:7,by:'Dean'};r.edits=[{t:7,by:'Dean',changes:['Checked and closed'],snap:{cap:r.cap,area:r.area,crew:r.crew}}];";
+  await group('P3-058',async()=>{
+    seed();await open(SUB);off();$p(`punchCrewDone('${SID}',5,'Used the gray grout, 2 tubes left in the garage',[]);true`);await run(1500);
+    other('items',5,close);await back();
+    const N=srvAll('items').filter(x=>x.by===CREW);
+    T('P3-058 the crew finishes with no signal, the builder closes first: the crew\u2019s words reach the builder, in the crew\u2019s name',srv('items',5).status==='done'&&N.length===1&&/^Trade says finished: Used the gray grout/.test(N[0].cap)&&N[0].byUid==='uS'&&quiet());
+    T('P3-058 the crew is told',toasts().some(x=>/^Your builder already has this one\./.test(x)));
+    shut();await open(DEAN);await push();await push();
+    const E=()=>(srv('items',5).edits||[]).filter(e=>/^Trade says finished: Used the gray grout/.test(e.changes[0]));
+    T('P3-058 the item\u2019s own history shows the finish and the note beside Checked and closed, and it stays closed',srv('items',5).status==='done'&&E().length===1&&E()[0].by===CREW&&(srv('items',5).edits||[]).some(e=>e.changes[0]==='Checked and closed')&&quiet());
+    shut();await open(PAT);await push();shut();await open(DEAN);await push();
+    T('P3-058 a second builder phone, or opening again, never adds it twice',E().length===1&&srvAll('items').filter(x=>/^Your version/.test(x.cap)).length===0);
+    shut();await open(SUB);await push();
+    T('P3-058 nor does the crew\u2019s phone',srvAll('items').filter(x=>x.by===CREW).length===1&&E().length===1);});
+  await group('P3-058 deleted',async()=>{
+    for(const closed of [false,true]){
+      seed();await open(SUB);off();$p(`punchCrewDone('${SID}',5,'Used the gray grout',[]);true`);await run(1500);if(closed)shut();
+      other('items',5,"r.deletedAt=8;r.deletedBy='Dean';r.see=[];");if(closed)await open(SUB);else await back();await push();
+      T('P3-058 the builder deleted the item first'+(closed?', app closed':'')+': the crew\u2019s words are kept once all the same',srv('items',5).deletedAt===8&&srvAll('items').filter(x=>x.by===CREW&&/^Trade says finished: Used the gray grout/.test(x.cap)).length===1&&J(`${P}.items.length`)===1&&quiet());}
+    seed();await open(SUB);other('items',5,"r.deletedAt=8;r.see=[];");await run(3000);
+    T('P3-058 an item that goes with nothing said on it leaves no note',J(`${P}.items.length`)===0&&srvAll('items').length===1);});
+  await group('P3-058 two builder phones',async()=>{
+    seed();await open(DEAN);off();await run(100);
+    other('items',5,close);$p(`(function(){var d={id:1900000000000001,cap:'Trade says finished: All done',area:'Primary Bath',crew:'',issue:false,t:${T0},day:0,share:false,by:'${CREW}',byUid:'uS',see:['crew:${CREW}'],doneFor:{id:5,t:${T0}-5,note:'All done',photos:[]}};__F.put('${SID}','items',d.id,{data:d,updatedAt:2,updatedBy:'dev_S',updatedByUid:'uS'});return true;})()`);
+    other('items',5,`r.edits=r.edits.concat([{t:${T0}-5,by:'${CREW}',changes:['Trade says finished: All done'],snap:{cap:r.cap,area:r.area,crew:r.crew}}]);`);
+    await back();
+    T('P3-058 another builder phone put it in the history first: one line, no second copy',(srv('items',5).edits||[]).length===2&&!srvAll('items').some(x=>/^Your version/.test(x.cap))&&quiet());
+    /* a crew can only speak for an item it was given, and only in words */
+    seed();$p(`(function(){var put=function(n,f){__F.put('${SID}','items',n,{data:{id:n,cap:'x',area:'',crew:'',issue:false,t:${T0},day:0,share:false,by:'Other Crew',byUid:'uZ',see:['crew:Other Crew'],doneFor:f},updatedAt:2,updatedBy:'dev_Z',updatedByUid:'uZ'});};put(1900000000000002,{id:5,t:${T0},note:'not ours',photos:[]});put(1900000000000003,{id:5,t:'x',note:{a:1}});put(1900000000000004,'<b>');return true;})()`);
+    await open(DEAN);await push();
+    T('P3-058 a note that names an item its crew was never given changes nothing',!(srv('items',5).edits||[]).length&&quiet());});
+
+  /* ── P3-042: what the phone says before the server has it ── */
+  const pill=()=>J("(function(){var e=document.querySelector('.syncpill')||document.getElementById('ovSync');setSync(syncStatus);return {say:(document.getElementById('ovSync')||{}).textContent,quiet:!!(document.getElementById('ovSync')||{}).hidden};})()");
+  await group('P3-042',async()=>{
+    seed();await open(DEAN);$p("setSync('synced');true");
+    T('P3-042 with signal, once the server has answered, the line says Saved \u00b7 live',pill().say==='Saved \u00b7 live'&&!pill().quiet,JSON.stringify(pill()));
+    shut();$p('__F.net=false;true');$p(`__F.phone('A','uB',${JSON.stringify(DEAN.sess)});setSync('synced');true`);await run(3000);
+    T('P3-042 opened with no signal: Saved offline, never Saved \u00b7 live',pill().say==='Saved offline'&&!pill().quiet,JSON.stringify(pill()));
+    await back();T('P3-042 and Saved \u00b7 live once the signal is back',pill().say==='Saved \u00b7 live',JSON.stringify(pill()));
+    /* bars, but nothing gets through (Wi-Fi with no internet) */
+    shut();$p('__F.net=false;__F.os=true;__toasts.length=0;true');$p(`__F.phone('A','uB',${JSON.stringify(DEAN.sess)});state.activeId='${SID}';setSync('synced');true`);await run(200);
+    T('P3-042 bars but no internet, just opened: the line never says Saved \u00b7 live',pill().say!=='Saved \u00b7 live'||pill().quiet,JSON.stringify(pill()));
+    await run(9000);T('P3-042 bars but no internet: after a few seconds it says Saved offline',pill().say==='Saved offline'&&!pill().quiet,JSON.stringify(pill()));
+    $p("__toasts.length=0;Data.addItem({id:noteNewId(P()),cap:'Gate code works',area:'Note',crew:'',issue:false,t:Date.now(),day:0,share:false});toastSent('Note sent',P());queueSync();true");await run(9000);
+    T('P3-042 a note saved then is never called sent',toasts().length===1&&toasts()[0]==='Saved here. It sends when you are back online.'&&pill().say==='Saved offline',JSON.stringify([toasts(),pill()]));
+    $p('__F.os=undefined;true');await back();
+    T('P3-042 and it goes up by itself when the signal is real',srvAll('items').some(x=>x.cap==='Gate code works')&&pill().say==='Saved \u00b7 live',JSON.stringify(pill()));});
+  await group('P3-042 signal lost mid-use',async()=>{
+    seed();await open(DEAN);$p('__F.os=true;__F.offline();true');await run(500);
+    T('P3-042 the server is lost while the phone still shows bars: the line changes by itself',J("document.getElementById('ovSync').textContent")==='Saved offline',J("document.getElementById('ovSync').textContent"));
+    $p("__toasts.length=0;toastSent('Note sent',P());true");T('P3-042 and a note is not called sent',toasts().join()==='Saved here. It sends when you are back online.',toasts().join());
+    $p('__F.os=undefined;true');await back();await run(500);
+    T('P3-042 and back by itself when the server answers',J("document.getElementById('ovSync').textContent")==='Saved \u00b7 live',J("document.getElementById('ovSync').textContent"));
+    seed();await open(SUB);off();$p(`(function(){openFin('${SID}',5);document.getElementById('finNote').value='Done';submitFin();return true;})()`);
+    T('P3-042 a crew\u2019s finish with no signal says it is saved here, not sent',toasts().join()==='Saved here. It sends when you are back online.',toasts().join());});
+  T('two people save at once: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
   w.close();
 })();
 
