@@ -82,7 +82,7 @@ const AT_ONCE = 300;   /* ms: the saved copy comes from the phone itself; the ol
   t('the same release on the network does not ask for a new release', w.updates() === 0, 'asked ' + w.updates() + ' times');
 
   /* ---- 5. install saves this release's page, not a copy from the ordinary web cache ---- */
-  w = worker({}, offline);
+  w = worker({}, (u, res) => res('a file'));
   const list = await w.install();
   t('install saves the page under both addresses the app opens with', list.includes('./') && list.includes('index.html'), list.join(' '));
   t('install asks past the ordinary web cache for every app file it saves, so the saved page is this release', list.length > 0 && list.every((u) => w.installedFresh.includes(u)), 'not fresh: ' + list.filter((u) => !w.installedFresh.includes(u)).join(' '));
@@ -103,7 +103,7 @@ const AT_ONCE = 300;   /* ms: the saved copy comes from the phone itself; the ol
     return { now, did, tick: () => { const [fn, ms] = later.shift() || [() => {}, 0]; fn(); return ms; } };
   };
   t('the reload after a new release goes through the wait, and nothing else in the handler reloads the page',
-    /if\(reloading \|\| !hadController\) return;[\s\S]*?reloading = true;\s*whenFree\(placeReload\);\s*\}\);/.test(js) && !/reloading = true;[\s\S]{0,200}location\.reload/.test(js));
+    /if\(!hadController\)\{ hadController = true; return; \}[^\n]*\n\s*if\(reloading\) return;[\s\S]*?reloading = true;\s*whenFree\(placeReload\);\s*\}\);/.test(js) && !/reloading = true;[\s\S]{0,200}location\.reload/.test(js));
   t('nobody in the middle of something: the place is saved, then one reload, at once', life({}).did.join() === 'place,reload', life({}).did.join());
   for (const [what, busy] of [['words are typed', { words: true }], ['a photo is picked (S6)', { photo: true }], ['a form has an unsaved pick (#698)', { pick: true }], ['the tour is on', { tour: true }]]) {
     const l = life(busy); const ms = l.tick(); l.tick(); const held = l.did.length === 0;
