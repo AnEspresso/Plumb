@@ -304,7 +304,7 @@ async function dropPreview(code) {
 async function deliver(uids, notice, siteId) {
   const tokens = await push.tokensFor(db, uids);
   /* C9: the house the notice is about, so a tap opens it */
-  return push.sendPush(admin, tokens, siteId ? Object.assign({}, notice, { site: String(siteId) }) : notice);
+  return push.sendPush(admin, tokens, siteId ? Object.assign({}, notice, { site: String(siteId) }) : notice, { db, uids });
 }
 
 /* Why a claim was not stamped, for the log. */
@@ -386,24 +386,7 @@ exports.homeownerItemCopy = onDocumentWritten({ document: 'sites/{siteId}/items/
 exports.notifyTest = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   const user = await requireUser(req, res); if (!user) return;
-  const b = body(req) || {};
-  const notice = {
-    key: 'plumb-test',
-    title: 'SitePlumb test',
-    body: 'Lock-screen push is on for this phone.',
-  };
-  let tokens = [];
-  if (b.token && String(b.token).length > 20) {
-    tokens = [String(b.token)];
-    try {
-      await db.collection('users').doc(user.uid).set({ fcm: { [tokens[0]]: Date.now() }, t: Date.now() }, { merge: true });
-    } catch (e) {}
-  } else {
-    res.json({ result: { ok: true, sent: 0, failed: 0, reason: 'no-token' } });
-    return;
-  }
-  const r = await push.sendPush(admin, tokens, notice);
-  res.json({ result: { ok: true, sent: r.sent || 0, failed: r.failed || 0 } });
+  res.json({ result: await push.testPush(db, admin, user.uid, body(req)) });
 });
 
 /* P2-6 (Release I): a deleted field note or cost entry takes its photo files
