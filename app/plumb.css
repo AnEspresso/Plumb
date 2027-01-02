@@ -366,6 +366,10 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
   .grip-hit{padding:var(--s-2) 0 var(--s-1);margin:calc((var(--s-2))*-1) 0 0;cursor:pointer;}
   .toast.has-action{display:flex;align-items:center;gap:14px;}
   .toast .ua{background:transparent;border:none;color:var(--oak-ink);font-family:inherit;font-weight:700;font-size:var(--t-sm);cursor:pointer;padding:var(--s-1) var(--s-1);white-space:nowrap;flex:0 0 auto;}
+  /* P4-153, P5-125: the toast lets a tap through to the page under it, but its own button (Undo, Open, OK) takes the tap while it shows.
+     The ::after is the size of a thumb; the words still let taps through. */
+  .toast.show .ua{pointer-events:auto;position:relative;}
+  .toast .ua::after{content:"";position:absolute;inset:-14px -20px;}
   .item.tappable{cursor:pointer;}
   .item.flash-issue{box-shadow:0 0 0 2px var(--oak);}
   .rec-hist{margin:var(--s-2) 0 var(--s-1);text-align:left;}
