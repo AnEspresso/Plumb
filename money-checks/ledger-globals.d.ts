@@ -4,7 +4,7 @@
    optional whole-cents twin under the same name plus "C" (amount and amountC, total and totalC). */
 type Dollars = number | string | null | undefined;
 interface Payment { id?: string | number; amount?: Dollars; amountC?: number; date?: string; note?: string; label?: string; voidedAt?: number | null; voidReason?: string; voidedBy?: string }
-interface InvItem { label?: string; amount?: Dollars; amountC?: number; adj?: boolean; selId?: string | number | null; coId?: string; drawId?: string; note?: string }
+interface InvItem { id?: string; label?: string; amount?: Dollars; amountC?: number; adj?: boolean; selId?: string | number | null; coId?: string; drawId?: string; note?: string }
 interface Invoice { id: string; no?: string; num?: string; title?: string; lines?: unknown; status?: string; items?: InvItem[]; total?: Dollars; totalC?: number;
   payments?: Payment[]; approvedAt?: number | null; approvedTotal?: number; approvedBy?: string; paidAt?: number | null; voidedAt?: number; voidReason?: string; due?: string; t?: number }
 interface CostAdd { amount?: Dollars; t?: number; note?: string }

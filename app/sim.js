@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.779.0 - What you type in a money form is what is saved';
+const SIM_VERSION='2.780.0 - Every credit and charge on an invoice is kept';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -19179,6 +19179,76 @@ await (async function(){
     $p("CO._rows={};CO._unsub={};CO._err={};try{delete _paperNo['"+SID+"'];}catch(e){}window.__n=0;__F.refuseRead=function(s,c){if(c==='co'&&s==='h1')__n++;return c==='co';};state.activeId='"+SID+"';CO.open();true");await run(8000);$p('CO.open();true');await run(3000);
     T('P4-050 a list the rules really refuse is asked for twice and no more',J('__n')===2&&/not available yet/.test(J("document.getElementById('infoBody').textContent")),String(J('__n')));$p('__F.refuseRead=null;PaperTrail.on=false;closeInfo();true');});
   T('money forms: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
+  w.close();
+})();
+
+/* ════ Two credits or charges on one sent invoice (Jan 1 2027) ════
+   The server takes one new line on a sent invoice per save. Two people adding one each at the same moment kept only the first, with no word to
+   the second, and two added by one person before the first was up were refused for good. */
+S('two credits on one invoice are both kept');
+await (async function(){
+  const clock=require(path.join(__dirname,'../scripts/lib/appclock.cjs')),NET=require(path.join(__dirname,'../scripts/netfake.cjs'));
+  const SID='h1',T0=Date.parse('2031-03-02T12:00:00Z');
+  const DEAN={key:'A',uid:'uB',sess:{role:'builder',name:'Dean',owner:true,auth:{uid:'uB'}}},PAT={key:'B',uid:'uB2',sess:{role:'builder',name:'Pat',auth:{uid:'uB2'}}};
+  const ANA={key:'H',uid:'uH',sess:{role:'client',name:'Ana Ruiz',site:SID,auth:{uid:'uH'}}};
+  const w=clock.boot({start:T0});await clock.run(w,1500);const $p=c=>w.$eval(c),run=ms=>clock.run(w,ms);
+  const J=c=>{const s=$p('JSON.stringify((function(){try{return '+c+';}catch(e){return {err:String(e&&e.message)};}})())');return s===undefined?null:JSON.parse(s);};
+  w.localStorage.setItem('plumb.mode','real');w.localStorage.setItem('plumb.liveAuth',JSON.stringify({provider:'firebase',uid:'uB'}));$p(NET);
+  Object.defineProperty(w.navigator,'onLine',{configurable:true,get:()=>w.__F.os!==undefined?!!w.__F.os:!!w.__F.net});
+  $p("clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};window.__toasts=[];toast=function(m){__toasts.push(String(m));};appMode=function(){return 'real';};window.__sorted=function(o){var r={};Object.keys(o).sort().forEach(function(k){r[k]=o[k];});return r;};true");
+  const P=`state.projects.find(function(x){return String(x.id)==='${SID}';})`;
+  const INV=o=>Object.assign({id:'iv1',no:'INV-001',title:'Cabinets',due:'',items:[{label:'Cabinets',amount:1000,amountC:100000}],total:1000,totalC:100000,status:'sent',t:T0-864e5,sentBy:'Dean',payments:[]},o||{});
+  const seed=o=>$p(`(function(){var F=__F;F.stop();F.srv={};F.phones={};F.cur=null;F.net=true;F.os=undefined;F.silent=false;F.held=[];F.hung=[];F.waitNet=[];F.lostAck=0;F.dup=0;F.refuse=null;F.before=null;F.hang=false;F.rules='new';
+    var mem={uB:'builder',uB2:'builder',uH:'client'};F.site('${SID}').doc={mode:'live',id:'${SID}',members:mem,memberUids:Object.keys(mem),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB',
+      meta:{id:'${SID}',name:'7 Cedar Ln',street:'7 Cedar Ln',nextId:10,selNotes:'',t:1,phase:'framing',subs:[],stageDone:{},members:mem,memberInfo:{uB:{name:'Dean',rpRole:'owner'},uB2:{name:'Pat',gates:{moneyCo:true,moneyJob:true}},uH:{name:'Ana Ruiz'}}}};
+    var c=F.site('${SID}').colls,put=function(s,d){(c[s]=c[s]||{})[d.id]={data:__sorted(d),updatedAt:1,updatedBy:'dev_seed',updatedByUid:'uB'};};
+    put('sel',Object.assign({id:30,item:'Tub filler',cat:'Plumbing Fixtures',room:'Primary Bath',status:'selected',approved:false,note:''},${JSON.stringify((o&&o.sel)||{})}));put('selm',Object.assign({id:30,price:1000,priceC:100000},${JSON.stringify((o&&o.selm)||{})}));
+    ${JSON.stringify((o&&o.inv)||[])}.forEach(function(v){put('inv',v);if(v.no)(c.numbers=c.numbers||{})['inv-'+Number(v.no.slice(4))]={kind:'inv',no:Number(v.no.slice(4)),byUid:'uB'};});return true;})()`);
+  const push=async()=>{$p(`Promise.resolve(Sync._pushOne(${P})).catch(function(e){(window.__pushErrs=window.__pushErrs||[]).push(String(e&&(e.code||e.message)));});true`);await run(3000);};
+  const open=async who=>{$p(`__F.phone(${JSON.stringify(who.key)},${JSON.stringify(who.uid)},${JSON.stringify(who.sess)});__toasts.length=0;true`);await run(3000);$p(`state.activeId='${SID}';true`);await push();};
+  const shut=()=>$p('__F.park();__F.net=true;__F.held=[];true');
+  const srvAll=sub=>J(`(function(){var c=__F.site('${SID}').colls['${sub}']||{};return Object.keys(c).map(function(k){return c[k].data;});})()`)||[];
+  const srv=(sub,id)=>J(`((__F.site('${SID}').colls['${sub}']||{})['${id}']||{data:null}).data`);
+  const here=id=>J(`(${P}.invoices||[]).find(function(x){return x&&x.id==='${id}';})||null`),hereAll=()=>J(`${P}.invoices`)||[];
+  const toasts=()=>J('__toasts')||[],FALSE_WORDS=/Not saved|Not sent|access|Someone else/;
+  const quiet=()=>J('Sync.refusedCount()')===0&&J('Sync.unsentHouses()').length===0;
+  const info=()=>JSON.stringify({inv:srvAll('inv').map(v=>[v.id,v.no,v.status,v.total,(v.payments||[]).map(x=>x.amount)]),here:hereAll().map(v=>[v.id,v.no,v.status]),sel:srv('sel',30),selok:srvAll('selok'),mail:srvAll('mail').map(x=>x.cap),toasts:toasts(),refused:J('__F.refusals'),unsent:J('Sync.unsentHouses()'),pushErrs:J('window.__pushErrs||[]')}).slice(0,1500);
+  const T=(n,ok,x)=>t(n,ok,x===undefined?info():x);
+  const group=async(name,fn)=>{try{await fn();}catch(e){T(name+': ran without an error',false,String(e&&e.message)+' '+String(e&&e.stack).split('\n').slice(1,3).join(' '));}};
+  const C=x=>Math.round(Number(x)*100),paidC=v=>(v.payments||[]).filter(x=>!x.voidedAt).reduce((a,x)=>a+C(x.amount),0);
+  /* somebody else's save on an invoice, straight to the server: now, or between this phone's read and its write (meet) */
+  const body=(id,code,by)=>`(function(){var d=JSON.parse(JSON.stringify(__F.site('${SID}').colls.inv['${id}']));(function(r){${code}})(d.data);d.data=__sorted(d.data);d.updatedAt=Date.now();d.updatedBy='${by||'dev_pat'}';if('${by||''}'!=='dev_ana')d.updatedByUid='uB2';__F.put('${SID}','inv','${id}',d);return true;})()`;
+  const meet=code=>$p(`__F.before=function(){${code};};true`);
+  const pay=(a,id)=>`(function(){openInvoiceDetail('${SID}','${id||'iv1'}','builder');document.getElementById('invPayAmt').value='${a}';invAddPayment('${SID}','${id||'iv1'}');return true;})()`;
+  const PATPAY="r.payments=(r.payments||[]).concat([{id:'pm_pat',amount:200.2,amountC:20020,date:'2031-03-02',note:''}]);";
+  const adj=(label,a,sign)=>`(function(){openInvoiceDetail('${SID}','iv1','builder');document.getElementById('invAdjLabel').value='${label}';document.getElementById('invAdjAmt').value='${a}';invAddAdjustment('${SID}','iv1',${sign});return true;})()`;
+  const PATADJ=(a,l)=>`r.items=r.items.concat([{id:'adjpat',label:'${l||'Late delivery'}',amount:${a},amountC:Math.round(${a}*100),adj:true}]);r.total=Math.round((r.total+(${a}))*100)/100;r.totalC=Math.round(r.total*100);`;
+  const sumC=v=>v.items.reduce((s,x)=>s+C(x.amount),0),names=v=>v.items.map(x=>x.label).join('|'),right=v=>C(v.total)===sumC(v)&&v.totalC===sumC(v);
+  await group('two at once',async()=>{
+    seed({inv:[INV()]});await open(DEAN);meet(body('iv1',PATADJ(-50.25)));$p(adj('Scratched door','20.10',-1));await run(3000);await push();let s=srv('inv','iv1');
+    T('two people each add a credit at the same moment: both are on the invoice, and the total is right to the cent',names(s)==='Cabinets|Late delivery|Scratched door'&&C(s.total)===100000-5025-2010&&right(s)&&J('__F.before')===null);
+    T('and this phone shows both and the same total, with nothing waiting and no false message',names(here('iv1'))===names(s)&&C(here('iv1').total)===C(s.total)&&quiet()&&!toasts().some(x=>FALSE_WORDS.test(x)));
+    shut();await open(DEAN);s=srv('inv','iv1');T('opening the app again adds nothing',s.items.length===3&&C(s.total)===92965&&quiet());
+    seed({inv:[INV()]});await open(DEAN);meet(body('iv1',PATADJ(75.5,'Extra shelf')));$p(adj('Scratched door','20.10',-1));await run(3000);await push();s=srv('inv','iv1');T('a charge there and a credit here',s.items.length===3&&C(s.total)===100000+7550-2010&&right(s)&&quiet());
+    seed({inv:[INV()]});await open(DEAN);$p('__F.net=false;true');$p(adj('Scratched door','20.10',-1));await run(1000);$p(body('iv1',PATADJ(-50.25)));await run(500);$p("__F.net=true;__F.waitNet.splice(0).forEach(function(f){f();});__F.held.splice(0).forEach(function(f){try{f();}catch(e){}});true");await run(4000);await push();await push();s=srv('inv','iv1');
+    T('one added with no signal, while somebody else added one: both stay',s.items.length===3&&C(s.total)===100000-5025-2010&&right(s)&&C(here('iv1').total)===C(s.total)&&quiet());});
+  await group('two by one person',async()=>{
+    seed({inv:[INV()]});await open(DEAN);$p('__F.net=false;true');$p(adj('Scratched door','20.10',-1));$p(adj('Extra shelf','75.50',1));$p(adj('Late','5.05',-1));await run(1000);$p("__F.net=true;__F.waitNet.splice(0).forEach(function(f){f();});__F.held.splice(0).forEach(function(f){try{f();}catch(e){}});true");await run(4000);await push();await push();
+    let s=srv('inv','iv1');T('three added with no signal all reach the server, one save at a time',names(s)==='Cabinets|Scratched door|Extra shelf|Late'&&C(s.total)===100000-2010+7550-505&&right(s));
+    T('and nobody is told they were not saved',quiet()&&!toasts().some(x=>FALSE_WORDS.test(x))&&C(here('iv1').total)===C(s.total));
+    seed({inv:[INV()]});await open(DEAN);$p(adj('Scratched door','20.10',-1));$p(adj('Extra shelf','75.50',1));await run(4000);await push();s=srv('inv','iv1');T('two added one right after the other, with signal',s.items.length===3&&C(s.total)===105540&&right(s)&&quiet());
+    seed({inv:[INV()]});await open(DEAN);$p(adj('Same words','20.10',-1));$p(adj('Same words','20.10',-1));await run(4000);await push();s=srv('inv','iv1');T('two that say the same are two',s.items.length===3&&C(s.total)===95980&&right(s)&&quiet());});
+  await group('a credit past what is due',async()=>{
+    seed({inv:[INV()]});await open(DEAN);meet(body('iv1',PATADJ(-900)));$p(adj('Scratched door','200.25',-1));await run(3000);await push();const s=srv('inv','iv1');
+    T('two credits that together take off more than is due: the saved one stays, the total never goes below zero',s.items.length===2&&C(s.total)===10000&&right(s)&&here('iv1').items.length===2&&quiet());
+    T('and this one is kept in Money, and the person is told',srvAll('mail').length===1&&/^Your version: Credit · INV-001 · Scratched door · \$200\.25$/.test(srvAll('mail')[0].cap)&&toasts().indexOf('Someone else changed this amount too. Your version is saved in Money.')>=0);
+    seed({inv:[INV()]});await open(DEAN);meet(body('iv1',"r.payments=[{id:'pm_pat',amount:950,amountC:95000,date:'2031-03-02',note:''}];"));$p(adj('Scratched door','200.25',-1));await run(3000);await push();T('the same when a payment came in first',srv('inv','iv1').items.length===1&&C(srv('inv','iv1').total)===100000&&srvAll('mail').length===1&&quiet());});
+  await group('with payments',async()=>{
+    seed({inv:[INV()]});await open(DEAN);meet(body('iv1',PATADJ(-50.25)+PATPAY));$p(`(function(){${adj('Scratched door','20.10',-1)};${pay('100.10')};return true;})()`);await run(4000);await push();const s=srv('inv','iv1');
+    T('a credit and a payment on each phone at the same moment: two credits, two payments, and what is left is right',s.items.length===3&&s.payments.length===2&&C(s.total)===92965&&paidC(s)===30030&&J(`toC(invBalance((${P}).invoices[0]))`)===92965-30030&&right(s)&&quiet());
+    seed({inv:[INV({items:[{label:'Cabinets',amount:1000,amountC:100000},{label:'Old credit',amount:-10,amountC:-1000,adj:true}],total:990,totalC:99000})]});await open(DEAN);meet(body('iv1',PATADJ(-50.25)));$p(adj('Scratched door','20.10',-1));await run(3000);await push();T('an older credit with no id is not added a second time',names(srv('inv','iv1'))==='Cabinets|Old credit|Late delivery|Scratched door'&&C(srv('inv','iv1').total)===91965&&quiet());
+    seed({inv:[INV()]});await open(DEAN);meet(body('iv1',"r.status='void';r.voidedAt=5;r.voidReason='Wrong house';"));$p(adj('Scratched door','20.10',-1));await run(3000);await push();T('a credit on an invoice somebody voided at the same moment: it stays void',srv('inv','iv1').status==='void'&&quiet());});
+  T('two credits: the page threw nothing',w.__thrown.length===0&&w.__clk.errs.length===0,JSON.stringify([w.__thrown.slice(0,3),w.__clk.errs.slice(0,3)]));
   w.close();
 })();
 
