@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.786.0 - An open money screen follows what arrives';
+const SIM_VERSION='2.787.0 - A note sent right after a photo keeps the photo';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -17747,6 +17747,94 @@ await (async function(){
   $("__n.stall={phL:1};delete __n.here.phL;delete photoURLs.phL;openSheet(true);true");t('a day in the Daily log counts a photo on the way, with no empty square',el('logPhotos').textContent===WAY&&!el('logPhotos').querySelector('button'),el('logPhotos').innerHTML);
   $("closeSheet();__n.stall={};clearTimeout(_bf.timer);_bf.timer=null;true");await wait(420);
   t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
+/* ── Send waits for a photo that is still being read (Jan 2) ──
+   A big photo takes a second or more to read. Send tapped in that time saved the note without it, or said Add a few words or a photo,
+   and the photo then landed on the next thing opened: another note, a day of the Daily log, a homeowner's next concern. */
+S('Send waits for a photo that is still being read');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const J=x=>JSON.parse($('JSON.stringify('+x+')'));
+  const el=id=>w.document.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const until=async(f,ms)=>{for(let k=0;k<(ms||1500)/10;k++){if(f())return true;await wait(10);}return !!f();};
+  /* a photo is read when this test lets it: __open(name). One named bad cannot be read. */
+  $(`window.__go={};window.__open=function(n){__go[n]=1;};window.__forgot=[];window.__said=[];window.__moved=[];
+    processPhoto=async function(f){while(!__go[f.name])await new Promise(function(r){setTimeout(r,5);});if(/bad/.test(f.name))throw new Error('not a photo');photoURLs[f.name]='blob:https://sim.test/'+f.name;return f.name;};
+    CloudFiles.forget=function(id){__forgot.push(id);return true;};CloudFiles.rehome=function(k,id,to){__moved.push(id+'>'+to);};
+    toast=(function(o){return function(m){window.__said.push(String(m));return o(m);};})(toast);true`);
+  const H=(id)=>({id,name:id,street:id+' Read Rd',stageDone:{},members:{},items:[{id:1,cap:'Old note',area:'Whole House',crew:'',issue:false,photoId:null,sw:'dove',t:Date.now()-9e6,day:0,share:false}],logs:[],bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:50});
+  const fresh=async role=>{$("closeSheet();true");await wait(380);$("state.session={role:"+JSON.stringify(role||'builder')+",name:'You'};state.projects="+JSON.stringify([H('rdA'),H('rdB')])+";state.activeId='rdA';__go={};__forgot=[];__said=[];__moved=[];true");};
+  const pick=(...names)=>names.forEach(n=>$("handlePhotoFile({name:"+JSON.stringify(n)+",size:2048,type:'image/jpeg'});true"));
+  const open=(...names)=>names.forEach(n=>$("__open("+JSON.stringify(n)+");true"));
+  const words=v=>{el('caption').value=v;},send=()=>el('saveBtn').click(),shut=()=>!el('sheet').classList.contains('show');
+  const notes=h=>J('Data.project('+JSON.stringify(h||'rdA')+').items.filter(function(i){return i.id!==1;}).map(function(i){return [i.cap,[i.photoId].concat(i.photos||[]).filter(function(x,k,a){return x&&a.indexOf(x)===k;}).join("+"),i.fieldKind||"",i.logDate||""];})').map(x=>x.join(':')).join(' | ');
+  const last=()=>J('__said').slice(-1)[0];
+  const field=kind=>{$("openFieldNote();"+(kind?"pickFieldKind('"+kind+"');":"")+"true");};
+
+  await fresh();field();words('Beam pocket');pick('a');send();
+  t('Send waits while the photo is read, and says so',!shut()&&notes()===''&&last()==='Saving photo…',notes()+' '+last());
+  send();send();words('Beam pocket, north');open('a');await until(shut);
+  t('then one note goes, with the photo and the words as they stand',notes()==='Beam pocket, north:a:note:',notes());
+
+  await fresh();field();pick('a');send();open('a');await until(shut);
+  t('a photo with no words goes too',notes()==='Note:a:note:',notes()+' '+J('__said').join());
+  for(const kind of ['leak','damage','punch']){
+    await fresh();field(kind);words('Three of them');pick('a','b','c');send();open('c');await wait(30);open('b');await wait(30);open('a');await until(shut);
+    t('a '+kind+' keeps all 3 photos, in the order they were picked',notes()==='Three of them:a+b+c:'+kind+':',notes());}
+  await fresh();field('punch');open('a','b','c','d');pick('a','b','c','d');await until(()=>J('punchPhotoIds()').length===3);await wait(30);
+  t('a fourth photo is not taken, and the person is told',J('punchPhotoIds()').join()==='a,b,c'&&/^Up to 3 photos/.test(last())&&J('__forgot').join()==='d',last());
+  await fresh();field();pick('a','b');open('b');await wait(30);open('a');await wait(30);send();await until(shut);
+  t('a note takes the photo that was picked last',notes()==='Note:b:note:',notes());
+
+  await fresh();$("openSheet(true);true");words('Poured the slab');pick('a');send();open('a');await until(shut);
+  t('the Daily log keeps the photo on its day',notes()==='Daily log photo:a::'+$('todayStr()')&&J('P().logs').length===1,notes());
+  await fresh();$("openSheet(false);true");pick('a');send();
+  t('New entry with only a photo does not just close',!shut());open('a');await until(shut);
+  t('and is saved with it',notes()==='(no note):a::',notes());
+  await fresh('subs');$("openSheet(false);pickFieldKind('leak');true");pick('a');send();open('a');await until(shut);
+  t('a crew leak with only a photo is sent',notes()==='Leak:a:leak:',notes());
+
+  await fresh();field();words('Cannot read');pick('bad');send();open('bad');await until(()=>last()==='Could not read that photo');await wait(20);
+  t('a photo that cannot be read says so, and the note stays open with its words',!shut()&&notes()===''&&el('caption').value==='Cannot read',notes()+' '+last());
+  send();t('Send again sends the words',notes()==='Cannot read::note:',notes());
+
+  /* closed while it is read */
+  await fresh();field();pick('a');await wait(10);$('closeSheet();true');field();words('Next note');open('a');await until(()=>J('__forgot').length);send();
+  t('a photo from a cancelled note never lands on the next one, and never goes up',notes()==='Next note::note:'&&J('__forgot').join()==='a',notes()+' '+J('__forgot'));
+  await fresh();field('leak');pick('a','b');$('closeSheet(true);true');
+  t('an app update waits for it',$('appBusy()')===true);
+  $("openSheet(true);true");words('Framing');open('a','b');await wait(60);send();
+  t('closed by a tap outside: a day of the Daily log opened next does not get its photo',notes()==='',notes());
+  await wait(380);$("Data.setActive('rdB');true");field();
+  t('and the draft has both, on its own house',J('punchPhotoIds()').join()==='a,b'&&$('String(P().id)')==='rdA'&&$('_fieldKind')==='leak',J('punchPhotoIds()').join()+' '+$('String(P().id)'));
+  send();t('and sends with both',notes()==='Leak:a+b:leak:'&&notes('rdB')==='',notes());
+  await fresh();field();words('Gone to the other house');pick('a');$("closeSheet(true);Data.setActive('rdB');true");open('a');await until(()=>J('__moved').length);
+  t('a photo read after the person went to another house goes to the house of the draft',J('__moved').join()==='a>rdA',J('__moved').join());
+  await fresh();$('fnDraftClear();true');field();words('Quick');pick('a');$('closeSheet(true);true');await wait(30);field();send();
+  t('opened again while it is read, Send waits for it',!shut()&&notes()==='',notes());open('a');await until(shut);t('and sends it',notes()==='Quick:a:note:',notes());
+
+  /* Send was tapped: a tap outside does not lose the note */
+  await fresh();field();words('Sent');pick('a');send();el('scrim').click();
+  t('a tap outside after Send leaves it to finish',!shut());open('a');await until(shut);t('and the note is there',notes()==='Sent:a:note:',notes());
+  await fresh();field();words('Not this');pick('a');send();el('sheetCancelBtn').click();open('a');await wait(60);
+  t('Cancel still cancels',shut()&&notes()==='',notes());
+  await fresh();$("openRecord(1);true");el('recNote').value='Changed';$("onRecPhoto({target:{files:[{name:'a'}]}});saveRecord();dismissScrim(document.getElementById('recScrim'));true");open('a');await until(()=>!el('recScrim').classList.contains('show'));
+  t('nor does it lose a change to a note already there',J('P().items[0]').cap==='Changed'&&J('P().items[0]').photoId==='a',JSON.stringify(J('P().items[0]')).slice(0,200));
+
+  /* the homeowner, and a crew that finished an open item */
+  for(const [name,sub] of [['Concern','submitConcern'],['Idea','submitIdea']]){
+    await fresh('client');$("clientProj=clientWriteHouse=function(){return P();};renderClient=function(){};open"+name+"();true");
+    $("on"+name+"Photo({target:{files:[{name:'a'}]}});"+sub+"();true");open('a');await until(()=>notes()!=='');
+    t('a homeowner '+name.toLowerCase()+' with only a photo is sent',J('P().items').some(i=>i.photoId==='a'&&i.client),notes()+' '+last());
+    $("open"+name+"();on"+name+"Photo({target:{files:[{name:'b'}]}});true");await wait(10);$("close"+name+"();open"+name+"();true");open('b');await until(()=>J('__forgot').length);
+    t('and one from a closed '+name.toLowerCase()+' never lands on the next',J('__forgot').join()==='b'&&$(name.toLowerCase()+'PhotoId')===null,J('__forgot').join());$('close'+name+'();true');}
+  await fresh('subs');$("punchCanFinish=function(){return true;};window.__done=null;punchCrewDone=function(p,i,n,ph){__done=ph.slice();return true;};renderSubView=function(){};openFin('rdA',1);onFinPhoto({target:{files:[{name:'a'}]}});submitFin();true");
+  t('I finished this waits for its photo',J('__done')===null);open('a');await until(()=>J('__done')!==null);t('and sends it',J('__done').join()==='a'&&J('__forgot').length===0,J('__done'));
+  await fresh();t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
   w.close();
 })();
 
