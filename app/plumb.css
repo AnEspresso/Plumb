@@ -384,6 +384,7 @@ html[data-ts="xl"] #guestScrim{--t-hero:28px;}
     font-family:inherit;
   }
   .rec-photo svg{width:20px;height:20px;flex:none;}
+  .rec-photo.is-wait{border-color:transparent;cursor:default;}   /* P6-039: words, not a button */
   .rec-photo.has-img{height:auto;border:none;background:none;padding:0;display:block;}
   .rec-photo.has-img img{width:100%;border-radius:var(--r-sm);display:block;max-height:160px;object-fit:cover;}
   .rec-photo-add{display:block;margin:var(--s-2) 0 var(--s-1);background:none;border:none;color:var(--oak-ink);font:inherit;font-size:var(--t-sm);font-weight:650;cursor:pointer;padding:0;}
@@ -3210,6 +3211,7 @@ body.own #schedScrim .subrow .rm{min-width:48px;min-height:48px;display:inline-f
 body.own #schedScrim .pkt-banner{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px 14px 20px;font-size:var(--t-md);line-height:1.4;color:var(--ink-2);}
 body.own #schedScrim .pkt-banner.warn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--clay);}
 body.own .rec-photo:not(.has-img){background:#fff;border:1.5px solid var(--line);border-radius:12px;min-height:48px;color:var(--ink);font-size:var(--t-md);font-weight:700;}
+body.own .rec-photo.is-wait:not(.has-img){border-color:transparent;background:var(--surface-2);color:var(--ink-2);font-weight:600;cursor:default;}
 body.own .rec-photo-add{display:flex;align-items:center;min-height:48px;font-size:var(--t-md);font-weight:700;}
 body.own #peopleScrim .btn .ic-cv,body.own #peopleScrim .btn .ic-ar{width:18px;height:18px;vertical-align:-4px;}
 /* Report a problem: line icons in the two kind chips (the selected one is the filled black pill) */

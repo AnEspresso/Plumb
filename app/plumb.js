@@ -4,7 +4,7 @@
  * as plain text in here: write <\/script>. */
 /* @block app */
 /* ════════ constants ════════ */
-const PLUMB_VERSION='2.781.0 - The tour never locks, and Undo, Open and Enter work';   /* 1/2: 2.781.0: The tour has every button in reach on a phone and a computer. Undo, Open and OK in a message at the bottom can be tapped. Enter signs you in.. 1/2: 2.780.0: Two credits or charges added to one invoice close together are both kept, and the total is right. 1/2: 2.779.0: An item price typed with no allowance is kept. Escape in the Money table puts the saved amount back. Change orders open on a new house right away. A cost or a note changed by two people keeps both. 1/2: 2.778.0: Payments, invoices, voids and approvals saved by two people at the same moment are all kept. An invoice is sent whole or stays a draft. The homeowner approves only the price on the screen. 1/2: 2.777.0: Every alert shows on the phone, app open or closed. Send a test gives you time to lock the phone. A phone that stopped getting alerts starts again the next time the app opens.. 1/1: 2.776.0: A batch of photos keeps every photo. 1/2: 2.775.0: Two people who each add a selection, or change the same one, both keep their work, with or without signal. A new price stays when the homeowner takes an approval back. Words typed on a selection somebody deleted, and what a crew said on an item the builder closed first, are kept. The line at the top says Saved live only once the server has it.. 1/1: 2.774.0: Files over 25 MB are refused before adding. 1/1: 2.773.0: The daily log keeps its photo and its words. 1/1: 2.772.0: A homeowner can answer the questions on a selection and the builder gets the answers. The phone says submitted only once they are saved, and says they are waiting to send when there is no signal. Answers stuck on a phone from before go up by themselves.. 1/1: 2.771.0: New versions reach installed phones sooner. 1/1: 2.770.0: Creating an account no longer reloads the app part way. Confirm your email stays up until it is closed. The name and role picked at sign-up are saved even when the signal drops, and an account with no role is asked for it.. 12/30: 2.769.0: Sheets on a phone now sit on the bottom edge at full width. Inside a house, one button says Back to the house address when Back goes straight there. The crew link counts only the answers it lists, Money with no budget lines shows one message, and a kept Your version note is listed under Field Notes in the Daily log.. 12/29: 2.768.0: Text a look-only link from the Homeowner card on a house. Anyone with it sees the street, the photos you share and crew days if they are on, with no sign-in. Approving still needs a sign-in. Turn the link off from the same card.. 12/29: 2.767.0: Homeowners see crew days only on houses where they are on. Open a house, tap Homeowner, then turn on Show crew days. It starts off on every house you have not set. Homeowners see the trade and the days, never the crew name.. 12/29: 2.766.0: The setup and welcome screens after a first sign in now wait while anything else is open and show the next time the first page opens. Nothing typed is lost.. 12/29: 2.765.0: Settings has a Company name row for the company owner. Leaving a new invoice with something typed or picked asks Save as a draft.. 12/29: 2.764.0: Two phones, one budget line: both versions are kept. 12/29: 2.763.0: The question about marking a house finished now waits while anything else is open, and is asked the next time the book opens.. 12/29: 2.762.0: Screens are shorter and repeated buttons are gone. An invoice has one Back button. Add a crew asks name, trade and phone, with the rest under More details. House 1 opens straight to the house. Selections no longer repeats Money. A crew link step that needs you is a row in Needs you.. 12/29: 2.761.0: The last plain words and calmer colors. 12/29: 2.760.0: The book shows the top three needs, then your houses as short rows, then Coming up. The list of all needs now has search and one Filter button.. 12/29: 2.759.0: The house page shows Needs you first with the work tiles right under it. Every house page says its name and has one Back button to the house.. 12/29: 2.758.0: Opening the example leaves your other tabs alone. 12/29: 2.757.0: A new invoice names the house, who it goes to and the due date above Send. An item the homeowner has not approved says so, and the app asks before billing it.. 12/28: 2.756.0: A homeowner who taps the invite link sees who invited them, the house and one way to join. Everything meant for builders is off that page.. 12/28: 2.755.0: When the app updates itself it opens again on the same house, page and spot, for builders, crews and homeowners. It waits while a form has anything not saved yet: words, a pick from a list, a chip, a date, a checkbox or a photo. The reload when the signal comes back does the same.. 12/28: 2.754.0: Paying a crew now asks Lien waiver on file? with an Add button. The payment saves either way. 12/28: 2.753.0: The sign in screen now shows two buttons, Sign in and Create account. The example build, the free setup call, the invite code and using the app without an account are under More. The website has a Start your first house free button that opens the new account form.. 12/28: 2.752.0: The homeowner invite now names the house. Tap Text the invite to send your name, the address and the link. The code is under Other ways.. 12/28: 2.751.0: A changed date offers to text the crew. 12/28: 2.750.0: Crew link is now the one name for what you text a crew. 12/28: 2.749.0: New documents and crews start blank, and editing a selection keeps your own trade. 12/28: 2.748.0: Schedule a crew, Add selection and Log a cost no longer pick a crew, date, trade or Contracted for you. Save stays off until you choose. 12/28: 2.747.0: The Home Screen ask waits for your first house. 12/28: 2.746.0: A Field Note is done when you tap Send. The Which packet sheet is gone, a note can go to a crew from a row inside it, and with no signal the app says the note is saved here. 12/28: 2.745.0: A new house opens and the book stays up to date. 12/28: 2.744.0: Tapping a selection alert now opens it. 12/28: 2.743.0: The Terms and Privacy Policy are dated January 1, 2027 and builders are told what happens if a charge is disputed.. 12/28: 2.742.0: Only approved selections count in what the homeowner owes. 12/28: 2.741.0: The homeowner page opens the example on the Homeowner side. 12/28: 2.740.0: Clearer words when Remove or a money save is stopped. 12/28: 2.739.0: The setup call email is now titled Setup call. 12/27: 2.738.0: QuickBooks for a teammate now follows the Invoices choice the owner makes. 12/27: 2.737.0: One stuck invoice or payment save no longer holds up later saves. 12/27: 2.736.0: Amounts kept from a weak signal are now in Money. 12/27: 2.735.0: Amounts and deletes made on a weak signal keep the newer change. 12/27: 2.734.0: Remove takes the crew or homeowner off the house and says so only once it is done. 12/27: 2.733.0: People who join a house stay on it. 12/27: 2.732.0: The example house diary now follows the order a house is built in. 12/27: 2.731.0: Room names with quotes work as filters and odd note fields read as plain text. 12/26: 2.730.0: Draw the Money screen cost groups and the Not assigned row once for the phone and the desk. 12/26: 2.729.0: A photo waiting to send stays on the upload list when the photo store on the phone fails to open or was closed by the phone. The store opens again by itself and the photo goes up then.. 12/26: 2.728.0: The house cards rise in once each time All houses opens. A redraw right after it, such as a sync, no longer fades them out and in again.. 12/26: 2.727.0: Remove unused styles and dead code so the app downloads less. 12/26: 2.726.0: The usage ping now goes every 15 minutes, only while the app is on screen (C9). 12/26: 2.725.0: Open a crew link with no signal (F3). 12/26: 2.724.0: Open the app at once from the copy saved on the phone (F6). 12/26: 2.723.0: Crew links stop going back to old dates when the app opens. 12/26: 2.722.0: An open All houses screen no longer redraws every 4 seconds, and a crew link with a live connection is not read again. A crew answer still shows at once, and links without a live connection are read about once a minute and when the app comes back or signal returns. 12/26: 2.721.0: Unsent edits stay when the sign-in drops during a save. 12/26: 2.720.0: A half written Field Note and its photo survive a close or an update. 12/26: 2.719.0: Builder only details keep merging after the app is closed. 12/26: 2.718.0: A save on weak signal never replaces a newer edit from another phone. 12/26: 2.717.0: A full phone never sends old notes back, and opening saves the book once. 12/25: 2.716.0: The All houses screen now works out double bookings once each time it redraws instead of dozens of times, so it stays quick with several houses. 12/25: 2.715.0: Item costs and budget lines stay with the builder. 12/25: 2.714.0: Photos and documents added while another is still sending all go up. Signing out keeps any file on the phone that has not reached SitePlumb. 12/25: 2.713.0: Bookings always read with real dates, a known status and a plain note. 12/25: 2.712.0: Crew schedule answers always read as real dates. 12/25: 2.711.0: Add to Home Screen steps match your iPhone, iPad or Mac. 12/25: 2.710.0: Back to the website from the example build now opens the website on a phone instead of returning to the app.. 12/25: 2.709.0: Homeowners and crews no longer see a red Not saved for changes they never made. Two builder phones no longer undo each other on a booking, and a kept date note shows the day. An answer to a crew typed with no signal says Not sent yet, sends by itself when signal is back, and never erases a question the crew asked meanwhile.. 12/25: 2.708.3: Budget import leaves total rows out and asks about rows that add up the ones above. A closed crew link clears the page and the phone. Crew screens no longer show dollar amounts typed in notes.. 12/24: 2.708.2: The builder always owns the company they start. A teammate who opened the app first could end up as its owner, and Subscribe then never opened for the builder. 12/24: 2.708.1: The sign-off sheet on a real house shows the homeowner who tapped Approve and the day they did, never a stand-in name or date from the Example houses. Approvals saved earlier read right too. 12/24: 2.708.0: The Terms and Privacy Policy say plainly how a plan renews and cancels and what happens when a builder deletes their account. Deleting an account now removes gate codes and closes crew links on houses that builder ran alone.. 12/24: 2.707.1: Import messages use the same words as the button. 12/24: 2.707.0: Crews and budget lines now come in from a spreadsheet, with a template to download and every row shown before anything saves, and a new house now gets the phone and contact of each company crew. 12/24: 2.706.0: Printed, shared and downloaded money now matches the screen to the cent, credits read as credits, and a cost changed after it went to QuickBooks is marked. 12/24: 2.705.0: Invoices (#511): when the price of an upgrade changes after it was invoiced, the difference can now go on the next invoice. Only the difference is billed, a lower price goes on as a credit, and the invoice already sent never changes. Voiding one of the two invoices frees only its own amount.. 12/24: 2.704.0: Money check (#508): a saved payment stage no longer doubles when its draft is opened again, payment stages and change orders are never counted as upgrades, a payment follows its contract to another budget line, costs on no line are in the cost report file, credits and overpaid invoices read as credits, and every total is added in whole cents. 12/24: 2.703.7: Privacy page names Stripe and how long houses are kept. 12/24: 2.703.6: Packet answers, photos and questions survive a weak signal. 12/24: 2.703.5: Approving an invoice on a weak signal no longer stays stuck on Saving. 12/24: 2.703.4: Fix desktop role bleed and double-counted homeowner concern. 12/23: 2.703.3: The guided tour text for the doors, the packet, the rest of this house and Company now matches the approved wording. 12/23: 2.703.2: Open counts and needs-your-OK heads read in ink, clay stays for blocked or overdue. 12/23: 2.703.1: The app code now sits in its own file next to the page and is saved for offline with it, so the app works the same as before and changes land faster. 12/23: 2.703.0: Remind trade: one tap texts a trade their open items. 12/23: 2.702.0: Print a punch sign-off sheet from Open items for closing day. 12/23: 2.701.2: Field Notes labels grouped as House log and Open items. 12/23: 2.701.1: The colors, type and corners of the app now sit in one file and are written once, so the screens look the same as before and changes land faster. 12/23: 2.701.0: Trades can switch their punch list page between English and Spanish. 12/23: 2.700.0: One photo control for Field Notes, and Leak and Damage get Done when and 3 photos. 12/22: 2.651.0: Trades mark punch items finished from their link or the app, and builders share a trade list. 12/22: 2.650.0: Punch list close-out in Field Notes, House issues, Needs you and the House Record. 12/22: 2.649.3: On the Example build, the top bar is one slim row on a phone with rounded square buttons, so more of the page shows. The Zoom setup link is in Settings. In the installed app, the strip behind the clock keeps the paper color.. 12/22: 2.649.2: On the Example build, the top bar now fits wider phones, so the Exit button is no longer cut off. 12/22: 2.649.1: Top of the installed app sits right under the status bar. 12/22: 2.649.0: A crew packet link with no signal says so in about 4 seconds instead of 20. 12/22: 2.648.0: Money table on a computer shows every line in full. 12/22: 2.647.0: Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons. 12/22: 2.646.0: The release note says Schedule, the one word the app uses. 12/22: 2.645.0: Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap. 12/22: 2.644.0: The status line comes and goes with the signal by itself, and a signed-in builder whose work is not syncing still sees Saved offline. 12/22: 2.643.0: One set of words for Schedule, Crews and Done, the status line shows only with no signal, plainer notification and QuickBooks words, crew selections say To be confirmed. 12/22: 2.642.0: Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone. 12/22: 2.641.0: Guided tour steps 6 to 9 say what the house sheet shows. 12/22: 2.640.0: Money More is grouped: Actions, Reports and This house, with a real switch. 12/22: 2.639.0: Clay is kept for blocked or overdue items, counts and waiting pills read in ink. 12/22: 2.638.0: Builders open every house on the house sheet, never the old four tab view. 12/21: 2.637.0: Cost report shows two figures across on a phone and the layout check catches anything cut off. 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
+const PLUMB_VERSION='2.784.0 - The tour never locks, and Undo, Open and Enter work';   /* 1/2: 2.784.0: The tour has every button in reach on a phone and a computer. Undo, Open and OK in a message at the bottom can be tapped. Enter signs you in.. 1/2: 2.783.0: Fixed by Duet, fix group B3 of the January 1 full test. A teammate phone no longer puts old crew dates back. New dates ask the crew again. A yes on the crew link shows Confirmed on the Schedule, the open booking and the homeowner link. Lifting a finger after a hold no longer moves a booking. 1/2: 2.782.0: Removing a booking or a crew ends their crew links, and a booking has Turn off link. A question over 300 letters is no longer cut. A crew name with an apostrophe can be tapped. 1/2: 2.781.0: A note never loses its photo while the photo is on the way. 1/2: 2.780.0: Two credits or charges added to one invoice close together are both kept, and the total is right. 1/2: 2.779.0: An item price typed with no allowance is kept. Escape in the Money table puts the saved amount back. Change orders open on a new house right away. A cost or a note changed by two people keeps both. 1/2: 2.778.0: Payments, invoices, voids and approvals saved by two people at the same moment are all kept. An invoice is sent whole or stays a draft. The homeowner approves only the price on the screen. 1/2: 2.777.0: Every alert shows on the phone, app open or closed. Send a test gives you time to lock the phone. A phone that stopped getting alerts starts again the next time the app opens.. 1/1: 2.776.0: A batch of photos keeps every photo. 1/2: 2.775.0: Two people who each add a selection, or change the same one, both keep their work, with or without signal. A new price stays when the homeowner takes an approval back. Words typed on a selection somebody deleted, and what a crew said on an item the builder closed first, are kept. The line at the top says Saved live only once the server has it.. 1/1: 2.774.0: Files over 25 MB are refused before adding. 1/1: 2.773.0: The daily log keeps its photo and its words. 1/1: 2.772.0: A homeowner can answer the questions on a selection and the builder gets the answers. The phone says submitted only once they are saved, and says they are waiting to send when there is no signal. Answers stuck on a phone from before go up by themselves.. 1/1: 2.771.0: New versions reach installed phones sooner. 1/1: 2.770.0: Creating an account no longer reloads the app part way. Confirm your email stays up until it is closed. The name and role picked at sign-up are saved even when the signal drops, and an account with no role is asked for it.. 12/30: 2.769.0: Sheets on a phone now sit on the bottom edge at full width. Inside a house, one button says Back to the house address when Back goes straight there. The crew link counts only the answers it lists, Money with no budget lines shows one message, and a kept Your version note is listed under Field Notes in the Daily log.. 12/29: 2.768.0: Text a look-only link from the Homeowner card on a house. Anyone with it sees the street, the photos you share and crew days if they are on, with no sign-in. Approving still needs a sign-in. Turn the link off from the same card.. 12/29: 2.767.0: Homeowners see crew days only on houses where they are on. Open a house, tap Homeowner, then turn on Show crew days. It starts off on every house you have not set. Homeowners see the trade and the days, never the crew name.. 12/29: 2.766.0: The setup and welcome screens after a first sign in now wait while anything else is open and show the next time the first page opens. Nothing typed is lost.. 12/29: 2.765.0: Settings has a Company name row for the company owner. Leaving a new invoice with something typed or picked asks Save as a draft.. 12/29: 2.764.0: Two phones, one budget line: both versions are kept. 12/29: 2.763.0: The question about marking a house finished now waits while anything else is open, and is asked the next time the book opens.. 12/29: 2.762.0: Screens are shorter and repeated buttons are gone. An invoice has one Back button. Add a crew asks name, trade and phone, with the rest under More details. House 1 opens straight to the house. Selections no longer repeats Money. A crew link step that needs you is a row in Needs you.. 12/29: 2.761.0: The last plain words and calmer colors. 12/29: 2.760.0: The book shows the top three needs, then your houses as short rows, then Coming up. The list of all needs now has search and one Filter button.. 12/29: 2.759.0: The house page shows Needs you first with the work tiles right under it. Every house page says its name and has one Back button to the house.. 12/29: 2.758.0: Opening the example leaves your other tabs alone. 12/29: 2.757.0: A new invoice names the house, who it goes to and the due date above Send. An item the homeowner has not approved says so, and the app asks before billing it.. 12/28: 2.756.0: A homeowner who taps the invite link sees who invited them, the house and one way to join. Everything meant for builders is off that page.. 12/28: 2.755.0: When the app updates itself it opens again on the same house, page and spot, for builders, crews and homeowners. It waits while a form has anything not saved yet: words, a pick from a list, a chip, a date, a checkbox or a photo. The reload when the signal comes back does the same.. 12/28: 2.754.0: Paying a crew now asks Lien waiver on file? with an Add button. The payment saves either way. 12/28: 2.753.0: The sign in screen now shows two buttons, Sign in and Create account. The example build, the free setup call, the invite code and using the app without an account are under More. The website has a Start your first house free button that opens the new account form.. 12/28: 2.752.0: The homeowner invite now names the house. Tap Text the invite to send your name, the address and the link. The code is under Other ways.. 12/28: 2.751.0: A changed date offers to text the crew. 12/28: 2.750.0: Crew link is now the one name for what you text a crew. 12/28: 2.749.0: New documents and crews start blank, and editing a selection keeps your own trade. 12/28: 2.748.0: Schedule a crew, Add selection and Log a cost no longer pick a crew, date, trade or Contracted for you. Save stays off until you choose. 12/28: 2.747.0: The Home Screen ask waits for your first house. 12/28: 2.746.0: A Field Note is done when you tap Send. The Which packet sheet is gone, a note can go to a crew from a row inside it, and with no signal the app says the note is saved here. 12/28: 2.745.0: A new house opens and the book stays up to date. 12/28: 2.744.0: Tapping a selection alert now opens it. 12/28: 2.743.0: The Terms and Privacy Policy are dated January 1, 2027 and builders are told what happens if a charge is disputed.. 12/28: 2.742.0: Only approved selections count in what the homeowner owes. 12/28: 2.741.0: The homeowner page opens the example on the Homeowner side. 12/28: 2.740.0: Clearer words when Remove or a money save is stopped. 12/28: 2.739.0: The setup call email is now titled Setup call. 12/27: 2.738.0: QuickBooks for a teammate now follows the Invoices choice the owner makes. 12/27: 2.737.0: One stuck invoice or payment save no longer holds up later saves. 12/27: 2.736.0: Amounts kept from a weak signal are now in Money. 12/27: 2.735.0: Amounts and deletes made on a weak signal keep the newer change. 12/27: 2.734.0: Remove takes the crew or homeowner off the house and says so only once it is done. 12/27: 2.733.0: People who join a house stay on it. 12/27: 2.732.0: The example house diary now follows the order a house is built in. 12/27: 2.731.0: Room names with quotes work as filters and odd note fields read as plain text. 12/26: 2.730.0: Draw the Money screen cost groups and the Not assigned row once for the phone and the desk. 12/26: 2.729.0: A photo waiting to send stays on the upload list when the photo store on the phone fails to open or was closed by the phone. The store opens again by itself and the photo goes up then.. 12/26: 2.728.0: The house cards rise in once each time All houses opens. A redraw right after it, such as a sync, no longer fades them out and in again.. 12/26: 2.727.0: Remove unused styles and dead code so the app downloads less. 12/26: 2.726.0: The usage ping now goes every 15 minutes, only while the app is on screen (C9). 12/26: 2.725.0: Open a crew link with no signal (F3). 12/26: 2.724.0: Open the app at once from the copy saved on the phone (F6). 12/26: 2.723.0: Crew links stop going back to old dates when the app opens. 12/26: 2.722.0: An open All houses screen no longer redraws every 4 seconds, and a crew link with a live connection is not read again. A crew answer still shows at once, and links without a live connection are read about once a minute and when the app comes back or signal returns. 12/26: 2.721.0: Unsent edits stay when the sign-in drops during a save. 12/26: 2.720.0: A half written Field Note and its photo survive a close or an update. 12/26: 2.719.0: Builder only details keep merging after the app is closed. 12/26: 2.718.0: A save on weak signal never replaces a newer edit from another phone. 12/26: 2.717.0: A full phone never sends old notes back, and opening saves the book once. 12/25: 2.716.0: The All houses screen now works out double bookings once each time it redraws instead of dozens of times, so it stays quick with several houses. 12/25: 2.715.0: Item costs and budget lines stay with the builder. 12/25: 2.714.0: Photos and documents added while another is still sending all go up. Signing out keeps any file on the phone that has not reached SitePlumb. 12/25: 2.713.0: Bookings always read with real dates, a known status and a plain note. 12/25: 2.712.0: Crew schedule answers always read as real dates. 12/25: 2.711.0: Add to Home Screen steps match your iPhone, iPad or Mac. 12/25: 2.710.0: Back to the website from the example build now opens the website on a phone instead of returning to the app.. 12/25: 2.709.0: Homeowners and crews no longer see a red Not saved for changes they never made. Two builder phones no longer undo each other on a booking, and a kept date note shows the day. An answer to a crew typed with no signal says Not sent yet, sends by itself when signal is back, and never erases a question the crew asked meanwhile.. 12/25: 2.708.3: Budget import leaves total rows out and asks about rows that add up the ones above. A closed crew link clears the page and the phone. Crew screens no longer show dollar amounts typed in notes.. 12/24: 2.708.2: The builder always owns the company they start. A teammate who opened the app first could end up as its owner, and Subscribe then never opened for the builder. 12/24: 2.708.1: The sign-off sheet on a real house shows the homeowner who tapped Approve and the day they did, never a stand-in name or date from the Example houses. Approvals saved earlier read right too. 12/24: 2.708.0: The Terms and Privacy Policy say plainly how a plan renews and cancels and what happens when a builder deletes their account. Deleting an account now removes gate codes and closes crew links on houses that builder ran alone.. 12/24: 2.707.1: Import messages use the same words as the button. 12/24: 2.707.0: Crews and budget lines now come in from a spreadsheet, with a template to download and every row shown before anything saves, and a new house now gets the phone and contact of each company crew. 12/24: 2.706.0: Printed, shared and downloaded money now matches the screen to the cent, credits read as credits, and a cost changed after it went to QuickBooks is marked. 12/24: 2.705.0: Invoices (#511): when the price of an upgrade changes after it was invoiced, the difference can now go on the next invoice. Only the difference is billed, a lower price goes on as a credit, and the invoice already sent never changes. Voiding one of the two invoices frees only its own amount.. 12/24: 2.704.0: Money check (#508): a saved payment stage no longer doubles when its draft is opened again, payment stages and change orders are never counted as upgrades, a payment follows its contract to another budget line, costs on no line are in the cost report file, credits and overpaid invoices read as credits, and every total is added in whole cents. 12/24: 2.703.7: Privacy page names Stripe and how long houses are kept. 12/24: 2.703.6: Packet answers, photos and questions survive a weak signal. 12/24: 2.703.5: Approving an invoice on a weak signal no longer stays stuck on Saving. 12/24: 2.703.4: Fix desktop role bleed and double-counted homeowner concern. 12/23: 2.703.3: The guided tour text for the doors, the packet, the rest of this house and Company now matches the approved wording. 12/23: 2.703.2: Open counts and needs-your-OK heads read in ink, clay stays for blocked or overdue. 12/23: 2.703.1: The app code now sits in its own file next to the page and is saved for offline with it, so the app works the same as before and changes land faster. 12/23: 2.703.0: Remind trade: one tap texts a trade their open items. 12/23: 2.702.0: Print a punch sign-off sheet from Open items for closing day. 12/23: 2.701.2: Field Notes labels grouped as House log and Open items. 12/23: 2.701.1: The colors, type and corners of the app now sit in one file and are written once, so the screens look the same as before and changes land faster. 12/23: 2.701.0: Trades can switch their punch list page between English and Spanish. 12/23: 2.700.0: One photo control for Field Notes, and Leak and Damage get Done when and 3 photos. 12/22: 2.651.0: Trades mark punch items finished from their link or the app, and builders share a trade list. 12/22: 2.650.0: Punch list close-out in Field Notes, House issues, Needs you and the House Record. 12/22: 2.649.3: On the Example build, the top bar is one slim row on a phone with rounded square buttons, so more of the page shows. The Zoom setup link is in Settings. In the installed app, the strip behind the clock keeps the paper color.. 12/22: 2.649.2: On the Example build, the top bar now fits wider phones, so the Exit button is no longer cut off. 12/22: 2.649.1: Top of the installed app sits right under the status bar. 12/22: 2.649.0: A crew packet link with no signal says so in about 4 seconds instead of 20. 12/22: 2.648.0: Money table on a computer shows every line in full. 12/22: 2.647.0: Crews get the same Field Notes sheet as the builder, with Note, Leak and Damage labels and matching buttons. 12/22: 2.646.0: The release note says Schedule, the one word the app uses. 12/22: 2.645.0: Next month days on the calendar are easier to read, a finished house no longer says it is being built, the Example bar roles, Edit selection steps and Void payment are 48px to tap. 12/22: 2.644.0: The status line comes and goes with the signal by itself, and a signed-in builder whose work is not syncing still sees Saved offline. 12/22: 2.643.0: One set of words for Schedule, Crews and Done, the status line shows only with no signal, plainer notification and QuickBooks words, crew selections say To be confirmed. 12/22: 2.642.0: Website phone button, sign-in line and Delete account words polished, Home Screen nudge only on a signed-in phone. 12/22: 2.641.0: Guided tour steps 6 to 9 say what the house sheet shows. 12/22: 2.640.0: Money More is grouped: Actions, Reports and This house, with a real switch. 12/22: 2.639.0: Clay is kept for blocked or overdue items, counts and waiting pills read in ink. 12/22: 2.638.0: Builders open every house on the house sheet, never the old four tab view. 12/21: 2.637.0: Cost report shows two figures across on a phone and the layout check catches anything cut off. 12/21: 2.636.0: Dead legacy tours removed and every tour target checked in a real browser. 12/21: 2.635.0: Back, booking rows, Open calendar, the cost buttons and Void payment on an invoice are 48px to tap. 12/21: 2.634.0: Swipe on the house switch tip no longer moves the page. 12/21: 2.633.0: Website and legal pages share one Refined Paper color sheet with readable text. 12/21: 2.632.0: Done button on Your plan, QuickBooks and Subscribe. 12/21: 2.631.0: Desktop column cap and narrow phone rows. 12/21: 2.630.0: The switch house tip no longer covers the first card, the draw schedule has one close button, a read only Build brief shows in full, and See your house is hidden on the homeowner Home. 12/21: 2.629.0: Field Notes chips fit a 390px phone and the crew calendar arrows are 48px. 12/20: 2.628.0: An owner and a bookkeeper now share one QuickBooks connection for their company. Anyone on the team with Money access can send costs with it, and Settings shows who connected it. Disconnect asks first, because it ends QuickBooks for the whole team. A connection made before this version moves to the company the first time it is used.. 12/20: 2.627.0: The app pages now carry a Content Security Policy that only lets them load from the services SitePlumb uses, as a second wall against an injected script or a leak to an unknown site.. 12/20: 2.626.0: A homeowner who taps Approve on a selection with one bar of signal sees Saving at once. With no answer from the server in 10 seconds the app says it could not save and turns Approve back on. An OK that did not go through can no longer arrive later, after the app is opened again, against a changed price.. 12/20: 2.625.0: Agency approved words for QuickBooks, the 90 day emails and History. 12/20: 2.624.2: Plain words in two old changelog lines. 12/20: 2.624.1: A saved crew packet now opens offline every time. The page reads the clock once per try, so it never says the packet will not open by mistake.. 12/20: 2.624.0: Buttons now have 12 point corners and answer a 48 pixel tap, also Exit in Firefox. A half-typed Field Note stays when Android Back, a tap outside, a pull down or Escape closes the sheet. Records left out of a sync pull leave one quiet line in the Workbench log. 12/20: 2.623.0: Homeowner answers no longer change builder spec lines. 12/20: 2.622.0: A house stays read-only for 90 days after its builder leaves. 12/20: 2.621.0: F4 - Delete puts a note and its photo in Recently deleted in Photos for 90 days. A builder can restore it. After 90 days the server removes it for good.. 12/20: 2.620.0: Homeowner history leaves out deleted drafts. 12/20: 2.619.0: QuickBooks connects only for the login that started it. 12/20: 2.618.0: QuickBooks amounts in whole cents and the right day. 12/20: 2.617.0: A second house added with no signal asks for a plan first. 12/20: 2.616.0: An ended QuickBooks connection asks to connect again. 12/20: 2.615.0: Crew and homeowner notes can no longer carry hidden code. 12/19: 2.614.0: Every crew link to a deleted house now stops working, whoever made the link. The owner sees only that the house was deleted.. 12/19: 2.613.0: Homeowner notes go to the house on screen. 12/19: 2.612.0: Tapping a notification now opens the invoice, booking or Money it is about on that house, instead of the home screen. A house you are not on, or an item the phone does not hold, opens no new screen.. 12/19: 2.611.0: The Hide button on the homeowner Upgrades and payments and the calendar month buttons a crew or homeowner sees are now bigger to tap with a thumb, with no change to how they look.. 12/19: 2.610.0: People can pinch to make small print on a spec line, a note or a page bigger again, on iPhone and Android. A tap in a text box still never zooms the page, and a quick second tap on a button no longer zooms it either.. 12/19: 2.609.0: The crew packet no-signal line and nine app messages, such as the one for a file type the app does not take, now use the curly apostrophe like the rest of the app.. 12/19: 2.608.0: Android Back and the browser back swipe now close the open sheet instead of leaving SitePlumb. Back closes the top sheet the same way Cancel does, and the next Back closes the one under it.. 12/19: 2.607.0: After a real sign-in the app asks the phone to keep its saved data, so iPhone Safari no longer clears the sign-in and unsent notes and photos after a week without a visit. It asks once per app open, never in the demo, and most phones decide without asking the person.. 12/19: 2.606.0: A crew link opened from a text no longer says the link is no longer available while the phone is still clearing the security check. The page keeps trying for the whole 20 seconds, then shows the copy saved on the phone or says the link needs a connection with Try again. It says no longer available only when the security check has cleared and the link is still refused. 12/19: 2.605.0: Tapping Subscribe when the company already has a plan now says so, or opens the card page for a plan that is stuck, instead of saying to check the connection forever. A first payment left waiting more than a day no longer blocks a new plan.. 12/17: 2.604.0: Photos on the phone: only houses opened lately, and sign out clears them. 12/17: 2.603.0: First open with no signal keeps sign-in and sync, and reconnects when signal returns. 12/17: 2.602.0: A free plan or a started-while-free notice that ends on a date now closes every house but the free first one the night the date passes. SitePlumb also gets a list 30 days before each date so the builder can be told ahead.. 12/17: 2.601.0: Billing copy: 99 dollars a month, first house free, and the Terms name SitePlumb LLC. 12/17: 2.600.0: Two Subscribe taps open one payment page, and a second plan is ended and refunded. 12/17: 2.599.0: A paying builder can connect QuickBooks from Settings. 12/17: 2.598.0: The status pill shows photos still waiting to send and sign out warns about them. 12/16: 2.597.0: A homeowner who taps Approve or Decline on a change order now sees Sending your OK at once. With no answer from the server in 10 seconds the app says plainly that the OK has not gone and turns the button back on. An OK that did not go through can no longer arrive hours later against a changed price.. 12/16: 2.596.0: The house contract total now lives in the builders only record, so a crew phone never receives it. The first builder phone that opens an older house moves it there. A builder still sees and saves it in Money, Draw schedule.. 12/16: 2.595.0: A team-only Field Notes photo is now kept where only builders can open it, and crews and homeowners can no longer list the house photo folder. A shared photo opens for them as before. Sharing a note moves its photo out, and making it team-only again moves it back. Photos saved before this version stay where they are.. 12/16: 2.594.0: A problem or idea sent from the app now reaches SitePlumb. The thank-you says reached only once it got there. 12/16: 2.593.0: When two builders change the same note with no signal, the Your version note now carries the name of the person who made that change. It used to carry the name of whoever first wrote the note, so an edit by Pat to a note Dean wrote was signed Dean.. 12/16: 2.592.0: A note, day log or stage window saved when the answer from the server was lost no longer becomes a needless Your version note after a teammate changes it. The phone now reads the server copy of its own save as the answer and takes it as saved.. 12/15: 2.591.0: A stage window set with no signal on a house with no schedule yet now reaches the server and the other phones after the app is opened again. One save that fails while the signal returns no longer stops the other houses from sending, and the app tries it again about 8 seconds later. When two builder phones each set the first window on such a house, the house keeps the one that reached the server first and the other is kept as a Your version note, and windows on two different stages both stay. 12/14: 2.590.0: after paying, the owner saw no Your plan row in Settings (so no card page) and a save on the locked house said Not saved, no access. Settings, the house banner and the refused-save line used the billing switch the phone held. They now read it fresh and redraw, and the refused-save line goes by the house's own read-only mark. 12/14: 2.589.0: the add-a-house check reads the billing switch fresh, so a switch turned on while the app is open still shows the second-house sheet (the Dec 14 test run added a second house with no sheet). 12/13: 2.588.0 (Billing PR 4): the payment and card pages open from the server (Stripe, owner only), and Agency's line on Delete account for an owner with a plan. 12/13: 2.587.0 (Billing PR 3): Agency's plan row and screen, Subscribe, the second-house sheet, the failing-card, plan-ended and read-only banners, all hidden until billing is live. 12/13: 2.586.0 (Billing PR 2b): Agency's phone code step, confirm-your-email before inviting and the 14-day note, word for word, each hidden until settings/billing turns it on. 2.585.0: the crew picker in Block time off went by the account name on each crew list, so a house that lists the crew under another name (509 Beaumont Park: QA Sub) was missing. It now offers the houses the crew view shows (subProjects). */
 /* previous: 2.584.0 - A cleared or edited projected cost takes its cents copy with it, on the phone and the server. */   /* 12/12: 2.584.0 (money tests K2, RESULTS-MONEY-TESTS.md): a cost record is written with merge and a merge never deletes a key, so a cleared projected cost kept its cents twin expectC on the server (expect blank beside expectC 4150000), and with whole-cents conversion off an edited or cleared amount kept the twin another phone stamped. Data.updateCost moves the twins with the amounts (costSetTwins), and the cost write deletes the twin of a blank amount. app/moneyflows.js checks it with conversion on and off, and after every step that no blank amount sits beside a cents twin. */
 /* previous: 2.583.0 - A credit or charge on a sent invoice reaches the server with whole cents conversion off. */
 /* Single source of truth for repeated inline icons (was pasted by hand at each
@@ -25,8 +25,8 @@ const PLUMB_BUILD='2026-06-08';
 const PLACE_ARRIVAL=(typeof location!=='undefined')?location.href:'';   /* #698: the address this page opened with, read before anything below cleans it (placeTake) */
 function normRole(r){return r===String.fromCharCode(104,105,108,108,97,110)?'builder':r;}
 
-const APP_VERSION=1800745200000;          /* build number (epoch ms), AnEspresso-style */
-const SW_CACHE_EXPECTED='plumb-v2.781.0';     /* keep in sync with sw.js CACHE on each deploy */
+const APP_VERSION=1800756000000;          /* build number (epoch ms), AnEspresso-style */
+const SW_CACHE_EXPECTED='plumb-v2.784.0';     /* keep in sync with sw.js CACHE on each deploy */
 /* Workbench access: owner account (hash, so the address is not in this file)
    plus the QA logins Peter uses for live testing (and +aliases). Grants still
    let the owner add anyone else. */
@@ -1381,19 +1381,23 @@ function logEvent(type,detail){
   try{if(typeof Sync!=='undefined'&&Sync.ready())Sync.event(type,detail);}catch(e){}
 }
 
+/* P6-039 (full test, Jan 1): every photo this phone gets, from its own store or from the server, lands here, so a note that is open
+   and waiting for it shows it at once. Before, the sheet kept saying Add a photo, and a photo added there replaced the real one. */
+function photoLanded(id,blob){if(!photoURLs[id])photoURLs[id]=URL.createObjectURL(blob);recPhotoLanded(id);
+  if(_lbWait&&_lbWait[1].photoId===id){const it=_lbWait[1];_lbWait=null;openLightbox(it.id);}}
 async function hydratePhotos(){
   const ids=[];
   (state.projects||[]).forEach(function(p){
     if(p.doneAt)return;
     (p.items||[]).forEach(function(i){itemAllPhotos(i).forEach(function(x){ids.push(x);});});
   });
-  for(const id of ids){try{const b=await idbGet(id);if(b)photoURLs[id]=URL.createObjectURL(b);}catch(e){}}
+  for(const id of ids){try{const b=await idbGet(id);if(b)photoLanded(id,b);}catch(e){}}
 }
 async function hydrateHousePhotos(p){
   if(!p)return;
   const ids=[];
   (p.items||[]).forEach(function(i){itemAllPhotos(i).forEach(function(x){if(!photoURLs[x])ids.push(x);});});
-  for(const id of ids){try{const b=await idbGet(id);if(b)photoURLs[id]=URL.createObjectURL(b);}catch(e){}}
+  for(const id of ids){try{const b=await idbGet(id);if(b)photoLanded(id,b);}catch(e){}}
 }
 
 /* ════════ image downscale ════════ */
@@ -1480,21 +1484,56 @@ async function backfillPhotos(){            /* pull cloud photos into local IDB 
     if(liveFiles(p))itemAllPhotos(it).forEach(id=>{if(id!==it.photoId&&!photoURLs[id]&&!_bf.inflight[id])todo.push([p,it,id]);});}));
   let got=0;
   for(const [p,it,id] of todo.slice(0,40)){       // bounded per pass; leftovers picked up next schedule
+    if(_bf.gen!==gen)break;
+    if(photoURLs[id]||_bf.inflight[id])continue;  /* P6-039: an open note asked for it first (photoPull) */
     _bf.inflight[id]=1;
-    try{
-      let u=null;if(liveFiles(p)&&DOC_KEY_OK.test(String(id))){try{u=id===it.photoId?await FileURL.get(photoPath(p.id,it)):await punchPhotoUrl(p,it,id);}catch(e){}}   /* #282: the folder the note names */
-      if(!u&&id===it.photoId)u=it.photoUrl;if(!u)throw 0;
-      const r=await fetch(u);if(!r||!r.ok)throw 0;
-      const blob=await r.blob();
-      if(_bf.gen!==gen){delete _bf.inflight[id];break;}
-      try{await idbPut(id,blob);}catch(e){}
-      CloudFiles.onServer(id);                /* S1: it came from the server, so Sign out may delete this copy */
-      try{photoURLs[id]=URL.createObjectURL(blob);got++;}catch(e){}
-    }catch(e){}
+    try{if(await photoFetch(p,it,id,gen))got++;}catch(e){}
     delete _bf.inflight[id];
   }
-  if(got){try{rerenderCurrent();}catch(e){}try{if(editingRecId!=null)paintRecPunch(punchItem(editingRecId));logPhotosPaint();}catch(e){trapError('caught',e&&e.message,'backfillPhotos.sheet');}}
+  if(got)photosPaint();
 }
+/* one photo from the server onto this phone: true once it is here */
+async function photoFetch(p,it,id,gen){
+  let u=null;if(liveFiles(p)&&DOC_KEY_OK.test(String(id))){try{u=id===it.photoId?await FileURL.get(photoPath(p.id,it)):await punchPhotoUrl(p,it,id);}catch(e){}}   /* #282: the folder the note names */
+  if(!u&&id===it.photoId)u=it.photoUrl;if(!u)return false;
+  const r=await fetch(u);if(!r||!r.ok)return false;
+  const blob=await r.blob();
+  if(_bf.gen!==gen)return false;            /* C10: signed out meanwhile */
+  try{await idbPut(id,blob);}catch(e){}
+  CloudFiles.onServer(id);                  /* S1: it came from the server, so Sign out may delete this copy */
+  photoLanded(id,blob);return true;}
+function photosPaint(){try{rerenderCurrent();}catch(e){trapError('caught',e&&e.message,'photosPaint');}
+  try{if(editingRecId!=null)paintRecPunch(punchItem(editingRecId));logPhotosPaint();}catch(e){trapError('caught',e&&e.message,'backfillPhotos.sheet');}}
+/* P6-039: the photos of the note that is open, and the photo on the full screen, are fetched now and not in the back-fill's turn
+   (it takes the house 40 at a time). Asked again every PULL_AGAIN while the note or the photo is open, so it comes by itself when the signal does. */
+const PULL_AGAIN=5000;
+let _pullT=0,_lbWait=null;                  /* _lbWait: [house, note], a full-screen photo that is not here yet */
+function photosWanted(){const out=[],add=(p,it,id)=>{if(id&&!photoURLs[id]&&(photoComes(p)||!_photoNone[id])&&!out.some(w=>w[2]===id))out.push([p,it,id]);};
+  const p=P(),it=p&&editingRecId!=null&&(p.items||[]).find(x=>x.id===editingRecId);
+  if(it)[_recPendingPhotoId].concat(itemAllPhotos(it)).forEach(id=>add(p,it,id));
+  if(_lbWait)add(_lbWait[0],_lbWait[1],_lbWait[1].photoId);
+  return out;}
+function photoPull(){clearTimeout(_pullT);_pullT=0;
+  const want=photosWanted();if(!want.length)return;
+  want.forEach(w=>{photoGet(w[0],w[1],w[2]).catch(e=>trapError('caught',e&&e.message,'photoPull'));});
+  _pullT=setTimeout(photoPull,PULL_AGAIN);}
+async function photoGet(p,it,id){
+  if(_bf.inflight[id])return;
+  const gen=_bf.gen;_bf.inflight[id]=1;
+  try{
+    let b=null;try{b=await idbGet(id);}catch(e){if(!e||e.code!==IDB_DOWN)throw e;return;}   /* S7: the store is not open yet, so nothing is known */
+    if(b){photoLanded(id,b);photosPaint();return;}
+    if(!photoComes(p)){_photoNone[id]=1;recPhotoLanded(id);return;}
+    if(navigator.onLine===false||!liveFiles(p))return;
+    if(await photoFetch(p,it,id,gen))photosPaint();else recPhotoLanded(id);
+  }finally{delete _bf.inflight[id];}}
+/* A house in an account gets its photos from the server. Anywhere else (the example) a photo that is not on this phone is gone: _photoNone. */
+const _photoNone={};
+function photoComes(p){return !!p&&!p.sample&&accountExpected();}
+/* The server has no such file, and nobody touched the note for a day. Until then it may still be going up from the phone that took it. */
+function photoMissing(p,it,id){const last=(it.edits||[]).reduce((m,e)=>Math.max(m,Number(e&&e.t)||0),Number(it.t)||0);
+  return Date.now()-last>864e5&&(id===it.photoId?[photoPath(p.id,it)]:punchPhotoPaths(p,it,id)).every(x=>FileURL._none[x]);}
+function photoWay(n){return (n===1?'1 photo':n+' photos')+' on the way';}
 /* #11 (2.513.0): a document is a PDF, a photo, or a Word or Excel file: exactly what storage.rules accepts for docs.
    The type comes from the file, or from its name when the phone gives none (some phones send docx as blank or octet-stream). */
 const DOC_MIME={pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -1514,6 +1553,8 @@ function esc(s){return(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
    number; anything else becomes a quoted string, so an id or a date another person wrote can never end the call and run as
    script. esc() alone is not enough inside a script argument: the browser turns &#39; back into ' before the script runs. */
 function jsId(v){return (typeof v==='number'&&Number.isFinite(v))?String(v):esc(JSON.stringify(v==null?'':String(v)));}
+/* typed words inside code text that is both put in an onclick and run as it is (the go of a Needs you row, factGo) */
+function goStr(v){return "'"+String(v==null?'':v).replace(/[^\w .,-]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))+"'";}
 /* F1: a note's issue status as a class name: open or done, never text from the record */
 function noteStatusCls(s){return s==='open'?'open':'done';}
 function toastOverDev(t){try{const d=document.getElementById('devpanel');if(d&&d.parentNode===t.parentNode&&!(d.compareDocumentPosition(t)&Node.DOCUMENT_POSITION_FOLLOWING))d.after(t);}catch(e){}}
@@ -1972,8 +2013,10 @@ function logPhotosPaint(){
   const el=document.getElementById('logPhotos');if(!el)return;
   const list=sheetIsLog?logPhotosOf(P(),editingLogDate):[];
   el.hidden=!list.length;
-  el.innerHTML=list.length?'<div class="pl-photos">'+list.map(it=>{const u=photoSrc(it);
-    return '<button type="button" class="pl-thumb" aria-label="Open photo" onclick="openLightbox('+jsId(it.id)+')">'+(u?'<img src="'+esc(String(u))+'" alt="">':'')+'</button>';}).join('')+'</div>':'';}
+  let wait=0;
+  el.innerHTML=list.length?'<div class="pl-photos">'+list.map(it=>{const u=photoSrc(it);if(!u&&photoComes(P())){wait++;return '';}
+    return '<button type="button" class="pl-thumb" aria-label="Open photo" onclick="openLightbox('+jsId(it.id)+')">'+(u?'<img src="'+esc(String(u))+'" alt="">':'')+'</button>';}).join('')
+    +(wait?'<span class="fld-hint">'+photoWay(wait)+'</span>':'')+'</div>':'';}
 /* Save on the day: its new photo is kept, and when the homeowner switch of the day moved, the photos of the day move with it */
 function logPhotosSave(date,photoId,share,was){
   const p=P();
@@ -2192,7 +2235,7 @@ function renderSwitcher(){
   document.getElementById('swList').innerHTML=list.map(function(p){
     const open=(p.items||[]).filter(function(i){return i.issue&&i.status==='open';}).length;
     const on=String(p.id)===cur;
-    return '<button type="button" class="sw-row'+(on?' on':'')+'" onclick="swPick(\''+String(p.id).replace(/'/g,"\\'")+'\')"'+(on?' aria-current="true"':'')+'><div class="sw-i"><div class="sw-st">'+esc(swStreetOf(p))+'</div>'
+    return '<button type="button" class="sw-row'+(on?' on':'')+'" onclick="swPick('+jsId(String(p.id))+')"'+(on?' aria-current="true"':'')+'><div class="sw-i"><div class="sw-st">'+esc(swStreetOf(p))+'</div>'
       +'<div class="sw-nm">'+esc(p.city||p.name||'')+(open?(p.city||p.name?' \u00b7 ':'')+'<span class="sw-open">'+open+' open</span>':'')+'</div></div>'
       +(on?'<span class="sw-check" aria-label="This house"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4.5 4.5L19 7"/></svg></span>':'')+'</button>';
   }).join('')||'<div class="sw-none">No houses match \u201c'+esc(q)+'\u201d</div>';
@@ -2284,6 +2327,12 @@ function cdConfirm(){const f=_cdAction;_cdAction=null;
    danger:true paints the action button clay. Async by design: the "proceed"
    work lives in onConfirm; onCancel runs on Cancel / backdrop / grip. */
 let _ocAction=null,_ocCancel=null,_ocSecondary=null;
+/* P3-049: the second tap of a double tap landed on the question the first one opened and answered it unread. A person's tap this
+   soon after a question opens was meant for the button before it. */
+const OC_READ_MS=400;let _ocAt=0;
+function ocTooSoon(e){const t=e.target;
+  if(e.isTrusted&&Date.now()-_ocAt<OC_READ_MS&&t&&t.closest&&t.closest('#confirmScrim')){e.stopPropagation();e.preventDefault();}}
+if(typeof document!=='undefined')document.addEventListener('click',ocTooSoon,true);
 /* 2.578.0: onSecondary runs only from a tap on the secondary button, never from a tap outside the box or the grip (those
    cancel). For a box whose secondary button is the action (Sign out anyway). */
 function openConfirm(o){
@@ -2292,7 +2341,7 @@ function openConfirm(o){
   document.getElementById('ocBody').innerHTML=o.body||'';
   document.getElementById('ocCancel').textContent=o.cancelLabel||'Cancel';
   const go=document.getElementById('ocGo');go.textContent=o.okLabel||'Confirm';go.className='b1 btn '+(o.danger?'b-clay btn-danger':'b-go btn-primary');
-  document.getElementById('confirmScrim').classList.add('show');
+  _ocAt=Date.now();document.getElementById('confirmScrim').classList.add('show');
 }
 function ocCancel(){const f=_ocCancel;_ocAction=null;_ocCancel=null;_ocSecondary=null;document.getElementById('confirmScrim').classList.remove('show');if(typeof f==='function')try{f();}catch(e){console.warn('openConfirm cancel failed',e);}}
 function ocSecondary(){const f=_ocSecondary;if(typeof f!=='function'){ocCancel();return;}_ocAction=null;_ocCancel=null;_ocSecondary=null;document.getElementById('confirmScrim').classList.remove('show');try{f();}catch(e){console.warn('openConfirm secondary failed',e);}}
@@ -3448,6 +3497,7 @@ try{if(typeof location!=='undefined'&&typeof history!=='undefined')billReturnFro
    :ask, or sel:house:group for several) goes to homeowners only, and its key names the house. */
 function noticeTarget(key){
   const parts=String(key||'').split(':');const head=parts[0],id=parts[1]||'';
+  if(head==='bk'&&id&&/^(ok|no|mod)$/.test(parts[2]||''))return {kind:'bk',id:id,lead:parts[2]==='no'?'declined':''};
   if((head==='pkq'||head==='pkok'||head==='pkchg')&&id)return {kind:'bk',id:id,lead:head==='pkchg'?'change':''};
   if(head==='pkdone'&&id)return {kind:'item',id:id};   /* #461: Trade says finished */
   if(head==='inv'&&id)return {kind:'inv',id:id};
@@ -5255,8 +5305,8 @@ function renderPeople(__a,__b){
         let _pg='';
         if(_prev||_next){
           _pg='<div class="d-flex gap-2 w-full">'
-            +(_prev?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat(\''+esc(_prev)+'\')">'+ICON.chevL+' '+esc(_prev)+'</button>':'<div class="flex-1"></div>')
-            +(_next?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat(\''+esc(_next)+'\')">'+esc(_next)+' '+ICON.arrow+'</button>':'<div class="flex-1"></div>')
+            +(_prev?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat('+jsId(_prev)+')">'+ICON.chevL+' '+esc(_prev)+'</button>':'<div class="flex-1"></div>')
+            +(_next?'<button class="add-sub-btn flex-1 m-0 p-2 btn btn-secondary" onclick="openCtCat('+jsId(_next)+')">'+esc(_next)+' '+ICON.arrow+'</button>':'<div class="flex-1"></div>')
             +'</div>';
         }
         foot.style.display='';foot.innerHTML='<div class="d-flex flex-col gap-2 w-full">'+_pg+'<button class="b1 b-cancel flex-1 m-0 btn btn-secondary" onclick="ctBackToCategories()">'+ICON.chevL+' Back to Categories</button></div>';
@@ -5348,7 +5398,7 @@ function __renderPeople(){
         +'<div class="sec"><h2>Trades</h2></div>'
         +cats.map(c=>{const cc=(_ctDraft.cats&&_ctDraft.cats[c])||{built:{},custom:[]};
           const on=(SPEC_TEMPLATES[c]||[]).filter(q=>cc.built&&cc.built[q.key]&&cc.built[q.key].on).length+((Array.isArray(cc.custom)?cc.custom:[]).length);
-          return `<div class="subrow cur-p" onclick="openCtCat('${esc(c)}')"><div class="si"><div class="n">${esc(c)}</div><div class="d">${on?on+' question'+(on===1?'':'s')+' on':'No questions on'}</div></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="c-ink-3 u-m16"><path d="M9 6l6 6-6 6"/></svg></div>`;}).join('')
+          return `<div class="subrow cur-p" onclick="openCtCat(${jsId(c)})"><div class="si"><div class="n">${esc(c)}</div><div class="d">${on?on+' question'+(on===1?'':'s')+' on':'No questions on'}</div></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="c-ink-3 u-m16"><path d="M9 6l6 6-6 6"/></svg></div>`;}).join('')
         +`<button class="b1 b-go w-full mt-3 btn btn-primary" onclick="ctDoneEditing()">Done \u2014 ${esc(_ctDraft.name)}</button>`;
       return;}
     el.innerHTML='<div class="sec"><h2>Build style</h2></div>'
@@ -5359,7 +5409,7 @@ function __renderPeople(){
       +'<p class="mt-1 ml-0 mr-0 mb-0 c-ink-3 fs-xs">Pick a style and every sheet asks the right questions for it. Or tap Build your own to pick each question yourself, for any trade, and save it as a template with its own name.</p>'
       +'<div class="sec"><h2>Install spec sheets</h2></div>'
       +cats.map(c=>{const f=specTemplate(c);const b=f.filter(x=>x.who==='builder').length;const h=f.filter(x=>x.who==='homeowner').length;const mine=f.filter(x=>x.org).length;
-        return `<div class="subrow" style="cursor:pointer${activeCustomTemplate()?';opacity:.6':''}" onclick="tmplCatTap('${esc(c)}')"><div class="si"><div class="n">${esc(c)}</div><div class="d">${b} builder field${b===1?'':'s'} · ${h} homeowner decision${h===1?'':'s'}${mine?' · <b>'+mine+' yours</b>':''}</div></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="c-ink-3 u-m16"><path d="M9 6l6 6-6 6"/></svg></div>`;}).join('');
+        return `<div class="subrow" style="cursor:pointer${activeCustomTemplate()?';opacity:.6':''}" onclick="tmplCatTap(${jsId(c)})"><div class="si"><div class="n">${esc(c)}</div><div class="d">${b} builder field${b===1?'':'s'} · ${h} homeowner decision${h===1?'':'s'}${mine?' · <b>'+mine+' yours</b>':''}</div></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="c-ink-3 u-m16"><path d="M9 6l6 6-6 6"/></svg></div>`;}).join('');
     return;}
   if(peopleMode==='ctname'){
     if(title)title.textContent='New custom template';
@@ -5380,16 +5430,16 @@ function __renderPeople(){
       const cc=_ctCat(_tmplCat);
       const all=(SPEC_TEMPLATES[_tmplCat]||[]);
       const allOn=all.length&&all.every(q=>cc.built[q.key]&&cc.built[q.key].on);
-      builtRows='<div class="day-row avr cur-p r-sm u-m17" onclick="ctToggleAll(\''+esc(_tmplCat)+'\')"><div class="flex-1"><div class="n fw-7">Select all</div><div class="d">'+(allOn?'All on — tap to clear':'Turn every question on')+'</div></div><span class="sw-toggle'+(allOn?' on':'')+'"></span></div>'
+      builtRows='<div class="day-row avr cur-p r-sm u-m17" onclick="ctToggleAll('+jsId(_tmplCat)+')"><div class="flex-1"><div class="n fw-7">Select all</div><div class="d">'+(allOn?'All on — tap to clear':'Turn every question on')+'</div></div><span class="sw-toggle'+(allOn?' on':'')+'"></span></div>'
         +all.map(q=>{const o=cc.built[q.key];const on=!!(o&&o.on);
-          return `<div class="day-row avr cur-p" onclick="ctToggleQ('${esc(_tmplCat)}','${q.key}')"><div class="flex-1"><div class="n" ${on?'':'style="opacity:.45"'}>${esc(q.label)}</div><div class="d">${on?(o.who==='homeowner'?'Homeowner decides':'Builder answers')+(o.required?' · required':''):'Off — not asked on spec sheets'}</div>${on?`<div class="d-flex gap-1 mt-1"><span class="ct-chip" onclick="event.stopPropagation();ctSetWho('${esc(_tmplCat)}','${q.key}')">${o.who==='homeowner'?'Homeowner':'Builder'}</span><span class="ct-chip${o.required?' req':''}" onclick="event.stopPropagation();ctSetReq('${esc(_tmplCat)}','${q.key}')">${o.required?'Required':'Optional'}</span></div>`:''}</div><span class="sw-toggle${on?' on':''}"></span></div>`;}).join('');
+          return `<div class="day-row avr cur-p" onclick="ctToggleQ(${jsId(_tmplCat)},'${q.key}')"><div class="flex-1"><div class="n" ${on?'':'style="opacity:.45"'}>${esc(q.label)}</div><div class="d">${on?(o.who==='homeowner'?'Homeowner decides':'Builder answers')+(o.required?' · required':''):'Off — not asked on spec sheets'}</div>${on?`<div class="d-flex gap-1 mt-1"><span class="ct-chip" onclick="event.stopPropagation();ctSetWho(${jsId(_tmplCat)},'${q.key}')">${o.who==='homeowner'?'Homeowner':'Builder'}</span><span class="ct-chip${o.required?' req':''}" onclick="event.stopPropagation();ctSetReq(${jsId(_tmplCat)},'${q.key}')">${o.required?'Required':'Optional'}</span></div>`:''}</div><span class="sw-toggle${on?' on':''}"></span></div>`;}).join('');
       mine=(Array.isArray(cc.custom)?cc.custom:[]);
-      addHandler='ctAddQ(\''+esc(_tmplCat)+'\')';dropHandler='ctDropQ(\''+esc(_tmplCat)+'\',';
+      addHandler='ctAddQ('+jsId(_tmplCat)+')';dropHandler='ctDropQ('+jsId(_tmplCat)+',';
     } else {
       const lvl2=specLevel();const shaped=specBaseFields(_tmplCat,lvl2);const off=specOffFor(_tmplCat);
       const hiddenByLevel=(SPEC_TEMPLATES[_tmplCat]||[]).length-shaped.length;
       builtRows=(shaped.map(q=>{const on=!off.includes(q.key);
-        return `<div class="day-row avr cur-p" onclick="tmplToggleQ('${esc(_tmplCat)}','${q.key}')"><div class="flex-1"><div class="n" ${on?'':'style="opacity:.45"'}>${esc(q.label)}</div><div class="d">${on?(q.who==='homeowner'?'Homeowner decides':'Builder answers')+(q.required?' · required':''):'Off — not asked on spec sheets'}</div></div><span class="sw-toggle${on?' on':''}"></span></div>`;}).join('')||'<div class="empty py-2 px-0">None built in.</div>')
+        return `<div class="day-row avr cur-p" onclick="tmplToggleQ(${jsId(_tmplCat)},'${q.key}')"><div class="flex-1"><div class="n" ${on?'':'style="opacity:.45"'}>${esc(q.label)}</div><div class="d">${on?(q.who==='homeowner'?'Homeowner decides':'Builder answers')+(q.required?' · required':''):'Off — not asked on spec sheets'}</div></div><span class="sw-toggle${on?' on':''}"></span></div>`;}).join('')||'<div class="empty py-2 px-0">None built in.</div>')
         +(hiddenByLevel>0?`<p class="mt-1 ml-0 mr-0 mb-0 c-ink-3 fs-xs">${hiddenByLevel} more question${hiddenByLevel===1?'':'s'} appear${hiddenByLevel===1?'s':''} in ${lvl2==='production'?'Semi-custom and Full custom':'Full custom'} builds.</p>`:'');
       mine=((orgPrefs().specTemplates||{})[_tmplCat]||[]);
       addHandler='tmplAddQ()';dropHandler='tmplDropQ(';
@@ -6068,7 +6118,7 @@ function _nyDeclined(b,today){
 function _nyWaiting(b){
   if(!b||!b.pkSent||b.pkResp)return false;
   if((b.status||'confirmed')==='declined')return false;
-  return (Date.now()-b.pkSent)>=48*3600*1000;
+  return (Date.now()-Math.max(b.pkSent,Number(b.pkAsk)||0))>=48*3600*1000;   /* pkAsk: new days, asked about since (bkNewDays) */
 }
 function _nySiteNotReady(p,b,today){
   if(!b||(b.status||'confirmed')==='declined')return false;
@@ -6202,7 +6252,7 @@ function _nyIssues(projs){
   _nyOnDeck(projs).forEach(function(o){   /* 2.545.0: no book-wide cap of three; the cap made All N, the hero and the per-house pills disagree */
     issues.push({kind:'On deck, not booked',pid:o.pid,site:o.site,trade:o.trade,pri:3,lvl:'msg',ts:today,
       line:'On deck \u00b7 '+(specLabel(o.trade)||o.stage)+' not booked',
-      go:`nyBookSub('${o.pid}','${String(o.sub).replace(/'/g,'')}')`});
+      go:`nyBookSub('${o.pid}',${goStr(o.sub)})`});
   });
   (projs||[]).forEach(function(p){
     const unanswered=_nyHomeownerItems(p);   /* #493: already listed above as Homeowner wrote you, so not counted twice */
@@ -6246,6 +6296,7 @@ function nyOpenHouse(pid){
   _housePid=String(p.id);
   try{Data.setActive(p.id);}catch(e){}
   try{hydrateHousePhotos(p);}catch(e){}
+  hoWhyClean(p);
   renderHouse();
   document.getElementById('houseScrim').classList.add('show');
   if(keep)applyScroll('house');
@@ -6997,7 +7048,7 @@ function saveHoCard(){
   if((state.session||{}).role!=='builder'||!canGate('site')){toast('Ask the owner to turn on This house for you');return false;}
   const ph=String((document.getElementById('hoPhoneIn')||{}).value||'').trim().slice(0,40);
   const on=hoIsOn('hoSchedTg'),days=hoIsOn('hoDaysTg');
-  const why=String((document.getElementById('hoWhyIn')||{}).value||'').trim().slice(0,120);
+  const why=on?String((document.getElementById('hoWhyIn')||{}).value||'').trim().slice(0,120):'';   /* the reason goes with its switch */
   if(ph)p.siteTeam={hoPhone:fmtPhone(ph)};else delete p.siteTeam;
   p.hoSched={show:on,why:why};   /* never deleted: a house save sends only the fields it has (metaDelta) */
   /* crew days the same: off is saved as false. A switch nobody touched leaves a teammate's newer choice alone. */
@@ -7008,6 +7059,10 @@ function saveHoCard(){
   try{if(houseStillOpen())renderHouse();}catch(e){}
   hoDaysListPaint();
   return true;}
+/* a reason kept with the line off, from before, is cleared as the house opens, once this phone has the newest copy */
+function hoWhyClean(p){const s=p&&p.hoSched;
+  if(!s||s.show||!s.why||appMode()!=='real'||siteRoleFor(p)!=='builder'||!canGate('site')||billReadOnly(p.id)||!_pkCaughtUp(p))return false;
+  p.hoSched={show:false,why:''};persist();return true;}
 /* 2.526.0: act right from the row. A date change gets OK (one confirm) and Call; a crew question gets Answer and Call. */
 function nyActs(it,where){
   try{
@@ -7229,6 +7284,8 @@ function renderToday(){
   }
 }
 let _ovMonth=null;
+function calPickAll(){calSiteFilter='all';calCrewFilter='';}
+function ovDay(ts){calPickAll();openDay(ts);}
 function ovDesk(){try{if(window.matchMedia('(min-width:900px)').matches)return true;}catch(e){}return (window.innerWidth||0)>=900;}
 function ovWeekNav(d){if(!_ovMonth)_ovMonth=new Date();_ovMonth=new Date(_ovMonth.getFullYear(),_ovMonth.getMonth()+d,1);renderOvWeek();}
 function renderOvWeek(){
@@ -7242,10 +7299,7 @@ function renderOvWeek(){
   const first=new Date(y,m,1);const startDow=(first.getDay()+6)%7;
   const gridStart=new Date(y,m,1-startDow).getTime();
   const todayK=dayKey(Date.now());
-  let bs=[];
-  try{bs=calVisibleBookings();}catch(e){
-    projs.forEach(function(p){(p.bookings||[]).forEach(function(b){if((b.status||'')!=='declined')bs.push(Object.assign({p:p},b));});});
-  }
+  let bs=allBookings().filter(calMine);   /* P4-116: the book is every house. It followed the one house a Schedule was last opened for, and said nothing */
   bs=bs.filter(function(b){return b.p&&!isOffBook(b.p);});
   const cf=(typeof conflictIds==='function')?conflictIds():{};
   let grid='';
@@ -7261,9 +7315,9 @@ function renderOvWeek(){
       return '<div class="cal-bar '+(single?'':pos)+(cf[b.id]?' cf':'')+'" style="background:'+tradeColor(b.trade)+'"></div>';
     }).join('');
     const more=dayBs.length>3?'<div class="cal-more">+'+(dayBs.length-3)+'</div>':'';
-    grid+='<div class="cal-day'+(out?' out':'')+(k===todayK?' today':'')+'" onclick="openDay('+ts+')"><div class="dn">'+d.getDate()+'</div><div class="cal-bars">'+bars+'</div>'+more+'</div>';
+    grid+='<div class="cal-day'+(out?' out':'')+(k===todayK?' today':'')+'" onclick="ovDay('+ts+')"><div class="dn">'+d.getDate()+'</div><div class="cal-bars">'+bars+'</div>'+more+'</div>';
   }
-  el.innerHTML='<div class="ov-wk-nav"><div class="m">'+_ovMonth.toLocaleDateString(undefined,{month:'long'})+'</div><div class="btns"><button type="button" onclick="ovWeekNav(-1)" aria-label="Previous month">'+ICON.chevL+'</button><button type="button" class="full" onclick="openCal()">Open schedule</button><button type="button" onclick="ovWeekNav(1)" aria-label="Next month">'+ICON.chev+'</button></div></div>'
+  el.innerHTML='<div class="ov-wk-nav"><div class="m">'+_ovMonth.toLocaleDateString(undefined,{month:'long'})+'</div><div class="btns"><button type="button" onclick="ovWeekNav(-1)" aria-label="Previous month">'+ICON.chevL+'</button><button type="button" class="full" onclick="calPickAll();openCal()">Open schedule</button><button type="button" onclick="ovWeekNav(1)" aria-label="Next month">'+ICON.chev+'</button></div></div>'
     +'<div class="cal-dow"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>'
     +'<div class="cal-grid">'+grid+'</div>'
     +'<div class="ov-cu" id="ovCu"></div>';
@@ -8432,7 +8486,8 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
       if(this._refused[rk]&&this._refused[rk].h===rh&&!this._refused[rk].retry)continue;   // set aside: refused as it is now
       if(this._costHeld(sh,ops,op))continue;
       try{
-      if(op.sub==='pmts'&&await this._pmtPush(p,id,sh,op)){}   // 2.557.0: a payment the server already has (see _pmtPush)
+      if(op.sub==='bk'&&await this._bkAnswerPush(p,id,op)){}   // only a crew link's answer is new here (see _bkAnswerPush)
+      else if(op.sub==='pmts'&&await this._pmtPush(p,id,sh,op)){}   // 2.557.0: a payment the server already has (see _pmtPush)
       else if(op.kind==='meta'){
         /* Who is on the house: the server's people, minus those somebody removed here (membersOff), plus teammates added here.
            Worked out on the copy the save itself reads (seal, below), or on the last copy heard when it reads none. Nobody is
@@ -8556,12 +8611,12 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
               await put(leg);logEvent('specAnswersOldShape','sel '+String(op.id));}}
           if(whole)sh.pp=sitePrivParts(op.data);
         }
-        (sh.colls[op.sub]||(sh.colls[op.sub]={}))[op.id]=_syncHash(JSON.stringify(op.data));if(op.sub==='costs')this._costBase(id,op.id,op.data);
+        (sh.colls[op.sub]||(sh.colls[op.sub]={}))[op.id]=_syncHash(JSON.stringify(op.data));if(op.sub==='costs')this._costBase(id,op.id,op.data);if(op.sub==='bk')this._bkBase(id,op.id,op.data);
         if(op.sub==='sel')ansWent(p,op.id);
       } else if(op.kind==='del'){
         const at=this.db.collection('sites').doc(id);
         await this._txSave(op.parts.map(o=>at.collection(o.sub).doc(o.id)),null,null,this._delOk(p,id,op));
-        op.parts.forEach(o=>{if(sh.colls[o.sub])delete sh.colls[o.sub][o.id];if(o.sub==='costs'&&sh.says)delete sh.says[o.id];
+        op.parts.forEach(o=>{if(sh.colls[o.sub])delete sh.colls[o.sub][o.id];if(o.sub==='costs'&&sh.says)delete sh.says[o.id];if(o.sub==='bk'&&sh.bks)delete sh.bks[o.id];
           if((o.sub==='selm'||o.sub==='selmPriv')&&this._selC(o.sub)[id])delete this._selC(o.sub)[id][o.id];});
       }
       if(op.sub==='bkho')(this._hoSent[id]||(this._hoSent[id]={}))[op.id]=true;
@@ -8914,7 +8969,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
     if(!doc||!doc.metadata||doc.metadata.hasPendingWrites!==false)return false;
     const sv=c.sub==='sel'?selNoMoney(rec):rec,row=(c.rows?c.rows(p):(Array.isArray(p[c.f])?p[c.f]:[])).find(r=>r&&c.key(r)===key);
     if(!row||_stable(row)!==_stable(sv))return false;   /* by what they hold: the server lists a record's fields in its own order */
-    const h=_syncHash(JSON.stringify(row)),same=prev[key]===h;prev[key]=h;if(c.sub==='costs')this._costBase(String(p.id),key,row);
+    const h=_syncHash(JSON.stringify(row)),same=prev[key]===h;prev[key]=h;if(c.sub==='costs')this._costBase(String(p.id),key,row);if(c.sub==='bk')this._bkBase(String(p.id),key,row);
     if(same)return false;this._saveBase();return true;}catch(e){return false;}},
   /* K3, the house record: the same for this phone's own house save (a stage window set or cleared, a house field). The
      server's confirmed copy, as a phone may hold it (housePublic), is exactly what this phone would send (metaOf): it
@@ -9202,6 +9257,54 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
      another path left behind is never read, and then any difference counts as an edit, as for the other records */
   _costBase(sid,key,r){const sh=this._shadow[sid];(sh.says||(sh.says={}))[key]=sh.colls.costs[key]+'|'+costSays(r);},
   _costWas(sid,key){const sh=this._shadow[sid]||{},h=((sh.colls||{}).costs||{})[key],v=(sh.says||{})[key];return h&&v&&v.indexOf(h+'|')===0?v.slice(h.length+1):undefined;},
+  /* ── one booking, several phones (P2-068, P2-055) ──
+     Every builder's phone copies a crew's answer from the link onto the booking. It did that by saving its whole booking, so a
+     teammate's phone nobody was touching put the old days back over the ones the builder had just agreed to, and the builder's
+     save, arriving second, was kept as a "Your version" note nobody wrote. Two things changed:
+     1. This phone remembers what a booking said when it last saw the server's copy (bkParts), so a pull can tell what was changed
+        here from what was changed there (_bkMerge). An answer from a link is never anybody's change.
+     2. When only the answer is new, this phone sends no booking: the link and the booking are read from the server together and
+        the answer alone is written, if it is missing (_bkAnswerPush). */
+  _bkBase(sid,key,r){const sh=this._shadow[sid];(sh.bks||(sh.bks={}))[key]=[sh.colls.bk[key]].concat(bkParts(r));},
+  _bkWas(sid,key){const sh=this._shadow[sid]||{},h=((sh.colls||{}).bk||{})[key],v=(sh.bks||{})[key];return h&&Array.isArray(v)&&v[0]===h?v.slice(1):null;},
+  _bkMerge(p,sid,key,loc,rec,conf){
+    const prev=(((this._shadow[sid]||{}).colls||{}).bk||{})[key],builder=siteRoleFor(p)==='builder',L=bkParts(loc),R=bkParts(rec);
+    if(!this._unsent(prev,loc)||JSON.stringify(L)===JSON.stringify(R))return rec;
+    const W=this._bkWas(sid,key);
+    /* a base from before 2.783.0 does not say what the booking said: the days differ, so both are kept, as before */
+    if(!W){if(builder&&L[BK.days]!==R[BK.days])this._keepBoth(p,{sub:'bk'},rec,loc,conf,prev===undefined);return rec;}
+    const mine=i=>bkMoved(L,W,i),theirs=i=>bkMoved(R,W,i),out=Object.assign({},rec),take=ks=>ks.forEach(k=>{if(loc[k]===undefined)delete out[k];else out[k]=loc[k];});
+    if(mine(BK.days)&&!theirs(BK.days)){take(['start','end','status','pkAsk']);
+      if(builder){const r=pkRespOf(rec.pkResp),l=pkRespOf(loc.pkResp);take(['pkPast','pkResp']);
+        /* an answer this phone had not read when its days were picked: a request still shows, a yes to the old days is over */
+        if(r&&r.t!==loc.pkPast&&!(l&&l.t===r.t)){if(r.status==='change'){out.pkResp=rec.pkResp;out.status='pending';}else out.pkPast=r.t;}}}
+    else if(!theirs(BK.days)&&mine(BK.status)&&!theirs(BK.status))take(['status']);   /* new days there: a status given here was for the old ones */
+    else if(mine(BK.days)&&L[BK.days]!==R[BK.days]&&builder)this._keepBoth(p,{sub:'bk'},rec,loc,conf,false);
+    if(mine(BK.note)&&!theirs(BK.note))take(['note']);
+    const link=mine(BK.link)&&!theirs(BK.link);if(link)take(['pkToken','pkSent','pkKeep']);
+    /* an answer read here and not on the server's copy yet: from the link itself, as it was last read, or from this phone's booking */
+    if(builder&&bkParts(out)[BK.answer]!==L[BK.answer]&&(!out.pkToken||out.pkToken===loc.pkToken)){
+      const g=_pkSrv[_pkKey(p,out)]||((link||mine(BK.answer))&&pkSaidOn(loc));if(g)Object.assign(out,pkAnswerHeard(out,g));}
+    if(!out.pkToken&&out.pkQOpen)out.pkQOpen=0;   /* the link is off: nothing to answer */
+    return JSON.stringify(out)===JSON.stringify(rec)?rec:out;},
+  async _bkAnswerPush(p,id,op){
+    if(op.kind!=='set'||siteRoleFor(p)!=='builder'||!op.data.pkToken)return false;
+    const W=this._bkWas(id,op.id),L=bkParts(op.data);if(!W||L[BK.answer]===W[BK.answer]||[BK.days,BK.status,BK.note,BK.link,BK.rest].some(i=>bkMoved(L,W,i)))return false;
+    const ref=this.db.collection('sites').doc(id).collection('bk').doc(op.id),pk=this.db.collection('packets').doc(String(op.data.pkToken)),want=JSON.stringify(op.data);let now=null;
+    await this._txRun(async(tx,look)=>{const s=await look(ref),d=(s&&s.exists)?(s.data()||null):null,rec=d&&bkRecSafe(d.data);now=null;if(!rec)return;
+      now=d;if(rec.pkToken&&String(rec.pkToken)!==String(op.data.pkToken))return;   /* another link: it has answers of its own */
+      let g=null;if(rec.pkToken)try{const k=await tx.get(pk);g=k&&k.exists?k.data():null;}catch(e){if(!e||e.code!=='permission-denied')throw e;}
+      /* a link that is off or has ended says nothing any more: what this phone heard on it before then still counts */
+      const a=g?pkAnswerOn(rec,g):pkAnswerHeard(rec,pkSaidOn(op.data));if(!a)return;
+      const same=x=>JSON.stringify([pkRespOf(x.pkResp),pkQsOf(x.pkQs),x.pkQOpen||0]);
+      if(same(a)===same(rec)&&!a.status)return;
+      a.pkStamp=Date.now();now=Object.assign({},d,{data:Object.assign({},rec,a)});
+      tx.set(ref,{data:a,updatedAt:Date.now(),updatedBy:this.deviceId,updatedByUid:this._me()},{merge:true});},true,false);
+    /* the server's copy is this phone's now; anything changed on this phone meanwhile is sorted out as for any other news */
+    const i=(p.bookings||[]).findIndex(x=>x&&String(x.id)===String(op.id)),rec=now&&bkRecSafe(now.data);
+    if(!rec||i<0||JSON.stringify(p.bookings[i])!==want){this._pullRec(id,'bk',op.id,now&&Object.assign({},now,{updatedBy:''}));return true;}
+    p.bookings[i]=JSON.parse(JSON.stringify(rec));this._shadow[id].colls.bk[op.id]=_syncHash(JSON.stringify(rec));this._bkBase(id,op.id,rec);
+    this._soon(true);bkRepaint(p,p.bookings[i]);return true;},
   _costEdited(sid,key,loc){const was=this._costWas(sid,key);return was===undefined?this._unsent((((this._shadow[sid]||{}).colls||{}).costs||{})[key],loc):costSays(loc)!==was;},
   /* the money records' keep-both (12/27): the server's copy stays, and this phone's unsent amounts are kept once (keepNote, in
      Money). of is the list the record is in; mine and theirs are the two copies in words (invKeepCap ...): the same words need
@@ -9257,8 +9360,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
       const n=JSON.parse(JSON.stringify(loc));n.id=nid;if(!n.byUid)ownRecStamp(p,n);conf.add.push(n);conf.renum=true;return;}
     /* 2.578.0 (break-it run 4, B1): a booking whose dates this phone changed and had not sent, and another phone changed the
        same booking: the server's copy stays, and this phone's dates are saved as a builders-only Field Note (as selections). */
-    if(c.sub==='bk'){const d=keepDay;
-      conf.add.push(keepNote(p,'bk',String(loc.subName||'Booking')+' '+d(loc.start)+(loc.end&&loc.end!==loc.start?' to '+d(loc.end):'')+(loc.status?' \u00b7 '+loc.status:''),conf.add.concat([srv])));conf.bk=true;return;}
+    if(c.sub==='bk'){conf.add.push(keepNote(p,'bk',bkKeepCap(loc),conf.add.concat([srv])));conf.bk=true;return;}
     if(c.sub==='items'){const n=JSON.parse(JSON.stringify(loc));n.id=nid;n.t=Date.now();n.edits=[];
       n.by=who;delete n.byUid;ownRecStamp(p,n);   /* 2.575.0: the copy is a new note; it is this phone's (crew, homeowner) or the builders' */
       /* 2.593.0 (K2): signed by the person who made this edit, the way keepNote signs. It was loc.by (the note's first
@@ -9314,7 +9416,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
         const _bin0=c.sub==='items'?binIdsOf(p):'';if(c.sub==='items'&&Array.isArray(p.bin)&&p.bin.length){p.items=p.items.concat(p.bin);p.bin=[];}
         const sh=this._shadow[sid]||(this._shadow[sid]={meta:'',colls:{}});sh.colls=sh.colls||{};const prev=sh.colls[c.sub]||(sh.colls[c.sub]={});
         const isSel=c.sub==='sel';const view=r=>isSel?selNoMoney(r):hoc?hoCopySend(r):r;   // F-2: a selection syncs (and compares) without its money
-        const _nv=((c.sub==='inv'||c.sub==='pmts'||c.sub==='docs'||c.sub==='crewoff')&&this._notifReady[sid+c.sub])?Notify.snap(p):null;   /* 2.582.0: crew time off (the builder's time-off notice) */   /* 2.482.0 G3: pmts too; 2.512.0: documents (the crew's new-document notice) */
+        const _nv=((c.sub==='inv'||c.sub==='pmts'||c.sub==='docs'||c.sub==='crewoff'||(c.sub==='bk'&&role0==='builder'))&&this._notifReady[sid+c.sub])?Notify.snap(p):null;   /* 2.582.0: crew time off (the builder's time-off notice) */   /* 2.482.0 G3: pmts too; 2.512.0: documents (the crew's new-document notice) */
         let changed=false;
         const conf={log:false,note:false,sel:false,bk:false,renum:false,add:[]};   /* 2.530.0: records this phone and another phone both changed */
         /* F-2: a phone that does not read selm keeps no selection money, even a copy saved before 2.463.0 */
@@ -9369,7 +9471,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
               /* F-2: never let that push drop money the server still has on sel */
               if(isSel&&idx>=0&&selHasMoney(rec)&&syncHas(p,'selm')&&!selHasMoney(p[c.f][idx])&&!(this._selm[sid]||{})[key]){p[c.f][idx]=selPutMoney(p[c.f][idx],rec);changed=true;}
               if(isSel&&selMoneyKeyed(rec)&&syncWrites(p,'selm'))this._held[sid]=p;
-              if(c.sub==='costs')this._costBase(sid,key,rec);
+              if(c.sub==='costs')this._costBase(sid,key,rec);if(c.sub==='bk')this._bkBase(sid,key,rec);
               return;}
             /* a cost deleted here, and only its form changed on the server: the delete goes. One QuickBooks has stays, and the builder is told (below) */
             if(c.sub==='costs'&&idx<0&&prev[key]!==undefined&&!rec.qbId&&this._costWas(sid,key)===costSays(rec)){prev[key]=rh;this._costBase(sid,key,rec);this._held[sid]=p;return;}
@@ -9380,7 +9482,8 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
               if(isSel)['selmPriv','selm'].forEach(x=>{if(!(this._selC(x)[sid]||{})[key]&&sh.colls[x])delete sh.colls[x][key];});}
             let nr=isSel?this._selJoin(p,sid,rec,idx>=0?p[c.f][idx]:null):rec;
             /* 2.530.0: the server copy is about to replace a record this phone has unsent changes on, and they differ: keep both */
-            if(idx>=0&&c.two==='notes'&&(c.sub!=='bk'||(role0==='builder'&&bkDatesDiffer(p[c.f][idx],rec)))){const _l=p[c.f][idx];
+            if(c.sub==='bk'&&idx>=0){nr=this._bkMerge(p,sid,key,p[c.f][idx],rec,conf);if(nr!==rec)this._held[sid]=p;}
+            else if(idx>=0&&c.two==='notes'){const _l=p[c.f][idx];
               /* compare the form this phone would send (a note or log carries its see tags), and only call it a conflict when
                  this phone has a change of its own that was never sent (not just an older copy of what the server had) */
               let _lh=null;try{const _ro=siteRoleFor(p)||'builder';_lh=_syncHash(JSON.stringify(c.see?seeRow(p,c.sub,_l,_ro,_ro!=='builder'?noteByName(p):''):view(_l)));}catch(e){}
@@ -9415,7 +9518,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
               if(_lih!==rh&&(prev[key]===undefined||_lih!==prev[key])){const _st=[];nr=invMergeServer(_li,rec,_st);
                 if(_st.length&&invKeepLoose(p,rec,_st))this._held[sid]=p;}}   /* 2.578.0 (R1): voided on the server: kept as loose payments, sent with the flush below */
             const _same=idx>=0&&JSON.stringify(p[c.f][idx])===JSON.stringify(nr);   /* F5: the server's copy is the one this phone holds: no redraw, no save */
-            if(idx>=0){const _o=p[c.f][idx];p[c.f][idx]=nr;if(c.sub==='items'&&role0==='builder'&&this._notifReady[sid+c.sub]&&punchStateOf(nr)==='ready'&&punchStateOf(_o)!=='ready')punchNotify(p,nr);if(c.sub==='sel'&&this._notifReady[sid+c.sub]){this._selNote(sid,key,_o,old=>{const cur=(p.selections||[]).find(x=>c.key(x)===key);if(cur&&old)Notify.selChanged(p,old,cur);});}}else{p[c.f].push(nr);if(c.sub==='items'&&!binDeleted(rec)&&this._notifReady[sid+c.sub]){try{Notify.newItem(p,rec);}catch(e){}}}prev[key]=rh;if(c.sub==='costs')this._costBase(sid,key,rec);if(!_same)changed=true;
+            if(idx>=0){const _o=p[c.f][idx];p[c.f][idx]=nr;if(c.sub==='items'&&role0==='builder'&&this._notifReady[sid+c.sub]&&punchStateOf(nr)==='ready'&&punchStateOf(_o)!=='ready')punchNotify(p,nr);if(c.sub==='sel'&&this._notifReady[sid+c.sub]){this._selNote(sid,key,_o,old=>{const cur=(p.selections||[]).find(x=>c.key(x)===key);if(cur&&old)Notify.selChanged(p,old,cur);});}}else{p[c.f].push(nr);if(c.sub==='items'&&!binDeleted(rec)&&this._notifReady[sid+c.sub]){try{Notify.newItem(p,rec);}catch(e){}}}prev[key]=rh;if(c.sub==='costs')this._costBase(sid,key,rec);if(c.sub==='bk')this._bkBase(sid,key,rec);if(!_same)changed=true;
             /* F-2 migration (correction 2): money still on this sel record moves to
                selm and is deleted from sel on this builder's next push. */
             if(isSel&&selMoneyKeyed(rec)&&syncWrites(p,'selm')){prev[key]='f2-move';this._held[sid]=p;}}});
@@ -9424,9 +9527,9 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
         if(conf.log)toast('Two phones wrote this day’s log. Both are kept.');
         if(conf.note)toast(KEPT_NOTE);
         if(conf.sel)toast(KEPT_SEL);
-        if(conf.bk)toast('Someone else changed this booking too. Your dates are saved in Field Notes.');
+        if(conf.bk)toast(BK_TWO);
         if(c.sub==='inv'&&changed){invOrder(p);if(_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}}
-        if((c.sub==='pmts'||c.sub==='docs'||c.sub==='crewoff')&&changed&&_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}
+        if((c.sub==='pmts'||c.sub==='docs'||c.sub==='crewoff'||c.sub==='bk')&&changed&&_nv){try{Notify.scanMeta(_nv,p);}catch(e){}}
         this._notifReady[sid+c.sub]=true;                               // first snapshot is history, not news
         const got=this._pulled[sid]||(this._pulled[sid]={});
         if(!(snap.metadata&&snap.metadata.fromCache)&&!got[c.sub]){
@@ -9451,7 +9554,7 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
         Object.keys(say).forEach(m=>toast(m));
         if(c.sub==='items'&&role0==='builder'&&punchLateSweep(p)){changed=true;this._held[sid]=p;}
         if(c.sub==='items'){binSplit(p);if(binIdsOf(p)!==_bin0)changed=true;}   /* F4: a deleted note to Recently deleted, a restored one back */
-        if(changed){this._soon(true);try{scheduleBackfill();}catch(e){}}
+        if(changed){this._soon(true);try{scheduleBackfill();}catch(e){}if(c.f==='bookings')bkHeard(p);}
         /* 2.561.0: another phone changed a booking and the homeowner's copy no longer matches (a crew's reply moves dates and status, and a
            crew never writes the copy): the house goes up with the next save, not after the stuck guard. A builder that wrote the copy
            itself sends it right after the booking, so by then this phone's base has it and nothing is sent. */
@@ -9757,7 +9860,7 @@ const Notify={
     if(aud.indexOf('trade:')===0){if(sx.role!=='subs')return false;
       const sb=(p.subs||[]).find(x=>x.name===sx.name);return !!sb&&sb.specialty===aud.slice(6);}
     return false;},
-  snap(p){try{return JSON.parse(JSON.stringify({invoices:p.invoices||[],payments:(p.payments||[]).map(x=>({id:x.id,amount:x.amount,label:x.label||'',voidedAt:x.voidedAt||null,voidReason:x.voidReason||''})),subs:(p.subs||[]).map(x=>({id:x.id,name:x.name,specialty:x.specialty,cleared:x.cleared,specsDue:x.specsDue})),docs:(p.docs||[]).map(d=>({n:d.n,trade:d.trade||''})),bookings:(p.bookings||[]).map(b=>({id:b.id,subName:b.subName,start:b.start,end:b.end,note:b.note||'',status:b.status||''})),avail:(p.avail||[]).concat(p.crewOff||[]).map(a=>({id:a.id,subName:a.subName,start:a.start,end:a.end}))}));}catch(e){return null;}},
+  snap(p){try{return JSON.parse(JSON.stringify({invoices:p.invoices||[],payments:(p.payments||[]).map(x=>({id:x.id,amount:x.amount,label:x.label||'',voidedAt:x.voidedAt||null,voidReason:x.voidReason||''})),subs:(p.subs||[]).map(x=>({id:x.id,name:x.name,specialty:x.specialty,cleared:x.cleared,specsDue:x.specsDue})),docs:(p.docs||[]).map(d=>({n:d.n,trade:d.trade||''})),bookings:(p.bookings||[]).map(b=>({id:b.id,subName:b.subName,start:b.start,end:b.end,note:b.note||'',status:b.status||'',link:pkYes(b,pkRespOf(b.pkResp))})),avail:(p.avail||[]).concat(p.crewOff||[]).map(a=>({id:a.id,subName:a.subName,start:a.start,end:a.end}))}));}catch(e){return null;}},
   /* pure: diff a site's meta before/after a remote merge → notice list */
   diffs(prev,next,site){
     const out=[];if(!prev||!next)return out;
@@ -9790,8 +9893,8 @@ const Notify={
       if(!o)out.push({key:'bk:'+b.id+':'+b.start,aud:'sub:'+b.subName,title:'You\u2019re scheduled — '+site,body:win(b)+(b.note?' · '+b.note:'')});
       else{
         if((o.start!==b.start||o.end!==b.end)&&b.status!=='modified')out.push({key:'bk:'+b.id+':'+b.start+':'+b.end,aud:'sub:'+b.subName,title:'Schedule changed — '+site,body:'Now '+win(b)+(b.note?' · '+b.note:'')});
-        if(o.status!==b.status&&b.status==='confirmed')out.push({key:'bk:'+b.id+':ok',aud:'builder',title:b.subName+' confirmed — '+site,body:win(b)});
-        if(o.status!==b.status&&b.status==='declined')out.push({key:'bk:'+b.id+':no',aud:'builder',title:b.subName+' can\u2019t make it — '+site,body:win(b)+' — rebook from the schedule'});
+        if(o.status!==b.status&&b.status==='confirmed'&&!b.link)out.push({key:'bk:'+b.id+':ok:'+b.start,aud:'builder',title:b.subName+' confirmed — '+site,body:win(b)});
+        if(o.status!==b.status&&b.status==='declined')out.push({key:'bk:'+b.id+':no:'+b.start,aud:'builder',title:b.subName+' can\u2019t make it — '+site,body:win(b)+' — rebook from the schedule'});
         if(o.status!==b.status&&b.status==='modified')out.push({key:'bk:'+b.id+':mod:'+b.start,aud:'builder',title:b.subName+' proposed new dates — '+site,body:'Now '+win(b)+(b.note?' · '+b.note:'')});
       }});
     Object.keys(pb).forEach(id=>{if(!nb[id])out.push({key:'bk:'+id+':gone',aud:'sub:'+pb[id].subName,title:'Booking removed — '+site,body:pb[id].subName+' is no longer scheduled '+win(pb[id])});});
@@ -9920,6 +10023,8 @@ function notifGo(i){
   if(!notifRoutable(n))return;
   const sx=state.session||{};
   if(sx.role==='builder'){
+    const tg=noticeTarget(n.key),p=state.projects.find(x=>String(x.id)===String(nav.pid));
+    if(tg&&tg.kind==='bk'&&_noticeHolds(p,tg)){noticeRoute({key:n.key,site:nav.pid});return;}   /* P4-201: the booking, as a tap on the phone's own notice does; it opened the stage list */
     openHouse(nav.pid,nav.view==='invoices'?null:nav.view);
     if(nav.view==='invoices')openInvoices();
     return;
@@ -10426,6 +10531,14 @@ function houseKeepNotes(p,k,l,sv,bk,b2,more,absent){const out=[];const K=HOUSE_K
     if(a!==undefined&&s!==undefined&&!(K.both&&K.both(a,s)))return;
     add(x,a);});
   return out;}
+/* what a booking says, in the parts two phones may change apart: its days, its status, its note, its link, everything else, and
+   the answers copied from that link. yes: the status is the link's answer, not a change somebody made (bkMoved) */
+const BK={days:0,status:1,note:2,link:3,rest:4,answer:5,yes:6};
+function bkMoved(now,was,i){return now[i]!==was[i]&&!(i===BK.status&&now[BK.yes]);}
+function bkParts(b){const h=x=>_syncHash(JSON.stringify(x)),r=pkRespOf(b.pkResp),rest={};
+  Object.keys(b).sort().forEach(k=>{if(!/^(start|end|status|note|pkToken|pkSent|pkKeep|pkResp|pkQs|pkQOpen|pkStamp|pkPast|pkAsk|t)$/.test(k))rest[k]=b[k];});
+  const yes=b.status==='confirmed'&&pkYes(b,r);
+  return [String(b.start||'')+'-'+String(b.end||''),String(b.status||'confirmed'),h(b.note||''),h([b.pkToken||'',b.pkSent||0,b.pkKeep||'']),h(rest),h([r,pkQsOf(b.pkQs),yes]),yes];}
 function bkDatesDiffer(a,b){return !!a&&!!b&&(String(a.start||'')!==String(b.start||'')||String(a.end||'')!==String(b.end||''));}
 /* F1 (2.614.0): a crew or a homeowner can write a note or a day log straight to the server, not through the app, and the
    builder's phone draws it. So one from the server is taken only in the shape this app writes it: filed under its own
@@ -10487,7 +10600,7 @@ function syncSkipLog(c,sid,left){const n=left&&left.skip|0,m=left&&left.trim|0;i
    The listener and the save path read it, and scripts/harness-tests/twoDeviceRule.test.js fails for a list without one. */
 const SYNC_COLLS=[
   {f:'items',sub:'items',key:r=>String(r.id),rows:p=>seeRows(p,'items').concat(binSeeRows(p)),see:true,two:'notes'},   /* 2.527.0: data.see says who may read it; F4 (2.616.0): plus Recently deleted (p.bin), the same documents */
-  {f:'bookings',sub:'bk',key:r=>String(r.id),two:'notes'},   /* its dates (bkDatesDiffer); a status or a note is the server's */
+  {f:'bookings',sub:'bk',key:r=>String(r.id),two:'notes'},   /* merged part by part (_bkMerge); only days two people both changed are kept twice */
   /* 2.527.0: the homeowner's schedule. A builder writes a copy of every booking with only what a homeowner's calendar
      shows (trade, dates, status), on a house that shares crew days (hoDaysCopies); the homeowner reads that copy and never the booking itself, which carries the
      crew's questions, notes and the private link to the crew's packet. */
@@ -11315,9 +11428,9 @@ function renderSubView(){
    <h2 class="title-sheet">${esc(p.street||p.name)}</h2>`+billHouseBannerHTML(p);   /* PR 3 */
   if(subTab==='selections'){
     const myCats=SUB_SEL_CATS[tr.id]||[];const mySels=(p.selections||[]).filter(s=>myCats.includes(s.cat));
-    body.innerHTML=head+`<div class="sec"><h2>Selections on your scope</h2></div>`+
+    body.innerHTML=crewText(head+`<div class="sec"><h2>Selections on your scope</h2></div>`+
       (mySels.length?mySels.map(s=>{return `<div class="sel-row"><div class="si cur-d"><div class="it">${esc(s.item||'(unspecified)')}</div><div class="ct">${esc(s.cat||'')}${s.room&&s.room!=='—'?' · '+esc(s.room):''}</div>${selTimelineRO(s)}${specReadoutHTML(s)}</div></div>`;}).join('')
-        :`<div class="empty">No selections fall under your scope (${esc(tr.label)}) yet.</div>`);
+        :`<div class="empty">No selections fall under your scope (${esc(tr.label)}) yet.</div>`));
     setSync(syncStatus);return;
   }
   if(subTab==='packet'){
@@ -12311,7 +12424,7 @@ function moneyLineRowHTML(l,r){
   const aside=over
     ?'<div class="row-aside warn">'+fmtMoney(-left)+' over</div>'
     :(left>0.005?'<div class="row-aside">'+fmtMoney(left)+' left</div>':'');
-  return '<div class="row row-tap mn-line" onclick="openCostLine(\''+String(l.id).replace(/'/g,'')+'\')">'
+  return '<div class="row row-tap mn-line" onclick="openCostLine('+jsId(String(l.id))+')">'
     +'<div class="row-main"><div class="row-title">'+esc(l.label||'')+'</div>'
     +'<div class="row-sub">'+used+(projOver?' <span class="ws-nw c-clay mn-proj">projected '+fmtMoney(r.projected-r.budget)+' over</span>':'')+'</div>'
     +(al.n?'<div class="row-sub mn-allow">Allowances: '+fmtMoney(al.used)+' of '+fmtMoney(al.allowance)+' used</div>':'')+'</div>'
@@ -12413,7 +12526,7 @@ function moneyBillHTML(p){
     h+='<div class="bgt-grp">Invoices</div><div class="own-panel">';
     invs.forEach(function(inv){
       const st=invState(inv);
-      h+='<div class="bgt-row" onclick="moneyOpenInvoice(\''+String(inv.id).replace(/'/g,'')+'\')">'
+      h+='<div class="bgt-row" onclick="moneyOpenInvoice('+jsId(String(inv.id))+')">'
         +'<div class="bgt-l"><b>'+(inv.no?esc(inv.no)+' \u00b7 ':'')+esc(inv.title||'Invoice')+'</b>'
         +'<i>'+(inv.items||[]).length+' line'+((inv.items||[]).length===1?'':'s')+' \u00b7 '+fmtMoney(inv.total)+invLeftText(inv)
         +(st==='draft'?' \u00b7 draft':st==='overdue'?' \u00b7 past due':'')+'</i></div>'
@@ -15840,7 +15953,7 @@ function renderSelections(){
         </div>
       </div>`;}).join('');
   };
-  const emptyRow=cat=>`<div class="sel-room">${esc(cat)}</div><div class="sel-empty-row" onclick="openAddSel('${cat.replace(/'/g,"\\'")}')"><span>No selection yet</span><span class="addlink">＋ Add</span></div>`;
+  const emptyRow=cat=>`<div class="sel-room">${esc(cat)}</div><div class="sel-empty-row" onclick="openAddSel(${jsId(cat)})"><span>No selection yet</span><span class="addlink">＋ Add</span></div>`;
   const _showEmpty=(!_selFilter||_selFilter==='pending');
   const _body=filled.map(rowsFor).join('')+(_showEmpty?empty.map(emptyRow).join(''):'');
   const _banner=_selFilter?`<div class="sel-filter-banner"><span>Showing <b>${SEL_FILTER_LABELS[_selFilter]}</b></span><button onclick="setSelFilter('${_selFilter}')">Clear</button></div>`:'';
@@ -17617,7 +17730,7 @@ function renderPermitList(){setTimeout(()=>{try{[...document.querySelectorAll('s
   const rows=(P().permits||[]).map((pm,idx)=>({pm,idx})).filter(o=>!q||o.pm.name.toLowerCase().includes(q));
   document.getElementById('permitList').innerHTML=rows.map(({pm,idx})=>`
     <div class="permit-row">
-      <button class="pn pn-link" onclick="openPermitInfo('${esc(pm.name).replace(/'/g,"\\'")}')">${esc(pm.name)}<svg class="pn-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg></button><div class="prow-ctl">
+      <button class="pn pn-link" onclick="openPermitInfo(${jsId(pm.name)})">${esc(pm.name)}<svg class="pn-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg></button><div class="prow-ctl">
         <select class="permit-sel ${pm.status.replace(/\s/g,'')}" id="permitsel_${idx}" data-ss-title="Permit status" onchange="setPermit(${idx},this.value)">${PERMIT_STATUSES.map(st=>`<option value="${st}" ${st===pm.status?'selected':''}>${st}</option>`).join('')}</select>
         <button class="rm" onclick="removePermit(${idx})" title="Remove">${ICON.trash}</button>
       </div>
@@ -18487,12 +18600,19 @@ function editSubFromDetail(){const id=_detailSubId;closeSubDetail();if(id)openEd
 function removeSub(id){const p=P(),s=p.subs.find(x=>x.id===id);if(!s)return;   /* s: matched by id and name only, a sync may swap the list meanwhile */
   const blocked=()=>{if(!crewUidsOn(p,s).length||isOrgOwner())return false;toast(CREW_REMOVE_OWNER_ONLY);return true;};
   if(blocked())return;
-  confirmDelete({title:'Remove '+s.name+'?',body:'Removes <b>'+esc(s.name)+'</b> ('+esc(specLabel(s.specialty))+') from this house\u2019s crew list. Their logged records stay. This can\u2019t be undone.',onConfirm:()=>{
+  const n=crewBookings(p,s).filter(b=>(b.end||b.start||0)>=dayStart(Date.now())).length;
+  confirmDelete({title:'Remove '+s.name+'?',body:'Removes <b>'+esc(s.name)+'</b> ('+esc(specLabel(s.specialty))+') from this house\u2019s crew list. '
+    +(crewBookings(p,s).some(b=>b.pkToken)?PK_END_WORDS.stops+' ':'')+(n?PK_END_WORDS.stay(n)+' ':'')+'Their logged records stay. This can\u2019t be undone.',onConfirm:()=>{
   if(blocked())return;   /* asked again: they may have joined while the question was open */
   const off=crewUidsOn(p,s);off.forEach(u=>memberOff(p,u));
   closeInvites(p,i=>i.role==='sub'&&(inviteMatchesSub(i,s)||off.includes(i.uid)));
+  crewBookings(p,s).forEach(b=>{const tok=b.pkToken;if(!tok)return;pkLinkClear(p,b);pkLinkEnd(tok,g=>_pkStamp(p,b,g));});
   Data.removeSub(id);logEvent('subRemoved',s.name);renderBuild();
   return sayRemoved(p,'Removed');}});}
+
+/* this crew's bookings on the house; a booking in another trade is another crew row's when the same name is listed twice */
+function crewBookings(p,s){const twin=(p.subs||[]).some(x=>x!==s&&x.id!==s.id&&x.name===s.name);
+  return (p.bookings||[]).filter(b=>b&&b.subName===s.name&&(!twin||b.trade===s.specialty));}
 
 /* site-ready picker */
 let readyStageId=null;
@@ -18534,7 +18654,7 @@ function updateBooking(p,id,patch){const b=(p.bookings||[]).find(x=>x.id===id);i
   if(b.end<b.start){const x=b.start;b.start=b.end;b.end=x;}
   persist();logEvent('bookingEdited',b.subName);return b;}
 function deleteBooking(p,id){const i=(p.bookings||[]).findIndex(x=>x.id===id);if(i<0)return;
-  const b=p.bookings.splice(i,1)[0];persist();logEvent('bookingRemoved',b.subName);try{renderToday();}catch(e){}}
+  const b=p.bookings.splice(i,1)[0];persist();logEvent('bookingRemoved',b.subName);if(b.pkToken)pkLinkEnd(b.pkToken,g=>punchCopyDone(p,b,g));try{renderToday();}catch(e){}}
 /* 2.582.0: a crew's own time off goes to p.crewOff (its own record, sites/{id}/crewoff), never the builders' list p.avail
    (builders only, in site-private): named as the server stamped this crew on the house (the rule checks it) and carrying
    its uid. A builder phone shows both lists (allAvail). */
@@ -18818,21 +18938,27 @@ let _calMove=null,_calPressT=null;
 function calPressStart(ev,ts){
   if(calIsClient()||_calMove)return;
   clearTimeout(_calPressT);
-  _calPressT=setTimeout(()=>{
+  _calPressT=setTimeout(()=>{_calPressT=null;
     const bs=calVisibleBookings().filter(b=>spanCovers(b,ts));
     if(!bs.length)return;
     const b=bs[0]; // topmost bar; for several, the day sheet is the precise path — hold grabs the first
-    _calMove={b};try{navigator.vibrate&&navigator.vibrate(10);}catch(e){}
+    _calMove={b,held:true};try{navigator.vibrate&&navigator.vibrate(10);}catch(e){}
+    /* P4-185: the Moving line opens above the days and pushes them down, so the lift of this same finger landed on another day and
+       moved the booking there at once. Nothing counts until a new touch begins. */
+    const mv=_calMove;document.addEventListener('pointerdown',()=>{mv.held=false;},{capture:true,once:true});
     renderCal();
   },450);}
-function calPressEnd(){clearTimeout(_calPressT);}
-function calMoveCancel(){_calMove=null;renderCal();}
+function calPressEnd(){clearTimeout(_calPressT);_calPressT=null;}
+function calMoveCancel(){if(_calMove&&_calMove.held)return;_calMove=null;renderCal();}
 function calMoveTo(ts){
   if(!_calMove)return;
-  const b=_calMove.b;const len=b.end-b.start,to=dayStart(ts),moved=to!==dayStart(b.start);
-  const nb=updateBooking(b.p,b.id,{start:to,end:to+len,status:'pending'});
-  _calMove=null;toast(b.subName+' moved to '+fmtDue(to));renderCal();
-  if(moved&&nb&&!calIsSub())bkOfferText(b.p.id,nb);}
+  if(_calMove.held)return;   /* the finger that picked it up is only now lifting */
+  const b=_calMove.b,to=dayStart(ts),moved=to!==dayStart(b.start);
+  _calMove=null;if(!moved){renderCal();return;}   /* the day it was on: nothing changed, so their yes stands */
+  const n=Math.round((dayStart(b.end||b.start)-dayStart(b.start))/864e5),at={start:to,end:addDays(to,n),status:'pending'};
+  const nb=updateBooking(b.p,b.id,calIsSub()?at:bkNewDays(b,at));
+  toast(b.subName+' moved to '+fmtDue(to));renderCal();
+  if(nb&&!calIsSub())bkOfferText(b.p.id,nb);}
 /* openPick: custom options through the one searchable sheet (ssScrim) */
 let _pick=null;
 function openPick(o){ // {title, options:[{id,label,sub,color}], onPick(id)}
@@ -18873,7 +18999,7 @@ function renderIdleSheet(){
   let h='<div class="sec"><h2>Open schedules \u2014 '+esc(calMonth.toLocaleDateString(undefined,{month:'long'}))+'</h2></div>';
   h+=idle.length?'<div class="own-panel">'+idle.map(function(n){
       const blocked=av.some(function(a){return a.subName===n.name&&a.end>=mS&&a.start<=mE;});
-      return '<div class="row row-tap" onclick="idleBook(\''+esc(n.name)+'\')"><div class="row-main"><div class="row-title">'+esc(n.name)+'</div><div class="row-sub">'+esc(specLabel(n.trade)||'')+(blocked?' \u00b7 blocked this month':'')+'</div></div><span class="row-aside">Schedule</span><span class="row-chev">\u203a</span></div>';}).join('')+'</div>'
+      return '<div class="row row-tap" onclick="idleBook('+jsId(n.name)+')"><div class="row-main"><div class="row-title">'+esc(n.name)+'</div><div class="row-sub">'+esc(specLabel(n.trade)||'')+(blocked?' \u00b7 blocked this month':'')+'</div></div><span class="row-aside">Schedule</span><span class="row-chev">\u203a</span></div>';}).join('')+'</div>'
     :('<div class="empty py-1 px-0">'+(q?'No idle crews match \u201c'+esc(q)+'\u201d.':'Everyone has work this month.')+'</div>');
   el.innerHTML=h;
   // Plan Ahead lives outside the scroll window so it's always visible
@@ -18881,7 +19007,7 @@ function renderIdleSheet(){
   const sugg=calSuggestions();
   const planHits=sugg.filter(o=>!q||(o.sub+' '+(specLabel(o.trade)||'')).toLowerCase().includes(q));   /* 2.563.0: the search box narrows Plan ahead by crew name and trade, the same way it narrows Open schedules */
   if(plan)plan.innerHTML=planHits.length?'<div class="sec"><h2>Plan ahead</h2></div>'
-    +planHits.map(o=>`<button class="cal-sugg" onclick="closeIdle();calSuggGo('${o.pid}','${esc(o.sub)}')">${esc(o.stage)} is next at ${esc(o.site)} \u2014 book <b>${esc(o.sub)}</b>?</button>`).join(''):'';}
+    +planHits.map(o=>`<button class="cal-sugg" onclick="closeIdle();calSuggGo('${o.pid}',${jsId(o.sub)})">${esc(o.stage)} is next at ${esc(o.site)} \u2014 book <b>${esc(o.sub)}</b>?</button>`).join(''):'';}
 function calCrews(name){
   openPrompt({title:'How many crews does '+name+' run?',body:'With 2 crews, two sites the same day is fine — a third flags a conflict.',placeholder:'Number of crews',inputmode:'numeric',value:String(crewsOf(name)),okLabel:'Save',onOk:(v)=>{if(v===''||v==null)return;setCrewsOrg(name,v);renderCal();toast(name+': '+crewsOf(name)+' crew'+(crewsOf(name)===1?'':'s'));}});
 }
@@ -19014,11 +19140,10 @@ function calMore(){
 }
 function calConflictRow(c){
   const streets=[...new Set(c.sites||[])].join(' and ');
-  const who=String(c.name||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
   const sub=c.kind==='double'
     ?('Double-booked '+fmtDue(c.day)+' \u00b7 '+streets)
     :'Booked over time marked unavailable';
-  const go=c.kind==='double'?('closeDay();openCalCrew(\''+who+'\','+Number(c.day)+')'):'';
+  const go=c.kind==='double'?('closeDay();openCalCrew('+jsId(c.name)+','+Number(c.day)+')'):'';
   return '<div class="row'+(go?' row-tap':'')+'"'+(go?(' onclick="'+go+'"'):'')+'><div class="row-main"><div class="row-title">'+esc(c.name)+'</div><div class="row-sub">'+esc(sub)+'</div></div><span class="row-aside warn">Conflict</span><span class="row-chev">\u203a</span></div>';
 }
 function calOpenConflicts(){
@@ -19098,7 +19223,7 @@ function renderCal(){
   const legend='<div class="cal-legend">'
     +Object.keys(byName).sort().map(n=>calIsClient()
       ?`<span class="li"><span class="sw" style="background:${tradeColor(byName[n].trade)}"></span>${esc(hoCrewWord(byName[n].trade))}</span>`
-      :`<span class="li cur-p"${calIsSub()?'':` onclick="calCrews('${esc(n)}')"`}><span class="sw" style="background:${tradeColor(byName[n].trade)}"></span>${esc(n)} \u00b7 ${byName[n].days}d${crewsOf(n)>1?' \u00b7 '+crewsOf(n)+' crews':''}</span>`).join('')
+      :`<span class="li cur-p"${calIsSub()?'':` onclick="calCrews(${jsId(n)})"`}><span class="sw" style="background:${tradeColor(byName[n].trade)}"></span>${esc(n)} \u00b7 ${byName[n].days}d${crewsOf(n)>1?' \u00b7 '+crewsOf(n)+' crews':''}</span>`).join('')
     +(calCrewFilter?'':(calIsSub()?coDaysCrewHTML():coDaysCalHTML(calIsClient()?clientProj():fp)))
     +(idle.length?`<span class="li idle cur-p" onclick="openIdle()"><span class="sw"></span>${idle.length} idle this month \u2014 see who</span>`:'')
     +(calIsSub()?'<span class="li idle"><span class="sw u-m36"></span>Striped = time you\u2019ve blocked</span>'
@@ -19140,8 +19265,7 @@ function renderDay(){
   let h='';
   if(dayDoubles.length&&!calIsClient()){
     h+=dayDoubles.map(function(c){
-      const who=String(c.name||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-      return '<div class="row row-tap" onclick="closeDay();openCalCrew(\''+who+'\','+calDay+')"><div class="row-main"><div class="row-title">Double-booked \u00b7 '+esc(c.name)+'</div><div class="row-sub">'+esc(_dblWhere(c))+'. Tap to see only this crew.</div></div><span class="row-aside warn">Overlap</span><span class="row-chev">\u203a</span></div>';
+      return '<div class="row row-tap" onclick="closeDay();openCalCrew('+jsId(c.name)+','+calDay+')"><div class="row-main"><div class="row-title">Double-booked \u00b7 '+esc(c.name)+'</div><div class="row-sub">'+esc(_dblWhere(c))+'. Tap to see only this crew.</div></div><span class="row-aside warn">Overlap</span><span class="row-chev">\u203a</span></div>';
     }).join('');
   }
   h+=bs.map(function(b){
@@ -19460,6 +19584,8 @@ function bkCalDone(){
   _bkCalHide();
   try{bkRenderOverlap();}catch(e){}
 }
+const BK_TWO='Someone else changed this booking too. Your dates are saved in Field Notes.';
+function bkKeepCap(b){return String(b.subName||'Booking')+' '+keepDay(b.start)+(b.end&&b.end!==b.start?' to '+keepDay(b.end):'')+(b.status?' \u00b7 '+b.status:'');}
 const BK_NOTE_MAX=500;   /* bkTypesOk in firestore.rules refuses a longer one */
 function bkSave(){
   const start=Date.parse(document.getElementById('bkStart').value+'T12:00:00');
@@ -19482,7 +19608,19 @@ function bkSave(){
   if(_bkEdit){
     const ep=state.projects.find(x=>String(x.id)===String(_bkEdit.pid));
     const etrade=bkSelTrade()||'';
-    const applyEdit=()=>{const cur=(ep.bookings||[]).find(x=>String(x.id)===String(_bkEdit.bid));const r=pkRespOf(cur&&cur.pkResp);const kept=r&&r.status==='confirmed'&&dayStart(r.start||start)===dayStart(start)&&dayStart(r.end||end)===dayStart(end);const ask=!kept&&!!cur&&(dayStart(cur.start)!==dayStart(start)||dayStart(cur.end||cur.start)!==dayStart(end));const nb=updateBooking(ep,_bkEdit.bid,{start:start,end:end,note:cur&&typed===String(cur.note||'')?typed:note,status:kept?'confirmed':'pending'});_bkArmSpecs(ep,bkSelTrade()||'',start);toast(ask?'Booking updated':'Booking saved');done();if(ask&&nb)bkOfferText(ep.id,nb);};
+    /* Only what was changed on this sheet is saved (P3-051, for bookings): days or a note another phone saved while it was open stay.
+       The days changed in both places: theirs stay, and the ones picked here are kept in Field Notes. */
+    const iso0=(_bkEdit.was||'').split('|'),days=document.getElementById('bkStart').value!==iso0[0]||(document.getElementById('bkEnd').value||document.getElementById('bkStart').value)!==(iso0[1]||iso0[0]),noted=typed!==iso0.slice(2).join('|');
+    const bid=_bkEdit.bid,noteWas=iso0.slice(2).join('|');
+    const applyEdit=()=>{const cur=(ep.bookings||[]).find(x=>String(x.id)===String(bid));if(!cur){toast('Booking not found');done();return;}
+      const moved=days&&!bkSameDays(cur,start,end),two=moved&&(_gpISO(cur.start)!==iso0[0]||_gpISO(cur.end||cur.start)!==(iso0[1]||iso0[0])),ask=moved&&!two;
+      const two2=noted&&String(cur.note||'')!==noteWas&&String(cur.note||'')!==note,asked=pkRespOf(cur.pkResp),words=noted&&!two2?{note:note}:{};
+      if(two||two2){keepPut(ep,keepNote(ep,'bk',bkKeepCap(Object.assign({},cur,two?{start:dayStart(start),end:dayStart(end)}:{}))+(two2?' \u00b7 '+note:'')));Data.commit();}
+      if(ask&&asked&&asked.status==='change'&&asked.start&&bkSameDays({start:start,end:end},asked.start,asked.end)){   /* the very days the crew asked for: that is a yes */
+        if(words.note!==undefined)updateBooking(ep,bid,words);done();bkAcceptChange(ep.id,bid,start,end);return;}
+      const at=ask?bkNewDays(cur,{start:dayStart(start),end:dayStart(end),status:'pending'}):two||bkStatus(cur)==='confirmed'?{}:{status:'pending'};
+      const nb=updateBooking(ep,bid,Object.assign({},at,words));
+      _bkArmSpecs(ep,bkSelTrade()||'',nb.start);toast(two?BK_TWO:two2?KEPT_NOTE:ask?'Booking updated':'Booking saved');done();if(ask)bkOfferText(ep.id,nb);};
     if(etrade&&!packetReady(ep,etrade)){
       const gaps=tradeSpecGaps(ep,etrade).length;
       const why=gaps?(gaps+' spec'+(gaps===1?'':'s')+' still open'):'install specs are not signed off yet';
@@ -19541,7 +19679,7 @@ function bkDelete(){
   if(!_bkEdit)return;
   const p=state.projects.find(x=>String(x.id)===String(_bkEdit.pid));if(!p)return;
   const bid=_bkEdit.bid;const b=(p.bookings||[]).find(x=>String(x.id)===String(bid));
-  confirmDelete({title:'Remove this booking?',body:'<b>'+esc((b&&b.subName)||'This crew')+'</b> is un-scheduled for these dates and the booking drops off the schedule. The crew link and house history stay.',onConfirm:()=>{
+  confirmDelete({title:'Remove this booking?',body:'<b>'+esc((b&&b.subName)||'This crew')+'</b> is un-scheduled for these dates and the booking drops off the schedule. '+(b&&b.pkToken?PK_END_WORDS.stops+' ':'')+'The house history stays.',onConfirm:()=>{
     deleteBooking(p,bid);closeBk();renderCal();try{renderDay();}catch(e){}toast('Booking removed');}});}
 /* 4d-2: days approved change orders add, on the house's Schedule door (builder, switch on, rows already loaded; no extra read). */
 /* 2.496.0: approved change orders that add days, shown on the Schedule with where they came from ("+3 days from change order 002"). Read-only. */
@@ -19810,11 +19948,12 @@ function photoPath(sid,it){return 'live/sites/'+String(sid)+'/'+photoFolder(it)+
 function photoKindFor(p){try{return siteRoleFor(p)==='builder'&&!CloudFiles.teamOff()?'photos-team':'photos';}catch(e){return 'photos';}}
 /* A download link, fetched when a file is opened or a photo shown; cached in
    memory only. A file that is not there yet is not asked for again for a minute. */
-const FileURL={_c:{},_miss:{},
+const FileURL={_c:{},_miss:{},_none:{},   /* _none: the server answered that there is no such file */
   get(path){const c=this._c[path];if(c&&Date.now()-c.t<30*60000)return Promise.resolve(c.u);
     const m=this._miss[path];if(m&&Date.now()-m<60000)return Promise.reject(new Error('not-yet'));
     try{if(typeof firebase==='undefined'||!firebase.storage)return Promise.reject(new Error('no-storage'));
-      return Promise.resolve(firebase.storage().ref(path).getDownloadURL()).then(u=>{this._c[path]={u:u,t:Date.now()};delete this._miss[path];return u;},e=>{this._miss[path]=Date.now();throw e;});}
+      return Promise.resolve(firebase.storage().ref(path).getDownloadURL()).then(u=>{this._c[path]={u:u,t:Date.now()};delete this._miss[path];delete this._none[path];return u;},
+        e=>{this._miss[path]=Date.now();if(e&&e.code==='storage/object-not-found')this._none[path]=1;throw e;});}
     catch(e){return Promise.reject(e);}}};
 function liveFiles(p){try{return !!p&&!p.sample&&appMode()==='real'&&typeof Sync!=='undefined'&&Sync.mode==='live'&&CloudFiles.ready();}catch(e){return false;}}
 async function docFileUrl(p,d){
@@ -20018,7 +20157,7 @@ function pktAsk(p,tradeId){
   const gaps=tradeSpecGaps(p,tradeId);
   const today=dayStart(Date.now());
   const booked=(p.bookings||[]).some(function(b){return tdTradeOf(p,b)===tradeId&&(b.status||'confirmed')!=='declined'&&b.end>=today;});
-  if(!booked)out.push({title:'No dates on the schedule',meta:'Schedule '+tl,go:`pktGoBook('${p.id}','${esc((sb&&sb.name)||'')}')`});
+  if(!booked)out.push({title:'No dates on the schedule',meta:'Schedule '+tl,go:`pktGoBook('${p.id}',${goStr(sb&&sb.name)})`});
   if(gaps.length&&sb&&!sb.specsDue)out.push({title:'Set a specs deadline',meta:'So the answers land before the crew',go:`setPacketDeadline('${sb.id}')`});
   if(sb&&!sb.cleared)out.push({title:'House is not marked ready',meta:tl,go:`pktGoReady('${p.id}','${esc(tradeId)}')`});
   const permName=PK_PERMIT[tradeId];
@@ -20196,9 +20335,8 @@ function packetHTML(p,tradeId,subId){
     });
     truckDocs.forEach(function(d){
       const attached=!!(d.fileId||d.fileUrl);
-      const nm=String(d.n).replace(/'/g,'\\\'');
       if(isBuilder){
-        h+=row(d.n,(d.trade?specLabel(d.trade):'Added for this trade')+(attached?' \u00b7 attached':' \u00b7 no file yet'),'On crew link','','toggleDocInPacket(\''+esc(tradeId)+'\',\''+nm+'\')','ok');
+        h+=row(d.n,(d.trade?specLabel(d.trade):'Added for this trade')+(attached?' \u00b7 attached':' \u00b7 no file yet'),'On crew link','','toggleDocInPacket(\''+esc(tradeId)+'\','+jsId(d.n)+')','ok');
       }else{
         h+=row(d.n,attached?'Tap to open':'Listed \u2014 file not attached yet','',attached?('openDocFile(\''+p.id+'\',\''+esc(d.fileId||'')+'\',\''+esc(d.fileUrl||'')+'\')'):'','','');
       }
@@ -20209,8 +20347,7 @@ function packetHTML(p,tradeId,subId){
     h+='<div class="sec"><h2>Available \u2014 not on this crew link</h2></div>';
     h+='<div class="pkt-foot mb-2">Untagged site files stay here until you add them. They do not go to the crew.</div>';
     availDocs.forEach(function(d){
-      const nm=String(d.n).replace(/'/g,'\\\'');
-      h+=row(d.n,(d.trade?specLabel(d.trade):'Site file')+(d.fileId||d.fileUrl?'':' \u00b7 no file yet'),'Add','','toggleDocInPacket(\''+esc(tradeId)+'\',\''+nm+'\')','');
+      h+=row(d.n,(d.trade?specLabel(d.trade):'Site file')+(d.fileId||d.fileUrl?'':' \u00b7 no file yet'),'Add','','toggleDocInPacket(\''+esc(tradeId)+'\','+jsId(d.n)+')','');
     });
   }
 
@@ -20361,8 +20498,10 @@ function punchLinkOf(p,trade){if(!trade)return null;
 function punchStanding(p,b){return !!(b&&b.pkToken)&&punchLinkOf(p,b.trade)===b&&punchOpenFor(p,b.trade).length>0;}
 /* #513: crews never see money. Prices are not in a packet, but a note, a log line or a file name can have one typed in it, and
    the link carries those words out of the house. Every string on the page is cleaned, whatever field it is in; the ones left
-   alone are ids and marks the page compares, never shows (specAt is a fingerprint, work holds one). */
-const PK_KEEP=['specAt','work','siteId','bookingId','id','trade','phone','dest','gate'];
+   alone are ids. The mark the page compares (specAt, and the one work holds) is made of the spec's own words, so it is made from
+   cleaned ones (pkFp), and the house compares it cleaned the same way (_pkStamp): a link sent before this still matches. */
+function pkFp(fp){return JSON.stringify(_pkNoMoney(parseTradeSpecFp(fp)));}
+const PK_KEEP=['specAt','fp','siteId','bookingId','id','trade','phone','dest','gate'];
 function _pkNoMoney(v,k){if(PK_KEEP.indexOf(k)>=0)return v;
   if(typeof v==='string')return _noDollars(v);if(Array.isArray(v))return v.map(x=>_pkNoMoney(x));
   if(v&&typeof v==='object'){const o={};Object.keys(v).forEach(x=>{o[x]=_pkNoMoney(v[x],x);});return o;}
@@ -20395,8 +20534,8 @@ function _packetParts(p,b,fresh){
     phone:_subPhoneOf(b.subName,p),
     start:b.start,end:b.end,note:String(b.note||''),
     specs:sels,docs:docs,siteId:String(p.id),bookingId:String(b.id),resp:null,q:[],
-    signed:packetSignedBoth(p,trade),stale:packetIsStale(p,trade),specAt:tradeSpecFingerprint(p,trade),
-    work:packetWork(p,trade),
+    signed:packetSignedBoth(p,trade),stale:packetIsStale(p,trade),specAt:pkFp(tradeSpecFingerprint(p,trade)),
+    work:(w=>w.fp?Object.assign({},w,{fp:pkFp(w.fp)}):w)(packetWork(p,trade)),
     brief:buildBriefFilled(p)?{priorities:buildBrief(p).priorities,look:buildBrief(p).look,tradeoffs:buildBrief(p).tradeoffs}:null,
     ctx:(function(){
       const c={};
@@ -20685,6 +20824,51 @@ function _smsOrCopy(msg,phone){
   }catch(e){}
   copyTextNow(msg).then(function(){toast('Message copied \u2014 paste it into a text');},function(){});
 }
+/* ── A crew link ends with its booking (Jan 2 2027) ──
+   The booking decides: removed, or with its link cleared (its crew removed, or Turn off link), its links close. This
+   phone closes the one it knows at once where the rules let it (the one who sent it, or the owner). The server closes every
+   link the booking ever had when the booking's own save reaches it (functions/lib/packetRetire.js), so a teammate's link, one
+   sent earlier, or no signal is covered with nothing more waiting on this phone.
+   The crew's words are read off the link in the same step, so a finish or an answer no builder phone had seen is not lost. */
+const PK_END_WORDS={stops:'Their crew link stops working.',
+  stay:n=>(n===1?'Their booking stays':'Their '+n+' bookings stay')+' on the schedule.'};
+/* resolves true when the link is closed, false when this phone may not close it (the server does); rejects with no signal.
+   keep(g) is given what was on the link */
+async function pkLinkClose(tok,keep){
+  const db=_pkDb();if(!db)throw Object.assign(new Error('not connected yet'),{code:'unavailable'});
+  const ref=db.collection('packets').doc(String(tok));let g=null,dead=false,timer=null,ok=true;
+  const late=()=>Object.assign(new Error('the close was too late'),{code:'deadline-exceeded'});
+  const run=db.runTransaction(async tx=>{const d=await tx.get(ref);if(dead)throw late();
+    g=d.exists?d.data():null;if(g)tx.update(ref,{revoked:true,expires:Date.now()-1});});
+  run.catch(e=>{if(dead)logEvent('pkLinkLate',String((e&&e.code)||'error'));});
+  try{await Promise.race([run,new Promise((_,no)=>{timer=setTimeout(()=>{dead=true;no(late());},PK_PUB_TX_MS);})]);}
+  catch(e){if(!e||e.code!=='permission-denied')throw e;ok=false;}
+  finally{clearTimeout(timer);}
+  if(g)keep(g);
+  return ok;}
+/* the booking is changed already: close its link now if this phone can, and leave it to the server if not */
+function pkLinkEnd(tok,keep){
+  if(appMode()!=='real'||(typeof navigator!=='undefined'&&navigator.onLine===false))return;
+  pkLinkClose(tok,keep).catch(e=>logEvent('pkLinkEnd',String((e&&e.code)||(e&&e.message)||'error')));}
+/* the booking stays, with no link: what the crew answered stays on it, and a question on a closed link has nowhere to be answered */
+function pkLinkClear(p,b){updateBooking(p,b.id,{pkToken:'',pkSent:0,pkQOpen:0});_pkListenAll();}
+let _pkOffGoing=false;
+function bkLinkOff(pid,bid){const W=HO_LINK_WORDS;
+  openConfirm({title:W.askOff,body:esc(W.askOffBody),okLabel:W.askOffGo,onConfirm:()=>bkLinkOffGo(pid,bid)});}
+async function bkLinkOffGo(pid,bid){const W=HO_LINK_WORDS;
+  const at=()=>{const p=state.projects.find(x=>String(x.id)===String(pid));return [p,p&&(p.bookings||[]).find(x=>String(x.id)===String(bid))];};
+  const tok=(at()[1]||{}).pkToken;if(!tok||_pkOffGoing)return false;
+  _pkOffGoing=true;
+  try{
+    if(appMode()==='real'){
+      if(typeof navigator!=='undefined'&&navigator.onLine===false)throw Object.assign(new Error('offline'),{code:'unavailable'});
+      await pkLinkClose(tok,g=>{const [p,b]=at();if(b&&b.pkToken===tok)_pkStamp(p,b,g);});}
+    const [p,b]=at();   /* a pull may have swapped them meanwhile */
+    if(b&&b.pkToken===tok){pkLinkClear(p,b);logEvent('packetLinkOff',specLabel(b.trade)+' \u00b7 '+(p.street||p.name||''));
+      if(_bkEdit&&String(_bkEdit.bid)===String(bid))bkRenderGuestRow(p,b);}
+    toast(W.isOff);renderToday();return true;
+  }catch(e){logEvent('pkLinkOff',String((e&&e.code)||(e&&e.message)||'error'));toast(W.notOff);return false;}
+  finally{_pkOffGoing=false;}}
 function openGuestPreview(snap){window.__packetFixture=snap;renderGuestPacket('preview');}
 let _gpSnap=null,_gpToken=null,_gpCalCursor=null,_bkCalCursor=null;
 let _gpUnsub=null,_gpTick=null,_gpPendingRemote=null;
@@ -20789,7 +20973,7 @@ function _gpRender(){
   const sc=document.getElementById('guestScrim');
   if(sc)sc.classList.toggle('on-preview',!!preview);
   const r=pkRespOf(g.resp)||{};
-  const dates=fmtWin({start:r.start||g.start,end:r.end||g.end});
+  const own=r.status==='confirmed'&&r.start,dates=fmtWin({start:own?r.start:g.start,end:own?r.end:g.end});   /* the days on the schedule; the ones they asked for are named below */
   let h='';
   h+='<div class="gp-brand wordmark"><span class="dot"></span>SitePlumb</div>';
   if(g.stale){
@@ -20815,7 +20999,7 @@ function _gpRender(){
     if(gb.tradeoffs)h+=_gpRow('Tradeoffs',esc(gb.tradeoffs),'','');
   }
   if(r.status==='confirmed'){
-    h+='<div class="ok"><b>Confirmed.</b> You said these dates work'+(r.t?(' \u00b7 '+new Date(r.t).toLocaleDateString()):'')+'.</div>';
+    h+='<div class="ok"><b>Confirmed.</b> You said these dates work'+(r.t?(' \u00b7 '+monDYText(r.t)):'')+'.</div>';
     h+='<button class="btn btn-primary btn-block" onclick="gpAddToCal()">Add to my calendar</button>';
     h+='<button class="btn btn-secondary btn-block" onclick="gpToggleChange()">Suggest different dates</button>';
     h+=_gpChgHTML(g);
@@ -20895,7 +21079,7 @@ function _gpRender(){
   h+='<div class="sec"><h2>Questions</h2></div>';
   const qs=g.q||[];
   h+=qs.length?qs.map(function(x){
-    return '<div class="row"><div class="row-main"><div class="row-title">'+esc(x.text)+'</div><div class="row-sub">'+esc(new Date(x.t).toLocaleDateString())+(x.a?(' \u00b7 '+esc(g.builder)+': '+esc(x.a)):' \u00b7 Sent \u2014 '+esc(g.builder)+' will get back to you.')+'</div></div></div>';
+    return '<div class="row"><div class="row-main"><div class="row-title">'+esc(x.text)+'</div><div class="row-sub">'+esc(monDYText(x.t))+(x.a?(' \u00b7 '+esc(g.builder)+': '+esc(x.a)):' \u00b7 Sent \u2014 '+esc(g.builder)+' will get back to you.')+'</div></div></div>';
   }).join(''):'<div class="sub">Nothing asked yet.</div>';
   h+='<button class="btn btn-quiet btn-block" onclick="gpToggleAsk()">Ask a question</button>';
   h+='<div class="gp-chg" id="gpAsk"><div class="field"><label>Your question</label><textarea id="gpQText" rows="2" placeholder="e.g. Is the water heater gas or electric?"></textarea></div><button class="btn btn-secondary btn-block" onclick="gpSendQuestion()">Send to '+esc(g.builder)+'</button></div>';
@@ -21058,7 +21242,7 @@ function _gpWriteResp(resp){
   }
   _gpRender();
 }
-function gpConfirm(){_gpWriteResp({status:'confirmed',t:Date.now()});}
+function gpConfirm(){const g=_gpSnap||{};_gpWriteResp({status:'confirmed',t:Date.now(),start:pkMs(g.start)||0,end:pkMs(g.end)||pkMs(g.start)||0});}
 function _guestWorkOf(g){
   const w=(g&&g.work)||{};
   if(!g||!g.specAt||!w.fp||String(w.fp)!==String(g.specAt))return {};
@@ -21086,9 +21270,12 @@ function _gpWriteWork(part,extra){
   _gpRender();
 }
 function gpAck(){_gpWriteWork('ack');}
+/* the rules take 300 letters. The same words as app/p.html: said, never cut, and the box keeps what was typed */
+function gpTooLong(v){if(v.length<=300)return false;toast('That is '+v.length+' letters. Keep it to 300.');return true;}
 function gpRecordInstall(){
-  const note=((document.getElementById('gpWorkNote')||{}).value||'').trim().slice(0,300);
+  const note=((document.getElementById('gpWorkNote')||{}).value||'').trim();
   if(!note){toast('Add a note');return;}
+  if(gpTooLong(note))return;
   _gpWriteWork('installed',{note:note});
 }
 function gpToggleAsk(){const e=document.getElementById('gpAsk');if(e)e.classList.toggle('show');}
@@ -21097,8 +21284,9 @@ function gpTogglePrefs(){const e=document.getElementById('gpPrefs');if(!e)return
   try{const sel=document.getElementById('gpPrefCal');if(sel)sel.value=_gpCalPref();}catch(err){}
   e.classList.toggle('show');}
 function gpSendQuestion(){
-  const txt=(document.getElementById('gpQText').value||'').trim().slice(0,300);
+  const txt=(document.getElementById('gpQText').value||'').trim();
   if(!txt){toast('Type the question');return;}
+  if(gpTooLong(txt))return;
   const prev=_gpSnap.q||[];
   _gpSnap.q=prev.concat([{text:txt,t:Date.now()}]);
   if(_gpToken&&_gpToken!=='preview'){
@@ -21111,8 +21299,9 @@ function gpSendChange(){
   const sv=(document.getElementById('gpStart')||{}).value,ev=(document.getElementById('gpEnd')||{}).value;
   const st=sv?Date.parse(sv+'T12:00:00'):null;
   const en=ev?Date.parse(ev+'T12:00:00'):st;
-  const note=((document.getElementById('gpNote')||{}).value||'').slice(0,300);
+  const note=((document.getElementById('gpNote')||{}).value||'').trim();
   if(!st){toast('Pick a start date');return;}
+  if(gpTooLong(note))return;
   _gpWriteResp({status:'change',start:st,end:en||st,note:note,t:Date.now()});
 }
 function gpIcs(g){
@@ -21177,20 +21366,20 @@ function _bkBriefHTML(p,b){
   }
   const dbl=conflictsNow().filter(function(c){return c.kind==='double'&&(c.bs||[]).some(function(x){return String(x.id)===String(b.id);});})[0];
   if(show('double')&&dbl){
-    const nm=String(dbl.name||b.subName||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-    return box('Double-booked',_dblWhere(dbl)+'. Overlap '+fmtDue(dbl.day)+'. Move this booking or add a crew.','See their schedule',"openCalCrew('"+nm+"',"+Number(dbl.day||b.start)+")",true);
+    return box('Double-booked',_dblWhere(dbl)+'. Overlap '+fmtDue(dbl.day)+'. Move this booking or add a crew.','See their schedule',"openCalCrew("+jsId(dbl.name||b.subName)+","+Number(dbl.day||b.start)+")",true);
   }
   const also=_alsoOnDay(Object.assign({p:p},b), b.start);
   if(also) return also;
   return '';
 }
 function _bkGuestStatusHTML(p,b,g){
-  const r=pkRespOf((g&&g.resp)||(b&&b.pkResp));
+  const r=b&&g?pkAnswerOn(b,g).pkResp:pkRespOf((g&&g.resp)||(b&&b.pkResp));
   const sent=b&&b.pkSent;
   if(g===false)return 'Link sent \u00b7 expired or replaced';
-  if(!r)return 'Link sent '+(sent?new Date(sent).toLocaleDateString():'')+' \u00b7 waiting for a reply';
+  /* no answer yet, or the one it has was for other days */
+  if(!r||(r.status==='confirmed'&&!pkYes(b||{},r,g)))return b&&b.pkToken?'Link sent '+(sent?monDYText(sent):'')+' \u00b7 waiting for a reply':'';   /* '': the link is off */
   if(r.status==='confirmed')
-    return '<b class="c-sage">Confirmed'+(g&&g.sub?(' by '+esc(g.sub)):'')+'</b>'+(r.t?(' \u00b7 '+new Date(r.t).toLocaleDateString()):'');
+    return '<b class="c-sage">Confirmed'+(g&&g.sub?(' by '+esc(g.sub)):'')+'</b>'+(r.t?(' \u00b7 '+monDYText(r.t)):'');
   if(r.status==='change')
     return '<div class="mb-3 pt-3 px-3 pb-3 r u-m43">'
       +'<div class="gp-sub mt-0 ml-0 mr-0 mb-1">This crew asked</div>'
@@ -21200,14 +21389,15 @@ function _bkGuestStatusHTML(p,b,g){
       +'<div class="gp-sub mt-3 ml-0 mr-0 mb-1">On the schedule</div>'
       +'<div class="fw-6">'+esc(fmtWin({start:b.start,end:b.end||b.start}))+'</div>'
       +'</div>';
-  return 'Link sent '+(sent?new Date(sent).toLocaleDateString():'')+' \u00b7 waiting for a reply';
+  return 'Link sent '+(sent?monDYText(sent):'')+' \u00b7 waiting for a reply';
 }
 function bkRenderSendLink(p,b){
   const el=document.getElementById('bkSendLink');if(!el)return;
   if(!p||!b){el.innerHTML='';return;}
   if(_bkLead==='wait'){el.innerHTML='';return;}
   el.innerHTML='<button class="add-sub-btn btn btn-secondary" onclick="sendGuestPacket(\''+String(p.id)+'\',\''+String(b.id)+'\')">'
-    +(appMode()==='real'?'Text the crew link\u2026':'Preview the crew link\u2026')+'</button>';
+    +(appMode()==='real'?'Text the crew link\u2026':'Preview the crew link\u2026')+'</button>'
+    +(b.pkToken?'<button type="button" class="btn btn-quiet btn-block" id="bkLinkOff" onclick="bkLinkOff(\''+String(p.id)+'\',\''+String(b.id)+'\')">Turn off link</button>':'');
 }
 function bkRenderGuestRow(p,b){
   const el=document.getElementById('bkGuest');if(!el)return;
@@ -21232,7 +21422,7 @@ function bkRenderGuestRow(p,b){
 /* #689: the dates a crew asked for come first on the sheet; every other reply stays under the booking. */
 function bkPaintStatus(p,b,g){
   const st=document.getElementById('bkGuestStatus'),ask=document.getElementById('bkAsk');
-  const r=b?pkRespOf((g&&g.resp)||b.pkResp):null,first=g!==false&&!!(r&&r.status==='change'&&r.start);
+  const r=b?(g?pkAnswerOn(b,g).pkResp:pkRespOf(b.pkResp)):null,first=g!==false&&!!(r&&r.status==='change'&&r.start);
   const h=b?_bkGuestStatusHTML(p,b,g):'';
   if(ask)ask.innerHTML=first?h:'';
   if(st)st.innerHTML=(first?'':h)+(b&&g?_bkQHTML(p,b,g):'');
@@ -21246,7 +21436,7 @@ function _bkQHTML(p,b,g){
   const qs=(g&&g.q)||[];if(!qs.length)return '';
   let h='<div class="mt-2">';
   qs.forEach(function(x,i){
-    h+='<div class="pkt-sel mt-1"><div class="ps-h"><b>'+esc(x.text)+'</b><span class="ps-c">'+esc(g.sub)+' \u00b7 '+new Date(x.t).toLocaleDateString()+'</span></div>';
+    h+='<div class="pkt-sel mt-1"><div class="ps-h"><b>'+esc(x.text)+'</b><span class="ps-c">'+esc(g.sub)+' \u00b7 '+monDYText(x.t)+'</span></div>';
     const wait=pkAnsOf(b,x),said=wait?wait.v:x.a;
     if(said)h+='<div class="spec-ro"><div class="sro"><span class="k">You</span><span class="v">'+esc(said)+'</span></div></div>';
     if(wait)h+='<div class="gp-sub mt-1 ml-0 mr-0 mb-0" role="status">'+esc(pkAnsSays(wait))+'</div><div class="d-flex gap-2 mt-1"><button class="add-sub-btn m-0 btn btn-secondary" onclick="bkAnswerQ(\''+String(p.id)+'\',\''+String(b.id)+'\','+i+')">Try again</button></div>';
@@ -21413,21 +21603,72 @@ function pkMs(v){const n=typeof v==='number'||typeof v==='string'?Number(v):0;re
 function pkRespOf(r){return r&&typeof r==='object'?{status:r.status,start:pkMs(r.start),end:pkMs(r.end),note:typeof r.note==='string'?r.note:'',t:pkMs(r.t)||0}:null;}
 /* one line per question, in the order they came: an answer finds its question by its place */
 function pkQsOf(q){const s=v=>typeof v==='string'?v:'';return (Array.isArray(q)?q:[]).map(function(x){x=x||{};return {text:s(x.text),t:pkMs(x.t)||0,a:s(x.a)};});}
+/* ── A crew's answer belongs to the days it was given for (full test, Jan 1) ──
+   b.status is the one place that says Confirmed: the Schedule, the homeowner's copy and the look-only link read it. An answer on
+   a crew link lands on it here, and only for the days the booking still has. New days need a new answer: bkNewDays takes the old
+   one off the booking and keeps its time (pkPast), so the same answer, still on a link nobody has brought up to date yet, is
+   never read again. */
+function bkSameDays(b,start,end){return dayStart(b.start)===dayStart(start)&&dayStart(b.end||b.start)===dayStart(end||start);}
+/* does answer r say yes to the days booking b has now? An answer with no days of its own (given before 2.783.0) was for the days
+   on its link, unless those moved after it */
+function pkYes(b,r,g){if(!r||r.status!=='confirmed')return false;
+  if(r.start)return bkSameDays(b,r.start,r.end);
+  if(g&&(Number(g.lastChangeT)||0)>r.t&&/Dates changed/.test(String(g.lastChange||'')))return false;
+  return !g||!g.start||bkSameDays(b,g.start,g.end);}
+/* what link g says about booking b, in the fields the booking keeps */
+function pkAnswerOn(b,g){
+  /* #461: pkKeep: this link replaced one that had run out, and starts with no answers of its own; the booking keeps the ones it had */
+  const kept=!!b.pkKeep&&b.pkKeep===b.pkToken,own=pkRespOf(b.pkResp);
+  let r=pkRespOf((g&&g.resp)||(kept?b.pkResp:null));
+  if(r&&b.pkPast&&r.t===b.pkPast)r=own;
+  const qs=pkQsOf((kept&&!((g&&g.q)||[]).length)?b.pkQs:(g&&g.q)),out={pkResp:r,pkQOpen:b.pkToken?qs.filter(x=>!x.a).length:0,pkQs:qs};   /* a link that is off: there is nowhere to answer */
+  /* a No said in the app after that yes stays; a booking still waiting, or one that hears the yes now, is confirmed */
+  const st=bkStatus(b);
+  if(st!=='confirmed'&&pkYes(b,r,g)&&(st==='pending'||!own||own.status!=='confirmed'||own.t!==r.t))out.status='confirmed';
+  return out;}
+/* The same, where the link itself cannot be read just now: from what a phone last read of it (said). It may be off or have ended, and
+   that phone may be the only one that heard the crew. Never an older look over a newer answer; null: nothing to add */
+function pkAnswerHeard(b,said){const at=x=>(pkRespOf(x)||{}).t||0;
+  return at(said.resp)>=at(b.pkResp)&&(said.q||[]).length>=(b.pkQs||[]).length?pkAnswerOn(b,said):null;}
+function pkSaidOn(b){return {resp:b.pkResp||null,q:b.pkQs||[],start:b.start,end:b.end};}
+/* the builder gives the booking other days: what goes with them. pkAsk: when the crew was asked about these */
+function bkNewDays(b,patch){const r=pkRespOf(b.pkResp);
+  return Object.assign({},patch,b.pkToken?{pkAsk:Date.now()}:{},b.pkResp?{pkResp:null}:{},r&&r.t?{pkPast:r.t}:{});}
+/* The builder took the days the crew asked for: their link says so too. Only over the answer the builder said yes to (at), so a
+   newer one is never lost; read and written in one go, so nothing waits in the phone and lands late. With no signal it goes
+   the next time a builder phone hears the link (_pkStamp). */
+const _pkYesBusy={};
+function pkSayYes(tok,at,resp){
+  const db=_pkDb();if(appMode()!=='real'||!db||typeof db.runTransaction!=='function'||!tok||Date.now()-(_pkYesBusy[tok]||0)<15000)return;
+  _pkYesBusy[tok]=Date.now();const ref=db.collection('packets').doc(String(tok));
+  db.runTransaction(async function(tx){const d=await tx.get(ref),had=d&&d.exists?pkRespOf(d.data().resp):null;
+    if(had&&had.t===at)tx.update(ref,{resp:{status:resp.status,start:resp.start,end:resp.end,t:resp.t}});})
+    .catch(function(e){if(!e||e.code!=='permission-denied')console.warn('crew link: the yes goes later',e);}).then(function(){delete _pkYesBusy[tok];});}
+/* Another phone changed this house's bookings. Only the phone that made a link can write on it, so new days a teammate gave go up
+   from here, without waiting for something to be saved on this phone. */
+function bkHeard(p){const me=Sync._me();
+  if(siteRoleFor(p)==='builder')(p.bookings||[]).forEach(b=>{const g=b.pkToken&&_pkSrv[_pkKey(p,b)];if(g&&me&&g.createdBy===me&&pkDatesMoved(b,g))_pkPushLive(p,b,null);});
+  bkRepaint(p,_bkEdit&&(p.bookings||[]).find(b=>String(b.id)===String(_bkEdit.bid)));}
+/* a booking changed under an open screen: its line on the open booking, the month and the day sheet say what it says now.
+   What the builder is typing is never touched, and a finger held down on a day keeps its day. */
+function bkRepaint(p,b){
+  const on=id=>{const e=document.getElementById(id);return !!e&&e.classList.contains('show');};
+  try{if(b&&_bkEdit&&String(_bkEdit.bid)===String(b.id)&&on('bkScrim'))bkPaintStatus(p,b,_pkSrv[_pkKey(p,b)]||null);
+    if(on('calview')&&!_calPressT)renderCal();
+    if(on('dayScrim'))renderDay();}
+  catch(e){trapError('caught',e&&e.message,'bkRepaint');}}
 function _pkStamp(p,b,g){
   if(siteRoleFor(p)!=='builder')return false;   /* only a builder's phone keeps the booking; the others get it from there */
   let changed=false;   /* F4 (#560): true when this answer changed the booking, so a caller redraws only then */
   try{punchCopyDone(p,b,g);}catch(e){trapError('caught',e&&e.message,'punchCopyDone');}
   try{
-    /* #461: pkKeep: this link replaced one that had run out, and starts with no answers of its own; the booking keeps the ones it had */
-    const kept=!!b.pkKeep&&b.pkKeep===b.pkToken;
-    const r=pkRespOf((g&&g.resp)||(kept?b.pkResp:null));
-    const qs=pkQsOf((kept&&!((g&&g.q)||[]).length)?b.pkQs:(g&&g.q));
-    const qOpen=qs.filter(x=>!x.a).length;
+    const ans=pkAnswerOn(b,g),r=ans.pkResp,qs=ans.pkQs,qOpen=ans.pkQOpen;
     const prevResp=pkRespOf(b.pkResp);
+    if(b.pkPast&&prevResp&&prevResp.status==='confirmed'&&(pkRespOf(g&&g.resp)||{}).t===b.pkPast)pkSayYes(b.pkToken,b.pkPast,prevResp);
     const prevQs=b.pkQs||[];
     const cur=JSON.stringify([prevResp,b.pkQOpen||0,pkQsOf(prevQs)]);
     const next=JSON.stringify([r,qOpen,qs]);
-    if(cur!==next){
+    if(cur!==next||ans.status){
       changed=true;
       try{
         if((state.session||{}).role==='builder'&&typeof Notify!=='undefined'){
@@ -21442,7 +21683,7 @@ function _pkStamp(p,b,g){
           }
         }
       }catch(e){}
-      updateBooking(p,b.id,{pkResp:r,pkQOpen:qOpen,pkQs:qs,pkStamp:Date.now()});try{renderOvCards();}catch(e){}
+      updateBooking(p,b.id,Object.assign(ans,{pkStamp:Date.now()}));try{renderOvCards();}catch(e){}bkRepaint(p,b);
     }
     else _pkSeen[String(b.id)]=Date.now();   /* 2.557.0: nothing changed: remember the look on this phone only. It used to write pkStamp into the booking at every app open (a booking save per packet, and a bookingEdited line each time) */
     const tw=(g&&g.work)||null;
@@ -21450,7 +21691,7 @@ function _pkStamp(p,b,g){
       const houseFp=tradeSpecFingerprint(p,b.trade);
       const pubFp=String(g.specAt||'');
       const workFp=String(tw.fp||'');
-      if(workFp&&pubFp&&tradeSpecFpEqual(workFp,pubFp)&&tradeSpecFpEqual(workFp,houseFp)&&packetSignedBoth(p,b.trade)&&!packetIsStale(p,b.trade)){
+      if(workFp&&pubFp&&pkFp(workFp)===pkFp(pubFp)&&pkFp(workFp)===pkFp(houseFp)&&packetSignedBoth(p,b.trade)&&!packetIsStale(p,b.trade)){
         p.packetWork=p.packetWork||{};
         const rec=Object.assign({},packetWork(p,b.trade),{fp:houseFp});
         if(tw.ack&&!rec.ack)rec.ack=tw.ack;
@@ -21547,6 +21788,12 @@ function pkCatchUp(){if(!_pkPubWait)return;_pkPubWait=false;pkPublishSoon();}
 function _pkCanon(x){return Array.isArray(x)?x.map(_pkCanon):(x&&typeof x==='object')?Object.keys(x).sort().reduce(function(o,k){if(x[k]!==undefined)o[k]=_pkCanon(x[k]);return o;},{}):x;}
 function pkViewOf(x){x=x||{};return JSON.stringify(_pkCanon({docs:x.docs||[],specs:x.specs||[],ctx:x.ctx||{},note:String(x.note||''),
   start:x.start==null?null:x.start,end:x.end==null?null:x.end,site:String(x.site||''),signed:!!x.signed,stale:!!x.stale,brief:x.brief||null,specAt:String(x.specAt||'')}));}
+/* the link's days move: what becomes of the answer on it. undefined: it stays. The days the builder took from the crew carry that
+   yes; a request the house has not read yet waits for the builder; any other answer was for the old days, so the crew is asked again. */
+function pkRespMoved(b,fresh,g){const had=pkRespOf(g&&g.resp),own=pkRespOf(b&&b.pkResp);
+  if(!had||!pkDatesMoved(fresh,g))return undefined;
+  if(own&&own.status==='confirmed'&&own.start&&bkSameDays(b,own.start,own.end))return own.t===had.t?undefined:{status:own.status,start:own.start,end:own.end,t:own.t};
+  return had.status==='change'&&had.t!==b.pkPast?undefined:null;}
 function pkDatesMoved(fresh,g){const n=v=>v==null?null:Number(v);return n(fresh.start)!==n(g&&g.start)||n(fresh.end)!==n(g&&g.end);}
 /* #461: a standing link nobody has changed for a month is kept open */
 function pkRenewDue(fresh,g){return !!g&&g.expires!=null&&Number(fresh.expires)-(Number(g.expires)||0)>30*864e5;}
@@ -21585,6 +21832,7 @@ function pkPublishOne(p,b,g,offer){
     if(!pkLinkNeeds(n.fresh,sv))return {sig:n.sig,g:sv};
     const patch=n.patch;
     if(!(pkDatesMoved(n.fresh,sv)||pkRenewDue(n.fresh,sv)||pkEndsSooner(n.fresh,sv)))delete patch.expires;   /* the end stays as it is unless the dates moved, a standing link is due, or it ends sooner */
+    const ans=pkRespMoved(bb,n.fresh,sv);if(ans!==undefined)patch.resp=ans;
     const what=pkDiffWhat(sv,n.fresh);
     if(what){const now=Date.now();patch.lastChange=what;patch.lastChangeT=now;patch.changes=[{what:what,t:now}];}
     tx.update(ref,patch);
@@ -22046,7 +22294,8 @@ function bkAcceptChange(pid,bid,start,end){
   const was=cur?fmtWin({start:cur.start,end:cur.end||cur.start}):'';
   const ns=dayStart(start),ne=dayStart(end||start);
   const now=fmtWin({start:ns,end:ne});
-  updateBooking(p,bid,{start:ns,end:ne,status:'confirmed',pkResp:{status:'confirmed',start:ns,end:ne,t:Date.now()}});
+  const asked=pkRespOf(cur&&cur.pkResp),yes={status:'confirmed',start:ns,end:ne,t:Math.max(Date.now(),((asked||{}).t||0)+1)};
+  updateBooking(p,bid,Object.assign(cur?bkNewDays(cur):{},{start:ns,end:ne,status:'confirmed',pkResp:yes}));
   try{
     const sEl=document.getElementById('bkStart'),eEl=document.getElementById('bkEnd');
     const iso=ts=>{const d=new Date(ts);const p2=v=>String(v).padStart(2,'0');return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());};
@@ -22054,9 +22303,7 @@ function bkAcceptChange(pid,bid,start,end){
     try{bkSyncRangeLabel();}catch(err){}
   }catch(e){}
   const b=(p.bookings||[]).find(x=>String(x.id)===String(bid));
-  if(b&&b.pkToken&&appMode()==='real'&&_pkDb()){
-    try{_pkDb().collection('packets').doc(String(b.pkToken)).update({resp:{status:'confirmed',start:ns,end:ne,t:Date.now()}}).catch(function(){});}catch(e){}
-  }
+  if(b&&b.pkToken&&asked)pkSayYes(b.pkToken,asked.t,yes);
   toast('Confirmed '+now+' for '+(b&&b.subName?b.subName:'the crew')+' at '+(p.street||p.name||'the site'));
   try{pkLogAdd({kind:'dates',who:(b&&b.subName)||'Crew',pid:p.id,site:p.street||p.name||'',detail:(was&&was!==now)?(was+' \u2192 '+now):now});}catch(e){}
   try{renderCal();}catch(e){}
@@ -22133,7 +22380,7 @@ function renderDecisions(){
   if(awaiting.length)h+='<div class="sec"><h2>Waiting for the homeowner to approve</h2></div>'+awaiting.map(s=>`
     <div class="sel-row"><div class="si" onclick="openEditSel(${s.id})"><div class="it">${esc(s.item||'(unspecified)')}</div>
       <div class="ct">${esc(s.cat||'Other')}${s.room?' \u00b7 '+esc(s.room):''}</div></div><span class="approve-ro off">Waiting</span></div>`).join('');
-  if(pendingCats.length)h+='<div class="sec"><h2>Selections not yet made</h2></div>'+pendingCats.map(c=>`<div class="sel-empty-row" onclick="openAddSel('${String(c).replace(/'/g,"\\'")}')"><span>${esc(c)}</span><span class="addlink">\uff0b Choose</span></div>`).join('');
+  if(pendingCats.length)h+='<div class="sec"><h2>Selections not yet made</h2></div>'+pendingCats.map(c=>`<div class="sel-empty-row" onclick="openAddSel(${jsId(c)})"><span>${esc(c)}</span><span class="addlink">\uff0b Choose</span></div>`).join('');
   el.innerHTML=h||'<div class="empty">Nothing waiting \u2014 this house’s caught up.</div>';}
 function filterIssues(f,el){issueFilter=f;renderIssues();}
 /* ── #456 Punch list PR 1 of 3 (app only). The item keeps status open or done and gains optional fields: doneWhen, photos
@@ -22342,7 +22589,7 @@ function punchThumbs(it,ids,label){if(!ids.length)return '';let wait=0;
   const h=ids.map(x=>{const u=photoURLs[x];if(!u){wait++;return '';}
     return '<button type="button" class="pl-thumb" aria-label="'+esc(label)+'" onclick="openPunchPhoto('+jsId(x)+','+jsId(it.cap||'')+')"><img src="'+esc(String(u))+'" alt=""></button>';}).join('');
   if(wait&&appMode()==='real')scheduleBackfill();
-  return '<div class="pl-photos"><span class="pl-ttl">'+esc(label)+'</span>'+h+(wait?'<span class="fld-hint">'+(wait===1?'1 photo':wait+' photos')+' on the way</span>':'')+'</div>';}
+  return '<div class="pl-photos"><span class="pl-ttl">'+esc(label)+'</span>'+h+(wait?'<span class="fld-hint">'+photoWay(wait)+'</span>':'')+'</div>';}
 function openPunchPhoto(id,cap){const u=photoURLs[id];if(u)openMediaView(u,cap,'');}
 /* The calm words a homeowner sees. A sent-back or waiting item reads In progress; nothing else about the rework leaves the builder's side. */
 function hoItemStatus(it){if(!it)return '';if(it.calm)return String(it.calm);if(it.status==='done')return 'Done';return punchStateOf(it)?'In progress':'Open';}
@@ -23255,6 +23502,7 @@ function _lbBind(){
 function openMediaView(src,cap,meta,kind){
   const box=document.getElementById('lightbox');if(!box)return;
   _lbBind();
+  _lbWait=null;
   const img=document.getElementById('lbImg'),vid=document.getElementById('lbVid');
   const isVid=kind==='video'||/\.(mp4|mov|m4v|webm)(\?|$)/i.test(String(src||''));
   _lb.isVideo=!!(src&&isVid);
@@ -23269,8 +23517,11 @@ function openMediaView(src,cap,meta,kind){
   _lbReset();
   box.classList.add('show');}
 function openLightbox(id){const it=(P().items||[]).find(x=>x.id===id);if(!it)return;
-  openMediaView(photoSrc(it),it.cap,areaText(it.area)+' · '+timeAgo(it.t));}
+  const p=P(),u=photoSrc(it),wait=!u&&!!it.photoId&&photoComes(p);
+  openMediaView(u,it.cap,(wait?photoWay(1)+' · ':'')+areaText(it.area)+' · '+timeAgo(it.t));
+  if(wait){_lbWait=[p,it];photoPull();}}
 function closeLightbox(){
+  _lbWait=null;
   const box=document.getElementById('lightbox');if(box)box.classList.remove('show');
   try{const v=document.getElementById('lbVid');if(v){v.pause();}}catch(e){}
   _lbReset();}
@@ -23333,14 +23584,31 @@ function renderRecThumb(){
   const pid=_recPendingPhotoId;
   const src=pid?(photoURLs[pid]||(it&&it.photoId===pid&&photoSrc(it))||null):null;
   const cam='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4l1.5 2.5h3a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2h3L9.5 4z"/><circle cx="12" cy="13" r="3.4"/></svg>';
-  if(src)thumb.innerHTML='<button type="button" class="rec-photo has-img" onclick="recViewPhoto()"><img src="'+esc(String(src))+'" alt=""></button><button type="button" class="rec-photo-add" onclick="recPickPhoto()">Replace photo</button>';
-  else thumb.innerHTML='<button type="button" class="rec-photo" onclick="recPickPhoto()">'+cam+' Add a photo</button>';
+  const swap='<button type="button" class="rec-photo-add" onclick="recPickPhoto()">Replace photo</button>';
+  let h;
+  if(src)h='<button type="button" class="rec-photo has-img" onclick="recViewPhoto()"><img src="'+esc(String(src))+'" alt=""></button>'+swap;
+  /* P6-039: the note has a photo that is not on this phone yet. It says so, and has no button that would put another in its place. */
+  else if(pid&&it&&(photoComes(P())||!_photoNone[pid]))h='<div class="rec-photo is-wait" role="status">'+cam+' '+photoWay(1)+'</div>'+(photoMissing(P(),it,pid)?swap:'');
+  else h='<button type="button" class="rec-photo" onclick="recPickPhoto()">'+cam+' Add a photo</button>';
+  if(thumb._was!==h){thumb.innerHTML=h;thumb._was=h;}   /* drawn again only when it changed: it is looked at every few seconds while a photo is on the way */
 }
+/* the picture is taller than the words it takes the place of: somebody typing below it stays where they are */
+function recPhotoLanded(id){if(editingRecId==null||_recPendingPhotoId!==id)return;
+  const a=document.activeElement,body=a&&a.closest&&a.closest('#recScrim .sheet-body'),y=body?a.getBoundingClientRect().top:0;
+  renderRecThumb();if(body&&a.isConnected)body.scrollTop+=a.getBoundingClientRect().top-y;}
+/* A photo takes a moment to read. _recAt is this opening of the sheet: a photo that is ready after the sheet closed never lands on the
+   note opened next, in place of that note's own photo. _recReading: Save waits for it (saveRecord); false when it could not be read. */
+let _recAt=0,_recReading=null;
 async function onRecPhoto(e){
   const f=e.target.files&&e.target.files[0];if(!f)return;
+  const at=_recAt;
   toast('Saving photo\u2026');
-  try{const id=await processPhoto(f);_recPendingPhotoId=id;renderRecThumb();toast('Photo added \u2014 Save to keep it');}
-  catch(err){toast('Could not read that photo');}
+  const job=_recReading=processPhoto(f).then(function(id){
+    if(_recReading===job)_recReading=null;
+    if(at!==_recAt){CloudFiles.forget(id);return false;}
+    _recPendingPhotoId=id;renderRecThumb();toast('Photo added \u2014 Save to keep it');return true;
+  },function(){if(_recReading===job)_recReading=null;toast('Could not read that photo');return false;});
+  await job;
 }
 function fillRecForm(s){
   document.getElementById('recNote').value=(s.cap==='(no note)'||!s.cap)?'':crewText(s.cap);
@@ -23350,7 +23618,7 @@ function fillRecForm(s){
   document.querySelectorAll('#recStatusSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.s===seg);});
   document.getElementById('recShare').classList.toggle('on',!!s.share);
   _recPendingPhotoId=s.photoId||null;
-  renderRecThumb();
+  renderRecThumb();photoPull();
   requestAnimationFrame(function(){growNote(document.getElementById('recNote'));});
 }
 function loadRecVersion(i){
@@ -23362,7 +23630,7 @@ function loadRecVersion(i){
   paintRecHist(it);
   toast('This is how it looked then. Save to put it back.');
 }
-function openRecord(id){saveScroll('site');const it=P().items.find(x=>x.id===id);if(!it)return;editingRecId=id;
+function openRecord(id){saveScroll('site');const it=P().items.find(x=>x.id===id);if(!it)return;editingRecId=id;_recAt++;_recReading=null;
   _recChipOpen={};_recHistOn=null;
   document.getElementById('recTitle').textContent=it.issue?'Edit item':'Edit entry';
   fillRecForm(it);
@@ -23371,7 +23639,7 @@ function openRecord(id){saveScroll('site');const it=P().items.find(x=>x.id===id)
   const f=document.getElementById('recPhotoFile');if(f)f.value='';
   _recWas={form:recFormRead(),rec:recRecRead(it)};
   document.getElementById('recScrim').classList.add('show');crewNoteCheck('recNote');}
-function closeRecord(){document.getElementById('recScrim').classList.remove('show');editingRecId=null;_recPendingPhotoId=null;_recHistOn=null;_recChipOpen={};
+function closeRecord(){document.getElementById('recScrim').classList.remove('show');editingRecId=null;_recAt++;_recReading=null;_recPendingPhotoId=null;_recHistOn=null;_recChipOpen={};
   if(navPacketStillOpen()){try{refreshPacket();}catch(e){}}
   if(document.body.classList.contains('on-house-desk')){try{renderIssues();}catch(e){}}
   else{try{houseMaybeResume();}catch(e){}}
@@ -23382,10 +23650,13 @@ function recFormRead(){return {cap:document.getElementById('recNote').value.trim
   crew:document.getElementById('recCrew').value,seg:(document.querySelector('#recStatusSeg button.on')||{dataset:{s:'none'}}).dataset.s,share:document.getElementById('recShare').classList.contains('on'),photo:_recPendingPhotoId||''};}
 function recRecRead(it){return {cap:it.cap||'',area:it.area||'Whole House',crew:it.crew||'',seg:!it.issue?'none':it.status==='done'?'done':'open',share:!!it.share,photo:it.photoId||''};}
 function saveRecord(){if(editingRecId==null)return;const it=P().items.find(x=>x.id===editingRecId);if(!it)return;
+  if(_recReading){const at=_recAt;toast('Saving photo\u2026');_recReading.then(ok=>{if(ok&&at===_recAt)saveRecord();});return;}
   const now=recFormRead(),cur=recRecRead(it),mg=formMerge(_recWas,now,cur),V=Object.assign({},cur,mg.mine);
   const {area,crew,seg,share}=V;let cap=V.cap||'(no note)';
   if(cap===crewText(it.cap).trim())cap=it.cap;   /* untouched: the builder words stay */
-  const lost=mg.lost&&('cap' in mg.lost)&&mg.lost.cap?keepNote(P(),'items',mg.lost.cap):null;
+  /* somebody else put a photo on this note while it was open: theirs stays, and the one added here is kept beside it */
+  const lostCap=(mg.lost&&mg.lost.cap)||'',lostPh=(mg.lost&&mg.lost.photo&&recPhotoIds(it).indexOf(mg.lost.photo)<0)?mg.lost.photo:'';
+  const lost=lostCap||lostPh?keepNote(P(),'items',lostCap||it.cap||'(no note)'):null;if(lostPh)lost.photoId=lostPh;
   const before=itemSnap(it);
   const patch={cap,area,crew,share};
   const packet=crew&&crew!=='Site super';

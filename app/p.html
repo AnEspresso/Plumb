@@ -41,7 +41,7 @@ var SITEKEY="6Ld2CBEtAAAAAILz47udzE6taSP4lLYT0CDNnfHK";
 var TOKEN=(function(){try{return (new URLSearchParams(location.search||"").get("packet")||"").trim();}catch(e){return "";}})();
 function $(i){return document.getElementById(i);}
 var _ck=false,_shut="",ck=0,refused=0,_snap=null,_unsub=null,_cur=null,_tick=null,_pending=null,_fl=null,_esAsk=0;
-/* EN / ES: Spanish is in p-es.js, loaded only for ES (keeps this page under 50 KB). Builder-typed words never go through T. */
+/* Spanish is in p-es.js, loaded only for ES. Words the builder typed never go through T. */
 var GL=(function(){try{return localStorage.getItem("plumbGuestLang")==="es"?"es":"en";}catch(e){return "en";}})();
 function T(s){var d=window.GP_ES;return (GL==="es"&&d&&d[s])||s;}
 function BT(k,f,x){return '<button class="btn btn-'+k+' btn-block" onclick="'+f+'">'+T(x)+'</button>';}
@@ -61,7 +61,7 @@ function busy(){
   return !!ae&&["gpNote","gpQText","gpPrefCal","gpWorkNote"].indexOf(ae.id)>=0;
 }
 function sig(x){x=x||{};return JSON.stringify({resp:x.resp||null,q:x.q||[],docs:x.docs||[],specs:x.specs||[],note:x.note||"",start:x.start,end:x.end,ctx:x.ctx||null,lastChange:x.lastChange||"",signed:!!x.signed,stale:!!x.stale,work:x.work||null,brief:x.brief||null,specAt:x.specAt||"",done:x.punchDone||[]});}
-/* 2.533.0: offline copy of the last packet this phone loaded, under its token. Money keys are stripped before it is written. */
+/* the last packet this phone loaded, kept under its token, without money keys */
 var GP_OFFLINE_LINE="Offline copy · saved on this phone";
 var GP_SNAP_MAX=200000,_offline=false;
 function snapTok(){return TOKEN||String(window.__packetToken||"");}
@@ -112,7 +112,7 @@ function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":
 function toast(m){var t=$("toast");t.textContent=T(m);t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove("show");},2200);}
 /* 2.579.0 (Agency 12/7, row 10): "Dec 14, 2026" on every phone (same as monDYText in plumb.html). */
 function monDYText(ms){var d=new Date(ms);if(!isFinite(d.getTime()))return "";var m=T("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec").split(" ")[d.getMonth()];return GL==="es"?d.getDate()+" "+m+" "+d.getFullYear():m+" "+d.getDate()+", "+d.getFullYear();}
-/* the answer on packet g: its dates are numbers or null and its note is text (same as pkMs and pkRespOf in plumb.js) */
+/* the answer on g: dates are numbers or null, the note is text (pkRespOf in plumb.js) */
 function ms(v){var n=typeof v==="number"||typeof v==="string"?Number(v):0;return n&&isFinite(new Date(n).getTime())?n:null;}
 function respOf(g){var r=(g&&g.resp)||{};return {status:r.status,start:ms(r.start),end:ms(r.end),note:typeof r.note==="string"?r.note:"",t:ms(r.t)||0};}
 function iso(ts){var d=new Date(Number(ts)),p=function(v){return String(v).padStart(2,"0");};return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
@@ -131,8 +131,7 @@ function db(){
 /* No-signal words (P2-2): ONE place, so the copy owner can swap them. */
 var GP_NO_SIGNAL_LINE="Your answer didn’t go through. Check your signal, then tap Try again.";
 var GP_TRY_AGAIN="Try again";
-/* N7 (#438): an early signal line at 4 seconds while the load carries on. Not shown once the server answers, with a saved copy,
-   or with the lasting Try again line up. paint() and fail() take it down. */
+/* N7 (#438): a signal line at 4 seconds while the load carries on. Not with an answer, a saved copy or Try again up. */
 var GP_HINT_MS=4000,GP_HINT_LINE="This link needs a connection to open. Get a bar of signal.";
 var _hintT=null;
 function hintOff(){clearTimeout(_hintT);_hintT=null;var n=$("gpHint");if(n)n.remove();}
@@ -141,7 +140,7 @@ function hintSoon(){hintOff();_hintT=setTimeout(function(){
   var n=document.createElement("div");n.id="gpHint";n.setAttribute("role","status");n.style.cssText="margin-top:var(--s-3);text-align:center;color:var(--ink-2)";n.textContent=T(GP_HINT_LINE);
   (body.querySelector(".empty")||body).appendChild(n);
 },GP_HINT_MS);}
-/* Lasting no-signal line and a Try again that re-runs the action, until the retry succeeds (paint() replaces the body). */
+/* stays up, with Try again, until the retry works (paint() replaces the body) */
 function noSignal(retry){
   var body=$("body");if(!body)return;
   var box=$("gpNoSig");
@@ -162,7 +161,7 @@ function fail(msg,retry){
   if(retry&&window.__gpUrlPainted){noSignal(retry);return;}
   $("body").innerHTML='<div class="brand wordmark"><span class="dot"></span>SitePlumb'+pill()+'</div><div class="empty"><b>'+T("This crew link will not open")+'</b>'+T(msg)+'</div><button class="btn btn-primary btn-block" onclick="location.reload()">'+T("Try again")+'</button>';
 }
-/* A closed link: the whole page goes, and so does the copy on this phone, gate code included. Only the number to call is kept. */
+/* A closed link: the page and this phone's copy go, gate code included. Only the number to call stays. */
 function closed(msg){
   _shut=msg;hintOff();clearInterval(_tick);if(_unsub)_unsub();
   var c=kept("call",{}),g=_snap;
@@ -230,7 +229,7 @@ function paint(){
   if(_pending){_snap=_pending;_pending=null;_offline=false;snapSave(_snap);settle();}
   var g=_snap,body=$("body"),wn=($("gpWorkNote")||{}).value;
   if(!g){fail("This link has expired or was replaced. Reply to the text you got and your builder will send a fresh one.");return;}
-  var r=respOf(g),dates=fmtWin({start:r.start||g.start,end:r.end||g.end});
+  var r=respOf(g),dates=fmtWin(r.status==="confirmed"&&r.start?r:g);
   var h="";
   h+='<div class="brand wordmark"><span class="dot"></span>SitePlumb'+pill()+'</div>';
   if(g.stale){
@@ -258,7 +257,7 @@ function paint(){
   if(ar.v&&!ar.old)h+=waitHTML(av.status==="change"?asks(av):T("You said these dates work")+".")+BT("secondary","gpToggleChange()","Suggest different dates")+chgHTML();
   else if(past){/* #461: dates that passed ask nothing */}
   else if(r.status==="confirmed"&&!g.stale){
-    h+='<div class="ok"><b>'+T("Confirmed.")+'</b> '+T("You said these dates work")+(r.t?(" \u00b7 "+new Date(r.t).toLocaleDateString(LC())):"")+".</div>";
+    h+='<div class="ok"><b>'+T("Confirmed.")+'</b> '+T("You said these dates work")+(r.t?(" \u00b7 "+monDYText(r.t)):"")+".</div>";
     h+=BT("primary","gpAddToCal()","Add to my calendar");
     h+=BT("secondary","gpToggleChange()","Suggest different dates");
     h+=chgHTML();
@@ -334,7 +333,7 @@ function paint(){
   h+=H("Questions");
   var wq=AN.filter(function(x){return x.k==="q";}).map(function(x){return {text:x.v.text,t:x.v.t,w:1};}),qs=(g.q||[]).concat(wq);
   h+=qs.length?qs.map(function(x){
-    return '<div class="row"><div class="row-main"><div class="row-title">'+esc(x.text)+'</div><div class="row-sub">'+esc(new Date(x.t).toLocaleDateString(LC()))+(x.w?"":x.a?(" \u00b7 "+esc(g.builder)+": "+esc(x.a)):F(" \u00b7 Sent \u2014 {} will get back to you.",esc(g.builder)))+"</div></div></div>";
+    return '<div class="row"><div class="row-main"><div class="row-title">'+esc(x.text)+'</div><div class="row-sub">'+esc(monDYText(x.t))+(x.w?"":x.a?(" \u00b7 "+esc(g.builder)+": "+esc(x.a)):F(" \u00b7 Sent \u2014 {} will get back to you.",esc(g.builder)))+"</div></div></div>";
   }).join(""):'<div class="sub">'+T("Nothing asked yet.")+'</div>';
   if(wq.length)h+=waitHTML("");
   h+=BT("quiet","gpToggleAsk()","Ask a question");
@@ -477,7 +476,7 @@ function waitHTML(t){
 }
 function oldHTML(x){return x.old?'<div class="ok warn" role="status"><b>'+T("Your builder changed this before your answer went.")+'</b> '+T("Please answer again.")+'</div>':"";}
 function writeResp(r){r.t=Math.max(Date.now(),respOf(_snap).t+1);ansAdd({k:"resp",v:r,on:daysOf(_snap)});}
-window.gpConfirm=function(){writeResp({status:"confirmed"});};
+window.gpConfirm=function(){var s=ms(_snap.start)||0;writeResp({status:"confirmed",start:s,end:ms(_snap.end)||s});};
 function guestWorkOf(g){
   var w=(g&&g.work)||{};
   if(!g||!g.specAt||!w.fp||String(w.fp)!==String(g.specAt))return {};
@@ -493,23 +492,28 @@ function writeWork(part,extra){
   ansAdd(x);
 }
 window.gpAck=function(){writeWork("ack");};
+/* the rules take 300: say so, never cut */
+function tooLong(v){if(v.length>300){toast(F("That is {} letters. Keep it to 300.",v.length));return 1;}}
 window.gpRecordInstall=function(){
-  var note=(($("gpWorkNote")||{}).value||"").trim().slice(0,300);
+  var note=(($("gpWorkNote")||{}).value||"").trim();
   if(!note){toast("Add a note");return;}
+  if(tooLong(note))return;
   writeWork("installed",{note:note});
 };
 window.gpSendChange=function(){
   var sv=($("gpStart")||{}).value,ev=($("gpEnd")||{}).value;
   var st=sv?Date.parse(sv+"T12:00:00"):null;var en=ev?Date.parse(ev+"T12:00:00"):st;
-  var note=(($("gpNote")||{}).value||"").slice(0,300);
+  var note=(($("gpNote")||{}).value||"").trim();
   if(!st){toast("Pick a start date");return;}
+  if(tooLong(note))return;
   writeResp({status:"change",start:st,end:en||st,note:note});
 };
 window.gpToggleAsk=function(){var e=$("gpAsk");if(!e)return;e.classList.toggle("show");if(!e.classList.contains("show"))flushPending();};
 window.gpTogglePrefs=function(){var e=$("gpPrefs");if(!e)return;try{var sel=$("gpPrefCal");if(sel)sel.value=calPref();}catch(err){}e.classList.toggle("show");if(!e.classList.contains("show"))flushPending();};
 window.gpSendQuestion=function(){
-  var txt=(($("gpQText")||{}).value||"").trim().slice(0,300);
+  var txt=(($("gpQText")||{}).value||"").trim();
   if(!txt){toast("Type the question");return;}
+  if(tooLong(txt))return;
   if((_snap.q||[]).concat(AN.filter(function(x){return x.k==="q";})).length>9){toast("This link holds 10 questions. Text your builder.");return;}
   ansAdd({k:"q",v:{text:txt,t:Date.now()}});
 };
@@ -664,8 +668,8 @@ function boot(){
       if(++tries<8&&Date.now()-t0<wait){setTimeout(look,350);return;}
       closed(GONE);
     }).catch(function(err){
-      /* #502: a timer can fire when the clock says 1 ms short of it, so "time left" is read to the nearest try: another try only when
-         more than half a gap of the wait is left. Read against the exact end, a 399 ms reading on a 400 ms wait cost one more try. */
+      /* #502: a timer can fire when the clock says 1 ms short of it, so there is another try only when
+         more than half a gap of the wait is left: against the exact end, 399 ms of a 400 ms wait cost one more. */
       var more=wait-(Date.now()-t0)>gap/2;
       if(err&&err.code==="permission-denied"){
         hintOff();
