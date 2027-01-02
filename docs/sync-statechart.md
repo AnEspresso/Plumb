@@ -51,6 +51,18 @@ A new selection takes its number from the clock (`nextSelId`), not from the high
 
 A budget line, a logged cost and a contract share one list (`costs`). The server can change the form of these records without changing what they say: it adds the amounts in cents, and QuickBooks adds its mark. So the phone also remembers what the record said (`costSays`). A change of form alone is not a conflict: the edit goes up in the server's form (`costFormOf`) and no copy is kept. A save the phone never heard back about is not a conflict either: the server's confirmed copy becomes the base (`_ackEcho`).
 
+### How two money saves that meet end
+
+The server checks a save against the newest copy it holds. When another phone's save lands between this phone's read and its write, the answer is a refusal, the same one a person with no access gets. So a refusal after a read is never the last word: `Sync._txRun` reads the record again, and when the server's copy has changed it builds the save again on top of it, at most `TX_LOOKS` times. A refusal of the same copy is a real one, and only then does the app say "Not saved".
+
+| Two saves | How they end |
+|---|---|
+| Two payments on one invoice | Both are on the invoice. Paid over the total, the rest shows as the homeowner's credit |
+| Two invoices sent | Each gets its own number. `InvNo.send` reads the number and the invoice, and writes both in one save, so an invoice is sent with its number or still a draft |
+| A void and an OK | The void stays, and the homeowner is told the invoice was voided |
+| A price or a total changed while the homeowner taps Approve | Nothing is approved. The new amount is shown and the homeowner is asked again |
+| A sent invoice and this phone's draft of it | The sent invoice replaces the draft. Words changed on the draft since are kept in Money |
+
 ## The four promises the tests check
 
 | Promise | What it means for a builder |

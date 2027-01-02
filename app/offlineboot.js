@@ -18,6 +18,7 @@ const {JSDOM}=require('jsdom');
 const fs=require('fs');
 const path=require('path');
 const {pageSource}=require('./appfile.js');
+const {worker}=require('../scripts/lib/fakeWorker.js');
 
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
@@ -47,8 +48,12 @@ async function run(opts){
   const missing=want.concat(font?[font]:[]).filter(u=>cdn.indexOf(u)<0);
   t('C5 worker: the install list holds all '+want.length+' sign-in and sync scripts the page loads, and the font stylesheet',
     want.length===6&&!!font&&missing.length===0,missing.join(' ')||(want.length+' scripts, font '+!!font));
+  /* the first install, run: every one of them is saved by the time it is done, and one that fails never stops the app files */
+  const w1=worker({},(u,res)=>res('body'));await w1.install();
   t('C5 worker: those are saved at install (best effort, after the app files), so a first open with no signal has them',
-    /c\.addAll\(SHELL\.map\(fresh\)\)\.then\(\(\) => Promise\.all\(CDN\.map\(u => c\.add\(u\)\.catch\(err => console\.warn\(/.test(SW));
+    cdn.length===7&&cdn.every(u=>w1.own(u)==='body'),cdn.filter(u=>w1.own(u)!=='body').join(' '));
+  const w2=worker({},(u,res)=>/gstatic|googleapis/.test(u)?res('no',503):res('body'));await w2.install();
+  t('C5 worker: a script or font that cannot be saved never stops the app itself from being saved',w2.own('index.html')==='body'&&cdn.every(u=>w2.own(u)===undefined));
 
   /* boot the real page as a signed-in crew whose scripts did not load (no window.firebase at all) */
   const html=SRC.replace('</body>','<script>window.$eval=c=>eval(c);</script></body>');

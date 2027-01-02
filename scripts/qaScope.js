@@ -31,7 +31,7 @@ const COVERED = [
   'firestore.rules', 'firestore-next.rules', 'functions/index.js', 'functions/lib/',
   // scripts QA runs or loads
   'scripts/build-site.sh', 'scripts/stripApp.js', 'scripts/simParallel.js', 'scripts/simShard.js', 'scripts/simShardGate.js', 'scripts/engineGate.js', 'scripts/siteScroll.js', 'scripts/sheet-contract.mjs',
-  'scripts/netfake.cjs', 'scripts/f2-money-fixture.cjs', 'scripts/strip-member-emails.mjs', 'scripts/lib/appclock.cjs', 'scripts/lib/moneyGuard.mjs',
+  'scripts/netfake.cjs', 'scripts/f2-money-fixture.cjs', 'scripts/strip-member-emails.mjs', 'scripts/lib/appclock.cjs', 'scripts/lib/fakeWorker.js', 'scripts/lib/moneyGuard.mjs',
   // other files the sim reads
   '.github/workflows/strip-member-emails.yml', '.gitignore',
 ];

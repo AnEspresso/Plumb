@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.772.0 - Two people can save at once and nothing typed is lost';
+const SIM_VERSION='2.773.0 - Two people can save money changes at once';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -13690,10 +13690,9 @@ await (async function(){
   $("history.replaceState(null,'','/');true");reset();
   /* the worker */
   const SW=fs.readFileSync(path.join(__dirname,'sw.js'),'utf8');
-  const ci=SW.indexOf("addEventListener('notificationclick'"),ii=SW.indexOf('importScripts(');
-  t('C9 the worker handles the tap before the push library (so the library cannot open the plain app page first)',ci>0&&ii>0&&ci<ii&&/stopImmediatePropagation\(\)/.test(SW.slice(ci,ii)),ci+' '+ii);
+  t('C9 the worker alone handles the tap: no push library is in it to open the plain app page first',SW.split("addEventListener('notificationclick'").length===2&&!/importScripts\s*\(/.test(SW));
+  await require(path.join(__dirname,'swnotice.js')).noticeChecks((name,ok,detail)=>t('C9 '+name,ok,detail));
   t('C9 the worker reads the key from both kinds of notice and sends it to an open window or in a new window address',/FCM_MSG/.test(SW)&&/postMessage\(\{type:'plumb-notice-tap'/.test(SW)&&/openWindow\('\.\/\?'\+/.test(SW));
-  t('C9 notices the worker paints itself keep their key and house',(SW.match(/data:\{key:/g)||[]).length>=2);
   t('C9 the app listens for the worker message',/plumb-notice-tap/.test(SRC)&&/serviceWorker\.addEventListener\('message'/.test(SRC));
   t('C9 routing never throws',$("__thrown.length")===0||!/notice/i.test($("__thrown.join('|')")),$("__thrown.slice(-3).join('|')"));
 })();
@@ -14009,7 +14008,7 @@ await (async function(){
     const pg=await boot(local,{virtualConsole:vc,
       device:w=>{w.indexedDB={open(){throw new Error('no photo store in this check');}};   /* so the app finishes opening, as on a phone */
         Object.keys((from&&from.tab)||{}).forEach(k=>w.sessionStorage.setItem(k,from.tab[k]));if(o.address)w.history.replaceState(null,'',o.address);},
-      sw:w=>({controller:{},register:()=>Promise.resolve({addEventListener(){},update(){return Promise.resolve();}}),getRegistration:()=>Promise.resolve(null),
+      sw:w=>({controller:o.firstOpen?null:{},register:()=>Promise.resolve({addEventListener(){},update(){return Promise.resolve();}}),getRegistration:()=>Promise.resolve(null),
         addEventListener(type,fn){if(type==='controllerchange')w.__swChange=fn;}})});
     const $p=c=>pg.$eval(c);
     $p(`(function(){clearTimeout(Sync._retryT);Sync.init=function(){return Promise.resolve(false);};Sync.startHeartbeat=function(){};
@@ -14094,6 +14093,14 @@ await (async function(){
       await wait(20);t('the booking was saved with that crew',A.$("P().bookings.some(function(b){return b.subName==='Oak Plumbing';})"),A.$('JSON.stringify(P().bookings)'));},{kept:"document.getElementById('bkSub').value==='Oak Plumbing'"}));
   job(()=>holds('Schedule a crew, a crew picked, looking at that crew on the Schedule','builder',async A=>{await crewOnly(A);A.$("openCalCrew('Oak Plumbing');true");},async A=>{A.$('closeCal();true');await wait(2200);
       t('back on the form, the update still waits',A.reloads()===0&&A.$("document.getElementById('bkSub').value")==='Oak Plumbing','reloads '+A.reloads());A.$('closeBk();true');}));
+  job(()=>holds('Schedule a crew, a crew picked, then another booking opened from the Schedule and closed','builder',async A=>{await crewOnly(A);A.$("openCalCrew('Oak Plumbing');true");},async A=>{A.$('openBk();true');await wait(20);A.$('closeBk();true');await wait(20);
+      t('the Schedule is still open and no booking waits behind it',A.$("document.getElementById('calview').classList.contains('show')&&!_bkCalPeek&&!appBusy()"));}));
+  /* the first open of a new install, never closed since: its page started with no worker */
+  job(async()=>{const A=await phone('builder',null,{firstOpen:true});A.$("openHouse('s9b');true");await wait(120);await A.update();const claimed=A.reloads();
+    A.$('openFieldNote();true');await wait(30);A.type('caption','Beam is cut short');await A.update();await wait(2150);const held=A.reloads(),words=A.$("document.getElementById('caption').value");
+    A.$('closeSheet();true');await wait(2300);const n=A.reloads(),l=A.left();A.close();
+    t('a new install that was never closed: the next version waits for the words being typed, then reloads once',claimed===0&&held===0&&words==='Beam is cut short'&&n===1,JSON.stringify({claimed,held,words,n}));
+    const B=await phone('builder',l);const w=B.js(WHERE);t('and opens the same house again',w.house==='s9b'&&w.active==='s9b',JSON.stringify(w));B.close();});
   job(()=>holds('Field Notes, only a room chip','builder',async A=>{A.$('openFieldNote();true');await wait(30);A.tap('#areaChips .chip[data-area="Kitchen"]');},async A=>A.tap('#sheetCancelBtn'),{kept:"!!document.querySelector('#areaChips .chip.on[data-area=\"Kitchen\"]')"}));
   job(()=>holds('Field Notes, only a label','builder',async A=>{A.$('openFieldNote();true');await wait(30);A.tap('#fieldKindChips .chip[data-k="leak"]');},async A=>A.tap('#sheetCancelBtn')));
   job(()=>holds('New entry, only Share with homeowner switched on','builder',async A=>{A.$('openSheet();true');await wait(30);A.tap('#shareToggle');},async A=>A.tap('#sheetCancelBtn')));
