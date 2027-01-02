@@ -69,7 +69,7 @@ const subSiteHTML=(name,pid)=>{asSub(name);$('renderSubView()');$("openSubSite('
 /* The release this sim expects, pinned in ONE place. npm run bump changes PLUMB_VERSION and the cache names in the app;
    change this line in the same PR. Section 2.529.0 and section 11 of house-export both check the app against it
    (2.622.0 shipped with two separate stale pins that both still said 2.620.0). */
-const SIM_VERSION='2.772.0 - Homeowner answers reach the builder';
+const SIM_VERSION='2.773.0 - The daily log keeps its photo and its words';
 const SIM_CACHE='plumb-v'+SIM_VERSION.split(' ')[0];
 const swCacheIs=c=>new RegExp("CACHE\\s*=\\s*'"+c.replace(/\./g,'\\.')+"'").test(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8'));
 /* N8: the tokens one screen ends up with from the rules written for exactly that selector, wherever they sit and however many
@@ -16667,6 +16667,79 @@ await (async function(){
   el('recCrew').value='Electrical';$('saveRecord()');await wait(30);
   const after=saved('W2 for nobody')||{};
   t('On crew link on a saved note files it to that trade as an open item and keeps its label',after.crew==='Electrical'&&after.issue===true&&after.status==='open'&&after.fieldKind==='note'&&after.area==='Note'&&(after.edits||[]).length===1,JSON.stringify(after));
+  t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
+  w.close();
+})();
+
+/* ── a daily log keeps its photo and its words (P4-136, test sweep 12/30) ──
+   The Daily log sheet took a photo, showed it, said "Daily log saved" and threw the photo away. And a closed sheet emptied its
+   box 350 ms later even when it was open again, so the words of the day vanished and Save wrote "Site visit logged." over them. */
+S('a daily log keeps its photo and its words');
+await (async function(){
+  const w=await boot();
+  const $=c=>w.$eval(c);
+  const J=x=>JSON.parse($('JSON.stringify('+x+')'));
+  const el=id=>w.document.getElementById(id);
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const AT=Date.now();
+  const logOf=d=>J('(P().logs||[]).find(function(l){return l.date==='+JSON.stringify(d)+';})||null');
+  const withPhoto=id=>J('P().items.filter(function(i){return i.photoId==='+JSON.stringify(id)+';})');
+  const pic=id=>$('photoURLs['+JSON.stringify(id)+']='+JSON.stringify('blob:https://sim.test/'+id)+';pendingPhotoId='+JSON.stringify(id)+';true');
+  const shown=()=>{const e=el('logPhotos');return e&&!e.hidden?[...e.querySelectorAll('img')].map(i=>i.getAttribute('src').split('/').pop()).join():'';};
+  const openDay=d=>$('openSheet(true'+(d?','+JSON.stringify(d):'')+');true');
+  const save=async()=>{el('toast').textContent='';el('saveBtn').click();await wait(420);};
+  const sent=id=>J("diffSiteOps({meta:'',colls:{}},P())").find(o=>o.sub==='items'&&o.data&&o.data.photoId===id)||null;
+  $("state.session={role:'builder',name:'You'};state.projects=[{id:'lgH',name:'Log House',street:'4 Log Rd',stageDone:{},members:{},items:[],logs:[],bookings:[],selections:[],payments:[],mailReview:[],costs:[],subs:[],docs:[],nextId:50}];state.activeId='lgH';true");
+  const TODAY=$('todayStr()'),EARLIER=$('dateStrFrom(Date.now()-3*864e5)');
+
+  /* the photo is kept: on the entry, under Photos, and on its way to the server */
+  openDay();el('caption').value='Framers set the back wall.';pic('phLog1');await save();
+  t('saving says so and the words are kept',el('toast').textContent==='Daily log saved'&&(logOf(TODAY)||{}).text==='Framers set the back wall.',JSON.stringify(logOf(TODAY)));
+  const one=withPhoto('phLog1');
+  t('the photo is saved on the house, once, tied to that day',one.length===1&&one[0].logDate===TODAY&&one[0].t>=AT,JSON.stringify(one));
+  t('the photo goes to the server with the house, for the team only',!!sent('phLog1')&&JSON.stringify(sent('phLog1').data.see)==='[]',JSON.stringify(sent('phLog1')));
+  $('renderPhotos();renderLogBoard();true');
+  t('the photo is under Photos',el('photoGroups').innerHTML.includes('phLog1'));
+  t('the photo is with the day on the Daily log',el('logToday').innerHTML.includes('phLog1'));
+  openDay();
+  t('the entry opened again shows its photo and its words',shown()==='phLog1'&&el('caption').value==='Framers set the back wall.',shown()+' '+el('caption').value);
+  pic('phLog2');await save();
+  t('a second photo joins the first and the words stay',withPhoto('phLog1').length===1&&withPhoto('phLog2').length===1&&logOf(TODAY).text==='Framers set the back wall.');
+  openDay();t('the entry shows both photos',shown().split(',').sort().join()==='phLog1,phLog2',shown());
+  {const n=$('P().items.length');el('caption').value='Framers set the back wall. Truss truck at 2.';await save();
+    t('saving only new words adds no photo',$('P().items.length')===n&&logOf(TODAY).text==='Framers set the back wall. Truss truck at 2.');}
+  openDay();pic('phLogGone');$('closeSheet()');await wait(420);
+  t('Cancel keeps nothing: a photo that was not saved is not on the house',withPhoto('phLogGone').length===0);
+
+  /* the homeowner switch on the day covers the photos of the day, both ways */
+  const shares=()=>J("P().items.filter(function(i){return i.logDate==="+JSON.stringify(TODAY)+";}).map(function(i){return !!i.share;})").join();
+  openDay();el('shareToggle').click();await save();
+  t('a day shared with the homeowner shares its photos',shares()==='true,true',shares());
+  openDay();el('shareToggle').click();await save();
+  t('a day taken back takes its photos back, and each photo keeps the change in its history',shares()==='false,false'&&withPhoto('phLog1').every(i=>(i.edits||[]).length===2),shares());
+
+  /* a photo added to an earlier day belongs to that day */
+  $('Data.saveLog('+JSON.stringify(EARLIER)+",'Footings poured',false);true");
+  openDay(EARLIER);pic('phLog3');await save();
+  const days=J('logBoardDays(P(),false)');
+  t('a photo added to an earlier day is listed on that day, and says when it was really added',((days[EARLIER]||{}).notes||[]).some(i=>i.photoId==='phLog3')&&!days[TODAY].notes.some(i=>i.photoId==='phLog3')&&(withPhoto('phLog3')[0]||{t:0}).t>=AT);
+  openDay();t('today does not show the earlier photo',!shown().includes('phLog3')&&shown()!=='',shown());$('closeSheet()');await wait(420);
+  $('openFieldNote()');t('Field Notes never shows the photos of the day',shown()==='');$('closeSheet()');await wait(420);
+
+  /* opened again before the closed sheet has emptied itself */
+  const words=logOf(TODAY).text;
+  openDay();$('closeSheet()');openDay();await wait(420);
+  t('a day opened again right away keeps its words',el('caption').value===words,el('caption').value);
+  await save();
+  t('and Save does not write over them',logOf(TODAY).text===words,logOf(TODAY).text);
+  openDay();pic('phLogLeft');$('closeSheet()');openDay();
+  t('a photo left behind by Cancel is not carried into the next sheet',$('pendingPhotoId')===null&&!el('drop').querySelector('img'));
+  $('closeSheet()');$("openFieldNote();pickFieldKind('leak')");el('caption').value='Drip at the valve';await wait(420);
+  t('Field Notes opened right after keeps its label and its words',el('caption').value==='Drip at the valve'&&$('_fieldNote')===true&&$('_fieldKind')==='leak',el('caption').value+' '+$('_fieldNote')+' '+$('_fieldKind'));
+  $('closeSheet()');$('openSheet(false)');
+  t('and New entry right after Field Notes is a New entry',$('_fieldNote')===false&&el('caption').value===''&&el('sheetTitle').textContent==='New entry',$('_fieldNote')+' '+el('sheetTitle').textContent);
+  $('closeSheet()');await wait(420);
+  t('a closed sheet still empties itself',el('caption').value===''&&$('pendingPhotoId')===null);
   t('and nothing was thrown along the way',w.__thrown.length===0,w.__thrown.join(' | '));
   w.close();
 })();
