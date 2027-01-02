@@ -229,7 +229,7 @@ function paint(){
   if(_pending){_snap=_pending;_pending=null;_offline=false;snapSave(_snap);settle();}
   var g=_snap,body=$("body"),wn=($("gpWorkNote")||{}).value;
   if(!g){fail("This link has expired or was replaced. Reply to the text you got and your builder will send a fresh one.");return;}
-  var r=respOf(g),dates=fmtWin({start:r.start||g.start,end:r.end||g.end});
+  var r=respOf(g),dates=fmtWin(r.status==="confirmed"&&r.start?r:g);
   var h="";
   h+='<div class="brand wordmark"><span class="dot"></span>SitePlumb'+pill()+'</div>';
   if(g.stale){
@@ -257,7 +257,7 @@ function paint(){
   if(ar.v&&!ar.old)h+=waitHTML(av.status==="change"?asks(av):T("You said these dates work")+".")+BT("secondary","gpToggleChange()","Suggest different dates")+chgHTML();
   else if(past){/* #461: dates that passed ask nothing */}
   else if(r.status==="confirmed"&&!g.stale){
-    h+='<div class="ok"><b>'+T("Confirmed.")+'</b> '+T("You said these dates work")+(r.t?(" \u00b7 "+new Date(r.t).toLocaleDateString(LC())):"")+".</div>";
+    h+='<div class="ok"><b>'+T("Confirmed.")+'</b> '+T("You said these dates work")+(r.t?(" \u00b7 "+monDYText(r.t)):"")+".</div>";
     h+=BT("primary","gpAddToCal()","Add to my calendar");
     h+=BT("secondary","gpToggleChange()","Suggest different dates");
     h+=chgHTML();
@@ -333,7 +333,7 @@ function paint(){
   h+=H("Questions");
   var wq=AN.filter(function(x){return x.k==="q";}).map(function(x){return {text:x.v.text,t:x.v.t,w:1};}),qs=(g.q||[]).concat(wq);
   h+=qs.length?qs.map(function(x){
-    return '<div class="row"><div class="row-main"><div class="row-title">'+esc(x.text)+'</div><div class="row-sub">'+esc(new Date(x.t).toLocaleDateString(LC()))+(x.w?"":x.a?(" \u00b7 "+esc(g.builder)+": "+esc(x.a)):F(" \u00b7 Sent \u2014 {} will get back to you.",esc(g.builder)))+"</div></div></div>";
+    return '<div class="row"><div class="row-main"><div class="row-title">'+esc(x.text)+'</div><div class="row-sub">'+esc(monDYText(x.t))+(x.w?"":x.a?(" \u00b7 "+esc(g.builder)+": "+esc(x.a)):F(" \u00b7 Sent \u2014 {} will get back to you.",esc(g.builder)))+"</div></div></div>";
   }).join(""):'<div class="sub">'+T("Nothing asked yet.")+'</div>';
   if(wq.length)h+=waitHTML("");
   h+=BT("quiet","gpToggleAsk()","Ask a question");
@@ -476,7 +476,7 @@ function waitHTML(t){
 }
 function oldHTML(x){return x.old?'<div class="ok warn" role="status"><b>'+T("Your builder changed this before your answer went.")+'</b> '+T("Please answer again.")+'</div>':"";}
 function writeResp(r){r.t=Math.max(Date.now(),respOf(_snap).t+1);ansAdd({k:"resp",v:r,on:daysOf(_snap)});}
-window.gpConfirm=function(){writeResp({status:"confirmed"});};
+window.gpConfirm=function(){var s=ms(_snap.start)||0;writeResp({status:"confirmed",start:s,end:ms(_snap.end)||s});};
 function guestWorkOf(g){
   var w=(g&&g.work)||{};
   if(!g||!g.specAt||!w.fp||String(w.fp)!==String(g.specAt))return {};
