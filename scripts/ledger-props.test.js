@@ -25,7 +25,7 @@ const SEED = process.env.PROPS_SEED ? Number(process.env.PROPS_SEED) : undefined
 const HTML = process.env.APP_HTML || undefined;
 
 /* the ledger, plus the helpers invMergeServer and the paid figures call; the rest of the page is not needed */
-const HELPERS = ['_syncHash', 'invPayPrint', 'invPayNoId'];
+const HELPERS = ['_syncHash', 'invPayPrint', 'invPayNoId', 'invAdjMine'];
 const spans = ledgerSpans(HTML, LEDGER.concat(HELPERS));
 const box = {
   state: { session: { role: 'builder' }, projects: [] },
@@ -113,7 +113,7 @@ const linesGen = fc.array(fc.record({ c: cents, withC: fc.boolean() }), { minLen
 const sideGen = prefix => fc.record({
   add: fc.array(cents, { maxLength: 3 }).map(cs => cs.map((c, i) => ({ id: prefix + 'new' + i, amount: c / 100, amountC: c, date: '2031-05-0' + (1 + i) }))),
   voids: fc.array(fc.nat(), { maxLength: 2 }),
-  lines: fc.array(fc.record({ c: cents }), { maxLength: 2 }).map(xs => xs.map((x, i) => ({ label: prefix + ' extra ' + i, amount: x.c / 100, amountC: x.c }))),
+  lines: fc.array(fc.record({ c: cents }), { maxLength: 2 }).map(xs => xs.map((x, i) => ({ id: prefix + 'adj' + i, label: prefix + ' extra ' + i, amount: x.c / 100, amountC: x.c, adj: true }))),
   status: fc.constantFrom('sent', 'approved', 'paid'),
 });
 const invCase = fc.record({ base: payGen('b'), items: linesGen, mine: sideGen('m'), theirs: sideGen('s'), srvVoid: fc.boolean() });
@@ -153,6 +153,11 @@ const pAppend = fc.property(invCase, ({ base, items, mine, theirs, srvVoid }) =>
   const bare = it => Object.assign({}, it, { amountC: undefined });
   const si = srv.items, li = out.items || [];
   if (li.length < si.length || !same(li.slice(0, si.length).map(bare), si.map(bare))) return fail("the merge changed the server's invoice lines", si, li);
+  /* this phone's own credits and charges: once each, after the server's (none go on an invoice the server voided) */
+  for (const a of mine.lines) {
+    const n = li.filter(x => x.id === a.id).length, at = li.findIndex(x => x.id === a.id);
+    if (srvVoid ? n > 1 : n !== 1 || at < si.length) return fail("this phone's own line " + a.id + " kept once, after the server's", 1, { n, at, server: si.length });
+  }
   /* the total is the sum of the lines it kept, in whole cents */
   const linesC = L.sumC(out.items.map(x => x.amount));
   if (L.toC(out.total) !== linesC || (out.totalC != null && out.totalC !== linesC)) return fail('merged total = sum of its lines', linesC, [out.total, out.totalC]);

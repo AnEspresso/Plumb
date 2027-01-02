@@ -89,6 +89,8 @@ module.exports = `(function(){
       if(ns==='draft'||(os==='void'&&ns!=='void')||(ns==='approved'&&os!=='approved'&&!oa)||na!==oa||(oa&&ns==='sent'))return 'permission-denied';
       /* the lines it was sent with stay as they are, cents twins too; one credit or charge may follow them (invItemsOk) */
       var ni=(after.data||{}).items||[],oi=before.data.items||[];if(ni.length>oi.length+1||JSON.stringify(ni.slice(0,oi.length))!==JSON.stringify(oi)||(ni.length>oi.length&&!ni[oi.length].adj))return 'permission-denied';
+      /* the total moves only by the line added in the same write (invTotalOk) */
+      if(Math.round((after.data||{}).total*100)!==Math.round(before.data.total*100)+(ni.length>oi.length?Math.round(ni[oi.length].amount*100):0))return 'permission-denied';
       var np=(after.data||{}).payments||[],op=before.data.payments||[];if(np.length<op.length||np.length>20)return 'permission-denied';
       for(var i=0;i<op.length;i++){if(JSON.stringify(np[i])===JSON.stringify(op[i]))continue;
         var a=Object.assign({},np[i]),b=Object.assign({},op[i]);['voidedAt','voidReason','voidedBy'].forEach(function(k){delete a[k];delete b[k];});

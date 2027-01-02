@@ -8238,13 +8238,15 @@ const Sync={on:false,db:null,uid:null,deviceId:null,unsub:[],_bill:{},_hb:null,e
      transaction with the time limit of every other save (_txSave). This phone's invoice becomes the merged one, so the payments another phone recorded show here too. */
   async _invMergeWrite(p,ref,loc){
     const rec=d=>Object.assign({data:fbClean(d),updatedAt:Date.now(),updatedBy:this.deviceId,updatedByUid:this._me()},this._stamp());
-    let out=loc,strays=[];
-    await this._txSave(ref,d=>{strays=[];out=invMergeServer(loc,(d&&d.data)||null,strays);return rec(out);});   /* a retried transaction starts again */
+    let out=loc,strays=[],lost=[],wr=loc;
+    await this._txSave(ref,d=>{strays=[];lost=[];const srv=(d&&d.data)||null;out=invMergeServer(loc,srv,strays,lost);wr=invOneLine(out,srv);return rec(wr);});   /* a retried transaction starts again */
+    if(wr!==out)this._pushAgain[String(p.id)]=p;   /* the next credit or charge goes right after this one */
+    if(lost.length){lost.forEach(it=>keepPut(p,keepNote(p,'costs','Credit · '+(out.no||'')+' · '+(it.label||'')+' · '+fmtMoney(fromC(-toC(it.amount))))));toast(KEPT_MONEY);}
     /* 2.578.0 (R1): the server had voided it; this phone's new payments go up as loose payments right after this push */
     if(strays.length&&invKeepLoose(p,out,strays)){try{persistLocalOnly();}catch(e){}this._pushAgain[String(p.id)]=p;}
     if(JSON.stringify(out)!==JSON.stringify(loc)){const i=(p.invoices||[]).findIndex(v=>v&&String(v.id)===String(loc.id));
       if(i>=0){p.invoices[i]=JSON.parse(JSON.stringify(out));try{persistLocalOnly();}catch(e){}try{renderInvoices();}catch(e){}}}
-    return out;},
+    return wr;},
   /* #3 (2.510.0): saves the server refused, by house and record. Each one keeps "Not saved" on the pill until it is
      saved, changed back, or its house is gone; it is resent only once it changes (or once after a reconnect). */
   _refused:{},
@@ -16455,7 +16457,7 @@ function invAddAdjustment(projId,invId,sign){
   if(sign<0&&_r.cents>toC(invBalance(inv))){toast('A credit can be at most '+fmtMoney(invBalance(inv))+', what is still due. Put the rest on the next invoice.');return;}
   const amt=fromC(_r.cents)*(sign<0?-1:1);
   inv.items=inv.items||[];
-  {const ln={label:label||(sign<0?'Credit':'Additional charge'),amount:amt,adj:true};if(moneyStampWho(p).inv)ln.amountC=toC(amt);inv.items.push(ln);}   // 2.560.0: the twin goes on as the line is added
+  {const ln={id:'adj'+payNewId().slice(2),label:label||(sign<0?'Credit':'Additional charge'),amount:amt,adj:true};if(moneyStampWho(p).inv)ln.amountC=toC(amt);inv.items.push(ln);}   // 2.560.0: the twin goes on as the line is added
   invSetTotal(p,inv);
   persist();logEvent(sign<0?'invoiceCredit':'invoiceCharge',inv.no+' · '+fmtMoney(amt));
   toast(sign<0?'Credit added':'Charge added');
@@ -16566,7 +16568,13 @@ function invSameDraft(draft,sent){const say=v=>JSON.stringify([v.title||'',v.due
    each one as a loose payment (invKeepLoose), so the money still counts and stays off an invoice the homeowner was told they
    don't owe. The server's own payments stay exactly as they are (the rules keep payments as they are). */
 /** @param {Invoice} loc @param {Invoice} srv @param {Payment[]} [strays] @returns {Invoice} */
-function invMergeServer(loc,srv,strays){
+/* The credits and charges only this phone has: one with an id by its id, an older one by what it says and how many of the same there are.
+   Lines are only ever added to a sent invoice (rules: invItemsOk), so every other one here is already in the server's copy. */
+function invAdjMine(li,si){const n={},key=it=>it.id!=null?'id:'+it.id:'as:'+(it.label||'')+'|'+toC(it.amount);
+  si.forEach(it=>{if(it&&it.adj){const k=key(it);n[k]=(n[k]||0)+1;}});
+  return li.filter(it=>{if(!it||!it.adj)return false;const k=key(it);if(n[k]){n[k]--;return false;}return true;});}
+/* strays: payments a void invoice does not take. lost: credits that would take off more than is still due. Both are handed back. */
+function invMergeServer(loc,srv,strays,lost){
   if(!loc||!srv||!invNeedsMerge(srv))return loc;
   const cl=x=>JSON.parse(JSON.stringify(x));const out=cl(loc);
   const sp=Array.isArray(srv.payments)?srv.payments:[],lp=Array.isArray(loc.payments)?loc.payments:[];
@@ -16587,7 +16595,15 @@ function invMergeServer(loc,srv,strays){
   ['no','num','title','lines'].forEach(k=>{if(k in srv)out[k]=cl(srv[k]);else delete out[k];});
   const si=Array.isArray(srv.items)?srv.items:[],li=Array.isArray(loc.items)?loc.items:[];
   const bare=a=>JSON.stringify(a.map(it=>(it&&typeof it==='object'&&!it.adj)?Object.assign({},it,{amountC:undefined}):it));   // the cents twin aside (2.495.0 heal)
-  if(!(li.length>=si.length&&bare(li.slice(0,si.length))===bare(si))){out.items=cl(si);out.total=srv.total;if('totalC' in srv)out.totalC=srv.totalC;else delete out.totalC;}
+  const pre=li.length>=si.length&&bare(li.slice(0,si.length))===bare(si),own=srv.status==='void'?[]:cl(invAdjMine(li,si));
+  if(!pre||(own.length&&Array.isArray(lost))){
+    /* Two people each added a credit or a charge, or this phone added one to an older copy: the server's lines stay as they are and this
+       phone's own go after them. Before, the second one was dropped here without a word, and the total was the server's. */
+    let tc=toC(srv.total);const paid=toC(invPaidAmt(out));
+    out.items=cl(si);own.forEach(it=>{const c=toC(it.amount);
+      if(c<0&&-c>tc-paid&&Array.isArray(lost)){lost.push(it);return;}   /* a credit is at most what is still due (2.578.0), counted again here */
+      out.items.push(it);tc+=c;});
+    out.total=out.items.length>si.length?fromC(tc):srv.total;if('totalC' in srv)out.totalC=out.items.length>si.length?tc:srv.totalC;else delete out.totalC;}
   if(srv.approvedAt!=null)out.approvedAt=srv.approvedAt;
   ['approvedTotal','approvedBy'].forEach(k=>{if(k in srv)out[k]=srv[k];else delete out[k];});   /* 2.528.0: what the homeowner agreed to is the server's */
   if(srv.status==='void'){out.status='void';out.voidedAt=srv.voidedAt;out.voidReason=srv.voidReason;}
@@ -16597,6 +16613,13 @@ function invMergeServer(loc,srv,strays){
       else if(out.status==='paid'){out.status='sent';if('paidAt' in out)out.paidAt=null;}}
     if(out.status==='sent'&&(out.approvedAt!=null||srv.status==='approved'))out.status='approved';}
   return out;}
+/* What one save may hold: the rules take one new credit or charge on a sent invoice at a time (invItemsOk), and the total that goes with it
+   (invTotalOk). Two added with no signal, or one right after another, went up together and were refused for good. Returns m itself when it
+   holds one or none; otherwise the invoice with the first of them, and the caller sends the rest next. */
+function invOneLine(m,srv){const si=(srv&&srv.items)||[],mi=(m&&m.items)||[];if(!srv||!invNeedsMerge(srv)||mi.length<=si.length+1)return m;
+  const r=Object.assign({},m,{items:mi.slice(0,si.length+1)}),tc=toC(srv.total)+toC(mi[si.length].amount);r.total=fromC(tc);if('totalC' in m)r.totalC=tc;
+  if(r.status==='paid'&&invBalance(r)>0){r.status=r.approvedAt!=null?'approved':'sent';if('paidAt' in r)r.paidAt=null;}
+  return r;}
 /* 2.578.0 (R1): each payment invMergeServer handed back becomes a loose payment on the house (pmts, the same record Record a
    payment writes), labelled the way the Payments list names a payment on an invoice. Its id comes from the invoice payment's,
    so a second merge never adds it twice. Returns how many were added. */
